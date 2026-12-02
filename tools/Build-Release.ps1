@@ -4,14 +4,17 @@ if ($Tag -notmatch '^v\d+\.\d+\.\d+$') { throw 'Expected tag vMAJOR.MINOR.PATCH.
 if ($MayBiReleaseRepository -notmatch '^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' -or $MayBiReleaseRepository -ieq 'BillyNabil/nabyscape') { throw 'A separate MayBi release repository is required.' }
 $repo=Split-Path $PSScriptRoot -Parent
 if ([string]::IsNullOrEmpty($OutputDirectory)) { $OutputDirectory = Join-Path $repo 'release-output' }
-[xml]$project=Get-Content -LiteralPath (Join-Path $repo 'src\MayBi\MayBi.csproj')
-if ($Tag.Substring(1) -ne $project.Project.PropertyGroup.Version) { throw 'Tag must match project version.' }
+[xml]$project = Get-Content -LiteralPath (Join-Path $repo 'src\MayBi\MayBi.csproj') -Raw
+$versionNodes = $project.SelectNodes('/Project/PropertyGroup/Version')
+if ($versionNodes.Count -ne 1) { throw 'Expected one Version property in MayBi.csproj.' }
+$expectedTag = 'v' + $versionNodes[0].InnerText.Trim()
+if ($Tag -cne $expectedTag) { throw "Release tag $Tag does not match project version $expectedTag." }
 $output=[IO.Path]::GetFullPath($OutputDirectory)
 if (Test-Path -LiteralPath $output) { throw 'Release output must be a new empty path; never reuse prior assets.' }
 New-Item -ItemType Directory -Path $output | Out-Null
 & $Dotnet clean (Join-Path $repo 'src\MayBi\MayBi.csproj') -c Release --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Clean failed.' }
-$notices=@('LICENSE','LUCIDE-LICENSE.txt','MANROPE-OFL.txt','NAudio-LICENSE.txt','System.Speech-LICENSE.txt','DOTNET-LICENSE.txt','DOTNET-ThirdPartyNotices.txt','ROMAJI-ThirdPartyNotices.txt','LYRICS-LANGUAGE-LICENSE.txt','WINGET-INDEX-LICENSE.txt','WEBVIEW2-LICENSE.txt','WEBVIEW2-NOTICE.txt')
+$notices = @('LICENSE') + @(Get-ChildItem -LiteralPath (Join-Path $repo 'licenses') -File -Filter '*.txt' | Select-Object -ExpandProperty Name)
 $assets=@()
 foreach($rid in @('win-x64','win-arm64')) {
     $publish=Join-Path $output "publish/$rid"

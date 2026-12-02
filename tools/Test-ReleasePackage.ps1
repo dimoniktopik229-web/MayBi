@@ -1,6 +1,8 @@
 param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$ValidateWinGet)
 $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath($OutputDirectory)
+$repo = Split-Path $PSScriptRoot -Parent
+$notices = @('LICENSE') + @(Get-ChildItem -LiteralPath (Join-Path $repo 'licenses') -File -Filter '*.txt' | Select-Object -ExpandProperty Name)
 $expected=@('MayBi-win-x64-Setup.exe','MayBi-win-x64-Portable.zip','MayBi-win-arm64-Setup.exe','MayBi-win-arm64-Portable.zip','MayBi-Notices.zip')
 $lines=@(Get-Content -LiteralPath (Join-Path $root 'SHA256SUMS'))
 if ($lines.Count -ne $expected.Count) { throw 'Unexpected checksum entries.' }
@@ -53,7 +55,7 @@ foreach($architecture in @('x64','arm64')) {
 foreach($name in @('MayBi-win-x64-Portable.zip','MayBi-win-arm64-Portable.zip','MayBi-Notices.zip')) {
     $zip=[IO.Compression.ZipFile]::OpenRead((Join-Path $root $name))
     try {
-        foreach($notice in @('LICENSE','LUCIDE-LICENSE.txt','MANROPE-OFL.txt','NAudio-LICENSE.txt','System.Speech-LICENSE.txt','DOTNET-LICENSE.txt','DOTNET-ThirdPartyNotices.txt','ROMAJI-ThirdPartyNotices.txt','LYRICS-LANGUAGE-LICENSE.txt','WINGET-INDEX-LICENSE.txt','WEBVIEW2-LICENSE.txt','WEBVIEW2-NOTICE.txt')) { if (!$zip.GetEntry($notice)) { throw "Missing $notice in $name" } }
+        foreach($notice in $notices) { if (!$zip.GetEntry($notice)) { throw "Missing $notice in $name" } }
         Write-Output "PASS $name contents and all required notices"
     } finally { $zip.Dispose() }
 }

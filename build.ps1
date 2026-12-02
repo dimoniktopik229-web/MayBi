@@ -65,8 +65,8 @@ Copy-Item -LiteralPath $executable -Destination (Join-Path $outputPath "MayBi-$R
 # Retain the local build alias; official release assets always use the RID-qualified name.
 Copy-Item -LiteralPath $executable -Destination (Join-Path $outputPath 'MayBi-Setup.exe') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LICENSE') -Destination (Join-Path $outputPath 'LICENSE') -Force
-foreach ($notice in @('ScreenRecorderLib-LICENSE.txt','QRCoder-LICENSE.txt','ZXing.Net-LICENSE.txt','START-SHELL-APACHE-LICENSE.txt','EVERYTHING-ES-LICENSE.txt','LUCIDE-LICENSE.txt','MANROPE-OFL.txt', 'NAudio-LICENSE.txt', 'System.Speech-LICENSE.txt', 'DOTNET-LICENSE.txt', 'DOTNET-ThirdPartyNotices.txt','ROMAJI-ThirdPartyNotices.txt','LYRICS-LANGUAGE-LICENSE.txt','WINGET-INDEX-LICENSE.txt','WEBVIEW2-LICENSE.txt','WEBVIEW2-NOTICE.txt')) {
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "licenses\$notice") -Destination (Join-Path $outputPath $notice) -Force
+foreach ($notice in (Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'licenses') -File -Filter '*.txt')) {
+    Copy-Item -LiteralPath $notice.FullName -Destination $outputPath -Force
 }
 if (!$SkipTests -and $canExecute) {
     $testProcess = Start-Process -FilePath $executable -ArgumentList @('--self-test', '--report', ('"' + (Join-Path $outputPath 'unit-report.txt') + '"')) -WindowStyle Hidden -PassThru -Wait
