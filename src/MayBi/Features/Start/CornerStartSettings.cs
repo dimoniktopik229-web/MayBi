@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+
+namespace MayBi;
+
+public sealed partial class Settings
+{
+    public bool StartMenuWinKey {get;set;}=true;
+    public bool StartMenuPhonePanel {get;set;}=true;
+    public bool StartSearchEverything {get;set;}=true;
+    public string StartEverythingPath {get;set;}="";
+    public string StartSearchEngine {get;set;}="Google";
+    public string StartSearchBrowser {get;set;}="";
+    public List<StartBrowser> StartBrowsers {get;set;}=new();
+    public List<StartCommandAlias> StartCommandAliases {get;set;}=new();
+    public Dictionary<string,string> StartPreferredAppVariants {get;set;}=new(StringComparer.OrdinalIgnoreCase);
+    public bool StartMenuPlayful {get;set;}=true;
+    public bool StartMenuEnabled {get;set;}=true;
+    public string StartMenuCorner {get;set;}="BottomRight";
+    public string StartMenuMonitor {get;set;}="";
+    internal void NormalizeStartMenu()
+    {
+        NormalizeStartContent();
+        if(Array.IndexOf(CornerStartLayout.Corners,StartMenuCorner)<0)StartMenuCorner="BottomRight";
+        StartMenuMonitor??="";StartEverythingPath??="";StartSearchBrowser??="";
+        if(Array.IndexOf(StartWebSearch.Engines,StartSearchEngine)<0)StartSearchEngine="Google";
+        StartBrowsers=(StartBrowsers??new()).Where(b=>b!=null && !string.IsNullOrWhiteSpace(b.Name) && Path.IsPathFullyQualified(b.Path??"") && b.Path!.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)).GroupBy(b=>b.Path,StringComparer.OrdinalIgnoreCase).Select(g=>g.First()).Take(16).ToList();
+        StartCommandAliases=StartUniversalSearch.NormalizeAliases(StartCommandAliases);
+        StartPreferredAppVariants=(StartPreferredAppVariants??new()).Where(entry=>entry.Key.Length is >0 and <=256
+            &&entry.Value?.Length is >0 and <=4096&&!entry.Key.Any(char.IsControl)&&!entry.Value.Any(char.IsControl))
+            .DistinctBy(entry=>entry.Key,StringComparer.OrdinalIgnoreCase).Take(32).ToDictionary(entry=>entry.Key,entry=>entry.Value,StringComparer.OrdinalIgnoreCase);
+    }
+}
+
+// All dimensions here are DIPs. Physical monitor origins are converted only at the HWND boundary.
+internal static class CornerStartLayout
+{
+    internal static readonly string[] Corners={"BottomRight","BottomLeft","TopRight","TopLeft"};
+    internal static bool Left(string corner)=>corner.EndsWith("Left",StringComparison.Ordinal);
+    internal static bool Top(string corner)=>corner.StartsWith("Top",StringComparison.Ordinal);
+    internal static Rect Frame(double width,double height,double progress,double hover,string corner)
+    {
+        progress=Math.Clamp(progress,0,1);hover=Math.Clamp(hover,0,1)*(1-progress);
+        double w=Math.Min(width,60+(width-60)*progress+10*hover);
+        double h=Math.Min(height,60+(height-60)*progress+5*hover);
+        return new(Left(corner)?0:width-w,Top(corner)?0:height-h,w,h);
+    }
+    internal static Point Position(Rect workArea,double scale,double width,double height,string corner)
+        =>new(Left(corner)?workArea.Left:workArea.Right-Math.Ceiling(width*scale),Top(corner)?workArea.Top:workArea.Bottom-Math.Ceiling(height*scale));
+    internal static Geometry Contour(Rect box,double progress,string corner)
+    {
+        // The corner touching the two screen edges stays square. The opposite corner is the drop's belly.
+        double belly=50-14*Math.Clamp(progress,0,1),shoulder=34*Math.Clamp(progress,0,1);
+        double tl=shoulder,tr=shoulder,br=shoulder,bl=shoulder;
+        switch(corner){case "TopLeft":tl=0;br=belly;break;case "TopRight":tr=0;bl=belly;break;case "BottomLeft":bl=0;tr=belly;break;default:br=0;tl=belly;break;}
+        double limit=Math.Min(box.Width,box.Height)/2;
+        tl=Math.Min(tl,limit);tr=Math.Min(tr,limit);br=Math.Min(br,limit);bl=Math.Min(bl,limit);
+        double x=box.X,y=box.Y,r=box.Right,b=box.Bottom,k=.62;
+        var g=new StreamGeometry();using(var c=g.Open())
+        {
+            c.BeginFigure(new(x+tl,y),true,true);c.LineTo(new(r-tr,y),true,false);
+            c.BezierTo(new(r-tr+k*tr,y),new(r,y+tr-k*tr),new(r,y+tr),true,false);
+            c.LineTo(new(r,b-br),true,false);c.BezierTo(new(r,b-br+k*br),new(r-br+k*br,b),new(r-br,b),true,false);
+            c.LineTo(new(x+bl,b),true,false);c.BezierTo(new(x+bl-k*bl,b),new(x,b-bl+k*bl),new(x,b-bl),true,false);
+            c.LineTo(new(x,y+tl),true,false);c.BezierTo(new(x,y+tl-k*tl),new(x+tl-k*tl,y),new(x+tl,y),true,false);
+        }
+        g.Freeze();return g;
+    }
+}

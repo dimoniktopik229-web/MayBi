@@ -1,0 +1,532 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace MayBi;
+
+internal sealed partial class MayDockCoordinator:IDisposable
+{
+    private readonly App app;
+    private readonly VisibilityCoordinator visibility;
+    private readonly bool fixture,headless;
+    private readonly DispatcherTimer debounce,refresh,wake;
+    private readonly Dictionary<string,DockMonitorSession> sessions=new(StringComparer.OrdinalIgnoreCase);
+    private DockDisplaySnapshot[] displays=[];
+    private DockDisplaySnapshot[]? diagnosticDisplays;
+    private readonly Dictionary<string,string> pinMatches=new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<IntPtr> eventHooks=[];
+    private readonly DesktopEvent callback;
+    private DockWindow[] windows=[];
+    private bool disposed,reading,dirty,blocked,matching;
+    private IntPtr foreground;
+    private string foregroundMonitor="";
+    private DockWindowIdentity beforeMouseActivation;
+    private long mouseActivationTime;
+    private int windowActionSequence;
+    private readonly HashSet<DockWindowIdentity> diagnosticActionWindows=[];
+    internal Task<DockWindowActionResult>? DiagnosticLastWindowAction {get;private set;}
+    private string pinSignature="";
+    private string surfaceSettingsKey="";
+    private static readonly System.Reflection.PropertyInfo[] surfaceSettings=typeof(Settings).GetProperties().Where(p=>p.CanRead&&(p.Name.StartsWith("MayStage",StringComparison.Ordinal)||p.Name.StartsWith("MayDock",StringComparison.Ordinal)&&p.Name is not ("MayDockCategoryOverrides" or "MayDockSavedLayouts" or "MayDockPreviousLayout" or "MayDockPreviousLibraryLayout")&&(!p.Name.StartsWith("MayDockLibrary",StringComparison.Ordinal)||p.Name=="MayDockLibraryEnabled"))).OrderBy(p=>p.Name,StringComparer.Ordinal).ToArray();
+    internal static string SurfaceSettingsKey(Settings settings)=>JsonSerializer.Serialize(surfaceSettings.ToDictionary(p=>p.Name,p=>p.GetValue(settings)))+$"/{settings.GlassOpacity}/{GlassTransparency.PaletteKey(settings)}";
+    internal IReadOnlyList<DockMonitorSession> Sessions=>sessions.Values.ToArray();
+    internal MayDockWindow? Dock=>sessions.Values.Select(s=>s.Dock).FirstOrDefault(w=>w!=null);
+    internal MayStageWindow? Stage=>sessions.Values.Select(s=>s.Stage).FirstOrDefault(w=>w!=null);
+    private IEnumerable<DockSurface> Surfaces
+    {
+        get{foreach(var session in sessions.Values){if(session.Dock!=null)yield return session.Dock;if(session.Stage!=null)yield return session.Stage;}}
+    }
+    internal MayDockWindow? DockFor(DockSurface? source)
+    {
+        if(source!=null)return sessions.Values.FirstOrDefault(s=>ReferenceEquals(s.Settings,source.SurfaceSettings))?.Dock;
+        if(Settings.MayDockIndependentDisplays&&!fixture&&Native.CursorPoint(out var pointer))
+        {
+            var screen=displays.FirstOrDefault(d=>d.Bounds.Contains(new Point(pointer.X,pointer.Y)));
+            var local=sessions.Values.Select(s=>s.Dock).FirstOrDefault(d=>d?.Monitor==screen?.Id);if(local!=null)return local;
+        }
+        return Dock;
+    }
+    internal IMayDockSurfaceSettings SurfacePreferences(DockSurface? source)=>source?.SurfaceSettings??(Settings.MayDockIndependentDisplays?DockFor(null)?.SurfaceSettings:null)??Settings;
+    internal DockDisplaySnapshot ResolveDisplay(string monitor)=>displays.FirstOrDefault(s=>s.Id.Equals(monitor,StringComparison.OrdinalIgnoreCase))??displays.FirstOrDefault(s=>s.Primary)??displays.First();
+    internal Settings Settings=>app.Settings;
+    internal DockWindow[] Windows=>windows;
+    internal bool Fixture=>fixture;
+    internal bool Headless=>headless;
+    internal MayDockCoordinator(App app,bool fixture=false,bool headless=false,IReadOnlyList<DockDisplaySnapshot>? fixtureDisplays=null)
+    {
+        this.app=app;this.fixture=fixture;this.headless=headless;
+        if(fixtureDisplays!=null)
+        {
+            RequireDisplayFixture();ValidateDisplayFixture(fixtureDisplays);diagnosticDisplays=fixtureDisplays.ToArray();
+        }
+        visibility=VisibilityCoordinator.For(app);callback=OnEvent;
+        debounce=new(DispatcherPriority.Background,app.Dispatcher){Interval=TimeSpan.FromMilliseconds(250)};debounce.Tick+=async(_,_)=>{debounce.Stop();await Read();};
+        refresh=new(DispatcherPriority.Background,app.Dispatcher){Interval=TimeSpan.FromSeconds(8)};refresh.Tick+=(_,_)=>Request();
+        wake=new(DispatcherPriority.Background,app.Dispatcher){Interval=TimeSpan.FromMilliseconds(110)};wake.Tick+=(_,_)=>Evaluate(true);
+        app.SettingsChanged+=Configure;if(app.WindowsShell!=null)app.WindowsShell.Changed+=Configure;visibility.Changed+=OnVisibility;Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=DisplaysChanged;
+        Configure();
+    }
+    private void DisplaysChanged(object? sender,EventArgs e)=>app.Dispatcher.BeginInvoke(new Action(()=>ConfigureSurfaces(true)));
+    private void Configure()=>ConfigureSurfaces(false);
+    private void ConfigureSurfaces(bool force)
+    {
+        if(disposed)return;
+        string key=SurfaceSettingsKey(Settings)+$"/{MayFinderAppearance.EffectiveStyle}/{Accessibility.HighContrast}/{Motion.Enabled}/{Motion.SimplifyEffects}/{app.WindowsShell?.Hidden}";
+        if(!force&&key==surfaceSettingsKey){ConfigureLibrary();Evaluate();return;}
+        displays=diagnosticDisplays??DockDisplaySnapshot.Read();
+        if(displays.Length==0)throw new InvalidOperationException("At least one display snapshot is required.");
+        var targets=DockMonitorPlanner.Targets(Settings,displays);
+        foreach(var stale in sessions.Keys.Where(id=>!targets.Any(t=>t.Id.Equals(id,StringComparison.OrdinalIgnoreCase))).ToArray())
+        {sessions[stale].Dispose();sessions.Remove(stale);}
+        foreach(var target in targets)
+        {
+            if(sessions.TryGetValue(target.Id,out var previous)&&!ReferenceEquals(previous.Settings,target.Settings))
+            {previous.Dispose();sessions.Remove(target.Id);}
+            if(!sessions.TryGetValue(target.Id,out var session))sessions[target.Id]=session=new(target);
+            if(session.Settings.MayDockEnabled&&session.Dock==null)session.Dock=new(this,app,session.Settings);
+            if(!session.Settings.MayDockEnabled&&session.Dock!=null){session.Dock.DisposeSurface();session.Dock=null;session.DockReveal.Reset();}
+            if(session.Settings.MayStageEnabled&&session.Stage==null)session.Stage=new(this,app,session.Settings);
+            if(!session.Settings.MayStageEnabled&&session.Stage!=null){session.Stage.DisposeSurface();session.Stage=null;session.StageReveal.Reset();}
+            bool addon=session.Settings.MayDockEnabled&&session.Settings.MayDockRecentFilesEnabled&&session.Settings.MayDockRecentAddonEdge!="Dock";
+            if(addon&&session.RecentAddon==null)session.RecentAddon=new(this,app,session.Settings);
+            else if(!addon&&session.RecentAddon!=null){session.RecentAddon.Close();session.RecentAddon=null;}
+            session.Dock?.Configure();session.Stage?.Configure();
+        }
+        // New profiles become part of the key only after reconciliation.
+        surfaceSettingsKey=SurfaceSettingsKey(Settings)+$"/{MayFinderAppearance.EffectiveStyle}/{Accessibility.HighContrast}/{Motion.Enabled}/{Motion.SimplifyEffects}/{app.WindowsShell?.Hidden}";
+        ConfigureLibrary();if(!headless)ResolvePins();UpdateSurfaces();Evaluate();
+        if(!fixture&&Surfaces.Any()&&eventHooks.Count==0)
+        {
+            foreach(var range in new[]{(0x3u,0x3u),(0x8000u,0x8003u),(0x800Bu,0x800Cu),(0x8017u,0x8018u),(0x16u,0x17u)})
+            {var handle=SetWinEventHook(range.Item1,range.Item2,IntPtr.Zero,callback,0,0,2);if(handle!=IntPtr.Zero)eventHooks.Add(handle);}
+        }
+        if(!Surfaces.Any())StopEvents();else Request();
+    }
+    private void RequireDisplayFixture()
+    {
+        if(!fixture||!app.DiagnosticMode||!Environment.GetCommandLineArgs().Contains("--isolated-diagnostics"))
+            throw new InvalidOperationException("Synthetic displays require isolated diagnostics.");
+    }
+    private static void ValidateDisplayFixture(IReadOnlyList<DockDisplaySnapshot> value)
+    {
+        if(value.Count==0||value.Any(d=>!MayDockDisplayProfilePolicy.ValidMonitorId(d.Id)||d.Bounds.IsEmpty||d.WorkArea.IsEmpty||d.Bounds.Width<=0||d.Bounds.Height<=0||d.WorkArea.Width<=0||d.WorkArea.Height<=0||!double.IsFinite(d.Scale)||d.Scale<=0)||value.Select(d=>d.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=value.Count)
+            throw new ArgumentException("Synthetic display snapshots require unique identities and valid geometry.");
+    }
+    internal void DiagnosticSetDisplays(params DockDisplaySnapshot[] value)
+    {RequireDisplayFixture();ValidateDisplayFixture(value);diagnosticDisplays=value.ToArray();ConfigureSurfaces(true);}
+    private void StopEvents(){foreach(var hook in eventHooks)UnhookWinEvent(hook);eventHooks.Clear();debounce.Stop();refresh.Stop();wake.Stop();}
+    private void OnEvent(IntPtr hook,uint type,IntPtr hwnd,int obj,int child,uint thread,uint time)
+    {
+        if(disposed||blocked||obj!=0||child!=0||hwnd==IntPtr.Zero)return;
+        // Location events are very frequent (including child controls). Only
+        // tracked top-level windows need a geometry refresh; an invisible
+        // panel has no native thumbnail to reposition.
+        if((type is 0x800B or 0x800C)&&(!Surfaces.Any(s=>s.IsVisible)||!windows.Any(w=>w.Handle==hwnd)))return;
+        if(type==3)foreach(var session in sessions.Values)session.Stage?.ObserveForeground(Native.GetForegroundWindow());
+        Request();
+    }
+    private void OnVisibility(VisibilitySnapshot state)
+    {
+        if(disposed)return;
+        if(foregroundMonitor!=state.Monitor){foregroundMonitor=state.Monitor;Request();}
+        ObserveLibraryForeground(state);
+        if(foreground!=state.Foreground){foreground=state.Foreground;foreach(var session in sessions.Values){session.Stage?.ObserveForeground(foreground);session.DockReveal.Reset();session.StageReveal.Reset();}UpdateSurfaces();Request();}
+        Evaluate();
+    }
+    private void Request()
+    {
+        if(disposed||fixture||blocked||!Surfaces.Any())return;
+        if(reading){dirty=true;return;}if(!debounce.IsEnabled)debounce.Start();
+    }
+    private async Task Read()
+    {
+        if(disposed||fixture||blocked||reading||!Surfaces.Any())return;
+        reading=true;dirty=false;
+        try
+        {
+            var result=await Task.Run(DockWindowCatalog.Read);
+            if(!disposed&&!blocked)
+            {
+                // An asynchronous catalog read may straddle a window closing
+                // or minimizing. Revalidate before publishing; the queued
+                // second read then adds newly created windows and metadata.
+                windows=result.Select(DockWindowCatalog.RefreshState).OfType<DockWindow>().ToArray();ObserveLibraryForeground(visibility.Current,true);Library?.RefreshRibbon();UpdateSurfaces();Evaluate();
+            }
+        }
+        catch(Exception ex){if(!disposed)app.Store.Log(ex);}
+        finally{reading=false;if(dirty&&!disposed)Request();}
+    }
+    private async void ResolvePins()
+    {
+        var pins=sessions.Values.SelectMany(s=>s.Settings.MayDockPins).DistinctBy(DockPinPolicy.Identity,StringComparer.OrdinalIgnoreCase).OrderBy(DockPinPolicy.Identity,StringComparer.OrdinalIgnoreCase).Select(p=>new Shortcut{Name=p.Name,Target=p.Target,AppId=p.AppId}).ToArray();
+        string signature=string.Join("|",pins.Select(DockPinPolicy.Identity));
+        if(signature==pinSignature||matching)return;matching=true;pinSignature=signature;
+        try
+        {
+            var resolved=await ShellWorker.Run(()=>pins.Select(p=>(Id:DockPinPolicy.Identity(p),Key:DockPinPolicy.MatchKey(p))).Where(x=>x.Key!=null).ToArray());
+            if(disposed)return;pinMatches.Clear();foreach(var match in resolved)pinMatches[match.Id]=match.Key!;RebuildLibraryWindowKeys();ObserveLibraryForeground(visibility.Current,true);UpdateSurfaces();Evaluate();
+        }
+        catch(Exception ex){if(!disposed)app.Store.Log(ex);}
+        finally{matching=false;if(!disposed&&string.Join("|",sessions.Values.SelectMany(s=>s.Settings.MayDockPins).DistinctBy(DockPinPolicy.Identity,StringComparer.OrdinalIgnoreCase).OrderBy(DockPinPolicy.Identity,StringComparer.OrdinalIgnoreCase).Select(DockPinPolicy.Identity))!=pinSignature)ResolvePins();}
+    }
+    private void UpdateSurfaces()
+    {
+        if(disposed)return;
+        foreach(var session in sessions.Values)
+        {
+            var s=session.Settings;var local=DockMonitorPlanner.WindowsFor(session.Target,windows);
+            session.Dock?.SetEntries(session.Projection.Build(s.MayDockPins,pinMatches,local,s.MayDockShowRunning),visibility.Current.RuleWindow);
+            session.Stage?.SetWindows(local,visibility.Current.RuleWindow);
+        }
+    }
+    private void Evaluate(bool pointerTick=false)
+    {
+        if(disposed||headless)return;var snapshot=visibility.Current;EvaluateLibrary(snapshot);
+        bool freeze=Surfaces.All(surface=>DockPlacement.GameBlocked(snapshot,surface.Monitor));
+        bool previous=blocked;blocked=freeze;if(freeze){debounce.Stop();refresh.Stop();}else if(!fixture&&previous)Request();
+        bool desktop=fixture?!snapshot.Eligible:DockWindowCatalog.Desktop(snapshot.Foreground);
+        Native.Point pt=default;bool pointer=!fixture&&Native.CursorPoint(out pt);var point=new Point(pt.X,pt.Y);long now=Environment.TickCount64;
+        bool needWake=false;
+        foreach(var session in sessions.Values)
+        {
+            var s=session.Settings;var dock=session.Dock;var stage=session.Stage;
+            if(session.RecentAddon!=null&&dock!=null)session.RecentAddon.Reconcile(ResolveDisplay(dock.Monitor),snapshot,Library?.IsVisible==true);
+            if(dock!=null)
+            {
+                bool stopped=DockPlacement.GameBlocked(snapshot,dock.Monitor);
+                bool normal=!stopped&&DockPlacement.NormallyVisible(s.MayDockVisibility,snapshot,dock.Monitor,dock.DesiredPixels,desktop);
+                var state=session.DockReveal;
+                bool reveal=CheckReveal(dock,normal,stopped,pointer,point,now,ref state.Overridden,ref state.Leave,ref state.Entered,s.MayDockEdge);
+                dock.SetVisible(reveal||(!stopped&&Library?.IsVisible==true&&ReferenceEquals(LibraryDock,dock)),stopped);needWake|=!stopped&&!normal;
+            }
+            if(stage!=null)
+            {
+                bool stopped=DockPlacement.GameBlocked(snapshot,stage.Monitor),has=stage.HasStageContent;
+                bool normal=has&&!stopped&&DockPlacement.StageNormallyVisible(s.MayStageVisibility,snapshot,stage.Monitor,stage.ScreenPixels,stage.WorkPixels,stage.DesiredPixels,desktop);
+                var state=session.StageReveal;
+                bool reveal=has&&CheckReveal(stage,normal,stopped,pointer,point,now,ref state.Overridden,ref state.Leave,ref state.Entered,s.MayStageEdge);
+                bool libraryHere=Library?.IsVisible==true&&Library.Monitor==stage.Monitor;
+                stage.SetVisible(reveal&&!libraryHere,stopped);needWake|=has&&!stopped&&!normal;
+            }
+        }
+        if(!fixture&&needWake){if(!wake.IsEnabled)wake.Start();}else wake.Stop();
+        // A single periodic fallback for all visible panels. Hidden inventory
+        // remains event-driven, even when other monitors run a game.
+        if(!fixture&&!freeze&&Surfaces.Any(s=>s.IsVisible)){if(!refresh.IsEnabled){refresh.Start();Request();}}
+        else refresh.Stop();
+    }
+    private static bool CheckReveal(DockSurface surface,bool normal,bool blocked,bool pointer,Point pt,long now,ref bool overridden,ref long leave,ref long entered,string edge)
+    {
+        if(blocked){overridden=false;leave=entered=0;return false;}
+        if(normal){overridden=false;leave=entered=0;return true;}
+        if(surface.IsActive||surface.MenuOpen||surface.Dragging||surface.Pressing){overridden=true;leave=0;return true;}
+        if(!pointer)return overridden;
+        bool inWake=DockPlacement.Wake(surface.DesiredPixels,surface.WorkPixels,edge,4*surface.Scale).Contains(pt)||DockPlacement.Wake(surface.DesiredPixels,surface.ScreenPixels,edge,4*surface.Scale).Contains(pt);
+        if(inWake)
+        {
+            if(entered==0)entered=now;
+            if(now-entered>=150||overridden){overridden=true;leave=0;}
+        }
+        else entered=0;
+        if(overridden)
+        {
+            var area=surface.DesiredPixels;area.Inflate(14*surface.Scale,14*surface.Scale);
+            if(area.Contains(pt)||inWake||surface.IsActive||surface.MenuOpen||surface.Dragging||surface.Pressing)leave=0;
+            else if(leave==0)leave=now;
+            else if(now-leave>=450){overridden=false;leave=0;}
+        }
+        return overridden;
+    }
+    internal void RefreshAfterAction(){visibility.Request();Request();}
+    internal void RequestStageVisibility()=>visibility.Request();
+    internal void Open(Shortcut shortcut)
+    {
+        if(fixture)return;
+        try{ShortcutService.Open(shortcut);RecordLibraryLaunch(shortcut);}catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Could not open item"),ex.Message);}
+        RefreshAfterAction();
+    }
+    internal void CaptureForegroundBeforeActivation()
+    {
+        var current=Native.GetForegroundWindow();
+        beforeMouseActivation=Native.IsExternalWindow(current)?DockWindowCatalog.Identity(current):default;
+        mouseActivationTime=Environment.TickCount64;
+    }
+    // Native fixture actions are opt-in, isolated, and confined to explicitly
+    // registered same-process source windows. Ordinary fixture clicks stay inert.
+    internal void DiagnosticEnableWindowActions(params DockWindow[] entries)
+    {
+        if(!fixture||!app.DiagnosticMode||!Environment.GetCommandLineArgs().Contains("--isolated-diagnostics")||entries.Any(w=>w.Pid!=Environment.ProcessId||!DockWindowCatalog.Valid(w)))
+            throw new InvalidOperationException("Native dock actions require isolated, same-process fixture windows.");
+        diagnosticActionWindows.Clear();foreach(var window in entries)diagnosticActionWindows.Add(new(window.Handle,window.Pid));
+    }
+    internal void SelectActiveStageWindow(DockWindow window,DockWindowPress press)=>SelectWindow(window,true,press,minimizeOnly:true);
+    internal async void SelectWindow(DockWindow window,bool minimizeIfActive=false,DockWindowPress? press=null,bool minimizeOnly=false)
+    {
+        if(fixture)
+        {
+            DiagnosticLastWindowAction=null;
+            if(!diagnosticActionWindows.Contains(new(window.Handle,window.Pid))||window.Pid!=Environment.ProcessId||!DockWindowCatalog.Valid(window))return;
+        }
+        var before=press?.Foreground??(Environment.TickCount64-mouseActivationTime<=2000?beforeMouseActivation:default);beforeMouseActivation=default;
+        int sequence=++windowActionSequence;
+        try
+        {
+            if(press is {} pressed)StageClickTrace.Press("select",pressed.Surface,new(window.Handle,window.Pid),DockWindowCatalog.Identity(Native.GetForegroundWindow()),pressed.Foreground);
+            var action=DockWindowCatalog.SelectAsync(window,minimizeIfActive,before,()=>!disposed&&sequence==windowActionSequence,press?.Surface??IntPtr.Zero,minimizeOnly);
+            if(fixture)DiagnosticLastWindowAction=action;
+            var result=await action;
+            if(press is {} completed)
+            {
+                StageClickTrace.Result(completed.Surface,new(window.Handle,window.Pid),result,Native.IsIconic(window.Handle),DockWindowCatalog.Identity(Native.GetForegroundWindow()));
+                if(!disposed&&sequence==windowActionSequence)
+                    foreach(var stage in sessions.Values.Select(s=>s.Stage).OfType<MayStageWindow>())
+                        if(new System.Windows.Interop.WindowInteropHelper(stage).Handle==completed.Surface)stage.ConfirmSelection(window,result.Status);
+            }
+            if(!disposed&&!fixture&&sequence==windowActionSequence)
+            {
+                // Show the confirmed minimized/restored state immediately,
+                // while the normal event-driven catalog refresh gathers names
+                // and other windows on a worker.
+                windows=windows.Select(w=>w.Handle==window.Handle?DockWindowCatalog.RefreshState(w):w).OfType<DockWindow>().ToArray();
+                UpdateSurfaces();Evaluate();
+            }
+            if(!disposed&&!fixture&&!result.Succeeded&&result.Status!=DockWindowActionStatus.Superseded)
+            {
+                string detail=result.Status==DockWindowActionStatus.MinimizeNotConfirmed?"Windows did not allow this window to be minimized.":result.Status==DockWindowActionStatus.Unavailable?"This window is no longer available.":result.Status==DockWindowActionStatus.RestoreNotConfirmed?"Windows did not restore this window. It may be busy or restricted by Windows.":"Windows did not allow this window to become active.";
+                app.Store.Log(new InvalidOperationException($"Window action {result.Status}: HWND={window.Handle}, PID={window.Pid}, restore accepted={result.RestoreAccepted}, foreground accepted={result.ForegroundAccepted}."));
+                app.Notify(Localization.Text("Could not activate window"),window.Title+"\n"+Localization.Text(detail));
+            }
+        }
+        catch(Exception ex){if(!disposed&&!fixture){app.Store.Log(ex);app.Notify(Localization.Text("Could not activate window"),window.Title);}}
+        finally{if(!disposed)RefreshAfterAction();}
+    }
+    internal void Minimize(DockWindow window){windowActionSequence++;beforeMouseActivation=default;if(!fixture)DockWindowCatalog.Minimize(window);RefreshAfterAction();}
+    internal void CloseWindow(DockWindow window){windowActionSequence++;beforeMouseActivation=default;if(!fixture)DockWindowCatalog.Close(window);RefreshAfterAction();}
+    internal void AddPin(Shortcut pin,int index=-1,DockSurface? source=null)
+    {
+        var s=SurfacePreferences(source);
+        if(!DockPinPolicy.Valid(pin)||s.MayDockPins.Count>=60||s.MayDockPins.Any(x=>DockPinPolicy.Identity(x).Equals(DockPinPolicy.Identity(pin),StringComparison.OrdinalIgnoreCase)))return;
+        var copy=new Shortcut{Name=pin.Name,Target=pin.Target,AppId=pin.AppId};
+        if(index<0)s.MayDockPins.Add(copy);else s.MayDockPins.Insert(Math.Clamp(index,0,s.MayDockPins.Count),copy);app.ChangeSettings();
+    }
+    internal void RemovePin(string identity,DockSurface? source=null)
+    {if(SurfacePreferences(source).MayDockPins.RemoveAll(p=>DockPinPolicy.Identity(p).Equals(identity,StringComparison.OrdinalIgnoreCase))>0)app.ChangeSettings();}
+    internal void MovePin(string identity,int index,DockSurface? source=null)
+    {if(DockPinPolicy.Move(SurfacePreferences(source).MayDockPins,identity,index))app.ChangeSettings();}
+    internal void AddPaths(IEnumerable<string> paths,int index=-1,DockSurface? source=null)
+    {
+        if(fixture)return;bool changed=false;var s=SurfacePreferences(source);
+        foreach(string path in paths.Take(60))
+        {
+            var pin=new Shortcut{Name=Path.GetFileNameWithoutExtension(path.TrimEnd('\\','/')),Target=path};
+            if(!DockPinPolicy.Valid(pin)||!File.Exists(path)&&!Directory.Exists(path))continue;
+            if(s.MayDockPins.Count<60&&!s.MayDockPins.Any(x=>DockPinPolicy.Identity(x).Equals(DockPinPolicy.Identity(pin),StringComparison.OrdinalIgnoreCase))){if(index<0)s.MayDockPins.Add(pin);else {index=Math.Clamp(index,0,s.MayDockPins.Count);s.MayDockPins.Insert(index++,pin);}changed=true;}
+        }
+        if(changed)app.ChangeSettings();
+    }
+    internal void PickApp(Window owner,DockSurface? source=null){if(!fixture)new AppPicker(owner,pin=>AddPin(pin,source:source??owner as DockSurface)).Show();}
+    internal void PickFile(Window owner,DockSurface? source=null)
+    {
+        if(fixture)return;var picker=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text("Add file or application"),Filter=Localization.Text("All files")+"|*.*",Multiselect=true};
+        if(picker.ShowDialog(owner)==true)AddPaths(picker.FileNames,source:source??owner as DockSurface);
+    }
+    internal void PickFolder(Window owner,DockSurface? source=null)
+    {
+        if(fixture)return;var picker=new Microsoft.Win32.OpenFolderDialog{Title=Localization.Text("Add folder")};
+        if(picker.ShowDialog(owner)==true)AddPaths([picker.FolderName],source:source??owner as DockSurface);
+    }
+    internal void OpenSettings(DockSurface? source=null)
+    {
+        app.ShowSettings("MayDock");
+        if(Settings.MayDockIndependentDisplays&&source?.SurfaceSettings is MayDockDisplayProfile profile)app.ActiveSettingsWindow?.OpenMayDockProfile(profile.MonitorId);
+    }
+    internal void OpenStageSettings(MayStageWindow source)
+    {
+        app.ShowSettings("MayStage");
+        if(Settings.MayDockIndependentDisplays&&source.SurfaceSettings is MayDockDisplayProfile profile)app.ActiveSettingsWindow?.OpenMayStageProfile(profile.MonitorId);
+    }
+    internal void OpenStart()=>app.OpenStartMenu();
+    internal void OpenRecycleBin()
+    {if(fixture)return;try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe","shell:RecycleBinFolder"){UseShellExecute=true});}catch(Exception ex){app.Notify(Localization.Text("Could not open item"),ex.Message);}}
+    internal void SetFixture(DockWindow[] entries)
+    {if(!fixture)throw new InvalidOperationException();windows=entries;UpdateSurfaces();Evaluate();}
+    public void Dispose()
+    {
+        if(disposed)return;disposed=true;StopEvents();app.SettingsChanged-=Configure;if(app.WindowsShell!=null)app.WindowsShell.Changed-=Configure;visibility.Changed-=OnVisibility;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=DisplaysChanged;
+        DisposeLibrary();foreach(var session in sessions.Values)session.Dispose();sessions.Clear();windows=[];
+    }
+    private delegate void DesktopEvent(IntPtr hook,uint type,IntPtr hwnd,int objectId,int childId,uint thread,uint time);
+    [DllImport("user32.dll")]private static extern IntPtr SetWinEventHook(uint min,uint max,IntPtr module,DesktopEvent callback,uint process,uint thread,uint flags);
+    [DllImport("user32.dll")]private static extern bool UnhookWinEvent(IntPtr hook);
+}
+
+internal abstract class DockSurface:StableWindow
+{
+    protected readonly MayDockCoordinator coordinator;
+    protected readonly App app;
+    private IntPtr hwnd;
+    private Rect lastPixels=Rect.Empty,slideStart=Rect.Empty,slideTarget=Rect.Empty;
+    private Geometry? clippedSource;
+    private Geometry clippedContour=Geometry.Empty;
+    private Rect clippedBounds=Rect.Empty;
+    private bool disposed,requestedVisible,sliding;
+    private string screenEdge="Bottom";
+    private readonly double fallbackRadius;
+    private readonly DispatcherTimer slideTimer;
+    private long slideStamp;
+    private double slideDuration;
+    protected virtual bool AnimateVisibility=>this is MayDockWindow or MayStageWindow;
+    protected virtual Geometry SurfaceContour()=>Content is SurfaceBorder border?border.Contour:new RectangleGeometry(new Rect(0,0,Math.Max(1,ActualWidth),Math.Max(1,ActualHeight)),fallbackRadius,fallbackRadius);
+    private string monitor="";
+    internal string Monitor=>monitor;
+    internal IMayDockSurfaceSettings SurfaceSettings {get;}
+    internal Rect DesiredPixels {get;private set;}=Rect.Empty;
+    internal Rect WorkPixels {get;private set;}=Rect.Empty;
+    internal Rect ScreenPixels {get;private set;}=Rect.Empty;
+    internal double Scale {get;private set;}=1;
+    internal bool MenuOpen {get;set;}
+    internal bool Dragging {get;set;}
+    internal bool Pressing {get;set;}
+    protected DockSurface(MayDockCoordinator coordinator,App app,bool transparent,double radius,bool nativeBackdrop=true,IMayDockSurfaceSettings? surfaceSettings=null)
+    {
+        this.coordinator=coordinator;this.app=app;SurfaceSettings=surfaceSettings??app.Settings;fallbackRadius=radius;slideTimer=new(DispatcherPriority.Render,Dispatcher){Interval=TimeSpan.FromMilliseconds(16)};slideTimer.Tick+=(_,_)=>SlideTick();WindowStyle=WindowStyle.None;AllowsTransparency=transparent;ResizeMode=ResizeMode.NoResize;
+        Background=transparent?System.Windows.Media.Brushes.Transparent:UI.Brush("#1B2027");Topmost=true;ShowActivated=false;ShowInTaskbar=false;
+        WindowStartupLocation=WindowStartupLocation.Manual;
+        MayFinderGlass.Attach(this,radius,EffectiveContour,nativeBackdrop);
+        SourceInitialized+=(_,_)=>
+        {
+            hwnd=new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            Native.SetWindowLong(hwnd,-20,Native.GetWindowLong(hwnd,-20)|0x80|(this is MayStageWindow?0x08000000:0));
+            System.Windows.Interop.HwndSource.FromHwnd(hwnd)?.AddHook(MouseActivation);
+            PlaceAt(sliding?slideStart:DesiredPixels);
+        };
+        Closing+=(_,e)=>{if(!disposed&&!app.Quitting){e.Cancel=true;SetVisible(false);}};
+    }
+    private IntPtr MouseActivation(IntPtr window,int message,IntPtr wparam,IntPtr lparam,ref bool handled)
+    {
+        if(message==0x21) // WM_MOUSEACTIVATE precedes WPF mouse/button handling.
+        {
+            if(this is MayStageWindow stage)
+            {
+                stage.CaptureMouseActivation(lparam);handled=true;return new(3); // MA_NOACTIVATE: previews keep the actual app foreground.
+            }
+            coordinator.CaptureForegroundBeforeActivation();
+        }
+        else if(this is MayStageWindow stage)
+        {
+            if(message is 0x201 or 0x203)handled=stage.CaptureMouseDown(window,lparam);
+            else if(message==0x202)handled=stage.CaptureMouseUp(window,lparam);
+            else if(message==0x200)stage.TrackNativePress(lparam,(wparam.ToInt64()&1)!=0);
+            else if(message is 0x215 or 0x1f||message==0x2a3&&!stage.KeepNativePressOnLeave)stage.CancelNativePress(); // capture changed, cancel mode, uncaptured mouse leave
+        }
+        return IntPtr.Zero;
+    }
+    protected void Layout(string monitor,string edge,double width,double height,bool respectTaskbar=true,double offsetX=0,double offsetY=0)
+    {
+        var screen=coordinator.ResolveDisplay(monitor);this.monitor=screen.Id;
+        Scale=screen.Scale;ScreenPixels=screen.Bounds;WorkPixels=respectTaskbar&&app.WindowsShell?.Hidden!=true?screen.WorkArea:screen.Bounds;
+        screenEdge=edge;var previous=DesiredPixels;DesiredPixels=DockPanelOptions.Offset(DockPlacement.Place(WorkPixels,width*Scale,height*Scale,edge,8*Scale),WorkPixels,offsetX*Scale,offsetY*Scale,8*Scale);
+        Width=DesiredPixels.Width/Scale;Height=DesiredPixels.Height/Scale;
+        if(previous==DesiredPixels)return;
+        if(sliding)BeginSlide(requestedVisible,true);else if(IsVisible)PlaceAt(DesiredPixels);
+    }
+    protected double AvailableLength(string monitor,bool horizontal,bool respectTaskbar=true)
+    {
+        var target=coordinator.ResolveDisplay(monitor);
+        var r=respectTaskbar&&app.WindowsShell?.Hidden!=true?target.WorkArea:target.Bounds;return (horizontal?r.Width:r.Height)/target.Scale-20;
+    }
+    private void PlaceAt(Rect target)
+    {
+        if(hwnd==IntPtr.Zero||target.IsEmpty||target==lastPixels)return;
+        // Compare physical pixels: subpixel easing steps must not produce
+        // repeated native moves at the end of a finite transition.
+        target=new(Math.Round(target.X),Math.Round(target.Y),Math.Round(target.Width),Math.Round(target.Height));
+        if(target==lastPixels)return;
+        var previous=lastPixels;lastPixels=target;uint flags=0x10|0x200;if(!previous.IsEmpty)flags|=4;
+        if(!previous.IsEmpty&&Math.Round(previous.Width)==Math.Round(target.Width)&&Math.Round(previous.Height)==Math.Round(target.Height))flags|=1;
+        Native.SetWindowPos(hwnd,new(-1),(int)Math.Round(target.X),(int)Math.Round(target.Y),(int)Math.Round(target.Width),(int)Math.Round(target.Height),flags);
+    }
+    private Geometry EffectiveContour()
+    {
+        var shape=SurfaceContour();if(!sliding||lastPixels.IsEmpty||ScreenPixels.Contains(lastPixels))return shape;
+        var intersection=Rect.Intersect(lastPixels,ScreenPixels);
+        if(intersection.IsEmpty||intersection.Width<=0||intersection.Height<=0)return Geometry.Empty;
+        var local=new Rect((intersection.X-lastPixels.X)/Scale,(intersection.Y-lastPixels.Y)/Scale,intersection.Width/Scale,intersection.Height/Scale);
+        // Transparent magnification reserve may cross the edge before any
+        // visible content does. Keep the original contour in that case.
+        if(local.Contains(shape.Bounds))return shape;
+        local=Rect.Intersect(local,shape.Bounds);
+        if(local.IsEmpty||local.Width<=0||local.Height<=0)return Geometry.Empty;
+        // Native move/size notifications and queued shape requests can ask
+        // several times for the same clip. Preserve identity for Glass's
+        // existing region cache instead of flattening it on each request.
+        if(ReferenceEquals(shape,clippedSource)&&local==clippedBounds)return clippedContour;
+        clippedSource=shape;clippedBounds=local;
+        clippedContour=Geometry.Combine(shape,new RectangleGeometry(local),GeometryCombineMode.Intersect,null);
+        if(clippedContour.CanFreeze)clippedContour.Freeze();return clippedContour;
+    }
+    private Rect HiddenPixels()=>DockPlacement.Hidden(DesiredPixels,ScreenPixels,screenEdge,2*Scale);
+    private bool CanAnimate=>AnimateVisibility&&Motion.Enabled&&!Motion.SimplifyEffects&&!coordinator.Headless;
+    private void BeginSlide(bool visible,bool retarget=false)
+    {
+        double remaining=retarget&&sliding?Math.Max(1,slideDuration-System.Diagnostics.Stopwatch.GetElapsedTime(slideStamp).TotalMilliseconds):0;
+        slideStart=lastPixels.IsEmpty?(visible?HiddenPixels():DesiredPixels):lastPixels;slideTarget=visible?DesiredPixels:HiddenPixels();
+        if(slideStart==slideTarget){FinishSlide();return;}
+        slideTimer.Interval=TimeSpan.FromMilliseconds(1000d/Math.Clamp(Motion.FrameLimit,30,180));
+        // A reversed partial slide covers only its remaining distance. Layout
+        // retargets keep the current deadline rather than repeatedly adding a
+        // complete easing tail while source dimensions settle.
+        slideDuration=remaining>0?remaining:DockPlacement.SlideDuration(slideStart,slideTarget,DesiredPixels,HiddenPixels(),SurfaceSettings.MayDockHideAnimationMs);
+        slideStamp=System.Diagnostics.Stopwatch.GetTimestamp();sliding=true;
+        if(!slideTimer.IsEnabled)slideTimer.Start();
+    }
+    private void SlideTick()
+    {
+        if(disposed||!sliding){slideTimer.Stop();return;}
+        double t=System.Diagnostics.Stopwatch.GetElapsedTime(slideStamp).TotalMilliseconds/Math.Max(1,slideDuration);
+        PlaceAt(DockPlacement.Interpolate(slideStart,slideTarget,t));
+        if(t>=1)FinishSlide();
+    }
+    private void FinishSlide()
+    {
+        slideTimer.Stop();sliding=false;
+        if(requestedVisible){PlaceAt(DesiredPixels);return;}
+        BeforeHide();if(IsVisible)Hide();lastPixels=Rect.Empty;
+    }
+    internal void SetVisible(bool value,bool immediate=false)
+    {
+        if(disposed)return;
+        if(immediate||!CanAnimate)
+        {
+            if(requestedVisible==value&&!sliding&&IsVisible==value)return;
+            requestedVisible=value;slideTimer.Stop();sliding=false;
+            if(value){if(!IsVisible)Show();lastPixels=Rect.Empty;PlaceAt(DesiredPixels);MayFinderGlass.Apply(this);}
+            else if(IsVisible){BeforeHide();Hide();lastPixels=Rect.Empty;}
+            return;
+        }
+        if(requestedVisible==value&&(sliding||IsVisible==value))return;
+        requestedVisible=value;
+        if(value)
+        {
+            if(!IsVisible){slideStart=HiddenPixels();lastPixels=Rect.Empty;sliding=true;Show();PlaceAt(slideStart);MayFinderGlass.Apply(this);}
+            BeginSlide(true);
+        }
+        else if(IsVisible)
+        {
+            OnHideStarted();BeginSlide(false);
+        }
+    }
+    protected virtual void OnHideStarted(){if(this is MayDockWindow)BeforeHide();}
+    protected virtual void BeforeHide(){}
+    internal virtual void DisposeSurface(){if(disposed)return;disposed=true;slideTimer.Stop();sliding=false;BeforeHide();Close();}
+    protected void ShowMenu(FrameworkElement anchor,ContextMenu menu)
+    {menu.PlacementTarget=anchor;menu.Background=MayFinderAppearance.Surface;menu.Foreground=MayFinderAppearance.Ink;menu.BorderBrush=MayFinderAppearance.Line;menu.Opened+=(_,_)=>MenuOpen=true;menu.Closed+=(_,_)=>MenuOpen=false;anchor.ContextMenu=menu;menu.IsOpen=true;}
+}

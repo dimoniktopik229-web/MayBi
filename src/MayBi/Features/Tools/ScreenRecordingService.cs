@@ -1,0 +1,213 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using ScreenRecorderLib;
+using Forms = System.Windows.Forms;
+
+namespace MayBi;
+
+internal sealed record CaptureSource(string Title, string? Display, IntPtr Window, Rectangle Bounds)
+{
+    public override string ToString() => Title;
+}
+internal sealed record CaptureRecordingOptions(bool Limit720p, int Fps, bool SystemAudio, bool Microphone,
+    int Quality = 85, int BitrateMbps = 0, string Codec = "H264", string SystemEndpoint = "", string MicrophoneEndpoint = "", int MaximumHeight = 0);
+internal sealed record CaptureRecordingResult(string Path, string? Error);
+
+// Native Media Foundation owns capture, composition and encoding on its worker threads.
+// Each source is created only after the user has chosen it and pressed Record.
+internal sealed class ScreenRecordingService : IDisposable
+{
+    private readonly SemaphoreSlim commands = new(1, 1);
+    private Recorder? recorder;
+    private FileStream? output;
+    private string outputPath = "";
+    private TaskCompletionSource<CaptureRecordingResult>? completion;
+    private readonly Stopwatch clock = new();
+    private int disposed;
+    internal TimeSpan Elapsed => clock.Elapsed;
+    internal bool IsPaused { get; private set; }
+    internal bool IsRecording { get; private set; }
+    internal bool UsedCompatibilityMode { get; private set; }
+    // Set only by owned-window operation diagnostics; ordinary recordings keep
+    // native tracing disabled and never create a diagnostic log.
+    internal string? DiagnosticNativeLogPath { get; set; }
+    internal Task<CaptureRecordingResult> Finished => completion?.Task ?? Task.FromResult(new CaptureRecordingResult("", null));
+    internal static IReadOnlyList<CaptureSource> Displays() => Forms.Screen.AllScreens.Select((s, i) => new CaptureSource(Localization.Text("Display") + " " + (i + 1) + (s.Primary ? " · " + Localization.Text("Primary") : ""), s.DeviceName, IntPtr.Zero, s.Bounds)).ToArray();
+    internal static IReadOnlyList<CaptureSource> Windows() => Recorder.GetWindows().Where(w => !string.IsNullOrWhiteSpace(w.Title)).Select(w =>
+    {
+        GetWindowRect(w.Handle, out var r); return new CaptureSource(w.Title, null, w.Handle, Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom));
+    }).Where(w => w.Bounds.Width > 1 && w.Bounds.Height > 1).ToArray();
+
+    internal async Task Start(CaptureSource source, CaptureRecordingOptions options, string path, CancellationToken token)
+    {
+        await commands.WaitAsync(token);
+        try
+        {
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed)!=0,this);
+            if (recorder != null) throw new InvalidOperationException("A recording is already running.");
+            UsedCompatibilityMode = false; clock.Reset();
+            try { await Begin(source, options, path, true, token); }
+            catch (Exception) when (!token.IsCancellationRequested)
+            {
+                await Release();
+                // Retrying changes only encoding parameters, never the selected area or audio consent.
+                UsedCompatibilityMode = true;
+                await Begin(source, options with { Limit720p = true, Fps = 30 }, path, false, token);
+            }
+            IsRecording = true; IsPaused = false; clock.Start();
+        }
+        catch { await Release(); throw; }
+        finally { commands.Release(); }
+    }
+
+    private async Task Begin(CaptureSource source, CaptureRecordingOptions options, string path, bool hardware, CancellationToken token)
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        completion = new(TaskCreationOptions.RunContinuationsAsynchronously); var done = completion;
+        await Task.Run(() =>
+        {
+            var settings = CreateOptions(source, options, hardware);
+            if (DiagnosticNativeLogPath is string nativeLogPath)
+            {
+                GetWindowThreadProcessId(source.Window,out uint ownerProcess);
+                if (!Environment.GetCommandLineArgs().Contains("--isolated-diagnostics") || source.Window == IntPtr.Zero || ownerProcess != Environment.ProcessId)
+                    throw new InvalidOperationException("Native capture tracing requires an owned isolated diagnostic window.");
+                settings.LogOptions = new LogOptions { IsLogEnabled = true, LogFilePath = Path.GetFullPath(nativeLogPath), LogSeverityLevel = LogLevel.Info };
+            }
+            var current = Recorder.CreateRecorder(settings); recorder = current;
+            current.OnStatusChanged += (_, e) => { if (e.Status == RecorderStatus.Recording) started.TrySetResult(); };
+            current.OnRecordingComplete += (_, e) => { clock.Stop(); IsRecording = false; done.TrySetResult(new(path, null)); started.TrySetException(new InvalidOperationException("Recording ended before it started.")); };
+            current.OnRecordingFailed += (_, e) => { clock.Stop(); IsRecording = false; done.TrySetResult(new(path, e.Error)); started.TrySetException(new InvalidOperationException(e.Error)); };
+            // The library's filename overload fails on existing files without
+            // checking SHCreateStreamOnFileEx's HRESULT. Own a checked stream so
+            // both Save dialog overwrite and a compatibility retry are reliable.
+            outputPath = path;
+            output = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read);
+            current.Record(output);
+        }, token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(20), token);
+    }
+
+    internal static RecorderOptions CreateOptions(CaptureSource source, CaptureRecordingOptions options, bool hardware)
+    {
+        var sources = new List<RecordingSourceBase>();
+        if (source.Window != IntPtr.Zero)
+        {
+            if (!IsWindow(source.Window)) throw new InvalidOperationException("The selected window closed. Choose another source.");
+            sources.Add(new WindowRecordingSource(source.Window) { IsBorderRequired = true });
+        }
+        else if (source.Display != null) sources.Add(new DisplayRecordingSource(source.Display) { RecorderApi = RecorderApi.WindowsGraphicsCapture, IsBorderRequired = true });
+        else
+        {
+            foreach (var monitor in Forms.Screen.AllScreens)
+            {
+                var part = Rectangle.Intersect(source.Bounds, monitor.Bounds); if (part.Width <= 0 || part.Height <= 0) continue;
+                sources.Add(new DisplayRecordingSource(monitor.DeviceName)
+                {
+                    RecorderApi = RecorderApi.WindowsGraphicsCapture, IsBorderRequired = true,
+                    SourceRect = new ScreenRect(part.Left - monitor.Bounds.Left, part.Top - monitor.Bounds.Top, part.Width, part.Height),
+                    Position = new ScreenPoint(part.Left - source.Bounds.Left, part.Top - source.Bounds.Top),
+                    OutputSize = new ScreenSize(part.Width, part.Height), AnchorPoint = Anchor.TopLeft
+                });
+            }
+        }
+        if (sources.Count == 0) throw new InvalidOperationException("The selected source is unavailable.");
+        var dimensions = OutputSize(source.Bounds.Width, source.Bounds.Height, options.Limit720p);
+        if (!options.Limit720p && options.MaximumHeight is 1080 or 1440 or 2160 && dimensions.Height > options.MaximumHeight)
+        {
+            double scale = (double)options.MaximumHeight / dimensions.Height;
+            dimensions = new(Math.Max(2, (int)(dimensions.Width * scale) / 2 * 2), options.MaximumHeight);
+        }
+        var audio = new List<AudioSourceBase>();
+        if (options.SystemAudio)
+        {
+            if (options.SystemEndpoint.Length > 0 && !Recorder.GetSystemAudioLoopbackDevices().Any(d => d.DeviceName == options.SystemEndpoint)) throw new InvalidOperationException("Selected output disconnected. Choose another audio device.");
+            audio.Add(options.SystemEndpoint.Length == 0 ? LoopbackAudioSource.Default : new LoopbackAudioSource(options.SystemEndpoint));
+        }
+        if (options.Microphone)
+        {
+            if (options.MicrophoneEndpoint.Length > 0 && !Recorder.GetSystemAudioCaptureDevices().Any(d => d.DeviceName == options.MicrophoneEndpoint)) throw new InvalidOperationException("Selected microphone disconnected. Choose another audio device.");
+            audio.Add(options.MicrophoneEndpoint.Length == 0 ? CaptureAudioSource.Default : new CaptureAudioSource(options.MicrophoneEndpoint));
+        }
+        return new RecorderOptions
+        {
+            SourceOptions = new SourceOptions { RecordingSources = sources },
+            OutputOptions = new OutputOptions { RecorderMode = RecorderMode.Video, OutputFrameSize = new ScreenSize(dimensions.Width, dimensions.Height), Stretch = StretchMode.Uniform },
+            VideoEncoderOptions = new VideoEncoderOptions
+            {
+                Encoder = new H264VideoEncoder { EncoderProfile = options.Codec == "H264Main" ? H264Profile.Main : H264Profile.High, BitrateMode = options.BitrateMbps > 0 ? H264BitrateControlMode.CBR : H264BitrateControlMode.Quality },
+                Framerate = options.Fps == 60 ? 60 : 30, Quality = Math.Clamp(options.Quality, 30, 100), Bitrate = options.BitrateMbps > 0 ? Math.Clamp(options.BitrateMbps, 1, 50) * 1_000_000 : 4_000_000, IsHardwareEncodingEnabled = hardware,
+                // The native component waits for source frames before starting
+                // the shared audio/video clock, so fixed FPS has no black pre-roll.
+                IsFixedFramerate = true, IsThrottlingDisabled = false, IsMp4FastStartEnabled = true
+            },
+            AudioOptions = new AudioOptions { IsAudioEnabled = audio.Count > 0, AudioSources = audio, Channels = AudioChannels.Stereo, Bitrate = AudioBitrate.bitrate_192kbps },
+            MouseOptions = new MouseOptions { IsMousePointerEnabled = true, IsMouseClicksDetected = false },
+            LogOptions = new LogOptions { IsLogEnabled = false }
+        };
+    }
+    internal static Size OutputSize(int width, int height, bool limit720p)
+    {
+        if (width < 2 || height < 2 || (long)width * height > 64_000_000) throw new InvalidOperationException("Choose a smaller recording area.");
+        double scale = limit720p ? Math.Min(1, Math.Min(1280d / width, 720d / height)) : 1;
+        return new(Math.Max(2, (int)(width * scale) / 2 * 2), Math.Max(2, (int)(height * scale) / 2 * 2));
+    }
+    internal async Task TogglePause()
+    {
+        await commands.WaitAsync(); try
+        {
+            if (recorder == null || !IsRecording) return;
+            await Task.Run(() => { if (IsPaused) recorder.Resume(); else recorder.Pause(); });
+            IsPaused = !IsPaused; if (IsPaused) clock.Stop(); else clock.Start();
+        }
+        finally { commands.Release(); }
+    }
+    internal async Task<CaptureRecordingResult> Stop()
+    {
+        await commands.WaitAsync(); try
+        {
+            // Stop is also used after a terminal callback and may be repeated.
+            // Preserve its result after cleanup instead of turning a failed
+            // recording into a successful save on the next Stop.
+            if (recorder == null) return completion?.Task is { IsCompletedSuccessfully: true } finished
+                ? finished.Result : new(outputPath, null);
+            await Task.Run(() => recorder.Stop()); clock.Stop();
+            // A timeout cannot interrupt native finalization. Disposing an
+            // active native manager suppresses its terminal callback while
+            // still waiting for the same worker, losing the eventual result.
+            // Retain ownership until that callback, then release normally.
+            var result = await Finished;
+            return result;
+        }
+        finally { try { await Release(); } finally { commands.Release(); } }
+    }
+    private async Task Release()
+    {
+        var old = recorder; recorder = null;
+        var stream=output;output=null;
+        await ReleaseResources(()=>old==null?Task.CompletedTask:Task.Run(() => { try { old.Stop(); } finally { old.Dispose(); } }),stream,()=>{IsRecording=IsPaused=false;clock.Stop();});
+    }
+    // Native failure must never leave a video locked or an activity running.
+    internal static async Task ReleaseResources(Func<Task> releaseRecorder,Stream? stream,Action reset)
+    {
+        try { await releaseRecorder(); }
+        finally { try { if(stream!=null)await stream.DisposeAsync(); } finally { reset(); } }
+    }
+    public void Dispose()
+    {
+        if(Interlocked.Exchange(ref disposed,1)!=0)return;
+        try { Task.Run(Stop).Wait(TimeSpan.FromSeconds(35)); }
+        catch { /* A failed recorder has no further usable output. */ }
+    }
+    [StructLayout(LayoutKind.Sequential)] private struct NativeRect { internal int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out NativeRect rect);
+    [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr window);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window,out uint process);
+}

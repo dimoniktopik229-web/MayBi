@@ -1,0 +1,278 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace MayBi;
+
+internal static class WallpaperTests
+{
+    internal static void Run(Action<string,Action> test)
+    {
+        static void Assert(bool value,string reason){if(!value)throw new Exception(reason);}
+        WorkshopSceneMediaTests.Run(test);
+        test("Wallpaper defaults and selection cannot change the desktop",()=>
+        {
+            var settings=new Settings();var desktop=new FakeDesktop();using var manager=new WallpaperController(settings,_=>{},desktop);
+            manager.Start();Assert(!settings.WallpaperEnabled&&desktop.Calls.Count==0,"A default profile touched the desktop.");
+            using var files=new Fixture();var image=WallpaperLibraryService.Import(files.File("image.png"));settings.WallpaperLibrary.Add(image);
+            manager.Monitors();Assert(desktop.Images.Count==0&&desktop.Videos.Count==0,"Import or monitor enumeration applied a wallpaper.");
+            manager.Apply(image,new[]{desktop.Displays[1]},"Fit",0);
+            Assert(settings.WallpaperEnabled&&desktop.Images.Single()==(image.Path,"right","Fit"),"Apply did not target just the selected display.");
+            manager.Remove(image);Assert(File.Exists(image.Path)&&settings.WallpaperLibrary.Count==0,"Removing a library reference deleted the original file.");
+        });
+        test("Wallpaper video pause rules target covered displays, battery and manual playback state",()=>
+        {
+            using var files=new Fixture();var video=WallpaperLibraryService.Import(files.File("video.mp4"));var settings=new Settings();settings.WallpaperLibrary.Add(video);var desktop=new FakeDesktop();using var manager=new WallpaperController(settings,_=>{},desktop);
+            manager.Apply(video,desktop.Displays,"Fill",.25);Assert(desktop.Videos.Count==2&&desktop.Videos.All(v=>v.Volume==.25),"Each selected display needs a configured native video surface.");
+            desktop.CoveredDisplays.Add("left");manager.Tick();Assert(desktop.Videos[0].Paused&&!desktop.Videos[1].Paused,"A covered display paused the wrong video.");
+            settings.WallpaperPausePerMonitor=false;manager.Tick();Assert(desktop.Videos.All(v=>v.Paused),"Shared pause did not cover all MayBi videos.");
+            desktop.CoveredDisplays.Clear();settings.WallpaperPauseBattery=true;desktop.OnBattery=true;manager.Tick();Assert(desktop.Videos.All(v=>v.Paused),"Battery pause did not apply.");
+            desktop.OnBattery=false;manager.Tick();Assert(desktop.Videos.All(v=>!v.Paused),"Video did not resume after its pause reason cleared.");
+            manager.TogglePause();Assert(desktop.Videos.All(v=>v.Paused),"Manual pause was not forwarded to playback.");
+            manager.Apply(video,new[]{desktop.Displays[0]},"Fit",0);Assert(desktop.Videos.Last().Paused&&manager.Paused,"Applying a video unexpectedly cleared an explicit manual pause.");
+            manager.Stop();Assert(desktop.Videos.All(v=>v.Disposed)&&!settings.WallpaperEnabled,"Stop left decoders running.");
+        });
+        test("Library borrows one wallpaper drawing without opening a decoder or changing playback",()=>
+        {
+            using var files=new Fixture();var entry=WallpaperLibraryService.Import(files.File("shared.mp4"));
+            var settings=new Settings{WallpaperLibrary=new(){entry}};var desktop=new FakeDesktop();
+            using var manager=new WallpaperController(settings,_=>{},desktop);
+            manager.Apply(entry,new[]{desktop.Displays[0]},"Fit",.35);
+            var owner=desktop.Videos.Single();
+            var drawing=new System.Windows.Media.DrawingImage(new System.Windows.Media.GeometryDrawing());owner.Shared=drawing;
+            for(int i=0;i<100;i++)
+            {
+                var shared=manager.LibraryBackdrop(desktop.Displays[0].Bounds);
+                Assert(shared is {} value&&ReferenceEquals(value.Image,drawing)&&value.Placement=="Fit","Library did not borrow the same drawing.");
+            }
+            Assert(desktop.Videos.Count==1&&owner.Volume==.35&&!owner.Paused&&!owner.Disposed,"Borrowing a drawing changed its playback owner or decoder count.");
+            manager.TogglePause();Assert(owner.Paused&&manager.LibraryBackdrop(desktop.Displays[0].Bounds)!=null,"Manual pause discarded the shared frame.");
+            manager.Stop();Assert(manager.LibraryBackdrop(desktop.Displays[0].Bounds)==null&&owner.Disposed,"Stopping wallpaper left a borrowed live decoder.");
+        });
+        test("Wallpaper replacement, library removal and Explorer loss release video surfaces",()=>
+        {
+            using var files=new Fixture();var settings=new Settings();var video=WallpaperLibraryService.Import(files.File("video.mp4"));settings.WallpaperLibrary.Add(video);var image=WallpaperLibraryService.Import(files.File("image.png"));settings.WallpaperLibrary.Add(image);var desktop=new FakeDesktop();using var manager=new WallpaperController(settings,_=>{},desktop);
+            manager.Apply(video,new[]{desktop.Displays[0]},"Fit",0);var first=desktop.Videos[0];manager.Apply(video,new[]{desktop.Displays[0]},"Center",0);Assert(first.Disposed,"Replacing a video leaked a media surface.");
+            manager.Apply(image,new[]{desktop.Displays[0]},"Fill",0);Assert(desktop.Videos[1].Disposed&&!manager.HasVideos,"Switching to an image left the video decoding.");
+            manager.Apply(video,new[]{desktop.Displays[0]},"Fill",0);desktop.Videos[2].Alive=false;manager.Tick();Assert(!manager.HasVideos&&desktop.Videos[2].Disposed&&manager.Status.Contains("Explorer"),"Explorer loss created a floating window or endless retry loop.");
+            manager.Apply(video,new[]{desktop.Displays[0]},"Fill",0);manager.Remove(video);Assert(desktop.Videos.Last().Disposed&&File.Exists(video.Path),"Removing a playing video did not release it safely.");
+        });
+        test("Wallpaper lock remains paused through unrelated session events and engine pause stays separate",()=>
+        {
+            using var files=new Fixture();var video=WallpaperLibraryService.Import(files.File("video.mp4"));var settings=new Settings{WallpaperEnginePath=files.File("wallpaper64.exe")};settings.WallpaperLibrary.Add(video);var desktop=new FakeDesktop();var launches=new List<ProcessStartInfo>();using var manager=new WallpaperController(settings,_=>{},desktop,new WallpaperEngineClient(launches.Add,_=>true));
+            manager.Apply(video,new[]{desktop.Displays[0]},"Fill",0);manager.HandleSessionChange(Microsoft.Win32.SessionSwitchReason.SessionLock);Assert(desktop.Videos[0].Paused,"Lock did not pause the decoder.");
+            manager.HandleSessionChange(Microsoft.Win32.SessionSwitchReason.RemoteDisconnect);manager.Tick();Assert(desktop.Videos[0].Paused,"An unrelated session event resumed locked playback.");
+            manager.HandleSessionChange(Microsoft.Win32.SessionSwitchReason.SessionUnlock);Assert(!desktop.Videos[0].Paused,"Unlock did not resume an otherwise visible video.");
+            var scene=new WallpaperEntry{Kind="Engine"};manager.TogglePause(scene);manager.Tick();Assert(!desktop.Videos[0].Paused&&launches.Single().ArgumentList.Contains("pause"),"Engine pause leaked into MayBi video state.");
+            manager.TogglePause(video);manager.TogglePause(scene);manager.Tick();Assert(desktop.Videos[0].Paused&&launches.Last().ArgumentList.Contains("play"),"Resuming the external engine resumed manually paused MayBi playback.");
+        });
+        test("Wallpaper persisted library preserves user titles and sanitizes assignments",()=>
+        {
+            using var files=new Fixture();var entry=WallpaperLibraryService.Import(files.File("own.png"));entry.Name="Мой туман";var source=new Settings{WallpaperEnabled=true,WallpaperLibrary=new(){entry},WallpaperAssignments=new(){new(){EntryId=entry.Id,Monitor="left",Placement="invalid",Volume=2},new(){EntryId="missing",Monitor="right"}}};
+            var copy=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(source))!;copy.NormalizeWallpapers();Assert(copy.WallpaperLibrary.Single().Name=="Мой туман"&&copy.WallpaperAssignments.Count==1&&copy.WallpaperAssignments[0].Volume==1&&copy.WallpaperAssignments[0].Placement=="Fill","Wallpaper persistence or normalization changed personal content.");
+            var desktop=new FakeDesktop();using var manager=new WallpaperController(copy,_=>{},desktop);manager.Start();Assert(desktop.Images.Count==0,"Startup reapplied persistent Windows images unnecessarily.");
+        });
+        test("Wallpaper invalid requests never reach an OS or external process",()=>
+        {
+            using var files=new Fixture();var image=WallpaperLibraryService.Import(files.File("image.png"));var desktop=new FakeDesktop();using var manager=new WallpaperController(new(),_=>{},desktop);
+            foreach(var request in new Action[]{()=>manager.Apply(image,Array.Empty<WallpaperMonitor>(),"Fill",0),()=>manager.Apply(image,new[]{new WallpaperMonitor("disconnected","gone",99,new Rectangle(),false)},"Fill",0),()=>manager.Apply(image,desktop.Displays,"made up",0),()=>manager.Apply(new WallpaperEntry{Path=Path.Combine(files.Directory,"missing.png"),Kind="Image"},desktop.Displays,"Fill",0)})
+            {bool rejected=false;try{request();}catch(Exception ex) when(ex is InvalidOperationException or ArgumentException or FileNotFoundException){rejected=true;}Assert(rejected,"Invalid request was accepted.");}
+            Assert(desktop.Images.Count==0&&desktop.Videos.Count==0,"An invalid request changed the desktop.");
+        });
+        test("Wallpaper Steam discovery reads bounded downloaded projects without importing or writing them",()=>
+        {
+            using var files=new Fixture();string root=Path.Combine(files.Directory,"Steam");string other=Path.Combine(files.Directory,"Second Library");Directory.CreateDirectory(Path.Combine(root,"steamapps"));Directory.CreateDirectory(other);
+            File.WriteAllText(Path.Combine(root,"steamapps","libraryfolders.vdf"),"\"libraryfolders\" { \"1\" { \"path\" \""+other.Replace("\\","\\\\")+"\" } }");
+            string project=Path.Combine(other,"steamapps","workshop","content","431960","123456","project.json");Directory.CreateDirectory(Path.GetDirectoryName(project)!);File.WriteAllText(project,"{\"title\":\"Авторские обои\",\"type\":\"scene\",\"preview\":\"../../escape.png\"}");
+            string before=File.ReadAllText(project);
+            Assert(WallpaperLibraryService.Discover(new[]{root}).Entries.Count==0,"Discovery accepted a folder without Steam installation metadata.");
+            File.WriteAllText(Path.Combine(other,"steamapps","workshop","appworkshop_431960.acf"),"\"AppWorkshop\" { \"WorkshopItemsInstalled\" { \"123456\" { \"manifest\" \"42\" } } }");
+            var found=WallpaperLibraryService.Discover(new[]{root});Assert(found.Entries.Count==1&&found.Entries[0].Name=="Авторские обои"&&found.Entries[0].WorkshopId=="123456"&&found.Entries[0].PreviewPath=="","Discovery lost a project or escaped its preview directory.");Assert(File.ReadAllText(project)==before,"Discovery modified the original project.");
+            File.Delete(Path.Combine(other,"steamapps","workshop","appworkshop_431960.acf"));
+            Assert(WallpaperLibraryService.FindDownloaded(new[]{root},"123456")==null,"Exact lookup accepted a folder without Steam installation metadata.");
+            File.WriteAllText(Path.Combine(other,"steamapps","workshop","appworkshop_431960.acf"),"\"AppWorkshop\" { \"WorkshopItemsInstalled\" { \"123456\" { \"manifest\" \"42\" } } }");
+            var exact=WallpaperLibraryService.FindDownloaded(new[]{root},"123456");
+            Assert(exact?.Path==project&&WallpaperLibraryService.FindDownloaded(new[]{root},"123455")==null&&
+                WallpaperLibraryService.FindDownloaded(new[]{root},"../123456")==null,"Exact search escaped the Workshop item or missed another Steam library.");
+        });
+        test("Wallpaper downloaded video and image projects play natively and preserve existing assignments",()=>
+        {
+            using var files=new Fixture();string video=files.File("workshop-video.mp4"),image=files.File("workshop-image.png");
+            string project=files.File("project.json","{\"type\":\"video\",\"title\":\"Моё видео\",\"file\":\"workshop-video.mp4\"}");
+            var imported=WallpaperLibraryService.Import(files.Directory);Assert(imported.Kind=="Video"&&imported.Path==video&&imported.Name=="Моё видео"&&imported.WorkshopSource=="ProjectMedia","A downloaded ordinary video still depended on an external engine.");
+            var prior=new WallpaperEntry{Path=project,Name="Личное название",Kind="Engine"};var settings=new Settings{WallpaperLibrary=new(){prior},WallpaperAssignments=new(){new(){EntryId=prior.Id,Monitor="left"}}};settings.NormalizeWallpapers();
+            Assert(prior.Path==video&&prior.Kind=="Video"&&prior.Name=="Личное название"&&settings.WallpaperAssignments.Single().EntryId==prior.Id,"Migration lost the person's title or display assignment.");
+            File.WriteAllText(project,"{\"type\":\"image\",\"file\":\"workshop-image.png\"}");var still=WallpaperLibraryService.Import(project);Assert(still.Kind=="Image"&&still.Path==image,"An ordinary project image did not resolve natively.");
+            foreach(string relative in new[]{"../escape.mp4","missing.mp4","workshop-image.png"})
+            {
+                File.WriteAllText(project,JsonSerializer.Serialize(new{type="video",file=relative}));bool rejected=false;try{WallpaperLibraryService.Import(project);}catch(InvalidDataException){rejected=true;}Assert(rejected,"A missing, escaped or wrong-type video project was accepted.");
+            }
+            File.WriteAllText(project,"{\"type\":\"scene\",\"file\":\"workshop-video.mp4\",\"preview\":\"workshop-image.png\"}");Assert(WallpaperLibraryService.Import(project).Kind=="Engine","An interactive scene was silently replaced by its media/preview.");
+        });
+        test("Wallpaper Workshop scene stays separate from the explicitly added cover and media",()=>
+        {
+            using var files=new Fixture();
+            string image=files.File("cover.png"),package=files.File("scene.pkg"),video=files.File("asset.mp4");
+            string project=files.File("project.json","{\"type\":\"scene\",\"file\":\"scene.pkg\",\"preview\":\"cover.png\"}");
+            var source=WallpaperLibraryService.Import(project);
+            var cover=WallpaperLibraryService.AsCover(source);
+            var asset=WallpaperLibraryService.AsNativeAsset(source,video,"SceneMedia");
+            Assert(WallpaperLibraryService.PackagePath(source)==package&&source.Kind=="Engine"&&cover.Path==image&&cover.Kind=="Image"&&asset.Kind=="Video","A standalone asset replaced its original project or resolved to the wrong media.");
+            var saved=new Settings{WallpaperLibrary=new(){source,cover,asset}};saved.NormalizeWallpapers();
+            Assert(saved.WallpaperLibrary.Select(x=>x.WorkshopSource).SequenceEqual(new[]{"","Cover","SceneMedia"}),"Workshop provenance was lost after normalization.");
+            File.WriteAllText(project,"{\"type\":\"scene\",\"file\":\"../scene.pkg\"}");
+            Assert(WallpaperLibraryService.PackagePath(source)=="","An escaped scene file was resolved by the importer.");
+        });
+        test("MayBi scene playback uses its own host and restores explicit assignments",()=>
+        {
+            using var files=new Fixture();
+            string executable=files.File("MayBi.SceneHost.exe"),package=files.File("scene.pkg");
+            var entry=WallpaperLibraryService.Import(files.File("project.json","{\"type\":\"scene\",\"file\":\"scene.json\"}"));
+            var settings=new Settings{WallpaperEnabled=true,WallpaperLibrary=new(){entry},WallpaperAssignments=new(){new(){Monitor="left",EntryId=entry.Id}}};
+            var desktop=new FakeDesktop();
+            var launches=new List<ProcessStartInfo>();
+            using(var manager=new WallpaperController(settings,_=>{},desktop,new WallpaperEngineClient(launches.Add,_=>true)))
+            {
+                manager.Start();
+                Assert(desktop.Scenes.Count==0,"An old Engine assignment started the MayBi scene host without approval.");
+                manager.ApplyNativeScene(entry,new[]{desktop.Displays[0]},"Fit",executable,files.Directory);
+                var scene=desktop.Scenes.Single();
+                Assert(scene.Package==package&&scene.Executable==executable&&scene.Assets==files.Directory&&settings.WallpaperAssignments.Single().NativeSceneApproved,
+                    "The selected scene package or renderer did not reach the local host.");
+                manager.TogglePause(entry);
+                Assert(scene.Surface.Paused,"The native scene did not join the existing pause policy.");
+                bool blocked=false;
+                try{manager.ApplySelectedProperties(entry,new[]{desktop.Displays[0]},new Dictionary<string,JsonElement>());}
+                catch(InvalidOperationException){blocked=true;}
+                Assert(blocked&&launches.Count==0,"A native scene forwarded an action to Wallpaper Engine.");
+            }
+            var persisted=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(settings))!;
+            using var restored=new WallpaperController(persisted,_=>{},desktop,new WallpaperEngineClient(launches.Add,_=>true));
+            restored.Start();
+            Assert(desktop.Scenes.Count==2&&desktop.Scenes.Last().Package==package&&launches.Count==0,"Restoring an approved scene did not use the saved native renderer.");
+            restored.Stop();
+            Assert(desktop.Scenes.All(x=>x.Surface.Disposed),"A scene renderer was left open after Stop.");
+        });
+        test("Web wallpapers use the native host only after Apply, with validated project settings",()=>
+        {
+            using var files=new Fixture();
+            string html=files.File("index.html","<p>Synthetic offline wallpaper</p>");
+            string project=files.File("project.json","{\"type\":\"web\",\"file\":\"index.html\",\"general\":{\"properties\":{\"glow\":{\"type\":\"bool\",\"value\":false}}}}");
+            var entry=WallpaperLibraryService.Import(project);
+            var settings=new Settings{WallpaperEnabled=true,WallpaperLibrary=new(){entry},WallpaperAssignments=new(){new(){Monitor="left",EntryId=entry.Id}}};
+            var desktop=new FakeDesktop();using var manager=new WallpaperController(settings,_=>{},desktop);
+            Assert(entry.Kind=="Web"&&WallpaperLibraryService.WebEntryFile(entry.Path)==html,"Local web project did not resolve.");
+            manager.Start();Assert(desktop.Web.Count==0,"Migrating an old assignment automatically executed local scripts.");
+            manager.Apply(entry,new[]{desktop.Displays[0]},"Fill",.4);
+            var running=desktop.Web.Single();Assert(settings.WallpaperAssignments.Single().NativeWebApproved&&running.Entry=="index.html"&&running.Properties["glow"].ValueKind==JsonValueKind.False,"The local host did not receive a relative entry and defaults after Apply.");
+            manager.ApplySelectedProperties(entry,new[]{desktop.Displays[0]},new Dictionary<string,JsonElement>{{"glow",JsonSerializer.SerializeToElement(true)}});
+            Assert(running.Properties["glow"].GetBoolean()&&settings.WallpaperAssignments.Single().Properties["glow"].GetBoolean(),"Runtime properties did not reach the web surface or survive Apply.");
+            manager.TogglePause(entry);Assert(running.Paused,"Web wallpapers did not share native playback pause.");
+            manager.Stop();Assert(running.Disposed,"Stopping left the web surface running.");
+            File.WriteAllText(project,"{\"type\":\"web\",\"file\":\"../index.html\"}");
+            Assert(WallpaperLibraryService.Import(project).Kind=="Engine"&&WallpaperLibraryService.WebEntryFile(project)=="","An escaped web entry became a native wallpaper.");
+        });
+        test("Wallpaper support status records pause evidence without source paths or window titles",()=>
+        {
+            using var files=new Fixture();string status=Path.Combine(files.Directory,"wallpaper-runtime.json");var video=WallpaperLibraryService.Import(files.File("private-title.mp4"));var settings=new Settings{WallpaperLibrary=new(){video}};var desktop=new FakeDesktop();using var manager=new WallpaperController(settings,_=>{},desktop,runtimeStatusPath:status);
+            manager.Apply(video,new[]{desktop.Displays[0]},"Fill",0);desktop.CoveredDisplays.Add("left");manager.Tick();
+            using(var snapshot=JsonDocument.Parse(File.ReadAllText(status)))Assert(snapshot.RootElement.GetProperty("Videos")[0].GetProperty("PauseReason").GetString()=="CoveredWindow","Support status did not record the actual controller pause reason.");
+            Assert(!File.ReadAllText(status).Contains("private-title")&&!File.ReadAllText(status).Contains(files.Directory),"Support status exposed a source path/title.");
+            manager.Stop();using var stopped=JsonDocument.Parse(File.ReadAllText(status));Assert(stopped.RootElement.GetProperty("Videos").GetArrayLength()==0&&!stopped.RootElement.GetProperty("Enabled").GetBoolean(),"Support status falsely left a video active after Stop.");
+        });
+        test("Steam acquisition searches only official Workshop and waits for installed metadata",()=>
+        {
+            var search=SteamWorkshopAcquisition.SearchUri("space & snow/雪");
+            Assert(search.Host=="steamcommunity.com"&&search.AbsolutePath=="/workshop/browse/"&&search.Query.Contains("appid=431960")&&search.Query.Contains("%26"),"Search did not encode the query on the official Workshop.");
+            Assert(SteamWorkshopAcquisition.ItemWebUri("123456").AbsoluteUri=="https://steamcommunity.com/sharedfiles/filedetails/?id=123456","Wrong browser item page.");
+            using var files=new Fixture();string root=Path.Combine(files.Directory,"Steam"),workshop=Path.Combine(root,"steamapps","workshop"),item=Path.Combine(workshop,"content","431960","123456");
+            Directory.CreateDirectory(item);File.WriteAllText(Path.Combine(item,"project.json"),"{\"type\":\"scene\",\"title\":\"Steam test\"}");
+            Assert(SteamWorkshopAcquisition.FindReady(new[]{root},"123456",default)==null,"A partial download without installed metadata was imported.");
+            File.WriteAllText(Path.Combine(workshop,"appworkshop_431960.acf"),"\"AppWorkshop\" { \"WorkshopItemsInstalled\" { \"123456\" { \"manifest\" \"42\" } } }");
+            Assert(SteamWorkshopAcquisition.FindReady(new[]{root},"123456",default)?.Entry.Name=="Steam test","A confirmed local installation was missed.");
+            var snapshot=SteamWorkshopAcquisition.ReadInstallation(root)!;
+            string metadata=Path.Combine(workshop,"appworkshop_431960.acf");
+            File.SetLastWriteTimeUtc(metadata,File.GetLastWriteTimeUtc(metadata).AddSeconds(5));
+            Assert(SteamWorkshopAcquisition.FindReady(snapshot,"123456",default)==null,"A changed installation snapshot was accepted.");
+            string staging=Path.Combine(workshop,"downloads","431960","123456");Directory.CreateDirectory(staging);
+            Assert(SteamWorkshopAcquisition.FindReady(new[]{root},"123456",default)==null,"An active download staging folder was ignored.");
+            Assert(WallpaperLibraryService.FindDownloaded(new[]{root},"123456")==null,"Exact lookup bypassed the active Steam download check.");
+            Assert(WallpaperLibraryService.Discover(new[]{root}).Entries.Count==0,"Discovery bypassed active Steam staging.");
+            string own=Path.Combine(root,"steamapps","common","wallpaper_engine","projects","myprojects","own");Directory.CreateDirectory(own);File.WriteAllText(Path.Combine(own,"project.json"),"{\"type\":\"scene\",\"title\":\"Own project\"}");
+            Assert(WallpaperLibraryService.Discover(new[]{root}).Entries.Single().Name=="Own project","Steam staging blocked myprojects discovery.");
+            Assert(WallpaperLibraryService.Import(item).Name=="Steam test","Explicit folder import was unexpectedly blocked by Steam metadata.");
+            Assert(SteamWorkshopAcquisition.FindReady(new[]{root},"../123456",default)==null,"Invalid ID escaped the Workshop folder.");
+            using var stopped=new System.Threading.CancellationTokenSource();stopped.Cancel();
+            bool canceled=false;try{SteamWorkshopAcquisition.WaitForDownload("123456",new[]{root},stopped.Token).GetAwaiter().GetResult();}catch(OperationCanceledException){canceled=true;}
+            Assert(canceled,"Stopping acquisition did not cancel polling.");
+        });
+        test("Wallpaper Workshop links reject arbitrary URLs and open only a real item page",()=>
+        {
+            Assert(WallpaperLibraryService.WorkshopId("https://steamcommunity.com/sharedfiles/filedetails/?id=123456")=="123456"&&WallpaperLibraryService.WorkshopId("123456")=="123456","Valid Workshop item was rejected.");
+            foreach(string value in new[]{"https://steamcommunity.com.evil.test/sharedfiles/filedetails/?id=123","file:///C:/secret","steam://run/123","https://example.com/?id=123","123 -control stop","https://steamcommunity.com/sharedfiles/filedetails/?id=x"})Assert(WallpaperLibraryService.WorkshopId(value)==null,"An arbitrary URL was accepted as a Workshop link.");
+            Assert(WallpaperLibraryService.WorkshopUri("123456").AbsoluteUri=="steam://url/CommunityFilePage/123456","Wrong Steam deep link.");
+        });
+        test("Wallpaper Engine commands use documented controls and indivisible filename and JSON arguments",()=>
+        {
+            using var files=new Fixture();string executable=files.File("wallpaper64.exe");string project=files.File("project.json","{\"type\":\"scene\",\"title\":\"A & B\",\"general\":{\"properties\":{\"rate\":{\"type\":\"slider\",\"text\":\"Темп\",\"min\":0,\"max\":10,\"value\":5},\"sound\":{\"type\":\"bool\",\"value\":false}}}}");
+            var launches=new List<ProcessStartInfo>();var engine=new WallpaperEngineClient(launches.Add,_=>true);engine.Open(executable,project,1);var properties=WallpaperEngineClient.ReadProperties(project);engine.ApplyProperties(executable,1,new Dictionary<string,JsonElement>{{"rate",JsonSerializer.SerializeToElement(8)}},properties);engine.Pause(executable,true);
+            Assert(launches.Count==3&&launches.All(x=>!x.UseShellExecute&&x.CreateNoWindow),"Engine command launched through a shell.");
+            Assert(launches[0].ArgumentList.SequenceEqual(new[]{"-control","openWallpaper","-file",project,"-monitor","1"}),"OpenWallpaper command has unexpected arguments.");
+            Assert(launches[1].ArgumentList[3]=="RAW~({\"rate\":8})~END"&&properties[0].Caption=="Темп","Properties used the wrong delimiter or changed an author caption.");
+            int count=launches.Count;bool rejected=false;try{engine.ApplyProperties(executable,1,new Dictionary<string,JsonElement>{{"rate",JsonSerializer.SerializeToElement(11)}},properties);}catch(InvalidDataException){rejected=true;}Assert(rejected&&launches.Count==count,"Invalid engine properties reached the process launcher.");
+            var stopped=new WallpaperEngineClient(launches.Add,_=>false);try{stopped.Open(executable,project,0);}catch(InvalidOperationException){}Assert(launches.Count==count,"A non-running engine was silently started by a command.");
+        });
+        test("Wallpaper project properties reject unknown keys and malformed typed values",()=>
+        {
+            using var files=new Fixture();string project=files.File("project.json","{\"type\":\"web\",\"general\":{\"properties\":{\"sound\":{\"type\":\"bool\",\"value\":false},\"color\":{\"type\":\"color\",\"value\":\"1 1 1\"},\"mode\":{\"type\":\"combo\",\"value\":1,\"options\":[{\"label\":\"One\",\"value\":1}]}}}}");var available=WallpaperEngineClient.ReadProperties(project);
+            foreach(var pair in new[]{("missing",JsonSerializer.SerializeToElement(1)),("sound",JsonSerializer.SerializeToElement("true")),("color",JsonSerializer.SerializeToElement("1 0 2")),("mode",JsonSerializer.SerializeToElement(2))})
+            {bool rejected=false;try{WallpaperEngineClient.Validate(new Dictionary<string,JsonElement>{{pair.Item1,pair.Item2}},available);}catch(InvalidDataException){rejected=true;}Assert(rejected,"Malformed/unknown project property was accepted.");}
+        });
+    }
+
+    internal sealed class FakeDesktop:IWallpaperDesktop
+    {
+        internal readonly WallpaperMonitor[] Displays={new("left","Synthetic primary · 1920 × 1080",0,new Rectangle(0,0,1920,1080),true),new("right","Synthetic second · 2560 × 1440",1,new Rectangle(1920,0,2560,1440),false)};
+        internal readonly List<string> Calls=new();internal readonly List<(string Path,string Monitor,string Placement)> Images=new();internal readonly List<FakeVideo> Videos=new();internal readonly HashSet<string> CoveredDisplays=new();
+        internal readonly List<FakeWeb> Web=new();
+        internal readonly List<(string Executable,string Package,string Assets,FakeVideo Surface)> Scenes=new();
+        public bool OnBattery {get;set;}
+        public IReadOnlyList<WallpaperMonitor> Monitors(){Calls.Add("monitors");return Displays;}
+        public void ApplyImage(string path,WallpaperMonitor monitor,string placement){Calls.Add("image:"+monitor.Id);Images.Add((path,monitor.Id,placement));}
+        public IVideoWallpaper CreateVideo(string path,WallpaperMonitor monitor,string placement,double volume,Action<Exception> failed){Calls.Add("video:"+monitor.Id);var video=new FakeVideo{Placement=placement,Volume=volume};Videos.Add(video);return video;}
+        public IWebWallpaperSurface CreateWeb(string directory,string entry,string data,WallpaperMonitor monitor,double volume,IReadOnlyDictionary<string,JsonElement> properties,Action<Exception> failed)
+        {var web=new FakeWeb{Entry=entry,Properties=properties};Web.Add(web);return web;}
+        public IVideoWallpaper CreateScene(string executable,string source,string assets,WallpaperMonitor monitor,string placement,Action<Exception> failed)
+        {var surface=new FakeVideo{Placement=placement};Scenes.Add((executable,source,assets,surface));return surface;}
+        public bool Covered(WallpaperMonitor monitor,bool fullscreen,bool maximized)=> (fullscreen||maximized)&&CoveredDisplays.Contains(monitor.Id);
+    }
+    internal sealed class FakeWeb:IWebWallpaperSurface
+    {
+        internal string Entry="";
+        internal IReadOnlyDictionary<string,JsonElement> Properties=new Dictionary<string,JsonElement>();
+        internal bool Paused,Disposed;
+        public bool Alive=>!Disposed;
+        public void Configure(string placement,double volume){}
+        public void SetPaused(bool paused)=>Paused=paused;
+        public void SetProperties(IReadOnlyDictionary<string,JsonElement> properties)=>Properties=properties;
+        public void Dispose()=>Disposed=true;
+    }
+    internal sealed class FakeVideo:IVideoWallpaper
+    {
+        public bool Alive{get;set;}=true;internal bool Paused,Disposed;internal string Placement="";internal double Volume;
+        internal System.Windows.Media.ImageSource? Shared;
+        public System.Windows.Media.ImageSource? SharedImage=>Disposed?null:Shared;
+        public void SetPaused(bool paused)=>Paused=paused;public void Configure(string placement,double volume){Placement=placement;Volume=volume;}public void Dispose(){Disposed=true;Alive=false;}
+    }
+    internal sealed class Fixture:IDisposable
+    {
+        internal string Directory{get;}=Path.Combine(Path.GetTempPath(),"MayBi-wallpaper-tests-"+Guid.NewGuid().ToString("N"));
+        internal Fixture()=>System.IO.Directory.CreateDirectory(Directory);
+        internal string File(string name,string content="synthetic wallpaper test content"){string path=Path.Combine(Directory,name);System.IO.File.WriteAllText(path,content);return path;}
+        public void Dispose(){string path=Path.GetFullPath(Directory);if(!path.StartsWith(Path.GetFullPath(Path.GetTempPath())+"MayBi-wallpaper-tests-",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Unexpected test directory.");System.IO.Directory.Delete(path,true);}
+    }
+}

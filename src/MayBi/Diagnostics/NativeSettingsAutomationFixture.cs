@@ -1,0 +1,211 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
+using System.Windows.Media;
+
+namespace MayBi;
+
+// Explicitly opted-in UI Automation session. It publishes only the HWNDs
+// created in this isolated process, so the driver never searches user windows.
+internal static class NativeSettingsAutomationFixture
+{
+    internal static async Task Run(App app,string directory,Action<string,bool> check)
+    {
+        if(!MayFinderGlass.Measure||!Array.Exists(Environment.GetCommandLineArgs(),arg=>arg=="--isolated-diagnostics"))
+            throw new InvalidOperationException("UI Automation fixture requires isolated diagnostics.");
+        var arguments=Environment.GetCommandLineArgs();
+        bool general=Array.Exists(arguments,arg=>arg is "--settings-uia-general-tall" or "--settings-uia-general-narrow");
+        bool appearance=Array.Exists(arguments,arg=>arg is "--settings-uia-appearance-tall" or "--settings-uia-appearance-narrow");
+        bool ambience=Array.Exists(arguments,arg=>arg is "--settings-uia-ambience-tall" or "--settings-uia-ambience-narrow");
+        bool motion=Array.Exists(arguments,arg=>arg is "--settings-uia-motion-tall" or "--settings-uia-motion-narrow");
+        bool layout=Array.Exists(arguments,arg=>arg is "--settings-uia-layout-tall" or "--settings-uia-layout-narrow");
+        string? desktopCategory=null;
+        bool desktopNarrow=false;
+        string? requestedCategory=Array.Find(arguments,arg=>arg.StartsWith("--settings-uia-category=",StringComparison.Ordinal));
+        if(requestedCategory!=null)
+        {
+            string id=requestedCategory["--settings-uia-category=".Length..];
+            if(!Array.Exists(SettingsWindow.AuditCategories,category=>category.Id==id))throw new ArgumentException("Unknown settings fixture category.");
+            desktopCategory=id;
+            desktopNarrow=Array.Exists(arguments,arg=>arg=="--settings-uia-narrow");
+        }
+        foreach(var (flag,category) in new[]{("dock","MayDock"),("stage","MayStage"),("finder","MayFinder"),("start","StartMenu")})
+        {
+            string prefix="--settings-uia-"+flag+"-";
+            string? selected=Array.Find(arguments,arg=>arg==prefix+"tall"||arg==prefix+"narrow");
+            if(selected==null)continue;
+            desktopCategory=category;
+            desktopNarrow=selected.EndsWith("narrow",StringComparison.Ordinal);
+            break;
+        }
+        bool desktop=desktopCategory!=null;
+        bool illustrated=Array.Exists(arguments,arg=>arg is "--settings-uia-illustrated-tall" or "--settings-uia-illustrated-narrow");
+        app.Settings.ReduceMotion=Array.Exists(arguments,arg=>arg=="--settings-uia-reduced")||
+            !general&&!illustrated&&!appearance&&!ambience&&!motion&&!layout&&!desktop&&!Array.Exists(arguments,arg=>arg=="--settings-uia-motion");
+        if(general||illustrated||appearance||ambience||motion||layout||desktop)
+        {
+            app.Settings.SettingsShowAll=true;
+            app.Settings.AccessibilityHighContrast=false;
+            app.Settings.AccessibilityTextScale=Array.Exists(arguments,arg=>arg=="--settings-uia-scale-125")?1.25:1;
+        }
+        if(motion||layout||desktop)
+        {
+            app.Settings.UiLanguage="ru";
+            Localization.Configure(app.Settings);
+        }
+        if(illustrated)
+        {
+            app.Settings.NotificationDelivery="Both";
+            app.Settings.NotifyTimer=true;
+            app.Settings.ExternalNotifications=false;
+            app.Settings.EcoMode=false;
+            app.Settings.InterfaceRenderMode="Automatic";
+        }
+        app.ChangeSettings();
+        var settings=new SettingsWindow(app){Title="MayBi · Synthetic settings",ShowActivated=general||illustrated||appearance||ambience||motion||layout||desktop};
+        var anchor=UI.CaptionButton("Open sample menu",()=>{});
+        UI.LocalizedName(anchor,"FixtureMenuAnchor");
+        anchor.Margin=new(20);
+        var menu=new ContextMenu{PlacementTarget=anchor,Placement=PlacementMode.Bottom};
+        var branch=new MenuItem{Header="Вид миниатюры"};
+        UI.LocalizedName(branch,"FixturePreviewPlacement");
+        var item=new MenuItem{Header="Два окна рядом",IsCheckable=true};
+        UI.LocalizedName(item,"FixturePlacementAdjacent");
+        var alternative=new MenuItem{Header="Компактная стопка",IsCheckable=true};
+        UI.LocalizedName(alternative,"FixturePlacementStack");
+        branch.Items.Add(item);
+        branch.Items.Add(alternative);
+        menu.Items.Add(branch);
+        var open=new MenuItem{Header="Открыть окно"};
+        menu.Items.Insert(0,open);
+        anchor.ContextMenu=menu;
+        anchor.Click+=(_,_)=>menu.IsOpen=true;
+        menu.Opened+=(_,_)=>Publish(menu,"uia-parent-popup.txt");
+        branch.SubmenuOpened+=(_,_)=>branch.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,
+            () => Publish(branch.Template.FindName("PART_Popup",branch) is Popup popup?popup.Child:null,"uia-child-popup.txt"));
+        var context=new Window
+        {
+            Title="MayBi · Synthetic context menu",Width=370,Height=180,
+            Content=anchor,ShowActivated=false,WindowStartupLocation=WindowStartupLocation.CenterScreen
+        };
+        try
+        {
+            bool home=Array.Exists(arguments,arg=>arg is "--settings-uia-home-tall" or "--settings-uia-home-narrow");
+            settings.Show();
+            if(home||general||illustrated||appearance||ambience||motion||layout||desktop)
+            {
+                bool narrow=desktopNarrow||Array.Exists(arguments,arg=>arg is "--settings-uia-home-narrow" or "--settings-uia-general-narrow" or "--settings-uia-illustrated-narrow" or "--settings-uia-appearance-narrow" or "--settings-uia-ambience-narrow" or "--settings-uia-motion-narrow" or "--settings-uia-layout-narrow");
+                var hwnd=new WindowInteropHelper(settings).Handle;
+                var screen=System.Windows.Forms.Screen.FromHandle(hwnd);
+                double scale=Native.Scale(screen);
+                var work=screen.WorkingArea;
+                settings.Width=Math.Min(narrow?760:1230,work.Width/scale-24);
+                settings.Height=Math.Min(narrow?820:home?1297:900,work.Height/scale-24);
+                settings.Left=(work.Left+(work.Width-settings.Width*scale)/2)/scale;
+                settings.Top=(work.Top+(work.Height-settings.Height*scale)/2)/scale;
+            }
+            Diagnostics.NavigateSettings(settings,desktopCategory??(motion?"Motion":layout?"Layout":ambience?"Ambience":appearance?"Appearance":illustrated?"Notifications":general?"Application":home?"Home":"MayStage"));
+            context.Show();
+            if(general||illustrated||appearance||ambience||motion||layout||desktop)settings.Activate();
+            if(arguments.Contains("--settings-uia-header-matrix")&&desktopCategory!=null)
+            {
+                foreach(var category in SettingsWindow.AuditCategories)
+                {
+                    Diagnostics.NavigateSettings(settings,category.Id);
+                    await settings.Dispatcher.InvokeAsync(settings.UpdateLayout,System.Windows.Threading.DispatcherPriority.Loaded);
+                    var sections=Diagnostics.Descendants(settings).OfType<Expander>()
+                        .Where(section=>section.IsVisible&&SettingsWindow.GetSectionHeaderHeight(section)>0)
+                        .Distinct().ToArray();
+                    check(category.Id+" section headers use the left arrow and common height",
+                        sections.Length>0&&sections.All(section=>
+                        {
+                            section.ApplyTemplate();
+                            if(section.Template.FindName("HeaderSite",section) is not ToggleButton header)return false;
+                            header.ApplyTemplate();
+                            return header.ActualHeight+1>=SettingsWindow.GetSectionHeaderHeight(section)&&
+                                header.Template.FindName("Arrow",header) is FrameworkElement arrow&&
+                                DockPanel.GetDock(arrow)==Dock.Left&&arrow.TranslatePoint(new Point(),header).X<35;
+                        }));
+                }
+                Diagnostics.NavigateSettings(settings,desktopCategory);
+                await settings.Dispatcher.InvokeAsync(settings.UpdateLayout,System.Windows.Threading.DispatcherPriority.Loaded);
+            }
+            if(arguments.Contains("--settings-uia-capture-art")&&desktopCategory is ("Controls" or "Content" or "Visibility"))
+            {
+                await settings.Dispatcher.InvokeAsync(settings.UpdateLayout,System.Windows.Threading.DispatcherPriority.Loaded);
+                const string artPrefix="island-card-art:";
+                var artwork=Diagnostics.Descendants(settings).OfType<Border>()
+                    .Where(card=>AutomationProperties.GetAutomationId(card).StartsWith(artPrefix,StringComparison.Ordinal))
+                    .ToArray();
+                check("Every native section has a pixel-aligned rounded illustration",artwork.Length==(desktopCategory=="Visibility"?5:7)&&
+                    artwork.All(card=>card.ActualWidth>0&&card.ActualHeight==card.ActualWidth&&
+                        card.Background is ImageBrush {Stretch:Stretch.Uniform}&&card.UseLayoutRounding&&card.SnapsToDevicePixels&&
+                        RenderOptions.GetBitmapScalingMode(card)==BitmapScalingMode.HighQuality));
+                foreach(var card in artwork)
+                {
+                    string id=AutomationProperties.GetAutomationId(card)[artPrefix.Length..];
+                    foreach(int percent in new[]{100,125,150})
+                        StartVisualDiagnostics.Save(card,Path.Combine(directory,$"art-{id}-{percent}.png"),percent/100.0);
+                }
+            }
+            var handles=new
+            {
+                ProcessId=Environment.ProcessId,
+                Settings=new WindowInteropHelper(settings).Handle.ToInt64(),
+                ContextMenu=new WindowInteropHelper(context).Handle.ToInt64(),
+            };
+            check("UI Automation fixture has two synthetic windows",handles.Settings!=0&&handles.ContextMenu!=0);
+            File.WriteAllText(Path.Combine(directory,"uia-windows.json"),JsonSerializer.Serialize(handles));
+            await WaitForDriver(directory,check);
+        }
+        finally
+        {
+            menu.IsOpen=false;
+            context.Close();
+            settings.Close();
+        }
+        void Publish(System.Windows.Media.Visual? visual,string file)
+        {
+            if(visual!=null&&PresentationSource.FromVisual(visual) is HwndSource source)
+                File.WriteAllText(Path.Combine(directory,file),source.Handle.ToInt64().ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+    }
+
+    internal static async Task RunLibrary(App app,string directory,Action<string,bool> check)
+    {
+        if(!MayFinderGlass.Measure||!Array.Exists(Environment.GetCommandLineArgs(),arg=>arg=="--isolated-diagnostics"))
+            throw new InvalidOperationException("UI Automation fixture requires isolated diagnostics.");
+        app.Settings.ReduceMotion=true;
+        app.ChangeSettings();
+        using var coordinator=new MayDockCoordinator(app,fixture:true,headless:true);
+        var screen=System.Windows.Forms.Screen.PrimaryScreen??System.Windows.Forms.Screen.AllScreens[0];
+        var library=new MayDockLibraryWindow(coordinator,app,screen.DeviceName){Title="MayBi · Synthetic widget catalogue"};
+        try
+        {
+            library.Show();
+            library.Present();
+            library.DiagnosticOpenWidgetPicker();
+            long handle=new WindowInteropHelper(library).Handle.ToInt64();
+            check("UI Automation fixture has a synthetic Library window",handle!=0);
+            File.WriteAllText(Path.Combine(directory,"uia-windows.json"),JsonSerializer.Serialize(new{ProcessId=Environment.ProcessId,Library=handle}));
+            await WaitForDriver(directory,check);
+        }
+        finally{library.Close();}
+    }
+
+    internal static async Task WaitForDriver(string directory,Action<string,bool> check)
+    {
+        var elapsed=Stopwatch.StartNew();
+        var done=Path.Combine(directory,"uia-finished");
+        while(!File.Exists(done)&&elapsed.Elapsed<TimeSpan.FromMinutes(3))await Task.Delay(180);
+        check("UI Automation fixture received completion",File.Exists(done));
+    }
+}

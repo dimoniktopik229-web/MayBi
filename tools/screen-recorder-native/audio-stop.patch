@@ -1,0 +1,247 @@
+diff --git a/ScreenRecorderLibNative/AudioManager.cpp b/ScreenRecorderLibNative/AudioManager.cpp
+index b0f86fe..f5448b0 100644
+--- a/ScreenRecorderLibNative/AudioManager.cpp
++++ b/ScreenRecorderLibNative/AudioManager.cpp
+@@ -161,6 +161,7 @@ HRESULT AudioManager::StartDeviceCapture(WASAPICapture *pCapture) {
+ 
+ HRESULT AudioManager::StopDeviceCapture(WASAPICapture *pCapture) {
+ 	if (pCapture->IsCapturing()) {
++		LOG_INFO(L"Stopping audio capture on %ls", pCapture->GetDeviceFriendlyName().c_str());
+ 		RETURN_ON_BAD_HR(pCapture->StopCapture());
+ 		LOG_DEBUG(L"Stopped audio capture on %s", pCapture->GetDeviceFriendlyName().c_str());
+ 	}
+@@ -508,4 +509,4 @@ std::vector<BYTE> AudioManager::DownmixToMono(
+ 	}
+ 
+ 	return out;
+-}
+\ No newline at end of file
++}
+diff --git a/ScreenRecorderLibNative/CMFSinkWriterCallback.h b/ScreenRecorderLibNative/CMFSinkWriterCallback.h
+index 165d9fd..e4b2913 100644
+--- a/ScreenRecorderLibNative/CMFSinkWriterCallback.h
++++ b/ScreenRecorderLibNative/CMFSinkWriterCallback.h
+@@ -3,6 +3,7 @@
+ #include <mfidl.h>
+ #include <Mfreadwrite.h>
+ #include <Shlwapi.h>
++#include <atomic>
+ class CMFSinkWriterCallback : public IMFSinkWriterCallback {
+ 
+ public:
+@@ -15,12 +16,14 @@ public:
+ 	}
+ 	// IMFSinkWriterCallback methods
+ 	STDMETHODIMP OnFinalize(HRESULT hrStatus) {
+-		LOG_DEBUG(L"CMFSinkWriterCallback::OnFinalize");
++		m_FinalizeResult.store(hrStatus);
++		LOG_INFO(L"CMFSinkWriterCallback::OnFinalize: 0x%08x", hrStatus);
+ 		if (m_hFinalizeEvent != NULL) {
+ 			SetEvent(m_hFinalizeEvent);
+ 		}
+-		return hrStatus;
++		return S_OK;
+ 	}
++	HRESULT GetFinalizeResult() const { return m_FinalizeResult.load(); }
+ 
+ 	STDMETHODIMP OnMarker(DWORD dwStreamIndex, LPVOID pvContext) {
+ 		LOG_DEBUG(L"CMFSinkWriterCallback::OnMarker");
+@@ -53,6 +56,7 @@ public:
+ 
+ private:
+ 	volatile long m_nRefCount;
++	std::atomic<HRESULT> m_FinalizeResult{ E_PENDING };
+ 	HANDLE m_hFinalizeEvent;
+ 	HANDLE m_hMarkerEvent;
+-};
+\ No newline at end of file
++};
+diff --git a/ScreenRecorderLibNative/OutputManager.cpp b/ScreenRecorderLibNative/OutputManager.cpp
+index 6ec1164..5061d96 100644
+--- a/ScreenRecorderLibNative/OutputManager.cpp
++++ b/ScreenRecorderLibNative/OutputManager.cpp
+@@ -140,8 +140,12 @@ HRESULT OutputManager::FinalizeRecording()
+ 	if (m_SinkWriter) {
+ 
+ 		finalizeResult = m_SinkWriter->Finalize();
++		LOG_INFO(L"Sink writer Finalize returned 0x%08x; waiting for completion", finalizeResult);
+ 		if (SUCCEEDED(finalizeResult) && m_FinalizeEvent) {
+ 			WaitForSingleObject(m_FinalizeEvent, INFINITE);
++			// Finalize only queues work in async mode. The callback carries
++			// the actual file completion result, including write failures.
++			finalizeResult = m_CallBack->GetFinalizeResult();
+ 		}
+ 		if (FAILED(finalizeResult)) {
+ 			LOG_ERROR("Failed to finalize sink writer");
+@@ -152,7 +156,10 @@ HRESULT OutputManager::FinalizeRecording()
+ 			//Release the sink writer before calling Shutdown on the media sink. 
+ 			//https://learn.microsoft.com/en-us/windows/win32/api/mfreadwrite/nf-mfreadwrite-mfcreatesinkwriterfrommediasink
+ 			m_SinkWriter.Release();
+-			finalizeResult = pSink->Shutdown();
++			HRESULT shutdownResult = pSink->Shutdown();
++			if (SUCCEEDED(finalizeResult)) {
++				finalizeResult = shutdownResult;
++			}
+ 			SafeRelease(&pSink);
+ 			if (FAILED(finalizeResult)) {
+ 				LOG_ERROR("Failed to shut down IMFMediaSink");
+@@ -642,4 +649,4 @@ HRESULT OutputManager::WriteAudioSamplesToVideo(_In_ INT64 frameStartPos, _In_ I
+ 	SafeRelease(&pSample);
+ 	SafeRelease(&pBuffer);
+ 	return hr;
+-}
+\ No newline at end of file
++}
+diff --git a/ScreenRecorderLibNative/OutputManager.h b/ScreenRecorderLibNative/OutputManager.h
+index 2198e92..4180c1a 100644
+--- a/ScreenRecorderLibNative/OutputManager.h
++++ b/ScreenRecorderLibNative/OutputManager.h
+@@ -71,7 +71,7 @@ private:
+ 	nlohmann::fifo_map<std::wstring, int> m_FrameDelays;
+ 
+ 	CComPtr<IMFSinkWriter> m_SinkWriter;
+-	CComPtr<IMFSinkWriterCallback> m_CallBack;
++	CComPtr<CMFSinkWriterCallback> m_CallBack;
+ 	CComPtr<IMFTransform> m_MediaTransform;
+ 	CComPtr<IMFDXGIDeviceManager> m_DeviceManager;
+ 
+diff --git a/ScreenRecorderLibNative/RecordingManager.cpp b/ScreenRecorderLibNative/RecordingManager.cpp
+index dcf28e5..04e5c50 100644
+--- a/ScreenRecorderLibNative/RecordingManager.cpp
++++ b/ScreenRecorderLibNative/RecordingManager.cpp
+@@ -124,10 +124,20 @@ RecordingManager::~RecordingManager()
+ 		timeEndPeriod(m_TimerResolution);
+ 	}
+ 	SafeRelease(&m_FrameDataCallbackTexture);
++	// MayBi: release every MF object before its platform is shut down.
++	// C++ otherwise destroys these members only after this destructor body.
++	m_CaptureManager.reset();
++	m_MouseManager.reset();
++	m_AudioManager.reset();
++	m_TextureManager.reset();
++	m_OutputManager.reset();
++	m_TimelineManager.reset();
+ 	ClearRecordingSources();
+ 	ClearOverlays();
+ 	CleanDx(&m_DxResources);
+-	MFShutdown();
++	if (SUCCEEDED(m_MfStartupResult)) {
++		MFShutdown();
++	}
+ 	LOG_INFO(L"Media Foundation shut down");
+ }
+ 
+@@ -348,10 +358,15 @@ HRESULT RecordingManager::BeginRecording(_In_opt_ std::wstring path, _In_opt_ IS
+ 		m_DynamicWait = make_unique<DynamicWait>();
+ 		RETURN_RESULT_ON_BAD_HR(hr = m_AudioManager->Initialize(GetAudioOptions(), m_TimelineManager.get()), L"Failed to initialize AudioManager");
+ 		result = StartRecorderLoop(m_RecordingSources, m_Overlays, stream);
++		// Stop producers on every loop exit, including encoder/capture errors.
++		// Finalization and teardown must not race live audio capture.
++		LOG_INFO(L"Recording loop exited; stopping audio producers");
++		m_AudioManager->StopCapture();
+ 		if (RecordingStatusChangedCallback != nullptr && !m_IsDestructing) {
+ 			RecordingStatusChangedCallback(STATUS_FINALIZING);
+ 		}
+ 		result.FinalizeResult = m_OutputManager->FinalizeRecording();
++		LOG_INFO(L"Recording finalized with result 0x%08x", result.FinalizeResult);
+ 
+ 		LOG_INFO("Exiting recording task");
+ 		return result;
+@@ -372,12 +387,15 @@ HRESULT RecordingManager::BeginRecording(_In_opt_ std::wstring path, _In_opt_ IS
+ 					catch (...) {
+ 						LOG_ERROR(L"Exception in RecordTask");
+ 					}
++					nlohmann::fifo_map<std::wstring, int> delays{};
++					if (m_OutputManager) {
++						delays = m_OutputManager->GetFrameDelays();
++					}
++					// Release all output resources before reporting completion.
++					m_OutputManager.reset();
+ 					CleanupDxResources();
++					LOG_INFO(L"Recording resources released; reporting completion");
+ 					if (!m_IsDestructing) {
+-						nlohmann::fifo_map<std::wstring, int> delays{};
+-						if (m_OutputManager) {
+-							delays = m_OutputManager->GetFrameDelays();
+-						}
+ 						SetRecordingCompleteStatus(result, delays);
+ 					}
+ 					m_TaskWrapperImpl->m_RecordTaskActive = false;
+@@ -388,7 +406,7 @@ HRESULT RecordingManager::BeginRecording(_In_opt_ std::wstring path, _In_opt_ IS
+ void RecordingManager::EndRecording() {
+ 	if (m_IsRecording.exchange(false)) {
+ 		m_TaskWrapperImpl->m_RecordTaskCts.cancel();
+-		LOG_DEBUG(L"Stopped recording task");
++		LOG_INFO(L"Stopped recording task");
+ 	}
+ }
+ void RecordingManager::PauseRecording() {
+@@ -686,9 +704,6 @@ REC_RESULT RecordingManager::StartRecorderLoop(_In_ const std::vector<RECORDING_
+ 			}
+ 		}
+ 	}
+-	if (m_AudioManager) {
+-		m_AudioManager->StopCapture();
+-	}
+ 	return CAPTURE_RESULT(hr);
+ }
+ 
+diff --git a/ScreenRecorderLibNative/WASAPICapture.cpp b/ScreenRecorderLibNative/WASAPICapture.cpp
+index 2078ddf..5a0316b 100644
+--- a/ScreenRecorderLibNative/WASAPICapture.cpp
++++ b/ScreenRecorderLibNative/WASAPICapture.cpp
+@@ -504,6 +504,14 @@ HRESULT WASAPICapture::StartCaptureLoop(
+ 				SUCCEEDED(hr) && nNextPacketSize > 0;
+ 				hr = pAudioCaptureClient->GetNextPacketSize(&nNextPacketSize)
+ 				) {
++				// MayBi: a continuously replenished endpoint need not become empty.
++				// Observe shutdown between packets instead of making StopCapture's
++				// join depend on completely draining a live producer.
++				if (WaitForSingleObject(hStopEvent, 0) == WAIT_OBJECT_0
++					|| WaitForSingleObject(hRestartEvent, 0) == WAIT_OBJECT_0) {
++					bDone = true;
++					break;
++				}
+ 				// get the captured data
+ 				BYTE *pData;
+ 				UINT32 nNumFramesToRead;
+@@ -546,7 +554,7 @@ HRESULT WASAPICapture::StartCaptureLoop(
+ 				else if ((dwFlags & AUDCLNT_BUFFERFLAGS_SILENT) != 0) {
+ 					//Captured data should be replaced with silence as according to https://docs.microsoft.com/en-us/windows/win32/coreaudio/capturing-a-stream
+ 					LOG_DEBUG(L"IAudioCaptureClient::GetBuffer set flags to 0x%08x on pass %u after %u frames on %ls", dwFlags, nPasses, nFrames, GetDeviceFriendlyName().c_str());
+-					memset(pData, 0, sizeof(pData));
++					// A silent packet's pData may be NULL; fill our owned buffer below.
+ 				}
+ 				else if (0 != dwFlags) {
+ 					LOG_DEBUG(L"IAudioCaptureClient::GetBuffer set flags to 0x%08x on pass %u after %u frames on %ls", dwFlags, nPasses, nFrames, GetDeviceFriendlyName().c_str());
+@@ -564,7 +572,12 @@ HRESULT WASAPICapture::StartCaptureLoop(
+ 				}
+ 
+ 				UINT32 size = nNumFramesToRead * nBlockAlign;
+-				memcpy_s(bufferData.get(), bufferByteCount, pData, size);
++				if ((dwFlags & AUDCLNT_BUFFERFLAGS_SILENT) != 0) {
++					memset(bufferData.get(), 0, size);
++				}
++				else {
++					memcpy_s(bufferData.get(), bufferByteCount, pData, size);
++				}
+ 
+ 				hr = pAudioCaptureClient->ReleaseBuffer(nNumFramesToRead);
+ 				if (FAILED(hr)) {
+@@ -595,6 +608,9 @@ HRESULT WASAPICapture::StartCaptureLoop(
+ 				bFirstPacket = false;
+ 				nLastDevicePosition = nDevicePosition;
+ 			}
++			if (bDone) {
++				break;
++			}
+ 
+ 			if (FAILED(hr)) {
+ 				LOG_ERROR(L"IAudioCaptureClient::GetNextPacketSize failed on pass %u after %u frames on %ls: hr = 0x%08x", nPasses, nFrames, GetDeviceFriendlyName().c_str(), hr);
+@@ -954,4 +970,4 @@ HRESULT WASAPICapture::ReconnectThreadLoop() {
+ 		}
+ 	}
+ 	return 0;
+-}
+\ No newline at end of file
++}

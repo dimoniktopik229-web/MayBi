@@ -1,0 +1,665 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+
+namespace MayBi;
+
+// A synthetic desktop only. No App, audio service, screen discovery, profile writes,
+// or HWNDs are involved; positioning shares the production island policy.
+internal sealed class GeometrySettingsPreview : Grid
+{
+    private const double ScreenWidth=960,ScreenHeight=540;
+    private readonly string category;
+    private readonly Canvas camera=new(){Width=ScreenWidth,Height=ScreenHeight,ClipToBounds=true};
+    private readonly Canvas desktop=new(){Width=ScreenWidth,Height=ScreenHeight,ClipToBounds=true};
+    private readonly Canvas backdrop=new(){Width=ScreenWidth,Height=ScreenHeight,IsHitTestVisible=false};
+    private readonly Grid island=new(){HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top};
+    private readonly IslandSurface surface=new(){IsHitTestVisible=false,SharedMaterial=true};
+    private readonly Canvas content=new(){ClipToBounds=true};
+    private readonly Border viewport;
+    private readonly Grid previewComposition=new();
+    private readonly UniformGrid phaseButtons=new(){Columns=3};
+    private readonly WrapPanel extraActions=new(){Margin=new(0,4,0,0)};
+    private readonly StackPanel previewControls;
+    private readonly Button islandButton=new(){Background=Brushes.Transparent,BorderThickness=new(0),Padding=new(0)};
+    private readonly TextBlock metrics=Label("",11),status=Label("",11),note=Label("",11);
+    private readonly Button activity,zoom;
+    private readonly List<ToggleButton> phases=new();
+    private readonly List<ActivityVisual> waves=new();
+    private readonly DispatcherTimer timer=new(DispatcherPriority.Render);
+    private readonly Stopwatch clock=new();
+    private readonly ScaleTransform response=new(1,1);
+    private readonly ScaleTransform monitorScale=new(1,1);
+    private readonly TranslateTransform responseLift=new();
+    private Settings? draft;
+    private Window? owner;
+    private ScrollViewer? scrolling;
+    private ScrollViewer? sceneScroll;
+    private string selection="",phase="closed",monitorKey="";
+    private string? hoverPage,panelPage;
+    private bool sampleActivity,suspended,dragging,monitorSecond,syncingPhases;
+    private bool assistantEnabled=true,islandCharacter=true;
+    private Point dragStart;
+    private Rect dragOrigin;
+    private int resizeSide;
+    private Point? demoPosition;
+    private Size? demoSize;
+    private Rect currentRect=new(366,0,228,32),fromRect,targetRect;
+    private double transitionStart=-1,transitionMs,feedbackStart=-1,hoverAmount;
+    private double monitorPosition=24,fromMonitor=24,targetMonitor=24;
+    private bool pointerOver;
+    private double viewportLimit=double.PositiveInfinity;
+    private bool? magnified;
+    private Size closeUpExtent;
+
+    internal string Selection=>selection;
+    internal string PreviewState=>phase;
+    internal bool IsRunning=>timer.IsEnabled;
+    internal Rect IslandBounds=>targetRect;
+    internal string? IslandPage=>phase=="open"?panelPage:phase=="hover"?hoverPage:null;
+
+    internal GeometrySettingsPreview(string category)
+    {
+        this.category=category;
+        Id(this,"GeometrySettingsScene");
+        AutomationProperties.SetName(this,L("Synthetic island geometry preview"));
+        var body=new StackPanel();Children.Add(body);
+        UI.LocalizedName(content,"Island preview content");
+        desktop.Background=Wallpaper;
+        camera.Children.Add(desktop);
+        var view=new Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.Both,Child=camera};
+        viewport=new Border{CornerRadius=new(12),BorderBrush=SettingsTheme.Line,BorderThickness=new(1),Child=view,ClipToBounds=true};
+        viewport.SizeChanged+=(_,_)=>viewport.Clip=new RectangleGeometry(new Rect(0,0,Math.Max(1,viewport.ActualWidth),Math.Max(1,viewport.ActualHeight)),12,12);
+        desktop.Children.Add(backdrop);
+        desktop.Children.Add(island);
+        previewControls=new StackPanel{Children={phaseButtons,extraActions}};
+        previewComposition.ColumnDefinitions.Add(new());
+        previewComposition.ColumnDefinitions.Add(new(){Width=new GridLength(0)});
+        previewComposition.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        previewComposition.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        previewComposition.Children.Add(viewport);
+        previewComposition.Children.Add(previewControls);
+        Grid.SetRow(previewControls,1);
+        previewComposition.SizeChanged+=(_,args)=>{if(args.WidthChanged)ArrangePreview();};
+        body.Children.Add(previewComposition);
+        island.Children.Add(surface);island.Children.Add(islandButton);island.Children.Add(content);
+        island.RenderTransformOrigin=new(.5,.5);
+        island.RenderTransform=new TransformGroup{Children={response,responseLift,monitorScale}};
+        // Local template keeps the synthetic island transparent in every app theme.
+        var presenter=new FrameworkElementFactory(typeof(Border));presenter.SetValue(Border.BackgroundProperty,Brushes.Transparent);
+        islandButton.Template=new ControlTemplate(typeof(Button)){VisualTree=presenter};
+        Id(islandButton,"GeometryPreviewIsland");AutomationProperties.SetName(islandButton,L("Try the island feedback"));
+        islandButton.Click+=(_,_)=>{feedbackStart=clock.Elapsed.TotalMilliseconds;SyncTimer();PaintFeedback();};
+        islandButton.MouseEnter+=(_,_)=>{pointerOver=true;SyncTimer();};
+        islandButton.MouseLeave+=(_,_)=>{pointerOver=false;SyncTimer();};
+        islandButton.PreviewMouseLeftButtonDown+=BeginDrag;
+        islandButton.PreviewMouseMove+=Drag;
+        islandButton.PreviewMouseLeftButtonUp+=EndDrag;
+        islandButton.PreviewMouseWheel+=(_,args)=>
+        {
+            if(sceneScroll is not {} scroll||scroll.ScrollableHeight<=0)return;
+            scroll.ScrollToVerticalOffset(scroll.VerticalOffset-args.Delta/3d);
+            args.Handled=true;
+        };
+        islandButton.LostMouseCapture+=(_,_)=>dragging=false;
+        islandButton.KeyDown+=MoveSample;
+        surface.ContourChanged+=()=>content.Clip=surface.Contour;
+        AddPhase(phaseButtons,"Closed view","closed","GeometryPreviewClosed");
+        AddPhase(phaseButtons,"Hover view","hover","GeometryPreviewHover");
+        AddPhase(phaseButtons,"Open view","open","GeometryPreviewOpen");
+        extraActions.Children.Add(Action("Repeat the transition","GeometryPreviewReplay",Replay));
+        activity=Action("Show activity example","GeometryPreviewActivity",()=>{sampleActivity=!sampleActivity;Render(false);});extraActions.Children.Add(activity);
+        zoom=Action("Show desktop around the island","GeometryPreviewZoom",()=>
+        {
+            magnified=!CloseUp;
+            closeUpExtent=default;
+            FrameIsland();
+        });
+        extraActions.Children.Add(zoom);
+        Id(status,"GeometryPreviewStatus");Id(metrics,"GeometryPreviewMetrics");Id(note,"GeometryPreviewNote");
+        AutomationProperties.SetLiveSetting(status,AutomationLiveSetting.Polite);
+        metrics.FontFamily=SettingsTheme.Mono;metrics.FontSize=10;metrics.Margin=new(0,10,0,0);
+        status.Margin=new(0,7,0,0);note.Margin=new(0,6,0,0);
+        body.Children.Add(metrics);body.Children.Add(status);body.Children.Add(note);
+        timer.Interval=TimeSpan.FromSeconds(1d/30);timer.Tick+=Tick;
+        Loaded+=(_,_)=>
+        {
+            suspended=false;owner=Window.GetWindow(this);
+            if(owner!=null)owner.StateChanged+=OwnerStateChanged;
+            for(DependencyObject? parent=VisualTreeHelper.GetParent(this);parent!=null;parent=VisualTreeHelper.GetParent(parent))
+                if(parent is ScrollViewer viewer){scrolling=viewer;viewer.ScrollChanged+=Scrolled;break;}
+            clock.Start();Render(false);
+        };
+        Unloaded+=(_,_)=>
+        {
+            Stop();if(owner!=null)owner.StateChanged-=OwnerStateChanged;owner=null;
+            if(scrolling!=null)scrolling.ScrollChanged-=Scrolled;scrolling=null;
+        };
+        IsVisibleChanged+=(_,_)=>SyncTimer();
+    }
+
+    internal void Update(Settings draft,string selection,bool activateRow,bool secondaryDisplay,bool assistantEnabled=true,bool islandCharacter=true)
+    {
+        bool changed=this.selection!=selection;
+        if(changed){magnified=null;closeUpExtent=default;}
+        this.draft=draft;this.selection=selection??"";suspended=false;
+        this.assistantEnabled=assistantEnabled;
+        this.islandCharacter=islandCharacter;
+        bool layoutContext=category=="Layout"&&(changed||activateRow);
+        if(layoutContext)
+        {
+            demoPosition=null;
+            demoSize=null;
+            phase=this.selection switch
+            {
+                "hoverWidth" or "hoverHeight"=>"hover",
+                "panelWidth" or "panelHeight" or "padding" or "scale" or "gap" or "compact" or "auto"=>"open",
+                _=>"closed"
+            };
+            if(selection=="clock")sampleActivity=false;
+        }
+        else if(changed&&category=="Motion"&&selection=="activity"){phase="open";sampleActivity=true;panelPage="media";}
+
+        string nextMonitorKey=draft.DisplayMode+"|"+secondaryDisplay;
+        if(monitorKey!=nextMonitorKey)
+        {
+            monitorKey=nextMonitorKey;
+            monitorSecond=secondaryDisplay;
+        }
+        bool showFollow=layoutContext&&(selection is "slide" or "slideDuration" || selection=="display"&&draft.DisplayMode=="Follow");
+        if(showFollow)
+        {
+            if(changed||transitionStart<0)monitorPosition=24;
+            monitorSecond=true;
+        }
+        else if(layoutContext&&MonitorScene)monitorSecond=secondaryDisplay;
+        Render(showFollow||changed&&category=="Motion",showFollow?MonitorFollowPolicy.PointerDwellMs:0);
+    }
+
+    internal void SetViewportLimit(double height)
+    {
+        viewportLimit=height;
+        ArrangePreview();
+    }
+
+    private void ArrangePreview()
+    {
+        bool compact=double.IsFinite(viewportLimit);
+        bool side=compact&&viewportLimit>=104&&previewComposition.ActualWidth>=410*Accessibility.TextScale;
+        previewComposition.ColumnDefinitions[1].Width=side?new GridLength(146*Accessibility.TextScale):new GridLength(0);
+        Grid.SetColumn(previewControls,side?1:0);
+        Grid.SetRow(previewControls,side?0:1);
+        previewControls.Margin=side?new(12,0,0,0):new(0,10,0,0);
+        phaseButtons.Columns=side?1:3;
+        extraActions.Orientation=side?Orientation.Vertical:Orientation.Horizontal;
+        viewport.MaxHeight=!compact?double.PositiveInfinity:side?Math.Min(175,viewportLimit+34):Math.Max(58,viewportLimit-24);
+        viewport.VerticalAlignment=VerticalAlignment.Top;
+        viewport.HorizontalAlignment=compact&&!side?HorizontalAlignment.Center:HorizontalAlignment.Stretch;
+    }
+
+    internal void Stop()
+    {
+        suspended=true;timer.Stop();clock.Stop();transitionStart=feedbackStart=-1;pointerOver=false;
+        if(dragging){dragging=false;islandButton.ReleaseMouseCapture();}
+        response.ScaleX=response.ScaleY=1;responseLift.Y=0;hoverAmount=0;
+        if(draft!=null){currentRect=targetRect;monitorPosition=targetMonitor;PaintGeometry();PaintWave(0);}
+    }
+
+    private static Brush Wallpaper=>Accessibility.HighContrast?SystemColors.WindowBrush:new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill};
+    private static Brush Ink=>Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White;
+    private static string L(string value)=>Localization.Text(value);
+    private static void Id(DependencyObject element,string id)=>AutomationProperties.SetAutomationId(element,id);
+    private static TextBlock Label(string text,double size)=>new(){Text=L(text),FontSize=size,Foreground=SettingsTheme.Quiet,TextWrapping=TextWrapping.Wrap,FontFamily=SettingsTheme.Body};
+    private static TextBlock SceneText(string text,double size,Brush? ink=null)=>new(){Text=L(text),FontSize=size,Foreground=ink??Ink,FontFamily=SettingsTheme.Body,TextTrimming=TextTrimming.CharacterEllipsis};
+    private static void At(Canvas canvas,FrameworkElement element,double x,double y){Canvas.SetLeft(element,x);Canvas.SetTop(element,y);canvas.Children.Add(element);}
+    private static Button Action(string text,string id,Action clicked)
+    {
+        var button=UI.Button(L(text),clicked);button.Padding=new(10,6,10,6);button.FontSize=11;button.Margin=new(0,0,7,5);button.MinHeight=30;
+        button.Background=SettingsTheme.Card;button.Foreground=SettingsTheme.Bone;button.BorderBrush=SettingsTheme.Line;
+        button.Template=PreviewButtonTemplate(typeof(Button));
+        Id(button,id);return button;
+    }
+    private static ControlTemplate PreviewButtonTemplate(Type type)
+    {
+        var outline=new FrameworkElementFactory(typeof(Border),"Outline");
+        outline.SetValue(Border.CornerRadiusProperty,new CornerRadius(8));
+        outline.SetValue(Border.BorderThicknessProperty,new Thickness(1));
+        outline.SetValue(Border.BorderBrushProperty,new TemplateBindingExtension(Control.BorderBrushProperty));
+        outline.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Control.BackgroundProperty));
+        outline.SetValue(Border.PaddingProperty,new TemplateBindingExtension(Control.PaddingProperty));
+        var label=new FrameworkElementFactory(typeof(ContentPresenter));
+        label.SetValue(HorizontalAlignmentProperty,HorizontalAlignment.Center);
+        label.SetValue(VerticalAlignmentProperty,VerticalAlignment.Center);
+        outline.AppendChild(label);
+        var template=new ControlTemplate(type){VisualTree=outline};
+        foreach(var property in new[]{IsMouseOverProperty,IsKeyboardFocusedProperty})
+        {
+            var highlight=new Trigger{Property=property,Value=true};
+            highlight.Setters.Add(new Setter(Border.BorderBrushProperty,SettingsTheme.Bone,"Outline"));
+            template.Triggers.Add(highlight);
+        }
+        return template;
+    }
+    private void AddPhase(Panel toolbar,string caption,string state,string id)
+    {
+        var button=new ToggleButton{Content=L(caption),MinHeight=32,Padding=new(3,6,3,6),Margin=new(0,0,6,4),FontSize=11,Tag=state,
+            Template=PreviewButtonTemplate(typeof(ToggleButton))};
+        Id(button,id);AutomationProperties.SetName(button,L(caption));
+        button.Checked+=(_,_)=>{if(syncingPhases)return;phase=state;demoPosition=null;demoSize=null;closeUpExtent=default;Render(true);};
+        button.Unchecked+=(_,_)=>
+        {
+            if(syncingPhases||phase!=state)return;
+            syncingPhases=true;button.IsChecked=true;syncingPhases=false;
+        };
+        phases.Add(button);toolbar.Children.Add(button);
+    }
+
+    private bool MonitorScene=>selection is "display" or "monitor" or "slide" or "slideDuration";
+    private bool ManualPanelExample=>selection is "panelWidth" or "panelHeight";
+    private bool CloseUp=>!MonitorScene&&!CanMove&&(magnified??selection is not ("placement" or "edge" or "horizontal" or "vertical" or "inset" or "top" or "floatingTop" or "unlocked" or "profile"));
+    private double DesktopScale=>selection switch{"panelWidth"=>.75,"panelHeight" or "top" or "floatingTop"=>.45,_=>1};
+    private int DesktopWidth=>(int)Math.Round(ScreenWidth/DesktopScale);
+    private int DesktopHeight=>(int)Math.Round(ScreenHeight/DesktopScale);
+    private string ExampleEdge(Settings s)=>selection switch
+    {
+        "horizontal" when s.DockEdge is "Left" or "Right"=>"Top",
+        "vertical" when s.DockEdge is not ("Left" or "Right")=>"Left",
+        "inset" when s.DockEdge is not ("Left" or "Right" or "Bottom")=>"Bottom",
+        "top" when s.DockEdge is not ("Top" or "Floating")=>"Top",
+        _=>s.DockEdge
+    };
+    private bool CanMove=>selection=="unlocked"&&draft?.DockUnlocked==true;
+    private bool OnScreen
+    {
+        get
+        {
+            if(suspended||!IsLoaded||!IsVisible||owner?.WindowState==WindowState.Minimized)return false;
+            if(scrolling==null)return true;
+            try{return viewport.TransformToAncestor(scrolling).TransformBounds(new Rect(viewport.RenderSize)).IntersectsWith(new Rect(0,0,scrolling.ViewportWidth,scrolling.ViewportHeight));}
+            catch(InvalidOperationException){return false;}
+        }
+    }
+    // Draft values govern this scene even while the committed global Motion configuration differs.
+    private bool Animate=>draft is {} s&&!s.ReduceMotion&&!MonitoringPolicy.SimplifyEffects(s)&&s.AnimationMs>0&&SystemParameters.ClientAreaAnimation;
+    private bool WaveMotion=>Animate&&draft!.LiveActivity&&sampleActivity&&waves.Count>0;
+    private void OwnerStateChanged(object? sender,EventArgs e)=>SyncTimer();
+    private void Scrolled(object sender,ScrollChangedEventArgs e)=>SyncTimer();
+    private void SyncTimer()
+    {
+        if(!OnScreen)
+        {
+            timer.Stop();transitionStart=feedbackStart=-1;hoverAmount=0;response.ScaleX=response.ScaleY=1;responseLift.Y=0;
+            if(dragging){dragging=false;islandButton.ReleaseMouseCapture();}
+            if(draft!=null){currentRect=targetRect;monitorPosition=targetMonitor;PaintGeometry();PaintWave(0);}return;
+        }
+        clock.Start();
+        bool work=Animate&&(transitionStart>=0||feedbackStart>=0||WaveMotion||Math.Abs(hoverAmount-(pointerOver?1:0))>.002);
+        if(work){timer.Interval=TimeSpan.FromSeconds(1d/(draft!.Performance=="Hemat"?15:30));if(!timer.IsEnabled)timer.Start();}
+        else {timer.Stop();if(!Animate){currentRect=targetRect;monitorPosition=targetMonitor;transitionStart=feedbackStart=-1;hoverAmount=0;PaintGeometry();PaintFeedback();PaintWave(0);}}
+    }
+
+    private void Render(bool animate,double delay=0)
+    {
+        if(draft is not {} s)return;
+        backdrop.Children.Clear();waves.Clear();content.Children.Clear();sceneScroll=null;
+        desktop.Background=MonitorScene?SettingsTheme.Card:Wallpaper;
+        if(MonitorScene)DrawMonitors();else
+        {
+            At(backdrop,new Border{Width=960,Height=540,Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#3014212C"),IsHitTestVisible=false},0,0);
+            var caption=SceneText(Localization.Format("Example desktop · {0} × {1} px",DesktopWidth,DesktopHeight),21);
+            caption.Opacity=.9;At(backdrop,caption,26,ScreenHeight-42);
+            if(selection=="profile")DrawProfileContents();
+        }
+        bool closed=phase=="closed";
+        var presentation=new IslandProfilePreview(s,sampleActivity,assistantEnabled,islandCharacter);
+        panelPage=SelectAvailable(presentation.PanelPages,panelPage);
+        hoverPage=SelectAvailable(presentation.HoverPages,hoverPage);
+        IslandProfilePreview.ApplySurface(surface,s,closed,ExampleEdge(s));
+        surface.GlassLift=closed?0:1;
+        island.Opacity=Accessibility.HighContrast?1:s.Opacity;
+        content.IsHitTestVisible=!CanMove;
+        islandButton.Cursor=CanMove?Cursors.SizeAll:Cursors.Hand;
+        AutomationProperties.SetName(islandButton,L(CanMove?"Move the synthetic island only":"Try the island feedback"));
+        fromRect=currentRect;targetRect=CalculateRect(s,presentation,out var panel);fromMonitor=monitorPosition;targetMonitor=monitorSecond?504:24;
+        transitionMs=MonitorScene?(s.FollowMonitorAnimation||selection=="slideDuration"?s.FollowMonitorDuration:0):s.AnimationMs;
+        if(animate&&Animate&&OnScreen&&(transitionMs>0||delay>0)){transitionStart=clock.Elapsed.TotalMilliseconds+delay;}
+        else {transitionStart=-1;currentRect=targetRect;monitorPosition=targetMonitor;}
+        DrawIsland(s,presentation,panel,targetRect.Width,targetRect.Height);
+        FrameIsland();
+        syncingPhases=true;
+        foreach(var button in phases)
+        {
+            button.IsChecked=(string)button.Tag==phase;
+            button.Background=button.IsChecked==true?(Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.LimeWash):SettingsTheme.Card;
+            button.Foreground=button.IsChecked==true?(Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.Lime):SettingsTheme.Bone;
+            button.BorderBrush=button.IsChecked==true?(Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Lime):SettingsTheme.Line;
+        }
+        syncingPhases=false;
+        activity.Content=L(sampleActivity?"Show idle example":"Show activity example");
+        AutomationProperties.SetName(activity,L(sampleActivity?"Show idle example":"Show activity example"));
+        UpdateCaptions(s);PaintGeometry();PaintWave(clock.Elapsed.TotalSeconds);SyncTimer();
+    }
+
+    private static string? SelectAvailable(string[] pages,string? selected)=>
+        selected!=null&&pages.Contains(selected)?selected:pages.FirstOrDefault();
+
+    private Rect CalculateRect(Settings s,IslandProfilePreview presentation,out StackPanel? panel)
+    {
+        double availableWidth=Math.Max(1,DesktopWidth-24),availableHeight=Math.Max(1,DesktopHeight-16);
+        bool auto=s.PanelAutoHeight&&!ManualPanelExample;
+        double panelWidth=presentation.PanelWidth(panelPage,availableWidth,auto);
+        double width=phase switch{"closed"=>s.Width,"hover"=>Math.Min(s.HoverWidth,availableWidth),_=>panelWidth};
+        if(demoSize is {} resized)width=resized.Width;
+        width=Math.Clamp(width,1,DesktopWidth);
+        panel=phase=="open"?presentation.Panel(width,panelPage,ChoosePanel,NewWave):null;
+        if(panel!=null)panel.Measure(new(panel.Width,double.PositiveInfinity));
+        double height=phase switch
+        {
+            "closed"=>s.Height,
+            "hover"=>s.HoverHeight,
+            _ when auto=>AdaptiveIslandLayout.Height(panel!.DesiredSize.Height,IslandPanelPresentation.Frame(s.CompactLayout),s.PanelScale,availableHeight,s.Height),
+            _=>Math.Min(availableHeight,Math.Max(s.Height,s.PanelMaxHeight))
+        };
+        if(demoSize is {} size)height=size.Height;
+        height=Math.Clamp(height,1,DesktopHeight);
+        var point=MonitorFollowPolicy.Place(s,new System.Drawing.Rectangle(0,0,DesktopWidth,DesktopHeight),1,(int)Math.Ceiling(width),(int)Math.Ceiling(height),false,(int)Math.Ceiling(width),ExampleEdge(s));
+        if(demoPosition is {} demo)point=new((int)Math.Clamp(demo.X,0,ScreenWidth-width),(int)Math.Clamp(demo.Y,0,ScreenHeight-height));
+        return new(point.X,point.Y,width,height);
+    }
+
+    private void ChoosePanel(string page)
+    {
+        if(panelPage==page)return;
+        panelPage=page;
+        Render(true);
+        RestoreKeyboardFocus("IslandProfilePanel:"+page);
+    }
+
+    private void ChooseHover(string page)
+    {
+        if(hoverPage==page)return;
+        hoverPage=page;
+        Render(false);
+        RestoreKeyboardFocus("IslandProfileHover:"+page);
+    }
+
+    private void RestoreKeyboardFocus(string id)
+    {
+        _=Dispatcher.BeginInvoke(DispatcherPriority.Loaded,()=>
+        {
+            if(!OnScreen)return;
+            foreach(var button in ElementTree(content).OfType<Button>())
+                if(AutomationProperties.GetAutomationId(button)==id){button.Focus();break;}
+        });
+    }
+
+    private static IEnumerable<DependencyObject> ElementTree(DependencyObject node)
+    {
+        foreach(var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
+        {
+            yield return child;
+            foreach(var descendant in ElementTree(child))yield return descendant;
+        }
+    }
+
+    private void DrawIsland(Settings s,IslandProfilePreview presentation,StackPanel? panel,double width,double height)
+    {
+        if(phase=="closed")
+        {
+            double expanded=presentation.PanelWidth(panelPage,DesktopWidth-24,s.PanelAutoHeight);
+            At(content,presentation.Closed(width,height,expanded,surface.Notch,NewWave),0,0);
+        }
+        else if(phase=="hover")
+        {
+            var hover=presentation.Hover(width,height,surface.Notch,true,hoverPage,ChooseHover,NewWave);
+            At(content,hover,Math.Max(0,(width-hover.Width)/2),0);
+        }
+        else if(panel!=null)
+        {
+            panel.LayoutTransform=new ScaleTransform(s.PanelScale,s.PanelScale);
+            double frame=IslandPanelPresentation.Frame(s.CompactLayout);
+            sceneScroll=UI.Scroll(panel);
+            sceneScroll.Width=Math.Max(1,width-2*s.PanelPadding);
+            sceneScroll.Height=Math.Max(1,height-frame);
+            sceneScroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;
+            sceneScroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
+            At(content,sceneScroll,s.PanelPadding,IslandPanelPresentation.Top(s.CompactLayout));
+        }
+        if(CanMove)
+        {
+            At(content,DockEditGrip.Create(true),width/2-21,1);
+            At(content,DockEditGrip.Create(false),2,Math.Max(0,height-18));
+            At(content,DockEditGrip.Create(false),width-18,Math.Max(0,height-18));
+        }
+    }
+
+    private ActivityVisual NewWave(double width,double height,bool slender=false)
+    {
+        var wave=new ActivityVisual{Width=width,Height=height,WaveOnly=true,Slender=slender};
+        waves.Add(wave);
+        return wave;
+    }
+
+    private void DrawMonitors()
+    {
+        foreach(int index in new[]{0,1})
+        {
+            double x=index==0?24:504;
+            var screen=new Border{Width=432,Height=270,CornerRadius=new(10),Background=Wallpaper,BorderBrush=SettingsTheme.Line,BorderThickness=new(3),ClipToBounds=true};At(backdrop,screen,x,92);
+            var name=SceneText(index==0?"Display 1 · example":"Display 2 · example",23,SettingsTheme.Bone);At(backdrop,name,x+12,380);
+            At(backdrop,new Border{Width=58,Height=30,Background=SettingsTheme.Line,CornerRadius=new(4)},x+187,362);
+            At(backdrop,new Border{Width=112,Height=7,Background=SettingsTheme.Line,CornerRadius=new(4)},x+160,391);
+        }
+        var title=SceneText("Synthetic displays · no monitor settings are changed",22,SettingsTheme.Bone);title.Width=900;title.TextAlignment=TextAlignment.Center;At(backdrop,title,30,32);
+    }
+
+    private void DrawProfileContents()
+    {
+        var card=new StackPanel{Width=370};
+        card.Children.Add(SceneText("Layout profile",26,SettingsTheme.Lime));
+        foreach(string title in new[]{"Look & colors","Position & size","Enabled widgets & order","Mouse actions"})
+        {
+            var row=SceneText(title,21,SettingsTheme.Bone);
+            row.Margin=new(0,8,0,0);
+            card.Children.Add(row);
+        }
+        var file=new Border{Child=card,CornerRadius=new(18),Padding=new(24),Background=SettingsTheme.FloatingSurface,BorderBrush=SettingsTheme.Line,BorderThickness=new(1)};
+        At(backdrop,file,270,172);
+    }
+
+    private void PaintGeometry()
+    {
+        surface.BeginUpdate();surface.Width=surface.SurfaceWidth=currentRect.Width;surface.Height=surface.SurfaceHeight=currentRect.Height;surface.EndUpdate();surface.Refresh();
+        island.Width=currentRect.Width;island.Height=currentRect.Height;content.Width=currentRect.Width;content.Height=currentRect.Height;
+        content.Clip=surface.Contour;
+        if(MonitorScene)
+        {
+            monitorScale.ScaleX=monitorScale.ScaleY=.45;
+            // Scale about the same origin as feedback while keeping the simulated screen coordinate exact.
+            Canvas.SetLeft(island,monitorPosition+currentRect.X*.45-currentRect.Width*.275);
+            Canvas.SetTop(island,92+currentRect.Y*.45-currentRect.Height*.275);
+        }
+        else
+        {
+            double scale=DesktopScale;
+            monitorScale.ScaleX=monitorScale.ScaleY=scale;
+            Canvas.SetLeft(island,currentRect.X*scale-currentRect.Width*(1-scale)/2);
+            Canvas.SetTop(island,currentRect.Y*scale-currentRect.Height*(1-scale)/2);
+        }
+    }
+
+    private void FrameIsland()
+    {
+        bool close=CloseUp;
+        zoom.Visibility=MonitorScene||CanMove?Visibility.Collapsed:Visibility.Visible;
+        string label=close?"Show desktop around the island":"Enlarge the island";
+        zoom.Content=L(label);
+        AutomationProperties.SetName(zoom,L(label));
+        if(!close)
+        {
+            camera.Width=ScreenWidth;
+            camera.Height=ScreenHeight;
+            Canvas.SetLeft(desktop,0);
+            Canvas.SetTop(desktop,0);
+            return;
+        }
+        double scale=DesktopScale;
+        double islandWidth=targetRect.Width*scale,islandHeight=targetRect.Height*scale;
+        // Keep the initial crop while editing, so shrinking a dimension visibly
+        // shrinks the island rather than automatically zooming the camera in.
+        if(closeUpExtent.Width<islandWidth+16||closeUpExtent.Height<islandHeight+16)
+            closeUpExtent=new(
+                Math.Min(ScreenWidth,Math.Max(Math.Max(closeUpExtent.Width,islandWidth+44),320)),
+                Math.Min(ScreenHeight,Math.Max(Math.Max(closeUpExtent.Height,islandHeight+42),114)));
+        camera.Width=closeUpExtent.Width;
+        camera.Height=closeUpExtent.Height;
+        double left=Math.Clamp(targetRect.X*scale+(islandWidth-camera.Width)/2,0,ScreenWidth-camera.Width);
+        double top=Math.Clamp(targetRect.Y*scale+(islandHeight-camera.Height)/2,0,ScreenHeight-camera.Height);
+        Canvas.SetLeft(desktop,-left);
+        Canvas.SetTop(desktop,-top);
+    }
+
+    private void UpdateCaptions(Settings s)
+    {
+        string state=L(phase=="closed"?"Closed view":phase=="hover"?"Hover view":"Open view");
+        metrics.Text=MonitorScene
+            ?Localization.Format("Synthetic display {0} · {1} × {2} px · position {3}, {4} px",monitorSecond?2:1,Math.Round(targetRect.Width),Math.Round(targetRect.Height),Math.Round(targetRect.X),Math.Round(targetRect.Y))
+            :Localization.Format("Example {0} × {1} px · {2} × {3} px · position {4}, {5} px",DesktopWidth,DesktopHeight,Math.Round(targetRect.Width),Math.Round(targetRect.Height),Math.Round(targetRect.X),Math.Round(targetRect.Y));
+        status.Text=state+" · "+L(sampleActivity?"Synthetic activity":"Synthetic idle")+" · "+Localization.Format("Transition: {0} ms",Animate?Math.Round(transitionMs):0);
+        string message=selection switch
+        {
+            "duration"=>"Switch between the three states or repeat the transition to compare the selected duration.",
+            "feedback"=>"Hover over or click the island. Feedback uses the selected intensity; the example never controls playback.",
+            "activity"=>"The waveform is generated inside this example. No audio is captured or played.",
+            "reduce"=>"Reduced motion stops the waveform and changes states immediately. The system animation preference is respected too.",
+            "performance"=>"Synthetic animation is capped at 15 frames/s in Economy and 30 frames/s otherwise. This is an example, not a performance measurement.",
+            "stats"=>"Example only: 60 frames/s means 16.7 ms per frame. Real performance depends on the display and GPU load; this scene does not measure them.",
+            "clock"=>"The clock uses the actual closed-island slot rules. A centered clock moves to the trailing edge during activity; switch to the idle example to compare.",
+            "panelWidth" or "panelHeight" when s.PanelAutoHeight=>"The example shows the manual dimensions. On the real island they take effect when automatic sizing is off.",
+            "auto" or "panelWidth" or "panelHeight"=>"Automatic sizing uses the actual page-width and height policies with the widgets enabled in the draft. Manual panel dimensions take effect when automatic sizing is off.",
+            "compact"=>"Compact layout shows one page with navigation; the full layout keeps several sections visible.",
+            "padding"=>"Padding changes the space from the panel contour to its content. Open the panel to inspect it.",
+            "scale"=>"Content scale changes text and controls. Automatic sizing also adjusts the panel frame.",
+            "gap"=>"Section spacing changes the gap below the panel navigation.",
+            "slideDuration" when !s.FollowMonitorAnimation=>"The example plays the selected duration. Enable smooth movement to use it when the island follows the pointer.",
+            "slide" or "slideDuration" or "display" when s.DisplayMode=="Follow" || selection!="display"=>"The example follows the pointer between two displays. The real island waits 250 ms and can defer movement during interaction.",
+            "display" or "monitor"=>"The example shows which display hosts the island. If the selected display is unavailable, the island uses the primary display.",
+            "unlocked"=>s.DockUnlocked?"Drag the sample by its top grip, or drag either lower corner to resize the current state.":"Movement handles are locked. Enable the setting to move the synthetic sample; actual position controls remain separate.",
+            "placement"=>"Use the native map and numeric fields to change the draft. This proportional scene shows the result on a synthetic screen.",
+            "profile"=>"A layout profile includes appearance, position, widget order and gestures. Personal notes and shortcuts are excluded. This preview does not open or save files.",
+            "edge" or "vertical" or "inset" or "horizontal" or "top" or "floatingTop"=>"The example keeps the island in the work area and shows its offset from the screen edges.",
+            "radius"=>"The contour uses the same native island geometry. The notch stays attached to the top edge; other placements keep an upright rounded panel.",
+            _=>"A proportional synthetic desktop. Try Closed, Hover and Open to compare the selected geometry without changing your real desktop."
+        };
+        string edge=ExampleEdge(s);
+        note.Text=edge==s.DockEdge?L(message):L(message)+" "+Localization.Format("To show this setting, the example uses placement: {0}.",L(edge));
+    }
+
+    private void Replay()
+    {
+        if(draft==null)return;
+        if(MonitorScene)
+        {
+            // A finite synthetic cross-screen transition; no native monitor selection.
+            monitorSecond=!monitorSecond;Render(true,MonitorFollowPolicy.PointerDwellMs);return;
+        }
+        string target=phase=="closed"?"open":phase;
+        phase="closed";Render(false);phase=target;Render(true);
+        feedbackStart=clock.Elapsed.TotalMilliseconds;SyncTimer();
+    }
+
+    private void Tick(object? sender,EventArgs e)
+    {
+        if(!OnScreen){SyncTimer();return;}
+        double now=clock.Elapsed.TotalMilliseconds;
+        if(transitionStart>=0)
+        {
+            double t=Math.Clamp((now-transitionStart)/Math.Max(1,transitionMs),0,1),ease=1-Math.Pow(1-t,3);
+            currentRect=new(fromRect.X+(targetRect.X-fromRect.X)*ease,fromRect.Y+(targetRect.Y-fromRect.Y)*ease,
+                fromRect.Width+(targetRect.Width-fromRect.Width)*ease,fromRect.Height+(targetRect.Height-fromRect.Height)*ease);
+            monitorPosition=fromMonitor+(targetMonitor-fromMonitor)*ease;
+            if(t>=1)transitionStart=-1;
+            PaintGeometry();
+        }
+        hoverAmount+=(pointerOver?1-hoverAmount:-hoverAmount)*.3;
+        if(feedbackStart>=0&&now-feedbackStart>=360)feedbackStart=-1;
+        PaintFeedback();PaintWave(now/1000);SyncTimer();
+    }
+
+    private void PaintFeedback()
+    {
+        bool enabled=Animate&&draft!.InteractionMotion!="Off";
+        double intensity=draft?.InteractionMotion=="Expressive"?1:.45;
+        double pulse=enabled&&feedbackStart>=0?Math.Sin(Math.Clamp((clock.Elapsed.TotalMilliseconds-feedbackStart)/360,0,1)*Math.PI):0;
+        double scale=enabled?1+hoverAmount*.025*intensity-pulse*.06*intensity:1;
+        response.ScaleX=response.ScaleY=scale;responseLift.Y=enabled?-hoverAmount*2.5*intensity:0;
+    }
+
+    private void PaintWave(double seconds)
+    {
+        bool moving=WaveMotion&&OnScreen;
+        double peak=moving?.28+.6*Math.Abs(Math.Sin(seconds*3.2)*Math.Cos(seconds*1.3)):0;
+        double dt=draft?.Performance=="Hemat"?1d/15:1d/30;
+        foreach(var wave in waves)wave.Sample(peak,dt,0,false,false,moving,seconds,sensitivity:draft?.WaveformSensitivity??1);
+    }
+
+    private void BeginDrag(object sender,MouseButtonEventArgs e)
+    {
+        if(!CanMove||e.ChangedButton!=MouseButton.Left)return;
+        var point=e.GetPosition(islandButton);
+        resizeSide=point.Y<currentRect.Height-19?0:point.X<=20?-1:point.X>=currentRect.Width-20?1:0;
+        dragging=true;dragStart=e.GetPosition(desktop);dragOrigin=currentRect;
+        islandButton.CaptureMouse();e.Handled=true;
+    }
+    private void Drag(object sender,MouseEventArgs e)
+    {
+        if(!dragging||!CanMove)return;
+        var delta=e.GetPosition(desktop)-dragStart;
+        if(resizeSide==0)
+            demoPosition=new(Math.Clamp(dragOrigin.X+delta.X,0,ScreenWidth-currentRect.Width),Math.Clamp(dragOrigin.Y+delta.Y,0,ScreenHeight-currentRect.Height));
+        else
+        {
+            double width=dragOrigin.Width+delta.X*resizeSide*2,height=dragOrigin.Height+delta.Y;
+            demoSize=phase switch
+            {
+                "closed"=>new(Math.Clamp(width,Settings.ClosedWidthMin,Settings.ClosedWidthMax),Math.Clamp(height,28,72)),
+                "hover"=>new(Math.Clamp(width,300,760),Math.Clamp(height,184,440)),
+                _=>new(Math.Clamp(width,300,960),Math.Clamp(height,240,1100))
+            };
+            demoPosition=new(dragOrigin.X+(dragOrigin.Width-demoSize.Value.Width)/2,dragOrigin.Y);
+        }
+        PaintMove();e.Handled=true;
+    }
+    private void PaintMove()
+    {
+        if(draft==null||demoPosition is not {} position)return;
+        double width=Math.Min(DesktopWidth,demoSize?.Width??targetRect.Width);
+        double height=Math.Min(DesktopHeight,demoSize?.Height??targetRect.Height);
+        targetRect=currentRect=new(Math.Clamp(position.X,0,DesktopWidth-width),Math.Clamp(position.Y,0,DesktopHeight-height),width,height);
+        transitionStart=-1;
+        PaintGeometry();
+        UpdateCaptions(draft);
+    }
+
+    private void EndDrag(object sender,MouseButtonEventArgs e)
+    {
+        if(!dragging)return;dragging=false;islandButton.ReleaseMouseCapture();if(resizeSide!=0)Render(false);e.Handled=true;
+    }
+    private void MoveSample(object sender,KeyEventArgs e)
+    {
+        if(!CanMove||e.Key is not (Key.Left or Key.Right or Key.Up or Key.Down))return;
+        double step=(Keyboard.Modifiers&ModifierKeys.Shift)!=0?10:1;
+        demoPosition=new(Math.Clamp(currentRect.X+(e.Key==Key.Left?-step:e.Key==Key.Right?step:0),0,ScreenWidth-currentRect.Width),
+            Math.Clamp(currentRect.Y+(e.Key==Key.Up?-step:e.Key==Key.Down?step:0),0,ScreenHeight-currentRect.Height));
+        PaintMove();e.Handled=true;
+    }
+}

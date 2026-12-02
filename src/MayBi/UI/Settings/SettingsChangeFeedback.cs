@@ -1,0 +1,56 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace MayBi;
+
+// Generate feedback from the preferences actually saved, including custom controls.
+// Never include file paths, locations, shortcuts or other free-form user content.
+internal static class SettingsChangeFeedback
+{
+    private static readonly Dictionary<string,string> Labels=new()
+    {
+        ["VolumeIndicatorStyle"]="Volume indicator style",["ReplaceSystemVolumeKeys"]="Use MayBi for standard volume keys",
+        ["MonitoringIntervalSeconds"]="Global interval",["MonitoringCpuIntervalSeconds"]="CPU interval",["MonitoringRamIntervalSeconds"]="RAM interval",["MonitoringGpuIntervalSeconds"]="GPU interval",["MonitoringNetworkIntervalSeconds"]="Network interval",["MonitoringDiskIntervalSeconds"]="Disk interval",
+        ["EcoMode"]="Economy mode",["InterfaceRenderMode"]="Interface rendering",["StartContentMode"]="Start menu content",["StartContentEnabled"]="Show menu content section",["StartRecommendedRows"]="Recommended rows",["StartRecommendedApps"]="Show apps in menu content",["StartRecommendedFiles"]="Show files in menu content",
+        ["WallpaperEnabled"]="Wallpapers",["WallpaperLibrary"]="Wallpaper library",["WallpaperAssignments"]="Wallpaper displays",["WallpaperPauseFullscreen"]="Pause wallpapers in fullscreen",["WallpaperPauseMaximized"]="Pause wallpapers with maximized windows",["WallpaperPauseBattery"]="Pause wallpapers on battery",["WallpaperPausePerMonitor"]="Pause wallpapers per display",["WallpaperEnginePath"]="Wallpaper Engine",["WallpaperSceneHostPath"]="Scene playback in MayBi",["WallpaperSceneAssetsPath"]="Choose optional scene assets folder…",
+        ["CoverAmbient"]="Ambient light",["ClosedAmbient"]="Light on the compact island",["AmbientScope"]="Light coverage",["AmbientColorSource"]="Light color source",
+        ["AmbientWidgets"]="Selected widgets",["AmbientPalette"]="Album colors",["AmbientCustomColor"]="Custom light color",["AmbientSecondaryColor"]="Second light color",
+        ["AmbientDirection"]="Light direction",["AmbientBalance"]="Two-color balance",["AmbientHeight"]="Light reach",["AmbientSoftness"]="Light softness",
+        ["AmbientSpread"]="Light spread",["AmbientAudioResponse"]="React to music",["AmbientSensitivity"]="Light sensitivity",["AmbientMotion"]="Light movement",
+        ["WindowsTaskbarHideEnabled"]="Allow hiding Windows taskbars",["MayDockRespectTaskbar"]="Keep clear of Windows taskbar",["StartMenuWinKey"]="Win opens MayBi Start",
+        ["CapsuleLeftOrder"]="Left capsule content order",["MayFinderLeftSlot"]="Left capsule content",["MayFinderTrafficEnabled"]="Left capsule",
+        ["CapsuleLeftClick"]="Left capsule click",["CapsuleLeftDoubleClick"]="Left capsule double click",["CapsuleLeftWheel"]="Left capsule wheel",
+        ["ActivityKindOrder"]="Activity priority",["ActivityEnabledKinds"]="Visible activity types",["ActivityDoubleClick"]="Activity capsule double click",
+        ["AmbientStrength"]="Light brightness",["AutoCheckUpdates"]="Automatic update checks",
+        ["MayStageLivePreviews"]="Enable live stage previews",["MayStageEdge"]="MayStage side",["MayStageEnabled"]="Enable MayStage",
+        ["MayDockRecentDockSide"]="Recent arrow dock side",["MayDockRecentAddonEdge"]="Recent arrow position",
+        ["AutoDownloadUpdates"]="Automatic update downloads",["Width"]="Closed dock width",
+        ["Height"]="Closed dock height",["TuckEdge"]="Tucked edge height",["Widgets"]="Widgets & order",
+        ["Clock24Hour"]="24-hour clock",["ClockSeconds"]="Show seconds in Status",["ShowDate"]="Show date",
+        ["HoverViews"]="Hover pages",["Tools"]="Tools & order",["Shortcuts"]="Shortcuts",
+        ["Performance"]="Animation performance",["AutoStart"]="Start with Windows",["SettingsShowAll"]="Show all settings"
+    };
+    internal static string Describe(JsonElement before,Settings settings)=>Describe(before,JsonSerializer.SerializeToElement(settings));
+    internal static string Describe(JsonElement before,JsonElement after)
+    {
+        var changes=new List<string>();
+        foreach(var property in after.EnumerateObject())
+        {
+            if(before.TryGetProperty(property.Name,out var old) && old.GetRawText()==property.Value.GetRawText())continue;
+            string label=Labels.GetValueOrDefault(property.Name)??Regex.Replace(property.Name,"(?<=[a-z0-9])([A-Z])"," $1");
+            string value=property.Value.ValueKind switch
+            {
+                JsonValueKind.True=>Localization.Text("On"),JsonValueKind.False=>Localization.Text("Off"),
+                JsonValueKind.Number when property.Name is "AmbientStrength" or "AmbientSpread" or "AmbientHeight" or "AmbientBalance" or "AmbientSoftness" or "AmbientSensitivity" =>
+                    (property.Value.GetDouble()*100).ToString("0",Localization.DisplayCulture)+"%",
+                JsonValueKind.Number=>property.Value.GetRawText(),
+                _=>""
+            };
+            changes.Add(value.Length>0?Localization.Text(label)+": "+value:Localization.Format("{0} updated",Localization.Text(label)));
+        }
+        return changes.Count==0?Localization.Text("Saved on this device."):Localization.Text("Saved · ")+string.Join(" · ",changes.Take(3))+(changes.Count>3?Localization.Format(" · +{0} more",changes.Count-3):"");
+    }
+}

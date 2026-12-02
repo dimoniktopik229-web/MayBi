@@ -1,0 +1,34 @@
+diff --git a/ScreenRecorderLibNative/RecordingManager.cpp b/ScreenRecorderLibNative/RecordingManager.cpp
+index 0f72681..dcf28e5 100644
+--- a/ScreenRecorderLibNative/RecordingManager.cpp
++++ b/ScreenRecorderLibNative/RecordingManager.cpp
+@@ -510,6 +510,29 @@ REC_RESULT RecordingManager::StartRecorderLoop(_In_ const std::vector<RECORDING_
+ 
+ 	RETURN_RESULT_ON_BAD_HR(hr = m_CaptureManager->StartCapture(sources, overlays, ErrorEvent), L"Failed to start capture");
+ 
++	// MayBi: WGC starts asynchronously. Do not encode the cleared shared
++	// surface, or advance either media timeline, before every source has
++	// delivered a frame. Dark source content is valid and is never inspected.
++	const auto startupToken = m_TaskWrapperImpl->m_RecordTaskCts.get_token();
++	const ULONGLONG startupDeadline = GetTickCount64() + 10000;
++	while (!m_CaptureManager->IsInitialFrameWriteComplete()
++		|| !m_CaptureManager->IsInitialOverlayWriteComplete()) {
++		if (startupToken.is_canceled()) {
++			return CAPTURE_RESULT(E_ABORT, L"Capture startup was cancelled.");
++		}
++		if (GetTickCount64() >= startupDeadline) {
++			return CAPTURE_RESULT(HRESULT_FROM_WIN32(WAIT_TIMEOUT), L"Timed out waiting for the selected capture sources.");
++		}
++		if (WaitForSingleObjectEx(ErrorEvent, 0, FALSE) == WAIT_OBJECT_0) {
++			return CAPTURE_RESULT(E_FAIL, L"The selected capture source failed during startup.");
++		}
++		CAPTURED_FRAME startupFrame{};
++		hr = m_CaptureManager->AcquireNextFrame(0, MillisToHundredNanos(100), startupToken, &startupFrame);
++		if (FAILED(hr) && hr != DXGI_ERROR_WAIT_TIMEOUT) {
++			return CAPTURE_RESULT(hr, L"Failed to prepare the selected capture sources.");
++		}
++	}
++
+ 	RECT videoInputFrameRect{};
+ 	SIZE videoOutputFrameSize{};
+ 	RETURN_RESULT_ON_BAD_HR(hr = InitializeRects(

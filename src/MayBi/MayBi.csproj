@@ -1,0 +1,100 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\island.ico</ApplicationIcon>
+    <AssemblyName>MayBi</AssemblyName>
+    <RootNamespace>MayBi</RootNamespace>
+    <Version>2.26.1</Version>
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <Title>MayBi</Title>
+    <Product>MayBi</Product>
+    <Company>MayBi</Company>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/BillyNabil/nabyscape</RepositoryUrl>
+    <!-- WPF owns DPI awareness; WinForms is used only for Screen and NotifyIcon. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <StartupObject>MayBi.App</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="MayBiReleaseRepository" Value="$(MayBiReleaseRepository)" />
+    <ProjectReference Include="..\MayBi.WallpaperWeb\MayBi.WallpaperWeb.csproj" />
+    <PackageReference Include="System.Management" Version="10.0.0" />
+    <PackageReference Include="System.Speech" Version="10.0.13" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="ScreenRecorderLib" Version="7.0.1" GeneratePathProperty="true" ExcludeAssets="all" />
+    <PackageReference Include="QRCoder" Version="1.8.1" />
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
+    <PackageReference Include="Lucene.Net.Analysis.Kuromoji" Version="4.8.0-beta00018" />
+    <PackageReference Include="NTextCat" Version="0.3.65" />
+    <Resource Include="Assets\island.ico" />
+    <Resource Include="Assets\naby-chrome.png" />
+    <Resource Include="Assets\Spark\*.png" />
+    <Resource Include="Assets\VisualPreviews\*.png;Assets\VisualPreviews\coast.jpg" />
+    <Resource Include="Assets\SettingsIllustrations\*.jpg" />
+    <Resource Include="Assets\SettingsHome\*.png" />
+    <Resource Include="Assets\SettingsGeneral\*.jpg" />
+    <Resource Include="Assets\SettingsCards\*.jpg" />
+    <Resource Include="Assets\Fonts\Manrope-Medium.ttf" />
+    <Resource Include="Assets\Fonts\Manrope-SemiBold.ttf" />
+    <Resource Include="Assets\Fonts\Manrope-Bold.ttf" />
+    <EmbeddedResource Include="..\..\docs\presets\default-preferences.json" LogicalName="MayBi.DefaultPreferences.json" />
+    <EmbeddedResource Include="..\..\tools\Uninstall-MayBi.ps1" LogicalName="MayBi.Uninstall.ps1" />
+    <EmbeddedResource Include="..\..\docs\presets\default-layout.json" LogicalName="MayBi.DefaultLayout.json" />
+    <EmbeddedResource Include="..\..\tools\local_voice_server.py" LogicalName="MayBi.LocalAsrServer" />
+    <EmbeddedResource Include="..\..\LICENSE" LogicalName="MayBi.LICENSE" />
+    <EmbeddedResource Include="..\..\licenses\NAudio-LICENSE.txt" LogicalName="MayBi.NAudio-LICENSE.txt" />
+    <EmbeddedResource Include="..\..\licenses\System.Speech-LICENSE.txt" LogicalName="MayBi.System.Speech-LICENSE.txt" />
+    <EmbeddedResource Include="..\..\licenses\LUCIDE-LICENSE.txt" LogicalName="MayBi.LUCIDE-LICENSE.txt" />
+    <EmbeddedResource Include="..\..\licenses\MANROPE-OFL.txt" LogicalName="MayBi.MANROPE-OFL.txt" />
+    <EmbeddedResource Include="..\..\licenses\DOTNET-LICENSE.txt" LogicalName="MayBi.DOTNET-LICENSE.txt" />
+    <EmbeddedResource Include="..\..\licenses\DOTNET-ThirdPartyNotices.txt" LogicalName="MayBi.DOTNET-ThirdPartyNotices.txt" />
+    <EmbeddedResource Include="..\..\licenses\ROMAJI-ThirdPartyNotices.txt" LogicalName="MayBi.ROMAJI-ThirdPartyNotices.txt" />
+    <EmbeddedResource Include="..\..\licenses\LYRICS-LANGUAGE-LICENSE.txt" LogicalName="MayBi.LYRICS-LANGUAGE-LICENSE.txt" />
+    <EmbeddedResource Include="Assets\lyrics-languages.profile.xml.gz" LogicalName="MayBi.LyricsLanguages" />
+    <EmbeddedResource Include="Assets\maydock-categories.tsv.gz" LogicalName="MayBi.MayDockCategories" />
+    <EmbeddedResource Include="..\..\licenses\WINGET-INDEX-LICENSE.txt" LogicalName="MayBi.WINGET-INDEX-LICENSE.txt" />
+  </ItemGroup>
+  <!-- C++/CLI must be loaded from a physical file. The pinned native source-ready
+       build retains the upstream MIT license and starts both timelines only after
+       the selected sources have delivered frames. -->
+  <PropertyGroup>
+    <CaptureNativeArchitecture Condition="'$(RuntimeIdentifier)' == 'win-arm64'">ARM64</CaptureNativeArchitecture>
+    <CaptureNativeArchitecture Condition="'$(CaptureNativeArchitecture)' == ''">x64</CaptureNativeArchitecture>
+    <ScreenRecorderNativePayload Condition="'$(ScreenRecorderNativePayload)' == ''">$(MSBuildProjectDirectory)/../../tools/screen-recorder-native/bin/$(CaptureNativeArchitecture)/ScreenRecorderLib.dll</ScreenRecorderNativePayload>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="ScreenRecorderLib"><HintPath>$(ScreenRecorderNativePayload)</HintPath><Private>false</Private></Reference>
+    <EmbeddedResource Include="$(ScreenRecorderNativePayload)" LogicalName="MayBi.ScreenRecorderLib.dll" />
+    <EmbeddedResource Include="../../licenses/ScreenRecorderLib-LICENSE.txt" LogicalName="MayBi.ScreenRecorderLib-LICENSE.txt" />
+    <EmbeddedResource Include="../../licenses/QRCoder-LICENSE.txt" LogicalName="MayBi.QRCoder-LICENSE.txt" />
+    <EmbeddedResource Include="../../licenses/ZXing.Net-LICENSE.txt" LogicalName="MayBi.ZXing.Net-LICENSE.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets/Tools/es-x64.exe" LogicalName="MayBi.ES.x64" />
+    <EmbeddedResource Include="Assets/Tools/es-arm64.exe" LogicalName="MayBi.ES.arm64" />
+    <EmbeddedResource Include="../../licenses/EVERYTHING-ES-LICENSE.txt" LogicalName="MayBi.EVERYTHING-ES-LICENSE.txt" />
+    <EmbeddedResource Include="../../licenses/START-SHELL-APACHE-LICENSE.txt" LogicalName="MayBi.START-SHELL-APACHE-LICENSE.txt" />
+    <EmbeddedResource Include="../../licenses/WEBVIEW2-LICENSE.txt" LogicalName="MayBi.WEBVIEW2-LICENSE.txt" />
+    <EmbeddedResource Include="../../licenses/WEBVIEW2-NOTICE.txt" LogicalName="MayBi.WEBVIEW2-NOTICE.txt" />
+  </ItemGroup>
+  <ItemGroup><EmbeddedResource Include="UI\Shared\Russian.json" LogicalName="MayBi.Russian.json" /></ItemGroup>
+  <ItemGroup Condition="'$(NetworkCounterWorkerPayload)' != '' and Exists('$(NetworkCounterWorkerPayload)')">
+    <EmbeddedResource Include="$(NetworkCounterWorkerPayload)" LogicalName="MayBi.NetworkCounterWorker" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\tools\native-tray-capture\NativeTrayCaptureClient.cs" Link="Features\MayFinder\NativeTrayCaptureClient.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(TrayCaptureNativePayload)' != '' and Exists('$(TrayCaptureNativePayload)')">
+    <EmbeddedResource Include="$(TrayCaptureNativePayload)" LogicalName="MayBi.TrayCapture.Native.x64" />
+  </ItemGroup>
+  <Target Name="RequireSourceReadyRecorder" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(ScreenRecorderNativePayload)')" Text="Build the source-ready recording component with build.ps1 or tools/screen-recorder-native/Build-Native.ps1 before building MayBi." />
+  </Target>
+</Project>

@@ -1,0 +1,44 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+namespace MayBi;
+public sealed partial class SettingsWindow
+{
+    private readonly Button undoSettings=UI.CaptionButton("Undo",()=>{});
+    private readonly Dictionary<string,JsonElement> undoValues=new();
+    private static readonly HashSet<string> UndoKeys=new(("Preset Width Height Radius Top Horizontal DockEdge DockVertical DockInset Monitor DisplayMode Background CollapsedSameColor CollapsedBackground CollapsedOpacity MayFinderStyle ClosedClockPosition Accent Opacity SettingsMaterial GlassStyle GlassStrength GlassOpacity GlassPalette GlassTintColor GlassTintStrength CoverAmbient ClosedAmbient AmbientStrength AmbientSpread AmbientMotion AmbientScope AmbientWidgets AmbientColorSource AmbientCustomColor AmbientSecondaryColor AmbientPalette AmbientDirection AmbientHeight AmbientBalance AmbientSoftness AmbientAudioResponse AmbientSensitivity AlbumAccent ControlFill ControlBorder SelectionFill PanelWidth PanelMaxHeight PanelPadding PanelScale SectionGap HoverWidth HoverHeight AnimationMs ReduceMotion LiveActivity ClosedMediaIcon ClosedMediaContent Performance CategoryStyle LaunchStyle BoldMediaTitle BoldHeadings Widgets Tools QuickAccessTiles HoverViews HoverFollowsWidgets").Split(' '));
+    internal static Dictionary<string,JsonElement> ChangedUndoValues(JsonElement before,JsonElement after)
+    {
+        var changes=new Dictionary<string,JsonElement>();
+        foreach(string key in UndoKeys)
+            if(before.TryGetProperty(key,out var old) && after.TryGetProperty(key,out var next) && old.GetRawText()!=next.GetRawText())changes[key]=old.Clone();
+        return changes;
+    }
+    private void CaptureSettingsUndo(JsonElement before,JsonElement after)
+    {
+        var changes=ChangedUndoValues(before,after);
+        // Window placement and other unrelated saves must not erase the last visual Undo.
+        if(changes.Count==0)return;
+        undoValues.Clear();foreach(var item in changes)undoValues[item.Key]=item.Value;
+        undoSettings.Visibility=Visibility.Visible;undoSettings.ToolTip=Localization.Text("Undo the last saved appearance, layout or widget change. Saved content, connections and background permissions are preserved.");
+    }
+    private void UndoSettings()
+    {
+        if(undoValues.Count==0)return;
+        System.Windows.Input.Keyboard.ClearFocus();
+        try
+        {
+            foreach(var item in undoValues)
+            {
+                var property=typeof(Settings).GetProperty(item.Key);
+                if(property?.CanWrite==true)property.SetValue(Draft,JsonSerializer.Deserialize(item.Value.GetRawText(),property.PropertyType));
+            }
+            if(current!="AI")Navigate(current);Save();
+            SetSaveFeedback("Apply to restore the previous appearance, layout or widget choices.");
+        }
+        catch(Exception ex){app.Store.Log(ex);SetSaveFeedback("Could not prepare these changes for Undo.",true);}
+    }
+}

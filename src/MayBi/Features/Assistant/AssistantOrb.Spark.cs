@@ -1,0 +1,169 @@
+using System;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace MayBi;
+
+// The approved mockup's transparent layers are retained as separate native WPF
+// drawings. Feet never occur in the body image; only these two feet are drawn.
+internal sealed partial class AssistantOrb
+{
+    private bool sparkPoke,sparkPuzzled;
+    private long sparkLastPoke;
+    private void SparkPoke()
+    {
+        sparkPuzzled=Environment.TickCount64-sparkLastPoke<650;sparkLastPoke=Environment.TickCount64;
+        StartPetScene(PetCue.Notification,null,null,1100);sparkPoke=true;InvalidateVisual();
+    }
+    private static ImageSource SparkImage(string name)
+    {
+        var image=new BitmapImage();image.BeginInit();
+        image.CacheOption=BitmapCacheOption.OnLoad;
+        image.UriSource=new Uri("pack://application:,,,/Assets/Spark/"+name+".png");image.EndInit();
+        image.Freeze();return image;
+    }
+    private static readonly ImageSource sparkBody=SparkImage("body"),sparkFace=SparkImage("faceplate"),sparkAntenna=SparkImage("antenna"),sparkLeftFoot=SparkImage("left-foot"),sparkRightFoot=SparkImage("right-foot"),sparkArm=SparkImage("arm-broad");
+    private static readonly Brush sparkScreen=Ink("#151618"),sparkAmber=Ink("#FFC86F");
+    private static Rect SparkRect(double x,double y,double width,double height)=>new(x/12.78,y/12.3,width/12.78,height/12.3);
+    private void DrawSpark(DrawingContext dc)
+    {
+        double size=Math.Min(ActualWidth,ActualHeight);if(size<=0)return;
+        bool animate=!reduceMotion&&Motion.Enabled;
+        var preferences=PreviewSettings??(Application.Current as App)?.Settings;
+        double p=SceneProgress,b=Pulse(p,.05,.45,.98);
+        bool scene=sceneCue!=null&&p<1;
+        bool walking=scene&&sceneCue is PetCue.Drag or PetCue.IdlePlay;
+        double step=walking&&animate?Math.Sin(p*Math.PI*8):0;
+        bool sleeping=scene&&sceneCue==PetCue.Idle;
+        bool happy=music||preferences?.PetEditorMood=="Happy"||scene&&sceneCue is PetCue.Wake or PetCue.AppLaunch or PetCue.Music or PetCue.TimerCancel;
+        bool surprised=pressed||state is AssistantState.Listening or AssistantState.Approval||scene&&sceneCue is PetCue.Notification or PetCue.TimerStart;
+        bool puzzled=scene&&sparkPoke&&sparkPuzzled;
+        bool curious=hovered||preferences?.PetEditorMood=="Curious";
+        bool focused=state is AssistantState.Thinking or AssistantState.Error||scene&&sceneCue is PetCue.CpuPeak or PetCue.Search or PetCue.Drag;
+        Brush ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:sparkAmber;
+        dc.PushTransform(new ScaleTransform(size/100,size/100));
+        dc.PushTransform(new TranslateTransform((ActualWidth-size)/2*100/size,(ActualHeight-size)/2*100/size));
+        dc.PushTransform(countdownShift);dc.PushTransform(idlePose);dc.PushTransform(lift);dc.PushTransform(squash);
+        bool headOnly=Presentation==PetPresentation.IslandHead;
+        // Frame the CRT and antenna generously at island sizes.
+        if(headOnly)dc.PushTransform(new MatrixTransform(new Matrix(1.24,0,0,1.24,-12,1)));
+        if(!headOnly)
+        {
+        // Feet animate in opposition; the body never contains duplicate boots.
+        SparkLayer(dc,sparkLeftFoot,SparkRect(391,1017,229,168),step*9,0,-Math.Max(0,step)*3,40,83);
+        SparkLayer(dc,sparkRightFoot,SparkRect(624,1017,244,168),step*9,0,-Math.Max(0,-step)*3,60,83);
+        dc.DrawRoundedRectangle(edge,null,new Rect(43,68,14,6),1,1);
+        double wave=happy&&scene&&animate?-60*b+12*Math.Sin(p*16)*b:0;
+        bool carrying=scene&&sceneCue==PetCue.Download,wiping=scene&&sceneCue==PetCue.CpuPeak;
+        double armAngle=wiping?-145*b:carrying?35*b:scene&&sceneCue==PetCue.IdlePlay?-40*b:wave+step*12;
+        dc.PushTransform(new ScaleTransform(-1,1,50,0));
+        SparkLayer(dc,sparkArm,new Rect(64.5,71.4,12.8,15.3),carrying?35*b:-step*12,0,0,68,74);dc.Pop();
+        SparkLayer(dc,sparkArm,new Rect(64.5,71.4,12.8,wiping?28:15.3),armAngle,0,0,68,74);
+        dc.DrawImage(sparkBody,SparkRect(378,861,513,163));
+        }
+        // Head follows the existing retained gaze/lean animation, while torso and
+        // feet stay planted. Reusing the transforms also preserves idle glances.
+        dc.PushTransform(lean);
+        dc.PushTransform(new ScaleTransform(1,1,50,68));
+        dc.DrawImage(sparkFace,SparkRect(253,258,765,609));
+        SparkLayer(dc,sparkAntenna,SparkRect(230,70,191,193),animate&&scene?Math.Sin(p*18)*8*b:0,0,0,30,21);
+        dc.DrawRoundedRectangle(Accessibility.HighContrast?SystemColors.WindowBrush:sparkScreen,null,new Rect(33,34.7,34,26.6),5,5);
+        for(int i=0;i<2;i++)
+        {
+            double x=i==0?45:55,h=sleeping?1.1:puzzled?(i==0?6.4:2.4):happy?4:surprised?7.2:focused?3.5:curious?(i==0?6.4:4):5.6;
+            double y=sleeping?48.2:47.5;
+            dc.PushTransform(gaze);
+            // Original blink transforms use the old face eye centers; remap their
+            // scale around each CRT eye, retaining native animation clocks.
+            dc.PushTransform(new TranslateTransform(x-35-(i==1?30:0),y-41));
+            dc.PushTransform(i==0?leftLid:rightLid);
+            dc.PushTransform(new TranslateTransform(-x+35+(i==1?30:0),-y+41));
+            if(happy)
+            {
+                dc.DrawRectangle(ink,null,new Rect(x-2.5,y,1.1,2));dc.DrawRectangle(ink,null,new Rect(x-1.4,y-1.2,2.8,1.2));dc.DrawRectangle(ink,null,new Rect(x+1.4,y,1.1,2));
+            }
+            else
+            {
+                dc.DrawRectangle(ink,null,new Rect(x-1.6,y-h/2,3.2,h));
+                if(h>2)dc.DrawRectangle(ink,null,new Rect(x-2.1,y-h/2+.8,4.2,h-1.6));
+            }
+            dc.Pop();dc.Pop();dc.Pop();dc.Pop();
+        }
+        dc.PushOpacity(sleeping?.22:.55);dc.DrawRectangle(ink,null,new Rect(49,54,2,1.1));dc.Pop();
+        dc.Pop();dc.Pop();
+        if(!headOnly)DrawSparkSceneEffects(dc,ink);
+        if(headOnly)dc.Pop();
+        dc.Pop();dc.Pop();dc.Pop();dc.Pop();
+        if(live)dc.DrawEllipse(ink,new Pen(sparkScreen,1),new Point(78,83),3,3);
+        dc.Pop();dc.Pop();
+    }
+    // Spark owns its props: the generic orb's smooth white arms are deliberately
+    // not drawn over the robot's actual segmented arms.
+    private void DrawSparkSceneEffects(DrawingContext dc,Brush ink)
+    {
+        double p=SceneProgress;if(p<=0||p>=1)return;
+        double reach=Pulse(p,.05,.45,.98);
+        bool quiet=reduceMotion||!Motion.Enabled;
+        dc.PushOpacity(quiet?1:Math.Min(1,Math.Min(p/.13,(1-p)/.15)));
+        if(sceneCue==PetCue.Download)
+        {
+            Brush cardboard=Accessibility.HighContrast?SystemColors.WindowBrush:Ink("#B69B6C");
+            dc.DrawRectangle(sparkScreen,null,new Rect(36,68,28,21));
+            dc.DrawRectangle(cardboard,null,new Rect(37,69,26,19));
+            dc.DrawRectangle(sparkScreen,null,new Rect(49,69,2,7));
+            dc.DrawRectangle(sparkScreen,null,new Rect(37,75,26,1));
+            dc.DrawRectangle(ink,null,new Rect(48,78,4,2));
+            dc.DrawRectangle(ink,null,new Rect(46,80,8,2));
+            dc.DrawRectangle(ink,null,new Rect(48,82,4,2));
+        }
+        else if(sceneCue==PetCue.CpuPeak)
+        {
+            // The cloth follows the end of the lifted real right arm.
+            double angle=-145*reach*Math.PI/180;
+            double x=68+4*Math.Cos(angle)-25*Math.Sin(angle),y=74+4*Math.Sin(angle)+25*Math.Cos(angle);
+            Brush cloth=Accessibility.HighContrast?ink:Ink("#A9CBD1");
+            dc.DrawRectangle(sparkScreen,null,new Rect(x-4,y-2,9,5));
+            dc.DrawRectangle(cloth,null,new Rect(x-3,y-1,7,3));
+            for(int i=0;i<2;i++){double q=quiet?.4:(p+i*.3)%1;dc.DrawRectangle(cloth,null,new Rect(79+i*5,28+q*15,2,3));}
+        }
+        else if(sceneCue==PetCue.IdlePlay)
+        {
+            double x=77+8*reach,y=88-(quiet?0:Math.Abs(Math.Sin(p*Math.PI*3))*12);
+            Brush ball=Accessibility.HighContrast?ink:Ink("#AFC3AE");
+            dc.DrawRectangle(sparkScreen,null,new Rect(x-5,y-3,10,7));dc.DrawRectangle(sparkScreen,null,new Rect(x-3,y-5,6,11));
+            dc.DrawRectangle(ball,null,new Rect(x-4,y-2,8,5));dc.DrawRectangle(ball,null,new Rect(x-2,y-4,4,9));
+            dc.DrawRectangle(sparkScreen,null,new Rect(x-3,y-1,6,1));
+        }
+        else
+        {
+            // Small amber pixel glyphs stay close to the antenna and match the
+            // CRT eyes. Their distinct silhouettes also survive native size.
+            string[] glyph=sceneCue switch
+            {
+                PetCue.Idle=>["111","001","010","100","111"],
+                PetCue.Music=>["011","010","010","110","110"],
+                PetCue.Minute=>["111","101","111"],
+                PetCue.Search=>["1110","1010","1110","0001"],
+                PetCue.Notification or PetCue.TimerStart=>["010","010","010","000","010"],
+                PetCue.Menu=>["100","110","111","110","100"],
+                PetCue.AppLaunch or PetCue.Wake=>["010","111","010"],
+                PetCue.Sneeze=>["101","010","101"],
+                PetCue.Jail=>["10101","11111","10101","11111","10101"],
+                PetCue.Bubbles or PetCue.TimerCancel=>["0110","1001","1001","0110"],
+                PetCue.Stretch=>["010","111","010","010"],
+                PetCue.Drag=>["101","010","101"],
+                _=>rareScene==PetRareScene.StarBurst?["00100","10101","01110","10101","00100"]:rareScene==PetRareScene.BubbleTrick?["0110","1001","1001","0110"]:[]
+            };
+            double px=1.8,x=76,y=18;
+            if(sceneCue==PetCue.Idle)y-=quiet?0:reach*4;
+            for(int row=0;row<glyph.Length;row++)for(int column=0;column<glyph[row].Length;column++)if(glyph[row][column]=='1')dc.DrawRectangle(ink,null,new Rect(x+column*px,y+row*px,px,px));
+        }
+        dc.Pop();
+    }
+    private static void SparkLayer(DrawingContext dc,ImageSource image,Rect rect,double angle,double x,double y,double cx,double cy)
+    {
+        dc.PushTransform(new TranslateTransform(x,y));dc.PushTransform(new RotateTransform(angle,cx,cy));dc.DrawImage(image,rect);dc.Pop();dc.Pop();
+    }
+}
+

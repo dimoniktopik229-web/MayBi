@@ -1,0 +1,695 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Interop;
+using System.Windows.Threading;
+
+namespace MayBi;
+
+// Each visible card is a native compositor relationship, not a capture loop.
+// There are no copied frames, background screen grabs or per-window timers.
+internal sealed class NativeDockThumbnail:IDisposable
+{
+    private IntPtr thumbnail;
+    private Rect appliedDestination=Rect.Empty;
+    private bool hidden=true;
+    internal bool Active=>thumbnail!=IntPtr.Zero;
+    internal bool Rendered {get;private set;}
+    internal int PropertyWrites {get;private set;}
+    internal Rect LastFit {get;private set;}
+    internal Size SourceSize {get;private set;}
+    internal NativeDockThumbnail(IntPtr destination,IntPtr source)
+    {if(destination!=IntPtr.Zero&&source!=IntPtr.Zero&&DwmRegisterThumbnail(destination,source,out var handle)==0)thumbnail=handle;}
+    internal bool Update(Rect target)
+    {
+        if(thumbnail==IntPtr.Zero||target.Width<1||target.Height<1){Hide();return false;}
+        if(DwmQueryThumbnailSourceSize(thumbnail,out var size)!=0||size.Width<1||size.Height<1){Hide();return false;}
+        SourceSize=new(size.Width,size.Height);var fit=Fit(target,size.Width,size.Height);LastFit=fit;
+        var destination=new Rect(new Point(Math.Round(fit.Left),Math.Round(fit.Top)),new Point(Math.Round(fit.Right),Math.Round(fit.Bottom)));
+        // DWM keeps the source live itself. A caption, focus or inventory
+        // refresh does not require resending unchanged compositor properties.
+        if(Rendered&&destination==appliedDestination)return true;
+        var properties=new Properties{Flags=1|4|8|16,Destination=new(){Left=(int)Math.Round(fit.Left),Top=(int)Math.Round(fit.Top),Right=(int)Math.Round(fit.Right),Bottom=(int)Math.Round(fit.Bottom)},Opacity=255,Visible=true,SourceClientAreaOnly=false};
+        if(MayFinderGlass.Measure)PropertyWrites++;
+        bool updated=DwmUpdateThumbnailProperties(thumbnail,ref properties)==0;
+        if(updated){Rendered=true;hidden=false;appliedDestination=destination;}else Hide();return updated;
+    }
+    internal static Rect Fit(Rect area,int width,int height)
+    {
+        double scale=Math.Min(area.Width/Math.Max(1,width),area.Height/Math.Max(1,height));
+        double w=width*scale,h=height*scale;return new(area.X+(area.Width-w)/2,area.Y+(area.Height-h)/2,w,h);
+    }
+    internal void Hide()
+    {Rendered=false;if(thumbnail!=IntPtr.Zero&&!hidden){if(MayFinderGlass.Measure)PropertyWrites++;var properties=new Properties{Flags=8,Visible=false};hidden=DwmUpdateThumbnailProperties(thumbnail,ref properties)==0;}}
+    public void Dispose(){if(thumbnail!=IntPtr.Zero){DwmUnregisterThumbnail(thumbnail);thumbnail=IntPtr.Zero;}}
+    [StructLayout(LayoutKind.Sequential)]private struct SizeNative{public int Width,Height;}
+    [StructLayout(LayoutKind.Sequential)]private struct Properties
+    {
+        public uint Flags;public Native.Rect Destination,Source;public byte Opacity;
+        [MarshalAs(UnmanagedType.Bool)]public bool Visible;
+        [MarshalAs(UnmanagedType.Bool)]public bool SourceClientAreaOnly;
+    }
+    [DllImport("dwmapi.dll")]private static extern int DwmRegisterThumbnail(IntPtr destination,IntPtr source,out IntPtr thumbnail);
+    [DllImport("dwmapi.dll")]private static extern int DwmUnregisterThumbnail(IntPtr thumbnail);
+    [DllImport("dwmapi.dll")]private static extern int DwmQueryThumbnailSourceSize(IntPtr thumbnail,out SizeNative size);
+    [DllImport("dwmapi.dll")]private static extern int DwmUpdateThumbnailProperties(IntPtr thumbnail,ref Properties properties);
+}
+
+// Keep a single non-layered compositor destination for all previews, but give
+// it the union of just the individual card shapes. The space between cards
+// is genuinely outside the HWND (and not an opaque or input-blocking rail).
+internal sealed partial class MayStageWindow:DockSurface
+{
+    internal const double CardGap=12,PageWidth=104,PageHeight=27,ActiveChipSize=32;
+    private const double PreviewRadius=5;
+    private readonly StackPanel root=new(){HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top};
+    private readonly Grid cardHost=new();
+    private readonly Canvas groupFrames=new(){IsHitTestVisible=false};
+    private readonly Canvas cards=new();
+    private readonly Border pageBar;
+    private readonly TextBlock total;
+    private readonly Button previous,next;
+    private readonly StageCardButton activeButton;
+    private readonly Border activeBadge;
+    private readonly Grid activeBadgeContent;
+    private DockWindow? activeEntry;
+    private readonly Dictionary<IntPtr,StageCard> visual=[];
+    private readonly Dictionary<IntPtr,NativeDockThumbnail> thumbnails=[];
+    private readonly Dictionary<IntPtr,(DockWindow Window,Size Size)> sourceSizes=[];
+    private DockWindow[] entries=[];
+    private IntPtr active;
+    private string signature="";
+    private string presentationSignature="";
+    private string contourSignature="";
+    private string groupFrameSignature="";
+    private Geometry contour=Geometry.Empty;
+    private int page;
+    private int[] pageStarts=[0];
+    private bool queued,closed;
+    private DockWindowIdentity beforeMouseActivation;
+    private DockWindowPress nativeMousePress;
+    private DockWindowIdentity confirmedActivation;
+    private DockWindowIdentity nativeTarget;
+    private bool nativeTargetIsChip;
+    private long mouseActivationTime;
+    private long mousePressTime;
+    internal int DiagnosticNativePressCount {get;private set;}
+    internal int WindowCount=>entries.Length-(activeEntry!=null?1:0);
+    internal bool HasStageContent=>entries.Length>0||activeEntry!=null;
+    internal int NativeThumbnailCount=>thumbnails.Values.Count(t=>t.Active&&t.Rendered);
+    internal int VisibleCardCount=>visual.Count;
+    internal int DiagnosticPropertyWrites=>coordinator.Fixture?thumbnails.Values.Sum(t=>t.PropertyWrites):0;
+    internal FrameworkElement? DiagnosticCardRoot(IntPtr source)=>coordinator.Fixture&&visual.TryGetValue(source,out var card)?card.Root:null;
+    internal FrameworkElement? DiagnosticActiveChip(IntPtr source)=>coordinator.Fixture&&activeEntry?.Handle==source?activeButton:null;
+    protected override Geometry SurfaceContour()=>contour;
+    internal void CaptureMouseActivation(IntPtr messageInfo)
+    {
+        // Only a left-button activation belongs to a Stage card press. A
+        // right-click menu or another surface must not supply its identity.
+        beforeMouseActivation=((messageInfo.ToInt64()>>16)&0xffff) is 0x201 or 0x203?DockWindowCatalog.Identity(Native.GetForegroundWindow()):default;
+        mouseActivationTime=Environment.TickCount64;
+        StageClickTrace.Press("activate-message",new WindowInteropHelper(this).Handle,default,beforeMouseActivation);
+    }
+    internal void ObserveForeground(IntPtr foreground)
+    {
+        var surface=new WindowInteropHelper(this).Handle;
+        // A different actual foreground invalidates the previous confirmed
+        // activation, including another window belonging to the same PID.
+        if(foreground!=IntPtr.Zero&&foreground!=surface&&foreground!=confirmedActivation.Handle)confirmedActivation=default;
+        ObserveStageMenuForeground(foreground,surface);
+    }
+    internal void ConfirmSelection(DockWindow window,DockWindowActionStatus status)
+    {
+        if(status==DockWindowActionStatus.Activated&&DockWindowCatalog.Valid(window)&&!Native.IsIconic(window.Handle)&&Native.GetForegroundWindow()==window.Handle)
+            confirmedActivation=new(window.Handle,window.Pid);
+        else if(confirmedActivation.Matches(window))confirmedActivation=default;
+    }
+    private readonly record struct ClickTarget(DockWindow Window,bool IsChip);
+    private ClickTarget? CardAt(IntPtr clientPoint)
+    {
+        long packed=clientPoint.ToInt64();var dpi=VisualTreeHelper.GetDpi(this);
+        var point=new Point((short)(packed&0xffff)/dpi.DpiScaleX,(short)((packed>>16)&0xffff)/dpi.DpiScaleY);
+        if(!IsVisible||!MayFinderGlass.Contains(this,point))return null;
+        foreach(var card in visual.Values)
+        {
+            if(!card.Root.IsLoaded)continue;
+            var origin=card.Root.TranslatePoint(new Point(0,0),this);
+            if(new Rect(origin.X,origin.Y,card.Root.ActualWidth,card.Root.ActualHeight).Contains(point))return new(card.Window,false);
+        }
+        if(activeEntry is {} selected&&activeButton.IsLoaded&&activeButton.IsVisible)
+        {
+            var origin=activeButton.TranslatePoint(new Point(0,0),this);
+            if(new Rect(origin.X,origin.Y,activeButton.ActualWidth,activeButton.ActualHeight).Contains(point))return new(selected,true);
+        }
+        return null;
+    }
+    internal bool CaptureMouseDown(IntPtr surface,IntPtr position)
+    {
+        CloseStageMenu();
+        CancelNativePress();
+        var before=Environment.TickCount64-mouseActivationTime<=250?beforeMouseActivation:default;
+        beforeMouseActivation=default;
+        var live=DockWindowCatalog.Identity(Native.GetForegroundWindow());
+        ObserveForeground(live.Handle);
+        if(CardAt(position) is not {} card){StageClickTrace.Press("native-down-miss",surface,default,live);return false;}
+        nativeTarget=new(card.Window.Handle,card.Window.Pid);
+        nativeTargetIsChip=card.IsChip;
+        nativeMousePress=DockWindowPress.Capture(surface,live,before,confirmedActivation);
+        BeginNativeDrag(surface,position);
+        mousePressTime=Environment.TickCount64;
+        Pressing=true;
+        var tracking=new MouseTrack{Size=Marshal.SizeOf<MouseTrack>(),Flags=2,Window=surface};TrackMouseEvent(ref tracking);
+        StageClickTrace.Press("native-down",surface,nativeTarget,live,nativeMousePress.Foreground);
+        // No ButtonBase capture or keyboard focus on a physically pressed
+        // surface. Only the native release over this exact task can commit.
+        return true;
+    }
+    internal bool CaptureMouseUp(IntPtr surface,IntPtr position)
+    {
+        if(nativeTarget.Handle==IntPtr.Zero)return false;
+        var press=nativeMousePress;var target=nativeTarget;bool chip=nativeTargetIsChip;var card=CardAt(position);
+        bool grouped=CompleteNativeDrag(card?.Window);CancelNativePress();
+        if(grouped)return true;
+        bool selected=card is {} hit&&target.Matches(hit.Window)&&chip==hit.IsChip;
+        StageClickTrace.Press(selected?"native-up":"native-up-cancel",surface,target,DockWindowCatalog.Identity(Native.GetForegroundWindow()),press.Foreground);
+        if(selected)
+        {
+            if(coordinator.Fixture)DiagnosticNativePressCount++;
+            SelectTarget(card!.Value.Window,chip,press);
+        }
+        return true;
+    }
+    internal void TrackNativePress(IntPtr position,bool leftDown)
+    {
+        if(TrackGroupDrag(position,leftDown))return;
+        if(nativeTarget.Handle!=IntPtr.Zero&&(!leftDown||CardAt(position) is not {} card||!nativeTarget.Matches(card.Window)||nativeTargetIsChip!=card.IsChip))CancelNativePress();
+    }
+    internal void CancelNativePress()
+    {
+        if(nativeTarget.Handle==IntPtr.Zero)return;
+        nativeTarget=default;nativeTargetIsChip=false;nativeMousePress=default;Pressing=false;EndNativeDrag();
+    }
+    private void SelectTarget(DockWindow window,bool activeChip,DockWindowPress press)
+    {
+        if(activeChip)coordinator.SelectActiveStageWindow(window,press);
+        else if(ToggleCollection(window))return;
+        else coordinator.SelectWindow(window,true,press);
+    }
+    [StructLayout(LayoutKind.Sequential)]private struct MouseTrack {public int Size;public uint Flags;public IntPtr Window;public uint HoverTime;}
+    [DllImport("user32.dll")]private static extern bool TrackMouseEvent(ref MouseTrack tracking);
+    private DockWindowPress BeginCardPress()
+    {
+        var surface=new WindowInteropHelper(this).Handle;
+        var before=Environment.TickCount64-mousePressTime<=250&&nativeMousePress.Surface==surface?nativeMousePress.Foreground:
+            Environment.TickCount64-mouseActivationTime<=250?beforeMouseActivation:default;
+        nativeMousePress=default;beforeMouseActivation=default;
+        var live=DockWindowCatalog.Identity(Native.GetForegroundWindow());ObserveForeground(live.Handle);
+        var press=DockWindowPress.Capture(surface,live,before,confirmedActivation);
+        StageClickTrace.Press("wpf-down",surface,default,live,press.Foreground);
+        return press;
+    }
+    internal bool DiagnosticTransparentGap()
+    {
+        if(!coordinator.Fixture||cards.Children.Count<2)return false;
+        var first=cards.Children.OfType<FrameworkElement>().OrderBy(Canvas.GetTop).First();
+        var origin=first.TranslatePoint(new Point(0,0),this);
+        return !MayFinderGlass.Contains(this,new Point(origin.X+first.ActualWidth/2,origin.Y+first.ActualHeight+CardGap/2));
+    }
+    internal Point? DiagnosticThumbnailPoint(IntPtr source)
+    {
+        if(!coordinator.Fixture||!thumbnails.TryGetValue(source,out var thumbnail)||!thumbnail.Rendered)return null;
+        var r=thumbnail.LastFit;var dpi=VisualTreeHelper.GetDpi(this);
+        return PointToScreen(new((r.X+r.Width*.88)/dpi.DpiScaleX,(r.Y+r.Height*.79)/dpi.DpiScaleY));
+    }
+    internal MayStageWindow(MayDockCoordinator coordinator,App app,IMayDockSurfaceSettings? surfaceSettings=null):base(coordinator,app,false,7,false,surfaceSettings)
+    {
+        Title="MayStage";Background=Brushes.Transparent;
+        pageBar=CreateNavigation(Page,out previous,out next,out total);
+        pageBar.Visibility=Visibility.Collapsed;
+        activeBadgeContent=new Grid();
+        activeBadge=CreateActiveBadge(activeBadgeContent);
+        activeButton=new StageCardButton(this){Width=ActiveChipSize,Height=ActiveChipSize,Content=activeBadge,Padding=new(0),BorderThickness=new(0),Background=Brushes.Transparent,Cursor=Cursors.Hand,HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch,Visibility=Visibility.Collapsed};
+        activeButton.Template=new ControlTemplate(typeof(Button)){VisualTree=new FrameworkElementFactory(typeof(ContentPresenter))};
+        activeButton.Click+=(_,_)=>{if(activeEntry is {} selected)SelectTarget(selected,true,activeButton.ClickPress??new DockWindowPress(new WindowInteropHelper(this).Handle,default));};
+        activeButton.Unloaded+=(_,_)=>activeButton.CancelPress();
+        cardHost.Children.Add(groupFrames);cardHost.Children.Add(cards);
+        root.Children.Add(cardHost);root.Children.Add(pageBar);root.Children.Add(activeButton);Content=root;
+        PreviewMouseWheel+=(_,e)=>{Page(e.Delta<0?1:-1);e.Handled=true;};
+        IsVisibleChanged+=(_,_)=>{if(IsVisible){MayFinderGlass.QueueShape(this);QueueNative();}else{CloseStageMenu();ReleaseThumbnails();}};
+        SizeChanged+=(_,_)=>QueueNative();
+        SourceInitialized+=(_,_) =>
+        {
+            var handle=new WindowInteropHelper(this).Handle;
+            EnableCompositedClient(handle);
+            HwndSource.FromHwnd(handle)?.AddHook(CompositionChanged);
+            QueueNative();
+        };
+        InitializeCollections();
+        Configure();
+    }
+    internal static Border CreateNavigation(Action<int> page,out Button previous,out Button next,out TextBlock total)
+    {
+        previous=Icons.Button("back","Previous windows",()=>page(-1),false,24);
+        next=Icons.Button("chevron-right","Next windows",()=>page(1),false,24);
+        var navigation=new DockPanel{Margin=new(3,0,3,0),LastChildFill=true};
+        DockPanel.SetDock(previous,Dock.Left);DockPanel.SetDock(next,Dock.Right);navigation.Children.Add(previous);navigation.Children.Add(next);
+        total=UI.Text("",11,MayFinderAppearance.Muted);total.TextAlignment=TextAlignment.Center;total.VerticalAlignment=VerticalAlignment.Center;
+        navigation.Children.Add(total);
+        return new Border{Width=PageWidth,Height=PageHeight,HorizontalAlignment=HorizontalAlignment.Center,CornerRadius=new(10),BorderThickness=new(.7),BorderBrush=MayFinderAppearance.Line,Background=CardMaterial,Child=navigation};
+    }
+
+    internal static Border CreateActiveBadge(UIElement content)
+        =>new(){CornerRadius=new(9),BorderThickness=new(1),Background=CardMaterial,BorderBrush=ActiveOutline,Child=content};
+
+    private static Brush CardMaterial=>Accessibility.HighContrast?SystemColors.WindowBrush:MayFinderAppearance.Light?UI.Brush("#F0F4F6"):GlassTransparency.Apply(UI.Brush("#EE20272F"),minimumAlpha:.65);
+    private static Brush PreviewMaterial=>Accessibility.HighContrast?SystemColors.WindowBrush:MayFinderAppearance.Light?UI.Brush("#DDE5EA"):GlassTransparency.Apply(UI.Brush("#151B21"),minimumAlpha:.65);
+    private static Brush CardEdge=>Accessibility.HighContrast?SystemColors.WindowTextBrush:MayFinderAppearance.Light?UI.Brush("#C7D2DA"):UI.Brush("#507E8B96");
+    private static Brush PreviewOutlineMaterial=>Accessibility.HighContrast?SystemColors.WindowTextBrush:MayFinderAppearance.Light?UI.Brush("#94A4B0"):GlassTransparency.Apply(UI.Brush("#A78997A2"),minimumAlpha:.6);
+    private static Brush ActiveOutline=>Accessibility.HighContrast?SystemColors.HighlightBrush:MayFinderAppearance.Light?UI.Brush("#356A85"):GlassTransparency.Apply(UI.Brush("#8AC7D7"));
+    private static void EnableCompositedClient(IntPtr handle)
+    {
+        // The Stage must remain a regular HWND for DWM thumbnails. A full
+        // client frame lets the WPF contour blend with the desktop instead of
+        // exposing the HWND's opaque pixels around each rounded card.
+        var margins=new FrameMargins{Left=-1,Right=-1,Top=-1,Bottom=-1};
+        DwmExtendFrameIntoClientArea(handle,ref margins);
+    }
+    private static IntPtr CompositionChanged(IntPtr handle,int message,IntPtr wparam,IntPtr lparam,ref bool handled)
+    {
+        if(message==0x31E)EnableCompositedClient(handle); // WM_DWMCOMPOSITIONCHANGED
+        return IntPtr.Zero;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FrameMargins { public int Left,Right,Top,Bottom; }
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmExtendFrameIntoClientArea(IntPtr handle,ref FrameMargins margins);
+    internal void Configure()
+    {
+        // Privacy/material changes must not leave an older live drag surface.
+        CancelNativePress();
+        if(!app.Settings.MayStageCompactStack){collectionHover?.Stop();pendingCollection="";expandedCollections.Clear();}
+        total.Foreground=MayFinderAppearance.Muted;
+        MayFinderAppearance.Apply(pageBar);pageBar.Background=CardMaterial;pageBar.BorderBrush=CardEdge;
+        activeBadge.Background=CardMaterial;activeBadge.BorderBrush=ActiveOutline;
+        Rebuild();MayFinderGlass.Apply(this);
+    }
+    internal void SetWindows(DockWindow[] all,IntPtr foreground)
+    {
+        // Retain a window's position on a page while its caption or active
+        // state changes. New windows append; closed windows disappear.
+        var s=SurfaceSettings;
+        // Foreground changes publish before the asynchronous catalog refresh.
+        // Re-read native state here so a restored/minimized app never keeps the
+        // previous catalog's opposite state during that fast path.
+        var current=coordinator.Fixture?all:all.Select(DockWindowCatalog.RefreshState).OfType<DockWindow>().ToArray();
+        var chosen=current.Where(w=>(s.MayStageIncludeMinimized||!w.Minimized)&&(s.MayStageMonitor==""||w.Monitor==Monitor)).ToArray();
+        var map=chosen.ToDictionary(w=>w.Handle);var stable=entries.Where(w=>map.ContainsKey(w.Handle)).Select(w=>map[w.Handle]).ToList();
+        foreach(var item in chosen)if(!stable.Any(x=>x.Handle==item.Handle))stable.Add(item);
+        entries=DockAppearancePolicy.StageOrder(s,stable);active=coordinator.Fixture?foreground:DockWindowCatalog.ResolveTaskForeground(entries,foreground);Rebuild();
+    }
+    private void Page(int step)
+    {int updated=Math.Clamp(page+step,0,pageStarts.Length-1);if(updated==page)return;page=updated;Rebuild();}
+    private void Rebuild()
+    {
+        var s=SurfaceSettings;double available=AvailableLength(s.MayStageMonitor,false);
+        var selected=ActivePreviewToHide(entries,active,coordinator.ResolveDisplay(s.MayStageMonitor).Id,s.MayStageHideActive);
+        UpdateActiveChip(selected);
+        var previewEntries=PresentCollections(entries.Where(w=>selected==null||w.Handle!=selected.Handle).ToArray());
+        bool chip=selected!=null;
+        double availableForCards=Math.Max(1,available-(chip?ActiveChipSize+CardGap:0)-PageHeight-CardGap);
+        double availableWidth=AvailableLength(s.MayStageMonitor,true);
+        double maxSize=MayStagePolicy.AdaptiveSize(Math.Min(s.MayStagePreviewSize,availableWidth),availableForCards,Math.Min(previewEntries.Length,s.MayStageMaxCards),app.Settings.MayStageAutoSize);
+        double groupWidth=Math.Min(availableWidth,Math.Max(272,maxSize*1.65+2*GroupPadding+GroupCardGap));
+        double groupPreviewSize=Math.Max(1,Math.Min(maxSize*.82,(groupWidth-2*GroupPadding-GroupCardGap)/2));
+        var windowGroups=previewEntries.Select(VisibleCollection).ToArray();
+        var dimensions=previewEntries.Select((window,index)=>
+        {
+            var size=sourceSizes.TryGetValue(window.Handle,out var known)&&SameSource(known.Window,window)
+                ?known.Size:new Size(window.SourceWidth,window.SourceHeight);
+            bool beside=windowGroups[index]!=null,collapsed=Collapsed(window);
+            double cardHeight=beside?Math.Max(1,availableForCards-GroupPadding-GroupHeaderHeight):availableForCards;
+            var layout=CardLayout.Create(beside?groupPreviewSize:maxSize,s.MayStageEdge=="Left",size.Width,size.Height,cardHeight,s.MayStageShowWindowTitle||beside||collapsed);
+            return layout with{Stack=collapsed,GroupFrame=beside,TitleWidth=beside?Math.Min(112,(groupWidth-2*GroupPadding-GroupCardGap)/2):128};
+        }).ToArray();
+        foreach(var stale in sourceSizes.Keys.Where(h=>!entries.Any(w=>w.Handle==h)).ToArray())sourceSizes.Remove(stale);
+        var rows=StageRows(dimensions,windowGroups,groupWidth,s.MayStageMaxCards);
+        pageStarts=PaginateRows(rows,availableForCards,s.MayStageMaxCards);
+        int pages=pageStarts.Length;page=Math.Clamp(page,0,pages-1);
+        int rowStart=pageStarts[page],rowEnd=page+1<pages?pageStarts[page+1]:rows.Length;
+        int start=rowStart<rows.Length?rows[rowStart].Start:0,end=rowEnd<rows.Length?rows[rowEnd].Start:previewEntries.Length;
+        bool navigation=pages>1;pageBar.Visibility=navigation?Visibility.Visible:Visibility.Collapsed;
+        total.Text=$"{page+1}/{pages}";previous.IsEnabled=page>0;next.IsEnabled=page+1<pages;
+        var shown=previewEntries.Skip(start).Take(end-start).ToArray();var layouts=dimensions.Skip(start).Take(shown.Length).ToArray();
+        if(openMenu!=null&&!shown.Any(menuWindow.Matches))CloseStageMenu();
+        bool left=s.MayStageEdge=="Left";
+        var layoutPage=PlaceStageRows(rows[rowStart..rowEnd],dimensions,left,Math.Max(chip?ActiveChipSize:1,navigation?PageWidth:1));
+        string geometryKey=string.Join("|",layouts.Select((d,i)=>$"{d.PreviewWidth:R},{d.PreviewHeight:R},{d.Width:R},{d.Height:R},{layoutPage.Positions[i].X:R},{layoutPage.Positions[i].Y:R}/{d.ShowTitle}/{d.Stack}/{d.GroupFrame}"))+
+            $"/{s.MayStageEdge}/{navigation}/{chip}/"+string.Join("|",layoutPage.Groups.Select(g=>$"{g.Bounds}"));
+        string presentationKey=$"{s.MayStageLivePreviews}/{MayFinderAppearance.EffectiveStyle}/{Accessibility.HighContrast}/{GlassTransparency.PaletteKey(app.Settings)}/{app.Settings.GlassOpacity}";
+        string key=string.Join("|",shown.Select(w=>w.Handle.ToInt64()+":"+w.Pid))+geometryKey+"/"+presentationKey+"/"+CollectionPresentationKey(shown);
+        if(key!=signature)
+        {
+            bool retainPresentation=presentationKey==presentationSignature;signature=key;presentationSignature=presentationKey;
+            // Keep compositor registrations for retained windows while their
+            // measured ratio or layout changes; avoid a blank preview flash.
+            foreach(var stale in thumbnails.Keys.Where(h=>!shown.Any(w=>w.Handle==h)||visual.TryGetValue(h,out var old)&&shown.Any(w=>w.Handle==h&&w.Pid!=old.Window.Pid)).ToArray()){thumbnails[stale].Dispose();thumbnails.Remove(stale);}
+            foreach(var stale in visual.Keys.Where(h=>!shown.Any(w=>w.Handle==h)).ToArray())
+            {cards.Children.Remove(visual[stale].Root);visual.Remove(stale);}
+            for(int i=0;i<shown.Length;i++)
+            {
+                var window=shown[i];
+                if(!visual.TryGetValue(window.Handle,out var card)||card.Window.Pid!=window.Pid)
+                {
+                    if(card!=null)cards.Children.Remove(card.Root);
+                    card=new StageCard(this,window,layouts[i]);visual[window.Handle]=card;
+                    cards.Children.Add(card.Root);
+                }
+                else card.Configure(window,layouts[i],!retainPresentation);
+                // Canvas placement keeps unchanged card roots in the visual tree.
+                card.Root.TabIndex=i;
+                Canvas.SetLeft(card.Root,layoutPage.Positions[i].X);Canvas.SetTop(card.Root,layoutPage.Positions[i].Y);
+            }
+        }
+        foreach(var window in shown)visual[window.Handle].Update(window,active==window.Handle);
+        double width=layoutPage.Width;
+        double previewHeight=layoutPage.Height+(navigation?CardGap+PageHeight:0);
+        double height=Math.Max(1,previewHeight+(chip?ActiveChipSize+(previewHeight>0?CardGap:0):0));
+        activeButton.HorizontalAlignment=left?HorizontalAlignment.Left:HorizontalAlignment.Right;
+        activeButton.Margin=new(0,previewHeight>0?CardGap:0,0,0);
+        root.Width=width;cardHost.Height=layoutPage.Height;
+        pageBar.Margin=new(0,CardGap,0,0);
+        string frameKey=geometryKey+"/"+presentationKey+"/"+string.Join("|",layoutPage.Groups.Select(g=>$"{g.Group.Id}/{g.Group.Name}/{g.Group.Windows.Length}"));
+        if(frameKey!=groupFrameSignature){groupFrameSignature=frameKey;RenderGroupFrames(layoutPage.Groups);}
+        // Unused width and the space between separate groups stay click-through.
+        if(geometryKey!=contourSignature)
+        {
+            contourSignature=geometryKey;var shape=new GeometryGroup{FillRule=FillRule.Nonzero};
+            void Add(Rect rect,double radius)=>shape.Children.Add(new RectangleGeometry(rect,radius,radius));
+            foreach(var group in layoutPage.Groups)Add(group.Bounds,10);
+            for(int i=0;i<layouts.Length;i++)
+            {
+                var layout=layouts[i];var location=layoutPage.Positions[i];
+                Rect Shift(Rect rect)=>new(rect.X+location.X,rect.Y+location.Y,rect.Width,rect.Height);
+                Add(Shift(layout.GroupFrame?layout.Outline:layout.Frame),layout.GroupFrame?PreviewRadius+1:PreviewRadius);
+                Add(Shift(layout.Badge),9);
+                foreach(var layer in layout.Layers)Add(Shift(layer),PreviewRadius);
+                if(layout.ShowTitle&&layout.Title.Width>0)Add(Shift(layout.Title),7);
+            }
+            if(navigation)Add(new((width-PageWidth)/2,previewHeight-PageHeight,PageWidth,PageHeight),10);
+            if(chip)Add(new(left?0:width-ActiveChipSize,height-ActiveChipSize,ActiveChipSize,ActiveChipSize),9);
+            shape.Freeze();contour=shape;MayFinderGlass.QueueShape(this);
+        }
+        var previousPlacement=DesiredPixels;
+        Layout(s.MayStageMonitor,s.MayStageEdge,width,height);
+        if(s.MayStageVisibility=="Smart"&&previousPlacement!=DesiredPixels)coordinator.RequestStageVisibility();
+        if(openMenu!=null&&!Monitor.Equals(menuMonitor,StringComparison.OrdinalIgnoreCase))CloseStageMenu();
+        QueueNative();
+    }
+    internal static DockWindow? ActivePreviewToHide(IEnumerable<DockWindow> windows,IntPtr foreground,string monitor,bool enabled)
+        =>enabled?windows.FirstOrDefault(w=>w.Handle==foreground&&!w.Minimized&&w.Monitor.Equals(monitor,StringComparison.OrdinalIgnoreCase)):null;
+    private void UpdateActiveChip(DockWindow? selected)
+    {
+        var previous=activeEntry;activeEntry=selected;activeButton.Visibility=selected!=null?Visibility.Visible:Visibility.Collapsed;
+        if(selected==null){if(previous!=null)activeButton.CancelPress();return;}
+        string label=Localization.Text("Minimize active window");activeButton.ToolTip=$"{label}\n{selected.Name}";UI.Named(activeButton,$"{label} · {selected.Name}");
+        if(previous is {} prior&&prior.Handle==selected.Handle&&prior.Pid==selected.Pid)return;
+        activeButton.CancelPress();activeBadgeContent.Children.Clear();
+        var icon=new Grid{Width=22,Height=22,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        icon.Children.Add(Icons.Create("screen",19,MayFinderAppearance.Ink));activeBadgeContent.Children.Add(icon);
+        // A small minus marker makes this distinct from a full preview card.
+        activeBadgeContent.Children.Add(new Border{Width=9,Height=3,CornerRadius=new(1.5),Background=ActiveOutline,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new(0,0,2,2)});
+        _=LoadActiveIcon(selected,icon);
+    }
+    private async System.Threading.Tasks.Task LoadActiveIcon(DockWindow window,Grid icon)
+    {
+        try{var image=await AppIconCache.GetAsync(window.Shortcut,64);if(image!=null&&activeEntry is {} current&&current.Handle==window.Handle&&current.Pid==window.Pid&&activeBadgeContent.Children.Contains(icon)){icon.Children.Clear();icon.Children.Add(new Image{Source=image,Width=22,Height=22});}}catch{}
+    }
+    internal static int[] Paginate(IReadOnlyList<CardLayout> layouts,double available,int maximum)
+        =>PaginateRows(layouts.Select((layout,index)=>new StageRow(index,1,layout.Width,layout.Height,null)).ToArray(),available,maximum);
+    private void QueueNative()
+    {
+        if(!SurfaceSettings.MayStageLivePreviews){ReleaseThumbnails();return;}if(queued||closed||!IsVisible)return;queued=true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(()=>{queued=false;if(!closed&&IsVisible)UpdateNative();}));
+    }
+    private void UpdateNative()
+    {
+        if(!SurfaceSettings.MayStageLivePreviews){ReleaseThumbnails();return;}var destination=new WindowInteropHelper(this).Handle;if(destination==IntPtr.Zero)return;
+        foreach(var stale in thumbnails.Keys.Where(h=>!visual.ContainsKey(h)).ToArray()){thumbnails[stale].Dispose();thumbnails.Remove(stale);}
+        double dpi=VisualTreeHelper.GetDpi(this).DpiScaleX,dpiY=VisualTreeHelper.GetDpi(this).DpiScaleY;
+        bool resize=false;
+        foreach(var (hwnd,card) in visual)
+        {
+            if(MayStagePolicy.Private(app.Settings,card.Window)){if(thumbnails.Remove(hwnd,out var privatePreview))privatePreview.Dispose();card.PreviewAvailable(false);continue;}
+            if(!MayStageLiveSource(card.Window))
+            {if(thumbnails.Remove(hwnd,out var stale))stale.Dispose();card.PreviewAvailable(false);continue;}
+            if(!thumbnails.TryGetValue(hwnd,out var native))
+            {native=new(destination,hwnd);if(native.Active)thumbnails[hwnd]=native;else{native.Dispose();card.PreviewAvailable(false);continue;}}
+            try
+            {
+                var origin=card.Preview.TranslatePoint(new(0,0),this);
+                double width=card.Preview.ActualWidth,height=card.Preview.ActualHeight;
+                // DWM paints a rectangle above WPF. Tuck its corners inside
+                // the rounded frame, including compositor pixel quantization.
+                double inset=Math.Min(2,Math.Max(0,(Math.Min(width,height)-1)/2));
+                var rect=new Rect((origin.X+inset)*dpi,(origin.Y+inset)*dpiY,(width-2*inset)*dpi,(height-2*inset)*dpiY);
+                bool available=native.Update(rect);card.PreviewAvailable(available);
+                if(!available&&card.Preview.ActualWidth>=1&&card.Preview.ActualHeight>=1)
+                {native.Dispose();thumbnails.Remove(hwnd);continue;} // retry a failed relationship at the next catalog/geometry refresh
+                if(available&&native.SourceSize.Width>0&&native.SourceSize.Height>0&&(!sourceSizes.TryGetValue(hwnd,out var known)||known.Size!=native.SourceSize||!SameSource(known.Window,card.Window)))
+                {sourceSizes[hwnd]=(card.Window,native.SourceSize);resize=true;}
+            }
+            catch(InvalidOperationException){card.PreviewAvailable(false);}
+        }
+        if(resize)Rebuild();
+    }
+    internal static bool SameSource(DockWindow a,DockWindow b)=>a.Pid==b.Pid&&a.SourceWidth==b.SourceWidth&&a.SourceHeight==b.SourceHeight&&a.Minimized==b.Minimized;
+    private static bool MayStageLiveSource(DockWindow window)
+        =>!window.Minimized&&DockWindowCatalog.Valid(window)&&!Native.IsIconic(window.Handle)&&
+            (!GetWindowDisplayAffinity(window.Handle,out var affinity)||affinity==0);
+    [DllImport("user32.dll")]
+    [return:MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowDisplayAffinity(IntPtr window,out uint affinity);
+    private void ReleaseThumbnails(){foreach(var thumb in thumbnails.Values)thumb.Dispose();thumbnails.Clear();foreach(var card in visual.Values)card.PreviewAvailable(false);}
+    protected override void OnHideStarted()=>CloseStageMenu();
+    protected override void BeforeHide(){CloseStageMenu();foreach(var card in visual.Values)card.Root.CancelPress();activeButton.CancelPress();CancelNativePress();beforeMouseActivation=default;nativeMousePress=default;confirmedActivation=default;ReleaseThumbnails();}
+    internal override void DisposeSurface(){closed=true;collectionHover?.Stop();CancelNativePress();ReleaseThumbnails();base.DisposeSurface();}
+    internal void WindowMenu(StageCard card)
+    {
+        var window=card.Window;var menu=new ContextMenu{Placement=RecentFilesEdgeAddon.Placement(SurfaceSettings.MayStageEdge)};
+        void Item(string name,Action action){var item=new MenuItem{Header=Localization.Text(name)};item.Click+=(_,_)=>{CloseStageMenu();action();};menu.Items.Add(item);}
+        Item("Open window",()=>coordinator.SelectWindow(window));Item("Minimize window",()=>coordinator.Minimize(window));
+        AppendCollectionMenu(menu,window);
+        if(DockPinPolicy.Valid(window.Shortcut)){Item("Keep in MayDock",()=>coordinator.AddPin(window.Shortcut,source:this));menu.Items.Add(DockSelectedCustomizationUi.StageMenu(app,SurfaceSettings,DockPinPolicy.Identity(window.Shortcut)));}
+        menu.Items.Add(DockSelectedCustomizationUi.StageRestoreMenu(app,SurfaceSettings));
+        Item("MayStage settings",()=>coordinator.OpenStageSettings(this));
+        Item("Close window",()=>coordinator.CloseWindow(window));
+        PresentStageMenu(card,menu);
+    }
+    // The app badge is just outside the thumbnail rectangle. DWM paints on
+    // top of WPF, so overlapping visual pixels would otherwise lose the icon.
+    internal readonly record struct CardLayout(double Size,bool BadgeLeft,double PreviewWidth,double PreviewHeight,bool ShowTitle,bool Stack=false)
+    {
+        internal double TitleWidth {get;init;}=128;
+        internal bool GroupFrame {get;init;}
+        internal static CardLayout Create(double size,bool left,double sourceWidth,double sourceHeight,double availableHeight,bool title=false)
+        {
+            if(sourceWidth<=0||sourceHeight<=0){sourceWidth=16;sourceHeight=10;}
+            double badge=Math.Clamp(Math.Round(size*.16),28,36),limit=Math.Max(1,availableHeight-badge-4);
+            double factor=Math.Min(size/Math.Max(sourceWidth,sourceHeight),limit/sourceHeight);
+            return new(size,left,sourceWidth*factor,sourceHeight*factor,title);
+        }
+        internal double Width=>Math.Max(PreviewWidth,ShowTitle?Math.Max(TitleWidth,BadgeSize):BadgeSize)+(Stack?8:0);
+        internal double BadgeSize=>Math.Clamp(Math.Round(Size*.16),28,36);
+        internal double Height=>PreviewHeight+4+BadgeSize+(Stack?8:0);
+        internal Rect Frame=>new(BadgeLeft?0:Width-PreviewWidth,Stack?8:0,PreviewWidth,PreviewHeight);
+        internal Rect Outline{get{var bounds=Frame;bounds.Inflate(1,1);return bounds;}}
+        internal Rect Badge=>new(BadgeLeft?0:Width-BadgeSize,PreviewHeight+4+(Stack?8:0),BadgeSize,BadgeSize);
+        internal Rect Title=>new(BadgeLeft?BadgeSize+5:0,PreviewHeight+7+(Stack?8:0),Math.Max(0,Width-BadgeSize-5),BadgeSize-6);
+        internal Rect[] Layers=>Stack?[new(Frame.X+8,0,Math.Max(1,Frame.Width-16),Math.Max(1,Frame.Height)),new(Frame.X+4,4,Math.Max(1,Frame.Width-8),Math.Max(1,Frame.Height))]:[];
+    }
+    internal sealed class StageCard
+    {
+        private readonly MayStageWindow? owner;
+        private readonly IMayDockSurfaceSettings settings;
+        private readonly FrameworkElement? sampleBody;
+        private readonly TextBlock windowTitle;
+        private readonly Border badge;
+        private readonly Border marker;
+        private readonly StackPanel fallback;
+        private readonly Canvas content;
+        private readonly Border titleBackground;
+        private readonly Border previewOutline;
+        private readonly Border[] layers;
+        private readonly Grid mini,largeIcon;
+        private readonly TextBlock unavailable;
+        private readonly StackPanel? mockPreview;
+        private bool isActive,updated;
+        internal DockWindow Window {get;private set;}
+        internal CardLayout Dimensions {get;private set;}
+        internal StageCardButton Root {get;}
+        internal Border Preview {get;}
+        internal StageCard(MayStageWindow owner,DockWindow window,CardLayout dimensions)
+            :this(owner,owner.SurfaceSettings,window,dimensions,null,null) { }
+
+        internal StageCard(IMayDockSurfaceSettings settings,DockWindow sample,CardLayout dimensions,FrameworkElement sampleBody,ImageSource icon)
+            :this(null,settings,sample,dimensions,sampleBody,icon) { }
+
+        private StageCard(MayStageWindow? owner,IMayDockSurfaceSettings settings,DockWindow window,CardLayout dimensions,FrameworkElement? sampleBody,ImageSource? sampleIcon)
+        {
+            this.owner=owner;this.settings=settings;this.sampleBody=sampleBody;Window=window;Dimensions=dimensions;
+            double size=dimensions.PreviewWidth;content=new Canvas{Width=dimensions.Width,Height=dimensions.Height};
+            void Place(FrameworkElement element,Rect rectangle)
+            {element.Width=rectangle.Width;element.Height=rectangle.Height;Canvas.SetLeft(element,rectangle.X);Canvas.SetTop(element,rectangle.Y);content.Children.Add(element);}
+            layers=Enumerable.Range(0,2).Select(_=>new Border{Background=CardMaterial,BorderBrush=CardEdge,BorderThickness=new(.8),CornerRadius=new(PreviewRadius),Visibility=Visibility.Collapsed}).ToArray();
+            foreach(var layer in layers)content.Children.Add(layer);
+            Preview=new Border{Background=PreviewMaterial,CornerRadius=new(PreviewRadius),ClipToBounds=true};
+            fallback=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
+            largeIcon=new Grid{Width=29,Height=29};largeIcon.Children.Add(Icons.Create("screen",22,MayFinderAppearance.Muted));fallback.Children.Add(largeIcon);
+            bool privatePreview=owner!=null&&MayStagePolicy.Private(owner.app.Settings,window);
+            unavailable=UI.Caption(privatePreview?"Private preview":settings.MayStageLivePreviews?"Preview unavailable":"Live preview disabled",10,MayFinderAppearance.Muted);unavailable.Margin=new(0,5,0,0);fallback.Children.Add(unavailable);Preview.Child=fallback;
+            if(owner?.coordinator.Headless==true)
+            {
+                var mock=new StackPanel{Margin=new(9)};mock.Children.Add(UI.Caption("Synthetic preview",10,Brushes.White));
+                mock.Children.Add(new Border{Height=6,Width=size*.38,HorizontalAlignment=HorizontalAlignment.Left,Background=UI.Brush("#A9D0D8"),CornerRadius=new(3),Margin=new(0,9,0,0)});
+                mock.Children.Add(new Border{Height=6,Width=size*.55,HorizontalAlignment=HorizontalAlignment.Left,Background=UI.Brush("#5E7D89"),CornerRadius=new(3),Margin=new(0,6,0,0)});
+                var details=new Grid{Margin=new(0,8,0,0)};details.ColumnDefinitions.Add(new());details.ColumnDefinitions.Add(new());details.ColumnDefinitions.Add(new());for(int i=0;i<3;i++){var cell=new Border{Height=24,CornerRadius=new(4),Background=UI.Brush(i==0?"#4F7182":"#314C5D"),Margin=new(0,0,4,0)};Grid.SetColumn(cell,i);details.Children.Add(cell);}mock.Children.Add(details);
+                mockPreview=mock;Preview.Child=privatePreview?fallback:mock;
+            }
+            Place(Preview,dimensions.Frame);
+            // DWM draws above WPF inside Frame. Keep this outline just outside it.
+            previewOutline=new Border{BorderBrush=PreviewOutlineMaterial,BorderThickness=new(1),CornerRadius=new(6),IsHitTestVisible=false};
+            Place(previewOutline,dimensions.Outline);
+            windowTitle=UI.Text(window.Title,10,MayFinderAppearance.Ink);windowTitle.TextWrapping=TextWrapping.NoWrap;windowTitle.TextTrimming=TextTrimming.CharacterEllipsis;windowTitle.VerticalAlignment=VerticalAlignment.Center;windowTitle.Margin=new(7,0,7,0);
+            titleBackground=new Border{CornerRadius=new(7),Background=CardMaterial,BorderBrush=CardEdge,BorderThickness=new(.7),Child=windowTitle};
+            Place(titleBackground,dimensions.Title);
+            var badgeLayout=new Grid();mini=new Grid{Width=dimensions.BadgeSize-10,Height=dimensions.BadgeSize-10,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+            mini.Children.Add(Icons.Create("screen",17,MayFinderAppearance.Ink));badgeLayout.Children.Add(mini);
+            marker=new Border{Width=6,Height=6,CornerRadius=new(3),Background=ActiveOutline,VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Right,Margin=new(0,0,2,2),Visibility=Visibility.Collapsed};badgeLayout.Children.Add(marker);
+            badge=new Border{CornerRadius=new(9),Background=CardMaterial,BorderBrush=CardEdge,BorderThickness=new(.8),Child=badgeLayout};Place(badge,dimensions.Badge);
+            Root=new StageCardButton(owner){Content=content,Background=Brushes.Transparent,BorderThickness=new(0),Padding=new(0),Width=dimensions.Width,Height=dimensions.Height,HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch,Cursor=Cursors.Hand};
+            var template=new ControlTemplate(typeof(Button)){VisualTree=new FrameworkElementFactory(typeof(ContentPresenter))};Root.Template=template;
+            if(owner!=null)
+            {
+                Root.Click+=(_,_)=>owner.SelectTarget(Window,false,Root.ClickPress??new DockWindowPress(new WindowInteropHelper(owner).Handle,default));Root.PreviewMouseRightButtonUp+=(_,e)=>{owner.WindowMenu(this);e.Handled=true;};
+                Root.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Apps||e.Key==Key.F10&&Keyboard.Modifiers==ModifierKeys.Shift){owner.WindowMenu(this);e.Handled=true;}};
+                Root.MouseEnter+=(_,_)=>{UpdateOutline(true);owner.HoverCollection(Window);};Root.MouseLeave+=(_,_)=>UpdateOutline(Root.IsKeyboardFocused);
+                Root.GotKeyboardFocus+=(_,_)=>UpdateOutline(true);Root.LostKeyboardFocus+=(_,_)=>UpdateOutline(Root.IsMouseOver);
+                Root.Unloaded+=(_,_)=>Root.CancelPress();
+                Root.Loaded+=async(_,_)=>{try{var source=await AppIconCache.GetAsync(window.Shortcut,64);if(source!=null&&Root.IsLoaded){mini.Children.Clear();mini.Children.Add(new Image{Source=source,Width=Dimensions.BadgeSize-10,Height=Dimensions.BadgeSize-10});largeIcon.Children.Clear();largeIcon.Children.Add(new Image{Source=source,Width=29,Height=29});}}catch{}};
+            }
+            if(sampleIcon!=null)
+            {
+                mini.Children.Clear();mini.Children.Add(new Image{Source=sampleIcon,Width=dimensions.BadgeSize-10,Height=dimensions.BadgeSize-10});
+                largeIcon.Children.Clear();largeIcon.Children.Add(new Image{Source=sampleIcon,Width=29,Height=29});
+            }
+            Configure(window,dimensions,true);
+            Update(window,false);
+        }
+        internal void Configure(DockWindow window,CardLayout dimensions,bool materialChanged)
+        {
+            // A surviving HWND keeps its Button, artwork and compositor link.
+            // Count/adaptive-size/group changes only reposition existing parts.
+            if(Dimensions!=dimensions||!updated)
+            {
+                Dimensions=dimensions;content.Width=Root.Width=dimensions.Width;content.Height=Root.Height=dimensions.Height;
+                static void Position(FrameworkElement element,Rect rectangle)
+                {element.Width=rectangle.Width;element.Height=rectangle.Height;Canvas.SetLeft(element,rectangle.X);Canvas.SetTop(element,rectangle.Y);}
+                Position(Preview,dimensions.Frame);Position(badge,dimensions.Badge);Position(titleBackground,dimensions.Title);
+                Position(previewOutline,dimensions.Outline);previewOutline.Visibility=dimensions.GroupFrame?Visibility.Visible:Visibility.Collapsed;
+                titleBackground.Visibility=dimensions.ShowTitle?Visibility.Visible:Visibility.Collapsed;
+                var rectangles=dimensions.Layers;
+                for(int i=0;i<layers.Length;i++){layers[i].Visibility=i<rectangles.Length?Visibility.Visible:Visibility.Collapsed;if(i<rectangles.Length)Position(layers[i],rectangles[i]);}
+                mini.Width=mini.Height=dimensions.BadgeSize-10;
+                foreach(var image in mini.Children.OfType<Image>())image.Width=image.Height=dimensions.BadgeSize-10;
+                if(mockPreview!=null)
+                {
+                    if(mockPreview.Children[1] is Border first)first.Width=dimensions.PreviewWidth*.38;
+                    if(mockPreview.Children[2] is Border second)second.Width=dimensions.PreviewWidth*.55;
+                }
+            }
+            bool privatePreview=owner!=null&&MayStagePolicy.Private(owner.app.Settings,window);
+            Preview.Child=privatePreview?fallback:settings.MayStageLivePreviews&&sampleBody!=null?sampleBody:mockPreview??(FrameworkElement)fallback;
+            if(materialChanged)
+            {
+                badge.Background=titleBackground.Background=CardMaterial;titleBackground.BorderBrush=CardEdge;
+                previewOutline.BorderBrush=PreviewOutlineMaterial;
+                foreach(var layer in layers){layer.Background=CardMaterial;layer.BorderBrush=CardEdge;}
+                windowTitle.Foreground=MayFinderAppearance.Ink;unavailable.Foreground=MayFinderAppearance.Muted;
+            }
+            updated=false;
+        }
+        private void UpdateOutline(bool highlighted)
+        {
+            badge.BorderBrush=isActive?ActiveOutline:highlighted?MayFinderAppearance.Ink:CardEdge;
+        }
+        internal void Update(DockWindow current,bool active)
+        {
+            if(updated&&Window==current&&isActive==active)return;updated=true;
+            Window=current;isActive=active;windowTitle.Text=owner?.CardCaption(current)??current.Title;
+            string state=Localization.Text(current.Minimized?"Minimized window state":active?"Active window state":"Opened window state");
+            bool privatePreview=owner!=null&&MayStagePolicy.Private(owner.app.Settings,current);
+            string caption=privatePreview?current.Name:current.Title;
+            unavailable.Text=Localization.Text(privatePreview?"Private preview":current.Minimized?"Minimized window state":settings.MayStageLivePreviews?"Preview unavailable":"Live preview disabled");
+            Root.ToolTip=$"{current.Name}\n{caption}\n{state}";UI.Named(Root,$"{windowTitle.Text} · {state}");
+            marker.Visibility=active||current.Minimized?Visibility.Visible:Visibility.Collapsed;marker.Background=active?ActiveOutline:MayFinderAppearance.Muted;
+            UpdateOutline(Root.IsMouseOver||Root.IsKeyboardFocused);
+        }
+        internal FrameworkElement DragFallback(double width,double height)
+        {
+            var icon=new Grid{Width=36,Height=36};
+            if(largeIcon.Children.OfType<Image>().FirstOrDefault()?.Source is {} source)
+                icon.Children.Add(new Image{Source=source,Width=32,Height=32});
+            else icon.Children.Add(Icons.Create("screen",28,MayFinderAppearance.Ink));
+            return new Border{Width=width,Height=height,CornerRadius=new(6),Background=CardMaterial,BorderBrush=MayFinderAppearance.Line,BorderThickness=new(1),Child=icon};
+        }
+        internal void PreviewAvailable(bool available)
+        {fallback.Visibility=available?Visibility.Hidden:Visibility.Visible;Preview.Background=available?Brushes.Transparent:PreviewMaterial;}
+    }
+    // WPF ButtonBase normally calls Focus() on mouse-down, even on a
+    // MA_NOACTIVATE window. Keep the real foreground app instead, while
+    // retaining normal Button keyboard and automation invocation.
+    internal sealed class StageCardButton(MayStageWindow? owner):Button
+    {
+        private DockWindowPress? heldPress;
+        internal DockWindowPress? ClickPress {get;private set;}
+        protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+        {
+            if(owner==null){base.OnMouseLeftButtonDown(e);return;}
+            e.Handled=true;
+            if(!IsEnabled||e.ButtonState!=MouseButtonState.Pressed)return;
+            CancelPress();
+            var press=owner.BeginCardPress();
+            // A background HWND may have restricted mouse capture. A release
+            // over this card is still a valid gesture if it never left it.
+            CaptureMouse();heldPress=press;owner.Pressing=true;
+        }
+        protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+        {
+            if(owner==null){base.OnMouseLeftButtonUp(e);return;}
+            e.Handled=true;
+            if(heldPress is not {} press)return;
+            var point=e.GetPosition(this);
+            bool click=IsEnabled&&new Rect(0,0,ActualWidth,ActualHeight).Contains(point)&&MayFinderGlass.Contains(owner,e.GetPosition(owner));
+            CancelPress();
+            if(!click)return;
+            StageClickTrace.Press("wpf-up",press.Surface,default,DockWindowCatalog.Identity(Native.GetForegroundWindow()),press.Foreground);
+            ClickPress=press;try{OnClick();}finally{ClickPress=null;}
+        }
+        protected override void OnLostMouseCapture(MouseEventArgs e)
+        {heldPress=null;if(owner!=null)owner.Pressing=false;base.OnLostMouseCapture(e);}
+        protected override void OnMouseLeave(MouseEventArgs e)
+        {if(heldPress!=null&&!IsMouseOver)CancelPress();base.OnMouseLeave(e);}
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            if(heldPress!=null&&(e.LeftButton!=MouseButtonState.Pressed||!new Rect(0,0,ActualWidth,ActualHeight).Contains(e.GetPosition(this))))CancelPress();
+            base.OnMouseMove(e);
+        }
+        internal void CancelPress()
+        {if(heldPress==null&&!IsMouseCaptured)return;heldPress=null;if(owner!=null)owner.Pressing=false;if(IsMouseCaptured)ReleaseMouseCapture();}
+    }
+}

@@ -11,3 +11,6 @@ test-profile/
 /release-output/
 __pycache__/
 .vercel/
+.playwright-cli/
+*_wpftmp.csproj
+/tools/native-tray-capture/proof-result.json

@@ -1,0 +1,39 @@
+using System;
+using System.IO;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+namespace MayBi;
+internal sealed record MayBiInstaller(Uri Url,long Size,string Hash);
+internal sealed record MayBiRelease(Version Version, Uri Page) { internal MayBiInstaller? Installer {get;init;} }
+internal sealed record MayBiReleaseIdentity(string Repository)
+{
+    internal Uri Endpoint=>new("https://api.github.com/repos/"+Repository+"/releases/latest");
+    internal Uri LatestPage=>new("https://github.com/"+Repository+"/releases/latest");
+    internal static MayBiReleaseIdentity? TryCreate(string? repository)
+    {
+        if(repository==null || !Regex.IsMatch(repository,@"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$") || repository.Equals("BillyNabil/nabyscape",StringComparison.OrdinalIgnoreCase))return null;
+        return new(repository);
+    }
+    internal MayBiRelease? Parse(string json,Version installed)
+    {
+        using var document=JsonDocument.Parse(json);var root=document.RootElement;
+        string tag=root.GetProperty("tag_name").GetString()??"";
+        if(!Regex.IsMatch(tag,@"^v\d+\.\d+\.\d+$") || !Version.TryParse(tag[1..],out var version) || root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean())throw new InvalidDataException("Expected a stable MayBi release.");
+        if(root.GetProperty("html_url").GetString()!=LatestPage.GetLeftPart(UriPartial.Authority)+"/"+Repository+"/releases/tag/"+tag)throw new InvalidDataException("Release does not belong to the configured MayBi repository.");
+        MayBiInstaller? installer=null;
+        if(root.TryGetProperty("assets",out var assets) && assets.ValueKind==JsonValueKind.Array)
+        {
+            int matches=0;
+            foreach(var asset in assets.EnumerateArray())
+            {
+                if(!asset.TryGetProperty("name",out var name) || name.GetString()!=RuntimePlatform.SetupAsset)continue;
+                matches++;
+                string expected="https://github.com/"+Repository+"/releases/download/"+tag+"/"+RuntimePlatform.SetupAsset;
+                if(asset.TryGetProperty("browser_download_url",out var url) && url.GetString()==expected && asset.TryGetProperty("size",out var size) && size.TryGetInt64(out long length) && length>0 && length<=512L*1024*1024 && asset.TryGetProperty("digest",out var digest) && digest.ValueKind==JsonValueKind.String && Regex.IsMatch(digest.GetString()??"",@"^sha256:[a-fA-F0-9]{64}$"))
+                    installer=new(new Uri(expected),length,digest.GetString()![7..].ToUpperInvariant());
+            }
+            if(matches!=1)installer=null;
+        }
+        return version>installed?new(version,new Uri("https://github.com/"+Repository+"/releases/tag/"+tag)){Installer=installer}:null;
+    }
+}

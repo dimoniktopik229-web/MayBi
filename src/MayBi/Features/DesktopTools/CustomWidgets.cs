@@ -1,0 +1,230 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using Forms = System.Windows.Forms;
+
+namespace MayBi;
+
+// All custom cards consume the same cached measurements as the existing edge
+// pins. No card owns a sampler, a timer, a scripting engine or a capture source.
+internal sealed class CustomWidgets : IDisposable
+{
+    private readonly App app;
+    private readonly Dictionary<string, CustomWidgetWindow> windows = new(StringComparer.Ordinal);
+    private readonly VisibilityCoordinator visibility;
+    private bool subscribed, disposed;
+    internal IReadOnlyCollection<CustomWidgetWindow> Windows => windows.Values;
+    internal CustomWidgets(App app)
+    {
+        this.app = app; visibility = VisibilityCoordinator.For(app);
+        app.SettingsChanged += Reconcile;
+        Reconcile();
+    }
+    internal void Reconcile()
+    {
+        if (disposed) return;
+        var selected = app.Settings.CustomIslandWidgets.Where(c => c.Enabled).ToDictionary(c => c.Id);
+        foreach (var id in windows.Keys.Except(selected.Keys).ToArray()) { windows[id].Close(); windows.Remove(id); }
+        foreach (var card in selected.Values)
+        {
+            if (!windows.TryGetValue(card.Id, out var window)){windows[card.Id] = window = new(app, card);window.DemandChanged+=UpdateDemand;}
+            window.Configure(card);
+        }
+        bool wanted = windows.Count > 0;
+        if (wanted != subscribed)
+        {
+            subscribed = wanted;
+            if (wanted) { app.Updated += Update; visibility.Changed += VisibilityChanged;app.DesktopLibraryVisibilityChanged+=RefreshVisibility;app.Calendar.Changed+=Update;if(app.Weather!=null)app.Weather.Changed+=Update; if (app.FinderWidgets is {} widgets) widgets.Updated += Update; }
+            else { app.Updated -= Update; visibility.Changed -= VisibilityChanged;app.DesktopLibraryVisibilityChanged-=RefreshVisibility;app.Calendar.Changed-=Update;if(app.Weather!=null)app.Weather.Changed-=Update;if (app.FinderWidgets is {} widgets) widgets.Updated -= Update; }
+        }
+        VisibilityChanged(visibility.Current); Update();
+    }
+    private void VisibilityChanged(VisibilitySnapshot state)
+    {
+        foreach (var window in windows.Values) window.Evaluate(state);
+        UpdateDemand();
+    }
+    private void RefreshVisibility()=>VisibilityChanged(visibility.Current);
+    private void UpdateDemand()
+    {
+        app.FinderWidgets?.RegisterCustomWidgetDemand(CustomWidgetCatalog.Demand(app.Settings.CustomIslandWidgets,
+            card => windows.TryGetValue(card.Id, out var window) && window.ContentVisible));
+        app.Weather?.SetVisible(this,app.Settings.CustomIslandWidgets.Any(c=>c.Enabled&&c.Blocks.Contains("weather")&&windows.TryGetValue(c.Id,out var w)&&w.ContentVisible));
+    }
+    private void Update() { foreach (var window in windows.Values) if (window.ContentVisible) window.UpdateValues(); }
+    public void Dispose()
+    {
+        if (disposed) return; disposed = true;
+        app.SettingsChanged -= Reconcile; app.Updated -= Update; visibility.Changed -= VisibilityChanged;app.DesktopLibraryVisibilityChanged-=RefreshVisibility;app.Calendar.Changed-=Update;if(app.Weather!=null){app.Weather.Changed-=Update;app.Weather.SetVisible(this,false);}
+        if (app.FinderWidgets is {} widgets) { widgets.Updated -= Update; widgets.RegisterCustomWidgetDemand(MayFinderEdgeDemand.None); }
+        foreach (var window in windows.Values) window.Close(); windows.Clear();
+    }
+}
+
+internal enum CustomWidgetHiddenReason { None, Disabled, LibraryClosed, LibraryOpen, DesktopOnly, Covered, Game }
+
+internal static class CustomWidgetVisibility
+{
+    internal static CustomWidgetHiddenReason HiddenReason(CustomWidgetDefinition card, bool library, bool external, bool covered, bool game = false)
+    {
+        if (!card.Enabled) return CustomWidgetHiddenReason.Disabled;
+        if (game) return CustomWidgetHiddenReason.Game;
+        if (!WidgetPresentation.DesktopVisible(card.ShowWhen, library, external))
+        {
+            if (library) return CustomWidgetHiddenReason.LibraryOpen;
+            return card.ShowWhen == "Library" ? CustomWidgetHiddenReason.LibraryClosed : CustomWidgetHiddenReason.DesktopOnly;
+        }
+        return card.AutoHide && covered && !library ? CustomWidgetHiddenReason.Covered : CustomWidgetHiddenReason.None;
+    }
+}
+
+internal sealed class CustomWidgetWindow : StableWindow
+{
+    private readonly App app;
+    private CustomWidgetDefinition card;
+    private readonly SurfaceBorder surface;
+    private CustomWidgetCard? view;
+    private string signature = "";
+    private (string Monitor, double X, double Y)? configuredPosition;
+    private bool placed, dragging;
+    internal string CardId => card.Id;
+    internal bool ContentVisible => IsVisible && view?.Details.Visibility == Visibility.Visible;
+    internal event Action? DemandChanged;
+    internal CustomWidgetWindow(App app, CustomWidgetDefinition card)
+    {
+        this.app = app; this.card = card;
+        Title = Localization.Text("Custom widget"); WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize;
+        AllowsTransparency = true; Background = Brushes.Transparent; ShowInTaskbar = false; Topmost = true; ShowActivated = false;
+        WindowStartupLocation = WindowStartupLocation.Manual; Width = card.Width; SizeToContent = SizeToContent.Height;
+        surface = (SurfaceBorder)MayFinderAppearance.Live.Card(new Grid(), 15);
+        Content = surface; MayFinderGlass.Attach(this, 15);
+        SourceInitialized += (_, _) => { var hwnd = new WindowInteropHelper(this).Handle; Native.SetWindowLong(hwnd, -20, Native.GetWindowLong(hwnd, -20) | 0x80); };
+        Loaded += (_, _) => { Place(); MayFinderGlass.Apply(this); MayFinderGlass.Shape(this); };
+        MouseEnter+=(_,_)=>UpdateBodyVisibility();MouseLeave+=(_,_)=>UpdateBodyVisibility();IsKeyboardFocusWithinChanged+=(_,_)=>UpdateBodyVisibility();
+    }
+    internal void Configure(CustomWidgetDefinition definition)
+    {
+        card = definition;
+        var position = (card.Position.Monitor, card.Position.X, card.Position.Y);
+        if (configuredPosition != position)
+        {
+            configuredPosition = position;
+            placed = false;
+        }
+        string next = card.Name + "|" + card.Tint + "|" + card.Width + "|" + string.Join("|", card.Blocks)+$"|{card.HeaderIcon}|{card.MetricFill}|{card.AnimateFill}|{card.ClickAction}|{card.Compact}|{card.Presentation}|{card.ShowWhen}|{card.ShowLabels}";
+        if (next != signature)
+        {
+            signature = next; Width = card.Width; Build(); placed = false;
+        }
+        surface.Background = MayFinderAppearance.Surface;
+        surface.BorderBrush = MayFinderAppearance.Line;
+        if (view != null) MayFinderAppearance.Apply(view.Body);
+        MayFinderGlass.Apply(this); UpdateBodyVisibility(); UpdateValues();
+        if (IsVisible && !placed && !dragging) Place();
+    }
+    private void UpdateBodyVisibility()
+    {
+        if (view == null) return;
+        bool shown = WidgetPresentation.BodyVisible(card.ShowWhen, IsMouseOver || IsKeyboardFocusWithin || dragging);
+        if ((view.Details.Visibility == Visibility.Visible) == shown) return;
+        view.ShowDetails(shown);
+        if (shown) UpdateValues();
+        DemandChanged?.Invoke();
+    }
+    private void Build()
+    {
+        view = new CustomWidgetCard(card, MayFinderAppearance.Live,
+            close: () => { card.Enabled = false; app.ChangeSettings(); },
+            open: () => app.OpenStartFeature(card.ClickAction),
+            quick: () => app.OpenStartFeature(QuickAccessCatalog.PageId),
+            drag: (_, e) =>
+            {
+                if (e.ButtonState != MouseButtonState.Pressed) return;
+                dragging = true;
+                try { DragMove(); }
+                catch (InvalidOperationException) { }
+                finally { dragging = false; SavePosition(); }
+                e.Handled = true;
+            });
+        surface.Child = view.Body;
+        var menu=new ContextMenu{Background=MayFinderAppearance.Surface,Foreground=MayFinderAppearance.Ink};
+        void choices(string caption,string[] ids,string current,Action<string> change)
+        {var parent=new MenuItem{Header=Localization.Text(caption)};foreach(var id in ids){var selected=id;var item=new MenuItem{Header=Localization.Text(WidgetPresentation.ChoiceCaption(id)),IsCheckable=true,IsChecked=id==current};item.Click+=(_,_)=>{change(selected);app.ChangeSettings();};parent.Items.Add(item);}menu.Items.Add(parent);}
+        choices("Widget size",WidgetPresentation.Sizes,card.Width<=180?"Mini":card.Width>=300?"Wide":"Standard",id=>{card.Width=WidgetPresentation.DesktopWidth(id);card.Compact=id=="Mini";});
+        choices("Meter style",WidgetPresentation.Meters,card.MetricFill?card.Presentation:"Numbers",id=>{card.Presentation=id;card.MetricFill=id!="Numbers";});
+        choices("Widget visibility",WidgetPresentation.DesktopModes,card.ShowWhen,id=>card.ShowWhen=id);
+        var labels=new MenuItem{Header=Localization.Text("Show widget labels"),IsCheckable=true,IsChecked=card.ShowLabels};labels.Click+=(_,_)=>{card.ShowLabels=labels.IsChecked;app.ChangeSettings();};menu.Items.Add(labels);
+        var colors=new MenuItem{Header=Localization.Text("Widget tint")};foreach(var tint in CustomWidgetCatalog.Tints){var choice=new MenuItem{Header=Localization.Text(tint),IsCheckable=true,IsChecked=card.Tint==tint};choice.Click+=(_,_)=>{card.Tint=tint;app.ChangeSettings();};colors.Items.Add(choice);}menu.Items.Add(colors);surface.ContextMenu=menu;
+    }
+    internal void UpdateValues()
+    {
+        view?.UpdateValues(id => DisplayValue(app, id), id => MetricValue(app, id), card.AnimateFill && Motion.Enabled && !Motion.SimplifyEffects);
+    }
+    internal static double? MetricValue(App app,string id)
+    {
+        var sample=app.FinderWidgets?.EdgeMetrics;
+        return id switch{"cpu"=>sample?.CpuPercent,"ram"=>sample?.RamPercent,"gpu"=>sample?.GpuPercent,"disk"=>sample?.DiskPercent,"disk-activity"=>app.FinderWidgets?.DiskActivitySummary.Active,"battery"=>Battery(),_=>null};
+    }
+    internal static string DisplayValue(App app, string id)
+    {
+        var sample = app.FinderWidgets?.EdgeMetrics;
+        return id switch
+        {
+            "clock" => DateTime.Now.ToString(app.Settings.Clock24Hour ? "HH:mm" : "h:mm tt"),
+            "cpu" => Percent(sample?.CpuPercent), "ram" => Percent(sample?.RamPercent), "gpu" => Percent(sample?.GpuPercent),
+            "disk" => Percent(sample?.DiskPercent), "disk-activity"=>Percent(app.FinderWidgets?.DiskActivitySummary.Active), "network" => $"↓ {Rate(sample?.Download)}", "upload"=>$"↑ {Rate(sample?.Upload)}",
+            "focus" => EventCountdownText.Format(app.Session.Focus.Remaining(DateTimeOffset.UtcNow)),
+            "date"=>DateTime.Today.ToString("ddd, d MMM"),"battery"=>Percent(Battery()),
+            "uptime"=>Uptime(),"event"=>NextEvent(app),"calendar-count"=>app.Calendar.Events.Count(e=>e.End>DateTimeOffset.Now).ToString(),
+            "weather"=>app.Weather?.Saved(app.Settings) is {} weather?$"{weather.Temperature:0}°":Localization.Text("No data"),_ => "—"
+        };
+    }
+    private static double? Battery()
+    {
+        var power=Forms.SystemInformation.PowerStatus;
+        return power.BatteryChargeStatus.HasFlag(Forms.BatteryChargeStatus.NoSystemBattery)||power.BatteryChargeStatus==Forms.BatteryChargeStatus.Unknown?null:Math.Clamp(power.BatteryLifePercent*100d,0,100);
+    }
+    private static string Uptime()=>FormatUptime(TimeSpan.FromMilliseconds(Math.Max(0,Environment.TickCount64)));
+    internal static string FormatUptime(TimeSpan value)=>Localization.Format("{0} d {1} h {2} min",(int)value.TotalDays,value.Hours,value.Minutes);
+    private static string NextEvent(App app)
+    {var entry=app.Calendar.Events.Where(e=>e.End>DateTimeOffset.Now).OrderBy(e=>e.Start).FirstOrDefault();return entry==null?Localization.Text("No upcoming events."):FormatEvent(entry.Start.LocalDateTime,entry.Title);}
+    internal static string FormatEvent(DateTime date,string title)=>date.ToString("g",Localization.DisplayCulture)+" · "+title;
+    internal static string Percent(double? value) => value.HasValue ? $"{value.Value:0}%" : "—";
+    internal static string Rate(double? value) => value is not double speed ? "—" : speed >= 1048576 ? $"{speed / 1048576:0.#} {Localization.Text("MB/s")}" : speed >= 1024 ? $"{speed / 1024:0.#} {Localization.Text("KB/s")}" : $"{speed:0} {Localization.Text("B/s")}";
+    internal static Forms.Screen Target(Settings settings, CustomWidgetDefinition card)
+        => Forms.Screen.AllScreens.FirstOrDefault(screen => screen.DeviceName == card.Position.Monitor) ?? Native.ChooseScreen(settings);
+    private void Place()
+    {
+        if (dragging) return;
+        var screen = Target(app.Settings, card); double scale = Native.Scale(screen); var work = screen.WorkingArea;
+        var bounds = MayFinderMonitoringPlacement.Restore(new(work.X, work.Y, work.Width, work.Height), scale, new(Width, Math.Max(40, ActualHeight > 0 ? ActualHeight : 40 + card.Blocks.Count * 30)), card.Position);
+        if (bounds.IsEmpty) return;
+        var hwnd = new WindowInteropHelper(this).EnsureHandle(); Native.SetWindowPos(hwnd, new IntPtr(-1), (int)Math.Round(bounds.X), (int)Math.Round(bounds.Y), (int)Math.Round(bounds.Width), (int)Math.Round(bounds.Height), 0x10); placed = true;
+        MayFinderGlass.Shape(this);
+    }
+    private void SavePosition()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (!Native.GetWindowRect(hwnd, out var p)) return;
+        var screen = Forms.Screen.FromHandle(hwnd); double scale = Native.Scale(screen); var work = screen.WorkingArea; Rect area = new(work.X, work.Y, work.Width, work.Height);
+        var bounds = MayFinderMonitoringPlacement.ClampAndSnap(area, scale, new(ActualWidth, ActualHeight), new(p.Left, p.Top), app.Settings.MayFinderMonitoringSnapToGrid, app.Settings.MayFinderMonitoringGridSize);
+        if (bounds.IsEmpty) return;
+        card.Position = MayFinderMonitoringPlacement.Save(screen.DeviceName, area, bounds); placed = false; app.ChangeSettings(); Place();
+    }
+    internal void Evaluate(VisibilitySnapshot state)
+    {
+        if (dragging) return;
+        var screen = Target(app.Settings, card);
+        bool library = app.DesktopLibraryVisible;
+        bool external = state.Eligible && state.Monitor == screen.DeviceName;
+        bool covered = card.AutoHide && !library && state.Covers(screen, app.Settings.HideFullscreen, app.Settings.HideMaximized);
+        bool hide = CustomWidgetVisibility.HiddenReason(card, library, external, covered, state.GameOn(screen)) != CustomWidgetHiddenReason.None;
+        if (hide) { if (IsVisible) Hide(); }
+        else { if (!IsVisible) { Show(); Place(); } }
+    }
+}

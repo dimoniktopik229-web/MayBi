@@ -1,0 +1,440 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Media;
+
+namespace MayBi;
+
+internal sealed record PanelSettingPreview(string Category,string Section,string Control,string Key);
+
+internal static partial class PanelSettingPreviews
+{
+    internal static readonly PanelSettingPreview[] All=
+    [
+        ..Group("MayDock","Independent displays", """
+            Independent panels on every display|MayDockIndependentDisplays
+            Display to configure|DisplayProfile
+            """),
+        ..Group("MayDock","MayDock", """
+            Enable MayDock|MayDockEnabled
+            Show running applications|MayDockShowRunning
+            Separate running applications|MayDockSeparateRunning
+            Click active app to minimize|MayDockClickMinimize
+            Keep clear of Windows taskbar|MayDockRespectTaskbar
+            Show names under app icons|MayDockShowNames
+            MayDock screen|MayDockMonitor
+            Dock screen edge|MayDockEdge
+            Dock visibility|MayDockVisibility
+            Dock icon size|MayDockIconSize
+            Dock icon spacing|MayDockSpacing
+            Dock opacity|MayDockOpacity
+            Dock corner radius|MayDockCornerRadius
+            Show live window previews on hover|MayDockHoverPreviews
+            Window preview delay|MayDockPreviewDelayMs
+            Open folder stacks|MayDockFolderStacks
+            Open dropped files with applications|MayDockFileDropEnabled
+            Magnify icons on hover|MayDockMagnify
+            Dock magnification|MayDockMagnification
+            Grayscale icons while idle|MayDockIdleMonochrome
+            Idle icon opacity|MayDockIdleOpacity
+            Show dock rail while idle|MayDockIdleRail
+            Hover animation duration|MayDockHoverAnimationMs
+            Dock hide animation duration|MayDockHideAnimationMs
+            Dock icon style|MayDockIconStyle
+            MayBi Start|utility:start
+            Application library|utility:library
+            Add item to MayDock|utility:add
+            Recycle bin|utility:recycle
+            MayDock settings|utility:settings
+            Add installed app|AddInstalled
+            Add file or application|AddFile
+            Add folder|AddFolder
+            New application folder|NewFolder
+            New launch set|LaunchSet
+            Manage app folders and launch sets|ManageGroups
+            Saved dock layouts…|SavedLayouts
+            Dock horizontal offset|MayDockOffsetX
+            Dock vertical offset|MayDockOffsetY
+            Dock screen zone|MayDockZonePercent
+            Segmented dock|MayDockSegmented
+            Separator and gap size|MayDockSeparatorSize
+            Pinned section icon size|MayDockPinnedSizePercent
+            Running section icon size|MayDockRunningSizePercent
+            Utility section icon size|MayDockUtilitySizePercent
+            Hover wave width|MayDockWaveWidth
+            Running indicator shape|MayDockIndicatorStyle
+            Running indicator length|MayDockIndicatorLength
+            Running indicator thickness|MayDockIndicatorThickness
+            Running indicator opacity|MayDockIndicatorOpacity
+            Recent files arrow addon|MayDockRecentFilesEnabled
+            Recent arrow position|MayDockRecentAddonEdge
+            Recent arrow dock side|MayDockRecentDockSide
+            Preview folders on hover|MayDockFolderHoverPreview
+            """),
+        ..Group("MayDock","Application library", """
+            Enable application library|MayDockLibraryEnabled
+            Automatically update All catalog|MayDockLibraryAutoRefresh
+            Library columns|MayDockLibraryColumns
+            Library rows|MayDockLibraryRows
+            Library icon size|MayDockLibraryIconSize
+            Horizontal icon spacing|MayDockLibraryHorizontalSpacing
+            Vertical icon spacing|MayDockLibraryVerticalSpacing
+            Snap library icons to grid|MayDockLibrarySnapToGrid
+            All icon size|MayDockLibraryAllIconSize
+            All horizontal icon spacing|MayDockLibraryAllHorizontalSpacing
+            All vertical icon spacing|MayDockLibraryAllVerticalSpacing
+            Library background blur|MayDockLibraryBlur
+            Library wallpaper dimming|MayDockLibraryDim
+            Show application names in library|MayDockLibraryShowNames
+            Open application library|OpenLibrary
+            """),
+        ..Group("MayStage","Independent displays", """
+            Independent panels on every display|MayDockIndependentDisplays
+            Display to configure|DisplayProfile
+            """),
+        ..Group("MayStage","Stage placement and visibility", """
+            Enable MayStage|MayStageEnabled
+            MayStage screen|MayStageMonitor
+            MayStage side|MayStageEdge
+            MayStage visibility|MayStageVisibility
+            """),
+        ..Group("MayStage","Stage thumbnails", """
+            Enable live stage previews|MayStageLivePreviews
+            Show minimized windows|MayStageIncludeMinimized
+            Hide active window preview|MayStageHideActive
+            Show window titles in stage|MayStageShowWindowTitle
+            Automatically size Stage previews|MayStageAutoSize
+            Preview size|MayStagePreviewSize
+            Windows per page|MayStageMaxCards
+            """),
+        ..Group("MayStage","Stage groups", """
+            Group windows of the same app|MayStageGroupByApp
+            Compact Stage stacks|MayStageCompactStack
+            """),
+        ..Group("MayStage","MayStage app rules", """
+            Reset all MayStage app rules|MayStageAppPreferences
+            """),
+        ..StartFinderEntries(),
+        ..Group("Visibility","Floating widget visibility","""
+            Automatically hide MayBi Start|StartMenuAutoHide
+            Automatically hide MayFinder controls|MayFinderControlsAutoHide
+            Automatically hide the left capsule|MayFinderLeftCapsuleAutoHide
+            Automatically hide monitoring pins|MayFinderMonitoringAutoHide
+            """),
+        ..Group("CaptureTools","Screen recording","""
+            Recording space reserve|CaptureRecordingReserveMiB
+            Warn before reaching recording reserve|CaptureRecordingWarningMinutes
+            """),
+        ..Group("Notifications","Notifications","""
+            Notification delivery|NotificationDelivery
+            Timer finished|NotifyTimer
+            Focus finished|NotifyFocus
+            Downloads ready|NotifyDownloads
+            Update available|NotifyUpdates
+            Important app failures|NotifyFailures
+            """),
+        ..Group("Notifications","Downloads","""
+            Infer completed arrivals in a download folder|DownloadsEnabled
+            """)
+    ];
+
+    private static readonly Dictionary<string,PropertyInfo> surfaceProperties=typeof(IMayDockSurfaceSettings).GetProperties().ToDictionary(property=>property.Name);
+    private static readonly Dictionary<string,PropertyInfo> sharedProperties=typeof(Settings).GetProperties().ToDictionary(property=>property.Name);
+
+    private static IEnumerable<PanelSettingPreview> Group(string category,string section,string entries)
+    {
+        foreach(string entry in entries.Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries))
+        {
+            var fields=entry.Split('|',2);
+            yield return new(category,section,fields[0],fields[1]);
+        }
+    }
+
+    internal static object? Value(PanelSettingPreview entry,Settings shared,IMayDockSurfaceSettings surface)
+    {
+        if(entry.Key.StartsWith("MayFinderDisk:",StringComparison.Ordinal))return MayFinderDrivePins.Enabled(shared,entry.Key[14..]);
+        if(surfaceProperties.TryGetValue(entry.Key,out var property))return property.GetValue(surface);
+        if(sharedProperties.TryGetValue(entry.Key,out var sharedProperty))return sharedProperty.GetValue(shared);
+        return entry.Key.StartsWith("utility:",StringComparison.Ordinal) && !surface.MayDockHiddenUtilities.Contains(entry.Key,StringComparer.OrdinalIgnoreCase);
+    }
+
+    internal static PanelSettingPreview? FindMonitoringOverride(string category,string section,string control)
+    {
+        const string prefix="Monitoring auto-hide ";
+        return category=="Visibility"&&section=="Floating widget visibility"&&control.StartsWith(prefix,StringComparison.Ordinal)
+            ?new(category,section,control,"MayFinderMonitoringAutoHide:"+control[prefix.Length..]):null;
+    }
+}
+
+public sealed partial class SettingsWindow
+{
+    private IMayDockSurfaceSettings? panelPreviewSettings;
+    private Action? closePrecisePreview;
+    private readonly Dictionary<string,Action> sectionDefaultPreview=new(StringComparer.Ordinal);
+    private readonly Dictionary<string,Action> desktopPreviewRows=new(StringComparer.Ordinal);
+    private string? desktopPreviewKey;
+    private bool previewRegistrationScheduled;
+    private static readonly DependencyProperty PrecisePreviewAttachedProperty=DependencyProperty.RegisterAttached(
+        "PrecisePreviewAttached",typeof(bool),typeof(SettingsWindow),new PropertyMetadata(false));
+    private static readonly DependencyProperty PreviewEditorScopeProperty=DependencyProperty.RegisterAttached(
+        "PreviewEditorScope",typeof(bool),typeof(SettingsWindow),new FrameworkPropertyMetadata(false,FrameworkPropertyMetadataOptions.Inherits));
+    private static bool previewEditorClassHandler;
+
+    private void InitializePreviewEditorRegistration()
+    {
+        page.SetValue(PreviewEditorScopeProperty,true);
+        if(previewEditorClassHandler)return;
+        previewEditorClassHandler=true;
+        // Loaded is a direct event, so a handler on the page does not observe
+        // newly generated descendants. The class handler retains no window.
+        EventManager.RegisterClassHandler(typeof(Control),FrameworkElement.LoadedEvent,new RoutedEventHandler((sender,args)=>
+        {
+            if(sender is FrameworkElement editor&&(bool)editor.GetValue(PreviewEditorScopeProperty)&&
+                Window.GetWindow(editor) is SettingsWindow window)window.RegisterNewPreviewEditors(sender,args);
+        }));
+    }
+
+    private void RegisterNewPreviewEditors(object sender,RoutedEventArgs args)
+    {
+        if(!UsesDesktopPreviewRail(current)||UsesIllustratedSettings(current)||previewRegistrationScheduled)return;
+        previewRegistrationScheduled=true;
+        int revision=navigationRevision;
+        _=Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,()=>
+        {
+            previewRegistrationScheduled=false;
+            if(revision!=navigationRevision||!IsLoaded)return;
+            // Feature forms may replace their own editors after a selector is
+            // changed. Register those new editors without resetting selection.
+            AttachPrecisePreviews(page.Children.OfType<Border>().Where(b=>b.Tag is string),reset:false);
+        });
+    }
+
+    private void AttachPrecisePreviews(IEnumerable<Border> sections,bool reset=true)
+    {
+        if(reset)
+        {
+            closePrecisePreview?.Invoke();
+            sectionDefaultPreview.Clear();
+            desktopPreviewRows.Clear();
+        }
+        bool desktopRail=UsesDesktopPreviewRail(current);
+        var surface=current is "MayDock" or "MayStage"?panelPreviewSettings??Draft:Draft;
+        foreach(var section in sections)
+        {
+            string title=(string)section.Tag;
+            bool newSectionDefault=!reset;
+            var options=PanelSettingPreviews.All.Where(item=>item.Category==current && item.Section==title).ToDictionary(item=>item.Control);
+            var attached=new HashSet<FrameworkElement>();
+            foreach(var control in SettingTree(section).OfType<FrameworkElement>().Where(element=>element is Control or ColorPicker or UniformGrid).ToArray())
+            {
+                string identity=UI.Identity(control);
+                if((bool)control.GetValue(PrecisePreviewAttachedProperty))continue;
+                var definition=options.GetValueOrDefault(identity)??PanelSettingPreviews.FindDrive(current,title,identity)
+                    ??PanelSettingPreviews.FindMonitoringOverride(current,title,identity);
+                bool SupportsSource(FrameworkElement item)=>SettingEffectPreview.Supports(item)||item is Button&&
+                    (ToolSettingsPreview.SupportsAction(current,title,item)||GeneralSettingsPreview.Covers(current,title,UI.Identity(item)));
+                bool supported=SupportsSource(control);
+                if(definition==null && (identity.Length==0 || !supported))continue;
+                FrameworkElement anchor=control;
+                if(control.Parent is Grid parentRow && (definition==null || control is Slider or ComboBox))anchor=parentRow;
+                if(control.Parent is DockPanel {Parent:Border orderCard}&&orderCard.Tag is string orderTag&&orderTag.StartsWith(WidgetOrderPrefix,StringComparison.Ordinal))
+                    anchor=orderCard;
+                if(anchor.Parent is not Panel parent || definition==null && parent is not StackPanel {Orientation:Orientation.Vertical}
+                    || !attached.Add(anchor))continue;
+
+                bool orderRow=anchor is Border {Tag:string tag}&&tag.StartsWith(WidgetOrderPrefix,StringComparison.Ordinal);
+                bool islandRow=desktopRail&&UsesIslandCards(current);
+                FrameworkElement[] sources=orderRow
+                    ?SettingTree(anchor).OfType<CheckBox>().ToArray()
+                    :definition==null && anchor is Grid compound
+                    ? compound.Children.OfType<Control>().Where(item=>UI.Identity(item).Length>0 && SupportsSource(item)).ToArray()
+                    : [control];
+                if(sources.Length==0)continue;
+                if(newSectionDefault){sectionDefaultPreview.Remove(title);newSectionDefault=false;}
+                foreach(var source in sources)source.SetValue(PrecisePreviewAttachedProperty,true);
+                var preview=new Border
+                {
+                    Visibility=Visibility.Collapsed,Margin=new(23,6,0,1),Padding=new(0)
+                };
+                UI.LocalizedName(preview,"Sample only");
+                var row=new Grid();
+                row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+                row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+                row.ColumnDefinitions.Add(new());
+                row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+                row.RowDefinitions.Add(new(){Height=GridLength.Auto});
+                row.RowDefinitions.Add(new(){Height=GridLength.Auto});
+                var visuals=new WrapPanel{VerticalAlignment=VerticalAlignment.Center};
+                var disclosures=new WrapPanel{VerticalAlignment=VerticalAlignment.Center};
+                var toggles=new WrapPanel{VerticalAlignment=VerticalAlignment.Center};
+                var body=new StackPanel();
+                Button? firstDisclosure=null;
+                foreach(var source in sources)
+                {
+                    if(islandRow&&source is CheckBox&&!Accessibility.HighContrast&&!MayFinderAppearance.Light)
+                    {
+                        source.Resources["CheckedFill"]=SettingsTheme.Lime;
+                        source.Resources["CheckedText"]=SettingsTheme.LimeInk;
+                    }
+                    string name=AutomationProperties.GetName(source);
+                    string id=UI.Identity(source);
+                    FrameworkElement? thumbnail=null;
+                    string? glyph=islandRow?(orderRow?source.Tag as string:IslandRowGlyph(id)):null;
+                    if(!orderRow&&glyph==null)
+                    {
+                        thumbnail=SettingsIllustrations.Rounded(SettingsIllustrations.Row(id,title,source),7);
+                        thumbnail.Margin=new(0,0,8,0);
+                        thumbnail.VerticalAlignment=VerticalAlignment.Center;
+                        thumbnail.ToolTip=name;
+                        visuals.Children.Add(thumbnail);
+                    }
+                    FrameworkElement Draw(bool compact)=>definition is {} entry && source is Control registered
+                        ?PanelSettingPreviewScene.Create(entry,Draft,surface,PanelSettingPreviews.Value(entry,Draft,surface),registered)
+                        :GeneralSettingsPreview.TryCreate(current,title,source,Draft)
+                            ??ToolSettingsPreview.TryCreate(current,title,source,Draft)
+                            ??SettingEffectPreview.Create(title,source,Draft,compact);
+                    string rowId=definition?.Key??id;
+                    Button? selectedDisclosure=null;
+                    void Activate()
+                    {
+                        if(ReferenceEquals(inlineSettingPreview,preview)&&preview.Tag is Border active&&
+                            !ReferenceEquals(active.Tag,selectedDisclosure))Outline(preview,false);
+                        if(preview.Tag is Border frame)frame.Tag=selectedDisclosure;
+                        if(desktopRail)desktopPreviewKey=rowId;
+                        InspectSetting(source,preview,Draw,PreviewRequest.Edit);
+                    }
+                    sectionDefaultPreview.TryAdd(title,Activate);
+                    if(desktopRail)desktopPreviewRows[rowId]=Activate;
+                    string enablePrefix=Localization.Text("Enable ");
+                    string label=Localization.Format("Preview for {0}",orderRow&&name.StartsWith(enablePrefix,StringComparison.Ordinal)?name[enablePrefix.Length..]:name);
+                    var disclose=Icons.Button("chevron-right",label,()=>
+                    {
+                        if(desktopRail)
+                        {
+                            Activate();
+                            if(islandRow&&preview.Tag is Border frame)frame.BringIntoView();
+                        }
+                        else InspectSetting(source,preview,Draw,PreviewRequest.ToggleInline);
+                    },false,22);
+                    disclose.ToolTip=label;
+                    selectedDisclosure=disclose;
+                    firstDisclosure??=disclose;
+                    disclose.Margin=new(0,0,3,0);
+                    AutomationProperties.SetAutomationId(disclose,(desktopRail?"preview:":"inline-preview:")+rowId);
+                    AutomationProperties.SetItemStatus(disclose,Localization.Text("Collapsed"));
+                    if(glyph!=null)
+                    {
+                        var symbol=Icons.Create(glyph,16,Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Lime);
+                        symbol.Tag=glyph;
+                        disclose.Content=symbol;
+                        disclose.Width=32;
+                        disclose.Height=32;
+                        disclose.Padding=new(0);
+                        disclose.Margin=new(0,0,8,0);
+                        disclose.Background=Accessibility.HighContrast?SystemColors.WindowBrush:MayFinderAppearance.Light?UI.Brush("#E3ECE2"):UI.Brush("#1D2724");
+                        disclose.BorderBrush=SettingsTheme.LineSoft;
+                        disclose.BorderThickness=new(1);
+                        disclose.Tag=new CornerRadius(7);
+                        MayFinderAppearance.Preserve(disclose);
+                    }
+                    if(orderRow&&anchor is Border {Child:DockPanel order})
+                    {
+                        DockPanel.SetDock(disclose,Dock.Left);
+                        order.Children.Insert(1,disclose);
+                    }
+                    else disclosures.Children.Add(disclose);
+                    if(!desktopRail)
+                    {
+                        var toggle=Icons.Button("eye",label,()=>InspectSetting(source,preview,Draw,PreviewRequest.Compare),false,27);
+                        toggle.ToolTip=label;
+                        toggle.Margin=new(5,0,0,0);
+                        toggle.VerticalAlignment=VerticalAlignment.Center;
+                        AutomationProperties.SetAutomationId(toggle,"preview:"+rowId);
+                        toggles.Children.Add(toggle);
+                    }
+                    else
+                    {
+                        source.GotKeyboardFocus+=(_,_)=>Activate();
+                        if(thumbnail!=null)thumbnail.MouseLeftButtonDown+=(_,_)=>Activate();
+                        if(orderRow)
+                            foreach(var grip in SettingTree(anchor).OfType<Button>())grip.GotKeyboardFocus+=(_,_)=>Activate();
+                        source.Unloaded+=(_,_)=>Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,()=>
+                        {
+                            if(ReferenceEquals(inspectedSetting,source)&&(!source.IsLoaded||!SettingTree(page).Contains(source)))
+                                CloseSettingInspector();
+                        });
+                    }
+
+                    void SelectPreview()
+                    {
+                        if(source.IsLoaded&&source.IsVisible)
+                            Activate();
+                    }
+                    switch(source)
+                    {
+                        case Slider slider:
+                            slider.ValueChanged+=(_,_)=>SelectPreview();
+                            break;
+                        case ComboBox combo:
+                            combo.SelectionChanged+=(_,args)=>{if(ReferenceEquals(args.Source,combo))SelectPreview();};
+                            break;
+                        case ToggleButton choice:
+                            choice.Checked+=(_,_)=>SelectPreview();choice.Unchecked+=(_,_)=>SelectPreview();break;
+                        case ColorPicker picker:picker.PreviewValueChanged+=SelectPreview;break;
+                        case UniformGrid group:group.AddHandler(ButtonBase.ClickEvent,new RoutedEventHandler((_,_)=>SelectPreview()),true);break;
+                        case TextBox input:input.TextChanged+=(_,_)=>SelectPreview();break;
+                        case PasswordBox secret:secret.PasswordChanged+=(_,_)=>SelectPreview();break;
+                        case ListBox list:list.SelectionChanged+=(_,_)=>SelectPreview();break;
+                    }
+                }
+                int index=parent.Children.IndexOf(anchor);
+                parent.Children.RemoveAt(index);
+                row.Children.Add(disclosures);
+                Grid.SetColumn(visuals,1);row.Children.Add(visuals);
+                Grid.SetColumn(anchor,2);row.Children.Add(anchor);
+                Grid.SetColumn(toggles,3);row.Children.Add(toggles);
+                row.SizeChanged+=(_,_) =>
+                {
+                    // Keep compound selectors on their own line when their
+                    // values and preview buttons cannot fit side by side.
+                    bool stack=sources.Length>1&&row.ActualWidth<438;
+                    Grid.SetRow(anchor,stack?1:0);
+                    Grid.SetColumn(anchor,stack?0:2);
+                    Grid.SetColumnSpan(anchor,stack?4:1);
+                    visuals.Visibility=row.ActualWidth<255?Visibility.Collapsed:Visibility.Visible;
+                };
+                var rowFrame=new Border
+                {
+                    Child=body,Padding=new(5,4,5,4),BorderThickness=new(1),Margin=new(0,0,0,7),
+                    BorderBrush=SettingsTheme.Line,Background=SettingsTheme.Card,CornerRadius=new(9),Tag=firstDisclosure
+                };
+                rowFrame.SetBinding(UIElement.VisibilityProperty,new Binding(nameof(Visibility)){Source=anchor,Mode=BindingMode.OneWay});
+                if(islandRow)
+                {
+                    rowFrame.MinHeight=57;
+                    rowFrame.Padding=new(6,4,8,4);
+                    rowFrame.Margin=new(0);
+                    rowFrame.Background=Brushes.Transparent;
+                    rowFrame.BorderBrush=SettingsTheme.LineSoft;
+                    rowFrame.BorderThickness=new(0,0,0,1);
+                    body.VerticalAlignment=VerticalAlignment.Center;
+                    MayFinderAppearance.Preserve(rowFrame);
+                }
+                preview.Tag=rowFrame;
+                if(desktopRail)rowFrame.PreviewMouseLeftButtonDown+=(_,_)=>
+                {
+                    if(rowFrame.Tag is Button select&&(!orderRow||!select.IsMouseOver))select.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                };
+                body.Children.Add(row);
+                body.Children.Add(preview);
+                parent.Children.Insert(index,rowFrame);
+            }
+        }
+    }
+}

@@ -1,0 +1,579 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Forms=System.Windows.Forms;
+
+namespace MayBi;
+
+public sealed partial class SettingsWindow : StableWindow
+{
+    private const double PreferredSettingsWidth=1230;
+    private readonly App app;
+    private readonly SettingsDraft settingsDraft;
+    private Settings Draft=>settingsDraft.Working;
+    private bool draftPending;
+    private readonly Button applyDraft=UI.CaptionButton("Apply changes",()=>{},true);
+    private readonly Button discardDraft=UI.CaptionButton("Discard changes",()=>{});
+    private readonly StackPanel page=new(){Margin=new(28,20,28,28)};
+    private readonly System.Windows.Shapes.Ellipse saveIndicator=new(){Width=6,Height=6,Margin=new(0,0,9,0),VerticalAlignment=VerticalAlignment.Center};
+    private readonly TextBlock status=UI.Caption("No unapplied changes",11,UI.Muted);
+    private readonly Border preview;
+    private readonly Border previewStage;
+    private readonly System.Collections.Generic.Dictionary<string,Button> navigationButtons=new();
+    private readonly Border sectionIndexHost=new(){Margin=new(28,12,28,8)};
+    private int navigationRevision,previewRevision;
+    private int? previewBuildKey;
+    private bool applyingSettings,previewDefaultPending;
+    private readonly Button retrySave=UI.CaptionButton("Retry save",()=>{});
+    private System.Text.Json.JsonElement savedSettings;
+    private Action? refreshSettingsLayout;
+    private readonly System.Collections.Generic.List<SettingsScene> settingExamples=new();
+    private string current="Home";
+    private readonly TextBlock categoryHeading=UI.Caption("",25),categoryDescription=UI.Caption("",13,UI.Muted),categoryEyebrow=UI.Text(Localization.Text(""),11);
+    private readonly TextBlock previewHelp=UI.Caption("",11,UI.Muted);
+
+    private AssistantProviderSettings? aiSettings;
+    internal void OpenCategory(string id)=>Navigate(id);
+    internal void OpenAiSettings(){Navigate("AI");ExpandSettingSection("AI companion");aiSettings?.OpenSetupOverview();}
+    internal void OpenAiHermesSettings(){Navigate("AI");ExpandSettingSection("AI companion");Dispatcher.BeginInvoke(()=>aiSettings?.OpenHermesSetup());}
+    internal void OpenAiVoiceSettings(){Navigate("AI");ExpandSettingSection("AI companion");Dispatcher.BeginInvoke(()=>aiSettings?.OpenVoiceSetup());}
+    private void AiSettings(){if(aiSettings==null){aiSettings=new(app);aiSettings.FeedbackChanged+=SetSaveFeedback;}page.Children.Add(Section("AI companion",aiSettings));}
+
+    private readonly TextBlock frameStatus=UI.Caption("",11,UI.Muted);
+    public SettingsWindow(App app)
+    {
+        this.app=app;settingsDraft=new(app.Settings);savedSettings=System.Text.Json.JsonSerializer.SerializeToElement(app.Settings);UI.LocalizedName(status,"Settings status");Accessibility.Live(status);Title=Localization.Text("MayBi · Settings");Width=PreferredSettingsWidth;Height=750;MinWidth=760;MinHeight=300;WindowStartupLocation=WindowStartupLocation.Manual;
+        Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.Void;Foreground=Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Bone;FontFamily=SettingsTheme.Body;FontSize=13;
+        Icon=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/island.ico"));
+        Resources[typeof(CheckBox)]=FindResource("SettingsSwitch");
+        InitializeSettingsBounds();InitializeMaterial();
+        var chromeResources=SettingsTheme.ChromeResources();
+        Resources.MergedDictionaries.Add(chromeResources);
+        var root=new Grid();root.RowDefinitions.Add(new(){Height=new GridLength(48)});root.RowDefinitions.Add(new());
+        var top=new Grid{Margin=new(18,4,148,4)};top.ColumnDefinitions.Add(new(){Width=GridLength.Auto});top.ColumnDefinitions.Add(new());
+        var brand=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+        var settingsMark=CreateHomeBrandMark(33,23);
+        settingsMark.Margin=new(0,0,9,0);
+        brand.Children.Add(settingsMark);
+        brand.Children.Add(UI.Text("MayBi",17));top.Children.Add(brand);
+        var searchHost=new Border{Margin=new(20,0,0,0),MaxWidth=420,HorizontalAlignment=HorizontalAlignment.Stretch};Grid.SetColumn(searchHost,1);top.Children.Add(searchHost);root.Children.Add(top);
+        var navigation=new StackPanel();BuildNavigation(navigation);
+        var bodyLayout=new Grid();bodyLayout.ColumnDefinitions.Add(new(){Width=new GridLength(226)});bodyLayout.ColumnDefinitions.Add(new());Grid.SetRow(bodyLayout,1);root.Children.Add(bodyLayout);
+        bodyLayout.Children.Add(SidebarNavigation(navigation));
+        var main=new Grid{Resources=SettingsTheme.ChromeResources()};Grid.SetColumn(main,1);bodyLayout.Children.Add(main);main.RowDefinitions.Add(new());main.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        var workspace=new Grid();Grid.SetRow(workspace,0);main.Children.Add(workspace);
+        workspace.RowDefinitions.Add(new(){Height=new GridLength(0)});workspace.RowDefinitions.Add(new());
+        workspace.ColumnDefinitions.Add(new());
+        workspace.ColumnDefinitions.Add(new(){Width=new GridLength(0)});
+        var form=new Grid{ClipToBounds=true};form.RowDefinitions.Add(new(){Height=GridLength.Auto});form.RowDefinitions.Add(new());Grid.SetRow(form,1);workspace.Children.Add(form);
+        InitializeSettingInspector(workspace);InitializeAppearanceRail(workspace);
+        var column=new StackPanel{HorizontalAlignment=HorizontalAlignment.Left};
+        var pageHeader=new StackPanel{Margin=new(0,0,0,20)};categoryEyebrow.FontFamily=SettingsTheme.Display;categoryEyebrow.FontWeight=FontWeights.Bold;categoryEyebrow.FontSize=11;categoryEyebrow.Foreground=SettingsTheme.Lime;categoryEyebrow.Margin=new(0,0,0,6);pageHeader.Children.Add(categoryEyebrow);
+        categoryHeading.FontFamily=SettingsTheme.Display;categoryHeading.FontWeight=FontWeights.Bold;categoryHeading.Foreground=SettingsTheme.Bone;pageHeader.Children.Add(categoryHeading);categoryDescription.Foreground=SettingsTheme.Quiet;categoryDescription.Margin=new(0,6,0,0);pageHeader.Children.Add(categoryDescription);column.Children.Add(pageHeader);
+        var scroll=UI.Scroll(column);scroll.Padding=new(0,0,8,20);form.Children.Add(scroll);Grid.SetRow(scroll,1);settingsScroll=scroll;InitializePinnedAmbientPreview(form,scroll);
+        InitializePreviewEditorRegistration();
+        InitializeSettingsSearch(main,workspace,searchHost);System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(searchHost,true);
+        preview=new Border{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top};
+        var previewColumn=new StackPanel{Margin=new(13,10,13,9)};previewFocus.Margin=new(0,2,0,0);previewFocus.Foreground=SettingsTheme.Bone;previewColumn.Children.Add(previewFocus);
+        var modes=new Grid{Margin=new(0,6,0,5)};for(int i=0;i<3;i++)modes.ColumnDefinitions.Add(new());int modeColumn=0;
+        foreach(string mode in new[]{"Closed","Hover","Panel"})
+        {
+            var button=UI.CaptionButton(mode,()=>{previewMode=mode;RefreshPreview();});button.FontSize=11;button.Padding=new(3,5,3,5);button.Margin=new(0,0,4,0);button.MinHeight=34;button.Tag=new CornerRadius(15);UI.Named(button,"Preview "+mode);
+            string caption=mode switch{"Closed"=>"Closed view","Hover"=>"Hover view",_=>"Open view"};
+            var label=new TextBlock{Text=Localization.Text(caption),TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center};
+            label.SetBinding(TextBlock.ForegroundProperty,new System.Windows.Data.Binding(nameof(Control.Foreground)){Source=button});
+            MayFinderAppearance.Preserve(label);MayFinderAppearance.Preserve(button);button.Content=label;
+            button.ToolTip=Localization.Text(mode);
+            Grid.SetColumn(button,modeColumn++);modes.Children.Add(button);previewModeButtons[mode]=button;
+        }
+        previewColumn.Children.Add(modes);
+        previewStage=new Border{Height=StageHeight,Background=Brushes.Transparent,ClipToBounds=true,Child=new System.Windows.Controls.Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,Child=preview,VerticalAlignment=VerticalAlignment.Top,Margin=new(16,15,16,11)}};
+        previewDimensions.Margin=new(0,0,0,6);previewColumn.Children.Add(previewDimensions);var examples=new ComboBox{ItemTemplate=Localization.OptionTemplate};previewExamples=examples;foreach(string item in new[]{"Music","Timer","Focus","Stopwatch","Calendar","Note","Shelf","Tools","System","Launch","Navigation","Volume feedback","Drop zone","Detached preview","Cover gestures","Smart clipboard","Control colors","Typography","Panel navigation","Visibility","Tasks","Startup","AI"})examples.Items.Add(item);examples.SelectedIndex=0;UI.LocalizedName(examples,"Preview content");examples.ToolTip=Localization.Text("Preview content");examples.SelectionChanged+=(_,_)=>{previewContent=examples.SelectedItem?.ToString()??"Music";RefreshPreview();};previewColumn.Children.Add(examples);
+        var stage=StageFrame(previewStage,previewColumn);
+        System.Windows.Automation.AutomationProperties.SetHelpText(stage,previewHelp.Text);
+        previewExpander=new Expander{Header=UI.Caption("Live preview",12,UI.Muted),Foreground=UI.Muted,Margin=new(0,0,0,13),Content=stage,IsExpanded=false};
+        previewExpander.Expanded+=(_,args)=>{if(ReferenceEquals(args.Source,previewExpander))RefreshPreview();};
+        var rail=new Border{Child=previewExpander,Margin=new(0,10,0,0)};
+        sectionIndexHost.Visibility=Visibility.Collapsed;column.Children.Add(sectionIndexHost);column.Children.Add(page);column.Children.Add(rail);
+        var saveRow=new Grid();saveRow.ColumnDefinitions.Add(new());saveRow.ColumnDefinitions.Add(new(){Width=GridLength.Auto});saveRow.RowDefinitions.Add(new(){Height=GridLength.Auto});saveRow.RowDefinitions.Add(new(){Height=GridLength.Auto});var saveActions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};Grid.SetColumn(saveActions,1);saveRow.Children.Add(saveActions);var saveStatus=new DockPanel{VerticalAlignment=VerticalAlignment.Center};saveRow.Children.Add(saveStatus);undoSettings.Visibility=Visibility.Collapsed;undoSettings.Click+=(_,_)=>UndoSettings();DockPanel.SetDock(undoSettings,Dock.Right);saveActions.Children.Add(undoSettings);retrySave.Visibility=Visibility.Collapsed;retrySave.HorizontalAlignment=HorizontalAlignment.Right;retrySave.Click+=(_,_)=>CommitSettings();DockPanel.SetDock(retrySave,Dock.Right);saveActions.Children.Add(retrySave);
+        saveIndicator.Fill=SettingsTheme.Lime;saveStatus.Children.Add(saveIndicator);status.VerticalAlignment=VerticalAlignment.Center;status.Foreground=SettingsTheme.Quiet;saveStatus.Children.Add(status);
+        var footer=new Border{Padding=new(40,10,26,12),BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(0,1,0,0),Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.Void,Child=saveRow};
+        if(showAllSwitch!=null){showAllSwitch.Content=UI.Caption("Show all settings",12);showAllSwitch.Margin=new(12,0,0,0);DockPanel.SetDock(showAllSwitch,Dock.Right);saveActions.Children.Add(showAllSwitch);}
+        applyDraft.Margin=new(8,0,0,0);discardDraft.Margin=new(8,0,0,0);
+        var applyCaption=UI.Caption("Apply changes",12,Accessibility.HighContrast?SystemColors.HighlightTextBrush:UI.Brush("#152419"));
+        MayFinderAppearance.Preserve(applyCaption);
+        applyDraft.Content=applyCaption;
+        void DraftButtonAppearance()
+        {
+            bool general=UsesIllustratedSettings(current);
+            if(general && !applyDraft.IsEnabled && !Accessibility.HighContrast)
+            {
+                applyDraft.Background=UI.Brush(MayFinderAppearance.Light?"#C9CECA":"#666D67");
+                applyCaption.Foreground=SettingsTheme.Bone;
+            }
+            else
+            {
+                applyDraft.SetResourceReference(Control.BackgroundProperty,"Accent");
+                applyCaption.Foreground=Accessibility.HighContrast?SystemColors.HighlightTextBrush:UI.Brush("#152419");
+            }
+            discardDraft.Content=Localization.Text(general?"Cancel":"Discard changes");
+            if(general)
+            {
+                discardDraft.Background=Brushes.Transparent;
+                discardDraft.BorderBrush=SettingsTheme.Line;
+                discardDraft.BorderThickness=new(1);
+            }
+            else
+            {
+                discardDraft.ClearValue(Control.BackgroundProperty);
+                discardDraft.ClearValue(Control.BorderBrushProperty);
+                discardDraft.ClearValue(Control.BorderThicknessProperty);
+            }
+        }
+        applyDraft.IsEnabledChanged+=(_,_)=>DraftButtonAppearance();
+        applyDraft.Click+=(_,_)=>CommitSettings();
+        discardDraft.Click+=(_,_)=>DiscardSettingsDraft();
+        saveActions.Children.Add(discardDraft);saveActions.Children.Add(applyDraft);
+        UpdateDraftActions();
+        status.TextWrapping=TextWrapping.NoWrap;status.TextTrimming=TextTrimming.CharacterEllipsis;
+        bool? compactSidebar=null;
+        void Responsive()
+        {
+            bool iconsOnly=ActualWidth<680;
+            double sidebarWidth=iconsOnly?64:UsesIslandCards(current)&&ActualWidth<1080?178:226;
+            if(bodyLayout.ColumnDefinitions[0].Width.Value!=sidebarWidth)
+                bodyLayout.ColumnDefinitions[0].Width=new GridLength(sidebarWidth);
+            if(compactSidebar!=iconsOnly)
+            {
+                compactSidebar=iconsOnly;
+                navigation.Margin=iconsOnly?new(7,10,7,12):new(12,10,12,12);
+                foreach(var group in navigation.Children.OfType<TextBlock>())
+                    group.Visibility=iconsOnly?Visibility.Collapsed:Visibility.Visible;
+                foreach(var (id,button) in navigationButtons)
+                {
+                    button.HorizontalContentAlignment=iconsOnly?HorizontalAlignment.Center:HorizontalAlignment.Left;
+                    button.Padding=iconsOnly?new(4,6,4,6):new(12,6,12,6);
+                    button.ToolTip=iconsOnly?CategoryTitle(id):Localization.Text(Category(id).Description);
+                    if(button.Content is Grid row)
+                    {
+                        foreach(var caption in row.Children.OfType<TextBlock>())
+                            caption.Visibility=iconsOnly?Visibility.Collapsed:Visibility.Visible;
+                        foreach(var glyph in row.Children.OfType<FrameworkElement>().Where(child=>Grid.GetColumn(child)==1))
+                            glyph.Margin=iconsOnly?new(0):new(0,0,11,0);
+                    }
+                }
+            }
+            bool narrow=workspace.ActualWidth<650,shortScreen=ActualHeight<600;
+            bool noPreview=UsesContextRail(current)||current!="Audio";
+            rail.Visibility=noPreview?Visibility.Collapsed:Visibility.Visible;
+            if(previewDefaultPending){previewExpander.IsExpanded=false;previewDefaultPending=false;}
+            previewStage.Height=shortScreen?90:140;StageCompact(stage,narrow);
+            examples.Visibility=narrow?Visibility.Collapsed:Visibility.Visible;
+            categoryEyebrow.Visibility=Visibility.Collapsed;categoryDescription.Visibility=shortScreen?Visibility.Collapsed:Visibility.Visible;
+            bool general=UsesIllustratedSettings(current);
+            Accessibility.SetFontSize(categoryHeading,shortScreen?21:general?32:25);
+            pageHeader.Margin=new(general?5:0,0,0,shortScreen?10:general?22:16);
+            pageHeader.Visibility=current=="Home"?Visibility.Collapsed:Visibility.Visible;
+            if(showAllSwitch!=null)showAllSwitch.Visibility=current=="Application"?Visibility.Collapsed:Visibility.Visible;
+            DraftButtonAppearance();
+            UpdateSettingInspectorLayout(workspace);
+            double formWidth=Math.Max(0,workspace.ActualWidth-InspectorWidth);
+            double side=formWidth<520?16:24,right=general||UsesIslandCards(current)?8:side;
+            column.Margin=new(side,shortScreen?10:general?28:18,right,20);
+            column.Width=Math.Max(180,Math.Min(1100,formWidth-side-right-22));page.Width=column.Width;page.Margin=new(0);
+            footer.Padding=new(side,shortScreen?4:9,side,shortScreen?4:9);
+            bool stackedFooter=workspace.ActualWidth<650||Accessibility.TextScale>1.1;
+            Grid.SetColumn(saveActions,stackedFooter?0:1);Grid.SetColumnSpan(saveActions,stackedFooter?2:1);Grid.SetRow(saveStatus,stackedFooter?1:0);Grid.SetColumnSpan(saveStatus,stackedFooter?2:1);saveStatus.Margin=new(0,stackedFooter?4:0,stackedFooter?0:12,0);
+            EnsureActiveTab();
+        }
+        refreshSettingsLayout=Responsive;
+        UI.LocalizedName(previewExpander,"Settings live preview");UI.LocalizedName(scroll,"Settings form viewport");UI.LocalizedName(rail,"Settings preview rail");
+        SizeChanged+=(_,_)=>Responsive();workspace.SizeChanged+=(_,_)=>Responsive();Loaded+=(_,_)=>Responsive();
+        page.HorizontalAlignment=HorizontalAlignment.Left;
+        Grid.SetRow(footer,1);main.Children.Add(footer);Content=SettingsFrame(root);InitializePreviewMotion(previewColumn);InitializeAmbientPreview();
+        app.SettingsChanged+=SettingsApplied;app.Updated+=UpdateFrameStatus;
+        bool closeApproved=false,closePrompt=false;
+        Closing+=async(_,e)=>
+        {
+            if(closeApproved)return;
+            if(closePrompt){e.Cancel=true;return;}
+            if(!app.DiagnosticMode&&draftPending&&settingsDraft.IsDirty&&
+                MessageBox.Show(this,Localization.Text("Discard unapplied settings changes?"),Title,MessageBoxButton.OKCancel,MessageBoxImage.Question)!=MessageBoxResult.OK)
+            {e.Cancel=true;return;}
+            if(aiSettings?.HasProviderDraft!=true)return;
+            e.Cancel=true;closePrompt=true;
+            try{if(await aiSettings.ConfirmProviderChanges()){closeApproved=true;_ =Dispatcher.BeginInvoke(()=>{if(IsLoaded)Close();});}}
+            finally{closePrompt=false;}
+        };
+        Closed+=(_,_)=>{aiSettings?.ClearSecrets();closePrecisePreview?.Invoke();app.SettingsChanged-=SettingsApplied;app.Updated-=UpdateFrameStatus;};InitializeHomeStatuses();Navigate("Home");RefreshPreview();
+    }
+    private void CommitSettings()
+    {
+        if(!draftPending)return;
+        try
+        {
+            applyingSettings=true;
+            if(!app.ApplySettingsDraft(settingsDraft)){SetSaveFeedback("Could not apply changes. Your draft is still available.",true);return;}
+            draftPending=false;
+            UpdateDraftActions();
+            string summary=CaptureSavedSettings();
+            Navigate(current);
+            SetSaveFeedback(summary);
+        }
+        catch(Exception ex){SetSaveFeedback("Could not save changes. Choose Retry save.",true);app.Store.Log(ex);}
+        finally{applyingSettings=false;}
+    }
+    private void DiscardSettingsDraft()
+    {
+        settingsDraft.ResetFrom(app.Settings);
+        draftPending=false;
+        UpdateDraftActions();
+        Navigate(current);
+        SetSaveFeedback("Draft discarded.");
+    }
+    private void UpdateDraftActions()
+    {
+        applyDraft.IsEnabled=draftPending;
+        discardDraft.IsEnabled=draftPending;
+    }
+    private void SetSaveFeedback(string text,bool error=false)
+    {
+        saveIndicator.Fill=Accessibility.HighContrast?SystemColors.WindowTextBrush:error?UI.Brush("#F0B8B2"):SettingsTheme.Lime;
+        retrySave.Visibility=error && current!="AI"?Visibility.Visible:Visibility.Collapsed;
+        status.Foreground=Accessibility.HighContrast?SystemColors.WindowTextBrush:error?UI.Brush(MayFinderAppearance.Light?"#9A2420":"#F0B8B2"):MayFinderAppearance.Ink;
+        Accessibility.Announce(status,Localization.Text(text));status.ToolTip=text;
+    }
+    private string CaptureSavedSettings()
+    {
+        // Undo, feedback and the next baseline describe the same committed snapshot.
+        var after=System.Text.Json.JsonSerializer.SerializeToElement(app.Settings);
+        CaptureSettingsUndo(savedSettings,after);
+        string summary=SettingsChangeFeedback.Describe(savedSettings,after);
+        savedSettings=after;
+        return summary;
+    }
+    private void Save()
+    {
+        CaptureDisplayDraftEdits();
+        RequestAppearancePreview();
+        RequestAmbiencePreview();
+        RequestGeometryPreview();
+        previewRevision++;
+        InvalidateExamples(System.Windows.Input.Keyboard.FocusedElement as DependencyObject??System.Windows.Input.Mouse.DirectlyOver as DependencyObject);
+        RefreshPreview();
+        RefreshSelectedSetting();
+        ShortcutDraftChanged?.Invoke();
+        if(UsesIllustratedSettings(current) && !settingsDraft.IsDirty)
+        {
+            draftPending=false;
+            UpdateDraftActions();
+            SetSaveFeedback("No unapplied changes");
+            return;
+        }
+        if(draftPending)return;
+        draftPending=true;
+        UpdateDraftActions();
+        saveIndicator.Fill=SettingsTheme.Quiet;
+        Accessibility.Announce(status,Localization.Text("Unapplied changes"));
+    }
+    private void SettingsApplied()
+    {
+        ApplyMaterial();
+        if(applyingSettings)return;
+        if(!draftPending)
+        {
+            settingsDraft.ResetFrom(app.Settings);
+            savedSettings=System.Text.Json.JsonSerializer.SerializeToElement(app.Settings);
+            Dispatcher.BeginInvoke(DispatcherPriority.Background,()=>
+            {
+                if(IsLoaded&&!draftPending)Navigate(current);
+            });
+        }
+        previewRevision++;InvalidateExamples(null);RefreshPreview();RefreshSelectedSetting();
+    }
+    private void InvalidateExamples(DependencyObject? source)
+    {
+        for(var node=source;node!=null;node=node is Visual?VisualTreeHelper.GetParent(node):LogicalTreeHelper.GetParent(node))
+            if(node is Border {Tag:string title}){var example=settingExamples.FirstOrDefault(e=>e.Section==title);if(example!=null){example.InvalidateVisual();return;}}
+        foreach(var example in settingExamples)example.InvalidateVisual();
+    }
+    private readonly Expander previewExpander;
+    private void RefreshPreview()
+    {
+        pinnedAmbientScene?.InvalidateVisual();
+        RefreshAmbientPreview();
+        if(previewExpander is not {IsExpanded:true,IsVisible:true}){SyncPreviewRendering();return;}
+        int key=HashCode.Combine(HashCode.Combine(current,previewMode,previewContent,previewRevision),app.Media.Title,app.Media.Artist,app.Media.Playing,app.Media.Artwork,app.Audio.Volume,app.Audio.Muted);
+        if(previewBuildKey!=key){previewBuildKey=key;RenderSettingsPreview();}SyncPreviewRendering();
+    }
+    private void Navigate(string name)
+    {
+        if(searchResultsHost!=null)searchResultsHost.Visibility=Visibility.Collapsed;
+        Accessibility.Announce(status,Localization.Text(draftPending?"Unapplied changes":name=="AI"?"Connection fields use Save provider. Voice and wake word changes use their Save buttons.":"No unapplied changes"));previewHelp.Text=Localization.Text("The preview uses your draft settings.");
+        bool same=name==current && page.Children.Count>0;previewDefaultPending|=!same;revealAllSettings=revealAllNext || DetailedCategories.Contains(name) || same && revealAllSettings;revealAllNext=false;double offset=settingsScroll.VerticalOffset;int revision=++navigationRevision;
+        // Only a same-category rebuild restores the old controls. On a category
+        // switch, walking the page about to be detached cannot affect the result.
+        var expanded=same?SettingTree(page).OfType<Expander>().Where(e=>e.IsExpanded).Select(SettingDisclosureKey).ToHashSet():null;
+        string focused=same && System.Windows.Input.Keyboard.FocusedElement is DependencyObject oldFocus?UI.Identity(oldFocus):"";
+        string? desktopPreview=same?desktopPreviewKey:null;
+        if(!same)illustratedPreviewId=null;
+        if(UsesDesktopPreviewRail(current))CloseSettingInspector();
+        desktopPreviewKey=null;
+        if(current=="Appearance")ClearAppearancePreview();
+        if(current=="Ambience")ClearAmbiencePreview();
+        if(UsesGeometryPage(current))ClearGeometryPreview();
+        illustratedPreview=null;
+        revealWidgetBuilderTarget=null;
+        previewRevision++;settingExamples.Clear();HidePinnedAmbientPreview();current=name;categoryHeading.Text=CategoryTitle(name);categoryEyebrow.Text=CategoryEyebrow(name);categoryDescription.Text=Localization.Text(Category(name).Description);previewFocus.Text=Localization.Text(CategoryTitle(name))+Localization.Text(" — ")+Localization.Text("Overview");previewContent="Music";previewMode="Closed";if(name=="Launch"){previewContent="Launch";previewMode="Panel";}if(name=="Content"){previewContent="Navigation";previewMode="Panel";}if(name=="Controls"){previewContent="Music";previewMode="Hover";}if(name=="System"){previewContent="System";previewMode="Panel";}if(name=="Audio"){previewContent="Music";previewMode="Panel";}if(name=="AI"){previewContent="AI";previewMode="Panel";}if(name=="Application"){previewContent="Startup";previewMode="Panel";}if(!same)settingsScroll.ScrollToTop();page.Children.Clear();
+        StyleNavigationSelection(name);
+        switch(SettingsRoot(name))
+        {
+            case "Home":SettingsHome();break;
+            case "Application":General();break;
+            case "Notifications":NotificationCards();break;
+            case "Weather":WeatherSettingsPage();break;
+            case "Appearance":AppearancePage();break;
+            case "Ambience":AmbiencePage();break;
+            case "Motion":MotionSettingsNative();break;
+            case "Layout":LayoutSettingsNative();break;
+            case "Content":ContentSettings();break;
+            case "ModeFeatures":ModeFeaturesSettings();break;
+            case "WidgetBuilder":WidgetBuilderSettings();break;
+            case "OrganizationTools":OrganizationFeaturesSettings();break;
+            case "MayFinder":MayFinderSettings();break;
+            case "MayDock":MayDockSettingsPage();break;
+            case "MayStage":MayStageSettingsPage();break;
+            case "CaptureTools":CaptureToolsSettings();break;
+            case "DesktopTools":DesktopToolsSettings();break;
+            case "SmartWarnings":SmartWarningsSettings();break;
+            case "ActivityCapsules":ActivityCapsulesSettings();break;
+            case "Performance":PerformanceCards();break;
+            case "Wallpapers":WallpapersSettings();break;
+            case "StartMenu":StartMenuSettings();break;
+            case "Launch":LaunchSettings();break;
+            case "Controls":Interactions();break;
+            case "Audio":AudioSettings();break;
+            case "System":SystemSettings();break;
+            case "AI":AiSettings();break;
+        }
+        if(!UsesIllustratedSettings(name))
+        {
+            FilterSettingsCategory(name);
+            if(PreferenceReset.Categories.TryGetValue(current,out var resetKeys) && resetKeys.Length>0)
+                page.Children.Add(UI.CaptionButton("Reset this category",()=>ResetPreferences(current)));
+            ApplyEssentialsFilter();
+            OrganizeSettings(!same);
+        }
+        else
+        {
+            sectionIndexHost.Child=null;
+            sectionIndexHost.Visibility=Visibility.Collapsed;
+            AttachPrecisePreviews([]);
+        }
+        RefreshNavigationMode();
+        if(same)
+        {
+            restoringAppearanceDisclosures=UsesContextRail(name);
+            try{foreach(var group in SettingTree(page).OfType<Expander>())group.IsExpanded=expanded!.Contains(SettingDisclosureKey(group));}
+            finally{restoringAppearanceDisclosures=false;}
+            page.UpdateLayout();
+            settingsScroll.ScrollToVerticalOffset(offset);
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded,()=>
+            {
+                if(revision!=navigationRevision)return;
+                if(focused.Length>0)SettingTree(page).OfType<Control>().FirstOrDefault(c=>UI.Identity(c)==focused)?.Focus();
+                settingsScroll.ScrollToVerticalOffset(offset);
+            });
+        }
+        refreshSettingsLayout?.Invoke();
+        if(UsesDesktopPreviewRail(name)&&name!="WidgetBuilder")
+        {
+            if(desktopPreview!=null&&desktopPreviewRows.TryGetValue(desktopPreview,out var restorePreview))restorePreview();
+            else PreviewOpenDesktopSection();
+        }
+        MayFinderAppearance.Apply(page);
+        ApplySettingsReadingMaterials();
+        RefreshPreview();
+    }
+    private Border Section(string title,params UIElement[] children)
+    {
+        var content=new StackPanel();var label=UI.Caption(FriendlySection(title),15);label.FontFamily=SettingsTheme.Display;label.FontWeight=FontWeights.Bold;label.Foreground=SettingsTheme.Bone;label.Margin=new(0,0,0,12);content.Children.Add(label);
+        // The dedicated preview rail already shows visual changes; avoid duplicate preview drawers.
+        var details=new StackPanel();
+        foreach(var child in children)
+        {
+            if(child is Button action){action.HorizontalAlignment=HorizontalAlignment.Left;action.Margin=new(0,8,0,0);}
+            if(child is FrameworkElement element && element.Parent is Panel old)old.Children.Remove(child);else if(child is FrameworkElement owned && owned.Parent is Expander expander)expander.Content=null;
+            if(child is TextBlock paragraph && paragraph.Text.Length>220 && title!="Clipboard history")details.Children.Add(child);else content.Children.Add(child);
+        }
+        if(details.Children.Count>0)content.Children.Add(new Expander{Header=Localization.Text("More details")+Localization.Text(" · ")+Localization.Text(FriendlySection(title)),Content=details,Foreground=UI.Muted,IsExpanded=false,FontSize=11,Margin=new(0,10,0,0)});
+        return new Border{Tag=title,Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.Card,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1),CornerRadius=new(14),Padding=new(16,14,16,12),Margin=new(0,0,0,14),Child=content};
+    }
+    private static Expander Advanced(string title,UIElement content)
+    {
+        if(content is FrameworkElement element && element.Parent is Expander previous)previous.Content=null;
+        return new(){Header=Localization.Text("Advanced")+" · "+Localization.Text(title),Content=content,Foreground=Brushes.White,Margin=new(0,8,0,0)};
+    }
+    private void AddSlider(StackPanel target,string label,double value,double min,double max,Action<double> change,string unit="",double step=1)
+    {
+        var row=new Grid{Margin=new(0,5,0,5)};row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});row.ColumnDefinitions.Add(new(){Width=new GridLength(64)});row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});row.RowDefinitions.Add(new(){Height=GridLength.Auto});row.RowDefinitions.Add(new(){Height=GridLength.Auto});var labelBlock=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new(0,1,12,1)};labelBlock.Children.Add(UI.Caption(label,12));string help=SettingDescription(label);if(help.Length>0){var hint=UI.Caption(help,11,UI.Muted);hint.Margin=new(0,3,0,0);labelBlock.Children.Add(hint);}row.Children.Add(labelBlock);var number=UI.Input(label+Localization.Text(" value"),value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture));number.Padding=new(6,4,6,4);number.Margin=new(0);number.HorizontalContentAlignment=HorizontalAlignment.Right;number.ToolTip=Localization.Format("{0:0.##} to {1:0.##} {2}", min, max, unit);Grid.SetColumn(number,2);row.Children.Add(number);var suffix=UI.Caption(unit.Trim(),10,UI.Muted);suffix.Margin=new(7,0,0,0);suffix.MinWidth=unit.Trim().Length>0?22:0;Grid.SetColumn(suffix,3);row.Children.Add(suffix);target.Children.Add(row);
+        var slider=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=step,IsSnapToTickEnabled=true,VerticalAlignment=VerticalAlignment.Center};row.Children.Add(slider);
+        bool? inline=null;
+        double minimumInlineWidth=UsesDesktopPreviewRail(current)?446*Accessibility.TextScale:380;
+        void Arrange(){bool fits=row.ActualWidth<=0 || row.ActualWidth>=minimumInlineWidth;if(inline==fits)return;inline=fits;Grid.SetRow(slider,fits?0:1);Grid.SetColumn(slider,fits?1:0);Grid.SetColumnSpan(slider,fits?1:4);slider.Width=fits?190:double.NaN;slider.Margin=fits?new Thickness(0,0,12,0):new Thickness(0,8,0,4);}
+        Arrange();row.SizeChanged+=(_,_)=>Arrange();UI.LocalizedName(slider,label);slider.ValueChanged+=(_,_)=>{if(!number.IsKeyboardFocusWithin)number.Text=slider.Value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);change(slider.Value);ConfigurePreviewForSetting(label);if(label is "Panel width" or "Maximum panel height" or "Content inset" or "Content size" or "Section spacing")previewMode="Panel";else if(label.StartsWith("Preview"))previewMode="Hover";else if(label.StartsWith("Closed") || label=="Corner radius")previewMode="Closed";Save();};
+        WireSettingPreview(slider,label);WireSettingPreview(number,label);
+        void Commit(){if(double.TryParse(number.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out double n) && double.IsFinite(n)){slider.Value=Math.Clamp(Math.Round(n/step)*step,min,max);number.Text=slider.Value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);}else{number.Text=slider.Value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);Accessibility.Announce(status,Localization.Format("Enter a number from {0} to {1} {2}.",min.ToString("0.##"),max.ToString("0.##"),unit));}}
+        number.LostKeyboardFocus+=(_,_)=>Commit();number.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){Commit();e.Handled=true;}};
+    }
+    private CheckBox Check(string name,bool value,Action<bool> change)
+    {
+        // The switch itself shows On/Off; the label stays a plain name so rows scan quickly.
+        var label=new StackPanel{Margin=new(0,7,0,7)};var stateLabel=UI.Text(Localization.Text(name),12,MayFinderAppearance.Ink);label.Children.Add(stateLabel);
+        string help=SettingDescription(name);if(help.Length>0){var description=UI.Caption(help,11,UI.Muted);description.Margin=new(0,4,0,0);label.Children.Add(description);}
+        var check=new CheckBox{Content=label,IsChecked=value,Foreground=MayFinderAppearance.Ink};UI.LocalizedName(check,name);check.ToolTip=help.Length>0?Localization.Text(help):null;
+        WireSettingPreview(check,name);
+        void ApplyValue(object sender,RoutedEventArgs args)
+        {
+            change(check.IsChecked==true);
+            ConfigurePreviewForSetting(name);
+            Save();
+        }
+        check.Checked+=ApplyValue;
+        check.Unchecked+=ApplyValue;
+        return check;
+    }
+    private void Appearance()
+    {
+        var s=Draft;
+        ThemeControls();PetAppearanceSettings();
+        void Preset(string name){s.Preset=name;s.Top=name=="Mac"?0:Math.Max(8,s.Top);Save();Navigate(current);}
+        page.Children.Add(Section("Shape",ShapeChoices(Preset)));
+        MaterialControls();var colors=new StackPanel();IslandColorControls(colors);ColorControl(colors,"Accent color",s.Accent,v=>s.Accent=v,new[]{"#FFFFFF","#E3D2AF","#A8C6F2","#B7D6BC"});AddSlider(colors,"Opacity",s.Opacity*100,65,100,v=>s.Opacity=v/100,"%",1);page.Children.Add(Section("Color & material",colors,Check("Black glass",s.GlassStyle,v=>s.GlassStyle=v),Check("Color from album artwork",s.AlbumAccent,v=>s.AlbumAccent=v),LazyToolSettings("tools-contrast")));
+        ControlColorSettings();
+        var material=new StackPanel();AddSlider(material,"Glass intensity",s.GlassStrength*100,0,100,v=>s.GlassStrength=v/100,"%");page.Children.Add(Section("Surface",material));
+        page.Children.Add(Section("Text and navigation",UI.Caption("Dots keep your panels easy to reach. Hover over a dot to see its name.",11,UI.Muted)));
+        page.Children.Add(Section("Typography",Check("Bold media titles",s.BoldMediaTitle,v=>s.BoldMediaTitle=v),Check("Bold panel and tool headings",s.BoldHeadings,v=>s.BoldHeadings=v),UI.Caption("Use stronger titles without changing body text, timestamps or counters. Each option is independent; the adjacent preview shows both weights.",11,UI.Muted)));
+        var motion=new StackPanel();AddSlider(motion,"Animation duration",s.AnimationMs,0,600,v=>s.AnimationMs=v," ms",10);
+        motion.Children.Add(PremiumChoice("Interaction feedback",s.InteractionMotion,new[]{"Off","Subtle","Expressive"},v=>s.InteractionMotion=v));
+        motion.Children.Add(Check("Live activity · audio, progress & focus breathing",s.LiveActivity,v=>s.LiveActivity=v));
+        motion.Children.Add(Check("Reduce motion",s.ReduceMotion,v=>s.ReduceMotion=v));page.Children.Add(Section("Motion",motion));
+        // Keep saved profile IDs compatible while showing English labels.
+        var profiles=new[]{("Auto (recommended)","Auto"),("Save power","Hemat"),("Smoother motion","Maksimal")};
+        var performance=new ComboBox{ItemTemplate=Localization.OptionTemplate};foreach(var profile in profiles)performance.Items.Add(profile.Item1);performance.SelectedIndex=Math.Max(0,Array.FindIndex(profiles,p=>p.Item2==s.Performance));UI.LocalizedName(performance,"Performance profile");performance.SelectionChanged+=(_,_)=>{if(performance.SelectedIndex>=0){s.Performance=profiles[performance.SelectedIndex].Item2;Save();}};
+        performance.ToolTip=Localization.Text("Auto follows your display. Save power reduces update frequency; Smoother motion allows more frequent frames.");
+        UpdateFrameStatus();
+        var statistics=Advanced("Render statistics",frameStatus);
+        statistics.ToolTip=Localization.Text("Animations follow the Windows compositor. Actual FPS depends on your display and GPU load.");
+        page.Children.Add(Section("Animation performance",performance,statistics));
+    }
+    private void UpdateFrameStatus(){if(!IsVisible || WindowState==WindowState.Minimized)return;if(frameStatus.IsVisible)Motion.Text(frameStatus,Localization.Text(FrameTelemetry.Status));if((app.CurrentUpdate&RuntimeChange.Settings)!=0)Motion.Text(brightnessState,Localization.Text(app.BrightnessStatus));if((app.CurrentUpdate&(RuntimeChange.Media|RuntimeChange.Audio))!=0)RefreshLivePreviewData();if(IsVisible && WindowState!=WindowState.Minimized && (app.CurrentUpdate&(RuntimeChange.Clock|RuntimeChange.Audio|RuntimeChange.System|RuntimeChange.Countdown))!=0)foreach(var frame in previewFrames)frame(previewClock.Elapsed.TotalSeconds);SyncPreviewRendering();}
+    private void Interactions()
+    {
+        var s=Draft;
+        FloatingVisibilitySettings();
+        HoverControls();InteractionFeatureControls();
+        ComboBox Choice(string label,string[] labels,string[] values,string currentValue,Action<string> changed)
+        {var box=new ComboBox{ItemTemplate=Localization.OptionTemplate};foreach(var item in labels)box.Items.Add(item);box.SelectedIndex=Math.Max(0,Array.IndexOf(values,currentValue));UI.Named(box,label);box.SelectionChanged+=(_,_)=>{if(box.SelectedIndex>=0){changed(values[box.SelectedIndex]);Save();}};return box;}
+        page.Children.Add(Section("Automatic activity",Check("Preview new tracks & sessions ending soon",s.SmartActivities,v=>s.SmartActivities=v),Check("Automatic browser media previews",s.BrowserMediaPreviews,v=>s.BrowserMediaPreviews=v),UI.Caption("Turn off to suppress automatic browser previews, including YouTube hover playback. Unknown Windows media identities are also suppressed. Manual island hover and playback controls still work.",11,UI.Muted),UI.Caption("Brief previews appear without taking focus or replacing an open panel.",12,UI.Muted)));
+        var wheelStep=new StackPanel();AddSlider(wheelStep,"Volume step",s.VolumeStep,1,10,v=>s.VolumeStep=(int)v,"%");
+        page.Children.Add(Section("Notch gestures",UI.Caption("Mouse wheel",12,UI.Muted),Choice("Wheel action",new[]{"Volume","Switch tabs","Off"},new[]{"volume","pages","none"},s.WheelAction,v=>s.WheelAction=v),UI.Caption("Middle click",12,UI.Muted),Choice("Middle-click action",new[]{"Play / pause","Mute microphone","Off"},new[]{"toggle","microphone","none"},s.MiddleAction,v=>s.MiddleAction=v),wheelStep));
+        var modifier=Choice("Hotkey modifiers",new[]{"Ctrl+Alt","Ctrl+Shift","Alt+Shift"},new[]{"Ctrl+Alt","Ctrl+Shift","Alt+Shift"},s.HotkeyModifiers,v=>s.HotkeyModifiers=v);var keys=Enumerable.Range('A',26).Select(c=>((char)c).ToString()).ToArray();
+        UpdateFrameStatus();page.Children.Add(Section("Global hotkey",Check("Enable open / close hotkey",s.HotkeyEnabled,v=>s.HotkeyEnabled=v),modifier,Choice("Hotkey key",keys,keys,s.HotkeyKey,v=>s.HotkeyKey=v),ShortcutPreview("Panel"),UI.Caption("Default: Ctrl+Alt+I. Use Ctrl+K for commands, Ctrl+Tab to switch tabs, and Esc to go back or close. Choose another hotkey if an app already uses it.",12,UI.Muted)));
+        VisibilityControls();
+
+    }
+    private void ContentSettings()
+    {
+        var s=Draft;FeatureResourceSettings();var widgets=new StackPanel();
+        widgets.Children.Add(UI.Caption("Drag the grip to arrange your widgets. Switch any widget on or off.",11,UI.Muted));
+        widgets.Children.Add(WidgetOrder(s.Widgets,"widgets",RefreshFeatureUsage));
+        page.Children.Add(Section("Enabled widgets & order",widgets));
+        page.Children.Add(Section("Quick access tiles",UI.Caption("Choose the tiles on Quick access. Drag the grip or press Alt+↑ / Alt+↓ to reorder. Turn every tile off to leave this page empty.",11,UI.Muted),LazyToolSettings("tools-context"),WidgetOrder(s.QuickAccessTiles,"quick-access")));
+        page.Children.Add(Section("Function icons",FunctionIconEditor()));
+        page.Children.Add(UI.Caption("Each tool has its own panel above. Enable and reorder Notes, Tasks, Shelf, Clipboard, Calendar, Keep awake and Clean links alongside your other widgets. Saved content is preserved.",11,UI.Muted));
+        var focus=new StackPanel();AddSlider(focus,"Focus duration",s.FocusMinutes,1,240,v=>s.FocusMinutes=(int)v," min");AddSlider(focus,"Break duration",s.BreakMinutes,1,120,v=>s.BreakMinutes=(int)v," min");
+        focus.Children.Add(UI.Caption("New durations apply to the next session.",11,UI.Muted));page.Children.Add(Section("Focus sessions",focus));
+        var stopwatchPreview=UI.CaptionButton("Preview stopwatch",()=>
+        {
+            if(desktopPreviewRows.TryGetValue("Preview stopwatch",out var show))show();
+        });
+        page.Children.Add(Section("Stopwatch",stopwatchPreview,new StopwatchView(app),UI.Caption("The stopwatch counts time during sleep and keeps its session after restart. Enable its widget to open it from the island.",11,UI.Muted)));
+        HoverPageSettings();
+        var temporaryExample=UI.Text("",11,SettingsTheme.Quiet);
+        void TemporaryExample()=>temporaryExample.Text=Localization.Format("{0}:00 of temporary copies → removed from MayBi",ProductivityService.TemporaryMinutes(s.ClipboardTemporaryMinutes))
+            +(s.ClipboardTemporaryClearOnLock?"\n"+Localization.Text("Locking Windows ends the countdown immediately."):"");
+        var temporaryDuration=new ComboBox{ItemsSource=new[]{5,10,30}.Select(n=>Localization.Format("{0} min",n)).ToArray(),
+            SelectedIndex=Array.IndexOf(new[]{5,10,30},ProductivityService.TemporaryMinutes(s.ClipboardTemporaryMinutes))};
+        UI.LocalizedName(temporaryDuration,"Temporary clipboard duration");
+        temporaryDuration.SelectionChanged+=(_,_)=>{if(temporaryDuration.SelectedIndex<0)return;s.ClipboardTemporaryMinutes=new[]{5,10,30}[temporaryDuration.SelectedIndex];TemporaryExample();Save();};
+        TemporaryExample();
+        var temporaryCard=new Border{Child=temporaryExample,Padding=new(10),CornerRadius=new(9),Background=SettingsTheme.Void,BorderBrush=SettingsTheme.Line,BorderThickness=new(1)};
+        page.Children.Add(Section("Clipboard history",Check("Save text & image history locally",s.ClipboardHistory,v=>s.ClipboardHistory=v),UI.Caption("Capture starts when enabled. Turning it off clears saved history and images. Pause and pin items in Tools → Clipboard.",12,UI.Muted),
+            temporaryDuration,Check("End temporary clipboard on Windows lock",s.ClipboardTemporaryClearOnLock,v=>{s.ClipboardTemporaryClearOnLock=v;TemporaryExample();}),temporaryCard,
+            UI.Caption("Start temporary mode from Clipboard. Protected clipboard formats are skipped. When it ends, Windows clipboard is cleared only if it still holds the last temporary copy.",11,UI.Muted)));
+    }
+    private void Move<T>(System.Collections.Generic.List<T> list,int index,int delta)
+    {int to=index+delta;if(to<0 || to>=list.Count)return;(list[index],list[to])=(list[to],list[index]);Save();Navigate(current);}
+    private void LaunchSettings()
+    {
+        var s=Draft;
+        page.Children.Add(Section("Launch display",StyleChoice("Launch appearance",s.LaunchStyle,v=>s.LaunchStyle=v)));
+        var shortcuts=new StackPanel();shortcuts.Children.Add(UI.CaptionButton("Add installed app",()=>new AppPicker(this,shortcut=>
+        {
+            if(s.Shortcuts.Count>=40){Accessibility.Announce(status,Localization.Text("You can add up to 40 shortcuts."));return;}
+            s.Shortcuts.Add(shortcut);Save();Navigate(current);
+        }).ShowDialog()));
+        for(int i=0;i<s.Shortcuts.Count;i++)
+        {
+            var index=i;var shortcut=s.Shortcuts[i];
+            var row=new DockPanel{Margin=new(0,0,0,8)};
+            var up=UI.CaptionButton("↑",()=>Move(s.Shortcuts,index,-1));UI.LocalizedName(up,"Move up");var down=UI.CaptionButton("↓",()=>Move(s.Shortcuts,index,1));UI.LocalizedName(down,"Move down");var buttons=UI.Row(up,down,UI.CaptionButton("Remove",()=> {s.Shortcuts.RemoveAt(index);Save();Navigate(current);}));
+            ((Button)buttons.Children[0]).IsEnabled=i>0;((Button)buttons.Children[1]).IsEnabled=i<s.Shortcuts.Count-1;
+            DockPanel.SetDock(buttons,Dock.Right);row.Children.Add(buttons);
+            var detail=new StackPanel();detail.Children.Add(UI.Text(shortcut.Name));var target=UI.Text(shortcut.Target,10,UI.Muted);target.TextWrapping=TextWrapping.NoWrap;target.TextTrimming=TextTrimming.CharacterEllipsis;detail.Children.Add(target);row.Children.Add(detail);shortcuts.Children.Add(row);
+        }
+        var name=UI.Input("Shortcut name","","e.g. Browser");var targetInput=UI.Input("Shortcut destination","","Application path, folder, or https:// URL");
+        shortcuts.Children.Add(UI.Caption("Shortcut name",12,UI.Muted));shortcuts.Children.Add(name);shortcuts.Children.Add(UI.Caption("Application, folder, or URL",12,UI.Muted));shortcuts.Children.Add(targetInput);
+        shortcuts.Children.Add(new WrapPanel{Children={UI.CaptionButton("Choose file",()=> {var dialog=new Microsoft.Win32.OpenFileDialog{Filter="Applications & files|*.*"};if(dialog.ShowDialog(this)==true){targetInput.Text=dialog.FileName;if(string.IsNullOrWhiteSpace(name.Text))name.Text=System.IO.Path.GetFileNameWithoutExtension(dialog.FileName);}}),UI.CaptionButton("Choose folder",()=> {var dialog=new Microsoft.Win32.OpenFolderDialog();if(dialog.ShowDialog(this)==true){targetInput.Text=dialog.FolderName;if(string.IsNullOrWhiteSpace(name.Text))name.Text=System.IO.Path.GetFileName(dialog.FolderName);}})}});
+        shortcuts.Children.Add(UI.CaptionButton("Add shortcut",()=>
+        {
+            if(string.IsNullOrWhiteSpace(name.Text) || string.IsNullOrWhiteSpace(targetInput.Text)){Accessibility.Announce(status,Localization.Text("Enter a name and destination first."));return;}
+            if(s.Shortcuts.Count>=40){Accessibility.Announce(status,Localization.Text("You can add up to 40 shortcuts."));return;}
+            s.Shortcuts.Add(new(){Name=name.Text.Trim(),Target=targetInput.Text.Trim()});Save();Navigate(current);
+        },true));page.Children.Add(Section("Shortcuts",shortcuts));
+    }
+    private void MediaAppearanceSettings()
+    {
+        var s=Draft;
+        var mediaIcon=new ComboBox(){ItemTemplate=Localization.OptionTemplate};mediaIcon.Items.Add("Waveform");mediaIcon.Items.Add("Album artwork");mediaIcon.Items.Add("None");mediaIcon.SelectedIndex=s.ClosedMediaIcon=="None"?2:s.ClosedMediaIcon=="Artwork"?1:0;UI.LocalizedName(mediaIcon,"Closed media icon");mediaIcon.SelectionChanged+=(_,_)=>{s.ClosedMediaIcon=mediaIcon.SelectedIndex==2?"None":mediaIcon.SelectedIndex==1?"Artwork":"Waveform";previewMode="Closed";previewContent="Music";Save();};
+
+        var choices=new System.Windows.Controls.Primitives.UniformGrid{Columns=2,Margin=new(0,8,0,8)};
+        string[] ids={"Waveform","Lyrics","Title","None"};string[] labels={"Waveform","Live lyrics","Song title","None"};
+        string[] hints={"Follow the music","One line, in sync","Keep it simple","Show idle or your timer"};
+        var buttons=new System.Collections.Generic.List<Button>();
+        void RefreshChoices(){for(int i=0;i<buttons.Count;i++){bool selected=s.ClosedMediaContent==ids[i];buttons[i].Background=UI.Brush(selected?s.SelectionFill:s.ControlFill);if(buttons[i].Content is StackPanel body && body.Children[0] is TextBlock title)title.Text=Localization.Text(labels[i])+(selected?" · "+Localization.Text("Selected"):"");}}
+        for(int i=0;i<ids.Length;i++)
+        {
+            int index=i;var content=new StackPanel();content.Children.Add(UI.Caption(labels[i],14));var hint=UI.Caption(hints[i],12,UI.Muted);hint.Margin=new(0,5,0,0);content.Children.Add(hint);
+            var button=UI.CaptionButton(labels[i],()=>{s.ClosedMediaContent=ids[index];RefreshChoices();previewMode="Closed";previewContent="Music";Save();});button.Content=content;button.HorizontalContentAlignment=HorizontalAlignment.Left;button.Padding=new(14);button.Margin=new(0,0,8,8);button.MinHeight=76;choices.Children.Add(button);buttons.Add(button);
+        }
+        RefreshChoices();UI.LocalizedName(choices,"Closed media content");
+        page.Children.Add(Section("Closed media display",choices,UI.Caption("Live lyrics switches to a waveform when lyrics are unavailable or during marked instrumental breaks. Track details are sent to LRCLIB while visible. None shows idle or your timer without stopping music.",12,UI.Muted),UI.Caption("Media icon",12,UI.Muted),mediaIcon));
+    }
+    private void DisplaySettings()
+    {
+        var s=Draft;
+        var mode=new ComboBox{ItemsSource=new[]{"Primary","Selected","Follow cursor"},SelectedIndex=s.DisplayMode=="Follow"?2:s.DisplayMode=="Selected"?1:0,ItemTemplate=Localization.OptionTemplate};UI.LocalizedName(mode,"Display mode");
+        mode.SelectionChanged+=(_,_)=>{s.DisplayMode=mode.SelectedIndex==2?"Follow":mode.SelectedIndex==1?"Selected":"Primary";Save();};
+        var monitors=new ComboBox{ItemTemplate=Localization.OptionTemplate};var screens=Forms.Screen.AllScreens;
+        monitors.Items.Add("Primary display (automatic)");foreach(var screen in screens) monitors.Items.Add(screen.DeviceName+" · "+screen.Bounds.Width+" × "+screen.Bounds.Height);
+        monitors.SelectedIndex=Array.FindIndex(screens,m=>m.DeviceName==s.Monitor)+1;UI.LocalizedName(monitors,"Island display");
+        monitors.SelectionChanged+=(_,_)=> {s.Monitor=monitors.SelectedIndex>0?screens[monitors.SelectedIndex-1].DeviceName:"";s.DisplayMode=monitors.SelectedIndex>0?"Selected":"Primary";mode.SelectedIndex=s.DisplayMode=="Selected"?1:0;Save();};
+        var follow=new StackPanel();follow.Children.Add(Check("Slide smoothly between monitors",s.FollowMonitorAnimation,v=>s.FollowMonitorAnimation=v));AddSlider(follow,"Monitor slide duration",s.FollowMonitorDuration,180,700,v=>s.FollowMonitorDuration=v,"ms",10);
+        page.Children.Add(Section("Display",mode,monitors,follow,UI.Text(s.Monitor.Length>0 && !screens.Any(screen=>screen.DeviceName==s.Monitor)?Localization.Text("Saved display unavailable: ")+s.Monitor+Localization.Text(" · using Primary fallback"):Localization.Text("Selected display is saved; cursor moves never rewrite this preference."),11,UI.Muted),UI.Caption("Primary uses the main display. Selected uses the display below, falling back to Primary if disconnected. Follow cursor slides after 250 ms on another display; it waits during interaction and manual hide. Detached previews stay where placed. Example: move to a second display, pause, then continue working.",11,UI.Muted)));
+    }
+}

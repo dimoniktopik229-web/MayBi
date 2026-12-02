@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/MayBi/MayBi.csproj" />
+  <Project Path="src/MayBi.WallpaperWeb/MayBi.WallpaperWeb.csproj" />
+</Solution>

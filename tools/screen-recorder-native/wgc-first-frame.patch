@@ -1,0 +1,15 @@
+diff --git a/ScreenRecorderLibNative/WindowsGraphicsCapture.cpp b/ScreenRecorderLibNative/WindowsGraphicsCapture.cpp
+index d80deec..8c24288 100644
+--- a/ScreenRecorderLibNative/WindowsGraphicsCapture.cpp
++++ b/ScreenRecorderLibNative/WindowsGraphicsCapture.cpp
+@@ -543,6 +543,10 @@ HRESULT WindowsGraphicsCapture::GetNextFrame(_In_ DWORD timeoutMillis, _Inout_ G
+ 				{
+ 					m_HaveDeliveredFirstFrame = true;
+ 					frame.Close();
++					// MayBi: this frame was consumed even though its initial size
++					// was rejected. Otherwise a static window polls an empty pool
++					// forever and never reaches timeout/session recovery.
++					QueryPerformanceCounter(&pData->Timestamp);
+ 					return GetNextFrame(timeoutMillis, pData);
+ 				}
+ 			}

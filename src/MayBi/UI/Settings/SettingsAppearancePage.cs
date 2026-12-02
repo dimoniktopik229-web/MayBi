@@ -1,0 +1,517 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using ShapePath=System.Windows.Shapes.Path;
+
+namespace MayBi;
+
+public sealed partial class SettingsWindow
+{
+    private static readonly string[] AppearanceNavStyles = ["Dots","Bars","Icons","IconsLabels"];
+    private static readonly string[] AppearanceNavLabels = ["Dots","Dashes","Icons only","Icons + labels"];
+    private static readonly string[] GlassPalettes = ["Neutral","Original","Warm","Custom"];
+    private static readonly string[] GlassPaletteLabels = ["Neutral glass","Original cool glass","Warm glass","Custom glass tint"];
+    private static readonly string[] TimerLookIds = ["Auto","Liquid","Spring","Quiet"];
+    private static readonly string[] TimerLookLabels = ["Auto","Liquid glass","Soft spring","Quiet appearance"];
+    private static readonly Dictionary<string,BitmapImage> AppearanceArt = new(StringComparer.Ordinal);
+    private sealed record AppearanceOption(string Id,string Title,string Help,string Icon,bool Detailed=false);
+    private sealed record AppearanceGroup(string Section,string Title,string Help,string Art,AppearanceOption[] Options);
+    private sealed record AppearanceEditor(FrameworkElement View,Func<string>? Value=null);
+    private sealed record AppearanceSavedPack(string Caption, AppearancePack Pack, bool Custom);
+    private static readonly AppearanceGroup[] AppearanceGroups =
+    [
+        new("Theme","MayBi theme","Theme, glass opacity and tint.","theme",
+        [
+            new("style","Theme","Liquid glass, solid themes or the Windows app mode.","sun"),
+            new("glassOpacity","Glass opacity","Adjust the glass surface independently of text and icons.","layers"),
+            new("palette","Glass color palette","Choose a tint for MayBi glass surfaces.","palette"),
+            new("tint","Custom glass tint","Picking a color switches to the custom palette.","droplet"),
+            new("tintStrength","Glass tint intensity","How strongly the custom color tints the glass.","sliders")
+        ]),
+        new("Shape","Island shape","An edge notch or a floating capsule.","shape",
+        [
+            new("shape","Island shape","The notch meets the top edge. The capsule sits away from the edge.","island")
+        ]),
+        new("Color & material","Island colors","Surface colors, accent and readability.","colors",
+        [
+            new("same","Use same color for both states","Turn off to customize the closed island separately.","link"),
+            new("islandColor","Island color","Choose the shared or expanded surface color.","paint"),
+            new("collapsedColor","Collapsed island color","Choose the separate closed surface color.","minus"),
+            new("collapsedOpacity","Collapsed island opacity","Changes the closed surface while keeping text readable.","eye"),
+            new("useTheme","Use MayBi theme material","Restore the automatic island material.","reset"),
+            new("accent","Accent color","Color of progress and selected details.","sparkles"),
+            new("opacity","Opacity","Overall opacity of the island.","brightness"),
+            new("blackGlass","Black glass","Adjust the dark glass treatment on the island.","moon"),
+            new("album","Color from album artwork","Use the cover to color the music surface.","image"),
+            new("contrast","Contrast","Improve readability over light or dark backgrounds.","contrast",true),
+            new("manualOpacity","Minimum material opacity","Set the minimum opacity used by Manual contrast.","align-bottom",true)
+        ]),
+        new("Surface","Island glass","Strength of the island glass reflections.","glass",
+        [
+            new("glassStrength","Glass intensity","See how the treatment changes the edge and highlights.","diamond")
+        ]),
+        new("Controls & outlines","Buttons & input fields","Fill, borders and selection colors.","controls",
+        [
+            new("controlFill","Control background","Fill of buttons and inputs.","square"),
+            new("controlBorder","Control outlines","Border color of buttons, inputs and small windows.","maximize"),
+            new("selection","Selected controls","Fill of the active tab or chosen item.","check")
+        ]),
+        new("Typography","Text weight","Choose emphasis for the music title and panel headings.","text",
+        [
+            new("boldMedia","Bold media titles","Changes the song title independently of other text.","music"),
+            new("boldHeadings","Bold panel and tool headings","Changes headings on the island and in tools.","type")
+        ]),
+        new("Text and navigation","Panel dots","Choose how to switch between open island panels.","dots",
+        [
+            new("panelDots","Navigation style","The buttons in the live preview switch between sample panels.","grid")
+        ]),
+        new("Settings material","Settings window","Choose the backdrop for the Settings window.","window",
+        [
+            new("material","Settings material","Solid, simulated glass, Mica or Windows Acrylic.","window")
+        ]),
+        new("Appearance packs","Appearance packs","Try built-in and saved sets of materials, icons and text.","packs",
+        [
+            new("pack","Saved and built-in packs","Choosing an option shows the example. Select moves it into the draft.","layers"),
+            new("savePack","Save current appearance pack","A matching name updates an existing pack.","bookmark"),
+            new("restorePack","Restore previous appearance","Return to the look before the last pack selection.","history")
+        ]),
+        new("Pet appearance","MayBi character","Character, reactions and how the timer appears.","pet",
+        [
+            new("character","Pet character","Each pet keeps its own appearance and reactions.","pet"),
+            new("petColor","Pet body color","Choose a color for the character body.","brush",true),
+            new("hat","Small hat","Adds a hat to the selected character.","hat",true),
+            new("mood","Pet mood","Choose the expression your pet shows at rest.","smile",true),
+            new("sparkPointer","Follow the cursor","Spark turns her head and looks toward the cursor.","spark"),
+            new("sparkIdle","Idle animation","Spark moves gently while resting in the island.","activity"),
+            new("petReduced","Reduce pet motion","Limits movement in the character reactions.","activity",true),
+            new("resetPet","Reset this pet","Restore the selected pet’s default preferences.","reset",true),
+            new("petAnimations","Preview pet animations","Try sample reactions and timer phases.","play"),
+            new("petLive","Live pet reactions","Short reactions to everyday actions in MayBi.","heart"),
+            new("petRare","Rare pet scenes","Occasional scenes during eligible events.","star"),
+            new("petChance","Rare scene chance","Chance at each eligible event after the cooldown.","dice",true),
+            new("petPause","Pause between rare scenes","How long before another rare scene can appear.","hourglass",true),
+            new("timerLook","Timer appearance","How the countdown capsule reveals beside the character.","timer")
+        ])
+    ];
+    private static readonly AppearanceOption AppearanceReset = new("resetPage","Reset this category",
+        "Stage the default appearance settings for Apply.","reset");
+
+    private AppearanceOption? activeAppearanceOption;
+    private AppearancePack? appearancePackExample;
+    private string? appearanceSelectedPack;
+    private readonly Dictionary<string,Button> appearanceRows = new(StringComparer.Ordinal);
+    private Action? layoutAppearanceRows;
+
+    private void AppearancePage()
+    {
+        var s=Draft;
+        appearanceRows.Clear();
+        appearancePackExample=null;
+        var visibleGroups=AppearanceGroups.Where(group=>ShowAllSettings||EssentialSetting("Appearance",group.Section)).ToArray();
+        var editors=new Dictionary<string,AppearanceEditor>(StringComparer.Ordinal);
+        void Add(string id,FrameworkElement element,Func<string>? value=null)=>editors[id]=new(element,value);
+        void Switch(string id,bool state,Action<bool> stage)
+        {
+            var input=GeneralSwitch(state,stage);
+            Add(id,input,()=>Localization.Text(input.IsChecked==true?"On":"Off"));
+        }
+        void Range(string id,double value,double min,double max,string unit,Action<double> stage,double step=1)
+        {
+            var editor=IllustratedSlider(value,min,max,unit,stage,step);
+            var slider=SettingTree(editor).OfType<Slider>().Single();
+            Add(id,editor,()=>slider.Value.ToString("0",Localization.DisplayCulture)+" "+Localization.Text(unit));
+        }
+        ComboBox Choice(string id,string current,string[] values,string[] captions,Action<string> stage,bool save=true)
+        {
+            var combo=new ComboBox
+            {
+                ItemsSource=captions.Select(Localization.Text).ToArray(),
+                SelectedIndex=Math.Max(0,Array.IndexOf(values,current)),
+                HorizontalContentAlignment=HorizontalAlignment.Stretch,
+                MaxDropDownHeight=320
+            };
+            AppearanceOptions.Decorate(combo,id,s,values);
+            combo.SelectionChanged+=(_,_) =>
+            {
+                if(combo.SelectedIndex<0)return;
+                stage(values[combo.SelectedIndex]);
+                if(save)Save();
+            };
+            Add(id,combo,()=>combo.SelectedIndex<0?"":Localization.Text(captions[combo.SelectedIndex]));
+            return combo;
+        }
+        void ColorChoice(string id,string title,string initial,string[] presets,Action<string> stage)
+        {
+            ColorPicker? picker=null;
+            picker=new ColorPicker(title,initial,presets,s.RecentColors,value=>{stage(value);Save();},value=>
+            {
+                if(id=="petColor")return;
+                s.RecentColors.RemoveAll(c=>c.Equals(value,StringComparison.OrdinalIgnoreCase));
+                s.RecentColors.Insert(0,value);
+                s.RecentColors=s.RecentColors.Take(8).ToList();
+                picker?.SetRecent(title,s.RecentColors);
+                Save();
+            });
+            Add(id,picker,()=>picker.Value);
+        }
+        void ActionRow(string id,string title,string caption,Action action)=>Add(id,GeneralAction(title,caption,action));
+
+        Choice("style",s.MayFinderStyle,AppearanceTheme.Choices,AppearanceTheme.Labels,value=>s.MayFinderStyle=value);
+        Range("glassOpacity",s.GlassOpacity*100,20,100,"%",value=>s.GlassOpacity=value/100);
+        var palette=Choice("palette",s.GlassPalette,GlassPalettes,GlassPaletteLabels,value=>s.GlassPalette=value);
+        ColorChoice("tint","Custom glass tint",s.GlassTintColor,["#909090","#FFFFFF","#1D1D1D","#B6A699","#8195B8"],value=>
+        {
+            s.GlassTintColor=value;
+            s.GlassPalette="Custom";
+            // The palette is another row. Updating it must not steal the preview.
+            palette.SelectedIndex=3;
+            AppearanceOptions.Refresh(palette);
+        });
+        Range("tintStrength",s.GlassTintStrength*100,0,100,"%",value=>s.GlassTintStrength=value/100);
+        Choice("shape",s.Preset,["Mac","iPhone"],["Notch","Pill"],value=>
+        {
+            s.Preset=value;
+            s.Top=value=="Mac"?0:Math.Max(8,s.Top);
+        });
+
+        Switch("same",IslandPalette.SameColor(s),value=>{s.CollapsedSameColor=value;QueueAppearanceRebuild();});
+        bool shared=IslandPalette.SameColor(s);
+        ColorChoice("islandColor",shared?"Island color":"Expanded island color",s.Background,
+            ["#000000","#FFFFFF","#182028","#25221E"],value=>
+            {
+                bool first=s.CollapsedSameColor==null;
+                s.Background=value;
+                s.CollapsedSameColor??=true;
+                if(first)UpdateAppearanceRowVisibility();
+            });
+        ColorChoice("collapsedColor","Collapsed island color",s.CollapsedBackground,["#000000","#FFFFFF","#2E3036","#3D4350"],value=>s.CollapsedBackground=value);
+        Range("collapsedOpacity",s.CollapsedOpacity*100,20,100,"%",value=>s.CollapsedOpacity=value/100);
+        ActionRow("useTheme","Use MayBi theme material","Restore",()=>{s.CollapsedSameColor=null;Save();Navigate(current);});
+        ColorChoice("accent","Accent color",s.Accent,["#FFFFFF","#E3D2AF","#A8C6F2","#B7D6BC"],value=>s.Accent=value);
+        Range("opacity",s.Opacity*100,65,100,"%",value=>s.Opacity=value/100);
+        Switch("blackGlass",s.GlassStyle,value=>s.GlassStyle=value);
+        Switch("album",s.AlbumAccent,value=>s.AlbumAccent=value);
+        Choice("contrast",s.AdaptiveContrast,["Off","Auto","Strong","Manual"],["Off","Auto","More contrast","Manual"],value=>s.AdaptiveContrast=value);
+        Range("manualOpacity",s.ManualContrastOpacity*100,20,100,"%",value=>s.ManualContrastOpacity=value/100);
+        Range("glassStrength",s.GlassStrength*100,0,100,"%",value=>s.GlassStrength=value/100);
+        ColorChoice("controlFill","Control background",s.ControlFill,["#16171B","#101010","#15202A","#211E1B"],value=>s.ControlFill=value);
+        ColorChoice("controlBorder","Control outlines",s.ControlBorder,["#303238","#202125","#4B5664","#645C50"],value=>s.ControlBorder=value);
+        ColorChoice("selection","Selected controls",s.SelectionFill,["#34373E","#22252B","#304455","#514A3D"],value=>s.SelectionFill=value);
+        Switch("boldMedia",s.BoldMediaTitle,value=>s.BoldMediaTitle=value);
+        Switch("boldHeadings",s.BoldHeadings,value=>s.BoldHeadings=value);
+        Choice("panelDots",s.PanelNavigationStyle,AppearanceNavStyles,AppearanceNavLabels,value=>s.PanelNavigationStyle=value);
+        Choice("material",SettingsBackdrop.Requested(s),SettingsBackdrop.Choices,SettingsBackdrop.Choices,value=>s.SettingsMaterial=value);
+        AddAppearancePackEditors(editors);
+        Choice("character",s.PetCharacter,PetCharacters.Ids,PetCharacters.Ids.Select(PetCharacters.Caption).ToArray(),value=>{s.SelectPetCharacter(value);QueueAppearanceRebuild();});
+        ColorChoice("petColor","Pet body color",s.PetBodyColor,[],value=>{if(Settings.ValidPetBodyColor(value))s.PetBodyColor=value;});
+        Switch("hat",s.PetEditorHat,value=>s.PetEditorHat=value);
+        string[] moods=s.PetCharacter=="Spark"?["Calm","Happy","Curious"]:["Calm","Happy"];
+        Choice("mood",s.PetEditorMood,moods,moods,value=>s.PetEditorMood=value);
+        Switch("sparkPointer",s.PetSparkFollowPointer,value=>s.PetSparkFollowPointer=value);
+        Switch("sparkIdle",s.PetSparkIdleMotion,value=>s.PetSparkIdleMotion=value);
+        Switch("petReduced",s.PetEditorReduceMotion,value=>s.PetEditorReduceMotion=value);
+        ActionRow("resetPet","Reset this pet","Restore",()=>
+        {
+            s.ResetCurrentPetPreferences();
+            Save();Navigate(current);
+        });
+        ActionRow("petAnimations","Preview pet animations","Open animation player",()=>new PetAnimationPreviewWindow(s){Owner=this}.ShowDialog());
+        Switch("petLive",s.PetLiveReactions,value=>s.PetLiveReactions=value);
+        Switch("petRare",s.PetRareReactions,value=>s.PetRareReactions=value);
+        Range("petChance",s.PetReactionChance,0,100,"%",value=>s.PetReactionChance=(int)value);
+        Range("petPause",s.PetReactionCooldownSeconds,10,600,"s",value=>s.PetReactionCooldownSeconds=(int)value,10);
+        Choice("timerLook",s.PowerTimerAppearance,TimerLookIds,TimerLookLabels,value=>s.PowerTimerAppearance=value);
+        ActionRow("resetPage",AppearanceReset.Title,"Reset preferences",()=>ResetPreferences("Appearance"));
+
+        BuildAppearanceRows(visibleGroups,editors);
+    }
+
+    private void QueueAppearanceRebuild()
+    {
+        int revision=navigationRevision;
+        _=Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,()=>
+        {
+            if(current=="Appearance"&&revision==navigationRevision)Navigate(current);
+        });
+    }
+
+    private void AddAppearancePackEditors(Dictionary<string,AppearanceEditor> editors)
+    {
+        var s=Draft;
+        var entries=AppearancePackPolicy.BuiltIn.Select(entry=>new AppearanceSavedPack(Localization.Text(entry.Caption),entry.Pack,false))
+            .Concat(s.AppearancePacks.Select(pack=>new AppearanceSavedPack(pack.Name,pack,true))).ToArray();
+        int selectedIndex=Math.Max(0,Array.FindIndex(entries,entry=>entry.Pack.Id==appearanceSelectedPack));
+        var choice=new ComboBox {ItemsSource=entries.Select(entry=>entry.Pack).ToArray(),SelectedIndex=selectedIndex,MaxDropDownHeight=320,
+            HorizontalContentAlignment=HorizontalAlignment.Stretch};
+        AppearanceSavedPack? Chosen()=>choice.SelectedIndex>=0?entries[choice.SelectedIndex]:null;
+        UI.LocalizedName(choice,"Appearance pack");
+        string[] names=["clear","warm","matte","light","dark"];
+        AppearanceOptions.Decorate(choice,"pack",s,
+            entries.Select((entry,index)=>entry.Custom?entry.Pack.Id:names[index]).ToArray(),
+            item=>entries.First(entry=>ReferenceEquals(entry.Pack,item)).Caption);
+        var apply=GeneralAction("Apply appearance pack","Select",()=>
+        {
+            if(Chosen() is not {} selected)return;
+            AppearancePackPolicy.Apply(s,selected.Pack);Save();Navigate(current);
+        });
+        var remove=GeneralAction("Remove appearance pack","Remove",()=>
+        {
+            if(Chosen() is not {Custom:true} selected)return;
+            s.AppearancePacks.Remove(selected.Pack);appearanceSelectedPack=null;Save();Navigate(current);
+        });
+        remove.Visibility=Chosen()?.Custom==true?Visibility.Visible:Visibility.Collapsed;
+        if(appearanceSelectedPack!=null)appearancePackExample=Chosen()?.Pack;
+        var packPanel=new StackPanel();
+        packPanel.Children.Add(choice);
+        var actions=new WrapPanel{Margin=new(0,5,0,0),Children={apply,remove}};
+        remove.Margin=new(5,0,0,0);
+        packPanel.Children.Add(actions);
+        choice.SelectionChanged+=(_,_) =>
+        {
+            if(Chosen() is not {} selected)return;
+            remove.Visibility=selected.Custom?Visibility.Visible:Visibility.Collapsed;
+            appearanceSelectedPack=selected.Pack.Id;
+            appearancePackExample=selected.Pack;
+            SelectAppearanceRow("pack");
+        };
+        editors["pack"]=new(packPanel,()=> Chosen()?.Caption??"");
+
+        var name=UI.Input("Appearance pack name","","Appearance pack name");
+        name.MaxLength=64;name.Margin=new(0,0,0,5);
+        var report=UI.Caption("",11,SettingsTheme.Quiet);
+        Accessibility.Live(report);
+        var save=GeneralAction("Save current appearance pack","Save",()=>
+        {
+            string caption=name.Text.Trim();
+            if(caption.Length==0){Accessibility.Announce(report,Localization.Text("Enter an appearance pack name."));return;}
+            int previous=s.AppearancePacks.FindIndex(pack=>pack.Name.Equals(caption,StringComparison.CurrentCultureIgnoreCase));
+            if(previous<0&&s.AppearancePacks.Count>=32){Accessibility.Announce(report,Localization.Text("You can save up to 32 appearance packs."));return;}
+            var pack=AppearancePackPolicy.Capture(s,caption);
+            if(previous<0)s.AppearancePacks.Add(pack);
+            else{pack.Id=s.AppearancePacks[previous].Id;s.AppearancePacks[previous]=pack;}
+            Save();Navigate(current);SetSaveFeedback("Appearance pack saved in the draft.");
+        });
+        editors["savePack"]=new(new StackPanel{Children={name,save,report}});
+        var restore=GeneralAction("Restore previous appearance","Restore",()=>
+        {
+            if(AppearancePackPolicy.Restore(s)){Save();Navigate(current);}
+        });
+        restore.IsEnabled=s.PreviousAppearance!=null;
+        editors["restorePack"]=new(restore);
+    }
+
+    private void BuildAppearanceRows(AppearanceGroup[] groups,Dictionary<string,AppearanceEditor> editors)
+    {
+        var rows=new Dictionary<string,(Border Frame,AppearanceOption Option,AppearanceEditor Editor)>(StringComparer.Ordinal);
+        var disclosures=new List<Expander>();
+        var initial=illustratedPreviewId;
+        bool settingUp=true;
+        bool Available(AppearanceOption option) => (ShowAllSettings||!option.Detailed) && (option.Id switch
+        {
+            "collapsedColor" or "collapsedOpacity"=>Draft.CollapsedSameColor==false,
+            "useTheme"=>IslandPalette.CustomColors(Draft),
+            "sparkPointer" or "sparkIdle"=>Draft.PetCharacter=="Spark",
+            "petColor" or "hat"=>Draft.PetCharacter!="Spark",
+            _=>true
+        });
+        layoutAppearanceRows=()=>
+        {
+            foreach(var row in rows.Values)
+                row.Frame.Visibility=Available(row.Option)?Visibility.Visible:Visibility.Collapsed;
+        };
+        void Show(string id,bool reveal)
+        {
+            if(!rows.TryGetValue(id,out var row)||!Available(row.Option))return;
+            if(activeAppearanceOption!=null && rows.TryGetValue(activeAppearanceOption.Id,out var previous))
+            {
+                previous.Frame.BorderBrush=SettingsTheme.LineSoft;
+                if(appearanceRows.TryGetValue(previous.Option.Id,out var oldSelector))
+                    AutomationProperties.SetItemStatus(oldSelector,"");
+            }
+            activeAppearanceOption=row.Option;
+            activeAppearanceValue=row.Editor.Value;
+            illustratedPreviewId=id;
+            row.Frame.BorderBrush=Accessibility.HighContrast?SystemColors.HighlightBrush:HomeAccentInk();
+            AutomationProperties.SetItemStatus(appearanceRows[id],Localization.Text("Selected for live preview"));
+            RequestAppearancePreview();
+            if(reveal)row.Frame.BringIntoView();
+        }
+        illustratedPreview=Show;
+        foreach(var group in groups)
+        {
+            var body=new StackPanel{Margin=new(10,3,10,8)};
+            foreach(var option in group.Options)
+            {
+                var editor=editors[option.Id];
+                var frame=CreateAppearanceRow(option,editor.View,()=>Show(option.Id,false));
+                rows.Add(option.Id,(frame,option,editor));
+                body.Children.Add(frame);
+            }
+            var card=CreateContextCard(group,body,"appearance-"+group.Art,out var disclosure);
+            disclosures.Add(disclosure);
+            page.Children.Add(card);
+            disclosure.Expanded+=(_,args)=>
+            {
+                if(settingUp||!ReferenceEquals(args.OriginalSource,disclosure))return;
+                if(!restoringAppearanceDisclosures)
+                    foreach(var other in disclosures.Where(other=>other!=disclosure&&other.IsExpanded))other.IsExpanded=false;
+                var selected=group.Options.FirstOrDefault(option=>option.Id==illustratedPreviewId&&Available(option))??group.Options.FirstOrDefault(Available);
+                if(selected!=null)Show(selected.Id,false);
+            };
+        }
+        var reset=editors[AppearanceReset.Id];
+        var resetRow=CreateAppearanceRow(AppearanceReset,reset.View,()=>Show(AppearanceReset.Id,false));
+        rows.Add(AppearanceReset.Id,(resetRow,AppearanceReset,reset));
+        page.Children.Add(resetRow);
+        UpdateAppearanceRowVisibility();
+        settingUp=false;
+        if(initial!=null&&rows.ContainsKey(initial)&&Available(rows[initial].Option))Show(initial,false);
+        else Show("style",false);
+    }
+
+    private bool restoringAppearanceDisclosures;
+    private void SelectAppearanceRow(string id)=>illustratedPreview?.Invoke(id,false);
+    private void UpdateAppearanceRowVisibility()=>layoutAppearanceRows?.Invoke();
+
+    private static Border CreateContextCard(AppearanceGroup group,FrameworkElement body,string image,out Expander disclosure,string? glyph=null)
+    {
+        const double size=64;
+        var mark=new Image {Source=LoadSettingsCardArt(image),Width=size,Height=size,Stretch=Stretch.Uniform};
+        RenderOptions.SetBitmapScalingMode(mark,BitmapScalingMode.HighQuality);
+        var art=SettingsIllustrations.Rounded(mark,9);
+        art.Width=size;art.Height=size;
+        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+        var title=UI.Caption(group.Title,15,SettingsTheme.Bone);
+        title.FontWeight=FontWeights.Bold;
+        AutomationProperties.SetHeadingLevel(title,AutomationHeadingLevel.Level2);
+        var icon=AppearanceGlyph(glyph??SettingsIllustrations.SectionIcon(group.Section),16,HomeAccentInk());
+        icon.Margin=new(0,0,7,0);DockPanel.SetDock(icon,Dock.Left);
+        labels.Children.Add(new DockPanel{Children={icon,title}});
+        labels.Children.Add(UI.Caption(group.Help,12,SettingsTheme.Quiet));
+        var header=SettingsSectionHeader(labels,art);
+        disclosure=new Expander{Header=header,Content=body,Foreground=SettingsTheme.Bone};
+        SizeSettingsSection(disclosure);
+        UI.LocalizedName(disclosure,glyph==null?FriendlySection(group.Section):group.Title);
+        AutomationProperties.SetAutomationId(disclosure,"section:"+group.Section);
+        var card=new AppearanceContourBorder{Tag=group.Section,Child=disclosure,Background=SettingsTheme.Card,BorderBrush=SettingsTheme.LineSoft,
+            BorderThickness=new(1),CornerRadius=new(15),Padding=new(9,0,9,0),Margin=new(0,0,0,9)};
+        MayFinderAppearance.Preserve(card);
+        return card;
+    }
+
+    private Border CreateAppearanceRow(AppearanceOption option,FrameworkElement control,Action select)
+    {
+        var frame=CreateContextRow(option,control,select,"appearance-row:",IllustratedControlId(option.Id),out var selector);
+        appearanceRows.Add(option.Id,selector);
+        return frame;
+    }
+
+    private Border CreateContextRow(AppearanceOption option,FrameworkElement control,Action select,string rowPrefix,string controlId,out Button selector,bool fullWidth=false)
+    {
+        var layout=new Grid{Margin=new(8,5,8,5)};
+        layout.ColumnDefinitions.Add(new());
+        layout.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        var glyph=new AppearanceContourBorder{Width=31,Height=31,CornerRadius=new(8),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,
+            Background=SettingsTheme.LimeGlow,Child=AppearanceGlyph(option.Icon,17,HomeAccentInk()),Margin=new(0,0,8,0)};
+        DockPanel.SetDock(glyph,Dock.Left);
+        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+        var heading=UI.Caption(option.Id=="islandColor"&&!IslandPalette.SameColor(Draft)?"Expanded island color":option.Title,13,SettingsTheme.Bone);
+        heading.FontWeight=FontWeights.SemiBold;
+        labels.Children.Add(heading);
+        labels.Children.Add(UI.Caption(option.Help,11,SettingsTheme.Quiet));
+        selector=UI.Button(Localization.Text(option.Title),select);
+        selector.Background=Brushes.Transparent;selector.BorderThickness=new(0);selector.Padding=new(0,3,4,3);selector.Margin=new(0);
+        selector.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+        selector.Content=new DockPanel{LastChildFill=true,Children={glyph,labels}};
+        AutomationProperties.SetAutomationId(selector,rowPrefix+option.Id);
+        AutomationProperties.SetHelpText(selector,Localization.Text(option.Help));
+        layout.Children.Add(selector);
+
+        var input=control is ColorPicker or DockPositionEditor?control:SettingTree(control).OfType<Slider>().FirstOrDefault()??control;
+        if(control is StackPanel && option.Id=="pack")input=SettingTree(control).OfType<ComboBox>().Single();
+        UI.LocalizedName(input,option.Id=="pack"?"Appearance pack":heading.Text==Localization.Text("Expanded island color")?"Expanded island color":option.Title);
+        AutomationProperties.SetAutomationId(input,controlId);
+        AutomationProperties.SetHelpText(input,Localization.Text(option.Help));
+        layout.Children.Add(control);
+        control.Margin=new(9,0,0,0);
+        control.VerticalAlignment=VerticalAlignment.Center;
+        if(control is ComboBox || option.Id is "pack" or "savePack")control.Width=205;
+        void Arrange()
+        {
+            bool full=fullWidth || control is ColorPicker || layout.ActualWidth<420*Accessibility.TextScale;
+            Grid.SetColumn(control,full?0:1);Grid.SetRow(control,full?1:0);Grid.SetColumnSpan(control,full?2:1);
+            control.Margin=full?new(38,4,0,2):new(8,0,0,0);
+            control.HorizontalAlignment=fullWidth||control is ColorPicker?HorizontalAlignment.Stretch:HorizontalAlignment.Left;
+            if(control is ComboBox || option.Id is "pack" or "savePack")
+                control.Width=full?Math.Min(205,Math.Max(112,layout.ActualWidth-44)):205;
+        }
+        layout.SizeChanged+=(_,args)=>{if(args.WidthChanged)Arrange();};
+        Arrange();
+        var frame=new AppearanceContourBorder{Child=layout,Margin=new(0,3,0,3),CornerRadius=new(11),BorderThickness=new(1),
+            BorderBrush=SettingsTheme.LineSoft,Background=SettingsTheme.Card};
+        MayFinderAppearance.Preserve(frame);
+        // Clicking unused tile space selects its example. The editor keeps its own input behavior.
+        frame.PreviewMouseDown+=(_,args)=>
+        {
+            if(args.ChangedButton==MouseButton.Left)select();
+        };
+        control.GotKeyboardFocus+=(_,_)=>select();
+        return frame;
+    }
+
+    private static FrameworkElement AppearanceGlyph(string name,double size,Brush brush)
+    {
+        string? path=GeometrySettingsArtwork.GlyphPath(name)??(name switch
+        {
+            "droplet"=>"M12 2 C15 7 19 10 19 15 A7 7 0 1 1 5 15 C5 10 9 7 12 2 Z",
+            "island"=>"M2 4 H22 M5 4 V8 Q5 12 9 12 H15 Q19 12 19 8 V4 M5 17 H19 Q22 17 22 19 Q22 21 19 21 H5 Q2 21 2 19 Q2 17 5 17 Z",
+            "paint"=>"M3 12 L12 3 20 11 11 20 Z M5 11 H18 M20 15 Q24 20 20 22 Q16 20 20 15 Z",
+            "align-bottom"=>"M3 21 H21 M5 16 H19 M7 6 H17 V11 H7 Z",
+            "diamond"=>"M3 12 L12 3 21 12 12 21 Z M6 12 H18",
+            "maximize"=>"M3 9 V3 H9 M15 3 H21 V9 M21 15 V21 H15 M9 21 H3 V15",
+            "bookmark"=>"M6 3 H18 V22 L12 17 6 22 Z",
+            "pet"=>"M12 3 A9 9 0 1 1 11.99 3 M10 10 L9 14 M15 10 L14 14",
+            "brush"=>"M4 15 L14 5 18 9 8 19 3 21 Z M11 8 L15 12",
+            "hat"=>"M3 17 H21 M6 17 L8 8 H16 L18 17 M7 14 H17",
+            "smile"=>"M12 3 A9 9 0 1 1 11.99 3 M8 10 H8.1 M16 10 H16.1 M8 14 Q12 19 16 14",
+            "dice"=>"M4 4 H20 V20 H4 Z M8 8 H8.1 M16 8 H16.1 M12 12 H12.1 M8 16 H8.1 M16 16 H16.1",
+            "hourglass"=>"M6 3 H18 M6 21 H18 M8 3 Q8 9 12 12 Q8 15 8 21 M16 3 Q16 9 12 12 Q16 15 16 21",
+            "square"=>"M5 6 H19 Q21 6 21 8 V16 Q21 18 19 18 H5 Q3 18 3 16 V8 Q3 6 5 6 Z M8 12 H16",
+            "window"=>"M3 4 H21 V20 H3 Z M3 9 H21 M7 13 H11 M7 16 H15",
+            "brightness"=>"M12 3 V5 M12 19 V21 M3 12 H5 M19 12 H21 M6 6 L7 7 M17 17 L18 18 M6 18 L7 17 M17 7 L18 6 M12 8 A4 4 0 1 1 11.99 8",
+            "check"=>"M4 12 L9 17 20 6",
+            "heart"=>"M12 20 C6 16 3 13 3 9 C3 5 8 3 12 7 C16 3 21 5 21 9 C21 13 18 16 12 20 Z",
+            "star"=>"M12 3 L14.5 9 21 9.4 16 13.6 17.8 20 12 16.3 6.2 20 8 13.6 3 9.4 9.5 9 Z",
+            _=>null
+        });
+        if(path!=null)
+            return new ShapePath{Data=Geometry.Parse(path),Width=size,Height=size,Stretch=Stretch.Uniform,
+                Stroke=brush,StrokeThickness=1.3,StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round};
+        return name switch
+        {
+            "sliders" or "palette" or "type" or "history" or "contrast"=>GeneralGlyph(name=="history"?"restore":name,size,brush),
+            "grid"=>Icons.Create("nav-launch",size,brush),
+            "moon"=>Icons.Create("sleep",size,brush),
+            _=>Icons.Create(name,size,brush)
+        };
+    }
+
+    private static BitmapImage LoadSettingsCardArt(string key)
+    {
+        if(AppearanceArt.TryGetValue(key,out var bitmap))return bitmap;
+        bitmap=new BitmapImage(new Uri("pack://application:,,,/Assets/SettingsCards/"+key+".jpg"));
+        bitmap.Freeze();
+        AppearanceArt.Add(key,bitmap);
+        return bitmap;
+    }
+}
+

@@ -1,0 +1,20 @@
+[
+  {
+    "id": "Microsoft.VC.14.51.ATL.Headers.base",
+    "version": "14.51.36244",
+    "uri": "https://download.visualstudio.microsoft.com/download/pr/a62262cf-b9f6-4770-9454-7372ad8fcec0/df87bd5da5bb3d101ca8238cc4d5f90d648336202c41f2ab80b5549b7ac495d1/Microsoft.VC.14.51.ATL.Headers.base.vsix",
+    "sha256": "df87bd5da5bb3d101ca8238cc4d5f90d648336202c41f2ab80b5549b7ac495d1"
+  },
+  {
+    "id": "Microsoft.VC.14.51.ATL.X64.base",
+    "version": "14.51.36244",
+    "uri": "https://download.visualstudio.microsoft.com/download/pr/a62262cf-b9f6-4770-9454-7372ad8fcec0/6bf1c9950675fe9e5f46d861663ae19abcd18ce8e28602675194c32550ab3b04/Microsoft.VC.14.51.ATL.X64.base.vsix",
+    "sha256": "6bf1c9950675fe9e5f46d861663ae19abcd18ce8e28602675194c32550ab3b04"
+  },
+  {
+    "id": "Microsoft.VC.14.51.ATL.ARM64.base",
+    "version": "14.51.36244",
+    "uri": "https://download.visualstudio.microsoft.com/download/pr/a62262cf-b9f6-4770-9454-7372ad8fcec0/62887bdfaca3b78c6420e2b8b1464a9b3f7f3cc43bc4a9001ab89ffac8212cfc/Microsoft.VC.14.51.ATL.ARM64.base.vsix",
+    "sha256": "62887bdfaca3b78c6420e2b8b1464a9b3f7f3cc43bc4a9001ab89ffac8212cfc"
+  }
+]

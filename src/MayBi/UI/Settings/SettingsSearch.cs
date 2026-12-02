@@ -1,0 +1,239 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+namespace MayBi;
+internal sealed record SettingsSearchItem(string Title,string Category,string Section,string Control,string Keywords);
+public sealed partial class SettingsWindow
+{
+    private TextBox? settingsSearch;
+    private Border? settingsSearchHeader;
+    private Border? searchResultsHost;
+    private readonly StackPanel settingsResults=new();
+    private SettingsSearchItem[] settingsSearchIndex=Array.Empty<SettingsSearchItem>();
+    private static string[] CategorySections(string id)=>Category(id).Sections??(id switch
+    {
+        "ActivityCapsules"=>new[]{"Activity capsules"},"SmartWarnings"=>new[]{"Smart warnings"},"CaptureTools"=>new[]{"Screen recording","Text from screen"},"DesktopTools"=>new[]{"Floating notes","Microphone ducking","File to phone"},
+        "MayFinder"=>new[]{"MayFinder appearance","Left capsule","Capsule sizes","Edge monitoring","Monitoring placement","Refresh frequency"},
+        "Wallpapers"=>new[]{"Library","Selected wallpaper","Performance and pause","Wallpaper Engine and Workshop"},
+        "Performance"=>new[]{"Interface effects","Advanced rendering"},
+        "Layout"=>LayoutGroups.Select(group=>group.Section).ToArray(),
+        "Content"=>new[]{"Enabled widgets & order","Quick access tiles","Function icons","Hover pages","Individual tools","Focus sessions","Stopwatch","Feature usage"},
+        "Controls"=>new[]{"Notch gestures","Hover & swipe","Global hotkey","Panel navigation","Drag to Island","Detachable previews","Closed cover gestures"},
+        "Audio"=>AudioGroups.SelectMany(group=>new[]{group.Title}.Concat(group.Sections)).ToArray(),
+        "System"=>new[]{"Clock","Monitor details"},"Launch"=>new[]{"Launch display","Shortcuts"},"AI"=>new[]{"AI companion"},"Weather"=>new[]{"Weather"},
+        "Application"=>GeneralGroups.Select(group=>group.Section).ToArray(),_=>Array.Empty<string>()
+    });
+    internal static SettingsSearchItem[] BuildSettingsSearchIndex()
+    {
+        var items=new List<SettingsSearchItem>();
+        foreach(var category in SettingsCategories)
+        {
+            items.Add(new(category.Title,category.Id,"","",category.Terms+" "+category.Description));
+            foreach(string section in CategorySections(category.Id))
+            {
+                var related=category.Id=="Audio"?AudioGroups.FirstOrDefault(group=>group.Title==section).Sections:null;
+                items.Add(new(FriendlySection(section),category.Id,section,"",section+" "+category.Title+
+                    (related!=null?" "+string.Join(' ',related):"")));
+            }
+        }
+        void Add(string title,string category,string section,string control,string terms)=>items.Add(new(title,category,section,control,terms));
+        Add("Create widget","WidgetBuilder","","widget-builder-create","template шаблон создать");
+        Add("Arrange on screens","WidgetBuilder","Arrange on screens","widget-builder-placement-monitor","placement monitor координаты монитор экран");
+        foreach(string title in new[]{"Widget name","Widget width","Widget tint","Meter style","Widget header icon","Show widget labels","Show metric fill",
+            "Animate metric fill","Compact widget","Show widget","Automatically hide widget","Widget visibility","Widget click action"})
+            Add(title,"WidgetBuilder","Widget editor","widget-builder-field:"+title,"widget desktop виджеты");
+        foreach(var group in AppearanceGroups)
+            foreach(var option in group.Options)
+            {
+                string target=option.Id is "collapsedColor" or "collapsedOpacity" or "useTheme"
+                    ?"appearance-row:same":"appearance-row:"+option.Id;
+                Add(option.Title,"Appearance",group.Section,target,option.Help);
+            }
+        Add(AppearanceReset.Title,"Appearance","","appearance-row:resetPage","сброс reset defaults");
+        Add("Adaptive contrast","Appearance","Color & material","appearance-row:contrast","контраст auto strong manual");
+        Add("Pet editor","Appearance","Pet appearance","appearance-row:petColor","питомец корпус шляпа настроение редактор");
+        Add("Closed dock clock position","Layout","Closed island","layout-row:clock","center clock position jam tengah notch clock auto left right часы центр положение слева справа");
+        Add("Notch width","Layout","Closed island","layout-row:width","notch width resize notch notch size notch bar ширина вырез размер");
+        Add("Follow playing media","Audio","Media sources","Switch to the app that starts playing","media sources automatic switch playback источник музыка автоматически");
+        Add("Exclude browser media","Audio","Media sources","Exclude browser media sessions","browser chrome edge firefox media exclude браузер исключить");
+        Add("MayFinder appearance","MayFinder","MayFinder appearance","MayFinder appearance","glass dark light appearance finder внешний вид стекло светлая темная");
+        foreach(var stream in new[]{"CPU","RAM","GPU","network"})Add("Pin "+stream,"MayFinder","Edge monitoring","Pin "+stream,"edge pin мониторинг закрепить "+stream);
+        Add("Left capsule","MayFinder","Left capsule","Left capsule content","network focus timer media reminder downloads clipboard quiet battery weather quick actions hidden слева сеть капсула фокус таймер погода буфер заряд");
+        foreach(var widget in new[]{"CPU","RAM","GPU","network","disk activity"})Add("Show "+widget+" widget","StartMenu","Start monitoring","Show "+widget+" widget","start monitoring пуск мониторинг "+widget);
+        Add("Edge monitoring","MayFinder","Edge monitoring","Pin CPU","pins edge мониторинг закрепить край диск сеть");
+        Add("Global interval","MayFinder","Refresh frequency","Global interval","monitoring interval refresh polling CPU RAM GPU network disk частота интервал обновления процессор память сеть диск");
+        foreach(var (category,groups) in new[]{("Notifications",NotificationGroups),("Performance",PerformanceGroups)})
+        {
+            foreach(var group in groups)
+            {
+                if(group.Title!=group.Section)Add(group.Title,category,group.Section,"",group.Description);
+                foreach(var option in group.Options)
+                {
+                    string terms=option.Id switch
+                    {
+                        "eco"=>" economy eco blur animation экономный размытие анимация",
+                        "render"=>" compatibility rendering CPU GPU отрисовка совместимость процессор видеокарта",
+                        "quiet"=>" quiet hours mute silent senyap diam jadwal malam тихие часы",
+                        "external"=>" claude chatgpt telegram whatsapp discord windows toast уведомления других приложений",
+                        _=>""
+                    };
+                    Add(option.Title,category,group.Section,IllustratedControlId(option.Id),option.Description+terms);
+                }
+            }
+            Add("Reset this category",category,"",IllustratedControlId("resetPage"),"reset defaults сброс настройки");
+        }
+        foreach(var group in AmbienceGroups)
+            foreach(var option in group.Options)
+                Add(option.Title,"Ambience",group.Section,"ambience-row:"+option.Id,option.Help+" ambient glow light свет подсветка");
+        foreach(var (id,groups) in new[]{("Motion",MotionGroups),("Layout",LayoutGroups)})
+            foreach(var group in groups)
+                foreach(var option in group.Options)
+                    Add(option.Title,id,group.Section,id.ToLowerInvariant()+"-row:"+option.Id,option.Help);
+        Add("Disk activity","StartMenu","Start monitoring","Show disk activity widget","disk activity read write load storage диск нагрузка чтение запись активность");
+        Add("Open disk activity","StartMenu","Start monitoring","Open disk activity","disk monitor read write диск нагрузка мониторинг");
+        foreach(var side in new[]{"Left","Right"})foreach(var dimension in new[]{"width","height"})Add(side+" capsule "+dimension,"MayFinder","Capsule sizes",side+" capsule "+dimension,"capsule size width height resize left right капсула размер ширина высота слева справа");
+        Add("Monitoring placement","MayFinder","Monitoring placement","Move monitoring pins","drag move snap grid monitoring position перемещение перетаскивание сетка позиция виджеты мониторинг");
+        Add("Pin disk activity","MayFinder","Edge monitoring","Pin disk activity","pin disk activity edge закрепить диск нагрузка");
+        Add("Floating widget visibility","Visibility","Floating widget visibility","Automatically hide monitoring pins","autohide finder start monitors скрытие автоскрытие виджеты мониторинг пуск");
+        Add("Little surprises","StartMenu","MayBi Start","Little surprises","wink blink character jokes капля шутки подмигивание");
+        Add("Search phrases","StartMenu","Search phrases","Search phrase","aliases dictionary custom commands фразы словарь синонимы команды");
+        Add("Live lyrics on closed dock","Audio","Closed media display","Closed media content","lyrics lirik youtube apple song title none waveform");
+        Add("Feature usage","Content","Feature usage","Connect to music apps","resource ram essentials background disable features music download");
+        Add("Dock screen edge","Layout","Dock placement","layout-row:edge","position posisi dock pindah kanan kiri atas bawah floating");
+        Add("Precise dock position & center","Layout","Move & resize","layout-row:placement","center tengah pixel piksel presisi precise drag drop position posisi alignment");
+        Add("Smooth monitor follow","Layout","Display","layout-row:slide","monitor screen layar follow cursor kursor smooth animation slide");
+        Add("Quick access tiles","Content","Quick access tiles","","quick access tools tiles recording ocr workspaces notes phone ducking быстрый доступ плитки запись текст рабочие пространства заметка телефон");
+        Add("Drag & reorder widgets","Content","Enabled widgets & order","","drag drop urutan widget reorder susun");
+        Add("Hover shows active widgets","Content","Hover pages","Show all active widgets in hover","hover semua widget aktif active preview swipe slide");
+        Add("Dock size","Layout","Closed island","layout-row:width","width height ukuran lebar tinggi compact");
+        Add("Panel size","Layout","Open panel","layout-row:panelWidth","resize size ukuran besar panel");
+        Add("Automatic hide & tuck","Visibility","Automatic tucking","","tuck hide fullscreen fullscreen otomatis sembunyi dock");
+        Add("YouTube previews","Visibility","Automatic activity","Automatic browser media previews","youtube browser hover popup preview chrome ganggu");
+        Add("Keyboard shortcut","Controls","Global hotkey","","keyboard hotkey shortcut tombol pintasan buka dock");
+        Add("Lyrics","Audio","Lyrics","","lyrics lirik spotify karaoke lagu");
+        Add("Audio waveform","Audio","Visualizer","","waveform visualizer spectrum gelombang audio reaktif");
+        Add("Speaker & volume","Audio","Volume mixer","","speaker volume suara mixer microphone output device spotify");
+        Add("Volume indicator style","Audio","Live feedback","Volume indicator style","volume hud seam glass ring vertical wave громкость индикатор поверх окон шов стекло кольцо вертикаль волна");
+        Add("Volume indicator above windows","Audio","Live feedback","Volume indicator above windows","volume hud popup громкость индикатор поверх окон");
+        Add("Use MayBi for standard volume keys","Audio","Live feedback","Use MayBi for standard volume keys","volume mute keyboard windows hud клавиши громкость отключить звук индикатор Windows");
+        Add("Clipboard capture","Clipboard","Clipboard history","Save text & image history locally","clipboard history salin copy paste riwayat gambar capture");
+        Add("Weather city","Weather","","Weather city search","cuaca kota city location lokasi weather");
+        Add("Weather temperature units","Weather","","Weather temperature units","suhu temperature celsius fahrenheit derajat");
+        Add("AI connection & API key","AI","AI companion","Chat provider","naby hermes gemini provider api key endpoint model voice chat");
+        Add("Choose a chat model","AI","AI companion","Chat model","discover models paste manual ai model");
+        Add("Voice setup & local models","AI","AI companion","Speech connection","asr tts microphone voice speech local hardware install model");
+        Add("Wake word · hands-free voice","AI","AI companion","Wake word settings","wake word hands free hey naby microphone paused resume listening");
+        Add("Uninstall ASR & TTS models","AI","AI companion","Installed speech models","uninstall remove model free space storage delete tts asr download cache");
+        foreach(var group in GeneralGroups)
+        {
+            if(group.Title!=group.Section) Add(group.Title,"Application",group.Section,"",group.Description);
+            foreach(var option in group.Options)
+            {
+                string target=option.Id is "report" or "recover" or "version" or "updates" or "about" or "compatibility"
+                    ?"general-preview:"+option.Id:GeneralControlId(option.Id);
+                string terms=option.Id switch
+                {
+                    "autostart"=>" startup autostart windows mulai otomatis login автозапуск запуск при входе",
+                    "uninstall"=>" uninstall remove application delete all data models cleanup fresh install hapus aplikasi",
+                    _=>""
+                };
+                Add(option.Title,"Application",group.Section,target,option.Description+terms);
+            }
+        }
+        Add("Image input & support test","AI","AI companion","Image input","image input vision send pictures photo support test");
+        Add("Test microphone and speech","AI","AI companion","Speech checks","microphone not working test transcription asr tts play sample speaker voice");
+        Add("Timer & focus duration","Content","Focus sessions","","focus timer pomodoro menit durasi break istirahat");
+        Add("Notification sounds","Notifications","Completion sound","","notifikasi notif suara sound bunyi timer fokus");
+        Add("Notifications from other apps","Notifications","Other apps",IllustratedControlId("external"),"claude chatgpt telegram whatsapp discord windows toast notif aplikasi lain other apps");
+        Add("Quiet hours","Notifications","Quiet hours and snooze",IllustratedControlId("quiet"),"quiet hours mute silent senyap diam jadwal malam");
+        foreach(var item in MayBiTools.Entries)Add(item.Title,item.Id=="tools-warnings"?"SmartWarnings":item.Id=="tools-activities"?"ActivityCapsules":item.Id is "tools-record" or "tools-ocr"?"CaptureTools":"DesktopTools","",item.Title,"tools workspace record screen OCR note event phone ducking капсулы запись распознавание заметка событие телефон приглушение");
+        foreach(var option in PanelSettingPreviews.All)
+            if(!items.Any(item=>item.Category==option.Category&&item.Title==option.Control&&item.Control==option.Control))
+                Add(option.Control,option.Category,option.Section,option.Control,option.Key+" "+Category(option.Category).Title);
+        return items.ToArray();
+    }
+    private void InitializeSettingsSearch(Grid main,Grid workspace,Border fieldHost)
+    {
+        settingsSearchIndex=BuildSettingsSearchIndex();settingsSearch=UI.Input("Search settings","");settingsSearch.Background=Brushes.Transparent;settingsSearch.BorderThickness=new(0);settingsSearch.Margin=new(0);settingsSearch.Padding=new(0,6,0,6);settingsSearch.MinHeight=34;
+        var row=new DockPanel();var glyph=Icons.Create("search",15,UI.Muted);glyph.Margin=new(0,0,10,0);DockPanel.SetDock(glyph,Dock.Left);row.Children.Add(glyph);
+        var clear=Icons.Button("x","Clear settings search",()=>settingsSearch.Clear(),false,28);clear.Background=Brushes.Transparent;clear.Margin=new(5,0,0,0);clear.Visibility=Visibility.Collapsed;DockPanel.SetDock(clear,Dock.Right);row.Children.Add(clear);
+        var inputHost=new Grid();inputHost.Children.Add(settingsSearch);var hint=UI.Caption("Search  ·  Ctrl+F",12,UI.Muted);hint.IsHitTestVisible=false;inputHost.Children.Add(hint);row.Children.Add(inputHost);
+        var field=new Border{Child=row,Background=SettingsTheme.Card,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(10),Padding=new(12,0,6,0),Margin=new(0)};settingsSearchHeader=field;fieldHost.Child=field;
+        var resultsScroll=UI.Scroll(settingsResults);resultsScroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;
+        searchResultsHost=new Border{Child=resultsScroll,Background=SettingsTheme.FloatingSurface,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(14),Padding=new(8),Margin=new(36,48,36,10),VerticalAlignment=VerticalAlignment.Top,Visibility=Visibility.Collapsed,Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=28,ShadowDepth=8,Opacity=.5,Color=Colors.Black}};UI.LocalizedName(searchResultsHost,"Settings search results");MayFinderAppearance.Preserve(searchResultsHost);Grid.SetRow(searchResultsHost,0);Panel.SetZIndex(searchResultsHost,40);main.Children.Add(searchResultsHost);
+        workspace.SizeChanged+=(_,_)=>resultsScroll.MaxHeight=Math.Max(80,Math.Min(430,workspace.ActualHeight-28));
+        settingsSearch.TextChanged+=(_,_)=>{bool empty=string.IsNullOrWhiteSpace(settingsSearch.Text);hint.Visibility=empty?Visibility.Visible:Visibility.Collapsed;clear.Visibility=empty?Visibility.Collapsed:Visibility.Visible;ShowSettingsSearch();};
+        settingsSearch.GotKeyboardFocus+=(_,_)=>ShowSettingsSearch();
+        settingsSearch.PreviewKeyDown+=(_,e)=>
+        {
+            if(e.Key==Key.Escape){settingsSearch.Clear();e.Handled=true;}
+            else if(e.Key is Key.Down or Key.Enter && settingsResults.Children.OfType<Button>().FirstOrDefault() is {} first){if(e.Key==Key.Down)first.Focus();else first.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));e.Handled=true;}
+        };
+        PreviewKeyDown+=(_,e)=>{if(e.Key==Key.F && Keyboard.Modifiers==ModifierKeys.Control){settingsSearch.Focus();settingsSearch.SelectAll();e.Handled=true;}else if(e.Key==Key.Escape && searchResultsHost.Visibility==Visibility.Visible){settingsSearch.Clear();settingsSearch.Focus();e.Handled=true;}};
+        PreviewMouseDown+=(_,e)=>{if(searchResultsHost.Visibility!=Visibility.Visible)return;if(e.OriginalSource is DependencyObject source && !Inside(source,field) && !Inside(source,searchResultsHost))searchResultsHost.Visibility=Visibility.Collapsed;};
+    }
+    private static bool Inside(DependencyObject source,DependencyObject ancestor)
+    {for(var node=source;node!=null;node=node is Visual?VisualTreeHelper.GetParent(node):LogicalTreeHelper.GetParent(node))if(node==ancestor)return true;return false;}
+    private void ShowSettingsSearch()
+    {
+        if(settingsSearch==null || searchResultsHost==null)return;searchResultsHost.Background=SettingsTheme.FloatingSurface;settingsResults.Children.Clear();string query=settingsSearch.Text.Trim();
+        if(query.Length==0){searchResultsHost.Visibility=Visibility.Collapsed;return;}
+        var tokens=query.Split(' ',StringSplitOptions.RemoveEmptyEntries).Where(t=>t is not ("settings" or "setting" or "pengaturan" or "ubah" or "change" or "cara")).ToArray();if(tokens.Length==0)tokens=new[]{query};
+        var matches=settingsSearchIndex.Where(item=>tokens.All(t=>(Localization.Text(item.Title)+" "+item.Title+" "+item.Keywords).Contains(t,StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(item=>item.Title.StartsWith(query,StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(item=>item.Title.Contains(query,StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(item=>item.Control.Length>0)
+            .DistinctBy(item=>(item.Category,item.Section,item.Title,item.Category is "Notifications" or "Performance"?"":item.Control))
+            .Take(12).ToArray();
+        if(matches.Length==0){var empty=UI.Caption("No settings found. Try color, dock, lyrics, weather or notifications.",12,SettingsTheme.Quiet);empty.Margin=new(12);settingsResults.Children.Add(empty);}
+        foreach(var item in matches)
+        {
+            var result=item;var button=UI.Button(Localization.Text("Open ")+Localization.Text(result.Title),()=>OpenSettingsSearchResult(result));button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.Padding=new(12,9,12,9);button.Margin=new(0,1,0,1);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+            var labels=new StackPanel();labels.Children.Add(UI.Caption(result.Title,12,SettingsTheme.Bone));var path=UI.Text(CategoryTitle(result.Category)+(result.Section.Length>0?"  /  "+Localization.Text(FriendlySection(result.Section)):""),10,SettingsTheme.Quiet);path.Margin=new(0,3,0,0);labels.Children.Add(path);button.Content=labels;settingsResults.Children.Add(button);
+        }
+        searchResultsHost.Visibility=Visibility.Visible;
+    }
+    internal void OpenSettingsSearchResult(SettingsSearchItem item)
+    {
+        settingsSearch?.Clear();revealAllNext=!Draft.SettingsShowAll && (!EssentialSetting(item.Category,item.Section)||UsesContextRail(item.Category));if(revealAllNext && item.Category==current)revealAllSettings=false;Navigate(item.Category);
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded,()=>
+        {
+            if(current!=item.Category)return;
+            if(item.Category=="WidgetBuilder")revealWidgetBuilderTarget?.Invoke(item.Control);
+            var section=SettingTree(page).OfType<Border>().FirstOrDefault(b=>b.Tag as string==item.Section);
+            if(section!=null)ExpandSettingSection(item.Section);
+            if(item.Category=="Weather"){ExpandSettingSection("Weather");SettingTree(page).OfType<WeatherView>().FirstOrDefault()?.OpenLocationEditor();}
+            var inputs=SettingTree((DependencyObject?)section??page).OfType<Control>();
+            var target=inputs.FirstOrDefault(c=>item.Control.Length>0 && UI.Identity(c)==item.Control);
+            if(target==null && item.Control.Length>0 && item.Category is ("Notifications" or "Performance"))
+                target=inputs.FirstOrDefault(c=>AutomationProperties.GetName(c)==Localization.Text(item.Control));
+            if(target!=null)
+            {
+                if(item.Category=="AI")aiSettings?.RevealSetupTarget(target);
+                if(item.Category=="Appearance" && item.Control.StartsWith("appearance-row:",StringComparison.Ordinal))SelectAppearanceRow(item.Control["appearance-row:".Length..]);
+                for(DependencyObject? node=target;node!=null;node=node is Visual?VisualTreeHelper.GetParent(node):LogicalTreeHelper.GetParent(node))if(node is Expander expander)expander.IsExpanded=true;
+                // Collapsed Expander content is logical before it is realized visually.
+                foreach(var expander in SettingTree((DependencyObject?)section??page).OfType<Expander>().Where(x=>SettingTree(x).Contains(target)))expander.IsExpanded=true;
+                string previewPrefix=item.Category.ToLowerInvariant()+"-row:";
+                if((item.Category=="Ambience"||UsesGeometryPage(item.Category))&&item.Control.StartsWith(previewPrefix,StringComparison.Ordinal))
+                    illustratedPreview?.Invoke(item.Control[previewPrefix.Length..],true);
+                page.UpdateLayout();
+                if(item.Control.StartsWith("illustrated-control:",StringComparison.Ordinal)&&(!target.IsEnabled||!target.Focusable))
+                    ShowIllustratedPreview(item.Control["illustrated-control:".Length..]);
+                else {target.Focus();target.BringIntoView();}
+                SetSaveFeedback("Opened · "+item.Title);
+                const string generalPreviewPrefix="general-preview:";
+                if(item.Category=="Application" && target is Button button && item.Control.StartsWith(generalPreviewPrefix,StringComparison.Ordinal)
+                    && illustratedPreviewId!=item.Control[generalPreviewPrefix.Length..])
+                    button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+            else if(section!=null){foreach(var parent in SettingTree(page).OfType<Expander>().Where(e=>SettingTree(e).Contains(section)))parent.IsExpanded=true;page.UpdateLayout();section.BringIntoView();ConfigurePreviewForSection(item.Section);RefreshPreview();}
+        });
+    }
+}

@@ -1,0 +1,348 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+
+namespace MayBi;
+
+internal sealed class ActivityCapsuleSurface:IDisposable
+{
+    internal const double CapsuleWidth=96,CapsuleHeight=36,Step=42;
+    private readonly App app;
+    private readonly MayBiTools hub;
+    private readonly Action<bool> reelState;
+    private readonly Func<bool> ownerVisible;
+    private readonly StableWindow front,reel;
+    private readonly Button frontButton;
+    private readonly Border frontCard;
+    private readonly TimerActivityButtons frontActions;
+    private readonly CapsuleContent frontContent=new();
+    private readonly List<CarouselCard> cards=new();
+    private readonly StackPanel reelTrack=new(){Width=96,VerticalAlignment=VerticalAlignment.Top};
+    private readonly Canvas viewport=new(){Width=96,Height=120,ClipToBounds=true,Background=Brushes.Transparent};
+    private readonly TranslateTransform slide=new();
+    private readonly Geometry frontContour=Frozen(new RectangleGeometry(new Rect(0,0,96,36),13,13));
+    private Geometry reelContour=Geometry.Empty;
+    private (int Cards,double Slide,double Height)? contourKey;
+    private OutsideClick? outside;
+    private readonly DispatcherTimer frontClickDelay=new(){Interval=TimeSpan.FromMilliseconds(System.Windows.Forms.SystemInformation.DoubleClickTime)};
+    private Rect monitor=Rect.Empty;
+    private bool? observedVisibility;
+    private bool disposed,allowed,opening,positioned,animating,suppressFrontClick;
+    private int revision,wheelRemainder;
+    private int selectedReelRow;
+    private double reelRest;
+    private string[] renderedOrder=[];
+    private string renderedFrontId="";
+    private string frontId="",frontCaption="",frontTitle="",frontValue="",frontDetail="";
+    private MayBiActivity[]? publishedSnapshot;
+    private string publishedSelection="";
+    private (bool HighContrast,Brush Ink,Brush Muted) publishedAppearance;
+    internal int DiagnosticContentUpdates {get;private set;}
+    internal int DiagnosticRefreshCount {get;private set;}
+    internal bool ReelOpen=>reel.IsVisible;
+    internal Window FrontWindow=>front;
+    internal Window ReelWindow=>reel;
+    internal bool SlideActive=>animating;
+    internal Rect[] VisibleCardBounds=>cards.Select((_,index)=>new Rect(0,index*Step+slide.Y,96,36)).Where(bounds=>new Rect(0,0,96,viewport.Height).Contains(bounds)).ToArray();
+    private static readonly ControlTemplate captionTemplate=ButtonTemplate();
+    private static T Frozen<T>(T value) where T:Freezable{value.Freeze();return value;}
+    private static StableWindow Shell(Window owner,string title,double width,double height)=>new(){Owner=owner,Title=title,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,ShowInTaskbar=false,ShowActivated=false,Topmost=true,Width=width,Height=height};
+    internal ActivityCapsuleSurface(App app,Window owner,MayBiTools hub,Action<bool> reelState,Func<bool>? ownerVisible=null)
+    {
+        this.app=app;this.hub=hub;this.reelState=reelState;this.ownerVisible=ownerVisible??(()=>owner.IsVisible&&owner.IsLoaded);
+        front=Shell(owner,"MayBi activity capsule",96,36);reel=Shell(owner,"MayBi activity carousel",96,120);
+        MayFinderGlass.Attach(front,13,()=>frontContour);MayFinderGlass.Attach(reel,13,ReelContour);
+        frontButton=UI.CaptionButton("Activity capsule",FrontClick);ConfigureButton(frontButton);frontButton.Content=frontContent.Body;
+        frontActions=new(frontButton);frontCard=RoundedCard(frontActions.Body);front.Content=frontCard;reelTrack.RenderTransform=slide;viewport.Children.Add(reelTrack);reel.Content=viewport;
+        slide.Changed+=(_,_)=>{contourKey=null;if(reel.IsVisible)MayFinderGlass.QueueShape(reel);};
+        foreach(var window in new[]{front,reel})
+        {
+            window.SourceInitialized+=(_,_)=>{var handle=new WindowInteropHelper(window).Handle;Native.SetWindowLong(handle,-20,Native.GetWindowLong(handle,-20)|(ReferenceEquals(window,front)?0x08000080:0x80));};
+            window.PreviewMouseWheel+=(_,e)=>{Wheel(e.Delta);e.Handled=true;};
+            window.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){CloseReel();e.Handled=true;}else if(e.Key is Key.Up or Key.Down){Cycle(e.Key==Key.Up?-1:1);e.Handled=true;}};
+        }
+        frontClickDelay.Tick+=(_,_)=>{frontClickDelay.Stop();if(CanShow)ToggleReel();};
+        frontButton.PreviewMouseLeftButtonDown+=(_,e)=>
+        {
+            if(e.ClickCount!=2){suppressFrontClick=false;return;}if(app.Settings.ActivityDoubleClick=="None")return;
+            suppressFrontClick=true;e.Handled=true;DoubleClick();
+        };
+        frontButton.PreviewMouseLeftButtonUp+=(_,_)=>{if(suppressFrontClick)front.Dispatcher.BeginInvoke(DispatcherPriority.Input,()=>suppressFrontClick=false);};
+        hub.Changed+=Refresh;app.SettingsChanged+=RefreshAppearance;RefreshAppearance();
+    }
+    // The timer actions are siblings of the main button. They never invoke its click or close the reel.
+    private sealed class TimerActivityButtons
+    {
+        internal Grid Body {get;}=new();
+        private readonly StackPanel actions=new(){Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,4,0),Visibility=Visibility.Collapsed};
+        private readonly Button anchor,toggle,cancel;
+        private ActivityTimerControls? timer;
+        private Action? cancelAction;
+        private bool interactive;
+
+        internal TimerActivityButtons(Button anchor)
+        {
+            this.anchor=anchor;
+            Body.Children.Add(anchor);
+            toggle=Icons.Button("pause",Localization.Text("Pause"),()=>timer?.Toggle(),false,20);
+            cancel=Icons.Button("x",Localization.Text("Cancel"),()=>cancelAction?.Invoke(),false,20);
+            foreach(var button in new[]{toggle,cancel})
+            {
+                button.Width=button.Height=20;button.MinWidth=button.MinHeight=0;
+                button.Padding=new(3);button.Margin=new(2,0,0,0);
+                actions.Children.Add(button);
+            }
+            Body.Children.Add(actions);
+            Body.MouseEnter+=(_,_)=>ApplyVisibility();Body.MouseLeave+=(_,_)=>ApplyVisibility();
+            Body.IsKeyboardFocusWithinChanged+=(_,_)=>ApplyVisibility();
+        }
+
+        internal void Update(MayBiActivity activity,bool enabled,string suffix="")
+        {
+            string previousTitle=toggle.ToolTip?.ToString()??"";
+            timer=activity.Timer;cancelAction=activity.Cancel;interactive=enabled&&timer!=null;
+            if(timer!=null)
+            {
+                string name=Localization.Text(timer.Running?"Pause":"Resume")+" · "+activity.Title;
+                if(!string.Equals(name,previousTitle,StringComparison.Ordinal))
+                {
+                    UI.Named(toggle,name);toggle.ToolTip=name;Motion.Icon(toggle,timer.Running?"pause":"play",11);
+                    UI.Named(cancel,Localization.Text("Cancel")+" · "+activity.Title);cancel.ToolTip=AutomationProperties.GetName(cancel);
+                }
+                AutomationProperties.SetAutomationId(toggle,"ActivityTimerToggle:"+activity.Id+suffix);
+                AutomationProperties.SetAutomationId(cancel,"ActivityTimerCancel:"+activity.Id+suffix);
+            }
+            ApplyVisibility();
+        }
+
+        private void ApplyVisibility()
+        {
+            bool show=interactive&&(Body.IsMouseOver||Body.IsKeyboardFocusWithin);
+            var visible=show?Visibility.Visible:Visibility.Collapsed;
+            if(actions.Visibility==visible)return;
+            actions.Visibility=visible;
+            anchor.Margin=show?new Thickness(0,0,44,0):new Thickness(0);
+        }
+    }
+    private static ControlTemplate ButtonTemplate()
+    {
+        var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty,HorizontalAlignment.Stretch);presenter.SetValue(ContentPresenter.VerticalAlignmentProperty,VerticalAlignment.Stretch);
+        return new ControlTemplate(typeof(Button)){VisualTree=presenter};
+    }
+    private static void ConfigureButton(Button button)
+    {button.Margin=new(0);button.Padding=new(0);button.MinHeight=0;button.Background=Brushes.Transparent;button.Tag=new CornerRadius(13);button.Template=captionTemplate;button.HorizontalContentAlignment=HorizontalAlignment.Stretch;}
+    private static Border RoundedCard(UIElement child){var card=MayFinderAppearance.Card(child,13,false);card.Background=MayFinderAppearance.Capsule;card.Tag="MayFinderPreserve";return card;}
+    private Geometry ReelContour()
+    {
+        var key=(cards.Count,slide.Y,viewport.Height);if(contourKey==key)return reelContour;
+        var group=new GeometryGroup();for(int i=0;i<cards.Count;i++)group.Children.Add(new RectangleGeometry(new Rect(0,i*Step+slide.Y,96,36),13,13));
+        contourKey=key;return reelContour=Frozen(group);
+    }
+    internal bool ContainsScreenPoint(Point physical)
+    {
+        foreach(var window in new[]{front,reel})if(window.IsVisible){try{var point=window.PointFromScreen(physical);if(new Rect(0,0,window.ActualWidth,window.ActualHeight).Contains(point)&&MayFinderGlass.Contains(window,point))return true;}catch(InvalidOperationException){}}
+        return false;
+    }
+    private sealed class CapsuleContent
+    {
+        internal readonly Grid Body=new(){Margin=new(7,2,7,2)};
+        private readonly TextBlock value=UI.Text("",12,MayFinderAppearance.Ink),detail=UI.Text("",9,MayFinderAppearance.Muted);
+        private string icon="";
+        private Brush? ink,muted;
+        private bool highContrast;
+        internal CapsuleContent()
+        {
+            Body.ColumnDefinitions.Add(new(){Width=new GridLength(16)});Body.ColumnDefinitions.Add(new());Body.Children.Add(new Grid());
+            var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right};value.HorizontalAlignment=HorizontalAlignment.Right;value.FontWeight=FontWeights.Medium;value.TextTrimming=TextTrimming.CharacterEllipsis;value.MaxWidth=61;
+            detail.TextTrimming=TextTrimming.CharacterEllipsis;detail.TextWrapping=TextWrapping.NoWrap;detail.MaxWidth=61;text.Children.Add(value);text.Children.Add(detail);Grid.SetColumn(text,1);Body.Children.Add(text);
+        }
+        internal void Update(MayBiActivity activity,bool neighbor=false)
+        {
+            var currentInk=MayFinderAppearance.Ink;var currentMuted=MayFinderAppearance.Muted;
+            var glyph=FunctionIconCatalog.Activity(App.Current?.Settings,activity.Id,activity.Icon);
+            if(icon!=glyph||ink!=currentInk||highContrast!=Accessibility.HighContrast){icon=glyph;highContrast=Accessibility.HighContrast;Body.Children.RemoveAt(0);var symbol=Icons.Create(icon,13,currentInk);symbol.VerticalAlignment=VerticalAlignment.Center;Body.Children.Insert(0,symbol);}
+            if(value.Text!=activity.Value)value.Text=activity.Value;if(detail.Text!=activity.Detail)detail.Text=activity.Detail;
+            double opacity=neighbor?.8:1;if(Body.Opacity!=opacity)Body.Opacity=opacity;
+            if(ink!=currentInk){ink=currentInk;value.Foreground=ink;}
+            if(muted!=currentMuted){muted=currentMuted;detail.Foreground=muted;}
+        }
+    }
+    private sealed class CarouselCard
+    {
+        internal readonly CapsuleContent Content=new();
+        internal readonly Button Button;
+        internal readonly Border Border;
+        internal readonly TimerActivityButtons TimerActions;
+        internal string Id="",Caption="",Title="",Value="",Detail="";
+        internal int Offset=int.MaxValue;
+        internal CarouselCard(Action<string> select)
+        {
+            Button=UI.CaptionButton("Activity capsule",()=>select(Id));ConfigureButton(Button);Button.Height=36;Button.Content=Content.Body;
+            TimerActions=new(Button);Border=RoundedCard(TimerActions.Body);Border.Width=96;Border.Height=36;Border.Margin=new(0,0,0,6);
+        }
+    }
+    private void RefreshAppearance()
+    {
+        if(disposed)return;
+        if(animating&&(!Motion.Enabled||Motion.SimplifyEffects))StopSlide(reelRest);
+        MayFinderGlass.Apply(front);MayFinderGlass.Apply(reel);frontCard.Background=MayFinderAppearance.Capsule;frontCard.BorderBrush=MayFinderAppearance.Line;
+        foreach(var card in cards){card.Border.Background=MayFinderAppearance.Capsule;card.Border.BorderBrush=MayFinderAppearance.Line;}
+        RefreshCore(true);
+    }
+    private void Refresh()=>RefreshCore(false);
+    private void RefreshCore(bool force)
+    {
+        if(disposed)return;if(app.DiagnosticMode)DiagnosticRefreshCount++;
+        observedVisibility=CanShow;if(observedVisibility!=true){HideWindows();return;}
+        var list=hub.ActivityRegistry.OrderedSnapshot(app.Settings);if(list.Length==0){HideWindows();return;}
+        var activity=list[FrontIndex(list)];
+        // Other tool producers may raise Changed without changing any activity.
+        // Readiness, appearance and selection changes still repaint immediately.
+        var appearance=(Accessibility.HighContrast,MayFinderAppearance.Ink,MayFinderAppearance.Muted);
+        if(!force&&ReferenceEquals(publishedSnapshot,list)&&publishedSelection==activity.Id&&publishedAppearance==appearance&&(front.IsVisible||reel.IsVisible))return;
+        publishedSnapshot=list;publishedSelection=activity.Id;publishedAppearance=appearance;if(app.DiagnosticMode)DiagnosticContentUpdates++;
+        frontContent.Update(activity);
+        frontActions.Update(activity,true);
+        string frontDescription=activity.Tooltip??activity.Detail;
+        if(frontTitle!=activity.Title||frontValue!=activity.Value||frontCaption.Length==0||frontDetail!=frontDescription)
+        {
+            frontTitle=activity.Title;frontValue=activity.Value;frontDetail=frontDescription;frontCaption=activity.Title+" · "+activity.Value;
+            frontButton.ToolTip=frontCaption+(frontDetail.Length>0?"\n"+frontDetail:"")+"\n"+Localization.Text("Click: carousel. Scroll up or down: another activity.");
+            UI.Named(frontButton,frontCaption);AutomationProperties.SetHelpText(frontButton,frontDetail);
+        }
+        if(frontId!=activity.Id){frontId=activity.Id;AutomationProperties.SetAutomationId(frontButton,"ActivityCapsule:"+activity.Id);}
+        if(reel.IsVisible){if(!opening)RenderReel(0,list);}else if(!front.IsVisible&&!opening)front.Show();
+    }
+    private int FrontIndex(MayBiActivity[] list){for(int i=0;i<list.Length;i++)if(list[i].Id==hub.ActivityRegistry.FrontId)return i;return 0;}
+    internal void SetVisible(bool visible){if(allowed==visible)return;allowed=visible;Refresh();}
+    private bool CanShow=>allowed&&positioned&&ownerVisible();
+    internal void Place(Rect island,Rect work,bool visible)
+    {
+        if(disposed)return;
+        monitor=work;allowed=visible;var placement=PowerDropPlacement.Place(island,work,1);positioned=placement!=null;if(placement==null){observedVisibility=false;HideWindows();return;}
+        var bounds=placement.Value.Bounds;double top=bounds.Y+(bounds.Height-36)/2;
+        if(front.Left!=bounds.X)front.Left=bounds.X;if(front.Top!=top)front.Top=top;
+        // Island motion moves the owned window without republishing its content.
+        // Still re-evaluate readiness for a just-loaded or newly revealed owner.
+        if(observedVisibility!=CanShow)Refresh();if(reel.IsVisible)PositionReel();
+    }
+    private void PositionReel()
+    {
+        if(monitor.IsEmpty)return;double left=Math.Clamp(front.Left,monitor.Left,Math.Max(monitor.Left,monitor.Right-96));if(reel.Left!=left)reel.Left=left;
+        // Unfold at the front capsule rather than drawing the selected activity twice.
+        double top=Math.Clamp(front.Top-selectedReelRow*Step,monitor.Top,Math.Max(monitor.Top,monitor.Bottom-reel.Height));if(reel.Top!=top)reel.Top=top;
+    }
+    internal void ToggleReel(){if(reel.IsVisible)CloseReel();else OpenReel();}
+    private void FrontClick()
+    {
+        if(disposed||!CanShow)return;
+        if(suppressFrontClick){suppressFrontClick=false;return;}if(app.Settings.ActivityDoubleClick=="None"){ToggleReel();return;}
+        frontClickDelay.Stop();frontClickDelay.Start();
+    }
+    internal void DoubleClick()
+    {
+        if(disposed||!CanShow)return;
+        frontClickDelay.Stop();CloseReel();if(app.Settings.ActivityDoubleClick=="Next")Cycle(1);else if(app.Settings.ActivityDoubleClick=="Open")hub.ActivityRegistry.Front(app.Settings)?.Open();
+    }
+    internal void OpenReel()
+    {
+        if(disposed||reel.IsVisible||!CanShow)return;var list=hub.ActivityRegistry.OrderedSnapshot(app.Settings);if(list.Length==0)return;
+        frontClickDelay.Stop();
+        opening=true;reelState(true);RenderReel(0,list);PositionReel();reel.Show();front.Hide();MayFinderGlass.Apply(reel);
+        outside=app.DiagnosticMode?null:new OutsideClick(reel,CloseReel,point=>MayFinderGlass.Contains(reel,point),additionalScreenArea:ContainsScreenPoint);opening=false;
+        if(!app.DiagnosticMode){reel.Activate();cards.FirstOrDefault(card=>AutomationProperties.GetItemStatus(card.Button)==Localization.Text("Selected"))?.Button.Focus();}
+    }
+    internal void CloseReel()=>CloseReel(true);
+    private void CloseReel(bool restoreFront)
+    {
+        if(disposed)return;frontClickDelay.Stop();wheelRemainder=0;
+        if(!reel.IsVisible&&!opening)return;
+        StopSlide(reelRest);outside?.Dispose();outside=null;
+        reel.Hide();reelState(false);if(restoreFront&&CanShow&&hub.ActivityRegistry.Front(app.Settings)!=null&&!front.IsVisible)front.Show();
+    }
+    internal void Wheel(int delta)
+    {
+        int steps=WheelSteps(delta,ref wheelRemainder);if(steps!=0)Cycle(steps);
+    }
+    internal static int WheelSteps(int delta,ref int remainder)
+    {
+        if(delta==0)return 0;
+        if(Math.Sign(delta)!=Math.Sign(remainder))remainder=0;
+        long total=(long)remainder+delta;remainder=(int)(total%120);
+        return -(int)(total/120);
+    }
+    private void StopSlide(double rest)
+    {
+        revision++;animating=false;slide.BeginAnimation(TranslateTransform.YProperty,null);slide.Y=rest;
+    }
+    internal void Cycle(int direction)
+    {
+        if(disposed||!CanShow||direction==0||hub.ActivityRegistry.OrderedSnapshot(app.Settings).Length<2)return;
+        frontClickDelay.Stop();
+        // Apply every notch immediately. A burst snaps to the latest selection
+        // rather than replaying missed intermediate slides or leaving stale input.
+        bool animate=!animating&&Math.Abs((long)direction)==1;
+        if(animating)StopSlide(reelRest);
+        hub.ActivityRegistry.Cycle(app.Settings,direction);opening=true;try{hub.RaiseChanged();}finally{opening=false;}if(reel.IsVisible)RenderReel(animate?direction:0);
+    }
+    private void RenderReel(int direction,MayBiActivity[]? snapshot=null)
+    {
+        var list=snapshot??hub.ActivityRegistry.OrderedSnapshot(app.Settings);if(list.Length==0){CloseReel();return;}
+        int current=FrontIndex(list);
+        bool namedTimers=list.Any(activity=>activity.Timer!=null);
+        int maximum=namedTimers?Math.Clamp(app.Session.NamedTimerVisibleRows,1,3):3;
+        int availableRows=monitor.IsEmpty?maximum:Math.Max(1,(int)Math.Floor((monitor.Height+6)/Step));
+        int visible=Math.Min(Math.Min(maximum,availableRows),list.Length);
+        bool circular=list.Length>=3||namedTimers&&list.Length>1;
+        int count=circular?5:list.Length;
+        bool structural=cards.Count!=count;
+        int row=visible==3?1:0;
+        double rest=circular?(row-2)*Step:0;
+        bool changedRest=rest!=reelRest;
+        reelRest=rest;selectedReelRow=row;
+        bool orderChanged=renderedOrder.Length!=list.Length;
+        for(int i=0;!orderChanged&&i<list.Length;i++)orderChanged=renderedOrder[i]!=list[i].Id;
+        if(orderChanged)renderedOrder=list.Select(activity=>activity.Id).ToArray();
+        bool selectionChanged=renderedFrontId!=list[current].Id;renderedFrontId=list[current].Id;
+        // Producer ticks update retained text only. They must not cancel a user's slide or focus.
+        // A changed activity order or external selection invalidates the slide's old neighbors.
+        bool restoreFocus=structural&&reel.IsKeyboardFocusWithin;
+        if(structural||changedRest||(animating&&(orderChanged||selectionChanged)))StopSlide(rest);
+        if(structural){reelTrack.Children.Clear();cards.Clear();for(int i=0;i<count;i++){var card=new CarouselCard(id=>{hub.ActivityRegistry.Select(id);hub.RaiseChanged();CloseReel();});cards.Add(card);reelTrack.Children.Add(card.Border);}contourKey=null;}
+        double height=visible*Step-6;if(viewport.Height!=height){viewport.Height=height;reel.Height=height;contourKey=null;if(reel.IsVisible)PositionReel();}
+        for(int i=0;i<count;i++)
+        {
+            int offset=circular?i-2:i;var activity=list[(current+offset+list.Length*4)%list.Length];var card=cards[i];bool center=offset==0;
+            card.Content.Update(activity,!center);
+            bool shown=circular?offset>=-row&&offset<visible-row:i<visible;
+            card.TimerActions.Update(activity,shown,":"+offset);
+            bool changedCaption=card.Title!=activity.Title||card.Value!=activity.Value||card.Caption.Length==0;
+            if(changedCaption){card.Title=activity.Title;card.Value=activity.Value;card.Caption=activity.Title+" · "+activity.Value;UI.Named(card.Button,card.Caption);}
+            string description=activity.Tooltip??activity.Detail;
+            if(changedCaption||card.Detail!=description){card.Detail=description;card.Button.ToolTip=card.Caption+"\n"+description;AutomationProperties.SetHelpText(card.Button,description);}
+            if(card.Id!=activity.Id||card.Offset!=offset)AutomationProperties.SetAutomationId(card.Button,"ActivityChoice:"+activity.Id+":"+offset);
+            card.Id=activity.Id;
+            card.Button.Focusable=shown;
+            if(card.Offset!=offset){card.Offset=offset;AutomationProperties.SetItemStatus(card.Button,Localization.Text(center?"Selected":"Not selected"));}
+        }
+        if(restoreFocus)cards.FirstOrDefault(card=>card.Offset==0)?.Button.Focus();
+        if(direction!=0&&!orderChanged&&circular&&Motion.Enabled&&!Motion.SimplifyEffects)
+        {
+            int generation=++revision;animating=true;var animation=new DoubleAnimation(rest+Math.Sign(direction)*Step,rest,TimeSpan.FromMilliseconds(220)){EasingFunction=new ExponentialEase{Exponent=6,EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop};
+            animation.Completed+=(_,_)=>{if(generation!=revision)return;StopSlide(rest);};
+            slide.Y=rest;slide.BeginAnimation(TranslateTransform.YProperty,animation);
+        }
+        if(structural||direction!=0)MayFinderGlass.QueueShape(reel);
+    }
+    private void HideWindows(){publishedSnapshot=null;CloseReel(false);if(front.IsVisible)front.Hide();}
+    internal void Hide(){observedVisibility=null;HideWindows();}
+    public void Dispose(){if(disposed)return;CloseReel(false);disposed=true;hub.Changed-=Refresh;app.SettingsChanged-=RefreshAppearance;front.Close();reel.Close();}
+}

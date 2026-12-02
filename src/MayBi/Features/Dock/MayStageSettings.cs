@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace MayBi;
+
+public sealed partial class Settings
+{
+    public bool MayStageGroupByApp {get;set;}
+    public bool MayStageCompactStack {get;set;}
+    public bool MayStageAutoSize {get;set;}=true;
+    public List<string> MayStagePrivateApps {get;set;}=[];
+    public List<MayStageWindowGroup> MayStageGroups {get;set;}=[];
+}
+
+public sealed class MayStageWindowGroup
+{
+    public string Id {get;set;}=Guid.NewGuid().ToString("N");
+    public string Name {get;set;}="";
+    public List<MayStageGroupMember> Members {get;set;}=[];
+}
+public sealed record MayStageGroupMember(string App,string Caption);
+
+internal sealed record StageWindowCollection(string Id,string Name,DockWindow[] Windows,bool Manual);
+
+internal static class MayStagePolicy
+{
+    internal static string AppIdentity(DockWindow window)=>DockPinPolicy.Valid(window.Shortcut)?DockPinPolicy.Identity(window.Shortcut):"";
+    internal static bool Private(Settings settings,DockWindow window)
+        =>settings.MayStagePrivateApps.Contains(AppIdentity(window),StringComparer.OrdinalIgnoreCase);
+    internal static void SetPrivate(Settings settings,DockWindow window,bool value)
+    {
+        string id=AppIdentity(window);if(id.Length==0)return;
+        settings.MayStagePrivateApps.RemoveAll(a=>a.Equals(id,StringComparison.OrdinalIgnoreCase));
+        if(value)settings.MayStagePrivateApps.Add(id);
+    }
+    internal static bool ValidApp(string? id)=>!string.IsNullOrWhiteSpace(id)&&id.Length<=4096&&!id.Any(char.IsControl)&&
+        (id.StartsWith("target:",StringComparison.OrdinalIgnoreCase)||id.StartsWith("app:",StringComparison.OrdinalIgnoreCase));
+    internal static void Normalize(Settings settings)
+    {
+        settings.MayStagePrivateApps=(settings.MayStagePrivateApps??[]).Where(ValidApp).Distinct(StringComparer.OrdinalIgnoreCase).Take(4096).ToList();
+        settings.MayStageGroups=(settings.MayStageGroups??[]).Where(g=>g!=null&&Guid.TryParseExact(g.Id,"N",out _)&&DockPersonalization.ValidName(g.Name))
+            .DistinctBy(g=>g.Id,StringComparer.Ordinal).Take(64).ToList();
+        foreach(var group in settings.MayStageGroups)
+        {
+            group.Name=group.Name.Trim();
+            group.Members=(group.Members??[]).Where(m=>m!=null&&ValidApp(m.App)&&m.Caption!=null&&m.Caption.Length<=512)
+                .Distinct().Take(128).ToList();
+        }
+    }
+    // Remember exact live identities during caption changes. Saved app/caption
+    // pairs only bind a newly opened HWND when that choice is unambiguous.
+    internal static StageWindowCollection[] Collections(Settings settings,IReadOnlyList<DockWindow> windows,Dictionary<DockWindowIdentity,string> live)
+    {
+        var assigned=new HashSet<DockWindowIdentity>();var groups=new List<StageWindowCollection>();
+        foreach(var group in settings.MayStageGroups)
+        {
+            var members=new List<DockWindow>();
+            var bound=new HashSet<MayStageGroupMember>();
+            foreach(var window in windows.Where(w=>live.TryGetValue(new(w.Handle,w.Pid),out var id)&&id==group.Id))
+            {
+                var identity=new DockWindowIdentity(window.Handle,window.Pid);if(assigned.Contains(identity))continue;
+                live[identity]=group.Id;assigned.Add(identity);members.Add(window);
+                string app=AppIdentity(window);
+                var descriptor=group.Members.FirstOrDefault(m=>!bound.Contains(m)&&m.App.Equals(app,StringComparison.OrdinalIgnoreCase)&&m.Caption==window.Title)
+                    ??group.Members.FirstOrDefault(m=>!bound.Contains(m)&&m.App.Equals(app,StringComparison.OrdinalIgnoreCase));
+                if(descriptor!=null)bound.Add(descriptor);
+            }
+            foreach(var member in group.Members)
+            {
+                if(bound.Contains(member))continue;
+                var candidates=windows.Where(w=>!assigned.Contains(new(w.Handle,w.Pid))&&!live.ContainsKey(new(w.Handle,w.Pid))&&AppIdentity(w).Equals(member.App,StringComparison.OrdinalIgnoreCase)).ToArray();
+                var exact=candidates.Where(w=>w.Title==member.Caption).ToArray();
+                var window=exact.Length==1?exact[0]:exact.Length==0&&candidates.Length==1&&settings.MayStageGroups.Sum(g=>g.Members.Count(m=>m.App.Equals(member.App,StringComparison.OrdinalIgnoreCase)))==1?candidates[0]:null;
+                if(window==null)continue;
+                var identity=new DockWindowIdentity(window.Handle,window.Pid);live[identity]=group.Id;assigned.Add(identity);members.Add(window);
+            }
+            if(members.Count>0)groups.Add(new(group.Id,group.Name,windows.Where(members.Contains).ToArray(),true));
+        }
+        var remaining=windows.Where(w=>!assigned.Contains(new(w.Handle,w.Pid))).ToArray();
+        foreach(var window in remaining)
+        {
+            var identity=new DockWindowIdentity(window.Handle,window.Pid);if(assigned.Contains(identity))continue;
+            string app=AppIdentity(window);
+            var members=settings.MayStageGroupByApp&&app.Length>0?remaining.Where(w=>AppIdentity(w).Equals(app,StringComparison.OrdinalIgnoreCase)).ToArray():[window];
+            foreach(var member in members)assigned.Add(new(member.Handle,member.Pid));
+            groups.Add(new(members.Length>1?"auto:"+app:$"single:{window.Pid}:{window.Handle}",window.Name,members,false));
+        }
+        // The input order already encodes explicit Stage priority/pinning.
+        var positions=windows.Select((w,i)=>(w.Handle,i)).ToDictionary(p=>p.Handle,p=>p.i);
+        return groups.OrderBy(g=>g.Windows.Min(w=>positions[w.Handle])).ToArray();
+    }
+    internal static double AdaptiveSize(double configured,double available,int count,bool enabled)
+        =>!enabled||count<=1?configured:Math.Clamp((available-Math.Max(0,count-1)*12)/Math.Max(1,count)-40,72,configured);
+}

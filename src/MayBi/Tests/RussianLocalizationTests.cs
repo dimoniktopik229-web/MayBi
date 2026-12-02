@@ -1,0 +1,57 @@
+using System;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Windows.Controls;
+
+namespace MayBi;
+
+internal static class RussianLocalizationTests
+{
+    internal static void Run(Action<string,Action> test)
+    {
+        static void Assert(bool value,string reason){if(!value)throw new Exception(reason);}
+        test("Russian catalog covers base captions and preserves format arguments",()=>
+        {
+            foreach(string key in LocalizationCatalog.English.Keys)
+            {
+                Assert(Localization.Russian.TryGetValue(key,out var value) && !string.IsNullOrWhiteSpace(value),"Russian caption missing: "+key);
+                var original=Regex.Matches(key,@"\{[^{}]+\}").Select(m=>m.Value).OrderBy(x=>x);
+                var translated=Regex.Matches(value!,@"\{[^{}]+\}").Select(m=>m.Value).OrderBy(x=>x);
+                Assert(original.SequenceEqual(translated),"Russian placeholders differ: "+key);
+            }
+        });
+        test("Russian formatted-caption matchers are allocated only for their own prefix",()=>
+        {
+            var first=new Localization.RussianCaptionPattern("Available: {0}","Доступно: {0}");
+            var second=new Localization.RussianCaptionPattern("Memory: {0}/{1} GB","Память: {1} и {0} ГБ");
+            Assert(!first.MatcherCreated&&!second.MatcherCreated,"Unused patterns constructed regex objects.");
+            Assert(first.Translate("Unrelated")==null && !first.MatcherCreated,"An unrelated caption constructed a regex.");
+            Assert(second.Translate("Memory: 12/32 GB")=="Память: 32 и 12 ГБ","Formatted caption placeholders were lost or reordered.");
+            Assert(second.MatcherCreated&&!first.MatcherCreated,"One caption initialized an unrelated regex.");
+            Assert(second.Translate("Memory: 12/32 MB")==null,"A mismatched suffix was translated.");
+            Assert(second.Translate("Memory: 4/8 GB")=="Память: 8 и 4 ГБ","Repeated matching did not preserve current arguments.");
+        });
+        test("Russian language preserves user text and stored option identities",()=>
+        {
+            try
+            {
+                Localization.Configure(new Settings{UiLanguage="ru"});
+                Assert(Localization.Text("Settings")=="Настройки","Russian language was not selected.");
+                Assert(UI.Text("Settings").Text=="Settings","User text was translated.");
+                var choices=new ComboBox{ItemsSource=new[]{"On","Off"},ItemTemplate=Localization.OptionTemplate,SelectedIndex=0};
+                Assert((string)choices.SelectedItem=="On","Translation changed a stored option ID.");
+                var template=Localization.OptionTemplate;template.Seal();var label=(TextBlock)template.LoadContent();
+                var converter=label.GetBindingExpression(TextBlock.TextProperty)!.ParentBinding.Converter;
+                Assert((string)converter.Convert("On",typeof(string),null!,System.Globalization.CultureInfo.InvariantCulture)=="Вкл.","Option caption was not translated.");
+            }
+            finally{Localization.Configure(new Settings());}
+        });
+        test("Removed GPT transports and browser assemblies are absent",()=>
+        {
+            var assembly=typeof(App).Assembly;
+            foreach(string type in new[]{"CodexChatWindow","CodexStreamChat","DesktopChatBridge","DesktopPetVoice","ChatGptWindow"})
+                Assert(assembly.GetType("MayBi."+type)==null,"Removed GPT type remains: "+type);
+            Assert(!assembly.GetReferencedAssemblies().Any(a=>a.Name!.StartsWith("Microsoft.Web.WebView2",StringComparison.Ordinal)),"Embedded browser dependency remains.");
+        });
+    }
+}

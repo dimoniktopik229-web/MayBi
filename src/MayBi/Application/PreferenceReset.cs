@@ -1,0 +1,155 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace MayBi;
+
+internal static class PreferenceReset
+{
+    private static readonly string[] SharedDisplayPreferences=[nameof(Settings.MayDockIndependentDisplays),nameof(Settings.MayDockDisplayProfiles)];
+    private const string StagePreferenceNames="MayStageAppPreferences MayStageEnabled MayStageIncludeMinimized MayStageHideActive MayStageMonitor MayStageEdge MayStageVisibility MayStagePreviewSize MayStageMaxCards MayStageShowWindowTitle MayStageLivePreviews MayStageGroupByApp MayStageCompactStack MayStageAutoSize MayStagePrivateApps MayStageGroups";
+    // Older backups may predate these settings, regardless of which category
+    // now owns them. Preserve the newer values when restoring such a backup.
+    private static readonly string[] ExpandedModePreferences="AdaptiveContrast ManualContrastOpacity ContextSuggestionsEnabled ModeQuietNotifications ActiveModeProfile ModeProfiles PreviousModeSnapshot VideoModeEnabled VideoHideSurfaces VideoQuietNotifications LocalRulesEnabled LocalRulesPausedUntil LocalModeRules LocalAudioProfiles PetBodyColor PetEditorHat PetEditorMood PetEditorReduceMotion MayDockIdleOpacity MayDockIdleMonochrome MayDockIdleRail MayDockHoverAnimationMs MayDockHideAnimationMs MayDockIconStyle MayDockLibraryEnabled MayDockLibraryAutoAdd MayDockLibraryColumns MayDockLibraryRows MayDockLibraryIconSize MayDockLibraryDim MayDockLibraryShowNames GlassOpacity GlassPalette GlassTintColor GlassTintStrength MayDockItemOrder MayDockHiddenUtilities MayDockCustomNames MayDockLibraryMode MayDockSeparateRunning MayDockLibraryHorizontalSpacing MayDockLibraryVerticalSpacing MayDockLibrarySnapToGrid MayDockLibraryBlur MayDockLibrarySortByCategory MayDockLibrarySortMode MayDockLibraryPages MayDockLibraryPagesInitialized MayDockLibraryPageCapacity MayDockLibraryItemSizes MayDockLibraryAddedAt WindowsTaskbarHideEnabled WindowsTaskbarHotkeyModifiers WindowsTaskbarHotkeyKey MayDockLibraryAllIconSize MayDockLibraryAllHorizontalSpacing MayDockLibraryAllVerticalSpacing MayDockLibraryAllFieldWidth MayDockLibraryAllFieldHeight MayDockLibraryAutoRefresh MayDockAppGroups MayDockOffsetX MayDockOffsetY MayDockZonePercent MayDockSegmented MayDockSeparatorSize MayDockRecentFilesEnabled MayDockRecentAddonEdge MayDockRecentDockSide MayDockFolderHoverPreview MayDockWaveWidth MayDockIndicatorStyle MayDockIndicatorLength MayDockIndicatorThickness MayDockIndicatorOpacity MayDockPinnedSizePercent MayDockRunningSizePercent MayDockUtilitySizePercent MayDockSmartCollections MayDockLibraryRibbonPins MayDockLibraryIconImportUndo MayDockLibraryLabelSize MayDockLibraryLabelMode MayDockLibraryIconShape MayDockLibraryShadow MayDockLibraryAlignmentGuides MayDockFileDropEnabled MayDockIndependentDisplays MayDockDisplayProfiles MayDockItemAppearances MayDockDividers MayStageAppPreferences MayDockSavedLayouts MayDockPreviousLayout MayDockPreviousLibraryLayout MayDockLibraryUsage MayStageHideActive AppearancePacks PreviousAppearance MayFinderMonitoringAppearance MayStageGroupByApp MayStageCompactStack MayStageAutoSize MayStagePrivateApps MayStageGroups PanelNavigationStyle VolumeIndicatorStyle ReplaceSystemVolumeKeys".Split(' ');
+    internal static readonly Dictionary<string,string[]> Categories=new()
+    {
+        ["ModeFeatures"]="ModeQuietNotifications ActiveModeProfile ModeProfiles PreviousModeSnapshot LocalRulesEnabled LocalRulesPausedUntil LocalModeRules".Split(' '),
+        ["WidgetBuilder"]="CustomIslandWidgets".Split(' '),
+        // History collection and retention are privacy/data controls, not resettable preferences.
+        ["OrganizationTools"]=Array.Empty<string>(),
+        ["ActivityCapsules"]="ActivityKindOrder ActivityEnabledKinds ActivityDoubleClick CapsuleLeftOrder CapsuleLeftClick CapsuleLeftDoubleClick CapsuleLeftWheel".Split(' '),
+        ["SmartWarnings"]="SmartDiskWarnings SmartRamWarnings SmartHungWarnings SmartDiskFreeGb SmartRamPercent SmartHungSeconds SmartWarningCooldownMinutes".Split(' '),
+        ["CaptureTools"]="CaptureRecordingFolder CaptureRecordingAutoSave CaptureRecording720p CaptureRecordingFps CaptureRecordingCountdown CaptureRecordingSystemAudio CaptureRecordingMicrophone CaptureOcrLanguage CaptureQuality CaptureBitrateMbps CaptureCodec CaptureSystemEndpoint CaptureMicrophoneEndpoint CaptureMaximumHeight CaptureRecordingReserveMiB CaptureRecordingWarningMinutes CaptureMicrophoneProbeSeconds CaptureEraseMicrophoneProbeOnClose".Split(' '),
+        ["DesktopTools"]="FloatingNoteEnabled FloatingNoteAutoHide FloatingNoteSnapToGrid FloatingNoteZone MusicDuckingEnabled MusicDuckingPercent MusicDuckingTransitionMs MusicDuckingApps PhoneTransferExpiryMinutes".Split(' '),
+        ["Ambience"]="CoverAmbient ClosedAmbient AmbientStrength AmbientSpread AmbientMotion AmbientScope AmbientWidgets AmbientColorSource AmbientCustomColor AmbientSecondaryColor AmbientPalette AmbientDirection AmbientHeight AmbientBalance AmbientSoftness AmbientAudioResponse AmbientSensitivity".Split(' '),
+        ["Wallpapers"]="WallpaperEnabled WallpaperLibrary WallpaperAssignments WallpaperPauseFullscreen WallpaperPauseMaximized WallpaperPauseBattery WallpaperPausePerMonitor WallpaperEnginePath WallpaperSceneHostPath WallpaperSceneAssetsPath".Split(' '),
+        ["Performance"]="EcoMode InterfaceRenderMode".Split(' '),
+        ["Motion"]="InteractionMotion AnimationMs ReduceMotion LiveActivity Performance".Split(' '),
+        ["Clipboard"]="ClipboardHistory ClipboardTemporaryMinutes ClipboardTemporaryClearOnLock".Split(' '),
+        ["Weather"]="WeatherCity WeatherLatitude WeatherLongitude WeatherUnits".Split(' '),
+        ["Visibility"]="MayFinderControlsAutoHide MayFinderLeftCapsuleAutoHide StartMenuAutoHide MayFinderMonitoringAutoHide MayFinderMonitoringAutoHideOverrides HideFullscreen HideMaximized AlwaysTucked TuckEdge TuckHotkeyEnabled TuckHotkeyKey TuckHotkeyModifiers VisibilityHotkeyEnabled VisibilityHotkeyKey VisibilityHotkeyModifiers SmartActivities BrowserMediaPreviews VideoModeEnabled VideoHideSurfaces VideoQuietNotifications".Split(' '),
+        ["Notifications"]="ExternalNotifications ExternalNotificationPopup ExternalNotificationText ExternalNotificationQuietHours ExternalNotificationMergeMinutes ExternalNotificationMuted CountdownSound CountdownSoundVolume CountdownSoundFile NotificationSeconds NotificationAnimation QuietHours QuietStart QuietEnd NotificationsSnoozedUntil NotificationDelivery NotifyTimer NotifyFocus NotifyDownloads NotifyUpdates NotifyFailures DownloadsEnabled DownloadsFolder".Split(' '),
+        ["Appearance"]="PetCharacter PetProfiles PetSparkFollowPointer PetSparkIdleMotion PetLiveReactions PetRareReactions PetReactionChance PetReactionCooldownSeconds PowerTimerAppearance Preset Radius Background CollapsedSameColor CollapsedBackground CollapsedOpacity MayFinderStyle Accent Opacity SettingsMaterial GlassStyle GlassStrength GlassOpacity GlassPalette GlassTintColor GlassTintStrength AppearancePacks PreviousAppearance AlbumAccent ControlFill ControlBorder SelectionFill CategoryStyle PanelNavigationStyle BoldMediaTitle BoldHeadings RecentColors AdaptiveContrast ManualContrastOpacity PetBodyColor PetEditorHat PetEditorMood PetEditorReduceMotion".Split(' '),
+        ["Layout"]="FollowMonitorAnimation FollowMonitorDuration DockUnlocked PanelAutoHeight ClosedClockPosition Width Height Horizontal DockEdge DockVertical DockInset Top Monitor DisplayMode CompactLayout PanelWidth PanelMaxHeight PanelPadding PanelScale SectionGap".Split(' '),
+        ["Content"]="HoverFollowsWidgets Widgets Tools QuickAccessTiles FunctionIcons HoverViews FocusMinutes BreakMinutes ContextSuggestionsEnabled".Split(' '),
+        ["Controls"]="HoverPeek TwoStageHover HoverWidth HoverHeight HoverDelayMs HoverDetailDelayMs SwipeDistance PanelSwipe DropReveal DetachablePreviews CoverGestures WheelAction MiddleAction VolumeStep HotkeyEnabled HotkeyKey HotkeyModifiers".Split(' '),
+        ["Audio"]="MediaIntegrationEnabled MediaFollowsPlayback ExcludeBrowserMedia WaveformSource WaveformSensitivity LyricsEnabled LyricsAnimation LyricsTextMode LyricsOffset ClosedMediaIcon ClosedMediaContent ReactiveFeedback WaveformIdleMotion VolumeFeedback VolumeIndicatorStyle ReplaceSystemVolumeKeys BrightnessFeedback LocalAudioProfiles".Split(' '),
+        ["System"]="Clock24Hour ClockSeconds ShowDate MonitorNetwork MonitorStorage MonitorProcesses".Split(' '),
+        ["MayFinder"]="MayFinderLeftCapsuleWidth MayFinderLeftCapsuleHeight MayFinderRightCapsuleWidth MayFinderRightCapsuleHeight MayFinderMonitoringMoveEnabled MayFinderMonitoringSnapToGrid MayFinderMonitoringGridSize MayFinderMonitoringPositions MayFinderMonitoringAppearance MayFinderMonitoringScaleOverrides MayFinderMonitoringMoveOverrides MayFinderMonitoringSnapOverrides MayFinderEdgeDiskActivityEnabled MayFinderTrafficEnabled MayFinderLeftSlot MayFinderEdgeCpuEnabled MayFinderEdgeRamEnabled MayFinderEdgeGpuEnabled MayFinderEdgeNetworkEnabled MayFinderEdgeDiskEnabled MayFinderEdgeDriveIds NetworkCountersAutomatic MonitoringIntervalSeconds MonitoringCpuIntervalSeconds MonitoringRamIntervalSeconds MonitoringGpuIntervalSeconds MonitoringNetworkIntervalSeconds MonitoringDiskIntervalSeconds".Split(' '),
+        ["MayDock"]="MayDockEnabled MayDockShowRunning MayDockMagnify MayDockShowNames MayDockClickMinimize MayDockRespectTaskbar MayDockEdge MayDockMonitor MayDockVisibility MayDockIconSize MayDockMagnification MayDockSpacing MayDockOpacity MayDockCornerRadius MayDockIdleOpacity MayDockIdleMonochrome MayDockIdleRail MayDockHoverAnimationMs MayDockHideAnimationMs MayDockIconStyle MayDockLibraryEnabled MayDockLibraryAutoAdd MayDockLibraryColumns MayDockLibraryRows MayDockLibraryIconSize MayDockLibraryDim MayDockLibraryShowNames MayDockHoverPreviews MayDockPreviewDelayMs MayDockFolderStacks MayDockCustomIcons MayDockCustomNames MayDockItemOrder MayDockHiddenUtilities MayDockLibraryMode MayDockSeparateRunning MayDockLibraryHorizontalSpacing MayDockLibraryVerticalSpacing MayDockLibrarySnapToGrid MayDockLibraryBlur MayDockLibrarySortByCategory MayDockLibrarySortMode MayDockLibraryPages MayDockLibraryPagesInitialized MayDockLibraryPageCapacity MayDockLibraryItemSizes MayDockLibraryAddedAt WindowsTaskbarHideEnabled WindowsTaskbarHotkeyModifiers WindowsTaskbarHotkeyKey MayDockLibraryAllIconSize MayDockLibraryAllHorizontalSpacing MayDockLibraryAllVerticalSpacing MayDockLibraryAllFieldWidth MayDockLibraryAllFieldHeight MayDockLibraryAutoRefresh MayDockAppGroups MayDockOffsetX MayDockOffsetY MayDockZonePercent MayDockSegmented MayDockSeparatorSize MayDockRecentFilesEnabled MayDockRecentAddonEdge MayDockRecentDockSide MayDockFolderHoverPreview MayDockWaveWidth MayDockIndicatorStyle MayDockIndicatorLength MayDockIndicatorThickness MayDockIndicatorOpacity MayDockPinnedSizePercent MayDockRunningSizePercent MayDockUtilitySizePercent MayDockSmartCollections MayDockLibraryRibbonPins MayDockLibraryIconImportUndo MayDockLibraryLabelSize MayDockLibraryLabelMode MayDockLibraryIconShape MayDockLibraryShadow MayDockLibraryAlignmentGuides MayDockFileDropEnabled MayDockItemAppearances MayDockDividers MayDockSavedLayouts MayDockPreviousLayout MayDockPreviousLibraryLayout MayDockLibraryUsage MayDockPins".Split(' '),
+        ["MayStage"]=StagePreferenceNames.Split(' '),
+        ["StartMenu"]="MayFinderCpuEnabled MayFinderRamEnabled MayFinderGpuEnabled MayFinderNetworkEnabled MayFinderDiskActivityEnabled StartContentMode StartContentEnabled StartRecommendedRows StartRecommendedApps StartRecommendedFiles StartMenuEnabled StartMenuCorner StartMenuMonitor StartMenuPlayful StartMenuWinKey StartMenuPhonePanel StartSearchEverything StartEverythingPath StartSearchEngine StartSearchBrowser StartBrowsers StartCommandAliases StartPreferredAppVariants".Split(' '),
+        ["Launch"]="LaunchStyle".Split(' '),
+        ["AI"]=Array.Empty<string>(),
+        ["Application"]="AutoCheckUpdates AutoDownloadUpdates UiLanguage AccessibilityTextScale AccessibilityHighContrast SettingsShowAll DesktopContextMenuEnabled LocalMediaRegistrationEnabled LocalMediaStartExpanded LocalMediaKeepOnTop LocalMediaAutoPlay".Split(' ')
+    };
+    internal static string Summary(string? category)
+    {
+        if(category=="MayStage")return "Reset MayStage preferences on all displays? MayDock, the application library and shared display routing are kept. A preference backup is saved first.";
+        if(category=="MayDock")return "Reset MayDock, library and Windows taskbar preferences on all displays? MayStage and shared display routing are kept. A preference backup is saved first.";
+        string Detail(string name)=>name switch
+        {
+            "ModeFeatures"=>"profiles and local automation rules",
+            "WidgetBuilder"=>"custom widget cards and placement",
+            "OrganizationTools"=>"local history collection and retention preferences",
+            "Appearance"=>"dock shape, colors, contrast, pet appearance and text style",
+            "Ambience"=>"ambient colors, light shape, audio response and closed-dock glow",
+            "Motion"=>"animation, reduced motion and performance preferences",
+            "Wallpapers"=>"wallpaper library and playback preferences",
+            "Performance"=>"interface effects and rendering compatibility",
+            "MayFinder"=>"widget visibility and monitoring intervals",
+            "Clipboard"=>"clipboard capture preferences",
+            "Weather"=>"weather city and temperature units",
+            "Visibility"=>"hide, tuck, cinema, automatic previews and visibility shortcuts",
+            "Notifications"=>"notification delivery, sounds, quiet hours and download alerts",
+            "Layout"=>"island position, display and panel sizes",
+            "Content"=>"widget/tool order, context suggestions, hover pages and focus durations",
+            "Controls"=>"hover timing, gestures, tuck rules and global shortcuts",
+            "Audio"=>"closed media display, waveform, feedback and saved audio profiles",
+            "System"=>"clock format and monitor readings",
+            "StartMenu"=>"corner launcher position, screen and little surprises",
+            "Launch"=>"launch appearance",
+            "Application"=>"update checks and automatic downloads, interface language, text size and contrast",
+            _=>"update checks, notification delivery and download monitoring"
+        };
+        string detail=category==null?string.Join("; ",Categories.Where(pair=>pair.Value.Length>0).Select(pair=>pair.Key+": "+Detail(pair.Key))):Detail(category);
+        return $"Reset {(category??"all preferences")} to defaults ({Keys(category).Length} preferences): {detail}. Startup, clipboard capture/history, local history choices, shortcuts, Notes, Tasks, shelf, calendar and activity targets are kept. A preference backup is saved first.";
+    }
+    private static string[] Keys(string? category)=>category==null?Categories.Values.SelectMany(v=>v).Concat(SharedDisplayPreferences).Where(key=>key!=nameof(Settings.ClipboardHistory)).Distinct().ToArray():Categories[category];
+    internal static string[] ResettableKeys=>Keys(null);
+    internal static Settings ResetCandidate(Settings target,string? category)
+    {
+        var candidate=Clone(target);
+        var defaults=FactoryDefaults.Create();
+        var keys=Keys(category).Where(key=>key!=nameof(Settings.MayDockDisplayProfiles)).ToHashSet(StringComparer.Ordinal);
+        foreach(string key in keys)Copy(defaults,candidate,key);
+        if(category is null or "MayDock" or "MayStage")
+        {
+            var properties=typeof(IMayDockSurfaceSettings).GetProperties().Where(property=>keys.Contains(property.Name) &&
+                property.Name is not (nameof(Settings.MayDockMonitor) or nameof(Settings.MayStageMonitor))).ToArray();
+            foreach(var profile in candidate.MayDockDisplayProfiles)
+            {
+                var defaultProfile=new MayDockDisplayProfile();
+                foreach(var property in properties)property.SetValue(profile,property.GetValue(defaultProfile));
+            }
+        }
+        candidate.Normalize();
+        return candidate;
+    }
+    internal static void Reset(Store store,Settings target,string? category)
+    {
+        var candidate=ResetCandidate(target,category);
+        // Backup must succeed before either persisted or live preferences change.
+        store.Save("preference-backup",target);
+        Commit(store,target,candidate);
+    }
+    internal static void Restore(Store store,Settings target)
+    {
+        Commit(store,target,RestoreCandidate(store,target));
+    }
+    internal static Settings RestoreCandidate(Store store,Settings target)
+    {
+        string file=Path.Combine(store.DirectoryPath,"preference-backup.json");
+        using var json=JsonDocument.Parse(File.ReadAllText(file));
+        if(json.RootElement.ValueKind!=JsonValueKind.Object || !json.RootElement.TryGetProperty(nameof(Settings.Width),out _))throw new InvalidDataException("The preference backup is invalid.");
+        foreach(string key in Keys(null))
+        {
+            if(key is "PetCharacter" or "MayFinderLeftCapsuleWidth" or "MayFinderLeftCapsuleHeight" or "MayFinderRightCapsuleWidth" or "MayFinderRightCapsuleHeight" || key is "MayFinderMonitoringMoveEnabled" or "MayFinderMonitoringSnapToGrid" or "MayFinderMonitoringGridSize" or "MayFinderMonitoringPositions" or "MayFinderEdgeDiskActivityEnabled" || key is "MayFinderControlsAutoHide" or "MayFinderLeftCapsuleAutoHide" or "StartMenuAutoHide" or "MayFinderMonitoringAutoHide" or "MayFinderMonitoringAutoHideOverrides" || key is "MayFinderLeftSlot" or "MayFinderEdgeDriveIds" or "MayFinderDiskActivityEnabled" || Categories["Wallpapers"].Contains(key) || key is "StartContentMode" or "StartContentEnabled" or "StartRecommendedRows" or "StartRecommendedApps" or "StartRecommendedFiles" || MonitoringPolicy.Keys.Contains(key) || PremiumPreferences.Keys.Contains(key) || key is "DisplayMode" or "SettingsMaterial" || Categories["Application"].Contains(key) || Categories["ActivityCapsules"].Contains(key) || Categories["SmartWarnings"].Contains(key) || Categories["CaptureTools"].Contains(key) || Categories["DesktopTools"].Contains(key))continue;
+            if(ExpandedModePreferences.Contains(key)||Categories["WidgetBuilder"].Contains(key))continue;
+            bool nullable=Nullable.GetUnderlyingType(typeof(Settings).GetProperty(key)!.PropertyType)!=null;
+            if(!json.RootElement.TryGetProperty(key,out var value) || value.ValueKind==JsonValueKind.Null && !nullable)
+                throw new InvalidDataException("The preference backup is incomplete: "+key);
+        }
+        var restored=json.RootElement.Deserialize<Settings>()??throw new InvalidDataException("The preference backup is empty.");
+        var candidate=Clone(target);
+        foreach(string key in Keys(null))if(json.RootElement.TryGetProperty(key,out _) || (!ExpandedModePreferences.Contains(key) && !Categories["WidgetBuilder"].Contains(key) && !("CaptureQuality CaptureBitrateMbps CaptureCodec CaptureSystemEndpoint CaptureMicrophoneEndpoint CaptureMaximumHeight CaptureRecordingReserveMiB CaptureRecordingWarningMinutes CaptureMicrophoneProbeSeconds CaptureEraseMicrophoneProbeOnClose".Split(' ').Contains(key))))Copy(restored,candidate,key);
+        candidate.Normalize();return candidate;
+    }
+    private static Settings Clone(Settings value)=>JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(value))!;
+    private static void Copy(Settings source,Settings target,string key){var property=typeof(Settings).GetProperty(key)!;property.SetValue(target,property.GetValue(source));}
+    private static void Commit(Store store,Settings target,Settings candidate)
+    {
+        store.Save("settings",candidate);
+        foreach(var property in typeof(Settings).GetProperties().Where(p=>p.CanWrite))property.SetValue(target,property.GetValue(candidate));
+    }
+}
+
+internal static class HotkeyPolicy
+{
+    internal static (string Id,bool Enabled,string Modifiers,string Key)[] Bindings(Settings s)=>
+    [ ("Panel",s.HotkeyEnabled,s.HotkeyModifiers,s.HotkeyKey), ("Visibility",s.VisibilityHotkeyEnabled,s.VisibilityHotkeyModifiers,s.VisibilityHotkeyKey),
+      ("Tuck",s.TuckHotkeyEnabled,s.TuckHotkeyModifiers,s.TuckHotkeyKey), ("WindowsTaskbar",s.WindowsTaskbarHideEnabled,s.WindowsTaskbarHotkeyModifiers,s.WindowsTaskbarHotkeyKey) ];
+    internal static string? ConflictTarget(Settings s,string action)
+    {
+        var shortcuts=Bindings(s);
+        var own=shortcuts.First(v=>v.Id==action);
+        return shortcuts.FirstOrDefault(v=>v.Id!=action&&own.Enabled&&v.Enabled&&v.Modifiers==own.Modifiers&&v.Key==own.Key).Id;
+    }
+    internal static string Conflict(Settings s,string action)
+    {
+        string? other=ConflictTarget(s,action);
+        return other==null?"":$"{action} shortcut conflicts with {other}. Choose a different key or modifiers.";
+    }
+}
