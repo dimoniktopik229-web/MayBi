@@ -126,15 +126,16 @@ internal sealed class ScreenRecordingService : IDisposable
             dimensions = new(Math.Max(2, (int)(dimensions.Width * scale) / 2 * 2), options.MaximumHeight);
         }
         var audio = new List<AudioSourceBase>();
+        // An empty endpoint lets the recorder resolve the default when capture starts.
         if (options.SystemAudio)
         {
             if (options.SystemEndpoint.Length > 0 && !Recorder.GetSystemAudioLoopbackDevices().Any(d => d.DeviceName == options.SystemEndpoint)) throw new InvalidOperationException("Selected output disconnected. Choose another audio device.");
-            audio.Add(options.SystemEndpoint.Length == 0 ? LoopbackAudioSource.Default : new LoopbackAudioSource(options.SystemEndpoint));
+            audio.Add(new LoopbackAudioSource(options.SystemEndpoint));
         }
         if (options.Microphone)
         {
             if (options.MicrophoneEndpoint.Length > 0 && !Recorder.GetSystemAudioCaptureDevices().Any(d => d.DeviceName == options.MicrophoneEndpoint)) throw new InvalidOperationException("Selected microphone disconnected. Choose another audio device.");
-            audio.Add(options.MicrophoneEndpoint.Length == 0 ? CaptureAudioSource.Default : new CaptureAudioSource(options.MicrophoneEndpoint));
+            audio.Add(new CaptureAudioSource(options.MicrophoneEndpoint));
         }
         return new RecorderOptions
         {

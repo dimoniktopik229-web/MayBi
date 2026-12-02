@@ -43,14 +43,19 @@ internal static class CaptureToolsTests
             var source=new CaptureSource("Synthetic display","Synthetic display",IntPtr.Zero,new Rectangle(-1920,0,1920,1080));
             foreach(bool hardware in new[]{true,false})
             foreach(int fps in new[]{30,60})
-            foreach(bool audio in new[]{false,true})
+            foreach(bool systemAudio in new[]{false,true})
+            foreach(bool microphone in new[]{false,true})
             {
-                var options=ScreenRecordingService.CreateOptions(source,new CaptureRecordingOptions(false,fps,audio,audio),hardware);
+                var options=ScreenRecordingService.CreateOptions(source,new CaptureRecordingOptions(false,fps,systemAudio,microphone),hardware);
                 if(!options.VideoEncoderOptions.IsFixedFramerate || options.VideoEncoderOptions.Framerate!=fps || options.VideoEncoderOptions.IsHardwareEncodingEnabled!=hardware)
                     throw new Exception("Startup encoding changed the requested frame limit or hardware choice.");
                 if(options.OutputOptions.OutputFrameSize.Width!=1920 || options.OutputOptions.OutputFrameSize.Height!=1080)
                     throw new Exception("Startup encoding changed the selected resolution.");
-                if(options.AudioOptions.IsAudioEnabled!=audio || options.AudioOptions.AudioSources.Count()!=(audio?2:0))
+                var audioSources = options.AudioOptions.AudioSources;
+                if (options.AudioOptions.IsAudioEnabled != (systemAudio || microphone) ||
+                    audioSources.Count != (systemAudio ? 1 : 0) + (microphone ? 1 : 0) ||
+                    audioSources.Any(audio => audio is ScreenRecorderLib.LoopbackAudioSource { DeviceName: "" }) != systemAudio ||
+                    audioSources.Any(audio => audio is ScreenRecorderLib.CaptureAudioSource { DeviceName: "" }) != microphone)
                     throw new Exception("Startup encoding changed audio consent.");
                 var selected=(ScreenRecorderLib.DisplayRecordingSource)options.SourceOptions.RecordingSources.Single();
                 if(selected.DeviceName!=source.Display || selected.RecorderApi!=ScreenRecorderLib.RecorderApi.WindowsGraphicsCapture)
