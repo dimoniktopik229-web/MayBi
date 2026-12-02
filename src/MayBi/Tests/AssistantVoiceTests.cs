@@ -129,8 +129,9 @@ internal static class AssistantVoiceTests
             Task starting = Start(voice, Provider("GeminiLive"));
             await Until(() => socket.Payloads().Length == 1); socket.Push(null);
             try { await starting; throw new Exception("Expected disconnect"); }
-            catch (InvalidOperationException ex) { Assert(ex.Message.Contains("disconnected")); }
-            Assert(!audio.Started && !voice.Connected && socket.Disposed);
+            catch (InvalidOperationException ex) when (ex.Message.Contains("disconnected", StringComparison.Ordinal)) { }
+            await Until(() => socket.Disposed);
+            if (audio.Started || voice.Connected) throw new Exception("Voice started after an unacknowledged peer disconnect.");
         });
         foreach (string protocol in AssistantVoiceSession.Protocols)
         {
