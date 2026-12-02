@@ -1,0 +1,42 @@
+name: Draft MayBi release
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.repository == 'dimoniktopik229-web/MayBi' && startsWith(github.ref, 'refs/tags/v')
+    env:
+      MAYBI_RELEASE_REPOSITORY: ${{ vars.MAYBI_RELEASE_REPOSITORY }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish x64 and ARM64, run native-host checks, package and hash
+        shell: pwsh
+        run: ./tools/Build-Release.ps1 -MayBiReleaseRepository "$env:MAYBI_RELEASE_REPOSITORY" -Tag "$env:GITHUB_REF_NAME" -OutputDirectory "$env:RUNNER_TEMP/release"
+      - name: Preserve native-host test reports
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: MayBi-release-test-reports
+          path: ${{ runner.temp }}/release/publish/*/unit-report.txt*
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Create draft only after checks; never overwrite an existing release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.MAYBI_RELEASES_TOKEN }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) { throw 'Configure MAYBI_RELEASES_TOKEN with Contents write access only to the public MayBi-Releases repository.' }
+          gh release create "$env:GITHUB_REF_NAME" --repo "$env:MAYBI_RELEASE_REPOSITORY" --draft --target main --generate-notes "$env:RUNNER_TEMP/release/MayBi-win-x64-Setup.exe" "$env:RUNNER_TEMP/release/MayBi-win-x64-Portable.zip" "$env:RUNNER_TEMP/release/MayBi-win-arm64-Setup.exe" "$env:RUNNER_TEMP/release/MayBi-win-arm64-Portable.zip" "$env:RUNNER_TEMP/release/MayBi-Notices.zip" "$env:RUNNER_TEMP/release/SHA256SUMS"
+          if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed; existing releases are never changed.' }
