@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Media;
 namespace MayBi;
-
 // Retained vector sky and a data-driven temperature curve: no bitmap blur or new timer.
 internal sealed class WeatherSky : FrameworkElement
 {
@@ -13,11 +12,20 @@ internal sealed class WeatherSky : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         double w=ActualWidth,h=ActualHeight;if(w<=0 || h<=0)return;
-        bool wet=Code>=51;Color top=Day?(wet?Color.FromRgb(28,43,58):Color.FromRgb(36,66,88)):Color.FromRgb(20,29,55);
-        Color bottom=Day?(wet?Color.FromRgb(15,24,35):Color.FromRgb(16,29,43)):Color.FromRgb(10,16,33);
+        var colors=WeatherArtwork.ConditionAsset(Code) switch
+        {
+            "sun"=>("#705044","#282234","#F3C776"),
+            "rain"=>("#1F4661","#10222E","#61A8D5"),
+            "snow"=>("#4D6181","#1F2B49","#C3D4FF"),
+            "storm"=>("#343B58","#141626","#8D81D7"),
+            "fog"=>("#53626B","#292F41","#D2E6ED"),
+            _=>("#263A52","#182233","#93AACB")
+        };
+        Color top=Day?UI.Brush(colors.Item1).Color:Color.FromRgb(20,29,55);
+        Color bottom=Day?UI.Brush(colors.Item2).Color:Color.FromRgb(10,16,33);
         dc.DrawRoundedRectangle(new LinearGradientBrush(top,bottom,90),null,new Rect(0,0,w,h),16,16);
         dc.PushClip(new RectangleGeometry(new Rect(0,0,w,h),16,16));
-        Color light=Day?Color.FromArgb(wet?(byte)25:(byte)65,255,209,131):Color.FromArgb(35,131,157,234);
+        var tint=UI.Brush(colors.Item3).Color;Color light=Day?Color.FromArgb(80,tint.R,tint.G,tint.B):Color.FromArgb(35,131,157,234);
         dc.DrawEllipse(new RadialGradientBrush(light,Colors.Transparent),null,new Point(w*.88,h*.18),w*.6,h*1.1);
         if(!Day)
         {

@@ -332,7 +332,8 @@ public sealed partial class AudioService : IDisposable
     public bool Muted { get; private set; }
     public string Device { get; private set; }="No audio device";
     // Acquire the current default endpoint every time: unplugging or changing devices cannot leave a stale COM endpoint.
-    public void Read()
+    public void Read()=>Read(refreshNames:false);
+    private void Read(bool refreshNames)
     {
         if(!CheckAudioActive())return;
         LastError=null;EnsureDeviceNotifications();
@@ -346,11 +347,13 @@ public sealed partial class AudioService : IDisposable
                 meterDevice.AudioEndpointVolume.OnVolumeNotification+=VolumeChanged;
             }
             Volume=meterDevice!.AudioEndpointVolume.MasterVolumeLevelScalar;Muted=meterDevice.AudioEndpointVolume.Mute;
-            Device=meterDevice.FriendlyName;DefaultOutputId=meterDevice.ID;Available=true;
+            string id=meterDevice.ID;
+            if(DefaultOutputId!=id)Device=Localization.Text("Output device");
+            DefaultOutputId=id;Available=true;
         }
         catch(Exception ex){AudioError(ex);ReleaseMeter();Available=false;Volume=0;Muted=false;DefaultOutputId="";Device="No audio device";}
         finally{try{current?.Dispose();}catch(Exception ex){AudioError(ex);}}
-        ReadMicrophone();nextAudioAudit=Environment.TickCount64+(notifications!=null && Available?60000:2000);
+        ReadMicrophone();RefreshEndpointNames(refreshNames);nextAudioAudit=Environment.TickCount64+(notifications!=null && Available?60000:2000);
     }
     public void SetVolume(double value)
     {
@@ -374,7 +377,7 @@ public sealed partial class AudioService : IDisposable
     public void Dispose()
     {
         if(disposed)return;
-        disposed=true;outputSpectrum?.Dispose();outputSpectrum=null;MediaSpectrum=null;DisposeNotifications();ReleaseMeter();mediaPeaks?.Dispose();mediaPeaks=null;peakCache?.Dispose();peakCache=null;
+        disposed=true;endpointNames?.Dispose();outputSpectrum?.Dispose();outputSpectrum=null;MediaSpectrum=null;DisposeNotifications();ReleaseMeter();mediaPeaks?.Dispose();mediaPeaks=null;peakCache?.Dispose();peakCache=null;
         try{enumerator?.Dispose();}catch(Exception ex){AudioError(ex);}
         enumerator=null;Available=MicrophoneAvailable=false;Volume=0;Muted=MicrophoneMuted=false;DefaultOutputId="";
     }
@@ -382,32 +385,24 @@ public sealed partial class AudioService : IDisposable
 
 public static class StartupService
 {
-    private const string Key=@"Software\Microsoft\Windows\CurrentVersion\Run";
-    public static bool Enabled()
-    { using var key=Registry.CurrentUser.OpenSubKey(Key); return key?.GetValue("MayBi")!=null; }
-    public static void Set(bool enabled)
+    private static WindowsStartupRegistration Registration()=>new(ResolveExecutable(InstallPaths.Registered,Environment.ProcessPath));
+    public static bool Enabled()=>Registration().Detect("StartupFolder").Enabled;
+    internal static void Reconcile(Settings settings)
     {
-        using var key=Registry.CurrentUser.CreateSubKey(Key);
-        Write(key,enabled);
+        var actual=Registration().Detect(settings.StartupMode);
+        settings.AutoStart=actual.Enabled;settings.StartupMode=actual.Mode;
     }
-    internal static void ApplyWithRollback(bool enabled,Action persist)
+    public static void Set(bool enabled)=>ApplyWithRollback(enabled,"StartupFolder",()=>{});
+    internal static void ApplyWithRollback(bool enabled,Action persist)=>ApplyWithRollback(enabled,"Registry",persist);
+    internal static void ApplyWithRollback(bool enabled,string mode,Action persist)=>StartupTransition.Apply(Registration(),enabled,mode,persist);
+    internal static string ResolveExecutable(string? installedDirectory,string? currentExecutable)
     {
-        using var key=Registry.CurrentUser.CreateSubKey(Key);
-        var previous=key.GetValue("MayBi",null,RegistryValueOptions.DoNotExpandEnvironmentNames);
-        var kind=previous==null?RegistryValueKind.None:key.GetValueKind("MayBi");
-        Write(key,enabled);
-        try { persist(); }
-        catch
+        if(installedDirectory!=null)
         {
-            if(previous==null)key.DeleteValue("MayBi",false);
-            else key.SetValue("MayBi",previous,kind);
-            throw;
+            var installed=new FileInfo(Path.Combine(installedDirectory,"MayBi.exe"));
+            if(installed.Exists && (installed.Attributes&FileAttributes.ReparsePoint)==0)return installed.FullName;
         }
-    }
-    private static void Write(RegistryKey key,bool enabled)
-    {
-        if(enabled)key.SetValue("MayBi","\""+Environment.ProcessPath+"\" --background");
-        else key.DeleteValue("MayBi",false);
+        return currentExecutable??throw new IOException("MayBi executable is unavailable.");
     }
 }
 public static class ShortcutService
@@ -443,6 +438,11 @@ public static class ShortcutService
         }
         else if((Path.IsPathRooted(target) || target.Contains('\\')) && !File.Exists(target) && !Directory.Exists(target))
             throw new FileNotFoundException("The shortcut file or folder could not be found.");
+        if(Directory.Exists(target))
+        {
+            if(!ExplorerLaunch.TryStart(target))throw new IOException(Localization.Text("The folder could not be opened."));
+            return;
+        }
         Process.Start(new ProcessStartInfo(target){UseShellExecute=true});
     }
 }

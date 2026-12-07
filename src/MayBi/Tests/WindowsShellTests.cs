@@ -9,6 +9,30 @@ internal static class WindowsShellTests
     internal static void Run(Action<string,Action> test)
     {
         static void Assert(bool value){if(!value)throw new Exception("Assertion failed");}
+        test("System border settings apply to ordinary framed windows and opt in dialogs or tools", () =>
+        {
+            const uint caption=0x00C00000, frame=0x00040000, child=0x40000000, noActivate=0x08000000, tool=0x80;
+            Assert(WindowBorderController.MatchesWindowStyle(frame, 0, false, false));
+            Assert(!WindowBorderController.MatchesWindowStyle(caption, 0, true, false));
+            Assert(WindowBorderController.MatchesWindowStyle(caption, 0, true, true));
+            Assert(!WindowBorderController.MatchesWindowStyle(frame, tool, false, false));
+            Assert(WindowBorderController.MatchesWindowStyle(frame, tool, false, true));
+            Assert(!WindowBorderController.MatchesWindowStyle(caption | child, 0, false, true));
+            Assert(!WindowBorderController.MatchesWindowStyle(caption, noActivate, false, true));
+        });
+        test("MayFiles operation style follows Apply and rolls back after a failed save",()=>
+        {
+            bool active=false;int writes=0;
+            void Write(bool value){active=value;writes++;}
+            var saveError=new InvalidOperationException("Synthetic save failure");
+            try{FileOperationStyleRegistration.Commit(true,()=>active,Write,()=>throw saveError);throw new Exception("The save should fail.");}
+            catch(InvalidOperationException error) when(ReferenceEquals(error,saveError)){}
+            Assert(!active&&writes==2);
+            FileOperationStyleRegistration.Commit(true,()=>active,Write,()=>Assert(active));
+            FileOperationStyleRegistration.Commit(true,()=>active,Write,()=>Assert(active));
+            FileOperationStyleRegistration.Commit(false,()=>active,Write,()=>Assert(!active));
+            Assert(!active&&writes==4);
+        });
         test("Windows taskbar defaults are opt-in with a separate recovery binding",()=>
         {
             var s=new Settings();s.Normalize();

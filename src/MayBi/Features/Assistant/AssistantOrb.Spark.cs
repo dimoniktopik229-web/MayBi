@@ -9,6 +9,8 @@ namespace MayBi;
 // drawings. Feet never occur in the body image; only these two feet are drawn.
 internal sealed partial class AssistantOrb
 {
+    internal const double IslandHeadMagnification=1.28;
+    internal double SparkHeadMagnification {get;init;}=1;
     private bool sparkPoke,sparkPuzzled;
     private long sparkLastPoke;
     private void SparkPoke()
@@ -33,21 +35,31 @@ internal sealed partial class AssistantOrb
         var preferences=PreviewSettings??(Application.Current as App)?.Settings;
         double p=SceneProgress,b=Pulse(p,.05,.45,.98);
         bool scene=sceneCue!=null&&p<1;
-        bool walking=scene&&sceneCue is PetCue.Drag or PetCue.IdlePlay;
+        bool walking=scene&&sceneCue is PetCue.Drag or PetCue.IdlePlay or PetCue.IslandWalk;
         double step=walking&&animate?Math.Sin(p*Math.PI*8):0;
         bool sleeping=scene&&sceneCue==PetCue.Idle;
-        bool happy=music||preferences?.PetEditorMood=="Happy"||scene&&sceneCue is PetCue.Wake or PetCue.AppLaunch or PetCue.Music or PetCue.TimerCancel;
-        bool surprised=pressed||state is AssistantState.Listening or AssistantState.Approval||scene&&sceneCue is PetCue.Notification or PetCue.TimerStart;
+        bool happy=state is not (AssistantState.Thinking or AssistantState.Error) && (music||preferences?.PetEditorMood=="Happy"||scene&&sceneCue is PetCue.Wake or PetCue.AppLaunch or PetCue.Music or PetCue.TimerCancel or PetCue.TimerFinished or PetCue.TimerResume);
+        bool surprised=pressed||state is AssistantState.Listening or AssistantState.Approval||scene&&sceneCue is PetCue.Notification or PetCue.TimerStart or PetCue.WindowMaximized;
         bool puzzled=scene&&sparkPoke&&sparkPuzzled;
+        bool timerUrgent=countdownMood is PowerCountdownMood.Panic or PowerCountdownMood.Burst;
+        surprised|=timerUrgent;
+        happy|=scene&&sceneCue==PetCue.TimerFinished;
         bool curious=hovered||preferences?.PetEditorMood=="Curious";
         bool focused=state is AssistantState.Thinking or AssistantState.Error||scene&&sceneCue is PetCue.CpuPeak or PetCue.Search or PetCue.Drag;
-        Brush ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:sparkAmber;
+        Brush ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:state==AssistantState.Error?errorEdge:sparkAmber;
         dc.PushTransform(new ScaleTransform(size/100,size/100));
         dc.PushTransform(new TranslateTransform((ActualWidth-size)/2*100/size,(ActualHeight-size)/2*100/size));
         dc.PushTransform(countdownShift);dc.PushTransform(idlePose);dc.PushTransform(lift);dc.PushTransform(squash);
-        bool headOnly=Presentation==PetPresentation.IslandHead;
-        // Frame the CRT and antenna generously at island sizes.
-        if(headOnly)dc.PushTransform(new MatrixTransform(new Matrix(1.24,0,0,1.24,-12,1)));
+        bool headOnly=Presentation==PetPresentation.IslandHead&&!(scene&&sceneCue==PetCue.IslandWalk);
+        // Grow the island head upwards: its CRT stays above the lower edge,
+        // including hover at 28 DIP. The antenna may meet the upper edge.
+        if(headOnly)
+        {
+            double zoom=SparkHeadMagnification;
+            double headScale=1.34*zoom;
+            double top=4-8*zoom-85*Math.Max(0,zoom-1.08);
+            dc.PushTransform(new MatrixTransform(new Matrix(headScale,0,0,headScale,50-67*zoom,top)));
+        }
         if(!headOnly)
         {
         // Feet animate in opposition; the body never contains duplicate boots.
@@ -65,14 +77,21 @@ internal sealed partial class AssistantOrb
         // Head follows the existing retained gaze/lean animation, while torso and
         // feet stay planted. Reusing the transforms also preserves idle glances.
         dc.PushTransform(lean);
+        thinkingTilt.Angle=state==AssistantState.Thinking && rendering && animate?Math.Sin(phase*2.3)*5:0;
+        dc.PushTransform(thinkingTilt);
         dc.PushTransform(new ScaleTransform(1,1,50,68));
         dc.DrawImage(sparkFace,SparkRect(253,258,765,609));
         SparkLayer(dc,sparkAntenna,SparkRect(230,70,191,193),animate&&scene?Math.Sin(p*18)*8*b:0,0,0,30,21);
         dc.DrawRoundedRectangle(Accessibility.HighContrast?SystemColors.WindowBrush:sparkScreen,null,new Rect(33,34.7,34,26.6),5,5);
+        string[] glyph=scene?SparkFaceGlyph(sceneCue):[];
+        double symbolOpacity=glyph.Length==0?0:Math.Clamp(Math.Min((p-.16)/.14,(.88-p)/.14),0,1);
+        if(timerUrgent)symbolOpacity=0;
+        dc.PushOpacity(1-symbolOpacity);
         for(int i=0;i<2;i++)
         {
             double x=i==0?45:55,h=sleeping?1.1:puzzled?(i==0?6.4:2.4):happy?4:surprised?7.2:focused?3.5:curious?(i==0?6.4:4):5.6;
             double y=sleeping?48.2:47.5;
+            if(scene&&sceneCue==PetCue.TimerPause)h=1.4;
             dc.PushTransform(gaze);
             // Original blink transforms use the old face eye centers; remap their
             // scale around each CRT eye, retaining native animation clocks.
@@ -90,13 +109,59 @@ internal sealed partial class AssistantOrb
             }
             dc.Pop();dc.Pop();dc.Pop();dc.Pop();
         }
-        dc.PushOpacity(sleeping?.22:.55);dc.DrawRectangle(ink,null,new Rect(49,54,2,1.1));dc.Pop();
+        if(state==AssistantState.Thinking)
+        {
+            for(int i=0;i<3;i++)
+            {
+                double alpha=rendering && animate?.35+.65*(.5+.5*Math.Sin(phase*4-i*1.5)):.7;
+                dc.PushOpacity(alpha);dc.DrawRectangle(ink,null,new Rect(45+i*4,55,2,1.5));dc.Pop();
+            }
+        }
+        else {dc.PushOpacity(sleeping?.22:.55);dc.DrawRectangle(ink,null,new Rect(49,54,2,1.1));dc.Pop();}
+        dc.Pop();
+        if(symbolOpacity>0)DrawSparkFaceCue(dc,ink,glyph,symbolOpacity);
+        if(countdownMood is PowerCountdownMood.Worried or PowerCountdownMood.Panic or PowerCountdownMood.Burst)
+        {
+            // A CRT progress strip accelerates by actual remaining seconds, not
+            // a decorative loop; the final five seconds have a distinct face.
+            int bars=countdownMood==PowerCountdownMood.Burst?Math.Clamp(countdownSecond,1,5):countdownMood==PowerCountdownMood.Panic?4:3;
+            for(int n=0;n<bars;n++)dc.DrawRectangle(ink,null,new Rect(40+n*4,57,2.5,1));
+            if(countdownMood==PowerCountdownMood.Burst){dc.DrawRectangle(ink,null,new Rect(40,42,6,1));dc.DrawRectangle(ink,null,new Rect(53,42,6,1));}
+        }
+        if(headOnly&&scene&&sceneCue==PetCue.TimerFinished&&animate&&b>.05)
+        {
+            dc.PushOpacity(b);
+            SparkLayer(dc,sparkArm,new Rect(63,55,14,12),-55+12*Math.Sin(p*23),0,0,69,60);
+            dc.Pop();
+        }
         dc.Pop();dc.Pop();
         if(!headOnly)DrawSparkSceneEffects(dc,ink);
         if(headOnly)dc.Pop();
         dc.Pop();dc.Pop();dc.Pop();dc.Pop();
         if(live)dc.DrawEllipse(ink,new Pen(sparkScreen,1),new Point(78,83),3,3);
         dc.Pop();dc.Pop();
+    }
+    private static string[] SparkFaceGlyph(PetCue? cue)=>cue switch
+    {
+        PetCue.TimerPause=>["11011","11011","11011","11011"],
+        PetCue.TimerResume or PetCue.AppLaunch=>["100","110","111","110","100"],
+        PetCue.TimerFinished=>["00001","00010","10100","01000"],
+        PetCue.TimerStart=>["11111","01010","00100","01010","11111"],
+        PetCue.WindowMaximized=>["111111","100001","100001","111111"],
+        PetCue.WindowRestored=>["011111","010001","111101","100111","111100"],
+        PetCue.WindowFocus=>["110011","100001","001100","100001","110011"],
+        _=>[]
+    };
+
+    private static void DrawSparkFaceCue(DrawingContext dc,Brush ink,string[] glyph,double opacity)
+    {
+        // At the native 26 DIP size this glyph takes over the CRT for one beat.
+        const double px=3.6;
+        double x=50-glyph[0].Length*px/2,y=48-glyph.Length*px/2;
+        dc.PushOpacity(opacity);
+        for(int row=0;row<glyph.Length;row++)for(int col=0;col<glyph[row].Length;col++)
+            if(glyph[row][col]=='1')dc.DrawRectangle(ink,null,new Rect(x+col*px,y+row*px,px,px));
+        dc.Pop();
     }
     // Spark owns its props: the generic orb's smooth white arms are deliberately
     // not drawn over the robot's actual segmented arms.

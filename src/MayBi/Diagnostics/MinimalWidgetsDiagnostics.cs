@@ -66,10 +66,16 @@ internal static class MinimalWidgetsDiagnostics
         island.SelectPage("clips",false);await Task.Delay(100);check("Clipboard uses a two-column visual gallery",Field<ScrollViewer>("clipboardScroll").Content is TileFlow {Columns:2});
         var clipMenu=Diagnostics.Descendants(island).OfType<Button>().Single(b=>AutomationProperties.GetName(b)=="Clipboard actions");Click(clipMenu);check("Clipboard clear and disable actions remain available",clipMenu.ContextMenu?.Items.OfType<MenuItem>().Select(i=>i.Header).SequenceEqual(new object[]{"Clear history","Turn off"})==true);clipMenu.ContextMenu!.IsOpen=false;
         var imageItem=Diagnostics.Descendants(island).OfType<Button>().First(b=>AutomationProperties.GetName(b)=="View Image");Click(imageItem);await Task.Delay(100);check("Clipboard originals and pin/remove actions remain in details",Diagnostics.Descendants(island).OfType<Button>().Any(b=>Equals(b.Content,"Save as PNG…")) && Diagnostics.Descendants(island).OfType<Button>().Any(b=>Equals(b.Content,"Pin")));
-        for(int i=0;i<12;i++)app.Productivity.IngestImage(Png(Artwork(i+5)));await Task.Delay(180);var thumbDriver=Field<ViewportThumbnails>("clipboardThumbnails");check("Large clipboard textures are limited to the nearby viewport",thumbDriver.ActiveCount<app.Productivity.Clips.Count(c=>c.Kind=="image"));island.SelectPage("notes",false);await Task.Delay(80);check("Leaving the gallery releases its image textures",thumbDriver.ActiveCount==0);
+        for(int i=0;i<12;i++)app.Productivity.IngestImage(Png(Artwork(i+5)));
+        await Task.Delay(180);island.UpdateLayout();
+        var thumbDriver=Field<ViewportThumbnails>("clipboardThumbnails");
+        var history=Field<ScrollViewer>("clipboardScroll");
+        int imageCount=app.Productivity.Clips.Count(c=>c.Kind=="image");
+        check($"Large clipboard textures are limited to the nearby viewport ({thumbDriver.ActiveCount}/{imageCount}, viewport {history.ViewportHeight:0} of {history.ExtentHeight:0})",thumbDriver.ActiveCount<imageCount);
+        island.SelectPage("notes",false);await Task.Delay(80);check("Leaving the gallery releases its image textures",thumbDriver.ActiveCount==0);
         foreach(double width in new[]{300d,526d})
         {
-            s.PanelWidth=width;s.PanelMaxHeight=417;s.PanelPadding=width<400?24:34;app.ChangeSettings();
+            s.PanelWidth=width;s.PanelMaxHeight=417;s.PanelPadding=width<400?24:34;s.PanelAutoHeight=false;app.ChangeSettings();
             foreach(string page in new[]{"media","focus","access","tasks","files","clips","calendar"})
             {
                 island.SelectPage(page,false);await Task.Delay(60);island.UpdateLayout();var body=Field<StackPanel>("body");

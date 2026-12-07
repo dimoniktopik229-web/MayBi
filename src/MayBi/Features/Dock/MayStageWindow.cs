@@ -307,7 +307,8 @@ internal sealed partial class MayStageWindow:DockSurface
         // Re-read native state here so a restored/minimized app never keeps the
         // previous catalog's opposite state during that fast path.
         var current=coordinator.Fixture?all:all.Select(DockWindowCatalog.RefreshState).OfType<DockWindow>().ToArray();
-        var chosen=current.Where(w=>(s.MayStageIncludeMinimized||!w.Minimized)&&(s.MayStageMonitor==""||w.Monitor==Monitor)).ToArray();
+        string targetMonitor=s.MayStageMonitor.Length==0?"":coordinator.ResolveDisplay(s.MayStageMonitor).Id;
+        var chosen=current.Where(w=>(s.MayStageIncludeMinimized||!w.Minimized)&&(targetMonitor.Length==0||w.Monitor.Equals(targetMonitor,StringComparison.OrdinalIgnoreCase))).ToArray();
         var map=chosen.ToDictionary(w=>w.Handle);var stable=entries.Where(w=>map.ContainsKey(w.Handle)).Select(w=>map[w.Handle]).ToList();
         foreach(var item in chosen)if(!stable.Any(x=>x.Handle==item.Handle))stable.Add(item);
         entries=DockAppearancePolicy.StageOrder(s,stable);active=coordinator.Fixture?foreground:DockWindowCatalog.ResolveTaskForeground(entries,foreground);Rebuild();
@@ -480,7 +481,7 @@ internal sealed partial class MayStageWindow:DockSurface
     internal override void DisposeSurface(){closed=true;collectionHover?.Stop();CancelNativePress();ReleaseThumbnails();base.DisposeSurface();}
     internal void WindowMenu(StageCard card)
     {
-        var window=card.Window;var menu=new ContextMenu{Placement=RecentFilesEdgeAddon.Placement(SurfaceSettings.MayStageEdge)};
+        var window=card.Window;var menu=new ContextMenu{Placement=DockPlacement.InwardPopup(SurfaceSettings.MayStageEdge)};
         void Item(string name,Action action){var item=new MenuItem{Header=Localization.Text(name)};item.Click+=(_,_)=>{CloseStageMenu();action();};menu.Items.Add(item);}
         Item("Open window",()=>coordinator.SelectWindow(window));Item("Minimize window",()=>coordinator.Minimize(window));
         AppendCollectionMenu(menu,window);

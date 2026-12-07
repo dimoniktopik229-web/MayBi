@@ -16,21 +16,40 @@
           <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <ContentPresenter x:Name="Icon" ContentSource="Icon" Width="16" Height="16" VerticalAlignment="Center"/>
             <Path x:Name="CheckMark" Data="M1,6 L5,10 13,2" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5" Width="12" Height="10" Stretch="Uniform" Visibility="Hidden"/>
-            <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
+            <ContentPresenter x:Name="MenuCaption" Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
+            <Path x:Name="TrailingCheckMark" Grid.Column="2" Data="M1,6 L5,10 13,2" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5" Width="12" Height="10" Stretch="Uniform" Margin="14,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
             <Path x:Name="SubmenuArrow" Grid.Column="2" Data="M1,1 L5,5 1,9" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.3" Width="5" Height="9" Margin="14,0,0,0" Visibility="Collapsed"/>
           </Grid>
         </Border>
         <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="-1" IsOpen="{Binding IsSubmenuOpen,RelativeSource={RelativeSource TemplatedParent}}" AllowsTransparency="True" Focusable="False" PopupAnimation="None">
-          <Border Tag="MayFinderPreserve" Background="{DynamicResource ContextMenuFill}" BorderBrush="{DynamicResource ContextMenuLine}" BorderThickness="1" CornerRadius="10" Padding="6" MinWidth="180">
+          <Border x:Name="SubmenuSurface" Tag="MayFinderPreserve" Background="{DynamicResource ContextMenuFill}" BorderBrush="{DynamicResource ContextMenuLine}" BorderThickness="1" CornerRadius="10" Padding="6" MinWidth="180">
             <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="600"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle"/></ScrollViewer>
           </Border>
         </Popup>
       </Grid>
       <ControlTemplate.Triggers>
+        <Trigger Property="local:ContextMenuMaterial.Glass" Value="True">
+          <Setter TargetName="MenuFrame" Property="CornerRadius" Value="9"/>
+          <Setter TargetName="MenuFrame" Property="Margin" Value="1,2"/>
+          <Setter TargetName="MenuFrame" Property="Padding" Value="12,9"/>
+          <Setter TargetName="SubmenuSurface" Property="CornerRadius" Value="16"/>
+          <Setter TargetName="SubmenuSurface" Property="Padding" Value="8"/>
+        </Trigger>
         <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="MenuFrame" Property="Background" Value="{DynamicResource SelectionFill}"/><Setter Property="Foreground" Value="{DynamicResource SelectionText}"/></Trigger>
         <Trigger Property="IsSubmenuOpen" Value="True"><Setter TargetName="MenuFrame" Property="Background" Value="{DynamicResource SelectionFill}"/></Trigger>
         <Trigger Property="HasItems" Value="True"><Setter TargetName="SubmenuArrow" Property="Visibility" Value="Visible"/></Trigger>
+        <Trigger Property="Tag" Value="MayBiIllustratedMenuItem"><Setter TargetName="MenuCaption" Property="Margin" Value="6,0,0,0"/></Trigger>
         <Trigger Property="IsChecked" Value="True"><Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/><Setter TargetName="Icon" Property="Visibility" Value="Hidden"/></Trigger>
+        <MultiTrigger>
+          <MultiTrigger.Conditions><Condition Property="IsChecked" Value="True"/><Condition Property="Tag" Value="MayBiExplorerMenuItem"/></MultiTrigger.Conditions>
+          <Setter TargetName="CheckMark" Property="Visibility" Value="Hidden"/><Setter TargetName="Icon" Property="Visibility" Value="Visible"/>
+          <Setter TargetName="TrailingCheckMark" Property="Visibility" Value="Visible"/>
+        </MultiTrigger>
+        <MultiTrigger>
+          <MultiTrigger.Conditions><Condition Property="IsChecked" Value="True"/><Condition Property="Tag" Value="MayBiIllustratedMenuItem"/></MultiTrigger.Conditions>
+          <Setter TargetName="CheckMark" Property="Visibility" Value="Hidden"/><Setter TargetName="Icon" Property="Visibility" Value="Visible"/>
+          <Setter TargetName="TrailingCheckMark" Property="Visibility" Value="Visible"/>
+        </MultiTrigger>
         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
       </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
@@ -92,7 +111,7 @@
   <Style x:Key="TaskToggle" TargetType="CheckBox"><Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusOutline}"/><Setter Property="local:ControlFeedback.Enabled" Value="True"/><Setter Property="Foreground" Value="#F2F3F6"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Border x:Name="Ring" Width="19" Height="19" CornerRadius="10" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1.2" HorizontalAlignment="Left" VerticalAlignment="Center"><Path x:Name="Tick" Data="M4,9 L7,12 13,5" Stroke="{DynamicResource AccentText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Hidden"/></Border><ContentPresenter Grid.Column="1" VerticalAlignment="Center"/></Grid><ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="Ring" Property="Background" Value="{DynamicResource Accent}"/><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="Tick" Property="Visibility" Value="Visible"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource ControlText}"/><Setter TargetName="Ring" Property="BorderThickness" Value="2"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
   <ControlTemplate x:Key="ToolRowTemplate" TargetType="Button"><Grid Background="Transparent"><Border x:Name="RowLight" Background="White" Opacity="0" CornerRadius="8"/><ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/></Grid></ControlTemplate>
   <Style x:Key="SettingsSwitch" TargetType="CheckBox"><Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusOutline}"/><Setter Property="local:ControlFeedback.Enabled" Value="True"/><Setter Property="Foreground" Value="#F2F3F6"/><Setter Property="Margin" Value="0,1"/><Setter Property="MinHeight" Value="40"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="46"/></Grid.ColumnDefinitions><ContentPresenter VerticalAlignment="Center" Margin="0,0,12,0"/><Border x:Name="Track" Grid.Column="1" Width="34" Height="20" CornerRadius="10" Background="{DynamicResource ControlFill}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" HorizontalAlignment="Right"><Grid><Ellipse x:Name="Knob" Width="14" Height="14" Fill="{DynamicResource SwitchKnob}" HorizontalAlignment="Left" Margin="3,0,0,0"/></Grid></Border></Grid><ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="Track" Property="Background" Value="{DynamicResource CheckedFill}"/><Setter TargetName="Knob" Property="Fill" Value="{DynamicResource CheckedText}"/><Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="Knob" Property="Margin" Value="0,0,3,0"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource ControlText}"/><Setter TargetName="Track" Property="BorderThickness" Value="1"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
-  <Style TargetType="ContextMenu"><Setter Property="local:ContextMenuMaterial.Enabled" Value="True"/><Setter Property="OverridesDefaultStyle" Value="True"/><Setter Property="Background" Value="{DynamicResource ControlFill}"/><Setter Property="Foreground" Value="{DynamicResource ControlText}"/><Setter Property="BorderBrush" Value="{DynamicResource ControlBorder}"/><Setter Property="Padding" Value="6"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu"><Border Tag="MayFinderPreserve" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="{TemplateBinding Padding}"><ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/></ScrollViewer></Border></ControlTemplate></Setter.Value></Setter></Style>
+  <Style TargetType="ContextMenu"><Setter Property="local:ContextMenuMaterial.Enabled" Value="True"/><Setter Property="OverridesDefaultStyle" Value="True"/><Setter Property="Background" Value="{DynamicResource ControlFill}"/><Setter Property="Foreground" Value="{DynamicResource ControlText}"/><Setter Property="BorderBrush" Value="{DynamicResource ControlBorder}"/><Setter Property="Padding" Value="6"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu"><Border x:Name="MenuSurface" Tag="MayFinderPreserve" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="{TemplateBinding Padding}"><ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/></ScrollViewer></Border><ControlTemplate.Triggers><Trigger Property="local:ContextMenuMaterial.Glass" Value="True"><Setter TargetName="MenuSurface" Property="CornerRadius" Value="16"/><Setter TargetName="MenuSurface" Property="Padding" Value="8"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
   <Style TargetType="Separator"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Separator"><Border Height="1" Margin="8,5" Background="#35383F"/></ControlTemplate></Setter.Value></Setter></Style>
   <Style TargetType="ProgressBar"><Setter Property="Foreground" Value="{DynamicResource ProgressFill}"/><Setter Property="Background" Value="{DynamicResource ProgressTrack}"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ProgressBar"><Grid x:Name="PART_Track" ClipToBounds="True"><Border Background="{TemplateBinding Background}" CornerRadius="2"/><Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" CornerRadius="2" HorizontalAlignment="Left"/></Grid></ControlTemplate></Setter.Value></Setter></Style>
   <Style TargetType="ToolTip">
@@ -160,6 +179,38 @@
                       StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
                 <ContentPresenter VerticalAlignment="Center"/>
               </DockPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#128C8C8C"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Arrow" Property="RenderTransform"><Setter.Value><RotateTransform Angle="90"/></Setter.Value></Setter>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </ToggleButton.Template>
+      </ToggleButton>
+      <ContentPresenter x:Name="ExpandSite" ContentSource="Content" Visibility="Collapsed"/>
+    </StackPanel>
+    <ControlTemplate.Triggers>
+      <Trigger Property="IsExpanded" Value="True"><Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+    </ControlTemplate.Triggers>
+  </ControlTemplate>
+  <ControlTemplate x:Key="SettingsHomeFeatureStatusTemplate" TargetType="Expander">
+    <StackPanel>
+      <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                    Content="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}"
+                    FocusVisualStyle="{StaticResource KeyboardFocusOutline}" Cursor="Hand">
+        <ToggleButton.Template>
+          <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="Surface" Background="Transparent" CornerRadius="13" Padding="36,12" MinHeight="94">
+              <Grid>
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Path x:Name="Arrow" Data="M1,1 L5,5 1,9" Width="6" Height="10" Margin="0,0,-20,0"
+                      HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"
+                      Stroke="{TemplateBinding Foreground}" StrokeThickness="1.35" StrokeStartLineCap="Round"
+                      StrokeEndLineCap="Round" StrokeLineJoin="Round" RenderTransformOrigin="0.5,0.5"/>
+              </Grid>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#128C8C8C"/></Trigger>

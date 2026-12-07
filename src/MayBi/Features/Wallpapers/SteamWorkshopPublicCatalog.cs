@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -14,8 +15,19 @@ namespace MayBi;
 
 internal sealed record SteamWorkshopPublicItem(string Id, string Title, string Type, string Tags, Uri? Preview)
 {
+    public string Description { get; init; } = "";
+    public string CreatorId { get; init; } = "";
+    public long? Subscriptions { get; init; }
+    public long? Favorites { get; init; }
+    public DateTimeOffset? UpdatedAt { get; init; }
+
     public string Display => Title + " · " + Localization.Text(Type) + " · " + Id;
 }
+
+internal enum SteamWorkshopSort { Relevance, Popular, Recent, MostSubscribed }
+
+internal sealed record SteamWorkshopBrowseOptions(string Query, string Type = "", int Page = 1,
+    SteamWorkshopSort Sort = SteamWorkshopSort.Relevance, string Genre = "", string Resolution = "", string Feature = "");
 
 // Public read-only catalog. No Steam session, API key, credentials, subscriptions,
 // content downloads, HTML rendering or script execution. Browse markup supplies
@@ -23,31 +35,95 @@ internal sealed record SteamWorkshopPublicItem(string Id, string Title, string T
 internal static class SteamWorkshopPublicCatalog
 {
     private const int Limit = 12, MaxResponse = 2 * 1024 * 1024;
+
+    // Steam sends these exact names in the public Workshop filter metadata.
+    internal static IReadOnlyList<string> Genres { get; } = Array.AsReadOnly(new[]
+    {
+        "Abstract", "Animal", "Anime", "Cartoon", "CGI", "Cyberpunk", "Fantasy", "Game", "Girls", "Guys",
+        "Landscape", "Medieval", "Memes", "MMD", "Music", "Nature", "Pixel art", "Relaxing", "Retro",
+        "Sci-Fi", "Sports", "Technology", "Television", "Vehicle", "Unspecified"
+    });
+
+    internal static IReadOnlyList<string> Resolutions { get; } = Array.AsReadOnly(new[]
+    {
+        "Standard Definition", "1280 x 720", "1366 x 768", "1920 x 1080", "2560 x 1440", "3840 x 2160",
+        "Ultrawide Standard Definition", "Ultrawide 2560 x 1080", "Ultrawide 3440 x 1440",
+        "Dual Standard Definition", "Dual 3840 x 1080", "Dual 5120 x 1440", "Dual 7680 x 2160",
+        "Triple Standard Definition", "Triple 4096 x 768", "Triple 5760 x 1080", "Triple 7680 x 1440",
+        "Triple 11520 x 2160", "Portrait Standard Definition", "Portrait 720 x 1280", "Portrait 1080 x 1920",
+        "Portrait 1440 x 2560", "Portrait 2160 x 3840", "Other resolution", "Dynamic resolution"
+    });
+
+    internal static IReadOnlyList<string> Features { get; } = Array.AsReadOnly(new[]
+    {
+        "Approved", "Audio responsive", "3D", "Customizable", "Puppet Warp", "HDR",
+        "Media Integration", "User Shortcut", "Video Texture", "Asset Pack"
+    });
+
+    private static readonly Regex DescriptionMarkup = new(
+        @"</?[a-z][^<>\n]{0,512}>|\[/?(?:b|i|u|strike|spoiler|noparse|h[1-6]|url|img|code|quote|list|olist|\*|table|tr|th|td|hr|previewyoutube|workshopitem)(?:=[^\]\n]{0,512})?\]",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     private static readonly HttpClient Client = new(new SocketsHttpHandler
     {
         UseCookies = false, AllowAutoRedirect = false,
         AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli
     }) { Timeout = TimeSpan.FromSeconds(20) };
 
-    internal static async Task<IReadOnlyList<SteamWorkshopPublicItem>> SearchAsync(string input, CancellationToken cancellation)
+    internal static Task<IReadOnlyList<SteamWorkshopPublicItem>> SearchAsync(string input, CancellationToken cancellation) =>
+        BrowseAsync(input, "", 1, cancellation);
+
+    internal static Uri BrowseUri(string query, string type, int page) =>
+        BrowseRequestUri(new(query, type, page));
+
+    internal static Uri BrowseRequestUri(SteamWorkshopBrowseOptions options)
+    {
+        if (options.Query.Length > 256 || options.Page is < 1 or > 1000 ||
+            options.Type is not ("" or "Scene" or "Video" or "Web" or "Application") ||
+            !IsKnownFilter(options.Genre, Genres) || !IsKnownFilter(options.Resolution, Resolutions) ||
+            !IsKnownFilter(options.Feature, Features))
+            throw new ArgumentException("Invalid Workshop browse options.");
+
+        string query = options.Query.Trim();
+        string sort = options.Sort switch
+        {
+            SteamWorkshopSort.Relevance when query.Length > 0 => "textsearch",
+            SteamWorkshopSort.Relevance or SteamWorkshopSort.Popular => "trend",
+            SteamWorkshopSort.Recent => "mostrecent",
+            SteamWorkshopSort.MostSubscribed => "totaluniquesubscribers",
+            _ => throw new ArgumentException("Invalid Workshop sort order.")
+        };
+        string tags = string.Concat(new[] { options.Type, options.Genre, options.Resolution, options.Feature }
+            .Where(tag => tag.Length > 0).Select(tag => "&requiredtags%5B%5D=" + Uri.EscapeDataString(tag)));
+        return new Uri("https://steamcommunity.com/workshop/browse/?appid=431960&section=readytouseitems&browsesort=" + sort +
+            "&numperpage=12&p=" + options.Page.ToString(CultureInfo.InvariantCulture) +
+            "&searchtext=" + Uri.EscapeDataString(query) + tags);
+    }
+
+    private static bool IsKnownFilter(string value, IReadOnlyList<string> possibleValues) =>
+        value.Length == 0 || possibleValues.Contains(value, StringComparer.Ordinal);
+
+    internal static Task<IReadOnlyList<SteamWorkshopPublicItem>> BrowseAsync(string input, string type, int page, CancellationToken cancellation) =>
+        BrowseAsync(new SteamWorkshopBrowseOptions(input, type, page), cancellation);
+
+    internal static async Task<IReadOnlyList<SteamWorkshopPublicItem>> BrowseAsync(SteamWorkshopBrowseOptions options, CancellationToken cancellation)
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, deadline.Token);
         cancellation = linked.Token; // Deadline covers headers AND bounded body reads.
-        string query = input.Trim();
-        if (query.Length is 0 or > 256) throw new ArgumentException("Enter a Workshop search phrase or item ID.");
+        string query = options.Query.Trim();
+        Uri browse = BrowseRequestUri(options);
         string? exact = WallpaperLibraryService.WorkshopId(query);
         IReadOnlyList<string> ids;
-        if (exact != null && IsId(exact)) ids = new[] { exact };
+        if (exact != null && IsId(exact)) ids = options.Page == 1 ? new[] { exact } : Array.Empty<string>();
         else
         {
-            var uri = SteamWorkshopAcquisition.SearchUri(query);
-            using var response = await Client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellation);
+            using var response = await Client.GetAsync(browse, HttpCompletionOption.ResponseHeadersRead, cancellation);
             response.EnsureSuccessStatusCode();
             string html = Encoding.UTF8.GetString(await ReadBoundedAsync(response, MaxResponse, cancellation));
             ids = ParseBrowseIds(html);
             if (ids.Count == 0) return Array.Empty<SteamWorkshopPublicItem>();
         }
+        if (ids.Count == 0) return Array.Empty<SteamWorkshopPublicItem>();
         using var form = new FormUrlEncodedContent(new[] { new KeyValuePair<string, string>("itemcount", ids.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)) }
             .Concat(ids.Select((id, index) => new KeyValuePair<string, string>("publishedfileids[" + index + "]", id))));
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/") { Content = form };
@@ -85,7 +161,16 @@ internal static class SteamWorkshopPublicCatalog
             string type = tags.FirstOrDefault(tag => tag is "Scene" or "Video" or "Web" or "Application") ?? "Workshop";
             string preview = Text(item, "preview_url", 2048);
             Uri? image = Uri.TryCreate(preview, UriKind.Absolute, out var candidate) && IsPreviewUri(candidate) ? candidate : null;
-            result.TryAdd(id, new(id, title, type, string.Join(" · ", tags.Take(8)), image));
+            string creator = Text(item, "creator", 20);
+            long? updated = Count(item, "time_updated");
+            result.TryAdd(id, new(id, title, type, string.Join(" · ", tags.Take(8)), image)
+            {
+                Description = ReadDescription(item),
+                CreatorId = IsId(creator) ? creator : "",
+                Subscriptions = Count(item, "subscriptions"),
+                Favorites = Count(item, "favorited"),
+                UpdatedAt = updated is > 0 and <= 253402300799 ? DateTimeOffset.FromUnixTimeSeconds(updated.Value) : null
+            });
         }
         return requested.Where(result.ContainsKey).Select(id => result[id]).ToArray();
     }
@@ -109,6 +194,23 @@ internal static class SteamWorkshopPublicCatalog
     private static bool Number(JsonElement item, string key, long expected) => item.ValueKind == JsonValueKind.Object && item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long number) && number == expected;
     private static string Text(JsonElement item, string key, int limit) => item.ValueKind == JsonValueKind.Object && item.TryGetProperty(key, out var value) &&
         value.ValueKind == JsonValueKind.String && value.GetString() is string text ? new string(text.Take(limit).Where(c => !char.IsControl(c)).ToArray()) : "";
+
+    private static long? Count(JsonElement item, string key) =>
+        item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Number &&
+        value.TryGetInt64(out long number) && number >= 0 ? number : null;
+
+    private static string ReadDescription(JsonElement item)
+    {
+        if (!item.TryGetProperty("description", out var value) || value.ValueKind != JsonValueKind.String ||
+            value.GetString() is not string text) return "";
+
+        const int inputLimit = 8192;
+        if (text.Length > inputLimit) text = text[..inputLimit];
+        text = WebUtility.HtmlDecode(text).Replace("\r\n", "\n").Replace('\r', '\n');
+        text = DescriptionMarkup.Replace(text, "");
+        return new string(text.Where(c => (c == '\n' || !char.IsControl(c)) &&
+            c is not (>= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069')).Take(4096).ToArray()).Trim();
+    }
 
     private static async Task<byte[]> ReadBoundedAsync(HttpResponseMessage response, int limit, CancellationToken cancellation)
     {

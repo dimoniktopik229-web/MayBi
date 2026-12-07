@@ -15,6 +15,20 @@ namespace MayBi;
 // Paint stays opaque until the compositor confirms its first frame.
 internal static class ContextMenuMaterial
 {
+    // Inherited by MenuItems, including popup children. Classic retains the old template.
+    public static readonly DependencyProperty GlassProperty=DependencyProperty.RegisterAttached(
+        "Glass",typeof(bool),typeof(ContextMenuMaterial),new FrameworkPropertyMetadata(false,FrameworkPropertyMetadataOptions.Inherits));
+    public static bool GetGlass(DependencyObject element)=>(bool)element.GetValue(GlassProperty);
+    public static void SetGlass(DependencyObject element,bool value)=>element.SetValue(GlassProperty,value);
+    public static readonly DependencyProperty PreviewStyleProperty=DependencyProperty.RegisterAttached(
+        "PreviewStyle",typeof(string),typeof(ContextMenuMaterial),new FrameworkPropertyMetadata(null,FrameworkPropertyMetadataOptions.Inherits));
+    public static string? GetPreviewStyle(DependencyObject element)=>(string?)element.GetValue(PreviewStyleProperty);
+    public static void SetPreviewStyle(DependencyObject element,string? value)=>element.SetValue(PreviewStyleProperty,value);
+    internal sealed record Palette(string Fill,string Selection,string Style);
+    private static readonly DependencyProperty PaletteProperty=DependencyProperty.RegisterAttached(
+        "Palette",typeof(Palette),typeof(ContextMenuMaterial),new PropertyMetadata(null));
+    internal static void UsePalette(Control menu,Palette palette)=>menu.SetValue(PaletteProperty,palette);
+
     public static readonly DependencyProperty EnabledProperty=DependencyProperty.RegisterAttached(
         "Enabled",typeof(bool),typeof(ContextMenuMaterial),new PropertyMetadata(false,Changed));
     public static bool GetEnabled(DependencyObject element)=>(bool)element.GetValue(EnabledProperty);
@@ -66,6 +80,8 @@ internal static class ContextMenuMaterial
         internal IntPtr BackdropHandle=>material?.Handle??IntPtr.Zero;
         internal string Status {get;private set;}="Menu is closed";
         private bool IsOpen=>menu is ContextMenu context?context.IsOpen:((MenuItem)menu).IsSubmenuOpen;
+        private Palette? CustomPalette=>menu.GetValue(PaletteProperty) as Palette;
+        private bool GlassStyle=>!Accessibility.HighContrast&&(GetPreviewStyle(menu)??App.Current?.Settings?.ContextMenuStyle)=="Glass";
         private FrameworkElement? Surface=>menu is ContextMenu?menu:(menu.Template?.FindName("PART_Popup",menu) as Popup)?.Child as FrameworkElement;
         internal State(Control menu)
         {
@@ -77,16 +93,21 @@ internal static class ContextMenuMaterial
         private void Paint()
         {
             bool high=Accessibility.HighContrast,light=MayFinderAppearance.Light;
-            var ink=high?SystemColors.WindowTextBrush:light?UI.Brush("#202331"):Brushes.White;
-            var line=high?SystemColors.WindowTextBrush:MenuPaint(light?"#A7A7A7":"#616161");
+            bool glass=GlassStyle;SetGlass(menu,glass);
+            var palette=high?null:CustomPalette;
+            var ink=high?SystemColors.WindowTextBrush:palette!=null?UI.ContrastText(palette.Fill):light?UI.Brush("#202331"):Brushes.White;
+            var line=high?SystemColors.WindowTextBrush:palette!=null?TranslucentInk(ink,105):MenuPaint(light?"#A7A7A7":"#616161");
             // Local resources also protect MenuItem hover/check text from the
             // transparent parent panel's ControlFill and selection palette.
             menu.Resources["ControlText"]=ink;menu.Resources["ControlBorder"]=line;
-            menu.Resources["SelectionFill"]=high?SystemColors.HighlightBrush:MenuPaint(light?"#E3E3E3":"#414141");
-            menu.Resources["SelectionText"]=high?SystemColors.HighlightTextBrush:ink;
-            var fill=ReadingFill(light,high,Active);menu.Resources["ContextMenuFill"]=fill;menu.Resources["ContextMenuLine"]=line;
+            menu.Resources["SelectionFill"]=high?SystemColors.HighlightBrush:palette!=null?UI.Brush(palette.Selection):MenuPaint(glass?(light?"#D6E3DD":"#486156"):light?"#E3E3E3":"#414141");
+            menu.Resources["SelectionText"]=high?SystemColors.HighlightTextBrush:palette!=null?UI.ContrastText(palette.Selection):ink;
+            var fill=palette==null?(glass?MenuPaint(light?"#F0F5F1":Active?"#E31B2923":"#1B2923"):ReadingFill(light,high,Active)):UI.Brush(Active?"#E8"+palette.Fill[1..]:palette.Fill);
+            menu.Resources["ContextMenuFill"]=fill;menu.Resources["ContextMenuLine"]=line;
             if(menu is ContextMenu){menu.SetCurrentValue(Control.BackgroundProperty,fill);menu.SetCurrentValue(Control.ForegroundProperty,ink);menu.SetCurrentValue(Control.BorderBrushProperty,line);}
         }
+        private static Brush TranslucentInk(Brush ink,byte alpha)=>ink is SolidColorBrush solid
+            ? UI.Brush(Color.FromArgb(alpha,solid.Color.R,solid.Color.G,solid.Color.B).ToString()) : ink;
         private void Opened(object? sender,RoutedEventArgs args)
         {
             if(menu is MenuItem&&args.OriginalSource!=null&&!ReferenceEquals(args.OriginalSource,menu))return;
@@ -135,7 +156,7 @@ internal static class ContextMenuMaterial
                     source.AddHook(hook);
                 }
                 var conditions=SettingsBackdrop.ReadConditions() with{HighContrast=Accessibility.HighContrast};
-                string style=App.Current.Settings.MayFinderStyle;
+                string style=CustomPalette?.Style??(GlassStyle?"Glass":owner?.Settings?.MayFinderStyle??"Dark");
                 var next=(style,Motion.SimplifyEffects,conditions);
                 if(policy!=next){ResetMaterial();policy=next;}
                 bool allowed=!suppressed&&MayFinderGlass.NativeAllowed(style,true,Motion.SimplifyEffects,conditions,OperatingSystem.IsWindowsVersionAtLeast(10,0,22000));
@@ -152,10 +173,10 @@ internal static class ContextMenuMaterial
                 if(width!=w||height!=h||dpi!=resolution)
                 {
                     width=w;height=h;dpi=resolution;double scale=dpi/96d;
-                    var region=MayFinderGlass.RoundedRegion(w,h,10,scale);
+                    var region=MayFinderGlass.RoundedRegion(w,h,GlassStyle?16:10,scale);
                     material?.CopyRegion(region);if(SetWindowRgn(source.Handle,region,true)==0)MayFinderGlass.DeleteObject(region);
                 }
-                material?.Update(width,height,10,dpi/96d,1);
+                material?.Update(width,height,GlassStyle?16:10,dpi/96d,1);
                 material?.Opacity(GlassTransparency.NativeOpacity()*diagnosticOpacity);material?.Enabled(allowed);material?.Sync();Paint();
                 if(!allowed)Status="Opaque readable menu fallback; native blur disabled by theme, Eco or system policy.";
                 else if(material?.MaterialActive!=true)Status="Opaque readable menu while native composition is unavailable or pending.";

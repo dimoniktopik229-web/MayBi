@@ -117,7 +117,7 @@ internal sealed partial class MayDockLibraryWindow
             case "Library background blur":
             case "Page background blur":
                 // Compare projected edge softness on synthetic geometry. The
-                // real desktop blur still belongs to MayFinderGlass/Windows.
+                // actual Library blur belongs only to its wallpaper layer.
                 var strips=new DrawingGroup();
                 using(var d=strips.Open())
                 {

@@ -12,7 +12,8 @@ public sealed partial class OverlayWindow
 {
     private readonly Grid assistantCharacterHost=new(),assistantPeek=new();
     private readonly Border assistantHeaderSpace=new();
-    private readonly AssistantOrb closedAssistant=new(){Width=32,Height=32,TrackPointerLocally=false},peekAssistant=new(){Width=72,Height=72,TrackPointerLocally=false};
+    private readonly AssistantOrb closedAssistant=new(){Width=32,Height=32,TrackPointerLocally=false,SparkHeadMagnification=AssistantOrb.IslandHeadMagnification};
+    private readonly AssistantOrb peekAssistant=new(){Width=72,Height=72,TrackPointerLocally=false,SparkHeadMagnification=AssistantOrb.IslandHeadMagnification};
     private readonly TextBlock assistantGreeting=UI.Text(Localization.Text("Hey, I'm here."),17),assistantCaption=UI.Text(Localization.Text("Chat or talk, right from your island."),11,UI.Muted);
     private readonly DispatcherTimer assistantHover=new();
     private readonly DispatcherTimer assistantReplyDismiss=new(){Interval=TimeSpan.FromMilliseconds(500)};
@@ -25,7 +26,8 @@ public sealed partial class OverlayWindow
     private bool assistantRefreshQueued;
     private int assistantPeekRevision;
     private Point? assistantLastPointer;
-    private bool AssistantPointerTracking=>!DiagnosticRun && !userHidden && !IsTucked && !app.Settings.ReduceMotion && Motion.Enabled && (closedAssistant.IsVisible || peekAssistant.IsVisible);
+    private bool AssistantPointerTracking=>!DiagnosticRun && !userHidden && !IsTucked && Motion.Enabled &&
+        (closedAssistant.IsVisible&&!closedAssistant.ReduceMotion || peekAssistant.IsVisible&&!peekAssistant.ReduceMotion);
     private void TrackAssistantPointer()
     {
         if(!AssistantPointerTracking){assistantLastPointer=null;ConfigureDisplayFollow();return;}

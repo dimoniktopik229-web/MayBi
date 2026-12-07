@@ -14,17 +14,20 @@ internal static class DisplayThumbnail
         var detached=BitmapSource.Create(source.PixelWidth,source.PixelHeight,source.DpiX,source.DpiY,source.Format,source.Palette,pixels,stride);
         detached.Freeze();return detached;
     }
-    // All callers display a Uniform preview inside a box no taller than its width.
-    // Bound the long edge: decoding a thin portrait by width can otherwise upscale
-    // its height by orders of magnitude. Original Copy/Save never uses this helper.
-    internal static BitmapSource Decode(Stream stream,int pixels)
+    // Bound the long edge: decoding a thin portrait by width can otherwise
+    // upscale its height by orders of magnitude. Screen previews opt out of
+    // upscaling so their pixel-density gate can inspect the native dimensions.
+    // Original Copy/Save never uses this helper.
+    internal static BitmapSource Decode(Stream stream,int pixels,bool allowUpscale=true)
     {
         long start=stream.Position;
         var decoder=BitmapDecoder.Create(stream,BitmapCreateOptions.DelayCreation,BitmapCacheOption.None);
-        bool portrait=decoder.Frames[0].PixelHeight>decoder.Frames[0].PixelWidth;
+        int width=decoder.Frames[0].PixelWidth,height=decoder.Frames[0].PixelHeight;
+        bool portrait=height>width;
+        bool resize=allowUpscale||System.Math.Max(width,height)>pixels;
         stream.Position=start;
         var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;
-        if(portrait)image.DecodePixelHeight=pixels;else image.DecodePixelWidth=pixels;
+        if(resize){if(portrait)image.DecodePixelHeight=pixels;else image.DecodePixelWidth=pixels;}
         image.StreamSource=stream;image.EndInit();return Detach(image);
     }
 }

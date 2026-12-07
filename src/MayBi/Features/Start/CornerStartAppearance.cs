@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 
 namespace MayBi;
 
@@ -19,9 +18,8 @@ internal sealed partial class CornerStartWindow
     private int thought;
     private FrameworkElement? startHeader,startSearch,startList,startFooter;
     private TextBlock? startBrand;
-    private static readonly DropShadowEffect introContrast=IntroContrast();
-    private static DropShadowEffect IntroContrast(){var effect=new DropShadowEffect{Color=Colors.Black,ShadowDepth=.75,Direction=270,BlurRadius=2.5,Opacity=.65,RenderingBias=RenderingBias.Performance};effect.Freeze();return effect;}
     private FrameworkElement? finderStartWidgets;
+    private bool showPinnedHome;
     private System.Windows.Controls.Primitives.UniformGrid? startDock;
     private static readonly string[] Thoughts={"Small drop. Big plans.","This corner is occupied. By coziness.","All buttons accounted for. You can relax.","I brought the menu. You bring the ideas."};
     internal string MoodText=>mood.Text;
@@ -36,15 +34,20 @@ internal sealed partial class CornerStartWindow
         if(ContentBuilt)return;
         // The corner trigger is always available, but the four sections, tool
         // buttons and nested widgets aren't needed until somebody opens Start.
-        BuildContent();ContentBuilt=true;ApplyContentCorner();MayFinderAppearance.Apply(content);ApplyEyeColor(dropFace);
+        BuildContent();ContentBuilt=true;ApplyContentCorner();MayFinderAppearance.Apply(content);ApplyEyeColor(dropFace);RefreshStartBackground();
         RefreshActions();
     }
     private void BuildContent()
     {
+        // Layered glass needs grayscale glyphs; display metrics and rounded
+        // layout keep small labels stable without rasterizing them in a shadow.
+        content.UseLayoutRounding=true;content.SnapsToDevicePixels=true;
+        TextOptions.SetTextFormattingMode(content,TextFormattingMode.Display);
+        TextOptions.SetTextRenderingMode(content,TextRenderingMode.Grayscale);
         // Only the middle row scrolls. Greeting, search and personalisation stay reachable.
         content.RowDefinitions.Add(new(){Height=GridLength.Auto});content.RowDefinitions.Add(new(){Height=GridLength.Auto});
         content.RowDefinitions.Add(new(){Height=GridLength.Auto});content.RowDefinitions.Add(new());
-        var (header,brand,face)=CornerStartVisual.Header(greeting,mood,headerTilt,headerLid,MayFinderAppearance.Live,ShareThought);
+        var (header,brand,face)=CornerStartVisual.Header(greeting,mood,headerTilt,headerLid,MayFinderAppearance.Live,ShareThought,RunHeaderAction,button=>powerButton=button,button=>pinStartButton=button);
         startHeader=header;startBrand=brand;dropFace=face;content.Children.Add(header);
 
         var (searchSurface,placeholder)=CornerStartVisual.Search(search,MayFinderAppearance.Live);
@@ -55,40 +58,49 @@ internal sealed partial class CornerStartWindow
         search.MaxLength=512;search.PreviewKeyDown+=SearchKey;
         search.TextChanged+=(_,_)=>{placeholder.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;if(search.Text.Trim()!=renderedQuery){QueueSearch();RenderEntries();}};
 
-        var list=new Grid();var listBody=new StackPanel();finderStartWidgets=app.FinderWidgets?.BuildStartWidgets();if(finderStartWidgets!=null)listBody.Children.Add(finderStartWidgets);listBody.Children.Add(entries);var scroll=UI.Scroll(listBody);searchScroll=scroll;scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;scroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;list.Children.Add(scroll);
+        var list=new Grid();var listBody=new StackPanel();listBody.Children.Add(entries);finderStartWidgets=app.FinderWidgets?.BuildStartWidgets();if(finderStartWidgets!=null)listBody.Children.Add(finderStartWidgets);var scroll=UI.Scroll(listBody);searchScroll=scroll;scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;scroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;list.Children.Add(scroll);
         empty.Text=Localization.Text("No matches. Try another name.");empty.HorizontalAlignment=HorizontalAlignment.Center;empty.VerticalAlignment=VerticalAlignment.Center;list.Children.Add(empty);Grid.SetRow(list,3);content.Children.Add(list);
         startList=list;
         var (footer,dock,power)=CornerStartVisual.Footer(MayFinderAppearance.Live,RunFooterAction);
-        startFooter=footer;startDock=dock;powerButton=power;Grid.SetRow(footer,2);content.Children.Add(footer);
+        startFooter=footer;startDock=dock;Grid.SetRow(footer,2);content.Children.Add(footer);BuildStartBackgroundMenu();
+    }
+    private void RunHeaderAction(string id)
+    {
+        switch(id)
+        {
+            case "pin":ToggleStartPin();break;
+            case "settings":Run(()=>app.ShowSettings("StartMenu"));break;
+            case "power":ShowPower();break;
+            case "close":Collapse();break;
+        }
     }
     private void RunFooterAction(string id)
     {
         switch(id)
         {
-            case "settings":Run(()=>app.ShowSettings("StartMenu"));break;
-            case "downloads":Run(()=>ShortcutService.Open(new(){Name="Downloads",Target=DownloadArrivals.KnownFolder()}));break;
-            case "folder":Run(()=>ShortcutService.Open(new(){Name="Explorer",Target="explorer.exe"}));break;
+            case "home":showPinnedHome=false;search.Clear();RenderEntries();searchScroll?.ScrollToTop();break;
+            case "grid":Run(()=>app.DesktopDock?.OpenLibrary());break;
+            case "folder":Run(()=>ShortcutService.Open(new(){Name="Documents",Target=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)}));break;
+            case "recent":showPinnedHome=false;search.Clear();RenderEntries();searchScroll?.ScrollToTop();break;
+            case "star":showPinnedHome=true;search.Clear();RenderEntries();searchScroll?.ScrollToTop();break;
+            case "windows":companionRequested=true;SyncCompanion();break;
+            case "download":Run(()=>ShortcutService.Open(new(){Name="Downloads",Target=DownloadArrivals.KnownFolder()}));break;
             case "trash":Run(()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe","shell:RecycleBinFolder"){UseShellExecute=true}));break;
-            case "windows-settings":Run(()=>ShortcutService.Open(new(){Name="Windows settings",Target="ms-settings:"}));break;
-            case "nav-launch":Run(StartKeyHook.OpenWindowsStart);break;
-            case "power":ShowPower();break;
         }
     }
     private void ApplyContentCorner()
     {
         if(startHeader==null||startSearch==null||startList==null||startFooter==null||startDock==null)return;
-        var introInk=MayFinderAppearance.EffectiveStyle=="Glass"&&!Accessibility.HighContrast&&!Motion.SimplifyEffects?introContrast:null;
-        if(startBrand!=null)startBrand.Effect=introInk;
-        greeting.Effect=introInk;mood.Effect=introInk;
-        bool top=CornerStartLayout.Top(app.Settings.StartMenuCorner),left=CornerStartLayout.Left(app.Settings.StartMenuCorner);
-        Grid.SetRow(startHeader,0);Grid.SetRow(startSearch,1);Grid.SetRow(startFooter,2);Grid.SetRow(startList,3);
-        for(int i=0;i<4;i++)content.RowDefinitions[i].Height=i==3?new GridLength(1,GridUnitType.Star):GridLength.Auto;
-        startFooter.Margin=new(0,0,0,14);startDock.FlowDirection=left?FlowDirection.RightToLeft:FlowDirection.LeftToRight;
+        // StartBackground supplies the contrast scrim. Keep text itself sharp
+        // rather than sending brand, greeting and mood through an effect bitmap.
+        if(startBrand!=null)startBrand.Effect=null;
+        greeting.Effect=null;mood.Effect=null;
+        CornerStartVisual.Layout(content,startHeader,startSearch,startFooter,startList);startDock.FlowDirection=FlowDirection.LeftToRight;
     }
     private void RefreshGreeting()
     {
         greeting.Text=Localization.Text(DateTime.Now.Hour switch{>=5 and <12=>"Good morning.",>=12 and <18=>"Good afternoon.",>=18 and <23=>"Good evening.",_=>"Still awake?"});
-        mood.Text=Localization.Text("Your corner. Your rules.");
+        mood.Text=Localization.Text("Work tools, files and a quick way to continue.");
         dropFace.IsHitTestVisible=dropFace.Focusable=app.Settings.StartMenuPlayful;
         dropFace.Cursor=app.Settings.StartMenuPlayful?Cursors.Hand:Cursors.Arrow;
     }
@@ -130,15 +142,16 @@ internal sealed partial class CornerStartWindow
         string query=search.Text.Trim();var matcher=new StartSearchQuery(query);string? focused=BeginSearchRender(query);entries.Children.Clear();
         var searchable=actions.AsEnumerable();if(query.Length>0)searchable=searchable.Concat(MayBiTools.Entries.Where(t=>!actions.Any(a=>!a.User&&a.Name==t.Title)).Select(t=>(Name:t.Title,Icon:t.Icon,Open:(Action)(()=>app.OpenStartFeature(t.Id)),User:false,Saved:(Shortcut?)null)));
         var matches=searchable.Where(a=>query.Length==0 || matcher.Match(a.Name) || (!a.User && matcher.Match(Localization.Text(a.Name)))).ToArray();
-        visibleEntryCount=matches.Length;double available=Math.Max(64,viewportWidth-64);
-        if(query.Length==0)RenderRecent();else{AddCalculation(query);AddCommandAlias(query);}
+        visibleEntryCount=matches.Length;double available=Math.Max(64,viewportWidth-99);
+        if(query.Length==0){if(!showPinnedHome)RenderRecent();}else{AddCalculation(query);AddCommandAlias(query);}
         foreach(bool user in new[]{true,false})
         {
-            if(user && query.Length==0)continue;
+            if(query.Length==0 && (user?!showPinnedHome:showPinnedHome))continue;
             var groupEntries=matches.Where(a=>a.User==user).ToArray();
+            if(query.Length==0&&!user)groupEntries=groupEntries.Take(6).ToArray();
             if(groupEntries.Length==0 && !(user && query.Length==0))continue;
-            var group=new StackPanel{Margin=new(0,0,0,18)};
-            var header=new DockPanel{Margin=new(0,0,0,10)};
+            var group=new StackPanel{Margin=new(0,0,0,8)};
+            var header=new DockPanel{Margin=new(0,0,0,5)};
             if(user){var edit=Icons.Button("plus","Manage pinned apps",()=>Run(()=>app.ShowSettings("Launch")),false,24);edit.Background=Brushes.Transparent;edit.Margin=new(0);DockPanel.SetDock(edit,Dock.Right);header.Children.Add(edit);}
             var title=UI.Caption(user?"Pinned apps":"MayBi tools",11,UI.Muted);header.Children.Add(title);group.Children.Add(header);
             if(groupEntries.Length==0){var pin=UI.CaptionButton("Pin your first app",()=>Run(()=>app.ShowSettings("Launch")));pin.Background=TileFill;pin.Margin=new(0);group.Children.Add(pin);}
@@ -147,7 +160,7 @@ internal sealed partial class CornerStartWindow
             {
                 var button=UI.Button(entry.User?entry.Name:Localization.Text(entry.Name),()=>Run(entry.Open));
                 button.Width=width-6;button.Margin=new(0,0,6,6);button.ToolTip=entry.User?entry.Name:Localization.Text(entry.Name);button.Tag=new CornerRadius(user?16:12);
-                var icon=!user&&entry.Icon=="settings"?Icons.Create("settings",16,Ink):StartGlyphs.Create(StartGlyphs.Kind(entry.Saved,entry.Icon),user?30:20);var iconHost=new Grid();iconHost.Children.Add(icon);
+                var icon=!user?StartLineIcons.Create(entry.Name=="MayBi tools"?"grid":StartLineIcons.Tool(entry.Icon),25,Ink):StartGlyphs.Create(StartGlyphs.Kind(entry.Saved,entry.Icon),30);var iconHost=new Grid();iconHost.Children.Add(icon);
                 if(entry.Saved!=null && !StartGlyphs.Custom(entry.Saved)){var savedIcon=new ShortcutIcon(entry.Saved){HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};savedIcon.AvailabilityChanged+=loaded=>icon.Visibility=loaded?Visibility.Collapsed:Visibility.Visible;iconHost.Children.Add(savedIcon);}
                 var name=UI.Text(entry.User?entry.Name:Localization.Text(entry.Name),11);name.TextTrimming=TextTrimming.CharacterEllipsis;name.TextWrapping=TextWrapping.NoWrap;
                 if(user)
@@ -166,6 +179,6 @@ internal sealed partial class CornerStartWindow
             }
             group.Children.Add(items);entries.Children.Add(group);
         }
-        empty.Visibility=visibleEntryCount==0?Visibility.Visible:Visibility.Collapsed;AppendSearchResults(matcher,matches.Where(a=>!a.User).Select(a=>a.Name));MayFinderAppearance.Apply(entries);RestoreSearchFocus(focused);
+        empty.Visibility=visibleEntryCount==0?Visibility.Visible:Visibility.Collapsed;AppendSearchResults(matcher,matches.Where(a=>!a.User).Select(a=>a.Name));MayFinderAppearance.Apply(entries);if(startDock!=null)CornerStartVisual.SelectRail(startDock,showPinnedHome,MayFinderAppearance.Live);RestoreSearchFocus(focused);
     }
 }

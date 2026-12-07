@@ -16,13 +16,15 @@ public sealed partial class OverlayWindow
     private double clipboardWheelOffset=double.NaN;
     private void SizeClipboardViewport()
     {
-        if(clipboardScroll==null || clipboardHeader==null || clipboardScroll.Parent!=clipboardHeader || toolsMode!="clips" || activePage is not ("clips" or "tools"))return;
-        var screen=Native.ChooseScreen(app.Settings);double scale=app.Settings.PanelScale;
+        bool active=activePage=="clips"||activePage=="tools"&&toolsMode=="clips";
+        if(!active||clipboardScroll==null||clipboardHeader==null||clipboardScroll.Parent!=clipboardHeader)return;
+        double scale=app.Settings.PanelScale;
         double available=PanelHeightLimit;
         double reserved=PanelFramePadding/scale;
         foreach(FrameworkElement child in clipboardHeader.Children)if(child!=clipboardScroll){child.Measure(new Size(bodyWidth,double.PositiveInfinity));reserved+=child.DesiredSize.Height;}
         foreach(FrameworkElement child in body.Children)if(child!=compactPageHost){child.Measure(new Size(bodyWidth,double.PositiveInfinity));reserved+=child.DesiredSize.Height;}
         clipboardScroll.MaxHeight=Math.Max(36,available/scale-reserved-8);
+        clipboardScroll.MaxWidth=Math.Max(1,bodyWidth);
         // Measuring the header for its budget must not leave a cached page size
         // from the previous viewport width in the outer ScrollViewer.
         clipboardHeader.InvalidateMeasure();if(clipboardHeader.Parent is UIElement owner)owner.InvalidateMeasure();compactPageHost.InvalidateMeasure();body.InvalidateMeasure();

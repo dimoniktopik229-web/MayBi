@@ -34,7 +34,7 @@ public sealed partial class SettingsWindow
         Id=newIdentity?Guid.NewGuid().ToString("N"):original.Id,Name=original.Name,Blocks=original.Blocks.ToList(),
         Tint=original.Tint,Width=original.Width,HeaderIcon=original.HeaderIcon,MetricFill=original.MetricFill,
         AnimateFill=original.AnimateFill,ClickAction=original.ClickAction,Compact=original.Compact,Enabled=original.Enabled,
-        AutoHide=original.AutoHide,Presentation=original.Presentation,ShowWhen=original.ShowWhen,ShowLabels=original.ShowLabels,
+        AutoHide=original.AutoHide,Style=original.Style,Presentation=original.Presentation,ShowWhen=original.ShowWhen,ShowLabels=original.ShowLabels,
         Position=new(){Monitor=original.Position.Monitor,X=original.Position.X,Y=original.Position.Y}
     };
 
@@ -48,6 +48,7 @@ public sealed partial class SettingsWindow
             ??settings.CustomIslandWidgets.FirstOrDefault();
         CustomWidgetDefinition? incomplete=null;
         var preview=new CustomWidgetBuilderPreview(settings);
+        var previewExample=CreateDesktopStarter("system");
         var library=new StackPanel{Margin=new(12,0,12,10)};
         var editor=new StackPanel{Margin=new(12,0,12,10)};
         var placement=new StackPanel{Margin=new(12,0,12,10)};
@@ -57,10 +58,16 @@ public sealed partial class SettingsWindow
         add.HorizontalAlignment=HorizontalAlignment.Right;
         StyleBuilderPrimary(add);
         add.Margin=new(0,0,0,12);
-        page.Children.Add(add);
         var listTile=CreateGeneralTile(new("My widgets","My widgets","Select a widget to see it on the right.","nav-launch","widget-collection",[]),library,false);
         var editorTile=CreateGeneralTile(new("Widget editor","Widget editor","Choose blocks, appearance and when the widget is visible.","settings","widget-editor",[]),editor,false);
         var placementTile=CreateGeneralTile(new("Arrange on screens","Arrange on screens","Choose a monitor and position your widget.","screen","widget-placement",[]),placement,false);
+        Action refreshStarters=()=>{};
+        page.Children.Add(DesktopWidgetStarters(settings,widget=>
+        {
+            Select(widget,"editor");Stage();
+        },out refreshStarters));
+        page.Children.Add(DesktopMonitoringWidgets(settings));
+        page.Children.Add(add);
         add.Click+=(_,_)=>OpenCatalog();
         revealWidgetBuilderTarget=target=>
         {
@@ -82,13 +89,12 @@ public sealed partial class SettingsWindow
             };
             PaintEditor();
         };
-        listTile.Disclosure.IsExpanded=true;
         page.Children.Add(listTile.Frame);
         page.Children.Add(editorTile.Frame);
         page.Children.Add(placementTile.Frame);
         message.Margin=new(1,4,0,9);
         page.Children.Add(message);
-        var reset=UI.CaptionButton("Reset this category",()=>ResetPreferences("WidgetBuilder"));
+        var reset=UI.CaptionButton("Reset custom widgets",()=>ResetPreferences("WidgetBuilder"));
         reset.HorizontalAlignment=HorizontalAlignment.Center;
         page.Children.Add(reset);
 
@@ -104,10 +110,11 @@ public sealed partial class SettingsWindow
 
         void PublishPreview()
         {
-            appearancePreviewName.Text=selected==null?Localization.Text("My widgets"):BuilderWidgetName(selected);
-            appearancePreviewValue.Text=selected==null?"":Localization.Format("{0} px",selected.Width);
+            var visible=selected??previewExample;
+            appearancePreviewName.Text=BuilderWidgetName(visible);
+            appearancePreviewValue.Text=selected==null?Localization.Text("Sample data"):Localization.Format("{0} px",visible.Width);
             if(!ReferenceEquals(appearancePreviewBody.Child,preview))appearancePreviewBody.Child=preview;
-            preview.ShowWidget(selected);
+            preview.ShowWidget(visible);
         }
 
         void Stage()
@@ -142,6 +149,7 @@ public sealed partial class SettingsWindow
 
         void PaintList()
         {
+            refreshStarters();
             library.Children.Clear();
             int count=settings.CustomIslandWidgets.Count;
             add.IsEnabled=count<12;
@@ -152,6 +160,7 @@ public sealed partial class SettingsWindow
                 var row=new DockPanel{Margin=new(0,5,0,0),LastChildFill=true};
                 var more=BuilderIconButton("widget-more","Widget options",()=>{});
                 var actions=new ContextMenu{Placement=PlacementMode.Bottom,PlacementTarget=more};
+                actions.Resources.MergedDictionaries.Add(SettingsTheme.ChromeResources());
                 AddMenu(item.Enabled?"Hide custom widget":"Show widget",item.Enabled?"widget-eye-off":"eye",()=>
                 {
                     item.Enabled=!item.Enabled; Select(item); Stage();
@@ -254,13 +263,15 @@ public sealed partial class SettingsWindow
                 {
                     tab.Button.BorderBrush=tab.Id==id?HomeAccentInk():SettingsTheme.LineSoft;
                     tab.Button.BorderThickness=new(1);
-                    tab.Button.Background=tab.Id==id?SettingsTheme.LimeGlow:SettingsTheme.Card;
+                    tab.Button.Background=tab.Id==id?SettingsTheme.IconSurface:SettingsTheme.Card;
                     AutomationProperties.SetItemStatus(tab.Button,Localization.Text(tab.Id==id?"Selected":""));
                 }
                 body.Children.Clear();
                 if(id=="blocks")BuildBlocks();
                 else if(id=="look")
                 {
+                    body.Children.Add(BuilderField("Widget style","layers",BuilderChoice(WidgetPresentation.CustomStyles,item.Style,
+                        id=>Localization.Text(WidgetPresentation.CustomStyleCaption(id)),id=>item.Style=id)));
                     body.Children.Add(BuilderField("Widget width","screen",BuilderChoice(
                         new[]{180,220,280,340,item.Width}.Distinct().Order(),item.Width,w=>Localization.Format("{0} px",w),w=>item.Width=w)));
                     body.Children.Add(BuilderField("Widget tint","widget-tint",BuilderChoice(CustomWidgetCatalog.Tints,item.Tint,Localization.Text,v=>item.Tint=v,
@@ -451,11 +462,11 @@ public sealed partial class SettingsWindow
 
     private static void StyleBuilderPrimary(Button button)
     {
-        button.Background=Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Lime;
+        button.Background=Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.NeutralAccent;
         MayFinderAppearance.Preserve(button);
         if(button.Content is TextBlock caption)
         {
-            caption.Foreground=Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.LimeInk;
+            caption.Foreground=Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.NeutralAccentInk;
             MayFinderAppearance.Preserve(caption);
             caption.FontWeight=FontWeights.SemiBold;
         }
@@ -477,7 +488,7 @@ public sealed partial class SettingsWindow
         copy.Children.Add(UI.Text(title,12,SettingsTheme.Bone));
         if(detail.Length>0)copy.Children.Add(UI.Text(detail,11,SettingsTheme.Quiet));
         var mark=Icons.Create(icon,15,HomeAccentInk());
-        var badge=new Border{Width=30,Height=30,CornerRadius=new(8),Background=SettingsTheme.LimeGlow,
+        var badge=new Border{Width=30,Height=30,CornerRadius=new(8),Background=SettingsTheme.IconSurface,
             Child=mark,Margin=new(0,0,8,0),VerticalAlignment=VerticalAlignment.Center};
         var content=new DockPanel{Children={badge,copy}};
         var button=UI.Button(title,invoke);

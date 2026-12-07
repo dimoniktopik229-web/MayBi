@@ -139,7 +139,7 @@ internal sealed partial class MayDockLibraryWindow
         {
             string id=MayDockLibraryPolicy.Id(item);
             return id+"\0"+DockPersonalization.Name(app.Settings,id,item.Name)+"\0"+DockPersonalization.Icon(app.Settings,id);
-        }))+$"\n{ribbonKind}/{capacity}/{groups}/{compactGroups}/{Accessibility.HighContrast}/{GlassTransparency.PaletteKey(app.Settings)}/{app.Settings.GlassOpacity}";
+        }))+$"\n{ribbonKind}/{capacity}/{groups}/{compactGroups}/{Accessibility.HighContrast}/{GlassTransparency.PaletteKey(app.Settings)}/{app.Settings.GlassOpacity}/{app.Settings.MayDockSharedAppIcons}";
         if(ribbonRenderKey==renderKey)return;
         ribbonRenderKey=renderKey;smartRibbon.BorderBrush=Line;
         smartRibbon.Background=Accessibility.HighContrast?SystemColors.WindowBrush:GlassTransparency.Apply(SurfaceMaterial.GlassIsland,minimumAlpha:.72);
@@ -178,19 +178,20 @@ internal sealed partial class MayDockLibraryWindow
         var manualAppearance=DockAppearancePolicy.Get(app.Settings,id) with{SizePercent=100,Alignment="Center"};
         if(manualAppearance.Accent.Length>0||manualAppearance.Background.Length>0)DockAppearancePolicy.ApplyArtwork(tile,manualAppearance);
         bool loadingArtwork=false;
-        button.Loaded+=async(_,_)=>{if(loadingArtwork||tile.Child is Image)return;loadingArtwork=true;try
+        button.Loaded+=async(_,_)=>{if(loadingArtwork||tile.Child is Image||DockIconVisual.IsShared(tile))return;loadingArtwork=true;try
         {
             const int pixels=256;
             string? custom=DockPersonalization.Icon(app.Settings,id);
             string key=custom!=null||System.IO.Path.GetExtension(item.Target).Equals(".url",StringComparison.OrdinalIgnoreCase)
                 ?await Task.Run(()=>MayDockLibraryIcons.ArtworkKey(item,custom,pixels)):id+"|"+pixels;
             if(closed||!button.IsLoaded)return;
-            var source=await artwork.GetAsync(key,async()=>
+            var loaded=await LoadLibraryArtwork(item,custom,key,pixels);
+            if(!closed&&button.IsLoaded&&loaded.Source is {} source)
             {
-                var image=custom==null?await MayDockLibraryIcons.GetAsync(item,pixels):await DockFiles.Icon(custom,pixels);
-                return image==null&&custom!=null?await MayDockLibraryIcons.GetAsync(item,pixels):image;
-            });
-            if(!closed&&button.IsLoaded&&source!=null){DockIconVisual.SetImage(tile,source,32,true);if(manualAppearance.Accent.Length>0||manualAppearance.Background.Length>0)DockAppearancePolicy.ApplyArtwork(tile,manualAppearance);}
+                bool shared=app.Settings.MayDockSharedAppIcons&&DockIconVisual.SharedAppEligible(item,loaded.Custom,manualAppearance);
+                DockIconVisual.SetImage(tile,source,32,true,shared);
+                if(manualAppearance.Accent.Length>0||manualAppearance.Background.Length>0)DockAppearancePolicy.ApplyArtwork(tile,manualAppearance);
+            }
         }catch(Exception ex){if(!closed)app.Store.Log(ex);}finally{loadingArtwork=false;}};
         button.Click+=(_,_)=>Launch(item);
         button.ContextMenu=new ContextMenu();button.ContextMenuOpening+=(_,e)=>
@@ -474,6 +475,7 @@ internal sealed partial class MayDockLibraryWindow
             {
                 Header=MenuWidgetOptionHeader(caption,Localization.Format("{0} × {1} DIP",width,height),
                     MenuWidgetSample(width,height,widget.Presentation,widget.Tint,widget.ShowLabels)),
+                Icon=WidgetMenuVisuals.Icon("Widget size",id),Tag=WidgetMenuVisuals.IllustratedTag,
                 IsCheckable=true,IsChecked=widget.Width==width&&widget.Height==height
             };
             UI.LocalizedName(sizeOption,caption);
@@ -509,7 +511,7 @@ internal sealed partial class MayDockLibraryWindow
                     caption=="Widget tint"?id:widget.Tint,widget.ShowLabels,caption!="Widget visibility"||WidgetPresentation.BodyVisible(id,false));
                 if(caption=="Widget visibility"&&id=="Editing")
                     example=new TextBlock{Text=Localization.Text("Hidden outside edit mode"),Width=138,Foreground=MayFinderAppearance.Muted,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center};
-                var entry=new MenuItem{Header=MenuWidgetOptionHeader(optionCaption,null,example),IsCheckable=true,IsChecked=current==id};
+                var entry=new MenuItem{Header=MenuWidgetOptionHeader(optionCaption,null,example),Icon=WidgetMenuVisuals.Icon(caption,id),Tag=WidgetMenuVisuals.IllustratedTag,IsCheckable=true,IsChecked=current==id};
                 UI.LocalizedName(entry,optionCaption);
                 entry.Click+=(_,_)=>{if(id==current)return;RememberLayout();change(id);coordinator.SaveLibrary();RenderLibraryExtras();};child.Items.Add(entry);
             }
@@ -518,8 +520,8 @@ internal sealed partial class MayDockLibraryWindow
         var blocks=LibraryWidgetMetrics.Blocks(widget.Kind);
         if(blocks.Length>0)
         {
-            Options("Meter style","nav-status",WidgetPresentation.Meters,widget.Presentation,id=>widget.Presentation=id);
-            Options("Widget tint","mixer",CustomWidgetCatalog.Tints,widget.Tint,id=>widget.Tint=id,false);
+            Options("Meter style","widget-meter",WidgetPresentation.Meters,widget.Presentation,id=>widget.Presentation=id);
+            Options("Widget tint","widget-tint",CustomWidgetCatalog.Tints,widget.Tint,id=>widget.Tint=id,false);
             var labels=Category("Show widget labels",Localization.Text(widget.ShowLabels?"On":"Off"),"notes");
             foreach(bool enabled in new[]{true,false})
             {
@@ -527,6 +529,7 @@ internal sealed partial class MayDockLibraryWindow
                 var label=new MenuItem
                 {
                     Header=MenuWidgetOptionHeader(caption,null,MenuWidgetSample(widget.Width,widget.Height,widget.Presentation,widget.Tint,enabled)),
+                    Icon=WidgetMenuVisuals.Icon("Show widget labels",caption),Tag=WidgetMenuVisuals.IllustratedTag,
                     IsCheckable=true,IsChecked=widget.ShowLabels==enabled
                 };
                 UI.LocalizedName(label,caption);
@@ -538,6 +541,7 @@ internal sealed partial class MayDockLibraryWindow
         var remove=AddMenu(choice,"Remove page widget",()=>{FlushLibraryNote();RememberLayout();page.Widgets.Remove(widget);coordinator.SaveLibrary();Render();});
         remove.Icon=Icons.Create("trash",14,MayFinderAppearance.Ink);
         remove.IsEnabled=Editing;
+        WidgetMenuDismissal.Attach(app,anchor,choice);
         PresentMenu(anchor,choice);
     }
 

@@ -16,6 +16,7 @@ internal sealed class WelcomeWindow : StableWindow
     private readonly TextBlock error=UI.Text(Localization.Text(""),12,UI.Muted);
     private readonly Button back,next;
     private readonly Dictionary<string,bool> widgets;
+    private readonly DesktopSetupChoices desktopModules;
     private readonly HashSet<string> changedWidgets=new();
     private readonly Dictionary<string,bool> windowsIntegration;
     private readonly HashSet<string> changedWindowsIntegration=new();
@@ -27,6 +28,7 @@ internal sealed class WelcomeWindow : StableWindow
     internal WelcomeWindow(App app)
     {
         this.app=app;edge=app.Settings.DockEdge;
+        desktopModules=new(app.Settings);
         widgets=app.Settings.Widgets.ToDictionary(w=>w.Id,w=>w.Enabled);
         windowsIntegration=new()
         {
@@ -34,6 +36,7 @@ internal sealed class WelcomeWindow : StableWindow
             [nameof(Settings.WindowsTaskbarHideEnabled)]=app.Settings.WindowsTaskbarHideEnabled,
             [nameof(Settings.MayDockRespectTaskbar)]=app.Settings.MayDockRespectTaskbar,
             [nameof(Settings.StartMenuWinKey)]=app.Settings.StartMenuWinKey,
+            [nameof(Settings.ExplorerReplacementEnabled)]=app.Settings.ExplorerReplacementEnabled,
             [nameof(Settings.LocalMediaRegistrationEnabled)]=app.Settings.LocalMediaRegistrationEnabled
         };
         Title=Localization.Text("Welcome to MayBi");Width=580;Height=620;MinWidth=420;MinHeight=360;
@@ -69,6 +72,8 @@ internal sealed class WelcomeWindow : StableWindow
         }
         else if(step==1)
         {
+            body.Children.Add(UI.Caption("Desktop modules",16));
+            body.Children.Add(desktopModules.CreateBoard());
             body.Children.Add(UI.Text(Localization.Text("Dock position"),16));var edges=new WrapPanel();
             foreach(string side in new[]{"Top","Bottom","Left","Right"})
             {
@@ -91,8 +96,11 @@ internal sealed class WelcomeWindow : StableWindow
             body.Children.Add(UI.Text(Localization.Format("Recovery shortcut: {0}",app.Settings.WindowsTaskbarHotkeyModifiers+"+"+app.Settings.WindowsTaskbarHotkeyKey),12,UI.Muted));
             AddWindowsIntegration(nameof(Settings.MayDockRespectTaskbar),"Keep clear of Windows taskbar","Keep MayDock inside the working area when an original taskbar is visible.");
             AddWindowsIntegration(nameof(Settings.StartMenuWinKey),"Win opens MayBi Start","When MayBi Start is enabled: Win opens MayBi Start; Ctrl+Win opens Windows Start.");
+            if (app.CanEnableExplorerReplacement || app.Settings.ExplorerReplacementEnabled)
+                AddWindowsIntegration(nameof(Settings.ExplorerReplacementEnabled), "Use the selected file manager in Windows",
+                    "Open folders, drives and Win+E with the selected file manager.");
             AddWindowsIntegration(nameof(Settings.LocalMediaRegistrationEnabled),"Offer MayBi for photo, video and audio files","After setup, choose the formats MayBi should open in Windows Default apps.");
-            body.Children.Add(UI.Text(Localization.Text("You can change these choices later in Settings > Application > Windows integration."),12,UI.Muted));
+            body.Children.Add(UI.Text(Localization.Text("You can change these choices later in Settings > Windows integration."),12,UI.Muted));
         }
         else
         {
@@ -108,6 +116,12 @@ internal sealed class WelcomeWindow : StableWindow
     private void AddWindowsIntegration(string key,string caption,string description)
     {
         var toggle=new CheckBox{Content=Localization.Text(caption),IsChecked=windowsIntegration[key],Margin=new(0,14,0,3),Padding=new(6)};
+        if(key==nameof(Settings.LocalMediaRegistrationEnabled))
+        {
+            var label=UI.Text(Localization.Text(caption),13);
+            MediaIntegrationBetaNotice.Append(label,false);
+            toggle.Content=label;
+        }
         UI.Named(toggle,caption);
         toggle.Click+=(_,_)=>{windowsIntegration[key]=toggle.IsChecked==true;changedWindowsIntegration.Add(key);};
         body.Children.Add(toggle);body.Children.Add(UI.Text(Localization.Text(description),12,UI.Muted));
@@ -125,6 +139,10 @@ internal sealed class WelcomeWindow : StableWindow
                 case nameof(Settings.WindowsTaskbarHideEnabled):target.WindowsTaskbarHideEnabled=value;break;
                 case nameof(Settings.MayDockRespectTaskbar):target.MayDockRespectTaskbar=value;break;
                 case nameof(Settings.StartMenuWinKey):target.StartMenuWinKey=value;break;
+                case nameof(Settings.ExplorerReplacementEnabled):
+                    target.ExplorerReplacementEnabled = value;
+                    if (value) target.ExplorerStyleEnabled = false;
+                    break;
                 case nameof(Settings.LocalMediaRegistrationEnabled):target.LocalMediaRegistrationEnabled=value;break;
             }
         }
@@ -159,14 +177,18 @@ internal sealed class WelcomeWindow : StableWindow
             if(edgeChanged)candidate.DockEdge=edge;
             foreach(var widget in candidate.Widgets)if(changedWidgets.Contains(widget.Id))widget.Enabled=widgets[widget.Id];
             if(purpose!="Custom")candidate.HoverFollowsWidgets=true;
+            desktopModules.Stage(candidate);
             ApplyWindowsIntegration(candidate);
-            candidate.Normalize();app.Store.Save("settings",candidate);
+            if (!app.ConfirmExplorerReplacement(this, candidate.ExplorerReplacementEnabled)) return;
+            candidate.Normalize();
+            app.PersistExplorerRouting(candidate, () => app.Store.Save("settings", candidate));
         }
         catch(Exception ex)
         {
             app.Store.Log(ex);error.Text=Localization.Text("Could not save your choices. Your previous settings are unchanged.");return;
         }
         ApplyWindowsIntegration(app.Settings);
+        desktopModules.Stage(app.Settings);
         app.Settings.DockEdge=candidate.DockEdge;app.Settings.HoverFollowsWidgets=candidate.HoverFollowsWidgets;
         // Open Settings controls retain these objects; update their saved values in place.
         foreach(var widget in app.Settings.Widgets)if(candidate.Widgets.FirstOrDefault(w=>w.Id==widget.Id) is {} savedWidget)widget.Enabled=savedWidget.Enabled;

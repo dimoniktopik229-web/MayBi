@@ -127,7 +127,11 @@ internal static partial class WallpaperLibraryService
         string directory=System.IO.Path.GetDirectoryName(project.Path)!;
         string? extension=System.IO.Path.GetExtension(file);
         if(string.Equals(extension,".pkg",StringComparison.OrdinalIgnoreCase))return ContainedFile(directory,file);
-        if(string.Equals(extension,".json",StringComparison.OrdinalIgnoreCase))return ContainedFile(directory,System.IO.Path.ChangeExtension(file,".pkg"));
+        if(string.Equals(extension,".json",StringComparison.OrdinalIgnoreCase))
+        {
+            string packaged=ContainedFile(directory,System.IO.Path.ChangeExtension(file,".pkg"));
+            return packaged.Length>0?packaged:ContainedFile(directory,file);
+        }
         return "";
     }
     internal static string? WorkshopId(string input)

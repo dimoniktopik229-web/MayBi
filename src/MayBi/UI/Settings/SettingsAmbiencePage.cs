@@ -39,7 +39,7 @@ public sealed partial class SettingsWindow
         ]),
         new("Ambient music","Music and motion","Control how the light follows music and moves.","music",
         [
-            new("response","React to music","Sets how quickly brightness follows changes in volume.","activity"),
+            new("response","React to music","Sets how quickly brightness follows changes in volume.","music-outline"),
             new("sensitivity","Light sensitivity","Amplifies the glow for quiet tracks without changing playback volume.","sliders",true),
             new("motion","Light movement","Keep the light still, let it breathe, or let it drift slightly.","sparkles")
         ])
@@ -49,6 +49,7 @@ public sealed partial class SettingsWindow
     private Func<string>? activeAmbienceValue;
     private bool ambiencePreviewScheduled;
     private string? paintedAmbienceId;
+    private string ambientGeometryPhase="closed";
 
     private void AmbiencePage()
     {
@@ -74,7 +75,8 @@ public sealed partial class SettingsWindow
             "palette"=>s.AmbientColorSource=="Album cover",
             "primary"=>s.AmbientColorSource is "Custom color" or "Custom blend",
             "secondary"=>s.AmbientColorSource=="Custom blend",
-            "balance"=>s.AmbientColorSource=="Custom blend"||(s.AmbientColorSource=="Album cover"&&s.AmbientPalette=="Cover blend"),
+            // Balance remains editable with a single-color draft. The scene uses a
+            // temporary blend and explains which source it needs on the real island.
             _=>true
         });
         void UpdateRows()
@@ -88,11 +90,15 @@ public sealed partial class SettingsWindow
             if(!rows.TryGetValue(id,out var row))return;
             if(!Available(row.Option))
             {
-                string fallback=id switch {"widgets"=>"scope","balance"=>"strength","primary" or "secondary" or "palette"=>"source",_=>"strength"};
+                string fallback=id switch {"widgets"=>"scope","primary" or "secondary" or "palette"=>"source",_=>"strength"};
                 Select(fallback,reveal);
                 return;
             }
-            if(activeFrame!=null)activeFrame.BorderBrush=SettingsTheme.LineSoft;
+            if(activeFrame!=null)
+            {
+                activeFrame.BorderBrush=NeutralRowDivider();
+                activeFrame.Background=Brushes.Transparent;
+            }
             if(activeSelector!=null)AutomationProperties.SetItemStatus(activeSelector,"");
             activeFrame=row.Frame;
             activeSelector=row.Selector;
@@ -106,7 +112,9 @@ public sealed partial class SettingsWindow
                 if(item.Name!=null)activeAmbienceOption=row.Option with {Title=item.Name};
                 activeAmbienceValue=()=>Localization.Text(s.AmbientWidgets.Contains(widget)?"Included in light coverage":"Excluded from light coverage");
             }
-            row.Frame.BorderBrush=Accessibility.HighContrast?SystemColors.HighlightBrush:HomeAccentInk();
+            row.Frame.BorderBrush=SettingsTheme.NeutralAccent;
+            if(!Accessibility.HighContrast)
+                row.Frame.Background=UI.Brush(MayFinderAppearance.Light?"#E6E2DD":"#262629");
             AutomationProperties.SetItemStatus(row.Selector,Localization.Text("Selected for live preview"));
             if(reveal)row.Frame.BringIntoView();
             RequestAmbiencePreview();
@@ -118,7 +126,7 @@ public sealed partial class SettingsWindow
         }
         void Range(string id,double value,double min,double max,Action<double> stage,double step=1)
         {
-            var control=IllustratedSlider(value*100,min,max,"%",number=>stage(number/100),step);
+            var control=IllustratedSlider(value*100,min,max,"%",number=>{stage(number/100);Select(id);},step,adaptive:true);
             var slider=SettingTree(control).OfType<Slider>().Single();
             editors.Add(id,new(control,()=>slider.Value.ToString("0",Localization.DisplayCulture)+" %"));
         }
@@ -188,6 +196,11 @@ public sealed partial class SettingsWindow
                 if(!enabled)s.AmbientWidgets.Remove(id);
                 Select("widget:"+id);
             });
+            if(!Accessibility.HighContrast)
+            {
+                toggle.Resources.Remove("CheckedFill");
+                toggle.Resources.Remove("CheckedText");
+            }
             AutomationProperties.SetName(toggle,Localization.Text("Light coverage")+" · "+name);
             AutomationProperties.SetAutomationId(toggle,"ambience-widget-toggle:"+id);
             toggle.GotKeyboardFocus+=(_,_)=>Select("widget:"+id);
@@ -200,11 +213,13 @@ public sealed partial class SettingsWindow
         foreach(var group in AmbienceGroups)
         {
             var body=new StackPanel{Margin=new(10,3,10,8)};
+            SettingsTheme.UseNeutralControls(body.Resources);
             foreach(var option in group.Options)
             {
                 var editor=editors[option.Id];
                 string controlId=editor.View is ComboBox?IllustratedControlId(option.Id):"ambience-control:"+option.Id;
-                var frame=CreateContextRow(option,editor.View,()=>Select(option.Id),"ambience-row:",controlId,out var selector);
+                var frame=CreateContextRow(option,editor.View,()=>Select(option.Id),"ambience-row:",controlId,out var selector,
+                    fullWidth:editor.View is DockPanel,divided:true);
                 rows.Add(option.Id,(frame,selector,option));
                 body.Children.Add(frame);
                 if(option.Id=="widgets")body.Children.Add(widgetScroll);
@@ -229,6 +244,7 @@ public sealed partial class SettingsWindow
         AutomationProperties.SetAutomationId(reset,"ambience-reset");
         page.Children.Add(reset);
         UpdateRows();
+        restoreWorkspacePreview=()=>Select("enabled");
         Select(selected??"enabled");
     }
 
@@ -242,7 +258,8 @@ public sealed partial class SettingsWindow
             if(current!="Ambience"||activeAmbienceOption==null||illustratedPreviewId==null)return;
             if(ambienceScene==null)
             {
-                ambienceScene=new AmbiencePreviewScene();
+                ambienceScene=new AmbiencePreviewScene(ambientGeometryPhase);
+                ambienceScene.SetGeometryViewport(ambienceGeometryViewportLimit);
                 appearancePreviewBody.Child=ambienceScene;
             }
             if(paintedAmbienceId!=illustratedPreviewId)appearanceRailScroll?.ScrollToTop();
@@ -256,6 +273,7 @@ public sealed partial class SettingsWindow
 
     private void ClearAmbiencePreview()
     {
+        if(ambienceScene!=null)ambientGeometryPhase=ambienceScene.GeometryPhase;
         ambienceScene?.Stop();
         if(ReferenceEquals(appearancePreviewBody.Child,ambienceScene))appearancePreviewBody.Child=null;
         ambienceScene=null;

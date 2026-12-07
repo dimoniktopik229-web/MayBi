@@ -5,8 +5,8 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
 using System.Windows.Threading;
 
 namespace MayBi;
@@ -31,98 +31,60 @@ internal static class AppearancePreviewPaint
 
 public sealed partial class SettingsWindow
 {
-    private enum PreviewPlacement { Auto, Right, Top }
-
-    private sealed class PreviewLayoutPreferences
-    {
-        public PreviewLayoutPreferences() { }
-        public PreviewPlacement Placement { get; set; }
-    }
-
-    private const string PreviewLayoutDocument="settings-preview-layout";
     private Border? appearanceRail;
     private ScrollViewer? appearanceRailScroll;
     private readonly Border appearancePreviewBody=new();
-    private readonly TextBlock appearancePreviewName=UI.Text("",14);
+    private readonly TextBlock appearanceRailTitle=UI.Caption("Live preview",13);
+    private readonly FrameworkElement appearanceRailEye=Icons.Create("eye",16,UI.Muted);
+    private readonly TextBlock appearancePreviewName=UI.Text("",11);
     private readonly TextBlock appearancePreviewValue=UI.Text("",12);
     private readonly TextBlock appearancePreviewNote=UI.Text("",11);
-    private Button? appearanceRailToggle;
-    private ComboBox? appearanceRailPlacement;
-    private TextBlock? islandPreviewSampleLabel;
-    private Border? appearanceRailHeader;
-    private static bool UsesContextRail(string category)=>category is "Appearance" or "Ambience" || UsesGeometryPage(category)||UsesDesktopPreviewRail(category);
+    private static bool UsesContextRail(string category)=>category is "Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory or "Ambience" || UsesGeometryPage(category)||UsesDesktopPreviewRail(category);
     private Func<string>? activeAppearanceValue;
     private IslandSettingDemo? appearanceIsland;
+    private AppearanceThemePreview? appearanceThemePreview;
     private PetAnimationPreview? appearancePet;
     private string? currentAppearanceScene;
-    private bool appearancePreviewScheduled,appearanceRailExpanded=true,appearanceSystemLight,appearanceDarkWallpaper;
+    private bool appearancePreviewScheduled,appearanceSystemLight,appearanceDarkWallpaper;
     private string appearanceNavigationPage="media";
     private TimerAppearance nextAppearanceAuto=TimerAppearance.Liquid;
-    private PreviewPlacement previewPlacement;
+    private double requestedPreviewHeight=280;
+    private double requestedDesktopMenuPreviewHeight=425;
     private double appearanceSceneHeightLimit=double.PositiveInfinity;
+    private double ambienceGeometryViewportLimit=150;
+
+    private bool ComparingDesktopMenus => current == WindowsIntegrationCategory && illustratedPreviewId == "desktopContextMenu";
 
     private void InitializeAppearanceRail(Grid workspace)
     {
         appearanceSystemLight=ThemeInk.SystemLight;
-        var placement=app.Store.Load<PreviewLayoutPreferences>(PreviewLayoutDocument).Placement;
-        if(Enum.IsDefined(placement))previewPlacement=placement;
         var appearanceRailLayout=new Grid{ClipToBounds=true};
         appearanceRailLayout.RowDefinitions.Add(new(){Height=GridLength.Auto});
         appearanceRailLayout.RowDefinitions.Add(new());
-        var header=new DockPanel{Margin=new(13,9,13,8)};
-        appearanceRailToggle=GeneralAction("Collapse live preview","Collapse",()=>
-        {
-            appearanceRailExpanded=!appearanceRailExpanded;
-            refreshSettingsLayout?.Invoke();
-        });
-        appearanceRailToggle.Margin=new(7,0,0,0);
-        DockPanel.SetDock(appearanceRailToggle,Dock.Right);header.Children.Add(appearanceRailToggle);
-        appearanceRailPlacement=new ComboBox{MinWidth=80,MinHeight=34,VerticalAlignment=VerticalAlignment.Center,Margin=new(8,0,0,0)};
-        UI.LocalizedName(appearanceRailPlacement,"Preview position");
-        AutomationProperties.SetAutomationId(appearanceRailPlacement,"preview-placement");
-        foreach(var (position,caption) in new[]{(PreviewPlacement.Auto,"Automatic"),(PreviewPlacement.Right,"Right"),(PreviewPlacement.Top,"Top")})
-        {
-            var choice=new ComboBoxItem{Content=Localization.Text(caption),Tag=position};
-            AutomationProperties.SetAutomationId(choice,"preview-placement:"+position.ToString().ToLowerInvariant());
-            appearanceRailPlacement.Items.Add(choice);
-        }
-        appearanceRailPlacement.SelectedIndex=(int)previewPlacement;
-        appearanceRailPlacement.SelectionChanged+=(_,eventArgs)=>
-        {
-            if(!ReferenceEquals(eventArgs.OriginalSource,appearanceRailPlacement)||
-                appearanceRailPlacement.SelectedItem is not ComboBoxItem {Tag:PreviewPlacement selected}||selected==previewPlacement)return;
-            previewPlacement=selected;
-            appearanceRailExpanded=true;
-            refreshSettingsLayout?.Invoke();
-            try{app.Store.Save(PreviewLayoutDocument,new PreviewLayoutPreferences{Placement=selected});}
-            catch(System.IO.IOException error){app.Store.Log(error);}
-            catch(UnauthorizedAccessException error){app.Store.Log(error);}
-        };
-        DockPanel.SetDock(appearanceRailPlacement,Dock.Right);header.Children.Add(appearanceRailPlacement);
-        islandPreviewSampleLabel=UI.Caption("Example data",10,SettingsTheme.Quiet);
-        islandPreviewSampleLabel.Visibility=Visibility.Collapsed;
-        var title=UI.Caption("Appearance live preview",17,SettingsTheme.Bone);
-        title.FontWeight=FontWeights.SemiBold;title.VerticalAlignment=VerticalAlignment.Center;
-        AutomationProperties.SetHeadingLevel(title,AutomationHeadingLevel.Level2);
-        header.Children.Add(new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={title,islandPreviewSampleLabel}});
-        appearanceRailHeader=new Border{Child=header,BorderBrush=SettingsTheme.LineSoft};
-        appearanceRailLayout.Children.Add(appearanceRailHeader);
-        var context=new Grid{Margin=new(0,0,0,8)};
-        context.ColumnDefinitions.Add(new(){Width=new GridLength(2,GridUnitType.Star)});
-        context.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});
-        appearancePreviewName.FontWeight=FontWeights.SemiBold;
-        appearancePreviewName.Foreground=SettingsTheme.Bone;
-        appearancePreviewName.Margin=new(0,0,6,0);
-        appearancePreviewValue.Foreground=HomeAccentInk();
+        appearanceRailLayout.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        var header=new DockPanel{Margin=new(10,5,10,5),MinHeight=33};
+        appearanceRailEye.Margin=new(0,0,8,0);appearanceRailEye.VerticalAlignment=VerticalAlignment.Center;
+        DockPanel.SetDock(appearanceRailEye,Dock.Left);header.Children.Add(appearanceRailEye);
+        appearancePreviewValue.Foreground=SettingsTheme.Quiet;
+        appearancePreviewValue.MaxWidth=110;
+        appearancePreviewValue.VerticalAlignment=VerticalAlignment.Center;
         appearancePreviewValue.TextAlignment=TextAlignment.Right;
-        Grid.SetColumn(appearancePreviewValue,1);
-        context.Children.Add(appearancePreviewName);
-        context.Children.Add(appearancePreviewValue);
+        DockPanel.SetDock(appearancePreviewValue,Dock.Right);header.Children.Add(appearancePreviewValue);
+        appearanceRailTitle.FontWeight=FontWeights.Bold;
+        AutomationProperties.SetHeadingLevel(appearanceRailTitle,AutomationHeadingLevel.Level2);
+        appearancePreviewName.Foreground=SettingsTheme.Quiet;
+        appearancePreviewName.TextTrimming=TextTrimming.CharacterEllipsis;
+        appearancePreviewName.TextWrapping=TextWrapping.NoWrap;
+        header.Children.Add(new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={appearanceRailTitle,appearancePreviewName}});
+        ThemeInk.SetTone(header,Tone.Fixed);
+        appearanceRailLayout.Children.Add(new Border{Child=header,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(0,0,0,1)});
         appearancePreviewNote.Foreground=SettingsTheme.Quiet;
         appearancePreviewNote.Margin=new(0,8,0,0);
-        var stack=new StackPanel {Margin=new(12,3,12,12),Children={context,appearancePreviewBody,appearancePreviewNote}};
+        var stack=new StackPanel {Margin=new(8,6,8,6),Children={appearancePreviewBody,appearancePreviewNote}};
         appearanceRailScroll=UI.Scroll(stack);
         appearanceRailScroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
+        appearanceRailScroll.SizeChanged+=(_,_)=>{FitAppearanceThemePreview();RefreshSelectedSetting();RequestDesktopOverviewRefresh();};
+        appearancePreviewNote.SizeChanged+=(_,e)=>{if(e.HeightChanged)FitAppearanceThemePreview();};
         UI.LocalizedName(appearanceRailScroll,"Preview content viewport");
         AutomationProperties.SetAutomationId(appearanceRailScroll,"preview-content-viewport");
         // Keep the native scrollbar discoverable whenever the preview has more content.
@@ -135,7 +97,43 @@ public sealed partial class SettingsWindow
         };
         Grid.SetRow(appearanceRailScroll,1);
         appearanceRailLayout.Children.Add(appearanceRailScroll);
-        appearanceRail=new GeneralPreviewSurface{Child=appearanceRailLayout,CornerRadius=new(15),BorderThickness=new(1),
+        var grip=new Thumb{Height=13,Focusable=true,Cursor=Cursors.SizeNS};
+        var thumbSurface=new FrameworkElementFactory(typeof(Border));
+        thumbSurface.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+        thumbSurface.SetValue(Border.BorderBrushProperty, SettingsTheme.LineSoft);
+        thumbSurface.SetValue(Border.BorderThicknessProperty, new Thickness(0,1,0,0));
+        var gripLine=new FrameworkElementFactory(typeof(Border));
+        gripLine.SetResourceReference(Border.BackgroundProperty, "ControlText");
+        gripLine.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
+        gripLine.SetValue(WidthProperty, 36d);
+        gripLine.SetValue(HeightProperty, 2d);
+        thumbSurface.AppendChild(gripLine);
+        grip.Template=new ControlTemplate(typeof(Thumb)){VisualTree=thumbSurface};
+        grip.FocusVisualStyle=(Style)FindResource("KeyboardFocusOutline");
+        UI.LocalizedName(grip,"Resize live preview");
+        AutomationProperties.SetAutomationId(grip,"settings-preview-resize");
+        grip.ToolTip=Localization.Text("Resize live preview");
+        void Resize(double requested)
+        {
+            var (min,max)=PreviewHeightLimits(workspace);
+            if (ComparingDesktopMenus) requestedDesktopMenuPreviewHeight=Math.Clamp(requested,min,max);
+            else requestedPreviewHeight=Math.Clamp(requested,min,max);
+            refreshSettingsLayout?.Invoke();
+        }
+        grip.DragDelta+=(_,e)=>Resize(workspace.RowDefinitions[1].ActualHeight+e.VerticalChange);
+        grip.PreviewKeyDown+=(_,e)=>
+        {
+            double height=workspace.RowDefinitions[1].ActualHeight;
+            double? requested=e.Key switch
+            {
+                Key.Up=>height-20,Key.Down=>height+20,Key.Home=>0,Key.End=>double.MaxValue,_=>null
+            };
+            if(requested is null)return;
+            Resize(requested.Value);e.Handled=true;
+        };
+        Grid.SetRow(grip,2);
+        appearanceRailLayout.Children.Add(grip);
+        appearanceRail=new GeneralPreviewSurface{Child=appearanceRailLayout,CornerRadius=new(13),BorderThickness=new(1),
             BorderBrush=SettingsTheme.Line,Background=SettingsTheme.Card,Visibility=Visibility.Collapsed};
         UI.LocalizedName(appearanceRail,"Selected setting preview");
         AutomationProperties.SetAutomationId(appearanceRail,"appearance-live-preview");
@@ -143,61 +141,52 @@ public sealed partial class SettingsWindow
         AutomationProperties.SetAutomationId(appearancePreviewValue,"appearance-preview-value");
         MayFinderAppearance.Preserve(appearanceRail);
         Grid.SetRow(appearanceRail,1);
-        Grid.SetColumn(appearanceRail,1);
         workspace.Children.Add(appearanceRail);
         Closed+=(_,_)=>{ClearAppearancePreview();ClearAmbiencePreview();ClearGeometryPreview();};
     }
 
-    private double ArrangeAppearanceRail(Grid workspace)
+    private (double Min,double Max) PreviewHeightLimits(Grid workspace)
+    {
+        double controlsHeight=ComparingDesktopMenus?64:128;
+        double max=Math.Clamp(workspace.ActualHeight-workspace.RowDefinitions[0].ActualHeight-controlsHeight,0,510);
+        return (Math.Min(150,max),max);
+    }
+
+    private void ArrangeAppearanceRail(Grid workspace,double inset)
     {
         bool showing=UsesContextRail(current);
         bool geometry=UsesGeometryPage(current);
-        bool islandCards=UsesIslandCards(current)||current=="Ambience";
+        var (min,max)=PreviewHeightLimits(workspace);
+        double requested=ComparingDesktopMenus?requestedDesktopMenuPreviewHeight:requestedPreviewHeight;
+        double topHeight=showing?Math.Clamp(requested,min,max):0;
+        if(topHeight<62)topHeight=0;
+        var reservedHeight=new GridLength(topHeight);
         double scale=Accessibility.TextScale;
-        double rightThreshold=previewPlacement==PreviewPlacement.Right
-            ?(islandCards?615:660):(islandCards?680:750);
-        bool side=showing&&previewPlacement!=PreviewPlacement.Top&&workspace.ActualWidth>=rightThreshold*scale&&workspace.ActualHeight>=310;
-        double width=side?Math.Max(workspace.ActualWidth*(islandCards?.445:.415),(islandCards?294:310)*scale):0;
-        double topHeight=Math.Min(appearanceRailExpanded?Math.Min(workspace.ActualHeight*.58,520):61*scale,
-            Math.Max(0,workspace.ActualHeight-72));
-        var reservedHeight=new GridLength(showing&&!side?topHeight:0);
-        geometryViewportLimit=side?double.PositiveInfinity:Math.Clamp(topHeight-155*scale,60,300);
-        appearanceSceneHeightLimit=side?double.PositiveInfinity:Math.Max(72,topHeight-180*scale);
+        geometryViewportLimit=Math.Clamp(topHeight-118*scale,60,400);
+        appearanceSceneHeightLimit=Math.Max(72,topHeight-137*scale);
         appearanceIsland?.SetSceneHeightLimit(appearanceSceneHeightLimit);
+        ambienceGeometryViewportLimit=topHeight-130*scale;
+        ambienceScene?.SetGeometryViewport(ambienceGeometryViewportLimit);
         if(geometry)geometryPreview?.SetViewportLimit(geometryViewportLimit);
-        if(workspace.RowDefinitions[0].Height!=reservedHeight)workspace.RowDefinitions[0].Height=reservedHeight;
-        if(appearanceRail==null||appearanceRailToggle==null||appearanceRailScroll==null||appearanceRailPlacement==null)return width;
-        appearanceRail.Visibility=showing?Visibility.Visible:Visibility.Collapsed;
-        if(!showing)return width;
+        if(workspace.RowDefinitions[1].Height!=reservedHeight)workspace.RowDefinitions[1].Height=reservedHeight;
+        if(appearanceRail==null)return;
+        appearanceRail.Visibility=showing&&topHeight>=62?Visibility.Visible:Visibility.Collapsed;
+        if(!showing)return;
         var prefix=current.ToLowerInvariant()+"-";
         AutomationProperties.SetAutomationId(appearanceRail,prefix+"live-preview");
         AutomationProperties.SetAutomationId(appearancePreviewName,prefix+"preview-title");
         AutomationProperties.SetAutomationId(appearancePreviewValue,prefix+"preview-value");
         AutomationProperties.SetAutomationId(appearancePreviewBody,prefix+"preview-scene");
-        appearanceRail.Background=Accessibility.HighContrast?SystemColors.WindowBrush:MayFinderAppearance.Light?UI.Brush("#EDF1F2"):UI.Brush("#292D2D");
-        Grid.SetColumn(appearanceRail,side?1:0);
-        Grid.SetRow(appearanceRail,side?1:0);
-        double top=current=="Appearance"?28:ActualHeight<600?64:UsesIslandCards(current)
-            ?Math.Round(18+72*Accessibility.TextScale):Math.Round(28+88*Accessibility.TextScale);
-        appearanceRail.Margin=side?new(5,top,17,16):new(16,8,16,3);
-        appearanceRail.VerticalAlignment=side?VerticalAlignment.Top:VerticalAlignment.Stretch;
-        appearanceRail.MaxHeight=side?Math.Max(110,workspace.ActualHeight-top-16):double.PositiveInfinity;
-        string placementHelp=Localization.Text(previewPlacement==PreviewPlacement.Right&&!side
-            ?"The preview moves to the right when the window has enough room."
-            :"Choose where the live preview appears.");
-        appearanceRailPlacement.ToolTip=placementHelp;
-        AutomationProperties.SetHelpText(appearanceRailPlacement,placementHelp);
-        appearanceRailToggle.Visibility=side?Visibility.Collapsed:Visibility.Visible;
-        if(islandPreviewSampleLabel!=null)islandPreviewSampleLabel.Visibility=islandCards&&(side||appearanceRailExpanded)?Visibility.Visible:Visibility.Collapsed;
-        if(appearanceRailHeader!=null)appearanceRailHeader.BorderThickness=islandCards?new(0,0,0,1):new(0);
-        appearanceRailToggle.Content=UI.Caption(appearanceRailExpanded?"Collapse":"Expand",11);
-        UI.LocalizedName(appearanceRailToggle,appearanceRailExpanded?"Collapse live preview":"Expand live preview");
-        AutomationProperties.SetAutomationId(appearanceRailToggle,prefix+"preview-toggle");
-        appearanceRailScroll.Visibility=side||appearanceRailExpanded?Visibility.Visible:Visibility.Collapsed;
+        appearanceRail.Background=WorkspacePaper();
+        appearanceRail.BorderBrush=WorkspaceRim();
+        appearanceRailTitle.Foreground=SettingsTheme.Bone;
+        ThemeInk.SetTone(appearanceRailEye,MayFinderAppearance.Light?Tone.Light:Tone.Dark);
+        appearancePreviewName.Foreground=appearancePreviewValue.Foreground=appearancePreviewNote.Foreground=SettingsTheme.Quiet;
+        appearanceRail.Margin=new(inset,4,7,12);
         bool desktopRail=UsesDesktopPreviewRail(current);
-        appearancePreviewNote.Visibility=geometry||desktopRail?Visibility.Collapsed:Visibility.Visible;
-        if(desktopRail&&appearanceRailScroll.Visibility==Visibility.Visible&&appearancePreviewBody.Child==null)RefreshSelectedSetting();
-        return width;
+        if(current is not ("Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory))
+            appearancePreviewNote.Visibility=geometry||desktopRail?Visibility.Collapsed:Visibility.Visible;
+        if(desktopRail&&appearanceRail.IsVisible&&appearancePreviewBody.Child==null)RefreshSelectedSetting();
     }
 
     private void ClearAppearancePreview()
@@ -205,6 +194,7 @@ public sealed partial class SettingsWindow
         appearancePet?.Dispose();
         appearancePet=null;
         appearanceIsland=null;
+        appearanceThemePreview=null;
         activeAppearanceOption=null;
         activeAppearanceValue=null;
         currentAppearanceScene=null;
@@ -215,30 +205,79 @@ public sealed partial class SettingsWindow
 
     private void RequestAppearancePreview()
     {
-        if(current!="Appearance"||appearancePreviewScheduled)return;
+        settingsMaterialPreviewWindow?.Refresh(Draft);
+        if(current is not ("Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory))return;
+        if(appearancePreviewBody.Child==null && activeAppearanceOption is {Id:"style"} selected)
+        {
+            PaintAppearancePreview(selected);
+            return;
+        }
+        if(appearancePreviewScheduled)return;
         appearancePreviewScheduled=true;
         _=Dispatcher.BeginInvoke(DispatcherPriority.Render,()=>
         {
             appearancePreviewScheduled=false;
-            if(current=="Appearance"&&activeAppearanceOption!=null)PaintAppearancePreview(activeAppearanceOption);
+            if(current is "Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory && activeAppearanceOption!=null)PaintAppearancePreview(activeAppearanceOption);
         });
     }
 
     private void PaintAppearancePreview(AppearanceOption option)
     {
         string id=option.Id;
+        if(current==SettingsWindowAppearanceCategory)
+        {
+            currentAppearanceScene=id;
+            appearancePreviewName.Text=Localization.Text("Settings window");
+            appearancePreviewValue.Text=Localization.Text(SettingsBackdrop.Requested(Draft));
+            appearancePreviewNote.Text=Localization.Text("Try the draft material in a separate native window. Apply changes saves it; Discard changes restores the current material.");
+            appearancePreviewNote.Visibility=Visibility.Visible;
+            appearancePreviewBody.Child=AppearanceSettingsMaterial(Draft);
+            return;
+        }
+        bool themeScene=id is "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "pack" or "savePack" or "restorePack" or "resetPage";
         bool changed=currentAppearanceScene!=id;
         if(changed)
         {
             appearancePet?.Dispose();
             appearancePet=null;
             appearanceIsland=null;
-            appearanceRailScroll?.ScrollToTop();
+            if(!themeScene||appearanceThemePreview==null)appearanceRailScroll?.ScrollToTop();
         }
         currentAppearanceScene=id;
         appearancePreviewName.Text=Localization.Text(option.Title);
         appearancePreviewValue.Text=activeAppearanceValue?.Invoke()??"";
         appearancePreviewNote.Text=Localization.Text(option.Help);
+        appearancePreviewNote.Visibility=Visibility.Visible;
+        if(themeScene)
+        {
+            bool themeEditor=id is "style" or "glassOpacity" or "palette" or "tint" or "tintStrength";
+            if(themeEditor)appearancePreviewNote.Visibility=Visibility.Collapsed;
+            if(id is "glassOpacity" or "palette" or "tint" or "tintStrength" && Draft.MayFinderStyle!="Glass")
+            {
+                appearancePreviewNote.Text=Localization.Text("Glass tint and opacity are visible in Liquid glass mode.");
+                appearancePreviewNote.Visibility=Visibility.Visible;
+            }
+            if(appearanceThemePreview==null)
+            {
+                appearanceThemePreview=new AppearanceThemePreview(GeneralAction,(windows,light)=>
+                {
+                    if(windows)appearanceSystemLight=light;
+                    else appearanceDarkWallpaper=!light;
+                    RequestAppearancePreview();
+                });
+                appearancePreviewBody.Child=appearanceThemePreview;
+            }
+            var source=id switch
+            {
+                "pack"=>PreviewPackSettings(),
+                "resetPage"=>FactoryDefaults.Create(),
+                _=>Draft
+            };
+            appearanceThemePreview.Refresh(source,appearanceSystemLight,appearanceDarkWallpaper);
+            FitAppearanceThemePreview();
+            return;
+        }
+        appearanceThemePreview=null;
         if(id is "shape" or "same" or "islandColor" or "collapsedColor" or "collapsedOpacity" or "useTheme" or "accent" or "opacity" or "blackGlass" or "album" or "glassStrength")
         {
             if(appearanceIsland==null)
@@ -255,7 +294,7 @@ public sealed partial class SettingsWindow
         {
             if(appearancePet==null)
             {
-                appearancePet=new PetAnimationPreview(Draft){Height=id=="timerLook"?287:419};
+                appearancePet=new PetAnimationPreview(Draft,embedded:true){Height=287};
                 appearancePreviewBody.Child=appearancePet;
             }
             if(id=="timerLook")
@@ -297,19 +336,14 @@ public sealed partial class SettingsWindow
         if(changed)paintedTimerChoice="";
         FrameworkElement example=id switch
         {
-            "style" or "glassOpacity" or "palette" or "tint" or "tintStrength"=>AppearanceDesktop(Draft,false),
             "contrast" or "manualOpacity"=>AppearanceContrast(),
             "controlFill" or "controlBorder" or "selection"=>ControlExample("Control colors"),
+            "contextMenuStyle"=>ContextMenuStyleExample(),
             "boldMedia" or "boldHeadings"=>ControlExample("Typography"),
             "panelDots"=>AppearanceNavigation(),
-            "material"=>AppearanceDesktop(Draft,true),
-            "pack"=>AppearanceDesktop(PreviewPackSettings(),false),
-            "savePack" or "restorePack"=>AppearanceDesktop(Draft,false),
-            "resetPage"=>AppearanceDesktop(FactoryDefaults.Create(),false),
+            "material"=>AppearanceSettingsMaterial(Draft),
             _=>AppearancePetSample(id)
         };
-        if((id is "glassOpacity" or "palette" or "tint" or "tintStrength") && Draft.MayFinderStyle!="Glass")
-            appearancePreviewNote.Text=Localization.Text("Glass tint and opacity are visible in Liquid glass mode.");
         if(id=="material")
         {
             appearancePreviewNote.Text=Localization.Text("Mica follows the wallpaper tone. Acrylic blurs the background. The Windows material is applied after Apply changes.")+
@@ -317,6 +351,14 @@ public sealed partial class SettingsWindow
         }
         if(id=="panelDots")appearancePreviewNote.Text=Localization.Text("Try the buttons inside the island. Each button opens a sample panel.");
         appearancePreviewBody.Child=example;
+    }
+
+    private void FitAppearanceThemePreview()
+    {
+        if(appearanceThemePreview==null || appearanceRailScroll==null)return;
+        double note=appearancePreviewNote.Visibility==Visibility.Visible
+            ?appearancePreviewNote.ActualHeight+appearancePreviewNote.Margin.Top:0;
+        appearanceThemePreview.FitViewport(appearanceRailScroll.ActualHeight-12-note);
     }
 
     private string paintedTimerChoice="";
@@ -354,90 +396,13 @@ public sealed partial class SettingsWindow
         return rounded;
     }
 
-    private FrameworkElement AppearanceDesktop(Settings source,bool windowOnly)
+    private FrameworkElement AppearanceSettingsMaterial(Settings source)
     {
-        var ink=AppearancePreviewPaint.Ink(source,appearanceSystemLight);
-        var surface=AppearancePreviewPaint.Theme(source,appearanceSystemLight,SurfaceMaterial.GlassIsland);
-        var screen=new Grid();
-        var body=new DockPanel{Margin=new(8)};
-        var bar=new DockPanel{Margin=new(3,2,3,7)};
-        var mark=CreateHomeBrandMark(18,13);mark.Margin=new(0,1,6,0);
-        DockPanel.SetDock(mark,Dock.Left);bar.Children.Add(mark);
-        bar.Children.Add(UI.Text("MayBi   ·   "+Localization.Text("Settings"),11,ink));
-        DockPanel.SetDock(bar,Dock.Top);body.Children.Add(bar);
-        var columns=new Grid();
-        columns.ColumnDefinitions.Add(new(){Width=new GridLength(69)});
-        columns.ColumnDefinitions.Add(new());
-        var nav=new StackPanel();
-        foreach(string label in new[]{"Theme","MayDock","MayStage"})
-        {
-            var title=UI.Caption(label,10,ink);title.Margin=new(3,2,2,3);
-            nav.Children.Add(title);
-        }
-        columns.Children.Add(nav);
-        var options=new StackPanel();
-        var headline=UI.Caption(windowOnly?"Settings window":"Look & colors",12,ink);
-        headline.FontWeight=FontWeights.SemiBold;options.Children.Add(headline);
-        var selection=UI.Caption(windowOnly?SettingsBackdrop.Requested(source):source.MayFinderStyle=="System"?"Follow Windows":
-            AppearanceTheme.Labels[Math.Max(0,Array.IndexOf(AppearanceTheme.Choices,source.MayFinderStyle))],10,ink);
-        selection.Margin=new(4);
-        options.Children.Add(new Border{Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#448C999E"),CornerRadius=new(4),Margin=new(0,4,0,2),Child=selection});
-        options.Children.Add(UI.Caption("Buttons & input fields",10,ink));
-        Grid.SetColumn(options,1);columns.Children.Add(options);body.Children.Add(columns);
-        var window=new Border{MaxWidth=246,Width=246,CornerRadius=new(10),BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#80D2E2EB"),
-            BorderThickness=new(1),Background=surface,Child=body,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        if(windowOnly&&!Accessibility.HighContrast)
-        {
-            string material=SettingsBackdrop.Requested(source);
-            bool light=AppearancePreviewPaint.IsLight(source,appearanceSystemLight);
-            window.Background=material=="Solid"?(light?UI.Brush("#ECEFF1"):UI.Brush("#272D30")):
-                material=="Native Mica"?(light?UI.Brush("#D6E1EA"):UI.Brush("#304451")):surface;
-            if(material is "Native Acrylic" or "Simulated glass")
-            {
-                var layers=new Grid{ClipToBounds=true};
-                layers.Children.Add(new Border
-                {
-                    Background=new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill,Opacity=.32},
-                    Effect=material=="Native Acrylic"?new BlurEffect{Radius=14}:null,
-                    IsHitTestVisible=false
-                });
-                window.Child=layers;
-                layers.Children.Add(body);
-            }
-        }
-        screen.Children.Add(window);
-        if(!windowOnly)
-        {
-            var surfaceSource=IslandPalette.CustomColors(source)?IslandPalette.Fill(source,true):surface;
-            var label=UI.Text("MayBi     ∿∿∿    22:48",11,IslandPalette.CustomColors(source)?SettingEffectPreview.CapsuleInk(source,true):ink);
-            label.HorizontalAlignment=HorizontalAlignment.Center;label.VerticalAlignment=VerticalAlignment.Center;
-            var barFrame=new Border{Width=157,Height=27,Background=surfaceSource,Child=label,HorizontalAlignment=HorizontalAlignment.Center,
-                VerticalAlignment=VerticalAlignment.Top,Margin=new(0,source.Preset=="Mac"?0:13,0,0),Clip=IslandGeometry.Create(157,27,source.Radius*.65,source.Preset=="Mac")};
-            screen.Children.Add(barFrame);
-            var dock=new StackPanel{Orientation=Orientation.Horizontal};
-            foreach(var (glyph,fill) in new[]{("nav-launch","#435F74"),("folder","#755679"),("music","#47675D"),("screen","#516573")})
-                dock.Children.Add(new Border{Width=21,Height=21,CornerRadius=new(source.MayDockLibraryIconShape=="Original"?3:6),
-                    Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush(fill),Margin=new(3,0,3,0),Child=Icons.Create(glyph,13,ink)});
-            screen.Children.Add(new Border{Child=dock,Padding=new(5),CornerRadius=new(10),Background=surface,VerticalAlignment=VerticalAlignment.Bottom,
-                BorderBrush=SettingsTheme.Line,BorderThickness=new(1),HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,12)});
-        }
-        var actions=new WrapPanel{Margin=new(0,7,0,0)};
-        void Toggle(string label,Action change)
-        {
-            var button=GeneralAction(label,label,()=>{change();RequestAppearancePreview();});
-            button.Margin=new(0,0,5,4);actions.Children.Add(button);
-        }
-        if(source.MayFinderStyle=="System"&&!windowOnly)
-        {
-            Toggle("Windows dark example",()=>appearanceSystemLight=false);
-            Toggle("Windows light example",()=>appearanceSystemLight=true);
-        }
-        else
-        {
-            Toggle("Light wallpaper example",()=>appearanceDarkWallpaper=false);
-            Toggle("Dark wallpaper example",()=>appearanceDarkWallpaper=true);
-        }
-        return new StackPanel {Children={AppearanceStage(screen),actions}};
+        var preview=CreateSettingsMaterialContents(source,false);
+        var action=GeneralAction("Preview native Settings window","Preview native Settings window",OpenSettingsMaterialPreview);
+        AutomationProperties.SetAutomationId(action,"settings-material-native-preview");
+        action.Margin=new(0,0,0,8);
+        return new StackPanel {Children={action,preview}};
     }
 
     private FrameworkElement AppearanceContrast()

@@ -54,7 +54,7 @@ internal sealed class CountdownView : StackPanel
         fields.Children.Add(Field(focus?"Focus · min":"Duration · min",minutes));
         if(focus){var field=Field("Break · min",breaks);field.Margin=new(8,0,0,0);Grid.SetColumn(field,1);fields.Children.Add(field);}
         primary=UI.CaptionButton("Start",Activate,true);AutomationProperties.SetAutomationId(primary,id+"-primary");
-        reset=UI.CaptionButton("Reset",()=>{State.Reset();app?.SaveSession();Refresh();});UI.Named(reset,Localization.Text(focus?"Reset focus":"Reset timer"));AutomationProperties.SetAutomationId(reset,id+"-reset");
+        reset=UI.CaptionButton("Reset",()=>{if(app is {} runtime)runtime.ChangePetCountdown(State,State.Reset);else State.Reset();app?.SaveSession();Refresh();});UI.Named(reset,Localization.Text(focus?"Reset focus":"Reset timer"));AutomationProperties.SetAutomationId(reset,id+"-reset");
         var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,18)};
         foreach(var button in new[]{primary,reset}){button.Width=button.Height=36;button.MinHeight=36;button.Margin=new(0);button.Padding=new(9);button.Tag=new CornerRadius(18);button.ToolTip=Localization.Text("Tab to select; Space or Enter to activate");}
         primary.Margin=new(0,0,12,0);reset.Background=Brushes.Transparent;reset.Foreground=UI.Muted;reset.BorderThickness=new(1);reset.BorderBrush=UI.Brush("#3C4048");reset.Content=Icons.Create("reset",17,UI.Muted);actions.Children.Add(primary);actions.Children.Add(reset);Children.Add(actions);
@@ -111,6 +111,8 @@ internal sealed class CountdownView : StackPanel
     {
         if(app==null)return;
         var now=DateTimeOffset.UtcNow;
+        app.ChangePetCountdown(State,()=>
+        {
         if(State.Running)State.Pause(now);
         else if(State.Remaining(now)>0)State.Resume(now);
         else
@@ -118,6 +120,7 @@ internal sealed class CountdownView : StackPanel
             if(!Valid(out double seconds,out _,out _)){Refresh();minutes.Focus();return;}
             CommitPreferences();State.Start(seconds,now,focus?"work":"");
         }
+        });
         app.SaveSession();Refresh();
     }
     private void Refresh()

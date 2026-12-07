@@ -79,14 +79,14 @@ internal static class AssistantPresentationDiagnostics
         try
         {
             var view=Diagnostics.Descendants(window).OfType<AssistantView>().Single();view.Editor.Text="Unsent fixture draft";view.Editor.Select(3,7);
-            var transcript=Diagnostics.Descendants(window).OfType<ScrollViewer>().Single(s=>AutomationProperties.GetName(s)=="AI conversation");
+            var transcript=Diagnostics.Descendants(window).OfType<ScrollViewer>().Single(s=>AutomationProperties.GetAutomationId(s)=="AI conversation");
             var all=Diagnostics.Descendants(transcript).OfType<AssistantAttachmentView>().ToArray();
             var draft=Diagnostics.Descendants(view).OfType<AssistantAttachmentView>().Single(v=>!all.Contains(v));
             check("Presentation draft uses small display-size thumbnail",draft.PreviewImage.Source is BitmapSource draftBitmap && Math.Max(draftBitmap.PixelWidth,draftBitmap.PixelHeight)<=64);
             long OriginalPixels()=>all.Sum(v=>v.PreviewImage.Source is BitmapSource b?(long)b.PixelWidth*b.PixelHeight*4:0);
             long legacyBytes=48L*480*270*4;
             var bottom=all.Count(v=>v.PreviewRealized);long bottomBytes=OriginalPixels();
-            check("Presentation preserves all48attachment controls and message menus",all.Length==48 && Diagnostics.Descendants(window).OfType<StackPanel>().Count(p=>p.ContextMenu?.Items.OfType<MenuItem>().Any(m=>(string)m.Header=="Copy message")==true)==48);
+            check("Presentation preserves all48attachment controls and message menus",all.Length==48 && Diagnostics.Descendants(window).OfType<StackPanel>().Count(p=>p.ContextMenu?.Items.OfType<MenuItem>().Any(m=>(string)m.Header==Localization.Text("Copy message"))==true)==48);
             check("Presentation only viewport and overscan previews are realized",bottom is >0 and <8);
             evidence.Add($"48alternating1600x900/900x1600 attachments: legacy retained bitmap bytes={legacyBytes}; bottom realized={bottom}; realized bitmap bytes={bottomBytes}; shared cache={AssistantPreviewCache.For(ai).Snapshot}.");
             double extent=transcript.ExtentHeight;transcript.ScrollToVerticalOffset(transcript.ScrollableHeight*.48);await Settle(window);double middleOffset=transcript.VerticalOffset;
@@ -105,7 +105,7 @@ internal static class AssistantPresentationDiagnostics
             check("Presentation offscreen originals remain exact for original actions",(await ai.Media(portraitFile,default)).SequenceEqual(portrait) && ai.Conversation.Messages.Count==48);
             var original=AssistantAttachments.Thumbnail(await ai.Media(file,default),1800);
             check("Presentation original enlarge decode retains1600x900pixels",original.PixelWidth==1600 && original.PixelHeight==900);
-            check("Presentation copy/save/open actions remain available",Diagnostics.Descendants(first).OfType<Button>().Count(b=>new[]{"Open preview","Copy image","Save…"}.Contains(AutomationProperties.GetName(b)))==3);
+            check("Presentation copy/save/open actions remain available",Diagnostics.Descendants(first).OfType<Button>().Count(b=>new[]{"Open preview","Copy image","Save…"}.Contains(AutomationProperties.GetAutomationId(b)))==3);
             var preview=first.PreviewImage;var before=preview.Source as BitmapSource;window.Width=1100;view.LayoutTransform=new ScaleTransform(1.5,1.5);await Settle(window);var after=preview.Source as BitmapSource;
             check("Presentation panel scaling requests enough pixels without reducing sharpness",before!=null && after!=null && after.PixelWidth>before.PixelWidth);
             view.LayoutTransform=Transform.Identity;window.Width=720;await Settle(window);
@@ -119,7 +119,53 @@ internal static class AssistantPresentationDiagnostics
         }
         finally{window.Close();ai.Clear();}
         await RemotePresentation(app,directory,evidence,check);
+        await ChatReactions(app,check);
         File.WriteAllLines(Path.Combine(directory,"presentation-evidence.txt"),evidence);
+    }
+    private sealed class WaitingChat:IAssistantTransport
+    {
+        internal readonly TaskCompletionSource<AssistantReply> Reply=new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal readonly TaskCompletionSource Entered=new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public async Task<AssistantReply> Complete(AssistantProvider provider,string? key,IReadOnlyList<AssistantMessage> messages,IReadOnlyList<AssistantTool> tools,CancellationToken token)
+        {Entered.TrySetResult();return await Reply.Task.WaitAsync(token);}
+    }
+    private static async Task ChatReactions(App app,Action<string,bool> check)
+    {
+        var ai=app.Assistant;var fake=new WaitingChat();var provider=new AssistantProvider{Name="Synthetic",Model="fixture",BaseUrl="https://fixture.invalid/v1/"};
+        var transportField=typeof(AssistantConversation).GetField("transport",BindingFlags.Instance|BindingFlags.NonPublic)!;
+        var keysField=typeof(AssistantRuntime).GetField("Keys",BindingFlags.Instance|BindingFlags.NonPublic)!;
+        var previousTransport=transportField.GetValue(ai.Conversation);var previousKeys=keysField.GetValue(ai);
+        string previousSelected=ai.Options.SelectedProvider;bool wasEnabled=ai.Options.Enabled,wasReduced=app.Settings.ReduceMotion;
+        AssistantWindow? window=null;
+        try
+        {
+            ai.Clear();ai.Options.Enabled=true;ai.Options.Providers.Add(provider);ai.Options.SelectedProvider=provider.Id;
+            transportField.SetValue(ai.Conversation,fake);keysField.SetValue(ai,new PreviewKeys(app.Dispatcher));
+            window=new AssistantWindow(app){ShowActivated=false,Width=720,Height=740};window.Show();await Settle(window);
+            var view=Diagnostics.Descendants(window).OfType<AssistantView>().Single();var pet=Diagnostics.Descendants(view).OfType<AssistantOrb>().First();
+            view.Editor.Text="Synthetic question";int reactions=pet.EventReactions;
+            var sending=(Task)typeof(AssistantView).GetMethod("Send",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(view,null)!;
+            await fake.Entered.Task.WaitAsync(TimeSpan.FromSeconds(3));await Task.Delay(200);
+            check("Chat pet follows the actual synthetic waiting turn",ai.State==AssistantState.Thinking&&pet.State==AssistantState.Thinking&&view.Editor.Text.Length==0);
+            fake.Reply.TrySetResult(new AssistantReply("Synthetic answer",Array.Empty<AssistantCall>()));await sending;await Task.Delay(200);
+            bool motionAllowed=!app.Settings.ReduceMotion&&!app.Settings.PetEditorReduceMotion&&Motion.Enabled;
+            check("Chat pet acknowledges only the completed synthetic reply",ai.State==AssistantState.Idle&&pet.State==AssistantState.Idle&&ai.Conversation.Messages.Any(m=>m.Role=="assistant"&&m.Text=="Synthetic answer")&&(!motionAllowed||pet.EventReactions==reactions+1));
+            var failing=new WaitingChat();transportField.SetValue(ai.Conversation,failing);view.Editor.Text="Synthetic failed question";reactions=pet.EventReactions;
+            sending=(Task)typeof(AssistantView).GetMethod("Send",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(view,null)!;
+            await failing.Entered.Task.WaitAsync(TimeSpan.FromSeconds(3));failing.Reply.TrySetException(new InvalidOperationException("Synthetic failure"));await sending;await Task.Delay(200);
+            check("Chat pet shows error without a successful-reply reaction",ai.State==AssistantState.Error&&pet.State==AssistantState.Error&&pet.EventReactions==reactions);
+            var quiet=new WaitingChat();transportField.SetValue(ai.Conversation,quiet);app.Settings.ReduceMotion=true;view.Editor.Text="Synthetic quiet question";reactions=pet.EventReactions;
+            sending=(Task)typeof(AssistantView).GetMethod("Send",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(view,null)!;
+            await quiet.Entered.Task.WaitAsync(TimeSpan.FromSeconds(3));await Task.Delay(200);
+            bool quietThinking=pet.State==AssistantState.Thinking&&!pet.Rendering;
+            quiet.Reply.TrySetResult(new AssistantReply("Quiet synthetic answer",Array.Empty<AssistantCall>()));await sending;await Task.Delay(200);
+            check("Reduced motion keeps the chat pet still while waiting and completing",quietThinking&&pet.State==AssistantState.Idle&&!pet.Rendering&&pet.EventReactions==reactions);
+        }
+        finally
+        {
+            window?.Close();ai.Clear();transportField.SetValue(ai.Conversation,previousTransport);keysField.SetValue(ai,previousKeys);
+            ai.Options.Providers.Remove(provider);ai.Options.SelectedProvider=previousSelected;ai.Options.Enabled=wasEnabled;app.Settings.ReduceMotion=wasReduced;
+        }
     }
     private sealed class RemoteImages(Dictionary<string,byte[]> images):HttpMessageHandler
     {
@@ -169,7 +215,7 @@ internal static class AssistantPresentationDiagnostics
             handler.Release=new(TaskCreationOptions.RunContinuationsAsynchronously);
             window=new AssistantWindow(app){ShowActivated=false,Width=360,Height=740};window.Show();await Settle(window);
             var view=Diagnostics.Descendants(window).OfType<AssistantView>().Single();view.Editor.Text="Remote draft remains";view.Editor.Select(2,5);
-            var transcript=Diagnostics.Descendants(view).OfType<ScrollViewer>().Single(s=>AutomationProperties.GetName(s)=="AI conversation");
+            var transcript=Diagnostics.Descendants(view).OfType<ScrollViewer>().Single(s=>AutomationProperties.GetAutomationId(s)=="AI conversation");
             var panel=(Panel)transcript.Content;
             AssistantAttachmentView[] Cards()=>Diagnostics.Descendants(transcript).OfType<AssistantAttachmentView>().ToArray();
             double Top(FrameworkElement element)=>element.TransformToAncestor(transcript).Transform(new Point()).Y;

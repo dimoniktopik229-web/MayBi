@@ -120,10 +120,11 @@ internal sealed class CustomWidgetBuilderPreview : ContentControl
         Render();
     }
 
-    internal static FrameworkElement Card(Settings draft, CustomWidgetDefinition spec)
+    internal static FrameworkElement Card(Settings draft, CustomWidgetDefinition spec, bool bodyVisible=true)
     {
         var surface = CreateCard(draft, spec, out var view);
         view.UpdateValues(id => SampleValue(draft, id, false), id => SampleAmount(id, false), animate: false);
+        view.ShowDetails(bodyVisible);
         return surface;
     }
 

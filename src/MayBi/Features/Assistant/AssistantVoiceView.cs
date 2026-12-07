@@ -106,6 +106,6 @@ internal sealed class AssistantVoiceView : UserControl
             }
         }
         orb.State=ai.WakeListening?AssistantState.Listening:ai.State;orb.Live=ai.VoiceConnected || ai.WakeListening;orb.Level=ai.Level;orb.ReduceMotion=app.Settings.ReduceMotion || !Motion.Enabled;
-        double level=Math.Clamp(ai.Level,0,1);pulse.ScaleX=pulse.ScaleY=app.Settings.ReduceMotion || !Motion.Enabled?1:1+level*.12;halo.Opacity=ai.VoiceConnected?.2+level*.45:.12;
+        double level=Math.Clamp(ai.Level,0,1);pulse.ScaleX=pulse.ScaleY=orb.ReduceMotion || !Motion.Enabled?1:1+level*.12;halo.Opacity=ai.VoiceConnected?.2+level*.45:.12;
     }
 }

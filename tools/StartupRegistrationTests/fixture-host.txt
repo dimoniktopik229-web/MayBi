@@ -1,0 +1,1 @@
+Synthetic startup host fixture. This is text and must never be executed.

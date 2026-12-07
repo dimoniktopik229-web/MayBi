@@ -7,6 +7,7 @@ namespace MayBi;
 public sealed partial class Settings
 {
  public string MayFinderStyle {get;set;}="Glass";
+ public bool MayFinderRightCapsuleEnabled {get;set;}=true;
  public bool MayFinderTrafficEnabled {get;set;}=true;
  public bool MayFinderCpuEnabled {get;set;}=true;
  public bool MayFinderRamEnabled {get;set;}=true;

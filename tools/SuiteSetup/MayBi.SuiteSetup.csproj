@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>../../src/MayBi/Assets/island.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(SuitePayload)' != ''">
+    <EmbeddedResource Include="$(SuitePayload)" LogicalName="MayBi.SuitePayload.zip" />
+  </ItemGroup>
+  <Target Name="ValidateSuitePayload" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(SuitePayload)' == '' Or !Exists('$(SuitePayload)')" Text="Build the suite with tools/Build-SuiteSetup.ps1." />
+  </Target>
+</Project>

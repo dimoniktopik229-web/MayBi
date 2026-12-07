@@ -55,23 +55,22 @@ public sealed partial class SettingsWindow
         return page.Children.OfType<Border>().Where(section=>section.Tag is string).ToArray();
     }
 
-    private static FrameworkElement IslandCardPicture(string art)
+    private static FrameworkElement IslandCardPicture(string section,string art)
     {
-        var image=new ImageBrush(LoadSettingsCardArt("island-"+art))
-        {
-            Stretch=Stretch.Uniform,
-            AlignmentX=AlignmentX.Center,
-            AlignmentY=AlignmentY.Center
-        };
-        image.Freeze();
-        // Paint the bitmap into the rounded WPF surface so the bitmap and
-        // its corners share the same pixel-aligned bounds.
         var frame=new Border
         {
-            Width=56,Height=56,CornerRadius=new(10),Background=image,
+            Width=56,Height=56,CornerRadius=new(10),
             VerticalAlignment=VerticalAlignment.Center,
             UseLayoutRounding=true,SnapsToDevicePixels=true,IsHitTestVisible=false
         };
+        if(!Accessibility.HighContrast&&SectionArtworkSource(section) is {} source)
+        {
+            var image=new ImageBrush(source){Stretch=Stretch.Uniform};
+            image.Freeze();
+            frame.Background=image;
+        }
+        else
+            frame.Child=new Viewbox{Stretch=Stretch.Uniform,Child=SettingsIllustrations.Section(section)};
         RenderOptions.SetBitmapScalingMode(frame,BitmapScalingMode.HighQuality);
         MayFinderAppearance.Preserve(frame);
         System.Windows.Automation.AutomationProperties.SetAutomationId(frame,"island-card-art:"+art);
@@ -105,6 +104,7 @@ public sealed partial class SettingsWindow
             "Automatically hide MayFinder controls"=>"mixer","Automatically hide the left capsule"=>"minus",
             "Automatically hide monitoring pins"=>"nav-status","Show all active widgets in hover"=>"eye",
             "Focus duration"=>"focus","Break duration"=>"timer","Preview stopwatch"=>"timer",
+            "Show Status tab"=>"nav-status",
             "Connect to music apps"=>"music-outline","Watch for completed downloads"=>"downloads",
             _=>null
         };

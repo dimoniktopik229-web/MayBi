@@ -118,7 +118,7 @@ public sealed partial class SettingsWindow
             var nav=new WrapPanel { Margin=new(0,0,0,6) };
             foreach(string text in new[]{"Music","System","Tools"})
             {
-                var tab=UI.Caption(text,9,text=="Music"&&!Accessibility.HighContrast?SettingsTheme.Lime:ink);
+                var tab=UI.Caption(text,9,text=="Music"&&!Accessibility.HighContrast?SettingsTheme.NeutralAccent:ink);
                 tab.Margin=new(0,0,11,0);
                 nav.Children.Add(tab);
             }

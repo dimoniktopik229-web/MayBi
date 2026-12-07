@@ -25,6 +25,24 @@ internal static class ToolSettingsPreviewTests
             }
         });
 
+        test("Windows volume integration previews the selected shape and draft island colors",()=>
+        {
+            var render=typeof(SettingsWindow).GetMethod("VolumeSpecimen",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!;
+            var settings=new Settings{CollapsedSameColor=true,Background="#234D5A",Accent="#AAE1F5"};
+            foreach(var (style,width,height) in new[]{("Seam",149d,30d),("Glass",209d,36d),("Ring",74d,74d),("Vertical",69d,85d),("Wave",191d,43d)})
+            {
+                settings.VolumeIndicatorStyle=style;
+                var preview=(FrameworkElement)render.Invoke(null,new object[]{true,settings})!;
+                var visual=Elements(preview).OfType<VolumeIndicatorVisual>().Single();
+                visual.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
+                Require(visual.DesiredSize==new Size(width,height),"Windows integration showed another volume indicator shape.");
+                Require(visual.Palette==new VolumeIndicatorPalette(System.Windows.Media.Color.FromRgb(35,77,90),System.Windows.Media.Color.FromRgb(170,225,245)),
+                    "Windows integration did not use the draft island colors.");
+            }
+            var windows=(FrameworkElement)render.Invoke(null,new object[]{false,settings})!;
+            Require(!Elements(windows).OfType<VolumeIndicatorVisual>().Any(),"The Windows example was replaced by the MayBi indicator.");
+        });
+
         test("Weather preview uses the draft city and converts units without a forecast service",()=>
         {
             var source=new ComboBox();
@@ -33,7 +51,9 @@ internal static class ToolSettingsPreviewTests
             var fahrenheit=new Settings{WeatherCity="MayBi Second City",WeatherUnits="Fahrenheit"};
             var a=Text(ToolSettingsPreview.TryCreate("Weather","Weather",source,celsius)).ToArray();
             var b=Text(ToolSettingsPreview.TryCreate("Weather","Weather",source,fahrenheit)).ToArray();
-            Require(a.Contains("MayBi Test City")&&a.Contains("21°C")&&b.Contains("MayBi Second City")&&b.Contains("70°F"));
+            Require(a.Any(text=>text.StartsWith("MayBi Test City · ",StringComparison.Ordinal))&&a.Contains("21°C")&&
+                b.Any(text=>text.StartsWith("MayBi Second City · ",StringComparison.Ordinal))&&b.Contains("70°F"));
+            Require(a.Contains("22°C")&&b.Contains("72°F"),"The compact forecast must follow the draft temperature units too.");
         });
         test("Screen recording preview calculates before-reserve estimates from the actual draft reserve",()=>
         {
@@ -59,6 +79,27 @@ internal static class ToolSettingsPreviewTests
             Require(Elements(preview).Any(item=>AutomationProperties.GetAutomationId(item)=="IslandProfilePanel:stopwatch"));
             Require(Text(preview).Contains("00:00")&&Text(preview).Contains(Localization.Text(ToolSettingsPreview.WidgetPreviewOnly)));
             Require(!draft.Working.Widgets.Single(widget=>widget.Id=="stopwatch").Enabled&&!draft.IsDirty);
+        });
+        test("System widget preview removes CPU and RAM when switched off or absent in both island layouts",()=>
+        {
+            foreach(bool compact in new[]{true,false})
+            foreach(bool status in new[]{true,false})
+            foreach(bool? enabled in new bool?[]{true,false,null})
+            {
+                var settings=new Settings{CompactLayout=compact,StatusTabEnabled=status};
+                settings.Widgets=[new(){Id="clock"},new(){Id="battery"},new(){Id="media"}];
+                if(enabled.HasValue)settings.Widgets.Add(new(){Id="system",Enabled=enabled.Value});
+                var draft=new SettingsDraft(settings);
+                var source=new CheckBox();
+                AutomationProperties.SetAutomationId(source,"widget-order:widgets:system");
+                var preview=ToolSettingsPreview.TryCreate("Content","Enabled widgets & order",source,draft.Working);
+                bool metrics=Text(preview).Any(text=>text.Contains("CPU",StringComparison.Ordinal)||text.Contains("RAM",StringComparison.Ordinal));
+                Require(metrics==(enabled==true),"System metrics remained in a disabled widget preview or disappeared from the enabled sample.");
+                if(enabled!=true)
+                    Require(!Text(preview).Contains(Localization.Text(ToolSettingsPreview.WidgetPreviewOnly))&&Text(preview).Contains(Localization.Text("Off")),
+                        "The disabled monitor was presented as temporarily enabled.");
+                Require(!draft.IsDirty&&draft.Working.StatusTabEnabled==status,"Rendering the monitor preview changed the draft or Status visibility.");
+            }
         });
         test("Quick access preview inserts the selected disabled tile in draft order without applying it",()=>
         {
@@ -90,8 +131,8 @@ internal static class ToolSettingsPreviewTests
             foreach(string text in Text(child))yield return text;
     }
 
-    private static void Require(bool expected)
+    private static void Require(bool expected,string explanation="The setting did not produce the expected profile preview.")
     {
-        if(!expected)throw new InvalidOperationException("The setting did not produce the expected profile preview.");
+        if(!expected)throw new InvalidOperationException(explanation);
     }
 }

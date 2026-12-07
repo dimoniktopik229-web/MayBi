@@ -20,6 +20,31 @@ function Get-NabyDataRoots([string]$LocalRoot, [string]$TempRoot) {
     return @($roots | ForEach-Object { [IO.Path]::GetFullPath($_) } | Select-Object -Unique)
 }
 
+function Get-NabyExplorerLauncher([string]$LocalRoot) {
+    # A moved MayBi profile can be a junction. Inside it, both the dedicated
+    # integration directory and its executable must be ordinary filesystem entries.
+    $directory = Join-Path ([IO.Path]::GetFullPath($LocalRoot)) 'MayBi\ExplorerIntegration'
+    $folder = Get-Item -LiteralPath $directory -Force -ErrorAction SilentlyContinue
+    if (!$folder.PSIsContainer -or ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
+    $path = Join-Path $directory 'MayBi.ExplorerLauncher.exe'
+    $launcher = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    if ($launcher -and !$launcher.PSIsContainer -and !($launcher.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        return $path
+    }
+}
+
+function Remove-NabyExplorerLauncher([string]$LocalRoot) {
+    $launcher = Get-NabyExplorerLauncher $LocalRoot
+    if ($launcher) {
+        $selection = Join-Path ([IO.Path]::GetDirectoryName($launcher)) 'MayBi.ExplorerSelection.exe'
+        $companion = Get-Item -LiteralPath $selection -Force -ErrorAction SilentlyContinue
+        if ($companion -and !$companion.PSIsContainer -and !($companion.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            Remove-Item -LiteralPath $selection -Force
+        }
+        Remove-Item -LiteralPath $launcher -Force
+    }
+}
+
 function Assert-NabyOwnedPath([string]$Path,[string]$Root) {
     $full = [IO.Path]::GetFullPath($Path)
     $base = [IO.Path]::GetFullPath($Root).TrimEnd('\','/')
@@ -74,6 +99,33 @@ function Remove-NabyPlannedData($Plan) {
         $path = Assert-NabyOwnedPath $entry.Path $entry.Root
         # A concurrent writer is an error; never recursively delete an unplanned item.
         if (Test-Path -LiteralPath $path -PathType Container) { [IO.Directory]::Delete($path,$false) }
+    }
+}
+
+function Remove-NabySceneHost([string]$InstallRoot) {
+    $directory = Join-Path $InstallRoot 'SceneHost'
+    $manifest = Join-Path $directory '.maybi-scene-host'
+    if (!(Test-Path -LiteralPath $manifest -PathType Leaf)) { return }
+    $null = Assert-NabyOwnedPath $manifest $directory
+    $files = @(Get-Content -LiteralPath $manifest -Encoding UTF8 | Where-Object { $_ } | ForEach-Object {
+        Assert-NabyOwnedPath (Join-Path $directory $_) $directory
+    })
+    $folders = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($path in $files) {
+        if ($path -eq $directory) { throw 'Invalid scene host removal manifest.' }
+        $folder = [IO.Path]::GetDirectoryName($path)
+        while ($folder -ne $directory) {
+            $null = $folders.Add($folder)
+            $folder = [IO.Path]::GetDirectoryName($folder)
+        }
+    }
+    foreach ($path in $files + $manifest) {
+        $null = Assert-NabyOwnedPath $path $directory
+        if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
+    }
+    foreach ($folder in @($folders | Sort-Object Length -Descending) + $directory) {
+        $null = Assert-NabyOwnedPath $folder $directory
+        if ((Test-Path -LiteralPath $folder -PathType Container) -and !(Get-ChildItem -LiteralPath $folder -Force)) { [IO.Directory]::Delete($folder) }
     }
 }
 
@@ -133,7 +185,7 @@ function New-NabyUninstallDialog([bool]$RemoveAll) {
 
 function Invoke-NabyUninstall {
     if ($KeepData -and $RemoveData) { throw 'Choose either KeepData or RemoveData.' }
-    $removeAll = -not $KeepData
+    $removeAll = [bool]$RemoveData
     $islandTarget = [IO.Path]::GetFullPath($PSScriptRoot)
     $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MayBi'
     $registered = (Get-ItemProperty -LiteralPath $uninstallKey -Name InstallLocation -ErrorAction Stop).InstallLocation
@@ -144,11 +196,30 @@ function Invoke-NabyUninstall {
         try { if ($form.ShowDialog() -ne 'OK') { return };$removeAll=$form.Tag.Checked } finally { $form.Dispose() }
     }
     $local=[Environment]::GetFolderPath('LocalApplicationData')
-    $roots=Get-NabyDataRoots $local ([IO.Path]::GetTempPath())
-    # Validate roots before stopping anything. Imported engines outside these roots are not owned.
-    foreach ($root in $roots) { $null=Assert-NabyOwnedPath $root $root }
+    $roots=@()
+    if ($removeAll) {
+        $roots=Get-NabyDataRoots $local ([IO.Path]::GetTempPath())
+        # A linked profile is outside the scope of removal, even if its files
+        # otherwise look like MayBi data.
+        foreach ($root in $roots) { $null=Assert-NabyOwnedPath $root $root }
+    }
     $appExe=Join-Path $islandTarget 'MayBi.exe'
-    if (Test-Path -LiteralPath $appExe) { Start-Process -FilePath $appExe -ArgumentList '--exit' -WindowStyle Hidden -Wait }
+    $routingKey='HKCU:\Software\MayBi\ExplorerRouting'
+    $hasExplorerBackup=(Test-Path -LiteralPath $routingKey) -and
+        $null -ne (Get-ItemProperty -LiteralPath $routingKey -ErrorAction Stop).Transaction
+    $appExists=Test-Path -LiteralPath $appExe -PathType Leaf
+    $restoreExecutable=Get-NabyExplorerLauncher $local
+    if (!$restoreExecutable -and $appExists) { $restoreExecutable=$appExe }
+    if (!$restoreExecutable -and $hasExplorerBackup) {
+        throw 'MayBi.exe is missing and File Explorer recovery data is present. Reinstall MayBi into this folder, then retry uninstalling to restore the previous Explorer registration safely.'
+    }
+    if ($restoreExecutable -and $hasExplorerBackup) {
+        $restoreExplorer=Start-Process -FilePath $restoreExecutable -ArgumentList '--restore-default-explorer' -WindowStyle Hidden -Wait -PassThru
+        if ($restoreExplorer.ExitCode -ne 0) { throw 'MayBi could not restore the previous File Explorer registration. Retry before uninstalling.' }
+    }
+    if ($appExists) {
+        Start-Process -FilePath $appExe -ArgumentList '--exit' -WindowStyle Hidden -Wait
+    }
     Start-Sleep -Milliseconds 800
     foreach ($process in Get-Process) {
         try { $processPath=$process.Path } catch { continue }
@@ -160,24 +231,36 @@ function Invoke-NabyUninstall {
             catch { if (-not $process.HasExited) { throw } }
         }
     }
+    if ($appExists) {
+        $removeSteam=Start-Process -FilePath $appExe -ArgumentList '--remove-steam-explorer-registration' -WindowStyle Hidden -Wait -PassThru
+        if ($removeSteam.ExitCode -ne 0) { throw 'MayBi could not remove its Steam Explorer registration. Retry before uninstalling.' }
+        $removeMedia=Start-Process -FilePath $appExe -ArgumentList '--remove-media-registration' -WindowStyle Hidden -Wait -PassThru
+        if ($removeMedia.ExitCode -ne 0) { throw 'MayBi could not remove its media registration. Retry before uninstalling.' }
+    }
     if ($removeAll) {
         $plan=New-NabyRemovalPlan $roots
         Remove-NabySavedKeys
         Remove-NabyPlannedData $plan
     }
+    else { Remove-NabyExplorerLauncher $local }
     $startupKey='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-    # Candidate registration only: never touch Windows UserChoice or extension defaults.
-    $mediaRegistered='HKCU:\Software\RegisteredApplications'
-    $mediaValue=(Get-ItemProperty -LiteralPath $mediaRegistered -Name 'MayBi Media' -ErrorAction SilentlyContinue).'MayBi Media'
-    if ($mediaValue -eq 'Software\MayBi\Media\Capabilities') {
-        Remove-ItemProperty -LiteralPath $mediaRegistered -Name 'MayBi Media'
-    }
-    foreach ($mediaKey in @('HKCU:\Software\MayBi\Media','HKCU:\Software\Classes\MayBi.Media')) {
-        if (Test-Path -LiteralPath $mediaKey) { Remove-Item -LiteralPath $mediaKey -Recurse -Force }
-    }
     foreach ($name in @('MayBi')) {
         $value=(Get-ItemProperty -LiteralPath $startupKey -Name $name -ErrorAction SilentlyContinue).$name
         if ($value -and $value.Contains($islandTarget)) { Remove-ItemProperty -LiteralPath $startupKey -Name $name }
+    }
+    # The protected service uses a separate administrator-approved removal script.
+    # Remove this user's consent so it cannot start an uninstalled MayBi.
+    Remove-ItemProperty -LiteralPath 'HKCU:\Software\MayBi\Startup' -Name Enabled -ErrorAction SilentlyContinue
+    Remove-ItemProperty -LiteralPath 'HKCU:\Software\MayBi\WindowsIntegration' -Name FileOperationStyleEnabled -ErrorAction SilentlyContinue
+    $startupLink=Join-Path ([Environment]::GetFolderPath('Startup')) 'MayBi.lnk'
+    if(Test-Path -LiteralPath $startupLink){
+        $startupShell=New-Object -ComObject WScript.Shell
+        $startupShortcut=$null
+        try {
+            $startupShortcut=$startupShell.CreateShortcut($startupLink)
+            if($startupShortcut.Description -eq 'MayBi startup shortcut' -and $startupShortcut.TargetPath -eq $appExe -and $startupShortcut.Arguments -eq '--background'){Remove-Item -LiteralPath $startupLink -Force}
+        }
+        finally{if($startupShortcut){[Runtime.InteropServices.Marshal]::FinalReleaseComObject($startupShortcut) | Out-Null};[Runtime.InteropServices.Marshal]::FinalReleaseComObject($startupShell) | Out-Null}
     }
     $programs=[Environment]::GetFolderPath('Programs')
     $shell=New-Object -ComObject WScript.Shell
@@ -194,7 +277,8 @@ function Invoke-NabyUninstall {
             finally { [Runtime.InteropServices.Marshal]::FinalReleaseComObject($link) | Out-Null }
         }
     } finally { [Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) | Out-Null }
-    foreach ($name in @('MayBi.exe','MayBi.UI.exe','MayBi.Core.exe','MayBi.ico','Uninstall.ps1','LICENSE','START-SHELL-APACHE-LICENSE.txt','EVERYTHING-ES-LICENSE.txt','LUCIDE-LICENSE.txt','MANROPE-OFL.txt','NAudio-LICENSE.txt','System.Speech-LICENSE.txt','DOTNET-LICENSE.txt','DOTNET-ThirdPartyNotices.txt','ROMAJI-ThirdPartyNotices.txt','LYRICS-LANGUAGE-LICENSE.txt','WINGET-INDEX-LICENSE.txt','WEBVIEW2-LICENSE.txt','WEBVIEW2-NOTICE.txt','NATIVE-ThirdPartyNotices.txt','RUST-Library-COPYRIGHT.html')) {
+    Remove-NabySceneHost $islandTarget
+    foreach ($name in @('MayBi.exe','MayBi.UI.exe','MayBi.Core.exe','MayBi.ico','Uninstall.ps1','LICENSE','START-SHELL-APACHE-LICENSE.txt','EVERYTHING-ES-LICENSE.txt','LUCIDE-LICENSE.txt','MANROPE-OFL.txt','NAudio-LICENSE.txt','System.Speech-LICENSE.txt','DOTNET-LICENSE.txt','DOTNET-ThirdPartyNotices.txt','ROMAJI-ThirdPartyNotices.txt','LYRICS-LANGUAGE-LICENSE.txt','WINGET-INDEX-LICENSE.txt','FILES-SHELL-SELECTION-LICENSE.txt','ScreenRecorderLib-LICENSE.txt','QRCoder-LICENSE.txt','ZXing.Net-LICENSE.txt','WEBVIEW2-LICENSE.txt','WEBVIEW2-NOTICE.txt','STEAM-GAMES-IN-EXPLORER-LICENSE.txt','MACOS-MINIMIZE-ANIMATION-LICENSE.txt','FILE-OPERATION-STYLER-GPL-3.0.txt','MayBi.FileOperationPreview-1.5.0-source.zip','NATIVE-ThirdPartyNotices.txt','RUST-Library-COPYRIGHT.html')) {
         $path=Assert-NabyOwnedPath (Join-Path $islandTarget $name) $islandTarget
         if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
     }

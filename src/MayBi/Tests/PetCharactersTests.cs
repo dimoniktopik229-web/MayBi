@@ -11,6 +11,12 @@ internal static class PetCharactersTests
     {
         check("Pet default is incumbent orb and unknown character normalizes safely",new Settings().PetCharacter=="Orb"&&PetCharacters.Normalize("coin")=="Orb"&&PetCharacters.Normalize(null)=="Orb");
         check("Fresh MayBi profiles select Spark and legacy settings retain their original pet",FactoryDefaults.Create().PetCharacter=="Spark"&&JsonSerializer.Deserialize<Settings>("{}")!.PetCharacter=="Orb");
+        foreach(string id in new[]{"Orb","Cat","Ghost"})
+        {
+            var existing=JsonSerializer.Deserialize<Settings>("{\"PetCharacter\":\""+id+"\",\"PetEditorMood\":\"Happy\",\"PetEditorReduceMotion\":true}")!;
+            existing.Normalize();
+            check("Loading an existing profile preserves the selected pet and motion: "+id,existing.PetCharacter==id&&existing.PetEditorMood=="Happy"&&existing.PetEditorReduceMotion);
+        }
         var profiles=new Settings{PetEditorHat=true,PetBodyColor="#A0B0C0",PetLiveReactions=false,PowerTimerAppearance="Quiet"};
         profiles.SelectPetCharacter("Spark");
         bool sparkStartsFresh=!profiles.PetEditorHat&&profiles.PetLiveReactions&&profiles.PowerTimerAppearance=="Auto";
@@ -21,6 +27,33 @@ internal static class PetCharactersTests
         roundTrip.SelectPetCharacter("Spark");roundTrip.Normalize();
         check("Pet switching preserves distinct reactions, palette, motion and timer settings across saves",sparkStartsFresh&&orbRestored&&
             roundTrip.PetEditorMood=="Curious"&&!roundTrip.PetSparkFollowPointer&&roundTrip.PetReactionChance==27);
+        var live=new Settings{PetCharacter="Cat",PetEditorMood="Happy",PetEditorReduceMotion=true};
+        var draft=new SettingsDraft(live);
+        draft.Working.SelectPetCharacter("Spark");
+        draft.Working.PetEditorMood="Curious";draft.Working.PetSparkIdleMotion=false;draft.Working.PetSparkFollowPointer=false;
+        check("Pet selection and Spark motion stay in the draft until Apply",draft.IsDirty&&live.PetCharacter=="Cat"&&live.PetEditorMood=="Happy"&&live.PetEditorReduceMotion&&live.PetSparkIdleMotion&&live.PetSparkFollowPointer&&live.PetProfiles.Count==0);
+        draft.ResetFrom(live);
+        check("Discard restores the pet and removes unapplied Spark preferences",!draft.IsDirty&&draft.Working.PetCharacter=="Cat"&&draft.Working.PetEditorMood=="Happy"&&draft.Working.PetEditorReduceMotion&&draft.Working.PetSparkIdleMotion&&draft.Working.PetSparkFollowPointer&&draft.Working.PetProfiles.Count==0);
+        draft.Working.SelectPetCharacter("Spark");
+        draft.Working.PetEditorMood="Curious";draft.Working.PetSparkIdleMotion=false;draft.Working.PetSparkFollowPointer=false;
+        Settings? persisted=null;
+        bool applied=draft.ApplyTo(live,saved=>persisted=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(saved)));
+        var appliedPet=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(live))!;appliedPet.Normalize();
+        bool sparkApplied=applied&&persisted?.PetCharacter=="Spark"&&!draft.IsDirty&&appliedPet.PetCharacter=="Spark"&&appliedPet.PetEditorMood=="Curious"&&!appliedPet.PetEditorReduceMotion&&!appliedPet.PetSparkIdleMotion&&!appliedPet.PetSparkFollowPointer;
+        appliedPet.SelectPetCharacter("Ghost");appliedPet.PetEditorMood="Calm";appliedPet.PetEditorReduceMotion=true;
+        appliedPet.SelectPetCharacter("Orb");appliedPet.PetEditorMood="Happy";appliedPet.PetEditorReduceMotion=false;
+        appliedPet=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(appliedPet))!;appliedPet.Normalize();
+        bool profilesRestored=true;
+        foreach(var (id,mood,reduced) in new[]{("Cat","Happy",true),("Ghost","Calm",true),("Orb","Happy",false),("Spark","Curious",false)})
+        {
+            appliedPet.SelectPetCharacter(id);appliedPet.Normalize();
+            profilesRestored&=appliedPet.PetEditorMood==mood&&appliedPet.PetEditorReduceMotion==reduced;
+        }
+        check("Apply persists Spark and restores each character's mood and reduced motion after reload",sparkApplied&&profilesRestored&&!appliedPet.PetSparkIdleMotion&&!appliedPet.PetSparkFollowPointer);
+        appliedPet.SelectPetCharacter("Cat");appliedPet.ResetCurrentPetPreferences();appliedPet.SelectPetCharacter("Spark");
+        bool catResetKeptSpark=appliedPet.PetEditorMood=="Curious"&&!appliedPet.PetSparkIdleMotion&&!appliedPet.PetSparkFollowPointer;
+        appliedPet.ResetCurrentPetPreferences();appliedPet.SelectPetCharacter("Ghost");
+        check("Reset this pet preserves other profiles and restores Spark idle and pointer defaults",catResetKeptSpark&&appliedPet.PetSparkIdleMotion&&appliedPet.PetSparkFollowPointer&&appliedPet.PetEditorMood=="Calm"&&appliedPet.PetEditorReduceMotion);
         foreach(string id in PetCharacters.Ids)
         {
             var shape=PetCharacters.ShapeFor(id);
@@ -30,7 +63,7 @@ internal static class PetCharactersTests
         var settings=new Settings{PetCharacter="Cat"};settings.NormalizePetCharacter();var restored=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(settings))!;
         check("Pet character survives preferences serialization without replacing packs",restored.PetCharacter=="Cat"&&restored.PowerTimerAppearance==settings.PowerTimerAppearance);
         var imported=new Settings();CustomizationProfile.Import(CustomizationProfile.Export(settings),imported);
-        check("Pet character exports and resets with Appearance",imported.PetCharacter=="Cat"&&PreferenceReset.Categories["Appearance"].Contains("PetCharacter"));
+        check("Pet character exports and resets with Island pet",imported.PetCharacter=="Cat"&&PreferenceReset.Categories["IslandPet"].Contains("PetCharacter"));
         var sampler=new PetEventSampler();
         check("Pet CPU scene emits on high edge only",sampler.SampleDesktopSignals(84,0).Count==0&&sampler.SampleDesktopSignals(88,0).SequenceEqual(new[]{PetCue.CpuPeak})&&sampler.SampleDesktopSignals(99,0).Count==0&&sampler.SampleDesktopSignals(74,0).Count==0);
         sampler.SampleDesktopSignals(60,0);
