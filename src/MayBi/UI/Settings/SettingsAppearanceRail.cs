@@ -170,7 +170,7 @@ public sealed partial class SettingsWindow
         appearanceRail.Margin=new(inset,6,workspaceSelection==null?inset:7,14);
         bool desktopRail=UsesDesktopPreviewRail(current);
         if(current is not ("Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory))
-            appearancePreviewNote.Visibility=geometry||desktopRail?Visibility.Collapsed:Visibility.Visible;
+            appearancePreviewNote.Visibility=geometry||desktopRail||current=="Ambience"?Visibility.Collapsed:Visibility.Visible;
         if(desktopRail&&appearanceRail.IsVisible&&appearancePreviewBody.Child==null)RefreshSelectedSetting();
     }
 

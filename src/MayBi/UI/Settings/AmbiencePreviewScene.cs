@@ -81,6 +81,30 @@ internal sealed class AmbiencePreviewScene : Grid
     {
         geometryStageHeight=Math.Clamp(height,Accessibility.TextScale>=1.25?68:92,240);
         if(GeometrySample&&stage!=null)stage.Height=geometryStageHeight;
+        FitStage();
+    }
+
+    // In the preview card the caption already states on/off, so the status and the
+    // help line under the scene move into the scene's tooltip and stay readable by
+    // screen readers through its help text.
+    private void CardText(FrameworkElement holder)
+    {
+        bool card=!GeometrySample;
+        statusLabel.Visibility=note.Visibility=card?Visibility.Collapsed:Visibility.Visible;
+        if(!card)return;
+        string help=string.Join(" ",new[]{statusLabel.Text,note.Text}.Where(text=>!string.IsNullOrWhiteSpace(text)));
+        holder.ToolTip=help.Length>0?help:null;
+        AutomationProperties.SetHelpText(holder,help);
+    }
+
+    // Taller comparison scenes are scaled as a whole to the card, so the composition
+    // keeps its proportions and still spans the full width.
+    private void FitStage()
+    {
+        if(stage==null||GeometrySample||double.IsNaN(stage.Height))return;
+        double limit=geometryStageHeight+40;
+        double k=stage.Height>limit?limit/stage.Height:1;
+        stage.LayoutTransform=k<1?new ScaleTransform(k,k):Transform.Identity;
     }
 
     internal void Stop()
@@ -117,7 +141,9 @@ internal sealed class AmbiencePreviewScene : Grid
         var shade=new Border{Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#3314212C"),IsHitTestVisible=false};stage.Children.Add(shade);
         var viewport=new Border{BorderThickness=new(1),BorderBrush=Edge,CornerRadius=new(12),ClipToBounds=true,Child=stage};
         viewport.SizeChanged+=(_,_)=>viewport.Clip=new RectangleGeometry(new Rect(0,0,Math.Max(1,viewport.ActualWidth),Math.Max(1,viewport.ActualHeight)),12,12);
-        body.Children.Add(viewport);
+        var holder=new Grid{Children={viewport}};
+        body.Children.Add(holder);
+        FitStage();
         Panel actions=GeometrySample&&Accessibility.TextScale>=1.25?new UniformGrid{Columns=3}:new WrapPanel();
         actions.Margin=new(0,8,0,0);
         if(Comparison)
@@ -209,7 +235,16 @@ internal sealed class AmbiencePreviewScene : Grid
                 }
             }
         }
-        if(actions.Children.Count>0)body.Children.Add(actions);
+        if(actions.Children.Count>0&&!GeometrySample)
+        {
+            // Sample controls float on the scene as one small pill.
+            actions.Margin=new(0);
+            holder.Children.Add(new Border{Child=actions,CornerRadius=new(14),Padding=new(4,4,0,0),Margin=new(10),
+                HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,
+                Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#99101215"),
+                BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#2EFFFFFF"),BorderThickness=new(1)});
+        }
+        else if(actions.Children.Count>0)body.Children.Add(actions);
         if(GeometrySample&&!Accessibility.HighContrast)AddDependencyNotes();
         if(selection!="closed")
         {
@@ -219,6 +254,7 @@ internal sealed class AmbiencePreviewScene : Grid
         }
         if(!s.CoverAmbient||s.AmbientStrength<=0)note.Text=L("The light is currently off.")+" "+note.Text;
         body.Children.Add(note);
+        CardText(holder);
         RefreshPaint();
 
         void AddDependencyNotes()
