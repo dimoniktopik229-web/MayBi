@@ -187,10 +187,10 @@ internal sealed class ScreenRecordingService : IDisposable
             // Retain ownership until that callback, then release normally.
             // Bound the wait: a native recorder that never reports completion
             // must not leave Stop/Pause/Start waiting on this gate forever.
-            var finished = Finished;
-            if (await Task.WhenAny(finished, Task.Delay(TimeSpan.FromMinutes(2))) != finished)
+            var completed = Finished;
+            if (await Task.WhenAny(completed, Task.Delay(TimeSpan.FromMinutes(2))) != completed)
                 return new(outputPath, finalizeError = "The video could not be finalized. Try recording again.");
-            return await finished;
+            return await completed;
         }
         finally { try { await Release(); } finally { commands.Release(); } }
     }
