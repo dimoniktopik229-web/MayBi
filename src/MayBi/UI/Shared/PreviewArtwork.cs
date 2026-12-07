@@ -18,7 +18,9 @@ internal static class PreviewArtwork
         crop.Freeze();return crop;
     });
 
-    internal static ImageSource Coast=>coast.Value;
+    // Previews show the person's own wallpaper when it can be read; the bundled
+    // coast photo is the fallback (first open, plain-color desktop, diagnostics).
+    internal static ImageSource Coast=>System.Windows.Application.Current is not App||MayFinderGlass.Measure?coast.Value:WallpaperTint.Image??coast.Value;
     internal static ImageSource StartPhoneScreen=>phoneScreen.Value;
 
     internal static ImageSource? DockIcon(string id,bool full=false)=>id switch

@@ -234,7 +234,7 @@ public sealed partial class SettingsWindow
             appearancePreviewBody.Child=AppearanceSettingsMaterial(Draft);
             return;
         }
-        bool themeScene=id is "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "pack" or "savePack" or "restorePack" or "resetPage";
+        bool themeScene=id is "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent" or "pack" or "savePack" or "restorePack" or "resetPage";
         bool changed=currentAppearanceScene!=id;
         if(changed)
         {
@@ -250,7 +250,7 @@ public sealed partial class SettingsWindow
         appearancePreviewNote.Visibility=Visibility.Visible;
         if(themeScene)
         {
-            bool themeEditor=id is "style" or "glassOpacity" or "palette" or "tint" or "tintStrength";
+            bool themeEditor=id is "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent";
             if(themeEditor)appearancePreviewNote.Visibility=Visibility.Collapsed;
             if(id is "glassOpacity" or "palette" or "tint" or "tintStrength" && Draft.MayFinderStyle!="Glass")
             {
@@ -372,7 +372,7 @@ public sealed partial class SettingsWindow
         {
             MayFinderStyle=pack.Style,GlassPalette=pack.Palette,GlassTintColor=pack.Tint,GlassTintStrength=pack.TintStrength,
             GlassOpacity=pack.GlassOpacity,GlassStrength=pack.GlassStrength,Radius=pack.CornerRadius,
-            Accent=pack.Accent,Background=pack.IslandColor,CollapsedSameColor=pack.SameColor,CollapsedBackground=pack.CollapsedColor,
+            Accent=pack.Accent,UiAccent=pack.UiAccent,Background=pack.IslandColor,CollapsedSameColor=pack.SameColor,CollapsedBackground=pack.CollapsedColor,
             CollapsedOpacity=pack.CollapsedOpacity,BoldMediaTitle=pack.BoldMediaTitle,BoldHeadings=pack.BoldHeadings,
             MayDockLibraryIconShape=pack.IconShape,MayDockLibraryShadow=pack.IconShadow,MayDockLibraryLabelSize=pack.LibraryLabelSize,
             Preset=Draft.Preset,SettingsMaterial=Draft.SettingsMaterial

@@ -291,12 +291,7 @@ public sealed partial class SettingsWindow
                     string? glyph=islandRow?(orderRow?source.Tag as string:IslandRowGlyph(id)):null;
                     if(!orderRow&&glyph==null)
                     {
-                        var artwork=new Viewbox
-                        {
-                            Width=55,Height=34,Stretch=Stretch.Uniform,
-                            Child=SettingsIllustrations.Row(id,title,source)
-                        };
-                        thumbnail=SettingsIllustrations.Rounded(artwork,6);
+                        thumbnail=SettingsRowIcons.Badge(id)??SettingsIllustrations.Rounded(SettingsIllustrations.Row(id,title,source),7);
                         thumbnail.Margin=new(0,0,8,0);
                         thumbnail.VerticalAlignment=VerticalAlignment.Center;
                         thumbnail.ToolTip=name;

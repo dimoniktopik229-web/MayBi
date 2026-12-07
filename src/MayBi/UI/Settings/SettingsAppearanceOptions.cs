@@ -78,7 +78,7 @@ internal static class AppearanceOptions
     {"theme"=>"style","glassPalette"=>"palette","islandShape"=>"shape","settingsMaterial"=>"material","appearancePack"=>"pack","petCharacter"=>"character","petMood"=>"mood","navigationStyle"=>"panelDots","timerAppearance"=>"timerLook",_=>id};
     private static string[] Ids(string id)=>id switch
     {
-        "style"=>["Glass","Dark","Light","System"],"palette"=>["Neutral","Original","Warm","Custom"],
+        "style"=>["Glass","Dark","Light","System"],"palette"=>["Neutral","Original","Warm","Custom","Wallpaper"],
         "shape"=>["Mac","iPhone"],"contrast"=>["Off","Auto","Strong","Manual"],
         "material"=>SettingsBackdrop.Choices,"character"=>PetCharacters.Ids,"mood"=>["Calm","Happy"],
         "panelDots"=>["Dots","Bars","Icons","IconsLabels"],"timerLook"=>["Auto","Liquid","Spring","Quiet"],_=>[]
@@ -281,7 +281,7 @@ internal sealed class AppearanceOptionThumbnail:FrameworkElement
         }
         dc.Pop();
     }
-    private static string Palette(string id,string? tint)=>id switch{"Warm"=>"#CC756650","Original"=>"#C53D5B75","Custom"=>tint??"#909090",_=>"#C54B5659"};
+    private static string Palette(string id,string? tint)=>id switch{"Warm"=>"#CC756650","Original"=>"#C53D5B75","Custom"=>tint??"#909090","Wallpaper"=>"#C5"+WallpaperTint.Hex[3..],_=>"#C54B5659"};
     private static void AmbientOption(DrawingContext dc,AppearanceOptions.Option option)
     {
         Box(dc,"#DA18242C",6,6,52,26,6,"#B6CED5");

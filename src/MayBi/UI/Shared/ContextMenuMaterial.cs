@@ -29,6 +29,8 @@ internal static class ContextMenuMaterial
         "Palette",typeof(Palette),typeof(ContextMenuMaterial),new PropertyMetadata(null));
     internal static void UsePalette(Control menu,Palette palette)=>menu.SetValue(PaletteProperty,palette);
 
+    // Shared with Theme.xaml (ContextMenu and submenu CornerRadius).
+    internal const int Radius=14;
     public static readonly DependencyProperty EnabledProperty=DependencyProperty.RegisterAttached(
         "Enabled",typeof(bool),typeof(ContextMenuMaterial),new PropertyMetadata(false,Changed));
     public static bool GetEnabled(DependencyObject element)=>(bool)element.GetValue(EnabledProperty);
@@ -103,6 +105,7 @@ internal static class ContextMenuMaterial
             menu.Resources["SelectionFill"]=high?SystemColors.HighlightBrush:palette!=null?UI.Brush(palette.Selection):MenuPaint(glass?(light?"#D6E3DD":"#486156"):light?"#E3E3E3":"#414141");
             menu.Resources["SelectionText"]=high?SystemColors.HighlightTextBrush:palette!=null?UI.ContrastText(palette.Selection):ink;
             var fill=palette==null?(glass?MenuPaint(light?"#F0F5F1":Active?"#E31B2923":"#1B2923"):ReadingFill(light,high,Active)):UI.Brush(Active?"#E8"+palette.Fill[1..]:palette.Fill);
+            menu.Resources["MenuAccent"]=high?SystemColors.HighlightBrush:SettingsTheme.AccentOn(light,ink);
             menu.Resources["ContextMenuFill"]=fill;menu.Resources["ContextMenuLine"]=line;
             if(menu is ContextMenu){menu.SetCurrentValue(Control.BackgroundProperty,fill);menu.SetCurrentValue(Control.ForegroundProperty,ink);menu.SetCurrentValue(Control.BorderBrushProperty,line);}
         }
@@ -111,7 +114,16 @@ internal static class ContextMenuMaterial
         private void Opened(object? sender,RoutedEventArgs args)
         {
             if(menu is MenuItem&&args.OriginalSource!=null&&!ReferenceEquals(args.OriginalSource,menu))return;
-            if(menu is ContextMenu context)AdjacentContextMenu.FitRoot(context);
+            if(menu is ContextMenu context)
+            {
+                AdjacentContextMenu.FitRoot(context);
+                // Root menus open with the same soft scale-and-fade as submenus.
+                if(context.Template?.FindName("MenuSurface",context) is Border {Child:FrameworkElement rootContent})
+                {
+                    MayFinderPopupMotion.Prepare(rootContent);
+                    MayFinderPopupMotion.Open(rootContent,new Point(.5,0));
+                }
+            }
             if(menu is MenuItem item)
             {
                 PrepareSubmenu(item,args);
@@ -173,10 +185,10 @@ internal static class ContextMenuMaterial
                 if(width!=w||height!=h||dpi!=resolution)
                 {
                     width=w;height=h;dpi=resolution;double scale=dpi/96d;
-                    var region=MayFinderGlass.RoundedRegion(w,h,GlassStyle?16:10,scale);
+                    var region=MayFinderGlass.RoundedRegion(w,h,GlassStyle?16:Radius,scale);
                     material?.CopyRegion(region);if(SetWindowRgn(source.Handle,region,true)==0)MayFinderGlass.DeleteObject(region);
                 }
-                material?.Update(width,height,GlassStyle?16:10,dpi/96d,1);
+                material?.Update(width,height,GlassStyle?16:Radius,dpi/96d,1);
                 material?.Opacity(GlassTransparency.NativeOpacity()*diagnosticOpacity);material?.Enabled(allowed);material?.Sync();Paint();
                 if(!allowed)Status="Opaque readable menu fallback; native blur disabled by theme, Eco or system policy.";
                 else if(material?.MaterialActive!=true)Status="Opaque readable menu while native composition is unavailable or pending.";
@@ -199,7 +211,7 @@ internal static class ContextMenuMaterial
             if(menu is ContextMenu)Paint();
             else
             {
-                foreach(string key in new[]{"ControlText","ControlBorder","SelectionFill","SelectionText","ContextMenuFill","ContextMenuLine"})menu.Resources.Remove(key);
+                foreach(string key in new[]{"ControlText","ControlBorder","SelectionFill","SelectionText","ContextMenuFill","ContextMenuLine","MenuAccent"})menu.Resources.Remove(key);
             }
             Status="Menu is closed";
         }

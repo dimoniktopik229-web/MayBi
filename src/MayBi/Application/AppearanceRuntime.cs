@@ -5,10 +5,15 @@ public sealed partial class App
     private bool appearanceInitialized,applyingAppearance;
     private void ApplyAppearance()
     {
-        if(!appearanceInitialized){appearanceInitialized=true;ThemeInk.Register();ThemeInk.Changed+=AppearanceChanged;}
+        if(!appearanceInitialized){appearanceInitialized=true;ThemeInk.Register();ThemeInk.Changed+=AppearanceChanged;WallpaperTint.Changed+=WallpaperTintChanged;WallpaperTint.Refresh();}
         applyingAppearance=true;
         try{ThemeInk.Configure(Settings);}finally{applyingAppearance=false;}
         UI.ApplyControlTheme(Settings);
+    }
+    // The wallpaper palette follows the desktop image; refresh only when it is in use.
+    private void WallpaperTintChanged()
+    {
+        if(Settings.MayFinderStyle=="Glass"&&Settings.GlassPalette=="Wallpaper")AppearanceChanged();
     }
     private void AppearanceChanged()
     {
