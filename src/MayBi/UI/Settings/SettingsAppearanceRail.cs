@@ -113,6 +113,9 @@ public sealed partial class SettingsWindow
         };
         Grid.SetRow(appearanceRailScroll,1);
         appearanceRailLayout.Children.Add(appearanceRailScroll);
+        var variants=CreateAppearanceVariants();
+        Grid.SetRow(variants,2);
+        appearanceRailLayout.Children.Add(variants);
         appearanceRail=new GeneralPreviewSurface{Child=appearanceRailLayout,CornerRadius=new(18),BorderThickness=new(1),
             BorderBrush=SettingsTheme.Line,Background=SettingsTheme.Card,Visibility=Visibility.Collapsed,
             Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=28,ShadowDepth=6,Direction=270,Opacity=.32,Color=Colors.Black}};
@@ -155,6 +158,15 @@ public sealed partial class SettingsWindow
         if(appearanceRail==null)return;
         appearanceRail.Visibility=showing&&topHeight>=(appearancePreviewCollapsed?40:62)?Visibility.Visible:Visibility.Collapsed;
         if(appearanceRailScroll!=null)appearanceRailScroll.Visibility=appearancePreviewCollapsed?Visibility.Collapsed:Visibility.Visible;
+        bool variantsShown=current=="Appearance"&&!appearancePreviewCollapsed;
+        if(appearanceVariants!=null&&(appearanceVariants.Visibility==Visibility.Visible)!=variantsShown)PaintAppearanceVariants();
+        // The ready-made looks row takes its own height so the scene keeps its size.
+        if(variantsShown&&topHeight>0)
+        {
+            topHeight+=Math.Round(48*Accessibility.TextScale);
+            reservedHeight=new GridLength(topHeight);
+            if(workspace.RowDefinitions[1].Height!=reservedHeight)workspace.RowDefinitions[1].Height=reservedHeight;
+        }
         if(!showing)return;
         var prefix=current.ToLowerInvariant()+"-";
         AutomationProperties.SetAutomationId(appearanceRail,prefix+"live-preview");
@@ -351,17 +363,8 @@ public sealed partial class SettingsWindow
     private Settings PreviewPackSettings()
     {
         if(appearancePackExample==null)return Draft;
-        var pack=appearancePackExample;
         // The pack's preview uses only its visual properties and never changes the draft.
-        return new Settings 
-        {
-            MayFinderStyle=pack.Style,GlassPalette=pack.Palette,GlassTintColor=pack.Tint,GlassTintStrength=pack.TintStrength,
-            GlassOpacity=pack.GlassOpacity,GlassStrength=pack.GlassStrength,Radius=pack.CornerRadius,
-            Accent=pack.Accent,UiAccent=pack.UiAccent,Background=pack.IslandColor,CollapsedSameColor=pack.SameColor,CollapsedBackground=pack.CollapsedColor,
-            CollapsedOpacity=pack.CollapsedOpacity,BoldMediaTitle=pack.BoldMediaTitle,BoldHeadings=pack.BoldHeadings,
-            MayDockLibraryIconShape=pack.IconShape,MayDockLibraryShadow=pack.IconShadow,MayDockLibraryLabelSize=pack.LibraryLabelSize,
-            Preset=Draft.Preset,SettingsMaterial=Draft.SettingsMaterial
-        };
+        return PackSettings(appearancePackExample);
     }
 
     private Border AppearanceStage(FrameworkElement child,double height=266)
