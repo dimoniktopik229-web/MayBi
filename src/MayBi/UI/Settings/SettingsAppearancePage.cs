@@ -29,7 +29,9 @@ public sealed partial class SettingsWindow
     [
         new("Theme","MayBi theme","Theme, glass opacity and tint.","theme",
         [
+            new("looks","Ready-made looks","Try a whole look in the preview. Apply saves it.","layers"),
             new("style","Theme","Liquid glass, solid themes or the Windows app mode.","sun"),
+            new("wallpaperSample","Preview wallpaper","Check the theme over light and dark wallpaper. Only the preview changes.","image"),
             new("glassOpacity","Glass opacity","Adjust the glass surface independently of text and icons.","layers"),
             new("palette","Glass color palette","Choose a tint for MayBi glass surfaces.","palette"),
             new("tint","Custom glass tint","Picking a color switches to the custom palette.","droplet"),
@@ -172,6 +174,8 @@ public sealed partial class SettingsWindow
 
         void AddAppearanceEditors()
         {
+            Add("looks",AppearanceLooksEditor(),AppearanceLooksValue);
+            Add("wallpaperSample",WallpaperSampleEditor(),WallpaperSampleValue);
             Choice("style",s.MayFinderStyle,AppearanceTheme.Choices,AppearanceTheme.Labels,value=>s.MayFinderStyle=value);
             Range("glassOpacity",s.GlassOpacity*100,20,100,"%",value=>s.GlassOpacity=value/100);
             var palette=Choice("palette",s.GlassPalette,GlassPalettes,GlassPaletteLabels,value=>s.GlassPalette=value);
@@ -268,9 +272,9 @@ public sealed partial class SettingsWindow
             HorizontalContentAlignment=HorizontalAlignment.Stretch};
         AppearanceSavedPack? Chosen()=>choice.SelectedIndex>=0?entries[choice.SelectedIndex]:null;
         UI.LocalizedName(choice,"Appearance pack");
-        string[] names=["clear","warm","matte","light","dark"];
+        string[] names=["wallpaper","white","black","graphite","clear","warm","matte","light","dark"];
         AppearanceOptions.Decorate(choice,"pack",s,
-            entries.Select((entry,index)=>entry.Custom?entry.Pack.Id:names[index]).ToArray(),
+            entries.Select((entry,index)=>entry.Custom||index>=names.Length?entry.Pack.Id:names[index]).ToArray(),
             item=>entries.First(entry=>ReferenceEquals(entry.Pack,item)).Caption);
         var apply=GeneralAction("Apply appearance pack","Select",()=>
         {

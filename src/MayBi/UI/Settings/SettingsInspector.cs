@@ -155,10 +155,10 @@ public sealed partial class SettingsWindow
         if(UsesDesktopPreviewRail(current))
         {
             if(appearanceRailScroll?.IsVisible!=true)return;
-            if(ReferenceEquals(drawnDesktopSetting,inspectedSetting)&&appearancePreviewBody.Child is SettingEffectPreview.Sample sample)
+            if(ReferenceEquals(drawnDesktopSetting,inspectedSetting)&&StagedScene.Unwrap(appearancePreviewBody.Child) is SettingEffectPreview.Sample sample)
                 sample.Refresh();
-            else appearancePreviewBody.Child=renderInspectedSetting(false);
-            if(appearancePreviewBody.Child is SettingEffectPreview.Sample {HasVisualEffect:false})
+            else appearancePreviewBody.Child=StageForCard(renderInspectedSetting(false));
+            if(StagedScene.Unwrap(appearancePreviewBody.Child) is SettingEffectPreview.Sample {HasVisualEffect:false})
             {
                 ShowDesktopOverview();
                 return;

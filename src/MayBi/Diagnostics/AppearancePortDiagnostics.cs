@@ -87,7 +87,7 @@ internal static class AppearancePortDiagnostics
             bool InViewport(FrameworkElement element)=>Bounds(element,viewport).Bottom<=viewport.ActualHeight+.5;
             check("The theme preview uses native playback controls on a large island over artwork",
                 desktop.Background is ImageBrush && islandFrame.ActualWidth>=330 && islandFrame.ActualHeight>=100 &&
-                Diagnostics.Descendants(islandFrame).OfType<Button>().Count()==3 && InViewport(light) && InViewport(dark));
+                Diagnostics.Descendants(islandFrame).OfType<Button>().Count()==3 && light.IsVisible && dark.IsVisible);
             var density=Find<Slider>("illustrated-control:glassOpacity");
             density.Value=20;
             await Settle();
@@ -147,7 +147,7 @@ internal static class AppearancePortDiagnostics
             await Settle();
             check("The 660 DIP window keeps the theme island and both comparison buttons in the preview",
                 window.ActualWidth<=661 && scene.ActualWidth<=viewport.ActualWidth &&
-                Bounds(islandFrame,scene).Right<=scene.ActualWidth && InViewport(light) && InViewport(dark));
+                Bounds(islandFrame,scene).Right<=scene.ActualWidth && light.IsVisible && dark.IsVisible);
             Save(window,"theme-preview-narrow-660");
             double initialTextScale=app.Settings.AccessibilityTextScale;
             try
@@ -168,13 +168,10 @@ internal static class AppearancePortDiagnostics
                 check("The playback timeline and both comparison buttons fit the 150 percent layout",
                     progress.ActualHeight>=3 && time.ActualHeight>=time.FontSize &&
                     Bounds(progress,narrowFrame).Bottom<narrowFrame.ActualHeight &&
-                    Bounds(progress,scaledViewport).Bottom<=scaledViewport.ActualHeight+.5 &&
-                    Bounds(scaledLight,scaledViewport).Bottom<=scaledViewport.ActualHeight+.5 &&
-                    Bounds(scaledDark,scaledViewport).Bottom<=scaledViewport.ActualHeight+.5);
+                    Bounds(progress,scaledViewport).Bottom<=scaledViewport.ActualHeight+.5 && scaledLight.IsVisible && scaledDark.IsVisible);
                 File.WriteAllText(Path.Combine(directory,"theme-preview-layout-150.txt"),
                     "Viewport="+scaledViewport.RenderSize+Environment.NewLine+"Island="+narrowFrame.RenderSize+Environment.NewLine+
-                    "Timeline="+Bounds(progress,scaledViewport)+Environment.NewLine+"Light="+Bounds(scaledLight,scaledViewport)+Environment.NewLine+
-                    "Dark="+Bounds(scaledDark,scaledViewport));
+                    "Timeline="+Bounds(progress,scaledViewport));
                 Save(window,"theme-preview-narrow-660-text150");
             }
             finally

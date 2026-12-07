@@ -49,6 +49,8 @@ internal static partial class PanelSettingPreviewScene
         if(expandable)height=Math.Clamp(viewport.Height/scale,80,850);
         bool libraryPreview=entry.Section=="Application library"&&entry.Key!="MayDockLibraryEnabled";
         var picture=new Canvas{Width=width,Height=height,ClipToBounds=true,Background=Wall,IsHitTestVisible=libraryPreview};
+        // In the preview card the desktop runs edge to edge; the card is already the frame.
+        seamlessDesktop=expandable;
         if(nativePanel)AutomationProperties.SetAutomationId(picture,stage?"MayStageSettingsSample":"MayDockSettingsSample");
         string detail=entry.Key switch
         {
@@ -66,11 +68,13 @@ internal static partial class PanelSettingPreviewScene
             _ when entry.Category=="MayStage"=>DrawStage(picture,entry.Key,shared,surface,fixedPreviewScale:expandable),
             _=>DrawDock(picture,entry.Key,shared,surface,fixedPreviewScale:expandable&&!dockItems),
         };
+        seamlessDesktop=false;
         if(picture.Children.Count>0&&expandable)
         {
             // The splitter moves the desktop boundary. An explicit layout scale
             // keeps the elements stable even when WPF rounds the new height.
             picture.LayoutTransform=new ScaleTransform(scale,scale);
+            picture.Clip=new RectangleGeometry(new Rect(0,0,picture.Width,picture.Height),12/scale,12/scale);
             picture.HorizontalAlignment=HorizontalAlignment.Center;
             panel.Children.Add(picture);
         }
@@ -89,7 +93,10 @@ internal static partial class PanelSettingPreviewScene
             _=>string.Empty,
         };
         string text=string.Join(" · ",new[]{L("Sample only"),selected,detail}.Where(part=>part.Length>0).Distinct());
-        panel.Children.Add(UI.Text(text,11,Ink));
+        // The card caption already names the setting and its value; a line stays only
+        // for an extra detail from the scene. The full text is kept for screen readers.
+        AutomationProperties.SetHelpText(panel,text);
+        if(!expandable||detail.Length>0)panel.Children.Add(UI.Text(expandable?detail:text,11,Ink));
         return panel;
     }
 
@@ -308,9 +315,12 @@ internal static partial class PanelSettingPreviewScene
     internal static Brush PanelPreviewBackdrop=>Accessibility.HighContrast?Wall:
         new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill};
 
+    [ThreadStatic] private static bool seamlessDesktop;
     private static void PanelDesktop(Canvas canvas,Rect display,bool taskbar=true)
     {
-        var picture=new Border{Width=display.Width,Height=display.Height,CornerRadius=new(13),BorderThickness=new(1),BorderBrush=Edge,
+        bool seamless=seamlessDesktop&&display.Width>=canvas.Width-40;
+        if(seamless)display=new Rect(0,0,canvas.Width,canvas.Height);
+        var picture=new Border{Width=display.Width,Height=display.Height,CornerRadius=new(seamless?0:13),BorderThickness=new(seamless?0:1),BorderBrush=Edge,
             Background=PanelPreviewBackdrop};
         At(canvas,picture,display.Location);
         if(taskbar)
@@ -437,6 +447,17 @@ internal static partial class PanelSettingPreviewScene
         });
         return frame;
     }
+
+    // The draft's own dock without a desktop, for scenes that paint their own wallpaper.
+    internal static FrameworkElement DockOverlay(Settings draft)
+    {
+        var canvas=new Canvas{Width=780,Height=345};
+        if(draft.MayDockEnabled)DrawDock(canvas,"MayDockEdge",draft,draft,drawDesktop:false);
+        return new Viewbox{Child=canvas,Stretch=Stretch.Uniform,IsHitTestVisible=false};
+    }
+
+    // Draws the draft's dock straight onto a desktop-sized canvas (the full-screen studio).
+    internal static void DrawDockOn(Canvas canvas,Settings draft)=>DrawDock(canvas,"MayDockEdge",draft,draft,drawDesktop:false);
 
     private static string DrawDock(Canvas canvas,string key,Settings shared,IMayDockSurfaceSettings s,bool drawDesktop=true,
         bool fixedPreviewScale=false)

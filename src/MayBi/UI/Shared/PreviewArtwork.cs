@@ -20,7 +20,9 @@ internal static class PreviewArtwork
 
     // Previews show the person's own wallpaper when it can be read; the bundled
     // coast photo is the fallback (first open, plain-color desktop, diagnostics).
-    internal static ImageSource Coast=>System.Windows.Application.Current is not App||MayFinderGlass.Measure?coast.Value:WallpaperTint.Image??coast.Value;
+    // Isolated diagnostics use stock art unless a capture asks for the real desktop (--preview-real-wallpaper).
+    internal static readonly bool RealWallpaperInDiagnostics=Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--preview-real-wallpaper");
+    internal static ImageSource Coast=>System.Windows.Application.Current is not App||MayFinderGlass.Measure&&!RealWallpaperInDiagnostics?coast.Value:WallpaperTint.Image??coast.Value;
     internal static ImageSource StartPhoneScreen=>phoneScreen.Value;
 
     internal static ImageSource? DockIcon(string id,bool full=false)=>id switch

@@ -128,7 +128,8 @@ public sealed partial class SettingsWindow
 
     private double ArrangeWorkspaceEditor(Grid workspace, double inset)
     {
-        bool show = UsesContextRail(current) && (current != "WidgetBuilder" || workspaceSelection != null);
+        // The editor slides in only while a tile is open; otherwise the settings use the full width.
+        bool show = UsesContextRail(current) && workspaceSelection != null;
         workspaceEditor!.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         workspaceEditorSplitter!.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         var editorColumn = workspace.ColumnDefinitions[1];
@@ -259,7 +260,7 @@ public sealed partial class SettingsWindow
             workspaceSelection = null;
             ResetWorkspaceEditorHeader();
             RestoreWorkspaceOverview();
-            if (current == "WidgetBuilder") refreshSettingsLayout?.Invoke();
+            refreshSettingsLayout?.Invoke();
         };
         PaintWorkspaceTile(tile, false);
         if (disclosure.IsExpanded) OpenWorkspaceTile(tile);
@@ -281,7 +282,7 @@ public sealed partial class SettingsWindow
         workspaceEditorClose!.Visibility = Visibility.Visible;
         workspaceEditorScroll?.ScrollToTop();
         PaintWorkspaceTile(tile, true);
-        if (current == "WidgetBuilder") refreshSettingsLayout?.Invoke();
+        refreshSettingsLayout?.Invoke();
         if (UsesDesktopPreviewRail(current) && !UsesIllustratedSettings(current) && !restoringAppearanceDisclosures)
         {
             if (sectionDefaultPreview.TryGetValue((string)tile.Frame.Tag,out var show))show();
@@ -360,7 +361,7 @@ public sealed partial class SettingsWindow
             if(scene is SettingEffectPreview.Sample {HasVisualEffect:false})continue;
             appearancePreviewName.Text=desktopOverviewTitle=Localization.Text(FriendlySection(candidate.Section));
             appearancePreviewValue.Text="";
-            appearancePreviewBody.Child=desktopOverviewScene=scene;
+            appearancePreviewBody.Child=desktopOverviewScene=StageForCard(scene);
             return;
         }
         appearancePreviewName.Text = desktopOverviewTitle = categoryHeading.Text;
@@ -368,7 +369,7 @@ public sealed partial class SettingsWindow
         // The wallpaper preview also works in isolation, without a controller or
         // a library selection. Never substitute another category's island theme.
         appearancePreviewBody.Child = desktopOverviewScene = current=="Wallpapers" ? ToolSettingsPreview.WallpaperOverview(Draft) :
-            current=="Weather" ? WeatherSettingsOverview() : UI.Caption(Category(current).Description,12,SettingsTheme.Quiet);
+            current=="Weather" ? StageForCard(WeatherSettingsOverview()) : UI.Caption(Category(current).Description,12,SettingsTheme.Quiet);
     }
 
     private ControlTemplate CreateWorkspaceTileTemplate()
