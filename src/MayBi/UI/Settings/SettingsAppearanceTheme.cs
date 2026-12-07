@@ -28,14 +28,26 @@ public sealed partial class SettingsWindow
     private void AppearancePackControls()
     {
         var s=Draft;var surface=new StackPanel();surface.Children.Add(UI.Caption("Appearance packs change materials, icon shapes, shadows and text emphasis without moving your apps or widgets.",11,UI.Muted));
-        var list=new StackPanel();surface.Children.Add(list);var name=UI.Input("Appearance pack name","","Appearance pack name");name.MaxLength=64;
+        // Presets are shown as thumbnails: a small desktop with the pack's island, dock and accent.
+        var list=new WrapPanel{Margin=new(0,8,0,4)};surface.Children.Add(list);var name=UI.Input("Appearance pack name","","Appearance pack name");name.MaxLength=64;
         void Refresh(){list.Children.Clear();foreach(var (caption,pack) in AppearancePackPolicy.BuiltIn)list.Children.Add(Row(Localization.Text(caption),pack,false));foreach(var pack in s.AppearancePacks.ToArray())list.Children.Add(Row(pack.Name,pack,true));}
         FrameworkElement Row(string caption,AppearancePack pack,bool custom)
         {
-            var row=new DockPanel{Margin=new(0,3,0,3),LastChildFill=true};var apply=UI.CaptionButton("Apply appearance pack",()=>{AppearancePackPolicy.Apply(s,pack);Save();Navigate(current);});apply.Content=Localization.Text("Apply");DockPanel.SetDock(apply,Dock.Right);row.Children.Add(apply);
-            if(custom){var remove=UI.CaptionButton("Remove appearance pack",()=>{s.AppearancePacks.Remove(pack);Save();Refresh();});remove.Content=Icons.Create("trash",14,MayFinderAppearance.Ink);remove.Width=30;remove.Padding=new(4);DockPanel.SetDock(remove,Dock.Right);row.Children.Add(remove);}
-            var swatch=new Border{Width=28,Height=28,CornerRadius=new(7),Margin=new(0,0,8,0),Background=UI.Brush(pack.Style=="Light"?"#DDDDDD":pack.Palette=="Warm"?"#776D5D":"#555555"),BorderBrush=MayFinderAppearance.Line,BorderThickness=new(.7)};DockPanel.SetDock(swatch,Dock.Left);row.Children.Add(swatch);
-            var label=UI.Text(caption,12);label.TextTrimming=TextTrimming.CharacterEllipsis;label.TextWrapping=TextWrapping.NoWrap;label.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(label);return row;
+            var apply=UI.CaptionButton("Apply appearance pack",()=>{AppearancePackPolicy.Apply(s,pack);Save();Navigate(current);});
+            System.Windows.Automation.AutomationProperties.SetName(apply,Localization.Text("Apply appearance pack")+": "+caption);
+            var label=UI.Text(caption,12);label.TextTrimming=TextTrimming.CharacterEllipsis;label.TextWrapping=TextWrapping.NoWrap;label.Margin=new(2,7,2,0);
+            apply.Content=new StackPanel{Width=152,Children={PresetThumbnail(pack,152,92),label}};
+            apply.Padding=new(6,6,6,8);apply.Background=System.Windows.Media.Brushes.Transparent;apply.Tag=new CornerRadius(14);apply.HorizontalContentAlignment=HorizontalAlignment.Left;
+            apply.ToolTip=Localization.Text("Apply");
+            var card=new Grid{Margin=new(0,0,8,8),Children={apply}};
+            if(custom)
+            {
+                var remove=UI.CaptionButton("Remove appearance pack",()=>{s.AppearancePacks.Remove(pack);Save();Refresh();});
+                remove.Content=Icons.Create("trash",13,MayFinderAppearance.Ink);remove.Width=28;remove.Height=28;remove.Padding=new(4);remove.Tag=new CornerRadius(14);
+                remove.HorizontalAlignment=HorizontalAlignment.Right;remove.VerticalAlignment=VerticalAlignment.Top;remove.Margin=new(0,10,10,0);
+                card.Children.Add(remove);
+            }
+            return card;
         }
         Refresh();surface.Children.Add(name);var status=UI.Caption("",11,UI.Muted);surface.Children.Add(UI.CaptionButton("Save current appearance pack",()=>{string title=name.Text.Trim();if(title.Length==0){status.Text=Localization.Text("Enter an appearance pack name.");return;}var same=s.AppearancePacks.FirstOrDefault(p=>p.Name.Equals(title,StringComparison.CurrentCultureIgnoreCase));if(same==null&&s.AppearancePacks.Count>=32){status.Text=Localization.Text("You can save up to 32 appearance packs.");return;}if(same!=null){s.AppearancePacks[s.AppearancePacks.IndexOf(same)]=AppearancePackPolicy.Capture(s,title);}else s.AppearancePacks.Add(AppearancePackPolicy.Capture(s,title));Save();name.Clear();status.Text=Localization.Text("Appearance pack saved.");Refresh();}));surface.Children.Add(status);
         var restore=UI.CaptionButton("Restore previous appearance",()=>{if(AppearancePackPolicy.Restore(s)){Save();Navigate(current);}});restore.IsEnabled=s.PreviousAppearance!=null;surface.Children.Add(restore);

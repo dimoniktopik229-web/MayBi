@@ -81,7 +81,19 @@ public sealed partial class SettingsWindow
             int next=e.Key==Key.Home?0:e.Key==Key.End?buttons.Length-1:Math.Clamp(at+(e.Key==Key.Up?-1:1),0,buttons.Length-1);
             buttons[next].Focus();e.Handled=true;
         };
-        settingsNavigationBar=new Border{Child=viewport,Background=SettingsTheme.Void,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(0,0,1,0)};
+        // Detail level lives at the foot of the sidebar: one switch between the essentials and every setting.
+        var layout=new Grid();layout.RowDefinitions.Add(new());layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        layout.Children.Add(viewport);
+        if(showAllSwitch!=null)
+        {
+            var caption=UI.Caption("Show all settings",12,SettingsTheme.Bone);
+            caption.SetResourceReference(TextBlock.ForegroundProperty,"ControlText");
+            showAllSwitch.Content=caption;showAllSwitch.VerticalAlignment=VerticalAlignment.Center;
+            showAllSwitch.ToolTip=Localization.Text("Off: only the essentials of each page. On: every section and its help text.");
+            var foot=new Border{Child=showAllSwitch,Padding=new(18,10,12,12),BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(0,1,0,0)};
+            Grid.SetRow(foot,1);layout.Children.Add(foot);
+        }
+        settingsNavigationBar=new Border{Child=layout,Background=SettingsTheme.Void,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(0,0,1,0)};
         UI.LocalizedName(settingsNavigationBar,"Settings sidebar");
         return settingsNavigationBar;
     }

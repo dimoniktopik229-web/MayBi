@@ -63,12 +63,35 @@ public sealed partial class SettingsWindow
         button.Content=row;button.Padding=new(10,5,4,5);button.Margin=new(0,14,0,3);button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Tag=new CornerRadius(8);
         System.Windows.Automation.AutomationProperties.SetName(button,Localization.Text(label));
         System.Windows.Automation.AutomationProperties.SetHeadingLevel(button,System.Windows.Automation.AutomationHeadingLevel.Level2);
-        void Paint(){chevron.RenderTransform=new RotateTransform(collapsedGroups.Contains(group)?-90:0);}
-        button.Click+=(_,_)=>{if(!collapsedGroups.Remove(group))collapsedGroups.Add(group);Paint();RefreshNavigationGroups();};
-        Paint();navigationGroups[group]=button;return button;
+        // Groups start folded so the sidebar stays short; the group of the open page unfolds on its own.
+        if(knownGroups.Add(group))collapsedGroups.Add(group);
+        button.Click+=(_,_)=>{if(!collapsedGroups.Remove(group))collapsedGroups.Add(group);PaintNavigationGroups();RefreshNavigationGroups();};
+        navigationGroups[group]=button;navigationChevrons[group]=chevron;PaintNavigationGroups();return button;
+    }
+    private readonly HashSet<string> knownGroups=new();
+    private readonly Dictionary<string,TextBlock> navigationChevrons=new();
+    private string? unfoldedFor;
+    private void PaintNavigationGroups()
+    {
+        foreach(var (group,chevron) in navigationChevrons)
+        {
+            bool folded=collapsedGroups.Contains(group);
+            chevron.RenderTransform=new RotateTransform(folded?-90:0);
+            if(navigationGroups.TryGetValue(group,out var heading))
+                System.Windows.Automation.AutomationProperties.SetItemStatus(heading,Localization.Text(folded?"Collapsed":"Expanded"));
+        }
     }
     private void RefreshNavigationGroups()
     {
+        // Opening a page from a folded group unfolds that group and folds the others, once per page change.
+        if(unfoldedFor!=current&&SettingsCategories.FirstOrDefault(c=>c.Id==current) is {} open&&navigationGroups.ContainsKey(open.Group))
+        {
+            unfoldedFor=current;
+            if(collapsedGroups.Contains(open.Group))
+            {
+                collapsedGroups.UnionWith(navigationGroups.Keys);collapsedGroups.Remove(open.Group);PaintNavigationGroups();
+            }
+        }
         foreach(var category in SettingsCategories)
             if(category.Id!="Home" && navigationGroups.ContainsKey(category.Group) && navigationButtons.TryGetValue(category.Id,out var button))
                 button.Visibility=collapsedGroups.Contains(category.Group)&&category.Id!=current?Visibility.Collapsed:Visibility.Visible;

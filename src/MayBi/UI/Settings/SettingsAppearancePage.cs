@@ -293,6 +293,26 @@ public sealed partial class SettingsWindow
         var actions=new WrapPanel{Margin=new(0,5,0,0),Children={apply,remove}};
         remove.Margin=new(5,0,0,0);
         packPanel.Children.Add(actions);
+        // Every pack as a thumbnail: a click shows it in the preview, a double click applies it.
+        var gallery=new System.Windows.Controls.Primitives.UniformGrid{Columns=2,Margin=new(-3,10,-3,0)};
+        var frames=new List<Border>();
+        void Mark(){for(int i=0;i<frames.Count;i++)frames[i].BorderBrush=i==choice.SelectedIndex?SettingsTheme.NeutralAccent:Brushes.Transparent;}
+        for(int i=0;i<entries.Length;i++)
+        {
+            int index=i;var entry=entries[i];
+            var label=UI.Caption(entry.Caption,11,SettingsTheme.Bone);label.TextTrimming=TextTrimming.CharacterEllipsis;label.TextWrapping=TextWrapping.NoWrap;label.MaxWidth=114;label.Margin=new(2,4,2,0);label.ToolTip=entry.Caption;
+            var frame=new Border{BorderThickness=new(1.5),CornerRadius=new(12),Padding=new(2),Child=PresetThumbnail(entry.Pack,112,64)};
+            var thumb=new Button{Content=new StackPanel{Children={frame,label}},Padding=new(3),Margin=new(0,0,0,4),Background=Brushes.Transparent,
+                BorderThickness=new(0),Tag=new CornerRadius(12),HorizontalContentAlignment=HorizontalAlignment.Left,Cursor=System.Windows.Input.Cursors.Hand};
+            System.Windows.Automation.AutomationProperties.SetName(thumb,entry.Caption);
+            System.Windows.Automation.AutomationProperties.SetAutomationId(thumb,"appearance-pack-thumb:"+index);
+            thumb.ToolTip=Localization.Text("Double-click to apply");
+            thumb.Click+=(_,_)=>choice.SelectedIndex=index;
+            thumb.MouseDoubleClick+=(_,e)=>{choice.SelectedIndex=index;AppearancePackPolicy.Apply(s,entry.Pack);Save();Navigate(current);e.Handled=true;};
+            frames.Add(frame);gallery.Children.Add(thumb);
+        }
+        Mark();packPanel.Children.Add(gallery);
+        choice.SelectionChanged+=(_,_)=>Mark();
         choice.SelectionChanged+=(_,_) =>
         {
             if(Chosen() is not {} selected)return;
