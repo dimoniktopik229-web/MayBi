@@ -9,10 +9,11 @@ internal static class SettingsUxTests
     internal static void Run(Action<string,Action> test)
     {
         void Assert(bool value){if(!value)throw new Exception("Settings UX invariant failed");}
-        test("Every setting row icon is its own picture",()=>
+        test("Every setting row icon is its own valid glyph",()=>
         {
-            var pictures=SettingsRowIcons.All;
-            Assert(pictures.Count>=150 && pictures.Values.Distinct(StringComparer.Ordinal).Count()==pictures.Count);
+            var paths=SettingsRowIcons.All;
+            Assert(paths.Count>=150 && paths.Values.Distinct(StringComparer.Ordinal).Count()==paths.Count);
+            foreach(var path in paths.Values)Assert(!Geometry.Parse(path).Bounds.IsEmpty);
         });
         test("Settings save feedback names changed preferences without exposing personal content",()=>
         {
