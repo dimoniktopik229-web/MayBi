@@ -24,6 +24,9 @@ internal sealed class WindowBorderController : IDisposable
     private readonly App app;
     private readonly WinEventProc windowEvent;
     private readonly Dictionary<nint, uint> changedWindows = [];
+    // Process names are resolved once per PID; Process.GetProcessById enumerates all processes.
+    private readonly Dictionary<uint, bool> allowedProcesses = [];
+    private (bool Enabled, bool Special, bool HighContrast)? lastRefreshState;
     private readonly nint marker = new(Environment.ProcessId);
     private nint foregroundHook, visibilityHook;
     private Window? preview;
@@ -36,7 +39,7 @@ internal sealed class WindowBorderController : IDisposable
     {
         this.app = app;
         windowEvent = OnWindowEvent;
-        app.SettingsChanged += Refresh;
+        app.SettingsChanged += OnSettingsChanged;
         SystemParameters.StaticPropertyChanged += SystemParametersChanged;
         SystemEvents.UserPreferenceChanged += SystemPreferenceChanged;
         Refresh();
@@ -57,9 +60,20 @@ internal sealed class WindowBorderController : IDisposable
         return special ? includeSpecial && regularFrame : regularFrame || includeSpecial && (style & Popup) == 0;
     }
 
+    private void OnSettingsChanged()
+    {
+        // SettingsChanged fires for every applied setting in MayBi. Rescanning every window and
+        // closing the preview is only needed when this feature's own inputs changed.
+        var state = (app.Settings.InvisibleWindowBordersEnabled, app.Settings.InvisibleWindowBordersSpecialWindows, Accessibility.HighContrast);
+        if (lastRefreshState == state) return;
+        Refresh();
+    }
+
     private void Refresh()
     {
         if (disposed) return;
+        lastRefreshState = (app.Settings.InvisibleWindowBordersEnabled, app.Settings.InvisibleWindowBordersSpecialWindows, Accessibility.HighContrast);
+        allowedProcesses.Clear();
         ClosePreview();
         if (!IsActive && scannedStaleMarks && changedWindows.Count == 0) return;
         if (IsActive) StartObserving();
@@ -93,7 +107,9 @@ internal sealed class WindowBorderController : IDisposable
             changedWindows.Remove(window);
             return;
         }
-        Apply(window);
+        // An exception must never escape a native WinEvent callback.
+        try { Apply(window); }
+        catch (Exception ex) { app.Store.Log(ex); }
     }
 
     private void StartObserving()
@@ -138,14 +154,18 @@ internal sealed class WindowBorderController : IDisposable
             DwmGetWindowAttribute(window, NonClientRenderingAttribute, out int rendered, sizeof(int)) != 0 || rendered == 0)
             return false;
         if (changedWindows.TryGetValue(window, out uint previousPid) && previousPid == pid) return true;
+        if (allowedProcesses.TryGetValue(pid, out bool allowed)) return allowed;
+        if (allowedProcesses.Count > 512) allowedProcesses.Clear();
         try
         {
             using var owner = Process.GetProcessById(checked((int)pid));
-            return !string.Equals(owner.ProcessName, "devenv", StringComparison.OrdinalIgnoreCase);
+            allowed = !string.Equals(owner.ProcessName, "devenv", StringComparison.OrdinalIgnoreCase);
         }
-        catch (ArgumentException) { return false; }
-        catch (InvalidOperationException) { return false; }
-        catch (Win32Exception) { return false; }
+        catch (ArgumentException) { allowed = false; }
+        catch (InvalidOperationException) { allowed = false; }
+        catch (Win32Exception) { allowed = false; }
+        allowedProcesses[pid] = allowed;
+        return allowed;
     }
 
     private static bool Restore(nint window, nint owner)
@@ -225,7 +245,7 @@ internal sealed class WindowBorderController : IDisposable
     {
         if (disposed) return;
         disposed = true;
-        app.SettingsChanged -= Refresh;
+        app.SettingsChanged -= OnSettingsChanged;
         SystemParameters.StaticPropertyChanged -= SystemParametersChanged;
         SystemEvents.UserPreferenceChanged -= SystemPreferenceChanged;
         ClosePreview();

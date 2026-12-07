@@ -6,7 +6,7 @@ namespace MayBi;
 public sealed partial class App
 {
     private Task<SteamExplorerLibraryResult?> pendingSteamExplorerUpdate = Task.FromResult<SteamExplorerLibraryResult?>(null);
-    private (bool Enabled, bool Cleanup, SteamExplorerOptions? Options)? lastQueuedSteamExplorer;
+    private (bool Enabled, bool Cleanup, SteamExplorerOptions? Options)? lastQueuedSteamExplorer, lastFailedSteamExplorer;
 
     private void InitializeSteamExplorer()
     {
@@ -20,12 +20,16 @@ public sealed partial class App
         var current = (Settings.SteamExplorerEnabled, Settings.SteamExplorerCleanupOnDisable,
             Settings.SteamExplorerEnabled ? SteamExplorerOptions.FromSettings(Settings) : null);
         if (lastQueuedSteamExplorer == current) return;
+        // A failed state is retried only after the user changes the Steam settings, so an
+        // unrelated settings change does not repeat the same error notification.
+        if (lastFailedSteamExplorer == current) { lastQueuedSteamExplorer = current; return; }
         lastQueuedSteamExplorer = current;
-        try { await RefreshSteamExplorerAsync(); }
+        try { await RefreshSteamExplorerAsync(); lastFailedSteamExplorer = null; }
         catch (Exception)
         {
             if (lastQueuedSteamExplorer != current) return;
             lastQueuedSteamExplorer = null;
+            lastFailedSteamExplorer = current;
             Notify(Localization.Text("Steam games in File Explorer"),
                 Localization.Text("Could not apply the Steam integration. Check the log for details."));
         }

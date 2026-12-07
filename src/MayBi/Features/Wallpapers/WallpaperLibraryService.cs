@@ -151,10 +151,21 @@ internal static partial class WallpaperLibraryService
         var result=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(string candidate in steamRoots.Where(x=>!string.IsNullOrWhiteSpace(x)))
         {
-            string root=System.IO.Path.GetFullPath(candidate);if(!Directory.Exists(root))continue;result.Add(root);
-            string vdf=System.IO.Path.Combine(root,"steamapps","libraryfolders.vdf");
-            if(!File.Exists(vdf)||new FileInfo(vdf).Length>MetadataLimit)continue;
-            try{foreach(Match m in LibraryPath().Matches(File.ReadAllText(vdf))){string path=m.Groups[1].Value.Replace("\\\\","\\");if(Directory.Exists(path))result.Add(System.IO.Path.GetFullPath(path));}}catch(IOException){}
+            // One malformed registry path or unreadable libraryfolders.vdf must not break
+            // wallpaper discovery or the Steam integration for every other library.
+            try
+            {
+                string root=System.IO.Path.GetFullPath(candidate);if(!Directory.Exists(root))continue;result.Add(root);
+                string vdf=System.IO.Path.Combine(root,"steamapps","libraryfolders.vdf");
+                if(!File.Exists(vdf)||new FileInfo(vdf).Length>MetadataLimit)continue;
+                foreach(Match m in LibraryPath().Matches(File.ReadAllText(vdf)))
+                {
+                    string path=m.Groups[1].Value.Replace("\\\\","\\");
+                    try{if(Directory.Exists(path))result.Add(System.IO.Path.GetFullPath(path));}
+                    catch(Exception ex) when(ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException){}
+                }
+            }
+            catch(Exception ex) when(ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException){}
         }
         return result.ToArray();
     }

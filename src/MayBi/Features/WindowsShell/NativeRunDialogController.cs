@@ -92,10 +92,13 @@ internal sealed partial class NativeRunDialogController : IDisposable
         bool wasEnabled = enabled;
         enabled = app.Settings.NativeRunDialogEnabled;
         var appearance = NativeRunDialogAppearance.From(app.Settings);
-        if (savedAppearance != appearance) lastAppearance = null;
+        bool appearanceChanged = savedAppearance != appearance;
+        if (appearanceChanged) lastAppearance = null;
         savedAppearance = appearance;
         if (wasEnabled != enabled) initialScan = enabled;
-        CancelPreview();
+        // SettingsChanged fires for every applied MayBi setting. Keep an open preview unless
+        // this feature's own state changed.
+        if (wasEnabled != enabled || appearanceChanged) CancelPreview();
         if (enabled || dialogHook != 0) Wake();
     }
 
@@ -168,6 +171,14 @@ internal sealed partial class NativeRunDialogController : IDisposable
             SaveAppearance(appearance, candidate == previewWindow ? candidate : 0);
             await SendAsync(candidate, applied ? reloadMessage : applyMessage);
             if (stopped) return;
+            // The first apply initializes D2D and loads resources inside Explorer and can outlive
+            // the send timeout. The message is still processed later, so wait for confirmation
+            // before dropping the hook; otherwise a styled dialog is left without its hook.
+            for (int waited = 0; waited < 3000 && GetProp(candidate, AppliedProperty) == 0 && IsWindow(candidate); waited += 100)
+            {
+                await Task.Delay(100);
+                if (stopped) return;
+            }
             if (GetProp(candidate, AppliedProperty) != 0)
                 lastAppearance = appearance;
             else
@@ -215,9 +226,17 @@ internal sealed partial class NativeRunDialogController : IDisposable
 
     private static bool IsWindowsExplorer(uint pid)
     {
-        using var shell = Process.GetProcessById(checked((int)pid));
-        string expected = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
-        return string.Equals(shell.MainModule?.FileName, expected, StringComparison.OrdinalIgnoreCase);
+        // Explorer may be starting or exiting; MainModule then throws. Treat that as "not the
+        // shell" so the caller remembers the rejection instead of retrying and logging every tick.
+        try
+        {
+            using var shell = Process.GetProcessById(checked((int)pid));
+            string expected = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            return string.Equals(shell.MainModule?.FileName, expected, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (ArgumentException) { return false; }
+        catch (InvalidOperationException) { return false; }
+        catch (Win32Exception) { return false; }
     }
 
     private void OnWindowEvent(nint hook, uint eventType, nint window, int objectId, int childId, uint thread, uint time)
@@ -317,16 +336,20 @@ internal sealed partial class NativeRunDialogController : IDisposable
     {
         nint target = attachedWindow;
         if (IsRunDialog(target) && GetProp(target, AppliedProperty) != 0)
+        {
             await SendAsync(target, resetMessage);
-        if (GetProp(target, AppliedProperty) == 0) ReleaseDialog();
+            for (int waited = 0; waited < 3000 && GetProp(target, AppliedProperty) != 0 && IsWindow(target); waited += 100)
+                await Task.Delay(100);
+        }
+        if (GetProp(target, AppliedProperty) == 0 || !IsWindow(target)) ReleaseDialog();
     }
 
     private static Task SendAsync(nint window, uint message) => Task.Run(() => Send(window, message));
 
-    private static void Send(nint window, uint message)
+    private static void Send(nint window, uint message, uint timeout = 900)
     {
         if (window != 0 && message != 0)
-            SendMessageTimeout(window, message, 0, 0, MessageTimeout, 900, out _);
+            SendMessageTimeout(window, message, 0, 0, MessageTimeout, timeout, out _);
     }
 
     private void ReleaseDialog()
@@ -362,7 +385,7 @@ internal sealed partial class NativeRunDialogController : IDisposable
         app.SettingsChanged -= OnSettingsChanged;
         shellTimer.Stop();
         TryClearPreview();
-        if (IsRunDialog(attachedWindow)) Send(attachedWindow, resetMessage);
+        if (IsRunDialog(attachedWindow)) Send(attachedWindow, resetMessage, 2000);
         ReleaseDialog();
         StopWatching();
         if (module != 0) FreeLibrary(module);

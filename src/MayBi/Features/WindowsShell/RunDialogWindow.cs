@@ -279,8 +279,15 @@ internal sealed class RunDialogWindow : StableWindow
         SetStatus(null);
         RefreshSuggestions();
 
-        string? error = await launch(text);
-        if (error == null) history.Update(text);
+        string? error;
+        // async void: an exception here would leave the window read-only and stuck.
+        try { error = await launch(text); }
+        catch (Exception ex) { error = ex.Message; }
+        if (error == null)
+        {
+            try { history.Update(text); }
+            catch (Exception) { /* history is best effort */ }
+        }
         if (closed) return;
         if (error == null) { Close(); return; }
 

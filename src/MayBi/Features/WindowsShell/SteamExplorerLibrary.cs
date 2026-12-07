@@ -67,7 +67,12 @@ internal static partial class SteamExplorerLibrary
             if (!Directory.Exists(apps))
                 continue;
 
-            foreach (string manifest in Directory.EnumerateFiles(apps, "appmanifest_*.acf"))
+            // A disconnected or locked library is skipped instead of aborting the whole refresh.
+            string[] manifests;
+            try { manifests = Directory.GetFiles(apps, "appmanifest_*.acf"); }
+            catch (IOException) { continue; }
+            catch (UnauthorizedAccessException) { continue; }
+            foreach (string manifest in manifests)
             {
                 cancellation.ThrowIfCancellationRequested();
                 string idText = Path.GetFileNameWithoutExtension(manifest)["appmanifest_".Length..];

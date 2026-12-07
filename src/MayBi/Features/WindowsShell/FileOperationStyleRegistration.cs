@@ -26,8 +26,9 @@ internal static class FileOperationStyleRegistration
         bool Read() => key.GetValue(RegistryValue) switch
         {
             null => false,
-            1 => true,
-            _ => throw new IOException("Unexpected MayFiles operation style registration value.")
+            int value => value == 1,
+            // A foreign or damaged value must not block applying every other setting.
+            _ => false
         };
 
         void Write(bool state)

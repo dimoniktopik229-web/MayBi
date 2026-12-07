@@ -139,6 +139,7 @@ internal sealed partial class MayDockCoordinator
                 return;
             }
         }
+        catch (Exception ex) { if (!disposed) app.Store.Log(ex); }
         finally { if (!disposed) RefreshAfterAction(); }
     }
 }
