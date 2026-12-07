@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
@@ -8,14 +9,16 @@ using Forms=System.Windows.Forms;
 
 namespace MayBi;
 
-// Average color of the primary desktop wallpaper, used by the "Wallpaper" glass
-// palette so MayBi glass picks up the hue of whatever the person has on screen.
+// Average color and a preview-sized copy of the primary desktop wallpaper. The color
+// feeds the "Wallpaper" glass palette; the image makes every Settings preview show
+// the person's real desktop instead of stock artwork.
 // Reading is done off the UI thread; the cached value is returned immediately.
 internal static class WallpaperTint
 {
     // Soft lilac fallback until the first read finishes or when no image is set.
     internal static readonly Color Fallback=Color.FromRgb(132,124,168);
     private static Color current=Fallback;
+    private static ImageSource? image;
     private static string key="";
     private static bool reading,watching;
     private static DateTime checkedAt=DateTime.MinValue;
@@ -31,6 +34,17 @@ internal static class WallpaperTint
         }
     }
     internal static string Hex=>current.ToString();
+    // The desktop picture for previews, or null until it has been read (or when the
+    // desktop is a plain color / unreadable file).
+    internal static ImageSource? Image
+    {
+        get
+        {
+            Watch();
+            if(!reading&&DateTime.UtcNow-checkedAt>TimeSpan.FromSeconds(30))Refresh();
+            return image;
+        }
+    }
 
     private static void Watch()
     {
@@ -47,26 +61,27 @@ internal static class WallpaperTint
         var dispatcher=Application.Current?.Dispatcher;
         Task.Run(()=>
         {
-            Color? color=null;string next="";
+            Color? color=null;string next="";BitmapSource? picture=null;
             try
             {
                 if(screen!=null&&MayDockLibraryWallpaper.Read(screen) is {} source)
                 {
-                    next=source.Path+"|"+source.Background;
+                    // Slideshow and Spotlight rewrite the same file, so its timestamp is part of the key.
+                    string stamp=MayDockLibraryWallpaper.LocalFile(source.Path)?File.GetLastWriteTimeUtc(source.Path).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture):"";
+                    next=source.Path+"|"+stamp+"|"+source.Background;
                     if(next==key)return;
-                    color=MayDockLibraryWallpaper.LoadImage(source.Path,640) is {} image?Average(image.Image):Vivid(source.Background);
+                    picture=MayDockLibraryWallpaper.LoadImage(source.Path,1280)?.Image;
+                    color=picture!=null?Average(picture):Vivid(source.Background);
                 }
             }
-            catch(Exception ex) when(ex is InvalidOperationException or ArgumentException or NotSupportedException){color=null;}
+            catch(Exception ex) when(ex is InvalidOperationException or ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException){color=null;}
             finally
             {
                 dispatcher?.BeginInvoke(()=>
                 {
                     reading=false;
                     if(color is not {} value||next==key)return;
-                    key=next;
-                    if(value==current)return;
-                    current=value;Changed?.Invoke();
+                    key=next;image=picture;current=value;Changed?.Invoke();
                 });
                 if(dispatcher==null)reading=false;
             }

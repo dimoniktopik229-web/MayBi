@@ -5,7 +5,7 @@ public sealed partial class App
     private bool appearanceInitialized,applyingAppearance;
     private void ApplyAppearance()
     {
-        if(!appearanceInitialized){appearanceInitialized=true;ThemeInk.Register();ThemeInk.Changed+=AppearanceChanged;WallpaperTint.Changed+=WallpaperTintChanged;}
+        if(!appearanceInitialized){appearanceInitialized=true;ThemeInk.Register();ThemeInk.Changed+=AppearanceChanged;WallpaperTint.Changed+=WallpaperTintChanged;WallpaperTint.Refresh();}
         applyingAppearance=true;
         try{ThemeInk.Configure(Settings);}finally{applyingAppearance=false;}
         UI.ApplyControlTheme(Settings);
