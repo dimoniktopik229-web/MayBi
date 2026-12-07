@@ -156,7 +156,7 @@ public sealed partial class SettingsWindow
         var shade=new LinearGradientBrush(
             [new GradientStop(Color.FromArgb(0x30,tint.R,tint.G,tint.B),0),new GradientStop(Color.FromArgb(0xC8,0x10,0x0E,0x1C),1)],90);
         shade.Freeze();
-        var photo=new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill,AlignmentY=.5};
+        var photo=new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill,AlignmentY=AlignmentY.Center};
         photo.Freeze();
         var overlay=new Border{CornerRadius=new(20),Background=contrast?SystemColors.WindowBrush:shade,Padding=new(28,24,28,24),Child=copy,MinHeight=210};
         var card=new Border
