@@ -39,7 +39,7 @@ internal static class AssistantSettingsPreview
         string value=Value(key,source);
         var ctx=new Ctx(ink,quiet,accent,palette.Line,key,value);
 
-        var orb=new AssistantOrb{PreviewSettings=s,Character=s.PetCharacter,PreviewMode=true,Width=30,Height=30,ReduceMotion=true};
+        var orb=new AssistantOrb{PreviewSettings=s,Character=s.PetCharacter,PreviewMode=true,Width=42,Height=42,ReduceMotion=true,VerticalAlignment=VerticalAlignment.Center};
         var header=new DockPanel{Margin=new(0,0,0,10)};
         orb.Margin=new(0,0,10,0);header.Children.Add(orb);
         var status=Chip(ctx,SceneTitle(SceneFor(key)),false);DockPanel.SetDock(status,Dock.Right);header.Children.Insert(0,status);

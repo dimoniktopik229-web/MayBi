@@ -21,6 +21,10 @@ internal static class RemainingPreviewDiagnostics
         app.Settings.UiLanguage="ru";
         app.Settings.SettingsShowAll=true;
         app.Settings.ReduceMotion=true;
+        // Optional: render with a given pet (--preview-pet=Spark) and only some pages (--preview-category=AI,Audio).
+        var arguments=Environment.GetCommandLineArgs();
+        if(Array.Find(arguments,a=>a.StartsWith("--preview-pet=",StringComparison.Ordinal)) is {} pet)app.Settings.SelectPetCharacter(pet["--preview-pet=".Length..]);
+        var only=Array.Find(arguments,a=>a.StartsWith("--preview-category=",StringComparison.Ordinal))?["--preview-category=".Length..].Split(',');
         Localization.Configure(app.Settings);
         ToolSettingsPreviewTests.Run((name,test)=>
         {
@@ -38,7 +42,7 @@ internal static class RemainingPreviewDiagnostics
         try
         {
             window.Show();
-            foreach(var category in SettingsWindow.AuditCategories.Where(c=>c.Id is not ("Home" or "Appearance" or "Ambience" or "Motion" or "Layout" or "MayDock" or "MayStage" or "MayFinder" or "StartMenu")))
+            foreach(var category in SettingsWindow.AuditCategories.Where(c=>c.Id is not ("Home" or "Appearance" or "Ambience" or "Motion" or "Layout" or "MayDock" or "MayStage" or "MayFinder" or "StartMenu")&&(only==null||only.Contains(c.Id))))
             {
                 window.OpenCategory(category.Id);
                 await Task.Delay(90);
