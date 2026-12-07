@@ -26,6 +26,14 @@ internal static class SettingsTheme
     internal static Brush LimeInk=>AccentSet().Ink;
     internal static Brush LimeWash=>AccentSet().Wash;
     internal static Brush LimeGlow=>AccentSet().Glow;
+    // Very light accents (the default lime, white) disappear on light surfaces;
+    // there the readable ink takes over as the signal color.
+    internal static Brush AccentOn(bool lightSurface,Brush ink)
+    {
+        if(!lightSurface)return Lime;
+        var c=AccentColor(App.Current?.Settings?.UiAccent);
+        return (.2126*c.R+.7152*c.G+.0722*c.B)/255>.7?ink:Lime;
+    }
     private sealed record AccentBrushes(string Key,Brush Fill,Brush Ink,Brush Wash,Brush Glow);
     private static AccentBrushes? accent;
     internal static Color AccentColor(string? hex)

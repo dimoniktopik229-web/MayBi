@@ -49,6 +49,7 @@ internal static class DesktopContextMenu
         menu.Resources["SelectionText"] = highContrast ? SystemColors.HighlightTextBrush : ink;
         menu.Resources["ContextMenuFill"] = fill;
         menu.Resources["ContextMenuLine"] = line;
+        menu.Resources["MenuAccent"] = highContrast ? SystemColors.HighlightBrush : SettingsTheme.AccentOn(theme.Light, ink);
         AutomationProperties.SetAutomationId(menu, "desktop-context-menu");
         AutomationProperties.SetName(menu, "MayBi · " + Localization.Text("Desktop"));
         KeyboardNavigation.SetDirectionalNavigation(menu, KeyboardNavigationMode.Cycle);
