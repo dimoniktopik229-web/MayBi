@@ -67,7 +67,7 @@ internal sealed partial class LyricsService
             var result=new LyricResult(lines,"Romaji · "+original.Status,converted[^1]);
             if(romanized.Count>=4)romanized.Remove(romanized.Keys.First());romanized[original]=result;Result=result;Changed?.Invoke();
         }
-        catch(Exception ex) when(ex is OperationCanceledException or IOException or JsonException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        catch(Exception)
         {if(!disposed && !operation.IsCancellationRequested && revision==textRevision){Result=original with{Status="Romaji unavailable · showing original lyrics"};Changed?.Invoke();}}
         finally{if(ReferenceEquals(romanizing,operation))romanizing=null;operation.Dispose();}
     }

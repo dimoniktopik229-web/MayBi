@@ -184,8 +184,12 @@ internal sealed class ScreenRecordingService : IDisposable
             // active native manager suppresses its terminal callback while
             // still waiting for the same worker, losing the eventual result.
             // Retain ownership until that callback, then release normally.
-            var result = await Finished;
-            return result;
+            // Bound the wait: a native recorder that never reports completion
+            // must not leave Stop/Pause/Start waiting on this gate forever.
+            var finished = Finished;
+            if (await Task.WhenAny(finished, Task.Delay(TimeSpan.FromMinutes(2))) != finished)
+                return new(outputPath, "The video could not be finalized. Try recording again.");
+            return await finished;
         }
         finally { try { await Release(); } finally { commands.Release(); } }
     }
@@ -204,6 +208,8 @@ internal sealed class ScreenRecordingService : IDisposable
     public void Dispose()
     {
         if(Interlocked.Exchange(ref disposed,1)!=0)return;
+        // Only an active recording needs finalizing; otherwise never block the caller (often the UI thread).
+        if(recorder==null)return;
         try { Task.Run(Stop).Wait(TimeSpan.FromSeconds(35)); }
         catch { /* A failed recorder has no further usable output. */ }
     }

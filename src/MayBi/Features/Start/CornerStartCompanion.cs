@@ -48,6 +48,12 @@ internal sealed partial class CornerStartWindow
     internal void DiagnosticClickPhonePicture()=>phone?.ClickPhonePicture();
     internal bool PhoneVisible=>phone?.IsVisible==true && phone.Selected==CompanionPage.Phone;
     internal string KeyboardStatus=>startKeys?.Active==true?"Win → MayBi · Ctrl+Win → Windows":"Windows key interception is off.";
+    // A Win toggle while Start is auto-hidden must open at the corner, not at the slid-out offset.
+    private void RestoreFromAutoHide()
+    {
+        if(environmentVisible!=false)return;
+        visibilityGeneration++;VisibilityTransition.Cancel(visibilitySlide,System.Windows.Media.TranslateTransform.YProperty);visibilitySlide.Y=0;environmentVisible=true;
+    }
     private void ConfigureStartKeys(VisibilitySnapshot? snapshot=null)
     {
         bool wanted=!disposed && !diagnostic && hwnd!=IntPtr.Zero && app.Settings.StartMenuEnabled && app.Settings.StartMenuWinKey;
@@ -56,7 +62,7 @@ internal sealed partial class CornerStartWindow
         if(startKeys==null)startKeys=new StartKeyHook(Dispatcher,()=>
         {
             if(disposed||StartKeyPolicy.SuspendFor(visibilityCoordinator.Current))return;
-            if(opened)Collapse();else{if(!IsVisible)Show();Open();}
+            if(opened)Collapse();else{RestoreFromAutoHide();if(!IsVisible)Show();Open();}
         },()=>{if(disposed||StartKeyPolicy.SuspendFor(visibilityCoordinator.Current))return;if(!IsVisible)Show();Activate();StartKeyHook.OpenWindowsStart();},initiallySuspended:suspended);
         else startKeys.SetSuspended(suspended);
     }

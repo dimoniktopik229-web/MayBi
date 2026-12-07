@@ -20,7 +20,22 @@ internal sealed class WallpaperEngineClient
     {this.launch=launch??(info=>{using var process=Process.Start(info);});this.running=running??IsRunning;}
     internal bool Available(string executable)=>File.Exists(executable)&&new[]{"wallpaper32.exe","wallpaper64.exe"}.Contains(Path.GetFileName(executable),StringComparer.OrdinalIgnoreCase);
     internal bool IsReady(string executable)=>Available(executable)&&running(executable);
+    private static readonly object runningLock=new();
+    private static string runningExecutable="";
+    private static bool runningResult;
+    private static long runningStamp;
+    // Process enumeration is costly and is asked several times per UI refresh; reuse the answer for a few seconds.
     private static bool IsRunning(string executable)
+    {
+        lock(runningLock)
+        {
+            if(runningStamp!=0&&runningExecutable==executable&&Stopwatch.GetElapsedTime(runningStamp).TotalSeconds<3)return runningResult;
+        }
+        bool result=ScanRunning(executable);
+        lock(runningLock){runningExecutable=executable;runningResult=result;runningStamp=Stopwatch.GetTimestamp();}
+        return result;
+    }
+    private static bool ScanRunning(string executable)
     {
         foreach(string name in new[]{"wallpaper32","wallpaper64"})foreach(var process in Process.GetProcessesByName(name))using(process)
         {

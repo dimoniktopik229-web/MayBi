@@ -60,7 +60,7 @@ internal static class LyricTiming
     internal static bool IsSpotify(string? source)=>source?.Contains("spotify",StringComparison.OrdinalIgnoreCase)==true;
 }
 
-// Explicitly enabled metadata lookup. No cookies, profile files or screen contents
+// Metadata lookup (on by default; the Lyrics setting turns it off). No cookies, profile files or screen contents
 // are read. Manual authenticated sources use Credential Manager; Automatic uses public sources.
 internal sealed partial class LyricsService : IDisposable
 {
@@ -129,7 +129,7 @@ internal sealed partial class LyricsService : IDisposable
             if(cache.Count>=20)cache.Remove(cache.Keys.First());cache[next]=result;Set(result);
         }
         catch(OperationCanceledException){if(!request.IsCancellationRequested && !disposed && key==next)Set(new(Array.Empty<LyricLine>(),"Lyrics request timed out. Tap Retry."));}
-        catch(Exception ex) when(ex is HttpRequestException or IOException or InvalidDataException or JsonException or RegexMatchTimeoutException or System.Xml.XmlException or FormatException)
+        catch(Exception ex) when(ex is not (OutOfMemoryException or StackOverflowException or AccessViolationException or ThreadAbortException))
         {if(!request.IsCancellationRequested && !disposed && key==next)Set(new(Array.Empty<LyricLine>(),"Lyrics unavailable. Tap Retry."));}
         finally{if(ReferenceEquals(pending,request))pending=null;request.Dispose();}
     }

@@ -74,7 +74,7 @@ internal static class DockPersonalization
         string value=input.Text.Trim();if(value.Equals(fallback,StringComparison.Ordinal))ResetName(app,id,settings);
         else{settings.MayDockCustomNames[id]=value;app.ChangeSettings();}
     }
-    internal static void ChooseIcon(Window owner,App app,string id,IMayDockSurfaceSettings? surface=null)
+    internal static async void ChooseIcon(Window owner,App app,string id,IMayDockSurfaceSettings? surface=null)
     {
         if(app.DiagnosticMode||!ValidId(id))return;
         var picker=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text("Choose custom icon"),Filter=Localization.Text("Image files")+"|*.png;*.jpg;*.jpeg;*.ico;*.bmp",CheckFileExists=true};
@@ -82,7 +82,7 @@ internal static class DockPersonalization
         try
         {
             if(!MayDockLibraryIcons.Local(picker.FileName)||!DockPinPolicy.ValidIconPath(picker.FileName))throw new InvalidDataException();
-            var icon=DockFiles.Icon(picker.FileName,256).GetAwaiter().GetResult()??throw new InvalidDataException();
+            var icon=await DockFiles.Icon(picker.FileName,256)??throw new InvalidDataException();
             // Copy a bounded PNG into MayBi's profile, so deleting/moving the
             // chosen original later doesn't unexpectedly change the dock.
             var path=SaveIcon(app.Store.DirectoryPath,icon);
