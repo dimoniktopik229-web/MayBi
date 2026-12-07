@@ -55,7 +55,7 @@ internal static class ToolSettingsPreview
             "OrganizationTools"=>Organization(section,key,draft),
             "SmartWarnings"=>Warnings(key,source,draft),
             "Wallpapers"=>Wallpaper(key,source,draft),
-            "AI"=>Assistant(key,source,draft),
+            "AI"=>AssistantSettingsPreview.Create(key,source,draft),
             _=>null
         };
     }
@@ -792,38 +792,5 @@ internal static class ToolSettingsPreview
         }
         else body.Children.Add(Note("Sample only"));
         return Frame(s,body);
-    }
-
-    private static FrameworkElement Assistant(string key,FrameworkElement source,Settings s)
-    {
-        var orb=new AssistantOrb{PreviewSettings=s,Character=s.PetCharacter,PreviewMode=true,Width=33,Height=33,ReduceMotion=true,VerticalAlignment=VerticalAlignment.Top};
-        orb.Margin=new(0,0,10,0);
-        var body=Group(Caption("AI companion",14));
-        string message=key switch
-        {
-            "API base URL" or "API key" or "Chat provider" or "Saved AI providers" or "Provider name" or "Chat model"
-                =>"Chat uses the selected provider and model after the connection is saved.",
-            "Image input"=>source is ToggleButton {IsChecked:true}?"The model can receive an example image.":"Only text is sent to the model.",
-            "Image replies"=>source is ToggleButton {IsChecked:true}?"Compatible models can return an image.":"Image generation is off.",
-            "Assistant instructions"=>"The instructions are included with the next chat request.",
-            "Chat API protocol"=>"Chat uses the selected protocol for provider requests.",
-            "Wake phrase" or "Wake recognition language" or "Wake word activation confidence" or "Enable wake word on this PC"
-                =>"A matching phrase above the confidence threshold can open voice.",
-            "Voice processing location" or "Local ASR URL" or "Local ASR model" or "Select a listening model"
-                =>"Listening models convert speech to text.",
-            "Local TTS model" or "Local TTS voice" or "Select a speaking model" or "Speaker ID" or "Local TTS URL"
-                =>"The speaking model reads the assistant reply.",
-            "Realtime WebSocket URL" or "Realtime model" or "Voice name" or "Voice protocol"
-                =>"Live voice uses its own provider connection.",
-            _=>"Mic and screen start only when you choose."
-        };
-        body.Children.Add(Note(message));
-        if(key=="Wake word activation confidence"&&source is Slider threshold)
-            body.Children.Add(Detail(Math.Round(threshold.Value*100)+"%"));
-        if(Is(key,"Chat API protocol","Voice protocol","Voice processing location","Wake recognition language")&&source is ComboBox choice)
-            body.Children.Add(Detail(SettingEffectPreview.SelectedValue(choice)));
-        if(key=="Chat provider"&&source is ComboBox {SelectedItem:AssistantProvider provider})
-            body.Children.Add(Detail(provider.Name));
-        return Frame(s,new DockPanel{Children={orb,body}});
     }
 }
