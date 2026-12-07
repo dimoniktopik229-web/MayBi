@@ -63,20 +63,12 @@ public sealed partial class SettingsWindow : StableWindow
         var settingsMark=CreateHomeBrandMark(32,32);
         settingsMark.Margin=new(0,0,9,0);
         brand.Children.Add(settingsMark);
-        var branding=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        var brandName=UI.Text("MayBi",17,SettingsTheme.Bone);
-        brandName.FontWeight=FontWeights.Bold;
-        branding.Children.Add(brandName);
-        branding.Children.Add(UI.Caption("Settings",10,SettingsTheme.Quiet));
-        brand.Children.Add(branding);top.Children.Add(brand);
-        var searchColumn=new Grid{Margin=new(18,0,0,0)};
-        var searchHost=new Border{MaxWidth=328,VerticalAlignment=VerticalAlignment.Center};
-        searchColumn.Children.Add(searchHost);Grid.SetColumn(searchColumn,1);top.Children.Add(searchColumn);root.Children.Add(top);
-        var navigation=BuildSettingsNavigation();Grid.SetRow(navigation,1);root.Children.Add(navigation);
-        InitializeSettingsDetailSwitch();
-        var main=new Grid();
-        main.RowDefinitions.Add(new());main.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        Grid.SetRow(main,2);root.Children.Add(main);
+        brand.Children.Add(UI.Text("MayBi",17));top.Children.Add(brand);
+        var searchHost=new Border{Margin=new(20,0,0,0),MaxWidth=420,HorizontalAlignment=HorizontalAlignment.Stretch};Grid.SetColumn(searchHost,1);top.Children.Add(searchHost);top.ColumnDefinitions.Add(new(){Width=GridLength.Auto});top.Children.Add(ChangesPill());root.Children.Add(top);
+        var navigation=new StackPanel();BuildNavigation(navigation);
+        var bodyLayout=new Grid();bodyLayout.ColumnDefinitions.Add(new(){Width=new GridLength(226)});bodyLayout.ColumnDefinitions.Add(new());Grid.SetRow(bodyLayout,1);root.Children.Add(bodyLayout);
+        bodyLayout.Children.Add(SidebarNavigation(navigation));
+        var main=new Grid{Resources=SettingsTheme.ChromeResources()};Grid.SetColumn(main,1);bodyLayout.Children.Add(main);main.RowDefinitions.Add(new());main.RowDefinitions.Add(new(){Height=GridLength.Auto});
         var workspace=new Grid();Grid.SetRow(workspace,0);main.Children.Add(workspace);
         workspace.RowDefinitions.Add(new(){Height=GridLength.Auto});workspace.RowDefinitions.Add(new(){Height=new GridLength(0)});workspace.RowDefinitions.Add(new());
         workspace.ColumnDefinitions.Add(new());
@@ -247,6 +239,7 @@ public sealed partial class SettingsWindow : StableWindow
     {
         applyDraft.IsEnabled=draftPending;
         discardDraft.IsEnabled=draftPending;
+        UpdateChangesPill();
     }
     private void SetSaveFeedback(string text,bool error=false)
     {
