@@ -22,6 +22,15 @@ internal sealed class SettingsDraft
 
     internal Settings Working { get; }
     internal bool IsDirty => !JsonNode.DeepEquals(baseline, Snapshot(Working));
+    internal int ChangeCount
+    {
+        get
+        {
+            var edited = Snapshot(Working);
+            return edited.Count(item => !baseline.ContainsKey(item.Key) || !JsonNode.DeepEquals(baseline[item.Key], item.Value))
+                + baseline.Count(item => !edited.ContainsKey(item.Key));
+        }
+    }
     internal bool BackupOnApply { get; private set; }
 
     internal void Stage(Settings candidate, bool needsBackup = false)
