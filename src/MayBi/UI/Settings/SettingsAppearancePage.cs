@@ -268,9 +268,9 @@ public sealed partial class SettingsWindow
             HorizontalContentAlignment=HorizontalAlignment.Stretch};
         AppearanceSavedPack? Chosen()=>choice.SelectedIndex>=0?entries[choice.SelectedIndex]:null;
         UI.LocalizedName(choice,"Appearance pack");
-        string[] names=["clear","warm","matte","light","dark"];
+        string[] names=["wallpaper","white","black","graphite","clear","warm","matte","light","dark"];
         AppearanceOptions.Decorate(choice,"pack",s,
-            entries.Select((entry,index)=>entry.Custom?entry.Pack.Id:names[index]).ToArray(),
+            entries.Select((entry,index)=>entry.Custom||index>=names.Length?entry.Pack.Id:names[index]).ToArray(),
             item=>entries.First(entry=>ReferenceEquals(entry.Pack,item)).Caption);
         var apply=GeneralAction("Apply appearance pack","Select",()=>
         {
