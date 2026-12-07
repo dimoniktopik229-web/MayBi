@@ -65,8 +65,8 @@ public sealed partial class SettingsWindow : StableWindow
         brand.Children.Add(settingsMark);
         brand.Children.Add(UI.Text("MayBi",17));top.Children.Add(brand);
         var searchHost=new Border{Margin=new(20,0,0,0),MaxWidth=420,HorizontalAlignment=HorizontalAlignment.Stretch};Grid.SetColumn(searchHost,1);top.Children.Add(searchHost);top.ColumnDefinitions.Add(new(){Width=GridLength.Auto});top.Children.Add(ChangesPill());root.Children.Add(top);
-        var navigation=new StackPanel();BuildNavigation(navigation);
-        var bodyLayout=new Grid();bodyLayout.ColumnDefinitions.Add(new(){Width=new GridLength(226)});bodyLayout.ColumnDefinitions.Add(new());Grid.SetRow(bodyLayout,1);root.Children.Add(bodyLayout);
+        var navigation=new StackPanel();BuildNavigation(navigation);InitializeSettingsDetailSwitch();
+        var bodyLayout=new Grid();bodyLayout.ColumnDefinitions.Add(new(){Width=new GridLength(226)});bodyLayout.ColumnDefinitions.Add(new());Grid.SetRow(bodyLayout,2);root.Children.Add(bodyLayout);
         bodyLayout.Children.Add(SidebarNavigation(navigation));
         var main=new Grid{Resources=SettingsTheme.ChromeResources()};Grid.SetColumn(main,1);bodyLayout.Children.Add(main);main.RowDefinitions.Add(new());main.RowDefinitions.Add(new(){Height=GridLength.Auto});
         var workspace=new Grid();Grid.SetRow(workspace,0);main.Children.Add(workspace);
@@ -159,8 +159,6 @@ public sealed partial class SettingsWindow : StableWindow
         {
             double inset=NavigationInset(root.ActualWidth);
             top.Margin=new(inset,4,148,4);
-            searchHost.Width=Math.Min(searchHost.MaxWidth,searchColumn.ActualWidth);
-            searchHost.HorizontalAlignment=HorizontalAlignment.Right;
             bool narrow=workspace.ActualWidth<650,shortScreen=ActualHeight<600;
             bool noPreview=UsesContextRail(current)||current!="Audio";
             rail.Visibility=noPreview?Visibility.Collapsed:Visibility.Visible;
@@ -188,7 +186,7 @@ public sealed partial class SettingsWindow : StableWindow
         }
         refreshSettingsLayout=Responsive;
         UI.LocalizedName(previewExpander,"Settings live preview");UI.LocalizedName(scroll,"Settings form viewport");UI.LocalizedName(rail,"Settings preview rail");
-        SizeChanged+=(_,_)=>Responsive();workspace.SizeChanged+=(_,_)=>Responsive();searchColumn.SizeChanged+=(_,_)=>Responsive();Loaded+=(_,_)=>Responsive();
+        SizeChanged+=(_,_)=>Responsive();workspace.SizeChanged+=(_,_)=>Responsive();Loaded+=(_,_)=>Responsive();
         page.HorizontalAlignment=HorizontalAlignment.Left;
         Grid.SetRow(footer,1);main.Children.Add(footer);Content=SettingsFrame(root);InitializePreviewMotion(previewColumn);InitializeAmbientPreview();
         app.SettingsChanged+=SettingsApplied;app.Updated+=UpdateFrameStatus;

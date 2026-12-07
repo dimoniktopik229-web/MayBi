@@ -53,6 +53,42 @@ public sealed partial class SettingsWindow
         return settingsNavigationBar;
     }
 
+    // Sidebar layout: the Codex bar still owns the shared navigation state (search overlay, materials),
+    // but its category buttons are listed vertically and the "All sections" toggle is not shown.
+    private void BuildNavigation(StackPanel navigation)
+    {
+        BuildSettingsNavigation();
+        settingsNavigation.Children.Clear();
+        catalogueButton.Visibility=Visibility.Collapsed;
+        navigation.Children.Add(navigationButtons["Home"]);
+        foreach(var (group,label) in catalogueColumns.SelectMany(c=>c))
+        {
+            var header=UI.Text(Localization.Text(label).ToUpperInvariant(),10,SettingsTheme.Quiet);
+            header.Margin=new(8,16,4,5);header.FontWeight=FontWeights.Bold;
+            AutomationProperties.SetHeadingLevel(header,AutomationHeadingLevel.Level2);
+            navigation.Children.Add(header);
+            foreach(var category in SettingsCategories.Where(c=>c.Id!="Home"&&c.Group==group))
+                navigation.Children.Add(CreateCategoryButton(category));
+        }
+    }
+
+    private FrameworkElement SidebarNavigation(StackPanel navigation)
+    {
+        navigation.Margin=new(10,10,8,12);
+        var viewport=new ScrollViewer{Content=navigation,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,CanContentScroll=false};
+        UI.LocalizedName(viewport,"Settings navigation");
+        navigation.PreviewKeyDown+=(_,e)=>
+        {
+            if(e.Key is not (Key.Up or Key.Down or Key.Home or Key.End))return;
+            var buttons=navigation.Children.OfType<Button>().Where(b=>b.Visibility==Visibility.Visible).ToArray();int at=Array.FindIndex(buttons,b=>b.IsKeyboardFocusWithin);if(at<0)return;
+            int next=e.Key==Key.Home?0:e.Key==Key.End?buttons.Length-1:Math.Clamp(at+(e.Key==Key.Up?-1:1),0,buttons.Length-1);
+            buttons[next].Focus();e.Handled=true;
+        };
+        settingsNavigationBar=new Border{Child=viewport,Background=SettingsTheme.Void,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(0,0,1,0)};
+        UI.LocalizedName(settingsNavigationBar,"Settings sidebar");
+        return settingsNavigationBar;
+    }
+
     private void InitializeSettingsCatalogue(Grid host)
     {
         var columns=new Grid();
@@ -75,7 +111,7 @@ public sealed partial class SettingsWindow
                     BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(0,1,0,0),
                     Margin=new(0,column.Children.Count==0?0:8,0,0),Child=header
                 });
-                foreach(var category in SettingsCategories.Where(c=>c.Id!="Home"&&c.Group==group))
+                foreach(var category in SettingsCategories.Where(c=>c.Id!="Home"&&c.Group==group&&!navigationButtons.ContainsKey(c.Id)))
                     column.Children.Add(CreateCategoryButton(category));
             }
         }
@@ -120,7 +156,6 @@ public sealed partial class SettingsWindow
     private void ArrangeSettingsNavigation(Grid host)
     {
         double inset=NavigationInset(host.ActualWidth);
-        settingsNavigationBar.Padding=new(inset,3,inset,3);
         settingsNavigationOverlay.Margin=new(inset,5,inset,6);
         settingsNavigationOverlay.Width=Math.Min(720,Math.Max(0,host.ActualWidth-2*inset));
         settingsNavigationOverlay.MaxHeight=Math.Max(0,host.ActualHeight-12);
