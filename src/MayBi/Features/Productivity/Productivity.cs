@@ -382,6 +382,7 @@ public sealed partial class ProductivityService : IDisposable
                     catch(Exception ex) { try{ui.BeginInvoke(new Action(()=>ReportError(ex)));}catch(InvalidOperationException){} }
                 });
                 return IntPtr.Zero;
+            }
             // Delayed-rendering clipboard owners can change while data is fetched.
             // Reject that notification instead of recording a new owner's protected data.
             if(sequence!=GetClipboardSequenceNumber() || _excludedFormats.Any(f=>f!=0 && IsClipboardFormatAvailable(f)))return IntPtr.Zero;
