@@ -23,6 +23,9 @@ internal static partial class PanelSettingPreviewScene
     private static Brush Accent=>Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.NeutralAccent;
     private static Brush WindowFill=>Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.FloatingSurface;
 
+    // Marks a scene that already is a whole desktop: the card shows it edge to edge under the floating caption.
+    internal const string CardBleed="card-bleed";
+
     internal static FrameworkElement Create(PanelSettingPreview entry,Settings shared,IMayDockSurfaceSettings surface,object? value,Control source,
         Size viewport=default)
     {
@@ -77,6 +80,7 @@ internal static partial class PanelSettingPreviewScene
             picture.Clip=new RectangleGeometry(new Rect(0,0,picture.Width,picture.Height),12/scale,12/scale);
             picture.HorizontalAlignment=HorizontalAlignment.Center;
             panel.Children.Add(picture);
+            panel.Tag=CardBleed;
         }
         else if(picture.Children.Count>0)
         {

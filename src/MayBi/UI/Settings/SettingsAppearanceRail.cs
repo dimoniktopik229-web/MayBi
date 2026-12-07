@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -98,14 +98,25 @@ public sealed partial class SettingsWindow
         studio.VerticalAlignment=VerticalAlignment.Center;studio.Margin=new(8,0,0,0);
         AutomationProperties.SetAutomationId(studio,"preview-full-screen");
         DockPanel.SetDock(studio,Dock.Right);
-        var header=new DockPanel{Margin=new(12,10,12,4),MinHeight=30,LastChildFill=false,Children={appearancePreviewCollapse,studio,caption}};
+        // The scene is the card: the caption and the two pills float over its top corners.
+        var header=new DockPanel{Margin=new(10,10,10,0),MinHeight=30,LastChildFill=false,VerticalAlignment=VerticalAlignment.Top,Children={appearancePreviewCollapse,studio,caption}};
         ThemeInk.SetTone(header,Tone.Fixed);
+        Grid.SetRow(header,1);Panel.SetZIndex(header,10);
         appearanceRailLayout.Children.Add(header);
         appearancePreviewNote.Foreground=SettingsTheme.Quiet;
         appearancePreviewNote.Margin=new(0,8,0,0);
-        var stack=new StackPanel {Margin=new(8,6,8,6),Children={appearancePreviewBody,appearancePreviewNote}};
+        var stack=new StackPanel {Children={appearancePreviewBody,appearancePreviewNote}};
+        // Scenes that are a whole desktop run under the floating caption; other previews start below it.
+        appearancePreviewBody.LayoutUpdated+=(_,_)=>
+        {
+            bool bleed=appearancePreviewBody.Child is StagedScene or GeometrySettingsPreview or CustomWidgetBuilderPreview
+                ||appearancePreviewBody.Child is Border {Child:StudioDesktop}||appearancePreviewBody.Child is FrameworkElement {Tag:PanelSettingPreviewScene.CardBleed};
+            var padding=bleed?new Thickness(0):new Thickness(0,46*Accessibility.TextScale,0,0);
+            if(appearancePreviewBody.Padding!=padding)appearancePreviewBody.Padding=padding;
+        };
         appearanceRailScroll=UI.Scroll(stack);
-        appearanceRailScroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
+        // The scene is the card: no scrollbar line along its edge; taller previews still scroll with the wheel.
+        appearanceRailScroll.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;
         appearanceRailScroll.SizeChanged+=(_,_)=>{FitAppearanceThemePreview();RefreshSelectedSetting();RequestDesktopOverviewRefresh();};
         appearancePreviewNote.SizeChanged+=(_,e)=>{if(e.HeightChanged)FitAppearanceThemePreview();};
         UI.LocalizedName(appearanceRailScroll,"Preview content viewport");
@@ -121,8 +132,9 @@ public sealed partial class SettingsWindow
         Grid.SetRow(appearanceRailScroll,1);
         appearanceRailLayout.Children.Add(appearanceRailScroll);
         InitializePreviewPicking(appearanceRailLayout);
+        appearanceRailLayout.SizeChanged+=(_,_)=>appearanceRailLayout.Clip=new RectangleGeometry(new Rect(appearanceRailLayout.RenderSize),17,17);
         appearanceRail=new GeneralPreviewSurface{Child=appearanceRailLayout,CornerRadius=new(18),BorderThickness=new(1),
-            BorderBrush=SettingsTheme.Line,Background=SettingsTheme.Card,Visibility=Visibility.Collapsed,
+            BorderBrush=PreviewCardRim,Background=PreviewCardWallpaper,Visibility=Visibility.Collapsed,
             Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=28,ShadowDepth=6,Direction=270,Opacity=.32,Color=Colors.Black}};
         UI.LocalizedName(appearanceRail,"Selected setting preview");
         AutomationProperties.SetAutomationId(appearanceRail,"appearance-live-preview");
@@ -133,6 +145,11 @@ public sealed partial class SettingsWindow
         workspace.Children.Add(appearanceRail);
         Closed+=(_,_)=>{ClearAppearancePreview();ClearAmbiencePreview();ClearGeometryPreview();};
     }
+
+    // No dark frame around the preview: the card itself is the person's wallpaper with a thin light rim.
+    private static Brush PreviewCardWallpaper=>Accessibility.HighContrast?SystemColors.WindowBrush:
+        new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill,Opacity=.92};
+    private static Brush PreviewCardRim=>Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#40FFFFFF");
 
     private (double Min,double Max) PreviewHeightLimits(Grid workspace)
     {
@@ -153,7 +170,7 @@ public sealed partial class SettingsWindow
         if(showing&&appearancePreviewCollapsed&&topHeight>0)topHeight=Math.Round(52*Accessibility.TextScale);
         var reservedHeight=new GridLength(topHeight);
         double scale=Accessibility.TextScale;
-        geometryViewportLimit=Math.Clamp(topHeight-118*scale,60,400);
+        geometryViewportLimit=Math.Clamp(topHeight-8,60,520);
         appearanceSceneHeightLimit=Math.Max(72,topHeight-137*scale);
         appearanceIsland?.SetSceneHeightLimit(appearanceSceneHeightLimit);
         ambienceGeometryViewportLimit=topHeight-130*scale;
@@ -169,8 +186,8 @@ public sealed partial class SettingsWindow
         AutomationProperties.SetAutomationId(appearancePreviewName,prefix+"preview-title");
         AutomationProperties.SetAutomationId(appearancePreviewValue,prefix+"preview-value");
         AutomationProperties.SetAutomationId(appearancePreviewBody,prefix+"preview-scene");
-        appearanceRail.Background=WorkspacePaper();
-        appearanceRail.BorderBrush=WorkspaceRim();
+        appearanceRail.Background=PreviewCardWallpaper;
+        appearanceRail.BorderBrush=PreviewCardRim;
         appearanceRailTitle.Foreground=SettingsTheme.Bone;
         ThemeInk.SetTone(appearanceRailEye,MayFinderAppearance.Light?Tone.Light:Tone.Dark);
         appearancePreviewName.Foreground=SettingsTheme.Bone;

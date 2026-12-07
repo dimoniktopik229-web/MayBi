@@ -11,12 +11,12 @@ public sealed partial class SettingsWindow
 {
     private static bool UsesCardDesktop(string category)=>category is "MayStage" or "MayFinder" or "StartMenu";
 
+    private double CardDesktopHeight=>appearanceRailScroll is {ActualHeight:>80} scroll?scroll.ActualHeight-2:CardSceneHeight;
+
     private FrameworkElement CardDesktop(string category)
     {
-        double width=Math.Max(appearanceRailScroll?.ActualWidth??0,appearanceRail?.ActualWidth??0)-24;
-        if(width<300)width=Math.Max(600,ActualWidth-300);
-        double height=appearanceRailScroll is {ActualHeight:>80} scroll?scroll.ActualHeight-33:CardSceneHeight;
-        var desk=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(width,height)){Height=height};
+        double height=CardDesktopHeight;
+        var desk=CardDesktopScene(height);desk.Height=height;
         var surface=category=="MayStage"?panelPreviewSettings??Draft:Draft;
         desk.Decorate=(layer,s)=>
         {
@@ -28,7 +28,22 @@ public sealed partial class SettingsWindow
             }
         };
         desk.Paint(Draft);
-        var frame=new Border{Child=desk,CornerRadius=new(12),ClipToBounds=true,Height=height};
+        return Framed(desk);
+    }
+
+    private StudioDesktop CardDesktopScene(double height)
+    {
+        double width=Math.Max(appearanceRailScroll?.ActualWidth??0,appearanceRail?.ActualWidth??0)-2;
+        if(width<300)width=Math.Max(600,ActualWidth-300);
+        return new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(width,height));
+    }
+
+    // Exactly as tall as the card's viewport, so the scene never scrolls inside the card.
+    private Border Framed(StudioDesktop desk)
+    {
+        desk.ClearValue(HeightProperty);
+        var frame=new Border{Child=desk,ClipToBounds=true};
+        if(appearanceRailScroll!=null)frame.SetBinding(HeightProperty,new System.Windows.Data.Binding(nameof(ActualHeight)){Source=appearanceRailScroll});
         frame.SizeChanged+=(_,_)=>frame.Clip=new RectangleGeometry(new Rect(frame.RenderSize),12,12);
         return frame;
     }

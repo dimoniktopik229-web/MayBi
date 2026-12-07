@@ -47,7 +47,18 @@ public sealed partial class SettingsWindow
         var selected=settings.CustomIslandWidgets.FirstOrDefault(item=>item.Id==builderSelection)
             ??settings.CustomIslandWidgets.FirstOrDefault();
         CustomWidgetDefinition? incomplete=null;
-        var preview=new CustomWidgetBuilderPreview(settings);
+        var preview=new CustomWidgetBuilderPreview(settings,()=>
+        {
+            var desk=CardDesktopScene(CardDesktopHeight);
+            desk.Paint(settings);
+            return desk;
+        },()=>appearanceRailScroll?.ActualHeight??0);
+        if(appearanceRailScroll is {} railScroll)
+        {
+            SizeChangedEventHandler refit=(_,e)=>{if(e.HeightChanged)preview.Refit();};
+            railScroll.SizeChanged+=refit;
+            preview.Unloaded+=(_,_)=>railScroll.SizeChanged-=refit;
+        }
         var previewExample=CreateDesktopStarter("system");
         var library=new StackPanel{Margin=new(12,0,12,10)};
         var editor=new StackPanel{Margin=new(12,0,12,10)};
