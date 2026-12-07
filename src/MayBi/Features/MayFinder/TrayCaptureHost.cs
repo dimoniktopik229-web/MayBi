@@ -59,6 +59,8 @@ internal sealed record TrayContextAttempt(string Identity,string Stage,uint Owne
 }
 internal static class TrayContextForeground
 {
+    internal const string Queued="CallbackQueued",QueuedWithoutForeground="CallbackQueuedWithoutForeground";
+    internal static bool IsQueued(string stage)=>stage is Queued or QueuedWithoutForeground;
     // Only a user-requested context dispatch may delegate foreground authority.
     // The pipe's exact server PID must have passed the installation/user checks.
     internal static bool GrantBroker(byte operation,uint pid,bool peerValidated,Func<uint,bool> grant)
@@ -68,14 +70,19 @@ internal static class TrayContextForeground
         var messages=TrayContextProtocol.Messages(target.Version,target.Uid,x,y);
         if(target.Owner==IntPtr.Zero||target.Process.Pid is 0 or uint.MaxValue||target.Callback<0x400||target.Callback>0xffff||messages.Length==0||x<short.MinValue||x>short.MaxValue||y<short.MinValue||y>short.MaxValue)return "InvalidDispatchTarget";
         if(current!=null&&!current())return "DispatchExpiredOrRegistrationChanged";
-        if(!grant(target.Process.Pid))return "OwnerForegroundDenied";
+        // Foreground permission is best effort. Windows drops a forwarded grant
+        // as soon as the user moves the mouse, and the broker is a second hop
+        // away from the click. Refusing to post here made every right-click on
+        // an icon captured after MayBi started fail with "menu unavailable";
+        // the app can still show its menu, it only may not get focus.
+        bool granted=grant(target.Process.Pid);
         foreach(var message in messages)
         {
             if(current!=null&&!current())return "DispatchExpiredOrRegistrationChanged";
             if(!post(target.Owner,target.Callback,message.W,message.L))return "CallbackPostFailed";
         }
         // Queued is deliberately distinct from proof that the app showed a menu.
-        return "CallbackQueued";
+        return granted?Queued:QueuedWithoutForeground;
     }
 }
 internal static class TrayContextWait
@@ -95,7 +102,11 @@ internal static class TrayContextProtocol
         if(version==0)return new[]{(legacyUid,new IntPtr(0x204)),(legacyUid,new IntPtr(0x205))};
         if(version==3)return new[]{(legacyUid,new IntPtr(0x204)),(legacyUid,new IntPtr(0x205)),(legacyUid,new IntPtr(0x7b))};
         if(version!=4 || uid>ushort.MaxValue)return Array.Empty<(IntPtr,IntPtr)>();
-        return new[]{(new IntPtr(unchecked((ushort)x|((ushort)y<<16))),new IntPtr(unchecked((int)((uid<<16)|0x7b))))};
+        // Like Explorer, version 4 still delivers the mouse messages before
+        // WM_CONTEXTMENU: some apps (Phone Link) open their menu on RBUTTONUP.
+        var anchor=new IntPtr(unchecked((ushort)x|((ushort)y<<16)));
+        IntPtr Packed(uint message)=>new IntPtr(unchecked((int)((uid<<16)|message)));
+        return new[]{(anchor,Packed(0x204)),(anchor,Packed(0x205)),(anchor,Packed(0x7b))};
     }
 }
 
@@ -103,7 +114,15 @@ internal static class TrayContextProtocol
 // packets. A rejected ADD never supplies a callback or resets a known version.
 internal sealed class TrayCaptureCache
 {
-    private sealed record Entry(TrayCapturePacket Packet,TrayOwnerStamp Process,long Generation,long Epoch,bool HasCallback,bool HasVersion,uint Version,bool AwaitingOwnerVerification=false);
+    private sealed record Entry(TrayCapturePacket Packet,TrayOwnerStamp Process,long Generation,long Epoch,bool HasCallback,bool HasVersion,uint Version,bool AwaitingOwnerVerification=false,bool InferredVersion=false)
+    {
+        // An icon that existed before the observer attached reveals its callback
+        // only through a refused re-ADD; its negotiated version stays unknown
+        // unless a SETVERSION follows. Version 3 delivers both the legacy
+        // RBUTTONUP and WM_CONTEXTMENU, which covers apps of either kind.
+        internal uint EffectiveVersion=>HasVersion?Version:3;
+        internal bool Ready=>!AwaitingOwnerVerification&&HasCallback&&(HasVersion||InferredVersion)&&(EffectiveVersion<4||Packet.Uid<=ushort.MaxValue);
+    }
     private readonly object gate=new();
     private readonly Dictionary<string,Entry> entries=new(StringComparer.OrdinalIgnoreCase);
     private readonly int capacity;
@@ -176,12 +195,35 @@ internal sealed class TrayCaptureCache
             }
             else if(packet.Operation==4 && packet.Version is 0 or 3 or 4)
                 next=previous==null?new(packet,process,++generation,epoch,false,true,packet.Version.Value):previous with{HasVersion=true,Version=packet.Version.Value};
-            else if(packet.Operation==4 && previous!=null)next=previous with{HasVersion=false};
+            else if(packet.Operation==4 && previous!=null)next=previous with{HasVersion=false,InferredVersion=false};
             if(next==null)return;
             // Exhausting admission capacity must not erase every long-lived
             // registration. Existing identities can still modify or delete.
             if(!entries.ContainsKey(key)&&entries.Count>=capacity){rejectedAdmissions++;return;}
             entries[key]=next with{AwaitingOwnerVerification=false};
+        }
+    }
+    // Explorer refuses NIM_ADD for an icon it already holds. Apps re-add their
+    // icons on TaskbarCreated, so a refused ADD from the verified owner of a
+    // still-registered icon is the only way to learn the callback of an icon
+    // registered before MayBi started. The caller verifies the registration.
+    internal bool ObserveExisting(TrayCapturePacket packet,TrayOwnerStamp process,long epoch)
+    {
+        if(packet.Operation!=0||process.Pid==0||process.Created==0)return false;
+        if((packet.Flags&1)==0||packet.Callback<0x400||packet.Callback>0xffff)return false;
+        lock(gate)
+        {
+            string key=packet.Identity.Key;
+            entries.TryGetValue(key,out var previous);
+            if(previous!=null&&(previous.Process!=process||previous.Epoch!=epoch)){RemoveAliases(previous);previous=null;}
+            // A callback accepted by Explorer stays authoritative over a refused re-ADD.
+            if(previous!=null&&previous.HasCallback)return false;
+            var next=previous==null
+                ?new Entry(packet,process,++generation,epoch,true,false,0,InferredVersion:true)
+                :previous with{Packet=previous.Packet with{Callback=packet.Callback},HasCallback=true,InferredVersion=previous.InferredVersion||!previous.HasVersion};
+            if(!entries.ContainsKey(key)&&entries.Count>=capacity){rejectedAdmissions++;return false;}
+            entries[key]=next with{AwaitingOwnerVerification=false};
+            return true;
         }
     }
     private void RemoveAliases(Entry entry)
@@ -190,16 +232,17 @@ internal sealed class TrayCaptureCache
     {
         lock(gate)
         {
-            if(entries.TryGetValue(identity.Key,out var entry) && !entry.AwaitingOwnerVerification && entry.HasCallback && entry.HasVersion && (entry.Version<4 || entry.Packet.Uid<=ushort.MaxValue))
-            {target=new(entry.Packet.Owner,entry.Packet.Uid,entry.Packet.Callback,entry.Version,entry.Process,entry.Generation,entry.Epoch);return true;}
+            if(entries.TryGetValue(identity.Key,out var entry) && entry.Ready)
+            {target=new(entry.Packet.Owner,entry.Packet.Uid,entry.Packet.Callback,entry.EffectiveVersion,entry.Process,entry.Generation,entry.Epoch);return true;}
         }
         target=default;return false;
     }
     internal (int Entries,int Ready) Counts
-    {get{lock(gate){var unique=entries.Values.Distinct().ToArray();return(unique.Length,unique.Count(entry=>!entry.AwaitingOwnerVerification&&entry.HasCallback&&entry.HasVersion&&(entry.Version<4||entry.Packet.Uid<=ushort.MaxValue)));}}}
+    {get{lock(gate){var unique=entries.Values.Distinct().ToArray();return(unique.Length,unique.Count(entry=>entry.Ready));}}}
     internal (MayFinderTrayBackend.IconIdentity Identity,TrayContextTarget Target)[] Export(long epoch)
     {
-        lock(gate)return entries.Values.Distinct().Where(entry=>!entry.AwaitingOwnerVerification&&entry.Epoch==epoch&&entry.HasCallback&&entry.HasVersion&&(entry.Version<4||entry.Packet.Uid<=ushort.MaxValue))
+        // Only negotiated versions are handed off; an inferred one is re-learned.
+        lock(gate)return entries.Values.Distinct().Where(entry=>entry.Ready&&entry.HasVersion&&entry.Epoch==epoch)
             .Select(entry=>(entry.Packet.Identity,new TrayContextTarget(entry.Packet.Owner,entry.Packet.Uid,entry.Packet.Callback,entry.Version,entry.Process,entry.Generation,entry.Epoch))).ToArray();
     }
     internal void ImportHint(TrayHandoffIcon icon,long epoch)
@@ -249,6 +292,7 @@ internal static class TrayCaptureHost
     {
         private const uint Dispatch=0x8000+0x3a1,Resync=Dispatch+1,StopMessage=Dispatch+2,NativeDrain=Dispatch+3;
         private const string ControlClass="MayBi.TrayCapture.PassiveObserver";
+        private const int ReannounceTimer=2;
         private readonly TrayCaptureCache cache=new();
         private readonly ConcurrentQueue<Request> requests=new();
         private readonly ConcurrentQueue<Lookup> lookups=new();
@@ -266,7 +310,7 @@ internal static class TrayCaptureHost
         private long epoch,attemptedEpoch,retryAfter,attachedAt;
         private long adds,modifies,sets,deletes,rejected,records,invalidOwners,ringGaps,staleBatches,lastReport,taskbarEvents,lastRecordMs;
         private long destroyHints,ignoredDestroyHints,confirmedOwnerInvalidations,shellProbeMisses,cacheResets,dispatches;
-        private long deferredOwnerRecords;
+        private long deferredOwnerRecords,existingRecovered,reannounced;
         private string lastInvalidation="None",lastContextFailure="None";
         private TrayContextAttempt? lastContextAttempt;
         private readonly ConcurrentQueue<TrayContextAttempt> recentContextAttempts=new();
@@ -380,6 +424,9 @@ internal static class TrayCaptureHost
                     transport=MayBi.NativeTrayCapture.NativeTrayCaptureClient.Attach(explorer,library,(batch,gap)=>ReceiveNative(token,batch,gap));
                     attachedAt=Environment.TickCount64;
                     SetReason("Ready");
+                    // Icons registered before this attach are unknown to the hook.
+                    // Shortly after, ask apps to re-announce them (see Reannounce).
+                    if(control!=IntPtr.Zero)SetTimer(control,new UIntPtr(ReannounceTimer),750,IntPtr.Zero);
                 }
                 catch(Exception ex)when(ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException or PlatformNotSupportedException or ArgumentException or BadImageFormatException)
                 {SetReason("Native tray capture is unavailable: "+ex.GetType().Name);}
@@ -389,6 +436,16 @@ internal static class TrayCaptureHost
         {
             if(stopped||!inbox.Enqueue(token,source,gap))return;
             if(control!=IntPtr.Zero)PostMessage(control,NativeDrain,IntPtr.Zero,IntPtr.Zero);
+        }
+        // Broadcast the shell's own TaskbarCreated message, exactly as Explorer
+        // does after it restarts. Apps answer by re-adding their icons; Explorer
+        // refuses the duplicates, but the hook sees each owner's callback, which
+        // makes icons that existed before MayBi started usable (ObserveExisting).
+        private void Reannounce()
+        {
+            if(stopped||transport==null||taskbarCreated==0)return;
+            if(PostMessage(new IntPtr(0xffff),taskbarCreated,IntPtr.Zero,IntPtr.Zero))Interlocked.Increment(ref reannounced);
+            dirty=true;
         }
         private void DrainNative()
         {
@@ -414,7 +471,17 @@ internal static class TrayCaptureHost
                     if(record.Operation==2)
                     {cache.Observe(new(2,identity.Window,identity.Uid,record.Flags,record.Callback,record.Version,identity.Guid),false,default,epoch);Interlocked.Increment(ref deletes);}
                     if(record.Operation>4){cache.Remove(identity);Interlocked.Increment(ref invalidOwners);continue;}
-                    if(record.Result==0){Interlocked.Increment(ref rejected);rejectedOperations[record.Operation]++;continue;}
+                    if(record.Result==0)
+                    {
+                        Interlocked.Increment(ref rejected);rejectedOperations[record.Operation]++;
+                        if(record.Operation==0&&IsRegistered(identity))
+                        {
+                            var holder=ObserveWindow(identity.Window);
+                            if(holder.State==TrayWindowState.Present&&TrayNativeRecordValidation.TryRefusedAdd(record,holder.Process,out var existing)&&cache.ObserveExisting(existing,holder.Process,epoch))
+                                Interlocked.Increment(ref existingRecovered);
+                        }
+                        continue;
+                    }
                     acceptedOperations[record.Operation]++;
                     if(record.Operation==2)continue;
                     var observation=ObserveWindow(identity.Window);
@@ -462,6 +529,7 @@ internal static class TrayCaptureHost
             if(message==Resync){Synchronize();dirty=true;return IntPtr.Zero;}
             if(message==taskbarCreated&&taskbarCreated!=0){Interlocked.Increment(ref taskbarEvents);Synchronize();dirty=true;return IntPtr.Zero;}
             if(message==StopMessage){PostQuitMessage(0);return IntPtr.Zero;}
+            if(message==0x113&&w==new IntPtr(ReannounceTimer)){KillTimer(hwnd,new UIntPtr(ReannounceTimer));Reannounce();return IntPtr.Zero;}
             if(message==0x113){DrainNative();if(dirty)WriteReport();return IntPtr.Zero;}
             return DefWindowProc(hwnd,message,w,l);
         }
@@ -529,7 +597,7 @@ internal static class TrayCaptureHost
                 {ReportContextStage(request.Identity,"DispatchExpiredOrRegistrationChanged");ContextFailure("DispatchExpiredOrRegistrationChanged");request.Completion.TrySetResult(false);continue;}
                 string stage=TrayContextForeground.Dispatch(target,request.X,request.Y,AllowSetForegroundWindow,PostMessage,
                     ()=>Environment.TickCount64<request.Deadline&&!inbox.Uncertain&&!inbox.HasPending&&!drainingNative&&target.Epoch==epoch&&cache.TryGet(request.Identity,out var current)&&current==target);
-                bool queued=stage=="CallbackQueued";ReportContextStage(request.Identity,stage,target.Process.Pid,target);
+                bool queued=TrayContextForeground.IsQueued(stage);ReportContextStage(request.Identity,stage,target.Process.Pid,target);
                 if(queued)Interlocked.Increment(ref dispatches);else ContextFailure(stage);request.Completion.TrySetResult(queued);
             }
         }
@@ -546,7 +614,7 @@ internal static class TrayCaptureHost
                 RingGaps=Interlocked.Read(ref ringGaps),ParentQueueGaps=inbox.Overflows,StaleBatches=Interlocked.Read(ref staleBatches),LastRecordMs=Interlocked.Read(ref lastRecordMs),AcceptedOperations=(long[])acceptedOperations.Clone(),RejectedOperations=(long[])rejectedOperations.Clone(),TaskbarCreatedEvents=Interlocked.Read(ref taskbarEvents),
                 DestroyHints=Interlocked.Read(ref destroyHints),IgnoredDestroyHints=Interlocked.Read(ref ignoredDestroyHints),ConfirmedOwnerInvalidations=Interlocked.Read(ref confirmedOwnerInvalidations),ShellProbeMisses=Interlocked.Read(ref shellProbeMisses),CacheResets=Interlocked.Read(ref cacheResets),LastInvalidation=lastInvalidation,Invalidations=invalidations.ToDictionary(pair=>pair.Key,pair=>pair.Value,StringComparer.Ordinal),RejectedCacheAdmissions=cache.RejectedAdmissions,
                 CachedEntries=count.Entries,ContextReady=count.Ready,ContextDispatches=Interlocked.Read(ref dispatches),LastContextAttempt=Volatile.Read(ref lastContextAttempt),RecentContextAttempts=recentContextAttempts.ToArray(),LastContextFailure=lastContextFailure,ContextFailures=contextFailures.ToDictionary(pair=>pair.Key,pair=>pair.Value,StringComparer.Ordinal),
-                DeferredOwnerRecords=Interlocked.Read(ref deferredOwnerRecords),PendingOwnerVerification=cache.PendingOwnerVerification,
+                DeferredOwnerRecords=Interlocked.Read(ref deferredOwnerRecords),ExistingIconsRecovered=Interlocked.Read(ref existingRecovered),TaskbarReannouncements=Interlocked.Read(ref reannounced),PendingOwnerVerification=cache.PendingOwnerVerification,
                 LoadedItems=loadedItems,LoadedContexts=loadedContexts,AccessibleMenuReports=Interlocked.Read(ref accessibleMenuReports),LastAccessibleMenu=Volatile.Read(ref lastAccessibleMenu),ImportedHandoffHints=importedHandoff,SavedHandoff=savedHandoff,CapturedUtc=DateTime.UtcNow
             };
         }

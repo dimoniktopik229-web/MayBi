@@ -63,21 +63,31 @@ internal static class MayFinderTrayBackend
         double px=Math.Round(screenPoint.X),py=Math.Round(screenPoint.Y);
         if(context&&(!double.IsFinite(px)||!double.IsFinite(py)||px<short.MinValue||px>short.MaxValue||py<short.MinValue||py>short.MaxValue))return false;
         long deadline=Environment.TickCount64+1800;
+        // The accessible fallback gets its own budget: a slow or refused captured
+        // attempt must not use up the time of the fallback that could still work.
+        long fallbackBudget=1800,laneDeadline=deadline+fallbackBudget;
         // UIA may never return after a timeout. Retain its single worker, while
         // allowing a later gesture to use the independent captured protocol.
-        return context?await contextActions.Run(deadline,async()=>
+        return context?await contextActions.Run(laneDeadline,async()=>
             {
                 TrayContextRejection rejection=TrayContextRejection.None;
                 bool captured=await MayFinderTrayContext.Open(item,(int)px,(int)py,deadline,
                     identity=>TrayCaptureHost.TryGet(identity,out var target)?target:null,ProcessPath,
-                    (target,x,y,until)=>{contextReady?.Invoke(target);return TrayCaptureHost.Context(item.Identity,target.Generation,x,y,until);},rejected:reason=>rejection=reason);
+                    (target,x,y,until)=>
+                    {
+                        // This process received the click, so it is the one Windows
+                        // lets hand foreground rights to the icon's owner directly.
+                        AllowSetForegroundWindow(target.Process.Pid);
+                        contextReady?.Invoke(target);return TrayCaptureHost.Context(item.Identity,target.Generation,x,y,until);
+                    },rejected:reason=>rejection=reason);
                 if(captured)return true;
                 if(rejection!=TrayContextRejection.None)await TrayCaptureHost.ReportContextRejection(item.Identity,rejection);
+                long accessibleDeadline=Math.Min(laneDeadline,Math.Max(deadline,Environment.TickCount64+fallbackBudget));
                 TrayAccessibleMenuResult? accessibleResult=null;
-                bool accessible=await accessibleMenus.Run(deadline,()=>
+                bool accessible=await accessibleMenus.Run(accessibleDeadline,()=>
                 {
-                    if(Environment.TickCount64>=deadline||!IsRegistered(item.Identity))return Task.FromResult(false);
-                    var result=MayFinderAccessibleTrayMenu.TryShow(item.Identity,deadline);
+                    if(Environment.TickCount64>=accessibleDeadline||!IsRegistered(item.Identity))return Task.FromResult(false);
+                    var result=MayFinderAccessibleTrayMenu.TryShow(item.Identity,accessibleDeadline);
                     System.Threading.Volatile.Write(ref accessibleResult,result);TrayCaptureHost.ReportAccessibleMenu(result);
                     return Task.FromResult(result.Succeeded);
                 });
@@ -357,6 +367,7 @@ internal static class MayFinderTrayBackend
     [DllImport("user32.dll")]private static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
     [DllImport("user32.dll")]private static extern IntPtr GetWindow(IntPtr window,uint command);
     [DllImport("user32.dll")]private static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")]private static extern bool AllowSetForegroundWindow(uint pid);
     [DllImport("user32.dll")]private static extern bool ShowWindowAsync(IntPtr window,int command);
     [DllImport("kernel32.dll")]private static extern IntPtr OpenProcess(uint access,bool inherit,uint pid);
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]private static extern bool QueryFullProcessImageName(IntPtr process,uint flags,StringBuilder path,ref int size);
