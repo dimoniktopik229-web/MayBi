@@ -63,10 +63,7 @@ public sealed partial class SettingsWindow
         navigation.Children.Add(navigationButtons["Home"]);
         foreach(var (group,label) in catalogueColumns.SelectMany(c=>c))
         {
-            var header=UI.Text(Localization.Text(label).ToUpperInvariant(),10,SettingsTheme.Quiet);
-            header.Margin=new(8,16,4,5);header.FontWeight=FontWeights.Bold;
-            AutomationProperties.SetHeadingLevel(header,AutomationHeadingLevel.Level2);
-            navigation.Children.Add(header);
+            navigation.Children.Add(NavigationGroupHeading(group,label));
             foreach(var category in SettingsCategories.Where(c=>c.Id!="Home"&&c.Group==group))
                 navigation.Children.Add(CreateCategoryButton(category));
         }
@@ -294,6 +291,7 @@ public sealed partial class SettingsWindow
             SetNavigationSelection(button,active);
             AutomationProperties.SetItemStatus(button,active?Localization.Text("Current section"):"");
         }
+        RefreshNavigationGroups();
     }
 
     private static void SetNavigationSelection(Button button,bool selected)

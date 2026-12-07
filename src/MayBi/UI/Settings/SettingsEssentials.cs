@@ -30,6 +30,8 @@ public sealed partial class SettingsWindow
     };
     // These pages already show their detailed controls when opened directly.
     private static readonly HashSet<string> DetailedCategories=new(){"Motion","Controls","Clipboard","System"};
+    private readonly Dictionary<string,FrameworkElement> navigationGroups=new();
+    private readonly HashSet<string> collapsedGroups=new();
     private CheckBox? showAllSwitch;
     private bool revealAllSettings,revealAllNext;
     private bool ShowAllSettings=>Draft.SettingsShowAll || revealAllSettings;
@@ -47,6 +49,28 @@ public sealed partial class SettingsWindow
     {
         if(showAllSwitch!=null && showAllSwitch.IsChecked!=Draft.SettingsShowAll)
             showAllSwitch.IsChecked=Draft.SettingsShowAll;
+    }
+    // Collapsible group title in the wide-tracked uppercase style; the page you are on never hides.
+    private FrameworkElement NavigationGroupHeading(string group,string label)
+    {
+        var chevron=UI.Caption("\u2304",11,SettingsTheme.Quiet);
+        var title=UI.Caption(SpacedTitle(Localization.Text(label)),10,SettingsTheme.Quiet);
+        title.FontFamily=SettingsTheme.Display;title.FontWeight=FontWeights.Bold;title.VerticalAlignment=VerticalAlignment.Center;
+        var row=new DockPanel{LastChildFill=true};DockPanel.SetDock(chevron,Dock.Right);chevron.Margin=new(0,0,10,0);chevron.RenderTransformOrigin=new(.5,.5);
+        row.Children.Add(chevron);row.Children.Add(title);
+        var button=UI.CaptionButton(label,()=>{});
+        button.Content=row;button.Padding=new(10,5,4,5);button.Margin=new(0,14,0,3);button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Tag=new CornerRadius(8);
+        System.Windows.Automation.AutomationProperties.SetName(button,Localization.Text(label));
+        System.Windows.Automation.AutomationProperties.SetHeadingLevel(button,System.Windows.Automation.AutomationHeadingLevel.Level2);
+        void Paint(){chevron.RenderTransform=new RotateTransform(collapsedGroups.Contains(group)?-90:0);}
+        button.Click+=(_,_)=>{if(!collapsedGroups.Remove(group))collapsedGroups.Add(group);Paint();RefreshNavigationGroups();};
+        Paint();navigationGroups[group]=button;return button;
+    }
+    private void RefreshNavigationGroups()
+    {
+        foreach(var category in SettingsCategories)
+            if(category.Id!="Home" && navigationGroups.ContainsKey(category.Group) && navigationButtons.TryGetValue(category.Id,out var button))
+                button.Visibility=collapsedGroups.Contains(category.Group)&&category.Id!=current?Visibility.Collapsed:Visibility.Visible;
     }
 
     private void SetShowAllSettings(bool value)
