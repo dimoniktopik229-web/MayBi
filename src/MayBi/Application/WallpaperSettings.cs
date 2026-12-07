@@ -22,6 +22,8 @@ public sealed partial class Settings
     public bool WallpaperLiveLockEnabled {get;set;}
     public int WallpaperLiveLockIdleMinutes {get;set;}=5;
     public bool WallpaperLiveLockSyncFrame {get;set;}=true;
+    // Feed the current wallpaper to MayBi's Windhawk lock screen mod (native/LockScreenMod).
+    public bool WallpaperLockModFeed {get;set;}
     public void NormalizeWallpapers()
     {
         WallpaperLiveLockIdleMinutes=LiveLockPolicy.NormalizeIdleMinutes(WallpaperLiveLockIdleMinutes);

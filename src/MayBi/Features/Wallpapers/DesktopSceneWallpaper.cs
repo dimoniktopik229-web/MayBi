@@ -21,6 +21,8 @@ internal sealed class DesktopSceneWallpaper : IVideoWallpaper
     private TaskCompletionSource? resume;
     private bool disposed, faulted;
     private long presentedFrames;
+    // Optional second consumer of each finished frame (BGRA, top-down): MayBi's lock screen mod.
+    internal Action<byte[], int, int>? FrameTap { get; set; }
     internal int HelperProcessId => liveRenderer?.ProcessId ?? 0;
     public bool Alive => !disposed && !faulted && layer.Alive && !child.IsDisposed;
     public ImageSource? SharedImage => Alive && presentedFrames != 0 ? bitmap : null;
@@ -93,6 +95,7 @@ internal sealed class DesktopSceneWallpaper : IVideoWallpaper
                 if (disposed) return;
                 if (!first && resume is { } pendingPause) await pendingPause.Task.WaitAsync(lifetime.Token);
                 if (disposed) return;
+                FrameTap?.Invoke(frame, width, height);
                 bitmap.WritePixels(rectangle, frame, stride, 0);
                 presentedFrames++;
                 if (first) layer.Show();

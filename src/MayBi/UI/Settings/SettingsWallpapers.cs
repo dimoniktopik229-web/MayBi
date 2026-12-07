@@ -488,6 +488,8 @@ public sealed partial class SettingsWindow
         var body=new StackPanel();
         body.Children.Add(UI.Caption("Windows does not allow apps to animate its own lock screen. MayBi shows your live wallpaper with a clock instead; any key or click then locks Windows, whose lock screen shows a still frame of the same wallpaper.",11,UI.Muted));
         body.Children.Add(Check("Live lock screen",preferences.WallpaperLiveLockEnabled,v=>preferences.WallpaperLiveLockEnabled=v));
+        body.Children.Add(Check("Send wallpaper to the lock screen mod",preferences.WallpaperLockModFeed,v=>preferences.WallpaperLockModFeed=v));
+        body.Children.Add(UI.Caption("For the MayBi Lock Screen Live Wallpaper mod (native/LockScreenMod in the MayBi repository), installed in Windhawk with LogonUI.exe added to its process list. Scenes play live on the real Windows lock screen; videos are played from their file. If the mod is missing nothing changes.",11,UI.Muted));
         body.Children.Add(UI.Caption("Show after inactivity",12,UI.Muted));
         var idle=new ComboBox{Margin=new(0,4,0,8)};UI.LocalizedName(idle,"Show after inactivity");
         foreach(int minutes in new[]{0,1,2,3,5,10,15,20,30,45,60})
