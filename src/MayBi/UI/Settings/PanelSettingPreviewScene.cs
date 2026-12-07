@@ -100,7 +100,9 @@ internal static partial class PanelSettingPreviewScene
         // The card caption already names the setting and its value; a line stays only
         // for an extra detail from the scene. The full text is kept for screen readers.
         AutomationProperties.SetHelpText(panel,text);
-        if(!expandable||detail.Length>0)panel.Children.Add(UI.Text(expandable?detail:text,11,Ink));
+        // "Sample only" stays for screen readers; on screen only a real detail is written under the scene.
+        string shown=expandable?detail:string.Join(" · ",new[]{selected,detail}.Where(part=>part.Length>0).Distinct());
+        if(shown.Length>0)panel.Children.Add(UI.Text(shown,11,Ink));
         return panel;
     }
 

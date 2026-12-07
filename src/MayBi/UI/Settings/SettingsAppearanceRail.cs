@@ -113,6 +113,11 @@ public sealed partial class SettingsWindow
                 ||appearancePreviewBody.Child is Border {Child:StudioDesktop}||appearancePreviewBody.Child is FrameworkElement {Tag:PanelSettingPreviewScene.CardBleed};
             var padding=bleed?new Thickness(0):new Thickness(0,46*Accessibility.TextScale,0,0);
             if(appearancePreviewBody.Padding!=padding)appearancePreviewBody.Padding=padding;
+            if(!ReferenceEquals(appearancePreviewBody.Child,seamlessChild))
+            {
+                seamlessChild=appearancePreviewBody.Child;
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,()=>DropInnerFrames(seamlessChild));
+            }
         };
         appearanceRailScroll=UI.Scroll(stack);
         // The scene is the card: no scrollbar line along its edge; taller previews still scroll with the wheel.
@@ -150,6 +155,36 @@ public sealed partial class SettingsWindow
     private static Brush PreviewCardWallpaper=>Accessibility.HighContrast?SystemColors.WindowBrush:
         new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill,Opacity=.92};
     private static Brush PreviewCardRim=>Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#40FFFFFF");
+
+    private object? seamlessChild;
+
+    // Older scenes draw their own small framed desktop. On the card that is a frame inside the frame:
+    // an inset wallpaper box loses its rim and its own wallpaper, so the scene sits on the card's wallpaper.
+    private void DropInnerFrames(object? root)
+    {
+        if(Accessibility.HighContrast||root is not DependencyObject start||!ReferenceEquals(appearancePreviewBody.Child,root))return;
+        double cardWidth=appearancePreviewBody.ActualWidth;
+        var pending=new System.Collections.Generic.Stack<DependencyObject>();pending.Push(start);
+        while(pending.Count>0)
+        {
+            var node=pending.Pop();
+            if(node is Border box&&box is not StagedScene&&Shown(box) is {Width:>0} shown&&shown.Width<cardWidth-12)
+            {
+                bool wallpaper=box.Background is ImageBrush {ImageSource:var art}&&ReferenceEquals(art,PreviewArtwork.Coast);
+                bool desktopOutline=box.BorderThickness.Left>0&&shown.Width>cardWidth*.55&&shown.Height>90
+                    &&box.Background is null or ImageBrush or SolidColorBrush {Color.A:<80};
+                if(wallpaper||desktopOutline){box.Background=null;box.BorderThickness=new(0);}
+            }
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(node);i++)pending.Push(VisualTreeHelper.GetChild(node,i));
+        }
+    }
+
+    // The size as drawn on the card, after any scaling of the scene.
+    private Rect Shown(FrameworkElement element)
+    {
+        try{return element.TransformToAncestor(appearancePreviewBody).TransformBounds(new Rect(element.RenderSize));}
+        catch(InvalidOperationException){return Rect.Empty;}
+    }
 
     private (double Min,double Max) PreviewHeightLimits(Grid workspace)
     {
