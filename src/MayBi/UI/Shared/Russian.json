@@ -9631,5 +9631,11 @@
   "Each preview opens the same sample folder.": "Каждый предпросмотр открывает одну и ту же папку с примерами.",
   "Could not open the {0} preview.": "Не удалось открыть предпросмотр «{0}».",
   "Open the actual Windows Settings to compare with the author’s example.": "Открой штатные «Параметры Windows» для сравнения с примером автора.",
-  "This setting applies when the Windows taskbar is visible.": "Настройка действует, когда панель задач Windows видима."
+  "This setting applies when the Windows taskbar is visible.": "Настройка действует, когда панель задач Windows видима.",
+  "Start from a ready widget and edit it later.": "Начните с готового виджета и измените его позже.",
+  "Monitoring cards stay on the desktop under your windows.": "Карточки мониторинга остаются на рабочем столе под окнами.",
+  "Utility icons sit next to your pinned apps in MayDock.": "Служебные значки располагаются рядом с закреплёнными приложениями в MayDock.",
+  "Drag to reorder pinned items.": "Перетаскивайте, чтобы изменить порядок закреплённых элементов.",
+  "Shown in MayBi Start": "Показывается в Пуске MayBi",
+  "Blur and tint behind MayBi Start": "Размытие и оттенок за Пуском MayBi"
 }
