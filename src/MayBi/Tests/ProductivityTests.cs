@@ -49,7 +49,10 @@ public static class ProductivityTests
             Assert(service.IngestText("synthetic saved")&&service.IngestText("synthetic expires")&&service.IngestImage(Png()));
             var image=service.Clips.First(item=>item.Kind=="image");Assert(service.LoadClipImage(image)!=null&&service.IsTemporaryClip(image));
             service.ToggleClipPin(image.Id);Assert(!image.Pinned&&service.Save());
-            Assert(new Store(root).Load<ProductivityData>("productivity").Clips.Select(item=>item.Text).SequenceEqual(new[]{"synthetic saved"}));
+            var saved=new Store(root).Load<ProductivityData>("productivity").Clips;
+            // Persisted clip text is encrypted at rest: no plaintext on disk, but it round-trips through a restart.
+            Assert(saved.Count==1&&saved[0].Text.Length==0&&!string.IsNullOrEmpty(saved[0].Enc)&&!File.ReadAllText(Path.Combine(root,"productivity.json")).Contains("synthetic saved"));
+            using(var reopened=Service(root))Assert(reopened.Clips.Select(item=>item.Text).SequenceEqual(new[]{"synthetic saved"}));
             Assert(!Directory.Exists(Path.Combine(root,"clipboard-images")));
             service.TickTemporaryClipboard(start.AddMinutes(9));Assert(service.TemporaryClipboardEndsAt.HasValue);
             service.TickTemporaryClipboard(start.AddMinutes(10));Assert(!service.TemporaryClipboardEndsAt.HasValue&&service.Clips.Single().Text=="synthetic saved"&&service.LoadClipImage(image)==null);
@@ -157,12 +160,12 @@ public static class ProductivityTests
                 service.SetClipboardEnabled(true);
                 Assert(service.IngestImage(new ArraySegment<byte>(buffer,11,png.Length)));
                 id=service.Clips.Single().Id;
-                Assert(File.ReadAllBytes(service.Clips.Single().ImagePath).SequenceEqual(png));
+                Assert(ProductivityService.ReadImageBytes(service.Clips.Single().ImagePath).SequenceEqual(png));
             }
             using var restored=Service(root);restored.SetClipboardEnabled(true);
             Assert(!restored.IngestImage(png) && restored.Clips.Count==1 && restored.Clips.Single().Id==id);
             Assert(!restored.IngestImage(default(ArraySegment<byte>)));
-            Assert(File.ReadAllBytes(restored.Clips.Single().ImagePath).SequenceEqual(png));
+            Assert(ProductivityService.ReadImageBytes(restored.Clips.Single().ImagePath).SequenceEqual(png));
         });
         Check("Productivity: clear purges pinned images and leaves source files alone",root=>
         {

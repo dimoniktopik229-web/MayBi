@@ -123,6 +123,13 @@ internal static class DesktopToolsTests
     }
     private static async Task PhoneLoopback(Action<string,bool> check)
     {
+        // The phone pages follow the UI language; these assertions check the Russian page.
+        Localization.Configure(new Settings{UiLanguage="ru"});
+        try{await PhoneLoopbackCore(check);}
+        finally{Localization.Configure(new Settings());}
+    }
+    private static async Task PhoneLoopbackCore(Action<string,bool> check)
+    {
         string folder=Path.Combine(Path.GetTempPath(),"MayBi-phone-fixture-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);string path=Path.Combine(folder,"synthetic.txt");
         byte[] payload=Encoding.UTF8.GetBytes("MayBi isolated synthetic transfer fixture — no user files.");await File.WriteAllBytesAsync(path,payload);
         try

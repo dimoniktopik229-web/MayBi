@@ -113,7 +113,7 @@ public sealed partial class ProductivityService : IDisposable
     }
     private static bool IsProtectedImage(byte[] bytes)=>bytes.Length>DpapiMagic.Length && bytes.AsSpan(0,DpapiMagic.Length).SequenceEqual(DpapiMagic);
     /// <summary>Reads a stored clip image, accepting both encrypted files and older plaintext PNGs.</summary>
-    private static byte[] ReadImageBytes(string path)
+    internal static byte[] ReadImageBytes(string path)
     {
         var bytes=File.ReadAllBytes(path);
         return IsProtectedImage(bytes) ? ProtectedData.Unprotect(bytes[DpapiMagic.Length..],DpapiEntropy,DataProtectionScope.CurrentUser) : bytes;

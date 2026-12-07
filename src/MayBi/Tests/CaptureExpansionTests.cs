@@ -108,6 +108,13 @@ internal static class CaptureExpansionTests
     }
     private static async Task Loopback()
     {
+        // The phone pages follow the UI language; these assertions check the Russian page.
+        Localization.Configure(new Settings{UiLanguage="ru"});
+        try{await LoopbackCore();}
+        finally{Localization.Configure(new Settings());}
+    }
+    private static async Task LoopbackCore()
+    {
         string folder = Path.Combine(Path.GetTempPath(), "MayBi-upload-fixture-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);
         try
         {
