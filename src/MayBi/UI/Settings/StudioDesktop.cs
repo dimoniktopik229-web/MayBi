@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -18,8 +18,11 @@ internal sealed class StudioDesktop : Grid
     internal const string IslandPart="island",DockPart="dock";
     private static readonly Brush Accent=UI.Brush("#9FD3FF");
     private readonly double screenWidth=Math.Max(800,SystemParameters.PrimaryScreenWidth);
-    private readonly double screenHeight=Math.Max(450,SystemParameters.PrimaryScreenHeight);
+    private double screenHeight=Math.Max(450,SystemParameters.PrimaryScreenHeight);
     private readonly Canvas screen,dockLayer,chrome;
+    // Page elements of a preview card (MayStage, MayFinder, Start) drawn over the desktop.
+    private readonly Canvas extras;
+    private readonly bool card;
     private readonly Border shade=new(){Background=UI.Brush("#8A0B121E"),IsHitTestVisible=false,Visibility=Visibility.Collapsed};
     private readonly Grid island=new(){HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top};
     private readonly IslandSurface surface=new(){IsHitTestVisible=false,SharedMaterial=true};
@@ -45,12 +48,23 @@ internal sealed class StudioDesktop : Grid
     // A drag ended: editors showing the dragged values can catch up.
     internal event Action? Settled;
 
-    internal StudioDesktop(bool editable,bool assistantEnabled,bool islandCharacter)
+    // A card is a desktop as wide as the settings card: the screen keeps a moderate width and takes the card's
+    // proportions, so the wallpaper runs edge to edge and every element keeps its place along the edges.
+    internal StudioDesktop(bool editable,bool assistantEnabled,bool islandCharacter,Size? card=null)
     {
         this.editable=editable;this.assistantEnabled=assistantEnabled;this.islandCharacter=islandCharacter;
+        if(card is {Width:>0,Height:>0} size)
+        {
+            this.card=true;
+            screenWidth=Math.Min(screenWidth,1280);
+            selected="";
+            screenHeight=Math.Round(screenWidth*size.Height/size.Width);
+            IsHitTestVisible=false;
+        }
         screen=new Canvas{Width=screenWidth,Height=screenHeight,ClipToBounds=true,
             Background=Accessibility.HighContrast?SystemColors.WindowBrush:new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill}};
         dockLayer=new Canvas{Width=screenWidth,Height=screenHeight,Cursor=Cursors.Hand};
+        extras=new Canvas{Width=screenWidth,Height=screenHeight,IsHitTestVisible=false};
         chrome=new Canvas{Width=screenWidth,Height=screenHeight};
         shade.Width=screenWidth;shade.Height=screenHeight;
         screen.Children.Add(shade);
@@ -62,6 +76,7 @@ internal sealed class StudioDesktop : Grid
             screen.Children.Add(edgeTargets[i]);
         }
         screen.Children.Add(dockLayer);
+        screen.Children.Add(extras);
         island.Children.Add(surface);island.Children.Add(content);island.Children.Add(islandHit);
         screen.Children.Add(island);
         screen.Children.Add(notice);screen.Children.Add(toast);
@@ -90,7 +105,22 @@ internal sealed class StudioDesktop : Grid
             source.MouseLeftButtonUp+=(_,e)=>End(source,e);
             source.LostMouseCapture+=(_,_)=>{if(dragging!=null)Finish();};
         }
-        SizeChanged+=(_,_)=>PlaceFrames();
+        SizeChanged+=(_,_)=>{if(this.card)Fit();PlaceFrames();};
+    }
+
+    internal Size ScreenSize=>new(screenWidth,screenHeight);
+    internal Rect IslandBounds=>draft==null?Rect.Empty:IslandRect(draft);
+    // Draws the page's own elements onto the extras layer after each repaint.
+    internal Action<Canvas,Settings>? Decorate;
+
+    private void Fit()
+    {
+        if(ActualWidth<1||ActualHeight<1)return;
+        double height=Math.Round(screenWidth*ActualHeight/ActualWidth);
+        if(Math.Abs(height-screenHeight)<2)return;
+        screenHeight=height;
+        foreach(var layer in new FrameworkElement[]{screen,dockLayer,extras,chrome,shade})layer.Height=height;
+        if(draft!=null)Paint(draft);
     }
 
     internal string Selected
@@ -124,6 +154,8 @@ internal sealed class StudioDesktop : Grid
         if(s.MayDockEnabled)PanelSettingPreviewScene.DrawDockOn(dockLayer,s);
         PaintIsland(s);
         PaintNotifications(s);
+        extras.Children.Clear();
+        Decorate?.Invoke(extras,s);
         _=Dispatcher.BeginInvoke(DispatcherPriority.Loaded,PlaceFrames);
     }
 
@@ -232,7 +264,7 @@ internal sealed class StudioDesktop : Grid
     {
         if(draft==null)return null;
         if(part==IslandPart)return IslandRect(draft);
-        if(dockLayer.Children.Count==0)return null;
+        if(part!=DockPart||dockLayer.Children.Count==0)return null;
         if(DockRail() is {} rail)
             try{return rail.TransformToAncestor(dockLayer).TransformBounds(new Rect(rail.RenderSize));}
             catch(InvalidOperationException){}

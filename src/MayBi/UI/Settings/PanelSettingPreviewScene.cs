@@ -460,7 +460,7 @@ internal static partial class PanelSettingPreviewScene
     internal static void DrawDockOn(Canvas canvas,Settings draft)=>DrawDock(canvas,"MayDockEdge",draft,draft,drawDesktop:false);
 
     private static string DrawDock(Canvas canvas,string key,Settings shared,IMayDockSurfaceSettings s,bool drawDesktop=true,
-        bool fixedPreviewScale=false)
+        bool fixedPreviewScale=false,double? previewScale=null,bool sampleWindow=true)
     {
         var display=new Rect(10,8,canvas.Width-20,canvas.Height-16);
         if(drawDesktop)PanelDesktop(canvas,display);
@@ -815,13 +815,13 @@ internal static partial class PanelSettingPreviewScene
     }
 
     private static string DrawStage(Canvas canvas,string key,Settings shared,IMayDockSurfaceSettings s,bool drawDesktop=true,
-        bool fixedPreviewScale=false)
+        bool fixedPreviewScale=false,double? previewScale=null,bool sampleWindow=true)
     {
         var display=new Rect(10,8,canvas.Width-20,canvas.Height-16);
         if(drawDesktop)PanelDesktop(canvas,display);
         if(key=="MayStageEnabled"&&!s.MayStageEnabled)return L("Hidden");
 
-        double scale=canvas.Width>=700?.53:.87;
+        double scale=previewScale??(canvas.Width>=700?.53:.87);
         bool left=s.MayStageEdge=="Left";
         var work=new Rect(display.Left,display.Top,display.Width,display.Height-24);
         double available=(fixedPreviewScale?445:work.Height)/scale-20,availableWidth=work.Width/scale-20;
@@ -911,7 +911,7 @@ internal static partial class PanelSettingPreviewScene
         double factor=paginate?Math.Min(scale,(work.Height-16)/host.Height):scale;
         host.RenderTransform=new ScaleTransform(factor,factor);
         var bounds=DockPlacement.Place(work,host.Width*factor,host.Height*factor,s.MayStageEdge,8*factor);
-        if(key=="MayStageEdge"||key=="MayStageEnabled")
+        if(sampleWindow&&(key=="MayStageEdge"||key=="MayStageEnabled"))
         {
             const double appWidth=330,appHeight=204;
             var desktopWindow=PanelSampleBody(0,files.Title);

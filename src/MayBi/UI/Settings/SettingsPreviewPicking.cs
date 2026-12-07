@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -9,8 +9,8 @@ using System.Windows.Media;
 
 namespace MayBi;
 
-// The preview card as a map of the desktop: pointing at the island or the dock in any scene outlines it,
-// and a click opens that element's own settings (island → width on Position & size, dock → its edge).
+// The preview card as a map of the desktop: pointing at the island, the dock or another page's element
+// (MayStage, MayFinder, Start) outlines it, and a click opens that element's own settings.
 public sealed partial class SettingsWindow
 {
     private const string PickIsland="island",PickDock="dock";
@@ -70,7 +70,7 @@ public sealed partial class SettingsWindow
         if(!ReferenceEquals(scene,pickScene)){pickScene=scene;pickTargets=PickTargets(scene).ToArray();}
         foreach(var target in pickTargets)
         {
-            if(target.Part==PickDock&&current=="MayDock"||target.Part==PickIsland&&current=="Layout")continue;
+            if(target.Part==PickDock&&current=="MayDock"||target.Part==PickIsland&&current=="Layout"||target.Part==current)continue;
             if(!target.Element.IsVisible)continue;
             try
             {
@@ -89,9 +89,15 @@ public sealed partial class SettingsWindow
         {
             var child=VisualTreeHelper.GetChild(root,i);
             if(child is IslandSurface surface){yield return (PickIsland,surface);continue;}
-            if(child is FrameworkElement element&&AutomationProperties.GetAutomationId(element)=="MayDockSettingsRail")
+            string id=child is FrameworkElement tagged?AutomationProperties.GetAutomationId(tagged):"";
+            if(child is FrameworkElement element&&id=="MayDockSettingsRail")
             {
                 yield return (PickDock,DockRail(element)??element);
+                continue;
+            }
+            if(child is FrameworkElement part&&id.StartsWith(PanelSettingPreviewScene.CardPartPrefix,StringComparison.Ordinal))
+            {
+                yield return (id[PanelSettingPreviewScene.CardPartPrefix.Length..],part);
                 continue;
             }
             foreach(var nested in PickTargets(child))yield return nested;
@@ -103,6 +109,7 @@ public sealed partial class SettingsWindow
 
     private void OpenPickedSettings(string part)
     {
+        if(part is not (PickIsland or PickDock)){Navigate(part);return;}
         var index=BuildSettingsSearchIndex();
         var target=part==PickIsland
             ?index.FirstOrDefault(item=>item.Category=="Layout"&&item.Control=="layout-row:width")
