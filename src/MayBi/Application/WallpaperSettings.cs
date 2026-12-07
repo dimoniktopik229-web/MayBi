@@ -26,6 +26,12 @@ public sealed partial class Settings
     public bool WallpaperPauseBattery {get;set;}
     public bool WallpaperPauseLocked {get;set;}=true;
     public bool WallpaperPausePerMonitor {get;set;}=true;
+    // Live lock screen: MayBi's full-screen wallpaper and clock before Windows locks.
+    public bool WallpaperLiveLockEnabled {get;set;}
+    public int WallpaperLiveLockIdleMinutes {get;set;}=5;
+    public bool WallpaperLiveLockSyncFrame {get;set;}=true;
+    // Feed the current wallpaper to MayBi's Windhawk lock screen mod (native/LockScreenMod). Off by default.
+    public bool WallpaperLockModFeed {get;set;}
     public string WallpaperEnginePath {get;set;}="";
     public string WallpaperSceneHostPath {get;set;}="";
     public string WallpaperSceneAssetsPath {get;set;}="";
@@ -35,6 +41,7 @@ public sealed partial class Settings
         if(!WallpaperRenderOptions.FpsChoices.Contains(WallpaperFps))WallpaperFps=30;
         if(!WallpaperRenderOptions.ResolutionChoices.Contains(WallpaperSceneResolution))WallpaperSceneResolution="Display";
         if(WallpaperManagerHomeTab is not ("collection" or "workshop"))WallpaperManagerHomeTab="collection";
+        WallpaperLiveLockIdleMinutes=LiveLockPolicy.NormalizeIdleMinutes(WallpaperLiveLockIdleMinutes);
         WallpaperEnginePath??="";WallpaperSceneHostPath??="";WallpaperSceneAssetsPath??="";
         WallpaperLibrary=(WallpaperLibrary??new()).Where(x=>x!=null&&!string.IsNullOrWhiteSpace(x.Path)).DistinctBy(x=>x.Path,StringComparer.OrdinalIgnoreCase).Take(1000).ToList();
         foreach(var entry in WallpaperLibrary)

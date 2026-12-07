@@ -33,6 +33,8 @@ internal sealed class DesktopSceneWallpaper : IVideoWallpaper
     private byte[] queuedFrame = [], displayFrame = [];
     private bool presentationScheduled, disposed, faulted;
     private long queuedFrameNumber, displayedFrameNumber;
+    // Optional second consumer of each finished frame (BGRA, top-down): MayBi's lock screen mod.
+    internal Action<byte[], int, int>? FrameTap { get; set; }
     internal int HelperProcessId => liveRenderer?.ProcessId ?? 0;
     internal (int Width,int Height) PaintSize => DesktopWallpaperLayer.ClientSize(child.Handle);
     public bool Alive => !disposed && !faulted && layer.Alive && !child.IsDisposed;
@@ -131,6 +133,7 @@ internal sealed class DesktopSceneWallpaper : IVideoWallpaper
             }
             await renderer.ReadAsync(incoming, timeout, cancellation).ConfigureAwait(false);
             cancellation.ThrowIfCancellationRequested();
+            FrameTap?.Invoke(incoming, frameRectangle.Width, frameRectangle.Height);
             lock (frameSync)
             {
                 // If WPF is busy, replace the queued frame so it can resume

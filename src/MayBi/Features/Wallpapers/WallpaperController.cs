@@ -30,6 +30,8 @@ internal sealed class WallpaperController:IDisposable
     private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(1)};
     private readonly Dictionary<string,ActiveVideo> videos=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,PendingScene> pendingScenes=new(StringComparer.OrdinalIgnoreCase);
+    private LockScreenFeed? lockFeed;
+    private bool presentationHold;
     private IReadOnlyList<WallpaperMonitor>? monitors;
     private bool disposed,manualPause,enginePaused,locked,systemEvents,wallpaperWasEnabled,systemSuspended,sessionDisconnected;
     private long nextSceneRequest,lastAppliedSceneRequest;
@@ -107,9 +109,55 @@ internal sealed class WallpaperController:IDisposable
         ConfigureMonitoring();
         Tick();
     }
+    // While MayBi's own live lock screen covers the displays, that full-screen
+    // window must not count as an app covering (and pausing) the wallpaper.
+    internal bool PresentationHold
+    {
+        get=>presentationHold;
+        set{if(presentationHold==value)return;presentationHold=value;Tick();}
+    }
+    // One entry per connected display: the live drawing MayBi already presents
+    // (no second decoder or renderer), or the assigned entry for a still fallback.
+    internal IReadOnlyList<LiveLockSurface> LiveLockSurfaces()
+    {
+        var result=new List<LiveLockSurface>();
+        foreach(var monitor in Monitors())
+        {
+            if(videos.TryGetValue(monitor.Id,out var active)&&active.Surface.Alive)
+            {
+                result.Add(new(monitor,active.Surface.SharedImage,active.Assignment.Placement,active.Entry,active.Surface.Snapshot.PositionSeconds));
+                continue;
+            }
+            var assignment=settings.WallpaperAssignments.FirstOrDefault(a=>a.Monitor==monitor.Id);
+            var entry=assignment==null?null:settings.WallpaperLibrary.FirstOrDefault(e=>e.Id==assignment.EntryId);
+            result.Add(new(monitor,null,assignment?.Placement??"Fill",entry,0));
+        }
+        return result;
+    }
+    // Tells MayBi's lock screen mod what to show: live scene frames, the video
+    // file, or nothing. Only the primary display is mirrored. Off by default.
+    private void UpdateLockFeed()
+    {
+        try
+        {
+            if(disposed||!settings.WallpaperLockModFeed){CloseLockFeed();return;}
+            lockFeed??=new LockScreenFeed();
+            var primary=videos.Values.FirstOrDefault(v=>v.Monitor.Primary&&v.Surface.Alive)??videos.Values.FirstOrDefault(v=>v.Surface.Alive);
+            foreach(var video in videos.Values)if(video.Surface is DesktopSceneWallpaper other)other.FrameTap=null;
+            if(primary?.Surface is DesktopSceneWallpaper scene){lockFeed.SetMode(LockScreenFeedMode.Frames);var feed=lockFeed;scene.FrameTap=(frame,width,height)=>feed.Publish(frame,width,height);}
+            else if(primary!=null&&primary.Entry.Kind=="Video"&&File.Exists(primary.Entry.Path))lockFeed.SetMode(LockScreenFeedMode.File,Path.GetFullPath(primary.Entry.Path));
+            else lockFeed.SetMode(LockScreenFeedMode.None);
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidOperationException){log(ex);CloseLockFeed();}
+    }
+    private void CloseLockFeed()
+    {
+        foreach(var video in videos.Values)if(video.Surface is DesktopSceneWallpaper scene)scene.FrameTap=null;
+        lockFeed?.Dispose();lockFeed=null;
+    }
     internal void SettingsChanged()
     {
-        if(disposed)return;
+        if(disposed)return;UpdateLockFeed();
         if(!settings.WallpaperEnabled)
         {
             if(wallpaperWasEnabled||pendingScenes.Count==0){wallpaperWasEnabled=false;CloseVideos();return;}
@@ -241,7 +289,7 @@ internal sealed class WallpaperController:IDisposable
         }
         else surface=desktop.CreateVideo(entry.Path,monitor,assignment.Placement,assignment.Volume,Failed);
         try{ConfigureSurface(surface,assignment);}catch{surface.Dispose();throw;}
-        CloseVideo(monitor.Id);videos[monitor.Id]=new(entry,assignment,monitor,surface);
+        CloseVideo(monitor.Id);videos[monitor.Id]=new(entry,assignment,monitor,surface);UpdateLockFeed();
     }
     private static void ConfigureSurface(IVideoWallpaper surface,WallpaperAssignment assignment)
     {
@@ -335,13 +383,15 @@ internal sealed class WallpaperController:IDisposable
         try
         {
             bool battery=settings.WallpaperPauseBattery&&desktop.OnBattery;
-            bool pauseForLock=locked&&settings.WallpaperPauseLocked;
+            // While MayBi's lock screen mod asks for frames, the wallpaper keeps playing under the lock.
+            bool lockDemand=lockFeed?.Demanded==true;
+            bool pauseForLock=locked&&settings.WallpaperPauseLocked&&!lockDemand;
             bool disconnected=sessionDisconnected;
             bool suspended=manualPause||pauseForLock||battery||systemSuspended||disconnected;
             var pending=pendingScenes.Values.ToArray();
             var watched=pending.Select(scene=>scene.Video.Monitor).Concat(videos.Values.Select(video=>video.Monitor))
                 .DistinctBy(monitor=>monitor.Id,StringComparer.OrdinalIgnoreCase).ToArray();
-            var covered=desktop.CoverageForDisplays(watched,!suspended&&settings.WallpaperPauseFullscreen,!suspended&&settings.WallpaperPauseMaximized);
+            var covered=desktop.CoverageForDisplays(watched,!suspended&&!presentationHold&&settings.WallpaperPauseFullscreen,!suspended&&!presentationHold&&settings.WallpaperPauseMaximized);
             var shared=covered.Values.FirstOrDefault(x=>x.Covered);
             bool promotedScene=false;
             void PauseForPolicy(ActiveVideo video)
@@ -467,7 +517,7 @@ internal sealed class WallpaperController:IDisposable
     private void SessionChanged(object sender,SessionSwitchEventArgs args)=>timer.Dispatcher.BeginInvoke(()=>HandleSessionChange(args.Reason));
     private void CloseVideo(string monitor){if(videos.Remove(monitor,out var video))video.Surface.Dispose();}
     private void ClosePendingScene(string monitor){if(pendingScenes.Remove(monitor,out var pending))pending.Video.Surface.Dispose();}
-    private void CloseVideos(){foreach(var id in pendingScenes.Keys.ToArray())ClosePendingScene(id);foreach(var video in videos.Values)video.Surface.Dispose();videos.Clear();ConfigureMonitoring();UpdatePlaybackStatus();WriteRuntimeStatus();}
+    private void CloseVideos(){foreach(var id in pendingScenes.Keys.ToArray())ClosePendingScene(id);foreach(var video in videos.Values)video.Surface.Dispose();videos.Clear();UpdateLockFeed();ConfigureMonitoring();UpdatePlaybackStatus();WriteRuntimeStatus();}
     private void Fail(Exception ex){log(ex);Status=ex.Message;Changed?.Invoke();}
-    public void Dispose(){if(disposed)return;disposed=true;CloseVideos();runtimeStatusWriter?.Complete();}
+    public void Dispose(){if(disposed)return;disposed=true;CloseVideos();CloseLockFeed();runtimeStatusWriter?.Complete();}
 }

@@ -59,6 +59,22 @@ internal static class WallpaperTests
             manager.Apply(video,new[]{desktop.Displays[0]},"Fit",0);Assert(desktop.Videos.Last().Paused&&manager.Paused,"Applying a video unexpectedly cleared an explicit manual pause.");
             manager.Stop();Assert(desktop.Videos.All(v=>v.Disposed)&&!settings.WallpaperEnabled,"Stop left decoders running.");
         });
+        test("Live lock screen starts only after real inactivity and never over videos, games or a locked session",()=>
+        {
+            var idle=TimeSpan.FromMinutes(6);
+            Assert(LiveLockPolicy.ShouldStart(true,5,idle,false,false,false,false),"Idle time past the limit did not start the live lock screen.");
+            Assert(!LiveLockPolicy.ShouldStart(false,5,idle,false,false,false,false),"A disabled live lock screen started.");
+            Assert(!LiveLockPolicy.ShouldStart(true,0,TimeSpan.FromHours(5),false,false,false,false),"Manual-only mode started on inactivity.");
+            Assert(!LiveLockPolicy.ShouldStart(true,5,TimeSpan.FromMinutes(4),false,false,false,false),"The live lock screen started too early.");
+            Assert(!LiveLockPolicy.ShouldStart(true,5,idle,true,false,false,false),"A second live lock screen started.");
+            Assert(!LiveLockPolicy.ShouldStart(true,5,idle,false,true,false,false),"The live lock screen started while Windows was locked.");
+            Assert(!LiveLockPolicy.ShouldStart(true,5,idle,false,false,true,false),"The live lock screen interrupted a video that keeps the display on.");
+            Assert(!LiveLockPolicy.ShouldStart(true,5,idle,false,false,false,true),"The live lock screen covered a full-screen app.");
+            Assert(!LiveLockPolicy.PointerMovedEnough(new(100,100),new(108,110))&&LiveLockPolicy.PointerMovedEnough(new(100,100),new(130,100)),"Pointer jitter handling is wrong.");
+            var settings=new Settings{WallpaperLiveLockIdleMinutes=-3};settings.NormalizeWallpapers();Assert(settings.WallpaperLiveLockIdleMinutes==0,"Negative idle minutes were kept.");
+            settings.WallpaperLiveLockIdleMinutes=100000;settings.NormalizeWallpapers();Assert(settings.WallpaperLiveLockIdleMinutes==LiveLockPolicy.MaximumIdleMinutes,"Idle minutes were not capped.");
+            Assert(!new Settings().WallpaperLiveLockEnabled&&new Settings().WallpaperLiveLockSyncFrame,"Live lock screen defaults changed.");
+        });
         test("Library borrows one wallpaper drawing without opening a decoder or changing playback",()=>
         {
             using var files=new Fixture();var entry=WallpaperLibraryService.Import(files.File("shared.mp4"));

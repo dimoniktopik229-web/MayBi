@@ -56,6 +56,7 @@ public sealed partial class App
                 Command("Command bar", "settings-keyboard", () => overlay?.ShowCommands()),
                 Command("MayDock settings", "dock-rail", () => ShowSettings("MayDock")),
                 Command("Send test notification", "bell", SendTestNotification),
+                Command("Live lock screen", "screen", () => LiveLock?.Show()),
                 Command("Restore Windows taskbars", "screen", () => WindowsShell?.Restore())),
             new Forms.ToolStripSeparator(),
             Command("Quit", "power", Quit)

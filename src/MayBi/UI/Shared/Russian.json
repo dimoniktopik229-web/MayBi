@@ -9645,5 +9645,17 @@
   "Utility icons sit next to your pinned apps in MayDock.": "Служебные значки располагаются рядом с закреплёнными приложениями в MayDock.",
   "Drag to reorder pinned items.": "Перетаскивайте, чтобы изменить порядок закреплённых элементов.",
   "Shown in MayBi Start": "Показывается в Пуске MayBi",
-  "Blur and tint behind MayBi Start": "Размытие и оттенок за Пуском MayBi"
+  "Blur and tint behind MayBi Start": "Размытие и оттенок за Пуском MayBi",
+  "Live lock screen": "Живой экран блокировки",
+  "Show after inactivity": "Показывать после бездействия",
+  "Use the current frame on the Windows lock screen": "Ставить текущий кадр на экран блокировки Windows",
+  "Only from the tray or this button": "Только из трея или этой кнопкой",
+  "Show live lock screen now": "Показать живой экран блокировки",
+  "Press any key or click to unlock": "Нажми любую клавишу или кликни, чтобы разблокировать",
+  "MayBi live lock screen": "Живой экран блокировки MayBi",
+  "Windows does not allow apps to animate its own lock screen. MayBi shows your live wallpaper with a clock instead; any key or click then locks Windows, whose lock screen shows a still frame of the same wallpaper.": "Windows не даёт программам анимировать свой экран блокировки. Поэтому MayBi показывает твои живые обои с часами, а по нажатию клавиши или клику блокирует Windows, где стоит кадр из тех же обоев.",
+  "It does not start while a video or game keeps the screen on, or while a full-screen app is open.": "Не включается, пока видео или игра не дают экрану погаснуть или открыто полноэкранное приложение.",
+  "Win+L always opens the regular Windows lock screen right away. Wallpaper Engine and web wallpapers show their cover image; videos and scenes playing in MayBi stay animated.": "Win+L всегда сразу открывает обычный экран блокировки Windows. Для обоев Wallpaper Engine и веб-обоев показывается обложка; видео и сцены, которые играют в MayBi, остаются живыми.",
+  "Send wallpaper to the lock screen mod": "Передавать обои моду экрана блокировки",
+  "For the MayBi Lock Screen Live Wallpaper mod (native/LockScreenMod in the MayBi repository), installed in Windhawk with LogonUI.exe added to its process list. Scenes play live on the real Windows lock screen; videos are played from their file. If the mod is missing nothing changes.": "Для мода MayBi Lock Screen Live Wallpaper (папка native/LockScreenMod в репозитории), установленного в Windhawk с LogonUI.exe в списке процессов. Сцены идут вживую на настоящем экране блокировки, видео играется из файла. Если мода нет, ничего не меняется."
 }
