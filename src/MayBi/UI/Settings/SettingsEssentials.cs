@@ -30,7 +30,8 @@ public sealed partial class SettingsWindow
     };
     // Detailed pages that only appear in the sidebar after "Show all settings".
     private static readonly HashSet<string> DetailedCategories=new(){"Motion","Controls","Clipboard","System"};
-    private readonly Dictionary<string,TextBlock> navigationGroups=new();
+    private readonly Dictionary<string,FrameworkElement> navigationGroups=new();
+    private readonly HashSet<string> collapsedGroups=new();
     private CheckBox? showAllSwitch;
     private bool revealAllSettings,revealAllNext;
     private bool ShowAllSettings=>Draft.SettingsShowAll || revealAllSettings;
@@ -42,7 +43,7 @@ public sealed partial class SettingsWindow
         string? lastGroup=null;
         foreach(var category in SettingsCategories)
         {
-            if(category.Group!=lastGroup){lastGroup=category.Group;var heading=UI.Caption(category.Group,10,SettingsTheme.Quiet);heading.Margin=new(12,navigation.Children.Count==0?2:18,0,5);navigationGroups[category.Group]=heading;navigation.Children.Add(heading);}
+            if(category.Group!=lastGroup){lastGroup=category.Group;var heading=NavigationGroupHeading(category.Group);heading.Margin=new(2,navigation.Children.Count==0?2:16,0,4);navigationGroups[category.Group]=heading;navigation.Children.Add(heading);}
             var item=category;var button=UI.CaptionButton(item.Title,()=>Navigate(item.Id));button.HorizontalContentAlignment=HorizontalAlignment.Left;button.Content=NavigationContent(CategoryIcon(item.Id),Localization.Text(item.Title));button.Padding=new(12,6,12,6);button.Margin=new(0,1,0,1);button.Tag=new CornerRadius(9);button.FontSize=13;button.MinHeight=38;button.ToolTip=Localization.Text(item.Description);navigationButtons[item.Id]=button;navigation.Children.Add(button);
         }
         var label2=new StackPanel();label2.Children.Add(UI.Caption("Show all settings",12));var hint=UI.Caption("Every option and its help text",10,UI.Muted);hint.Margin=new(0,3,0,0);label2.Children.Add(hint);
@@ -51,11 +52,26 @@ public sealed partial class SettingsWindow
         showAllSwitch.Click+=(_,_)=>SetShowAllSettings(showAllSwitch.IsChecked==true);
         RefreshNavigationMode();
     }
+    // Collapsible group title in the wide-tracked uppercase style; the page you are on never hides.
+    private FrameworkElement NavigationGroupHeading(string group)
+    {
+        var chevron=UI.Caption("\u2304",11,SettingsTheme.Quiet);
+        var title=UI.Caption(SpacedTitle(Localization.Text(group)),10,SettingsTheme.Quiet);
+        title.FontFamily=SettingsTheme.Display;title.FontWeight=FontWeights.Bold;title.VerticalAlignment=VerticalAlignment.Center;
+        var row=new DockPanel{LastChildFill=true};DockPanel.SetDock(chevron,Dock.Right);chevron.Margin=new(0,0,10,0);chevron.RenderTransformOrigin=new(.5,.5);
+        row.Children.Add(chevron);row.Children.Add(title);
+        var button=UI.CaptionButton(group,()=>{});
+        button.Content=row;button.Padding=new(10,5,4,5);button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Tag=new CornerRadius(8);
+        System.Windows.Automation.AutomationProperties.SetName(button,Localization.Text(group));
+        void Paint(){chevron.RenderTransform=new RotateTransform(collapsedGroups.Contains(group)?-90:0);}
+        button.Click+=(_,_)=>{if(!collapsedGroups.Remove(group))collapsedGroups.Add(group);Paint();RefreshNavigationMode();};
+        Paint();return button;
+    }
     private void RefreshNavigationMode()
     {
         bool all=Draft.SettingsShowAll;
-        foreach(var category in SettingsCategories)if(navigationButtons.TryGetValue(category.Id,out var button))button.Visibility=Visibility.Visible;
-        foreach(var group in navigationGroups)group.Value.Visibility=SettingsCategories.Any(c=>c.Group==group.Key && navigationButtons.TryGetValue(c.Id,out var b) && b.Visibility==Visibility.Visible)?Visibility.Visible:Visibility.Collapsed;
+        foreach(var category in SettingsCategories)if(navigationButtons.TryGetValue(category.Id,out var button))button.Visibility=collapsedGroups.Contains(category.Group)&&category.Id!=current?Visibility.Collapsed:Visibility.Visible;
+        foreach(var group in navigationGroups)group.Value.Visibility=SettingsCategories.Any(c=>c.Group==group.Key && navigationButtons.ContainsKey(c.Id))?Visibility.Visible:Visibility.Collapsed;
         if(showAllSwitch!=null && showAllSwitch.IsChecked!=all)showAllSwitch.IsChecked=all;
     }
 
