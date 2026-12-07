@@ -81,7 +81,23 @@ internal sealed class StartKeyHook:IDisposable
         try
         {
             if(Volatile.Read(ref disposed)!=0)return;
-            Reconcile();Dispatcher.Run();
+            Reconcile();
+            // Windows silently removes a low-level hook that once answered too
+            // slowly, and installation can fail at logon. Retry a missing hook
+            // and periodically re-arm the installed one while Win is not held.
+            int ticks=0;
+            var keeper=new DispatcherTimer(TimeSpan.FromSeconds(30),DispatcherPriority.Background,(_,_)=>
+            {
+                try
+                {
+                    if(Volatile.Read(ref disposed)!=0||(Volatile.Read(ref mode)&1)!=0)return;
+                    if(++ticks%10==0&&!policy.Tracking)RemoveHook();
+                    Reconcile();
+                }
+                catch{}
+            },loop);
+            keeper.Start();
+            Dispatcher.Run();
         }
         catch { /* If installation fails, leave Windows input untouched. */ }
         finally{RemoveHook();Volatile.Write(ref inputDispatcher,null);}
@@ -145,8 +161,25 @@ internal sealed class StartKeyHook:IDisposable
     internal static string LastWindowsRoute {get;private set;}="";
     internal static async void OpenWindowsStart()
     {
-        LastWindowsRequestSucceeded=await WindowsStartShell.Show();
-        LastWindowsRoute="Immersive Start view";
+        try
+        {
+            LastWindowsRequestSucceeded=await WindowsStartShell.Show();
+            LastWindowsRoute="Immersive Start view";
+        }
+        catch{LastWindowsRequestSucceeded=false;}
+        // Only fall back when the shell call itself failed: if Start opened but
+        // was slow to report visibility, Ctrl+Esc would close it again.
+        if(LastWindowsRequestSucceeded||WindowsStartShell.LastError>=0)return;
+        // The shell interface is undocumented and can change between Windows
+        // builds. Ctrl+Esc is the documented Start shortcut; tagged input is
+        // ignored by this hook, so it reaches the shell unchanged.
+        try
+        {
+            var events=new[]{Key(0x11,false),Key(0x1B,false),Key(0x1B,true),Key(0x11,true)};
+            LastWindowsRequestSucceeded=SendInput((uint)events.Length,events,Marshal.SizeOf<Input>())==(uint)events.Length;
+            LastWindowsRoute="Ctrl+Esc fallback";
+        }
+        catch{}
     }
     private static Input Key(ushort key,bool up)=>new(){Type=1,Data=new Union{Keyboard=new(){Scan=(ushort)MapVirtualKey(key,0),Flags=8u|(up?2u:0u)|(key is 0x5B or 0x5C?1u:0u),Extra=Tag}}};
     // Use an unassigned virtual key, without translating it into a hardware scan code or a system shortcut.

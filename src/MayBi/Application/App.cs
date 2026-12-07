@@ -144,6 +144,46 @@ public sealed partial class App : Application
     }
     protected override async void OnStartup(StartupEventArgs e)
     {
+        // async void cannot report failures: a startup exception used to leave
+        // a windowless process holding the single-instance mutex.
+        AppDomain.CurrentDomain.UnhandledException+=OnFatalException;
+        System.Threading.Tasks.TaskScheduler.UnobservedTaskException+=(_,args)=>{try{Store?.Log(args.Exception);}catch{}args.SetObserved();};
+        try{await StartupCore(e);}
+        catch(Exception error)
+        {
+            try{Store?.Log(error);}catch{}
+            try{WindowsShell?.EmergencyRestore();}catch{}
+            try{Forms.MessageBox.Show(Localization.Text("MayBi could not start. Details were saved to errors.log."),"MayBi",Forms.MessageBoxButtons.OK,Forms.MessageBoxIcon.Error);}catch{}
+            Shutdown(1);
+        }
+    }
+    private void OnFatalException(object? sender,UnhandledExceptionEventArgs args)
+    {
+        // Runs on the failing thread right before the process dies: give the
+        // user back their Windows taskbars and keep a record, nothing else.
+        try{WindowsShell?.EmergencyRestore();}catch{}
+        try{if(args.ExceptionObject is Exception error)Store?.Log(error);}catch{}
+        try{if(tray!=null)tray.Visible=false;}catch{}
+    }
+    private readonly System.Collections.Generic.Dictionary<string,DateTime> recentFailureNotices=new();
+    private void OnDispatcherException(object sender,DispatcherUnhandledExceptionEventArgs args)
+    {
+        args.Handled=true;
+        try
+        {
+            Store.Log(args.Exception);
+            // A fault that repeats on every timer tick must not show a notice every second.
+            string key=args.Exception.GetType().FullName+"|"+args.Exception.Message;
+            var now=DateTime.UtcNow;
+            if(recentFailureNotices.TryGetValue(key,out var last) && now-last<TimeSpan.FromMinutes(10))return;
+            if(recentFailureNotices.Count>64)recentFailureNotices.Clear();
+            recentFailureNotices[key]=now;
+            Notify(Localization.Text("Something went wrong"), Localization.Text("The operation failed. Details were saved to errors.log."));
+        }
+        catch{}
+    }
+    private async System.Threading.Tasks.Task StartupCore(StartupEventArgs e)
+    {
         var startupClock=System.Diagnostics.Stopwatch.StartNew();
         PrivateDiagnostics.SetServiceState(DiagnosticService.Application,DiagnosticServiceState.Starting);
         base.OnStartup(e);
@@ -195,7 +235,7 @@ public sealed partial class App : Application
         InitializeNativeRunDialog();
         InitializeSteamExplorer();
         Session=diagnosticPath==null?Store.Load<SessionState>("session"):new SessionState();Session.Timer??=new();Session.Focus??=new();Session.Stopwatch??=new();Session.Stopwatch.Recover();NamedTimerSchedule.Normalize(Session);TimerUnlockReminders.Normalize(Session);
-        DispatcherUnhandledException+=(_,args)=> { Store.Log(args.Exception);args.Handled=true;Notify(Localization.Text("Something went wrong"), Localization.Text("The operation failed. Details were saved to errors.log.")); };
+        DispatcherUnhandledException+=OnDispatcherException;
         PowerTimer=new(StartPower.Execute,ex=>{Store.Log(ex);Notify(Localization.Text("Power"),ex.Message);},appearanceChoice:()=>Settings.PowerTimerAppearance,rareChance:()=>Settings.PetRareReactions&&Settings.PetLiveReactions?Settings.PetReactionChance:0);
         Audio=new(Store.Log){SpectrumEnabled=Settings.WaveformSource=="Spectrum"};Media=new(Store.Log);Productivity=new(Store,Store.Log,diagnosticPath==null);Productivity.SetClipboardEnabled(Settings.ClipboardHistory);
         AmbientAudio=new(this);
@@ -501,31 +541,36 @@ public sealed partial class App : Application
     private void QuitInterface(){quitting=true;Shutdown();}
     protected override void OnExit(ExitEventArgs e)
     {
-        volumeKeys?.Dispose();volumeKeys=null;
-        desktopContextMenu?.Dispose();desktopContextMenu=null;
-        WindowsShell?.Dispose();
-        ExplorerStyle?.Dispose();
-        WindowBorders?.Dispose();
-        nativeRunDialog?.Dispose();
-        if(Wallpapers!=null)SettingsChanged-=Wallpapers.SettingsChanged;Wallpapers?.Dispose();
-        TrayCaptureHost.Stop();
-        DesktopDock?.Dispose();Tools?.Dispose();MayFinder?.Dispose();startMenu?.DisposeMenu();
-        PowerTimer?.Dispose();
-        DisposeRuntimeRecovery();
-        if(Assistant!=null)Assistant.Changed-=RefreshAssistantTray;Assistant?.Dispose();assistantWindow?.Close();
-        welcomeWindow?.Close();tick?.Stop();Weather?.Dispose();AmbientAudio?.Dispose();Lyrics.Dispose();CountdownAudio.Dispose();Downloads?.Dispose();ExternalNotifications?.Dispose();Updates?.Dispose();ReleaseFeed?.Dispose();
-        if(Session!=null) SaveSession();
-        Previews?.Dispose();overlay?.Cleanup();try{Awake?.Dispose();}catch(Exception ex){Store?.Log(ex);}Productivity?.Dispose();Media?.Dispose();Audio?.Dispose();Brightness?.Dispose();
-        if(tray!=null)
+        // Each step is isolated: one failing Dispose must not skip the tray
+        // icon removal, taskbar restore or the single-instance mutex release.
+        void Safe(Action step){try{step();}catch(Exception ex){try{Store?.Log(ex);}catch{}}}
+        Safe(()=>{volumeKeys?.Dispose();volumeKeys=null;});
+        Safe(()=>{desktopContextMenu?.Dispose();desktopContextMenu=null;});
+        Safe(()=>WindowsShell?.Dispose());
+        Safe(()=>ExplorerStyle?.Dispose());
+        Safe(()=>WindowBorders?.Dispose());
+        Safe(()=>nativeRunDialog?.Dispose());
+        Safe(()=>{if(Wallpapers!=null)SettingsChanged-=Wallpapers.SettingsChanged;Wallpapers?.Dispose();});
+        Safe(TrayCaptureHost.Stop);
+        Safe(()=>DesktopDock?.Dispose());Safe(()=>Tools?.Dispose());Safe(()=>MayFinder?.Dispose());Safe(()=>startMenu?.DisposeMenu());
+        Safe(()=>PowerTimer?.Dispose());
+        Safe(DisposeRuntimeRecovery);
+        Safe(()=>{if(Assistant!=null)Assistant.Changed-=RefreshAssistantTray;Assistant?.Dispose();});Safe(()=>assistantWindow?.Close());
+        Safe(()=>welcomeWindow?.Close());Safe(()=>tick?.Stop());Safe(()=>Weather?.Dispose());Safe(()=>AmbientAudio?.Dispose());Safe(Lyrics.Dispose);Safe(CountdownAudio.Dispose);Safe(()=>Downloads?.Dispose());Safe(()=>ExternalNotifications?.Dispose());Safe(()=>Updates?.Dispose());Safe(()=>ReleaseFeed?.Dispose());
+        Safe(()=>{if(Session!=null) SaveSession();});
+        Safe(()=>Previews?.Dispose());Safe(()=>overlay?.Cleanup());Safe(()=>Awake?.Dispose());Safe(()=>Productivity?.Dispose());Safe(()=>Media?.Dispose());Safe(()=>Audio?.Dispose());Safe(()=>Brightness?.Dispose());
+        Safe(()=>
         {
+            if(tray==null)return;
             tray.Visible=false;
             var menu=tray.ContextMenuStrip;
             tray.ContextMenuStrip=null;
             tray.Dispose();
             menu?.Dispose();
-        }
-        trayIcon?.Dispose();trayIcon=null;
-        openWait?.Unregister(null);exitWait?.Unregister(null);openEvent?.Dispose();exitEvent?.Dispose();mutex?.Dispose();base.OnExit(e);
+        });
+        Safe(()=>{trayIcon?.Dispose();trayIcon=null;});
+        Safe(()=>{openWait?.Unregister(null);exitWait?.Unregister(null);});Safe(()=>{openEvent?.Dispose();exitEvent?.Dispose();});Safe(()=>mutex?.Dispose());
+        base.OnExit(e);
     }
     public bool Quitting=>quitting;
 }

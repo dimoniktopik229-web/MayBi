@@ -86,7 +86,7 @@ public sealed class WebWallpaperHost:IDisposable
             var resource=policy.Read(new Uri(e.Request.Uri));
             e.Response=view.CoreWebView2.Environment.CreateWebResourceResponse(new MemoryStream(resource.Data,false),200,"OK",headers+"Content-Type: "+resource.Mime+"\r\nContent-Length: "+resource.Data.Length);ServedResources++;
         }
-        catch(Exception error) when(error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch(Exception error) when(error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidDataException or UriFormatException)
         {
             e.Response=view.CoreWebView2.Environment.CreateWebResourceResponse(new MemoryStream(),403,"Blocked",headers+"Content-Type: text/plain");BlockedResources++;
         }

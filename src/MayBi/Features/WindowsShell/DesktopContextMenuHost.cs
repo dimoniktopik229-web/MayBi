@@ -67,10 +67,10 @@ internal sealed class DesktopContextMenuHost : IDisposable
         if(code<0||Volatile.Read(ref disposed)!=0)return Native.CallNextHookEx(hook,code,message,data);
         int kind=message.ToInt32();
         if(kind is not (MouseMove or RightDown or RightUp))return Native.CallNextHookEx(hook,code,message,data);
-        var mouse=Marshal.PtrToStructure<MouseData>(data);
-        if((mouse.Flags&1)!=0)return Native.CallNextHookEx(hook,code,message,data);
         try
         {
+            var mouse=Marshal.PtrToStructure<MouseData>(data);
+            if((mouse.Flags&1)!=0)return Native.CallNextHookEx(hook,code,message,data);
             if(kind==MouseMove&&mouse.Point!=pointer)
             {
                 pointer=mouse.Point;
@@ -99,7 +99,7 @@ internal sealed class DesktopContextMenuHost : IDisposable
                 return new(1);
             }
         }
-        catch(Exception) { /* A failed shell query leaves the current desktop interaction with Windows. */ }
+        catch(Exception error){try{app.Store.Log(error);}catch{} /* A managed exception must never escape the hook; the event falls through to Windows. */}
         return Native.CallNextHookEx(hook,code,message,data);
     }
 
