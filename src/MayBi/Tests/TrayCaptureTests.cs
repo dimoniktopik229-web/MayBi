@@ -93,6 +93,9 @@ internal static class TrayCaptureTests
         test("Tray capture a refused re-ADD never overrides an already accepted callback",!existing.ObserveExisting(add with{Callback=0x8005},stamp,1)&&existing.TryGet(identity,out var kept)&&kept.Callback==0x8001);
         test("Tray capture a refused re-ADD without a valid callback or as another operation recovers nothing",!new TrayCaptureCache().ObserveExisting(add with{Flags=0x20},stamp,1)&&!new TrayCaptureCache().ObserveExisting(add with{Operation=1},stamp,1));
         test("Tray capture inferred versions are never written to the warm handoff",existing.Export(1).Length==1&&new Func<bool>(()=>{var c=new TrayCaptureCache();c.ObserveExisting(add,stamp,1);return c.Export(1).Length==0;})());
+        test("Tray Qt convention matches only Qt tray message window classes",TrayQtConvention.IsTrayWindowClass("Qt6111TrayIconMessageWindowClass")&&TrayQtConvention.IsTrayWindowClass("Qt51519TrayIconMessageWindowClass")&&!TrayQtConvention.IsTrayWindowClass("QtTrayIconMessageWindowClass")&&!TrayQtConvention.IsTrayWindowClass("QtXTrayIconMessageWindowClass")&&!TrayQtConvention.IsTrayWindowClass("Electron_NotifyIconHostWindow"));
+        var qt=new TrayCaptureCache();var qtAdd=add with{IconGuid=Guid.Empty,Flags=1,Uid=0,Callback=TrayQtConvention.Callback};
+        test("Tray Qt convention adopts WM_APP+101 with NOTIFYICON_VERSION_4 for a pre-start Qt icon",qt.ObserveExisting(qtAdd,stamp,1,TrayQtConvention.Version)&&qt.TryGet(qtAdd.Identity,out var qtTarget)&&qtTarget.Callback==0x8065&&qtTarget.Version==4&&qt.Export(1).Length==0);
         var separate=new TrayCaptureCache();var otherGuid=Guid.NewGuid();
         var first=add with{Uid=0};var second=first with{IconGuid=otherGuid,Callback=0x8002};var legacy=first with{IconGuid=Guid.Empty,Flags=1,Callback=0x8003};
         separate.Observe(first,true,stamp,1);separate.Observe(first with{Operation=4,Version=4},true,stamp,1);
