@@ -29,6 +29,7 @@ public sealed partial class SettingsWindow
         page.Children.Add(HomeHero());
         page.Children.Add(HomeChips());
         page.Children.Add(HomeQuickSettings());
+        page.Children.Add(HomeLooks());
 
         var tiles=new UniformGrid{Columns=2,Margin=new(-6,0,-6,0)};
         UI.LocalizedName(tiles,"Common tasks");
@@ -220,6 +221,45 @@ public sealed partial class SettingsWindow
         Add(Check("Always tucked",s.AlwaysTucked,v=>s.AlwaysTucked=v));
         Add(Check("Show synced lyrics in the media panel",s.LyricsEnabled,v=>s.LyricsEnabled=v));
         grid.SizeChanged+=(_,args)=>grid.Columns=args.NewSize.Width<640?1:3;
+        host.Children.Add(grid);
+        return host;
+    }
+
+    // Ready-made looks as tiles drawn over the person's own wallpaper; a click applies the pack.
+    private FrameworkElement HomeLooks()
+    {
+        var host=new StackPanel{Margin=new(0,0,0,8)};
+        host.Children.Add(HomeLabel("Looks"));
+        var grid=new UniformGrid{Columns=4,Margin=new(-4,0,-4,10)};
+        var s=Draft;
+        var packs=AppearancePackPolicy.BuiltIn.Select(entry=>(Caption:Localization.Text(entry.Caption),Pack:entry.Pack))
+            .Concat(s.AppearancePacks.Select(pack=>(Caption:pack.Name,Pack:pack))).Take(12).ToArray();
+        foreach(var (caption,pack) in packs)
+        {
+            Color fill=pack.Style switch
+            {
+                "Dark"=>Color.FromRgb(0x18,0x18,0x1C),
+                "Light"=>Color.FromRgb(0xF3,0xF3,0xF6),
+                _=>pack.Palette=="Wallpaper"?WallpaperTint.Current:UI.Brush(pack.Tint).Color
+            };
+            byte alpha=(byte)(pack.Style=="Glass"?Math.Clamp(pack.GlassOpacity,.3,.9)*255:235);
+            bool light=pack.Style=="Light";
+            var accent=SettingsTheme.AccentColor(pack.UiAccent);
+            var photo=new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill};photo.Freeze();
+            var card=new Border{Width=64,Height=34,CornerRadius=new(Math.Clamp(pack.CornerRadius,4,14)),Background=new SolidColorBrush(Color.FromArgb(alpha,fill.R,fill.G,fill.B)),
+                BorderBrush=new SolidColorBrush(Color.FromArgb(0x55,255,255,255)),BorderThickness=new(1),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
+                Child=new Border{Width=26,Height=5,CornerRadius=new(3),Background=new SolidColorBrush(accent),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
+            var art=new Border{Height=78,CornerRadius=new(12),Background=Accessibility.HighContrast?SystemColors.WindowBrush:photo,Child=card};
+            var name=UI.Caption(caption,12,SettingsTheme.Bone);name.Margin=new(2,7,2,0);name.TextTrimming=TextTrimming.CharacterEllipsis;
+            var content=new StackPanel{Children={art,name}};
+            var tile=UI.CaptionButton(caption,()=>{AppearancePackPolicy.Apply(Draft,pack);Save();Navigate(current);});
+            tile.Content=content;tile.Padding=new(7,7,7,8);tile.Margin=new(4,0,4,8);tile.Tag=new CornerRadius(15);
+            tile.Background=HomeSurface();tile.BorderBrush=SettingsTheme.Line;tile.BorderThickness=new(1);
+            MayFinderAppearance.Preserve(art);MayFinderAppearance.Preserve(card);
+            AutomationProperties.SetName(tile,Localization.Text("Looks")+": "+caption);
+            grid.Children.Add(tile);
+        }
+        grid.SizeChanged+=(_,args)=>grid.Columns=args.NewSize.Width<560?2:args.NewSize.Width<820?3:4;
         host.Children.Add(grid);
         host.Children.Add(HomeLabel("Common tasks"));
         return host;
