@@ -128,7 +128,8 @@ public sealed partial class SettingsWindow
 
     private double ArrangeWorkspaceEditor(Grid workspace, double inset)
     {
-        bool show = UsesContextRail(current) && (current != "WidgetBuilder" || workspaceSelection != null);
+        // The editor slides in only while a tile is open; otherwise the settings use the full width.
+        bool show = UsesContextRail(current) && workspaceSelection != null;
         workspaceEditor!.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         workspaceEditorSplitter!.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         var editorColumn = workspace.ColumnDefinitions[1];
@@ -259,7 +260,7 @@ public sealed partial class SettingsWindow
             workspaceSelection = null;
             ResetWorkspaceEditorHeader();
             RestoreWorkspaceOverview();
-            if (current == "WidgetBuilder") refreshSettingsLayout?.Invoke();
+            refreshSettingsLayout?.Invoke();
         };
         PaintWorkspaceTile(tile, false);
         if (disclosure.IsExpanded) OpenWorkspaceTile(tile);
@@ -281,7 +282,7 @@ public sealed partial class SettingsWindow
         workspaceEditorClose!.Visibility = Visibility.Visible;
         workspaceEditorScroll?.ScrollToTop();
         PaintWorkspaceTile(tile, true);
-        if (current == "WidgetBuilder") refreshSettingsLayout?.Invoke();
+        refreshSettingsLayout?.Invoke();
         if (UsesDesktopPreviewRail(current) && !UsesIllustratedSettings(current) && !restoringAppearanceDisclosures)
         {
             if (sectionDefaultPreview.TryGetValue((string)tile.Frame.Tag,out var show))show();

@@ -118,13 +118,27 @@ internal sealed class AppearanceThemePreview : Grid
         comparisonPadding=lightButton.Padding;
         AutomationProperties.SetAutomationId(lightButton, "appearance-theme-light-sample");
         AutomationProperties.SetAutomationId(darkButton, "appearance-theme-dark-sample");
-        lightButton.Margin = new(0, 0, 6, 4);
-        darkButton.Margin = new(0, 0, 0, 4);
-        samples = new WrapPanel { Margin = new(0, 7, 0, 0), Children = { lightButton, darkButton } };
+        // A small segmented pill floats on the wallpaper instead of a row of
+        // full buttons under the scene.
+        foreach (var button in new[] { lightButton, darkButton })
+        {
+            button.Margin = new(0);
+            button.BorderThickness = new(0);
+            button.MinHeight = 0;
+            button.Padding = new(10, 4, 10, 4);
+            if (button.Content is TextBlock text) text.FontSize = 11;
+        }
+        samples = new WrapPanel { Children = { lightButton, darkButton } };
         samples.SizeChanged += (_, _) => FitContents();
         SizeChanged += (_, _) => ArrangeSampleDetails();
-        SetRow(samples, 1);
-        Children.Add(samples);
+        desktop.Children.Add(new Border
+        {
+            Child = samples, CornerRadius = new(13), Padding = new(2), Margin = new(10),
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+            Background = Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#73000000"),
+            BorderBrush = Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#2EFFFFFF"),
+            BorderThickness = new(1)
+        });
 
         // Override the Settings window's own tone so an uncommitted light/dark
         // sample can be read in Settings with the opposite applied theme.
@@ -196,7 +210,7 @@ internal sealed class AppearanceThemePreview : Grid
     private void FitContents()
     {
         stage.MinHeight = Math.Max(148, content.DesiredSize.Height + frame.Margin.Top + frame.Margin.Bottom + 2);
-        MinHeight = stage.MinHeight + Math.Max(38, samples.ActualHeight) + samples.Margin.Top;
+        MinHeight = stage.MinHeight;
     }
 
     private void ArrangeSampleDetails()
@@ -207,9 +221,6 @@ internal sealed class AppearanceThemePreview : Grid
         cover.Visibility=heading.Visibility=small?Visibility.Collapsed:Visibility.Visible;
         frame.Margin=small?new Thickness(7,material.Notch?0:8,7,8):new Thickness(12,material.Notch?0:12,12,12);
         content.Margin=small?new Thickness(19,10,19,10):new Thickness(23,18,23,16);
-        double width=small?Math.Max(1,(ActualWidth-8)/2):double.NaN;
-        lightButton.Width=darkButton.Width=width;
-        lightButton.Padding=darkButton.Padding=small?new Thickness(4,7,4,7):comparisonPadding;
         lightButton.HorizontalContentAlignment=darkButton.HorizontalContentAlignment=HorizontalAlignment.Center;
         if(lightButton.Content is TextBlock lightCaption)
             lightCaption.Text=Localization.Text(small?"Light preview":followsWindows?"Light mode example":"Light wallpaper example");
@@ -237,9 +248,10 @@ internal sealed class AppearanceThemePreview : Grid
             caption.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
             caption.Foreground = Accessibility.HighContrast && selected ? SystemColors.HighlightTextBrush : SettingsTheme.Bone;
         }
-        button.Background = selected ? SettingsTheme.SelectionSurface : SettingsTheme.Card;
-        button.BorderBrush = selected ? SettingsTheme.NeutralAccent : SettingsTheme.Line;
-        button.BorderThickness = new(1);
+        button.Background = Accessibility.HighContrast
+            ? selected ? SystemColors.HighlightBrush : SystemColors.WindowBrush
+            : selected ? UI.Brush("#38FFFFFF") : Brushes.Transparent;
+        button.BorderThickness = new(0);
         AutomationProperties.SetItemStatus(button, selected ? Localization.Text("Selected for live preview") : "");
     }
 }

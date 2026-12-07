@@ -73,6 +73,13 @@ internal static class NativeSettingsAutomationFixture
         }
         if(desktopCategory=="MayDock"&&arguments.Contains("--settings-uia-library-samples"))
             SeedLibrary(app.Settings,directory);
+        // Captures for the owner: their pet and their real desktop picture.
+        if(Array.Find(arguments,a=>a.StartsWith("--preview-pet=",StringComparison.Ordinal)) is {} pet)app.Settings.SelectPetCharacter(pet["--preview-pet=".Length..]);
+        if(PreviewArtwork.RealWallpaperInDiagnostics)
+        {
+            WallpaperTint.Refresh();
+            for(int wait=0;wait<40&&WallpaperTint.Image==null;wait++)await Task.Delay(100);
+        }
         app.ChangeSettings();
         var settings=new SettingsWindow(app){Title="MayBi · Synthetic settings",ShowActivated=general||illustrated||appearance||ambience||motion||layout||desktop};
         var anchor=UI.CaptionButton("Open sample menu",()=>{});

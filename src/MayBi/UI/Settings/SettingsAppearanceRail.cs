@@ -48,7 +48,7 @@ public sealed partial class SettingsWindow
     private bool appearancePreviewScheduled,appearanceSystemLight,appearanceDarkWallpaper;
     private string appearanceNavigationPage="media";
     private TimerAppearance nextAppearanceAuto=TimerAppearance.Liquid;
-    private double requestedPreviewHeight=280;
+    private double requestedPreviewHeight=300;
     private double requestedDesktopMenuPreviewHeight=425;
     private double appearanceSceneHeightLimit=double.PositiveInfinity;
     private double ambienceGeometryViewportLimit=150;
@@ -62,22 +62,38 @@ public sealed partial class SettingsWindow
         appearanceRailLayout.RowDefinitions.Add(new(){Height=GridLength.Auto});
         appearanceRailLayout.RowDefinitions.Add(new());
         appearanceRailLayout.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        var header=new DockPanel{Margin=new(10,5,10,5),MinHeight=33};
-        appearanceRailEye.Margin=new(0,0,8,0);appearanceRailEye.VerticalAlignment=VerticalAlignment.Center;
-        DockPanel.SetDock(appearanceRailEye,Dock.Left);header.Children.Add(appearanceRailEye);
-        appearancePreviewValue.Foreground=SettingsTheme.Quiet;
-        appearancePreviewValue.MaxWidth=110;
-        appearancePreviewValue.VerticalAlignment=VerticalAlignment.Center;
-        appearancePreviewValue.TextAlignment=TextAlignment.Right;
-        DockPanel.SetDock(appearancePreviewValue,Dock.Right);header.Children.Add(appearancePreviewValue);
+        // Header: one caption pill in wide-tracked capitals ("THEME · LIQUID GLASS") and a
+        // collapse pill. The name and value blocks stay as the data source for the caption.
         appearanceRailTitle.FontWeight=FontWeights.Bold;
         AutomationProperties.SetHeadingLevel(appearanceRailTitle,AutomationHeadingLevel.Level2);
-        appearancePreviewName.Foreground=SettingsTheme.Quiet;
-        appearancePreviewName.TextTrimming=TextTrimming.CharacterEllipsis;
-        appearancePreviewName.TextWrapping=TextWrapping.NoWrap;
-        header.Children.Add(new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={appearanceRailTitle,appearancePreviewName}});
+        appearanceRailTitle.Visibility=appearanceRailEye.Visibility=Visibility.Collapsed;
+        appearancePreviewName.TextTrimming=appearancePreviewValue.TextTrimming=TextTrimming.CharacterEllipsis;
+        appearancePreviewName.TextWrapping=appearancePreviewValue.TextWrapping=TextWrapping.NoWrap;
+        appearancePreviewName.FontFamily=SettingsTheme.Display;appearancePreviewName.FontWeight=FontWeights.Bold;
+        appearancePreviewName.FontSize=10.5*Accessibility.TextScale;appearancePreviewValue.FontSize=11.5*Accessibility.TextScale;
+        appearancePreviewName.VerticalAlignment=appearancePreviewValue.VerticalAlignment=VerticalAlignment.Center;
+        var spaced=new TextBlock{FontFamily=SettingsTheme.Display,FontWeight=FontWeights.Bold,FontSize=10.5*Accessibility.TextScale,
+            VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};
+        spaced.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding(nameof(TextBlock.Text)){Source=appearancePreviewName,Converter=SpacedCaption.Instance});
+        spaced.SetBinding(TextBlock.ForegroundProperty,new System.Windows.Data.Binding(nameof(TextBlock.Foreground)){Source=appearancePreviewName});
+        appearancePreviewName.Visibility=Visibility.Collapsed;
+        var dot=UI.Text("·",12,SettingsTheme.Quiet);dot.Margin=new(8,0,8,0);dot.VerticalAlignment=VerticalAlignment.Center;
+        dot.SetBinding(VisibilityProperty,new System.Windows.Data.Binding(nameof(TextBlock.Text)){Source=appearancePreviewValue,Converter=SpacedCaption.Presence});
+        var caption=new Border
+        {
+            CornerRadius=new(12),Padding=new(12,5,12,6),HorizontalAlignment=HorizontalAlignment.Left,
+            Background=new SolidColorBrush(Color.FromArgb(70,0,0,0)),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
+            Child=new StackPanel{Orientation=Orientation.Horizontal,Children={spaced,appearancePreviewName,dot,appearancePreviewValue}}
+        };
+        MayFinderAppearance.Preserve(caption);
+        appearancePreviewCollapse=UI.CaptionButton("Collapse preview",ToggleAppearancePreviewCollapsed);
+        appearancePreviewCollapse.Padding=new(10,3,10,4);appearancePreviewCollapse.MinHeight=28;appearancePreviewCollapse.Tag=new CornerRadius(12);
+        appearancePreviewCollapse.VerticalAlignment=VerticalAlignment.Center;appearancePreviewCollapse.Margin=new(8,0,0,0);
+        DockPanel.SetDock(appearancePreviewCollapse,Dock.Right);
+        PaintAppearancePreviewCollapse();
+        var header=new DockPanel{Margin=new(12,10,12,4),MinHeight=30,LastChildFill=false,Children={appearancePreviewCollapse,caption}};
         ThemeInk.SetTone(header,Tone.Fixed);
-        appearanceRailLayout.Children.Add(new Border{Child=header,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(0,0,0,1)});
+        appearanceRailLayout.Children.Add(header);
         appearancePreviewNote.Foreground=SettingsTheme.Quiet;
         appearancePreviewNote.Margin=new(0,8,0,0);
         var stack=new StackPanel {Margin=new(8,6,8,6),Children={appearancePreviewBody,appearancePreviewNote}};
@@ -97,44 +113,9 @@ public sealed partial class SettingsWindow
         };
         Grid.SetRow(appearanceRailScroll,1);
         appearanceRailLayout.Children.Add(appearanceRailScroll);
-        var grip=new Thumb{Height=13,Focusable=true,Cursor=Cursors.SizeNS};
-        var thumbSurface=new FrameworkElementFactory(typeof(Border));
-        thumbSurface.SetValue(Border.BackgroundProperty, Brushes.Transparent);
-        thumbSurface.SetValue(Border.BorderBrushProperty, SettingsTheme.LineSoft);
-        thumbSurface.SetValue(Border.BorderThicknessProperty, new Thickness(0,1,0,0));
-        var gripLine=new FrameworkElementFactory(typeof(Border));
-        gripLine.SetResourceReference(Border.BackgroundProperty, "ControlText");
-        gripLine.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
-        gripLine.SetValue(WidthProperty, 36d);
-        gripLine.SetValue(HeightProperty, 2d);
-        thumbSurface.AppendChild(gripLine);
-        grip.Template=new ControlTemplate(typeof(Thumb)){VisualTree=thumbSurface};
-        grip.FocusVisualStyle=(Style)FindResource("KeyboardFocusOutline");
-        UI.LocalizedName(grip,"Resize live preview");
-        AutomationProperties.SetAutomationId(grip,"settings-preview-resize");
-        grip.ToolTip=Localization.Text("Resize live preview");
-        void Resize(double requested)
-        {
-            var (min,max)=PreviewHeightLimits(workspace);
-            if (ComparingDesktopMenus) requestedDesktopMenuPreviewHeight=Math.Clamp(requested,min,max);
-            else requestedPreviewHeight=Math.Clamp(requested,min,max);
-            refreshSettingsLayout?.Invoke();
-        }
-        grip.DragDelta+=(_,e)=>Resize(workspace.RowDefinitions[1].ActualHeight+e.VerticalChange);
-        grip.PreviewKeyDown+=(_,e)=>
-        {
-            double height=workspace.RowDefinitions[1].ActualHeight;
-            double? requested=e.Key switch
-            {
-                Key.Up=>height-20,Key.Down=>height+20,Key.Home=>0,Key.End=>double.MaxValue,_=>null
-            };
-            if(requested is null)return;
-            Resize(requested.Value);e.Handled=true;
-        };
-        Grid.SetRow(grip,2);
-        appearanceRailLayout.Children.Add(grip);
-        appearanceRail=new GeneralPreviewSurface{Child=appearanceRailLayout,CornerRadius=new(13),BorderThickness=new(1),
-            BorderBrush=SettingsTheme.Line,Background=SettingsTheme.Card,Visibility=Visibility.Collapsed};
+        appearanceRail=new GeneralPreviewSurface{Child=appearanceRailLayout,CornerRadius=new(18),BorderThickness=new(1),
+            BorderBrush=SettingsTheme.Line,Background=SettingsTheme.Card,Visibility=Visibility.Collapsed,
+            Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=28,ShadowDepth=6,Direction=270,Opacity=.32,Color=Colors.Black}};
         UI.LocalizedName(appearanceRail,"Selected setting preview");
         AutomationProperties.SetAutomationId(appearanceRail,"appearance-live-preview");
         AutomationProperties.SetAutomationId(appearancePreviewName,"appearance-preview-title");
@@ -160,6 +141,8 @@ public sealed partial class SettingsWindow
         double requested=ComparingDesktopMenus?requestedDesktopMenuPreviewHeight:requestedPreviewHeight;
         double topHeight=showing?Math.Clamp(requested,min,max):0;
         if(topHeight<62)topHeight=0;
+        // Collapsed: a thin strip with the caption and the expand pill; pinned above the settings either way.
+        if(showing&&appearancePreviewCollapsed&&topHeight>0)topHeight=Math.Round(52*Accessibility.TextScale);
         var reservedHeight=new GridLength(topHeight);
         double scale=Accessibility.TextScale;
         geometryViewportLimit=Math.Clamp(topHeight-118*scale,60,400);
@@ -170,7 +153,8 @@ public sealed partial class SettingsWindow
         if(geometry)geometryPreview?.SetViewportLimit(geometryViewportLimit);
         if(workspace.RowDefinitions[1].Height!=reservedHeight)workspace.RowDefinitions[1].Height=reservedHeight;
         if(appearanceRail==null)return;
-        appearanceRail.Visibility=showing&&topHeight>=62?Visibility.Visible:Visibility.Collapsed;
+        appearanceRail.Visibility=showing&&topHeight>=(appearancePreviewCollapsed?40:62)?Visibility.Visible:Visibility.Collapsed;
+        if(appearanceRailScroll!=null)appearanceRailScroll.Visibility=appearancePreviewCollapsed?Visibility.Collapsed:Visibility.Visible;
         if(!showing)return;
         var prefix=current.ToLowerInvariant()+"-";
         AutomationProperties.SetAutomationId(appearanceRail,prefix+"live-preview");
@@ -181,8 +165,9 @@ public sealed partial class SettingsWindow
         appearanceRail.BorderBrush=WorkspaceRim();
         appearanceRailTitle.Foreground=SettingsTheme.Bone;
         ThemeInk.SetTone(appearanceRailEye,MayFinderAppearance.Light?Tone.Light:Tone.Dark);
-        appearancePreviewName.Foreground=appearancePreviewValue.Foreground=appearancePreviewNote.Foreground=SettingsTheme.Quiet;
-        appearanceRail.Margin=new(inset,4,7,12);
+        appearancePreviewName.Foreground=SettingsTheme.Bone;
+        appearancePreviewValue.Foreground=appearancePreviewNote.Foreground=SettingsTheme.Quiet;
+        appearanceRail.Margin=new(inset,6,workspaceSelection==null?inset:7,14);
         bool desktopRail=UsesDesktopPreviewRail(current);
         if(current is not ("Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory))
             appearancePreviewNote.Visibility=geometry||desktopRail?Visibility.Collapsed:Visibility.Visible;
