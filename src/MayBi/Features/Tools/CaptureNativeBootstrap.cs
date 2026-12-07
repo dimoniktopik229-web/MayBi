@@ -35,6 +35,10 @@ internal static class CaptureNativeBootstrap
             try { File.WriteAllBytes(temporary, bytes); File.Move(temporary, file, true); }
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
         }
-        return context.LoadFromAssemblyPath(file);
+        var loaded = context.LoadFromAssemblyPath(file);
+        // Other builds' extracted copies are obsolete; a copy in use by another running instance stays locked and is skipped.
+        try { foreach (string stale in Directory.GetDirectories(Path.GetDirectoryName(folder)!)) if (!string.Equals(Path.GetFileName(stale), digest, StringComparison.OrdinalIgnoreCase)) { try { Directory.Delete(stale, true); } catch { } } }
+        catch { }
+        return loaded;
     }
 }

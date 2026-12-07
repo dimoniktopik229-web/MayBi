@@ -17,7 +17,10 @@ public sealed partial class SettingsWindow
     private void InitializeMaterial()
     {
         SourceInitialized+=(_,_)=>ApplyMaterial();
-        materialTimer.Tick+=(_,_)=>ApplyMaterial();Loaded+=(_,_)=>materialTimer.Start();Closed+=(_,_)=>materialTimer.Stop();
+        // Poll system material conditions only while the window is actually on screen; catch up once when it returns.
+        materialTimer.Tick+=(_,_)=>ApplyMaterial();
+        void Sync(){bool shown=IsLoaded&&IsVisible&&WindowState!=WindowState.Minimized;if(shown&&!materialTimer.IsEnabled){ApplyMaterial();materialTimer.Start();}else if(!shown)materialTimer.Stop();}
+        Loaded+=(_,_)=>Sync();IsVisibleChanged+=(_,_)=>Sync();StateChanged+=(_,_)=>Sync();Closed+=(_,_)=>materialTimer.Stop();
     }
     internal void ApplyMaterial()
     {

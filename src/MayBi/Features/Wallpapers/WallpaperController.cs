@@ -22,6 +22,8 @@ internal sealed class WallpaperController:IDisposable
     private readonly IWallpaperDesktop desktop;
     private readonly WallpaperEngineClient engine;
     private readonly string? runtimeStatusPath;
+    private string lastStatusKey="";
+    private long lastStatusWrite;
     private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(1)};
     private readonly Dictionary<string,ActiveVideo> videos=new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<WallpaperMonitor>? monitors;
@@ -248,8 +250,12 @@ internal sealed class WallpaperController:IDisposable
         {
             // Read-only evidence for support and performance checks. No source paths,
             // window titles, command inbox, credentials or user content are recorded.
-            var snapshot=new{UpdatedUtc=DateTimeOffset.UtcNow,ProcessId=Environment.ProcessId,Enabled=settings.WallpaperEnabled,Videos=videos.Values.Select(v=>new{MonitorIndex=v.Monitor.Index,v.PauseReason,v.CoveringProcessId,Surface=v.Surface.Snapshot}).ToArray()};
-            string temporary=runtimeStatusPath+".tmp";File.WriteAllText(temporary,JsonSerializer.Serialize(snapshot));File.Move(temporary,runtimeStatusPath,true);
+            // Rewrite only when the state changed, or as a 15 s heartbeat so UpdatedUtc stays fresh for readers.
+            var videoState=videos.Values.Select(v=>new{MonitorIndex=v.Monitor.Index,v.PauseReason,v.CoveringProcessId,Surface=v.Surface.Snapshot}).ToArray();
+            string key=settings.WallpaperEnabled+"|"+JsonSerializer.Serialize(videoState);long tick=Environment.TickCount64;
+            if(key==lastStatusKey && tick-lastStatusWrite<15000)return;
+            var snapshot=new{UpdatedUtc=DateTimeOffset.UtcNow,ProcessId=Environment.ProcessId,Enabled=settings.WallpaperEnabled,Videos=videoState};
+            string temporary=runtimeStatusPath+".tmp";File.WriteAllText(temporary,JsonSerializer.Serialize(snapshot));File.Move(temporary,runtimeStatusPath,true);lastStatusKey=key;lastStatusWrite=tick;
         }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){/* A locked support file must not interrupt playback. */}
     }

@@ -31,7 +31,7 @@ internal sealed class DockProjection
             result.Add(new(id,pin,true,running));
         }
         var groups=windows.Where(w=>!consumed.Contains(w.Handle)).GroupBy(w=>w.Key,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.ToArray(),StringComparer.OrdinalIgnoreCase);
-        order.RemoveAll(id=>!groups.ContainsKey(id));foreach(var key in groups.Keys)if(!order.Contains(key,StringComparer.OrdinalIgnoreCase))order.Add(key);
+        order.RemoveAll(id=>!groups.ContainsKey(id));var known=new HashSet<string>(order,StringComparer.OrdinalIgnoreCase);foreach(var key in groups.Keys)if(known.Add(key))order.Add(key);
         if(showRunning)foreach(var key in order){var group=groups[key];result.Add(new(key,group[0].Shortcut,false,group));}
         return result.ToArray();
     }
@@ -42,8 +42,13 @@ internal static class DockWindowCatalog
     // tiny bounded cache across foreground/catalog refreshes while still
     // resolving each current PID's executable path and window identity.
     private static readonly DockProductNameCache productNames=new(384,TimeSpan.FromMinutes(10));
+    // PID -> image path/product name. Only readable paths are cached, briefly,
+    // so PID reuse cannot leave a stale identity for long.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint,(string Path,string Name,long Tick)> pidInfo=new();
     internal static DockWindow[] Read()
     {
+        long stamp=Environment.TickCount64;
+        if(pidInfo.Count>512)pidInfo.Clear();
         var result=new List<DockWindow>();var processes=new Dictionary<uint,(string Path,string Name)>();
         EnumWindows((hwnd,_)=>{
             if(result.Count>=256)return false;
@@ -59,6 +64,9 @@ internal static class DockWindowCatalog
                 var title=new StringBuilder(512);if(GetWindowText(hwnd,title,title.Capacity)<=0)return true;
                 if(!processes.TryGetValue(pid,out var found))
                 {
+                    if(pidInfo.TryGetValue(pid,out var cached)&&stamp-cached.Tick<30000){found=(cached.Path,cached.Name);processes[pid]=found;}
+                    else
+                    {
                     var path=AudioMixer.LocalProcessImage(pid)??"";
                     string productName;
                     if(string.IsNullOrWhiteSpace(path))
@@ -70,6 +78,8 @@ internal static class DockWindowCatalog
                     }
                     else productName=productNames.Get(path,Environment.TickCount64,ReadProductName);
                     found=(path,productName);processes[pid]=found;
+                    if(!string.IsNullOrWhiteSpace(path))pidInfo[pid]=(path,productName,stamp);
+                    }
                 }
                 var appId=ReadAppId(hwnd);
                 // Legacy packaged apps expose their task window through a

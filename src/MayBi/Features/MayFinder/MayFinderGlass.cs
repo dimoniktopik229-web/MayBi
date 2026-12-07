@@ -186,15 +186,16 @@ internal static class MayFinderGlass
         width=Math.Max(1,width);height=Math.Max(1,height);int dpi=(int)GetDpiForWindow(handle);if(dpi<=0)dpi=96;
         var contour=state.Contour?.Invoke();
         if(width==state.Width&&height==state.Height&&dpi==state.Dpi&&ReferenceEquals(contour,state.LastContour)&&state.Reveal==state.LastReveal&&HasRegion(handle))return;
-        state.Updating=true;
+        state.Updating=true;IntPtr region=IntPtr.Zero;bool owned=false;
         try
         {
-            var region=contour==null?state.Reveal<=0?CreateRectRgn(0,0,0,0):RoundedRegion(width,Math.Max(1,(int)Math.Ceiling(height*state.Reveal)),state.Radius,dpi/96d):GeometryRegion(contour,dpi/96d);
+            region=contour==null?state.Reveal<=0?CreateRectRgn(0,0,0,0):RoundedRegion(width,Math.Max(1,(int)Math.Ceiling(height*state.Reveal)),state.Radius,dpi/96d):GeometryRegion(contour,dpi/96d);
             if(region==IntPtr.Zero)return;
             var boundsRegion=CreateRectRgn(0,0,width,height);
             try{CombineRgn(region,region,boundsRegion,1);}finally{DeleteObject(boundsRegion);}
             state.Backdrop?.CopyRegion(region);
-            if(SetWindowRgn(handle,region,true)==0){DeleteObject(region);return;}
+            if(SetWindowRgn(handle,region,true)==0)return;
+            owned=true; // The window owns the region after a successful SetWindowRgn.
             if(Measure)state.ShapeUpdates++;state.Width=width;state.Height=height;state.Dpi=dpi;state.LastContour=contour;state.LastReveal=state.Reveal;
             state.Backdrop?.Update(width,height,state.Radius,dpi/96d,state.Reveal,contour);
         }
@@ -205,7 +206,7 @@ internal static class MayFinderGlass
             ReleaseBackdrop(state);state.Applied=null;state.Recovery?.Invalidate();
             state.Status="Retained translucent readability fallback after native composition failure: "+ex.Message;
         }
-        finally{state.Updating=false;}
+        finally{if(!owned&&region!=IntPtr.Zero)DeleteObject(region);state.Updating=false;}
     }
     private static bool HasRegion(IntPtr handle)
     {

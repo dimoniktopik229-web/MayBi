@@ -250,13 +250,17 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         Action(pageActions,"New application page",CreatePage,118,"＋ "+Localization.Text("New page"),showExample:true);
         deletePage=Action(pageActions,"Remove empty page",()=>{RememberLayout();if(MayDockLibraryPolicy.RemoveEmptyPage(app.Settings,pageIndex)){pageIndex=Math.Max(0,pageIndex-1);coordinator.SaveLibrary();Render();}},146,Localization.Text("Delete empty"),showExample:true);
         var layoutRow=LibrarySection(content,"Library grid and field");
+        bool relayoutQueued=false;
         Slider Scale(Panel parent,string caption,int min,int max,Action<int> change,string? shortCaption=null)
         {
             var block=new StackPanel();
             var label=new TextBlock{Foreground=Muted,FontSize=12};var slider=new Slider{Minimum=min,Maximum=max,TickFrequency=1,IsSnapToTickEnabled=true,Margin=new(0,6,0,0)};UI.LocalizedName(slider,caption);slider.ToolTip=Localization.Text(caption);
             label.TextWrapping=TextWrapping.Wrap;
             void WriteValue(int value)=>label.Text=Localization.Text(shortCaption??caption)+" · "+(caption is "Library field width" or "Library field height" or "Library background blur"?value+"%":caption=="Grid precision"?"×"+value:value.ToString());
-            slider.ValueChanged+=(_,e)=>{int value=(int)Math.Round(e.NewValue);WriteValue(value);if(!updatingEditor&&settingsOpen){if(!All&&caption!="Library background blur")RememberLayout(slider);change(value);Configure(Monitor,render:false);Render(reuseTiles:true);}};
+            slider.ValueChanged+=(_,e)=>{int value=(int)Math.Round(e.NewValue);WriteValue(value);if(!updatingEditor&&settingsOpen){if(!All&&caption!="Library background blur")RememberLayout(slider);change(value);
+                // While the thumb is dragged, coalesce to one relayout per rendered frame.
+                if(slider.IsMouseCaptureWithin){if(!relayoutQueued){relayoutQueued=true;Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Render,new Action(()=>{relayoutQueued=false;if(closed||!settingsOpen)return;Configure(Monitor,render:false);Render(reuseTiles:true);}));}}
+                else{Configure(Monitor,render:false);Render(reuseTiles:true);}}};
             WriteValue((int)slider.Value);block.Children.Add(label);block.Children.Add(slider);
             parent.Children.Add(SettingWithExample(block,LibrarySettingExample(caption,()=>(int)slider.Value)));return slider;
         }
@@ -430,18 +434,20 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     }
     internal void Present()
     {
-        Place();Activate();search.Focus();coordinator.RaiseLibraryDock();PrepareCategories();Discover();
+        Place();Activate();search.Focus();coordinator.RaiseLibraryDock();PrepareCategories();Discover(false);
         OpenWithLibraryMotion();
     }
     internal void Raise()
     {
         if(closed||!IsVisible)return;var handle=new WindowInteropHelper(this).Handle;Native.SetWindowPos(handle,new(-1),0,0,0,0,0x13);Activate();coordinator.RaiseLibraryDock();
     }
-    private async void Discover()
+    private async void Discover(bool force=true)
     {
         if(closed||coordinator.Fixture)return;
         int revision=coordinator.LibraryCatalogRevision;
-        await coordinator.RefreshLibraryCatalogAsync();
+        // Opening the library reuses an inventory read within the last few minutes.
+        bool fresh=!force&&coordinator.LibraryCatalogStamp!=0&&Environment.TickCount64-coordinator.LibraryCatalogStamp<180000&&!coordinator.LibraryCatalogFailed;
+        if(!fresh)await coordinator.RefreshLibraryCatalogAsync();
         // A manual refresh also reloads artwork when the inventory's names
         // and identities did not change (for example an edited .url icon).
         if(!closed&&(!All||renderedCatalogRevision==revision))Render();

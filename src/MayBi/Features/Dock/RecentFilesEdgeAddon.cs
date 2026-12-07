@@ -14,7 +14,7 @@ namespace MayBi;
 internal sealed class RecentFilesEdgeAddon:StableWindow
 {
     private readonly MayDockCoordinator coordinator;private readonly App app;private readonly IMayDockSurfaceSettings settings;
-    private readonly Button button;private readonly Border shell;private ContextMenu? menu;private Rect positioned=Rect.Empty;private string edge="";
+    private readonly Button button;private readonly Border shell;private ContextMenu? menu;private Rect positioned=Rect.Empty;private string edge="";private string appearanceKey="";
     internal RecentFilesEdgeAddon(MayDockCoordinator coordinator,App app,IMayDockSurfaceSettings settings)
     {
         this.coordinator=coordinator;this.app=app;this.settings=settings;Title=Localization.Text("Recent files");WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;AllowsTransparency=true;Background=Brushes.Transparent;ShowInTaskbar=false;ShowActivated=false;Topmost=true;WindowStartupLocation=WindowStartupLocation.Manual;
@@ -50,7 +50,8 @@ internal sealed class RecentFilesEdgeAddon:StableWindow
         bool hidden=library||DockPlacement.GameBlocked(snapshot,display.Id)||snapshot.FullscreenManaged&&snapshot.Monitor==display.Id&&!snapshot.FullscreenRevealed;
         if(hidden){if(menu!=null)menu.IsOpen=false;if(IsVisible)Hide();return;}
         if(next!=edge){edge=next;button.Content=RecentFilesArrowVisual.Create(edge,15,MayFinderAppearance.Ink);}
-        Width=bounds.Width/display.Scale;Height=bounds.Height/display.Scale;shell.Background=MayFinderAppearance.Capsule;shell.BorderBrush=MayFinderAppearance.Line;MayFinderGlass.Apply(this);
+        Width=bounds.Width/display.Scale;Height=bounds.Height/display.Scale;string look=$"{MayFinderAppearance.EffectiveStyle}/{Accessibility.HighContrast}/{Motion.SimplifyEffects}/{GlassTransparency.Level(app.Settings)}/{GlassTransparency.PaletteKey(app.Settings)}";
+        if(look!=appearanceKey){appearanceKey=look;shell.Background=MayFinderAppearance.Capsule;shell.BorderBrush=MayFinderAppearance.Line;MayFinderGlass.Apply(this);}
         if(!IsVisible)Show();if(positioned!=bounds){var handle=new WindowInteropHelper(this).EnsureHandle();Native.SetWindowPos(handle,new IntPtr(-1),(int)Math.Round(bounds.X),(int)Math.Round(bounds.Y),(int)Math.Round(bounds.Width),(int)Math.Round(bounds.Height),0x10);positioned=bounds;MayFinderGlass.Shape(this);}
     }
     private async void OpenFiles()

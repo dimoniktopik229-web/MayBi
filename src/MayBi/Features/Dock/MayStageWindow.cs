@@ -266,11 +266,26 @@ internal sealed partial class MayStageWindow:DockSurface
     internal static Border CreateActiveBadge(UIElement content)
         =>new(){CornerRadius=new(9),BorderThickness=new(1),Background=CardMaterial,BorderBrush=ActiveOutline,Child=content};
 
-    private static Brush CardMaterial=>Accessibility.HighContrast?SystemColors.WindowBrush:MayFinderAppearance.Light?UI.Brush("#F0F4F6"):GlassTransparency.Apply(UI.Brush("#EE20272F"),minimumAlpha:.65);
-    private static Brush PreviewMaterial=>Accessibility.HighContrast?SystemColors.WindowBrush:MayFinderAppearance.Light?UI.Brush("#DDE5EA"):GlassTransparency.Apply(UI.Brush("#151B21"),minimumAlpha:.65);
-    private static Brush CardEdge=>Accessibility.HighContrast?SystemColors.WindowTextBrush:MayFinderAppearance.Light?UI.Brush("#C7D2DA"):UI.Brush("#507E8B96");
-    private static Brush PreviewOutlineMaterial=>Accessibility.HighContrast?SystemColors.WindowTextBrush:MayFinderAppearance.Light?UI.Brush("#94A4B0"):GlassTransparency.Apply(UI.Brush("#A78997A2"),minimumAlpha:.6);
-    private static Brush ActiveOutline=>Accessibility.HighContrast?SystemColors.HighlightBrush:MayFinderAppearance.Light?UI.Brush("#356A85"):GlassTransparency.Apply(UI.Brush("#8AC7D7"));
+    // Frozen brushes are shared until contrast, theme or glass settings change.
+    private static string materialKey="";
+    private static Brush? cardMaterial,previewMaterial,cardEdge,previewOutlineMaterial,activeOutline;
+    private static Brush Frozen(Brush brush){if(brush.CanFreeze&&!brush.IsFrozen)brush.Freeze();return brush;}
+    private static void RefreshMaterials()
+    {
+        string key=$"{Accessibility.HighContrast}/{Motion.SimplifyEffects}/{App.Current?.Settings?.MayFinderStyle}/{MayFinderAppearance.Light}/{GlassTransparency.Level()}/{GlassTransparency.PaletteKey()}";
+        if(key==materialKey&&cardMaterial!=null)return;
+        materialKey=key;
+        cardMaterial=Frozen(Accessibility.HighContrast?SystemColors.WindowBrush:MayFinderAppearance.Light?UI.Brush("#F0F4F6"):GlassTransparency.Apply(UI.Brush("#EE20272F"),minimumAlpha:.65));
+        previewMaterial=Frozen(Accessibility.HighContrast?SystemColors.WindowBrush:MayFinderAppearance.Light?UI.Brush("#DDE5EA"):GlassTransparency.Apply(UI.Brush("#151B21"),minimumAlpha:.65));
+        cardEdge=Frozen(Accessibility.HighContrast?SystemColors.WindowTextBrush:MayFinderAppearance.Light?UI.Brush("#C7D2DA"):UI.Brush("#507E8B96"));
+        previewOutlineMaterial=Frozen(Accessibility.HighContrast?SystemColors.WindowTextBrush:MayFinderAppearance.Light?UI.Brush("#94A4B0"):GlassTransparency.Apply(UI.Brush("#A78997A2"),minimumAlpha:.6));
+        activeOutline=Frozen(Accessibility.HighContrast?SystemColors.HighlightBrush:MayFinderAppearance.Light?UI.Brush("#356A85"):GlassTransparency.Apply(UI.Brush("#8AC7D7")));
+    }
+    private static Brush CardMaterial{get{RefreshMaterials();return cardMaterial!;}}
+    private static Brush PreviewMaterial{get{RefreshMaterials();return previewMaterial!;}}
+    private static Brush CardEdge{get{RefreshMaterials();return cardEdge!;}}
+    private static Brush PreviewOutlineMaterial{get{RefreshMaterials();return previewOutlineMaterial!;}}
+    private static Brush ActiveOutline{get{RefreshMaterials();return activeOutline!;}}
     private static void EnableCompositedClient(IntPtr handle)
     {
         // The Stage must remain a regular HWND for DWM thumbnails. A full

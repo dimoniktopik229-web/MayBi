@@ -38,13 +38,16 @@ internal static class EverythingSearch
         foreach(string arg in new[]{"-n","8","-timeout","1000","-export-txt",output,"-utf8-bom","-search*",query})start.ArgumentList.Add(arg);
         return start;
     }
+    private static string? verifiedTool;
     private static string Tool(string root)
     {
+        // Extracted and hash-verified once per session; later queries only confirm the file is still there.
+        if(verifiedTool is {} known&&known.StartsWith(root,StringComparison.OrdinalIgnoreCase)&&File.Exists(known))return known;
         string architecture=System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture==System.Runtime.InteropServices.Architecture.Arm64?"arm64":"x64";
         using var stream=typeof(EverythingSearch).Assembly.GetManifestResourceStream("MayBi.ES."+architecture)??throw new IOException("Everything search component missing.");
         using var data=new MemoryStream();stream.CopyTo(data);byte[] bytes=data.ToArray();string path=Path.Combine(root,"runtime","everything","es-1.1.0.38-"+architecture+".exe");
         lock(gate){Directory.CreateDirectory(Path.GetDirectoryName(path)!);if(!File.Exists(path) || !System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)).SequenceEqual(System.Security.Cryptography.SHA256.HashData(bytes)))File.WriteAllBytes(path,bytes);}
-        return path;
+        verifiedTool=path;return path;
     }
     internal static async Task<EverythingResult> Find(string root,string query,CancellationToken token)
     {

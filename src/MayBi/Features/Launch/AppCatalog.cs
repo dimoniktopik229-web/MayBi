@@ -20,14 +20,28 @@ internal interface IAppCatalog { Task<IReadOnlyList<InstalledApp>> DiscoverAsync
 internal static class ShellWorker
 {
     private static readonly SemaphoreSlim gate=new(1,1);
+    private static readonly System.Collections.Concurrent.BlockingCollection<Action> queue=new();
+    private static Thread? worker;
+    private static void Post(Action action)
+    {
+        lock(queue)
+        {
+            if(worker==null)
+            {
+                worker=new Thread(()=>{foreach(var job in queue.GetConsumingEnumerable())job();}){IsBackground=true,Name="MayBi native shell worker"};
+                worker.SetApartmentState(ApartmentState.STA);worker.Start();
+            }
+        }
+        queue.Add(action);
+    }
     internal static async Task<T> Run<T>(Func<T> work,CancellationToken cancellationToken=default)
     {
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var completion=new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var thread=new Thread(()=>{try{cancellationToken.ThrowIfCancellationRequested();completion.SetResult(work());}catch(Exception ex){completion.SetException(ex);}}){IsBackground=true,Name="MayBi native shell worker"};
-            thread.SetApartmentState(ApartmentState.STA);thread.Start();return await completion.Task.ConfigureAwait(false);
+            Post(()=>{try{cancellationToken.ThrowIfCancellationRequested();completion.SetResult(work());}catch(Exception ex){completion.SetException(ex);}});
+            return await completion.Task.ConfigureAwait(false);
         }
         finally{gate.Release();}
     }

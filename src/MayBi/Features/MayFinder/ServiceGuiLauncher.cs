@@ -51,7 +51,9 @@ internal sealed class ServiceGuiLauncher:IDisposable
                     else if(attempts.GetValueOrDefault(session)<4){attempts[session]=attempts.GetValueOrDefault(session)+1;pending.Add(session);}
                 }
             }
-            if(WaitHandle.WaitAny(new WaitHandle[]{stop,wake},2000)==0)return;
+            // Sleep until a session event unless a failed launch is waiting for its 2 s retry.
+            bool retry;lock(gate)retry=pending.Count>0;
+            if(WaitHandle.WaitAny(new WaitHandle[]{stop,wake},retry?2000:Timeout.Infinite)==0)return;
         }
     }
     private bool Launch(uint session)
