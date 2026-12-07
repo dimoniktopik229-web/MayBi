@@ -34,7 +34,7 @@ public sealed partial class SettingsWindow
             new("palette","Glass color palette","Choose a tint for MayBi glass surfaces.","palette"),
             new("tint","Custom glass tint","Picking a color switches to the custom palette.","droplet"),
             new("tintStrength","Glass tint intensity","How strongly the custom color tints the glass.","sliders"),
-            new("uiAccent","Interface accent","Color of selections, switches and highlights in Settings and menus.","sparkles")
+            new("uiAccent","Interface accent","Color of selections, switches and highlights in Settings and menus.","accent-switch")
         ]),
         new("Shape","Island shape","An edge notch or a floating capsule.","shape",
         [
@@ -491,6 +491,8 @@ public sealed partial class SettingsWindow
             "window"=>"M3 4 H21 V20 H3 Z M3 9 H21 M7 13 H11 M7 16 H15",
             "brightness"=>"M12 3 V5 M12 19 V21 M3 12 H5 M19 12 H21 M6 6 L7 7 M17 17 L18 18 M6 18 L7 17 M17 7 L18 6 M12 8 A4 4 0 1 1 11.99 8",
             "check"=>"M4 12 L9 17 20 6",
+            // A switch whose knob carries the accent: the interface accent row, not the island accent.
+            "accent-switch"=>"M7 7 H17 A5 5 0 1 1 17 17 H7 A5 5 0 1 1 7 7 Z M17 9.5 A2.5 2.5 0 1 1 16.99 9.5 M3 21 L6 19",
             "heart"=>"M12 20 C6 16 3 13 3 9 C3 5 8 3 12 7 C16 3 21 5 21 9 C21 13 18 16 12 20 Z",
             "star"=>"M12 3 L14.5 9 21 9.4 16 13.6 17.8 20 12 16.3 6.2 20 8 13.6 3 9.4 9.5 9 Z",
             _=>null
