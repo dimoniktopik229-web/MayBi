@@ -96,6 +96,13 @@ internal sealed partial class AssistantOrb
         }
         else switch(sceneCue)
         {
+            case PetCue.WindowFocus:gx=-8*a+8*b;gy=-3*b;eye*=1+.12*b;break;
+            case PetCue.WindowMaximized:gy=-9*b;eye*=1+.3*b;ll=1-.7*c;break;
+            case PetCue.WindowRestored:gx=7*b;eye*=1-.35*b;angle=5*b;break;
+            case PetCue.TimerPause:eye*=1-.55*b;gy=3*b;break;
+            case PetCue.TimerResume:eye*=1+.22*b;gx=6*b;break;
+            case PetCue.TimerFinished:ll=1-.9*c;y=-4*b;break;
+            case PetCue.IslandWalk:gx=8*Math.Sin(p*Math.PI*2);y=-2*Math.Abs(Math.Sin(p*Math.PI*12));break;
             case PetCue.Menu:gx=13*b;angle=18*b;sy-=.08*b;break;
             case PetCue.Search:gy=-14*b;gx=-8*a+8*c;eye*=1-.3*a;sy-=.1*b;break;
             case PetCue.AppLaunch:ll=1-.96*b;y=-6*b;sx+=.12*a;sy-=.1*a;break;

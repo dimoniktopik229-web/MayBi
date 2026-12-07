@@ -8139,5 +8139,13 @@
   "No newer verified installer is available for this architecture.": "Нового проверенного установщика для этой архитектуры пока нет.",
   "Downloading and verifying the MayBi installer…": "Скачиваем и проверяем установщик MayBi…",
   "Installer verified. Open its folder, quit MayBi, then run the installer.": "Установщик проверен. Откройте его папку, закройте MayBi и запустите установщик.",
-  "Installer download or verification failed. Your app is unchanged.": "Не удалось скачать или проверить установщик. Приложение не изменено."
+  "Installer download or verification failed. Your app is unchanged.": "Не удалось скачать или проверить установщик. Приложение не изменено.",
+  "Spark · inspect new window": "Искра · изучает новое окно",
+  "Spark · look up at window": "Искра · смотрит на большое окно",
+  "Spark · relaxed window": "Искра · расслабляется",
+  "Spark · timer paused": "Искра · таймер на паузе",
+  "Spark · timer resumed": "Искра · таймер продолжен",
+  "Spark · timer finished": "Искра · таймер завершён",
+  "Spark · island walk": "Искра · прогулка по островку",
+  "This scene is available for Spark. Select Spark to preview it.": "Эта сцена доступна для Искры. Выберите Искру для просмотра."
 }
