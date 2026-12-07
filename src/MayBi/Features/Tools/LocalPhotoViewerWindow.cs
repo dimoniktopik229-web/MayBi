@@ -108,7 +108,7 @@ internal sealed class LocalPhotoViewerWindow : StableWindow
             originalWidth = loaded.Width; originalHeight = loaded.Height; preview.Source = loaded.Source;
             RefreshScale();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException or System.Runtime.InteropServices.COMException or InvalidOperationException or System.Security.SecurityException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException or System.Runtime.InteropServices.COMException or InvalidOperationException or System.Security.SecurityException or FileFormatException or FormatException or OutOfMemoryException or InvalidDataException or OverflowException)
         {
             if (closed || request != generation) return;
             originalWidth = originalHeight = 0; preview.Source = null;

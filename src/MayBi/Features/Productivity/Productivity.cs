@@ -31,6 +31,8 @@ public sealed class ClipItem
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Kind { get; set; } = "text";
     public string Text { get; set; } = "";
+    /// <summary>DPAPI-protected (CurrentUser) base64 of <see cref="Text"/> as persisted; plaintext <see cref="Text"/> is still accepted when reading older files.</summary>
+    public string? Enc { get; set; }
     public string ImagePath { get; set; } = "";
     public bool Pinned { get; set; }
     public string Category { get; set; } = "";
@@ -93,14 +95,61 @@ public sealed partial class ProductivityService : IDisposable
         var data=store.Load<ProductivityData>("productivity");
         _note=Bound(data.Note,50000);
         Tasks.AddRange(data.Tasks ?? new()); Shelf.AddRange(data.Shelf ?? new()); Clips.AddRange(data.Clips ?? new());
+        _ui=System.Windows.Threading.Dispatcher.CurrentDispatcher; DecryptClips();
         Normalize();
         PurgeOrphanImages();
+    }
+
+    private static readonly byte[] DpapiMagic=System.Text.Encoding.ASCII.GetBytes("MBDPAPI1");
+    private static readonly byte[] DpapiEntropy=System.Text.Encoding.UTF8.GetBytes("MayBi.Clipboard.v1");
+    private readonly System.Windows.Threading.Dispatcher _ui;
+    private readonly HashSet<string> _encryptedImages=new(StringComparer.OrdinalIgnoreCase);
+    private static string ProtectText(string text)=>Convert.ToBase64String(ProtectedData.Protect(System.Text.Encoding.UTF8.GetBytes(text),DpapiEntropy,DataProtectionScope.CurrentUser));
+    private static string UnprotectText(string enc)=>System.Text.Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(enc),DpapiEntropy,DataProtectionScope.CurrentUser));
+    private static byte[] ProtectImage(ReadOnlySpan<byte> png)
+    {
+        var sealedBytes=ProtectedData.Protect(png.ToArray(),DpapiEntropy,DataProtectionScope.CurrentUser);
+        var all=new byte[DpapiMagic.Length+sealedBytes.Length];DpapiMagic.CopyTo(all,0);sealedBytes.CopyTo(all,DpapiMagic.Length);return all;
+    }
+    private static bool IsProtectedImage(byte[] bytes)=>bytes.Length>DpapiMagic.Length && bytes.AsSpan(0,DpapiMagic.Length).SequenceEqual(DpapiMagic);
+    /// <summary>Reads a stored clip image, accepting both encrypted files and older plaintext PNGs.</summary>
+    private static byte[] ReadImageBytes(string path)
+    {
+        var bytes=File.ReadAllBytes(path);
+        return IsProtectedImage(bytes) ? ProtectedData.Unprotect(bytes[DpapiMagic.Length..],DpapiEntropy,DataProtectionScope.CurrentUser) : bytes;
+    }
+    private void DecryptClips()
+    {
+        foreach(var clip in Clips)
+        {
+            if(clip==null || string.IsNullOrEmpty(clip.Enc))continue;
+            try { clip.Text=UnprotectText(clip.Enc); }
+            catch(Exception ex) when(ex is CryptographicException or FormatException) { clip.Text=""; }
+            clip.Enc=null;
+        }
+    }
+    private ClipItem ProtectedCopy(ClipItem clip)
+    {
+        if(clip.Kind!="text")return clip;
+        return new ClipItem{Id=clip.Id,Kind=clip.Kind,Text="",Enc=ProtectText(clip.Text),ImagePath="",Pinned=clip.Pinned,Category=clip.Category,Timestamp=clip.Timestamp};
+    }
+    /// <summary>Rewrites a legacy plaintext PNG in the cache as an encrypted file (once per path per run).</summary>
+    private void EncryptImageInPlace(string path)
+    {
+        if(!ConfinedImage(path) || _encryptedImages.Contains(path) || !File.Exists(path))return;
+        var bytes=File.ReadAllBytes(path);
+        if(!IsProtectedImage(bytes))
+        {
+            var temp=path+".tmp";
+            File.WriteAllBytes(temp,ProtectImage(bytes));File.Move(temp,path,true);
+        }
+        _encryptedImages.Add(path);
     }
 
     public bool Save()
     {
         if(_disposed)return false;
-        try { Normalize(); _store.Save("productivity",new ProductivityData{Note=_note,Tasks=Tasks,Shelf=Shelf,Clips=Clips.Where(c=>!IsTemporaryClip(c)).ToList()}); return true; }
+        try { Normalize(); foreach(var clip in Clips)if(clip.Kind=="image"&&!IsTemporaryClip(clip))EncryptImageInPlace(clip.ImagePath); _store.Save("productivity",new ProductivityData{Note=_note,Tasks=Tasks,Shelf=Shelf,Clips=Clips.Where(c=>!IsTemporaryClip(c)).Select(ProtectedCopy).ToList()}); return true; }
         catch(Exception ex) { ReportError(ex); return false; }
     }
 
@@ -195,7 +244,7 @@ public sealed partial class ProductivityService : IDisposable
             if(!ValidImageFile(clip.ImagePath))return null;
             string thumbnailKey=clip.Id+"|"+decodeWidth+"|"+File.GetLastWriteTimeUtc(clip.ImagePath).Ticks;
             if(decodeWidth>0 && thumbnails.Get(thumbnailKey) is BitmapSource cached)return cached;
-            using var stream=File.OpenRead(clip.ImagePath);
+            using var stream=new MemoryStream(ReadImageBytes(clip.ImagePath),writable:false);
             if(decodeWidth>0)
             {
                 var thumbnail=DisplayThumbnail.Decode(stream,decodeWidth);thumbnails.Add(thumbnailKey,thumbnail);return thumbnail;
@@ -254,6 +303,9 @@ public sealed partial class ProductivityService : IDisposable
     {
         if(_disposed || !ClipboardEnabled || _paused || string.IsNullOrWhiteSpace(text))return false;
         var value=Bound(text,20000);
+        // Short numeric codes (OTP/PIN style) are almost always secrets; never keep them in history.
+        var trimmed=value.Trim();
+        if(trimmed.Length is>=4 and <=8 && trimmed.All(char.IsAsciiDigit))return false;
         bool temporary=TemporaryClipboardEndsAt.HasValue;
         var duplicate=Clips.FirstOrDefault(c=>c.Kind=="text" && c.Text==value&&IsTemporaryClip(c)==temporary);
         if(duplicate!=null) { Touch(duplicate); return false; }
@@ -281,15 +333,14 @@ public sealed partial class ProductivityService : IDisposable
                 {
                     // A restored history may contain dozens of multi-megabyte PNGs.
                     // Hash existing files in place rather than allocating a full array for each.
-                    using var stream=File.OpenRead(clip.ImagePath);
-                    _imageHashes[clip.ImagePath]=existing=Convert.ToHexString(SHA256.HashData(stream));
+                    _imageHashes[clip.ImagePath]=existing=Convert.ToHexString(SHA256.HashData(ReadImageBytes(clip.ImagePath)));
                 }
                 if(existing==hash) { Touch(clip); return false; }
             }
             EnsureCache();
             path=System.IO.Path.Combine(_cache,Guid.NewGuid().ToString("N")+".png");
-            using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))file.Write(png.AsSpan());
-            _imageHashes[path]=hash;
+            using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))file.Write(ProtectImage(png.AsSpan()));
+            _imageHashes[path]=hash;_encryptedImages.Add(path);
             Clips.Insert(0,new(){Kind="image",ImagePath=path}); TrimClips(); Commit(); return true;
         }
         catch(Exception ex) { if(path!=null)DeleteImage(path); ReportError(ex); return false; }
@@ -311,12 +362,26 @@ public sealed partial class ProductivityService : IDisposable
             else if(data.GetDataPresent(DataFormats.Bitmap) && data.GetData(DataFormats.Bitmap) is BitmapSource bitmap)
             {
                 if((long)bitmap.PixelWidth*bitmap.PixelHeight>25000000)return IntPtr.Zero;
-                var encoder=new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                using var stream=new MemoryStream(); encoder.Save(stream);
-                // The encoder's buffer remains valid after a MemoryStream is disposed.
-                // Reuse only its written range, avoiding a second full PNG in memory.
-                if(stream.Length<=MaxImageBytes && stream.TryGetBuffer(out var buffer))png=buffer;
-            }
+                // PNG encoding and hashing are heavy: freeze the bitmap and finish the capture on a worker thread.
+                if(!bitmap.IsFrozen){if(!bitmap.CanFreeze)return IntPtr.Zero;bitmap.Freeze();}
+                var ui=_ui;
+                System.Threading.Tasks.Task.Run(()=>
+                {
+                    try
+                    {
+                        var encoder=new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                        using var stream=new MemoryStream(); encoder.Save(stream);
+                        if(stream.Length>MaxImageBytes || !stream.TryGetBuffer(out var buffer))return;
+                        ui.BeginInvoke(new Action(()=>
+                        {
+                            // A newer clipboard change (or a pause/disable) supersedes this capture.
+                            if(_disposed || !ClipboardEnabled || _paused || sequence!=GetClipboardSequenceNumber() || _excludedFormats.Any(f=>f!=0 && IsClipboardFormatAvailable(f)))return;
+                            TrackTemporaryClipboard(sequence);IngestImage(buffer);
+                        }));
+                    }
+                    catch(Exception ex) { try{ui.BeginInvoke(new Action(()=>ReportError(ex)));}catch(InvalidOperationException){} }
+                });
+                return IntPtr.Zero;
             // Delayed-rendering clipboard owners can change while data is fetched.
             // Reject that notification instead of recording a new owner's protected data.
             if(sequence!=GetClipboardSequenceNumber() || _excludedFormats.Any(f=>f!=0 && IsClipboardFormatAvailable(f)))return IntPtr.Zero;
@@ -399,10 +464,12 @@ public sealed partial class ProductivityService : IDisposable
         try
         {
             var file=new FileInfo(path!);
-            if(!file.Exists || file.Length<=0 || file.Length>MaxImageBytes || (file.Attributes&FileAttributes.ReparsePoint)!=0)return false;
+            if(!file.Exists || file.Length<=0 || file.Length>MaxImageBytes+4096 || (file.Attributes&FileAttributes.ReparsePoint)!=0)return false;
             var version=(file.Length,file.LastWriteTimeUtc);
             if(_validatedImages.TryGetValue(path!,out var validated) && validated==version)return true;
-            using var stream=file.OpenRead();
+            var plain=ReadImageBytes(path!);
+            if(plain.Length>MaxImageBytes)return false;
+            using var stream=new MemoryStream(plain,writable:false);
             var decoder=new PngBitmapDecoder(stream,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);
             if(decoder.Frames.Count!=1 || (long)decoder.Frames[0].PixelWidth*decoder.Frames[0].PixelHeight>25000000)return false;
             _validatedImages[path!]=version; return true;

@@ -21,6 +21,17 @@ public sealed partial class SettingsWindow
     private string? wallpaperSelectedEntryId;
     internal void UseWallpaperDiagnostics(WallpaperController controller)=>wallpaperSettingsOverride=controller;
     internal void UseWallpaperLockScreenDiagnostics(Func<WallpaperLockScreenSource,CancellationToken,Task> apply)=>wallpaperLockScreenOverride=apply;
+    // The page refreshes its own library and controls after in-page changes. SettingsApplied
+    // rebuilds it only when wallpaper-relevant state changed elsewhere, so the selected display,
+    // Workshop link text and running downloads survive unrelated settings changes.
+    private string? wallpaperPageSignature;
+    private string WallpaperSignature()
+    {
+        var s=app.Settings;
+        return JsonSerializer.Serialize(new object?[]{s.WallpaperEnabled,s.WallpaperLibrary,s.WallpaperAssignments,s.WallpaperPauseFullscreen,s.WallpaperPauseMaximized,s.WallpaperPauseBattery,s.WallpaperPausePerMonitor,s.WallpaperEnginePath,s.WallpaperSceneHostPath,s.WallpaperSceneAssetsPath,s.UiLanguage,s.AccessibilityTextScale,s.AccessibilityHighContrast,s.ReduceMotion});
+    }
+    private void ChangeWallpaperSettings(){app.ChangeSettings();wallpaperPageSignature=WallpaperSignature();}
+    private bool WallpaperPageCurrent()=>current=="Wallpapers" && page.Children.Count>0 && wallpaperPageSignature!=null && wallpaperPageSignature==WallpaperSignature();
     private void WallpapersSettings()
     {
         var s=app.Settings;var preferences=Draft;var manager=wallpaperSettingsOverride??app.Wallpapers;
@@ -64,7 +75,7 @@ public sealed partial class SettingsWindow
         var placementSection=new StackPanel();
         var projectProperties=new StackPanel();
         var webHelp=UI.Caption("Web wallpapers run local files. Online resources and access to your files are blocked.",11,UI.Muted);
-        var stop=UI.CaptionButton("Stop animated wallpapers",()=>{manager.Stop();app.ChangeSettings();});
+        var stop=UI.CaptionButton("Stop animated wallpapers",()=>{manager.Stop();ChangeWallpaperSettings();});
         var nativeScene=new StackPanel();
         var sceneHostState=UI.Caption("",11,UI.Muted);
         var sceneAssetsState=UI.Caption("",11,UI.Muted);
@@ -94,7 +105,7 @@ public sealed partial class SettingsWindow
         WallpaperMonitor[] SelectedMonitors()=>monitorBox.SelectedItem is ComboBoxItem choice?choice.Tag is WallpaperMonitor one?new[]{one}:manager.Monitors().ToArray():Array.Empty<WallpaperMonitor>();
         void Report(Exception ex){app.Store.Log(ex);Accessibility.Announce(feedback,ex.Message);}
         sceneRenderer=WallpaperSceneRenderControls(()=>packagePath,Selected,entry=>
-        {string id=AddLibraryEntry(entry);app.ChangeSettings();RefreshLibrary(id);},cancellation.Token,Report);
+        {string id=AddLibraryEntry(entry);ChangeWallpaperSettings();RefreshLibrary(id);},cancellation.Token,Report);
         void RefreshMonitors()
         {
             monitorBox.Items.Clear();try
@@ -167,7 +178,7 @@ public sealed partial class SettingsWindow
                 try{last=AddLibraryEntry(WallpaperLibraryService.Import(path));}
                 catch(Exception ex){Report(ex);}
             }
-            if(last!=null){app.ChangeSettings();RefreshLibrary(last);}
+            if(last!=null){ChangeWallpaperSettings();RefreshLibrary(last);}
         }
         async Task LoadSelection()
         {
@@ -245,12 +256,12 @@ public sealed partial class SettingsWindow
         playScene.Click+=(_,_)=>
         {
             if(Selected() is not WallpaperEntry selected)return;
-            try{manager.ApplyNativeScene(selected,SelectedMonitors(),placement.SelectedItem as string??"Fill",preferences.WallpaperSceneHostPath,preferences.WallpaperSceneAssetsPath);app.ChangeSettings();RefreshButtons();}catch(Exception ex){Report(ex);}
+            try{manager.ApplyNativeScene(selected,SelectedMonitors(),placement.SelectedItem as string??"Fill",preferences.WallpaperSceneHostPath,preferences.WallpaperSceneAssetsPath);ChangeWallpaperSettings();RefreshButtons();}catch(Exception ex){Report(ex);}
         };
         apply.Click+=(_,_)=>
         {
             if(Selected() is not WallpaperEntry selected)return;
-            try{manager.Apply(selected,SelectedMonitors(),placement.SelectedItem?.ToString()??"Fill",volume.Value/100);app.ChangeSettings();RefreshButtons();}catch(Exception ex){Report(ex);}
+            try{manager.Apply(selected,SelectedMonitors(),placement.SelectedItem?.ToString()??"Fill",volume.Value/100);ChangeWallpaperSettings();RefreshButtons();}catch(Exception ex){Report(ex);}
         };
         lockScreenAction.Click+=async(_,_)=>
         {
@@ -271,7 +282,7 @@ public sealed partial class SettingsWindow
             finally{applyingLockScreen=false;if(live)RefreshButtons();}
         };
         pause.Click+=(_,_)=>{try{manager.TogglePause(Selected());}catch(Exception ex){Report(ex);}};
-        remove.Click+=(_,_)=>{if(Selected() is WallpaperEntry selected){manager.Remove(selected);app.ChangeSettings();RefreshLibrary();}};
+        remove.Click+=(_,_)=>{if(Selected() is WallpaperEntry selected){manager.Remove(selected);ChangeWallpaperSettings();RefreshLibrary();}};
         string? ChooseSceneMediaDirectory()
         {
             if(sceneMediaDirectory==null)
@@ -300,7 +311,7 @@ public sealed partial class SettingsWindow
                 var cover=await Task.Run(()=>WallpaperLibraryService.AsCover(project,cache,token),token);
                 if(!live||version!=selectionVersion)return;
                 string id=AddLibraryEntry(cover);
-                app.ChangeSettings();RefreshLibrary(id);
+                ChangeWallpaperSettings();RefreshLibrary(id);
             }
             catch(OperationCanceledException){}
             catch(Exception ex){sceneMediaDirectory=null;if(live&&version==selectionVersion)Report(ex);}
@@ -341,7 +352,7 @@ public sealed partial class SettingsWindow
                 string extracted=await Task.Run(()=>WorkshopSceneMedia.Extract(package,asset.Name,cache,token),token);
                 if(!live||version!=selectionVersion)return;
                 string id=AddLibraryEntry(WallpaperLibraryService.AsNativeAsset(project,extracted,"SceneMedia"));
-                app.ChangeSettings();RefreshLibrary(id);
+                ChangeWallpaperSettings();RefreshLibrary(id);
             }
             catch(OperationCanceledException){}
             catch(Exception ex){sceneMediaDirectory=null;if(live&&version==selectionVersion)Report(ex);}
@@ -350,7 +361,7 @@ public sealed partial class SettingsWindow
         applyProperties.Click+=(_,_)=>
         {
             if(Selected() is not WallpaperEntry selected)return;
-            try{manager.ApplySelectedProperties(selected,SelectedMonitors(),propertyValues);app.ChangeSettings();}catch(Exception ex){Report(ex);}
+            try{manager.ApplySelectedProperties(selected,SelectedMonitors(),propertyValues);ChangeWallpaperSettings();}catch(Exception ex){Report(ex);}
         };
         var import=UI.CaptionButton("Add images or videos…",()=>
         {
@@ -404,7 +415,7 @@ public sealed partial class SettingsWindow
                 var item=await Task.Run(()=>WallpaperLibraryService.FindDownloaded(WallpaperLibraryService.InstalledSteamRoots(),id,cancellation.Token),cancellation.Token);
                 if(!live)return;
                 if(item==null){Accessibility.Announce(feedback,Localization.Text("Steam is still downloading or updating this item, or it is not installed yet."));return;}
-                string entry=AddLibraryEntry(item);app.ChangeSettings();RefreshLibrary(entry);
+                string entry=AddLibraryEntry(item);ChangeWallpaperSettings();RefreshLibrary(entry);
             }
             catch(OperationCanceledException){}
             catch(Exception ex){if(live)Report(ex);}
@@ -438,7 +449,7 @@ public sealed partial class SettingsWindow
                 var item=await SteamWorkshopAcquisition.WaitForDownload(id,WallpaperLibraryService.InstalledSteamRoots(),waiting.Token);
                 if(!live||waiting.IsCancellationRequested)return;
                 if(item==null){Accessibility.Announce(waitStatus,Localization.Text("Download was not confirmed in 10 minutes. Check Steam downloads, then try again."));return;}
-                string entry=AddLibraryEntry(item);app.ChangeSettings();RefreshLibrary(entry);
+                string entry=AddLibraryEntry(item);ChangeWallpaperSettings();RefreshLibrary(entry);
                 Accessibility.Announce(waitStatus,Localization.Text("Downloaded wallpaper added to the library. Select a display and press Apply wallpaper."));
             }
             catch(OperationCanceledException){if(live)Accessibility.Announce(waitStatus,Localization.Text("Stopped waiting. Steam downloads continue independently."));}
@@ -455,10 +466,10 @@ public sealed partial class SettingsWindow
             }catch(OperationCanceledException){}catch(Exception ex){if(live)Report(ex);}finally{if(live)discover.IsEnabled=true;}
         };
         downloaded.SelectionChanged+=(_,_)=>addDownloaded.IsEnabled=downloaded.SelectedItem is WallpaperEntry;
-        addDownloaded.Click+=(_,_)=>{if(downloaded.SelectedItem is not WallpaperEntry item)return;try{string id=AddLibraryEntry(item);app.ChangeSettings();RefreshLibrary(id);}catch(Exception ex){Report(ex);}};
+        addDownloaded.Click+=(_,_)=>{if(downloaded.SelectedItem is not WallpaperEntry item)return;try{string id=AddLibraryEntry(item);ChangeWallpaperSettings();RefreshLibrary(id);}catch(Exception ex){Report(ex);}};
         void Changed(){if(!live)return;feedback.Text=Localization.Text(manager.Status);playbackState.Text=Localization.Text(manager.PlaybackStatus);RefreshButtons();}
         manager.Changed+=Changed;library.Unloaded+=(_,_)=>{live=false;cancellation.Cancel();cancellation.Dispose();manager.Changed-=Changed;};
-        RefreshMonitors();RefreshLibrary();
+        RefreshMonitors();RefreshLibrary();wallpaperPageSignature=WallpaperSignature();
     }
     private static Border WallpaperCard(string title,UIElement content)
     {

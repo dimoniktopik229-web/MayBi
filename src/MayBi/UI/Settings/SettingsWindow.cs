@@ -289,7 +289,7 @@ public sealed partial class SettingsWindow : StableWindow
             savedSettings=System.Text.Json.JsonSerializer.SerializeToElement(app.Settings);
             Dispatcher.BeginInvoke(DispatcherPriority.Background,()=>
             {
-                if(IsLoaded&&!draftPending)Navigate(current);
+                if(IsLoaded&&!draftPending&&!WallpaperPageCurrent())Navigate(current);
             });
         }
         previewRevision++;InvalidateExamples(null);RefreshPreview();RefreshSelectedSetting();

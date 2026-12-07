@@ -81,6 +81,26 @@ public sealed partial class AudioService
         if(MediaMeterFallback){peak=DefaultOutputPeak();mediaOutputs.Add(DefaultOutputId);}
         return CurrentMediaPeak=peak;
     }
+    // pid -> match verdict for the current source; avoids Process/identity queries for already-known pids on every 2 s rediscovery.
+    private readonly Dictionary<int,(bool Keep,long Stamp)> mediaPidVerdicts=new();
+    private string mediaPidSource="";
+    private bool MediaPidMatches(string source,MediaSourceIdentity identity,int pid)
+    {
+        long now=Stopwatch.GetTimestamp();
+        lock(mediaPidVerdicts)
+        {
+            if(mediaPidSource!=source){mediaPidVerdicts.Clear();mediaPidSource=source;}
+            if(mediaPidVerdicts.TryGetValue(pid,out var cached) && Stopwatch.GetElapsedTime(cached.Stamp,now).TotalSeconds<30)return cached.Keep;
+        }
+        bool keep;
+        using(var process=Process.GetProcessById(pid))keep=MediaProcessMatches(source,process.ProcessName) || identity.Matches(process.Id);
+        lock(mediaPidVerdicts)
+        {
+            if(mediaPidVerdicts.Count>512)mediaPidVerdicts.Clear();
+            mediaPidVerdicts[pid]=(keep,now);
+        }
+        return keep;
+    }
     private IEnumerable<MediaEndpoint> DiscoverMediaSessions(string source)
     {
         var found=new List<MediaEndpoint>();
@@ -98,8 +118,7 @@ public sealed partial class AudioService
                         var session=sessions[i];bool keep=false;
                         try
                         {
-                            using var process=Process.GetProcessById((int)session.GetProcessID);
-                            keep=MediaProcessMatches(source,process.ProcessName) || identity.Matches(process.Id);
+                            keep=MediaPidMatches(source,identity,(int)session.GetProcessID);
                             if(keep)matches.Add(session);
                         }
                         catch { /* Expired/system sessions have no readable process. */ }
