@@ -18,6 +18,13 @@ internal sealed class AppearanceThemePreview : Grid
     private readonly Border stage;
     private readonly WrapPanel samples;
     private readonly Border wallpaperShade = new() { Background = darkWallpaperShade };
+    // The user's own dock and desktop pet, drawn from the draft, sit on the wallpaper.
+    private readonly Border dockLayer = new() { IsHitTestVisible = false };
+    private readonly Border petLayer = new()
+    {
+        IsHitTestVisible = false, Width = 46, Height = 46, Margin = new(16, 0, 0, 14),
+        HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom
+    };
     private readonly Grid frame = new() { MaxWidth = 510, VerticalAlignment = VerticalAlignment.Center };
     private readonly IslandSurface material = new() { SharedMaterial = true, GlassLift = 1 };
     private readonly Grid content = new() { Margin = new(23, 18, 23, 16) };
@@ -42,6 +49,8 @@ internal sealed class AppearanceThemePreview : Grid
         AutomationProperties.SetAutomationId(stage, "appearance-theme-wallpaper");
         Children.Add(stage);
         desktop.Children.Add(wallpaperShade);
+        desktop.Children.Add(dockLayer);
+        desktop.Children.Add(petLayer);
         desktop.Children.Add(frame);
         frame.Margin = new(12);
         frame.IsHitTestVisible = false;
@@ -179,6 +188,11 @@ internal sealed class AppearanceThemePreview : Grid
             AlignmentY = AlignmentY.Center
         };
         wallpaperShade.Visibility = !Accessibility.HighContrast && !comparisonLight ? Visibility.Visible : Visibility.Collapsed;
+        dockLayer.Child = PanelSettingPreviewScene.DockOverlay(source);
+        petLayer.Child = new AssistantOrb
+        {
+            PreviewSettings = source, Character = source.PetCharacter, PreviewMode = true, ReduceMotion = true
+        };
 
         SetComparison(lightButton, followsWindows ? "Windows light example" : "Light wallpaper example",
             followsWindows ? "Light mode example" : "Light wallpaper example", comparisonLight);

@@ -438,6 +438,14 @@ internal static partial class PanelSettingPreviewScene
         return frame;
     }
 
+    // The draft's own dock without a desktop, for scenes that paint their own wallpaper.
+    internal static FrameworkElement DockOverlay(Settings draft)
+    {
+        var canvas=new Canvas{Width=780,Height=345};
+        if(draft.MayDockEnabled)DrawDock(canvas,"MayDockEdge",draft,draft,drawDesktop:false);
+        return new Viewbox{Child=canvas,Stretch=Stretch.Uniform,IsHitTestVisible=false};
+    }
+
     private static string DrawDock(Canvas canvas,string key,Settings shared,IMayDockSurfaceSettings s,bool drawDesktop=true,
         bool fixedPreviewScale=false)
     {
