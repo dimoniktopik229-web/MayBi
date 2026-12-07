@@ -72,7 +72,7 @@ public sealed partial class SettingsWindow : StableWindow
         InitializeSettingInspector(workspace);InitializeAppearanceRail(workspace);
         var column=new StackPanel{HorizontalAlignment=HorizontalAlignment.Left};
         var pageHeader=new StackPanel{Margin=new(0,0,0,20)};categoryEyebrow.FontFamily=SettingsTheme.Display;categoryEyebrow.FontWeight=FontWeights.Bold;categoryEyebrow.FontSize=11;categoryEyebrow.Foreground=SettingsTheme.Lime;categoryEyebrow.Margin=new(0,0,0,6);pageHeader.Children.Add(categoryEyebrow);
-        categoryHeading.FontFamily=SettingsTheme.Display;categoryHeading.FontWeight=FontWeights.Bold;categoryHeading.Foreground=SettingsTheme.Bone;pageHeader.Children.Add(categoryHeading);categoryDescription.Foreground=SettingsTheme.Quiet;categoryDescription.Margin=new(0,6,0,0);pageHeader.Children.Add(categoryDescription);column.Children.Add(pageHeader);
+        categoryHeading.FontFamily=SettingsTheme.Display;categoryHeading.FontWeight=FontWeights.Medium;categoryHeading.Foreground=SettingsTheme.Bone;pageHeader.Children.Add(categoryHeading);categoryDescription.Foreground=SettingsTheme.Quiet;categoryDescription.Margin=new(0,6,0,0);pageHeader.Children.Add(categoryDescription);column.Children.Add(pageHeader);
         var scroll=UI.Scroll(column);scroll.Padding=new(0,0,8,20);form.Children.Add(scroll);Grid.SetRow(scroll,1);settingsScroll=scroll;InitializePinnedAmbientPreview(form,scroll);
         InitializePreviewEditorRegistration();
         InitializeSettingsSearch(main,workspace,searchHost);System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(searchHost,true);
@@ -174,7 +174,7 @@ public sealed partial class SettingsWindow : StableWindow
             examples.Visibility=narrow?Visibility.Collapsed:Visibility.Visible;
             categoryEyebrow.Visibility=Visibility.Collapsed;categoryDescription.Visibility=shortScreen?Visibility.Collapsed:Visibility.Visible;
             bool general=UsesIllustratedSettings(current);
-            Accessibility.SetFontSize(categoryHeading,shortScreen?21:general?32:25);
+            Accessibility.SetFontSize(categoryHeading,shortScreen?16:general?22:19);
             pageHeader.Margin=new(general?5:0,0,0,shortScreen?10:general?22:16);
             pageHeader.Visibility=current=="Home"?Visibility.Collapsed:Visibility.Visible;
             if(showAllSwitch!=null)showAllSwitch.Visibility=current=="Application"?Visibility.Collapsed:Visibility.Visible;
@@ -327,7 +327,7 @@ public sealed partial class SettingsWindow : StableWindow
         if(UsesGeometryPage(current))ClearGeometryPreview();
         illustratedPreview=null;
         revealWidgetBuilderTarget=null;
-        previewRevision++;settingExamples.Clear();HidePinnedAmbientPreview();current=name;categoryHeading.Text=CategoryTitle(name);categoryEyebrow.Text=CategoryEyebrow(name);categoryDescription.Text=Localization.Text(Category(name).Description);previewFocus.Text=Localization.Text(CategoryTitle(name))+Localization.Text(" — ")+Localization.Text("Overview");previewContent="Music";previewMode="Closed";if(name=="Launch"){previewContent="Launch";previewMode="Panel";}if(name=="Content"){previewContent="Navigation";previewMode="Panel";}if(name=="Controls"){previewContent="Music";previewMode="Hover";}if(name=="System"){previewContent="System";previewMode="Panel";}if(name=="Audio"){previewContent="Music";previewMode="Panel";}if(name=="AI"){previewContent="AI";previewMode="Panel";}if(name=="Application"){previewContent="Startup";previewMode="Panel";}if(!same)settingsScroll.ScrollToTop();page.Children.Clear();
+        previewRevision++;settingExamples.Clear();HidePinnedAmbientPreview();current=name;categoryHeading.Text=SpacedTitle(CategoryTitle(name));System.Windows.Automation.AutomationProperties.SetName(categoryHeading,CategoryTitle(name));categoryEyebrow.Text=CategoryEyebrow(name);categoryDescription.Text=Localization.Text(Category(name).Description);previewFocus.Text=Localization.Text(CategoryTitle(name))+Localization.Text(" — ")+Localization.Text("Overview");previewContent="Music";previewMode="Closed";if(name=="Launch"){previewContent="Launch";previewMode="Panel";}if(name=="Content"){previewContent="Navigation";previewMode="Panel";}if(name=="Controls"){previewContent="Music";previewMode="Hover";}if(name=="System"){previewContent="System";previewMode="Panel";}if(name=="Audio"){previewContent="Music";previewMode="Panel";}if(name=="AI"){previewContent="AI";previewMode="Panel";}if(name=="Application"){previewContent="Startup";previewMode="Panel";}if(!same)settingsScroll.ScrollToTop();page.Children.Clear();
         StyleNavigationSelection(name);
         switch(SettingsRoot(name))
         {
