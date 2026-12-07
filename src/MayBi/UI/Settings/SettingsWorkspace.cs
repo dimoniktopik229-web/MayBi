@@ -349,6 +349,13 @@ public sealed partial class SettingsWindow
             appearancePreviewBody.Child=desktopOverviewScene;
             return;
         }
+        if(UsesCardDesktop(current))
+        {
+            appearancePreviewName.Text=desktopOverviewTitle=CategoryTitle(current);
+            appearancePreviewValue.Text="";
+            appearancePreviewBody.Child=desktopOverviewScene=CardDesktop(current);
+            return;
+        }
         string? overview = current switch
         {
             "MayDock" => "MayDockEnabled", "MayStage" => "MayStageEnabled",

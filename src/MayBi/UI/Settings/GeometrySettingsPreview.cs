@@ -26,6 +26,9 @@ internal sealed class GeometrySettingsPreview : Grid
     private readonly IslandSurface surface=new(){IsHitTestVisible=false,SharedMaterial=true};
     private readonly Canvas content=new(){ClipToBounds=true};
     private readonly Border viewport;
+    private readonly Viewbox view;
+    private readonly Border ambient;
+    private bool overlayCard;
     private readonly Grid previewComposition=new();
     private readonly UniformGrid phaseButtons=new(){Columns=3};
     private readonly WrapPanel extraActions=new(){Margin=new(0,4,0,0)};
@@ -77,9 +80,9 @@ internal sealed class GeometrySettingsPreview : Grid
         UI.LocalizedName(content,"Island preview content");
         desktop.Background=Wallpaper;
         camera.Children.Add(desktop);
-        var view=new Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.Both,Child=camera};
+        view=new Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.Both,Child=camera};
         // A soft copy of the wallpaper fills the letterbox around the 16:9 desktop.
-        var ambient=new Border{Background=Wallpaper,IsHitTestVisible=false,Opacity=.75,
+        ambient=new Border{Background=Wallpaper,IsHitTestVisible=false,Opacity=.75,
             Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.BlurEffect{Radius=34}};
         viewport=new Border{CornerRadius=new(12),BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1),ClipToBounds=true,
             Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#101215"),Child=new Grid{Children={ambient,view}}};
@@ -97,6 +100,9 @@ internal sealed class GeometrySettingsPreview : Grid
         previewComposition.Children.Add(controlsPill);
         Grid.SetRow(controlsPill,1);
         previewComposition.SizeChanged+=(_,args)=>{if(args.WidthChanged)ArrangePreview();};
+        previewComposition.MouseEnter+=(_,_)=>RevealControls();
+        previewComposition.MouseLeave+=(_,_)=>RevealControls();
+        controlsPill.IsKeyboardFocusWithinChanged+=(_,_)=>RevealControls();
         body.Children.Add(previewComposition);
         island.Children.Add(surface);island.Children.Add(islandButton);island.Children.Add(content);
         island.RenderTransformOrigin=new(.5,.5);
@@ -220,7 +226,22 @@ internal sealed class GeometrySettingsPreview : Grid
         viewport.VerticalAlignment=VerticalAlignment.Top;
         viewport.HorizontalAlignment=HorizontalAlignment.Stretch;
         // The card's caption already names the value; the pixel readout and note stay for the full page.
-        metrics.Visibility=note.Visibility=overlay?Visibility.Collapsed:Visibility.Visible;
+        metrics.Visibility=note.Visibility=status.Visibility=overlay?Visibility.Collapsed:Visibility.Visible;
+        // In the card the scene runs edge to edge with no inner frame; the view switches appear only on pointing.
+        overlayCard=overlay;
+        viewport.BorderThickness=new(overlay?0:1);
+        // The island floats over one sharp wallpaper filling the card, instead of a framed close-up.
+        ambient.Visibility=overlay?Visibility.Collapsed:Visibility.Visible;
+        view.Margin=overlay?new(0,46*Accessibility.TextScale,0,0):new(0);
+        viewport.Background=overlay?Wallpaper:Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#101215");
+        if(!MonitorScene)desktop.Background=overlay&&!Accessibility.HighContrast?null:Wallpaper;
+        RevealControls();
+    }
+
+    private void RevealControls()
+    {
+        double target=!overlayCard||previewComposition.IsMouseOver||controlsPill.IsKeyboardFocusWithin?1:0;
+        controlsPill.BeginAnimation(OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(target,TimeSpan.FromMilliseconds(160)));
     }
 
     internal void Stop()
@@ -328,7 +349,7 @@ internal sealed class GeometrySettingsPreview : Grid
     {
         if(draft is not {} s)return;
         backdrop.Children.Clear();waves.Clear();content.Children.Clear();sceneScroll=null;
-        desktop.Background=MonitorScene?SettingsTheme.Card:Wallpaper;
+        desktop.Background=MonitorScene?SettingsTheme.Card:overlayCard&&!Accessibility.HighContrast?null:Wallpaper;
         if(MonitorScene)DrawMonitors();else
         {
             At(backdrop,new Border{Width=960,Height=540,Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#3014212C"),IsHitTestVisible=false},0,0);

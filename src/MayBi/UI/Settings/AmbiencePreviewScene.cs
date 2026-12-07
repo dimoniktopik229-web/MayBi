@@ -137,9 +137,11 @@ internal sealed class AmbiencePreviewScene : Grid
         body.Children.Clear();
         if(!GeometrySample)AddDependencyNotes();
         stage=new Grid{Height=Comparison?272:selection=="closed"?196:WidgetComparison?170:Audio?272:GeometrySample?geometryStageHeight:240,ClipToBounds=true,
-            Background=Accessibility.HighContrast?SystemColors.WindowBrush:new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill,AlignmentY=AlignmentY.Bottom}};
-        var shade=new Border{Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#3314212C"),IsHitTestVisible=false};stage.Children.Add(shade);
-        var viewport=new Border{BorderThickness=new(1),BorderBrush=Edge,CornerRadius=new(12),ClipToBounds=true,Child=stage};
+            Background=Accessibility.HighContrast?SystemColors.WindowBrush:GeometrySample?new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill,AlignmentY=AlignmentY.Bottom}:Brushes.Transparent};
+        // In the card the widgets stand on the card's own wallpaper, so no second picture or shade shows a seam.
+        var shade=new Border{Background=Accessibility.HighContrast||!GeometrySample?Brushes.Transparent:UI.Brush("#3314212C"),IsHitTestVisible=false};stage.Children.Add(shade);
+        // In the card the scene is the card itself: no second rim inside it.
+        var viewport=new Border{BorderThickness=new(GeometrySample?1:0),BorderBrush=Edge,CornerRadius=new(GeometrySample?12:0),ClipToBounds=true,Child=stage};
         viewport.SizeChanged+=(_,_)=>viewport.Clip=new RectangleGeometry(new Rect(0,0,Math.Max(1,viewport.ActualWidth),Math.Max(1,viewport.ActualHeight)),12,12);
         var holder=new Grid{Children={viewport}};
         body.Children.Add(holder);
@@ -239,10 +241,15 @@ internal sealed class AmbiencePreviewScene : Grid
         {
             // Sample controls float on the scene as one small pill.
             actions.Margin=new(0);
-            holder.Children.Add(new Border{Child=actions,CornerRadius=new(14),Padding=new(4,4,0,0),Margin=new(10),
+            var pill=new Border{Child=actions,CornerRadius=new(14),Padding=new(4,4,0,0),Margin=new(10),
                 HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,
                 Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#99101215"),
-                BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#2EFFFFFF"),BorderThickness=new(1)});
+                BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#2EFFFFFF"),BorderThickness=new(1)};
+            holder.Children.Add(pill);
+            // The pill stays out of the picture until the pointer or keyboard is on the scene.
+            void Reveal()=>pill.Opacity=Accessibility.HighContrast||holder.IsMouseOver||holder.IsKeyboardFocusWithin?1:0;
+            holder.MouseEnter+=(_,_)=>Reveal();holder.MouseLeave+=(_,_)=>Reveal();
+            holder.IsKeyboardFocusWithinChanged+=(_,_)=>Reveal();Reveal();
         }
         else if(actions.Children.Count>0)body.Children.Add(actions);
         if(GeometrySample&&!Accessibility.HighContrast)AddDependencyNotes();

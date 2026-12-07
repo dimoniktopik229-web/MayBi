@@ -23,6 +23,9 @@ internal static partial class PanelSettingPreviewScene
     private static Brush Accent=>Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.NeutralAccent;
     private static Brush WindowFill=>Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.FloatingSurface;
 
+    // Marks a scene that already is a whole desktop: the card shows it edge to edge under the floating caption.
+    internal const string CardBleed="card-bleed";
+
     internal static FrameworkElement Create(PanelSettingPreview entry,Settings shared,IMayDockSurfaceSettings surface,object? value,Control source,
         Size viewport=default)
     {
@@ -77,6 +80,7 @@ internal static partial class PanelSettingPreviewScene
             picture.Clip=new RectangleGeometry(new Rect(0,0,picture.Width,picture.Height),12/scale,12/scale);
             picture.HorizontalAlignment=HorizontalAlignment.Center;
             panel.Children.Add(picture);
+            panel.Tag=CardBleed;
         }
         else if(picture.Children.Count>0)
         {
@@ -96,7 +100,9 @@ internal static partial class PanelSettingPreviewScene
         // The card caption already names the setting and its value; a line stays only
         // for an extra detail from the scene. The full text is kept for screen readers.
         AutomationProperties.SetHelpText(panel,text);
-        if(!expandable||detail.Length>0)panel.Children.Add(UI.Text(expandable?detail:text,11,Ink));
+        // "Sample only" stays for screen readers; on screen only a real detail is written under the scene.
+        string shown=expandable?detail:string.Join(" · ",new[]{selected,detail}.Where(part=>part.Length>0).Distinct());
+        if(shown.Length>0)panel.Children.Add(UI.Text(shown,11,Ink));
         return panel;
     }
 
@@ -460,7 +466,7 @@ internal static partial class PanelSettingPreviewScene
     internal static void DrawDockOn(Canvas canvas,Settings draft)=>DrawDock(canvas,"MayDockEdge",draft,draft,drawDesktop:false);
 
     private static string DrawDock(Canvas canvas,string key,Settings shared,IMayDockSurfaceSettings s,bool drawDesktop=true,
-        bool fixedPreviewScale=false)
+        bool fixedPreviewScale=false,double? previewScale=null,bool sampleWindow=true)
     {
         var display=new Rect(10,8,canvas.Width-20,canvas.Height-16);
         if(drawDesktop)PanelDesktop(canvas,display);
@@ -815,13 +821,13 @@ internal static partial class PanelSettingPreviewScene
     }
 
     private static string DrawStage(Canvas canvas,string key,Settings shared,IMayDockSurfaceSettings s,bool drawDesktop=true,
-        bool fixedPreviewScale=false)
+        bool fixedPreviewScale=false,double? previewScale=null,bool sampleWindow=true)
     {
         var display=new Rect(10,8,canvas.Width-20,canvas.Height-16);
         if(drawDesktop)PanelDesktop(canvas,display);
         if(key=="MayStageEnabled"&&!s.MayStageEnabled)return L("Hidden");
 
-        double scale=canvas.Width>=700?.53:.87;
+        double scale=previewScale??(canvas.Width>=700?.53:.87);
         bool left=s.MayStageEdge=="Left";
         var work=new Rect(display.Left,display.Top,display.Width,display.Height-24);
         double available=(fixedPreviewScale?445:work.Height)/scale-20,availableWidth=work.Width/scale-20;
@@ -911,7 +917,7 @@ internal static partial class PanelSettingPreviewScene
         double factor=paginate?Math.Min(scale,(work.Height-16)/host.Height):scale;
         host.RenderTransform=new ScaleTransform(factor,factor);
         var bounds=DockPlacement.Place(work,host.Width*factor,host.Height*factor,s.MayStageEdge,8*factor);
-        if(key=="MayStageEdge"||key=="MayStageEnabled")
+        if(sampleWindow&&(key=="MayStageEdge"||key=="MayStageEnabled"))
         {
             const double appWidth=330,appHeight=204;
             var desktopWindow=PanelSampleBody(0,files.Title);

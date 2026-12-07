@@ -317,7 +317,7 @@ public sealed partial class SettingsWindow
                     }
                     FrameworkElement Draw(bool compact)=>definition is {} entry && source is Control registered
                         ?PanelSettingPreviewScene.Create(entry,Draft,surface,PanelSettingPreviews.Value(entry,Draft,surface),registered,
-                            new Size(Math.Max(0,appearanceRailScroll?.ActualWidth-34??0),Math.Max(0,appearanceRailScroll?.ActualHeight-33??0)))
+                            new Size(Math.Max(0,appearanceRailScroll?.ActualWidth-2??0),Math.Max(0,appearanceRailScroll?.ActualHeight-2??0)))
                         :GeneralSettingsPreview.TryCreate(current,title,source,Draft)
                             ??ToolSettingsPreview.TryCreate(current,title,source,Draft)
                             ??SettingEffectPreview.Create(title,source,Draft,compact);

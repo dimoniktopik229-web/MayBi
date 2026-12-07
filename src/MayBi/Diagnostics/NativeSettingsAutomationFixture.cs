@@ -131,7 +131,10 @@ internal static class NativeSettingsAutomationFixture
                     : new("Volume keys","Audio","Live feedback","Use MayBi for standard volume keys",""));
                 await settings.Dispatcher.InvokeAsync(settings.UpdateLayout,System.Windows.Threading.DispatcherPriority.Loaded);
             }
-            context.Show();
+            if(!arguments.Contains("--settings-uia-hold"))context.Show();
+            // A hands-on session shows Settings alone: the synthetic island and MayFinder windows
+            // of this test copy would otherwise sit over it and swallow real clicks.
+            else foreach(var other in Application.Current.Windows.OfType<Window>().Where(window=>window!=settings).ToArray())other.Hide();
             if(general||illustrated||appearance||ambience||motion||layout||desktop)settings.Activate();
             if(arguments.Contains("--settings-uia-header-matrix")&&desktopCategory!=null)
             {
@@ -275,7 +278,10 @@ internal static class NativeSettingsAutomationFixture
     {
         var elapsed=Stopwatch.StartNew();
         var done=Path.Combine(directory,"uia-finished");
-        while(!File.Exists(done)&&elapsed.Elapsed<TimeSpan.FromMinutes(3))await Task.Delay(180);
+        // --settings-uia-hold keeps a hands-on session open until its Settings window is closed.
+        bool hold=Environment.GetCommandLineArgs().Contains("--settings-uia-hold");
+        bool Open()=>System.Windows.Application.Current.Windows.OfType<SettingsWindow>().Any(window=>window.IsVisible);
+        while(!File.Exists(done)&&(hold?Open():elapsed.Elapsed<TimeSpan.FromMinutes(3)))await Task.Delay(180);
         check("UI Automation fixture received completion",File.Exists(done));
     }
 }

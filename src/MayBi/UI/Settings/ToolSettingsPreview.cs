@@ -276,19 +276,21 @@ internal static class ToolSettingsPreview
         FrameworkElement framed=settingsDesktop?IslandSettingsPreviewDesktop.Create(fit):fit;
         var viewport=new ScrollViewer{Content=framed,MaxHeight=420,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        // The card has no room for a button row: a double click swaps between the fitted scene and full size.
         bool enlarged=false;
-        Button? zoom=null;
-        zoom=UI.CaptionButton("Enlarge preview",()=>
+        System.Windows.Automation.AutomationProperties.SetAutomationId(viewport,"tool-preview-zoom");
+        viewport.ToolTip=Localization.Text("Double-click to enlarge");
+        viewport.MouseDoubleClick+=(_,e)=>
         {
             enlarged=!enlarged;
             viewport.Content=null;
             if(enlarged){fit.Child=null;viewport.Content=layers;}
             else{fit.Child=layers;viewport.Content=framed;}
             viewport.HorizontalScrollBarVisibility=enlarged?ScrollBarVisibility.Auto:ScrollBarVisibility.Disabled;
-            zoom!.Content=UI.Caption(enlarged?"Fit preview":"Enlarge preview",11);
-        });
-        System.Windows.Automation.AutomationProperties.SetAutomationId(zoom,"tool-preview-zoom");
-        return Group(viewport,zoom);
+            viewport.ToolTip=Localization.Text(enlarged?"Double-click to fit":"Double-click to enlarge");
+            e.Handled=true;
+        };
+        return viewport;
     }
 
     private static Viewbox Scale(FrameworkElement body,double maxHeight=360)=>new()

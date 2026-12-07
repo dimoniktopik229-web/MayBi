@@ -28,9 +28,15 @@ internal sealed class CustomWidgetBuilderPreview : ContentControl
     private CustomWidgetCard? card;
     private bool forced, alternate, showingDetails;
 
-    internal CustomWidgetBuilderPreview(Settings draft)
+    private readonly Func<FrameworkElement>? desktop;
+
+    // With a desktop the preview is the settings card itself: the widget on the person's own desktop,
+    // edge to edge, without the scenario picker and sample buttons.
+    internal CustomWidgetBuilderPreview(Settings draft, Func<FrameworkElement>? desktop = null, Func<double>? height = null)
     {
         this.draft = draft;
+        this.desktop = desktop;
+        scene.FixedHeightSource = height;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Top;
         MayFinderAppearance.Preserve(this);
@@ -79,27 +85,32 @@ internal sealed class CustomWidgetBuilderPreview : ContentControl
         Accessibility.Live(status);
         AutomationProperties.SetAutomationId(status, "CustomWidgetPreviewStatus");
         var content = new StackPanel();
-        content.Children.Add(environment);
-        content.Children.Add(display);
+        if (desktop == null)
+        {
+            content.Children.Add(environment);
+            content.Children.Add(display);
+        }
         var frame = new Border
         {
             Child = scene,
             Background = SettingsTheme.Card,
-            BorderBrush = SettingsTheme.Line,
-            BorderThickness = new(1),
+            BorderBrush = desktop == null ? SettingsTheme.Line : null,
+            BorderThickness = new(desktop == null ? 1 : 0),
             CornerRadius = new(12),
-            Padding = new(1),
+            Padding = new(desktop == null ? 1 : 0),
             ClipToBounds = true
         };
         UI.LocalizedName(frame, "Widget preview workspace");
         AutomationProperties.SetAutomationId(frame, "CustomWidgetPreviewWorkspace");
         content.Children.Add(frame);
-        content.Children.Add(commands);
+        if (desktop == null) content.Children.Add(commands);
         previewBody.Children.Add(content);
         layout.Children.Add(previewBody);
-        layout.Children.Add(status);
+        if (desktop == null) layout.Children.Add(status);
         Render();
     }
+
+    internal void Refit() => scene.InvalidateMeasure();
 
     internal void ShowWidget(CustomWidgetDefinition? spec)
     {
@@ -188,7 +199,8 @@ internal sealed class CustomWidgetBuilderPreview : ContentControl
         if (nextBackdrop != backdropKey)
         {
             backdropKey = nextBackdrop;
-            var background = libraryOnWidgetDisplay ? PanelSettingPreviewScene.CreateWidgetLibraryBackdrop(draft, environment, workArea) : DesktopBackdrop(shownScenario);
+            var background = libraryOnWidgetDisplay ? PanelSettingPreviewScene.CreateWidgetLibraryBackdrop(draft, environment, workArea) :
+                shownScenario == "Desktop" && desktop != null ? desktop() : DesktopBackdrop(shownScenario);
             scene.SetBackdrop(background, work.Height / Math.Max(1, work.Width));
         }
         card = null;
@@ -328,6 +340,8 @@ internal sealed class CustomWidgetBuilderPreview : ContentControl
         private FrameworkElement? backdrop, card;
         private MonitoringPinPosition? position;
         private double aspect = .56;
+        internal Func<double>? FixedHeightSource;
+        private double FixedHeight => FixedHeightSource?.Invoke() ?? 0;
 
         internal void SetBackdrop(FrameworkElement next, double ratio)
         {
@@ -348,8 +362,8 @@ internal sealed class CustomWidgetBuilderPreview : ContentControl
         protected override Size MeasureOverride(Size available)
         {
             double width = double.IsFinite(available.Width) ? available.Width : 520;
-            card?.Measure(new(Math.Max(0, width - 16), double.PositiveInfinity));
-            double height = Math.Max((card?.DesiredSize.Height ?? 0) + 16, Math.Clamp(width * aspect, 154, 360));
+            card?.Measure(new(Math.Max(0, width - 16), FixedHeight > 0 ? Math.Max(0, FixedHeight - 16) : double.PositiveInfinity));
+            double height = FixedHeight > 0 ? FixedHeight : Math.Max((card?.DesiredSize.Height ?? 0) + 16, Math.Clamp(width * aspect, 154, 360));
             backdrop?.Measure(new(width, height));
             return new(width, height);
         }

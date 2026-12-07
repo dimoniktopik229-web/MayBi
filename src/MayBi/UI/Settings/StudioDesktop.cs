@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -17,14 +18,19 @@ internal sealed class StudioDesktop : Grid
     internal const string IslandPart="island",DockPart="dock";
     private static readonly Brush Accent=UI.Brush("#9FD3FF");
     private readonly double screenWidth=Math.Max(800,SystemParameters.PrimaryScreenWidth);
-    private readonly double screenHeight=Math.Max(450,SystemParameters.PrimaryScreenHeight);
+    private double screenHeight=Math.Max(450,SystemParameters.PrimaryScreenHeight);
     private readonly Canvas screen,dockLayer,chrome;
+    // Page elements of a preview card (MayStage, MayFinder, Start) drawn over the desktop.
+    private readonly Canvas extras;
+    private readonly bool card;
     private readonly Border shade=new(){Background=UI.Brush("#8A0B121E"),IsHitTestVisible=false,Visibility=Visibility.Collapsed};
     private readonly Grid island=new(){HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top};
     private readonly IslandSurface surface=new(){IsHitTestVisible=false,SharedMaterial=true};
     private readonly Canvas content=new(){ClipToBounds=true,IsHitTestVisible=false};
     private readonly Border islandHit=new(){Background=Brushes.Transparent,Cursor=Cursors.Hand};
     private readonly Rectangle selection=Frame(false),hover=Frame(true);
+    // Shown while the island snaps to the middle of the screen.
+    private readonly Rectangle guide=new(){Fill=Accent,IsHitTestVisible=false,Visibility=Visibility.Collapsed,Opacity=.9};
     private readonly Border leftHandle=Handle(),rightHandle=Handle();
     private readonly Border notice=new(){CornerRadius=new(14),Padding=new(16,10,16,10),IsHitTestVisible=false,Visibility=Visibility.Collapsed};
     private readonly Border toast=new(){CornerRadius=new(10),Padding=new(14,10,14,10),Width=330,IsHitTestVisible=false,Visibility=Visibility.Collapsed};
@@ -43,13 +49,26 @@ internal sealed class StudioDesktop : Grid
     internal event Action? Edited;
     // A drag ended: editors showing the dragged values can catch up.
     internal event Action? Settled;
+    // An edit is about to change the draft: the owner keeps the state for undo.
+    internal event Action? Changing;
 
-    internal StudioDesktop(bool editable,bool assistantEnabled,bool islandCharacter)
+    // A card is a desktop as wide as the settings card: the screen keeps a moderate width and takes the card's
+    // proportions, so the wallpaper runs edge to edge and every element keeps its place along the edges.
+    internal StudioDesktop(bool editable,bool assistantEnabled,bool islandCharacter,Size? card=null)
     {
         this.editable=editable;this.assistantEnabled=assistantEnabled;this.islandCharacter=islandCharacter;
+        if(card is {Width:>0,Height:>0} size)
+        {
+            this.card=true;
+            screenWidth=Math.Min(screenWidth,1280);
+            selected="";
+            screenHeight=Math.Round(screenWidth*size.Height/size.Width);
+            IsHitTestVisible=false;
+        }
         screen=new Canvas{Width=screenWidth,Height=screenHeight,ClipToBounds=true,
             Background=Accessibility.HighContrast?SystemColors.WindowBrush:new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill}};
         dockLayer=new Canvas{Width=screenWidth,Height=screenHeight,Cursor=Cursors.Hand};
+        extras=new Canvas{Width=screenWidth,Height=screenHeight,IsHitTestVisible=false};
         chrome=new Canvas{Width=screenWidth,Height=screenHeight};
         shade.Width=screenWidth;shade.Height=screenHeight;
         screen.Children.Add(shade);
@@ -61,11 +80,12 @@ internal sealed class StudioDesktop : Grid
             screen.Children.Add(edgeTargets[i]);
         }
         screen.Children.Add(dockLayer);
+        screen.Children.Add(extras);
         island.Children.Add(surface);island.Children.Add(content);island.Children.Add(islandHit);
         screen.Children.Add(island);
         screen.Children.Add(notice);screen.Children.Add(toast);
         chrome.IsHitTestVisible=true;
-        chrome.Children.Add(hover);chrome.Children.Add(selection);
+        chrome.Children.Add(guide);chrome.Children.Add(hover);chrome.Children.Add(selection);
         screen.Children.Add(chrome);
         if(editable){chrome.Children.Add(leftHandle);chrome.Children.Add(rightHandle);}
         surface.ContourChanged+=()=>content.Clip=surface.Contour;
@@ -89,7 +109,22 @@ internal sealed class StudioDesktop : Grid
             source.MouseLeftButtonUp+=(_,e)=>End(source,e);
             source.LostMouseCapture+=(_,_)=>{if(dragging!=null)Finish();};
         }
-        SizeChanged+=(_,_)=>PlaceFrames();
+        SizeChanged+=(_,_)=>{if(this.card)Fit();PlaceFrames();};
+    }
+
+    internal Size ScreenSize=>new(screenWidth,screenHeight);
+    internal Rect IslandBounds=>draft==null?Rect.Empty:IslandRect(draft);
+    // Draws the page's own elements onto the extras layer after each repaint.
+    internal Action<Canvas,Settings>? Decorate;
+
+    private void Fit()
+    {
+        if(ActualWidth<1||ActualHeight<1)return;
+        double height=Math.Round(screenWidth*ActualHeight/ActualWidth);
+        if(Math.Abs(height-screenHeight)<2)return;
+        screenHeight=height;
+        foreach(var layer in new FrameworkElement[]{screen,dockLayer,extras,chrome,shade})layer.Height=height;
+        if(draft!=null)Paint(draft);
     }
 
     internal string Selected
@@ -97,6 +132,14 @@ internal sealed class StudioDesktop : Grid
         get=>selected;
         set{selected=value;PlaceFrames();}
     }
+
+    // Closed, hover or open: the island state the scene shows. Position and width edits apply to the closed island.
+    internal string State
+    {
+        get=>state;
+        set{state=value is "hover" or "open"?value:"closed";if(draft!=null){PaintIsland(draft);PaintNotifications(draft);PaintExtras(draft);PlaceFrames();}}
+    }
+    private string state="closed";
 
     internal bool DarkWallpaper
     {
@@ -115,12 +158,46 @@ internal sealed class StudioDesktop : Grid
         if(s.MayDockEnabled)PanelSettingPreviewScene.DrawDockOn(dockLayer,s);
         PaintIsland(s);
         PaintNotifications(s);
+        PaintExtras(s);
         _=Dispatcher.BeginInvoke(DispatcherPriority.Loaded,PlaceFrames);
+    }
+
+    // MayFinder capsules follow the island, so the page elements repaint with it.
+    private void PaintExtras(Settings s)
+    {
+        extras.Children.Clear();
+        Decorate?.Invoke(extras,s);
     }
 
     private Rect IslandRect(Settings s)
     {
-        double width=Math.Clamp(s.Width,1,screenWidth),height=Math.Clamp(s.Height,1,screenHeight);
+        var (width,height)=IslandSize(s,new IslandProfilePreview(s,false,assistantEnabled,islandCharacter),out _);
+        return Placed(s,width,height);
+    }
+
+    private (double Width,double Height) IslandSize(Settings s,IslandProfilePreview presentation,out StackPanel? panel)
+    {
+        panel=null;
+        double availableWidth=screenWidth-24,availableHeight=screenHeight-16;
+        if(state=="hover")return (Math.Min(s.HoverWidth,availableWidth),Math.Min(s.HoverHeight,availableHeight));
+        if(state=="open")
+        {
+            string? page=presentation.PanelPages.FirstOrDefault();
+            double width=Math.Clamp(presentation.PanelWidth(page,availableWidth,s.PanelAutoHeight),1,screenWidth);
+            panel=presentation.Panel(width,page,null,Wave);
+            panel.Measure(new(panel.Width,double.PositiveInfinity));
+            double height=s.PanelAutoHeight
+                ?AdaptiveIslandLayout.Height(panel.DesiredSize.Height,IslandPanelPresentation.Frame(s.CompactLayout),s.PanelScale,availableHeight,s.Height)
+                :Math.Min(availableHeight,Math.Max(s.Height,s.PanelMaxHeight));
+            return (width,height);
+        }
+        return (Math.Clamp(s.Width,1,screenWidth),Math.Clamp(s.Height,1,screenHeight));
+    }
+
+    private static ActivityVisual Wave(double width,double height,bool slender)=>new(){Width=width,Height=height,WaveOnly=true,Slender=slender};
+
+    private Rect Placed(Settings s,double width,double height)
+    {
         var point=MonitorFollowPolicy.Place(s,new System.Drawing.Rectangle(0,0,(int)screenWidth,(int)screenHeight),1,
             (int)Math.Ceiling(width),(int)Math.Ceiling(height),false,(int)Math.Ceiling(width));
         return new(point.X,point.Y,width,height);
@@ -129,15 +206,34 @@ internal sealed class StudioDesktop : Grid
     private void PaintIsland(Settings s)
     {
         var presentation=new IslandProfilePreview(s,false,assistantEnabled,islandCharacter);
-        IslandProfilePreview.ApplySurface(surface,s,true,s.DockEdge);
-        var rect=IslandRect(s);
+        bool closed=state=="closed";
+        IslandProfilePreview.ApplySurface(surface,s,closed,s.DockEdge);
+        surface.GlassLift=closed?0:1;
+        var (width,height)=IslandSize(s,presentation,out var panel);
+        var rect=Placed(s,width,height);
         surface.BeginUpdate();surface.Width=surface.SurfaceWidth=rect.Width;surface.Height=surface.SurfaceHeight=rect.Height;surface.EndUpdate();surface.Refresh();
         island.Width=content.Width=rect.Width;island.Height=content.Height=rect.Height;
         content.Clip=surface.Contour;
         content.Children.Clear();
-        double expanded=presentation.PanelWidth(null,screenWidth-24,s.PanelAutoHeight);
-        content.Children.Add(presentation.Closed(rect.Width,rect.Height,expanded,surface.Notch,
-            (w,h,slender)=>new ActivityVisual{Width=w,Height=h,WaveOnly=true,Slender=slender}));
+        if(closed)
+        {
+            double expanded=presentation.PanelWidth(null,screenWidth-24,s.PanelAutoHeight);
+            content.Children.Add(presentation.Closed(rect.Width,rect.Height,expanded,surface.Notch,Wave));
+        }
+        else if(state=="hover")
+        {
+            var hover=presentation.Hover(rect.Width,rect.Height,surface.Notch,true,presentation.HoverPages.FirstOrDefault(),null,Wave);
+            Canvas.SetLeft(hover,Math.Max(0,(rect.Width-hover.Width)/2));
+            content.Children.Add(hover);
+        }
+        else if(panel!=null)
+        {
+            panel.LayoutTransform=new ScaleTransform(s.PanelScale,s.PanelScale);
+            var holder=new ContentControl{Content=panel,Width=Math.Max(1,rect.Width-2*s.PanelPadding),
+                Height=Math.Max(1,rect.Height-IslandPanelPresentation.Frame(s.CompactLayout)),ClipToBounds=true};
+            Canvas.SetLeft(holder,s.PanelPadding);Canvas.SetTop(holder,IslandPanelPresentation.Top(s.CompactLayout));
+            content.Children.Add(holder);
+        }
         island.Opacity=Accessibility.HighContrast?1:s.Opacity;
         Canvas.SetLeft(island,rect.X);Canvas.SetTop(island,rect.Y);
     }
@@ -178,15 +274,26 @@ internal sealed class StudioDesktop : Grid
     {
         if(draft==null)return null;
         if(part==IslandPart)return IslandRect(draft);
-        if(dockLayer.Children.Count==0)return null;
+        if(part!=DockPart||dockLayer.Children.Count==0)return null;
+        if(DockRail() is {} rail)
+            try{return rail.TransformToAncestor(dockLayer).TransformBounds(new Rect(rail.RenderSize));}
+            catch(InvalidOperationException){}
         var bounds=VisualTreeHelper.GetDescendantBounds(dockLayer);
         return bounds.IsEmpty?null:bounds;
+    }
+
+    private Path? DockRail()
+    {
+        foreach(var child in dockLayer.Children)
+            if(child is Canvas host&&AutomationProperties.GetAutomationId(host)=="MayDockSettingsRail")
+                return host.Children.OfType<Path>().FirstOrDefault();
+        return null;
     }
 
     private void PlaceFrames()
     {
         Place(selection,Bounds(selected));
-        bool resize=editable&&selected==IslandPart&&draft!=null;
+        bool resize=editable&&selected==IslandPart&&state=="closed"&&draft!=null;
         leftHandle.Visibility=rightHandle.Visibility=resize?Visibility.Visible:Visibility.Collapsed;
         if(resize)
         {
@@ -244,6 +351,7 @@ internal sealed class StudioDesktop : Grid
         {
             moved=true;
             if(!editable)return;
+            Changing?.Invoke();
             selected=dragging;Picked?.Invoke(dragging);
             if(dragging==DockPart)foreach(var target in edgeTargets)target.Visibility=Visibility.Visible;
             hover.Visibility=Visibility.Collapsed;
@@ -254,10 +362,15 @@ internal sealed class StudioDesktop : Grid
         else if(dragging==IslandPart)
         {
             var rect=IslandRect(s);
-            if(s.DockEdge is "Left" or "Right")
-                s.DockVertical=Math.Round(Math.Clamp((point.Y-rect.Height/2)/Math.Max(1,screenHeight-rect.Height)*100,0,100));
-            else
-                s.Horizontal=Math.Round(Math.Clamp((point.X-rect.Width/2)/Math.Max(1,screenWidth-rect.Width)*100,0,100));
+            bool vertical=s.DockEdge is "Left" or "Right";
+            double value=vertical
+                ?Math.Clamp((point.Y-rect.Height/2)/Math.Max(1,screenHeight-rect.Height)*100,0,100)
+                :Math.Clamp((point.X-rect.Width/2)/Math.Max(1,screenWidth-rect.Width)*100,0,100);
+            // The middle of the screen pulls the island in; Alt moves freely.
+            bool snap=Math.Abs(value-50)<2.5&&(Keyboard.Modifiers&ModifierKeys.Alt)==0;
+            value=snap?50:Math.Round(value);
+            if(vertical)s.DockVertical=value;else s.Horizontal=value;
+            ShowGuide(snap,vertical);
         }
         else
         {
@@ -268,7 +381,8 @@ internal sealed class StudioDesktop : Grid
             if(s.MayDockEdge==edge)return;
             s.MayDockEdge=edge;
         }
-        Paint(s);
+        if(dragging==DockPart)Paint(s);
+        else{PaintIsland(s);PaintNotifications(s);PaintExtras(s);PlaceFrames();}
         Edited?.Invoke();
         e.Handled=true;
     }
@@ -299,8 +413,43 @@ internal sealed class StudioDesktop : Grid
         e.Handled=true;
     }
 
+    private void ShowGuide(bool visible,bool horizontalLine)
+    {
+        guide.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
+        if(!visible)return;
+        guide.Width=horizontalLine?screenWidth:2;guide.Height=horizontalLine?2:screenHeight;
+        Canvas.SetLeft(guide,horizontalLine?0:screenWidth/2-1);Canvas.SetTop(guide,horizontalLine?screenHeight/2-1:0);
+    }
+
+    // Arrow keys move the selected island (Shift: in larger steps) or send the dock to that edge.
+    internal bool Nudge(Key key,bool large)
+    {
+        if(!editable||draft is not {} s)return false;
+        if(selected==DockPart)
+        {
+            string? edge=key switch{Key.Left=>"Left",Key.Right=>"Right",Key.Up=>"Top",Key.Down=>"Bottom",_=>null};
+            if(edge==null||edge==s.MayDockEdge)return false;
+            Changing?.Invoke();s.MayDockEdge=edge;Paint(s);
+        }
+        else if(selected==IslandPart&&state=="closed")
+        {
+            bool vertical=s.DockEdge is "Left" or "Right";
+            int step=large?5:1;
+            int direction=vertical?key switch{Key.Up=>-1,Key.Down=>1,_=>0}:key switch{Key.Left=>-1,Key.Right=>1,_=>0};
+            if(direction==0)return false;
+            Changing?.Invoke();
+            if(vertical)s.DockVertical=Math.Clamp(Math.Round(s.DockVertical)+direction*step,0,100);
+            else s.Horizontal=Math.Clamp(Math.Round(s.Horizontal)+direction*step,0,100);
+            PaintIsland(s);PaintNotifications(s);PaintExtras(s);PlaceFrames();
+        }
+        else return false;
+        Edited?.Invoke();Settled?.Invoke();
+        return true;
+    }
+
     private void Finish()
     {
+        guide.Visibility=Visibility.Collapsed;
         bool edited=editable&&moved;
         dragging=null;moved=false;
         if(edited)Settled?.Invoke();

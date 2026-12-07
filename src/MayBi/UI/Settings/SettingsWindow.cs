@@ -64,7 +64,7 @@ public sealed partial class SettingsWindow : StableWindow
         settingsMark.Margin=new(0,0,9,0);
         brand.Children.Add(settingsMark);
         brand.Children.Add(UI.Text("MayBi",17));top.Children.Add(brand);
-        var searchHost=new Border{Margin=new(20,0,0,0),MaxWidth=420,HorizontalAlignment=HorizontalAlignment.Stretch};Grid.SetColumn(searchHost,1);top.Children.Add(searchHost);top.ColumnDefinitions.Add(new(){Width=GridLength.Auto});top.Children.Add(ChangesPill());top.ColumnDefinitions.Add(new(){Width=GridLength.Auto});top.Children.Add(ModeMenu());root.Children.Add(top);
+        var searchHost=new Border{Margin=new(20,0,0,0),MaxWidth=420,HorizontalAlignment=HorizontalAlignment.Stretch};Grid.SetColumn(searchHost,1);top.Children.Add(searchHost);top.ColumnDefinitions.Add(new(){Width=GridLength.Auto});top.Children.Add(ChangesPill());top.ColumnDefinitions.Add(new(){Width=GridLength.Auto});top.Children.Add(ModeBar());root.Children.Add(top);
         var navigation=new StackPanel();BuildNavigation(navigation);InitializeSettingsDetailSwitch();
         var bodyLayout=new Grid();bodyLayout.ColumnDefinitions.Add(new(){Width=new GridLength(226)});bodyLayout.ColumnDefinitions.Add(new());Grid.SetRow(bodyLayout,2);root.Children.Add(bodyLayout);
         bodyLayout.Children.Add(SidebarNavigation(navigation));
@@ -89,11 +89,6 @@ public sealed partial class SettingsWindow : StableWindow
         pageHeader.Children.Add(categoryHeading);
         categoryDescription.Foreground=SettingsTheme.Quiet;categoryDescription.Margin=new(0,0,0,4);
         Grid.SetColumnSpan(categoryDescription,2);pageHeader.Children.Add(categoryDescription);
-        var showAllCaption=UI.Caption("Show all settings",12,SettingsTheme.Bone);
-        showAllCaption.SetResourceReference(TextBlock.ForegroundProperty,"ControlText");
-        showAllSwitch!.Content=showAllCaption;
-        showAllSwitch.Margin=new(14,0,0,0);showAllSwitch.VerticalAlignment=VerticalAlignment.Center;
-        Grid.SetColumn(showAllSwitch,1);Grid.SetRow(showAllSwitch,1);pageHeader.Children.Add(showAllSwitch);
         Grid.SetColumnSpan(pageHeader,2);workspace.Children.Add(pageHeader);
         var scroll=UI.Scroll(column);scroll.Padding=new(0,0,8,20);form.Children.Add(scroll);Grid.SetRow(scroll,1);settingsScroll=scroll;InitializePinnedAmbientPreview(form,scroll);
         InitializePreviewEditorRegistration();
@@ -170,7 +165,6 @@ public sealed partial class SettingsWindow : StableWindow
             categoryHeading.Visibility=home?Visibility.Collapsed:Visibility.Visible;
             Accessibility.SetFontSize(categoryHeading,shortScreen?21:Math.Clamp(root.ActualWidth*.031,23,43));
             pageHeader.Margin=new(inset,shortScreen?6:root.ActualWidth<800?14:24,inset,shortScreen?6:12);
-            if(showAllSwitch!=null)showAllSwitch.Visibility=Visibility.Collapsed; // the top-bar Mode menu replaces it
             DraftButtonAppearance();
             ArrangeAppearanceRail(workspace,inset);
             double editorWidth=ArrangeWorkspaceEditor(workspace,inset);
