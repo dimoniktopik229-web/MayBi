@@ -85,6 +85,13 @@ internal static class TrayContextForeground
         return granted?Queued:QueuedWithoutForeground;
     }
 }
+internal static class TrayQtConvention
+{
+    internal const uint Callback=0x8000+101,Version=4;
+    internal static bool IsTrayWindowClass(string className)=>
+        className.StartsWith("Qt",StringComparison.Ordinal)&&className.EndsWith("TrayIconMessageWindowClass",StringComparison.Ordinal)&&
+        className.Length>"QtTrayIconMessageWindowClass".Length&&className[2..^"TrayIconMessageWindowClass".Length].All(char.IsAsciiDigit);
+}
 internal static class TrayContextWait
 {
     internal static async Task<bool> Complete(Task<bool> pending,long deadline,CancellationToken lifetime)
@@ -120,7 +127,7 @@ internal sealed class TrayCaptureCache
         // only through a refused re-ADD; its negotiated version stays unknown
         // unless a SETVERSION follows. Version 3 delivers both the legacy
         // RBUTTONUP and WM_CONTEXTMENU, which covers apps of either kind.
-        internal uint EffectiveVersion=>HasVersion?Version:3;
+        internal uint EffectiveVersion=>HasVersion||Version!=0?Version:3;
         internal bool Ready=>!AwaitingOwnerVerification&&HasCallback&&(HasVersion||InferredVersion)&&(EffectiveVersion<4||Packet.Uid<=ushort.MaxValue);
     }
     private readonly object gate=new();
@@ -207,8 +214,9 @@ internal sealed class TrayCaptureCache
     // icons on TaskbarCreated, so a refused ADD from the verified owner of a
     // still-registered icon is the only way to learn the callback of an icon
     // registered before MayBi started. The caller verifies the registration.
-    internal bool ObserveExisting(TrayCapturePacket packet,TrayOwnerStamp process,long epoch)
+    internal bool ObserveExisting(TrayCapturePacket packet,TrayOwnerStamp process,long epoch,uint? version=null)
     {
+        if(version is not (null or 0 or 3 or 4))return false;
         if(packet.Operation!=0||process.Pid==0||process.Created==0)return false;
         if((packet.Flags&1)==0||packet.Callback<0x400||packet.Callback>0xffff)return false;
         lock(gate)
@@ -221,6 +229,7 @@ internal sealed class TrayCaptureCache
             var next=previous==null
                 ?new Entry(packet,process,++generation,epoch,true,false,0,InferredVersion:true)
                 :previous with{Packet=previous.Packet with{Callback=packet.Callback},HasCallback=true,InferredVersion=previous.InferredVersion||!previous.HasVersion};
+            if(version is uint known&&!next.HasVersion)next=next with{Version=known,InferredVersion=true};
             if(!entries.ContainsKey(key)&&entries.Count>=capacity){rejectedAdmissions++;return false;}
             entries[key]=next with{AwaitingOwnerVerification=false};
             return true;
@@ -310,7 +319,7 @@ internal static class TrayCaptureHost
         private long epoch,attemptedEpoch,retryAfter,attachedAt;
         private long adds,modifies,sets,deletes,rejected,records,invalidOwners,ringGaps,staleBatches,lastReport,taskbarEvents,lastRecordMs;
         private long destroyHints,ignoredDestroyHints,confirmedOwnerInvalidations,shellProbeMisses,cacheResets,dispatches;
-        private long deferredOwnerRecords,existingRecovered,reannounced;
+        private long deferredOwnerRecords,existingRecovered,reannounced,qtConventions;
         private string lastInvalidation="None",lastContextFailure="None";
         private TrayContextAttempt? lastContextAttempt;
         private readonly ConcurrentQueue<TrayContextAttempt> recentContextAttempts=new();
@@ -557,12 +566,25 @@ internal static class TrayCaptureHost
             target=default;
             if(!EpochValid())return ContextFailure("ExplorerOrStreamUnverified");
             cache.Revalidate(identity,ObserveWindow);
-            if(!cache.TryGet(identity,out var candidate))return ContextFailure("AcceptedProtocolIncomplete");
+            if(!cache.TryGet(identity,out var candidate)&&!(AdoptQtConvention(identity)&&cache.TryGet(identity,out candidate)))return ContextFailure("AcceptedProtocolIncomplete");
             if(candidate.Epoch!=epoch)return ContextFailure("ExplorerEpochChanged");
             if(!TrayCaptureLifetime.Matches(candidate.Process,ObserveWindow(candidate.Owner)))return ContextFailure("OwnerUnverified");
             if(!IsRegistered(identity))return ContextFailure("RegistrationUnavailable");
             if(inbox.Uncertain||inbox.HasPending||drainingNative||!cache.TryGet(identity,out var confirmed)||confirmed!=candidate)return ContextFailure("PendingRegistrationChange");
             target=candidate;return true;
+        }
+        // Qt 6 ignores TaskbarCreated while its icon is still registered, so an
+        // icon it added before MayBi started never reveals its callback. Every Qt
+        // tray icon uses one fixed protocol: a "Qt<version>TrayIconMessageWindowClass"
+        // owner, callback WM_APP+101 and NOTIFYICON_VERSION_4. Adopt it only for a
+        // still-registered UID icon whose live owner window has exactly that class.
+        private bool AdoptQtConvention(MayFinderTrayBackend.IconIdentity identity)
+        {
+            if(identity.Window==IntPtr.Zero||identity.Guid!=Guid.Empty||identity.Uid>ushort.MaxValue)return false;
+            var owner=ObserveWindow(identity.Window);
+            if(owner.State!=TrayWindowState.Present||!TrayQtConvention.IsTrayWindowClass(owner.Process.ClassName)||!IsRegistered(identity))return false;
+            if(!cache.ObserveExisting(new(0,identity.Window,identity.Uid,1,TrayQtConvention.Callback,null,Guid.Empty),owner.Process,epoch,TrayQtConvention.Version))return false;
+            Interlocked.Increment(ref qtConventions);dirty=true;return true;
         }
         private bool ContextFailure(string cause)
         {lastContextFailure=cause;contextFailures.AddOrUpdate(cause,1,(_,count)=>count+1);dirty=true;return false;}
@@ -614,7 +636,7 @@ internal static class TrayCaptureHost
                 RingGaps=Interlocked.Read(ref ringGaps),ParentQueueGaps=inbox.Overflows,StaleBatches=Interlocked.Read(ref staleBatches),LastRecordMs=Interlocked.Read(ref lastRecordMs),AcceptedOperations=(long[])acceptedOperations.Clone(),RejectedOperations=(long[])rejectedOperations.Clone(),TaskbarCreatedEvents=Interlocked.Read(ref taskbarEvents),
                 DestroyHints=Interlocked.Read(ref destroyHints),IgnoredDestroyHints=Interlocked.Read(ref ignoredDestroyHints),ConfirmedOwnerInvalidations=Interlocked.Read(ref confirmedOwnerInvalidations),ShellProbeMisses=Interlocked.Read(ref shellProbeMisses),CacheResets=Interlocked.Read(ref cacheResets),LastInvalidation=lastInvalidation,Invalidations=invalidations.ToDictionary(pair=>pair.Key,pair=>pair.Value,StringComparer.Ordinal),RejectedCacheAdmissions=cache.RejectedAdmissions,
                 CachedEntries=count.Entries,ContextReady=count.Ready,ContextDispatches=Interlocked.Read(ref dispatches),LastContextAttempt=Volatile.Read(ref lastContextAttempt),RecentContextAttempts=recentContextAttempts.ToArray(),LastContextFailure=lastContextFailure,ContextFailures=contextFailures.ToDictionary(pair=>pair.Key,pair=>pair.Value,StringComparer.Ordinal),
-                DeferredOwnerRecords=Interlocked.Read(ref deferredOwnerRecords),ExistingIconsRecovered=Interlocked.Read(ref existingRecovered),TaskbarReannouncements=Interlocked.Read(ref reannounced),PendingOwnerVerification=cache.PendingOwnerVerification,
+                DeferredOwnerRecords=Interlocked.Read(ref deferredOwnerRecords),ExistingIconsRecovered=Interlocked.Read(ref existingRecovered),TaskbarReannouncements=Interlocked.Read(ref reannounced),QtConventionIcons=Interlocked.Read(ref qtConventions),PendingOwnerVerification=cache.PendingOwnerVerification,
                 LoadedItems=loadedItems,LoadedContexts=loadedContexts,AccessibleMenuReports=Interlocked.Read(ref accessibleMenuReports),LastAccessibleMenu=Volatile.Read(ref lastAccessibleMenu),ImportedHandoffHints=importedHandoff,SavedHandoff=savedHandoff,CapturedUtc=DateTime.UtcNow
             };
         }
