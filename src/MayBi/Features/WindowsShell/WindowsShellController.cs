@@ -89,7 +89,7 @@ internal sealed class WindowsShellController : IDisposable
         if(message==0x0312 && wParam.ToInt32()==HotkeyId)
         {handled=true;Toggle();}
         else if(shellCreated!=0 && (uint)message==shellCreated)
-        {try{session.ShellChanged();}catch(Exception ex){TryRestore();app.Store.Log(ex);}Changed?.Invoke();}
+        {try{session.ShellAnnounced();}catch(Exception ex){TryRestore();app.Store.Log(ex);}Changed?.Invoke();}
         return IntPtr.Zero;
     }
     internal void Toggle()
