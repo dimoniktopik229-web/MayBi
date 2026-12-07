@@ -17,7 +17,7 @@ internal static class TrayCaptureTests
         request[4]=5;test("Tray observer protocol rejects unknown commands",!TrayCaptureBroker.ValidRequest(request));
         request[4]=2;request[0]=0;test("Tray observer protocol rejects unrelated frames",!TrayCaptureBroker.ValidRequest(request));
         BitConverter.GetBytes(0x3154424Du).CopyTo(request,0);request[5]=1;
-        test("Tray observer only an explicit successful foreground handoff authorizes context dispatch",TrayCaptureBroker.ValidRequest(request)&&TrayCaptureBroker.DispatchAuthorized(request[5],request[6])&&!TrayCaptureBroker.DispatchAuthorized(0,0)&&!TrayCaptureBroker.DispatchAuthorized(2,0)&&!TrayCaptureBroker.DispatchAuthorized(3,1));
+        test("Tray observer dispatches a context gesture with or without a forwarded foreground grant, never for old clients or diagnostics",TrayCaptureBroker.ValidRequest(request)&&TrayCaptureBroker.DispatchAuthorized(request[5],request[6])&&!TrayCaptureBroker.DispatchAuthorized(0,0)&&TrayCaptureBroker.DispatchAuthorized(2,0)&&!TrayCaptureBroker.DispatchAuthorized(3,1)&&!TrayCaptureBroker.DispatchAuthorized(2,1));
         request[5]=3;request[6]=(byte)TrayContextRejection.SelectedOwnerMismatch;
         bool reportOnly=TrayCaptureBroker.ValidRequest(request);request[6]=255;bool unknownStage=!TrayCaptureBroker.ValidRequest(request);request[5]=1;request[6]=1;
         test("Tray observer rejection diagnostics accept bounded known stages and never become dispatch authority",reportOnly&&unknownStage&&!TrayCaptureBroker.ValidRequest(request)&&!TrayCaptureBroker.DispatchAuthorized(1,1));
@@ -49,7 +49,8 @@ internal static class TrayCaptureTests
         string dispatchStage=TrayContextForeground.Dispatch(dispatchTarget,-10,20,pid=>{grantedBeforePost=pid==42;return grantedBeforePost;},(hwnd,callback,w,l)=>{posted++;return grantedBeforePost&&hwnd==dispatchTarget.Owner&&callback==dispatchTarget.Callback&&w==TrayContextProtocol.Messages(4,31,-10,20)[0].W&&l==TrayContextProtocol.Messages(4,31,-10,20)[0].L;});
         test("Tray dispatch grants only the exact captured owner before queuing its genuine native callback",dispatchStage=="CallbackQueued"&&posted==1);
         posted=0;
-        test("Tray dispatch denied owner foreground authority posts no callback",TrayContextForeground.Dispatch(dispatchTarget,0,0,_=>false,(_,_,_,_)=>{posted++;return true;})=="OwnerForegroundDenied"&&posted==0);
+        test("Tray dispatch still posts the callback when foreground authority is denied",TrayContextForeground.Dispatch(dispatchTarget,0,0,_=>false,(_,_,_,_)=>{posted++;return true;})==TrayContextForeground.QueuedWithoutForeground&&posted==1);
+        posted=0;
         test("Tray dispatch invalid protocol cannot grant foreground authority or post guessed messages",TrayContextForeground.Dispatch(dispatchTarget with{Version=8},0,0,Grant,(_,_,_,_)=>{posted++;return true;})=="InvalidDispatchTarget"&&grants==1&&posted==0);
         test("Tray dispatch reports a failed callback separately from queued success",TrayContextForeground.Dispatch(dispatchTarget,0,0,_=>true,(_,_,_,_)=>false)=="CallbackPostFailed");
         bool dispatchCurrent=true;posted=0;
