@@ -137,7 +137,7 @@ internal sealed class StudioDesktop : Grid
     internal string State
     {
         get=>state;
-        set{state=value is "hover" or "open"?value:"closed";if(draft!=null){PaintIsland(draft);PaintNotifications(draft);PlaceFrames();}}
+        set{state=value is "hover" or "open"?value:"closed";if(draft!=null){PaintIsland(draft);PaintNotifications(draft);PaintExtras(draft);PlaceFrames();}}
     }
     private string state="closed";
 
@@ -158,9 +158,15 @@ internal sealed class StudioDesktop : Grid
         if(s.MayDockEnabled)PanelSettingPreviewScene.DrawDockOn(dockLayer,s);
         PaintIsland(s);
         PaintNotifications(s);
+        PaintExtras(s);
+        _=Dispatcher.BeginInvoke(DispatcherPriority.Loaded,PlaceFrames);
+    }
+
+    // MayFinder capsules follow the island, so the page elements repaint with it.
+    private void PaintExtras(Settings s)
+    {
         extras.Children.Clear();
         Decorate?.Invoke(extras,s);
-        _=Dispatcher.BeginInvoke(DispatcherPriority.Loaded,PlaceFrames);
     }
 
     private Rect IslandRect(Settings s)
@@ -376,7 +382,7 @@ internal sealed class StudioDesktop : Grid
             s.MayDockEdge=edge;
         }
         if(dragging==DockPart)Paint(s);
-        else{PaintIsland(s);PaintNotifications(s);PlaceFrames();}
+        else{PaintIsland(s);PaintNotifications(s);PaintExtras(s);PlaceFrames();}
         Edited?.Invoke();
         e.Handled=true;
     }
@@ -434,7 +440,7 @@ internal sealed class StudioDesktop : Grid
             Changing?.Invoke();
             if(vertical)s.DockVertical=Math.Clamp(Math.Round(s.DockVertical)+direction*step,0,100);
             else s.Horizontal=Math.Clamp(Math.Round(s.Horizontal)+direction*step,0,100);
-            PaintIsland(s);PaintNotifications(s);PlaceFrames();
+            PaintIsland(s);PaintNotifications(s);PaintExtras(s);PlaceFrames();
         }
         else return false;
         Edited?.Invoke();Settled?.Invoke();
