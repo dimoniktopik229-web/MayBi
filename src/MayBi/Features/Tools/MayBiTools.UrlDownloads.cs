@@ -42,7 +42,7 @@ internal sealed partial class MayBiTools
         Button? start=null;start=DesktopButton("Start URL download",()=>
         {
             try{inputError="";_=UrlDownloads.StartAsync(url.Text,folder);Update();}
-            catch{inputError=Localization.Text("Enter an HTTP or HTTPS URL without embedded credentials.");status.Text=inputError;}
+            catch(Exception ex)when(ex is ArgumentException or InvalidOperationException or ObjectDisposedException or NotSupportedException or PathTooLongException or System.Security.SecurityException){inputError=ex is ObjectDisposedException?Localization.Text("Downloads are unavailable right now."):Localization.Text(ex.Message);status.Text=inputError;}
         });body.Children.Add(SecondaryRow(navigation!=null,3,108,start,cancel,open));
         void Update()
         {

@@ -173,13 +173,13 @@ internal static class DockSelectedCustomizationUi
         actions.Children.Add(Button("Export layout",()=>
         {
             if(Current() is not {} selected)return;
-            var picker=new Microsoft.Win32.SaveFileDialog{Filter="MayBi layout (*.json)|*.json",DefaultExt=".json",FileName="MayBi-layout.json"};if(picker.ShowDialog(dialog)!=true)return;
+            var picker=new Microsoft.Win32.SaveFileDialog{Filter=Localization.Text("MayBi layout")+" (*.json)|*.json",DefaultExt=".json",FileName="MayBi-layout.json"};if(picker.ShowDialog(dialog)!=true)return;
             try{var bytes=JsonSerializer.SerializeToUtf8Bytes(selected,new JsonSerializerOptions{WriteIndented=true});if(bytes.Length>MaxTransferBytes)throw new InvalidDataException();File.WriteAllBytes(picker.FileName,bytes);status.Text=Localization.Text("Layout exported.");}
             catch(Exception ex){app.Store.Log(ex);status.Text=Localization.Text("Could not export layout.");}
         }));
         actions.Children.Add(Button("Import layout",()=>
         {
-            var picker=new Microsoft.Win32.OpenFileDialog{Filter="MayBi layout (*.json)|*.json",CheckFileExists=true};if(picker.ShowDialog(dialog)!=true)return;
+            var picker=new Microsoft.Win32.OpenFileDialog{Filter=Localization.Text("MayBi layout")+" (*.json)|*.json",CheckFileExists=true};if(picker.ShowDialog(dialog)!=true)return;
             try
             {
                 if(new FileInfo(picker.FileName).Length>MaxTransferBytes)throw new InvalidDataException();

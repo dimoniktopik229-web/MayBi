@@ -70,7 +70,7 @@ internal sealed partial class MayBiTools
         var assistant = App.Assistant;
         AssistantProvider[] providers = [];
         var provider = new ComboBox { MinHeight = 32, Margin = new(0, 5, 0, 6) }; UI.LocalizedName(provider, "Translation provider");
-        var target = UI.Input("Translation target language", "Русский"); target.MaxLength = 80; p.Children.Add(SecondaryRow(true,SecondaryField("Translation provider",provider),SecondaryField("Translation target language",target)));
+        var target = UI.Input("Translation target language", Localization.Language switch { "ru" => "Russian", "es" => "Spanish", "id" => "Indonesian", _ => "English" }); target.MaxLength = 80; p.Children.Add(SecondaryRow(true,SecondaryField("Translation provider",provider),SecondaryField("Translation target language",target)));
         var result = UI.Input("Translated text", ""); result.IsReadOnly = true; result.AcceptsReturn = true; result.TextWrapping = TextWrapping.Wrap; result.MinHeight = 100; result.MaxHeight = 240; result.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         var status = CaptureText("Configure a text provider in assistant settings first.", 11, true);
         bool alive = true, busy = false;
@@ -164,7 +164,8 @@ internal sealed partial class MayBiTools
     private void TrackCaptureWindow(Window window)
     {
         // Bound retained images and decoders; closing a previous window releases its resources.
-        if (captureFloatingWindows.Count >= 6) captureFloatingWindows[0].Close();
+        // Screenshot editors may hold unsaved work, so only viewers and pins are auto-closed; editors stay until the user closes them.
+        if (captureFloatingWindows.Count >= 6 && captureFloatingWindows.Find(w => w is not ScreenshotEditorWindow) is { } oldest) oldest.Close();
         captureFloatingWindows.Add(window); window.Closed += (_, _) => captureFloatingWindows.Remove(window);
     }
 }

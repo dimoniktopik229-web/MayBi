@@ -32,7 +32,10 @@ internal static class NetworkCounterSetup
             info.ArgumentList[0]=remove?RemoveSwitch:SetupSwitch;
             var started=await Task.Run(()=>NetworkCounterAccess.TryLaunch(info,launcher??Process.Start,out var process,out var failure)?(Process:process,Failure:""):(Process:(Process?)null,Failure:failure));
             if(started.Process==null)return new(false,started.Failure);
-            using var process=started.Process;await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(45));
+            using var process=started.Process;
+            // The setup runs elevated, so this unelevated client cannot safely kill it mid-install; report the timeout instead of a false verdict.
+            try{await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(45));}
+            catch(TimeoutException){return new(false,"Automatic traffic counting setup is taking longer than expected and may still be finishing. Reopen this page in a minute to check its status.");}
             var service=await Task.Run(NetworkCounterService.Inspect);
             bool installed=service.Installed||await Task.Run(NetworkCounterScheduler.Inspect);
             bool success=process.ExitCode==0&&(remove?!installed:service.Installed&&service.Running);

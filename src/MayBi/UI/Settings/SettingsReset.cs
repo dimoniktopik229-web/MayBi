@@ -24,7 +24,7 @@ public sealed partial class SettingsWindow
     }
     private void RestorePreferences()
     {
-        if(MessageBox.Show(this,Localization.Text("Restore the last preference backup? Startup, clipboard capture/history and saved content are kept."),"Restore preferences",MessageBoxButton.OKCancel,MessageBoxImage.Question)!=MessageBoxResult.OK)return;
+        if(MessageBox.Show(this,Localization.Text("Restore the last preference backup? Startup, clipboard capture/history and saved content are kept."),Localization.Text("Restore preferences"),MessageBoxButton.OKCancel,MessageBoxImage.Question)!=MessageBoxResult.OK)return;
         try
         {
             FlushPreferenceChanges();

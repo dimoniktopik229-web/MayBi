@@ -23,7 +23,7 @@ internal sealed class PowerPlanView : StackPanel
         Children.Add(UI.Heading(Localization.Text("Power plan"),19));Children.Add(UI.Text(Localization.Text("Choose from the power plans available on this PC."),12,UI.Muted));
 UI.LocalizedName(choices,"Available Windows power plans");Children.Add(choices);
         apply=UI.CaptionButton("Apply power plan",async()=>await Apply());refresh=UI.CaptionButton("Refresh plans",async()=>await Refresh());Children.Add(apply);Children.Add(refresh);Children.Add(status);
-        Loaded+=async(_,_)=>{lifetime=new();await Refresh();};Unloaded+=(_,_)=>{lifetime?.Cancel();};
+        Loaded+=async(_,_)=>{var previous=lifetime;lifetime=new();if(previous!=null){try{previous.Cancel();}catch(ObjectDisposedException){}previous.Dispose();}await Refresh();};Unloaded+=(_,_)=>{lifetime?.Cancel();};
     }
     internal static PowerPlan[] Parse(string text)
     {

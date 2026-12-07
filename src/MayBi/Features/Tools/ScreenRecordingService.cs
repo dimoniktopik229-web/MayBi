@@ -28,6 +28,7 @@ internal sealed class ScreenRecordingService : IDisposable
     private Recorder? recorder;
     private FileStream? output;
     private string outputPath = "";
+    private string? finalizeError;
     private TaskCompletionSource<CaptureRecordingResult>? completion;
     private readonly Stopwatch clock = new();
     private int disposed;
@@ -88,7 +89,7 @@ internal sealed class ScreenRecordingService : IDisposable
             // The library's filename overload fails on existing files without
             // checking SHCreateStreamOnFileEx's HRESULT. Own a checked stream so
             // both Save dialog overwrite and a compatibility retry are reliable.
-            outputPath = path;
+            outputPath = path; finalizeError = null;
             output = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read);
             current.Record(output);
         }, token);
@@ -177,7 +178,7 @@ internal sealed class ScreenRecordingService : IDisposable
             // Stop is also used after a terminal callback and may be repeated.
             // Preserve its result after cleanup instead of turning a failed
             // recording into a successful save on the next Stop.
-            if (recorder == null) return completion?.Task is { IsCompletedSuccessfully: true } finished
+            if (recorder == null) return finalizeError != null ? new(outputPath, finalizeError) : completion?.Task is { IsCompletedSuccessfully: true } finished
                 ? finished.Result : new(outputPath, null);
             await Task.Run(() => recorder.Stop()); clock.Stop();
             // A timeout cannot interrupt native finalization. Disposing an
@@ -188,7 +189,7 @@ internal sealed class ScreenRecordingService : IDisposable
             // must not leave Stop/Pause/Start waiting on this gate forever.
             var finished = Finished;
             if (await Task.WhenAny(finished, Task.Delay(TimeSpan.FromMinutes(2))) != finished)
-                return new(outputPath, "The video could not be finalized. Try recording again.");
+                return new(outputPath, finalizeError = "The video could not be finalized. Try recording again.");
             return await finished;
         }
         finally { try { await Release(); } finally { commands.Release(); } }

@@ -58,7 +58,7 @@ internal sealed class DesktopSceneWallpaper : IVideoWallpaper
             child = new HwndSource(new HwndSourceParameters("MayBi scene")
             {
                 ParentWindow = layer.Handle, WindowStyle = 0x50000000, ExtendedWindowStyle = 0x08000020,
-                Width = dimensions.Width, Height = dimensions.Height
+                Width = dimensions.Width, Height = dimensions.Height, HwndSourceHook = Message
             });
             child.CompositionTarget.BackgroundColor = Colors.Black;
             child.RootVisual = image;
@@ -70,6 +70,14 @@ internal sealed class DesktopSceneWallpaper : IVideoWallpaper
             throw;
         }
         _ = PresentAsync(executable, source, assets, failed);
+    }
+
+    // Same as the video and web paths: never take activation or clicks from the desktop underneath.
+    private static IntPtr Message(IntPtr hwnd, int message, IntPtr wparam, IntPtr lparam, ref bool handled)
+    {
+        if (message == 0x21) { handled = true; return new IntPtr(3); } // WM_MOUSEACTIVATE -> MA_NOACTIVATE
+        if (message == 0x84) { handled = true; return new IntPtr(-1); } // WM_NCHITTEST -> HTTRANSPARENT
+        return IntPtr.Zero;
     }
 
     private async Task PresentAsync(string executable, string source, string assets, Action<Exception> failed)

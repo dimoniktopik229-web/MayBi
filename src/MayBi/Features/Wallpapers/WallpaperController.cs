@@ -45,7 +45,17 @@ internal sealed class WallpaperController:IDisposable
     internal string EnginePath=>settings.WallpaperEnginePath;
     internal WallpaperController(Settings settings,Action<Exception> log,IWallpaperDesktop? desktop=null,WallpaperEngineClient? engine=null,string? runtimeStatusPath=null)
     {this.settings=settings;this.log=log;this.desktop=desktop??new WallpaperDesktop();this.engine=engine??new WallpaperEngineClient();this.runtimeStatusPath=runtimeStatusPath;settings.NormalizeWallpapers();timer.Tick+=(_,_)=>Tick();}
-    internal IReadOnlyList<WallpaperMonitor> Monitors()=>monitors??=desktop.Monitors();
+    private long monitorsStamp;
+    private bool partialApply;
+    // The display list is refreshed after a short time even when no video is running (no display-change hook then), and on every Apply.
+    internal IReadOnlyList<WallpaperMonitor> Monitors()
+    {
+        long now=Environment.TickCount64;
+        if(monitors==null||now-monitorsStamp>30000){monitors=desktop.Monitors();monitorsStamp=now;}
+        return monitors;
+    }
+    // True once after an Apply that failed after earlier displays were already changed, so the caller still persists what really happened.
+    internal bool TakePartialApply(){bool value=partialApply;partialApply=false;return value;}
     internal bool EngineReady=>engine.IsReady(EnginePath);
     internal bool EngineInstalled=>engine.Available(EnginePath);
     private static bool ManagedWallpaper(WallpaperEntry entry,WallpaperAssignment? assignment=null)=>entry.Kind is "Video" or "Web"||entry.Kind=="Engine"&&assignment?.NativeSceneApproved==true;
@@ -80,10 +90,10 @@ internal sealed class WallpaperController:IDisposable
         if(entry.Kind=="Unsupported")throw new InvalidOperationException(Localization.Text("This wallpaper format is not supported."));
         if(entry.Kind=="Video"&&placement is "Tile" or "Span")throw new InvalidOperationException(Localization.Text("Video supports Fill, Fit, Stretch and Center."));
         if(entry.Kind=="Engine"&&!EngineReady)throw new InvalidOperationException(Localization.Text("Start the installed Wallpaper Engine first."));
-        var currentMonitors=Monitors();if(selected.Any(m=>!currentMonitors.Any(x=>x.Id==m.Id)))throw new InvalidOperationException(Localization.Text("The selected display is no longer connected."));
+        monitors=null;var currentMonitors=Monitors();if(selected.Any(m=>!currentMonitors.Any(x=>x.Id==m.Id)))throw new InvalidOperationException(Localization.Text("The selected display is no longer connected."));
         var available=entry.Kind is "Engine" or "Web"?ReadProperties(entry):Array.Empty<WallpaperProperty>();
         var valid=properties==null?new Dictionary<string,JsonElement>():WallpaperEngineClient.Validate(properties,available);
-        int done=0;
+        int done=0;partialApply=false;
         foreach(var monitor in selected)
         {
             var assignment=new WallpaperAssignment{Monitor=monitor.Id,EntryId=entry.Id,Placement=placement,Volume=double.IsFinite(volume)?Math.Clamp(volume,0,1):0,Properties=new(valid),NativeWebApproved=entry.Kind=="Web"};
@@ -98,7 +108,7 @@ internal sealed class WallpaperController:IDisposable
                 if(!ManagedWallpaper(entry))CloseVideo(monitor.Id);
                 settings.WallpaperAssignments.RemoveAll(x=>x.Monitor==monitor.Id);settings.WallpaperAssignments.Add(assignment);settings.WallpaperEnabled=true;done++;
             }
-            catch(Exception ex){log(ex);Status=done>0?"Applied to some displays. Check the remaining displays and try again.":ex.Message;Changed?.Invoke();throw;}
+            catch(Exception ex){log(ex);partialApply=done>0;Status=done>0?"Applied to some displays. Check the remaining displays and try again.":ex.Message;Changed?.Invoke();throw;}
         }
         ConfigureMonitoring();Tick();Status=entry.Kind=="Engine"?"Wallpaper request sent to Wallpaper Engine.":entry.Kind=="Video"?"Video is loading. Windows codec support depends on the file.":entry.Kind=="Web"?"Web wallpaper is loading.":"Wallpaper applied.";Changed?.Invoke();
     }

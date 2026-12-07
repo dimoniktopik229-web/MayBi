@@ -159,7 +159,7 @@ internal sealed class WeatherView : UserControl
         {
             var column=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};column.Children.Add(UI.Text(hour.Time,9,UI.Muted));column.Children.Add(new WeatherArtwork{Code=hour.Code,Day=hour.Day,Width=22,Height=18,Margin=new(0,3,0,1),ReduceMotion=true,DecorativeMotion=false});var value=UI.Text(Localization.Format("{0:0}°", hour.Temperature),11);value.HorizontalAlignment=HorizontalAlignment.Center;column.Children.Add(value);column.ToolTip=Localization.Format("{0} · {1:0}% rain", WeatherService.Condition(hour.Code), hour.RainChance);hourly.Children.Add(column);
         }
-        forecast.Children.Add(hourly);var trend=new WeatherTrend{Height=10};Grid.SetRow(trend,1);forecast.Children.Add(trend);
+        forecast.Children.Add(hourly);var trend=new WeatherTrend{Height=10,Hours=hours};Grid.SetRow(trend,1);forecast.Children.Add(trend);
         string Clock(string value)=>value.Length>=16?value.Substring(11,5):"—";
         content.Children.Add(new Border{Child=forecast,Background=UI.Brush("#111820"),BorderBrush=UI.Brush("#273440"),BorderThickness=new(.6),CornerRadius=new(12),Margin=new(0,6,0,0),ToolTip="Next hours · Sunrise "+Clock(data.Sunrise)+" · Sunset "+Clock(data.Sunset)});
         ContentSizeChanged?.Invoke();

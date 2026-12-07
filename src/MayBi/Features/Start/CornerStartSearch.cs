@@ -33,6 +33,7 @@ internal sealed partial class CornerStartWindow
     private readonly CancellationTokenSource searchLifetime=new();
     private CancellationTokenSource? searchRequest;
     private Task<IReadOnlyList<InstalledApp>>? catalogTask;
+    private long catalogStamp;
     private IReadOnlyList<InstalledApp> installedApps=Array.Empty<InstalledApp>();
     private string[] fileResults=Array.Empty<string>();
     private string fileQuery="",fileStatus="";
@@ -78,6 +79,9 @@ internal sealed partial class CornerStartWindow
     private async Task LoadAppResults(string query,CancellationToken token)
     {
         if(diagnostic)return;
+        // Installed apps change (installs/uninstalls), so a finished catalogue is refreshed once it is a few minutes old.
+        if(catalogTask is {IsCompleted:true} && Environment.TickCount64-catalogStamp>5*60*1000)catalogTask=null;
+        if(catalogTask==null)catalogStamp=Environment.TickCount64;
         var pending=catalogTask??=new WindowsAppCatalog().DiscoverAsync(searchLifetime.Token);
         IReadOnlyList<InstalledApp> found;
         try{found=await pending.WaitAsync(token);}

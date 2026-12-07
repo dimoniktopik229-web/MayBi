@@ -16,6 +16,7 @@ internal static class FloatingNoteZoneEditor
         FloatingNoteZoneStatus.Full=>"The note zone has no room. Enlarge it, reduce the gap, or move a note. No positions were changed.",
         FloatingNoteZoneStatus.Empty=>"There are no visible floating notes on the selected display.",
         FloatingNoteZoneStatus.Changed=>"Notes or display geometry changed. Preview the arrangement again.",
+        FloatingNoteZoneStatus.LimitReached=>"You have reached the limit of 100 floating notes. Delete a note before adding another.",
         FloatingNoteZoneStatus.SaveFailed=>"Could not save floating note positions. No positions were changed.",
         _=>"Floating notes arranged."
     });

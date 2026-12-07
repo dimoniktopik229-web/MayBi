@@ -261,7 +261,7 @@ public sealed partial class SettingsWindow
         apply.Click+=(_,_)=>
         {
             if(Selected() is not WallpaperEntry selected)return;
-            try{manager.Apply(selected,SelectedMonitors(),placement.SelectedItem?.ToString()??"Fill",volume.Value/100);ChangeWallpaperSettings();RefreshButtons();}catch(Exception ex){Report(ex);}
+            try{manager.Apply(selected,SelectedMonitors(),placement.SelectedItem?.ToString()??"Fill",volume.Value/100);ChangeWallpaperSettings();RefreshButtons();}catch(Exception ex){if(manager.TakePartialApply())ChangeWallpaperSettings();Report(ex);}
         };
         lockScreenAction.Click+=async(_,_)=>
         {
@@ -468,7 +468,11 @@ public sealed partial class SettingsWindow
         downloaded.SelectionChanged+=(_,_)=>addDownloaded.IsEnabled=downloaded.SelectedItem is WallpaperEntry;
         addDownloaded.Click+=(_,_)=>{if(downloaded.SelectedItem is not WallpaperEntry item)return;try{string id=AddLibraryEntry(item);ChangeWallpaperSettings();RefreshLibrary(id);}catch(Exception ex){Report(ex);}};
         void Changed(){if(!live)return;feedback.Text=Localization.Text(manager.Status);playbackState.Text=Localization.Text(manager.PlaybackStatus);RefreshButtons();}
-        manager.Changed+=Changed;library.Unloaded+=(_,_)=>{live=false;cancellation.Cancel();cancellation.Dispose();manager.Changed-=Changed;};
+        // Unloaded alone is not guaranteed (e.g. the window closes while the page is shown), so the owner window's Closed also cleans up.
+        void Cleanup(){if(!live)return;live=false;try{cancellation.Cancel();}catch(ObjectDisposedException){}cancellation.Dispose();manager.Changed-=Changed;}
+        manager.Changed+=Changed;library.Unloaded+=(_,_)=>Cleanup();
+        library.Loaded+=(_,_)=>{if(Window.GetWindow(library) is {} owner){owner.Closed-=OwnerClosed;owner.Closed+=OwnerClosed;}};
+        void OwnerClosed(object? sender,EventArgs args)=>Cleanup();
         RefreshMonitors();RefreshLibrary();wallpaperPageSignature=WallpaperSignature();
     }
     private static Border WallpaperCard(string title,UIElement content)

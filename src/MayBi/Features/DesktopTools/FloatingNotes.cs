@@ -42,12 +42,13 @@ internal sealed class FloatingNotesService:IDisposable
     private readonly DispatcherTimer save;
     private readonly DispatcherTimer expiry;
     private IntPtr hook;private Native.HookProc? hookProc;private bool disposed;private Point pendingPointer;private bool pointerQueued;
+    internal const int MaxNotes=100;
     internal FloatingNoteDocument Document {get;}
     internal event Action? Changed;
     internal FloatingNotesService(App app,bool diagnostics)
     {
         this.app=app;this.diagnostics=diagnostics;store=app.Store;Document=store.Load<FloatingNoteDocument>("floating-notes");Document.Items??=[];
-        Document.Items=Document.Items.Where(n=>n!=null).DistinctBy(n=>n.Id).Take(100).ToList();
+        Document.Items=Document.Items.Where(n=>n!=null).DistinctBy(n=>n.Id).Take(MaxNotes).ToList();
         save=new(DispatcherPriority.Background,app.Dispatcher){Interval=TimeSpan.FromMilliseconds(450)};save.Tick+=SaveTick;
         expiry=new(DispatcherPriority.Background,app.Dispatcher);expiry.Tick+=(_,_)=>ProcessExpiries(DateTimeOffset.UtcNow);
         visibility=VisibilityCoordinator.For(app);visibility.Changed+=VisibilityChanged;app.SettingsChanged+=Configure;
@@ -58,6 +59,8 @@ internal sealed class FloatingNotesService:IDisposable
         =>CreateInCurrentZone().Note??throw new InvalidOperationException("The configured floating note zone cannot fit a note.");
     internal (FloatingNoteData? Note,FloatingNoteZoneStatus Status) CreateInCurrentZone()
     {
+        // The cap used to be applied only at load, silently dropping extra notes on the next start.
+        if(Document.Items.Count>=MaxNotes)return(null,FloatingNoteZoneStatus.LimitReached);
         var screens=WorkspaceService.Screens();var zone=FloatingNoteZonePlacement.Normalize(app.Settings.FloatingNoteZone);
         var screen=FloatingNoteZonePlacement.Display(zone.Enabled?zone:new(),screens);
         if(screen==null)return(null,FloatingNoteZoneStatus.Disconnected);
