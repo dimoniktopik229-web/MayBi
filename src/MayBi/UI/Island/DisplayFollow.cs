@@ -43,7 +43,8 @@ public sealed partial class OverlayWindow
 {
     private readonly DispatcherTimer followSlide=new(){Interval=TimeSpan.FromMilliseconds(16)};
     private readonly System.Diagnostics.Stopwatch followClock=new();
-    private bool followMoving;
+    private bool followMoving,followOnCurrent;
+    private long followPointKey;
     private System.Drawing.Point followStart,followTarget;
     private double followDuration;
     private readonly MonitorFollowPolicy followPolicy=new();
@@ -67,6 +68,7 @@ public sealed partial class OverlayWindow
     }
     private void ConfigureDisplayFollow()
     {
+        followOnCurrent=false;
         if(app.Settings.DisplayMode!="Follow"){StopFollowSlide();Native.FollowMonitor=null;}
         if(gameSuppressed || userHidden || !IsVisible || (app.Settings.DisplayMode!="Follow" && !AssistantPointerTracking && !HiddenTuckHover))
         {
@@ -99,12 +101,17 @@ public sealed partial class OverlayWindow
         if(DiagnosticRun || app.Settings.DisplayMode!="Follow")return;
         if(userHidden || !IsVisible){followPolicy.Reset();return;}
         if(!Native.CursorPoint(out var point))return;
+        // Pointer parked on the island's own display: nothing can change until it moves
+        // (settings and display changes reset followOnCurrent through ConfigureDisplayFollow).
+        long pointKey=((long)point.X<<32)^((long)point.Y&0xFFFFFFFFL);
+        if(!immediate && followOnCurrent && pointKey==followPointKey)return;
+        followPointKey=pointKey;followOnCurrent=false;
         var target=Forms.Screen.FromPoint(new System.Drawing.Point(point.X,point.Y));
         string current=IslandScreen.DeviceName;
         // FollowInteraction may walk all app windows and inspect editor focus.
         // It cannot change the result when the pointer is on the current
         // display, so avoid that work on every ordinary 100 ms pointer tick.
-        if(current==target.DeviceName){followPolicy.Reset();return;}
+        if(current==target.DeviceName){followPolicy.Reset();followOnCurrent=true;return;}
         var next=followPolicy.Observe(current,target.DeviceName,Environment.TickCount64,FollowInteraction,userHidden,immediate);
         if(next==null)return;
         Native.GetWindowRect(hwnd,out var previous);

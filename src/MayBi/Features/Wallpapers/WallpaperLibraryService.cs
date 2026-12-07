@@ -34,6 +34,23 @@ internal static partial class WallpaperLibraryService
         var item=new WallpaperEntry{Path=path,Name=System.IO.Path.GetFileNameWithoutExtension(path),Kind=kind};
         if(kind=="Image")item.PreviewPath=path;
         else if(kind is "Engine" or "Web" && File.Exists(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!,"project.json")))return ReadProject(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!,"project.json"));
+        else if(kind=="Web")
+        {
+            // A lone page is served with its parent folder as the allowed root, which would expose unrelated files.
+            // Give it a private folder of its own instead (it keeps working when it needs no sibling files).
+            try
+            {
+                string root=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MayBi","Wallpapers","Web");
+                string id=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(path.ToLowerInvariant())))[..24];
+                string folder=System.IO.Path.Combine(root,id),copy=System.IO.Path.Combine(folder,System.IO.Path.GetFileName(path));
+                if(!string.Equals(System.IO.Path.GetDirectoryName(path),folder,StringComparison.OrdinalIgnoreCase))
+                {
+                    if(new FileInfo(path).Length>MetadataLimit*16)throw new InvalidDataException(Localization.Text("This wallpaper format is not supported."));
+                    Directory.CreateDirectory(folder);File.Copy(path,copy,true);item.Path=copy;
+                }
+            }
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or NotSupportedException){throw new IOException(Localization.Text("Could not copy the web wallpaper into the library folder."),ex);}
+        }
         return item;
     }
     internal static WallpaperEntry ReadProject(string project)

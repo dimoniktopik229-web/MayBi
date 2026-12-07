@@ -40,6 +40,9 @@ public static class SmartClipboard
             var rgb=RgbPattern.Match(text);
             if(!rgb.Success || !int.TryParse(rgb.Groups[1].Value,out r) || !int.TryParse(rgb.Groups[2].Value,out g) || !int.TryParse(rgb.Groups[3].Value,out b) || r>255 || g>255 || b>255)
             {
+                // Only http(s) text can become a link; skip the throwing validator for ordinary text.
+                var trimmed=text.AsSpan().Trim();
+                if(trimmed.Length==0 || trimmed.Length>8192 || !trimmed.StartsWith("http",StringComparison.OrdinalIgnoreCase))return new(SmartClipKind.Text);
                 try { return new(SmartClipKind.Link,CleanedLink:CleanLink.Clean(text)); }
                 catch(ArgumentException) { return new(SmartClipKind.Text); }
                 catch(UriFormatException) { return new(SmartClipKind.Text); }

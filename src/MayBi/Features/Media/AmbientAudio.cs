@@ -52,6 +52,7 @@ internal sealed class AmbientAudioDriver : IDisposable
     private readonly HashSet<IslandSurface> surfaces=new();
     private readonly AmbientEnvelope envelope=new();
     private long lastStamp;
+    private int reconcileTicks;
     private ImageSource? artwork;
     private CoverPalette palette;
     private bool disposed;
@@ -106,7 +107,9 @@ internal sealed class AmbientAudioDriver : IDisposable
     }
     private void Tick(object? sender,EventArgs e)
     {
-        Reconcile();if(!timer.IsEnabled)return;
+        // Events (settings, media, surface load/visibility) already reconcile; re-check the unevented inputs (minimize, game pause) only twice a second.
+        if(++reconcileTicks>=15){reconcileTicks=0;Reconcile();}
+        if(!timer.IsEnabled)return;
         long now=Stopwatch.GetTimestamp();double dt=(now-lastStamp)/(double)Stopwatch.Frequency;lastStamp=now;
         app.Audio.MediaPeak(app.Media.Selected?.SourceAppUserModelId,includeSpectrum:false);
         var sample=app.Audio.MediaLevel;

@@ -62,7 +62,7 @@ internal sealed class MayBiUrlDownload : IDisposable
             if((int)response.StatusCode is >=300 and <400&&response.Headers.Location is {} location)
             {
                 var next=location.IsAbsoluteUri?location:new Uri(uri,location);response.Dispose();
-                if(redirects>=5||!ValidUrl(next.AbsoluteUri,out _))throw new HttpRequestException();uri=next;continue;
+                if(redirects>=5||!ValidUrl(next.AbsoluteUri,out _)||uri.Scheme==Uri.UriSchemeHttps&&next.Scheme!=Uri.UriSchemeHttps)throw new HttpRequestException();uri=next;continue;
             }
             try{response.EnsureSuccessStatusCode();return response;}catch{response.Dispose();throw;}
         }
@@ -91,7 +91,7 @@ internal sealed class MayBiUrlDownload : IDisposable
                 if(total.HasValue&&received!=total.Value)throw new IOException();await output.FlushAsync(token).ConfigureAwait(false);
             }
             token.ThrowIfCancellationRequested();
-            string final=PublishPath(partial,folder,name);partial=null;
+            string final=PublishPath(partial,folder,name);partial=null;MarkOfTheWeb(final,uri,response.RequestMessage?.RequestUri);
             terminal=new("completed",Path.GetFileName(final),received,total,elapsed.Elapsed.TotalSeconds>0?received/elapsed.Elapsed.TotalSeconds:0,0,final);
         }
         catch(OperationCanceledException){terminal=new(stop.IsCancellationRequested?"cancelled":"failed",name,received,total,0,null,Error:stop.IsCancellationRequested?"":"The download timed out.");}
@@ -104,6 +104,16 @@ internal sealed class MayBiUrlDownload : IDisposable
             if(terminal!=null)Publish(terminal);
             lock(gate){if(ReferenceEquals(active,stop))active=null;}stop.Dispose();
         }
+    }
+    // Mark of the Web: SmartScreen and Office Protected View treat the file as downloaded from the internet.
+    private static void MarkOfTheWeb(string path,Uri referrer,Uri? host)
+    {
+        try
+        {
+            var text="[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl="+referrer.AbsoluteUri+"\r\nHostUrl="+(host??referrer).AbsoluteUri+"\r\n";
+            File.WriteAllText(path+":Zone.Identifier",text);
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException){/* Non-NTFS destinations cannot hold alternate data streams. */}
     }
     private static string PublishPath(string partial,string folder,string name)
     {

@@ -65,7 +65,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         slide.Changed+=(_,_)=>{contourKey=null;if(reel.IsVisible)MayFinderGlass.QueueShape(reel);};
         foreach(var window in new[]{front,reel})
         {
-            window.SourceInitialized+=(_,_)=>{var handle=new WindowInteropHelper(window).Handle;Native.SetWindowLong(handle,-20,Native.GetWindowLong(handle,-20)|(ReferenceEquals(window,front)?0x08000080:0x80));};
+            window.SourceInitialized+=(_,_)=>{var handle=new WindowInteropHelper(window).Handle;Native.SetWindowLong(handle,-20,Native.GetWindowLong(handle,-20)|0x08000080);};
             window.PreviewMouseWheel+=(_,e)=>{Wheel(e.Delta);e.Handled=true;};
             window.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){CloseReel();e.Handled=true;}else if(e.Key is Key.Up or Key.Down){Cycle(e.Key==Key.Up?-1:1);e.Handled=true;}};
         }
@@ -258,7 +258,8 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         frontClickDelay.Stop();
         opening=true;reelState(true);RenderReel(0,list);PositionReel();reel.Show();front.Hide();MayFinderGlass.Apply(reel);
         outside=app.DiagnosticMode?null:new OutsideClick(reel,CloseReel,point=>MayFinderGlass.Contains(reel,point),additionalScreenArea:ContainsScreenPoint);opening=false;
-        if(!app.DiagnosticMode){reel.Activate();cards.FirstOrDefault(card=>AutomationProperties.GetItemStatus(card.Button)==Localization.Text("Selected"))?.Button.Focus();}
+        // Both windows are WS_EX_NOACTIVATE so opening the carousel never steals focus; only assistive technology (which needs a focus target) activates it.
+        if(!app.DiagnosticMode&&System.Windows.Automation.Peers.AutomationPeer.ListenerExists(System.Windows.Automation.Peers.AutomationEvents.AutomationFocusChanged)){reel.Activate();cards.FirstOrDefault(card=>AutomationProperties.GetItemStatus(card.Button)==Localization.Text("Selected"))?.Button.Focus();}
     }
     internal void CloseReel()=>CloseReel(true);
     private void CloseReel(bool restoreFront)

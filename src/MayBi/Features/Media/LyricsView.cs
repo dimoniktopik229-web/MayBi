@@ -50,7 +50,7 @@ internal sealed class LyricsView : Grid
         var footer=new StackPanel();
         retry=UI.CaptionButton("Retry lyrics",()=>{app.Lyrics.Retry();Refresh();});
         if(previewSettings==null)footer.Children.Add(new LyricsSourcesControl(app,()=>{app.Lyrics.Retry();Refresh();},()=>{credit.Text=LyricsFiles.Import(app,Window.GetWindow(this));}));
-        credit.FontSize=11;credit.TextWrapping=TextWrapping.Wrap;credit.Margin=new(0,7,0,0);footer.Children.Add(credit);SetRow(footer,3);Children.Add(footer);
+        credit.FontSize=11;credit.TextWrapping=TextWrapping.Wrap;credit.Margin=new(0,7,0,0);footer.Children.Add(credit);retry.Visibility=Visibility.Collapsed;retry.Margin=new(0,6,0,0);retry.HorizontalAlignment=HorizontalAlignment.Left;footer.Children.Add(retry);SetRow(footer,3);Children.Add(footer);
         Loaded+=(_,_)=>Attach();Unloaded+=(_,_)=>Detach();IsVisibleChanged+=(_,_)=>{if(IsVisible)Attach();else Detach();};
         tick.Tick+=(_,_)=>Paint();
     }
@@ -132,6 +132,7 @@ internal static class LyricsFiles
             if(new System.IO.FileInfo(dialog.FileName).Length>512*1024)return "Choose an LRC file under 512 KB.";
             app.Lyrics.Import(app.Media.Title,app.Media.Artist,app.Media.Timeline().duration,System.IO.File.ReadAllText(dialog.FileName));app.Settings.LyricsEnabled=true;app.ChangeSettings();return "Local timed lyrics loaded for this session.";
         }
+        catch(System.IO.InvalidDataException ex){return ex.Message;}
         catch(Exception ex) when(ex is System.IO.IOException or UnauthorizedAccessException or System.Text.RegularExpressions.RegexMatchTimeoutException){return "Could not load this timed lyric file.";}
     }
 }

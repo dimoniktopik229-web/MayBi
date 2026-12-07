@@ -43,11 +43,16 @@ internal sealed class NativeDockDragGhost:IDisposable
         if(pixelWidth<1||pixelHeight<1||pixels.Length!=pixelWidth*pixelHeight*4||width<=0||height<=0)return null;
         if((diagnosticPointer!=null||diagnosticFrame!=null)&&!Environment.GetCommandLineArgs().Contains("--isolated-diagnostics"))throw new InvalidOperationException("Synthetic drag input requires isolated diagnostics.");
         var ghost=new NativeDockDragGhost(pixels,pixelWidth,pixelHeight,width,height,grip,screens,initial,diagnosticPointer,diagnosticFrame,cancelled);
-        bool started=false;
-        try{ghost.worker.Start();started=ghost.ready.Task.Wait(350)&&ghost.ready.Task.Result;}
-        catch{}
-        if(started)return ghost;
-        ghost.Dispose();return null;
+        // Never block the UI thread waiting for the presentation thread: the ghost appears when
+        // its window is ready, and a slow or failed start disposes it in the background.
+        try
+        {
+            ghost.worker.Start();
+            _=Task.Delay(350).ContinueWith(_=>ghost.ready.TrySetResult(false),TaskScheduler.Default);
+            _=ghost.ready.Task.ContinueWith(t=>{if(!(t.Status==TaskStatus.RanToCompletion&&t.Result))ghost.Dispose();},TaskScheduler.Default);
+            return ghost;
+        }
+        catch{ghost.Dispose();return null;}
     }
     public void Dispose()
     {

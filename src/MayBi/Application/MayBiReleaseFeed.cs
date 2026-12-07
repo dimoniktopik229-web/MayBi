@@ -32,18 +32,22 @@ internal sealed class MayBiReleaseFeed : IDisposable
     internal Uri? ReleasePage=>Available?.Page??identity?.LatestPage;
     internal string Status {get;private set;}
     internal event Action<MayBiRelease>? UpdateAvailable;
+    private void StampAttempt()
+    {
+        lastAttempt=DateTimeOffset.UtcNow;
+        // Throttle only after the server answered; failure to persist must not prevent a manual check.
+        try{File.WriteAllText(statePath,lastAttempt.ToString("O",System.Globalization.CultureInfo.InvariantCulture));}catch(IOException){}catch(UnauthorizedAccessException){}
+    }
     internal async Task Check(bool manual=false)
     {
         if(identity==null || (!manual && DateTimeOffset.UtcNow-lastAttempt<TimeSpan.FromHours(24)) || Interlocked.CompareExchange(ref active,1,0)!=0)return;
         try
         {
-            lastAttempt=DateTimeOffset.UtcNow;
-            // Failure to persist throttling must not prevent a manual check.
-            try{File.WriteAllText(statePath,lastAttempt.ToString("O",System.Globalization.CultureInfo.InvariantCulture));}catch(IOException){}catch(UnauthorizedAccessException){}
             Status="Checking MayBi releases…";
             using var response=await http.GetAsync(identity.Endpoint,HttpCompletionOption.ResponseHeadersRead,lifetime.Token);
-            if(response.StatusCode==HttpStatusCode.NotFound){Available=null;Status="No published stable MayBi release is available yet.";return;}
+            if(response.StatusCode==HttpStatusCode.NotFound){StampAttempt();Available=null;Status="No published stable MayBi release is available yet.";return;}
             response.EnsureSuccessStatusCode();
+            StampAttempt();
             Available=null;
             using var stream=await response.Content.ReadAsStreamAsync(lifetime.Token);
             using var bytes=new MemoryStream();byte[] buffer=new byte[8192];int count;

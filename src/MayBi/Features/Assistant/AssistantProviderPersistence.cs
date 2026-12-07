@@ -15,6 +15,8 @@ internal static class AssistantProviderPersistence
         var next=JsonSerializer.Deserialize<AssistantOptions>(JsonSerializer.Serialize(current))!;
         var saved=JsonSerializer.Deserialize<AssistantProvider>(JsonSerializer.Serialize(candidate))!;
         bool rotate=replacementKey.Length>0 || Origin(original.BaseUrl)!=Origin(saved.BaseUrl) || Origin(original.RealtimeUrl)!=Origin(saved.RealtimeUrl) || saved.Backend=="Hermes" && original.BaseUrl.TrimEnd('/')!=saved.BaseUrl.TrimEnd('/');
+        // A saved key is never sent to a different origin, and silently deleting it would break the provider: ask for the key again.
+        if(rotate && replacementKey.Length==0 && keys.Exists(originalId))throw new InvalidOperationException(Localization.Text("The server address changed, so the saved API key cannot be reused. Enter the API key again to save this provider."));
         saved.Id=rotate?Guid.NewGuid().ToString("N"):original.Id;
         next.Providers[next.Providers.FindIndex(p=>p.Id==originalId)]=saved;next.SelectedProvider=saved.Id;
         if(next.SelectedVoiceProvider==originalId)next.SelectedVoiceProvider=saved.Id;

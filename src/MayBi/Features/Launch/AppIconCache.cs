@@ -16,6 +16,8 @@ internal static class AppIconCache
 {
     private static readonly Dictionary<string,Task<BitmapSource?>> cache=new(StringComparer.OrdinalIgnoreCase);
     private static readonly Queue<string> order=new();
+    private static readonly Dictionary<string,long> created=new(StringComparer.OrdinalIgnoreCase);
+    private const long NegativeTtlMs=3*60*1000;
     private static readonly ConditionalWeakTable<BitmapSource,object> shellFallback=new();
     internal static BitmapSource MarkShellFallback(BitmapSource source){shellFallback.GetValue(source,_=>new object());return source;}
     internal static bool IsShellFallback(BitmapSource source)=>shellFallback.TryGetValue(source,out _);
@@ -39,9 +41,15 @@ internal static class AppIconCache
     {
         lock(cache)
         {
-            if(cache.TryGetValue(key,out var value))return value;
-            while(cache.Count>=256)cache.Remove(order.Dequeue());
-            var task=ShellWorker.Run(extract);cache[key]=task;order.Enqueue(key);return task;
+            long now=Environment.TickCount64;
+            if(cache.TryGetValue(key,out var value))
+            {
+                bool expired=value.IsCompletedSuccessfully&&value.Result==null&&created.TryGetValue(key,out long at)&&now-at>NegativeTtlMs;
+                if(!expired)return value;
+                cache.Remove(key);created.Remove(key);
+            }
+            while(cache.Count>=256&&order.Count>0){string old=order.Dequeue();cache.Remove(old);created.Remove(old);}
+            var task=ShellWorker.Run(extract);cache[key]=task;created[key]=now;order.Enqueue(key);return task;
         }
     }
     internal static Task<BitmapSource?> Thumbnail(string path,int pixels,bool thumbnailOnly=false)=>!LocalPath(path)?Task.FromResult<BitmapSource?>(null):ShellWorker.Run(()=>Extract(path,Math.Clamp(pixels,64,768),true,thumbnailOnly));

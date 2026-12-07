@@ -169,7 +169,15 @@ internal sealed class WorkspaceService
                 if((Native.GetWindowLong(hwnd,-20)&0x80)!=0)return true;
                 if(DwmGetWindowAttribute(hwnd,14,out int cloaked,4)==0&&cloaked!=0)return true;
                 var title=new StringBuilder(1024);GetWindowText(hwnd,title,title.Capacity);if(title.Length==0)return true;
-                string? path=AudioMixer.LocalProcessImage(pid);if(path==null||!SafeLaunch(path))return true;
+                string? path=AudioMixer.LocalProcessImage(pid);
+                // Packaged (UWP) apps are hosted by ApplicationFrameHost.exe; the real app owns a child CoreWindow in another process.
+                if(path!=null&&Path.GetFileName(path).Equals("ApplicationFrameHost.exe",StringComparison.OrdinalIgnoreCase))
+                {
+                    uint realPid=0;uint hostPid=pid;
+                    EnumChildWindows(hwnd,(child,state)=>{GetWindowThreadProcessId(child,out uint childPid);if(childPid!=0&&childPid!=hostPid){realPid=childPid;return false;}return true;},IntPtr.Zero);
+                    path=realPid==0?null:AudioMixer.LocalProcessImage(realPid);
+                }
+                if(path==null||!SafeLaunch(path))return true;
                 var placement=new Placement{Length=Marshal.SizeOf<Placement>()};if(!GetWindowPlacement(hwnd,ref placement))return true;
                 // FromHandle uses the monitor before minimization, not the minimized
                 // window's off-screen rectangle (-32000,-32000).
@@ -195,6 +203,7 @@ internal sealed class WorkspaceService
     [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] private struct DisplayDevice {public int Size;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)]public string Name;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=128)]public string Label;public uint Flags;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=128)]public string Id;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=128)]public string Key;}
     private delegate bool EnumProc(IntPtr hwnd,IntPtr param);
     [DllImport("user32.dll")]private static extern bool EnumWindows(EnumProc callback,IntPtr param);
+    [DllImport("user32.dll")]private static extern bool EnumChildWindows(IntPtr parent,EnumProc callback,IntPtr param);
     [DllImport("user32.dll")]private static extern IntPtr GetWindow(IntPtr hwnd,uint cmd);
     [DllImport("user32.dll")]private static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]private static extern int GetWindowText(IntPtr hwnd,StringBuilder text,int max);

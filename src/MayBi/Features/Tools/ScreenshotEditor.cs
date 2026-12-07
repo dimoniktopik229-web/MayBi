@@ -305,11 +305,17 @@ internal sealed class ScreenshotEditorWindow : StableWindow
             label.Margin = new(8, 0, 5, 0);
             editing.Children.Add(UI.Row(label,field.Input));
         }
+        (BitmapSource Image, int W, int H, Int32Rect Crop, Point[][] Strokes, ScreenshotRedaction[] Masks)? composed = null;
         BitmapSource Output()
         {
             if (!int.TryParse(width.Text, out int w) || !int.TryParse(height.Text, out int h))
                 throw new ArgumentException("Unsupported screenshot dimensions. Maximum 64 megapixels.");
-            return ScreenshotImage.Render(screenshot, crop, w, h, strokes, redactions);
+            // Reuse the composed bitmap until the size, crop, strokes or redactions change.
+            if (composed is { } hit && hit.W == w && hit.H == h && hit.Crop.Equals(crop) && Enumerable.SequenceEqual(hit.Strokes, strokes) && Enumerable.SequenceEqual(hit.Masks, redactions))
+                return hit.Image;
+            var image = ScreenshotImage.Render(screenshot, crop, w, h, strokes, redactions);
+            composed = (image, w, h, crop, strokes.ToArray(), redactions.ToArray());
+            return image;
         }
         void Fail(Exception ex) => status.Text = Localization.Text(ex.Message);
         var back = UI.CaptionButton("Back to screenshot editing", () =>

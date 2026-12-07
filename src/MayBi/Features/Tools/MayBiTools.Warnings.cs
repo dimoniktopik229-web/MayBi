@@ -70,7 +70,12 @@ internal sealed partial class MayBiTools
                 var warnings=new List<(string Reason,string Title,string Detail)>();var hung=new List<int>();
                 if(disks)foreach(var drive in DriveInfo.GetDrives())try{if(drive.DriveType!=DriveType.Fixed||!drive.IsReady)continue;double gb=drive.AvailableFreeSpace/1073741824d;if(gb<diskThreshold)warnings.Add(("disk:"+drive.Name,Localization.Text("Low disk space: ")+drive.Name,Localization.Format("Free: {0} GB. Threshold: {1} GB.",gb.ToString("0.0"),diskThreshold.ToString("0.#"))));}catch(IOException){}catch(UnauthorizedAccessException){}
                 if(ram&&cached is {Total:>0,Available:{} available}&&cached.Total is {} total){double used=100d*(total-available)/total;if(used>=ramThreshold)warnings.Add(("ram","Memory almost full",Localization.Format("Memory usage: {0}%. Threshold: {1}%.",used.ToString("0"),ramThreshold)));}
-                if(hungs)foreach(var process in Process.GetProcesses())using(process)try{if(process.Id!=Environment.ProcessId&&process.MainWindowHandle!=IntPtr.Zero&&IsHungAppWindow(process.MainWindowHandle))hung.Add(process.Id);}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+                if(hungs)
+                {
+                    // One pass over visible, unowned top-level windows instead of materializing every process.
+                    uint self=(uint)Environment.ProcessId;var seen=new HashSet<uint>();
+                    EnumWindows((window,_)=>{try{if(IsWindowVisible(window)&&GetWindow(window,4)==IntPtr.Zero){GetWindowThreadProcessId(window,out uint pid);if(pid!=0&&pid!=self&&!seen.Contains(pid)&&IsHungAppWindow(window)){seen.Add(pid);hung.Add((int)pid);}}}catch{}return true;},IntPtr.Zero);
+                }
                 return (warnings,hung);
             });
             if(IsDisposed||App.GameForegroundPaused||!warningScan.IsCurrent(options))return;
@@ -95,4 +100,8 @@ internal sealed partial class MayBiTools
     }
     private void DisposeWarningTools(){warningTick.Stop();App.SettingsChanged-=ConfigureWarnings;}
     [DllImport("user32.dll")]private static extern bool IsHungAppWindow(IntPtr window);
+    private delegate bool WarningEnumProc(IntPtr window,IntPtr state);
+    [DllImport("user32.dll")]private static extern bool EnumWindows(WarningEnumProc callback,IntPtr state);
+    [DllImport("user32.dll")]private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")]private static extern IntPtr GetWindow(IntPtr window,uint command);
 }
