@@ -312,7 +312,7 @@ UI.LocalizedName(volume,"Windows volume");volume.Margin=new(12,0,10,0);mute=Icon
             var key=string.Join("|",app.Media.Sessions.Select(s=>s.SourceAppUserModelId));bool sessionsChanged=key!=sessionKey;if(sessionsChanged){sessionKey=key;sessions.Items.Clear();foreach(var session in app.Media.Sessions)sessions.Items.Add(MediaService.SessionName(session));}sessions.SelectedIndex=app.Media.Sessions.FindIndex(s=>s.SourceAppUserModelId==app.Media.Selected?.SourceAppUserModelId);var sessionVisibility=app.Media.Sessions.Count>1?Visibility.Visible:Visibility.Collapsed;bool sessionLayoutChanged=sessions.Visibility!=sessionVisibility;sessions.Visibility=sessionVisibility;
             if((sessionsChanged || sessionLayoutChanged) && app.Settings.CompactLayout){Dimensions();motion.Go(surface,IslandSurface.SurfaceHeightProperty,expandedHeight,Math.Min(300,app.Settings.AnimationMs));motion.OnComplete(()=>{});}
             }
-            if(clockChanged){Motion.Text(clock,now.ToString(app.Settings.Clock24Hour?(app.Settings.ClockSeconds?"HH:mm:ss":"HH:mm"):(app.Settings.ClockSeconds?"h:mm:ss tt":"h:mm tt")));date.Visibility=app.Settings.ShowDate?Visibility.Visible:Visibility.Collapsed;Motion.Text(date,now.ToString("ddd, dd MMM",Localization.DisplayCulture));}
+            if(clockChanged){Motion.Text(clock,now.ToString(app.Settings.Clock24Hour?(app.Settings.ClockSeconds?"HH:mm:ss":"HH:mm"):(app.Settings.ClockSeconds?"h:mm:ss tt":"h:mm tt"),Localization.DisplayCulture));date.Visibility=app.Settings.ShowDate?Visibility.Visible:Visibility.Collapsed;Motion.Text(date,now.ToString("ddd, dd MMM",Localization.DisplayCulture));}
             if((change&(RuntimeChange.System|RuntimeChange.Settings))!=0){cpu.Text=Localization.Format("CPU  {0:0}%", app.Usage.cpu);ram.Text=Localization.Format("RAM  {0:0.0}/{1:0.0} GB", app.Usage.used, app.Usage.total);Motion.Progress(cpuBar,app.Usage.cpu);Motion.Progress(ramBar,app.Usage.total>0?app.Usage.used/app.Usage.total*100:0);}
             if(audioChanged)
             {
@@ -321,7 +321,7 @@ UI.LocalizedName(volume,"Windows volume");volume.Margin=new(12,0,10,0);mute=Icon
             }
             if(OverlayUpdatePolicy.Power(change))
             {
-                var power=Forms.SystemInformation.PowerStatus;bool hasBattery=(power.BatteryChargeStatus & Forms.BatteryChargeStatus.NoSystemBattery)==0 && power.BatteryChargeStatus!=Forms.BatteryChargeStatus.Unknown;if(batteryCard!=null)batteryCard.Visibility=hasBattery?Visibility.Visible:Visibility.Collapsed;Motion.Text(battery,Localization.Format("{0:0}% · ", power.BatteryLifePercent*100)+(power.PowerLineStatus==Forms.PowerLineStatus.Online?"Charging":"Battery"));
+                var power=Forms.SystemInformation.PowerStatus;bool hasBattery=(power.BatteryChargeStatus & Forms.BatteryChargeStatus.NoSystemBattery)==0 && power.BatteryChargeStatus!=Forms.BatteryChargeStatus.Unknown;if(batteryCard!=null)batteryCard.Visibility=hasBattery?Visibility.Visible:Visibility.Collapsed;Motion.Text(battery,Localization.Format("{0:0}% · ", power.BatteryLifePercent*100)+(power.PowerLineStatus==Forms.PowerLineStatus.Online?Localization.Text("Charging"):Localization.Text("Battery")));
             }
             if(audioChanged || mediaChanged)RefreshMediaControls(mediaChanged);
             if(OverlayUpdatePolicy.Timeline(change))UpdateTimeline();

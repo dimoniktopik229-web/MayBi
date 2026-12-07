@@ -44,7 +44,7 @@ internal sealed partial class MayFinderPanels : IDisposable
     internal FrameworkElement Build(string id)
     {
         Deactivate();var p=new StackPanel{MinWidth=0};
-        switch(id){case "wifi":Wifi(p);break;case "bluetooth":Bluetooth(p);break;case "display":Display(p);break;case "sound":Audio(p,false);break;case "microphone":Audio(p,true);break;case "focus":LinkPanel(p,"Фокусировка","Сеансы фокусировки и правила уведомлений настраиваются в Windows.","quiethours");break;case "windows":WindowsPanel(p);break;case "mirror":ProjectionPanel(p);break;case "desktop":DesktopPanel(p);break;default:Control(p);break;}
+        switch(id){case "wifi":Wifi(p);break;case "bluetooth":Bluetooth(p);break;case "display":Display(p);break;case "sound":Audio(p,false);break;case "microphone":Audio(p,true);break;case "focus":LinkPanel(p,Localization.Text("Focus assist"),Localization.Text("Focus sessions and notification rules are configured in Windows."),"quiethours");break;case "windows":WindowsPanel(p);break;case "mirror":ProjectionPanel(p);break;case "desktop":DesktopPanel(p);break;default:Control(p);break;}
         MayFinderAppearance.Apply(p);return p;
     }
     private static TextBlock Text(string text,double size=12,bool muted=false)=>new(){Text=text,FontSize=size,Foreground=muted?MayFinderAppearance.Muted:MayFinderAppearance.Ink,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,3,0,5)};
@@ -54,7 +54,7 @@ internal sealed partial class MayFinderPanels : IDisposable
         var b=new Button{Content=Text(caption),HorizontalContentAlignment=HorizontalAlignment.Left,Padding=new Thickness(8,5,8,5),Margin=new Thickness(0,2,0,2),Background=MayFinderAppearance.Tile,Foreground=MayFinderAppearance.Ink,BorderThickness=new Thickness(0),MinHeight=32};Motion.Button(b);UI.Named(b,caption);b.Click+=(_,_)=>action();return b;
     }
     private static void Add(Panel panel,params UIElement[] items){foreach(var item in items)panel.Children.Add(item);}
-    private void LinkPanel(Panel p,string title,string body,string page){var section=new StackPanel();Add(section,Text(title,13),Text(body,11,true));Add(p,Card(section),BorderedAction("settings","Открыть параметры Windows",()=>system.Settings(page)));}
+    private void LinkPanel(Panel p,string title,string body,string page){var section=new StackPanel();Add(section,Text(title,13),Text(body,11,true));Add(p,Card(section),BorderedAction("settings",Localization.Text("Open Windows settings"),()=>system.Settings(page)));}
     private static FrameworkElement Symbol(string name,double size=18,Brush? ink=null)
     {
         ink??=MayFinderAppearance.Ink;if(name is not ("windows" or "projection" or "wifi" or "bluetooth" or "headphones" or "keyboard" or "disconnect" or "ethernet" or "check" or "info" or "lock"))return Icons.Create(name,size,ink);
@@ -80,11 +80,11 @@ internal sealed partial class MayFinderPanels : IDisposable
     {
         var controlStatus=Text("",10,true);
         var top=new Grid();top.ColumnDefinitions.Add(new ColumnDefinition());top.ColumnDefinitions.Add(new ColumnDefinition());
-        var connections=new Grid{MinHeight=115};connections.RowDefinitions.Add(new());connections.RowDefinitions.Add(new());var wifi=ControlTile("wifi","Wi-Fi","Проверка…",()=>navigate("wifi"));var bluetooth=ControlTile("bluetooth","Bluetooth","Проверка…",()=>navigate("bluetooth"));Grid.SetRow(bluetooth,1);connections.Children.Add(wifi);connections.Children.Add(bluetooth);
+        var connections=new Grid{MinHeight=115};connections.RowDefinitions.Add(new());connections.RowDefinitions.Add(new());var wifi=ControlTile("wifi","Wi-Fi",Localization.Text("Checking…"),()=>navigate("wifi"));var bluetooth=ControlTile("bluetooth","Bluetooth",Localization.Text("Checking…"),()=>navigate("bluetooth"));Grid.SetRow(bluetooth,1);connections.Children.Add(wifi);connections.Children.Add(bluetooth);
         void RadioTile(Button tile,string icon,MayFinderRadio state)
         {
             if(tile.Content is not Grid row)return;var disc=row.Children.OfType<Border>().First();disc.Background=state.Enabled?UI.Brush("#2479EE"):MayFinderAppearance.Tile;disc.Child=Symbol(icon,15,state.Enabled?Brushes.White:MayFinderAppearance.Ink);
-            if(row.Children.OfType<StackPanel>().FirstOrDefault() is StackPanel labels&&labels.Children.Count>1)((TextBlock)labels.Children[1]).Text=!state.Available?"Недоступен":state.Enabled?"Включён":"Выключен";
+            if(row.Children.OfType<StackPanel>().FirstOrDefault() is StackPanel labels&&labels.Children.Count>1)((TextBlock)labels.Children[1]).Text=!state.Available?Localization.Text("Unavailable"):state.Enabled?Localization.Text("On"):Localization.Text("Off");
         }
         int radioGeneration=0;
         void RefreshRadios()
@@ -96,10 +96,10 @@ internal sealed partial class MayFinderPanels : IDisposable
         refreshControlRadios=RefreshRadios;RefreshRadios();
         var left=Card(connections);left.CornerRadius=new(17);left.Padding=new Thickness(5);left.Margin=new Thickness(0,0,4,0);top.Children.Add(left);
         var right=new UniformGrid{Columns=2,Rows=2,Margin=new Thickness(4,0,0,0)};Grid.SetColumn(right,1);top.Children.Add(right);
-        foreach(var (icon,caption,id) in new[]{("windows","Окна","windows"),("projection","Проекция","mirror"),("focus","Фокусировка","focus"),("screen","Рабочий стол","desktop")})
+        foreach(var (icon,caption,id) in new[]{("windows",Localization.Text("Windows"),"windows"),("projection",Localization.Text("Projection"),"mirror"),("focus",Localization.Text("Focus assist"),"focus"),("screen",Localization.Text("Desktop"),"desktop")})
         {
             var action=IconRow(icon,caption,null,()=>navigate(id),true);action.Padding=new Thickness(2);action.MinHeight=46;action.ToolTip=caption;
-            if(action.Content is StackPanel content && content.Children.OfType<StackPanel>().FirstOrDefault() is StackPanel labels && labels.Children.OfType<TextBlock>().FirstOrDefault() is TextBlock label){label.Text=id switch{"focus"=>"Фокус","desktop"=>"Раб. стол",_=>caption};label.TextWrapping=TextWrapping.NoWrap;label.TextTrimming=TextTrimming.CharacterEllipsis;}
+            if(action.Content is StackPanel content && content.Children.OfType<StackPanel>().FirstOrDefault() is StackPanel labels && labels.Children.OfType<TextBlock>().FirstOrDefault() is TextBlock label){label.Text=id switch{"focus"=>Localization.Text("Focus"),"desktop"=>Localization.Text("Desk"),_=>caption};label.TextWrapping=TextWrapping.NoWrap;label.TextTrimming=TextTrimming.CharacterEllipsis;}
             var tile=Card(action);tile.CornerRadius=new(17);tile.Padding=new Thickness(2);tile.Margin=new Thickness(id is "windows" or "focus"?0:4,id is "focus" or "desktop"?4:0,id is "windows" or "focus"?4:0,id is "windows" or "mirror"?4:0);right.Children.Add(tile);
         }
         p.Children.Add(top);
@@ -108,18 +108,18 @@ internal sealed partial class MayFinderPanels : IDisposable
             var body=new StackPanel();var header=new Grid{Margin=new Thickness(0,0,0,5)};header.ColumnDefinitions.Add(new());header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
             var link=UI.CaptionButton(caption,open);link.Background=Brushes.Transparent;link.Margin=new Thickness(0);link.Padding=new Thickness(0);link.MinHeight=22;link.HorizontalAlignment=HorizontalAlignment.Left;var label=new StackPanel{Orientation=Orientation.Horizontal};var text=Text(caption,12);text.Margin=new Thickness(0);label.Children.Add(text);var arrow=Icons.Create("chevron-right",12,MayFinderAppearance.Ink);arrow.Margin=new Thickness(5,0,0,0);label.Children.Add(arrow);link.Content=label;header.Children.Add(link);
             output=Text("—",11,true);output.Margin=new Thickness(0);output.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(output,1);header.Children.Add(output);body.Children.Add(header);
-            var row=new Grid{MinHeight=21};row.ColumnDefinitions.Add(new());if(microphone){row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});var mic=Icons.Button("mic","Микрофон",()=>navigate("microphone"),false,25);mic.Width=25;mic.Height=25;mic.MinHeight=0;mic.Padding=new Thickness(5);mic.Margin=new Thickness(7,0,0,0);mic.Background=Brushes.Transparent;mic.Content=Symbol("mic",15);Grid.SetColumn(mic,1);row.Children.Add(mic);}body.Children.Add(row);
+            var row=new Grid{MinHeight=21};row.ColumnDefinitions.Add(new());if(microphone){row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});var mic=Icons.Button("mic",Localization.Text("Microphone"),()=>navigate("microphone"),false,25);mic.Width=25;mic.Height=25;mic.MinHeight=0;mic.Padding=new Thickness(5);mic.Margin=new Thickness(7,0,0,0);mic.Background=Brushes.Transparent;mic.Content=Symbol("mic",15);Grid.SetColumn(mic,1);row.Children.Add(mic);}body.Children.Add(row);
             var card=Card(body);card.CornerRadius=new(17);card.Margin=new Thickness(0,8,0,0);p.Children.Add(card);return row;
         }
-        var brightnessRow=LevelCard("Дисплей",()=>navigate("display"),false,out var brightnessOutput);
-        Run(()=>system.ReadBrightness(),result=>{if(result.Supported&&result.Value is double value)brightnessRow.Children.Add(ControlSlider(value,v=>Run(()=>system.SetBrightness(v,result.Display),ok=>{if(!ok)controlStatus.Text="Не удалось изменить яркость монитора.";},controlStatus),brightnessOutput,"Яркость экрана"));else brightnessRow.Children.Add(Text(Localization.Text(result.Status),10,true));},controlStatus);
-        var soundRow=LevelCard("Звук",()=>navigate("sound"),true,out var soundOutput);
-        Run(()=>Task.Run(()=>{if(system.Diagnostics)return .65;using var e=new MMDeviceEnumerator();using var d=e.GetDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia);return (double)d.AudioEndpointVolume.MasterVolumeLevelScalar;}),level=>soundRow.Children.Add(ControlSlider(level*100,v=>{if(system.Diagnostics)return;try{using var e=new MMDeviceEnumerator();using var d=e.GetDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia);system.Write(()=>d.AudioEndpointVolume.MasterVolumeLevelScalar=(float)(v/100));}catch(Exception ex){controlStatus.Text=ex.Message;}},soundOutput,"Общая громкость")),controlStatus);
+        var brightnessRow=LevelCard(Localization.Text("Display"),()=>navigate("display"),false,out var brightnessOutput);
+        Run(()=>system.ReadBrightness(),result=>{if(result.Supported&&result.Value is double value)brightnessRow.Children.Add(ControlSlider(value,v=>Run(()=>system.SetBrightness(v,result.Display),ok=>{if(!ok)controlStatus.Text=Localization.Text("Could not change the monitor brightness.");},controlStatus),brightnessOutput,Localization.Text("Screen brightness")));else brightnessRow.Children.Add(Text(Localization.Text(result.Status),10,true));},controlStatus);
+        var soundRow=LevelCard(Localization.Text("Sound"),()=>navigate("sound"),true,out var soundOutput);
+        Run(()=>Task.Run(()=>{if(system.Diagnostics)return .65;using var e=new MMDeviceEnumerator();using var d=e.GetDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia);return (double)d.AudioEndpointVolume.MasterVolumeLevelScalar;}),level=>soundRow.Children.Add(ControlSlider(level*100,v=>{if(system.Diagnostics)return;try{using var e=new MMDeviceEnumerator();using var d=e.GetDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia);system.Write(()=>d.AudioEndpointVolume.MasterVolumeLevelScalar=(float)(v/100));}catch(Exception ex){controlStatus.Text=ex.Message;}},soundOutput,Localization.Text("Master volume"))),controlStatus);
         p.Children.Add(controlStatus);
     }
-    private static Slider ControlSlider(double value,Action<double> write,TextBlock output,string caption="Уровень")
+    private static Slider ControlSlider(double value,Action<double> write,TextBlock output,string? caption=null)
     {
-        var slider=Slider(value,write);UI.Named(slider,caption);slider.Height=21;slider.Margin=new Thickness(0);slider.VerticalAlignment=VerticalAlignment.Center;
+        var slider=Slider(value,write);UI.Named(slider,caption??Localization.Text("Level"));slider.Height=21;slider.Margin=new Thickness(0);slider.VerticalAlignment=VerticalAlignment.Center;
         slider.Resources["MayFinderLevelTrack"]=Accessibility.HighContrast?SystemColors.ControlBrush:UI.Brush("#4098A8B5");slider.Resources["MayFinderLevelFill"]=Accessibility.HighContrast?SystemColors.HighlightBrush:MayFinderAppearance.Ink;slider.Resources["MayFinderLevelThumb"]=Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White;
         slider.Template=(ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Slider">
@@ -138,24 +138,24 @@ internal sealed partial class MayFinderPanels : IDisposable
     }
     private Action<bool> LocalTabs(Panel p,string second,Panel overview,Panel detail,Action? selectDetail=null)
     {
-        var select=SegmentedTabs(p,("Обзор",overview,null),(second,detail,selectDetail));return details=>select(details?1:0);
+        var select=SegmentedTabs(p,(Localization.Text("Overview"),overview,null),(second,detail,selectDetail));return details=>select(details?1:0);
     }
     private void Display(Panel p)
     {
         var status=Text("",11,true);
         var monitors=MayFinderDevicePicker.Create("Display monitor");monitors.Margin=new(0,3,0,8);
-        Add(p,Text("Монитор",11,true),monitors);
+        Add(p,Text(Localization.Text("Monitor"),11,true),monitors);
         var overview=new StackPanel();var screen=new StackPanel();var placement=new StackPanel();
-        SegmentedTabs(p,("Обзор",overview,null),("Экран",screen,null),("Расположение",placement,null));
+        SegmentedTabs(p,(Localization.Text("Overview"),overview,null),(Localization.Text("Screen"),screen,null),(Localization.Text("Arrangement"),placement,null));
         var brightness=new StackPanel();overview.Children.Add(Card(brightness));
         var color=new StackPanel();overview.Children.Add(Card(color));
-        var summary=Text("Проверка монитора…",11,true);overview.Children.Add(Card(summary));
-        var preferences=new StackPanel();var theme=Text("Чтение темы Windows…",11,true);
-        Add(preferences,theme,Text("Переключение темы и ночного света в MayBi пока недоступно. Состояние ночного света Windows не сообщает этому приложению.",11,true));
-        overview.Children.Add(MayFinderDisclosure.Create("Тема Windows и ночной свет",preferences));Run(()=>Task.Run(display.ThemeStatus),value=>theme.Text=value,status);
+        var summary=Text(Localization.Text("Checking monitor…"),11,true);overview.Children.Add(Card(summary));
+        var preferences=new StackPanel();var theme=Text(Localization.Text("Reading Windows theme…"),11,true);
+        Add(preferences,theme,Text(Localization.Text("Switching the theme and night light from MayBi is not available yet. Windows does not report the night light state to this app."),11,true));
+        overview.Children.Add(MayFinderDisclosure.Create(Localization.Text("Windows theme and night light"),preferences));Run(()=>Task.Run(display.ThemeStatus),value=>theme.Text=value,status);
 
         var current=Text("",11,true);var modes=MayFinderDevicePicker.Create("Display mode");var orientation=MayFinderDevicePicker.Create("Display orientation");
-        orientation.ItemsSource=new[]{"Альбомная","Книжная · 90°","Альбомная · 180°","Книжная · 270°"};
+        orientation.ItemsSource=new[]{Localization.Text("Landscape"),Localization.Text("Portrait · 90°"),Localization.Text("Landscape · 180°"),Localization.Text("Portrait · 270°")};
         MayFinderDisplayMonitor[] screens=[];int selectionRequest=0,brightnessRequest=0;
         Button? confirm=null,revert=null,preview=null,move=null;
         void Pending()
@@ -166,23 +166,23 @@ internal sealed partial class MayFinderPanels : IDisposable
         void Restored(){status.Text=display.LastRestoreStatus;Pending();RefreshSelected();}
         void ReadBrightness(string device)
         {
-            int request=++brightnessRequest;brightness.Children.Clear();brightness.Children.Add(Text("Чтение яркости…",11,true));
+            int request=++brightnessRequest;brightness.Children.Clear();brightness.Children.Add(Text(Localization.Text("Reading brightness…"),11,true));
             Run(()=>system.ReadBrightness(device),result=>
             {
                 if(request!=brightnessRequest)return;brightness.Children.Clear();
                 var heading=new Grid();heading.ColumnDefinitions.Add(new());heading.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-                heading.Children.Add(Text("Яркость",12));var value=Text("",11,true);Grid.SetColumn(value,1);heading.Children.Add(value);brightness.Children.Add(heading);
+                heading.Children.Add(Text(Localization.Text("Brightness"),12));var value=Text("",11,true);Grid.SetColumn(value,1);heading.Children.Add(value);brightness.Children.Add(heading);
                 if(result.Supported&&result.Value is double level)
                 {
-                    var slider=ControlSlider(level,v=>Run(()=>system.SetBrightness(v,result.Display),ok=>{if(!ok)status.Text="Не удалось изменить яркость монитора.";},status),value);
-                    UI.Named(slider,"Яркость экрана");brightness.Children.Add(slider);
+                    var slider=ControlSlider(level,v=>Run(()=>system.SetBrightness(v,result.Display),ok=>{if(!ok)status.Text=Localization.Text("Could not change the monitor brightness.");},status),value);
+                    UI.Named(slider,Localization.Text("Screen brightness"));brightness.Children.Add(slider);
                 }
                 else brightness.Children.Add(Text(Localization.Text(result.Status),11,true));
             },status);
         }
         void RenderColor(MayFinderDisplayMonitor monitor,MayFinderColorState state)
         {
-            color.Children.Clear();string caption=state.HdrSpecific?"HDR":"Расширенный цвет · HDR / WCG";
+            color.Children.Clear();string caption=state.HdrSpecific?"HDR":Localization.Text("Advanced color · HDR / WCG");
             if(state.CanChange)
             {
                 var toggle=CompactToggle(caption,state.Enabled,_=>{});bool updating=false;
@@ -193,7 +193,7 @@ internal sealed partial class MayFinderPanels : IDisposable
             color.Children.Add(Text(state.Status,11,true));
         }
         var anchors=MayFinderDevicePicker.Create("Reference display");var sides=MayFinderDevicePicker.Create("Display position");
-        sides.ItemsSource=new[]{"Справа","Слева","Сверху","Снизу"};sides.SelectedIndex=0;
+        sides.ItemsSource=new[]{Localization.Text("Right"),Localization.Text("Left"),Localization.Text("Top"),Localization.Text("Bottom")};sides.SelectedIndex=0;
         var coordinates=Text("",11,true);var placementHelp=Text("",11,true);
         void RefreshSelected()
         {
@@ -202,34 +202,34 @@ internal sealed partial class MayFinderPanels : IDisposable
             Run(()=>Task.Run(()=>(display.CurrentMode(monitor.Device),display.Modes(monitor.Device),display.Color(monitor.Device))),result=>
             {
                 if(request!=selectionRequest)return;
-                var active=result.Item1;current.Text=active?.ToString()??"Режим недоступен";
-                summary.Text=monitor+"\n"+current.Text+"\nМасштаб интерфейса · "+monitor.Scale.ToString("0")+"%";
+                var active=result.Item1;current.Text=active?.ToString()??Localization.Text("Mode unavailable");
+                summary.Text=monitor+"\n"+current.Text+"\n"+Localization.Text("Interface scale")+" · "+monitor.Scale.ToString("0")+"%";
                 modes.ItemsSource=result.Item2;modes.SelectedItem=result.Item2.FirstOrDefault(m=>m.ToString()==active?.ToString())??result.Item2.FirstOrDefault();
                 modes.IsEnabled=result.Item2.Length>0;orientation.IsEnabled=active!=null;orientation.SelectedIndex=active?.Native.DisplayOrientation??0;if(preview!=null)preview.IsEnabled=active!=null&&result.Item2.Length>0;
                 RenderColor(monitor,result.Item3);
             },status);
             anchors.ItemsSource=screens.Where(s=>s.Device!=monitor.Device).ToArray();anchors.SelectedIndex=0;
-            coordinates.Text="Положение: X "+monitor.X+" · Y "+monitor.Y+" · "+monitor.Width+" × "+monitor.Height;
+            coordinates.Text=Localization.Text("Position")+": X "+monitor.X+" · Y "+monitor.Y+" · "+monitor.Width+" × "+monitor.Height;
             bool movable=!monitor.Primary && screens.Length>1;
             anchors.IsEnabled=sides.IsEnabled=movable;if(move!=null)move.IsEnabled=movable;
-            placementHelp.Text=screens.Length<2?"Для расположения нужен второй подключённый экран.":monitor.Primary?"Основной экран — точка отсчёта. Выберите дополнительный экран, чтобы переместить его.":"Экран будет вплотную к выбранной стороне, по верхнему или левому краю. Изменение можно отменить.";
+            placementHelp.Text=screens.Length<2?Localization.Text("Arrangement needs a second connected screen."):monitor.Primary?Localization.Text("The primary screen is the reference point. Choose a secondary screen to move it."):Localization.Text("The screen will sit flush against the chosen side, aligned to the top or left edge. The change can be undone.");
         }
-        preview=Button("Проверить режим на 15 секунд",()=>
+        preview=Button(Localization.Text("Try this mode for 15 seconds"),()=>
         {
             if(modes.SelectedItem is not MayFinderDisplayMode mode)return;
             Run(()=>display.Preview(MayFinderDisplay.Oriented(mode,Math.Max(0,orientation.SelectedIndex)),Restored),message=>{status.Text=message;Pending();},status);
         });preview.IsEnabled=false;
-        Add(screen,current,Text("Разрешение и частота",11,true),modes,Text("Ориентация",11,true),orientation,preview,
-            MayFinderDisclosure.Create("Масштаб интерфейса",Text("Текущий масштаб показан в обзоре. Изменение масштаба в MayBi пока недоступно.",11,true)));
-        move=Button("Проверить расположение на 15 секунд",()=>
+        Add(screen,current,Text(Localization.Text("Resolution and refresh rate"),11,true),modes,Text(Localization.Text("Orientation"),11,true),orientation,preview,
+            MayFinderDisclosure.Create(Localization.Text("Interface scale"),Text(Localization.Text("The current scale is shown in the overview. Changing the scale from MayBi is not available yet."),11,true)));
+        move=Button(Localization.Text("Try this arrangement for 15 seconds"),()=>
         {
             if(monitors.SelectedItem is not MayFinderDisplayMonitor monitor || anchors.SelectedItem is not MayFinderDisplayMonitor anchor)return;
             Run(()=>display.PreviewPlacement(monitor,anchor,(MayFinderDisplaySide)Math.Max(0,sides.SelectedIndex),Restored),message=>{status.Text=message;Pending();},status);
         });move.IsEnabled=false;
-        Add(placement,coordinates,placementHelp,Text("Относительно экрана",11,true),anchors,Text("Сторона",11,true),sides,move);
-        confirm=Button("Сохранить новый режим",()=>{status.Text=display.Confirm();Pending();if(!display.PreviewActive)RefreshScreens();});
-        revert=Button("Вернуть прежний режим",()=>{display.Revert();Restored();});
-        confirm.Visibility=revert.Visibility=Visibility.Collapsed;Add(p,confirm,revert,status,IconRow("reset","Обновить экраны",null,RefreshScreens));
+        Add(placement,coordinates,placementHelp,Text(Localization.Text("Relative to screen"),11,true),anchors,Text(Localization.Text("Side"),11,true),sides,move);
+        confirm=Button(Localization.Text("Keep the new mode"),()=>{status.Text=display.Confirm();Pending();if(!display.PreviewActive)RefreshScreens();});
+        revert=Button(Localization.Text("Revert to the previous mode"),()=>{display.Revert();Restored();});
+        confirm.Visibility=revert.Visibility=Visibility.Collapsed;Add(p,confirm,revert,status,IconRow("reset",Localization.Text("Refresh screens"),null,RefreshScreens));
         void RefreshScreens()
         {
             string? selected=(monitors.SelectedItem as MayFinderDisplayMonitor)?.Device;
@@ -237,7 +237,7 @@ internal sealed partial class MayFinderPanels : IDisposable
             Run(()=>Task.Run(display.Snapshot),items=>
             {
                 screens=items;monitors.ItemsSource=items;monitors.SelectedItem=items.FirstOrDefault(s=>s.Device==selected)??items.FirstOrDefault();
-                if(items.Length==0){current.Text=summary.Text="Подключённых экранов нет";brightness.Children.Clear();color.Children.Clear();modes.ItemsSource=null;preview.IsEnabled=move.IsEnabled=false;}
+                if(items.Length==0){current.Text=summary.Text=Localization.Text("No screens connected");brightness.Children.Clear();color.Children.Clear();modes.ItemsSource=null;preview.IsEnabled=move.IsEnabled=false;}
             },status);
         }
         monitors.SelectionChanged+=(_,_)=>{display.Revert();Pending();RefreshSelected();};
@@ -251,7 +251,7 @@ internal sealed partial class MayFinderPanels : IDisposable
     }
     private async void Run<T>(Func<Task<T>> work,Action<T> apply,TextBlock status)
     {
-        var token=lifetime.Token;try{var result=await work();if(!token.IsCancellationRequested && !disposed)apply(result);}catch(Exception ex){if(!token.IsCancellationRequested && !disposed)status.Text="Недоступно: "+ex.Message;}
+        var token=lifetime.Token;try{var result=await work();if(!token.IsCancellationRequested && !disposed)apply(result);}catch(Exception ex){if(!token.IsCancellationRequested && !disposed)status.Text=Localization.Text("Unavailable")+": "+ex.Message;}
     }
     private void StopMeter(){meterTimer?.Stop();meterTimer=null;var capture=meterCapture;meterCapture=null;if(capture!=null){try{capture.StopRecording();}catch{}capture.Dispose();}meterDevice?.Dispose();meterDevice=null;}
 }

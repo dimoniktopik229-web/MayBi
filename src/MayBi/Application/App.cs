@@ -53,7 +53,7 @@ public sealed partial class App : Application
             if(epoch!=downloadEpoch || !Settings.DownloadsEnabled || Downloads?.Running!=true || paths.Length==0 || !string.Equals(Path.GetDirectoryName(paths[0]),Downloads.Folder,StringComparison.OrdinalIgnoreCase))return;
             PetEvent(PetCue.Download);
             Tools?.PublishActivity("download-arrival",Localization.Text(paths.Length==1?"Download complete":"Downloads complete"),"download",paths.Length.ToString(),Path.GetFileName(paths[0]),()=>OpenNotifications(),()=>Tools?.RemoveActivity("download-arrival"),1);
-            PostNotice(new("downloads",paths.Length==1?"Download ready":$"{paths.Length} downloads ready","Folder arrival inferred · drag originals or add to shelf",paths));
+            PostNotice(new("downloads",paths.Length==1?Localization.Text("Download ready"):Localization.Format("{0} downloads ready",paths.Length),Localization.Text("Folder arrival inferred · drag originals or add to shelf"),paths));
         });
     }
     private void DownloadFailed(string error)
@@ -268,7 +268,7 @@ public sealed partial class App : Application
         ReleaseFeed=new(MayBiReleaseIdentity.TryCreate(releaseRepository),OfficialUpdates.InstalledVersion,Path.Combine(Store.DirectoryPath,"maybi-release-check.txt"));
         ReleaseFeed.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),Localization.Format("MayBi {0} is available. Open Settings > Application to review.",release.Version))));
         if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
-        Updates.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates","Update available",release.Version+" · Open Settings > Application to review.")));
+        Updates.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),release.Version+" · "+Localization.Text("Open Settings > Application to review."))));
         Updates.DownloadReady+=()=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update ready to install"),Localization.Text("Open Settings > Application to install and restart when ready."))));
         Downloads=new(DownloadReady,DownloadFailed);
         Tools.InitializeExpandedFeatures();
@@ -333,10 +333,10 @@ public sealed partial class App : Application
             {
                 // The break starts at the actual work deadline, even across sleep, so a long sleep never starts a fresh break.
                 var end=focusDeadline!.Value.AddMinutes(Settings.BreakMinutes);
-                if(end>now) { Session.Focus.Start((end-now).TotalSeconds,now,"break",preserveRunId:true);Session.Focus.DurationSeconds=Settings.BreakMinutes*60; PostNotice(new("focus","Focus complete","Time for a short break.")); }
-                else { Session.Focus.Reset();PostNotice(new("focus","Focus session complete","Your focus session and break have finished.")); }
+                if(end>now) { Session.Focus.Start((end-now).TotalSeconds,now,"break",preserveRunId:true);Session.Focus.DurationSeconds=Settings.BreakMinutes*60; PostNotice(new("focus",Localization.Text("Focus complete"),Localization.Text("Time for a short break."))); }
+                else { Session.Focus.Reset();PostNotice(new("focus",Localization.Text("Focus session complete"),Localization.Text("Your focus session and break have finished."))); }
             }
-            else { Session.Focus.Reset();PostNotice(new("focus","Break finished","Ready for your next focus session.")); }
+            else { Session.Focus.Reset();PostNotice(new("focus",Localization.Text("Break finished"),Localization.Text("Ready for your next focus session."))); }
             if(Settings.NotifyFocus && !NotificationPolicy.Quiet(Settings,now))CountdownAudio.Play(Settings);
         }
         if(changed) SaveSession();

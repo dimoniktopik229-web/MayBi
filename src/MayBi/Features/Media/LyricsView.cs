@@ -50,7 +50,7 @@ internal sealed class LyricsView : Grid
         var footer=new StackPanel();
         retry=UI.CaptionButton("Retry lyrics",()=>{app.Lyrics.Retry();Refresh();});
         if(previewSettings==null)footer.Children.Add(new LyricsSourcesControl(app,()=>{app.Lyrics.Retry();Refresh();},()=>{credit.Text=LyricsFiles.Import(app,Window.GetWindow(this));}));
-        credit.FontSize=11;credit.TextWrapping=TextWrapping.Wrap;credit.Margin=new(0,7,0,0);footer.Children.Add(credit);SetRow(footer,3);Children.Add(footer);
+        credit.FontSize=11;credit.TextWrapping=TextWrapping.Wrap;credit.Margin=new(0,7,0,0);footer.Children.Add(credit);retry.Visibility=Visibility.Collapsed;retry.Margin=new(0,6,0,0);retry.HorizontalAlignment=HorizontalAlignment.Left;footer.Children.Add(retry);SetRow(footer,3);Children.Add(footer);
         Loaded+=(_,_)=>Attach();Unloaded+=(_,_)=>Detach();IsVisibleChanged+=(_,_)=>{if(IsVisible)Attach();else Detach();};
         tick.Tick+=(_,_)=>Paint();
     }

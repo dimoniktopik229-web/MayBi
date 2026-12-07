@@ -19,6 +19,7 @@ public sealed class WebWallpaperHost:IDisposable
     private readonly Uri entry;
     private readonly Dispatcher dispatcher;
     private bool disposed;
+    private string? sessionDirectory;
     public event Action<string>? Error;
     public IntPtr Handle=>source.Handle;
     public string RuntimeVersion=>view.CoreWebView2.Environment.BrowserVersionString;
@@ -41,9 +42,46 @@ public sealed class WebWallpaperHost:IDisposable
         string profile=Path.GetFullPath(dataDirectory);
         if(profile.Equals(policy.ProjectDirectory,StringComparison.OrdinalIgnoreCase)||profile.StartsWith(policy.ProjectDirectory+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Browser profile must be outside the wallpaper project.",nameof(dataDirectory));
         Directory.CreateDirectory(profile);LocalProjectPolicy.RejectReparse(profile);
+        CleanStaleSessions(profile);
         profile=Path.Combine(profile,"session-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(profile);
-        var host=new WebWallpaperHost(parentHwnd,policy,entry,width,height);
+        try{using var own=System.Diagnostics.Process.GetCurrentProcess();File.WriteAllText(Path.Combine(profile,OwnerMarker),own.Id+"|"+own.StartTime.ToUniversalTime().Ticks);}catch(Exception error)when(error is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception){}
+        var host=new WebWallpaperHost(parentHwnd,policy,entry,width,height){sessionDirectory=profile};
         try{await host.InitializeAsync(profile,cancellationToken);return host;}catch{host.Dispose();throw;}
+    }
+    private const string OwnerMarker="maybi-owner.txt";
+    // Every start creates a fresh session-<guid> profile; remove those left by helpers that crashed or were killed.
+    private static void CleanStaleSessions(string parent)
+    {
+        try
+        {
+            foreach(string directory in Directory.EnumerateDirectories(parent,"session-*"))
+            {
+                try
+                {
+                    var info=new DirectoryInfo(directory);if((info.Attributes&FileAttributes.ReparsePoint)!=0)continue;
+                    string marker=Path.Combine(directory,OwnerMarker);bool alive=false;
+                    if(File.Exists(marker))
+                    {
+                        string[] parts=File.ReadAllText(marker).Split('|');
+                        if(parts.Length==2&&int.TryParse(parts[0],out int id)&&long.TryParse(parts[1],out long started))
+                        {
+                            try{using var owner=System.Diagnostics.Process.GetProcessById(id);alive=!owner.HasExited&&owner.StartTime.ToUniversalTime().Ticks==started;}
+                            catch(ArgumentException){alive=false;}
+                        }
+                    }
+                    else alive=DateTime.UtcNow-info.LastWriteTimeUtc<TimeSpan.FromMinutes(10);
+                    if(!alive)Directory.Delete(directory,true);
+                }
+                catch(Exception error)when(error is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception or FormatException){}
+            }
+        }
+        catch(Exception error)when(error is IOException or UnauthorizedAccessException){}
+    }
+    private static void DeleteSession(string? directory)
+    {
+        if(directory==null)return;
+        try{if(Directory.Exists(directory))Directory.Delete(directory,true);}
+        catch(Exception error)when(error is IOException or UnauthorizedAccessException){/* Browser processes may still hold files; the next start removes the leftovers. */}
     }
     private async Task InitializeAsync(string dataDirectory,CancellationToken cancellationToken)
     {
@@ -119,7 +157,7 @@ public sealed class WebWallpaperHost:IDisposable
     }
     public void Dispose()
     {
-        dispatcher.VerifyAccess();if(disposed)return;disposed=true;view.Dispose();source.Dispose();
+        dispatcher.VerifyAccess();if(disposed)return;disposed=true;view.Dispose();source.Dispose();DeleteSession(sessionDirectory);
     }
     private static IntPtr WindowProcedure(IntPtr hwnd,int message,IntPtr wparam,IntPtr lparam,ref bool handled)
     {

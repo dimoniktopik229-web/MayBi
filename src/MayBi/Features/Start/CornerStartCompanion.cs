@@ -63,7 +63,7 @@ internal sealed partial class CornerStartWindow
         {
             if(disposed||StartKeyPolicy.SuspendFor(visibilityCoordinator.Current))return;
             if(opened)Collapse();else{RestoreFromAutoHide();if(!IsVisible)Show();Open();}
-        },()=>{if(disposed||StartKeyPolicy.SuspendFor(visibilityCoordinator.Current))return;if(!IsVisible)Show();Activate();StartKeyHook.OpenWindowsStart();},initiallySuspended:suspended);
+        },()=>{if(disposed||StartKeyPolicy.SuspendFor(visibilityCoordinator.Current))return;StartKeyHook.OpenWindowsStart();},initiallySuspended:suspended);
         else startKeys.SetSuspended(suspended);
     }
     private void PositionCompanion()

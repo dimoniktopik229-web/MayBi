@@ -6,11 +6,6 @@ using System.Windows.Threading;
 
 namespace MayBi;
 
-public sealed partial class Settings
-{
-    public bool MayDockLibraryAutoRefresh {get;set;}=true;
-}
-
 // Only installed shell entries are watched. Downloaded executables and other
 // arbitrary files are never searched or automatically added to the library.
 internal sealed class MayDockLibraryMonitor:IDisposable

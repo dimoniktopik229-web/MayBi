@@ -13,6 +13,9 @@ namespace MayBi;
 
 public sealed partial class SettingsWindow
 {
+    // Same question the window asks on close, so Quit and Uninstall cannot silently drop a pending draft.
+    private bool ConfirmDiscardUnapplied()=>app.DiagnosticMode||!draftPending||!settingsDraft.IsDirty||
+        MessageBox.Show(this,Localization.Text("Discard unapplied settings changes?"),Title,MessageBoxButton.OKCancel,MessageBoxImage.Question)==MessageBoxResult.OK;
     private sealed record GeneralOption(string Id, string Title, string Description, string Glyph);
     private sealed record GeneralGroup(string Section, string Title, string Description, string Glyph, string Art, GeneralOption[] Options);
     private sealed record GeneralSectionCard(Border Frame, Expander Disclosure);
@@ -146,9 +149,10 @@ public sealed partial class SettingsWindow
         AddStartupControls(controls,supplements);
         controls["setup"] = GeneralAction("Open setup guide","Open wizard",OpenQuickSetup);
         controls["folder"] = GeneralAction("Open settings folder","Open folder",()=>ShortcutService.Open(new(){Target=app.Store.DirectoryPath}));
-        controls["quit"] = GeneralAction("Quit MayBi","Quit",app.Quit);
+        controls["quit"] = GeneralAction("Quit MayBi","Quit",()=>{if(ConfirmDiscardUnapplied()){draftPending=false;app.Quit();}});
         controls["uninstall"] = GeneralAction("Uninstall MayBi…","Open uninstaller",()=>
         {
+            if(!ConfirmDiscardUnapplied())return;
             try{Installer.OpenUninstaller();}
             catch(Exception ex){app.Notify(Localization.Text("Uninstall MayBi"),ex.Message);}
         });
