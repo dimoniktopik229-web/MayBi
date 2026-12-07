@@ -105,6 +105,11 @@ internal sealed class WindowsShellController : IDisposable
         if(disposed || app.DiagnosticMode)return;
         error="";TryRestore();Changed?.Invoke();
     }
+    /// <summary>Last-chance restore from a crash handler on any thread. Never throws.</summary>
+    internal void EmergencyRestore()
+    {
+        try{if(!disposed)session.Restore();}catch{}
+    }
     private void Tick(object? sender,EventArgs args)
     {
         if(disposed || app.DiagnosticMode)return;

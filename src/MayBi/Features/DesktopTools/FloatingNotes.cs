@@ -41,7 +41,7 @@ internal sealed class FloatingNotesService:IDisposable
     private readonly Dictionary<string,FloatingNoteWindow> windows=[];
     private readonly DispatcherTimer save;
     private readonly DispatcherTimer expiry;
-    private IntPtr hook;private Native.HookProc? hookProc;private bool disposed;
+    private IntPtr hook;private Native.HookProc? hookProc;private bool disposed;private Point pendingPointer;private bool pointerQueued;
     internal FloatingNoteDocument Document {get;}
     internal event Action? Changed;
     internal FloatingNotesService(App app,bool diagnostics)
@@ -141,13 +141,27 @@ internal sealed class FloatingNotesService:IDisposable
     internal void Reevaluate(){VisibilityChanged(visibility.Current);}
     private IntPtr Observe(int code,IntPtr message,IntPtr data)
     {
-        if(code>=0&&(int)message==0x200)
+        try
         {
-            var p=Marshal.PtrToStructure<Native.Point>(data);bool changed=false;
-            foreach(var window in windows.Values)if(window.IsVisible)changed|=window.TrackPointer(new(p.X,p.Y));
+            if(code>=0&&(int)message==0x200)
+            {
+                var p=Marshal.PtrToStructure<Native.Point>(data);pendingPointer=new(p.X,p.Y);
+                if(!pointerQueued){pointerQueued=true;app.Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(ProcessPointer));}
+            }
+        }
+        catch(Exception ex){try{store.Log(ex);}catch{}}
+        return Native.CallNextHookEx(hook,code,message,data);
+    }
+    private void ProcessPointer()
+    {
+        pointerQueued=false;if(disposed)return;
+        try
+        {
+            bool changed=false;
+            foreach(var window in windows.Values)if(window.IsVisible)changed|=window.TrackPointer(pendingPointer);
             if(changed)Reevaluate();
         }
-        return Native.CallNextHookEx(hook,code,message,data);
+        catch(Exception ex){store.Log(ex);}
     }
     private void UpdateObserver()
     {

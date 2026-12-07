@@ -1,4 +1,5 @@
 {
+  "MayBi could not start. Details were saved to errors.log.": "MayBi не удалось запустить. Подробности сохранены в errors.log.",
   "Taskbars, the Windows key and opening media files.": "Панели задач, клавиша Win и открытие медиафайлов.",
   "Offer MayBi for photo, video and audio files": "Предлагать MayBi для фото, видео и аудио",
   "After setup, choose the formats MayBi should open in Windows Default apps.": "После настройки выбери форматы для MayBi в приложениях по умолчанию Windows.",
@@ -4258,7 +4259,7 @@
   "The media reply is too complex to display.": "Ответ СМИ слишком сложен для отображения.",
   "The microphone stopped. Check Windows microphone permissions.": "Микрофон остановился. Проверьте разрешения микрофона Windows.",
   "The model path is outside managed speech storage.": "Путь модели находится за пределами управляемого хранилища речи.",
-  "The operation failed. Details were saved to errors.log.": "Операция не удалась. Подробности были сохранены в error.log.",
+  "The operation failed. Details were saved to errors.log.": "Операция не удалась. Подробности были сохранены в errors.log.",
   "The package does not contain its expected model/engine file.": "Пакет не содержит ожидаемого файла модели/движка.",
   "The package listing is too large.": "Список пакетов слишком велик.",
   "The pasted image exceeds 16 MB.": "Размер вставленного изображения превышает 16 МБ.",

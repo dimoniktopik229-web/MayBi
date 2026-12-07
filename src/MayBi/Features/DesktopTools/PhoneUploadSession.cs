@@ -67,7 +67,8 @@ internal sealed class PhoneUploadSession : IDisposable
             {
                 using var client = await listener.AcceptTcpClientAsync(stop.Token);
                 if (client.Client.RemoteEndPoint is not IPEndPoint peer || !IsPrivate(peer.Address)) continue;
-                await Handle(client);
+                try { await Handle(client); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { /* One failed request must not end the receive session. */ }
             }
         }
         catch (OperationCanceledException) { }
@@ -106,7 +107,9 @@ internal sealed class PhoneUploadSession : IDisposable
             if (headers.ContainsKey("Transfer-Encoding") || !headers.TryGetValue("Content-Length", out var lengthText) || !long.TryParse(lengthText, out long length) || length < 0 || length > MaximumFileBytes || ReceivedCount >= MaximumSessionFiles || length > MaximumSessionBytes - acceptedBytes)
             { await Reply(stream, "413 Content Too Large", "Session or file limit reached.", ct); return; }
             if (!headers.TryGetValue("X-File-Name", out string? encoded)) { await Reply(stream, "400 Bad Request", "File name required.", ct); return; }
-            string name = SafeName(Uri.UnescapeDataString(encoded));
+            string name;
+            try { name = SafeName(Uri.UnescapeDataString(encoded)); }
+            catch (Exception ex) when (ex is ArgumentException or UriFormatException or InvalidOperationException) { await Reply(stream, "400 Bad Request", "Invalid file name.", ct); return; }
             staging = Path.Combine(folder, ".maybi-" + Guid.NewGuid().ToString("N") + ".partial");
             await using (var output = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, FileOptions.Asynchronous))
             {

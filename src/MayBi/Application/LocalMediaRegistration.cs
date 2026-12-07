@@ -78,8 +78,12 @@ internal static class LocalMediaRegistration
                 ? new LocalPhotoViewerWindow(args[1], settings) : new LocalMiniPlayerWindow(args[1], settings);
             Environment.ExitCode = application.Run(window);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
-        { Environment.ExitCode = 1; }
+        catch (Exception error)
+        {
+            Environment.ExitCode = 1;
+            // This role has no App instance; write to the default profile's errors.log unless diagnostics are isolated.
+            if (!isolated) { try { new Store().Log(error); } catch { } }
+        }
         return true;
     }
 }

@@ -384,7 +384,17 @@ public static class StartupService
 {
     private const string Key=@"Software\Microsoft\Windows\CurrentVersion\Run";
     public static bool Enabled()
-    { using var key=Registry.CurrentUser.OpenSubKey(Key); return key?.GetValue("MayBi")!=null; }
+    {
+        using var key=Registry.CurrentUser.OpenSubKey(Key,true)??Registry.CurrentUser.OpenSubKey(Key);
+        if(key?.GetValue("MayBi") is not string stored)return key?.GetValue("MayBi")!=null;
+        // Repair a stale entry only when its executable no longer exists (moved or
+        // reinstalled), so running a portable test build never steals autostart.
+        var expected="\""+Environment.ProcessPath+"\" --background";
+        var storedPath=stored.StartsWith('"')&&stored.IndexOf('"',1) is int end&&end>1?stored[1..end]:stored;
+        if(!string.IsNullOrEmpty(Environment.ProcessPath)&&!System.IO.File.Exists(storedPath))
+        { try{key.SetValue("MayBi",expected);}catch(Exception){} }
+        return true;
+    }
     public static void Set(bool enabled)
     {
         using var key=Registry.CurrentUser.CreateSubKey(Key);

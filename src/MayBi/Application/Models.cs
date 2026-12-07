@@ -251,10 +251,22 @@ public sealed partial class Store
         =>LoadDocument<T>(name);
     public void Save<T>(string name,T value)
         =>SaveDocument(name,value);
+    private static readonly object logGate=new();
     public void Log(Exception ex)
     {
         PrivateDiagnostics.Record(DiagnosticStage.Application,PrivateDiagnostics.Classify(ex));
         // This existing local log can contain private details. It is NEVER part of a diagnostics report.
-        try { File.AppendAllText(Path.Combine(DirectoryPath,"errors.log"),DateTimeOffset.Now+" "+ex+Environment.NewLine); } catch { }
+        try
+        {
+            lock(logGate)
+            {
+                string path=Path.Combine(DirectoryPath,"errors.log");
+                // Keep the log bounded: one previous generation, about 1 MB each.
+                var info=new FileInfo(path);
+                if(info.Exists && info.Length>1_000_000)File.Move(path,Path.Combine(DirectoryPath,"errors.old.log"),true);
+                File.AppendAllText(path,DateTimeOffset.Now+" "+ex+Environment.NewLine);
+            }
+        }
+        catch { }
     }
 }

@@ -137,20 +137,29 @@ internal sealed class OutsideClick : IDisposable
         bool pointerQueued=false;
         callback=(code,wparam,lparam)=>
         {
+            // A managed exception must never unwind through user32: it would
+            // terminate the whole process. Any failure here only skips this event.
+            try{Observe(code,wparam,lparam);}catch{}
+            return isolatedSynthetic?IntPtr.Zero:Native.CallNextHookEx(hook,code,wparam,lparam);
+        };
+        void Observe(int code,IntPtr wparam,IntPtr lparam)
+        {
+            if(!active)return;
             if(code>=0 && (int)wparam==0x200 && pointerMoved!=null && !pointerQueued && needsPointerWake?.Invoke()==true)
             {pointerQueued=true;window.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Render,()=>{pointerQueued=false;if(active)pointerMoved();});}
             if(code>=0 && ((int)wparam==0x201 || (int)wparam==0x204))
             {
                 var p=Marshal.PtrToStructure<Native.Point>(lparam);
-                Native.GetWindowRect(new WindowInteropHelper(window).Handle,out var r);
+                var handle=new WindowInteropHelper(window).Handle;
+                if(handle==IntPtr.Zero || PresentationSource.FromVisual(window)==null)return;
+                Native.GetWindowRect(handle,out var r);
                 var local=window.PointFromScreen(new System.Windows.Point(p.X,p.Y));
                 if((p.X<r.Left || p.X>=r.Right || p.Y<r.Top || p.Y>=r.Bottom || (contains!=null && !contains(local))) && additionalScreenArea?.Invoke(new(p.X,p.Y))!=true)
                     // A click can be queued while its owner is being replaced. Disposing
                     // this hook must also cancel that queued close of the old surface.
                     window.Dispatcher.BeginInvoke(new Action(()=>{if(active)close();}));
             }
-            return isolatedSynthetic?IntPtr.Zero:Native.CallNextHookEx(hook,code,wparam,lparam);
-        };
+        }
         // Synthetic diagnostics invoke this exact callback directly. Registering
         // a real hook here would let unrelated hardware clicks alter the fixture
         // while WPF's diagnostic input filter is intentionally ignoring them.
