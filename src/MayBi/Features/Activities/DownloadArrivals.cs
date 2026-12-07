@@ -21,6 +21,7 @@ internal sealed class DownloadArrivals : IDisposable
     private CancellationTokenSource? stop;
     private Task? worker;
     private bool reconcile;
+    private readonly SemaphoreSlim wake=new(0);
     internal string Folder {get;private set;}="";
     internal bool Running=>watcher!=null;
     internal int Candidates {get{lock(gate)return pending.Count;}}
@@ -50,6 +51,7 @@ internal sealed class DownloadArrivals : IDisposable
             watcher.Created+=Changed;watcher.Changed+=Changed;watcher.Deleted+=Deleted;watcher.Renamed+=Renamed;watcher.Error+=Overflow;
             stop=new();watcher.EnableRaisingEvents=true;worker=Task.Run(()=>Work(stop.Token));
             lock(gate)reconcile=true;
+            Wake();
         }
         catch(Exception ex){Stop();Failure(ex.Message);}
     }
@@ -57,7 +59,11 @@ internal sealed class DownloadArrivals : IDisposable
     {
         if(!FinalName(path))return;
         lock(gate){if(watcher==null)return;if(known.ContainsKey(path) || pending.ContainsKey(path))return;if(pending.Count<128)pending[path]=(-1,DateTimeOffset.UtcNow,0);else reconcile=true;}
+        Wake();
     }
+    private void Drop(string path){lock(gate)pending.Remove(path);}
+    private void Update(string path,(long Size,DateTimeOffset Stable,int Attempts) value){lock(gate){if(pending.ContainsKey(path))pending[path]=value;}}
+    private void Wake(){if(wake.CurrentCount==0){try{wake.Release();}catch(SemaphoreFullException){}}}
     private void Changed(object sender,FileSystemEventArgs e){if(ReferenceEquals(sender,watcher))Candidate(e.FullPath);}
     private void Deleted(object sender,FileSystemEventArgs e){lock(gate){if(!ReferenceEquals(sender,watcher))return;pending.Remove(e.FullPath);known.Remove(e.FullPath);}}
     private void Renamed(object sender,RenamedEventArgs e)
@@ -72,7 +78,7 @@ internal sealed class DownloadArrivals : IDisposable
         }
         Candidate(e.FullPath);
     }
-    internal void RequestReconcile(){lock(gate){if(watcher!=null)reconcile=true;}}
+    internal void RequestReconcile(){lock(gate){if(watcher!=null)reconcile=true;}Wake();}
     private void Overflow(object sender,ErrorEventArgs e){if(ReferenceEquals(sender,watcher))RequestReconcile();}
     private void Failure(string message){try{failed(message);}catch{/* Delivery failures must never recurse or strand the worker. */}}
     private async Task Work(CancellationToken token)
@@ -81,7 +87,10 @@ internal sealed class DownloadArrivals : IDisposable
         {
             while(true)
             {
-                await Task.Delay(500,token);token.ThrowIfCancellationRequested();
+                // Busy: poll quickly for size stability. Idle: sleep until the watcher signals (or a slow liveness check).
+                bool busy;lock(gate)busy=pending.Count>0 || reconcile;
+                if(busy)await Task.Delay(500,token);else await wake.WaitAsync(5000,token);
+                token.ThrowIfCancellationRequested();
                 bool scan;lock(gate){scan=reconcile;reconcile=false;}
                 if(scan)
                 {
@@ -91,27 +100,32 @@ internal sealed class DownloadArrivals : IDisposable
                     foreach(var path in files)Candidate(path);
                 }
                 var batch=new List<string>();
-                lock(gate)
+                KeyValuePair<string,(long Size,DateTimeOffset Stable,int Attempts)>[] snapshot;
+                lock(gate)snapshot=pending.ToArray();
+                // File metadata and the share probe run outside the lock so UI-thread callers never wait on disk.
+                foreach(var entry in snapshot)
                 {
-                    foreach(var path in pending.Keys.ToArray())
+                    string path=entry.Key;var item=entry.Value;
+                    try
                     {
-                        var item=pending[path];
-                        try
+                        var info=new FileInfo(path);if(!info.Exists){Drop(path);continue;}
+                        var signature=(info.Length,info.LastWriteTimeUtc);
+                        bool unchanged;lock(gate)unchanged=known.TryGetValue(path,out var old) && old==signature;
+                        if(unchanged){Drop(path);continue;}
+                        if(item.Attempts>=240){Drop(path);continue;}
+                        if(item.Size!=info.Length){Update(path,(info.Length,DateTimeOffset.UtcNow,item.Attempts+1));continue;}
+                        Update(path,(item.Size,item.Stable,item.Attempts+1));
+                        if(DateTimeOffset.UtcNow-item.Stable<TimeSpan.FromSeconds(2))continue;
+                        using var readable=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+                        lock(gate)
                         {
-                            var info=new FileInfo(path);if(!info.Exists){pending.Remove(path);continue;}
-                            var signature=(info.Length,info.LastWriteTimeUtc);
-                            if(known.TryGetValue(path,out var old) && old==signature){pending.Remove(path);continue;}
-                            if(item.Attempts>=240){pending.Remove(path);continue;}
-                            if(item.Size!=info.Length){pending[path]=(info.Length,DateTimeOffset.UtcNow,item.Attempts+1);continue;}
-                            pending[path]=(item.Size,item.Stable,item.Attempts+1);
-                            if(DateTimeOffset.UtcNow-item.Stable<TimeSpan.FromSeconds(2))continue;
-                            using var readable=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+                            if(!pending.ContainsKey(path))continue;
                             if(known.Count>=10000){pending.Remove(path);continue;}
                             known[path]=signature;pending.Remove(path);batch.Add(path);
                         }
-                        catch(IOException){if(item.Attempts>=240)pending.Remove(path);else pending[path]=(item.Size,item.Stable,item.Attempts+1);}
-                        catch(UnauthorizedAccessException){pending.Remove(path);}
                     }
+                    catch(IOException){if(item.Attempts>=240)Drop(path);else Update(path,(item.Size,item.Stable,item.Attempts+1));}
+                    catch(UnauthorizedAccessException){Drop(path);}
                 }
                 token.ThrowIfCancellationRequested();if(batch.Count>0){var paths=batch.OrderBy(p=>p,StringComparer.OrdinalIgnoreCase).ToArray();ready(paths);try{Arrived?.Invoke(paths);}catch{/* Observers must not stop folder monitoring. */}}
                 if(!Directory.Exists(Folder))throw new DirectoryNotFoundException("Download folder disconnected. Toggle monitoring off and on to restart.");

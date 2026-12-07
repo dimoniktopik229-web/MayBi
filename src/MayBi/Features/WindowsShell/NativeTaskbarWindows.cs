@@ -24,6 +24,7 @@ internal sealed class NativeTaskbarWindows : ITaskbarWindows
         ShowWindow(window.Handle,visible?8:0); // SW_SHOWNA / SW_HIDE: never activate the taskbar.
         return !IsWindow(window.Handle) || IsWindowVisible(window.Handle)==visible;
     }
+    private static readonly string ExplorerPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
     private static TaskbarWindow? Describe(IntPtr window)
     {
         if(!IsWindow(window) || GetAncestor(window,2)!=window)return null;
@@ -35,8 +36,8 @@ internal sealed class NativeTaskbarWindows : ITaskbarWindows
         {
             using var processHandle=OpenProcess(0x1000,false,pid);
             if(processHandle.IsInvalid)return null;
-            var image=new StringBuilder(32768);int length=image.Capacity;
-            if(!QueryFullProcessImageName(processHandle,0,image,ref length) || !string.Equals(image.ToString(),Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),StringComparison.OrdinalIgnoreCase))return null;
+            var image=new StringBuilder(1024);int length=image.Capacity;
+            if(!QueryFullProcessImageName(processHandle,0,image,ref length) || !string.Equals(image.ToString(),ExplorerPath,StringComparison.OrdinalIgnoreCase))return null;
             using var process=Process.GetProcessById((int)pid);
             return new(window,new(pid,process.StartTime.ToUniversalTime().Ticks),IsWindowVisible(window),name.ToString());
         }

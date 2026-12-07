@@ -192,7 +192,7 @@ internal sealed class FloatingNoteWindow:StableWindow
     private readonly TextBox editor;private readonly Border surface;private readonly TranslateTransform translation=new();
     private readonly Grid body=new();private readonly Button pin;
     private readonly DispatcherTimer hideDelay;
-    private HwndSource? source;private Rect rest=Rect.Empty;private DesktopScreen? screen;
+    private HwndSource? source;private Rect rest=Rect.Empty;private DesktopScreen? screen;private IReadOnlyList<DesktopScreen>? dragScreens;
     private MonitoringPinHidePlan plan;private bool hidden,nearby,dragging,updating;private Point dragCursor,dragOrigin;
     private bool suppressHide;
     private readonly NoteFade fade=new();
@@ -227,7 +227,9 @@ internal sealed class FloatingNoteWindow:StableWindow
     {if(message==0x84&&hidden&&plan.Mode==MonitoringPinHideMode.Fade){handled=true;return new IntPtr(-1);}return IntPtr.Zero;}
     internal void Place()
     {
-        var screens=WorkspaceService.Screens();screen=WorkspaceLayout.Target(data.Position?.Monitor??"",screens);
+        var screens=dragScreens??WorkspaceService.Screens();var previousScreen=screen;screen=WorkspaceLayout.Target(data.Position?.Monitor??"",screens);
+        // While dragging on the same display, the glass/appearance are already applied; only geometry changes.
+        bool moving=dragging&&previousScreen!=null&&previousScreen.Id==screen.Id;
         data.Position??=new();rest=MayFinderMonitoringPlacement.Restore(screen.Work,screen.Scale,NoteSize,data.Position);
         if(rest.IsEmpty)return;surface.Width=rest.Width/screen.Scale;surface.Height=rest.Height/screen.Scale;
         plan=MayFinderMonitoringHide.Plan(screen.Bounds,rest,screen.Scale,new(surface.Width,surface.Height));
@@ -235,7 +237,7 @@ internal sealed class FloatingNoteWindow:StableWindow
         surface.Margin=new((rest.X-presentation.X)/screen.Scale,(rest.Y-presentation.Y)/screen.Scale,0,0);
         Width=presentation.Width/screen.Scale;Height=presentation.Height/screen.Scale;
         var handle=new WindowInteropHelper(this).EnsureHandle();Native.SetWindowPos(handle,new IntPtr(-1),(int)Math.Round(presentation.X),(int)Math.Round(presentation.Y),(int)Math.Round(presentation.Width),(int)Math.Round(presentation.Height),0x10);
-        pin.Content=data.Pinned?"●":"○";MayFinderAppearance.Apply(body);MayFinderGlass.Apply(this);MayFinderGlass.Shape(this);KeepPanelsAbove();
+        pin.Content=data.Pinned?"●":"○";if(!moving){MayFinderAppearance.Apply(body);MayFinderGlass.Apply(this);}MayFinderGlass.Shape(this);KeepPanelsAbove();
     }
     internal void UpdateText()
     {if(editor.Text==data.Text)return;updating=true;int caret=editor.CaretIndex;editor.Text=data.Text;editor.CaretIndex=Math.Min(caret,editor.Text.Length);updating=false;}
@@ -281,7 +283,7 @@ internal sealed class FloatingNoteWindow:StableWindow
     private void StartDrag(object sender,MouseButtonEventArgs args)
     {
         if(args.OriginalSource is DependencyObject origin&&(origin==pin||IsButton(origin)))return;
-        if(!Native.GetCursorPos(out var cursor))return;dragging=true;dragCursor=new(cursor.X,cursor.Y);dragOrigin=rest.TopLeft;
+        if(!Native.GetCursorPos(out var cursor))return;dragging=true;dragScreens=WorkspaceService.Screens();dragCursor=new(cursor.X,cursor.Y);dragOrigin=rest.TopLeft;
         ((UIElement)sender).CaptureMouse();((UIElement)sender).Focus();Reveal();args.Handled=true;
     }
     private static bool IsButton(DependencyObject origin)
@@ -290,7 +292,7 @@ internal sealed class FloatingNoteWindow:StableWindow
     {if(!dragging||!Native.GetCursorPos(out var cursor))return;MoveTo(new(dragOrigin.X+cursor.X-dragCursor.X,dragOrigin.Y+cursor.Y-dragCursor.Y));}
     private void EndDrag(object sender,MouseButtonEventArgs args)
     {if(!dragging)return;FinishDrag();((UIElement)sender).ReleaseMouseCapture();args.Handled=true;}
-    private void FinishDrag(){if(!dragging)return;dragging=false;service.RequestSave();service.Reevaluate();}
+    private void FinishDrag(){if(!dragging)return;dragging=false;dragScreens=null;Place();service.RequestSave();service.Reevaluate();}
     private void MoveKey(object sender,KeyEventArgs args)
     {
         int step=app.Settings.FloatingNoteSnapToGrid?app.Settings.MayFinderMonitoringGridSize:1;
@@ -299,7 +301,7 @@ internal sealed class FloatingNoteWindow:StableWindow
     }
     private void MoveTo(Point point)
     {
-        var screens=WorkspaceService.Screens();var target=screens.OrderBy(s=>Distance(s.Bounds,point+new Vector(NoteSize.Width*s.Scale/2,NoteSize.Height*s.Scale/2))).First();
+        var screens=dragScreens??WorkspaceService.Screens();var target=screens.OrderBy(s=>Distance(s.Bounds,point+new Vector(NoteSize.Width*s.Scale/2,NoteSize.Height*s.Scale/2))).First();
         var rect=MayFinderMonitoringPlacement.ClampAndSnap(target.Work,target.Scale,NoteSize,point,app.Settings.FloatingNoteSnapToGrid,app.Settings.MayFinderMonitoringGridSize);
         data.Position=MayFinderMonitoringPlacement.Save(target.Id,target.Work,rect);Place();
     }

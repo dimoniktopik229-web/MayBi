@@ -69,9 +69,22 @@ internal sealed partial class MayDockCoordinator:IDisposable
         visibility=VisibilityCoordinator.For(app);callback=OnEvent;
         debounce=new(DispatcherPriority.Background,app.Dispatcher){Interval=TimeSpan.FromMilliseconds(250)};debounce.Tick+=async(_,_)=>{debounce.Stop();await Read();};
         refresh=new(DispatcherPriority.Background,app.Dispatcher){Interval=TimeSpan.FromSeconds(8)};refresh.Tick+=(_,_)=>Request();
-        wake=new(DispatcherPriority.Background,app.Dispatcher){Interval=TimeSpan.FromMilliseconds(110)};wake.Tick+=(_,_)=>Evaluate(true);
+        wake=new(DispatcherPriority.Background,app.Dispatcher){Interval=TimeSpan.FromMilliseconds(110)};wake.Tick+=(_,_)=>WakeTick();
         app.SettingsChanged+=Configure;if(app.WindowsShell!=null)app.WindowsShell.Changed+=Configure;visibility.Changed+=OnVisibility;Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=DisplaysChanged;
         Configure();
+    }
+    private Native.Point lastWakePoint;private long lastWakeEvaluate;private bool wakePointKnown;
+    // The 110 ms pointer poll only needs a full evaluation when the cursor moved,
+    // a reveal gesture is in progress, or about once a second as a safety net.
+    private void WakeTick()
+    {
+        long now=Environment.TickCount64;
+        if(!fixture&&Native.CursorPoint(out var pt))
+        {
+            bool still=wakePointKnown&&pt.X==lastWakePoint.X&&pt.Y==lastWakePoint.Y;lastWakePoint=pt;wakePointKnown=true;
+            if(still&&now-lastWakeEvaluate<1000&&sessions.Values.All(s=>!s.DockReveal.Overridden&&s.DockReveal.Entered==0&&s.DockReveal.Leave==0&&!s.StageReveal.Overridden&&s.StageReveal.Entered==0&&s.StageReveal.Leave==0))return;
+        }
+        lastWakeEvaluate=now;Evaluate(true);
     }
     private void DisplaysChanged(object? sender,EventArgs e)=>app.Dispatcher.BeginInvoke(new Action(()=>ConfigureSurfaces(true)));
     private void Configure()=>ConfigureSurfaces(false);

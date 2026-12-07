@@ -54,6 +54,8 @@ internal sealed class ExternalNotificationWatcher : IDisposable
     private readonly Action<Exception> log;
     private readonly ExternalNotificationSnapshot<UserNotification> seen=new(n=>n.Id);
     private bool polling;
+    private int idle;
+    private void Pace(bool quiet){idle=quiet?Math.Min(idle+1,1000):0;var next=TimeSpan.FromMilliseconds(idle<20?1500:3000);if(timer.Interval!=next)timer.Interval=next;}
     internal string Status { get; private set; }="Off";
     internal event Action<ExternalToast>? Arrived;
     internal event Action? StatusChanged;
@@ -62,7 +64,7 @@ internal sealed class ExternalNotificationWatcher : IDisposable
     internal void Configure(bool enabled)
     {
         if(enabled==timer.IsEnabled)return;
-        seen.Reset();
+        seen.Reset();Pace(false);
         if(enabled){timer.Start();_=Poll();}
         else{timer.Stop();SetStatus("Off");}
     }
@@ -78,10 +80,11 @@ internal sealed class ExternalNotificationWatcher : IDisposable
         if(polling || !timer.IsEnabled)return;polling=true;
         try
         {
-            if(await AccessAsync()!=UserNotificationListenerAccessStatus.Allowed){SetStatus("Blocked by Windows");seen.Reset();return;}
+            if(await AccessAsync()!=UserNotificationListenerAccessStatus.Allowed){SetStatus("Blocked by Windows");seen.Reset();Pace(true);return;}
             var list=await UserNotificationListener.Current.GetNotificationsAsync(NotificationKinds.Toast);
             if(!timer.IsEnabled)return;
             var fresh=seen.Observe(list);SetStatus("On");
+            Pace(fresh.Count==0);
             if(fresh.Count==0)return;
             foreach(var item in fresh.OrderBy(n=>n.CreationTime))
             {
