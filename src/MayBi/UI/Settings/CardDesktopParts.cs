@@ -23,9 +23,9 @@ internal static partial class PanelSettingPreviewScene
         PlaceFinderVisual(canvas,visual,at,1);
     }
 
-    internal static void DrawStageOn(Canvas canvas,Settings shared,IMayDockSurfaceSettings surface)
+    internal static void DrawStageOn(Canvas canvas,Settings shared,IMayDockSurfaceSettings surface,double scale=.75)
     {
-        DrawStage(canvas,"MayStageEnabled",shared,surface,drawDesktop:false,previewScale:.75,sampleWindow:false);
+        DrawStage(canvas,"MayStageEnabled",shared,surface,drawDesktop:false,previewScale:scale,sampleWindow:false);
         foreach(var child in canvas.Children.OfType<FrameworkElement>())
             if(AutomationProperties.GetAutomationId(child)=="MayStageSettingsCards")
                 AutomationProperties.SetAutomationId(child,CardPartPrefix+"MayStage");

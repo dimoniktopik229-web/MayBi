@@ -29,6 +29,8 @@ internal sealed class StudioDesktop : Grid
     private readonly Canvas content=new(){ClipToBounds=true,IsHitTestVisible=false};
     private readonly Border islandHit=new(){Background=Brushes.Transparent,Cursor=Cursors.Hand};
     private readonly Rectangle selection=Frame(false),hover=Frame(true);
+    // Shown while the island snaps to the middle of the screen.
+    private readonly Rectangle guide=new(){Fill=Accent,IsHitTestVisible=false,Visibility=Visibility.Collapsed,Opacity=.9};
     private readonly Border leftHandle=Handle(),rightHandle=Handle();
     private readonly Border notice=new(){CornerRadius=new(14),Padding=new(16,10,16,10),IsHitTestVisible=false,Visibility=Visibility.Collapsed};
     private readonly Border toast=new(){CornerRadius=new(10),Padding=new(14,10,14,10),Width=330,IsHitTestVisible=false,Visibility=Visibility.Collapsed};
@@ -47,6 +49,8 @@ internal sealed class StudioDesktop : Grid
     internal event Action? Edited;
     // A drag ended: editors showing the dragged values can catch up.
     internal event Action? Settled;
+    // An edit is about to change the draft: the owner keeps the state for undo.
+    internal event Action? Changing;
 
     // A card is a desktop as wide as the settings card: the screen keeps a moderate width and takes the card's
     // proportions, so the wallpaper runs edge to edge and every element keeps its place along the edges.
@@ -81,7 +85,7 @@ internal sealed class StudioDesktop : Grid
         screen.Children.Add(island);
         screen.Children.Add(notice);screen.Children.Add(toast);
         chrome.IsHitTestVisible=true;
-        chrome.Children.Add(hover);chrome.Children.Add(selection);
+        chrome.Children.Add(guide);chrome.Children.Add(hover);chrome.Children.Add(selection);
         screen.Children.Add(chrome);
         if(editable){chrome.Children.Add(leftHandle);chrome.Children.Add(rightHandle);}
         surface.ContourChanged+=()=>content.Clip=surface.Contour;
@@ -341,6 +345,7 @@ internal sealed class StudioDesktop : Grid
         {
             moved=true;
             if(!editable)return;
+            Changing?.Invoke();
             selected=dragging;Picked?.Invoke(dragging);
             if(dragging==DockPart)foreach(var target in edgeTargets)target.Visibility=Visibility.Visible;
             hover.Visibility=Visibility.Collapsed;
@@ -351,10 +356,15 @@ internal sealed class StudioDesktop : Grid
         else if(dragging==IslandPart)
         {
             var rect=IslandRect(s);
-            if(s.DockEdge is "Left" or "Right")
-                s.DockVertical=Math.Round(Math.Clamp((point.Y-rect.Height/2)/Math.Max(1,screenHeight-rect.Height)*100,0,100));
-            else
-                s.Horizontal=Math.Round(Math.Clamp((point.X-rect.Width/2)/Math.Max(1,screenWidth-rect.Width)*100,0,100));
+            bool vertical=s.DockEdge is "Left" or "Right";
+            double value=vertical
+                ?Math.Clamp((point.Y-rect.Height/2)/Math.Max(1,screenHeight-rect.Height)*100,0,100)
+                :Math.Clamp((point.X-rect.Width/2)/Math.Max(1,screenWidth-rect.Width)*100,0,100);
+            // The middle of the screen pulls the island in; Alt moves freely.
+            bool snap=Math.Abs(value-50)<2.5&&(Keyboard.Modifiers&ModifierKeys.Alt)==0;
+            value=snap?50:Math.Round(value);
+            if(vertical)s.DockVertical=value;else s.Horizontal=value;
+            ShowGuide(snap,vertical);
         }
         else
         {
@@ -397,8 +407,43 @@ internal sealed class StudioDesktop : Grid
         e.Handled=true;
     }
 
+    private void ShowGuide(bool visible,bool horizontalLine)
+    {
+        guide.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
+        if(!visible)return;
+        guide.Width=horizontalLine?screenWidth:2;guide.Height=horizontalLine?2:screenHeight;
+        Canvas.SetLeft(guide,horizontalLine?0:screenWidth/2-1);Canvas.SetTop(guide,horizontalLine?screenHeight/2-1:0);
+    }
+
+    // Arrow keys move the selected island (Shift: in larger steps) or send the dock to that edge.
+    internal bool Nudge(Key key,bool large)
+    {
+        if(!editable||draft is not {} s)return false;
+        if(selected==DockPart)
+        {
+            string? edge=key switch{Key.Left=>"Left",Key.Right=>"Right",Key.Up=>"Top",Key.Down=>"Bottom",_=>null};
+            if(edge==null||edge==s.MayDockEdge)return false;
+            Changing?.Invoke();s.MayDockEdge=edge;Paint(s);
+        }
+        else if(selected==IslandPart&&state=="closed")
+        {
+            bool vertical=s.DockEdge is "Left" or "Right";
+            int step=large?5:1;
+            int direction=vertical?key switch{Key.Up=>-1,Key.Down=>1,_=>0}:key switch{Key.Left=>-1,Key.Right=>1,_=>0};
+            if(direction==0)return false;
+            Changing?.Invoke();
+            if(vertical)s.DockVertical=Math.Clamp(Math.Round(s.DockVertical)+direction*step,0,100);
+            else s.Horizontal=Math.Clamp(Math.Round(s.Horizontal)+direction*step,0,100);
+            PaintIsland(s);PaintNotifications(s);PlaceFrames();
+        }
+        else return false;
+        Edited?.Invoke();Settled?.Invoke();
+        return true;
+    }
+
     private void Finish()
     {
+        guide.Visibility=Visibility.Collapsed;
         bool edited=editable&&moved;
         dragging=null;moved=false;
         if(edited)Settled?.Invoke();

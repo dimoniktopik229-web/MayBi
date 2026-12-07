@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -14,12 +15,51 @@ namespace MayBi;
 public sealed partial class SettingsWindow
 {
     private Window? desktopStudio;
-    // Where the person last left the studio panel, for the rest of this app session.
+    // Where the person last left the studio panel; kept in a small file so it survives restarts.
     private static Rect? studioPanelBounds;
+    private const string StagePart="MayStage",FinderPart="MayFinder",StartPart="StartMenu";
+
+    private string StudioPanelFile=>System.IO.Path.Combine(app.Store.DirectoryPath,"studio-panel.txt");
+
+    private Rect? LoadStudioPanel()
+    {
+        try
+        {
+            var parts=System.IO.File.ReadAllText(StudioPanelFile).Split(',');
+            if(parts.Length==4&&parts.Select(p=>double.TryParse(p,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out _)).All(ok=>ok))
+            {
+                var v=parts.Select(p=>double.Parse(p,System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                if(v[2]>=280&&v[3]>=260)return new Rect(v[0],v[1],v[2],v[3]);
+            }
+        }
+        catch(Exception error) when (error is System.IO.IOException or UnauthorizedAccessException){}
+        return null;
+    }
+
+    private void SaveStudioPanel(Rect bounds)
+    {
+        try{System.IO.File.WriteAllText(StudioPanelFile,string.Join(",",new[]{bounds.X,bounds.Y,bounds.Width,bounds.Height}.Select(v=>Math.Round(v).ToString(System.Globalization.CultureInfo.InvariantCulture))));}
+        catch(Exception error) when (error is System.IO.IOException or UnauthorizedAccessException){}
+    }
+
+    // The draft values the studio edits, for undo and redo.
+    private sealed record StudioSnapshot(double Width,double Height,double Horizontal,double DockVertical,double HoverWidth,double HoverHeight,
+        double PanelWidth,double PanelMaxHeight,string MayDockEdge,int MayDockIconSize,string NotificationDelivery,string MayStageEdge,string StartMenuCorner)
+    {
+        internal static StudioSnapshot Of(Settings s)=>new(s.Width,s.Height,s.Horizontal,s.DockVertical,s.HoverWidth,s.HoverHeight,
+            s.PanelWidth,s.PanelMaxHeight,s.MayDockEdge,s.MayDockIconSize,s.NotificationDelivery,s.MayStageEdge,s.StartMenuCorner);
+        internal void ApplyTo(Settings s)
+        {
+            s.Width=Width;s.Height=Height;s.Horizontal=Horizontal;s.DockVertical=DockVertical;s.HoverWidth=HoverWidth;s.HoverHeight=HoverHeight;
+            s.PanelWidth=PanelWidth;s.PanelMaxHeight=PanelMaxHeight;s.MayDockEdge=MayDockEdge;s.MayDockIconSize=MayDockIconSize;
+            s.NotificationDelivery=NotificationDelivery;s.MayStageEdge=MayStageEdge;s.StartMenuCorner=StartMenuCorner;
+        }
+    }
 
     private static string StudioPartFor(string category)=>category switch
     {
-        "MayDock" or "MayStage"=>StudioDesktop.DockPart,
+        "MayDock"=>StudioDesktop.DockPart,
+        "MayStage"=>StagePart,"MayFinder"=>FinderPart,"StartMenu"=>StartPart,
         "Notifications"=>"notifications",
         _=>StudioDesktop.IslandPart
     };
@@ -31,6 +71,18 @@ public sealed partial class SettingsWindow
         bool assistant=app.Assistant.Options.Enabled,character=app.Assistant.Options.IslandCharacter;
         var draftScene=new StudioDesktop(true,assistant,character);
         var appliedScene=new StudioDesktop(false,assistant,character){Visibility=Visibility.Collapsed,IsHitTestVisible=false};
+        // MayStage, MayFinder and Start sit on the desktop too, where they really appear.
+        void Decorate(StudioDesktop scene)=>scene.Decorate=(layer,s)=>
+        {
+            if(s.MayStageEnabled)PanelSettingPreviewScene.DrawStageOn(layer,s,s,1);
+            PanelSettingPreviewScene.DrawFinderOn(layer,s,scene.IslandBounds);
+            PanelSettingPreviewScene.DrawStartOn(layer,s);
+        };
+        Decorate(draftScene);Decorate(appliedScene);
+        studioPanelBounds??=LoadStudioPanel();
+        var undo=new System.Collections.Generic.List<StudioSnapshot>();
+        var redo=new System.Collections.Generic.List<StudioSnapshot>();
+        DateTime lastPush=DateTime.MinValue;
         bool comparing=false,dark=false;
         double cut=.55;
 
@@ -70,7 +122,8 @@ public sealed partial class SettingsWindow
         var done=UI.CaptionButton("Done",()=>window.Close());
         var apply=UI.CaptionButton("Apply changes",()=>{CommitSettings();Repaint();},true);
         foreach(var button in new[]{done,apply}){button.MinHeight=38;button.Margin=new(0,0,8,0);button.Tag=new CornerRadius(12);}
-        var footer=new UniformGrid{Columns=2,Margin=new(14,8,6,14),Children={done,apply}};
+        var history=new WrapPanel{Margin=new(14,6,14,0)};
+        var footer=new StackPanel{Children={history,new UniformGrid{Columns=2,Margin=new(14,8,6,14),Children={done,apply}}}};
         var layout=new DockPanel{LastChildFill=true};
         DockPanel.SetDock(grab,Dock.Top);DockPanel.SetDock(title,Dock.Top);DockPanel.SetDock(tabs,Dock.Top);DockPanel.SetDock(toggles,Dock.Top);DockPanel.SetDock(footer,Dock.Bottom);
         layout.Children.Add(grab);layout.Children.Add(title);layout.Children.Add(tabs);layout.Children.Add(toggles);layout.Children.Add(footer);layout.Children.Add(bodyScroll);
@@ -87,6 +140,19 @@ public sealed partial class SettingsWindow
         Canvas.SetLeft(panel,studioPanelBounds?.X??16);Canvas.SetTop(panel,studioPanelBounds?.Y??16);
         if(studioPanelBounds is {} remembered){panel.Width=remembered.Width;panel.Height=remembered.Height;}
         void RememberPanel()=>studioPanelBounds=new Rect(Canvas.GetLeft(panel),Canvas.GetTop(panel),panel.ActualWidth,panel.ActualHeight);
+        void Push()
+        {
+            undo.Add(StudioSnapshot.Of(Draft));redo.Clear();
+            if(undo.Count>100)undo.RemoveAt(0);
+            lastPush=DateTime.UtcNow;
+        }
+        void Step(System.Collections.Generic.List<StudioSnapshot> from,System.Collections.Generic.List<StudioSnapshot> to)
+        {
+            if(from.Count==0)return;
+            to.Add(StudioSnapshot.Of(Draft));
+            from[^1].ApplyTo(Draft);from.RemoveAt(from.Count-1);
+            Save();Repaint();Show(part);
+        }
         window.Content=root;
 
         void Repaint()
@@ -107,12 +173,18 @@ public sealed partial class SettingsWindow
         void Show(string next)
         {
             part=next;
-            draftScene.Selected=appliedScene.Selected=next=="notifications"?StudioDesktop.IslandPart:next;
+            draftScene.Selected=appliedScene.Selected=next=="notifications"?StudioDesktop.IslandPart:next is StagePart or FinderPart or StartPart?"":next;
             if(next!=StudioDesktop.IslandPart)draftScene.State=appliedScene.State="closed";
             draftScene.ShowNotifications=appliedScene.ShowNotifications=next=="notifications";
             tabs.Children.Clear();
-            foreach(var (id,caption) in new[]{(StudioDesktop.IslandPart,"Island"),(StudioDesktop.DockPart,"MayDock"),("notifications","Notifications")})
+            foreach(var (id,caption) in new[]{(StudioDesktop.IslandPart,"Island"),(StudioDesktop.DockPart,"MayDock"),(StagePart,"MayStage"),
+                (FinderPart,"MayFinder"),(StartPart,"MayBi Start"),("notifications","Notifications")})
                 tabs.Children.Add(StudioPill(caption,id==part,()=>Show(id)));
+            history.Children.Clear();
+            var back=StudioPill("↶ "+Localization.Text("Undo"),false,()=>Step(undo,redo));back.IsEnabled=undo.Count>0;
+            var again=StudioPill("↷ "+Localization.Text("Redo"),false,()=>Step(redo,undo));again.IsEnabled=redo.Count>0;
+            back.ToolTip="Ctrl+Z";again.ToolTip="Ctrl+Y";
+            history.Children.Add(back);history.Children.Add(again);
             toggles.Children.Clear();
             toggles.Children.Add(StudioPill("Before / after",comparing,()=>{comparing=!comparing;Show(part);Split();}));
             toggles.Children.Add(StudioPill("Dark wallpaper",dark,()=>{dark=!dark;Repaint();Show(part);}));
@@ -124,11 +196,13 @@ public sealed partial class SettingsWindow
                     states.Children.Add(StudioPill(caption,draftScene.State==id,()=>{draftScene.State=appliedScene.State=id;Show(part);}));
                 panelBody.Children.Add(states);
             }
-            foreach(var element in StudioEditors(part,draftScene.State,Repaint))panelBody.Children.Add(element);
+            foreach(var element in StudioEditors(part,draftScene.State,Repaint,()=>{if((DateTime.UtcNow-lastPush).TotalMilliseconds>700)Push();else lastPush=DateTime.UtcNow;}))
+                panelBody.Children.Add(element);
         }
 
         draftScene.Picked+=picked=>{if(picked!=part&&!(part=="notifications"&&picked==StudioDesktop.IslandPart))Show(picked);};
         draftScene.Settled+=()=>{Save();Show(part);};
+        draftScene.Changing+=Push;
         divider.DragDelta+=(_,e)=>{if(root.ActualWidth>0){cut=Math.Clamp(cut+e.HorizontalChange/root.ActualWidth,.05,.95);Split();}};
         grab.DragDelta+=(_,e)=>
         {
@@ -136,6 +210,8 @@ public sealed partial class SettingsWindow
             Canvas.SetTop(panel,Math.Clamp(Canvas.GetTop(panel)+e.VerticalChange,0,Math.Max(0,overlay.ActualHeight-panel.ActualHeight)));
             Split();RememberPanel();
         };
+        grab.DragCompleted+=(_,_)=>{if(studioPanelBounds is {} b)SaveStudioPanel(b);};
+        corner.DragCompleted+=(_,_)=>{if(studioPanelBounds is {} b)SaveStudioPanel(b);};
         bool panelSized=studioPanelBounds!=null;
         corner.DragDelta+=(_,e)=>
         {
@@ -152,7 +228,18 @@ public sealed partial class SettingsWindow
             Canvas.SetTop(panel,Math.Clamp(Canvas.GetTop(panel),0,Math.Max(0,root.ActualHeight-panel.Height)));
             Split();
         };
-        window.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){window.Close();e.Handled=true;}};
+        // Esc closes; Ctrl+Z / Ctrl+Y undo and redo; arrows move the selected element; C compares, D darkens.
+        window.PreviewKeyDown+=(_,e)=>
+        {
+            bool control=(Keyboard.Modifiers&ModifierKeys.Control)!=0,shift=(Keyboard.Modifiers&ModifierKeys.Shift)!=0;
+            bool typing=Keyboard.FocusedElement is TextBox or Slider;
+            if(e.Key==Key.Escape){window.Close();e.Handled=true;}
+            else if(control&&e.Key==Key.Z){Step(shift?redo:undo,shift?undo:redo);e.Handled=true;}
+            else if(control&&e.Key==Key.Y){Step(redo,undo);e.Handled=true;}
+            else if(!typing&&!control&&e.Key is Key.Left or Key.Right or Key.Up or Key.Down&&draftScene.Nudge(e.Key,shift))e.Handled=true;
+            else if(!typing&&!control&&e.Key==Key.C){comparing=!comparing;Show(part);Split();e.Handled=true;}
+            else if(!typing&&!control&&e.Key==Key.D){dark=!dark;Repaint();Show(part);e.Handled=true;}
+        };
         window.Closed+=(_,_)=>{desktopStudio=null;Navigate(current);};
         window.SourceInitialized+=(_,_)=>window.WindowState=WindowState.Maximized;
         desktopStudio=window;
@@ -163,7 +250,7 @@ public sealed partial class SettingsWindow
 
 
 
-    private FrameworkElement[] StudioEditors(string part,string state,Action repaint)
+    private FrameworkElement[] StudioEditors(string part,string state,Action repaint,Action changing)
     {
         var s=Draft;
         FrameworkElement Row(string title,string help,FrameworkElement editor)
@@ -177,14 +264,14 @@ public sealed partial class SettingsWindow
                 Background=UI.Brush("#0DFFFFFF"),BorderBrush=UI.Brush("#14FFFFFF"),BorderThickness=new(1)};
         }
         FrameworkElement Slider(double value,double min,double max,string unit,Action<double> stage)=>
-            IllustratedSlider(value,min,max,unit,v=>{stage(v);repaint();},1,null,adaptive:true);
+            IllustratedSlider(value,min,max,unit,v=>{changing();stage(v);repaint();},1,null,adaptive:true);
         FrameworkElement Choice(string selected,(string Id,string Caption)[] options,Action<string> stage)
         {
             var wrap=new WrapPanel();
             var pills=new System.Collections.Generic.List<(Button Pill,string Id)>();
             foreach(var (id,caption) in options)
             {
-                var pill=StudioPill(caption,id==selected,()=>{stage(id);Save();repaint();foreach(var (b,value) in pills)PaintStudioPill(b,value==id);});
+                var pill=StudioPill(caption,id==selected,()=>{changing();stage(id);Save();repaint();foreach(var (b,value) in pills)PaintStudioPill(b,value==id);});
                 pills.Add((pill,id));wrap.Children.Add(pill);
             }
             return wrap;
@@ -196,6 +283,20 @@ public sealed partial class SettingsWindow
                 Row("Screen edge","Drag the dock to any screen edge.",Choice(s.MayDockEdge,
                     [("Bottom","Bottom"),("Left","Left"),("Right","Right"),("Top","Top")],v=>s.MayDockEdge=v)),
                 Row("Icon size","",Slider(s.MayDockIconSize,28,76,"px",v=>s.MayDockIconSize=(int)v))
+            ],
+            StagePart=>
+            [
+                Row("MayStage side","Window thumbnails gather along this edge.",Choice(s.MayStageEdge,
+                    [("Left","Left"),("Right","Right")],v=>s.MayStageEdge=v))
+            ],
+            StartPart=>
+            [
+                Row("Screen corner","",Choice(s.StartMenuCorner,
+                    [("TopLeft","Top left"),("TopRight","Top right"),("BottomLeft","Bottom left"),("BottomRight","Bottom right")],v=>s.StartMenuCorner=v))
+            ],
+            FinderPart=>
+            [
+                Row("MayFinder","The capsules follow the island. Their content and sizes are on the MayFinder page.",new Border())
             ],
             "notifications"=>
             [
