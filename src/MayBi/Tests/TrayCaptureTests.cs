@@ -86,6 +86,13 @@ internal static class TrayCaptureTests
         test("Tray capture a new Explorer epoch cannot inherit the old protocol",!cache.TryGet(identity,out _));
         cache.Observe(add,true,stamp,2);cache.RemoveWindow(owner);
         test("Tray capture destroyed owner HWND invalidates every alias",!cache.TryGet(identity,out _));
+        var existing=new TrayCaptureCache();
+        test("Tray capture a refused re-ADD of an icon registered before MayBi recovers its callback with an inferred version3",existing.ObserveExisting(add,stamp,1)&&existing.TryGet(identity,out var recovered)&&recovered.Callback==0x8001&&recovered.Version==3);
+        existing.Observe(add with{Operation=4,Version=4},true,stamp,1);
+        test("Tray capture a SETVERSION after a refused re-ADD replaces the inferred version",existing.TryGet(identity,out var negotiated)&&negotiated.Version==4&&negotiated.Callback==0x8001);
+        test("Tray capture a refused re-ADD never overrides an already accepted callback",!existing.ObserveExisting(add with{Callback=0x8005},stamp,1)&&existing.TryGet(identity,out var kept)&&kept.Callback==0x8001);
+        test("Tray capture a refused re-ADD without a valid callback or as another operation recovers nothing",!new TrayCaptureCache().ObserveExisting(add with{Flags=0x20},stamp,1)&&!new TrayCaptureCache().ObserveExisting(add with{Operation=1},stamp,1));
+        test("Tray capture inferred versions are never written to the warm handoff",existing.Export(1).Length==1&&new Func<bool>(()=>{var c=new TrayCaptureCache();c.ObserveExisting(add,stamp,1);return c.Export(1).Length==0;})());
         var separate=new TrayCaptureCache();var otherGuid=Guid.NewGuid();
         var first=add with{Uid=0};var second=first with{IconGuid=otherGuid,Callback=0x8002};var legacy=first with{IconGuid=Guid.Empty,Flags=1,Callback=0x8003};
         separate.Observe(first,true,stamp,1);separate.Observe(first with{Operation=4,Version=4},true,stamp,1);

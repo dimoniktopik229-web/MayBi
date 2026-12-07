@@ -11,6 +11,16 @@ internal static class TrayNativeRecordValidation
         var identity=Identity(record);packet=new(record.Operation,identity.Window,identity.Uid,record.Flags,record.Callback,record.Version,identity.Guid);
         captured=new(record.OwnerPid,record.OwnerCreated,record.OwnerTid);return true;
     }
+    // A NIM_ADD that Explorer refused because the icon already exists. The
+    // sending owner must still be verified exactly like an accepted record.
+    internal static bool TryRefusedAdd(NativeTrayRecord record,TrayOwnerStamp current,out TrayCapturePacket packet)
+    {
+        packet=default;
+        if(record.Result!=0||record.Operation!=0||record.Owner==0||!record.OwnerValid||record.OwnerPid==0||record.OwnerTid==0||record.OwnerCreated==0)return false;
+        if(current.Pid!=record.OwnerPid||current.Thread!=record.OwnerTid||current.Created!=record.OwnerCreated||string.IsNullOrEmpty(current.ClassName))return false;
+        var identity=Identity(record);packet=new(0,identity.Window,identity.Uid,record.Flags,record.Callback,record.Version,identity.Guid);
+        return true;
+    }
     internal static bool TryPacket(NativeTrayRecord record,TrayOwnerStamp current,out TrayCapturePacket packet)
     {
         packet=default;
