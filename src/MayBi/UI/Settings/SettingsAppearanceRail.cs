@@ -91,7 +91,14 @@ public sealed partial class SettingsWindow
         appearancePreviewCollapse.VerticalAlignment=VerticalAlignment.Center;appearancePreviewCollapse.Margin=new(8,0,0,0);
         DockPanel.SetDock(appearancePreviewCollapse,Dock.Right);
         PaintAppearancePreviewCollapse();
-        var header=new DockPanel{Margin=new(12,10,12,4),MinHeight=30,LastChildFill=false,Children={appearancePreviewCollapse,caption}};
+        var studio=UI.CaptionButton("Open full-screen preview",OpenDesktopStudio);
+        studio.Content=UI.Caption("⛶",13,SettingsTheme.Bone);
+        studio.ToolTip=Localization.Text("Open full-screen preview");
+        studio.Padding=new(10,3,10,4);studio.MinHeight=28;studio.Tag=new CornerRadius(12);
+        studio.VerticalAlignment=VerticalAlignment.Center;studio.Margin=new(8,0,0,0);
+        AutomationProperties.SetAutomationId(studio,"preview-full-screen");
+        DockPanel.SetDock(studio,Dock.Right);
+        var header=new DockPanel{Margin=new(12,10,12,4),MinHeight=30,LastChildFill=false,Children={appearancePreviewCollapse,studio,caption}};
         ThemeInk.SetTone(header,Tone.Fixed);
         appearanceRailLayout.Children.Add(header);
         appearancePreviewNote.Foreground=SettingsTheme.Quiet;

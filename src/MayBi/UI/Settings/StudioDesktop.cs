@@ -1,0 +1,310 @@
+﻿using System;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+
+namespace MayBi;
+
+// The person's own desktop at real scale: their wallpaper, the island and MayDock drawn from a
+// settings draft. Elements can be picked; when editable, the island moves and resizes and the
+// dock snaps to the nearest screen edge, writing straight into the draft.
+internal sealed class StudioDesktop : Grid
+{
+    internal const string IslandPart="island",DockPart="dock";
+    private static readonly Brush Accent=UI.Brush("#9FD3FF");
+    private readonly double screenWidth=Math.Max(800,SystemParameters.PrimaryScreenWidth);
+    private readonly double screenHeight=Math.Max(450,SystemParameters.PrimaryScreenHeight);
+    private readonly Canvas screen,dockLayer,chrome;
+    private readonly Border shade=new(){Background=UI.Brush("#8A0B121E"),IsHitTestVisible=false,Visibility=Visibility.Collapsed};
+    private readonly Grid island=new(){HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top};
+    private readonly IslandSurface surface=new(){IsHitTestVisible=false,SharedMaterial=true};
+    private readonly Canvas content=new(){ClipToBounds=true,IsHitTestVisible=false};
+    private readonly Border islandHit=new(){Background=Brushes.Transparent,Cursor=Cursors.Hand};
+    private readonly Rectangle selection=Frame(false),hover=Frame(true);
+    private readonly Border leftHandle=Handle(),rightHandle=Handle();
+    private readonly Border notice=new(){CornerRadius=new(14),Padding=new(16,10,16,10),IsHitTestVisible=false,Visibility=Visibility.Collapsed};
+    private readonly Border toast=new(){CornerRadius=new(10),Padding=new(14,10,14,10),Width=330,IsHitTestVisible=false,Visibility=Visibility.Collapsed};
+    private readonly Border[] edgeTargets=new Border[4];
+    private readonly bool editable,assistantEnabled,islandCharacter;
+    private Settings? draft;
+    private string selected=IslandPart;
+    private bool showNotifications;
+    private string? dragging;
+    private Point dragStart;
+    private double dragOrigin;
+    private int resizeSide;
+    private bool moved;
+
+    internal event Action<string>? Picked;
+    internal event Action? Edited;
+    // A drag ended: editors showing the dragged values can catch up.
+    internal event Action? Settled;
+
+    internal StudioDesktop(bool editable,bool assistantEnabled,bool islandCharacter)
+    {
+        this.editable=editable;this.assistantEnabled=assistantEnabled;this.islandCharacter=islandCharacter;
+        screen=new Canvas{Width=screenWidth,Height=screenHeight,ClipToBounds=true,
+            Background=Accessibility.HighContrast?SystemColors.WindowBrush:new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill}};
+        dockLayer=new Canvas{Width=screenWidth,Height=screenHeight,Cursor=Cursors.Hand};
+        chrome=new Canvas{Width=screenWidth,Height=screenHeight};
+        shade.Width=screenWidth;shade.Height=screenHeight;
+        screen.Children.Add(shade);
+        string[] edges=DockPlacement.Edges;
+        for(int i=0;i<4;i++)
+        {
+            edgeTargets[i]=new Border{Background=UI.Brush("#339FD3FF"),BorderBrush=UI.Brush("#669FD3FF"),BorderThickness=new(1),
+                CornerRadius=new(16),IsHitTestVisible=false,Visibility=Visibility.Collapsed,Tag=edges[i]};
+            screen.Children.Add(edgeTargets[i]);
+        }
+        screen.Children.Add(dockLayer);
+        island.Children.Add(surface);island.Children.Add(content);island.Children.Add(islandHit);
+        screen.Children.Add(island);
+        screen.Children.Add(notice);screen.Children.Add(toast);
+        chrome.IsHitTestVisible=true;
+        chrome.Children.Add(hover);chrome.Children.Add(selection);
+        screen.Children.Add(chrome);
+        if(editable){chrome.Children.Add(leftHandle);chrome.Children.Add(rightHandle);}
+        surface.ContourChanged+=()=>content.Clip=surface.Contour;
+        Children.Add(new Viewbox{Child=screen,Stretch=Stretch.Uniform});
+        AutomationProperties.SetAutomationId(islandHit,"studio-island");
+        AutomationProperties.SetName(islandHit,Localization.Text("Island"));
+        AutomationProperties.SetAutomationId(dockLayer,"studio-dock");
+        AutomationProperties.SetName(dockLayer,"MayDock");
+
+        islandHit.MouseEnter+=(_,_)=>ShowHover(IslandPart);
+        islandHit.MouseLeave+=(_,_)=>ShowHover(null);
+        dockLayer.MouseEnter+=(_,_)=>ShowHover(DockPart);
+        dockLayer.MouseLeave+=(_,_)=>ShowHover(null);
+        islandHit.MouseLeftButtonDown+=(_,e)=>Begin(islandHit,IslandPart,0,e);
+        dockLayer.MouseLeftButtonDown+=(_,e)=>Begin(dockLayer,DockPart,0,e);
+        leftHandle.MouseLeftButtonDown+=(_,e)=>Begin(leftHandle,IslandPart,-1,e);
+        rightHandle.MouseLeftButtonDown+=(_,e)=>Begin(rightHandle,IslandPart,1,e);
+        foreach(var source in new UIElement[]{islandHit,dockLayer,leftHandle,rightHandle})
+        {
+            source.MouseMove+=(_,e)=>Drag(e);
+            source.MouseLeftButtonUp+=(_,e)=>End(source,e);
+            source.LostMouseCapture+=(_,_)=>{if(dragging!=null)Finish();};
+        }
+        SizeChanged+=(_,_)=>PlaceFrames();
+    }
+
+    internal string Selected
+    {
+        get=>selected;
+        set{selected=value;PlaceFrames();}
+    }
+
+    internal bool DarkWallpaper
+    {
+        set=>shade.Visibility=value?Visibility.Visible:Visibility.Collapsed;
+    }
+
+    internal bool ShowNotifications
+    {
+        set{showNotifications=value;if(draft!=null)PaintNotifications(draft);}
+    }
+
+    internal void Paint(Settings s)
+    {
+        draft=s;
+        dockLayer.Children.Clear();
+        if(s.MayDockEnabled)PanelSettingPreviewScene.DrawDockOn(dockLayer,s);
+        PaintIsland(s);
+        PaintNotifications(s);
+        _=Dispatcher.BeginInvoke(DispatcherPriority.Loaded,PlaceFrames);
+    }
+
+    private Rect IslandRect(Settings s)
+    {
+        double width=Math.Clamp(s.Width,1,screenWidth),height=Math.Clamp(s.Height,1,screenHeight);
+        var point=MonitorFollowPolicy.Place(s,new System.Drawing.Rectangle(0,0,(int)screenWidth,(int)screenHeight),1,
+            (int)Math.Ceiling(width),(int)Math.Ceiling(height),false,(int)Math.Ceiling(width));
+        return new(point.X,point.Y,width,height);
+    }
+
+    private void PaintIsland(Settings s)
+    {
+        var presentation=new IslandProfilePreview(s,false,assistantEnabled,islandCharacter);
+        IslandProfilePreview.ApplySurface(surface,s,true,s.DockEdge);
+        var rect=IslandRect(s);
+        surface.BeginUpdate();surface.Width=surface.SurfaceWidth=rect.Width;surface.Height=surface.SurfaceHeight=rect.Height;surface.EndUpdate();surface.Refresh();
+        island.Width=content.Width=rect.Width;island.Height=content.Height=rect.Height;
+        content.Clip=surface.Contour;
+        content.Children.Clear();
+        double expanded=presentation.PanelWidth(null,screenWidth-24,s.PanelAutoHeight);
+        content.Children.Add(presentation.Closed(rect.Width,rect.Height,expanded,surface.Notch,
+            (w,h,slender)=>new ActivityVisual{Width=w,Height=h,WaveOnly=true,Slender=slender}));
+        island.Opacity=Accessibility.HighContrast?1:s.Opacity;
+        Canvas.SetLeft(island,rect.X);Canvas.SetTop(island,rect.Y);
+    }
+
+    private void PaintNotifications(Settings s)
+    {
+        bool inIsland=showNotifications&&s.NotificationDelivery is "Notch" or "Both";
+        bool inWindows=showNotifications&&s.NotificationDelivery is "Windows" or "Both";
+        var rect=IslandRect(s);
+        notice.Visibility=inIsland?Visibility.Visible:Visibility.Collapsed;
+        toast.Visibility=inWindows?Visibility.Visible:Visibility.Collapsed;
+        if(inIsland)
+        {
+            notice.Background=surface.Fill??Brushes.Black;
+            notice.Child=Message("Timer finished",Brushes.White);
+            notice.Width=Math.Max(rect.Width+90,320);
+            Canvas.SetLeft(notice,rect.X+rect.Width/2-notice.Width/2);
+            Canvas.SetTop(notice,s.DockEdge=="Bottom"?rect.Y-70:rect.Bottom+10);
+        }
+        if(inWindows)
+        {
+            toast.Background=UI.Brush("#F2202226");
+            toast.BorderBrush=UI.Brush("#24FFFFFF");toast.BorderThickness=new(1);
+            toast.Child=Message("Timer finished",Brushes.White);
+            Canvas.SetLeft(toast,screenWidth-toast.Width-16);
+            Canvas.SetTop(toast,screenHeight-170);
+        }
+    }
+
+    private static FrameworkElement Message(string title,Brush ink)
+    {
+        var heading=new TextBlock{Text=Localization.Text(title),Foreground=ink,FontSize=14,FontWeight=FontWeights.SemiBold,FontFamily=SettingsTheme.Body};
+        var detail=new TextBlock{Text="MayBi · 12:30",Foreground=ink,Opacity=.7,FontSize=12,FontFamily=SettingsTheme.Body,Margin=new(0,2,0,0)};
+        return new StackPanel{Children={heading,detail}};
+    }
+
+    private Rect? Bounds(string part)
+    {
+        if(draft==null)return null;
+        if(part==IslandPart)return IslandRect(draft);
+        if(dockLayer.Children.Count==0)return null;
+        var bounds=VisualTreeHelper.GetDescendantBounds(dockLayer);
+        return bounds.IsEmpty?null:bounds;
+    }
+
+    private void PlaceFrames()
+    {
+        Place(selection,Bounds(selected));
+        bool resize=editable&&selected==IslandPart&&draft!=null;
+        leftHandle.Visibility=rightHandle.Visibility=resize?Visibility.Visible:Visibility.Collapsed;
+        if(resize)
+        {
+            var rect=IslandRect(draft!);
+            Canvas.SetLeft(leftHandle,rect.Left-leftHandle.Width/2);Canvas.SetTop(leftHandle,rect.Top+rect.Height/2-leftHandle.Height/2);
+            Canvas.SetLeft(rightHandle,rect.Right-rightHandle.Width/2);Canvas.SetTop(rightHandle,rect.Top+rect.Height/2-rightHandle.Height/2);
+        }
+    }
+
+    private void ShowHover(string? part)
+    {
+        if(dragging!=null)return;
+        Place(hover,part==null||part==selected?null:Bounds(part));
+    }
+
+    private static void Place(Rectangle frame,Rect? bounds)
+    {
+        if(bounds is not {} rect){frame.Visibility=Visibility.Collapsed;return;}
+        // Kept inside the screen so a frame around an edge-hugging island stays whole.
+        const double gap=6;
+        double left=Math.Max(2,rect.X-gap),top=Math.Max(2,rect.Y-gap);
+        frame.Width=rect.Right+gap-left;frame.Height=rect.Bottom+gap-top;
+        Canvas.SetLeft(frame,left);Canvas.SetTop(frame,top);
+        frame.Visibility=Visibility.Visible;
+    }
+
+    private static Rectangle Frame(bool dashed)=>new()
+    {
+        Stroke=Accent,StrokeThickness=dashed?2:3,RadiusX=14,RadiusY=14,IsHitTestVisible=false,Visibility=Visibility.Collapsed,
+        StrokeDashArray=dashed?new DoubleCollection{4,3}:null,Opacity=dashed?.85:1
+    };
+
+    private static Border Handle()=>new()
+    {
+        Width=12,Height=34,CornerRadius=new(6),Background=Accent,BorderBrush=UI.Brush("#0E1A24"),BorderThickness=new(1.5),
+        Cursor=Cursors.SizeWE,Visibility=Visibility.Collapsed,ToolTip=Localization.Text("Island width")
+    };
+
+    private void Begin(UIElement source,string part,int side,MouseButtonEventArgs e)
+    {
+        if(draft==null)return;
+        dragging=part;resizeSide=side;moved=false;dragStart=e.GetPosition(screen);
+        dragOrigin=side!=0?draft.Width:0;
+        source.CaptureMouse();
+        e.Handled=true;
+    }
+
+    private void Drag(MouseEventArgs e)
+    {
+        if(dragging==null||draft is not {} s)return;
+        var point=e.GetPosition(screen);
+        var delta=point-dragStart;
+        if(!moved&&Math.Abs(delta.X)+Math.Abs(delta.Y)<4)return;
+        if(!moved)
+        {
+            moved=true;
+            if(!editable)return;
+            selected=dragging;Picked?.Invoke(dragging);
+            if(dragging==DockPart)foreach(var target in edgeTargets)target.Visibility=Visibility.Visible;
+            hover.Visibility=Visibility.Collapsed;
+        }
+        if(!editable)return;
+        if(dragging==IslandPart&&resizeSide!=0)
+            s.Width=Math.Round(Math.Clamp(dragOrigin+delta.X*2*resizeSide,Settings.ClosedWidthMin,Settings.ClosedWidthMax));
+        else if(dragging==IslandPart)
+        {
+            var rect=IslandRect(s);
+            if(s.DockEdge is "Left" or "Right")
+                s.DockVertical=Math.Round(Math.Clamp((point.Y-rect.Height/2)/Math.Max(1,screenHeight-rect.Height)*100,0,100));
+            else
+                s.Horizontal=Math.Round(Math.Clamp((point.X-rect.Width/2)/Math.Max(1,screenWidth-rect.Width)*100,0,100));
+        }
+        else
+        {
+            double left=point.X,right=screenWidth-point.X,top=point.Y,bottom=screenHeight-point.Y;
+            double nearest=Math.Min(Math.Min(left,right),Math.Min(top,bottom));
+            string edge=nearest==bottom?"Bottom":nearest==left?"Left":nearest==right?"Right":"Top";
+            PaintEdgeTargets(edge);
+            if(s.MayDockEdge==edge)return;
+            s.MayDockEdge=edge;
+        }
+        Paint(s);
+        Edited?.Invoke();
+        e.Handled=true;
+    }
+
+    private void PaintEdgeTargets(string active)
+    {
+        const double band=96,margin=10;
+        foreach(var target in edgeTargets)
+        {
+            string edge=(string)target.Tag;
+            bool horizontal=edge is "Top" or "Bottom";
+            target.Width=horizontal?screenWidth*.5:band;
+            target.Height=horizontal?band:screenHeight*.5;
+            Canvas.SetLeft(target,edge=="Left"?margin:edge=="Right"?screenWidth-band-margin:screenWidth*.25);
+            Canvas.SetTop(target,edge=="Top"?margin:edge=="Bottom"?screenHeight-band-margin:screenHeight*.25);
+            target.Opacity=edge==active?1:.35;
+        }
+    }
+
+    private void End(UIElement source,MouseButtonEventArgs e)
+    {
+        if(dragging==null)return;
+        string part=dragging;
+        bool click=!moved;
+        source.ReleaseMouseCapture();
+        Finish();
+        if(click){selected=part;PlaceFrames();Picked?.Invoke(part);}
+        e.Handled=true;
+    }
+
+    private void Finish()
+    {
+        bool edited=editable&&moved;
+        dragging=null;moved=false;
+        if(edited)Settled?.Invoke();
+        foreach(var target in edgeTargets)target.Visibility=Visibility.Collapsed;
+        PlaceFrames();
+    }
+}

@@ -9701,5 +9701,16 @@
   "It does not start while a video or game keeps the screen on, or while a full-screen app is open.": "Не включается, пока видео или игра не дают экрану погаснуть или открыто полноэкранное приложение.",
   "Win+L always opens the regular Windows lock screen right away. Wallpaper Engine and web wallpapers show their cover image; videos and scenes playing in MayBi stay animated.": "Win+L всегда сразу открывает обычный экран блокировки Windows. Для обоев Wallpaper Engine и веб-обоев показывается обложка; видео и сцены, которые играют в MayBi, остаются живыми.",
   "Send wallpaper to the lock screen mod": "Передавать обои моду экрана блокировки",
-  "For the MayBi Lock Screen Live Wallpaper mod (native/LockScreenMod in the MayBi repository), installed in Windhawk with LogonUI.exe added to its process list. Scenes play live on the real Windows lock screen; videos are played from their file. If the mod is missing nothing changes.": "Для мода MayBi Lock Screen Live Wallpaper (папка native/LockScreenMod в репозитории), установленного в Windhawk с LogonUI.exe в списке процессов. Сцены идут вживую на настоящем экране блокировки, видео играется из файла. Если мода нет, ничего не меняется."
+  "For the MayBi Lock Screen Live Wallpaper mod (native/LockScreenMod in the MayBi repository), installed in Windhawk with LogonUI.exe added to its process list. Scenes play live on the real Windows lock screen; videos are played from their file. If the mod is missing nothing changes.": "Для мода MayBi Lock Screen Live Wallpaper (папка native/LockScreenMod в репозитории), установленного в Windhawk с LogonUI.exe в списке процессов. Сцены идут вживую на настоящем экране блокировки, видео играется из файла. Если мода нет, ничего не меняется.",
+  "Desktop preview": "Превью рабочего стола",
+  "Open full-screen preview": "Открыть превью на весь экран",
+  "Before / after": "До / после",
+  "Dark wallpaper": "Тёмные обои",
+  "Draft": "Черновик",
+  "Island width": "Ширина островка",
+  "Screen edge": "Край экрана",
+  "Move the panel": "Переместить панель",
+  "Resize the panel": "Изменить размер панели",
+  "Drag the island to move it. Pull its side handles to change the width.": "Перетащи островок, чтобы сдвинуть. Потяни за боковые ручки, чтобы изменить ширину.",
+  "Drag the dock to any screen edge.": "Перетащи док к любому краю экрана."
 }

@@ -456,6 +456,9 @@ internal static partial class PanelSettingPreviewScene
         return new Viewbox{Child=canvas,Stretch=Stretch.Uniform,IsHitTestVisible=false};
     }
 
+    // Draws the draft's dock straight onto a desktop-sized canvas (the full-screen studio).
+    internal static void DrawDockOn(Canvas canvas,Settings draft)=>DrawDock(canvas,"MayDockEdge",draft,draft,drawDesktop:false);
+
     private static string DrawDock(Canvas canvas,string key,Settings shared,IMayDockSurfaceSettings s,bool drawDesktop=true,
         bool fixedPreviewScale=false)
     {
