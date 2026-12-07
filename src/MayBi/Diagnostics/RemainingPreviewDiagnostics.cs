@@ -63,6 +63,13 @@ internal static class RemainingPreviewDiagnostics
                     bool effect=body.Child is FrameworkElement&&body.Child is not SettingEffectPreview.Sample {HasVisualEffect:false};
                     check(category.Id+" / "+UI.Identity(selector)+" renders its selected effect",effect);
                     inventory.Add(new{Category=category.Id,Selector=UI.Identity(selector),Scene=body.Child?.GetType().Name,Effect=effect});
+                    // One picture per setting, so weak or generic previews can be reviewed side by side.
+                    if(Environment.GetCommandLineArgs().Contains("--preview-gallery")&&body.ActualWidth>0)
+                    {
+                        string file=string.Concat((category.Id+"__"+UI.Identity(selector)).Select(c=>char.IsLetterOrDigit(c)||c is '_' or '-'?c:'_'));
+                        Directory.CreateDirectory(Path.Combine(directory,"previews"));
+                        StartVisualDiagnostics.Save(body,Path.Combine(directory,"previews",file+".png"));
+                    }
                 }
                 // Select an ordinary persisted editor, without invoking an action.
                 var edit=Diagnostics.Descendants(window).OfType<CheckBox>().FirstOrDefault(t=>t.IsVisible&&t.IsEnabled&&
