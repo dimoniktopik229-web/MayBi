@@ -155,7 +155,7 @@ internal sealed partial class MayFinderPanels : IDisposable
         overview.Children.Add(MayFinderDisclosure.Create(Localization.Text("Windows theme and night light"),preferences));Run(()=>Task.Run(display.ThemeStatus),value=>theme.Text=value,status);
 
         var current=Text("",11,true);var modes=MayFinderDevicePicker.Create("Display mode");var orientation=MayFinderDevicePicker.Create("Display orientation");
-        orientation.ItemsSource=new[]{Localization.Text("Landscape"),Localization.Text("Portrait · 90°"),Localization.Text("Landscape · 180°"),Localization.Text("Portrait · 270°")};
+        orientation.ItemsSource=new[]{Localization.Text("Landscape orientation"),Localization.Text("Portrait · 90°"),Localization.Text("Landscape · 180°"),Localization.Text("Portrait · 270°")};
         MayFinderDisplayMonitor[] screens=[];int selectionRequest=0,brightnessRequest=0;
         Button? confirm=null,revert=null,preview=null,move=null;
         void Pending()
