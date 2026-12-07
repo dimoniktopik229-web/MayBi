@@ -102,7 +102,11 @@ internal static class TrayContextProtocol
         if(version==0)return new[]{(legacyUid,new IntPtr(0x204)),(legacyUid,new IntPtr(0x205))};
         if(version==3)return new[]{(legacyUid,new IntPtr(0x204)),(legacyUid,new IntPtr(0x205)),(legacyUid,new IntPtr(0x7b))};
         if(version!=4 || uid>ushort.MaxValue)return Array.Empty<(IntPtr,IntPtr)>();
-        return new[]{(new IntPtr(unchecked((ushort)x|((ushort)y<<16))),new IntPtr(unchecked((int)((uid<<16)|0x7b))))};
+        // Like Explorer, version 4 still delivers the mouse messages before
+        // WM_CONTEXTMENU: some apps (Phone Link) open their menu on RBUTTONUP.
+        var anchor=new IntPtr(unchecked((ushort)x|((ushort)y<<16)));
+        IntPtr Packed(uint message)=>new IntPtr(unchecked((int)((uid<<16)|message)));
+        return new[]{(anchor,Packed(0x204)),(anchor,Packed(0x205)),(anchor,Packed(0x7b))};
     }
 }
 

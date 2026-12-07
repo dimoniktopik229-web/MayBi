@@ -46,10 +46,10 @@ internal static class TrayCaptureTests
             var evidence=json.RootElement;
             test("Tray context diagnostics serialize the actual legacy owner tuple without pointer conversion or UID truncation",evidence.GetProperty("OwnerHwnd").GetInt64()==0x123456&&evidence.GetProperty("Uid").GetUInt32()==uint.MaxValue&&evidence.GetProperty("Callback").GetUInt32()==0x8001&&evidence.GetProperty("Version").GetUInt32()==0&&evidence.GetProperty("OwnerThread").GetUInt32()==71&&evidence.GetProperty("OwnerClass").GetString()=="Synthetic_NotifyIconHostWindow");
         }
-        string dispatchStage=TrayContextForeground.Dispatch(dispatchTarget,-10,20,pid=>{grantedBeforePost=pid==42;return grantedBeforePost;},(hwnd,callback,w,l)=>{posted++;return grantedBeforePost&&hwnd==dispatchTarget.Owner&&callback==dispatchTarget.Callback&&w==TrayContextProtocol.Messages(4,31,-10,20)[0].W&&l==TrayContextProtocol.Messages(4,31,-10,20)[0].L;});
-        test("Tray dispatch grants only the exact captured owner before queuing its genuine native callback",dispatchStage=="CallbackQueued"&&posted==1);
+        string dispatchStage=TrayContextForeground.Dispatch(dispatchTarget,-10,20,pid=>{grantedBeforePost=pid==42;return grantedBeforePost;},(hwnd,callback,w,l)=>{var expected=TrayContextProtocol.Messages(4,31,-10,20)[posted];posted++;return grantedBeforePost&&hwnd==dispatchTarget.Owner&&callback==dispatchTarget.Callback&&w==expected.W&&l==expected.L;});
+        test("Tray dispatch grants only the exact captured owner before queuing its genuine native callback",dispatchStage=="CallbackQueued"&&posted==3);
         posted=0;
-        test("Tray dispatch still posts the callback when foreground authority is denied",TrayContextForeground.Dispatch(dispatchTarget,0,0,_=>false,(_,_,_,_)=>{posted++;return true;})==TrayContextForeground.QueuedWithoutForeground&&posted==1);
+        test("Tray dispatch still posts the callback when foreground authority is denied",TrayContextForeground.Dispatch(dispatchTarget,0,0,_=>false,(_,_,_,_)=>{posted++;return true;})==TrayContextForeground.QueuedWithoutForeground&&posted==3);
         posted=0;
         test("Tray dispatch invalid protocol cannot grant foreground authority or post guessed messages",TrayContextForeground.Dispatch(dispatchTarget with{Version=8},0,0,Grant,(_,_,_,_)=>{posted++;return true;})=="InvalidDispatchTarget"&&grants==1&&posted==0);
         test("Tray dispatch reports a failed callback separately from queued success",TrayContextForeground.Dispatch(dispatchTarget,0,0,_=>true,(_,_,_,_)=>false)=="CallbackPostFailed");
@@ -144,7 +144,8 @@ internal static class TrayCaptureTests
         test("Tray warm handoff cannot overwrite protocol already captured in the current host",hintCache.TryGet(identity,out var preserved)&&preserved.Callback==0x8009&&preserved.Version==3);
         var v3=TrayContextProtocol.Messages(3,0xfedcba98,-10,20);var v4=TrayContextProtocol.Messages(4,31,-10,20);
         test("Tray context v3 sends additional unpacked WM_CONTEXTMENU and preserves full32-bit UID",v3.Length==3&&v3[2].W.ToInt64()==0xfedcba98&&v3[2].L.ToInt64()==0x7b);
-        test("Tray context v4 packs signed screen coordinates and16-bit icon identity",v4.Length==1&&(short)(v4[0].W.ToInt64()&0xffff)==-10&&(short)((v4[0].W.ToInt64()>>16)&0xffff)==20&&((v4[0].L.ToInt64()>>16)&0xffff)==31&&(v4[0].L.ToInt64()&0xffff)==0x7b);
+        test("Tray context v4 packs signed screen coordinates and16-bit icon identity",v4.Length==3&&v4.All(m=>(short)(m.W.ToInt64()&0xffff)==-10&&(short)((m.W.ToInt64()>>16)&0xffff)==20&&((m.L.ToInt64()>>16)&0xffff)==31)&&(v4[2].L.ToInt64()&0xffff)==0x7b);
+        test("Tray context v4 delivers RBUTTONDOWN and RBUTTONUP before WM_CONTEXTMENU like Explorer",(v4[0].L.ToInt64()&0xffff)==0x204&&(v4[1].L.ToInt64()&0xffff)==0x205);
         string directory=Path.Combine(Path.GetTempPath(),"MayBi.TrayCaptureTests."+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(directory);string path=Path.Combine(directory,"fixture.bin");
         try
         {
