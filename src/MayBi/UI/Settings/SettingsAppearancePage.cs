@@ -16,8 +16,8 @@ public sealed partial class SettingsWindow
 {
     private static readonly string[] AppearanceNavStyles = ["Dots","Bars","Icons","IconsLabels"];
     private static readonly string[] AppearanceNavLabels = ["Dots","Dashes","Icons only","Icons + labels"];
-    private static readonly string[] GlassPalettes = ["Neutral","Original","Warm","Custom"];
-    private static readonly string[] GlassPaletteLabels = ["Neutral glass","Original cool glass","Warm glass","Custom glass tint"];
+    private static readonly string[] GlassPalettes = ["Neutral","Original","Warm","Custom","Wallpaper"];
+    private static readonly string[] GlassPaletteLabels = ["Neutral glass","Original cool glass","Warm glass","Custom glass tint","Glass tinted by wallpaper"];
     private static readonly string[] TimerLookIds = ["Auto","Liquid","Spring","Quiet"];
     private static readonly string[] TimerLookLabels = ["Auto","Liquid glass","Soft spring","Quiet appearance"];
     private static readonly Dictionary<string,BitmapImage> AppearanceArt = new(StringComparer.Ordinal);
@@ -33,7 +33,8 @@ public sealed partial class SettingsWindow
             new("glassOpacity","Glass opacity","Adjust the glass surface independently of text and icons.","layers"),
             new("palette","Glass color palette","Choose a tint for MayBi glass surfaces.","palette"),
             new("tint","Custom glass tint","Picking a color switches to the custom palette.","droplet"),
-            new("tintStrength","Glass tint intensity","How strongly the custom color tints the glass.","sliders")
+            new("tintStrength","Glass tint intensity","How strongly the custom color tints the glass.","sliders"),
+            new("uiAccent","Interface accent","Color of selections, switches and highlights in Settings and menus.","sparkles")
         ]),
         new("Shape","Island shape","An edge notch or a floating capsule.","shape",
         [
@@ -175,6 +176,7 @@ public sealed partial class SettingsWindow
             AppearanceOptions.Refresh(palette);
         });
         Range("tintStrength",s.GlassTintStrength*100,0,100,"%",value=>s.GlassTintStrength=value/100);
+        ColorChoice("uiAccent","Interface accent",s.UiAccent,[SettingsTheme.DefaultAccent,"#D9CCFF","#9FD3FF","#FFFFFF","#4F6BFF","#FFB38A"],value=>s.UiAccent=value);
         Choice("shape",s.Preset,["Mac","iPhone"],["Notch","Pill"],value=>
         {
             s.Preset=value;

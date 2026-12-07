@@ -297,7 +297,7 @@ public sealed partial class SettingsWindow
         if(changed)paintedTimerChoice="";
         FrameworkElement example=id switch
         {
-            "style" or "glassOpacity" or "palette" or "tint" or "tintStrength"=>AppearanceDesktop(Draft,false),
+            "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent"=>AppearanceDesktop(Draft,false),
             "contrast" or "manualOpacity"=>AppearanceContrast(),
             "controlFill" or "controlBorder" or "selection"=>ControlExample("Control colors"),
             "boldMedia" or "boldHeadings"=>ControlExample("Typography"),
@@ -330,7 +330,7 @@ public sealed partial class SettingsWindow
         {
             MayFinderStyle=pack.Style,GlassPalette=pack.Palette,GlassTintColor=pack.Tint,GlassTintStrength=pack.TintStrength,
             GlassOpacity=pack.GlassOpacity,GlassStrength=pack.GlassStrength,Radius=pack.CornerRadius,
-            Accent=pack.Accent,Background=pack.IslandColor,CollapsedSameColor=pack.SameColor,CollapsedBackground=pack.CollapsedColor,
+            Accent=pack.Accent,UiAccent=pack.UiAccent,Background=pack.IslandColor,CollapsedSameColor=pack.SameColor,CollapsedBackground=pack.CollapsedColor,
             CollapsedOpacity=pack.CollapsedOpacity,BoldMediaTitle=pack.BoldMediaTitle,BoldHeadings=pack.BoldHeadings,
             MayDockLibraryIconShape=pack.IconShape,MayDockLibraryShadow=pack.IconShadow,MayDockLibraryLabelSize=pack.LibraryLabelSize,
             Preset=Draft.Preset,SettingsMaterial=Draft.SettingsMaterial

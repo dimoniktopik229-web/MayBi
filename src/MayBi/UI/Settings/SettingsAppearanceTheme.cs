@@ -13,8 +13,8 @@ public sealed partial class SettingsWindow
         WireSettingPreview(choice,"Theme");
         var material=new StackPanel();
         AddSlider(material,"Glass opacity",s.GlassOpacity*100,20,100,v=>s.GlassOpacity=v/100,"%",1);
-        var palettes=new[]{"Neutral","Original","Warm","Custom"};
-        var palette=new ComboBox{ItemsSource=new[]{"Neutral glass","Original cool glass","Warm glass","Custom glass tint"}.Select(Localization.Text).ToArray(),SelectedIndex=Math.Max(0,Array.IndexOf(palettes,s.GlassPalette))};
+        var palettes=new[]{"Neutral","Original","Warm","Custom","Wallpaper"};
+        var palette=new ComboBox{ItemsSource=new[]{"Neutral glass","Original cool glass","Warm glass","Custom glass tint","Glass tinted by wallpaper"}.Select(Localization.Text).ToArray(),SelectedIndex=Math.Max(0,Array.IndexOf(palettes,s.GlassPalette))};
         UI.LocalizedName(palette,"Glass color palette");
         material.Children.Add(UI.Caption("Glass color palette",12));material.Children.Add(palette);
         palette.SelectionChanged+=(_,_)=>{if(palette.SelectedIndex<0)return;s.GlassPalette=palettes[palette.SelectedIndex];Save();};

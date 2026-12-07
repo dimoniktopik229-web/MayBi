@@ -19,10 +19,34 @@ internal static class SettingsTheme
     internal static Brush LineSoft=>MayFinderAppearance.Line;
     internal static Brush Bone=>MayFinderAppearance.Ink;
     internal static Brush Quiet=>MayFinderAppearance.Muted;
-    internal static readonly Brush Lime=Frozen("#C7FF91");
-    internal static readonly Brush LimeInk=Frozen("#0B1306");
-    internal static readonly Brush LimeWash=Frozen("#1C2716");
-    internal static readonly Brush LimeGlow=Frozen("#33C7FF91");
+    // The signal color is the person's interface accent (lime by default). The
+    // names stay "Lime" so existing call sites keep working.
+    internal const string DefaultAccent="#C7FF91";
+    internal static Brush Lime=>AccentSet().Fill;
+    internal static Brush LimeInk=>AccentSet().Ink;
+    internal static Brush LimeWash=>AccentSet().Wash;
+    internal static Brush LimeGlow=>AccentSet().Glow;
+    private sealed record AccentBrushes(string Key,Brush Fill,Brush Ink,Brush Wash,Brush Glow);
+    private static AccentBrushes? accent;
+    internal static Color AccentColor(string? hex)
+    {
+        try{if(!string.IsNullOrWhiteSpace(hex)&&ColorConverter.ConvertFromString(hex) is Color color)return Color.FromRgb(color.R,color.G,color.B);}
+        catch(Exception ex) when(ex is FormatException or NotSupportedException){}
+        return Color.FromRgb(0xC7,0xFF,0x91);
+    }
+    private static AccentBrushes AccentSet()
+    {
+        string key=App.Current?.Settings?.UiAccent??DefaultAccent;
+        if(accent is {} cached&&cached.Key==key)return cached;
+        var c=AccentColor(key);
+        double luminance=(.2126*c.R+.7152*c.G+.0722*c.B)/255;
+        var baseColor=Color.FromRgb(0x12,0x16,0x1B);
+        byte Mix(byte a,byte b)=>(byte)Math.Round(b+(a-b)*.14);
+        var wash=Color.FromRgb(Mix(c.R,baseColor.R),Mix(c.G,baseColor.G),Mix(c.B,baseColor.B));
+        Brush Solid(Color color){var brush=new SolidColorBrush(color);brush.Freeze();return brush;}
+        accent=new(key,Solid(c),luminance>.55?Solid(Color.FromRgb(0x0B,0x13,0x06)):Solid(Colors.White),Solid(wash),Solid(Color.FromArgb(0x33,c.R,c.G,c.B)));
+        return accent;
+    }
     internal static readonly FontFamily Display=new(new Uri("pack://application:,,,/"),"./Assets/Fonts/#Manrope, Segoe UI Variable Display, Segoe UI");
     internal static readonly FontFamily Body=new("Segoe UI Variable Text, Segoe UI");
     internal static readonly FontFamily Mono=new("Cascadia Mono, Consolas");

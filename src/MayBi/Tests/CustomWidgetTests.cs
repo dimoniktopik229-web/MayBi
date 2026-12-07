@@ -119,7 +119,7 @@ internal static class CustomWidgetTests
         test("Appearance packs apply only visual choices and preserve existing dock, widget and library positions",()=>
         {
             var s=new Settings{MayDockOffsetX=120,MayDockOffsetY=-20,MayDockLibraryAllFieldWidth=65,Horizontal=32,GlassOpacity=.77,MayFinderStyle="Dark",CustomIslandWidgets=[new(){Width=280,Position=new(){X=.25,Y=.4}}]};
-            var prior=AppearancePackPolicy.Capture(s,"Personal");s.AppearancePacks.Add(prior);AppearancePackPolicy.Apply(s,AppearancePackPolicy.BuiltIn[0].Pack);
+            var prior=AppearancePackPolicy.Capture(s,"Personal");s.AppearancePacks.Add(prior);AppearancePackPolicy.Apply(s,AppearancePackPolicy.BuiltIn.First(entry=>entry.Caption=="Clear neutral glass").Pack);
             Assert(s.MayFinderStyle=="Glass"&&s.GlassOpacity==.35&&s.MayDockOffsetX==120&&s.MayDockOffsetY==-20&&s.MayDockLibraryAllFieldWidth==65&&s.Horizontal==32&&s.CustomIslandWidgets.Single().Position.X==.25);
             Assert(AppearancePackPolicy.Restore(s)&&s.GlassOpacity==.77&&s.MayFinderStyle=="Dark");
             var restored=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(s))!;restored.Normalize();Assert(restored.AppearancePacks.Single().Name=="Personal"&&restored.GlassOpacity==.77);
