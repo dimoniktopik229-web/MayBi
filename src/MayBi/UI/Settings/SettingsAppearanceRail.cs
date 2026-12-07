@@ -168,6 +168,18 @@ public sealed partial class SettingsWindow
         while(pending.Count>0)
         {
             var node=pending.Pop();
+            if(node is GeneralPreviewSurface {Child:StackPanel lines} illustrated&&!ReferenceEquals(illustrated,appearanceRail)
+                &&AutomationProperties.GetAutomationId(illustrated).StartsWith("illustrated-scene:",StringComparison.Ordinal))
+            {
+                // An illustrated page scene: the card's caption names it, so its own glass panel, heading and
+                // footnote go; the footnote stays readable as the scene's tooltip.
+                illustrated.Background=null;illustrated.BorderThickness=new(0);illustrated.Padding=new(12,0,12,12);
+                if(lines.Children.Count>0&&lines.Children[0] is DockPanel heading)heading.Visibility=Visibility.Collapsed;
+                if(lines.Children.Count>2&&lines.Children[^1] is TextBlock {Text.Length:>0} note)
+                {
+                    note.Visibility=Visibility.Collapsed;illustrated.ToolTip=note.Text;
+                }
+            }
             if(node is Border box&&box is not StagedScene&&Shown(box) is {Width:>0} shown&&shown.Width<cardWidth-12)
             {
                 bool wallpaper=box.Background is ImageBrush {ImageSource:var art}&&ReferenceEquals(art,PreviewArtwork.Coast);

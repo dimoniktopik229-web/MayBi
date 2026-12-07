@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -37,6 +38,19 @@ internal static partial class PanelSettingPreviewScene
         var size=StartPreviewFaceSize(s);
         var at=CornerStartLayout.Position(new Rect(0,0,canvas.Width,canvas.Height),1,StartPreviewWidth(s,size,false),size.Height,s.StartMenuCorner);
         CardPart(canvas,StartDrop(s,size,0,0,false),at,"StartMenu");
+    }
+
+    // Start as it looks when opened from its corner: the pet sits in the menu's lane.
+    internal static void DrawStartOpenOn(Canvas canvas,Settings s)
+    {
+        if(!s.StartMenuEnabled)return;
+        var size=CornerStartVisual.MaximumViewport;
+        double width=StartPreviewWidth(s,size,true);
+        double zoom=Math.Min(1,Math.Min(canvas.Height*.78/size.Height,canvas.Width*.55/width));
+        var at=CornerStartLayout.Position(new Rect(0,0,canvas.Width,canvas.Height),zoom,width,size.Height,s.StartMenuCorner);
+        var drop=StartDrop(s,size,1,0,false);
+        AutomationProperties.SetAutomationId(drop,CardPartPrefix+"StartPet");
+        PlaceFinderVisual(canvas,drop,at,zoom);
     }
 
     internal static void DrawFinderOn(Canvas canvas,Settings s,Rect island)
