@@ -49,6 +49,7 @@ public sealed partial class SettingsWindow
     {
         if(showAllSwitch!=null && showAllSwitch.IsChecked!=Draft.SettingsShowAll)
             showAllSwitch.IsChecked=Draft.SettingsShowAll;
+        RefreshModeMenu();
     }
     // Collapsible group title in the wide-tracked uppercase style; the page you are on never hides.
     private FrameworkElement NavigationGroupHeading(string group,string label)
