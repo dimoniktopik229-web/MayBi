@@ -1,0 +1,276 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Microsoft.Win32;
+
+namespace MayBi;
+
+// Windows does not let other apps draw on its real lock screen (LockApp runs on
+// a protected desktop). This is the safe alternative: a full-screen MayBi
+// "lock" presentation that shows the live wallpaper with a clock. Any key, click
+// or real mouse movement then locks Windows itself, whose lock screen already
+// shows a still frame of the same wallpaper. Password entry stays in Windows.
+internal static class LiveLockPolicy
+{
+    internal const int MaximumIdleMinutes=240;
+    internal static int NormalizeIdleMinutes(int minutes)=>Math.Clamp(minutes,0,MaximumIdleMinutes);
+    // Idle start never fires while a video or game keeps the display awake, while
+    // a full-screen app is in front, or while Windows is already locked.
+    internal static bool ShouldStart(bool enabled,int idleMinutes,TimeSpan idle,bool active,bool sessionLocked,bool displayRequired,bool fullscreenForeground)=>
+        enabled&&idleMinutes>0&&!active&&!sessionLocked&&!displayRequired&&!fullscreenForeground&&idle>=TimeSpan.FromMinutes(idleMinutes);
+    // Small pointer jitter (a desk bump, a high-DPI mouse) must not end the screen.
+    internal static bool PointerMovedEnough(Point start,Point now)=>Math.Abs(now.X-start.X)+Math.Abs(now.Y-start.Y)>=24;
+}
+
+internal sealed record LiveLockSurface(WallpaperMonitor Monitor,ImageSource? Live,string Placement,WallpaperEntry? Entry,double PositionSeconds);
+
+internal sealed class LiveLockScreen:IDisposable
+{
+    private readonly Settings settings;
+    private readonly WallpaperController wallpapers;
+    private readonly Action<Exception> log;
+    private readonly DispatcherTimer idleTimer=new(){Interval=TimeSpan.FromSeconds(5)};
+    private readonly DispatcherTimer clockTimer=new(){Interval=TimeSpan.FromSeconds(1)};
+    private readonly List<Window> windows=new();
+    private readonly List<(TextBlock Time,TextBlock Date)> clocks=new();
+    private CancellationTokenSource? frameSync;
+    private DispatcherTimer? lockFallback;
+    private DateTime shownAt;
+    private Point? pointerStart;
+    private bool disposed,sessionLocked,leaving,systemEvents;
+    internal bool Active=>windows.Count>0;
+    internal event Action? Changed;
+
+    internal LiveLockScreen(Settings settings,WallpaperController wallpapers,Action<Exception> log)
+    {
+        this.settings=settings;this.wallpapers=wallpapers;this.log=log;
+        idleTimer.Tick+=(_,_)=>IdleTick();clockTimer.Tick+=(_,_)=>ClockTick();
+        SettingsChanged();
+    }
+
+    internal void SettingsChanged()
+    {
+        if(disposed)return;
+        bool idle=settings.WallpaperLiveLockEnabled&&settings.WallpaperLiveLockIdleMinutes>0;
+        if(idle&&!idleTimer.IsEnabled)idleTimer.Start();else if(!idle)idleTimer.Stop();
+        bool events=settings.WallpaperLiveLockEnabled||Active;
+        if(events&&!systemEvents){SystemEvents.SessionSwitch+=SessionChanged;SystemEvents.DisplaySettingsChanged+=DisplaysChanged;systemEvents=true;}
+        else if(!events&&systemEvents){SystemEvents.SessionSwitch-=SessionChanged;SystemEvents.DisplaySettingsChanged-=DisplaysChanged;systemEvents=false;}
+    }
+
+    private void IdleTick()
+    {
+        try
+        {
+            if(!LiveLockPolicy.ShouldStart(settings.WallpaperLiveLockEnabled,settings.WallpaperLiveLockIdleMinutes,Native.IdleTime(),Active||leaving,sessionLocked,Native.DisplayRequired(),Native.FullscreenForeground()))return;
+            Show();
+        }
+        catch(Exception ex){log(ex);}
+    }
+
+    // Shows the live presentation now. Safe to call from the tray or Settings.
+    internal void Show()
+    {
+        if(disposed||Active||leaving)return;
+        IReadOnlyList<LiveLockSurface> surfaces;
+        try{surfaces=wallpapers.LiveLockSurfaces();}catch(Exception ex){log(ex);return;}
+        if(surfaces.Count==0)return;
+        wallpapers.PresentationHold=true;
+        shownAt=DateTime.UtcNow;pointerStart=null;
+        foreach(var surface in surfaces)
+        {
+            try{windows.Add(CreateWindow(surface));}
+            catch(Exception ex){log(ex);}
+        }
+        if(windows.Count==0){wallpapers.PresentationHold=false;return;}
+        windows[0].Activate();windows[0].Focus();Keyboard.Focus(windows[0]);
+        ClockTick();clockTimer.Start();SettingsChanged();
+        if(settings.WallpaperLiveLockSyncFrame)SyncLockScreenFrame(surfaces.FirstOrDefault(s=>s.Monitor.Primary)??surfaces[0]);
+        Changed?.Invoke();
+    }
+
+    private Window CreateWindow(LiveLockSurface surface)
+    {
+        var root=new Grid{Background=Brushes.Black,Opacity=0,ClipToBounds=true};
+        var source=surface.Live??StillImage(surface.Entry);
+        if(source!=null)root.Children.Add(new Image{Source=source,Stretch=surface.Placement switch{"Fit"=>Stretch.Uniform,"Stretch"=>Stretch.Fill,"Center"=>Stretch.None,_=>Stretch.UniformToFill},IsHitTestVisible=false});
+        // A soft top shade keeps white text readable on bright wallpapers.
+        root.Children.Add(new Border{IsHitTestVisible=false,Background=new LinearGradientBrush(Color.FromArgb(110,0,0,0),Color.FromArgb(0,0,0,0),90)});
+        var shadow=new DropShadowEffect{BlurRadius=18,ShadowDepth=0,Opacity=.45,Color=Colors.Black};
+        var time=new TextBlock{FontSize=128,FontWeight=FontWeights.SemiBold,Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center,Effect=shadow};
+        time.FontFamily=new FontFamily("Segoe UI Variable Display, Segoe UI");
+        var date=new TextBlock{FontSize=24,FontWeight=FontWeights.Medium,Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,0),Effect=shadow};
+        date.FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI");
+        var clock=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,surface.Monitor.Primary?96:120,0,0),IsHitTestVisible=false};
+        clock.Children.Add(date);clock.Children.Add(time);
+        var hint=new TextBlock{Text=Localization.Text("Press any key or click to unlock"),FontSize=14,Foreground=new SolidColorBrush(Color.FromArgb(200,255,255,255)),
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new(0,0,0,56),Effect=shadow,IsHitTestVisible=false};
+        root.Children.Add(clock);if(surface.Monitor.Primary)root.Children.Add(hint);
+        clocks.Add((time,date));
+
+        var window=new Window
+        {
+            Title=Localization.Text("MayBi live lock screen"),WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,Topmost=true,
+            ShowActivated=true,Background=Brushes.Black,Content=root,Cursor=Cursors.None,WindowStartupLocation=WindowStartupLocation.Manual,
+            Left=0,Top=0,Width=400,Height=300
+        };
+        var bounds=surface.Monitor.Bounds;
+        window.SourceInitialized+=(_,_)=>Native.Cover(new WindowInteropHelper(window).Handle,bounds);
+        window.PreviewKeyDown+=(_,e)=>{e.Handled=true;Leave();};
+        window.PreviewMouseDown+=(_,e)=>{e.Handled=true;Leave();};
+        window.PreviewTouchDown+=(_,e)=>{e.Handled=true;Leave();};
+        window.PreviewMouseWheel+=(_,e)=>{e.Handled=true;Leave();};
+        window.PreviewMouseMove+=(_,e)=>
+        {
+            // WPF reports a move when the window appears under the pointer; ignore the
+            // first half second and small jitter, then treat a real move as "wake up".
+            var point=window.PointToScreen(e.GetPosition(window));
+            if(DateTime.UtcNow-shownAt<TimeSpan.FromMilliseconds(600)){pointerStart=point;return;}
+            pointerStart??=point;
+            if(LiveLockPolicy.PointerMovedEnough(pointerStart.Value,point))Leave();
+        };
+        window.Closed+=(_,_)=>windows.Remove(window);
+        window.Show();
+        var fade=new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(settings.ReduceMotion?1:450)){EasingFunction=new QuadraticEase()};
+        root.BeginAnimation(UIElement.OpacityProperty,fade);
+        return window;
+    }
+
+    private static ImageSource? StillImage(WallpaperEntry? entry)
+    {
+        // For Wallpaper Engine or web wallpapers MayBi does not own the frames, so
+        // the project's image or cover is shown instead of a black screen.
+        if(WallpaperLockScreen.Source(entry) is not {} source||source.Kind==WallpaperLockScreenSourceKind.VideoFrame)return null;
+        try
+        {
+            var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.CreateOptions=BitmapCreateOptions.IgnoreColorProfile;
+            image.DecodePixelWidth=2560;image.UriSource=new Uri(System.IO.Path.GetFullPath(source.Path));image.EndInit();image.Freeze();return image;
+        }
+        catch(Exception ex) when(ex is System.IO.IOException or NotSupportedException or UriFormatException or UnauthorizedAccessException or InvalidOperationException){return null;}
+    }
+
+    private void ClockTick()
+    {
+        if(!Active){clockTimer.Stop();return;}
+        var now=DateTime.Now;var culture=Localization.DisplayCulture;
+        string time=now.ToString(settings.Clock24Hour?"HH:mm":"h:mm",culture);
+        string date=culture.TextInfo.ToTitleCase(now.ToString("dddd, d MMMM",culture));
+        foreach(var clock in clocks){clock.Time.Text=time;clock.Date.Text=date;}
+        // MayBi's own topmost island can be raised later; keep the lock surface above it.
+        foreach(var window in windows)Native.KeepOnTop(new WindowInteropHelper(window).Handle);
+    }
+
+    private void SyncLockScreenFrame(LiveLockSurface surface)
+    {
+        frameSync?.Cancel();var cancellation=frameSync=new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        BitmapSource? sceneFrame=surface.Live is WriteableBitmap bitmap?bitmap.Clone():null;sceneFrame?.Freeze();
+        var entry=surface.Entry;double position=surface.PositionSeconds;
+        _=Task.Run(async()=>
+        {
+            try
+            {
+                if(sceneFrame!=null)await WallpaperLockScreen.ApplyFrameAsync(sceneFrame,cancellation.Token);
+                else if(entry?.Kind=="Video"&&WallpaperLockScreen.Source(entry) is {Kind:WallpaperLockScreenSourceKind.VideoFrame} video)
+                    await WallpaperLockScreen.ApplyVideoFrameAsync(video.Path,TimeSpan.FromSeconds(Math.Max(0,position)),cancellation.Token);
+                else if(WallpaperLockScreen.Source(entry) is {} still)await WallpaperLockScreen.ApplyAsync(still,cancellation.Token);
+            }
+            catch(OperationCanceledException){}
+            catch(Exception ex){log(ex);}
+        });
+    }
+
+    // Locks Windows first, so the desktop never flashes between the two screens,
+    // then removes the presentation once Windows reports the lock.
+    private void Leave()
+    {
+        if(leaving||!Active)return;
+        // The click or key that opened this screen must not immediately close it.
+        if(DateTime.UtcNow-shownAt<TimeSpan.FromMilliseconds(400))return;
+        leaving=true;
+        bool locked=false;
+        try{locked=Native.LockWorkStation();}catch(Exception ex){log(ex);}
+        if(!locked){Close();return;}
+        lockFallback?.Stop();
+        lockFallback=new DispatcherTimer{Interval=TimeSpan.FromSeconds(3)};
+        lockFallback.Tick+=(_,_)=>Close();lockFallback.Start();
+    }
+
+    internal void Close()
+    {
+        lockFallback?.Stop();lockFallback=null;
+        clockTimer.Stop();
+        foreach(var window in windows.ToArray())try{window.Close();}catch(Exception ex){log(ex);}
+        windows.Clear();clocks.Clear();leaving=false;
+        if(!disposed)wallpapers.PresentationHold=false;
+        SettingsChanged();Changed?.Invoke();
+    }
+
+    private void SessionChanged(object sender,SessionSwitchEventArgs args)=>idleTimer.Dispatcher.BeginInvoke(()=>
+    {
+        if(args.Reason==SessionSwitchReason.SessionLock){sessionLocked=true;if(Active)Close();}
+        else if(args.Reason==SessionSwitchReason.SessionUnlock)sessionLocked=false;
+    });
+    private void DisplaysChanged(object? sender,EventArgs args)=>idleTimer.Dispatcher.BeginInvoke(()=>{if(Active&&!leaving)Close();});
+
+    public void Dispose()
+    {
+        if(disposed)return;
+        idleTimer.Stop();frameSync?.Cancel();
+        Close();disposed=true;
+        if(systemEvents){SystemEvents.SessionSwitch-=SessionChanged;SystemEvents.DisplaySettingsChanged-=DisplaysChanged;systemEvents=false;}
+    }
+
+    private static class Native
+    {
+        [StructLayout(LayoutKind.Sequential)]private struct LASTINPUTINFO{public uint cbSize;public uint dwTime;}
+        [StructLayout(LayoutKind.Sequential)]private struct RECT{public int Left,Top,Right,Bottom;}
+        [DllImport("user32.dll")]private static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
+        [DllImport("user32.dll",SetLastError=true)][return:MarshalAs(UnmanagedType.Bool)]internal static extern bool LockWorkStation();
+        [DllImport("user32.dll")]private static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
+        [DllImport("user32.dll")]private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")]private static extern bool GetWindowRect(IntPtr window,out RECT rect);
+        [DllImport("user32.dll",CharSet=CharSet.Unicode)]private static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int length);
+        [DllImport("user32.dll")]private static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
+        [DllImport("powrprof.dll")]private static extern uint CallNtPowerInformation(int level,IntPtr input,uint inputLength,out uint output,uint outputLength);
+        private static readonly IntPtr Topmost=new(-1);
+        private const uint NoMove=0x2,NoSize=0x1,NoActivate=0x10,ShowWindow=0x40;
+
+        internal static TimeSpan IdleTime()
+        {
+            var info=new LASTINPUTINFO{cbSize=(uint)Marshal.SizeOf<LASTINPUTINFO>()};
+            if(!GetLastInputInfo(ref info))return TimeSpan.Zero;
+            return TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount-info.dwTime));
+        }
+        // SystemExecutionState (16): ES_DISPLAY_REQUIRED is set while a player or
+        // game asks Windows to keep the screen on.
+        internal static bool DisplayRequired()
+        {
+            try{return CallNtPowerInformation(16,IntPtr.Zero,0,out uint state,sizeof(uint))==0&&(state&0x2)!=0;}
+            catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException){return false;}
+        }
+        internal static bool FullscreenForeground()
+        {
+            IntPtr window=GetForegroundWindow();if(window==IntPtr.Zero)return false;
+            GetWindowThreadProcessId(window,out uint pid);if(pid==(uint)Environment.ProcessId)return false;
+            var name=new System.Text.StringBuilder(64);GetClassName(window,name,name.Capacity);
+            if(name.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")return false;
+            if(!GetWindowRect(window,out var rect))return false;
+            var screen=System.Windows.Forms.Screen.FromHandle(window).Bounds;
+            return rect.Left<=screen.Left&&rect.Top<=screen.Top&&rect.Right>=screen.Right&&rect.Bottom>=screen.Bottom;
+        }
+        internal static void Cover(IntPtr window,System.Drawing.Rectangle bounds)=>SetWindowPos(window,Topmost,bounds.Left,bounds.Top,bounds.Width,bounds.Height,ShowWindow);
+        internal static void KeepOnTop(IntPtr window){if(window!=IntPtr.Zero)SetWindowPos(window,Topmost,0,0,0,0,NoMove|NoSize|NoActivate);}
+    }
+}

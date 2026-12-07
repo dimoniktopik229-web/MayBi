@@ -25,7 +25,32 @@ internal sealed class WallpaperController:IDisposable
     private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(1)};
     private readonly Dictionary<string,ActiveVideo> videos=new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<WallpaperMonitor>? monitors;
-    private bool disposed,manualPause,enginePaused,locked,systemEvents;
+    private bool disposed,manualPause,enginePaused,locked,systemEvents,presentationHold;
+    // While MayBi's own live lock screen covers the displays, that full-screen
+    // window must not count as an app covering (and pausing) the wallpaper.
+    internal bool PresentationHold
+    {
+        get=>presentationHold;
+        set{if(presentationHold==value)return;presentationHold=value;Tick();}
+    }
+    // One entry per connected display: the live drawing MayBi already presents
+    // (no second decoder or renderer), or the assigned entry for a still fallback.
+    internal IReadOnlyList<LiveLockSurface> LiveLockSurfaces()
+    {
+        var result=new List<LiveLockSurface>();
+        foreach(var monitor in Monitors())
+        {
+            if(videos.TryGetValue(monitor.Id,out var active)&&active.Surface.Alive)
+            {
+                result.Add(new(monitor,active.Surface.SharedImage,active.Assignment.Placement,active.Entry,active.Surface.Snapshot.PositionSeconds));
+                continue;
+            }
+            var assignment=settings.WallpaperAssignments.FirstOrDefault(a=>a.Monitor==monitor.Id);
+            var entry=assignment==null?null:settings.WallpaperLibrary.FirstOrDefault(e=>e.Id==assignment.EntryId);
+            result.Add(new(monitor,null,assignment?.Placement??"Fill",entry,0));
+        }
+        return result;
+    }
     internal string Status {get;private set;}="Choose a wallpaper and press Apply.";
     internal event Action? Changed;
     internal bool Paused=>manualPause;
@@ -210,7 +235,7 @@ internal sealed class WallpaperController:IDisposable
         {
             bool battery=settings.WallpaperPauseBattery&&desktop.OnBattery;
             bool suspended=manualPause||locked||battery;
-            var covered=videos.Values.ToDictionary(x=>x.Monitor.Id,x=>!suspended?desktop.Coverage(x.Monitor,settings.WallpaperPauseFullscreen,settings.WallpaperPauseMaximized):new WallpaperCoverage(false));
+            var covered=videos.Values.ToDictionary(x=>x.Monitor.Id,x=>!suspended&&!presentationHold?desktop.Coverage(x.Monitor,settings.WallpaperPauseFullscreen,settings.WallpaperPauseMaximized):new WallpaperCoverage(false));
             var shared=covered.Values.FirstOrDefault(x=>x.Covered);
             foreach(var active in videos.Values.ToArray())
             {

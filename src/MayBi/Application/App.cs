@@ -21,6 +21,7 @@ public sealed partial class App : Application
     private OverlayWindow? overlay;
     private CornerStartWindow? startMenu;
     internal WallpaperController? Wallpapers {get;private set;}
+    internal LiveLockScreen? LiveLock {get;private set;}
     internal MayFinderWindow? MayFinder {get;private set;}
     internal MayDockCoordinator? DesktopDock {get;private set;}
     internal WindowsShellController? WindowsShell {get;private set;}
@@ -199,6 +200,7 @@ public sealed partial class App : Application
         menu.Items.Add(Localization.Text("Send test notification"),null,(_,_)=>Dispatcher.Invoke(SendTestNotification));
         menu.Items.Add(Localization.Text("MayBi Start"),null,(_,_)=>Dispatcher.Invoke(OpenStartMenu));
         menu.Items.Add(Localization.Text("MayDock settings"),null,(_,_)=>Dispatcher.Invoke(()=>ShowSettings("MayDock")));
+        menu.Items.Add(Localization.Text("Live lock screen"),null,(_,_)=>Dispatcher.Invoke(()=>LiveLock?.Show()));
         menu.Items.Add(Localization.Text("Restore Windows taskbars"),null,(_,_)=>Dispatcher.Invoke(()=>WindowsShell?.Restore()));
         menu.Items.Add(Localization.Text("Settings"),null,(_,_)=>Dispatcher.Invoke(ShowSettings));
         menu.Items.Add(Localization.Text("Move & resize island"),null,(_,_)=>Dispatcher.Invoke(()=>overlay?.ToggleDockEditing()));
@@ -219,7 +221,8 @@ public sealed partial class App : Application
         Tools=new MayBiTools(this);MayFinder.AttachTools(Tools);
         if(!diagnosticMode)WindowsShell=new WindowsShellController(this);
         if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);}
-        if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;}
+        if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;
+            LiveLock=new LiveLockScreen(Settings,Wallpapers,Store.Log);SettingsChanged+=LiveLock.SettingsChanged;}
         Assistant.Changed+=RefreshAssistantTray;if(diagnosticPath==null)Assistant.StartBackgroundFeatures();
         Notifications.Changed+=()=>overlay.RefreshNotice();
         var releaseRepository=System.Reflection.CustomAttributeExtensions.GetCustomAttributes<System.Reflection.AssemblyMetadataAttribute>(typeof(App).Assembly).FirstOrDefault(a=>a.Key=="MayBiReleaseRepository")?.Value;
@@ -381,6 +384,7 @@ public sealed partial class App : Application
         volumeKeys?.Dispose();volumeKeys=null;
         desktopContextMenu?.Dispose();desktopContextMenu=null;
         WindowsShell?.Dispose();
+        if(LiveLock!=null){SettingsChanged-=LiveLock.SettingsChanged;try{LiveLock.Dispose();}catch(Exception ex){Store.Log(ex);}LiveLock=null;}
         if(Wallpapers!=null)SettingsChanged-=Wallpapers.SettingsChanged;Wallpapers?.Dispose();
         TrayCaptureHost.Stop();
         DesktopDock?.Dispose();Tools?.Dispose();MayFinder?.Dispose();startMenu?.DisposeMenu();

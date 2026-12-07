@@ -18,8 +18,13 @@ public sealed partial class Settings
     public string WallpaperEnginePath {get;set;}="";
     public string WallpaperSceneHostPath {get;set;}="";
     public string WallpaperSceneAssetsPath {get;set;}="";
+    // Live lock screen: MayBi's full-screen wallpaper and clock before Windows locks.
+    public bool WallpaperLiveLockEnabled {get;set;}
+    public int WallpaperLiveLockIdleMinutes {get;set;}=5;
+    public bool WallpaperLiveLockSyncFrame {get;set;}=true;
     public void NormalizeWallpapers()
     {
+        WallpaperLiveLockIdleMinutes=LiveLockPolicy.NormalizeIdleMinutes(WallpaperLiveLockIdleMinutes);
         WallpaperEnginePath??="";WallpaperSceneHostPath??="";WallpaperSceneAssetsPath??="";
         WallpaperLibrary=(WallpaperLibrary??new()).Where(x=>x!=null&&!string.IsNullOrWhiteSpace(x.Path)).DistinctBy(x=>x.Path,StringComparer.OrdinalIgnoreCase).Take(1000).ToList();
         foreach(var entry in WallpaperLibrary)

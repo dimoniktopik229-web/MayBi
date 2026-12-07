@@ -378,6 +378,7 @@ public sealed partial class SettingsWindow
         details.Children.Add(UI.Caption("Lock screen",13));details.Children.Add(lockScreenNote);details.Children.Add(lockScreenAction);details.Children.Add(lockScreenStatus);
         projectProperties.Children.Add(UI.Caption("Pause / resume affects all Wallpaper Engine wallpapers when an Engine project is selected.",11,UI.Muted));
         details.Children.Add(stop);page.Children.Add(WallpaperCard("Selected wallpaper",details));
+        page.Children.Add(WallpaperCard("Live lock screen",LiveLockSettings(preferences)));
         var performance=new StackPanel();performance.Children.Add(Check("Pause during fullscreen apps and games",preferences.WallpaperPauseFullscreen,v=>preferences.WallpaperPauseFullscreen=v));performance.Children.Add(Check("Pause when a window is maximized",preferences.WallpaperPauseMaximized,v=>preferences.WallpaperPauseMaximized=v));performance.Children.Add(Check("Pause on battery power",preferences.WallpaperPauseBattery,v=>preferences.WallpaperPauseBattery=v));performance.Children.Add(Check("Pause only the covered display",preferences.WallpaperPausePerMonitor,v=>preferences.WallpaperPausePerMonitor=v));
         performance.Children.Add(UI.Caption("Pause rules apply automatically to MayBi videos, including when Windows is locked. Playback resumes when the reason clears. Manual pause remains until you press Pause / resume again.",11,UI.Muted));
         var quality=new ComboBox{ItemsSource=new[]{"Source quality"},ItemTemplate=Localization.OptionTemplate,SelectedIndex=0,IsEnabled=false};UI.LocalizedName(quality,"Wallpaper quality");performance.Children.Add(UI.Caption("Quality · source file information",12,UI.Muted));performance.Children.Add(quality);
@@ -480,5 +481,35 @@ public sealed partial class SettingsWindow
         static double Linear(byte value){double v=value/255d;return v<=.04045?v/12.92:Math.Pow((v+.055)/1.055,2.4);}
         var c=solid.Color;double luminance=.2126*Linear(c.R)+.7152*Linear(c.G)+.0722*Linear(c.B);
         return luminance>.179?Brushes.Black:Brushes.White;
+    }
+
+    private StackPanel LiveLockSettings(Settings preferences)
+    {
+        var body=new StackPanel();
+        body.Children.Add(UI.Caption("Windows does not allow apps to animate its own lock screen. MayBi shows your live wallpaper with a clock instead; any key or click then locks Windows, whose lock screen shows a still frame of the same wallpaper.",11,UI.Muted));
+        body.Children.Add(Check("Live lock screen",preferences.WallpaperLiveLockEnabled,v=>preferences.WallpaperLiveLockEnabled=v));
+        body.Children.Add(UI.Caption("Show after inactivity",12,UI.Muted));
+        var idle=new ComboBox{Margin=new(0,4,0,8)};UI.LocalizedName(idle,"Show after inactivity");
+        foreach(int minutes in new[]{0,1,2,3,5,10,15,20,30,45,60})
+        {
+            string text=minutes==0?Localization.Text("Only from the tray or this button"):Localization.Format("{0} min",minutes);
+            idle.Items.Add(new ComboBoxItem{Content=text,Tag=minutes});
+        }
+        int current=preferences.WallpaperLiveLockIdleMinutes;
+        if(!idle.Items.Cast<ComboBoxItem>().Any(i=>(int)i.Tag==current))idle.Items.Add(new ComboBoxItem{Content=Localization.Format("{0} min",current),Tag=current});
+        idle.SelectedItem=idle.Items.Cast<ComboBoxItem>().First(i=>(int)i.Tag==current);
+        idle.SelectionChanged+=(_,_)=>{if(idle.SelectedItem is ComboBoxItem {Tag:int minutes}){preferences.WallpaperLiveLockIdleMinutes=minutes;Save();}};
+        body.Children.Add(idle);
+        body.Children.Add(UI.Caption("It does not start while a video or game keeps the screen on, or while a full-screen app is open.",11,UI.Muted));
+        body.Children.Add(Check("Use the current frame on the Windows lock screen",preferences.WallpaperLiveLockSyncFrame,v=>preferences.WallpaperLiveLockSyncFrame=v));
+        var status=UI.Caption("",11,UI.Muted);Accessibility.Live(status);
+        body.Children.Add(UI.CaptionButton("Show live lock screen now",()=>
+        {
+            if(app.LiveLock==null){Accessibility.Announce(status,Localization.Text("Wallpaper controls are unavailable in this isolated session."));return;}
+            app.LiveLock.Show();
+        }));
+        body.Children.Add(status);
+        body.Children.Add(UI.Caption("Win+L always opens the regular Windows lock screen right away. Wallpaper Engine and web wallpapers show their cover image; videos and scenes playing in MayBi stay animated.",11,UI.Muted));
+        return body;
     }
 }

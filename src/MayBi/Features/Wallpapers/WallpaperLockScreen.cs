@@ -45,15 +45,35 @@ internal static class WallpaperLockScreen
         await WindowsLockScreen.SetImageStreamAsync(random);
     }
 
-    internal static async Task<MemoryStream> VideoFrameAsync(string path,CancellationToken cancellation)
+    // Live lock screen: the frame the person was just looking at becomes the
+    // Windows lock screen picture, so locking does not visibly change the scene.
+    internal static async Task ApplyFrameAsync(BitmapSource frame,CancellationToken cancellation)
+    {
+        using var output=new MemoryStream();
+        var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(frame));encoder.Save(output);output.Position=0;
+        using var random=output.AsRandomAccessStream();
+        cancellation.ThrowIfCancellationRequested();
+        await WindowsLockScreen.SetImageStreamAsync(random);
+    }
+
+    internal static async Task ApplyVideoFrameAsync(string path,TimeSpan position,CancellationToken cancellation)
+    {
+        using var frame=await VideoFrameAsync(path,cancellation,position,2560,1440);
+        using var random=frame.AsRandomAccessStream();
+        cancellation.ThrowIfCancellationRequested();
+        await WindowsLockScreen.SetImageStreamAsync(random);
+    }
+
+    internal static async Task<MemoryStream> VideoFrameAsync(string path,CancellationToken cancellation,TimeSpan? position=null,int width=1920,int height=1080)
     {
         var file=await StorageFile.GetFileFromPathAsync(Path.GetFullPath(path)).AsTask(cancellation).ConfigureAwait(false);
         var clip=await MediaClip.CreateFromFileAsync(file).AsTask(cancellation).ConfigureAwait(false);
         var composition=new MediaComposition();composition.Clips.Add(clip);
         try
         {
-            var offset=TimeSpan.FromTicks(Math.Min(TimeSpan.TicksPerSecond,clip.OriginalDuration.Ticks/2));
-            using var thumbnail=await composition.GetThumbnailAsync(offset,1920,1080,VideoFramePrecision.NearestFrame).AsTask(cancellation).ConfigureAwait(false);
+            long duration=Math.Max(0,clip.OriginalDuration.Ticks-1);
+            var offset=position is {} at?TimeSpan.FromTicks(duration==0?0:at.Ticks%duration):TimeSpan.FromTicks(Math.Min(TimeSpan.TicksPerSecond,clip.OriginalDuration.Ticks/2));
+            using var thumbnail=await composition.GetThumbnailAsync(offset,width,height,VideoFramePrecision.NearestFrame).AsTask(cancellation).ConfigureAwait(false);
             using var stream=thumbnail.AsStreamForRead();
             return EncodeFirstFrame(stream);
         }
