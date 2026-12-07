@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -120,6 +120,7 @@ public sealed partial class SettingsWindow
         };
         Grid.SetRow(appearanceRailScroll,1);
         appearanceRailLayout.Children.Add(appearanceRailScroll);
+        InitializePreviewPicking(appearanceRailLayout);
         appearanceRail=new GeneralPreviewSurface{Child=appearanceRailLayout,CornerRadius=new(18),BorderThickness=new(1),
             BorderBrush=SettingsTheme.Line,Background=SettingsTheme.Card,Visibility=Visibility.Collapsed,
             Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=28,ShadowDepth=6,Direction=270,Opacity=.32,Color=Colors.Black}};
