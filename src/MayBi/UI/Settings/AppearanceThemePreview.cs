@@ -16,7 +16,6 @@ internal sealed class AppearanceThemePreview : Grid
     private static readonly Action sampleAction = () => { };
     private readonly Grid desktop = new();
     private readonly Border stage;
-    private readonly WrapPanel samples;
     private readonly Border wallpaperShade = new() { Background = darkWallpaperShade };
     // The user's own dock and desktop pet, drawn from the draft, sit on the wallpaper.
     private readonly Border dockLayer = new() { IsHitTestVisible = false };
@@ -32,14 +31,10 @@ internal sealed class AppearanceThemePreview : Grid
     private readonly Border cover;
     private readonly TextBlock heading;
     private readonly Grid controls;
-    private readonly Button lightButton;
-    private readonly Button darkButton;
     private readonly Button playButton;
-    private readonly Thickness comparisonPadding;
-    private bool followsWindows;
     private bool compact;
 
-    internal AppearanceThemePreview(Func<string, string, Action, Button> createAction, Action<bool, bool> compare)
+    internal AppearanceThemePreview()
     {
         RowDefinitions.Add(new());
         RowDefinitions.Add(new() { Height = GridLength.Auto });
@@ -122,32 +117,7 @@ internal sealed class AppearanceThemePreview : Grid
         content.Children.Add(controls);
         ArrangeControls(false);
 
-        lightButton = createAction("Light wallpaper example", "Light wallpaper example", () => compare(followsWindows, true));
-        darkButton = createAction("Dark wallpaper example", "Dark wallpaper example", () => compare(followsWindows, false));
-        comparisonPadding=lightButton.Padding;
-        AutomationProperties.SetAutomationId(lightButton, "appearance-theme-light-sample");
-        AutomationProperties.SetAutomationId(darkButton, "appearance-theme-dark-sample");
-        // A small segmented pill floats on the wallpaper instead of a row of
-        // full buttons under the scene.
-        foreach (var button in new[] { lightButton, darkButton })
-        {
-            button.Margin = new(0);
-            button.BorderThickness = new(0);
-            button.MinHeight = 0;
-            button.Padding = new(10, 4, 10, 4);
-            if (button.Content is TextBlock text) text.FontSize = 11;
-        }
-        samples = new WrapPanel { Children = { lightButton, darkButton } };
-        samples.SizeChanged += (_, _) => FitContents();
         SizeChanged += (_, _) => ArrangeSampleDetails();
-        desktop.Children.Add(new Border
-        {
-            Child = samples, CornerRadius = new(13), Padding = new(2), Margin = new(10),
-            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
-            Background = Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#73000000"),
-            BorderBrush = Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#2EFFFFFF"),
-            BorderThickness = new(1)
-        });
 
         // Override the Settings window's own tone so an uncommitted light/dark
         // sample can be read in Settings with the opposite applied theme.
@@ -158,8 +128,7 @@ internal sealed class AppearanceThemePreview : Grid
 
     internal void Refresh(Settings source, bool systemLight, bool darkWallpaper)
     {
-        followsWindows = source.MayFinderStyle == "System";
-        bool comparisonLight = followsWindows ? systemLight : !darkWallpaper;
+        bool comparisonLight = source.MayFinderStyle == "System" ? systemLight : !darkWallpaper;
         var sample = new Settings
         {
             MayFinderStyle = MayFinderAppearance.ResolveStyle(source.MayFinderStyle, systemLight),
@@ -194,10 +163,6 @@ internal sealed class AppearanceThemePreview : Grid
             PreviewSettings = source, Character = source.PetCharacter, PreviewMode = true, ReduceMotion = true
         };
 
-        SetComparison(lightButton, followsWindows ? "Windows light example" : "Light wallpaper example",
-            followsWindows ? "Light mode example" : "Light wallpaper example", comparisonLight);
-        SetComparison(darkButton, followsWindows ? "Windows dark example" : "Dark wallpaper example",
-            followsWindows ? "Dark mode example" : "Dark wallpaper example", !comparisonLight);
         ArrangeSampleDetails();
     }
 
@@ -235,11 +200,6 @@ internal sealed class AppearanceThemePreview : Grid
         cover.Visibility=heading.Visibility=small?Visibility.Collapsed:Visibility.Visible;
         frame.Margin=small?new Thickness(7,material.Notch?0:8,7,8):new Thickness(12,material.Notch?0:12,12,12);
         content.Margin=small?new Thickness(19,10,19,10):new Thickness(23,18,23,16);
-        lightButton.HorizontalContentAlignment=darkButton.HorizontalContentAlignment=HorizontalAlignment.Center;
-        if(lightButton.Content is TextBlock lightCaption)
-            lightCaption.Text=Localization.Text(small?"Light preview":followsWindows?"Light mode example":"Light wallpaper example");
-        if(darkButton.Content is TextBlock darkCaption)
-            darkCaption.Text=Localization.Text(small?"Dark preview":followsWindows?"Dark mode example":"Dark wallpaper example");
         FitContents();
     }
 
@@ -253,19 +213,4 @@ internal sealed class AppearanceThemePreview : Grid
         controls.Margin = narrow ? new(0, 6, 0, 0) : new(20, 13, 0, 0);
     }
 
-    private static void SetComparison(Button button, string label, string captionText, bool selected)
-    {
-        AutomationProperties.SetName(button, Localization.Text(label));
-        if (button.Content is TextBlock caption)
-        {
-            caption.Text = Localization.Text(captionText);
-            caption.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
-            caption.Foreground = Accessibility.HighContrast && selected ? SystemColors.HighlightTextBrush : SettingsTheme.Bone;
-        }
-        button.Background = Accessibility.HighContrast
-            ? selected ? SystemColors.HighlightBrush : SystemColors.WindowBrush
-            : selected ? UI.Brush("#38FFFFFF") : Brushes.Transparent;
-        button.BorderThickness = new(0);
-        AutomationProperties.SetItemStatus(button, selected ? Localization.Text("Selected for live preview") : "");
-    }
 }

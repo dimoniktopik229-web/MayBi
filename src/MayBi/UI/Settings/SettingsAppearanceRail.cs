@@ -113,9 +113,6 @@ public sealed partial class SettingsWindow
         };
         Grid.SetRow(appearanceRailScroll,1);
         appearanceRailLayout.Children.Add(appearanceRailScroll);
-        var variants=CreateAppearanceVariants();
-        Grid.SetRow(variants,2);
-        appearanceRailLayout.Children.Add(variants);
         appearanceRail=new GeneralPreviewSurface{Child=appearanceRailLayout,CornerRadius=new(18),BorderThickness=new(1),
             BorderBrush=SettingsTheme.Line,Background=SettingsTheme.Card,Visibility=Visibility.Collapsed,
             Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=28,ShadowDepth=6,Direction=270,Opacity=.32,Color=Colors.Black}};
@@ -158,15 +155,6 @@ public sealed partial class SettingsWindow
         if(appearanceRail==null)return;
         appearanceRail.Visibility=showing&&topHeight>=(appearancePreviewCollapsed?40:62)?Visibility.Visible:Visibility.Collapsed;
         if(appearanceRailScroll!=null)appearanceRailScroll.Visibility=appearancePreviewCollapsed?Visibility.Collapsed:Visibility.Visible;
-        bool variantsShown=current=="Appearance"&&!appearancePreviewCollapsed;
-        if(appearanceVariants!=null&&(appearanceVariants.Visibility==Visibility.Visible)!=variantsShown)PaintAppearanceVariants();
-        // The ready-made looks row takes its own height so the scene keeps its size.
-        if(variantsShown&&topHeight>0)
-        {
-            topHeight+=Math.Round(48*Accessibility.TextScale);
-            reservedHeight=new GridLength(topHeight);
-            if(workspace.RowDefinitions[1].Height!=reservedHeight)workspace.RowDefinitions[1].Height=reservedHeight;
-        }
         if(!showing)return;
         var prefix=current.ToLowerInvariant()+"-";
         AutomationProperties.SetAutomationId(appearanceRail,prefix+"live-preview");
@@ -231,7 +219,7 @@ public sealed partial class SettingsWindow
             appearancePreviewBody.Child=AppearanceSettingsMaterial(Draft);
             return;
         }
-        bool themeScene=id is "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent" or "pack" or "savePack" or "restorePack" or "resetPage";
+        bool themeScene=id is "looks" or "wallpaperSample" or "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent" or "pack" or "savePack" or "restorePack" or "resetPage";
         bool changed=currentAppearanceScene!=id;
         if(changed)
         {
@@ -247,7 +235,7 @@ public sealed partial class SettingsWindow
         appearancePreviewNote.Visibility=Visibility.Visible;
         if(themeScene)
         {
-            bool themeEditor=id is "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent";
+            bool themeEditor=id is "looks" or "wallpaperSample" or "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent";
             if(themeEditor)appearancePreviewNote.Visibility=Visibility.Collapsed;
             if(id is "glassOpacity" or "palette" or "tint" or "tintStrength" && Draft.MayFinderStyle!="Glass")
             {
@@ -256,12 +244,7 @@ public sealed partial class SettingsWindow
             }
             if(appearanceThemePreview==null)
             {
-                appearanceThemePreview=new AppearanceThemePreview(GeneralAction,(windows,light)=>
-                {
-                    if(windows)appearanceSystemLight=light;
-                    else appearanceDarkWallpaper=!light;
-                    RequestAppearancePreview();
-                });
+                appearanceThemePreview=new AppearanceThemePreview();
                 appearancePreviewBody.Child=appearanceThemePreview;
             }
             var source=id switch
