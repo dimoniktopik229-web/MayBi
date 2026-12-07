@@ -14,6 +14,8 @@ namespace MayBi;
 public sealed partial class SettingsWindow
 {
     private Window? desktopStudio;
+    // Where the person last left the studio panel, for the rest of this app session.
+    private static Rect? studioPanelBounds;
 
     private static string StudioPartFor(string category)=>category switch
     {
@@ -82,7 +84,9 @@ public sealed partial class SettingsWindow
         AutomationProperties.SetAutomationId(panel,"desktop-studio-panel");
         ThemeInk.SetTone(panel,Tone.Dark);
         overlay.Children.Add(panel);
-        Canvas.SetLeft(panel,16);Canvas.SetTop(panel,16);
+        Canvas.SetLeft(panel,studioPanelBounds?.X??16);Canvas.SetTop(panel,studioPanelBounds?.Y??16);
+        if(studioPanelBounds is {} remembered){panel.Width=remembered.Width;panel.Height=remembered.Height;}
+        void RememberPanel()=>studioPanelBounds=new Rect(Canvas.GetLeft(panel),Canvas.GetTop(panel),panel.ActualWidth,panel.ActualHeight);
         window.Content=root;
 
         void Repaint()
@@ -104,6 +108,7 @@ public sealed partial class SettingsWindow
         {
             part=next;
             draftScene.Selected=appliedScene.Selected=next=="notifications"?StudioDesktop.IslandPart:next;
+            if(next!=StudioDesktop.IslandPart)draftScene.State=appliedScene.State="closed";
             draftScene.ShowNotifications=appliedScene.ShowNotifications=next=="notifications";
             tabs.Children.Clear();
             foreach(var (id,caption) in new[]{(StudioDesktop.IslandPart,"Island"),(StudioDesktop.DockPart,"MayDock"),("notifications","Notifications")})
@@ -112,30 +117,39 @@ public sealed partial class SettingsWindow
             toggles.Children.Add(StudioPill("Before / after",comparing,()=>{comparing=!comparing;Show(part);Split();}));
             toggles.Children.Add(StudioPill("Dark wallpaper",dark,()=>{dark=!dark;Repaint();Show(part);}));
             panelBody.Children.Clear();
-            foreach(var element in StudioEditors(part,Repaint))panelBody.Children.Add(element);
+            if(part==StudioDesktop.IslandPart)
+            {
+                var states=new WrapPanel{Margin=new(0,0,0,8)};
+                foreach(var (id,caption) in new[]{("closed","Closed view"),("hover","Hover view"),("open","Open view")})
+                    states.Children.Add(StudioPill(caption,draftScene.State==id,()=>{draftScene.State=appliedScene.State=id;Show(part);}));
+                panelBody.Children.Add(states);
+            }
+            foreach(var element in StudioEditors(part,draftScene.State,Repaint))panelBody.Children.Add(element);
         }
 
         draftScene.Picked+=picked=>{if(picked!=part&&!(part=="notifications"&&picked==StudioDesktop.IslandPart))Show(picked);};
-        draftScene.Edited+=Save;
-        draftScene.Settled+=()=>Show(part);
+        draftScene.Settled+=()=>{Save();Show(part);};
         divider.DragDelta+=(_,e)=>{if(root.ActualWidth>0){cut=Math.Clamp(cut+e.HorizontalChange/root.ActualWidth,.05,.95);Split();}};
         grab.DragDelta+=(_,e)=>
         {
             Canvas.SetLeft(panel,Math.Clamp(Canvas.GetLeft(panel)+e.HorizontalChange,0,Math.Max(0,overlay.ActualWidth-panel.ActualWidth)));
             Canvas.SetTop(panel,Math.Clamp(Canvas.GetTop(panel)+e.VerticalChange,0,Math.Max(0,overlay.ActualHeight-panel.ActualHeight)));
-            Split();
+            Split();RememberPanel();
         };
-        bool panelSized=false;
+        bool panelSized=studioPanelBounds!=null;
         corner.DragDelta+=(_,e)=>
         {
             panelSized=true;
             panel.Width=Math.Clamp(panel.ActualWidth+e.HorizontalChange,280,Math.Max(280,overlay.ActualWidth-Canvas.GetLeft(panel)-8));
             panel.Height=Math.Clamp(panel.ActualHeight+e.VerticalChange,260,Math.Max(260,overlay.ActualHeight-Canvas.GetTop(panel)-8));
-            Split();
+            Split();RememberPanel();
         };
         root.SizeChanged+=(_,_)=>
         {
             if(!panelSized||panel.Height>root.ActualHeight-32)panel.Height=Math.Max(260,root.ActualHeight-32);
+            // A remembered spot from a larger screen is pulled back inside this one.
+            Canvas.SetLeft(panel,Math.Clamp(Canvas.GetLeft(panel),0,Math.Max(0,root.ActualWidth-panel.Width)));
+            Canvas.SetTop(panel,Math.Clamp(Canvas.GetTop(panel),0,Math.Max(0,root.ActualHeight-panel.Height)));
             Split();
         };
         window.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){window.Close();e.Handled=true;}};
@@ -149,7 +163,7 @@ public sealed partial class SettingsWindow
 
 
 
-    private FrameworkElement[] StudioEditors(string part,Action repaint)
+    private FrameworkElement[] StudioEditors(string part,string state,Action repaint)
     {
         var s=Draft;
         FrameworkElement Row(string title,string help,FrameworkElement editor)
@@ -187,6 +201,17 @@ public sealed partial class SettingsWindow
             [
                 Row("Notification delivery","",Choice(s.NotificationDelivery,
                     [("Both","Island and Windows"),("Notch","Island only"),("Windows","Windows only"),("Off","No notification pop-ups")],v=>s.NotificationDelivery=v))
+            ],
+            _ when state=="hover"=>
+            [
+                Row("Preview width","",Slider(s.HoverWidth,300,760,"px",v=>s.HoverWidth=v)),
+                Row("Preview height","",Slider(s.HoverHeight,184,440,"px",v=>s.HoverHeight=v))
+            ],
+            _ when state=="open"=>
+            [
+                Row("Panel width","",Slider(s.PanelWidth,300,960,"px",v=>s.PanelWidth=v)),
+                Row("Maximum panel height",s.PanelAutoHeight?"The example shows the manual dimensions. On the real island they take effect when automatic sizing is off.":"",
+                    Slider(s.PanelMaxHeight,240,1100,"px",v=>s.PanelMaxHeight=v))
             ],
             _=>
             [
