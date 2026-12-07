@@ -37,6 +37,7 @@
     <Resource Include="Assets\naby-chrome.png" />
     <Resource Include="Assets\Spark\*.png" />
     <Resource Include="Assets\VisualPreviews\*.png;Assets\VisualPreviews\coast.jpg" />
+    <Resource Include="Assets\Icons3D\*.png" />
     <Resource Include="Assets\SettingsIllustrations\*.jpg" />
     <Resource Include="Assets\SettingsHome\*.png" />
     <Resource Include="Assets\SettingsGeneral\*.jpg" />
