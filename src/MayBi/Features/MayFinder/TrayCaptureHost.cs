@@ -59,6 +59,8 @@ internal sealed record TrayContextAttempt(string Identity,string Stage,uint Owne
 }
 internal static class TrayContextForeground
 {
+    internal const string Queued="CallbackQueued",QueuedWithoutForeground="CallbackQueuedWithoutForeground";
+    internal static bool IsQueued(string stage)=>stage is Queued or QueuedWithoutForeground;
     // Only a user-requested context dispatch may delegate foreground authority.
     // The pipe's exact server PID must have passed the installation/user checks.
     internal static bool GrantBroker(byte operation,uint pid,bool peerValidated,Func<uint,bool> grant)
@@ -68,14 +70,19 @@ internal static class TrayContextForeground
         var messages=TrayContextProtocol.Messages(target.Version,target.Uid,x,y);
         if(target.Owner==IntPtr.Zero||target.Process.Pid is 0 or uint.MaxValue||target.Callback<0x400||target.Callback>0xffff||messages.Length==0||x<short.MinValue||x>short.MaxValue||y<short.MinValue||y>short.MaxValue)return "InvalidDispatchTarget";
         if(current!=null&&!current())return "DispatchExpiredOrRegistrationChanged";
-        if(!grant(target.Process.Pid))return "OwnerForegroundDenied";
+        // Foreground permission is best effort. Windows drops a forwarded grant
+        // as soon as the user moves the mouse, and the broker is a second hop
+        // away from the click. Refusing to post here made every right-click on
+        // an icon captured after MayBi started fail with "menu unavailable";
+        // the app can still show its menu, it only may not get focus.
+        bool granted=grant(target.Process.Pid);
         foreach(var message in messages)
         {
             if(current!=null&&!current())return "DispatchExpiredOrRegistrationChanged";
             if(!post(target.Owner,target.Callback,message.W,message.L))return "CallbackPostFailed";
         }
         // Queued is deliberately distinct from proof that the app showed a menu.
-        return "CallbackQueued";
+        return granted?Queued:QueuedWithoutForeground;
     }
 }
 internal static class TrayContextWait
@@ -529,7 +536,7 @@ internal static class TrayCaptureHost
                 {ReportContextStage(request.Identity,"DispatchExpiredOrRegistrationChanged");ContextFailure("DispatchExpiredOrRegistrationChanged");request.Completion.TrySetResult(false);continue;}
                 string stage=TrayContextForeground.Dispatch(target,request.X,request.Y,AllowSetForegroundWindow,PostMessage,
                     ()=>Environment.TickCount64<request.Deadline&&!inbox.Uncertain&&!inbox.HasPending&&!drainingNative&&target.Epoch==epoch&&cache.TryGet(request.Identity,out var current)&&current==target);
-                bool queued=stage=="CallbackQueued";ReportContextStage(request.Identity,stage,target.Process.Pid,target);
+                bool queued=TrayContextForeground.IsQueued(stage);ReportContextStage(request.Identity,stage,target.Process.Pid,target);
                 if(queued)Interlocked.Increment(ref dispatches);else ContextFailure(stage);request.Completion.TrySetResult(queued);
             }
         }

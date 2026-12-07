@@ -85,7 +85,10 @@ internal static class TrayCaptureBroker
     }
     // op2 modes: 1 = addressed foreground grant succeeded; 2 = grant refused;
     // 3 = bounded client rejection diagnostic only. Mode 0 (old client) cannot dispatch.
-    internal static bool DispatchAuthorized(byte mode,byte rejection)=>mode==1&&rejection==0;
+    // A refused grant still dispatches: the client already granted foreground to
+    // the icon owner itself, and Windows refuses forwarded grants after any mouse
+    // movement. Blocking here turned ordinary right-clicks into "menu unavailable".
+    internal static bool DispatchAuthorized(byte mode,byte rejection)=>mode is 1 or 2&&rejection==0;
     private readonly record struct Reply(bool Success,TrayContextTarget Target,string? Json=null);
     private static async Task<Reply> Exchange(byte operation,MayFinderTrayBackend.IconIdentity identity,long generation,int x,int y,long deadline,TrayContextRejection rejection=TrayContextRejection.None,TrayAccessibleMenuResult? accessible=null)
     {
@@ -146,7 +149,7 @@ internal static class TrayCaptureBroker
                     if(op==2)
                     {
                         bool authorized=DispatchAuthorized(request[5],request[6]);
-                        string stage=authorized?"BrokerForegroundGranted":request[5]==3?"Client"+((TrayContextRejection)request[6]).ToString():request[5]==2?"BrokerForegroundDenied":"BrokerForegroundGrantMissing";
+                        string stage=authorized?(request[5]==1?"BrokerForegroundGranted":"BrokerForegroundDeniedDispatching"):request[5]==3?"Client"+((TrayContextRejection)request[6]).ToString():request[5]==2?"BrokerForegroundDenied":"BrokerForegroundGrantMissing";
                         TrayCaptureHost.ReportContextStage(identity,stage);
                         if(authorized)success=await TrayCaptureHost.Context(identity,BinaryPrimitives.ReadInt64LittleEndian(request.AsSpan(40)),BinaryPrimitives.ReadInt32LittleEndian(request.AsSpan(48)),BinaryPrimitives.ReadInt32LittleEndian(request.AsSpan(52)),Math.Min(Environment.TickCount64+1500,BinaryPrimitives.ReadInt64LittleEndian(request.AsSpan(56)))).WaitAsync(transaction.Token).ConfigureAwait(false);
                     }
