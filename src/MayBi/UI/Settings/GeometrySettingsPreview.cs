@@ -30,6 +30,7 @@ internal sealed class GeometrySettingsPreview : Grid
     private readonly UniformGrid phaseButtons=new(){Columns=3};
     private readonly WrapPanel extraActions=new(){Margin=new(0,4,0,0)};
     private readonly StackPanel previewControls;
+    private readonly Border controlsPill;
     private readonly Button islandButton=new(){Background=Brushes.Transparent,BorderThickness=new(0),Padding=new(0)};
     private readonly TextBlock metrics=Label("",11),status=Label("",11),note=Label("",11);
     private readonly Button activity,zoom;
@@ -77,7 +78,11 @@ internal sealed class GeometrySettingsPreview : Grid
         desktop.Background=Wallpaper;
         camera.Children.Add(desktop);
         var view=new Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.Both,Child=camera};
-        viewport=new Border{CornerRadius=new(12),BorderBrush=SettingsTheme.Line,BorderThickness=new(1),Child=view,ClipToBounds=true};
+        // A soft copy of the wallpaper fills the letterbox around the 16:9 desktop.
+        var ambient=new Border{Background=Wallpaper,IsHitTestVisible=false,Opacity=.75,
+            Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.BlurEffect{Radius=34}};
+        viewport=new Border{CornerRadius=new(12),BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1),ClipToBounds=true,
+            Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#101215"),Child=new Grid{Children={ambient,view}}};
         viewport.SizeChanged+=(_,_)=>viewport.Clip=new RectangleGeometry(new Rect(0,0,Math.Max(1,viewport.ActualWidth),Math.Max(1,viewport.ActualHeight)),12,12);
         desktop.Children.Add(backdrop);
         desktop.Children.Add(island);
@@ -87,8 +92,10 @@ internal sealed class GeometrySettingsPreview : Grid
         previewComposition.RowDefinitions.Add(new(){Height=GridLength.Auto});
         previewComposition.RowDefinitions.Add(new(){Height=GridLength.Auto});
         previewComposition.Children.Add(viewport);
-        previewComposition.Children.Add(previewControls);
-        Grid.SetRow(previewControls,1);
+        controlsPill=new Border{Child=previewControls,CornerRadius=new(14),Padding=new(4,4,4,0),
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new(10)};
+        previewComposition.Children.Add(controlsPill);
+        Grid.SetRow(controlsPill,1);
         previewComposition.SizeChanged+=(_,args)=>{if(args.WidthChanged)ArrangePreview();};
         body.Children.Add(previewComposition);
         island.Children.Add(surface);island.Children.Add(islandButton);island.Children.Add(content);
@@ -194,16 +201,26 @@ internal sealed class GeometrySettingsPreview : Grid
     private void ArrangePreview()
     {
         bool compact=double.IsFinite(viewportLimit);
-        bool side=compact&&viewportLimit>=104&&previewComposition.ActualWidth>=410*Accessibility.TextScale;
-        previewComposition.ColumnDefinitions[1].Width=side?new GridLength(146*Accessibility.TextScale):new GridLength(0);
-        Grid.SetColumn(previewControls,side?1:0);
-        Grid.SetRow(previewControls,side?0:1);
-        previewControls.Margin=side?new(12,0,0,0):new(0,10,0,0);
-        phaseButtons.Columns=side?1:3;
-        extraActions.Orientation=side?Orientation.Vertical:Orientation.Horizontal;
-        viewport.MaxHeight=!compact?double.PositiveInfinity:side?Math.Min(175,viewportLimit+34):Math.Max(58,viewportLimit-24);
+        // In the preview card the scene takes the full width and the view switches
+        // float on it as one small pill; elsewhere they sit under the scene.
+        bool overlay=compact&&viewportLimit>=104&&previewComposition.ActualWidth>=560*Accessibility.TextScale;
+        previewComposition.ColumnDefinitions[1].Width=new GridLength(0);
+        Grid.SetColumn(controlsPill,0);
+        Grid.SetRow(controlsPill,overlay?0:1);
+        controlsPill.Margin=overlay?new(10):new(0,10,0,0);
+        controlsPill.HorizontalAlignment=overlay?HorizontalAlignment.Center:HorizontalAlignment.Stretch;
+        controlsPill.Background=overlay&&!Accessibility.HighContrast?UI.Brush("#99101215"):Brushes.Transparent;
+        controlsPill.BorderBrush=overlay&&!Accessibility.HighContrast?UI.Brush("#2EFFFFFF"):Brushes.Transparent;
+        controlsPill.BorderThickness=new(overlay?1:0);
+        previewControls.Orientation=overlay?Orientation.Horizontal:Orientation.Vertical;
+        phaseButtons.Columns=3;
+        extraActions.Margin=overlay?new(4,0,0,0):new(0,4,0,0);
+        extraActions.Orientation=Orientation.Horizontal;
+        viewport.MaxHeight=!compact?double.PositiveInfinity:overlay?viewportLimit+6:Math.Max(58,viewportLimit-24);
         viewport.VerticalAlignment=VerticalAlignment.Top;
-        viewport.HorizontalAlignment=compact&&!side?HorizontalAlignment.Center:HorizontalAlignment.Stretch;
+        viewport.HorizontalAlignment=HorizontalAlignment.Stretch;
+        // The card's caption already names the value; the pixel readout and note stay for the full page.
+        metrics.Visibility=note.Visibility=overlay?Visibility.Collapsed:Visibility.Visible;
     }
 
     internal void Stop()
