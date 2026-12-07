@@ -288,7 +288,7 @@ public sealed partial class SettingsWindow
                     string? glyph=islandRow?(orderRow?source.Tag as string:IslandRowGlyph(id)):null;
                     if(!orderRow&&glyph==null)
                     {
-                        thumbnail=SettingsIllustrations.Rounded(SettingsIllustrations.Row(id,title,source),7);
+                        thumbnail=SettingsRowIcons.Badge(id)??SettingsIllustrations.Rounded(SettingsIllustrations.Row(id,title,source),7);
                         thumbnail.Margin=new(0,0,8,0);
                         thumbnail.VerticalAlignment=VerticalAlignment.Center;
                         thumbnail.ToolTip=name;
