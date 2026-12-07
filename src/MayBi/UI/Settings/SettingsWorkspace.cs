@@ -361,7 +361,7 @@ public sealed partial class SettingsWindow
             if(scene is SettingEffectPreview.Sample {HasVisualEffect:false})continue;
             appearancePreviewName.Text=desktopOverviewTitle=Localization.Text(FriendlySection(candidate.Section));
             appearancePreviewValue.Text="";
-            appearancePreviewBody.Child=desktopOverviewScene=scene;
+            appearancePreviewBody.Child=desktopOverviewScene=StageForCard(scene);
             return;
         }
         appearancePreviewName.Text = desktopOverviewTitle = categoryHeading.Text;
@@ -369,7 +369,7 @@ public sealed partial class SettingsWindow
         // The wallpaper preview also works in isolation, without a controller or
         // a library selection. Never substitute another category's island theme.
         appearancePreviewBody.Child = desktopOverviewScene = current=="Wallpapers" ? ToolSettingsPreview.WallpaperOverview(Draft) :
-            current=="Weather" ? WeatherSettingsOverview() : UI.Caption(Category(current).Description,12,SettingsTheme.Quiet);
+            current=="Weather" ? StageForCard(WeatherSettingsOverview()) : UI.Caption(Category(current).Description,12,SettingsTheme.Quiet);
     }
 
     private ControlTemplate CreateWorkspaceTileTemplate()

@@ -39,7 +39,7 @@ public sealed partial class SettingsWindow
         {
             appearancePreviewName.Text=Localization.Text(neutral?"Windows integration":createOverview==null?overview.Title:overviewGroup.Title);
             appearancePreviewValue.Text="";
-            appearancePreviewBody.Child=overviewContent??=(createOverview?.Invoke()??createSample(overview.Id));
+            appearancePreviewBody.Child=overviewContent??=StageForCard(createOverview?.Invoke()??createSample(overview.Id));
         }
         void ShowOverview(){Show(null);PublishOverview();}
         void Show(string? id,bool reveal=false)
@@ -69,7 +69,7 @@ public sealed partial class SettingsWindow
             var sample=id=="resetPage"?IllustratedResetSample(category):createSample(id);
             if(rail)
             {
-                appearancePreviewBody.Child=sample;
+                appearancePreviewBody.Child=StageForCard(sample);
                 appearancePreviewName.Text=AutomationProperties.GetName(row.Preview);
                 appearancePreviewValue.Text="";
                 row.Scene.Visibility=Visibility.Collapsed;
