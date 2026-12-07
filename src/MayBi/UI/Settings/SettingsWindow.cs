@@ -150,7 +150,7 @@ public sealed partial class SettingsWindow : StableWindow
             {
                 compactSidebar=iconsOnly;
                 navigation.Margin=iconsOnly?new(7,10,7,12):new(12,10,12,12);
-                foreach(var group in navigation.Children.OfType<TextBlock>())
+                foreach(var group in navigationGroups.Values)
                     group.Visibility=iconsOnly?Visibility.Collapsed:Visibility.Visible;
                 foreach(var (id,button) in navigationButtons)
                 {
