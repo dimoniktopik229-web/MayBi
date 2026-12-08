@@ -61,9 +61,6 @@ internal static partial class PanelSettingPreviews
             Running indicator length|MayDockIndicatorLength
             Running indicator thickness|MayDockIndicatorThickness
             Running indicator opacity|MayDockIndicatorOpacity
-            Recent files arrow addon|MayDockRecentFilesEnabled
-            Recent files compact icons|MayDockRecentFileIcons
-            Recent arrow shape|MayDockRecentDockSide
             Preview folders on hover|MayDockFolderHoverPreview
             """),
         ..Group("MayDock","Utility icons", """

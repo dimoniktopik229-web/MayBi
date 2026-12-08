@@ -214,7 +214,6 @@ internal static class DockProfilePreviewChecks
         display.MayDockEdge=alternate?"Left":"Bottom";
         display.MayDockMonitor=monitor;
         display.MayDockVisibility="Always";
-        display.MayDockRecentFilesEnabled=alternate;
         display.MayDockShowRunning=false;
         display.MayDockShowNames=alternate;
         display.MayDockIconSize=alternate?64:46;

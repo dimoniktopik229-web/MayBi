@@ -202,7 +202,6 @@ internal static class SettingsIllustrations
             "Show running applications"=>Figure.Running,
             "Separate running applications" or "Segmented dock"=>Figure.Segments,
             "Click active app to minimize"=>Figure.Minimized,
-            "Recent files arrow addon" or "Recent arrow shape"=>Figure.Recent,
             "Show dock rail while idle"=>Figure.Dock,
             "Dock icon spacing" or "Separator and gap size"=>Figure.Spacing,
             "Show names under app icons"=>Figure.IconLabels,

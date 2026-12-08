@@ -180,7 +180,7 @@ public sealed partial class SettingsWindow : StableWindow
         }
         refreshSettingsLayout=Responsive;
         UI.LocalizedName(previewExpander,"Settings live preview");UI.LocalizedName(scroll,"Settings form viewport");UI.LocalizedName(rail,"Settings preview rail");
-        SizeChanged+=(_,_)=>Responsive();workspace.SizeChanged+=(_,_)=>Responsive();Loaded+=(_,_)=>Responsive();
+        SizeChanged+=(_,_)=>Responsive();workspace.SizeChanged+=(_,_)=>Responsive();Loaded+=(_,_)=>{Responsive();Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,new Action(()=>{if(settingsSearch!=null){settingsSearch.Focus();Keyboard.Focus(settingsSearch);}}));};
         page.HorizontalAlignment=HorizontalAlignment.Left;
         Grid.SetRow(footer,1);main.Children.Add(footer);Content=SettingsFrame(root);InitializePreviewMotion(previewColumn);InitializeAmbientPreview();
         app.SettingsChanged+=SettingsApplied;app.Updated+=UpdateFrameStatus;

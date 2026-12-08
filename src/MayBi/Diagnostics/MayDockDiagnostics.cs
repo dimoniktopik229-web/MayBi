@@ -421,7 +421,6 @@ internal static class MayDockDiagnostics
         s.MayDockMagnify=true;
         s.MayDockMagnification=75;
         s.MayDockHideAnimationMs=0;
-        s.MayDockRecentFilesEnabled=true;
         s.ReduceMotion=false;
         s.EcoMode=false;
         s.AnimationMs=240;
@@ -463,25 +462,11 @@ internal static class MayDockDiagnostics
                 check($"{edge} {id} tooltip anchor clears magnified artwork",gap);
             }
             StartVisualDiagnostics.Save(dock,Path.Combine(directory,$"dock-utility-hover-{edge}.png"));
-            foreach(string side in new[]{"Center","Corner"})
-            {
-                s.MayDockRecentDockSide=side;
-                app.ChangeSettings();
-                await Task.Delay(100);
-                var buttons=Diagnostics.Descendants(dock).OfType<Button>().Where(item=>item.Tag is string id&&id.StartsWith("utility:",StringComparison.Ordinal)).ToArray();
-                string neighbor=(string)(side=="Center"?buttons[buttons.Length/2]:buttons.Last()).Tag;
-                dock.DiagnosticLook(true,neighbor);
-                dock.UpdateLayout();
-                check($"{edge} {side}: recent arrow stays connected and clear of enlarged neighboring icons",
-                    dock.DiagnosticRecentContinuity()&&dock.DiagnosticRecentClearOfTiles());
-                StartVisualDiagnostics.Save(dock,Path.Combine(directory,$"dock-recent-{edge}-{side}.png"));
-            }
         }
         dock.DiagnosticLook(false);
         if(Environment.GetCommandLineArgs().Contains("--dock-artwork-uia"))
         {
             s.MayDockEdge="Bottom";
-            s.MayDockRecentDockSide="Center";
             app.ChangeSettings();
             await Task.Delay(150);
             dock.DiagnosticLook(true,"utility:library");

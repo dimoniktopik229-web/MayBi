@@ -400,7 +400,6 @@ internal static class MayFinderCompositionDiagnostics
             settings.ReduceMotion=true;settings.StartMenuEnabled=true;settings.StartMenuPhonePanel=false;
             settings.StartMenuCorner="TopLeft";settings.HideFullscreen=false;settings.HideMaximized=false;
             settings.MayDockEdge="Bottom";settings.MayDockMagnify=false;settings.MayDockSegmented=false;
-            settings.MayDockRecentFilesEnabled=true;settings.MayDockRecentDockSide="Center";
             app.ChangeSettings();
             using var manager=new MayDockCoordinator(app,true,true);
             var dock=new MayDockWindow(manager,app);

@@ -65,7 +65,6 @@ internal static class QuickSetupModulePreviews
         sample.MayDockItemOrder=[];
         sample.MayDockHiddenUtilities=[];
         sample.MayDockDividers=[];
-        sample.MayDockRecentFilesEnabled=false;
 
         var apps=PanelSettingPreviewScene.QuickSetupSampleApps(sample);
         sample.MayDockPins=apps.Take(4).ToList();

@@ -29,7 +29,6 @@ internal static class SettingsChangeFeedback
         ["ActivityKindOrder"]="Activity priority",["ActivityEnabledKinds"]="Visible activity types",["ActivityDoubleClick"]="Activity capsule double click",
         ["AmbientStrength"]="Light brightness",["AutoCheckUpdates"]="Automatic update checks",
         ["MayStageLivePreviews"]="Enable live stage previews",["MayStageEdge"]="MayStage side",["MayStageEnabled"]="Enable MayStage",
-        ["MayDockRecentDockSide"]="Recent arrow shape",
         ["AutoDownloadUpdates"]="Automatic update downloads",["Width"]="Closed dock width",
         ["Height"]="Closed dock height",["TuckEdge"]="Tucked edge height",["Widgets"]="Widgets & order",
         ["StatusTabEnabled"]="Show Status tab",

@@ -25,9 +25,6 @@ public sealed partial class SettingsWindow
         AddSlider(options,"Running indicator length",s.MayDockIndicatorLength,4,30,v=>s.MayDockIndicatorLength=(int)v," px",1);
         AddSlider(options,"Running indicator thickness",s.MayDockIndicatorThickness,1,6,v=>s.MayDockIndicatorThickness=(int)v," px",1);
         AddSlider(options,"Running indicator opacity",s.MayDockIndicatorOpacity,20,100,v=>s.MayDockIndicatorOpacity=(int)v,"%",5);
-        options.Children.Add(Check("Recent files arrow addon",s.MayDockRecentFilesEnabled,v=>s.MayDockRecentFilesEnabled=v));
-        options.Children.Add(Check("Recent files compact icons",s.MayDockRecentFileIcons,v=>s.MayDockRecentFileIcons=v));
-        SelectPanelOption(options,"Recent arrow shape",[("Center","Soft lip"),("Corner","Corner cut")],s.MayDockRecentDockSide,value=>s.MayDockRecentDockSide=value);
         options.Children.Add(UI.Caption("The compact arrow opens recent local documents toward the free side of the dock. Files are read only when opened.",11,UI.Muted));
         options.Children.Add(Check("Preview folders on hover",s.MayDockFolderHoverPreview,v=>s.MayDockFolderHoverPreview=v));
         dock.Children.Add(Advanced("Dock sections and addons",options));

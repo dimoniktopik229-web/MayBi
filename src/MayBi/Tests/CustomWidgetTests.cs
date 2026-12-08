@@ -141,7 +141,7 @@ internal static class CustomWidgetTests
             Assert(AppearancePackPolicy.Restore(s)&&s.GlassOpacity==.77&&s.MayFinderStyle=="Dark");
             var restored=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(s))!;restored.Normalize();Assert(restored.AppearancePacks.Single().Name=="Personal"&&restored.GlassOpacity==.77);
         });
-        test("Recent files migrate legacy edge and end positions to the dock lip while preserving chosen corners",()=>
+        test("Profiles saved with the removed recent files addon load and drop it on save",()=>
         {
             var s=JsonSerializer.Deserialize<Settings>("""
                 {
@@ -149,20 +149,14 @@ internal static class CustomWidgetTests
                   "MayDockRecentAddonEdge": "Top",
                   "MayDockRecentDockSide": "End",
                   "MayDockRecentFilesEnabled": true,
-                  "MayDockRecentFileIcons": false,
                   "MayDockDisplayProfiles": [
-                    { "MonitorId": "fixture-left", "MayDockEdge": "Left", "MayDockRecentDockSide": "Corner", "MayDockRecentFilesEnabled": true },
-                    { "MonitorId": "fixture-right", "MayDockEdge": "Right", "MayDockRecentAddonEdge": "Bottom", "MayDockRecentDockSide": "Start", "MayDockRecentFileIcons": false }
+                    { "MonitorId": "fixture-left", "MayDockEdge": "Left", "MayDockRecentDockSide": "Corner", "MayDockRecentFilesEnabled": true }
                   ]
                 }
                 """)!;
             s.Normalize();
-            Assert(s.MayDockEdge=="Bottom"&&s.MayDockRecentDockSide=="Center"&&s.MayDockRecentFilesEnabled&&!s.MayDockRecentFileIcons);
-            var left=s.MayDockDisplayProfiles.Single(p=>p.MonitorId=="fixture-left");
-            var right=s.MayDockDisplayProfiles.Single(p=>p.MonitorId=="fixture-right");
-            Assert(left.MayDockEdge=="Left"&&left.MayDockRecentDockSide=="Corner"&&left.MayDockRecentFilesEnabled);
-            Assert(right.MayDockEdge=="Right"&&right.MayDockRecentDockSide=="Center"&&!right.MayDockRecentFilesEnabled&&!right.MayDockRecentFileIcons);
-            Assert(!JsonSerializer.Serialize(s).Contains("MayDockRecentAddonEdge",StringComparison.Ordinal));
+            Assert(s.MayDockEdge=="Bottom"&&s.MayDockDisplayProfiles.Single().MayDockEdge=="Left");
+            Assert(!JsonSerializer.Serialize(s).Contains("MayDockRecent",StringComparison.Ordinal));
         });
     }
 }
