@@ -96,6 +96,10 @@ internal static class TrayCaptureTests
         test("Tray Qt convention matches only Qt tray message window classes",TrayQtConvention.IsTrayWindowClass("Qt6111TrayIconMessageWindowClass")&&TrayQtConvention.IsTrayWindowClass("Qt51519TrayIconMessageWindowClass")&&!TrayQtConvention.IsTrayWindowClass("QtTrayIconMessageWindowClass")&&!TrayQtConvention.IsTrayWindowClass("QtXTrayIconMessageWindowClass")&&!TrayQtConvention.IsTrayWindowClass("Electron_NotifyIconHostWindow"));
         var qt=new TrayCaptureCache();var qtAdd=add with{IconGuid=Guid.Empty,Flags=1,Uid=0,Callback=TrayQtConvention.Callback};
         test("Tray Qt convention adopts WM_APP+101 with NOTIFYICON_VERSION_4 for a pre-start Qt icon",qt.ObserveExisting(qtAdd,stamp,1,TrayQtConvention.Version)&&qt.TryGet(qtAdd.Identity,out var qtTarget)&&qtTarget.Callback==0x8065&&qtTarget.Version==4&&qt.Export(1).Length==0);
+        var qtModified=new TrayCaptureCache();qtModified.Observe(qtAdd with{Operation=1},true,stamp,1);bool modifiedReady=qtModified.TryGet(qtAdd.Identity,out _);
+        test("Tray Qt convention completes a pre-start Qt icon already known from a MODIFY with its callback",!modifiedReady&&qtModified.ObserveExisting(qtAdd,stamp,1,TrayQtConvention.Version)&&qtModified.TryGet(qtAdd.Identity,out var modifiedTarget)&&modifiedTarget.Callback==0x8065&&modifiedTarget.Version==4&&qtModified.Export(1).Length==0);
+        var qtOther=new TrayCaptureCache();qtOther.Observe(qtAdd with{Operation=1,Callback=0x8001},true,stamp,1);
+        test("Tray Qt convention never overrides a different callback learned from a MODIFY",!qtOther.ObserveExisting(qtAdd,stamp,1,TrayQtConvention.Version)&&!qtOther.TryGet(qtAdd.Identity,out _));
         var separate=new TrayCaptureCache();var otherGuid=Guid.NewGuid();
         var first=add with{Uid=0};var second=first with{IconGuid=otherGuid,Callback=0x8002};var legacy=first with{IconGuid=Guid.Empty,Flags=1,Callback=0x8003};
         separate.Observe(first,true,stamp,1);separate.Observe(first with{Operation=4,Version=4},true,stamp,1);
