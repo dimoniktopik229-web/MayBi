@@ -44,6 +44,7 @@ public sealed partial class SettingsWindow
         new("OrganizationTools","History and downloads","Desktop","Manage local activity, notifications and downloads.","history downloads notifications pc health activity история загрузки уведомления диагностика",new[]{"Local activity history","Saved notification history","Downloads and PC status"}),
         new("SmartWarnings","Smart warnings","Desktop","Choose thresholds for memory, free space and unresponsive apps.","warnings disk ram hung предупреждения диск память зависание"),
         new("Wallpapers","Wallpapers","Desktop","Manage your wallpaper library and playback preferences.","wallpaper background image video Steam Workshop engine desktop обои фон изображения видео рабочий стол"),
+        new("Effects","Effects","Desktop","Snow, rain or sakura petals over the wallpaper, under every window.","effects snow rain sakura petals particles weather эффекты снег дождь сакура лепестки частицы"),
         new("AI","Naby AI","Assistant","Connect an AI provider and manage companion preferences.","ai naby hermes gemini live voice provider api key chat model token")
     };
     internal static SettingsCategory[] AuditCategories=>SettingsCategories;

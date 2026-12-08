@@ -360,6 +360,7 @@ public sealed partial class SettingsWindow : StableWindow
             case "ActivityCapsules":ActivityCapsulesSettings();break;
             case "Performance":PerformanceCards();break;
             case "Wallpapers":WallpapersSettings();break;
+            case "Effects":EffectsSettings();break;
             case "StartMenu":StartMenuSettings();break;
             case StartPetCategory:StartPetSettings();break;
             case StartMenuAppearanceCategory:StartMenuAppearanceSettings();break;

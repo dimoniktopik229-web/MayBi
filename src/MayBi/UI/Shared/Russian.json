@@ -9826,5 +9826,19 @@
   "+18° · Partly cloudy": "+18° · Переменная облачность",
   "Today 21° / 12°": "Сегодня 21° / 12°",
   "Presets": "Пресеты",
-  "Windows look": "Вид Windows"
+  "Windows look": "Вид Windows",
+  "Effects": "Эффекты",
+  "Effect": "Эффект",
+  "No effect": "Без эффекта",
+  "Sakura": "Сакура",
+  "Look": "Вид",
+  "Intensity": "Плотность",
+  "Speed": "Скорость",
+  "Effects preview": "Предпросмотр эффектов",
+  "Choose an effect to see it here.": "Выберите эффект, чтобы увидеть его здесь.",
+  "Pause while a window fills the screen": "Пауза, когда окно занимает весь экран",
+  "Pause during games and in Gaming mode": "Пауза в играх и в игровом режиме",
+  "Effects fall over the wallpaper and the desktop icons, under every window. Clicks go through them.": "Эффекты идут поверх обоев и значков рабочего стола, но под всеми окнами. Клики проходят сквозь них.",
+  "Snow, rain or sakura petals over the wallpaper, under every window.": "Снег, дождь или лепестки сакуры поверх обоев, под всеми окнами.",
+  "snow, rain and petals over the wallpaper": "снег, дождь и лепестки поверх обоев"
 }
