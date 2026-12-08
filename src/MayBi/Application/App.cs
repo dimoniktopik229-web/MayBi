@@ -273,6 +273,7 @@ public sealed partial class App : Application
         var releaseRepository=System.Reflection.CustomAttributeExtensions.GetCustomAttributes<System.Reflection.AssemblyMetadataAttribute>(typeof(App).Assembly).FirstOrDefault(a=>a.Key=="MayBiReleaseRepository")?.Value;
         ReleaseFeed=new(MayBiReleaseIdentity.TryCreate(releaseRepository),OfficialUpdates.InstalledVersion,Path.Combine(Store.DirectoryPath,"maybi-release-check.txt"));
         ReleaseFeed.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),Localization.Format("MayBi {0} is available. Open Settings > Application to review.",release.Version))));
+        ReleaseFeed.UpdateAvailable+=found=>{_=MayBiAutoUpdate.Background(this);};
         if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
         Updates.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),release.Version+" · "+Localization.Text("Open Settings > Application to review."))));
         Updates.DownloadReady+=()=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update ready to install"),Localization.Text("Open Settings > Application to install and restart when ready."))));

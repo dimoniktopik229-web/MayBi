@@ -124,7 +124,7 @@ internal static class UpdateRecovery
     }
     internal static void Restore(string id,string installed)
     {
-        if(!OfficialUpdates.Enabled)throw new IOException(OfficialUpdates.DisabledMessage);
+        if(!UpdateHandoff.Enabled)throw new IOException(OfficialUpdates.DisabledMessage);
         OfficialUpdates.RequireAutomaticInstallPath(installed);
         var snapshot=Read(id);string directory=DirectoryFor(id);
         // Retained recovery implementation is unavailable in this fork.

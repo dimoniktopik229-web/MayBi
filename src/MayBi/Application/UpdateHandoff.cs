@@ -37,12 +37,14 @@ internal static class UpdateHandoff
 {
     internal sealed class RecoveryBlockedException(string message):IOException(message);
     private static int preparing;
+    internal static bool Enabled=>true;
+    internal sealed record StagedSetup(string Path,string Hash,Version Version);
     internal static bool TryBegin()=>System.Threading.Interlocked.CompareExchange(ref preparing,1,0)==0;
     internal static void End()=>System.Threading.Interlocked.Exchange(ref preparing,0);
     internal static string Folder=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MayBi-Updates");
-    internal static async System.Threading.Tasks.Task Prepare(App app,bool restore=false)
+    internal static async System.Threading.Tasks.Task Prepare(App app,bool restore=false,StagedSetup? staged=null)
     {
-        if(!OfficialUpdates.Enabled)throw new IOException(OfficialUpdates.DisabledMessage);
+        if(!Enabled)throw new IOException(OfficialUpdates.DisabledMessage);
         if(!TryBegin())return;
         try
         {
@@ -57,15 +59,16 @@ internal static class UpdateHandoff
             }
             else
             {
-                if(app.Updates.Busy || app.Updates.VerifiedSetup==null || app.Updates.VerifiedHash==null)throw new IOException("Download and verify an update first.");
+                if(staged==null)throw new IOException("Download and verify an update first.");
                 string setup=Path.Combine(Folder,"MayBi-Setup.exe");
-                if(!string.Equals(setup,app.Updates.VerifiedSetup,StringComparison.OrdinalIgnoreCase))throw new IOException("Invalid update staging location.");
-                await System.Threading.Tasks.Task.Run(()=>{OfficialUpdates.VerifyFile(setup,app.Updates.VerifiedHash);OfficialUpdates.InspectSetup(setup,app.Updates.Available!.Version);});
+                Directory.CreateDirectory(Folder);
+                if(!string.Equals(Path.GetFullPath(staged.Path),setup,StringComparison.OrdinalIgnoreCase))File.Copy(staged.Path,setup,true);
+                await System.Threading.Tasks.Task.Run(()=>{OfficialUpdates.VerifyFile(setup,staged.Hash);OfficialUpdates.InspectSetup(setup,staged.Version);});
             }
             Flush(()=>app.FlushPreferenceEditors(),()=>app.Store.Save("preference-backup",app.Settings),()=>app.Store.Save("settings",app.Settings),()=>app.Store.Save("session",app.Session));
             Directory.CreateDirectory(Folder);
             using var process=Process.GetCurrentProcess();
-            var data=new UpdateHandoffData{ProcessId=process.Id,StartedUtcTicks=process.StartTime.ToUniversalTime().Ticks,InstalledPath=installed,ProfileDirectory=profile,RestoreId=restoreId??"",Hash=restore?"":app.Updates.VerifiedHash!,Version=restore?"":app.Updates.Available!.Version.ToString()};
+            var data=new UpdateHandoffData{ProcessId=process.Id,StartedUtcTicks=process.StartTime.ToUniversalTime().Ticks,InstalledPath=installed,ProfileDirectory=profile,RestoreId=restoreId??"",Hash=restore?"":staged!.Hash,Version=restore?"":staged!.Version.ToString(3)};
             File.WriteAllText(Path.Combine(Folder,"handoff.json"),JsonSerializer.Serialize(data));
             string helper=Path.Combine(Folder,"MayBi-UpdateHelper.exe");File.Copy(installed,helper,true);
             using var ready=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.ManualReset,"Local\\MayBi.UpdateReady."+process.Id);
@@ -90,7 +93,7 @@ internal static class UpdateHandoff
     }
     internal static void RunInstaller(string path,bool recovery=false)
     {
-        if(!OfficialUpdates.Enabled)throw new IOException(OfficialUpdates.DisabledMessage);
+        if(!Enabled)throw new IOException(OfficialUpdates.DisabledMessage);
         var start=new ProcessStartInfo(path){UseShellExecute=false,CreateNoWindow=true};
         if(recovery)start.ArgumentList.Add("--install");
         start.ArgumentList.Add("--silent");
@@ -144,7 +147,7 @@ internal static class UpdateHandoff
     }
     internal static int Run()
     {
-        if(!OfficialUpdates.Enabled)return 1;
+        if(!Enabled)return 1;
         string? snapshot=null;bool installationStarted=false;UpdateHandoffData? data=null;
         try
         {
