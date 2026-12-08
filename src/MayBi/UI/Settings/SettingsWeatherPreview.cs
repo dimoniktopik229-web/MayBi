@@ -19,7 +19,7 @@ public sealed partial class SettingsWindow
         AutomationProperties.SetAutomationId(scene,"settings-weather-preview");
         scene.Children.Add(summary);
         var note=UI.Caption("Sample forecast. Apply to save weather settings.",11,SettingsTheme.Quiet);
-        note.Margin=new(0,8,0,0);
+        note.Margin=new(0,8,0,0);note.Tag=GeneralSettingsPreview.PreviewDetailTag;note.HorizontalAlignment=HorizontalAlignment.Center;
         scene.Children.Add(note);
         return scene;
     }

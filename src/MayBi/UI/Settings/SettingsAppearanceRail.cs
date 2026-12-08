@@ -105,6 +105,9 @@ public sealed partial class SettingsWindow
         appearanceRailLayout.Children.Add(header);
         appearancePreviewNote.Foreground=SettingsTheme.Quiet;
         appearancePreviewNote.Margin=new(16,6,16,12);
+        // The note sits on the wallpaper under the scene: a dark chip keeps it readable.
+        if(!Accessibility.HighContrast){appearancePreviewNote.Foreground=UI.Brush("#E6FFFFFF");appearancePreviewNote.Background=UI.Brush("#99000000");
+            appearancePreviewNote.Padding=new(9,4,9,5);appearancePreviewNote.HorizontalAlignment=HorizontalAlignment.Left;}
         var stack=new StackPanel {Children={appearancePreviewBody,appearancePreviewNote}};
         // Scenes that are a whole desktop run under the floating caption; other previews start below it.
         appearancePreviewBody.LayoutUpdated+=(_,_)=>
@@ -245,7 +248,8 @@ public sealed partial class SettingsWindow
         appearanceRailTitle.Foreground=SettingsTheme.Bone;
         ThemeInk.SetTone(appearanceRailEye,MayFinderAppearance.Light?Tone.Light:Tone.Dark);
         appearancePreviewName.Foreground=SettingsTheme.Bone;
-        appearancePreviewValue.Foreground=appearancePreviewNote.Foreground=SettingsTheme.Quiet;
+        appearancePreviewValue.Foreground=SettingsTheme.Quiet;
+        if(Accessibility.HighContrast)appearancePreviewNote.Foreground=SettingsTheme.Quiet;
         appearanceRail.Margin=new(inset,6,workspaceSelection==null?inset:7,14);
         bool desktopRail=UsesDesktopPreviewRail(current);
         if(current is not ("Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory))

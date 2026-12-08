@@ -37,6 +37,7 @@ public sealed partial class SettingsWindow
         Color & material|appearance-material
         Surface|appearance-reflections
         Controls & outlines|appearance-controls
+        Context menus|setup-windows-menu
         Typography|appearance-typography
         Text and navigation|appearance-navigation
         Settings material|settings-material
