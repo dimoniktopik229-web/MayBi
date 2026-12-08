@@ -104,7 +104,7 @@ public sealed partial class SettingsWindow
         Grid.SetRow(header,1);Panel.SetZIndex(header,10);
         appearanceRailLayout.Children.Add(header);
         appearancePreviewNote.Foreground=SettingsTheme.Quiet;
-        appearancePreviewNote.Margin=new(0,8,0,0);
+        appearancePreviewNote.Margin=new(16,6,16,12);
         var stack=new StackPanel {Children={appearancePreviewBody,appearancePreviewNote}};
         // Scenes that are a whole desktop run under the floating caption; other previews start below it.
         appearancePreviewBody.LayoutUpdated+=(_,_)=>
@@ -441,11 +441,15 @@ public sealed partial class SettingsWindow
 
     private FrameworkElement AppearanceSettingsMaterial(Settings source)
     {
+        // A small Settings window standing on the card's wallpaper; the native comparison opens from a pill in its corner.
         var preview=CreateSettingsMaterialContents(source,false);
+        preview.Width=520;
+        var window=new Viewbox{Child=preview,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,MaxHeight=172,
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,0,0,12)};
         var action=GeneralAction("Preview native Settings window","Preview native Settings window",OpenSettingsMaterialPreview);
         AutomationProperties.SetAutomationId(action,"settings-material-native-preview");
-        action.Margin=new(0,0,0,8);
-        return new StackPanel {Children={action,preview}};
+        action.HorizontalAlignment=HorizontalAlignment.Right;action.VerticalAlignment=VerticalAlignment.Bottom;action.Margin=new(0,0,12,12);
+        return new Grid {Children={window,action}};
     }
 
     private FrameworkElement AppearanceContrast()

@@ -13,7 +13,7 @@ public sealed partial class SettingsWindow
     private static readonly System.Collections.Generic.HashSet<string> CardDesktopPages=["Application","Notifications",WindowsIntegrationCategory,"Performance"];
 
     private static bool UsesCardDesktop(string category)=>category is "MayStage" or "MayFinder" or "StartMenu" or "StartPet" or "OrganizationTools"
-        or "SmartWarnings" or "Clipboard" or "DesktopTools" or "ActivityCapsules";
+        or "SmartWarnings" or "Clipboard" or "DesktopTools" or "ActivityCapsules" or "Wallpapers";
 
     private double CardDesktopHeight=>appearanceRailScroll is {ActualHeight:>80} scroll?scroll.ActualHeight-2:CardSceneHeight;
 
