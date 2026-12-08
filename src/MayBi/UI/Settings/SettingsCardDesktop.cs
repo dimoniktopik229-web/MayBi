@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -12,7 +12,7 @@ public sealed partial class SettingsWindow
     // Illustrated pages whose overview is the card desktop with the page's own element on it.
     private static readonly System.Collections.Generic.HashSet<string> CardDesktopPages=["Application","Notifications",WindowsIntegrationCategory,"Performance"];
 
-    private static bool UsesCardDesktop(string category)=>category is "MayStage" or "MayFinder" or "StartMenu" or "StartPet" or "OrganizationTools"
+    private static bool UsesCardDesktop(string category)=>category is "MayDock" or "MayStage" or "MayFinder" or "StartMenu" or "StartPet" or "OrganizationTools"
         or "SmartWarnings" or "Clipboard" or "DesktopTools" or "ActivityCapsules" or "Wallpapers";
 
     private double CardDesktopHeight=>appearanceRailScroll is {ActualHeight:>80} scroll?scroll.ActualHeight-2:CardSceneHeight;
