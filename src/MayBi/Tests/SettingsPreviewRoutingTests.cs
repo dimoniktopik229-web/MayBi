@@ -74,7 +74,8 @@ internal static class SettingsPreviewRoutingTests
             string id=category.Id;
             test("Settings contextual preview route for "+id,()=>
             {
-                bool usesSharedPreview=id is not ("Home" or "Wallpapers" or "StartMenuAppearance");
+                // Wallpapers shows the person's own desktop in the shared card; Start appearance keeps its own large preview.
+                bool usesSharedPreview=id is not ("Home" or "StartMenuAppearance");
                 if((bool)context.Invoke(null,[id])! != usesSharedPreview)
                     throw new InvalidOperationException("Unexpected shared preview route: "+id);
             });
