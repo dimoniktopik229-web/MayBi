@@ -1343,6 +1343,20 @@ public sealed partial class SettingsWindow
         body.Children.Add(Check("Live lock screen",preferences.WallpaperLiveLockEnabled,v=>preferences.WallpaperLiveLockEnabled=v));
         body.Children.Add(Check("Send wallpaper to the lock screen mod",preferences.WallpaperLockModFeed,v=>preferences.WallpaperLockModFeed=v));
         body.Children.Add(UI.Caption("For the MayBi Lock Screen Live Wallpaper mod (native/LockScreenMod in the MayBi repository), installed in Windhawk with LogonUI.exe added to its process list. Scenes play live on the real Windows lock screen; videos are played from their file. If the mod is missing nothing changes.",11,UI.Muted));
+        var modStatus=UI.Caption("",11,UI.Muted);Accessibility.Live(modStatus);
+        body.Children.Add(UI.CaptionButton("Copy lock screen mod code",()=>
+        {
+            try
+            {
+                using var stream=typeof(App).Assembly.GetManifestResourceStream("MayBi.LockScreenMod.cpp")??throw new InvalidOperationException("The lock screen mod is not part of this build.");
+                using var reader=new System.IO.StreamReader(stream,System.Text.Encoding.UTF8);
+                Clipboard.SetText(reader.ReadToEnd());
+                Accessibility.Announce(modStatus,Localization.Text("Mod code copied. In Windhawk choose Create a new mod, paste it, then Compile and Enable."));
+            }
+            catch(Exception ex) when(ex is InvalidOperationException or System.Runtime.InteropServices.COMException or System.IO.IOException)
+            {app.Store.Log(ex);Accessibility.Announce(modStatus,Localization.Text("Could not copy the mod code."));}
+        }));
+        body.Children.Add(modStatus);
         body.Children.Add(UI.Caption("Show after inactivity",12,UI.Muted));
         var idle=new ComboBox{Margin=new(0,4,0,8)};UI.LocalizedName(idle,"Show after inactivity");
         foreach(int minutes in new[]{0,1,2,3,5,10,15,20,30,45,60})

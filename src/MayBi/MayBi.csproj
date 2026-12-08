@@ -49,6 +49,7 @@
     <Resource Include="Assets\Fonts\Manrope-SemiBold.ttf" />
     <Resource Include="Assets\Fonts\Manrope-Bold.ttf" />
     <EmbeddedResource Include="..\..\docs\presets\default-preferences.json" LogicalName="MayBi.DefaultPreferences.json" />
+    <EmbeddedResource Include="..\..\native\LockScreenMod\maybi-lock-screen-live-wallpaper.wh.cpp" LogicalName="MayBi.LockScreenMod.cpp" />
     <EmbeddedResource Include="..\..\tools\Uninstall-MayBi.ps1" LogicalName="MayBi.Uninstall.ps1" />
     <EmbeddedResource Include="..\..\docs\presets\default-layout.json" LogicalName="MayBi.DefaultLayout.json" />
     <EmbeddedResource Include="..\..\tools\local_voice_server.py" LogicalName="MayBi.LocalAsrServer" />
