@@ -21,7 +21,7 @@ internal sealed class MayFinderTrayView : StackPanel, IDisposable
     private readonly StackPanel rows=new();
     private readonly TextBlock status=UI.Text("",11,MayFinderAppearance.Muted);
     private readonly Button apps,system,refresh;
-    private readonly Button windowsArea;
+    private readonly Button windowsArea,restartExplorer;
     private readonly Border contextFailure=new(){CornerRadius=new(10),Padding=new(8),Margin=new(4,2,4,7)};
     private readonly Func<bool>? showWindowsArea;
     private IReadOnlyList<MayFinderTrayItem> items=Array.Empty<MayFinderTrayItem>();
@@ -83,11 +83,41 @@ internal sealed class MayFinderTrayView : StackPanel, IDisposable
         var failureContent=new StackPanel();
         var failureText=UI.Caption("MayBi could not open this menu directly.",12,MayFinderAppearance.Ink);
         failureText.TextWrapping=TextWrapping.Wrap;
-        failureContent.Children.Add(failureText);failureContent.Children.Add(windowsArea);
+        // Icons registered before MayBi attached to Explorer cannot be captured.
+        // Restarting Explorer makes every application register its icon again.
+        restartExplorer=CaptionButton("Restart Windows Explorer",()=>
+        {
+            if(disposed)return;
+            bool restarted=RestartExplorer();
+            SetStatus(restarted?"Windows Explorer is restarting. Reopen this panel in a few seconds and try the menu again.":"Windows Explorer could not be restarted.");
+            if(restarted)completed();
+        });
+        restartExplorer.Margin=new(0,6,0,0);
+        restartExplorer.ToolTip=Localization.Text("Open application windows stay open. Every tray icon is registered again so its menu can open from here.");
+        AutomationProperties.SetAutomationId(restartExplorer,"RestartExplorerForTrayMenus");
+        failureContent.Children.Add(failureText);failureContent.Children.Add(restartExplorer);failureContent.Children.Add(windowsArea);
         contextFailure.Background=MayFinderAppearance.Tile;contextFailure.Child=failureContent;
         AutomationProperties.SetAutomationId(contextFailure,"TrayContextFailure");
         Select(false);
         Loaded+=OnLoaded;
+    }
+
+    // Only the current user's own shell is stopped; Windows starts it again.
+    private static bool RestartExplorer()
+    {
+        try
+        {
+            string expected=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
+            int session=System.Diagnostics.Process.GetCurrentProcess().SessionId;bool any=false;
+            foreach(var process in System.Diagnostics.Process.GetProcessesByName("explorer"))
+                using(process)
+                {
+                    if(process.SessionId!=session||!string.Equals(process.MainModule?.FileName,expected,StringComparison.OrdinalIgnoreCase))continue;
+                    process.Kill();any=true;
+                }
+            return any;
+        }
+        catch(Exception ex)when(ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException or UnauthorizedAccessException){return false;}
     }
 
     private void OnLoaded(object sender,RoutedEventArgs e){Loaded-=OnLoaded;_ = Refresh();}

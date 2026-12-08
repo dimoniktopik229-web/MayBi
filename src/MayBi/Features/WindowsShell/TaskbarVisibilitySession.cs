@@ -85,6 +85,15 @@ internal sealed class TaskbarVisibilitySession
         return owned.Count==0;
     }
 
+    // TaskbarCreated is also broadcast by MayBi's tray observer so apps
+    // re-announce their icons. Only a replaced Explorer taskbar is a real
+    // shell change; otherwise keep the user's hidden taskbars hidden.
+    internal void ShellAnnounced()
+    {
+        if(Hidden&&owned.Values.All(windows.IsCurrent)){Refresh();return;}
+        ShellChanged();
+    }
+
     internal void ShellChanged()
     {
         Restore();

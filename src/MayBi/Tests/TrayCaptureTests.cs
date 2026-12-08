@@ -46,10 +46,10 @@ internal static class TrayCaptureTests
             var evidence=json.RootElement;
             test("Tray context diagnostics serialize the actual legacy owner tuple without pointer conversion or UID truncation",evidence.GetProperty("OwnerHwnd").GetInt64()==0x123456&&evidence.GetProperty("Uid").GetUInt32()==uint.MaxValue&&evidence.GetProperty("Callback").GetUInt32()==0x8001&&evidence.GetProperty("Version").GetUInt32()==0&&evidence.GetProperty("OwnerThread").GetUInt32()==71&&evidence.GetProperty("OwnerClass").GetString()=="Synthetic_NotifyIconHostWindow");
         }
-        string dispatchStage=TrayContextForeground.Dispatch(dispatchTarget,-10,20,pid=>{grantedBeforePost=pid==42;return grantedBeforePost;},(hwnd,callback,w,l)=>{posted++;return grantedBeforePost&&hwnd==dispatchTarget.Owner&&callback==dispatchTarget.Callback&&w==TrayContextProtocol.Messages(4,31,-10,20)[0].W&&l==TrayContextProtocol.Messages(4,31,-10,20)[0].L;});
-        test("Tray dispatch grants only the exact captured owner before queuing its genuine native callback",dispatchStage=="CallbackQueued"&&posted==1);
+        string dispatchStage=TrayContextForeground.Dispatch(dispatchTarget,-10,20,pid=>{grantedBeforePost=pid==42;return grantedBeforePost;},(hwnd,callback,w,l)=>{var expected=TrayContextProtocol.Messages(4,31,-10,20)[posted];posted++;return grantedBeforePost&&hwnd==dispatchTarget.Owner&&callback==dispatchTarget.Callback&&w==expected.W&&l==expected.L;});
+        test("Tray dispatch grants only the exact captured owner before queuing its genuine native callback",dispatchStage=="CallbackQueued"&&posted==3);
         posted=0;
-        test("Tray dispatch still posts the callback when foreground authority is denied",TrayContextForeground.Dispatch(dispatchTarget,0,0,_=>false,(_,_,_,_)=>{posted++;return true;})==TrayContextForeground.QueuedWithoutForeground&&posted==1);
+        test("Tray dispatch still posts the callback when foreground authority is denied",TrayContextForeground.Dispatch(dispatchTarget,0,0,_=>false,(_,_,_,_)=>{posted++;return true;})==TrayContextForeground.QueuedWithoutForeground&&posted==3);
         posted=0;
         test("Tray dispatch invalid protocol cannot grant foreground authority or post guessed messages",TrayContextForeground.Dispatch(dispatchTarget with{Version=8},0,0,Grant,(_,_,_,_)=>{posted++;return true;})=="InvalidDispatchTarget"&&grants==1&&posted==0);
         test("Tray dispatch reports a failed callback separately from queued success",TrayContextForeground.Dispatch(dispatchTarget,0,0,_=>true,(_,_,_,_)=>false)=="CallbackPostFailed");
@@ -86,6 +86,20 @@ internal static class TrayCaptureTests
         test("Tray capture a new Explorer epoch cannot inherit the old protocol",!cache.TryGet(identity,out _));
         cache.Observe(add,true,stamp,2);cache.RemoveWindow(owner);
         test("Tray capture destroyed owner HWND invalidates every alias",!cache.TryGet(identity,out _));
+        var existing=new TrayCaptureCache();
+        test("Tray capture a refused re-ADD of an icon registered before MayBi recovers its callback with an inferred version3",existing.ObserveExisting(add,stamp,1)&&existing.TryGet(identity,out var recovered)&&recovered.Callback==0x8001&&recovered.Version==3);
+        existing.Observe(add with{Operation=4,Version=4},true,stamp,1);
+        test("Tray capture a SETVERSION after a refused re-ADD replaces the inferred version",existing.TryGet(identity,out var negotiated)&&negotiated.Version==4&&negotiated.Callback==0x8001);
+        test("Tray capture a refused re-ADD never overrides an already accepted callback",!existing.ObserveExisting(add with{Callback=0x8005},stamp,1)&&existing.TryGet(identity,out var kept)&&kept.Callback==0x8001);
+        test("Tray capture a refused re-ADD without a valid callback or as another operation recovers nothing",!new TrayCaptureCache().ObserveExisting(add with{Flags=0x20},stamp,1)&&!new TrayCaptureCache().ObserveExisting(add with{Operation=1},stamp,1));
+        test("Tray capture inferred versions are never written to the warm handoff",existing.Export(1).Length==1&&new Func<bool>(()=>{var c=new TrayCaptureCache();c.ObserveExisting(add,stamp,1);return c.Export(1).Length==0;})());
+        test("Tray Qt convention matches only Qt tray message window classes",TrayQtConvention.IsTrayWindowClass("Qt6111TrayIconMessageWindowClass")&&TrayQtConvention.IsTrayWindowClass("Qt51519TrayIconMessageWindowClass")&&!TrayQtConvention.IsTrayWindowClass("QtTrayIconMessageWindowClass")&&!TrayQtConvention.IsTrayWindowClass("QtXTrayIconMessageWindowClass")&&!TrayQtConvention.IsTrayWindowClass("Electron_NotifyIconHostWindow"));
+        var qt=new TrayCaptureCache();var qtAdd=add with{IconGuid=Guid.Empty,Flags=1,Uid=0,Callback=TrayQtConvention.Callback};
+        test("Tray Qt convention adopts WM_APP+101 with NOTIFYICON_VERSION_4 for a pre-start Qt icon",qt.ObserveExisting(qtAdd,stamp,1,TrayQtConvention.Version)&&qt.TryGet(qtAdd.Identity,out var qtTarget)&&qtTarget.Callback==0x8065&&qtTarget.Version==4&&qt.Export(1).Length==0);
+        var qtModified=new TrayCaptureCache();qtModified.Observe(qtAdd with{Operation=1},true,stamp,1);bool modifiedReady=qtModified.TryGet(qtAdd.Identity,out _);
+        test("Tray Qt convention completes a pre-start Qt icon already known from a MODIFY with its callback",!modifiedReady&&qtModified.ObserveExisting(qtAdd,stamp,1,TrayQtConvention.Version)&&qtModified.TryGet(qtAdd.Identity,out var modifiedTarget)&&modifiedTarget.Callback==0x8065&&modifiedTarget.Version==4&&qtModified.Export(1).Length==0);
+        var qtOther=new TrayCaptureCache();qtOther.Observe(qtAdd with{Operation=1,Callback=0x8001},true,stamp,1);
+        test("Tray Qt convention never overrides a different callback learned from a MODIFY",!qtOther.ObserveExisting(qtAdd,stamp,1,TrayQtConvention.Version)&&!qtOther.TryGet(qtAdd.Identity,out _));
         var separate=new TrayCaptureCache();var otherGuid=Guid.NewGuid();
         var first=add with{Uid=0};var second=first with{IconGuid=otherGuid,Callback=0x8002};var legacy=first with{IconGuid=Guid.Empty,Flags=1,Callback=0x8003};
         separate.Observe(first,true,stamp,1);separate.Observe(first with{Operation=4,Version=4},true,stamp,1);
@@ -137,7 +151,8 @@ internal static class TrayCaptureTests
         test("Tray warm handoff cannot overwrite protocol already captured in the current host",hintCache.TryGet(identity,out var preserved)&&preserved.Callback==0x8009&&preserved.Version==3);
         var v3=TrayContextProtocol.Messages(3,0xfedcba98,-10,20);var v4=TrayContextProtocol.Messages(4,31,-10,20);
         test("Tray context v3 sends additional unpacked WM_CONTEXTMENU and preserves full32-bit UID",v3.Length==3&&v3[2].W.ToInt64()==0xfedcba98&&v3[2].L.ToInt64()==0x7b);
-        test("Tray context v4 packs signed screen coordinates and16-bit icon identity",v4.Length==1&&(short)(v4[0].W.ToInt64()&0xffff)==-10&&(short)((v4[0].W.ToInt64()>>16)&0xffff)==20&&((v4[0].L.ToInt64()>>16)&0xffff)==31&&(v4[0].L.ToInt64()&0xffff)==0x7b);
+        test("Tray context v4 packs signed screen coordinates and16-bit icon identity",v4.Length==3&&v4.All(m=>(short)(m.W.ToInt64()&0xffff)==-10&&(short)((m.W.ToInt64()>>16)&0xffff)==20&&((m.L.ToInt64()>>16)&0xffff)==31)&&(v4[2].L.ToInt64()&0xffff)==0x7b);
+        test("Tray context v4 delivers RBUTTONDOWN and RBUTTONUP before WM_CONTEXTMENU like Explorer",(v4[0].L.ToInt64()&0xffff)==0x204&&(v4[1].L.ToInt64()&0xffff)==0x205);
         string directory=Path.Combine(Path.GetTempPath(),"MayBi.TrayCaptureTests."+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(directory);string path=Path.Combine(directory,"fixture.bin");
         try
         {

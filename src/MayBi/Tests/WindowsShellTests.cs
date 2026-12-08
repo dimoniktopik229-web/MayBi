@@ -75,6 +75,13 @@ internal static class WindowsShellTests
             state.SetHidden(true,true);Assert(state.Hidden && !fake.Windows[0].Visible);
             state.ShellChanged();Assert(!state.Hidden && fake.Windows[0].Visible);
         });
+        test("Windows taskbar a TaskbarCreated re-announcement without a new Explorer keeps taskbars hidden",()=>
+        {
+            var fake=new FakeWindows([Bar(1)]);var state=new TaskbarVisibilitySession(fake);state.SetHidden(true,true);
+            state.ShellAnnounced();Assert(state.Hidden && !fake.Windows[0].Visible);
+            fake.Windows[0]=Bar(9) with{Owner=new(77,1234)};
+            state.ShellAnnounced();Assert(!state.Hidden && fake.Windows[0].Visible);
+        });
         test("Windows taskbar partial hiding failure restores earlier monitors",()=>
         {
             var fake=new FakeWindows([Bar(1),Bar(2)]){FailHide=(IntPtr)2};var state=new TaskbarVisibilitySession(fake);
