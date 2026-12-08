@@ -55,23 +55,61 @@ public sealed partial class SettingsWindow
 
     // Sidebar layout: the Codex bar still owns the shared navigation state (search overlay, materials),
     // but its category buttons are listed vertically and the "All sections" toggle is not shown.
+    // The sidebar is short, as the owner chose: a few places at the top level, Windows look in one
+    // folding group, the rest of the pages folded into a few groups, and MayBi's own settings last.
+    private static readonly string[] SidebarTop=["Home","Wallpapers","WidgetBuilder"];
+    private static readonly (string Key,string Label,string[] Pages)[] SidebarGroups=
+    [
+        ("WindowsLook","Windows look",["MayDock","StartMenu",StartMenuAppearanceCategory,StartPetCategory,"Launch","MayFinder","MayStage","ActivityCapsules"]),
+        ("Island","Island",["Appearance",IslandPetCategory,"Ambience","Motion","Layout","Visibility","Controls","Content","ModeFeatures","Audio","Clipboard","Weather","System"]),
+        ("Tools","Tools",["CaptureTools","DesktopTools","OrganizationTools","SmartWarnings"]),
+        ("Assistant","Assistant",["AI"]),
+        ("App","MayBi settings",["Application",WindowsIntegrationCategory,SettingsWindowAppearanceCategory,"Notifications","Performance"]),
+    ];
+    private readonly System.Collections.Generic.Dictionary<string,string> sidebarGroupOf=new(StringComparer.Ordinal);
+
     private void BuildNavigation(StackPanel navigation)
     {
         BuildSettingsNavigation();
         settingsNavigation.Children.Clear();
         catalogueButton.Visibility=Visibility.Collapsed;
-        navigation.Children.Add(navigationButtons["Home"]);
-        foreach(var (group,label) in catalogueColumns.SelectMany(c=>c))
+        foreach(var id in SidebarTop)
         {
-            navigation.Children.Add(NavigationGroupHeading(group,label));
-            foreach(var category in SettingsCategories.Where(c=>c.Id!="Home"&&c.Group==group))
+            var button=id=="Home"?navigationButtons["Home"]:CreateCategoryButton(Category(id));
+            // The widget builder reads simply as "Widgets" in the short sidebar.
+            if(id=="WidgetBuilder")ConfigureNavigationButton(button,Localization.Text("Widgets"),"widget-builder",CategoryIcon(id));
+            navigation.Children.Add(button);
+        }
+        foreach(var (key,label,pages) in SidebarGroups)
+        {
+            navigation.Children.Add(NavigationGroupHeading(key,label));
+            foreach(var id in pages)
             {
-                var button=CreateCategoryButton(category);
+                sidebarGroupOf[id]=key;
+                var button=CreateCategoryButton(Category(id));
                 // Pages sit a step in from their group, so the tree reads at a glance.
                 button.Margin=new(12,0,4,1);
                 navigation.Children.Add(button);
             }
+            // Presets is a place of its own, right after the Windows look group.
+            if(key=="WindowsLook")navigation.Children.Add(SidebarPresets());
         }
+        // Pages not placed above still get a home, so nothing becomes unreachable.
+        foreach(var category in SettingsCategories.Where(c=>c.Id!="Home"&&!SidebarTop.Contains(c.Id)&&!sidebarGroupOf.ContainsKey(c.Id)))
+        {
+            sidebarGroupOf[category.Id]="App";
+            var button=CreateCategoryButton(category);button.Margin=new(12,0,4,1);navigation.Children.Add(button);
+        }
+    }
+
+    private Button SidebarPresets()
+    {
+        var button=UI.CaptionButton("Presets",()=>OpenPresets());
+        UI.Named(button,Localization.Text("Presets"));
+        ConfigureNavigationButton(button,Localization.Text("Presets"),"tile-mode-profiles","layers");
+        AutomationProperties.SetAutomationId(button,"sidebar-presets");
+        SetNavigationSelection(button,false);
+        return button;
     }
 
     private FrameworkElement SidebarNavigation(StackPanel navigation)
