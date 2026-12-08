@@ -66,7 +66,7 @@ public sealed partial class SettingsWindow : StableWindow
         brand.Children.Add(UI.Text("MayBi",17));top.Children.Add(brand);
         var searchHost=new Border{Margin=new(20,0,0,0),MaxWidth=420,HorizontalAlignment=HorizontalAlignment.Stretch};Grid.SetColumn(searchHost,1);top.Children.Add(searchHost);top.ColumnDefinitions.Add(new(){Width=GridLength.Auto});top.Children.Add(ChangesPill());top.ColumnDefinitions.Add(new(){Width=GridLength.Auto});top.Children.Add(ModeBar());root.Children.Add(top);
         var navigation=new StackPanel();BuildNavigation(navigation);InitializeSettingsDetailSwitch();
-        var bodyLayout=new Grid();bodyLayout.ColumnDefinitions.Add(new(){Width=new GridLength(226)});bodyLayout.ColumnDefinitions.Add(new());Grid.SetRow(bodyLayout,2);root.Children.Add(bodyLayout);
+        var bodyLayout=new Grid();bodyLayout.ColumnDefinitions.Add(new(){Width=new GridLength(250)});bodyLayout.ColumnDefinitions.Add(new());Grid.SetRow(bodyLayout,2);root.Children.Add(bodyLayout);
         bodyLayout.Children.Add(SidebarNavigation(navigation));
         var main=new Grid{Resources=SettingsTheme.ChromeResources()};Grid.SetColumn(main,1);bodyLayout.Children.Add(main);main.RowDefinitions.Add(new());main.RowDefinitions.Add(new(){Height=GridLength.Auto});
         var workspace=new Grid();Grid.SetRow(workspace,0);main.Children.Add(workspace);InitializePresetsGallery(main,workspace);

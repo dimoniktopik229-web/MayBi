@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -65,7 +65,12 @@ public sealed partial class SettingsWindow
         {
             navigation.Children.Add(NavigationGroupHeading(group,label));
             foreach(var category in SettingsCategories.Where(c=>c.Id!="Home"&&c.Group==group))
-                navigation.Children.Add(CreateCategoryButton(category));
+            {
+                var button=CreateCategoryButton(category);
+                // Pages sit a step in from their group, so the tree reads at a glance.
+                button.Margin=new(12,0,4,1);
+                navigation.Children.Add(button);
+            }
         }
     }
 
@@ -197,10 +202,10 @@ public sealed partial class SettingsWindow
     {
         button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         button.VerticalContentAlignment=VerticalAlignment.Center;
-        button.Padding=new(8,5,8,5);
+        button.Padding=new(8,4,8,4);
         button.Margin=new(0,0,5,1);
-        button.Tag=new CornerRadius(5);
-        button.MinHeight=33;
+        button.Tag=new CornerRadius(8);
+        button.MinHeight=32;
         button.BorderThickness=new(1);
         var row=new DockPanel();
         if(ending!=null)
@@ -208,18 +213,26 @@ public sealed partial class SettingsWindow
             DockPanel.SetDock(ending,Dock.Right);
             row.Children.Add(ending);
         }
-        var glyph=NavigationGlyph(image,fallback,20);
-        glyph.Margin=new(0,0,9,0);
+        // A short accent bar marks the open page; it stays hidden on the others.
+        var accent=new Border{Width=3,Height=14,CornerRadius=new(1.5),Margin=new(-5,0,6,0),Tag=NavigationAccentTag,
+            Background=Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.Bone,Opacity=0,VerticalAlignment=VerticalAlignment.Center};
+        DockPanel.SetDock(accent,Dock.Left);
+        row.Children.Add(accent);
+        var glyph=NavigationGlyph(image,fallback,18);
+        glyph.Margin=new(0,0,10,0);
         DockPanel.SetDock(glyph,Dock.Left);
         row.Children.Add(glyph);
         var text=UI.Text(caption,12);
         text.VerticalAlignment=VerticalAlignment.Center;
+        text.TextWrapping=TextWrapping.NoWrap;text.TextTrimming=TextTrimming.CharacterEllipsis;
         text.SetBinding(TextBlock.ForegroundProperty,new Binding(nameof(Control.Foreground)){Source=button});
         text.SetBinding(TextBlock.FontWeightProperty,new Binding(nameof(Control.FontWeight)){Source=button});
         MayFinderAppearance.Preserve(text);
         row.Children.Add(text);
         button.Content=row;
     }
+
+    private const string NavigationAccentTag="nav-accent";
 
     private static FrameworkElement NavigationGlyph(string image,string fallback,double size)
     {
@@ -313,9 +326,11 @@ public sealed partial class SettingsWindow
             ? selected?SystemColors.HighlightTextBrush:SystemColors.WindowTextBrush
             : SettingsTheme.Bone;
         button.Background=selected
-            ? Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush("#208C8C8C")
+            ? Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush("#1FFFFFFF")
             : Brushes.Transparent;
-        button.BorderBrush=selected?SettingsTheme.Line:Brushes.Transparent;
+        button.BorderBrush=Brushes.Transparent;
+        if(button.Content is DockPanel row)
+            foreach(var bar in row.Children.OfType<Border>().Where(b=>Equals(b.Tag,NavigationAccentTag)))bar.Opacity=selected?1:0;
         MayFinderAppearance.Preserve(button);
     }
 

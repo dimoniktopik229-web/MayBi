@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -54,13 +54,13 @@ public sealed partial class SettingsWindow
     // Collapsible group title in the wide-tracked uppercase style; the page you are on never hides.
     private FrameworkElement NavigationGroupHeading(string group,string label)
     {
-        var chevron=UI.Caption("\u2304",11,SettingsTheme.Quiet);
+        var chevron=UI.Caption("\u203A",14,SettingsTheme.Quiet);chevron.Width=12;chevron.TextAlignment=TextAlignment.Center;chevron.VerticalAlignment=VerticalAlignment.Center;
         var title=UI.Caption(SpacedTitle(Localization.Text(label)),10,SettingsTheme.Quiet);
         title.FontFamily=SettingsTheme.Display;title.FontWeight=FontWeights.Bold;title.VerticalAlignment=VerticalAlignment.Center;
         var row=new DockPanel{LastChildFill=true};DockPanel.SetDock(chevron,Dock.Right);chevron.Margin=new(0,0,10,0);chevron.RenderTransformOrigin=new(.5,.5);
         row.Children.Add(chevron);row.Children.Add(title);
         var button=UI.CaptionButton(label,()=>{});
-        button.Content=row;button.Padding=new(10,5,4,5);button.Margin=new(0,14,0,3);button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Tag=new CornerRadius(8);
+        button.Content=row;button.Padding=new(10,7,4,7);button.Margin=new(0,6,0,1);button.MinHeight=32;button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Tag=new CornerRadius(8);
         System.Windows.Automation.AutomationProperties.SetName(button,Localization.Text(label));
         System.Windows.Automation.AutomationProperties.SetHeadingLevel(button,System.Windows.Automation.AutomationHeadingLevel.Level2);
         // Every group starts folded; only the person unfolds one.
@@ -75,7 +75,7 @@ public sealed partial class SettingsWindow
         foreach(var (group,chevron) in navigationChevrons)
         {
             bool folded=collapsedGroups.Contains(group);
-            chevron.RenderTransform=new RotateTransform(folded?-90:0);
+            chevron.RenderTransform=new RotateTransform(folded?0:90);
             if(navigationGroups.TryGetValue(group,out var heading))
                 System.Windows.Automation.AutomationProperties.SetItemStatus(heading,Localization.Text(folded?"Collapsed":"Expanded"));
         }
