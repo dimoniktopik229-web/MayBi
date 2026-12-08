@@ -51,6 +51,14 @@ public sealed partial class SettingsWindow : StableWindow
         Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.Void;Foreground=Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Bone;FontFamily=SettingsTheme.Body;FontSize=13;
         Icon=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/island.ico"));
         Resources[typeof(CheckBox)]=FindResource("SettingsSwitch");
+        // Tile previews show the real tool page; it is inert here because its navigation is never current.
+        ToolSettingsPreview.ToolPage=route=>
+        {
+            if(app.Tools==null)return null;
+            try{return app.Tools.Page(route,new ToolPageNavigation(()=>false,_=>{},()=>{},()=>new ToolPageLease(()=>{})));}
+            catch(Exception ex) when(ex is InvalidOperationException or ArgumentException){app.Store.Log(ex);return null;}
+        };
+        Closed+=(_,_)=>ToolSettingsPreview.ToolPage=null;
         InitializeSettingsBounds();InitializeMaterial();
         SettingsTheme.UpdateChromeResources(Resources);
         SettingsChoiceMenu.Install(Resources);
