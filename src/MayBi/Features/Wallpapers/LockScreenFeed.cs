@@ -26,6 +26,7 @@ internal sealed class LockScreenFeed:IDisposable
     private bool disposed;
     internal LockScreenFeedMode Mode {get;private set;}
     internal string Path {get;private set;}="";
+    internal uint Placement {get;private set;}=uint.MaxValue;
 
     internal LockScreenFeed()
     {
@@ -48,22 +49,32 @@ internal sealed class LockScreenFeed:IDisposable
         get
         {
             if(disposed)return false;
-            uint tick=view.ReadUInt32(DemandOffset);if(tick==0)return false;
+            uint tick;
+            try{tick=view.ReadUInt32(DemandOffset);}catch(ObjectDisposedException){return false;}
+            if(tick==0)return false;
             uint age=unchecked((uint)Environment.TickCount-tick);
             return age<DemandWindow.TotalMilliseconds;
         }
     }
 
-    internal void SetMode(LockScreenFeedMode mode,string path="")
+    // MayBi placement names -> mod fit codes (0 cover, 1 stretch, 2 fit, 3 center).
+    internal static uint PlacementCode(string? placement)=>placement switch{"Fill"=>0u,"Stretch"=>1u,"Fit"=>2u,"Center"=>3u,_=>uint.MaxValue};
+
+    internal void SetMode(LockScreenFeedMode mode,string path="",string? placement=null)
     {
         if(disposed)return;
         if(mode==LockScreenFeedMode.File&&(path.Length==0||path.Length>=PathMax||path.Contains('\0')))mode=LockScreenFeedMode.None;
         if(mode!=LockScreenFeedMode.File)path="";
-        lock(sync)
+        uint code=mode==LockScreenFeedMode.None?uint.MaxValue:PlacementCode(placement);
+        try
         {
-            if(Mode==mode&&Path==path)return;
-            BeginWrite();WriteMode(mode,path);EndWrite();
+            lock(sync)
+            {
+                if(disposed||(Mode==mode&&Path==path&&Placement==code))return;
+                BeginWrite();WriteMode(mode,path,code);EndWrite();
+            }
         }
+        catch(Exception ex) when(ex is ObjectDisposedException or UnauthorizedAccessException or System.IO.IOException){}
     }
 
     // Copies one BGRA frame (top-down, stride = width*4) when the lock screen wants it.
@@ -72,25 +83,33 @@ internal sealed class LockScreenFeed:IDisposable
         if(disposed||Mode!=LockScreenFeedMode.Frames||!Demanded)return false;
         if(width<16||height<16||width>MaximumWidth||height>MaximumHeight)return false;
         int bytes=width*height*4;if(frame.Length<bytes)return false;
-        lock(sync)
+        // Runs on the scene reader thread: never let a closing feed throw into it.
+        try
         {
-            if(disposed)return false;
-            BeginWrite();
-            view.Write(20,(uint)width);view.Write(24,(uint)height);view.Write(28,(uint)(width*4));
-            view.WriteArray(HeaderSize,frame,0,bytes);
-            EndWrite();
+            lock(sync)
+            {
+                if(disposed||Mode!=LockScreenFeedMode.Frames)return false;
+                BeginWrite();
+                try
+                {
+                    view.Write(20,(uint)width);view.Write(24,(uint)height);view.Write(28,(uint)(width*4));
+                    view.WriteArray(HeaderSize,frame,0,bytes);
+                }
+                finally{EndWrite();}
+            }
+            return true;
         }
-        return true;
+        catch(Exception ex) when(ex is ObjectDisposedException or UnauthorizedAccessException or System.IO.IOException){return false;}
     }
 
-    private void WriteMode(LockScreenFeedMode mode,string path)
+    private void WriteMode(LockScreenFeedMode mode,string path,uint placement=uint.MaxValue)
     {
-        view.Write(16,(uint)mode);
+        view.Write(16,(uint)mode);view.Write(32,placement);
         var chars=path.ToCharArray();
         view.WriteArray(PathOffset,chars,0,chars.Length);
         if(chars.Length<PathMax)view.Write(PathOffset+chars.Length*2,(char)0);
         view.Write(36,(uint)chars.Length);
-        Mode=mode;Path=path;
+        Mode=mode;Path=path;Placement=placement;
     }
     // Odd sequence = writing. The reader copies, then rejects the copy if the
     // sequence moved, so it never shows a half-written frame.
