@@ -35,7 +35,7 @@ public sealed partial class SettingsWindow
             UI.Text(Localization.Text("Real audio levels drive the bars. Quiet playback can use decorative motion when no level is available."),11,UI.Muted),
             Check("Volume indicator above windows",s.VolumeFeedback,v=>s.VolumeFeedback=v),
             VolumeIndicatorChoices(),
-            Check("Use MayBi for standard volume keys",s.ReplaceSystemVolumeKeys,v=>s.ReplaceSystemVolumeKeys=v),
+            WindowsIntegrationLink("volumeKeys"),
             Check("Closed-island brightness indicator",s.BrightnessFeedback,v=>s.BrightnessFeedback=v),brightnessState,
             UI.Text(Localization.Text("Brightness indication requires Windows display-brightness events. Unsupported displays cannot report changes; no brightness is adjusted."),11,UI.Muted)));
     }
@@ -46,6 +46,7 @@ public sealed partial class SettingsWindow
         string[] ids=["Seam","Glass","Ring","Vertical","Wave"];
         string[] labels=["Light seam","Glass fill","Ring","Vertical","Wave"];
         var group=new StackPanel{Margin=new(0,8,0,10)};
+        AutomationProperties.SetAutomationId(group,"volume-indicator-choices");
         group.Children.Add(UI.Caption("Volume indicator style",12));
         var box=new ComboBox{ItemTemplate=Localization.OptionTemplate,ItemsSource=labels,
             SelectedIndex=Math.Max(0,Array.IndexOf(ids,s.VolumeIndicatorStyle)),Margin=new(0,5,0,8)};
@@ -82,8 +83,8 @@ public sealed partial class SettingsWindow
             for(int i=0;i<ids.Length;i++)
             {
                 bool selected=s.VolumeIndicatorStyle==ids[i];
-                buttons[i].Background=selected?SettingsTheme.LimeWash:SettingsTheme.FloatingSurface;
-                buttons[i].BorderBrush=selected?SettingsTheme.Lime:SettingsTheme.Line;
+                buttons[i].Background=selected?SettingsTheme.SelectionSurface:SettingsTheme.FloatingSurface;
+                buttons[i].BorderBrush=selected?SettingsTheme.NeutralAccent:SettingsTheme.Line;
                 captions[i].Text=Localization.Text(labels[i])+(selected?" · "+Localization.Text("Selected"):"");
                 AutomationProperties.SetItemStatus(buttons[i],Localization.Text(selected?"Selected":"Not selected"));
             }

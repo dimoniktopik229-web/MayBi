@@ -162,8 +162,8 @@ public sealed partial class SettingsWindow
         AutomationProperties.SetAutomationId(reset,prefix+"-reset");
         page.Children.Add(reset);
         RefreshVisibility();
+        restoreWorkspacePreview=()=>Select(fallback);
         Select(initial!=null&&rows.ContainsKey(initial)?initial:fallback);
-        if(initial==null)disclosures[0].IsExpanded=true;
         return RefreshVisibility;
     }
 

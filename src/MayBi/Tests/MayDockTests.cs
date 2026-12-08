@@ -13,6 +13,25 @@ internal static class MayDockTests
         DockPanelOptionsTests.Run(test);
         static void Assert(bool ok,string reason){if(!ok)throw new Exception(reason);}
         static DockWindow Win(int handle,string path,string title,bool minimized=false)=>new(new(handle),1,path,"Synthetic",title,"main",minimized);
+        test("MayDock only uses a foreground event that matches the clicked tile during a null transition",()=>
+        {
+            var window=Win(100,@"C:\Fixture\Active.exe","Active");
+            var active=new DockWindowIdentity(window.Handle,window.Pid);
+            var other=new DockWindowIdentity(new(101),window.Pid);
+            var recycled=new DockWindowIdentity(window.Handle,window.Pid+1);
+            var dock=new IntPtr(102);
+            bool MatchesTarget(DockWindowIdentity identity)=>identity.Matches(window);
+            var observed=MayDockWindow.MouseActivationTarget(default,active,MatchesTarget);
+            var down=DockWindowPress.Capture(dock,new(dock,2),observed);
+            Assert(DockWindowActions.ShouldMinimize(window,true,false,default,false,down.Foreground,dock),
+                "The matching foreground event did not survive the null foreground handoff.");
+            Assert(MayDockWindow.MouseActivationTarget(other,active,MatchesTarget)==default&&
+                MayDockWindow.MouseActivationTarget(default,other,MatchesTarget)==default&&
+                MayDockWindow.MouseActivationTarget(default,recycled,MatchesTarget)==default,
+                "MayDock accepted a newer different window or a reused HWND.");
+            Assert(!DockWindowActions.ShouldMinimize(window,true,false,other,false,down.Foreground,dock),
+                "A different live foreground on release did not supersede the press.");
+        });
         test("MayDock pins remain independent, validate settings and preserve saved order",()=>
         {
             var s=new Settings{MayDockIconSize=500,MayDockMagnification=-5,MayStagePreviewSize=2,MayDockEdge="Bad",MayStageEdge="Top",MayDockPins=[
@@ -34,6 +53,15 @@ internal static class MayDockTests
             Assert(first.Length==3&&first[0].Pinned&&first[0].Windows.Length==2&&first[0].Windows.Any(w=>w.Minimized),"Pinned windows failed to merge.");
             var next=projection.Build(pins,matches,[c,a2,b,a],true);Assert(next.Select(x=>x.Id).SequenceEqual(first.Select(x=>x.Id)),"Running icons jumped on foreground change.");
             Assert(projection.Build(pins,matches,[c,a,b],false).Length==1,"Running-only visibility altered pinned items.");
+
+            var package=new Shortcut{Name="Packaged fixture",Target=@"shell:AppsFolder\Fixture_app!Main",AppId="Fixture_app!Main"};
+            matches[DockPinPolicy.Identity(package)]=DockPinPolicy.Key("",package.AppId);
+            var packagedWindow=a with{AppId=package.AppId};
+            var desktopFirst=projection.Build([p,package],matches,[packagedWindow],true);
+            var packageFirst=projection.Build([package,p],matches,[packagedWindow],true);
+            Assert(desktopFirst.Length==2&&desktopFirst[0].Windows.Single()==packagedWindow&&desktopFirst[1].Windows.Length==0&&
+                packageFirst.Length==2&&packageFirst[0].Windows.Single()==packagedWindow&&packageFirst[1].Windows.Length==0,
+                "The first pin must receive a window matched by both executable and package identity.");
         });
         test("MayDock placement works on left and bottom edges across negative-coordinate monitors",()=>
         {

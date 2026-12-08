@@ -46,6 +46,13 @@ internal static class CornerStartDiagnostics
                 check("Corner Start companion is beside menu "+corner,menu.PhoneVisible);
                 menu.ApplySettings();await Task.Delay(40);check("Corner Start settings refresh preserves open menu "+corner,menu.IsOpen && menu.RevealProgress>.99 && menu.PhoneVisible);
                 check("Corner Start search fits "+corner,menu.SearchBox.ActualWidth>80 && menu.SearchBox.ActualHeight>=20);
+                var pin=Diagnostics.Descendants(menu).OfType<Button>().Single(button=>UI.Identity(button)=="Pin Start");
+                pin.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));check("Start pin changes state without closing "+corner,menu.StartPinned&&menu.IsOpen);
+                pin.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));check("Start pin can be released "+corner,!menu.StartPinned&&menu.IsOpen);
+                check("Start background is available through its own context command "+corner,
+                    menu.BackgroundMenu?.Items.OfType<MenuItem>().Any(item=>UI.Identity(item)=="Customize Start background"&&item.Icon!=null)==true);
+                check("Start background fades continuously behind the greeting and search "+corner,
+                    menu.BackgroundVisual is {IsVisible:true,OpacityMask:not null,Height:175}&&menu.BackgroundVisual.Margin.Left==51&&menu.BackgroundVisual.Margin.Top==42);
                 check("Recent replaces pinned apps on home "+corner,Diagnostics.Descendants(menu).OfType<TextBlock>().Any(t=>t.Text==Localization.Text("Recent"))&&!Diagnostics.Descendants(menu).OfType<TextBlock>().Any(t=>t.Text==Localization.Text("Pinned apps")));
                 foreach(string added in new[]{"Workspaces","MayBi tools"}){check("Corner Start exposes the approved entry "+added+" "+corner,Diagnostics.Descendants(menu).OfType<TextBlock>().Any(text=>text.Text==Localization.Text(added)&&text.IsVisible));menu.SearchBox.Text=Localization.Text(added);check("Corner Start finds the approved entry "+added+" "+corner,menu.VisibleEntryCount==1);menu.SearchBox.Clear();}
                 menu.SearchBox.Text="Synthetic pinned app";check("Corner Start filters user shortcut "+corner,menu.VisibleEntryCount==1);
@@ -151,7 +158,7 @@ internal static class CornerStartDiagnostics
                 if(phoneState.Connected)
                 {
                     menu.SetPhoneFixture(phoneState);menu.Open(false);if(menu.SelectedCompanion!=CompanionPage.Phone)menu.MoveCompanion(1);await Task.Delay(300);
-                    check("Live phone panel visible",menu.PhoneVisible);check("Live phone device picture available",menu.PhonePreviewAvailable);
+                    check("Live phone panel visible",menu.PhoneVisible);check("Live phone shows a device picture or a sharp illustration",menu.PhonePictureVisible);
                     if(Environment.GetCommandLineArgs().Contains("--phone-mirror-click-live"))
                     {
                         menu.DiagnosticClickPhonePicture();bool mirrorOpened=false;
@@ -171,7 +178,13 @@ internal static class CornerStartDiagnostics
             try
             {
                 settings.Show();settings.OpenCategory("StartMenu");await Task.Delay(100);settings.UpdateLayout();
-                check("Corner Start corner picker visible in settings",Diagnostics.Descendants(settings).OfType<ComboBox>().Any(c=>UI.Identity(c)=="MayBi Start corner" && c.IsVisible));
+                var startTile=Diagnostics.Descendants(settings).OfType<Expander>()
+                    .SingleOrDefault(tile=>UI.Identity(tile)=="section:MayBi Start");
+                if(startTile!=null)startTile.IsExpanded=true;
+                await settings.Dispatcher.InvokeAsync(settings.UpdateLayout,System.Windows.Threading.DispatcherPriority.Loaded);
+                check("Corner Start corner picker visible in its opened settings tile",
+                    startTile is {IsExpanded:true}&&Diagnostics.Descendants(settings).OfType<ComboBox>()
+                        .Any(c=>UI.Identity(c)=="MayBi Start corner"&&c.IsVisible));
                 settings.OpenCategory("Launch");await Task.Delay(80);settings.UpdateLayout();
                 check("Corner Start preferences are separate from shortcuts",!Diagnostics.Descendants(settings).OfType<ComboBox>().Any(c=>UI.Identity(c)=="MayBi Start corner"));
                 var handle=new System.Windows.Interop.WindowInteropHelper(settings).Handle;

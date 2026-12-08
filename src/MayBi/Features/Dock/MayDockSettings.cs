@@ -30,6 +30,7 @@ public sealed partial class Settings
     public int MayDockHoverAnimationMs {get;set;}=180;
     public int MayDockHideAnimationMs {get;set;}=240;
     public string MayDockIconStyle {get;set;}="Rounded";
+    public bool MayDockSharedAppIcons {get;set;}
     public bool MayDockHoverPreviews {get;set;}=true;
     public int MayDockPreviewDelayMs {get;set;}=350;
     public bool MayDockFolderStacks {get;set;}=true;
@@ -120,6 +121,13 @@ internal static class DockPlacement
     internal static readonly string[] Edges=["Bottom","Left","Right","Top"];
     internal static readonly string[] Modes=["Smart","Desktop","Always","Hover"];
     internal static bool Horizontal(string edge)=>edge is "Bottom" or "Top";
+    internal static System.Windows.Controls.Primitives.PlacementMode InwardPopup(string edge)=>edge switch
+    {
+        "Left"=>System.Windows.Controls.Primitives.PlacementMode.Right,
+        "Right"=>System.Windows.Controls.Primitives.PlacementMode.Left,
+        "Top"=>System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        _=>System.Windows.Controls.Primitives.PlacementMode.Top
+    };
     internal static Rect Place(Rect work,double width,double height,string edge,double inset=8)
     {
         width=Math.Min(width,Math.Max(1,work.Width-2*inset));height=Math.Min(height,Math.Max(1,work.Height-2*inset));

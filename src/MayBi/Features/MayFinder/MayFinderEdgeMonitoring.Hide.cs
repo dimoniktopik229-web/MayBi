@@ -26,6 +26,7 @@ internal sealed partial class MayFinderEdgeMonitoring
     {
         if(pin.Host!=null||rest.IsEmpty)return;
         root.Children.Remove(pin.Wrapper);pin.Wrapper.Margin=new(0);pin.Wrapper.ClipToBounds=false;
+        SetRailSurface(pin,false);
         pin.Host=new(pin.Wrapper,()=>PinContour(pin,false));pin.Host.Place(rest,PinSize(pin.Id),plan,display,scale);
         RefreshContour();
     }
@@ -34,7 +35,7 @@ internal sealed partial class MayFinderEdgeMonitoring
         if(disposed||pin.CustomPosition||pin.Tucked||pin.HideGeneration!=generation||pin.Host==null)return;
         if(dragPin==pin){pin.PendingRestore=true;return;}pin.PendingRestore=false;
         var host=pin.Host;host.Content=null;pin.Host=null;pin.Wrapper.Margin=new(pin.RestOffset.X,pin.RestOffset.Y,0,0);pin.Wrapper.ClipToBounds=true;
-        root.Children.Add(pin.Wrapper);RefreshContour();host.Close();
+        SetRailSurface(pin,app.Settings.MayFinderMonitoringJoined);root.Children.Add(pin.Wrapper);RefreshContour();host.Close();
     }
     private void ApplyPinHide(Pin pin,bool tuck,Rect rest,Rect display,double scale)
     {

@@ -26,11 +26,16 @@ internal static class DockMaterial
             return draft==null?MayFinderAppearance.Surface:GlassTransparency.Apply(SurfaceMaterial.Resolve(draft.MayFinderStyle,Accessibility.HighContrast),draft);
         opacity=Math.Clamp(opacity,65,100);
         if(surfaces.TryGetValue(opacity,out var found))return GlassTransparency.Apply(found,draft);
-        byte first=(byte)Math.Round(255*opacity/100d),last=(byte)Math.Min(255,first+20);
-        var brush=new LinearGradientBrush(Color.FromArgb(first,38,54,64),Color.FromArgb(last,16,26,33),45);brush.Freeze();surfaces[opacity]=brush;return GlassTransparency.Apply(brush,draft);
+        byte first=(byte)Math.Round(255*opacity/100d);
+        // Keep the lower graphite stop open to the material. At maximum
+        // opacity both stops are opaque, as requested by the slider.
+        byte last=(byte)Math.Round(first-Math.Min(12,(255-first)/3d));
+        var brush=new LinearGradientBrush(Color.FromArgb(first,45,47,49),Color.FromArgb(last,26,28,30),45);brush.Freeze();surfaces[opacity]=brush;return GlassTransparency.Apply(brush,draft);
     }
-    internal static Brush RailOutline(Settings? draft=null)=>Accessibility.HighContrast?SystemColors.WindowTextBrush:GlassTransparency.Apply(UI.Brush("#26BFD6E8"),draft);
+    internal static Brush RailOutline(Settings? draft=null)=>Accessibility.HighContrast?SystemColors.WindowTextBrush:GlassTransparency.Apply(UI.Brush("#50C5C9CB"),draft);
     internal static Brush Surface=>ForOpacity(86);
+    internal const double BackdropBlur=.55;
+    internal static double RailDepth(double itemDepth)=>Math.Max(16,itemDepth+6);
 }
 
 internal sealed partial class MayDockWindow:DockSurface
@@ -54,6 +59,7 @@ internal sealed partial class MayDockWindow:DockSurface
     private DockEntry[] entries=[];
     private string layoutKey="",layoutStyleKey="";
     private IntPtr active;
+    private (Button Tile,DockWindowIdentity Foreground,long Time)? pendingMouseActivation;
     private ContextMenu? openMenu;
     private MayDockPreviewWindow? windowPreview;
     private DockTile? hovered,previewTile;
@@ -70,8 +76,11 @@ internal sealed partial class MayDockWindow:DockSurface
     private double restLength,restCross,reserve,railWidth,railCross,recentLength;
     private bool expanded,dragOver,externalDragHeld,externalHover;
     private DockTile? fileDropTarget;
-    private (Rect Bounds,double Radius,double RecentLength,bool RecentAtStart,double RailCross)? contourKey;
+    private (Rect Bounds,double Radius)? contourKey;
     private Geometry contour=Geometry.Empty;
+    private (Geometry Body,Point Origin,string Edge,double Length,double Depth,double Stretch)? insetContourKey;
+    private Geometry? insetContour;
+    private (Geometry Source,Matrix Transform)? railBackdropKey;
     private string[] visibleOrder=[];
     internal int TileCount=>tiles.Count;
     internal string[] DiagnosticVisibleOrder()=>coordinator.Fixture?visibleOrder.ToArray():[];
@@ -111,9 +120,12 @@ internal sealed partial class MayDockWindow:DockSurface
         if(!coordinator.Fixture)throw new InvalidOperationException();
         return(motionItems.FirstOrDefault(x=>x.Size>0)?.CurrentScale??1,magnifierSubscribed,expanded);
     }
-    internal MayDockWindow(MayDockCoordinator coordinator,App app,IMayDockSurfaceSettings? surfaceSettings=null):base(coordinator,app,true,22,nativeBackdrop:false,surfaceSettings:surfaceSettings)
+    internal MayDockWindow(MayDockCoordinator coordinator,App app,IMayDockSurfaceSettings? surfaceSettings=null):base(coordinator,app,true,22,surfaceSettings:surfaceSettings)
     {
         Title="MayDock";
+        MayFinderGlass.Blur(this,DockMaterial.BackdropBlur);
+        MayFinderGlass.Opacity(this,0);MayFinderGlass.SetMaterialContour(this,Geometry.Empty);
+        rail.LayoutUpdated+=(_,_)=>RefreshRailBackdrop();
         previewDelay=new(DispatcherPriority.Background,Dispatcher){Interval=TimeSpan.FromMilliseconds(350)};
         previewDelay.Tick+=(_,_)=>{previewDelay.Stop();if(IsVisible&&hovered is {} tile&&tile.Root.IsMouseOver&&openMenu==null){if(tile.Entry.Windows.Length>0)OpenPreview(tile,false);else if(SurfaceSettings.MayDockFolderHoverPreview&&DockPinPolicy.IsFolder(tile.Entry.Shortcut))FolderMenu(tile.Root,tile.Entry.Shortcut,true);}};
         previewLeave=new(DispatcherPriority.Background,Dispatcher){Interval=TimeSpan.FromMilliseconds(320)};
@@ -154,16 +166,17 @@ internal sealed partial class MayDockWindow:DockSurface
     }
     internal void SetEntries(DockEntry[] next,IntPtr foreground)
     {
-        entries=next;active=foreground;RebuildIfNeeded();
-        foreach(var item in next)if(tiles.TryGetValue(item.Id,out var tile))tile.Update(item,foreground);
+        entries=next;active=foreground;
+        if(!RebuildIfNeeded())
+            foreach(var item in next)if(tiles.TryGetValue(item.Id,out var tile))tile.Update(item,foreground);
         if(previewTile!=null){if(!tiles.ContainsKey(previewTile.Entry.Id)||previewTile.Entry.Windows.Length==0)ClosePreview();else if(windowPreview?.IsVisible==true)PresentPreview(previewTile);}
     }
-    private void RebuildIfNeeded()
+    private bool RebuildIfNeeded()
     {
         var s=SurfaceSettings;
-        string style=DockPanelOptions.Signature(s)+"/"+DockAppearancePolicy.Signature(s)+"/"+string.Join("|",s.MayDockCustomNames.Select(x=>x.Key+"="+x.Value))+"/"+string.Join("|",s.MayDockCustomIcons.Select(x=>x.Key+"="+x.Value))+$"/{s.MayDockEdge}/{s.MayDockIconSize}/{s.MayDockSpacing}/{s.MayDockShowNames}/{s.MayDockMagnify}/{s.MayDockMagnification}/{s.MayDockIconStyle}/{app.Settings.GlassOpacity}/{GlassTransparency.PaletteKey(app.Settings)}/{Motion.SimplifyEffects}/{MayFinderAppearance.EffectiveStyle}/{Accessibility.HighContrast}";
+        string style=DockPanelOptions.Signature(s)+"/"+DockAppearancePolicy.Signature(s)+"/"+string.Join("|",s.MayDockCustomNames.Select(x=>x.Key+"="+x.Value))+"/"+string.Join("|",s.MayDockCustomIcons.Select(x=>x.Key+"="+x.Value))+$"/{s.MayDockEdge}/{s.MayDockIconSize}/{s.MayDockSpacing}/{s.MayDockShowNames}/{s.MayDockMagnify}/{s.MayDockMagnification}/{s.MayDockIconStyle}/{app.Settings.MayDockSharedAppIcons}/{app.Settings.GlassOpacity}/{GlassTransparency.PaletteKey(app.Settings)}/{Motion.SimplifyEffects}/{MayFinderAppearance.EffectiveStyle}/{Accessibility.HighContrast}";
         string key=string.Join("|",entries.Select(e=>e.Id+"#"+e.Shortcut.Name+"#"+e.Shortcut.Target+"#"+e.Shortcut.AppId+"#"+e.Pinned))+"/"+string.Join("|",s.MayDockItemOrder)+"/"+string.Join("|",s.MayDockHiddenUtilities)+$"/{app.Settings.MayDockLibraryEnabled}/{s.MayDockSeparateRunning}/"+DockAppGroupPolicy.Signature(app.Settings)+"/"+style;
-        if(key==layoutKey)return;
+        if(key==layoutKey)return false;
         bool reset=style!=layoutStyleKey;layoutKey=key;layoutStyleKey=style;
         bool animate=!reset&&IsVisible&&Motion.Enabled&&!Motion.SimplifyEffects&&(!Dragging&&!dragOver||dropReflowId.Length>0)&&CanReflow();
         var previous=animate?motionItems.ToDictionary(m=>m.Element,m=>RestAxis(m.Center)+m.CurrentOffset(horizontal)*Scale):null;
@@ -273,13 +286,14 @@ internal sealed partial class MayDockWindow:DockSurface
         Point? point=coordinator.Fixture?magnifierPointer:expanded&&IsMouseOver?Mouse.GetPosition(line):null;
         UpdateMagnification(point,!reflow,true);
         if(reflow)ApplyMagnifier(0,false);
+        return true;
     }
     internal static Border CreateDockSeparator(IMayDockSurfaceSettings settings,bool horizontal,double iconSize,MayDockDividerKind? kind=null)
     {
         var ink=MayFinderAppearance.Muted.CloneCurrentValue();ink.Opacity=Accessibility.HighContrast?1:kind==null?.4:.65;ink.Freeze();
         double length=kind switch{MayDockDividerKind.SmallSpace=>settings.MayDockSeparatorSize,MayDockDividerKind.LargeSpace=>settings.MayDockSeparatorSize*2,_=>1};
         double depth=kind is null or MayDockDividerKind.Line?iconSize*.48:1;
-        double margin=kind==null?settings.MayDockSeparatorSize/2d:kind==MayDockDividerKind.Line?6:0;
+        double margin=kind==MayDockDividerKind.Line?6:0;
         return new Border{Width=horizontal?length:depth,Height=horizontal?depth:length,
             Margin=horizontal?new Thickness(margin,0,margin,0):new Thickness(0,margin,0,margin),
             Background=kind is null or MayDockDividerKind.Line?ink:Brushes.Transparent,
@@ -291,7 +305,7 @@ internal sealed partial class MayDockWindow:DockSurface
     private double RestAxis(double center)
     {
         double start=horizontal?DesiredPixels.X:DesiredPixels.Y,length=horizontal?DesiredPixels.Width:DesiredPixels.Height;
-        var shift=recentLength*(RecentAtStart ? .5 : -.5);
+        var shift=-recentLength*.5;
         return start+(length-restLength*Scale)/2+(center+shift)*Scale;
     }
     private void PlaceLayout()
@@ -311,17 +325,19 @@ internal sealed partial class MayDockWindow:DockSurface
         reserve=8+Math.Ceiling(iconSize*maximum*2.2);
         restLength=Math.Max(64,restLength);restCross=Math.Max(24,restCross);
         double maximumLength=AvailableLength(s.MayDockMonitor,horizontal,s.MayDockRespectTaskbar)*s.MayDockZonePercent/100d;
-        recentLength=recentButton.Visibility==Visibility.Visible?Math.Min(Math.Clamp(Math.Round(iconSize*.43),19,28),maximumLength*.24):0;
+        recentLength=recentButton.Visibility==Visibility.Visible
+            ?RecentFilesArrowVisual.ReservedLength(s.MayDockRecentDockSide,maximumLength):0;
         double longSize=Math.Min(restLength+2*reserve+recentLength,maximumLength);
         double cross=restCross+8+Math.Ceiling(iconSize*maximum)+4;
         line.Margin=horizontal?new(reserve,s.MayDockEdge=="Top"?4:0,reserve,s.MayDockEdge=="Bottom"?4:0):new(s.MayDockEdge=="Left"?4:0,reserve,s.MayDockEdge=="Right"?4:0,reserve);
-        var inset=RecentAtStart?new Thickness(recentLength,0,0,0):new Thickness(0,0,recentLength,0);
-        scroll.Margin=horizontal?inset:new(0,inset.Left,0,inset.Right);
+        scroll.Margin=horizontal?new(0,0,recentLength,0):new(0,0,0,recentLength);
         railWidth=Math.Max(1,Math.Min(restLength+8+recentLength,longSize));
-        railCross=Math.Max(16,restCross*.72+5);
+        railCross=DockMaterial.RailDepth(restCross);
+        if(HasRecentLip)cross=Math.Max(cross,railCross+RecentFilesArrowVisual.LipReserve+2);
         foreach(var element in new FrameworkElement[]{rail,railHost})
         {
-            element.Width=horizontal?railWidth:railCross;element.Height=horizontal?railCross:railWidth;
+            double depth=railCross+(ReferenceEquals(element,rail)&&HasRecentLip?RecentFilesArrowVisual.LipReserve:0);
+            element.Width=horizontal?railWidth:depth;element.Height=horizontal?depth:railWidth;
             element.HorizontalAlignment=horizontal?HorizontalAlignment.Center:s.MayDockEdge=="Left"?HorizontalAlignment.Left:HorizontalAlignment.Right;
             element.VerticalAlignment=horizontal?s.MayDockEdge=="Top"?VerticalAlignment.Top:VerticalAlignment.Bottom:VerticalAlignment.Center;
             element.Margin=horizontal?new(0,s.MayDockEdge=="Top"?1:0,0,s.MayDockEdge=="Bottom"?1:0):new(s.MayDockEdge=="Left"?1:0,0,s.MayDockEdge=="Right"?1:0,0);
@@ -341,22 +357,62 @@ internal sealed partial class MayDockWindow:DockSurface
         double axis=expanded?longSize:Math.Min(longSize,restLength+12+recentLength),depth=expanded?cross:Math.Min(cross,restCross+7);
         double start=(longSize-axis)/2,edge=SurfaceSettings.MayDockEdge is "Bottom" or "Right"?cross-depth:0;
         var bounds=horizontal?new Rect(start,edge,axis,depth):new Rect(edge,start,depth,axis);
-        var key=(bounds,Math.Min(12,depth/4),expanded?0:recentLength,RecentAtStart,railCross);
+        var key=(bounds,Math.Min(12,depth/4));
         if(contourKey!=key)
         {
             contourKey=key;
-            if(key.Item3==0)contour=new RectangleGeometry(bounds,key.Item2,key.Item2);
-            else
-            {
-                double bodyStart=start+(RecentAtStart?recentLength:0);
-                var body=AxisRect(bodyStart,edge,axis-recentLength,depth);
-                double railAxis=(longSize-railWidth)/2,railEdge=SurfaceSettings.MayDockEdge is "Bottom" or "Right"?cross-railCross-1:1;
-                var tail=RecentTail(railAxis,railEdge,railWidth,railCross);
-                contour=new GeometryGroup{FillRule=FillRule.Nonzero,Children={new RectangleGeometry(body,key.Item2,key.Item2),tail}};
-            }
+            contour=new RectangleGeometry(bounds,key.Item2,key.Item2);
             contour.Freeze();
         }
+        if(ShowsRecentLip)
+        {
+            var origin=railHost.TranslatePoint(new Point(),this);
+            var insetKey=(contour,origin,SurfaceSettings.MayDockEdge,railWidth,railCross,horizontal?railScale.ScaleX:railScale.ScaleY);
+            if(insetContourKey!=insetKey)
+            {
+                var lip=CreateRecentLipGeometry(SurfaceSettings,horizontal,railWidth,railCross).Clone();
+                lip.Transform=new MatrixTransform(railScale.ScaleX,0,0,railScale.ScaleY,origin.X,origin.Y);
+                insetContour=new CombinedGeometry(GeometryCombineMode.Union,contour,lip);
+                insetContour.Freeze();insetContourKey=insetKey;
+            }
+            return insetContour!;
+        }
         return contour;
+    }
+    private void RefreshRailBackdrop()
+    {
+        if(rail.Opacity<=0||rail.ActualWidth<=0||rail.ActualHeight<=0||rail.Data is not {} data)
+        {
+            railBackdropKey=null;MayFinderGlass.SetMaterialContour(this,Geometry.Empty);return;
+        }
+        // The input surface also contains free space for enlarged icons. Only
+        // the actual rail, including its dividers and Recent shape, has glass.
+        var origin=rail.TranslatePoint(new Point(),this);
+        var matrix=new Matrix(railScale.ScaleX,0,0,railScale.ScaleY,origin.X,origin.Y);
+        var key=(data,matrix);
+        if(railBackdropKey==key)return;
+        railBackdropKey=key;
+        var geometry=data.Clone();
+        var transform=geometry.Transform?.Value??Matrix.Identity;transform.Append(matrix);
+        geometry.Transform=new MatrixTransform(transform);geometry.Freeze();
+        MayFinderGlass.SetMaterialContour(this,geometry);
+    }
+    internal static Geometry CreateRecentLipGeometry(IMayDockSurfaceSettings settings,bool horizontal,double railWidth,double railCross)
+    {
+        bool far=settings.MayDockEdge is "Top" or "Left";
+        Point At(double axis,double cross)=>horizontal?new(axis,far?railCross-cross:cross):new(far?railCross-cross:cross,axis);
+        double middle=railWidth/2;
+        double halfWidth=Math.Min(29,Math.Max(0,middle-.5));
+        double rise=RecentFilesArrowVisual.LipRise;
+        var shape=new StreamGeometry();
+        using(var path=shape.Open())
+        {
+            path.BeginFigure(At(middle-halfWidth,2),true,true);
+            path.BezierTo(At(middle-halfWidth*.55,2),At(middle-halfWidth*.45,-rise),At(middle,-rise),true,true);
+            path.BezierTo(At(middle+halfWidth*.45,-rise),At(middle+halfWidth*.55,2),At(middle+halfWidth,2),true,true);
+        }
+        shape.Freeze();
+        return shape;
     }
     private static string ItemId(DockEntry entry)=>DockPinPolicy.Valid(entry.Shortcut)?DockPinPolicy.Identity(entry.Shortcut):entry.Id;
     private string ItemName(string id,string fallback)=>DockPersonalization.Name(SurfaceSettings,id,Localization.Text(fallback));
@@ -372,7 +428,7 @@ internal sealed partial class MayDockWindow:DockSurface
         WireDrag(button,id,icon,()=>suppressed=true,()=>suppressed=false);
         button.PreviewMouseRightButtonUp+=(_,e)=>{UtilityMenu(button,id,caption,clicked);e.Handled=true;};
         bool artworkReady=false,artworkPending=false;
-        button.Loaded+=async(_,_)=>{if(artworkReady||artworkPending)return;artworkPending=true;try{if(DockPersonalization.Icon(SurfaceSettings,id) is {} custom&&await DockFiles.Icon(custom) is {} image&&button.IsLoaded){DockIconVisual.SetImage(icon,image,size,rounded);DockAppearancePolicy.ApplyArtwork(icon,DockAppearancePolicy.Get(SurfaceSettings,id),horizontal);DockIconVisual.SetIdle(icon,iconsIdle,0);artworkReady=true;}}catch{}finally{artworkPending=false;}};
+        button.Loaded+=async(_,_)=>{if(artworkReady||artworkPending)return;artworkPending=true;try{if(DockPersonalization.Icon(SurfaceSettings,id) is {} custom&&await DockFiles.Icon(custom,256) is {} image&&button.IsLoaded){DockIconVisual.SetImage(icon,image,size,rounded);DockAppearancePolicy.ApplyArtwork(icon,DockAppearancePolicy.Get(SurfaceSettings,id),horizontal);DockIconVisual.SetIdle(icon,iconsIdle,0);artworkReady=true;}}catch{}finally{artworkPending=false;}};
         return button;
     }
     private static string GroupSignature(MayDockAppGroup group)=>group.Name+"#"+group.Kind+"#"+string.Join(";",group.Items.Select(a=>DockPinPolicy.Identity(a)+"#"+a.Name));
@@ -397,7 +453,9 @@ internal sealed partial class MayDockWindow:DockSurface
         menu.Items.Add(Menu("Edit app group",()=>coordinator.EditAppGroup(this,group.Kind,id)));
         menu.Items.Add(PersonalizeMenu(id,group.Name,group.Kind==MayDockAppGroupKind.Folder));menu.Items.Add(PositionMenu(id));
         menu.Items.Add(Menu("Remove group from MayDock",()=>{group.ShowInDock=false;app.ChangeSettings();}));
-        menu.Items.Add(Menu("Delete app group",()=>coordinator.RemoveAppGroup(id)));PresentMenu(anchor,menu);
+        menu.Items.Add(Menu("Delete app group",()=>coordinator.RemoveAppGroup(id)));
+        if(GlassDockMenus)OrganizeGlassItemMenu(menu,ItemName(id,group.Name),"Edit app group","Appearance","Position");
+        PresentMenu(anchor,menu);
     }
     private MenuItem AddToGroupMenu(Shortcut item)
     {
@@ -411,15 +469,17 @@ internal sealed partial class MayDockWindow:DockSurface
         groups.Items.Add(Menu("New application folder",()=>coordinator.EditAppGroup(this,MayDockAppGroupKind.Folder,seed:item)));
         groups.Items.Add(Menu("New launch set",()=>coordinator.EditAppGroup(this,MayDockAppGroupKind.LaunchSet,seed:item)));return groups;
     }
-    private Button CreateButton(string caption,double width,double height)
+    private Button CreateButton(string caption,double width,double height,Func<DockWindowIdentity,bool>? keepForeground=null)
     {
-        var button=CreateTileButton(caption,width,height,horizontal,SurfaceSettings.MayDockSpacing);
+        var button=CreateTileButton(caption,width,height,horizontal,SurfaceSettings.MayDockSpacing,keepForeground,
+            keepForeground==null?null:BeginTilePress);
         button.ToolTipOpening+=(_,_)=>PlaceTooltip(button);
         return button;
     }
-    internal static Button CreateTileButton(string caption,double width,double height,bool horizontal,double spacing)
+    internal static Button CreateTileButton(string caption,double width,double height,bool horizontal,double spacing,
+        Func<DockWindowIdentity,bool>? keepForeground=null,Func<Button,DockWindowPress>? beginPress=null)
     {
-        var button=new Button{Width=width,Height=height,Padding=new(0),Margin=horizontal?new(spacing/2d,0,spacing/2d,0):new(0,spacing/2d,0,spacing/2d),
+        var button=new DockTileButton(keepForeground,beginPress){Width=width,Height=height,Padding=new(0),Margin=horizontal?new(spacing/2d,0,spacing/2d,0):new(0,spacing/2d,0,spacing/2d),
             Background=Brushes.Transparent,BorderThickness=new(0),Foreground=MayFinderAppearance.Ink,HorizontalContentAlignment=HorizontalAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center,Focusable=true,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Cursor=Cursors.Hand};
         var frame=new FrameworkElementFactory(typeof(Border));frame.SetValue(Border.CornerRadiusProperty,new CornerRadius(12));frame.SetBinding(Border.BackgroundProperty,new System.Windows.Data.Binding("Background"){RelativeSource=new(System.Windows.Data.RelativeSourceMode.TemplatedParent)});
@@ -427,6 +487,76 @@ internal sealed partial class MayDockWindow:DockSurface
         var template=new ControlTemplate(typeof(Button)){VisualTree=frame};
         var focus=new Trigger{Property=IsKeyboardFocusedProperty,Value=true};focus.Setters.Add(new Setter(BackgroundProperty,MayFinderAppearance.Tile));template.Triggers.Add(focus);button.Template=template;
         UI.Named(button,caption);return button;
+    }
+    internal bool CaptureMouseActivation(IntPtr handle,IntPtr messageInfo)
+    {
+        pendingMouseActivation=null;
+        if(((messageInfo.ToInt64()>>16)&0xffff) is not (0x201 or 0x203)||!Native.GetCursorPos(out var pointer))return false;
+
+        var hit=InputHitTest(PointFromScreen(new Point(pointer.X,pointer.Y))) as DependencyObject;
+        for(var visual=hit as Visual;visual!=null;visual=VisualTreeHelper.GetParent(visual) as Visual)
+        {
+            if(visual is not DockTileButton button)continue;
+            var foreground=Native.GetForegroundWindow();
+            var live=DockWindowCatalog.Identity(foreground);
+            var observed=foreground==IntPtr.Zero?coordinator.ObservedForegroundForDockPress():default;
+            var target=MouseActivationTarget(live,observed,button.KeepsForeground);
+            StageClickTrace.Press("dock-mouse-activate",handle,target,live,observed);
+            if(target.Handle==IntPtr.Zero)return false;
+            pendingMouseActivation=(button,target,Environment.TickCount64);
+            return true;
+        }
+        return false;
+    }
+    internal static DockWindowIdentity MouseActivationTarget(DockWindowIdentity live,DockWindowIdentity observed,
+        Func<DockWindowIdentity,bool> matchesTarget)
+    {
+        var candidate=live.Handle==IntPtr.Zero?observed:live;
+        return matchesTarget(candidate)?candidate:default;
+    }
+    private DockWindowPress BeginTilePress(Button button)
+    {
+        var handle=new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        var before=pendingMouseActivation is {} sample&&ReferenceEquals(sample.Tile,button)&&Environment.TickCount64-sample.Time<=250
+            ?sample.Foreground:default;
+        pendingMouseActivation=null;
+        var live=DockWindowCatalog.Identity(Native.GetForegroundWindow());
+        var press=DockWindowPress.Capture(handle,live,before);
+        StageClickTrace.Press("dock-down",handle,default,live,press.Foreground);
+        return press;
+    }
+    private sealed class DockTileButton(Func<DockWindowIdentity,bool>? keepForeground,Func<Button,DockWindowPress>? beginPress):Button
+    {
+        private bool preventMouseFocus;
+        private DockWindowPress? heldPress;
+        internal DockWindowPress? ClickPress {get;private set;}
+        internal bool KeepsForeground(DockWindowIdentity foreground)=>IsEnabled&&keepForeground?.Invoke(foreground)==true;
+
+        protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+        {
+            heldPress=beginPress?.Invoke(this);
+            preventMouseFocus=heldPress is {} press&&KeepsForeground(press.Foreground);
+            try{base.OnMouseLeftButtonDown(e);}
+            finally{preventMouseFocus=false;}
+        }
+        protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+        {
+            ClickPress=heldPress;heldPress=null;
+            try{base.OnMouseLeftButtonUp(e);}
+            finally{ClickPress=null;}
+        }
+        protected override void OnLostMouseCapture(MouseEventArgs e)
+        {
+            heldPress=null;
+            base.OnLostMouseCapture(e);
+        }
+        protected override void OnPreviewGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
+        {
+            base.OnPreviewGotKeyboardFocus(e);
+            // Preserve ButtonBase capture and click handling. Veto only the
+            // keyboard focus that ButtonBase requests as part of mouse-down.
+            if(preventMouseFocus)e.Handled=true;
+        }
     }
     private void PlaceTooltip(Button button)
     {
@@ -533,7 +663,9 @@ internal sealed partial class MayDockWindow:DockSurface
         double stretch=railWidth>0?Math.Max(1,Math.Min(railWidth+sum,available)/railWidth):1;
         double railX=horizontal?stretch:1,railY=horizontal?1:stretch;
         if(railScale.ScaleX!=railX)railScale.ScaleX=railX;if(railScale.ScaleY!=railY)railScale.ScaleY=railY;
-        double opacity=DockMotionMath.Sample(rail.Opacity,railOpacity,blend,.003);if(rail.Opacity!=opacity)rail.Opacity=railHost.Opacity=opacity;
+        double opacity=DockMotionMath.Sample(rail.Opacity,railOpacity,blend,.003);
+        if(rail.Opacity!=opacity){rail.Opacity=railHost.Opacity=opacity;MayFinderGlass.Opacity(this,opacity);}
+        RefreshRailBackdrop();
         settled&=railHost.Opacity==railOpacity;
         // Keep hit testing expanded until the icons have actually contracted.
         if(!hot&&(settled||immediate)&&expanded){expanded=false;MayFinderGlass.QueueShape(this);}
@@ -548,8 +680,26 @@ internal sealed partial class MayDockWindow:DockSurface
             if(SurfaceSettings.MayDockFolderStacks&&DockPinPolicy.IsFolder(entry.Shortcut))FolderMenu(tile.Root,entry.Shortcut);
             else coordinator.Open(entry.Shortcut);
         }
-        else if(entry.Windows.Length==1){ClosePreview();coordinator.SelectWindow(entry.Windows[0],SurfaceSettings.MayDockClickMinimize);}
+        else if(entry.Windows.Length==1)
+        {
+            var window=entry.Windows[0];
+            bool toggle=SurfaceSettings.MayDockClickMinimize;
+            var press=toggle?(tile.Root as DockTileButton)?.ClickPress:null;
+            bool activeAtPress=toggle&&press is {} down&&down.Foreground.Matches(window)&&!window.Minimized;
+            ClosePreview();
+            coordinator.SelectWindow(window,toggle,press,minimizeOnly:activeAtPress,genie:GenieAnchor(tile.Root));
+        }
         else OpenPreview(tile,true);
+    }
+    private DockGenieAnchor? GenieAnchor(FrameworkElement icon)
+    {
+        if(!coordinator.Settings.MayDockGenieAnimationEnabled||!icon.IsLoaded||icon.ActualWidth<1||icon.ActualHeight<1)return null;
+        try
+        {
+            var rect=new Rect(icon.PointToScreen(new Point()),icon.PointToScreen(new Point(icon.ActualWidth,icon.ActualHeight)));
+            return new DockGenieAnchor(rect,ScreenPixels,Monitor,SurfaceSettings.MayDockEdge);
+        }
+        catch(InvalidOperationException){return null;}
     }
     private void SchedulePreview(DockTile tile)
     {
@@ -569,7 +719,7 @@ internal sealed partial class MayDockWindow:DockSurface
         if(!IsVisible||tile.Entry.Windows.Length==0||coordinator.Fixture)return;
         if(openMenu!=null)openMenu.IsOpen=false;
         previewDelay.Stop();previewLeave.Stop();previewTile=tile;manualPreview=manual;MenuOpen=true;
-        if(windowPreview==null){windowPreview=new(coordinator,ClosePreview);windowPreview.Entered+=()=>previewLeave.Stop();windowPreview.Exited+=SchedulePreviewClose;}
+        if(windowPreview==null){windowPreview=new(coordinator,ClosePreview,window=>coordinator.SelectWindow(window,genie:previewTile is {} origin?GenieAnchor(origin.Root):null));windowPreview.Entered+=()=>previewLeave.Stop();windowPreview.Exited+=SchedulePreviewClose;}
         PresentPreview(tile);
     }
     private void PresentPreview(DockTile tile)
@@ -631,6 +781,7 @@ internal sealed partial class MayDockWindow:DockSurface
     {
         var menu=new ContextMenu();menu.Items.Add(Menu("Open",clicked));menu.Items.Add(PersonalizeMenu(id,caption));menu.Items.Add(PositionMenu(id));
         menu.Items.Add(Menu("Hide from MayDock",()=>{if(!SurfaceSettings.MayDockHiddenUtilities.Contains(id,StringComparer.OrdinalIgnoreCase))SurfaceSettings.MayDockHiddenUtilities.Add(id);app.ChangeSettings();}));
+        if(GlassDockMenus)OrganizeGlassItemMenu(menu,Localization.Text(caption),"Appearance","Position","Hide from MayDock");
         PresentMenu(anchor,menu);
     }
     private string DockItemCaption(string id)
@@ -640,7 +791,7 @@ internal sealed partial class MayDockWindow:DockSurface
         string fallback=id switch{"utility:start"=>"MayBi Start","utility:library"=>"Application library","utility:add"=>"Add item to MayDock","utility:recycle"=>"Recycle bin","utility:settings"=>"MayDock settings",_=>id};
         return ItemName(id,fallback);
     }
-    private void OpenDockMenu(FrameworkElement anchor)
+    private ContextMenu CreateDockMenu()
     {
         var menu=new ContextMenu();var add=new MenuItem{Header=Localization.Text("Add to MayDock")};
         add.Items.Add(Menu("Add installed app",()=>coordinator.PickApp(this,source:this)));add.Items.Add(Menu("Add file or application",()=>coordinator.PickFile(this,source:this)));add.Items.Add(Menu("Add folder",()=>coordinator.PickFolder(this,source:this)));menu.Items.Add(add);
@@ -660,7 +811,13 @@ internal sealed partial class MayDockWindow:DockSurface
         menu.Items.Add(DockSelectedCustomizationUi.StageRestoreMenu(app,SurfaceSettings));
         var separate=new MenuItem{Header=Localization.Text("Separate running applications"),IsCheckable=true,IsChecked=SurfaceSettings.MayDockSeparateRunning};separate.Click+=(_,_)=>{SurfaceSettings.MayDockSeparateRunning=separate.IsChecked;app.ChangeSettings();};menu.Items.Add(separate);
         var running=new MenuItem{Header=Localization.Text("Show running applications"),IsCheckable=true,IsChecked=SurfaceSettings.MayDockShowRunning};running.Click+=(_,_)=>{SurfaceSettings.MayDockShowRunning=running.IsChecked;app.ChangeSettings();};menu.Items.Add(running);
-        menu.Items.Add(new System.Windows.Controls.Separator());menu.Items.Add(Menu("MayDock settings",()=>coordinator.OpenSettings(this)));PresentMenu(anchor,menu);
+        menu.Items.Add(new System.Windows.Controls.Separator());menu.Items.Add(Menu("MayDock settings",()=>coordinator.OpenSettings(this)));return menu;
+    }
+    private void OpenDockMenu(FrameworkElement anchor)
+    {
+        var menu=CreateDockMenu();
+        if(GlassDockMenus)OrganizeGlassDockMenu(menu);
+        PresentMenu(anchor,menu);
     }
     private void OpenAddMenu(FrameworkElement anchor)
     {
@@ -669,7 +826,7 @@ internal sealed partial class MayDockWindow:DockSurface
         menu.Items.Add(Menu("New application folder",()=>coordinator.EditAppGroup(this,MayDockAppGroupKind.Folder)));
         menu.Items.Add(Menu("New launch set",()=>coordinator.EditAppGroup(this,MayDockAppGroupKind.LaunchSet)));
         menu.Items.Add(Menu("Manage app folders and launch sets",()=>coordinator.ManageAppGroups(this)));
-        menu.Items.Add(new System.Windows.Controls.Separator());menu.Items.Add(Menu("MayDock settings",()=>coordinator.OpenSettings(this)));PresentMenu(anchor,menu);
+        menu.Items.Add(new System.Windows.Controls.Separator());menu.Items.Add(Menu("MayDock settings",()=>coordinator.OpenSettings(this)));if(GlassDockMenus)OrganizeGlassItemMenu(menu,Localization.Text("Add item to MayDock"),"Manage app folders and launch sets","MayDock settings");PresentMenu(anchor,menu);
     }
     private void WindowMenu(FrameworkElement anchor,DockEntry entry)
     {
@@ -679,10 +836,10 @@ internal sealed partial class MayDockWindow:DockSurface
         {
             var windows=new MenuItem{Header=Localization.Format("{0} open windows",entry.Windows.Length)};
             foreach(var win in entry.Windows)
-            {var window=win;var row=new MenuItem{Header=window.Title.Length>60?window.Title[..57]+"…":window.Title,ToolTip=window.Title};row.Click+=(_,_)=>coordinator.SelectWindow(window);windows.Items.Add(row);}
+            {var window=win;var row=new MenuItem{Header=window.Title.Length>60?window.Title[..57]+"…":window.Title,ToolTip=window.Title};row.Click+=(_,_)=>coordinator.SelectWindow(window,genie:GenieAnchor(anchor));windows.Items.Add(row);}
             menu.Items.Add(windows);
         }
-        else if(entry.Windows.Length==1)menu.Items.Add(Menu("Activate window",()=>coordinator.SelectWindow(entry.Windows[0])));
+        else if(entry.Windows.Length==1)menu.Items.Add(Menu("Activate window",()=>coordinator.SelectWindow(entry.Windows[0],genie:GenieAnchor(anchor))));
         if(entry.Pinned)menu.Items.Add(Menu("Remove from MayDock",()=>coordinator.RemovePin(entry.Id,source:this)));
         else if(launchable)menu.Items.Add(Menu("Keep in MayDock",()=>coordinator.AddPin(entry.Shortcut,source:this)));
         if(launchable){menu.Items.Add(PersonalizeMenu(id,entry.Shortcut.Name,DockPinPolicy.IsFolder(entry.Shortcut)));menu.Items.Add(PositionMenu(id));menu.Items.Add(AddToGroupMenu(entry.Shortcut));
@@ -693,18 +850,26 @@ internal sealed partial class MayDockWindow:DockSurface
             menu.Items.Add(Menu("Open containing folder",()=>coordinator.Open(new(){Name=Path.GetFileName(directory),Target=directory})));
         if(entry.Windows.Length==1)
         {
-            menu.Items.Add(new System.Windows.Controls.Separator());menu.Items.Add(Menu("Minimize window",()=>coordinator.Minimize(entry.Windows[0])));menu.Items.Add(Menu("Close window",()=>coordinator.CloseWindow(entry.Windows[0])));
+            menu.Items.Add(new System.Windows.Controls.Separator());menu.Items.Add(Menu("Minimize window",()=>coordinator.Minimize(entry.Windows[0],GenieAnchor(anchor))));menu.Items.Add(Menu("Close window",()=>coordinator.CloseWindow(entry.Windows[0])));menu.Items.Add(EndApplicationMenu(entry.Windows[0]));
         }
         else if(entry.Windows.Length>1)
         {
-            var minimize=new MenuItem{Header=Localization.Text("Minimize window")};var close=new MenuItem{Header=Localization.Text("Close window")};
-            foreach(var win in entry.Windows){var w=win;var m=new MenuItem{Header=w.Title};m.Click+=(_,_)=>coordinator.Minimize(w);minimize.Items.Add(m);var c=new MenuItem{Header=w.Title};c.Click+=(_,_)=>coordinator.CloseWindow(w);close.Items.Add(c);}
-            menu.Items.Add(new System.Windows.Controls.Separator());menu.Items.Add(minimize);menu.Items.Add(close);
+            var minimize=new MenuItem{Header=Localization.Text("Minimize window")};var close=new MenuItem{Header=Localization.Text("Close window")};var end=new MenuItem{Header=Localization.Text("End application")};
+            foreach(var win in entry.Windows){var w=win;var m=new MenuItem{Header=w.Title};m.Click+=(_,_)=>coordinator.Minimize(w,GenieAnchor(anchor));minimize.Items.Add(m);var c=new MenuItem{Header=w.Title};c.Click+=(_,_)=>coordinator.CloseWindow(w);close.Items.Add(c);var terminate=EndApplicationMenu(w);terminate.Header=w.Title;end.Items.Add(terminate);}
+            menu.Items.Add(new System.Windows.Controls.Separator());menu.Items.Add(minimize);menu.Items.Add(close);menu.Items.Add(end);
         }
+        if(GlassDockMenus)OrganizeGlassItemMenu(menu,ItemName(id,entry.Shortcut.Name),"Appearance","Position","Add to app folder or launch set","MayStage application preference","Open containing folder");
         PresentMenu(anchor,menu);
     }
+    private MenuItem EndApplicationMenu(DockWindow window)
+    {
+        var item=Menu("End application",()=>coordinator.EndApplication(window));
+        item.ToolTip=Localization.Text("Forcibly ends this window's process. Unsaved changes in its windows will be lost.");
+        item.IsEnabled=coordinator.Fixture||window.ProcessCreated!=0&&DockProcessTermination.Allowed(window.Pid,window.Path,Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+        return item;
+    }
     private void PresentMenu(FrameworkElement anchor,ContextMenu menu)
-    {menu.Placement=RecentFilesEdgeAddon.Placement(SurfaceSettings.MayDockEdge);CloseFolderTooltips();ClosePreview();openMenu=menu;menu.Closed+=(_,_)=>{if(ReferenceEquals(openMenu,menu))openMenu=null;};ShowMenu(anchor,menu);}
+    {if(menu.CustomPopupPlacementCallback==null)menu.Placement=DockPlacement.InwardPopup(SurfaceSettings.MayDockEdge);CloseFolderTooltips();ClosePreview();openMenu=menu;menu.Closed+=(_,_)=>{if(ReferenceEquals(openMenu,menu))openMenu=null;};ShowMenu(anchor,menu);}
     private bool InsideSurface(Point point)=>point.X>=0&&point.Y>=0&&point.X<=surface.ActualWidth&&point.Y<=surface.ActualHeight;
     private int DropSlot(Point point,out double mark)
     {
@@ -846,7 +1011,7 @@ internal sealed partial class MayDockWindow:DockSurface
             e.Handled=true;
         };
     }
-    protected override void BeforeHide(){if(openMenu!=null)openMenu.IsOpen=false;CloseFolderTooltips();ClosePreview();hovered=null;if(fileDropTarget!=null){fileDropTarget.Root.Background=Brushes.Transparent;fileDropTarget=null;}dragOver=externalDragHeld=externalHover=false;Dragging=false;dropMarker.Visibility=Visibility.Collapsed;UpdateMagnification(null,true);}
+    protected override void BeforeHide(){pendingMouseActivation=null;if(openMenu!=null)openMenu.IsOpen=false;CloseFolderTooltips();ClosePreview();hovered=null;if(fileDropTarget!=null){fileDropTarget.Root.Background=Brushes.Transparent;fileDropTarget=null;}dragOver=externalDragHeld=externalHover=false;Dragging=false;dropMarker.Visibility=Visibility.Collapsed;UpdateMagnification(null,true);}
     internal override void DisposeSurface(){BeforeHide();windowPreview?.Dispose();windowPreview=null;base.DisposeSurface();}
     internal sealed class DockTile
     {
@@ -887,7 +1052,7 @@ internal sealed partial class MayDockWindow:DockSurface
                 else width+=countWidth-2;
             }
             string id=ItemId(entry),caption=owner?.ItemName(id,entry.Shortcut.Name)??sampleCaption??entry.Shortcut.Name;
-            Root=owner?.CreateButton(caption,width,height)??CreateTileButton(caption,width,height,horizontal,settings.MayDockSpacing);
+            Root=owner?.CreateButton(caption,width,height,IsActiveToggleTarget)??CreateTileButton(caption,width,height,horizontal,settings.MayDockSpacing);
             var stack=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
             iconHost=new Grid{Width=size,Height=size};
             bool rounded=settings.MayDockIconStyle!="Original";
@@ -931,15 +1096,20 @@ internal sealed partial class MayDockWindow:DockSurface
             bool artworkReady=false,artworkPending=false;
             Root.Loaded+=async(_,_)=>{if(artworkReady||artworkPending)return;artworkPending=true;try
             {
-                BitmapSource? source=null;if(DockPersonalization.Icon(settings,id) is {} custom)source=await DockFiles.Icon(custom);
+                BitmapSource? source=null;if(DockPersonalization.Icon(settings,id) is {} custom)source=await DockFiles.Icon(custom,256);
+                bool customArtwork=source!=null;
                 if(source==null&&appearance.FolderStyle!="Mosaic"&&DockPinPolicy.IsFolder(entry.Shortcut)){DockAppearancePolicy.FolderArtwork(frame,appearance.FolderStyle,size);DockAppearancePolicy.ApplyArtwork(frame,appearance,horizontal);artworkReady=true;return;}
                 source??=await MayDockLibraryIcons.GetAsync(entry.Shortcut,256,entry.Pinned?null:entry.Windows.FirstOrDefault()?.Path);
                 if(source!=null&&Root.IsLoaded)
                 {
-                    DockIconVisual.SetImage(frame,source,size,rounded);DockAppearancePolicy.ApplyArtwork(frame,appearance,horizontal);DockIconVisual.SetIdle(frame,owner.iconsIdle,0);artworkReady=true;
+                    bool shared=owner.app.Settings.MayDockSharedAppIcons&&DockIconVisual.SharedAppEligible(entry.Shortcut,customArtwork,appearance);
+                    DockIconVisual.SetImage(frame,source,size,rounded,shared);DockAppearancePolicy.ApplyArtwork(frame,appearance,horizontal);DockIconVisual.SetIdle(frame,owner.iconsIdle,0);artworkReady=true;
                 }
             }catch{}finally{artworkPending=false;}};
         }
+        private bool IsActiveToggleTarget(DockWindowIdentity foreground)=>settings.MayDockClickMinimize&&Entry.Windows.Length==1&&
+            foreground.Matches(Entry.Windows[0]);
+
         private Border CountBadge{get;}
         private (int Count,bool Active,bool Preview,string Caption)? lastVisual;
         internal void Update(DockEntry item,IntPtr foreground)

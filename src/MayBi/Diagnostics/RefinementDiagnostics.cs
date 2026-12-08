@@ -34,6 +34,8 @@ internal static class RefinementDiagnostics
         var clips=p.Clips.ToArray();var shelf=p.Shelf.ToArray();string note=p.Note;
         var selection=(HashSet<string>)Field(overlay,"shelfSelection")!;var selectedFiles=selection.ToArray();
         var selectedClip=Field(overlay,"selectedClipId");
+        var clipboardQuery=Field(overlay,"clipboardQuery");
+        var clipboardFilter=Field(overlay,"clipboardFilter");
         var savedFiles=new[]{"settings.json","productivity.json","detached-notes.json","detached-system.json"}
             .ToDictionary(n=>Path.Combine(app.Store.DirectoryPath,n),n=>File.Exists(Path.Combine(app.Store.DirectoryPath,n))?File.ReadAllBytes(Path.Combine(app.Store.DirectoryPath,n)):null);
         var cache=Path.Combine(app.Store.DirectoryPath,"clipboard-images");
@@ -42,13 +44,13 @@ internal static class RefinementDiagnostics
         async Task Settle(int milliseconds=360){await Task.Delay(milliseconds);overlay.UpdateLayout();}
         void Fits(string name,FrameworkElement element){string overflow=HorizontalOverflow(element);Check(name+(overflow.Length==0?"":": "+overflow),overflow.Length==0);}
         void ResetWheel()=>((PeekWheelAccumulator)Field(overlay,"panelWheel")!).Reset();
-        void Click(DependencyObject root,string name)=>Tree(root).OfType<Button>().Single(b=>AutomationProperties.GetName(b)==name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         try
         {
             overlay.DiagnosticRun=true;overlay.DiagnosticPointerPresent=false;
             if(hidden)overlay.ToggleVisibility();overlay.Collapse();
             var s=app.Settings;s.ReduceMotion=true;s.CompactLayout=true;s.PanelSwipe=true;
-            s.HideFullscreen=false;s.HideMaximized=false;s.DetachablePreviews=true;s.HoverPeek=true;s.Horizontal=50;s.Width=240;s.PanelWidth=460;s.PanelMaxHeight=520;
+            s.HideFullscreen=false;s.HideMaximized=false;s.DetachablePreviews=true;s.HoverPeek=true;s.DropReveal=true;s.CoverGestures=true;
+            s.Horizontal=50;s.Width=240;s.PanelWidth=460;s.PanelMaxHeight=520;
             foreach(var widget in s.Widgets)widget.Enabled=true;foreach(var view in s.HoverViews)view.Enabled=true;
             s.ReduceMotion=true;app.ChangeSettings();Motion.Enabled=false;overlay.Reveal(false);overlay.SelectPage("media",false);await Settle();
             var normalPanelText=Tree(overlay).OfType<TextBlock>().First(t=>t.IsVisible && t.ActualWidth>0);
@@ -86,10 +88,33 @@ internal static class RefinementDiagnostics
             pause.IsChecked=true;pause.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Check("pause switch prevents fixture ingestion",p.ClipboardPaused && !p.IngestText("must not be captured"));
             pause=Tree(overlay).OfType<CheckBox>().Single(c=>AutomationProperties.GetName(c)=="Pause capture");pause.IsChecked=false;pause.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Check("pause switch resumes capture",!p.ClipboardPaused);
-            Check("clipboard has text link color and image rows",new[]{"View Text","View Link","View Color","View Image"}.All(name=>Tree(overlay).OfType<Button>().Any(b=>AutomationProperties.GetName(b)==name)));
+            var clipSearch=Tree(overlay).OfType<TextBox>().Single(field=>UI.Identity(field)=="Search clipboard");
+            var clipFilter=Tree(overlay).OfType<ComboBox>().Single(filter=>UI.Identity(filter)=="Clipboard filter");
+            clipFilter.SelectedItem=Localization.Text("All items");
+            clipSearch.Clear();
+            await Settle(80);
+            var clipKinds=new[]{SmartClipKind.Text,SmartClipKind.Link,SmartClipKind.Color,SmartClipKind.Image};
+            Button? Tile(SmartClipKind kind)=>Tree(overlay).OfType<Button>()
+                .SingleOrDefault(button=>button.IsVisible && UI.Identity(button)=="clipboard-view:"+kind);
+            Check("clipboard displays all four generated types with the All items filter and empty search",
+                clipSearch.Text.Length==0 && Equals(clipFilter.SelectedItem,Localization.Text("All items")) &&
+                p.Clips.Select(item=>SmartClipboard.Classify(item).Kind).ToHashSet().SetEquals(clipKinds) &&
+                clipKinds.All(kind=>Tile(kind)!=null));
             Fits("clipboard rows fit their horizontal viewport",overlay);Capture(overlay,Path.Combine(output,"clipboard-rows.png"));
-            Click(overlay,"View Image");await Settle();Capture(overlay,Path.Combine(output,"clipboard-image-detail.png"));
-            Check("image detail exposes save without touching native clipboard",Tree(overlay).OfType<Button>().Any(b=>AutomationProperties.GetName(b)=="Save as PNG…"));
+            foreach(var (kind,action) in new[]
+            {
+                (SmartClipKind.Text,"Copy plain text"),(SmartClipKind.Link,"Copy cleaned link"),
+                (SmartClipKind.Color,"Copy HEX"),(SmartClipKind.Image,"Save as PNG…")
+            })
+            {
+                var tile=Tile(kind);
+                tile?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Settle(80);
+                Check(kind+" detail exposes its contextual action without touching native clipboard",
+                    tile!=null && Tree(overlay).OfType<Button>().Any(button=>button.IsVisible &&
+                        AutomationProperties.GetName(button)==Localization.Text(action)));
+                if(kind==SmartClipKind.Image && tile!=null)Capture(overlay,Path.Combine(output,"clipboard-image-detail.png"));
+            }
 
             var screen=Native.ChooseScreen(s);var work=screen.WorkingArea;var anchor=new Point(work.Left+work.Width*.55,work.Top+work.Height*.3);
             foreach(string kind in new[]{"notes","system"})
@@ -106,32 +131,56 @@ internal static class RefinementDiagnostics
                 Check(kind+" edge anchor is clamped onscreen",origin.X>=work.Left-2 && origin.Y>=work.Top-2 && origin.X+window.ActualWidth*dpi.DpiScaleX<=work.Right+2 && origin.Y+window.ActualHeight*dpi.DpiScaleY<=work.Bottom+2);
                 window.Close();
             }
-            settingsWindow=new SettingsWindow(app);settingsWindow.Show();Diagnostics.NavigateSettings(settingsWindow,"Appearance");await Settle();
-            Fits("Appearance controls fit their scrolling form",settingsWindow);Capture(settingsWindow,Path.Combine(output,"settings-appearance.png"));
-            foreach(var (category,setting,example) in new[]
+            var settingsView=new SettingsWindow(app);
+            settingsWindow=settingsView;
+            settingsView.Show();
+            settingsView.OpenCategory("Appearance");
+            await Settle();
+            Fits("Appearance controls fit their scrolling form",settingsView);
+            Capture(settingsView,Path.Combine(output,"settings-appearance.png"));
+            async Task SettleSettings()
             {
-                ("Appearance","Control background","Control colors"),
-                ("Appearance","Bold media titles","Typography"),
-                ("Controls","Swipe between open panels","Panel navigation"),
-                ("Controls","Reveal shelf when dragging files","Drop zone"),
-                ("Controls","Allow detachable previews","Detached preview"),
-                ("Controls","Control playback from album cover","Cover gestures"),
-                ("Clipboard","Save text & image history locally","Smart clipboard")
+                await settingsView.Dispatcher.InvokeAsync(settingsView.UpdateLayout,System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
+            static bool VisibleText(FrameworkElement scene,string text)=>Tree(scene).OfType<TextBlock>()
+                .Any(label=>label.IsVisible && label.Text==Localization.Text(text));
+            foreach(var (category,section,setting,previewSelector,example,marker) in new[]
+            {
+                ("Appearance","Controls & outlines","Control background","appearance-row:controlFill","Control colors","Color preview input"),
+                ("Appearance","Typography","Bold media titles","appearance-row:boldMedia","Typography",""),
+                ("Controls","Panel navigation","Swipe between open panels","preview:Swipe between open panels","Panel navigation","Sample drag distance"),
+                ("Controls","Drag to Island","Reveal shelf when dragging files","preview:Reveal shelf when dragging files","Drop zone","Simulate a file drag"),
+                ("Controls","Detachable previews","Allow detachable previews","preview:Allow detachable previews","Detached preview","Toggle detached example"),
+                ("Controls","Closed cover gestures","Control playback from album cover","preview:Control playback from album cover","Cover gestures","Simulate cover click"),
+                ("Clipboard","Clipboard history","Save text & image history locally","preview:Save text & image history locally","Smart clipboard","")
             })
             {
-                Diagnostics.NavigateSettings(settingsWindow,category);settingsWindow.UpdateLayout();
-                var disclose=Diagnostics.LogicalDescendants(settingsWindow).OfType<Button>()
-                    .SingleOrDefault(b=>UI.Identity(b)=="inline-preview:"+setting);
-                Check("Settings has a dedicated preview control for "+example,disclose!=null);
-                if(disclose==null)continue;
-                Diagnostics.ExpandSettingsAncestors(disclose);await Settle(80);
-                var frame=Tree(settingsWindow).OfType<Border>().Single(b=>ReferenceEquals(b.Tag,disclose));
-                var preview=Tree(frame).OfType<Border>().Single(b=>ReferenceEquals(b.Tag,frame));
-                if(preview.Visibility!=Visibility.Visible)disclose.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                disclose.BringIntoView();await Settle(80);
-                Check("Settings preview selects and renders "+example,preview.IsVisible&&preview.Child is FrameworkElement content&&content.ActualWidth>0&&content.ActualHeight>0);
-                Fits("Settings "+example+" controls fit horizontal viewport",settingsWindow);
-                Capture(settingsWindow,Path.Combine(output,"settings-example-"+example.ToLowerInvariant().Replace(' ','-')+".png"));
+                bool appearance=category=="Appearance";
+                settingsView.OpenSettingsSearchResult(new(setting,category,section,appearance?previewSelector:setting,""));
+                await SettleSettings();
+                var card=Diagnostics.LogicalDescendants(settingsView).OfType<Expander>()
+                    .SingleOrDefault(expander=>UI.Identity(expander)=="section:"+section);
+                var show=card==null?null:Diagnostics.LogicalDescendants(card).OfType<Button>()
+                    .SingleOrDefault(button=>UI.Identity(button)==previewSelector);
+                bool opened=card is {IsExpanded:true,IsVisible:true} && show is {IsVisible:true,IsEnabled:true};
+                Check("Settings opens the current section and preview action for "+example,opened);
+                if(!opened || show==null)continue;
+                show.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await SettleSettings();
+
+                string prefix=category.ToLowerInvariant();
+                var sceneHost=Tree(settingsView).OfType<Border>().SingleOrDefault(border=>UI.Identity(border)==prefix+"-preview-scene");
+                bool rendered=sceneHost is {IsVisible:true,Child:FrameworkElement scene} && scene.ActualWidth>0 && scene.ActualHeight>0
+                    && (category!="Controls" || UI.Identity(scene)=="general-setting-preview:"+setting)
+                    && (marker.Length>0
+                        ?Tree(scene).OfType<Control>().Any(control=>control.IsVisible && UI.Identity(control)==marker)
+                        :example=="Typography"?VisibleText(scene,"Night Drive") && VisibleText(scene,"File shelf")
+                            :VisibleText(scene,"Clipboard") && VisibleText(scene,"#62858B"));
+                bool selected=appearance?AutomationProperties.GetItemStatus(show)==Localization.Text("Selected for live preview"):
+                    Field(settingsView,"inspectedSetting") is FrameworkElement selectedSetting && UI.Identity(selectedSetting)==setting;
+                Check("Settings preview selects and renders "+example,selected && rendered);
+                Fits("Settings "+example+" controls fit horizontal viewport",settingsView);
+                Capture(settingsView,Path.Combine(output,"settings-example-"+example.ToLowerInvariant().Replace(' ','-')+".png"));
             }
         }
         catch(Exception ex){Check("suite completed without exception: "+ex,false);app.Store.Log(ex);}
@@ -143,7 +192,10 @@ internal static class RefinementDiagnostics
             app.ChangeSettings();p.SetClipboardEnabled(clipboardEnabled);p.ClipboardPaused=paused;p.Clips.Clear();
             if(Directory.Exists(cache))foreach(var file in Directory.GetFiles(cache,"*.png").Where(file=>!images.ContainsKey(file)))File.Delete(file);
             if(images.Count>0)Directory.CreateDirectory(cache);foreach(var image in images)File.WriteAllBytes(image.Key,image.Value);
-            p.Clips.AddRange(clips);p.Shelf.Clear();p.Shelf.AddRange(shelf);p.Note=note;p.Save();selection.Clear();foreach(var path in selectedFiles)selection.Add(path);typeof(OverlayWindow).GetField("selectedClipId",Private)!.SetValue(overlay,selectedClip);
+            p.Clips.AddRange(clips);p.Shelf.Clear();p.Shelf.AddRange(shelf);p.Note=note;p.Save();selection.Clear();foreach(var path in selectedFiles)selection.Add(path);
+            typeof(OverlayWindow).GetField("selectedClipId",Private)!.SetValue(overlay,selectedClip);
+            typeof(OverlayWindow).GetField("clipboardQuery",Private)!.SetValue(overlay,clipboardQuery);
+            typeof(OverlayWindow).GetField("clipboardFilter",Private)!.SetValue(overlay,clipboardFilter);
             if(overlay.UserHidden!=hidden)overlay.ToggleVisibility();overlay.DiagnosticRun=diagnostic;Motion.Enabled=motion;
             foreach(var file in savedFiles)if(file.Value==null){if(File.Exists(file.Key))File.Delete(file.Key);}else File.WriteAllBytes(file.Key,file.Value);
         }

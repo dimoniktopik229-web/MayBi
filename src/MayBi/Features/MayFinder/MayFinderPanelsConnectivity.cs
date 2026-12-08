@@ -93,7 +93,7 @@ internal sealed partial class MayFinderPanels
             var pane=neighbour;if(pane==null||pane.IsClosed)return;action.IsEnabled=false;status.Text=item.Connected?"Отключение…":"Подключение…";var cancellation=lifetime.Token;
             try{var result=item.Connected?await system.DisconnectWifi(item.Id,cancellation):await system.ConnectWifi(item.Id,password?.Password,automatic?.IsChecked==true,cancellation);
             if(cancellation.IsCancellationRequested||pane.IsClosed)return;status.Text=result.Message;if(result.Success){pane.Dispose();refresh();}}
-            catch(OperationCanceledException){}catch(Exception error){if(!cancellation.IsCancellationRequested&&!pane.IsClosed)status.Text="Не удалось изменить подключение: "+error.Message;}
+            catch(OperationCanceledException){}catch(Exception){if(!cancellation.IsCancellationRequested&&!pane.IsClosed)status.Text=Localization.Text("Could not change the Wi-Fi connection.");}
             finally{password?.Clear();if(!cancellation.IsCancellationRequested&&!pane.IsClosed)action.IsEnabled=true;}
         };
         body.Children.Add(action);if(!item.Connected&&!item.CanConnect)body.Children.Add(Text("Для этой сети нужен профиль проверки подлинности Windows.",10,true));body.Children.Add(status);OpenNeighbour(anchor,item.Name,body);

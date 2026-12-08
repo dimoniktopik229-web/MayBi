@@ -32,6 +32,7 @@ internal sealed class DesktopWebWallpaper:IWebWallpaperSurface
     internal int Acknowledgements {get;private set;}
     internal int HelperProcessId=>child?.Id??0;
     public bool Alive=>!disposed&&!faulted&&layer.Alive&&(child==null||!child.HasExited);
+    public bool IsOpened=>ready;
     public WallpaperVideoSnapshot Snapshot=>layer.Snapshot(ready,paused);
 
     internal DesktopWebWallpaper(string projectDirectory,string entryFile,string dataDirectory,WallpaperMonitor monitor,double volume,IReadOnlyDictionary<string,JsonElement> properties,Action<Exception> failed)

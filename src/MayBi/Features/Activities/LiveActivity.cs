@@ -203,6 +203,7 @@ public sealed partial class OverlayWindow
     private bool CountdownLiveWork(Countdown? session)=>session?.Running==true && ((!expanded && !peeking && activity.IsVisible) || (peeking && !assistantPeeking && peekId is "timer" or "focus"));
     private bool HasLiveWork=>AudioVisualDemand || motion.Active || ReflectionMoving(ReflectionTarget()) ||
         TimelineLiveWork || CountdownLiveWork(ActiveCountdown());
+    private bool OutsidePointerNeedsWake=>!liveRendering && app.Settings.GlassStyle && app.Settings.LiveActivity && Motion.Enabled;
     private void ConfigureLiveActivity()
     {
         StopLiveRendering();liveTick.Stop();lastLive=DateTimeOffset.UtcNow;quietSince=lastLive;
@@ -213,8 +214,14 @@ public sealed partial class OverlayWindow
     {
         if(app.GameForegroundPaused || liveRendering || !IsVisible || IsTucked || !app.Settings.LiveActivity || !Motion.Enabled || !HasLiveWork)return;
         lastLive=quietSince=DateTimeOffset.UtcNow;renderedAt=null;livePacer.Reset();liveRendering=true;CompositionTarget.Rendering+=DisplayFrame;
+        outside?.SetPointerWakeEnabled(false);
     }
-    private void StopLiveRendering(){if(liveRendering)CompositionTarget.Rendering-=DisplayFrame;liveRendering=false;renderedAt=null;}
+    private void StopLiveRendering()
+    {
+        if(liveRendering)CompositionTarget.Rendering-=DisplayFrame;
+        liveRendering=false;renderedAt=null;
+        outside?.SetPointerWakeEnabled(OutsidePointerNeedsWake);
+    }
     private void DisplayFrame(object? sender,EventArgs args)
     {
         var stamp=((RenderingEventArgs)args).RenderingTime;if(renderedAt==stamp || !livePacer.Accept(stamp,Motion.FrameLimit))return;renderedAt=stamp;LiveFrames++;FrameTelemetry.Sample(stamp);LiveFrame();

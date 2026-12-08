@@ -1,0 +1,231 @@
+using System;
+using System.Linq;
+using System.Text.Json;
+
+namespace MayBi;
+
+internal static class MediaTimelineProjectTests
+{
+    internal static void Run(Action<string, Action> test)
+    {
+        test("Media timeline edits effects and crop without touching the source and undoes each edit", () =>
+        {
+            var project = new MediaTimelineProject();
+            var first = project.Add("a.mp4", MediaTimelineKind.Video, 12);
+            project.Add("b.mp4", MediaTimelineKind.Video, 3);
+            project.Trim(first, 2, 10);
+            if (!project.SetEffects(first, new MediaClipEffectOptions(Speed: 2, Brightness: .2, Sharpen: true)) ||
+                project.Items[0].PlaybackSeconds != 4 || project.Items[0].DurationSeconds != 8 || project.Items[1].OffsetSeconds != 4 || project.DurationSeconds != 7)
+                throw new Exception("An effects edit did not ripple playback time while preserving the source span.");
+            if (!project.SetCrop(first, new MediaTimelineCrop(.1, .2, .3, .1))) throw new Exception("Free crop was rejected.");
+            string edited = project.Snapshot();
+            if (!project.Undo() || project.Items[0].Crop != null || project.Items[0].Effects?.Speed != 2 ||
+                !project.Undo() || project.Items[0].Effects != null || project.Items[1].OffsetSeconds != 8 ||
+                !project.Redo() || !project.Redo() || project.Snapshot() != edited)
+                throw new Exception("Effects or crop were not independent reversible edits.");
+            if (project.SetEffects(first, project.Items[0].Effects) || project.SetCrop(first, project.Items[0].Crop))
+                throw new Exception("Identical settings created another edit.");
+            if (!project.SetEffects(first, null) || !project.SetCrop(first, null) || project.Items[1].OffsetSeconds != 8)
+                throw new Exception("Effects and crop could not be reset independently.");
+        });
+        test("Media timeline bounds adjacent transitions after speed and trim edits with reversible ripple", () =>
+        {
+            var project = new MediaTimelineProject();
+            var first = project.Add("a.mp4", MediaTimelineKind.Video, 8);
+            var middle = project.Add("b.mp4", MediaTimelineKind.Video, 8);
+            project.Add("c.mp4", MediaTimelineKind.Video, 8);
+            if (!project.SetTransition(first, MediaTimelineTransitionKind.Dissolve, 10) ||
+                !project.SetTransition(middle, MediaTimelineTransitionKind.WipeLeft, 10) ||
+                project.Items[0].Transition?.DurationSeconds != 4 || project.Items[1].OffsetSeconds != 4 ||
+                project.Items[2].OffsetSeconds != 8 || project.DurationSeconds != 16)
+                throw new Exception("Adjacent overlaps were not bounded to prevent three simultaneous clips.");
+            string transitions = project.Snapshot();
+            if (!project.SetEffects(middle, new MediaClipEffectOptions(Speed: 2)) ||
+                project.Items[0].Transition?.DurationSeconds != 2 || project.Items[1].Transition?.DurationSeconds != 2 ||
+                project.Items[1].OffsetSeconds != 6 || project.Items[2].OffsetSeconds != 8)
+                throw new Exception("Changing speed did not cap both neighbouring transitions.");
+            if (!project.Trim(middle, 2, 6) || project.Items[0].Transition?.DurationSeconds != 1 ||
+                project.Items[1].Transition?.DurationSeconds != 1 || project.Items[1].OffsetSeconds != 7 || project.Items[2].OffsetSeconds != 8)
+                throw new Exception("Trimming did not recalculate overlap from the new playback span.");
+            if (!project.Undo() || !project.Undo() || project.Snapshot() != transitions || !project.Redo() || !project.Redo())
+                throw new Exception("Ripple edits lost earlier transition values in undo or redo.");
+        });
+        test("Media timeline split keeps the outgoing transition on the right piece and speed-correct audio offset", () =>
+        {
+            var project = new MediaTimelineProject();
+            var first = project.Add("a.mp4", MediaTimelineKind.Video, 8);
+            var middle = project.Add("b.mp4", MediaTimelineKind.Video, 8);
+            var last = project.Add("c.mp4", MediaTimelineKind.Video, 8);
+            project.SetEffects(middle, new MediaClipEffectOptions(Speed: 2));
+            project.SetCrop(middle, new MediaTimelineCrop(.1));
+            project.SetTransition(first, MediaTimelineTransitionKind.Dissolve, 1);
+            project.SetTransition(middle, MediaTimelineTransitionKind.FadeThroughBlack, 1);
+            if (!project.Split(middle, 4) || project.Items[1].Id != middle || project.Items[1].Transition != null ||
+                project.Items[0].Transition?.NextId != middle || project.Items[2].Transition?.NextId != last ||
+                project.Items[2].Transition?.Kind != MediaTimelineTransitionKind.FadeThroughBlack ||
+                project.Items[1].Crop != project.Items[2].Crop || project.Items[2].Effects?.Speed != 2 ||
+                project.Items[2].OffsetSeconds != 9 || project.Items[3].OffsetSeconds != 10)
+                throw new Exception("Split lost the crop, speed or the boundary owning a transition.");
+            var audio = project.Add("bed.wav", MediaTimelineKind.Audio, 8, 20);
+            project.SetEffects(audio, new MediaClipEffectOptions(Speed: 2));
+            if (!project.Split(audio, 4) || project.Items.Last().OffsetSeconds != 22)
+                throw new Exception("Split audio used source time instead of playback time.");
+        });
+        test("Media timeline invalidates changed transition adjacency and restores it on undo", () =>
+        {
+            var project = new MediaTimelineProject();
+            var first = project.Add("a.mp4", MediaTimelineKind.Video, 5);
+            var middle = project.Add("b.mp4", MediaTimelineKind.Video, 5);
+            var last = project.Add("c.mp4", MediaTimelineKind.Video, 5);
+            project.SetTransition(first, MediaTimelineTransitionKind.Dissolve, 1);
+            project.SetTransition(middle, MediaTimelineTransitionKind.WipeLeft, 1);
+            string joined = project.Snapshot();
+            if (!project.Move(last, -1) || project.Items.Any(i => i.Transition != null) || !project.Undo() || project.Snapshot() != joined)
+                throw new Exception("Reorder kept a transition between clips that are no longer neighbours.");
+            if (!project.Remove(middle) || project.Items[0].Transition != null || !project.Undo() || project.Snapshot() != joined)
+                throw new Exception("Removal kept a dangling transition or undo lost it.");
+            if (!project.SetTransition(first, null, 0) || project.Items[0].Transition != null || project.Items[1].Transition == null)
+                throw new Exception("Clearing one transition changed another boundary.");
+            project.Restore(joined.Replace("\"NextId\":\"" + last + "\"", "\"NextId\":\"" + Guid.NewGuid() + "\""));
+            if (project.Items[1].Transition != null) throw new Exception("Restore retained a mismatched transition target.");
+        });
+        test("Media timeline rejects unsupported and nonfinite edits without history or events", () =>
+        {
+            var project = new MediaTimelineProject();
+            var video = project.Add("a.mp4", MediaTimelineKind.Video, 5);
+            var audio = project.Add("bed.wav", MediaTimelineKind.Audio, 5);
+            var title = project.AddText("Synthetic", 0, 2);
+            project.Add("b.mp4", MediaTimelineKind.Video, 5);
+            string before = project.Snapshot(); int changed = 0; project.Changed += () => changed++;
+            foreach (var invalid in new[] { new MediaClipEffectOptions(Speed: double.NaN), new MediaClipEffectOptions(FadeOut: double.PositiveInfinity),
+                new MediaClipEffectOptions(Contrast: 3), new MediaClipEffectOptions(Crop: "invalid") })
+                if (project.SetEffects(video, invalid)) throw new Exception("Invalid effects were accepted.");
+            foreach (var invalid in new[] { new MediaTimelineCrop(double.NaN), new MediaTimelineCrop(Right: double.PositiveInfinity),
+                new MediaTimelineCrop(-.1), new MediaTimelineCrop(.6, 0, .4), new MediaTimelineCrop(0, .5, 0, .5) })
+                if (project.SetCrop(video, invalid)) throw new Exception("Invalid normalized margins were accepted.");
+            if (project.SetEffects(title, new MediaClipEffectOptions()) || project.SetCrop(audio, new MediaTimelineCrop(.1)) ||
+                project.SetTransition(audio, MediaTimelineTransitionKind.Dissolve, 1) || project.SetTransition(project.Items.Last().Id, MediaTimelineTransitionKind.Dissolve, 1) ||
+                project.SetTransition(video, (MediaTimelineTransitionKind)99, 1) || project.SetTransition(video, MediaTimelineTransitionKind.Dissolve, double.NaN) ||
+                project.SetTransition(video, MediaTimelineTransitionKind.Dissolve, 0) || project.SetEffects(Guid.NewGuid(), null) ||
+                project.Snapshot() != before || changed != 0)
+                throw new Exception("Rejected or unsupported edits changed project state.");
+        });
+        test("Media timeline rejects finite inputs whose playback endpoint overflows", () =>
+        {
+            var project = new MediaTimelineProject();
+            var audio = project.Add("synthetic.wav", MediaTimelineKind.Audio, 4e307, 1e308);
+            string before = project.Snapshot();
+            if (project.SetEffects(audio, new MediaClipEffectOptions(Speed: .5)) || project.Snapshot() != before)
+                throw new Exception("An overflowing playback endpoint was committed.");
+        });
+        test("Media timeline reads legacy projects and restores speed effects without changing source cuts", () =>
+        {
+            var project = new MediaTimelineProject();
+            string legacy = "[{\"Id\":\"39c79ef3-35dd-4055-bd27-e3ae91df6c3c\",\"Path\":\"synthetic.mp4\",\"Kind\":0,\"SourceSeconds\":12,\"InSeconds\":2,\"OutSeconds\":10}]";
+            project.Restore(legacy);
+            if (project.DurationSeconds != 8) throw new Exception("Legacy source cuts changed.");
+            project.Restore(legacy.Replace("\"OutSeconds\":10", "\"OutSeconds\":10,\"Effects\":{\"Speed\":2},\"Crop\":{\"Left\":0.1,\"Bottom\":0.2}"));
+            if (project.DurationSeconds != 4 || project.Items[0].InSeconds != 2 || project.Items[0].OutSeconds != 10)
+                throw new Exception("Playback duration ignored the nondestructive speed setting.");
+            using var saved = JsonDocument.Parse(project.Snapshot());
+            if (saved.RootElement[0].GetProperty("Effects").GetProperty("Speed").GetDouble() != 2 ||
+                saved.RootElement[0].GetProperty("Crop").GetProperty("Left").GetDouble() != .1)
+                throw new Exception("Saved project lost effects or free crop margins.");
+        });
+        test("Media timeline normalizes restored transition overlap and retains independent track offsets", () =>
+        {
+            var project = new MediaTimelineProject();
+            project.Restore("""
+                [
+                  {"Id":"39c79ef3-35dd-4055-bd27-e3ae91df6c3c","Path":"a.mp4","Kind":0,"SourceSeconds":12,"InSeconds":0,"OutSeconds":12,"Effects":{"Speed":2},"Transition":{"NextId":"f534859c-ae72-4951-949c-0fa4c3f18a33","Kind":0,"DurationSeconds":8}},
+                  {"Id":"c48a2e35-bb02-44f9-b886-6866d1480efb","Path":"bed.wav","Kind":1,"SourceSeconds":4,"InSeconds":0,"OutSeconds":4,"OffsetSeconds":20,"Effects":{"Speed":2}},
+                  {"Id":"f534859c-ae72-4951-949c-0fa4c3f18a33","Path":"b.mp4","Kind":0,"SourceSeconds":4,"InSeconds":0,"OutSeconds":4}
+                ]
+                """);
+            if (project.Items[2].OffsetSeconds != 4 || project.Items[1].OffsetSeconds != 20 || project.DurationSeconds != 22)
+                throw new Exception("Speed, bounded overlap or independent audio timing was lost.");
+            using var saved = JsonDocument.Parse(project.Snapshot());
+            if (saved.RootElement[0].GetProperty("Transition").GetProperty("DurationSeconds").GetDouble() != 2)
+                throw new Exception("Overlap exceeded half of the next clip.");
+        });
+        test("Media timeline rejects malformed raw edits atomically", () =>
+        {
+            var project = new MediaTimelineProject();
+            project.Add("synthetic.mp4", MediaTimelineKind.Video, 3);
+            string valid = project.Snapshot();
+            string prefix = "[{\"Id\":\"39c79ef3-35dd-4055-bd27-e3ae91df6c3c\",\"Path\":\"synthetic.mp4\",\"Kind\":0,\"SourceSeconds\":4,\"InSeconds\":0,\"OutSeconds\":4,";
+            foreach (string setting in new[]
+            {
+                "\"Effects\":{\"Speed\":0}", "\"Effects\":{\"Speed\":5}", "\"Effects\":{\"Brightness\":0.6}",
+                "\"Effects\":{\"Contrast\":0.4}", "\"Effects\":{\"Saturation\":-1}", "\"Effects\":{\"FadeIn\":11}",
+                "\"Effects\":{\"FadeOut\":-1}", "\"Effects\":{\"Color\":\"Unknown\"}", "\"Effects\":{\"Crop\":\"Unknown\"}",
+                "\"Crop\":{\"Left\":-0.1}", "\"Crop\":{\"Left\":0.5,\"Right\":0.5}", "\"Crop\":{\"Top\":1}",
+                "\"Transition\":{\"NextId\":\"f534859c-ae72-4951-949c-0fa4c3f18a33\",\"Kind\":0,\"DurationSeconds\":-1}",
+                "\"Transition\":{\"NextId\":\"00000000-0000-0000-0000-000000000000\",\"Kind\":0,\"DurationSeconds\":1}",
+                "\"Transition\":{\"NextId\":\"f534859c-ae72-4951-949c-0fa4c3f18a33\",\"Kind\":9,\"DurationSeconds\":1}"
+            })
+            {
+                bool rejected = false;
+                try { project.Restore(prefix + setting + "}]"); } catch (ArgumentException) { rejected = true; }
+                if (!rejected || project.Snapshot() != valid) throw new Exception("Invalid edit was accepted or changed the current project: " + setting);
+            }
+            using var duplicate = JsonDocument.Parse(valid);
+            bool duplicateRejected = false;
+            try { project.Restore("[" + duplicate.RootElement[0].GetRawText() + "," + duplicate.RootElement[0].GetRawText() + "]"); }
+            catch (ArgumentException) { duplicateRejected = true; }
+            if (!duplicateRejected) throw new Exception("Duplicate clip identities were accepted.");
+        });
+        test("Media timeline accepts exact tenth-second cuts and restores serialized snapshots", () =>
+        {
+            var project = new MediaTimelineProject();
+            var id = project.Add("synthetic.mp4", MediaTimelineKind.Video, .3);
+            if (!project.Split(id, .2)) throw new Exception("A valid 0.1 second tail was rejected by floating point rounding.");
+            string snapshot = project.Snapshot(); project.Remove(id); project.Restore(snapshot);
+            if (project.Items.Count != 2 || Math.Abs(project.DurationSeconds - .3) > 1e-8)
+                throw new Exception("Serialized clip boundaries did not round-trip.");
+            project.Restore(snapshot, clearHistory: true);
+            if (project.CanUndo || project.CanRedo || project.Items.Count != 2)
+                throw new Exception("Opening a project retained the previous document's edit history.");
+        });
+        test("Media timeline resizes only still images and titles with one undo step", () =>
+        {
+            var project = new MediaTimelineProject();
+            var image = project.Add("synthetic.PNG", MediaTimelineKind.Video, 5);
+            if (!project.SetDuration(image, 9) || project.Items[0].SourceSeconds != 9) throw new Exception("Still duration did not change.");
+            project.Undo(); if (project.Items[0].OutSeconds != 5) throw new Exception("Duration was not one undo step.");
+            var video = project.Add("synthetic.mp4", MediaTimelineKind.Video, 5);
+            if (project.SetDuration(video, 9)) throw new Exception("A timed media source duration changed.");
+        });
+        test("Media timeline splits a trimmed source without losing frames and supports undo redo", () =>
+        {
+            var project = new MediaTimelineProject();
+            var first = project.Add("synthetic-a.mp4", MediaTimelineKind.Video, 8);
+            var second = project.Add("synthetic-b.mp4", MediaTimelineKind.Video, 5);
+            project.Trim(first, 1, 7);
+            if (!project.Split(first, 4)) throw new Exception("Split rejected.");
+            if (project.Items.Count != 3 || project.Items[0].InSeconds != 1 || project.Items[0].OutSeconds != 4 ||
+                project.Items[1].InSeconds != 4 || project.Items[1].OutSeconds != 7 || project.Items[2].OffsetSeconds != 6)
+                throw new Exception("Source intervals or ripple offsets changed.");
+            if (!project.Undo() || project.Items.Count != 2 || !project.Redo() || project.Items.Count != 3)
+                throw new Exception("Undo or redo lost the split.");
+            if (!project.Move(second, -1) || project.Items[1].Id != second || project.Items[1].OffsetSeconds != 3)
+                throw new Exception("Reordering did not ripple the video sequence.");
+        });
+        test("Media timeline retains independent audio and text timing and protects history snapshots", () =>
+        {
+            var project = new MediaTimelineProject();
+            var audio = project.Add("synthetic.wav", MediaTimelineKind.Audio, 10);
+            project.Change(audio, 2, .4);
+            var text = project.AddText("Синтетический заголовок", 3, 2);
+            var snapshot = project.Items;
+            project.Remove(text);
+            if (snapshot.Count != 2 || project.Items.Count != 1 || !project.Undo() || project.Items.Count != 2 ||
+                project.Items.First(i => i.Id == audio).OffsetSeconds != 2 || project.Items.First(i => i.Id == audio).Volume != .4)
+                throw new Exception("Snapshot or independent track timing changed.");
+            if (project.Trim(audio, 4, 4.01) || project.Split(audio, 0) || project.Change(audio, double.NaN, 1))
+                throw new Exception("An invalid interval or position was accepted.");
+            project.Undo(); project.Trim(audio, 1, 8);
+            if (project.CanRedo) throw new Exception("A new edit retained stale redo history.");
+        });
+    }
+}

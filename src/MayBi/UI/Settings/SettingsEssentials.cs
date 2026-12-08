@@ -13,7 +13,7 @@ public sealed partial class SettingsWindow
 {
     private static readonly Dictionary<string,string[]> EssentialSections=new()
     {
-        ["Appearance"]=new[]{"Theme","Appearance packs","Pet appearance","Shape","Color & material"},
+        ["Appearance"]=new[]{"Theme","Appearance packs","Shape","Color & material","Context menus"},
         ["Motion"]=new[]{"Motion"},
         ["Layout"]=new[]{"Display","Dock placement","Move & resize","Closed island"},
         ["Visibility"]=new[]{"Floating widget visibility","Automatic tucking","Hide or show the island"},
@@ -21,49 +21,38 @@ public sealed partial class SettingsWindow
         ["Content"]=new[]{"Enabled widgets & order","Quick access tiles","Function icons","Focus sessions","Clipboard history"},
         ["Audio"]=new[]{"Media sources","Closed media display","Lyrics","Audio behavior"},
         ["Notifications"]=new[]{"Notifications","Other apps"},
-        ["Application"]=new[]{"Language & accessibility","Behavior","Windows integration","Updates","Local storage","About MayBi","Settings detail level"},
+        ["Application"]=new[]{"Language & accessibility","Behavior","Updates","Local storage","About MayBi","Settings detail level"},
         ["System"]=new[]{"Clock"},
         ["StartMenu"]=new[]{"MayBi Start","Start monitoring","Search phrases"},
-        ["MayDock"]=new[]{"Independent displays","MayDock","Application library","Original Windows taskbars"},
+        ["MayDock"]=new[]{"Independent displays","MayDock","Utility icons","Pinned items","Application library","Original Windows taskbars"},
         ["MayStage"]=new[]{"Independent displays","Stage placement and visibility","Stage thumbnails","Stage groups","MayStage app rules"},
         ["Launch"]=new[]{"Shortcuts"}
     };
-    // Detailed pages that only appear in the sidebar after "Show all settings".
+    // These pages already show their detailed controls when opened directly.
     private static readonly HashSet<string> DetailedCategories=new(){"Motion","Controls","Clipboard","System"};
-    private readonly Dictionary<string,TextBlock> navigationGroups=new();
     private CheckBox? showAllSwitch;
     private bool revealAllSettings,revealAllNext;
     private bool ShowAllSettings=>Draft.SettingsShowAll || revealAllSettings;
     internal static bool EssentialSetting(string category,string section)=>!DetailedCategories.Contains(category) && (section.Length==0 || !EssentialSections.TryGetValue(category,out var keep) || keep.Contains(section));
     private static string EssentialParent(string id)=>id switch{"Motion"=>"Appearance","Controls"=>"Visibility","Clipboard"=>"Content","System"=>"Content",_=>id};
 
-    private void BuildNavigation(StackPanel navigation)
+    private void InitializeSettingsDetailSwitch()
     {
-        string? lastGroup=null;
-        foreach(var category in SettingsCategories)
-        {
-            if(category.Group!=lastGroup){lastGroup=category.Group;var heading=UI.Caption(category.Group,10,SettingsTheme.Quiet);heading.Margin=new(12,navigation.Children.Count==0?2:18,0,5);navigationGroups[category.Group]=heading;navigation.Children.Add(heading);}
-            var item=category;var button=UI.CaptionButton(item.Title,()=>Navigate(item.Id));button.HorizontalContentAlignment=HorizontalAlignment.Left;button.Content=NavigationContent(CategoryIcon(item.Id),Localization.Text(item.Title));button.Padding=new(12,6,12,6);button.Margin=new(0,1,0,1);button.Tag=new CornerRadius(9);button.FontSize=13;button.MinHeight=38;button.ToolTip=Localization.Text(item.Description);navigationButtons[item.Id]=button;navigation.Children.Add(button);
-        }
-        var label2=new StackPanel();label2.Children.Add(UI.Caption("Show all settings",12));var hint=UI.Caption("Every option and its help text",10,UI.Muted);hint.Margin=new(0,3,0,0);label2.Children.Add(hint);
-        // Lives in the sidebar footer (see SidebarFooter).
-        showAllSwitch=new CheckBox{Content=label2,IsChecked=Draft.SettingsShowAll};UI.LocalizedName(showAllSwitch,"Show all settings");
+        showAllSwitch=new CheckBox{IsChecked=Draft.SettingsShowAll};
+        MayFinderAppearance.Preserve(showAllSwitch);
+        UI.LocalizedName(showAllSwitch,"Show all settings");
         showAllSwitch.Click+=(_,_)=>SetShowAllSettings(showAllSwitch.IsChecked==true);
-        RefreshNavigationMode();
     }
-    private void RefreshNavigationMode()
+    private void RefreshSettingsDetailSwitch()
     {
-        bool all=Draft.SettingsShowAll;
-        foreach(var category in SettingsCategories)if(navigationButtons.TryGetValue(category.Id,out var button))button.Visibility=Visibility.Visible;
-        foreach(var group in navigationGroups)group.Value.Visibility=SettingsCategories.Any(c=>c.Group==group.Key && navigationButtons.TryGetValue(c.Id,out var b) && b.Visibility==Visibility.Visible)?Visibility.Visible:Visibility.Collapsed;
-        if(showAllSwitch!=null && showAllSwitch.IsChecked!=all)showAllSwitch.IsChecked=all;
+        if(showAllSwitch!=null && showAllSwitch.IsChecked!=Draft.SettingsShowAll)
+            showAllSwitch.IsChecked=Draft.SettingsShowAll;
     }
 
     private void SetShowAllSettings(bool value)
     {
         revealAllSettings=false;
         if(Draft.SettingsShowAll!=value){Draft.SettingsShowAll=value;Save();}
-        RefreshNavigationMode();
         Navigate(current);
     }
     private void ApplyEssentialsFilter()

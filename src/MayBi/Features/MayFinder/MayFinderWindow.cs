@@ -17,7 +17,7 @@ internal sealed partial class MayFinderWindow:IDisposable
  private readonly Dictionary<string,FrameworkElement> sources=new();
  private static readonly Dictionary<int,string> layoutCodes=new(){{0x419,"RU"},{0x409,"EN"}};
  internal bool OwnsActiveWindow=>activitySurface?.ReelWindow.IsActive==true||panels.PairingInProgress || flyout.IsActive || notices?.IsActive==true || MayFinderNeighbourPane.OwnsActiveWindow;
- internal void HideStartPanel(){if(besideSource)HidePanel();}
+ internal void HideStartPanel(){if(sourceHost is CornerStartWindow)HidePanel();}
  internal bool ContainsScreenPoint(Point point)=>activitySurface?.ContainsScreenPoint(point)==true||EdgeContainsScreenPoint(point)||panels.PairingInProgress||Contains(flyout,point)||notices?.ContainsScreenPoint(point)==true||MayFinderDevicePicker.ContainsScreenPoint(point)||MayFinderNeighbourPane.ContainsScreenPoint(point);
  private static bool Contains(Window window,Point point){if(!window.IsVisible)return false;Native.GetWindowRect(new WindowInteropHelper(window).Handle,out var rect);return point.X>=rect.Left&&point.X<rect.Right&&point.Y>=rect.Top&&point.Y<rect.Bottom;}
  internal Window? NotificationWindow=>notices;
@@ -47,13 +47,14 @@ internal sealed partial class MayFinderWindow:IDisposable
   Widgets.Updated+=RefreshWidgets;app.SettingsChanged+=Rebuild;app.DesktopLibraryVisibilityChanged+=LibraryVisibilityChanged;app.Updated+=RefreshRuntime;app.Notifications.Changed+=QueueNotificationHistoryRefresh;island.LocationChanged+=Position;island.SizeChanged+=Position;island.IsVisibleChanged+=IslandVisibilityChanged;
   traffic.SizeChanged+=Position;tools.SizeChanged+=Position;
   foreach(var capsule in new[]{traffic,tools})capsule.SourceInitialized+=(_,_)=>{var h=new WindowInteropHelper(capsule).Handle;Native.SetWindowLong(h,-20,Native.GetWindowLong(h,-20)|0x08000080);};
-  flyout.SizeChanged+=(_,_)=>PositionPopup();flyout.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape)HidePanel();};Rebuild();traffic.Show();if(!SlotVisible)traffic.Hide();tools.Show();Position(null,EventArgs.Empty);InitializeSmartHide();
+  flyout.SizeChanged+=(_,_)=>PositionPopup();flyout.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape)HidePanel();};Rebuild();traffic.Show();if(!SlotVisible)traffic.Hide();UpdateRightCapsuleVisibility();Position(null,EventArgs.Empty);InitializeSmartHide();
  }
  private static Geometry CapsuleContour(Window window)=>SmartContour(window);
  private (string Style,string EffectiveStyle,bool HighContrast,bool Motion,bool Simplified,Brush Ink,Brush Fill,Brush Line)? capsuleAppearance;
  private Size? rightCapsuleSize;
  private void Rebuild()
  {
+  if(!app.Settings.MayFinderRightCapsuleEnabled&&sourceHost==tools)CloseRightCapsulePanel();
   MayFinderGlass.Apply(traffic);MayFinderGlass.Apply(tools);MayFinderGlass.Apply(flyout);
   var appearance=(app.Settings.MayFinderStyle,MayFinderAppearance.EffectiveStyle,Accessibility.HighContrast,Motion.Enabled,Motion.SimplifyEffects,MayFinderAppearance.Ink,MayFinderAppearance.Capsule,MayFinderAppearance.Line);
   bool appearanceChanged=capsuleAppearance!=appearance;capsuleAppearance=appearance;
@@ -69,10 +70,10 @@ internal sealed partial class MayFinderWindow:IDisposable
    sources["language"]=controls.LanguageButton;sources["tray"]=controls.Tray;sources["notifications"]=controls.Bell;sources["control"]=controls.Control;
    tools.Content=MayFinderAppearance.Card(controls.Body,18,true);
   }
-  var visible=SlotVisible&&!app.DesktopLibraryVisible?Visibility.Visible:Visibility.Hidden;if(traffic.Visibility!=visible)traffic.Visibility=visible;Refresh();
+  var visible=SlotVisible&&!app.DesktopLibraryVisible?Visibility.Visible:Visibility.Hidden;if(traffic.Visibility!=visible)traffic.Visibility=visible;UpdateRightCapsuleVisibility();Refresh();
   // Settings repaint the retained page. Reopening here also reloaded Explorer's
   // tray registrations, cancelled device operations and replayed the entrance.
-  if(page.Length>0){if(popupSurface!=null){MayFinderAppearance.Apply(popupSurface);if((page.StartsWith("tools",StringComparison.Ordinal)||page is "widget-network" or "widget-disk-activity" or MayFinderWidgets.SafeRemovalPage)&&!Accessibility.HighContrast&&app.Settings.MayFinderStyle=="Glass"&&popupSurface is Border readingSurface)readingSurface.Background=GlassTransparency.Apply(UI.Brush(page.StartsWith("tools",StringComparison.Ordinal)?"#D2172D3D":"#CC172D3D"),app.Settings,.45);}if(!besideSource&&(replacedLeft||replacedRight))AttachSource(DefaultSource(page));}
+  if(page.Length>0){if(popupSurface!=null){MayFinderAppearance.Apply(popupSurface);if((page.StartsWith("tools",StringComparison.Ordinal)||page is "widget-network" or "widget-disk-activity" or MayFinderWidgets.SafeRemovalPage)&&!Accessibility.HighContrast&&app.Settings.MayFinderStyle=="Glass"&&popupSurface is Border readingSurface)readingSurface.Background=GlassTransparency.Apply(UI.Brush(page.StartsWith("tools",StringComparison.Ordinal)?"#D2172D3D":"#CC172D3D"),app.Settings,.45);}if(!besideSource&&(sourceHost==traffic&&replacedLeft||sourceHost==tools&&replacedRight))AttachSource(DefaultSource(page));}
   Position(null,EventArgs.Empty);
  }
  internal int DiagnosticSlotRefreshes {get;private set;}internal int DiagnosticKeyboardRefreshes {get;private set;}
@@ -113,7 +114,7 @@ internal sealed partial class MayFinderWindow:IDisposable
  private static string Rate(double? value)=>MayFinderRateText.Format(value);
  internal void ShowPanel(string id,FrameworkElement? invoker=null)
  {
-  if(disposed||island.GameSuppressed||app.DesktopLibraryVisible)return;
+  if(disposed||island.GameSuppressed||app.DesktopLibraryVisible||!app.Settings.MayFinderRightCapsuleEnabled&&IsRightCapsuleSource(invoker))return;
   if(id is "tools-activities" or "tools-warnings"){HidePanel();app.ShowSettings(id=="tools-activities"?"ActivityCapsules":"SmartWarnings");return;}
   if(page==id && (id=="notifications"?notices?.IsVisible==true:flyout.IsVisible))
   {if(invoker!=null&&!ReferenceEquals(panelInvoker,invoker)){AttachSource(invoker);PositionPopup();}if(id=="control")panels.Activate();return;}
@@ -172,7 +173,12 @@ internal sealed partial class MayFinderWindow:IDisposable
   return shown;
  }
  private static string Family(string id)=>id.StartsWith("widget",StringComparison.Ordinal)?"widgets":id is "wifi" or "bluetooth" or "display" or "microphone" or "sound" or "focus" or "windows" or "mirror" or "desktop"?"control":id;
- private FrameworkElement DefaultSource(string id)=>sources.TryGetValue(id,out var source)?source:sources.TryGetValue(Family(id),out source)?source:sources.GetValueOrDefault("control",tools);
+ private FrameworkElement DefaultSource(string id)
+ {
+  var source=sources.TryGetValue(id,out var exact)?exact:sources.TryGetValue(Family(id),out var family)?family:sources.GetValueOrDefault("control",tools);
+  // Programmatic and Start tool launches remain available when the adjacent controls are off.
+  return !app.Settings.MayFinderRightCapsuleEnabled&&IsRightCapsuleSource(source)?island:source;
+ }
  internal static Rect ScreenBounds(FrameworkElement element)
  {
   if(!element.IsLoaded||element.ActualWidth<=0||element.ActualHeight<=0||PresentationSource.FromVisual(element)==null)return Rect.Empty;
@@ -248,8 +254,8 @@ internal sealed partial class MayFinderWindow:IDisposable
   void Finish(){if(disposed||generation!=panelGeneration)return;if(flyout.IsVisible)flyout.Hide();ReleasePopupContent();}
   if(flyout.IsVisible&&popupSurface!=null)MayFinderPopupMotion.Close(popupSurface,Finish);else Finish();
  }
- private void LibraryVisibilityChanged(){if(disposed)return;if(app.DesktopLibraryVisible){HidePanel();activitySurface?.SetVisible(false);traffic.Hide();tools.Hide();}else if(island.IsVisible&&!island.GameSuppressed){if(SlotVisible)traffic.Show();tools.Show();Position(null,EventArgs.Empty);Refresh();}}
- private void IslandVisibilityChanged(object? s,DependencyPropertyChangedEventArgs e){capsulePlacementKey=null;lastPositionExpanded=false;lastCapsuleVisibility=null;if(island.IsVisible&&!app.DesktopLibraryVisible){traffic.Show();if(!SlotVisible)traffic.Hide();tools.Show();Position(null,EventArgs.Empty);}else{activitySurface?.Hide();traffic.Hide();tools.Hide();HidePanel();}}
+ private void LibraryVisibilityChanged(){if(disposed)return;if(app.DesktopLibraryVisible){HidePanel();activitySurface?.SetVisible(false);traffic.Hide();tools.Hide();}else if(island.IsVisible&&!island.GameSuppressed){if(SlotVisible)traffic.Show();UpdateRightCapsuleVisibility();Position(null,EventArgs.Empty);Refresh();}}
+ private void IslandVisibilityChanged(object? s,DependencyPropertyChangedEventArgs e){capsulePlacementKey=null;lastPositionExpanded=false;lastCapsuleVisibility=null;if(island.IsVisible&&!app.DesktopLibraryVisible){traffic.Show();if(!SlotVisible)traffic.Hide();UpdateRightCapsuleVisibility();Position(null,EventArgs.Empty);}else{activitySurface?.Hide();traffic.Hide();tools.Hide();HidePanel();}}
  private (Rect Anchor,Rect Monitor,Size Traffic,Size Tools)? capsulePlacementKey;
  private (Point Traffic,Point Tools) capsulePlacement;
  private bool positioningCapsules,lastPositionExpanded,capsulePositionQueued;

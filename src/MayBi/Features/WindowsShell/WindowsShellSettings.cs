@@ -6,11 +6,18 @@ public sealed partial class Settings
 {
     public bool WindowsTaskbarHideEnabled {get;set;}
     public bool DesktopContextMenuEnabled {get;set;}
+    public bool ExplorerStyleEnabled { get; set; }
+    public bool InvisibleWindowBordersEnabled { get; set; }
+    public bool InvisibleWindowBordersSpecialWindows { get; set; }
+    public bool MayFilesOperationStyleEnabled { get; set; }
+    public bool ExplorerReplacementEnabled { get; set; }
+    public string FileManagerProvider { get; set; } = "MayFiles";
     public string WindowsTaskbarHotkeyModifiers {get;set;}="Ctrl+Alt";
     public string WindowsTaskbarHotkeyKey {get;set;}="B";
 
     private void NormalizeWindowsShell()
     {
+        FileManagerProvider = ExplorerShellCommand.NormalizeProvider(FileManagerProvider);
         if(WindowsTaskbarHotkeyModifiers is not ("Ctrl+Alt" or "Ctrl+Shift" or "Alt+Shift"))WindowsTaskbarHotkeyModifiers="Ctrl+Alt";
         if(WindowsTaskbarHotkeyKey is not {Length:1} || WindowsTaskbarHotkeyKey[0]<'A' || WindowsTaskbarHotkeyKey[0]>'Z')WindowsTaskbarHotkeyKey="B";
     }

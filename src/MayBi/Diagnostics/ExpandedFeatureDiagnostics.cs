@@ -101,6 +101,7 @@ internal static class ExpandedFeatureDiagnostics
             check("Adaptive contrast exposes its real choice and manual density directly in Appearance",
                 Diagnostics.Descendants(colors).OfType<ComboBox>().Any(c=>UI.Identity(c)=="illustrated-control:contrast"&&c.Items.Count==4)&&
                 Diagnostics.Descendants(colors).OfType<Slider>().Any(c=>UI.Identity(c)=="illustrated-control:manualOpacity"));
+            preferences.OpenCategory("IslandPet");
             var pets=Diagnostics.Descendants(preferences).OfType<Expander>().Single(e=>UI.Identity(e)=="section:Pet appearance");
             pets.IsExpanded=true;preferences.UpdateLayout();await Task.Delay(140);
             check("Pet appearance keeps one character chooser and all four editor controls",

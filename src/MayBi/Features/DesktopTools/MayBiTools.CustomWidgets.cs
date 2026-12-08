@@ -25,6 +25,8 @@ internal sealed partial class MayBiTools
         var width = new ComboBox { ItemsSource = Widths(220), SelectedItem = 220 }; UI.LocalizedName(width, "Widget width");
         var tint = new ComboBox { ItemsSource = CustomWidgetCatalog.Tints.Select(Localization.Text).ToArray(), SelectedIndex = 0 }; UI.LocalizedName(tint, "Widget tint");
         panel.Children.Add(SecondaryRow(compact,SecondaryField("Widget width",width),SecondaryField("Widget tint",tint)));
+        var widgetStyle=new ComboBox{ItemsSource=WidgetPresentation.CustomStyles.Select(id=>Localization.Text(WidgetPresentation.CustomStyleCaption(id))).ToArray(),SelectedIndex=0};UI.LocalizedName(widgetStyle,"Widget style");
+        panel.Children.Add(SecondaryField("Widget style",widgetStyle));
         var meter=new ComboBox{ItemsSource=WidgetPresentation.Meters.Select(id=>Localization.Text(WidgetPresentation.ChoiceCaption(id))).ToArray(),SelectedIndex=0};UI.LocalizedName(meter,"Meter style");
         var visibility=new ComboBox{ItemsSource=WidgetPresentation.DesktopModes.Select(id=>Localization.Text(WidgetPresentation.ChoiceCaption(id))).ToArray(),SelectedIndex=0};UI.LocalizedName(visibility,"Widget visibility");
         panel.Children.Add(SecondaryRow(compact,SecondaryField("Meter style",meter),SecondaryField("Widget visibility",visibility)));
@@ -48,6 +50,7 @@ internal sealed partial class MayBiTools
             if (item == null) { item = new() { Position = new() { X = .85, Y = Math.Clamp(.18 + settings.CustomIslandWidgets.Count * .12, .1, .85) } }; settings.CustomIslandWidgets.Add(item); }
             item.Name = name.Text.Trim(); item.Blocks = ordered.ToList(); item.Width = width.SelectedItem is int w ? w : item.Width;
             item.Tint = CustomWidgetCatalog.Tints[Math.Max(0, tint.SelectedIndex)];
+            item.Style=WidgetPresentation.CustomStyles[Math.Max(0,widgetStyle.SelectedIndex)];
             item.HeaderIcon=headerIcon.SelectedIndex<=0?"":FunctionIconCatalog.Icons[headerIcon.SelectedIndex-1].Id;
             item.ClickAction=CustomWidgetCatalog.Actions[Math.Max(0,action.SelectedIndex)].Id;
             item.Compact=density.IsChecked==true;item.MetricFill=fill.IsChecked==true;item.AnimateFill=animated.IsChecked==true;
@@ -61,6 +64,7 @@ internal sealed partial class MayBiTools
         {
             editing = item?.Id; name.Text = item?.Name ?? ""; width.ItemsSource = Widths(item?.Width ?? 220); width.SelectedItem = item?.Width ?? 220;
             tint.SelectedIndex = Math.Max(0, Array.IndexOf(CustomWidgetCatalog.Tints, item?.Tint ?? "Neutral"));
+            widgetStyle.SelectedIndex=Math.Max(0,Array.IndexOf(WidgetPresentation.CustomStyles,item?.Style??"Standard"));
             headerIcon.SelectedIndex=Array.FindIndex(FunctionIconCatalog.Icons,x=>x.Id==item?.HeaderIcon)+1;
             action.SelectedIndex=Math.Max(0,Array.FindIndex(CustomWidgetCatalog.Actions,x=>x.Id==item?.ClickAction));
             density.IsChecked=item?.Compact==true;fill.IsChecked=item?.MetricFill==true;animated.IsChecked=item?.AnimateFill!=false;
@@ -108,6 +112,18 @@ internal sealed partial class MayBiTools
                 check.Click += (_, _) => { if (check.IsChecked == true && ordered.Count < 4 && !ordered.Contains(entry.Id)) ordered.Add(entry.Id); else if (check.IsChecked != true) ordered.Remove(entry.Id); RefreshBlocks(); }; line.Children.Add(check); blocks.Children.Add(line); Style(line);
             }
             preview.Children.Clear();
+            if(widgetStyle.SelectedIndex>0)
+            {
+                preview.Children.Add(CustomWidgetBuilderPreview.Card(settings,new CustomWidgetDefinition
+                {
+                    Style=WidgetPresentation.CustomStyles[widgetStyle.SelectedIndex],Name=name.Text,Blocks=ordered.ToList(),
+                    Width=width.SelectedItem is int previewWidth?previewWidth:220,Tint=CustomWidgetCatalog.Tints[Math.Max(0,tint.SelectedIndex)],
+                    HeaderIcon=headerIcon.SelectedIndex<=0?"":FunctionIconCatalog.Icons[headerIcon.SelectedIndex-1].Id,
+                    Compact=density.IsChecked==true,MetricFill=fill.IsChecked==true,
+                    Presentation=WidgetPresentation.Meters[Math.Max(0,meter.SelectedIndex)],ShowLabels=labels.IsChecked==true
+                }));
+                return;
+            }
             if(headerIcon.SelectedIndex>0){var sample=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,4,0,2)};var glyph=Icons.Create(FunctionIconCatalog.Icons[headerIcon.SelectedIndex-1].Id,15,MayFinderAppearance.Ink);glyph.Margin=new(0,0,6,0);sample.Children.Add(glyph);sample.Children.Add(UI.Text(name.Text.Length==0?Localization.Text("Custom widget"):name.Text,12));preview.Children.Add(sample);}
             foreach (string id in ordered)
             {
@@ -117,6 +133,7 @@ internal sealed partial class MayBiTools
                 if(fill.IsChecked==true&&meter.SelectedIndex!=2&&CustomWidgetWindow.MetricValue(App,id) is double value){var visual=new WidgetVectorMeter(meter.SelectedIndex==1){Margin=new(0,0,0,3),HorizontalAlignment=meter.SelectedIndex==1?HorizontalAlignment.Left:HorizontalAlignment.Stretch};visual.Update(value,WidgetPresentation.Tint(CustomWidgetCatalog.Tints[Math.Max(0,tint.SelectedIndex)]));preview.Children.Add(visual);}
             }
         }
-        RefreshCards(); Edit(null);headerIcon.SelectionChanged+=(_,_)=>RefreshBlocks();fill.Click+=(_,_)=>RefreshBlocks();meter.SelectionChanged+=(_,_)=>RefreshBlocks();labels.Click+=(_,_)=>RefreshBlocks();tint.SelectionChanged+=(_,_)=>RefreshBlocks();name.LostFocus+=(_,_)=>RefreshBlocks();return panel;
+        RefreshCards(); Edit(null);headerIcon.SelectionChanged+=(_,_)=>RefreshBlocks();fill.Click+=(_,_)=>RefreshBlocks();meter.SelectionChanged+=(_,_)=>RefreshBlocks();labels.Click+=(_,_)=>RefreshBlocks();tint.SelectionChanged+=(_,_)=>RefreshBlocks();name.LostFocus+=(_,_)=>RefreshBlocks();
+        widgetStyle.SelectionChanged+=(_,_)=>RefreshBlocks();width.SelectionChanged+=(_,_)=>RefreshBlocks();density.Click+=(_,_)=>RefreshBlocks();return panel;
     }
 }

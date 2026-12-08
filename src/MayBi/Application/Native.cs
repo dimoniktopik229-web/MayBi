@@ -1,7 +1,9 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Threading;
 using Forms=System.Windows.Forms;
 
 namespace MayBi;
@@ -128,34 +130,150 @@ internal static class Native
 
 internal sealed class OutsideClick : IDisposable
 {
-    private IntPtr hook;
-    private bool active;
-    private readonly Native.HookProc callback;
-    public OutsideClick(Window window,Action close,Func<System.Windows.Point,bool>? contains=null,Action? pointerMoved=null,Func<bool>? needsPointerWake=null,Func<System.Windows.Point,bool>? additionalScreenArea=null,bool isolatedSynthetic=false)
+    private const int MouseMove = 0x0200, LeftDown = 0x0201, RightDown = 0x0204;
+    private readonly Window window;
+    private readonly Dispatcher dispatcher;
+    private readonly Action close;
+    private readonly Func<System.Windows.Point, bool>? contains, additionalScreenArea;
+    private readonly Action? pointerMoved;
+    private readonly bool isolatedSynthetic;
+    private bool pointerWakeEnabled;
+    private int pointerQueued, disposed;
+
+    public OutsideClick(Window window, Action close, Func<System.Windows.Point, bool>? contains = null,
+        Action? pointerMoved = null, Func<System.Windows.Point, bool>? additionalScreenArea = null, bool isolatedSynthetic = false)
     {
-        if(isolatedSynthetic&&!Array.Exists(Environment.GetCommandLineArgs(),argument=>argument=="--isolated-diagnostics"))throw new InvalidOperationException("Synthetic outside clicks require isolated diagnostics.");
-        bool pointerQueued=false;
-        callback=(code,wparam,lparam)=>
-        {
-            if(code>=0 && (int)wparam==0x200 && pointerMoved!=null && !pointerQueued && needsPointerWake?.Invoke()==true)
-            {pointerQueued=true;window.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Render,()=>{pointerQueued=false;if(active)pointerMoved();});}
-            if(code>=0 && ((int)wparam==0x201 || (int)wparam==0x204))
-            {
-                var p=Marshal.PtrToStructure<Native.Point>(lparam);
-                Native.GetWindowRect(new WindowInteropHelper(window).Handle,out var r);
-                var local=window.PointFromScreen(new System.Windows.Point(p.X,p.Y));
-                if((p.X<r.Left || p.X>=r.Right || p.Y<r.Top || p.Y>=r.Bottom || (contains!=null && !contains(local))) && additionalScreenArea?.Invoke(new(p.X,p.Y))!=true)
-                    // A click can be queued while its owner is being replaced. Disposing
-                    // this hook must also cancel that queued close of the old surface.
-                    window.Dispatcher.BeginInvoke(new Action(()=>{if(active)close();}));
-            }
-            return isolatedSynthetic?IntPtr.Zero:Native.CallNextHookEx(hook,code,wparam,lparam);
-        };
-        // Synthetic diagnostics invoke this exact callback directly. Registering
-        // a real hook here would let unrelated hardware clicks alter the fixture
-        // while WPF's diagnostic input filter is intentionally ignoring them.
-        if(!isolatedSynthetic)hook=Native.SetWindowsHookEx(14,callback,Native.GetModuleHandle(null),0);
-        active=isolatedSynthetic||hook!=IntPtr.Zero;
+        if (isolatedSynthetic && !Array.Exists(Environment.GetCommandLineArgs(), argument => argument == "--isolated-diagnostics"))
+            throw new InvalidOperationException("Synthetic outside clicks require isolated diagnostics.");
+        this.window = window;
+        dispatcher = window.Dispatcher;
+        this.close = close;
+        this.contains = contains;
+        this.pointerMoved = pointerMoved;
+        this.additionalScreenArea = additionalScreenArea;
+        this.isolatedSynthetic = isolatedSynthetic;
+        if (!isolatedSynthetic) MouseInput.Shared.Add(Receive);
     }
-    public void Dispose() {active=false;if(hook!=IntPtr.Zero) Native.UnhookWindowsHookEx(hook);hook=IntPtr.Zero;GC.KeepAlive(callback);}
+
+    internal void SetPointerWakeEnabled(bool enabled) => Volatile.Write(ref pointerWakeEnabled, enabled);
+
+    private void Receive(int message, Native.Point position)
+    {
+        if (Volatile.Read(ref disposed) != 0) return;
+        if (message == MouseMove)
+        {
+            if (pointerMoved == null || !Volatile.Read(ref pointerWakeEnabled) ||
+                Interlocked.Exchange(ref pointerQueued, 1) != 0) return;
+            dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(WakePointer));
+        }
+        else if (message is LeftDown or RightDown)
+        {
+            dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(() => DismissIfOutside(position)));
+        }
+    }
+
+    private void WakePointer()
+    {
+        Volatile.Write(ref pointerQueued, 0);
+        if (Volatile.Read(ref disposed) == 0 && Volatile.Read(ref pointerWakeEnabled)) pointerMoved?.Invoke();
+    }
+
+    private void DismissIfOutside(Native.Point position)
+    {
+        if (Volatile.Read(ref disposed) != 0 ||
+            !Native.GetWindowRect(new WindowInteropHelper(window).Handle, out var rect)) return;
+        var point = new System.Windows.Point(position.X, position.Y);
+        bool withinBounds = position.X >= rect.Left && position.X < rect.Right &&
+            position.Y >= rect.Top && position.Y < rect.Bottom;
+        if (withinBounds && (contains == null || contains(window.PointFromScreen(point)))) return;
+        if (additionalScreenArea?.Invoke(point) != true && Volatile.Read(ref disposed) == 0) close();
+    }
+
+    internal void InjectForDiagnostic(int message, Native.Point position)
+    {
+        if (!isolatedSynthetic) throw new InvalidOperationException("Synthetic outside clicks require an isolated observer.");
+        Receive(message, position);
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref disposed, 1) == 0 && !isolatedSynthetic)
+            MouseInput.Shared.Remove(Receive);
+    }
+
+    private sealed class MouseInput
+    {
+        internal static readonly MouseInput Shared = new();
+        private readonly object sync = new();
+        private readonly Native.HookProc callback;
+        private Action<int, Native.Point>? observers;
+        private Dispatcher? inputDispatcher;
+        private IntPtr hook;
+
+        private MouseInput()
+        {
+            callback = Handle;
+            var thread = new Thread(Run) { IsBackground = true, Name = "MayBi outside mouse input" };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+        }
+
+        internal void Add(Action<int, Native.Point> observer) => Change(observer, add: true);
+        internal void Remove(Action<int, Native.Point> observer) => Change(observer, add: false);
+
+        private void Change(Action<int, Native.Point> observer, bool add)
+        {
+            lock (sync)
+            {
+                bool wasEmpty = observers == null;
+                var updated = add ? observers + observer : observers - observer;
+                Volatile.Write(ref observers, updated);
+                if (wasEmpty == (updated == null)) return;
+            }
+            Volatile.Read(ref inputDispatcher)?.BeginInvoke(DispatcherPriority.Send, new Action(UpdateHook));
+        }
+
+        private void Run()
+        {
+            Volatile.Write(ref inputDispatcher, Dispatcher.CurrentDispatcher);
+            try
+            {
+                UpdateHook();
+                Dispatcher.Run();
+            }
+            catch (Exception) { /* A stopped observer must leave Windows input available. */ }
+            finally
+            {
+                Volatile.Write(ref inputDispatcher, null);
+                RemoveHook();
+            }
+        }
+
+        private void UpdateHook()
+        {
+            if (Volatile.Read(ref observers) == null) RemoveHook();
+            else if (hook == IntPtr.Zero) hook = Native.SetWindowsHookEx(14, callback, Native.GetModuleHandle(null), 0);
+        }
+
+        private void RemoveHook()
+        {
+            if (hook != IntPtr.Zero) Native.UnhookWindowsHookEx(hook);
+            hook = IntPtr.Zero;
+        }
+
+        private IntPtr Handle(int code, IntPtr message, IntPtr data)
+        {
+            if (code < 0) return Native.CallNextHookEx(hook, code, message, data);
+            int kind = message.ToInt32();
+            var targets = Volatile.Read(ref observers);
+            if (targets != null && kind is MouseMove or LeftDown or RightDown)
+            {
+                // Windows waits for this callback. Copy the coordinates before
+                // returning and leave all hit testing and dismissal to WPF.
+                try { targets(kind, kind == MouseMove ? default : Marshal.PtrToStructure<Native.Point>(data)); }
+                catch (Exception) { /* An observer failure must leave Windows input available. */ }
+            }
+            return Native.CallNextHookEx(hook, code, message, data);
+        }
+    }
 }

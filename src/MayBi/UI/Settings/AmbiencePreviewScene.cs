@@ -27,11 +27,12 @@ internal sealed class AmbiencePreviewScene : Grid
     private readonly List<(IslandSurface Surface,string[] Widgets,bool Closed)> surfaces=new();
     private readonly List<(Border Bar,double Profile)> bars=new();
     private readonly List<ActivityVisual> islandWaves=new();
-    private Settings? draft;
+    private Settings? sourceDraft,draft;
     private readonly List<string> dependencyNotes=new();
     private Grid? stage;
     private TextBlock? meter;
-    private string selection="enabled",phase="open",widget="media",closedState="active";
+    private string selection="enabled",phase="open",geometryPhase="closed",widget="media",closedState="active";
+    private double geometryStageHeight=150;
     private bool playing=true,quiet,tucked,suspended;
     private int cover;
     private double previousTime;
@@ -40,14 +41,16 @@ internal sealed class AmbiencePreviewScene : Grid
     private string? panelPage, hoverPage;
     private static Brush Ink=>Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White;
     private static Brush Edge=>Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#667F909A");
-    private static Brush Accent=>Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush("#D4EBAE");
+    private static Brush Accent=>SettingsTheme.NeutralAccent;
     internal string Selection=>selection;
+    internal string GeometryPhase=>geometryPhase;
     internal string PreviewState=>tucked?"tucked":closedState;
     internal bool IsRunning=>timer.IsEnabled;
     internal int SurfaceCount=>surfaces.Count;
 
-    internal AmbiencePreviewScene()
+    internal AmbiencePreviewScene(string initialGeometryPhase="closed")
     {
+        geometryPhase=initialGeometryPhase;
         AutomationProperties.SetAutomationId(this,"AmbienceScene");
         AutomationProperties.SetName(this,L("Synthetic ambience preview"));
         HorizontalAlignment=HorizontalAlignment.Stretch;
@@ -64,13 +67,20 @@ internal sealed class AmbiencePreviewScene : Grid
     internal void Update(Settings draft,string selection,bool assistantEnabled,bool islandCharacter)
     {
         bool changed=this.selection!=selection;
+        bool wasGeometry=GeometrySample;
         this.assistantEnabled=assistantEnabled;this.islandCharacter=islandCharacter;
         this.selection=selection??"enabled";suspended=false;
-        dependencyNotes.Clear();
-        this.draft=PreviewDependencies.Ambient(draft,this.selection,dependencyNotes);
+        if(GeometrySample&&!wasGeometry){tucked=false;closedState="active";}
+        sourceDraft=draft;
         if(this.selection.StartsWith("widget:",StringComparison.Ordinal))widget=this.selection[7..];
         if(changed){envelope.Reset();previousTime=0;}
         Render();
+    }
+
+    internal void SetGeometryViewport(double height)
+    {
+        geometryStageHeight=Math.Clamp(height,Accessibility.TextScale>=1.25?68:92,240);
+        if(GeometrySample&&stage!=null)stage.Height=geometryStageHeight;
     }
 
     internal void Stop()
@@ -87,24 +97,29 @@ internal sealed class AmbiencePreviewScene : Grid
     private bool Comparison=>selection is "enabled" or "scope";
     private bool WidgetComparison=>selection=="widgets"||selection.StartsWith("widget:",StringComparison.Ordinal);
     private bool Audio=>selection is "response" or "sensitivity" or "motion";
+    private bool GeometrySample=>selection is "strength" or "direction" or "balance" or "reach" or "softness" or "spread";
     private bool Source=>selection is "source" or "palette" or "primary" or "secondary" or "balance";
     private bool MotionAllowed=>draft is {} s&&!s.ReduceMotion&&s.LiveActivity&&SystemParameters.ClientAreaAnimation&&Motion.Enabled;
     private bool CanRun=>!suspended&&IsLoaded&&IsVisible&&Window.GetWindow(this)?.WindowState!=WindowState.Minimized&&MotionAllowed&&playing&&!tucked&&(closedState!="idle"||surfaces.Any(item=>!item.Closed))&&(Audio||Comparison||selection=="closed");
 
     private void Render()
     {
-        if(draft is not {} s)return;
+        if(sourceDraft==null)return;
+        string displayPhase=GeometrySample?geometryPhase:phase;
+        dependencyNotes.Clear();
+        var s=draft=PreviewDependencies.Ambient(sourceDraft,selection,dependencyNotes,GeometrySample&&displayPhase=="closed");
         if(statusLabel.Parent is Border oldStatus)oldStatus.Child=null;
         timer.Stop();surfaces.Clear();bars.Clear();islandWaves.Clear();meter=null;
         body.Children.Clear();
-        foreach(string dependency in dependencyNotes)body.Children.Add(PreviewDependencies.Notice(dependency));
-        stage=new Grid{Height=Comparison?272:selection=="closed"?196:WidgetComparison?170:Audio?272:240,ClipToBounds=true,
+        if(!GeometrySample)AddDependencyNotes();
+        stage=new Grid{Height=Comparison?272:selection=="closed"?196:WidgetComparison?170:Audio?272:GeometrySample?geometryStageHeight:240,ClipToBounds=true,
             Background=Accessibility.HighContrast?SystemColors.WindowBrush:new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill,AlignmentY=AlignmentY.Bottom}};
         var shade=new Border{Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#3314212C"),IsHitTestVisible=false};stage.Children.Add(shade);
         var viewport=new Border{BorderThickness=new(1),BorderBrush=Edge,CornerRadius=new(12),ClipToBounds=true,Child=stage};
         viewport.SizeChanged+=(_,_)=>viewport.Clip=new RectangleGeometry(new Rect(0,0,Math.Max(1,viewport.ActualWidth),Math.Max(1,viewport.ActualHeight)),12,12);
         body.Children.Add(viewport);
-        var actions=new WrapPanel{Margin=new(0,8,0,0)};
+        Panel actions=GeometrySample&&Accessibility.TextScale>=1.25?new UniformGrid{Columns=3}:new WrapPanel();
+        actions.Margin=new(0,8,0,0);
         if(Comparison)
         {
             stage.RowDefinitions.Add(new(){Height=GridLength.Auto});stage.RowDefinitions.Add(new());
@@ -149,7 +164,6 @@ internal sealed class AmbiencePreviewScene : Grid
         }
         else
         {
-            string displayPhase=phase;
             stage.Children.Add(displayPhase=="closed"?Compact():Music(displayPhase));
             if(Audio)
             {
@@ -164,9 +178,15 @@ internal sealed class AmbiencePreviewScene : Grid
             }
             else
             {
-                ActionButton(actions,"AmbiencePreviewClose","Collapsed",()=>{phase="closed";tucked=false;Render();},phase=="closed");
-                ActionButton(actions,"AmbiencePreviewHover","Hover",()=>{phase="hover";tucked=false;Render();},phase=="hover");
-                ActionButton(actions,"AmbiencePreviewOpen","Expanded",()=>{phase="open";tucked=false;Render();},phase=="open");
+                void ChoosePhase(string mode)
+                {
+                    if(GeometrySample)geometryPhase=mode;else phase=mode;
+                    if(mode=="closed"&&GeometrySample)closedState="active";
+                    tucked=false;Render();
+                }
+                ActionButton(actions,"AmbiencePreviewClose","Collapsed",()=>ChoosePhase("closed"),displayPhase=="closed");
+                ActionButton(actions,"AmbiencePreviewHover","Hover",()=>ChoosePhase("hover"),displayPhase=="hover");
+                ActionButton(actions,"AmbiencePreviewOpen","Expanded",()=>ChoosePhase("open"),displayPhase=="open");
                 SetText(note,selection=="source"?s.AmbientColorSource switch
                 {
                     "Custom blend"=>"The glow blends both of your selected colors.",
@@ -190,14 +210,21 @@ internal sealed class AmbiencePreviewScene : Grid
             }
         }
         if(actions.Children.Count>0)body.Children.Add(actions);
+        if(GeometrySample&&!Accessibility.HighContrast)AddDependencyNotes();
         if(selection!="closed")
         {
-            SetText(statusLabel,!s.CoverAmbient||s.AmbientStrength<=0?"Light is off":"Light is on");
+            SetText(statusLabel,GeometrySample&&Accessibility.HighContrast?"High contrast is enabled.":
+                !s.CoverAmbient||s.AmbientStrength<=0?"Light is off":"Light is on");
             statusLabel.Foreground=SettingsTheme.Quiet;statusLabel.Margin=new(0,7,0,0);body.Children.Add(statusLabel);
         }
         if(!s.CoverAmbient||s.AmbientStrength<=0)note.Text=L("The light is currently off.")+" "+note.Text;
         body.Children.Add(note);
         RefreshPaint();
+
+        void AddDependencyNotes()
+        {
+            foreach(string dependency in dependencyNotes)body.Children.Add(PreviewDependencies.Notice(dependency));
+        }
     }
 
     private IslandProfilePreview Profile(bool active=true)
@@ -337,7 +364,15 @@ internal sealed class AmbiencePreviewScene : Grid
 
     private void SetPaint(IslandSurface surface,string[] ids,bool closed,Settings s,bool running)
     {
-        surface.SetAmbient(SampleColors(s),ids.Any(id=>Allowed(id,closed))?s.AmbientStrength:0,s.AmbientSpread,s.AmbientMotion,running,AmbientLook.From(s),protectLightInk:ModeContrastMaterial.ProtectAmbient(s,!closed,Accessibility.HighContrast,MonitoringPolicy.SimplifyEffects(s)));
+        bool darkSurface=IslandPalette.CustomColors(s)
+            ? IslandPalette.ToneFor(closed?IslandPalette.Collapsed(s):s.Background)!=Tone.Light
+            : !MayFinderAppearance.For(s).Light;
+        // The geometry specimen keeps its white labels and icons legible with any
+        // selected glow. Use the existing hue-preserving cap without changing its shape or the draft.
+        bool protectLightInk=GeometrySample&&darkSurface&&!Accessibility.HighContrast ||
+            ModeContrastMaterial.ProtectAmbient(s,!closed,Accessibility.HighContrast,MonitoringPolicy.SimplifyEffects(s));
+        surface.SetAmbient(SampleColors(s),ids.Any(id=>Allowed(id,closed))?s.AmbientStrength:0,
+            s.AmbientSpread,s.AmbientMotion,running,AmbientLook.From(s),protectLightInk:protectLightInk);
     }
 
     private void RefreshPaint()
@@ -411,8 +446,23 @@ internal sealed class AmbiencePreviewScene : Grid
             // on a detached button after changing the example's state.
             FindAction(body,id)?.Focus();
         });button.FontSize=11;button.MinHeight=29;button.Padding=new(8,4,8,4);button.Margin=new(0,0,5,5);
-        button.Background=Accessibility.HighContrast?SystemColors.ControlBrush:selected?UI.Brush("#42553B"):SettingsTheme.Card;
-        button.Foreground=Accessibility.HighContrast?SystemColors.ControlTextBrush:selected?UI.Brush("#E2F8CA"):SettingsTheme.Bone;
+        if(panel is UniformGrid)
+        {
+            string glyph=id switch{"AmbiencePreviewClose"=>"minus","AmbiencePreviewHover"=>"mouse",_=>"arrow"};
+            button.Content=Icons.Create(glyph,16,SettingsTheme.Bone);
+            button.ToolTip=L(caption);
+            button.Padding=new(3,4,3,4);
+        }
+        if(Accessibility.HighContrast)
+        {
+            button.Background=selected?SystemColors.HighlightBrush:SystemColors.ControlBrush;
+            button.Foreground=selected?SystemColors.HighlightTextBrush:SystemColors.ControlTextBrush;
+        }
+        else
+        {
+            button.Background=selected?SettingsTheme.SelectionSurface:SettingsTheme.Card;
+            button.Foreground=SettingsTheme.Bone;
+        }
         button.BorderBrush=selected?Accent:SettingsTheme.Line;button.BorderThickness=new(1);
         Id(button,id);AutomationProperties.SetItemStatus(button,L(selected?"Selected":"Not selected"));
         AutomationProperties.SetHelpText(button,L("Changes the sample only"));panel.Children.Add(button);

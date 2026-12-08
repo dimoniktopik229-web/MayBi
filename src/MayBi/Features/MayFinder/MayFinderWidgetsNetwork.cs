@@ -125,9 +125,7 @@ internal sealed partial class MayFinderWidgets
     {
         return MayFinderRateText.Format(bytes);
     }
-    internal static MayFinderNetworkApp[] VisibleNetworkApps(IEnumerable<MayFinderNetworkApp> source)=>source
-        .OrderByDescending(app=>app.Upload.HasValue||app.Download.HasValue?(app.Upload??0)+(app.Download??0):double.NegativeInfinity)
-        .ThenBy(app=>app.Name,StringComparer.CurrentCultureIgnoreCase).ThenBy(app=>app.Pid).Take(6).ToArray();
+    internal static MayFinderNetworkApp[] VisibleNetworkApps(IEnumerable<MayFinderNetworkApp> source)=>MayFinderNetwork.OrderApps(source).Take(6).ToArray();
     internal static string NetworkTrafficFooter(string status,MayFinderNetworkApp[] rows)
     {
         if(status!="Скорости TCP IPv4 · без UDP, QUIC и IPv6 · новые соединения ожидают второй замер")return status;

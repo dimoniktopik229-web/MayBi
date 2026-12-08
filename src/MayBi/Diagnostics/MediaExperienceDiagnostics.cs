@@ -93,7 +93,7 @@ internal static class MediaExperienceDiagnostics
         var provider=new AssistantProvider{Name="Local fixture",Model="fixture"};app.Assistant.Options.Providers.Clear();app.Assistant.Options.Providers.Add(provider);app.Assistant.Options.SelectedProvider=provider.Id;app.Assistant.Options.Enabled=true;app.Assistant.SaveOptions();app.Assistant.Conversation.Record("user","Help me plan a calmer workspace.");app.Assistant.Conversation.Record("assistant","Start with the tools you use most. Keep your notes close, and give the rest a little room.");
         foreach(double width in new[]{300d,526d})
         {
-            s.PanelWidth=width;s.PanelMaxHeight=460;app.ChangeSettings();island.OpenAssistant(false);await Task.Delay(180);Capture("naby-chat-"+width);var input=Entry("Message AI companion");input.Text="A message draft";input.Select(2,5);s.Accent="#FFFFFF";app.ChangeSettings();await Task.Delay(80);check("AI composer remains usable with preserved draft at "+width+" DIP",Entry("Message AI companion").Text=="A message draft" && input.SelectionStart==2 && input.SelectionLength==5);
+            s.PanelWidth=width;s.PanelMaxHeight=460;app.ChangeSettings();island.OpenAssistant(false);await Task.Delay(180);Capture("maybi-chat-"+width);var input=Entry("Message MayBi");input.Text="A message draft";input.Select(2,5);s.Accent="#FFFFFF";app.ChangeSettings();await Task.Delay(80);check("AI composer remains usable with preserved draft at "+width+" DIP",Entry("Message MayBi").Text=="A message draft" && input.SelectionStart==2 && input.SelectionLength==5);
         }
         island.CloseAssistant();
         var window=new SettingsWindow(app){ShowActivated=false};window.Show();await Task.Delay(160);
@@ -103,7 +103,10 @@ internal static class MediaExperienceDiagnostics
             Invoke(window,"Navigate",category);await Task.Delay(140);check("Settings "+category+" registers all new visual examples",Diagnostics.Descendants(window).OfType<SettingsScene>().All(scene=>SettingsScene.Sections.Contains(scene.Section)));
             if(category=="Audio")
             {
-                var sample=Diagnostics.Descendants(window).OfType<LyricsView>().Single();sample.BringIntoView();await Task.Delay(100);check("Lyrics preview recognizes its actual visible scroll viewport",ElementVisibility.InViewport(sample));
+                window.OpenSettingsSearchResult(new("Lyrics animation preset","Audio","Lyrics","Lyrics animation preset",""));
+                await Task.Delay(60);window.UpdateLayout();
+                var sample=Diagnostics.Descendants(window).OfType<LyricsView>().First(view=>view.IsVisible);
+                sample.BringIntoView();await Task.Delay(100);check("Lyrics preview recognizes its actual visible scroll viewport",ElementVisibility.InViewport(sample));
                 check("Synthetic Settings lyrics do not acquire a live lyric consumer or animation clock",app.Lyrics.ConsumerCount==consumersBeforeSettings && !sample.ClockRunning);
                 window.WindowState=WindowState.Minimized;await Task.Delay(60);check("Minimized Settings is not an active lyric preview consumer",!ElementVisibility.InViewport(sample));window.WindowState=WindowState.Normal;
                 check("Settings lyric sample never starts an external metadata request",typeof(LyricsService).GetField("pending",Private)!.GetValue(app.Lyrics)==null);

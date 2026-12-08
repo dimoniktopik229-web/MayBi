@@ -141,7 +141,7 @@ internal sealed partial class MayDockLibraryWindow
     private void ApplyPageAppearance()
     {
         var page=!All&&!Filtering?CurrentPageSettings:null;root.Background=PageMaterialBrush(page?.Material??"Inherit",page?.MaterialOpacity??55);
-        MayFinderGlass.Blur(this,(page?.Blur??app.Settings.MayDockLibraryBlur)/100d);
+        ApplyLibraryWallpaperBlur(page?.Blur??app.Settings.MayDockLibraryBlur);
         string key=Accessibility.HighContrast?"":page?.CoverPath??"";
         if(coverKey!=key)
         {
@@ -157,15 +157,16 @@ internal sealed partial class MayDockLibraryWindow
     private MayDockLibraryPageSettings? ArtworkPage=>!All&&!Filtering?CurrentPageSettings:null;
     private void ApplyLibraryArtwork(Border tile)
     {
-        var page=ArtworkPage;string shape=page?.IconShape is {} p&&p!="Inherit"?p:app.Settings.MayDockLibraryIconShape;
-        bool customBackground=tile.Tag is string id&&DockAppearancePolicy.Get(app.Settings,id).Background.Length>0;
-        ShapeLibraryArtwork(tile,shape,page?.Shadow??app.Settings.MayDockLibraryShadow,customBackground);
+        ApplySettingsTileArtwork(tile,tile.Tag as string??"",app.Settings,ArtworkPage);
     }
     private static void ShapeLibraryArtwork(Border tile,string shape,int strength,bool customBackground)
     {
-        tile.CornerRadius=new(shape switch{"Circle"=>tile.Width/2,"Square" or "Original"=>0,_=>tile.Width*.24});
-        if(shape=="Original"&&!customBackground)tile.Background=Brushes.Transparent;
-        tile.Clip=shape=="Circle"?new EllipseGeometry(new Rect(0,0,tile.Width,tile.Height)):shape=="Square"?new RectangleGeometry(new Rect(0,0,tile.Width,tile.Height)):null;
+        if(!DockIconVisual.IsShared(tile))
+        {
+            tile.CornerRadius=new(shape switch{"Circle"=>tile.Width/2,"Square" or "Original"=>0,_=>tile.Width*.24});
+            if(shape=="Original"&&!customBackground)tile.Background=Brushes.Transparent;
+            tile.Clip=shape=="Circle"?new EllipseGeometry(new Rect(0,0,tile.Width,tile.Height)):shape=="Square"?new RectangleGeometry(new Rect(0,0,tile.Width,tile.Height)):null;
+        }
         tile.Effect=strength==0||Accessibility.HighContrast||Motion.SimplifyEffects?null:new DropShadowEffect{Color=Colors.Black,Opacity=strength/125d,BlurRadius=4+strength*.16,ShadowDepth=2+strength*.03,RenderingBias=RenderingBias.Performance};
     }
     private void ShowLayoutPresets(Button anchor)
@@ -215,7 +216,7 @@ internal sealed partial class MayDockLibraryWindow
         AddMenu(choice,"New smart collection",()=>EditSmartCollection(null)).IsEnabled=app.Settings.MayDockSmartCollections.Count<24;PresentMenu(anchor,choice);
     }
     private void OpenSmartCollection(string id)
-    {SavePageName();SetMode(true);smartCollectionId=id;selectedCategory=null;pageIndex=0;editing=settingsOpen=false;Render();}
+    {SavePageName();SetMode(true);smartCollectionId=id;selectedCategory=null;ResetBrowsePage();editing=settingsOpen=false;Render();}
     private void EditSmartCollection(MayDockSmartCollection? original)
     {
         var panel=new StackPanel{Margin=new(16)};

@@ -1,4 +1,4 @@
-﻿using System.Linq;
+using System.Linq;
 using System;
 using System.Windows;
 using System.Windows.Controls;
@@ -28,7 +28,8 @@ internal static class AdaptiveIslandLayout
             "tools-ocr" or "tools-note" or "tools-phone"=>430,
             _=>400
         },
-        "calendar" or "weather" or "clips" or "files"=>460,
+        "weather"=>760,
+        "calendar" or "clips" or "files"=>460,
         "notes" or "tasks" or "links"=>400,
         "access"=>400,
         _=>360

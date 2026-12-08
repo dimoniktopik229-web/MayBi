@@ -46,8 +46,10 @@ internal static class PersistenceTests
         {
             var store=new Store(root);var settings=new Settings{Width=333,Accent="#112233",SettingsMaterial="Native Mica",AutoStart=true,ClipboardHistory=true,Shortcuts=new(){new(){Name="Keep",Target="external"}}};
             store.Save("productivity",new ProductivityData{Note="keep",Tasks=new(){new(){Text="keep"}},Clips=new(){new(){Text="keep"}}});string before=File.ReadAllText(Path.Combine(root,"productivity.json"));
-            PreferenceReset.Reset(store,settings,"Appearance");Assert(settings.Width==333 && settings.Accent=="#FFFFFF" && SettingsBackdrop.Requested(settings)=="Solid" && settings.AutoStart && settings.ClipboardHistory && settings.Shortcuts[0].Target=="external");
+            PreferenceReset.Reset(store,settings,"Appearance");Assert(settings.Width==333 && settings.Accent=="#FFFFFF" && settings.SettingsMaterial=="Native Mica" && settings.AutoStart && settings.ClipboardHistory && settings.Shortcuts[0].Target=="external");
             PreferenceReset.Restore(store,settings);Assert(settings.Accent=="#112233" && settings.Width==333 && settings.SettingsMaterial=="Native Mica");
+            PreferenceReset.Reset(store,settings,"SettingsWindowAppearance");Assert(settings.Accent=="#112233" && SettingsBackdrop.Requested(settings)=="Solid");
+            PreferenceReset.Restore(store,settings);Assert(settings.SettingsMaterial=="Native Mica");
             PreferenceReset.Reset(store,settings,null);Assert(settings.Width==400 && settings.Accent=="#FFFFFF" && settings.AutoStart && settings.ClipboardHistory && settings.Shortcuts[0].Target=="external" && before==File.ReadAllText(Path.Combine(root,"productivity.json")));
             settings.ClipboardHistory=false;settings.AutoStart=false;PreferenceReset.Restore(store,settings);Assert(settings.Width==333 && !settings.ClipboardHistory && !settings.AutoStart);
         });
@@ -57,6 +59,33 @@ internal static class PersistenceTests
             old.AsObject().Remove("SettingsMaterial");File.WriteAllText(Path.Combine(root,"preference-backup.json"),old.ToJsonString());
             var settings=new Settings{SettingsMaterial="Native Acrylic"};PreferenceReset.Restore(store,settings);
             Assert(settings.Width==333 && SettingsBackdrop.Requested(settings)=="Solid");
+        });
+        Fixture("Start reset covers its background and old backups keep the new preferences",root=>
+        {
+            var store=new Store(root);
+            var settings=new Settings{StartBackgroundPath="synthetic.png",StartBackgroundDim=12,StartBackgroundSaturation=80,StartBackgroundOpacity=63,StartBackgroundBlur=14,StartBackgroundFit="Contain"};
+            PreferenceReset.Reset(store,settings,"StartMenu");
+            Assert(settings.StartBackgroundPath=="" && settings.StartBackgroundDim==48 && settings.StartBackgroundSaturation==100 && settings.StartBackgroundOpacity==100 && settings.StartBackgroundBlur==0 && settings.StartBackgroundFit=="Cover");
+            PreferenceReset.Restore(store,settings);
+            Assert(settings.StartBackgroundPath=="synthetic.png" && settings.StartBackgroundDim==12 && settings.StartBackgroundSaturation==80 && settings.StartBackgroundOpacity==63 && settings.StartBackgroundBlur==14 && settings.StartBackgroundFit=="Contain");
+            var older=System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(new Settings{Width=344}))!.AsObject();
+            foreach(var key in older.Select(entry=>entry.Key).Where(key=>key.StartsWith("StartBackground",StringComparison.Ordinal)).ToArray())older.Remove(key);
+            File.WriteAllText(Path.Combine(root,"preference-backup.json"),older.ToJsonString());
+            PreferenceReset.Restore(store,settings);
+            Assert(settings.Width==344 && settings.StartBackgroundPath=="synthetic.png" && settings.StartBackgroundOpacity==63 && settings.StartBackgroundBlur==14 && settings.StartBackgroundFit=="Contain");
+        });
+        Fixture("Start photo effects normalize legacy and invalid values without changing other Start background preferences",root=>
+        {
+            var older=JsonSerializer.Deserialize<Settings>("{\"StartBackgroundDim\":21,\"StartBackgroundFit\":\"Contain\"}")!;older.Normalize();
+            Assert(older.StartBackgroundOpacity==100 && older.StartBackgroundBlur==0 && older.StartBackgroundDim==21 && older.StartBackgroundFit=="Contain");
+            var settings=new Settings{StartBackgroundOpacity=double.NaN,StartBackgroundBlur=double.PositiveInfinity};settings.Normalize();
+            Assert(settings.StartBackgroundOpacity==100 && settings.StartBackgroundBlur==0);
+            settings.StartBackgroundOpacity=-1;settings.StartBackgroundBlur=31;settings.Normalize();
+            Assert(settings.StartBackgroundOpacity==0 && settings.StartBackgroundBlur==30);
+            settings.StartBackgroundOpacity=101;settings.StartBackgroundBlur=-1;settings.Normalize();
+            Assert(settings.StartBackgroundOpacity==100 && settings.StartBackgroundBlur==0);
+            settings.StartBackgroundOpacity=63;settings.StartBackgroundBlur=14;var store=new Store(root);store.Save("settings",settings);
+            var loaded=store.Load<Settings>("settings");loaded.Normalize();Assert(loaded.StartBackgroundOpacity==63 && loaded.StartBackgroundBlur==14);
         });
         Fixture("Backup save errors abort reset and invalid restore leaves settings intact",root=>
         {
@@ -74,12 +103,16 @@ internal static class PersistenceTests
             Assert(!settings.PersistNotificationHistory && settings.NotificationHistoryRetentionDays==15 && !settings.LocalActivityHistory && !settings.LocalAppUsageHistory && settings.LocalActivityRetentionDays==16);
         });
         test("Reset category map covers all resettable preferences exactly once",()=>
-        {var excluded=new[]{"AutoStart","ClipboardHistory","Shortcuts","LocalActivityHistory","LocalAppUsageHistory","LocalActivityRetentionDays","PersistNotificationHistory","NotificationHistoryRetentionDays","MayDockDesignVersion","MayDockLibraryInitialized","MayDockLibraryApps","MayDockLibraryKnownIds","MayDockLibraryPageBreaks","MayDockLibraryCatalog","MayDockLibraryPersonalInitialized","MayDockLibraryLegacyApps","MayDockLibraryLegacyPageBreaks","MayDockLibraryPositions","MayDockCategoryOverrides","MayDockLibraryAllLayoutInitialized"};var keys=PreferenceReset.Categories.Values.SelectMany(v=>v).ToArray();Assert(keys.Distinct().Count()==keys.Length && typeof(Settings).GetProperties().Where(p=>p.CanWrite && !excluded.Contains(p.Name)).All(p=>PreferenceReset.ResettableKeys.Contains(p.Name)));});
+        {var excluded=new[]{"AutoStart","StartupMode","ClipboardHistory","Shortcuts","LocalActivityHistory","LocalAppUsageHistory","LocalActivityRetentionDays","PersistNotificationHistory","NotificationHistoryRetentionDays","MayDockDesignVersion","MayDockLibraryInitialized","MayDockLibraryApps","MayDockLibraryKnownIds","MayDockLibraryPageBreaks","MayDockLibraryCatalog","MayDockLibraryPersonalInitialized","MayDockLibraryLegacyApps","MayDockLibraryLegacyPageBreaks","MayDockLibraryPositions","MayDockCategoryOverrides","MayDockLibraryAllLayoutInitialized"};var keys=PreferenceReset.Categories.Values.SelectMany(v=>v).ToArray();Assert(keys.Distinct().Count()==keys.Length && typeof(Settings).GetProperties().Where(p=>p.CanWrite && !excluded.Contains(p.Name)).All(p=>PreferenceReset.ResettableKeys.Contains(p.Name)));});
         Fixture("Feature settings reset in their owning categories and legacy backups keep newer choices",root=>
         {
             var store=new Store(root);var settings=new Settings{AdaptiveContrast="Manual",PetEditorHat=true,ContextSuggestionsEnabled=true,VideoModeEnabled=true,LocalRulesEnabled=true};
             PreferenceReset.Reset(store,settings,"Appearance");
-            Assert(settings.AdaptiveContrast=="Auto" && !settings.PetEditorHat && settings.ContextSuggestionsEnabled && settings.VideoModeEnabled && settings.LocalRulesEnabled);
+            Assert(settings.AdaptiveContrast=="Auto" && settings.PetEditorHat && settings.ContextSuggestionsEnabled && settings.VideoModeEnabled && settings.LocalRulesEnabled);
+            PreferenceReset.Restore(store,settings);
+            Assert(settings.AdaptiveContrast=="Manual" && settings.PetEditorHat);
+            PreferenceReset.Reset(store,settings,"IslandPet");
+            Assert(settings.AdaptiveContrast=="Manual" && !settings.PetEditorHat);
             PreferenceReset.Restore(store,settings);
             Assert(settings.AdaptiveContrast=="Manual" && settings.PetEditorHat);
             var old=System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(new Settings{Width=333}))!.AsObject();

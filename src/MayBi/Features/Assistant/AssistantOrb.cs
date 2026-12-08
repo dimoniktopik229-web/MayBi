@@ -35,12 +35,12 @@ internal sealed partial class AssistantOrb : FrameworkElement
     private int countdownSecond=int.MinValue;
     internal PowerCountdownMood? CountdownMood=>countdownMood;
     internal int CountdownReactions {get;private set;}
-    internal void ReactToCountdown(PowerCountdownMood? mood,int seconds)
+    internal void ReactToCountdown(PowerCountdownMood? mood,int seconds,bool completed=false)
     {
         bool changed=countdownMood!=mood;countdownMood=mood;
         if(!changed&&countdownSecond==seconds)return;countdownSecond=seconds;
         if(changed){StopCountdownGesture();RefreshIdle();InvalidateVisual();Move(expression,ScaleTransform.ScaleYProperty,EyeScale,160);}
-        if(mood==null){bool acknowledge=countdownHadTimer;countdownHadTimer=false;if(acknowledge&&state==AssistantState.Idle)TimerAcknowledgement(true);return;}
+        if(mood==null){bool acknowledge=countdownHadTimer;countdownHadTimer=false;if(acknowledge&&state==AssistantState.Idle){if(completed&&Character=="Spark")PlayPetCue(PetCue.TimerFinished);else TimerAcknowledgement(true);}return;}
         if(mood==PowerCountdownMood.Calm||!CanPlayCountdownScene)return;
         if(countdownPack!=PowerReactionPack.Legacy&&!changed||mood==PowerCountdownMood.Burst&&!changed)return;
         CountdownReactions++;PlayCountdownPhase(mood.Value);
@@ -70,6 +70,10 @@ internal sealed partial class AssistantOrb : FrameworkElement
         livePets.Add(new(this));
         if(livePets.Count%64==0)livePets.RemoveAll(reference=>!reference.TryGetTarget(out _));
         Width=Height=52;
+        // Spark layers are downsampled from their full-resolution transparent
+        // sources. Use Fant filtering instead of default linear downsampling;
+        // the other pets remain vector drawings, without a fixed-DPI bitmap cache.
+        RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);
         Loaded+=(_,_)=>
         {
             if(PreviewSettings==null&&!PreviewMode&&(Application.Current as App)?.Settings is Settings settings)
@@ -105,7 +109,7 @@ internal sealed partial class AssistantOrb : FrameworkElement
         get=>state;
         set{if(state==value)return;StopCountdownGesture();state=value;Move(expression,ScaleTransform.ScaleYProperty,EyeScale,220);Refresh();if(IsVisible && !reduceMotion && Motion.Enabled){Blink(state==AssistantState.Approval);Bounce(state==AssistantState.Error);}}
     }
-    internal bool ReduceMotion {get=>reduceMotion;set{value|=(PreviewSettings??(Application.Current as App)?.Settings)?.PetEditorReduceMotion==true;if(reduceMotion==value && motionEnabled==Motion.Enabled)return;reduceMotion=value;motionEnabled=Motion.Enabled;Refresh();}}
+    internal bool ReduceMotion {get=>reduceMotion;set{value|=StaticAvatar||(PreviewSettings??(Application.Current as App)?.Settings)?.PetEditorReduceMotion==true;if(reduceMotion==value && motionEnabled==Motion.Enabled)return;reduceMotion=value;motionEnabled=Motion.Enabled;Refresh();}}
     internal void ApplyPetSettings()
     {
         var preferences=PreviewSettings??(Application.Current as App)?.Settings;
@@ -118,11 +122,13 @@ internal sealed partial class AssistantOrb : FrameworkElement
     internal double IdleOffset=>AssistantIdleMotion.Float(idleClock?.CurrentTime?.TotalSeconds??0,music);
     internal bool BlinkScheduled=>blinkTimer.IsEnabled;
     internal bool Pressed=>pressed;
+    internal bool StaticAvatar {get;init;}
     internal bool TrackPointerLocally {get;set;}=true;
     internal Point Gaze=>new(gaze.X,gaze.Y);
     private double EyeScale=>(EffectiveCountdownMood!=null?CountdownEyeHeight:state==AssistantState.Listening?34:state==AssistantState.Thinking?25:state==AssistantState.Error?23:hovered?34:30)/30d;
     internal void LookAt(double x,double y)
     {
+        if(reduceMotion||!Motion.Enabled)return;
         if(character=="Spark"&&(PreviewSettings??(Application.Current as App)?.Settings)?.PetSparkFollowPointer==false)x=y=0;
         if(Environment.TickCount64<petGestureUntil&&!hovered&&!pressed)return;
         x=Math.Clamp(double.IsFinite(x)?x:0,-1,1);y=Math.Clamp(double.IsFinite(y)?y:0,-1,1);lookX=x;

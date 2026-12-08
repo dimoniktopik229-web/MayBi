@@ -16,6 +16,18 @@ public sealed partial class SettingsWindow
     private const string GeneralReportContents = "Includes app and runtime versions, architecture, coarse storage and service status, and up to 64 controlled diagnostic events. No usernames, paths, endpoints, models, device names, keys, conversations, screenshots, audio or saved profile content are included.";
     private const string GeneralRecoveryHelp = "When a document is unreadable or from a newer version, it stays protected from automatic saves. Temporary defaults may be shown. Quit MayBi and preserve the original JSON file and its matching .schema.json sidecar before recovery. Use a compatible app version, or restore a known-good matching document and schema backup. For a legacy backup without a sidecar, preserve and move aside the current sidecar too. Keep the original and migration backup until recovery is verified. Reset preferences does not unlock protected documents.";
 
+    private FrameworkElement BuildGeneralAccessibilityOverview()
+    {
+        var draft=Draft;
+        var caption=UI.Text(Localization.Format("Draft · {0:0}%",draft.AccessibilityTextScale*100),11,SettingsTheme.Quiet);
+        var miniature=GeneralSampleWindow(draft.UiLanguage,draft.AccessibilityTextScale,
+            SystemParameters.HighContrast||draft.AccessibilityHighContrast,"draft","accessibility");
+        var motion=GeneralMotionExample(draft);
+        motion.Margin=new(0,10,0,0);
+        return IllustratedScene("accessibility","access","Language and accessibility",
+            new StackPanel{Children={caption,miniature,motion}});
+    }
+
     private FrameworkElement BuildGeneralPreview(string id, string resetTarget)
     {
         var draft = Draft;
@@ -43,6 +55,7 @@ public sealed partial class SettingsWindow
                 GeneralPreviewRestart + " Windows high contrast is always respected."),
             "motion" => ("motion", platformMotion && draftMotion ? "Animated transition" : "Instant transition",
                 GeneralMotionExample(draft), platformMotion ? "MayBi also follows the Windows animation setting." : "Animation effects are turned off in Windows."),
+            "startupMode" => ("startup", "Next Windows sign-in", GeneralTiles(1, GeneralTile("startup", draft.StartupMode switch {"Registry"=>"Current-user registry (Run)","Service"=>"MayBi startup service",_=>"Startup folder shortcut"}, draft.AutoStart?"MayBi starts automatically":"MayBi waits for a manual launch")), "The service requires a separate administrator-approved installation. Changes apply only after Apply."),
             "autostart" => ("startup", "Next Windows sign-in", GeneralTiles(2,
                 GeneralTile("version", "Windows sign-in", "The user signs in to Windows"),
                 draft.AutoStart ? GeneralTile("startup", "MayBi starts automatically", "Your configured MayBi surfaces appear")
@@ -60,6 +73,10 @@ public sealed partial class SettingsWindow
             "desktopContextMenu" => ("behavior", "Desktop context menu", GeneralTiles(2,
                 GeneralTile("behavior", Draft.DesktopContextMenuEnabled ? "MayBi desktop menu" : "Windows desktop menu", "Right-click an empty area of the desktop"),
                 GeneralTile("screen", "Show more options", "Open the Windows menu from MayBi")), "Apply to change the desktop context menu."),
+            "explorerReplacement" or "explorerReplacementRestore" => ("folder", "Opening folders from Windows", GeneralTiles(2,
+                GeneralTile("folder", "Folders and drives", "Open a folder or press Win+E"),
+                GeneralTile("screen", id == "explorerReplacement" && draft.ExplorerReplacementEnabled ? draft.FileManagerProvider : "File Explorer",
+                    "Opens as a separate window")), ""),
             "mediaRegistration" or "mediaDefaults" => ("screen","Default apps for media",
                 GeneralMiniPane("screen","MayBi media player",GeneralFileLine("image","JPEG · PNG","Photos"),
                     GeneralFileLine("screen","MP4 · MOV","Video"),GeneralFileLine("music","MP3 · WAV","Audio playback")),
@@ -312,8 +329,8 @@ public sealed partial class SettingsWindow
         var surface = high ? windowsContrast ? SystemColors.WindowBrush : Brushes.Black : UI.Brush(light ? "#F4F6F4" : "#1C2123");
         var ink = high ? windowsContrast ? SystemColors.WindowTextBrush : Brushes.White : UI.Brush(light ? "#222925" : "#F0F1EE");
         var line = high ? ink : UI.Brush(light ? "#A6AEA9" : "#656E67");
-        var actionFill = high ? windowsContrast ? SystemColors.HighlightBrush : Brushes.White : SettingsTheme.Lime;
-        var actionInk = high ? windowsContrast ? SystemColors.HighlightTextBrush : Brushes.Black : SettingsTheme.LimeInk;
+        var actionFill = high ? windowsContrast ? SystemColors.HighlightBrush : Brushes.White : SettingsTheme.NeutralAccent;
+        var actionInk = high ? windowsContrast ? SystemColors.HighlightTextBrush : Brushes.Black : SettingsTheme.NeutralAccentInk;
 
         TextBlock SampleText(string value, double size, Brush textInk, bool bold = false)
         {

@@ -127,7 +127,11 @@ internal static partial class WallpaperLibraryService
         string directory=System.IO.Path.GetDirectoryName(project.Path)!;
         string? extension=System.IO.Path.GetExtension(file);
         if(string.Equals(extension,".pkg",StringComparison.OrdinalIgnoreCase))return ContainedFile(directory,file);
-        if(string.Equals(extension,".json",StringComparison.OrdinalIgnoreCase))return ContainedFile(directory,System.IO.Path.ChangeExtension(file,".pkg"));
+        if(string.Equals(extension,".json",StringComparison.OrdinalIgnoreCase))
+        {
+            string packaged=ContainedFile(directory,System.IO.Path.ChangeExtension(file,".pkg"));
+            return packaged.Length>0?packaged:ContainedFile(directory,file);
+        }
         return "";
     }
     internal static string? WorkshopId(string input)
@@ -147,10 +151,21 @@ internal static partial class WallpaperLibraryService
         var result=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(string candidate in steamRoots.Where(x=>!string.IsNullOrWhiteSpace(x)))
         {
-            string root=System.IO.Path.GetFullPath(candidate);if(!Directory.Exists(root))continue;result.Add(root);
-            string vdf=System.IO.Path.Combine(root,"steamapps","libraryfolders.vdf");
-            if(!File.Exists(vdf)||new FileInfo(vdf).Length>MetadataLimit)continue;
-            try{foreach(Match m in LibraryPath().Matches(File.ReadAllText(vdf))){string path=m.Groups[1].Value.Replace("\\\\","\\");if(Directory.Exists(path))result.Add(System.IO.Path.GetFullPath(path));}}catch(IOException){}
+            // One malformed registry path or unreadable libraryfolders.vdf must not break
+            // wallpaper discovery or the Steam integration for every other library.
+            try
+            {
+                string root=System.IO.Path.GetFullPath(candidate);if(!Directory.Exists(root))continue;result.Add(root);
+                string vdf=System.IO.Path.Combine(root,"steamapps","libraryfolders.vdf");
+                if(!File.Exists(vdf)||new FileInfo(vdf).Length>MetadataLimit)continue;
+                foreach(Match m in LibraryPath().Matches(File.ReadAllText(vdf)))
+                {
+                    string path=m.Groups[1].Value.Replace("\\\\","\\");
+                    try{if(Directory.Exists(path))result.Add(System.IO.Path.GetFullPath(path));}
+                    catch(Exception ex) when(ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException){}
+                }
+            }
+            catch(Exception ex) when(ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException){}
         }
         return result.ToArray();
     }

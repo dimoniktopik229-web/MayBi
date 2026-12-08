@@ -14,7 +14,8 @@ namespace MayBi;
 internal sealed class AssistantSpeechWorker : IDisposable
 {
     internal sealed record Setup(string Library,string Folder,string Engine,string Language,int Speaker,int Steps);
-    private readonly string pipeName="MayBi-tts-"+Guid.NewGuid().ToString("N");
+    private const string PipePrefix="MayBi-tts-";
+    private readonly string pipeName=PipePrefix+Guid.NewGuid().ToString("N");
     private readonly NamedPipeServerStream pipe;
     private readonly SemaphoreSlim gate=new(1,1);
     private Process? process;
@@ -63,7 +64,7 @@ internal sealed class AssistantSpeechWorker : IDisposable
     internal static async Task Run(string name)
     {
         if(!AssistantSpeechPlatform.NativePacksSupported)return;
-        if(!name.StartsWith("MayBi-tts-",StringComparison.Ordinal) || name.Length!=46)return;
+        if(!name.StartsWith(PipePrefix,StringComparison.Ordinal) || !Guid.TryParseExact(name.AsSpan(PipePrefix.Length),"N",out _))return;
         using var client=new NamedPipeClientStream(".",name,PipeDirection.InOut,PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly);
         try
         {
