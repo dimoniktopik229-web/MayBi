@@ -84,8 +84,8 @@ public sealed partial class SettingsWindow
     {
         // Groups unfold only when the person opens them; a folded group still shows the page that is open.
         foreach(var category in SettingsCategories)
-            if(category.Id!="Home" && navigationGroups.ContainsKey(category.Group) && navigationButtons.TryGetValue(category.Id,out var button))
-                button.Visibility=collapsedGroups.Contains(category.Group)&&category.Id!=current?Visibility.Collapsed:Visibility.Visible;
+            if(category.Id!="Home" && sidebarGroupOf.TryGetValue(category.Id,out var group) && navigationButtons.TryGetValue(category.Id,out var button))
+                button.Visibility=collapsedGroups.Contains(group)&&category.Id!=current?Visibility.Collapsed:Visibility.Visible;
     }
 
     private void SetShowAllSettings(bool value)
