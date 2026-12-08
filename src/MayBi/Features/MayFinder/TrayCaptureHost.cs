@@ -293,6 +293,9 @@ internal static class TrayCaptureHost
         private const uint Dispatch=0x8000+0x3a1,Resync=Dispatch+1,StopMessage=Dispatch+2,NativeDrain=Dispatch+3;
         private const string ControlClass="MayBi.TrayCapture.PassiveObserver";
         private const int ReannounceTimer=2;
+        // Slow-starting apps register their icon late, so ask again twice more.
+        private static readonly uint[] ReannounceDelays={750,8000,30000};
+        private int reannounceRound;
         private readonly TrayCaptureCache cache=new();
         private readonly ConcurrentQueue<Request> requests=new();
         private readonly ConcurrentQueue<Lookup> lookups=new();
@@ -426,7 +429,7 @@ internal static class TrayCaptureHost
                     SetReason("Ready");
                     // Icons registered before this attach are unknown to the hook.
                     // Shortly after, ask apps to re-announce them (see Reannounce).
-                    if(control!=IntPtr.Zero)SetTimer(control,new UIntPtr(ReannounceTimer),750,IntPtr.Zero);
+                    reannounceRound=0;if(control!=IntPtr.Zero)SetTimer(control,new UIntPtr(ReannounceTimer),ReannounceDelays[0],IntPtr.Zero);
                 }
                 catch(Exception ex)when(ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException or PlatformNotSupportedException or ArgumentException or BadImageFormatException)
                 {SetReason("Native tray capture is unavailable: "+ex.GetType().Name);}
@@ -529,7 +532,12 @@ internal static class TrayCaptureHost
             if(message==Resync){Synchronize();dirty=true;return IntPtr.Zero;}
             if(message==taskbarCreated&&taskbarCreated!=0){Interlocked.Increment(ref taskbarEvents);Synchronize();dirty=true;return IntPtr.Zero;}
             if(message==StopMessage){PostQuitMessage(0);return IntPtr.Zero;}
-            if(message==0x113&&w==new IntPtr(ReannounceTimer)){KillTimer(hwnd,new UIntPtr(ReannounceTimer));Reannounce();return IntPtr.Zero;}
+            if(message==0x113&&w==new IntPtr(ReannounceTimer))
+            {
+                KillTimer(hwnd,new UIntPtr(ReannounceTimer));Reannounce();
+                if(++reannounceRound<ReannounceDelays.Length&&transport!=null)SetTimer(hwnd,new UIntPtr(ReannounceTimer),ReannounceDelays[reannounceRound]-ReannounceDelays[reannounceRound-1],IntPtr.Zero);
+                return IntPtr.Zero;
+            }
             if(message==0x113){DrainNative();if(dirty)WriteReport();return IntPtr.Zero;}
             return DefWindowProc(hwnd,message,w,l);
         }
