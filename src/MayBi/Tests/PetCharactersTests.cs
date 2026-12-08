@@ -9,15 +9,15 @@ internal static class PetCharactersTests
 {
     internal static void Run(Action<string,bool> check)
     {
-        check("Pet default is incumbent orb and unknown character normalizes safely",new Settings().PetCharacter=="Orb"&&PetCharacters.Normalize("coin")=="Orb"&&PetCharacters.Normalize(null)=="Orb");
-        check("Fresh MayBi profiles select Spark and legacy settings retain their original pet",FactoryDefaults.Create().PetCharacter=="Spark"&&JsonSerializer.Deserialize<Settings>("{}")!.PetCharacter=="Orb");
+        check("Pet default is Spark and unknown character normalizes to Spark; the round pet needs an explicit choice",new Settings().PetCharacter=="Spark"&&PetCharacters.Normalize("coin")=="Spark"&&PetCharacters.Normalize(null)=="Spark"&&PetCharacters.Normalize("Orb")=="Orb");
+        check("Fresh MayBi profiles select Spark, settings without a pet get Spark and a saved pet is kept",FactoryDefaults.Create().PetCharacter=="Spark"&&JsonSerializer.Deserialize<Settings>("{}")!.PetCharacter=="Spark"&&JsonSerializer.Deserialize<Settings>("{\"PetCharacter\":\"Orb\"}")!.PetCharacter=="Orb");
         foreach(string id in new[]{"Orb","Cat","Ghost"})
         {
             var existing=JsonSerializer.Deserialize<Settings>("{\"PetCharacter\":\""+id+"\",\"PetEditorMood\":\"Happy\",\"PetEditorReduceMotion\":true}")!;
             existing.Normalize();
             check("Loading an existing profile preserves the selected pet and motion: "+id,existing.PetCharacter==id&&existing.PetEditorMood=="Happy"&&existing.PetEditorReduceMotion);
         }
-        var profiles=new Settings{PetEditorHat=true,PetBodyColor="#A0B0C0",PetLiveReactions=false,PowerTimerAppearance="Quiet"};
+        var profiles=new Settings{PetCharacter="Orb",PetEditorHat=true,PetBodyColor="#A0B0C0",PetLiveReactions=false,PowerTimerAppearance="Quiet"};
         profiles.SelectPetCharacter("Spark");
         bool sparkStartsFresh=!profiles.PetEditorHat&&profiles.PetLiveReactions&&profiles.PowerTimerAppearance=="Auto";
         profiles.PetEditorMood="Curious";profiles.PetSparkFollowPointer=false;profiles.PetReactionChance=27;

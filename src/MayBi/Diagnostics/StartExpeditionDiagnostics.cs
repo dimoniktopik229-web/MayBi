@@ -19,7 +19,7 @@ internal static class StartExpeditionDiagnostics
         island.Hide();
         app.Settings.StartMenuEnabled = app.Settings.StartMenuPlayful = true;
         app.Settings.StartMenuIconStyle = CornerStartIcon.SparkStyle;
-        app.Settings.PetCharacter = "Orb";
+        app.Settings.PetCharacter = "Cat";
         app.Settings.PetSparkIdleMotion = app.Settings.PetLiveReactions = app.Settings.PetRareReactions = false;
         check("Start expeditions use the chosen Start Spark independently of Island pet settings",CornerStartWindow.ExpeditionEnabled(app.Settings));
         var windowsIcon=app.Settings.CopyForPetPreview();

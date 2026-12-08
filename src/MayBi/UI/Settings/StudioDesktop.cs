@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -13,7 +13,7 @@ namespace MayBi;
 // The person's own desktop at real scale: their wallpaper, the island and MayDock drawn from a
 // settings draft. Elements can be picked; when editable, the island moves and resizes and the
 // dock snaps to the nearest screen edge, writing straight into the draft.
-internal sealed class StudioDesktop : Grid
+internal sealed partial class StudioDesktop : Grid
 {
     internal const string IslandPart="island",DockPart="dock";
     private static readonly Brush Accent=UI.Brush("#9FD3FF");
@@ -54,13 +54,13 @@ internal sealed class StudioDesktop : Grid
 
     // A card is a desktop as wide as the settings card: the screen keeps a moderate width and takes the card's
     // proportions, so the wallpaper runs edge to edge and every element keeps its place along the edges.
-    internal StudioDesktop(bool editable,bool assistantEnabled,bool islandCharacter,Size? card=null)
+    internal StudioDesktop(bool editable,bool assistantEnabled,bool islandCharacter,Size? card=null,double cardScreen=1280)
     {
         this.editable=editable;this.assistantEnabled=assistantEnabled;this.islandCharacter=islandCharacter;
         if(card is {Width:>0,Height:>0} size)
         {
             this.card=true;
-            screenWidth=Math.Min(screenWidth,1280);
+            screenWidth=Math.Min(screenWidth,cardScreen);
             selected="";
             screenHeight=Math.Round(screenWidth*size.Height/size.Width);
             IsHitTestVisible=false;
@@ -171,6 +171,7 @@ internal sealed class StudioDesktop : Grid
 
     private Rect IslandRect(Settings s)
     {
+        if(NoticeIslandRect is {} opened)return opened;
         var (width,height)=IslandSize(s,new IslandProfilePreview(s,false,assistantEnabled,islandCharacter),out _);
         return Placed(s,width,height);
     }
@@ -206,6 +207,7 @@ internal sealed class StudioDesktop : Grid
     private void PaintIsland(Settings s)
     {
         var presentation=new IslandProfilePreview(s,false,assistantEnabled,islandCharacter);
+        if(PaintNoticeIsland(s,presentation))return;
         bool closed=state=="closed";
         IslandProfilePreview.ApplySurface(surface,s,closed,s.DockEdge);
         surface.GlassLift=closed?0:1;
@@ -242,6 +244,7 @@ internal sealed class StudioDesktop : Grid
     {
         bool inIsland=showNotifications&&s.NotificationDelivery is "Notch" or "Both";
         bool inWindows=showNotifications&&s.NotificationDelivery is "Windows" or "Both";
+        if(PaintNoticeToast(s))return;
         var rect=IslandRect(s);
         notice.Visibility=inIsland?Visibility.Visible:Visibility.Collapsed;
         toast.Visibility=inWindows?Visibility.Visible:Visibility.Collapsed;

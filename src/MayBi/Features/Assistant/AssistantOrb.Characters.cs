@@ -7,7 +7,7 @@ namespace MayBi;
 
 public sealed partial class Settings
 {
-    public string PetCharacter {get;set;}="Orb";
+    public string PetCharacter {get;set;}="Spark";
     internal void NormalizePetCharacter()
     {
         PetCharacter=PetCharacters.Normalize(PetCharacter);
@@ -18,7 +18,8 @@ public sealed partial class Settings
 internal static class PetCharacters
 {
     internal static readonly string[] Ids=["Spark","Orb","Cat","Ghost"];
-    internal static string Normalize(string? id)=>Array.IndexOf(Ids,id??"")>=0?id!:"Orb";
+    // The round original pet appears only when it is chosen; anything unknown is Spark.
+    internal static string Normalize(string? id)=>Array.IndexOf(Ids,id??"")>=0?id!:"Spark";
     internal static string Caption(string id)=>id switch{"Spark"=>"Spark","Cat"=>"Cat","Ghost"=>"Ghost",_=>"Original character"};
     private static Geometry Shape(string path){var g=Geometry.Parse(path);g.Freeze();return g;}
     // Both alternate silhouettes preserve the original eye centers and keep
