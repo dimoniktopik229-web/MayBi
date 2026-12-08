@@ -7,8 +7,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 namespace MayBi;
 
-// "All presets": every appearance pack as a large thumbnail over the settings page. A click puts the
-// pack into the draft (Apply or Cancel at the bottom still decide), and the current look can be saved.
+// "All presets": the person's own saved settings presets over the settings page. A click puts a
+// preset into the draft (Apply or Cancel at the bottom still decide), and the current settings can be saved.
 public sealed partial class SettingsWindow
 {
     private Border? presetsGallery;
@@ -32,58 +32,68 @@ public sealed partial class SettingsWindow
         if(presetsCovered!=null)presetsCovered.Visibility=Visibility.Visible;
     }
 
-    private void OpenPresets()
+    private void OpenPresets(bool focusSave=false)
     {
         if(presetsGallery==null)return;
-        var s=Draft;
+        var library=LoadPresets();
         var title=UI.Text(Localization.Text("All presets"),28,SettingsTheme.Bone);
         title.FontFamily=SettingsTheme.Display;title.FontWeight=FontWeights.Bold;
         var close=Icons.Button("x",Localization.Text("Close"),ClosePresets,false,34);
         DockPanel.SetDock(close,Dock.Right);close.VerticalAlignment=VerticalAlignment.Center;
         var head=new DockPanel{Margin=new(0,0,0,6),Children={close,title}};
-        var hint=UI.Caption("A click puts the preset into the draft. Apply keeps it, Cancel returns your look.",12,SettingsTheme.Quiet);
-        hint.Margin=new(0,0,0,18);
-        var grid=new WrapPanel();
-        void Add(string caption,AppearancePack pack,bool custom)
-        {
-            var label=UI.Text(caption,13,SettingsTheme.Bone);label.TextTrimming=TextTrimming.CharacterEllipsis;label.TextWrapping=TextWrapping.NoWrap;label.Margin=new(2,8,2,0);
-            var card=new Button{Content=new StackPanel{Width=236,Children={PresetThumbnail(pack,236,142),label}},Padding=new(6),Margin=new(0,0,14,16),
-                Background=Brushes.Transparent,BorderThickness=new(0),Tag=new CornerRadius(14),Cursor=Cursors.Hand,HorizontalContentAlignment=HorizontalAlignment.Left};
-            AutomationProperties.SetName(card,Localization.Text("Apply appearance pack")+": "+caption);
-            AutomationProperties.SetAutomationId(card,"preset-card:"+caption);
-            card.Click+=(_,_)=>{AppearancePackPolicy.Apply(s,pack);Save();ClosePresets();Navigate(current);};
-            var cell=new Grid{Children={card}};
-            if(custom)
-            {
-                var remove=UI.CaptionButton("Remove appearance pack",()=>{s.AppearancePacks.Remove(pack);Save();OpenPresets();});
-                remove.Content=Icons.Create("trash",13,MayFinderAppearance.Ink);remove.Width=30;remove.Height=30;remove.Padding=new(4);remove.Tag=new CornerRadius(15);
-                remove.HorizontalAlignment=HorizontalAlignment.Right;remove.VerticalAlignment=VerticalAlignment.Top;remove.Margin=new(0,12,26,0);
-                cell.Children.Add(remove);
-            }
-            grid.Children.Add(cell);
-        }
-        foreach(var (caption,pack) in AppearancePackPolicy.BuiltIn)Add(Localization.Text(caption),pack,false);
-        foreach(var pack in s.AppearancePacks.ToArray())Add(pack.Name,pack,true);
-        // Save the current look as a new preset.
-        var name=UI.Input("Appearance pack name","","Appearance pack name");name.MaxLength=64;name.Width=260;
+        var hint=UI.Caption("A preset keeps all your MayBi settings. A click puts it into the draft: Apply keeps it, Cancel returns your settings.",12,SettingsTheme.Quiet);
+        hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new(0,0,0,18);
+        // Save the current settings first, so the field is the first thing on the page.
+        var name=UI.Input("Preset name","","Preset name");name.MaxLength=48;name.Width=280;
         var status=UI.Caption("",11,SettingsTheme.Quiet);status.Margin=new(12,0,0,0);status.VerticalAlignment=VerticalAlignment.Center;
-        var save=UI.CaptionButton("Save current appearance pack",()=>
+        void SaveCurrent()
         {
-            string text=name.Text.Trim();
-            if(text.Length==0){status.Text=Localization.Text("Enter an appearance pack name.");return;}
-            var same=s.AppearancePacks.FirstOrDefault(p=>p.Name.Equals(text,StringComparison.CurrentCultureIgnoreCase));
-            if(same==null&&s.AppearancePacks.Count>=32){status.Text=Localization.Text("You can save up to 32 appearance packs.");return;}
-            if(same!=null)s.AppearancePacks[s.AppearancePacks.IndexOf(same)]=AppearancePackPolicy.Capture(s,text);
-            else s.AppearancePacks.Add(AppearancePackPolicy.Capture(s,text));
-            Save();OpenPresets();
-        });
+            var fresh=LoadPresets();
+            if(name.Text.Trim().Length==0){status.Text=Localization.Text("Enter a preset name.");return;}
+            if(!SettingsPresetPolicy.Save(fresh,name.Text,Draft,DateTime.UtcNow)){status.Text=Localization.Text("You can save up to 24 presets.");return;}
+            StorePresets(fresh);OpenPresets();
+        }
+        var save=UI.CaptionButton("Save current as preset",SaveCurrent,true);
         save.Margin=new(10,0,0,0);
-        var saveRow=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,8,0,0),Children={name,save,status}};
-        var body=new StackPanel{Margin=new(36,26,28,28),Children={head,hint,grid,saveRow}};
+        name.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){SaveCurrent();e.Handled=true;}};
+        var saveRow=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,0,0,22),Children={name,save,status}};
+        var grid=new WrapPanel();
+        foreach(var preset in library.Presets)
+        {
+            var chosen=preset;
+            var label=UI.Text(preset.Name,15,SettingsTheme.Bone);label.TextTrimming=TextTrimming.CharacterEllipsis;
+            var when=UI.Caption(preset.Saved.ToLocalTime().ToString("d MMMM yyyy, HH:mm",Localization.DisplayCulture),11,SettingsTheme.Quiet);when.Margin=new(0,4,0,0);
+            var icon=new Border{Width=40,Height=40,CornerRadius=new(12),Background=SettingsTheme.LimeWash,Margin=new(0,0,0,14),HorizontalAlignment=HorizontalAlignment.Left,
+                Child=Icons.Create("layers",19,SettingsTheme.Lime)};
+            ((FrameworkElement)icon.Child).HorizontalAlignment=HorizontalAlignment.Center;((FrameworkElement)icon.Child).VerticalAlignment=VerticalAlignment.Center;
+            var card=new Button{Content=new StackPanel{Width=212,Children={icon,label,when}},Padding=new(18,16,18,16),Margin=new(0,0,14,14),
+                Background=SettingsTheme.Card,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),Tag=new CornerRadius(16),Cursor=Cursors.Hand,HorizontalContentAlignment=HorizontalAlignment.Left};
+            AutomationProperties.SetName(card,Localization.Text("Apply preset")+": "+preset.Name);
+            AutomationProperties.SetAutomationId(card,"preset-card:"+preset.Name);
+            card.Click+=(_,_)=>{ClosePresets();ApplySettingsPreset(chosen);};
+            var remove=UI.CaptionButton("Remove preset",()=>{var fresh=LoadPresets();fresh.Presets.RemoveAll(p=>p.Name==chosen.Name);StorePresets(fresh);OpenPresets();});
+            remove.Content=Icons.Create("trash",13,MayFinderAppearance.Ink);remove.Width=30;remove.Height=30;remove.Padding=new(4);remove.Tag=new CornerRadius(15);
+            remove.HorizontalAlignment=HorizontalAlignment.Right;remove.VerticalAlignment=VerticalAlignment.Top;remove.Margin=new(0,10,24,0);
+            grid.Children.Add(new Grid{Children={card,remove}});
+        }
+        FrameworkElement list=grid;
+        if(library.Presets.Count==0)
+        {
+            var empty=UI.Caption("No presets yet. Give your current settings a name above to keep them.",13,SettingsTheme.Quiet);
+            empty.Margin=new(2,6,0,0);list=empty;
+        }
+        var body=new StackPanel{Margin=new(36,26,28,28),Children={head,hint,saveRow,list}};
+        if(library.Before!=null)
+        {
+            var back=UI.CaptionButton("Back to before",()=>{ClosePresets();RestoreBeforePreset();});
+            back.HorizontalAlignment=HorizontalAlignment.Left;back.Margin=new(0,12,0,0);
+            body.Children.Add(back);
+        }
         presetsGallery.Child=UI.Scroll(body);
         presetsGallery.Visibility=Visibility.Visible;
         // The page's live desktop scenes are drawn above ordinary content, so hide the page itself.
         if(presetsCovered!=null)presetsCovered.Visibility=Visibility.Hidden;
-        close.Focus();
+        if(focusSave)Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,new Action(()=>{name.Focus();Keyboard.Focus(name);}));
+        else close.Focus();
     }
 }

@@ -62,5 +62,11 @@ internal static class GameBoostTests
         check("Game mode skips administrator items without rights and says so",limited.Running.Contains("WSearch")&&plain.Notes.Count==2);
         plain.Restore();
         check("Game mode app list accepts names and paths",GameBoostPolicy.Parse("Discord.exe, \"C:\\Steam\\steam.exe\";;spotify").SequenceEqual(new[]{"Discord","steam","spotify"}));
+        var presets=new SettingsPresetLibrary();
+        var mine=new Settings{Width=333,EcoMode=true,AutoStart=false,UiLanguage="ru"};
+        check("Settings presets save under a name and replace the same name",SettingsPresetPolicy.Save(presets,"Night",mine,DateTime.UtcNow)&&SettingsPresetPolicy.Save(presets,"night ",mine,DateTime.UtcNow)&&presets.Presets.Count==1&&!SettingsPresetPolicy.Save(presets,"  ",mine,DateTime.UtcNow));
+        var target=new Settings{Width=200,EcoMode=false,AutoStart=true,UiLanguage="en"};
+        check("Settings presets restore every setting but keep startup and language of this PC",SettingsPresetPolicy.Apply(presets.Presets[0].Snapshot,target)&&target.Width==333&&target.EcoMode&&target.AutoStart&&target.UiLanguage=="en");
+        check("A broken preset changes nothing",!SettingsPresetPolicy.Apply("{oops",target)&&target.Width==333);
     }
 }

@@ -9773,5 +9773,19 @@
   "This PC has no High performance power plan.": "На этом ПК нет схемы «Высокая производительность».",
   "Clearing standby memory needs administrator rights.": "Для очистки кэша памяти нужны права администратора.",
   "Pausing search indexing needs administrator rights.": "Для паузы индексации нужны права администратора.",
-  "Pausing Windows Update needs administrator rights.": "Для паузы Центра обновления нужны права администратора."
+  "Pausing Windows Update needs administrator rights.": "Для паузы Центра обновления нужны права администратора.",
+  "Full glass and motion.": "Полное стекло и анимации.",
+  "Economy mode, hiding over games and game boosts.": "Экономный режим, скрытие поверх игр и ускорения.",
+  "Game mode settings": "Настройки игрового режима",
+  "My presets": "Мои пресеты",
+  "No presets yet. Save your current settings to switch back to them in one click.": "Пресетов пока нет. Сохраните текущие настройки, чтобы возвращаться к ним одним нажатием.",
+  "Save current as preset": "Сохранить текущие как пресет",
+  "Back to before": "Вернуть как было",
+  "A preset keeps all your MayBi settings. A click puts it into the draft: Apply keeps it, Cancel returns your settings.": "Пресет хранит все ваши настройки MayBi. Нажатие подставляет его в черновик: «Применить» оставит, «Отмена» вернёт ваши настройки.",
+  "Preset name": "Название пресета",
+  "Enter a preset name.": "Введите название пресета.",
+  "You can save up to 24 presets.": "Можно сохранить до 24 пресетов.",
+  "Apply preset": "Применить пресет",
+  "Remove preset": "Удалить пресет",
+  "No presets yet. Give your current settings a name above to keep them.": "Пресетов пока нет. Дайте текущим настройкам название выше, чтобы сохранить их."
 }
