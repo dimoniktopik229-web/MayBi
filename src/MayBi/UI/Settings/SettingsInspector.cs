@@ -22,7 +22,7 @@ public sealed partial class SettingsWindow
     private double InspectorWidth {get;set;}
     // Dedicated appearance, geometry and wallpaper pages supply their own previews.
     private static bool UsesDesktopPreviewRail(string category)=>
-        category is not ("Home" or "Appearance" or IslandPetCategory or "Ambience" or "Motion" or "Layout" or StartMenuAppearanceCategory);
+        category is not ("Home" or "Appearance" or IslandPetCategory or "Ambience" or "Motion" or "Layout" or "Effects" or StartMenuAppearanceCategory);
 
     private void InitializeSettingInspector(Grid workspace)
     {

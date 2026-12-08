@@ -7,10 +7,20 @@ internal static class SettingsOrganizationTests
     internal static void Run(Action<string,Action> test)
     {
         void Assert(bool condition){if(!condition)throw new Exception("Settings organization invariant failed");}
+        test("Desktop effects are off by default, clamp their values and reset, undo and export together",()=>
+        {
+            var fresh=new Settings();Assert(fresh.DesktopEffect=="None");
+            var odd=new Settings{DesktopEffect="Fireworks",DesktopEffectIntensity=900,DesktopEffectSpeed=1,DesktopEffectSize=-4,DesktopEffectWind=-300};odd.Normalize();
+            Assert(odd.DesktopEffect=="None"&&odd.DesktopEffectIntensity==100&&odd.DesktopEffectSpeed==25&&odd.DesktopEffectSize==50&&odd.DesktopEffectWind==-100);
+            var live=new Settings{DesktopEffect="Sakura",DesktopEffectWind=40};
+            Assert(PreferenceReset.ResetCandidate(live,"Effects").DesktopEffect=="None");
+            var profile=new Settings();CustomizationProfile.Import(CustomizationProfile.Export(live),profile);Assert(profile.DesktopEffect=="Sakura"&&profile.DesktopEffectWind==40);
+            Assert(SettingsWindow.ChangedUndoValues(JsonSerializer.SerializeToElement(new Settings()),JsonSerializer.SerializeToElement(live)).ContainsKey(nameof(Settings.DesktopEffect)));
+        });
         test("Settings organization preserves every category and routes island options separately from Start",()=>
         {
             var ids=SettingsWindow.AuditCategories.Select(c=>c.Id).ToArray();
-            string[] expected={"Home","Application","WindowsIntegration","SettingsWindowAppearance","Notifications","Performance","Appearance","IslandPet","Ambience","Motion","Layout","Visibility","Controls","Content","Audio","Clipboard","Weather","System","StartMenu","StartMenuAppearance","StartPet","Launch","MayDock","MayStage","MayFinder","Wallpapers","AI","ActivityCapsules","CaptureTools","DesktopTools","SmartWarnings","ModeFeatures","WidgetBuilder","OrganizationTools"};
+            string[] expected={"Home","Application","WindowsIntegration","SettingsWindowAppearance","Notifications","Performance","Appearance","IslandPet","Ambience","Motion","Layout","Visibility","Controls","Content","Audio","Clipboard","Weather","System","StartMenu","StartMenuAppearance","StartPet","Launch","MayDock","MayStage","MayFinder","Wallpapers","Effects","AI","ActivityCapsules","CaptureTools","DesktopTools","SmartWarnings","ModeFeatures","WidgetBuilder","OrganizationTools"};
             Assert(ids.Length==ids.Distinct().Count() && ids.ToHashSet().SetEquals(expected));
             Assert(Array.IndexOf(ids,"WindowsIntegration")==Array.IndexOf(ids,"Application")+1);
             Assert(SettingsWindow.AuditCategories.Single(c=>c.Id=="WindowsIntegration").Group=="App");
