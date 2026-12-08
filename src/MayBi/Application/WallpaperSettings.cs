@@ -99,6 +99,9 @@ public sealed class WallpaperEntry
     public string PreviewPath {get;set;}="";
     public string WorkshopId {get;set;}="";
     public string WorkshopSource {get;set;}="";
+    // Optional: older libraries have neither field; they read as not favourite and older than any dated entry.
+    public bool Favorite {get;set;}
+    public DateTime? AddedAt {get;set;}
 }
 
 public sealed class WallpaperAssignment

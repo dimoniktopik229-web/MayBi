@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -14,6 +14,15 @@ internal static class WallpaperTests
     {
         static void Assert(bool value,string reason){if(!value)throw new Exception(reason);}
         WorkshopSceneMediaTests.Run(test);WallpaperRenderTests.Run(test);
+        test("Older wallpaper libraries load unchanged and keep favourites and dates once set",()=>
+        {
+            var old=System.Text.Json.JsonSerializer.Deserialize<Settings>("{\"WallpaperLibrary\":[{\"Id\":\"a\",\"Name\":\"Old\",\"Path\":\"C:\\\\w.png\",\"Kind\":\"Image\"}]}")!;
+            var entry=old.WallpaperLibrary.Single();
+            Assert(entry.Name=="Old"&&!entry.Favorite&&entry.AddedAt==null,"An older library entry did not read as before.");
+            entry.Favorite=true;entry.AddedAt=new DateTime(2026,12,9,0,0,0,DateTimeKind.Utc);
+            var again=System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(old))!.WallpaperLibrary.Single();
+            Assert(again.Favorite&&again.AddedAt==entry.AddedAt&&again.Path==entry.Path,"Favourite or date was lost on save.");
+        });
         test("Wallpaper lock screen restores the last submitted still without rerendering or rewriting a matching image",()=>
         {
             using var files=new Fixture();
@@ -386,7 +395,7 @@ internal static class WallpaperTests
         internal bool FailSceneCreation;
         internal bool SceneInitiallyOpened=true;
         public bool OnBattery {get;set;}
-        public IReadOnlyList<WallpaperMonitor> Monitors(){Calls.Add("monitors");return Displays;}
+        internal int? Visible;public IReadOnlyList<WallpaperMonitor> Monitors(){Calls.Add("monitors");return Visible is int n?Displays[..n]:Displays;}
         public void ApplyImage(string path,WallpaperMonitor monitor,string placement){Calls.Add("image:"+monitor.Id);Images.Add((path,monitor.Id,placement));}
         public IVideoWallpaper CreateVideo(string path,WallpaperMonitor monitor,string placement,double volume,Action<Exception> failed){Calls.Add("video:"+monitor.Id);var video=new FakeVideo{Placement=placement,Volume=volume};Videos.Add(video);return video;}
         public IWebWallpaperSurface CreateWeb(string directory,string entry,string data,WallpaperMonitor monitor,double volume,IReadOnlyDictionary<string,JsonElement> properties,Action<Exception> failed)

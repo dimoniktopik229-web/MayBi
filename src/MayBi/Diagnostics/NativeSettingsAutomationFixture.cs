@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -91,7 +91,18 @@ internal static class NativeSettingsAutomationFixture
             for(int wait=0;wait<40&&WallpaperTint.Image==null;wait++)await Task.Delay(100);
         }
         app.ChangeSettings();
+        // Captures of the wallpaper manager: a read-only copy of the owner's real library,
+        // shown through a fake desktop so nothing is applied to the real screens.
+        WallpaperController? ownerWallpapers=null;
+        if(desktopCategory=="Wallpapers"&&arguments.Contains("--settings-uia-owner-wallpapers"))
+            ownerWallpapers=OwnerWallpapers(app);
         var settings=new SettingsWindow(app){Title="MayBi · Synthetic settings",ShowActivated=general||illustrated||appearance||ambience||motion||layout||desktop};
+        if(ownerWallpapers!=null)
+        {
+            settings.UseWallpaperDiagnostics(ownerWallpapers);
+            // The public catalog is read-only (no Steam session or key), so captures show real results.
+            settings.UseWorkshopCatalogDiagnostics((SteamWorkshopBrowseOptions options,System.Threading.CancellationToken token)=>SteamWorkshopPublicCatalog.BrowseAsync(options,token),SteamWorkshopPublicCatalog.PreviewAsync);
+        }
         var anchor=UI.CaptionButton("Open sample menu",()=>{});
         UI.LocalizedName(anchor,"FixtureMenuAnchor");
         anchor.Margin=new(20);
@@ -293,5 +304,29 @@ internal static class NativeSettingsAutomationFixture
         bool Open()=>System.Windows.Application.Current.Windows.OfType<SettingsWindow>().Any(window=>window.IsVisible);
         while(!File.Exists(done)&&(hold?Open():elapsed.Elapsed<TimeSpan.FromMinutes(3)))await Task.Delay(180);
         check("UI Automation fixture received completion",File.Exists(done));
+    }
+    private static WallpaperController OwnerWallpapers(App app)
+    {
+        string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MayBi","settings.json");
+        if(File.Exists(path))
+        {
+            using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
+            var owner=JsonSerializer.Deserialize<Settings>(stream);
+            if(owner!=null)
+            {
+                app.Settings.WallpaperLibrary=owner.WallpaperLibrary;
+                app.Settings.WallpaperAssignments=owner.WallpaperAssignments;
+                app.Settings.WallpaperProfiles=owner.WallpaperProfiles;
+                app.Settings.WallpaperShowTypeBadges=owner.WallpaperShowTypeBadges;
+            }
+        }
+        app.Settings.WallpaperEnabled=false;
+        var desktop=new WallpaperTests.FakeDesktop();
+        var screens=System.Windows.Forms.Screen.AllScreens;
+        for(int i=0;i<Math.Min(screens.Length,desktop.Displays.Length);i++)
+            desktop.Displays[i]=desktop.Displays[i] with {Name=(screens[i].Primary?"Основной":"Экран "+(i+1))+" · "+screens[i].Bounds.Width+" × "+screens[i].Bounds.Height,
+                Bounds=new(screens[i].Bounds.X,screens[i].Bounds.Y,screens[i].Bounds.Width,screens[i].Bounds.Height),Primary=screens[i].Primary};
+        desktop.Visible=Math.Min(screens.Length,desktop.Displays.Length);
+        return new WallpaperController(app.Settings,app.Store.Log,desktop,new WallpaperEngineClient(_=>{},_=>false));
     }
 }

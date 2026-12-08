@@ -9917,5 +9917,14 @@
   "Saved to the wallpaper library. Press Apply to keep it.": "Сохранено в библиотеку обоев. Нажмите «Применить», чтобы оставить.",
   "Could not save the picture.": "Не удалось сохранить картинку.",
   "Build your own widgets from blocks →": "Собрать свои виджеты из блоков →",
-  "Shuffle shapes": "Перемешать"
+  "Shuffle shapes": "Перемешать",
+  "Favorites": "Избранное",
+  "Newest first": "Сначала новые",
+  "By name": "По имени",
+  "By type": "По типу",
+  "Favorites first": "Сначала избранное",
+  "On screen": "На экране",
+  "Favorite": "В избранное",
+  "Create": "Создать",
+  "Sort wallpapers": "Сортировка обоев"
 }
