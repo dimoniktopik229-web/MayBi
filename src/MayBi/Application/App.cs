@@ -31,6 +31,8 @@ public sealed partial class App : Application
     internal bool CanUseExplorerStyle => !diagnosticMode || explorerStyleFixtureWindow != 0;
     internal MayBiTools Tools {get;private set;}=null!;
     internal bool DiagnosticMode=>diagnosticMode;
+    // Game mode boosts; never created for diagnostics or self-test, so checks never change Windows.
+    internal GameBoostRuntime? GameBoost {get;private set;}
     internal MayFinderWidgets? FinderWidgets=>MayFinder?.Widgets;
     internal CornerStartWindow? StartMenu=>startMenu;
     internal StartPowerTimer PowerTimer {get;private set;}=null!;
@@ -261,7 +263,7 @@ public sealed partial class App : Application
         if (!diagnosticMode) ExplorerStyle = new ExplorerStyleController(this);
         else if ((explorerStyleFixtureWindow = ExplorerStyleFixture.FindTarget(e.Args)) != 0)
             ExplorerStyle = new ExplorerStyleController(this, explorerStyleFixtureWindow);
-        if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);}
+        if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);GameBoost=new GameBoostRuntime(this);}
         if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"),persistSceneSettings:()=>Store.Save("settings",Settings));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;
             LiveLock=new LiveLockScreen(Settings,Wallpapers,Store.Log);SettingsChanged+=LiveLock.SettingsChanged;}
         Assistant.Changed+=RefreshAssistantTray;if(diagnosticPath==null)Assistant.StartBackgroundFeatures();

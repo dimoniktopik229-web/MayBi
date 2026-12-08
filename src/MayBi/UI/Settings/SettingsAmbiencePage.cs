@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -239,10 +239,7 @@ public sealed partial class SettingsWindow
                 Select(choice.Id);
             };
         }
-        var reset=UI.CaptionButton("Reset this category",()=>ResetPreferences("Ambience"));
-        reset.Margin=new(0,3,0,4);
-        AutomationProperties.SetAutomationId(reset,"ambience-reset");
-        page.Children.Add(reset);
+        page.Children.Add(CompactReset(()=>ResetPreferences("Ambience"),"ambience-reset"));
         UpdateRows();
         restoreWorkspacePreview=()=>Select("enabled");
         Select(selected??"enabled");

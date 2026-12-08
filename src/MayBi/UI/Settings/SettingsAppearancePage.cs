@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -411,7 +411,8 @@ public sealed partial class SettingsWindow
         var reset=editors[AppearanceReset.Id];
         var resetRow=CreateAppearanceRow(AppearanceReset,reset.View,()=>Show(AppearanceReset.Id,false));
         rows.Add(AppearanceReset.Id,(resetRow,AppearanceReset,reset));
-        page.Children.Add(resetRow);
+        // The page ends with the shared quiet reset line; it runs this page's own reset action.
+        page.Children.Add(CompactReset(()=>(reset.View as System.Windows.Controls.Primitives.ButtonBase)?.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)),"appearance-row:resetPage"));
         UpdateAppearanceRowVisibility();
         settingUp=false;
         string defaultOption=groups.SelectMany(group=>group.Options).First().Id;

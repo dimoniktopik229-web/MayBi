@@ -16,6 +16,7 @@ namespace MayBi;
 // Commands only mutate the example. None register hooks or operate on real media.
 internal static class GeneralSettingsPreview
 {
+    internal const string PreviewDetailTag="preview-detail";
     private static Brush Ink=>Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Bone;
     private static Brush Quiet=>Accessibility.HighContrast?Ink:SettingsTheme.Quiet;
     private static Brush Accent=>Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.NeutralAccent;
@@ -236,6 +237,7 @@ internal static class GeneralSettingsPreview
         {
             var label=Caption(text,11,Quiet);
             label.Margin=new(0,7,0,0);
+            label.Tag=PreviewDetailTag;
             return label;
         }
         private static Button Try(string text,Action action)

@@ -102,12 +102,12 @@ internal static class StartIntegrationTests
             foreach(var state in new[]{AssistantState.Listening,AssistantState.Thinking,AssistantState.Speaking,AssistantState.Error,AssistantState.Approval})
             foreach(var pack in Enum.GetValues<PowerReactionPack>())
             {
-                var expected=new AssistantOrb{Width=64,Height=64,ReduceMotion=true,State=state};var actual=new AssistantOrb{Width=64,Height=64,ReduceMotion=true};actual.CountdownSession(1,pack);actual.ReactToCountdown(PowerCountdownMood.Burst,5);actual.State=state;
+                var expected=new AssistantOrb{Width=64,Height=64,ReduceMotion=true,Character="Orb",State=state};var actual=new AssistantOrb{Width=64,Height=64,ReduceMotion=true,Character="Orb"};actual.CountdownSession(1,pack);actual.ReactToCountdown(PowerCountdownMood.Burst,5);actual.State=state;
                 Assert(Render(expected).SequenceEqual(Render(actual)),"Countdown obscured assistant status: "+state+"/"+pack);
             }
             foreach(var pack in Enum.GetValues<PowerReactionPack>())
             {
-                var expected=new AssistantOrb{Width=64,Height=64,ReduceMotion=true};var actual=new AssistantOrb{Width=64,Height=64,ReduceMotion=true};actual.CountdownSession(1,pack);actual.ReactToCountdown(PowerCountdownMood.Burst,5);actual.ResetCountdownSession();
+                var expected=new AssistantOrb{Width=64,Height=64,ReduceMotion=true,Character="Orb"};var actual=new AssistantOrb{Width=64,Height=64,ReduceMotion=true,Character="Orb"};actual.CountdownSession(1,pack);actual.ReactToCountdown(PowerCountdownMood.Burst,5);actual.ResetCountdownSession();
                 Assert(Render(expected).SequenceEqual(Render(actual)),"Reset left a countdown eye expression behind: "+pack);
             }
         });

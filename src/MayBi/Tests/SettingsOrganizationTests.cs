@@ -95,14 +95,14 @@ internal static class SettingsOrganizationTests
             Assert(!index.Any(item=>item.Category=="StartMenu"&&item.Control=="Win opens MayBi Start"));
             Assert(index.Any(item=>item.Category=="WindowsIntegration"&&item.Section=="Original Windows taskbars"&&
                 item.Control=="general-control:dockTaskbar"));
-            var shared=new Settings{MayStageEdge="Right",MayStageCompactStack=false,MayDockRecentDockSide="Center"};
+            var shared=new Settings{MayStageEdge="Right",MayStageCompactStack=false,MayDockIndicatorStyle="Line"};
             var profile=MayDockDisplayProfilePolicy.GetOrCreate(shared,"fixture-active","Active display");
             profile.MayStageEdge="Left";
-            profile.MayDockRecentDockSide="Corner";
+            profile.MayDockIndicatorStyle="Dot";
             shared.MayDockRespectTaskbar=true;
             profile.MayDockRespectTaskbar=false;
             Assert((string?)PanelSettingPreviews.Value(previews.Single(p=>p.Key=="MayStageEdge"),shared,profile)=="Left");
-            Assert((string?)PanelSettingPreviews.Value(previews.Single(p=>p.Key=="MayDockRecentDockSide"),shared,profile)=="Corner");
+            Assert((string?)PanelSettingPreviews.Value(previews.Single(p=>p.Key=="MayDockIndicatorStyle"),shared,profile)=="Dot");
             Assert(PanelSettingPreviews.Value(previews.Single(p=>p.Key=="MayStageCompactStack"),shared,profile) is false);
             var clearance=previews.Single(p=>p.Key==nameof(Settings.MayDockRespectTaskbar));
             Assert(clearance.Category=="MayDock"&&clearance.Section=="MayDock");
@@ -113,7 +113,7 @@ internal static class SettingsOrganizationTests
             var settings=new Settings{MayDockDesignVersion=2,MayDockIndependentDisplays=true,MayDockEdge="Top",MayStageEdge="Left",MayStageShowWindowTitle=true};
             var first=MayDockDisplayProfilePolicy.GetOrCreate(settings,"fixture-a","Active display");
             var second=MayDockDisplayProfilePolicy.GetOrCreate(settings,"fixture-b","Disconnected display");
-            first.MayDockRecentDockSide="Corner";
+            first.MayDockIndicatorStyle="Dot";
             first.MayStagePreviewSize=250;
             second.MayDockEdge="Left";
             second.MayStagePreviewSize=160;
@@ -122,11 +122,11 @@ internal static class SettingsOrganizationTests
             Assert(stage.MayDockIndependentDisplays&&stage.MayDockEdge=="Top"&&stage.MayStageEdge==stageDefaults.MayStageEdge);
             Assert(stage.MayDockDisplayProfiles.Select(profile=>profile.MonitorId).SequenceEqual(new[]{"fixture-a","fixture-b"}));
             Assert(stage.MayDockDisplayProfiles.All(profile=>profile.MayStagePreviewSize==new MayDockDisplayProfile().MayStagePreviewSize&&profile.MayStageMonitor==profile.MonitorId));
-            Assert(stage.MayDockDisplayProfiles[0].MayDockRecentDockSide=="Corner"&&stage.MayDockDisplayProfiles[1].MayDockEdge=="Left");
+            Assert(stage.MayDockDisplayProfiles[0].MayDockIndicatorStyle=="Dot"&&stage.MayDockDisplayProfiles[1].MayDockEdge=="Left");
             var dock=PreferenceReset.ResetCandidate(settings,"MayDock");
             Assert(dock.MayDockIndependentDisplays&&dock.MayStageEdge=="Left"&&dock.MayStageShowWindowTitle);
-            Assert(dock.MayDockDisplayProfiles[0].MayDockRecentDockSide=="Center"&&dock.MayDockDisplayProfiles[0].MayStagePreviewSize==250&&dock.MayDockDisplayProfiles[1].MayStagePreviewSize==160);
-            Assert(first.MayDockRecentDockSide=="Corner"&&second.MayDockEdge=="Left");
+            Assert(dock.MayDockDisplayProfiles[0].MayDockIndicatorStyle=="Line"&&dock.MayDockDisplayProfiles[0].MayStagePreviewSize==250&&dock.MayDockDisplayProfiles[1].MayStagePreviewSize==160);
+            Assert(first.MayDockIndicatorStyle=="Dot"&&second.MayDockEdge=="Left");
         });
         test("MayFinder preview identities keep drive letters and preference ownership separate",()=>
         {

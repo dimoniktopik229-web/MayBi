@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -68,17 +68,20 @@ public sealed partial class SettingsWindow
             if(wasComparingDesktopMenus!=ComparingDesktopMenus)refreshSettingsLayout?.Invoke();
             if(id==null)return;
             var row=rows[id];
-            var sample=id=="resetPage"?IllustratedResetSample(category):createSample(id);
+            // Notification rows open on the person's own desktop, the alert coming out of their island.
+            var desktopScene=rail&&category=="Notifications"?NotificationCardScene(id):null;
             if(rail)
             {
-                appearancePreviewBody.Child=StageForCard(sample);
-                appearancePreviewName.Text=AutomationProperties.GetName(row.Preview);
+                appearancePreviewBody.Child=desktopScene??StageForCard(id=="resetPage"?IllustratedResetSample(category):createSample(id));
+                // Over a desktop the caption stays short, so it does not cover the island.
+                appearancePreviewName.Text=desktopScene!=null&&groups.SelectMany(g=>g.Options).FirstOrDefault(o=>o.Id==id) is {} named
+                    ?Localization.Text(named.Title):AutomationProperties.GetName(row.Preview);
                 appearancePreviewValue.Text="";
                 row.Scene.Visibility=Visibility.Collapsed;
             }
             else
             {
-                row.Scene.Child=sample;
+                row.Scene.Child=id=="resetPage"?IllustratedResetSample(category):createSample(id);
                 row.Scene.Visibility=Visibility.Visible;
             }
             if(row.Report!=null)row.Report.Visibility=Visibility.Visible;
@@ -164,13 +167,7 @@ public sealed partial class SettingsWindow
 
         if(!general)
         {
-            var option=new GeneralOption("resetPage","Reset this category","Stages the standard values for this page.","reset");
-            var button=GeneralAction(option.Title,"Reset preferences",()=>ResetPreferences(category));
-            var row=CreateGeneralRow(option,button,()=>Show(open==option.Id?null:option.Id,true),false);
-            rows.Add(option.Id,row);
-            row.Frame.Margin=new(0,1,0,12);
-            page.Children.Add(row.Frame);
-            if(illustratedPreviewId==option.Id)Show(option.Id);
+            page.Children.Add(CompactReset(()=>ResetPreferences(category),IllustratedControlId("resetPage")));
         }
 
         Arrange();

@@ -73,13 +73,11 @@ internal sealed partial class MayDockWindow:DockSurface
     private const string ItemFormat="MayBi.LocalDock.Item";
     private bool horizontal=true;
     private double iconSize=46;
-    private double restLength,restCross,reserve,railWidth,railCross,recentLength;
+    private double restLength,restCross,reserve,railWidth,railCross;
     private bool expanded,dragOver,externalDragHeld,externalHover;
     private DockTile? fileDropTarget;
     private (Rect Bounds,double Radius)? contourKey;
     private Geometry contour=Geometry.Empty;
-    private (Geometry Body,Point Origin,string Edge,double Length,double Depth,double Stretch)? insetContourKey;
-    private Geometry? insetContour;
     private (Geometry Source,Matrix Transform)? railBackdropKey;
     private string[] visibleOrder=[];
     internal int TileCount=>tiles.Count;
@@ -132,7 +130,6 @@ internal sealed partial class MayDockWindow:DockSurface
         previewLeave.Tick+=(_,_)=>{previewLeave.Stop();if(windowPreview?.IsMouseOver!=true&&previewTile?.Root.IsMouseOver!=true)ClosePreview();};
         railHost.RenderTransformOrigin=new(.5,.5);railHost.RenderTransform=railScale;railHost.Opacity=0;
         rail.RenderTransformOrigin=new(.5,.5);rail.RenderTransform=railScale;rail.Opacity=0;
-        recentButton=CreateRecentArrow();
         scroll=new ScrollViewer{Content=line,HorizontalScrollBarVisibility=ScrollBarVisibility.Hidden,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,CanContentScroll=false,Padding=new(0),PanningMode=PanningMode.None,HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch};
         // The general settings ScrollViewer reserves a vertical gutter even
         // for a disabled bar. Dock uses an invisible, two-axis viewport.
@@ -141,7 +138,7 @@ internal sealed partial class MayDockWindow:DockSurface
         viewport.SetValue(ScrollContentPresenter.CanContentScrollProperty,false);
         scroll.Template=new ControlTemplate(typeof(ScrollViewer)){VisualTree=viewport};ScrollChrome.SetEnabled(scroll,false);
         scroll.ScrollChanged+=(_,_)=>{if(SurfaceSettings.MayDockSegmented)UpdateSegmentedRail();};
-        railHost.Children.Add(recentButton);dragOverlay.Children.Add(dropMarker);
+        dragOverlay.Children.Add(dropMarker);
         surface.Children.Add(rail);surface.Children.Add(scroll);surface.Children.Add(railHost);surface.Children.Add(dragOverlay);
         Content=surface;AllowDrop=true;PreviewDrop+=ExternalDrop;PreviewDragOver+=DragOverDock;
         DragLeave+=(_,e)=>{if(!InsideSurface(e.GetPosition(surface)))EndExternalDrag();};
@@ -160,7 +157,7 @@ internal sealed partial class MayDockWindow:DockSurface
         line.HorizontalAlignment=horizontal?HorizontalAlignment.Center:(s.MayDockEdge=="Left"?HorizontalAlignment.Left:HorizontalAlignment.Right);
         scroll.HorizontalScrollBarVisibility=horizontal?ScrollBarVisibility.Hidden:ScrollBarVisibility.Disabled;scroll.VerticalScrollBarVisibility=horizontal?ScrollBarVisibility.Disabled:ScrollBarVisibility.Hidden;
         rail.Fill=DockMaterial.ForOpacity(s.MayDockOpacity);rail.Stroke=DockMaterial.RailOutline();
-        ConfigureRecentArrow();if(!s.MayDockHoverPreviews&&!manualPreview)ClosePreview();RebuildIfNeeded();PlaceLayout();
+        if(!s.MayDockHoverPreviews&&!manualPreview)ClosePreview();RebuildIfNeeded();PlaceLayout();
         foreach(var button in groupItems.Values.OfType<Button>())if(button.ToolTip is ToolTip)SetFolderTooltipDelay(button);
         UpdateMagnification(expanded&&IsMouseOver?Mouse.GetPosition(line):null,!motionItems.Any(m=>Math.Abs(m.ReflowOffset)>.25),true);MayFinderGlass.Apply(this);
     }
@@ -301,12 +298,11 @@ internal sealed partial class MayDockWindow:DockSurface
     }
 
     private static bool SameTile(DockEntry a,DockEntry b)=>a.Pinned==b.Pinned&&a.Shortcut.Name==b.Shortcut.Name&&a.Shortcut.Target==b.Shortcut.Target&&a.Shortcut.AppId==b.Shortcut.AppId;
-    private bool CanReflow()=>!DesiredPixels.IsEmpty&&Scale>0&&restLength+2*reserve+recentLength<=(horizontal?DesiredPixels.Width:DesiredPixels.Height)/Scale+1;
+    private bool CanReflow()=>!DesiredPixels.IsEmpty&&Scale>0&&restLength+2*reserve<=(horizontal?DesiredPixels.Width:DesiredPixels.Height)/Scale+1;
     private double RestAxis(double center)
     {
         double start=horizontal?DesiredPixels.X:DesiredPixels.Y,length=horizontal?DesiredPixels.Width:DesiredPixels.Height;
-        var shift=-recentLength*.5;
-        return start+(length-restLength*Scale)/2+(center+shift)*Scale;
+        return start+(length-restLength*Scale)/2+center*Scale;
     }
     private void PlaceLayout()
     {
@@ -325,24 +321,20 @@ internal sealed partial class MayDockWindow:DockSurface
         reserve=8+Math.Ceiling(iconSize*maximum*2.2);
         restLength=Math.Max(64,restLength);restCross=Math.Max(24,restCross);
         double maximumLength=AvailableLength(s.MayDockMonitor,horizontal,s.MayDockRespectTaskbar)*s.MayDockZonePercent/100d;
-        recentLength=recentButton.Visibility==Visibility.Visible
-            ?RecentFilesArrowVisual.ReservedLength(s.MayDockRecentDockSide,maximumLength):0;
-        double longSize=Math.Min(restLength+2*reserve+recentLength,maximumLength);
+        double longSize=Math.Min(restLength+2*reserve,maximumLength);
         double cross=restCross+8+Math.Ceiling(iconSize*maximum)+4;
         line.Margin=horizontal?new(reserve,s.MayDockEdge=="Top"?4:0,reserve,s.MayDockEdge=="Bottom"?4:0):new(s.MayDockEdge=="Left"?4:0,reserve,s.MayDockEdge=="Right"?4:0,reserve);
-        scroll.Margin=horizontal?new(0,0,recentLength,0):new(0,0,0,recentLength);
-        railWidth=Math.Max(1,Math.Min(restLength+8+recentLength,longSize));
+        scroll.Margin=new(0);
+        railWidth=Math.Max(1,Math.Min(restLength+8,longSize));
         railCross=DockMaterial.RailDepth(restCross);
-        if(HasRecentLip)cross=Math.Max(cross,railCross+RecentFilesArrowVisual.LipReserve+2);
         foreach(var element in new FrameworkElement[]{rail,railHost})
         {
-            double depth=railCross+(ReferenceEquals(element,rail)&&HasRecentLip?RecentFilesArrowVisual.LipReserve:0);
+            double depth=railCross;
             element.Width=horizontal?railWidth:depth;element.Height=horizontal?depth:railWidth;
             element.HorizontalAlignment=horizontal?HorizontalAlignment.Center:s.MayDockEdge=="Left"?HorizontalAlignment.Left:HorizontalAlignment.Right;
             element.VerticalAlignment=horizontal?s.MayDockEdge=="Top"?VerticalAlignment.Top:VerticalAlignment.Bottom:VerticalAlignment.Center;
             element.Margin=horizontal?new(0,s.MayDockEdge=="Top"?1:0,0,s.MayDockEdge=="Bottom"?1:0):new(s.MayDockEdge=="Left"?1:0,0,s.MayDockEdge=="Right"?1:0,0);
         }
-        PositionRecentArrow();
         Layout(s.MayDockMonitor,s.MayDockEdge,horizontal?longSize:cross,horizontal?cross:longSize,s.MayDockRespectTaskbar,s.MayDockOffsetX,s.MayDockOffsetY);
         UpdateSegmentedRail();
         MayFinderGlass.QueueShape(this);
@@ -354,7 +346,7 @@ internal sealed partial class MayDockWindow:DockSurface
         double width=ActualWidth>0?ActualWidth:Width,height=ActualHeight>0?ActualHeight:Height;
         if(!double.IsFinite(width)||!double.IsFinite(height))return Geometry.Empty;
         double longSize=horizontal?width:height,cross=horizontal?height:width;
-        double axis=expanded?longSize:Math.Min(longSize,restLength+12+recentLength),depth=expanded?cross:Math.Min(cross,restCross+7);
+        double axis=expanded?longSize:Math.Min(longSize,restLength+12),depth=expanded?cross:Math.Min(cross,restCross+7);
         double start=(longSize-axis)/2,edge=SurfaceSettings.MayDockEdge is "Bottom" or "Right"?cross-depth:0;
         var bounds=horizontal?new Rect(start,edge,axis,depth):new Rect(edge,start,depth,axis);
         var key=(bounds,Math.Min(12,depth/4));
@@ -363,19 +355,6 @@ internal sealed partial class MayDockWindow:DockSurface
             contourKey=key;
             contour=new RectangleGeometry(bounds,key.Item2,key.Item2);
             contour.Freeze();
-        }
-        if(ShowsRecentLip)
-        {
-            var origin=railHost.TranslatePoint(new Point(),this);
-            var insetKey=(contour,origin,SurfaceSettings.MayDockEdge,railWidth,railCross,horizontal?railScale.ScaleX:railScale.ScaleY);
-            if(insetContourKey!=insetKey)
-            {
-                var lip=CreateRecentLipGeometry(SurfaceSettings,horizontal,railWidth,railCross).Clone();
-                lip.Transform=new MatrixTransform(railScale.ScaleX,0,0,railScale.ScaleY,origin.X,origin.Y);
-                insetContour=new CombinedGeometry(GeometryCombineMode.Union,contour,lip);
-                insetContour.Freeze();insetContourKey=insetKey;
-            }
-            return insetContour!;
         }
         return contour;
     }
@@ -386,7 +365,7 @@ internal sealed partial class MayDockWindow:DockSurface
             railBackdropKey=null;MayFinderGlass.SetMaterialContour(this,Geometry.Empty);return;
         }
         // The input surface also contains free space for enlarged icons. Only
-        // the actual rail, including its dividers and Recent shape, has glass.
+        // the actual rail, including its dividers, has glass.
         var origin=rail.TranslatePoint(new Point(),this);
         var matrix=new Matrix(railScale.ScaleX,0,0,railScale.ScaleY,origin.X,origin.Y);
         var key=(data,matrix);
@@ -396,23 +375,6 @@ internal sealed partial class MayDockWindow:DockSurface
         var transform=geometry.Transform?.Value??Matrix.Identity;transform.Append(matrix);
         geometry.Transform=new MatrixTransform(transform);geometry.Freeze();
         MayFinderGlass.SetMaterialContour(this,geometry);
-    }
-    internal static Geometry CreateRecentLipGeometry(IMayDockSurfaceSettings settings,bool horizontal,double railWidth,double railCross)
-    {
-        bool far=settings.MayDockEdge is "Top" or "Left";
-        Point At(double axis,double cross)=>horizontal?new(axis,far?railCross-cross:cross):new(far?railCross-cross:cross,axis);
-        double middle=railWidth/2;
-        double halfWidth=Math.Min(29,Math.Max(0,middle-.5));
-        double rise=RecentFilesArrowVisual.LipRise;
-        var shape=new StreamGeometry();
-        using(var path=shape.Open())
-        {
-            path.BeginFigure(At(middle-halfWidth,2),true,true);
-            path.BezierTo(At(middle-halfWidth*.55,2),At(middle-halfWidth*.45,-rise),At(middle,-rise),true,true);
-            path.BezierTo(At(middle+halfWidth*.45,-rise),At(middle+halfWidth*.55,2),At(middle+halfWidth,2),true,true);
-        }
-        shape.Freeze();
-        return shape;
     }
     private static string ItemId(DockEntry entry)=>DockPinPolicy.Valid(entry.Shortcut)?DockPinPolicy.Identity(entry.Shortcut):entry.Id;
     private string ItemName(string id,string fallback)=>DockPersonalization.Name(SurfaceSettings,id,Localization.Text(fallback));
@@ -581,7 +543,7 @@ internal sealed partial class MayDockWindow:DockSurface
     }
     private void UpdateMagnification(Point? point,bool immediate=false,bool invalidate=false)
     {
-        bool hot=point.HasValue||dragOver||Dragging||recentButton.IsKeyboardFocused,canExpand=point.HasValue&&(!Dragging&&!dragOver||externalHover);
+        bool hot=point.HasValue||dragOver||Dragging,canExpand=point.HasValue&&(!Dragging&&!dragOver||externalHover);
         if(!immediate&&!invalidate&&point==magnifierPointer&&hot==magnifierHot&&canExpand==magnifierCanExpand)return;
         magnifierPointer=point;magnifierHot=hot;magnifierCanExpand=canExpand;magnifierTargetsDirty=true;
         int duration=immediate||!Motion.Enabled||Motion.SimplifyEffects?0:SurfaceSettings.MayDockHoverAnimationMs;
@@ -626,7 +588,7 @@ internal sealed partial class MayDockWindow:DockSurface
     }
     private bool ApplyMagnifier(double blend,bool immediate)
     {
-        var point=magnifierPointer;bool hot=point.HasValue||dragOver||Dragging||recentButton.IsKeyboardFocused;
+        var point=magnifierPointer;bool hot=point.HasValue||dragOver||Dragging;
         double sum=0,targetOpacity=hot?1:IdleOpacity;
         bool settled=true;
         if(magnifierTargetsDirty||immediate)

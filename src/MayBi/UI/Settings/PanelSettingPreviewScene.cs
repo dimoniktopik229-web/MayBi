@@ -608,21 +608,17 @@ internal static partial class PanelSettingPreviewScene
         var bounds=screen==null?System.Drawing.Rectangle.Empty:s.MayDockRespectTaskbar?screen.WorkingArea:screen.Bounds;
         double physicalAxis=screen==null?(horizontal?1440:900):(horizontal?bounds.Width:bounds.Height)/Native.Scale(screen);
         double available=Math.Max(1,physicalAxis-20)*s.MayDockZonePercent/100d;
-        double recentReserve=s.MayDockRecentFilesEnabled
-            ?RecentFilesArrowVisual.ReservedLength(s.MayDockRecentDockSide,available):0;
-        double length=Math.Min(restLength+2*reserve+recentReserve,available);
-        bool showRecentLip=s.MayDockRecentFilesEnabled&&s.MayDockRecentDockSide=="Center";
+        double length=Math.Min(restLength+2*reserve,available);
         double cross=restCross+12+Math.Ceiling(iconSize*maximum);
-        if(showRecentLip)cross=Math.Max(cross,DockMaterial.RailDepth(restCross)+RecentFilesArrowVisual.LipReserve+2);
         // Compute the rail from the configured monitor budget before fitting the whole
         // surface in the settings scene. The preview's own height is not a monitor.
         double fitHeight=fixedPreviewScale?345:work.Height;
         double fitted=Math.Min((horizontal?work.Width:fitHeight)/(length+16),(horizontal?fitHeight:work.Width)/(cross+16));
         scale=Math.Min(scale,fitted);host.RenderTransform=new ScaleTransform(scale,scale);
-        double railLength=Math.Max(1,Math.Min(restLength+8+recentReserve,length)),railCross=DockMaterial.RailDepth(restCross);
+        double railLength=Math.Max(1,Math.Min(restLength+8,length)),railCross=DockMaterial.RailDepth(restCross);
         bool near=s.MayDockEdge is "Top" or "Left";
         double railAxis=(length-railLength)/2,railDepth=near?1:cross-railCross-1;
-        double trackLength=length-recentReserve;
+        double trackLength=length;
         double contentStart=Math.Max(reserve,(trackLength-restLength)/2);
         double crossStart=near?4:cross-restCross-4;
 
@@ -631,21 +627,10 @@ internal static partial class PanelSettingPreviewScene
             Fill=DockMaterial.ForOpacity(s.MayDockOpacity,shared),Stroke=DockMaterial.RailOutline(shared),StrokeThickness=.65,
             Stretch=Stretch.None,Width=horizontal?railLength:railCross,Height=horizontal?railCross:railLength,
             Opacity=idle&&!Accessibility.HighContrast?(s.MayDockIdleRail?.52:0):1};
-        double lipPadding=0;
-        if(showRecentLip)
-        {
-            double reserveDepth=RecentFilesArrowVisual.LipReserve;
-            lipPadding=near?0:reserveDepth;
-            var shape=new CombinedGeometry(GeometryCombineMode.Union,rail.Data,MayDockWindow.CreateRecentLipGeometry(s,horizontal,railLength,railCross));
-            shape.Transform=new TranslateTransform(horizontal?0:lipPadding,horizontal?lipPadding:0);
-            rail.Data=shape;
-            rail.Width=horizontal?railLength:railCross+reserveDepth;
-            rail.Height=horizontal?railCross+reserveDepth:railLength;
-        }
         var railTransform=new ScaleTransform(1,1);
         rail.RenderTransformOrigin=new(.5,.5);rail.RenderTransform=railTransform;
         Point Axis(double a,double b)=>horizontal?new(a,b):new(b,a);
-        Point railOrigin=Axis(railAxis,railDepth-lipPadding);
+        Point railOrigin=Axis(railAxis,railDepth);
         At(host,rail,railOrigin);
         var tileHost=new Canvas{Width=horizontal?length:cross,Height=horizontal?cross:length};
         tileHost.Clip=new RectangleGeometry(horizontal?new(0,0,trackLength,cross):new(0,0,cross,trackLength));
@@ -659,16 +644,6 @@ internal static partial class PanelSettingPreviewScene
             At(tileHost,child,point);
             item.FrameOpacity=idle&&!Accessibility.HighContrast?s.MayDockIdleOpacity/100d:1;
             item.SetFrame(0,horizontal);
-        }
-        FrameworkElement? attachedArrow=null;
-        double arrowAxis=railAxis+(showRecentLip?railLength/2-7.5:railLength-RecentFilesArrowVisual.CornerLength);
-        double arrowDepth=railDepth+(showRecentLip?(near?railCross-12:-3):near?railCross-RecentFilesArrowVisual.CornerDepth:0);
-        if(s.MayDockRecentFilesEnabled)
-        {
-            attachedArrow=showRecentLip?RecentFilesArrowVisual.Create(s.MayDockEdge,15,MayFinderAppearance.Ink)
-                :RecentFilesArrowVisual.CreateCorner(s.MayDockEdge,MayFinderAppearance.Ink,s.MayDockCornerRadius);
-            attachedArrow.Opacity=rail.Opacity;
-            At(host,attachedArrow,Axis(arrowAxis,arrowDepth));
         }
 
         host.Width=horizontal?length:cross;host.Height=horizontal?cross:length;
@@ -709,13 +684,6 @@ internal static partial class PanelSettingPreviewScene
                 }
                 double stretch=Math.Max(1,Math.Min(railLength+total,length)/railLength);
                 railTransform.ScaleX=horizontal?stretch:1;railTransform.ScaleY=horizontal?1:stretch;
-                if(attachedArrow!=null)
-                {
-                    double center=railAxis+railLength/2;
-                    double anchor=(horizontal?attachedArrow.Width:attachedArrow.Height)*(showRecentLip?.5:1);
-                    var location=Axis(center+(arrowAxis+anchor-center)*stretch-anchor,arrowDepth);
-                    Canvas.SetLeft(attachedArrow,location.X);Canvas.SetTop(attachedArrow,location.Y);
-                }
             }
             if(key=="MayDockHoverAnimationMs")
             {
@@ -795,8 +763,6 @@ internal static partial class PanelSettingPreviewScene
             }
         }
 
-        bool recent=key is "MayDockRecentFilesEnabled" or "MayDockRecentFileIcons" or "MayDockRecentDockSide";
-        if(recent&&!s.MayDockRecentFilesEnabled)return L("Hidden");
         if(utility)return L(utilityVisible?"Visible":"Hidden");
         if(key=="MayDockSeparateRunning")return L(!s.MayDockShowRunning?"Running applications are hidden.":
             s.MayDockSeparateRunning?"Unpinned running apps are shown after the gap.":"Pinned and unpinned running apps share the same row.");

@@ -51,6 +51,14 @@ public sealed partial class SettingsWindow : StableWindow
         Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.Void;Foreground=Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Bone;FontFamily=SettingsTheme.Body;FontSize=13;
         Icon=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/island.ico"));
         Resources[typeof(CheckBox)]=FindResource("SettingsSwitch");
+        // Tile previews show the real tool page; it is inert here because its navigation is never current.
+        ToolSettingsPreview.ToolPage=route=>
+        {
+            if(app.Tools==null)return null;
+            try{return app.Tools.Page(route,new ToolPageNavigation(()=>false,_=>{},()=>{},()=>new ToolPageLease(()=>{})));}
+            catch(Exception ex) when(ex is InvalidOperationException or ArgumentException){app.Store.Log(ex);return null;}
+        };
+        Closed+=(_,_)=>ToolSettingsPreview.ToolPage=null;
         InitializeSettingsBounds();InitializeMaterial();
         SettingsTheme.UpdateChromeResources(Resources);
         SettingsChoiceMenu.Install(Resources);
@@ -66,7 +74,7 @@ public sealed partial class SettingsWindow : StableWindow
         brand.Children.Add(UI.Text("MayBi",17));top.Children.Add(brand);
         var searchHost=new Border{Margin=new(20,0,0,0),MaxWidth=420,HorizontalAlignment=HorizontalAlignment.Stretch};Grid.SetColumn(searchHost,1);top.Children.Add(searchHost);top.ColumnDefinitions.Add(new(){Width=GridLength.Auto});top.Children.Add(ChangesPill());top.ColumnDefinitions.Add(new(){Width=GridLength.Auto});top.Children.Add(ModeBar());root.Children.Add(top);
         var navigation=new StackPanel();BuildNavigation(navigation);InitializeSettingsDetailSwitch();
-        var bodyLayout=new Grid();bodyLayout.ColumnDefinitions.Add(new(){Width=new GridLength(226)});bodyLayout.ColumnDefinitions.Add(new());Grid.SetRow(bodyLayout,2);root.Children.Add(bodyLayout);
+        var bodyLayout=new Grid();bodyLayout.ColumnDefinitions.Add(new(){Width=new GridLength(250)});bodyLayout.ColumnDefinitions.Add(new());Grid.SetRow(bodyLayout,2);root.Children.Add(bodyLayout);
         bodyLayout.Children.Add(SidebarNavigation(navigation));
         var main=new Grid{Resources=SettingsTheme.ChromeResources()};Grid.SetColumn(main,1);bodyLayout.Children.Add(main);main.RowDefinitions.Add(new());main.RowDefinitions.Add(new(){Height=GridLength.Auto});
         var workspace=new Grid();Grid.SetRow(workspace,0);main.Children.Add(workspace);InitializePresetsGallery(main,workspace);
@@ -180,7 +188,7 @@ public sealed partial class SettingsWindow : StableWindow
         }
         refreshSettingsLayout=Responsive;
         UI.LocalizedName(previewExpander,"Settings live preview");UI.LocalizedName(scroll,"Settings form viewport");UI.LocalizedName(rail,"Settings preview rail");
-        SizeChanged+=(_,_)=>Responsive();workspace.SizeChanged+=(_,_)=>Responsive();Loaded+=(_,_)=>Responsive();
+        SizeChanged+=(_,_)=>Responsive();workspace.SizeChanged+=(_,_)=>Responsive();Loaded+=(_,_)=>{Responsive();Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,new Action(()=>{if(settingsSearch!=null){settingsSearch.Focus();Keyboard.Focus(settingsSearch);}}));};
         page.HorizontalAlignment=HorizontalAlignment.Left;
         Grid.SetRow(footer,1);main.Children.Add(footer);Content=SettingsFrame(root);InitializePreviewMotion(previewColumn);InitializeAmbientPreview();
         app.SettingsChanged+=SettingsApplied;app.Updated+=UpdateFrameStatus;
@@ -365,7 +373,7 @@ public sealed partial class SettingsWindow : StableWindow
         {
             FilterSettingsCategory(name);
             if(PreferenceReset.Categories.TryGetValue(current,out var resetKeys) && resetKeys.Length>0)
-                page.Children.Add(UI.CaptionButton("Reset this category",()=>ResetPreferences(current)));
+                page.Children.Add(CompactReset(()=>ResetPreferences(current),"category-reset"));
             ApplyEssentialsFilter();
             OrganizeSettings();
         }

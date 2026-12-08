@@ -187,6 +187,13 @@ public sealed partial class SettingsWindow
                     &&box.Background is null or ImageBrush or SolidColorBrush {Color.A:<80};
                 if(wallpaper||desktopOutline){box.Background=null;box.BorderThickness=new(0);}
             }
+            if(node is TextBlock {Tag:GeneralSettingsPreview.PreviewDetailTag} detail)
+            {
+                // A footnote under a scene sits on the wallpaper: give it a dark chip so it reads and clears the card edge.
+                detail.Foreground=UI.Brush("#E6FFFFFF");detail.Background=UI.Brush("#99000000");
+                detail.Padding=new(9,4,9,5);detail.HorizontalAlignment=HorizontalAlignment.Left;
+                detail.Margin=new(detail.Margin.Left,8,detail.Margin.Right,10);
+            }
             for(int i=0;i<VisualTreeHelper.GetChildrenCount(node);i++)pending.Push(VisualTreeHelper.GetChild(node,i));
         }
     }

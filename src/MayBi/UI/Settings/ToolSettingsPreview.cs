@@ -189,22 +189,45 @@ internal static class ToolSettingsPreview
         return scene;
     }
 
+    // Builds the real tool page a tile opens; set by the settings window, which owns the app's tools.
+    internal static Func<string,FrameworkElement?>? ToolPage;
+
+    // Two columns: the island with the tiles on the left, and on the right the page the chosen tile opens.
     private static FrameworkElement QuickAccess(Settings draft,string? id)
     {
         bool temporary=id!=null&&draft.QuickAccessTiles.Any(item=>item.Id==id&&!item.Enabled);
         var tiles=temporary?WithEnabled(draft.QuickAccessTiles,id!):draft.QuickAccessTiles;
         var view=new QuickAccessView(tiles,(_,_)=>{},noAction,glass:IslandCaptionInk.Glass(draft),draft:draft){IsHitTestVisible=false};
-        if(id!=null)
+        string? shown=id??tiles.FirstOrDefault(item=>item.Enabled)?.Id;
+        if(shown!=null)
         {
-            var selected=view.Tiles.Children.OfType<Button>().FirstOrDefault(tile=>UI.Identity(tile)=="quick-access-tile:"+id);
+            var selected=view.Tiles.Children.OfType<Button>().FirstOrDefault(tile=>UI.Identity(tile)=="quick-access-tile:"+shown);
             if(selected!=null)
             {
                 selected.BorderBrush=Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.NeutralAccent;
-                selected.BorderThickness=new(1);
+                selected.BorderThickness=new(1.5);
             }
         }
         var frame=Frame(draft,view);
-        return temporary?Group(PreviewDependencies.Notice(WidgetPreviewOnly),frame):frame;
+        FrameworkElement scene=frame;
+        if(shown!=null&&QuickAccessCatalog.Find(shown) is {} entry&&ToolPage?.Invoke(entry.Route) is {} page)
+        {
+            page.IsHitTestVisible=false;
+            var title=UI.Heading(Localization.Text(entry.Title),15);title.Margin=new(0,0,0,8);title.Foreground=Ink;
+            var body=new StackPanel{Children={title,page}};
+            var opened=Frame(draft,body);opened.VerticalAlignment=VerticalAlignment.Top;opened.MaxHeight=420;opened.ClipToBounds=true;
+            var arrow=Icons.Create("chevron-right",18,Quiet);arrow.VerticalAlignment=VerticalAlignment.Center;arrow.Margin=new(10,0,10,0);
+            var columns=new Grid{HorizontalAlignment=HorizontalAlignment.Center};
+            columns.ColumnDefinitions.Add(new(){Width=new(1,GridUnitType.Star)});
+            columns.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+            columns.ColumnDefinitions.Add(new(){Width=new(1,GridUnitType.Star)});
+            frame.VerticalAlignment=VerticalAlignment.Top;
+            Grid.SetColumn(arrow,1);Grid.SetColumn(opened,2);
+            columns.Children.Add(frame);columns.Children.Add(arrow);columns.Children.Add(opened);
+            AutomationProperties.SetAutomationId(columns,"quick-access-two-columns");
+            scene=columns;
+        }
+        return temporary?Group(PreviewDependencies.Notice(WidgetPreviewOnly),scene):scene;
     }
 
     private static ActivityVisual Wave(double width,double height,bool slender)

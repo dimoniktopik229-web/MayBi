@@ -102,7 +102,7 @@ internal static class PetAnimationPreviewDiagnostics
             view.Seek(.52);double walkEnd=view.IslandWalkerX;
             view.Seek(.89);
             check("The studio Island walk leaves its native slot and returns",walkStart-walkEnd>42&&Math.Abs(walkStart-view.IslandWalkerX)<1);
-            view.SelectCharacter("Orb");
+            view.SelectCharacter("Cat");
             int otherReactions=view.PreviewPet.EventReactions;
             view.Cue(PetCue.WindowFocus);
             check("Spark-only reactions are excluded from other pets",view.PreviewPet.EventReactions==otherReactions);
@@ -246,7 +246,7 @@ internal static class PetAnimationPreviewDiagnostics
             }
             PetCue[] expected=[PetCue.TimerStart,PetCue.TimerPause,PetCue.TimerResume,PetCue.TimerCancel];
             check("The standard timer and focus dispatch start, pause, resume and cancel once",cues.SequenceEqual(expected.Concat(expected)));
-            app.Settings.SelectPetCharacter("Orb");cues.Clear();
+            app.Settings.SelectPetCharacter("Cat");cues.Clear();
             app.TryStartNamedTimer("Synthetic timer without Spark",60,false);
             app.CancelNamedTimer(app.Session.NamedTimers.Single().Id);
             check("New standalone timer animations belong only to Spark",cues.Count==0);

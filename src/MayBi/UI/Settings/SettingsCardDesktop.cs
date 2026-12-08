@@ -45,11 +45,11 @@ public sealed partial class SettingsWindow
         return Framed(desk);
     }
 
-    private StudioDesktop CardDesktopScene(double height)
+    private StudioDesktop CardDesktopScene(double height,double screen=1280)
     {
         double width=Math.Max(appearanceRailScroll?.ActualWidth??0,appearanceRail?.ActualWidth??0)-2;
         if(width<300)width=Math.Max(600,ActualWidth-300);
-        return new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(width,height));
+        return new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(width,height),screen);
     }
 
     // Exactly as tall as the card's viewport, so the scene never scrolls inside the card.

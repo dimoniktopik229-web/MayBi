@@ -79,6 +79,8 @@ public sealed partial class SettingsWindow
             PanelSettingPreviewScene.DrawStartOn(layer,s);
         };
         Decorate(draftScene);Decorate(appliedScene);
+        // A notification row opens with its alert at the true size on this screen.
+        if(current=="Notifications"&&illustratedPreviewId is {} noticeRow&&NotificationNotice(noticeRow,out _) is {} notice)draftScene.Notice=notice;
         studioPanelBounds??=LoadStudioPanel();
         var undo=new System.Collections.Generic.List<StudioSnapshot>();
         var redo=new System.Collections.Generic.List<StudioSnapshot>();
