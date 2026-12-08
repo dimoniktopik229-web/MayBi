@@ -225,7 +225,13 @@ internal sealed class TrayCaptureCache
             entries.TryGetValue(key,out var previous);
             if(previous!=null&&(previous.Process!=process||previous.Epoch!=epoch)){RemoveAliases(previous);previous=null;}
             // A callback accepted by Explorer stays authoritative over a refused re-ADD.
-            if(previous!=null&&previous.HasCallback)return false;
+            // A MODIFY seen before (Qt sends NIF_MESSAGE on every update) may have
+            // supplied the same callback but no version; only the version is learned then.
+            if(previous!=null&&previous.HasCallback)
+            {
+                if(version is not uint same||previous.HasVersion||previous.InferredVersion||previous.Packet.Callback!=packet.Callback)return false;
+                entries[key]=previous with{Version=same,InferredVersion=true,AwaitingOwnerVerification=false};return true;
+            }
             var next=previous==null
                 ?new Entry(packet,process,++generation,epoch,true,false,0,InferredVersion:true)
                 :previous with{Packet=previous.Packet with{Callback=packet.Callback},HasCallback=true,InferredVersion=previous.InferredVersion||!previous.HasVersion};
