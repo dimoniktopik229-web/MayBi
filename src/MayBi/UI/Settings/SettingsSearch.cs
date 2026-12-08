@@ -21,7 +21,7 @@ public sealed partial class SettingsWindow
         "ActivityCapsules"=>new[]{"Activity capsules"},"SmartWarnings"=>new[]{"Smart warnings"},"CaptureTools"=>new[]{"Screen recording","Text from screen"},"DesktopTools"=>new[]{"Floating notes","Microphone ducking","File to phone"},
         "MayFinder"=>new[]{"MayFinder appearance","Left capsule","Capsule sizes","Edge monitoring","Monitoring placement","Refresh frequency"},
         "Wallpapers"=>new[]{"Library","Selected wallpaper","Performance and pause","Wallpaper Engine and Workshop"},
-        "Performance"=>new[]{"Interface effects","Advanced rendering"},
+        "Performance"=>new[]{"Interface effects","Advanced rendering","Game mode","Lighter Windows","Background work"},
         "Layout"=>LayoutGroups.Select(group=>group.Section).ToArray(),
         "Content"=>new[]{"Enabled widgets & order","Quick access tiles","Function icons","Hover pages","Individual tools","Focus sessions","Stopwatch","Feature usage"},
         "Controls"=>new[]{"Notch gestures","Hover & swipe","Global hotkey","Panel navigation","Drag to Island","Detachable previews","Closed cover gestures"},

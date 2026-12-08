@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace MayBi;
+
+// Game mode on the Performance page: one switch per Windows extra MayBi turns off while a game is in front.
+public sealed partial class SettingsWindow
+{
+    // A property, not a field: PerformanceGroups in another file reads it during static initialization.
+    private static GeneralGroup[] GameBoostGroups =>
+    [
+        new("Game mode","Game mode","While a game is in front, MayBi turns off what costs frames and puts it all back afterwards.","gamepad","motion-performance",
+        [
+            new("boost","Game mode","Starts a few seconds after a fullscreen game comes to the front and ends when you leave it.","gamepad"),
+            new("boostGameMode","Windows Game Mode","Lets Windows give the game the processor first.","gamepad"),
+            new("boostRecording","No background recording","Stops Xbox Game Bar from recording the last minutes in the background.","settings-capture"),
+            new("boostPower","High performance power plan","Switches the power plan while you play and returns your own plan after.","power"),
+            new("boostQuiet","Do not disturb","Holds Windows notifications until the game ends.","bell"),
+            new("boostPriority","High priority for the game","Gives the game process high priority.","settings-cpu"),
+            new("boostMotion","Stop MayBi motion","Pauses MayBi live wallpapers, spectrum and animations.","sparkles")
+        ]),
+        new("Lighter Windows","Lighter Windows","Visual extras Windows draws over every frame.","eye","effects",
+        [
+            new("boostTransparency","No transparency and animations","Turns off Windows transparency and window animations.","layers"),
+            new("boostPointer","Raw mouse aim","Turns off Enhance pointer precision so aim follows your hand.","mouse"),
+            new("boostOneDrive","Pause OneDrive","Closes OneDrive sync and opens it again after the game.","downloads")
+        ]),
+        new("Background work","Background work","Work that takes disk and memory from the game. Some items need MayBi to run as administrator.","settings-ram","rendering",
+        [
+            new("boostIndexing","Pause search indexing","Stops Windows Search indexing while you play.","search"),
+            new("boostUpdates","Pause Windows Update","Stops Windows Update downloads while you play.","restart"),
+            new("boostStandby","Clear standby memory","Frees cached memory once before the game.","settings-ram"),
+            new("boostApps","Close chosen apps","Closes the apps you list and opens them again after the game.","x")
+        ])
+    ];
+
+    private void AddGameBoostEditors(Dictionary<string,FrameworkElement> editors)
+    {
+        editors["boost"]=GeneralSwitch(Draft.GameBoostEnabled,value=>Draft.GameBoostEnabled=value);
+        editors["boostGameMode"]=GeneralSwitch(Draft.GameBoostWindowsGameMode,value=>Draft.GameBoostWindowsGameMode=value);
+        editors["boostRecording"]=GeneralSwitch(Draft.GameBoostNoBackgroundRecording,value=>Draft.GameBoostNoBackgroundRecording=value);
+        editors["boostPower"]=GeneralSwitch(Draft.GameBoostHighPerformancePower,value=>Draft.GameBoostHighPerformancePower=value);
+        editors["boostQuiet"]=GeneralSwitch(Draft.GameBoostDoNotDisturb,value=>Draft.GameBoostDoNotDisturb=value);
+        editors["boostPriority"]=GeneralSwitch(Draft.GameBoostHighPriority,value=>Draft.GameBoostHighPriority=value);
+        editors["boostMotion"]=GeneralSwitch(Draft.GameBoostStopMayBiMotion,value=>Draft.GameBoostStopMayBiMotion=value);
+        editors["boostTransparency"]=GeneralSwitch(Draft.GameBoostNoTransparency,value=>Draft.GameBoostNoTransparency=value);
+        editors["boostPointer"]=GeneralSwitch(Draft.GameBoostNoPointerPrecision,value=>Draft.GameBoostNoPointerPrecision=value);
+        editors["boostOneDrive"]=GeneralSwitch(Draft.GameBoostPauseOneDrive,value=>Draft.GameBoostPauseOneDrive=value);
+        editors["boostIndexing"]=GeneralSwitch(Draft.GameBoostPauseIndexing,value=>Draft.GameBoostPauseIndexing=value);
+        editors["boostUpdates"]=GeneralSwitch(Draft.GameBoostPauseUpdates,value=>Draft.GameBoostPauseUpdates=value);
+        editors["boostStandby"]=GeneralSwitch(Draft.GameBoostTrimStandby,value=>Draft.GameBoostTrimStandby=value);
+        var apps=new TextBox{Text=string.Join(", ",Draft.GameBoostApps),MinWidth=180,MaxWidth=260,MaxLength=600,VerticalContentAlignment=VerticalAlignment.Center};
+        AutomationProperties.SetName(apps,Localization.Text("Apps to close, separated by commas"));
+        apps.ToolTip=Localization.Text("Apps to close, separated by commas, for example Discord, Steam");
+        apps.LostFocus+=(_,_)=>
+        {
+            var list=GameBoostPolicy.Parse(apps.Text).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if(list.SequenceEqual(Draft.GameBoostApps,StringComparer.OrdinalIgnoreCase))return;
+            Draft.GameBoostApps=list;Draft.GameBoostCloseApps=list.Count>0;Save();
+        };
+        var appsSwitch=GeneralSwitch(Draft.GameBoostCloseApps,value=>Draft.GameBoostCloseApps=value);
+        appsSwitch.Margin=new(10,0,0,0);
+        editors["boostApps"]=new StackPanel{Orientation=Orientation.Horizontal,Children={apps,appsSwitch}};
+    }
+
+    private static bool IsGameBoostOption(string id)=>id.StartsWith("boost",StringComparison.Ordinal);
+
+    // What a game session will change, in the order it happens; the open row is marked.
+    private FrameworkElement BuildGameBoostSample(string id)
+    {
+        bool admin=App.Current is App && new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent())
+            .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+        var items=new (string Id,string Title,bool On,bool NeedsAdmin)[]
+        {
+            ("boostGameMode","Windows Game Mode",Draft.GameBoostWindowsGameMode,false),
+            ("boostRecording","No background recording",Draft.GameBoostNoBackgroundRecording,false),
+            ("boostPower","High performance power plan",Draft.GameBoostHighPerformancePower,false),
+            ("boostQuiet","Do not disturb",Draft.GameBoostDoNotDisturb,false),
+            ("boostPriority","High priority for the game",Draft.GameBoostHighPriority,false),
+            ("boostMotion","Stop MayBi motion",Draft.GameBoostStopMayBiMotion,false),
+            ("boostTransparency","No transparency and animations",Draft.GameBoostNoTransparency,false),
+            ("boostPointer","Raw mouse aim",Draft.GameBoostNoPointerPrecision,false),
+            ("boostOneDrive","Pause OneDrive",Draft.GameBoostPauseOneDrive,false),
+            ("boostIndexing","Pause search indexing",Draft.GameBoostPauseIndexing,true),
+            ("boostUpdates","Pause Windows Update",Draft.GameBoostPauseUpdates,true),
+            ("boostStandby","Clear standby memory",Draft.GameBoostTrimStandby,true),
+            ("boostApps",Draft.GameBoostApps.Count>0?Localization.Text("Close")+" "+string.Join(", ",Draft.GameBoostApps.Take(3)):"Close chosen apps",Draft.GameBoostCloseApps&&Draft.GameBoostApps.Count>0,false)
+        };
+        int on=Draft.GameBoostEnabled?items.Count(item=>item.On):0;
+        var list=new StackPanel();
+        var head=new DockPanel{Margin=new(0,0,0,10)};
+        var badge=new Border{CornerRadius=new(10),Padding=new(9,3,9,4),Background=Draft.GameBoostEnabled?SettingsTheme.LimeWash:SettingsTheme.IconSurface,
+            Child=UI.Caption(Draft.GameBoostEnabled?string.Format(Localization.Text("{0} on"),on):Localization.Text("Off"),11,Draft.GameBoostEnabled?SettingsTheme.Bone:SettingsTheme.Quiet)};
+        DockPanel.SetDock(badge,Dock.Right);
+        head.Children.Add(badge);
+        head.Children.Add(new StackPanel{Children=
+        {
+            UI.Caption("While you play",15,SettingsTheme.Bone),
+            UI.Caption(Draft.GameBoostEnabled?"Everything returns when the game closes.":"Turn on Game mode to use these.",11,SettingsTheme.Quiet)
+        }});
+        list.Children.Add(head);
+        foreach(var item in items)
+        {
+            bool selected=item.Id==id;
+            bool blocked=item.On&&item.NeedsAdmin&&!admin;
+            var mark=new Border{Width=18,Height=18,CornerRadius=new(9),Margin=new(0,0,10,0),VerticalAlignment=VerticalAlignment.Center,
+                Background=item.On&&Draft.GameBoostEnabled&&!blocked?SettingsTheme.Lime:Brushes.Transparent,
+                BorderBrush=SettingsTheme.Line,BorderThickness=new(item.On&&Draft.GameBoostEnabled&&!blocked?0:1),
+                Child=item.On&&Draft.GameBoostEnabled&&!blocked?new TextBlock{Text="✓",FontSize=11,Foreground=SettingsTheme.LimeInk,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}:null};
+            var row=new DockPanel{Margin=new(0,1,0,1)};
+            row.Children.Add(mark);
+            if(blocked)
+            {
+                var note=UI.Caption("Needs administrator",10,SettingsTheme.Quiet);
+                DockPanel.SetDock(note,Dock.Right);note.VerticalAlignment=VerticalAlignment.Center;
+                row.Children.Add(note);
+            }
+            var title=UI.Caption(item.Title,12,item.On?SettingsTheme.Bone:SettingsTheme.Quiet);
+            title.VerticalAlignment=VerticalAlignment.Center;title.TextTrimming=TextTrimming.CharacterEllipsis;
+            row.Children.Add(title);
+            list.Children.Add(new Border{CornerRadius=new(8),Padding=new(8,5,8,5),Background=selected?SettingsTheme.SelectionSurface:Brushes.Transparent,
+                Opacity=Draft.GameBoostEnabled?1:.6,Child=row});
+        }
+        return new Border{CornerRadius=new(16),Padding=new(16),Background=SettingsTheme.Card,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1),
+            MaxWidth=420,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Child=list};
+    }
+}

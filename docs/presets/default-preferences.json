@@ -812,5 +812,20 @@
   "MayDockLibraryLabelMode": "Always",
   "MayDockLibraryIconShape": "Rounded",
   "MayDockLibraryShadow": 0,
-  "MayDockLibraryAlignmentGuides": true
+  "MayDockLibraryAlignmentGuides": true,
+  "GameBoostEnabled": false,
+  "GameBoostWindowsGameMode": true,
+  "GameBoostNoBackgroundRecording": true,
+  "GameBoostHighPerformancePower": true,
+  "GameBoostDoNotDisturb": true,
+  "GameBoostHighPriority": true,
+  "GameBoostStopMayBiMotion": true,
+  "GameBoostNoTransparency": false,
+  "GameBoostNoPointerPrecision": false,
+  "GameBoostPauseOneDrive": false,
+  "GameBoostPauseIndexing": false,
+  "GameBoostPauseUpdates": false,
+  "GameBoostTrimStandby": false,
+  "GameBoostCloseApps": false,
+  "GameBoostApps": []
 }

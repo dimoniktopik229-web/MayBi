@@ -29,6 +29,7 @@ internal static class SelfTests
         ActivityToolsTests.Run(Test);QuickAccessSettingsTests.Run(Test);
         NativeBackdropRecoveryTests.Run(Test);
         PetCharactersTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
+        GameBoostTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         CaptureToolsTests.Run(Test);
         LocalMediaEditTests.Run(Test); MediaTimelineProjectTests.Run(Test); BundledFFmpegTests.Run(Test);
         CaptureExpansionTests.Run(Test);CustomWidgetTests.Run(Test);OrganizationFeatureTests.Run(Test);

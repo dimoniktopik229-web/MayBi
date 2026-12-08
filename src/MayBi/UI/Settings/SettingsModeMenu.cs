@@ -17,7 +17,7 @@ public sealed partial class SettingsWindow
     private FrameworkElement ModeBar()
     {
         var modes=Segmented("PC mode",["Normal","Gaming"],GamingMode?1:0,index=>SetGamingMode(index==1));
-        modes.Host.ToolTip=Localization.Text("Gaming: economy mode and hiding over fullscreen games. Normal: full glass and motion.");
+        modes.Host.ToolTip=Localization.Text("Gaming: economy mode, hiding over fullscreen games and the game boosts in Performance. Normal: full glass and motion.");
         paintModeBar=()=>modes.Select(GamingMode?1:0);
         var preset=UI.CaptionButton("Preset",()=>{});
         preset.Content=new StackPanel{Orientation=Orientation.Horizontal,Children=
@@ -39,7 +39,7 @@ public sealed partial class SettingsWindow
     private void SetGamingMode(bool gaming)
     {
         if(gaming==GamingMode)return;
-        Draft.EcoMode=gaming;
+        Draft.EcoMode=gaming;Draft.GameBoostEnabled=gaming;
         if(gaming)Draft.HideFullscreen=true;
         Save();Navigate(current);
     }

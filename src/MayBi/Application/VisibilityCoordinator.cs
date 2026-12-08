@@ -120,7 +120,7 @@ internal sealed class VisibilityCoordinator:IDisposable
     {
         if(!disposed)
         {
-            app.SetGameForegroundPaused(app.Settings.VideoModeEnabled||snapshot.PauseBackgroundWork);
+            app.SetGameForegroundPaused(app.Settings.VideoModeEnabled||snapshot.PauseBackgroundWork||app.GameBoost?.HoldsMayBiStill==true);
             Changed?.Invoke(snapshot);
             fullscreen.Apply(snapshot);
         }

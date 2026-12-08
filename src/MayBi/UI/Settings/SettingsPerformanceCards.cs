@@ -16,7 +16,8 @@ public sealed partial class SettingsWindow
         new("Interface effects","Interface visual effects","Island glass, blur and motion.","effects","effects",
             [new("eco","Economy mode","Simplifies MayBi glass, blur and complex motion.","eco")]),
         new("Advanced rendering","Interface rendering","Automatic or WPF compatibility rendering on the CPU.","chip","rendering",
-            [new("render","Interface rendering","The WPF rendering mode changes after restarting MayBi.","render")])
+            [new("render","Interface rendering","The WPF rendering mode changes after restarting MayBi.","render")]),
+        ..GameBoostGroups
     ];
 
     private void PerformanceCards()
@@ -28,7 +29,8 @@ public sealed partial class SettingsWindow
                 new[]{("Automatic","Automatic"),("SoftwareOnly","Compatibility (CPU)")},
                 Draft.InterfaceRenderMode,value=>Draft.InterfaceRenderMode=value)
         };
-        BuildIllustratedSettings(PerformanceGroups,editors,id=>
+        AddGameBoostEditors(editors);
+        BuildIllustratedSettings(PerformanceGroups,editors,id=>IsGameBoostOption(id)?BuildGameBoostSample(id):
             GeneralSettingsPreview.TryCreate("Performance",id=="eco"?"Interface effects":"Advanced rendering",editors[id],Draft)
             ??(id=="eco"?BuildEconomySample():BuildRenderingSample()));
     }
