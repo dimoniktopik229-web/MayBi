@@ -437,6 +437,7 @@
   "QuietStart": 22,
   "QuietEnd": 7,
   "AutoDownloadUpdates": false,
+  "AutoInstallMayBiUpdates": true,
   "Monitor": "",
   "WeatherCity": "",
   "WeatherLatitude": null,
