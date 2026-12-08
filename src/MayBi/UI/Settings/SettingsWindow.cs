@@ -365,7 +365,7 @@ public sealed partial class SettingsWindow : StableWindow
         {
             FilterSettingsCategory(name);
             if(PreferenceReset.Categories.TryGetValue(current,out var resetKeys) && resetKeys.Length>0)
-                page.Children.Add(UI.CaptionButton("Reset this category",()=>ResetPreferences(current)));
+                page.Children.Add(CompactReset(()=>ResetPreferences(current),"category-reset"));
             ApplyEssentialsFilter();
             OrganizeSettings();
         }

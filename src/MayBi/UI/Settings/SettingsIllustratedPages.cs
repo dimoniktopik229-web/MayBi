@@ -167,13 +167,7 @@ public sealed partial class SettingsWindow
 
         if(!general)
         {
-            var option=new GeneralOption("resetPage","Reset this category","Stages the standard values for this page.","reset");
-            var button=GeneralAction(option.Title,"Reset preferences",()=>ResetPreferences(category));
-            var row=CreateGeneralRow(option,button,()=>Show(open==option.Id?null:option.Id,true),false);
-            rows.Add(option.Id,row);
-            row.Frame.Margin=new(0,1,0,12);
-            page.Children.Add(row.Frame);
-            if(illustratedPreviewId==option.Id)Show(option.Id);
+            page.Children.Add(CompactReset(()=>ResetPreferences(category),IllustratedControlId("resetPage")));
         }
 
         Arrange();
