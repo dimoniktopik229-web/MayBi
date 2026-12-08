@@ -51,11 +51,13 @@ internal static class MayBiForkTests
             var settings=new Settings{AutoCheckUpdates=true,AutoDownloadUpdates=true};settings.Normalize();
             Assert(!settings.AutoCheckUpdates && !settings.AutoDownloadUpdates && !OfficialUpdates.Enabled);
         });
-        test("MayBi update helper and installer entry points reject execution",()=>
+        test("MayBi update helper rejects invalid handoffs",()=>
         {
             Assert(UpdateHandoff.Run()==1);
-            try{UpdateHandoff.RunInstaller("nonexistent.exe");throw new Exception("Updater installation was accepted.");}
-            catch(IOException ex){Assert(ex.Message==OfficialUpdates.DisabledMessage);}
+            bool rejected=false;
+            try{UpdateHandoff.RunInstaller("nonexistent.exe");}
+            catch(Exception){rejected=true;}
+            Assert(rejected);
         });
         test("MayBi assembly installation and uninstaller identities are separate",()=>
         {

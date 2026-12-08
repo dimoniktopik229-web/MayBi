@@ -132,7 +132,7 @@ public sealed partial class SettingsWindow
                 GeneralRecoveryHelp),
             "version" => ("version", "Installed build", GeneralMiniPane("version", $"MayBi {OfficialUpdates.InstalledVersion}",
                 GeneralFileLine("behavior", $"Windows · {RuntimePlatform.Rid}", "Running application architecture")), ""),
-            "updates" or "releasePage" or "releaseDownload" or "releaseInstallerFolder" => ("replaceBuild", "Update MayBi manually", GeneralTiles(2,
+            "updates" or "releasePage" or "autoInstall" or "releaseInstall" or "releaseDownload" or "releaseInstallerFolder" => ("replaceBuild", "Update MayBi manually", GeneralTiles(2,
                 GeneralTile("logoff", "Quit MayBi", "End the current session"),
                 GeneralTile("replaceBuild", "Replace the build", "Run the new MayBi build")),
                 "Configured builds check the dedicated MayBi release repository daily. Open releases to download a build and install it manually."),
