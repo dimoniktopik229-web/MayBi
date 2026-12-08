@@ -1095,6 +1095,17 @@ public sealed partial class SettingsWindow
         performance.Children.Add(Check("Pause when Windows is locked",preferences.WallpaperPauseLocked,v=>preferences.WallpaperPauseLocked=v));
         performance.Children.Add(Check("Pause only the covered display",preferences.WallpaperPausePerMonitor,v=>preferences.WallpaperPausePerMonitor=v));
         performance.Children.Add(UI.Caption("MayBi resumes playback when the pause reason clears. A manual pause lasts until you resume.",11,UI.Muted));
+        performance.Children.Add(WallpaperSectionHeading("Wallpaper cache"));
+        var cacheState=UI.Caption("",11,UI.Muted);Accessibility.Live(cacheState);
+        string cacheFolder=Path.Combine(app.Store.DirectoryPath,"wallpaper-image-cache");
+        void ShowCache()=>cacheState.Text=Localization.Format("Brightened and blurred copies of your images: {0}",WallpaperCacheSize(cacheFolder));
+        ShowCache();
+        performance.Children.Add(cacheState);
+        performance.Children.Add(UI.CaptionButton("Clear wallpaper cache",()=>
+        {
+            int removed=ClearWallpaperCache(cacheFolder,app.Store.Log);ShowCache();
+            Accessibility.Announce(cacheState,Localization.Format("Removed {0} files. MayBi makes them again when needed.",removed));
+        }));
         var managerPreferences=new StackPanel();managerPreferences.Children.Add(LiveLockSettings(preferences));
         managerPreferences.Children.Add(Check("Remember the tab while Settings is open",preferences.WallpaperRememberManagerTab,v=>preferences.WallpaperRememberManagerTab=v));
         managerPreferences.Children.Add(Check("Show wallpaper types on cards",preferences.WallpaperShowTypeBadges,v=>
@@ -1364,6 +1375,27 @@ public sealed partial class SettingsWindow
             :Localization.Text("No favourites yet, so the whole library takes part. Mark wallpapers with the heart on a card."),11,UI.Muted));
         body.Children.Add(options);
         return body;
+    }
+    private static string WallpaperCacheSize(string folder)
+    {
+        long bytes=0;
+        try{if(Directory.Exists(folder))bytes=new DirectoryInfo(folder).EnumerateFiles("*",SearchOption.AllDirectories).Sum(f=>f.Length);}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){}
+        return bytes<1024*1024?Localization.Format("{0} KB",(bytes/1024d).ToString("0",CultureInfo.CurrentCulture))
+            :Localization.Format("{0} MB",(bytes/1048576d).ToString("0.#",CultureInfo.CurrentCulture));
+    }
+    // Keeps copies touched in the last minute: one of them may be the picture Windows is showing right now.
+    internal static int ClearWallpaperCache(string folder,Action<Exception> log)
+    {
+        int removed=0;
+        if(!Directory.Exists(folder))return 0;
+        foreach(var file in new DirectoryInfo(folder).EnumerateFiles("*",SearchOption.AllDirectories).ToArray())
+        {
+            if(DateTime.UtcNow-file.LastWriteTimeUtc<TimeSpan.FromMinutes(1))continue;
+            try{file.Delete();removed++;}
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){log(ex);}
+        }
+        return removed;
     }
     private static StackPanel WallpaperPillHeader(string glyph,TextBlock label)
     {

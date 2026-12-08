@@ -34,6 +34,21 @@ internal static class WallpaperTests
             Assert(placement=="Fill"&&speed==1.5,"A video took a placement videos cannot use.");
             Assert(WallpaperRotationPolicy.Look(E("i","Image"),new WallpaperAssignment{Placement="Tile",Speed=1.5})==("Tile",1),"An image kept a video speed.");
         });
+        test("Clearing the wallpaper cache keeps copies written in the last minute",()=>
+        {
+            string folder=Path.Combine(Path.GetTempPath(),"maybi-cache-test-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                string old=Path.Combine(folder,"old.png"),fresh=Path.Combine(folder,"fresh.png");
+                File.WriteAllBytes(old,new byte[10]);File.WriteAllBytes(fresh,new byte[10]);
+                File.SetLastWriteTimeUtc(old,DateTime.UtcNow.AddHours(-2));
+                int removed=SettingsWindow.ClearWallpaperCache(folder,_=>{});
+                Assert(removed==1&&!File.Exists(old)&&File.Exists(fresh),"The cache cleanup removed the wrong files.");
+                Assert(SettingsWindow.ClearWallpaperCache(Path.Combine(folder,"missing"),_=>{})==0,"A missing cache folder was not treated as empty.");
+            }
+            finally{Directory.Delete(folder,true);}
+        });
         test("Older wallpaper libraries load unchanged and keep favourites and dates once set",()=>
         {
             var old=System.Text.Json.JsonSerializer.Deserialize<Settings>("{\"WallpaperLibrary\":[{\"Id\":\"a\",\"Name\":\"Old\",\"Path\":\"C:\\\\w.png\",\"Kind\":\"Image\"}]}")!;
