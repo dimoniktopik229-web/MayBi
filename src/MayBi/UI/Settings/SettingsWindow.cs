@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -69,7 +69,7 @@ public sealed partial class SettingsWindow : StableWindow
         var bodyLayout=new Grid();bodyLayout.ColumnDefinitions.Add(new(){Width=new GridLength(226)});bodyLayout.ColumnDefinitions.Add(new());Grid.SetRow(bodyLayout,2);root.Children.Add(bodyLayout);
         bodyLayout.Children.Add(SidebarNavigation(navigation));
         var main=new Grid{Resources=SettingsTheme.ChromeResources()};Grid.SetColumn(main,1);bodyLayout.Children.Add(main);main.RowDefinitions.Add(new());main.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        var workspace=new Grid();Grid.SetRow(workspace,0);main.Children.Add(workspace);
+        var workspace=new Grid();Grid.SetRow(workspace,0);main.Children.Add(workspace);InitializePresetsGallery(main,workspace);
         workspace.RowDefinitions.Add(new(){Height=GridLength.Auto});workspace.RowDefinitions.Add(new(){Height=new GridLength(0)});workspace.RowDefinitions.Add(new());
         workspace.ColumnDefinitions.Add(new());
         workspace.ColumnDefinitions.Add(new(){Width=new GridLength(0)});
@@ -306,7 +306,7 @@ public sealed partial class SettingsWindow : StableWindow
     }
     private void Navigate(string name)
     {
-        CloseSettingsNavigationOverlay();
+        CloseSettingsNavigationOverlay();ClosePresets();
         Accessibility.Announce(status,Localization.Text(draftPending?"Unapplied changes":name=="AI"?"Connection fields use Save provider. Voice and wake word changes use their Save buttons.":"No unapplied changes"));previewHelp.Text=Localization.Text("The preview uses your draft settings.");
         bool same=name==current && page.Children.Count>0;previewDefaultPending|=!same;revealAllSettings=revealAllNext || DetailedCategories.Contains(name) || same && revealAllSettings;revealAllNext=false;double offset=settingsScroll.VerticalOffset;int revision=++navigationRevision;
         // Only a same-category rebuild restores the old controls. On a category

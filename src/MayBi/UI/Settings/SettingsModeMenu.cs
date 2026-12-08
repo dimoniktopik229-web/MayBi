@@ -67,16 +67,6 @@ public sealed partial class SettingsWindow
         return item;
     }
 
-    private void OpenPresets()
-    {
-        Navigate("Appearance");
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,()=>
-        {
-            ExpandSettingSection("Appearance packs");
-            SettingTree(page).OfType<Border>().FirstOrDefault(section=>Equals(section.Tag,"Appearance packs"))?.BringIntoView();
-        });
-    }
-
     private void RefreshModeMenu()=>paintModeBar?.Invoke();
 
     // A small pill of mutually exclusive choices; the chosen one is filled.
