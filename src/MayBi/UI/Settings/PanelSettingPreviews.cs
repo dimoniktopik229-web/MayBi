@@ -388,6 +388,13 @@ public sealed partial class SettingsWindow
                         if(thumbnail!=null)thumbnail.MouseLeftButtonDown+=(_,_)=>Activate();
                         if(orderRow)
                             foreach(var grip in SettingTree(anchor).OfType<Button>())grip.GotKeyboardFocus+=(_,_)=>Activate();
+                        // A click anywhere on a widget or tile row (not its switch) shows that widget's own example.
+                        if(orderRow)anchor.PreviewMouseLeftButtonUp+=(_,e)=>
+                        {
+                            for(var hit=e.OriginalSource as DependencyObject;hit!=null&&!ReferenceEquals(hit,anchor);hit=VisualTreeHelper.GetParent(hit))
+                                if(hit is ToggleButton)return;
+                            Activate();
+                        };
                         source.Unloaded+=(_,_)=>Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,()=>
                         {
                             if(!ReferenceEquals(inspectedSetting,source)||SettingTree(page).Contains(source))return;
