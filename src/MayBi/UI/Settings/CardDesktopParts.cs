@@ -229,6 +229,28 @@ internal static partial class PanelSettingPreviewScene
         PlaceFinderVisual(canvas,card,at,1);
     }
 
+    // Performance: a media card under the island in the material economy mode leaves, glass or solid.
+    internal static void DrawEconomyOn(Canvas canvas,Settings s,Rect island)
+    {
+        bool simple=s.EcoMode;
+        var title=UI.Text(Localization.Text("Quiet road"),13,System.Windows.Media.Brushes.White);title.FontWeight=FontWeights.SemiBold;
+        var artist=UI.Text(Localization.Text("North wind"),11,UI.Brush("#B8FFFFFF"));
+        var cover=new Border{Width=40,Height=40,CornerRadius=new(8),Margin=new(0,0,11,0),Background=CoverArt()};
+        var progress=new Border{Height=3,CornerRadius=new(2),Margin=new(0,10,0,0),Background=UI.Brush("#33FFFFFF"),
+            Child=new Border{Width=110,CornerRadius=new(2),Background=System.Windows.Media.Brushes.White,HorizontalAlignment=HorizontalAlignment.Left}};
+        var note=UI.Text(Localization.Text(simple?"Simpler material and motion":"Glass, blur and animated transitions"),10,UI.Brush("#B8FFFFFF"));note.Margin=new(0,9,0,0);
+        var body=new StackPanel{Width=260,Margin=new(14,12,14,12),Children={new DockPanel{Children={cover,new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={title,artist}}}},progress,note}};
+        var card=CardGlass(body,Math.Clamp(s.Radius,10,22));
+        if(simple)card.Background=UI.Brush("#FF23292A");
+        else card.Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x88,0x2A,0x3F,0x49));
+        var size=Measure(card,new Size(canvas.Width,canvas.Height));
+        PlaceCard(canvas,card,new((canvas.Width-size.Width)/2,BelowIsland(island)),"Performance");
+    }
+
+    // A small artwork stand-in: the card already shows the wallpaper, so clips use a soft gradient.
+    private static System.Windows.Media.Brush CoverArt()=>new System.Windows.Media.LinearGradientBrush(
+        System.Windows.Media.Color.FromRgb(0x6F,0x9C,0xA8),System.Windows.Media.Color.FromRgb(0x2B,0x3B,0x4A),45);
+
     private static double BelowIsland(Rect island)=>(island.IsEmpty?30:island.Bottom)+12;
 
     // Smart warnings: the alerts as they arrive under the island; a reason that is off stays dim.
@@ -261,7 +283,7 @@ internal static partial class PanelSettingPreviewScene
         tiles.Children.Add(Tile(new TextBlock{Text="MayBi",Foreground=System.Windows.Media.Brushes.White,FontSize=14,Margin=new(9,8,0,0)},"Text"));
         tiles.Children.Add(Tile(new Border{Background=UI.Brush("#62858B"),Child=new TextBlock{Text="#62858B",FontSize=11,Foreground=System.Windows.Media.Brushes.White,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}},"Color"));
-        tiles.Children.Add(Tile(new Border{Background=new System.Windows.Media.ImageBrush(PreviewArtwork.Coast){Stretch=System.Windows.Media.Stretch.UniformToFill}},"Image"));
+        tiles.Children.Add(Tile(new Border{Background=CoverArt()},"Image"));
         var head=new DockPanel{Margin=new(0,0,0,9)};
         var badge=new Border{CornerRadius=new(8),Padding=new(7,1,7,2),Background=UI.Brush(on?"#2E7CE38A":"#22FFFFFF"),
             Child=UI.Text(Localization.Text(on?"On":"Off"),10,UI.Brush(on?"#9FF0B8":"#B8FFFFFF"))};
