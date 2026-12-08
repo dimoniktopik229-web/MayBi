@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -215,17 +215,19 @@ public sealed partial class SettingsWindow
         bool panelSized=studioPanelBounds!=null;
         corner.DragDelta+=(_,e)=>
         {
-            panelSized=true;
+            panelSized=true;panel.MaxHeight=double.PositiveInfinity;
             panel.Width=Math.Clamp(panel.ActualWidth+e.HorizontalChange,280,Math.Max(280,overlay.ActualWidth-Canvas.GetLeft(panel)-8));
             panel.Height=Math.Clamp(panel.ActualHeight+e.VerticalChange,260,Math.Max(260,overlay.ActualHeight-Canvas.GetTop(panel)-8));
             Split();RememberPanel();
         };
         root.SizeChanged+=(_,_)=>
         {
-            if(!panelSized||panel.Height>root.ActualHeight-32)panel.Height=Math.Max(260,root.ActualHeight-32);
+            // Until it is resized by hand, the panel is only as tall as its controls, up to the screen.
+            if(!panelSized){panel.Height=double.NaN;panel.MaxHeight=Math.Max(260,root.ActualHeight-32);}
+            else if(panel.Height>root.ActualHeight-32)panel.Height=Math.Max(260,root.ActualHeight-32);
             // A remembered spot from a larger screen is pulled back inside this one.
             Canvas.SetLeft(panel,Math.Clamp(Canvas.GetLeft(panel),0,Math.Max(0,root.ActualWidth-panel.Width)));
-            Canvas.SetTop(panel,Math.Clamp(Canvas.GetTop(panel),0,Math.Max(0,root.ActualHeight-panel.Height)));
+            Canvas.SetTop(panel,Math.Clamp(Canvas.GetTop(panel),0,Math.Max(0,root.ActualHeight-(double.IsNaN(panel.Height)?panel.ActualHeight:panel.Height))));
             Split();
         };
         // Esc closes; Ctrl+Z / Ctrl+Y undo and redo; arrows move the selected element; C compares, D darkens.
