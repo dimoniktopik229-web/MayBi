@@ -137,6 +137,78 @@ internal static partial class PanelSettingPreviewScene
         PlaceFinderVisual(canvas,card,new((canvas.Width-size.Width)/2,top),1);
     }
 
+    // Notifications: where an alert really lands — a banner under the island, a Windows toast in the corner, or both.
+    internal static void DrawNotificationsOn(Canvas canvas,Settings s,Rect island)
+    {
+        var white=System.Windows.Media.Brushes.White;var quiet=UI.Brush("#B8FFFFFF");
+        var glass=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0xD0,0x12,0x14,0x18));
+        bool notch=s.NotificationDelivery is "Notch" or "Both",windows=s.NotificationDelivery is "Windows" or "Both";
+        bool hushed=NotificationPolicy.Quiet(s,DateTimeOffset.Now);
+        FrameworkElement Alert(string icon,string title,string text,double width,double radius)
+        {
+            var glyph=Icons.Create(icon,18,UI.Brush("#9FD3FF"));((FrameworkElement)glyph).Margin=new(0,0,10,0);((FrameworkElement)glyph).VerticalAlignment=VerticalAlignment.Top;
+            var heading=UI.Text(Localization.Text(title),12,white);heading.FontWeight=FontWeights.SemiBold;
+            var line=UI.Text(Localization.Text(text),11,quiet);line.TextTrimming=TextTrimming.CharacterEllipsis;line.TextWrapping=TextWrapping.NoWrap;
+            return new Border{Width=width,Background=glass,BorderBrush=UI.Brush("#33FFFFFF"),BorderThickness=new(1),CornerRadius=new(radius),Padding=new(12,10,12,11),
+                Opacity=hushed?.45:1,Child=new DockPanel{Children={glyph,new StackPanel{Children={heading,line}}}}};
+        }
+        if(notch)
+        {
+            var banner=Alert("timer","Timer","The timer has finished.",Math.Max(260,island.Width+60),Math.Clamp(s.Radius,10,22));
+            var size=Measure(banner,new Size(canvas.Width,canvas.Height));
+            AutomationProperties.SetAutomationId(banner,CardPartPrefix+"Notifications");
+            PlaceFinderVisual(canvas,banner,new((canvas.Width-size.Width)/2,(island.IsEmpty?30:island.Bottom)+10),1);
+        }
+        if(windows)
+        {
+            var toast=Alert("bell","MayBi","Download arrivals",300,8);
+            var size=Measure(toast,new Size(canvas.Width,canvas.Height));
+            AutomationProperties.SetAutomationId(toast,CardPartPrefix+"Notifications");
+            PlaceFinderVisual(canvas,toast,new(canvas.Width-size.Width-18,canvas.Height-size.Height-70),1);
+        }
+        if(hushed||s.NotificationDelivery=="Off")
+        {
+            var chip=new Border{Background=glass,CornerRadius=new(12),Padding=new(10,5,12,6),BorderBrush=UI.Brush("#33FFFFFF"),BorderThickness=new(1),
+                Child=UI.Text(Localization.Text(hushed?"Quiet hours":"Notifications are off"),11,white)};
+            var size=Measure(chip,new Size(canvas.Width,canvas.Height));
+            PlaceFinderVisual(canvas,chip,new(canvas.Width-size.Width-18,(island.IsEmpty?30:island.Top)+4),1);
+        }
+    }
+
+    // Windows integration: the original taskbar while it is kept, and whose volume indicator the keys raise.
+    internal static void DrawWindowsOn(Canvas canvas,Settings s,Rect island)
+    {
+        var white=System.Windows.Media.Brushes.White;var quiet=UI.Brush("#B8FFFFFF");
+        var glass=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0xD0,0x12,0x14,0x18));
+        if(!s.WindowsTaskbarHideEnabled)
+        {
+            var icons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+            var logo=new System.Windows.Controls.Primitives.UniformGrid{Rows=2,Columns=2,Width=14,Height=14,Margin=new(0,0,12,0)};
+            for(int i=0;i<4;i++)logo.Children.Add(new Border{Background=UI.Brush("#4CC2FF"),Margin=new(.7)});
+            icons.Children.Add(logo);
+            foreach(string name in new[]{"search","folder","settings","screen"})
+            {
+                var glyph=Icons.Create(name,15,quiet);((FrameworkElement)glyph).Margin=new(0,0,12,0);icons.Children.Add(glyph);
+            }
+            var bar=new Border{Width=canvas.Width,Height=34,Background=UI.Brush("#E01C1C1E"),BorderBrush=UI.Brush("#22FFFFFF"),BorderThickness=new(0,1,0,0),
+                Child=new Grid{Children={icons,new TextBlock{Text="12:30",FontSize=10,Foreground=white,HorizontalAlignment=HorizontalAlignment.Right,
+                    VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,14,0)}}}};
+            AutomationProperties.SetAutomationId(bar,CardPartPrefix+"WindowsIntegration");
+            PlaceFinderVisual(canvas,bar,new(0,canvas.Height-34),1);
+        }
+        // The indicator the standard volume keys raise: MayBi's capsule under the island, or Windows' own flyout.
+        var level=new Border{Width=120,Height=4,CornerRadius=new(2),Background=UI.Brush("#33FFFFFF"),VerticalAlignment=VerticalAlignment.Center,
+            Child=new Border{Width=67,CornerRadius=new(2),Background=white,HorizontalAlignment=HorizontalAlignment.Left}};
+        var volumeIcon=Icons.Create("volume",15,white);((FrameworkElement)volumeIcon).Margin=new(0,0,10,0);
+        var volume=new Border{Background=glass,BorderBrush=UI.Brush("#33FFFFFF"),BorderThickness=new(1),CornerRadius=new(s.ReplaceSystemVolumeKeys?16:8),
+            Padding=new(14,8,14,8),Child=new StackPanel{Orientation=Orientation.Horizontal,Children={volumeIcon,level,UI.Text("  56",11,quiet)}}};
+        var size=Measure(volume,new Size(canvas.Width,canvas.Height));
+        AutomationProperties.SetAutomationId(volume,CardPartPrefix+"WindowsIntegration");
+        var at=s.ReplaceSystemVolumeKeys?new Point((canvas.Width-size.Width)/2,(island.IsEmpty?30:island.Bottom)+10)
+            :new Point(canvas.Width-size.Width-18,canvas.Height-size.Height-(s.WindowsTaskbarHideEnabled?20:48));
+        PlaceFinderVisual(canvas,volume,at,1);
+    }
+
     internal static void DrawFinderOn(Canvas canvas,Settings s,Rect island)
     {
         var palette=MayFinderAppearance.For(s);
