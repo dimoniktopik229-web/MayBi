@@ -362,6 +362,7 @@ public sealed partial class SettingsWindow : StableWindow
             case "Wallpapers":WallpapersSettings();break;
             case "Effects":EffectsSettings();break;
             case "Cursors":CursorsSettings();break;
+            case "Sandbox":SandboxSettings();break;
             case "StartMenu":StartMenuSettings();break;
             case StartPetCategory:StartPetSettings();break;
             case StartMenuAppearanceCategory:StartMenuAppearanceSettings();break;

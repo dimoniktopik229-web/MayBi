@@ -7,6 +7,21 @@ internal static class SettingsOrganizationTests
     internal static void Run(Action<string,Action> test)
     {
         void Assert(bool condition){if(!condition)throw new Exception("Settings organization invariant failed");}
+        test("Sandbox designs clean up odd values and export a picture of the asked size",()=>
+        {
+            var odd=SandboxDesign.Normalize(new SandboxDesign{Background="Video",Colors=["#zzz"],Angle=900,Vignette=-5,Effect="Lava",Shapes=[new SandboxShape{Kind="Star"}]});
+            Assert(odd.Background=="Gradient"&&odd.Colors.Count==3&&odd.Angle==360&&odd.Vignette==0&&odd.Effect=="None"&&odd.Shapes.Count==0);
+            var design=SandboxDesign.Normalize(new());var wave=design.NewShape("Wave");Assert(wave.Y>=.68&&wave.X==.5);
+            design.Shapes.Add(design.NewShape("Blob"));design.Shapes.Add(wave);
+            string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"maybi-sandbox-test-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                string path=design.Export(folder,160,90,null);
+                var frame=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(path),System.Windows.Media.Imaging.BitmapCreateOptions.None,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                Assert(frame.PixelWidth==160&&frame.PixelHeight==90);
+            }
+            finally{try{System.IO.Directory.Delete(folder,true);}catch{}}
+        });
         test("MayBi cursors apply as a scheme and the previous scheme comes back exactly",()=>
         {
             string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"maybi-cursor-test-"+Guid.NewGuid().ToString("N"));
@@ -55,7 +70,7 @@ internal static class SettingsOrganizationTests
         test("Settings organization preserves every category and routes island options separately from Start",()=>
         {
             var ids=SettingsWindow.AuditCategories.Select(c=>c.Id).ToArray();
-            string[] expected={"Home","Application","WindowsIntegration","SettingsWindowAppearance","Notifications","Performance","Appearance","IslandPet","Ambience","Motion","Layout","Visibility","Controls","Content","Audio","Clipboard","Weather","System","StartMenu","StartMenuAppearance","StartPet","Launch","MayDock","MayStage","MayFinder","Wallpapers","Effects","Cursors","AI","ActivityCapsules","CaptureTools","DesktopTools","SmartWarnings","ModeFeatures","WidgetBuilder","OrganizationTools"};
+            string[] expected={"Home","Application","WindowsIntegration","SettingsWindowAppearance","Notifications","Performance","Appearance","IslandPet","Ambience","Motion","Layout","Visibility","Controls","Content","Audio","Clipboard","Weather","System","StartMenu","StartMenuAppearance","StartPet","Launch","MayDock","MayStage","MayFinder","Wallpapers","Effects","Cursors","Sandbox","AI","ActivityCapsules","CaptureTools","DesktopTools","SmartWarnings","ModeFeatures","WidgetBuilder","OrganizationTools"};
             Assert(ids.Length==ids.Distinct().Count() && ids.ToHashSet().SetEquals(expected));
             Assert(Array.IndexOf(ids,"WindowsIntegration")==Array.IndexOf(ids,"Application")+1);
             Assert(SettingsWindow.AuditCategories.Single(c=>c.Id=="WindowsIntegration").Group=="App");
