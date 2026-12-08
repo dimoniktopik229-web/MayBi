@@ -53,9 +53,17 @@ internal sealed class NetworkCounterAccess:IDisposable
         {
             bool supported=NetworkCounterSetup.Supported;var service=supported?NetworkCounterService.Inspect():new NetworkCounterServiceState(false,false);
             bool installed=service.Installed||supported&&NetworkCounterScheduler.Inspect();
-            lock(gate)automatic=new(installed,service.Running,supported&&!service.Installed,false,service.Installed?(service.Running?"MayBi service is running.":"MayBi service is installed but stopped."):installed?"Task fallback is configured. Install the MayBi service for Windows startup.":supported?"MayBi service is not installed.":"Automatic traffic counting is unavailable in this build."){ServiceInstalled=service.Installed,ServiceRunning=service.Running};
+            bool otherCopy=service.Installed&&supported&&NetworkCounterProtection.TryRead(out var configuration)&&LaunchesOtherCopy(configuration!.ClientPath,Environment.ProcessPath);
+            lock(gate)automatic=new(installed,service.Running,supported&&!service.Installed,false,otherCopy?OtherCopyStatus:service.Installed?(service.Running?"MayBi service is running.":"MayBi service is installed but stopped."):installed?"Task fallback is configured. Install the MayBi service for Windows startup.":supported?"MayBi service is not installed.":"Automatic traffic counting is unavailable in this build."){ServiceInstalled=service.Installed,ServiceRunning=service.Running,ServiceLaunchesOtherCopy=otherCopy};
         }
         finally{lock(gate){lastServiceInspect=Environment.TickCount64;serviceInspecting=false;}}
+    }
+    internal const string OtherCopyStatus="MayBi service starts another MayBi copy at Windows logon. Update the service to start this copy.";
+    internal static bool LaunchesOtherCopy(string configured,string? current)
+    {
+        if(string.IsNullOrEmpty(current))return false;
+        try{return !string.Equals(System.IO.Path.GetFullPath(configured),System.IO.Path.GetFullPath(current),StringComparison.OrdinalIgnoreCase);}
+        catch(Exception error)when(error is ArgumentException or NotSupportedException or System.IO.PathTooLongException){return false;}
     }
     internal Task<NetworkCounterSetupResult> RequestSetup()=>RequestAutomaticSetup(false);
     internal Task<NetworkCounterSetupResult> RequestRemove()=>RequestAutomaticSetup(true);
