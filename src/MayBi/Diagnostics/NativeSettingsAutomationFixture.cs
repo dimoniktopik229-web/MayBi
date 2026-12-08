@@ -71,6 +71,16 @@ internal static class NativeSettingsAutomationFixture
             app.Settings.EcoMode=false;
             app.Settings.InterfaceRenderMode="Automatic";
         }
+        // Captures of the presets page: two sample presets in the isolated store, one per look.
+        if(arguments.Contains("--settings-uia-sample-presets"))
+        {
+            var presets=new SettingsPresetLibrary();
+            var night=SettingsPresetPolicy.Read(SettingsPresetPolicy.Capture(app.Settings))!;night.EcoMode=true;night.GameBoostEnabled=true;night.Width+=60;
+            SettingsPresetPolicy.Save(presets,"Игры вечером",night,DateTime.UtcNow.AddDays(-1));
+            var work=SettingsPresetPolicy.Read(SettingsPresetPolicy.Capture(app.Settings))!;work.StartBackgroundDim=70;
+            SettingsPresetPolicy.Save(presets,"Работа",work,DateTime.UtcNow.AddDays(-3));
+            app.Store.Save(SettingsPresetPolicy.Document,presets);
+        }
         if(desktopCategory=="MayDock"&&arguments.Contains("--settings-uia-library-samples"))
             SeedLibrary(app.Settings,directory);
         // Captures for the owner: their pet and their real desktop picture.

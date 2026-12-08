@@ -41,6 +41,37 @@ internal static class SettingsPresetPolicy
         return true;
     }
 
+    internal static Settings? Read(string snapshot)
+    {
+        try{var s=JsonSerializer.Deserialize<Settings>(snapshot);s?.Normalize();return s;}catch(JsonException){return null;}
+    }
+
+    // The areas of MayBi a preset would change compared with the current settings, in a fixed order.
+    internal static readonly (string Area,string[] Prefixes)[] Areas=
+    [
+        ("Look & colors",["Theme","Accent","MayFinderStyle","Glass","Island","Surface","Corner","Font","Text","ContextMenu","Settings"]),
+        ("Island",["Width","Height","Dock","Tuck","Hide","Always","Panel","Hover","Widgets","QuickAccess","Status"]),
+        ("Music & sound",["Media","Waveform","Lyrics","Volume","Audio","Closed"]),
+        ("MayDock",["MayDock"]),("MayStage",["MayStage","Stage"]),
+        ("MayBi Start",["Start"]),("Notifications",["Notification","Quiet"]),
+        ("Game mode",["GameBoost","Gaming"]),("Performance",["Eco","Interface"]),
+    ];
+
+    internal static List<string> Changes(Settings preset,Settings current)
+    {
+        var areas=new List<string>();bool other=false;
+        foreach(var property in typeof(Settings).GetProperties())
+        {
+            if(!property.CanRead||!property.CanWrite||property.GetIndexParameters().Length>0||Kept.Contains(property.Name))continue;
+            if(JsonSerializer.Serialize(property.GetValue(preset))==JsonSerializer.Serialize(property.GetValue(current)))continue;
+            var area=Areas.FirstOrDefault(a=>a.Prefixes.Any(prefix=>property.Name.StartsWith(prefix,StringComparison.Ordinal))).Area;
+            if(area==null)other=true;else if(!areas.Contains(area))areas.Add(area);
+        }
+        areas.Sort((x,y)=>Array.FindIndex(Areas,a=>a.Area==x).CompareTo(Array.FindIndex(Areas,a=>a.Area==y)));
+        if(other)areas.Add("Other");
+        return areas;
+    }
+
     internal static SettingsPresetLibrary Normalize(SettingsPresetLibrary? library)
     {
         library??=new();
