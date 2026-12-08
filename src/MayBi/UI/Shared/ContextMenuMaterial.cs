@@ -133,7 +133,7 @@ internal static class ContextMenuMaterial
                     MayFinderPopupMotion.Open(content,new Point(0,.2));
                 }
             }
-            Paint();menu.SizeChanged-=Sized;menu.SizeChanged+=Sized;
+            Paint();MenuItemIcons.Fill((ItemsControl)menu,menu.Resources["ControlText"] as Brush??menu.Foreground);menu.SizeChanged-=Sized;menu.SizeChanged+=Sized;
             if(owner==null&&Application.Current is App app){owner=app;owner.SettingsChanged+=SettingsChanged;}
             Schedule();
         }
