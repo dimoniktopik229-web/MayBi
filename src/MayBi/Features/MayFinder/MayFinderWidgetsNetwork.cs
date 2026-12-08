@@ -56,7 +56,7 @@ internal sealed partial class MayFinderWidgets
             view.AutomaticAction.Click+=async(_,_)=>
             {
                 var state=counterAccess.AutomaticState;if(diagnostics||disposed||saved.AutomaticBusy||state.Starting||counterAccess.Starting||(!state.Installed&&!state.NeedsConsent))return;
-                bool remove=state.ServiceInstalled,serviceChanged=false;saved.AutomaticBusy=true;saved.AutomaticFailure=null;
+                bool remove=state.ServiceInstalled&&!state.ServiceLaunchesOtherCopy,serviceChanged=false;saved.AutomaticBusy=true;saved.AutomaticFailure=null;
                 try
                 {
                     var request=remove?counterAccess.RequestRemove():counterAccess.RequestSetup();UpdateNetworkView(saved);var result=await request;
@@ -110,7 +110,7 @@ internal sealed partial class MayFinderWidgets
         string accessStatus=!diagnostics&&!automatic.ServiceInstalled&&!helperActive&&(network.AccessDenied||counterAccess.Starting)?counterAccess.Status:"";
         Motion.Text(view.AccessStatus,Localization.Text(accessStatus));view.AccessStatus.Visibility=accessStatus.Length>0?Visibility.Visible:Visibility.Collapsed;
         string automaticCaption=NetworkServiceAction(automatic);
-        view.AutomaticAction.Content=Localization.Text(automaticCaption);UI.LocalizedName(view.AutomaticAction,automaticCaption);view.AutomaticAction.ToolTip=Localization.Text(automatic.ServiceInstalled?"Windows asks permission to remove the MayBi service. Manual counting remains available.":"Windows asks once to install the MayBi service for Windows startup. The MayBi interface keeps running without administrator rights.");
+        view.AutomaticAction.Content=Localization.Text(automaticCaption);UI.LocalizedName(view.AutomaticAction,automaticCaption);view.AutomaticAction.ToolTip=Localization.Text(automatic.ServiceLaunchesOtherCopy?"Windows asks permission to point the MayBi service at this copy of MayBi.":automatic.ServiceInstalled?"Windows asks permission to remove the MayBi service. Manual counting remains available.":"Windows asks once to install the MayBi service for Windows startup. The MayBi interface keeps running without administrator rights.");
         view.AutomaticAction.IsEnabled=!diagnostics&&!view.AutomaticBusy&&!automatic.Starting&&!counterAccess.Starting&&(automatic.Installed||automatic.NeedsConsent);
         Motion.Text(view.AutomaticStatus,Localization.Text(view.AutomaticFailure??automatic.Status));
     }
@@ -133,6 +133,6 @@ internal sealed partial class MayFinderWidgets
         if(status!="Скорости TCP IPv4 · без UDP, QUIC и IPv6 · новые соединения ожидают второй замер")return status;
         return rows.Length==0?"Нет активных соединений TCP IPv4.":rows.Any(row=>row.Upload.HasValue||row.Download.HasValue)?"Текущий трафик · TCP IPv4":"Ожидание второго замера TCP IPv4.";
     }
-    internal static string NetworkServiceAction(NetworkCounterAutomaticState state)=>state.ServiceInstalled?"Remove MayBi service":"Install MayBi service";
+    internal static string NetworkServiceAction(NetworkCounterAutomaticState state)=>state.ServiceLaunchesOtherCopy?"Update MayBi service":state.ServiceInstalled?"Remove MayBi service":"Install MayBi service";
     private static string NetworkServiceSaveFailure(bool remove)=>remove?"The MayBi service was removed, but MayBi could not save its settings.":"The MayBi service was installed, but MayBi could not save its settings.";
 }

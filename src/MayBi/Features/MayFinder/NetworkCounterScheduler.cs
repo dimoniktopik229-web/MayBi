@@ -12,6 +12,8 @@ internal sealed record NetworkCounterAutomaticState(bool Installed,bool Ready,bo
 {
     internal bool ServiceInstalled {get;init;}
     internal bool ServiceRunning {get;init;}
+    // The installed service starts a different MayBi executable at logon (an older build or another copy).
+    internal bool ServiceLaunchesOtherCopy {get;init;}
 }
 internal sealed record NetworkCounterSetupResult(bool Success,string Status);
 internal static class NetworkCounterScheduler
