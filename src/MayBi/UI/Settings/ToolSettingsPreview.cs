@@ -101,7 +101,7 @@ internal static class ToolSettingsPreview
     private static TextBlock Caption(string id,double size=12)=>UI.Caption(id,size,Ink);
     private static TextBlock Detail(string text)=>new()
     {
-        Text=text,Foreground=Quiet,FontSize=11,TextWrapping=TextWrapping.Wrap,Margin=new(0,5,0,0)
+        Text=text,Foreground=Quiet,FontSize=11,TextWrapping=TextWrapping.Wrap,Margin=new(0,5,0,0),Tag=GeneralSettingsPreview.PreviewDetailTag
     };
     private static TextBlock Note(string id)=>Detail(Localization.Text(id));
 
