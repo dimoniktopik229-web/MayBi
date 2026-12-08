@@ -1177,7 +1177,10 @@ public sealed partial class SettingsWindow
         WallpaperArea(libraryCard,"wallpaper-area:library","Wallpaper library collection");
         var detailsCard=WallpaperCard("Settings",details);WallpaperArea(detailsCard,"wallpaper-area:properties","Selected wallpaper properties");
         detailsCard.VerticalAlignment=VerticalAlignment.Top;
-        collectionBody.Children.Add(previewCard);collectionBody.Children.Add(libraryCard);collection.Children.Add(collectionBody);collection.Children.Add(detailsCard);
+        var playlistCard=WallpaperCard("Wallpaper playlist",WallpaperPlaylistSettings(preferences,()=>{RefreshLibrary();Changed();}));
+        WallpaperArea(playlistCard,"wallpaper-area:playlist","Wallpaper playlist");
+        var sideColumn=new StackPanel{VerticalAlignment=VerticalAlignment.Top};sideColumn.Children.Add(detailsCard);sideColumn.Children.Add(playlistCard);
+        collectionBody.Children.Add(previewCard);collectionBody.Children.Add(libraryCard);collection.Children.Add(collectionBody);collection.Children.Add(sideColumn);
         var workshop=new StackPanel();
         workshop.Children.Add(WallpaperCard("Steam Workshop",WallpaperPublicCatalogControls(workshopInput,ImportWorkshopDownload,cancellation.Token,manager)));
         var downloadControls=new Expander{Header=Localization.Text("Workshop downloads and import"),Content=engineBody,Margin=new(0,6,0,12)};
@@ -1235,8 +1238,8 @@ public sealed partial class SettingsWindow
             bool wide=collection.ActualWidth>=740*Accessibility.TextScale;
             collection.ColumnDefinitions[0].Width=new GridLength(1,GridUnitType.Star);
             collection.ColumnDefinitions[1].Width=wide?new GridLength(306*Accessibility.TextScale):new GridLength(0);
-            Grid.SetColumn(detailsCard,wide?1:0);Grid.SetRow(detailsCard,wide?0:1);
-            detailsCard.Margin=new Thickness(wide?12:0,0,0,12);
+            Grid.SetColumn(sideColumn,wide?1:0);Grid.SetRow(sideColumn,wide?0:1);
+            sideColumn.Margin=new Thickness(wide?12:0,0,0,12);
             wallpaperPreview.HeightLimit=Math.Clamp(ActualHeight*.44,215,510);
             wallpaperPreview.Arrange();
         }
@@ -1329,6 +1332,38 @@ public sealed partial class SettingsWindow
         style.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty,(Style)FindResource("KeyboardFocusOutline")));
         tabs.ItemContainerStyle=style;
         return tabs;
+    }
+    // Playlist: change the wallpaper on its own every few minutes, from favourites or the whole library.
+    private StackPanel WallpaperPlaylistSettings(Settings preferences,Action changed)
+    {
+        var body=new StackPanel();
+        body.Children.Add(UI.Caption("MayBi puts the next wallpaper on each screen. Placement, brightness and sound stay as you set them.",11,UI.Muted));
+        var options=new StackPanel();
+        body.Children.Add(Check("Change wallpapers automatically",preferences.WallpaperRotate,v=>{preferences.WallpaperRotate=v;options.IsEnabled=v;}));
+        options.IsEnabled=preferences.WallpaperRotate;
+        options.Children.Add(UI.Caption("Change every",12,UI.Muted));
+        var every=new ComboBox{SelectedValuePath="Tag",Margin=new(0,4,0,8)};UI.LocalizedName(every,"Change every");
+        foreach(int minutes in Settings.WallpaperRotateChoices)
+            every.Items.Add(new ComboBoxItem{Tag=minutes,Content=minutes<60?Localization.Format("{0} min",minutes):minutes<1440?Localization.Format("{0} h",minutes/60):Localization.Text("Once a day")});
+        every.SelectedValue=preferences.WallpaperRotateMinutes;
+        every.SelectionChanged+=(_,_)=>{if(every.SelectedValue is int minutes){preferences.WallpaperRotateMinutes=minutes;Save();}};
+        options.Children.Add(every);
+        options.Children.Add(Check("Only favourites",preferences.WallpaperRotateFavorites,v=>preferences.WallpaperRotateFavorites=v));
+        options.Children.Add(Check("Random order",preferences.WallpaperRotateShuffle,v=>preferences.WallpaperRotateShuffle=v));
+        options.Children.Add(Check("Keep the wallpaper during games",preferences.WallpaperRotatePauseGames,v=>preferences.WallpaperRotatePauseGames=v));
+        var status=UI.Caption("",11,UI.Muted);Accessibility.Live(status);
+        var next=UI.CaptionButton("Next wallpaper",()=>
+        {
+            if(app.WallpaperRotation==null){Accessibility.Announce(status,Localization.Text("Wallpaper controls are unavailable in this isolated session."));return;}
+            Accessibility.Announce(status,Localization.Text(app.WallpaperRotation.Advance()?"Next wallpaper is on the screen.":"Add at least two wallpapers to the playlist."));
+            changed();
+        });
+        options.Children.Add(next);options.Children.Add(status);
+        int favourites=app.Settings.WallpaperLibrary.Count(e=>e.Favorite);
+        options.Children.Add(UI.Caption(favourites>0?Localization.Format("Favourites: {0}. Mark more with the heart on a card.",favourites)
+            :Localization.Text("No favourites yet, so the whole library takes part. Mark wallpapers with the heart on a card."),11,UI.Muted));
+        body.Children.Add(options);
+        return body;
     }
     private static StackPanel WallpaperPillHeader(string glyph,TextBlock label)
     {

@@ -14,6 +14,26 @@ internal static class WallpaperTests
     {
         static void Assert(bool value,string reason){if(!value)throw new Exception(reason);}
         WorkshopSceneMediaTests.Run(test);WallpaperRenderTests.Run(test);
+        test("Wallpaper playlist takes favourites, skips unapproved web pages and never repeats in a row",()=>
+        {
+            var settings=new Settings();
+            WallpaperEntry E(string id,string kind,bool fav=false)=>new(){Id=id,Name=id,Path="C:\\"+id,Kind=kind,Favorite=fav};
+            settings.WallpaperLibrary=[E("a","Image"),E("b","Video"),E("c","Web"),E("d","Engine"),E("e","Image")];
+            var pool=WallpaperRotationPolicy.Pool(settings,engineReady:false,exists:_=>true);
+            Assert(pool.Select(e=>e.Id).SequenceEqual(new[]{"a","b","e"}),"The playlist took an unapproved web page or a scene without Wallpaper Engine.");
+            settings.WallpaperProfiles=[new WallpaperAssignment{EntryId="c",NativeWebApproved=true}];
+            Assert(WallpaperRotationPolicy.Pool(settings,true,_=>true).Count==5,"An approved web page or a ready scene was left out.");
+            settings.WallpaperLibrary[1].Favorite=true;settings.WallpaperLibrary[4].Favorite=true;
+            pool=WallpaperRotationPolicy.Pool(settings,false,_=>true);
+            Assert(pool.Select(e=>e.Id).SequenceEqual(new[]{"b","e"}),"Favourites only did not narrow the playlist.");
+            Assert(WallpaperRotationPolicy.Next(pool,"b",false,new Random(1))!.Id=="e"&&WallpaperRotationPolicy.Next(pool,"e",false,new Random(1))!.Id=="b","Order did not wrap around.");
+            var random=new Random(7);
+            for(int i=0;i<50;i++)Assert(WallpaperRotationPolicy.Next(pool,"e",true,random)!.Id!="e","Random order repeated the current wallpaper.");
+            Assert(WallpaperRotationPolicy.Next([pool[0]],"b",true,random)==null,"A one-wallpaper playlist changed to itself.");
+            var (placement,speed)=WallpaperRotationPolicy.Look(E("v","Video"),new WallpaperAssignment{Placement="Tile",Speed=1.5});
+            Assert(placement=="Fill"&&speed==1.5,"A video took a placement videos cannot use.");
+            Assert(WallpaperRotationPolicy.Look(E("i","Image"),new WallpaperAssignment{Placement="Tile",Speed=1.5})==("Tile",1),"An image kept a video speed.");
+        });
         test("Older wallpaper libraries load unchanged and keep favourites and dates once set",()=>
         {
             var old=System.Text.Json.JsonSerializer.Deserialize<Settings>("{\"WallpaperLibrary\":[{\"Id\":\"a\",\"Name\":\"Old\",\"Path\":\"C:\\\\w.png\",\"Kind\":\"Image\"}]}")!;

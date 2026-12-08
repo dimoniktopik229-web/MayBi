@@ -9926,5 +9926,19 @@
   "On screen": "На экране",
   "Favorite": "В избранное",
   "Create": "Создать",
-  "Sort wallpapers": "Сортировка обоев"
+  "Sort wallpapers": "Сортировка обоев",
+  "Wallpaper playlist": "Смена обоев",
+  "MayBi puts the next wallpaper on each screen. Placement, brightness and sound stay as you set them.": "MayBi сам ставит следующие обои на каждый экран. Размещение, яркость и звук остаются твоими.",
+  "Change wallpapers automatically": "Менять обои автоматически",
+  "Change every": "Менять каждые",
+  "{0} h": "{0} ч",
+  "Once a day": "Раз в день",
+  "Only favourites": "Только избранное",
+  "Random order": "Вперемешку",
+  "Keep the wallpaper during games": "Не менять во время игр",
+  "Next wallpaper": "Следующие обои",
+  "Next wallpaper is on the screen.": "Следующие обои на экране.",
+  "Add at least two wallpapers to the playlist.": "Добавь в смену хотя бы двое обоев.",
+  "Favourites: {0}. Mark more with the heart on a card.": "В избранном: {0}. Добавляй сердечком на карточке.",
+  "No favourites yet, so the whole library takes part. Mark wallpapers with the heart on a card.": "Избранного пока нет, поэтому меняются все обои. Отмечай любимые сердечком на карточке."
 }
