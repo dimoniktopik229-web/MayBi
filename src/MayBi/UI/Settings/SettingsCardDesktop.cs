@@ -9,7 +9,10 @@ namespace MayBi;
 // island and dock, plus the page's own element (MayStage, MayFinder or Start) where it really sits.
 public sealed partial class SettingsWindow
 {
-    private static bool UsesCardDesktop(string category)=>category is "MayStage" or "MayFinder" or "StartMenu" or "StartPet";
+    // Illustrated pages whose overview is the card desktop with the page's own element on it.
+    private static readonly System.Collections.Generic.HashSet<string> CardDesktopPages=["Application"];
+
+    private static bool UsesCardDesktop(string category)=>category is "MayStage" or "MayFinder" or "StartMenu" or "StartPet" or "OrganizationTools";
 
     private double CardDesktopHeight=>appearanceRailScroll is {ActualHeight:>80} scroll?scroll.ActualHeight-2:CardSceneHeight;
 
@@ -26,6 +29,8 @@ public sealed partial class SettingsWindow
                 case "MayFinder":PanelSettingPreviewScene.DrawFinderOn(layer,s,desk.IslandBounds);break;
                 case "StartMenu":PanelSettingPreviewScene.DrawStartOn(layer,s);break;
                 case "StartPet":PanelSettingPreviewScene.DrawStartOpenOn(layer,s);break;
+                case "Application":PanelSettingPreviewScene.DrawAppOn(layer,s,desk.IslandBounds);break;
+                case "OrganizationTools":PanelSettingPreviewScene.DrawHistoryOn(layer,s,desk.IslandBounds);break;
             }
         };
         desk.Paint(Draft);
