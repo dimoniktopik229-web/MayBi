@@ -9940,5 +9940,16 @@
   "Next wallpaper is on the screen.": "Следующие обои на экране.",
   "Add at least two wallpapers to the playlist.": "Добавь в смену хотя бы двое обоев.",
   "Favourites: {0}. Mark more with the heart on a card.": "В избранном: {0}. Добавляй сердечком на карточке.",
-  "No favourites yet, so the whole library takes part. Mark wallpapers with the heart on a card.": "Избранного пока нет, поэтому меняются все обои. Отмечай любимые сердечком на карточке."
+  "No favourites yet, so the whole library takes part. Mark wallpapers with the heart on a card.": "Избранного пока нет, поэтому меняются все обои. Отмечай любимые сердечком на карточке.",
+  "In library": "В библиотеке",
+  "{0} subscribers": "{0} подписчиков",
+  "M": "млн",
+  "K": "тыс.",
+  "Popular genres": "Популярные жанры",
+  "Subscribe in Steam; MayBi adds it when the download finishes.": "Подпишись в Steam — MayBi сам добавит обои, когда загрузка закончится.",
+  "Hide": "Скрыть",
+  "Added to the library. Find it in My wallpapers.": "Добавлено в библиотеку — смотри «Мои обои».",
+  "Stopped watching. Steam keeps downloading on its own.": "Больше не жду. Steam продолжит загрузку сам.",
+  "Could not add this wallpaper. Check that Steam finished downloading it, then try again.": "Не получилось добавить обои. Проверь, что Steam докачал их, и повтори.",
+  "Steam did not finish in 10 minutes. Check Steam downloads, then try again.": "Steam не докачал за 10 минут. Проверь загрузки в Steam и повтори."
 }
