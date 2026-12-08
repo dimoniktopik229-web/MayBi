@@ -32,7 +32,7 @@ public sealed partial class SettingsWindow
                 case "DesktopTools":PanelSettingPreviewScene.DrawNotesOn(layer,s);break;
                 case "ActivityCapsules":
                 case "MayFinder":PanelSettingPreviewScene.DrawFinderOn(layer,s,desk.IslandBounds);break;
-                case "StartMenu":PanelSettingPreviewScene.DrawStartOn(layer,s);break;
+                case "StartMenu":PanelSettingPreviewScene.DrawStartOpenOn(layer,s);break;
                 case "StartPet":PanelSettingPreviewScene.DrawStartOpenOn(layer,s);break;
                 case "Notifications":PanelSettingPreviewScene.DrawNotificationsOn(layer,s,desk.IslandBounds);break;
                 case WindowsIntegrationCategory:PanelSettingPreviewScene.DrawWindowsOn(layer,s,desk.IslandBounds);break;
