@@ -59,11 +59,25 @@ public sealed partial class SettingsWindow
         Arrange();
 
         var tuning=new StackPanel();
+        var nowLine=UI.Caption("",11,UI.Muted);nowLine.TextWrapping=TextWrapping.Wrap;nowLine.Margin=new(0,2,0,0);
+        AutomationProperties.SetAutomationId(nowLine,"effect-now");
         void Paint()
         {
             bool on=s.DesktopEffect!="None";
-            effectsPreview?.Configure(DesktopEffectLayer.Look.From(s));
-            emptyChip.Visibility=on?Visibility.Collapsed:Visibility.Visible;
+            // Seasons and weather show what they would draw today, and say so under the choice.
+            string kind=DesktopEffectPolicy.Resolve(s,DateTimeOffset.UtcNow,DateTime.Now,app.Weather?.Saved(s));
+            effectsPreview?.Configure(DesktopEffectLayer.Look.From(s) with {Kind=kind});
+            nowLine.Text=s.DesktopEffect switch
+            {
+                "Seasons"=>Localization.Format("Now: {0}.",Localization.Text(EffectName(kind))),
+                "Weather" when WeatherService.Key(s).Length==0=>Localization.Format("Choose a city on the Weather page to follow it. Until then: {0}.",Localization.Text(EffectName(kind))),
+                "Weather" when kind=="None"=>Localization.Text("Nothing is falling outside right now."),
+                "Weather"=>Localization.Format("Now: {0}.",Localization.Text(EffectName(kind))),
+                _=>""
+            };
+            nowLine.Visibility=nowLine.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
+            emptyChip.Visibility=on&&DesktopEffectLayer.Draws(kind)?Visibility.Collapsed:Visibility.Visible;
+            empty.Text=Localization.Text(on?"Nothing is falling outside right now.":"Choose an effect to see it here.");
             tuning.IsEnabled=on;tuning.Opacity=on?1:.5;
         }
         void Heading(string text,bool first=false)
@@ -72,10 +86,37 @@ public sealed partial class SettingsWindow
             controls.Children.Add(label);
         }
         Heading("Effect",true);
-        string[] kinds=Settings.DesktopEffectKinds;
-        var (choice,_)=Segmented("Effect",["No effect","Snow","Rain","Sakura"],Math.Max(0,Array.IndexOf(kinds,s.DesktopEffect)),index=>{s.DesktopEffect=kinds[index];Paint();Save();});
-        choice.HorizontalAlignment=HorizontalAlignment.Left;AutomationProperties.SetAutomationId(choice,nameof(Settings.DesktopEffect));
-        controls.Children.Add(choice);
+        // One choice across two rows of chips: an effect of your own, or one MayBi picks for you.
+        var chips=new System.Collections.Generic.List<(Button Button,string Kind)>();
+        void PaintChips()
+        {
+            foreach(var (button,kind) in chips)
+            {
+                bool on=kind==s.DesktopEffect;
+                button.Background=on?(Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Line):Brushes.Transparent;
+                if(button.Content is TextBlock text)text.Foreground=on?(Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.Bone):SettingsTheme.Quiet;
+                AutomationProperties.SetItemStatus(button,on?Localization.Text("Selected"):"");
+            }
+        }
+        WrapPanel ChipRow(string name,params (string Kind,string Label)[] items)
+        {
+            var row=new WrapPanel{Margin=new(0,0,0,6)};UI.LocalizedName(row,name);
+            foreach(var (kind,label) in items)
+            {
+                var button=UI.CaptionButton(label,()=>{s.DesktopEffect=kind;PaintChips();Paint();Save();});
+                var text=UI.Caption(label,12,SettingsTheme.Quiet);MayFinderAppearance.Preserve(text);
+                button.Content=text;button.Padding=new(12,4,12,5);button.MinHeight=28;button.Margin=new(0,0,6,6);button.Tag=new CornerRadius(14);
+                button.BorderThickness=new(.7);button.BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Line;
+                AutomationProperties.SetAutomationId(button,"effect-"+kind);MayFinderAppearance.Preserve(button);
+                chips.Add((button,kind));row.Children.Add(button);
+            }
+            return row;
+        }
+        controls.Children.Add(ChipRow("Effect",("None","No effect"),("Snow","Snow"),("Rain","Rain"),("Sakura","Sakura"),("Leaves","Leaves"),("Fireflies","Fireflies"),("Stars","Stars"),("Fog","Fog")));
+        var automatic=UI.Caption("Automatic",12,UI.Muted);automatic.Margin=new(0,4,0,4);controls.Children.Add(automatic);
+        controls.Children.Add(ChipRow("Automatic effect",("Seasons","By season"),("Weather","As outside")));
+        controls.Children.Add(nowLine);
+        PaintChips();
         controls.Children.Add(tuning);
         void Slider(string caption,string key,double value,double min,double max,Action<double> change,string unit)
         {
@@ -97,4 +138,9 @@ public sealed partial class SettingsWindow
         page.Children.Add(body);
         Paint();
     }
+
+    private static string EffectName(string kind)=>kind switch
+    {
+        "Snow"=>"snow","Rain"=>"rain","Sakura"=>"sakura","Leaves"=>"autumn leaves","Fireflies"=>"fireflies","Stars"=>"stars","Fog"=>"fog",_=>"no effect"
+    };
 }

@@ -34,16 +34,17 @@ internal sealed class DesktopEffectsController:IDisposable
     internal IReadOnlyCollection<DesktopEffectsWindow> Windows=>windows.Values;
     internal void Refresh()=>Tick();
 
+    // What is drawn now: the chosen effect, or the one the season or the weather picks.
+    internal string Kind {get;private set;}="None";
+
     internal void SettingsChanged()
     {
         if(disposed)return;
-        var settings=app.Settings;
-        if(settings.DesktopEffect is not ("Snow" or "Rain" or "Sakura")||Accessibility.HighContrast){Close();PauseReason="Off";return;}
-        if(windows.Count==0)Build();
-        var look=DesktopEffectLayer.Look.From(settings);
-        foreach(var window in windows.Values)window.Layer.Configure(look);
+        if(app.Settings.DesktopEffect=="None"||Accessibility.HighContrast){Close();Kind="None";PauseReason="Off";return;}
         timer.Start();Tick();
     }
+
+    private DesktopEffectLayer.Look Look()=>DesktopEffectLayer.Look.From(app.Settings) with {Kind=Kind};
 
     private void DisplaysChanged(object? sender,EventArgs e)=>app.Dispatcher.BeginInvoke(()=>{if(disposed||windows.Count==0)return;Close();SettingsChanged();});
 
@@ -54,7 +55,7 @@ internal sealed class DesktopEffectsController:IDisposable
         // When the desktop API is unavailable, the screens Windows Forms reports are good enough.
         if(monitors.Count==0)
             monitors=System.Windows.Forms.Screen.AllScreens.Select((screen,index)=>new WallpaperMonitor(screen.DeviceName,screen.DeviceName,index,screen.Bounds,screen.Primary)).ToList();
-        var look=DesktopEffectLayer.Look.From(app.Settings);
+        var look=Look();
         foreach(var monitor in monitors)
         {
             try{var window=new DesktopEffectsWindow(monitor.Bounds,look);windows[monitor.Id]=window;}
@@ -64,8 +65,15 @@ internal sealed class DesktopEffectsController:IDisposable
 
     private void Tick()
     {
-        if(disposed||windows.Count==0){timer.Stop();return;}
+        if(disposed)return;
         var settings=app.Settings;
+        if(settings.DesktopEffect=="None"||Accessibility.HighContrast){Close();return;}
+        // Seasons and weather can change the effect while MayBi runs; an empty moment closes the windows.
+        Kind=DesktopEffectPolicy.Resolve(settings,DateTimeOffset.UtcNow,DateTime.Now,app.Weather?.Saved(settings));
+        if(!DesktopEffectLayer.Draws(Kind)){foreach(var window in windows.Values){try{window.Close();}catch{}}windows.Clear();PauseReason="Nothing to show";return;}
+        if(windows.Count==0)Build();
+        var look=Look();
+        foreach(var window in windows.Values)window.Layer.Configure(look);
         string reason=!Motion.Enabled?"Motion":
             settings.DesktopEffectPauseBattery&&desktop.OnBattery?"Battery":
             settings.DesktopEffectPauseGames&&(app.GameForegroundPaused||settings.GameBoostEnabled||app.GameBoost?.Boost.Active==true)?"Game":"";

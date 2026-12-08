@@ -7,6 +7,19 @@ internal static class SettingsOrganizationTests
     internal static void Run(Action<string,Action> test)
     {
         void Assert(bool condition){if(!condition)throw new Exception("Settings organization invariant failed");}
+        test("Seasonal and weather effects pick what is falling now",()=>
+        {
+            var winter=new DateTime(2026,12,9);var spring=new DateTime(2027,4,2);var summer=new DateTime(2027,7,15);var autumn=new DateTime(2027,10,1);
+            Assert(DesktopEffectPolicy.Season(winter,55)=="Snow"&&DesktopEffectPolicy.Season(spring,55)=="Sakura"&&DesktopEffectPolicy.Season(summer,55)=="Fireflies"&&DesktopEffectPolicy.Season(autumn,55)=="Leaves");
+            Assert(DesktopEffectPolicy.Season(summer,-33)=="Snow"&&DesktopEffectPolicy.Season(winter,-33)=="Fireflies");
+            var now=DateTimeOffset.UtcNow;
+            WeatherSnapshot Reading(int code,bool day)=>new(){Code=code,Day=day,Updated=now};
+            Assert(DesktopEffectPolicy.Weather(Reading(73,true),now,winter,55)=="Snow"&&DesktopEffectPolicy.Weather(Reading(61,true),now,winter,55)=="Rain"&&DesktopEffectPolicy.Weather(Reading(95,false),now,winter,55)=="Rain");
+            Assert(DesktopEffectPolicy.Weather(Reading(45,true),now,winter,55)=="Fog"&&DesktopEffectPolicy.Weather(Reading(0,false),now,winter,55)=="Stars"&&DesktopEffectPolicy.Weather(Reading(0,true),now,winter,55)=="None");
+            var stale=Reading(61,true);stale.Updated=now.AddHours(-12);
+            Assert(DesktopEffectPolicy.Weather(stale,now,autumn,55)=="Leaves"&&DesktopEffectPolicy.Weather(null,now,autumn,55)=="Leaves");
+            Assert(DesktopEffectPolicy.Resolve(new Settings{DesktopEffect="Fog"},now,winter,null)=="Fog"&&DesktopEffectPolicy.Resolve(new Settings{DesktopEffect="Seasons"},now,winter,null)=="Snow");
+        });
         test("Desktop effects are off by default, clamp their values and reset, undo and export together",()=>
         {
             var fresh=new Settings();Assert(fresh.DesktopEffect=="None");
