@@ -95,11 +95,12 @@ public sealed partial class SettingsWindow
             if(key=="WindowsLook")
             {
                 navigation.Children.Add(CreateCategoryButton(Category("Effects")));
+                navigation.Children.Add(CreateCategoryButton(Category("Cursors")));
                 navigation.Children.Add(SidebarPresets());
             }
         }
         // Pages not placed above still get a home, so nothing becomes unreachable.
-        foreach(var category in SettingsCategories.Where(c=>c.Id is not ("Home" or "Effects")&&!SidebarTop.Contains(c.Id)&&!sidebarGroupOf.ContainsKey(c.Id)))
+        foreach(var category in SettingsCategories.Where(c=>c.Id is not ("Home" or "Effects" or "Cursors")&&!SidebarTop.Contains(c.Id)&&!sidebarGroupOf.ContainsKey(c.Id)))
         {
             sidebarGroupOf[category.Id]="App";
             var button=CreateCategoryButton(category);button.Margin=new(12,0,4,1);navigation.Children.Add(button);
@@ -232,7 +233,7 @@ public sealed partial class SettingsWindow
             IslandPetCategory=>"tile-pet-appearance",StartPetCategory=>"pet-editor-character",
             SettingsWindowAppearanceCategory=>"tile-settings-material",
             "CaptureTools"=>"capture-tools","DesktopTools"=>"desktop-tools","OrganizationTools"=>"organization-tools",
-            "SmartWarnings"=>"smart-warnings","WidgetBuilder"=>"widget-builder","Effects"=>"weather","ModeFeatures"=>"mode-features",
+            "SmartWarnings"=>"smart-warnings","WidgetBuilder"=>"widget-builder","Effects"=>"weather","Cursors"=>"controls","ModeFeatures"=>"mode-features",
             _=>category.Id.ToLowerInvariant()
         };
         ConfigureNavigationButton(button,caption,image,CategoryIcon(category.Id));

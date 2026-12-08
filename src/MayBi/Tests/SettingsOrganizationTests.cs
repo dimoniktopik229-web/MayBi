@@ -7,6 +7,28 @@ internal static class SettingsOrganizationTests
     internal static void Run(Action<string,Action> test)
     {
         void Assert(bool condition){if(!condition)throw new Exception("Settings organization invariant failed");}
+        test("MayBi cursors apply as a scheme and the previous scheme comes back exactly",()=>
+        {
+            string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"maybi-cursor-test-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                var target=new MemoryCursorTarget();
+                target.Values["Arrow"]=@"%SystemRoot%\cursorsero_arrow.cur";target.Values[""]="Windows Default";target.Values[CursorScheme.SchemeSource]="2";
+                var scheme=new CursorScheme(folder,target);var accent=System.Windows.Media.Color.FromRgb(90,140,220);
+                var settings=new Settings();Assert(!scheme.Sync(settings,accent)&&target.Broadcasts==0);
+                settings.CursorStyle="Rounded";settings.CursorPalette="Sakura";settings.CursorSize=48;
+                Assert(scheme.Sync(settings,accent)&&target.Broadcasts==1&&scheme.HasBackup);
+                Assert(CursorArt.Roles.All(role=>target.Values.TryGetValue(role.Role,out var file)&&System.IO.File.Exists(file)&&new System.IO.FileInfo(file!).Length>48*48*4));
+                Assert(target.Values[CursorScheme.SchemeSource]=="1"&&target.Values[""]!.StartsWith("MayBi"));
+                Assert(!scheme.Sync(settings,accent)&&target.Broadcasts==1);
+                settings.CursorPalette="Neon";Assert(scheme.Sync(settings,accent)&&target.Broadcasts==2);
+                settings.CursorStyle="Windows";Assert(scheme.Sync(settings,accent)&&!scheme.HasBackup);
+                Assert(target.Values["Arrow"]==@"%SystemRoot%\cursorsero_arrow.cur"&&target.Values[""]=="Windows Default"&&target.Values[CursorScheme.SchemeSource]=="2"&&!target.Values.ContainsKey("Hand"));
+                var odd=new Settings{CursorStyle="Pixel",CursorPalette="Plaid",CursorSize=50};odd.Normalize();
+                Assert(odd.CursorStyle=="Windows"&&odd.CursorPalette=="Glass"&&odd.CursorSize==48);
+            }
+            finally{try{System.IO.Directory.Delete(folder,true);}catch{}}
+        });
         test("Seasonal and weather effects pick what is falling now",()=>
         {
             var winter=new DateTime(2026,12,9);var spring=new DateTime(2027,4,2);var summer=new DateTime(2027,7,15);var autumn=new DateTime(2027,10,1);
@@ -33,7 +55,7 @@ internal static class SettingsOrganizationTests
         test("Settings organization preserves every category and routes island options separately from Start",()=>
         {
             var ids=SettingsWindow.AuditCategories.Select(c=>c.Id).ToArray();
-            string[] expected={"Home","Application","WindowsIntegration","SettingsWindowAppearance","Notifications","Performance","Appearance","IslandPet","Ambience","Motion","Layout","Visibility","Controls","Content","Audio","Clipboard","Weather","System","StartMenu","StartMenuAppearance","StartPet","Launch","MayDock","MayStage","MayFinder","Wallpapers","Effects","AI","ActivityCapsules","CaptureTools","DesktopTools","SmartWarnings","ModeFeatures","WidgetBuilder","OrganizationTools"};
+            string[] expected={"Home","Application","WindowsIntegration","SettingsWindowAppearance","Notifications","Performance","Appearance","IslandPet","Ambience","Motion","Layout","Visibility","Controls","Content","Audio","Clipboard","Weather","System","StartMenu","StartMenuAppearance","StartPet","Launch","MayDock","MayStage","MayFinder","Wallpapers","Effects","Cursors","AI","ActivityCapsules","CaptureTools","DesktopTools","SmartWarnings","ModeFeatures","WidgetBuilder","OrganizationTools"};
             Assert(ids.Length==ids.Distinct().Count() && ids.ToHashSet().SetEquals(expected));
             Assert(Array.IndexOf(ids,"WindowsIntegration")==Array.IndexOf(ids,"Application")+1);
             Assert(SettingsWindow.AuditCategories.Single(c=>c.Id=="WindowsIntegration").Group=="App");

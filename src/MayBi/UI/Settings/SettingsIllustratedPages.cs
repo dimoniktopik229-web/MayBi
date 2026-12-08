@@ -16,7 +16,7 @@ public sealed partial class SettingsWindow
 {
     private string? illustratedPreviewId;
     private Action<string,bool>? illustratedPreview;
-    private static bool UsesIllustratedSettings(string category)=>category is "Application" or "Effects" or WindowsIntegrationCategory or StartMenuAppearanceCategory or SettingsWindowAppearanceCategory or "Notifications" or "Performance" or "Appearance" or IslandPetCategory or "Ambience" or "WidgetBuilder" || UsesGeometryPage(category);
+    private static bool UsesIllustratedSettings(string category)=>category is "Application" or "Effects" or "Cursors" or WindowsIntegrationCategory or StartMenuAppearanceCategory or SettingsWindowAppearanceCategory or "Notifications" or "Performance" or "Appearance" or IslandPetCategory or "Ambience" or "WidgetBuilder" || UsesGeometryPage(category);
     private static string GeneralControlId(string id)=>"general-control:"+id;
     private static string IllustratedControlId(string id)=>"illustrated-control:"+id;
     private void ShowIllustratedPreview(string id)=>illustratedPreview?.Invoke(id,true);
