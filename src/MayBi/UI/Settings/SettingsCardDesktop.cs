@@ -9,7 +9,11 @@ namespace MayBi;
 // island and dock, plus the page's own element (MayStage, MayFinder or Start) where it really sits.
 public sealed partial class SettingsWindow
 {
-    private static bool UsesCardDesktop(string category)=>category is "MayStage" or "MayFinder" or "StartMenu" or "StartPet";
+    // Illustrated pages whose overview is the card desktop with the page's own element on it.
+    private static readonly System.Collections.Generic.HashSet<string> CardDesktopPages=["Application","Notifications",WindowsIntegrationCategory,"Performance"];
+
+    private static bool UsesCardDesktop(string category)=>category is "MayStage" or "MayFinder" or "StartMenu" or "StartPet" or "OrganizationTools"
+        or "SmartWarnings" or "Clipboard" or "DesktopTools" or "ActivityCapsules";
 
     private double CardDesktopHeight=>appearanceRailScroll is {ActualHeight:>80} scroll?scroll.ActualHeight-2:CardSceneHeight;
 
@@ -23,9 +27,18 @@ public sealed partial class SettingsWindow
             switch(category)
             {
                 case "MayStage":PanelSettingPreviewScene.DrawStageOn(layer,s,surface);break;
+                case "SmartWarnings":PanelSettingPreviewScene.DrawWarningsOn(layer,s,desk.IslandBounds);break;
+                case "Clipboard":PanelSettingPreviewScene.DrawClipboardOn(layer,s,desk.IslandBounds);break;
+                case "DesktopTools":PanelSettingPreviewScene.DrawNotesOn(layer,s);break;
+                case "ActivityCapsules":
                 case "MayFinder":PanelSettingPreviewScene.DrawFinderOn(layer,s,desk.IslandBounds);break;
                 case "StartMenu":PanelSettingPreviewScene.DrawStartOn(layer,s);break;
                 case "StartPet":PanelSettingPreviewScene.DrawStartOpenOn(layer,s);break;
+                case "Notifications":PanelSettingPreviewScene.DrawNotificationsOn(layer,s,desk.IslandBounds);break;
+                case WindowsIntegrationCategory:PanelSettingPreviewScene.DrawWindowsOn(layer,s,desk.IslandBounds);break;
+                case "Performance":PanelSettingPreviewScene.DrawEconomyOn(layer,s,desk.IslandBounds);break;
+                case "Application":PanelSettingPreviewScene.DrawAppOn(layer,s,desk.IslandBounds);break;
+                case "OrganizationTools":PanelSettingPreviewScene.DrawHistoryOn(layer,s,desk.IslandBounds);break;
             }
         };
         desk.Paint(Draft);

@@ -62,8 +62,10 @@ public sealed partial class SettingsWindow
         scene.Measure(new Size(width,double.PositiveInfinity));
         double height=CardSceneHeight;
         if(scene.DesiredSize.Height<height*.72)return new StagedScene(scene,height);
-        if(scene.DesiredSize.Height<=height+4)return scene;
+        // Scenes that are not a whole desktop start under the floating caption, so they get the height below it.
+        double room=height-46*Accessibility.TextScale;
+        if(scene.DesiredSize.Height<=room+4)return scene;
         if(double.IsNaN(scene.Width))scene.Width=width;
-        return new FittedScene(scene,height);
+        return new FittedScene(scene,room);
     }
 }

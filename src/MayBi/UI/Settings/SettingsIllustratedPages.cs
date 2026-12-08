@@ -37,9 +37,11 @@ public sealed partial class SettingsWindow
         string? open=null;
         void PublishOverview()
         {
-            appearancePreviewName.Text=Localization.Text(neutral?"Windows integration":createOverview==null?overview.Title:overviewGroup.Title);
+            bool desk=rail&&CardDesktopPages.Contains(category);
+            appearancePreviewName.Text=desk?CategoryTitle(category):Localization.Text(neutral?"Windows integration":createOverview==null?overview.Title:overviewGroup.Title);
             appearancePreviewValue.Text="";
-            appearancePreviewBody.Child=overviewContent??=StageForCard(createOverview?.Invoke()??createSample(overview.Id));
+            // Pages drawn on the card desktop open on the person's own desktop; a row still shows its own scene.
+            appearancePreviewBody.Child=overviewContent??=desk?CardDesktop(category):StageForCard(createOverview?.Invoke()??createSample(overview.Id));
         }
         void ShowOverview(){Show(null);PublishOverview();}
         void Show(string? id,bool reveal=false)
