@@ -144,8 +144,8 @@ internal sealed class WallpaperController:IDisposable
             lockFeed??=new LockScreenFeed();
             var primary=videos.Values.FirstOrDefault(v=>v.Monitor.Primary&&v.Surface.Alive)??videos.Values.FirstOrDefault(v=>v.Surface.Alive);
             foreach(var video in videos.Values)if(video.Surface is DesktopSceneWallpaper other)other.FrameTap=null;
-            if(primary?.Surface is DesktopSceneWallpaper scene){lockFeed.SetMode(LockScreenFeedMode.Frames);var feed=lockFeed;scene.FrameTap=(frame,width,height)=>feed.Publish(frame,width,height);}
-            else if(primary!=null&&primary.Entry.Kind=="Video"&&File.Exists(primary.Entry.Path))lockFeed.SetMode(LockScreenFeedMode.File,Path.GetFullPath(primary.Entry.Path));
+            if(primary?.Surface is DesktopSceneWallpaper scene){lockFeed.SetMode(LockScreenFeedMode.Frames,"",primary.Assignment.Placement);var feed=lockFeed;scene.FrameTap=(frame,width,height)=>feed.Publish(frame,width,height);}
+            else if(primary!=null&&primary.Entry.Kind=="Video"&&File.Exists(primary.Entry.Path))lockFeed.SetMode(LockScreenFeedMode.File,Path.GetFullPath(primary.Entry.Path),primary.Assignment.Placement);
             else lockFeed.SetMode(LockScreenFeedMode.None);
         }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidOperationException){log(ex);CloseLockFeed();}
@@ -391,7 +391,9 @@ internal sealed class WallpaperController:IDisposable
             var pending=pendingScenes.Values.ToArray();
             var watched=pending.Select(scene=>scene.Video.Monitor).Concat(videos.Values.Select(video=>video.Monitor))
                 .DistinctBy(monitor=>monitor.Id,StringComparer.OrdinalIgnoreCase).ToArray();
-            var covered=desktop.CoverageForDisplays(watched,!suspended&&!presentationHold&&settings.WallpaperPauseFullscreen,!suspended&&!presentationHold&&settings.WallpaperPauseMaximized);
+            // Under the lock screen the desktop is not visible anyway; windows behind it must not pause the frames the lock asks for.
+            bool coverageOn=!suspended&&!presentationHold&&!lockDemand;
+            var covered=desktop.CoverageForDisplays(watched,coverageOn&&settings.WallpaperPauseFullscreen,coverageOn&&settings.WallpaperPauseMaximized);
             var shared=covered.Values.FirstOrDefault(x=>x.Covered);
             bool promotedScene=false;
             void PauseForPolicy(ActiveVideo video)
