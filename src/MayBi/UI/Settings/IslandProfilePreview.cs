@@ -392,9 +392,9 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
         var (heading,detailText)=IslandPanelPresentation.HoverHeading(id);
         detailText.Text=id switch
         {
-            "clock"=>Clock(),"calendar"=>Localization.Text("No upcoming events"),"notes"=>"", "files"=>Localization.Text("No files"),
+            "clock"=>Clock(),"calendar"=>Localization.Text("Team call")+" · 15:30","notes"=>Localization.Text("Call the dentist before Friday"), "files"=>Localization.Text("Trip plan.pdf")+" · 2.4 MB",
             "battery"=>Localization.Text("Connected to power"),"volume"=>"56% · "+Localization.Text("Output volume"),
-            "stopwatch"=>"00:00","shortcuts"=>Localization.Text("Your favorite apps, one click away"),_=>""
+            "stopwatch"=>"12:48","shortcuts"=>Localization.Text("Your favorite apps, one click away"),_=>""
         };
         if(detailed)
         {
@@ -496,10 +496,41 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
         var panel=new StackPanel{Children={title}};
         switch(id)
         {
-            case "notes":panel.Children.Add(UI.Input("Note",""));break;
-            case "files":panel.Children.Add(UI.Caption("No files",12,UI.Muted));break;
-            case "calendar":panel.Children.Add(UI.Caption("No upcoming events",12,UI.Muted));break;
-            case "stopwatch":panel.Children.Add(UI.Text("00:00",29));panel.Children.Add(UI.Row(UI.CaptionButton("Start",noCommand),UI.CaptionButton("Reset",noCommand)));break;
+            // Every tool shows a few sample items, so the page reads like it does in use.
+            case "notes":
+                panel.Children.Add(SampleNote("Shopping: milk, bread, coffee beans"));
+                panel.Children.Add(SampleNote("Call the dentist before Friday"));
+                break;
+            case "tasks":
+                panel.Children.Add(SampleTask("Send the report",true));
+                panel.Children.Add(SampleTask("Book train tickets",false));
+                panel.Children.Add(SampleTask("Water the plants",false));
+                break;
+            case "clips":
+                panel.Children.Add(SampleItem("copy","Meeting moved to 15:30","2 min"));
+                panel.Children.Add(SampleItem("link","maybi.app/download","10 min"));
+                panel.Children.Add(SampleItem("image","Screenshot 1280×720","1 h"));
+                break;
+            case "files":
+                panel.Children.Add(SampleItem("file-text","Trip plan.pdf","2.4 MB"));
+                panel.Children.Add(SampleItem("image","Sunset.jpg","3.1 MB"));
+                panel.Children.Add(SampleItem("folder","Project","12 items"));
+                break;
+            case "calendar":
+                panel.Children.Add(SampleItem("calendar","Team call","Today, 15:30"));
+                panel.Children.Add(SampleItem("calendar","Dinner with Alex","Tomorrow, 19:00"));
+                break;
+            case "links":
+                panel.Children.Add(SampleItem("link","shop.example/item?utm_source=mail","Cleaned: shop.example/item"));
+                break;
+            case "power":
+                panel.Children.Add(SampleItem("power","Balanced","Current plan"));
+                panel.Children.Add(SampleItem("settings-powerMode","Best performance","One click away"));
+                break;
+            case "weather":
+                panel.Children.Add(SampleItem("weather","+18° · Partly cloudy","Today 21° / 12°"));
+                break;
+            case "stopwatch":panel.Children.Add(UI.Text("12:48",29));panel.Children.Add(UI.Row(UI.CaptionButton("Pause",noCommand),UI.CaptionButton("Reset",noCommand)));break;
             case "awake":
             {
                 panel.Children.Add(UI.Caption("Temporarily prevent automatic sleep. Your normal power settings return when this stops or MayBi quits.",12,UI.Muted));
@@ -519,5 +550,31 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             }
         }
         return panel;
+    }
+    private static FrameworkElement SampleItem(string glyph,string title,string detail)
+    {
+        var icon=new Border{Width=30,Height=30,CornerRadius=new(8),Margin=new(0,0,10,0),Background=UI.Brush("#1AFFFFFF"),
+            Child=Icons.Create(glyph,15,MayFinderAppearance.Ink)};
+        ((FrameworkElement)icon.Child).HorizontalAlignment=HorizontalAlignment.Center;((FrameworkElement)icon.Child).VerticalAlignment=VerticalAlignment.Center;
+        var head=UI.Caption(title,12,MayFinderAppearance.Ink);head.TextTrimming=TextTrimming.CharacterEllipsis;
+        var sub=UI.Caption(detail,10.5,UI.Muted);sub.TextTrimming=TextTrimming.CharacterEllipsis;
+        var row=new DockPanel{Margin=new(0,6,0,0),Children={icon,new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={head,sub}}}};
+        DockPanel.SetDock(icon,Dock.Left);
+        return row;
+    }
+
+    private static FrameworkElement SampleNote(string text)
+    {
+        var body=UI.Caption(text,12,MayFinderAppearance.Ink);body.TextWrapping=TextWrapping.Wrap;
+        return new Border{Margin=new(0,6,0,0),Padding=new(10,8,10,8),CornerRadius=new(8),Background=UI.Brush("#14FFFFFF"),Child=body};
+    }
+
+    private static FrameworkElement SampleTask(string text,bool done)
+    {
+        var box=new Border{Width=14,Height=14,CornerRadius=new(4),BorderThickness=new(1.2),BorderBrush=MayFinderAppearance.Ink,Margin=new(0,0,9,0),
+            Background=done?MayFinderAppearance.Ink:Brushes.Transparent,VerticalAlignment=VerticalAlignment.Center};
+        var label=UI.Caption(text,12,done?UI.Muted:MayFinderAppearance.Ink);
+        if(done)label.TextDecorations=TextDecorations.Strikethrough;
+        return new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,7,0,0),Children={box,label}};
     }
 }
