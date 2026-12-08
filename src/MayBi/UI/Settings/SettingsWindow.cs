@@ -529,10 +529,10 @@ public sealed partial class SettingsWindow : StableWindow
         widgets.Children.Add(Check("Show Status tab",s.StatusTabEnabled,v=>s.StatusTabEnabled=v));
         widgets.Children.Add(UI.Caption("Drag the grip to arrange your widgets. Switch any widget on or off.",11,UI.Muted));
         widgets.Children.Add(WidgetOrder(s.Widgets,"widgets",RefreshFeatureUsage));
+        widgets.Children.Add(UI.Caption("Each tool has its own panel above. Enable and reorder Notes, Tasks, Shelf, Clipboard, Calendar, Keep awake and Clean links alongside your other widgets. Saved content is preserved.",11,UI.Muted));
         page.Children.Add(Section("Enabled widgets & order",widgets));
         page.Children.Add(Section("Quick access tiles",UI.Caption("Choose the tiles on Quick access. Drag the grip or press Alt+↑ / Alt+↓ to reorder. Turn every tile off to leave this page empty.",11,UI.Muted),LazyToolSettings("tools-context"),WidgetOrder(s.QuickAccessTiles,"quick-access")));
         page.Children.Add(Section("Function icons",FunctionIconEditor()));
-        page.Children.Add(UI.Caption("Each tool has its own panel above. Enable and reorder Notes, Tasks, Shelf, Clipboard, Calendar, Keep awake and Clean links alongside your other widgets. Saved content is preserved.",11,UI.Muted));
         var focus=new StackPanel();AddSlider(focus,"Focus duration",s.FocusMinutes,1,240,v=>s.FocusMinutes=(int)v," min");AddSlider(focus,"Break duration",s.BreakMinutes,1,120,v=>s.BreakMinutes=(int)v," min");
         focus.Children.Add(UI.Caption("New durations apply to the next session.",11,UI.Muted));page.Children.Add(Section("Focus sessions",focus));
         var stopwatchPreview=UI.CaptionButton("Preview stopwatch",()=>

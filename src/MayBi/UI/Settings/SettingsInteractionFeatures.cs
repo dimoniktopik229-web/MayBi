@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -12,23 +13,9 @@ public sealed partial class SettingsWindow
         var s=Draft;
         var edge=new StackPanel();AddSlider(edge,"Tucked edge height",s.TuckEdge,0,12,v=>s.TuckEdge=v," px");edge.Children.Add(UI.Text(Localization.Text("0 hides the dock completely. Use the tuck shortcut or hover the screen edge to reveal it."),11,UI.Muted));
         page.Children.Add(Section("Automatic tucking",Check("Always tucked",s.AlwaysTucked,v=>s.AlwaysTucked=v),edge,Check("Tuck above maximized apps",s.HideMaximized,v=>s.HideMaximized=v),Check("Tuck above fullscreen apps",s.HideFullscreen,v=>s.HideFullscreen=v),UI.Text(Localization.Text("Leaves a small edge at the top when Chrome or another app fills this display. Move the pointer to that edge to reveal the preview. Manual hide still hides the whole island."),11,UI.Muted)));
-        var cinema=LazyToolSettings("tools-video");
-        var artwork=IslandCardPicture("Cinema mode",IslandCardArt["Cinema mode"]);
-        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        var title=UI.Caption("Cinema mode",15,SettingsTheme.Bone);
-        title.FontFamily=SettingsTheme.Display;
-        title.FontWeight=FontWeights.Bold;
-        labels.Children.Add(title);
-        labels.Children.Add(UI.Caption("Choose what MayBi hides during cinema mode.",11,SettingsTheme.Quiet));
-        cinema.Header=SettingsSectionHeader(labels,artwork);
-        cinema.Margin=new(0);
-        var cinemaCard=new Border
-        {
-            Tag="Cinema mode",Child=cinema,Background=SettingsTheme.Card,BorderBrush=SettingsTheme.LineSoft,
-            BorderThickness=new(1),CornerRadius=new(13),Padding=new(11,8,11,8),Margin=new(0,0,0,8)
-        };
-        StyleIslandSection(cinemaCard,cinema);
-        page.Children.Add(cinemaCard);
+        // Cinema mode is a tile like its neighbours; its tool form opens in the side panel.
+        var cinemaEntry=MayBiTools.ModeFeatureEntries.Single(item=>item.Id=="tools-video");
+        page.Children.Add(Section("Cinema mode",ToolSettingsHost([cinemaEntry])));
         page.Children.Add(Section("Panel navigation",Check("Swipe between open panels",s.PanelSwipe,v=>s.PanelSwipe=v),UI.Text(Localization.Text("Swipe empty space or use Shift+wheel to switch panels. Long lists keep vertical scrolling. Keyboard: Ctrl+Tab."),11,UI.Muted)));
         page.Children.Add(Section("Drag to Island",Check("Reveal shelf when dragging files",s.DropReveal,v=>s.DropReveal=v),UI.Text(Localization.Text("Drag files onto the island or its tucked edge. Drop to stage references; select multiple shelf items to drag them out together. Manual hiding stays hidden."),11,UI.Muted)));
         page.Children.Add(Section("Detachable previews",Check("Allow detachable previews",s.DetachablePreviews,v=>s.DetachablePreviews=v),UI.Text(Localization.Text("Drag the grip to place a mini window, or choose Detach. Supports Music, Timer, Focus, Calendar, Notes, Shelf and System. Closing it keeps music and sessions running."),11,UI.Muted)));

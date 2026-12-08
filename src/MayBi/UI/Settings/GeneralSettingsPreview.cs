@@ -24,7 +24,7 @@ internal static class GeneralSettingsPreview
 
     private static string PreviewSection(string section)=>section switch
     {
-        "tools-video"=>"Automatic tucking",
+        "tools-video" or "Cinema mode"=>"Automatic tucking",
         "tools-audio-profiles"=>"Audio behavior",
         _=>section
     };

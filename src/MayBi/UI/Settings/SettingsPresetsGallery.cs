@@ -63,17 +63,37 @@ public sealed partial class SettingsWindow
             var chosen=preset;
             var label=UI.Text(preset.Name,15,SettingsTheme.Bone);label.TextTrimming=TextTrimming.CharacterEllipsis;
             var when=UI.Caption(preset.Saved.ToLocalTime().ToString("d MMMM yyyy, HH:mm",Localization.DisplayCulture),11,SettingsTheme.Quiet);when.Margin=new(0,4,0,0);
-            var icon=new Border{Width=40,Height=40,CornerRadius=new(12),Background=SettingsTheme.LimeWash,Margin=new(0,0,0,14),HorizontalAlignment=HorizontalAlignment.Left,
-                Child=Icons.Create("layers",19,SettingsTheme.Lime)};
-            ((FrameworkElement)icon.Child).HorizontalAlignment=HorizontalAlignment.Center;((FrameworkElement)icon.Child).VerticalAlignment=VerticalAlignment.Center;
-            var card=new Button{Content=new StackPanel{Width=212,Children={icon,label,when}},Padding=new(18,16,18,16),Margin=new(0,0,14,14),
+            // The card shows the preset itself: its island and dock on a desktop, and what it would change.
+            var stored=SettingsPresetPolicy.Read(preset.Snapshot);
+            FrameworkElement picture;
+            if(stored!=null&&!Accessibility.HighContrast)
+            {
+                var desk=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(244,128));
+                desk.Paint(stored);
+                picture=new Border{Width=244,Height=128,CornerRadius=new(11),ClipToBounds=true,Child=desk,Margin=new(0,0,0,12)};
+                picture.SizeChanged+=(_,_)=>picture.Clip=new RectangleGeometry(new Rect(picture.RenderSize),11,11);
+            }
+            else
+            {
+                picture=new Border{Width=40,Height=40,CornerRadius=new(12),Background=SettingsTheme.LimeWash,Margin=new(0,0,0,14),HorizontalAlignment=HorizontalAlignment.Left,
+                    Child=Icons.Create("layers",19,SettingsTheme.Lime)};
+                ((FrameworkElement)((Border)picture).Child).HorizontalAlignment=HorizontalAlignment.Center;((FrameworkElement)((Border)picture).Child).VerticalAlignment=VerticalAlignment.Center;
+            }
+            var areas=new WrapPanel{Margin=new(0,10,0,0)};
+            var changes=stored==null?[]:SettingsPresetPolicy.Changes(stored,Draft);
+            if(changes.Count==0)areas.Children.Add(UI.Caption("Same as your current settings",11,SettingsTheme.Quiet));
+            foreach(var area in changes.Take(5))
+                areas.Children.Add(new Border{CornerRadius=new(9),Padding=new(8,2,8,3),Margin=new(0,0,5,5),Background=SettingsTheme.LimeWash,
+                    Child=UI.Caption(area,10.5,SettingsTheme.Bone)});
+            if(changes.Count>5)areas.Children.Add(UI.Caption("+"+(changes.Count-5),10.5,SettingsTheme.Quiet));
+            var card=new Button{Content=new StackPanel{Width=244,Children={picture,label,when,areas}},Padding=new(14,14,14,12),Margin=new(0,0,14,14),
                 Background=SettingsTheme.Card,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),Tag=new CornerRadius(16),Cursor=Cursors.Hand,HorizontalContentAlignment=HorizontalAlignment.Left};
             AutomationProperties.SetName(card,Localization.Text("Apply preset")+": "+preset.Name);
             AutomationProperties.SetAutomationId(card,"preset-card:"+preset.Name);
             card.Click+=(_,_)=>{ClosePresets();ApplySettingsPreset(chosen);};
             var remove=UI.CaptionButton("Remove preset",()=>{var fresh=LoadPresets();fresh.Presets.RemoveAll(p=>p.Name==chosen.Name);StorePresets(fresh);OpenPresets();});
             remove.Content=Icons.Create("trash",13,MayFinderAppearance.Ink);remove.Width=30;remove.Height=30;remove.Padding=new(4);remove.Tag=new CornerRadius(15);
-            remove.HorizontalAlignment=HorizontalAlignment.Right;remove.VerticalAlignment=VerticalAlignment.Top;remove.Margin=new(0,10,24,0);
+            remove.HorizontalAlignment=HorizontalAlignment.Right;remove.VerticalAlignment=VerticalAlignment.Top;remove.Margin=new(0,20,34,0);
             grid.Children.Add(new Grid{Children={card,remove}});
         }
         FrameworkElement list=grid;

@@ -72,5 +72,9 @@ internal static class GameBoostTests
         var target=new Settings{Width=200,EcoMode=false,AutoStart=true,UiLanguage="en"};
         check("Settings presets restore every setting but keep startup and language of this PC",SettingsPresetPolicy.Apply(presets.Presets[0].Snapshot,target)&&target.Width==333&&target.EcoMode&&target.AutoStart&&target.UiLanguage=="en");
         check("A broken preset changes nothing",!SettingsPresetPolicy.Apply("{oops",target)&&target.Width==333);
+        var saved=SettingsPresetPolicy.Read(presets.Presets[0].Snapshot)!;
+        check("A preset names the areas it changes and nothing when it matches",
+            SettingsPresetPolicy.Changes(saved,SettingsPresetPolicy.Read(SettingsPresetPolicy.Capture(new Settings{Width=200}))!).SequenceEqual(new[]{"Island","Performance"})&&
+            SettingsPresetPolicy.Changes(saved,SettingsPresetPolicy.Read(presets.Presets[0].Snapshot)!).Count==0);
     }
 }
