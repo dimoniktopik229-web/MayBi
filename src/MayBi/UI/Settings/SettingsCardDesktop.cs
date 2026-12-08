@@ -12,7 +12,8 @@ public sealed partial class SettingsWindow
     // Illustrated pages whose overview is the card desktop with the page's own element on it.
     private static readonly System.Collections.Generic.HashSet<string> CardDesktopPages=["Application","Notifications",WindowsIntegrationCategory];
 
-    private static bool UsesCardDesktop(string category)=>category is "MayStage" or "MayFinder" or "StartMenu" or "StartPet" or "OrganizationTools";
+    private static bool UsesCardDesktop(string category)=>category is "MayStage" or "MayFinder" or "StartMenu" or "StartPet" or "OrganizationTools"
+        or "SmartWarnings" or "Clipboard" or "DesktopTools" or "ActivityCapsules";
 
     private double CardDesktopHeight=>appearanceRailScroll is {ActualHeight:>80} scroll?scroll.ActualHeight-2:CardSceneHeight;
 
@@ -26,6 +27,10 @@ public sealed partial class SettingsWindow
             switch(category)
             {
                 case "MayStage":PanelSettingPreviewScene.DrawStageOn(layer,s,surface);break;
+                case "SmartWarnings":PanelSettingPreviewScene.DrawWarningsOn(layer,s,desk.IslandBounds);break;
+                case "Clipboard":PanelSettingPreviewScene.DrawClipboardOn(layer,s,desk.IslandBounds);break;
+                case "DesktopTools":PanelSettingPreviewScene.DrawNotesOn(layer,s);break;
+                case "ActivityCapsules":
                 case "MayFinder":PanelSettingPreviewScene.DrawFinderOn(layer,s,desk.IslandBounds);break;
                 case "StartMenu":PanelSettingPreviewScene.DrawStartOn(layer,s);break;
                 case "StartPet":PanelSettingPreviewScene.DrawStartOpenOn(layer,s);break;

@@ -209,6 +209,99 @@ internal static partial class PanelSettingPreviewScene
         PlaceFinderVisual(canvas,volume,at,1);
     }
 
+    private static Border CardGlass(UIElement child,double radius=14,double opacity=1)=>new()
+    {
+        Child=child,CornerRadius=new(radius),BorderThickness=new(1),BorderBrush=UI.Brush("#33FFFFFF"),Opacity=opacity,
+        Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0xD0,0x12,0x14,0x18))
+    };
+
+    private static FrameworkElement CardLine(string icon,string title,string text,bool on=true,string accent="#9FD3FF")
+    {
+        var glyph=Icons.Create(icon,17,UI.Brush(on?accent:"#80FFFFFF"));((FrameworkElement)glyph).Margin=new(0,1,10,0);((FrameworkElement)glyph).VerticalAlignment=VerticalAlignment.Top;
+        var heading=UI.Text(title,12,System.Windows.Media.Brushes.White);heading.FontWeight=FontWeights.SemiBold;
+        var line=UI.Text(text,11,UI.Brush("#B8FFFFFF"));line.TextWrapping=TextWrapping.Wrap;
+        return new DockPanel{Opacity=on?1:.42,Children={glyph,new StackPanel{Children={heading,line}}}};
+    }
+
+    private static void PlaceCard(Canvas canvas,FrameworkElement card,Point at,string category)
+    {
+        AutomationProperties.SetAutomationId(card,CardPartPrefix+category);
+        PlaceFinderVisual(canvas,card,at,1);
+    }
+
+    private static double BelowIsland(Rect island)=>(island.IsEmpty?30:island.Bottom)+12;
+
+    // Smart warnings: the alerts as they arrive under the island; a reason that is off stays dim.
+    internal static void DrawWarningsOn(Canvas canvas,Settings s,Rect island)
+    {
+        var rule=SmartWarningOptions.Read(s);
+        var list=new StackPanel{Width=330,Margin=new(14,12,14,6)};
+        foreach(var line in new[]
+        {
+            CardLine("warning-triangle",Localization.Text("Low disk space"),Localization.Format("Free: {0} GB. Threshold: {1} GB.",7,rule.DiskThreshold),rule.Disks,"#FFC56B"),
+            CardLine("settings-ram",Localization.Text("Memory almost full"),Localization.Format("Memory usage: {0}%. Threshold: {1}%.",91,rule.RamThreshold),rule.Ram,"#FF8A80"),
+            CardLine("timer",Localization.Text("App not responding"),Localization.Format("Sample window: no response for {0} s. Threshold: {1} s.",20,rule.HungSeconds),rule.Hungs,"#9FD3FF")
+        })
+        {((FrameworkElement)line).Margin=new(0,0,0,8);list.Children.Add(line);}
+        var card=CardGlass(list,Math.Clamp(s.Radius,10,22));
+        var size=Measure(card,new Size(canvas.Width,canvas.Height));
+        PlaceCard(canvas,card,new((canvas.Width-size.Width)/2,BelowIsland(island)),"SmartWarnings");
+    }
+
+    // Clipboard: the history panel with a text, a color and an image clip.
+    internal static void DrawClipboardOn(Canvas canvas,Settings s,Rect island)
+    {
+        bool on=s.ClipboardHistory;
+        var tiles=new StackPanel{Orientation=Orientation.Horizontal};
+        FrameworkElement Tile(UIElement content,string caption)
+        {
+            var label=UI.Text(Localization.Text(caption),10,UI.Brush("#B8FFFFFF"));label.Margin=new(2,5,0,0);
+            return new StackPanel{Margin=new(0,0,10,0),Children={new Border{Width=96,Height=58,CornerRadius=new(9),ClipToBounds=true,Background=UI.Brush("#1FFFFFFF"),Child=content},label}};
+        }
+        tiles.Children.Add(Tile(new TextBlock{Text="MayBi",Foreground=System.Windows.Media.Brushes.White,FontSize=14,Margin=new(9,8,0,0)},"Text"));
+        tiles.Children.Add(Tile(new Border{Background=UI.Brush("#62858B"),Child=new TextBlock{Text="#62858B",FontSize=11,Foreground=System.Windows.Media.Brushes.White,
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}},"Color"));
+        tiles.Children.Add(Tile(new Border{Background=new System.Windows.Media.ImageBrush(PreviewArtwork.Coast){Stretch=System.Windows.Media.Stretch.UniformToFill}},"Image"));
+        var head=new DockPanel{Margin=new(0,0,0,9)};
+        var badge=new Border{CornerRadius=new(8),Padding=new(7,1,7,2),Background=UI.Brush(on?"#2E7CE38A":"#22FFFFFF"),
+            Child=UI.Text(Localization.Text(on?"On":"Off"),10,UI.Brush(on?"#9FF0B8":"#B8FFFFFF"))};
+        DockPanel.SetDock(badge,Dock.Right);head.Children.Add(badge);
+        var title=UI.Text(Localization.Text("Clipboard history"),12,System.Windows.Media.Brushes.White);title.FontWeight=FontWeights.SemiBold;head.Children.Add(title);
+        tiles.Opacity=on?1:.4;
+        var card=CardGlass(new StackPanel{Margin=new(14,12,4,10),Children={head,tiles}},Math.Clamp(s.Radius,10,22));
+        var size=Measure(card,new Size(canvas.Width,canvas.Height));
+        PlaceCard(canvas,card,new((canvas.Width-size.Width)/2,BelowIsland(island)),"Clipboard");
+    }
+
+    // Desktop tools: floating notes on the desktop, faded while auto-hide keeps them out of the way.
+    internal static void DrawNotesOn(Canvas canvas,Settings s)
+    {
+        if(!s.FloatingNoteEnabled)return;
+        (string Title,string Body,double X,double Y)[] notes=
+        [
+            (Localization.Text("Note"),"MayBi · 12:30",canvas.Width-230,70),
+            (Localization.Text("Floating notes"),"",canvas.Width-230,178)
+        ];
+        int index=0;
+        foreach(var (title,body,x,y) in notes)
+        {
+            var heading=UI.Text(title,12,System.Windows.Media.Brushes.White);heading.FontWeight=FontWeights.SemiBold;
+            var card=CardGlass(new StackPanel{Width=180,Margin=new(12,10,12,12),Children={heading,body.Length>0?UI.Text(body,11,UI.Brush("#B8FFFFFF")):NoteLines()}},12,
+                s.FloatingNoteAutoHide&&index==1?.35:1);
+            card.Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0xC8,0x3A,0x33,0x1E));
+            PlaceCard(canvas,card,new(x,y),"DesktopTools");
+            index++;
+        }
+    }
+
+    private static FrameworkElement NoteLines()
+    {
+        var lines=new StackPanel{Margin=new(0,6,0,0)};
+        foreach(double w in new[]{.9,.7,.8})lines.Children.Add(new Border{Height=4,Width=156*w,CornerRadius=new(2),Background=UI.Brush("#55FFFFFF"),
+            Margin=new(0,0,0,6),HorizontalAlignment=HorizontalAlignment.Left});
+        return lines;
+    }
+
     internal static void DrawFinderOn(Canvas canvas,Settings s,Rect island)
     {
         var palette=MayFinderAppearance.For(s);
