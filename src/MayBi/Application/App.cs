@@ -285,7 +285,7 @@ public sealed partial class App : Application
         var focusDeadline=Session.Focus.Deadline;
         if(Session.Focus.Complete(now))
         {
-            changed=true;Tools?.RecordLocalActivity("focus-finished");
+            changed=true;Tools?.RecordLocalActivity("focus-finished");SparkTimerEvent(PetCue.TimerFinished);
 
             if(Session.Focus.Phase=="work")
             {

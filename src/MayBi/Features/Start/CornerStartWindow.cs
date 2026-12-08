@@ -104,7 +104,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     internal void Open(bool activate=true)
     {
         if(disposed || !app.Settings.StartMenuEnabled || !IsVisible)return;
-        if(opened)return;EnsureContent();app.InterruptPetReaction();opened=true;app.PetEvent(PetCue.Menu);
+        if(opened)return;StopExpedition();EnsureContent();app.InterruptPetReaction();opened=true;app.PetEvent(PetCue.Menu);
         previousWindow=activate?Native.GetForegroundWindow():IntPtr.Zero;
         RefreshGreeting();if(search.Text.Length>0)search.Clear();content.Visibility=Visibility.Visible;trigger.IsHitTestVisible=false;trigger.Focusable=false;phonePresence?.SetInteractive(true);SyncCompanion();QueueRecent();
         outside?.Dispose();outside=diagnostic?null:new OutsideClick(this,()=>Collapse(false),p=>contour.FillContains(p),additionalScreenArea:AdditionalArea);
@@ -163,12 +163,12 @@ internal sealed partial class CornerStartWindow:StableWindow
         contour=paintedContour;
         if(visibilitySlide.Y!=0){contour=paintedContour.Clone();contour.Transform=new TranslateTransform(0,visibilitySlide.Y);contour.Freeze();}
         MayFinderGlass.Shape(this);
-        CornerStartVisual.PlaceFace(faceHost,faceSlide,corner,p,h);
+        CornerStartVisual.PlaceFace(faceHost,faceSlide,corner,p,h);if(expedition!=null)faceHost.Opacity=1-expeditionFaceBlend;
         content.Opacity=Math.Clamp((p-.45)/.55,0,1);contentSlide.Y=(CornerStartLayout.Top(corner)?-1:1)*14*(1-p);content.IsHitTestVisible=opened && p>.9;PositionCompanion();
     }
     internal void ApplySettings()
     {
-        if(disposed)return;app.Settings.NormalizeStartMenu();if(!app.Settings.StartMenuEnabled)Collapse(false);ApplyContentCorner();CornerStartVisual.Color(skin,MayFinderAppearance.Live);MayFinderAppearance.Apply(content);MayFinderGlass.Apply(this);
+        if(disposed)return;StopExpedition();app.Settings.NormalizeStartMenu();if(!app.Settings.StartMenuEnabled)Collapse(false);ApplyContentCorner();CornerStartVisual.Color(skin,MayFinderAppearance.Live);MayFinderAppearance.Apply(content);MayFinderGlass.Apply(this);
         ApplyEyeColor(faceHost);if(dropFace?.Content is DependencyObject headerEyes)ApplyEyeColor(headerEyes);
         screen=Forms.Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==app.Settings.StartMenuMonitor)??Forms.Screen.PrimaryScreen??Forms.Screen.AllScreens[0];
         double scale=Native.Scale(screen);var bounds=screen.WorkingArea;
@@ -182,8 +182,8 @@ internal sealed partial class CornerStartWindow:StableWindow
         if(parent is Border {Width:5,Height:13} eye)eye.Background=MayFinderAppearance.Ink;
         foreach(var child in LogicalTreeHelper.GetChildren(parent))if(child is DependencyObject next)ApplyEyeColor(next);
     }
-    private void Tick(){if((app.CurrentUpdate&RuntimeChange.Clock)!=0)CheckVisibility();}
-    private void VisibilityChanged(VisibilitySnapshot snapshot){ConfigureStartKeys(snapshot);CheckVisibility();}
+    private void Tick(){if((app.CurrentUpdate&RuntimeChange.Clock)!=0){CheckVisibility();ExpeditionTick();}}
+    private void VisibilityChanged(VisibilitySnapshot snapshot){ConfigureStartKeys(snapshot);CheckVisibility();if(expedition!=null&&!ExpeditionSafe)StopExpedition();}
     private void CheckVisibility()
     {
         if(disposed || initializingSource)return;
@@ -226,7 +226,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     }
     internal void DisposeMenu()
     {
-        if(disposed)return;HidePower(true);disposed=true;if(powerTimer!=app.PowerTimer)powerTimer?.Dispose();phonePresence?.Dispose();startKeys?.Dispose();phone?.Close();CancelSearchRequest();searchLifetime.Cancel();searchLifetime.Dispose();outside?.Dispose();outside=null;
+        if(disposed)return;StopExpedition();HidePower(true);disposed=true;if(powerTimer!=app.PowerTimer)powerTimer?.Dispose();phonePresence?.Dispose();startKeys?.Dispose();phone?.Close();CancelSearchRequest();searchLifetime.Cancel();searchLifetime.Dispose();outside?.Dispose();outside=null;
         visibilityGeneration++;visibilityCoordinator.Changed-=VisibilityChanged;visibilitySlide.BeginAnimation(TranslateTransform.YProperty,null);animations.Clear();
         BeginAnimation(CompanionProperty,null);BeginAnimation(ProgressProperty,null);BeginAnimation(HoverProperty,null);eyelid.BeginAnimation(ScaleTransform.ScaleYProperty,null);leftEyelid.BeginAnimation(ScaleTransform.ScaleYProperty,null);faceTilt.BeginAnimation(RotateTransform.AngleProperty,null);headerTilt.BeginAnimation(RotateTransform.AngleProperty,null);headerLid.BeginAnimation(ScaleTransform.ScaleYProperty,null);
         app.SettingsChanged-=ApplySettings;app.Updated-=Tick;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=DisplayChanged;

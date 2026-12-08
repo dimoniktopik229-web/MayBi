@@ -10,18 +10,21 @@ public sealed partial class Settings
     public int PetReactionCooldownSeconds {get;set;}=90;
     public string PowerTimerAppearance {get;set;}="Auto";
 }
-internal enum PetCue { Menu,Search,AppLaunch,Minute,Music,Drag,Idle,Wake,Notification,Stretch,Sneeze,Bubbles,TimerStart,TimerCancel,Jail,CpuPeak,Download,IdlePlay }
+internal enum PetCue { Menu,Search,AppLaunch,Minute,Music,Drag,Idle,Wake,Notification,Stretch,Sneeze,Bubbles,TimerStart,TimerCancel,Jail,CpuPeak,Download,IdlePlay,WindowFocus,WindowMaximized,WindowRestored,TimerPause,TimerResume,TimerFinished,IslandWalk }
 internal enum TimerAppearance { Liquid,Spring,Quiet }
 internal sealed class PetReactionPolicy
 {
     private readonly Func<int,int> random;
-    private long nextRare,nextJail;
+    private long nextRare,nextJail,nextWindow;
+    internal static bool SparkOnly(PetCue cue)=>cue is PetCue.WindowFocus or PetCue.WindowMaximized or PetCue.WindowRestored or PetCue.TimerPause or PetCue.TimerResume or PetCue.TimerFinished or PetCue.IslandWalk;
     private PetCue? previous;
     internal PetReactionPolicy(Func<int,int>? random=null)=>this.random=random??Random.Shared.Next;
-    internal static bool Rare(PetCue cue)=>cue is PetCue.Stretch or PetCue.Sneeze or PetCue.Bubbles or PetCue.Jail or PetCue.CpuPeak or PetCue.Download or PetCue.IdlePlay;
+    internal static bool Rare(PetCue cue)=>cue is PetCue.Stretch or PetCue.Sneeze or PetCue.Bubbles or PetCue.Jail or PetCue.CpuPeak or PetCue.Download or PetCue.IdlePlay or PetCue.IslandWalk;
     internal bool Accept(PetCue cue,long now,Settings settings,bool allowed)
     {
         if(!allowed||!settings.PetLiveReactions)return false;
+        if(SparkOnly(cue)&&settings.PetCharacter!="Spark")return false;
+        if(cue is PetCue.WindowFocus or PetCue.WindowMaximized or PetCue.WindowRestored){if(now<nextWindow)return false;nextWindow=now+12000;}
         if(!Rare(cue))return true;
         if(cue==PetCue.Jail&&now<nextJail)return false;
         if(!settings.PetRareReactions||now<nextRare||previous==cue)return false;

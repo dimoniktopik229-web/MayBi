@@ -62,6 +62,9 @@ internal static class SelfTests
         MayFinderHideTests.Run(Test);
         ForegroundGameTests.Run(Test);
         VisibilitySyncTests.Run(Test);
+        PetWindowReactionTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
+        StartSparkChoreographyTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
+        StartUpperExpeditionFootworkTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         MayFinderTrayShownPopupTests.Run(Test);
         MayFinderDisplayAudioTests.Run(Test);
         MayFinderWindowProjectionTests.Run(Test);

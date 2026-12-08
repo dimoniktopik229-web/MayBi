@@ -35,12 +35,12 @@ internal sealed partial class AssistantOrb : FrameworkElement
     private int countdownSecond=int.MinValue;
     internal PowerCountdownMood? CountdownMood=>countdownMood;
     internal int CountdownReactions {get;private set;}
-    internal void ReactToCountdown(PowerCountdownMood? mood,int seconds)
+    internal void ReactToCountdown(PowerCountdownMood? mood,int seconds,bool completed=false)
     {
         bool changed=countdownMood!=mood;countdownMood=mood;
         if(!changed&&countdownSecond==seconds)return;countdownSecond=seconds;
         if(changed){StopCountdownGesture();RefreshIdle();InvalidateVisual();Move(expression,ScaleTransform.ScaleYProperty,EyeScale,160);}
-        if(mood==null){bool acknowledge=countdownHadTimer;countdownHadTimer=false;if(acknowledge&&state==AssistantState.Idle)TimerAcknowledgement(true);return;}
+        if(mood==null){bool acknowledge=countdownHadTimer;countdownHadTimer=false;if(acknowledge&&state==AssistantState.Idle){if(completed&&Character=="Spark")PlayPetCue(PetCue.TimerFinished);else TimerAcknowledgement(true);}return;}
         if(mood==PowerCountdownMood.Calm||!CanPlayCountdownScene)return;
         if(countdownPack!=PowerReactionPack.Legacy&&!changed||mood==PowerCountdownMood.Burst&&!changed)return;
         CountdownReactions++;PlayCountdownPhase(mood.Value);
