@@ -824,5 +824,7 @@
   "GameBoostPauseUpdates": false,
   "GameBoostTrimStandby": false,
   "GameBoostCloseApps": false,
-  "GameBoostApps": []
+  "GameBoostApps": [],
+  "GameBoostGames": [],
+  "GameBoostScope": "Any"
 }

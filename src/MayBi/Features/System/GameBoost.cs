@@ -209,7 +209,18 @@ internal sealed class GameBoostRuntime:IDisposable
     private const string JournalFile="game-boost-restore";
     internal bool HoldsMayBiStill=>Boost.Active&&app.Settings.GameBoostStopMayBiMotion;
 
-    private bool Playing(VisibilitySnapshot snapshot)=>app.Settings.GameBoostEnabled&&snapshot.Eligible&&(snapshot.Game||snapshot.FullscreenManaged);
+    private bool Playing(VisibilitySnapshot snapshot)
+    {
+        if(!app.Settings.GameBoostEnabled)return false;
+        string? process=null;
+        if(app.Settings.GameBoostGames.Count>0&&snapshot.ExternalForeground!=IntPtr.Zero)
+        {
+            GetWindowThreadProcessId(snapshot.ExternalForeground,out uint id);
+            try{using var p=System.Diagnostics.Process.GetProcessById((int)id);process=p.ProcessName;}
+            catch(Exception ex) when(ex is ArgumentException or InvalidOperationException){}
+        }
+        return GameBoostPolicy.Starts(app.Settings,snapshot.Eligible&&(snapshot.Game||snapshot.FullscreenManaged),process);
+    }
 
     private void Changed(VisibilitySnapshot snapshot)
     {
@@ -241,7 +252,7 @@ internal sealed class GameBoostRuntime:IDisposable
 
     private void Start(VisibilitySnapshot snapshot)
     {
-        GetWindowThreadProcessId(snapshot.RuleWindow,out uint process);
+        GetWindowThreadProcessId(snapshot.RuleWindow!=IntPtr.Zero?snapshot.RuleWindow:snapshot.ExternalForeground,out uint process);
         Boost.Begin(app.Settings,(int)process);
         if(app.Settings.GameBoostStopMayBiMotion)app.SetGameForegroundPaused(true);
     }

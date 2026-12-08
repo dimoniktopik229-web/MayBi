@@ -62,6 +62,10 @@ internal static class GameBoostTests
         check("Game mode skips administrator items without rights and says so",limited.Running.Contains("WSearch")&&plain.Notes.Count==2);
         plain.Restore();
         check("Game mode app list accepts names and paths",GameBoostPolicy.Parse("Discord.exe, \"C:\\Steam\\steam.exe\";;spotify").SequenceEqual(new[]{"Discord","steam","spotify"}));
+        var rule=new Settings{GameBoostEnabled=true,GameBoostGames=["Witcher3"]};
+        check("Listed games start game mode in a window; other fullscreen games follow the chosen scope",GameBoostPolicy.Starts(rule,false,"witcher3")&&GameBoostPolicy.Starts(rule,true,"other")&&!GameBoostPolicy.Starts(rule,false,"other"));
+        rule.GameBoostScope="Mine";
+        check("Only my games ignores other fullscreen games",!GameBoostPolicy.Starts(rule,true,"other")&&GameBoostPolicy.Starts(rule,true,"Witcher3")&&!GameBoostPolicy.Starts(new Settings{GameBoostGames=["Witcher3"]},true,"Witcher3"));
         var presets=new SettingsPresetLibrary();
         var mine=new Settings{Width=333,EcoMode=true,AutoStart=false,UiLanguage="ru"};
         check("Settings presets save under a name and replace the same name",SettingsPresetPolicy.Save(presets,"Night",mine,DateTime.UtcNow)&&SettingsPresetPolicy.Save(presets,"night ",mine,DateTime.UtcNow)&&presets.Presets.Count==1&&!SettingsPresetPolicy.Save(presets,"  ",mine,DateTime.UtcNow));

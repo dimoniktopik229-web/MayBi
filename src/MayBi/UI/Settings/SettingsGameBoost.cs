@@ -17,6 +17,8 @@ public sealed partial class SettingsWindow
         new("Game mode","Game mode","While a game is in front, MayBi turns off what costs frames and puts it all back afterwards.","gamepad","motion-performance",
         [
             new("boost","Game mode","Starts a few seconds after a fullscreen game comes to the front and ends when you leave it.","gamepad"),
+            new("boostScope","Start for","Any fullscreen game, or only the games in your list.","nav-launch"),
+            new("boostGames","My games","Games that always start game mode, even in a window.","gamepad"),
             new("boostGameMode","Windows Game Mode","Lets Windows give the game the processor first.","gamepad"),
             new("boostRecording","No background recording","Stops Xbox Game Bar from recording the last minutes in the background.","settings-capture"),
             new("boostPower","High performance power plan","Switches the power plan while you play and returns your own plan after.","power"),
@@ -42,6 +44,8 @@ public sealed partial class SettingsWindow
     private void AddGameBoostEditors(Dictionary<string,FrameworkElement> editors)
     {
         editors["boost"]=GeneralSwitch(Draft.GameBoostEnabled,value=>Draft.GameBoostEnabled=value);
+        editors["boostScope"]=IllustratedChoice(new[]{("Any","Any fullscreen game"),("Mine","Only my games")},Draft.GameBoostScope,value=>Draft.GameBoostScope=value);
+        editors["boostGames"]=GameListEditor();
         editors["boostGameMode"]=GeneralSwitch(Draft.GameBoostWindowsGameMode,value=>Draft.GameBoostWindowsGameMode=value);
         editors["boostRecording"]=GeneralSwitch(Draft.GameBoostNoBackgroundRecording,value=>Draft.GameBoostNoBackgroundRecording=value);
         editors["boostPower"]=GeneralSwitch(Draft.GameBoostHighPerformancePower,value=>Draft.GameBoostHighPerformancePower=value);
@@ -66,6 +70,63 @@ public sealed partial class SettingsWindow
         var appsSwitch=GeneralSwitch(Draft.GameBoostCloseApps,value=>Draft.GameBoostCloseApps=value);
         appsSwitch.Margin=new(10,0,0,0);
         editors["boostApps"]=new StackPanel{Orientation=Orientation.Horizontal,Children={apps,appsSwitch}};
+    }
+
+    // Chips for each listed game and an Add button with the apps open right now or a file picker.
+    private FrameworkElement GameListEditor()
+    {
+        var host=new WrapPanel{MaxWidth=300,HorizontalAlignment=HorizontalAlignment.Right};
+        void Rebuild()
+        {
+            host.Children.Clear();
+            foreach(string game in Draft.GameBoostGames)
+            {
+                string name=game;
+                var remove=UI.CaptionButton("Remove game",()=>{Draft.GameBoostGames.RemoveAll(g=>g.Equals(name,StringComparison.OrdinalIgnoreCase));Save();Rebuild();});
+                remove.Content=new TextBlock{Text="×",FontSize=13,Foreground=SettingsTheme.Quiet,Margin=new(0,-2,0,0)};
+                remove.Padding=new(4,0,2,0);remove.BorderThickness=new(0);remove.Background=Brushes.Transparent;remove.MinHeight=0;
+                AutomationProperties.SetName(remove,Localization.Text("Remove game")+": "+name);
+                var chip=new Border{CornerRadius=new(12),Padding=new(10,3,4,4),Margin=new(0,0,6,6),Background=SettingsTheme.IconSurface,BorderBrush=SettingsTheme.Line,BorderThickness=new(.7),
+                    Child=new StackPanel{Orientation=Orientation.Horizontal,Children={UI.Caption(name,12,SettingsTheme.Bone),remove}}};
+                host.Children.Add(chip);
+            }
+            var add=UI.CaptionButton("Add game",()=>{});
+            add.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={Icons.Create("plus",12,SettingsTheme.Bone),new TextBlock{Text=Localization.Text("Add game"),Margin=new(6,0,0,0),FontSize=12,Foreground=SettingsTheme.Bone}}};
+            add.Padding=new(10,4,12,5);add.Tag=new CornerRadius(12);add.Margin=new(0,0,6,6);
+            add.Click+=(_,_)=>
+            {
+                var menu=new ContextMenu{PlacementTarget=add,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};
+                void Put(string process)
+                {
+                    process=GameBoostPolicy.ProcessName(process);
+                    if(process.Length==0||Draft.GameBoostGames.Contains(process,StringComparer.OrdinalIgnoreCase)||Draft.GameBoostGames.Count>=64)return;
+                    Draft.GameBoostGames.Add(process);Save();Rebuild();
+                }
+                var running=System.Diagnostics.Process.GetProcesses().Where(p=>{try{return p.MainWindowHandle!=IntPtr.Zero&&p.Id!=Environment.ProcessId;}catch(InvalidOperationException){return false;}})
+                    .Select(p=>{string n=p.ProcessName;string title;try{title=p.MainWindowTitle;}catch(InvalidOperationException){title="";}p.Dispose();return (n,title);})
+                    .Where(x=>GameBoostPolicy.MayClose(x.n,null)&&!Draft.GameBoostGames.Contains(x.n,StringComparer.OrdinalIgnoreCase))
+                    .DistinctBy(x=>x.n,StringComparer.OrdinalIgnoreCase).OrderBy(x=>x.n,StringComparer.OrdinalIgnoreCase).Take(20).ToList();
+                if(running.Count>0)menu.Items.Add(new MenuItem{Header=Localization.Text("Open now"),IsEnabled=false});
+                foreach(var (n,title) in running)
+                {
+                    var item=new MenuItem{Header=title.Length>0?$"{n} — {(title.Length>40?title[..37]+"…":title)}":n};
+                    string chosen=n;item.Click+=(_,_)=>Put(chosen);menu.Items.Add(item);
+                }
+                if(running.Count>0)menu.Items.Add(new Separator());
+                var browse=new MenuItem{Header=Localization.Text("Choose a game file…")};
+                browse.Click+=(_,_)=>
+                {
+                    var dialog=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text("Choose a game file…"),Filter=Localization.Text("Programs")+"|*.exe"};
+                    if(dialog.ShowDialog(this)==true)Put(dialog.FileName);
+                };
+                menu.Items.Add(browse);
+                menu.IsOpen=true;
+            };
+            AutomationProperties.SetAutomationId(add,"game-boost-add-game");
+            host.Children.Add(add);
+        }
+        Rebuild();
+        return host;
     }
 
     private static bool IsGameBoostOption(string id)=>id.StartsWith("boost",StringComparison.Ordinal);

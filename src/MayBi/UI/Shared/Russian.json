@@ -9787,5 +9787,16 @@
   "You can save up to 24 presets.": "Можно сохранить до 24 пресетов.",
   "Apply preset": "Применить пресет",
   "Remove preset": "Удалить пресет",
-  "No presets yet. Give your current settings a name above to keep them.": "Пресетов пока нет. Дайте текущим настройкам название выше, чтобы сохранить их."
+  "No presets yet. Give your current settings a name above to keep them.": "Пресетов пока нет. Дайте текущим настройкам название выше, чтобы сохранить их.",
+  "Start for": "Включать для",
+  "Any fullscreen game, or only the games in your list.": "Любой полноэкранной игры или только игр из вашего списка.",
+  "My games": "Мои игры",
+  "Games that always start game mode, even in a window.": "Игры, которые всегда включают игровой режим, даже в окне.",
+  "Any fullscreen game": "Любой полноэкранной игры",
+  "Only my games": "Только моих игр",
+  "Remove game": "Убрать игру",
+  "Add game": "Добавить игру",
+  "Open now": "Открыто сейчас",
+  "Choose a game file…": "Выбрать файл игры…",
+  "Programs": "Программы"
 }
