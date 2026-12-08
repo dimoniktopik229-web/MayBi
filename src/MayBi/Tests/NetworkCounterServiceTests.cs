@@ -74,6 +74,9 @@ internal static class NetworkCounterServiceTests
         int nativeFactories=0;NetworkCounterService.TestFactory=()=>{nativeFactories++;throw new InvalidOperationException();};
         try{using var access=new NetworkCounterAccess(true,automaticEnabled:()=>true);var state=access.AutomaticState;access.Demand();access.RequestSetup().GetAwaiter().GetResult();test("Network service diagnostics never open SCM or request setup",nativeFactories==0&&!state.ServiceInstalled&&!state.ServiceRunning);}
         finally{NetworkCounterService.TestFactory=null;}
+        var serviceState=new NetworkCounterAutomaticState(true,true,false,false,"fixture"){ServiceInstalled=true,ServiceRunning=true};
+        test("Network service that starts another MayBi copy offers updating instead of removal",MayFinderWidgets.NetworkServiceAction(serviceState with{ServiceLaunchesOtherCopy=true})=="Update MayBi service"&&MayFinderWidgets.NetworkServiceAction(serviceState)=="Remove MayBi service");
+        test("Network service client path comparison ignores case and flags another copy",NetworkCounterAccess.LaunchesOtherCopy(@"D:\old\MayBi.exe",@"D:\new\MayBi.exe")&&!NetworkCounterAccess.LaunchesOtherCopy(@"D:\New\MayBi.exe",@"d:\new\mayBi.EXE")&&!NetworkCounterAccess.LaunchesOtherCopy(@"D:\new\MayBi.exe",null));
         foreach(bool denied in new[]{false,true})
         {
             var counter=new Counter{Denied=denied};var waits=new List<int>();bool stopped=false;
