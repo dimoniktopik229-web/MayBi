@@ -22,6 +22,7 @@ public sealed partial class App : Application
     private OverlayWindow? overlay;
     private CornerStartWindow? startMenu;
     internal WallpaperController? Wallpapers {get;private set;}
+    internal DesktopEffectsController? DesktopEffects {get;private set;}
     internal LiveLockScreen? LiveLock {get;private set;}
     internal MayFinderWindow? MayFinder {get;private set;}
     internal MayDockCoordinator? DesktopDock {get;private set;}
@@ -265,7 +266,8 @@ public sealed partial class App : Application
             ExplorerStyle = new ExplorerStyleController(this, explorerStyleFixtureWindow);
         if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);GameBoost=new GameBoostRuntime(this);}
         if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"),persistSceneSettings:()=>Store.Save("settings",Settings));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;
-            LiveLock=new LiveLockScreen(Settings,Wallpapers,Store.Log);SettingsChanged+=LiveLock.SettingsChanged;}
+            LiveLock=new LiveLockScreen(Settings,Wallpapers,Store.Log);SettingsChanged+=LiveLock.SettingsChanged;
+            DesktopEffects=new DesktopEffectsController(this);SettingsChanged+=DesktopEffects.SettingsChanged;}
         Assistant.Changed+=RefreshAssistantTray;if(diagnosticPath==null)Assistant.StartBackgroundFeatures();
         Notifications.Changed+=()=>overlay.RefreshNotice();
         var releaseRepository=System.Reflection.CustomAttributeExtensions.GetCustomAttributes<System.Reflection.AssemblyMetadataAttribute>(typeof(App).Assembly).FirstOrDefault(a=>a.Key=="MayBiReleaseRepository")?.Value;
@@ -555,6 +557,7 @@ public sealed partial class App : Application
         Safe(()=>WindowBorders?.Dispose());
         Safe(()=>nativeRunDialog?.Dispose());
         Safe(()=>{if(LiveLock!=null){SettingsChanged-=LiveLock.SettingsChanged;LiveLock.Dispose();LiveLock=null;}});
+        Safe(()=>{if(DesktopEffects!=null){SettingsChanged-=DesktopEffects.SettingsChanged;DesktopEffects.Dispose();DesktopEffects=null;}});
         Safe(()=>{if(Wallpapers!=null)SettingsChanged-=Wallpapers.SettingsChanged;Wallpapers?.Dispose();});
         Safe(TrayCaptureHost.Stop);
         Safe(()=>DesktopDock?.Dispose());Safe(()=>Tools?.Dispose());Safe(()=>MayFinder?.Dispose());Safe(()=>startMenu?.DisposeMenu());
