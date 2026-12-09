@@ -35,20 +35,20 @@ public sealed partial class OverlayWindow
         app.Notifications.MarkDisplayed();
         bool hideText=notice.Kind=="external" && !app.Settings.ExternalNotificationText;
         var grid=new Grid();grid.ColumnDefinitions.Add(new(){Width=GridLength.Auto});grid.ColumnDefinitions.Add(new());grid.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-        var glyph=NoticeAvatar.Create(notice,40);glyph.Margin=new(0,0,12,0);glyph.VerticalAlignment=VerticalAlignment.Center;
+        var glyph=NoticeAvatar.Create(notice,44);glyph.Margin=new(0,0,12,0);glyph.VerticalAlignment=VerticalAlignment.Center;
         grid.Children.Add(glyph);
         var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(text,1);
         var sourceLine=new DockPanel();
         int repeatCount=app.Notifications.CurrentRepeatCount;
         noticeRepeats=UI.Text(repeatCount>1?$"×{repeatCount}":"",10,UI.Muted);noticeRepeats.Margin=new(5,0,0,0);noticeRepeats.Visibility=repeatCount>1?Visibility.Visible:Visibility.Collapsed;
         DockPanel.SetDock(noticeRepeats,Dock.Right);sourceLine.Children.Add(noticeRepeats);
-        var source=UI.Text(NotificationCenterText.Kind(notice)+Localization.Text("  ·  ")+Localization.Text("now"),11,UI.Muted);source.TextWrapping=TextWrapping.NoWrap;source.TextTrimming=TextTrimming.CharacterEllipsis;sourceLine.Children.Add(source);text.Children.Add(sourceLine);
+        var source=UI.Text(NotificationCenterText.Kind(notice)+Localization.Text("  ·  ")+Localization.Text("now"),11,UI.Muted);source.FontWeight=FontWeights.Medium;source.TextWrapping=TextWrapping.NoWrap;source.TextTrimming=TextTrimming.CharacterEllipsis;sourceLine.Children.Add(source);text.Children.Add(sourceLine);
         var title=UI.Text(notice.Title,14);title.FontWeight=FontWeights.SemiBold;title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;title.Margin=new(0,2,0,0);text.Children.Add(title);
         string line=hideText?Localization.Text("New notification"):notice.Detail;
         if(line.Length>0){var body=UI.Text(line,12,UI.Muted);body.TextWrapping=TextWrapping.NoWrap;body.TextTrimming=TextTrimming.CharacterEllipsis;body.Margin=new(0,1,0,0);text.Children.Add(body);}
         grid.Children.Add(text);
         var more=Icons.Button("chevron-right","View all notifications",()=>{CloseBanner(false);OpenNotificationCenter();},false,26);more.Background=Brushes.Transparent;more.Margin=new(8,0,0,0);more.Opacity=.6;more.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(more,2);grid.Children.Add(more);
-        bannerProgress=new Border{Height=2,CornerRadius=new(1),Background=UI.Brush(app.Settings.Accent),HorizontalAlignment=HorizontalAlignment.Left,Margin=new(52,10,0,0),Opacity=.85,RenderTransformOrigin=new(0,.5),RenderTransform=new ScaleTransform(1,1)};
+        bannerProgress=new Border{Height=2,CornerRadius=new(1),Background=UI.Brush(app.Settings.Accent),HorizontalAlignment=HorizontalAlignment.Left,Margin=new(56,10,0,0),Opacity=.85,RenderTransformOrigin=new(0,.5),RenderTransform=new ScaleTransform(1,1)};
         var content=new StackPanel();content.Children.Add(grid);content.Children.Add(bannerProgress);
         var hit=new Border{Child=content,Background=Brushes.Transparent,Cursor=Cursors.Hand,Padding=new(2,0,2,0)};
         System.Windows.Automation.AutomationProperties.SetName(hit,NotificationCenterText.Kind(notice)+": "+notice.Title);
@@ -62,7 +62,7 @@ public sealed partial class OverlayWindow
         noticeCard=new(){Child=hit,Width=width-inset*2,Margin=new(0,surface.Notch?10:12,0,0),VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Center};
         visuals.Children.Add(noticeCard);compact.IsHitTestVisible=false;compact.Opacity=0;Show();Dimensions();
         hit.Measure(new Size(noticeCard.Width,double.PositiveInfinity));
-        bannerProgress.Width=Math.Max(0,noticeCard.Width-52);
+        bannerProgress.Width=Math.Max(0,noticeCard.Width-56);
         motion.Go(surface,IslandSurface.SurfaceWidthProperty,width,app.Settings.AnimationMs);
         motion.Go(surface,IslandSurface.SurfaceHeightProperty,hit.DesiredSize.Height+(surface.Notch?24:26),app.Settings.AnimationMs);
         ControlFeedback.Notice(noticeCard,app.Settings.NotificationAnimation);

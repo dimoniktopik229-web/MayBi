@@ -16,7 +16,7 @@ internal static class NotificationCenterText
         if(age<TimeSpan.FromDays(1))return Localization.Format("{0} h ago",(int)age.TotalHours);
         return at.ToLocalTime().ToString("dd MMM HH:mm",Localization.DisplayCulture);
     }
-    internal static string Kind(InternalNotice notice)=>notice.Kind=="external"?notice.Source??"App":Localization.Text(notice.Kind switch{"timer"=>"Timer","focus"=>"Focus","downloads"=>"Downloads","updates"=>"Update",_=>"MayBi"});
+    internal static string Kind(InternalNotice notice)=>notice.Kind=="external"?notice.Source??"App":!string.IsNullOrWhiteSpace(notice.Source)&&notice.Kind=="downloads"?notice.Source:Localization.Text(notice.Kind switch{"timer"=>"Timer","focus"=>"Focus","downloads"=>"Downloads","updates"=>"Update",_=>"MayBi"});
     internal static string Icon(string kind)=>kind switch{"timer"=>"timer","focus"=>"focus","downloads"=>"folder","updates"=>"settings",_=>"bell"};
 }
 

@@ -285,6 +285,7 @@ public sealed partial class App : Application
         void ConfigureExternal()=>ExternalNotifications?.Configure(Settings.ExternalNotifications && !diagnosticMode);
         SettingsChanged+=ConfigureExternal;ConfigureExternal();
         ConfigureDownloads();
+        InitializeProgress();
         Media.Changed+=()=>PublishUpdate(RuntimeChange.Media);
         Audio.Changed+=()=>{PrivateDiagnostics.SetServiceState(DiagnosticService.Audio,Audio.Available?DiagnosticServiceState.Ready:DiagnosticServiceState.Degraded);PublishUpdate(RuntimeChange.Audio);};
         Productivity.Changed+=()=>PublishUpdate(RuntimeChange.Productivity);Calendar.Changed+=()=>PublishUpdate(RuntimeChange.Calendar);
@@ -566,7 +567,7 @@ public sealed partial class App : Application
         Safe(()=>PowerTimer?.Dispose());
         Safe(DisposeRuntimeRecovery);
         Safe(()=>{if(Assistant!=null)Assistant.Changed-=RefreshAssistantTray;Assistant?.Dispose();});Safe(()=>assistantWindow?.Close());
-        Safe(()=>welcomeWindow?.Close());Safe(()=>tick?.Stop());Safe(()=>Weather?.Dispose());Safe(()=>AmbientAudio?.Dispose());Safe(Lyrics.Dispose);Safe(CountdownAudio.Dispose);Safe(()=>Downloads?.Dispose());Safe(()=>ExternalNotifications?.Dispose());Safe(()=>Updates?.Dispose());Safe(()=>ReleaseFeed?.Dispose());
+        Safe(()=>welcomeWindow?.Close());Safe(()=>tick?.Stop());Safe(()=>Weather?.Dispose());Safe(()=>AmbientAudio?.Dispose());Safe(Lyrics.Dispose);Safe(CountdownAudio.Dispose);Safe(()=>Downloads?.Dispose());Safe(()=>Progress?.Dispose());Safe(()=>ExternalNotifications?.Dispose());Safe(()=>Updates?.Dispose());Safe(()=>ReleaseFeed?.Dispose());
         Safe(()=>{if(Session!=null) SaveSession();});
         Safe(()=>Previews?.Dispose());Safe(()=>overlay?.Cleanup());Safe(()=>Awake?.Dispose());Safe(()=>Productivity?.Dispose());Safe(()=>Media?.Dispose());Safe(()=>Audio?.Dispose());Safe(()=>Brightness?.Dispose());
         Safe(()=>

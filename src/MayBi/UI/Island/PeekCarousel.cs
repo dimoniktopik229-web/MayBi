@@ -55,9 +55,11 @@ public sealed partial class OverlayWindow
         var ids=hoverDeckCache??=HoverPagePolicy.Pages(app.Settings);
 
         if((fileDragActive || shelfDropBrowsing) && !ids.Contains("files"))ids=ids.Append("files").ToArray();
+        // Running transfers lead the deck while they last.
+        if(ProgressPeekWanted && !ids.Contains(ProgressPeekId))ids=ids.Prepend(ProgressPeekId).ToArray();
         return ids;
     }
-    private static string PeekName(string id)=>IslandPanelPresentation.HoverName(id);
+    private static string PeekName(string id)=>id==ProgressPeekId?Localization.Text("Transfers"):IslandPanelPresentation.HoverName(id);
     private bool peekInitialized;
     private void EnsurePeekDeck(){if(peekInitialized)return;peekInitialized=true;InitializePeekDeck();}
     private void InitializePeekDeck()
@@ -73,7 +75,7 @@ public sealed partial class OverlayWindow
         peekVolume=new Slider{Minimum=0,Maximum=100,Height=26,Margin=new(7,0,9,0),VerticalAlignment=VerticalAlignment.Center};UI.LocalizedName(peekVolume,"Preview volume");peekVolume.ValueChanged+=(_,_)=>{if(!updating){app.Audio.SetVolume(peekVolume.Value/100);}};Grid.SetColumn(peekVolume,3);controls.Children.Add(peekVolume);Grid.SetColumn(output,4);controls.Children.Add(output);var mixerButton=PeekIcon("mixer","Open mixer from preview",OpenMixer);Grid.SetColumn(mixerButton,5);controls.Children.Add(mixerButton);Grid.SetRow(controls,3);Grid.SetColumnSpan(controls,3);peekMedia.Children.Add(controls);AddPeekView("media",peekMedia);
         var footer=new Grid{Margin=new(0,2,0,0)};peekFooter=footer;footer.ColumnDefinitions.Add(new(){Width=new GridLength(50)});footer.ColumnDefinitions.Add(new());footer.ColumnDefinitions.Add(new(){Width=new GridLength(48)});footer.ColumnDefinitions.Add(new(){Width=new GridLength(74)});footer.Children.Add(peekPageName);
         var dots=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};peekDotStrip=dots;Grid.SetColumn(dots,1);footer.Children.Add(dots);
-        foreach(var id in HoverPagePolicy.Ids)
+        foreach(var id in HoverPagePolicy.Ids.Append(ProgressPeekId))
         {
             var dot=PlainPeekButton("Show "+PeekName(id)+" preview",()=>SelectPeek(id));dot.Width=14;dot.Height=22;dot.Content=new Border{Width=4,Height=4,CornerRadius=new(2),Background=Brushes.White,Opacity=.3};peekDots[id]=dot;dots.Children.Add(dot);
         }
@@ -117,7 +119,7 @@ public sealed partial class OverlayWindow
         {
             var view=id switch
             {
-                "stopwatch"=>(FrameworkElement)new StopwatchView(app),"calendar"=>BuildPeekCalendar(),"notes"=>BuildPeekNote(),"files"=>BuildPeekShelf(),"system"=>BuildPeekSystem(),"clips" or "tasks"=>BuildToolPeek(id),_=>BuildExtraPeek(id)
+                "stopwatch"=>(FrameworkElement)new StopwatchView(app),ProgressPeekId=>BuildProgressPeek(),"calendar"=>BuildPeekCalendar(),"notes"=>BuildPeekNote(),"files"=>BuildPeekShelf(),"system"=>BuildPeekSystem(),"clips" or "tasks"=>BuildToolPeek(id),_=>BuildExtraPeek(id)
             };
             AddPeekView(id,view);
         }
@@ -272,7 +274,7 @@ public sealed partial class OverlayWindow
         if(refreshAmbient)UpdateAmbientMotion();
         if(peekVolume!=null && !peekVolume.IsMouseCaptureWithin && !peekVolume.IsKeyboardFocusWithin){bool previous=updating;updating=true;try{peekVolume.Value=app.Audio.Volume*100;}finally{updating=previous;}}
         peekMute.IsEnabled=peekOutput.IsEnabled=peekVolume!.IsEnabled=app.Audio.Available;Motion.Icon(peekMute,app.Audio.Muted?"muted":"volume",14);peekTrackPrevious.IsEnabled=app.Media.CanPrevious;peekTrackNext.IsEnabled=app.Media.CanNext;peekTrackPrevious.Opacity=peekTrackPrevious.IsEnabled?1:.3;peekTrackNext.Opacity=peekTrackNext.IsEnabled?1:.3;
-        UpdateExtraPeek();UpdateToolPeeks();var now=DateTimeOffset.UtcNow;
+        UpdateExtraPeek();UpdateToolPeeks();if(peekId==ProgressPeekId)UpdateProgressPeek();var now=DateTimeOffset.UtcNow;
         if(peekId=="system")Motion.Text(peekSystem,Localization.Format("CPU  {0:0}%\nRAM  {1:0.0} / {2:0.0} GB", app.Usage.cpu, app.Usage.used, app.Usage.total));
         foreach(var pair in peekClocks.Where(pair=>pair.Key==peekId)){var c=PeekClock(pair.Key);var fields=pair.Value;double remaining=c.Remaining(now);fields.time.Text=remaining>0?c.Display(now):Countdown.FormatSeconds((pair.Key=="timer"?5:app.Settings.FocusMinutes)*60);fields.detail.Text=IslandCountdownPolicy.PreviewLabel(c,pair.Key=="focus",now);if(automaticPreview && previewKind==pair.Key && activityTitle.Length>0){fields.detail.Text=activityDetail=="Ending soon"?IslandCountdownPolicy.Name(c,pair.Key=="focus")+" · "+Localization.Text("Ending soon"):activityTitle;fields.time.Text=remaining>0?c.Display(now):Localization.Text("00:00");}fields.progress.Value=remaining>0?c.Progress(now):0;Motion.Icon(fields.toggle,c.Running?"pause":"play",14);}
         if(peekViews.ContainsKey("calendar") && peekId=="calendar"){peekEvent=app.Calendar.Events.Where(e=>e.End>now).OrderBy(e=>e.Start).FirstOrDefault();peekEventTitle.Text=peekEvent?.Title??Localization.Text("No upcoming events");peekEventTime.Text=peekEvent==null?DateTime.Now.ToString("ddd, d MMM",Localization.DisplayCulture):peekEvent.Start<=now?Localization.Text("Now · until ")+peekEvent.End.ToLocalTime().ToString("HH:mm"):peekEvent.Start.ToLocalTime().ToString("ddd, d MMM · HH:mm",Localization.DisplayCulture);peekJoin.Visibility=peekEvent?.MeetingUrl.Length>0?Visibility.Visible:Visibility.Collapsed;}

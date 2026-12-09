@@ -23,7 +23,7 @@ public sealed partial class OverlayWindow
         noticeEdge.Width=20;noticeEdge.Height=3;noticeEdge.CornerRadius=new(1.5);noticeEdge.Background=UI.Brush(app.Settings.Accent);
         noticeEdge.Margin=new(0,app.Settings.Height-4,0,0);
         bool waiting=app.Notifications.Current!=null || app.Notifications.Unread>0;
-        noticeEdge.Visibility=waiting && !expanded && !peeking?Visibility.Visible:Visibility.Collapsed;
+        noticeEdge.Visibility=waiting && !expanded && !peeking && !ProgressStripVisible?Visibility.Visible:Visibility.Collapsed;
     }
     internal bool ManuallyHidden=>userHidden;
     internal bool NotificationBusy=>expanded || peeking || FeedbackVisible || fileDragActive || PeekInteractionActive || PointerInside();
@@ -115,7 +115,7 @@ public sealed partial class OverlayWindow
             fileActions.Children.Add(UI.CaptionButton("Add to shelf",()=>{try{app.Productivity.AddFiles(paths.Where(File.Exists));}catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Could not stage files"),ex.Message);}}));
             content.Children.Add(fileActions);
         }
-        else if(notice.Kind=="downloads")content.Children.Add(UI.Text(Localization.Text("These files are no longer available."),11,UI.Muted));
+        else if(notice.Kind=="downloads"&&notice.Files!=null)content.Children.Add(UI.Text(Localization.Text("These files are no longer available."),11,UI.Muted));
         if(notice.Kind=="updates")content.Children.Add(UI.CaptionButton("Open Settings",app.ShowSettings));
         if(notice.Kind=="external" && !string.IsNullOrEmpty(notice.AppId))content.Children.Add(UI.CaptionButton("Open app",()=>{Collapse();app.Notifications.Dismiss();ExternalAppLauncher.Open(notice.AppId);}));
         var actions=new WrapPanel{Margin=new(0,10,0,0)};

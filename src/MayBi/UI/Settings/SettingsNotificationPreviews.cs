@@ -60,6 +60,7 @@ public sealed partial class SettingsWindow
         "sound" or "volume" or "wav" or "soundTest" => NoticeSoundPreview(id),
         "external" or "permission" or "externalPopup" or "externalText" or "externalQuiet" or "merge" or "apps" => NoticeExternalPreview(id),
         "watch" or "folder" or "defaultFolder" => NoticeDownloadPreview(id),
+        "progressSteam" or "progressBrowser" or "progressCopy" => NoticeProgressPreview(id),
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
     };
 
