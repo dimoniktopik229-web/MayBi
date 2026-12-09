@@ -9957,5 +9957,22 @@
   "Wallpaper cache": "Кэш обоев",
   "Brightened and blurred copies of your images: {0}": "Копии картинок с яркостью и размытием: {0}",
   "Clear wallpaper cache": "Очистить кэш обоев",
-  "Removed {0} files. MayBi makes them again when needed.": "Удалено файлов: {0}. MayBi создаст их заново, когда понадобится."
+  "Removed {0} files. MayBi makes them again when needed.": "Удалено файлов: {0}. MayBi создаст их заново, когда понадобится.",
+  "Check for MayBi updates and read release notes.": "Проверка обновлений MayBi и описание изменений.",
+  "Current version: MayBi {0} · {1}": "Текущая версия: MayBi {0} · {1}",
+  "Update download progress": "Ход скачивания обновления",
+  "Download MayBi update": "Скачать обновление MayBi",
+  "Install update and restart": "Установить обновление и перезапустить",
+  "What’s new": "Что нового",
+  "Update MayBi automatically": "Обновлять MayBi автоматически",
+  "Automatic installation restarts MayBi after verifying the download.": "После проверки обновления MayBi автоматически установит его и перезапустится.",
+  "This portable copy can download the installer here. Run it to install MayBi.": "Здесь можно скачать установщик для портативной копии. Запустите его, чтобы установить MayBi.",
+  "A release is available, but it has no verified installer for this architecture.": "Выпуск доступен. Проверенного установщика для этой архитектуры пока нет.",
+  "Release notes will appear here when an update is available.": "Здесь появится описание изменений, когда выйдет обновление.",
+  "The publisher did not include release notes.": "У этого выпуска пока нет описания изменений.",
+  "MayBi installer downloaded and verified.": "Установщик MayBi скачан и проверен.",
+  "Installing the update and restarting MayBi…": "Установка обновления и перезапуск MayBi…",
+  "The update could not be installed. Your app is unchanged.": "Не удалось установить обновление. Текущая версия сохранена.",
+  "Open Updates": "Открыть обновления",
+  "MayBi {0} is available. See what's new in Updates.": "Доступна MayBi {0}. Описание изменений в разделе обновлений."
 }

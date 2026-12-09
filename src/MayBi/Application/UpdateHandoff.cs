@@ -61,16 +61,21 @@ internal static class UpdateHandoff
             {
                 if(staged==null)throw new IOException("Download and verify an update first.");
                 string setup=Path.Combine(Folder,"MayBi-Setup.exe");
-                Directory.CreateDirectory(Folder);
-                if(!string.Equals(Path.GetFullPath(staged.Path),setup,StringComparison.OrdinalIgnoreCase))File.Copy(staged.Path,setup,true);
-                await System.Threading.Tasks.Task.Run(()=>{OfficialUpdates.VerifyFile(setup,staged.Hash);OfficialUpdates.InspectSetup(setup,staged.Version);});
+                await System.Threading.Tasks.Task.Run(()=>
+                {
+                    Directory.CreateDirectory(Folder);
+                    if(!string.Equals(Path.GetFullPath(staged.Path),setup,StringComparison.OrdinalIgnoreCase))File.Copy(staged.Path,setup,true);
+                    OfficialUpdates.VerifyFile(setup,staged.Hash);
+                    OfficialUpdates.InspectSetup(setup,staged.Version);
+                });
             }
             Flush(()=>app.FlushPreferenceEditors(),()=>app.Store.Save("preference-backup",app.Settings),()=>app.Store.Save("settings",app.Settings),()=>app.Store.Save("session",app.Session));
             Directory.CreateDirectory(Folder);
             using var process=Process.GetCurrentProcess();
             var data=new UpdateHandoffData{ProcessId=process.Id,StartedUtcTicks=process.StartTime.ToUniversalTime().Ticks,InstalledPath=installed,ProfileDirectory=profile,RestoreId=restoreId??"",Hash=restore?"":staged!.Hash,Version=restore?"":staged!.Version.ToString(3)};
             File.WriteAllText(Path.Combine(Folder,"handoff.json"),JsonSerializer.Serialize(data));
-            string helper=Path.Combine(Folder,"MayBi-UpdateHelper.exe");File.Copy(installed,helper,true);
+            string helper=Path.Combine(Folder,"MayBi-UpdateHelper.exe");
+            await System.Threading.Tasks.Task.Run(()=>File.Copy(installed,helper,true));
             using var ready=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.ManualReset,"Local\\MayBi.UpdateReady."+process.Id);
             _=Process.Start(new ProcessStartInfo(helper){UseShellExecute=false,CreateNoWindow=true,ArgumentList={"--update-handoff"}})??throw new IOException("Could not start updater helper.");
             if(!await System.Threading.Tasks.Task.Run(()=>ready.WaitOne(15000)))throw new IOException("Updater did not confirm process identity. Your app remains open.");

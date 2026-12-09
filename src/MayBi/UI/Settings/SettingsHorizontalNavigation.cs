@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -57,7 +57,7 @@ public sealed partial class SettingsWindow
     // but its category buttons are listed vertically and the "All sections" toggle is not shown.
     // The sidebar is short, as the owner chose: a few places at the top level, Windows look in one
     // folding group, the rest of the pages folded into a few groups, and MayBi's own settings last.
-    private static readonly string[] SidebarTop=["Home","Wallpapers","WidgetBuilder"];
+    private static readonly string[] SidebarTop=["Home","Wallpapers","WidgetBuilder","Updates"];
     private static readonly (string Key,string Label,string[] Pages)[] SidebarGroups=
     [
         ("WindowsLook","Windows look",["MayDock","StartMenu",StartMenuAppearanceCategory,StartPetCategory,"Launch","MayFinder","MayStage","ActivityCapsules"]),
@@ -229,7 +229,7 @@ public sealed partial class SettingsWindow
         button.ToolTip=Localization.Text(category.Description);
         string image=category.Id switch
         {
-            "Home"=>"home","StartMenu"=>"start-menu",StartMenuAppearanceCategory=>"start-menu","ActivityCapsules"=>"activity-capsules",
+            "Home"=>"home","Updates"=>"tile-finder-refresh","StartMenu"=>"start-menu",StartMenuAppearanceCategory=>"start-menu","ActivityCapsules"=>"activity-capsules",
             WindowsIntegrationCategory=>"tile-windows-taskbar",
             IslandPetCategory=>"tile-pet-appearance",StartPetCategory=>"pet-editor-character",
             SettingsWindowAppearanceCategory=>"tile-settings-material",

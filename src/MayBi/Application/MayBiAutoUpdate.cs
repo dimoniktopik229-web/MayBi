@@ -7,17 +7,32 @@ namespace MayBi;
 internal static class MayBiAutoUpdate
 {
     private static int busy;
+    private static readonly SemaphoreSlim downloadGate=new(1,1);
     private static UpdateHandoff.StagedSetup? staged;
-    internal static bool Ready=>staged!=null;
+    internal static bool CanInstall=>Environment.ProcessPath is string path && OfficialUpdates.IsAutomaticInstallPath(path);
     private static string AttemptPath(App app)=>Path.Combine(app.Store.DirectoryPath,"maybi-auto-update-attempt.txt");
-    internal static async Task<UpdateHandoff.StagedSetup?> Stage(App app)
+    internal static async Task<UpdateHandoff.StagedSetup?> Stage(App app,IProgress<int>? progress=null)
     {
         var feed=app.ReleaseFeed;var release=feed.Available;
         if(release?.Installer==null || feed.Identity==null)return null;
-        if(staged!=null && staged.Version==release.Version && File.Exists(staged.Path))return staged;
-        string path=await MayBiReleaseDownload.Download(feed.Identity,release,Path.Combine(app.Store.DirectoryPath,"release-downloads"),OfficialUpdates.VerifyFile,OfficialUpdates.InspectSetup);
-        staged=new(path,release.Installer.Hash,release.Version);
-        return staged;
+        await downloadGate.WaitAsync();
+        try
+        {
+            if(staged!=null && staged.Version==release.Version && staged.Hash==release.Installer.Hash && File.Exists(staged.Path))
+            {
+                try
+                {
+                    var cached=staged;
+                    await Task.Run(()=>OfficialUpdates.VerifyFile(cached.Path,cached.Hash));
+                    return cached;
+                }
+                catch(Exception error) when(error is IOException or InvalidDataException){staged=null;}
+            }
+            string path=await MayBiReleaseDownload.Download(feed.Identity,release,Path.Combine(app.Store.DirectoryPath,"release-downloads"),OfficialUpdates.VerifyFile,OfficialUpdates.InspectSetup,progress:progress);
+            staged=new(path,release.Installer.Hash,release.Version);
+            return staged;
+        }
+        finally{downloadGate.Release();}
     }
     // Called after a check finds a newer release. Never throws.
     internal static async Task Background(App app)
@@ -25,11 +40,11 @@ internal static class MayBiAutoUpdate
         if(Interlocked.CompareExchange(ref busy,1,0)!=0)return;
         try
         {
-            if(Environment.ProcessPath is not string exe || !OfficialUpdates.IsAutomaticInstallPath(exe))return; // portable or dev builds update manually
+            if(!CanInstall || !app.Settings.AutoInstallMayBiUpdates || app.ReleaseFeed.Available is not {} release
+                || RecentlyAttempted(app,release.Version))return;
             var setup=await Stage(app);if(setup==null)return;
-            app.Dispatcher.BeginInvoke(()=>app.PostNotice(new("updates",Localization.Text("Update ready to install"),Localization.Format("MayBi {0} is downloaded and verified.",setup.Version))));
-            if(!app.Settings.AutoInstallMayBiUpdates || RecentlyAttempted(app,setup.Version))return;
-            try{File.WriteAllText(AttemptPath(app),setup.Version.ToString(3)+"|"+DateTimeOffset.UtcNow.ToString("O",System.Globalization.CultureInfo.InvariantCulture));}catch(IOException){}catch(UnauthorizedAccessException){}
+            if(!app.Settings.AutoInstallMayBiUpdates || app.Quitting || setup.Version!=app.ReleaseFeed.Available?.Version) return;
+            File.WriteAllText(AttemptPath(app),setup.Version.ToString(3)+"|"+DateTimeOffset.UtcNow.ToString("O",System.Globalization.CultureInfo.InvariantCulture));
             await await app.Dispatcher.InvokeAsync(()=>UpdateHandoff.Prepare(app,false,setup));
         }
         catch(Exception ex){app.Store.Log(ex);}
@@ -44,12 +59,5 @@ internal static class MayBiAutoUpdate
             return parts.Length==2 && parts[0]==version.ToString(3) && DateTimeOffset.TryParse(parts[1],System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.RoundtripKind,out var when) && DateTimeOffset.UtcNow-when<TimeSpan.FromHours(24);
         }
         catch(Exception){return false;}
-    }
-    // Manual "Install now" from Settings. Throws on failure so the caller can tell the user.
-    internal static async Task InstallNow(App app)
-    {
-        await app.ReleaseFeed.Check(true);
-        var setup=await Stage(app)??throw new IOException("No newer verified installer is available for this architecture.");
-        await UpdateHandoff.Prepare(app,false,setup);
     }
 }
