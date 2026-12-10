@@ -322,6 +322,8 @@ internal static class WallpaperTests
         {
             using var deployed=new Fixture();using var custom=new Fixture();
             Assert(WallpaperSceneHost.Resolve("",deployed.Directory)=="","A missing companion was reported as available.");
+            string flat=deployed.File(WallpaperSceneHost.Executable);
+            Assert(WallpaperSceneHost.Resolve("",deployed.Directory)==flat,"A companion beside the app was not found.");
             string component=Path.Combine(deployed.Directory,WallpaperSceneHost.DirectoryName);
             System.IO.Directory.CreateDirectory(component);
             string installed=Path.Combine(component,WallpaperSceneHost.Executable);

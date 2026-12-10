@@ -9979,6 +9979,7 @@
   "CPU or GPU above {0}%": "Процессор или видеокарта выше {0}%",
   "Animated wallpapers are paused while the computer is busy.": "Живые обои на паузе, пока компьютер занят.",
   "Static preview": "Без анимации",
+  "This build has no MayBi scene renderer.": "В этой сборке нет рендерера сцен MayBi.",
   "MayBi scene helper": "Рендерер сцен MayBi",
   "The exact scene preview requires the MayBi scene renderer.": "Для точного предпросмотра нужен рендерер сцен MayBi.",
   "This preview uses the scene cover. The exact image requires the MayBi scene renderer.": "Показана обложка сцены. Для точного изображения нужен рендерер MayBi.",

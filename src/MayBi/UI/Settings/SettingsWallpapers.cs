@@ -166,8 +166,6 @@ public sealed partial class SettingsWindow
         previewSceneNote.Visibility=Visibility.Collapsed;
         var sceneCoverNote=UI.Caption("",11,SettingsTheme.Quiet);
         Accessibility.Live(sceneCoverNote);
-        var choosePreviewHost=UI.CaptionButton("Choose MayBi scene helper…",()=>{});
-        choosePreviewHost.HorizontalAlignment=HorizontalAlignment.Left;
         WriteableBitmap? lockMotionFrame=null;
         CancellationTokenSource? lockMotion=null;
         byte[]? lockImage=null;
@@ -208,7 +206,7 @@ public sealed partial class SettingsWindow
         MayFinderAppearance.Preserve(playScene);
         playScene.Loaded+=(_,_)=>playScene.Foreground=WallpaperButtonInk(playScene.Background);
         nativeScene.Children.Add(UI.Caption("Scene playback uses the MayBi renderer. Compatibility depends on the effects used by the scene.",11,UI.Muted));
-        nativeScene.Children.Add(UI.CaptionButton("Choose MayBi scene helper…",ChooseSceneHost));choosePreviewHost.Click+=(_,_)=>ChooseSceneHost();
+        nativeScene.Children.Add(UI.CaptionButton("Choose MayBi scene helper…",ChooseSceneHost));
         void ChooseSceneHost()
         {
             var picker=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text("Choose MayBi.SceneHost.exe first."),Filter=Localization.Text("MayBi scene helper")+"|"+WallpaperSceneHost.Executable,CheckFileExists=true};
@@ -593,7 +591,7 @@ public sealed partial class SettingsWindow
             bool missingHost=scene&&!loadingEditor&&nativePath.Length==0&&wallpaperFrameOverride==null&&(!lockTarget||!current);
             sceneCoverNote.Text=Localization.Text(desktopPreview==null?"The exact scene preview requires the MayBi scene renderer.":
                 "This preview uses the scene cover. The exact image requires the MayBi scene renderer.");
-            sceneCoverNote.Visibility=choosePreviewHost.Visibility=missingHost?Visibility.Visible:Visibility.Collapsed;
+            sceneCoverNote.Visibility=missingHost?Visibility.Visible:Visibility.Collapsed;
             var lockCapture=lockSource!=null&&!current&&(!sceneFrame||canRenderScene&&(nativeReady||wallpaperFrameOverride!=null))
                 ?Frame(lockSource,position,nativePath,PreviewMonitor(),sceneFrame&&item!=null?LockProfile(item).Properties:null,true):null;
             if(lockCapture!=lastLockFrame)_ = RefreshLockPreview(lockCapture);
@@ -644,7 +642,7 @@ public sealed partial class SettingsWindow
             listAssets.IsEnabled=!preparingAsset;
             sceneRenderer.Visibility=scene&&packagePath.Length>0?Visibility.Visible:Visibility.Collapsed;
             nativeSetup.Visibility=scene&&packagePath.Length>0?Visibility.Visible:Visibility.Collapsed;
-            sceneHostState.Text=nativePath.Length>0?Localization.Text("MayBi scene renderer is available."):Localization.Text("Choose MayBi.SceneHost.exe first.");
+            sceneHostState.Text=nativePath.Length>0?Localization.Text("MayBi scene renderer is available."):Localization.Text("This build has no MayBi scene renderer.");
             sceneAssetsState.Text=preferences.WallpaperSceneAssetsPath.Length>0?preferences.WallpaperSceneAssetsPath:Localization.Text("Using the scene helper default assets.");
             playScene.Visibility=scene&&packagePath.Length>0?Visibility.Visible:Visibility.Collapsed;
             playScene.IsEnabled=nativeReady&&!loadingEditor&&monitors.Length>0;
@@ -977,7 +975,7 @@ public sealed partial class SettingsWindow
         titleLine.Children.Add(displays);
         previewBody.Children.Add(titleLine);previewBody.Children.Add(lockFormat);previewBody.Children.Add(selectedPreview);
         previewBody.Children.Add(previewSceneAction);previewBody.Children.Add(previewSceneNote);
-        previewBody.Children.Add(sceneCoverNote);previewBody.Children.Add(choosePreviewHost);
+        previewBody.Children.Add(sceneCoverNote);
         wallpaperPreview.View.IsVisibleChanged+=(_,_)=>{if(live)RefreshButtons();};
         var details=new StackPanel();
         detailTitle.FontWeight=FontWeights.SemiBold;
