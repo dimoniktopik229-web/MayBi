@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -338,6 +338,7 @@ public sealed partial class SettingsWindow : StableWindow
         {
             case "Home":SettingsHome();break;
             case "Application":General();break;
+            case "Updates":MayBiUpdatesPage();break;
             case WindowsIntegrationCategory:WindowsIntegrationSettings();break;
             case "Notifications":NotificationCards();break;
             case "Weather":WeatherSettingsPage();break;
@@ -372,7 +373,7 @@ public sealed partial class SettingsWindow : StableWindow
             case "System":SystemSettings();break;
             case "AI":AiSettings();break;
         }
-        if(!UsesIllustratedSettings(name))
+        if(name!="Updates" && !UsesIllustratedSettings(name))
         {
             FilterSettingsCategory(name);
             if(PreferenceReset.Categories.TryGetValue(current,out var resetKeys) && resetKeys.Length>0)

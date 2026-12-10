@@ -322,6 +322,8 @@ internal static class WallpaperTests
         {
             using var deployed=new Fixture();using var custom=new Fixture();
             Assert(WallpaperSceneHost.Resolve("",deployed.Directory)=="","A missing companion was reported as available.");
+            string flat=deployed.File(WallpaperSceneHost.Executable);
+            Assert(WallpaperSceneHost.Resolve("",deployed.Directory)==flat,"A companion beside the app was not found.");
             string component=Path.Combine(deployed.Directory,WallpaperSceneHost.DirectoryName);
             System.IO.Directory.CreateDirectory(component);
             string installed=Path.Combine(component,WallpaperSceneHost.Executable);
@@ -330,6 +332,20 @@ internal static class WallpaperTests
             Assert(WallpaperSceneHost.Resolve("",deployed.Directory)==installed&&
                 WallpaperSceneHost.Resolve(custom.File("wrong.exe"),deployed.Directory)==installed&&
                 WallpaperSceneHost.Resolve(alternate,deployed.Directory)==alternate,"The deployed companion or an explicitly configured host had the wrong priority.");
+        });
+        test("A linked data folder is saved through its real location",()=>
+        {
+            using var files=new Fixture();
+            string real=Path.Combine(files.Directory,"real"),link=Path.Combine(files.Directory,"link");
+            System.IO.Directory.CreateDirectory(real);
+            using(var make=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe",$"/c mklink /J \"{link}\" \"{real}\""){CreateNoWindow=true,UseShellExecute=false,RedirectStandardOutput=true})!)make.WaitForExit();
+            try
+            {
+                var store=new Store(link);
+                store.Save("probe",new Settings());
+                Assert(store.DirectoryPath==real&&System.IO.File.Exists(Path.Combine(real,"probe.json")),"The store kept writing through the link.");
+            }
+            finally{System.IO.Directory.Delete(link);}
         });
         test("MayBi scene companion rejects an installation nested in its package",()=>
         {

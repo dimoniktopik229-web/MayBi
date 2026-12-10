@@ -25,6 +25,7 @@ public sealed partial class SettingsWindow
         private readonly Grid chrome = new() { IsHitTestVisible = false };
         private readonly Canvas desktop = new() { ClipToBounds = true, IsHitTestVisible = false };
         private readonly Viewbox desktopShell;
+        private readonly Image wallpaper;
         private readonly Grid locked = new();
         private readonly StackPanel clock;
         private readonly StackPanel widgets;
@@ -37,6 +38,8 @@ public sealed partial class SettingsWindow
         private CancellationTokenSource? desktopRequest;
         private readonly Func<WallpaperMonitor, CancellationToken, Task<DesktopPreviewLayer[]>>? desktopFixture;
         private double ratio = 16d / 9;
+        private double centeredDisplayWidth;
+        private readonly ScaleTransform centerScale = new();
 
         internal Grid View { get; } = new() { Height = 185 };
         internal double HeightLimit { get; set; } = 300;
@@ -44,6 +47,7 @@ public sealed partial class SettingsWindow
         internal WallpaperManagerPreview(Image image, Border shade, TextBlock empty,
             Func<WallpaperMonitor, CancellationToken, Task<DesktopPreviewLayer[]>>? desktopFixture = null)
         {
+            wallpaper = image;
             this.desktopFixture = desktopFixture;
             AutomationProperties.SetAutomationId(screen, "wallpaper-preview:surface");
             AutomationProperties.SetAutomationId(desktop, "wallpaper-preview:desktop");
@@ -107,6 +111,8 @@ public sealed partial class SettingsWindow
             if (View.ActualWidth <= 0) return;
             double width = Math.Min(View.ActualWidth, HeightLimit * ratio);
             double height = width / ratio;
+            if (centeredDisplayWidth > 0)
+                centerScale.ScaleX = centerScale.ScaleY = width / centeredDisplayWidth;
             if (Math.Abs(screen.Width - width) < .01 && Math.Abs(screen.Height - height) < .01) return;
 
             // Keep a full monitor visible and scale its controls along with it.
@@ -127,6 +133,23 @@ public sealed partial class SettingsWindow
             screen.Background=lockScreen?Brushes.Black:SettingsTheme.Void;
             ratio = monitor is { Bounds.Width: > 0, Bounds.Height: > 0 }
                 ? (double)monitor.Bounds.Width / monitor.Bounds.Height : 16d / 9;
+            if (!lockScreen && wallpaper.Stretch == Stretch.None && monitor is { Bounds.Width: > 0 } centered)
+            {
+                // Center uses the renderer's natural image size in the selected display's DIPs.
+                var display = Native.MonitorFromPoint(new()
+                {
+                    X = centered.Bounds.Left + centered.Bounds.Width / 2,
+                    Y = centered.Bounds.Top + centered.Bounds.Height / 2
+                }, 0);
+                double dpi = display != IntPtr.Zero && Native.GetDpiForMonitor(display, 0, out uint x, out _) == 0 && x > 0 ? x : 96;
+                centeredDisplayWidth = centered.Bounds.Width * 96 / dpi;
+                wallpaper.LayoutTransform = centerScale;
+            }
+            else if (centeredDisplayWidth > 0)
+            {
+                centeredDisplayWidth = 0;
+                wallpaper.ClearValue(FrameworkElement.LayoutTransformProperty);
+            }
             var culture = Localization.DisplayCulture;
             var now = DateTime.Now;
             lockTime.Text = now.ToString("t", culture);

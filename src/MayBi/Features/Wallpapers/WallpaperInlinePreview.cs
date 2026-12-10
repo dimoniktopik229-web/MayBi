@@ -40,19 +40,20 @@ internal sealed class WallpaperInlinePreview : IDisposable
         };
     }
 
-    internal async Task ShowImageAsync(byte[] bytes,CancellationToken token,bool animate=true)
+    internal async Task<bool> ShowImageAsync(byte[] bytes,CancellationToken token,bool animate=true)
     {
         Stop();
         using var loading=CancellationTokenSource.CreateLinkedTokenSource(token);request=loading;
         try
         {
             var decoded=await Task.Run(()=>WallpaperPreviewFrames.Decode(bytes,loading.Token,animate),loading.Token);
-            if(!ReferenceEquals(request,loading)||loading.IsCancellationRequested)return;
+            if(!ReferenceEquals(request,loading)||loading.IsCancellationRequested)return false;
             present(decoded.Frames[0]);
             if(animate&&decoded.Frames.Length>1)
             {
                 animation=decoded;frame=0;timer.Interval=decoded.Delays[0];timer.Start();
             }
+            return timer.IsEnabled;
         }
         finally{if(ReferenceEquals(request,loading))request=null;}
     }
@@ -79,7 +80,7 @@ internal sealed class WallpaperInlinePreview : IDisposable
 
     // Calling this method requires a prior explicit scene-play or preview action.
     internal async Task PlaySceneAsync(string executable,string package,string assets,
-        IReadOnlyDictionary<string,JsonElement>? properties,int width,int height,CancellationToken token)
+        IReadOnlyDictionary<string,JsonElement>? properties,int width,int height,CancellationToken token,bool displayResolution=false)
     {
         Stop();
         using var loading=CancellationTokenSource.CreateLinkedTokenSource(token);request=loading;
@@ -92,7 +93,7 @@ internal sealed class WallpaperInlinePreview : IDisposable
                     if(loading.IsCancellationRequested||!ReferenceEquals(request,loading))return;
                     if(bitmap==null){bitmap=new(w,h,96,96,PixelFormats.Bgr32,null);present(bitmap);}
                     bitmap.WritePixels(new Int32Rect(0,0,w,h),pixels,w*4,0);
-                },DispatcherPriority.Background,loading.Token).Task,loading.Token);
+                },DispatcherPriority.Background,loading.Token).Task,loading.Token,displayResolution);
         }
         catch(OperationCanceledException)when(loading.IsCancellationRequested){}
         catch(Exception error){if(!loading.IsCancellationRequested&&ReferenceEquals(request,loading))failed(error);}
@@ -112,6 +113,26 @@ internal sealed class WallpaperInlinePreview : IDisposable
 internal sealed record WallpaperPreviewFrames(BitmapSource[] Frames,TimeSpan[] Delays)
 {
     internal const int MaximumBytes=8*1024*1024,MaximumDecodedBytes=24*1024*1024,MaximumFrames=240;
+    internal static bool CanAnimateGif(BitmapDecoder decoder,long bytes)=>
+        bytes<=MaximumBytes&&decoder is GifBitmapDecoder&&decoder.Frames.Count is >1 and <=MaximumFrames;
+
+    internal static async Task<byte[]> ReadGifAsync(string path,CancellationToken token)
+    {
+        await using var input=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete,8192,true);
+        if(input.Length is <1 or >MaximumBytes)throw new InvalidDataException("Wallpaper preview exceeded its size limit.");
+        var bytes=new byte[(int)input.Length];
+        await input.ReadExactlyAsync(bytes,token);
+        return bytes;
+    }
+
+    internal static string MotionPath(WallpaperEntry entry)
+    {
+        if(entry.Kind=="Video"&&WallpaperLibraryService.Kind(entry.Path)=="Video"&&File.Exists(entry.Path))return entry.Path;
+        string path=entry.PreviewPath;
+        try{return WallpaperLibraryService.IsAnimatedCover(path)&&new FileInfo(path).Length<=MaximumBytes?path:"";}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException){return "";}
+    }
+
     internal static WallpaperPreviewFrames Decode(byte[] bytes,CancellationToken token=default,bool animate=true)
     {
         if(bytes.Length==0||bytes.Length>MaximumBytes)throw new InvalidDataException("Wallpaper preview exceeded its size limit.");

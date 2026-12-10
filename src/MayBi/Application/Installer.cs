@@ -19,7 +19,7 @@ internal static class Installer
         bool silent=args.Contains("--silent");
         if(silent)
         {
-            try {string target=InstallPaths.FromArguments(args,InstallDirectory);Install(target,sceneHostPackage:SceneHostPackage(args));if(args.Contains("--launch"))Launch(target);}
+            try {string target=InstallPaths.FromArguments(args,InstallDirectory);Install(target,StartupArgument(args),SceneHostPackage(args));if(args.Contains("--launch"))Launch(target);}
             catch(Exception ex) {File.WriteAllText(Path.Combine(Path.GetDirectoryName(Environment.ProcessPath)!,"install-error.txt"),ex.ToString());Environment.ExitCode=1;}
             return;
         }
@@ -47,9 +47,29 @@ internal static class Installer
         var button=UI.CaptionButton("Install MayBi",()=>{},true);button.Click+=(_,_)=>
         {
             button.IsEnabled=false;
-            try {string target=InstallPaths.Validate(folder.Text.Trim());Install(target,startupChoice.IsChecked==true,SceneHostPackage(args));if(launch.IsChecked==true)Launch(target);window.Close();}
+            try {string target=InstallPaths.Validate(folder.Text.Trim());if(InstallPaths.NeedsElevation(target))InstallElevated(target,startupChoice.IsChecked==true,SceneHostPackage(args));else Install(target,startupChoice.IsChecked==true,SceneHostPackage(args));if(launch.IsChecked==true)Launch(target);window.Close();}
             catch(Exception ex) {state.Text=Localization.Text("Installation failed: ")+ex.Message;button.IsEnabled=true;}
         };panel.Children.Add(button);window.Content=panel;return window;
+    }
+    private static bool? StartupArgument(string[] args)
+    {
+        int index=Array.IndexOf(args,"--start-with-windows");
+        return index>=0 && index+1<args.Length && bool.TryParse(args[index+1],out bool value)?value:null;
+    }
+    // Writing under Program Files needs administrator rights. The elevated copy only installs; the app is opened afterwards by this normal-rights process.
+    private static void InstallElevated(string target,bool startWithWindows,string? sceneHostPackage)
+    {
+        var start=new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=true,Verb="runas"};
+        start.ArgumentList.Add("--silent");start.ArgumentList.Add("--install-dir");start.ArgumentList.Add(target);
+        start.ArgumentList.Add("--start-with-windows");start.ArgumentList.Add(startWithWindows.ToString());
+        if(sceneHostPackage!=null){start.ArgumentList.Add("--scene-host-dir");start.ArgumentList.Add(sceneHostPackage);}
+        try
+        {
+            using var elevated=Process.Start(start)??throw new IOException("Could not start the administrator installer.");
+            elevated.WaitForExit();
+            if(elevated.ExitCode!=0)throw new IOException("Installation was not completed. Check install-error.txt next to the installer, or choose a folder you can write to.");
+        }
+        catch(System.ComponentModel.Win32Exception ex) when(ex.NativeErrorCode==1223){throw new IOException("Administrator approval is needed to install in this folder. Approve the Windows prompt, or choose another folder.");}
     }
     private static string? SceneHostPackage(string[] args)
     {
@@ -73,6 +93,8 @@ internal static class Installer
             {
                 try {if(process.Id!=Environment.ProcessId && new[]{target,previous}.Any(folder=>new[]{"MayBi.exe"}.Any(name=>string.Equals(process.MainModule?.FileName,Path.Combine(folder,name),StringComparison.OrdinalIgnoreCase))))throw new IOException("Quit MayBi from the system tray before updating.");}
                 catch(System.ComponentModel.Win32Exception) { }
+                // A process that exits while it is being inspected is no longer running, so it cannot hold the files.
+                catch(InvalidOperationException) { }
             }
         }
         Directory.CreateDirectory(target);

@@ -124,9 +124,9 @@ internal static class WallpaperLockScreen
 
     internal static async Task PlayScenePreviewAsync(string executable, string package, string assets,
         IReadOnlyDictionary<string, JsonElement>? properties, int displayWidth, int displayHeight,
-        Func<byte[], int, int, Task> present, CancellationToken token)
+        Func<byte[], int, int, Task> present, CancellationToken token, bool displayResolution=false)
     {
-        var options=WallpaperRenderOptions.Create("High",15,displayWidth,displayHeight,"720");
+        var options=WallpaperRenderOptions.Create("High",15,displayWidth,displayHeight,displayResolution?"Display":"720");
         int width=Math.Max(16,options.Width),height=Math.Max(16,options.Height);
         // Await each presentation. At most one frame is in flight even when
         // settings are busy or the UI dispatcher misses a frame.

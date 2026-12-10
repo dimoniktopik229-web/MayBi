@@ -31,6 +31,7 @@ jobs:
         shell: pwsh
         run: ./tools/Build-Release.ps1 -MayBiReleaseRepository "$env:MAYBI_RELEASE_REPOSITORY" -Tag "$env:RELEASE_TAG" -OutputDirectory "$env:RUNNER_TEMP/release"
       - name: Preserve native-host test reports
+        continue-on-error: true
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:

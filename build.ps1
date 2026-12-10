@@ -34,6 +34,13 @@ $ffmpegValidation = & (Join-Path $PSScriptRoot 'tools/ffmpeg/Test-FFmpegPayload.
 $bundledFFmpegHash = $ffmpegValidation.Sha256
 $sceneHostPackage = $null
 $sceneSourcePackage = $null
+# A scene companion kept beside the repository goes into every local x64 build.
+$autoSceneHost = $false
+$localSceneHost = if ($env:MAYBI_SCENE_HOST) { $env:MAYBI_SCENE_HOST } else { Join-Path (Split-Path $PSScriptRoot -Parent) 'MayBi-SceneHost' }
+if (!$SceneHostDirectory -and $Runtime -eq 'win-x64' -and (Test-Path -LiteralPath (Join-Path $localSceneHost 'MayBi.SceneHost.exe') -PathType Leaf)) {
+    $SceneHostDirectory = $localSceneHost
+    $autoSceneHost = $true
+}
 if ($SceneHostDirectory) {
     if ($Runtime -ne 'win-x64') { throw 'The validated MayBi scene companion runs on x64.' }
     $sceneHostPackage = Get-Item -LiteralPath $SceneHostDirectory
@@ -155,8 +162,8 @@ if ($sceneHostPackage) {
     # A local install can pass this directory to MayBi-Setup.exe with --scene-host-dir.
     $publishedSceneHost = Join-Path $outputPath 'SceneHost'
     if ($sceneHostPackage.FullName -ne $publishedSceneHost) {
-        if (Test-Path -LiteralPath $publishedSceneHost) { throw 'Use a fresh output folder for a separate scene companion package.' }
-        Copy-Item -LiteralPath $sceneHostPackage.FullName -Destination $publishedSceneHost -Recurse
+        if (!(Test-Path -LiteralPath $publishedSceneHost)) { Copy-Item -LiteralPath $sceneHostPackage.FullName -Destination $publishedSceneHost -Recurse }
+        elseif (!$autoSceneHost) { throw 'Use a fresh output folder for a separate scene companion package.' }
     }
 }
 if ($sceneSourcePackage) {
