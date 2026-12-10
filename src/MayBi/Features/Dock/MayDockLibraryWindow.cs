@@ -189,6 +189,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         var emptyIcon=Icons.Create("widget-builder",44,Muted);emptyIcon.HorizontalAlignment=HorizontalAlignment.Center;emptyIcon.Margin=new(0,0,0,16);emptyIcon.IsHitTestVisible=false;
         emptyAdd=ButtonFrame("Add application",false);emptyAdd.Content=new TextBlock{Text=Localization.Text("Add application"),Foreground=Ink,FontSize=14,Margin=new(20,0,20,0),VerticalAlignment=VerticalAlignment.Center};
         emptyAdd.Height=40;emptyAdd.Margin=new(0,18,0,0);emptyAdd.HorizontalAlignment=HorizontalAlignment.Center;emptyAdd.Background=Fill;emptyAdd.BorderBrush=Line;emptyAdd.BorderThickness=new(1);emptyAdd.Click+=(_,_)=>ShowAdd();
+        if(!Accessibility.HighContrast)emptyMark.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=10,ShadowDepth=0,Opacity=.7,Color=Colors.Black};
         emptyMark.Children.Add(emptyIcon);emptyMark.Children.Add(empty);emptyMark.Children.Add(emptyAdd);viewport.Children.Add(emptyMark);
         viewport.SizeChanged+=(_,_)=>{if(UpdateBoardLayout(viewport.ActualWidth,viewport.ActualHeight)&&!dragging)Render();};
         body.Background=Brushes.Transparent;
@@ -440,6 +441,8 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     internal static Brush LibraryMaterial(Settings settings)
     {
         if(Accessibility.HighContrast)return SystemColors.WindowBrush;
+        // No dimming means no tint at all: the desktop wallpaper shows as it is.
+        if(settings.MayDockLibraryDim<=0)return Brushes.Transparent;
         byte dim=(byte)Math.Round(settings.MayDockLibraryDim*2.55);
         if(MonitoringPolicy.SimplifyEffects(settings))return new SolidColorBrush(Color.FromArgb(dim,16,23,29));
         return GlassTransparency.Apply(new LinearGradientBrush(Color.FromArgb(dim,20,29,35),Color.FromArgb((byte)Math.Min(245,dim+26),9,15,20),90),settings);

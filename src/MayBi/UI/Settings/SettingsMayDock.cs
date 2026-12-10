@@ -204,7 +204,7 @@ public sealed partial class SettingsWindow
         AddSlider(library,"All vertical icon spacing",shared.MayDockLibraryAllVerticalSpacing,0,200,v=>shared.MayDockLibraryAllVerticalSpacing=(int)v," px",2);
         LibraryGroup("Shared library appearance");
         AddSlider(library,"Library background blur",shared.MayDockLibraryBlur,0,100,v=>shared.MayDockLibraryBlur=(int)v,"%",5);
-        AddSlider(library,"Library wallpaper dimming",shared.MayDockLibraryDim,25,85,v=>shared.MayDockLibraryDim=(int)v,"%",5);
+        AddSlider(library,"Library wallpaper dimming",shared.MayDockLibraryDim,0,85,v=>shared.MayDockLibraryDim=(int)v,"%",5);
         library.Children.Add(Check("Show application names in library",shared.MayDockLibraryShowNames,v=>shared.MayDockLibraryShowNames=v));
         var openLibrary=UI.CaptionButton("Open application library",()=>{if(!app.DiagnosticMode)app.DesktopDock?.OpenLibrary();});
         openLibrary.Content=UI.Caption("Open application library",12,SettingsTheme.Bone);
