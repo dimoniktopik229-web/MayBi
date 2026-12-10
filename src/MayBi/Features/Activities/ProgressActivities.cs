@@ -10,11 +10,20 @@ using System.Windows.Threading;
 namespace MayBi;
 
 internal enum ProgressSource { Steam, Browser, Copy, MayBi }
+internal enum ProgressOperationState { Running, Paused, Cancelled, Failed, Completed }
 
 // One running transfer shown on the island. Fraction is null when the total is unknown.
 internal sealed record ProgressOperation(string Id,ProgressSource Source,string Name,double? Fraction,long Done,long? Total,double BytesPerSecond,double? SecondsRemaining,
-    string Verb="",string? EtaText=null,string? Path=null,bool Paused=false,bool NotifyWhenDone=true)
+    string Verb="",string? EtaText=null,string? Path=null,bool Paused=false,bool NotifyWhenDone=true,ProgressOperationState State=ProgressOperationState.Running)
 {
+    private ProgressOperationState state=Paused&&State==ProgressOperationState.Running?ProgressOperationState.Paused:State;
+    public ProgressOperationState State {get=>state;init=>state=value;}
+    public bool Paused
+    {
+        get=>state==ProgressOperationState.Paused;
+        init{if(value)state=ProgressOperationState.Paused;else if(Paused)state=ProgressOperationState.Running;}
+    }
+    internal bool Terminal=>State is ProgressOperationState.Cancelled or ProgressOperationState.Failed or ProgressOperationState.Completed;
     internal string Icon=>ProgressText.Icon(Source,Verb);
 }
 
@@ -84,8 +93,8 @@ internal static class ProgressText
         if(operation.Total is long total&&total>0)parts.Add(Localization.Format("{0} of {1}",BytesIn(operation.Done,total),Bytes(total)));
         else if(operation.Done>0)parts.Add(Bytes(operation.Done));
         if(operation.Paused)parts.Add(Localization.Text("Paused"));
-        if(!operation.Paused&&operation.BytesPerSecond>1)parts.Add(Speed(operation.BytesPerSecond));
-        if(!operation.Paused)
+        if(operation.State==ProgressOperationState.Running&&operation.BytesPerSecond>1)parts.Add(Speed(operation.BytesPerSecond));
+        if(operation.State==ProgressOperationState.Running)
         {
             if(operation.SecondsRemaining is double seconds&&seconds>0)parts.Add(Duration(seconds));
             else if(!string.IsNullOrWhiteSpace(operation.EtaText))parts.Add(operation.EtaText!);
@@ -100,7 +109,7 @@ internal static class ProgressText
     }
     internal static (double? Fraction,double Speed) Combined(IReadOnlyList<ProgressOperation> operations)
     {
-        double speed=operations.Sum(o=>o.Paused?0:o.BytesPerSecond);
+        double speed=operations.Sum(o=>o.State==ProgressOperationState.Running?o.BytesPerSecond:0);
         if(operations.Count==1)return(operations[0].Fraction,speed);
         if(operations.All(o=>o.Total is >0)){long total=operations.Sum(o=>o.Total!.Value);return(total>0?Math.Clamp(operations.Sum(o=>(double)o.Done)/total,0,1):null,speed);}
         if(operations.All(o=>o.Fraction.HasValue))return(operations.Average(o=>o.Fraction!.Value),speed);
@@ -140,15 +149,20 @@ internal sealed class ProgressActivities : IDisposable
     private readonly Dispatcher dispatcher;
     private readonly object gate=new();
     private readonly Dictionary<ProgressSource,ProgressOperation[]> bySource=new();
-    private readonly Dictionary<(ProgressSource Source,string Id),DateTimeOffset> missing=new();
-    private readonly SemaphoreSlim wake=new(0);
+    private readonly Dictionary<(ProgressSource Source,string Id),DateTimeOffset> expires=new();
+    private sealed class Signal
+    {
+        private readonly SemaphoreSlim wake=new(0,1);
+        internal void Set(){if(wake.CurrentCount==0)try{wake.Release();}catch(SemaphoreFullException){}}
+        internal Task<bool> Wait(int delay,CancellationToken token)=>wake.WaitAsync(delay,token);
+    }
+    private (Signal Steam,Signal Browser,Signal Copy,Signal Expiry) signals=new(new(),new(),new(),new());
     private SteamDownloads? steam;
     private BrowserDownloads? browser;
     private ExplorerFileOperations? copy;
     private CancellationTokenSource? stop;
-    private Task? worker;
-    private bool paused;
-    internal bool Eco {get;set;}
+    private volatile bool paused,eco;
+    internal bool Eco {get=>eco;set=>eco=value;}
     private string configuration="";
     internal IReadOnlyList<ProgressOperation> Operations {get;private set;}=Array.Empty<ProgressOperation>();
     internal bool Any=>Operations.Count>0;
@@ -158,53 +172,88 @@ internal sealed class ProgressActivities : IDisposable
 
     internal static ProgressOperation[] Merge(IReadOnlyDictionary<ProgressSource,ProgressOperation[]> sources)
         =>sources.OrderBy(p=>p.Key).SelectMany(p=>p.Value.OrderBy(o=>o.Name,StringComparer.CurrentCultureIgnoreCase).ThenBy(o=>o.Id,StringComparer.Ordinal)).ToArray();
-    // An operation that leaves the list near its end finished; one that leaves early was cancelled.
     internal const double FinishFraction=.97;
-    internal static bool Finished(ProgressOperation last)=>last.NotifyWhenDone&&last.Fraction is >=FinishFraction;
+    internal static bool Finished(ProgressOperation last)=>last.NotifyWhenDone&&
+        last.State is not (ProgressOperationState.Cancelled or ProgressOperationState.Failed)&&last.Fraction is >=FinishFraction;
 
     internal void Configure(bool steamOn,bool browserOn,bool copyOn,string downloads,bool pausedNow)
     {
+        if(!dispatcher.CheckAccess()){dispatcher.Invoke(()=>Configure(steamOn,browserOn,copyOn,downloads,pausedNow));return;}
         string key=$"{steamOn}|{browserOn}|{copyOn}|{downloads}";
-        lock(gate)paused=pausedNow;
-        if(key==configuration){Wake();return;}
+        paused=pausedNow;
+        if(key==configuration){WakeSources();return;}
         configuration=key;StopWorker();
-        if(steamOn)steam=new SteamDownloads(Wake);
-        if(browserOn&&downloads.Length>0)browser=new BrowserDownloads(downloads,Wake);
-        if(copyOn)copy=new ExplorerFileOperations();
-        foreach(ProgressSource source in new[]{ProgressSource.Steam,ProgressSource.Browser,ProgressSource.Copy})
-            if(source switch{ProgressSource.Steam=>steam==null,ProgressSource.Browser=>browser==null,_=>copy==null})Publish(source,Array.Empty<ProgressOperation>(),false);
-        if(steam==null&&browser==null&&copy==null)return;
-        stop=new();var token=stop.Token;worker=Task.Run(()=>Work(token));
+        signals=new(new(),new(),new(),new());
+        if(!steamOn)Publish(ProgressSource.Steam,Array.Empty<ProgressOperation>(),false);
+        if(!browserOn||downloads.Length==0)Publish(ProgressSource.Browser,Array.Empty<ProgressOperation>(),false);
+        if(!copyOn)Publish(ProgressSource.Copy,Array.Empty<ProgressOperation>(),false);
+        if(!steamOn&&(!browserOn||downloads.Length==0)&&!copyOn)return;
+        stop=new();var token=stop.Token;var current=signals;
+        if(steamOn)
+        {
+            var reader=steam=new SteamDownloads(current.Steam.Set);
+            Start(ProgressSource.Steam,current.Steam,now=>{var operations=reader.Poll(now,out var finished);return(operations,finished);},
+                ()=>reader.Active?1000:Timeout.Infinite,token);
+        }
+        if(browserOn&&downloads.Length>0)
+        {
+            var reader=browser=new BrowserDownloads(downloads,current.Browser.Set);
+            Start(ProgressSource.Browser,current.Browser,now=>(reader.Poll(now,items=>Publish(ProgressSource.Browser,items,true,token:token)),null),
+                ()=>reader.Active?(Eco?1500:500):Timeout.Infinite,token);
+        }
+        if(copyOn)
+        {
+            var reader=copy=new ExplorerFileOperations(current.Copy.Set);
+            Start(ProgressSource.Copy,current.Copy,now=>(reader.Poll(now,Eco?1000:300),null),
+                ()=>reader.Delay(DateTimeOffset.UtcNow,Eco?1000:300,Eco?5000:2500),token);
+        }
+        _=Task.Run(()=>Expire(current.Expiry,token));
     }
-    internal void SetPaused(bool value){lock(gate)paused=value;if(!value)Wake();}
-    private void Wake(){if(wake.CurrentCount==0)try{wake.Release();}catch(SemaphoreFullException){}}
-    private async Task Work(CancellationToken token)
+    internal void SetPaused(bool value){if(paused==value)return;paused=value;WakeSources();}
+    private void WakeSources(){var current=signals;current.Steam.Set();current.Browser.Set();current.Copy.Set();}
+    private void Start(ProgressSource source,Signal wake,Func<DateTimeOffset,(ProgressOperation[] Operations,IReadOnlySet<string>? Confirmed)> poll,
+        Func<int> delay,CancellationToken token)=>_=Task.Run(async()=>
     {
         try
         {
             while(!token.IsCancellationRequested)
             {
-                bool active=steam?.Active==true||browser?.Active==true||copy?.Active==true,quiet,grace;
-                lock(gate){quiet=paused;grace=missing.Count>0;}
-                // Idle: Steam and browser files wake us through their folder watchers.
-                // Only Explorer's copy window needs a slow check (one FindWindow call).
-                int delay=quiet?Timeout.Infinite:grace?1500:active?(Eco?4000:2000):copy!=null?(Eco?5000:2500):Timeout.Infinite;
-                await wake.WaitAsync(delay,token).ConfigureAwait(false);
-                lock(gate)quiet=paused;if(quiet)continue;
-                var now=DateTimeOffset.UtcNow;
-                if(steam is {} steamSource)
+                if(!paused)try
                 {
-                    HashSet<string>? finished=null;
-                    var operations=Safe(()=>steamSource.Poll(now,out finished));
-                    if(operations!=null)Publish(ProgressSource.Steam,operations,true,now,finished);
+                    var sample=poll(DateTimeOffset.UtcNow);
+                    Publish(source,sample.Operations,true,confirmed:sample.Confirmed,token:token);
                 }
-                if(browser is {} browserSource&&Safe(()=>browserSource.Poll(now)) is {} downloads)Publish(ProgressSource.Browser,downloads,true,now);
-                if(copy is {} copySource&&Safe(()=>copySource.Poll(now)) is {} copies)Publish(ProgressSource.Copy,copies,true,now);
+                catch{/* A source read can fail while its files or windows change. */ }
+                await wake.Wait(paused?Timeout.Infinite:delay(),token).ConfigureAwait(false);
+            }
+        }
+        catch(OperationCanceledException){}
+    });
+    private async Task Expire(Signal wake,CancellationToken token)
+    {
+        try
+        {
+            while(!token.IsCancellationRequested)
+            {
+                var now=DateTimeOffset.UtcNow;int delay;bool changed=false;
+                lock(gate)
+                {
+                    if(token.IsCancellationRequested)return;
+                    foreach(var group in expires.Where(p=>p.Value<=now).Select(p=>p.Key).ToArray().GroupBy(k=>k.Source))
+                    {
+                        var ids=group.Select(k=>k.Id).ToHashSet(StringComparer.Ordinal);
+                        bySource[group.Key]=bySource[group.Key].Where(o=>!ids.Contains(o.Id)).ToArray();
+                        foreach(var key in group)expires.Remove(key);
+                        changed=true;
+                    }
+                    delay=expires.Count==0?Timeout.Infinite:Math.Max(1,(int)Math.Ceiling((expires.Values.Min()-now).TotalMilliseconds));
+                }
+                if(changed)Dispatch(token);
+                await wake.Wait(delay,token).ConfigureAwait(false);
             }
         }
         catch(OperationCanceledException){}
     }
-    private static ProgressOperation[]? Safe(Func<ProgressOperation[]> poll){try{return poll();}catch{return null;}}
     internal void UpdateMayBi(UrlDownloadSnapshot snapshot)
     {
         var operations=snapshot.State is "connecting" or "downloading"
@@ -213,47 +262,86 @@ internal sealed class ProgressActivities : IDisposable
         Publish(ProgressSource.MayBi,operations,false);
     }
     // Test hook and the single entry point for every source.
-    internal void Publish(ProgressSource source,ProgressOperation[] operations,bool announce,DateTimeOffset? sampledAt=null,IReadOnlySet<string>? confirmed=null)
+    internal void Publish(ProgressSource source,ProgressOperation[] operations,bool announce,DateTimeOffset? sampledAt=null,IReadOnlySet<string>? confirmed=null,
+        CancellationToken token=default)
     {
-        ProgressOperation[] merged;List<ProgressOperation> done=new();
+        List<ProgressOperation> done=new();bool schedule=false;
         lock(gate)
         {
+            if(token.IsCancellationRequested)return;
             var old=bySource.GetValueOrDefault(source)??Array.Empty<ProgressOperation>();
-            var current=operations.ToList();var ids=operations.Select(o=>o.Id).ToHashSet(StringComparer.Ordinal);
+            var current=new Dictionary<string,ProgressOperation>(StringComparer.Ordinal);
+            foreach(var operation in operations)
+                if(!operation.Terminal||!current.ContainsKey(operation.Id))current[operation.Id]=operation;
             var now=sampledAt??DateTimeOffset.UtcNow;
+            if(!announce)
+                foreach(var key in expires.Keys.Where(k=>k.Source==source).ToArray())expires.Remove(key);
             foreach(var last in old)
             {
                 var key=(source,last.Id);
-                if(announce&&!ids.Contains(last.Id))
+                if(!announce||current.TryGetValue(last.Id,out var next)&&!next.Terminal){expires.Remove(key);continue;}
+                if(last.Terminal)
                 {
-                    var gone=confirmed?.Contains(last.Id)==true?last with{Fraction=1}:last;
-                    if(Finished(gone))done.Add(gone);
-                    if(gone.Fraction is not >=FinishFraction)
+                    if(last.State==ProgressOperationState.Cancelled&&confirmed?.Contains(last.Id)==true&&expires.TryGetValue(key,out var deadline)&&now<deadline)
                     {
-                        if(!missing.TryGetValue(key,out var since))missing[key]=since=now;
-                        if(now-since<TimeSpan.FromSeconds(4)){current.Add(last);continue;}
+                        expires.Remove(key);current[last.Id]=last with{State=ProgressOperationState.Completed};continue;
                     }
+                    if(expires.TryGetValue(key,out var until)&&now<until)current[last.Id]=last;
+                    else{expires.Remove(key);current.Remove(last.Id);}
                 }
-                missing.Remove(key);
+                else if(next==null&&source==ProgressSource.Steam)
+                {
+                    // A network estimate is not proof of completion. Production Steam polls provide manifest confirmations.
+                    bool finish=confirmed?.Contains(last.Id)??Finished(last);
+                    current[last.Id]=last with{State=finish?ProgressOperationState.Completed:ProgressOperationState.Cancelled};
+                }
             }
-            operations=current.OrderBy(o=>o.Name,StringComparer.CurrentCultureIgnoreCase).ThenBy(o=>o.Id,StringComparer.Ordinal).ToArray();
+            if(announce)foreach(var operation in current.Values.Where(o=>o.Terminal).ToArray())
+            {
+                var key=(source,operation.Id);if(expires.ContainsKey(key))continue;
+                bool completed=operation.State==ProgressOperationState.Completed;
+                if(completed&&!operation.NotifyWhenDone){current.Remove(operation.Id);continue;}
+                var terminal=operation with{BytesPerSecond=0,SecondsRemaining=null,EtaText=null};
+                if(completed)
+                {
+                    terminal=terminal with{Fraction=1,Done=terminal.Total??terminal.Done};
+                    done.Add(terminal);
+                }
+                current[terminal.Id]=terminal;
+                expires[key]=now.AddSeconds(completed?2:4);schedule=true;
+            }
+            operations=current.Values.OrderBy(o=>o.Name,StringComparer.CurrentCultureIgnoreCase).ThenBy(o=>o.Id,StringComparer.Ordinal).ToArray();
             if(old.SequenceEqual(operations))return;
-            bySource[source]=operations;merged=Merge(bySource);
+            bySource[source]=operations;
         }
+        if(schedule)signals.Expiry.Set();
+        Dispatch(token,done);
+    }
+    private void Dispatch(CancellationToken token,List<ProgressOperation>? done=null)
+    {
         void Apply()
         {
-            Operations=merged;
-            try{Changed?.Invoke();}catch{/* Display failures never stop monitoring. */}
-            foreach(var operation in done)try{Completed?.Invoke(operation);}catch{}
+            if(token.IsCancellationRequested)return;
+            ProgressOperation[] merged;lock(gate)merged=Merge(bySource);
+            if(!Operations.SequenceEqual(merged))
+            {
+                Operations=merged;
+                try{Changed?.Invoke();}catch{/* Display failures never stop monitoring. */}
+            }
+            if(done!=null)foreach(var operation in done)try{Completed?.Invoke(operation);}catch{}
         }
         if(dispatcher.CheckAccess())Apply();else dispatcher.BeginInvoke(Apply);
     }
     private void StopWorker()
     {
-        stop?.Cancel();Wake();
-        try{worker?.Wait(3000);}catch(AggregateException){}
-        stop?.Dispose();stop=null;worker=null;
-        steam?.Dispose();browser?.Dispose();steam=null;browser=null;copy=null;
+        stop?.Cancel();stop?.Dispose();stop=null;
+        steam?.Dispose();browser?.Dispose();copy?.Dispose();steam=null;browser=null;copy=null;
     }
-    public void Dispose(){StopWorker();configuration="";}
+    public void Dispose()
+    {
+        if(!dispatcher.CheckAccess()){dispatcher.Invoke(Dispose);return;}
+        StopWorker();configuration="";
+        lock(gate){expires.Clear();bySource.Clear();}
+        Dispatch(default);
+    }
 }

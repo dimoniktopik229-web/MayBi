@@ -77,19 +77,42 @@ internal static class SteamKeyValues
     }
 }
 
+// The manifest remains authoritative. The displayed floor absorbs jitter when a rewrite catches up.
+internal sealed class SteamTransferProgress
+{
+    private long? downloaded;
+    private long shown,extra;
+    internal long Update(SteamManifest manifest,long? received,bool single)
+    {
+        if(!manifest.Downloads){downloaded=null;shown=extra=0;return manifest.Done;}
+        if(!single||received==null||downloaded!=manifest.BytesDownloaded)extra=0;
+        else extra+=Math.Min(received.Value,manifest.Total-extra);
+        downloaded=manifest.BytesDownloaded;
+        long cap=(long)(manifest.Total*.99m);
+        long estimate=downloaded.Value+Math.Min(extra,Math.Max(0,cap-downloaded.Value));
+        return shown=Math.Min(manifest.Total,Math.Max(shown,estimate));
+    }
+}
+
 // Folder watchers wake the manifest scan. The receive counter is sampled only during downloads.
 internal sealed class SteamDownloads : IDisposable
 {
     private readonly Action wake;
+    private readonly object watchGate=new();
+    private bool disposed;
     private readonly List<FileSystemWatcher> watchers=new();
     private readonly Dictionary<string,(DateTime Stamp,SteamManifest? Manifest)> cache=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,SpeedMeter> meters=new(StringComparer.Ordinal);
+    private readonly Dictionary<string,SteamTransferProgress> progress=new(StringComparer.Ordinal);
+    private readonly HashSet<string> nearEnd=new(StringComparer.Ordinal);
     private Dictionary<string,long>? received;
+    private string? receivingApp;
     private DateTimeOffset receivedAt;
     // A pause is shown only for a download seen running; old paused updates stay off the island.
     private readonly HashSet<string> running=new(StringComparer.Ordinal);
     private double? receiveRate;
     private string[] libraries=Array.Empty<string>();
+    private ProgressOperation[] lastOperations=Array.Empty<ProgressOperation>();
     private DateTimeOffset librariesRead;
     private volatile bool dirty=true;
     internal bool Active {get;private set;}
@@ -111,17 +134,20 @@ internal sealed class SteamDownloads : IDisposable
             catch(Exception ex)when(ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException){}
         }
         var next=found.Where(Directory.Exists).Select(p=>Path.TrimEndingDirectorySeparator(Path.GetFullPath(p))).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        if(next.SequenceEqual(libraries,StringComparer.OrdinalIgnoreCase))return;
-        libraries=next;foreach(var watcher in watchers)watcher.Dispose();watchers.Clear();
-        foreach(var library in libraries)
+        lock(watchGate)
         {
-            try
+            if(disposed||next.SequenceEqual(libraries,StringComparer.OrdinalIgnoreCase))return;
+            libraries=next;foreach(var watcher in watchers)watcher.Dispose();watchers.Clear();
+            foreach(var library in libraries)
             {
-                var watcher=new FileSystemWatcher(library,"appmanifest_*.acf"){NotifyFilter=NotifyFilters.LastWrite|NotifyFilters.FileName|NotifyFilters.Size,IncludeSubdirectories=false};
-                watcher.Changed+=Touched;watcher.Created+=Touched;watcher.Renamed+=Touched;watcher.Deleted+=Touched;watcher.Error+=(_,_)=>Touched(this,null!);
-                watcher.EnableRaisingEvents=true;watchers.Add(watcher);
+                try
+                {
+                    var watcher=new FileSystemWatcher(library,"appmanifest_*.acf"){NotifyFilter=NotifyFilters.LastWrite|NotifyFilters.FileName|NotifyFilters.Size,IncludeSubdirectories=false};
+                    watcher.Changed+=Touched;watcher.Created+=Touched;watcher.Renamed+=Touched;watcher.Deleted+=Touched;watcher.Error+=(_,_)=>Touched(this,null!);
+                    watcher.EnableRaisingEvents=true;watchers.Add(watcher);
+                }
+                catch(Exception ex)when(ex is IOException or ArgumentException or UnauthorizedAccessException){}
             }
-            catch(Exception ex)when(ex is IOException or ArgumentException or UnauthorizedAccessException){}
         }
         dirty=true;
     }
@@ -130,7 +156,7 @@ internal sealed class SteamDownloads : IDisposable
     {
         finished=new(StringComparer.Ordinal);
         if(now-librariesRead>TimeSpan.FromMinutes(2))Refresh(now);
-        if(!dirty&&!Active)return Array.Empty<ProgressOperation>();
+        if(!dirty&&!Active)return lastOperations;
         dirty=false;var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);var manifests=new List<SteamManifest>();
         foreach(var library in libraries)
         {
@@ -151,10 +177,12 @@ internal sealed class SteamDownloads : IDisposable
             }
         }
         foreach(var gone in cache.Keys.Where(k=>!seen.Contains(k)).ToArray())cache.Remove(gone);
-        int downloading=manifests.Count(m=>m.Receiving);
+        var downloading=manifests.Where(m=>m.Receiving).Take(2).ToArray();
         // Adapter totals cannot be attributed to individual games when several download at once.
-        double? networkSpeed=downloading==1?ReceiveRate(now):null;
-        if(downloading!=1){received=null;receiveRate=null;}
+        string? single=downloading.Length==1?downloading[0].AppId:null;
+        if(single!=receivingApp){received=null;receiveRate=null;receivedAt=default;receivingApp=single;}
+        long? delta=null;
+        double? networkSpeed=single!=null?ReceiveRate(now,out delta):null;
         var result=new List<ProgressOperation>();
         foreach(var manifest in manifests)
         {
@@ -164,22 +192,31 @@ internal sealed class SteamDownloads : IDisposable
                 if(!meters.TryGetValue(manifest.AppId,out var meter))meters[manifest.AppId]=meter=new(45);
                 meter.Push(manifest.BytesDownloaded,now);speed=networkSpeed??meter.Current(now);
             }
-            result.Add(new("steam:"+manifest.AppId,ProgressSource.Steam,manifest.Name,manifest.Fraction,manifest.Done,manifest.Total,speed,
-                ProgressText.Eta(manifest.Total,manifest.Done,speed),manifest.Downloads?"Downloading":"Installing",Paused:manifest.IsPaused));
+            if(!progress.TryGetValue(manifest.AppId,out var counter))progress[manifest.AppId]=counter=new();
+            long done=counter.Update(manifest,delta,manifest.Receiving&&manifest.AppId==single);
+            double? fraction=manifest.Total>0?Math.Clamp((double)done/manifest.Total,0,1):null;
+            result.Add(new("steam:"+manifest.AppId,ProgressSource.Steam,manifest.Name,fraction,done,manifest.Total,speed,
+                ProgressText.Eta(manifest.Total,done,speed),manifest.Downloads?"Downloading":"Installing",Paused:manifest.IsPaused));
         }
         foreach(var id in meters.Keys.Where(id=>!manifests.Any(m=>m.AppId==id&&m.Receiving)).ToArray())meters.Remove(id);
-        Active=result.Count>0;return result.ToArray();
+        foreach(var id in progress.Keys.Where(id=>!manifests.Any(m=>m.AppId==id)).ToArray())progress.Remove(id);
+        var activeIds=result.Select(o=>o.Id).ToHashSet(StringComparer.Ordinal);
+        finished.UnionWith(nearEnd.Where(id=>!activeIds.Contains(id)));
+        nearEnd.Clear();
+        nearEnd.UnionWith(manifests.Where(m=>m.Fraction is >=ProgressActivities.FinishFraction).Select(m=>"steam:"+m.AppId));
+        Active=manifests.Any(m=>!m.IsPaused);return lastOperations=result.ToArray();
     }
-    private double? ReceiveRate(DateTimeOffset now)
+    private double? ReceiveRate(DateTimeOffset now,out long? delta)
     {
+        delta=0;
         double elapsed=(now-receivedAt).TotalSeconds;if(elapsed<.25)return receiveRate;
         Dictionary<string,long>? next=null;
         try{next=MayFinderAdapters.Capture(hardwareOnly:true).Interfaces.ToDictionary(a=>a.Id,a=>a.Received,StringComparer.Ordinal);}
         catch(NetworkInformationException){}
         var previous=received;received=next;receivedAt=now;
-        receiveRate=next is {Count:>0}&&previous!=null&&next.Count==previous.Count&&next.All(p=>previous.TryGetValue(p.Key,out long bytes)&&p.Value>=bytes)
-            ?next.Sum(p=>(double)(p.Value-previous[p.Key]))/elapsed:null;
-        return receiveRate;
+        delta=next is {Count:>0}&&previous!=null&&next.Count==previous.Count&&next.All(p=>previous.TryGetValue(p.Key,out long bytes)&&p.Value>=bytes)
+            ?next.Sum(p=>p.Value-previous[p.Key]):null;
+        return receiveRate=delta/elapsed;
     }
-    public void Dispose(){foreach(var watcher in watchers)watcher.Dispose();watchers.Clear();}
+    public void Dispose(){lock(watchGate){disposed=true;foreach(var watcher in watchers)watcher.Dispose();watchers.Clear();}}
 }

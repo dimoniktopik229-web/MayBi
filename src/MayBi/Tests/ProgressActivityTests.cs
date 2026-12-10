@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Threading;
 
 namespace MayBi;
@@ -43,18 +46,46 @@ internal static class ProgressActivityTests
             var libraries=SteamKeyValues.LibraryPaths("\"libraryfolders\"{ \"0\"{ \"path\" \"C:\\\\Program Files (x86)\\\\Steam\" \"apps\"{ \"10\" \"1\" } } \"1\"{ \"path\" \"D:\\\\SteamLibrary\" } }");
             Assert(libraries.SequenceEqual(new[]{@"C:\Program Files (x86)\Steam",@"D:\SteamLibrary"}),string.Join("|",libraries));
         });
-        test("Explorer keeps unreadable dialog samples and retires a stalled 98% tile",()=>
+        test("Steam estimates a single download between manifest updates and resyncs without reversing",()=>
+        {
+            var estimator=new SteamTransferProgress();
+            var game=new SteamManifest("1","Game",1026,1000,100,0,0);
+            long Sample(SteamManifest manifest,long? received,bool single=true)=>estimator.Update(manifest,received,single);
+            Assert(Sample(game,100)==100,"A new download establishes a network baseline.");
+            Assert(Sample(game,300)==400&&Sample(game,200)==600);
+            game=game with{BytesDownloaded=550};
+            Assert(Sample(game,110)==600&&Sample(game,100)==650,"A rewrite resets the estimate at the manifest counter.");
+            Assert(Sample(game,1000)==990&&Sample(game,50,false)==990,"Estimation caps at 99% and stops for concurrent downloads.");
+            game=game with{BytesDownloaded=995};
+            Assert(Sample(game,50,false)==995,"Authoritative counters can exceed the estimate cap.");
+        });
+        test("Explorer shows a placeholder, bounds unreadable samples and retires a stalled 98% tile",()=>
         {
             var reader=new ExplorerFileOperations();var now=DateTimeOffset.UtcNow;var window=new IntPtr(1);
+            var placeholder=reader.UpdateDialog(window,Array.Empty<ExplorerFileOperations.Tile>(),now).Single();
+            Assert(placeholder.Name==Localization.Text("Files")&&placeholder.Fraction==null);
             var tile=new ExplorerFileOperations.Tile("a","98% complete","","","","copy.bin","","","","");
             var first=reader.UpdateDialog(window,new[]{tile},now);
             Assert(first.Single().Fraction==.98);
             Assert(reader.UpdateDialog(window,Array.Empty<ExplorerFileOperations.Tile>(),now.AddSeconds(2)).SequenceEqual(first));
             Assert(reader.UpdateDialog(window,new[]{tile with{Caption="",Item=""}},now.AddSeconds(4)).SequenceEqual(first));
+            Assert(reader.UpdateDialog(window,Array.Empty<ExplorerFileOperations.Tile>(),now.AddSeconds(6)).Single()==placeholder);
             Assert(reader.UpdateDialog(window,new[]{tile},now.AddSeconds(7.9)).Length==1);
-            Assert(reader.UpdateDialog(window,new[]{tile},now.AddSeconds(8)).Length==0);
+            Assert(reader.UpdateDialog(window,new[]{tile},now.AddSeconds(8)).Single().State==ProgressOperationState.Completed);
             Assert(reader.UpdateDialog(window,new[]{tile},now.AddSeconds(9)).Length==0,"A finished tile must stay removed while the same dialog is visible.");
             Assert(reader.UpdateDialog(window,new[]{tile with{Caption="10% complete"}},now.AddSeconds(10)).Single().Fraction==.1);
+        });
+        test("Explorer reports paused tiles and finishes only windows that reached 90%",()=>
+        {
+            var reader=new ExplorerFileOperations();var now=DateTimeOffset.UtcNow;var window=new IntPtr(1);
+            var tile=new ExplorerFileOperations.Tile("a","90% complete","","","","copy.bin","","","","");
+            var paused=reader.UpdateDialog(window,new[]{tile with{Paused=true}},now).Single();
+            Assert(paused.Paused&&paused.State==ProgressOperationState.Paused);
+            Assert((paused with{Paused=false}).State==ProgressOperationState.Running);
+            reader.UpdateDialog(window,new[]{tile with{Caption="30% complete"}},now.AddSeconds(1));
+            Assert(reader.CloseDialog(window).Single().State==ProgressOperationState.Completed);
+            reader.UpdateDialog(window,new[]{tile with{Caption="89% complete"}},now);
+            Assert(reader.CloseDialog(window).Single().State==ProgressOperationState.Cancelled);
         });
         test("Transfer speed is smoothed, decays when stalled and is not inflated by slow rewrites",()=>
         {
@@ -90,6 +121,78 @@ internal static class ProgressActivityTests
             Assert(!BrowserDownloads.Candidate(".maybi-download-0123.part")&&!BrowserDownloads.Candidate("photo.jpg")&&!BrowserDownloads.Candidate("~$report.docx.part"));
             Assert(BrowserDownloads.DisplayName("setup.exe.crdownload")=="setup.exe"&&BrowserDownloads.DisplayName("Unconfirmed 812.crdownload")=="Browser download");
         });
+        test("Browser reads matching synthetic History WAL rows and tracks live partial bytes",()=>
+        {
+            var folder=Directory.CreateTempSubdirectory("maybi-progress-test-");
+            try
+            {
+                string history=Path.Combine(folder.FullName,"History"),final=Path.Combine(folder.FullName,"a'b-данные.zip");
+                string partial=final+".crdownload",failed=Path.Combine(folder.FullName,"failed.zip.crdownload");
+                string cancelled=Path.Combine(folder.FullName,"cancelled.zip.crdownload"),unknown=Path.Combine(folder.FullName,"unknown.zip.crdownload");
+                string Q(string path)=>"'"+path.Replace("'","''")+"'";
+                int open=OpenTestDatabase(history,out var db);
+                try
+                {
+                    Assert(open==0&&ExecuteTestSql(db,$"""
+                        PRAGMA journal_mode=WAL;
+                        CREATE TABLE downloads(current_path TEXT,target_path TEXT,received_bytes INTEGER,total_bytes INTEGER,state INTEGER);
+                        INSERT INTO downloads VALUES({Q(partial)},{Q(final)},40,100,0);
+                        INSERT INTO downloads VALUES('elsewhere.crdownload','elsewhere',990,1000,0);
+                        INSERT INTO downloads VALUES({Q(failed)},'failed.zip',3,100,4);
+                        INSERT INTO downloads VALUES({Q(cancelled)},'cancelled.zip',3,100,2);
+                        INSERT INTO downloads VALUES('',{Q(Path.ChangeExtension(unknown,null))},80,-1,0);
+                        """,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero)==0,"The synthetic WAL fixture must be writable.");
+                    File.WriteAllBytes(partial,new byte[55]);File.WriteAllBytes(failed,new byte[15]);File.WriteAllBytes(cancelled,new byte[12]);File.WriteAllBytes(unknown,new byte[12]);
+                    int reads=0;
+                    using var source=new BrowserDownloads(folder.FullName,()=>{},()=>{reads++;return new[]{history};});
+                    var now=DateTimeOffset.UtcNow;var first=source.Poll(now);
+                    Assert(first.Single(o=>o.Path==partial) is {Done:55,Total:100,Fraction:.55});
+                    Assert(first.Single(o=>o.Path==failed).State==ProgressOperationState.Failed);
+                    Assert(first.Single(o=>o.Path==cancelled).State==ProgressOperationState.Cancelled);
+                    Assert(first.Single(o=>o.Path==unknown) is {Done:80,Total:null,Fraction:null});
+                    File.WriteAllBytes(partial,new byte[110]);
+                    Assert(source.Poll(now.AddMilliseconds(500)).Single(o=>o.Path==partial) is {Done:100,Fraction:1}&&reads==1,"History stays throttled and the file length is capped at the total.");
+                    File.Move(partial,final);File.Delete(unknown);
+                    Assert(source.Poll(now.AddSeconds(2)).Single() is {State:ProgressOperationState.Cancelled,Path:var dropped}&&dropped==unknown&&!source.Active&&reads==1);
+                }
+                finally{CloseTestDatabase(db);}
+            }
+            finally{folder.Delete(true);}
+        });
+        test("Browser reports a deleted Firefox partial as cancelled and skips History",()=>
+        {
+            var folder=Directory.CreateTempSubdirectory("maybi-progress-test-");
+            try
+            {
+                string final=Path.Combine(folder.FullName,"archive.zip"),partial=final+".part";var now=DateTimeOffset.UtcNow;
+                File.WriteAllBytes(final,Array.Empty<byte>());File.WriteAllBytes(partial,new byte[70]);
+                using var source=new BrowserDownloads(folder.FullName,()=>{},()=>throw new Exception("Firefox must never open History."));
+                Assert(source.Poll(now).Single() is {Fraction:null,Done:70,Total:null});
+                File.Delete(partial);
+                Assert(source.Poll(now.AddSeconds(1)).Single() is {State:ProgressOperationState.Cancelled,NotifyWhenDone:false}&&!source.Active);
+            }
+            finally{folder.Delete(true);}
+        });
+        test("The idle worker wakes for a synthetic browser partial and expires its cancellation",()=>
+        {
+            var folder=Directory.CreateTempSubdirectory("maybi-progress-test-");
+            try
+            {
+                var dispatcher=Dispatcher.CurrentDispatcher;
+                using var progress=new ProgressActivities(dispatcher);
+                int completed=0;progress.Completed+=_=>completed++;
+                string file=Path.Combine(folder.FullName,"transfer.zip.part");
+                File.WriteAllBytes(file,new byte[20]);
+                progress.Configure(false,true,false,folder.FullName,false);
+                Assert(WaitFor(()=>progress.Operations.SingleOrDefault() is {State:ProgressOperationState.Running,Done:20},2));
+                File.Delete(file);
+                Assert(WaitFor(()=>progress.Operations.SingleOrDefault()?.State==ProgressOperationState.Cancelled,2),"A vanished partial must transition promptly.");
+                Assert(WaitFor(()=>!progress.Any,6)&&completed==0,"Expiry must wake without a new file event or notification.");
+                File.WriteAllBytes(file,new byte[30]);
+                Assert(WaitFor(()=>progress.Operations.SingleOrDefault() is {State:ProgressOperationState.Running,Done:30},2),"The watcher must wake an idle monitor.");
+            }
+            finally{folder.Delete(true);}
+        });
         test("Transfer list merges sources in a stable order and turns finished ones into notifications",()=>
         {
             ProgressOperation Op(string id,ProgressSource source,double? fraction,string name="x",bool notify=true)=>new(id,source,name,fraction,0,null,0,null,NotifyWhenDone:notify);
@@ -106,11 +209,16 @@ internal static class ProgressActivityTests
             Assert(changes==1&&progress.Operations.Count==2,"An unchanged list is not republished.");
             var now=DateTimeOffset.UtcNow;
             progress.Publish(ProgressSource.Steam,Array.Empty<ProgressOperation>(),true,now);
-            Assert(completed.SequenceEqual(new[]{"game"})&&progress.Operations.Single().Id=="other","Only a transfer at or above 97% can finish.");
-            progress.Publish(ProgressSource.Steam,Array.Empty<ProgressOperation>(),true,now.AddSeconds(3.9));
-            Assert(progress.Any,"A briefly missing transfer stays listed.");
+            Assert(completed.SequenceEqual(new[]{"game"})&&progress.Operations.Any(o=>o.Id=="other"&&o.State==ProgressOperationState.Cancelled),"Only a transfer at or above 97% can finish.");
+            Assert(progress.Operations.Any(o=>o.Id=="game"&&o.State==ProgressOperationState.Completed&&o.Fraction==1));
+            progress.Publish(ProgressSource.Steam,Array.Empty<ProgressOperation>(),true,now.AddSeconds(2));
+            Assert(progress.Any&&progress.Operations.Single().Id=="other","The completed tile expires after two seconds.");
             progress.Publish(ProgressSource.Steam,Array.Empty<ProgressOperation>(),true,now.AddSeconds(4));
             Assert(!progress.Any&&completed.Count==1,"An early disappearance expires without a notification.");
+            progress.Publish(ProgressSource.Steam,new[]{Op("estimate",ProgressSource.Steam,.99)},true,now.AddSeconds(5));
+            progress.Publish(ProgressSource.Steam,Array.Empty<ProgressOperation>(),true,now.AddSeconds(6),new HashSet<string>());
+            Assert(progress.Operations.Single().State==ProgressOperationState.Cancelled&&completed.Count==1,"A network estimate cannot confirm completion.");
+            progress.Publish(ProgressSource.Steam,Array.Empty<ProgressOperation>(),false);
             progress.Publish(ProgressSource.Browser,new[]{Op("b",ProgressSource.Browser,null,notify:false)},true);progress.Publish(ProgressSource.Browser,Array.Empty<ProgressOperation>(),true);
             Assert(completed.Count==1,"Browser arrivals already notify through the downloads folder.");
             progress.Publish(ProgressSource.Browser,Array.Empty<ProgressOperation>(),false);
@@ -129,7 +237,7 @@ internal static class ProgressActivityTests
             Sample(0,operation);Sample(1);Sample(3,operation);Sample(5);
             Assert(progress.Any&&completed.Count==0,"Reappearing transfers reset the grace timer.");
             progress.Publish(ProgressSource.Steam,Array.Empty<ProgressOperation>(),true,now.AddSeconds(6),new HashSet<string>{operation.Id});
-            Assert(!progress.Any&&completed.Single().Fraction==1&&completed[0].Verb=="Installing");
+            Assert(progress.Operations.Single().State==ProgressOperationState.Completed&&completed.Single().Fraction==1&&completed[0].Verb=="Installing");
             Sample(7);Assert(completed.Count==1,"A confirmed operation is announced only once.");
         });
         test("Closed island and hover card texts summarize transfers",()=>
@@ -162,4 +270,19 @@ internal static class ProgressActivityTests
             var s=new Settings();Assert(s.ProgressSteam&&s.ProgressBrowser&&s.ProgressCopy,"Progress sources are on by default.");
         });
     }
+    private static bool WaitFor(Func<bool> condition,double seconds)
+    {
+        var frame=new DispatcherFrame();var elapsed=Stopwatch.StartNew();
+        var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(25)};
+        timer.Tick+=(_,_)=>{if(condition()||elapsed.Elapsed.TotalSeconds>=seconds)frame.Continue=false;};
+        timer.Start();
+        try{Dispatcher.PushFrame(frame);return condition();}
+        finally{timer.Stop();}
+    }
+    [DllImport("winsqlite3.dll",EntryPoint="sqlite3_open",CallingConvention=CallingConvention.Cdecl)]
+    private static extern int OpenTestDatabase([MarshalAs(UnmanagedType.LPUTF8Str)]string path,out IntPtr db);
+    [DllImport("winsqlite3.dll",EntryPoint="sqlite3_exec",CallingConvention=CallingConvention.Cdecl)]
+    private static extern int ExecuteTestSql(IntPtr db,[MarshalAs(UnmanagedType.LPUTF8Str)]string sql,IntPtr callback,IntPtr context,IntPtr error);
+    [DllImport("winsqlite3.dll",EntryPoint="sqlite3_close",CallingConvention=CallingConvention.Cdecl)]
+    private static extern int CloseTestDatabase(IntPtr db);
 }
