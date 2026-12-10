@@ -4,9 +4,14 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 namespace MayBi;
 internal sealed record MayBiInstaller(Uri Url,long Size,string Hash);
-internal sealed record MayBiRelease(Version Version, Uri Page) { internal MayBiInstaller? Installer {get;init;} }
+internal sealed record MayBiRelease(Version Version, Uri Page)
+{
+    internal MayBiInstaller? Installer {get;init;}
+    internal string Notes {get;init;}="";
+}
 internal sealed record MayBiReleaseIdentity(string Repository)
 {
+    internal const string DefaultRepository="dimoniktopik229-web/MayBi-Releases";
     internal Uri Endpoint=>new("https://api.github.com/repos/"+Repository+"/releases/latest");
     internal Uri LatestPage=>new("https://github.com/"+Repository+"/releases/latest");
     internal static MayBiReleaseIdentity? TryCreate(string? repository)
@@ -34,6 +39,9 @@ internal sealed record MayBiReleaseIdentity(string Repository)
             }
             if(matches!=1)installer=null;
         }
-        return version>installed?new(version,new Uri("https://github.com/"+Repository+"/releases/tag/"+tag)){Installer=installer}:null;
+        string notes=root.TryGetProperty("body",out var body) && body.ValueKind==JsonValueKind.String
+            ? body.GetString()?.Trim()??"" : "";
+        return version>installed?new(version,new Uri("https://github.com/"+Repository+"/releases/tag/"+tag))
+        {Installer=installer,Notes=notes.Length>24000?notes[..24000]:notes}:null;
     }
 }
