@@ -7,6 +7,56 @@ internal static class SettingsOrganizationTests
     internal static void Run(Action<string,Action> test)
     {
         void Assert(bool condition){if(!condition)throw new Exception("Settings organization invariant failed");}
+        test("Sandbox designs clean up odd values and export a picture of the asked size",()=>
+        {
+            var odd=SandboxDesign.Normalize(new SandboxDesign{Background="Video",Colors=["#zzz"],Angle=900,Vignette=-5,Effect="Lava",Shapes=[new SandboxShape{Kind="Star"}]});
+            Assert(odd.Background=="Gradient"&&odd.Colors.Count==3&&odd.Angle==360&&odd.Vignette==0&&odd.Effect=="None"&&odd.Shapes.Count==0);
+            var design=SandboxDesign.Normalize(new());var wave=design.NewShape("Wave");Assert(wave.Y>=.68&&wave.X==.5);
+            design.Shapes.Add(design.NewShape("Blob"));design.Shapes.Add(wave);
+            string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"maybi-sandbox-test-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                string path=design.Export(folder,160,90,null);
+                var frame=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(path),System.Windows.Media.Imaging.BitmapCreateOptions.None,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                Assert(frame.PixelWidth==160&&frame.PixelHeight==90);
+            }
+            finally{try{System.IO.Directory.Delete(folder,true);}catch{}}
+        });
+        test("MayBi cursors apply as a scheme and the previous scheme comes back exactly",()=>
+        {
+            string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"maybi-cursor-test-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                var target=new MemoryCursorTarget();
+                target.Values["Arrow"]=@"%SystemRoot%\cursorsero_arrow.cur";target.Values[""]="Windows Default";target.Values[CursorScheme.SchemeSource]="2";
+                var scheme=new CursorScheme(folder,target);var accent=System.Windows.Media.Color.FromRgb(90,140,220);
+                var settings=new Settings();Assert(!scheme.Sync(settings,accent)&&target.Broadcasts==0);
+                settings.CursorStyle="Rounded";settings.CursorPalette="Sakura";settings.CursorSize=48;
+                Assert(scheme.Sync(settings,accent)&&target.Broadcasts==1&&scheme.HasBackup);
+                Assert(CursorArt.Roles.All(role=>target.Values.TryGetValue(role.Role,out var file)&&System.IO.File.Exists(file)&&new System.IO.FileInfo(file!).Length>48*48*4));
+                Assert(target.Values[CursorScheme.SchemeSource]=="1"&&target.Values[""]!.StartsWith("MayBi"));
+                Assert(!scheme.Sync(settings,accent)&&target.Broadcasts==1);
+                settings.CursorPalette="Neon";Assert(scheme.Sync(settings,accent)&&target.Broadcasts==2);
+                settings.CursorStyle="Windows";Assert(scheme.Sync(settings,accent)&&!scheme.HasBackup);
+                Assert(target.Values["Arrow"]==@"%SystemRoot%\cursorsero_arrow.cur"&&target.Values[""]=="Windows Default"&&target.Values[CursorScheme.SchemeSource]=="2"&&!target.Values.ContainsKey("Hand"));
+                var odd=new Settings{CursorStyle="Pixel",CursorPalette="Plaid",CursorSize=50};odd.Normalize();
+                Assert(odd.CursorStyle=="Windows"&&odd.CursorPalette=="Glass"&&odd.CursorSize==48);
+            }
+            finally{try{System.IO.Directory.Delete(folder,true);}catch{}}
+        });
+        test("Seasonal and weather effects pick what is falling now",()=>
+        {
+            var winter=new DateTime(2026,12,9);var spring=new DateTime(2027,4,2);var summer=new DateTime(2027,7,15);var autumn=new DateTime(2027,10,1);
+            Assert(DesktopEffectPolicy.Season(winter,55)=="Snow"&&DesktopEffectPolicy.Season(spring,55)=="Sakura"&&DesktopEffectPolicy.Season(summer,55)=="Fireflies"&&DesktopEffectPolicy.Season(autumn,55)=="Leaves");
+            Assert(DesktopEffectPolicy.Season(summer,-33)=="Snow"&&DesktopEffectPolicy.Season(winter,-33)=="Fireflies");
+            var now=DateTimeOffset.UtcNow;
+            WeatherSnapshot Reading(int code,bool day)=>new(){Code=code,Day=day,Updated=now};
+            Assert(DesktopEffectPolicy.Weather(Reading(73,true),now,winter,55)=="Snow"&&DesktopEffectPolicy.Weather(Reading(61,true),now,winter,55)=="Rain"&&DesktopEffectPolicy.Weather(Reading(95,false),now,winter,55)=="Rain");
+            Assert(DesktopEffectPolicy.Weather(Reading(45,true),now,winter,55)=="Fog"&&DesktopEffectPolicy.Weather(Reading(0,false),now,winter,55)=="Stars"&&DesktopEffectPolicy.Weather(Reading(0,true),now,winter,55)=="None");
+            var stale=Reading(61,true);stale.Updated=now.AddHours(-12);
+            Assert(DesktopEffectPolicy.Weather(stale,now,autumn,55)=="Leaves"&&DesktopEffectPolicy.Weather(null,now,autumn,55)=="Leaves");
+            Assert(DesktopEffectPolicy.Resolve(new Settings{DesktopEffect="Fog"},now,winter,null)=="Fog"&&DesktopEffectPolicy.Resolve(new Settings{DesktopEffect="Seasons"},now,winter,null)=="Snow");
+        });
         test("Desktop effects are off by default, clamp their values and reset, undo and export together",()=>
         {
             var fresh=new Settings();Assert(fresh.DesktopEffect=="None");
@@ -20,8 +70,9 @@ internal static class SettingsOrganizationTests
         test("Settings organization preserves every category and routes island options separately from Start",()=>
         {
             var ids=SettingsWindow.AuditCategories.Select(c=>c.Id).ToArray();
-            string[] expected={"Home","Application","WindowsIntegration","SettingsWindowAppearance","Notifications","Performance","Appearance","IslandPet","Ambience","Motion","Layout","Visibility","Controls","Content","Audio","Clipboard","Weather","System","StartMenu","StartMenuAppearance","StartPet","Launch","MayDock","MayStage","MayFinder","Wallpapers","Effects","AI","ActivityCapsules","CaptureTools","DesktopTools","SmartWarnings","ModeFeatures","WidgetBuilder","OrganizationTools"};
+            string[] expected={"Home","Updates","Application","WindowsIntegration","SettingsWindowAppearance","Notifications","Performance","Appearance","IslandPet","Ambience","Motion","Layout","Visibility","Controls","Content","Audio","Clipboard","Weather","System","StartMenu","StartMenuAppearance","StartPet","Launch","MayDock","MayStage","MayFinder","Wallpapers","Effects","Cursors","Sandbox","AI","ActivityCapsules","CaptureTools","DesktopTools","SmartWarnings","ModeFeatures","WidgetBuilder","OrganizationTools"};
             Assert(ids.Length==ids.Distinct().Count() && ids.ToHashSet().SetEquals(expected));
+            Assert(SettingsWindow.AuditSections("Updates").SequenceEqual(new[]{"MayBi updates","What’s new"}));
             Assert(Array.IndexOf(ids,"WindowsIntegration")==Array.IndexOf(ids,"Application")+1);
             Assert(SettingsWindow.AuditCategories.Single(c=>c.Id=="WindowsIntegration").Group=="App");
             Assert(SettingsWindow.AuditCategories.Single(c=>c.Id=="SettingsWindowAppearance").Group=="App");

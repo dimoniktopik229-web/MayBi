@@ -16,10 +16,10 @@ try {
  var transport=new ReleaseTransport();
  using(var disabled=new MayBiReleaseFeed(null,new(2,0,0),state,transport)) {await disabled.Check(true);Assert(transport.Calls==0 && !File.Exists(state));}
  transport=new ReleaseTransport();
- using(var active=new MayBiReleaseFeed(feed,new(2,0,0),state,transport)) {int notices=0;active.UpdateAvailable+=_=>notices++;await active.Check();await active.Check();Assert(transport.Calls==1 && notices==1 && active.Available?.Version==new Version(3,0,0));await active.Check(true);Assert(transport.Calls==2);}
+ using(var active=new MayBiReleaseFeed(feed,new(2,0,0),state,transport)) {int notices=0;active.UpdateAvailable+=_=>notices++;await active.Check();await active.Check();Assert(transport.Calls==1 && notices==1 && active.Available?.Version==new Version(3,0,0));await active.Check(true);Assert(transport.Calls==2 && notices==1);}
  transport=new ReleaseTransport();
- using(var restarted=new MayBiReleaseFeed(feed,new(2,0,0),state,transport)) {await restarted.Check();Assert(transport.Calls==0);}
- Console.WriteLine("PASS disabled network, notifications, manual check and persisted 24-hour throttle");
+ using(var restarted=new MayBiReleaseFeed(feed,new(2,0,0),state,transport)) {await restarted.Check();Assert(transport.Calls==1 && restarted.Available!=null);}
+ Console.WriteLine("PASS disabled network, one notice per version, manual checks and an immediate check after restart");
 } finally {File.Delete(state);}
 
 var goodHash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(new byte[]{1,2,3,4}));

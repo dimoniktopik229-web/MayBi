@@ -12,7 +12,7 @@ public sealed partial class SettingsWindow
 {
     private static string CategoryIcon(string id)=>id switch
     {
-        "Home"=>"nav-launch","Application"=>"nav-settings",WindowsIntegrationCategory=>"windows-settings",
+        "Home"=>"nav-launch","Updates"=>"refresh","Application"=>"nav-settings",WindowsIntegrationCategory=>"windows-settings",
         SettingsWindowAppearanceCategory=>"screen",
         "Notifications"=>"bell","Performance"=>"chip",
         "Appearance"=>"image",IslandPetCategory or StartPetCategory=>"pet","Ambience"=>"sun","Motion"=>"nav-focus","Layout"=>"screen","Visibility"=>"eye",
@@ -20,7 +20,7 @@ public sealed partial class SettingsWindow
         "Audio"=>"nav-media","Clipboard"=>"clipboard","Weather"=>"weather","System"=>"clock",
         "StartMenu"=>"windows-settings",StartMenuAppearanceCategory=>"image","Launch"=>"link","MayDock"=>"dock-rail","MayStage"=>"stage-stack","MayFinder"=>"nav-status",
         "ActivityCapsules"=>"activity","CaptureTools"=>"stop","DesktopTools"=>"folder","OrganizationTools"=>"downloads",
-        "SmartWarnings"=>"warning-triangle","Wallpapers"=>"wallpaper","Effects"=>"sparkles","AI"=>"chat",_=>"nav-settings"
+        "SmartWarnings"=>"warning-triangle","Wallpapers"=>"wallpaper","Effects"=>"sparkles","Cursors"=>"mouse","Sandbox"=>"layers","AI"=>"chat",_=>"nav-settings"
     };
     // Plain-language purpose of each section, shown under its title.
     private static readonly Dictionary<string,string> SectionHints=new()
@@ -44,7 +44,7 @@ public sealed partial class SettingsWindow
         ["Other apps"]="Show alerts from Claude, Telegram and your other apps too.",
         ["Language & accessibility"]="Language, text size and contrast.",
         ["Behavior"]="Starting MayBi with Windows.",
-        ["Updates"]="Upstream updates are disabled in this build.",
+        ["Updates"]="Check for MayBi updates and read release notes.",
         ["Local storage"]="Where your data lives, quitting and uninstalling.",
         ["About MayBi"]="Version information.",
         ["Notch gestures"]="What the mouse wheel and middle click do on the dock.",

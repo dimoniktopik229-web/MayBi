@@ -12,6 +12,7 @@ public sealed partial class SettingsWindow
     private static readonly SettingsCategory[] SettingsCategories=
     {
         new("Home","Start here","App","Make MayBi work the way you want.","home start setup help beginner"),
+        new("Updates","Updates","App","Check for MayBi updates and read release notes.","update download release notes version обновления скачать изменения версия",["MayBi updates","What’s new"]),
         new("Application","Application","App","MayBi language, accessibility, startup and local data.","general общие startup update version install storage data reset backup mulai windows"),
         new(WindowsIntegrationCategory,"Windows integration","App","File Explorer, taskbars, Start, volume keys and default media apps.","windows integration explorer win+e start keyboard shell context taskbar tray volume media defaults интеграция замена проводник пуск контекстное меню панель задач трей громкость по умолчанию"),
         new(SettingsWindowAppearanceCategory,"Settings window","App","Customize the Settings window and compare its native material before applying.","settings window material mica acrylic appearance окно настроек оформление материал стекло",new[]{"Settings material"}),
@@ -45,6 +46,8 @@ public sealed partial class SettingsWindow
         new("SmartWarnings","Smart warnings","Desktop","Choose thresholds for memory, free space and unresponsive apps.","warnings disk ram hung предупреждения диск память зависание"),
         new("Wallpapers","Wallpapers","Desktop","Manage your wallpaper library and playback preferences.","wallpaper background image video Steam Workshop engine desktop обои фон изображения видео рабочий стол"),
         new("Effects","Effects","Desktop","Snow, rain or sakura petals over the wallpaper, under every window.","effects snow rain sakura petals particles weather эффекты снег дождь сакура лепестки частицы"),
+        new("Cursors","Cursors","Desktop","Mouse cursors in MayBi styles, applied as your Windows cursor scheme.","cursor cursors mouse pointer arrow курсор курсоры мышь указатель стрелка"),
+        new("Sandbox","Sandbox","Desktop","Make your own wallpapers from gradients, photos and shapes, with an effect on top.","sandbox playground create wallpaper gradient shapes песочница создать свои обои градиент фигуры"),
         new("AI","Naby AI","Assistant","Connect an AI provider and manage companion preferences.","ai naby hermes gemini live voice provider api key chat model token")
     };
     internal static SettingsCategory[] AuditCategories=>SettingsCategories;
