@@ -7099,6 +7099,7 @@
   "Selected icon size": "Размер выбранного",
   "Select an icon": "Выберите значок",
   "MayBi could not open this menu directly.": "Не удалось открыть меню напрямую.",
+  "Tray is used by another MayBi build: {0}": "Трей занят другой сборкой MayBi: {0}",
   "Could not activate window": "Не удалось активировать окно",
   "Windows did not restore this window. It may be busy or restricted by Windows.": "Windows не восстановила окно. Оно может быть занято или ограничено системой.",
   "Windows did not allow this window to become active.": "Windows не разрешила активировать это окно.",
