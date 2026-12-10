@@ -73,6 +73,8 @@ internal static class Installer
             {
                 try {if(process.Id!=Environment.ProcessId && new[]{target,previous}.Any(folder=>new[]{"MayBi.exe"}.Any(name=>string.Equals(process.MainModule?.FileName,Path.Combine(folder,name),StringComparison.OrdinalIgnoreCase))))throw new IOException("Quit MayBi from the system tray before updating.");}
                 catch(System.ComponentModel.Win32Exception) { }
+                // A process that exits while it is being inspected is no longer running, so it cannot hold the files.
+                catch(InvalidOperationException) { }
             }
         }
         Directory.CreateDirectory(target);
