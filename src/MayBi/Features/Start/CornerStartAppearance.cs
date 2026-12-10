@@ -35,7 +35,7 @@ internal sealed partial class CornerStartWindow
         if(ContentBuilt)return;
         // The corner trigger is always available, but the four sections, tool
         // buttons and nested widgets aren't needed until somebody opens Start.
-        BuildContent();ContentBuilt=true;ApplyContentCorner();MayFinderAppearance.Apply(content);ApplyEyeColor(dropFace);RefreshStartBackground();
+        BuildContent();ContentBuilt=true;EnsureResizeGrips();ApplyContentCorner();MayFinderAppearance.Apply(content);ApplyEyeColor(dropFace);RefreshStartBackground();
         RefreshActions();
     }
     private void BuildContent()
@@ -158,10 +158,10 @@ internal sealed partial class CornerStartWindow
             var title=user?"Pinned apps":"MayBi tools";
             group.Children.Add(SectionHeader(title,user&&query.Length==0?"All apps":null,()=>Run(()=>app.DesktopDock?.OpenLibrary()),MayFinderAppearance.Live));
             if(groupEntries.Length==0){var pin=UI.CaptionButton("Pin your first app",()=>Run(()=>app.ShowSettings("Launch")));pin.Background=TileFill;pin.Margin=new(0,0,0,4);group.Children.Add(pin);}
-            int columns=Math.Clamp((int)(available/66),3,6);
+            int columns=PinnedColumns(viewportWidth);
             double width=user?Math.Floor(available/columns):CornerStartVisual.ToolWidth(available);var items=new WrapPanel();
-            // Two rows on home, with the last place left for managing the pins.
-            var shown=home?groupEntries.Take(columns*2-1).ToArray():groupEntries;
+            // Two or three rows on home, with the last place left for managing the pins.
+            var shown=home?groupEntries.Take(columns*PinnedRows(viewportHeight)-1).ToArray():groupEntries;
             foreach(var entry in shown)
             {
                 var button=UI.Button(entry.User?entry.Name:Localization.Text(entry.Name),()=>Run(entry.Open));
@@ -209,8 +209,8 @@ internal sealed partial class CornerStartWindow
     {
         var group=new StackPanel{Margin=new(0,0,0,8)};
         group.Children.Add(SectionHeader("Pinned apps","All apps",null,palette));
-        int columns=Math.Clamp((int)(available/66),3,6);double width=Math.Floor(available/columns);var items=new WrapPanel();
-        foreach(var shortcut in settings.Shortcuts.Take(columns*2-1))
+        int columns=PinnedColumns(available+87);double width=Math.Floor(available/columns);var items=new WrapPanel();
+        foreach(var shortcut in settings.Shortcuts.Take(columns*PinnedRows(CornerStartVisual.Preferred(settings).Height)-1))
         {
             var button=UI.Button(shortcut.Name,()=>{});button.Width=width;button.Margin=new(0);button.Tag=new CornerRadius(14);
             var glyph=StartGlyphs.Create(StartGlyphs.Kind(shortcut,"arrow"),28);var host=new Grid();host.Children.Add(glyph);

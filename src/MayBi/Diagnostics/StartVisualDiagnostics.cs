@@ -38,6 +38,9 @@ internal static class StartVisualDiagnostics
         try
         {
             menu.Show();menu.Open();await Task.Delay(650);Save(menu,Path.Combine(directory,"start-home.png"));Save(menu,Path.Combine(directory,"start-home-125.png"),1.25);Save(menu,Path.Combine(directory,"start-home-150.png"),1.5);
+            foreach(var (name,w,h) in new[]{("large",780d,700d),("small",480d,480d)})
+            {menu.ResizeTo(w,h);await Task.Delay(500);Save(menu,Path.Combine(directory,"start-home-"+name+".png"));}
+            app.Settings.StartMenuWidth=app.Settings.StartMenuHeight=0;menu.ResizeTo(580,520);app.Settings.StartMenuWidth=app.Settings.StartMenuHeight=0;await Task.Delay(300);
             CheckApprovedHome(menu,check);
             await CheckPairedGlass(app,menu,directory,check);
             await CheckBackgroundDraft(app,menu,directory,check);

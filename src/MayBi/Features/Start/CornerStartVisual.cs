@@ -44,9 +44,15 @@ internal static class CornerStartVisual
         ("File shelf","folder","files"),("Settings","settings","")
     ];
 
-    internal static Size Viewport(Rect workArea,double scale)=>new(
-        Math.Min(MaximumViewport.Width,Math.Max(160,workArea.Width/scale)),
-        Math.Min(MaximumViewport.Height,Math.Max(160,workArea.Height/scale)));
+    // MaximumViewport is the standard size; a dragged size replaces it.
+    internal static Size Preferred(Settings s)=>new(
+        s.StartMenuWidth>0?s.StartMenuWidth:MaximumViewport.Width,
+        s.StartMenuHeight>0?s.StartMenuHeight:MaximumViewport.Height);
+    internal static Size Viewport(Rect workArea,double scale,Settings? settings=null)
+    {
+        var want=settings==null?MaximumViewport:Preferred(settings);
+        return new(Math.Min(want.Width,Math.Max(160,workArea.Width/scale)),Math.Min(want.Height,Math.Max(160,workArea.Height/scale)));
+    }
 
     internal static Geometry Contour(Size size,double progress,double hover,string corner)
         =>CornerStartLayout.Contour(CornerStartLayout.Frame(size.Width,size.Height,progress,hover,corner),progress,corner);

@@ -81,6 +81,9 @@ internal sealed partial class StartCompanionPanel:StableWindow
         if(Content is SurfaceBorder surface)
         {
             bool phoneSurface=selected==CompanionPage.Phone&&!notificationsOnly;
+            // Next to Start the panel is rounded like Start; the notification window keeps its own.
+            double radius=notificationsOnly?30:CornerStartLayout.OpenRadius;
+            surface.CornerRadius=new(radius);MayFinderGlass.Radius(this,radius);
             surface.InsideStroke=phoneSurface;surface.UseLayoutRounding=phoneSurface;surface.SnapsToDevicePixels=phoneSurface;
             surface.InvalidateVisual();
         }
@@ -356,7 +359,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
         DockPanel.SetDock(header,Dock.Top);
         column.Children.Add(header);
         column.Children.Add(PhoneBody(device,true,palette,null).Body);
-        var card=palette.Card(column,30);card.Width=PanelWidth;card.Height=height;card.ClipToBounds=true;
+        var card=palette.Card(column,CornerStartLayout.OpenRadius);card.Width=PanelWidth;card.Height=height;card.ClipToBounds=true;
         if(card is SurfaceBorder surface)
         {
             surface.Tag="MayFinderPreserve";

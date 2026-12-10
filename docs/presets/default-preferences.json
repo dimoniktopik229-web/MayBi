@@ -24,6 +24,8 @@
   "StartMenuIconStyle": "Concept10",
   "StartMenuCorner": "BottomRight",
   "StartMenuMonitor": "",
+  "StartMenuWidth": 0,
+  "StartMenuHeight": 0,
   "StartBackgroundPath": "",
   "StartBackgroundDim": 48,
   "StartBackgroundSaturation": 100,
