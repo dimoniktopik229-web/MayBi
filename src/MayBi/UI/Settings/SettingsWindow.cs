@@ -365,6 +365,7 @@ public sealed partial class SettingsWindow : StableWindow
             case "ActivityCapsules":ActivityCapsulesSettings();break;
             case "Performance":PerformanceCards();break;
             case "Wallpapers":WallpapersSettings();break;
+            case "Colors":ColorsSettings();break;
             case "Effects":EffectsSettings();break;
             case "Cursors":CursorsSettings();break;
             case "Sandbox":SandboxSettings();break;
