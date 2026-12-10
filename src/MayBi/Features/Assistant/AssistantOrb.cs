@@ -92,7 +92,7 @@ internal sealed partial class AssistantOrb : FrameworkElement
             if(state==AssistantState.Idle && (countdownMood is null or PowerCountdownMood.Calm) && !hovered && Math.Abs(lookX)<.05 && blinks%2==0)
             {
                 // Occasional glances layer over breathing, sharing the blink timer.
-                Animate(gaze,TranslateTransform.XProperty,gaze.X,blinks%4==0?4:-4,0,850,130);
+                Animate(gaze,TranslateTransform.XProperty,gaze.X,(blinks%4==0?1:-1)*(character=="Spark"?2:4),0,850,130);
                 Animate(gaze,TranslateTransform.YProperty,gaze.Y,-1.5,0,850,130);
                 Animate(lean,RotateTransform.AngleProperty,lean.Angle,blinks%4==0?3:-3,0,950,130);
             }
@@ -133,7 +133,8 @@ internal sealed partial class AssistantOrb : FrameworkElement
         if(Environment.TickCount64<petGestureUntil&&!hovered&&!pressed)return;
         x=Math.Clamp(double.IsFinite(x)?x:0,-1,1);y=Math.Clamp(double.IsFinite(y)?y:0,-1,1);lookX=x;
         if(x==requestedX && y==requestedY)return;requestedX=x;requestedY=y;
-        Move(gaze,TranslateTransform.XProperty,x*6,120);Move(gaze,TranslateTransform.YProperty,y*4,120);Move(lean,RotateTransform.AngleProperty,x*5,180);
+        // Spark's eyes live on a small screen: a shorter travel keeps them inside it.
+        bool screenEyes=character=="Spark";Move(gaze,TranslateTransform.XProperty,x*(screenEyes?2.6:6),120);Move(gaze,TranslateTransform.YProperty,y*(screenEyes?1.8:4),120);Move(lean,RotateTransform.AngleProperty,x*5,180);
     }
     internal void SetHover(bool value)
     {
