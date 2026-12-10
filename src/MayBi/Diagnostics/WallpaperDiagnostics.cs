@@ -144,7 +144,7 @@ internal static class WallpaperDiagnostics
             }
             check("Wallpaper manager opens in a single visible My wallpapers tab",tabs.Items.Count==3&&OnlyView("collection"));
             check("Wallpaper preview, collection and item properties are arranged side-by-side",
-                Grid.GetColumn(Area("wallpaper-area:properties"))==1&&Grid.GetRow(Area("wallpaper-area:properties"))==0&&
+                Grid.GetColumn((UIElement)Area("wallpaper-area:properties").Parent)==1&&Grid.GetRow((UIElement)Area("wallpaper-area:properties").Parent)==0&&
                 Area("wallpaper-area:preview").IsVisible&&Area("wallpaper-area:library").IsVisible);
             check("Wallpaper tab headers have localized accessible names",
                 new[]{("collection","My wallpapers"),("workshop","Steam Workshop"),("settings","Settings")}
@@ -400,7 +400,7 @@ internal static class WallpaperDiagnostics
                 var form=Diagnostics.Descendants(window).OfType<ScrollViewer>().Single(x=>UI.Identity(x)=="Settings form viewport");
                 check($"Wallpaper controls fit a {width:0}px settings window",page.ActualWidth<=form.ViewportWidth+1&&page.ActualWidth>0);
                 check($"Wallpaper properties move below the collection at {width:0}px",
-                    Grid.GetColumn(Area("wallpaper-area:properties"))==0&&Grid.GetRow(Area("wallpaper-area:properties"))==1);
+                    Grid.GetColumn((UIElement)Area("wallpaper-area:properties").Parent)==0&&Grid.GetRow((UIElement)Area("wallpaper-area:properties").Parent)==1);
             }
             manager.Stop();check("Wallpaper Stop releases all isolated video surfaces",desktop.Videos.All(x=>x.Disposed));
             await ProbeNativeVideo(video,directory,check);

@@ -161,7 +161,7 @@ public sealed partial class SettingsWindow
                 var screen=System.Windows.Forms.Screen.PrimaryScreen??System.Windows.Forms.Screen.AllScreens[0];
                 string path=design.Export(SandboxFolder,screen.Bounds.Width,screen.Bounds.Height,design.PhotoPath==sandboxPhotoPath?sandboxPhoto:null);
                 int number=Draft.WallpaperLibrary.Count(entry=>entry.Path.StartsWith(SandboxFolder,StringComparison.OrdinalIgnoreCase))+1;
-                Draft.WallpaperLibrary.Add(new WallpaperEntry{Name=Localization.Format("My wallpaper {0}",number),Path=path,PreviewPath=path,Kind="Image"});
+                Draft.WallpaperLibrary.Add(new WallpaperEntry{Name=Localization.Format("My wallpaper {0}",number),Path=path,PreviewPath=path,Kind="Image",AddedAt=DateTime.UtcNow});
                 if(design.Effect!="None")Draft.DesktopEffect=design.Effect;
                 Save();
                 status.Text=Localization.Text(design.Effect!="None"

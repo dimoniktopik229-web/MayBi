@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -14,6 +14,50 @@ internal static class WallpaperTests
     {
         static void Assert(bool value,string reason){if(!value)throw new Exception(reason);}
         WorkshopSceneMediaTests.Run(test);WallpaperRenderTests.Run(test);
+        test("Wallpaper playlist takes favourites, skips unapproved web pages and never repeats in a row",()=>
+        {
+            var settings=new Settings();
+            WallpaperEntry E(string id,string kind,bool fav=false)=>new(){Id=id,Name=id,Path="C:\\"+id,Kind=kind,Favorite=fav};
+            settings.WallpaperLibrary=[E("a","Image"),E("b","Video"),E("c","Web"),E("d","Engine"),E("e","Image")];
+            var pool=WallpaperRotationPolicy.Pool(settings,engineReady:false,exists:_=>true);
+            Assert(pool.Select(e=>e.Id).SequenceEqual(new[]{"a","b","e"}),"The playlist took an unapproved web page or a scene without Wallpaper Engine.");
+            settings.WallpaperProfiles=[new WallpaperAssignment{EntryId="c",NativeWebApproved=true}];
+            Assert(WallpaperRotationPolicy.Pool(settings,true,_=>true).Count==5,"An approved web page or a ready scene was left out.");
+            settings.WallpaperLibrary[1].Favorite=true;settings.WallpaperLibrary[4].Favorite=true;
+            pool=WallpaperRotationPolicy.Pool(settings,false,_=>true);
+            Assert(pool.Select(e=>e.Id).SequenceEqual(new[]{"b","e"}),"Favourites only did not narrow the playlist.");
+            Assert(WallpaperRotationPolicy.Next(pool,"b",false,new Random(1))!.Id=="e"&&WallpaperRotationPolicy.Next(pool,"e",false,new Random(1))!.Id=="b","Order did not wrap around.");
+            var random=new Random(7);
+            for(int i=0;i<50;i++)Assert(WallpaperRotationPolicy.Next(pool,"e",true,random)!.Id!="e","Random order repeated the current wallpaper.");
+            Assert(WallpaperRotationPolicy.Next([pool[0]],"b",true,random)==null,"A one-wallpaper playlist changed to itself.");
+            var (placement,speed)=WallpaperRotationPolicy.Look(E("v","Video"),new WallpaperAssignment{Placement="Tile",Speed=1.5});
+            Assert(placement=="Fill"&&speed==1.5,"A video took a placement videos cannot use.");
+            Assert(WallpaperRotationPolicy.Look(E("i","Image"),new WallpaperAssignment{Placement="Tile",Speed=1.5})==("Tile",1),"An image kept a video speed.");
+        });
+        test("Clearing the wallpaper cache keeps copies written in the last minute",()=>
+        {
+            string folder=Path.Combine(Path.GetTempPath(),"maybi-cache-test-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                string old=Path.Combine(folder,"old.png"),fresh=Path.Combine(folder,"fresh.png");
+                File.WriteAllBytes(old,new byte[10]);File.WriteAllBytes(fresh,new byte[10]);
+                File.SetLastWriteTimeUtc(old,DateTime.UtcNow.AddHours(-2));
+                int removed=SettingsWindow.ClearWallpaperCache(folder,_=>{});
+                Assert(removed==1&&!File.Exists(old)&&File.Exists(fresh),"The cache cleanup removed the wrong files.");
+                Assert(SettingsWindow.ClearWallpaperCache(Path.Combine(folder,"missing"),_=>{})==0,"A missing cache folder was not treated as empty.");
+            }
+            finally{Directory.Delete(folder,true);}
+        });
+        test("Older wallpaper libraries load unchanged and keep favourites and dates once set",()=>
+        {
+            var old=System.Text.Json.JsonSerializer.Deserialize<Settings>("{\"WallpaperLibrary\":[{\"Id\":\"a\",\"Name\":\"Old\",\"Path\":\"C:\\\\w.png\",\"Kind\":\"Image\"}]}")!;
+            var entry=old.WallpaperLibrary.Single();
+            Assert(entry.Name=="Old"&&!entry.Favorite&&entry.AddedAt==null,"An older library entry did not read as before.");
+            entry.Favorite=true;entry.AddedAt=new DateTime(2026,12,9,0,0,0,DateTimeKind.Utc);
+            var again=System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(old))!.WallpaperLibrary.Single();
+            Assert(again.Favorite&&again.AddedAt==entry.AddedAt&&again.Path==entry.Path,"Favourite or date was lost on save.");
+        });
         test("Wallpaper lock screen restores the last submitted still without rerendering or rewriting a matching image",()=>
         {
             using var files=new Fixture();
@@ -386,7 +430,7 @@ internal static class WallpaperTests
         internal bool FailSceneCreation;
         internal bool SceneInitiallyOpened=true;
         public bool OnBattery {get;set;}
-        public IReadOnlyList<WallpaperMonitor> Monitors(){Calls.Add("monitors");return Displays;}
+        internal int? Visible;public IReadOnlyList<WallpaperMonitor> Monitors(){Calls.Add("monitors");return Visible is int n?Displays[..n]:Displays;}
         public void ApplyImage(string path,WallpaperMonitor monitor,string placement){Calls.Add("image:"+monitor.Id);Images.Add((path,monitor.Id,placement));}
         public IVideoWallpaper CreateVideo(string path,WallpaperMonitor monitor,string placement,double volume,Action<Exception> failed){Calls.Add("video:"+monitor.Id);var video=new FakeVideo{Placement=placement,Volume=volume};Videos.Add(video);return video;}
         public IWebWallpaperSurface CreateWeb(string directory,string entry,string data,WallpaperMonitor monitor,double volume,IReadOnlyDictionary<string,JsonElement> properties,Action<Exception> failed)
