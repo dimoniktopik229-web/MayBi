@@ -98,6 +98,7 @@ UI.LocalizedName(compact,"Open or close island");compact.ToolTip=Localization.Te
     private bool VoiceRoomOpen=>app.Settings.CompactLayout && !assistantOpen && !commandOpen && activePage=="voice";
     private void ApplySettings()
     {
+        RefreshNotificationAccent();
         var editorState=CaptureEditorState();
         if(ApplyIncrementalSettings(OverlaySettingsState.Capture(app.Settings))){RestoreEditorState(editorState);return;}
         classicMixerOpen=false;if(activePage=="mixer")activePage="media";

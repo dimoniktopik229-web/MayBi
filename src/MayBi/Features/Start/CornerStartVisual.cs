@@ -117,14 +117,14 @@ internal static class CornerStartVisual
         },placeholder);
     }
 
-    internal static (Grid Surface,UniformGrid Dock,Button Power) Footer(MayFinderAppearance.Palette palette,Action<string>? action)
+    internal static (Grid Surface,UniformGrid Dock,Button Power) Footer(MayFinderAppearance.Palette palette,Action<string>? action,Settings settings)
     {
         var footer=new Grid{Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush(palette.Light?"#16FFFFFF":"#2617191A")};
         footer.Children.Add(new Border{BorderBrush=palette.Line,BorderThickness=new(0,0,.7,0),IsHitTestVisible=false});
         var dock=new UniformGrid{Columns=1,Rows=8,Margin=new(6,55,6,10),VerticalAlignment=VerticalAlignment.Top};footer.Children.Add(dock);
         Add("home","Start home");Add("grid","Library");Add("folder","Documents");Add("recent","Recent");
         Add("star","Pinned apps");Add("windows","MayBi panels");Add("download","Downloads");
-        var trash=Add("trash","Recycle Bin");SelectRail(dock,false,palette);return(footer,dock,trash);
+        var trash=Add("trash","Recycle Bin");SelectRail(dock,false,palette,settings);return(footer,dock,trash);
         Button Add(string icon,string label)
         {
             var button=StartLineIcons.Button(icon,label,()=>action?.Invoke(icon),palette,36);
@@ -132,7 +132,7 @@ internal static class CornerStartVisual
         }
     }
 
-    internal static void SelectRail(UniformGrid dock,bool favorites,MayFinderAppearance.Palette palette)
+    internal static void SelectRail(UniformGrid dock,bool favorites,MayFinderAppearance.Palette palette,Settings settings)
     {
         foreach(var child in dock.Children)
         {
@@ -141,7 +141,9 @@ internal static class CornerStartVisual
             button.Background=selected?(Accessibility.HighContrast?SystemColors.HighlightBrush:palette.Light?
                 new LinearGradientBrush(UI.Brush("#DCE1E6").Color,UI.Brush("#CCD3DB").Color,90):
                 new LinearGradientBrush(UI.Brush("#3DFFFFFF").Color,UI.Brush("#20FFFFFF").Color,90)):Brushes.Transparent;
-            button.BorderThickness=selected?new Thickness(.7):new Thickness(0);button.BorderBrush=palette.Line;
+            button.BorderThickness=selected?new Thickness(.7):new Thickness(0);
+            button.BorderBrush=selected&&!Accessibility.HighContrast&&!ThemePalette.UsesDefault(ThemeSurface.Start,settings)
+                ?ThemePalette.AccentBrush(ThemeSurface.Start,settings):palette.Line;
             if(button.Content is Border {Tag:"StartLineIcon"} icon)icon.Background=selected&&Accessibility.HighContrast?SystemColors.HighlightTextBrush:palette.Ink;
         }
     }

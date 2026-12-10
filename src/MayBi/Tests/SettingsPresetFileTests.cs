@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Windows.Media;
 
 namespace MayBi;
 
@@ -10,6 +12,7 @@ internal static class SettingsPresetFileTests
 {
     internal static void Run(Action<string, bool> check)
     {
+        TestThemePalette(check);
         var source = new Settings
         {
             Width = 333,
@@ -129,5 +132,91 @@ internal static class SettingsPresetFileTests
             Encoding.UTF8.GetByteCount(invalidFiles[^1]) > 256 * 1024 && invalidFiles[^1].Length < 256 * 1024 &&
             invalidFiles.All(file => !SettingsPresetFile.TryRead(file, current, out var failedName, out var failedSnapshot) &&
                                      failedName.Length == 0 && failedSnapshot.Length == 0));
+    }
+
+    private static void TestThemePalette(Action<string, bool> check)
+    {
+        var defaults = FactoryDefaults.Create();
+        check("Factory accents preserve white island surfaces and the lime interface",
+            defaults.SurfaceAccents.Count == 0 && defaults.ThemeMigrated &&
+            ThemePalette.Accent(ThemeSurface.Island, defaults) == Colors.White &&
+            ThemePalette.Accent(ThemeSurface.Capsules, defaults) == Colors.White &&
+            ThemePalette.Accent(ThemeSurface.Dock, defaults) == Colors.White &&
+            ThemePalette.Accent(ThemeSurface.Settings, defaults) == Color.FromRgb(0xC7, 0xFF, 0x91) &&
+            ThemePalette.Accent(ThemeSurface.Menus, defaults) == ThemePalette.Accent(ThemeSurface.Settings, defaults));
+
+        defaults.UiAccent = "#123456";
+        var shared = Color.FromRgb(0x12, 0x34, 0x56);
+        check("Every surface follows an explicitly chosen shared accent",
+            Enum.GetValues<ThemeSurface>().All(surface => ThemePalette.Follows(surface, defaults) &&
+                ThemePalette.Accent(surface, defaults) == shared));
+        ThemePalette.SetOwn(ThemeSurface.Start, defaults, "#aabbcc");
+        var brush = ThemePalette.AccentBrush(ThemeSurface.Start, defaults);
+        check("A surface override resolves to a cached frozen brush",
+            !ThemePalette.Follows(ThemeSurface.Start, defaults) && brush.Color == Color.FromRgb(0xAA, 0xBB, 0xCC) &&
+            brush.IsFrozen && ReferenceEquals(brush, ThemePalette.AccentBrush(ThemeSurface.Start, defaults)) &&
+            ThemePalette.Accent(ThemeSurface.Dock, defaults) == shared);
+        ThemePalette.SetOwn(ThemeSurface.Start, defaults, null);
+        check("Clearing an override resumes following the shared accent",
+            ThemePalette.Follows(ThemeSurface.Start, defaults) && ThemePalette.Accent(ThemeSurface.Start, defaults) == shared);
+
+        var live = FactoryDefaults.Create();
+        var draft = new SettingsDraft(live);
+        ThemePalette.SetLegacyAccent(draft.Working, "#445566");
+        check("The legacy color control previews on the draft and applies all three overrides",
+            draft.IsDirty && live.Accent == "#FFFFFF" && live.SurfaceAccents.Count == 0 &&
+            ThemePalette.Accent(ThemeSurface.Island, draft.Working) == Color.FromRgb(0x44, 0x55, 0x66) &&
+            draft.ApplyTo(live) && live.Accent == "#445566" && live.SurfaceAccents.Count == 3 &&
+            !ThemePalette.Follows(ThemeSurface.Capsules, live) && !ThemePalette.Follows(ThemeSurface.Dock, live));
+
+        var untouched = new Settings();
+        var matching = new Settings { Accent = "#123456", UiAccent = "#123456" };
+        var sharedOnly = new Settings { UiAccent = "#123456" };
+        ThemePalette.Migrate(untouched);
+        ThemePalette.Migrate(matching);
+        ThemePalette.Migrate(sharedOnly);
+        check("Legacy defaults and matching accents leave every surface following",
+            untouched.ThemeMigrated && untouched.SurfaceAccents.Count == 0 &&
+            matching.SurfaceAccents.Count == 0 && sharedOnly.SurfaceAccents.Count == 0 &&
+            ThemePalette.Accent(ThemeSurface.Island, untouched) == Colors.White &&
+            ThemePalette.Accent(ThemeSurface.Island, sharedOnly) == shared);
+
+        string directory = Path.Combine(Path.GetTempPath(), "MayBi-palette-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var store = new Store(directory, directory);
+            File.WriteAllText(Path.Combine(directory, "settings.json"), """{"Accent":"#aabbcc","UiAccent":"#123456"}""");
+            var migrated = store.Load<Settings>("settings");
+            check("Loading legacy preferences migrates only the three legacy accents",
+                migrated.ThemeMigrated && migrated.Accent == "#aabbcc" && migrated.SurfaceAccents.Count == 3 &&
+                new[] { ThemeSurface.Island, ThemeSurface.Capsules, ThemeSurface.Dock }.All(surface =>
+                    ThemePalette.Accent(surface, migrated) == Color.FromRgb(0xAA, 0xBB, 0xCC)));
+            ThemePalette.SetOwn(ThemeSurface.Island, migrated, null);
+            store.Save("settings", migrated);
+            var reloaded = store.Load<Settings>("settings");
+            check("Reloading a migrated profile respects a removed override",
+                reloaded.ThemeMigrated && ThemePalette.Follows(ThemeSurface.Island, reloaded) &&
+                ThemePalette.Accent(ThemeSurface.Island, reloaded) == shared && reloaded.SurfaceAccents.Count == 2);
+        }
+        finally { Directory.Delete(directory, true); }
+
+        defaults.SurfaceAccents = new() { ["Start"] = "#aabbcc", ["Dock"] = "#000000\n",
+            ["Island"] = "#AA112233", ["Unknown"] = "#123456", ["Menus"] = "https://example.test/key" };
+        string exported = SettingsPresetFile.Export("Palette", defaults);
+        var recipient = FactoryDefaults.Create();
+        bool read = SettingsPresetFile.TryRead(exported, recipient, out _, out var snapshot);
+        check("Preset files round trip only known surfaces and valid RGB colors",
+            read && SettingsPresetPolicy.Apply(snapshot, recipient) && recipient.SurfaceAccents.Count == 1 &&
+            recipient.SurfaceAccents.GetValueOrDefault("Start") == "#AABBCC" && !exported.Contains("example.test") &&
+            recipient.UiAccent == defaults.UiAccent);
+        defaults.Normalize();
+        check("Settings normalization removes unknown and malformed overrides",
+            defaults.SurfaceAccents.Count == 1 && defaults.SurfaceAccents.GetValueOrDefault("Start") == "#AABBCC");
+
+        const string clear = """{"format":"maybi.preset.v1","values":{"SurfaceAccents":{}}}""";
+        check("An empty preset override map clears the recipient's overrides",
+            SettingsPresetFile.TryRead(clear, recipient, out _, out snapshot) &&
+            SettingsPresetPolicy.Apply(snapshot, recipient) && recipient.SurfaceAccents.Count == 0);
     }
 }

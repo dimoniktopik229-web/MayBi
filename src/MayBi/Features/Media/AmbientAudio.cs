@@ -19,7 +19,7 @@ internal static class AmbientPolicy
     {
         if(s.AmbientColorSource=="Album cover" && cover.Primary.A>0)return s.AmbientPalette=="Single color"?new(cover.Primary,cover.Primary):cover;
         if(s.AmbientColorSource=="Custom blend")return new(UI.Brush(s.AmbientCustomColor).Color,UI.Brush(s.AmbientSecondaryColor).Color);
-        Color color=UI.Brush(s.AmbientColorSource=="Custom color"?s.AmbientCustomColor:s.Accent).Color;
+        Color color=s.AmbientColorSource=="Custom color"?UI.Brush(s.AmbientCustomColor).Color:ThemePalette.Accent(ThemeSurface.Island, s);
         return new(color,color);
     }
 }

@@ -36,7 +36,7 @@ internal static class SettingsPresetPolicy
         Settings? source;
         try{source=JsonSerializer.Deserialize<Settings>(snapshot);}catch(JsonException){return false;}
         if(source==null)return false;
-        source.Normalize();
+        ThemePalette.Migrate(source);source.Normalize();
         foreach(var property in typeof(Settings).GetProperties())
             if(property.CanRead&&property.CanWrite&&property.GetIndexParameters().Length==0&&!Kept.Contains(property.Name))
                 property.SetValue(target,property.GetValue(source));
@@ -48,13 +48,13 @@ internal static class SettingsPresetPolicy
 
     internal static Settings? Read(string snapshot)
     {
-        try{var s=JsonSerializer.Deserialize<Settings>(snapshot);s?.Normalize();return s;}catch(JsonException){return null;}
+        try{var s=JsonSerializer.Deserialize<Settings>(snapshot);if(s!=null){ThemePalette.Migrate(s);s.Normalize();}return s;}catch(JsonException){return null;}
     }
 
     // The areas of MayBi a preset would change compared with the current settings, in a fixed order.
     internal static readonly (string Area,string[] Prefixes)[] Areas=
     [
-        ("Look & colors",["Theme","Accent","MayFinderStyle","Glass","Island","Surface","Corner","Font","Text","ContextMenu","Settings"]),
+        ("Look & colors",["Theme","Accent","UiAccent","MayFinderStyle","Glass","Island","Surface","Corner","Font","Text","ContextMenu","Settings"]),
         ("Island",["Width","Height","Dock","Tuck","Hide","Always","Panel","Hover","Widgets","QuickAccess","Status"]),
         ("Music & sound",["Media","Waveform","Lyrics","Volume","Audio","Closed"]),
         ("MayDock",["MayDock"]),("MayStage",["MayStage","Stage"]),

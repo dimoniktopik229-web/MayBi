@@ -309,7 +309,7 @@ internal sealed class AppearanceOptionThumbnail:FrameworkElement
             dc.DrawRoundedRectangle(glow,null,frame,5,5);
             return;
         }
-        string first=value switch{"Accent color"=>option.Draft?.Accent??"#DDE9CB","Custom color" or "Custom blend"=>option.Draft?.AmbientCustomColor??"#7AA8DC",_=>"#799BD9"};
+        string first=value switch{"Accent color"=>ThemePalette.Hex(ThemeSurface.Island, option.Draft),"Custom color" or "Custom blend"=>option.Draft?.AmbientCustomColor??"#7AA8DC",_=>"#799BD9"};
         string second=value switch{"Custom blend"=>option.Draft?.AmbientSecondaryColor??"#CB72D9","Album cover" or "Cover blend"=>"#AC7FBA",_=>first};
         dc.DrawRoundedRectangle(new LinearGradientBrush(Paint(first).Color,Paint(second).Color,0),null,frame,5,5);
     }
@@ -336,7 +336,8 @@ internal sealed class AppearanceOptionThumbnail:FrameworkElement
         string style=p?.Style??"Glass";string fill=style=="Light"?"#E4EAEB":style=="Dark"?"#202326":Palette(p?.Palette??"Neutral",p?.Tint);
         Window(dc,fill,9,4,46,26,style=="Light");
         Box(dc,"#C527343A",20,31,25,6,3,"#9BAEB5");
-        for(int i=0;i<3;i++)Box(dc,p?.Accent??"#D9E6E8",24+i*6,33,4,3,p?.IconShape=="Square"?0:1);
+        string accent=p==null?"#D9E6E8":ThemePalette.Hex(ThemeSurface.Dock,AppearancePackPolicy.PreviewPalette(p));
+        for(int i=0;i<3;i++)Box(dc,accent,24+i*6,33,4,3,p?.IconShape=="Square"?0:1);
     }
     private void PetPortrait(DrawingContext dc,AppearanceOptions.Option option)
     {

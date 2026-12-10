@@ -137,7 +137,7 @@ internal sealed class AppearanceThemePreview : Grid
             GlassStyle = source.GlassStyle, GlassStrength = source.GlassStrength,
             Radius = source.Radius, Preset = source.Preset, DockEdge = source.DockEdge,
             ControlFill = source.ControlFill, ControlBorder = source.ControlBorder,
-            SelectionFill = source.SelectionFill, Accent = source.Accent
+            SelectionFill = source.SelectionFill, UiAccent = source.UiAccent, SurfaceAccents = source.SurfaceAccents
         };
         // This example represents the global MayBi theme. The separate island
         // colors tile uses the draft's custom island colors and opacity.

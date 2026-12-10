@@ -22,6 +22,7 @@ internal static class SettingsPresetFile
         nameof(Settings.Preset), nameof(Settings.Width), nameof(Settings.Height), nameof(Settings.Radius),
         nameof(Settings.Top), nameof(Settings.Horizontal), nameof(Settings.DockEdge), nameof(Settings.DockVertical), nameof(Settings.DockInset),
         nameof(Settings.Background), nameof(Settings.Accent), nameof(Settings.UiAccent), nameof(Settings.Opacity),
+        nameof(Settings.SurfaceAccents),
         nameof(Settings.CollapsedSameColor), nameof(Settings.CollapsedBackground), nameof(Settings.CollapsedOpacity),
         nameof(Settings.MayFinderStyle), nameof(Settings.SettingsMaterial), nameof(Settings.ContextMenuStyle),
         nameof(Settings.GlassStyle), nameof(Settings.GlassStrength), nameof(Settings.GlassOpacity),
@@ -61,7 +62,7 @@ internal static class SettingsPresetFile
             if (value is double number && !double.IsFinite(number)) continue;
 
             var json = JsonSerializer.SerializeToElement(value, property.PropertyType);
-            if (!TryFilterValue(json, out var filtered)) continue;
+            if (!TryFilterValue(property, json, out var filtered)) continue;
 
             // Copy collections before Normalize, which may change their contents.
             property.SetValue(appearance, filtered.Deserialize(property.PropertyType));
@@ -96,7 +97,7 @@ internal static class SettingsPresetFile
 
             foreach (var property in SharedProperties)
             {
-                if (!values.TryGetProperty(property.Name, out var json) || !TryFilterValue(json, out var filtered)) continue;
+                if (!values.TryGetProperty(property.Name, out var json) || !TryFilterValue(property, json, out var filtered)) continue;
 
                 var value = filtered.Deserialize(property.PropertyType);
                 if (value is double number && !double.IsFinite(number)) return false;
@@ -113,6 +114,10 @@ internal static class SettingsPresetFile
         var candidate = JsonSerializer.Deserialize<Settings>(SettingsPresetPolicy.Capture(current))!;
         foreach (var (property, value) in overlay)
             property.SetValue(candidate, value);
+        if (!overlay.Keys.Any(property => property.Name == nameof(Settings.SurfaceAccents)) &&
+            overlay.Keys.Any(property => property.Name == nameof(Settings.Accent)))
+            ThemePalette.ImportLegacyAccent(candidate, candidate.Accent);
+        candidate.ThemeMigrated = true;
 
         candidate.Normalize();
         snapshot = SettingsPresetPolicy.Capture(candidate);
@@ -130,9 +135,24 @@ internal static class SettingsPresetFile
         return name[..length].TrimEnd();
     }
 
-    private static bool TryFilterValue(JsonElement value, out JsonElement filtered)
+    private static bool TryFilterValue(PropertyInfo property, JsonElement value, out JsonElement filtered)
     {
         filtered = value;
+        if (property.Name == nameof(Settings.SurfaceAccents))
+        {
+            if (value.ValueKind != JsonValueKind.Object) return false;
+            var colors = new Dictionary<string, string>(StringComparer.Ordinal);
+            bool hasEntries = false;
+            foreach (var entry in value.EnumerateObject())
+            {
+                hasEntries = true;
+                if (ThemePalette.IsSurfaceName(entry.Name) && entry.Value.ValueKind == JsonValueKind.String &&
+                    entry.Value.GetString() is { } hex && ThemePalette.IsRgb(hex))
+                    colors[entry.Name] = hex.ToUpperInvariant();
+            }
+            filtered = JsonSerializer.SerializeToElement(colors);
+            return !hasEntries || colors.Count > 0;
+        }
         if (!ContainsPathOrUrl(value)) return true;
 
         // Preserve safe entries in an ID list or icon map. If every entry was

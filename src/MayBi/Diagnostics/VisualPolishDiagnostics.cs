@@ -56,7 +56,7 @@ internal static class VisualPolishDiagnostics
         var note=Diagnostics.Descendants(island).OfType<TextBox>().Single(t=>AutomationProperties.GetName(t)=="Quick notes");note.Focus();note.Select(3,7);await Task.Delay(50);note.UpdateLayout();
         Rect caret=note.GetRectFromCharacterIndex(0);
         check("Notes keeps the original editor height and its text inset",Math.Abs(note.Height-136)<.1 && !caret.IsEmpty && caret.Left>=note.Padding.Left && caret.Left<=note.Padding.Left+4);
-        var original=note;s.Accent="#E8E8E8";app.ChangeSettings();await Task.Delay(50);
+        var original=note;ThemePalette.SetLegacyAccent(s,"#E8E8E8");app.ChangeSettings();await Task.Delay(50);
         check("Visual updates preserve the Notes editor and selection",ReferenceEquals(original,Diagnostics.Descendants(island).OfType<TextBox>().Single(t=>AutomationProperties.GetName(t)=="Quick notes")) && note.SelectionStart==3 && note.SelectionLength==7);
         Capture(island,"notes-focused",true);Capture(island,"notes-focused-150",true,1.5);Capture(island,"notes-focused-200",true,2);
         app.Assistant.Conversation.Record("user","Help me keep this interface simple.");app.Assistant.Conversation.Record("assistant","Keep the familiar controls where they are. Refine the spacing, contrast and feedback so each interaction feels clear.");

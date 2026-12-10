@@ -23,11 +23,8 @@ public sealed partial class SettingsWindow
         return Color.FromArgb((byte)(110+140*p.GlassOpacity),Mix(tint.R),Mix(tint.G),Mix(tint.B));
     }
 
-    private static Brush PresetAccent(AppearancePack p)
-    {
-        try{return new SolidColorBrush((Color)ColorConverter.ConvertFromString(p.UiAccent));}
-        catch(FormatException){return Brushes.White;}
-    }
+    private static Brush PresetAccent(AppearancePack p)=>
+        ThemePalette.AccentBrush(ThemeSurface.Settings,AppearancePackPolicy.PreviewPalette(p));
 
     internal static FrameworkElement PresetSwatch(AppearancePack p,double size)=>new Border
     {

@@ -178,7 +178,8 @@ internal static class LocalMediaRegistration
             var application = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
             application.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MayBi;component/Theme.xaml", UriKind.Relative) });
             SettingsChoiceMenu.Install(application.Resources);
-            UI.ResourceBrush("Accent", UI.Brush(settings.Accent));
+            UI.ResourceBrush("Accent", ThemePalette.AccentBrush(ThemeSurface.Island, settings));
+            UI.ResourceBrush("MenuAccent", Accessibility.HighContrast ? SystemColors.HighlightBrush : ThemePalette.AccentBrush(ThemeSurface.Menus, settings));
             // These media windows use their own dark surfaces; respect saved control colors
             // without depending on App.Current (this role deliberately has a plain Application).
             UI.ResourceBrush("ControlFill", UI.Brush(settings.ControlFill));

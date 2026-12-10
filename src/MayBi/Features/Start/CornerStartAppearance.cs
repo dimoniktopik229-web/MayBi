@@ -61,7 +61,7 @@ internal sealed partial class CornerStartWindow
         var list=new Grid();var listBody=new StackPanel();listBody.Children.Add(entries);finderStartWidgets=app.FinderWidgets?.BuildStartWidgets();if(finderStartWidgets!=null)listBody.Children.Add(finderStartWidgets);var scroll=UI.Scroll(listBody);searchScroll=scroll;scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;scroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;list.Children.Add(scroll);
         empty.Text=Localization.Text("No matches. Try another name.");empty.HorizontalAlignment=HorizontalAlignment.Center;empty.VerticalAlignment=VerticalAlignment.Center;list.Children.Add(empty);Grid.SetRow(list,3);content.Children.Add(list);
         startList=list;
-        var (footer,dock,power)=CornerStartVisual.Footer(MayFinderAppearance.Live,RunFooterAction);
+        var (footer,dock,power)=CornerStartVisual.Footer(MayFinderAppearance.Live,RunFooterAction,app.Settings);
         startFooter=footer;startDock=dock;Grid.SetRow(footer,2);content.Children.Add(footer);BuildStartBackgroundMenu();
     }
     private void RunHeaderAction(string id)
@@ -179,6 +179,6 @@ internal sealed partial class CornerStartWindow
             }
             group.Children.Add(items);entries.Children.Add(group);
         }
-        empty.Visibility=visibleEntryCount==0?Visibility.Visible:Visibility.Collapsed;AppendSearchResults(matcher,matches.Where(a=>!a.User).Select(a=>a.Name));MayFinderAppearance.Apply(entries);if(startDock!=null)CornerStartVisual.SelectRail(startDock,showPinnedHome,MayFinderAppearance.Live);RestoreSearchFocus(focused);
+        empty.Visibility=visibleEntryCount==0?Visibility.Visible:Visibility.Collapsed;AppendSearchResults(matcher,matches.Where(a=>!a.User).Select(a=>a.Name));MayFinderAppearance.Apply(entries);if(startDock!=null)CornerStartVisual.SelectRail(startDock,showPinnedHome,MayFinderAppearance.Live,app.Settings);RestoreSearchFocus(focused);
     }
 }

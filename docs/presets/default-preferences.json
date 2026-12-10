@@ -775,6 +775,8 @@
   "GlassTintColor": "#909090",
   "GlassTintStrength": 0.65,
   "UiAccent": "#C7FF91",
+  "SurfaceAccents": {},
+  "ThemeMigrated": true,
   "MayDockIdleMonochrome": true,
   "MayDockLibrarySortMode": "Original",
   "MayDockLibraryPages": [],

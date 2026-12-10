@@ -559,7 +559,7 @@ internal static partial class PanelSettingPreviewScene
             body.Children.Add(header.Header);
             var (search,_)=CornerStartVisual.Search(UI.Input("Search MayBi Start","","Search pinned apps and tools"),palette);
             Grid.SetRow(search,1);body.Children.Add(search);
-            var (footer,dock,_)=CornerStartVisual.Footer(palette,null);
+            var (footer,dock,_)=CornerStartVisual.Footer(palette,null,settings);
             dock.FlowDirection=CornerStartLayout.Left(corner)?FlowDirection.RightToLeft:FlowDirection.LeftToRight;
             Grid.SetRow(footer,2);body.Children.Add(footer);
             var list=new StackPanel();
