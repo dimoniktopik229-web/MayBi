@@ -39,8 +39,8 @@ internal sealed class CustomWidgets : IDisposable
         if (wanted != subscribed)
         {
             subscribed = wanted;
-            if (wanted) { app.Updated += Update; visibility.Changed += VisibilityChanged;app.DesktopLibraryVisibilityChanged+=RefreshVisibility;app.Calendar.Changed+=Update;if(app.Weather!=null)app.Weather.Changed+=Update; if (app.FinderWidgets is {} widgets) widgets.Updated += Update; }
-            else { app.Updated -= Update; visibility.Changed -= VisibilityChanged;app.DesktopLibraryVisibilityChanged-=RefreshVisibility;app.Calendar.Changed-=Update;if(app.Weather!=null)app.Weather.Changed-=Update;if (app.FinderWidgets is {} widgets) widgets.Updated -= Update; }
+            if (wanted) { app.Updated += Update; app.Media.Changed += Update; visibility.Changed += VisibilityChanged;app.DesktopLibraryVisibilityChanged+=RefreshVisibility;app.Calendar.Changed+=Update;if(app.Weather!=null)app.Weather.Changed+=Update; if (app.FinderWidgets is {} widgets) widgets.Updated += Update; }
+            else { app.Updated -= Update; app.Media.Changed -= Update; visibility.Changed -= VisibilityChanged;app.DesktopLibraryVisibilityChanged-=RefreshVisibility;app.Calendar.Changed-=Update;if(app.Weather!=null)app.Weather.Changed-=Update;if (app.FinderWidgets is {} widgets) widgets.Updated -= Update; }
         }
         VisibilityChanged(visibility.Current); Update();
     }
@@ -60,7 +60,7 @@ internal sealed class CustomWidgets : IDisposable
     public void Dispose()
     {
         if (disposed) return; disposed = true;
-        app.SettingsChanged -= Reconcile; app.Updated -= Update; visibility.Changed -= VisibilityChanged;app.DesktopLibraryVisibilityChanged-=RefreshVisibility;app.Calendar.Changed-=Update;if(app.Weather!=null){app.Weather.Changed-=Update;app.Weather.SetVisible(this,false);}
+        app.SettingsChanged -= Reconcile; app.Updated -= Update; app.Media.Changed -= Update; visibility.Changed -= VisibilityChanged;app.DesktopLibraryVisibilityChanged-=RefreshVisibility;app.Calendar.Changed-=Update;if(app.Weather!=null){app.Weather.Changed-=Update;app.Weather.SetVisible(this,false);}
         if (app.FinderWidgets is {} widgets) { widgets.Updated -= Update; widgets.RegisterCustomWidgetDemand(MayFinderEdgeDemand.None); }
         foreach (var window in windows.Values) window.Close(); windows.Clear();
     }
@@ -155,7 +155,9 @@ internal sealed class CustomWidgetWindow : StableWindow
                 catch (InvalidOperationException) { }
                 finally { dragging = false; SavePosition(); }
                 e.Handled = true;
-            });
+            },
+            media: () => (app.Media.Artwork, app.Media.Playing),
+            command: verb => _ = app.Media.Command(verb));
         surface.Child = view.Body;
         var menu=new ContextMenu{Background=MayFinderAppearance.Surface,Foreground=MayFinderAppearance.Ink};
         UI.LocalizedName(menu,"Custom widget");
@@ -219,6 +221,8 @@ internal sealed class CustomWidgetWindow : StableWindow
             "cpu" => Percent(sample?.CpuPercent), "ram" => Percent(sample?.RamPercent), "gpu" => Percent(sample?.GpuPercent),
             "disk" => Percent(sample?.DiskPercent), "disk-activity"=>Percent(app.FinderWidgets?.DiskActivitySummary.Active), "network" => $"↓ {Rate(sample?.Download)}", "upload"=>$"↑ {Rate(sample?.Upload)}",
             "focus" => EventCountdownText.Format(app.Session.Focus.Remaining(DateTimeOffset.UtcNow)),
+            "bigdate"=>BigDate(DateTime.Now,app.Settings.Clock24Hour),
+            "music"=>app.Media.Title+"\n"+app.Media.Artist,
             "date"=>DateTime.Today.ToString("ddd, d MMM"),"battery"=>Percent(Battery()),
             "uptime"=>Uptime(),"event"=>NextEvent(app),"calendar-count"=>app.Calendar.Events.Count(e=>e.End>DateTimeOffset.Now).ToString(),
             "weather"=>app.Weather?.Saved(app.Settings) is {} weather?$"{weather.Temperature:0}°":Localization.Text("No data"),_ => "—"
@@ -229,6 +233,8 @@ internal sealed class CustomWidgetWindow : StableWindow
         var power=Forms.SystemInformation.PowerStatus;
         return power.BatteryChargeStatus.HasFlag(Forms.BatteryChargeStatus.NoSystemBattery)||power.BatteryChargeStatus==Forms.BatteryChargeStatus.Unknown?null:Math.Clamp(power.BatteryLifePercent*100d,0,100);
     }
+    internal static string BigDate(DateTime now,bool clock24)=>now.ToString("dddd",Localization.DisplayCulture)+"\n"+
+        now.ToString("d MMMM yyyy",Localization.DisplayCulture)+"\n"+now.ToString(clock24?"HH:mm":"h:mm tt",Localization.DisplayCulture);
     private static string Uptime()=>FormatUptime(TimeSpan.FromMilliseconds(Math.Max(0,Environment.TickCount64)));
     internal static string FormatUptime(TimeSpan value)=>Localization.Format("{0} d {1} h {2} min",(int)value.TotalDays,value.Hours,value.Minutes);
     private static string NextEvent(App app)

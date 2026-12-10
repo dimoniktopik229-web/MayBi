@@ -9995,5 +9995,12 @@
   "The preset file could not be saved.": "Не удалось сохранить файл пресета.",
   "The preset file could not be read.": "Не удалось прочитать файл пресета.",
   "This is not a MayBi preset file.": "Это не файл пресета MayBi.",
-  "Added \"{0}\". Click it to try it.": "Добавлен «{0}». Нажмите на него, чтобы примерить."
+  "Added \"{0}\". Click it to try it.": "Добавлен «{0}». Нажмите на него, чтобы примерить.",
+  "Large date and time": "Крупные дата и время",
+  "Music player": "Музыкальный плеер",
+  "Glass clock": "Стеклянные часы",
+  "Large day, date and time.": "Крупный день недели, дата и время.",
+  "Cover, track and playback buttons.": "Обложка, трек и кнопки управления.",
+  "Track title": "Название трека",
+  "Performer": "Исполнитель"
 }

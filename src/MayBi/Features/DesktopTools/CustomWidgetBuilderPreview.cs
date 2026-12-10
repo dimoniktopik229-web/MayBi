@@ -318,6 +318,8 @@ internal sealed class CustomWidgetBuilderPreview : ContentControl
         "upload" => "↑ " + CustomWidgetWindow.Rate(820 * 1024),
         "focus" => EventCountdownText.Format(settings.FocusMinutes * 60),
         "uptime" => CustomWidgetWindow.FormatUptime(new TimeSpan(0, 2, 16, 9)),
+        "bigdate" => CustomWidgetWindow.BigDate(SampleTime, true),
+        "music" => Localization.Text("Track title")+"\n"+Localization.Text("Performer"),
         "event" => CustomWidgetWindow.FormatEvent(SampleTime.AddHours(2), Localization.Text("Sample calendar event")),
         "weather" => settings.WeatherUnits == "Fahrenheit" ? "70°" : "21°",
         "calendar-count" => "2",
