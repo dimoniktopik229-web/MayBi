@@ -41,10 +41,14 @@ internal interface IWallpaperDesktop
     IReadOnlyDictionary<string,WallpaperCoverage> CoverageForDisplays(IReadOnlyList<WallpaperMonitor> monitors,bool fullscreen,bool maximized)=>
         monitors.ToDictionary(monitor=>monitor.Id,monitor=>fullscreen||maximized?Coverage(monitor,fullscreen,maximized):new WallpaperCoverage(false),StringComparer.OrdinalIgnoreCase);
     bool OnBattery {get;}
+    // Busiest of CPU and GPU, 0–100, or null while unknown. Read only when the busy pause is on.
+    double? Load()=>null;
 }
 
 internal sealed class WallpaperDesktop:IWallpaperDesktop
 {
+    private readonly WallpaperLoadSampler load=new();
+    public double? Load()=>load.Read();
     public bool OnBattery=>System.Windows.SystemParameters.PowerLineStatus==System.Windows.PowerLineStatus.Offline;
     public IReadOnlyList<WallpaperMonitor> Monitors()
     {

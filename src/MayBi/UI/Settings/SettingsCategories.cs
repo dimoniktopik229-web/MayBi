@@ -12,6 +12,7 @@ public sealed partial class SettingsWindow
     private static readonly SettingsCategory[] SettingsCategories=
     {
         new("Home","Start here","App","Make MayBi work the way you want.","home start setup help beginner"),
+        new("Updates","Updates","App","Check for MayBi updates and read release notes.","update download release notes version обновления скачать изменения версия",["MayBi updates","What’s new"]),
         new("Application","Application","App","MayBi language, accessibility, startup and local data.","general общие startup update version install storage data reset backup mulai windows"),
         new(WindowsIntegrationCategory,"Windows integration","App","File Explorer, taskbars, Start, volume keys and default media apps.","windows integration explorer win+e start keyboard shell context taskbar tray volume media defaults интеграция замена проводник пуск контекстное меню панель задач трей громкость по умолчанию"),
         new(SettingsWindowAppearanceCategory,"Settings window","App","Customize the Settings window and compare its native material before applying.","settings window material mica acrylic appearance окно настроек оформление материал стекло",new[]{"Settings material"}),

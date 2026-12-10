@@ -28,6 +28,8 @@ internal sealed class WallpaperController:IDisposable
     private readonly WallpaperRuntimeStatusWriter? runtimeStatusWriter;
     private readonly Action? persistSceneSettings;
     private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(1)};
+    private readonly WallpaperBusyPolicy busyPolicy=new();
+    internal Func<DateTime> Clock {get;set;}=()=>DateTime.UtcNow;
     private readonly Dictionary<string,ActiveVideo> videos=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,PendingScene> pendingScenes=new(StringComparer.OrdinalIgnoreCase);
     private LockScreenFeed? lockFeed;
@@ -388,6 +390,7 @@ internal sealed class WallpaperController:IDisposable
             bool pauseForLock=locked&&settings.WallpaperPauseLocked&&!lockDemand;
             bool disconnected=sessionDisconnected;
             bool suspended=manualPause||pauseForLock||battery||systemSuspended||disconnected;
+            bool busy=busyPolicy.Update(settings.WallpaperPauseBusy>0?desktop.Load():null,settings.WallpaperPauseBusy,Clock());
             var pending=pendingScenes.Values.ToArray();
             var watched=pending.Select(scene=>scene.Video.Monitor).Concat(videos.Values.Select(video=>video.Monitor))
                 .DistinctBy(monitor=>monitor.Id,StringComparer.OrdinalIgnoreCase).ToArray();
@@ -396,10 +399,10 @@ internal sealed class WallpaperController:IDisposable
             var covered=desktop.CoverageForDisplays(watched,coverageOn&&settings.WallpaperPauseFullscreen,coverageOn&&settings.WallpaperPauseMaximized);
             var shared=covered.Values.FirstOrDefault(x=>x.Covered);
             bool promotedScene=false;
-            void PauseForPolicy(ActiveVideo video)
+            void PauseForPolicy(ActiveVideo video,bool loading=false)
             {
                 var covering=settings.WallpaperPausePerMonitor?covered[video.Monitor.Id]:shared;
-                video.PauseReason=manualPause?"Manual":systemSuspended?"SystemSuspended":disconnected?"SessionDisconnected":pauseForLock?"SessionLocked":battery?"Battery":covering?.Covered==true?covering.Reason:"";
+                video.PauseReason=manualPause?"Manual":systemSuspended?"SystemSuspended":disconnected?"SessionDisconnected":pauseForLock?"SessionLocked":battery?"Battery":covering?.Covered==true?covering.Reason:busy&&!loading&&!lockDemand?"Busy":"";
                 video.CoveringProcessId=covering?.Covered==true?covering.ProcessId:0;
                 video.Surface.SetPaused(video.PauseReason.Length>0);
             }
@@ -418,7 +421,7 @@ internal sealed class WallpaperController:IDisposable
                     Fail(new IOException(Localization.Text("The MayBi scene renderer stopped before sending a complete frame.")));
                     continue;
                 }
-                PauseForPolicy(candidate);
+                PauseForPolicy(candidate,loading:true);
                 if(!candidate.Surface.IsOpened)continue;
                 try{Promote(scene);promotedScene=true;}
                 catch(Exception ex){ClosePendingScene(monitor);Fail(ex);}
@@ -475,6 +478,7 @@ internal sealed class WallpaperController:IDisposable
         if(videos.Values.Any(v=>v.Assignment.NativeSceneApproved))
             value=videos.Values.All(v=>v.PauseReason.Length==0)?opened?"Animated wallpapers are playing in MayBi.":"Animated wallpapers are loading in MayBi.":
                 videos.Values.Any(v=>v.PauseReason.Length==0)?"Animated wallpapers are paused on covered displays.":"Animated wallpapers are paused in MayBi.";
+        if(videos.Count>0&&videos.Values.All(v=>v.PauseReason=="Busy"))value="Animated wallpapers are paused while the computer is busy.";
         if(videos.Values.Any(v=>v.PauseReason=="SystemSuspended"))value="Animated wallpapers are paused while Windows sleeps.";
         else if(videos.Values.Any(v=>v.PauseReason=="SessionDisconnected"))value="Animated wallpapers are paused while the Windows session is disconnected.";
         bool loaded=(Status is "Video is loading. Windows codec support depends on the file." or "Web wallpaper is loading." or "Scene is loading in MayBi.")&&pendingScenes.Count==0&&opened;

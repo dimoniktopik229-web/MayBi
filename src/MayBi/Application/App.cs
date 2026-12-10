@@ -86,7 +86,7 @@ public sealed partial class App : Application
     }
     internal void PostNotice(InternalNotice notice)
     {
-        if(diagnosticMode && !Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--stage4-only"))return;
+        if(diagnosticMode && !Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--stage4-only" || a=="--stage3-only" && notice.Kind=="updates"))return;
         var previousNotice=System.Linq.Enumerable.FirstOrDefault(Notifications.History);
         Notifications.Post(Settings,notice,overlay?.ManuallyHidden==true,n=>tray?.ShowBalloonTip(4500,n.Title,n.Detail,Forms.ToolTipIcon.Info),DateTimeOffset.UtcNow);
         if(Settings.NotificationDelivery!="Off"&&!NotificationPolicy.Quiet(Settings,DateTimeOffset.UtcNow)&&!ReferenceEquals(previousNotice,System.Linq.Enumerable.FirstOrDefault(Notifications.History)))PetEvent(PetCue.Notification);
@@ -275,8 +275,11 @@ public sealed partial class App : Application
         Assistant.Changed+=RefreshAssistantTray;if(diagnosticPath==null)Assistant.StartBackgroundFeatures();
         Notifications.Changed+=()=>overlay.RefreshNotice();
         var releaseRepository=System.Reflection.CustomAttributeExtensions.GetCustomAttributes<System.Reflection.AssemblyMetadataAttribute>(typeof(App).Assembly).FirstOrDefault(a=>a.Key=="MayBiReleaseRepository")?.Value;
-        ReleaseFeed=new(MayBiReleaseIdentity.TryCreate(releaseRepository),OfficialUpdates.InstalledVersion,Path.Combine(Store.DirectoryPath,"maybi-release-check.txt"));
-        ReleaseFeed.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),Localization.Format("MayBi {0} is available. Open Settings > Application to review.",release.Version))));
+        var releaseIdentity=MayBiReleaseIdentity.TryCreate(string.IsNullOrWhiteSpace(releaseRepository)?MayBiReleaseIdentity.DefaultRepository:releaseRepository);
+        ReleaseFeed=new(releaseIdentity,OfficialUpdates.InstalledVersion,Path.Combine(Store.DirectoryPath,"maybi-release-check.txt"),
+            diagnosticMode && releaseIdentity!=null && Array.Exists(e.Args,a=>a=="--stage3-only")?new Stage3Diagnostics.ReleaseNetwork(releaseIdentity):null);
+        ReleaseFeed.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),Localization.Format("MayBi {0} is available. See what's new in Updates.",release.Version))));
+        ReleaseFeed.BackgroundReleaseChecked+=()=>{_=MayBiAutoUpdate.Background(this);};
         if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
         Updates.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),release.Version+" · "+Localization.Text("Open Settings > Application to review."))));
         Updates.DownloadReady+=()=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update ready to install"),Localization.Text("Open Settings > Application to install and restart when ready."))));
@@ -299,7 +302,7 @@ public sealed partial class App : Application
         tick=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
         tick.Tick+=(_,_)=>
         {
-            if(counter%3600==0 && !diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
+            if(counter%60==0 && !diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
             CheckCountdowns();Notifications.Heartbeat(Settings,DateTimeOffset.UtcNow,notificationBusy);
             try{Awake.Tick(DateTimeOffset.UtcNow);}catch(Exception ex){Store.Log(ex);Notify(Localization.Text("Could not update keep awake"),ex.Message);}
             var changed=RuntimeChange.Clock;

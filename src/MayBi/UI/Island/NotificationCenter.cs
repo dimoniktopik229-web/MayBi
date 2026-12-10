@@ -17,7 +17,7 @@ internal static class NotificationCenterText
         return at.ToLocalTime().ToString("dd MMM HH:mm",Localization.DisplayCulture);
     }
     internal static string Kind(InternalNotice notice)=>notice.Kind=="external"?notice.Source??"App":!string.IsNullOrWhiteSpace(notice.Source)&&notice.Kind=="downloads"?notice.Source:Localization.Text(notice.Kind switch{"timer"=>"Timer","focus"=>"Focus","downloads"=>"Downloads","updates"=>"Update",_=>"MayBi"});
-    internal static string Icon(string kind)=>kind switch{"timer"=>"timer","focus"=>"focus","downloads"=>"folder","updates"=>"settings",_=>"bell"};
+    internal static string Icon(string kind)=>kind switch{"timer"=>"timer","focus"=>"focus","downloads"=>"folder","updates"=>"refresh",_=>"bell"};
 }
 
 // Arrival banners stay on the island; notification history lives in MayFinder.

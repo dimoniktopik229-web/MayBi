@@ -110,14 +110,6 @@ public sealed partial class SettingsWindow
             new("export", "Export diagnostics report", "Saves a JSON report to a folder you choose.", "export"),
             new("recover", "Storage recovery", "Shows how to preserve a file and its schema before recovery.", "recover")
         ]),
-        new("Updates", "Updates", "Installed version and how to update.", "updates", "updates",
-        [
-            new("version", "Installed build", "Version and architecture of the installed MayBi build.", "version"),
-            new("updates", "MayBi updates", "Checks the dedicated MayBi releases. Installation is manual.", "replaceBuild"),
-            new("releasePage", "MayBi releases on GitHub", "Open the public MayBi release page in your browser.", "replaceBuild"),
-            new("releaseDownload", "Download verified MayBi installer", "Downloads the installer for this architecture and verifies its SHA256, version and executable identity.", "replaceBuild"),
-            new("releaseInstallerFolder", "Open downloaded MayBi installer folder", "Quit MayBi before running the downloaded installer. Installation requires your action.", "folder")
-        ]),
         new("About MayBi", "About MayBi", "Version and feature availability.", "about", "about",
         [
             new("about", "MayBi information", "App version, platform and purpose.", "about"),
@@ -177,21 +169,6 @@ public sealed partial class SettingsWindow
             Draft.SettingsShowAll = value;
             RefreshSettingsDetailSwitch();
         });
-        var updateButton=GeneralAction("Check MayBi releases","Check now",()=>{});
-        updateButton.IsEnabled=app.ReleaseFeed.Enabled;
-        updateButton.Click+=async (_,_)=>
-        {
-            updateButton.IsEnabled=false;
-            try{await app.ReleaseFeed.Check(true);app.Notify(Localization.Text("MayBi updates"),Localization.Text(app.ReleaseFeed.Status));}
-            finally{updateButton.IsEnabled=app.ReleaseFeed.Enabled;}
-        };
-        controls["updates"]=updateButton;
-        controls["releasePage"]=GeneralAction("MayBi releases on GitHub","Open releases",()=>
-        {
-            if(app.ReleaseFeed.ReleasePage is Uri page)ShortcutService.Open(new(){Target=page.AbsoluteUri});
-        });
-        controls["releasePage"].IsEnabled=app.ReleaseFeed.Enabled;
-        AddMayBiReleaseDownloadControls(controls);
         return controls;
     }
 

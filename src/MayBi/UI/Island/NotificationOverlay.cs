@@ -72,6 +72,18 @@ public sealed partial class OverlayWindow
         noticeRepeats=UI.Text(repeatCount>1?$"×{repeatCount}":"",10,UI.Muted);noticeRepeats.Margin=new(8,0,0,0);noticeRepeats.Visibility=repeatCount>1?Visibility.Visible:Visibility.Collapsed;DockPanel.SetDock(noticeRepeats,Dock.Right);header.Children.Add(noticeRepeats);
         var kind=UI.Text(notice.Kind=="external"?(notice.Source??"App").ToUpperInvariant():notice.Kind switch{"timer"=>Localization.Text("TIMER"),"focus"=>Localization.Text("FOCUS"),"downloads"=>Localization.Text("DOWNLOADS"),"updates"=>Localization.Text("UPDATE"),_=>Localization.Text("MAYBI")},10,UI.Muted);
         var icon=NoticeAvatar.Create(notice,30);icon.Margin=new(0,0,10,0);icon.VerticalAlignment=VerticalAlignment.Center;
+        if(notice.Kind=="updates")
+        {
+            var open=UI.CaptionButton("Open Updates",()=>
+            {
+                Collapse();
+                app.Notifications.Dismiss();
+                app.ShowSettings("Updates");
+            });
+            open.FontSize=11;open.MinHeight=28;open.Padding=new(8,3,8,3);
+            DockPanel.SetDock(open,Dock.Right);
+            header.Children.Add(open);
+        }
         header.Children.Add(icon);header.Children.Add(kind);content.Children.Add(header);
         var noticeTitle=UI.Heading(notice.Title,18);noticeTitle.FontWeight=FontWeights.SemiBold;noticeTitle.Margin=new(0,0,0,6);content.Children.Add(noticeTitle);
         // Message text from other apps can be private; the setting keeps it off the screen edge.
@@ -116,7 +128,6 @@ public sealed partial class OverlayWindow
             content.Children.Add(fileActions);
         }
         else if(notice.Kind=="downloads"&&notice.Files!=null)content.Children.Add(UI.Text(Localization.Text("These files are no longer available."),11,UI.Muted));
-        if(notice.Kind=="updates")content.Children.Add(UI.CaptionButton("Open Settings",app.ShowSettings));
         if(notice.Kind=="external" && !string.IsNullOrEmpty(notice.AppId))content.Children.Add(UI.CaptionButton("Open app",()=>{Collapse();app.Notifications.Dismiss();ExternalAppLauncher.Open(notice.AppId);}));
         var actions=new WrapPanel{Margin=new(0,10,0,0)};
         var dismiss=UI.CaptionButton("Dismiss",()=>{Collapse();app.Notifications.Dismiss();});
