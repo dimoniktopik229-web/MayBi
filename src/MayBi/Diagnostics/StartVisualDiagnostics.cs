@@ -44,7 +44,7 @@ internal static class StartVisualDiagnostics
             await CheckBackgroundPixels(app,menu,directory,check);
             await CheckStartAppearanceSettings(app,menu,directory,check);
             await CheckPhonePanel(app,directory,check);
-            var all=Diagnostics.Descendants(menu).OfType<Button>().First(b=>UI.Identity(b)=="All");all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(50);check("Recent expansion retains extra items",Diagnostics.Descendants(menu).OfType<TextBlock>().Any(t=>t.Text=="Дополнительный документ"));Diagnostics.Descendants(menu).OfType<Button>().First(b=>UI.Identity(b)=="Show less").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var all=Diagnostics.Descendants(menu).OfType<Button>().First(b=>UI.Identity(b)=="History");all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(50);check("Recent expansion retains extra items",Diagnostics.Descendants(menu).OfType<TextBlock>().Any(t=>t.Text=="Дополнительный документ"));Diagnostics.Descendants(menu).OfType<Button>().First(b=>UI.Identity(b)=="Show less").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var power=Diagnostics.Descendants(menu).OfType<Button>().First(b=>UI.Identity(b)=="Power");var recentTitle=Diagnostics.Descendants(menu).OfType<TextBlock>().First(t=>t.Text==Localization.Text("Recent"));check("Action icons stay above Recent",power.TranslatePoint(new Point(0,power.ActualHeight),menu).Y<=recentTitle.TranslatePoint(new Point(),menu).Y);
             ExternalAppIcons.DiagnosticIcon("Synthetic.Editor",icon);app.Notifications.ClearHistory();var noticeSettings=new Settings{NotificationDelivery="Notch",ExternalNotifications=true};for(int i=0;i<4;i++)app.Notifications.Post(noticeSettings,new("external","Согласование макета "+i,"Тестовое длинное уведомление. Это синтетический текст для проверки компактности и ограничения двух строк.",null,"Тестовое приложение","Synthetic.Editor"),false,_=>{},DateTimeOffset.UtcNow.AddMinutes(-i));
             var panel=new StartCompanionPanel(app,_=>{},()=>{},()=>{});try{panel.Select(CompanionPage.Notifications);panel.Place(80,80,1,536,1);await Task.Delay(150);Save(panel,Path.Combine(directory,"notifications-compact.png"));check("Notification source shows cached app image",Diagnostics.Descendants(panel).OfType<Image>().Any(i=>ReferenceEquals(i.Source,icon)));}finally{panel.Close();app.Notifications.Clear();app.Notifications.ClearHistory();}
@@ -248,11 +248,11 @@ internal static class StartVisualDiagnostics
     }
     private static void CheckApprovedHome(CornerStartWindow menu,Action<string,bool> check)
     {
-        var tools=Diagnostics.Descendants(menu).OfType<Button>().Where(button=>CornerStartVisual.DefaultTools.Take(6).Any(tool=>UI.Identity(button)==Localization.Text(tool.Title)||UI.Identity(button)==tool.Title)).ToArray();
-        var positions=tools.Select(button=>button.TranslatePoint(new Point(),menu)).ToArray();
-        check("Approved Start home keeps six compact tools in three columns",tools.Length==6&&positions.Select(point=>Math.Round(point.Y)).Distinct().Count()==2&&positions.Take(3).Select(point=>Math.Round(point.X)).Distinct().Count()==3);
-        check("Approved Start tools fit inside the compact viewport",tools.All(button=>button.TranslatePoint(new Point(button.ActualWidth,button.ActualHeight),menu).Y<=menu.ActualHeight-8));
-        check("Approved Start home has a bounded horizontal recent strip",Diagnostics.Descendants(menu).OfType<ScrollViewer>().Any(scroll=>System.Windows.Automation.AutomationProperties.GetAutomationId(scroll)=="StartRecentStrip"&&scroll.ActualWidth<menu.ActualWidth));
+        var chips=new[]{"Notes","Timer","Calendar","Clips","All"}.Select(key=>Diagnostics.Descendants(menu).OfType<Button>().LastOrDefault(button=>UI.Identity(button)==Localization.Text(key))).OfType<Button>().ToArray();
+        var positions=chips.Select(button=>button.TranslatePoint(new Point(),menu)).ToArray();
+        check("Approved Start home keeps five quick tools in one row",chips.Length==5&&positions.Select(point=>Math.Round(point.Y)).Distinct().Count()==1);
+        check("Approved Start tools fit inside the compact viewport",chips.All(button=>button.TranslatePoint(new Point(button.ActualWidth,button.ActualHeight),menu).Y<=menu.ActualHeight-8));
+        check("Approved Start home shows recent items in two columns",Diagnostics.Descendants(menu).OfType<Grid>().Any(grid=>System.Windows.Automation.AutomationProperties.GetAutomationId(grid)=="StartRecommendations"&&grid.ColumnDefinitions.Count==2));
         check("Background configuration does not add a permanent hero button",!Diagnostics.Descendants(menu).OfType<Button>().Any(button=>UI.Identity(button)=="Customize Start background"));
     }
 

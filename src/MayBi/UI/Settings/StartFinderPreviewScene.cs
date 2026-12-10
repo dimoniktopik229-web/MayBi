@@ -555,7 +555,7 @@ internal static partial class PanelSettingPreviewScene
         {
             body=new Grid{Margin=new(leftInset,0,rightInset,0)};
             for(int row=0;row<4;row++)body.RowDefinitions.Add(new(){Height=row==3?new GridLength(1,GridUnitType.Star):GridLength.Auto});
-            var header=CornerStartVisual.Header(UI.Caption("Good afternoon.",21,palette.Ink),UI.Caption("Work tools, files and a quick way to continue.",12,palette.Muted),new(),new(1,1),palette,()=>{});
+            var header=CornerStartVisual.Header(UI.Caption(Localization.Text("Good evening.").TrimEnd('.'),21,palette.Ink),UI.Caption(DateTime.Now.ToString("dddd, d MMMM",Localization.DisplayCulture),11.5,palette.Muted),new(),new(1,1),palette,()=>{});
             body.Children.Add(header.Header);
             var (search,_)=CornerStartVisual.Search(UI.Input("Search MayBi Start","","Search pinned apps and tools"),palette);
             Grid.SetRow(search,1);body.Children.Add(search);
@@ -563,12 +563,15 @@ internal static partial class PanelSettingPreviewScene
             dock.FlowDirection=CornerStartLayout.Left(corner)?FlowDirection.RightToLeft:FlowDirection.LeftToRight;
             Grid.SetRow(footer,2);body.Children.Add(footer);
             var list=new StackPanel();
+            list.Children.Add(CornerStartWindow.PinnedPreview(settings,Math.Max(64,viewport.Width-87),palette));
             if(CornerStartWindow.StartContentVisual(startExamples,settings,palette) is {} recommendation)list.Children.Add(recommendation);
-            list.Children.Add(CornerStartVisual.ToolsPreview(Math.Max(64,viewport.Width-99),palette));list.Children.Add(StartMonitoringPreview(settings));
+            list.Children.Add(StartMonitoringPreview(settings));
             var scroll=UI.Scroll(list);scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;scroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;
-            Grid.SetRow(scroll,3);body.Children.Add(scroll);
-            CornerStartVisual.Layout(body,header.Header,search,footer,scroll);
-            var photo=StartBackground.Surface(settings);photo.Margin=new(51+leftInset,42,rightInset,0);photo.VerticalAlignment=VerticalAlignment.Top;root.Children.Add(photo);
+            var chips=new Grid{Margin=new(0,10,0,0)};CornerStartWindow.FillChips(chips,palette,null);Grid.SetRow(chips,1);
+            var column=new Grid();column.RowDefinitions.Add(new());column.RowDefinitions.Add(new(){Height=GridLength.Auto});column.Children.Add(scroll);column.Children.Add(chips);
+            Grid.SetRow(column,3);body.Children.Add(column);
+            CornerStartVisual.Layout(body,header.Header,search,footer,column);
+            var photo=StartBackground.Surface(settings);photo.Margin=new(51+leftInset,0,rightInset,0);photo.VerticalAlignment=VerticalAlignment.Top;root.Children.Add(photo);
             root.Children.Add(body);
         }
         Paint(progress,hover);
