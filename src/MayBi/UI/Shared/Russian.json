@@ -9987,5 +9987,13 @@
   "Installs new releases for you": "Сам устанавливает новые версии",
   "Example only · updates come from the MayBi release page": "Только пример · обновления приходят со страницы релизов MayBi",
   "Release notes from GitHub": "Описание изменений с GitHub",
-  "Example only · notes come with each MayBi release": "Только пример · описание приходит вместе с каждым релизом MayBi"
+  "Example only · notes come with each MayBi release": "Только пример · описание приходит вместе с каждым релизом MayBi",
+  "Share preset": "Поделиться пресетом",
+  "Changes: {0}": "Изменений: {0}",
+  "Import preset": "Загрузить пресет",
+  "Preset file saved. Send it to anyone with MayBi.": "Файл пресета сохранён. Отправьте его любому, у кого есть MayBi.",
+  "The preset file could not be saved.": "Не удалось сохранить файл пресета.",
+  "The preset file could not be read.": "Не удалось прочитать файл пресета.",
+  "This is not a MayBi preset file.": "Это не файл пресета MayBi.",
+  "Added \"{0}\". Click it to try it.": "Добавлен «{0}». Нажмите на него, чтобы примерить."
 }

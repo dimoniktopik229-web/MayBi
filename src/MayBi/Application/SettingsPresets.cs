@@ -11,6 +11,8 @@ public sealed class SettingsPreset
     public string Name {get;set;}="";
     public DateTime Saved {get;set;}
     public string Snapshot {get;set;}="";
+    // An imported file. Only what it carries is changed, whatever else the person set since.
+    public string Shared {get;set;}="";
 }
 
 public sealed class SettingsPresetLibrary
@@ -40,6 +42,9 @@ internal static class SettingsPresetPolicy
                 property.SetValue(target,property.GetValue(source));
         return true;
     }
+
+    internal static string Snapshot(SettingsPreset preset,Settings current)=>
+        preset.Shared.Length>0&&SettingsPresetFile.TryRead(preset.Shared,current,out _,out var overlaid)?overlaid:preset.Snapshot;
 
     internal static Settings? Read(string snapshot)
     {
@@ -71,6 +76,11 @@ internal static class SettingsPresetPolicy
         if(other)areas.Add("Other");
         return areas;
     }
+
+    // How many individual settings the preset would change.
+    internal static int ChangeCount(Settings preset,Settings current)=>typeof(Settings).GetProperties().Count(property=>
+        property.CanRead&&property.CanWrite&&property.GetIndexParameters().Length==0&&!Kept.Contains(property.Name)&&
+        JsonSerializer.Serialize(property.GetValue(preset))!=JsonSerializer.Serialize(property.GetValue(current)));
 
     internal static SettingsPresetLibrary Normalize(SettingsPresetLibrary? library)
     {

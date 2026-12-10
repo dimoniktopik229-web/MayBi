@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -23,7 +24,49 @@ public sealed partial class SettingsWindow
         UI.LocalizedName(presetsGallery,"All presets");
         presetsGallery.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){ClosePresets();e.Handled=true;}};
         Grid.SetRow(presetsGallery,0);Panel.SetZIndex(presetsGallery,50);
+        // A preset file someone shared can be dropped straight onto the list.
+        presetsGallery.AllowDrop=true;
+        presetsGallery.DragOver+=(_,e)=>{e.Effects=DroppedPreset(e)!=null?DragDropEffects.Copy:DragDropEffects.None;e.Handled=true;};
+        presetsGallery.Drop+=(_,e)=>{if(DroppedPreset(e) is {} file)ImportPresetFile(file);e.Handled=true;};
         host.Children.Add(presetsGallery);
+    }
+
+    private static string? DroppedPreset(DragEventArgs e)=>(e.Data.GetData(DataFormats.FileDrop) as string[])
+        ?.FirstOrDefault(f=>f.EndsWith(SettingsPresetFile.Extension,StringComparison.OrdinalIgnoreCase));
+
+    // The file keeps only the look and layout, so it is safe to send to someone.
+    private void SharePreset(SettingsPreset preset)
+    {
+        if(SettingsPresetPolicy.Read(SettingsPresetPolicy.Snapshot(preset,Draft)) is not {} stored)return;
+        var dialog=new Microsoft.Win32.SaveFileDialog{Title=Localization.Text("Share preset"),Filter="MayBi preset|*"+SettingsPresetFile.Extension,
+            DefaultExt=SettingsPresetFile.Extension,FileName=string.Join("_",preset.Name.Split(Path.GetInvalidFileNameChars()))+SettingsPresetFile.Extension};
+        if(dialog.ShowDialog(this)!=true)return;
+        try{File.WriteAllText(dialog.FileName,SettingsPresetFile.Export(preset.Name,stored));OpenPresets(notice:Localization.Text("Preset file saved. Send it to anyone with MayBi."));}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){app.Store.Log(ex);OpenPresets(notice:Localization.Text("The preset file could not be saved."));}
+    }
+
+    private void PickPresetFile()
+    {
+        var dialog=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text("Import preset"),Filter="MayBi preset|*"+SettingsPresetFile.Extension};
+        if(dialog.ShowDialog(this)==true)ImportPresetFile(dialog.FileName);
+    }
+
+    // An imported preset only joins the list; its card shows what it would change before anything is touched.
+    private void ImportPresetFile(string path)
+    {
+        string text;
+        try{text=new FileInfo(path).Length>262144?"":File.ReadAllText(path);}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){app.Store.Log(ex);OpenPresets(notice:Localization.Text("The preset file could not be read."));return;}
+        if(!SettingsPresetFile.TryRead(text,Draft,out var name,out var snapshot)){OpenPresets(notice:Localization.Text("This is not a MayBi preset file."));return;}
+        var library=LoadPresets();
+        if(library.Presets.Count>=SettingsPresetPolicy.Limit){OpenPresets(notice:Localization.Text("You can save up to 24 presets."));return;}
+        // An imported preset never replaces one the person already has.
+        string unique=name;
+        for(int n=2;library.Presets.Any(p=>p.Name.Equals(unique,StringComparison.CurrentCultureIgnoreCase));n++)
+            unique=name[..Math.Min(name.Length,43)]+" ("+n+")";
+        library.Presets.Insert(0,new SettingsPreset{Name=unique,Saved=DateTime.UtcNow,Snapshot=snapshot,Shared=text});
+        StorePresets(library);
+        OpenPresets(notice:Localization.Format("Added \"{0}\". Click it to try it.",unique));
     }
 
     private void ClosePresets()
@@ -32,7 +75,7 @@ public sealed partial class SettingsWindow
         if(presetsCovered!=null)presetsCovered.Visibility=Visibility.Visible;
     }
 
-    private void OpenPresets(bool focusSave=false)
+    private void OpenPresets(bool focusSave=false,string notice="")
     {
         if(presetsGallery==null)return;
         var library=LoadPresets();
@@ -45,7 +88,7 @@ public sealed partial class SettingsWindow
         hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new(0,0,0,18);
         // Save the current settings first, so the field is the first thing on the page.
         var name=UI.Input("Preset name","","Preset name");name.MaxLength=48;name.Width=280;
-        var status=UI.Caption("",11,SettingsTheme.Quiet);status.Margin=new(12,0,0,0);status.VerticalAlignment=VerticalAlignment.Center;
+        var status=UI.Caption("",11,SettingsTheme.Quiet);status.Text=notice;status.Margin=new(12,0,0,0);status.VerticalAlignment=VerticalAlignment.Center;
         void SaveCurrent()
         {
             var fresh=LoadPresets();
@@ -56,7 +99,8 @@ public sealed partial class SettingsWindow
         var save=UI.CaptionButton("Save current as preset",SaveCurrent,true);
         save.Margin=new(10,0,0,0);
         name.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){SaveCurrent();e.Handled=true;}};
-        var saveRow=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,0,0,22),Children={name,save,status}};
+        var import=UI.CaptionButton("Import preset",PickPresetFile);import.Margin=new(8,0,0,0);
+        var saveRow=new WrapPanel{Margin=new(0,0,0,22),Children={name,save,import,status}};
         var grid=new WrapPanel();
         foreach(var preset in library.Presets)
         {
@@ -64,7 +108,7 @@ public sealed partial class SettingsWindow
             var label=UI.Text(preset.Name,15,SettingsTheme.Bone);label.TextTrimming=TextTrimming.CharacterEllipsis;
             var when=UI.Caption(preset.Saved.ToLocalTime().ToString("d MMMM yyyy, HH:mm",Localization.DisplayCulture),11,SettingsTheme.Quiet);when.Margin=new(0,4,0,0);
             // The card shows the preset itself: its island and dock on a desktop, and what it would change.
-            var stored=SettingsPresetPolicy.Read(preset.Snapshot);
+            var stored=SettingsPresetPolicy.Read(SettingsPresetPolicy.Snapshot(preset,Draft));
             FrameworkElement picture;
             if(stored!=null&&!Accessibility.HighContrast)
             {
@@ -82,6 +126,11 @@ public sealed partial class SettingsWindow
             var areas=new WrapPanel{Margin=new(0,10,0,0)};
             var changes=stored==null?[]:SettingsPresetPolicy.Changes(stored,Draft);
             if(changes.Count==0)areas.Children.Add(UI.Caption("Same as your current settings",11,SettingsTheme.Quiet));
+            else
+            {
+                var count=UI.Caption(Localization.Format("Changes: {0}",SettingsPresetPolicy.ChangeCount(stored!,Draft)),11,SettingsTheme.Quiet);
+                count.Width=244;count.Margin=new(0,0,0,6);areas.Children.Add(count);
+            }
             foreach(var area in changes.Take(5))
                 areas.Children.Add(new Border{CornerRadius=new(9),Padding=new(8,2,8,3),Margin=new(0,0,5,5),Background=SettingsTheme.LimeWash,
                     Child=UI.Caption(area,10.5,SettingsTheme.Bone)});
@@ -94,7 +143,12 @@ public sealed partial class SettingsWindow
             var remove=UI.CaptionButton("Remove preset",()=>{var fresh=LoadPresets();fresh.Presets.RemoveAll(p=>p.Name==chosen.Name);StorePresets(fresh);OpenPresets();});
             remove.Content=Icons.Create("trash",13,MayFinderAppearance.Ink);remove.Width=30;remove.Height=30;remove.Padding=new(4);remove.Tag=new CornerRadius(15);
             remove.HorizontalAlignment=HorizontalAlignment.Right;remove.VerticalAlignment=VerticalAlignment.Top;remove.Margin=new(0,20,34,0);
-            grid.Children.Add(new Grid{Children={card,remove}});
+            var share=UI.CaptionButton("Share preset",()=>SharePreset(chosen));
+            share.Content=Icons.Create("share",13,MayFinderAppearance.Ink);share.ToolTip=Localization.Text("Share preset");
+            AutomationProperties.SetName(share,Localization.Text("Share preset")+": "+preset.Name);
+            share.Width=30;share.Height=30;share.Padding=new(4);share.Tag=new CornerRadius(15);
+            share.HorizontalAlignment=HorizontalAlignment.Right;share.VerticalAlignment=VerticalAlignment.Top;share.Margin=new(0,20,68,0);
+            grid.Children.Add(new Grid{Children={card,remove,share}});
         }
         FrameworkElement list=grid;
         if(library.Presets.Count==0)
