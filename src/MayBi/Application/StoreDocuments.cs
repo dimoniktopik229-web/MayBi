@@ -320,7 +320,7 @@ public sealed partial class Store
         string temp=file+".tmp-"+Guid.NewGuid().ToString("N");
         try
         {
-            using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None,8192,FileOptions.WriteThrough))
+            using(var stream=FreshTempFile.Open(temp,8192,FileOptions.WriteThrough))
             {stream.Write(bytes,0,bytes.Length);stream.Flush(true);}
             if(Exists(file))
             {

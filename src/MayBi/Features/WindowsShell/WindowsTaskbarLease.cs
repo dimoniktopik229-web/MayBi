@@ -28,7 +28,7 @@ internal sealed class WindowsTaskbarLease(string directory) : ITaskbarLease
         try
         {
             var entries=windows.Select(w=>new Entry(w.Handle.ToInt64(),w.Owner.ProcessId,w.Owner.StartedTicks,w.ClassName)).ToArray();
-            using(var file=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None,4096,FileOptions.WriteThrough))
+            using(var file=FreshTempFile.Open(temp,4096,FileOptions.WriteThrough))
             {JsonSerializer.Serialize(file,entries);file.Flush(true);}
             if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);
         }
