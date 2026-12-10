@@ -33,7 +33,8 @@ internal static class Installer
         var panel=new StackPanel{Margin=new(36)};panel.Children.Add(UI.Text(Localization.Text("MayBi"),36,UI.Brush("#B4F272")));panel.Children.Add(UI.Text(Localization.Text("A little space. More possibilities."),15,UI.Muted));
         panel.Children.Add(new Border{Height=26});panel.Children.Add(UI.Text(Localization.Text("Music, focus, and your everyday tools — always close.\n\nInstalls for this Windows user only. Choose your folder and startup preference below."),14));
         var folderLabel=UI.Text(Localization.Text("Install folder"),12,UI.Muted);folderLabel.Margin=new(0,20,0,6);panel.Children.Add(folderLabel);
-        string suggested=InstallDirectory;
+        // New installs go to Program Files; an older per-user location is only kept by silent updates, which use InstallDirectory.
+        string suggested=InstallPaths.Default;
         var folder=new TextBox{Text=InstallPaths.FromArguments(args,suggested),MinHeight=36,VerticalContentAlignment=VerticalAlignment.Center};UI.LocalizedName(folder,"Installation folder");
         var row=new DockPanel{Margin=new(0,0,0,6)};
         var browse=UI.CaptionButton("Browse…",()=>
@@ -44,10 +45,26 @@ internal static class Installer
         var state=UI.Text(Localization.Text("Choose a location you can write to. Your personal settings are kept separately."),11,UI.Muted);state.Margin=new(0,0,0,12);panel.Children.Add(state);
         var startupChoice=new CheckBox{Content=Localization.Text("Start MayBi with Windows"),IsChecked=HasSavedPreferences?StartupService.Enabled():FactoryDefaults.Create().AutoStart,Margin=new(0,0,0,8)};panel.Children.Add(startupChoice);
         var launch=new CheckBox{Content=Localization.Text("Open MayBi after installation"),IsChecked=true};panel.Children.Add(launch);
-        var button=UI.CaptionButton("Install MayBi",()=>{},true);button.Click+=(_,_)=>
+        var button=UI.CaptionButton("Install MayBi",()=>{},true);button.Click+=async (_,_)=>
         {
             button.IsEnabled=false;
-            try {string target=InstallPaths.Validate(folder.Text.Trim());if(InstallPaths.NeedsElevation(target))InstallElevated(target,startupChoice.IsChecked==true,SceneHostPackage(args));else Install(target,startupChoice.IsChecked==true,SceneHostPackage(args));if(launch.IsChecked==true)Launch(target);window.Close();}
+            try
+            {
+                string target=InstallPaths.Validate(folder.Text.Trim());bool startup=startupChoice.IsChecked==true;string? scene=SceneHostPackage(args);
+                if(InstallPaths.NeedsElevation(target))
+                {
+                    // The Windows approval prompt can open behind this window, so say what is happening and keep the window responsive.
+                    state.Text=Localization.Text("Waiting for Windows administrator approval… Look for the shield icon on the taskbar, then press Yes.");
+                    window.Activate();
+                    await System.Threading.Tasks.Task.Run(()=>InstallElevated(target,startup,scene));
+                }
+                else
+                {
+                    state.Text=Localization.Text("Installing MayBi…");
+                    Install(target,startup,scene);
+                }
+                state.Text=Localization.Text("Installed. Opening MayBi…");
+                if(launch.IsChecked==true)Launch(target);window.Close();}
             catch(Exception ex) {state.Text=Localization.Text("Installation failed: ")+ex.Message;button.IsEnabled=true;}
         };panel.Children.Add(button);window.Content=panel;return window;
     }
