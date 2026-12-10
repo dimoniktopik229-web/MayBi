@@ -234,7 +234,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     }
     internal void ApplySettings()
     {
-        if(disposed)return;StopExpedition();app.Settings.NormalizeStartMenu();if(!app.Settings.StartMenuEnabled)Collapse(false);ApplyContentCorner();CornerStartVisual.Color(skin,MayFinderAppearance.Live);MayFinderAppearance.Apply(content);StartLineIcons.Apply(content,MayFinderAppearance.Live);MayFinderGlass.Blur(this,app.Settings.StartBackdropBlur);MayFinderGlass.Apply(this);
+        if(disposed)return;StopExpedition();app.Settings.NormalizeStartMenu();if(!app.Settings.StartMenuEnabled)Collapse(false);ApplyContentCorner();CornerStartVisual.Color(skin,MayFinderAppearance.Live);MayFinderAppearance.Apply(content);StartLineIcons.Apply(content,MayFinderAppearance.Live);RefreshPinButton();if(startSearch is System.Windows.Controls.Border box){box.Background=MayFinderAppearance.Tile;box.BorderBrush=MayFinderAppearance.Line;}MayFinderGlass.Blur(this,app.Settings.StartBackdropBlur);MayFinderGlass.Apply(this);
         RefreshTrigger();
         if(dropFace?.Content is DependencyObject headerEyes)ApplyEyeColor(headerEyes);
         MeasureViewport();

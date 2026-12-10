@@ -61,7 +61,7 @@ internal static class CornerStartVisual
     {
         // Start has its own approved graphite glass. Apply the shared density
         // and tint policy to that paint, keeping the user's global choices.
-        skin.Fill=Surface(palette,settings);skin.Stroke=Line(palette,settings);
+        skin.Fill=Surface(palette,settings);skin.Stroke=Line(palette,settings);skin.StrokeThickness=1;
     }
 
     internal static StackPanel Eyes(Brush ink,RotateTransform tilt,ScaleTransform right,ScaleTransform? left=null)

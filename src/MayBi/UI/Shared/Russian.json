@@ -10026,5 +10026,11 @@
   "Resize Start width": "Изменить ширину Пуска",
   "Resize Start height": "Изменить высоту Пуска",
   "Drag the free edges or corner of the open Start to resize it.": "Тяните свободные края или угол открытого Пуска, чтобы изменить размер.",
-  "Reset Start size": "Вернуть стандартный размер Пуска"
+  "Reset Start size": "Вернуть стандартный размер Пуска",
+  "Lock": "Блокировка",
+  "Sign out": "Выйти",
+  "Click again": "Нажми ещё раз",
+  "Undo power action": "Отменить действие",
+  "Pinned. Click to unpin": "Закреплено. Нажми, чтобы открепить",
+  "Ask for a second click before shutting down": "Требовать второй клик перед выключением"
 }

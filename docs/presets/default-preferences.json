@@ -26,6 +26,8 @@
   "StartMenuMonitor": "",
   "StartMenuWidth": 0,
   "StartMenuHeight": 0,
+  "StartMenuKeepOpen": false,
+  "StartPowerConfirm": false,
   "StartBackgroundPath": "",
   "StartBackgroundDim": 48,
   "StartBackgroundSaturation": 100,

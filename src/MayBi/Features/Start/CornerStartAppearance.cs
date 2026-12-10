@@ -35,7 +35,7 @@ internal sealed partial class CornerStartWindow
         if(ContentBuilt)return;
         // The corner trigger is always available, but the four sections, tool
         // buttons and nested widgets aren't needed until somebody opens Start.
-        BuildContent();ContentBuilt=true;EnsureResizeGrips();ApplyContentCorner();MayFinderAppearance.Apply(content);ApplyEyeColor(dropFace);RefreshStartBackground();
+        BuildContent();ContentBuilt=true;EnsureResizeGrips();RefreshPinButton();ApplyContentCorner();MayFinderAppearance.Apply(content);ApplyEyeColor(dropFace);RefreshStartBackground();
         RefreshActions();
     }
     private void BuildContent()
