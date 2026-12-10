@@ -374,7 +374,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
         var container=new Grid();container.RowDefinitions.Add(new(){Height=GridLength.Auto});container.RowDefinitions.Add(new(){Height=GridLength.Auto});container.RowDefinitions.Add(new());
         // Keep the two independent filters in a single compact toolbar.
         var controls=new Grid{Margin=new(0,0,0,8)};
-        controls.ColumnDefinitions.Add(new());controls.ColumnDefinitions.Add(new(){Width=new GridLength(118)});
+        controls.ColumnDefinitions.Add(new());controls.ColumnDefinitions.Add(new(){Width=new GridLength(156)});
         var searchHost=new Grid{Margin=new(0,0,6,0)};
         var input=UI.Input("Search notifications",notificationSearchText);notificationSearchField=input;input.MaxLength=200;input.MinHeight=32;
         searchHost.Children.Add(input);
