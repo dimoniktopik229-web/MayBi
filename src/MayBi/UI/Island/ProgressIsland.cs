@@ -10,28 +10,57 @@ using System.Windows.Media.Animation;
 
 namespace MayBi;
 
-// Running transfers on the island: a thin progress line and "63% · 18 MB/s" while closed,
-// and a "Transfers" page first in the hover deck. Nothing here runs while no transfer is active:
+// Running transfers on the island: a thin progress line with a short label while closed, and on
+// hover only the transfers, as a list or as tiles. Nothing here runs while no transfer exists:
 // the island only reacts to ProgressActivities.Changed.
 public sealed partial class OverlayWindow
 {
     internal const string ProgressPeekId="progress";
+    private const double ProgressListLimit=170;
     private readonly Border progressTrack=new(){Height=2,CornerRadius=new(1),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false,Visibility=Visibility.Collapsed,ClipToBounds=true};
     private readonly Border progressFill=new(){Height=2,CornerRadius=new(1),HorizontalAlignment=HorizontalAlignment.Left};
-    private MovingBar? progressBar;
+    private SmoothFill? progressBar;
     private FrameworkElement progressIcon=null!;
     private string progressIconName="";
-    private bool progressDeckShown;
-    private readonly List<ProgressCard> progressCards=new();
-    private TextBlock? progressMore;
+    private bool progressDeckShown,progressDeckOnly,progressViewsTiles;
+    private StackPanel? progressPage,progressItems;
+    private DockPanel? progressHeader;
+    private TextBlock? progressCount;
+    private ScrollViewer? progressScroll;
+    private Button? progressListButton,progressTilesButton;
+    private readonly Dictionary<string,TransferView> progressViews=new(StringComparer.Ordinal);
+    private readonly Dictionary<string,ProgressOperationState> progressStates=new(StringComparer.Ordinal);
     internal bool ClosedProgressActive=>app.Progress?.Any==true&&app.Notifications.Current==null&&!FeedbackVisible&&!ClosedVoiceActivity&&ActiveCountdown()==null;
-    internal string ClosedProgressText=>ProgressText.Closed(app.Progress?.Operations??Array.Empty<ProgressOperation>());
+    internal string ClosedProgressText=>ClosedTransferText(app.Progress?.Operations??Array.Empty<ProgressOperation>());
     internal bool ProgressStripVisible=>progressTrack.Visibility==Visibility.Visible;
     private bool ProgressPeekWanted=>app.Progress?.Any==true;
-    // While something is really transferring, hovering shows the transfers alone. A paused list,
-    // a file drag or an automatic preview (timer ending and so on) keeps the normal deck.
+    // While something is transferring (or has just ended), hovering shows the transfers alone.
+    // A paused list, a file drag or an automatic preview keeps the normal deck.
     private bool ProgressPeekOnly=>app.Progress?.Operations.Any(o=>!o.Paused)==true&&!fileDragActive&&!shelfDropBrowsing&&previewKind.Length==0;
-    private bool progressDeckOnly;
+
+    private static string StateText(ProgressOperationState state)=>state switch
+    {
+        ProgressOperationState.Paused=>Localization.Text("Paused"),ProgressOperationState.Cancelled=>Localization.Text("Cancelled"),
+        ProgressOperationState.Failed=>Localization.Text("Interrupted"),ProgressOperationState.Completed=>Localization.Text("Done"),_=>""
+    };
+    private static string StateIcon(ProgressOperation operation)=>operation.State switch
+    {
+        ProgressOperationState.Paused=>"pause",ProgressOperationState.Cancelled=>"x",ProgressOperationState.Failed=>"warning-triangle",ProgressOperationState.Completed=>"check",_=>operation.Icon
+    };
+    private Brush StateBrush(ProgressOperationState state)=>UI.Brush(state switch
+    {
+        ProgressOperationState.Paused=>"#E8C468",ProgressOperationState.Cancelled=>"#A9AFB9",ProgressOperationState.Failed=>"#E58B8B",_=>app.Settings.Accent
+    });
+    // What the closed island talks about: a problem first, then whatever is moving.
+    private static ProgressOperation? Headline(IReadOnlyList<ProgressOperation> operations)=>
+        operations.FirstOrDefault(o=>o.State==ProgressOperationState.Failed)??operations.FirstOrDefault(o=>o.State==ProgressOperationState.Running)??operations.FirstOrDefault();
+    private static string ClosedTransferText(IReadOnlyList<ProgressOperation> operations)
+    {
+        if(Headline(operations) is not {} head)return "";
+        if(head.State==ProgressOperationState.Running)return ProgressText.Closed(operations.Where(o=>o.State==ProgressOperationState.Running).ToArray());
+        string name=head.Name.Length>22?head.Name[..21].TrimEnd()+"…":head.Name;
+        return StateText(head.State)+" · "+name;
+    }
 
     private void InitializeProgressIsland(Grid header)
     {
@@ -43,18 +72,40 @@ public sealed partial class OverlayWindow
     internal void RefreshProgress()
     {
         if(!IsLoaded)return;
-        bool wanted=ProgressPeekWanted;
-        bool only=ProgressPeekOnly;
+        ReactToTransfers();
+        bool wanted=ProgressPeekWanted,only=ProgressPeekOnly;
         if(wanted!=progressDeckShown||only!=progressDeckOnly){progressDeckShown=wanted;progressDeckOnly=only;if(peekId==ProgressPeekId&&!wanted)peekId="media";InvalidateHoverDeck();}
-        if(peeking&&peekId==ProgressPeekId)UpdateProgressPeek();
+        if(peeking&&peekId==ProgressPeekId){UpdateProgressPeek();FitProgressDeck();}
         UpdateProgressStrip();
         app.PublishUpdate(RuntimeChange.Clock);
+    }
+    // Spark reacts to the one most important change, with the gestures it already knows.
+    private void ReactToTransfers()
+    {
+        var operations=app.Progress?.Operations??Array.Empty<ProgressOperation>();
+        bool wasIdle=progressStates.Count==0;PetCue? cue=null;int weight=0;
+        void Offer(PetCue next,int priority){if(priority>weight){cue=next;weight=priority;}}
+        foreach(var operation in operations)
+        {
+            if(!progressStates.TryGetValue(operation.Id,out var before)){if(wasIdle&&operation.State==ProgressOperationState.Running)Offer(PetCue.TimerStart,1);}
+            else if(before!=operation.State)
+                switch(operation.State)
+                {
+                    case ProgressOperationState.Failed or ProgressOperationState.Cancelled:Offer(PetCue.TimerCancel,5);break;
+                    case ProgressOperationState.Completed:Offer(PetCue.TimerFinished,4);break;
+                    case ProgressOperationState.Paused:Offer(PetCue.TimerPause,3);break;
+                    case ProgressOperationState.Running when before==ProgressOperationState.Paused:Offer(PetCue.TimerResume,2);break;
+                }
+        }
+        progressStates.Clear();foreach(var operation in operations)progressStates[operation.Id]=operation.State;
+        if(cue is {} reaction&&!DiagnosticRun)PetCueArrived(reaction);
     }
     private void UpdateProgressStrip()
     {
         bool closed=ClosedProgressActive&&!expanded&&!peeking&&!noticeShowing&&!IsTucked&&!userHidden;
         var operations=app.Progress?.Operations??Array.Empty<ProgressOperation>();
-        string icon=operations.Count>0?operations[0].Icon:"downloads";
+        var head=Headline(operations);
+        string icon=head==null?"downloads":StateIcon(head);
         if(icon!=progressIconName&&progressIcon.Parent is Grid header)
         {
             progressIconName=icon;int index=header.Children.IndexOf(progressIcon);var next=Icons.Create(icon,15);
@@ -64,36 +115,89 @@ public sealed partial class OverlayWindow
         progressIcon.Visibility=closed?Visibility.Visible:Visibility.Collapsed;
         if(closed&&Math.Abs(progressIcon.Margin.Left-activity.Margin.Left)>.5)progressIcon.Margin=new(activity.Margin.Left,0,8,0);
         progressTrack.Visibility=closed?Visibility.Visible:Visibility.Collapsed;
-        if(!closed)return;
-        var accent=UI.Brush(app.Settings.Accent);
-        progressTrack.Background=UI.Brush("#26FFFFFF");progressFill.Background=accent;
+        if(!closed||head==null)return;
+        progressTrack.Background=UI.Brush("#26FFFFFF");progressFill.Background=StateBrush(head.State);
         // The Spark pet sits at the right edge and covers the full height, so the line stops before it.
         double inset=surface.Notch?32:20,reserve=assistantCharacterHost.Visibility==Visibility.Visible&&assistantCharacterButton!=null?assistantCharacterButton.Width+assistantCharacterButton.Margin.Right+6:inset;
         reserve=Math.Max(inset,reserve);
         progressTrack.Width=Math.Max(24,ClosedContentWidth-inset-reserve);progressFill.Width=progressTrack.Width;
         progressTrack.Margin=new(0,Math.Max(0,app.Settings.Height-5),reserve-inset,0);
-        var (fraction,_)=ProgressText.Combined(operations);
-        progressFill.Opacity=fraction.HasValue?1:.55;
-        progressBar?.Set(fraction,progressTrack.Width);
+        var running=operations.Where(o=>o.State==ProgressOperationState.Running).ToArray();
+        var (fraction,_)=ProgressText.Combined(head.State==ProgressOperationState.Running?running:new[]{head});
+        // An unknown size has no line at all rather than a pretend one.
+        if(fraction==null)progressTrack.Visibility=Visibility.Collapsed;
+        progressBar?.Set(fraction??0);
         if(noticeEdge!=null)noticeEdge.Visibility=Visibility.Collapsed;
     }
 
     private FrameworkElement BuildProgressPeek()
     {
-        var page=new StackPanel();
-        for(int i=0;i<5;i++){var card=new ProgressCard(this);card.Root.Margin=new(0,i==0?0:6,0,0);progressCards.Add(card);page.Children.Add(card.Root);}
-        progressMore=UI.Text("",10,UI.Muted);progressMore.Margin=new(2,5,0,0);page.Children.Add(progressMore);
-        var list=UI.Scroll(page);list.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;list.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;
-        return list;
+        progressPage=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+        progressHeader=new DockPanel{Margin=new(2,0,0,4)};
+        Button Format(string icon,string name,bool tiles)
+        {
+            var button=NoticeAction(icon,name,()=>SetProgressFormat(tiles));button.Width=button.Height=button.MinHeight=22;button.Content=Icons.Create(icon,12);button.Margin=new(2,0,0,0);
+            DockPanel.SetDock(button,Dock.Right);return button;
+        }
+        progressTilesButton=Format("tiles","Show transfers as tiles",true);progressListButton=Format("rows","Show transfers as a list",false);
+        progressHeader.Children.Add(progressTilesButton);progressHeader.Children.Add(progressListButton);
+        progressCount=UI.Text("",10.5,UI.Muted);progressCount.VerticalAlignment=VerticalAlignment.Center;progressHeader.Children.Add(progressCount);
+        progressItems=new StackPanel();
+        progressScroll=UI.Scroll(progressItems);progressScroll.MaxHeight=ProgressListLimit;
+        // Tiles scroll sideways with the ordinary wheel.
+        progressScroll.PreviewMouseWheel+=(_,e)=>{if(!progressViewsTiles)return;progressScroll.ScrollToHorizontalOffset(progressScroll.HorizontalOffset-e.Delta/2d);e.Handled=true;};
+        progressPage.Children.Add(progressHeader);progressPage.Children.Add(progressScroll);
+        progressViews.Clear();
+        return progressPage;
+    }
+    private void SetProgressFormat(bool tiles)
+    {
+        if(app.Settings.ProgressTiles==tiles)return;
+        app.Settings.ProgressTiles=tiles;
+        if(!DiagnosticRun)try{app.Store.Save("settings",app.Settings);}catch(Exception ex){app.Store.Log(ex);}
+        UpdateProgressPeek();FitProgressDeck();
     }
     private void UpdateProgressPeek()
     {
-        if(progressCards.Count==0)return;
-        var operations=app.Progress?.Operations??Array.Empty<ProgressOperation>();
+        if(progressItems==null||progressScroll==null||progressHeader==null)return;
+        var all=app.Progress?.Operations??Array.Empty<ProgressOperation>();
         // What is moving comes first; paused rows wait below.
-        var rows=operations.OrderBy(o=>o.Paused).ToArray();
-        for(int i=0;i<progressCards.Count;i++)progressCards[i].Show(i<rows.Length?rows[i]:null,app.Settings.Accent);
-        if(progressMore!=null){progressMore.Text=operations.Count>5?Localization.Format("+{0} more",operations.Count-5):"";progressMore.Visibility=operations.Count>5?Visibility.Visible:Visibility.Collapsed;}
+        var operations=all.OrderBy(o=>o.Paused).Take(12).ToArray();
+        bool tiles=app.Settings.ProgressTiles&&all.Count>1;
+        if(tiles!=progressViewsTiles){progressViewsTiles=tiles;progressViews.Clear();progressItems.Children.Clear();}
+        progressItems.Orientation=tiles?Orientation.Horizontal:Orientation.Vertical;
+        progressScroll.HorizontalScrollBarVisibility=tiles?ScrollBarVisibility.Hidden:ScrollBarVisibility.Disabled;
+        progressScroll.VerticalScrollBarVisibility=tiles?ScrollBarVisibility.Disabled:ScrollBarVisibility.Hidden;
+        progressHeader.Visibility=all.Count>1?Visibility.Visible:Visibility.Collapsed;
+        progressCount!.Text=Localization.Format("In progress: {0}",all.Count);
+        progressListButton!.Opacity=app.Settings.ProgressTiles?.4:1;progressTilesButton!.Opacity=app.Settings.ProgressTiles?1:.4;
+        foreach(var gone in progressViews.Keys.Where(id=>operations.All(o=>o.Id!=id)).ToArray()){progressItems.Children.Remove(progressViews[gone].Root);progressViews.Remove(gone);}
+        for(int i=0;i<operations.Length;i++)
+        {
+            var operation=operations[i];
+            if(!progressViews.TryGetValue(operation.Id,out var view))progressViews[operation.Id]=view=new(this,tiles);
+            view.Show(operation,StateBrush(operation.State));
+            view.Root.Margin=tiles?new(i==0?0:6,0,0,0):new(0,i==0?0:5,0,0);
+            if(progressItems.Children.IndexOf(view.Root)!=i){progressItems.Children.Remove(view.Root);progressItems.Children.Insert(i,view.Root);}
+        }
+    }
+    // The hover surface is only as tall as the transfers need: one transfer, one small card.
+    private double ProgressDeckHeight()
+    {
+        EnsurePeekView(ProgressPeekId);
+        // Fill with the current rows first, so the surface and its page get the same height.
+        UpdateProgressPeek();
+        double full=app.Settings.HoverHeight;
+        var safe=PeekLayout.SafeBounds(PeekSurfaceWidth,full,app.Settings.Radius,surface.Notch);
+        // Measure the rows themselves: the scroll viewer has no size before it is first shown.
+        progressItems!.Measure(new Size(safe.Width,double.PositiveInfinity));
+        double content=Math.Min(ProgressListLimit,progressItems.DesiredSize.Height)+(progressHeader!.Visibility==Visibility.Visible?26:0);
+        return Math.Clamp(content+(full-safe.Height)+4,76,Math.Max(full,230));
+    }
+    private void FitProgressDeck()
+    {
+        if(!peeking||noticeShowing||assistantPeeking||PeekPages() is not [ProgressPeekId])return;
+        ApplyPeekGeometry();motion.Go(surface,IslandSurface.SurfaceHeightProperty,PeekTargetHeight,app.Settings.AnimationMs);
     }
     private void OpenProgressOperation(ProgressOperation operation)
     {
@@ -108,89 +212,129 @@ public sealed partial class OverlayWindow
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
-    // A glass row: source icon, name with percentage, a thin bar and "41.2 of 65 GB · 18 MB/s · 22 min left".
-    private sealed class ProgressCard
+
+    // One transfer, as a glass row or as a square tile with a ring. A paused, cancelled or broken
+    // transfer changes its icon and tint, so it reads at a glance.
+    private sealed class TransferView
     {
         internal readonly Border Root;
-        private readonly Border iconHost=new(){Width=30,Height=30,CornerRadius=new(9),Background=UI.Brush("#1AFFFFFF"),VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,10,0)};
-        private readonly TextBlock name=UI.Text("",12.5),percent=UI.Text("",11,UI.Muted),detail=UI.Text("",10.5,UI.Muted),source=UI.Text("",10,UI.Muted);
-        private readonly Border track=new(){Height=3,CornerRadius=new(1.5),Margin=new(0,4,0,4),Background=UI.Brush("#24FFFFFF"),ClipToBounds=true};
-        private readonly Border fill=new(){Height=3,CornerRadius=new(1.5),HorizontalAlignment=HorizontalAlignment.Stretch};
-        private readonly MovingBar bar;
+        private readonly bool tile;
+        private readonly Grid badge=new();
+        private readonly Border plate=new();
+        private readonly TextBlock name=UI.Text("",12),percent=UI.Text("",11,UI.Muted),detail=UI.Text("",10.5,UI.Muted);
+        private readonly Border? track;
+        private readonly SmoothFill? bar;
+        private readonly ProgressRing? ring;
         private string icon="";
         private ProgressOperation? current;
-        internal ProgressCard(OverlayWindow owner)
+        internal TransferView(OverlayWindow owner,bool tile)
         {
-            bar=new(fill);track.SizeChanged+=(_,_)=>bar.Resize(track.ActualWidth);
-            name.FontWeight=FontWeights.SemiBold;name.TextWrapping=detail.TextWrapping=source.TextWrapping=TextWrapping.NoWrap;
-            name.TextTrimming=detail.TextTrimming=source.TextTrimming=TextTrimming.CharacterEllipsis;
+            this.tile=tile;
+            name.FontWeight=FontWeights.SemiBold;name.TextWrapping=detail.TextWrapping=percent.TextWrapping=TextWrapping.NoWrap;
+            name.TextTrimming=detail.TextTrimming=percent.TextTrimming=TextTrimming.CharacterEllipsis;
             System.Windows.Documents.Typography.SetNumeralAlignment(percent,FontNumeralAlignment.Tabular);System.Windows.Documents.Typography.SetNumeralAlignment(detail,FontNumeralAlignment.Tabular);
-            var grid=new Grid();grid.ColumnDefinitions.Add(new(){Width=GridLength.Auto});grid.ColumnDefinitions.Add(new());
-            grid.Children.Add(iconHost);
-            var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(text,1);
-            var top=new DockPanel();DockPanel.SetDock(percent,Dock.Right);percent.Margin=new(8,0,0,0);top.Children.Add(percent);
-            source.Margin=new(6,1,0,0);DockPanel.SetDock(source,Dock.Right);top.Children.Add(source);top.Children.Add(name);
-            text.Children.Add(top);track.Child=fill;text.Children.Add(track);text.Children.Add(detail);grid.Children.Add(text);
-            Root=new Border{Child=grid,CornerRadius=new(12),Padding=new(9,6,10,6),Background=UI.Brush("#12FFFFFF"),BorderBrush=UI.Brush("#1CFFFFFF"),BorderThickness=new(1),Cursor=Cursors.Hand,Visibility=Visibility.Collapsed};
+            FrameworkElement content;
+            if(tile)
+            {
+                badge.Width=badge.Height=40;badge.HorizontalAlignment=HorizontalAlignment.Center;
+                ring=new ProgressRing{Width=40,Height=40};badge.Children.Add(ring);
+                var column=new StackPanel();column.Children.Add(badge);
+                name.FontSize=10.5;name.TextAlignment=percent.TextAlignment=TextAlignment.Center;name.Margin=new(0,5,0,0);percent.FontSize=10;
+                column.Children.Add(name);column.Children.Add(percent);content=column;
+            }
+            else
+            {
+                badge.Width=badge.Height=28;badge.VerticalAlignment=VerticalAlignment.Center;badge.Margin=new(0,0,10,0);
+                plate.CornerRadius=new(9);badge.Children.Add(plate);
+                var grid=new Grid();grid.ColumnDefinitions.Add(new(){Width=GridLength.Auto});grid.ColumnDefinitions.Add(new());grid.Children.Add(badge);
+                var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(text,1);
+                var top=new DockPanel();DockPanel.SetDock(percent,Dock.Right);percent.Margin=new(8,0,0,0);percent.VerticalAlignment=VerticalAlignment.Center;top.Children.Add(percent);top.Children.Add(name);
+                var fill=new Border{Height=3,CornerRadius=new(1.5),HorizontalAlignment=HorizontalAlignment.Stretch};bar=new(fill);
+                track=new Border{Height=3,CornerRadius=new(1.5),Margin=new(0,3,0,3),Background=UI.Brush("#24FFFFFF"),ClipToBounds=true,Child=fill};
+                text.Children.Add(top);text.Children.Add(track);text.Children.Add(detail);grid.Children.Add(text);content=grid;
+            }
+            Root=new Border{Child=content,CornerRadius=new(12),Padding=tile?new(6,8,6,7):new(9,5,10,5),BorderThickness=new(1),Cursor=Cursors.Hand};
+            if(tile)Root.Width=82;
             Root.MouseLeftButtonUp+=(_,e)=>{if(current!=null){owner.OpenProgressOperation(current);e.Handled=true;}};
-            Root.MouseEnter+=(_,_)=>Root.Background=UI.Brush("#1CFFFFFF");Root.MouseLeave+=(_,_)=>Root.Background=UI.Brush("#12FFFFFF");
+            Root.MouseEnter+=(_,_)=>Root.Opacity=.88;Root.MouseLeave+=(_,_)=>Root.Opacity=1;
         }
-        internal void Show(ProgressOperation? operation,string accent)
+        internal void Show(ProgressOperation operation,Brush tint)
         {
-            current=operation;Root.Visibility=operation==null?Visibility.Collapsed:Visibility.Visible;if(operation==null)return;
-            if(icon!=operation.Icon){icon=operation.Icon;iconHost.Child=Icons.Create(icon,15);}
+            current=operation;
+            bool plain=operation.State is ProgressOperationState.Running or ProgressOperationState.Completed;
+            var color=((SolidColorBrush)tint).Color;
+            Brush Wash(byte alpha){var brush=new SolidColorBrush(Color.FromArgb(alpha,color.R,color.G,color.B));brush.Freeze();return brush;}
+            Root.Background=plain?UI.Brush("#12FFFFFF"):Wash(30);Root.BorderBrush=plain?UI.Brush("#1CFFFFFF"):Wash(96);
+            plate.Background=plain?UI.Brush("#1AFFFFFF"):Wash(48);
+            string next=StateIcon(operation);
+            if(icon!=next){icon=next;if(badge.Children.Count>1)badge.Children.RemoveAt(1);var image=Icons.Create(next,15);image.HorizontalAlignment=HorizontalAlignment.Center;image.VerticalAlignment=VerticalAlignment.Center;badge.Children.Add(image);}
             name.Text=operation.Name;
-            source.Text=ProgressText.SourceName(operation.Source,operation.Verb);
-            // The gamepad icon already says Steam; the label stays short so game names fit.
-            if(operation.Source==ProgressSource.Steam&&!operation.Paused&&operation.Verb=="Installing")source.Text=Localization.Text("Installing");
-            percent.Text=operation.Fraction is double f?$"{Math.Floor(f*100):0}%":"";
-            detail.Text=ProgressText.Detail(operation);
-            fill.Background=UI.Brush(accent);fill.Opacity=operation.Fraction.HasValue&&!operation.Paused?1:.5;
-            bar.Set(operation.Fraction,track.ActualWidth);
-            System.Windows.Automation.AutomationProperties.SetName(Root,operation.Name+" · "+detail.Text);
+            string state=StateText(operation.State),share=ProgressText.Percent(operation.Fraction);
+            string line=ProgressText.Detail(operation);
+            if(tile)
+            {
+                percent.Text=state.Length>0?state:share.Length>0?share:ProgressText.Bytes(operation.Done);
+                percent.Foreground=plain?UI.Muted:tint;Root.ToolTip=operation.Name+"\n"+line;
+                ring!.Brush=tint;ring.Set(operation.State==ProgressOperationState.Completed?1:operation.Fraction??0);
+            }
+            else
+            {
+                percent.Text=operation.State==ProgressOperationState.Running?share:state;
+                percent.Foreground=plain?UI.Muted:tint;
+                // The state already stands on the right, so the line underneath keeps the share instead.
+                if(operation.Paused)line=line.Replace(Localization.Text("Paused"),share).TrimEnd(' ','·');
+                if(operation.Source==ProgressSource.Steam&&operation.State==ProgressOperationState.Running&&operation.Verb=="Installing")line=Localization.Text("Installing")+" · "+line;
+                detail.Text=line;
+                track!.Visibility=operation.Fraction.HasValue?Visibility.Visible:Visibility.Collapsed;
+                bar!.Fill.Background=tint;bar.Set(operation.State==ProgressOperationState.Completed?1:operation.Fraction??0);
+            }
+            System.Windows.Automation.AutomationProperties.SetName(Root,operation.Name+" · "+(state.Length>0?state+" · ":"")+ProgressText.Detail(operation));
         }
     }
-    // A bar fill that glides to each new value. An unknown total shows a calm travelling segment,
-    // only with motion on; nothing keeps animating while the bar is not on screen.
-    private sealed class MovingBar
+
+    // A bar fill that glides to each new value when motion is on.
+    private sealed class SmoothFill
     {
-        private const double Segment=.25;
-        private readonly Border fill;
+        internal readonly Border Fill;
         private readonly ScaleTransform scale=new(0,1);
-        private TranslateTransform shift=new();
-        private double? fraction;
-        private double width,target=-1;
-        private bool travelling;
-        internal MovingBar(Border fill)
+        private double target=-1;
+        internal SmoothFill(Border fill){Fill=fill;fill.RenderTransform=scale;}
+        internal void Set(double value)
         {
-            this.fill=fill;fill.RenderTransform=new TransformGroup{Children={scale,shift}};
-            fill.IsVisibleChanged+=(_,_)=>Apply();
+            if(value==target)return;
+            double from=scale.ScaleX;target=value;scale.BeginAnimation(ScaleTransform.ScaleXProperty,null);scale.ScaleX=value;
+            if(Fill.IsVisible&&Motion.Enabled)scale.BeginAnimation(ScaleTransform.ScaleXProperty,new DoubleAnimation(from,value,TimeSpan.FromMilliseconds(450)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop});
         }
-        internal void Set(double? value,double trackWidth){if(value!=fraction||Math.Abs(trackWidth-width)>.5){if(Math.Abs(trackWidth-width)>.5)Rest();fraction=value;width=trackWidth;}Apply();}
-        internal void Resize(double trackWidth)=>Set(fraction,trackWidth);
-        private void Rest()
+    }
+
+    // The tile's circular progress: a faint ring with an arc from the top.
+    private sealed class ProgressRing : FrameworkElement
+    {
+        private static readonly DependencyProperty ValueProperty=DependencyProperty.Register("Value",typeof(double),typeof(ProgressRing),new FrameworkPropertyMetadata(0d,FrameworkPropertyMetadataOptions.AffectsRender));
+        private double target=-1;
+        internal Brush Brush {get;set;}=Brushes.White;
+        internal void Set(double value)
         {
-            scale.BeginAnimation(ScaleTransform.ScaleXProperty,null);
-            // A fresh transform: removing the endless animation alone can leave the segment drawn where it was.
-            if(travelling&&fill.RenderTransform is TransformGroup group){shift.BeginAnimation(TranslateTransform.XProperty,null);group.Children[1]=shift=new();}
-            travelling=false;target=-1;
+            InvalidateVisual();if(value==target)return;
+            double from=(double)GetValue(ValueProperty);target=value;BeginAnimation(ValueProperty,null);SetValue(ValueProperty,value);
+            if(IsVisible&&Motion.Enabled)BeginAnimation(ValueProperty,new DoubleAnimation(from,value,TimeSpan.FromMilliseconds(450)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop});
         }
-        private void Apply()
+        protected override void OnRender(DrawingContext drawing)
         {
-            bool live=fill.IsVisible&&Motion.Enabled;
-            if(fraction is double value)
+            double radius=Math.Min(ActualWidth,ActualHeight)/2-2;if(radius<=0)return;
+            var center=new Point(ActualWidth/2,ActualHeight/2);
+            drawing.DrawEllipse(null,new Pen(UI.Brush("#24FFFFFF"),2.5),center,radius,radius);
+            double value=Math.Clamp((double)GetValue(ValueProperty),0,1);if(value<=0)return;
+            var pen=new Pen(Brush,2.5){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round};
+            if(value>=.999){drawing.DrawEllipse(null,pen,center,radius,radius);return;}
+            double angle=value*Math.PI*2-Math.PI/2;
+            var arc=new StreamGeometry();
+            using(var context=arc.Open())
             {
-                if(travelling)Rest();
-                if(!live){Rest();scale.ScaleX=value;return;}
-                if(value==target)return;
-                double from=scale.ScaleX;scale.ScaleX=target=value;
-                scale.BeginAnimation(ScaleTransform.ScaleXProperty,new DoubleAnimation(from,value,TimeSpan.FromMilliseconds(450)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop});
-                return;
+                context.BeginFigure(new Point(center.X,center.Y-radius),false,false);
+                context.ArcTo(new Point(center.X+radius*Math.Cos(angle),center.Y+radius*Math.Sin(angle)),new Size(radius,radius),0,value>.5,SweepDirection.Clockwise,true,false);
             }
-            if(!live||width<=0){Rest();scale.ScaleX=0;return;}
-            if(travelling)return;
-            Rest();scale.ScaleX=Segment;travelling=true;
-            shift.BeginAnimation(TranslateTransform.XProperty,new DoubleAnimation(0,width*(1-Segment),TimeSpan.FromSeconds(1.6)){AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}});
+            drawing.DrawGeometry(null,pen,arc);
         }
     }
 }

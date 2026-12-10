@@ -13,6 +13,8 @@ namespace MayBi;
 public sealed partial class OverlayWindow
 {
     private double PeekExpandedHeight=>app.Settings.HoverHeight;
+    // A lone transfers page is as tall as its content, not as the whole hover card.
+    private double PeekTargetHeight=>PeekPages() is [ProgressPeekId]?ProgressDeckHeight():peekDetailed?PeekExpandedHeight:100;
     private double PeekSurfaceWidth=>Math.Min(app.Settings.HoverWidth,IslandScreen.WorkingArea.Width/Native.Scale(IslandScreen)-24);
     private double WindowHostWidth {get{double scale=Native.Scale(IslandScreen);return Math.Ceiling(Math.Max(Math.Max(expandedWidth,app.Settings.Width),PeekSurfaceWidth)*scale)/scale;}}
     private double PeekWidth=>PeekSurfaceWidth-64;
@@ -142,7 +144,7 @@ public sealed partial class OverlayWindow
         outside?.Dispose();outside=DiagnosticRun?null:new OutsideClick(this,Collapse,p=>surface.Contour.FillContains(p) || audioMenu?.IsOpen==true);
     }
     private void PromotePeek()
-    {if(!peeking || assistantPeeking)return;detailDelay.Stop();bool alreadyDetailed=peekDetailed;peekDetailed=true;automaticPreview=false;activityDismiss.Stop();if(alreadyDetailed)return;ApplyPeekGeometry();UpdateToolPeeks();motion.Go(surface,IslandSurface.SurfaceHeightProperty,PeekExpandedHeight,app.Settings.AnimationMs);}
+    {if(!peeking || assistantPeeking)return;detailDelay.Stop();bool alreadyDetailed=peekDetailed;peekDetailed=true;automaticPreview=false;activityDismiss.Stop();if(alreadyDetailed)return;ApplyPeekGeometry();UpdateToolPeeks();motion.Go(surface,IslandSurface.SurfaceHeightProperty,PeekTargetHeight,app.Settings.AnimationMs);}
     internal void SelectPeek(string id)
     {if(noticeShowing || !peeking || assistantPeeking || !PeekPages().Contains(id))return;PromotePeek();var ids=PeekPages();int old=Array.IndexOf(ids,peekId),next=Array.IndexOf(ids,id);double start=(next-old)*peekViewport.Width;if(Math.Abs(next-old)>1){peekId=id;LayoutPeek(0,false);peekViews[id].Opacity=.65;Motion.Fade(peekViews[id],1,160);UpdatePeekDeck();return;}if(next==old){LayoutPeek(0,true);return;}peekId=id;LayoutPeek(start,false);UpdatePeekDeck();LayoutPeek(0,true);WakeLiveRendering();}
     internal void NavigatePeek(int direction)
@@ -196,13 +198,13 @@ public sealed partial class OverlayWindow
     private void ApplyPeekGeometry()
     {
         if(assistantPeeking){LayoutAssistantPeek();return;}
-        double height=peekDetailed?PeekExpandedHeight:100;
+        double height=PeekTargetHeight;
         var safe=PeekLayout.SafeBounds(PeekSurfaceWidth,height,app.Settings.Radius,surface.Notch);
         peekPanel.Width=peekViewport.Width=safe.Width;peekPanel.Height=safe.Height;
         peekPanel.Margin=new(0,safe.Top,0,0);
         // A lone transfers page has no footer and takes its space.
         bool lone=PeekPages() is [ProgressPeekId];
-        double contentHeight=peekDetailed?lone?Math.Max(124,Math.Min(148,safe.Height)):124:Math.Min(64,safe.Height);
+        double contentHeight=lone?safe.Height:peekDetailed?124:Math.Min(64,safe.Height);
         peekFooter.ColumnDefinitions[0].Width=new(peekDetailed && safe.Width>=270?50:0);peekPageName.Visibility=safe.Width>=270?Visibility.Visible:Visibility.Collapsed;
         UpdatePeekFooterVisibility();
         foreach(var dot in peekDots.Values)dot.Width=Math.Min(14,Math.Max(7,(safe.Width-48-(app.Settings.DetachablePreviews?74:0)-(safe.Width>=270?50:0))/Math.Max(1,PeekPages().Length)));peekViewport.Height=contentHeight;peekPanel.RowDefinitions[0].Height=new(contentHeight);

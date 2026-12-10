@@ -10030,5 +10030,10 @@
   "{0} transfer": "{0} передача",
   "{0} transfers (few)": "{0} передачи",
   "{0} · {1}": "{0} · {1}",
-  "Installing": "Установка"
+  "Installing": "Установка",
+  "Cancelled": "Отменено",
+  "Interrupted": "Прервано",
+  "Show transfers as tiles": "Показать передачи плитками",
+  "Show transfers as a list": "Показать передачи списком",
+  "In progress: {0}": "Идёт: {0}"
 }

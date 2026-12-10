@@ -113,8 +113,8 @@ public sealed partial class OverlayWindow
             long revision=noticeRevision;
             foreach(int minutes in new[]{15,30})
             {
-                var remind=NoticeAction("clock",Localization.Format("Remind in {0} min",minutes),()=>{if(app.Notifications.SnoozeCurrent(revision,minutes,DateTimeOffset.UtcNow))Collapse();});
-                var label=new StackPanel{Orientation=Orientation.Horizontal};label.Children.Add(Icons.Create("clock",14));var text=UI.Text(minutes.ToString(),11);text.Margin=new(4,0,0,0);label.Children.Add(text);
+                var remind=NoticeAction("timer",Localization.Format("Remind in {0} min",minutes),()=>{if(app.Notifications.SnoozeCurrent(revision,minutes,DateTimeOffset.UtcNow))Collapse();});
+                var label=new StackPanel{Orientation=Orientation.Horizontal};label.Children.Add(Icons.Create("timer",14));var text=UI.Text(minutes.ToString(),11);text.Margin=new(4,0,0,0);label.Children.Add(text);
                 remind.Content=label;remind.Width=46;left.Children.Add(remind);
             }
         }
