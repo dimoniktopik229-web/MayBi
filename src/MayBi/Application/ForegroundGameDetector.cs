@@ -68,9 +68,12 @@ internal sealed class ForegroundGameDetector:IDisposable
         if(requested!=window){requested=window;foregroundGeneration++;retries=2;}
         if(window==IntPtr.Zero)return false;uint pid=processId(window);if(pid==0)return false;
         long now=Environment.TickCount64;bool known=cache.TryGetValue(window,out var entry)&&entry.Pid==pid&&(entry.Result.Alive?.Invoke()??!entry.Result.Game);
-        if(!known||now-entry!.Checked>=(entry.Result.Game?30000:5000))Probe(window,pid);
+        if(!known||now-entry!.Checked>=Recheck(entry.Result))Probe(window,pid);
         return known&&entry!.Result.Game;
     }
+    // A non-game verdict enumerates the process modules. Late-loading SDKs appear
+    // while a process is young; after two minutes the verdict is checked less often.
+    private static int Recheck(ForegroundGameProbeResult result)=>result.Game||result.Started>0&&DateTime.UtcNow.Ticks-result.Started>TimeSpan.TicksPerMinute*2?30000:5000;
     private async void Probe(IntPtr window,uint pid)
     {
         if(running||disposed)return;running=true;

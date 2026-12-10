@@ -23,11 +23,16 @@ public sealed partial class Settings
     public bool StartMenuEnabled {get;set;}=true;
     public string StartMenuCorner {get;set;}="BottomRight";
     public string StartMenuMonitor {get;set;}="";
+    // The size the person dragged Start to, in DIPs; zero keeps the standard size.
+    public double StartMenuWidth {get;set;}
+    public double StartMenuHeight {get;set;}
     internal void NormalizeStartMenu()
     {
         NormalizeStartContent();
         NormalizeStartBackground();
         StartMenuIconStyle=CornerStartIcon.Normalize(StartMenuIconStyle);
+        StartMenuWidth=StartMenuWidth>0?Math.Clamp(StartMenuWidth,CornerStartLayout.MinimumSize.Width,CornerStartLayout.MaximumSize.Width):0;
+        StartMenuHeight=StartMenuHeight>0?Math.Clamp(StartMenuHeight,CornerStartLayout.MinimumSize.Height,CornerStartLayout.MaximumSize.Height):0;
         if(Array.IndexOf(CornerStartLayout.Corners,StartMenuCorner)<0)StartMenuCorner="BottomRight";
         StartMenuMonitor??="";StartEverythingPath??="";StartSearchBrowser??="";
         if(Array.IndexOf(StartWebSearch.Engines,StartSearchEngine)<0)StartSearchEngine="Google";
@@ -42,6 +47,9 @@ public sealed partial class Settings
 // All dimensions here are DIPs. Physical monitor origins are converted only at the HWND boundary.
 internal static class CornerStartLayout
 {
+    // The rounding of the open Start window; panels attached to it use the same value.
+    internal const double OpenRadius=18;
+    internal static readonly Size MinimumSize=new(480,480),MaximumSize=new(900,900);
     internal static readonly string[] Corners={"BottomRight","BottomLeft","TopRight","TopLeft"};
     internal static bool Left(string corner)=>corner.EndsWith("Left",StringComparison.Ordinal);
     internal static bool Top(string corner)=>corner.StartsWith("Top",StringComparison.Ordinal);
@@ -57,7 +65,7 @@ internal static class CornerStartLayout
     internal static Geometry Contour(Rect box,double progress,string corner)
     {
         // The corner touching the two screen edges stays square. The opposite corner is the drop's belly.
-        double belly=50-32*Math.Clamp(progress,0,1),shoulder=18*Math.Clamp(progress,0,1);
+        double belly=50-(50-OpenRadius)*Math.Clamp(progress,0,1),shoulder=OpenRadius*Math.Clamp(progress,0,1);
         double tl=shoulder,tr=shoulder,br=shoulder,bl=shoulder;
         switch(corner){case "TopLeft":tl=0;br=belly;break;case "TopRight":tr=0;bl=belly;break;case "BottomLeft":bl=0;tr=belly;break;default:br=0;tl=belly;break;}
         double limit=Math.Min(box.Width,box.Height)/2;

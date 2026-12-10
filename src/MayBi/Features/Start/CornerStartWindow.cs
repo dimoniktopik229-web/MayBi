@@ -229,6 +229,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         // Spark stays beside the pane, so the pane's contents reveal at their final vertical position.
         contentSlide.Y=spark!=null?0:(top?-1:1)*14*(1-p);
         content.IsHitTestVisible=opened && p>.9;
+        PlaceResizeGrips(opened&&p>.99);
         PositionCompanion();
     }
     internal void ApplySettings()
@@ -236,9 +237,16 @@ internal sealed partial class CornerStartWindow:StableWindow
         if(disposed)return;StopExpedition();app.Settings.NormalizeStartMenu();if(!app.Settings.StartMenuEnabled)Collapse(false);ApplyContentCorner();CornerStartVisual.Color(skin,MayFinderAppearance.Live);MayFinderAppearance.Apply(content);StartLineIcons.Apply(content,MayFinderAppearance.Live);MayFinderGlass.Blur(this,app.Settings.StartBackdropBlur);MayFinderGlass.Apply(this);
         RefreshTrigger();
         if(dropFace?.Content is DependencyObject headerEyes)ApplyEyeColor(headerEyes);
+        MeasureViewport();
+        Paint();ConfigureStartKeys();phonePresence?.Configure(app.Settings.StartMenuEnabled && app.Settings.StartMenuPhonePanel);SyncCompanion();
+        PositionCompanion();
+        if(ContentBuilt){RefreshSearchSettings();RefreshActions();RefreshStartBackground();RefreshPinButton();if(opened)QueueRecent();}CheckVisibility();
+    }
+    private void MeasureViewport()
+    {
         screen=Forms.Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==app.Settings.StartMenuMonitor)??Forms.Screen.PrimaryScreen??Forms.Screen.AllScreens[0];
         double scale=Native.Scale(screen);var bounds=screen.WorkingArea;
-        var size=CornerStartVisual.Viewport(new(bounds.X,bounds.Y,bounds.Width,bounds.Height),scale);
+        var size=CornerStartVisual.Viewport(new(bounds.X,bounds.Y,bounds.Width,bounds.Height),scale,app.Settings);
         double availableWidth=Math.Max(160,bounds.Width/scale);
         sparkLane=spark==null?0:Math.Clamp(availableWidth-160,0,SparkLaneWidth);
         viewportWidth=Math.Min(size.Width,availableWidth-sparkLane);viewportHeight=size.Height;
@@ -249,9 +257,6 @@ internal sealed partial class CornerStartWindow:StableWindow
         trigger.VerticalAlignment=spark==null?VerticalAlignment.Stretch:top?VerticalAlignment.Top:VerticalAlignment.Bottom;
         Width=WindowWidth;Height=viewportHeight;positionScale=scale;workArea=new(bounds.X,bounds.Y,bounds.Width,bounds.Height);
         phoneFits=availableWidth>=WindowWidth+StartCompanionPanel.PanelWidth+StartCompanionPanel.Gap;
-        Paint();ConfigureStartKeys();phonePresence?.Configure(app.Settings.StartMenuEnabled && app.Settings.StartMenuPhonePanel);SyncCompanion();
-        PositionCompanion();
-        if(ContentBuilt){RefreshSearchSettings();RefreshActions();RefreshStartBackground();RefreshPinButton();if(opened)QueueRecent();}CheckVisibility();
     }
     private static void ApplyEyeColor(DependencyObject parent)
     {

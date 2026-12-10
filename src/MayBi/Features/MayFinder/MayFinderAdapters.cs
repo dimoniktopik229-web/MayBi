@@ -27,23 +27,56 @@ internal static class MayFinderAdapters
 
     internal static string[] AggregateIds(IReadOnlyCollection<MayFinderAdapter> selected)=>selected.Where(a=>!selected.Any(n=>n.Hardware)||a.Hardware).Select(a=>a.Id).ToArray();
     internal static bool ValidGateway(IPAddress address)=>!IPAddress.IsLoopback(address)&&!address.Equals(IPAddress.Any)&&!address.Equals(IPAddress.IPv6Any);
+    // Enumerating adapters, IP properties and routes costs ~10 ms of CPU; the
+    // widget asks every second. Keep that topology until Windows reports an
+    // address change (or a minute passes) and read only the cheap counters per tick.
+    private sealed record Topology(string Name,uint Index,bool Address,bool Route);
+    private static readonly object topologyGate=new();
+    private static Topology[]? topology;
+    private static long topologyAt;
+    private static volatile bool topologyDirty=true;
+    static MayFinderAdapters()
+    {
+        try{NetworkChange.NetworkAddressChanged+=(_,_)=>topologyDirty=true;NetworkChange.NetworkAvailabilityChanged+=(_,_)=>topologyDirty=true;}
+        catch(Exception){/* Without notifications the one-minute refresh still applies. */}
+    }
+    private static Topology[] CurrentTopology()
+    {
+        lock(topologyGate)
+        {
+            long now=Environment.TickCount64;
+            if(topology!=null&&!topologyDirty&&now-topologyAt<60_000)return topology;
+            topologyDirty=false;
+            var routes=RoutedInterfaces();var list=new List<Topology>();
+            foreach(var adapter in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                try
+                {
+                    if(adapter.OperationalStatus!=OperationalStatus.Up)continue;
+                    var ip=adapter.GetIPProperties();uint index=0;try{index=(uint)(ip.GetIPv4Properties()?.Index??0);}catch(NetworkInformationException){}
+                    if(index==0)try{index=(uint)(ip.GetIPv6Properties()?.Index??0);}catch(NetworkInformationException){}
+                    if(index==0)continue;
+                    bool address=ip.UnicastAddresses.Any(a=>Usable(a.Address));
+                    bool route=routes.Contains(index)||ip.GatewayAddresses.Any(a=>ValidGateway(a.Address));
+                    list.Add(new(adapter.Name,index,address,route));
+                }
+                catch(NetworkInformationException){}
+            }
+            topology=list.ToArray();topologyAt=now;return topology;
+        }
+    }
     internal static MayFinderAdapterSnapshot Capture()
     {
-        var routes=RoutedInterfaces();var candidates=new List<MayFinderAdapter>();
-        foreach(var adapter in NetworkInterface.GetAllNetworkInterfaces())
+        var candidates=new List<MayFinderAdapter>();
+        foreach(var item in CurrentTopology())
         {
             try
             {
-                if(adapter.OperationalStatus!=OperationalStatus.Up)continue;
-                var ip=adapter.GetIPProperties();uint index=0;try{index=(uint)(ip.GetIPv4Properties()?.Index??0);}catch(NetworkInformationException){}
-                if(index==0)try{index=(uint)(ip.GetIPv6Properties()?.Index??0);}catch(NetworkInformationException){}
-                if(index==0)continue;var row=new InterfaceRow{Index=index};if(GetIfEntry2(ref row)!=0)continue;
-                bool address=ip.UnicastAddresses.Any(a=>Usable(a.Address));
-                bool route=routes.Contains(index)||ip.GatewayAddresses.Any(a=>ValidGateway(a.Address));
-                candidates.Add(new(row.Guid.ToString("D"),adapter.Name,index,row.Type,row.Flags,row.OperStatus==1,address,route,
+                var row=new InterfaceRow{Index=item.Index};if(GetIfEntry2(ref row)!=0){topologyDirty=true;continue;}
+                candidates.Add(new(row.Guid.ToString("D"),item.Name,item.Index,row.Type,row.Flags,row.OperStatus==1,item.Address,item.Route,
                     checked((long)row.InOctets),checked((long)row.OutOctets)));
             }
-            catch(NetworkInformationException){}catch(OverflowException){}
+            catch(OverflowException){}
         }
         var selected=Select(candidates);
         // A VPN's payload is already present in the physical uplink's encrypted
