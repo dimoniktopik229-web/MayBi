@@ -31,6 +31,8 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     private readonly CheckBox librarySearchAll=new();
     private int? pageBeforeSearch;
     private readonly TextBlock placeholder,summary,empty;
+    private readonly StackPanel emptyMark;
+    private readonly Button emptyAdd;
     private readonly Button add,refresh,allMode,mineMode,sort,layout;
     private readonly Border editor=new(){CornerRadius=new(18),BorderThickness=new(.8),Padding=new(16),Width=332,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Visibility=Visibility.Collapsed};
     private readonly TextBox pageName=new(){MaxLength=80,FontSize=13,Padding=new(8,6,8,6)};
@@ -157,10 +159,11 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         Grid.SetColumn(placeholder,1);searchGrid.Children.Add(placeholder);searchOuter.Child=searchGrid;Grid.SetColumn(searchOuter,1);header.Children.Add(searchOuter);
         var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
         refresh=Tool("Refresh installed apps","↻",()=>Discover(),42);add=Tool("Add application","＋",ShowAdd,42);
+        refresh.Content=Icons.Create("reset",18,Ink);add.Content=Icons.Create("plus",18,Ink);
         layout=Tool("Library layout","",ToggleSettings,42);layout.Content=Icons.Create("settings",20,Ink);
         sort=Tool("Sort applications","",ShowSort,42);
         sort.Content=Icons.Create("sort-category",20,Ink);
-        var closeButton=Tool("Close application library","×",CloseWithLibraryMotion,42);actions.Children.Add(sort);actions.Children.Add(layout);actions.Children.Add(refresh);actions.Children.Add(add);actions.Children.Add(closeButton);Grid.SetColumn(actions,2);header.Children.Add(actions);root.Children.Add(header);
+        var closeButton=Tool("Close application library","×",CloseWithLibraryMotion,42);closeButton.Content=Icons.Create("x",18,Ink);actions.Children.Add(sort);actions.Children.Add(layout);actions.Children.Add(refresh);actions.Children.Add(add);actions.Children.Add(closeButton);Grid.SetColumn(actions,2);header.Children.Add(actions);root.Children.Add(header);
 
         body.RowDefinitions.Add(new(){Height=GridLength.Auto});body.RowDefinitions.Add(new(){Height=GridLength.Auto});body.RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});
         var modeRow=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,13)};
@@ -181,7 +184,13 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         viewport.Children.Add(widgetLayer);
         viewport.Children.Add(decorationLayer);
         viewport.AddHandler(DragOverEvent,new DragEventHandler(TrackPageEdge),true);
-        empty=new TextBlock{Foreground=Muted,FontSize=17,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,MaxWidth=440,IsHitTestVisible=false};viewport.Children.Add(empty);
+        empty=new TextBlock{Foreground=Muted,FontSize=17,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,MaxWidth=440,IsHitTestVisible=false};
+        // An empty page says so with a picture and offers the next step right there.
+        emptyMark=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        var emptyIcon=Icons.Create("widget-builder",44,Muted);emptyIcon.HorizontalAlignment=HorizontalAlignment.Center;emptyIcon.Margin=new(0,0,0,16);emptyIcon.IsHitTestVisible=false;
+        emptyAdd=ButtonFrame("Add application",false);emptyAdd.Content=new TextBlock{Text=Localization.Text("Add application"),Foreground=Ink,FontSize=14,Margin=new(20,0,20,0),VerticalAlignment=VerticalAlignment.Center};
+        emptyAdd.Height=40;emptyAdd.Margin=new(0,18,0,0);emptyAdd.HorizontalAlignment=HorizontalAlignment.Center;emptyAdd.Background=Fill;emptyAdd.BorderBrush=Line;emptyAdd.BorderThickness=new(1);emptyAdd.Click+=(_,_)=>ShowAdd();
+        emptyMark.Children.Add(emptyIcon);emptyMark.Children.Add(empty);emptyMark.Children.Add(emptyAdd);viewport.Children.Add(emptyMark);
         viewport.SizeChanged+=(_,_)=>{if(UpdateBoardLayout(viewport.ActualWidth,viewport.ActualHeight)&&!dragging)Render();};
         body.Background=Brushes.Transparent;
         Grid.SetRow(body,1);root.Children.Add(body);
@@ -531,7 +540,8 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         empty.Text=count>0?"":useCatalog&&loading?Localization.Text("Loading installed apps…"):Filtering?Localization.Text("No applications match your search."):Localization.Text(All?"No installed applications were found.":"Your collection is empty. Drag apps from All to Mine, or add an application.");
         bool emptyPage=!All&&!Filtering&&shown.Count>pageIndex&&shown[pageIndex].Count==0;
         if(emptyPage)empty.Text=Localization.Text("This page is empty. Add an application or drag one from another page.");
-        empty.Visibility=count==0||emptyPage?Visibility.Visible:Visibility.Collapsed;
+        empty.Visibility=emptyMark.Visibility=count==0||emptyPage?Visibility.Visible:Visibility.Collapsed;
+        emptyAdd.Visibility=!Filtering&&!(useCatalog&&loading)?Visibility.Visible:Visibility.Collapsed;
     }
     private int Capacity=>!All&&app.Settings.MayDockLibraryPagesInitialized?app.Settings.MayDockLibraryPageCapacity:columns*rows;
     private bool Filtering=>!string.IsNullOrWhiteSpace(search.Text);
