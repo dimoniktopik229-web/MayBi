@@ -10021,5 +10021,10 @@
   "With the factory accent the island, capsules and dock stay white.": "С заводским акцентом островок, капсулы и док остаются белыми.",
   "All apps": "Все приложения",
   "History": "История",
-  "Clips": "Буфер"
+  "Clips": "Буфер",
+  "Resize Start": "Изменить размер Пуска",
+  "Resize Start width": "Изменить ширину Пуска",
+  "Resize Start height": "Изменить высоту Пуска",
+  "Drag the free edges or corner of the open Start to resize it.": "Тяните свободные края или угол открытого Пуска, чтобы изменить размер.",
+  "Reset Start size": "Вернуть стандартный размер Пуска"
 }

@@ -23,11 +23,16 @@ public sealed partial class Settings
     public bool StartMenuEnabled {get;set;}=true;
     public string StartMenuCorner {get;set;}="BottomRight";
     public string StartMenuMonitor {get;set;}="";
+    // The size the person dragged Start to, in DIPs; zero keeps the standard size.
+    public double StartMenuWidth {get;set;}
+    public double StartMenuHeight {get;set;}
     internal void NormalizeStartMenu()
     {
         NormalizeStartContent();
         NormalizeStartBackground();
         StartMenuIconStyle=CornerStartIcon.Normalize(StartMenuIconStyle);
+        StartMenuWidth=StartMenuWidth>0?Math.Clamp(StartMenuWidth,CornerStartLayout.MinimumSize.Width,CornerStartLayout.MaximumSize.Width):0;
+        StartMenuHeight=StartMenuHeight>0?Math.Clamp(StartMenuHeight,CornerStartLayout.MinimumSize.Height,CornerStartLayout.MaximumSize.Height):0;
         if(Array.IndexOf(CornerStartLayout.Corners,StartMenuCorner)<0)StartMenuCorner="BottomRight";
         StartMenuMonitor??="";StartEverythingPath??="";StartSearchBrowser??="";
         if(Array.IndexOf(StartWebSearch.Engines,StartSearchEngine)<0)StartSearchEngine="Google";
@@ -44,6 +49,7 @@ internal static class CornerStartLayout
 {
     // The rounding of the open Start window; panels attached to it use the same value.
     internal const double OpenRadius=18;
+    internal static readonly Size MinimumSize=new(480,480),MaximumSize=new(900,900);
     internal static readonly string[] Corners={"BottomRight","BottomLeft","TopRight","TopLeft"};
     internal static bool Left(string corner)=>corner.EndsWith("Left",StringComparison.Ordinal);
     internal static bool Top(string corner)=>corner.StartsWith("Top",StringComparison.Ordinal);
