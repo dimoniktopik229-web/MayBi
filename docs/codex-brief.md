@@ -1,5 +1,10 @@
 # Codex brief: MayBi settings redesign (read before changing anything)
 
+## Who does what (owner's rule)
+Design and visual work is done by Claude, not Codex: layouts, styles, UI code, icons, previews, widget looks, animations.
+Codex does the non-visual plumbing only: file formats, import/export logic, settings registration, tests, build scripts.
+If a task needs a visual change, leave it for Claude and say so in the report. The "Look" notes below are context, not an assignment.
+
 WPF / .NET 10, code-built UI (almost no XAML). Project: src/MayBi.
 
 ## Look
