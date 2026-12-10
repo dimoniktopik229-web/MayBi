@@ -318,6 +318,8 @@ internal static class NativeSettingsAutomationFixture
                 app.Settings.WallpaperAssignments=owner.WallpaperAssignments;
                 app.Settings.WallpaperProfiles=owner.WallpaperProfiles;
                 app.Settings.WallpaperShowTypeBadges=owner.WallpaperShowTypeBadges;
+                // The scene renderer finds its assets beside the installed engine.
+                app.Settings.WallpaperEnginePath=owner.WallpaperEnginePath;
             }
         }
         app.Settings.WallpaperEnabled=false;

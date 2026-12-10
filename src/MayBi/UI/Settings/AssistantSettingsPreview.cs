@@ -35,7 +35,7 @@ internal static class AssistantSettingsPreview
         var palette=MayFinderAppearance.For(s);
         Brush ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:palette.Ink;
         Brush quiet=Accessibility.HighContrast?SystemColors.WindowTextBrush:palette.Muted;
-        Brush accent=Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush(s.UiAccent);
+        Brush accent=Accessibility.HighContrast?SystemColors.HighlightBrush:ThemePalette.AccentBrush(ThemeSurface.Settings, s);
         string value=Value(key,source);
         var ctx=new Ctx(ink,quiet,accent,palette.Line,key,value);
 

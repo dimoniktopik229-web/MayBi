@@ -122,7 +122,7 @@ public sealed partial class OverlayWindow
         {
         double? cpu=SystemMonitor.Cpu(s,monitorPrevious);
         MonitorRow("CPU",cpu.HasValue?$"{cpu:0.#}%":"Sampling…",true);
-        monitorHistory.SetValues(monitorCpuHistory,UI.Brush(app.Settings.Accent));AddMonitorElement(monitorHistory);
+        monitorHistory.SetValues(monitorCpuHistory,ThemePalette.AccentBrush(ThemeSurface.Island, app.Settings));AddMonitorElement(monitorHistory);
         AddMonitorElement(UI.Text(Localization.Text("CPU · 60 second window · 2 second samples"),10,UI.Muted));
         if(s.Total is ulong total && s.Available is ulong available)
         {

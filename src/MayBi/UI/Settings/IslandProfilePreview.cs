@@ -53,7 +53,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             root.Resources[key]=Color(value);
         root.Resources["ControlText"]=UI.ContrastText(((SolidColorBrush)Color(settings.ControlFill)).Color.ToString());
         root.Resources["SelectionText"]=UI.ContrastText(((SolidColorBrush)Color(settings.SelectionFill)).Color.ToString());
-        root.Resources["Accent"]=UI.Brush(settings.Accent);
+        root.Resources["Accent"]=ThemePalette.AccentBrush(ThemeSurface.Island, settings);
     }
 
     internal FrameworkElement Closed(double width,double height,double expandedWidth,bool notch,Func<double,double,bool,ActivityVisual> newWave)
@@ -149,7 +149,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
         double bodyWidth=Math.Max(1,(width-2*settings.PanelPadding)/settings.PanelScale);
         var body=new StackPanel{Width=bodyWidth};
         Scope(body,false);
-        var (bell,dot)=IslandPanelPresentation.Bell(settings.CompactLayout?28:32,UI.Brush(settings.Accent),noCommand);
+        var (bell,dot)=IslandPanelPresentation.Bell(settings.CompactLayout?28:32,ThemePalette.AccentBrush(ThemeSurface.Island, settings),noCommand);
         bell.IsHitTestVisible=false;
         dot.Visibility=Visibility.Collapsed;
         var settingsButton=IslandPanelPresentation.SettingsButton(noCommand,settings.CompactLayout);

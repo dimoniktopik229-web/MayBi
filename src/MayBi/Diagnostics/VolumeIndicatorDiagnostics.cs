@@ -27,6 +27,7 @@ internal static class VolumeIndicatorDiagnostics
         var settings = app.Settings;
         string originalStyle = settings.VolumeIndicatorStyle, originalEdge = settings.DockEdge, originalPreset = settings.Preset;
         string originalAccent = settings.Accent, originalCollapsed = settings.CollapsedBackground;
+        var originalSurfaceAccents = ThemePalette.NormalizeOverrides(settings.SurfaceAccents);
         bool? originalSameColor = settings.CollapsedSameColor;
         bool originalReactive = settings.ReactiveFeedback, originalVolume = settings.VolumeFeedback;
         bool originalBrightness = settings.BrightnessFeedback, originalMotion = settings.ReduceMotion;
@@ -80,7 +81,7 @@ internal static class VolumeIndicatorDiagnostics
         {
             settings.CollapsedSameColor = false;
             settings.CollapsedBackground = background;
-            settings.Accent = accent;
+            ThemePalette.SetLegacyAccent(settings, accent);
             app.ChangeSettings();
         }
         void ColorDocument(bool light)
@@ -247,7 +248,7 @@ internal static class VolumeIndicatorDiagnostics
             Check("enabled feedback can reopen after suppression", island.DiagnosticVolumeIndicators?.VisibleCount == Forms.Screen.AllScreens.Length);
             settings.CollapsedSameColor = false;
             settings.CollapsedBackground = "#234D5A";
-            settings.Accent = "#AAE1F5";
+            ThemePalette.SetLegacyAccent(settings, "#AAE1F5");
             app.ChangeSettings();
             var active = island.DiagnosticVolumeIndicators;
             Check("visible indicators update with the island background and accent", active?.VisibleCount == Forms.Screen.AllScreens.Length &&
@@ -274,7 +275,7 @@ internal static class VolumeIndicatorDiagnostics
         {
             fixture.Close();
             settings.VolumeIndicatorStyle = originalStyle; settings.DockEdge = originalEdge; settings.Preset = originalPreset;
-            settings.CollapsedSameColor = originalSameColor; settings.CollapsedBackground = originalCollapsed; settings.Accent = originalAccent;
+            settings.CollapsedSameColor = originalSameColor; settings.CollapsedBackground = originalCollapsed; settings.Accent = originalAccent; settings.SurfaceAccents = originalSurfaceAccents;
             settings.ReactiveFeedback = originalReactive; settings.VolumeFeedback = originalVolume;
             settings.BrightnessFeedback = originalBrightness; settings.ReduceMotion = originalMotion;
             settings.HideMaximized = originalMaximized; settings.HideFullscreen = originalFullscreen;

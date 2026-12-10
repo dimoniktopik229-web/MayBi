@@ -176,9 +176,12 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         internal void Update(MayBiActivity activity,bool neighbor=false)
         {
             var currentInk=MayFinderAppearance.Ink;var currentMuted=MayFinderAppearance.Muted;
+            var settings=App.Current?.Settings;
             bool contrast=Accessibility.HighContrast,paused=activity.Timer is {Running:false};
-            var accent=paused&&!contrast?pausedInk:currentInk;
-            var glyph=FunctionIconCatalog.Activity(App.Current?.Settings,activity.Id,activity.Icon);
+            // A paused timer is amber; otherwise the capsules keep their own theme accent when one is set.
+            var accent=contrast?currentInk:paused?pausedInk:
+                settings!=null&&!ThemePalette.UsesDefault(ThemeSurface.Capsules,settings)?ThemePalette.AccentBrush(ThemeSurface.Capsules,settings):currentInk;
+            var glyph=FunctionIconCatalog.Activity(settings,activity.Id,activity.Icon);
             if(icon!=glyph||iconInk!=accent||highContrast!=contrast){icon=glyph;iconInk=accent;highContrast=contrast;Body.Children.RemoveAt(0);var symbol=Icons.Create(icon,13,accent);symbol.VerticalAlignment=VerticalAlignment.Center;Body.Children.Insert(0,symbol);}
             if(value.Text!=activity.Value)value.Text=activity.Value;if(detail.Text!=activity.Detail)detail.Text=activity.Detail;
             double opacity=neighbor?.8:1;if(Body.Opacity!=opacity)Body.Opacity=ProgressLine.Opacity=opacity;

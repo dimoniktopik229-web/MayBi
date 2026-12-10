@@ -98,7 +98,7 @@ internal static class MayFinderCapsuleVisual
         var control=Add("settings","Control center",openControl);
         // A small accent dot says there is something unread without opening anything.
         var face=new Grid();var glyph=(UIElement)bell.Content;bell.Content=null;face.Children.Add(glyph);
-        face.Children.Add(new Ellipse{Width=6,Height=6,Fill=UI.Brush(settings.Accent),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,-2,-2,0),Visibility=Visibility.Collapsed});
+        face.Children.Add(new Ellipse{Width=6,Height=6,Fill=ThemePalette.AccentBrush(ThemeSurface.Capsules,settings),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,-2,-2,0),Visibility=Visibility.Collapsed});
         bell.Content=face;
         if(settings.MayFinderRightCapsuleWidth<=0&&settings.MayFinderRightCapsuleHeight<=0)return(row,language,lang,tray,bell,control);
 

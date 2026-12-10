@@ -135,7 +135,7 @@ public sealed partial class SettingsWindow
         var library=LoadPresets();
         library.Before=SettingsPresetPolicy.Capture(Draft);
         StorePresets(library);
-        if(SettingsPresetPolicy.Apply(preset.Snapshot,Draft)){Save();Navigate(current);}
+        if(SettingsPresetPolicy.Apply(SettingsPresetPolicy.Snapshot(preset,Draft),Draft)){Save();Navigate(current);}
     }
 
     private void RestoreBeforePreset()
@@ -164,6 +164,7 @@ public sealed partial class SettingsWindow
         yield return GlassDivider();
         yield return GlassRow("save-file","Save current as preset",null,()=>OpenPresets(true),close);
         yield return GlassRow("rotate-right","Back to before",null,RestoreBeforePreset,close,enabled:library.Before!=null);
+        yield return GlassRow("folder","Import preset",null,()=>{OpenPresets();PickPresetFile();},close);
         yield return GlassRow("widget-more","All presets…",null,()=>OpenPresets(),close);
     }
 

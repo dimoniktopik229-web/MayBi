@@ -182,6 +182,7 @@ public sealed partial class Settings
         if(Preset!="Mac" && Preset!="iPhone") Preset="iPhone";
         if(!ValidColor(Background)) Background="#000000";
         if(!ValidColor(Accent)) Accent="#FFFFFF";
+        SurfaceAccents=ThemePalette.NormalizeOverrides(SurfaceAccents);
         if(!ValidColor(ControlFill))ControlFill="#16171B";
         if(!ValidColor(ControlBorder))ControlBorder="#303238";
         if(!ValidColor(SelectionFill))SelectionFill="#34373E";

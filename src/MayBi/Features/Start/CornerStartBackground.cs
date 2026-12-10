@@ -21,7 +21,7 @@ internal sealed partial class CornerStartWindow
     internal bool StartPinned=>startPinned;
     internal ContextMenu? BackgroundMenu=>startBackgroundMenu;
     internal FrameworkElement? BackgroundVisual=>startPhoto;
-    private Thickness StartPhotoMargin=>new(51+content.Margin.Left,42,content.Margin.Right,0);
+    private Thickness StartPhotoMargin=>new(51+content.Margin.Left,0,content.Margin.Right,0);
     private void ToggleStartPin(){startPinned=!startPinned;RefreshPinButton();}
     private void RefreshPinButton()
     {

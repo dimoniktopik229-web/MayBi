@@ -208,7 +208,7 @@ public sealed partial class SettingsWindow
             ColorChoice("collapsedColor","Collapsed island color",s.CollapsedBackground,["#000000","#FFFFFF","#2E3036","#3D4350"],value=>s.CollapsedBackground=value);
             Range("collapsedOpacity",s.CollapsedOpacity*100,20,100,"%",value=>s.CollapsedOpacity=value/100);
             ActionRow("useTheme","Use MayBi theme material","Restore",()=>{s.CollapsedSameColor=null;Save();Navigate(current);});
-            ColorChoice("accent","Accent color",s.Accent,["#FFFFFF","#E3D2AF","#A8C6F2","#B7D6BC"],value=>s.Accent=value);
+            ColorChoice("accent","Accent color",ThemePalette.Hex(ThemeSurface.Island, s),["#FFFFFF","#E3D2AF","#A8C6F2","#B7D6BC"],value=>ThemePalette.SetLegacyAccent(s, value));
             Range("opacity",s.Opacity*100,65,100,"%",value=>s.Opacity=value/100);
             Switch("blackGlass",s.GlassStyle,value=>s.GlassStyle=value);
             Switch("album",s.AlbumAccent,value=>s.AlbumAccent=value);

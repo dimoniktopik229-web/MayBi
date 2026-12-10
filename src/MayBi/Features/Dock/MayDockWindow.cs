@@ -157,7 +157,10 @@ internal sealed partial class MayDockWindow:DockSurface
         line.HorizontalAlignment=horizontal?HorizontalAlignment.Center:(s.MayDockEdge=="Left"?HorizontalAlignment.Left:HorizontalAlignment.Right);
         scroll.HorizontalScrollBarVisibility=horizontal?ScrollBarVisibility.Hidden:ScrollBarVisibility.Disabled;scroll.VerticalScrollBarVisibility=horizontal?ScrollBarVisibility.Disabled:ScrollBarVisibility.Hidden;
         rail.Fill=DockMaterial.ForOpacity(s.MayDockOpacity);rail.Stroke=DockMaterial.RailOutline();
-        if(!s.MayDockHoverPreviews&&!manualPreview)ClosePreview();RebuildIfNeeded();PlaceLayout();
+        if(!s.MayDockHoverPreviews&&!manualPreview)ClosePreview();
+        if(!RebuildIfNeeded())
+            foreach(var item in entries)if(tiles.TryGetValue(item.Id,out var tile))tile.Update(item,active);
+        PlaceLayout();
         foreach(var button in groupItems.Values.OfType<Button>())if(button.ToolTip is ToolTip)SetFolderTooltipDelay(button);
         UpdateMagnification(expanded&&IsMouseOver?Mouse.GetPosition(line):null,!motionItems.Any(m=>Math.Abs(m.ReflowOffset)>.25),true);MayFinderGlass.Apply(this);
     }
@@ -980,6 +983,7 @@ internal sealed partial class MayDockWindow:DockSurface
         private readonly MayDockWindow? owner;
         private readonly IMayDockSurfaceSettings settings;
         private readonly string? sampleCaption;
+        private readonly Settings themeSettings;
         private readonly Grid iconHost;
         internal Border Artwork {get;}
         internal DockMotionItem MotionItem {get;}
@@ -996,14 +1000,14 @@ internal sealed partial class MayDockWindow:DockSurface
         internal Button Root {get;}
         internal DockEntry Entry {get;private set;}
         internal DockTile(MayDockWindow owner,DockEntry entry,double size,bool names)
-            :this(owner,owner.SurfaceSettings,entry,size,names,null) { }
+            :this(owner,owner.app.Settings,owner.SurfaceSettings,entry,size,names,null) { }
 
-        internal DockTile(IMayDockSurfaceSettings settings,DockEntry sample,double size,string caption)
-            :this(null,settings,sample,size,settings.MayDockShowNames,caption) { }
+        internal DockTile(Settings draft,IMayDockSurfaceSettings settings,DockEntry sample,double size,string caption)
+            :this(null,draft,settings,sample,size,settings.MayDockShowNames,caption) { }
 
-        private DockTile(MayDockWindow? owner,IMayDockSurfaceSettings settings,DockEntry entry,double size,bool names,string? sampleCaption)
+        private DockTile(MayDockWindow? owner,Settings themeSettings,IMayDockSurfaceSettings settings,DockEntry entry,double size,bool names,string? sampleCaption)
         {
-            this.owner=owner;this.settings=settings;this.sampleCaption=sampleCaption;Entry=entry;
+            this.owner=owner;this.themeSettings=themeSettings;this.settings=settings;this.sampleCaption=sampleCaption;Entry=entry;
             bool horizontal=DockPlacement.Horizontal(settings.MayDockEdge);
             double width=size+(horizontal?4:10),height=size+(horizontal?10:4)+(names?15:0);
             string indicatorStyle=settings.MayDockIndicatorStyle;
@@ -1073,16 +1077,19 @@ internal sealed partial class MayDockWindow:DockSurface
             foreground.Matches(Entry.Windows[0]);
 
         private Border CountBadge{get;}
-        private (int Count,bool Active,bool Preview,string Caption)? lastVisual;
+        private (int Count,bool Active,bool Preview,string Caption,Color? Accent)? lastVisual;
         internal void Update(DockEntry item,IntPtr foreground)
         {
             Entry=item;int n=item.Windows.Length;bool active=item.Windows.Any(w=>w.Handle==foreground);
             string caption=owner?.ItemName(ItemId(item),item.Shortcut.Name)??sampleCaption??item.Shortcut.Name;
-            var current=(n,active,settings.MayDockHoverPreviews,caption);
+            var palette=Accessibility.HighContrast||ThemePalette.UsesDefault(ThemeSurface.Dock,themeSettings)
+                ?null:ThemePalette.AccentBrush(ThemeSurface.Dock,themeSettings);
+            var current=(n,active,settings.MayDockHoverPreviews,caption,palette?.Color);
             if(lastVisual==current)return;lastVisual=current;
             DockPanelOptions.ApplyIndicator(indicator,settings,DockPlacement.Horizontal(settings.MayDockEdge),n,active);
             var appearance=DockAppearancePolicy.Get(settings,ItemId(item));
-            var tint=DockAppearancePolicy.Brush(appearance.Indicator)??DockAppearancePolicy.Brush(appearance.Accent)??(active?(Accessibility.HighContrast?SystemColors.HighlightBrush:GlassTransparency.Apply(UI.Brush("#88DBE8"))):MayFinderAppearance.Ink);
+            Brush tint=DockAppearancePolicy.Brush(appearance.Indicator)??DockAppearancePolicy.Brush(appearance.Accent)??palette??
+                (active?(Accessibility.HighContrast?SystemColors.HighlightBrush:GlassTransparency.Apply(UI.Brush("#88DBE8"))):MayFinderAppearance.Ink);
             if(edgeCount!=null){edgeCount.Text=n>99?"99+":n>0?n.ToString():"";indicator.BorderBrush=tint;}
             else indicator.Background=tint;
             if(halo!=null)DockPanelOptions.ApplyHalo(halo,settings,n,active,tint);

@@ -185,7 +185,7 @@ public sealed partial class SettingsWindow
             int palette=Array.IndexOf(GlassPalettes,s.GlassPalette);
             row.Children.Add(Chip("Glass color palette",Localization.Text(palette>=0?GlassPaletteLabels[palette]:s.GlassPalette),"Appearance"));
         }
-        row.Children.Add(Chip("Interface accent",s.UiAccent.ToUpperInvariant(),"Appearance",Accessibility.HighContrast?SystemColors.HighlightBrush:new SolidColorBrush(SettingsTheme.AccentColor(s.UiAccent))));
+        row.Children.Add(Chip("Interface accent",ThemePalette.Hex(ThemeSurface.Settings, s),"Appearance",Accessibility.HighContrast?SystemColors.HighlightBrush:ThemePalette.AccentBrush(ThemeSurface.Settings, s)));
         row.Children.Add(Chip("Island shape",Localization.Text(s.Preset=="Mac"?"Notch":"Pill"),"Appearance"));
         return row;
     }

@@ -22,6 +22,8 @@ public sealed partial class SettingsWindow
         new("focus","Focus session","Countdown and a shortcut to quick access.","nav-focus",["focus","quick"],"Violet",Action:"quick-access"),
         new("network","Network and disks","Download, upload and disk space.","folder",["network","upload","disk"],"Blue","Ring",true),
         new("power","Power and uptime","Charge, time and system uptime.","screen",["battery","clock","uptime"],"Amber",Fill:true),
+        new("clock-glass","Glass clock","Large day, date and time.","clock",["bigdate"],Width:340),
+        new("now-playing","Now playing","Cover, track and playback buttons.","play",["music"],Width:300),
         new("blank","Start from scratch","Choose the blocks yourself.","nav-launch",[])
     ];
 

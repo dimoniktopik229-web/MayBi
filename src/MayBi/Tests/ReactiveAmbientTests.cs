@@ -50,7 +50,7 @@ internal static class ReactiveAmbientTests
         });
         test("Ambient color source falls back without artwork and custom color stays independent",()=>
         {
-            var s=new Settings{Accent="#123456",AmbientCustomColor="#654321"};
+            var s=new Settings{AmbientCustomColor="#654321"};ThemePalette.SetLegacyAccent(s,"#123456");
             var cover=new CoverPalette(Colors.Red,Colors.Blue);
             Assert(AmbientPolicy.ColorsFor(s,cover)==cover && AmbientPolicy.ColorsFor(s,default).Primary==Color.FromRgb(0x12,0x34,0x56));
             s.AmbientColorSource="Accent color";Assert(AmbientPolicy.ColorsFor(s,cover).Primary==Color.FromRgb(0x12,0x34,0x56));

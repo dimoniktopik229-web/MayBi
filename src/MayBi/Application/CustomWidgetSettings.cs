@@ -32,7 +32,10 @@ internal static class CustomWidgetCatalog
         ("gpu", "GPU", "settings-gpu"), ("network", "Network", "settings-network"), ("disk", "Disk space", "settings-diskSpace"),
         ("disk-activity", "Disk activity", "settings-diskPulse"), ("upload","Upload","send"), ("focus", "Focus countdown", "timer"), ("quick", "Quick access", "nav-launch"),
         ("date","Date","clock"),("battery","Battery","battery"),("uptime","System uptime","clock"),
-        ("event","Next calendar event","calendar"),("weather","Weather","weather"),("calendar-count","Upcoming events","calendar")];
+        ("event","Next calendar event","calendar"),("weather","Weather","weather"),("calendar-count","Upcoming events","calendar"),
+        ("bigdate","Large date and time","clock"),("music","Music player","play")];
+    // Blocks that fill the card with their own layout instead of an icon, label and value row.
+    internal static bool IsHero(string id)=>id is "bigdate" or "music";
     internal static readonly (string Id,string Caption)[] Actions=[("","No action"),("quick-access","Quick access"),("tools-record","Screen recording"),("tools-note","Floating note"),("tools-event","Until an event"),("tools-phone","Phone transfer")];
     internal static readonly string[] Tints = ["Neutral", "Green", "Amber", "Violet", "Blue", "Rose"];
     internal static List<string> NormalizeBlocks(IEnumerable<string>? blocks) => (blocks ?? Array.Empty<string>())

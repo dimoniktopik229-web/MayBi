@@ -37,7 +37,8 @@ public sealed partial class SettingsWindow
         var source=HwndSource.FromHwnd(hwnd);if(source?.CompositionTarget!=null)source.CompositionTarget.BackgroundColor=MaterialResult.Native?Colors.Transparent:MayFinderAppearance.Light?Colors.White:Color.FromRgb(17,18,20);
         // Retain native blur beneath a dark client tint so secondary text stays readable.
         Background=MayFinderAppearance.Surface;if(preview!=null)preview.Tag="MayFinderPreserve";MayFinderAppearance.Apply(this);
-        SettingsTheme.UpdateChromeResources(Resources);
+        SettingsTheme.UpdateChromeResources(Resources,applied);
+        SettingsTheme.UpdateChromeResources(settingsMainChrome,applied);
         SettingsChoiceMenu.UpdateColors(Resources);
         ApplySettingsReadingMaterials();
         materialStatus.Text=Localization.Format("Requested: {0}. Actual: {1}. {2}",Localization.Text(MaterialResult.Requested),Localization.Text(MaterialResult.Actual),Localization.Text(MaterialResult.Reason))+Localization.Text(" Native materials apply to Settings only. The island preview keeps its existing material.");

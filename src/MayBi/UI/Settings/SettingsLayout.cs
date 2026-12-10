@@ -20,7 +20,7 @@ public sealed partial class SettingsWindow
         "Audio"=>"nav-media","Clipboard"=>"clipboard","Weather"=>"weather","System"=>"clock",
         "StartMenu"=>"windows-settings",StartMenuAppearanceCategory=>"image","Launch"=>"link","MayDock"=>"dock-rail","MayStage"=>"stage-stack","MayFinder"=>"nav-status",
         "ActivityCapsules"=>"activity","CaptureTools"=>"stop","DesktopTools"=>"folder","OrganizationTools"=>"downloads",
-        "SmartWarnings"=>"warning-triangle","Wallpapers"=>"wallpaper","Effects"=>"sparkles","Cursors"=>"mouse","Sandbox"=>"layers","AI"=>"chat",_=>"nav-settings"
+        "SmartWarnings"=>"warning-triangle","Wallpapers"=>"wallpaper","Effects"=>"sparkles","Cursors"=>"mouse","Colors"=>"image","Sandbox"=>"layers","AI"=>"chat",_=>"nav-settings"
     };
     // Plain-language purpose of each section, shown under its title.
     private static readonly Dictionary<string,string> SectionHints=new()

@@ -510,7 +510,7 @@ internal static partial class PanelSettingPreviewScene
                 :item.Running?[PanelSampleWindow(1,3,L("Downloads"))]:[];
             string caption=DockPersonalization.Name(s,item.Id,shortcut.Name);
             var entry=new DockEntry(item.Id,shortcut,!item.Running,windows);
-            var visual=new MayDockWindow.DockTile(s,entry,size,caption);
+            var visual=new MayDockWindow.DockTile(shared,s,entry,size,caption);
             visual.Root.Focusable=false;
             var appearance=DockAppearancePolicy.Get(s,item.Id);
             bool folderStyle=LooksLikeFolder(shortcut)&&appearance.FolderStyle!="Mosaic";
