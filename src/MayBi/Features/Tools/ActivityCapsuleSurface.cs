@@ -4,10 +4,12 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 
 namespace MayBi;
@@ -61,7 +63,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         front=Shell(owner,"MayBi activity capsule",96,36);reel=Shell(owner,"MayBi activity carousel",96,120);
         MayFinderGlass.Attach(front,13,()=>frontContour);MayFinderGlass.Attach(reel,13,ReelContour);
         frontButton=UI.CaptionButton("Activity capsule",FrontClick);ConfigureButton(frontButton);frontButton.Content=frontContent.Body;
-        frontActions=new(frontButton);frontCard=RoundedCard(frontActions.Body);front.Content=frontCard;reelTrack.RenderTransform=slide;viewport.Children.Add(reelTrack);reel.Content=viewport;
+        frontActions=new(frontButton,frontContent.ProgressLine);frontCard=RoundedCard(frontActions.Body);front.Content=frontCard;reelTrack.RenderTransform=slide;viewport.Children.Add(reelTrack);reel.Content=viewport;
         slide.Changed+=(_,_)=>{contourKey=null;if(reel.IsVisible)MayFinderGlass.QueueShape(reel);};
         foreach(var window in new[]{front,reel})
         {
@@ -88,10 +90,10 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         private Action? cancelAction;
         private bool interactive;
 
-        internal TimerActivityButtons(Button anchor)
+        internal TimerActivityButtons(Button anchor,UIElement progressLine)
         {
             this.anchor=anchor;
-            Body.Children.Add(anchor);
+            Body.Children.Add(anchor);Body.Children.Add(progressLine);
             toggle=Icons.Button("pause",Localization.Text("Pause"),()=>timer?.Toggle(),false,20);
             cancel=Icons.Button("x",Localization.Text("Cancel"),()=>cancelAction?.Invoke(),false,20);
             foreach(var button in new[]{toggle,cancel})
@@ -153,26 +155,40 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     }
     private sealed class CapsuleContent
     {
+        private static readonly Brush trackInk=UI.Brush("#24FFFFFF"),pausedInk=UI.Brush("#E8C468");
         internal readonly Grid Body=new(){Margin=new(7,2,7,2)};
-        private readonly TextBlock value=UI.Text("",12,MayFinderAppearance.Ink),detail=UI.Text("",9,MayFinderAppearance.Muted);
+        internal readonly Grid ProgressLine=new(){Width=CapsuleWidth-20,Height=2,Margin=new(0,0,0,2),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,IsHitTestVisible=false,Visibility=Visibility.Collapsed};
+        private readonly Rectangle progressTrack=new(){RadiusX=1,RadiusY=1},progressFill=new(){RadiusX=1,RadiusY=1};
+        private readonly ScaleTransform progressScale=new(0,1);
+        private readonly TranslateTransform textOffset=new();
+        private readonly TextBlock value=UI.Text("",13,MayFinderAppearance.Ink),detail=UI.Text("",9,MayFinderAppearance.Muted);
         private string icon="";
-        private Brush? ink,muted;
+        private Brush? iconInk;
         private bool highContrast;
         internal CapsuleContent()
         {
+            progressFill.RenderTransform=progressScale;ProgressLine.Children.Add(progressTrack);ProgressLine.Children.Add(progressFill);
             Body.ColumnDefinitions.Add(new(){Width=new GridLength(16)});Body.ColumnDefinitions.Add(new());Body.Children.Add(new Grid());
-            var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right};value.HorizontalAlignment=HorizontalAlignment.Right;value.FontWeight=FontWeights.Medium;value.TextTrimming=TextTrimming.CharacterEllipsis;value.MaxWidth=61;
+            var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right,RenderTransform=textOffset};value.HorizontalAlignment=HorizontalAlignment.Right;value.FontWeight=FontWeights.Medium;value.TextTrimming=TextTrimming.CharacterEllipsis;value.MaxWidth=61;
+            value.TextWrapping=TextWrapping.NoWrap;Typography.SetNumeralAlignment(value,FontNumeralAlignment.Tabular);
             detail.TextTrimming=TextTrimming.CharacterEllipsis;detail.TextWrapping=TextWrapping.NoWrap;detail.MaxWidth=61;text.Children.Add(value);text.Children.Add(detail);Grid.SetColumn(text,1);Body.Children.Add(text);
         }
         internal void Update(MayBiActivity activity,bool neighbor=false)
         {
             var currentInk=MayFinderAppearance.Ink;var currentMuted=MayFinderAppearance.Muted;
+            bool contrast=Accessibility.HighContrast,paused=activity.Timer is {Running:false};
+            var accent=paused&&!contrast?pausedInk:currentInk;
             var glyph=FunctionIconCatalog.Activity(App.Current?.Settings,activity.Id,activity.Icon);
-            if(icon!=glyph||ink!=currentInk||highContrast!=Accessibility.HighContrast){icon=glyph;highContrast=Accessibility.HighContrast;Body.Children.RemoveAt(0);var symbol=Icons.Create(icon,13,currentInk);symbol.VerticalAlignment=VerticalAlignment.Center;Body.Children.Insert(0,symbol);}
+            if(icon!=glyph||iconInk!=accent||highContrast!=contrast){icon=glyph;iconInk=accent;highContrast=contrast;Body.Children.RemoveAt(0);var symbol=Icons.Create(icon,13,accent);symbol.VerticalAlignment=VerticalAlignment.Center;Body.Children.Insert(0,symbol);}
             if(value.Text!=activity.Value)value.Text=activity.Value;if(detail.Text!=activity.Detail)detail.Text=activity.Detail;
-            double opacity=neighbor?.8:1;if(Body.Opacity!=opacity)Body.Opacity=opacity;
-            if(ink!=currentInk){ink=currentInk;value.Foreground=ink;}
-            if(muted!=currentMuted){muted=currentMuted;detail.Foreground=muted;}
+            double opacity=neighbor?.8:1;if(Body.Opacity!=opacity)Body.Opacity=ProgressLine.Opacity=opacity;
+            if(value.Foreground!=currentInk)value.Foreground=currentInk;if(detail.Foreground!=currentMuted)detail.Foreground=currentMuted;
+            double valueOpacity=paused?.85:1;if(value.Opacity!=valueOpacity)value.Opacity=valueOpacity;
+            var visibility=activity.Progress.HasValue?Visibility.Visible:Visibility.Collapsed;
+            if(ProgressLine.Visibility!=visibility){ProgressLine.Visibility=visibility;textOffset.Y=visibility==Visibility.Visible?-3:0;}
+            var track=contrast?currentMuted:trackInk;if(progressTrack.Fill!=track)progressTrack.Fill=track;
+            if(progressFill.Fill!=accent)progressFill.Fill=accent;
+            double progress=activity.Progress.GetValueOrDefault();if(progressScale.ScaleX!=progress)progressScale.ScaleX=progress;
         }
     }
     private sealed class CarouselCard
@@ -186,7 +202,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         internal CarouselCard(Action<string> select)
         {
             Button=UI.CaptionButton("Activity capsule",()=>select(Id));ConfigureButton(Button);Button.Height=36;Button.Content=Content.Body;
-            TimerActions=new(Button);Border=RoundedCard(TimerActions.Body);Border.Width=96;Border.Height=36;Border.Margin=new(0,0,0,6);
+            TimerActions=new(Button,Content.ProgressLine);Border=RoundedCard(TimerActions.Body);Border.Width=96;Border.Height=36;Border.Margin=new(0,0,0,6);
         }
     }
     private void RefreshAppearance()

@@ -159,7 +159,8 @@ public sealed partial class App : Application
         {
             try{Store?.Log(error);}catch{}
             try{WindowsShell?.EmergencyRestore();}catch{}
-            try{Forms.MessageBox.Show(Localization.Text("MayBi could not start. Details were saved to errors.log."),"MayBi",Forms.MessageBoxButtons.OK,Forms.MessageBoxIcon.Error);}catch{}
+            // Isolated test runs must never put a dialog on the user's screen.
+            if(!diagnosticMode)try{Forms.MessageBox.Show(Localization.Text("MayBi could not start. Details were saved to errors.log."),"MayBi",Forms.MessageBoxButtons.OK,Forms.MessageBoxIcon.Error);}catch{}
             Shutdown(1);
         }
     }

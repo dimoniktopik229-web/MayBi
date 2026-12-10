@@ -56,7 +56,33 @@ internal static class ProgressPreviewDiagnostics
             Save(panel,Path.Combine(directory,"notification-center.png"));
         }
         finally{panel.Close();}
+        Capsules(app,directory);
+        app.Session.Timer.Start(300,DateTimeOffset.UtcNow);app.SaveSession();await Task.Delay(900);
+        var activity=app.MayFinder?.Activities?.FrontWindow;
+        if(activity?.IsVisible==true&&activity.Content is FrameworkElement front)Save(front,Path.Combine(directory,"capsule-timer.png"));
+        app.Session.Timer.Pause(DateTimeOffset.UtcNow);app.SaveSession();await Task.Delay(700);
+        if(activity?.IsVisible==true&&activity.Content is FrameworkElement paused)Save(paused,Path.Combine(directory,"capsule-timer-paused.png"));
     }
+    // Every left capsule source and the right capsule, side by side on one picture.
+    private static void Capsules(App app,string directory)
+    {
+        var palette=MayFinderAppearance.For(app.Settings);
+        var sheet=new System.Windows.Controls.WrapPanel{Width=520,Margin=new(10)};
+        foreach(var (source,reading,level) in new (string,string,double?)[]{("Network","↑ 820 КБ/с\n↓ 4,2 МБ/с",null),("Volume","Громкость\n56%",.56),("Timer","Таймер\n04:59",.7),("Focus","Фокус\n18:42",.3),("Media","Сейчас играет\nNight Walk",null),("Battery","Батарея\n74%",.74),("Weather","22 °C\nМосква",null),("Reminder","пт 14:30\nСозвон с командой",null),("Clipboard","Буфер обмена\n3 сохранено",null)})
+        {
+            var (body,_)=MayFinderCapsuleVisual.Left(MayFinderCapsuleSizing.Content(MayFinderCapsuleSizing.Left(app.Settings,source),new Rect(0,0,1920,1080)),palette.Ink);
+            MayFinderCapsuleVisual.Show(body,source,reading,level);
+            var card=palette.Card(body,18,true);card.Margin=new(0,0,10,10);sheet.Children.Add(card);
+        }
+        var right=MayFinderCapsuleVisual.Right(app.Settings,palette.Ink);right.Language.Text="RU";
+        if(right.Bell.Content is System.Windows.Controls.Grid face)face.Children[1].Visibility=Visibility.Visible;
+        var rightCard=palette.Card(right.Body,18,true);rightCard.Margin=new(0,0,10,10);sheet.Children.Add(rightCard);
+        var host=new System.Windows.Controls.Border{Child=sheet,Background=UI.Brush("#3C4250")};
+        host.Measure(new Size(540,double.PositiveInfinity));host.Arrange(new Rect(host.DesiredSize));
+        Save(host,Path.Combine(directory,"capsules.png"));
+    }
+
+
     private static void Save(FrameworkElement element,string path)
     {
         element.UpdateLayout();
