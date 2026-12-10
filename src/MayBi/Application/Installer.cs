@@ -60,6 +60,8 @@ internal static class Installer
                 }
                 else
                 {
+                    state.Text=Localization.Text("Checking the Windows components MayBi needs…");
+                    await System.Threading.Tasks.Task.Run(()=>InstallPrerequisites.Ensure());
                     state.Text=Localization.Text("Installing MayBi…");
                     Install(target,startup,scene);
                 }
@@ -102,6 +104,8 @@ internal static class Installer
     {
         ValidateArchitecture(Environment.ProcessPath??throw new IOException("Installer executable is unavailable."));
         string previous=InstallDirectory;string target=InstallPaths.Validate(directory??previous);
+        // An elevated install (Program Files, or an update approved with UAC) also adds missing runtimes.
+        if(InstallPaths.IsAdministrator)InstallPrerequisites.Ensure();
         TrayCaptureBroker.StopForUpdate();
         foreach(string processName in new[]{"MayBi"})
         foreach(var process in Process.GetProcessesByName(processName))
