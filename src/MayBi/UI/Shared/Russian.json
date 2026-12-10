@@ -9957,5 +9957,8 @@
   "Wallpaper cache": "Кэш обоев",
   "Brightened and blurred copies of your images: {0}": "Копии картинок с яркостью и размытием: {0}",
   "Clear wallpaper cache": "Очистить кэш обоев",
-  "Removed {0} files. MayBi makes them again when needed.": "Удалено файлов: {0}. MayBi создаст их заново, когда понадобится."
+  "Removed {0} files. MayBi makes them again when needed.": "Удалено файлов: {0}. MayBi создаст их заново, когда понадобится.",
+  "Pause when the computer is busy": "Пауза, когда компьютер занят",
+  "CPU or GPU above {0}%": "Процессор или видеокарта выше {0}%",
+  "Animated wallpapers are paused while the computer is busy.": "Живые обои на паузе, пока компьютер занят."
 }

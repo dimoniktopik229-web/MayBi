@@ -34,6 +34,19 @@ internal static class WallpaperTests
             Assert(placement=="Fill"&&speed==1.5,"A video took a placement videos cannot use.");
             Assert(WallpaperRotationPolicy.Look(E("i","Image"),new WallpaperAssignment{Placement="Tile",Speed=1.5})==("Tile",1),"An image kept a video speed.");
         });
+        test("Busy computers freeze live wallpapers only after sustained load and resume with margin",()=>
+        {
+            var policy=new WallpaperBusyPolicy();var t=new DateTime(2026,1,1,0,0,0,DateTimeKind.Utc);
+            Assert(!policy.Update(99,85,t)&&!policy.Update(99,85,t.AddSeconds(3)),"A short spike paused the wallpaper.");
+            Assert(!policy.Update(40,85,t.AddSeconds(4))&&!policy.Update(99,85,t.AddSeconds(5))&&!policy.Update(99,85,t.AddSeconds(9)),"A dip did not restart the count.");
+            Assert(policy.Update(99,85,t.AddSeconds(11)),"Sustained load did not pause.");
+            Assert(policy.Update(80,85,t.AddSeconds(30))&&policy.Update(80,85,t.AddSeconds(60)),"Load just under the limit resumed playback.");
+            Assert(policy.Update(50,85,t.AddSeconds(61))&&policy.Update(null,85,t.AddSeconds(70))&&!policy.Update(50,85,t.AddSeconds(73)),"Playback did not resume after the load stayed low.");
+            policy.Update(99,85,t.AddSeconds(80));policy.Update(99,85,t.AddSeconds(90));
+            Assert(!policy.Update(99,0,t.AddSeconds(91)),"Turning the limit off kept the pause.");
+            var settings=new Settings{WallpaperPauseBusy=42};settings.NormalizeWallpapers();
+            Assert(settings.WallpaperPauseBusy==0,"An unknown limit was kept.");
+        });
         test("Clearing the wallpaper cache keeps copies written in the last minute",()=>
         {
             string folder=Path.Combine(Path.GetTempPath(),"maybi-cache-test-"+Guid.NewGuid().ToString("N"));
@@ -99,6 +112,12 @@ internal static class WallpaperTests
             settings.WallpaperPausePerMonitor=false;manager.Tick();Assert(desktop.Videos.All(v=>v.Paused),"Shared pause did not cover all MayBi videos.");
             desktop.CoveredDisplays.Clear();settings.WallpaperPauseBattery=true;desktop.OnBattery=true;manager.Tick();Assert(desktop.Videos.All(v=>v.Paused),"Battery pause did not apply.");
             desktop.OnBattery=false;manager.Tick();Assert(desktop.Videos.All(v=>!v.Paused),"Video did not resume after its pause reason cleared.");
+            var now=new DateTime(2026,1,1,0,0,0,DateTimeKind.Utc);manager.Clock=()=>now;
+            settings.WallpaperPauseBusy=85;desktop.CurrentLoad=99;manager.Tick();now=now.AddSeconds(7);manager.Tick();
+            Assert(desktop.Videos.All(v=>v.Paused),"A busy computer did not freeze the video.");
+            desktop.CurrentLoad=10;manager.Tick();now=now.AddSeconds(13);manager.Tick();
+            Assert(desktop.Videos.All(v=>!v.Paused),"The video did not resume once the computer was free.");
+            settings.WallpaperPauseBusy=0;desktop.CurrentLoad=null;
             manager.TogglePause();Assert(desktop.Videos.All(v=>v.Paused),"Manual pause was not forwarded to playback.");
             manager.Apply(video,new[]{desktop.Displays[0]},"Fit",0);Assert(desktop.Videos.Last().Paused&&manager.Paused,"Applying a video unexpectedly cleared an explicit manual pause.");
             manager.Stop();Assert(desktop.Videos.All(v=>v.Disposed)&&!settings.WallpaperEnabled,"Stop left decoders running.");
@@ -430,6 +449,7 @@ internal static class WallpaperTests
         internal bool FailSceneCreation;
         internal bool SceneInitiallyOpened=true;
         public bool OnBattery {get;set;}
+        public double? CurrentLoad;public double? Load()=>CurrentLoad;
         internal int? Visible;public IReadOnlyList<WallpaperMonitor> Monitors(){Calls.Add("monitors");return Visible is int n?Displays[..n]:Displays;}
         public void ApplyImage(string path,WallpaperMonitor monitor,string placement){Calls.Add("image:"+monitor.Id);Images.Add((path,monitor.Id,placement));}
         public IVideoWallpaper CreateVideo(string path,WallpaperMonitor monitor,string placement,double volume,Action<Exception> failed){Calls.Add("video:"+monitor.Id);var video=new FakeVideo{Placement=placement,Volume=volume};Videos.Add(video);return video;}

@@ -33,6 +33,7 @@ public sealed partial class SettingsWindow
         workshopPreviewOverride=preview;
     }
 
+    private static bool IsGif(byte[] bytes)=>bytes.Length>5&&bytes[0]=='G'&&bytes[1]=='I'&&bytes[2]=='F'&&bytes[3]=='8';
     private static Border WorkshopBadge(string text,HorizontalAlignment side)
     {
         var label=UI.Text(Localization.Text(text),10,Brushes.White);
@@ -157,11 +158,13 @@ public sealed partial class SettingsWindow
             app.DiagnosticMode?workshopBrowseOverride:SteamWorkshopPublicCatalog.BrowseAsync;
         var getPreview=app.DiagnosticMode?workshopPreviewOverride:SteamWorkshopPublicCatalog.PreviewAsync;
         var artworkCache=new Dictionary<Uri,byte[]>();
-        const int MaxArtworkBytes=4*1024*1024;
+        const int MaxArtworkBytes=32*1024*1024;
         int artworkBytes=0;
         WallpaperEntry? installedPreview=null;
         ImageSource? fallbackArtwork=null;
         bool previewSuspended=false;
+        Image? hoverImage=null;ImageSource? hoverStill=null;
+        var cardMotion=new WallpaperInlinePreview(frame=>{if(hoverImage!=null)hoverImage.Source=frame;},app.Store.Log);
         Action? resumeSelectedPreview=null;
         var approvedScenes=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var motionPreview=new WallpaperInlinePreview(source=>
@@ -187,7 +190,7 @@ public sealed partial class SettingsWindow
             await PlayInstalledScene(entry);
         };
         void StopSelectedPreview(){motionPreview.Stop();}
-        void OnPreviewDeactivated(object? sender,EventArgs e){previewSuspended=true;selectedPreviewRequest?.Cancel();StopSelectedPreview();}
+        void OnPreviewDeactivated(object? sender,EventArgs e){previewSuspended=true;selectedPreviewRequest?.Cancel();StopSelectedPreview();StopCardMotion();}
         void OnPreviewActivated(object? sender,EventArgs e){previewSuspended=false;if(body.IsVisible)resumeSelectedPreview?.Invoke();}
         Deactivated+=OnPreviewDeactivated;Activated+=OnPreviewActivated;
         body.IsVisibleChanged+=(_,_)=>{if(!body.IsVisible){selectedPreviewRequest?.Cancel();StopSelectedPreview();}else if(!previewSuspended)resumeSelectedPreview?.Invoke();};
@@ -216,6 +219,24 @@ public sealed partial class SettingsWindow
         ArrangeInspector();
         ArrangeResults();
         selection.Visibility=Visibility.Collapsed;
+        // Animated covers play while the pointer is on a card; one at a time, from the bytes already loaded.
+        void StopCardMotion()
+        {
+            cardMotion.Stop();
+            if(hoverImage!=null&&hoverStill!=null)hoverImage.Source=hoverStill;
+            hoverImage=null;hoverStill=null;
+        }
+        async void PlayCard(SteamWorkshopPublicItem item,Image image)
+        {
+            StopCardMotion();
+            if(Draft.ReduceMotion||previewSuspended||item.Preview==null||!artworkCache.TryGetValue(item.Preview,out var bytes)||!IsGif(bytes))return;
+            hoverImage=image;hoverStill=image.Source;
+            try{await cardMotion.ShowImageAsync(bytes,pageCancellation);}
+            catch(OperationCanceledException){}
+            catch(Exception ex){app.Store.Log(ex);StopCardMotion();}
+        }
+        body.IsVisibleChanged+=(_,_)=>{if(!body.IsVisible)StopCardMotion();};
+        body.Unloaded+=(_,_)=>StopCardMotion();
         async Task<bool> LoadPreviewAsync(SteamWorkshopPublicItem item, Image image, SemaphoreSlim slots,int maxSize,CancellationToken token)
         {
             if (item.Preview == null||getPreview==null) return false;
@@ -351,7 +372,7 @@ public sealed partial class SettingsWindow
                 request.Token.ThrowIfCancellationRequested();
                 selectedPreviewRequest?.Cancel();StopSelectedPreview();installedPreview=null;
                 scenePreviewAction.Visibility=scenePreviewNote.Visibility=Visibility.Collapsed;
-                cards.Children.Clear(); selectedItem = null; selectedButton=null; open.IsEnabled = false;import.IsEnabled=false;
+                StopCardMotion();cards.Children.Clear(); selectedItem = null; selectedButton=null; open.IsEnabled = false;import.IsEnabled=false;
                 selection.Visibility=Visibility.Collapsed;preview.Source=null;
                 failedRequest=null;
                 currentPage = page; pageLabel.Text = Localization.Text("Page") + " " + page;
@@ -380,6 +401,8 @@ public sealed partial class SettingsWindow
                         ToolTip = item.Title + Environment.NewLine + item.Tags };
                     UI.Named(button, item.Title);
                     button.Click += async (_, _) => await ShowSelected(item,button);
+                    button.MouseEnter+=(_,_)=>PlayCard(item,image);
+                    button.MouseLeave+=(_,_)=>StopCardMotion();
                     cards.Children.Add(button);
                     previews.Add(LoadPreviewAsync(item,image,slots,320,request.Token));
                 }

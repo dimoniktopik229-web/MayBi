@@ -56,6 +56,7 @@ public sealed partial class SettingsWindow
         UI.LocalizedName(library,"Wallpaper library");
         var gallery=BuildWallpaperGallery(library,cancellation.Token);
         gallery.ShowBadges(preferences.WallpaperShowTypeBadges);
+        gallery.Motion=!preferences.ReduceMotion;
         gallery.IsActive=entry=>s.WallpaperAssignments.Any(a=>a.EntryId==entry.Id);
         gallery.FavoriteChanged+=_=>app.ChangeSettings();
         string activeWallpapers=ActiveWallpapers();
@@ -1092,6 +1093,13 @@ public sealed partial class SettingsWindow
         performance.Children.Add(Check("Pause during fullscreen apps and games",preferences.WallpaperPauseFullscreen,v=>preferences.WallpaperPauseFullscreen=v));
         performance.Children.Add(Check("Pause when a window is maximized",preferences.WallpaperPauseMaximized,v=>preferences.WallpaperPauseMaximized=v));
         performance.Children.Add(Check("Pause on battery power",preferences.WallpaperPauseBattery,v=>preferences.WallpaperPauseBattery=v));
+        performance.Children.Add(UI.Caption("Pause when the computer is busy",12,UI.Muted));
+        var busyBox=new ComboBox{SelectedValuePath="Tag",Margin=new(0,4,0,8)};UI.LocalizedName(busyBox,"Pause when the computer is busy");
+        foreach(int percent in Settings.WallpaperBusyChoices)
+            busyBox.Items.Add(new ComboBoxItem{Tag=percent,Content=percent==0?Localization.Text("Never"):Localization.Format("CPU or GPU above {0}%",percent)});
+        busyBox.SelectedValue=preferences.WallpaperPauseBusy;
+        busyBox.SelectionChanged+=(_,_)=>{if(busyBox.SelectedValue is int percent){preferences.WallpaperPauseBusy=percent;Save();}};
+        performance.Children.Add(busyBox);
         performance.Children.Add(Check("Pause when Windows is locked",preferences.WallpaperPauseLocked,v=>preferences.WallpaperPauseLocked=v));
         performance.Children.Add(Check("Pause only the covered display",preferences.WallpaperPausePerMonitor,v=>preferences.WallpaperPausePerMonitor=v));
         performance.Children.Add(UI.Caption("MayBi resumes playback when the pause reason clears. A manual pause lasts until you resume.",11,UI.Muted));

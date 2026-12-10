@@ -200,6 +200,7 @@ public sealed partial class SettingsWindow
 
         private void RefreshVisibleEntries()
         {
+            StopHover();
             var order=entries.Select((entry,index)=>(entry,index)).Where(item=>Matches(item.entry));
             // Older entries have no date: library order stands in, later entries counting as newer.
             var visible=(wallpaperLibrarySort switch
@@ -252,7 +253,13 @@ public sealed partial class SettingsWindow
                 RelativeSource=new RelativeSource(RelativeSourceMode.FindAncestor,typeof(ListBox),1)
             });
             library.ItemsPanel=new ItemsPanelTemplate(panel);
-            library.ItemContainerStyle=CardStyle();
+            var cards=CardStyle();
+            cards.Setters.Add(new EventSetter(UIElement.MouseEnterEvent,new System.Windows.Input.MouseEventHandler((sender,_)=>AwaitHover((ListBoxItem)sender))));
+            cards.Setters.Add(new EventSetter(UIElement.MouseLeaveEvent,new System.Windows.Input.MouseEventHandler((_,_)=>StopHover())));
+            library.ItemContainerStyle=cards;
+            hoverDelay.Tick+=(_,_)=>PlayHover();
+            library.Unloaded+=(_,_)=>StopHover();
+            library.IsVisibleChanged+=(_,_)=>{if(!library.IsVisible)StopHover();};
             library.ItemTemplate=CardTemplate(showBadges);
             library.Tag=160d;
             library.IsVisibleChanged+=(_,_)=>ScheduleThumbnails();
@@ -437,6 +444,64 @@ public sealed partial class SettingsWindow
             public object Convert(object value,Type targetType,object parameter,CultureInfo culture)
                 =>value is WallpaperEntry entry&&gallery.IsActive(entry)?Visibility.Visible:Visibility.Collapsed;
             public object ConvertBack(object value,Type targetType,object parameter,CultureInfo culture)=>Binding.DoNothing;
+        }
+
+        // A card plays while the pointer rests on it: one muted preview at a time, back to the still on leave.
+        private readonly DispatcherTimer hoverDelay=new(){Interval=TimeSpan.FromMilliseconds(250)};
+        private WallpaperInlinePreview? hoverPlayer;
+        private ListBoxItem? hoverTile;
+        private Border? hoverPhoto;
+        private Brush? hoverBrush;
+        private object? hoverRest;
+        internal bool Motion { get; set; }=true;
+
+        private void AwaitHover(ListBoxItem tile)
+        {
+            StopHover();
+            if(!Motion)return;
+            hoverTile=tile;hoverDelay.Start();
+        }
+
+        private async void PlayHover()
+        {
+            hoverDelay.Stop();
+            if(hoverTile is not {IsMouseOver:true,Content:WallpaperEntry entry} tile||FindChild<ContentPresenter>(tile) is not {} presenter||
+                library.ItemTemplate.FindName("CardPhoto",presenter) is not Border photo)return;
+            try
+            {
+                hoverPlayer??=new WallpaperInlinePreview(PresentHover,_=>StopHover());
+                if(entry.Kind=="Video"&&File.Exists(entry.Path))
+                {
+                    hoverPhoto=photo;hoverRest=photo.ReadLocalValue(Border.BackgroundProperty);
+                    hoverPlayer.PlayVideo(entry.Path);
+                }
+                else if(WallpaperLibraryService.IsAnimatedCover(entry.PreviewPath)&&File.Exists(entry.PreviewPath)&&new FileInfo(entry.PreviewPath).Length<=ThumbnailFileLimit)
+                {
+                    hoverPhoto=photo;hoverRest=photo.ReadLocalValue(Border.BackgroundProperty);
+                    var bytes=await File.ReadAllBytesAsync(entry.PreviewPath,cancellation);
+                    if(ReferenceEquals(hoverPhoto,photo))await hoverPlayer.ShowImageAsync(bytes,cancellation);
+                }
+            }
+            catch(OperationCanceledException){}
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException or ArgumentException){StopHover();}
+        }
+
+        private void PresentHover(ImageSource frame)
+        {
+            if(hoverPhoto==null)return;
+            hoverBrush=frame is DrawingImage video?new DrawingBrush(video.Drawing){Stretch=Stretch.UniformToFill}:new ImageBrush(frame){Stretch=Stretch.UniformToFill};
+            hoverPhoto.Background=hoverBrush;
+        }
+
+        private void StopHover()
+        {
+            hoverDelay.Stop();hoverTile=null;hoverPlayer?.Stop();
+            if(hoverPhoto is {} photo&&hoverBrush!=null&&ReferenceEquals(photo.Background,hoverBrush))
+            {
+                if(hoverRest==null||hoverRest==DependencyProperty.UnsetValue)photo.ClearValue(Border.BackgroundProperty);
+                else photo.SetValue(Border.BackgroundProperty,hoverRest);
+            }
+            hoverPhoto=null;hoverBrush=null;hoverRest=null;
         }
 
         private void ScheduleThumbnails()
