@@ -246,6 +246,9 @@ public sealed partial class Store
         // Never migrate another application's data into MayBi automatically.
         DirectoryPath=Path.GetFullPath(path??Path.Combine(root,"MayBi"));
         Directory.CreateDirectory(DirectoryPath);
+        // A data folder that is a junction is used by its real path: creating a new file through
+        // the link can fail with "already exists" on some setups, which stops MayBi at startup.
+        DirectoryPath=new DirectoryInfo(DirectoryPath).ResolveLinkTarget(true)?.FullName??DirectoryPath;
     }
     // Explicit migration entry for isolated roots; Store(path) only opens that path.
     internal static Store Migrate(string legacyRoot,string newRoot)

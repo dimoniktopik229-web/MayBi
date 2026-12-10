@@ -333,6 +333,20 @@ internal static class WallpaperTests
                 WallpaperSceneHost.Resolve(custom.File("wrong.exe"),deployed.Directory)==installed&&
                 WallpaperSceneHost.Resolve(alternate,deployed.Directory)==alternate,"The deployed companion or an explicitly configured host had the wrong priority.");
         });
+        test("A linked data folder is saved through its real location",()=>
+        {
+            using var files=new Fixture();
+            string real=Path.Combine(files.Directory,"real"),link=Path.Combine(files.Directory,"link");
+            System.IO.Directory.CreateDirectory(real);
+            using(var make=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe",$"/c mklink /J \"{link}\" \"{real}\""){CreateNoWindow=true,UseShellExecute=false,RedirectStandardOutput=true})!)make.WaitForExit();
+            try
+            {
+                var store=new Store(link);
+                store.Save("probe",new Settings());
+                Assert(store.DirectoryPath==real&&System.IO.File.Exists(Path.Combine(real,"probe.json")),"The store kept writing through the link.");
+            }
+            finally{System.IO.Directory.Delete(link);}
+        });
         test("MayBi scene companion rejects an installation nested in its package",()=>
         {
             using var package=new Fixture();
