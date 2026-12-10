@@ -44,6 +44,9 @@ internal static class TrayCaptureBroker
     {
         if(IsObserver)return;
         if((await Exchange(0,default,0,0,0,Environment.TickCount64+100)).Success)return;
+        // An observer left by MayBi from another folder holds the shared slot but answers
+        // only its own copy, which leaves this one without a tray. Ask it to leave.
+        if(await ForeignObserver().ConfigureAwait(false))StopForUpdate();
         lock(launchGate)
         {
             long now=Environment.TickCount64;
@@ -58,6 +61,20 @@ internal static class TrayCaptureBroker
         while(Environment.TickCount64<deadline)
         {if((await Exchange(0,default,0,0,0,Math.Min(deadline,Environment.TickCount64+100))).Success)return;await Task.Delay(35);}
     }
+    private static async Task<bool> ForeignObserver()
+    {
+        try
+        {
+            using var pipe=new NamedPipeClientStream(".",PipeName,PipeDirection.InOut,PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly);
+            using var cancellation=new CancellationTokenSource(150);
+            await pipe.ConnectAsync(cancellation.Token).ConfigureAwait(false);
+            if(!GetNamedPipeServerProcessId(pipe.SafePipeHandle.DangerousGetHandle(),out uint server))return false;
+            using var process=Process.GetProcessById((int)server);
+            return process.MainModule?.FileName is {} path&&OtherCopy(path,Environment.ProcessPath);
+        }
+        catch(Exception error)when(error is IOException or OperationCanceledException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception or ArgumentException){return false;}
+    }
+    internal static bool OtherCopy(string observer,string? own)=>own!=null&&!string.Equals(observer,own,StringComparison.OrdinalIgnoreCase);
     internal static bool TryGet(MayFinderTrayBackend.IconIdentity identity,out TrayContextTarget target)
     {var reply=Exchange(1,identity,0,0,0,Environment.TickCount64+200).GetAwaiter().GetResult();target=reply.Target;return reply.Success;}
     internal static async Task<bool> Context(MayFinderTrayBackend.IconIdentity identity,long generation,int x,int y,long deadline)
