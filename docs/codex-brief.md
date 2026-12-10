@@ -1,9 +1,10 @@
 # Codex brief: MayBi settings redesign (read before changing anything)
 
 ## Who does what (owner's rule)
-Design and visual work is done by Claude, not Codex: layouts, styles, UI code, icons, previews, widget looks, animations.
-Codex does the non-visual plumbing only: file formats, import/export logic, settings registration, tests, build scripts.
-If a task needs a visual change, leave it for Claude and say so in the report. The "Look" notes below are context, not an assignment.
+Claude owns the look: new components, key layouts (palette page, Start menu), widget and card designs.
+Codex does plumbing (formats, logic, settings registration, tests, build scripts) and may take SMALL repetitive visual tasks when the task says so:
+apply the shared palette to a listed set of windows, icon and spacing sweeps, restyling that follows an already built component.
+Change nothing visual outside the listed scope. Claude reviews every visual diff with screenshots before and after.
 
 WPF / .NET 10, code-built UI (almost no XAML). Project: src/MayBi.
 
