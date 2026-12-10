@@ -28,6 +28,7 @@ jobs:
         shell: pwsh
         run: ./build.ps1 -OutputDirectory "$env:RUNNER_TEMP/maybi"
       - name: Upload Windows build
+        continue-on-error: true
         if: success()
         uses: actions/upload-artifact@v7.0.2
         with:
