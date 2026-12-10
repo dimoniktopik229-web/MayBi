@@ -100,6 +100,8 @@ internal static class UpdateHandoff
     {
         if(!Enabled)throw new IOException(OfficialUpdates.DisabledMessage);
         var start=new ProcessStartInfo(path){UseShellExecute=false,CreateNoWindow=true};
+        // Program Files is not writable without administrator approval; Windows shows one UAC prompt for the update.
+        if(InstallPaths.NeedsElevation(Installer.InstallDirectory)){start.UseShellExecute=true;start.Verb="runas";start.CreateNoWindow=false;}
         if(recovery)start.ArgumentList.Add("--install");
         start.ArgumentList.Add("--silent");
         start.ArgumentList.Add("--install-dir");start.ArgumentList.Add(Installer.InstallDirectory);

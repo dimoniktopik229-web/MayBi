@@ -8,7 +8,30 @@ namespace MayBi;
 internal static class InstallPaths
 {
     internal const string RegistryKey=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\MayBi";
-    internal static string Default=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","MayBi");
+    internal static string Default=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"MayBi");
+    internal static bool IsAdministrator
+    {
+        get
+        {
+            using var identity=System.Security.Principal.WindowsIdentity.GetCurrent();
+            return new System.Security.Principal.WindowsPrincipal(identity).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+        }
+    }
+    // True when the current (non-elevated) process cannot write to the folder, for example under Program Files.
+    internal static bool NeedsElevation(string target)
+    {
+        if(IsAdministrator)return false;
+        try
+        {
+            string? folder=Path.GetFullPath(target);
+            while(folder!=null && !Directory.Exists(folder))folder=Path.GetDirectoryName(folder);
+            if(folder==null)return true;
+            using(File.Create(Path.Combine(folder,Guid.NewGuid().ToString("N")+".tmp"),1,FileOptions.DeleteOnClose)){}
+            return false;
+        }
+        catch(UnauthorizedAccessException){return true;}
+        catch(IOException){return false;}
+    }
     internal static string Current=>Registered??Default;
     internal static string? Registered
     {
