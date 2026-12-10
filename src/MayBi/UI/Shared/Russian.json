@@ -9977,5 +9977,7 @@
   "MayBi {0} is available. See what's new in Updates.": "Доступна MayBi {0}. Описание изменений в разделе обновлений.",
   "Pause when the computer is busy": "Пауза, когда компьютер занят",
   "CPU or GPU above {0}%": "Процессор или видеокарта выше {0}%",
-  "Animated wallpapers are paused while the computer is busy.": "Живые обои на паузе, пока компьютер занят."
+  "Animated wallpapers are paused while the computer is busy.": "Живые обои на паузе, пока компьютер занят.",
+  "Installs new releases for you": "Сам устанавливает новые версии",
+  "Example only · updates come from the MayBi release page": "Только пример · обновления приходят со страницы релизов MayBi"
 }
