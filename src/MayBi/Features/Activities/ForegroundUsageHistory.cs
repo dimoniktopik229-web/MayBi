@@ -64,7 +64,7 @@ internal sealed class ForegroundUsageHistory
         try
         {
             Prune(now);if(File.Exists(file)&&(File.GetAttributes(file)&FileAttributes.ReparsePoint)!=0)throw new IOException();
-            using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){JsonSerializer.Serialize(output,buckets);output.Flush(true);}File.Move(temp,file,true);dirty=false;lastSave=now;Error="";
+            using(var output=FreshTempFile.Open(temp)){JsonSerializer.Serialize(output,buckets);output.Flush(true);}File.Move(temp,file,true);dirty=false;lastSave=now;Error="";
         }
         catch{Error="Could not save app usage history.";try{File.Delete(temp);}catch{}}
     }
