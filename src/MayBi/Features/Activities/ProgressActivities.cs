@@ -71,7 +71,7 @@ internal static class ProgressText
         if(operations.Count==1)return operations[0].Fraction.HasValue
             ?Localization.Format("{0} · {1}",Short(operations[0].Name),Percent(operations[0].Fraction)):Short(operations[0].Name);
         int count=operations.Count;
-        int form=Localization.Language!="ru"?2:count%100 is >=11 and <=14?2:count%10 switch{1=>0,2 or 3 or 4=>1,_=>2};
+        int form=Localization.Language!="ru"?2:count%100 is >=11 and <=14?2:(count%10) switch{1=>0,2 or 3 or 4=>1,_=>2};
         string[] captions=operations.All(o=>o.Source!=ProgressSource.Copy)?["{0} download","{0} downloads (few)","{0} downloads"]
             :operations.All(o=>o.Source==ProgressSource.Copy&&o.Verb=="Copying")?["{0} copy","{0} copies (few)","{0} copies"]
             :["{0} transfer","{0} transfers (few)","{0} transfers"];

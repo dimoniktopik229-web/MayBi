@@ -141,6 +141,13 @@ internal static class ProgressActivityTests
             Assert(detail.Contains(" of ")&&detail.Contains("GB")&&detail.Contains("min"),detail);
             var browser=new ProgressOperation("b",ProgressSource.Browser,"setup.exe",null,212_000_000,null,0,null);
             Assert(ProgressText.Closed(new[]{game,browser})=="2 downloads");
+            Localization.Configure(new Settings{UiLanguage="ru"});
+            try
+            {
+                string Count(int n)=>ProgressText.Closed(Enumerable.Range(0,n).Select(i=>game with{Id="g"+i}).ToArray()).Split(' ')[1];
+                Assert(Count(2)=="загрузки"&&Count(5)=="загрузок"&&Count(21)=="загрузка"&&Count(11)=="загрузок","Russian plural forms");
+            }
+            finally{Localization.Configure(new Settings{UiLanguage="en"});}
             Assert(ProgressText.Combined(new[]{game,browser}).Fraction==null);
             Assert(ProgressText.Combined(new[]{game,game with{Id="t",Done=0,Total=32_000_000_000}}).Fraction is double both&&Math.Abs(both-.43)<.001);
             Assert(ProgressText.Closed(Array.Empty<ProgressOperation>())=="");

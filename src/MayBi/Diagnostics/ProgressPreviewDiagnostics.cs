@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -26,6 +26,13 @@ internal static class ProgressPreviewDiagnostics
         overlay.PreviewActivity();await Task.Delay(1200);
         check("Hover shows only the transfers while they run",overlay.PeekPage=="progress"&&overlay.HoverDeckIds.Length==1);
         Save(overlay,Path.Combine(directory,"island-hover.png"));
+        overlay.Collapse();await Task.Delay(600);
+        // Crowded case: several copies, a paused and an installing game, long names.
+        var copy=new ProgressOperation("copy:1:a",ProgressSource.Copy,"Отпуск 2026 — все фотографии и видео с телефона.zip",.41,3_500_000_000,8_600_000_000,212_000_000,24,"Copying");
+        app.Progress.Publish(ProgressSource.Copy,new[]{copy,copy with{Id="copy:1:b",Name="Проект",Fraction=.08,Verb="Moving"}},false);
+        app.Progress.Publish(ProgressSource.Steam,new[]{game with{Paused=true,BytesPerSecond=0},game with{Id="steam:2",Name="The Witcher 3: Wild Hunt — Complete Edition",Verb="Installing",BytesPerSecond=0,Fraction=.77}},false);
+        await Task.Delay(300);Save(overlay,Path.Combine(directory,"island-closed-many.png"));
+        overlay.PreviewActivity();await Task.Delay(1200);Save(overlay,Path.Combine(directory,"island-hover-many.png"));
         overlay.Collapse();
         var now=DateTimeOffset.UtcNow;var allow=new Settings{ExternalNotifications=true,NotificationDelivery="Off"};
         app.Notifications.Post(allow,new("external","Анна","Скинь, пожалуйста, фото с выходных",null,"Telegram"),false,_=>{},now.AddMinutes(-12));

@@ -90,7 +90,9 @@ public sealed partial class OverlayWindow
     {
         if(progressCards.Count==0)return;
         var operations=app.Progress?.Operations??Array.Empty<ProgressOperation>();
-        for(int i=0;i<progressCards.Count;i++)progressCards[i].Show(i<operations.Count?operations[i]:null,app.Settings.Accent);
+        // What is moving comes first; paused rows wait below.
+        var rows=operations.OrderBy(o=>o.Paused).ToArray();
+        for(int i=0;i<progressCards.Count;i++)progressCards[i].Show(i<rows.Length?rows[i]:null,app.Settings.Accent);
         if(progressMore!=null){progressMore.Text=operations.Count>5?Localization.Format("+{0} more",operations.Count-5):"";progressMore.Visibility=operations.Count>5?Visibility.Visible:Visibility.Collapsed;}
     }
     private void OpenProgressOperation(ProgressOperation operation)
@@ -139,7 +141,8 @@ public sealed partial class OverlayWindow
             if(icon!=operation.Icon){icon=operation.Icon;iconHost.Child=Icons.Create(icon,15);}
             name.Text=operation.Name;
             source.Text=ProgressText.SourceName(operation.Source,operation.Verb);
-            if(operation.Source==ProgressSource.Steam)source.Text+=" · "+Localization.Text(operation.Paused?"Paused":operation.Verb=="Installing"?"Installing":"Downloading");
+            // The gamepad icon already says Steam; the label stays short so game names fit.
+            if(operation.Source==ProgressSource.Steam&&!operation.Paused&&operation.Verb=="Installing")source.Text=Localization.Text("Installing");
             percent.Text=operation.Fraction is double f?$"{Math.Floor(f*100):0}%":"";
             detail.Text=ProgressText.Detail(operation);
             fill.Background=UI.Brush(accent);fill.Opacity=operation.Fraction.HasValue&&!operation.Paused?1:.5;
@@ -154,7 +157,7 @@ public sealed partial class OverlayWindow
         private const double Segment=.25;
         private readonly Border fill;
         private readonly ScaleTransform scale=new(0,1);
-        private readonly TranslateTransform shift=new();
+        private TranslateTransform shift=new();
         private double? fraction;
         private double width,target=-1;
         private bool travelling;
@@ -167,8 +170,10 @@ public sealed partial class OverlayWindow
         internal void Resize(double trackWidth)=>Set(fraction,trackWidth);
         private void Rest()
         {
-            scale.BeginAnimation(ScaleTransform.ScaleXProperty,null);shift.BeginAnimation(TranslateTransform.XProperty,null);
-            shift.X=0;travelling=false;target=-1;
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty,null);
+            // A fresh transform: removing the endless animation alone can leave the segment drawn where it was.
+            if(travelling&&fill.RenderTransform is TransformGroup group){shift.BeginAnimation(TranslateTransform.XProperty,null);group.Children[1]=shift=new();}
+            travelling=false;target=-1;
         }
         private void Apply()
         {
