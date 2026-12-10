@@ -27,7 +27,7 @@ internal static class MayFinderAdapters
 
     internal static string[] AggregateIds(IReadOnlyCollection<MayFinderAdapter> selected)=>selected.Where(a=>!selected.Any(n=>n.Hardware)||a.Hardware).Select(a=>a.Id).ToArray();
     internal static bool ValidGateway(IPAddress address)=>!IPAddress.IsLoopback(address)&&!address.Equals(IPAddress.Any)&&!address.Equals(IPAddress.IPv6Any);
-    internal static MayFinderAdapterSnapshot Capture()
+    internal static MayFinderAdapterSnapshot Capture(bool hardwareOnly=false)
     {
         var routes=RoutedInterfaces();var candidates=new List<MayFinderAdapter>();
         foreach(var adapter in NetworkInterface.GetAllNetworkInterfaces())
@@ -45,7 +45,7 @@ internal static class MayFinderAdapters
             }
             catch(NetworkInformationException){}catch(OverflowException){}
         }
-        var selected=Select(candidates);
+        var selected=Select(hardwareOnly?candidates.Where(a=>a.Hardware):candidates);
         // A VPN's payload is already present in the physical uplink's encrypted
         // traffic. Keep it selectable, but never add the two layers to one total.
         return new(selected.Select(a=>new MonitorNetwork(a.Id,a.Name,a.Received,a.Sent)).ToArray(),AggregateIds(selected));

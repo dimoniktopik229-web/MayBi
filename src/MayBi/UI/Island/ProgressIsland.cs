@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace MayBi;
 
@@ -16,7 +17,8 @@ public sealed partial class OverlayWindow
 {
     internal const string ProgressPeekId="progress";
     private readonly Border progressTrack=new(){Height=2,CornerRadius=new(1),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false,Visibility=Visibility.Collapsed,ClipToBounds=true};
-    private readonly Border progressFill=new(){Height=2,CornerRadius=new(1),HorizontalAlignment=HorizontalAlignment.Left,RenderTransformOrigin=new(0,.5),RenderTransform=new ScaleTransform(0,1)};
+    private readonly Border progressFill=new(){Height=2,CornerRadius=new(1),HorizontalAlignment=HorizontalAlignment.Left};
+    private MovingBar? progressBar;
     private FrameworkElement progressIcon=null!;
     private string progressIconName="";
     private bool progressDeckShown;
@@ -26,19 +28,24 @@ public sealed partial class OverlayWindow
     internal string ClosedProgressText=>ProgressText.Closed(app.Progress?.Operations??Array.Empty<ProgressOperation>());
     internal bool ProgressStripVisible=>progressTrack.Visibility==Visibility.Visible;
     private bool ProgressPeekWanted=>app.Progress?.Any==true;
+    // While something is really transferring, hovering shows the transfers alone. A paused list,
+    // a file drag or an automatic preview (timer ending and so on) keeps the normal deck.
+    private bool ProgressPeekOnly=>app.Progress?.Operations.Any(o=>!o.Paused)==true&&!fileDragActive&&!shelfDropBrowsing&&previewKind.Length==0;
+    private bool progressDeckOnly;
 
     private void InitializeProgressIsland(Grid header)
     {
         progressIcon=Icons.Create("downloads",15);progressIcon.Margin=new(0,0,8,0);progressIcon.VerticalAlignment=VerticalAlignment.Center;progressIcon.Visibility=Visibility.Collapsed;progressIcon.IsHitTestVisible=false;
         header.Children.Add(progressIcon);
-        progressTrack.Child=progressFill;visuals.Children.Add(progressTrack);
+        progressTrack.Child=progressFill;visuals.Children.Add(progressTrack);progressBar=new(progressFill);
     }
     // Called on the UI thread whenever the list of transfers or their values change.
     internal void RefreshProgress()
     {
         if(!IsLoaded)return;
         bool wanted=ProgressPeekWanted;
-        if(wanted!=progressDeckShown){progressDeckShown=wanted;if(peekId==ProgressPeekId&&!wanted)peekId="media";InvalidateHoverDeck();}
+        bool only=ProgressPeekOnly;
+        if(wanted!=progressDeckShown||only!=progressDeckOnly){progressDeckShown=wanted;progressDeckOnly=only;if(peekId==ProgressPeekId&&!wanted)peekId="media";InvalidateHoverDeck();}
         if(peeking&&peekId==ProgressPeekId)UpdateProgressPeek();
         UpdateProgressStrip();
         app.PublishUpdate(RuntimeChange.Clock);
@@ -60,28 +67,31 @@ public sealed partial class OverlayWindow
         if(!closed)return;
         var accent=UI.Brush(app.Settings.Accent);
         progressTrack.Background=UI.Brush("#26FFFFFF");progressFill.Background=accent;
-        progressTrack.Width=Math.Max(40,ClosedSurfaceWidth-(surface.Notch?64:40));progressFill.Width=progressTrack.Width;
-        progressTrack.Margin=new(0,Math.Max(0,app.Settings.Height-5),0,0);
+        // The Spark pet sits at the right edge and covers the full height, so the line stops before it.
+        double inset=surface.Notch?32:20,reserve=assistantCharacterHost.Visibility==Visibility.Visible&&assistantCharacterButton!=null?assistantCharacterButton.Width+assistantCharacterButton.Margin.Right+6:inset;
+        reserve=Math.Max(inset,reserve);
+        progressTrack.Width=Math.Max(24,ClosedContentWidth-inset-reserve);progressFill.Width=progressTrack.Width;
+        progressTrack.Margin=new(0,Math.Max(0,app.Settings.Height-5),reserve-inset,0);
         var (fraction,_)=ProgressText.Combined(operations);
-        // Unknown totals (browser downloads) show a short, quiet segment rather than an animation.
-        if(progressFill.RenderTransform is ScaleTransform scale)scale.ScaleX=fraction??.28;
         progressFill.Opacity=fraction.HasValue?1:.55;
+        progressBar?.Set(fraction,progressTrack.Width);
         if(noticeEdge!=null)noticeEdge.Visibility=Visibility.Collapsed;
     }
 
     private FrameworkElement BuildProgressPeek()
     {
         var page=new StackPanel();
-        for(int i=0;i<2;i++){var card=new ProgressCard(this);card.Root.Margin=new(0,i==0?0:6,0,0);progressCards.Add(card);page.Children.Add(card.Root);}
+        for(int i=0;i<5;i++){var card=new ProgressCard(this);card.Root.Margin=new(0,i==0?0:6,0,0);progressCards.Add(card);page.Children.Add(card.Root);}
         progressMore=UI.Text("",10,UI.Muted);progressMore.Margin=new(2,5,0,0);page.Children.Add(progressMore);
-        return page;
+        var list=UI.Scroll(page);list.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;list.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;
+        return list;
     }
     private void UpdateProgressPeek()
     {
         if(progressCards.Count==0)return;
         var operations=app.Progress?.Operations??Array.Empty<ProgressOperation>();
         for(int i=0;i<progressCards.Count;i++)progressCards[i].Show(i<operations.Count?operations[i]:null,app.Settings.Accent);
-        if(progressMore!=null){progressMore.Text=operations.Count>2?Localization.Format("+{0} more",operations.Count-2):"";progressMore.Visibility=operations.Count>2?Visibility.Visible:Visibility.Collapsed;}
+        if(progressMore!=null){progressMore.Text=operations.Count>5?Localization.Format("+{0} more",operations.Count-5):"";progressMore.Visibility=operations.Count>5?Visibility.Visible:Visibility.Collapsed;}
     }
     private void OpenProgressOperation(ProgressOperation operation)
     {
@@ -103,11 +113,13 @@ public sealed partial class OverlayWindow
         private readonly Border iconHost=new(){Width=30,Height=30,CornerRadius=new(9),Background=UI.Brush("#1AFFFFFF"),VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,10,0)};
         private readonly TextBlock name=UI.Text("",12.5),percent=UI.Text("",11,UI.Muted),detail=UI.Text("",10.5,UI.Muted),source=UI.Text("",10,UI.Muted);
         private readonly Border track=new(){Height=3,CornerRadius=new(1.5),Margin=new(0,4,0,4),Background=UI.Brush("#24FFFFFF"),ClipToBounds=true};
-        private readonly Border fill=new(){Height=3,CornerRadius=new(1.5),HorizontalAlignment=HorizontalAlignment.Stretch,RenderTransformOrigin=new(0,.5),RenderTransform=new ScaleTransform(0,1)};
+        private readonly Border fill=new(){Height=3,CornerRadius=new(1.5),HorizontalAlignment=HorizontalAlignment.Stretch};
+        private readonly MovingBar bar;
         private string icon="";
         private ProgressOperation? current;
         internal ProgressCard(OverlayWindow owner)
         {
+            bar=new(fill);track.SizeChanged+=(_,_)=>bar.Resize(track.ActualWidth);
             name.FontWeight=FontWeights.SemiBold;name.TextWrapping=detail.TextWrapping=source.TextWrapping=TextWrapping.NoWrap;
             name.TextTrimming=detail.TextTrimming=source.TextTrimming=TextTrimming.CharacterEllipsis;
             System.Windows.Documents.Typography.SetNumeralAlignment(percent,FontNumeralAlignment.Tabular);System.Windows.Documents.Typography.SetNumeralAlignment(detail,FontNumeralAlignment.Tabular);
@@ -127,11 +139,53 @@ public sealed partial class OverlayWindow
             if(icon!=operation.Icon){icon=operation.Icon;iconHost.Child=Icons.Create(icon,15);}
             name.Text=operation.Name;
             source.Text=ProgressText.SourceName(operation.Source,operation.Verb);
+            if(operation.Source==ProgressSource.Steam)source.Text+=" · "+Localization.Text(operation.Paused?"Paused":operation.Verb=="Installing"?"Installing":"Downloading");
             percent.Text=operation.Fraction is double f?$"{Math.Floor(f*100):0}%":"";
             detail.Text=ProgressText.Detail(operation);
             fill.Background=UI.Brush(accent);fill.Opacity=operation.Fraction.HasValue&&!operation.Paused?1:.5;
-            if(fill.RenderTransform is ScaleTransform scale)scale.ScaleX=operation.Fraction??.28;
+            bar.Set(operation.Fraction,track.ActualWidth);
             System.Windows.Automation.AutomationProperties.SetName(Root,operation.Name+" · "+detail.Text);
+        }
+    }
+    // A bar fill that glides to each new value. An unknown total shows a calm travelling segment,
+    // only with motion on; nothing keeps animating while the bar is not on screen.
+    private sealed class MovingBar
+    {
+        private const double Segment=.25;
+        private readonly Border fill;
+        private readonly ScaleTransform scale=new(0,1);
+        private readonly TranslateTransform shift=new();
+        private double? fraction;
+        private double width,target=-1;
+        private bool travelling;
+        internal MovingBar(Border fill)
+        {
+            this.fill=fill;fill.RenderTransform=new TransformGroup{Children={scale,shift}};
+            fill.IsVisibleChanged+=(_,_)=>Apply();
+        }
+        internal void Set(double? value,double trackWidth){if(value!=fraction||Math.Abs(trackWidth-width)>.5){if(Math.Abs(trackWidth-width)>.5)Rest();fraction=value;width=trackWidth;}Apply();}
+        internal void Resize(double trackWidth)=>Set(fraction,trackWidth);
+        private void Rest()
+        {
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty,null);shift.BeginAnimation(TranslateTransform.XProperty,null);
+            shift.X=0;travelling=false;target=-1;
+        }
+        private void Apply()
+        {
+            bool live=fill.IsVisible&&Motion.Enabled;
+            if(fraction is double value)
+            {
+                if(travelling)Rest();
+                if(!live){Rest();scale.ScaleX=value;return;}
+                if(value==target)return;
+                double from=scale.ScaleX;scale.ScaleX=target=value;
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty,new DoubleAnimation(from,value,TimeSpan.FromMilliseconds(450)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop});
+                return;
+            }
+            if(!live||width<=0){Rest();scale.ScaleX=0;return;}
+            if(travelling)return;
+            Rest();scale.ScaleX=Segment;travelling=true;
+            shift.BeginAnimation(TranslateTransform.XProperty,new DoubleAnimation(0,width*(1-Segment),TimeSpan.FromSeconds(1.6)){AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}});
         }
     }
 }

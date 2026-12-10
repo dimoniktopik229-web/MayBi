@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Windows.Automation;
 
 namespace MayBi;
@@ -11,28 +10,51 @@ namespace MayBi;
 // ("OperationStatusWindow"). Each running operation is a tile with stable automation ids
 // (eltTile1…, eltSummary, eltRateChart_New, eltItemName, eltTimeRemaining, eltItemsRemaining),
 // so the island reads that dialog through UI Automation instead of injecting into Explorer.
-// The window title alone ("63% complete") still gives a percentage when automation is unavailable.
 internal sealed class ExplorerFileOperations
 {
     internal const string DialogClass="OperationStatusWindow";
     private readonly Dictionary<string,SpeedMeter> meters=new(StringComparer.Ordinal);
+    private readonly Dictionary<IntPtr,ProgressOperation[]> dialogs=new();
+    private readonly Dictionary<string,(double? Fraction,DateTimeOffset Changed)> samples=new(StringComparer.Ordinal);
     internal bool Active {get;private set;}
 
-    internal sealed record Tile(string Id,string Caption,string Start,string Summary,string Rate,string Item,string First,string Second,string TimeRemaining,string ItemsRemaining);
+    internal sealed record Tile(string Id,string Caption,string Start,string Summary,string Rate,string Item,string First,string Second,string TimeRemaining,string ItemsRemaining)
+    {
+        internal double? Fraction=>ProgressText.ParsePercent(Summary)??ProgressText.ParsePercent(Caption);
+    }
 
     internal ProgressOperation[] Poll(DateTimeOffset now)
     {
         var windows=Dialogs();
-        if(windows.Count==0){meters.Clear();Active=false;return Array.Empty<ProgressOperation>();}
-        var result=new List<ProgressOperation>();
-        foreach(var (handle,title) in windows)
+        foreach(var gone in dialogs.Keys.Where(handle=>!windows.Contains(handle)).ToArray())
         {
-            var tiles=ReadTiles(handle);
-            if(tiles.Count==0){if(ProgressText.ParsePercent(title) is double whole)result.Add(new("copy:"+handle,ProgressSource.Copy,Localization.Text("Files"),whole,0,null,0,null,"Copying"));continue;}
-            foreach(var tile in tiles)result.Add(FromTile("copy:"+handle+":"+tile.Id,tile,now));
+            dialogs.Remove(gone);
+            foreach(var id in samples.Keys.Where(id=>id.StartsWith("copy:"+gone+":",StringComparison.Ordinal)).ToArray())samples.Remove(id);
         }
+        var result=new List<ProgressOperation>();
+        foreach(var handle in windows)result.AddRange(UpdateDialog(handle,ReadTiles(handle),now));
         foreach(var id in meters.Keys.Where(id=>result.All(r=>r.Id!=id)).ToArray())meters.Remove(id);
         Active=result.Count>0;return result.ToArray();
+    }
+
+    internal ProgressOperation[] UpdateDialog(IntPtr handle,IReadOnlyList<Tile> tiles,DateTimeOffset now)
+    {
+        if(tiles.Count==0||tiles.Any(t=>t.Fraction==null&&
+            string.IsNullOrWhiteSpace(t.Item+t.First+t.Second+t.Rate+t.ItemsRemaining)))
+            return dialogs.GetValueOrDefault(handle)??Array.Empty<ProgressOperation>();
+        string prefix="copy:"+handle+":";
+        var ids=tiles.Select(t=>prefix+t.Id).ToHashSet(StringComparer.Ordinal);
+        foreach(var id in samples.Keys.Where(id=>id.StartsWith(prefix,StringComparison.Ordinal)&&!ids.Contains(id)).ToArray())samples.Remove(id);
+        var result=new List<ProgressOperation>();
+        foreach(var tile in tiles)
+        {
+            string id=prefix+tile.Id;
+            double? fraction=tile.Fraction;
+            if(!samples.TryGetValue(id,out var sample)||sample.Fraction!=fraction)samples[id]=sample=(fraction,now);
+            if(fraction is >=ProgressActivities.FinishFraction&&now-sample.Changed>=TimeSpan.FromSeconds(8))continue;
+            result.Add(FromTile(id,tile,now));
+        }
+        return dialogs[handle]=result.ToArray();
     }
 
     internal static string Verb(string start)
@@ -44,7 +66,7 @@ internal sealed class ExplorerFileOperations
     }
     internal ProgressOperation FromTile(string id,Tile tile,DateTimeOffset now)
     {
-        double? fraction=ProgressText.ParsePercent(tile.Summary)??ProgressText.ParsePercent(tile.Caption);
+        double? fraction=tile.Fraction;
         // "1 (8,67 ГБ)": the bytes still to transfer give the total together with the percentage.
         long? remaining=ProgressText.ParseBytes(tile.ItemsRemaining) is double bytes?(long)bytes:null;
         long? total=null;long done=0;
@@ -57,13 +79,13 @@ internal sealed class ExplorerFileOperations
         return new(id,ProgressSource.Copy,name,fraction,done,total,rate,rate>1&&remaining is long r?r/rate:null,Verb(tile.Start),eta);
     }
 
-    private static List<(IntPtr Handle,string Title)> Dialogs()
+    private static List<IntPtr> Dialogs()
     {
-        var found=new List<(IntPtr,string)>();IntPtr child=IntPtr.Zero;
-        for(int i=0;i<8;i++)
+        var found=new List<IntPtr>();IntPtr child=IntPtr.Zero;
+        while(found.Count<8)
         {
             child=FindWindowEx(IntPtr.Zero,child,DialogClass,null);if(child==IntPtr.Zero)break;
-            var text=new StringBuilder(256);GetWindowText(child,text,text.Capacity);found.Add((child,text.ToString()));
+            if(Native.IsWindowVisible(child))found.Add(child);
         }
         return found;
     }
@@ -87,9 +109,8 @@ internal sealed class ExplorerFileOperations
                     Part("eltItemName"),Part("eltFirstLocation"),Part("eltSecondLocation"),Part("eltTimeRemaining"),Part("eltItemsRemaining")));
             }
         }
-        catch(Exception ex)when(ex is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException or TimeoutException){}
+        catch(Exception ex)when(ex is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException or TimeoutException){tiles.Clear();}
         return tiles;
     }
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent,IntPtr after,string className,string? title);
-    [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetWindowText(IntPtr window,StringBuilder text,int count);
 }

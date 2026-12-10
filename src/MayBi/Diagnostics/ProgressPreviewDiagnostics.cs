@@ -20,10 +20,11 @@ internal static class ProgressPreviewDiagnostics
         var game=new ProgressOperation("steam:1",ProgressSource.Steam,"Cyberpunk 2077",.63,44_238_000_000,69_800_000_000,18_900_000,1350,"Downloading");
         var browser=new ProgressOperation("browser:a",ProgressSource.Browser,"setup.exe",null,212_000_000,null,6_300_000,null,"Downloading",NotifyWhenDone:false);
         app.Progress!.Publish(ProgressSource.Steam,new[]{game},false);await Task.Delay(700);
-        check("Closed island shows the transfer progress",overlay.ProgressStripVisible&&overlay.ClosedProgressText.StartsWith("63%"));
+        check("Closed island shows the transfer progress",overlay.ProgressStripVisible&&overlay.ClosedProgressText=="Cyberpunk 2077 · 63%");
         Save(overlay,Path.Combine(directory,"island-closed.png"));
         app.Progress.Publish(ProgressSource.Browser,new[]{browser},false);await Task.Delay(300);
-        overlay.PreviewActivity();overlay.SelectPeek("progress");await Task.Delay(1200);
+        overlay.PreviewActivity();await Task.Delay(1200);
+        check("Hover shows only the transfers while they run",overlay.PeekPage=="progress"&&overlay.HoverDeckIds.Length==1);
         Save(overlay,Path.Combine(directory,"island-hover.png"));
         overlay.Collapse();
         var now=DateTimeOffset.UtcNow;var allow=new Settings{ExternalNotifications=true,NotificationDelivery="Off"};

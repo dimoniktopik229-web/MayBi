@@ -113,6 +113,8 @@ internal sealed class DownloadArrivals : IDisposable
                         bool unchanged;lock(gate)unchanged=known.TryGetValue(path,out var old) && old==signature;
                         if(unchanged){Drop(path);continue;}
                         if(item.Attempts>=240){Drop(path);continue;}
+                        // Firefox reserves the final name with an empty file while it still writes the ".part".
+                        if(info.Length==0){Update(path,(0,item.Stable,item.Attempts+1));continue;}
                         if(item.Size!=info.Length){Update(path,(info.Length,DateTimeOffset.UtcNow,item.Attempts+1));continue;}
                         Update(path,(item.Size,item.Stable,item.Attempts+1));
                         if(DateTimeOffset.UtcNow-item.Stable<TimeSpan.FromSeconds(2))continue;

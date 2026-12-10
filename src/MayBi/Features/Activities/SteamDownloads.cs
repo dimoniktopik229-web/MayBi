@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.NetworkInformation;
 using Microsoft.Win32;
 
 namespace MayBi;
@@ -10,13 +11,17 @@ namespace MayBi;
 internal sealed record SteamManifest(string AppId,string Name,long Flags,long BytesToDownload,long BytesDownloaded,long BytesToStage,long BytesStaged)
 {
     // Steam EAppState bits: update running, started ("1026" while downloading), downloading, staging, committing, preallocating.
-    // A queued update (UpdateRequired only) and a paused one are not shown.
     private const long Running=256,Paused=512,Started=1024,Downloading=1048576,Staging=2097152,Committing=4194304,Preallocating=524288;
-    internal bool Active=>(Flags&(Running|Started|Downloading|Staging|Committing|Preallocating))!=0&&(Flags&Paused)==0&&Remaining;
-    private bool Remaining=>BytesToDownload>0&&BytesDownloaded<BytesToDownload||BytesToStage>0&&BytesStaged<BytesToStage;
+    private bool Installing=>(Flags&(Staging|Committing|Preallocating))!=0;
+    internal bool IsPaused=>(Flags&Paused)!=0;
+    internal bool Active=>IsPaused?Remaining:Installing||(Flags&(Running|Started|Downloading))!=0&&Remaining;
+    internal bool Complete=>Flags==4&&!Remaining; // Fully installed, with no update required.
+    private bool Remaining=>Downloads||BytesToStage>0&&BytesStaged<BytesToStage;
     internal bool Downloads=>BytesToDownload>0&&BytesDownloaded<BytesToDownload;
-    internal long Done=>Downloads?BytesDownloaded:BytesStaged;
-    internal long Total=>Downloads?BytesToDownload:BytesToStage;
+    internal bool Receiving=>Downloads&&!IsPaused&&((Flags&Downloading)!=0||!Installing&&(Flags&(Running|Started))!=0);
+    private bool NetworkProgress=>Downloads||BytesToStage<=0;
+    internal long Done=>NetworkProgress?BytesDownloaded:BytesStaged;
+    internal long Total=>NetworkProgress?BytesToDownload:BytesToStage;
     internal double? Fraction=>Total>0?Math.Clamp((double)Done/Total,0,1):null;
 
     internal static SteamManifest? Parse(string text)
@@ -72,13 +77,18 @@ internal static class SteamKeyValues
     }
 }
 
-// Reads Steam's own manifests: no Steam API, no network. Folder watchers wake the scan; it only polls while a download runs.
+// Folder watchers wake the manifest scan. The receive counter is sampled only during downloads.
 internal sealed class SteamDownloads : IDisposable
 {
     private readonly Action wake;
     private readonly List<FileSystemWatcher> watchers=new();
     private readonly Dictionary<string,(DateTime Stamp,SteamManifest? Manifest)> cache=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,SpeedMeter> meters=new(StringComparer.Ordinal);
+    private Dictionary<string,long>? received;
+    private DateTimeOffset receivedAt;
+    // A pause is shown only for a download seen running; old paused updates stay off the island.
+    private readonly HashSet<string> running=new(StringComparer.Ordinal);
+    private double? receiveRate;
     private string[] libraries=Array.Empty<string>();
     private DateTimeOffset librariesRead;
     private volatile bool dirty=true;
@@ -116,11 +126,12 @@ internal sealed class SteamDownloads : IDisposable
         dirty=true;
     }
     private void Touched(object sender,FileSystemEventArgs e){dirty=true;wake();}
-    internal ProgressOperation[] Poll(DateTimeOffset now)
+    internal ProgressOperation[] Poll(DateTimeOffset now,out HashSet<string> finished)
     {
+        finished=new(StringComparer.Ordinal);
         if(now-librariesRead>TimeSpan.FromMinutes(2))Refresh(now);
         if(!dirty&&!Active)return Array.Empty<ProgressOperation>();
-        dirty=false;var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);var result=new List<ProgressOperation>();
+        dirty=false;var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);var manifests=new List<SteamManifest>();
         foreach(var library in libraries)
         {
             IEnumerable<string> files;try{files=Directory.EnumerateFiles(library,"appmanifest_*.acf").Take(4000).ToArray();}catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){continue;}
@@ -130,18 +141,45 @@ internal sealed class SteamDownloads : IDisposable
                 try
                 {
                     var stamp=File.GetLastWriteTimeUtc(file);
-                    if(!cache.TryGetValue(file,out var entry)||entry.Stamp!=stamp){entry=(stamp,SteamManifest.Parse(File.ReadAllText(file)));cache[file]=entry;}
-                    if(entry.Manifest is not {Active:true} manifest)continue;
-                    if(!meters.TryGetValue(manifest.AppId,out var meter))meters[manifest.AppId]=meter=new(45);
-                    meter.Push(manifest.Done,now);double speed=meter.Current(now);
-                    result.Add(new("steam:"+manifest.AppId,ProgressSource.Steam,manifest.Name,manifest.Fraction,manifest.Done,manifest.Total,speed,ProgressText.Eta(manifest.Total,manifest.Done,speed),manifest.Downloads?"Downloading":"Installing"));
+                    cache.TryGetValue(file,out var entry);
+                    if(entry.Stamp!=stamp&&SteamManifest.Parse(File.ReadAllText(file)) is {} parsed)cache[file]=entry=(stamp,parsed);
+                    if(entry.Manifest is {Active:true} manifest){if(!manifest.IsPaused)running.Add(manifest.AppId);if(running.Contains(manifest.AppId))manifests.Add(manifest);}
+                    else if(entry.Manifest is {Complete:true} complete){finished.Add("steam:"+complete.AppId);running.Remove(complete.AppId);}
                 }
-                catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){}
+                catch(Exception ex)when(ex is IOException or UnauthorizedAccessException)
+                {if(cache.GetValueOrDefault(file).Manifest is {Active:true} last)manifests.Add(last);}
             }
         }
         foreach(var gone in cache.Keys.Where(k=>!seen.Contains(k)).ToArray())cache.Remove(gone);
-        foreach(var id in meters.Keys.Where(id=>result.All(r=>r.Id!="steam:"+id)).ToArray())meters.Remove(id);
+        int downloading=manifests.Count(m=>m.Receiving);
+        // Adapter totals cannot be attributed to individual games when several download at once.
+        double? networkSpeed=downloading==1?ReceiveRate(now):null;
+        if(downloading!=1){received=null;receiveRate=null;}
+        var result=new List<ProgressOperation>();
+        foreach(var manifest in manifests)
+        {
+            double speed=0;
+            if(manifest.Receiving)
+            {
+                if(!meters.TryGetValue(manifest.AppId,out var meter))meters[manifest.AppId]=meter=new(45);
+                meter.Push(manifest.BytesDownloaded,now);speed=networkSpeed??meter.Current(now);
+            }
+            result.Add(new("steam:"+manifest.AppId,ProgressSource.Steam,manifest.Name,manifest.Fraction,manifest.Done,manifest.Total,speed,
+                ProgressText.Eta(manifest.Total,manifest.Done,speed),manifest.Downloads?"Downloading":"Installing",Paused:manifest.IsPaused));
+        }
+        foreach(var id in meters.Keys.Where(id=>!manifests.Any(m=>m.AppId==id&&m.Receiving)).ToArray())meters.Remove(id);
         Active=result.Count>0;return result.ToArray();
+    }
+    private double? ReceiveRate(DateTimeOffset now)
+    {
+        double elapsed=(now-receivedAt).TotalSeconds;if(elapsed<.25)return receiveRate;
+        Dictionary<string,long>? next=null;
+        try{next=MayFinderAdapters.Capture(hardwareOnly:true).Interfaces.ToDictionary(a=>a.Id,a=>a.Received,StringComparer.Ordinal);}
+        catch(NetworkInformationException){}
+        var previous=received;received=next;receivedAt=now;
+        receiveRate=next is {Count:>0}&&previous!=null&&next.Count==previous.Count&&next.All(p=>previous.TryGetValue(p.Key,out long bytes)&&p.Value>=bytes)
+            ?next.Sum(p=>(double)(p.Value-previous[p.Key]))/elapsed:null;
+        return receiveRate;
     }
     public void Dispose(){foreach(var watcher in watchers)watcher.Dispose();watchers.Clear();}
 }

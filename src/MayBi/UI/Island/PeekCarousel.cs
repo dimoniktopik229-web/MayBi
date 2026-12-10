@@ -50,8 +50,10 @@ public sealed partial class OverlayWindow
     internal bool PeekMoving=>peekMoves.Values.Any(move=>move.HasAnimatedProperties);
     private string[]? hoverDeckCache;
     private void InvalidateHoverDeck(){hoverDeckCache=null;if(peekInitialized && peeking && !assistantPeeking && !noticeShowing){PreparePeekDeck();UpdatePeek();}}
+    private static readonly string[] progressOnlyDeck={ProgressPeekId};
     private string[] PeekPages()
     {
+        if(ProgressPeekOnly)return progressOnlyDeck;
         var ids=hoverDeckCache??=HoverPagePolicy.Pages(app.Settings);
 
         if((fileDragActive || shelfDropBrowsing) && !ids.Contains("files"))ids=ids.Append("files").ToArray();
@@ -184,6 +186,7 @@ public sealed partial class OverlayWindow
         if(!peeking || noticeShowing || assistantPeeking || NativePopupOpen || IslandInputPolicy.SelectorOwnsInput(source))return false;
         // Only the focused multiline editor keeps its native vertical scrolling.
         if(!VisibilityPolicy.CarouselOwnsWheel(peeking,horizontal,peekNote?.IsKeyboardFocusWithin==true,IsPeekNoteSource(source)))return false;
+        if(PeekPages() is [ProgressPeekId])return false; // The transfer list scrolls by itself.
         int direction=peekWheel.Push(horizontal?delta:-delta,Environment.TickCount64);
         if(direction!=0)NavigatePeek(direction);
         return true;
@@ -197,11 +200,13 @@ public sealed partial class OverlayWindow
         var safe=PeekLayout.SafeBounds(PeekSurfaceWidth,height,app.Settings.Radius,surface.Notch);
         peekPanel.Width=peekViewport.Width=safe.Width;peekPanel.Height=safe.Height;
         peekPanel.Margin=new(0,safe.Top,0,0);
-        double contentHeight=peekDetailed?124:Math.Min(64,safe.Height);
+        // A lone transfers page has no footer and takes its space.
+        bool lone=PeekPages() is [ProgressPeekId];
+        double contentHeight=peekDetailed?lone?Math.Max(124,Math.Min(148,safe.Height)):124:Math.Min(64,safe.Height);
         peekFooter.ColumnDefinitions[0].Width=new(peekDetailed && safe.Width>=270?50:0);peekPageName.Visibility=safe.Width>=270?Visibility.Visible:Visibility.Collapsed;
         UpdatePeekFooterVisibility();
         foreach(var dot in peekDots.Values)dot.Width=Math.Min(14,Math.Max(7,(safe.Width-48-(app.Settings.DetachablePreviews?74:0)-(safe.Width>=270?50:0))/Math.Max(1,PeekPages().Length)));peekViewport.Height=contentHeight;peekPanel.RowDefinitions[0].Height=new(contentHeight);
-        peekPanel.RowDefinitions[1].Height=new(peekDetailed?24:0);peekFooter.Visibility=peekDetailed?Visibility.Visible:Visibility.Collapsed;
+        peekPanel.RowDefinitions[1].Height=new(peekDetailed&&!lone?24:0);peekFooter.Visibility=peekDetailed&&!lone?Visibility.Visible:Visibility.Collapsed;
         foreach(var pair in peekViews)
         {
             pair.Value.Width=safe.Width;pair.Value.Height=contentHeight;

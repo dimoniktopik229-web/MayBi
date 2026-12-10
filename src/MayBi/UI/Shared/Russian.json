@@ -9966,7 +9966,7 @@
   "{0} s left": "ещё {0} с",
   "{0} min left": "ещё {0} мин",
   "{0} h {1} min left": "ещё {0} ч {1} мин",
-  "{0} transfers": "Передач: {0}",
+  "{0} transfers": "{0} передач",
   "{0} of {1}": "{0} из {1}",
   "Browser download": "Загрузка в браузере",
   "Game installed": "Игра установлена",
@@ -9990,5 +9990,15 @@
   "Game update": "Обновление игры",
   "All progress sources are off": "Все источники прогресса выключены",
   "Uses your island size, corners and accent. Finished transfers become a regular notification.": "Использует размер, скругление и акцент вашего островка. Завершённая передача становится обычным уведомлением.",
-  "Steam, browser downloads and Explorer copies": "Steam, загрузки браузера и копирование в Проводнике"
+  "Steam, browser downloads and Explorer copies": "Steam, загрузки браузера и копирование в Проводнике",
+  "{0} download": "{0} загрузка",
+  "{0} downloads (few)": "{0} загрузки",
+  "{0} downloads": "{0} загрузок",
+  "{0} copy": "{0} копирование",
+  "{0} copies (few)": "{0} копирования",
+  "{0} copies": "{0} копирований",
+  "{0} transfer": "{0} передача",
+  "{0} transfers (few)": "{0} передачи",
+  "{0} · {1}": "{0} · {1}",
+  "Installing": "Установка"
 }

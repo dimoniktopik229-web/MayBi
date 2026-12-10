@@ -33,11 +33,28 @@ internal static class ProgressActivityTests
             Assert(manifest.AppId=="1091500"&&manifest.Name=="Cyberpunk \"2077\""&&manifest.BytesDownloaded==42_800_000_000,"Nested blocks must not override top-level values.");
             Assert(manifest.Active&&manifest.Downloads&&Math.Abs(manifest.Fraction!.Value-.6294)<.001);
             Assert(!(manifest with{Flags=4}).Active,"Fully installed is not a transfer.");
-            Assert(!(manifest with{Flags=1026|512}).Active,"Paused downloads stay off the island.");
+            Assert((manifest with{Flags=1026|512}).Active,"Paused downloads remain visible.");
             Assert((manifest with{BytesDownloaded=68_000_000_000,Flags=2097152}).Done==40_000_000_000,"Staging follows the staged bytes once the download is complete.");
+            Assert((manifest with{Flags=2097152|1048576}).Fraction==manifest.Fraction,"Overlapping staging still shows download progress.");
+            var commit=manifest with{Flags=4194304,BytesDownloaded=manifest.BytesToDownload,BytesStaged=manifest.BytesToStage};
+            Assert(commit.Active&&!commit.Receiving&&commit.Fraction==1,"A commit stays visible at 100% until Steam exits the installing phase.");
+            Assert((commit with{Flags=4}).Complete&&!(commit with{Flags=6}).Complete,"A queued update does not confirm completion.");
             Assert(SteamManifest.Parse("\"AppState\"{ \"name\" \"x\" }")==null);
             var libraries=SteamKeyValues.LibraryPaths("\"libraryfolders\"{ \"0\"{ \"path\" \"C:\\\\Program Files (x86)\\\\Steam\" \"apps\"{ \"10\" \"1\" } } \"1\"{ \"path\" \"D:\\\\SteamLibrary\" } }");
             Assert(libraries.SequenceEqual(new[]{@"C:\Program Files (x86)\Steam",@"D:\SteamLibrary"}),string.Join("|",libraries));
+        });
+        test("Explorer keeps unreadable dialog samples and retires a stalled 98% tile",()=>
+        {
+            var reader=new ExplorerFileOperations();var now=DateTimeOffset.UtcNow;var window=new IntPtr(1);
+            var tile=new ExplorerFileOperations.Tile("a","98% complete","","","","copy.bin","","","","");
+            var first=reader.UpdateDialog(window,new[]{tile},now);
+            Assert(first.Single().Fraction==.98);
+            Assert(reader.UpdateDialog(window,Array.Empty<ExplorerFileOperations.Tile>(),now.AddSeconds(2)).SequenceEqual(first));
+            Assert(reader.UpdateDialog(window,new[]{tile with{Caption="",Item=""}},now.AddSeconds(4)).SequenceEqual(first));
+            Assert(reader.UpdateDialog(window,new[]{tile},now.AddSeconds(7.9)).Length==1);
+            Assert(reader.UpdateDialog(window,new[]{tile},now.AddSeconds(8)).Length==0);
+            Assert(reader.UpdateDialog(window,new[]{tile},now.AddSeconds(9)).Length==0,"A finished tile must stay removed while the same dialog is visible.");
+            Assert(reader.UpdateDialog(window,new[]{tile with{Caption="10% complete"}},now.AddSeconds(10)).Single().Fraction==.1);
         });
         test("Transfer speed is smoothed, decays when stalled and is not inflated by slow rewrites",()=>
         {
@@ -84,28 +101,46 @@ internal static class ProgressActivityTests
             Assert(merged.Select(o=>o.Id).SequenceEqual(new[]{"s1","s2","c"}));
             var progress=new ProgressActivities(Dispatcher.CurrentDispatcher);var completed=new List<string>();int changes=0;
             progress.Completed+=o=>completed.Add(o.Id);progress.Changed+=()=>changes++;
-            progress.Publish(ProgressSource.Steam,new[]{Op("game",ProgressSource.Steam,.97),Op("other",ProgressSource.Steam,.3)},true);
-            progress.Publish(ProgressSource.Steam,new[]{Op("game",ProgressSource.Steam,.97),Op("other",ProgressSource.Steam,.3)},true);
+            progress.Publish(ProgressSource.Steam,new[]{Op("game",ProgressSource.Steam,.97),Op("other",ProgressSource.Steam,.96)},true);
+            progress.Publish(ProgressSource.Steam,new[]{Op("game",ProgressSource.Steam,.97),Op("other",ProgressSource.Steam,.96)},true);
             Assert(changes==1&&progress.Operations.Count==2,"An unchanged list is not republished.");
-            progress.Publish(ProgressSource.Steam,Array.Empty<ProgressOperation>(),true);
-            Assert(completed.SequenceEqual(new[]{"game"})&&!progress.Any,"Only an operation that left near its end is finished.");
+            var now=DateTimeOffset.UtcNow;
+            progress.Publish(ProgressSource.Steam,Array.Empty<ProgressOperation>(),true,now);
+            Assert(completed.SequenceEqual(new[]{"game"})&&progress.Operations.Single().Id=="other","Only a transfer at or above 97% can finish.");
+            progress.Publish(ProgressSource.Steam,Array.Empty<ProgressOperation>(),true,now.AddSeconds(3.9));
+            Assert(progress.Any,"A briefly missing transfer stays listed.");
+            progress.Publish(ProgressSource.Steam,Array.Empty<ProgressOperation>(),true,now.AddSeconds(4));
+            Assert(!progress.Any&&completed.Count==1,"An early disappearance expires without a notification.");
             progress.Publish(ProgressSource.Browser,new[]{Op("b",ProgressSource.Browser,null,notify:false)},true);progress.Publish(ProgressSource.Browser,Array.Empty<ProgressOperation>(),true);
             Assert(completed.Count==1,"Browser arrivals already notify through the downloads folder.");
+            progress.Publish(ProgressSource.Browser,Array.Empty<ProgressOperation>(),false);
             progress.UpdateMayBi(new UrlDownloadSnapshot("downloading","file.zip",50,100,25,2));
             Assert(progress.Operations.Single().Fraction==.5&&progress.Operations[0].Source==ProgressSource.MayBi);
             progress.UpdateMayBi(new UrlDownloadSnapshot("completed","file.zip",100,100,25,0));
             Assert(!progress.Any&&completed.Count==1);
             progress.Dispose();
         });
+        test("Transfers that reappear get a fresh grace period and a confirmed Steam install can finish between polls",()=>
+        {
+            using var progress=new ProgressActivities(Dispatcher.CurrentDispatcher);
+            var now=DateTimeOffset.UtcNow;var operation=new ProgressOperation("steam:1",ProgressSource.Steam,"Game",.5,50,100,0,null,"Installing");
+            var completed=new List<ProgressOperation>();progress.Completed+=completed.Add;
+            void Sample(int seconds,params ProgressOperation[] items)=>progress.Publish(ProgressSource.Steam,items,true,now.AddSeconds(seconds));
+            Sample(0,operation);Sample(1);Sample(3,operation);Sample(5);
+            Assert(progress.Any&&completed.Count==0,"Reappearing transfers reset the grace timer.");
+            progress.Publish(ProgressSource.Steam,Array.Empty<ProgressOperation>(),true,now.AddSeconds(6),new HashSet<string>{operation.Id});
+            Assert(!progress.Any&&completed.Single().Fraction==1&&completed[0].Verb=="Installing");
+            Sample(7);Assert(completed.Count==1,"A confirmed operation is announced only once.");
+        });
         test("Closed island and hover card texts summarize transfers",()=>
         {
             var game=new ProgressOperation("s",ProgressSource.Steam,"Game",.634,43_000_000_000,68_000_000_000,18_900_000,1380,"Downloading");
             string closed=ProgressText.Closed(new[]{game});
-            Assert(closed.StartsWith("63%")&&closed.Contains("/s"),closed);
+            Assert(closed=="Game · 63%",closed);
             string detail=ProgressText.Detail(game);
             Assert(detail.Contains(" of ")&&detail.Contains("GB")&&detail.Contains("min"),detail);
             var browser=new ProgressOperation("b",ProgressSource.Browser,"setup.exe",null,212_000_000,null,0,null);
-            Assert(ProgressText.Closed(new[]{game,browser}).StartsWith("2 transfers"),ProgressText.Closed(new[]{game,browser}));
+            Assert(ProgressText.Closed(new[]{game,browser})=="2 downloads");
             Assert(ProgressText.Combined(new[]{game,browser}).Fraction==null);
             Assert(ProgressText.Combined(new[]{game,game with{Id="t",Done=0,Total=32_000_000_000}}).Fraction is double both&&Math.Abs(both-.43)<.001);
             Assert(ProgressText.Closed(Array.Empty<ProgressOperation>())=="");

@@ -62,17 +62,20 @@ internal static class ProgressText
         if(seconds<3600)return Localization.Format("{0} min left",(int)Math.Ceiling(seconds/60));
         return Localization.Format("{0} h {1} min left",(int)(seconds/3600),(int)(seconds%3600/60));
     }
-    // "63% · 18 MB/s" on the closed island; several operations use their combined progress.
+    internal static string Percent(double? fraction)=>fraction is double value?Localization.Format("{0:0}%",Math.Floor(value*100)):"";
+    // The closed island is narrow: a long name must not push the percentage out of view.
+    private static string Short(string name)=>name.Length>22?name[..21].TrimEnd()+"…":name;
     internal static string Closed(IReadOnlyList<ProgressOperation> operations)
     {
         if(operations.Count==0)return "";
-        var (fraction,speed)=Combined(operations);var parts=new List<string>();
-        if(operations.Count>1)parts.Add(Localization.Format("{0} transfers",operations.Count));
-        if(fraction is double value)parts.Add($"{Math.Floor(value*100):0}%");
-        else if(operations.Count==1)parts.Add(Bytes(operations[0].Done));
-        if(speed>1)parts.Add(Speed(speed));
-        else if(operations.All(o=>o.Paused))parts.Add(Localization.Text("Paused"));
-        return string.Join(" · ",parts);
+        if(operations.Count==1)return operations[0].Fraction.HasValue
+            ?Localization.Format("{0} · {1}",Short(operations[0].Name),Percent(operations[0].Fraction)):Short(operations[0].Name);
+        int count=operations.Count;
+        int form=Localization.Language!="ru"?2:count%100 is >=11 and <=14?2:count%10 switch{1=>0,2 or 3 or 4=>1,_=>2};
+        string[] captions=operations.All(o=>o.Source!=ProgressSource.Copy)?["{0} download","{0} downloads (few)","{0} downloads"]
+            :operations.All(o=>o.Source==ProgressSource.Copy&&o.Verb=="Copying")?["{0} copy","{0} copies (few)","{0} copies"]
+            :["{0} transfer","{0} transfers (few)","{0} transfers"];
+        return Localization.Format(captions[form],count);
     }
     // "41.2 of 65 GB · 18 MB/s · 22 min left"
     internal static string Detail(ProgressOperation operation)
@@ -80,9 +83,8 @@ internal static class ProgressText
         var parts=new List<string>();
         if(operation.Total is long total&&total>0)parts.Add(Localization.Format("{0} of {1}",BytesIn(operation.Done,total),Bytes(total)));
         else if(operation.Done>0)parts.Add(Bytes(operation.Done));
-        else if(operation.Fraction is double fraction)parts.Add($"{Math.Floor(fraction*100):0}%");
         if(operation.Paused)parts.Add(Localization.Text("Paused"));
-        else if(operation.BytesPerSecond>1)parts.Add(Speed(operation.BytesPerSecond));
+        if(!operation.Paused&&operation.BytesPerSecond>1)parts.Add(Speed(operation.BytesPerSecond));
         if(!operation.Paused)
         {
             if(operation.SecondsRemaining is double seconds&&seconds>0)parts.Add(Duration(seconds));
@@ -138,7 +140,7 @@ internal sealed class ProgressActivities : IDisposable
     private readonly Dispatcher dispatcher;
     private readonly object gate=new();
     private readonly Dictionary<ProgressSource,ProgressOperation[]> bySource=new();
-    private readonly Dictionary<string,ProgressOperation> previous=new();
+    private readonly Dictionary<(ProgressSource Source,string Id),DateTimeOffset> missing=new();
     private readonly SemaphoreSlim wake=new(0);
     private SteamDownloads? steam;
     private BrowserDownloads? browser;
@@ -157,7 +159,8 @@ internal sealed class ProgressActivities : IDisposable
     internal static ProgressOperation[] Merge(IReadOnlyDictionary<ProgressSource,ProgressOperation[]> sources)
         =>sources.OrderBy(p=>p.Key).SelectMany(p=>p.Value.OrderBy(o=>o.Name,StringComparer.CurrentCultureIgnoreCase).ThenBy(o=>o.Id,StringComparer.Ordinal)).ToArray();
     // An operation that leaves the list near its end finished; one that leaves early was cancelled.
-    internal static bool Finished(ProgressOperation last)=>last.NotifyWhenDone&&(last.Fraction is >=.9||last.Total is >0&&last.Done>=last.Total*.9);
+    internal const double FinishFraction=.97;
+    internal static bool Finished(ProgressOperation last)=>last.NotifyWhenDone&&last.Fraction is >=FinishFraction;
 
     internal void Configure(bool steamOn,bool browserOn,bool copyOn,string downloads,bool pausedNow)
     {
@@ -169,7 +172,7 @@ internal sealed class ProgressActivities : IDisposable
         if(browserOn&&downloads.Length>0)browser=new BrowserDownloads(downloads,Wake);
         if(copyOn)copy=new ExplorerFileOperations();
         foreach(ProgressSource source in new[]{ProgressSource.Steam,ProgressSource.Browser,ProgressSource.Copy})
-            if(source switch{ProgressSource.Steam=>!steamOn,ProgressSource.Browser=>!browserOn,_=>!copyOn})Publish(source,Array.Empty<ProgressOperation>(),false);
+            if(source switch{ProgressSource.Steam=>steam==null,ProgressSource.Browser=>browser==null,_=>copy==null})Publish(source,Array.Empty<ProgressOperation>(),false);
         if(steam==null&&browser==null&&copy==null)return;
         stop=new();var token=stop.Token;worker=Task.Run(()=>Work(token));
     }
@@ -181,40 +184,61 @@ internal sealed class ProgressActivities : IDisposable
         {
             while(!token.IsCancellationRequested)
             {
-                bool active=steam?.Active==true||browser?.Active==true||copy?.Active==true,quiet;
-                lock(gate)quiet=paused;
+                bool active=steam?.Active==true||browser?.Active==true||copy?.Active==true,quiet,grace;
+                lock(gate){quiet=paused;grace=missing.Count>0;}
                 // Idle: Steam and browser files wake us through their folder watchers.
                 // Only Explorer's copy window needs a slow check (one FindWindow call).
-                int delay=quiet?Timeout.Infinite:active?(Eco?4000:2000):copy!=null?(Eco?5000:2500):Timeout.Infinite;
+                int delay=quiet?Timeout.Infinite:grace?1500:active?(Eco?4000:2000):copy!=null?(Eco?5000:2500):Timeout.Infinite;
                 await wake.WaitAsync(delay,token).ConfigureAwait(false);
                 lock(gate)quiet=paused;if(quiet)continue;
                 var now=DateTimeOffset.UtcNow;
-                if(steam!=null)Publish(ProgressSource.Steam,Safe(()=>steam.Poll(now)),true);
-                if(browser!=null)Publish(ProgressSource.Browser,Safe(()=>browser.Poll(now)),true);
-                if(copy!=null)Publish(ProgressSource.Copy,Safe(()=>copy.Poll(now)),true);
+                if(steam is {} steamSource)
+                {
+                    HashSet<string>? finished=null;
+                    var operations=Safe(()=>steamSource.Poll(now,out finished));
+                    if(operations!=null)Publish(ProgressSource.Steam,operations,true,now,finished);
+                }
+                if(browser is {} browserSource&&Safe(()=>browserSource.Poll(now)) is {} downloads)Publish(ProgressSource.Browser,downloads,true,now);
+                if(copy is {} copySource&&Safe(()=>copySource.Poll(now)) is {} copies)Publish(ProgressSource.Copy,copies,true,now);
             }
         }
         catch(OperationCanceledException){}
     }
-    private static ProgressOperation[] Safe(Func<ProgressOperation[]> poll){try{return poll();}catch{return Array.Empty<ProgressOperation>();}}
+    private static ProgressOperation[]? Safe(Func<ProgressOperation[]> poll){try{return poll();}catch{return null;}}
     internal void UpdateMayBi(UrlDownloadSnapshot snapshot)
     {
         var operations=snapshot.State is "connecting" or "downloading"
             ?new[]{new ProgressOperation("maybi-url",ProgressSource.MayBi,snapshot.Name.Length>0?snapshot.Name:Localization.Text("MayBi download"),snapshot.Progress,snapshot.Received,snapshot.Total,snapshot.BytesPerSecond,snapshot.SecondsRemaining,NotifyWhenDone:false)}
             :Array.Empty<ProgressOperation>();
-        Publish(ProgressSource.MayBi,operations,true);
+        Publish(ProgressSource.MayBi,operations,false);
     }
     // Test hook and the single entry point for every source.
-    internal void Publish(ProgressSource source,ProgressOperation[] operations,bool announce)
+    internal void Publish(ProgressSource source,ProgressOperation[] operations,bool announce,DateTimeOffset? sampledAt=null,IReadOnlySet<string>? confirmed=null)
     {
         ProgressOperation[] merged;List<ProgressOperation> done=new();
         lock(gate)
         {
-            if(bySource.TryGetValue(source,out var old)&&old.SequenceEqual(operations))return;
+            var old=bySource.GetValueOrDefault(source)??Array.Empty<ProgressOperation>();
+            var current=operations.ToList();var ids=operations.Select(o=>o.Id).ToHashSet(StringComparer.Ordinal);
+            var now=sampledAt??DateTimeOffset.UtcNow;
+            foreach(var last in old)
+            {
+                var key=(source,last.Id);
+                if(announce&&!ids.Contains(last.Id))
+                {
+                    var gone=confirmed?.Contains(last.Id)==true?last with{Fraction=1}:last;
+                    if(Finished(gone))done.Add(gone);
+                    if(gone.Fraction is not >=FinishFraction)
+                    {
+                        if(!missing.TryGetValue(key,out var since))missing[key]=since=now;
+                        if(now-since<TimeSpan.FromSeconds(4)){current.Add(last);continue;}
+                    }
+                }
+                missing.Remove(key);
+            }
+            operations=current.OrderBy(o=>o.Name,StringComparer.CurrentCultureIgnoreCase).ThenBy(o=>o.Id,StringComparer.Ordinal).ToArray();
+            if(old.SequenceEqual(operations))return;
             bySource[source]=operations;merged=Merge(bySource);
-            var ids=merged.Select(o=>o.Id).ToHashSet(StringComparer.Ordinal);
-            foreach(var gone in previous.Values.Where(o=>o.Source==source&&!ids.Contains(o.Id)).ToArray()){previous.Remove(gone.Id);if(announce&&Finished(gone))done.Add(gone);}
-            foreach(var operation in operations)previous[operation.Id]=operation;
         }
         void Apply()
         {
