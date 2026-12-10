@@ -501,6 +501,7 @@
   "WallpaperPauseFullscreen": true,
   "WallpaperPauseMaximized": true,
   "WallpaperPauseBattery": false,
+  "WallpaperPauseBusy": 0,
   "DesktopEffect": "None",
   "DesktopEffectIntensity": 50,
   "DesktopEffectSpeed": 100,

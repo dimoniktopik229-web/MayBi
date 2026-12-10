@@ -9974,5 +9974,8 @@
   "Installing the update and restarting MayBi…": "Установка обновления и перезапуск MayBi…",
   "The update could not be installed. Your app is unchanged.": "Не удалось установить обновление. Текущая версия сохранена.",
   "Open Updates": "Открыть обновления",
-  "MayBi {0} is available. See what's new in Updates.": "Доступна MayBi {0}. Описание изменений в разделе обновлений."
+  "MayBi {0} is available. See what's new in Updates.": "Доступна MayBi {0}. Описание изменений в разделе обновлений.",
+  "Pause when the computer is busy": "Пауза, когда компьютер занят",
+  "CPU or GPU above {0}%": "Процессор или видеокарта выше {0}%",
+  "Animated wallpapers are paused while the computer is busy.": "Живые обои на паузе, пока компьютер занят."
 }
