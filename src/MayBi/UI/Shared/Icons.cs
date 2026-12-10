@@ -86,6 +86,7 @@ internal static class Icons
         ["save-file"]="M4,3 H17 L21,7 V21 H3 V4 Q3,3 4,3 Z M7,3 V9 H16 V3 M7,21 V14 H17 V21",
         ["plus"]="M5,12 H19 M12,5 V19",
         ["weather"]="M12,3 V1 M5,5 L3,3 M19,5 L21,3 M3,12 H1 M5,17 L3,19 M7,12 A5,5 0 1 1 17,12 M9,20 H19 A4,4 0 0 0 19,12 A5,5 0 0 0 9,13 A3.5,3.5 0 0 0 9,20",
+        ["share"]="M12,15 V4 M7.5,8.5 L12,4 L16.5,8.5 M5,13 V20 H19 V13",
         ["folder"]="M3,7 H10 L12,9 H21 V20 H3 Z M3,7 V4 H10 L12,6 H21 V9",
         ["notes"]="M14,2 H6 Q4,2 4,4 V20 Q4,22 6,22 H18 Q20,22 20,20 V8 Z M14,2 V8 H20 M8,13 H16 M8,17 H14",
         ["clipboard"]="M9,5 H5 V21 H19 V5 H15 M9,3 H15 V7 H9 Z",

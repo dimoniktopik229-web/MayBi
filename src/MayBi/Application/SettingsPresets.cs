@@ -11,6 +11,8 @@ public sealed class SettingsPreset
     public string Name {get;set;}="";
     public DateTime Saved {get;set;}
     public string Snapshot {get;set;}="";
+    // An imported file. Only what it carries is changed, whatever else the person set since.
+    public string Shared {get;set;}="";
 }
 
 public sealed class SettingsPresetLibrary
@@ -34,22 +36,25 @@ internal static class SettingsPresetPolicy
         Settings? source;
         try{source=JsonSerializer.Deserialize<Settings>(snapshot);}catch(JsonException){return false;}
         if(source==null)return false;
-        source.Normalize();
+        ThemePalette.Migrate(source);source.Normalize();
         foreach(var property in typeof(Settings).GetProperties())
             if(property.CanRead&&property.CanWrite&&property.GetIndexParameters().Length==0&&!Kept.Contains(property.Name))
                 property.SetValue(target,property.GetValue(source));
         return true;
     }
 
+    internal static string Snapshot(SettingsPreset preset,Settings current)=>
+        preset.Shared.Length>0&&SettingsPresetFile.TryRead(preset.Shared,current,out _,out var overlaid)?overlaid:preset.Snapshot;
+
     internal static Settings? Read(string snapshot)
     {
-        try{var s=JsonSerializer.Deserialize<Settings>(snapshot);s?.Normalize();return s;}catch(JsonException){return null;}
+        try{var s=JsonSerializer.Deserialize<Settings>(snapshot);if(s!=null){ThemePalette.Migrate(s);s.Normalize();}return s;}catch(JsonException){return null;}
     }
 
     // The areas of MayBi a preset would change compared with the current settings, in a fixed order.
     internal static readonly (string Area,string[] Prefixes)[] Areas=
     [
-        ("Look & colors",["Theme","Accent","MayFinderStyle","Glass","Island","Surface","Corner","Font","Text","ContextMenu","Settings"]),
+        ("Look & colors",["Theme","Accent","UiAccent","MayFinderStyle","Glass","Island","Surface","Corner","Font","Text","ContextMenu","Settings"]),
         ("Island",["Width","Height","Dock","Tuck","Hide","Always","Panel","Hover","Widgets","QuickAccess","Status"]),
         ("Music & sound",["Media","Waveform","Lyrics","Volume","Audio","Closed"]),
         ("MayDock",["MayDock"]),("MayStage",["MayStage","Stage"]),
@@ -71,6 +76,11 @@ internal static class SettingsPresetPolicy
         if(other)areas.Add("Other");
         return areas;
     }
+
+    // How many individual settings the preset would change.
+    internal static int ChangeCount(Settings preset,Settings current)=>typeof(Settings).GetProperties().Count(property=>
+        property.CanRead&&property.CanWrite&&property.GetIndexParameters().Length==0&&!Kept.Contains(property.Name)&&
+        JsonSerializer.Serialize(property.GetValue(preset))!=JsonSerializer.Serialize(property.GetValue(current)));
 
     internal static SettingsPresetLibrary Normalize(SettingsPresetLibrary? library)
     {

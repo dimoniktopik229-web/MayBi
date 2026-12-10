@@ -130,7 +130,7 @@ internal static class FloatingNoteZoneEditor
             var canvas=new Rect((ActualWidth-work.Width*scale)/2,(ActualHeight-work.Height*scale)/2,work.Width*scale,work.Height*scale);
             Rect Map(Rect bounds)=>new(canvas.X+(bounds.X-work.X)*scale,canvas.Y+(bounds.Y-work.Y)*scale,bounds.Width*scale,bounds.Height*scale);
             var line=new Pen(MayFinderAppearance.Line,1);
-            var accent=Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush(settings.Accent);
+            var accent=Accessibility.HighContrast?SystemColors.HighlightBrush:ThemePalette.AccentBrush(ThemeSurface.Island, settings);
             drawing.DrawRoundedRectangle(MayFinderAppearance.Surface,line,canvas,6,6);
             var zoneBounds=FloatingNoteZonePlacement.Bounds(screen,preferences);
             if(zoneBounds.IsEmpty)return;

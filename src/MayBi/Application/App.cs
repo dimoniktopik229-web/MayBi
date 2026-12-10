@@ -234,7 +234,7 @@ public sealed partial class App : Application
                 currentExecutable, Settings.ExplorerReplacementEnabled);
         if(assistantFixture || isolatedFixture){Settings.HotkeyEnabled=Settings.VisibilityHotkeyEnabled=Settings.TuckHotkeyEnabled=false;Settings.HideFullscreen=Settings.HideMaximized=false;}
         Updates=new(Store,Array.Exists(e.Args,a=>a=="--stage3-only")?new Stage3Diagnostics.Network():null,stagingDirectory:diagnosticPath!=null?Path.Combine(Store.DirectoryPath,"updates"):null);
-        UI.ResourceBrush("Accent",UI.Brush(Settings.Accent));ApplyAppearance();
+        UI.ResourceBrush("Accent",ThemePalette.AccentBrush(ThemeSurface.Island, Settings));ApplyAppearance();
         if(!diagnosticMode)MonitoringPolicy.ApplyStartup(Settings);
         Motion.Configure(Settings);
         if (!diagnosticMode && WindowBorderController.IsSupported) WindowBorders = new(this);
@@ -435,7 +435,7 @@ public sealed partial class App : Application
         ConfigureVolumeKeys();
         ConfigureDesktopContextMenu();
         ConfigureLocalMediaRegistration();
-        Media.Configure(Settings);Media.SetEnabled(MediaFeaturesWanted);Brightness.Start(!diagnosticMode && Settings.ReactiveFeedback && Settings.BrightnessFeedback);Audio.SpectrumEnabled=!GameForegroundPaused&&Settings.WaveformSource=="Spectrum";UI.ResourceBrush("Accent",UI.Brush(Settings.Accent));ApplyAppearance();Motion.Configure(Settings);
+        Media.Configure(Settings);Media.SetEnabled(MediaFeaturesWanted);Brightness.Start(!diagnosticMode && Settings.ReactiveFeedback && Settings.BrightnessFeedback);Audio.SpectrumEnabled=!GameForegroundPaused&&Settings.WaveformSource=="Spectrum";UI.ResourceBrush("Accent",ThemePalette.AccentBrush(ThemeSurface.Island, Settings));ApplyAppearance();Motion.Configure(Settings);
         Productivity?.SetClipboardEnabled(Settings.ClipboardHistory);
         Lyrics.SetTextMode(Settings.LyricsTextMode);
     }

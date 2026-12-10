@@ -156,7 +156,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         internal readonly Grid Body=new(){Margin=new(7,2,7,2)};
         private readonly TextBlock value=UI.Text("",12,MayFinderAppearance.Ink),detail=UI.Text("",9,MayFinderAppearance.Muted);
         private string icon="";
-        private Brush? ink,muted;
+        private Brush? ink,muted,iconInk;
         private bool highContrast;
         internal CapsuleContent()
         {
@@ -167,8 +167,11 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         internal void Update(MayBiActivity activity,bool neighbor=false)
         {
             var currentInk=MayFinderAppearance.Ink;var currentMuted=MayFinderAppearance.Muted;
-            var glyph=FunctionIconCatalog.Activity(App.Current?.Settings,activity.Id,activity.Icon);
-            if(icon!=glyph||ink!=currentInk||highContrast!=Accessibility.HighContrast){icon=glyph;highContrast=Accessibility.HighContrast;Body.Children.RemoveAt(0);var symbol=Icons.Create(icon,13,currentInk);symbol.VerticalAlignment=VerticalAlignment.Center;Body.Children.Insert(0,symbol);}
+            var settings=App.Current?.Settings;
+            Brush signal=settings!=null&&!Accessibility.HighContrast&&!ThemePalette.UsesDefault(ThemeSurface.Capsules,settings)
+                ?ThemePalette.AccentBrush(ThemeSurface.Capsules,settings):currentInk;
+            var glyph=FunctionIconCatalog.Activity(settings,activity.Id,activity.Icon);
+            if(icon!=glyph||iconInk!=signal||highContrast!=Accessibility.HighContrast){icon=glyph;iconInk=signal;highContrast=Accessibility.HighContrast;Body.Children.RemoveAt(0);var symbol=Icons.Create(icon,13,signal);symbol.VerticalAlignment=VerticalAlignment.Center;Body.Children.Insert(0,symbol);}
             if(value.Text!=activity.Value)value.Text=activity.Value;if(detail.Text!=activity.Detail)detail.Text=activity.Detail;
             double opacity=neighbor?.8:1;if(Body.Opacity!=opacity)Body.Opacity=opacity;
             if(ink!=currentInk){ink=currentInk;value.Foreground=ink;}

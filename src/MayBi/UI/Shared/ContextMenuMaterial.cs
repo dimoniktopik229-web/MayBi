@@ -105,7 +105,9 @@ internal static class ContextMenuMaterial
             menu.Resources["SelectionFill"]=high?SystemColors.HighlightBrush:palette!=null?UI.Brush(palette.Selection):MenuPaint(glass?(light?"#D6E3DD":"#486156"):light?"#E3E3E3":"#414141");
             menu.Resources["SelectionText"]=high?SystemColors.HighlightTextBrush:palette!=null?UI.ContrastText(palette.Selection):ink;
             var fill=palette==null?(glass?MenuPaint(light?"#F0F5F1":Active?"#E31B2923":"#1B2923"):ReadingFill(light,high,Active)):UI.Brush(Active?"#E8"+palette.Fill[1..]:palette.Fill);
-            menu.Resources["MenuAccent"]=high?SystemColors.HighlightBrush:SettingsTheme.AccentOn(light,ink);
+            menu.Resources["MenuAccent"]=high?SystemColors.HighlightBrush:
+                App.Current==null&&Application.Current?.Resources["MenuAccent"] is SolidColorBrush standaloneAccent?standaloneAccent:
+                SettingsTheme.AccentOn(ThemeSurface.Menus,light,ink);
             menu.Resources["ContextMenuFill"]=fill;menu.Resources["ContextMenuLine"]=line;
             if(menu is ContextMenu){menu.SetCurrentValue(Control.BackgroundProperty,fill);menu.SetCurrentValue(Control.ForegroundProperty,ink);menu.SetCurrentValue(Control.BorderBrushProperty,line);}
         }

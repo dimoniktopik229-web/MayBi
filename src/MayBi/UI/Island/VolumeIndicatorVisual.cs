@@ -28,7 +28,7 @@ internal readonly record struct VolumeIndicatorPalette(Color Background, Color A
         var background = IslandPalette.CustomColors(settings)
             ? Color.FromRgb(source.R, source.G, source.B)
             : IslandPalette.Composite(source, fallback);
-        return new(background, UI.Brush(settings.Accent).Color);
+        return new(background, ThemePalette.Accent(ThemeSurface.Capsules, settings));
     }
 
     internal static Color Mix(Color from, Color to, double amount) => Color.FromRgb(

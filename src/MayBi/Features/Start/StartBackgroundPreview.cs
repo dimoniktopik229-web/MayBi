@@ -48,7 +48,7 @@ internal static class StartBackgroundPreview
         var mood=UI.Caption("Work tools, files and a quick way to continue.",11,palette.Muted);
         var (header,_,_face)=CornerStartVisual.Header(greeting,mood,new RotateTransform(),new ScaleTransform(1,1),palette,()=>{});
         var (search,_placeholder)=CornerStartVisual.Search(new TextBox{IsReadOnly=true,Focusable=false},palette);
-        var (footer,_,_power)=CornerStartVisual.Footer(palette,null);
+        var (footer,_,_power)=CornerStartVisual.Footer(palette,null,settings);
         var list=CornerStartVisual.ToolsPreview(size.Width-99,palette);
         body.Children.Add(header);body.Children.Add(search);body.Children.Add(footer);body.Children.Add(list);
         CornerStartVisual.Layout(body,header,search,footer,list);root.Children.Add(body);

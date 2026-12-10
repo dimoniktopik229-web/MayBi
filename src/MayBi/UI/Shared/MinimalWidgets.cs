@@ -34,7 +34,7 @@ internal static class MinimalWidgets
             foreach(var action in actions){var item=new MenuItem{Header=action.Label};UI.Named(item,action.Label);item.Click+=(_,_)=>action.Run();menu.Items.Add(item);}
             button!.ContextMenu=menu;menu.IsOpen=true;
         });
-        button.Content=UI.Text(Localization.Text("⋯"),21);button.MinHeight=30;button.Width=30;button.Padding=new(0);button.Margin=new(8,0,0,0);button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.ToolTip=name;
+        button.Content=Icons.Create("widget-more",18,MayFinderAppearance.Ink);button.MinHeight=30;button.Width=30;button.Padding=new(0);button.Margin=new(8,0,0,0);button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.ToolTip=name;
         button.Unloaded+=(_,_)=>{if(button.ContextMenu is {} menu){menu.IsOpen=false;openMenus.Remove(menu);}};
         return button;
     }

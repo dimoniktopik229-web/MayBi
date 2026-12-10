@@ -45,7 +45,7 @@ public sealed partial class OverlayWindow
     private void UpdateMonitorMemory(ulong total,ulong available)
     {
         if(monitorMemoryTrack.ColumnDefinitions.Count==0){monitorMemoryTrack.ColumnDefinitions.Add(new());monitorMemoryTrack.ColumnDefinitions.Add(new());monitorMemoryTrack.Children.Add(new Border());}
-        monitorMemoryTrack.ColumnDefinitions[0].Width=new GridLength(Math.Max(1,total-available),GridUnitType.Star);monitorMemoryTrack.ColumnDefinitions[1].Width=new GridLength(Math.Max(1,available),GridUnitType.Star);((Border)monitorMemoryTrack.Children[0]).Background=UI.Brush(app.Settings.Accent);
+        monitorMemoryTrack.ColumnDefinitions[0].Width=new GridLength(Math.Max(1,total-available),GridUnitType.Star);monitorMemoryTrack.ColumnDefinitions[1].Width=new GridLength(Math.Max(1,available),GridUnitType.Star);((Border)monitorMemoryTrack.Children[0]).Background=ThemePalette.AccentBrush(ThemeSurface.Island, app.Settings);
     }
 }
 

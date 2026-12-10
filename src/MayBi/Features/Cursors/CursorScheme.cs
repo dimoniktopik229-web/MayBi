@@ -125,6 +125,6 @@ internal sealed class CursorController
     }
     internal static Color Accent(Settings settings)
     {
-        try{return (Color)ColorConverter.ConvertFromString(settings.UiAccent);}catch{return Color.FromRgb(120,160,255);}
+        return ThemePalette.Accent(ThemeSurface.Settings, settings);
     }
 }

@@ -15,6 +15,7 @@ public sealed partial class SettingsWindow : StableWindow
     private const double PreferredSettingsWidth=1230,MinimumSettingsWidth=660;
     private readonly App app;
     private readonly SettingsDraft settingsDraft;
+    private readonly ResourceDictionary settingsMainChrome;
     private Settings Draft=>settingsDraft.Working;
     private bool draftPending;
     private readonly Button applyDraft=UI.CaptionButton("Apply changes",()=>{},true);
@@ -60,7 +61,7 @@ public sealed partial class SettingsWindow : StableWindow
         };
         Closed+=(_,_)=>ToolSettingsPreview.ToolPage=null;
         InitializeSettingsBounds();InitializeMaterial();
-        SettingsTheme.UpdateChromeResources(Resources);
+        SettingsTheme.UpdateChromeResources(Resources,app.Settings);
         SettingsChoiceMenu.Install(Resources);
         var root=new Grid();
         root.RowDefinitions.Add(new(){Height=new GridLength(56)});
@@ -76,7 +77,8 @@ public sealed partial class SettingsWindow : StableWindow
         var navigation=new StackPanel();BuildNavigation(navigation);InitializeSettingsDetailSwitch();
         var bodyLayout=new Grid();bodyLayout.ColumnDefinitions.Add(new(){Width=new GridLength(250)});bodyLayout.ColumnDefinitions.Add(new());Grid.SetRow(bodyLayout,2);root.Children.Add(bodyLayout);
         bodyLayout.Children.Add(SidebarNavigation(navigation));
-        var main=new Grid{Resources=SettingsTheme.ChromeResources()};Grid.SetColumn(main,1);bodyLayout.Children.Add(main);main.RowDefinitions.Add(new());main.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        settingsMainChrome=SettingsTheme.ChromeResources(app.Settings);
+        var main=new Grid{Resources=settingsMainChrome};Grid.SetColumn(main,1);bodyLayout.Children.Add(main);main.RowDefinitions.Add(new());main.RowDefinitions.Add(new(){Height=GridLength.Auto});
         var workspace=new Grid();Grid.SetRow(workspace,0);main.Children.Add(workspace);InitializePresetsGallery(main,workspace);
         workspace.RowDefinitions.Add(new(){Height=GridLength.Auto});workspace.RowDefinitions.Add(new(){Height=new GridLength(0)});workspace.RowDefinitions.Add(new());
         workspace.ColumnDefinitions.Add(new());
@@ -285,6 +287,8 @@ public sealed partial class SettingsWindow : StableWindow
     private void SettingsApplied()
     {
         ApplyMaterial();
+        SettingsTheme.UpdateChromeResources(Resources,app.Settings);
+        SettingsTheme.UpdateChromeResources(settingsMainChrome,app.Settings);
         if(applyingSettings)return;
         if(!draftPending)
         {
@@ -361,6 +365,7 @@ public sealed partial class SettingsWindow : StableWindow
             case "ActivityCapsules":ActivityCapsulesSettings();break;
             case "Performance":PerformanceCards();break;
             case "Wallpapers":WallpapersSettings();break;
+            case "Colors":ColorsSettings();break;
             case "Effects":EffectsSettings();break;
             case "Cursors":CursorsSettings();break;
             case "Sandbox":SandboxSettings();break;
@@ -493,7 +498,7 @@ public sealed partial class SettingsWindow : StableWindow
         ThemeControls();
         void Preset(string name){s.Preset=name;s.Top=name=="Mac"?0:Math.Max(8,s.Top);Save();Navigate(current);}
         page.Children.Add(Section("Shape",ShapeChoices(Preset)));
-        MaterialControls();var colors=new StackPanel();IslandColorControls(colors);ColorControl(colors,"Accent color",s.Accent,v=>s.Accent=v,new[]{"#FFFFFF","#E3D2AF","#A8C6F2","#B7D6BC"});AddSlider(colors,"Opacity",s.Opacity*100,65,100,v=>s.Opacity=v/100,"%",1);page.Children.Add(Section("Color & material",colors,Check("Black glass",s.GlassStyle,v=>s.GlassStyle=v),Check("Color from album artwork",s.AlbumAccent,v=>s.AlbumAccent=v),LazyToolSettings("tools-contrast")));
+        MaterialControls();var colors=new StackPanel();IslandColorControls(colors);ColorControl(colors,"Accent color",ThemePalette.Hex(ThemeSurface.Island, s),v=>ThemePalette.SetLegacyAccent(s, v),new[]{"#FFFFFF","#E3D2AF","#A8C6F2","#B7D6BC"});AddSlider(colors,"Opacity",s.Opacity*100,65,100,v=>s.Opacity=v/100,"%",1);page.Children.Add(Section("Color & material",colors,Check("Black glass",s.GlassStyle,v=>s.GlassStyle=v),Check("Color from album artwork",s.AlbumAccent,v=>s.AlbumAccent=v),LazyToolSettings("tools-contrast")));
         ControlColorSettings();
         var material=new StackPanel();AddSlider(material,"Glass intensity",s.GlassStrength*100,0,100,v=>s.GlassStrength=v/100,"%");page.Children.Add(Section("Surface",material));
         page.Children.Add(Section("Text and navigation",UI.Caption("Dots keep your panels easy to reach. Hover over a dot to see its name.",11,UI.Muted)));

@@ -52,9 +52,11 @@ internal static class CornerStartDiagnostics
                 check("Start background is available through its own context command "+corner,
                     menu.BackgroundMenu?.Items.OfType<MenuItem>().Any(item=>UI.Identity(item)=="Customize Start background"&&item.Icon!=null)==true);
                 check("Start background fades continuously behind the greeting and search "+corner,
-                    menu.BackgroundVisual is {IsVisible:true,OpacityMask:not null,Height:175}&&menu.BackgroundVisual.Margin.Left==51&&menu.BackgroundVisual.Margin.Top==42);
-                check("Recent replaces pinned apps on home "+corner,Diagnostics.Descendants(menu).OfType<TextBlock>().Any(t=>t.Text==Localization.Text("Recent"))&&!Diagnostics.Descendants(menu).OfType<TextBlock>().Any(t=>t.Text==Localization.Text("Pinned apps")));
+                    menu.BackgroundVisual is {IsVisible:true,OpacityMask:not null,Height:200}&&menu.BackgroundVisual.Margin.Left==51&&menu.BackgroundVisual.Margin.Top==0);
+                check("Home shows pinned apps above recent items "+corner,new[]{"Recent","Pinned apps"}.All(key=>Diagnostics.Descendants(menu).OfType<TextBlock>().Any(t=>t.Text==Localization.Text(key))));
+                Diagnostics.Descendants(menu).OfType<Button>().Last(button=>UI.Identity(button)==Localization.Text("All")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));menu.UpdateLayout();
                 foreach(string added in new[]{"Workspaces","MayBi tools"}){check("Corner Start exposes the approved entry "+added+" "+corner,Diagnostics.Descendants(menu).OfType<TextBlock>().Any(text=>text.Text==Localization.Text(added)&&text.IsVisible));menu.SearchBox.Text=Localization.Text(added);check("Corner Start finds the approved entry "+added+" "+corner,menu.VisibleEntryCount==1);menu.SearchBox.Clear();}
+                Diagnostics.Descendants(menu).OfType<Button>().Single(button=>UI.Identity(button)=="Start home").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));menu.UpdateLayout();
                 menu.SearchBox.Text="Synthetic pinned app";check("Corner Start filters user shortcut "+corner,menu.VisibleEntryCount==1);
                 menu.SearchBox.Text=Localization.Text("Notes");check("Corner Start searches translated tools "+corner,menu.VisibleEntryCount==1);
                 menu.SearchBox.Text="no-matching-synthetic-entry";check("Corner Start empty result "+corner,menu.VisibleEntryCount==0);

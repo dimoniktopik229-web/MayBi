@@ -96,7 +96,7 @@ public sealed partial class SettingsWindow
         }
         var content=new Border
         {
-            Child=readingBody,Background=Accessibility.HighContrast?SystemColors.WindowBrush:
+            Child=readingBody,Resources=SettingsTheme.ChromeResources(source),Background=Accessibility.HighContrast?SystemColors.WindowBrush:
                 SettingsWindowPaint(light,material!="Solid",native),BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:
                 UI.Brush(light?"#C6C2BD":"#514B47"),BorderThickness=new(1),CornerRadius=new(10)
         };
@@ -160,7 +160,7 @@ public sealed partial class SettingsWindow
             frame.Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsWindowPaint(light,actual.Actual!="Solid",actual.Native);
             Foreground=Accessibility.HighContrast?SystemColors.WindowTextBrush:light?UI.Brush("#242327"):UI.Brush("#EEEAE4");
             ThemeInk.SetTone(frame,light?Tone.Light:Tone.Dark);
-            SettingsTheme.UpdateChromeResources(Resources);SettingsChoiceMenu.UpdateColors(Resources);
+            SettingsTheme.UpdateChromeResources(Resources,source);SettingsChoiceMenu.UpdateColors(Resources);
             // The owner constructs the same reusable reading surface as the inline preview.
             reading.Children.Clear();
             if(Owner is SettingsWindow owner)

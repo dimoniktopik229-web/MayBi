@@ -22,7 +22,7 @@ public sealed partial class Settings
     public int MayDockLibraryAllFieldHeight {get;set;}=100;
     public bool MayDockLibraryAllLayoutInitialized {get;set;}
     public bool MayDockLibrarySnapToGrid {get;set;}=true;
-    public int MayDockLibraryBlur {get;set;}=25;
+    public int MayDockLibraryBlur {get;set;}
     public bool MayDockLibrarySortByCategory {get;set;}
     public string MayDockLibrarySortMode {get;set;}="Original";
     public List<MayDockLibraryPageSettings> MayDockLibraryPages {get;set;}=[];
@@ -32,7 +32,9 @@ public sealed partial class Settings
     public Dictionary<string,long> MayDockLibraryAddedAt {get;set;}=new(StringComparer.OrdinalIgnoreCase);
     // Relative board coordinates survive DPI, monitor and page-order changes.
     public List<MayDockLibraryPosition> MayDockLibraryPositions {get;set;}=[];
-    public int MayDockLibraryDim {get;set;}=48;
+    public int MayDockLibraryDim {get;set;}
+    // The library used to blur and dim the wallpaper by default; it is clear now.
+    public bool MayDockLibraryClearMigrated {get;set;}
     public bool MayDockLibraryShowNames {get;set;}=true;
     public bool MayDockLibraryInitialized {get;set;}
     // Apps is the explicitly curated collection; discovery only updates Catalog.
@@ -89,7 +91,14 @@ internal static class MayDockLibraryPolicy
     internal static void Normalize(Settings s)
     {
         MayDockLibraryAdvanced.Normalize(s);
-        s.MayDockLibraryColumns=Math.Clamp(s.MayDockLibraryColumns,3,10);s.MayDockLibraryRows=Math.Clamp(s.MayDockLibraryRows,1,6);s.MayDockLibraryIconSize=Math.Clamp(s.MayDockLibraryIconSize,52,140);s.MayDockLibraryDim=Math.Clamp(s.MayDockLibraryDim,25,85);
+        // Once: values still at the old factory defaults follow the new ones; chosen values stay.
+        if(!s.MayDockLibraryClearMigrated)
+        {
+            if(s.MayDockLibraryBlur==25)s.MayDockLibraryBlur=0;
+            if(s.MayDockLibraryDim==48)s.MayDockLibraryDim=0;
+            s.MayDockLibraryClearMigrated=true;
+        }
+        s.MayDockLibraryColumns=Math.Clamp(s.MayDockLibraryColumns,3,10);s.MayDockLibraryRows=Math.Clamp(s.MayDockLibraryRows,1,6);s.MayDockLibraryIconSize=Math.Clamp(s.MayDockLibraryIconSize,52,140);s.MayDockLibraryDim=Math.Clamp(s.MayDockLibraryDim,0,85);
         s.MayDockLibraryPageCapacity=Math.Clamp(s.MayDockLibraryPageCapacity,1,60);
         s.MayDockLibraryHorizontalSpacing=Math.Clamp(s.MayDockLibraryHorizontalSpacing,0,200);s.MayDockLibraryVerticalSpacing=Math.Clamp(s.MayDockLibraryVerticalSpacing,0,200);s.MayDockLibraryBlur=Math.Clamp(s.MayDockLibraryBlur,0,100);
         if(!s.MayDockLibraryAllLayoutInitialized)
