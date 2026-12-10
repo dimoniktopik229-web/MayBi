@@ -49,7 +49,7 @@ internal sealed partial class MayDockLibraryWindow
         var heading=new DockPanel{Margin=new(0,0,0,12),LastChildFill=true};
         var cancel=PickerButton("Close widget catalog","LibraryWidgetPickerClose",CloseWidgetPicker);
         cancel.Width=34;cancel.Margin=new(8,0,0,0);
-        cancel.Content=new TextBlock{Text="×",Foreground=Ink,FontSize=20};
+        cancel.Content=Icons.Create("x",16,Ink);
         DockPanel.SetDock(cancel,Dock.Right);heading.Children.Add(cancel);
         var headingText=new StackPanel();
         headingText.Children.Add(new TextBlock{Text=Localization.Text("Choose a page widget"),Foreground=Ink,FontSize=20,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap});

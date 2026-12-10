@@ -83,7 +83,7 @@ public sealed partial class SettingsWindow
             {
                 string name=game;
                 var remove=UI.CaptionButton("Remove game",()=>{Draft.GameBoostGames.RemoveAll(g=>g.Equals(name,StringComparison.OrdinalIgnoreCase));Save();Rebuild();});
-                remove.Content=new TextBlock{Text="×",FontSize=13,Foreground=SettingsTheme.Quiet,Margin=new(0,-2,0,0)};
+                remove.Content=Icons.Create("x",10,SettingsTheme.Quiet);
                 remove.Padding=new(4,0,2,0);remove.BorderThickness=new(0);remove.Background=Brushes.Transparent;remove.MinHeight=0;
                 AutomationProperties.SetName(remove,Localization.Text("Remove game")+": "+name);
                 var chip=new Border{CornerRadius=new(12),Padding=new(10,3,4,4),Margin=new(0,0,6,6),Background=SettingsTheme.IconSurface,BorderBrush=SettingsTheme.Line,BorderThickness=new(.7),

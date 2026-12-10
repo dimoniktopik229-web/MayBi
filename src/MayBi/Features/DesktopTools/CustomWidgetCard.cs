@@ -37,7 +37,7 @@ internal sealed class CustomWidgetCard
         Body.Margin = definition.Compact ? new(8) : new(12);
         var header = new DockPanel { Margin = new(0, 0, 0, 7), LastChildFill = true };
         var hide = Button("Hide custom widget", close);
-        hide.Content = "×";
+        hide.Content = Icons.Create("x", 11, palette.Ink);
         hide.Width = 25;
         hide.MinHeight = 24;
         hide.Margin = new(3, 0, 0, 0);
