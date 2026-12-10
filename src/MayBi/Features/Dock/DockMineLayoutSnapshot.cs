@@ -66,7 +66,7 @@ internal static class DockMineLayoutPolicy
             MayDockLibraryItemSizes=snapshot.ItemSizes,MayDockLibraryPageBreaks=snapshot.PageBreaks,MayDockLibraryPageCapacity=snapshot.PageCapacity,
             MayDockLibraryColumns=snapshot.Columns,MayDockLibraryRows=snapshot.Rows,MayDockLibraryIconSize=snapshot.IconSize,
             MayDockLibraryHorizontalSpacing=snapshot.HorizontalSpacing,MayDockLibraryVerticalSpacing=snapshot.VerticalSpacing,
-            MayDockLibrarySnapToGrid=snapshot.SnapToGrid,MayDockLibraryBlur=snapshot.Blur,MayDockLibraryDim=snapshot.Dim,MayDockLibraryShowNames=snapshot.ShowNames,
+            MayDockLibraryClearMigrated=true,MayDockLibrarySnapToGrid=snapshot.SnapToGrid,MayDockLibraryBlur=snapshot.Blur,MayDockLibraryDim=snapshot.Dim,MayDockLibraryShowNames=snapshot.ShowNames,
             MayDockAppGroups=snapshot.Groups};
         MayDockLibraryPolicy.Normalize(temp);DockAppGroupPolicy.Normalize(temp);
         snapshot.Apps=temp.MayDockLibraryApps;snapshot.Pages=temp.MayDockLibraryPages;snapshot.Positions=temp.MayDockLibraryPositions;

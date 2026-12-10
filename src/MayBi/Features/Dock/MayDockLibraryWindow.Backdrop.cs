@@ -84,7 +84,8 @@ internal sealed partial class MayDockLibraryWindow
     private void ConfigureLibraryBackdrop(Forms.Screen target)
     {
         ApplyPageAppearance();
-        if(coordinator.Fixture)
+        // Screenshots may read the wallpaper file (never change it) to show the real background.
+        if(coordinator.Fixture&&!Array.Exists(Environment.GetCommandLineArgs(),arg=>arg=="--preview-real-wallpaper"))
         {
             if(wallpaperOrigin!="Fixture")SetLibraryWallpaperFallback("Fixture");
             return;

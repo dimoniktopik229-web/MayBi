@@ -31,6 +31,8 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     private readonly CheckBox librarySearchAll=new();
     private int? pageBeforeSearch;
     private readonly TextBlock placeholder,summary,empty;
+    private readonly StackPanel emptyMark;
+    private readonly Button emptyAdd;
     private readonly Button add,refresh,allMode,mineMode,sort,layout;
     private readonly Border editor=new(){CornerRadius=new(18),BorderThickness=new(.8),Padding=new(16),Width=332,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Visibility=Visibility.Collapsed};
     private readonly TextBox pageName=new(){MaxLength=80,FontSize=13,Padding=new(8,6,8,6)};
@@ -181,7 +183,14 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         viewport.Children.Add(widgetLayer);
         viewport.Children.Add(decorationLayer);
         viewport.AddHandler(DragOverEvent,new DragEventHandler(TrackPageEdge),true);
-        empty=new TextBlock{Foreground=Muted,FontSize=17,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,MaxWidth=440,IsHitTestVisible=false};viewport.Children.Add(empty);
+        empty=new TextBlock{Foreground=Muted,FontSize=17,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,MaxWidth=440,IsHitTestVisible=false};
+        // An empty page says so with a picture and offers the next step right there.
+        emptyMark=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        var emptyIcon=Icons.Create("widget-builder",44,Muted);emptyIcon.HorizontalAlignment=HorizontalAlignment.Center;emptyIcon.Margin=new(0,0,0,16);emptyIcon.IsHitTestVisible=false;
+        emptyAdd=ButtonFrame("Add application",false);emptyAdd.Content=new TextBlock{Text=Localization.Text("Add application"),Foreground=Ink,FontSize=14,Margin=new(20,0,20,0),VerticalAlignment=VerticalAlignment.Center};
+        emptyAdd.Height=40;emptyAdd.Margin=new(0,18,0,0);emptyAdd.HorizontalAlignment=HorizontalAlignment.Center;emptyAdd.Background=Fill;emptyAdd.BorderBrush=Line;emptyAdd.BorderThickness=new(1);emptyAdd.Click+=(_,_)=>ShowAdd();
+        if(!Accessibility.HighContrast)emptyMark.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=10,ShadowDepth=0,Opacity=.7,Color=Colors.Black};
+        emptyMark.Children.Add(emptyIcon);emptyMark.Children.Add(empty);emptyMark.Children.Add(emptyAdd);viewport.Children.Add(emptyMark);
         viewport.SizeChanged+=(_,_)=>{if(UpdateBoardLayout(viewport.ActualWidth,viewport.ActualHeight)&&!dragging)Render();};
         body.Background=Brushes.Transparent;
         Grid.SetRow(body,1);root.Children.Add(body);
@@ -432,6 +441,8 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     internal static Brush LibraryMaterial(Settings settings)
     {
         if(Accessibility.HighContrast)return SystemColors.WindowBrush;
+        // No dimming means no tint at all: the desktop wallpaper shows as it is.
+        if(settings.MayDockLibraryDim<=0)return Brushes.Transparent;
         byte dim=(byte)Math.Round(settings.MayDockLibraryDim*2.55);
         if(MonitoringPolicy.SimplifyEffects(settings))return new SolidColorBrush(Color.FromArgb(dim,16,23,29));
         return GlassTransparency.Apply(new LinearGradientBrush(Color.FromArgb(dim,20,29,35),Color.FromArgb((byte)Math.Min(245,dim+26),9,15,20),90),settings);
@@ -531,7 +542,8 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         empty.Text=count>0?"":useCatalog&&loading?Localization.Text("Loading installed apps…"):Filtering?Localization.Text("No applications match your search."):Localization.Text(All?"No installed applications were found.":"Your collection is empty. Drag apps from All to Mine, or add an application.");
         bool emptyPage=!All&&!Filtering&&shown.Count>pageIndex&&shown[pageIndex].Count==0;
         if(emptyPage)empty.Text=Localization.Text("This page is empty. Add an application or drag one from another page.");
-        empty.Visibility=count==0||emptyPage?Visibility.Visible:Visibility.Collapsed;
+        empty.Visibility=emptyMark.Visibility=count==0||emptyPage?Visibility.Visible:Visibility.Collapsed;
+        emptyAdd.Visibility=!Filtering&&!(useCatalog&&loading)?Visibility.Visible:Visibility.Collapsed;
     }
     private int Capacity=>!All&&app.Settings.MayDockLibraryPagesInitialized?app.Settings.MayDockLibraryPageCapacity:columns*rows;
     private bool Filtering=>!string.IsNullOrWhiteSpace(search.Text);
@@ -1031,7 +1043,10 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     }
     private static Button Tool(string caption,string content,Action action,double size,bool alreadyLocalized=false)
     {
-        var button=ButtonFrame(caption,alreadyLocalized);button.Content=new TextBlock{Text=content,Foreground=Ink,FontSize=20,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        var button=ButtonFrame(caption,alreadyLocalized);
+        // Symbols are drawn as line icons; page numbers stay text.
+        string? icon=content switch{"‹"=>"back","›"=>"chevron-right","＋"=>"plus","×"=>"x","↻"=>"reset",_=>null};
+        button.Content=icon!=null?Icons.Create(icon,18,Ink):new TextBlock{Text=content,Foreground=Ink,FontSize=20,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         button.Width=size;button.Height=size;button.Margin=new(5,0,0,0);button.Background=Fill;button.BorderBrush=Line;button.BorderThickness=new(1);button.ToolTip=alreadyLocalized?caption:Localization.Text(caption);button.Click+=(_,_)=>action();return button;
     }
     private static Button ButtonFrame(string caption,bool localized)

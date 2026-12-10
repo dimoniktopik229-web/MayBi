@@ -152,7 +152,12 @@ internal static class MayDockLibraryTests
         test("Library starts in Mine and keeps size spacing and blur independent",()=>
         {
             var s=new Settings();s.Normalize();
-            Assert(s.MayDockLibraryMode=="Mine"&&s.MayDockLibraryBlur==25,"First-open mode or blur default changed.");
+            Assert(s.MayDockLibraryMode=="Mine"&&s.MayDockLibraryBlur==0&&s.MayDockLibraryDim==0,"First-open mode or clear backdrop default changed.");
+            var old=new Settings{MayDockLibraryBlur=25,MayDockLibraryDim=48};old.Normalize();
+            Assert(old.MayDockLibraryBlur==0&&old.MayDockLibraryDim==0,"Old factory backdrop was not cleared.");
+            old.MayDockLibraryBlur=25;old.Normalize();Assert(old.MayDockLibraryBlur==25,"A chosen blur was reset.");
+            var chosen=new Settings{MayDockLibraryBlur=40,MayDockLibraryDim=60};chosen.Normalize();
+            Assert(chosen.MayDockLibraryBlur==40&&chosen.MayDockLibraryDim==60,"Chosen backdrop values changed.");
             s.MayDockLibraryMode="All";s.MayDockLibraryIconSize=92;s.MayDockLibraryHorizontalSpacing=17;s.MayDockLibraryVerticalSpacing=71;s.Normalize();
             Assert(s.MayDockLibraryMode=="All"&&s.MayDockLibraryIconSize==92&&s.MayDockLibraryHorizontalSpacing==17&&s.MayDockLibraryVerticalSpacing==71,"Remembered mode or independent layout dimensions were overwritten.");
         });

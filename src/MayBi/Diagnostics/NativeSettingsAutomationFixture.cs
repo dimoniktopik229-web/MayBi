@@ -286,7 +286,7 @@ internal static class NativeSettingsAutomationFixture
         {
             library.Show();
             library.Present();
-            library.DiagnosticOpenWidgetPicker();
+            if(!Array.Exists(Environment.GetCommandLineArgs(),arg=>arg=="--library-home"))library.DiagnosticOpenWidgetPicker();
             long handle=new WindowInteropHelper(library).Handle.ToInt64();
             check("UI Automation fixture has a synthetic Library window",handle!=0);
             File.WriteAllText(Path.Combine(directory,"uia-windows.json"),JsonSerializer.Serialize(new{ProcessId=Environment.ProcessId,Library=handle}));
