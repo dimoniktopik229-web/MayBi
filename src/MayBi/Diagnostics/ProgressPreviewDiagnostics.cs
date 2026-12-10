@@ -57,11 +57,6 @@ internal static class ProgressPreviewDiagnostics
         }
         finally{panel.Close();}
         Capsules(app,directory);
-        app.Session.Timer.Start(300,DateTimeOffset.UtcNow);app.SaveSession();await Task.Delay(900);
-        var activity=app.MayFinder?.Activities?.FrontWindow;
-        if(activity?.IsVisible==true&&activity.Content is FrameworkElement front)Save(front,Path.Combine(directory,"capsule-timer.png"));
-        app.Session.Timer.Pause(DateTimeOffset.UtcNow);app.SaveSession();await Task.Delay(700);
-        if(activity?.IsVisible==true&&activity.Content is FrameworkElement paused)Save(paused,Path.Combine(directory,"capsule-timer-paused.png"));
     }
     // Every left capsule source and the right capsule, side by side on one picture.
     private static void Capsules(App app,string directory)
@@ -77,6 +72,17 @@ internal static class ProgressPreviewDiagnostics
         var right=MayFinderCapsuleVisual.Right(app.Settings,palette.Ink);right.Language.Text="RU";
         if(right.Bell.Content is System.Windows.Controls.Grid face)face.Children[1].Visibility=Visibility.Visible;
         var rightCard=palette.Card(right.Body,18,true);rightCard.Margin=new(0,0,10,10);sheet.Children.Add(rightCard);
+        const System.Reflection.BindingFlags any=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+        var type=typeof(ActivityCapsuleSurface).GetNestedType("CapsuleContent",System.Reflection.BindingFlags.NonPublic)!;
+        foreach(bool running in new[]{true,false})
+        {
+            var content=Activator.CreateInstance(type,true)!;
+            var timer=new MayBiActivity("timer","Чай","timer","04:59",running?"Чай":"Пауза",()=>{},()=>{},.6,1,new ActivityTimerControls(DateTimeOffset.UtcNow.AddMinutes(5),running,()=>{}));
+            type.GetMethod("Update",any)!.Invoke(content,new object[]{timer,false});
+            var layers=new System.Windows.Controls.Grid{Width=96,Height=36};
+            layers.Children.Add((FrameworkElement)type.GetField("Body",any)!.GetValue(content)!);layers.Children.Add((FrameworkElement)type.GetField("ProgressLine",any)!.GetValue(content)!);
+            var capsule=MayFinderAppearance.Card(layers,13,false);capsule.Background=MayFinderAppearance.Capsule;capsule.Margin=new(0,0,10,10);sheet.Children.Add(capsule);
+        }
         var host=new System.Windows.Controls.Border{Child=sheet,Background=UI.Brush("#3C4250")};
         host.Measure(new Size(540,double.PositiveInfinity));host.Arrange(new Rect(host.DesiredSize));
         Save(host,Path.Combine(directory,"capsules.png"));
