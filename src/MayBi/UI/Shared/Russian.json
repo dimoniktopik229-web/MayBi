@@ -9979,5 +9979,7 @@
   "CPU or GPU above {0}%": "Процессор или видеокарта выше {0}%",
   "Animated wallpapers are paused while the computer is busy.": "Живые обои на паузе, пока компьютер занят.",
   "Installs new releases for you": "Сам устанавливает новые версии",
-  "Example only · updates come from the MayBi release page": "Только пример · обновления приходят со страницы релизов MayBi"
+  "Example only · updates come from the MayBi release page": "Только пример · обновления приходят со страницы релизов MayBi",
+  "Release notes from GitHub": "Описание изменений с GitHub",
+  "Example only · notes come with each MayBi release": "Только пример · описание приходит вместе с каждым релизом MayBi"
 }
