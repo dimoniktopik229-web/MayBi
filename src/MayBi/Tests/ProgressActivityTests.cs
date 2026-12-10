@@ -159,6 +159,30 @@ internal static class ProgressActivityTests
             }
             finally{folder.Delete(true);}
         });
+        test("Firefox downloads.json supplies the real name, size and pause of a partial file",()=>
+        {
+            var folder=Directory.CreateTempSubdirectory("maybi-progress-test-");
+            try
+            {
+                string final=Path.Combine(folder.FullName,"movie.zip"),partial=Path.Combine(folder.FullName,"movie.x1Y2.zip.part"),store=Path.Combine(folder.FullName,"downloads.json");
+                File.WriteAllBytes(partial,new byte[250]);var now=DateTimeOffset.UtcNow;
+                void Write(bool paused)=>File.WriteAllText(store,System.Text.Json.JsonSerializer.Serialize(new{list=new object[]{new{target=new{path=final,partFilePath=partial},totalBytes=1000,canceled=paused,hasPartialData=true}}}));
+                Write(false);
+                using var source=new BrowserDownloads(folder.FullName,()=>{},()=>Array.Empty<string>(),()=>new[]{store});
+                Assert(source.Poll(now).Single() is {Name:"movie.zip",Done:250,Total:1000,Fraction:.25,State:ProgressOperationState.Running});
+                Write(true);
+                Assert(source.Poll(now.AddSeconds(2)).Single() is {State:ProgressOperationState.Paused,Total:1000});
+            }
+            finally{folder.Delete(true);}
+        });
+        test("Steam pause and resume are read from the content log",()=>
+        {
+            var log=new SteamSuspensions();
+            log.Apply("[t] AppID 10 update canceled : Disabled (Suspended)\n[t] AppID 10 App update changed : Running Update,Downloading,Stopping,\n[t] AppID 10 App update changed : None\n");
+            Assert(log.Contains("10"));
+            log.Apply("[t] AppID 10 App update changed : Running Update,Downloading,Staging,\n");
+            Assert(!log.Contains("10"));
+        });
         test("Browser reports a deleted Firefox partial as cancelled and skips History",()=>
         {
             var folder=Directory.CreateTempSubdirectory("maybi-progress-test-");
@@ -166,7 +190,7 @@ internal static class ProgressActivityTests
             {
                 string final=Path.Combine(folder.FullName,"archive.zip"),partial=final+".part";var now=DateTimeOffset.UtcNow;
                 File.WriteAllBytes(final,Array.Empty<byte>());File.WriteAllBytes(partial,new byte[70]);
-                using var source=new BrowserDownloads(folder.FullName,()=>{},()=>throw new Exception("Firefox must never open History."));
+                using var source=new BrowserDownloads(folder.FullName,()=>{},()=>throw new Exception("Firefox must never open History."),()=>Array.Empty<string>());
                 Assert(source.Poll(now).Single() is {Fraction:null,Done:70,Total:null});
                 File.Delete(partial);
                 Assert(source.Poll(now.AddSeconds(1)).Single() is {State:ProgressOperationState.Cancelled,NotifyWhenDone:false}&&!source.Active);

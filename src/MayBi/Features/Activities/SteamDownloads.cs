@@ -11,7 +11,8 @@ namespace MayBi;
 internal sealed record SteamManifest(string AppId,string Name,long Flags,long BytesToDownload,long BytesDownloaded,long BytesToStage,long BytesStaged)
 {
     // Steam EAppState bits: update running, started ("1026" while downloading), downloading, staging, committing, preallocating.
-    private const long Running=256,Paused=512,Started=1024,Downloading=1048576,Staging=2097152,Committing=4194304,Preallocating=524288;
+    private const long Running=256,Started=1024,Downloading=1048576,Staging=2097152,Committing=4194304,Preallocating=524288;
+    internal const long Paused=512;
     private bool Installing=>(Flags&(Staging|Committing|Preallocating))!=0;
     internal bool IsPaused=>(Flags&Paused)!=0;
     internal bool Active=>IsPaused?Remaining:Installing||(Flags&(Running|Started|Downloading))!=0&&Remaining;
@@ -94,6 +95,43 @@ internal sealed class SteamTransferProgress
     }
 }
 
+// Follows Steam's content log for pauses: "update canceled" or a "(Suspended)" state until the update runs again.
+internal sealed class SteamSuspensions
+{
+    private static readonly System.Text.RegularExpressions.Regex Line=new(@"AppID (\d+) (?:(?<stop>update canceled :|state changed : .*\(Suspended\))|(?<run>update started|App update changed : Running Update(?!.*Stopping)))");
+    private readonly HashSet<string> apps=new(StringComparer.Ordinal);
+    private string? log;
+    private long offset;
+    internal bool Contains(string app)=>apps.Contains(app);
+    internal void Read(string[] libraries)
+    {
+        // The log sits beside the main library: <Steam>\steamapps and <Steam>\logs.
+        log??=libraries.Select(l=>Path.Combine(Path.GetDirectoryName(l)??l,"logs","content_log.txt")).FirstOrDefault(File.Exists);
+        if(log==null)return;
+        try
+        {
+            using var stream=new FileStream(log,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
+            if(stream.Length<offset){offset=0;apps.Clear();}
+            if(stream.Length==offset)return;
+            // The first look only needs the recent past; later ones only what was added.
+            stream.Position=Math.Max(offset,stream.Length-(256<<10));
+            var bytes=new byte[stream.Length-stream.Position];stream.ReadExactly(bytes);
+            int end=Array.LastIndexOf(bytes,(byte)'\n')+1;
+            offset=stream.Position-bytes.Length+end;
+            Apply(System.Text.Encoding.UTF8.GetString(bytes,0,end));
+        }
+        catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){}
+    }
+    internal void Apply(string text)
+    {
+        foreach(var line in text.Split('\n'))
+        {
+            var match=Line.Match(line);if(!match.Success)continue;
+            if(match.Groups["stop"].Success)apps.Add(match.Groups[1].Value);else apps.Remove(match.Groups[1].Value);
+        }
+    }
+}
+
 // Folder watchers wake the manifest scan. The receive counter is sampled only during downloads.
 internal sealed class SteamDownloads : IDisposable
 {
@@ -113,6 +151,7 @@ internal sealed class SteamDownloads : IDisposable
     private double? receiveRate;
     private string[] libraries=Array.Empty<string>();
     private ProgressOperation[] lastOperations=Array.Empty<ProgressOperation>();
+    private readonly SteamSuspensions suspensions=new();
     private DateTimeOffset librariesRead;
     private volatile bool dirty=true;
     internal bool Active {get;private set;}
@@ -157,7 +196,7 @@ internal sealed class SteamDownloads : IDisposable
         finished=new(StringComparer.Ordinal);
         if(now-librariesRead>TimeSpan.FromMinutes(2))Refresh(now);
         if(!dirty&&!Active)return lastOperations;
-        dirty=false;var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);var manifests=new List<SteamManifest>();
+        dirty=false;suspensions.Read(libraries);var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);var manifests=new List<SteamManifest>();
         foreach(var library in libraries)
         {
             IEnumerable<string> files;try{files=Directory.EnumerateFiles(library,"appmanifest_*.acf").Take(4000).ToArray();}catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){continue;}
@@ -169,8 +208,10 @@ internal sealed class SteamDownloads : IDisposable
                     var stamp=File.GetLastWriteTimeUtc(file);
                     cache.TryGetValue(file,out var entry);
                     if(entry.Stamp!=stamp&&SteamManifest.Parse(File.ReadAllText(file)) is {} parsed)cache[file]=entry=(stamp,parsed);
-                    if(entry.Manifest is {Active:true} manifest){if(!manifest.IsPaused)running.Add(manifest.AppId);if(running.Contains(manifest.AppId))manifests.Add(manifest);}
-                    else if(entry.Manifest is {Complete:true} complete){finished.Add("steam:"+complete.AppId);running.Remove(complete.AppId);}
+                    // Pausing in Steam leaves the manifest as it was; only the content log says "Suspended".
+                    var current=entry.Manifest is {} listed&&suspensions.Contains(listed.AppId)?listed with{Flags=listed.Flags|SteamManifest.Paused}:entry.Manifest;
+                    if(current is {Active:true} manifest){if(!manifest.IsPaused)running.Add(manifest.AppId);if(running.Contains(manifest.AppId))manifests.Add(manifest);}
+                    else if(current is {Complete:true} complete){finished.Add("steam:"+complete.AppId);running.Remove(complete.AppId);}
                 }
                 catch(Exception ex)when(ex is IOException or UnauthorizedAccessException)
                 {if(cache.GetValueOrDefault(file).Manifest is {Active:true} last)manifests.Add(last);}
@@ -204,7 +245,8 @@ internal sealed class SteamDownloads : IDisposable
         finished.UnionWith(nearEnd.Where(id=>!activeIds.Contains(id)));
         nearEnd.Clear();
         nearEnd.UnionWith(manifests.Where(m=>m.Fraction is >=ProgressActivities.FinishFraction).Select(m=>"steam:"+m.AppId));
-        Active=manifests.Any(m=>!m.IsPaused);return lastOperations=result.ToArray();
+        // Keep looking while paused by the log: resuming rewrites the log before any manifest.
+        Active=manifests.Any(m=>!m.IsPaused||suspensions.Contains(m.AppId));return lastOperations=result.ToArray();
     }
     private double? ReceiveRate(DateTimeOffset now,out long? delta)
     {

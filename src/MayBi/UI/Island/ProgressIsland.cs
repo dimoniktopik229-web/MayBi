@@ -205,7 +205,8 @@ public sealed partial class OverlayWindow
         if(DiagnosticRun)return;
         try
         {
-            if(operation.Source==ProgressSource.Steam)ShortcutService.Open(new Shortcut{Name="Steam",Target="steam://open/downloads"});
+            // ShortcutService only opens files and web links, so the Steam protocol is started directly.
+            if(operation.Source==ProgressSource.Steam)System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("steam://open/downloads"){UseShellExecute=true})?.Dispose();
             else if(operation.Path is {} path&&File.Exists(path))ExplorerLaunch.TryRevealConfiguredItem(path);
             else if(operation.Source==ProgressSource.Copy&&operation.Id.Split(':') is [_,var handle,..]&&long.TryParse(handle,out long window))SetForegroundWindow(new IntPtr(window));
         }

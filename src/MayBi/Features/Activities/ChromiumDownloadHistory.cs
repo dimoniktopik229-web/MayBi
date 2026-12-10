@@ -8,10 +8,11 @@ namespace MayBi;
 
 internal static class ChromiumDownloadHistory
 {
+    internal const int Interrupted=4,Held=100; // Held: paused, reported only by Firefox.
     internal sealed record Download(string CurrentPath,string TargetPath,long Received,long Total,int State)
     {
         // Chromium's on-disk enum reserves 3 for a legacy bug.
-        internal ProgressOperationState Status=>State switch{2=>ProgressOperationState.Cancelled,4=>ProgressOperationState.Failed,_=>ProgressOperationState.Running};
+        internal ProgressOperationState Status=>State switch{2=>ProgressOperationState.Cancelled,Interrupted=>ProgressOperationState.Failed,Held=>ProgressOperationState.Paused,_=>ProgressOperationState.Running};
     }
 
     internal static IEnumerable<string> ProfileHistories()

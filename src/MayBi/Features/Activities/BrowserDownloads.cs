@@ -6,13 +6,13 @@ using System.Linq;
 
 namespace MayBi;
 
-// The partial file drives liveness and byte counts. Chromium History can supply a total and an outcome.
+// The partial file drives liveness and byte counts. Chromium History or Firefox downloads.json can supply a total and an outcome.
 internal sealed class BrowserDownloads : IDisposable
 {
     internal static readonly string[] Patterns={"*.crdownload","*.part","*.opdownload","*.partial"};
     private readonly string folder;
     private readonly Action wake;
-    private readonly Func<IEnumerable<string>> histories;
+    private readonly Func<IEnumerable<string>> histories,firefoxStores;
     private readonly FileSystemWatcher? watcher;
     private readonly ConcurrentQueue<RenamedEventArgs> renames=new();
     private readonly Dictionary<string,Transfer> transfers=new(StringComparer.OrdinalIgnoreCase);
@@ -40,9 +40,9 @@ internal sealed class BrowserDownloads : IDisposable
         }
     }
 
-    internal BrowserDownloads(string folder,Action wake,Func<IEnumerable<string>>? histories=null)
+    internal BrowserDownloads(string folder,Action wake,Func<IEnumerable<string>>? histories=null,Func<IEnumerable<string>>? firefoxStores=null)
     {
-        this.folder=folder;this.wake=wake;this.histories=histories??ChromiumDownloadHistory.ProfileHistories;
+        this.folder=folder;this.wake=wake;this.histories=histories??ChromiumDownloadHistory.ProfileHistories;this.firefoxStores=firefoxStores??FirefoxDownloadStore.ProfileStores;
         try
         {
             watcher=new FileSystemWatcher(folder){IncludeSubdirectories=false,NotifyFilter=NotifyFilters.FileName|NotifyFilters.Size|NotifyFilters.LastWrite,InternalBufferSize=8192};
@@ -128,7 +128,7 @@ internal sealed class BrowserDownloads : IDisposable
         active=samples.Any(s=>!s.Stalled);
         if(now-historyAt>=TimeSpan.FromSeconds(1))
         {
-            string[] paths=samples.Where(s=>!s.Stalled&&s.Path.EndsWith(".crdownload",StringComparison.OrdinalIgnoreCase)).Select(s=>s.Path).ToArray();
+            string[] paths=samples.Where(s=>!s.Stalled&&(IsChromium(s.Path)||IsFirefox(s.Path))).Select(s=>s.Path).ToArray();
             if(paths.Length>0)
             {
                 historyAt=now;
@@ -155,10 +155,14 @@ internal sealed class BrowserDownloads : IDisposable
     private void ReadHistory(string[] paths)
     {
         var matches=new Dictionary<string,ChromiumDownloadHistory.Download>(StringComparer.OrdinalIgnoreCase);
-        foreach(string history in histories())
+        string[] firefox=paths.Where(IsFirefox).ToArray();
+        if(firefox.Length>0)
+            foreach(string store in firefoxStores())
+                foreach(var (path,row) in FirefoxDownloadStore.Read(store,firefox))matches[path]=row;
+        foreach(string history in paths.Any(IsChromium)?histories():Array.Empty<string>())
         {
             if(disposed)return;
-            string[] present=paths.Where(File.Exists).ToArray();if(present.Length==0)break;
+            string[] present=paths.Where(p=>IsChromium(p)&&File.Exists(p)).ToArray();if(present.Length==0)break;
             foreach(var (path,row) in ChromiumDownloadHistory.Read(history,present))
                 if(!matches.TryGetValue(path,out var old)||!path.Equals(old.CurrentPath,StringComparison.OrdinalIgnoreCase)&&path.Equals(row.CurrentPath,StringComparison.OrdinalIgnoreCase))
                     matches[path]=row;
@@ -169,6 +173,8 @@ internal sealed class BrowserDownloads : IDisposable
             if(Path.IsPathFullyQualified(row.TargetPath))transfer.SetTarget(row.TargetPath);
         }
     }
+    private static bool IsChromium(string path)=>path.EndsWith(".crdownload",StringComparison.OrdinalIgnoreCase);
+    private static bool IsFirefox(string path)=>path.EndsWith(".part",StringComparison.OrdinalIgnoreCase);
     private static ProgressOperation Sample(string path,Stamp stamp,Transfer transfer,bool stalled,DateTimeOffset now)
     {
         var history=transfer.History;
@@ -179,7 +185,9 @@ internal sealed class BrowserDownloads : IDisposable
         double speed=stalled?0:transfer.Meter.Current(now);
         var state=history?.Status??ProgressOperationState.Running;
         if(state==ProgressOperationState.Running&&stalled)state=ProgressOperationState.Paused;
-        return transfer.Last=new(transfer.Id,ProgressSource.Browser,DisplayName(Path.GetFileName(path)),
+        // Firefox's partial file carries a random infix; its store knows the real name.
+        string name=IsFirefox(path)&&history?.TargetPath is {Length:>0} final?Path.GetFileName(final):DisplayName(Path.GetFileName(path));
+        return transfer.Last=new(transfer.Id,ProgressSource.Browser,name,
             total is long size?(double)done/size:null,done,total,speed,ProgressText.Eta(total,done,speed),"Downloading",Path:path,NotifyWhenDone:false,State:state);
     }
     public void Dispose(){disposed=true;watcher?.Dispose();}
