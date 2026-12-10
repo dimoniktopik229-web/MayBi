@@ -6,7 +6,8 @@ namespace MayBi;
 // desktop and below every window. Off by default; it pauses on its own when it would cost something.
 public sealed partial class Settings
 {
-    // "None", "Snow", "Rain" or "Sakura".
+    // "None", one effect ("Snow", "Rain", "Sakura", "Leaves", "Fireflies", "Stars", "Fog"),
+    // "Seasons" (the effect of the season) or "Weather" (what is falling outside right now).
     public string DesktopEffect {get;set;}="None";
     // How many particles, 10–100 %.
     public int DesktopEffectIntensity {get;set;}=50;
@@ -22,7 +23,7 @@ public sealed partial class Settings
     // Hidden while a game is in front or the Gaming mode is on.
     public bool DesktopEffectPauseGames {get;set;}=true;
 
-    internal static readonly string[] DesktopEffectKinds=["None","Snow","Rain","Sakura"];
+    internal static readonly string[] DesktopEffectKinds=["None","Snow","Rain","Sakura","Leaves","Fireflies","Stars","Fog","Seasons","Weather"];
 
     internal void NormalizeDesktopEffects()
     {

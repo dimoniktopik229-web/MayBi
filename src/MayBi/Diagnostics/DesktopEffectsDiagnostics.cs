@@ -42,11 +42,13 @@ internal static class DesktopEffectsDiagnostics
         double paused=await Measure(effects,4000);
         settings.GameBoostEnabled=false;effects.Refresh();
         check("Leaving Gaming mode resumes",windows.All(w=>w.IsVisible&&w.Running)||!Motion.Enabled);
-        foreach(var kind in new[]{"Rain","Sakura"})
+        foreach(var kind in new[]{"Rain","Sakura","Leaves","Fireflies","Stars","Fog"})
         {
             settings.DesktopEffect=kind;effects.SettingsChanged();await Task.Delay(400);
             check(kind+" draws particles",windows.All(w=>w.Layer.ParticleCount>0&&w.Layer.Current.Kind==kind));
         }
+        settings.DesktopEffect="Seasons";effects.SettingsChanged();await Task.Delay(400);
+        check("By season draws the effect of the season",effects.Kind==DesktopEffectPolicy.Season(DateTime.Now,settings.WeatherLatitude)&&effects.Windows.All(w=>w.Layer.Current.Kind==effects.Kind));
         settings.DesktopEffect="None";effects.SettingsChanged();
         check("Turning the effect off closes its windows",effects.WindowCount==0);
         File.WriteAllText(Path.Combine(directory,"desktop-effects-load.txt"),$"running {running:0.00}% of all cores; paused {paused:0.00}%");

@@ -20,6 +20,8 @@ public sealed partial class SettingsWindow
 {
     private static WallpaperCollectionGallery BuildWallpaperGallery(ListBox library,CancellationToken cancellation)
         =>new(library,cancellation);
+    // Library order chosen on the Wallpapers page; kept while MayBi runs.
+    private static string wallpaperLibrarySort="new";
 
     private sealed class WallpaperCollectionGallery
     {
@@ -51,6 +53,9 @@ public sealed partial class SettingsWindow
         internal StackPanel Root { get; }=new();
         internal WallpaperEntry? Selected { get; private set; }
         internal bool IsUpdating { get; private set; }
+        // Tells whether a wallpaper is on a screen now, for the "On screen" mark.
+        internal Func<WallpaperEntry,bool> IsActive { get; set; }=_=>false;
+        internal event Action<WallpaperEntry>? FavoriteChanged;
 
         internal WallpaperCollectionGallery(ListBox library,CancellationToken cancellation)
         {
@@ -104,7 +109,7 @@ public sealed partial class SettingsWindow
             filters=new WrapPanel{Margin=new Thickness(0,0,0,10)};
             WallpaperArea(filters,"wallpaper-gallery:filters","Filter wallpapers");
             var filterStyle=ChipStyle();
-            foreach(var (id,label) in new[]{("all","All"),("image","Images"),("video","Videos"),("scene","Scenes"),("web","Web")})
+            foreach(var (id,label) in new[]{("all","All"),("favorite","Favorites"),("image","Images"),("video","Videos"),("scene","Scenes"),("web","Web")})
             {
                 var chip=new RadioButton{Content=UI.Caption(label,12,SettingsTheme.Bone),Style=filterStyle,IsChecked=id==filter};
                 WallpaperArea(chip,"wallpaper-gallery:filter:"+id,label);
@@ -115,7 +120,24 @@ public sealed partial class SettingsWindow
                 };
                 filters.Children.Add(chip);
             }
-            Root.Children.Add(filters);
+            var sortBox=new ComboBox{SelectedValuePath="Tag",MinWidth=150*Accessibility.TextScale,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(8,0,0,10)};
+            WallpaperArea(sortBox,"wallpaper-gallery:sort","Sort wallpapers");
+            foreach(var (id,label) in new[]{("new","Newest first"),("name","By name"),("kind","By type"),("favorite","Favorites first")})
+                sortBox.Items.Add(new ComboBoxItem{Tag=id,Content=Localization.Text(label)});
+            sortBox.SelectedValue=wallpaperLibrarySort;
+            if(sortBox.SelectedIndex<0)sortBox.SelectedIndex=0;
+            sortBox.SelectionChanged+=(_,_)=>
+            {
+                if(sortBox.SelectedValue is not string order)return;
+                wallpaperLibrarySort=order;
+                if(!IsUpdating)RefreshVisibleEntries();
+            };
+            var filterRow=new Grid();
+            filterRow.ColumnDefinitions.Add(new ColumnDefinition());
+            filterRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+            Grid.SetColumn(sortBox,1);
+            filterRow.Children.Add(filters);filterRow.Children.Add(sortBox);
+            Root.Children.Add(filterRow);
 
             ConfigureList();
             Root.Children.Add(library);
@@ -130,6 +152,14 @@ public sealed partial class SettingsWindow
                 placeholder.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
                 if(!IsUpdating)RefreshVisibleEntries();
             };
+            library.AddHandler(ButtonBase.ClickEvent,new RoutedEventHandler((_,args)=>
+            {
+                if(args.OriginalSource is ToggleButton {Tag:"favorite",DataContext:WallpaperEntry entry})
+                {
+                    FavoriteChanged?.Invoke(entry);
+                    if(filter=="favorite"||wallpaperLibrarySort=="favorite")RefreshVisibleEntries();
+                }
+            }));
             library.SelectionChanged+=(_,args)=>
             {
                 if(!IsUpdating&&ReferenceEquals(args.Source,library))Selected=library.SelectedItem as WallpaperEntry;
@@ -153,6 +183,9 @@ public sealed partial class SettingsWindow
             RefreshVisibleEntries();
         }
 
+        // Redraws the cards, for example after a wallpaper was put on a screen.
+        internal void Refresh()=>RefreshVisibleEntries();
+
         internal void ShowBadges(bool show)
         {
             if(showBadges==show)return;
@@ -162,12 +195,21 @@ public sealed partial class SettingsWindow
         }
 
         private bool Matches(WallpaperEntry entry)
-            =>(filter=="all"||KindId(entry)==filter)&&
+            =>(filter=="all"||filter=="favorite"&&entry.Favorite||KindId(entry)==filter)&&
                 entry.Name.Contains(search.Text.Trim(),StringComparison.CurrentCultureIgnoreCase);
 
         private void RefreshVisibleEntries()
         {
-            var visible=entries.Where(Matches).ToArray();
+            StopHover();
+            var order=entries.Select((entry,index)=>(entry,index)).Where(item=>Matches(item.entry));
+            // Older entries have no date: library order stands in, later entries counting as newer.
+            var visible=(wallpaperLibrarySort switch
+            {
+                "name"=>order.OrderBy(item=>item.entry.Name,StringComparer.CurrentCultureIgnoreCase),
+                "kind"=>order.OrderBy(item=>KindId(item.entry)).ThenBy(item=>item.entry.Name,StringComparer.CurrentCultureIgnoreCase),
+                "favorite"=>order.OrderByDescending(item=>item.entry.Favorite).ThenByDescending(item=>item.entry.AddedAt??DateTime.MinValue).ThenByDescending(item=>item.index),
+                _=>order.OrderByDescending(item=>item.entry.AddedAt??DateTime.MinValue).ThenByDescending(item=>item.index)
+            }).Select(item=>item.entry).ToArray();
             IsUpdating=true;
             try
             {
@@ -211,7 +253,13 @@ public sealed partial class SettingsWindow
                 RelativeSource=new RelativeSource(RelativeSourceMode.FindAncestor,typeof(ListBox),1)
             });
             library.ItemsPanel=new ItemsPanelTemplate(panel);
-            library.ItemContainerStyle=CardStyle();
+            var cards=CardStyle();
+            cards.Setters.Add(new EventSetter(UIElement.MouseEnterEvent,new System.Windows.Input.MouseEventHandler((sender,_)=>AwaitHover((ListBoxItem)sender))));
+            cards.Setters.Add(new EventSetter(UIElement.MouseLeaveEvent,new System.Windows.Input.MouseEventHandler((_,_)=>StopHover())));
+            library.ItemContainerStyle=cards;
+            hoverDelay.Tick+=(_,_)=>PlayHover();
+            library.Unloaded+=(_,_)=>StopHover();
+            library.IsVisibleChanged+=(_,_)=>{if(!library.IsVisible)StopHover();};
             library.ItemTemplate=CardTemplate(showBadges);
             library.Tag=160d;
             library.IsVisibleChanged+=(_,_)=>ScheduleThumbnails();
@@ -259,7 +307,7 @@ public sealed partial class SettingsWindow
             return style;
         }
 
-        private static DataTemplate CardTemplate(bool showBadges)
+        private DataTemplate CardTemplate(bool showBadges)
         {
             var stack=new FrameworkElementFactory(typeof(StackPanel));
             var photo=new FrameworkElementFactory(typeof(Border),"CardPhoto");
@@ -290,6 +338,39 @@ public sealed partial class SettingsWindow
             kind.SetBinding(TextBlock.TextProperty,new Binding(nameof(WallpaperEntry.Kind)){Converter=CaptionConverter.Instance});
             badge.AppendChild(kind);
             artwork.AppendChild(badge);
+
+            var active=new FrameworkElementFactory(typeof(Border));
+            active.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Left);
+            active.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Top);
+            active.SetValue(FrameworkElement.MarginProperty,new Thickness(6));
+            active.SetValue(Border.PaddingProperty,new Thickness(7,3,8,3));
+            active.SetValue(Border.CornerRadiusProperty,new CornerRadius(9));
+            active.SetValue(Border.BackgroundProperty,Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush("#E6101113"));
+            active.SetBinding(UIElement.VisibilityProperty,new Binding{Converter=new ActiveConverter(this)});
+            var activeRow=new FrameworkElementFactory(typeof(StackPanel));
+            activeRow.SetValue(StackPanel.OrientationProperty,Orientation.Horizontal);
+            var dot=new FrameworkElementFactory(typeof(Border));
+            dot.SetValue(FrameworkElement.WidthProperty,6d);dot.SetValue(FrameworkElement.HeightProperty,6d);
+            dot.SetValue(Border.CornerRadiusProperty,new CornerRadius(3));
+            dot.SetValue(Border.BackgroundProperty,UI.Brush("#FF5BD68A"));
+            dot.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,5,0));
+            dot.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);
+            activeRow.AppendChild(dot);
+            var activeText=Label(10,Accessibility.HighContrast?SystemColors.HighlightTextBrush:Brushes.White);
+            activeText.SetValue(TextBlock.TextProperty,Localization.Text("On screen"));
+            activeRow.AppendChild(activeText);
+            active.AppendChild(activeRow);
+            artwork.AppendChild(active);
+
+            var heart=new FrameworkElementFactory(typeof(ToggleButton),"CardFavorite");
+            heart.SetValue(FrameworkElement.TagProperty,"favorite");
+            heart.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Right);
+            heart.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Top);
+            heart.SetValue(FrameworkElement.MarginProperty,new Thickness(5));
+            heart.SetValue(FrameworkElement.StyleProperty,FavoriteStyle());
+            heart.SetValue(AutomationProperties.NameProperty,Localization.Text("Favorite"));
+            heart.SetBinding(ToggleButton.IsCheckedProperty,new Binding(nameof(WallpaperEntry.Favorite)){Mode=BindingMode.TwoWay});
+            artwork.AppendChild(heart);
             photo.AppendChild(artwork);
             stack.AppendChild(photo);
 
@@ -320,6 +401,107 @@ public sealed partial class SettingsWindow
                 text.SetValue(TextBlock.TextTrimmingProperty,TextTrimming.CharacterEllipsis);
                 return text;
             }
+        }
+
+        // Heart in the card corner: always shown when set, otherwise only while the card is hovered or selected.
+        private static Style FavoriteStyle()
+        {
+            var style=new Style(typeof(ToggleButton));
+            var frame=new FrameworkElementFactory(typeof(Border),"Frame");
+            frame.SetValue(FrameworkElement.WidthProperty,26d);frame.SetValue(FrameworkElement.HeightProperty,26d);
+            frame.SetValue(Border.CornerRadiusProperty,new CornerRadius(13));
+            frame.SetValue(Border.BackgroundProperty,Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#C8101113"));
+            var glyph=new FrameworkElementFactory(typeof(TextBlock),"Glyph");
+            glyph.SetValue(TextBlock.FontFamilyProperty,Symbols);
+            glyph.SetValue(TextBlock.FontSizeProperty,12d);
+            glyph.SetValue(TextBlock.TextProperty,"\uEB51");
+            glyph.SetValue(TextBlock.ForegroundProperty,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White);
+            glyph.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Center);
+            glyph.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);
+            frame.AppendChild(glyph);
+            var template=new ControlTemplate(typeof(ToggleButton)){VisualTree=frame};
+            var on=new Trigger{Property=ToggleButton.IsCheckedProperty,Value=true};
+            on.Setters.Add(new Setter(TextBlock.TextProperty,"\uEB52","Glyph"));
+            on.Setters.Add(new Setter(TextBlock.ForegroundProperty,Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush("#FFFF6B8B"),"Glyph"));
+            template.Triggers.Add(on);
+            style.Setters.Add(new Setter(Control.TemplateProperty,template));
+            style.Setters.Add(new Setter(UIElement.OpacityProperty,0d));
+            style.Setters.Add(new Setter(Control.CursorProperty,System.Windows.Input.Cursors.Hand));
+            var checkedShown=new Trigger{Property=ToggleButton.IsCheckedProperty,Value=true};
+            checkedShown.Setters.Add(new Setter(UIElement.OpacityProperty,1d));
+            style.Triggers.Add(checkedShown);
+            foreach(var property in new[]{UIElement.IsMouseOverProperty,ListBoxItem.IsSelectedProperty,UIElement.IsKeyboardFocusWithinProperty})
+            {
+                var shown=new DataTrigger{Binding=new Binding(property.Name){RelativeSource=new RelativeSource(RelativeSourceMode.FindAncestor,typeof(ListBoxItem),1)},Value=true};
+                shown.Setters.Add(new Setter(UIElement.OpacityProperty,1d));
+                style.Triggers.Add(shown);
+            }
+            return style;
+        }
+
+        private sealed class ActiveConverter(WallpaperCollectionGallery gallery):IValueConverter
+        {
+            public object Convert(object value,Type targetType,object parameter,CultureInfo culture)
+                =>value is WallpaperEntry entry&&gallery.IsActive(entry)?Visibility.Visible:Visibility.Collapsed;
+            public object ConvertBack(object value,Type targetType,object parameter,CultureInfo culture)=>Binding.DoNothing;
+        }
+
+        // A card plays while the pointer rests on it: one muted preview at a time, back to the still on leave.
+        private readonly DispatcherTimer hoverDelay=new(){Interval=TimeSpan.FromMilliseconds(250)};
+        private WallpaperInlinePreview? hoverPlayer;
+        private ListBoxItem? hoverTile;
+        private Border? hoverPhoto;
+        private Brush? hoverBrush;
+        private object? hoverRest;
+        internal bool Motion { get; set; }=true;
+
+        private void AwaitHover(ListBoxItem tile)
+        {
+            StopHover();
+            if(!Motion)return;
+            hoverTile=tile;hoverDelay.Start();
+        }
+
+        private async void PlayHover()
+        {
+            hoverDelay.Stop();
+            if(hoverTile is not {IsMouseOver:true,Content:WallpaperEntry entry} tile||FindChild<ContentPresenter>(tile) is not {} presenter||
+                library.ItemTemplate.FindName("CardPhoto",presenter) is not Border photo)return;
+            try
+            {
+                hoverPlayer??=new WallpaperInlinePreview(PresentHover,_=>StopHover());
+                if(entry.Kind=="Video"&&File.Exists(entry.Path))
+                {
+                    hoverPhoto=photo;hoverRest=photo.ReadLocalValue(Border.BackgroundProperty);
+                    hoverPlayer.PlayVideo(entry.Path);
+                }
+                else if(WallpaperLibraryService.IsAnimatedCover(entry.PreviewPath)&&File.Exists(entry.PreviewPath)&&new FileInfo(entry.PreviewPath).Length<=ThumbnailFileLimit)
+                {
+                    hoverPhoto=photo;hoverRest=photo.ReadLocalValue(Border.BackgroundProperty);
+                    var bytes=await File.ReadAllBytesAsync(entry.PreviewPath,cancellation);
+                    if(ReferenceEquals(hoverPhoto,photo))await hoverPlayer.ShowImageAsync(bytes,cancellation);
+                }
+            }
+            catch(OperationCanceledException){}
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException or ArgumentException){StopHover();}
+        }
+
+        private void PresentHover(ImageSource frame)
+        {
+            if(hoverPhoto==null)return;
+            hoverBrush=frame is DrawingImage video?new DrawingBrush(video.Drawing){Stretch=Stretch.UniformToFill}:new ImageBrush(frame){Stretch=Stretch.UniformToFill};
+            hoverPhoto.Background=hoverBrush;
+        }
+
+        private void StopHover()
+        {
+            hoverDelay.Stop();hoverTile=null;hoverPlayer?.Stop();
+            if(hoverPhoto is {} photo&&hoverBrush!=null&&ReferenceEquals(photo.Background,hoverBrush))
+            {
+                if(hoverRest==null||hoverRest==DependencyProperty.UnsetValue)photo.ClearValue(Border.BackgroundProperty);
+                else photo.SetValue(Border.BackgroundProperty,hoverRest);
+            }
+            hoverPhoto=null;hoverBrush=null;hoverRest=null;
         }
 
         private void ScheduleThumbnails()

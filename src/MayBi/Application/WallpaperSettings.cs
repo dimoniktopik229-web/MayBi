@@ -24,6 +24,8 @@ public sealed partial class Settings
     public bool WallpaperPauseFullscreen {get;set;}=true;
     public bool WallpaperPauseMaximized {get;set;}=true;
     public bool WallpaperPauseBattery {get;set;}
+    // Freeze live wallpapers while CPU or GPU use stays above this percentage; 0 turns it off.
+    public int WallpaperPauseBusy {get;set;}
     public bool WallpaperPauseLocked {get;set;}=true;
     public bool WallpaperPausePerMonitor {get;set;}=true;
     // Live lock screen: MayBi's full-screen wallpaper and clock before Windows locks.
@@ -35,12 +37,14 @@ public sealed partial class Settings
     public string WallpaperEnginePath {get;set;}="";
     public string WallpaperSceneHostPath {get;set;}="";
     public string WallpaperSceneAssetsPath {get;set;}="";
+    internal static readonly int[] WallpaperBusyChoices=[0,70,85,95];
     public void NormalizeWallpapers()
     {
         if(!WallpaperRenderOptions.QualityChoices.Contains(WallpaperQuality))WallpaperQuality="Balanced";
         if(!WallpaperRenderOptions.FpsChoices.Contains(WallpaperFps))WallpaperFps=30;
         if(!WallpaperRenderOptions.ResolutionChoices.Contains(WallpaperSceneResolution))WallpaperSceneResolution="Display";
         if(WallpaperManagerHomeTab is not ("collection" or "workshop"))WallpaperManagerHomeTab="collection";
+        if(Array.IndexOf(WallpaperBusyChoices,WallpaperPauseBusy)<0)WallpaperPauseBusy=0;
         WallpaperLiveLockIdleMinutes=LiveLockPolicy.NormalizeIdleMinutes(WallpaperLiveLockIdleMinutes);
         WallpaperEnginePath??="";WallpaperSceneHostPath??="";WallpaperSceneAssetsPath??="";
         WallpaperLibrary=(WallpaperLibrary??new()).Where(x=>x!=null&&!string.IsNullOrWhiteSpace(x.Path)).DistinctBy(x=>x.Path,StringComparer.OrdinalIgnoreCase).Take(1000).ToList();
@@ -99,6 +103,9 @@ public sealed class WallpaperEntry
     public string PreviewPath {get;set;}="";
     public string WorkshopId {get;set;}="";
     public string WorkshopSource {get;set;}="";
+    // Optional: older libraries have neither field; they read as not favourite and older than any dated entry.
+    public bool Favorite {get;set;}
+    public DateTime? AddedAt {get;set;}
 }
 
 public sealed class WallpaperAssignment

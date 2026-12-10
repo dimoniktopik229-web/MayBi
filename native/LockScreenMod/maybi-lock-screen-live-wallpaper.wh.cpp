@@ -2,7 +2,7 @@
 // @id                maybi-lock-screen-live-wallpaper
 // @name              MayBi Lock Screen Live Wallpaper
 // @description       Play MayBi's live wallpaper (scenes, videos, GIFs) on the lock screen and sign-in screen
-// @version           1.1.0-maybi.1
+// @version           1.1.0-maybi.2
 // @author            grn15RenS (original), MayBi (live MayBi frames)
 // @license           GPL-3.0
 // @include           LogonUI.exe
@@ -25,6 +25,9 @@ This is a modified version of [Lock Screen Live Wallpaper](https://github.com/gr
   - anything else (or MayBi not running) falls back to the **Video file or folder** setting below, and if that is empty the normal Windows lock screen picture is shown.
 - MayBi only renders scene frames while the lock screen actually asks for them, and stops when the screen is idle-paused or closed.
 - Frames from MayBi are validated (size, stride, bounds) before they are used, and the original fail-safe still restores the Windows picture if no frame arrives.
+- **Fit mode "Same as MayBi" (default)** uses the placement you chose for the wallpaper in MayBi (Fill, Fit, Stretch, Center).
+- **Safe file hand-off**: `LogonUI.exe` runs as SYSTEM, so a path from MayBi is opened only if the signed-in user (the MayBi process owner) can read it, and only local files are accepted.
+- When MayBi stops streaming (wallpaper changed, app closed) the feed ends cleanly and the last frame stays until the next lock; an idle pause no longer counts as a stalled feed; the first-frame cache is refreshed on every lock so the next lock starts with a current picture.
 
 **Setup**
 
@@ -389,10 +392,11 @@ Hanya diuji di Windows 11 23H2 dan 25H2. Mod ini berjalan di dalam proses UI sis
     - random: Random
     - sequential: Sequential (next video on every lock, alphabetical)
     - fixed: Fixed (always the first video, alphabetical)
-  - fitMode: cover
+  - fitMode: auto
     $name: Fit mode
-    $description: How the video is scaled to the screen.
+    $description: How the video is scaled to the screen. "Same as MayBi" uses the placement of the wallpaper in MayBi (Cover when MayBi does not say).
     $options:
+    - auto: Same as MayBi
     - cover: Cover (fill the screen, crop the edges)
     - fill: Fill (stretch, may distort)
     - fit: Fit (letterbox, keep aspect ratio)
@@ -581,6 +585,7 @@ static size_t g_frameBytes = 0;
 static std::wstring g_videoFile;
 // MayBi: live frames from the MayBi app instead of a decoded file.
 static bool g_maybiFrames = false;
+static int g_maybiPlacement = -1;   // fit mode MayBi uses for this wallpaper, -1 = unknown
 static const wchar_t kMayBiFramesKey[] = L"maybi:live-frames";
 
 static HWND g_wnd = nullptr;
@@ -1764,7 +1769,8 @@ static DWORD GifRun() {
 // section "Local\MayBiLockScreenFeed". Layout (little endian):
 //   0  u32 magic 'MBLS'   4 u32 version (1)   8 i64 sequence (odd = writing)
 //  16  u32 mode (0 none, 1 file, 2 frames)    20 u32 width   24 u32 height
-//  28  u32 stride         32 u32 frame interval ms           36 u32 path chars
+//  28  u32 stride         32 u32 placement (0 cover, 1 stretch, 2 fit, 3 center, other = unknown)
+//  36  u32 path chars
 //  40  u32 writer pid     44 u32 reader demand tick (written by this mod)
 //  48  wchar path[1024]   4096 pixels (BGRA, top-down)
 // Everything written by MayBi is treated as untrusted input: sizes are checked
@@ -1800,25 +1806,84 @@ struct MayBiFeedView {
     ~MayBiFeedView() { Close(); }
 };
 
+// The section is written by a process of the signed-in user, but this code
+// runs as SYSTEM. A file path from it is therefore opened with the writer's own
+// access token first: SYSTEM only plays files that the user could read anyway,
+// and the resolved final path (no links) is what the decoder opens.
+static bool MayBiUserCanRead(DWORD pid, const std::wstring& path, std::wstring& finalPath) {
+    if (!pid || pid == GetCurrentProcessId()) return false;
+    HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!proc) return false;
+    DWORD sidOwner = 0, sidSelf = 0;
+    bool sameSession = ProcessIdToSessionId(pid, &sidOwner) &&
+                       ProcessIdToSessionId(GetCurrentProcessId(), &sidSelf) && sidOwner == sidSelf;
+    HANDLE token = nullptr, imp = nullptr;
+    bool ok = false;
+    if (sameSession && OpenProcessToken(proc, TOKEN_DUPLICATE | TOKEN_QUERY, &token) &&
+        DuplicateToken(token, SecurityImpersonation, &imp) && SetThreadToken(nullptr, imp)) {
+        HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
+                               nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (f != INVALID_HANDLE_VALUE) {
+            wchar_t buf[MAX_PATH * 4];
+            DWORD n = GetFinalPathNameByHandleW(f, buf, (DWORD)(sizeof(buf) / sizeof(buf[0])),
+                                                FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+            if (n > 0 && n < sizeof(buf) / sizeof(buf[0])) {
+                finalPath.assign(buf, n);
+                if (finalPath.rfind(L"\\\\?\\UNC\\", 0) == 0) finalPath.clear();   // no network paths
+                else if (finalPath.rfind(L"\\\\?\\", 0) == 0) finalPath.erase(0, 4);
+                ok = !finalPath.empty();
+            }
+            CloseHandle(f);
+        }
+        RevertToSelf();
+    }
+    if (imp) CloseHandle(imp);
+    if (token) CloseHandle(token);
+    CloseHandle(proc);
+    return ok;
+}
+
+static int MayBiPlacement(uint32_t v) {
+    switch (v) {
+    case 0: return kFitCover;
+    case 1: return kFitFill;
+    case 2: return kFitFit;
+    case 3: return kFitCenter;
+    default: return -1;
+    }
+}
+
 // Called once at init: what does MayBi want on the lock screen right now?
 // Returns 0 (nothing / MayBi not running), 1 (file, path filled) or 2 (live frames).
 static int MayBiFeedQuery(std::wstring& path) {
     MayBiFeedView v;
+    g_maybiPlacement = -1;
     if (!v.Open(false)) return 0;
-    uint32_t mode = v.U32(16);
+    LONG64 s1 = v.Seq();
+    if (s1 & 1) { Sleep(20); s1 = v.Seq(); if (s1 & 1) return 0; }
+    MemoryBarrier();
+    uint32_t mode = v.U32(16), place = v.U32(32), pid = v.U32(40), n = v.U32(36);
+    std::wstring s;
     if (mode == 1) {
-        uint32_t n = v.U32(36);
         if (n == 0 || n >= (uint32_t)kMayBiPathMax) return 0;
         const wchar_t* p = (const wchar_t*)(v.base + 48);
-        std::wstring s(p, p + n);
-        if (s.find(L'\0') != std::wstring::npos) return 0;
-        if (!IsVideoExt(s)) return 0;
-        DWORD attr = GetFileAttributesW(s.c_str());
-        if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_DIRECTORY)) return 0;
-        path = s;
-        return 1;
+        s.assign(p, p + n);
     }
-    return mode == 2 ? 2 : 0;
+    MemoryBarrier();
+    if (v.Seq() != s1) return 0;   // MayBi changed it while reading; use the path setting this time
+    if (mode == 2) { g_maybiPlacement = MayBiPlacement(place); return 2; }
+    if (mode != 1) return 0;
+    if (s.find(L'\0') != std::wstring::npos || !IsVideoExt(s)) return 0;
+    std::wstring finalPath;
+    if (!MayBiUserCanRead(pid, s, finalPath)) {
+        FileLog(L"MayBi: the wallpaper file is not readable by the signed-in user, ignored");
+        return 0;
+    }
+    DWORD attr = GetFileAttributesW(finalPath.c_str());
+    if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_DIRECTORY) || !IsVideoExt(finalPath)) return 0;
+    path = finalPath;
+    g_maybiPlacement = MayBiPlacement(place);
+    return 1;
 }
 
 // Copies one consistent frame. Returns false while MayBi is writing or the header is invalid.
@@ -1862,12 +1927,19 @@ static DWORD MayBiRun() {
     std::vector<int> xmap(kW);
     LONG64 lastSeq = -1;
     ULONGLONG start = GetTickCount64(), lastFrame = start;
-    bool firstPublished = false, savedOnce = false;
+    bool firstPublished = false, savedOnce = false, idled = false;
     FileLog(L"MayBi: waiting for live frames");
     while (!g_stop) {
         if (g_idlePaused.load() && firstPublished) {
+            idled = true;
             Sleep(100);   // no demand: MayBi stops rendering after about 2 seconds
             continue;
+        }
+        if (idled) {
+            // Back from an idle pause: MayBi needs a moment to resume rendering,
+            // so the time spent paused must not count as a stalled feed.
+            idled = false;
+            lastFrame = GetTickCount64();
         }
         v.Demand();
         int fw = 0, fh = 0;
@@ -1882,7 +1954,13 @@ static DWORD MayBiRun() {
                 FileLog(L"MayBi: feed stopped, keeping the last frame");
                 break;   // the last published frame stays on screen
             }
-            Sleep(5);
+            // A frame-less header (MayBi switched to a video or closed) ends the
+            // live feed; the frame on screen stays until the next lock.
+            if (v.U32(16) != 2 && !(v.Seq() & 1)) {
+                FileLog(L"MayBi: live frames are no longer offered");
+                break;
+            }
+            Sleep(firstPublished ? 4 : 10);
             continue;
         }
         lastSeq = seq;
@@ -3381,7 +3459,8 @@ BOOL ModInitImpl() {
         PCWSTR fm = Wh_GetStringSetting(L"general.fitMode");
         g_fitMode = kFitCover;
         if (fm) {
-            if (wcscmp(fm, L"fill") == 0) g_fitMode = kFitFill;
+            if (wcscmp(fm, L"auto") == 0 && g_maybiPlacement >= 0) g_fitMode = g_maybiPlacement;
+            else if (wcscmp(fm, L"fill") == 0) g_fitMode = kFitFill;
             else if (wcscmp(fm, L"fit") == 0) g_fitMode = kFitFit;
             else if (wcscmp(fm, L"center") == 0) g_fitMode = kFitCenter;
             Wh_FreeStringSetting(fm);
@@ -3444,7 +3523,7 @@ BOOL ModInitImpl() {
     BuildCachePath();
     g_cacheHit = LoadCache();
     if (g_cacheHit) ApplyColor((uint32_t*)g_shared.data(), (size_t)kW * kH);    
-    g_needSave = !g_cacheHit;
+    g_needSave = !g_cacheHit || g_maybiFrames;   // live frames: keep the cache on the newest scene
     if (g_previewRole) g_needSave = false;    
     FileLog(L"First-frame cache: %s", g_cacheHit ? L"HIT (used directly)"
                                                    : L"none yet");

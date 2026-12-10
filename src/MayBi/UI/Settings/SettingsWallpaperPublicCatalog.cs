@@ -33,6 +33,20 @@ public sealed partial class SettingsWindow
         workshopPreviewOverride=preview;
     }
 
+    private static bool IsGif(byte[] bytes)=>bytes.Length>5&&bytes[0]=='G'&&bytes[1]=='I'&&bytes[2]=='F'&&bytes[3]=='8';
+    private static Border WorkshopBadge(string text,HorizontalAlignment side)
+    {
+        var label=UI.Text(Localization.Text(text),10,Brushes.White);
+        return new Border{Child=label,HorizontalAlignment=side,VerticalAlignment=VerticalAlignment.Top,Margin=new(6),Padding=new(7,2,7,3),
+            CornerRadius=new(8),Background=Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush("#E6101113")};
+    }
+    // 38 → "38", 12 400 → "12,4 тыс.", 1 200 000 → "1,2 млн".
+    private static string CompactCount(long value)=>value switch
+    {
+        >=1_000_000=>(value/1_000_000d).ToString("0.#",CultureInfo.CurrentCulture)+" "+Localization.Text("M"),
+        >=1_000=>(value/1_000d).ToString("0.#",CultureInfo.CurrentCulture)+" "+Localization.Text("K"),
+        _=>value.ToString(CultureInfo.CurrentCulture)
+    };
     private StackPanel WallpaperPublicCatalogControls(TextBox selectedWorkshopInput,
         Func<string,CancellationToken,Task<bool>> importDownloaded,CancellationToken pageCancellation,WallpaperController manager)
     {
@@ -74,6 +88,17 @@ public sealed partial class SettingsWindow
         var retry = UI.CaptionButton("Retry Workshop search", () => { }); retry.Visibility=Visibility.Collapsed;
         var controls = new WrapPanel(); controls.Children.Add(type); controls.Children.Add(sort); controls.Children.Add(search);controls.Children.Add(retry);
         var cards = new WrapPanel { Margin = new(0, 8, 0, 8) };
+        // Quick genres: one click instead of opening the filters.
+        var genreChips=new WrapPanel{Margin=new(0,2,0,4)};
+        WallpaperArea(genreChips,"workshop-genre-chips","Popular genres");
+        // Download queue: items opened in Steam are watched until Steam finishes and then added to the library.
+        var queue=new StackPanel{Visibility=Visibility.Collapsed,Margin=new(0,4,0,8)};
+        WallpaperArea(queue,"workshop-download-queue","Downloads");
+        var queueRows=new StackPanel();
+        var queueTitle=UI.Caption("Downloads",13,SettingsTheme.Bone);queueTitle.FontWeight=FontWeights.SemiBold;queueTitle.Margin=new(0,0,0,6);
+        queue.Children.Add(new Border{Padding=new(12,10,12,6),CornerRadius=new(10),Background=SettingsTheme.Card,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),
+            Child=new StackPanel{Children={queueTitle,queueRows}}});
+        var waiting=new Dictionary<string,CancellationTokenSource>();
         WallpaperArea(cards,"workshop-catalog-cards","Explore Steam Workshop");
         var status = UI.Caption("Reading public Workshop results…", 11, UI.Muted); Accessibility.Live(status);
         var selection=new StackPanel{Margin=new(0,12,0,6)};
@@ -133,11 +158,13 @@ public sealed partial class SettingsWindow
             app.DiagnosticMode?workshopBrowseOverride:SteamWorkshopPublicCatalog.BrowseAsync;
         var getPreview=app.DiagnosticMode?workshopPreviewOverride:SteamWorkshopPublicCatalog.PreviewAsync;
         var artworkCache=new Dictionary<Uri,byte[]>();
-        const int MaxArtworkBytes=4*1024*1024;
+        const int MaxArtworkBytes=32*1024*1024;
         int artworkBytes=0;
         WallpaperEntry? installedPreview=null;
         ImageSource? fallbackArtwork=null;
         bool previewSuspended=false;
+        Image? hoverImage=null;ImageSource? hoverStill=null;
+        var cardMotion=new WallpaperInlinePreview(frame=>{if(hoverImage!=null)hoverImage.Source=frame;},app.Store.Log);
         Action? resumeSelectedPreview=null;
         var approvedScenes=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var motionPreview=new WallpaperInlinePreview(source=>
@@ -163,7 +190,7 @@ public sealed partial class SettingsWindow
             await PlayInstalledScene(entry);
         };
         void StopSelectedPreview(){motionPreview.Stop();}
-        void OnPreviewDeactivated(object? sender,EventArgs e){previewSuspended=true;selectedPreviewRequest?.Cancel();StopSelectedPreview();}
+        void OnPreviewDeactivated(object? sender,EventArgs e){previewSuspended=true;selectedPreviewRequest?.Cancel();StopSelectedPreview();StopCardMotion();}
         void OnPreviewActivated(object? sender,EventArgs e){previewSuspended=false;if(body.IsVisible)resumeSelectedPreview?.Invoke();}
         Deactivated+=OnPreviewDeactivated;Activated+=OnPreviewActivated;
         body.IsVisibleChanged+=(_,_)=>{if(!body.IsVisible){selectedPreviewRequest?.Cancel();StopSelectedPreview();}else if(!previewSuspended)resumeSelectedPreview?.Invoke();};
@@ -192,6 +219,24 @@ public sealed partial class SettingsWindow
         ArrangeInspector();
         ArrangeResults();
         selection.Visibility=Visibility.Collapsed;
+        // Animated covers play while the pointer is on a card; one at a time, from the bytes already loaded.
+        void StopCardMotion()
+        {
+            cardMotion.Stop();
+            if(hoverImage!=null&&hoverStill!=null)hoverImage.Source=hoverStill;
+            hoverImage=null;hoverStill=null;
+        }
+        async void PlayCard(SteamWorkshopPublicItem item,Image image)
+        {
+            StopCardMotion();
+            if(Draft.ReduceMotion||previewSuspended||item.Preview==null||!artworkCache.TryGetValue(item.Preview,out var bytes)||!IsGif(bytes))return;
+            hoverImage=image;hoverStill=image.Source;
+            try{await cardMotion.ShowImageAsync(bytes,pageCancellation);}
+            catch(OperationCanceledException){}
+            catch(Exception ex){app.Store.Log(ex);StopCardMotion();}
+        }
+        body.IsVisibleChanged+=(_,_)=>{if(!body.IsVisible)StopCardMotion();};
+        body.Unloaded+=(_,_)=>StopCardMotion();
         async Task<bool> LoadPreviewAsync(SteamWorkshopPublicItem item, Image image, SemaphoreSlim slots,int maxSize,CancellationToken token)
         {
             if (item.Preview == null||getPreview==null) return false;
@@ -327,7 +372,7 @@ public sealed partial class SettingsWindow
                 request.Token.ThrowIfCancellationRequested();
                 selectedPreviewRequest?.Cancel();StopSelectedPreview();installedPreview=null;
                 scenePreviewAction.Visibility=scenePreviewNote.Visibility=Visibility.Collapsed;
-                cards.Children.Clear(); selectedItem = null; selectedButton=null; open.IsEnabled = false;import.IsEnabled=false;
+                StopCardMotion();cards.Children.Clear(); selectedItem = null; selectedButton=null; open.IsEnabled = false;import.IsEnabled=false;
                 selection.Visibility=Visibility.Collapsed;preview.Source=null;
                 failedRequest=null;
                 currentPage = page; pageLabel.Text = Localization.Text("Page") + " " + page;
@@ -340,17 +385,24 @@ public sealed partial class SettingsWindow
                 var previews = new List<Task>();
                 foreach (var item in items)
                 {
-                    var image = new Image { Width = 166, Height = 94, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center };
-                    var card = new StackPanel { Width = 166 };
-                    card.Children.Add(new Border{Child=image,CornerRadius=new(6),Background=SettingsTheme.Card,ClipToBounds=true});
+                    var image = new Image { Width = 204, Height = 115, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center };
+                    var card = new StackPanel { Width = 204 };
+                    var art=new Grid();art.Children.Add(image);
+                    if(app.Settings.WallpaperLibrary.Any(e=>e.WorkshopId==item.Id))art.Children.Add(WorkshopBadge("In library",HorizontalAlignment.Left));
+                    else if(waiting.ContainsKey(item.Id))art.Children.Add(WorkshopBadge("Downloading",HorizontalAlignment.Left));
+                    card.Children.Add(new Border{Child=art,CornerRadius=new(8),Background=SettingsTheme.Card,ClipToBounds=true});
                     var title = UI.Text(item.Title,12);title.Margin=new(0,5,0,2);title.TextTrimming=TextTrimming.CharacterEllipsis;
                     card.Children.Add(title);
-                    var subtitle = UI.Caption(Localization.Text(item.Type), 10, UI.Muted); card.Children.Add(subtitle);
+                    string kind=Localization.Text(item.Type);
+                    if(item.Subscriptions is {} subscribers)kind+=" · "+Localization.Format("{0} subscribers",CompactCount(subscribers));
+                    var subtitle = UI.Caption(kind, 10, UI.Muted); card.Children.Add(subtitle);
                     var button = new Button { Content = card, Margin = new(0, 0, 8, 8), Padding = new(5), Background = SettingsTheme.CardRaised,
                         Foreground = SettingsTheme.Bone, BorderBrush = SettingsTheme.Line, HorizontalContentAlignment = HorizontalAlignment.Left,
                         ToolTip = item.Title + Environment.NewLine + item.Tags };
                     UI.Named(button, item.Title);
                     button.Click += async (_, _) => await ShowSelected(item,button);
+                    button.MouseEnter+=(_,_)=>PlayCard(item,image);
+                    button.MouseLeave+=(_,_)=>StopCardMotion();
                     cards.Children.Add(button);
                     previews.Add(LoadPreviewAsync(item,image,slots,320,request.Token));
                 }
@@ -387,6 +439,76 @@ public sealed partial class SettingsWindow
             }
         }
 
+        foreach(string genreName in new[]{"","Anime","Landscape","Nature","Abstract","Cyberpunk","Fantasy","Relaxing","Pixel art","Sci-Fi"})
+        {
+            var chip=new Button{Content=UI.Caption(genreName.Length==0?"All genres":genreName,12,SettingsTheme.Bone),Tag=genreName,Padding=new(11,5,11,5),Margin=new(0,0,6,6),
+                Background=Brushes.Transparent,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),Cursor=Cursors.Hand,Template=WallpaperPillTemplate()};
+            WallpaperArea(chip,"workshop-genre:"+(genreName.Length==0?"all":genreName),genreName.Length==0?"All genres":genreName);
+            chip.Click+=(_,_)=>genre.SelectedValue=genreName;
+            genreChips.Children.Add(chip);
+        }
+        void MarkGenre()
+        {
+            foreach(Button chip in genreChips.Children)
+                chip.Background=Equals(chip.Tag,(string?)genre.SelectedValue??"")?SettingsTheme.SelectionSurface:Brushes.Transparent;
+        }
+        genre.SelectionChanged+=(_,_)=>MarkGenre();MarkGenre();
+        void ShowQueue()=>queue.Visibility=queueRows.Children.Count>0?Visibility.Visible:Visibility.Collapsed;
+        // Opening an item in Steam starts watching it: once Steam has it, it joins the library on its own.
+        void Watch(SteamWorkshopPublicItem item)
+        {
+            if(waiting.ContainsKey(item.Id)||app.Settings.WallpaperLibrary.Any(e=>e.WorkshopId==item.Id))return;
+            var row=new Grid{Margin=new(0,0,0,6)};
+            row.ColumnDefinitions.Add(new ColumnDefinition());row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+            var text=new StackPanel();
+            var name=UI.Text(item.Title,12,SettingsTheme.Bone);name.TextTrimming=TextTrimming.CharacterEllipsis;
+            var state=UI.Caption("Subscribe in Steam; MayBi adds it when the download finishes.",11,UI.Muted);Accessibility.Live(state);
+            var bar=new ProgressBar{IsIndeterminate=true,Height=3,Margin=new(0,5,12,0),Foreground=SettingsTheme.NeutralAccent,Background=SettingsTheme.Line,BorderThickness=new(0)};
+            text.Children.Add(name);text.Children.Add(state);text.Children.Add(bar);
+            var action=UI.CaptionButton("Cancel",()=>{});
+            Grid.SetColumn(action,1);action.VerticalAlignment=VerticalAlignment.Center;
+            row.Children.Add(text);row.Children.Add(action);
+            queueRows.Children.Add(row);ShowQueue();
+            async Task Run()
+            {
+                using var watch=CancellationTokenSource.CreateLinkedTokenSource(pageCancellation);
+                waiting[item.Id]=watch;
+                bar.Visibility=Visibility.Visible;bar.IsIndeterminate=true;
+                action.Content=UI.Caption("Cancel",12);
+                Accessibility.Announce(state,Localization.Text("Subscribe in Steam; MayBi adds it when the download finishes."));
+                string outcome="timeout";
+                try
+                {
+                    var until=DateTime.UtcNow.AddMinutes(10);
+                    while(DateTime.UtcNow<until)
+                    {
+                        if(await importDownloaded(item.Id,watch.Token)){outcome="added";break;}
+                        await Task.Delay(TimeSpan.FromSeconds(5),watch.Token);
+                    }
+                }
+                catch(OperationCanceledException){outcome="cancelled";}
+                catch(Exception error){app.Store.Log(error);outcome="failed";}
+                finally{waiting.Remove(item.Id);}
+                if(pageCancellation.IsCancellationRequested)return;
+                bar.Visibility=Visibility.Collapsed;
+                Accessibility.Announce(state,Localization.Text(outcome switch
+                {
+                    "added"=>"Added to the library. Find it in My wallpapers.",
+                    "cancelled"=>"Stopped watching. Steam keeps downloading on its own.",
+                    "failed"=>"Could not add this wallpaper. Check that Steam finished downloading it, then try again.",
+                    _=>"Steam did not finish in 10 minutes. Check Steam downloads, then try again."
+                }));
+                if(outcome=="added"){action.Content=UI.Caption("Hide",12);}
+                else action.Content=UI.Caption("Try again",12);
+            }
+            action.Click+=async(_,_)=>
+            {
+                if(waiting.TryGetValue(item.Id,out var running)){running.Cancel();return;}
+                if(state.Text==Localization.Text("Added to the library. Find it in My wallpapers.")){queueRows.Children.Remove(row);ShowQueue();return;}
+                await Run();
+            };
+            _=Run();
+        }
         search.Click += async (_, _) => await BrowseAsync(1);
         retry.Click += async (_, _) => {if(failedRequest is {} failed)await BrowseAsync(failed.Page,failed);};
         query.KeyDown += async (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; await BrowseAsync(1); } };
@@ -406,7 +528,7 @@ public sealed partial class SettingsWindow
         open.Click += (_, _) =>
         {
             if (selectedItem == null||app.DiagnosticMode) return;
-            try { using var steam=Process.Start(new ProcessStartInfo(WallpaperLibraryService.WorkshopUri(selectedItem.Id).AbsoluteUri) { UseShellExecute = true }); }
+            try { using var steam=Process.Start(new ProcessStartInfo(WallpaperLibraryService.WorkshopUri(selectedItem.Id).AbsoluteUri) { UseShellExecute = true }); Watch(selectedItem); }
             catch (Exception ex) { app.Store.Log(ex); Accessibility.Announce(status, Localization.Text("Could not open Steam. Open the official Workshop with the selected item ID.")); }
         };
         import.Click+=async(_,_)=>
@@ -431,8 +553,8 @@ public sealed partial class SettingsWindow
             finally{copying=false;if(!pageCancellation.IsCancellationRequested)import.IsEnabled=selectedItem!=null;}
         };
         body.Unloaded+=(_,_)=>{artworkCache.Clear();artworkBytes=0;};
-        body.Children.Add(searchLabel);body.Children.Add(query);body.Children.Add(controls);body.Children.Add(advanced);
-        body.Children.Add(status);body.Children.Add(results);
+        body.Children.Add(searchLabel);body.Children.Add(query);body.Children.Add(controls);body.Children.Add(genreChips);body.Children.Add(advanced);
+        body.Children.Add(queue);body.Children.Add(status);body.Children.Add(results);
         return body;
     }
 }
