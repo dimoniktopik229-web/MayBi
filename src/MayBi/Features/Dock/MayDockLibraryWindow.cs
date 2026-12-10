@@ -159,11 +159,10 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         Grid.SetColumn(placeholder,1);searchGrid.Children.Add(placeholder);searchOuter.Child=searchGrid;Grid.SetColumn(searchOuter,1);header.Children.Add(searchOuter);
         var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
         refresh=Tool("Refresh installed apps","↻",()=>Discover(),42);add=Tool("Add application","＋",ShowAdd,42);
-        refresh.Content=Icons.Create("reset",18,Ink);add.Content=Icons.Create("plus",18,Ink);
         layout=Tool("Library layout","",ToggleSettings,42);layout.Content=Icons.Create("settings",20,Ink);
         sort=Tool("Sort applications","",ShowSort,42);
         sort.Content=Icons.Create("sort-category",20,Ink);
-        var closeButton=Tool("Close application library","×",CloseWithLibraryMotion,42);closeButton.Content=Icons.Create("x",18,Ink);actions.Children.Add(sort);actions.Children.Add(layout);actions.Children.Add(refresh);actions.Children.Add(add);actions.Children.Add(closeButton);Grid.SetColumn(actions,2);header.Children.Add(actions);root.Children.Add(header);
+        var closeButton=Tool("Close application library","×",CloseWithLibraryMotion,42);actions.Children.Add(sort);actions.Children.Add(layout);actions.Children.Add(refresh);actions.Children.Add(add);actions.Children.Add(closeButton);Grid.SetColumn(actions,2);header.Children.Add(actions);root.Children.Add(header);
 
         body.RowDefinitions.Add(new(){Height=GridLength.Auto});body.RowDefinitions.Add(new(){Height=GridLength.Auto});body.RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});
         var modeRow=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,13)};
@@ -1041,7 +1040,10 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     }
     private static Button Tool(string caption,string content,Action action,double size,bool alreadyLocalized=false)
     {
-        var button=ButtonFrame(caption,alreadyLocalized);button.Content=new TextBlock{Text=content,Foreground=Ink,FontSize=20,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        var button=ButtonFrame(caption,alreadyLocalized);
+        // Symbols are drawn as line icons; page numbers stay text.
+        string? icon=content switch{"‹"=>"back","›"=>"chevron-right","＋"=>"plus","×"=>"x","↻"=>"reset",_=>null};
+        button.Content=icon!=null?Icons.Create(icon,18,Ink):new TextBlock{Text=content,Foreground=Ink,FontSize=20,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         button.Width=size;button.Height=size;button.Margin=new(5,0,0,0);button.Background=Fill;button.BorderBrush=Line;button.BorderThickness=new(1);button.ToolTip=alreadyLocalized?caption:Localization.Text(caption);button.Click+=(_,_)=>action();return button;
     }
     private static Button ButtonFrame(string caption,bool localized)
