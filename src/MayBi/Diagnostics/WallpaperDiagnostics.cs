@@ -44,6 +44,7 @@ internal static class WallpaperDiagnostics
         app.Settings.WallpaperLibrary=new(){imageEntry,videoEntry,scene};app.Settings.WallpaperAssignments=new();app.Settings.WallpaperProfiles=new();
         app.Settings.WallpaperLockProfiles=new();
         app.Settings.WallpaperEnabled=false;app.Settings.WallpaperEnginePath=executable;
+        app.Settings.WallpaperSceneResolution="Display";
         var desktop=new WallpaperTests.FakeDesktop();var launches=new List<System.Diagnostics.ProcessStartInfo>();using var manager=new WallpaperController(app.Settings,app.Store.Log,desktop,new WallpaperEngineClient(launches.Add,_=>true),Path.Combine(directory,"wallpaper-runtime.json"));
         desktop.Displays[1]=desktop.Displays[1] with {Bounds=new(1920,0,1080,1920)};
         var lockRequests=new List<(WallpaperLockScreenSource Source,byte[] Image)>();
@@ -308,10 +309,10 @@ internal static class WallpaperDiagnostics
             sceneAuthor.Value=1.5;
             var applyProperties=ActionButton("Apply wallpaper properties");applyProperties.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(150);
             check("Wallpaper scene and author properties reach only the fake engine launcher",launches.Count==2&&launches[0].ArgumentList.Contains("openWallpaper")&&launches[1].ArgumentList.Contains("applyProperties"));
-            for(int attempt=0;attempt<80&&!sceneFrames.Any(frame=>frame.Width==1600&&frame.PropertiesJson.Contains("1.5"));attempt++)await Task.Delay(50);
-            check("Desktop scene preview replaces the 640-pixel cover with an author-rendered frame",
-                Area("wallpaper-preview:image") is Image{Source:BitmapSource{PixelWidth:1600}}&&
-                sceneFrames.Any(frame=>frame.Width==1600&&frame.Height==900&&frame.PropertiesJson.Contains("1.5")));
+            for(int attempt=0;attempt<80&&!sceneFrames.Any(frame=>frame.Width==1920&&frame.PropertiesJson.Contains("1.5"));attempt++)await Task.Delay(50);
+            check("Desktop scene preview uses an author-rendered frame at the display resolution",
+                Area("wallpaper-preview:image") is Image{Source:BitmapSource{PixelWidth:1920,PixelHeight:1080}}&&
+                sceneFrames.Any(frame=>frame.Width==1920&&frame.Height==1080&&frame.PropertiesJson.Contains("1.5")));
             var page=(FrameworkElement)typeof(SettingsWindow).GetField("page",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(window)!;page.UpdateLayout();Save(page,Path.Combine(directory,"wallpapers-full-form.png"));
             Library().SelectedItem=videoEntry;await Task.Delay(150);
             check("Selecting a video shows the volume row again",VolumeRowVisible());
@@ -439,6 +440,7 @@ internal static class WallpaperDiagnostics
         settings.WallpaperLibrary=[entry];settings.WallpaperAssignments=[];settings.WallpaperProfiles=[];
         settings.WallpaperLockProfiles=[];
         settings.WallpaperEnabled=false;settings.WallpaperEnginePath="";
+        settings.WallpaperSceneResolution="Display";
         bool bundled=WallpaperSceneHost.Resolve("",AppContext.BaseDirectory).Length>0;
         settings.WallpaperSceneHostPath=bundled?"":host;
         settings.WallpaperSceneAssetsPath=assets;
@@ -476,9 +478,9 @@ internal static class WallpaperDiagnostics
             window.UpdateLayout();
             Save(window,Path.Combine(directory,"wallpapers-workshop-author-controls.png"));
             var preview=Diagnostics.Descendants(window).OfType<Image>().Single(x=>UI.Identity(x)=="wallpaper-preview:image");
-            for(int attempt=0;attempt<240&&preview.Source is not BitmapSource{PixelWidth:1600};attempt++)await Task.Delay(50);
-            check("Lost Landscape uses a real 1600×900 desktop preview from SceneHost",
-                preview.Source is BitmapSource{PixelWidth:1600,PixelHeight:900});
+            for(int attempt=0;attempt<240&&preview.Source is not BitmapSource{PixelWidth:2560};attempt++)await Task.Delay(50);
+            check("Lost Landscape uses a 2560×1440 desktop preview from SceneHost",
+                preview.Source is BitmapSource{PixelWidth:2560,PixelHeight:1440});
             viewport.ScrollToTop();
             window.UpdateLayout();
             Save(window,Path.Combine(directory,"wallpapers-workshop-sharp-preview.png"));

@@ -9981,5 +9981,10 @@
   "Installs new releases for you": "Сам устанавливает новые версии",
   "Example only · updates come from the MayBi release page": "Только пример · обновления приходят со страницы релизов MayBi",
   "Release notes from GitHub": "Описание изменений с GitHub",
-  "Example only · notes come with each MayBi release": "Только пример · описание приходит вместе с каждым релизом MayBi"
+  "Example only · notes come with each MayBi release": "Только пример · описание приходит вместе с каждым релизом MayBi",
+  "Static preview": "Без анимации",
+  "MayBi scene helper": "Рендерер сцен MayBi",
+  "The exact scene preview requires the MayBi scene renderer.": "Для точного предпросмотра нужен рендерер сцен MayBi.",
+  "This preview uses the scene cover. The exact image requires the MayBi scene renderer.": "Показана обложка сцены. Для точного изображения нужен рендерер MayBi.",
+  "The scene renderer is required to set this scene on the lock screen.": "Чтобы установить эту сцену на экран блокировки, нужен рендерер."
 }
