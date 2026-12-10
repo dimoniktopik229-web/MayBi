@@ -33,12 +33,11 @@ public sealed partial class SettingsWindow
         workshopPreviewOverride=preview;
     }
 
-    private static bool IsGif(byte[] bytes)=>bytes.Length>5&&bytes[0]=='G'&&bytes[1]=='I'&&bytes[2]=='F'&&bytes[3]=='8';
     private static Border WorkshopBadge(string text,HorizontalAlignment side)
     {
-        var label=UI.Text(Localization.Text(text),10,Brushes.White);
+        var label=UI.Caption(text,10,Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.Bone);
         return new Border{Child=label,HorizontalAlignment=side,VerticalAlignment=VerticalAlignment.Top,Margin=new(6),Padding=new(7,2,7,3),
-            CornerRadius=new(8),Background=Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush("#E6101113")};
+            CornerRadius=new(8),Background=Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.FloatingSurface};
     }
     // 38 → "38", 12 400 → "12,4 тыс.", 1 200 000 → "1,2 млн".
     private static string CompactCount(long value)=>value switch
@@ -164,8 +163,11 @@ public sealed partial class SettingsWindow
         ImageSource? fallbackArtwork=null;
         bool previewSuspended=false;
         Image? hoverImage=null;ImageSource? hoverStill=null;
-        var cardMotion=new WallpaperInlinePreview(frame=>{if(hoverImage!=null)hoverImage.Source=frame;},app.Store.Log);
+        Border? hoverBadge=null;
+        CancellationTokenSource? hoverRequest=null;
         Action? resumeSelectedPreview=null;
+        WallpaperInlinePreview cardMotion=null!;
+        cardMotion=new WallpaperInlinePreview(frame=>{if(hoverImage!=null)hoverImage.Source=frame;},error=>{app.Store.Log(error);MarkStatic();});
         var approvedScenes=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var motionPreview=new WallpaperInlinePreview(source=>
         {
@@ -185,7 +187,7 @@ public sealed partial class SettingsWindow
         }
         scenePreviewAction.Click+=async(_,_)=>
         {
-            if(installedPreview is not {} entry)return;
+            if(Draft.ReduceMotion||installedPreview is not {} entry)return;
             approvedScenes.Add(entry.Path);scenePreviewNote.Visibility=Visibility.Collapsed;
             await PlayInstalledScene(entry);
         };
@@ -220,24 +222,45 @@ public sealed partial class SettingsWindow
         ArrangeResults();
         selection.Visibility=Visibility.Collapsed;
         // Animated covers play while the pointer is on a card; one at a time, from the bytes already loaded.
-        void StopCardMotion()
+        void StopCardMotion(bool resume=false)
         {
-            cardMotion.Stop();
-            if(hoverImage!=null&&hoverStill!=null)hoverImage.Source=hoverStill;
-            hoverImage=null;hoverStill=null;
+            hoverRequest?.Cancel();hoverRequest=null;cardMotion.Stop();
+            if(hoverImage==null)return;
+            hoverImage.Source=hoverStill;
+            hoverImage=null;hoverStill=null;hoverBadge=null;
+            if(resume&&body.IsVisible&&!previewSuspended)resumeSelectedPreview?.Invoke();
         }
-        async void PlayCard(SteamWorkshopPublicItem item,Image image)
+        void MarkStatic()
         {
+            if(hoverBadge!=null)hoverBadge.Visibility=Visibility.Visible;
+            StopCardMotion(true);
+        }
+        async void PlayCard(SteamWorkshopPublicItem item,Image image,Border badge,bool remoteMotion,string localMotion)
+        {
+            if(Draft.ReduceMotion||previewSuspended||!body.IsVisible||ReferenceEquals(hoverImage,image)||
+                badge.Visibility==Visibility.Visible||!remoteMotion&&localMotion.Length==0)return;
             StopCardMotion();
-            if(Draft.ReduceMotion||previewSuspended||item.Preview==null||!artworkCache.TryGetValue(item.Preview,out var bytes)||!IsGif(bytes))return;
-            hoverImage=image;hoverStill=image.Source;
-            try{await cardMotion.ShowImageAsync(bytes,pageCancellation);}
+            selectedPreviewRequest?.Cancel();StopSelectedPreview();
+            using var request=CancellationTokenSource.CreateLinkedTokenSource(pageCancellation);
+            hoverRequest=request;hoverImage=image;hoverStill=image.Source;hoverBadge=badge;
+            try
+            {
+                if(localMotion.Length>0&&WallpaperLibraryService.Kind(localMotion)=="Video")cardMotion.PlayVideo(localMotion);
+                else
+                {
+                    byte[] bytes=localMotion.Length>0?await WallpaperPreviewFrames.ReadGifAsync(localMotion,request.Token):
+                        artworkCache.TryGetValue(item.Preview!,out var cached)?cached:await getPreview!(item.Preview!,request.Token);
+                    request.Token.ThrowIfCancellationRequested();
+                    if(!await cardMotion.ShowImageAsync(bytes,request.Token)&&ReferenceEquals(hoverRequest,request))MarkStatic();
+                }
+            }
             catch(OperationCanceledException){}
-            catch(Exception ex){app.Store.Log(ex);StopCardMotion();}
+            catch(Exception ex){if(ReferenceEquals(hoverRequest,request)){app.Store.Log(ex);MarkStatic();}}
+            finally{if(ReferenceEquals(hoverRequest,request))hoverRequest=null;}
         }
         body.IsVisibleChanged+=(_,_)=>{if(!body.IsVisible)StopCardMotion();};
         body.Unloaded+=(_,_)=>StopCardMotion();
-        async Task<bool> LoadPreviewAsync(SteamWorkshopPublicItem item, Image image, SemaphoreSlim slots,int maxSize,CancellationToken token)
+        async Task<bool> LoadPreviewAsync(SteamWorkshopPublicItem item, Image image, SemaphoreSlim slots,int maxSize,CancellationToken token,Action<bool>? motionKnown=null)
         {
             if (item.Preview == null||getPreview==null) return false;
             try
@@ -268,7 +291,7 @@ public sealed partial class SettingsWindow
                         await motionPreview.ShowImageAsync(bytes,token,!Draft.ReduceMotion&&!previewSuspended&&body.IsVisible);
                         token.ThrowIfCancellationRequested();return true;
                     }
-                    var bitmap = await Task.Run(() =>
+                    var (bitmap,animated) = await Task.Run(() =>
                     {
                         using var stream = new MemoryStream(bytes, false);
                         var metadata = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand);
@@ -282,9 +305,10 @@ public sealed partial class SettingsWindow
                         var decoded = new BitmapImage(); decoded.BeginInit(); decoded.CacheOption = BitmapCacheOption.OnLoad;
                         if (width >= height) decoded.DecodePixelWidth = Math.Min(width,maxSize);
                         else decoded.DecodePixelHeight = Math.Min(height,maxSize);
-                        decoded.StreamSource = stream; decoded.EndInit(); decoded.Freeze(); return decoded;
+                        decoded.StreamSource = stream; decoded.EndInit(); decoded.Freeze();
+                        return (decoded,WallpaperPreviewFrames.CanAnimateGif(metadata,bytes.Length));
                     }, token);
-                    token.ThrowIfCancellationRequested(); image.Source = bitmap;
+                    token.ThrowIfCancellationRequested(); image.Source = bitmap;motionKnown?.Invoke(animated);
                     return true;
                 }
                 finally { slots.Release(); }
@@ -294,7 +318,7 @@ public sealed partial class SettingsWindow
             return false;
         }
         var largePreviewGate=new SemaphoreSlim(1);
-        async Task ShowSelected(SteamWorkshopPublicItem item,Button button)
+        async Task ShowSelected(SteamWorkshopPublicItem item,Button button,bool resume=false)
         {
             selectedPreviewRequest?.Cancel();StopSelectedPreview();
             installedPreview=null;fallbackArtwork=null;scenePreviewAction.Visibility=scenePreviewNote.Visibility=Visibility.Collapsed;
@@ -322,7 +346,7 @@ public sealed partial class SettingsWindow
             descriptionScroll.Visibility=item.Description.Length==0?Visibility.Collapsed:Visibility.Visible;
             descriptionScroll.ScrollToTop();
             itemStatus.Text="";
-            selection.BringIntoView();
+            if(!resume)selection.BringIntoView();
             try
             {
                 bool loaded=await LoadPreviewAsync(item,preview,largePreviewGate,1080,request.Token);
@@ -332,9 +356,7 @@ public sealed partial class SettingsWindow
                 fallbackArtwork=preview.Source;
                 // Only an already downloaded, manifest-verified Steam item is
                 // considered. Browsing never subscribes or downloads a project.
-                var local=app.Settings.WallpaperLibrary.FirstOrDefault(entry=>entry.WorkshopId==item.Id&&File.Exists(entry.Path));
-                if(local==null&&!app.DiagnosticMode)
-                    local=await Task.Run(()=>WallpaperLibraryService.FindDownloaded(WallpaperLibraryService.InstalledSteamRoots(),item.Id,request.Token),request.Token);
+                var local=await FindLocal(item,request.Token);
                 if(!ReferenceEquals(selectedPreviewRequest,request)||request.IsCancellationRequested)return;
                 installedPreview=local;
                 if(local?.Kind=="Video"&&!Draft.ReduceMotion&&!previewSuspended&&body.IsVisible)motionPreview.PlayVideo(local.Path);
@@ -342,6 +364,7 @@ public sealed partial class SettingsWindow
                     manager.ResolveSceneHost(Draft.WallpaperSceneHostPath).Length>0)
                 {
                     scenePreviewAction.Visibility=Visibility.Visible;
+                    scenePreviewAction.IsEnabled=!Draft.ReduceMotion;
                     bool approved=approvedScenes.Contains(local.Path)||app.Settings.WallpaperAssignments.Any(a=>a.EntryId==local.Id&&a.NativeSceneApproved);
                     scenePreviewNote.Visibility=approved?Visibility.Collapsed:Visibility.Visible;
                     if(approved&&!Draft.ReduceMotion&&!previewSuspended&&body.IsVisible)_=PlayInstalledScene(local);
@@ -352,7 +375,33 @@ public sealed partial class SettingsWindow
             finally{if(ReferenceEquals(selectedPreviewRequest,request))selectedPreviewRequest=null;}
         }
 
-        resumeSelectedPreview=()=>{if(selectedItem is {} item&&selectedButton is {} button)_=ShowSelected(item,button);};
+        resumeSelectedPreview=()=>{if(selectedItem is {} item&&selectedButton is {} button)_=ShowSelected(item,button,true);};
+
+        async Task<WallpaperEntry?> FindLocal(SteamWorkshopPublicItem item,CancellationToken token)
+        {
+            var entry=app.Settings.WallpaperLibrary.FirstOrDefault(local=>local.WorkshopId==item.Id&&File.Exists(local.Path));
+            return entry!=null||app.DiagnosticMode?entry:await Task.Run(()=>(WallpaperEntry?)WallpaperLibraryService.FindDownloaded(
+                WallpaperLibraryService.InstalledSteamRoots(),item.Id,token),token);
+        }
+
+        async Task LoadCard(SteamWorkshopPublicItem item,Button button,Image image,Border badge,SemaphoreSlim slots,CancellationToken token)
+        {
+            bool animated=false;
+            await LoadPreviewAsync(item,image,slots,320,token,value=>animated=value);
+            string path="";
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                if((!animated||item.Type=="Video")&&await FindLocal(item,token) is {} entry)
+                    path=WallpaperPreviewFrames.MotionPath(entry);
+            }
+            catch(OperationCanceledException){return;}
+            catch(Exception error){app.Store.Log(error);}
+            if(token.IsCancellationRequested)return;
+            badge.Visibility=animated||path.Length>0?Visibility.Collapsed:Visibility.Visible;
+            button.MouseEnter+=(_,_)=>PlayCard(item,image,badge,animated,path);
+            if(button.IsMouseOver)PlayCard(item,image,badge,animated,path);
+        }
 
         async Task BrowseAsync(int page,SteamWorkshopBrowseOptions? repeat=null)
         {
@@ -390,6 +439,9 @@ public sealed partial class SettingsWindow
                     var art=new Grid();art.Children.Add(image);
                     if(app.Settings.WallpaperLibrary.Any(e=>e.WorkshopId==item.Id))art.Children.Add(WorkshopBadge("In library",HorizontalAlignment.Left));
                     else if(waiting.ContainsKey(item.Id))art.Children.Add(WorkshopBadge("Downloading",HorizontalAlignment.Left));
+                    var still=WorkshopBadge("Static preview",HorizontalAlignment.Left);
+                    still.VerticalAlignment=VerticalAlignment.Bottom;still.Visibility=Visibility.Collapsed;
+                    art.Children.Add(still);
                     card.Children.Add(new Border{Child=art,CornerRadius=new(8),Background=SettingsTheme.Card,ClipToBounds=true});
                     var title = UI.Text(item.Title,12);title.Margin=new(0,5,0,2);title.TextTrimming=TextTrimming.CharacterEllipsis;
                     card.Children.Add(title);
@@ -400,11 +452,10 @@ public sealed partial class SettingsWindow
                         Foreground = SettingsTheme.Bone, BorderBrush = SettingsTheme.Line, HorizontalContentAlignment = HorizontalAlignment.Left,
                         ToolTip = item.Title + Environment.NewLine + item.Tags };
                     UI.Named(button, item.Title);
-                    button.Click += async (_, _) => await ShowSelected(item,button);
-                    button.MouseEnter+=(_,_)=>PlayCard(item,image);
-                    button.MouseLeave+=(_,_)=>StopCardMotion();
+                    button.Click += async (_, _) => {StopCardMotion();await ShowSelected(item,button);};
+                    button.MouseLeave+=(_,_)=>{if(ReferenceEquals(hoverImage,image))StopCardMotion(true);};
                     cards.Children.Add(button);
-                    previews.Add(LoadPreviewAsync(item,image,slots,320,request.Token));
+                    previews.Add(LoadCard(item,button,image,still,slots,request.Token));
                 }
                 await Task.WhenAll(previews);
             }
