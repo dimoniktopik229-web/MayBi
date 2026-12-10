@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 namespace MayBi;
 internal static class MayBiReleaseDownload
 {
-    internal static async Task<string> Download(MayBiReleaseIdentity identity,MayBiRelease release,string folder,Action<string,string> verify,Action<string,Version> inspect,HttpMessageHandler? transport=null,CancellationToken token=default)
+    internal static async Task<string> Download(MayBiReleaseIdentity identity,MayBiRelease release,string folder,Action<string,string> verify,Action<string,Version> inspect,HttpMessageHandler? transport=null,CancellationToken token=default,IProgress<int>? progress=null)
     {
         var asset=release.Installer??throw new InvalidDataException("This release has no verified installer for this architecture.");
         string tag="v"+release.Version.ToString(3),root="https://github.com/"+identity.Repository;
@@ -34,11 +34,13 @@ internal static class MayBiReleaseDownload
                 using var input=await response.Content.ReadAsStreamAsync(lifetime.Token);
                 using(var output=new FileStream(partial,FileMode.CreateNew,FileAccess.Write,FileShare.None,81920,true))
                 {
-                    byte[] bytes=new byte[81920];long total=0;int count;
+                    byte[] bytes=new byte[81920];long total=0;int count,previousPercent=-1;
                     while((count=await input.ReadAsync(bytes,lifetime.Token))>0)
                     {
                         total+=count;if(total>asset.Size)throw new InvalidDataException("Installer exceeds release size.");
                         await output.WriteAsync(bytes.AsMemory(0,count),lifetime.Token);
+                        int percent=(int)(total*100/asset.Size);
+                        if(percent!=previousPercent){progress?.Report(percent);previousPercent=percent;}
                     }
                     if(total!=asset.Size)throw new InvalidDataException("Installer download is incomplete.");
                 }
