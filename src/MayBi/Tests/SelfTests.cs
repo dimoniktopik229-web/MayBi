@@ -31,6 +31,7 @@ internal static class SelfTests
         PetCharactersTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         GameBoostTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         SettingsPresetFileTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
+        SetupShareLinkTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         PresetScheduleTests.Run(Test);
         CaptureToolsTests.Run(Test);
         LocalMediaEditTests.Run(Test); MediaTimelineProjectTests.Run(Test); BundledFFmpegTests.Run(Test);

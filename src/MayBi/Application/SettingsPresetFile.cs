@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
 using System.Text;
@@ -52,13 +53,36 @@ internal static class SettingsPresetFile
         nameof(Settings.PowerTimerAppearance), nameof(Settings.StartRecommendedRows),
     }, name => typeof(Settings).GetProperty(name)!);
 
-    internal static string Export(string name, Settings settings)
+    // MayDock's look and motion travel in their own "dock" object, so an older MayBi
+    // reading a newer file keeps its own dock. Only numbers, switches and built-in
+    // choices; never pins, icons, names or the monitor (they are paths and personal).
+    private static readonly PropertyInfo[] DockProperties = Array.ConvertAll(new[]
+    {
+        nameof(Settings.MayDockEdge), nameof(Settings.MayDockMagnify), nameof(Settings.MayDockShowNames),
+        nameof(Settings.MayDockIconSize), nameof(Settings.MayDockMagnification), nameof(Settings.MayDockSpacing),
+        nameof(Settings.MayDockOpacity), nameof(Settings.MayDockCornerRadius), nameof(Settings.MayDockIdleOpacity),
+        nameof(Settings.MayDockIdleMonochrome), nameof(Settings.MayDockIdleRail),
+        nameof(Settings.MayDockHoverAnimationMs), nameof(Settings.MayDockHideAnimationMs), nameof(Settings.MayDockIconStyle),
+        nameof(Settings.MayDockSegmented), nameof(Settings.MayDockSeparatorSize), nameof(Settings.MayDockWaveWidth),
+        nameof(Settings.MayDockIndicatorStyle), nameof(Settings.MayDockIndicatorLength), nameof(Settings.MayDockIndicatorThickness),
+        nameof(Settings.MayDockIndicatorOpacity), nameof(Settings.MayDockPinnedSizePercent),
+        nameof(Settings.MayDockRunningSizePercent), nameof(Settings.MayDockUtilitySizePercent),
+    }, name => typeof(Settings).GetProperty(name)!);
+
+    private const int MaxWallpaperNameLength = 80;
+
+    // compact: only what differs from MayBi's defaults, marked so that a reader fills
+    // everything else with defaults. That keeps a share link short enough for a QR code
+    // and still reproduces the sender's look exactly.
+    internal static string Export(string name, Settings settings, bool compact = false)
     {
         var appearance = new Settings();
         var included = new List<PropertyInfo>();
-        foreach (var property in SharedProperties)
+        IMayDockSurfaceSettings dockSource = settings.MayDockIndependentDisplays && settings.MayDockDisplayProfiles.Count > 0
+            ? settings.MayDockDisplayProfiles[0] : settings;
+        foreach (var property in SharedProperties.Concat(DockProperties))
         {
-            var value = property.GetValue(settings);
+            object? value = IsDock(property) ? DockValue(dockSource, property) : property.GetValue(settings);
             if (value is double number && !double.IsFinite(number)) continue;
 
             var json = JsonSerializer.SerializeToElement(value, property.PropertyType);
@@ -71,21 +95,57 @@ internal static class SettingsPresetFile
 
         // Validate built-in choices and IDs before serializing any appearance text.
         appearance.Normalize();
+        var defaults = compact ? Defaults() : null;
         var values = new Dictionary<string, object?>();
+        var dock = new Dictionary<string, object?>();
         foreach (var property in included)
-            values.Add(property.Name, property.GetValue(appearance));
+        {
+            var value = property.GetValue(appearance);
+            if (defaults != null && SameValue(property, value, property.GetValue(defaults))) continue;
+            (IsDock(property) ? dock : values).Add(property.Name, value);
+        }
 
-        return JsonSerializer.Serialize(new { format = Format, name = NormalizeName(name), values });
+        var document = new Dictionary<string, object?> { ["format"] = Format, ["name"] = NormalizeName(name) };
+        if (compact) document["base"] = DefaultsBase;
+        document["values"] = values;
+        if (dock.Count > 0) document["dock"] = dock;
+        if (CurrentWallpaper(settings) is { } wallpaper)
+            document["wallpaper"] = new Dictionary<string, string> { ["name"] = wallpaper.Name, ["workshop"] = wallpaper.WorkshopId };
+        return JsonSerializer.Serialize(document);
+    }
+
+    // The wallpaper itself is never copied: only a Steam Workshop item number, which the
+    // friend can open or already has. A picture or video from someone's disk stays theirs.
+    internal static SharedWallpaper? CurrentWallpaper(Settings settings)
+    {
+        if (!settings.WallpaperEnabled) return null;
+        foreach (var assignment in settings.WallpaperAssignments)
+        {
+            var entry = settings.WallpaperLibrary.FirstOrDefault(item => item.Id == assignment.EntryId);
+            if (entry is { WorkshopId.Length: > 0 } && WallpaperLibraryService.WorkshopId(entry.WorkshopId) == entry.WorkshopId)
+                return new SharedWallpaper(CleanLabel(entry.Name, MaxWallpaperNameLength), entry.WorkshopId);
+        }
+        return null;
     }
 
     internal static bool TryRead(string text, Settings current, out string name, out string snapshot)
     {
-        name = snapshot = "";
+        bool read = TryRead(text, current, out var setup);
+        name = setup?.Name ?? "";
+        snapshot = setup?.Snapshot ?? "";
+        return read;
+    }
+
+    internal static bool TryRead(string text, Settings current, [NotNullWhen(true)] out SharedSetup? setup)
+    {
+        setup = null;
         if (string.IsNullOrEmpty(text) || text.Length > MaxBytes || Encoding.UTF8.GetByteCount(text) > MaxBytes)
             return false;
 
         var overlay = new Dictionary<PropertyInfo, object?>();
         string fileName;
+        bool fromDefaults = false, dockIncluded = false;
+        SharedWallpaper? wallpaper = null;
         try
         {
             using var document = JsonDocument.Parse(text);
@@ -95,21 +155,42 @@ internal static class SettingsPresetFile
                 !root.TryGetProperty("values", out var values) || values.ValueKind != JsonValueKind.Object)
                 return false;
 
-            foreach (var property in SharedProperties)
+            // A base this MayBi does not understand could mean anything; refuse rather than guess.
+            if (root.TryGetProperty("base", out var baseValue))
             {
-                if (!values.TryGetProperty(property.Name, out var json) || !TryFilterValue(property, json, out var filtered)) continue;
-
-                var value = filtered.Deserialize(property.PropertyType);
-                if (value is double number && !double.IsFinite(number)) return false;
-                overlay.Add(property, value);
+                if (baseValue.ValueKind != JsonValueKind.String || !baseValue.ValueEquals(DefaultsBase)) return false;
+                fromDefaults = true;
             }
 
-            if (overlay.Count == 0) return false;
+            if (!ReadValues(values, SharedProperties, overlay)) return false;
+            if (root.TryGetProperty("dock", out var dock))
+            {
+                if (dock.ValueKind != JsonValueKind.Object) return false;
+                int before = overlay.Count;
+                if (!ReadValues(dock, DockProperties, overlay)) return false;
+                dockIncluded = overlay.Count > before;
+            }
+            if (root.TryGetProperty("wallpaper", out var shared))
+            {
+                if (shared.ValueKind != JsonValueKind.Object) return false;
+                wallpaper = ReadWallpaper(shared);
+            }
+
+            if (overlay.Count == 0 && !fromDefaults) return false;
             fileName = NormalizeName(root.TryGetProperty("name", out var title) && title.ValueKind == JsonValueKind.String
                 ? title.GetString() : null);
         }
         catch (JsonException) { return false; }
         catch (InvalidOperationException) { return false; } // Invalid Unicode escapes in JSON strings.
+
+        if (fromDefaults)
+        {
+            // Everything the sender left at MayBi's default is the default for the friend too.
+            var defaults = Defaults();
+            foreach (var property in SharedProperties.Concat(DockProperties))
+                if (!overlay.ContainsKey(property)) overlay.Add(property, property.GetValue(defaults));
+            dockIncluded = true;
+        }
 
         var candidate = JsonSerializer.Deserialize<Settings>(SettingsPresetPolicy.Capture(current))!;
         foreach (var (property, value) in overlay)
@@ -119,10 +200,77 @@ internal static class SettingsPresetFile
             ThemePalette.ImportLegacyAccent(candidate, candidate.Accent);
         candidate.ThemeMigrated = true;
 
+        // A friend who keeps a separate dock on each display gets the shared dock on all of them.
+        foreach (var profile in candidate.MayDockDisplayProfiles)
+            foreach (var (property, value) in overlay)
+                if (IsDock(property) && typeof(MayDockDisplayProfile).GetProperty(property.Name) is { CanWrite: true } target)
+                    target.SetValue(profile, value);
+
+        // Only a wallpaper already in the friend's own library is put on their screens.
+        bool wallpaperFound = false, wallpaperApplied = false;
+        if (wallpaper != null && candidate.WallpaperLibrary.FirstOrDefault(entry => entry.WorkshopId == wallpaper.WorkshopId) is { } owned)
+        {
+            wallpaperFound = true;
+            if (candidate.WallpaperAssignments.Count > 0)
+            {
+                foreach (var assignment in candidate.WallpaperAssignments) assignment.EntryId = owned.Id;
+                candidate.WallpaperEnabled = wallpaperApplied = true;
+            }
+        }
+
         candidate.Normalize();
-        snapshot = SettingsPresetPolicy.Capture(candidate);
-        name = fileName;
+        setup = new SharedSetup(fileName, SettingsPresetPolicy.Capture(candidate), dockIncluded, wallpaper, wallpaperFound, wallpaperApplied);
         return true;
+    }
+
+    private const string DefaultsBase = "defaults";
+
+    private static Settings Defaults()
+    {
+        var defaults = new Settings();
+        defaults.Normalize();
+        return defaults;
+    }
+
+    private static bool IsDock(PropertyInfo property) => Array.IndexOf(DockProperties, property) >= 0;
+
+    private static object? DockValue(IMayDockSurfaceSettings source, PropertyInfo property) =>
+        source is Settings settings ? property.GetValue(settings)
+            : source.GetType().GetProperty(property.Name) is { } own ? own.GetValue(source) : property.GetValue(source);
+
+    private static bool SameValue(PropertyInfo property, object? left, object? right) =>
+        JsonSerializer.Serialize(left, property.PropertyType) == JsonSerializer.Serialize(right, property.PropertyType);
+
+    private static bool ReadValues(JsonElement values, PropertyInfo[] allowed, Dictionary<PropertyInfo, object?> overlay)
+    {
+        foreach (var property in allowed)
+        {
+            if (!values.TryGetProperty(property.Name, out var json) || !TryFilterValue(property, json, out var filtered)) continue;
+
+            var value = filtered.Deserialize(property.PropertyType);
+            if (value is double number && !double.IsFinite(number)) return false;
+            overlay.Add(property, value);
+        }
+        return true;
+    }
+
+    private static SharedWallpaper? ReadWallpaper(JsonElement shared)
+    {
+        if (!shared.TryGetProperty("workshop", out var workshop) || workshop.ValueKind != JsonValueKind.String) return null;
+        string id = workshop.GetString()!;
+        // Digits only: never a web address, path or Steam command.
+        if (id.Length is 0 or > 20 || WallpaperLibraryService.WorkshopId(id) != id) return null;
+        string label = shared.TryGetProperty("name", out var title) && title.ValueKind == JsonValueKind.String ? title.GetString()! : "";
+        return new SharedWallpaper(CleanLabel(label, MaxWallpaperNameLength), id);
+    }
+
+    // Display text from someone else: no control or formatting characters, limited length.
+    private static string CleanLabel(string? text, int limit)
+    {
+        var clean = new string((text ?? "").Where(c => !char.IsControl(c) && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format).ToArray()).Trim();
+        if (clean.Length <= limit) return clean;
+        int length = char.IsHighSurrogate(clean[limit - 1]) ? limit - 1 : limit;
+        return clean[..length].TrimEnd();
     }
 
     private static string NormalizeName(string? name)
@@ -199,3 +347,8 @@ internal static class SettingsPresetFile
     // or dots. Dots also cover bare hostnames and filenames without a directory.
     private static bool LooksLikePathOrUrl(string text) => text.AsSpan().IndexOfAny("/\\:.".AsSpan()) >= 0;
 }
+
+internal sealed record SharedWallpaper(string Name, string WorkshopId);
+
+// What a shared preset holds, for the preview shown before anything is applied.
+internal sealed record SharedSetup(string Name, string Snapshot, bool Dock, SharedWallpaper? Wallpaper, bool WallpaperFound, bool WallpaperApplied);
