@@ -158,7 +158,13 @@ internal sealed class OfficialUpdates : IDisposable
         if(matches.Length!=1)throw new InvalidDataException("Invalid or missing setup checksum.");return matches[0].Groups[1].Value.ToUpperInvariant();
     }
     internal static void VerifyFile(string path,string hash)
-    {using var file=File.OpenRead(path);if(!string.Equals(Convert.ToHexString(SHA256.HashData(file)),hash,StringComparison.Ordinal))throw new InvalidDataException("Setup checksum mismatch.");}
+    {using var file=File.OpenRead(path);VerifyStream(file,hash);}
+    // Opens setup so others can still read and run it, but nobody can change, rename or delete it while
+    // the handle is open. Keep it open from the checksum to the end of setup: the file sits in a folder
+    // the signed-in account can write, and setup runs with administrator rights.
+    internal static FileStream Pin(string path)=>new(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+    internal static void VerifyStream(Stream file,string hash)
+    {file.Position=0;if(!string.Equals(Convert.ToHexString(SHA256.HashData(file)),hash,StringComparison.Ordinal))throw new InvalidDataException("Setup checksum mismatch.");}
     internal static void InspectSetup(string path,Version expected)
     {
         using var file=File.OpenRead(path);using var reader=new BinaryReader(file);
