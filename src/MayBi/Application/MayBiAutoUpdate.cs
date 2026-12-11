@@ -11,6 +11,9 @@ internal static class MayBiAutoUpdate
     private static UpdateHandoff.StagedSetup? staged;
     internal static bool CanInstall=>Environment.ProcessPath is string path && OfficialUpdates.IsAutomaticInstallPath(path);
     private static string AttemptPath(App app)=>Path.Combine(app.Store.DirectoryPath,"maybi-auto-update-attempt.txt");
+    private static string DownloadFailurePath(App app)=>Path.Combine(app.Store.DirectoryPath,"maybi-auto-update-download-failed.txt");
+    // After a failed background download, wait this long before downloading the same version again.
+    internal static readonly TimeSpan DownloadRetryDelay=TimeSpan.FromHours(6);
     internal static async Task<UpdateHandoff.StagedSetup?> Stage(App app,IProgress<int>? progress=null)
     {
         var feed=app.ReleaseFeed;var release=feed.Available;
@@ -41,22 +44,32 @@ internal static class MayBiAutoUpdate
         try
         {
             if(!CanInstall || !app.Settings.AutoInstallMayBiUpdates || app.ReleaseFeed.Available is not {} release
-                || RecentlyAttempted(app,release.Version))return;
-            var setup=await Stage(app);if(setup==null)return;
+                || RecentlyAttempted(app,release.Version) || Recent(DownloadFailurePath(app),release.Version,DownloadRetryDelay,DateTimeOffset.UtcNow))return;
+            UpdateHandoff.StagedSetup? setup;
+            // A failed download is not retried every hour: each try can fetch hundreds of MB.
+            try{setup=await Stage(app);}
+            catch(Exception){Mark(DownloadFailurePath(app),release.Version);throw;}
+            if(setup==null)return;
             if(!app.Settings.AutoInstallMayBiUpdates || app.Quitting || setup.Version!=app.ReleaseFeed.Available?.Version) return;
-            File.WriteAllText(AttemptPath(app),setup.Version.ToString(3)+"|"+DateTimeOffset.UtcNow.ToString("O",System.Globalization.CultureInfo.InvariantCulture));
+            if(!Mark(AttemptPath(app),setup.Version))return;   // without the marker a failing installer could loop
             await await app.Dispatcher.InvokeAsync(()=>UpdateHandoff.Prepare(app,false,setup));
         }
         catch(Exception ex){app.Store.Log(ex);}
         finally{Interlocked.Exchange(ref busy,0);}
     }
     // Stops an endless download/restart loop if the installer keeps failing for one version.
-    private static bool RecentlyAttempted(App app,Version version)
+    private static bool RecentlyAttempted(App app,Version version)=>Recent(AttemptPath(app),version,TimeSpan.FromHours(24),DateTimeOffset.UtcNow);
+    internal static bool Mark(string path,Version version)
+    {
+        try{File.WriteAllText(path,version.ToString(3)+"|"+DateTimeOffset.UtcNow.ToString("O",System.Globalization.CultureInfo.InvariantCulture));return true;}
+        catch(Exception error) when(error is IOException or UnauthorizedAccessException){return false;}
+    }
+    internal static bool Recent(string path,Version version,TimeSpan window,DateTimeOffset now)
     {
         try
         {
-            string[] parts=File.ReadAllText(AttemptPath(app)).Split('|');
-            return parts.Length==2 && parts[0]==version.ToString(3) && DateTimeOffset.TryParse(parts[1],System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.RoundtripKind,out var when) && DateTimeOffset.UtcNow-when<TimeSpan.FromHours(24);
+            string[] parts=File.ReadAllText(path).Split('|');
+            return parts.Length==2 && parts[0]==version.ToString(3) && DateTimeOffset.TryParse(parts[1],System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.RoundtripKind,out var when) && now-when<window;
         }
         catch(Exception){return false;}
     }
