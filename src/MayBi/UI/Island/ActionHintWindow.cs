@@ -127,6 +127,8 @@ internal sealed class ActionHintWindow : StableWindow
             var dots = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 10, 0), Cursor = Cursors.Hand, Background = Brushes.Transparent };
             for (int i = 0; i < Math.Min(hints.Count, 6); i++)
                 dots.Children.Add(new System.Windows.Shapes.Ellipse { Width = 5, Height = 5, Margin = new(2, 0, 2, 0), Fill = i == index ? Brushes.White : UI.Brush("#40FFFFFF") });
+            var counter = UI.Text((index + 1) + "/" + hints.Count, 10.5, UI.Muted); counter.Margin = new(6, 0, 0, 0); counter.VerticalAlignment = VerticalAlignment.Center; counter.TextWrapping = TextWrapping.NoWrap;
+            dots.Children.Add(counter);
             dots.ToolTip = Localization.Format("{0} of {1} · click for the next", index + 1, hints.Count);
             dots.MouseLeftButtonUp += (_, e) => { e.Handled = true; NextRequested?.Invoke(); };
             Grid.SetColumn(dots, 2); grid.Children.Add(dots);

@@ -3315,6 +3315,8 @@
   "Update the MayBi service": "Обновите службу MayBi",
   "The service starts another copy of MayBi at Windows startup. Update it to start this one.": "Служба запускает другую копию MayBi при старте Windows. Обновите её, чтобы запускалась эта.",
   "Update service": "Обновить службу",
+  "Needs your attention:": "Нужно ваше внимание:",
+  "Click to see what to do": "Нажмите, чтобы увидеть, что сделать",
   "Scene engine not found": "Не найден движок сцен",
   "Your scene wallpaper cannot play without it. Reinstall MayBi or choose the engine in Wallpapers.": "Без него сцена-обои не запустится. Переустановите MayBi или выберите движок в разделе «Обои».",
   "Open wallpapers": "Открыть обои",

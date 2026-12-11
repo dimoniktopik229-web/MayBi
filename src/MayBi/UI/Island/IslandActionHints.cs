@@ -33,9 +33,9 @@ public sealed partial class OverlayWindow
             MinWidth = 16, Height = 16, CornerRadius = new(8), Padding = new(3, 0, 3, 0), Background = UI.Brush("#FFB454"), BorderBrush = UI.Brush("#0E0E11"), BorderThickness = new(1.5),
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed, Cursor = Cursors.Hand, Child = actionBadgeText
         };
-        actionBadge.ToolTip = Localization.Text("Something needs your attention · click to see");
         System.Windows.Automation.AutomationProperties.SetName(actionBadge, Localization.Text("Something needs your attention"));
-        actionBadge.MouseLeftButtonUp += (_, e) => { e.Handled = true; hintOpen = !hintOpen; RestartHintTimer(); UpdateHintCapsule(); };
+        actionBadge.MouseLeftButtonUp += (_, e) => { e.Handled = true; ToggleActionHints(); };
+        actionBadge.MouseEnter += (_, _) => assistantHover.Stop();
         actionBadge.MouseLeftButtonDown += (_, e) => e.Handled = true;
         assistantCharacterHost.Children.Add(actionBadge);
         hintTimer.Tick += (_, _) =>
@@ -58,6 +58,23 @@ public sealed partial class OverlayWindow
         hintWindow?.Close(); hintWindow = null;
     }
 
+    // A click on Spark's badge or on Spark itself opens the capsule (or closes it when it is already open).
+    private void ToggleActionHints()
+    {
+        if (!hintReady) return;
+        if (hintShown) { hintOpen = false; hintTimer.Stop(); }
+        else { hintOpen = true; hintTimer.Stop(); }
+        UpdateHintCapsule();
+    }
+
+    // Spark's own click shows the pending hints first; once the capsule is open, a click opens the chat as usual.
+    private bool SparkShowsActionHint()
+    {
+        if (!hintReady || hintShown || app.ActionHints.Count == 0) return false;
+        ToggleActionHints();
+        return hintShown;
+    }
+
     private void RestartHintTimer() { hintTimer.Stop(); if (hintOpen) hintTimer.Start(); }
 
     private void RefreshActionHints()
@@ -67,6 +84,7 @@ public sealed partial class OverlayWindow
         actionBadge.Visibility = hints.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         actionBadgeText.Text = hints.Count > 1 ? hints.Count.ToString() : "!";
         PositionActionBadge();
+        actionBadge.ToolTip = hints.Count == 0 ? null : Localization.Text("Needs your attention:") + "\n" + string.Join("\n", System.Linq.Enumerable.Select(hints, h => "• " + h.Title)) + "\n" + Localization.Text("Click to see what to do");
         if (hints.Count == 0)
         {
             hintWatch.Stop(); hintTimer.Stop(); hintOpen = false; hintIndex = 0; UpdateHintCapsule(); return;
@@ -75,7 +93,7 @@ public sealed partial class OverlayWindow
         bool fresh = false;
         foreach (var hint in hints) if (hintAnnounced.Add(hint.Id)) fresh = true;
         // A new situation slides the capsule out by itself; later it is reachable through the badge.
-        if (fresh) { hintOpen = true; RestartHintTimer(); }
+        if (fresh) hintOpen = true;
         if (!hintWatch.IsEnabled) hintWatch.Start();
         UpdateHintCapsule();
     }
@@ -116,8 +134,19 @@ public sealed partial class OverlayWindow
         }
         hintIndex = Math.Clamp(hintIndex, 0, hints.Count - 1);
         bool animate = !hintShown && !app.Settings.ReduceMotion;
-        hintWindow.Present(hints, hintIndex, app.ActionHints.IsBusy(hints[hintIndex].Id), island, app.Settings.DockEdge, surface.Fill, animate);
-        hintShown = true;
+        if (!hintShown) RestartHintTimer();
+        try
+        {
+            hintWindow.Present(hints, hintIndex, app.ActionHints.IsBusy(hints[hintIndex].Id), island, app.Settings.DockEdge, surface.Fill, animate);
+            hintShown = true;
+        }
+        catch (Exception error)
+        {
+            // Never let a broken capsule take the island down: log it once and stop trying.
+            app.Store.Log(error); hintOpen = false; hintTimer.Stop();
+            try { hintWindow.Close(); } catch (InvalidOperationException) { }
+            hintWindow = null; hintShown = false;
+        }
     }
 
     private void RunActionHint(string id)
