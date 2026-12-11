@@ -1,8 +1,10 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -43,7 +45,12 @@ internal static class TrayCaptureBroker
     internal static async Task EnsureReady()
     {
         if(IsObserver)return;
-        if((await Exchange(0,default,0,0,0,Environment.TickCount64+100)).Success)return;
+        if((await Exchange(0,default,0,0,0,Environment.TickCount64+100)).Success){ForeignOwner=null;return;}
+        // An observer left by MayBi from another folder holds the shared slot but answers
+        // only its own copy, which leaves this one without a tray. Ask it to leave,
+        // unless that other copy is still running.
+        if(await ForeignObserver().ConfigureAwait(false))StopForUpdate();
+        if(ForeignOwner!=null)return;
         lock(launchGate)
         {
             long now=Environment.TickCount64;
@@ -58,6 +65,37 @@ internal static class TrayCaptureBroker
         while(Environment.TickCount64<deadline)
         {if((await Exchange(0,default,0,0,0,Math.Min(deadline,Environment.TickCount64+100))).Success)return;await Task.Delay(35);}
     }
+    private static async Task<bool> ForeignObserver()
+    {
+        try
+        {
+            using var pipe=new NamedPipeClientStream(".",PipeName,PipeDirection.InOut,PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly);
+            using var cancellation=new CancellationTokenSource(150);
+            await pipe.ConnectAsync(cancellation.Token).ConfigureAwait(false);
+            if(!GetNamedPipeServerProcessId(pipe.SafePipeHandle.DangerousGetHandle(),out uint server))return false;
+            using var process=Process.GetProcessById((int)server);
+            ForeignOwner=null;
+            if(process.MainModule?.FileName is not {} path||!OtherCopy(path,Environment.ProcessPath))return false;
+            var others=new List<string?>();
+            foreach(var other in Process.GetProcessesByName("MayBi"))
+                using(other)
+                    if(other.Id!=process.Id&&other.Id!=Environment.ProcessId&&other.SessionId==process.SessionId)others.Add(PathOf(other));
+            if(!HostRunning(path,others))return true;
+            ForeignOwner=path;return false;
+        }
+        catch(Exception error)when(error is IOException or OperationCanceledException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception or ArgumentException){return false;}
+    }
+    // Set while a running MayBi from another folder owns the observer.
+    internal static string? ForeignOwner{get;private set;}
+    // An unreadable path may be the host, so it keeps the observer alive.
+    internal static bool HostRunning(string observer,IEnumerable<string?> otherMayBiPaths)
+        =>otherMayBiPaths.Any(path=>path==null||string.Equals(path,observer,StringComparison.OrdinalIgnoreCase));
+    private static string? PathOf(Process process)
+    {
+        try{return process.MainModule?.FileName;}
+        catch(Exception error)when(error is InvalidOperationException or System.ComponentModel.Win32Exception){return null;}
+    }
+    internal static bool OtherCopy(string observer,string? own)=>own!=null&&!string.Equals(observer,own,StringComparison.OrdinalIgnoreCase);
     internal static bool TryGet(MayFinderTrayBackend.IconIdentity identity,out TrayContextTarget target)
     {var reply=Exchange(1,identity,0,0,0,Environment.TickCount64+200).GetAwaiter().GetResult();target=reply.Target;return reply.Success;}
     internal static async Task<bool> Context(MayFinderTrayBackend.IconIdentity identity,long generation,int x,int y,long deadline)

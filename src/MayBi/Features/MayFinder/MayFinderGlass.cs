@@ -193,6 +193,12 @@ internal static class MayFinderGlass
         state.Backdrop?.Opacity(state.NativeOpacity);
         if(crossing){state.Applied=null;state.Failed=null;state.Recovery?.Complete();Apply(window);}
     }
+    internal static void Radius(Window window,double radius)
+    {
+        if(!states.TryGetValue(window,out var state)||state.Radius==radius)return;
+        // Forget the applied size so the window region is rebuilt with the new corners.
+        state.Radius=radius;state.Width=0;Shape(window);
+    }
     internal static void Shape(Window window,int width=0,int height=0)
     {
         if(!states.TryGetValue(window,out var state)||state.Updating)return;

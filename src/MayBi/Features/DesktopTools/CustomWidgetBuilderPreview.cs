@@ -320,6 +320,8 @@ internal sealed class CustomWidgetBuilderPreview : ContentControl
         "uptime" => CustomWidgetWindow.FormatUptime(new TimeSpan(0, 2, 16, 9)),
         "bigdate" => CustomWidgetWindow.BigDate(SampleTime, true),
         "music" => Localization.Text("Track title")+"\n"+Localization.Text("Performer"),
+        "brightness" => "60",
+        "tasks" => "1\t"+Localization.Text("Sample task")+"\n2\t"+Localization.Text("Another sample task"),
         "event" => CustomWidgetWindow.FormatEvent(SampleTime.AddHours(2), Localization.Text("Sample calendar event")),
         "weather" => settings.WeatherUnits == "Fahrenheit" ? "70°" : "21°",
         "calendar-count" => "2",

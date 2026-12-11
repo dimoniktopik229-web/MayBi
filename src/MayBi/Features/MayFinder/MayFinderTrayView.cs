@@ -133,7 +133,7 @@ internal sealed class MayFinderTrayView : StackPanel, IDisposable
             // If Explorer has only system registrations, open that real category.
             if(!systemSelected && items.Count>0 && items.All(item=>item.IsSystem))systemSelected=true;
             Render();
-            SetStatus(snapshot.Status??"");
+            SetStatus(TrayCaptureBroker.ForeignOwner is {} owner?Localization.Format("Tray is used by another MayBi build: {0}",owner):snapshot.Status??"");
         }
         catch
         {

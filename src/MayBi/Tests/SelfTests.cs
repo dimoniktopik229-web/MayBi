@@ -31,6 +31,7 @@ internal static class SelfTests
         PetCharactersTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         GameBoostTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         SettingsPresetFileTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
+        PresetScheduleTests.Run(Test);
         CaptureToolsTests.Run(Test);
         LocalMediaEditTests.Run(Test); MediaTimelineProjectTests.Run(Test); BundledFFmpegTests.Run(Test);
         CaptureExpansionTests.Run(Test);CustomWidgetTests.Run(Test);OrganizationFeatureTests.Run(Test);
@@ -115,6 +116,7 @@ internal static class SelfTests
         LauncherTests.Run(Test);
         SettingsUxTests.Run(Test);
         SettingsDraftTests.Run(Test);
+        HomePinnedSettingsTests.Run(Test);
         SettingsPreviewRoutingTests.Run(Test);
         InteractionHotfixTests.Run(Test);
         PersistenceTests.Run(Test);

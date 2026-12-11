@@ -59,12 +59,12 @@ internal sealed partial class MediaTimelineWindow : StableWindow
     private CancellationTokenSource? exportCancellation;
     private string? lastExportPath;
     private string? imagePath;
-    private static Brush Surface => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#181B1C");
-    private static Brush Panel => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#202527");
-    private static Brush Ink => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#EDF2F3");
-    private static Brush Muted => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#ABB9BF");
-    private static Brush Accent => Accessibility.HighContrast ? SystemColors.HighlightBrush : UI.Brush("#A9CAD4");
-    private static Brush Line => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#394347");
+    private static Brush Surface => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#171719");
+    private static Brush Panel => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#222225");
+    private static Brush Ink => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#F3F3F4");
+    private static Brush Muted => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#B7B7BC");
+    private static Brush Accent => Accessibility.HighContrast ? SystemColors.HighlightBrush : SettingsTheme.Lime;
+    private static Brush Line => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#3C3C41");
     private MediaTimelineItem? Selected => project.Items.FirstOrDefault(item => item.Id == selectedId);
     private Window? editorHost;
     private Action? returnToPlayer;
@@ -205,7 +205,7 @@ internal sealed partial class MediaTimelineWindow : StableWindow
     {
         var button = UI.CaptionButton(caption, action);
         button.Margin = new Thickness(0, 0, 6, 0); button.Padding = new Thickness(12, 8, 12, 8);
-        button.MinHeight = 34; button.Foreground = primary && !Accessibility.HighContrast ? UI.Brush("#101719") : Ink;
+        button.MinHeight = 34; button.Foreground = primary && !Accessibility.HighContrast ? SettingsTheme.LimeInk : Ink;
         button.Background = primary ? Accent : Panel;
         button.BorderBrush = Line; button.BorderThickness = new Thickness(1);
         return button;
