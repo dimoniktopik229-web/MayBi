@@ -25,6 +25,16 @@ internal static class MayDockLibraryEverydayTests
             Assert(!MayDockLibraryThemes.Apply(s,"Missing"),"An unknown theme was applied.");
             s.MayDockLibraryTheme="Broken";MayDockLibraryPreferences.Normalize(s);Assert(s.MayDockLibraryTheme=="Custom","A damaged theme id was kept.");
         });
+        test("Hot corners fire only on the outside edge of the desktop",()=>
+        {
+            var screens=new[]{new System.Drawing.Rectangle(0,0,1920,1080),new System.Drawing.Rectangle(1920,0,1920,1080)};
+            Assert(HotCornerPolicy.Detect(screens,new(0,0),6)==HotCorner.TopLeft,"The outer top-left corner was missed.");
+            Assert(HotCornerPolicy.Detect(screens,new(3839,1079),6)==HotCorner.BottomRight,"The outer bottom-right corner was missed.");
+            Assert(HotCornerPolicy.Detect(screens,new(1919,0),6)==HotCorner.None&&HotCornerPolicy.Detect(screens,new(1920,1079),6)==HotCorner.None,"A corner between two displays fired.");
+            Assert(HotCornerPolicy.Detect(screens,new(500,500),6)==HotCorner.None,"The middle of a screen counted as a corner.");
+            var s=new Settings{HotCornerTopLeft="Bogus",HotCornerDelayMs=99999,HotCornerSize=0};HotCornerPolicy.Normalize(s);
+            Assert(s.HotCornerTopLeft=="TaskView"&&s.HotCornerDelayMs==2000&&s.HotCornerSize==2,"Damaged corner settings were kept.");
+        });
         test("Library shortcut takes part in MayBi shortcut conflict checks",()=>
         {
             var s=new Settings();

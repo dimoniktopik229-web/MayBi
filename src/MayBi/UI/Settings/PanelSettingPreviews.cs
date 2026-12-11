@@ -109,6 +109,7 @@ internal static partial class PanelSettingPreviews
             Open library with a shortcut|MayDockLibraryHotkeyEnabled
             Library shortcut modifiers|MayDockLibraryHotkeyModifiers
             Library shortcut key|MayDockLibraryHotkeyKey
+            Run actions in screen corners|HotCornersEnabled
             Open application library|OpenLibrary
             """),
         ..Group("MayStage","Independent displays", """
