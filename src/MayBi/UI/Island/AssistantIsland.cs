@@ -118,7 +118,7 @@ public sealed partial class OverlayWindow
         assistantCharacterButton.ToolTip=app.Assistant.VoiceConnected?Localization.Text("Microphone on · click for voice controls"):app.Assistant.WakeListening?app.Assistant.WakeStatus:app.Assistant.Desktop.Sharing?Localization.Text("Screen sharing on · click for controls"):Localization.Text("AI companion · hover to meet · click to chat");
         double size=IslandPanelPresentation.CharacterSize(app.Settings.Height);assistantCharacterButton.MinHeight=size;assistantCharacterButton.Width=assistantCharacterButton.Height=size;closedAssistant.Width=closedAssistant.Height=size;
         assistantHeaderSpace.Width=size+9;assistantHeaderSpace.Visibility=enabled && !FeedbackVisible?Visibility.Visible:Visibility.Collapsed;
-        assistantCharacterHost.Width=ClosedContentWidth;assistantCharacterHost.Height=app.Settings.Height;
+        assistantCharacterHost.Width=ClosedContentWidth;assistantCharacterHost.Height=app.Settings.Height;PositionActionBadge();
         SyncAssistantVisibility();
         RefreshAssistantVisuals();RefreshIdleDock();
     }
@@ -156,5 +156,5 @@ public sealed partial class OverlayWindow
     private void LeaveAssistantPanel(){if(assistantOpen){assistantOpen=false;bodyDirty=true;}}
     internal void CloseAssistant(){LeaveAssistantPanel();Collapse();}
     private void CleanupAssistantIsland()
-    {CleanupPetReactions();assistantHover.Stop();assistantReplyDismiss.Stop();islandAssistantView?.Dispose();app.Assistant.Changed-=QueueAssistantIslandChanged;app.Assistant.VisualChanged-=RefreshAssistantVisuals;app.SettingsChanged-=RefreshAssistantCharacter;}
+    {CleanupActionHints();CleanupPetReactions();assistantHover.Stop();assistantReplyDismiss.Stop();islandAssistantView?.Dispose();app.Assistant.Changed-=QueueAssistantIslandChanged;app.Assistant.VisualChanged-=RefreshAssistantVisuals;app.SettingsChanged-=RefreshAssistantCharacter;}
 }

@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading.Tasks;
+
+namespace MayBi;
+
+// Situations where MayBi needs the person to do something. Each one becomes a hint in ActionHints:
+// Spark shows "!" and a capsule next to the island explains what to do, with a button that does it.
+// Other features can add their own with ActionHints.Update(id, hint) (see IslandActionHints.cs).
+public partial class App
+{
+    private ActionHints? actionHints;
+    private readonly Dictionary<string,string> actionHintFamilies=new(StringComparer.Ordinal);
+    internal ActionHints ActionHints=>actionHints??=new(diagnosticMode?null:Path.Combine(Store.DirectoryPath,"action-hints-hidden.txt"));
+    // A family has at most one hint at a time (for example one "update" hint for the newest version).
+    internal void SetActionHint(string family,ActionHint? hint)
+    {
+        if(actionHintFamilies.TryGetValue(family,out var previous)&&previous!=hint?.Id){ActionHints.Update(previous,null);actionHintFamilies.Remove(family);}
+        if(hint==null)return;
+        actionHintFamilies[family]=hint.Id;ActionHints.Update(hint.Id,hint);
+    }
+    private void InitializeActionHints()
+    {
+        if(diagnosticMode)return;
+        ReleaseFeed.UpdateAvailable+=_=>Dispatcher.BeginInvoke(EvaluateUpdateHint);
+        ReleaseFeed.BackgroundReleaseChecked+=()=>Dispatcher.BeginInvoke(EvaluateUpdateHint);
+        Updates.DownloadReady+=()=>Dispatcher.BeginInvoke(EvaluateUpdateHint);
+        EvaluateUpdateHint();_=EvaluateServiceHint();
+    }
+    // Called from the one-second tick: wakes snoozed hints and re-checks the slow situations now and then.
+    private void ActionHintsTick(int counter)
+    {
+        if(diagnosticMode)return;
+        ActionHints.Tick(DateTimeOffset.UtcNow);
+        if(counter%300==150)_=EvaluateServiceHint();
+    }
+    private void EvaluateUpdateHint()
+    {
+        try
+        {
+            var release=ReleaseFeed?.Available;
+            if(release!=null)
+            {
+                string version=release.Version.ToString(3);
+                SetActionHint("update",new("update:"+version,"downloads",Localization.Format("Update {0}",version),Localization.Text("See what's new and update in the Updates section."),Localization.Text("Update"),()=>ShowSettings("Updates"),20));
+            }
+            else SetActionHint("update",null);
+        }
+        catch(Exception error){Store.Log(error);}
+    }
+    // The MayBi service starts another copy of MayBi at Windows logon: updating it needs one administrator prompt.
+    private async Task EvaluateServiceHint()
+    {
+        try
+        {
+            if(!NetworkCounterSetup.Supported||Environment.ProcessPath==null)return;
+            bool otherCopy=await Task.Run(()=>NetworkCounterService.Inspect().Installed&&NetworkCounterProtection.TryRead(out var configuration)&&configuration!=null&&NetworkCounterAccess.LaunchesOtherCopy(configuration.ClientPath,Environment.ProcessPath));
+            SetActionHint("service",otherCopy?new("service-copy","restart",Localization.Text("Update the MayBi service"),Localization.Text("The service starts another copy of MayBi at Windows startup. Update it to start this one."),Localization.Text("Update service"),()=>_=UpdateServiceFromHint(),10,true):null);
+        }
+        catch(Exception error){Store.Log(error);}
+    }
+    private async Task UpdateServiceFromHint()
+    {
+        try
+        {
+            var result=await NetworkCounterSetup.Request(false);
+            if(!result.Success)Notify(Localization.Text("Could not update the MayBi service"),Localization.Text(result.Status));
+        }
+        catch(Exception error){Store.Log(error);}
+        await EvaluateServiceHint();
+    }
+}

@@ -310,6 +310,7 @@ public sealed partial class App : Application
         if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReportEarlierCrashes();
         Updates.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),release.Version+" · "+Localization.Text("Open Settings > Application to review."))));
         Updates.DownloadReady+=()=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update ready to install"),Localization.Text("Open Settings > Application to install and restart when ready."))));
+        InitializeActionHints();
         Downloads=new(DownloadReady,DownloadFailed);
         Tools.InitializeExpandedFeatures();
         ExternalNotifications=new(ex=>Store.Log(ex));
@@ -331,6 +332,7 @@ public sealed partial class App : Application
         tick.Tick+=(_,_)=>
         {
             if(counter%60==0 && !diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
+            ActionHintsTick(counter);
             CheckCountdowns();Notifications.Heartbeat(Settings,DateTimeOffset.UtcNow,notificationBusy);
             try{Awake.Tick(DateTimeOffset.UtcNow);}catch(Exception ex){Store.Log(ex);Notify(Localization.Text("Could not update keep awake"),ex.Message);}
             var changed=RuntimeChange.Clock;
