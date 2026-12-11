@@ -38,9 +38,10 @@ internal static class IslandPagesDiagnostics
         int saved=0;
         foreach(string page in IslandPanelPresentation.Pages(IslandPanelPresentation.Widgets(s)))
         {
-            // The first render after the panel grows can come out empty, so each page is saved twice.
+            // A page shown for the first time can render empty in a capture; the second visit does not.
             string file=Path.Combine(directory,"page-"+page+".png");
-            overlay.Reveal();overlay.SelectPage(page,false);await Task.Delay(900);Save(overlay,file);await Task.Delay(700);Save(overlay,file);saved++;
+            overlay.Reveal();overlay.SelectPage(page,false);await Task.Delay(600);overlay.SelectPage(page=="media"?"clips":"media",false);await Task.Delay(300);
+            overlay.Reveal();overlay.SelectPage(page,false);await Task.Delay(900);Save(overlay,file);saved++;
         }
         check("Every enabled island page was rendered",saved>8);
     }
