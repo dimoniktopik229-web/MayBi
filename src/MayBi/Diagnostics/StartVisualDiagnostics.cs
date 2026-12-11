@@ -38,6 +38,18 @@ internal static class StartVisualDiagnostics
         try
         {
             menu.Show();menu.Open();await Task.Delay(650);Save(menu,Path.Combine(directory,"start-home.png"));Save(menu,Path.Combine(directory,"start-home-125.png"),1.25);Save(menu,Path.Combine(directory,"start-home-150.png"),1.5);
+            {
+                app.Productivity.AddTask("Купить молоко");app.Productivity.AddTask("Позвонить мастеру по поводу окна на кухне");app.Productivity.AddTask("Сделать резервную копию");
+                var todo=new CustomWidgetDefinition{Name="Дела",Blocks=["tasks"],Width=280};var widget=new CustomWidgetWindow(app,todo){ShowActivated=false};
+                try
+                {
+                    widget.Configure(todo);widget.UpdateValues();widget.Show();await Task.Delay(300);widget.UpdateValues();Save(widget,Path.Combine(directory,"widget-todo.png"),1.5,backdrop:UI.Brush("#2B3440"));
+                    int open=app.Productivity.Tasks.Count(t=>!t.Done);
+                    Diagnostics.Descendants(widget).OfType<Button>().First(button=>System.Windows.Automation.AutomationProperties.GetName(button).Contains("Купить молоко")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    check("To-do widget completes a task from the desktop",app.Productivity.Tasks.Count(t=>!t.Done)==open-1);
+                }
+                finally{widget.Close();}
+            }
             if(menu.BackgroundMenu is {} quick){quick.IsOpen=true;await Task.Delay(400);Save(quick,Path.Combine(directory,"start-menu.png"),1.25);quick.IsOpen=false;await Task.Delay(200);}
             foreach(var (name,w,h) in new[]{("large",780d,700d),("small",480d,480d)})
             {menu.ResizeTo(w,h);await Task.Delay(500);Save(menu,Path.Combine(directory,"start-home-"+name+".png"));}

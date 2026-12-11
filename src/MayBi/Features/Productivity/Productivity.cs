@@ -158,6 +158,8 @@ public sealed partial class ProductivityService : IDisposable
         if(_disposed || string.IsNullOrWhiteSpace(text) || Tasks.Count>=100)return false;
         Tasks.Add(new(){Text=Bound(text.Trim(),20000)}); Commit(); return true;
     }
+    public void CompleteTask(string id)
+    {if(!_disposed && Tasks.Find(t=>t.Id==id) is {Done:false} task){task.Done=true;Commit();}}
     public void RemoveTask(string id) { if(!_disposed && Tasks.RemoveAll(t=>t.Id==id)>0)Commit(); }
     public int AddFiles(IEnumerable<string> paths)
     {

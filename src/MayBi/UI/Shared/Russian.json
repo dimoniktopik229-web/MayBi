@@ -10052,5 +10052,13 @@
   "Show tool row": "Показывать нижний ряд",
   "Phone panel: open Phone Link button": "Панель телефона: кнопка «Связь с телефоном»",
   "Phone panel: Windows phone settings button": "Панель телефона: кнопка настроек телефона Windows",
-  "Windows phone settings": "Настройки телефона в Windows"
+  "Windows phone settings": "Настройки телефона в Windows",
+  "To-do list": "Список дел",
+  "To-do": "Дела",
+  "Your open tasks; tick them off on the desktop.": "Незакрытые задачи, отмечаются прямо на рабочем столе.",
+  "Open tasks": "Открыть задачи",
+  "Complete task": "Отметить выполненной",
+  "All done.": "Всё сделано.",
+  "Sample task": "Пример задачи",
+  "Another sample task": "Ещё одна задача"
 }

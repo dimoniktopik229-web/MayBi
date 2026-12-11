@@ -12,7 +12,7 @@ namespace MayBi;
 
 // The window and editor have the same card and meter layout. The window owns
 // the data sources and actions. The editor supplies sample values and no actions.
-internal sealed class CustomWidgetCard
+internal sealed partial class CustomWidgetCard
 {
     private readonly CustomWidgetDefinition definition;
     private readonly MayFinderAppearance.Palette palette;
@@ -111,7 +111,7 @@ internal sealed class CustomWidgetCard
 
     private void AddBlock(string id, Action? quick)
     {
-        if(CustomWidgetCatalog.IsHero(id)){if(id=="music")AddPlayer();else AddBigDate();return;}
+        if(CustomWidgetCatalog.IsHero(id)){if(id=="music")AddPlayer();else if(id=="tasks")AddTasks();else AddBigDate();return;}
         if(tiles!=null){AddCompactBlock(id,quick);return;}
         if (id == "quick")
         {

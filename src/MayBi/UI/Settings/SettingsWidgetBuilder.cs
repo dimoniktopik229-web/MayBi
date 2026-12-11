@@ -24,6 +24,7 @@ public sealed partial class SettingsWindow
         new("power","Power and uptime","Charge, time and system uptime.","screen",["battery","clock","uptime"],"Amber",Fill:true),
         new("clock-glass","Glass clock","Large day, date and time.","clock",["bigdate"],Width:340),
         new("now-playing","Now playing","Cover, track and playback buttons.","play",["music"],Width:300),
+        new("todo","To-do","Your open tasks; tick them off on the desktop.","notes",["tasks"],Width:280),
         new("blank","Start from scratch","Choose the blocks yourself.","nav-launch",[])
     ];
 

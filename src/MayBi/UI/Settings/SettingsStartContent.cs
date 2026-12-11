@@ -18,6 +18,13 @@ public sealed partial class SettingsWindow
         content.Children.Add(Check("Show files in menu content",s.StartRecommendedFiles,value=>s.StartRecommendedFiles=value));
         content.Children.Add(UI.Caption("Recommended rows",12,UI.Muted));
         var rows=new ComboBox{ItemsSource=new[]{1,2,3},SelectedItem=s.StartRecommendedRows};UI.LocalizedName(rows,"Recommended rows");rows.SelectionChanged+=(_,_)=>{if(rows.SelectedItem is int value){s.StartRecommendedRows=value;Save();}};content.Children.Add(rows);
+        content.Children.Add(UI.Caption("Sections",12,UI.Muted));
+        content.Children.Add(Check("Show greeting and date",s.StartShowGreeting,value=>s.StartShowGreeting=value));
+        content.Children.Add(Check("Show pinned apps",s.StartShowPinned,value=>s.StartShowPinned=value));
+        content.Children.Add(Check("Show tool row",s.StartShowTools,value=>s.StartShowTools=value));
+        content.Children.Add(Check("Hide empty sections",s.StartHideEmpty,value=>s.StartHideEmpty=value));
+        content.Children.Add(Check("Phone panel: open Phone Link button",s.StartPhoneOpenApp,value=>s.StartPhoneOpenApp=value));
+        content.Children.Add(Check("Phone panel: Windows phone settings button",s.StartPhoneWindowsSettings,value=>s.StartPhoneWindowsSettings=value));
         var heading=new StackPanel();var title=UI.Caption("Start menu content",17);title.Margin=new(0,0,0,12);heading.Children.Add(title);heading.Children.Add(content);
         return new Border{Child=heading,Padding=new(16),Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(12),Margin=new(0,12,0,12)};
     }
