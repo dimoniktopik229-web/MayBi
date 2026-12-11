@@ -1,9 +1,22 @@
+using System;
 using System.Windows;
+using System.Windows.Interop;
 
 namespace MayBi;
 
 internal sealed partial class MayFinderWindow
 {
+    // Screen pixels of the right (tools) or left (traffic) capsule while it is shown, so other companions of the island keep clear of it.
+    internal Rect? RightCapsuleScreenBounds()=>ShownBounds(tools);
+    internal Rect? LeftCapsuleScreenBounds()=>ShownBounds(traffic);
+    private Rect? ShownBounds(Window window)
+    {
+        if(disposed||!window.IsVisible)return null;
+        var handle=new WindowInteropHelper(window).Handle;
+        if(handle==IntPtr.Zero||!Native.GetWindowRect(handle,out var r)||r.Right<=r.Left)return null;
+        return new Rect(r.Left,r.Top,r.Right-r.Left,r.Bottom-r.Top);
+    }
+
     private bool IsRightCapsuleSource(FrameworkElement? invoker)=>invoker!=null&&(ReferenceEquals(invoker,tools)||Window.GetWindow(invoker)==tools);
 
     private void CloseRightCapsulePanel()

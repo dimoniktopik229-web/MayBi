@@ -1,4 +1,5 @@
 using System;
+using System.Windows;
 
 namespace MayBi;
 
@@ -25,6 +26,13 @@ internal static class ActionHintsTests
         check("A keep-open action hint runs once while busy",ran==1&&hints.IsBusy("c"));
         hints.Tick(DateTimeOffset.UtcNow+ActionHints.BusyTime+TimeSpan.FromSeconds(1));
         check("The busy state ends by itself",!hints.IsBusy("c"));
+        var display=new Rect(0,0,1920,1080);var island=new Rect(800,0,320,40);var tools=new Rect(1124,0,160,38);var traffic=new Rect(600,0,196,38);
+        var free=ActionHintWindow.Place(island,display,new Size(150,40),"Top",1,new[]{tools,traffic});
+        check("The action capsule sits beyond the island's right capsule",free.Left>=tools.Right&&free.Top==0);
+        var leftSide=ActionHintWindow.Place(new Rect(1500,0,320,40),display,new Size(150,40),"Top",1,new[]{new Rect(1824,0,90,38),new Rect(1300,0,196,38)});
+        check("The action capsule moves left of the left capsule when the right has no room",leftSide.Right<=1300&&leftSide.Left>=0);
+        var below=ActionHintWindow.Place(new Rect(100,0,320,40),new Rect(0,0,420,1080),new Size(300,40),"Top",1,new[]{new Rect(424,0,0.5,38),new Rect(0,0,95,38)});
+        check("With no room beside the island the action capsule hangs under it",below.Top>=40);
         string path=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"maybi-hints-"+Guid.NewGuid().ToString("N")+".txt");
         try
         {

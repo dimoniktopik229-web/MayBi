@@ -140,7 +140,13 @@ public sealed partial class OverlayWindow
         if (!hintShown) RestartHintTimer();
         try
         {
-            hintWindow.Present(hints, hintIndex, app.ActionHints.IsBusy(hints[hintIndex].Id), island, app.Settings.DockEdge, surface.Fill, animate);
+            var avoid = new List<Rect>();
+            if (app.MayFinder is { } finder)
+            {
+                if (finder.RightCapsuleScreenBounds() is Rect right) avoid.Add(right);
+                if (finder.LeftCapsuleScreenBounds() is Rect leftBounds) avoid.Add(leftBounds);
+            }
+            hintWindow.Present(hints, hintIndex, app.ActionHints.IsBusy(hints[hintIndex].Id), island, app.Settings.DockEdge, surface.Fill, avoid, animate);
             hintShown = true;
         }
         catch (Exception error)

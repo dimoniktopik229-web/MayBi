@@ -44,7 +44,7 @@ public partial class App
             if(release!=null)
             {
                 string version=release.Version.ToString(3);
-                SetActionHint("update",new("update:"+version,"downloads",Localization.Format("Update {0}",version),Localization.Text("See what's new and update in the Updates section."),Localization.Text("Update"),()=>ShowSettings("Updates"),20));
+                SetActionHint("update",new("update:"+version,"downloads",Localization.Format("Update {0}",version),Localization.Text("A new MayBi version is out. Open the Updates section: you will see what changed and can update from there."),Localization.Text("Open updates"),()=>ShowSettings("Updates"),20));
             }
             else SetActionHint("update",null);
         }
@@ -57,7 +57,7 @@ public partial class App
         {
             if(!NetworkCounterSetup.Supported||Environment.ProcessPath==null)return;
             bool otherCopy=await Task.Run(()=>NetworkCounterService.Inspect().Installed&&NetworkCounterProtection.TryRead(out var configuration)&&configuration!=null&&NetworkCounterAccess.LaunchesOtherCopy(configuration.ClientPath,Environment.ProcessPath));
-            SetActionHint("service",otherCopy?new("service-copy","restart",Localization.Text("Update the MayBi service"),Localization.Text("The service starts another copy of MayBi at Windows startup. Update it to start this one."),Localization.Text("Update service"),()=>_=UpdateServiceFromHint(),10,true):null);
+            SetActionHint("service",otherCopy?new("service-copy","restart",Localization.Text("Update service"),Localization.Text("The MayBi service starts another copy of MayBi at Windows startup. Press Update: Windows asks permission once, then the service starts this copy."),Localization.Text("Update"),()=>_=UpdateServiceFromHint(),10,true):null);
         }
         catch(Exception error){Store.Log(error);}
     }
@@ -80,7 +80,7 @@ public partial class App
         {
             bool scenesNeedEngine=Settings.WallpaperEnabled&&Wallpapers!=null&&Wallpapers.ResolveSceneHost().Length==0
                 &&Settings.WallpaperAssignments.Exists(a=>Settings.WallpaperLibrary.Exists(e=>e.Id==a.EntryId&&e.Kind=="Engine"));
-            SetActionHint("scene-engine",scenesNeedEngine?new("scene-engine","gamepad",Localization.Text("Scene engine not found"),Localization.Text("Your scene wallpaper cannot play without it. Reinstall MayBi or choose the engine in Wallpapers."),Localization.Text("Open wallpapers"),()=>ShowSettings("Wallpapers"),15):null);
+            SetActionHint("scene-engine",scenesNeedEngine?new("scene-engine","gamepad",Localization.Text("Scene engine not found"),Localization.Text("Your scene wallpaper cannot play without the scene engine. Reinstall MayBi or choose the engine in Wallpapers."),Localization.Text("Open wallpapers"),()=>ShowSettings("Wallpapers"),15):null);
             if(!Settings.WallpaperLockModFeed){SetActionHint("lock-service",null);return;}
             if(lockHintChecking)return;
             lockHintChecking=true;_=CheckLockServiceHint();
@@ -92,7 +92,7 @@ public partial class App
         try
         {
             bool needs=await Task.Run(LockScreenHostStatus.NeedsServiceUpdate);
-            SetActionHint("lock-service",needs&&Settings.WallpaperLockModFeed?new("lock-service","lock",Localization.Text("Update the MayBi service"),Localization.Text("Needed for the live wallpaper on the Windows lock screen. Windows asks for permission once."),Localization.Text("Update service"),()=>_=UpdateServiceFromHint(),12,true):null);
+            SetActionHint("lock-service",needs&&Settings.WallpaperLockModFeed?new("lock-service","lock",Localization.Text("Update service"),Localization.Text("The live wallpaper on the Windows lock screen needs an updated MayBi service. Press Update: Windows asks permission once."),Localization.Text("Update"),()=>_=UpdateServiceFromHint(),12,true):null);
         }
         catch(Exception error){Store.Log(error);}
         finally{lockHintChecking=false;}
