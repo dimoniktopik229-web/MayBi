@@ -179,7 +179,7 @@ internal sealed partial class LocalAssistantVoice : IAssistantVoice
             }
             catch(Exception ex){done.TrySetException(ex);}
             finally{foreach(var item in new[]{voice,stream,format})if(item!=null && Marshal.IsComObject(item))Marshal.FinalReleaseComObject(item);}
-        }){IsBackground=true,Name="Naby local speech"};thread.SetApartmentState(ApartmentState.STA);thread.Start();return done.Task;
+        }){IsBackground=true,Name="May Ai local speech"};thread.SetApartmentState(ApartmentState.STA);thread.Start();return done.Task;
     }
     public async Task SendText(string text,CancellationToken token)
     {

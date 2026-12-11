@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -6,52 +9,74 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 namespace MayBi;
 
 internal sealed class DesktopSceneWallpaper : IVideoWallpaper
 {
-    private const int FramesPerSecond = 30;
+    private readonly int framesPerSecond;
+    private readonly IReadOnlyDictionary<string,JsonElement>? properties;
+    private readonly Border root = new() { Background=Brushes.Black,IsHitTestVisible=false,ClipToBounds=true };
     private readonly DesktopWallpaperLayer layer;
     private readonly HwndSource child;
     private readonly Image image;
     private readonly WriteableBitmap bitmap;
+    private readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
     private readonly CancellationTokenSource lifetime = new();
+    private readonly Action<Exception> failed;
+    private readonly object frameSync = new();
+    private readonly Int32Rect frameRectangle;
+    private readonly int stride;
     private WorkshopSceneFrames? liveRenderer;
     private TaskCompletionSource? resume;
-    private bool disposed, faulted;
-    private long presentedFrames;
+    private byte[] queuedFrame = [], displayFrame = [];
+    private bool presentationScheduled, disposed, faulted;
+    private long queuedFrameNumber, displayedFrameNumber;
+    // Optional second consumer of each finished frame (BGRA, top-down): MayBi's lock screen mod.
+    internal Action<byte[], int, int>? FrameTap { get; set; }
     internal int HelperProcessId => liveRenderer?.ProcessId ?? 0;
+    internal (int Width,int Height) PaintSize => DesktopWallpaperLayer.ClientSize(child.Handle);
     public bool Alive => !disposed && !faulted && layer.Alive && !child.IsDisposed;
-    public ImageSource? SharedImage => Alive && presentedFrames != 0 ? bitmap : null;
-    public WallpaperVideoSnapshot Snapshot => layer.Snapshot(presentedFrames != 0, resume != null) with
+    public bool IsOpened => displayedFrameNumber != 0;
+    public ImageSource? SharedImage => Alive && displayedFrameNumber != 0 ? bitmap : null;
+    public WallpaperVideoSnapshot Snapshot => layer.Snapshot(displayedFrameNumber != 0, resume != null) with
     {
-        PositionSeconds = presentedFrames / (double)FramesPerSecond,
+        PositionSeconds = displayedFrameNumber / (double)framesPerSecond,
         VideoWidth = bitmap.PixelWidth,
         VideoHeight = bitmap.PixelHeight
     };
 
     internal DesktopSceneWallpaper(string executable, string source, string assets, WallpaperMonitor monitor,
-        string placement, Action<Exception> failed)
-        : this(executable, source, assets, monitor, placement, failed, IntPtr.Zero) { }
+        string placement, Action<Exception> failed, WallpaperRenderOptions? options=null, IReadOnlyDictionary<string,JsonElement>? properties=null)
+        : this(executable, source, assets, monitor, placement, failed, IntPtr.Zero, options, properties) { }
 
     internal static DesktopSceneWallpaper CreateIsolated(string executable, string source, string assets,
-        WallpaperMonitor monitor, IntPtr parent, Action<Exception> failed)
+        WallpaperMonitor monitor, IntPtr parent, Action<Exception> failed, WallpaperRenderOptions? options=null,
+        IReadOnlyDictionary<string,JsonElement>? properties=null,string placement="Fit")
     {
         if (parent == IntPtr.Zero) throw new ArgumentException("An owned isolated window is required.", nameof(parent));
-        return new(executable, source, assets, monitor, "Fit", failed, parent);
+        return new(executable, source, assets, monitor, placement, failed, parent, options, properties);
     }
 
     private DesktopSceneWallpaper(string executable, string source, string assets, WallpaperMonitor monitor,
-        string placement, Action<Exception> failed, IntPtr parent)
+        string placement, Action<Exception> failed, IntPtr parent, WallpaperRenderOptions? options=null, IReadOnlyDictionary<string,JsonElement>? properties=null)
     {
         var dimensions = monitor.Bounds;
-        double scale = Math.Min(1, Math.Min(960d / dimensions.Width, 540d / dimensions.Height));
-        int width = Math.Max(2, (int)(dimensions.Width * scale) / 2 * 2);
-        int height = Math.Max(2, (int)(dimensions.Height * scale) / 2 * 2);
+        options ??= WallpaperRenderOptions.Create("Balanced",30,dimensions.Width,dimensions.Height,"Display");
+        int width=options.Width,height=options.Height;
+        if(!WallpaperRenderOptions.IsSupportedFrame(width,height))
+            throw new ArgumentOutOfRangeException(nameof(options));
+        framesPerSecond=options.Fps;
+        this.properties=properties?.ToDictionary(pair=>pair.Key,pair=>pair.Value.Clone());
+        this.failed = failed;
+        frameRectangle = new Int32Rect(0, 0, width, height);
+        stride = width * 4;
         bitmap = new WriteableBitmap(width, height, 96, 96, PixelFormats.Bgra32, null);
-        image = new Image { Source = bitmap, IsHitTestVisible = false };
+        image = new Image { Source = bitmap, IsHitTestVisible = false, SnapsToDevicePixels=true };
+        RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);
         Configure(placement, 0);
+        root.Child=image;
         layer = new DesktopWallpaperLayer(monitor, parent);
         try
         {
@@ -61,7 +86,7 @@ internal sealed class DesktopSceneWallpaper : IVideoWallpaper
                 Width = dimensions.Width, Height = dimensions.Height
             });
             child.CompositionTarget.BackgroundColor = Colors.Black;
-            child.RootVisual = image;
+            child.RootVisual = root;
         }
         catch
         {
@@ -69,56 +94,108 @@ internal sealed class DesktopSceneWallpaper : IVideoWallpaper
             lifetime.Dispose();
             throw;
         }
-        _ = PresentAsync(executable, source, assets, failed);
+        _ = PresentAsync(executable, source, assets);
     }
 
-    private async Task PresentAsync(string executable, string source, string assets, Action<Exception> failed)
+    private async Task PresentAsync(string executable, string source, string assets)
     {
         // Defer startup until the controller has published this surface. A fast
         // process creation failure must be reported against the correct monitor.
-        await System.Windows.Threading.Dispatcher.Yield();
+        await Dispatcher.Yield();
         try
         {
             if (disposed) return;
-            int width = bitmap.PixelWidth, height = bitmap.PixelHeight, stride = width * 4;
-            var frame = new byte[stride * height];
-            using var renderer = new WorkshopSceneFrames(executable, source, assets, width, height, FramesPerSecond);
+            using var renderer = new WorkshopSceneFrames(executable, source, assets,
+                frameRectangle.Width, frameRectangle.Height, framesPerSecond, properties);
             liveRenderer = renderer;
-            var rectangle = new Int32Rect(0, 0, width, height);
-            while (!disposed)
-            {
-                bool first = presentedFrames == 0;
-                if (!first && resume is { } gate) await gate.Task.WaitAsync(lifetime.Token);
-                await renderer.ReadAsync(frame, first ? TimeSpan.FromSeconds(45) : TimeSpan.FromSeconds(10), lifetime.Token);
-                if (disposed) return;
-                if (!first && resume is { } pendingPause) await pendingPause.Task.WaitAsync(lifetime.Token);
-                if (disposed) return;
-                bitmap.WritePixels(rectangle, frame, stride, 0);
-                presentedFrames++;
-                if (first) layer.Show();
-            }
+            var cancellation = lifetime.Token;
+            await Task.Run(() => ReadFramesAsync(renderer, cancellation), cancellation);
         }
-        catch (OperationCanceledException) when (disposed) { }
-        catch (Exception error)
-        {
-            if (disposed) return;
-            faulted = true;
-            layer.Hide();
-            failed(error);
-        }
+        catch (OperationCanceledException) when (disposed || faulted) { }
+        catch (Exception error) { ReportFailure(error); }
         finally { liveRenderer = null; lifetime.Dispose(); }
+    }
+
+    private async Task ReadFramesAsync(WorkshopSceneFrames renderer, CancellationToken cancellation)
+    {
+        int frameSize = stride * frameRectangle.Height;
+        var incoming = GC.AllocateUninitializedArray<byte>(frameSize);
+        queuedFrame = GC.AllocateUninitializedArray<byte>(frameSize);
+        displayFrame = GC.AllocateUninitializedArray<byte>(frameSize);
+        for (long number = 1; ; number++)
+        {
+            var timeout = TimeSpan.FromSeconds(number == 1 ? 45 : 10);
+            if (number != 1)
+            {
+                Task? resumeTask;
+                lock (frameSync) resumeTask = resume?.Task;
+                if (resumeTask != null) await resumeTask.WaitAsync(cancellation).ConfigureAwait(false);
+            }
+            await renderer.ReadAsync(incoming, timeout, cancellation).ConfigureAwait(false);
+            cancellation.ThrowIfCancellationRequested();
+            FrameTap?.Invoke(incoming, frameRectangle.Width, frameRectangle.Height);
+            lock (frameSync)
+            {
+                // If WPF is busy, replace the queued frame so it can resume
+                // from the latest complete frame as soon as it is available.
+                (incoming, queuedFrame) = (queuedFrame, incoming);
+                queuedFrameNumber = number;
+                if (presentationScheduled) continue;
+                presentationScheduled = true;
+            }
+            _ = dispatcher.InvokeAsync(PresentLatestFrame, DispatcherPriority.Background, cancellation);
+        }
+    }
+
+    private void PresentLatestFrame()
+    {
+        if (disposed || faulted) return;
+        bool first = displayedFrameNumber == 0;
+        long frameNumber;
+        lock (frameSync)
+        {
+            presentationScheduled = false;
+            if (!first && resume != null) return;
+            (queuedFrame, displayFrame) = (displayFrame, queuedFrame);
+            frameNumber = queuedFrameNumber;
+        }
+        try
+        {
+            // WritePixels normally waits for the render thread. After the first
+            // frame, skip this update when that thread still owns the buffer.
+            if (!first && !bitmap.TryLock(new Duration(TimeSpan.Zero))) return;
+            try { bitmap.WritePixels(frameRectangle, displayFrame, stride, 0); }
+            finally { if (!first) bitmap.Unlock(); }
+            displayedFrameNumber = frameNumber;
+            if (first) layer.Show();
+        }
+        catch (Exception error) { ReportFailure(error); }
+    }
+
+    private void ReportFailure(Exception error)
+    {
+        if (disposed || faulted) return;
+        faulted = true;
+        lifetime.Cancel();
+        layer.Hide();
+        failed(error);
     }
 
     public void SetPaused(bool paused)
     {
         if (disposed || faulted) return;
-        if (paused) resume ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        else if (resume is { } gate) { resume = null; gate.TrySetResult(); }
+        lock (frameSync)
+        {
+            if (paused) resume ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            else if (resume is { } gate) { resume = null; gate.TrySetResult(); }
+        }
     }
 
     public void Configure(string placement, double volume) =>
         image.Stretch = placement switch { "Fit" => Stretch.Uniform, "Stretch" => Stretch.Fill,
             "Center" => Stretch.None, _ => Stretch.UniformToFill };
+
+    public void ConfigureAppearance(double brightness,double blur,double speed=1)=>WallpaperAppearance.Configure(image,brightness,blur);
 
     public void Dispose()
     {

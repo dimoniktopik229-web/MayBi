@@ -18,11 +18,13 @@ internal static class MayFinderGlass
         internal string Status="Not initialized";
         internal double Radius;
         internal bool AllowNativeBackdrop=true;
+        internal bool ScaleBackdropWithThemeOpacity=true;
         internal Func<Geometry>? Contour;
         internal HwndSource? Source;
         internal HwndSourceHook? Hook;
         internal int Width,Height,Dpi;
         internal Geometry? LastContour;
+        internal Geometry? MaterialContour,LastMaterialContour;
         internal bool Updating,ShapeQueued;
         internal int ShapeUpdates;
         internal NativeSurfaceBackdrop? Backdrop;
@@ -31,6 +33,7 @@ internal static class MayFinderGlass
         internal int DiagnosticCommitFailures,DiagnosticCommitStalls;
         internal int DiagnosticCreationAttempts;
         internal double Reveal=1,LastReveal=-1,Opacity=1,Blur=1;
+        internal double NativeOpacity=>Opacity*Blur*(ScaleBackdropWithThemeOpacity?GlassTransparency.NativeOpacity():1);
         internal (string Style,SettingsBackdrop.Conditions Conditions,bool Layered,bool Economy)? Applied;
         internal (string Style,SettingsBackdrop.Conditions Conditions,bool Layered,bool Economy)? Failed;
     }
@@ -40,6 +43,8 @@ internal static class MayFinderGlass
     internal static string Status(Window window)=>states.TryGetValue(window,out var state)?state.Status:"Not attached";
     internal static bool RecoveryPending(Window window)=>states.TryGetValue(window,out var state)&&state.Recovery?.Pending==true;
     internal static double DiagnosticBlur(Window window)=>Measure&&states.TryGetValue(window,out var state)?state.Blur:double.NaN;
+    internal static double DiagnosticBackdropOpacity(Window window)
+        =>Measure&&states.TryGetValue(window,out var state)&&state.Backdrop is {} backdrop?backdrop.CurrentOpacity:double.NaN;
     internal readonly record struct RecoverySnapshot(bool Pending,int ScheduledRetries,int TimerTicks,long LastTimerDelayMilliseconds,int CreationAttempts,string Status);
     internal static RecoverySnapshot RecoveryDetails(Window window)
         =>states.TryGetValue(window,out var state)?new(state.Recovery?.Pending==true,state.Recovery?.Attempts??0,state.Recovery?.TimerTickCount??0,state.Recovery?.LastTimerDelayMilliseconds??0,state.DiagnosticCreationAttempts,state.Status):default;
@@ -75,11 +80,16 @@ internal static class MayFinderGlass
         state.ShapeQueued=true;
         window.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Render,()=>{state.ShapeQueued=false;if(window.IsVisible)Shape(window);});
     }
-    internal static void Attach(Window window,double radius=22,Func<Geometry>? contour=null,bool allowNativeBackdrop=true)
+    internal static void SetMaterialContour(Window window,Geometry contour)
+    {
+        if(!states.TryGetValue(window,out var state)||ReferenceEquals(state.MaterialContour,contour))return;
+        state.MaterialContour=contour;QueueShape(window);
+    }
+    internal static void Attach(Window window,double radius=22,Func<Geometry>? contour=null,bool allowNativeBackdrop=true,bool scaleBackdropWithThemeOpacity=true)
     {
         if(states.TryGetValue(window,out _))return;
         FullscreenSurfaceVisibility.Register(window,()=>Contour(window));
-        var state=new State{Radius=radius,Contour=contour,AllowNativeBackdrop=allowNativeBackdrop};states.Add(window,state);
+        var state=new State{Radius=radius,Contour=contour,AllowNativeBackdrop=allowNativeBackdrop,ScaleBackdropWithThemeOpacity=scaleBackdropWithThemeOpacity};states.Add(window,state);
         state.Recovery=new NativeBackdropRecovery(window.Dispatcher,()=>{state.Applied=null;state.Failed=null;Apply(window);});
         // Call before SourceInitialized. Layered acrylic is deliberately rejected,
         // rather than reporting an accepted API request as rendered glass.
@@ -122,7 +132,7 @@ internal static class MayFinderGlass
         Shape(window);
         string style=App.Current.Settings.MayFinderStyle;bool glass=style=="Glass"&&!Motion.SimplifyEffects;
         var conditions=SettingsBackdrop.ReadConditions() with{HighContrast=Accessibility.HighContrast};
-        state.Backdrop?.Opacity(state.Opacity*state.Blur*GlassTransparency.NativeOpacity());
+        state.Backdrop?.Opacity(state.NativeOpacity);
         var key=(style,conditions,window.AllowsTransparency,Motion.SimplifyEffects);if(state.Applied==key||state.Failed==key)return;
         // Only the scheduled retry or a changed policy may leave failed state;
         // one-second activity/monitor refreshes must not bypass the backoff.
@@ -139,8 +149,8 @@ internal static class MayFinderGlass
                 if(failCommit)state.DiagnosticCommitFailures--;if(stallCommit)state.DiagnosticCommitStalls--;
                 state.Backdrop=new NativeSurfaceBackdrop(handle,exception=>NativeCommitFailed(state,exception),()=>state.Recovery?.Complete(),failCommit,stallCommit);
             }
-            state.Backdrop?.Opacity(state.Opacity*state.Blur*GlassTransparency.NativeOpacity());
-            state.Backdrop?.Update(state.Width,state.Height,state.Radius,state.Dpi/96d,state.Reveal,state.Contour?.Invoke());
+            state.Backdrop?.Opacity(state.NativeOpacity);
+            state.Backdrop?.Update(state.Width,state.Height,state.Radius,state.Dpi/96d,state.Reveal,state.MaterialContour??state.Contour?.Invoke());
             state.Backdrop?.Enabled(enabled);
             state.Status=enabled?"Native blur via separately clipped Composition HostBackdrop HWND behind layered WPF content; desktop composition requires visual verification.":glass?"Retained translucent readability fallback: host backdrop unavailable or system transparency policy.":"Opaque "+style+" material; native backdrop disabled.";
             state.Applied=key;if(!enabled||state.Backdrop?.MaterialActive==true)state.Recovery?.Complete();
@@ -166,7 +176,12 @@ internal static class MayFinderGlass
         if(!states.TryGetValue(window,out var state))return;state.Reveal=Math.Clamp(progress,0,1);Shape(window);
     }
     internal static void Opacity(Window window,double opacity)
-    {if(states.TryGetValue(window,out var state)){state.Opacity=Math.Clamp(opacity,0,1);state.Backdrop?.Opacity(state.Opacity*state.Blur*GlassTransparency.NativeOpacity());}}
+    {if(states.TryGetValue(window,out var state)){state.Opacity=Math.Clamp(opacity,0,1);state.Backdrop?.Opacity(state.NativeOpacity);}}
+    internal static void ScaleBackdropWithThemeOpacity(Window window,bool scale)
+    {
+        if(!states.TryGetValue(window,out var state)||state.ScaleBackdropWithThemeOpacity==scale)return;
+        state.ScaleBackdropWithThemeOpacity=scale;state.Backdrop?.Opacity(state.NativeOpacity);
+    }
     // HostBackdrop has a Windows-controlled blur radius. Blend the actual
     // blurred compositor layer over the original scene (not a desktop capture)
     // so 0% is entirely clear and 100% is the full native blur.
@@ -175,8 +190,14 @@ internal static class MayFinderGlass
         if(!states.TryGetValue(window,out var state))return;
         strength=double.IsFinite(strength)?Math.Clamp(strength,0,1):.25;if(Math.Abs(state.Blur-strength)<.001)return;
         bool crossing=(state.Blur<=0)!=(strength<=0);state.Blur=strength;
-        state.Backdrop?.Opacity(state.Opacity*state.Blur*GlassTransparency.NativeOpacity());
+        state.Backdrop?.Opacity(state.NativeOpacity);
         if(crossing){state.Applied=null;state.Failed=null;state.Recovery?.Complete();Apply(window);}
+    }
+    internal static void Radius(Window window,double radius)
+    {
+        if(!states.TryGetValue(window,out var state)||state.Radius==radius)return;
+        // Forget the applied size so the window region is rebuilt with the new corners.
+        state.Radius=radius;state.Width=0;Shape(window);
     }
     internal static void Shape(Window window,int width=0,int height=0)
     {
@@ -185,18 +206,24 @@ internal static class MayFinderGlass
         if(width<=0||height<=0){if(!Native.GetWindowRect(handle,out var rect))return;width=rect.Right-rect.Left;height=rect.Bottom-rect.Top;}
         width=Math.Max(1,width);height=Math.Max(1,height);int dpi=(int)GetDpiForWindow(handle);if(dpi<=0)dpi=96;
         var contour=state.Contour?.Invoke();
-        if(width==state.Width&&height==state.Height&&dpi==state.Dpi&&ReferenceEquals(contour,state.LastContour)&&state.Reveal==state.LastReveal&&HasRegion(handle))return;
+        var materialContour=state.MaterialContour??contour;
+        bool sameRegion=width==state.Width&&height==state.Height&&dpi==state.Dpi&&ReferenceEquals(contour,state.LastContour)&&state.Reveal==state.LastReveal&&HasRegion(handle);
+        if(sameRegion&&ReferenceEquals(materialContour,state.LastMaterialContour))return;
         state.Updating=true;
         try
         {
-            var region=contour==null?state.Reveal<=0?CreateRectRgn(0,0,0,0):RoundedRegion(width,Math.Max(1,(int)Math.Ceiling(height*state.Reveal)),state.Radius,dpi/96d):GeometryRegion(contour,dpi/96d);
-            if(region==IntPtr.Zero)return;
-            var boundsRegion=CreateRectRgn(0,0,width,height);
-            try{CombineRgn(region,region,boundsRegion,1);}finally{DeleteObject(boundsRegion);}
-            state.Backdrop?.CopyRegion(region);
-            if(SetWindowRgn(handle,region,true)==0){DeleteObject(region);return;}
-            if(Measure)state.ShapeUpdates++;state.Width=width;state.Height=height;state.Dpi=dpi;state.LastContour=contour;state.LastReveal=state.Reveal;
-            state.Backdrop?.Update(width,height,state.Radius,dpi/96d,state.Reveal,contour);
+            if(!sameRegion)
+            {
+                var region=contour==null?state.Reveal<=0?CreateRectRgn(0,0,0,0):RoundedRegion(width,Math.Max(1,(int)Math.Ceiling(height*state.Reveal)),state.Radius,dpi/96d):GeometryRegion(contour,dpi/96d);
+                if(region==IntPtr.Zero)return;
+                var boundsRegion=CreateRectRgn(0,0,width,height);
+                try{CombineRgn(region,region,boundsRegion,1);}finally{DeleteObject(boundsRegion);}
+                state.Backdrop?.CopyRegion(region);
+                if(SetWindowRgn(handle,region,true)==0){DeleteObject(region);return;}
+                if(Measure)state.ShapeUpdates++;state.Width=width;state.Height=height;state.Dpi=dpi;state.LastContour=contour;state.LastReveal=state.Reveal;
+            }
+            state.Backdrop?.Update(width,height,state.Radius,dpi/96d,state.Reveal,materialContour);
+            state.LastMaterialContour=materialContour;
         }
         catch(Exception ex)when(ex is COMException or PlatformNotSupportedException or InvalidCastException or InvalidOperationException or ArgumentException)
         {

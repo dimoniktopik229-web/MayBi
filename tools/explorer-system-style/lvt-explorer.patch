@@ -1,0 +1,2587 @@
+diff --git a/src/lvt_api.cpp b/src/lvt_api.cpp
+--- a/src/lvt_api.cpp
++++ b/src/lvt_api.cpp
+@@ -1429,6 +1429,12 @@
+ bool missing_injected_framework_content(const lvt::Element& tree) {
+     InjectedFrameworkShape shape;
+     inspect_injected_framework_shape(tree, shape);
++#ifdef MAYBI_EXPLORER_THEME_LAB
++    // The lab targets an exact test Explorer window. Theme rules are WinUI 3
++    // only, so an inactive auxiliary UWP host does not invalidate the snapshot.
++    if (tree.className == "CabinetWClass" && shape.winui3Content)
++        return lvt::framework_refresh_incomplete(tree, "winui3");
++#endif
+     return lvt::has_incomplete_framework_refresh(tree) ||
+            (shape.xamlHost && !shape.xamlContent) ||
+            (shape.winui3Host && !shape.winui3Content);
+diff --git a/src/xaml_flags_metadata.cpp b/src/xaml_flags_metadata.cpp
+--- a/src/xaml_flags_metadata.cpp
++++ b/src/xaml_flags_metadata.cpp
+@@ -1,9 +1,11 @@
+ #include "xaml_flags_metadata.h"
+ 
++#ifndef MAYBI_EXPLORER_THEME_LAB
+ #include <Windows.h>
+ #include <rometadataresolution.h>
+ #include <wil/com.h>
+ #include <wil/resource.h>
++#endif
+ 
+ namespace lvt {
+ 
+@@ -26,6 +28,10 @@
+ 
+ XamlEnumFlagsKind resolve_xaml_enum_flags_metadata(
+     std::wstring_view typeName) {
++#ifdef MAYBI_EXPLORER_THEME_LAB
++    (void)typeName;
++    return XamlEnumFlagsKind::unknown;
++#else
+     if (typeName.empty())
+         return XamlEnumFlagsKind::unknown;
+ 
+@@ -57,6 +63,7 @@
+         return XamlEnumFlagsKind::nonFlags;
+     }
+     return XamlEnumFlagsKind::unknown;
++#endif
+ }
+ 
+ } // namespace lvt
+diff --git a/src/providers/xaml_diag_common.cpp b/src/providers/xaml_diag_common.cpp
+--- a/src/providers/xaml_diag_common.cpp
++++ b/src/providers/xaml_diag_common.cpp
+@@ -1219,7 +1219,7 @@
+ };
+ 
+ std::shared_ptr<XamlDiagConnection> XamlDiagConnection::connect(
+-    HWND /*hwnd*/, DWORD pid,
++    HWND hwnd, DWORD pid,
+     const std::wstring& xamlDiagDll,
+     const std::wstring& initDllPath,
+     std::string frameworkLabel,
+@@ -1232,6 +1232,13 @@
+         return nullptr;
+     }
+ 
++    // MayBi connects to classic File Explorer as the same desktop user.
++#ifdef MAYBI_EXPLORER_THEME_LAB
++    if (is_appcontainer_process(pid))
++        return nullptr;
++    auto* pipeAttributes = static_cast<SECURITY_ATTRIBUTES*>(nullptr);
++    constexpr DWORD pipeIsolation = PIPE_REJECT_REMOTE_CLIENTS;
++#else
+     // AppContainer (UWP) processes can't load DLLs from arbitrary paths.
+     // Stage the TAP DLL in a temp directory with appropriate ACLs.
+     std::wstring stagedDll;
+@@ -1240,8 +1247,6 @@
+         if (!stagedDll.empty())
+             tapDll = stagedDll;
+     }
+-
+-    std::wstring pipeName = make_pipe_name();
+ 
+     // Build a security descriptor that allows AppContainer (UWP) processes to connect.
+     // S-1-15-2-1 = ALL_APPLICATION_PACKAGES
+@@ -1253,6 +1258,10 @@
+         L"D:(A;;GRGW;;;WD)(A;;GRGW;;;AC)", SDDL_REVISION_1, &rawPipeSd, nullptr);
+     wil::unique_hlocal pipeSecurityDescriptor(rawPipeSd);
+     sa.lpSecurityDescriptor = pipeSecurityDescriptor.get();
++    auto* pipeAttributes = &sa;
++    constexpr DWORD pipeIsolation = 0;
++#endif
++    std::wstring pipeName = make_pipe_name();
+ 
+     // PIPE_ACCESS_DUPLEX (not PIPE_ACCESS_INBOUND): lvt.exe now sends
+     // GET_TREE/DISCONNECT requests over this same pipe for as long as the
+@@ -1260,8 +1269,8 @@
+     wil::unique_hfile pipe(CreateNamedPipeW(
+         pipeName.c_str(),
+         PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
+-        PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+-        1, 1024 * 1024, 1024 * 1024, 10000, &sa));
++        PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | pipeIsolation,
++        1, 1024 * 1024, 1024 * 1024, 10000, pipeAttributes));
+ 
+     if (!pipe) {
+         fprintf(stderr, "lvt: failed to create named pipe (error %lu)\n", GetLastError());
+@@ -1307,6 +1316,11 @@
+     // connection can still mix fast live-tree polls with an occasional full
+     // request the way the old per-call model did.
+     std::wstring initData = pipeName;
++#ifdef MAYBI_EXPLORER_THEME_LAB
++    const auto container = GetAncestor(hwnd, GA_ROOT);
++    if (container)
++        initData += L"|Explorer=" + std::to_wstring(reinterpret_cast<UINT_PTR>(container));
++#endif
+     // Connection identifiers are monotonically allocated by each XAML core
+     // and can grow well beyond 10 in a long-lived, multi-window process.
+     // Windows Terminal was observed with no endpoint in slots 1..10 despite
+@@ -1372,6 +1386,13 @@
+         return nullptr;
+     }
+ 
++#ifdef MAYBI_EXPLORER_THEME_LAB
++    ULONG client = 0;
++    if (!GetNamedPipeClientProcessId(pipe.get(), &client) || client != pid) {
++        fprintf(stderr, "lvt: pipe client does not match the authenticated Explorer process\n");
++        return nullptr;
++    }
++#endif
+     auto io = std::make_unique<DuplexPipeLineIO>(pipe.get());
+     std::string readyLine;
+     if (!io->read_line(kXamlCollectionTimeoutMs, readyLine) || readyLine != "READY") {
+diff --git a/src/tap/diagnostic_brush_input.h b/src/tap/diagnostic_brush_input.h
+new file mode 100644
+--- /dev/null
++++ b/src/tap/diagnostic_brush_input.h
+@@ -0,0 +1,34 @@
++#pragma once
++
++#include <cstdint>
++#include <optional>
++#include <string_view>
++
++namespace lvt::diagnostic_brush {
++
++inline bool is_brush_property(std::wstring_view name, std::wstring_view type) {
++    return (name == L"Background" || name == L"Fill") &&
++           (type == L"Microsoft.UI.Xaml.Media.Brush" || type == L"Brush");
++}
++
++inline std::optional<uint32_t> parse_argb(std::wstring_view value) {
++    if ((value.size() != 7 && value.size() != 9) || value.front() != L'#')
++        return std::nullopt;
++
++    uint32_t color = 0;
++    for (const wchar_t ch : value.substr(1)) {
++        unsigned int digit;
++        if (ch >= L'0' && ch <= L'9')
++            digit = ch - L'0';
++        else if (ch >= L'A' && ch <= L'F')
++            digit = ch - L'A' + 10;
++        else if (ch >= L'a' && ch <= L'f')
++            digit = ch - L'a' + 10;
++        else
++            return std::nullopt;
++        color = (color << 4) | digit;
++    }
++    return value.size() == 7 ? color | 0xFF000000u : color;
++}
++
++} // namespace lvt::diagnostic_brush
+diff --git a/src/tap/explorer_address_style.h b/src/tap/explorer_address_style.h
+new file mode 100644
+--- /dev/null
++++ b/src/tap/explorer_address_style.h
+@@ -0,0 +1,225 @@
++#pragma once
++
++#include <cmath>
++#include <cstdint>
++#include <string_view>
++#include <utility>
++#include <xamlOM.h>
++#include <wil/com.h>
++#include <wil/resource.h>
++#include <winrt/Microsoft.UI.Xaml.Controls.h>
++#include <winrt/Microsoft.UI.Xaml.Media.h>
++#include <winrt/Windows.Foundation.Collections.h>
++
++namespace lvt::explorer_address {
++
++namespace Xaml = winrt::Microsoft::UI::Xaml;
++using Xaml::Controls::Border;
++using Xaml::Controls::Grid;
++
++struct Layer {
++    winrt::weak_ref<Grid> grid;
++    Border element{nullptr};
++
++    void Insert(const Grid& parent, const Border& border, uint32_t index) {
++        grid = winrt::make_weak(parent);
++        element = border;
++        parent.Children().InsertAt(index, element);
++    }
++
++    HRESULT Remove() noexcept {
++        if (!element)
++            return S_OK;
++        try {
++            if (const auto parent = grid.get()) {
++                const auto children = parent.Children();
++                uint32_t index = 0;
++                if (children.IndexOf(element, index))
++                    children.RemoveAt(index);
++            }
++            element = nullptr;
++            return S_OK;
++        } catch (const winrt::hresult_error& error) {
++            return error.code();
++        }
++    }
++};
++
++struct OwnedBackdrops {
++    Layer frame;
++    Layer searchFill;
++
++    HRESULT Remove() noexcept {
++        const HRESULT searchResult = searchFill.Remove();
++        const HRESULT frameResult = frame.Remove();
++        return FAILED(searchResult) ? searchResult : frameResult;
++    }
++};
++
++template<class T>
++T FindChild(const Xaml::DependencyObject& parent, std::wstring_view name = {}) {
++    using Xaml::Media::VisualTreeHelper;
++    if (!parent)
++        return nullptr;
++    T result{nullptr};
++    const int count = VisualTreeHelper::GetChildrenCount(parent);
++    for (int index = 0; index < count; ++index) {
++        auto child = VisualTreeHelper::GetChild(parent, index).try_as<T>();
++        if (child && (name.empty() || child.Name() == name)) {
++            if (result)
++                return nullptr;
++            result = std::move(child);
++        }
++    }
++    return result;
++}
++
++inline Border CreateLayer(IVisualTreeService& service, IXamlDiagnostics& diagnostics) {
++    Border result{nullptr};
++    InstanceHandle handle = 0;
++    const auto type = winrt::name_of<Border>();
++    const wil::unique_bstr name(SysAllocStringLen(type.data(), static_cast<UINT>(type.size())));
++    if (name && SUCCEEDED(service.CreateInstance(name.get(), nullptr, &handle))) {
++        wil::com_ptr<::IInspectable> raw;
++        if (SUCCEEDED(diagnostics.GetIInspectableFromHandle(handle, raw.put())) && raw) {
++            winrt::Windows::Foundation::IInspectable instance;
++            winrt::copy_from_abi(instance, raw.get());
++            result = instance.try_as<Border>();
++        }
++    }
++    if (!result)
++        result = Border{};
++    result.IsHitTestVisible(false);
++    return result;
++}
++
++inline winrt::Windows::UI::Color Lighten(winrt::Windows::UI::Color color, unsigned int percentage) {
++    const auto mix = [percentage](uint8_t channel) {
++        return static_cast<uint8_t>(channel + (255u - channel) * percentage / 100u);
++    };
++    return {255, mix(color.R), mix(color.G), mix(color.B)};
++}
++
++template<class BrushFactory>
++HRESULT ApplySearchFill(const Xaml::Controls::AutoSuggestBox& search, const Xaml::Media::Brush& fill,
++                        winrt::Windows::UI::Color color, IVisualTreeService& service,
++                        IXamlDiagnostics& diagnostics, BrushFactory& createBrush, Layer& owned) {
++    auto searchRoot = FindChild<Grid>(search, L"LayoutRoot");
++    if (!searchRoot) {
++        search.ApplyTemplate();
++        searchRoot = FindChild<Grid>(search, L"LayoutRoot");
++    }
++    const auto textBox = FindChild<Xaml::Controls::TextBox>(searchRoot, L"TextBox");
++    if (!textBox)
++        return S_FALSE;
++    auto textRoot = FindChild<Grid>(textBox);
++    if (!textRoot) {
++        textBox.ApplyTemplate();
++        textRoot = FindChild<Grid>(textBox);
++    }
++    const auto chrome = FindChild<Border>(textRoot, L"BorderElement");
++    if (!chrome)
++        return S_FALSE;
++
++    uint32_t chromeIndex = 0;
++    if (!textRoot.Children().IndexOf(chrome, chromeIndex))
++        return S_FALSE;
++    const auto divider = createBrush(Lighten(color, 6));
++    if (!divider)
++        return E_NOINTERFACE;
++
++    // Keep the stock edge and bottom focus line, with the fill below the
++    // query button, placeholder, and editable content.
++    const auto searchFill = CreateLayer(service, diagnostics);
++    searchFill.Background(fill);
++    searchFill.BorderBrush(divider);
++    searchFill.BorderThickness({1, 0, 0, 0});
++    searchFill.CornerRadius({0, 4, 4, 0});
++    const auto chromeMargin = chrome.Margin();
++    searchFill.Margin({chromeMargin.Left, chromeMargin.Top + 1, chromeMargin.Right + 1, chromeMargin.Bottom + 2});
++    Grid::SetColumn(searchFill, Grid::GetColumn(chrome));
++    Grid::SetColumnSpan(searchFill, Grid::GetColumnSpan(chrome));
++    Grid::SetRow(searchFill, Grid::GetRow(chrome));
++    Grid::SetRowSpan(searchFill, Grid::GetRowSpan(chrome));
++    owned.Insert(textRoot, searchFill, chromeIndex + 1);
++    return S_OK;
++}
++
++inline Grid FindNavigationGrid(const Grid& normalAddress) {
++    using Xaml::Media::VisualTreeHelper;
++    if (!normalAddress || normalAddress.Name() != L"NormalModeGrid")
++        return nullptr;
++    const auto layout = VisualTreeHelper::GetParent(normalAddress).try_as<Grid>();
++    if (!layout || layout.Name() != L"PART_LayoutRoot")
++        return nullptr;
++    const auto control = VisualTreeHelper::GetParent(layout);
++    if (!control || winrt::get_class_name(control) != L"FileExplorerExtensions.AddressBarControl")
++        return nullptr;
++    const auto address = VisualTreeHelper::GetParent(control).try_as<Grid>();
++    if (!address || address.Name() != L"FileExplorerAddressBarGrid")
++        return nullptr;
++    const auto navigation = VisualTreeHelper::GetParent(address).try_as<Grid>();
++    if (!navigation || navigation.Name() != L"NavigationBarControlGrid")
++        return nullptr;
++    const auto navigationControl = VisualTreeHelper::GetParent(navigation);
++    if (!navigationControl || winrt::get_class_name(navigationControl) != L"FileExplorerExtensions.NavigationBarControl")
++        return nullptr;
++    return navigation;
++}
++
++template<class BrushFactory>
++HRESULT Apply(const Grid& normalAddress, const Grid& navigation, const Xaml::Media::Brush& fill,
++              winrt::Windows::UI::Color color, IVisualTreeService& service,
++              IXamlDiagnostics& diagnostics, BrushFactory&& createBrush, OwnedBackdrops& owned) {
++    using Xaml::Media::VisualTreeHelper;
++    if (!navigation)
++        return S_FALSE;
++    const auto layout = VisualTreeHelper::GetParent(normalAddress);
++    const auto control = VisualTreeHelper::GetParent(layout);
++    const auto address = VisualTreeHelper::GetParent(control).try_as<Grid>();
++    if (!address || VisualTreeHelper::GetParent(address) != navigation)
++        return S_FALSE;
++
++    const auto search = FindChild<Xaml::Controls::AutoSuggestBox>(navigation, L"FileExplorerSearchBox");
++    if (!search || !fill)
++        return S_FALSE;
++
++    const int addressColumn = Grid::GetColumn(address);
++    const int searchColumn = Grid::GetColumn(search);
++    const int lastColumn = searchColumn + Grid::GetColumnSpan(search);
++    const int row = Grid::GetRow(address);
++    const auto height = address.ActualHeight();
++    if (addressColumn < 0 || searchColumn < addressColumn + Grid::GetColumnSpan(address) ||
++        lastColumn > static_cast<int>(navigation.ColumnDefinitions().Size()) || Grid::GetRow(search) != row ||
++        !std::isfinite(height) || height <= 0)
++        return S_FALSE;
++
++    const auto outline = createBrush(Lighten(color, 10));
++    if (!outline)
++        return E_NOINTERFACE;
++    const auto frame = CreateLayer(service, diagnostics);
++    frame.Background(fill);
++    frame.BorderBrush(outline);
++    frame.BorderThickness({1, 1, 1, 1});
++    frame.CornerRadius({6, 6, 6, 6});
++    frame.Height(height + 2);
++    frame.VerticalAlignment(Xaml::VerticalAlignment::Center);
++    const auto addressMargin = address.Margin();
++    const auto searchMargin = search.Margin();
++    frame.Margin({addressMargin.Left - 1, addressMargin.Top, searchMargin.Right - 1, addressMargin.Bottom});
++    Grid::SetColumn(frame, addressColumn);
++    Grid::SetColumnSpan(frame, lastColumn - addressColumn);
++    Grid::SetRow(frame, row);
++    Grid::SetRowSpan(frame, Grid::GetRowSpan(address));
++    owned.frame.Insert(navigation, frame, 0);
++
++    HRESULT searchResult;
++    try {
++        searchResult = ApplySearchFill(search, fill, color, service, diagnostics, createBrush, owned.searchFill);
++    } catch (const winrt::hresult_error& error) {
++        searchResult = error.code();
++    }
++    return FAILED(searchResult) ? owned.searchFill.Remove() : S_OK;
++}
++
++} // namespace lvt::explorer_address
+diff --git a/src/tap/explorer_card_raster.h b/src/tap/explorer_card_raster.h
+new file mode 100644
+--- /dev/null
++++ b/src/tap/explorer_card_raster.h
+@@ -0,0 +1,97 @@
++#pragma once
++
++#include <cmath>
++#include "explorer_material_raster.h"
++
++namespace lvt::explorer_material {
++
++enum class CardState { Normal, Hover, Selected };
++
++namespace card_detail {
++
++// Signed-distance coverage at physical pixel centers. The half-pixel fringe
++// also handles fractional outlines (e.g. 1.5 physical pixels at 144 DPI).
++inline double coverage(double x, double y, double width, double height,
++                       double radius) noexcept {
++    if (width <= 0.0 || height <= 0.0) return 0.0;
++    radius = std::clamp(radius, 0.0, std::min(width, height) * 0.5);
++    const auto dx = std::abs(x - width * 0.5) - (width * 0.5 - radius);
++    const auto dy = std::abs(y - height * 0.5) - (height * 0.5 - radius);
++    const auto ox = std::max(dx, 0.0);
++    const auto oy = std::max(dy, 0.0);
++    const auto distance = std::sqrt(ox * ox + oy * oy) +
++        std::min(std::max(dx, dy), 0.0) - radius;
++    return std::clamp(0.5 - distance, 0.0, 1.0);
++}
++
++inline std::uint8_t channel(std::uint8_t backdrop, std::uint8_t fill,
++                            std::uint8_t border, double outer,
++                            double outline) noexcept {
++    return static_cast<std::uint8_t>(std::clamp(
++        backdrop + (fill - backdrop) * outer + (border - fill) * outline,
++        0.0, 255.0) + 0.5);
++}
++
++} // namespace card_detail
++
++// Rev. 5 data-view=tiles: 8 CSS px radius, 1 CSS px inside outline.
++// DirectUI PaintBackground mode 4 draws this opaque bitmap: all transparency
++// and antialiasing must therefore be preblended against the absolute backdrop.
++// Keep the physical size; resampling a bounded backdrop raster would distort
++// the narrow border and rounded corners. The caller owns DeleteObject(result).
++inline HBITMAP createCard(const SurfaceBounds& bounds, UINT dpi,
++                          CardState state) noexcept {
++    // Tiles through 300% DPI fit this budget. Unexpected larger geometry uses
++    // the caller's flat-paint fallback rather than allocating unbounded GDI RAM.
++    if (!bounds.valid() || bounds.width > 768 || bounds.height > 256) return nullptr;
++
++    BITMAPINFO bitmap{};
++    bitmap.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
++    bitmap.bmiHeader.biWidth = bounds.width;
++    bitmap.bmiHeader.biHeight = -bounds.height;
++    bitmap.bmiHeader.biPlanes = 1;
++    bitmap.bmiHeader.biBitCount = 32;
++    bitmap.bmiHeader.biCompression = BI_RGB;
++    void* pixels = nullptr;
++    const auto handle = CreateDIBSection(nullptr, &bitmap, DIB_RGB_COLORS,
++                                          &pixels, nullptr, 0);
++    if (!handle || !pixels) {
++        if (handle) DeleteObject(handle);
++        return nullptr;
++    }
++
++    const auto scale = static_cast<double>(dpi ? dpi : 96) / 96.0;
++    const auto radius = std::min(8.0 * scale,
++        std::min(bounds.width, bounds.height) * 0.5);
++    const auto stroke = scale;
++    const bool selected = state == CardState::Selected;
++    const Rgb fill = selected ? Rgb{177, 197, 211} : lightColor;
++    const Rgb edge = selected ? Rgb{220, 229, 235} : lightColor;
++    const auto fillOpacity = (selected ? 42.0 :
++        state == CardState::Hover ? 20.0 : 8.0) / 255.0;
++    const auto edgeOpacity = (selected ? 59.0 : 18.0) / 255.0;
++
++    auto* row = static_cast<std::uint32_t*>(pixels);
++    for (int y = 0; y < bounds.height; ++y, row += bounds.width) {
++        for (int x = 0; x < bounds.width; ++x) {
++            const auto px = x + 0.5;
++            const auto py = y + 0.5;
++            const auto outer = card_detail::coverage(px, py,
++                bounds.width, bounds.height, radius);
++            const auto inner = card_detail::coverage(px - stroke, py - stroke,
++                bounds.width - 2.0 * stroke, bounds.height - 2.0 * stroke,
++                std::max(radius - stroke, 0.0));
++            const auto outline = std::clamp(outer - inner, 0.0, 1.0);
++            const auto backdrop = bounds.pixel(px / bounds.width, py / bounds.height);
++            const auto filled = mix(backdrop, fill, fillOpacity);
++            const auto bordered = mix(filled, edge, edgeOpacity);
++            row[x] = bgra({
++                card_detail::channel(backdrop.red, filled.red, bordered.red, outer, outline),
++                card_detail::channel(backdrop.green, filled.green, bordered.green, outer, outline),
++                card_detail::channel(backdrop.blue, filled.blue, bordered.blue, outer, outline)});
++        }
++    }
++    return handle;
++}
++
++} // namespace lvt::explorer_material
+diff --git a/src/tap/explorer_content_style.h b/src/tap/explorer_content_style.h
+new file mode 100644
+--- /dev/null
++++ b/src/tap/explorer_content_style.h
+@@ -0,0 +1,581 @@
++#pragma once
++
++#include <windows.h>
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <cstring>
++#include <iterator>
++#include <string_view>
++#include <vector>
++#include "explorer_card_raster.h"
++
++namespace lvt::explorer_content {
++
++// The guarded Explorer host enables this only on the checked Windows build.
++class Surface {
++    struct Element;
++    struct Value;
++    struct Property;
++    struct Children;
++
++    using PropertyProc = const Property* (*)();
++    using LocalProc = Value* (*)(Element*, const Property*);
++    using SetProc = HRESULT (*)(Element*, const Property*, int, Value*);
++    using RemoveProc = HRESULT (*)(Element*, const Property*);
++    using SetColorProc = HRESULT (*)(Element*, ULONG);
++    using SetGradientProc = HRESULT (*)(Element*, ULONG, ULONG, ULONG, BYTE);
++    using CreateGraphicProc = Value* (*)(HBITMAP, BYTE, UINT, bool, bool, bool);
++    using IsValidValueProc = bool (*)(const Property*, Value*);
++    using UnsetProc = Value* (*)();
++    using ReleaseProc = void (*)(Value*);
++    using ChildrenProc = const Children* (*)(Element*, Value**);
++    using ExtentProc = const SIZE* (*)(Element*, Value**);
++    using BoundsProc = HRESULT (*)(Element*, RECT*);
++    using ParentProc = Element* (*)(Element*);
++    using FindProc = Element* (*)(Element*, ATOM);
++    using ClassProc = const wchar_t* (*)(Element*, Value**);
++    using StateProc = bool (*)(Element*);
++
++    struct Api {
++        PropertyProc background = nullptr;
++        LocalProc local = nullptr;
++        SetProc set = nullptr;
++        RemoveProc remove = nullptr;
++        SetColorProc setColor = nullptr;
++        SetGradientProc setGradient = nullptr;
++        CreateGraphicProc createGraphic = nullptr;
++        IsValidValueProc isValidValue = nullptr;
++        UnsetProc unset = nullptr;
++        ReleaseProc release = nullptr;
++        ChildrenProc children = nullptr;
++        ExtentProc extent = nullptr;
++        BoundsProc rootBounds = nullptr;
++        ParentProc parent = nullptr;
++        FindProc find = nullptr;
++        ClassProc styleClass = nullptr;
++        StateProc selected = nullptr;
++        StateProc mouseWithin = nullptr;
++
++        bool load() noexcept {
++            const auto module = GetModuleHandleW(L"dui70.dll");
++            if (!module) return false;
++            background = reinterpret_cast<PropertyProc>(GetProcAddress(module,
++                "?BackgroundProp@Element@DirectUI@@SAPEBUPropertyInfo@2@XZ"));
++            local = reinterpret_cast<LocalProc>(GetProcAddress(module,
++                "?_GetLocalValue@Element@DirectUI@@AEAAPEAVValue@2@PEBUPropertyInfo@2@@Z"));
++            set = reinterpret_cast<SetProc>(GetProcAddress(module,
++                "?SetValue@Element@DirectUI@@QEAAJPEBUPropertyInfo@2@HPEAVValue@2@@Z"));
++            remove = reinterpret_cast<RemoveProc>(GetProcAddress(module,
++                "?RemoveLocalValue@Element@DirectUI@@QEAAJPEBUPropertyInfo@2@@Z"));
++            setColor = reinterpret_cast<SetColorProc>(GetProcAddress(module,
++                "?SetBackgroundColor@Element@DirectUI@@QEAAJK@Z"));
++            setGradient = reinterpret_cast<SetGradientProc>(GetProcAddress(module,
++                "?SetBackgroundColor@Element@DirectUI@@QEAAJKKKE@Z"));
++            createGraphic = reinterpret_cast<CreateGraphicProc>(GetProcAddress(module,
++                "?CreateGraphic@Value@DirectUI@@SAPEAV12@PEAUHBITMAP__@@EI_N11@Z"));
++            isValidValue = reinterpret_cast<IsValidValueProc>(GetProcAddress(module,
++                "?IsValidValue@Element@DirectUI@@SA_NPEBUPropertyInfo@2@PEAVValue@2@@Z"));
++            unset = reinterpret_cast<UnsetProc>(GetProcAddress(module,
++                "?GetUnset@Value@DirectUI@@SAPEAV12@XZ"));
++            release = reinterpret_cast<ReleaseProc>(GetProcAddress(module,
++                "?Release@Value@DirectUI@@QEAAXXZ"));
++            children = reinterpret_cast<ChildrenProc>(GetProcAddress(module, "DUI70_ElementGetChildren"));
++            extent = reinterpret_cast<ExtentProc>(GetProcAddress(module,
++                "?GetExtent@Element@DirectUI@@QEAAPEBUtagSIZE@@PEAPEAVValue@2@@Z"));
++            rootBounds = reinterpret_cast<BoundsProc>(GetProcAddress(module,
++                "?GetRootRelativeBounds@Element@DirectUI@@QEAAJPEAUtagRECT@@@Z"));
++            parent = reinterpret_cast<ParentProc>(GetProcAddress(module,
++                "?GetParent@Element@DirectUI@@QEAAPEAV12@XZ"));
++            find = reinterpret_cast<FindProc>(GetProcAddress(module, "DUI70_ElementFindDescendent"));
++            styleClass = reinterpret_cast<ClassProc>(GetProcAddress(module,
++                "?GetClass@Element@DirectUI@@QEAAPEBGPEAPEAVValue@2@@Z"));
++            selected = reinterpret_cast<StateProc>(GetProcAddress(module,
++                "?GetSelected@Element@DirectUI@@QEAA_NXZ"));
++            mouseWithin = reinterpret_cast<StateProc>(GetProcAddress(module,
++                "?GetMouseWithin@Element@DirectUI@@QEAA_NXZ"));
++            return background && local && set && remove && setColor && unset && release &&
++                children && extent && parent;
++        }
++    };
++
++    struct Target {
++        HWND host;
++        Element* root;
++        Element* element;
++    };
++
++    struct CardShape {
++        explorer_material::SurfaceBounds bounds;
++        UINT dpi = 0;
++        explorer_material::CardState state = explorer_material::CardState::Normal;
++        constexpr bool operator==(const CardShape&) const = default;
++    };
++
++    struct Paint {
++        ULONG top;
++        ULONG middle = 0;
++        ULONG bottom = 0;
++        Value* graphic = nullptr;
++        std::uint64_t revision = 0;
++        CardShape card{};
++        constexpr bool operator==(const Paint&) const = default;
++    };
++
++    enum class PaintRole { Canvas, Card, Band };
++
++    struct Change {
++        Target target;
++        Value* original;
++        Value* applied;
++        Paint paint;
++        PaintRole role;
++    };
++
++    struct Backdrop {
++        HWND host;
++        Element* root;
++        explorer_material::SurfaceBounds bounds;
++        Value* graphic;
++        std::uint64_t revision;
++    };
++
++    HWND window_ = nullptr;
++    Api api_{};
++    std::vector<Change> changes_;
++    std::vector<Backdrop> backdrops_;
++    std::uint64_t backdropRevision_ = 0;
++
++    static bool isClass(HWND window, std::wstring_view expected) noexcept {
++        wchar_t type[64]{};
++        const auto length = GetClassNameW(window, type, ARRAYSIZE(type));
++        return length && std::wstring_view(type, length) == expected;
++    }
++
++    bool authorized() const noexcept {
++        DWORD pid = 0;
++        return window_ && isClass(window_, L"CabinetWClass") &&
++            GetWindowThreadProcessId(window_, &pid) == GetCurrentThreadId() &&
++            pid == GetCurrentProcessId();
++    }
++
++    static bool hasDirectUiVtable(const Element* element) noexcept {
++        if (!element) return false;
++        MEMORY_BASIC_INFORMATION region{};
++        if (!VirtualQuery(element, &region, sizeof(region)) || region.State != MEM_COMMIT ||
++            (region.Protect & (PAGE_GUARD | PAGE_NOACCESS)) ||
++            reinterpret_cast<std::uintptr_t>(element) + sizeof(void*) >
++                reinterpret_cast<std::uintptr_t>(region.BaseAddress) + region.RegionSize)
++            return false;
++        const void* vtable = nullptr;
++        std::memcpy(&vtable, element, sizeof(vtable));
++        HMODULE owner = nullptr;
++        return vtable && GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
++            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(vtable), &owner) &&
++            (owner == GetModuleHandleW(L"dui70.dll") || owner == GetModuleHandleW(L"shell32.dll") ||
++             owner == GetModuleHandleW(L"ExplorerFrame.dll") || owner == GetModuleHandleW(L"windows.storage.dll"));
++    }
++
++    static bool isFileHost(HWND host) noexcept {
++        return isClass(GetParent(host), L"SHELLDLL_DefView");
++    }
++
++    static bool isStatusHost(HWND host) noexcept {
++        const auto browser = GetParent(host);
++        return isClass(browser, L"DUIViewWndClassName") &&
++               isClass(GetParent(browser), L"ShellTabWindowClass");
++    }
++
++    static std::vector<HWND> contentHosts(HWND window) {
++        std::vector<HWND> hosts;
++        hosts.reserve(16);
++        EnumChildWindows(window, [](HWND child, LPARAM context) -> BOOL {
++            auto& found = *reinterpret_cast<std::vector<HWND>*>(context);
++            if (GetWindowThreadProcessId(child, nullptr) == GetCurrentThreadId() &&
++                isClass(child, L"DirectUIHWND") && (isFileHost(child) || isStatusHost(child)))
++                found.push_back(child);
++            return found.size() < 16;
++        }, reinterpret_cast<LPARAM>(&hosts));
++        return hosts;
++    }
++
++    static Element* rootOf(HWND host) noexcept {
++        // The native DirectUI host on this build stores its Element in window
++        // extra bytes. Read it only after validating the host class and thread.
++        auto* root = reinterpret_cast<Element*>(GetWindowLongPtrW(host, 0));
++        return hasDirectUiVtable(root) ? root :(nullptr);
++    }
++
++    void release(Value* value) const noexcept {
++        if (value && value != api_.unset()) api_.release(value);
++    }
++
++    explorer_material::SurfaceBounds materialBounds(HWND host, const RECT& rect) const noexcept {
++        RECT frame{};
++        POINT position{};
++        if (!GetClientRect(window_, &frame)) return {};
++        MapWindowPoints(host, window_, &position, 1);
++        return {frame.right, frame.bottom, position.x, position.y, rect.right, rect.bottom};
++    }
++
++    Value* takeBackgroundBitmap(HBITMAP bitmap) const noexcept {
++        if (!bitmap) return nullptr;
++        // DirectUI owns the bitmap after the Graphic Value is created. Mode
++        // four draws the bitmap over the element's Background bounds.
++        auto* value = api_.createGraphic(bitmap, 4, 0, false, false, true);
++        if (!value) {
++            DeleteObject(bitmap);
++            return nullptr;
++        }
++        if (api_.isValidValue(api_.background(), value)) return value;
++        release(value);
++        return nullptr;
++    }
++
++    Value* newBackdrop(const explorer_material::SurfaceBounds& bounds) const noexcept {
++        if (!api_.createGraphic || !api_.isValidValue) return nullptr;
++        return takeBackgroundBitmap(explorer_material::createBackdrop(bounds));
++    }
++
++    Paint backdrop(HWND host, Element* root, const explorer_material::SurfaceBounds& bounds) {
++        using explorer_material::directUiColor;
++        Paint paint{directUiColor(bounds.pixel(0.5, 0)), directUiColor(bounds.pixel(0.5, 0.5)),
++                    directUiColor(bounds.pixel(0.5, 1))};
++        auto existing = std::find_if(backdrops_.begin(), backdrops_.end(),
++            [&](const Backdrop& entry) { return entry.host == host; });
++        if (existing == backdrops_.end()) {
++            if (backdrops_.size() >= 16) return paint;
++            backdrops_.push_back({host, root, bounds, nullptr, ++backdropRevision_});
++            existing = std::prev(backdrops_.end());
++            existing->graphic = newBackdrop(bounds);
++        } else if (existing->root != root || existing->bounds != bounds) {
++            auto* next = newBackdrop(bounds);
++            release(existing->graphic);
++            *existing = {host, root, bounds, next, ++backdropRevision_};
++        }
++        paint.graphic = existing->graphic;
++        paint.revision = existing->revision;
++        return paint;
++    }
++
++    HRESULT setPaint(Element* element, const Property* property, const Paint& paint) const noexcept {
++        if (paint.card.dpi && api_.createGraphic && api_.isValidValue) {
++            auto* card = takeBackgroundBitmap(explorer_material::createCard(
++                paint.card.bounds, paint.card.dpi, paint.card.state));
++            if (card) {
++                const auto result = api_.set(element, property, 1, card);
++                release(card);
++                if (SUCCEEDED(result)) return result;
++            }
++        }
++        if (paint.graphic && SUCCEEDED(api_.set(element, property, 1, paint.graphic)))
++            return S_OK;
++        if (paint.middle && api_.setGradient) {
++            constexpr BYTE verticalThreeStops = 4;
++            if (SUCCEEDED(api_.setGradient(element, paint.top, paint.middle, paint.bottom, verticalThreeStops)))
++                return S_OK;
++        }
++        return api_.setColor(element, paint.top);
++    }
++
++    void forgetClosedHosts(const std::vector<HWND>& hosts) {
++        const auto missing = [&](HWND host, Element* root) {
++            if (!IsWindow(host) || !IsChild(window_, host)) return true;
++            return std::find(hosts.begin(), hosts.end(), host) != hosts.end() && rootOf(host) != root;
++        };
++        std::erase_if(changes_, [&](const Change& change) {
++            if (!missing(change.target.host, change.target.root)) return false;
++            release(change.original);
++            release(change.applied);
++            return true;
++        });
++        std::erase_if(backdrops_, [&](const Backdrop& backdrop) {
++            if (!missing(backdrop.host, backdrop.root)) return false;
++            release(backdrop.graphic);
++            return true;
++        });
++    }
++
++    void releaseBackdrops() noexcept {
++        for (const auto& entry : backdrops_) release(entry.graphic);
++        backdrops_.clear();
++    }
++
++    void collect(HWND host, Element* root, Element* element, const RECT& rect, unsigned depth,
++                 unsigned& budget, std::vector<Target>& targets, bool restoring, unsigned maxDepth) {
++        if (!budget || depth > maxDepth || !hasDirectUiVtable(element)) return;
++        --budget;
++        Value* extentValue = nullptr;
++        const SIZE* extent = api_.extent(element, &extentValue);
++        const bool large = extent && extent->cx >= (rect.right - rect.left) * 3 / 4 &&
++                            extent->cy >= (rect.bottom - rect.top) / 2;
++        release(extentValue);
++        if (element == root || large || restoring)
++            targets.push_back({host, root, element});
++        if ((!large && element != root && !restoring) || depth == maxDepth) return;
++
++        Value* childrenValue = nullptr;
++        const auto* children = api_.children(element, &childrenValue);
++        if (children) {
++            // Verified against the pinned x64 DirectUI export. The count is
++            // 28 bits, bit 28 chooses a heap pointer over inline storage.
++            struct ChildLayout {
++                std::uint32_t flags;
++                std::uint32_t alignment;
++                union {
++                    Element* const* heap;
++                    Element* inlineItems[2];
++                };
++            };
++            ChildLayout layout{};
++            std::memcpy(&layout, children, sizeof(layout));
++            const unsigned count = layout.flags & 0x0FFFFFFF;
++            const bool heap = (layout.flags & 0x10000000u) != 0;
++            const auto* items = heap ? layout.heap : layout.inlineItems;
++            if (items && (heap || count <= 2) && count <= 256) {
++                for (unsigned index = 0; index < count && budget; ++index) {
++                    auto* child = items[index];
++                    if (hasDirectUiVtable(child) && api_.parent(child) == element)
++                        collect(host, root, child, rect, depth + 1, budget, targets, restoring, maxDepth);
++                }
++            }
++        }
++        release(childrenValue);
++    }
++
++    static bool same(const Target& lhs, const Target& rhs) noexcept {
++        return lhs.host == rhs.host && lhs.root == rhs.root && lhs.element == rhs.element;
++    }
++
++    // Cards and rediscovered bands may lose the local fill during template
++    // updates. Reapply only after a reset to the recorded stock value.
++    bool write(const Target& target, const Paint& paint, PaintRole role) {
++        const auto* property = api_.background();
++        auto found=std::find_if(changes_.begin(),changes_.end(),[&](const Change& change) {
++            return same(change.target, target) && change.role == role;
++        });
++        if (found != changes_.end()) {
++            auto* current = api_.local(target.element,property);
++            const bool owned = current && current == found->applied;
++            const bool resetByTemplate = current == api_.unset() || current == found->original;
++            release(current);
++            if (!owned) {
++                if (role == PaintRole::Canvas || !resetByTemplate) return false;
++                release(found->original);
++                release(found->applied);
++                changes_.erase(found);
++                return write(target, paint, role);
++            }
++            if (found->paint == paint) return false;
++            if (!paint.top) {
++                const auto hr = found->original && found->original != api_.unset()
++                    ? api_.set(target.element,property,1,found->original)
++                    : api_.remove(target.element,property);
++                if (FAILED(hr)) return false;
++                release(found->original);
++                release(found->applied);
++                changes_.erase(found);
++            } else {
++                if (FAILED(setPaint(target.element, property, paint))) return false;
++                release(found->applied);
++                found->applied = api_.local(target.element,property);
++                found->paint = paint;
++            }
++            return true;
++        }
++        if (!paint.top || changes_.size() >= 256) return false;
++        auto* original = api_.local(target.element,property);
++        if (FAILED(setPaint(target.element, property, paint))) {
++            release(original);
++            return false;
++        }
++        auto* applied = api_.local(target.element,property);
++        changes_.push_back({target, original, applied, paint, role});
++        return true;
++    }
++
++    bool refreshCards(HWND host, Element* root, const RECT& rect,
++                      const explorer_material::SurfaceBounds& canvas) {
++        if (!api_.find || !api_.styleClass || !api_.selected) return false;
++        const auto atom = FindAtomW(L"UIItemsHost");
++        auto* collection = atom ? api_.find(root,atom) : nullptr;
++        if (!hasDirectUiVtable(collection)) return false;
++        Value* styleValue=nullptr;
++        auto* style = api_.styleClass(collection,&styleValue);
++        const std::wstring_view className = style ? style : L"";
++        const bool tile = className == L"itemgridlayout.tiles";
++        const bool details = className == L"collection.details";
++        release(styleValue);
++        if (!tile && !details) return false;
++        const auto dpi = tile && api_.rootBounds ? GetDpiForWindow(host) : 0;
++        std::vector<Target> items;
++        unsigned budget = 128;
++        collect(host,root,collection,rect,0,budget,items,true,1);
++        changes_.reserve(std::min<std::size_t>(256,changes_.size()+items.size()));
++        bool dirty=false;
++        for (const auto& item : items) {
++            if (api_.parent(item.element) != collection) continue;
++            Value* extentValue=nullptr;
++            const auto* extent=api_.extent(item.element,&extentValue);
++            const bool valid=extent && extent->cx>=100 && extent->cy>12;
++            release(extentValue);
++            if (!valid) continue;
++            const bool selected=api_.selected(item.element);
++            const bool hover=api_.mouseWithin && api_.mouseWithin(item.element);
++            constexpr ULONG selectedColor=0xff000000ul | RGB(69,79,87);
++            constexpr ULONG hoverColor=0xff000000ul | RGB(58,65,71);
++            constexpr ULONG cardColor=0xff000000ul | RGB(46,53,58);
++            const auto color = selected ? selectedColor : hover ? hoverColor : tile ? cardColor : 0;
++            Paint paint{color};
++            RECT rectangle{}, visible{};
++            if (dpi && SUCCEEDED(api_.rootBounds(item.element, &rectangle)) &&
++                IntersectRect(&visible, &rectangle, &rect)) {
++                using explorer_material::CardState;
++                const auto state = selected ? CardState::Selected : hover ? CardState::Hover : CardState::Normal;
++                paint.card = {{canvas.frameWidth, canvas.frameHeight,
++                    canvas.left + rectangle.left, canvas.top + rectangle.top,
++                    rectangle.right - rectangle.left, rectangle.bottom - rectangle.top}, dpi, state};
++            }
++            dirty = write(item, paint, PaintRole::Card) || dirty;
++        }
++        return dirty;
++    }
++
++    Element* find(Element* root, PCWSTR id) const noexcept {
++        const auto atom = api_.find ? FindAtomW(id) : 0;
++        auto* element = atom ? api_.find(root, atom) : nullptr;
++        return hasDirectUiVtable(element) ? element : nullptr;
++    }
++
++    bool isFullWidthBand(Element* element, int width, UINT dpi) const noexcept {
++        Value* extentValue = nullptr;
++        const SIZE* size = api_.extent(element, &extentValue);
++        const bool matches = size && size->cx >= width * 9 / 10 &&
++            size->cy >= MulDiv(20, dpi, 96) && size->cy <= MulDiv(32, dpi, 96);
++        release(extentValue);
++        return matches;
++    }
++
++    bool refreshColumnHeader(HWND host, Element* root, const RECT& rect) {
++        auto* view = find(root, L"ViewerContainer");
++        if (!view) return false;
++        const auto dpi = GetDpiForWindow(host);
++        std::vector<Target> nearby;
++        unsigned budget = 24;
++        collect(host, root, view, rect, 0, budget, nearby, true, 2);
++        const auto width = rect.right - rect.left;
++        const Paint tone{explorer_material::directUiColor({57, 61, 64})};
++        bool dirty = false;
++        for (const auto& target : nearby) {
++            if (target.element != view && isFullWidthBand(target.element, width, dpi) &&
++                find(target.element, L"SortArrow") && find(target.element, L"ColumnHeaderCheckbox"))
++                dirty = write(target, tone, PaintRole::Band) || dirty;
++        }
++        return dirty;
++    }
++
++    bool refreshStatusBar(HWND host, Element* root, const RECT& rect) {
++        auto* status = find(root, L"StatusBarModuleInner");
++        if (!status || !isFullWidthBand(status, rect.right - rect.left, GetDpiForWindow(host)) ||
++            !find(status, L"ViewButtonsGroup")) return false;
++        const Paint tone{explorer_material::directUiColor({40, 43, 46})};
++        return write({host, root, status}, tone, PaintRole::Band);
++    }
++
++public:
++    bool start(HWND window) noexcept {
++        window_ = window;
++        if (!authorized() || !api_.load()) {
++            window_ = nullptr;
++            return false;
++        }
++        return true;
++    }
++
++    bool active() const noexcept { return window_ != nullptr; }
++
++    void refresh() {
++        if (!authorized()) return;
++        const auto hosts = contentHosts(window_);
++        forgetClosedHosts(hosts);
++        for (HWND host : hosts) {
++            if (!IsWindowVisible(host)) continue;
++            RECT rect{};
++            if (!GetClientRect(host, &rect) || rect.right < 240 || rect.bottom < 160) continue;
++            auto* root = rootOf(host);
++            if (!root) continue;
++            if (!isFileHost(host)) {
++                if (refreshStatusBar(host, root, rect)) InvalidateRect(host, nullptr, FALSE);
++                continue;
++            }
++            std::vector<Target> targets;
++            targets.reserve(16);
++            unsigned budget = 96;
++            collect(host, root, root, rect, 0, budget, targets, false, 8);
++            if (targets.empty() || targets.size() > 16) continue;
++            const auto bounds = materialBounds(host, rect);
++            if (!bounds.valid()) continue;
++            const auto paint = backdrop(host, root, bounds);
++            changes_.reserve(std::min<std::size_t>(256,changes_.size() + targets.size()));
++            bool redraw = false;
++            for (const auto& target : targets) {
++                redraw = write(target, paint, PaintRole::Canvas) || redraw;
++            }
++            redraw = refreshColumnHeader(host, root, rect) || redraw;
++            redraw = refreshCards(host, root, rect, bounds) || redraw;
++            if (redraw) InvalidateRect(host, nullptr, FALSE);
++        }
++    }
++
++    bool restore() {
++        if (!window_) return true;
++        if (changes_.empty()) {
++            releaseBackdrops();
++            window_ = nullptr;
++            return true;
++        }
++        bool success = true;
++        if (authorized()) {
++            const auto* property = api_.background();
++            for (auto host : contentHosts(window_)) {
++                auto* root = rootOf(host);
++                if (!root) continue;
++                RECT rect{};
++                GetClientRect(host, &rect);
++                std::vector<Target> live;
++                unsigned budget = 512;
++                collect(host, root, root, rect, 0, budget, live, true, 13);
++                for (auto it = changes_.rbegin(); it != changes_.rend(); ++it) {
++                    if (it->target.host != host || it->target.root != root) continue;
++                    if (std::none_of(live.begin(), live.end(),
++                        [&](const Target& target) { return same(target, it->target); })) continue;
++                    auto* current = api_.local(it->target.element, property);
++                    const bool owned = current && current == it->applied;
++                    release(current);
++                    if (!owned) continue;
++                    const auto hr = it->original && it->original != api_.unset()
++                        ? api_.set(it->target.element, property, 1, it->original)
++                        : api_.remove(it->target.element, property);
++                    current = api_.local(it->target.element, property);
++                    success = SUCCEEDED(hr) && current == it->original && success;
++                    release(current);
++                }
++                InvalidateRect(host, nullptr, FALSE);
++            }
++        } else if (IsWindow(window_)) {
++            success = false;
++        }
++        if (success) {
++            for (const auto& change : changes_) {
++                release(change.applied);
++                release(change.original);
++            }
++            changes_.clear();
++            releaseBackdrops();
++            window_ = nullptr;
++        }
++        return success;
++    }
++};
++
++}
+diff --git a/src/tap/explorer_material_palette.h b/src/tap/explorer_material_palette.h
+new file mode 100644
+--- /dev/null
++++ b/src/tap/explorer_material_palette.h
+@@ -0,0 +1,69 @@
++#pragma once
++
++#include <algorithm>
++#include <cstdint>
++
++namespace lvt::explorer_material {
++
++struct Rgb {
++    std::uint8_t red;
++    std::uint8_t green;
++    std::uint8_t blue;
++    constexpr bool operator==(const Rgb&) const = default;
++};
++
++// Explorer rev. 5, Air. The reference draws the light behind tinted glass.
++// The opaque native surfaces blend that material into their own fill.
++inline constexpr Rgb baseColor{42, 45, 49};
++inline constexpr Rgb gradientStart{100, 103, 107};
++inline constexpr Rgb gradientEnd{34, 36, 39};
++inline constexpr Rgb lightColor{255, 255, 255};
++inline constexpr double angleDegrees = 145;
++inline constexpr double gradientOpacity = 0.70;
++inline constexpr double lightX = 0.45;
++inline constexpr double lightY = 0.15;
++inline constexpr double lightOpacity = 0.36;
++inline constexpr double lightExtent = 0.60;
++inline constexpr double materialContribution = 0.35;
++
++// CSS 145° runs toward the lower right. Normalize over the full window.
++inline constexpr double gradientX = 0.573576436;
++inline constexpr double gradientY = 0.819152044;
++
++constexpr std::uint8_t blendChannel(std::uint8_t a, std::uint8_t b, double amount) noexcept {
++    return static_cast<std::uint8_t>(a + (b - a) * std::clamp(amount, 0.0, 1.0) + 0.5);
++}
++
++constexpr Rgb mix(Rgb a, Rgb b, double amount) noexcept {
++    return {blendChannel(a.red, b.red, amount), blendChannel(a.green, b.green, amount),
++            blendChannel(a.blue, b.blue, amount)};
++}
++
++constexpr Rgb gradientColor(double x, double y) noexcept {
++    const auto position = (x * gradientX + y * gradientY) / (gradientX + gradientY);
++    const auto ramp = mix(gradientStart, gradientEnd, position);
++    return mix(baseColor, ramp, gradientOpacity * materialContribution);
++}
++
++constexpr double lightCoverage(double x, double y) noexcept {
++    const auto dx = (x - lightX) / lightExtent;
++    const auto dy = (y - lightY) / lightExtent;
++    const auto remaining = std::clamp(1.0 - dx * dx - dy * dy, 0.0, 1.0);
++    return lightOpacity * materialContribution * remaining * remaining;
++}
++
++constexpr Rgb surfaceColor(double x, double y) noexcept {
++    return mix(gradientColor(x, y), lightColor, lightCoverage(x, y));
++}
++
++constexpr std::uint32_t bgra(Rgb color) noexcept {
++    return 0xFF000000u | (static_cast<std::uint32_t>(color.red) << 16) |
++        (static_cast<std::uint32_t>(color.green) << 8) | color.blue;
++}
++
++constexpr std::uint32_t directUiColor(Rgb color) noexcept {
++    return 0xFF000000u | (static_cast<std::uint32_t>(color.blue) << 16) |
++        (static_cast<std::uint32_t>(color.green) << 8) | color.red;
++}
++
++} // namespace lvt::explorer_material
+diff --git a/src/tap/explorer_material_raster.h b/src/tap/explorer_material_raster.h
+new file mode 100644
+--- /dev/null
++++ b/src/tap/explorer_material_raster.h
+@@ -0,0 +1,59 @@
++#pragma once
++
++#include <windows.h>
++#include "explorer_material_palette.h"
++
++#pragma comment(lib, "gdi32.lib")
++
++namespace lvt::explorer_material {
++
++struct SurfaceBounds {
++    int frameWidth = 0;
++    int frameHeight = 0;
++    int left = 0;
++    int top = 0;
++    int width = 0;
++    int height = 0;
++    constexpr bool operator==(const SurfaceBounds&) const = default;
++
++    constexpr bool valid() const noexcept {
++        return frameWidth > 0 && frameHeight > 0 && width > 0 && height > 0;
++    }
++
++    constexpr Rgb pixel(double x, double y) const noexcept {
++        return surfaceColor((left + x * width) / frameWidth,
++                            (top + y * height) / frameHeight);
++    }
++};
++
++// DirectUI stretches the preblended image to its own client area. A bounded
++// raster is sufficient for a static, low-frequency light and avoids storing
++// screen-sized bitmaps for each open folder.
++inline HBITMAP createBackdrop(const SurfaceBounds& bounds) noexcept {
++    if (!bounds.valid()) return nullptr;
++    const int width = std::min(bounds.width, 384);
++    const int height = std::min(bounds.height, 256);
++    BITMAPINFO bitmap{};
++    bitmap.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
++    bitmap.bmiHeader.biWidth = width;
++    bitmap.bmiHeader.biHeight = -height;
++    bitmap.bmiHeader.biPlanes = 1;
++    bitmap.bmiHeader.biBitCount = 32;
++    bitmap.bmiHeader.biCompression = BI_RGB;
++    void* pixels = nullptr;
++    const auto handle = CreateDIBSection(nullptr, &bitmap, DIB_RGB_COLORS, &pixels, nullptr, 0);
++    if (!handle || !pixels) {
++        if (handle) DeleteObject(handle);
++        return nullptr;
++    }
++
++    auto* row = static_cast<std::uint32_t*>(pixels);
++    for (int y = 0; y < height; ++y, row += width) {
++        const auto vertical = (y + 0.5) / height;
++        for (int x = 0; x < width; ++x)
++            row[x] = bgra(bounds.pixel((x + 0.5) / width, vertical));
++    }
++    return handle;
++}
++
++} // namespace lvt::explorer_material
+diff --git a/src/tap/explorer_winui_material.h b/src/tap/explorer_winui_material.h
+new file mode 100644
+--- /dev/null
++++ b/src/tap/explorer_winui_material.h
+@@ -0,0 +1,307 @@
++#pragma once
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <cstdint>
++#include <numbers>
++#include <optional>
++#include <span>
++#include <windows.h>
++#include <xamlOM.h>
++#include <wil/com.h>
++#include <wil/resource.h>
++#include <winrt/Microsoft.UI.Composition.h>
++#include <winrt/Microsoft.UI.Xaml.Controls.h>
++#include <winrt/Microsoft.UI.Xaml.Media.h>
++#include <winrt/Windows.Foundation.Collections.h>
++#include <winrt/Windows.UI.h>
++
++#include "explorer_material_palette.h"
++
++namespace lvt::explorer_material::winui {
++
++namespace Xaml = ::winrt::Microsoft::UI::Xaml;
++namespace Media = Xaml::Media;
++using ::winrt::Windows::Foundation::Point;
++using ::winrt::Windows::UI::Color;
++
++struct GradientStop {
++    double offset;
++    Color color;
++};
++
++struct GradientLine {
++    Point start;
++    Point end;
++};
++
++struct RadialGeometry {
++    Point center;
++    Point origin;
++    double radiusX;
++    double radiusY;
++};
++
++struct MaterialBrushes {
++    Media::Brush gradient{nullptr};
++    Media::Brush diffuse{nullptr};
++    HRESULT diffuseStatus = S_OK;
++};
++
++struct MaterialViewport {
++    double left = 0;
++    double top = 0;
++    double right = 1;
++    double bottom = 1;
++};
++
++namespace detail {
++
++// Diagnostics can activate objects in the WinUI runtime that owns the island.
++// Fall back to projected activation for types the diagnostics factory omits.
++template<class T>
++T CreateInstance(IVisualTreeService& service, IXamlDiagnostics& diagnostics) {
++    const auto name = ::winrt::name_of<T>();
++    const wil::unique_bstr type(SysAllocStringLen(name.data(), static_cast<UINT>(name.size())));
++    if (!type)
++        ::winrt::throw_hresult(E_OUTOFMEMORY);
++
++    InstanceHandle handle = 0;
++    if (SUCCEEDED(service.CreateInstance(type.get(), nullptr, &handle)) && handle) {
++        wil::com_ptr<::IInspectable> raw;
++        if (SUCCEEDED(diagnostics.GetIInspectableFromHandle(handle, raw.put())) && raw) {
++            ::winrt::Windows::Foundation::IInspectable instance;
++            ::winrt::copy_from_abi(instance, raw.get());
++            if (auto projected = instance.try_as<T>())
++                return projected;
++        }
++    }
++    return T{};
++}
++
++inline bool IsFinite(Point point) {
++    return std::isfinite(point.X) && std::isfinite(point.Y);
++}
++
++template<class Collection>
++void SetStops(IVisualTreeService& service, IXamlDiagnostics& diagnostics,
++              const Collection& collection, std::span<const GradientStop> stops) {
++    if (stops.size() < 2 || !collection)
++        ::winrt::throw_hresult(E_INVALIDARG);
++
++    double previous = 0;
++    for (const auto& stop : stops) {
++        if (!std::isfinite(stop.offset) || stop.offset < previous || stop.offset > 1)
++            ::winrt::throw_hresult(E_INVALIDARG);
++        previous = stop.offset;
++    }
++
++    collection.Clear();
++    for (const auto& stop : stops) {
++        auto value = CreateInstance<Media::GradientStop>(service, diagnostics);
++        value.Offset(stop.offset);
++        value.Color(stop.color);
++        collection.Append(value);
++    }
++}
++
++constexpr Color WithAlpha(Rgb rgb, std::uint8_t alpha = 255) {
++    return {alpha, rgb.red, rgb.green, rgb.blue};
++}
++
++} // namespace detail
++
++// CSS angles start at the top. Scale the direction by the viewport spans so
++// a band can render its own portion of a window-wide gradient.
++inline GradientLine RelativeGradientLine(double degrees, double width = 1, double height = 1) {
++    const double radians = degrees * std::numbers::pi / 180;
++    const double x = std::sin(radians) * width;
++    const double y = -std::cos(radians) * height;
++    const double halfScale = (std::abs(x) + std::abs(y)) / (2 * (x * x + y * y));
++    return {{static_cast<float>(.5 - x * halfScale), static_cast<float>(.5 - y * halfScale)},
++            {static_cast<float>(.5 + x * halfScale), static_cast<float>(.5 + y * halfScale)}};
++}
++
++inline Media::LinearGradientBrush CreateLinearBrush(
++    IVisualTreeService& service, IXamlDiagnostics& diagnostics, const GradientLine& line,
++    std::span<const GradientStop> stops,
++    Media::BrushMappingMode mapping = Media::BrushMappingMode::RelativeToBoundingBox) {
++    if (!detail::IsFinite(line.start) || !detail::IsFinite(line.end) ||
++        (line.start.X == line.end.X && line.start.Y == line.end.Y))
++        ::winrt::throw_hresult(E_INVALIDARG);
++
++    auto brush = detail::CreateInstance<Media::LinearGradientBrush>(service, diagnostics);
++    brush.MappingMode(mapping);
++    brush.SpreadMethod(Media::GradientSpreadMethod::Pad);
++    brush.ColorInterpolationMode(Media::ColorInterpolationMode::SRgbLinearInterpolation);
++    brush.StartPoint(line.start);
++    brush.EndPoint(line.end);
++    if (!brush.GradientStops())
++        brush.GradientStops(detail::CreateInstance<Media::GradientStopCollection>(service, diagnostics));
++    detail::SetStops(service, diagnostics, brush.GradientStops(), stops);
++    return brush;
++}
++
++inline Media::RadialGradientBrush CreateRadialBrush(
++    IVisualTreeService& service, IXamlDiagnostics& diagnostics, const RadialGeometry& geometry,
++    std::span<const GradientStop> stops,
++    Media::BrushMappingMode mapping = Media::BrushMappingMode::RelativeToBoundingBox) {
++    if (!detail::IsFinite(geometry.center) || !detail::IsFinite(geometry.origin) ||
++        !std::isfinite(geometry.radiusX) || geometry.radiusX <= 0 ||
++        !std::isfinite(geometry.radiusY) || geometry.radiusY <= 0)
++        ::winrt::throw_hresult(E_INVALIDARG);
++
++    auto brush = detail::CreateInstance<Media::RadialGradientBrush>(service, diagnostics);
++    brush.MappingMode(mapping);
++    brush.SpreadMethod(Media::GradientSpreadMethod::Pad);
++    brush.InterpolationSpace(::winrt::Microsoft::UI::Composition::CompositionColorSpace::Rgb);
++    brush.Center(geometry.center);
++    brush.GradientOrigin(geometry.origin);
++    brush.RadiusX(geometry.radiusX);
++    brush.RadiusY(geometry.radiusY);
++    detail::SetStops(service, diagnostics, brush.GradientStops(), stops);
++    return brush;
++}
++
++inline MaterialBrushes CreateReferenceMaterial(IVisualTreeService& service, IXamlDiagnostics& diagnostics,
++                                                const MaterialViewport& viewport, double diffuseScale) {
++    constexpr double nativeLightLimit = .22;
++    const double width = viewport.right - viewport.left;
++    const double height = viewport.bottom - viewport.top;
++    if (!std::isfinite(width) || !std::isfinite(height) || width <= 0 || height <= 0 ||
++        viewport.left < 0 || viewport.top < 0 || viewport.right > 1 || viewport.bottom > 1)
++        ::winrt::throw_hresult(E_INVALIDARG);
++
++    const std::array linearStops{
++        GradientStop{0, detail::WithAlpha(gradientColor(viewport.left, viewport.top))},
++        GradientStop{1, detail::WithAlpha(gradientColor(viewport.right, viewport.bottom))},
++    };
++    MaterialBrushes result;
++    result.gradient = CreateLinearBrush(service, diagnostics,
++        RelativeGradientLine(angleDegrees, width, height), linearStops);
++
++    const Point center{static_cast<float>((lightX - viewport.left) / width),
++                       static_cast<float>((lightY - viewport.top) / height)};
++    const RadialGeometry glow{center, center, lightExtent / width, lightExtent / height};
++    const double peak = std::clamp(lightOpacity * materialContribution * diffuseScale, 0.0, nativeLightLimit);
++    std::array<GradientStop, 5> diffuseStops{};
++    for (std::size_t index = 0; index < diffuseStops.size(); ++index) {
++        const auto offset = static_cast<double>(index) / (diffuseStops.size() - 1);
++        const auto remaining = 1 - offset * offset;
++        const auto alpha = static_cast<std::uint8_t>(peak * remaining * remaining * 255 + .5);
++        diffuseStops[index] = {offset, detail::WithAlpha(lightColor, alpha)};
++    }
++    try {
++        result.diffuse = CreateRadialBrush(service, diagnostics, glow, diffuseStops);
++    } catch (const ::winrt::hresult_error& error) {
++        result.diffuseStatus = error.code();
++    }
++    return result;
++}
++
++struct GridPlacement {
++    int column = 0;
++    int row = 0;
++    // Zero spans consume the remaining native definitions from the anchor.
++    int columnSpan = 0;
++    int rowSpan = 0;
++    Xaml::CornerRadius corners{};
++    Xaml::Thickness margin{};
++    Xaml::VerticalAlignment verticalAlignment = Xaml::VerticalAlignment::Stretch;
++    std::optional<double> height;
++};
++
++// Mutate only a caller-validated Grid, on its XAML UI thread. The base and
++// glow share one non-hit-test child, so undo does not write stock properties.
++class OwnedMaterialUnderlay {
++public:
++    OwnedMaterialUnderlay() = default;
++    OwnedMaterialUnderlay(const OwnedMaterialUnderlay&) = delete;
++    OwnedMaterialUnderlay& operator=(const OwnedMaterialUnderlay&) = delete;
++    OwnedMaterialUnderlay(OwnedMaterialUnderlay&&) noexcept = default;
++    OwnedMaterialUnderlay& operator=(OwnedMaterialUnderlay&&) = delete;
++
++    HRESULT Apply(IVisualTreeService& service, IXamlDiagnostics& diagnostics,
++                  const Xaml::Controls::Grid& parent, const MaterialBrushes& brushes,
++                  const GridPlacement& placement = {}) {
++        namespace Controls = Xaml::Controls;
++        if (element_)
++            return E_ILLEGAL_METHOD_CALL;
++        if (!parent || !brushes.gradient || (placement.height &&
++            (!std::isfinite(*placement.height) || *placement.height <= 0)))
++            return E_INVALIDARG;
++
++        HRESULT result = S_OK;
++        try {
++            const int columns = static_cast<int>(std::max(1u, parent.ColumnDefinitions().Size()));
++            const int rows = static_cast<int>(std::max(1u, parent.RowDefinitions().Size()));
++            if (placement.column < 0 || placement.column >= columns || placement.row < 0 || placement.row >= rows)
++                return E_INVALIDARG;
++            const int availableColumns = columns - placement.column;
++            const int availableRows = rows - placement.row;
++            const int columnSpan = placement.columnSpan == 0 ? availableColumns : placement.columnSpan;
++            const int rowSpan = placement.rowSpan == 0 ? availableRows : placement.rowSpan;
++            if (columnSpan < 1 || columnSpan > availableColumns || rowSpan < 1 || rowSpan > availableRows)
++                return E_INVALIDARG;
++
++            auto base = detail::CreateInstance<Controls::Border>(service, diagnostics);
++            base.IsHitTestVisible(false);
++            base.Background(brushes.gradient);
++            base.CornerRadius(placement.corners);
++            base.Margin(placement.margin);
++            base.VerticalAlignment(placement.verticalAlignment);
++            if (placement.height)
++                base.Height(*placement.height);
++            if (brushes.diffuse) {
++                auto glow = detail::CreateInstance<Controls::Border>(service, diagnostics);
++                glow.IsHitTestVisible(false);
++                glow.Background(brushes.diffuse);
++                glow.CornerRadius(placement.corners);
++                base.Child(glow);
++            }
++            Controls::Grid::SetColumn(base, placement.column);
++            Controls::Grid::SetColumnSpan(base, columnSpan);
++            Controls::Grid::SetRow(base, placement.row);
++            Controls::Grid::SetRowSpan(base, rowSpan);
++
++            const auto children = parent.Children();
++            parent_ = ::winrt::make_weak(parent);
++            element_ = base;
++            children.InsertAt(0, element_);
++            uint32_t index = 0;
++            if (children.IndexOf(element_, index) && index == 0)
++                return S_OK;
++            result = E_FAIL;
++        } catch (const ::winrt::hresult_error& error) {
++            result = error.code();
++        }
++
++        const HRESULT removal = Remove();
++        return FAILED(removal) ? removal : result;
++    }
++
++    HRESULT Remove() noexcept {
++        if (!element_)
++            return S_OK;
++        try {
++            if (const auto parent = parent_.get()) {
++                const auto children = parent.Children();
++                uint32_t index = 0;
++                if (children.IndexOf(element_, index))
++                    children.RemoveAt(index);
++            }
++            element_ = nullptr;
++            parent_ = nullptr;
++            return S_OK;
++        } catch (const ::winrt::hresult_error& error) {
++            return error.code();
++        }
++    }
++
++private:
++    ::winrt::weak_ref<Xaml::Controls::Grid> parent_;
++    Xaml::Controls::Border element_{nullptr};
++};
++
++} // namespace lvt::explorer_material::winui
+diff --git a/src/tap/lvt_tap.cpp b/src/tap/lvt_tap.cpp
+--- a/src/tap/lvt_tap.cpp
++++ b/src/tap/lvt_tap.cpp
+@@ -26,6 +26,7 @@
+ #include <unknwn.h>
+ 
+ #include "xaml_property_filter.h"
++#include "diagnostic_brush_input.h"
+ #include "bounded_event_queue.h"
+ #include "xaml_enum_catalog.h"
+ #include "../xaml_enum_util.h"
+@@ -37,6 +38,7 @@
+ #include <winrt/Windows.UI.Xaml.Media.h>
+ #include <winrt/Windows.UI.Xaml.Controls.h>
+ #include <winrt/Windows.Foundation.h>
++#include <winrt/Windows.Foundation.Collections.h>
+ #define LVT_HAS_XAML_PROJECTION 1
+ 
+ #if __has_include(<winrt/Microsoft.UI.Xaml.h>)
+@@ -49,12 +51,22 @@
+ #include <winrt/Microsoft.UI.Xaml.h>
+ #include <winrt/Microsoft.UI.Xaml.Media.h>
+ #include <winrt/Microsoft.UI.Xaml.Controls.h>
++#include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
+ #ifdef LVT_RESTORE_GETCURRENTTIME_MACRO
+ #pragma pop_macro("GetCurrentTime")
+ #undef LVT_RESTORE_GETCURRENTTIME_MACRO
+ #endif
+ #else
+ #define LVT_HAS_WINUI3_PROJECTION 0
++#endif
++
++#if LVT_HAS_WINUI3_PROJECTION && defined(MAYBI_EXPLORER_THEME_LAB)
++#define LVT_HAS_MAYBI_EXPLORER_STYLE 1
++#include "explorer_address_style.h"
++#include "explorer_content_style.h"
++#include "explorer_winui_material.h"
++#else
++#define LVT_HAS_MAYBI_EXPLORER_STYLE 0
+ #endif
+ 
+ constexpr HRESULT
+@@ -76,25 +88,14 @@
+ static const CLSID CLSID_LvtTap =
+     { 0xB8F3E2D1, 0x9A4C, 0x4F5E, { 0xB6, 0xD7, 0x8C, 0x1A, 0x3E, 0x5F, 0x7D, 0x9B } };
+ 
+-// Debug logging to file (since OutputDebugString may not be visible)
++// Keep the laboratory TAP from creating a log in the target process's TEMP.
+ static void LogMsg(const char* fmt, ...) {
+-    static FILE* logFile = nullptr;
+-    if (!logFile) {
+-        wchar_t tmp[MAX_PATH];
+-        GetTempPathW(MAX_PATH, tmp);
+-        wcscat_s(tmp, L"lvt_tap.log");
+-        logFile = _wfopen(tmp, L"a");
+-        if (!logFile) return;
+-    }
+-    fprintf(
+-        logFile, "[%llu][%lu][%lu] ", GetTickCount64(),
+-        GetCurrentProcessId(), GetCurrentThreadId());
++    char text[1024];
+     va_list ap;
+     va_start(ap, fmt);
+-    vfprintf(logFile, fmt, ap);
++    vsnprintf(text, sizeof(text), fmt, ap);
+     va_end(ap);
+-    fprintf(logFile, "\n");
+-    fflush(logFile);
++    OutputDebugStringA(text);
+ }
+ 
+ static HMODULE GetCurrentModuleHandle() {
+@@ -174,6 +175,12 @@
+     uint64_t metadataBits = 0;
+     bool overridden = false;
+     std::wstring source;
++#if LVT_HAS_WINUI3_PROJECTION
++    BaseValueSource baseSource = BaseValueSourceUnknown;
++    bool temporaryBrush = false;
++    bool temporaryBrushWritable = false;
++    bool temporaryBrushOwned = false;
++#endif
+ };
+ 
+ enum class TapPropertyCommandKind {
+@@ -217,6 +224,38 @@
+     LONG m_refCount = 1;
+     wil::com_ptr<IUnknown> m_site;
+     wil::com_ptr<IXamlDiagnostics> m_diag;
++#if LVT_HAS_WINUI3_PROJECTION
++    using BrushKey = std::pair<InstanceHandle, unsigned int>;
++    struct TemporaryBrush {
++        winrt::com_ptr<::IUnknown> identity;
++        std::vector<InstanceHandle> allowedRoots;
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++        winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::Grid> backgroundGrid;
++        winrt::Microsoft::UI::Xaml::Controls::Border backgroundLayer{nullptr};
++        InstanceHandle backgroundGridHandle = 0;
++        InstanceHandle tabView = 0;
++        winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::TabViewItem> tabItem;
++        std::optional<int64_t> tabSelectionCallback;
++        lvt::explorer_address::OwnedBackdrops addressBackdrops;
++        lvt::explorer_content::Surface fileSurface;
++        lvt::explorer_material::winui::OwnedMaterialUnderlay explorerMaterial;
++#endif
++    };
++    std::map<BrushKey, TemporaryBrush> m_temporaryBrushes;
++#endif
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++    struct ExplorerTabStyle {
++        winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::TabView> tabView;
++        std::vector<InstanceHandle> allowedRoots;
++        std::wstring color;
++    };
++    // Membership and brush ownership are UI-thread-only. The visual callback
++    // can run on any XAML thread and only requests a coalesced UI-thread pass.
++    std::map<InstanceHandle, ExplorerTabStyle> m_explorerTabStyles;
++    std::atomic<HWND> m_explorerTabDispatcher{nullptr};
++    std::atomic_bool m_explorerTabRefreshPending = false;
++    unsigned int m_explorerTabRetries = 0;
++#endif
+     wil::unique_hwnd m_msgWnd; // Message-only window for UI thread dispatch
+     std::map<InstanceHandle, TreeNode> m_nodes;
+     // Stable, flattened order over m_nodes' handles, built once per pass so
+@@ -245,6 +284,9 @@
+     // live-tree polls with an occasional full-property request the way the
+     // old per-call model did.
+     bool m_fastMode = false;
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++    HWND m_explorerWindow = nullptr;
++#endif
+     // The persistent, duplex connection back to lvt.exe. Opened exactly
+     // once per connection lifetime (see ConnectPipeOnce) and kept open for
+     // as long as the command loop runs - this is the whole point of this
+@@ -272,6 +314,21 @@
+     // cleanup - see CleanupUIResources.
+     static constexpr UINT WM_TAP_DESTROY = WM_USER + 102;
+     static constexpr UINT WM_PROPERTY_COMMAND = WM_USER + 103;
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++    static constexpr UINT WM_EXPLORER_TABS = WM_USER + 104;
++    static constexpr UINT_PTR ExplorerTabRetryTimer = 1;
++    static constexpr UINT_PTR ExplorerFileSurfaceTimer = 2;
++    void RefreshExplorerFiles() noexcept {
++        bool active = false;
++        for (auto& [id, brush] : m_temporaryBrushes) {
++            if (!brush.fileSurface.active()) continue;
++            active = true;
++            try { brush.fileSurface.refresh(); }
++            catch (...) { LogMsg("Could not refresh File Explorer folder background"); }
++        }
++        if (!active) KillTimer(m_msgWnd.get(), ExplorerFileSurfaceTimer);
++    }
++#endif
+ 
+ public:
+     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+@@ -349,6 +406,10 @@
+                 m_pipeName = data.substr(0, sep);
+                 std::wstring flags = data.substr(sep + 1);
+                 m_fastMode = (flags.find(L"FAST") != std::wstring::npos);
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++                if (flags.starts_with(L"Explorer="))
++                    m_explorerWindow = reinterpret_cast<HWND>(_wcstoui64(flags.c_str() + 9, nullptr, 10));
++#endif
+             } else {
+                 m_pipeName = data;
+             }
+@@ -630,6 +691,79 @@
+         }
+     }
+ 
++#if LVT_HAS_WINUI3_PROJECTION
++    winrt::Windows::Foundation::IInspectable ReadDiagnosticInstance(InstanceHandle handle) {
++        wil::com_ptr<::IInspectable> raw;
++        if (handle == 0 || FAILED(m_diag->GetIInspectableFromHandle(handle, raw.put())) || !raw)
++            return nullptr;
++        winrt::Windows::Foundation::IInspectable instance;
++        winrt::copy_from_abi(instance, raw.get());
++        return instance;
++    }
++
++    winrt::Windows::Foundation::IInspectable ReadEffectiveBrush(BrushKey key) {
++        auto service = m_vts.try_query<IVisualTreeService2>();
++        InstanceHandle handle = 0;
++        if (!service || FAILED(service->GetProperty(key.first, key.second, &handle)))
++            return nullptr;
++        return ReadDiagnosticInstance(handle);
++    }
++
++    static std::wstring FormatBrushColor(winrt::Windows::UI::Color color) {
++        wchar_t text[10]{};
++        swprintf_s(text, L"#%02X%02X%02X%02X", static_cast<unsigned int>(color.A),
++            static_cast<unsigned int>(color.R), static_cast<unsigned int>(color.G),
++            static_cast<unsigned int>(color.B));
++        return text;
++    }
++
++    void NormalizeBrushProperty(InstanceHandle object, TapProperty& property,
++                               bool hasLocalOrBoundValue) {
++        namespace Media = winrt::Microsoft::UI::Xaml::Media;
++        property.temporaryBrush = true;
++        const bool isReadOnly = (property.metadataBits & IsPropertyReadOnly) != 0;
++        property.metadataBits |= IsPropertyReadOnly;
++        try {
++            auto target = ReadDiagnosticInstance(object);
++            if (!target || !target.try_as<winrt::Microsoft::UI::Xaml::DependencyObject>())
++                return;
++
++            const BrushKey key{object, property.propertyIndex};
++            const bool isNull = (property.metadataBits & IsValueNull) != 0;
++            if (isNull) {
++                property.value = L"null";
++                property.valueType = L"null";
++            } else {
++                auto current = ReadEffectiveBrush(key);
++                if (!current || !current.try_as<Media::Brush>())
++                    return;
++                property.valueType = winrt::get_class_name(current).c_str();
++                auto solid = current.try_as<Media::SolidColorBrush>();
++                property.value = solid ? FormatBrushColor(solid.Color()) : property.valueType;
++                auto owner = m_temporaryBrushes.find(key);
++                property.temporaryBrushOwned =
++                    property.baseSource == BaseValueSourceLocal && owner != m_temporaryBrushes.end() &&
++                    current.as<::IUnknown>().get() == owner->second.identity.get();
++            }
++
++            const bool staticPrecedence = property.baseSource == BaseValueSourceDefault ||
++                property.baseSource == BaseValueSourceBuiltInStyle || property.baseSource == BaseValueSourceStyle ||
++                property.baseSource == Inherited || property.baseSource == ParentTemplate;
++            property.temporaryBrushWritable = !isReadOnly &&
++                (property.temporaryBrushOwned ||
++                 (!hasLocalOrBoundValue && !property.overridden && staticPrecedence &&
++                  !m_temporaryBrushes.contains(key)));
++            if (property.temporaryBrushWritable) {
++                // Keep the upstream editor and wire protocol. This row is now a
++                // checked color string instead of an opaque diagnostics handle.
++                property.metadataBits &= ~(IsValueHandle | IsValueNull | IsPropertyReadOnly);
++            }
++        } catch (const winrt::hresult_error&) {
++            // An unreadable brush stays read-only.
++        }
++    }
++#endif
++
+     HRESULT CollectPropertyChain(InstanceHandle object,
+                                  std::vector<TapProperty>& output,
+                                  std::wstring& error) {
+@@ -664,6 +798,9 @@
+         }
+ 
+         std::set<std::wstring> seenNames;
++#if LVT_HAS_WINUI3_PROJECTION
++        std::set<unsigned int> localOrBoundBrushIndices;
++#endif
+         output.reserve(propertyCount);
+         for (unsigned int i = 0; i < propertyCount; ++i) {
+             auto type = TakeBstr(rawProperties[i].Type);
+@@ -677,6 +814,17 @@
+             SanitizeTypeName(declaringType);
+             SanitizeTypeName(valueType);
+ 
++#if LVT_HAS_WINUI3_PROJECTION
++            BaseValueSource baseSource = BaseValueSourceUnknown;
++            if (rawProperties[i].PropertyChainIndex < sourceCount)
++                baseSource = rawSources[rawProperties[i].PropertyChainIndex].Source;
++            if (lvt::diagnostic_brush::is_brush_property(name, type) &&
++                (baseSource == BaseValueSourceLocal ||
++                 (rawProperties[i].MetadataBits & (IsValueBindingExpression | IsValueHandleAndEvaluatedValue)))) {
++                localOrBoundBrushIndices.insert(rawProperties[i].Index);
++            }
++#endif
++
+             // xamlOM orders the chain most-specific first. Preserve that
+             // occurrence and discard later inherited/style duplicates.
+             if (name.empty() || !seenNames.insert(name).second)
+@@ -691,10 +839,21 @@
+             property.propertyIndex = rawProperties[i].Index;
+             property.metadataBits = static_cast<uint64_t>(rawProperties[i].MetadataBits);
+             property.overridden = rawProperties[i].Overridden != FALSE;
++#if LVT_HAS_WINUI3_PROJECTION
++            property.baseSource = baseSource;
++#endif
+             if (rawProperties[i].PropertyChainIndex < sources.size())
+                 property.source = sources[rawProperties[i].PropertyChainIndex];
+             output.push_back(std::move(property));
+         }
++#if LVT_HAS_WINUI3_PROJECTION
++        for (auto& property : output) {
++            if (lvt::diagnostic_brush::is_brush_property(property.name, property.propertyType)) {
++                NormalizeBrushProperty(object, property,
++                    localOrBoundBrushIndices.contains(property.propertyIndex));
++            }
++        }
++#endif
+         return S_OK;
+     }
+ 
+@@ -841,6 +1000,665 @@
+         m_roots.push_back(syntheticRoot);
+     }
+ 
++#if LVT_HAS_WINUI3_PROJECTION
++    HRESULT CreateTemporaryBrush(winrt::Windows::UI::Color color, InstanceHandle& handle,
++                                 winrt::com_ptr<::IUnknown>& identity) {
++        using winrt::Microsoft::UI::Xaml::Media::SolidColorBrush;
++        const auto name = winrt::name_of<SolidColorBrush>();
++        wil::unique_bstr type(SysAllocStringLen(name.data(), static_cast<UINT>(name.size())));
++        if (!type)
++            return E_OUTOFMEMORY;
++
++        // Prefer the diagnostics runtime that owns the target XAML island.
++        if (SUCCEEDED(m_vts->CreateInstance(type.get(), nullptr, &handle))) {
++            if (auto brush = ReadDiagnosticInstance(handle).try_as<SolidColorBrush>()) {
++                brush.Color(color);
++                identity = brush.as<::IUnknown>();
++                return S_OK;
++            }
++        }
++
++        SolidColorBrush brush{color};
++        identity = brush.as<::IUnknown>();
++        return m_diag->RegisterInstance(
++            reinterpret_cast<::IInspectable*>(winrt::get_abi(brush)), &handle);
++    }
++
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++    static bool HasExplorerType(std::wstring_view type, std::wstring_view prefix,
++                                std::wstring_view expected) {
++        if (type.starts_with(prefix))
++            type.remove_prefix(prefix.size());
++        return type == expected;
++    }
++
++    static bool IsWinUIControl(std::wstring_view type, std::wstring_view expected) {
++        return HasExplorerType(type, L"Microsoft.UI.Xaml.Controls.", expected);
++    }
++
++    InstanceHandle ExplorerTabViewForLocked(InstanceHandle object) const {
++        auto current = m_nodes.find(object);
++        if (current == m_nodes.end() || !IsWinUIControl(current->second.type, L"TabViewItem"))
++            return 0;
++        for (unsigned int depth = 0; depth < 24; ++depth) {
++            current = m_nodes.find(current->second.parent);
++            if (current == m_nodes.end())
++                break;
++            if (IsWinUIControl(current->second.type, L"TabView") && current->second.name == L"TabView") {
++                const auto tabControl = m_nodes.find(current->second.parent);
++                if (tabControl != m_nodes.end() && HasExplorerType(tabControl->second.type,
++                        L"FileExplorerExtensions.", L"FileExplorerTabControl"))
++                    return current->first;
++                break;
++            }
++        }
++        return 0;
++    }
++
++    InstanceHandle ExplorerTabViewFor(InstanceHandle object) {
++        const std::lock_guard lock(m_nodesMutex);
++        return ExplorerTabViewForLocked(object);
++    }
++
++    InstanceHandle ExplorerCommandGridFor(InstanceHandle object) {
++        const std::lock_guard lock(m_nodesMutex);
++        const auto bar = m_nodes.find(object);
++        if (bar == m_nodes.end() || !IsWinUIControl(bar->second.type, L"CommandBar") ||
++            bar->second.name != L"FileExplorerCommandBar")
++            return 0;
++        const auto grid = m_nodes.find(bar->second.parent);
++        if (grid == m_nodes.end() || !IsWinUIControl(grid->second.type, L"Grid") ||
++            grid->second.name != L"CommandBarControlRootGrid")
++            return 0;
++        const auto control = m_nodes.find(grid->second.parent);
++        if (control == m_nodes.end() || !HasExplorerType(control->second.type,
++                L"FileExplorerExtensions.", L"CommandBarControl"))
++            return 0;
++        return grid->first;
++    }
++
++    InstanceHandle ExplorerTabGridFor(InstanceHandle object) {
++        namespace Xaml = winrt::Microsoft::UI::Xaml;
++        if (!ExplorerTabViewFor(object))
++            return 0;
++        const auto findGridChild = [](const Xaml::DependencyObject& parent, std::wstring_view name) {
++            using Xaml::Media::VisualTreeHelper;
++            if (parent) {
++                const auto count = VisualTreeHelper::GetChildrenCount(parent);
++                for (int index = 0; index < count; ++index) {
++                    const auto child = VisualTreeHelper::GetChild(parent, index).try_as<Xaml::Controls::Grid>();
++                    if (child && child.Name() == name)
++                        return child;
++                }
++            }
++            return Xaml::Controls::Grid{nullptr};
++        };
++        const auto tab = ReadDiagnosticInstance(object).try_as<Xaml::Controls::TabViewItem>();
++        const auto grid = findGridChild(findGridChild(tab, L"LayoutRoot"), L"TabContainer");
++        InstanceHandle handle = 0;
++        if (grid)
++            m_diag->GetHandleFromIInspectable(reinterpret_cast<::IInspectable*>(winrt::get_abi(grid)), &handle);
++        return handle;
++    }
++
++    HRESULT AddExplorerMaterial(const winrt::Microsoft::UI::Xaml::Controls::Grid& grid,
++                                TemporaryBrush& owner, bool commandBar) {
++        namespace Material = lvt::explorer_material::winui;
++        Material::MaterialViewport viewport{0, commandBar ? .125 : .06, 1, commandBar ? .20 : .125};
++        RECT frame{};
++        if (grid.XamlRoot() && GetClientRect(m_explorerWindow, &frame) &&
++            frame.right > 0 && frame.bottom > 0 && grid.ActualWidth() > 0 && grid.ActualHeight() > 0) {
++            POINT siteOrigin{};
++            if (const auto site = FindWindowExW(m_explorerWindow, nullptr,
++                    L"Microsoft.UI.Content.DesktopChildSiteBridge", nullptr))
++                MapWindowPoints(site, m_explorerWindow, &siteOrigin, 1);
++            const auto origin = grid.TransformToVisual(nullptr).TransformPoint({0, 0});
++            const auto scale = grid.XamlRoot().RasterizationScale();
++            const auto x = siteOrigin.x + origin.X * scale;
++            const auto y = siteOrigin.y + origin.Y * scale;
++            const Material::MaterialViewport measured{
++                std::clamp(x / frame.right, 0.0, 1.0),
++                std::clamp(y / frame.bottom, 0.0, 1.0),
++                std::clamp((x + grid.ActualWidth() * scale) / frame.right, 0.0, 1.0),
++                std::clamp((y + grid.ActualHeight() * scale) / frame.bottom, 0.0, 1.0)};
++            if (measured.right > measured.left && measured.bottom > measured.top)
++                viewport = measured;
++        }
++        const double diffuseScale = commandBar ? 0.43 : 0.60;
++        const auto brushes = Material::CreateReferenceMaterial(*m_vts.get(), *m_diag.get(), viewport, diffuseScale);
++        if (FAILED(brushes.diffuseStatus))
++            LogMsg("Explorer WinUI diffuse brush: 0x%08X", brushes.diffuseStatus);
++        return owner.explorerMaterial.Apply(*m_vts.get(), *m_diag.get(), grid, brushes);
++    }
++
++    HRESULT AddExplorerBackgroundLayer(TapPropertyCommand& command, InstanceHandle gridHandle,
++        const winrt::Microsoft::UI::Xaml::Media::Brush& brush, TemporaryBrush& owner) {
++        namespace Controls = winrt::Microsoft::UI::Xaml::Controls;
++        auto grid = ReadDiagnosticInstance(gridHandle).try_as<Controls::Grid>();
++        if (!grid || !brush)
++            return E_NOINTERFACE;
++        if (!ValidatePropertyRoot(command, L"Explorer background") ||
++            (owner.tabView ? ExplorerTabGridFor(command.object) : ExplorerCommandGridFor(command.object)) != gridHandle)
++            return E_ACCESSDENIED;
++        if (!owner.tabView) {
++            const auto material = AddExplorerMaterial(grid, owner, true);
++            if (SUCCEEDED(material))
++                brush.Opacity(0.0);
++            return material;
++        }
++
++        Controls::Border layer{nullptr};
++        InstanceHandle layerHandle = 0;
++        const auto type = winrt::name_of<Controls::Border>();
++        const wil::unique_bstr borderType(SysAllocStringLen(type.data(), static_cast<UINT>(type.size())));
++        if (borderType && SUCCEEDED(m_vts->CreateInstance(borderType.get(), nullptr, &layerHandle)))
++            layer = ReadDiagnosticInstance(layerHandle).try_as<Controls::Border>();
++        if (!layer)
++            layer = Controls::Border{};
++        layer.IsHitTestVisible(false);
++        layer.Background(brush);
++        layer.CornerRadius(grid.CornerRadius());
++        Controls::Grid::SetRowSpan(layer, static_cast<int>(std::max(1u, grid.RowDefinitions().Size())));
++        Controls::Grid::SetColumnSpan(layer, static_cast<int>(std::max(1u, grid.ColumnDefinitions().Size())));
++        if (!ValidatePropertyRoot(command, L"Explorer background") ||
++            (owner.tabView ? ExplorerTabGridFor(command.object) : ExplorerCommandGridFor(command.object)) != gridHandle)
++            return E_ACCESSDENIED;
++
++        // Keep the stock tab template and selection visuals.
++        owner.backgroundGrid = winrt::make_weak(grid);
++        owner.backgroundLayer = layer;
++        owner.backgroundGridHandle = gridHandle;
++        const auto children = grid.Children();
++        children.InsertAt(0, layer);
++        uint32_t index = 0;
++        return children.IndexOf(layer, index) && index == 0 ? S_OK : E_FAIL;
++    }
++
++    static HRESULT RemoveExplorerBackgroundLayer(TemporaryBrush& owner) noexcept {
++        if (!owner.backgroundLayer)
++            return S_OK;
++        try {
++            if (auto grid = owner.backgroundGrid.get()) {
++                auto children = grid.Children();
++                uint32_t index = 0;
++                if (children.IndexOf(owner.backgroundLayer, index))
++                    children.RemoveAt(index);
++            }
++            owner.backgroundLayer = nullptr;
++            owner.backgroundGridHandle = 0;
++            return S_OK;
++        } catch (const winrt::hresult_error& error) {
++            return error.code();
++        }
++    }
++
++    static bool IsExplorerTabSelected(const winrt::Microsoft::UI::Xaml::Controls::TabViewItem& tab,
++        const winrt::Microsoft::UI::Xaml::Controls::TabView& view) {
++        if (tab.IsSelected() || !view)
++            return tab.IsSelected();
++        const auto selected = view.SelectedItem();
++        const auto tabs = view.TabItems();
++        return (selected && selected.as<::IUnknown>().get() == tab.as<::IUnknown>().get()) ||
++            (tabs && tabs.Size() == 1);
++    }
++
++    static void TrackExplorerTabSelection(TemporaryBrush& owner,
++        const winrt::Microsoft::UI::Xaml::Controls::TabViewItem& tab,
++        const winrt::Microsoft::UI::Xaml::Controls::TabView& view,
++        const winrt::Microsoft::UI::Xaml::Media::Brush& brush) {
++        namespace Controls = winrt::Microsoft::UI::Xaml::Controls;
++        const auto selection = Controls::Primitives::SelectorItem::IsSelectedProperty();
++        owner.tabSelectionCallback = tab.RegisterPropertyChangedCallback(selection,
++            [background = winrt::make_weak(brush), weakView = winrt::make_weak(view)](
++                const auto& sender, const auto&) noexcept {
++                try {
++                    if (auto surface = background.get()) {
++                        if (auto item = sender.template try_as<Controls::TabViewItem>())
++                            surface.Opacity(IsExplorerTabSelected(item, weakView.get()) ? 1.0 : 0.0);
++                    }
++                } catch (const winrt::hresult_error& error) {
++                    LogMsg("Explorer tab selection background: 0x%08X", static_cast<HRESULT>(error.code()));
++                }
++            });
++        brush.Opacity(IsExplorerTabSelected(tab, view) ? 1.0 : 0.0);
++    }
++
++    static HRESULT RemoveExplorerBrushExtras(TemporaryBrush& owner) noexcept {
++        bool filesRestored = false;
++        try { filesRestored = owner.fileSurface.restore(); }
++        catch (...) { LogMsg("Could not restore File Explorer folder background"); }
++        const auto address = owner.addressBackdrops.Remove();
++        const auto removed = RemoveExplorerBackgroundLayer(owner);
++        const auto material = owner.explorerMaterial.Remove();
++        if (FAILED(address))
++            return address;
++        if (FAILED(material))
++            return material;
++        if (!filesRestored)
++            return E_FAIL;
++        if (FAILED(removed) || !owner.tabSelectionCallback)
++            return removed;
++        try {
++            if (auto tab = owner.tabItem.get()) {
++                const auto selection = winrt::Microsoft::UI::Xaml::Controls::Primitives::SelectorItem::IsSelectedProperty();
++                tab.UnregisterPropertyChangedCallback(selection, *owner.tabSelectionCallback);
++            }
++            owner.tabSelectionCallback.reset();
++            return S_OK;
++        } catch (const winrt::hresult_error& error) {
++            return error.code();
++        }
++    }
++
++    static bool RestoreDepartedExplorerTab(TemporaryBrush& owner) noexcept {
++        if (FAILED(RemoveExplorerBrushExtras(owner)))
++            return false;
++        try {
++            const auto tab = owner.tabItem.get();
++            if (!tab)
++                return true;
++            const auto property = winrt::Microsoft::UI::Xaml::Controls::Control::BackgroundProperty();
++            const auto local = tab.ReadLocalValue(property);
++            if (local && local.as<::IUnknown>().get() == owner.identity.get())
++                tab.ClearValue(property);
++            return true;
++        } catch (const winrt::hresult_error&) {
++            return false;
++        }
++    }
++
++    void QueueExplorerTabRefresh() {
++        const auto dispatcher = m_explorerTabDispatcher.load(std::memory_order_acquire);
++        if (dispatcher && !m_explorerTabRefreshPending.exchange(true, std::memory_order_acq_rel) &&
++            !PostMessageW(dispatcher, WM_EXPLORER_TABS, 0, 0))
++            m_explorerTabRefreshPending.store(false, std::memory_order_release);
++    }
++
++    void EnrollExplorerTabs(InstanceHandle handle,
++                            const winrt::Microsoft::UI::Xaml::Controls::TabView& view,
++                            const TapPropertyCommand& command) {
++        if (!handle || !view)
++            return;
++        m_explorerTabStyles.insert_or_assign(handle, ExplorerTabStyle{
++            winrt::make_weak(view), command.allowedRoots, command.readback.value});
++        m_explorerTabDispatcher.store(m_msgWnd.get(), std::memory_order_release);
++        QueueExplorerTabRefresh();
++    }
++
++    void StopExplorerTabs(InstanceHandle view) {
++        m_explorerTabStyles.erase(view);
++        if (m_explorerTabStyles.empty()) {
++            m_explorerTabDispatcher.store(nullptr, std::memory_order_release);
++            m_explorerTabRetries = 0;
++            KillTimer(m_msgWnd.get(), ExplorerTabRetryTimer);
++        }
++    }
++
++    void RestoreRemainingExplorerTabs(InstanceHandle view, const BrushKey& requested) {
++        for (auto next = m_temporaryBrushes.begin(); next != m_temporaryBrushes.end();) {
++            const auto owner = next++;
++            const auto key = owner->first;
++            if (owner->second.tabView != view || key == requested)
++                continue;
++            if (RestoreDepartedExplorerTab(owner->second))
++                m_temporaryBrushes.erase(owner);
++        }
++    }
++#endif
++
++    bool ClearOwnedBrush(TapPropertyCommand& command) {
++        const BrushKey key{command.object, command.propertyIndex};
++        const auto owner = m_temporaryBrushes.find(key);
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++        if (owner != m_temporaryBrushes.end()) {
++            command.hresult = RemoveExplorerBrushExtras(owner->second);
++            if (FAILED(command.hresult)) {
++                command.error = L"Could not remove the Explorer background layer";
++                return false;
++            }
++        }
++#endif
++        if (!ValidatePropertyRoot(command, L"Temporary brush restore"))
++            return false;
++
++        try {
++            auto current = ReadEffectiveBrush(key);
++            if (owner == m_temporaryBrushes.end() || !current ||
++                current.as<::IUnknown>().get() != owner->second.identity.get()) {
++                command.hresult = E_ACCESSDENIED;
++                command.error = L"The current brush no longer belongs to this diagnostic session";
++                return false;
++            }
++        } catch (const winrt::hresult_error& error) {
++            command.hresult = error.code();
++            command.error = L"Could not verify temporary brush ownership";
++            return false;
++        }
++
++        command.hresult = m_vts->ClearProperty(command.object, command.propertyIndex);
++        if (FAILED(command.hresult)) {
++            command.error = L"ClearProperty failed for the temporary brush";
++            return false;
++        }
++        m_temporaryBrushes.erase(owner);
++        return true;
++    }
++
++    void RestoreTemporaryBrushes() {
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++        m_explorerTabDispatcher.store(nullptr, std::memory_order_release);
++        m_explorerTabStyles.clear();
++        m_explorerTabRetries = 0;
++        KillTimer(m_msgWnd.get(), ExplorerTabRetryTimer);
++#endif
++        while (!m_temporaryBrushes.empty()) {
++            const auto owner = m_temporaryBrushes.begin();
++            const auto key = owner->first;
++            TapPropertyCommand restore;
++            restore.object = key.first;
++            restore.propertyIndex = key.second;
++            restore.allowedRoots = owner->second.allowedRoots;
++            if (!ClearOwnedBrush(restore)) {
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++                if (owner->second.tabView && RestoreDepartedExplorerTab(owner->second)) {
++                    m_temporaryBrushes.erase(owner);
++                    continue;
++                }
++#endif
++                LogMsg("Temporary brush restore on disconnect: 0x%08X", restore.hresult);
++                m_temporaryBrushes.erase(key);
++            }
++        }
++    }
++
++    void ExecuteBrushCommand(TapPropertyCommand& command, const TapProperty& current,
++                             [[maybe_unused]] bool automaticExplorerTab = false) {
++        const BrushKey key{command.object, command.propertyIndex};
++        if (command.kind == TapPropertyCommandKind::clearProperty) {
++            if (!current.temporaryBrushOwned) {
++                command.hresult = E_ACCESSDENIED;
++                command.error = L"Only a local brush owned by this diagnostic session can be cleared";
++                return;
++            }
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++            const auto tabView = m_temporaryBrushes.at(key).tabView;
++            if (tabView) {
++                StopExplorerTabs(tabView);
++                RestoreRemainingExplorerTabs(tabView, key);
++            }
++#endif
++            if (ClearOwnedBrush(command) && ValidatePropertyRoot(command, L"Temporary brush readback"))
++                ReadBackProperty(command, L"ClearProperty");
++            return;
++        }
++
++        if (!current.temporaryBrushWritable) {
++            command.hresult = E_ACCESSDENIED;
++            command.error = L"The target has a local, bound, or otherwise non-restorable brush";
++            return;
++        }
++
++        const auto argb = lvt::diagnostic_brush::parse_argb(command.value);
++        if (!argb) {
++            command.hresult = E_INVALIDARG;
++            command.error = L"A solid brush color must use #RRGGBB or #AARRGGBB";
++            return;
++        }
++        const winrt::Windows::UI::Color color{
++            static_cast<uint8_t>(*argb >> 24), static_cast<uint8_t>(*argb >> 16),
++            static_cast<uint8_t>(*argb >> 8), static_cast<uint8_t>(*argb)};
++        if (current.temporaryBrushOwned) {
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++            if (m_temporaryBrushes.at(key).tabView && current.value == FormatBrushColor(color)) {
++                command.readback = current;
++                command.hasReadback = true;
++                command.hresult = S_OK;
++                return;
++            }
++#endif
++            command.hresult = E_ACCESSDENIED;
++            command.error = L"A temporary brush is already installed on the target";
++            return;
++        }
++        bool installing = false;
++        try {
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++            namespace Controls = winrt::Microsoft::UI::Xaml::Controls;
++            const auto tabViewHandle = current.name == L"Background" ? ExplorerTabViewFor(command.object) : 0;
++            InstanceHandle gridHandle = 0;
++            if (current.name == L"Background")
++                gridHandle = tabViewHandle ? ExplorerTabGridFor(command.object) : ExplorerCommandGridFor(command.object);
++            Controls::TabView tabView{nullptr};
++            Controls::TabViewItem tabItem{nullptr};
++            if (tabViewHandle) {
++                if (!gridHandle) {
++                    command.hresult = E_PENDING;
++                    command.error = L"The Explorer tab template has not been realized";
++                    return;
++                }
++                tabView = ReadDiagnosticInstance(tabViewHandle).try_as<Controls::TabView>();
++                tabItem = ReadDiagnosticInstance(command.object).try_as<Controls::TabViewItem>();
++                if (!tabView || !tabItem) {
++                    command.hresult = E_NOINTERFACE;
++                    command.error = L"Could not resolve the Explorer tab control";
++                    return;
++                }
++            }
++#endif
++            InstanceHandle brush = 0;
++            winrt::com_ptr<::IUnknown> identity;
++            command.hresult = CreateTemporaryBrush(color, brush, identity);
++            if (FAILED(command.hresult) || !brush || !identity) {
++                if (SUCCEEDED(command.hresult))
++                    command.hresult = E_NOINTERFACE;
++                command.error = L"Could not create a WinUI SolidColorBrush";
++                return;
++            }
++            if (!ValidatePropertyRoot(command, L"Temporary brush apply"))
++                return;
++
++            // Creation may call into the XAML runtime. Check that the original
++            // property stayed clearable before committing the local override.
++            std::vector<TapProperty> refreshed;
++            command.hresult = CollectPropertyChain(command.object, refreshed, command.error);
++            if (FAILED(command.hresult))
++                return;
++            const auto baseline = std::find_if(refreshed.begin(), refreshed.end(), [&](const TapProperty& property) {
++                return property.propertyIndex == command.propertyIndex && property.temporaryBrush &&
++                       property.temporaryBrushWritable && !property.temporaryBrushOwned;
++            });
++            if (baseline == refreshed.end()) {
++                command.hresult = E_ACCESSDENIED;
++                command.error = L"The brush value source changed before apply";
++                return;
++            }
++            if (!ValidatePropertyRoot(command, L"Temporary brush commit"))
++                return;
++
++            TemporaryBrush owned{std::move(identity), command.allowedRoots};
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++            if (tabItem) {
++                owned.tabView = tabViewHandle;
++                owned.tabItem = winrt::make_weak(tabItem);
++            }
++#endif
++            const auto stored = m_temporaryBrushes.emplace(key, std::move(owned)).first;
++            installing = true;
++            command.hresult = m_vts->SetProperty(command.object, brush, command.propertyIndex);
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++            if (SUCCEEDED(command.hresult) && gridHandle) {
++                const auto surface = ReadDiagnosticInstance(brush).try_as<winrt::Microsoft::UI::Xaml::Media::Brush>();
++                command.hresult = AddExplorerBackgroundLayer(command, gridHandle, surface, stored->second);
++                if (SUCCEEDED(command.hresult) && tabItem)
++                    TrackExplorerTabSelection(stored->second, tabItem, tabView, surface);
++            }
++            if (SUCCEEDED(command.hresult) && !gridHandle && current.name == L"Background") {
++                const auto address = ReadDiagnosticInstance(command.object).try_as<Controls::Grid>();
++                if (address && address.Name() == L"NormalModeGrid" && ValidatePropertyRoot(command, L"Explorer address and search")) {
++                    using winrt::Microsoft::UI::Xaml::Media::Brush;
++                    const auto createAccent = [this](winrt::Windows::UI::Color accent) {
++                        InstanceHandle handle = 0;
++                        winrt::com_ptr<::IUnknown> identity;
++                        winrt::check_hresult(CreateTemporaryBrush(accent, handle, identity));
++                        return ReadDiagnosticInstance(handle).try_as<Brush>();
++                    };
++                    const auto navigation = lvt::explorer_address::FindNavigationGrid(address);
++                    command.hresult = lvt::explorer_address::Apply(address, navigation,
++                        ReadDiagnosticInstance(brush).try_as<Brush>(), color, *m_vts.get(), *m_diag.get(),
++                        createAccent, stored->second.addressBackdrops);
++                    if (command.hresult == S_OK &&
++                        ValidatePropertyRoot(command, L"Explorer navigation material"))
++                        command.hresult = AddExplorerMaterial(navigation, stored->second, false);
++                    if (SUCCEEDED(command.hresult) && stored->second.fileSurface.start(m_explorerWindow)) {
++                        RefreshExplorerFiles();
++                        SetTimer(m_msgWnd.get(), ExplorerFileSurfaceTimer, 425, nullptr);
++                    }
++                }
++            }
++#endif
++            if (FAILED(command.hresult)) {
++                command.error = L"Could not apply the WinUI background";
++            } else if (ValidatePropertyRoot(command, L"Temporary brush readback") &&
++                       ReadBackProperty(command, L"SetProperty") && command.readback.temporaryBrushOwned &&
++                       command.readback.value == FormatBrushColor(color)) {
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++                if (!automaticExplorerTab)
++                    EnrollExplorerTabs(tabViewHandle, tabView, command);
++#endif
++                return;
++            } else if (SUCCEEDED(command.hresult)) {
++                command.hresult = E_FAIL;
++                command.error = L"Temporary brush effective-value readback did not match";
++            }
++        } catch (const winrt::hresult_error& error) {
++            command.hresult = error.code();
++            command.error = L"WinUI could not apply the temporary appearance";
++        }
++        if (installing) {
++            TapPropertyCommand restore;
++            restore.object = command.object;
++            restore.propertyIndex = command.propertyIndex;
++            restore.allowedRoots = command.allowedRoots;
++            if (!ClearOwnedBrush(restore) && restore.hresult == E_ACCESSDENIED)
++                m_temporaryBrushes.erase(key);
++        }
++    }
++
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++    void RefreshExplorerTabs(bool visualChange) {
++        if (visualChange)
++            m_explorerTabRefreshPending.store(false, std::memory_order_release);
++        if (m_explorerTabStyles.empty())
++            return;
++        if (visualChange) {
++            // Lazy templates and selection can settle after the initial Add.
++            // Recheck this burst only, with no recurring work on an idle view.
++            m_explorerTabRetries = 5;
++            SetTimer(m_msgWnd.get(), ExplorerTabRetryTimer, 70, nullptr);
++        } else if (!m_explorerTabRetries || --m_explorerTabRetries == 0) {
++            KillTimer(m_msgWnd.get(), ExplorerTabRetryTimer);
++        }
++
++        namespace Xaml = winrt::Microsoft::UI::Xaml;
++        std::set<InstanceHandle> ownedTabs;
++        for (auto next = m_temporaryBrushes.begin(); next != m_temporaryBrushes.end();) {
++            const auto owner = next++;
++            auto& brush = owner->second;
++            if (!brush.tabView)
++                continue;
++            try {
++                const auto oldTab = brush.tabItem.get();
++                const auto currentTab = ReadDiagnosticInstance(owner->first.first).try_as<Xaml::Controls::TabViewItem>();
++                if (ExplorerTabViewFor(owner->first.first) != brush.tabView || !oldTab || !currentTab ||
++                    oldTab.as<::IUnknown>().get() != currentTab.as<::IUnknown>().get()) {
++                    if (RestoreDepartedExplorerTab(brush))
++                        m_temporaryBrushes.erase(owner);
++                    continue;
++                }
++
++                const auto current = currentTab.ReadLocalValue(Xaml::Controls::Control::BackgroundProperty());
++                if (!current || current.as<::IUnknown>().get() != brush.identity.get()) {
++                    if (SUCCEEDED(RemoveExplorerBrushExtras(brush)))
++                        m_temporaryBrushes.erase(owner);
++                    continue;
++                }
++                const auto surface = current.try_as<Xaml::Media::Brush>();
++                if (!surface)
++                    continue;
++                ownedTabs.insert(owner->first.first);
++                const auto tabView = ReadDiagnosticInstance(brush.tabView).try_as<Xaml::Controls::TabView>();
++                surface.Opacity(IsExplorerTabSelected(currentTab, tabView) ? 1.0 : 0.0);
++
++                const auto currentGrid = ExplorerTabGridFor(owner->first.first);
++                uint32_t layerIndex = 0;
++                const auto oldGrid = brush.backgroundGrid.get();
++                if (currentGrid == brush.backgroundGridHandle && oldGrid && brush.backgroundLayer &&
++                    oldGrid.Children().IndexOf(brush.backgroundLayer, layerIndex))
++                    continue;
++
++                TapPropertyCommand command;
++                command.object = owner->first.first;
++                command.allowedRoots = brush.allowedRoots;
++                if (SUCCEEDED(RemoveExplorerBackgroundLayer(brush)) && currentGrid &&
++                    ValidatePropertyRoot(command, L"Explorer tab template") &&
++                    FAILED(AddExplorerBackgroundLayer(command, currentGrid, surface, brush))) {
++                    LogMsg("Explorer tab template background could not be recreated");
++                }
++            } catch (const winrt::hresult_error& error) {
++                LogMsg("Explorer tab template unavailable: 0x%08X", static_cast<HRESULT>(error.code()));
++            }
++        }
++
++        std::vector<std::pair<InstanceHandle, InstanceHandle>> candidates;
++        {
++            const std::lock_guard lock(m_nodesMutex);
++            for (const auto& [handle, node] : m_nodes) {
++                if (!IsWinUIControl(node.type, L"TabViewItem") || ownedTabs.contains(handle))
++                    continue;
++                const auto view = ExplorerTabViewForLocked(handle);
++                if (m_explorerTabStyles.contains(view))
++                    candidates.emplace_back(handle, view);
++            }
++        }
++
++        for (const auto& [handle, view] : candidates) {
++            try {
++                const auto style = m_explorerTabStyles.find(view);
++                if (style == m_explorerTabStyles.end() || ExplorerTabViewFor(handle) != view)
++                    continue;
++                const auto enrolledView = style->second.tabView.get();
++                const auto currentView = ReadDiagnosticInstance(view);
++                if (!enrolledView || !currentView ||
++                    enrolledView.as<::IUnknown>().get() != currentView.as<::IUnknown>().get())
++                    continue;
++
++                TapPropertyCommand command;
++                command.kind = TapPropertyCommandKind::setProperty;
++                command.object = handle;
++                command.allowedRoots = style->second.allowedRoots;
++                command.value = style->second.color;
++                if (!ValidatePropertyRoot(command, L"New Explorer tab"))
++                    continue;
++                if (FAILED(CollectPropertyChain(command.object, command.properties, command.error)))
++                    continue;
++                const auto background = std::find_if(command.properties.begin(), command.properties.end(),
++                    [](const TapProperty& candidate) {
++                        return candidate.name == L"Background" && candidate.temporaryBrushWritable;
++                    });
++                if (background != command.properties.end()) {
++                    command.propertyIndex = background->propertyIndex;
++                    ExecuteBrushCommand(command, *background, true);
++                    if (FAILED(command.hresult) && command.hresult != E_PENDING)
++                        LogMsg("New Explorer tab brush failed: 0x%08X", command.hresult);
++                }
++            } catch (const winrt::hresult_error& error) {
++                LogMsg("New Explorer tab unavailable: 0x%08X", static_cast<HRESULT>(error.code()));
++            }
++        }
++    }
++#endif
++#endif
++
+     void ExecutePropertyCommand(TapPropertyCommand& command) {
+         if (!m_vts) {
+             command.hresult = E_NOINTERFACE;
+@@ -883,6 +1701,12 @@
+                 command.error = L"The property descriptor is stale or does not apply to this object";
+                 return;
+             }
++#if LVT_HAS_WINUI3_PROJECTION
++            if (property->temporaryBrush) {
++                ExecuteBrushCommand(command, *property);
++                return;
++            }
++#endif
+             if ((property->metadataBits & IsPropertyReadOnly) != 0) {
+                 command.hresult = E_ACCESSDENIED;
+                 command.error = L"Property mutation refused a read-only property";
+@@ -1409,6 +2233,9 @@
+         const bool isAdd = (mutationType == VisualMutationType::Add);
+         const bool isRemove = (mutationType == VisualMutationType::Remove);
+         std::wstring type, name;
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++        bool tabChanged = false;
++#endif
+         {
+             std::lock_guard<std::mutex> lock(m_nodesMutex);
+             if (isAdd) {
+@@ -1421,6 +2248,10 @@
+                 node.childIndex = relation.ChildIndex;
+                 type = node.type;
+                 name = node.name;
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++                tabChanged = IsWinUIControl(type, L"TabViewItem") ||
++                    (name == L"TabContainer" && IsWinUIControl(type, L"Grid"));
++#endif
+                 m_nodes[element.Handle] = std::move(node);
+ 
+                 if (relation.Parent != 0) {
+@@ -1452,6 +2283,10 @@
+                 // ever destroys would stay in the reported tree forever.
+                 auto it = m_nodes.find(element.Handle);
+                 if (it != m_nodes.end()) {
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++                    tabChanged = IsWinUIControl(it->second.type, L"TabViewItem") ||
++                        (it->second.name == L"TabContainer" && IsWinUIControl(it->second.type, L"Grid"));
++#endif
+                     InstanceHandle parent = it->second.parent;
+                     m_nodes.erase(it);
+                     if (parent != 0) {
+@@ -1474,6 +2309,10 @@
+             QueueChangeEvent(
+                 isAdd, element.Handle, relation.Parent, relation.ChildIndex,
+                 type, name);
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++        if (tabChanged)
++            QueueExplorerTabRefresh();
++#endif
+         return S_OK;
+     }
+ 
+@@ -1994,9 +2833,27 @@
+         // Runs on the thread that created hwnd (this window's owning UI
+         // thread) - see CleanupUIResources for why DestroyWindow cannot be
+         // called directly from the worker thread instead.
++#if LVT_HAS_WINUI3_PROJECTION
++        auto* self = reinterpret_cast<LvtTap*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
++        if (self)
++            self->RestoreTemporaryBrushes();
++#endif
+         DestroyWindow(hwnd);
+         return 0;
+     }
++#if LVT_HAS_MAYBI_EXPLORER_STYLE
++    if (msg == LvtTap::WM_EXPLORER_TABS || (msg == WM_TIMER && wParam == LvtTap::ExplorerTabRetryTimer)) {
++        auto* self = reinterpret_cast<LvtTap*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
++        if (self)
++            self->RefreshExplorerTabs(msg == LvtTap::WM_EXPLORER_TABS);
++        return 0;
++    }
++    if (msg == WM_TIMER && wParam == LvtTap::ExplorerFileSurfaceTimer) {
++        auto* self = reinterpret_cast<LvtTap*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
++        if (self) self->RefreshExplorerFiles();
++        return 0;
++    }
++#endif
+     if (msg == LvtTap::WM_PROPERTY_COMMAND) {
+         auto* command = reinterpret_cast<TapPropertyCommand*>(lParam);
+         if (command) {

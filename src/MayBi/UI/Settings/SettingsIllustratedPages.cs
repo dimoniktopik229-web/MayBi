@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -16,25 +16,34 @@ public sealed partial class SettingsWindow
 {
     private string? illustratedPreviewId;
     private Action<string,bool>? illustratedPreview;
-    private static bool UsesIllustratedSettings(string category)=>category is "Application" or "Notifications" or "Performance" or "Appearance" or "Ambience" or "WidgetBuilder" || UsesGeometryPage(category);
+    private static bool UsesIllustratedSettings(string category)=>category is "Application" or "Colors" or "Effects" or "Cursors" or "Sandbox" or WindowsIntegrationCategory or StartMenuAppearanceCategory or SettingsWindowAppearanceCategory or "Notifications" or "Performance" or "Appearance" or IslandPetCategory or "Ambience" or "WidgetBuilder" || UsesGeometryPage(category);
     private static string GeneralControlId(string id)=>"general-control:"+id;
     private static string IllustratedControlId(string id)=>"illustrated-control:"+id;
     private void ShowIllustratedPreview(string id)=>illustratedPreview?.Invoke(id,true);
 
     private void BuildIllustratedSettings(GeneralGroup[] groups,IReadOnlyDictionary<string,FrameworkElement> controls,
-        Func<string,FrameworkElement> createSample,IReadOnlyDictionary<string,FrameworkElement>? supplements=null)
+        Func<string,FrameworkElement> createSample,IReadOnlyDictionary<string,FrameworkElement>? supplements=null,
+        Func<FrameworkElement>? createOverview=null)
     {
         string category=current;
-        bool general=category=="Application";
+        bool general=category is "Application" or WindowsIntegrationCategory;
+        bool neutral=category==WindowsIntegrationCategory;
         bool rail=UsesDesktopPreviewRail(category);
-        var tiles=new Grid { Margin=new(-6,0,-6,0) };
-        tiles.ColumnDefinitions.Add(new());
-        tiles.ColumnDefinitions.Add(new());
-        foreach(var _ in groups)tiles.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        page.Children.Add(tiles);
         var sections=new List<GeneralSectionCard>();
         var rows=new Dictionary<string,GeneralRow>(StringComparer.Ordinal);
+        var overviewGroup=groups.First(group=>ShowAllSettings||EssentialSetting(category,group.Section));
+        var overview=overviewGroup.Options[0];
+        FrameworkElement? overviewContent=null;
         string? open=null;
+        void PublishOverview()
+        {
+            bool desk=rail&&CardDesktopPages.Contains(category);
+            appearancePreviewName.Text=desk?CategoryTitle(category):Localization.Text(neutral?"Windows integration":createOverview==null?overview.Title:overviewGroup.Title);
+            appearancePreviewValue.Text="";
+            // Pages drawn on the card desktop open on the person's own desktop; a row still shows its own scene.
+            appearancePreviewBody.Child=overviewContent??=desk?CardDesktop(category):StageForCard(createOverview?.Invoke()??createSample(overview.Id));
+        }
+        void ShowOverview(){Show(null);PublishOverview();}
         void Show(string? id,bool reveal=false)
         {
             if(rail&&open!=id)appearanceRailScroll?.ScrollToTop();
@@ -44,39 +53,47 @@ public sealed partial class SettingsWindow
                 previous.Scene.Child=null;
                 previous.Scene.Visibility=Visibility.Collapsed;
                 if(previous.Report!=null)previous.Report.Visibility=Visibility.Collapsed;
-                previous.Frame.BorderBrush=SettingsTheme.LineSoft;
-                previous.Preview.Background=Brushes.Transparent;
-                AutomationProperties.SetItemStatus(previous.Preview,Localization.Text("Collapsed"));
-            }
-            open=illustratedPreviewId=id;
-            if(id==null)
-            {
-                if(rail)
+                previous.Frame.BorderBrush=NeutralRowDivider();
+                if(!neutral)
                 {
-                    appearancePreviewBody.Child=null;
-                    appearancePreviewName.Text=Localization.Text("Select a setting to see its effect.");
-                    appearancePreviewValue.Text="";
+                    previous.Frame.BorderThickness=new(0,0,0,1);
+                    previous.Frame.CornerRadius=new(0);
+                    previous.Frame.Background=Brushes.Transparent;
                 }
-                return;
+                previous.Preview.Background=Brushes.Transparent;
+                AutomationProperties.SetItemStatus(previous.Preview,Localization.Text("Not selected"));
             }
+            bool wasComparingDesktopMenus=ComparingDesktopMenus;
+            open=illustratedPreviewId=id;
+            if(wasComparingDesktopMenus!=ComparingDesktopMenus)refreshSettingsLayout?.Invoke();
+            if(id==null)return;
             var row=rows[id];
-            FrameworkElement sample=id=="resetPage"?IllustratedResetSample(category):createSample(id);
+            // Notification rows open on the person's own desktop, the alert coming out of their island.
+            var desktopScene=rail&&category=="Notifications"?NotificationCardScene(id):null;
             if(rail)
             {
-                appearancePreviewBody.Child=sample;
-                appearancePreviewName.Text=AutomationProperties.GetName(row.Preview);
+                appearancePreviewBody.Child=desktopScene??StageForCard(id=="resetPage"?IllustratedResetSample(category):createSample(id));
+                // Over a desktop the caption stays short, so it does not cover the island.
+                appearancePreviewName.Text=desktopScene!=null&&groups.SelectMany(g=>g.Options).FirstOrDefault(o=>o.Id==id) is {} named
+                    ?Localization.Text(named.Title):AutomationProperties.GetName(row.Preview);
                 appearancePreviewValue.Text="";
                 row.Scene.Visibility=Visibility.Collapsed;
             }
             else
             {
-                row.Scene.Child=sample;
+                row.Scene.Child=id=="resetPage"?IllustratedResetSample(category):createSample(id);
                 row.Scene.Visibility=Visibility.Visible;
             }
             if(row.Report!=null)row.Report.Visibility=Visibility.Visible;
-            row.Frame.BorderBrush=Accessibility.HighContrast?SystemColors.HighlightBrush:HomeAccentInk();
-            row.Preview.Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.LimeGlow;
-            AutomationProperties.SetItemStatus(row.Preview,Localization.Text("Expanded"));
+            row.Frame.BorderBrush=SettingsTheme.NeutralAccent;
+            if(!neutral)
+            {
+                row.Frame.BorderThickness=new(2,0,0,1);
+                row.Frame.CornerRadius=new(0);
+                row.Frame.Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.SelectionSurface;
+            }
+            row.Preview.Background=Brushes.Transparent;
+            AutomationProperties.SetItemStatus(row.Preview,Localization.Text("Selected"));
             if(reveal&&!rail)
             {
                 _=Dispatcher.BeginInvoke(DispatcherPriority.Loaded,()=>
@@ -89,20 +106,8 @@ public sealed partial class SettingsWindow
 
         void Arrange()
         {
-            bool narrow=tiles.ActualWidth<730*Accessibility.TextScale;
-            int line=0,column=0;
-            foreach(var (frame,disclosure) in sections)
-            {
+            foreach(var (frame,_) in sections)
                 frame.Visibility=ShowAllSettings||EssentialSetting(category,(string)frame.Tag)?Visibility.Visible:Visibility.Collapsed;
-                if(frame.Visibility==Visibility.Collapsed)continue;
-                bool wide=narrow||disclosure.IsExpanded;
-                if(wide&&column!=0){line++;column=0;}
-                Grid.SetRow(frame,line);
-                Grid.SetColumn(frame,column);
-                Grid.SetColumnSpan(frame,wide?2:1);
-                if(wide||column==1){line++;column=0;}
-                else column=1;
-            }
         }
 
         foreach(var group in groups)
@@ -112,18 +117,21 @@ public sealed partial class SettingsWindow
             {
                 controls.TryGetValue(option.Id,out var control);
                 var row=CreateGeneralRow(option,control,()=>Show(rail?option.Id:open==option.Id?null:option.Id,true),general,
-                    supplements?.GetValueOrDefault(option.Id));
+                    supplements?.GetValueOrDefault(option.Id),neutral);
                 if(rail)
                 {
-                    row.Preview.Content=Icons.Create("chevron-right",14,SettingsTheme.Quiet);
+                    row.Preview.Content=Icons.Create("eye",14,SettingsTheme.Quiet);
                     row.Frame.PreviewMouseLeftButtonDown+=(_,_)=>Show(option.Id);
                     row.Frame.GotKeyboardFocus+=(_,_)=>Show(option.Id);
                 }
                 rows.Add(option.Id,row);
+                bool hasSupplement=supplements?.GetValueOrDefault(option.Id)!=null;
+                row.Frame.SetValue(CompatibleEditorRowProperty,hasSupplement?0:control is CheckBox?1:control is ComboBox?2:0);
                 body.Children.Add(row.Frame);
                 void Update()
                 {
                     if(option.Id=="all")Arrange();
+                    overviewContent=null;
                     Show(option.Id);
                 }
                 // Bind to the editor, which may host the number field and slider or regenerated app switches.
@@ -137,8 +145,9 @@ public sealed partial class SettingsWindow
                 }
             }
             var card=CreateGeneralTile(group,body,general);
+            if(rail)PairCompatibleEditorRows(card.Frame);
             sections.Add(card);
-            tiles.Children.Add(card.Frame);
+            page.Children.Add(card.Frame);
             card.Disclosure.Expanded+=(_,args)=>
             {
                 if(!ReferenceEquals(args.Source,card.Disclosure))return;
@@ -158,17 +167,12 @@ public sealed partial class SettingsWindow
 
         if(!general)
         {
-            var option=new GeneralOption("resetPage","Reset this category","Stages the standard values for this page.","reset");
-            var button=GeneralAction(option.Title,"Reset preferences",()=>ResetPreferences(category));
-            var row=CreateGeneralRow(option,button,()=>Show(open==option.Id?null:option.Id,true),false);
-            rows.Add(option.Id,row);
-            row.Frame.Margin=new(0,1,0,12);
-            page.Children.Add(row.Frame);
-            if(illustratedPreviewId==option.Id)Show(option.Id);
+            page.Children.Add(CompactReset(()=>ResetPreferences(category),IllustratedControlId("resetPage")));
         }
 
-        tiles.SizeChanged+=(_,args)=> { if(args.WidthChanged)Arrange(); };
         Arrange();
+        restoreWorkspacePreview=ShowOverview;
+        if(illustratedPreviewId==null)ShowOverview();
     }
 
     private static FrameworkElement IllustratedScene(string id,string glyph,string title,FrameworkElement content,string note="")
@@ -221,7 +225,8 @@ public sealed partial class SettingsWindow
         return choice;
     }
 
-    private FrameworkElement IllustratedSlider(double value,double min,double max,string unit,Action<double> stage,double step=1,Func<bool>? canStage=null)
+    private FrameworkElement IllustratedSlider(double value,double min,double max,string unit,Action<double> stage,double step=1,
+        Func<bool>? canStage=null,bool adaptive=false)
     {
         string Format(double n)=>n.ToString("0",CultureInfo.InvariantCulture);
         var slider=new Slider { Minimum=min,Maximum=max,Value=value,TickFrequency=step,IsSnapToTickEnabled=true };
@@ -232,7 +237,12 @@ public sealed partial class SettingsWindow
         input.HorizontalContentAlignment=HorizontalAlignment.Right;
         var suffix=UI.Caption(unit,11,SettingsTheme.Quiet);
         suffix.Margin=new(4,0,0,0);
-        var row=new DockPanel { Width=203,MaxWidth=203,HorizontalAlignment=HorizontalAlignment.Left };
+        var row=new DockPanel
+        {
+            Width=adaptive?double.NaN:203,MaxWidth=203,
+            HorizontalAlignment=adaptive?HorizontalAlignment.Stretch:HorizontalAlignment.Left
+        };
+        if(adaptive)slider.MinWidth=24;
         DockPanel.SetDock(suffix,Dock.Right);
         DockPanel.SetDock(input,Dock.Right);
         row.Children.Add(suffix);

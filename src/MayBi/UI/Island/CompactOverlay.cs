@@ -31,7 +31,7 @@ public sealed partial class OverlayWindow
     private readonly DispatcherTimer hoverDelay=new(){Interval=TimeSpan.FromMilliseconds(180)},leaveDelay=new(){Interval=TimeSpan.FromMilliseconds(300)},seekDelay=new(){Interval=TimeSpan.FromMilliseconds(140)};
     // Keep enough transparent host space for every contour state, including
     // pages that grow beyond the saved manual panel height.
-    private double HostHeight=>Math.Max(expandedHeight,Math.Max(PeekExpandedHeight,AssistantPeekHeight));
+    private double HostHeight=>Math.Max(expandedHeight,Math.Max(Math.Max(PeekExpandedHeight,232),AssistantPeekHeight));
     internal bool IsPeeking=>peeking;
     internal string ActivePage=>activePage;
     private static string PageFor(string widget)=>IslandPanelPresentation.PageFor(widget);
@@ -115,7 +115,7 @@ public sealed partial class OverlayWindow
         PreparePeekDeck();
         peekPanel.Visibility=Visibility.Visible;peekPanel.IsHitTestVisible=true;Motion.Fade(peekPanel,1,160);
         motion.Go(surface,IslandSurface.SurfaceWidthProperty,PeekSurfaceWidth,app.Settings.AnimationMs);
-        motion.Go(surface,IslandSurface.SurfaceHeightProperty,peekDetailed?PeekExpandedHeight:100,app.Settings.AnimationMs);motion.Go(surface,IslandSurface.GlassLiftProperty,1,app.Settings.AnimationMs);motion.OnComplete(()=>{});UpdatePeek();WakeLiveRendering();
+        motion.Go(surface,IslandSurface.SurfaceHeightProperty,PeekTargetHeight,app.Settings.AnimationMs);motion.Go(surface,IslandSurface.GlassLiftProperty,1,app.Settings.AnimationMs);motion.OnComplete(()=>{});UpdatePeek();WakeLiveRendering();
     }
     private void UpdatePeek(bool refreshAmbient=true)
     {
@@ -247,7 +247,7 @@ public sealed partial class OverlayWindow
             return WidgetOn("media")?WrapMediaLyrics(controls):controls;
         }
         if(page=="voice")return new AssistantVoiceView(app);
-        if(page=="stopwatch")return new StopwatchView(app);
+        if(page=="stopwatch")return new StopwatchView(app,expandedIsland:true);
         if(page=="focus")
         {
             var row=new Grid();
@@ -263,23 +263,37 @@ public sealed partial class OverlayWindow
         }
         if(page=="status")
         {
-            var panel=new StackPanel();foreach(var widget in PanelWidgets.Where(w=>PageFor(w.Id)=="status"))
+            var panel=new StackPanel();panel.Children.Add(IslandPages.Header(Localization.Text("Status"),Localization.Text("Device overview")));
+            foreach(var widget in PanelWidgets.Where(w=>PageFor(w.Id)=="status"))
             {
+                FrameworkElement? block=null;
                 switch(widget.Id)
                 {
-                    case "clock":date.Margin=new(0,3,0,12);panel.Children.Add(clock);panel.Children.Add(date);break;
-                    case "system":panel.Children.Add(BuildSystemMonitor());break;
-                    case "battery":batteryCard=new Border{Child=battery,Margin=new(0,10,0,0)};panel.Children.Add(batteryCard);break;
+                    case "clock":date.Margin=new(0,3,0,0);block=IslandPages.Tile(new StackPanel{Children={clock,date}});break;
+                    case "system":block=BuildSystemMonitor();break;
+                    case "battery":block=batteryCard=IslandPages.Tile(battery);break;
                 }
+                if(block!=null){if(panel.Children.Count>1)block.Margin=new(0,8,0,0);panel.Children.Add(block);}
             }
             return panel;
         }
-        var launch=new StackPanel{Margin=new(0,2,0,8)};var search=UI.CaptionButton("Search commands  ·  Ctrl+K",()=>ShowCommands());search.Background=UI.Brush("#14161A");search.BorderThickness=new(1);search.BorderBrush=UI.Brush("#30343C");search.Padding=new(12,8,12,8);search.Margin=new(0,0,0,16);search.HorizontalContentAlignment=HorizontalAlignment.Stretch;var searchRow=new DockPanel();var keys=UI.Caption("Ctrl+K",10,UI.Muted);DockPanel.SetDock(keys,Dock.Right);searchRow.Children.Add(keys);var searchIcon=Icons.Create("search",16,UI.Muted);searchIcon.Margin=new(0,0,12,0);DockPanel.SetDock(searchIcon,Dock.Left);searchRow.Children.Add(searchIcon);searchRow.Children.Add(UI.Caption("Search commands",12,UI.Muted));search.Content=searchRow;launch.Children.Add(search);
-        var shortcuts=new WrapPanel();KeyboardNavigation.SetDirectionalNavigation(shortcuts,KeyboardNavigationMode.Cycle);launch.Children.Add(shortcuts);foreach(var shortcut in app.Settings.Shortcuts)
+        var launch=new StackPanel();launch.Children.Add(IslandPages.Header(Localization.Text("Launch"),Localization.Text("Open apps, folders, and links.")));
+        var search=UI.CaptionButton("Search commands  ·  Ctrl+K",()=>ShowCommands());
+        search.SetResourceReference(Control.BackgroundProperty,"ControlFill");search.SetResourceReference(Control.BorderBrushProperty,"ControlBorder");
+        search.BorderThickness=new(1);search.Padding=new(10,6,10,6);search.Margin=new(0,0,0,8);search.HorizontalAlignment=HorizontalAlignment.Left;
+        var searchRow=new Grid();searchRow.ColumnDefinitions.Add(new(){Width=GridLength.Auto});searchRow.ColumnDefinitions.Add(new());searchRow.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        var searchIcon=Icons.Create("search",15,UI.Muted);searchIcon.Margin=new(0,0,8,0);searchRow.Children.Add(searchIcon);
+        var searchLabel=UI.Caption("Search commands",12);searchLabel.SetResourceReference(TextBlock.ForegroundProperty,"ControlText");Grid.SetColumn(searchLabel,1);searchRow.Children.Add(searchLabel);
+        var keys=UI.Caption("Ctrl+K",10,UI.Muted);keys.Margin=new(8,0,0,0);Grid.SetColumn(keys,2);searchRow.Children.Add(keys);search.Content=searchRow;launch.Children.Add(search);
+        var shortcuts=new WrapPanel();KeyboardNavigation.SetDirectionalNavigation(shortcuts,KeyboardNavigationMode.Cycle);launch.Children.Add(shortcuts);
+        foreach(var shortcut in app.Settings.Shortcuts)
         {
-            shortcuts.Children.Add(LaunchButton(shortcut));
+            var button=LaunchButton(shortcut);button.Margin=new(0,0,8,8);button.BorderThickness=new(1);
+            button.SetResourceReference(Control.BackgroundProperty,"ControlFill");button.SetResourceReference(Control.BorderBrushProperty,"ControlBorder");
+            shortcuts.Children.Add(button);
         }
-        if(app.Settings.Shortcuts.Count==0)shortcuts.Children.Add(UI.Caption("Add shortcuts in Settings.",12,UI.Muted));return launch;
+        if(app.Settings.Shortcuts.Count==0){var empty=IslandPages.Empty("nav-launch",Localization.Text("Add shortcuts in Settings."));empty.Margin=new(0);launch.Children.Add(empty);}
+        return launch;
     }
     private void UpdateTimeline()
     {

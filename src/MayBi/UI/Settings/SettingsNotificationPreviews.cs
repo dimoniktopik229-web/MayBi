@@ -60,6 +60,7 @@ public sealed partial class SettingsWindow
         "sound" or "volume" or "wav" or "soundTest" => NoticeSoundPreview(id),
         "external" or "permission" or "externalPopup" or "externalText" or "externalQuiet" or "merge" or "apps" => NoticeExternalPreview(id),
         "watch" or "folder" or "defaultFolder" => NoticeDownloadPreview(id),
+        "progressSteam" or "progressBrowser" or "progressCopy" => NoticeProgressPreview(id),
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
     };
 
@@ -442,7 +443,7 @@ public sealed partial class SettingsWindow
             "MayBi follows the Windows system folder if it moves. Selecting a folder does not move files.");
     }
 
-    private static FrameworkElement NoticeDesktop(PreviewNotice sample, bool island, bool windows, string id, bool hidden = false,
+    private FrameworkElement NoticeDesktop(PreviewNotice sample, bool island, bool windows, string id, bool hidden = false,
         Action<FrameworkElement, Action>? getDetails = null)
     {
         var desktop = new Grid();
@@ -531,7 +532,7 @@ public sealed partial class SettingsWindow
         return island;
     }
 
-    private static FrameworkElement NoticeCenter(IReadOnlyList<PreviewNoticeEntry> entries, bool filters = false,
+    private FrameworkElement NoticeCenter(IReadOnlyList<PreviewNoticeEntry> entries, bool filters = false,
         string empty = "There are no notifications in this example yet")
     {
         var pane = new StackPanel();
@@ -558,11 +559,11 @@ public sealed partial class SettingsWindow
         return new NoticeWidth(360, HorizontalAlignment.Left) { Child = center };
     }
 
-    private static FrameworkElement NoticeMessage(PreviewNotice sample, PreviewNoticeSurface surface, string? time = null, int count = 1, bool brief = false)
+    private FrameworkElement NoticeMessage(PreviewNotice sample, PreviewNoticeSurface surface, string? time = null, int count = 1, bool brief = false)
     {
         string at = time ?? Localization.Text("now");
         if (count > 1) at = $"{at} · ×{count}";
-        var avatar = new Border
+        FrameworkElement avatar = new Border
         {
             Width = 27, Height = 27, CornerRadius = new(surface == PreviewNoticeSurface.Windows ? 6 : 14),
             Background = NoticeBrush(surface == PreviewNoticeSurface.Island ? "#476750" : surface == PreviewNoticeSurface.Windows ? "#405777" : "#395E77"),
@@ -570,6 +571,11 @@ public sealed partial class SettingsWindow
                 : MayFinderAppearance.Light ? SettingsTheme.Bone : UI.Brush(surface == PreviewNoticeSurface.Island ? "#D9F4C8" : "#E4EEFB")),
             VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 8, 0)
         };
+        if (sample.Source is "MayBi" or "Timer" or "Focus" or "Downloads")
+        {
+            avatar = NoticeAvatar.CreatePet(27, Draft);
+            avatar.Margin = new(0, 0, 8, 0);
+        }
         var caption = NoticeText(sample.Source, 11, muted: true);
         var timestamp = NoticeRaw(at, 10, muted: true);
         var copy = NoticeStack(2, NoticePaired(caption, timestamp), NoticeText(sample.Title, strong: true),

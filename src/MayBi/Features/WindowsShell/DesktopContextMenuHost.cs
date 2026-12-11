@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -26,6 +27,7 @@ internal sealed class DesktopContextMenuHost : IDisposable
     private ContextMenu? menu;
     private bool probing;
     private int pointerVersion, disposed;
+    private static int previewSearchInProgress;
 
     internal DesktopContextMenuHost(App app)
     {
@@ -65,10 +67,10 @@ internal sealed class DesktopContextMenuHost : IDisposable
         if(code<0||Volatile.Read(ref disposed)!=0)return Native.CallNextHookEx(hook,code,message,data);
         int kind=message.ToInt32();
         if(kind is not (MouseMove or RightDown or RightUp))return Native.CallNextHookEx(hook,code,message,data);
-        var mouse=Marshal.PtrToStructure<MouseData>(data);
-        if((mouse.Flags&1)!=0)return Native.CallNextHookEx(hook,code,message,data);
         try
         {
+            var mouse=Marshal.PtrToStructure<MouseData>(data);
+            if((mouse.Flags&1)!=0)return Native.CallNextHookEx(hook,code,message,data);
             if(kind==MouseMove&&mouse.Point!=pointer)
             {
                 pointer=mouse.Point;
@@ -97,7 +99,7 @@ internal sealed class DesktopContextMenuHost : IDisposable
                 return new(1);
             }
         }
-        catch(Exception) { /* A failed shell query leaves the current desktop interaction with Windows. */ }
+        catch(Exception error){try{app.Store.Log(error);}catch{} /* A managed exception must never escape the hook; the event falls through to Windows. */}
         return Native.CallNextHookEx(hook,code,message,data);
     }
 
@@ -109,17 +111,7 @@ internal sealed class DesktopContextMenuHost : IDisposable
         _=Task.Run(()=>
         {
             bool blank=false;
-            try
-            {
-                var element=AutomationElement.FromPoint(new Point(point.X,point.Y));
-                if(element!=null)
-                {
-                    var current=element.Current;
-                    blank=current.NativeWindowHandle==(int)hit.Window.ToInt64() &&
-                        current.ClassName=="SysListView32" && current.ControlType==ControlType.List;
-                }
-            }
-            catch(Exception ex)when(ex is ElementNotAvailableException or InvalidOperationException or COMException){}
+            try { blank=IsBlankDesktopPoint(hit); }
             finally
             {
                 dispatcher.BeginInvoke(DispatcherPriority.Background,()=>
@@ -174,15 +166,70 @@ internal sealed class DesktopContextMenuHost : IDisposable
         return null;
     }
 
-    private void OpenWindowsMenu(DesktopHit target) => app.Dispatcher.BeginInvoke(DispatcherPriority.Background,()=>
+    internal static async Task<bool> TryPreviewWindowsMenuAsync(Point origin, Func<bool> isCurrent)
+    {
+        if (!double.IsFinite(origin.X) || !double.IsFinite(origin.Y) ||
+            Interlocked.CompareExchange(ref previewSearchInProgress, 1, 0) != 0)
+            return false;
+
+        var search = Task.Run(() =>
+        {
+            try { return FindPreviewTarget(origin); }
+            finally { Volatile.Write(ref previewSearchInProgress, 0); }
+        });
+
+        DesktopHit? hit;
+        try { hit = await search.WaitAsync(TimeSpan.FromSeconds(2)); }
+        catch (TimeoutException) { return false; }
+        return hit != null && isCurrent() && TryPostWindowsMenu(hit);
+    }
+
+    private static DesktopHit? FindPreviewTarget(Point origin)
+    {
+        var screens = System.Windows.Forms.Screen.AllScreens.OrderBy(screen =>
+            screen.Bounds.Contains((int)origin.X, (int)origin.Y) ? 0 : 1);
+        foreach (var screen in screens)
+        {
+            var area = screen.WorkingArea;
+            foreach (var (x, y) in new (double X, double Y)[]
+                     { (.92, .23), (.82, .45), (.94, .72), (.62, .65), (.48, .25), (.25, .82) })
+            {
+                var point = new ScreenPoint(area.Left + (int)(area.Width * x), area.Top + (int)(area.Height * y));
+                if (FindTarget(point) is { } hit && IsBlankDesktopPoint(hit)) return hit;
+            }
+        }
+        return null;
+    }
+
+    private static bool IsBlankDesktopPoint(DesktopHit hit)
+    {
+        if (!hit.ListView) return true;
+        try
+        {
+            if (AutomationElement.FromPoint(new Point(hit.Point.X, hit.Point.Y)) is not { } element)
+                return false;
+            var current = element.Current;
+            return current.NativeWindowHandle == hit.Window.ToInt64() &&
+                current.ClassName == "SysListView32" && current.ControlType == ControlType.List;
+        }
+        catch (Exception error) when (error is ElementNotAvailableException or InvalidOperationException or COMException)
+        {
+            return false;
+        }
+    }
+
+    private void OpenWindowsMenu(DesktopHit target) =>
+        app.Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => TryPostWindowsMenu(target)));
+
+    private static bool TryPostWindowsMenu(DesktopHit target)
     {
         // The shell interprets the original signed screen coordinates for its
         // own menu. No click, synthetic key or Explorer patch is needed.
         int x=target.Point.X,y=target.Point.Y;
-        if(FindTarget(target.Point)?.Window!=target.Window||x is <short.MinValue or >short.MaxValue||y is <short.MinValue or >short.MaxValue)return;
+        if(FindTarget(target.Point)?.Window!=target.Window||x is <short.MinValue or >short.MaxValue||y is <short.MinValue or >short.MaxValue)return false;
         int packed=unchecked((int)((uint)(ushort)x|((uint)(ushort)y<<16)));
-        PostMessage(target.Window,ContextMenuMessage,target.Window,new IntPtr(packed));
-    });
+        return PostMessage(target.Window,ContextMenuMessage,target.Window,new IntPtr(packed));
+    }
 
     private static void RefreshShellDesktop()
     {

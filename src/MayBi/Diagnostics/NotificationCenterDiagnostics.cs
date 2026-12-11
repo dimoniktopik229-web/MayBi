@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -35,6 +36,29 @@ internal static class NotificationCenterDiagnostics
         app.Notifications.Dismiss();await Task.Delay(400);
         var successor=typeof(OverlayWindow).GetField("noticeCard",BindingFlags.Instance|BindingFlags.NonPublic)?.GetValue(island) as Border;
         check("Removing the first queued notice replaces its banner with the successor and detaches the obsolete card",island.NoticeBannerOpen&&successor!=null&&!ReferenceEquals(card,successor)&&card?.Parent==null&&Diagnostics.Descendants(successor).OfType<TextBlock>().Any(t=>t.Text=="Synthetic successor"));
-        island.Collapse();app.Notifications.Clear();island.DiagnosticBanners=false;app.Notifications.ClearHistory();
+        check("External sender fallback stays an initial rather than the MayBi pet",successor!=null&&!Diagnostics.Descendants(successor).OfType<AssistantOrb>().Any()&&Diagnostics.Descendants(successor).OfType<TextBlock>().Any(t=>t.Text=="S"));
+        string originalPet=app.Settings.PetCharacter;
+        try
+        {
+            foreach(string character in PetCharacters.Ids)
+            {
+                island.Collapse();app.Notifications.Clear();app.Settings.PetCharacter=character;
+                app.Notifications.Post(fixture,new("failure","Synthetic MayBi alert","Synthetic internal banner text"),false,_=>{},DateTimeOffset.UtcNow);
+                await Task.Delay(350);
+                var petCard=typeof(OverlayWindow).GetField("noticeCard",BindingFlags.Instance|BindingFlags.NonPublic)?.GetValue(island) as Border;
+                var pet=petCard==null?null:Diagnostics.Descendants(petCard).OfType<AssistantOrb>().SingleOrDefault();
+                check($"Internal notification uses the selected {character} head",island.NoticeBannerOpen&&pet is {Presentation:PetPresentation.IslandHead,ReduceMotion:true}&&pet.Character==character);
+                if(character=="Spark"&&petCard!=null)StartVisualDiagnostics.Save(island,Path.Combine(directory,"notification-spark-banner.png"));
+            }
+            var draft=new Settings{PetCharacter="Spark"};
+            var preview=NoticeAvatar.CreatePet(27,draft) as AssistantOrb;
+            check("Notification settings pet preview uses draft preferences",preview is {Character:"Spark",Presentation:PetPresentation.IslandHead,PreviewMode:true}&&ReferenceEquals(preview.PreviewSettings,draft));
+        }
+        finally
+        {
+            app.Settings.PetCharacter=originalPet;
+            AssistantOrb.ApplyLivePetSettings(app.Settings);
+            island.Collapse();app.Notifications.Clear();island.DiagnosticBanners=false;app.Notifications.ClearHistory();
+        }
     }
 }

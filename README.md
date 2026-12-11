@@ -8,7 +8,7 @@
 - Исходный настраиваемый ИИ-помощник приложения сохранён; он независим от подписки ChatGPT.
 - Настройки и данные: `%LOCALAPPDATA%\MayBi`; ключи исходного помощника: `MayBi/Assistant/*` в хранилище учётных данных Windows.
 - Профили, автозапуск и установка NabyScape/LumaIsland не используются и не переносятся автоматически.
-- Обновления исходного приложения отключены. Новые сборки MayBi устанавливаются вручную.
+- Настройки → Обновления показывает версии и изменения из [MayBi-Releases](https://github.com/dimoniktopik229-web/MayBi-Releases/releases). Здесь можно скачать проверенный установщик и настроить автоматическую установку.
 - Сборка и проверки: `./build.ps1`. Требуется .NET SDK из `global.json`; скрипт также находит пользовательский SDK в `%USERPROFILE%\.dotnet`.
 
 Пуск MayBi — отдельная чёрная капля в углу рабочей области. Настройки → Пуск MayBi: включение, выбор угла, экрана и маленьких приколов. Наведение запускает подмигивание, нажатие раскрывает меню, Esc или нажатие снаружи сворачивает его. Внутри — приветствие по времени суток, раздел «Последнее» с недавними установками, загрузками и файлами, инструменты, поиск и компактная панель системных кнопок. Нажатие на мордочку показывает короткие реплики; при наведении капля подмигивает, моргает или наклоняется. Дополнительные реакции отключаются параметром «Маленькие приколы». Режим уменьшения движения отключает анимацию. Win открывает/закрывает MayBi, Ctrl+Win напрямую открывает системное меню Пуска через оболочку Windows. Остальные сочетания Win передаются системе. Это можно отключить в настройках Пуска. Справа доступны перелистываемые панели телефона и уведомлений с зазором 4 DIP. Карточка телефона показывается только при подтверждённом подключении; изображение устройства берётся из локальной карточки «Связи с телефоном», а состояние подключения не зависит от зеркалирования. Нажатие открывает зеркалирование; существующий сеанс активируется повторно. Панели переключаются стрелками, боковым свайпом, горизонтальным колесом или Shift+колесом. На узком экране боковая панель скрыта. Системные уведомления требуют включения источника и разрешения Windows.
@@ -21,7 +21,7 @@
 
 ---
 
-<p align="center"><a href="https://nabyscape.vercel.app/"><img src="Assets/showcase/readme-web3-cover.jpg" width="100%" alt="NabyScape: a black and chrome Naby companion, lime accents and a compact Windows dock."></a></p>
+<p align="center"><a href="https://nabyscape.vercel.app/"><img src="Assets/showcase/readme-web3-cover.jpg" width="100%" alt="NabyScape: a black and chrome May Ai companion, lime accents and a compact Windows dock."></a></p>
 
 <p align="center"><a href="https://github.com/BillyNabil/nabyscape/releases/latest"><strong>Download for Windows ↗</strong></a> &nbsp; · &nbsp; <a href="https://nabyscape.vercel.app/">Website</a> &nbsp; · &nbsp; <a href="docs/guide.md">User guide</a> &nbsp; · &nbsp; <a href="LICENSE">MIT licensed</a></p>
 
@@ -49,9 +49,9 @@ Notes, Tasks, File shelf, Clipboard, Calendar, Keep awake and Clean links have t
 
 Clock, battery and system panels are available where Windows and hardware support them. Drag the dock, type a pixel or percentage position, center it, or follow your cursor smoothly between monitors. Closed, hover and open dimensions remain independent.
 
-## Meet Naby
+## Meet May Ai
 
-Connect an API provider, a local compatible server or your own **Hermes Agent**. Naby handles chat, attachments and optional voice; Hermes manages its agent tools and permissions. API access is not bundled.
+Connect an API provider, a local compatible server or your own **Hermes Agent**. May Ai handles chat, attachments and optional voice; Hermes manages its agent tools and permissions. API access is not bundled.
 
 - **Chat:** formatted replies, image paste, image/video/PDF attachments and compatible image replies. Capabilities depend on the provider/model.
 - **Voice:** realtime providers, automatic local speech packs, external ASR/TTS services or imported model files. Hardware suggestions help choose a pack; install it explicitly, then use it.
@@ -88,7 +88,7 @@ New in 2.26.1: alerts appear on the dock as a compact banner with the sender's r
 
 The .NET runtime is bundled. Installers are unsigned and install for the current Windows user. [SHA-256 checksums](https://github.com/BillyNabil/nabyscape/releases/download/v2.26.1/SHA256SUMS) · [Dependency notices](https://github.com/BillyNabil/nabyscape/releases/download/v2.26.1/NabyScape-Notices.zip).
 
-New installs use the Daily Notch appearance. Upgrades preserve preferences and content. The recommended setup follows the selected daily preferences, including live lyrics, clipboard history, download alerts, startup and Naby. Automatic update checks are on; update downloads follow the snapshot and are off by default. Installation/restart remains explicit. Each feature has its own control. Quit from the tray to exit.
+New installs use the Daily Notch appearance. Upgrades preserve preferences and content. The recommended setup follows the selected daily preferences, including live lyrics, clipboard history, download alerts, startup and May Ai. Automatic update checks are on; update downloads follow the snapshot and are off by default. Installation/restart remains explicit. Each feature has its own control. Quit from the tray to exit.
 
 ## Your desktop, your data
 
@@ -100,7 +100,7 @@ Notes, tasks, settings and shelf references stay in your Windows profile. Turnin
 
 [Watch the 29-second app tour →](https://github.com/BillyNabil/nabyscape/releases/download/v2.10.0/NabyScape-demo.mp4) · Silent · v2.10 recording
 
-The film and Focus/Notes captures document the actual **v2.10** app. The dock-state scene is a web illustration; the Settings image is a fresh **2.26** capture. The chrome Naby is original brand artwork. [Capture provenance](docs/showcase.md) · [Current verification](docs/releases/v2.26.1-verification.md) · [Visual sources](docs/readme-web3-refresh.md).
+The film and Focus/Notes captures document the actual **v2.10** app. The dock-state scene is a web illustration; the Settings image is a fresh **2.26** capture. The chrome May Ai is original brand artwork. [Capture provenance](docs/showcase.md) · [Current verification](docs/releases/v2.26.1-verification.md) · [Visual sources](docs/readme-web3-refresh.md).
 
 Подключение телефона и его изображение читаются из локальной карточки «Связи с телефоном» для Windows Start (`LocalState/StartMenu/StartMenuCompanion.json`). Открытое окно зеркалирования для показа панели не требуется. Нажатие на изображение запускает команду экрана телефона из этой карточки; при недоступности карточки используется прежний резервный способ. Содержимое сообщений и уведомлений из карточки не импортируется.
 

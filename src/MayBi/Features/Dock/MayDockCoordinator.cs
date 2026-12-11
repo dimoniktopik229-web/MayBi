@@ -27,9 +27,8 @@ internal sealed partial class MayDockCoordinator:IDisposable
     private DockWindow[] windows=[];
     private bool disposed,reading,dirty,blocked,matching;
     private IntPtr foreground;
+    private DockWindowIdentity lastForegroundEvent;
     private string foregroundMonitor="";
-    private DockWindowIdentity beforeMouseActivation;
-    private long mouseActivationTime;
     private int windowActionSequence;
     private readonly HashSet<DockWindowIdentity> diagnosticActionWindows=[];
     internal Task<DockWindowActionResult>? DiagnosticLastWindowAction {get;private set;}
@@ -70,15 +69,31 @@ internal sealed partial class MayDockCoordinator:IDisposable
         visibility=VisibilityCoordinator.For(app);callback=OnEvent;
         debounce=new(DispatcherPriority.Background,app.Dispatcher){Interval=TimeSpan.FromMilliseconds(250)};debounce.Tick+=async(_,_)=>{debounce.Stop();await Read();};
         refresh=new(DispatcherPriority.Background,app.Dispatcher){Interval=TimeSpan.FromSeconds(8)};refresh.Tick+=(_,_)=>Request();
-        wake=new(DispatcherPriority.Background,app.Dispatcher){Interval=TimeSpan.FromMilliseconds(110)};wake.Tick+=(_,_)=>Evaluate(true);
+        wake=new(DispatcherPriority.Background,app.Dispatcher){Interval=TimeSpan.FromMilliseconds(110)};wake.Tick+=(_,_)=>WakeTick();
         app.SettingsChanged+=Configure;if(app.WindowsShell!=null)app.WindowsShell.Changed+=Configure;visibility.Changed+=OnVisibility;Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=DisplaysChanged;
         Configure();
+    }
+    private Native.Point lastWakePoint;private long lastWakeEvaluate;private bool wakePointKnown;
+    // The 110 ms pointer poll only needs a full evaluation when the cursor moved,
+    // a reveal gesture is in progress, or about once a second as a safety net.
+    private void WakeTick()
+    {
+        long now=Environment.TickCount64;
+        if(!fixture&&Native.CursorPoint(out var pt))
+        {
+            bool still=wakePointKnown&&pt.X==lastWakePoint.X&&pt.Y==lastWakePoint.Y;lastWakePoint=pt;wakePointKnown=true;
+            if(still&&now-lastWakeEvaluate<1000&&sessions.Values.All(s=>!s.DockReveal.Overridden&&s.DockReveal.Entered==0&&s.DockReveal.Leave==0&&!s.StageReveal.Overridden&&s.StageReveal.Entered==0&&s.StageReveal.Leave==0))return;
+        }
+        lastWakeEvaluate=now;Evaluate(true);
     }
     private void DisplaysChanged(object? sender,EventArgs e)=>app.Dispatcher.BeginInvoke(new Action(()=>ConfigureSurfaces(true)));
     private void Configure()=>ConfigureSurfaces(false);
     private void ConfigureSurfaces(bool force)
     {
         if(disposed)return;
+        if(force||!Settings.MayDockGenieAnimationEnabled||!Motion.Enabled)StopDockGenie();
+        if(force||!Settings.MayDockGenieAnimationEnabled||!Settings.MayDockGenieAnimateRestore||!Motion.Enabled)
+            dockGenieSnapshots.Clear();
         string key=SurfaceSettingsKey(Settings)+$"/{MayFinderAppearance.EffectiveStyle}/{Accessibility.HighContrast}/{Motion.Enabled}/{Motion.SimplifyEffects}/{app.WindowsShell?.Hidden}";
         if(!force&&key==surfaceSettingsKey){ConfigureLibrary();Evaluate();return;}
         displays=diagnosticDisplays??DockDisplaySnapshot.Read();
@@ -95,9 +110,6 @@ internal sealed partial class MayDockCoordinator:IDisposable
             if(!session.Settings.MayDockEnabled&&session.Dock!=null){session.Dock.DisposeSurface();session.Dock=null;session.DockReveal.Reset();}
             if(session.Settings.MayStageEnabled&&session.Stage==null)session.Stage=new(this,app,session.Settings);
             if(!session.Settings.MayStageEnabled&&session.Stage!=null){session.Stage.DisposeSurface();session.Stage=null;session.StageReveal.Reset();}
-            bool addon=session.Settings.MayDockEnabled&&session.Settings.MayDockRecentFilesEnabled&&session.Settings.MayDockRecentAddonEdge!="Dock";
-            if(addon&&session.RecentAddon==null)session.RecentAddon=new(this,app,session.Settings);
-            else if(!addon&&session.RecentAddon!=null){session.RecentAddon.Close();session.RecentAddon=null;}
             session.Dock?.Configure();session.Stage?.Configure();
         }
         // New profiles become part of the key only after reconciliation.
@@ -105,8 +117,15 @@ internal sealed partial class MayDockCoordinator:IDisposable
         ConfigureLibrary();if(!headless)ResolvePins();UpdateSurfaces();Evaluate();
         if(!fixture&&Surfaces.Any()&&eventHooks.Count==0)
         {
-            foreach(var range in new[]{(0x3u,0x3u),(0x8000u,0x8003u),(0x800Bu,0x800Cu),(0x8017u,0x8018u),(0x16u,0x17u)})
-            {var handle=SetWinEventHook(range.Item1,range.Item2,IntPtr.Zero,callback,0,0,2);if(handle!=IntPtr.Zero)eventHooks.Add(handle);}
+            const uint foregroundEvent=3,skipOwnProcess=2;
+            foreach(var range in new[]{(foregroundEvent,foregroundEvent),(0x8000u,0x8003u),(0x800Bu,0x800Cu),(0x8017u,0x8018u),(0x16u,0x17u)})
+            {
+                bool observesForeground=range.Item1==foregroundEvent;
+                var handle=SetWinEventHook(range.Item1,range.Item2,IntPtr.Zero,callback,0,0,observesForeground?0:skipOwnProcess);
+                if(handle==IntPtr.Zero)continue;
+                eventHooks.Add(handle);
+                if(observesForeground)lastForegroundEvent=DockWindowCatalog.Identity(Native.GetForegroundWindow());
+            }
         }
         if(!Surfaces.Any())StopEvents();else Request();
     }
@@ -122,10 +141,15 @@ internal sealed partial class MayDockCoordinator:IDisposable
     }
     internal void DiagnosticSetDisplays(params DockDisplaySnapshot[] value)
     {RequireDisplayFixture();ValidateDisplayFixture(value);diagnosticDisplays=value.ToArray();ConfigureSurfaces(true);}
-    private void StopEvents(){foreach(var hook in eventHooks)UnhookWinEvent(hook);eventHooks.Clear();debounce.Stop();refresh.Stop();wake.Stop();}
+    private void StopEvents(){foreach(var hook in eventHooks)UnhookWinEvent(hook);eventHooks.Clear();lastForegroundEvent=default;dockGenieSnapshots.Clear();debounce.Stop();refresh.Stop();wake.Stop();}
     private void OnEvent(IntPtr hook,uint type,IntPtr hwnd,int obj,int child,uint thread,uint time)
     {
-        if(disposed||blocked||obj!=0||child!=0||hwnd==IntPtr.Zero)return;
+        if(disposed||obj!=0||child!=0)return;
+        if(type is 0x17 or 0x8001) dockGenieSnapshots.Forget(hwnd); // Restored or destroyed.
+        // The click transition can momentarily report no foreground. Keep the
+        // event HWND itself, including MayBi and shell windows that replace it.
+        if(type==3)lastForegroundEvent=DockWindowCatalog.Identity(hwnd);
+        if(blocked||hwnd==IntPtr.Zero||type==3&&lastForegroundEvent.Pid==Environment.ProcessId)return;
         // Location events are very frequent (including child controls). Only
         // tracked top-level windows need a geometry refresh; an invisible
         // panel has no native thumbnail to reposition.
@@ -133,9 +157,16 @@ internal sealed partial class MayDockCoordinator:IDisposable
         if(type==3)foreach(var session in sessions.Values)session.Stage?.ObserveForeground(Native.GetForegroundWindow());
         Request();
     }
+    internal DockWindowIdentity ObservedForegroundForDockPress()
+    {
+        var observed=lastForegroundEvent;
+        return observed.Handle!=IntPtr.Zero&&DockWindowCatalog.Identity(observed.Handle)==observed&&!Native.IsIconic(observed.Handle)
+            ?observed:default;
+    }
     private void OnVisibility(VisibilitySnapshot state)
     {
         if(disposed)return;
+        if(dockGenieMonitor is {} monitor&&DockPlacement.GameBlocked(state,monitor))StopDockGenie();
         if(foregroundMonitor!=state.Monitor){foregroundMonitor=state.Monitor;Request();}
         ObserveLibraryForeground(state);
         if(foreground!=state.Foreground){foreground=state.Foreground;foreach(var session in sessions.Values){session.Stage?.ObserveForeground(foreground);session.DockReveal.Reset();session.StageReveal.Reset();}UpdateSurfaces();Request();}
@@ -149,6 +180,7 @@ internal sealed partial class MayDockCoordinator:IDisposable
     private async Task Read()
     {
         if(disposed||fixture||blocked||reading||!Surfaces.Any())return;
+        dockGenieSnapshots.Prune(Environment.TickCount64);
         reading=true;dirty=false;
         try
         {
@@ -198,7 +230,6 @@ internal sealed partial class MayDockCoordinator:IDisposable
         foreach(var session in sessions.Values)
         {
             var s=session.Settings;var dock=session.Dock;var stage=session.Stage;
-            if(session.RecentAddon!=null&&dock!=null)session.RecentAddon.Reconcile(ResolveDisplay(dock.Monitor),snapshot,Library?.IsVisible==true);
             if(dock!=null)
             {
                 bool stopped=DockPlacement.GameBlocked(snapshot,dock.Monitor);
@@ -253,12 +284,6 @@ internal sealed partial class MayDockCoordinator:IDisposable
         try{ShortcutService.Open(shortcut);RecordLibraryLaunch(shortcut);}catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Could not open item"),ex.Message);}
         RefreshAfterAction();
     }
-    internal void CaptureForegroundBeforeActivation()
-    {
-        var current=Native.GetForegroundWindow();
-        beforeMouseActivation=Native.IsExternalWindow(current)?DockWindowCatalog.Identity(current):default;
-        mouseActivationTime=Environment.TickCount64;
-    }
     // Native fixture actions are opt-in, isolated, and confined to explicitly
     // registered same-process source windows. Ordinary fixture clicks stay inert.
     internal void DiagnosticEnableWindowActions(params DockWindow[] entries)
@@ -268,18 +293,49 @@ internal sealed partial class MayDockCoordinator:IDisposable
         diagnosticActionWindows.Clear();foreach(var window in entries)diagnosticActionWindows.Add(new(window.Handle,window.Pid));
     }
     internal void SelectActiveStageWindow(DockWindow window,DockWindowPress press)=>SelectWindow(window,true,press,minimizeOnly:true);
-    internal async void SelectWindow(DockWindow window,bool minimizeIfActive=false,DockWindowPress? press=null,bool minimizeOnly=false)
+    internal async void SelectWindow(DockWindow window,bool minimizeIfActive=false,DockWindowPress? press=null,bool minimizeOnly=false,DockGenieAnchor? genie=null)
     {
         if(fixture)
         {
             DiagnosticLastWindowAction=null;
             if(!diagnosticActionWindows.Contains(new(window.Handle,window.Pid))||window.Pid!=Environment.ProcessId||!DockWindowCatalog.Valid(window))return;
         }
-        var before=press?.Foreground??(Environment.TickCount64-mouseActivationTime<=2000?beforeMouseActivation:default);beforeMouseActivation=default;
+        var before=press?.Foreground??default;
         int sequence=++windowActionSequence;
+        StopDockGenie();
         try
         {
             if(press is {} pressed)StageClickTrace.Press("select",pressed.Surface,new(window.Handle,window.Pid),DockWindowCatalog.Identity(Native.GetForegroundWindow()),pressed.Foreground);
+            bool wasMinimized=genie.HasValue&&Native.IsIconic(window.Handle);
+            DockGenieSnapshot? captured=null;
+            if(genie is {} anchor&&DockGenieAllowed(anchor)&&DockWindowCatalog.Valid(window))
+            {
+                var current=DockWindowCatalog.Identity(Native.GetForegroundWindow());
+                if(DockWindowActions.ShouldMinimize(window,minimizeIfActive,wasMinimized,current,current.Pid==Environment.ProcessId,before,press?.Surface??IntPtr.Zero))
+                {
+                    dockGenieSnapshots.Forget(window.Handle);
+                    captured=await DockGenieSnapshot.TryCaptureAsync(window,anchor);
+                    // Another app can take foreground while the capture is in flight.
+                    // Do not let a deferred minimize become a fresh activation.
+                    var after=DockWindowCatalog.Identity(Native.GetForegroundWindow());
+                    if(!DockWindowActions.ShouldMinimize(window,minimizeIfActive,Native.IsIconic(window.Handle),after,after.Pid==Environment.ProcessId,before,press?.Surface??IntPtr.Zero))return;
+                }
+                else if(wasMinimized&&!minimizeOnly&&Settings.MayDockGenieAnimateRestore)
+                {
+                    var restore=new DockGenieRestoreRequest(sequence,current,before,(uint)Environment.ProcessId);
+                    var cached=dockGenieSnapshots.Take(window,Environment.TickCount64);
+                    if(cached!=null&&restore.CanAnimate&&DockGenieSnapshot.IsCurrent(window))
+                    {
+                        // Keep the real window minimized until the nonactivating overlay
+                        // is gone. A newer click or a new foreground task wins.
+                        var overlay=ShowDockGenie(window,cached,anchor,sequence,restore);
+                        if(overlay!=null)await overlay.Finished;
+                        if(!restore.Current(windowActionSequence,DockWindowCatalog.Identity(Native.GetForegroundWindow()))||
+                            !DockGenieSnapshot.IsCurrent(window)||!Native.IsIconic(window.Handle))return;
+                    }
+                }
+            }
+            if(disposed||sequence!=windowActionSequence)return;
             var action=DockWindowCatalog.SelectAsync(window,minimizeIfActive,before,()=>!disposed&&sequence==windowActionSequence,press?.Surface??IntPtr.Zero,minimizeOnly);
             if(fixture)DiagnosticLastWindowAction=action;
             var result=await action;
@@ -298,6 +354,11 @@ internal sealed partial class MayDockCoordinator:IDisposable
                 windows=windows.Select(w=>w.Handle==window.Handle?DockWindowCatalog.RefreshState(w):w).OfType<DockWindow>().ToArray();
                 UpdateSurfaces();Evaluate();
             }
+            if(genie is {} origin&&sequence==windowActionSequence&&DockGenieAllowed(origin))
+            {
+                if(result.Status==DockWindowActionStatus.Minimized&&captured!=null)
+                    AnimateMinimizedDockWindow(window,captured,origin,sequence);
+            }
             if(!disposed&&!fixture&&!result.Succeeded&&result.Status!=DockWindowActionStatus.Superseded)
             {
                 string detail=result.Status==DockWindowActionStatus.MinimizeNotConfirmed?"Windows did not allow this window to be minimized.":result.Status==DockWindowActionStatus.Unavailable?"This window is no longer available.":result.Status==DockWindowActionStatus.RestoreNotConfirmed?"Windows did not restore this window. It may be busy or restricted by Windows.":"Windows did not allow this window to become active.";
@@ -308,8 +369,32 @@ internal sealed partial class MayDockCoordinator:IDisposable
         catch(Exception ex){if(!disposed&&!fixture){app.Store.Log(ex);app.Notify(Localization.Text("Could not activate window"),window.Title);}}
         finally{if(!disposed)RefreshAfterAction();}
     }
-    internal void Minimize(DockWindow window){windowActionSequence++;beforeMouseActivation=default;if(!fixture)DockWindowCatalog.Minimize(window);RefreshAfterAction();}
-    internal void CloseWindow(DockWindow window){windowActionSequence++;beforeMouseActivation=default;if(!fixture)DockWindowCatalog.Close(window);RefreshAfterAction();}
+    internal void Minimize(DockWindow window,DockGenieAnchor? genie=null)
+    {
+        int sequence=++windowActionSequence;StopDockGenie();
+        if(!fixture)
+        {
+            if(genie is {} anchor&&DockGenieAllowed(anchor)){MinimizeWithDockGenie(window,anchor,sequence);return;}
+            DockWindowCatalog.Minimize(window);
+        }
+        RefreshAfterAction();
+    }
+    internal void CloseWindow(DockWindow window){windowActionSequence++;StopDockGenie();dockGenieSnapshots.Forget(window.Handle);if(!fixture)DockWindowCatalog.Close(window);RefreshAfterAction();}
+    internal void EndApplication(DockWindow window)
+    {
+        windowActionSequence++;StopDockGenie();
+        if(!fixture)
+        {
+            try{DockProcessTermination.End(window);}
+            catch(Exception ex)
+            {
+                app.Store.Log(ex);
+                string detail=ex is InvalidOperationException?ex.Message:"Windows denied the request or the application is no longer available.";
+                app.Notify(Localization.Text("Could not end application"),window.Title+"\n"+Localization.Text(detail));
+            }
+        }
+        RefreshAfterAction();
+    }
     internal void AddPin(Shortcut pin,int index=-1,DockSurface? source=null)
     {
         var s=SurfacePreferences(source);
@@ -361,7 +446,7 @@ internal sealed partial class MayDockCoordinator:IDisposable
     public void Dispose()
     {
         if(disposed)return;disposed=true;StopEvents();app.SettingsChanged-=Configure;if(app.WindowsShell!=null)app.WindowsShell.Changed-=Configure;visibility.Changed-=OnVisibility;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=DisplaysChanged;
-        DisposeLibrary();foreach(var session in sessions.Values)session.Dispose();sessions.Clear();windows=[];
+        StopDockGenie();DisposeLibrary();foreach(var session in sessions.Values)session.Dispose();sessions.Clear();windows=[];
     }
     private delegate void DesktopEvent(IntPtr hook,uint type,IntPtr hwnd,int objectId,int childId,uint thread,uint time);
     [DllImport("user32.dll")]private static extern IntPtr SetWinEventHook(uint min,uint max,IntPtr module,DesktopEvent callback,uint process,uint thread,uint flags);
@@ -418,7 +503,10 @@ internal abstract class DockSurface:StableWindow
             {
                 stage.CaptureMouseActivation(lparam);handled=true;return new(3); // MA_NOACTIVATE: previews keep the actual app foreground.
             }
-            coordinator.CaptureForegroundBeforeActivation();
+            if(this is MayDockWindow dock&&dock.CaptureMouseActivation(window,lparam))
+            {
+                handled=true;return new(3); // MA_NOACTIVATE: keep the task foreground through the toggle click.
+            }
         }
         else if(this is MayStageWindow stage)
         {

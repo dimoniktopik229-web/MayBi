@@ -11,14 +11,14 @@ internal static class UpdateSignature
     [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] private struct FileInfo {internal uint Size;internal string Path;internal IntPtr File,Subject;}
     [StructLayout(LayoutKind.Sequential)] private struct TrustData {internal uint Size;internal IntPtr Policy,Sip;internal uint Ui,Revocation,Choice;internal IntPtr File;internal uint State;internal IntPtr StateData,Url;internal uint Flags,Context;}
     [DllImport("wintrust.dll",ExactSpelling=true)] private static extern int WinVerifyTrust(IntPtr window,ref Guid action,ref TrustData data);
-    internal static void VerifyIfPresent(string path)
+    internal static void VerifyIfPresent(string path,bool required=false)
     {
         var file=new FileInfo{Size=(uint)Marshal.SizeOf<FileInfo>(),Path=path};IntPtr pointer=Marshal.AllocHGlobal(Marshal.SizeOf<FileInfo>());
         try
         {
             Marshal.StructureToPtr(file,pointer,false);var data=new TrustData{Size=(uint)Marshal.SizeOf<TrustData>(),Ui=2,Revocation=1,Choice=1,File=pointer};var action=new Guid("00AAC56B-CD44-11D0-8CC2-00C04FC295EE");int result=WinVerifyTrust(new IntPtr(-1),ref action,ref data);
             // Existing official releases are unsigned. Once present, Authenticode must pass Windows trust/revocation policy.
-            if(result!=0 && result!=unchecked((int)0x800B0100))throw new IOException("Windows could not validate the setup signature (0x"+result.ToString("X8")+").");
+            if(result!=0 && (required || result!=unchecked((int)0x800B0100)))throw new IOException("Windows could not validate the setup signature (0x"+result.ToString("X8")+").");
         }
         finally{Marshal.DestroyStructure<FileInfo>(pointer);Marshal.FreeHGlobal(pointer);}
     }
@@ -37,12 +37,14 @@ internal static class UpdateHandoff
 {
     internal sealed class RecoveryBlockedException(string message):IOException(message);
     private static int preparing;
+    internal static bool Enabled=>true;
+    internal sealed record StagedSetup(string Path,string Hash,Version Version);
     internal static bool TryBegin()=>System.Threading.Interlocked.CompareExchange(ref preparing,1,0)==0;
     internal static void End()=>System.Threading.Interlocked.Exchange(ref preparing,0);
     internal static string Folder=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MayBi-Updates");
-    internal static async System.Threading.Tasks.Task Prepare(App app,bool restore=false)
+    internal static async System.Threading.Tasks.Task Prepare(App app,bool restore=false,StagedSetup? staged=null)
     {
-        if(!OfficialUpdates.Enabled)throw new IOException(OfficialUpdates.DisabledMessage);
+        if(!Enabled)throw new IOException(OfficialUpdates.DisabledMessage);
         if(!TryBegin())return;
         try
         {
@@ -57,17 +59,23 @@ internal static class UpdateHandoff
             }
             else
             {
-                if(app.Updates.Busy || app.Updates.VerifiedSetup==null || app.Updates.VerifiedHash==null)throw new IOException("Download and verify an update first.");
+                if(staged==null)throw new IOException("Download and verify an update first.");
                 string setup=Path.Combine(Folder,"MayBi-Setup.exe");
-                if(!string.Equals(setup,app.Updates.VerifiedSetup,StringComparison.OrdinalIgnoreCase))throw new IOException("Invalid update staging location.");
-                await System.Threading.Tasks.Task.Run(()=>{OfficialUpdates.VerifyFile(setup,app.Updates.VerifiedHash);OfficialUpdates.InspectSetup(setup,app.Updates.Available!.Version);});
+                await System.Threading.Tasks.Task.Run(()=>
+                {
+                    Directory.CreateDirectory(Folder);
+                    if(!string.Equals(Path.GetFullPath(staged.Path),setup,StringComparison.OrdinalIgnoreCase))File.Copy(staged.Path,setup,true);
+                    OfficialUpdates.VerifyFile(setup,staged.Hash);
+                    OfficialUpdates.InspectSetup(setup,staged.Version);
+                });
             }
             Flush(()=>app.FlushPreferenceEditors(),()=>app.Store.Save("preference-backup",app.Settings),()=>app.Store.Save("settings",app.Settings),()=>app.Store.Save("session",app.Session));
             Directory.CreateDirectory(Folder);
             using var process=Process.GetCurrentProcess();
-            var data=new UpdateHandoffData{ProcessId=process.Id,StartedUtcTicks=process.StartTime.ToUniversalTime().Ticks,InstalledPath=installed,ProfileDirectory=profile,RestoreId=restoreId??"",Hash=restore?"":app.Updates.VerifiedHash!,Version=restore?"":app.Updates.Available!.Version.ToString()};
+            var data=new UpdateHandoffData{ProcessId=process.Id,StartedUtcTicks=process.StartTime.ToUniversalTime().Ticks,InstalledPath=installed,ProfileDirectory=profile,RestoreId=restoreId??"",Hash=restore?"":staged!.Hash,Version=restore?"":staged!.Version.ToString(3)};
             File.WriteAllText(Path.Combine(Folder,"handoff.json"),JsonSerializer.Serialize(data));
-            string helper=Path.Combine(Folder,"MayBi-UpdateHelper.exe");File.Copy(installed,helper,true);
+            string helper=Path.Combine(Folder,"MayBi-UpdateHelper.exe");
+            await System.Threading.Tasks.Task.Run(()=>File.Copy(installed,helper,true));
             using var ready=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.ManualReset,"Local\\MayBi.UpdateReady."+process.Id);
             _=Process.Start(new ProcessStartInfo(helper){UseShellExecute=false,CreateNoWindow=true,ArgumentList={"--update-handoff"}})??throw new IOException("Could not start updater helper.");
             if(!await System.Threading.Tasks.Task.Run(()=>ready.WaitOne(15000)))throw new IOException("Updater did not confirm process identity. Your app remains open.");
@@ -90,8 +98,10 @@ internal static class UpdateHandoff
     }
     internal static void RunInstaller(string path,bool recovery=false)
     {
-        if(!OfficialUpdates.Enabled)throw new IOException(OfficialUpdates.DisabledMessage);
+        if(!Enabled)throw new IOException(OfficialUpdates.DisabledMessage);
         var start=new ProcessStartInfo(path){UseShellExecute=false,CreateNoWindow=true};
+        // Program Files is not writable without administrator approval; Windows shows one UAC prompt for the update.
+        if(InstallPaths.NeedsElevation(Installer.InstallDirectory)){start.UseShellExecute=true;start.Verb="runas";start.CreateNoWindow=false;}
         if(recovery)start.ArgumentList.Add("--install");
         start.ArgumentList.Add("--silent");
         start.ArgumentList.Add("--install-dir");start.ArgumentList.Add(Installer.InstallDirectory);
@@ -144,7 +154,7 @@ internal static class UpdateHandoff
     }
     internal static int Run()
     {
-        if(!OfficialUpdates.Enabled)return 1;
+        if(!Enabled)return 1;
         string? snapshot=null;bool installationStarted=false;UpdateHandoffData? data=null;
         try
         {

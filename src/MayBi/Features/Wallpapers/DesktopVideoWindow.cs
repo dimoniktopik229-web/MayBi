@@ -28,6 +28,7 @@ internal sealed class DesktopVideoWindow:IVideoWallpaper
     internal bool LayeredChildRenderer=>renderer!=null&&Native.GetParent(renderer.Handle)==handle&&(Native.GetWindowLongPtr(handle,-20).ToInt64()&0x80000)!=0;
     internal static bool IsHandleAlive(long value)=>Native.IsWindow(new IntPtr(value));
     public bool Alive=>!disposed&&Native.IsWindow(handle)&&Native.IsWindow(parent)&&renderer!=null&&Native.IsWindow(renderer.Handle);
+    public bool IsOpened=>opened;
     public ImageSource? SharedImage=>disposed?null:sharedImage;
     public WallpaperVideoSnapshot Snapshot
     {
@@ -75,6 +76,10 @@ internal sealed class DesktopVideoWindow:IVideoWallpaper
     {
         presenter.Stretch=placement switch{"Fit"=>Stretch.Uniform,"Stretch"=>Stretch.Fill,"Center"=>Stretch.None,_=>Stretch.UniformToFill};
         media.Volume=Math.Clamp(volume,0,1);media.IsMuted=volume<=0;
+    }
+    public void ConfigureAppearance(double brightness,double blur,double speed=1)
+    {
+        if(disposed)return;WallpaperAppearance.Configure(presenter,brightness,blur);media.SpeedRatio=WallpaperRenderOptions.Speed(speed);
     }
     public void SetPaused(bool value)
     {

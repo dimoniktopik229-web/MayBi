@@ -122,6 +122,8 @@ internal sealed partial class AssistantTransport
         }
         return false;
     }
+    /// <summary>True when a remote image address shares scheme, host and port with the provider base URL (the only case that may be fetched without a click).</summary>
+    internal static bool SameOrigin(string source,string origin)=>Uri.TryCreate(source,UriKind.Absolute,out var uri) && Uri.TryCreate(origin,UriKind.Absolute,out var allowed) && allowed.Scheme==uri.Scheme && string.Equals(allowed.Host,uri.Host,StringComparison.OrdinalIgnoreCase) && allowed.Port==uri.Port;
     internal static Uri MediaUri(string source,string origin)
     {
         if(source.Length>8192 || !Uri.TryCreate(source,UriKind.Absolute,out var uri) || uri.UserInfo.Length>0 || uri.Fragment.Length>0)throw new InvalidOperationException("Invalid image address.");

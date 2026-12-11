@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Net.NetworkInformation;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,7 +15,11 @@ public sealed partial class App
     private RecoveryChange pendingRecovery;
     private bool recoverySubscribed,recoveryQueued,recoveryDisposed,recoveryRefreshing,recoveryRefreshAgain;
     private CancellationTokenSource? recoveryLifetime;
+    private WallpaperLockFrameRecovery? lockScreenFrame;
+    private bool lockFrameRestorePending,lockFrameMigrationAttempted;
+    internal WallpaperLockFrameRecovery LockScreenFrame => lockScreenFrame ??= new(Store.DirectoryPath);
     internal string RecoveryStatus {get;private set;}="Ready";
+    internal bool WindowsSessionLocked => timerLockedSince.HasValue;
 
     private void InitializeRuntimeRecovery()
     {
@@ -25,6 +30,7 @@ public sealed partial class App
         NetworkChange.NetworkAvailabilityChanged+=RuntimeNetworkChanged;
         Audio.EndpointsChanged+=RuntimeAudioChanged;
         PrivateDiagnostics.SetServiceState(DiagnosticService.Recovery,DiagnosticServiceState.Ready);
+        _ = RestoreLockScreenFrameAsync();
     }
     private void RuntimePowerChanged(object sender,PowerModeChangedEventArgs e)
     {if(e.Mode==PowerModes.Suspend)QueueRecovery(RecoveryChange.Suspend);else if(e.Mode==PowerModes.Resume)QueueRecovery(RecoveryChange.Resume);}
@@ -89,6 +95,7 @@ public sealed partial class App
             {
                 if(change.HasFlag(RecoveryChange.Resume))
                 {
+                    _ = RestoreLockScreenFrameAsync();
                     RecoverRuntimeStep(CheckCountdowns);RecoverRuntimeStep(Audio.Read);
                     RecoverRuntimeStep(()=>
                     {
@@ -103,6 +110,49 @@ public sealed partial class App
             }
         }
         catch(Exception){PrivateDiagnostics.Record(DiagnosticStage.Recovery,DiagnosticCode.UnknownFailure);PrivateDiagnostics.SetServiceState(DiagnosticService.Recovery,DiagnosticServiceState.Degraded);RecoveryStatus="Some devices are unavailable. Check Windows settings, then explicitly retry.";}
+    }
+    private async Task RestoreLockScreenFrameAsync()
+    {
+        if (diagnosticMode || lockFrameRestorePending || !Settings.WallpaperRestoreLockScreenFrame || recoveryLifetime == null) return;
+        lockFrameRestorePending=true;
+        var token=recoveryLifetime.Token;
+        try
+        {
+            // Let Windows finish loading the user's personalization after login or wake.
+            await Task.Delay(TimeSpan.FromSeconds(3),token);
+            if (!quitting && !WindowsSessionLocked && Settings.WallpaperRestoreLockScreenFrame)
+            {
+                if(LockScreenFrame.HasSelection)await LockScreenFrame.RestoreAsync(token);
+                else if(!lockFrameMigrationAttempted)
+                {
+                    lockFrameMigrationAttempted=true;
+                    await InitializeSavedLockProfileAsync(token);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException or TimeoutException or System.Runtime.InteropServices.COMException)
+        { Store.Log(error); }
+        finally { lockFrameRestorePending=false; }
+    }
+    private async Task InitializeSavedLockProfileAsync(CancellationToken token)
+    {
+        // Older releases appended the last Windows selection after setting it.
+        // Reuse its saved controls exactly once when there is no frame cache.
+        if(Wallpapers is not {} controller||Settings.WallpaperLockProfiles.LastOrDefault() is not {} profile)return;
+        var item=Settings.WallpaperLibrary.FirstOrDefault(entry=>entry.Id==profile.EntryId);
+        if(WallpaperLockScreen.Source(item) is not {} source)return;
+        var monitor=controller.Monitors().FirstOrDefault(item=>item.Primary)??controller.Monitors().FirstOrDefault();
+        int width=monitor?.Bounds.Width??1920,height=monitor?.Bounds.Height??1080;
+        string executable=source.Kind==WallpaperLockScreenSourceKind.SceneFrame?controller.ResolveSceneHost():"";
+        string assets=source.Kind==WallpaperLockScreenSourceKind.SceneFrame?controller.ResolveSceneAssets():"";
+        byte[] png=await WallpaperLockScreen.PrepareAsync(source,profile.FramePosition/100,token,
+            executable,assets,profile.Properties,width,height);
+        var appearance=new LockScreenAppearance(profile.Placement,profile.Brightness,profile.Blur);
+        png=await WallpaperLockScreen.ComposeAsync(png,appearance,width,height,token);
+        if(!quitting&&!WindowsSessionLocked&&Settings.WallpaperRestoreLockScreenFrame&&
+            ReferenceEquals(profile,Settings.WallpaperLockProfiles.LastOrDefault()))
+            await LockScreenFrame.InitializeSelectionAsync(png,token);
     }
     private void RecoverRuntimeStep(Action recover)
     {

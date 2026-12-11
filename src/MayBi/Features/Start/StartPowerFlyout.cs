@@ -13,7 +13,8 @@ internal static class StartPowerFlyoutContour
     {
         double radius=Math.Min(22,Math.Min(box.Width,box.Height)/2);
         double half=Math.Min(18,Math.Max(0,(box.Width-2*radius)/2));
-        double center=Math.Clamp(anchor.X,box.Left+radius+half,box.Right-radius-half);
+        // Not Math.Clamp: in a narrow box both limits are the same point and rounding can put them in the wrong order.
+        double center=Math.Min(Math.Max(anchor.X,box.Left+radius+half),box.Right-radius-half);
         bool tail=half>0&&(above?anchor.Y>box.Bottom:anchor.Y<box.Top);
         double left=center-half,right=center+half,k=radius*.5522847498;
         var contour=new StreamGeometry();using(var c=contour.Open())

@@ -125,7 +125,7 @@ internal static class NewToolsDiagnostics
         var menu=new CornerStartWindow(app,true);menu.SetRecentFixture([new("Synthetic recent document","C:/synthetic/recent.txt","Downloaded",DateTime.Today)]);
         try
         {
-            menu.Show();foreach(string at in CornerStartLayout.Corners){app.Settings.StartMenuCorner=at;menu.ApplySettings();menu.Open(false);await Task.Delay(60);menu.UpdateLayout();check("Approved Start tool entries are visible: "+style+"/"+at,new[]{"Workspaces","MayBi tools"}.All(key=>Diagnostics.Descendants(menu).OfType<TextBlock>().Any(text=>text.IsVisible&&text.Text==Localization.Text(key))));StartVisualDiagnostics.Save(menu,Path.Combine(directory,style.ToLowerInvariant()+"-start-"+at+".png"));menu.Collapse();}
+            menu.Show();foreach(string at in CornerStartLayout.Corners){app.Settings.StartMenuCorner=at;menu.ApplySettings();menu.Open(false);await Task.Delay(60);menu.UpdateLayout();Diagnostics.Descendants(menu).OfType<Button>().Last(button=>UI.Identity(button)==Localization.Text("All")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));menu.UpdateLayout();await Task.Delay(40);check("Approved Start tool entries are visible: "+style+"/"+at,new[]{"Workspaces","MayBi tools"}.All(key=>Diagnostics.Descendants(menu).OfType<TextBlock>().Any(text=>text.IsVisible&&text.Text==Localization.Text(key))));StartVisualDiagnostics.Save(menu,Path.Combine(directory,style.ToLowerInvariant()+"-start-"+at+".png"));menu.Collapse();}
         }
         finally{menu.DisposeMenu();app.Settings.StartMenuCorner=corner;app.Settings.StartMenuEnabled=enabled;}
     }

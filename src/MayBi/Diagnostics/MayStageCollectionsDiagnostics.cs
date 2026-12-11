@@ -34,6 +34,19 @@ internal static class MayStageCollectionsDiagnostics
             entries.Add(Entry(Create("Synthetic information","#655176"),@"C:\Fixture\Browser.exe","Browser"));
             manager.SetFixture(entries.ToArray());await Task.Delay(180);var stage=manager.Stage!;
             check("Stage collection fixture renders three actual synthetic DWM sources",stage.NativeThumbnailCount==3&&stage.VisibleCardCount==3);
+            string previousMonitor=s.MayStageMonitor;
+            try
+            {
+                s.MayStageMonitor=screen.DeviceName;
+                var differentlyCasedMonitor=screen.DeviceName.ToLowerInvariant();
+                if(differentlyCasedMonitor==screen.DeviceName) differentlyCasedMonitor=screen.DeviceName.ToUpperInvariant();
+                stage.SetWindows(entries.Select(entry=>entry with{Monitor=differentlyCasedMonitor}).ToArray(),IntPtr.Zero);
+                check("Stage matches the selected physical monitor independently of display ID case",stage.WindowCount==3);
+            }
+            finally
+            {
+                s.MayStageMonitor=previousMonitor;stage.SetWindows(entries.ToArray(),IntPtr.Zero);
+            }
             await MayStageMenuDiagnostics.Run(app,manager,stage,entries.ToArray(),check);
             MayStagePolicy.SetPrivate(s,entries[0],true);stage.Configure();await Task.Delay(100);
             check("Private app releases every DWM relationship for its windows",stage.NativeThumbnailCount==1&&stage.DiagnosticPrivatePreview(entries[0].Handle)&&stage.DiagnosticPrivatePreview(entries[1].Handle));

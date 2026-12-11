@@ -9,6 +9,12 @@ internal static class SettingsUxTests
     internal static void Run(Action<string,Action> test)
     {
         void Assert(bool value){if(!value)throw new Exception("Settings UX invariant failed");}
+        test("Every setting row icon is its own valid glyph",()=>
+        {
+            var paths=SettingsRowIcons.All;
+            Assert(paths.Count>=150 && paths.Values.Distinct(StringComparer.Ordinal).Count()==paths.Count);
+            foreach(var path in paths.Values)Assert(!Geometry.Parse(path).Bounds.IsEmpty);
+        });
         test("Settings save feedback names changed preferences without exposing personal content",()=>
         {
             var settings=new Settings();var before=System.Text.Json.JsonSerializer.SerializeToElement(settings);
@@ -60,7 +66,7 @@ internal static class SettingsUxTests
             Assert(SettingsBackdrop.Resolve("Simulated glass",ready,Apply).Actual=="Simulated glass" && calls==0);
             Assert(SettingsBackdrop.Requested(new Settings())=="Solid" && SettingsBackdrop.Requested(new Settings{GlassStyle=false})=="Solid");
             Assert(SettingsBackdrop.Resolve("unknown",ready,Apply).Actual=="Solid" && calls==0);
-            Assert(CustomizationProfile.CustomizationKeys.Contains("SettingsMaterial") && PreferenceReset.Categories["Appearance"].Contains("SettingsMaterial"));
+            Assert(CustomizationProfile.CustomizationKeys.Contains("SettingsMaterial") && PreferenceReset.Categories["SettingsWindowAppearance"].Contains("SettingsMaterial"));
         });
         test("Settings material persists independently and old layouts preserve the selection",()=>
         {

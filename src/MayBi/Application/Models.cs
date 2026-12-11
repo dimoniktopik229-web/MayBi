@@ -39,6 +39,8 @@ public sealed partial class Settings
     public double Height { get; set; } = 32;
     public double Radius { get; set; } = 16;
     public bool CompactLayout { get; set; } = true;
+    // Independent of Clock/Battery widgets and their closed/hover presentations.
+    public bool StatusTabEnabled { get; set; } = true;
     public bool HoverPeek { get; set; } = true;
     public bool DropReveal { get; set; } = true;
     public bool DetachablePreviews { get; set; } = true;
@@ -109,6 +111,8 @@ public sealed partial class Settings
     public string CategoryStyle { get; set; }="Dots";
     // Separate key preserves migration of the removed legacy category preference.
     public string PanelNavigationStyle { get; set; }="Dots";
+    // One-time switch of saved profiles to page icons with the island redesign.
+    public bool NavigationIconsOffered { get; set; }
     public string LaunchStyle { get; set; }="IconsLabels";
     public bool BoldMediaTitle { get; set; }=true;
     public bool BoldHeadings { get; set; }=true;
@@ -120,6 +124,7 @@ public sealed partial class Settings
     public List<string> RecentColors { get; set; }=new();
     public bool AutoCheckUpdates { get; set; }
     public bool AutoStart { get; set; }
+    public string StartupMode { get; set; } = "StartupFolder";
     public int FocusMinutes { get; set; } = 25;
     public int BreakMinutes { get; set; } = 5;
     public List<WidgetSetting> Widgets { get; set; } = Defaults();
@@ -130,17 +135,23 @@ public sealed partial class Settings
     };
     public static readonly Dictionary<string,string> Names = new()
     {
-        ["voice"]="Naby voice", ["media"]="Media", ["volume"]="Volume", ["timer"]="Timer", ["stopwatch"]="Stopwatch", ["focus"]="Focus mode",
+        ["voice"]="May Ai voice", ["media"]="Media", ["volume"]="Volume", ["timer"]="Timer", ["stopwatch"]="Stopwatch", ["focus"]="Focus mode",
         ["clock"]="Clock & date", ["system"]="System monitor", ["battery"]="Battery", ["shortcuts"]="Shortcuts",["tools"]="Everyday tools",
         ["files"]="File shelf",["notes"]="Notes",["tasks"]="Tasks",["clips"]="Clipboard",["calendar"]="Calendar",["awake"]="Keep awake",["links"]="Clean links",["power"]="Power plan",["weather"]="Weather",["quick-access"]="Quick access"
     };
     public static List<WidgetSetting> Defaults() => Names.Keys.Where(id=>id!="tools").Select(id => new WidgetSetting { Id=id,Enabled=id is not ("stopwatch" or "voice" or "power") }).ToList();
     public void Normalize()
     {
+        HomePinnedSettings=HomePinRegistry.Normalize(HomePinnedSettings);
+        NormalizePresetSchedule();
+        NormalizeLocalMedia();
+        NormalizeNativeRunDialog();
+        NormalizeSteamExplorerSettings();
+        StartupMode=StartupTransition.Normalize(StartupMode);
         // Imported preferences cannot enable the upstream updater in this fork.
         AutoCheckUpdates=false;AutoDownloadUpdates=false;
         if(MayFinderStyle is not ("Glass" or "Dark" or "Light" or "System"))MayFinderStyle="Glass";
-        NormalizeActivityTools();NormalizeDesktopTools();NormalizePetCharacter();CaptureRecordingFps=CaptureRecordingFps==60?60:30;CaptureRecordingCountdown=CaptureRecordingCountdown==0?0:3;CaptureRecordingFolder??="";CaptureOcrLanguage=string.IsNullOrWhiteSpace(CaptureOcrLanguage)?"auto":CaptureOcrLanguage;NormalizeLanguageAccessibility();NormalizeStartMenu();NormalizeMonitoringPerformance();NormalizeMonitoringPlacement();NormalizeWallpapers();PetReactionChance=Math.Clamp(PetReactionChance,0,100);PetReactionCooldownSeconds=Math.Clamp(PetReactionCooldownSeconds,10,600);if(PowerTimerAppearance is not ("Auto" or "Liquid" or "Spring" or "Quiet"))PowerTimerAppearance="Auto";
+        NormalizeActivityTools();NormalizeDesktopTools();NormalizePetCharacter();CaptureRecordingFps=CaptureRecordingFps==60?60:30;CaptureRecordingCountdown=CaptureRecordingCountdown==0?0:3;CaptureRecordingFolder??="";CaptureOcrLanguage=string.IsNullOrWhiteSpace(CaptureOcrLanguage)?"auto":CaptureOcrLanguage;NormalizeLanguageAccessibility();NormalizeStartMenu();NormalizeMonitoringPerformance();NormalizeGameBoost();NormalizeMonitoringPlacement();NormalizeWallpapers();NormalizeWallpaperRotation();NormalizeDesktopEffects();NormalizeCursors();PetReactionChance=Math.Clamp(PetReactionChance,0,100);PetReactionCooldownSeconds=Math.Clamp(PetReactionCooldownSeconds,10,600);if(PowerTimerAppearance is not ("Auto" or "Liquid" or "Spring" or "Quiet"))PowerTimerAppearance="Auto";
         if(Array.IndexOf(SettingsBackdrop.Choices,SettingsMaterial)<0)SettingsMaterial="";
         if(NotificationDelivery is not ("Notch" or "Windows" or "Both" or "Off"))NotificationDelivery="Notch";
         ExternalNotificationMuted=(ExternalNotificationMuted??new()).Where(n=>!string.IsNullOrWhiteSpace(n)).Select(n=>n.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Take(100).ToList();
@@ -175,6 +186,7 @@ public sealed partial class Settings
         if(Preset!="Mac" && Preset!="iPhone") Preset="iPhone";
         if(!ValidColor(Background)) Background="#000000";
         if(!ValidColor(Accent)) Accent="#FFFFFF";
+        SurfaceAccents=ThemePalette.NormalizeOverrides(SurfaceAccents);
         if(!ValidColor(ControlFill))ControlFill="#16171B";
         if(!ValidColor(ControlBorder))ControlBorder="#303238";
         if(!ValidColor(SelectionFill))SelectionFill="#34373E";
@@ -190,7 +202,7 @@ public sealed partial class Settings
         // must not remove an independently enabled hover page.
         foreach(var tool in Tools)tool.Enabled|=Widgets.Any(w=>w.Id==tool.Id && w.Enabled);
         ClipboardTemporaryMinutes=ProductivityService.TemporaryMinutes(ClipboardTemporaryMinutes);
-        NormalizeQuickAccess();NormalizeMediaUx();NormalizePremium();NormalizeFlexible();NormalizeModeFeatures();NormalizeCaptureExpansion();NormalizeOrganizationFeatures();NormalizeCustomWidgets();NormalizeMayDock();NormalizeDockCategories();NormalizeWindowsShell();AppearancePackPolicy.Normalize(this);
+        NormalizeQuickAccess();NormalizeMediaUx();NormalizePremium();NormalizeFlexible();NormalizeModeFeatures();NormalizeCaptureExpansion();NormalizeOrganizationFeatures();NormalizeCustomWidgets();NormalizeMayDock();NormalizeDockGenie();NormalizeDockCategories();NormalizeWindowsShell();AppearancePackPolicy.Normalize(this);
         Shortcuts=(Shortcuts ?? new()).Where(s=>s!=null && !string.IsNullOrWhiteSpace(s.Name) && !string.IsNullOrWhiteSpace(s.Target)).Take(40).ToList();
         Monitor ??= "";
         if(DisplayMode is not ("Primary" or "Selected" or "Follow"))DisplayMode=Monitor.Length>0?"Selected":"Primary";
@@ -239,6 +251,9 @@ public sealed partial class Store
         // Never migrate another application's data into MayBi automatically.
         DirectoryPath=Path.GetFullPath(path??Path.Combine(root,"MayBi"));
         Directory.CreateDirectory(DirectoryPath);
+        // A data folder that is a junction is used by its real path: creating a new file through
+        // the link can fail with "already exists" on some setups, which stops MayBi at startup.
+        DirectoryPath=new DirectoryInfo(DirectoryPath).ResolveLinkTarget(true)?.FullName??DirectoryPath;
     }
     // Explicit migration entry for isolated roots; Store(path) only opens that path.
     internal static Store Migrate(string legacyRoot,string newRoot)
@@ -251,10 +266,22 @@ public sealed partial class Store
         =>LoadDocument<T>(name);
     public void Save<T>(string name,T value)
         =>SaveDocument(name,value);
+    private static readonly object logGate=new();
     public void Log(Exception ex)
     {
         PrivateDiagnostics.Record(DiagnosticStage.Application,PrivateDiagnostics.Classify(ex));
         // This existing local log can contain private details. It is NEVER part of a diagnostics report.
-        try { File.AppendAllText(Path.Combine(DirectoryPath,"errors.log"),DateTimeOffset.Now+" "+ex+Environment.NewLine); } catch { }
+        try
+        {
+            lock(logGate)
+            {
+                string path=Path.Combine(DirectoryPath,"errors.log");
+                // Keep the log bounded: one previous generation, about 1 MB each.
+                var info=new FileInfo(path);
+                if(info.Exists && info.Length>1_000_000)File.Move(path,Path.Combine(DirectoryPath,"errors.old.log"),true);
+                File.AppendAllText(path,DateTimeOffset.Now+" "+ex+Environment.NewLine);
+            }
+        }
+        catch { }
     }
 }

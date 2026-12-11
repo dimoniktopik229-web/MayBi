@@ -15,7 +15,7 @@ public sealed partial class OverlayWindow
     private bool? idleLayoutState;
     private bool ClosedVoiceActivity=>app.Assistant.VoiceConnected || app.Assistant.Busy || app.Assistant.Desktop.Sharing;
     private bool IdleContent=>!FeedbackVisible && app.Notifications.Current==null && !ClosedVoiceActivity &&
-        !(ClosedMediaActive) &&
+        !(ClosedMediaActive) && !ClosedProgressActive &&
         !(WidgetOn("focus") && app.Session.Focus.Remaining(DateTimeOffset.UtcNow)>0) &&
         !(WidgetOn("timer") && app.Session.Timer.Remaining(DateTimeOffset.UtcNow)>0);
     private double ClosedSurfaceWidth=>ClosedLyricsWidth;
@@ -34,7 +34,7 @@ public sealed partial class OverlayWindow
     }
     private string ClosedVoiceLabel=>app.Assistant.State switch
     {
-        AssistantState.Listening=>"Listening",AssistantState.Thinking=>"Thinking…",AssistantState.Speaking=>"Speaking",AssistantState.Connecting=>"Connecting…",AssistantState.Error=>"Voice needs attention",_=>app.Assistant.Desktop.Sharing?"Screen sharing":"Naby voice"
+        AssistantState.Listening=>"Listening",AssistantState.Thinking=>"Thinking…",AssistantState.Speaking=>"Speaking",AssistantState.Connecting=>"Connecting…",AssistantState.Error=>"Voice needs attention",_=>app.Assistant.Desktop.Sharing?"Screen sharing":"May Ai voice"
     };
     private void RefreshIdleDock()
     {

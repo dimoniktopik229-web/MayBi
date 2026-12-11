@@ -24,18 +24,13 @@ internal static class DockPanelOptionsTests
         });
         test("MayDock panel options persist independently per display and saved layout",()=>
         {
-            var s=new Settings{MayDockOffsetX=300,MayDockSegmented=true,MayDockRecentFilesEnabled=true,MayDockZonePercent=65,MayDockWaveWidth=250,MayDockPinnedSizePercent=80};
+            var s=new Settings{MayDockOffsetX=300,MayDockSegmented=true,MayDockZonePercent=65,MayDockWaveWidth=250,MayDockPinnedSizePercent=80};
             var profile=MayDockDisplayProfilePolicy.Capture(s,"display-fixture","Fixture");
             var restored=JsonSerializer.Deserialize<MayDockDisplayProfile>(JsonSerializer.Serialize(profile))!;restored.Normalize();
-            Assert(restored.MayDockOffsetX==300&&restored.MayDockSegmented&&restored.MayDockRecentFilesEnabled&&restored.MayDockZonePercent==65&&restored.MayDockWaveWidth==250&&restored.MayDockPinnedSizePercent==80,"Panel options lost in profile transfer.");
+            Assert(restored.MayDockOffsetX==300&&restored.MayDockSegmented&&restored.MayDockZonePercent==65&&restored.MayDockWaveWidth==250&&restored.MayDockPinnedSizePercent==80,"Panel options lost in profile transfer.");
             restored.MayDockOffsetX=10;Assert(s.MayDockOffsetX==300,"Display preference mutated shared settings.");
             restored.MayDockZonePercent=0;restored.MayDockWaveWidth=int.MaxValue;restored.MayDockIndicatorStyle="bad";restored.Normalize();
             Assert(restored.MayDockZonePercent==20&&restored.MayDockWaveWidth==300&&restored.MayDockIndicatorStyle=="Line","Panel values not bounded.");
-        });
-        test("MayDock recent files accepts local document paths without remote or command targets",()=>
-        {
-            Assert(DockRecentFiles.Candidate(@"C:\Documents\Report.pdf"),"Local path rejected.");
-            Assert(!DockRecentFiles.Candidate(@"\\server\share\file.pdf")&&!DockRecentFiles.Candidate("https://example.com/file")&&!DockRecentFiles.Candidate("relative.txt"),"Nonlocal recent target accepted.");
         });
         test("MayDock count and halo styles survive per-display persistence",()=>
         {

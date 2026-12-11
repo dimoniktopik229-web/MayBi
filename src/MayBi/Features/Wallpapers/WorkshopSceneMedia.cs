@@ -25,6 +25,14 @@ internal static class WorkshopSceneMedia
     private sealed record Entry(string Name, long Offset, long Length);
     private sealed record Candidate(WorkshopSceneMediaItem Item, long Offset, string Extension);
 
+    internal static void ValidatePackage(string package,CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        using var input=Open(package);
+        var (entries,_)=ReadDirectory(input,cancellation);
+        if(entries.Count==0)throw Invalid("The Workshop project has missing or incomplete files.");
+    }
+
     internal static IReadOnlyList<WorkshopSceneMediaItem> List(string package, CancellationToken cancellation = default)
     {
         cancellation.ThrowIfCancellationRequested();
@@ -70,7 +78,7 @@ internal static class WorkshopSceneMedia
             catch (IOException) when (File.Exists(target)) { ValidateExtracted(target, candidate, cancellation); }
             return target;
         }
-        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        finally { DeletePartial(temporary); }
     }
 
     internal static string ExtractCover(string source,string cacheDirectory,CancellationToken cancellation=default)
@@ -99,11 +107,19 @@ internal static class WorkshopSceneMedia
             using(var output=new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None))encoder.Save(output);
             ValidateCover(temporary,cancellation);
             RejectReparseParents(cache);
+            cancellation.ThrowIfCancellationRequested();
             try{File.Move(temporary,target);}
             catch(IOException)when(File.Exists(target)){ValidateCover(target,cancellation);}
             return target;
         }
-        finally{if(File.Exists(temporary))File.Delete(temporary);}
+        finally{DeletePartial(temporary);}
+    }
+
+    internal static void DeletePartial(string path)
+    {
+        // A full, removed or inaccessible cache must not hide the write error or cancellation.
+        try { File.Delete(path); }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { }
     }
 
     private static void ValidateCover(string path,CancellationToken cancellation)
@@ -146,7 +162,7 @@ internal static class WorkshopSceneMedia
         return input;
     }
 
-    private static List<Candidate> Find(FileStream input, CancellationToken cancellation)
+    private static (List<Entry> Entries,long DataStart) ReadDirectory(FileStream input,CancellationToken cancellation)
     {
         input.Position = 0;
         using var reader = new BinaryReader(input, Utf8, leaveOpen: true);
@@ -179,6 +195,12 @@ internal static class WorkshopSceneMedia
             if (entry.Offset < previousEnd) throw Invalid("Package entries overlap.");
             previousEnd = entry.Offset + entry.Length;
         }
+        return (entries,dataStart);
+    }
+
+    private static List<Candidate> Find(FileStream input,CancellationToken cancellation)
+    {
+        var (entries,dataStart)=ReadDirectory(input,cancellation);
         var result = new List<Candidate>();
         foreach (Entry relative in entries)
         {

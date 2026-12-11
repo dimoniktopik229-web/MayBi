@@ -140,7 +140,9 @@ public sealed partial class Store
             var bytes=ReadBounded(file);
             var after=ReadSchema(schema);
             if(!JsonNode.DeepEquals(before.Metadata,after.Metadata))return FactoryDefaults.Create();
-            return DeserializePayload<Settings>(MigratePayload<Settings>(ParsePayload(bytes),before.Version));
+            var settings=DeserializePayload<Settings>(MigratePayload<Settings>(ParsePayload(bytes),before.Version));
+            ThemePalette.Migrate(settings);
+            return settings;
         }
         catch(Exception ex) when(IsDocumentFailure(ex)){return FactoryDefaults.Create();}
     }
@@ -169,6 +171,7 @@ public sealed partial class Store
                     if(!JsonNode.DeepEquals(metadata.Metadata,after.Metadata))continue;
                     var payload=MigratePayload<T>(ParsePayload(bytes),metadata.Version);
                     var value=DeserializePayload<T>(payload);
+                    if(value is Settings settings)ThemePalette.Migrate(settings);
                     documentStates[name]=metadata.Version==0?StoreDocumentState.Legacy:StoreDocumentState.Current;
                     fallbackLoads.Remove(name);
                     // Loading never rewrites data. Migration is committed by the next explicit normal Save.
@@ -317,7 +320,7 @@ public sealed partial class Store
         string temp=file+".tmp-"+Guid.NewGuid().ToString("N");
         try
         {
-            using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None,8192,FileOptions.WriteThrough))
+            using(var stream=FreshTempFile.Open(temp,8192,FileOptions.WriteThrough))
             {stream.Write(bytes,0,bytes.Length);stream.Flush(true);}
             if(Exists(file))
             {

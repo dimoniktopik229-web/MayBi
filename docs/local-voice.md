@@ -1,17 +1,17 @@
-# Naby voice · local speech setup
+# May Ai voice · local speech setup
 
-Naby voice is a separate optional widget. Turn it on in **Settings → Widgets & tools**, or choose **Voice mode** in the chat header. It shares conversation, Stop and selected screen context with Naby chat. Naby has no built-in action or computer-control tools. Opening Voice mode never starts the microphone.
+May Ai voice is a separate optional widget. Turn it on in **Settings → Widgets & tools**, or choose **Voice mode** in the chat header. It shares conversation, Stop and selected screen context with May Ai chat. May Ai has no built-in action or computer-control tools. Opening Voice mode never starts the microphone.
 
 ## Choose your voice path
 
-Choose **Voice → Voice settings** to jump directly to **Settings → Naby AI → Voice → Voice setup · choose ASR & TTS**. Use **Automatic setup · scan & install** for managed local speech, **Realtime provider** for your realtime API, or **External ASR + TTS · advanced** for an existing speech server.
+Choose **Voice → Voice settings** to jump directly to **Settings → May Ai → Voice → Voice setup · choose ASR & TTS**. Use **Automatic setup · scan & install** for managed local speech, **Realtime provider** for your realtime API, or **External ASR + TTS · advanced** for an existing speech server.
 
 ## Automatic setup: scan, install and talk
 
 1. Choose **Automatic setup · scan & install**. The scan reads CPU, thread count, available physical RAM and GPU names locally. NVIDIA driver and total/free VRAM are read using the installed NVIDIA utility when available. Hardware data is not uploaded.
 2. Choose a reply language and a Light, Balanced or Quality priority. Choose **Use recommendation**, or select another listening model and speaking voice. Expand **Compare listening models** for sizes and hardware fit. The card shows the pack size, memory budget and installation status. Recommendations consider free memory and are conservative heuristics, not a benchmark or guarantee of speed.
 3. Choose **Install & use**. Only this action downloads engines and weights. Downloads use fixed versions/revisions, bounded sizes, SHA-256 verification and staging before activation. A missing Microsoft Visual C++ x64 runtime is downloaded from Microsoft and installed; Windows may ask for administrator approval. If it requires a restart, the UI tells you to restart and retry. Cancellation does not interrupt an in-progress Windows Installer transaction.
-4. After the pack is installed and selected, choose **Open voice mode**, then **Start conversation**. The shortcut becomes available when the saved language, performance preference and models match the selected pack and a chat model is configured. Naby loads the selected model and starts its local engine automatically; no Python or terminal is needed. Opening the widget or installing a pack does not start the microphone. **End conversation** stops capture, playback and native child processes, releasing model RAM/VRAM.
+4. After the pack is installed and selected, choose **Open voice mode**, then **Start conversation**. The shortcut becomes available when the saved language, performance preference and models match the selected pack and a chat model is configured. May Ai loads the selected model and starts its local engine automatically; no Python or terminal is needed. Opening the widget or installing a pack does not start the microphone. **End conversation** stops capture, playback and native child processes, releasing model RAM/VRAM.
 
 ## Voice latency · local 2.18 candidate
 
@@ -59,19 +59,19 @@ Full pack size shown in settings includes the selected weights, native runtime, 
 
 Automatic native packs require **an x64 app process on Windows x64 with AVX2/FMA**. Whisper GPU uses CUDA 12.4 and a compatible NVIDIA driver (551.61+), with CPU fallback included. AMD/Intel graphics and unconfirmed GPUs use CPU; The native ARM64 app package does not make these x64 speech packages compatible: ARM64 users should use a compatible external local ASR/TTS service or provider. Windows voice and wake-word recognition also depend on matching installed SAPI engines. No drivers are installed. The extra native speech runtime is approximately 25 MB; optional Whisper GPU runtime approximately 460 MB. Model weights stay outside the app installer under `%LOCALAPPDATA%\NabyScape\local-speech`.
 
-All native engines are session-owned. Whisper stays loaded while talking; Moonshine/Qwen recognize one utterance and exit, and native TTS loads only while speaking. Downloading or choosing a pack does not start the microphone. **End conversation** releases the engines. New compatible versions arrive through Naby updates; this is a curated catalog rather than unrestricted live model discovery.
+All native engines are session-owned. Whisper stays loaded while talking; Moonshine/Qwen recognize one utterance and exit, and native TTS loads only while speaking. Downloading or choosing a pack does not start the microphone. **End conversation** releases the engines. New compatible versions arrive through May Ai updates; this is a curated catalog rather than unrestricted live model discovery.
 
 ### Licenses and international use
 
 Model terms differ from NabyScape's MIT license. In particular, Supertonic 3 weights use OpenRAIL-M. **Voice details & license** opens the relevant model page; runtime archives retain their bundled notices and the speech folder records source attribution in `SOURCES.txt`. Downloaded files have pinned revisions/sizes and SHA-256 checksums. Installation stages complete packages before activation; cancellation keeps verified downloads for retry.
 
-The default conversation language is English. Non-ASCII text and Windows account/file paths are not runtime-validated in the native CLI adapters. Sherpa documents [Windows UTF-8 requirements](https://k2-fsa.github.io/sherpa/onnx/tts/faq.html); Naby does not change Windows locale settings. A separately configured external speech server remains available if the native command-line encoding is unsuitable for the selected language.
+The default conversation language is English. Non-ASCII text and Windows account/file paths are not runtime-validated in the native CLI adapters. Sherpa documents [Windows UTF-8 requirements](https://k2-fsa.github.io/sherpa/onnx/tts/faq.html); May Ai does not change Windows locale settings. A separately configured external speech server remains available if the native command-line encoding is unsuitable for the selected language.
 
 Installing or switching speech packs preserves your chat conversation and external-server settings. The selected chat provider/model is still needed for AI replies; the app shows a setup error before opening the microphone when it is missing.
 
 Local speech recognizes an utterance after a pause, sends its text to your selected **chat provider**, and speaks the reply locally. The microphone waits during recognition and playback to avoid hearing its own reply. End conversation cancels recognition, requests and playback. Whisper/Piper WAV/PCM stays in memory. Moonshine/Qwen3-ASR and native TTS CLI adapters write temporary utterance/reply WAV files under `%TEMP%\NabyScape-speech-*`, deleting them on normal completion, errors and cancellation. A crash can leave temporary audio behind. Captured audio and generated transcripts are not intentionally logged.
 
-**Local speech is not automatically local chat.** Select a local Ollama or LM Studio model too if the whole conversation should stay on this computer. Screen sharing is explicit and independent. Naby’s former Actions/Computer controls have been removed; a connected Hermes agent manages its own tools and permissions. See [Hermes connection](hermes.md).
+**Local speech is not automatically local chat.** Select a local Ollama or LM Studio model too if the whole conversation should stay on this computer. Screen sharing is explicit and independent. May Ai’s former Actions/Computer controls have been removed; a connected Hermes agent manages its own tools and permissions. See [Hermes connection](hermes.md).
 
 ## Use your own model files · 2.15
 
@@ -90,7 +90,7 @@ You can combine your own ASR with Windows voice or an installed speaking pack, o
 
 Choose speaker ID 0 for the default voice, or an existing ID in the model. A complete file layout does not prove that an arbitrary model is compatible with the pinned engine, fits memory or will synthesize correctly. The app does not execute user-supplied scripts or executables. For a different export/runtime, use **External ASR + TTS** with your existing localhost service.
 
-Full paths are saved in the local assistant settings. Moving/removing model files, disconnecting a drive or deleting supporting files requires choosing the location again. Imported models do not have a catalog memory estimate; available hardware is checked, but custom model capacity cannot be guaranteed. Windows x64/AVX2/FMA and the native CLI encoding limits below still apply. Naby does not change the model's license or language capabilities.
+Full paths are saved in the local assistant settings. Moving/removing model files, disconnecting a drive or deleting supporting files requires choosing the location again. Imported models do not have a catalog memory estimate; available hardware is checked, but custom model capacity cannot be guaranteed. Windows x64/AVX2/FMA and the native CLI encoding limits below still apply. May Ai does not change the model's license or language capabilities.
 
 ## External servers: manual setup
 
@@ -108,7 +108,7 @@ These external-server templates configure connections only. They do not install 
 
 ## Lightweight whisper.cpp
 
-Start a [whisper.cpp server](https://github.com/ggml-org/whisper.cpp/tree/master/examples/server) with an installed tiny/base model. Configure **WhisperCpp** and its localhost base URL, typically `http://127.0.0.1:8080/`. Naby posts multipart WAV to `/inference`. Select a multilingual model for languages other than English.
+Start a [whisper.cpp server](https://github.com/ggml-org/whisper.cpp/tree/master/examples/server) with an installed tiny/base model. Configure **WhisperCpp** and its localhost base URL, typically `http://127.0.0.1:8080/`. May Ai posts multipart WAV to `/inference`. Select a multilingual model for languages other than English.
 
 ## Optional faster-whisper bridge
 
@@ -121,7 +121,7 @@ python -m pip install faster-whisper fastapi python-multipart uvicorn
 python naby-local-asr.py --model small --device cpu --compute-type int8
 ```
 
-Use **OpenAI-compatible**, base `http://127.0.0.1:8178/v1/`, and model `small`. The first recognition downloads the model if absent. The script is user-run; Naby never starts or installs it.
+Use **OpenAI-compatible**, base `http://127.0.0.1:8178/v1/`, and model `small`. The first recognition downloads the model if absent. The script is user-run; May Ai never starts or installs it.
 
 For supported CUDA/cuDNN setups with enough free GPU memory:
 
@@ -129,12 +129,12 @@ For supported CUDA/cuDNN setups with enough free GPU memory:
 python naby-local-asr.py --model large-v3-turbo --device cuda --compute-type int8_float16
 ```
 
-Set Naby's ASR model to the same ID. See [faster-whisper prerequisites](https://github.com/SYSTRAN/faster-whisper). Keep the bridge on loopback; it is not an authenticated public server.
+Set May Ai's ASR model to the same ID. See [faster-whisper prerequisites](https://github.com/SYSTRAN/faster-whisper). Keep the bridge on loopback; it is not an authenticated public server.
 
 ## Local text to speech
 
-- **Windows voice** needs no HTTP server. Naby generates 24 kHz PCM using installed Windows SAPI and meters playback for the character.
-- **Kokoro / compatible** uses a separately running [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI) service. Default base `http://127.0.0.1:8880/v1/`, model `kokoro`, voice `af_heart`. Naby requests WAV at `/audio/speech`.
+- **Windows voice** needs no HTTP server. May Ai generates 24 kHz PCM using installed Windows SAPI and meters playback for the character.
+- **Kokoro / compatible** uses a separately running [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI) service. Default base `http://127.0.0.1:8880/v1/`, model `kokoro`, voice `af_heart`. May Ai requests WAV at `/audio/speech`.
 - **Piper / compatible** requires an HTTP server providing the same WAV endpoint. A standalone Piper executable is not an HTTP service.
 
 URLs must be localhost or loopback. No speech-server key is sent. **Check local speech services** checks reachability only; it does not activate a microphone, prove model accuracy, or synthesize audio.

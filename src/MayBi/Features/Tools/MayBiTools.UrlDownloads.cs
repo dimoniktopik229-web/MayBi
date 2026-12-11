@@ -14,9 +14,11 @@ internal sealed partial class MayBiTools
         App.Dispatcher.BeginInvoke(()=>
         {
             if(IsDisposed)return;
+            App.Progress?.UpdateMayBi(snapshot);
             if(snapshot.State=="completed"&&snapshot.Path is {} path)
             {
                 DownloadHistory.Add(new[]{path},DateTimeOffset.UtcNow);RecordLocalActivity("download-arrived");
+                App.PostNotice(new("downloads",Localization.Text("Download ready"),Localization.Text("MayBi download"),new[]{path}));
             }
             if(snapshot.State is "connecting" or "downloading")PublishActivity("maybi-url-download",Localization.Text("MayBi URL download"),"download",snapshot.Progress is double progress?$"{progress*100:0}%":SystemMonitor.Bytes(snapshot.Received),snapshot.Name,()=>OpenPage("tools-downloads"),UrlDownloads.Cancel,snapshot.Progress);
             else RemoveActivity("maybi-url-download");
@@ -42,7 +44,7 @@ internal sealed partial class MayBiTools
         Button? start=null;start=DesktopButton("Start URL download",()=>
         {
             try{inputError="";_=UrlDownloads.StartAsync(url.Text,folder);Update();}
-            catch{inputError=Localization.Text("Enter an HTTP or HTTPS URL without embedded credentials.");status.Text=inputError;}
+            catch(Exception ex)when(ex is ArgumentException or InvalidOperationException or ObjectDisposedException or NotSupportedException or PathTooLongException or System.Security.SecurityException){inputError=ex is ObjectDisposedException?Localization.Text("Downloads are unavailable right now."):Localization.Text(ex.Message);status.Text=inputError;}
         });body.Children.Add(SecondaryRow(navigation!=null,3,108,start,cancel,open));
         void Update()
         {

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -27,8 +27,8 @@ public sealed partial class OverlayWindow
         RefreshCompactOptionalVisibility();
         if(awakeStatus!=null)
         {
-            string detail=app.Awake.Until.HasValue?$"{Math.Max(0,Math.Ceiling((app.Awake.Until.Value-now).TotalMinutes)):0} min remaining":"Until MayBi quits";
-            awakeStatus.Text=app.Awake.Active?Localization.Format("Awake · {0}\n", detail)+(app.Awake.KeepDisplayOn?"Display stays on":"Display can turn off"):Localization.Text("Off · Windows power settings apply");
+            string detail=app.Awake.Until.HasValue?Localization.Format("{0:0} min remaining",Math.Max(0,Math.Ceiling((app.Awake.Until.Value-now).TotalMinutes))):Localization.Text("Until MayBi quits");
+            awakeStatus.Text=app.Awake.Active?Localization.Format("Awake · {0}\n{1}",detail,Localization.Text(app.Awake.KeepDisplayOn?"Display stays on":"Display can turn off")):Localization.Text("Off · Windows power settings apply");
         }
     }
     private void ResizeToolPanel()
@@ -57,7 +57,7 @@ public sealed partial class OverlayWindow
         yield return ("Open Settings","Appearance, widgets, and interaction",app.ShowSettings);
         foreach(var pair in new[]{("media","Media controls"),("focus","Timers & focus"),("status","System status"),("access","Quick launch")})
         {
-            var page=pair.Item1;if(!app.Settings.Widgets.Any(w=>w.Enabled && PageFor(w.Id)==page))continue;
+            var page=pair.Item1;if(!PanelWidgets.Any(w=>PageFor(w.Id)==page))continue;
             yield return (pair.Item2,"Open this island page",()=>{CloseCommands();if(app.Settings.CompactLayout)SelectPage(page);});
         }
         if(Settings.ToolNames.Keys.Any(ToolOn))
@@ -84,37 +84,58 @@ public sealed partial class OverlayWindow
     }
     private void BuildAwake(StackPanel panel)
     {
-        panel.Children.Add(UI.Heading(Localization.Text("Keep awake"),18));var hint=UI.Text(Localization.Text("Temporarily prevent automatic sleep. Your normal power settings return when this stops or MayBi quits."),12,UI.Muted);hint.Margin=new(0,8,0,14);panel.Children.Add(hint);
-        awakeStatus=UI.Text(Localization.Text(""),14);awakeStatus.Margin=new(0,0,0,16);panel.Children.Add(awakeStatus);UpdateRoadmapStatus(DateTimeOffset.UtcNow);
-        if(app.Awake.Active){panel.Children.Add(UI.CaptionButton("Stop keep awake",()=>MutateUtility(app.Awake.Stop),true));return;}
-        var durations=new ComboBox();foreach(string item in new[]{"30 minutes","1 hour","2 hours","Until MayBi quits"})durations.Items.Add(item);durations.SelectedIndex=0;UI.LocalizedName(durations,"Keep awake duration");panel.Children.Add(durations);
-        var display=new CheckBox{Content=Localization.Text("Keep the display on too"),IsChecked=false,Margin=new(0,10,0,12)};panel.Children.Add(display);
-        panel.Children.Add(UI.CaptionButton("Start keep awake",()=>MutateUtility(()=>app.Awake.Start(durations.SelectedIndex==3?null:TimeSpan.FromMinutes(new[]{30,60,120}[Math.Clamp(durations.SelectedIndex,0,2)]),display.IsChecked==true,DateTimeOffset.UtcNow)),true));
-        panel.Children.Add(UI.Text(Localization.Text("Explicit sleep, locking, and closing the lid remain under Windows control."),11,UI.Muted));
+        var header=IslandPages.Header(Localization.Text("Keep awake"),Localization.Text("Prevent automatic sleep."));
+        header.ToolTip=Localization.Text("Explicit sleep, locking, and closing the lid remain under Windows control.");panel.Children.Add(header);
+        awakeStatus=UI.Text("",12);var statusTile=IslandPages.Tile(awakeStatus);statusTile.Margin=new(0,0,0,8);panel.Children.Add(statusTile);
+        UpdateRoadmapStatus(DateTimeOffset.UtcNow);
+        Button ActionButton(string label,Action action)
+        {
+            var button=UI.CaptionButton(label,action,true);button.HorizontalAlignment=HorizontalAlignment.Left;
+            button.Margin=new(0);button.Padding=new(12,5,12,5);button.SetResourceReference(Control.ForegroundProperty,"AccentText");return button;
+        }
+        if(app.Awake.Active){panel.Children.Add(ActionButton("Stop keep awake",()=>MutateUtility(app.Awake.Stop)));return;}
+        var durations=new ComboBox{Margin=new(0,0,0,8),ItemTemplate=Localization.OptionTemplate};
+        foreach(string item in new[]{"30 minutes","1 hour","2 hours","Until MayBi quits"})durations.Items.Add(item);
+        durations.SelectedIndex=0;UI.LocalizedName(durations,"Keep awake duration");panel.Children.Add(durations);
+        var display=new CheckBox{Content=Localization.Text("Keep the display on too"),IsChecked=false,Margin=new(0,0,0,8),MinHeight=26};
+        display.SetResourceReference(Control.ForegroundProperty,"ControlText");panel.Children.Add(display);
+        panel.Children.Add(ActionButton("Start keep awake",()=>MutateUtility(()=>app.Awake.Start(durations.SelectedIndex==3?null:TimeSpan.FromMinutes(new[]{30,60,120}[Math.Clamp(durations.SelectedIndex,0,2)]),display.IsChecked==true,DateTimeOffset.UtcNow))));
     }
     private void BuildCleanLinks(StackPanel panel)
     {
-        panel.Children.Add(UI.Heading(Localization.Text("Clean links"),18));var hint=UI.Text(Localization.Text("Preview a link without common tracking. Copy it when you're ready."),11,UI.Muted);hint.Margin=new(0,8,0,8);panel.Children.Add(hint);
-        var input=UI.Input("Link to clean","","Paste an http or https URL");input.MaxLength=8192;input.Height=36;input.MinHeight=0;input.Padding=new(10,3,10,3);input.Margin=new(0,0,0,4);panel.Children.Add(input);
-        var status=UI.Text(Localization.Text(""),11,UI.Muted);status.Margin=new(0,8,0,8);panel.Children.Add(status);
-        var result=UI.Input("Cleaned link","");result.IsReadOnly=true;result.TextWrapping=TextWrapping.Wrap;result.Height=44;result.Padding=new(10,3,10,3);result.Margin=new(0,0,0,4);result.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;panel.Children.Add(result);
-        var copy=UI.CaptionButton("Copy cleaned link",()=>{try{Clipboard.SetText(result.Text);status.Text=Localization.Text("Copied cleaned link.");}catch(Exception ex){app.Store.Log(ex);status.Text=Localization.Text("Could not copy. Try again.");}finally{ResizeToolPanel();}},true);copy.IsEnabled=false;panel.Children.Add(copy);
-        input.TextChanged+=(_,_)=>{try{if(string.IsNullOrWhiteSpace(input.Text)){result.Text="";status.Text="";copy.IsEnabled=false;return;}result.Text=CleanLink.Clean(input.Text);copy.IsEnabled=true;status.Text=result.Text==input.Text.Trim()?Localization.Text("Unchanged · already clean or signature protected"):Localization.Text("Tracking parameters removed · check the result below");}catch(ArgumentException){result.Text="";copy.IsEnabled=false;status.Text=Localization.Format("Enter a complete HTTP or HTTPS URL without credentials (up to {0} characters).", input.MaxLength);}finally{ResizeToolPanel();}};
+        panel.Children.Add(IslandPages.Header(Localization.Text("Clean links"),Localization.Text("Remove tracking from links.")));
+        var input=UI.Input("Link to clean","","Paste an http or https URL");input.MaxLength=8192;panel.Children.Add(IslandPages.Field(input,"link",Localization.Text("Paste a link")));
+        var status=UI.Text("",11,UI.Muted);status.Margin=new(0,8,0,0);status.Visibility=Visibility.Collapsed;panel.Children.Add(status);
+        var result=UI.Input("Cleaned link","");result.IsReadOnly=true;result.TextWrapping=TextWrapping.Wrap;result.Height=42;result.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
+        var resultField=IslandPages.Field(result,"link",Localization.Text("Cleaned link"));resultField.Margin=new(0,8,0,8);panel.Children.Add(resultField);
+        var copy=UI.CaptionButton("Copy cleaned link",()=>{try{Clipboard.SetText(result.Text);status.Text=Localization.Text("Copied cleaned link.");}catch(Exception ex){app.Store.Log(ex);status.Text=Localization.Text("Could not copy. Try again.");}finally{ResizeToolPanel();}},true);
+        var copyLabel=UI.Caption("Copy cleaned link",12);copyLabel.FontWeight=FontWeights.SemiBold;copyLabel.SetResourceReference(TextBlock.ForegroundProperty,"AccentText");copy.Content=copyLabel;
+        copy.IsEnabled=false;copy.HorizontalAlignment=HorizontalAlignment.Left;copy.Margin=new(0);copy.Padding=new(12,5,12,5);panel.Children.Add(copy);
+        input.TextChanged+=(_,_)=>{try{if(string.IsNullOrWhiteSpace(input.Text)){result.Text="";status.Text="";copy.IsEnabled=false;return;}result.Text=CleanLink.Clean(input.Text);copy.IsEnabled=true;status.Text=result.Text==input.Text.Trim()?Localization.Text("Unchanged · already clean or signature protected"):Localization.Text("Tracking parameters removed · check the result below");}catch(ArgumentException){result.Text="";copy.IsEnabled=false;status.Text=Localization.Format("Enter a complete HTTP or HTTPS URL without credentials (up to {0} characters).", input.MaxLength);}finally{status.Visibility=status.Text.Length==0?Visibility.Collapsed:Visibility.Visible;ResizeToolPanel();}};
     }
     private void BuildCalendar(StackPanel panel)
     {
         if(calendarEditing){BuildEventEditor(panel);return;}
-        panel.Children.Add(CalendarToolbar());
-        var grid=new Grid{Margin=new(0,10,0,10),Visibility=calendarMonthExpanded?Visibility.Visible:Visibility.Collapsed};for(int i=0;i<7;i++)grid.ColumnDefinitions.Add(new());for(int i=0;i<7;i++)grid.RowDefinitions.Add(new(){Height=new GridLength(i==0?20:24)});
-        for(int i=0;i<7;i++){var label=UI.Text(new[]{"Mon","Tue","Wed","Thu","Fri","Sat","Sun"}[i],10,UI.Muted);label.HorizontalAlignment=HorizontalAlignment.Center;Grid.SetColumn(label,i);grid.Children.Add(label);}
+        var header=IslandPages.Header(Localization.Text("Calendar"),calendarDay.ToString("D",Localization.DisplayCulture));
+        panel.Children.Add(header);panel.Children.Add(CalendarToolbar());
+        var grid=new Grid{Margin=new(0,0,0,8),Visibility=calendarMonthExpanded?Visibility.Visible:Visibility.Collapsed};for(int i=0;i<7;i++)grid.ColumnDefinitions.Add(new());for(int i=0;i<7;i++)grid.RowDefinitions.Add(new(){Height=new GridLength(i==0?20:24)});
+        for(int i=0;i<7;i++){var label=UI.Text(Localization.DisplayCulture.DateTimeFormat.GetAbbreviatedDayName((DayOfWeek)((i+1)%7)),10,UI.Muted);label.HorizontalAlignment=HorizontalAlignment.Center;Grid.SetColumn(label,i);grid.Children.Add(label);}
         int offset=((int)calendarMonth.DayOfWeek+6)%7;
         for(int i=0;calendarMonthExpanded && i<42;i++)
         {
             long ticks=calendarMonth.Ticks+(long)(i-offset)*TimeSpan.TicksPerDay;if(ticks<DateTime.MinValue.Ticks || ticks>DateTime.MaxValue.Ticks)continue;
-            DateTime day=new(ticks);var button=UI.Button(day.Day.ToString(),()=>{calendarDay=day;calendarMonth=new(day.Year,day.Month,1);calendarMonthExpanded=false;RefreshTools();});button.FontSize=10;button.MinHeight=0;button.Padding=new(0);button.Margin=new(1);button.Tag=new CornerRadius(7);button.Foreground=day==calendarDay?Brushes.Black:day.Month==calendarMonth.Month?Brushes.White:UI.Muted;button.Background=day==calendarDay?Brushes.White:DayEvents(day).Any()?UI.Brush("#2BFFFFFF"):Brushes.Transparent;UI.Named(button,day.ToString("dddd, MMMM d, yyyy",Localization.DisplayCulture));Grid.SetColumn(button,i%7);Grid.SetRow(button,1+i/7);grid.Children.Add(button);
+            DateTime day=new(ticks);var button=UI.Button(day.Day.ToString(),()=>{calendarDay=day;calendarMonth=new(day.Year,day.Month,1);calendarMonthExpanded=false;RefreshTools();});button.FontSize=10;button.MinHeight=0;button.Padding=new(0);button.Margin=new(1);button.Tag=new CornerRadius(7);
+            if(day==calendarDay){button.SetResourceReference(Control.BackgroundProperty,"Accent");button.SetResourceReference(Control.ForegroundProperty,"AccentText");}
+            else
+            {
+                if(day.Month!=calendarMonth.Month)button.Foreground=UI.Muted;
+                if(DayEvents(day).Any())button.SetResourceReference(Control.BackgroundProperty,"SelectionFill");else button.Background=Brushes.Transparent;
+            }
+            UI.Named(button,day.ToString("dddd, MMMM d, yyyy",Localization.DisplayCulture));Grid.SetColumn(button,i%7);Grid.SetRow(button,1+i/7);grid.Children.Add(button);
         }
         panel.Children.Add(grid);if(!calendarMonthExpanded)panel.Children.Add(CalendarWeek());
-        var events=DayEvents(calendarDay).ToArray();if(events.Length==0)panel.Children.Add(UI.Text(Localization.Text("No events for this day."),12,UI.Muted));
+        var events=DayEvents(calendarDay).ToArray();
+        if(events.Length==0){var empty=IslandPages.Empty("calendar",Localization.Text("No events for this day."));empty.Margin=new(0);panel.Children.Add(empty);}
         foreach(var item in events)panel.Children.Add(CalendarAgendaEvent(item));
     }
     private IEnumerable<CalendarEvent> DayEvents(DateTime day)
@@ -129,12 +150,14 @@ public sealed partial class OverlayWindow
     }
     private void BuildEventEditor(StackPanel panel)
     {
-        panel.Children.Add(UI.Heading(Localization.Text("New local event"),18));var hint=UI.Text(Localization.Text("Saved on this device. Times use your Windows time zone."),11,UI.Muted);hint.Margin=new(0,8,0,12);panel.Children.Add(hint);
+        var header=IslandPages.Header(Localization.Text("New local event"),Localization.Text("Uses your Windows time zone."));
+        header.ToolTip=Localization.Text("Saved on this device. Times use your Windows time zone.");panel.Children.Add(header);
         var title=UI.Input("Event title","");title.MaxLength=120;panel.Children.Add(UI.Text(Localization.Text("Title"),11,UI.Muted));panel.Children.Add(title);
         TextBox startDate=UI.Input("Event start date",calendarDay.ToString("yyyy-MM-dd")),startTime=UI.Input("Event start time","09:00"),endDate=UI.Input("Event end date",calendarDay.ToString("yyyy-MM-dd")),endTime=UI.Input("Event end time","10:00");
-        void DateRow(string label,TextBox date,TextBox time){panel.Children.Add(UI.Text(label+Localization.Text(" · YYYY-MM-DD / HH:mm"),11,UI.Muted));var row=new Grid();row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=new GridLength(83)});date.Margin=new(0,4,10,8);time.Margin=new(0,4,0,8);Grid.SetColumn(time,1);row.Children.Add(date);row.Children.Add(time);panel.Children.Add(row);}
+        void DateRow(string label,TextBox date,TextBox time){panel.Children.Add(UI.Text(Localization.Text(label)+Localization.Text(" · YYYY-MM-DD / HH:mm"),11,UI.Muted));var row=new Grid();row.ColumnDefinitions.Add(new(){Width=new GridLength(2,GridUnitType.Star)});row.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});date.Margin=new(0,4,8,8);time.Margin=new(0,4,0,8);Grid.SetColumn(time,1);row.Children.Add(date);row.Children.Add(time);panel.Children.Add(row);}
         DateRow("Start",startDate,startTime);DateRow("End",endDate,endTime);panel.Children.Add(UI.Text(Localization.Text("Meeting URL · optional http(s)"),11,UI.Muted));var url=UI.Input("Meeting URL","");url.MaxLength=2048;panel.Children.Add(url);var status=UI.Text(Localization.Text(""),11,UI.Muted);panel.Children.Add(status);
         var save=UI.CaptionButton("Save event",()=>{try{var start=EventTime(startDate.Text,startTime.Text,TimeZoneInfo.Local);var end=EventTime(endDate.Text,endTime.Text,TimeZoneInfo.Local);app.Calendar.Add(title.Text,start,end,url.Text);calendarEditing=false;calendarDay=start.LocalDateTime.Date;calendarMonth=new(calendarDay.Year,calendarDay.Month,1);RefreshTools();}catch(Exception ex){app.Store.Log(ex);status.Text=ex.Message;}},true);
-        panel.Children.Add(UI.Row(save,UI.CaptionButton("Cancel",()=>{calendarEditing=false;RefreshTools();})));
+        save.SetResourceReference(Control.ForegroundProperty,"AccentText");
+        var actions=new WrapPanel();actions.Children.Add(save);actions.Children.Add(UI.CaptionButton("Cancel",()=>{calendarEditing=false;RefreshTools();}));panel.Children.Add(actions);
     }
 }

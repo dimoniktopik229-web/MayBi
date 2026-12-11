@@ -112,10 +112,20 @@ internal sealed class MusicDuckingService:IDisposable
             {
                 while(!token.IsCancellationRequested)
                 {
-                    long now=Environment.TickCount64;double peak=audio.CapturePeak();var snapshot=audio.Snapshot();
-                    policy.Step(snapshot,peak,now,apps,percent/100d,transition,(int)Math.Clamp(now-last,1,300),audio.Set);last=now;
-                    string status=peak>=.015?"Microphone active · selected music is quieter":"Listening for microphone activity";
-                    if(Status!=status){Status=status;Changed?.Invoke();}
+                    try
+                    {
+                        long now=Environment.TickCount64;double peak=audio.CapturePeak();var snapshot=audio.Snapshot();
+                        policy.Step(snapshot,peak,now,apps,percent/100d,transition,(int)Math.Clamp(now-last,1,300),audio.Set);last=now;
+                        string status=peak>=.015?"Microphone active · selected music is quieter":"Listening for microphone activity";
+                        if(Status!=status){Status=status;Changed?.Invoke();}
+                    }
+                    catch(Exception ex) when(ex is not OperationCanceledException)
+                    {
+                        // A transient audio failure must not end the worker; report once, back off, retry.
+                        bool first=Status!="Audio device unavailable";
+                        if(first){try{PrivateDiagnostics.Record(DiagnosticStage.Application,PrivateDiagnostics.Classify(ex));}catch{}Status="Audio device unavailable";Changed?.Invoke();}
+                        await Task.Delay(2000,token);last=Environment.TickCount64;continue;
+                    }
                     await Task.Delay(100,token);
                 }
             }

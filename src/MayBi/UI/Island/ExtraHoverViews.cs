@@ -39,7 +39,7 @@ public sealed partial class OverlayWindow
             "power"=>"Open to choose a Windows power plan",
             "awake"=>"Keep your computer awake while you work",
             "links"=>"Remove tracking parameters from a link",
-            "voice"=>app.Assistant.VoiceConnected?"Voice session active":"A dedicated space to talk with Naby",
+            "voice"=>app.Assistant.VoiceConnected?"Voice session active":"A dedicated space to talk with May Ai",
             _=>""
         };
         Motion.Text(label,text);
@@ -60,16 +60,13 @@ public sealed partial class OverlayWindow
 internal sealed class WeatherGlance : UserControl
 {
     private readonly App app;
-    private readonly Grid scene=new();
-    private readonly TextBlock temperature=UI.Text(Localization.Text("—°"),34),detail=UI.Text(Localization.Text("Choose a city in Weather"),11,UI.Muted);
-    private readonly WeatherArtwork art=new(){Width=84,Height=82,DecorativeMotion=false};
+    private readonly WeatherSummary summary;
     private System.Threading.CancellationTokenSource? lifetime;
-    private WeatherSnapshot? shown;
     private DateTimeOffset checkedAt;
     private int revision;
     internal WeatherGlance(App app)
     {
-        this.app=app;var content=new Grid{Margin=new(14,8,12,8)};content.ColumnDefinitions.Add(new());content.ColumnDefinitions.Add(new(){Width=new GridLength(90)});var info=new StackPanel();info.Children.Add(UI.Text(Localization.Text("Weather"),10,UI.Muted));info.Children.Add(temperature);info.Children.Add(detail);content.Children.Add(info);Grid.SetColumn(art,1);content.Children.Add(art);scene.Children.Add(content);Content=scene;
+        this.app=app;summary=new WeatherSummary(app.Settings,compact:true);Content=summary;Render();
         Loaded+=(_,_)=>{app.Updated+=Update;app.SettingsChanged+=Changed;VisibilityChanged();};
         Unloaded+=(_,_)=>{app.Updated-=Update;app.SettingsChanged-=Changed;StopWatching();};
         IsVisibleChanged+=(_,_)=>{if(IsLoaded)VisibilityChanged();};
@@ -106,18 +103,8 @@ internal sealed class WeatherGlance : UserControl
     private void Render()
     {
         var data=app.Weather.Saved(app.Settings);
-        if(data==null)
-        {
-            Motion.Text(temperature,Localization.Text("—°"));
-            Motion.Text(detail,Localization.Text(WeatherService.Key(app.Settings).Length==0?"Choose a city in Weather":app.Weather.UpdatingFor(app.Settings)?"Updating weather…":"Open Weather for your outlook"));
-            if(scene.Children[0] is WeatherSky)scene.Children.RemoveAt(0);shown=null;return;
-        }
-        Motion.Text(temperature,Localization.Format("{0:0}°",data.Temperature));
-        string summary=WeatherService.Condition(data.Code)+Localization.Format(" · H {0:0}° L {1:0}°",data.High,data.Low);
-        if(WeatherSchedule.StaleLabel(DateTimeOffset.UtcNow,data.Updated) is {} stale)summary+=" · "+(WeatherSchedule.Age(DateTimeOffset.UtcNow,data.Updated)==TimeSpan.MaxValue?stale:Localization.Format("Updated {0}",stale));
-        Motion.Text(detail,summary);
-        if(ReferenceEquals(data,shown))return;shown=data;
-        art.Code=data.Code;art.Day=data.Day;art.ReduceMotion=true;art.InvalidateVisual();
-        if(scene.Children[0] is WeatherSky)scene.Children.RemoveAt(0);scene.Children.Insert(0,new WeatherSky{Code=data.Code,Day=data.Day});
+        summary.Update(data,app.Settings.WeatherCity);
+        summary.ToolTip=data==null?Localization.Text(WeatherService.Key(app.Settings).Length==0?"Choose a city in Weather":app.Weather.UpdatingFor(app.Settings)?"Updating weather…":"Open Weather for your outlook"):
+            WeatherSchedule.Status(DateTimeOffset.UtcNow,data.Updated,app.Weather.UpdatingFor(app.Settings),app.Weather.FailedFor(app.Settings),app.Settings.Clock24Hour);
     }
 }

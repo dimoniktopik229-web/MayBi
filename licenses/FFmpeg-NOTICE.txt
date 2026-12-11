@@ -1,0 +1,44 @@
+FFmpeg command-line media export component
+
+Version: n9.1-10-g918444b930-20261204 (release/9.1 branch).
+Copyright (c) 2000-2026 the FFmpeg developers and the respective library authors.
+Distributor: FFmpeg-Builds/FFmpeg-Builds (formerly BtbN/FFmpeg-Builds).
+Upstream: https://ffmpeg.org/
+Pinned binary release:
+https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-12-04-12-45
+
+This GPL build is a separate executable invoked through a local process. MayBi
+does not link to the FFmpeg DLLs. The component includes libx264; its FFmpeg
+configuration enables GPL and version 3 and disables nonfree fdk-aac.
+FFmpeg and the combined component are licensed under the GNU General Public
+License, version 3 or later. This notice does not change MayBi's own MIT license.
+The complete GPL text is retained as LICENSE.txt in the FFmpeg payload directory.
+FFmpeg source license files and build-script MIT license are in licenses/ there.
+The package also carries SOURCES.json and BUILD-CONFIGURATION.txt.
+
+Exact FFmpeg source commit:
+https://github.com/FFmpeg/FFmpeg/tree/918444b930d1a89176b21e131d013d26c53748c9
+Exact FFmpeg source archive:
+https://codeload.github.com/FFmpeg/FFmpeg/zip/918444b930d1a89176b21e131d013d26c53748c9
+SHA256: 400f6e3744e40656ce572828b577ee14da101afe6b1101a846a6155d8f5fb58b
+Exact distributor build scripts, patches and dependency revision pins:
+https://github.com/FFmpeg-Builds/FFmpeg-Builds/tree/451e14d68f79cb7aa7916ff7f50961fc306ffb1f
+Build-script archive SHA256:
+ccf0b1e5e4c710853057b85518ca8d51f54f20b022bf2b3fb0789b46c57cf5f1
+
+MayBi's source tree includes tools/ffmpeg/ffmpeg.lock.json, Prepare-FFmpeg.ps1,
+Get-CorrespondingSource.ps1 and README.md. They retain the pinned archive URLs,
+SHA256 checks, architecture checks, build configuration and retrieval procedure
+for the dependency source cache. No moving latest URL is used to acquire a
+binary. The runtime uses the embedded offline payload.
+
+Local deployment status: FFmpeg source and distributor build scripts are retained
+beside the local payload. A complete dependency source and notice collection has
+not yet been assembled and independently checked. Before public redistribution,
+retrieve those sources using the pinned distributor download.sh procedure,
+retain the complete dependency licenses/notices, and deliver the corresponding
+source beside the binary with an accessible, matching download. Do not describe
+the current local package as a completed public source distribution.
+
+FFmpeg is supplied without warranty, including implied warranties of
+merchantability or fitness for a particular purpose; see LICENSE.txt.

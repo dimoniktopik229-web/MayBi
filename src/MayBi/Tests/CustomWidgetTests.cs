@@ -9,7 +9,24 @@ internal static class CustomWidgetTests
 {
     internal static void Run(Action<string, Action> test)
     {
+        CompactWidgetStyleTests.Run(test);
         static void Assert(bool value) { if (!value) throw new Exception("Custom widget invariant failed."); }
+        test("Desktop widget starters create independent valid draft definitions",()=>
+        {
+            var before=new Settings();string unchanged=JsonSerializer.Serialize(before);
+            var first=SettingsWindow.CreateDesktopStarter("system");var second=SettingsWindow.CreateDesktopStarter("system");
+            Assert(first.Id==second.Id&&first.Blocks.SequenceEqual(new[]{"cpu","ram","gpu"})&&first.Enabled&&first.ShowWhen=="Always");
+            first.Blocks.Clear();Assert(second.Blocks.Count==3&&JsonSerializer.Serialize(before)==unchanged);
+            before.CustomIslandWidgets.Add(new(){Blocks=["cpu","ram","gpu"]});
+            Assert(SettingsWindow.FindDesktopStarter(before,"system")==null);
+            before.CustomIslandWidgets.Add(first);
+            Assert(SettingsWindow.FindDesktopStarter(before,"system")==first);
+            foreach(string id in new[]{"day","focus","network","power"})
+            {
+                var widget=SettingsWindow.CreateDesktopStarter(id);
+                Assert(widget.Id!=first.Id&&widget.Blocks.Count>0&&widget.Blocks.All(block=>CustomWidgetCatalog.Blocks.Any(option=>option.Id==block)));
+            }
+        });
         test("Temporary floating notes expire only on schedule and distinguish hide from delete",()=>
         {
             var now=DateTimeOffset.UtcNow;var note=new FloatingNoteData{ExpiresAt=now.AddMinutes(1),Text="Synthetic"};
@@ -119,16 +136,27 @@ internal static class CustomWidgetTests
         test("Appearance packs apply only visual choices and preserve existing dock, widget and library positions",()=>
         {
             var s=new Settings{MayDockOffsetX=120,MayDockOffsetY=-20,MayDockLibraryAllFieldWidth=65,Horizontal=32,GlassOpacity=.77,MayFinderStyle="Dark",CustomIslandWidgets=[new(){Width=280,Position=new(){X=.25,Y=.4}}]};
-            var prior=AppearancePackPolicy.Capture(s,"Personal");s.AppearancePacks.Add(prior);AppearancePackPolicy.Apply(s,AppearancePackPolicy.BuiltIn[0].Pack);
+            var prior=AppearancePackPolicy.Capture(s,"Personal");s.AppearancePacks.Add(prior);AppearancePackPolicy.Apply(s,AppearancePackPolicy.BuiltIn.First(entry=>entry.Caption=="Clear neutral glass").Pack);
             Assert(s.MayFinderStyle=="Glass"&&s.GlassOpacity==.35&&s.MayDockOffsetX==120&&s.MayDockOffsetY==-20&&s.MayDockLibraryAllFieldWidth==65&&s.Horizontal==32&&s.CustomIslandWidgets.Single().Position.X==.25);
             Assert(AppearancePackPolicy.Restore(s)&&s.GlassOpacity==.77&&s.MayFinderStyle=="Dark");
             var restored=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(s))!;restored.Normalize();Assert(restored.AppearancePacks.Single().Name=="Personal"&&restored.GlassOpacity==.77);
         });
-        test("Recent file addon independent screen edge uses an inward popup and retains the dock edge",()=>
+        test("Profiles saved with the removed recent files addon load and drop it on save",()=>
         {
-            var work=new System.Windows.Rect(0,0,1920,1080);var s=new Settings{MayDockEdge="Bottom",MayDockRecentAddonEdge="Top"};s.Normalize();
-            Assert(s.MayDockEdge=="Bottom"&&s.MayDockRecentAddonEdge=="Top"&&RecentFilesEdgeAddon.Bounds(work,"Top",1).Top==8);
-            Assert(RecentFilesEdgeAddon.Placement("Top")==System.Windows.Controls.Primitives.PlacementMode.Bottom&&RecentFilesEdgeAddon.Placement("Left")==System.Windows.Controls.Primitives.PlacementMode.Right&&RecentFilesEdgeAddon.Placement("Right")==System.Windows.Controls.Primitives.PlacementMode.Left);
+            var s=JsonSerializer.Deserialize<Settings>("""
+                {
+                  "MayDockEdge": "Bottom",
+                  "MayDockRecentAddonEdge": "Top",
+                  "MayDockRecentDockSide": "End",
+                  "MayDockRecentFilesEnabled": true,
+                  "MayDockDisplayProfiles": [
+                    { "MonitorId": "fixture-left", "MayDockEdge": "Left", "MayDockRecentDockSide": "Corner", "MayDockRecentFilesEnabled": true }
+                  ]
+                }
+                """)!;
+            s.Normalize();
+            Assert(s.MayDockEdge=="Bottom"&&s.MayDockDisplayProfiles.Single().MayDockEdge=="Left");
+            Assert(!JsonSerializer.Serialize(s).Contains("MayDockRecent",StringComparison.Ordinal));
         });
     }
 }

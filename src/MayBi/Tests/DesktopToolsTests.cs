@@ -123,6 +123,13 @@ internal static class DesktopToolsTests
     }
     private static async Task PhoneLoopback(Action<string,bool> check)
     {
+        // The phone pages follow the UI language; these assertions check the Russian page.
+        Localization.Configure(new Settings{UiLanguage="ru"});
+        try{await PhoneLoopbackCore(check);}
+        finally{Localization.Configure(new Settings());}
+    }
+    private static async Task PhoneLoopbackCore(Action<string,bool> check)
+    {
         string folder=Path.Combine(Path.GetTempPath(),"MayBi-phone-fixture-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);string path=Path.Combine(folder,"synthetic.txt");
         byte[] payload=Encoding.UTF8.GetBytes("MayBi isolated synthetic transfer fixture — no user files.");await File.WriteAllBytesAsync(path,payload);
         try
@@ -141,7 +148,11 @@ internal static class DesktopToolsTests
             check("Phone loopback serves exact selected payload with completed progress",received.SequenceEqual(payload)&&transfer.Sent==payload.Length&&transfer.Completed&&transfer.IsActive);
             transfer.Dispose();await Task.Delay(100);
             bool canceled=false;try{await client.GetAsync(transfer.LoopbackUrl);}catch(HttpRequestException){canceled=true;}check("Phone cancel closes listener",canceled&&!transfer.IsActive);
-            using var expires=new PhoneFileTransfer(path,TimeSpan.FromMilliseconds(100),true);await Task.Delay(250);bool expired=false;try{await client.GetAsync(expires.LoopbackUrl);}catch(HttpRequestException){expired=true;}check("Phone receiver expiry closes listener",expired&&!expires.IsActive);
+            using var expires=new PhoneFileTransfer(path,TimeSpan.FromMilliseconds(100),true);bool expired=false;
+            // The expiry timer can run late on a loaded machine, so wait for the listener to close instead of a fixed delay.
+            for(var waited=System.Diagnostics.Stopwatch.StartNew();!expired&&waited.Elapsed<TimeSpan.FromSeconds(10);)
+            {await Task.Delay(100);try{using var _=await client.GetAsync(expires.LoopbackUrl);}catch(HttpRequestException){expired=true;}}
+            check("Phone receiver expiry closes listener",expired&&!expires.IsActive);
             await PhoneDownloadInterruption(folder,check);
         }
         finally{try{Directory.Delete(folder,true);}catch{}}

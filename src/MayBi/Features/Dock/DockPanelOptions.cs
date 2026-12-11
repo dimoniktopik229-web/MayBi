@@ -13,9 +13,6 @@ public partial interface IMayDockSurfaceSettings
     int MayDockZonePercent {get;set;}
     bool MayDockSegmented {get;set;}
     int MayDockSeparatorSize {get;set;}
-    bool MayDockRecentFilesEnabled {get;set;}
-    string MayDockRecentAddonEdge {get;set;}
-    string MayDockRecentDockSide {get;set;}
     bool MayDockFolderHoverPreview {get;set;}
     int MayDockWaveWidth {get;set;}
     string MayDockIndicatorStyle {get;set;}
@@ -34,9 +31,6 @@ public sealed partial class Settings
     public int MayDockZonePercent {get;set;}=100;
     public bool MayDockSegmented {get;set;}
     public int MayDockSeparatorSize {get;set;}=12;
-    public bool MayDockRecentFilesEnabled {get;set;}
-    public string MayDockRecentAddonEdge {get;set;}="Dock";
-    public string MayDockRecentDockSide {get;set;}="End";
     public bool MayDockFolderHoverPreview {get;set;}
     public int MayDockWaveWidth {get;set;}=110;
     public string MayDockIndicatorStyle {get;set;}="Line";
@@ -55,9 +49,6 @@ public sealed partial class MayDockDisplayProfile
     public int MayDockZonePercent {get;set;}=100;
     public bool MayDockSegmented {get;set;}
     public int MayDockSeparatorSize {get;set;}=12;
-    public bool MayDockRecentFilesEnabled {get;set;}
-    public string MayDockRecentAddonEdge {get;set;}="Dock";
-    public string MayDockRecentDockSide {get;set;}="End";
     public bool MayDockFolderHoverPreview {get;set;}
     public int MayDockWaveWidth {get;set;}=110;
     public string MayDockIndicatorStyle {get;set;}="Line";
@@ -74,8 +65,6 @@ internal static class DockPanelOptions
     internal static void Normalize(IMayDockSurfaceSettings s)
     {
         s.MayDockOffsetX=Math.Clamp(s.MayDockOffsetX,-2000,2000);s.MayDockOffsetY=Math.Clamp(s.MayDockOffsetY,-2000,2000);
-        if(s.MayDockRecentAddonEdge!="Dock"&&!DockPlacement.Edges.Contains(s.MayDockRecentAddonEdge))s.MayDockRecentAddonEdge="Dock";
-        if(s.MayDockRecentDockSide!="Start")s.MayDockRecentDockSide="End";
         s.MayDockZonePercent=Math.Clamp(s.MayDockZonePercent,20,100);s.MayDockSeparatorSize=Math.Clamp(s.MayDockSeparatorSize,4,60);
         s.MayDockWaveWidth=Math.Clamp(s.MayDockWaveWidth,40,300);
         s.MayDockIndicatorStyle=s.MayDockIndicatorStyle is "Line" or "Dot" or "Square" or "Count" or "Halo" or "None"?s.MayDockIndicatorStyle:"Line";
@@ -83,7 +72,7 @@ internal static class DockPanelOptions
         s.MayDockIndicatorOpacity=Math.Clamp(s.MayDockIndicatorOpacity,20,100);
         s.MayDockPinnedSizePercent=Math.Clamp(s.MayDockPinnedSizePercent,65,100);s.MayDockRunningSizePercent=Math.Clamp(s.MayDockRunningSizePercent,65,100);s.MayDockUtilitySizePercent=Math.Clamp(s.MayDockUtilitySizePercent,65,100);
     }
-    internal static string Signature(IMayDockSurfaceSettings s)=>$"{s.MayDockSegmented}/{s.MayDockSeparatorSize}/{s.MayDockRecentFilesEnabled}/{s.MayDockRecentAddonEdge}/{s.MayDockIndicatorStyle}/{s.MayDockIndicatorLength}/{s.MayDockIndicatorThickness}/{s.MayDockIndicatorOpacity}/{s.MayDockPinnedSizePercent}/{s.MayDockRunningSizePercent}/{s.MayDockUtilitySizePercent}";
+    internal static string Signature(IMayDockSurfaceSettings s)=>$"{s.MayDockSegmented}/{s.MayDockSeparatorSize}/{s.MayDockIndicatorStyle}/{s.MayDockIndicatorLength}/{s.MayDockIndicatorThickness}/{s.MayDockIndicatorOpacity}/{s.MayDockPinnedSizePercent}/{s.MayDockRunningSizePercent}/{s.MayDockUtilitySizePercent}";
     internal static Rect Offset(Rect bounds,Rect work,double x,double y,double inset=8)
         =>new(Math.Clamp(bounds.X+x,work.Left+inset,Math.Max(work.Left+inset,work.Right-bounds.Width-inset)),Math.Clamp(bounds.Y+y,work.Top+inset,Math.Max(work.Top+inset,work.Bottom-bounds.Height-inset)),bounds.Width,bounds.Height);
     internal static void ApplyIndicator(Border indicator,IMayDockSurfaceSettings s,bool horizontal,int count,bool active)

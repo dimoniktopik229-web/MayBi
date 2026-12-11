@@ -101,6 +101,8 @@ internal sealed partial class MayDockCoordinator
         if(LibraryCatalogLoading){libraryDirty=true;return;}
         _=RefreshLibraryCatalogAsync();
     }
+    // Tick of the last successful inventory read; opening the library reuses a fresh one.
+    internal long LibraryCatalogStamp{get;private set;}
     internal Task RefreshLibraryCatalogAsync()
     {
         if(disposed||fixture||headless||!Settings.MayDockLibraryEnabled||Dock==null)return Task.CompletedTask;
@@ -125,7 +127,7 @@ internal sealed partial class MayDockCoordinator
                 var known=catalog.Concat(Settings.MayDockLibraryApps).Concat(MayDockLibraryExtras.KnownPins(Settings)).Select(MayDockLibraryPolicy.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 libraryCatalogWindowKeys=keys.Where(p=>known.Contains(p.Key)).ToDictionary(p=>p.Key,p=>p.Value,StringComparer.OrdinalIgnoreCase);
                 if(MayDockLibraryPolicy.DiscoverCatalog(Settings,catalog)){LibraryCatalogRevision++;SaveLibrary();}
-                RebuildLibraryWindowKeys();ObserveLibraryForeground(visibility.Current,true);Library?.RefreshRibbon();
+                RebuildLibraryWindowKeys();ObserveLibraryForeground(visibility.Current,true);Library?.RefreshRibbon();LibraryCatalogStamp=Environment.TickCount64;
             }
         }
         catch(OperationCanceledException){}

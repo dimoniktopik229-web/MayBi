@@ -18,9 +18,12 @@ internal sealed partial class StartCompanionPanel
         var header=new StackPanel();
         var source=new DockPanel();
         var time=UI.Text((entry.RepeatCount>1?$"×{entry.RepeatCount}  ·  ":"")+entry.At.LocalDateTime.ToString("HH:mm"),10,MayFinderAppearance.Muted);DockPanel.SetDock(time,Dock.Right);source.Children.Add(time);
-        var icon=NoticeAvatar.CreateAppIcon(notice,22);icon.Margin=new(0,0,7,0);source.Children.Add(icon);
+        var icon=NoticeAvatar.CreateAppIcon(notice,24);icon.Margin=new(0,0,8,0);source.Children.Add(icon);
+        // An accent dot marks entries that were never opened; expanding the card reads it.
+        var unread=new System.Windows.Shapes.Ellipse{Width=6,Height=6,Fill=UI.Brush(app.Settings.Accent),Margin=new(0,0,6,0),VerticalAlignment=VerticalAlignment.Center,Visibility=entry.Read?Visibility.Collapsed:Visibility.Visible,ToolTip=Localization.Text("Unread")};
+        MayFinderAppearance.Preserve(unread);DockPanel.SetDock(unread,Dock.Right);source.Children.Add(unread);
         var sourceName=UI.Text(InternalNotifications.SourceName(notice),10,MayFinderAppearance.Muted);sourceName.TextTrimming=TextTrimming.CharacterEllipsis;sourceName.TextWrapping=TextWrapping.NoWrap;source.Children.Add(sourceName);header.Children.Add(source);
-        var heading=UI.Text(caption,12);heading.FontWeight=FontWeights.Medium;heading.Margin=new(0,6,0,3);heading.TextTrimming=TextTrimming.CharacterEllipsis;header.Children.Add(heading);
+        var heading=UI.Text(caption,12.5);heading.FontWeight=entry.Read?FontWeights.Medium:FontWeights.SemiBold;heading.Margin=new(0,6,0,3);heading.TextTrimming=TextTrimming.CharacterEllipsis;header.Children.Add(heading);
         if(entry.SnoozedUntil is {} due)header.Children.Add(UI.Text(Localization.Format("Remind at {0}",due.LocalDateTime.ToString("g",Localization.DisplayCulture)),10,MayFinderAppearance.Muted));
         var summary=UI.Text(message,11,MayFinderAppearance.Muted);summary.LineHeight=16*Accessibility.TextScale;summary.MaxHeight=summary.LineHeight*2;summary.TextWrapping=TextWrapping.Wrap;summary.TextTrimming=TextTrimming.CharacterEllipsis;header.Children.Add(summary);
         var details=new StackPanel();
@@ -49,6 +52,15 @@ internal sealed partial class StartCompanionPanel
             if(result==ExternalNotificationDismissResult.NotCurrent)dismiss!.Visibility=Visibility.Collapsed;
             Dispatcher.BeginInvoke(new Action(MeasureNotificationHeight));
         },false,26);dismiss.Margin=new(8,0,0,0);DockPanel.SetDock(dismiss,Dock.Right);actions.Children.Add(dismiss);
+        var files=(notice.Files??Array.Empty<string>()).Where(System.IO.File.Exists).ToArray();
+        if(files.Length>0)
+        {
+            var fileActions=new StackPanel{Orientation=Orientation.Horizontal};
+            var openFile=UI.CaptionButton(files.Length==1?"Open":"Open first",()=>{if(!synthetic)OpenNoticeFile(files[0],false);});
+            var reveal=UI.CaptionButton("Show in folder",()=>{if(!synthetic)OpenNoticeFile(files[0],true);});
+            foreach(var button in new[]{openFile,reveal}){button.FontSize=10;button.Background=System.Windows.Media.Brushes.Transparent;button.Margin=new(0,0,4,0);fileActions.Children.Add(button);}
+            actions.Children.Add(fileActions);
+        }
         if(notice.Kind=="external"&&!string.IsNullOrWhiteSpace(notice.AppId))
         {
             var open=UI.CaptionButton("Open app",()=>{if(!synthetic)ExternalAppLauncher.Open(notice.AppId);});open.FontSize=10;open.HorizontalAlignment=HorizontalAlignment.Left;open.Background=System.Windows.Media.Brushes.Transparent;actions.Children.Add(open);
@@ -70,7 +82,7 @@ internal sealed partial class StartCompanionPanel
         ApplyState();
         void Changed()
         {
-            if(disclosure.IsExpanded){expandedNotices.Add(identity);app.Notifications.MarkRead(entry);}else expandedNotices.Remove(identity);
+            if(disclosure.IsExpanded){expandedNotices.Add(identity);app.Notifications.MarkRead(entry);unread.Visibility=Visibility.Collapsed;heading.FontWeight=FontWeights.Medium;}else expandedNotices.Remove(identity);
             ApplyState();
             // The notification stays in this window; its existing outer scrollbar
             // keeps arbitrarily long messages within the available screen height.
@@ -83,6 +95,50 @@ internal sealed partial class StartCompanionPanel
         }
         disclosure.Expanded+=(_,_)=>Changed();disclosure.Collapsed+=(_,_)=>Changed();
         return disclosure;
+    }
+
+    private void OpenNoticeFile(string path,bool reveal)
+    {
+        try
+        {
+            if(!System.IO.File.Exists(path))return;
+            if(reveal)ExplorerLaunch.TryRevealConfiguredItem(path);
+            else ShortcutService.Open(new Shortcut{Name=System.IO.Path.GetFileName(path),Target=path});
+        }
+        catch(Exception ex){app.Store.Log(ex);notificationActionStatus=Localization.Text("Could not open item");Render();}
+    }
+
+    // "All · Downloads · Apps" segmented filter with counts, and a clear button at the end of the row.
+    private FrameworkElement NotificationKindChips(NoticeEntry[] history,Action changed)
+    {
+        var row=new Grid{Margin=new(0,0,0,10)};row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        var segments=new System.Windows.Controls.Primitives.UniformGrid{Rows=1};
+        var track=new Border{CornerRadius=new(11),Padding=new(2),Background=MayFinderAppearance.Tile,Child=segments};
+        var buttons=new List<(Button Button,string Kind)>();
+        void Paint()
+        {
+            foreach(var (button,kind) in buttons)
+            {
+                bool selected=kind==notificationKind;
+                button.Background=selected?MayFinderAppearance.Line:System.Windows.Media.Brushes.Transparent;
+                button.Foreground=selected?MayFinderAppearance.Ink:MayFinderAppearance.Muted;button.FontWeight=selected?FontWeights.SemiBold:FontWeights.Normal;
+                System.Windows.Automation.AutomationProperties.SetItemStatus(button,selected?Localization.Text("Selected"):"");
+            }
+        }
+        foreach(string kind in NotificationKindFilter.Kinds)
+        {
+            int count=NotificationKindFilter.Count(history,kind);
+            string label=Localization.Text(NotificationKindFilter.Caption(kind))+(kind!=NotificationKindFilter.All&&count>0?$" {count}":"");
+            var button=UI.Button(label,()=>{notificationKind=kind;Paint();changed();});
+            UI.LocalizedName(button,NotificationKindFilter.Caption(kind));
+            button.Tag=new CornerRadius(9);button.BorderThickness=new(0);button.FontSize=11;button.MinHeight=26;button.Height=26;button.Padding=new(6,0,6,0);button.Margin=new(0);
+            MayFinderAppearance.Preserve(button);
+            buttons.Add((button,kind));segments.Children.Add(button);
+        }
+        Paint();row.Children.Add(track);
+        var clear=Icons.Button("trash","Clear all",ClearNotificationHistory,false,28);clear.Background=System.Windows.Media.Brushes.Transparent;clear.Margin=new(6,0,0,0);clear.ToolTip=Localization.Text("Clear all");clear.IsEnabled=history.Length>0;clear.Opacity=history.Length>0?1:.35;
+        Grid.SetColumn(clear,1);row.Children.Add(clear);
+        return row;
     }
 
     private void RemoveNotificationEntry(NoticeEntry entry,bool dismissedInWindows=false)

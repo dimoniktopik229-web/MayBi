@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -16,12 +16,12 @@ public sealed partial class SettingsWindow
 {
     private static readonly string[] AppearanceNavStyles = ["Dots","Bars","Icons","IconsLabels"];
     private static readonly string[] AppearanceNavLabels = ["Dots","Dashes","Icons only","Icons + labels"];
-    private static readonly string[] GlassPalettes = ["Neutral","Original","Warm","Custom"];
-    private static readonly string[] GlassPaletteLabels = ["Neutral glass","Original cool glass","Warm glass","Custom glass tint"];
+    private static readonly string[] GlassPalettes = ["Neutral","Original","Warm","Custom","Wallpaper"];
+    private static readonly string[] GlassPaletteLabels = ["Neutral glass","Original cool glass","Warm glass","Custom glass tint","Glass tinted by wallpaper"];
     private static readonly string[] TimerLookIds = ["Auto","Liquid","Spring","Quiet"];
     private static readonly string[] TimerLookLabels = ["Auto","Liquid glass","Soft spring","Quiet appearance"];
     private static readonly Dictionary<string,BitmapImage> AppearanceArt = new(StringComparer.Ordinal);
-    private sealed record AppearanceOption(string Id,string Title,string Help,string Icon,bool Detailed=false);
+    private sealed record AppearanceOption(string Id,string Title,string Help,string Icon,bool Detailed=false,string? Art=null);
     private sealed record AppearanceGroup(string Section,string Title,string Help,string Art,AppearanceOption[] Options);
     private sealed record AppearanceEditor(FrameworkElement View,Func<string>? Value=null);
     private sealed record AppearanceSavedPack(string Caption, AppearancePack Pack, bool Custom);
@@ -29,11 +29,14 @@ public sealed partial class SettingsWindow
     [
         new("Theme","MayBi theme","Theme, glass opacity and tint.","theme",
         [
+            new("looks","Ready-made looks","Try a whole look in the preview. Apply saves it.","layers"),
             new("style","Theme","Liquid glass, solid themes or the Windows app mode.","sun"),
+            new("wallpaperSample","Preview wallpaper","Check the theme over light and dark wallpaper. Only the preview changes.","image"),
             new("glassOpacity","Glass opacity","Adjust the glass surface independently of text and icons.","layers"),
             new("palette","Glass color palette","Choose a tint for MayBi glass surfaces.","palette"),
             new("tint","Custom glass tint","Picking a color switches to the custom palette.","droplet"),
-            new("tintStrength","Glass tint intensity","How strongly the custom color tints the glass.","sliders")
+            new("tintStrength","Glass tint intensity","How strongly the custom color tints the glass.","sliders"),
+            new("uiAccent","Interface accent","Color of selections, switches and highlights in Settings and menus.","accent-switch")
         ]),
         new("Shape","Island shape","An edge notch or a floating capsule.","shape",
         [
@@ -63,6 +66,10 @@ public sealed partial class SettingsWindow
             new("controlBorder","Control outlines","Border color of buttons, inputs and small windows.","maximize"),
             new("selection","Selected controls","Fill of the active tab or chosen item.","check")
         ]),
+        new("Context menus","Context menus","Choose the appearance of MayBi right-click menus.","controls",
+        [
+            new("contextMenuStyle","Right-click menu style","Choose the appearance of MayBi right-click menus.","layers")
+        ]),
         new("Typography","Text weight","Choose emphasis for the music title and panel headings.","text",
         [
             new("boldMedia","Bold media titles","Changes the song title independently of other text.","music"),
@@ -84,20 +91,20 @@ public sealed partial class SettingsWindow
         ]),
         new("Pet appearance","MayBi character","Character, reactions and how the timer appears.","pet",
         [
-            new("character","Pet character","Each pet keeps its own appearance and reactions.","pet"),
-            new("petColor","Pet body color","Choose a color for the character body.","brush",true),
-            new("hat","Small hat","Adds a hat to the selected character.","hat",true),
-            new("mood","Pet mood","Choose the expression your pet shows at rest.","smile",true),
-            new("sparkPointer","Follow the cursor","Spark turns her head and looks toward the cursor.","spark"),
-            new("sparkIdle","Idle animation","Spark moves gently while resting in the island.","activity"),
-            new("petReduced","Reduce pet motion","Limits movement in the character reactions.","activity",true),
-            new("resetPet","Reset this pet","Restore the selected pet’s default preferences.","reset",true),
-            new("petAnimations","Preview pet animations","Try sample reactions and timer phases.","play"),
-            new("petLive","Live pet reactions","Short reactions to everyday actions in MayBi.","heart"),
-            new("petRare","Rare pet scenes","Occasional scenes during eligible events.","star"),
-            new("petChance","Rare scene chance","Chance at each eligible event after the cooldown.","dice",true),
-            new("petPause","Pause between rare scenes","How long before another rare scene can appear.","hourglass",true),
-            new("timerLook","Timer appearance","How the countdown capsule reveals beside the character.","timer")
+            new("character","Pet character","Each pet keeps its own appearance and reactions.","pet",Art:"pet-editor-character"),
+            new("petColor","Pet body color","Choose a color for the character body.","brush",true,"tile-appearance-material"),
+            new("hat","Small hat","Adds a hat to the selected character.","hat",true,"tile-pet-appearance"),
+            new("mood","Pet mood","Choose the expression your pet shows at rest.","smile",true,"pet-editor-mood"),
+            new("sparkPointer","Follow the cursor","Spark turns her head and looks toward the cursor.","mouse",Art:"tile-island-mouse"),
+            new("sparkIdle","Idle animation","Spark moves gently while resting in the island.","widget-meter",Art:"motion"),
+            new("petReduced","Reduce pet motion","Limits movement in the character reactions.","minus",true,"pet-editor-motion"),
+            new("resetPet","Reset this pet","Restore the selected pet’s default preferences.","reset",true,"tile-app-reset"),
+            new("petAnimations","Preview pet animations","Try sample reactions and timer phases.","nav-media",Art:"tile-motion-rendering"),
+            new("petLive","Live pet reactions","Short reactions to everyday actions in MayBi.","heart",Art:"tile-activity-capsules"),
+            new("petRare","Rare pet scenes","Occasional scenes during eligible events.","star",Art:"tile-automatic-activity"),
+            new("petChance","Rare scene chance","Chance at each eligible event after the cooldown.","dice",true,"tile-appearance-controls"),
+            new("petPause","Pause between rare scenes","How long before another rare scene can appear.","hourglass",true,"tile-quiet-hours"),
+            new("timerLook","Timer appearance","How the countdown capsule reveals beside the character.","nav-focus",Art:"tile-stopwatch")
         ])
     ];
     private static readonly AppearanceOption AppearanceReset = new("resetPage","Reset this category",
@@ -109,12 +116,14 @@ public sealed partial class SettingsWindow
     private readonly Dictionary<string,Button> appearanceRows = new(StringComparer.Ordinal);
     private Action? layoutAppearanceRows;
 
-    private void AppearancePage()
+    private void AppearancePage(bool pet=false)
     {
         var s=Draft;
         appearanceRows.Clear();
         appearancePackExample=null;
-        var visibleGroups=AppearanceGroups.Where(group=>ShowAllSettings||EssentialSetting("Appearance",group.Section)).ToArray();
+        var visibleGroups=AppearanceGroups.Where(group=>pet
+            ?group.Section=="Pet appearance"
+            :group.Section is not ("Settings material" or "Pet appearance")&&(ShowAllSettings||EssentialSetting("Appearance",group.Section))).ToArray();
         var editors=new Dictionary<string,AppearanceEditor>(StringComparer.Ordinal);
         void Add(string id,FrameworkElement element,Func<string>? value=null)=>editors[id]=new(element,value);
         void Switch(string id,bool state,Action<bool> stage)
@@ -163,72 +172,83 @@ public sealed partial class SettingsWindow
         }
         void ActionRow(string id,string title,string caption,Action action)=>Add(id,GeneralAction(title,caption,action));
 
-        Choice("style",s.MayFinderStyle,AppearanceTheme.Choices,AppearanceTheme.Labels,value=>s.MayFinderStyle=value);
-        Range("glassOpacity",s.GlassOpacity*100,20,100,"%",value=>s.GlassOpacity=value/100);
-        var palette=Choice("palette",s.GlassPalette,GlassPalettes,GlassPaletteLabels,value=>s.GlassPalette=value);
-        ColorChoice("tint","Custom glass tint",s.GlassTintColor,["#909090","#FFFFFF","#1D1D1D","#B6A699","#8195B8"],value=>
+        void AddAppearanceEditors()
         {
-            s.GlassTintColor=value;
-            s.GlassPalette="Custom";
-            // The palette is another row. Updating it must not steal the preview.
-            palette.SelectedIndex=3;
-            AppearanceOptions.Refresh(palette);
-        });
-        Range("tintStrength",s.GlassTintStrength*100,0,100,"%",value=>s.GlassTintStrength=value/100);
-        Choice("shape",s.Preset,["Mac","iPhone"],["Notch","Pill"],value=>
-        {
-            s.Preset=value;
-            s.Top=value=="Mac"?0:Math.Max(8,s.Top);
-        });
-
-        Switch("same",IslandPalette.SameColor(s),value=>{s.CollapsedSameColor=value;QueueAppearanceRebuild();});
-        bool shared=IslandPalette.SameColor(s);
-        ColorChoice("islandColor",shared?"Island color":"Expanded island color",s.Background,
-            ["#000000","#FFFFFF","#182028","#25221E"],value=>
+            Add("looks",AppearanceLooksEditor(),AppearanceLooksValue);
+            Add("wallpaperSample",WallpaperSampleEditor(),WallpaperSampleValue);
+            Choice("style",s.MayFinderStyle,AppearanceTheme.Choices,AppearanceTheme.Labels,value=>s.MayFinderStyle=value);
+            Range("glassOpacity",s.GlassOpacity*100,20,100,"%",value=>s.GlassOpacity=value/100);
+            var palette=Choice("palette",s.GlassPalette,GlassPalettes,GlassPaletteLabels,value=>s.GlassPalette=value);
+            ColorChoice("tint","Custom glass tint",s.GlassTintColor,["#909090","#FFFFFF","#1D1D1D","#B6A699","#8195B8"],value=>
             {
-                bool first=s.CollapsedSameColor==null;
-                s.Background=value;
-                s.CollapsedSameColor??=true;
-                if(first)UpdateAppearanceRowVisibility();
+                s.GlassTintColor=value;
+                s.GlassPalette="Custom";
+                // The palette is another row. Updating it must not steal the preview.
+                palette.SelectedIndex=3;
+                AppearanceOptions.Refresh(palette);
             });
-        ColorChoice("collapsedColor","Collapsed island color",s.CollapsedBackground,["#000000","#FFFFFF","#2E3036","#3D4350"],value=>s.CollapsedBackground=value);
-        Range("collapsedOpacity",s.CollapsedOpacity*100,20,100,"%",value=>s.CollapsedOpacity=value/100);
-        ActionRow("useTheme","Use MayBi theme material","Restore",()=>{s.CollapsedSameColor=null;Save();Navigate(current);});
-        ColorChoice("accent","Accent color",s.Accent,["#FFFFFF","#E3D2AF","#A8C6F2","#B7D6BC"],value=>s.Accent=value);
-        Range("opacity",s.Opacity*100,65,100,"%",value=>s.Opacity=value/100);
-        Switch("blackGlass",s.GlassStyle,value=>s.GlassStyle=value);
-        Switch("album",s.AlbumAccent,value=>s.AlbumAccent=value);
-        Choice("contrast",s.AdaptiveContrast,["Off","Auto","Strong","Manual"],["Off","Auto","More contrast","Manual"],value=>s.AdaptiveContrast=value);
-        Range("manualOpacity",s.ManualContrastOpacity*100,20,100,"%",value=>s.ManualContrastOpacity=value/100);
-        Range("glassStrength",s.GlassStrength*100,0,100,"%",value=>s.GlassStrength=value/100);
-        ColorChoice("controlFill","Control background",s.ControlFill,["#16171B","#101010","#15202A","#211E1B"],value=>s.ControlFill=value);
-        ColorChoice("controlBorder","Control outlines",s.ControlBorder,["#303238","#202125","#4B5664","#645C50"],value=>s.ControlBorder=value);
-        ColorChoice("selection","Selected controls",s.SelectionFill,["#34373E","#22252B","#304455","#514A3D"],value=>s.SelectionFill=value);
-        Switch("boldMedia",s.BoldMediaTitle,value=>s.BoldMediaTitle=value);
-        Switch("boldHeadings",s.BoldHeadings,value=>s.BoldHeadings=value);
-        Choice("panelDots",s.PanelNavigationStyle,AppearanceNavStyles,AppearanceNavLabels,value=>s.PanelNavigationStyle=value);
-        Choice("material",SettingsBackdrop.Requested(s),SettingsBackdrop.Choices,SettingsBackdrop.Choices,value=>s.SettingsMaterial=value);
-        AddAppearancePackEditors(editors);
-        Choice("character",s.PetCharacter,PetCharacters.Ids,PetCharacters.Ids.Select(PetCharacters.Caption).ToArray(),value=>{s.SelectPetCharacter(value);QueueAppearanceRebuild();});
-        ColorChoice("petColor","Pet body color",s.PetBodyColor,[],value=>{if(Settings.ValidPetBodyColor(value))s.PetBodyColor=value;});
-        Switch("hat",s.PetEditorHat,value=>s.PetEditorHat=value);
-        string[] moods=s.PetCharacter=="Spark"?["Calm","Happy","Curious"]:["Calm","Happy"];
-        Choice("mood",s.PetEditorMood,moods,moods,value=>s.PetEditorMood=value);
-        Switch("sparkPointer",s.PetSparkFollowPointer,value=>s.PetSparkFollowPointer=value);
-        Switch("sparkIdle",s.PetSparkIdleMotion,value=>s.PetSparkIdleMotion=value);
-        Switch("petReduced",s.PetEditorReduceMotion,value=>s.PetEditorReduceMotion=value);
-        ActionRow("resetPet","Reset this pet","Restore",()=>
+            Range("tintStrength",s.GlassTintStrength*100,0,100,"%",value=>s.GlassTintStrength=value/100);
+            ColorChoice("uiAccent","Interface accent",s.UiAccent,[SettingsTheme.DefaultAccent,"#D9CCFF","#9FD3FF","#FFFFFF","#4F6BFF","#FFB38A"],value=>s.UiAccent=value);
+            Choice("shape",s.Preset,["Mac","iPhone"],["Notch cutout","Pill"],value=>
+            {
+                s.Preset=value;
+                s.Top=value=="Mac"?0:Math.Max(8,s.Top);
+            });
+
+            Switch("same",IslandPalette.SameColor(s),value=>{s.CollapsedSameColor=value;QueueAppearanceRebuild();});
+            bool shared=IslandPalette.SameColor(s);
+            ColorChoice("islandColor",shared?"Island color":"Expanded island color",s.Background,
+                ["#000000","#FFFFFF","#182028","#25221E"],value=>
+                {
+                    bool first=s.CollapsedSameColor==null;
+                    s.Background=value;
+                    s.CollapsedSameColor??=true;
+                    if(first)UpdateAppearanceRowVisibility();
+                });
+            ColorChoice("collapsedColor","Collapsed island color",s.CollapsedBackground,["#000000","#FFFFFF","#2E3036","#3D4350"],value=>s.CollapsedBackground=value);
+            Range("collapsedOpacity",s.CollapsedOpacity*100,20,100,"%",value=>s.CollapsedOpacity=value/100);
+            ActionRow("useTheme","Use MayBi theme material","Restore",()=>{s.CollapsedSameColor=null;Save();Navigate(current);});
+            ColorChoice("accent","Accent color",ThemePalette.Hex(ThemeSurface.Island, s),["#FFFFFF","#E3D2AF","#A8C6F2","#B7D6BC"],value=>ThemePalette.SetLegacyAccent(s, value));
+            Range("opacity",s.Opacity*100,65,100,"%",value=>s.Opacity=value/100);
+            Switch("blackGlass",s.GlassStyle,value=>s.GlassStyle=value);
+            Switch("album",s.AlbumAccent,value=>s.AlbumAccent=value);
+            Choice("contrast",s.AdaptiveContrast,["Off","Auto","Strong","Manual"],["Off","Auto","More contrast","Manual"],value=>s.AdaptiveContrast=value);
+            Range("manualOpacity",s.ManualContrastOpacity*100,20,100,"%",value=>s.ManualContrastOpacity=value/100);
+            Range("glassStrength",s.GlassStrength*100,0,100,"%",value=>s.GlassStrength=value/100);
+            ColorChoice("controlFill","Control background",s.ControlFill,["#16171B","#101010","#15202A","#211E1B"],value=>s.ControlFill=value);
+            ColorChoice("controlBorder","Control outlines",s.ControlBorder,["#303238","#202125","#4B5664","#645C50"],value=>s.ControlBorder=value);
+            ColorChoice("selection","Selected controls",s.SelectionFill,["#34373E","#22252B","#304455","#514A3D"],value=>s.SelectionFill=value);
+            Choice("contextMenuStyle",s.ContextMenuStyle,["Classic","Glass"],["Classic menus","Glass menus"],value=>s.ContextMenuStyle=value);
+            Switch("boldMedia",s.BoldMediaTitle,value=>s.BoldMediaTitle=value);
+            Switch("boldHeadings",s.BoldHeadings,value=>s.BoldHeadings=value);
+            Choice("panelDots",s.PanelNavigationStyle,AppearanceNavStyles,AppearanceNavLabels,value=>s.PanelNavigationStyle=value);
+            Choice("material",SettingsBackdrop.Requested(s),SettingsBackdrop.Choices,SettingsBackdrop.Choices,value=>s.SettingsMaterial=value);
+            AddAppearancePackEditors(editors);
+        }
+        void AddPetEditors()
         {
-            s.ResetCurrentPetPreferences();
-            Save();Navigate(current);
-        });
-        ActionRow("petAnimations","Preview pet animations","Open animation player",()=>new PetAnimationPreviewWindow(s){Owner=this}.ShowDialog());
-        Switch("petLive",s.PetLiveReactions,value=>s.PetLiveReactions=value);
-        Switch("petRare",s.PetRareReactions,value=>s.PetRareReactions=value);
-        Range("petChance",s.PetReactionChance,0,100,"%",value=>s.PetReactionChance=(int)value);
-        Range("petPause",s.PetReactionCooldownSeconds,10,600,"s",value=>s.PetReactionCooldownSeconds=(int)value,10);
-        Choice("timerLook",s.PowerTimerAppearance,TimerLookIds,TimerLookLabels,value=>s.PowerTimerAppearance=value);
-        ActionRow("resetPage",AppearanceReset.Title,"Reset preferences",()=>ResetPreferences("Appearance"));
+            Choice("character",s.PetCharacter,PetCharacters.Ids,PetCharacters.Ids.Select(PetCharacters.Caption).ToArray(),value=>{s.SelectPetCharacter(value);QueueAppearanceRebuild();});
+            ColorChoice("petColor","Pet body color",s.PetBodyColor,[],value=>{if(Settings.ValidPetBodyColor(value))s.PetBodyColor=value;});
+            Switch("hat",s.PetEditorHat,value=>s.PetEditorHat=value);
+            string[] moods=s.PetCharacter=="Spark"?["Calm","Happy","Curious"]:["Calm","Happy"];
+            Choice("mood",s.PetEditorMood,moods,moods,value=>s.PetEditorMood=value);
+            Switch("sparkPointer",s.PetSparkFollowPointer,value=>s.PetSparkFollowPointer=value);
+            Switch("sparkIdle",s.PetSparkIdleMotion,value=>s.PetSparkIdleMotion=value);
+            Switch("petReduced",s.PetEditorReduceMotion,value=>s.PetEditorReduceMotion=value);
+            ActionRow("resetPet","Reset this pet","Restore",()=>
+            {
+                s.ResetCurrentPetPreferences();
+                Save();Navigate(current);
+            });
+            ActionRow("petAnimations","Preview pet animations","Open animation player",OpenIslandPetStudio);
+            Switch("petLive",s.PetLiveReactions,value=>s.PetLiveReactions=value);
+            Switch("petRare",s.PetRareReactions,value=>s.PetRareReactions=value);
+            Range("petChance",s.PetReactionChance,0,100,"%",value=>s.PetReactionChance=(int)value);
+            Range("petPause",s.PetReactionCooldownSeconds,10,600,"s",value=>s.PetReactionCooldownSeconds=(int)value,10);
+            Choice("timerLook",s.PowerTimerAppearance,TimerLookIds,TimerLookLabels,value=>s.PowerTimerAppearance=value);
+        }
+        if(pet)AddPetEditors();else AddAppearanceEditors();
+        ActionRow("resetPage",AppearanceReset.Title,"Reset preferences",()=>ResetPreferences(current));
 
         BuildAppearanceRows(visibleGroups,editors);
     }
@@ -238,7 +258,7 @@ public sealed partial class SettingsWindow
         int revision=navigationRevision;
         _=Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,()=>
         {
-            if(current=="Appearance"&&revision==navigationRevision)Navigate(current);
+            if(current is "Appearance" or IslandPetCategory&&revision==navigationRevision)Navigate(current);
         });
     }
 
@@ -252,9 +272,9 @@ public sealed partial class SettingsWindow
             HorizontalContentAlignment=HorizontalAlignment.Stretch};
         AppearanceSavedPack? Chosen()=>choice.SelectedIndex>=0?entries[choice.SelectedIndex]:null;
         UI.LocalizedName(choice,"Appearance pack");
-        string[] names=["clear","warm","matte","light","dark"];
+        string[] names=["wallpaper","white","black","graphite","clear","warm","matte","light","dark"];
         AppearanceOptions.Decorate(choice,"pack",s,
-            entries.Select((entry,index)=>entry.Custom?entry.Pack.Id:names[index]).ToArray(),
+            entries.Select((entry,index)=>entry.Custom||index>=names.Length?entry.Pack.Id:names[index]).ToArray(),
             item=>entries.First(entry=>ReferenceEquals(entry.Pack,item)).Caption);
         var apply=GeneralAction("Apply appearance pack","Select",()=>
         {
@@ -273,6 +293,26 @@ public sealed partial class SettingsWindow
         var actions=new WrapPanel{Margin=new(0,5,0,0),Children={apply,remove}};
         remove.Margin=new(5,0,0,0);
         packPanel.Children.Add(actions);
+        // Every pack as a thumbnail: a click shows it in the preview, a double click applies it.
+        var gallery=new System.Windows.Controls.Primitives.UniformGrid{Columns=2,Margin=new(-3,10,-3,0)};
+        var frames=new List<Border>();
+        void Mark(){for(int i=0;i<frames.Count;i++)frames[i].BorderBrush=i==choice.SelectedIndex?SettingsTheme.NeutralAccent:Brushes.Transparent;}
+        for(int i=0;i<entries.Length;i++)
+        {
+            int index=i;var entry=entries[i];
+            var label=UI.Caption(entry.Caption,11,SettingsTheme.Bone);label.TextTrimming=TextTrimming.CharacterEllipsis;label.TextWrapping=TextWrapping.NoWrap;label.MaxWidth=114;label.Margin=new(2,4,2,0);label.ToolTip=entry.Caption;
+            var frame=new Border{BorderThickness=new(1.5),CornerRadius=new(12),Padding=new(2),Child=PresetThumbnail(entry.Pack,112,64)};
+            var thumb=new Button{Content=new StackPanel{Children={frame,label}},Padding=new(3),Margin=new(0,0,0,4),Background=Brushes.Transparent,
+                BorderThickness=new(0),Tag=new CornerRadius(12),HorizontalContentAlignment=HorizontalAlignment.Left,Cursor=System.Windows.Input.Cursors.Hand};
+            System.Windows.Automation.AutomationProperties.SetName(thumb,entry.Caption);
+            System.Windows.Automation.AutomationProperties.SetAutomationId(thumb,"appearance-pack-thumb:"+index);
+            thumb.ToolTip=Localization.Text("Double-click to apply");
+            thumb.Click+=(_,_)=>choice.SelectedIndex=index;
+            thumb.MouseDoubleClick+=(_,e)=>{choice.SelectedIndex=index;AppearancePackPolicy.Apply(s,entry.Pack);Save();Navigate(current);e.Handled=true;};
+            frames.Add(frame);gallery.Children.Add(thumb);
+        }
+        Mark();packPanel.Children.Add(gallery);
+        choice.SelectionChanged+=(_,_)=>Mark();
         choice.SelectionChanged+=(_,_) =>
         {
             if(Chosen() is not {} selected)return;
@@ -331,14 +371,15 @@ public sealed partial class SettingsWindow
             if(!rows.TryGetValue(id,out var row)||!Available(row.Option))return;
             if(activeAppearanceOption!=null && rows.TryGetValue(activeAppearanceOption.Id,out var previous))
             {
-                previous.Frame.BorderBrush=SettingsTheme.LineSoft;
+                previous.Frame.BorderBrush=AppearanceRowRim(previous.Option);
                 if(appearanceRows.TryGetValue(previous.Option.Id,out var oldSelector))
                     AutomationProperties.SetItemStatus(oldSelector,"");
             }
             activeAppearanceOption=row.Option;
             activeAppearanceValue=row.Editor.Value;
             illustratedPreviewId=id;
-            row.Frame.BorderBrush=Accessibility.HighContrast?SystemColors.HighlightBrush:HomeAccentInk();
+            row.Frame.BorderBrush=row.Option.Art!=null?SettingsTheme.NeutralAccent:
+                Accessibility.HighContrast?SystemColors.HighlightBrush:HomeAccentInk();
             AutomationProperties.SetItemStatus(appearanceRows[id],Localization.Text("Selected for live preview"));
             RequestAppearancePreview();
             if(reveal)row.Frame.BringIntoView();
@@ -347,6 +388,7 @@ public sealed partial class SettingsWindow
         foreach(var group in groups)
         {
             var body=new StackPanel{Margin=new(10,3,10,8)};
+            if(group.Section=="Pet appearance")SettingsTheme.UseNeutralControls(body.Resources);
             foreach(var option in group.Options)
             {
                 var editor=editors[option.Id];
@@ -369,11 +411,14 @@ public sealed partial class SettingsWindow
         var reset=editors[AppearanceReset.Id];
         var resetRow=CreateAppearanceRow(AppearanceReset,reset.View,()=>Show(AppearanceReset.Id,false));
         rows.Add(AppearanceReset.Id,(resetRow,AppearanceReset,reset));
-        page.Children.Add(resetRow);
+        // The page ends with the shared quiet reset line; it runs this page's own reset action.
+        page.Children.Add(CompactReset(()=>(reset.View as System.Windows.Controls.Primitives.ButtonBase)?.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)),"appearance-row:resetPage"));
         UpdateAppearanceRowVisibility();
         settingUp=false;
+        string defaultOption=groups.SelectMany(group=>group.Options).First().Id;
+        restoreWorkspacePreview=()=>Show(defaultOption,false);
         if(initial!=null&&rows.ContainsKey(initial)&&Available(rows[initial].Option))Show(initial,false);
-        else Show("style",false);
+        else Show(defaultOption,false);
     }
 
     private bool restoringAppearanceDisclosures;
@@ -398,8 +443,9 @@ public sealed partial class SettingsWindow
         var header=SettingsSectionHeader(labels,art);
         disclosure=new Expander{Header=header,Content=body,Foreground=SettingsTheme.Bone};
         SizeSettingsSection(disclosure);
-        UI.LocalizedName(disclosure,glyph==null?FriendlySection(group.Section):group.Title);
+        UI.LocalizedName(disclosure,group.Title);
         AutomationProperties.SetAutomationId(disclosure,"section:"+group.Section);
+        AutomationProperties.SetHelpText(disclosure,Localization.Text(group.Help));
         var card=new AppearanceContourBorder{Tag=group.Section,Child=disclosure,Background=SettingsTheme.Card,BorderBrush=SettingsTheme.LineSoft,
             BorderThickness=new(1),CornerRadius=new(15),Padding=new(9,0,9,0),Margin=new(0,0,0,9)};
         MayFinderAppearance.Preserve(card);
@@ -413,25 +459,75 @@ public sealed partial class SettingsWindow
         return frame;
     }
 
-    private Border CreateContextRow(AppearanceOption option,FrameworkElement control,Action select,string rowPrefix,string controlId,out Button selector,bool fullWidth=false)
+    private Border CreateContextRow(AppearanceOption option,FrameworkElement control,Action select,string rowPrefix,string controlId,out Button selector,
+        bool fullWidth=false,bool divided=false)
     {
-        var layout=new Grid{Margin=new(8,5,8,5)};
+        bool illustrated=option.Art!=null;
+        var layout=new Grid{Margin=divided?new(4,9,4,9):new(8,5,8,5)};
         layout.ColumnDefinitions.Add(new());
         layout.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
         layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        var glyph=new AppearanceContourBorder{Width=31,Height=31,CornerRadius=new(8),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,
-            Background=SettingsTheme.LimeGlow,Child=AppearanceGlyph(option.Icon,17,HomeAccentInk()),Margin=new(0,0,8,0)};
-        DockPanel.SetDock(glyph,Dock.Left);
-        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
         var heading=UI.Caption(option.Id=="islandColor"&&!IslandPalette.SameColor(Draft)?"Expanded island color":option.Title,13,SettingsTheme.Bone);
         heading.FontWeight=FontWeights.SemiBold;
-        labels.Children.Add(heading);
-        labels.Children.Add(UI.Caption(option.Help,11,SettingsTheme.Quiet));
+        var description=UI.Caption(option.Help,11,SettingsTheme.Quiet);
+        FrameworkElement labelRow;
+        FrameworkElement? petIcon=null;
+        Image? illustration=null;
+        if(illustrated)
+        {
+            petIcon=AppearanceGlyph(option.Icon,14,SettingsTheme.Bone);
+            petIcon.VerticalAlignment=VerticalAlignment.Top;
+            petIcon.Margin=new(0,2,6,0);
+            DockPanel.SetDock(petIcon,Dock.Left);
+            var titleRow=new DockPanel{Children={petIcon,heading}};
+            var labels=new Grid{VerticalAlignment=VerticalAlignment.Center};
+            labels.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+            labels.ColumnDefinitions.Add(new());
+            labels.RowDefinitions.Add(new(){Height=GridLength.Auto});
+            labels.RowDefinitions.Add(new(){Height=GridLength.Auto});
+            Grid.SetColumn(titleRow,1);
+            Grid.SetRow(description,1);
+            labels.Children.Add(titleRow);
+            labels.Children.Add(description);
+            if(!Accessibility.HighContrast)
+            {
+                illustration=QuickSetupWindow.Art(option.Art!,48,40);
+                var artSlot=new Grid{VerticalAlignment=VerticalAlignment.Center,Children={illustration}};
+                if(option.Id=="character")
+                {
+                    artSlot.Background=new RadialGradientBrush(
+                        UI.Brush(MayFinderAppearance.Light?"#D5D1CB":"#49474B").Color,Colors.Transparent);
+                    illustration.RenderTransformOrigin=new(.5,.5);
+                    illustration.RenderTransform=new ScaleTransform(1.20,1.20);
+                }
+                Grid.SetRowSpan(artSlot,2);
+                labels.Children.Add(artSlot);
+            }
+            labelRow=labels;
+        }
+        else if(divided)
+        {
+            var glyph=AppearanceGlyph(option.Icon,14,SettingsTheme.Quiet);
+            glyph.Margin=new(0,1,7,0);
+            glyph.VerticalAlignment=VerticalAlignment.Center;
+            DockPanel.SetDock(glyph,Dock.Left);
+            labelRow=new DockPanel{Children={glyph,heading}};
+        }
+        else
+        {
+            var glyph=AppearanceGlyph(option.Icon,16,SettingsTheme.Quiet);
+            glyph.VerticalAlignment=VerticalAlignment.Top;
+            glyph.Margin=new(0,3,8,0);
+            DockPanel.SetDock(glyph,Dock.Left);
+            var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={heading,description}};
+            labelRow=new DockPanel{Children={glyph,labels}};
+        }
         selector=UI.Button(Localization.Text(option.Title),select);
         selector.Background=Brushes.Transparent;selector.BorderThickness=new(0);selector.Padding=new(0,3,4,3);selector.Margin=new(0);
+        if(divided)selector.ToolTip=description.Text;
         selector.HorizontalContentAlignment=HorizontalAlignment.Stretch;
-        selector.Content=new DockPanel{LastChildFill=true,Children={glyph,labels}};
+        selector.Content=labelRow;
         AutomationProperties.SetAutomationId(selector,rowPrefix+option.Id);
         AutomationProperties.SetHelpText(selector,Localization.Text(option.Help));
         layout.Children.Add(selector);
@@ -441,6 +537,11 @@ public sealed partial class SettingsWindow
         UI.LocalizedName(input,option.Id=="pack"?"Appearance pack":heading.Text==Localization.Text("Expanded island color")?"Expanded island color":option.Title);
         AutomationProperties.SetAutomationId(input,controlId);
         AutomationProperties.SetHelpText(input,Localization.Text(option.Help));
+        if((illustrated||divided)&&control is CheckBox && !Accessibility.HighContrast)
+        {
+            control.Resources.Remove("CheckedFill");
+            control.Resources.Remove("CheckedText");
+        }
         layout.Children.Add(control);
         control.Margin=new(9,0,0,0);
         control.VerticalAlignment=VerticalAlignment.Center;
@@ -448,16 +549,41 @@ public sealed partial class SettingsWindow
         void Arrange()
         {
             bool full=fullWidth || control is ColorPicker || layout.ActualWidth<420*Accessibility.TextScale;
+            bool compact=illustration!=null&&layout.ActualWidth>0&&layout.ActualWidth<240*Accessibility.TextScale;
+            if(illustration!=null)
+            {
+                illustration.Width=compact?27:48;
+                illustration.Height=compact?26:40;
+                petIcon!.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
+                var artSlot=(Grid)illustration.Parent;
+                Grid.SetRowSpan(artSlot,compact?1:2);
+            }
+            if(illustrated)
+            {
+                Grid.SetColumn(description,compact?0:1);
+                Grid.SetColumnSpan(description,compact?2:1);
+                description.Margin=compact?new(0,3,0,0):new(0);
+            }
+            double inset=divided?0:illustrated?compact?0:(illustration?.Width??0)+(illustration?.Margin.Right??0):24;
             Grid.SetColumn(control,full?0:1);Grid.SetRow(control,full?1:0);Grid.SetColumnSpan(control,full?2:1);
-            control.Margin=full?new(38,4,0,2):new(8,0,0,0);
-            control.HorizontalAlignment=fullWidth||control is ColorPicker?HorizontalAlignment.Stretch:HorizontalAlignment.Left;
-            if(control is ComboBox || option.Id is "pack" or "savePack")
-                control.Width=full?Math.Min(205,Math.Max(112,layout.ActualWidth-44)):205;
+            control.Margin=full?new(inset,4,0,2):new(8,0,0,0);
+            bool themeChoice=control is ComboBox&&option.Id is "style" or "palette";
+            control.HorizontalAlignment=fullWidth||control is ColorPicker||(divided||themeChoice)&&full&&control is ComboBox
+                ?HorizontalAlignment.Stretch:HorizontalAlignment.Left;
+            if((divided||themeChoice)&&control is ComboBox&&full)
+            {
+                control.Width=double.NaN;
+                if(themeChoice)control.MaxWidth=205;
+            }
+            else if(control is ComboBox || option.Id is "pack" or "savePack")
+                control.Width=full?(illustrated&&layout.ActualWidth>0
+                    ?Math.Clamp(layout.ActualWidth-inset-6,0,205):Math.Clamp(layout.ActualWidth-44,112,205)):205;
         }
         layout.SizeChanged+=(_,args)=>{if(args.WidthChanged)Arrange();};
         Arrange();
-        var frame=new AppearanceContourBorder{Child=layout,Margin=new(0,3,0,3),CornerRadius=new(11),BorderThickness=new(1),
-            BorderBrush=SettingsTheme.LineSoft,Background=SettingsTheme.Card};
+        var frame=new AppearanceContourBorder{Child=layout,Margin=divided?new(0):new(0,3,0,3),CornerRadius=new(divided?0:11),
+            BorderThickness=divided?new(0,0,0,1):new(1),BorderBrush=divided?NeutralRowDivider():AppearanceRowRim(option),
+            Background=divided?Brushes.Transparent:illustrated?PetEditorSurface():SettingsTheme.Card};
         MayFinderAppearance.Preserve(frame);
         // Clicking unused tile space selects its example. The editor keeps its own input behavior.
         frame.PreviewMouseDown+=(_,args)=>
@@ -467,6 +593,15 @@ public sealed partial class SettingsWindow
         control.GotKeyboardFocus+=(_,_)=>select();
         return frame;
     }
+
+    private static Brush AppearanceRowRim(AppearanceOption option)=>option.Art==null||Accessibility.HighContrast?SettingsTheme.LineSoft:
+        UI.Brush(MayFinderAppearance.Light?"#D6D1CB":"#403E42");
+
+    private static Brush PetEditorSurface()=>Accessibility.HighContrast?SystemColors.WindowBrush:
+        UI.Brush(MayFinderAppearance.Light?"#FAF8F5":"#232326");
+
+    private static Brush NeutralRowDivider()=>Accessibility.HighContrast?SystemColors.WindowTextBrush:
+        UI.Brush(MayFinderAppearance.Light?"#D6D1CB":"#3B3A3E");
 
     private static FrameworkElement AppearanceGlyph(string name,double size,Brush brush)
     {
@@ -489,6 +624,8 @@ public sealed partial class SettingsWindow
             "window"=>"M3 4 H21 V20 H3 Z M3 9 H21 M7 13 H11 M7 16 H15",
             "brightness"=>"M12 3 V5 M12 19 V21 M3 12 H5 M19 12 H21 M6 6 L7 7 M17 17 L18 18 M6 18 L7 17 M17 7 L18 6 M12 8 A4 4 0 1 1 11.99 8",
             "check"=>"M4 12 L9 17 20 6",
+            // A switch whose knob carries the accent: the interface accent row, not the island accent.
+            "accent-switch"=>"M7 7 H17 A5 5 0 1 1 17 17 H7 A5 5 0 1 1 7 7 Z M17 9.5 A2.5 2.5 0 1 1 16.99 9.5 M3 21 L6 19",
             "heart"=>"M12 20 C6 16 3 13 3 9 C3 5 8 3 12 7 C16 3 21 5 21 9 C21 13 18 16 12 20 Z",
             "star"=>"M12 3 L14.5 9 21 9.4 16 13.6 17.8 20 12 16.3 6.2 20 8 13.6 3 9.4 9.5 9 Z",
             _=>null

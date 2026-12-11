@@ -88,5 +88,23 @@ internal static class InstallationInputTests
             Reject(()=>InstallPaths.FromArguments(new[]{"--install-dir"},custom));
             Reject(()=>InstallPaths.FromArguments(new[]{"--install-dir",custom,"--install-dir",custom},custom));
         });
+        test("Startup prefers a registered MayBi.exe over the running copy and supports standalone copies",()=>
+        {
+            var directory=Directory.CreateTempSubdirectory("MayBi-startup-fixture-");
+            string installed=Path.Combine(directory.FullName,"MayBi.exe");
+            string running=Path.Combine(directory.FullName,"MayBi-dev.exe");
+            try
+            {
+                Check(StartupService.ResolveExecutable(directory.FullName,running)==running);
+                File.WriteAllText(installed,"synthetic installed executable");
+                Check(StartupService.ResolveExecutable(directory.FullName,running)==installed);
+                Check(StartupService.ResolveExecutable(null,running)==running);
+            }
+            finally
+            {
+                File.Delete(installed);
+                directory.Delete();
+            }
+        });
     }
 }

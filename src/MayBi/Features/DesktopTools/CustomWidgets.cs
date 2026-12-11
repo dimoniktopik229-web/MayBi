@@ -39,8 +39,8 @@ internal sealed class CustomWidgets : IDisposable
         if (wanted != subscribed)
         {
             subscribed = wanted;
-            if (wanted) { app.Updated += Update; visibility.Changed += VisibilityChanged;app.DesktopLibraryVisibilityChanged+=RefreshVisibility;app.Calendar.Changed+=Update;if(app.Weather!=null)app.Weather.Changed+=Update; if (app.FinderWidgets is {} widgets) widgets.Updated += Update; }
-            else { app.Updated -= Update; visibility.Changed -= VisibilityChanged;app.DesktopLibraryVisibilityChanged-=RefreshVisibility;app.Calendar.Changed-=Update;if(app.Weather!=null)app.Weather.Changed-=Update;if (app.FinderWidgets is {} widgets) widgets.Updated -= Update; }
+            if (wanted) { app.Updated += Update; app.Media.Changed += Update; visibility.Changed += VisibilityChanged;app.DesktopLibraryVisibilityChanged+=RefreshVisibility;app.Calendar.Changed+=Update;if(app.Weather!=null)app.Weather.Changed+=Update; if (app.FinderWidgets is {} widgets) widgets.Updated += Update; }
+            else { app.Updated -= Update; app.Media.Changed -= Update; visibility.Changed -= VisibilityChanged;app.DesktopLibraryVisibilityChanged-=RefreshVisibility;app.Calendar.Changed-=Update;if(app.Weather!=null)app.Weather.Changed-=Update;if (app.FinderWidgets is {} widgets) widgets.Updated -= Update; }
         }
         VisibilityChanged(visibility.Current); Update();
     }
@@ -60,7 +60,7 @@ internal sealed class CustomWidgets : IDisposable
     public void Dispose()
     {
         if (disposed) return; disposed = true;
-        app.SettingsChanged -= Reconcile; app.Updated -= Update; visibility.Changed -= VisibilityChanged;app.DesktopLibraryVisibilityChanged-=RefreshVisibility;app.Calendar.Changed-=Update;if(app.Weather!=null){app.Weather.Changed-=Update;app.Weather.SetVisible(this,false);}
+        app.SettingsChanged -= Reconcile; app.Updated -= Update; app.Media.Changed -= Update; visibility.Changed -= VisibilityChanged;app.DesktopLibraryVisibilityChanged-=RefreshVisibility;app.Calendar.Changed-=Update;if(app.Weather!=null){app.Weather.Changed-=Update;app.Weather.SetVisible(this,false);}
         if (app.FinderWidgets is {} widgets) { widgets.Updated -= Update; widgets.RegisterCustomWidgetDemand(MayFinderEdgeDemand.None); }
         foreach (var window in windows.Values) window.Close(); windows.Clear();
     }
@@ -116,7 +116,11 @@ internal sealed class CustomWidgetWindow : StableWindow
             configuredPosition = position;
             placed = false;
         }
-        string next = card.Name + "|" + card.Tint + "|" + card.Width + "|" + string.Join("|", card.Blocks)+$"|{card.HeaderIcon}|{card.MetricFill}|{card.AnimateFill}|{card.ClickAction}|{card.Compact}|{card.Presentation}|{card.ShowWhen}|{card.ShowLabels}";
+        string next = card.Name + "|" + card.Tint + "|" + card.Width + "|" + string.Join("|", card.Blocks)+$"|{card.HeaderIcon}|{card.MetricFill}|{card.AnimateFill}|{card.ClickAction}|{card.Compact}|{card.Style}|{card.Presentation}|{card.ShowWhen}|{card.ShowLabels}";
+        // Compact tiles preserve their palette subtree. Rebuild that subtree
+        // when the effective system/app appearance changes, even if its data did not.
+        if(WidgetPresentation.CustomStyle(card.Style)!="Standard")
+            next+=$"|{MayFinderAppearance.EffectiveStyle}|{Accessibility.HighContrast}|{Motion.SimplifyEffects}|{app.Settings.GlassOpacity}|{GlassTransparency.PaletteKey(app.Settings)}";
         if (next != signature)
         {
             signature = next; Width = card.Width; Build(); placed = false;
@@ -138,6 +142,7 @@ internal sealed class CustomWidgetWindow : StableWindow
     }
     private void Build()
     {
+        if (surface.ContextMenu is {} previous) previous.IsOpen=false;
         view = new CustomWidgetCard(card, MayFinderAppearance.Live,
             close: () => { card.Enabled = false; app.ChangeSettings(); },
             open: () => app.OpenStartFeature(card.ClickAction),
@@ -150,16 +155,59 @@ internal sealed class CustomWidgetWindow : StableWindow
                 catch (InvalidOperationException) { }
                 finally { dragging = false; SavePosition(); }
                 e.Handled = true;
+            },
+            media: () => (app.Media.Artwork, app.Media.Playing),
+            command: verb =>
+            {
+                if(verb=="tasks-open")app.OpenStartFeature("tasks");
+                else if(verb.StartsWith("brightness:",StringComparison.Ordinal)){if(!app.DiagnosticMode && int.TryParse(verb[11..],out int percent))DisplayBrightness.Set(percent);}
+                else if(verb.StartsWith("task:",StringComparison.Ordinal)){app.Productivity.CompleteTask(verb[5..]);UpdateValues();}
+                else _ = app.Media.Command(verb);
             });
         surface.Child = view.Body;
         var menu=new ContextMenu{Background=MayFinderAppearance.Surface,Foreground=MayFinderAppearance.Ink};
-        void choices(string caption,string[] ids,string current,Action<string> change)
-        {var parent=new MenuItem{Header=Localization.Text(caption)};foreach(var id in ids){var selected=id;var item=new MenuItem{Header=Localization.Text(WidgetPresentation.ChoiceCaption(id)),IsCheckable=true,IsChecked=id==current};item.Click+=(_,_)=>{change(selected);app.ChangeSettings();};parent.Items.Add(item);}menu.Items.Add(parent);}
-        choices("Widget size",WidgetPresentation.Sizes,card.Width<=180?"Mini":card.Width>=300?"Wide":"Standard",id=>{card.Width=WidgetPresentation.DesktopWidth(id);card.Compact=id=="Mini";});
-        choices("Meter style",WidgetPresentation.Meters,card.MetricFill?card.Presentation:"Numbers",id=>{card.Presentation=id;card.MetricFill=id!="Numbers";});
-        choices("Widget visibility",WidgetPresentation.DesktopModes,card.ShowWhen,id=>card.ShowWhen=id);
-        var labels=new MenuItem{Header=Localization.Text("Show widget labels"),IsCheckable=true,IsChecked=card.ShowLabels};labels.Click+=(_,_)=>{card.ShowLabels=labels.IsChecked;app.ChangeSettings();};menu.Items.Add(labels);
-        var colors=new MenuItem{Header=Localization.Text("Widget tint")};foreach(var tint in CustomWidgetCatalog.Tints){var choice=new MenuItem{Header=Localization.Text(tint),IsCheckable=true,IsChecked=card.Tint==tint};choice.Click+=(_,_)=>{card.Tint=tint;app.ChangeSettings();};colors.Items.Add(choice);}menu.Items.Add(colors);surface.ContextMenu=menu;
+        UI.LocalizedName(menu,"Custom widget");
+        void choices(string caption,string glyph,string[] ids,string current,Action<string> change,Func<string,string>? display=null)
+        {
+            string Caption(string id)=>(display??WidgetPresentation.ChoiceCaption)(id);
+            var parent=new MenuItem{Header=WidgetMenuVisuals.Header(caption,Localization.Text(Caption(current))),Icon=Icons.Create(glyph,14,MayFinderAppearance.Ink)};
+            UI.LocalizedName(parent,caption);
+            var examples=new List<(MenuItem Item,string Id,string Label,string? Detail)>();
+            foreach(var id in ids)
+            {
+                var selected=id;string label=Caption(id);
+                string? detail=caption=="Widget size"?Localization.Format("{0} DIP",WidgetPresentation.DesktopWidth(id)):null;
+                var item=new MenuItem
+                {
+                    Header=WidgetMenuVisuals.Header(label,detail),
+                    Icon=WidgetMenuVisuals.Icon(caption,id),Tag=WidgetMenuVisuals.IllustratedTag,IsCheckable=true,IsChecked=id==current
+                };
+                UI.LocalizedName(item,label);examples.Add((item,id,label,detail));
+                item.Click+=(_,_)=>{change(selected);app.ChangeSettings();};parent.Items.Add(item);
+            }
+            bool previewsReady=false;
+            parent.SubmenuOpened+=(_,_)=>
+            {
+                if(previewsReady)return;previewsReady=true;
+                foreach(var example in examples)
+                    example.Item.Header=WidgetMenuVisuals.Header(example.Label,example.Detail,WidgetMenuVisuals.CustomPreview(app.Settings,card,caption,example.Id));
+            };
+            menu.Items.Add(parent);
+        }
+        choices("Widget style","widget-builder",WidgetPresentation.CustomStyles,card.Style,id=>card.Style=id,WidgetPresentation.CustomStyleCaption);
+        choices("Widget size","screen",WidgetPresentation.Sizes,card.Width<=180?"Mini":card.Width>=300?"Wide":"Standard",id=>{card.Width=WidgetPresentation.DesktopWidth(id);card.Compact=id=="Mini";});
+        choices("Meter style","widget-meter",WidgetPresentation.Meters,card.MetricFill?card.Presentation:"Numbers",id=>{card.Presentation=id;card.MetricFill=id!="Numbers";});
+        choices("Widget visibility","eye",WidgetPresentation.DesktopModes,card.ShowWhen,id=>card.ShowWhen=id);
+        var labels=new MenuItem
+        {
+            Header=WidgetMenuVisuals.Header("Show widget labels",Localization.Text(card.ShowLabels?"On":"Off")),
+            Icon=WidgetMenuVisuals.Icon("Show widget labels",card.ShowLabels?"On":"Off"),Tag=WidgetMenuVisuals.IllustratedTag,IsCheckable=true,IsChecked=card.ShowLabels
+        };
+        UI.LocalizedName(labels,"Show widget labels");
+        labels.Click+=(_,_)=>{card.ShowLabels=labels.IsChecked;app.ChangeSettings();};menu.Items.Add(labels);
+        choices("Widget tint","widget-tint",CustomWidgetCatalog.Tints,card.Tint,id=>card.Tint=id,id=>id);
+        WidgetMenuDismissal.Attach(app,surface,menu);
+        surface.ContextMenu=menu;
     }
     internal void UpdateValues()
     {
@@ -179,6 +227,10 @@ internal sealed class CustomWidgetWindow : StableWindow
             "cpu" => Percent(sample?.CpuPercent), "ram" => Percent(sample?.RamPercent), "gpu" => Percent(sample?.GpuPercent),
             "disk" => Percent(sample?.DiskPercent), "disk-activity"=>Percent(app.FinderWidgets?.DiskActivitySummary.Active), "network" => $"↓ {Rate(sample?.Download)}", "upload"=>$"↑ {Rate(sample?.Upload)}",
             "focus" => EventCountdownText.Format(app.Session.Focus.Remaining(DateTimeOffset.UtcNow)),
+            "bigdate"=>BigDate(DateTime.Now,app.Settings.Clock24Hour),
+            "music"=>app.Media.Title+"\n"+app.Media.Artist,
+            "tasks"=>CustomWidgetCard.TaskLines(app.Productivity.Tasks),
+            "brightness"=>app.DiagnosticMode?"60":DisplayBrightness.Value(),
             "date"=>DateTime.Today.ToString("ddd, d MMM"),"battery"=>Percent(Battery()),
             "uptime"=>Uptime(),"event"=>NextEvent(app),"calendar-count"=>app.Calendar.Events.Count(e=>e.End>DateTimeOffset.Now).ToString(),
             "weather"=>app.Weather?.Saved(app.Settings) is {} weather?$"{weather.Temperature:0}°":Localization.Text("No data"),_ => "—"
@@ -189,6 +241,8 @@ internal sealed class CustomWidgetWindow : StableWindow
         var power=Forms.SystemInformation.PowerStatus;
         return power.BatteryChargeStatus.HasFlag(Forms.BatteryChargeStatus.NoSystemBattery)||power.BatteryChargeStatus==Forms.BatteryChargeStatus.Unknown?null:Math.Clamp(power.BatteryLifePercent*100d,0,100);
     }
+    internal static string BigDate(DateTime now,bool clock24)=>now.ToString("dddd",Localization.DisplayCulture)+"\n"+
+        now.ToString("d MMMM yyyy",Localization.DisplayCulture)+"\n"+now.ToString(clock24?"HH:mm":"h:mm tt",Localization.DisplayCulture);
     private static string Uptime()=>FormatUptime(TimeSpan.FromMilliseconds(Math.Max(0,Environment.TickCount64)));
     internal static string FormatUptime(TimeSpan value)=>Localization.Format("{0} d {1} h {2} min",(int)value.TotalDays,value.Hours,value.Minutes);
     private static string NextEvent(App app)

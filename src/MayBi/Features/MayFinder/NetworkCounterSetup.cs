@@ -32,7 +32,10 @@ internal static class NetworkCounterSetup
             info.ArgumentList[0]=remove?RemoveSwitch:SetupSwitch;
             var started=await Task.Run(()=>NetworkCounterAccess.TryLaunch(info,launcher??Process.Start,out var process,out var failure)?(Process:process,Failure:""):(Process:(Process?)null,Failure:failure));
             if(started.Process==null)return new(false,started.Failure);
-            using var process=started.Process;await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(45));
+            using var process=started.Process;
+            // The setup runs elevated, so this unelevated client cannot safely kill it mid-install; report the timeout instead of a false verdict.
+            try{await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(45));}
+            catch(TimeoutException){return new(false,"Automatic traffic counting setup is taking longer than expected and may still be finishing. Reopen this page in a minute to check its status.");}
             var service=await Task.Run(NetworkCounterService.Inspect);
             bool installed=service.Installed||await Task.Run(NetworkCounterScheduler.Inspect);
             bool success=process.ExitCode==0&&(remove?!installed:service.Installed&&service.Running);
@@ -58,7 +61,7 @@ internal static class NetworkCounterSetup
         {
             using var bytes=new MemoryStream();payload.CopyTo(bytes);WriteFixed(paths[0],bytes.ToArray(),sid);
             WriteFixed(paths[1],Encoding.UTF8.GetBytes(NetworkCounterProtection.Serialize(new(NetworkCounterProtection.Version,sid,Path.GetFullPath(client)))),sid);
-            string notices="MayBi service. IPv4 TCP EStats collection and fixed MayBi client launch after its configured user logs on, using that user's non-elevated token. No interactive service UI, plugins or arbitrary process commands.\n";
+            string notices="MayBi service. Enables IPv4 TCP EStats collection in Windows session 0.\n";
             foreach(string name in new[]{"MayBi.LICENSE","MayBi.DOTNET-LICENSE.txt","MayBi.DOTNET-ThirdPartyNotices.txt"})
             {using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(name);if(stream!=null){using var reader=new StreamReader(stream);notices+="\n"+reader.ReadToEnd();}}
             WriteFixed(paths[2],Encoding.UTF8.GetBytes(notices),sid);

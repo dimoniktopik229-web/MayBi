@@ -16,6 +16,22 @@ internal static class CaptureExpansionTests
         CapturePrivacyTests.Run(test);
         CaptureSpaceTests.Run(test);
         RecordingMicrophoneProbeTests.Run(test);
+        test("The native recorder keeps its verified component in a path the mixed-mode loader can open", () =>
+        {
+            var digest = new string('a', 64);
+            var root = Path.Combine(Path.GetPathRoot(AppContext.BaseDirectory)!, "CaptureFixture");
+            var temporary = Path.Combine(root, "Temp");
+            var medium = Path.Combine(root, new string('d', 120));
+            var deep = Path.Combine(root, new string('d', 180));
+            var regularPath = CaptureNativeBootstrap.ComponentPath(root, digest, temporary);
+            var compactPath = CaptureNativeBootstrap.ComponentPath(medium, digest, temporary);
+            var fallbackPath = CaptureNativeBootstrap.ComponentPath(deep, digest, temporary);
+            if (!regularPath.StartsWith(Path.Combine(root, "Components") + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+                compactPath != Path.Combine(medium, "Capture", digest, "ScreenRecorderLib.dll") ||
+                fallbackPath != Path.Combine(temporary, "MayBiCapture", digest, "ScreenRecorderLib.dll") ||
+                new[] { regularPath, compactPath, fallbackPath }.Any(path => path.Length > CaptureNativeBootstrap.MaximumLoadPathLength))
+                throw new Exception("The recorder extraction path did not shorten without losing the full content hash.");
+        });
         test("Selected shelf files travel in one local ZIP and the temporary archive is removed on cancellation", () =>
             Task.Run(PhonePackageTests.RoundTrip).GetAwaiter().GetResult());
         test("Capture expansion clamps settings without granting audio consent", () =>
@@ -91,6 +107,13 @@ internal static class CaptureExpansionTests
         test("Phone upload loopback rejects secrets and sizes and publishes complete files without overwrite", () => Task.Run(Loopback).GetAwaiter().GetResult());
     }
     private static async Task Loopback()
+    {
+        // The phone pages follow the UI language; these assertions check the Russian page.
+        Localization.Configure(new Settings{UiLanguage="ru"});
+        try{await LoopbackCore();}
+        finally{Localization.Configure(new Settings());}
+    }
+    private static async Task LoopbackCore()
     {
         string folder = Path.Combine(Path.GetTempPath(), "MayBi-upload-fixture-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);
         try

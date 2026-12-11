@@ -34,11 +34,12 @@ internal static class GlassTransparency
     internal static string PaletteKey(Settings? settings=null)
     {
         var s=settings??App.Current?.Settings;
-        return $"{s?.GlassPalette??"Neutral"}/{s?.GlassTintColor}/{s?.GlassTintStrength}";
+        string palette=s?.GlassPalette??"Neutral";
+        return palette=="Wallpaper"?$"Wallpaper/{WallpaperTint.Hex}":$"{palette}/{s?.GlassTintColor}/{s?.GlassTintStrength}";
     }
     internal static void NormalizePalette(Settings s)
     {
-        if(s.GlassPalette is not ("Neutral" or "Original" or "Warm" or "Custom"))s.GlassPalette="Neutral";
+        if(s.GlassPalette is not ("Neutral" or "Original" or "Warm" or "Custom" or "Wallpaper"))s.GlassPalette="Neutral";
         if(!ValidTint(s.GlassTintColor,out _))s.GlassTintColor="#909090";
         s.GlassTintStrength=double.IsFinite(s.GlassTintStrength)?Math.Clamp(s.GlassTintStrength,0,1):.65;
     }
@@ -55,7 +56,8 @@ internal static class GlassTransparency
         double gray=.2126*color.R+.7152*color.G+.0722*color.B;
         Color tint=palette=="Warm"?Color.FromRgb(150,138,119):Colors.Gray;
         if(palette=="Custom")ValidTint(s?.GlassTintColor,out tint);
-        double strength=palette=="Custom"?s?.GlassTintStrength??.65:palette=="Warm"?.45:0;
+        else if(palette=="Wallpaper")tint=WallpaperTint.Current;
+        double strength=palette is "Custom" or "Wallpaper"?s?.GlassTintStrength??.65:palette=="Warm"?.45:0;
         double luminance=.2126*tint.R+.7152*tint.G+.0722*tint.B;
         byte Channel(byte c)=>(byte)Math.Clamp(Math.Round(gray+(c-luminance)*strength),0,255);
         return Color.FromArgb(color.A,Channel(tint.R),Channel(tint.G),Channel(tint.B));

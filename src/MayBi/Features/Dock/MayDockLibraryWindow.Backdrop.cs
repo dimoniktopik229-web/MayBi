@@ -70,14 +70,22 @@ internal sealed partial class MayDockLibraryWindow
         }));
     }
 
-    private void ConfigureLibraryBackdrop(Forms.Screen target)
+    internal (double Radius,bool WallpaperOnly,Brush Material) DiagnosticLibraryMaterial=>
+        (libraryWallpaperBlur.Radius,ReferenceEquals(libraryWallpaper.Effect,libraryWallpaperBlur)&&root.Effect==null&&libraryScene.Effect==null,root.Background);
+
+    private void ApplyLibraryWallpaperBlur(int percent)
     {
-        root.Background=Material();
-        double radius=Accessibility.HighContrast||MonitoringPolicy.SimplifyEffects(app.Settings)?0:Math.Clamp(app.Settings.MayDockLibraryBlur/100d,0,1)*22;
+        double radius=Accessibility.HighContrast||MonitoringPolicy.SimplifyEffects(app.Settings)?0:Math.Clamp(percent/100d,0,1)*22;
         if(libraryWallpaperBlur.Radius!=radius)libraryWallpaperBlur.Radius=radius;
         var effect=radius>0?libraryWallpaperBlur:null;
         if(!ReferenceEquals(libraryWallpaper.Effect,effect))libraryWallpaper.Effect=effect;
-        if(coordinator.Fixture)
+    }
+
+    private void ConfigureLibraryBackdrop(Forms.Screen target)
+    {
+        ApplyPageAppearance();
+        // Screenshots may read the wallpaper file (never change it) to show the real background.
+        if(coordinator.Fixture&&!Array.Exists(Environment.GetCommandLineArgs(),arg=>arg=="--preview-real-wallpaper"))
         {
             if(wallpaperOrigin!="Fixture")SetLibraryWallpaperFallback("Fixture");
             return;

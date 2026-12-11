@@ -41,13 +41,14 @@ internal sealed class FloatingNotesService:IDisposable
     private readonly Dictionary<string,FloatingNoteWindow> windows=[];
     private readonly DispatcherTimer save;
     private readonly DispatcherTimer expiry;
-    private IntPtr hook;private Native.HookProc? hookProc;private bool disposed;
+    private IntPtr hook;private Native.HookProc? hookProc;private bool disposed;private Point pendingPointer;private bool pointerQueued;
+    internal const int MaxNotes=100;
     internal FloatingNoteDocument Document {get;}
     internal event Action? Changed;
     internal FloatingNotesService(App app,bool diagnostics)
     {
         this.app=app;this.diagnostics=diagnostics;store=app.Store;Document=store.Load<FloatingNoteDocument>("floating-notes");Document.Items??=[];
-        Document.Items=Document.Items.Where(n=>n!=null).DistinctBy(n=>n.Id).Take(100).ToList();
+        Document.Items=Document.Items.Where(n=>n!=null).DistinctBy(n=>n.Id).Take(MaxNotes).ToList();
         save=new(DispatcherPriority.Background,app.Dispatcher){Interval=TimeSpan.FromMilliseconds(450)};save.Tick+=SaveTick;
         expiry=new(DispatcherPriority.Background,app.Dispatcher);expiry.Tick+=(_,_)=>ProcessExpiries(DateTimeOffset.UtcNow);
         visibility=VisibilityCoordinator.For(app);visibility.Changed+=VisibilityChanged;app.SettingsChanged+=Configure;
@@ -58,6 +59,8 @@ internal sealed class FloatingNotesService:IDisposable
         =>CreateInCurrentZone().Note??throw new InvalidOperationException("The configured floating note zone cannot fit a note.");
     internal (FloatingNoteData? Note,FloatingNoteZoneStatus Status) CreateInCurrentZone()
     {
+        // The cap used to be applied only at load, silently dropping extra notes on the next start.
+        if(Document.Items.Count>=MaxNotes)return(null,FloatingNoteZoneStatus.LimitReached);
         var screens=WorkspaceService.Screens();var zone=FloatingNoteZonePlacement.Normalize(app.Settings.FloatingNoteZone);
         var screen=FloatingNoteZonePlacement.Display(zone.Enabled?zone:new(),screens);
         if(screen==null)return(null,FloatingNoteZoneStatus.Disconnected);
@@ -141,13 +144,27 @@ internal sealed class FloatingNotesService:IDisposable
     internal void Reevaluate(){VisibilityChanged(visibility.Current);}
     private IntPtr Observe(int code,IntPtr message,IntPtr data)
     {
-        if(code>=0&&(int)message==0x200)
+        try
         {
-            var p=Marshal.PtrToStructure<Native.Point>(data);bool changed=false;
-            foreach(var window in windows.Values)if(window.IsVisible)changed|=window.TrackPointer(new(p.X,p.Y));
+            if(code>=0&&(int)message==0x200)
+            {
+                var p=Marshal.PtrToStructure<Native.Point>(data);pendingPointer=new(p.X,p.Y);
+                if(!pointerQueued){pointerQueued=true;app.Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(ProcessPointer));}
+            }
+        }
+        catch(Exception ex){try{store.Log(ex);}catch{}}
+        return Native.CallNextHookEx(hook,code,message,data);
+    }
+    private void ProcessPointer()
+    {
+        pointerQueued=false;if(disposed)return;
+        try
+        {
+            bool changed=false;
+            foreach(var window in windows.Values)if(window.IsVisible)changed|=window.TrackPointer(pendingPointer);
             if(changed)Reevaluate();
         }
-        return Native.CallNextHookEx(hook,code,message,data);
+        catch(Exception ex){store.Log(ex);}
     }
     private void UpdateObserver()
     {
@@ -178,7 +195,7 @@ internal sealed class FloatingNoteWindow:StableWindow
     private readonly TextBox editor;private readonly Border surface;private readonly TranslateTransform translation=new();
     private readonly Grid body=new();private readonly Button pin;
     private readonly DispatcherTimer hideDelay;
-    private HwndSource? source;private Rect rest=Rect.Empty;private DesktopScreen? screen;
+    private HwndSource? source;private Rect rest=Rect.Empty;private DesktopScreen? screen;private IReadOnlyList<DesktopScreen>? dragScreens;
     private MonitoringPinHidePlan plan;private bool hidden,nearby,dragging,updating;private Point dragCursor,dragOrigin;
     private bool suppressHide;
     private readonly NoteFade fade=new();
@@ -196,7 +213,7 @@ internal sealed class FloatingNoteWindow:StableWindow
         var header=new Grid{Margin=new(0,0,0,9),Focusable=true,Cursor=Cursors.SizeAll};header.ColumnDefinitions.Add(new());header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         var caption=UI.Caption("Note",12,MayFinderAppearance.Muted);header.Children.Add(caption);
         pin=UI.CaptionButton("Keep note visible",()=>service.Pin(data,!data.Pinned));pin.Content=data.Pinned?"●":"○";pin.MinWidth=26;pin.MinHeight=24;pin.Padding=new(2);pin.Margin=new(0);Grid.SetColumn(pin,1);header.Children.Add(pin);
-        var close=UI.CaptionButton("Delete note",()=>service.Delete(data));close.Content="×";close.MinWidth=26;close.MinHeight=24;close.Padding=new(2);close.Margin=new(0);Grid.SetColumn(close,2);header.Children.Add(close);
+        var close=UI.CaptionButton("Delete note",()=>service.Delete(data));close.Content=Icons.Create("x",11,MayFinderAppearance.Muted);close.MinWidth=26;close.MinHeight=24;close.Padding=new(2);close.Margin=new(0);Grid.SetColumn(close,2);header.Children.Add(close);
         header.MouseLeftButtonDown+=StartDrag;header.MouseMove+=MoveDrag;header.MouseLeftButtonUp+=EndDrag;header.LostMouseCapture+=(_,_)=>FinishDrag();header.PreviewKeyDown+=MoveKey;
         DockPanel.SetDock(header,Dock.Top);content.Children.Add(header);
         editor=UI.Input("Note text",data.Text);editor.AcceptsReturn=true;editor.TextWrapping=TextWrapping.Wrap;editor.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;editor.BorderThickness=new(0);editor.Background=Brushes.Transparent;editor.Foreground=MayFinderAppearance.Ink;editor.FontSize=14;editor.Padding=new(0);editor.Margin=new(0);editor.TextChanged+=(_,_)=>{if(!updating)service.Update(data,editor.Text);};content.Children.Add(editor);
@@ -213,7 +230,9 @@ internal sealed class FloatingNoteWindow:StableWindow
     {if(message==0x84&&hidden&&plan.Mode==MonitoringPinHideMode.Fade){handled=true;return new IntPtr(-1);}return IntPtr.Zero;}
     internal void Place()
     {
-        var screens=WorkspaceService.Screens();screen=WorkspaceLayout.Target(data.Position?.Monitor??"",screens);
+        var screens=dragScreens??WorkspaceService.Screens();var previousScreen=screen;screen=WorkspaceLayout.Target(data.Position?.Monitor??"",screens);
+        // While dragging on the same display, the glass/appearance are already applied; only geometry changes.
+        bool moving=dragging&&previousScreen!=null&&previousScreen.Id==screen.Id;
         data.Position??=new();rest=MayFinderMonitoringPlacement.Restore(screen.Work,screen.Scale,NoteSize,data.Position);
         if(rest.IsEmpty)return;surface.Width=rest.Width/screen.Scale;surface.Height=rest.Height/screen.Scale;
         plan=MayFinderMonitoringHide.Plan(screen.Bounds,rest,screen.Scale,new(surface.Width,surface.Height));
@@ -221,7 +240,7 @@ internal sealed class FloatingNoteWindow:StableWindow
         surface.Margin=new((rest.X-presentation.X)/screen.Scale,(rest.Y-presentation.Y)/screen.Scale,0,0);
         Width=presentation.Width/screen.Scale;Height=presentation.Height/screen.Scale;
         var handle=new WindowInteropHelper(this).EnsureHandle();Native.SetWindowPos(handle,new IntPtr(-1),(int)Math.Round(presentation.X),(int)Math.Round(presentation.Y),(int)Math.Round(presentation.Width),(int)Math.Round(presentation.Height),0x10);
-        pin.Content=data.Pinned?"●":"○";MayFinderAppearance.Apply(body);MayFinderGlass.Apply(this);MayFinderGlass.Shape(this);KeepPanelsAbove();
+        pin.Content=data.Pinned?"●":"○";if(!moving){MayFinderAppearance.Apply(body);MayFinderGlass.Apply(this);}MayFinderGlass.Shape(this);KeepPanelsAbove();
     }
     internal void UpdateText()
     {if(editor.Text==data.Text)return;updating=true;int caret=editor.CaretIndex;editor.Text=data.Text;editor.CaretIndex=Math.Min(caret,editor.Text.Length);updating=false;}
@@ -267,7 +286,7 @@ internal sealed class FloatingNoteWindow:StableWindow
     private void StartDrag(object sender,MouseButtonEventArgs args)
     {
         if(args.OriginalSource is DependencyObject origin&&(origin==pin||IsButton(origin)))return;
-        if(!Native.GetCursorPos(out var cursor))return;dragging=true;dragCursor=new(cursor.X,cursor.Y);dragOrigin=rest.TopLeft;
+        if(!Native.GetCursorPos(out var cursor))return;dragging=true;dragScreens=WorkspaceService.Screens();dragCursor=new(cursor.X,cursor.Y);dragOrigin=rest.TopLeft;
         ((UIElement)sender).CaptureMouse();((UIElement)sender).Focus();Reveal();args.Handled=true;
     }
     private static bool IsButton(DependencyObject origin)
@@ -276,7 +295,7 @@ internal sealed class FloatingNoteWindow:StableWindow
     {if(!dragging||!Native.GetCursorPos(out var cursor))return;MoveTo(new(dragOrigin.X+cursor.X-dragCursor.X,dragOrigin.Y+cursor.Y-dragCursor.Y));}
     private void EndDrag(object sender,MouseButtonEventArgs args)
     {if(!dragging)return;FinishDrag();((UIElement)sender).ReleaseMouseCapture();args.Handled=true;}
-    private void FinishDrag(){if(!dragging)return;dragging=false;service.RequestSave();service.Reevaluate();}
+    private void FinishDrag(){if(!dragging)return;dragging=false;dragScreens=null;Place();service.RequestSave();service.Reevaluate();}
     private void MoveKey(object sender,KeyEventArgs args)
     {
         int step=app.Settings.FloatingNoteSnapToGrid?app.Settings.MayFinderMonitoringGridSize:1;
@@ -285,7 +304,7 @@ internal sealed class FloatingNoteWindow:StableWindow
     }
     private void MoveTo(Point point)
     {
-        var screens=WorkspaceService.Screens();var target=screens.OrderBy(s=>Distance(s.Bounds,point+new Vector(NoteSize.Width*s.Scale/2,NoteSize.Height*s.Scale/2))).First();
+        var screens=dragScreens??WorkspaceService.Screens();var target=screens.OrderBy(s=>Distance(s.Bounds,point+new Vector(NoteSize.Width*s.Scale/2,NoteSize.Height*s.Scale/2))).First();
         var rect=MayFinderMonitoringPlacement.ClampAndSnap(target.Work,target.Scale,NoteSize,point,app.Settings.FloatingNoteSnapToGrid,app.Settings.MayFinderMonitoringGridSize);
         data.Position=MayFinderMonitoringPlacement.Save(target.Id,target.Work,rect);Place();
     }

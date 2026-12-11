@@ -18,7 +18,7 @@ internal static class MayDockLibraryTests
         static InstalledApp App(string name)=>new(name,@"C:\Synthetic\"+name+".lnk");
         test("Library shares one All snapshot between page filtering and category counts",()=>
         {
-            var s=new Settings();var apps=new[]{App("Shared Alpha").ToShortcut(),App("Shared Beta").ToShortcut(),App("Other").ToShortcut()};
+            var s=new Settings{MayDockLibrarySearchAllApps=false};var apps=new[]{App("Shared Alpha").ToShortcut(),App("Shared Beta").ToShortcut(),App("Other").ToShortcut()};
             MayDockLibraryPolicy.DiscoverCatalog(s,apps);MayDockLibraryPolicy.Add(s,apps[2]);
             s.MayDockCategoryOverrides[MayDockLibraryPolicy.Id(apps[0])]="Games";s.MayDockCategoryOverrides[MayDockLibraryPolicy.Id(apps[1])]="Utilities";s.MayDockLibrarySortMode="NameDescending";
             var snapshot=MayDockLibraryPolicy.AllApps(s,"Shared");
@@ -27,6 +27,34 @@ internal static class MayDockLibraryTests
             Assert(snapshot.Count==2&&snapshot[0]==apps[1]&&actual.SelectMany(p=>p).SequenceEqual(expected.SelectMany(p=>p)),"Shared snapshot changed search, category or sort results.");
             Assert(MayDockLibraryPolicy.Pages(s,1,"Shared",true,"Games",false,snapshot).Sum(p=>p.Count)==2,"Unprepared categories filtered the shared snapshot.");
             Assert(MayDockLibraryPolicy.Pages(s,1).Single().Single()==apps[2],"All snapshot changed Mine membership.");
+        });
+        test("Library global search reaches catalog and personal apps once from either tab",()=>
+        {
+            var s=new Settings{MayDockLibrarySearchAllApps=true,MayDockLibrarySortMode="NameDescending"};
+            var games=App("Shared Game").ToShortcut();
+            var utility=App("Shared Utility").ToShortcut();
+            var manual=App("Shared Manual").ToShortcut();
+            MayDockLibraryPolicy.DiscoverCatalog(s,[games,utility]);
+            MayDockLibraryPolicy.Add(s,games);
+            MayDockLibraryPolicy.Add(s,manual);
+            s.MayDockCategoryOverrides[MayDockLibraryPolicy.Id(games)]="Games";
+            s.MayDockCategoryOverrides[MayDockLibraryPolicy.Id(utility)]="Utilities";
+
+            string[] expected=["Shared Utility","Shared Manual","Shared Game"];
+            foreach(bool all in new[]{false,true})
+            {
+                var pages=MayDockLibraryPolicy.Pages(s,2," shared ",all,"Games");
+                Assert(pages.Count==2&&pages.SelectMany(p=>p).Select(item=>item.Name).SequenceEqual(expected),
+                    "Global query lost a catalog or personal app, duplicated an identity, or changed sort order.");
+            }
+            Assert(MayDockLibraryPolicy.Pages(s,2,all:true,category:"Games").Single().Single()==games,
+                "Global scope changed category browsing without a search.");
+
+            s.MayDockLibrarySearchAllApps=false;
+            Assert(MayDockLibraryPolicy.Pages(s,2,"Shared",true,"Games").Single().Single()==games,
+                "Scoped search ignored the selected catalog category.");
+            Assert(MayDockLibraryPolicy.Pages(s,2,"Shared",false).Single().SequenceEqual(new[]{games,manual}),
+                "Scoped search ignored the personal collection.");
         });
         test("Personal library pages preserve empty pages names and settings across persistence and a smaller viewport",()=>
         {
@@ -124,7 +152,12 @@ internal static class MayDockLibraryTests
         test("Library starts in Mine and keeps size spacing and blur independent",()=>
         {
             var s=new Settings();s.Normalize();
-            Assert(s.MayDockLibraryMode=="Mine"&&s.MayDockLibraryBlur==25,"First-open mode or blur default changed.");
+            Assert(s.MayDockLibraryMode=="Mine"&&s.MayDockLibraryBlur==0&&s.MayDockLibraryDim==0,"First-open mode or clear backdrop default changed.");
+            var old=new Settings{MayDockLibraryBlur=25,MayDockLibraryDim=48};old.Normalize();
+            Assert(old.MayDockLibraryBlur==0&&old.MayDockLibraryDim==0,"Old factory backdrop was not cleared.");
+            old.MayDockLibraryBlur=25;old.Normalize();Assert(old.MayDockLibraryBlur==25,"A chosen blur was reset.");
+            var chosen=new Settings{MayDockLibraryBlur=40,MayDockLibraryDim=60};chosen.Normalize();
+            Assert(chosen.MayDockLibraryBlur==40&&chosen.MayDockLibraryDim==60,"Chosen backdrop values changed.");
             s.MayDockLibraryMode="All";s.MayDockLibraryIconSize=92;s.MayDockLibraryHorizontalSpacing=17;s.MayDockLibraryVerticalSpacing=71;s.Normalize();
             Assert(s.MayDockLibraryMode=="All"&&s.MayDockLibraryIconSize==92&&s.MayDockLibraryHorizontalSpacing==17&&s.MayDockLibraryVerticalSpacing==71,"Remembered mode or independent layout dimensions were overwritten.");
         });
@@ -151,7 +184,7 @@ internal static class MayDockLibraryTests
         });
         test("Library categories filter compact pages while All searches across every category",()=>
         {
-            var s=new Settings{MayDockLibrarySortByCategory=true};
+            var s=new Settings{MayDockLibrarySortByCategory=true,MayDockLibrarySearchAllApps=false};
             var apps=new[]{App("Shared game").ToShortcut(),App("Shared app").ToShortcut(),App("Shared tool").ToShortcut(),App("Different app").ToShortcut()};
             MayDockLibraryPolicy.DiscoverCatalog(s,apps);
             for(int i=0;i<apps.Length;i++)s.MayDockCategoryOverrides[MayDockLibraryPolicy.Id(apps[i])]=new[]{"Games","Applications","Utilities","Applications"}[i];

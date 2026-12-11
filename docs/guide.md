@@ -236,9 +236,9 @@ Dependency notices: [NAudio](../licenses/NAudio-LICENSE.txt), [Lucide](../licens
 
 ### Find your way around Settings
 
-Settings opens at **Start here** with shortcuts for appearance, dock position, widgets, Naby AI and app preferences. Category titles stay above the scrolling form. Controls are directly visible within each category. Technical details remain optional. Search opens the matching page and control.
+Settings opens at **Start here** with shortcuts for appearance, dock position, widgets, May Ai and app preferences. Category titles stay above the scrolling form. Controls are directly visible within each category. Technical details remain optional. Search opens the matching page and control.
 
-The live dock preview appears in visual categories such as colors, ambience, position, motion and music. Naby AI uses its own full-width setup surface instead of a dock preview. In **Naby AI → Chat**, choose the active connection, read its status, then use **Edit connection** only when details need changing. **Add or manage connections**, **Images & files**, and advanced protocol/voice fields are separate expandable groups. Changes still use the existing Save provider and draft protection. Use **Get started** for chat, voice or Hermes setup; **More** holds optional companion preferences.
+The live dock preview appears in visual categories such as colors, ambience, position, motion and music. May Ai uses its own full-width setup surface instead of a dock preview. In **May Ai → Chat**, choose the active connection, read its status, then use **Edit connection** only when details need changing. **Add or manage connections**, **Images & files**, and advanced protocol/voice fields are separate expandable groups. Changes still use the existing Save provider and draft protection. Use **Get started** for chat, voice or Hermes setup; **More** holds optional companion preferences.
 
 
 ### Voice settings at a glance
@@ -272,7 +272,7 @@ After a saved appearance, dock layout or widget change, **Undo** appears beside 
 
 ### Microphone input (2.22)
 
-Open **Settings → Naby AI → Voice**. Choose your microphone at the top; the selection saves immediately and is used by realtime voice, local speech, wake detection and audio checks. **Windows default microphone** follows the Windows default input. **Refresh inputs** detects newly connected devices. If a saved device is unavailable, choose another input; Naby does not silently switch to a different microphone.
+Open **Settings → May Ai → Voice**. Choose your microphone at the top; the selection saves immediately and is used by realtime voice, local speech, wake detection and audio checks. **Windows default microphone** follows the Windows default input. **Refresh inputs** detects newly connected devices. If a saved device is unavailable, choose another input; May Ai does not silently switch to a different microphone.
 
 Choose **Test microphone** to see input levels during a four-second check. This check stays on your PC and does not contact a provider. **Cancel test** stops it early. Wake listening temporarily releases the microphone during a test and resumes afterward if it was armed. Transcription checks are separate and use your configured speech service.
 
@@ -289,7 +289,7 @@ Open **Settings → General → Uninstall NabyScape…**, **Uninstall NabyScape*
 
 Imported model files outside NabyScape and Microsoft/Windows shared runtimes or installed system voices are not app-owned and are kept. Cleanup rejects links and junctions instead of following them into other folders. If it reports a locked file or a linked folder, resolve that issue and retry; it does not report success after a failed deletion.
 
-A reinstall could previously reuse old preferences because uninstall retained the profile. Full cleanup prevents the old LumaIsland profile from being migrated back on the next install. The complete v2.23 factory snapshot covers all persisted preference fields except personal shortcuts; it resets device IDs, location, private paths and transient notification snoozing. New profiles get the same selected daily layout and behavior, including clipboard history, download alerts, lyrics, startup, notification routing/quiet hours and the available Naby companion. The installer exposes startup explicitly; no microphone or account connection is copied. Automatic update checks are on; automatic downloads are off in this snapshot. Existing saved profiles keep their explicit choices on upgrade.
+A reinstall could previously reuse old preferences because uninstall retained the profile. Full cleanup prevents the old LumaIsland profile from being migrated back on the next install. The complete v2.23 factory snapshot covers all persisted preference fields except personal shortcuts; it resets device IDs, location, private paths and transient notification snoozing. New profiles get the same selected daily layout and behavior, including clipboard history, download alerts, lyrics, startup, notification routing/quiet hours and the available May Ai companion. The installer exposes startup explicitly; no microphone or account connection is copied. Automatic update checks are on; automatic downloads are off in this snapshot. Existing saved profiles keep their explicit choices on upgrade.
 
 ## Lyrics search and power plans
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Threading;
@@ -9,6 +10,44 @@ internal static class WorkshopSceneRendererTests
 {
     internal static void Run(Action<string, Action> test)
     {
+        test("Native scene properties preserve author data and reject structured or unbounded pipe input", () =>
+        {
+            var properties = new Dictionary<string, JsonElement> { ["rain"] = JsonSerializer.SerializeToElement(false),
+                ["label"] = JsonSerializer.SerializeToElement("Автор\n<small>hello</small>") };
+            string input = WorkshopSceneFrames.SerializeProperties(properties);
+            using var parsed = JsonDocument.Parse(input);
+            if (input.Contains('\n') || parsed.RootElement.GetProperty("rain").GetBoolean() ||
+                parsed.RootElement.GetProperty("label").GetString() != "Автор\n<small>hello</small>")
+                throw new InvalidOperationException("Author values were changed or escaped the single-line pipe boundary.");
+            foreach (JsonElement invalid in new[] { JsonSerializer.SerializeToElement(new { path = "C:/test" }),
+                JsonSerializer.SerializeToElement(new[] { 1 }), JsonSerializer.SerializeToElement(new string('x', 4097)) })
+            {
+                properties["invalid"] = invalid;
+                try { WorkshopSceneFrames.SerializeProperties(properties); }
+                catch (InvalidDataException) { continue; }
+                throw new InvalidOperationException("Unsupported scene property crossed the native boundary.");
+            }
+        });
+        test("Author property ordering and groups survive unsupported descriptors before useful controls", () =>
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "MayBi-author-metadata-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                var descriptors = new Dictionary<string, object>();
+                for (int i = 0; i < 140; i++) descriptors["unsupported" + i] = new { type = "usershortcut", value = "", order = i };
+                descriptors["environment"] = new { type = "group", text = "Environement", order = 150 };
+                descriptors["rain"] = new { type = "bool", text = "Rain", value = true, order = 152 };
+                descriptors["watermark"] = new { type = "bool", text = "WaterMark", value = true, order = 151 };
+                string path = Path.Combine(folder, "project.json");
+                File.WriteAllText(path, JsonSerializer.Serialize(new { general = new { properties = descriptors } }));
+                var properties = WallpaperEngineClient.ReadProperties(path);
+                if (properties.Count != 2 || properties[0].Key != "watermark" || properties[1].Key != "rain" ||
+                    properties[0].Group != "Environement" || properties[0].Caption != "WaterMark")
+                    throw new InvalidOperationException("Author controls were truncated, reordered, renamed or lost their group.");
+            }
+            finally { Directory.Delete(folder, true); }
+        });
         test("Workshop scene receipt rejects truncated frames and script errors", () =>
         {
             string folder = Path.Combine(Path.GetTempPath(), "MayBi-scene-test-" + Guid.NewGuid().ToString("N"));

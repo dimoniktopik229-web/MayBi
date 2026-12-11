@@ -1,0 +1,36 @@
+using System;
+
+namespace MayBi;
+
+// Effects over the wallpaper: snow, rain or sakura petals drawn on a click-through layer above the
+// desktop and below every window. Off by default; it pauses on its own when it would cost something.
+public sealed partial class Settings
+{
+    // "None", one effect ("Snow", "Rain", "Sakura", "Leaves", "Fireflies", "Stars", "Fog"),
+    // "Seasons" (the effect of the season) or "Weather" (what is falling outside right now).
+    public string DesktopEffect {get;set;}="None";
+    // How many particles, 10–100 %.
+    public int DesktopEffectIntensity {get;set;}=50;
+    // Fall speed, 25–200 %.
+    public int DesktopEffectSpeed {get;set;}=100;
+    // Particle size, 50–200 %.
+    public int DesktopEffectSize {get;set;}=100;
+    // Sideways drift, -100 (to the left) … 100 (to the right).
+    public int DesktopEffectWind {get;set;}
+    // Hidden on a display while a window fills it, so nobody draws what can't be seen.
+    public bool DesktopEffectPauseCovered {get;set;}=true;
+    public bool DesktopEffectPauseBattery {get;set;}=true;
+    // Hidden while a game is in front or the Gaming mode is on.
+    public bool DesktopEffectPauseGames {get;set;}=true;
+
+    internal static readonly string[] DesktopEffectKinds=["None","Snow","Rain","Sakura","Leaves","Fireflies","Stars","Fog","Seasons","Weather"];
+
+    internal void NormalizeDesktopEffects()
+    {
+        if(Array.IndexOf(DesktopEffectKinds,DesktopEffect)<0)DesktopEffect="None";
+        DesktopEffectIntensity=Math.Clamp(DesktopEffectIntensity,10,100);
+        DesktopEffectSpeed=Math.Clamp(DesktopEffectSpeed,25,200);
+        DesktopEffectSize=Math.Clamp(DesktopEffectSize,50,200);
+        DesktopEffectWind=Math.Clamp(DesktopEffectWind,-100,100);
+    }
+}

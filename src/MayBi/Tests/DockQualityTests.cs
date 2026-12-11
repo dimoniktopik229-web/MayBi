@@ -13,6 +13,15 @@ internal static class DockQualityTests
     internal static void Run(Action<string,Action> test)
     {
         static void Assert(bool ok,string reason){if(!ok)throw new Exception(reason);}
+        test("Dock forced termination rejects shell, Windows, own process and missing executable identities",()=>
+        {
+            Assert(!DockProcessTermination.Allowed(0,@"C:\Apps\Editor.exe",@"C:\Windows")&&!DockProcessTermination.Allowed((uint)Environment.ProcessId,@"C:\Apps\Editor.exe",@"C:\Windows"),"System or own PID accepted.");
+            Assert(!DockProcessTermination.Allowed(1234,@"C:\Windows\System32\Taskmgr.exe",@"C:\Windows")&&!DockProcessTermination.Allowed(1234,@"C:\Apps\explorer.exe",@"C:\Windows")&&!DockProcessTermination.Allowed(1234,@"C:\Apps\MayBi.exe",@"C:\Windows"),"Protected application accepted.");
+            Assert(!DockProcessTermination.Allowed(1234,"",@"C:\Windows")&&!DockProcessTermination.Allowed(1234,@"C:\Windows\..\Windows\System32\cmd.exe",@"C:\Windows"),"Missing or normalized Windows path accepted.");
+            Assert(DockProcessTermination.Allowed(1234,@"C:\Apps\Editor.exe",@"C:\Windows")&&DockProcessTermination.Allowed(1234,@"C:\WindowsAppsUser\Editor.exe",@"C:\Windows"),"Normal application or similarly prefixed folder rejected.");
+            var stale=new DockWindow(IntPtr.Zero,1234,@"C:\Apps\Editor.exe","Editor","Fixture","fixture",false,ProcessCreated:1);
+            try{DockProcessTermination.End(stale);throw new Exception("A missing HWND reached termination.");}catch(InvalidOperationException){}
+        });
         test("Dock separator projects pinned apps and utilities left while preserving the user's complete order",()=>
         {
             string[] saved=["running:b","utility:library","pinned:a","running:c","utility:recycle"];
@@ -41,6 +50,65 @@ internal static class DockQualityTests
             var frame=DockIconVisual.Create(76,true,"folder",Brushes.White);DockIconVisual.SetImage(frame,source,76,true);
             Assert(frame.BorderThickness==new Thickness(0)&&ReferenceEquals(frame.Background,Brushes.Transparent),"Opaque artwork received an imposed border or background.");
             Assert(frame.Child is Image image&&image.Clip==null&&image.Width==76&&image.Height==76,"Rounded mode cropped or shrank the application artwork.");
+        });
+        test("Shared app artwork rounds opaque squares, pads transparent art and retains its original color at both sizes",()=>
+        {
+            var square=AppArt(32,32,0);
+            var transparent=AppArt(32,20,3);
+            var dock=DockIconVisual.Create(48,true,"nav-launch",Brushes.White);
+            var library=DockIconVisual.Create(80,true,"nav-launch",Brushes.White);
+            DockIconVisual.SetImage(dock,square,48,true,shared:true);
+            if(Accessibility.HighContrast)
+            {
+                Assert(!DockIconVisual.IsShared(dock),"Shared artwork displaced the high contrast icon path.");
+                return;
+            }
+            var squareImage=ImageIn(dock.Child);
+            Assert(DockIconVisual.IsShared(dock)&&squareImage.Clip is RectangleGeometry corners&&corners.RadiusX>0,
+                "The full-color square has no rounded corner mask.");
+            DockIconVisual.SetImage(dock,transparent,48,true,shared:true);
+            DockIconVisual.SetImage(library,transparent,80,true,shared:true);
+            var small=ImageIn(dock.Child);var large=ImageIn(library.Child);
+            Assert(Math.Abs(small.Width/48-large.Width/80)<.001&&small.Width<48&&small.Clip==null&&large.Clip==null,
+                "Shared icon padding differs between Dock and Library or crops transparent artwork.");
+            Assert(ReferenceEquals(small.Source,large.Source),"Preparing the same original produced two separate rasters.");
+            DockIconVisual.SetIdle(dock,true,0);
+            Assert(ReferenceEquals(small,ImageIn(dock.Child)),"Idle reshaped or desaturated the shared artwork.");
+            var display=(BitmapSource)small.Source;
+            var pixel=new byte[4];
+            display.CopyPixels(new Int32Rect(display.PixelWidth/2,display.PixelHeight/2,1,1),pixel,4,0);
+            Assert(pixel.SequenceEqual(new byte[]{34,101,219,255}),"Shared mode changed an authored color.");
+
+            static Image ImageIn(UIElement? visual)
+            {
+                if(visual is Image image)return image;
+                if(visual is Panel panel&&panel.Children.OfType<Image>().SingleOrDefault() is {} child)return child;
+                throw new Exception("The shared artwork image is missing.");
+            }
+            static BitmapSource AppArt(int width,int height,int margin)
+            {
+                var pixels=new byte[width*height*4];
+                for(int y=margin;y<height-margin;y++)for(int x=margin;x<width-margin;x++)
+                {
+                    int offset=(y*width+x)*4;
+                    pixels[offset]=34;pixels[offset+1]=101;pixels[offset+2]=219;pixels[offset+3]=255;
+                }
+                var result=BitmapSource.Create(width,height,96,96,PixelFormats.Bgra32,null,pixels,width*4);
+                result.Freeze();
+                return result;
+            }
+        });
+        test("Library Original style keeps a manual accent after image replacement",()=>
+        {
+            const string id="app:library-accent-fixture";
+            var settings=new Settings{MayDockLibraryIconShape="Original"};
+            settings.MayDockItemAppearances[id]=new(Accent:"#F18063");
+            var artwork=DockIconVisual.Create(64,true,"nav-launch",Brushes.White);
+            var source=BitmapSource.Create(1,1,96,96,PixelFormats.Bgra32,null,new byte[]{34,101,219,255},4);
+            source.Freeze();DockIconVisual.SetImage(artwork,source,64,true);
+            MayDockLibraryWindow.ApplySettingsTileArtwork(artwork,id,settings,null);
+            Assert(artwork.Background is SolidColorBrush accent&&accent.Color.A>0&&accent.Color.R>accent.Color.B,
+                "Original shape discarded the explicitly selected accent.");
         });
         test("Dock utility artwork uses transparent built-in images and keeps scalable fallbacks",()=>
         {

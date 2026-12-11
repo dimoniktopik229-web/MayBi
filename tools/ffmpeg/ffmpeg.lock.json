@@ -1,0 +1,30 @@
+{
+  "id": "ffmpeg-n9.1-10-g918444b930-20261204",
+  "version": "n9.1-10-g918444b930-20261204",
+  "license": "GPL-3.0-or-later",
+  "release": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-12-04-12-45",
+  "ffmpegCommit": "918444b930d1a89176b21e131d013d26c53748c9",
+  "source": {
+    "url": "https://codeload.github.com/FFmpeg/FFmpeg/zip/918444b930d1a89176b21e131d013d26c53748c9",
+    "sha256": "400f6e3744e40656ce572828b577ee14da101afe6b1101a846a6155d8f5fb58b"
+  },
+  "buildScripts": {
+    "commit": "451e14d68f79cb7aa7916ff7f50961fc306ffb1f",
+    "url": "https://codeload.github.com/FFmpeg-Builds/FFmpeg-Builds/zip/451e14d68f79cb7aa7916ff7f50961fc306ffb1f",
+    "sha256": "ccf0b1e5e4c710853057b85518ca8d51f54f20b022bf2b3fb0789b46c57cf5f1"
+  },
+  "runtimes": {
+    "win-x64": {
+      "target": "win64",
+      "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-04-12-45/ffmpeg-n9.1-10-g918444b930-win64-gpl-shared-9.1.zip",
+      "sha256": "89bf906c69df737ac74bba2862f32e1c4ffc04164bcb7d6c48c5f3ec98754264",
+      "size": 92169423
+    },
+    "win-arm64": {
+      "target": "winarm64",
+      "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-04-12-45/ffmpeg-n9.1-10-g918444b930-winarm64-gpl-shared-9.1.zip",
+      "sha256": "6f6c188698f83a265063c203fbbe23ac14380bd602389f5c9850eef273b9b044",
+      "size": 66159665
+    }
+  }
+}

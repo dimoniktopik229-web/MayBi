@@ -7,6 +7,6 @@ public sealed partial class App
     {
         if(GameForegroundPaused==paused){MayFinder?.Widgets.SetGamePaused(paused);return;}GameForegroundPaused=paused;
         if(Audio!=null)Audio.SpectrumEnabled=!paused&&Settings.WaveformSource=="Spectrum";
-        AmbientAudio?.Reconcile();overlay?.SetGameVisualPause(paused);MayFinder?.Widgets.SetGamePaused(paused);
+        AmbientAudio?.Reconcile();Progress?.SetPaused(paused);overlay?.SetGameVisualPause(paused);MayFinder?.Widgets.SetGamePaused(paused);
     }
 }

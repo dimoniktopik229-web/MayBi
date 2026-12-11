@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -14,22 +14,15 @@ public sealed partial class OverlayWindow
 {
     private readonly StackPanel toolsContent=new();
     private bool weatherLayoutPending;
-    private double WeatherContentBudget
-    {
-        get
-        {
-            double available=PanelHeightLimit;
-            return (available-PanelFramePadding)/app.Settings.PanelScale-48-app.Settings.SectionGap;
-        }
-    }
+
     private void SizeWeatherViewport()
     {
-        if(toolsMode=="weather")foreach(var weather in toolsContent.Children.OfType<WeatherView>())weather.FitTo(bodyWidth,WeatherContentBudget);
+        if(toolsMode=="weather")foreach(var weather in toolsContent.Children.OfType<WeatherView>())weather.SetContentWidth(bodyWidth);
     }
     private FrameworkElement BuildWeatherPage()
     {
         var weather=new WeatherView(app);
-        weather.FitTo(bodyWidth,WeatherContentBudget);
+        weather.SetContentWidth(bodyWidth);
         weather.ContentSizeChanged+=()=>QueueWeatherPanelResize(weather);
         weather.Loaded+=(_,_)=>QueueWeatherPanelResize(weather);
         return weather;
@@ -107,14 +100,13 @@ public sealed partial class OverlayWindow
     }
     private void BuildNotes()
     {
-        if(toolsMode=="tasks"){BuildVisualTasks();return;}var p=app.Productivity;var heading=UI.Heading(toolsMode=="tasks"?Localization.Text("Tasks"):Localization.Text("Notes"),19);heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(0,0,0,12);toolsContent.Children.Add(heading);
+        if(toolsMode=="tasks"){BuildVisualTasks();return;}var p=app.Productivity;toolsContent.Children.Add(IslandPages.Header(Localization.Text("Notes"),Localization.Text("Saved on this device")));
         var write=new StackPanel();var tasks=new StackPanel();toolsContent.Children.Add(toolsMode=="notes"?write:tasks);
         mainNoteEditor=null;
         if(toolsMode=="notes")
         {
             var note=UI.Input("Quick notes",p.Note);mainNoteEditor=note;note.AcceptsReturn=true;note.TextWrapping=TextWrapping.Wrap;note.Height=136;note.VerticalContentAlignment=VerticalAlignment.Top;note.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;note.MaxLength=50000;note.Padding=new(13);note.Margin=new(0);
             var editor=new Grid();editor.Children.Add(note);var placeholder=UI.Text(Localization.Text("Capture a thought…"),13,UI.Muted);placeholder.IsHitTestVisible=false;placeholder.VerticalAlignment=VerticalAlignment.Top;placeholder.Margin=new(14);editor.Children.Add(placeholder);write.Children.Add(editor);
-            var meta=UI.Text(Localization.Text("Saved on this device"),10,UI.Muted);meta.Margin=new(2,9,0,2);write.Children.Add(meta);
             void Placeholder()=>placeholder.Visibility=note.Text.Length==0?Visibility.Visible:Visibility.Collapsed;Placeholder();
             note.TextChanged+=(_,_)=>{if(!syncingNote)p.Note=note.Text;Placeholder();noteSave.Stop();noteSave.Start();};
             return;

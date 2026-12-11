@@ -15,13 +15,14 @@ public sealed partial class SettingsWindow
     private readonly TextBlock inspectorTitle=UI.Text("",17);
     private Border? inlineSettingPreview;
     private FrameworkElement? inspectedSetting;
+    private FrameworkElement? drawnDesktopSetting;
     private Func<bool,FrameworkElement>? renderInspectedSetting;
     private FrameworkElement? returningPreviewFocus;
     private bool inspectorRefreshQueued,comparisonRequested;
     private double InspectorWidth {get;set;}
-    // The dedicated appearance/geometry pages supply their own scenes. All
-    // remaining editors use the same draft-only contextual rail.
-    private static bool UsesDesktopPreviewRail(string category)=>category!="Home" && category is not ("Appearance" or "Ambience" or "Motion" or "Layout");
+    // Dedicated appearance, geometry and wallpaper pages supply their own previews.
+    private static bool UsesDesktopPreviewRail(string category)=>
+        category is not ("Home" or "Updates" or "Appearance" or IslandPetCategory or "Ambience" or "Motion" or "Layout" or "Colors" or "Effects" or "Cursors" or "Sandbox" or StartMenuAppearanceCategory);
 
     private void InitializeSettingInspector(Grid workspace)
     {
@@ -59,27 +60,6 @@ public sealed partial class SettingsWindow
         workspace.Children.Add(inspector);
     }
 
-    private void UpdateSettingInspectorLayout(Grid workspace)
-    {
-        double appearanceWidth=ArrangeAppearanceRail(workspace);
-        if(UsesContextRail(current))
-        {
-            InspectorWidth=appearanceWidth;
-            if(workspace.ColumnDefinitions[1].Width.Value!=InspectorWidth)
-                workspace.ColumnDefinitions[1].Width=new GridLength(InspectorWidth);
-            inspector!.Visibility=Visibility.Collapsed;
-            return;
-        }
-        InspectorWidth=comparisonRequested && inspectedSetting!=null && workspace.ActualWidth>=874 && workspace.ActualHeight>=310
-            ? Math.Clamp(workspace.ActualWidth*.36,320,400) : 0;
-        if(workspace.ColumnDefinitions[1].Width.Value!=InspectorWidth)
-            workspace.ColumnDefinitions[1].Width=new GridLength(InspectorWidth);
-        bool side=InspectorWidth>0;
-        inspector!.Visibility=side?Visibility.Visible:Visibility.Collapsed;
-        if(side&&inspectorBody.Child==null)RefreshSelectedSetting();
-        else if(!side&&inspectorBody.Child!=null)inspectorBody.Child=null;
-    }
-
     private void InspectSetting(FrameworkElement setting,Border inline,Func<bool,FrameworkElement> render,PreviewRequest request)
     {
         if(ReferenceEquals(setting,returningPreviewFocus))return;
@@ -112,7 +92,6 @@ public sealed partial class SettingsWindow
         // Reusing it after selecting another row refreshes the wrong setting.
         if(desktopRail)
         {
-            appearancePreviewBody.Child=null;
             appearanceRailScroll?.ScrollToTop();
         }
         closePrecisePreview=CloseSettingInspector;
@@ -130,6 +109,7 @@ public sealed partial class SettingsWindow
         if(UsesDesktopPreviewRail(current))
         {
             desktopPreviewKey=null;
+            drawnDesktopSetting=null;
             appearancePreviewBody.Child=null;
             appearancePreviewName.Text=Localization.Text("Select a setting to see its effect.");
             appearancePreviewValue.Text="";
@@ -150,35 +130,22 @@ public sealed partial class SettingsWindow
 
     private void SetComparison(bool show)
     {
+        if(comparisonRequested==show)return;
         comparisonRequested=show;
         refreshSettingsLayout?.Invoke();
     }
     private void Outline(Border preview,bool on)
     {
         if(preview.Tag is not Border row)return;
-        if(UsesIslandCards(current))
-        {
-            row.BorderThickness=on?new(1):new(0,0,0,1);
-            row.BorderBrush=on?(Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush("#8FAD71")):SettingsTheme.LineSoft;
-            row.Background=on?(Accessibility.HighContrast?SystemColors.WindowBrush:MayFinderAppearance.Light?UI.Brush("#DDE8D2"):UI.Brush("#36402D")):Brushes.Transparent;
-        }
-        else
-        {
-            row.BorderBrush=on?(Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Lime):SettingsTheme.Line;
-            row.Background=on?(Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.CardRaised):SettingsTheme.Card;
-        }
+        // The control keeps its own keyboard focus ring; the selected preview
+        // row only needs a leading mark and background, not a second frame.
+        row.BorderThickness=on?new(2,0,0,1):new(0,0,0,1);
+        row.CornerRadius=new(0);
+        row.BorderBrush=on?SettingsTheme.NeutralAccent:SettingsTheme.LineSoft;
+        row.Background=on?(Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.SelectionSurface):Brushes.Transparent;
         if(row.Tag is Button disclosure)
         {
-            if(disclosure.Content is not FrameworkElement {Tag:string})
-            {
-                disclosure.Content=Icons.Create("chevron-right",11);
-                if(on&&disclosure.Content is FrameworkElement glyph)
-                {
-                    glyph.RenderTransformOrigin=new(.5,.5);
-                    glyph.RenderTransform=new RotateTransform(90);
-                }
-            }
-            AutomationProperties.SetItemStatus(disclosure,Localization.Text(on?"Expanded":"Collapsed"));
+            AutomationProperties.SetItemStatus(disclosure,Localization.Text(on?"Selected":"Not selected"));
         }
     }
 
@@ -187,14 +154,18 @@ public sealed partial class SettingsWindow
         if(renderInspectedSetting==null||inlineSettingPreview==null)return;
         if(UsesDesktopPreviewRail(current))
         {
-            if(appearanceRailScroll?.IsVisible!=true)
+            if(appearanceRailScroll?.IsVisible!=true)return;
+            if(ReferenceEquals(drawnDesktopSetting,inspectedSetting)&&StagedScene.Unwrap(appearancePreviewBody.Child) is SettingEffectPreview.Sample sample)
+                sample.Refresh();
+            else appearancePreviewBody.Child=StageForCard(renderInspectedSetting(false));
+            if(StagedScene.Unwrap(appearancePreviewBody.Child) is SettingEffectPreview.Sample {HasVisualEffect:false})
             {
-                appearancePreviewBody.Child=null;
+                ShowDesktopOverview();
                 return;
             }
+            drawnDesktopSetting=inspectedSetting;
             appearancePreviewName.Text=inspectorTitle.Text;
             appearancePreviewValue.Text=inspectedSetting is {} source?SettingEffectPreview.SelectedValue(source):"";
-            Draw(appearancePreviewBody,false);
             return;
         }
         Draw(inlineSettingPreview,true);

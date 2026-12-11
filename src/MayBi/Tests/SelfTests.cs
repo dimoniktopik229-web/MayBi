@@ -29,7 +29,11 @@ internal static class SelfTests
         ActivityToolsTests.Run(Test);QuickAccessSettingsTests.Run(Test);
         NativeBackdropRecoveryTests.Run(Test);
         PetCharactersTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
+        GameBoostTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
+        SettingsPresetFileTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
+        PresetScheduleTests.Run(Test);
         CaptureToolsTests.Run(Test);
+        LocalMediaEditTests.Run(Test); MediaTimelineProjectTests.Run(Test); BundledFFmpegTests.Run(Test);
         CaptureExpansionTests.Run(Test);CustomWidgetTests.Run(Test);OrganizationFeatureTests.Run(Test);
         CustomWidgetBuilderPlacementTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         ModeFeaturesTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
@@ -39,6 +43,7 @@ internal static class SelfTests
         WallpaperTests.Run(Test);
         WorkshopSceneRendererTests.Run(Test);
         SteamWorkshopPublicCatalogTests.Run(Test);
+        SteamExplorerLibraryTests.Run(Test);
         ShellContentTests.Run(Test);
         MonitoringPerformanceTests.Run(Test);
         WpfOptimizationTests.Run(Test);
@@ -49,7 +54,10 @@ internal static class SelfTests
         MayFinderWidgetTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         MayFinderEdgeMonitoringTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         StartIntegrationTests.Run(Test);
+        StartRecentTests.Run(Test);StartSectionsTests.Run(Test);StartPowerLogicTests.Run(Test);
+        DisplayBrightnessTests.Run(Test);CustomWidgetTasksTests.Run(Test);
         MayDockTests.Run(Test);
+        DockGenieTests.Run(Test);
         DockAppGroupTests.Run(Test);
         MayDockLibraryTests.Run(Test);
         MayStageRefinementTests.Run(Test);
@@ -59,9 +67,12 @@ internal static class SelfTests
         DockQualityTests.Run(Test);
         MayDockCategorizationTests.Run(Test);
         WindowsShellTests.Run(Test);
+        RunDialogTests.Run(Test);
         MayFinderHideTests.Run(Test);
         ForegroundGameTests.Run(Test);
         VisibilitySyncTests.Run(Test);
+        PetWindowReactionTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
+        StartSparkChoreographyTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         MayFinderTrayShownPopupTests.Run(Test);
         MayFinderDisplayAudioTests.Run(Test);
         MayFinderWindowProjectionTests.Run(Test);
@@ -107,6 +118,7 @@ internal static class SelfTests
         LauncherTests.Run(Test);
         SettingsUxTests.Run(Test);
         SettingsDraftTests.Run(Test);
+        HomePinnedSettingsTests.Run(Test);
         SettingsPreviewRoutingTests.Run(Test);
         InteractionHotfixTests.Run(Test);
         PersistenceTests.Run(Test);
@@ -114,7 +126,7 @@ internal static class SelfTests
         UpdateTests.Run(Test);
         MayBiForkTests.Run(Test);
         InstallationInputTests.Run(Test);
-        NotificationDownloadTests.Run(Test);
+        NotificationDownloadTests.Run(Test);ProgressActivityTests.Run(Test);
         Test("Customization profiles round-trip without personal data or startup changes",()=>
         {
             var original=new Settings{PanelWidth=520,PanelScale=1.1,Background="#182028",AutoStart=true,ClipboardHistory=true,Shortcuts=new(){new(){Name="Private",Target="https://private.example"}}};original.HoverViews.Reverse();var encoded=CustomizationProfile.Export(original);Assert(!encoded.Contains("Private") && !encoded.Contains("AutoStart") && !encoded.Contains("ClipboardHistory"));var target=new Settings();CustomizationProfile.Import(encoded,target);Assert(target.PanelWidth==520 && target.PanelScale==1.1 && target.Background=="#182028" && target.HoverViews[0].Id=="system" && !target.AutoStart && !target.ClipboardHistory && target.Shortcuts.Count==2);

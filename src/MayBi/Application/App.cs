@@ -15,17 +15,28 @@ public sealed partial class App : Application
     private EventWaitHandle? openEvent,exitEvent;
     private RegisteredWaitHandle? openWait,exitWait;
     private Forms.NotifyIcon? tray;
+    private System.Drawing.Icon? trayIcon;
     private DispatcherTimer? tick;
+    private DispatcherTimer? presetScheduleTimer;
     private SettingsWindow? settingsWindow;
     internal SettingsWindow? ActiveSettingsWindow=>settingsWindow;
     private OverlayWindow? overlay;
     private CornerStartWindow? startMenu;
     internal WallpaperController? Wallpapers {get;private set;}
+    internal DesktopEffectsController? DesktopEffects {get;private set;}
+    internal CursorController? Cursors {get;private set;}
+    internal WallpaperRotation? WallpaperRotation {get;private set;}
+    internal LiveLockScreen? LiveLock {get;private set;}
     internal MayFinderWindow? MayFinder {get;private set;}
     internal MayDockCoordinator? DesktopDock {get;private set;}
     internal WindowsShellController? WindowsShell {get;private set;}
+    internal ExplorerStyleController? ExplorerStyle { get; private set; }
+    private nint explorerStyleFixtureWindow;
+    internal bool CanUseExplorerStyle => !diagnosticMode || explorerStyleFixtureWindow != 0;
     internal MayBiTools Tools {get;private set;}=null!;
     internal bool DiagnosticMode=>diagnosticMode;
+    // Game mode boosts; never created for diagnostics or self-test, so checks never change Windows.
+    internal GameBoostRuntime? GameBoost {get;private set;}
     internal MayFinderWidgets? FinderWidgets=>MayFinder?.Widgets;
     internal CornerStartWindow? StartMenu=>startMenu;
     internal StartPowerTimer PowerTimer {get;private set;}=null!;
@@ -49,7 +60,7 @@ public sealed partial class App : Application
             if(epoch!=downloadEpoch || !Settings.DownloadsEnabled || Downloads?.Running!=true || paths.Length==0 || !string.Equals(Path.GetDirectoryName(paths[0]),Downloads.Folder,StringComparison.OrdinalIgnoreCase))return;
             PetEvent(PetCue.Download);
             Tools?.PublishActivity("download-arrival",Localization.Text(paths.Length==1?"Download complete":"Downloads complete"),"download",paths.Length.ToString(),Path.GetFileName(paths[0]),()=>OpenNotifications(),()=>Tools?.RemoveActivity("download-arrival"),1);
-            PostNotice(new("downloads",paths.Length==1?"Download ready":$"{paths.Length} downloads ready","Folder arrival inferred · drag originals or add to shelf",paths));
+            PostNotice(new("downloads",paths.Length==1?Localization.Text("Download ready"):Localization.Format("{0} downloads ready",paths.Length),Localization.Text("Folder arrival inferred · drag originals or add to shelf"),paths));
         });
     }
     private void DownloadFailed(string error)
@@ -76,7 +87,7 @@ public sealed partial class App : Application
     }
     internal void PostNotice(InternalNotice notice)
     {
-        if(diagnosticMode && !Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--stage4-only"))return;
+        if(diagnosticMode && !Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--stage4-only" || a=="--stage3-only" && notice.Kind=="updates"))return;
         var previousNotice=System.Linq.Enumerable.FirstOrDefault(Notifications.History);
         Notifications.Post(Settings,notice,overlay?.ManuallyHidden==true,n=>tray?.ShowBalloonTip(4500,n.Title,n.Detail,Forms.ToolTipIcon.Info),DateTimeOffset.UtcNow);
         if(Settings.NotificationDelivery!="Off"&&!NotificationPolicy.Quiet(Settings,DateTimeOffset.UtcNow)&&!ReferenceEquals(previousNotice,System.Linq.Enumerable.FirstOrDefault(Notifications.History)))PetEvent(PetCue.Notification);
@@ -101,15 +112,17 @@ public sealed partial class App : Application
     internal void FlushPreferenceEditors()=>overlay?.FlushPreferenceEditors();
     // Countdown completions route through the shared notification manager.
     internal void OpenVoice()=>overlay?.OpenFeaturePage("voice");
+    internal WindowBorderController? WindowBorders { get; private set; }
     public event Action? SettingsChanged;
     public event Action? Updated;
     internal RuntimeChange CurrentUpdate {get;private set;}=RuntimeChange.All;
     internal void PublishUpdate(RuntimeChange change){var previous=CurrentUpdate;CurrentUpdate=change;try{Updated?.Invoke();}finally{CurrentUpdate=previous;}}
     public (double cpu,double used,double total) Usage { get; private set; }
-    public static new App Current=>(App)Application.Current;
+    public static new App Current=>(Application.Current as App)!;
     [STAThread] public static void Main(string[] args)
     {
         if(LocalMediaRegistration.TryHandle(args))return;
+        if(TryRemoveSteamExplorerRegistration(args))return;
         if(args.Length>0&&args[0]=="--wallpaper-web-host")
         {
             Environment.ExitCode=args.Length==5&&args[1]=="--pipe"&&args[3]=="--parent"&&int.TryParse(args[4],out int parent)
@@ -130,12 +143,54 @@ public sealed partial class App : Application
         System.Globalization.CultureInfo.DefaultThreadCurrentUICulture=culture;
         if(Array.Exists(args,a=>a=="--update-handoff")){Environment.ExitCode=UpdateHandoff.Run();return;}
         if(WindowFixture.TryRun(args))return;
+        if(ExplorerLaunch.TryRun(args))return;
         if(Array.Exists(args,a=>a=="--exit")) {try {using var signal=EventWaitHandle.OpenExisting("Local\\MayBi.Exit");signal.Set();}catch(WaitHandleCannotBeOpenedException){}return;}
         if(Array.Exists(args,a=>a=="--self-test")) { SelfTests.Run(args);return; }
         if(Array.Exists(args,a=>a=="--install") || Path.GetFileNameWithoutExtension(Environment.ProcessPath!).EndsWith("-Setup",StringComparison.OrdinalIgnoreCase)) { Installer.Run(args);return; }
         new App().Run();
     }
     protected override async void OnStartup(StartupEventArgs e)
+    {
+        // async void cannot report failures: a startup exception used to leave
+        // a windowless process holding the single-instance mutex.
+        AppDomain.CurrentDomain.UnhandledException+=OnFatalException;
+        System.Threading.Tasks.TaskScheduler.UnobservedTaskException+=(_,args)=>{try{Store?.Log(args.Exception);}catch{}args.SetObserved();};
+        try{await StartupCore(e);}
+        catch(Exception error)
+        {
+            try{Store?.Log(error);}catch{}
+            try{WindowsShell?.EmergencyRestore();}catch{}
+            // Isolated test runs must never put a dialog on the user's screen.
+            if(!diagnosticMode)try{Forms.MessageBox.Show(Localization.Text("MayBi could not start. Details were saved to errors.log."),"MayBi",Forms.MessageBoxButtons.OK,Forms.MessageBoxIcon.Error);}catch{}
+            Shutdown(1);
+        }
+    }
+    private void OnFatalException(object? sender,UnhandledExceptionEventArgs args)
+    {
+        // Runs on the failing thread right before the process dies: give the
+        // user back their Windows taskbars and keep a record, nothing else.
+        try{WindowsShell?.EmergencyRestore();}catch{}
+        try{if(args.ExceptionObject is Exception error)Store?.Log(error);}catch{}
+        try{if(tray!=null)tray.Visible=false;}catch{}
+    }
+    private readonly System.Collections.Generic.Dictionary<string,DateTime> recentFailureNotices=new();
+    private void OnDispatcherException(object sender,DispatcherUnhandledExceptionEventArgs args)
+    {
+        args.Handled=true;
+        try
+        {
+            Store.Log(args.Exception);
+            // A fault that repeats on every timer tick must not show a notice every second.
+            string key=args.Exception.GetType().FullName+"|"+args.Exception.Message;
+            var now=DateTime.UtcNow;
+            if(recentFailureNotices.TryGetValue(key,out var last) && now-last<TimeSpan.FromMinutes(10))return;
+            if(recentFailureNotices.Count>64)recentFailureNotices.Clear();
+            recentFailureNotices[key]=now;
+            Notify(Localization.Text("Something went wrong"), Localization.Text("The operation failed. Details were saved to errors.log."));
+        }
+        catch{}
+    }
+    private async System.Threading.Tasks.Task StartupCore(StartupEventArgs e)
     {
         var startupClock=System.Diagnostics.Stopwatch.StartNew();
         PrivateDiagnostics.SetServiceState(DiagnosticService.Application,DiagnosticServiceState.Starting);
@@ -175,58 +230,60 @@ public sealed partial class App : Application
         // The independent observer can be attaching while normal app
         // settings and services load; do not delay it until UI construction.
         var trayReady=TrayCaptureHost.StartReady(diagnosticMode);
-        Store=new(diagnosticPath==null ? null : Path.Combine(diagnosticPath,"test-profile"));bool existingProfile=File.Exists(Path.Combine(Store.DirectoryPath,"settings.json"));Settings=diagnosticPath==null?Store.Load<Settings>("settings"):new Settings();Settings.Normalize();int languageAt=Array.IndexOf(e.Args,"--language");if(languageAt>=0 && languageAt+1<e.Args.Length && new[]{"ru","en","es","id"}.Contains(e.Args[languageAt+1])){Settings.UiLanguage=e.Args[languageAt+1];Store.Save("settings",Settings);}Localization.Configure(Settings);Settings.AutoStart=StartupService.Enabled();
+        Store=new(diagnosticPath==null ? null : Path.Combine(diagnosticPath,"test-profile"));bool existingProfile=File.Exists(Path.Combine(Store.DirectoryPath,"settings.json"));Settings=diagnosticPath==null?Store.Load<Settings>("settings"):new Settings();Settings.Normalize();int languageAt=Array.IndexOf(e.Args,"--language");if(languageAt>=0 && languageAt+1<e.Args.Length && new[]{"ru","en","es","id"}.Contains(e.Args[languageAt+1])){Settings.UiLanguage=e.Args[languageAt+1];Store.Save("settings",Settings);}Localization.Configure(Settings);if(!diagnosticMode)StartupService.Reconcile(Settings);
+        if (CanEnableExplorerReplacement && Environment.ProcessPath is string currentExecutable)
+            Settings.ExplorerReplacementEnabled = ExplorerRoutingRegistration.ResolveSavedPreference(
+                currentExecutable, Settings.ExplorerReplacementEnabled);
         if(assistantFixture || isolatedFixture){Settings.HotkeyEnabled=Settings.VisibilityHotkeyEnabled=Settings.TuckHotkeyEnabled=false;Settings.HideFullscreen=Settings.HideMaximized=false;}
         Updates=new(Store,Array.Exists(e.Args,a=>a=="--stage3-only")?new Stage3Diagnostics.Network():null,stagingDirectory:diagnosticPath!=null?Path.Combine(Store.DirectoryPath,"updates"):null);
-        UI.ResourceBrush("Accent",UI.Brush(Settings.Accent));ApplyAppearance();
+        UI.ResourceBrush("Accent",ThemePalette.AccentBrush(ThemeSurface.Island, Settings));ApplyAppearance();
         if(!diagnosticMode)MonitoringPolicy.ApplyStartup(Settings);
         Motion.Configure(Settings);
+        if (!diagnosticMode && WindowBorderController.IsSupported) WindowBorders = new(this);
+        InitializeNativeRunDialog();
+        InitializeSteamExplorer();
         Session=diagnosticPath==null?Store.Load<SessionState>("session"):new SessionState();Session.Timer??=new();Session.Focus??=new();Session.Stopwatch??=new();Session.Stopwatch.Recover();NamedTimerSchedule.Normalize(Session);TimerUnlockReminders.Normalize(Session);
-        DispatcherUnhandledException+=(_,args)=> { Store.Log(args.Exception);args.Handled=true;Notify(Localization.Text("Something went wrong"), Localization.Text("The operation failed. Details were saved to errors.log.")); };
+        DispatcherUnhandledException+=OnDispatcherException;
         PowerTimer=new(StartPower.Execute,ex=>{Store.Log(ex);Notify(Localization.Text("Power"),ex.Message);},appearanceChoice:()=>Settings.PowerTimerAppearance,rareChance:()=>Settings.PetRareReactions&&Settings.PetLiveReactions?Settings.PetReactionChance:0);
         Audio=new(Store.Log){SpectrumEnabled=Settings.WaveformSource=="Spectrum"};Media=new(Store.Log);Productivity=new(Store,Store.Log,diagnosticPath==null);Productivity.SetClipboardEnabled(Settings.ClipboardHistory);
-        AmbientAudio=new(this);Weather=new(Store);
+        AmbientAudio=new(this);
+        Weather=new(Store,isolatedFixture&&e.Args.Contains("--island-weather-only")?IslandWeatherDiagnostics.Fetch:null);
         Brightness=new();Brightness.Start(diagnosticPath==null && Settings.ReactiveFeedback && Settings.BrightnessFeedback);
         Calendar=new(Store);Awake=new();
         Assistant=new(this,diagnosticPath!=null?new AssistantMemoryKeys():null);
         await trayReady;
-        tray=new Forms.NotifyIcon{Text="MayBi",Visible=diagnosticPath==null};
-        using(var stream=GetResourceStream(new Uri("pack://application:,,,/Assets/island.ico")).Stream) tray.Icon=new System.Drawing.Icon(stream);
-        var menu=new Forms.ContextMenuStrip();
-        menu.Items.Add(Localization.Text("Open island"),null,(_,_)=>Dispatcher.Invoke(()=>overlay?.Reveal()));
-        menu.Items.Add(Localization.Text("Command bar"),null,(_,_)=>Dispatcher.Invoke(()=>overlay?.ShowCommands()));
-        menu.Items.Add(Localization.Text("Notifications"),null,(_,_)=>Dispatcher.Invoke(OpenNotifications));
-        menu.Items.Add(Localization.Text("Send test notification"),null,(_,_)=>Dispatcher.Invoke(SendTestNotification));
-        menu.Items.Add(Localization.Text("MayBi Start"),null,(_,_)=>Dispatcher.Invoke(OpenStartMenu));
-        menu.Items.Add(Localization.Text("MayDock settings"),null,(_,_)=>Dispatcher.Invoke(()=>ShowSettings("MayDock")));
-        menu.Items.Add(Localization.Text("Restore Windows taskbars"),null,(_,_)=>Dispatcher.Invoke(()=>WindowsShell?.Restore()));
-        menu.Items.Add(Localization.Text("Settings"),null,(_,_)=>Dispatcher.Invoke(ShowSettings));
-        menu.Items.Add(Localization.Text("Move & resize island"),null,(_,_)=>Dispatcher.Invoke(()=>overlay?.ToggleDockEditing()));
-        menu.Items.Add(Localization.Text("AI companion"),null,(_,_)=>Dispatcher.Invoke(ShowAssistant));
-        var wakeMenu=menu.Items.Add(Localization.Text("Resume wake word"),null,(_,_)=>Dispatcher.Invoke(()=>Assistant.ToggleWakeListening()));
-        menu.Items.Add(Localization.Text("Stop all microphones"),null,(_,_)=>Dispatcher.Invoke(()=>Assistant.StopSession()));
-        menu.Opening+=(_,_)=>{wakeMenu.Text=Localization.Text(Assistant.WakeArmed?"Pause wake word":"Resume wake word");wakeMenu.Enabled=Assistant.Options.Enabled && Assistant.Options.WakeWord.Enabled;};
-        menu.Items.Add(Localization.Text("Tuck / Return to automatic"),null,(_,_)=>Dispatcher.Invoke(()=>overlay?.ToggleTuck()));
-        menu.Items.Add(Localization.Text("Hide / show"),null,(_,_)=>Dispatcher.Invoke(()=>overlay?.ToggleVisibility()));
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add(Localization.Text("Quit"),null,(_,_)=>Dispatcher.Invoke(Quit));
-        tray.ContextMenuStrip=menu;tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(ShowSettings);
+        var traySize=Forms.SystemInformation.SmallIconSize;
+        using(var stream=GetResourceStream(new Uri("pack://application:,,,/Assets/island.ico")).Stream)
+            trayIcon=new System.Drawing.Icon(stream,traySize.Width,traySize.Height);
+        tray=new Forms.NotifyIcon{Text="MayBi",Icon=trayIcon,Visible=diagnosticPath==null};
+        tray.ContextMenuStrip=CreateTrayMenu();tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(ShowSettings);
         overlay=new OverlayWindow(this);MainWindow=overlay;StartupTrace.Attach(overlay,e.Args,Store.Log);overlay.Show();Previews=new(this,overlay.OpenFeaturePage);
         ConfigureVolumeKeys();
         ConfigureDesktopContextMenu();
         ConfigureLocalMediaRegistration();
+        SyncMayFilesOperationStyle();
         MayFinder=new MayFinderWindow(this,overlay,diagnosticMode);
         Tools=new MayBiTools(this);MayFinder.AttachTools(Tools);
         if(!diagnosticMode)WindowsShell=new WindowsShellController(this);
-        if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);}
-        if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;}
+        if (!diagnosticMode) ExplorerStyle = new ExplorerStyleController(this);
+        else if ((explorerStyleFixtureWindow = ExplorerStyleFixture.FindTarget(e.Args)) != 0)
+            ExplorerStyle = new ExplorerStyleController(this, explorerStyleFixtureWindow);
+        if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);GameBoost=new GameBoostRuntime(this);}
+        if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"),persistSceneSettings:()=>Store.Save("settings",Settings));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;
+            LiveLock=new LiveLockScreen(Settings,Wallpapers,Store.Log);SettingsChanged+=LiveLock.SettingsChanged;
+            DesktopEffects=new DesktopEffectsController(this);SettingsChanged+=DesktopEffects.SettingsChanged;
+            Cursors=new CursorController(this);SettingsChanged+=Cursors.SettingsChanged;
+            WallpaperRotation=new WallpaperRotation(this,Wallpapers);SettingsChanged+=WallpaperRotation.SettingsChanged;}
         Assistant.Changed+=RefreshAssistantTray;if(diagnosticPath==null)Assistant.StartBackgroundFeatures();
         Notifications.Changed+=()=>overlay.RefreshNotice();
         var releaseRepository=System.Reflection.CustomAttributeExtensions.GetCustomAttributes<System.Reflection.AssemblyMetadataAttribute>(typeof(App).Assembly).FirstOrDefault(a=>a.Key=="MayBiReleaseRepository")?.Value;
-        ReleaseFeed=new(MayBiReleaseIdentity.TryCreate(releaseRepository),OfficialUpdates.InstalledVersion,Path.Combine(Store.DirectoryPath,"maybi-release-check.txt"));
-        ReleaseFeed.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),Localization.Format("MayBi {0} is available. Open Settings > Application to review.",release.Version))));
+        var releaseIdentity=MayBiReleaseIdentity.TryCreate(string.IsNullOrWhiteSpace(releaseRepository)?MayBiReleaseIdentity.DefaultRepository:releaseRepository);
+        ReleaseFeed=new(releaseIdentity,OfficialUpdates.InstalledVersion,Path.Combine(Store.DirectoryPath,"maybi-release-check.txt"),
+            diagnosticMode && releaseIdentity!=null && Array.Exists(e.Args,a=>a=="--stage3-only")?new Stage3Diagnostics.ReleaseNetwork(releaseIdentity):null);
+        ReleaseFeed.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),Localization.Format("MayBi {0} is available. See what's new in Updates.",release.Version))));
+        ReleaseFeed.BackgroundReleaseChecked+=()=>{_=MayBiAutoUpdate.Background(this);};
         if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
-        Updates.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates","Update available",release.Version+" · Open Settings > Application to review.")));
+        Updates.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),release.Version+" · "+Localization.Text("Open Settings > Application to review."))));
         Updates.DownloadReady+=()=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update ready to install"),Localization.Text("Open Settings > Application to install and restart when ready."))));
         Downloads=new(DownloadReady,DownloadFailed);
         Tools.InitializeExpandedFeatures();
@@ -235,18 +292,20 @@ public sealed partial class App : Application
         void ConfigureExternal()=>ExternalNotifications?.Configure(Settings.ExternalNotifications && !diagnosticMode);
         SettingsChanged+=ConfigureExternal;ConfigureExternal();
         ConfigureDownloads();
+        InitializeProgress();
         Media.Changed+=()=>PublishUpdate(RuntimeChange.Media);
         Audio.Changed+=()=>{PrivateDiagnostics.SetServiceState(DiagnosticService.Audio,Audio.Available?DiagnosticServiceState.Ready:DiagnosticServiceState.Degraded);PublishUpdate(RuntimeChange.Audio);};
         Productivity.Changed+=()=>PublishUpdate(RuntimeChange.Productivity);Calendar.Changed+=()=>PublishUpdate(RuntimeChange.Calendar);
         Media.Configure(Settings);
-        if(assistantFixture || isolatedFixture || Array.Exists(e.Args,a=>a is "--performance-benchmark" or "--performance-checks-only" or "--stage1-only" or "--stage2-only" or "--stage3-only" or "--stage4-only" or "--stage5-only" or "--stage6-only" or "--integration-settings-only" or "--interaction-hotfix-only" or "--interaction-tuck-hide-only" or "--interaction-classic-mixer-only") || diagnosticPath!=null && Array.Exists(e.Args,a=>a=="--showcase"))Media.DiagnosticFixture=true;else Media.SetEnabled(MediaFeaturesWanted);
+        bool mediaFixture=assistantFixture || isolatedFixture || Array.Exists(e.Args,a=>a is "--performance-benchmark" or "--performance-checks-only" or "--stage1-only" or "--stage2-only" or "--stage3-only" or "--stage4-only" or "--stage5-only" or "--stage6-only" or "--integration-settings-only" or "--interaction-hotfix-only" or "--interaction-tuck-hide-only" or "--interaction-classic-mixer-only") || diagnosticPath!=null && Array.Exists(e.Args,a=>a=="--showcase");
+        if(mediaFixture)Media.DiagnosticFixture=true;else Media.SetEnabled(MediaFeaturesWanted);
         Audio.Read();Usage=Native.SystemUsage();
         int counter=0;
         Func<bool> notificationBusy=()=>overlay.NotificationBusy;
         tick=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
         tick.Tick+=(_,_)=>
         {
-            if(counter%3600==0 && !diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
+            if(counter%60==0 && !diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
             CheckCountdowns();Notifications.Heartbeat(Settings,DateTimeOffset.UtcNow,notificationBusy);
             try{Awake.Tick(DateTimeOffset.UtcNow);}catch(Exception ex){Store.Log(ex);Notify(Localization.Text("Could not update keep awake"),ex.Message);}
             var changed=RuntimeChange.Clock;
@@ -265,6 +324,7 @@ public sealed partial class App : Application
         if(Store.Warning!=null) Notify(Localization.Text("Settings recovered"),Store.Warning);
         if(!Array.Exists(e.Args,a=>a=="--background")) Notify(Localization.Text("MayBi is ready"), Localization.Text("Click the island for your widgets. Right-click the tray icon for settings."));
         InitializeRuntimeRecovery();
+        if(diagnosticIndex<0 && !mediaFixture && !e.Args.Contains("--isolated-diagnostics")) StartPresetSchedule();
         PrivateDiagnostics.SetServiceState(DiagnosticService.Application,DiagnosticServiceState.Ready);
         PrivateDiagnostics.Record(DiagnosticStage.Application,DiagnosticCode.Completed,startupClock.Elapsed);
         if(diagnosticPath==null)UpdateHandoff.SignalStarted(e.Args);
@@ -291,10 +351,10 @@ public sealed partial class App : Application
             {
                 // The break starts at the actual work deadline, even across sleep, so a long sleep never starts a fresh break.
                 var end=focusDeadline!.Value.AddMinutes(Settings.BreakMinutes);
-                if(end>now) { Session.Focus.Start((end-now).TotalSeconds,now,"break",preserveRunId:true);Session.Focus.DurationSeconds=Settings.BreakMinutes*60; PostNotice(new("focus","Focus complete","Time for a short break.")); }
-                else { Session.Focus.Reset();PostNotice(new("focus","Focus session complete","Your focus session and break have finished.")); }
+                if(end>now) { Session.Focus.Start((end-now).TotalSeconds,now,"break",preserveRunId:true);Session.Focus.DurationSeconds=Settings.BreakMinutes*60; PostNotice(new("focus",Localization.Text("Focus complete"),Localization.Text("Time for a short break."))); }
+                else { Session.Focus.Reset();PostNotice(new("focus",Localization.Text("Focus session complete"),Localization.Text("Your focus session and break have finished."))); }
             }
-            else { Session.Focus.Reset();PostNotice(new("focus","Break finished","Ready for your next focus session.")); }
+            else { Session.Focus.Reset();PostNotice(new("focus",Localization.Text("Break finished"),Localization.Text("Ready for your next focus session."))); }
             if(Settings.NotifyFocus && !NotificationPolicy.Quiet(Settings,now))CountdownAudio.Play(Settings);
         }
         if(changed) SaveSession();
@@ -311,6 +371,42 @@ public sealed partial class App : Application
         }
     }
     public void SaveSession(){PersistSessionData();Tools?.RefreshNamedTimerActivities(DateTimeOffset.UtcNow);PublishUpdate(RuntimeChange.Countdown);}
+    private void StartPresetSchedule()
+    {
+        presetScheduleTimer=new DispatcherTimer(DispatcherPriority.Background,Dispatcher){Interval=TimeSpan.FromMinutes(1)};
+        presetScheduleTimer.Tick+=(_,_)=>CheckPresetSchedule();
+        CheckPresetSchedule();
+        presetScheduleTimer.Start();
+    }
+    private void CheckPresetSchedule()
+    {
+        if(diagnosticMode || !Settings.PresetScheduleEnabled || Settings.PresetScheduleRules.Count==0)return;
+        try
+        {
+            var library=SettingsPresetPolicy.Normalize(Store.Load<SettingsPresetLibrary>(SettingsPresetPolicy.Document));
+            var rule=PresetSchedulePolicy.ActiveRule(Settings.PresetScheduleRules,TimeOnly.FromDateTime(DateTime.Now),library.Presets.Select(p=>p.Name));
+            if(rule==null || PresetSchedulePolicy.SameRule(rule,Settings.PresetScheduleLastAppliedRule))return;
+
+            var preset=library.Presets.First(p=>SettingsPresetPolicy.NameComparer.Equals(p.Name,rule.PresetName));
+            var draft=new SettingsDraft(Settings);
+            if(!SettingsPresetPolicy.Apply(SettingsPresetPolicy.Snapshot(preset,Settings),draft.Working))return;
+            draft.Working.PresetScheduleLastAppliedRule=rule;
+            // Windows registrations need the interactive settings flow.
+            draft.Working.ExplorerReplacementEnabled=Settings.ExplorerReplacementEnabled;
+            draft.Working.MayFilesOperationStyleEnabled=Settings.MayFilesOperationStyleEnabled;
+            draft.Working.LocalMediaRegistrationEnabled=Settings.LocalMediaRegistrationEnabled;
+
+            var previousBefore=library.Before;
+            library.Before=SettingsPresetPolicy.Capture(Settings);
+            Store.Save(SettingsPresetPolicy.Document,library);
+            if(!ApplySettingsDraft(draft))
+            {
+                library.Before=previousBefore;
+                Store.Save(SettingsPresetPolicy.Document,library);
+            }
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){Store.Log(ex);}
+    }
     internal bool SettingsSaveSucceeded {get;private set;}
     public void ChangeSettings()
     {
@@ -319,24 +415,55 @@ public sealed partial class App : Application
         try { Store.Save("settings",Settings);SettingsSaveSucceeded=true; } catch(Exception ex) { Store.Log(ex);Notify(Localization.Text("Not saved yet"),Localization.Text("These settings will apply until you close the app.")); }
         PublishSettingsUpdate();
     }
+    internal string SettingsApplyError {get;private set;}="Could not apply changes. Your draft is still available.";
     internal bool ApplySettingsDraft(SettingsDraft draft)
     {
         SettingsSaveSucceeded=false;
+        SettingsApplyError="Could not apply changes. Your draft is still available.";
         bool changed;
+        bool previousMediaRegistration=Settings.LocalMediaRegistrationEnabled;
         try
         {
             changed=draft.ApplyTo(Settings,candidate=>
             {
                 if(draft.BackupOnApply)Store.Save("preference-backup",Settings);
-                if(!diagnosticMode && candidate.AutoStart!=Settings.AutoStart)
-                    StartupService.ApplyWithRollback(candidate.AutoStart,()=>Store.Save("settings",candidate));
-                else Store.Save("settings",candidate);
+                PersistExplorerRouting(candidate, () =>
+                {
+                    void PersistSettings()
+                    {
+                        if(!diagnosticMode && (candidate.AutoStart!=Settings.AutoStart || candidate.StartupMode!=Settings.StartupMode))
+                            StartupService.ApplyWithRollback(candidate.AutoStart,candidate.StartupMode,()=>Store.Save("settings",candidate));
+                        else Store.Save("settings",candidate);
+                    }
+
+                    if(!diagnosticMode && candidate.MayFilesOperationStyleEnabled!=Settings.MayFilesOperationStyleEnabled)
+                        FileOperationStyleRegistration.Persist(candidate.MayFilesOperationStyleEnabled,PersistSettings);
+                    else PersistSettings();
+                });
             });
             SettingsSaveSucceeded=true;
         }
-        catch(Exception ex){Store.Log(ex);return false;}
+        catch(Exception ex)
+        {
+            Store.Log(ex);
+            if(ex is StartupServiceUnavailableException service)SettingsApplyError=StartupServiceAvailability.Message(service.State);
+            return false;
+        }
         if(!changed)return true;
-        try { ConfigureSettingsRuntime();PublishSettingsUpdate(); }
+        try
+        {
+            ConfigureSettingsRuntime();
+            PublishSettingsUpdate();
+            if(!diagnosticMode && previousMediaRegistration!=Settings.LocalMediaRegistrationEnabled && !LocalMediaRegistrationFailed)
+            {
+                try { LocalMediaRegistration.OpenDefaultsAfterApply(Settings.LocalMediaRegistrationEnabled); }
+                catch(System.ComponentModel.Win32Exception error)
+                {
+                    Store.Log(error);
+                    Notify(Localization.Text("Default apps for media"),Localization.Text("Could not open Windows settings."));
+                }
+            }
+        }
         catch(Exception ex)
         {
             Store.Log(ex);
@@ -349,19 +476,109 @@ public sealed partial class App : Application
         ConfigureVolumeKeys();
         ConfigureDesktopContextMenu();
         ConfigureLocalMediaRegistration();
-        Media.Configure(Settings);Media.SetEnabled(MediaFeaturesWanted);Brightness.Start(!diagnosticMode && Settings.ReactiveFeedback && Settings.BrightnessFeedback);Audio.SpectrumEnabled=!GameForegroundPaused&&Settings.WaveformSource=="Spectrum";UI.ResourceBrush("Accent",UI.Brush(Settings.Accent));ApplyAppearance();Motion.Configure(Settings);
+        Media.Configure(Settings);Media.SetEnabled(MediaFeaturesWanted);Brightness.Start(!diagnosticMode && Settings.ReactiveFeedback && Settings.BrightnessFeedback);Audio.SpectrumEnabled=!GameForegroundPaused&&Settings.WaveformSource=="Spectrum";UI.ResourceBrush("Accent",ThemePalette.AccentBrush(ThemeSurface.Island, Settings));ApplyAppearance();Motion.Configure(Settings);
         Productivity?.SetClipboardEnabled(Settings.ClipboardHistory);
         Lyrics.SetTextMode(Settings.LyricsTextMode);
     }
+    internal bool LocalMediaRegistrationFailed { get; private set; }
+    private void SyncMayFilesOperationStyle()
+    {
+        if(diagnosticMode)return;
+        try{FileOperationStyleRegistration.Sync(Settings.MayFilesOperationStyleEnabled);}
+        catch(Exception error) when(LocalMediaRegistration.IsRegistryFailure(error))
+        {
+            Store.Log(error);
+            Notify(Localization.Text("MayFiles operation progress"),Localization.Text("Could not connect the file operation style to MayFiles."));
+        }
+    }
+
     private void ConfigureLocalMediaRegistration()
     {
-        try { LocalMediaRegistration.Sync(Settings.LocalMediaRegistrationEnabled,diagnosticMode); }
-        catch(Exception error) when(error is System.Security.SecurityException or UnauthorizedAccessException or IOException) { Store.Log(error); }
+        try
+        {
+            LocalMediaRegistration.Sync(Settings.LocalMediaRegistrationEnabled,diagnosticMode);
+            LocalMediaRegistrationFailed=false;
+        }
+        catch(Exception error) when(LocalMediaRegistration.IsRegistryFailure(error))
+        {
+            if(!LocalMediaRegistrationFailed)
+            {
+                Store.Log(error);
+                Notify(Localization.Text("Default apps for media"),Localization.Text("Could not update MayBi media registration in Windows."));
+            }
+            LocalMediaRegistrationFailed=true;
+        }
     }
     private void PublishSettingsUpdate()
     {
         ConfigureDownloads();if(Settings.NotificationDelivery is "Off" or "Windows" || NotificationPolicy.Quiet(Settings,DateTimeOffset.UtcNow))Notifications.Clear();
         Previews?.ApplySettings();AssistantOrb.ApplyLivePetSettings(Settings);SettingsChanged?.Invoke();WeatherTick(true);PublishUpdate(RuntimeChange.Settings);
+    }
+    internal bool OpenExplorer(string? path = null) => ExplorerLaunch.TryStart(path);
+    internal bool CanEnableExplorerReplacement => !diagnosticMode &&
+        Environment.ProcessPath is string path && OfficialUpdates.IsAutomaticInstallPath(path);
+    internal bool ExplorerReplacementActive => !diagnosticMode &&
+        Environment.ProcessPath is string path && ExplorerRoutingRegistration.IsEnabled(path);
+    internal bool ConfirmExplorerReplacement(Window owner, bool requested) =>
+        diagnosticMode || !requested || Settings.ExplorerReplacementEnabled ||
+        MessageBox.Show(owner,
+            Localization.Text("Windows will use the selected file manager for folders, drives and Win+E. You can restore the original Windows routing at any time in this section."),
+            Localization.Text("Use selected file manager in Windows"), MessageBoxButton.OKCancel,
+            MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+
+    internal void PersistExplorerRouting(Settings candidate, Action save)
+    {
+        bool previous = Settings.ExplorerReplacementEnabled;
+        if (diagnosticMode || candidate.ExplorerReplacementEnabled == previous)
+        {
+            save();
+            return;
+        }
+        if (candidate.ExplorerReplacementEnabled && !CanEnableExplorerReplacement)
+            throw new IOException("Install MayBi before enabling File Explorer integration.");
+        string path = Environment.ProcessPath ?? "";
+        bool applied = candidate.ExplorerReplacementEnabled
+            ? ExplorerRoutingRegistration.TryEnable(path, out string error)
+            : ExplorerRoutingRegistration.TryDisable(out error);
+        if (!applied) throw new IOException(error);
+        try
+        {
+            save();
+        }
+        catch
+        {
+            bool restored = previous
+                ? ExplorerRoutingRegistration.TryEnable(path, out error)
+                : ExplorerRoutingRegistration.TryDisable(out error);
+            if (!restored) Store.Log(new IOException(error));
+            throw;
+        }
+    }
+
+    internal bool RestoreWindowsExplorer()
+    {
+        if (diagnosticMode) return false;
+        var draft = new SettingsDraft(Settings);
+        draft.Working.ExplorerReplacementEnabled = false;
+        draft.Working.ExplorerStyleEnabled = false;
+        if (!Settings.ExplorerReplacementEnabled && !ExplorerRoutingRegistration.TryDisable(out string error))
+        {
+            Store.Log(new IOException(error));
+            return false;
+        }
+        if (!ApplySettingsDraft(draft)) return false;
+        if (ExplorerStyle != null) _ = ExplorerStyle.RestoreAsync();
+        return true;
+    }
+
+    internal bool RestoreExplorerStyle()
+    {
+        if (!CanUseExplorerStyle || ExplorerStyle == null) return false;
+        var restore = new SettingsDraft(Settings);
+        restore.Working.ExplorerStyleEnabled = false;
+        bool saved = ApplySettingsDraft(restore);
+        _ = ExplorerStyle.RestoreAsync();
+        return saved;
     }
     internal void ShowSettings(string category){ShowSettings();settingsWindow?.OpenCategory(category);}
     public void ShowSettings()
@@ -378,20 +595,40 @@ public sealed partial class App : Application
     private void QuitInterface(){quitting=true;Shutdown();}
     protected override void OnExit(ExitEventArgs e)
     {
-        volumeKeys?.Dispose();volumeKeys=null;
-        desktopContextMenu?.Dispose();desktopContextMenu=null;
-        WindowsShell?.Dispose();
-        if(Wallpapers!=null)SettingsChanged-=Wallpapers.SettingsChanged;Wallpapers?.Dispose();
-        TrayCaptureHost.Stop();
-        DesktopDock?.Dispose();Tools?.Dispose();MayFinder?.Dispose();startMenu?.DisposeMenu();
-        PowerTimer?.Dispose();
-        DisposeRuntimeRecovery();
-        if(Assistant!=null)Assistant.Changed-=RefreshAssistantTray;Assistant?.Dispose();assistantWindow?.Close();
-        welcomeWindow?.Close();tick?.Stop();Weather?.Dispose();AmbientAudio?.Dispose();Lyrics.Dispose();CountdownAudio.Dispose();Downloads?.Dispose();ExternalNotifications?.Dispose();Updates?.Dispose();ReleaseFeed?.Dispose();
-        if(Session!=null) SaveSession();
-        Previews?.Dispose();overlay?.Cleanup();try{Awake?.Dispose();}catch(Exception ex){Store?.Log(ex);}Productivity?.Dispose();Media?.Dispose();Audio?.Dispose();Brightness?.Dispose();
-        if(tray!=null) { tray.Visible=false;tray.Dispose(); }
-        openWait?.Unregister(null);exitWait?.Unregister(null);openEvent?.Dispose();exitEvent?.Dispose();mutex?.Dispose();base.OnExit(e);
+        // Each step is isolated: one failing Dispose must not skip the tray
+        // icon removal, taskbar restore or the single-instance mutex release.
+        void Safe(Action step){try{step();}catch(Exception ex){try{Store?.Log(ex);}catch{}}}
+        Safe(()=>presetScheduleTimer?.Stop());
+        Safe(()=>{volumeKeys?.Dispose();volumeKeys=null;});
+        Safe(()=>{desktopContextMenu?.Dispose();desktopContextMenu=null;});
+        Safe(()=>WindowsShell?.Dispose());
+        Safe(()=>ExplorerStyle?.Dispose());
+        Safe(()=>WindowBorders?.Dispose());
+        Safe(()=>nativeRunDialog?.Dispose());
+        Safe(()=>{if(LiveLock!=null){SettingsChanged-=LiveLock.SettingsChanged;LiveLock.Dispose();LiveLock=null;}});
+        Safe(()=>{if(DesktopEffects!=null){SettingsChanged-=DesktopEffects.SettingsChanged;DesktopEffects.Dispose();DesktopEffects=null;}});
+        Safe(()=>{if(WallpaperRotation!=null){SettingsChanged-=WallpaperRotation.SettingsChanged;WallpaperRotation.Dispose();WallpaperRotation=null;}});
+        Safe(()=>{if(Wallpapers!=null)SettingsChanged-=Wallpapers.SettingsChanged;Wallpapers?.Dispose();});
+        Safe(TrayCaptureHost.Stop);
+        Safe(()=>DesktopDock?.Dispose());Safe(()=>Tools?.Dispose());Safe(()=>MayFinder?.Dispose());Safe(()=>startMenu?.DisposeMenu());
+        Safe(()=>PowerTimer?.Dispose());
+        Safe(DisposeRuntimeRecovery);
+        Safe(()=>{if(Assistant!=null)Assistant.Changed-=RefreshAssistantTray;Assistant?.Dispose();});Safe(()=>assistantWindow?.Close());
+        Safe(()=>welcomeWindow?.Close());Safe(()=>tick?.Stop());Safe(()=>Weather?.Dispose());Safe(()=>AmbientAudio?.Dispose());Safe(Lyrics.Dispose);Safe(CountdownAudio.Dispose);Safe(()=>Downloads?.Dispose());Safe(()=>Progress?.Dispose());Safe(()=>ExternalNotifications?.Dispose());Safe(()=>Updates?.Dispose());Safe(()=>ReleaseFeed?.Dispose());
+        Safe(()=>{if(Session!=null) SaveSession();});
+        Safe(()=>Previews?.Dispose());Safe(()=>overlay?.Cleanup());Safe(()=>Awake?.Dispose());Safe(()=>Productivity?.Dispose());Safe(()=>Media?.Dispose());Safe(()=>Audio?.Dispose());Safe(()=>Brightness?.Dispose());
+        Safe(()=>
+        {
+            if(tray==null)return;
+            tray.Visible=false;
+            var menu=tray.ContextMenuStrip;
+            tray.ContextMenuStrip=null;
+            tray.Dispose();
+            menu?.Dispose();
+        });
+        Safe(()=>{trayIcon?.Dispose();trayIcon=null;});
+        Safe(()=>{openWait?.Unregister(null);exitWait?.Unregister(null);});Safe(()=>{openEvent?.Dispose();exitEvent?.Dispose();});Safe(()=>mutex?.Dispose());
+        base.OnExit(e);
     }
     public bool Quitting=>quitting;
 }

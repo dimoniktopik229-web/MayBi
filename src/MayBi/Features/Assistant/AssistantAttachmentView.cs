@@ -21,13 +21,16 @@ internal sealed class AssistantAttachmentView : UserControl
     private CancellationTokenSource? loading;
     private readonly List<ScrollViewer> viewports=new();
     private readonly bool draft;
-    private bool demandQueued,watching,failed;
+    private bool demandQueued,watching,failed,consented;
+    // Images from a different origin than the provider are never fetched until the user clicks (query-string exfiltration, IP leak).
+    private readonly bool manualLoad;
     private int requestedPixels;
     internal bool PreviewRealized=>preview.Source!=null;
     internal Image PreviewImage=>preview;
     internal AssistantAttachmentView(AssistantRuntime ai,AssistantAttachment file,bool draft=false)
     {
         this.ai=ai;this.file=file;this.draft=draft;previewSource=file.IsImage?file.Source:file.Frames is {Count:>0}?file.Frames[0]:"";
+        manualLoad=!draft && previewSource.Length>0 && !previewSource.StartsWith("data:",StringComparison.Ordinal) && !AssistantTransport.SameOrigin(previewSource,file.Origin);
         if(previewSource.Length>0 && !draft)preview.NaturalSize=AssistantPreviewGeometry.Read(file,previewSource);
         var body=new StackPanel();var row=new Grid();row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         var icon=Icons.Create(file.IsImage?"image":"file-text",15,UI.Muted);icon.Margin=new(0,0,8,0);
@@ -41,6 +44,14 @@ internal sealed class AssistantAttachmentView : UserControl
         {
             preview.Margin=new(0,8,0,0);body.Children.Add(preview);UI.Named(preview,file.Name+" preview");
             preview.ToolTip=Localization.Text("Click to enlarge");preview.Cursor=System.Windows.Input.Cursors.Hand;preview.MouseLeftButtonUp+=(_,_)=>_=Enlarge();
+            if(manualLoad)
+            {
+                preview.Visibility=Visibility.Collapsed;
+                string host=Uri.TryCreate(previewSource,UriKind.Absolute,out var remote)?remote.Host:"external site";
+                Button? gate=null;
+                gate=AssistantControls.Action(Localization.Text("Load image from ")+host,"image",()=>{consented=true;preview.Visibility=Visibility.Visible;if(gate!=null)gate.Visibility=Visibility.Collapsed;QueueDemand();});
+                gate.Margin=new(0,8,0,0);gate.ToolTip=Localization.Text("This image is hosted outside your AI provider. Loading it contacts that site and shares your IP address.");body.Children.Add(gate);
+            }
         }
         if(!draft)
         {
@@ -84,6 +95,7 @@ internal sealed class AssistantAttachmentView : UserControl
     }
     private void UpdateDemand()
     {
+        if(manualLoad && !consented){ReleasePreview();return;}
         if(!watching || !IsLoaded || !IsVisible || ActualWidth<=0 || ActualHeight<=0){ReleasePreview();return;}
         foreach(var viewport in viewports)
         {

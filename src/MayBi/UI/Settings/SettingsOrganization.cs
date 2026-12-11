@@ -18,7 +18,7 @@ public sealed partial class SettingsWindow
 
     private static void SizeSettingsSection(Expander disclosure)
     {
-        void SizeHeader()=>SetSectionHeaderHeight(disclosure,disclosure.IsExpanded?82:118);
+        void SizeHeader()=>SetSectionHeaderHeight(disclosure,disclosure.GetValue(WorkspaceBodyProperty) is FrameworkElement?96:disclosure.IsExpanded?82:118);
         void Update(object sender,RoutedEventArgs args)
         {
             if(ReferenceEquals(args.Source,disclosure))SizeHeader();
@@ -33,9 +33,21 @@ public sealed partial class SettingsWindow
         void Show(){ConfigurePreviewForSetting(name);RefreshPreview();}
         control.GotKeyboardFocus+=(_,_)=>Show();control.MouseEnter+=(_,_)=>Show();
     }
-    private static System.Collections.Generic.IEnumerable<DependencyObject> SettingTree(DependencyObject node)
-    {foreach(var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>()){yield return child;foreach(var item in SettingTree(child))yield return item;}}
-    private void OrganizeSettings(bool openPrimarySection)
+    internal static IEnumerable<DependencyObject> SettingTree(DependencyObject node)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
+        {
+            yield return child;
+            foreach (var item in SettingTree(child)) yield return item;
+        }
+        // A tile owns its searchable form even while that form is hosted on the right.
+        if (node is Expander && node.GetValue(WorkspaceBodyProperty) is FrameworkElement body)
+        {
+            yield return body;
+            foreach (var item in SettingTree(body)) yield return item;
+        }
+    }
+    private void OrganizeSettings()
     {
         var sections=page.Children.OfType<Border>().Where(b=>b.Tag is string).ToArray();
         sectionIndexHost.Child=null;sectionIndexHost.Visibility=Visibility.Collapsed;
@@ -47,17 +59,11 @@ public sealed partial class SettingsWindow
         foreach(var section in sections)
             CompactSettingRows(section);
         AttachPrecisePreviews(sections);
-        string? primary=openPrimarySection?(current switch
-        {
-            "Appearance"=>"Theme", "Layout"=>"Closed island", "Content"=>"Enabled widgets & order",
-            "StartMenu"=>"MayBi Start", "MayDock"=>"MayDock", "MayStage"=>null,
-            _=>sections.FirstOrDefault()?.Tag as string
-        }):null;
         if(current=="Audio")AddAudioSectionGroups(sections);
         else
         {
             if(current=="Visibility")sections=GroupIslandHideShortcuts(sections);
-            foreach(var section in sections)AddSectionDisclosure(section,Equals(section.Tag,primary));
+            foreach(var section in sections)AddSectionDisclosure(section,false);
             if(UsesIslandCards(current))
             {
                 var cards=sections.Select(section=>section.Child).OfType<Expander>().ToArray();
@@ -69,14 +75,6 @@ public sealed partial class SettingsWindow
                             if(!ReferenceEquals(card,other)&&other.IsExpanded)other.IsExpanded=false;
                     };
             }
-        }
-        if(current=="Motion" && primary=="Motion" && sectionDefaultPreview.TryGetValue(primary,out var show))
-        {
-            int revision=navigationRevision;
-            _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded,() =>
-            {
-                if(revision==navigationRevision && inspectedSetting==null && sections.FirstOrDefault()?.Child is Expander {IsExpanded:true})show();
-            });
         }
     }
 
@@ -104,6 +102,8 @@ public sealed partial class SettingsWindow
             }
             var card=Section(group.Title,members);
             page.Children.Insert(position,card);
+            var preview=members.Select(member=>sectionDefaultPreview.GetValueOrDefault((string)member.Tag)).FirstOrDefault(show=>show!=null);
+            if(preview!=null)sectionDefaultPreview[group.Title]=preview;
             AddSectionDisclosure(card,false);
         }
         foreach(var ungrouped in sections.Where(page.Children.Contains))AddSectionDisclosure(ungrouped,false);
@@ -146,7 +146,7 @@ public sealed partial class SettingsWindow
         section.Padding=new(11,0,11,0);
         section.Margin=new(0,0,0,8);
         string? artKey=UsesIslandCards(current)?IslandCardArt.GetValueOrDefault(id):null;
-        var artwork=artKey!=null?IslandCardPicture(artKey):SettingsIllustrations.Section(id);
+        var artwork=artKey!=null?IslandCardPicture(id,artKey):SettingsIllustrations.Section(id);
         var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
         var titleRow=new DockPanel();
         var glyph=Icons.Create(SettingsIllustrations.SectionIcon(id),17,HomeAccentInk());
@@ -166,6 +166,7 @@ public sealed partial class SettingsWindow
         };
         UI.LocalizedName(disclosure,FriendlySection(id));
         AutomationProperties.SetAutomationId(disclosure,"section:"+id);
+        if(description!=null)AutomationProperties.SetHelpText(disclosure,Localization.Text(description));
         section.Child=disclosure;
         if(artKey!=null)StyleIslandSection(section,disclosure);
         else
@@ -189,24 +190,15 @@ public sealed partial class SettingsWindow
             RefreshHeader();
             ConfigurePreviewForSection(id);
             RefreshPreview();
-            if(UsesDesktopPreviewRail(current)&&!restoringAppearanceDisclosures&&sectionDefaultPreview.TryGetValue(id,out var show))show();
+            if(UsesDesktopPreviewRail(current)&&!workspaceTiles.ContainsKey(disclosure)&&!restoringAppearanceDisclosures&&
+                sectionDefaultPreview.TryGetValue(id,out var show))show();
         };
         disclosure.Collapsed+=(_,args)=>
         {
             if(!ReferenceEquals(args.Source,disclosure))return;
             RefreshHeader();
-            if(inspectedSetting!=null&&SettingTree(body).Contains(inspectedSetting))CloseSettingInspector();
+            if(!workspaceTiles.ContainsKey(disclosure)&&inspectedSetting!=null&&SettingTree(body).Contains(inspectedSetting))CloseSettingInspector();
         };
-    }
-    private void PreviewOpenDesktopSection()
-    {
-        var group=page.Children.OfType<Border>().FirstOrDefault(section=>section.Child is Expander {IsExpanded:true});
-        if(group?.Tag is string id&&sectionDefaultPreview.TryGetValue(id,out var show))show();
-        else
-        {
-            appearancePreviewName.Text=Localization.Text("Select a setting to see its effect.");
-            appearancePreviewValue.Text="";
-        }
     }
     private void ExpandSettingSection(string id)
     {

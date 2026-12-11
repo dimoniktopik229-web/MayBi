@@ -65,9 +65,9 @@ internal static class StartIntegrationTests
         {
             var s=new Settings{PetReactionChance=200,PetReactionCooldownSeconds=-3,PowerTimerAppearance="bad"};s.Normalize();Assert(s.PetReactionChance==100&&s.PetReactionCooldownSeconds==10&&s.PowerTimerAppearance=="Auto","Invalid reaction preferences escaped normalization.");
             s.PowerTimerAppearance="Spring";s.PetRareReactions=false;var restored=System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(s))!;Assert(!restored.PetRareReactions&&restored.PowerTimerAppearance=="Spring","Preferences lost during storage round trip.");var imported=new Settings();CustomizationProfile.Import(CustomizationProfile.Export(s),imported);Assert(imported.PowerTimerAppearance=="Spring"&&!imported.PetRareReactions,"Layout dropped reactions.");
-            foreach(string key in new[]{"PetLiveReactions","PetRareReactions","PetReactionChance","PetReactionCooldownSeconds","PowerTimerAppearance"})Assert(PreferenceReset.Categories["Appearance"].Contains(key)&&!PreferenceReset.Categories["StartMenu"].Contains(key),"Pet preference reset has incorrect category ownership: "+key);
+            foreach(string key in new[]{"PetLiveReactions","PetRareReactions","PetReactionChance","PetReactionCooldownSeconds","PowerTimerAppearance"})Assert(PreferenceReset.Categories["IslandPet"].Contains(key)&&!PreferenceReset.Categories["Appearance"].Contains(key)&&!PreferenceReset.Categories["StartPet"].Contains(key),"Pet preference reset has incorrect category ownership: "+key);
         });
-        test("Appearance reset restores every pet preference while Start reset preserves them",()=>
+        test("Island pet reset restores every Island pet preference while Start reset preserves them",()=>
         {
             string root=Path.Combine(Path.GetTempPath(),"MayBi-pet-reset-fixture-"+Guid.NewGuid().ToString("N"));
             var keys=new[]{"PetLiveReactions","PetRareReactions","PetReactionChance","PetReactionCooldownSeconds","PowerTimerAppearance"};
@@ -81,10 +81,10 @@ internal static class StartIntegrationTests
                 foreach(string key in keys)Assert(afterStart.GetProperty(key).GetRawText()==expected.GetProperty(key).GetRawText(),"Start reset changed pet preference: "+key);
                 Assert(settings.StartMenuCorner==defaults.StartMenuCorner,"Start reset did not reset its own placement.");
                 settings.StartMenuCorner="TopLeft";
-                PreferenceReset.Reset(store,settings,"Appearance");
+                PreferenceReset.Reset(store,settings,"IslandPet");
                 var actual=System.Text.Json.JsonSerializer.SerializeToElement(settings);var saved=System.Text.Json.JsonSerializer.SerializeToElement(store.Load<Settings>("settings"));var target=System.Text.Json.JsonSerializer.SerializeToElement(defaults);
-                foreach(string key in keys)Assert(actual.GetProperty(key).GetRawText()==target.GetProperty(key).GetRawText()&&saved.GetProperty(key).GetRawText()==target.GetProperty(key).GetRawText(),"Appearance reset did not restore and persist pet preference: "+key);
-                Assert(settings.StartMenuCorner=="TopLeft","Appearance reset changed Start placement.");
+                foreach(string key in keys)Assert(actual.GetProperty(key).GetRawText()==target.GetProperty(key).GetRawText()&&saved.GetProperty(key).GetRawText()==target.GetProperty(key).GetRawText(),"Island pet reset did not restore and persist pet preference: "+key);
+                Assert(settings.StartMenuCorner=="TopLeft","Island pet reset changed Start placement.");
             }
             finally{if(Directory.Exists(root)){foreach(string file in Directory.GetFiles(root))File.Delete(file);Directory.Delete(root);}}
         });
@@ -102,12 +102,12 @@ internal static class StartIntegrationTests
             foreach(var state in new[]{AssistantState.Listening,AssistantState.Thinking,AssistantState.Speaking,AssistantState.Error,AssistantState.Approval})
             foreach(var pack in Enum.GetValues<PowerReactionPack>())
             {
-                var expected=new AssistantOrb{Width=64,Height=64,ReduceMotion=true,State=state};var actual=new AssistantOrb{Width=64,Height=64,ReduceMotion=true};actual.CountdownSession(1,pack);actual.ReactToCountdown(PowerCountdownMood.Burst,5);actual.State=state;
+                var expected=new AssistantOrb{Width=64,Height=64,ReduceMotion=true,Character="Orb",State=state};var actual=new AssistantOrb{Width=64,Height=64,ReduceMotion=true,Character="Orb"};actual.CountdownSession(1,pack);actual.ReactToCountdown(PowerCountdownMood.Burst,5);actual.State=state;
                 Assert(Render(expected).SequenceEqual(Render(actual)),"Countdown obscured assistant status: "+state+"/"+pack);
             }
             foreach(var pack in Enum.GetValues<PowerReactionPack>())
             {
-                var expected=new AssistantOrb{Width=64,Height=64,ReduceMotion=true};var actual=new AssistantOrb{Width=64,Height=64,ReduceMotion=true};actual.CountdownSession(1,pack);actual.ReactToCountdown(PowerCountdownMood.Burst,5);actual.ResetCountdownSession();
+                var expected=new AssistantOrb{Width=64,Height=64,ReduceMotion=true,Character="Orb"};var actual=new AssistantOrb{Width=64,Height=64,ReduceMotion=true,Character="Orb"};actual.CountdownSession(1,pack);actual.ReactToCountdown(PowerCountdownMood.Burst,5);actual.ResetCountdownSession();
                 Assert(Render(expected).SequenceEqual(Render(actual)),"Reset left a countdown eye expression behind: "+pack);
             }
         });

@@ -19,12 +19,12 @@ internal sealed partial class AssistantProviderSettings
     private FrameworkElement HermesSetup()
     {
         var saved=ai.Options.Providers.FirstOrDefault(p=>p.Backend=="Hermes");
-        var p=new StackPanel();p.Children.Add(UI.Heading(Localization.Text("Your Hermes, inside Naby"),16));p.Children.Add(UI.Text(Localization.Text("Naby handles chat, voice and the window/display you choose to share. Your Hermes agent keeps its own skills, memory, tools and permissions."),11,UI.Muted));
+        var p=new StackPanel();p.Children.Add(UI.Heading(Localization.Text("Your Hermes, inside May Ai"),16));p.Children.Add(UI.Text(Localization.Text("May Ai handles chat, voice and the window/display you choose to share. Your Hermes agent keeps its own skills, memory, tools and permissions."),11,UI.Muted));
         Label(p,"1 · Enable API server in Hermes",UI.Text(Localization.Text("Open Hermes → API server, enable it, and set an API_SERVER_KEY for your profile. Start or restart the gateway with hermes gateway. Your model/provider must already be configured in Hermes. Webhooks are for external events."),11,UI.Muted));
         p.Children.Add(AssistantWindow.Pill("Copy gateway setup template",()=>Clipboard.SetText("API_SERVER_ENABLED=true\nAPI_SERVER_KEY=<your-own-long-random-key>\n\n# Start or restart after saving the profile .env:\nhermes gateway")));
         p.Children.Add(AssistantWindow.Pill("Open Hermes API setup guide",()=>Process.Start(new ProcessStartInfo("https://hermes-agent.nousresearch.com/docs/user-guide/features/api-server/"){UseShellExecute=true})));
         var address=UI.Input("Hermes API address",saved?.BaseUrl??"http://127.0.0.1:8642/v1/");address.MaxLength=2048;Label(p,"2 · Paste your Hermes API address",address);
-        p.Children.Add(UI.Text(Localization.Text("Same PC: http://127.0.0.1:8642/v1/. Remote server: use its public HTTPS address, or forward its port to localhost. Naby does not install or start Hermes for you."),10,UI.Muted));
+        p.Children.Add(UI.Text(Localization.Text("Same PC: http://127.0.0.1:8642/v1/. Remote server: use its public HTTPS address, or forward its port to localhost. May Ai does not install or start Hermes for you."),10,UI.Muted));
         var profile=UI.Input("Optional Hermes profile name","");profile.MaxLength=64;Label(p,"Profile · optional",profile);p.Children.Add(UI.Text(Localization.Text("Leave empty for the default profile or a complete profile URL. With shared multi-profile routing enabled in Hermes, a name adds /p/name/v1/. Use that profile’s own key. Separate profile ports can also be pasted directly."),10,UI.Muted));
         var secret=new PasswordBox{MaxLength=2000};hermesPassword=secret;Label(p,"API_SERVER_KEY · from Hermes, not the underlying LLM provider",secret);
         p.Children.Add(UI.Text(Localization.Text("An existing saved key is kept only for the exact same Hermes address/profile. Keys stay in Windows Credential Manager; they are not put in chat or copied by the setup template."),10,UI.Muted));
@@ -78,7 +78,7 @@ internal sealed partial class AssistantProviderSettings
                     catch{ai.Options.Providers.Remove(candidate);ai.Options.SelectedProvider=previous;ai.Keys.Remove(candidate.Id);throw;}
                     ai.SelectProvider(candidate.Id);
                 }
-                ai.Options.Enabled=true;app.Store.Save("assistant",ai.Options);secret.Clear();Reload(candidate.Id);RefreshEnabled();Feedback("Hermes connection saved · selected for chat.");result.Text=Localization.Text("Hermes selected for chat. Return to Naby to start. For spoken replies, choose a local speech pack in Voice setup.");app.Notify(Localization.Text("Hermes connected"),Localization.Text("Your agent is selected for Naby chat."));
+                ai.Options.Enabled=true;app.Store.Save("assistant",ai.Options);secret.Clear();Reload(candidate.Id);RefreshEnabled();Feedback("Hermes connection saved · selected for chat.");result.Text=Localization.Text("Hermes selected for chat. Return to May Ai to start. For spoken replies, choose a local speech pack in Voice setup.");app.Notify(Localization.Text("Hermes connected"),Localization.Text("Your agent is selected for May Ai chat."));
             }
             catch(Exception ex){result.Text=Localization.Text("Could not save Hermes connection: ")+ex.Message;Feedback(result.Text,true);}
         };

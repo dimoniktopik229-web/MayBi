@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -21,6 +22,12 @@ namespace MayBi;
 
 internal static class CaptureExpansionDiagnostics
 {
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static extern IntPtr SendSizingMessage(IntPtr window, int message, IntPtr edge, ref Native.Rect bounds);
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static extern IntPtr SendSizeMoveEnded(IntPtr window, int message, IntPtr unusedWParam, IntPtr unusedLParam);
+
     internal static async Task Run(App app, string directory, string? syntheticVideo, Action<string, bool> check)
     {
         if (!app.DiagnosticMode || !Environment.GetCommandLineArgs().Contains("--isolated-diagnostics")) throw new InvalidOperationException("Capture expansion checks require isolated diagnostics.");
@@ -32,7 +39,13 @@ internal static class CaptureExpansionDiagnostics
             File.WriteAllText(Path.Combine(directory, "capture-expansion-operations.json"), JsonSerializer.Serialize(evidence, new JsonSerializerOptions { WriteIndented = true }));
         }
         void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Button FindButton(DependencyObject root, string identity) => Diagnostics.Descendants(root).OfType<Button>().Single(b => UI.Identity(b) == identity || b.Content?.ToString() == Localization.Text(identity));
+        static IEnumerable<DependencyObject> MediaDescendants(DependencyObject root) =>
+            Diagnostics.Descendants(root).Concat(Diagnostics.LogicalDescendants(root)).Distinct();
+        Button FindButton(DependencyObject root, string identity)
+        {
+            var descendants = root is LocalPhotoViewerWindow or LocalMiniPlayerWindow ? MediaDescendants(root) : Diagnostics.Descendants(root);
+            return descendants.OfType<Button>().Single(button => UI.Identity(button) == identity || button.Content?.ToString() == Localization.Text(identity));
+        }
 
         await Probe("Phone transfer web page fixtures", () =>
         {
@@ -223,6 +236,19 @@ internal static class CaptureExpansionDiagnostics
             finally { window.Close(); }
         });
 
+        await Probe("Embedded screen recording component", () =>
+        {
+            var component = Assembly.Load(new AssemblyName("ScreenRecorderLib"));
+#pragma warning disable IL3000 // CaptureNativeBootstrap extracts and loads this mixed-mode assembly from disk.
+            string path = component.Location;
+#pragma warning restore IL3000
+            check("The embedded recording component loads from a path supported by its native loader",
+                Path.IsPathFullyQualified(path) && path.Length <= CaptureNativeBootstrap.MaximumLoadPathLength &&
+                component.GetType("ScreenRecorderLib.Recorder") != null);
+            evidence["recording-component"] = new { path, pathLength = path.Length };
+            return Task.CompletedTask;
+        });
+
         await Probe("Advanced recording settings controls", async () =>
         {
             var page = app.Tools.CapturePage("tools-record")!;
@@ -325,18 +351,58 @@ internal static class CaptureExpansionDiagnostics
             var window = new LocalMiniPlayerWindow(destination); var video = Diagnostics.Descendants((DependencyObject)window.Content).OfType<MediaElement>().Single();
             video.IsMuted = true; video.Volume = 0;
             var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            video.MediaOpened += (_, _) => opened.TrySetResult(); video.MediaFailed += (_, e) => opened.TrySetException(e.ErrorException ?? new IOException("Windows media failed."));
+            video.MediaOpened += (_, _) =>
+            {
+                // OpenSource applies the player's mute preference while opening. Keep
+                // the generated fixture muted after the production handler runs, too.
+                video.IsMuted = true;
+                video.Volume = 0;
+                opened.TrySetResult();
+            };
+            video.MediaFailed += (_, e) => opened.TrySetException(e.ErrorException ?? new IOException("Windows media failed."));
             try
             {
                 window.Show(); await opened.Task.WaitAsync(TimeSpan.FromSeconds(12));
+                window.UpdateLayout();
                 check("Actual mini player opens the explicitly supplied silent local MP4 in its native window", video.NaturalVideoWidth > 0 && video.NaturalVideoHeight > 0 && video.NaturalDuration.HasTimeSpan && new WindowInteropHelper(window).Handle != IntPtr.Zero && video.IsMuted);
                 var playButton=FindButton(window,"Play");
-                check("Video starts with a collapsed toolbar and a visible top disclosure",!playButton.IsVisible&&FindButton(window,"Show media tools").IsVisible);
+                var pauseButton=FindButton(window,"Pause");
+                check("Video starts with a borderless, resizable window and a collapsed toolbar",window.WindowStyle==WindowStyle.None&&window.ResizeMode==ResizeMode.CanResize&&!playButton.IsVisible&&!pauseButton.IsVisible&&FindButton(window,"Show media tools").IsVisible);
+                var mediaLayout = (DockPanel)window.Content;
+                var tools = MediaDescendants(mediaLayout).OfType<ScrollViewer>().Single(view => UI.Identity(view) == "LocalMediaToolsViewport");
+                var stage = (FrameworkElement)mediaLayout.Children[1];
+                double closedStageHeight = stage.ActualHeight;
+                var hwnd = new WindowInteropHelper(window).Handle;
+                Native.GetWindowRect(hwnd, out var beforeTools);
                 Click(FindButton(window,"Show media tools"));
-                check("The top video disclosure reveals its controls",playButton.IsVisible);
+                window.UpdateLayout();
+                check("Video disclosure reveals the moving timeline and the single Pause control during autoplay",pauseButton.IsVisible&&!playButton.IsVisible&&FindButton(window,"Hide media tools").IsVisible);
+                check("Expanded video tools stay below the stage and never use more than half of its height", tools.ActualHeight > 0 && stage.ActualHeight >= 2 * tools.ActualHeight - 2);
+                var workArea = System.Windows.Forms.Screen.FromHandle(hwnd).WorkingArea;
+                if (workArea.Height >= beforeTools.Bottom - beforeTools.Top + Math.Ceiling(tools.ActualHeight * VisualTreeHelper.GetDpi(window).DpiScaleY))
+                    check("Opening video tools keeps the original stage height when the monitor has room", stage.ActualHeight >= closedStageHeight - 2);
+                Click(FindButton(window,"Hide media tools"));
+                window.UpdateLayout();
+                Native.GetWindowRect(hwnd, out var afterTools);
+                check("Closing video tools restores the original window size", beforeTools.Bottom - beforeTools.Top == afterTools.Bottom - afterTools.Top && beforeTools.Right - beforeTools.Left == afterTools.Right - afterTools.Left);
+                Click(FindButton(window,"Show media tools"));
+                Native.GetWindowRect(hwnd, out var requested);
+                if (requested.Bottom - requested.Top > afterTools.Bottom - afterTools.Top)
+                {
+                    requested.Bottom -= 24;
+                    SendSizingMessage(hwnd, LocalMediaDisclosure.WmSizing, new IntPtr((int)LocalMiniPlayerWindow.SizingEdge.Bottom), ref requested);
+                    Native.SetWindowPos(hwnd, IntPtr.Zero, requested.Left, requested.Top, requested.Right - requested.Left, requested.Bottom - requested.Top, 0x0014);
+                    SendSizeMoveEnded(hwnd, LocalMediaDisclosure.WmExitSizeMove, IntPtr.Zero, IntPtr.Zero);
+                    Native.GetWindowRect(hwnd, out var manuallySized);
+                    Click(FindButton(window,"Hide media tools"));
+                    Native.GetWindowRect(hwnd, out var afterManualResize);
+                    check("Closing video tools keeps the size explicitly set during a native resize", manuallySized.Bottom - manuallySized.Top == afterManualResize.Bottom - afterManualResize.Top);
+                    Native.SetWindowPos(hwnd, IntPtr.Zero, beforeTools.Left, beforeTools.Top, beforeTools.Right - beforeTools.Left, beforeTools.Bottom - beforeTools.Top, 0x0014);
+                    Click(FindButton(window,"Show media tools"));
+                }
                 await Task.Delay(400); double playing = video.Position.TotalMilliseconds;
                 Click(FindButton(window, "Pause")); await Task.Delay(100); double paused = video.Position.TotalMilliseconds; await Task.Delay(300); double afterPause = video.Position.TotalMilliseconds;
-                check("Mini player Play advances decoded video and Pause stops its position", playing > 50 && Math.Abs(afterPause - paused) < 100);
+                check("Mini player Play advances decoded video and Pause stops its position", playing > 50 && Math.Abs(afterPause - paused) < 100&&playButton.IsVisible&&!pauseButton.IsVisible);
                 Click(FindButton(window, "Play")); await Task.Delay(350); double resumed = video.Position.TotalMilliseconds;
                 check("Mini player resumes the actual video after its Pause action", resumed > paused + 100);
                 Click(FindButton(window,"Pause"));await Task.Delay(100);
@@ -358,6 +424,12 @@ internal static class CaptureExpansionDiagnostics
                 for(int i=0;i<30&&!continued;i++){await Task.Delay(75);continued=video.Position.TotalSeconds>1.45;}
                 check("Clearing A–B releases the repeat without restarting playback",continued);
                 check("Mini player exposes a separate auto-hide option",Diagnostics.Descendants(window).OfType<CheckBox>().Any(c=>c.Content?.ToString()==Localization.Text("Auto-hide video controls")));
+                var fillVideo = Diagnostics.Descendants(window).Concat(Diagnostics.LogicalDescendants(window)).Distinct()
+                    .OfType<CheckBox>().Single(control => UI.Identity(control) == "Fill video area");
+                fillVideo.IsChecked = true;
+                check("Video fill uses proportional cropping", video.Stretch == Stretch.UniformToFill);
+                fillVideo.IsChecked = false;
+                check("Turning off video fill restores the full frame", video.Stretch == Stretch.Uniform);
                 var originalStyle=window.WindowStyle;var originalSize=window.WindowState;
                 Click(FindButton(window,"Fullscreen"));
                 check("Video fullscreen removes window chrome and maximizes the player",window.WindowStyle==WindowStyle.None&&window.WindowState==WindowState.Maximized);
@@ -417,15 +489,16 @@ internal static class CaptureExpansionDiagnostics
                 check("Photo viewer opens a local image in fit mode without pinning itself",await Until(()=>window.HasImage)&&window.CurrentPath==first&&window.ZoomScale<1&&!window.Topmost);
                 StartVisualDiagnostics.Save(window,Path.Combine(directory,"photo-viewer-window.png"));
                 var rotateButton=FindButton(window,"Rotate image");
-                check("Photo starts with only its preview and top disclosure",!rotateButton.IsVisible&&FindButton(window,"Show media tools").IsVisible);
-                Click(FindButton(window,"Show media tools"));
+                Button editor=MediaDescendants(window).OfType<Button>().First(button=>button.IsVisible&&UI.Identity(button)=="Open in MayBi editor");
+                check("Photo starts with a borderless, resizable window and hidden photo tools",window.WindowStyle==WindowStyle.None&&window.ResizeMode==ResizeMode.CanResize&&!rotateButton.IsVisible);
+                Click(editor);
                 Click(FindButton(window,"100%"));
                 bool actualSize=window.ZoomScale==1;
                 Click(rotateButton);
-                Click(FindButton(window,"Hide media tools"));
+                Click(editor);
                 check("Photo viewer can switch to 100% and rotate without changing the file",actualSize&&window.RotationDegrees==90&&File.ReadAllBytes(first).SequenceEqual(source));
                 check("Collapsing the photo controls keeps the rotation and bitmap",!rotateButton.IsVisible&&window.RotationDegrees==90&&window.HasImage);
-                Click(FindButton(window,"Show media tools"));
+                Click(editor);
                 Click(FindButton(window,"Next image"));
                 check("Photo viewer navigates to the next image in the same folder and resets rotation",await Until(()=>window.HasImage&&window.CurrentPath==second)&&window.RotationDegrees==0);
                 Click(FindButton(window,"Next image"));
@@ -458,7 +531,7 @@ internal static class CaptureExpansionDiagnostics
             try
             {
                 window.Show();await opened.Task.WaitAsync(TimeSpan.FromSeconds(10));await Task.Delay(250);
-                check("Local player preferences control initial tools, pin and autoplay",FindButton(window,"Play").IsVisible&&window.Topmost&&media.Position.TotalMilliseconds<90);
+                check("Local audio uses a borderless, resizable window and honors initial tools, pin and autoplay",window.WindowStyle==WindowStyle.None&&window.ResizeMode==ResizeMode.CanResize&&FindButton(window,"Play").IsVisible&&window.Topmost&&media.Position.TotalMilliseconds<90);
                 Click(FindButton(window,"Play"));await Task.Delay(100);
                 Click(FindButton(window,"Hide media tools"));await Task.Delay(300);
                 check("The same native player decodes a generated silent WAV and shows its audio view",

@@ -16,14 +16,14 @@ internal static class NotificationCenterText
         if(age<TimeSpan.FromDays(1))return Localization.Format("{0} h ago",(int)age.TotalHours);
         return at.ToLocalTime().ToString("dd MMM HH:mm",Localization.DisplayCulture);
     }
-    internal static string Kind(InternalNotice notice)=>notice.Kind=="external"?notice.Source??"App":Localization.Text(notice.Kind switch{"timer"=>"Timer","focus"=>"Focus","downloads"=>"Downloads","updates"=>"Update",_=>"MayBi"});
-    internal static string Icon(string kind)=>kind switch{"timer"=>"timer","focus"=>"focus","downloads"=>"folder","updates"=>"settings",_=>"bell"};
+    internal static string Kind(InternalNotice notice)=>notice.Kind=="external"?notice.Source??"App":!string.IsNullOrWhiteSpace(notice.Source)&&notice.Kind=="downloads"?notice.Source:Localization.Text(notice.Kind switch{"timer"=>"Timer","focus"=>"Focus","downloads"=>"Downloads","updates"=>"Update",_=>"MayBi"});
+    internal static string Icon(string kind)=>kind switch{"timer"=>"timer","focus"=>"focus","downloads"=>"folder","updates"=>"refresh",_=>"bell"};
 }
 
 // Arrival banners stay on the island; notification history lives in MayFinder.
 public sealed partial class OverlayWindow
 {
-    private readonly List<WeakReference<FrameworkElement>> bellBadges=new();
+    private readonly List<WeakReference<Border>> bellBadges=new();
     internal bool NotificationCenterOpen=>false;
 
     internal void OpenNotificationCenter()
@@ -34,7 +34,7 @@ public sealed partial class OverlayWindow
     // A bell with an unread dot, used in panel headers.
     private FrameworkElement NotificationBell(double size)
     {
-        var(host,dot)=IslandPanelPresentation.Bell(size,UI.Brush(app.Settings.Accent),OpenNotificationCenter);
+        var(host,dot)=IslandPanelPresentation.Bell(size,ThemePalette.AccentBrush(ThemeSurface.Island, app.Settings),OpenNotificationCenter);
         bellBadges.Add(new(dot));UpdateBellBadges();
         return host;
     }
@@ -43,5 +43,12 @@ public sealed partial class OverlayWindow
         bool unread=app.Notifications.Unread>0;
         bellBadges.RemoveAll(reference=>!reference.TryGetTarget(out _));
         foreach(var reference in bellBadges)if(reference.TryGetTarget(out var dot))dot.Visibility=unread?Visibility.Visible:Visibility.Collapsed;
+    }
+
+    private void RefreshNotificationAccent()
+    {
+        var accent=ThemePalette.AccentBrush(ThemeSurface.Island,app.Settings);
+        foreach(var reference in bellBadges)if(reference.TryGetTarget(out var dot))dot.Background=accent;
+        if(noticeEdge!=null)noticeEdge.Background=accent;
     }
 }

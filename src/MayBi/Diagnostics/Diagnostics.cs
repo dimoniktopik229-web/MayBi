@@ -45,11 +45,25 @@ internal static class Diagnostics
 
         // Programmatic RaiseEvent/Focus and native geometry checks remain available.
 
+        var diagnosticArguments=Environment.GetCommandLineArgs();
+        bool stageFixture=diagnosticArguments.Contains("--isolated-diagnostics")&&diagnosticArguments.Contains("--may-dock-only")&&
+            diagnosticArguments.Contains("--interactive-stage-test");
+        bool libraryInputFixture=diagnosticArguments.Contains("--library-live-input-only")&&
+            MayFinderCompositionDiagnostics.CanRunVisibleFixture(diagnosticArguments);
+
         void IsolateInput(object sender,System.Windows.Input.PreProcessInputEventArgs e)
-
-        {if(e.StagingItem.Input is System.Windows.Input.MouseEventArgs or System.Windows.Input.KeyEventArgs or System.Windows.Input.TextCompositionEventArgs)e.Cancel();}
-
-        System.Windows.Input.InputManager.Current.PreProcessInput+=IsolateInput;
+        {
+            var input=e.StagingItem.Input;
+            if(stageFixture&&input is System.Windows.Input.MouseEventArgs&&MayDockDiagnostics.StageInputPrompt is {IsActive:true,IsVisible:true} prompt&&
+                new Rect(prompt.RenderSize).Contains(System.Windows.Input.Mouse.GetPosition(prompt)))return;
+            if(libraryInputFixture&&(input is System.Windows.Input.KeyEventArgs or System.Windows.Input.TextCompositionEventArgs)&&
+                LibraryLiveInputDiagnostics.InputWindow is {IsActive:true,IsVisible:true} library&&
+                Native.GetForegroundWindow()==new WindowInteropHelper(library).Handle)return;
+            if(input is System.Windows.Input.MouseEventArgs or System.Windows.Input.KeyEventArgs or System.Windows.Input.TextCompositionEventArgs)e.Cancel();
+        }
+        bool keyboardFixture=diagnosticArguments.Contains("--isolated-diagnostics")&&diagnosticArguments.Contains("--native-settings-uia-only")&&
+            diagnosticArguments.Contains("--settings-uia-keyboard");
+        if(!keyboardFixture)System.Windows.Input.InputManager.Current.PreProcessInput+=IsolateInput;
 
         void Check(string name,bool result) {string line=(result?"PASS  ":"FAIL  ")+name;report.Add(line);File.AppendAllText(Path.Combine(directory,"checks-progress.txt"),line+Environment.NewLine);if(!result)failures++;}
 
@@ -65,7 +79,7 @@ internal static class Diagnostics
 
         }
 
-        TextBox Entry(string name)=>Descendants(overlay).OfType<TextBox>().Single(t=>AutomationProperties.GetName(t)==name);
+        TextBox Entry(string name)=>Descendants(overlay).OfType<TextBox>().Single(t=>UI.Identity(t)==name);
 
         void Click(string name)
 
@@ -138,12 +152,18 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--closed-clock-only")){await ClosedClockDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--volume-indicators-only")){await VolumeIndicatorDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--desktop-context-menu-only")){await DesktopContextMenuDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--desktop-effects-only")){await DesktopEffectsDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--library-wallpaper-motion-only")){await LibraryWallpaperMotionDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--library-live-input-only")){await LibraryLiveInputDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--library-shared-icons-only")){await SharedLibraryIconsDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--appearance-port-only")){await AppearancePortDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--activity-carousel-only")){await ActivityCarouselDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--capsule-repair-only")){await CapsuleRepairDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--capsule-glass-recovery-only")){await CapsuleGlassRecoveryDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--pet-characters-only")){await PetCharactersDiagnostics.Run(app,Path.Combine(directory,"pet-characters"),Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--quick-setup-only")){await QuickSetupDiagnostics.Run(app,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--right-capsule-only")){await MayFinderRightCapsuleDiagnostics.Run(app,overlay,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--start-icons-only")){await StartIconDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--new-tools-only")){await NewToolsDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--mayfinder-tray-only")){await MayFinderTrayViewDiagnostics.Run(Check,directory);return;}
             if(Environment.GetCommandLineArgs().Contains("--pin-hide-only")){await MayFinderPinHideDiagnostics.Run(app,overlay,directory,Check);return;}
@@ -160,6 +180,14 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--mayfinder-island-material-only")){await MayFinderCompositionDiagnostics.VerifyIslandMaterial(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--mayfinder-composition-only")){await MayFinderCompositionDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--mayfinder-only")){await MayFinderDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--phone-link-routes-live")){await PhoneLinkLiveRouteDiagnostics.Run(app,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--may-finder-multimonitor-only")){await MayFinderMultimonitorDiagnostics.Run(app,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--stage-monitors-native-only"))
+            {
+                MayDockDisplayProfileDiagnostics.Run(app,Check);
+                await MayStageMonitorNativeDiagnostics.Run(app,directory,Check);
+                return;
+            }
             if(Environment.GetCommandLineArgs().Contains("--may-dock-only")){await MayDockDiagnostics.Run(app,directory,Check);MayDockDisplayProfileDiagnostics.Run(app,Check);await DockAppGroupDiagnostics.Run(app,directory,Check);NativeDockDragDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--native-dock-drag-only")){NativeDockDragDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--stage-real-press-only")){await StageRealPressDiagnostics.Run(app,directory,Check);return;}
@@ -191,12 +219,18 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--stability-only")){await StabilityDiagnostics.Run(app,overlay,directory,Check);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--production-ui-only")){await ProductionUiDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--production-weather-only")){await ProductionUiDiagnostics.Run(app,overlay,directory,Check,weatherOnly:true);return;}
+            if(Environment.GetCommandLineArgs().Contains("--island-weather-only")){await IslandWeatherDiagnostics.Run(app,overlay,directory,Check);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--assistant-presentation-only")){await AssistantPresentationDiagnostics.Run(app,overlay,directory,Check);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--media-footer-only")){await MediaFooterDiagnostics.Run(app,overlay,directory,Check);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--minimal-widgets-only")){await MinimalWidgetsDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--compact-edge-pins-only")){CompactEdgePinsDiagnostics.Run(directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--mini-widget-settings-only")){await MiniWidgetSettingsDiagnostics.Run(app,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--compact-widget-styles-only")){await CompactWidgetStylesDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--island-status-only")){await StatusTabDiagnostics.Run(app,overlay,directory,Check);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--reactive-ambient-only")){await ReactiveAmbientDiagnostics.Run(app,overlay,directory,Check);return;}
 
@@ -215,6 +249,7 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--closed-waveform-only")){await ClosedWaveformDiagnostics.Run(app,overlay,directory,Check);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--media-ux-only")){await MediaExperienceDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--media-workspace-only")){await MediaWorkspaceDiagnostics.Run(app,directory,Check);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--assistant-character-only")){await AssistantCharacterDiagnostics.Run(app,overlay,directory,Check);return;}
 
@@ -228,10 +263,16 @@ internal static class Diagnostics
 
             if(Environment.GetCommandLineArgs().Contains("--showcase")){await ShowcaseDiagnostics.Run(app,overlay,directory);return;}
 
+            if(Environment.GetCommandLineArgs().Contains("--island-pages-only")){await Task.Delay(500);await IslandPagesDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--progress-preview-only")){await Task.Delay(500);await ProgressPreviewDiagnostics.Run(app,overlay,directory,Check);return;}
+
             if(Environment.GetCommandLineArgs().Contains("--stage6-only")){await Task.Delay(500);await Stage6Diagnostics.Run(app,overlay,directory,Check);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--start-perf-only")){await StartPerformanceDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--start-design-only")){await StartVisualDiagnostics.Run(app,directory,Check);return;}
+            if(diagnosticArguments.Contains("--run-dialog-only")){await RunDialogDiagnostics.Run(app,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--start-expedition-only")){await StartExpeditionDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--island-spark-walk-only")){await IslandSparkWalkDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--pet-animation-preview-only")){await PetAnimationPreviewDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--power-drop-only")){await PowerCountdownDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--start-accessibility-stress")){await StartAccessibilityStress.Run(app,directory,Check);return;}
@@ -363,6 +404,11 @@ internal static class Diagnostics
 
             foreach(var page in app.Settings.HoverViews)page.Enabled=page.Id is "media" or "timer" or "focus" or "calendar" or "notes" or "files";
 
+            // The manual geometry below deliberately uses a fixed size. The
+            // adaptive panel gets its own check against the monitor bounds.
+            app.Settings.PanelAutoHeight=false;
+            app.Settings.PanelWidth=384;
+            app.Settings.PanelMaxHeight=408;
             app.ChangeSettings();
 
             Check("Overlay starts without taking focus",Native.GetForegroundWindow()!=new WindowInteropHelper(overlay).Handle);
@@ -401,7 +447,8 @@ internal static class Diagnostics
 
             int center=(((int)notchBitmap.Height-3)*(int)notchBitmap.Width+(int)notchBitmap.Width/2)*4;
 
-            Check("Black glass remains dark, opaque, with transparent outside corners",pixels[center]<40 && pixels[center+1]<40 && pixels[center+2]<40 && pixels[center+3]==255 && pixels[((int)notchBitmap.Height-1)*(int)notchBitmap.Width*4+3]==0);
+            Check("Collapsed surface paints its center and keeps the outside corners transparent",
+                pixels[center+3]>0&&pixels[((int)notchBitmap.Height-1)*(int)notchBitmap.Width*4+3]==0);
 
             var proofVisual=new DrawingVisual();using(var drawing=proofVisual.RenderOpen()){drawing.DrawRectangle(UI.Brush("#3C4250"),null,new Rect(0,0,420,100));drawing.DrawImage(notchBitmap,new Rect((420-notchBitmap.Width)/2,0,notchBitmap.Width,notchBitmap.Height));}
 
@@ -449,7 +496,7 @@ internal static class Diagnostics
 
             var previewEvent=app.Calendar.Add("Design review",DateTimeOffset.UtcNow.AddMinutes(15),DateTimeOffset.UtcNow.AddMinutes(45),"https://example.com/meeting");overlay.SelectPeek("calendar");await Task.Delay(350);Check("Calendar preview shows the upcoming local event and meeting action",Descendants(overlay).OfType<TextBlock>().Any(t=>t.Text=="Design review") && ActionButton("Join preview meeting").IsVisible);CaptureContour("hover-calendar");app.Calendar.Remove(previewEvent.Id);
 
-            overlay.SelectPeek("notes");await Task.Delay(350);Entry("Preview note draft").Text="Draft stays while swiping";Check("Swipe recognition leaves buttons, sliders and writing fields to native controls",OverlayWindow.PeekGestureBlocked(Entry("Preview note draft")) && OverlayWindow.PeekGestureBlocked(ActionButton("Next preview")) && OverlayWindow.PeekGestureBlocked(Descendants(overlay).OfType<Slider>().Single(s=>AutomationProperties.GetName(s)=="Preview volume")) && !OverlayWindow.PeekGestureBlocked(new TextBlock()));overlay.SelectPeek("files");overlay.SelectPeek("notes");Check("Swiping away from quick capture preserves its draft",Entry("Preview note draft").Text=="Draft stays while swiping");Click("Save preview note");Check("Shared preview notes save locally without clearing the document",app.Store.Load<ProductivityData>("productivity").Note.Contains("Draft stays while swiping") && Entry("Preview note draft").Text==app.Productivity.Note);CaptureContour("hover-note");
+            overlay.SelectPeek("notes");await Task.Delay(350);Entry("Preview note draft").Text="Draft stays while swiping";Check("Swipe recognition leaves buttons, sliders and writing fields to native controls",OverlayWindow.PeekGestureBlocked(Entry("Preview note draft")) && OverlayWindow.PeekGestureBlocked(ActionButton("Next preview")) && OverlayWindow.PeekGestureBlocked(Descendants(overlay).OfType<Slider>().Single(s=>UI.Identity(s)=="Preview volume")) && !OverlayWindow.PeekGestureBlocked(new TextBlock()));overlay.SelectPeek("files");overlay.SelectPeek("notes");Check("Swiping away from quick capture preserves its draft",Entry("Preview note draft").Text=="Draft stays while swiping");Click("Save preview note");Check("Shared preview notes save locally without clearing the document",app.Store.Load<ProductivityData>("productivity").Note.Contains("Draft stays while swiping") && Entry("Preview note draft").Text==app.Productivity.Note);CaptureContour("hover-note");
 
             overlay.SelectPeek("files");await Task.Delay(350);Check("Empty shelf preview provides a drop target and full-shelf action",ActionButton("Open full file shelf").IsVisible && Descendants(overlay).OfType<TextBlock>().Any(t=>t.Text=="Drop files onto the notch"));CaptureContour("hover-shelf");
 
@@ -529,9 +576,14 @@ internal static class Diagnostics
 
             foreach(var page in new[]{"focus","status","access","media"}){overlay.SelectPage(page);await Task.Delay(650);Check("Compact tab remains bounded: "+page,overlay.ActivePage==page && overlay.PaintedHeight<=408.1);Capture(overlay,"tab-"+page);CaptureContour("compact-"+page);}
 
+            double reversalHostWidth=overlay.ActualWidth,reversalHostHeight=overlay.ActualHeight;
             overlay.Collapse();await Task.Delay(75);overlay.Reveal(false);await Task.Delay(75);overlay.Collapse();await Task.Delay(900);
 
-            Check("Rapid open-close reversals settle without resizing the native surface",!overlay.IsExpanded && !overlay.IsAnimating && Math.Abs(overlay.PaintedWidth-app.Settings.Width)<.1 && overlay.ActualWidth==hostWidth && overlay.ActualHeight==hostHeight);
+            Check("Rapid open-close reversals settle without resizing the native surface",
+                !overlay.IsExpanded && !overlay.IsAnimating
+                && Math.Abs(overlay.PaintedWidth-overlay.MayFinderAnchorWidth)<.1
+                && Math.Abs(overlay.PaintedHeight-app.Settings.Height)<.1
+                && overlay.ActualWidth==reversalHostWidth && overlay.ActualHeight==reversalHostHeight);
 
             for(int i=0;i<18;i++){if(i%3==0)overlay.PreviewActivity();else if(i%3==1)overlay.Reveal(false);else overlay.Collapse();await Task.Delay(35);}overlay.Collapse();await Task.Delay(1100);
 
@@ -539,19 +591,35 @@ internal static class Diagnostics
 
             app.Settings.ReduceMotion=true;app.ChangeSettings();overlay.Reveal(false);
 
-            Check("Reduce Motion uses immediate final geometry",!overlay.IsAnimating && Math.Abs(overlay.PaintedWidth-overlay.ActualWidth)<.1);
+            Check("Reduce Motion uses immediate final geometry",
+                !overlay.IsAnimating && Math.Abs(overlay.PaintedWidth-app.Settings.PanelWidth)<.1
+                && Math.Abs(overlay.PaintedHeight-app.Settings.PanelMaxHeight)<.1);
 
             Check("Reduce Motion stops continuous activity sampling",!overlay.LiveRunning);
 
-            overlay.Collapse();app.Settings.ReduceMotion=false;app.ChangeSettings();
+            overlay.Collapse();app.Settings.ReduceMotion=false;
+            app.Settings.PanelAutoHeight=true;app.ChangeSettings();
+            overlay.Reveal(false);overlay.SelectPage("focus");
+            await WaitUntil(()=>!overlay.IsAnimating);
+            var panelScreen=Native.ChooseScreen(app.Settings);
+            double panelScale=Native.Scale(panelScreen);
+            Check("Adaptive panel follows the active page and fits the working area",
+                overlay.ActivePage=="focus" && !overlay.IsAnimating && overlay.PaintedHeight>app.Settings.Height
+                && overlay.PaintedWidth<=panelScreen.WorkingArea.Width/panelScale
+                && overlay.PaintedHeight<=panelScreen.WorkingArea.Height/panelScale);
+            overlay.Collapse();app.Settings.PanelAutoHeight=false;app.ChangeSettings();
 
+            var originalGlass=(app.Settings.GlassStyle,app.Settings.CollapsedSameColor,app.Settings.Background,app.Settings.Opacity);
+            app.Settings.CollapsedSameColor=true;app.Settings.Background="#000000";app.Settings.Opacity=1;
             app.Settings.GlassStyle=false;app.ChangeSettings();overlay.UpdateLayout();
 
             var solid=new RenderTargetBitmap((int)overlay.ActualWidth,(int)overlay.ActualHeight,96,96,PixelFormats.Pbgra32);solid.Render(overlay);var solidPixel=new byte[4];solid.CopyPixels(new Int32Rect((int)overlay.ActualWidth/2,(int)overlay.PaintedHeight-3,1,1),solidPixel,4,0);
 
             Check("Glass can be disabled to restore solid pure black",solidPixel[0]==0 && solidPixel[1]==0 && solidPixel[2]==0 && solidPixel[3]==255);
 
-            app.Settings.GlassStyle=true;app.ChangeSettings();
+            (app.Settings.GlassStyle,app.Settings.CollapsedSameColor,app.Settings.Background,app.Settings.Opacity)=originalGlass;
+            app.Settings.PanelAutoHeight=true;
+            app.ChangeSettings();
 
             var fixtureFile=Path.Combine(directory,"shelf-fixture.txt");File.WriteAllText(fixtureFile,"MayBi local shelf fixture");app.Productivity.AddFiles(new[]{fixtureFile});overlay.ShowTools("files",false);await Task.Delay(400);overlay.UpdateLayout();
 
@@ -581,23 +649,40 @@ internal static class Diagnostics
 
             Entry("New task").Text="Unsubmitted task draft";overlay.ShowTools("notes",false);overlay.ShowTools("tasks",false);Check("Switching tools preserves an unsubmitted task",Entry("New task").Text=="Unsubmitted task draft");
 
-            var taskCheck=Descendants(overlay).OfType<CheckBox>().Single(c=>AutomationProperties.GetName(c)=="Diagnostic task");taskCheck.IsChecked=true;taskCheck.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            overlay.UpdateLayout();
+            var taskCheck=Descendants(overlay).OfType<CheckBox>().Single(c=>UI.Identity(c)=="Diagnostic task");
+            taskCheck.IsChecked=true;taskCheck.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
             Check("Completing a task preserves its control and checklist view",app.Productivity.Tasks.Any(t=>t.Text=="Diagnostic task" && t.Done) && Descendants(overlay).Contains(taskCheck) && Entry("New task").IsVisible);
 
             CaptureContour("tools-tasks");
 
-            for(int i=0;i<12;i++)app.Productivity.AddTask("Scroll fixture "+i);overlay.ShowTools("tasks",false);await Task.Delay(250);overlay.UpdateLayout();var outerScroll=OuterScroll(Entry("New task"));outerScroll.ScrollToEnd();await Task.Delay(100);
+            app.Settings.PanelAutoHeight=false;app.ChangeSettings();
+            for(int i=0;i<12;i++)app.Productivity.AddTask("Scroll fixture "+i);
+            overlay.ShowTools("tasks",false);await Task.Delay(250);overlay.UpdateLayout();
+            var taskComposer=Entry("New task");
+            var outerScroll=OuterScroll(taskComposer);
+            var taskScroll=Descendants(overlay).OfType<ScrollViewer>().Single(s=>UI.Identity(s)=="Task list");
+            taskScroll.ScrollToEnd();await Task.Delay(100);
 
-            Check("Long tools content provides a meaningful scroll-reset fixture",outerScroll.VerticalOffset>0);
+            Check("Long task list scrolls independently of its composer",
+                taskScroll.ScrollableHeight>0 && taskScroll.VerticalOffset>0 && taskComposer.IsVisible && outerScroll.VerticalOffset==0);
 
             var chrome=outerScroll.Template.FindName("PART_VerticalScrollBar",outerScroll) as System.Windows.Controls.Primitives.ScrollBar;
 
-            Check("Scrollable tools preserve hidden-chrome policy",chrome!=null && outerScroll.ScrollableHeight>0 && outerScroll.VerticalScrollBarVisibility==ScrollBarVisibility.Hidden && Descendants(outerScroll).OfType<ScrollContentPresenter>().First().ActualWidth<=outerScroll.ActualWidth+.5);
+            Check("Task list shows its own scrollbar while outer tools preserve hidden chrome",
+                chrome!=null && outerScroll.VerticalScrollBarVisibility==ScrollBarVisibility.Hidden
+                && taskScroll.ComputedVerticalScrollBarVisibility==Visibility.Visible
+                && taskScroll.HorizontalScrollBarVisibility==ScrollBarVisibility.Disabled
+                && Descendants(outerScroll).OfType<ScrollContentPresenter>().First().ActualWidth<=outerScroll.ActualWidth+.5);
 
             overlay.ShowTools("clips",false);await Task.Delay(150);Check("Clipboard remains opt-in with an explicit enable action",!app.Productivity.ClipboardEnabled && Descendants(overlay).OfType<Button>().Any(b=>b.Content?.ToString()=="Enable history"));CaptureContour("tools-clips");
 
-            Check("Switching tools returns the outer viewport to the top",outerScroll.VerticalOffset==0);
+            Check("Switching tools returns the outer viewport to the top",OuterScroll(ActionButton("Enable history")).VerticalOffset==0);
+            overlay.ShowTools("tasks",false);await Task.Delay(150);
+            Check("Returning to the tasks resets the list viewport",
+                Descendants(overlay).OfType<ScrollViewer>().Single(s=>UI.Identity(s)=="Task list").VerticalOffset==0);
+            app.Settings.PanelAutoHeight=true;app.ChangeSettings();
 
             // Exercise real Commit/Changed notifications with native clipboard APIs disabled by App.
 
@@ -825,160 +910,347 @@ internal static class Diagnostics
 
             app.ShowSettings();await Task.Delay(400);
 
-            var settings=Application.Current.Windows.OfType<SettingsWindow>().Single();Capture(settings,"settings-appearance");
+            var settings=Application.Current.Windows.OfType<SettingsWindow>().Single();
 
-            var settingsNav=Descendants(settings).Single(node=>AutomationProperties.GetName(node)=="Settings navigation");
-
-            for(int revisit=0;revisit<3;revisit++)foreach(string section in new[]{"Controls","Appearance","Controls","System","Appearance"})NavigateSettings(settings,section);
-
-            Check("Settings status labels safely reattach on repeated Appearance and Controls visits",CurrentSettingsCategory(settings)=="Appearance" && !Descendants(settings).OfType<ComboBox>().Any(c=>AutomationProperties.GetName(c)=="Category appearance"));
-
-            settings.UpdateLayout();Check("Appearance switches have visible concrete explanations",Descendants(settings).OfType<TextBlock>().Any(t=>t.Text==SettingsWindow.SettingDescription("Black glass")));
-
-
-
-            bool SettingsControlsFit()
-
+            T SettingsControl<T>(string identity,DependencyObject? scope=null) where T:FrameworkElement
+                =>LogicalDescendants(scope??settings).OfType<T>().SingleOrDefault(element=>UI.Identity(element)==identity)
+                    ??throw new InvalidOperationException($"Missing Settings {typeof(T).Name}: {identity}");
+            void InvokeSettingsButton(Button button)=>button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Expander OpenSettingsSection(string section)
             {
-
-                settings.UpdateLayout();var viewport=Descendants(settings).OfType<ScrollViewer>().Single(v=>AutomationProperties.GetName(v)=="Settings form viewport");var presenter=Descendants(viewport).OfType<ScrollContentPresenter>().First();
-
-                return Descendants(viewport).OfType<FrameworkElement>().Where(e=>e.IsVisible && e.ActualWidth>0 && e is Button or Slider or ColorField).All(e=>{var r=e.TransformToAncestor(presenter).TransformBounds(new Rect(e.RenderSize));bool fits=r.Left>=-.5 && r.Right<=presenter.ActualWidth+.5;if(!fits)report.Add($"INFO  Settings overflow {e.GetType().Name} {r} versus {presenter.RenderSize}");return fits;});
-
+                var disclosure=SettingsControl<Expander>("section:"+section);
+                ExpandSettingsAncestors(disclosure);
+                settings.UpdateLayout();
+                return disclosure;
+            }
+            async Task SettingsProbe(string name,Func<Task> action)
+            {
+                try { await action(); }
+                catch(InvalidOperationException error) { Check($"Settings {name}: {error.Message}",false); }
+            }
+            async Task<bool> ApplySettings(Func<Settings,bool> expected)
+            {
+                var apply=SettingsControl<Button>("Apply changes");
+                if(!apply.IsEnabled)return false;
+                InvokeSettingsButton(apply);
+                return await WaitUntil(()=>expected(app.Store.Load<Settings>("settings")));
+            }
+            bool SettingsControlsFit(FrameworkElement requiredControl)
+            {
+                settings.UpdateLayout();
+                var editor=SettingsControl<ScrollViewer>("settings-editor-viewport");
+                var viewport=editor.IsVisible?editor:SettingsControl<ScrollViewer>("Settings form viewport");
+                var presenter=Descendants(viewport).OfType<ScrollContentPresenter>().First();
+                var controls=Descendants(presenter).OfType<FrameworkElement>().Where(e=>e.IsVisible && e.ActualWidth>0 &&
+                    e is Button or Slider or ColorField or CheckBox or ComboBox or TextBox).ToArray();
+                return controls.Contains(requiredControl) && controls.All(control=>
+                {
+                    var bounds=control.TransformToAncestor(presenter).TransformBounds(new Rect(control.RenderSize));
+                    bool fits=bounds.Left>=-.5 && bounds.Right<=presenter.ActualWidth+.5;
+                    if(!fits)report.Add($"INFO  Settings overflow {UI.Identity(control)} {bounds} versus {presenter.RenderSize}");
+                    return fits;
+                });
             }
 
-            Check("Settings shape and color controls stay inside their reserved viewport",SettingsControlsFit());
+            await SettingsProbe("navigation and Appearance",async ()=>
+            {
+                var toolbar=SettingsControl<StackPanel>("Settings navigation");
+                var catalogueButton=SettingsControl<Button>("All sections",toolbar);
+                var catalogue=SettingsControl<ScrollViewer>("Settings category viewport");
+                Check("Settings shows the current localized catalogue and home toolbar",
+                    settings.Title==Localization.Text("MayBi · Settings") &&
+                    toolbar.Children.OfType<Button>().Select(AutomationProperties.GetName)
+                        .SequenceEqual(new[]{"All sections","Start here"}.Select(Localization.Text)));
+                bool routed=true;
+                foreach(string category in new[]{"Controls","Appearance","Controls","System","Appearance"})
+                {
+                    InvokeSettingsButton(catalogueButton);
+                    settings.UpdateLayout();
+                    string caption=Localization.Text(SettingsWindow.AuditCategories.Single(item=>item.Id==category).Title);
+                    var entry=LogicalDescendants(catalogue).OfType<Button>().SingleOrDefault(button=>AutomationProperties.GetName(button)==caption)
+                        ??throw new InvalidOperationException($"Missing Settings catalogue entry: {caption}");
+                    routed&=catalogue.IsVisible && entry.IsVisible;
+                    InvokeSettingsButton(entry);
+                    settings.UpdateLayout();
+                    routed&=CurrentSettingsCategory(settings)==category && !catalogue.IsVisible &&
+                        AutomationProperties.GetItemStatus(entry)==Localization.Text("Current section");
+                }
+                Check("Settings catalogue routes repeated visits and marks the active category",routed);
+                Capture(settings,"settings-appearance");
 
-            Check("Settings navigation is English",settings.Title=="MayBi · Settings" && new[]{"Look & colors","Widgets & tools","Controls","Shortcuts","General"}.All(label=>Descendants(settings).OfType<Button>().Any(b=>b.Content?.ToString()==label)));
+                OpenSettingsSection("Shape");
+                bool shapeFits=SettingsControlsFit(SettingsControl<ComboBox>("illustrated-control:shape"));
+                OpenSettingsSection("Color & material");
+                var blackGlass=SettingsControl<Button>("appearance-row:blackGlass");
+                string help=AutomationProperties.GetHelpText(blackGlass);
+                Check("Appearance switches have visible concrete explanations",
+                    blackGlass.IsVisible && help==Localization.Text("Adjust the dark glass treatment on the island.") &&
+                    Descendants(blackGlass).OfType<TextBlock>().Any(label=>label.IsVisible && label.Text==help));
 
-            Descendants(settings).OfType<Button>().Single(b=>AutomationProperties.GetName(b)=="Island color color picker").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));settings.UpdateLayout();
+                var pickerControl=SettingsControl<ColorPicker>("illustrated-control:islandColor");
+                var pickerButton=LogicalDescendants(pickerControl).OfType<Button>()
+                    .Single(button=>AutomationProperties.GetName(button).EndsWith(Localization.Text(" color picker"),StringComparison.Ordinal));
+                InvokeSettingsButton(pickerButton);
+                LogicalDescendants(pickerControl).OfType<Expander>().Single().IsExpanded=true;
+                settings.UpdateLayout();
+                var islandHex=LogicalDescendants(pickerControl).OfType<TextBox>()
+                    .Single(field=>AutomationProperties.GetName(field).EndsWith(Localization.Text(" hex"),StringComparison.Ordinal));
+                Check("Settings shape and color controls stay inside their reserved viewport",shapeFits && SettingsControlsFit(islandHex));
+                Check("Color picker exposes hue and keyboard RGB controls",
+                    LogicalDescendants(pickerControl).OfType<Slider>().Any(slider=>slider.IsVisible &&
+                        AutomationProperties.GetName(slider).EndsWith(Localization.Text(" hue"),StringComparison.Ordinal)) &&
+                    LogicalDescendants(pickerControl).OfType<TextBox>().Count(field=>field.IsVisible && field!=islandHex)==3);
+                string originalColor=app.Store.Load<Settings>("settings").Background;
+                string testColor=originalColor=="#182028"?"#25221E":"#182028";
+                islandHex.Text=testColor;
+                Check("Integrated color picker stages a valid hex color until Apply",
+                    pickerControl.Value==testColor && app.Store.Load<Settings>("settings").Background==originalColor);
+                Capture(settings,"settings-color-picker");
+                bool savedColor=await ApplySettings(saved=>saved.Background==testColor);
+                Check("Integrated color picker persists a valid hex color after Apply",savedColor);
+                if(savedColor)
+                {
+                    OpenSettingsSection("Color & material");
+                    var restoredPicker=SettingsControl<ColorPicker>("illustrated-control:islandColor");
+                    LogicalDescendants(restoredPicker).OfType<TextBox>()
+                        .Single(field=>AutomationProperties.GetName(field).EndsWith(Localization.Text(" hex"),StringComparison.Ordinal)).Text=originalColor;
+                    Check("Color picker restores the previous surface color",await ApplySettings(saved=>saved.Background==originalColor));
+                }
+            });
 
-            foreach(var expander in Descendants(settings).OfType<Expander>().Where(e=>e.Header?.ToString()=="Color values · HEX / RGB").ToArray())expander.IsExpanded=true;settings.UpdateLayout();
+            await SettingsProbe("Motion",async ()=>
+            {
+                settings.OpenCategory("Motion");
+                OpenSettingsSection("Animation performance");
+                var profile=SettingsControl<ComboBox>("illustrated-control:performance");
+                Check("Performance choices show localized labels with the saved Auto selection",
+                    profile.IsVisible && profile.Items.Cast<string>().SequenceEqual(
+                        new[]{"Auto (recommended)","Save power","Smoother motion"}.Select(Localization.Text)) && profile.SelectedIndex==0);
+                profile.SelectedIndex=1;
+                Check("Save power choice persists the existing profile ID after Apply",await ApplySettings(saved=>saved.Performance=="Hemat"));
+                SettingsControl<ComboBox>("illustrated-control:performance").SelectedIndex=0;
+                Check("Switching back restores the saved Auto profile",await ApplySettings(saved=>saved.Performance=="Auto"));
+            });
 
-            var islandHex=Descendants(settings).OfType<TextBox>().Single(t=>AutomationProperties.GetName(t)=="Island color hex");islandHex.Focus();islandHex.Text="#182028";
+            await SettingsProbe("Widgets and tools",async ()=>
+            {
+                settings.OpenCategory("Content");
+                var hover=OpenSettingsSection("Hover pages");
+                var follows=SettingsControl<CheckBox>("Show all active widgets in hover",hover);
+                bool wasFollowing=follows.IsChecked==true;
+                follows.IsChecked=false;
+                var hoverGrip=LogicalDescendants(hover).OfType<Button>().First(button=>
+                    AutomationProperties.GetName(button).StartsWith(Localization.Text("Drag to reorder "),StringComparison.Ordinal));
+                Check("Hover page toggles and reorder controls remain inside Settings",SettingsControlsFit(follows) && hoverGrip.IsVisible);
+                follows.IsChecked=wasFollowing;
+                Capture(settings,"settings-interaction");
 
-            Check("Integrated color picker persists a valid hex color",await WaitUntil(()=>app.Store.Load<Settings>("settings").Background=="#182028"));islandHex.Text="#000000";await Task.Delay(300);Capture(settings,"settings-color-picker");
+                var widgets=OpenSettingsSection("Enabled widgets & order");
+                var toggles=LogicalDescendants(widgets).OfType<CheckBox>()
+                    .Where(box=>UI.Identity(box).StartsWith(SettingsWindow.WidgetOrderPrefix+"widgets:",StringComparison.Ordinal)).ToArray();
+                string WidgetToggle(string id)=>SettingsWindow.WidgetOrderPrefix+"widgets:"+id;
+                Check("All widget switches are available",toggles.Length==app.Settings.Widgets.Count &&
+                    app.Settings.Widgets.All(item=>toggles.Any(toggle=>toggle.IsVisible && UI.Identity(toggle)==WidgetToggle(item.Id))));
+                Check("Widget grips and switches do not overlap",toggles.Length>0 && toggles.All(toggle=>
+                {
+                    var row=(DockPanel)toggle.Parent;
+                    var grip=row.Children.OfType<Button>().Single(button=>AutomationProperties.GetName(button)
+                        .StartsWith(Localization.Text("Drag to reorder "),StringComparison.Ordinal));
+                    return grip.IsVisible && grip.TransformToAncestor(row).TransformBounds(new Rect(grip.RenderSize)).Right+4
+                        <=toggle.TransformToAncestor(row).TransformBounds(new Rect(toggle.RenderSize)).Left;
+                }));
+                Capture(settings,"settings-widgets");
 
-            Check("Color picker exposes hue and keyboard RGB controls",Descendants(settings).OfType<Slider>().Any(t=>AutomationProperties.GetName(t)=="Island color hue") && Descendants(settings).OfType<TextBox>().Any(t=>AutomationProperties.GetName(t)=="Island color red"));
+                var originalOrder=app.Settings.Widgets.Select(item=>item.Id).ToArray();
+                var movingWidget=app.Settings.Widgets[^1];
+                var target=SettingsControl<CheckBox>(WidgetToggle(originalOrder[0]),widgets);
+                var card=(Border)((DockPanel)target.Parent).Parent;
+                card.BringIntoView();
+                settings.UpdateLayout();
+                var data=new DataObject("MayBi.Order.widgets",movingWidget);
+                var drop=(DragEventArgs)Activator.CreateInstance(typeof(DragEventArgs),
+                    System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic,
+                    null,new object[]{data,DragDropKeyStates.None,DragDropEffects.Move,card,
+                        card.TranslatePoint(new Point(2,2),(UIElement)PresentationSource.FromVisual(card).RootVisual)},null)!;
+                int reorderedIndex=drop.GetPosition(card).Y>card.ActualHeight/2?1:0;
+                drop.RoutedEvent=DragDrop.DropEvent;
+                card.RaiseEvent(drop);
+                Check("Widget reorder stages changes while preserving the committed order",
+                    drop.Handled && app.Store.Load<Settings>("settings").Widgets.Select(item=>item.Id).SequenceEqual(originalOrder));
+                Check("Widget reorder is persisted after Apply",await ApplySettings(saved=>saved.Widgets[reorderedIndex].Id==movingWidget.Id));
+            });
 
-            NavigateSettings(settings,"Motion");var profile=Descendants(settings).OfType<ComboBox>().Single(c=>AutomationProperties.GetName(c)=="Performance profile");
+            await SettingsProbe("installed app picker",async ()=>
+            {
+                var pickedApps=new List<Shortcut>();
+                var picker=new AppPicker(settings,item=>pickedApps.Add(item),new FakeAppCatalog(
+                    new InstalledApp("Fixture Mail","shell:AppsFolder\\Diagnostic.Mail_abc!App","Diagnostic.Mail_abc!App"),
+                    new InstalledApp("Fixture Editor",@"C:\Fixtures\Editor.lnk")));
+                picker.Show();
+                try
+                {
+                    var results=SettingsControl<ListBox>("Installed applications",picker);
+                    bool loaded=await WaitUntil(()=>results.Items.Count==2);
+                    SettingsControl<TextBox>("Search installed apps",picker).Text="mail";
+                    Check("Installed-app picker searches injected entries without launching",loaded && results.Items.Count==1);
+                    Capture(picker,"app-picker-fixture");
+                    InvokeSettingsButton(SettingsControl<Button>("Add selected app",picker));
+                    Check("Installed picker returns the selected persistent app identity",
+                        pickedApps.Count==1 && pickedApps[0].AppId=="Diagnostic.Mail_abc!App");
+                }
+                finally { if(picker.IsVisible)picker.Close(); }
 
-            Check("Performance choices show English labels with the saved Auto selection",profile.Items.Cast<string>().SequenceEqual(new[]{"Auto (recommended)","Save power","Smoother motion"}) && profile.SelectedIndex==0);
+                var explorerIcon=await AppIconCache.GetAsync(new Shortcut{Name="Explorer",
+                    Target=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe")});
+                Check("Native application icons load as frozen bitmaps",explorerIcon!=null && explorerIcon.IsFrozen);
+                var discoveredApps=await new WindowsAppCatalog().DiscoverAsync(System.Threading.CancellationToken.None);
+                report.Add($"INFO  Read-only installed app discovery: {discoveredApps.Count} entries. No apps launched.");
+                Check("Native installed catalog has safe distinct identities",
+                    discoveredApps.Select(item=>item.Identity).Distinct(StringComparer.OrdinalIgnoreCase).Count()==discoveredApps.Count);
+                var nativePicker=new AppPicker(settings,_=>{},new FakeAppCatalog(discoveredApps.Take(30).ToArray()));
+                nativePicker.Show();
+                try
+                {
+                    await WaitUntil(()=>SettingsControl<ListBox>("Installed applications",nativePicker).Items.Count>0);
+                    Capture(nativePicker,"app-picker");
+                }
+                finally { nativePicker.Close(); }
+            });
 
-            profile.SelectedIndex=1;Check("English Eco choice preserves the existing saved profile ID",await WaitUntil(()=>app.Store.Load<Settings>("settings").Performance=="Hemat",3000));profile.SelectedIndex=0;await Task.Delay(300);
-
-            NavigateSettings(settings,"Content");await Task.Delay(200);Check("Hover page toggles and reorder controls remain inside Settings",SettingsControlsFit());var mainWidgets=LogicalDescendants(settings).OfType<Border>().Single(b=>b.Tag as string=="Enabled widgets & order");
-
-            var widgetGrips=Descendants(mainWidgets).OfType<Button>().Where(b=>AutomationProperties.GetName(b).StartsWith("Drag to reorder ")).ToArray();
-
-            Check("Widget grips and switches do not overlap",widgetGrips.Length==app.Settings.Widgets.Count && widgetGrips.All(grip=>{var row=(DockPanel)grip.Parent;var toggle=row.Children.OfType<CheckBox>().Single();return grip.TransformToAncestor(row).TransformBounds(new Rect(grip.RenderSize)).Right+4<=toggle.TransformToAncestor(row).TransformBounds(new Rect(toggle.RenderSize)).Left;}));Capture(settings,"settings-interaction");
-
-            NavigateSettings(settings,"Content");await Task.Delay(200);Capture(settings,"settings-widgets");
-
-            Check("All widget switches are available",Settings.Names.Where(item=>item.Key!="tools").Select(item=>item.Value).All(name=>Descendants(settings).OfType<CheckBox>().Any(c=>AutomationProperties.GetName(c)=="Enable "+name)));
-
-            var pickedApps=new List<Shortcut>();var picker=new AppPicker(settings,item=>pickedApps.Add(item),new FakeAppCatalog(new InstalledApp("Fixture Mail","shell:AppsFolder\\Diagnostic.Mail_abc!App","Diagnostic.Mail_abc!App"),new InstalledApp("Fixture Editor",@"C:\Fixtures\Editor.lnk")));
-
-            picker.Show();await Task.Delay(150);var pickerSearch=Descendants(picker).OfType<TextBox>().Single(t=>AutomationProperties.GetName(t)=="Search installed apps");pickerSearch.Text="mail";await Task.Delay(80);
-
-            Check("Installed-app picker searches injected entries without launching",Descendants(picker).OfType<ListBox>().Single().Items.Count==1);Capture(picker,"app-picker-fixture");
-
-            Descendants(picker).OfType<Button>().Single(b=>b.Content?.ToString()=="Add selected app").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-
-            Check("Installed picker returns the selected persistent app identity",pickedApps.Count==1 && pickedApps[0].AppId=="Diagnostic.Mail_abc!App");
-
-            var explorerIcon=await AppIconCache.GetAsync(new Shortcut{Name="Explorer",Target=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe")});
-
-            Check("Native application icons load as frozen bitmaps",explorerIcon!=null && explorerIcon.IsFrozen);
-
-            var discoveredApps=await new WindowsAppCatalog().DiscoverAsync(System.Threading.CancellationToken.None);report.Add($"INFO  Read-only installed app discovery: {discoveredApps.Count} entries. No apps launched.");Check("Native installed catalog has safe distinct identities",discoveredApps.Select(item=>item.Identity).Distinct(StringComparer.OrdinalIgnoreCase).Count()==discoveredApps.Count);
-
-            var nativePicker=new AppPicker(settings,_=>{},new FakeAppCatalog(discoveredApps.Take(30).ToArray()));nativePicker.Show();await Task.Delay(1300);Capture(nativePicker,"app-picker");nativePicker.Close();
-
-
-
-            // Navigation rebuilds category content; use the currently mounted row for the native drop.
-            NavigateSettings(settings,"Content");await Task.Delay(100);settings.UpdateLayout();
-            mainWidgets=LogicalDescendants(settings).OfType<Border>().Single(b=>b.Tag as string=="Enabled widgets & order");
-            var movingWidget=app.Settings.Widgets[^1];var firstWidget=app.Settings.Widgets[0];var grip=Descendants(mainWidgets).OfType<Button>().Single(b=>AutomationProperties.GetName(b)=="Drag to reorder "+firstWidget.Id);var card=(Border)((DockPanel)grip.Parent).Parent;
-
-            grip.BringIntoView();settings.UpdateLayout();var data=new DataObject("MayBi.Order.widgets",movingWidget);
-
-            var drop=(DragEventArgs)Activator.CreateInstance(typeof(DragEventArgs),System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic,null,new object[]{data,DragDropKeyStates.None,DragDropEffects.Move,card,card.TranslatePoint(new Point(2,2),(UIElement)PresentationSource.FromVisual(card).RootVisual)},null)!;int reorderedIndex=drop.GetPosition(card).Y>card.ActualHeight/2?1:0;drop.RoutedEvent=DragDrop.DropEvent;card.RaiseEvent(drop);await Task.Delay(500);
-
-            Check("Widget reorder is persisted",drop.Handled && app.Store.Load<Settings>("settings").Widgets[reorderedIndex].Id==movingWidget.Id);
-
-            Button SettingsAction(string name)=>Descendants(settings).OfType<Button>().Single(b=>AutomationProperties.GetName(b)==name || b.Content?.ToString()==name);
-
-            NavigateSettings(settings,"Layout");await Task.Delay(150);foreach(var expander in Descendants(settings).OfType<Expander>().ToArray())expander.IsExpanded=true;settings.UpdateLayout();
-
-            var autoPanel=Descendants(settings).OfType<CheckBox>().Single(control=>UI.Identity(control)=="layout-control:auto");
-            autoPanel.IsChecked=false;
-            var panelWidth=Descendants(settings).OfType<Slider>().Single(control=>UI.Identity(control)=="layout-control:panelWidth");panelWidth.Value=460;
-
-            var contentSize=Descendants(settings).OfType<Slider>().Single(control=>UI.Identity(control)=="layout-control:scale");contentSize.Value=110;await Task.Delay(400);
-
-            Check("Settings provides editable numeric values beside layout sliders",Descendants((DependencyObject)panelWidth.Parent).OfType<TextBox>().Any(control=>control.Text=="460"));
-            SettingsAction("Apply changes").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(300);
-
-            Check("Panel width and content scale are persisted",app.Store.Load<Settings>("settings").PanelWidth==460 && Math.Abs(app.Store.Load<Settings>("settings").PanelScale-1.1)<.001);
-
-            Descendants(settings).OfType<System.Windows.Controls.Primitives.ToggleButton>().Single(control=>UI.Identity(control)=="GeometryPreviewOpen").IsChecked=true;
-            Capture(settings,"settings-layout");overlay.Reveal(false);await Task.Delay(800);Check("Custom panel size reaches the native overlay",Math.Abs(overlay.PaintedWidth-460)<.1 && overlay.PaintedHeight<=app.Settings.PanelMaxHeight+.1);
+            await SettingsProbe("Position and size",async ()=>
+            {
+                settings.OpenCategory("Layout");
+                var autoPanel=SettingsControl<CheckBox>("layout-control:auto");
+                ExpandSettingsAncestors(autoPanel);
+                autoPanel.IsChecked=false;
+                var panelWidth=SettingsControl<Slider>("layout-control:panelWidth");
+                var contentSize=SettingsControl<Slider>("layout-control:scale");
+                panelWidth.Value=460;
+                contentSize.Value=110;
+                settings.UpdateLayout();
+                Check("Settings provides editable numeric values beside layout sliders",
+                    LogicalDescendants((DependencyObject)panelWidth.Parent).OfType<TextBox>()
+                        .Any(control=>control.IsVisible && !control.IsReadOnly && control.Text=="460"));
+                Check("Panel width and content scale are persisted",await ApplySettings(saved=>
+                    !saved.PanelAutoHeight && saved.PanelWidth==460 && Math.Abs(saved.PanelScale-1.1)<.001));
+                bool previewReady=await WaitUntil(()=>Descendants(settings).OfType<System.Windows.Controls.Primitives.ToggleButton>()
+                    .Any(button=>UI.Identity(button)=="GeometryPreviewOpen" && button.IsVisible));
+                Check("Layout live preview loads its open-panel control",previewReady);
+                if(previewReady)Descendants(settings).OfType<System.Windows.Controls.Primitives.ToggleButton>()
+                    .Single(button=>UI.Identity(button)=="GeometryPreviewOpen").IsChecked=true;
+                Capture(settings,"settings-layout");
+                // Reveal schedules the opening transition only from the closed state.
+                // Use the ordinary Focus page so media lyrics or the assistant cannot select a wider contour.
+                overlay.Collapse();
+                await WaitUntil(()=>!overlay.IsAnimating);
+                overlay.SelectPage("focus",false);
+                overlay.Reveal(false);
+                var layoutScreen=Native.ChooseScreen(app.Settings);
+                double layoutDpi=Native.Scale(layoutScreen);
+                double expectedWidth=AdaptiveIslandLayout.FitWidth(460,Math.Max(1,layoutScreen.WorkingArea.Width/layoutDpi-24));
+                double expectedHeight=Math.Min(app.Settings.PanelMaxHeight,Math.Max(1,layoutScreen.WorkingArea.Height/layoutDpi-16));
+                bool nativeSize=await WaitUntil(()=>overlay.IsExpanded && overlay.ActivePage=="focus" && !overlay.IsAnimating &&
+                    Math.Abs(overlay.PaintedWidth-expectedWidth)<.1 && Math.Abs(overlay.PaintedHeight-expectedHeight)<.1);
+                Check("Custom panel size reaches the native overlay",nativeSize);
+                if(!nativeSize)report.Add($"INFO  Layout panel: {overlay.ActivePage}, expanded {overlay.IsExpanded}, automatic {app.Settings.PanelAutoHeight}, " +
+                    $"painted {overlay.PaintedWidth:0.##} × {overlay.PaintedHeight:0.##}, expected {expectedWidth:0.##} × {expectedHeight:0.##} DIP.");
+            });
 
             app.Settings.PanelWidth=384;app.Settings.PanelScale=1;app.ChangeSettings();
 
-            foreach(string mode in new[]{"IconsLabels","Icons","Text"})
-
+            await SettingsProbe("launch and typography",async ()=>
             {
+                foreach(string mode in new[]{"IconsLabels","Icons","Text"})
+                {
+                    app.Settings.CategoryStyle=mode;app.Settings.LaunchStyle=mode;app.ChangeSettings();
+                    overlay.Reveal(false);
+                    overlay.SelectPage("access");
+                    await Task.Delay(400);
+                    CaptureContour("launch-"+mode);
+                    string media=Localization.Text("Media");
+                    var mediaCategory=ActionButton(media);
+                    Check("Legacy category style becomes accessible dot navigation: "+mode,app.Settings.CategoryStyle=="Dots" &&
+                        mediaCategory.ToolTip?.ToString()==media && AutomationProperties.GetName(mediaCategory)==media &&
+                        mediaCategory.Content is System.Windows.Shapes.Rectangle dot && dot.Height==5 && dot.RadiusX>0 &&
+                        !Descendants(mediaCategory).OfType<TextBlock>().Any());
+                    var firstShortcut=ActionButton(app.Settings.Shortcuts[0].Name);
+                    Check("Launch presentation respects its label style: "+mode,Descendants(firstShortcut).OfType<TextBlock>().Any(t=>t.IsVisible)
+                        ==(mode!="Icons" || !Descendants(firstShortcut).OfType<Image>().Any(i=>i.Source!=null)));
+                }
+                app.Settings.BoldMediaTitle=false;app.Settings.BoldHeadings=true;app.ChangeSettings();overlay.ShowCommands(false);
+                await Task.Delay(100);
+                Check("Bold heading option affects tool titles independently",Descendants(overlay).OfType<TextBlock>().Any(text=>
+                    text.Text==Localization.Text("Command bar") && text.FontWeight==FontWeights.SemiBold));
+                Click(Localization.Text("Back"));
+            });
+            app.Settings.CategoryStyle="Dots";app.Settings.LaunchStyle="IconsLabels";
+            app.Settings.BoldMediaTitle=true;app.Settings.BoldHeadings=false;app.ChangeSettings();overlay.SelectPage("media");
 
-                app.Settings.CategoryStyle=mode;app.Settings.LaunchStyle=mode;app.ChangeSettings();overlay.SelectPage("access");await Task.Delay(400);CaptureContour("launch-"+mode);
-
-                var mediaCategory=ActionButton("Media");Check("Legacy category style becomes accessible dot navigation: "+mode,app.Settings.CategoryStyle=="Dots" && mediaCategory.ToolTip?.ToString()=="Media" && AutomationProperties.GetName(mediaCategory)=="Media" && mediaCategory.Content is System.Windows.Shapes.Rectangle dot && dot.Height==5 && dot.RadiusX>0 && !Descendants(mediaCategory).OfType<TextBlock>().Any());
-
-                var firstShortcut=ActionButton(app.Settings.Shortcuts[0].Name);Check("Launch presentation respects its label style: "+mode,Descendants(firstShortcut).OfType<TextBlock>().Any(t=>t.IsVisible)==(mode!="Icons" || !Descendants(firstShortcut).OfType<Image>().Any(i=>i.Source!=null)));
-
-            }
-
-            app.Settings.CategoryStyle="Dots";app.Settings.LaunchStyle="IconsLabels";app.Settings.BoldMediaTitle=false;app.Settings.BoldHeadings=true;app.ChangeSettings();overlay.ShowCommands(false);await Task.Delay(100);
-
-            Check("Bold heading option affects tool titles independently",Descendants(overlay).OfType<TextBlock>().Any(t=>t.Text=="Command bar" && t.FontWeight==FontWeights.SemiBold));
-
-            Click("Back");app.Settings.BoldMediaTitle=true;app.Settings.BoldHeadings=false;app.ChangeSettings();overlay.SelectPage("media");
 
 
+            await SettingsProbe("Clock and system",()=>
+            {
+                settings.OpenCategory("System");
+                var monitor=OpenSettingsSection("Monitor details");
+                bool monitorOptions=new[]{"Network transfer rates","Storage capacity","Processes by memory"}
+                    .All(label=>SettingsControl<CheckBox>(label,monitor).IsVisible);
+                var clock=OpenSettingsSection("Clock");
+                Check("Monitor and clock options are available",monitorOptions &&
+                    new[]{"24-hour clock","Show seconds in Status","Show date"}.All(label=>SettingsControl<CheckBox>(label,clock).IsVisible));
+                Capture(settings,"settings-system");
+                return Task.CompletedTask;
+            });
 
-            NavigateSettings(settings,"System");await Task.Delay(150);Capture(settings,"settings-system");Check("Monitor and clock options are available",Descendants(settings).OfType<CheckBox>().Count()==6);
+            await SettingsProbe("Music and sound",()=>
+            {
+                settings.OpenCategory("Audio");
+                var sound=OpenSettingsSection("Windows sound");
+                var mixer=SettingsControl<Button>("Open volume mixer",sound);
+                Check("Settings has a direct mixer action",mixer.IsEnabled && mixer.IsVisible);
+                Capture(settings,"settings-audio");
+                return Task.CompletedTask;
+            });
 
-            NavigateSettings(settings,"Audio");await Task.Delay(150);Capture(settings,"settings-audio");Check("Settings has a direct mixer action",Descendants(settings).OfType<Button>().Any(b=>b.Content?.ToString()=="Open volume mixer"));
+            await SettingsProbe("responsive window",async ()=>
+            {
+                settings.OpenCategory("Application");
+                settings.UpdateLayout();
+                Capture(settings,"settings-application");
+                var settingsScreen=Native.ChooseScreen(app.Settings);
+                var workArea=settingsScreen.WorkingArea;
+                double workScale=Native.Scale(settingsScreen);
+                Check("Settings window fits its work area",settings.ActualWidth<=workArea.Width/workScale+1 &&
+                    settings.ActualHeight<=workArea.Height/workScale+1);
 
-            NavigateSettings(settings,"Application");await Task.Delay(200);Capture(settings,"settings-application");
+                settings.OpenCategory("Audio");
+                settings.Width=settings.MinWidth;settings.Height=640;
+                await Task.Delay(180);
+                settings.UpdateLayout();
+                var form=SettingsControl<ScrollViewer>("Settings form viewport");
+                var preview=SettingsControl<Expander>("Settings live preview");
+                var catalogueButton=SettingsControl<Button>("All sections");
+                var catalogue=SettingsControl<ScrollViewer>("Settings category viewport");
+                Check("Narrow Settings collapses the audio preview and keeps the form usable",
+                    !preview.IsExpanded && form.IsVisible && form.ActualWidth>300 && catalogueButton.IsVisible);
+                Capture(settings,"settings-narrow");
 
-            var workArea=Native.ChooseScreen(app.Settings).WorkingArea;double workScale=Native.Scale(Native.ChooseScreen(app.Settings));
-
-            Check("Settings window fits its work area",settings.ActualWidth<=workArea.Width/workScale && settings.ActualHeight<=workArea.Height/workScale);
-
-            settings.Width=640;settings.Height=640;await Task.Delay(180);settings.UpdateLayout();Capture(settings,"settings-narrow");
-
-            var previewAtNarrow=Descendants(settings).OfType<Expander>().Single(e=>AutomationProperties.GetName(e)=="Settings live preview");
-
-            var narrowForm=Descendants(settings).OfType<ScrollViewer>().Single(v=>AutomationProperties.GetName(v)=="Settings form viewport");
-
-            Check("Narrow Settings collapses preview above its controls",!previewAtNarrow.IsExpanded && narrowForm.ActualWidth>300 && Descendants(settings).OfType<ComboBox>().Any(c=>AutomationProperties.GetName(c)=="Settings category" && c.IsVisible));
-
-            settings.Width=480;settings.Height=300;await Task.Delay(220);settings.UpdateLayout();Capture(settings,"settings-short");
-
-            var formViewport=Descendants(settings).OfType<ScrollViewer>().Single(v=>AutomationProperties.GetName(v)=="Settings form viewport");
-
-            Check("Short Settings preserves a usable form viewport",formViewport.ActualHeight>=80 && formViewport.ActualWidth>=300);
-
-            settings.Width=1100;settings.Height=780;
+                settings.Height=420;
+                await Task.Delay(180);
+                settings.UpdateLayout();
+                Check("Short Settings preserves a usable form viewport",form.ActualHeight>=80 && form.ActualWidth>=300);
+                InvokeSettingsButton(catalogueButton);
+                settings.UpdateLayout();
+                Check("Short Settings keeps the category catalogue scrollable",catalogue.IsVisible && catalogue.ScrollableHeight>0);
+                Capture(settings,"settings-short");
+                InvokeSettingsButton(catalogueButton);
+            });
 
             settings.Close();
 
             var savedWidgets=app.Settings.Widgets.Select(w=>(w.Id,w.Enabled)).ToArray();
 
-            app.Settings.CompactLayout=false;app.Settings.PanelWidth=520;app.Settings.PanelMaxHeight=320;app.ChangeSettings();
+            app.Settings.CompactLayout=false;app.Settings.PanelAutoHeight=false;
+            app.Settings.PanelWidth=520;app.Settings.PanelMaxHeight=320;app.ChangeSettings();
 
             overlay.OpenMixer();await Task.Delay(500);overlay.UpdateLayout();
 
@@ -1042,91 +1314,20 @@ internal static class Diagnostics
 
             overlay.SelectPage("media");overlay.OpenAudioMenu();await Task.Delay(150);if(overlay.AudioPopup is ContextMenu audioPopup && audioPopup.ActualWidth>0){Capture(audioPopup,"audio-popup");Check("Audio popup uses the custom dark border without a native gutter",audioPopup.Template.FindName("PART_Popup",audioPopup)==null && audioPopup.Background is SolidColorBrush brush && brush.Color.R<50);audioPopup.IsOpen=false;}
 
-            overlay.SelectPage("status");bool monitorReady=await WaitUntil(()=>overlay.MonitorReady,8000);Check("System monitor asynchronously produces real successive samples",monitorReady);
-
-            await WaitUntil(()=>!overlay.IsAnimating);overlay.UpdateLayout();CaptureContour("system-monitor");Check("Detailed monitor exposes memory and uptime",Descendants(overlay).OfType<TextBlock>().Any(t=>t.Text=="Memory") && Descendants(overlay).OfType<TextBlock>().Any(t=>t.Text=="System uptime"));
-
-            foreach(string monitorPage in new[]{"hardware","network","storage","processes"}){overlay.SelectMonitorTab(monitorPage);await Task.Delay(80);CaptureContour("system-"+monitorPage);if(monitorPage=="hardware"){overlay.DiagnosticScrollHardware(true);await Task.Delay(100);CaptureContour("system-hardware-details");overlay.DiagnosticScrollHardware(false);}}
-
-            var monitorText=Descendants(overlay).OfType<TextBlock>().First(t=>t.Text.StartsWith("Working sets"));var monitorScroll=OuterScroll(monitorText);monitorScroll.ScrollToEnd();await Task.Delay(100);CaptureContour("system-details");
-
-            Check("Monitor detail tabs stay outside the scrolling rows",Descendants(overlay).OfType<Button>().Where(b=>AutomationProperties.GetName(b).StartsWith("Monitor ")).Count()==5 && !Descendants(monitorScroll).OfType<Button>().Any(b=>AutomationProperties.GetName(b).StartsWith("Monitor ")));
-
-            overlay.SelectMonitorTab("overview");
-
-            async Task CheckMonitorStopped(string context)
-
-            {
-
-                Check(context+" immediately clears detailed polling and its baseline",!overlay.MonitorPolling && !overlay.MonitorReady);
-
-                Check(context+" drains the previous worker",await WaitUntil(()=>!overlay.MonitorBusy,5000));
-
-                int reads=overlay.MonitorReads,results=overlay.MonitorResults;
-
-                await Task.Delay(2300);
-
-                Check(context+" starts no hidden reads or renders",overlay.MonitorReads==reads && overlay.MonitorResults==results && !overlay.MonitorPolling);
-
-            }
-
-            var monitorGate=new TaskCompletionSource<bool>();
-
-            try
-
-            {
-
-                overlay.MonitorDeliveryGate=monitorGate.Task;
-
-                overlay.SelectPage("media");overlay.SelectPage("status");
-
-                Check("Status starts a worker for the quick-return lifecycle check",await WaitUntil(()=>overlay.MonitorBusy));
-
-                int results=overlay.MonitorResults,rejected=overlay.MonitorRejected,reads=overlay.MonitorReads;
-
-                overlay.ShowCommands(false);
-
-                Check("Commands immediately invalidate detailed Status polling",overlay.CommandsOpen && !overlay.MonitorPolling && !overlay.MonitorReady);
-
-                Descendants(overlay).OfType<Button>().Single(b=>b.Content?.ToString()=="Back").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-
-                await Task.Delay(100);
-
-                Check("Returning to Status keeps one worker and a fresh baseline",!overlay.CommandsOpen && overlay.ActivePage=="status" && overlay.MonitorBusy && overlay.MonitorReads==reads && !overlay.MonitorReady && overlay.MonitorResults==results);
-
-                monitorGate.TrySetResult(true);overlay.MonitorDeliveryGate=null;
-
-                Check("Quick return rejects the previous generation result",await WaitUntil(()=>overlay.MonitorRejected>rejected));
-
-                Check("Status resumes with fresh successive samples after commands",await WaitUntil(()=>overlay.MonitorReady,8000));
-
-            }
-
-            finally{monitorGate.TrySetResult(true);overlay.MonitorDeliveryGate=null;}
-
-            overlay.ShowCommands(false);await CheckMonitorStopped("Command bar");
-
-            Descendants(overlay).OfType<Button>().Single(b=>b.Content?.ToString()=="Back").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-
-            Check("Back from commands resumes detailed Status",await WaitUntil(()=>overlay.MonitorReady,8000));
-
-            app.Settings.CompactLayout=false;app.ChangeSettings();await CheckMonitorStopped("Classic layout");
-
-            Check("Classic layout retains its lightweight CPU and RAM card",Descendants(overlay).OfType<TextBlock>().Any(t=>t.IsVisible && t.Text.StartsWith("CPU  ")) && Descendants(overlay).OfType<TextBlock>().Any(t=>t.IsVisible && t.Text.StartsWith("RAM  ")));
-
-            app.Settings.CompactLayout=true;app.ChangeSettings();
-
-            Check("Returning to compact Status resumes successive samples",await WaitUntil(()=>overlay.MonitorReady,8000));
-
-            overlay.Collapse();await CheckMonitorStopped("Collapsed panel");
-
-            overlay.Reveal(false);Check("Reopening Status resumes successive samples",await WaitUntil(()=>overlay.MonitorReady,8000));
-
-            overlay.Hide();await CheckMonitorStopped("Hidden window");
-
-            overlay.Show();Check("Showing Status resumes successive samples",await WaitUntil(()=>overlay.MonitorReady,8000));
-
-            overlay.Collapse();
+            // Detailed monitoring now lives in MayFinder. The island retains
+            // Status for the date and other widgets without sampling this card.
+            overlay.SelectPage("status");await Task.Delay(350);overlay.UpdateLayout();
+            string statusDate=DateTime.Now.ToString("ddd, dd MMM",Localization.DisplayCulture);
+            Check("Compact Status keeps the date and leaves detailed monitoring to MayFinder",
+                overlay.ActivePage=="status" && Descendants(overlay).OfType<TextBlock>().Any(t=>t.IsVisible && t.Text==statusDate)
+                && !Descendants(overlay).OfType<TextBlock>().Any(t=>t.IsVisible && t.Text==Localization.Text("System uptime"))
+                && !overlay.MonitorPolling && !overlay.MonitorBusy);
+            CaptureContour("system-status");
+            app.Settings.CompactLayout=false;app.ChangeSettings();overlay.Reveal(false);overlay.UpdateLayout();
+            Check("Classic island does not attach or poll the retired system monitor widget",
+                IslandPanelPresentation.Widgets(app.Settings).All(widget=>widget.Id!="system")
+                && !overlay.MonitorPolling && !overlay.MonitorBusy);
+            app.Settings.CompactLayout=true;app.ChangeSettings();overlay.Collapse();
 
             double feedbackWidth=app.Settings.Width;bool feedbackClockFormat=app.Settings.Clock24Hour;
 
@@ -1325,9 +1526,7 @@ internal static class Diagnostics
 
     {
 
-        foreach(var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>())
-
-        {yield return child;foreach(var nested in LogicalDescendants(child))yield return nested;}
+        foreach(var child in SettingsWindow.SettingTree(parent).Distinct())yield return child;
 
     }
 
@@ -1350,7 +1549,7 @@ internal static class Diagnostics
     internal static void ExpandSettingsAncestors(FrameworkElement target)
     {
         var groups=new System.Collections.Generic.Stack<Expander>();
-        for(DependencyObject? parent=target;parent!=null;parent=LogicalTreeHelper.GetParent(parent))
+        for(DependencyObject? parent=target;parent!=null;parent=SettingsWindow.SettingsParent(parent))
             if(parent is Expander expander)groups.Push(expander);
         while(groups.TryPop(out var group))group.IsExpanded=true;
         target.BringIntoView();

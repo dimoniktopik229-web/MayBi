@@ -57,6 +57,8 @@ internal sealed partial class MayFinderWindow
             {
                 string caption=Localization.Text(MayFinderSlotSettings.Caption(slotSource));
                 slotBody.ToolTip=caption;System.Windows.Automation.AutomationProperties.SetName(slotBody,caption);
+                // Switching the source with the wheel or a click fades the new reading in.
+                if(Motion.Enabled){slotBody.Opacity=.3;Motion.Fade(slotBody,1,180);}
             }
             return false;
         }
@@ -101,7 +103,15 @@ internal sealed partial class MayFinderWindow
             "QuickActions"=>Line(Localization.Text("Open control center")),
             _=>""
         };
-        if(rates.Text!=reading)rates.Text=reading;
+        double? level=slotSource switch
+        {
+            "Volume" when app.Audio.Available=>app.Audio.Muted?0:app.Audio.Volume,
+            "Focus" when app.Session.Focus.Remaining(now)>0=>app.Session.Focus.Progress(now),
+            "Timer" when app.Session.Timer.Remaining(now)>0=>app.Session.Timer.Progress(now),
+            "Battery" when System.Windows.Forms.SystemInformation.PowerStatus.BatteryLifePercent is >=0 and <=1 and var charge=>charge,
+            _=>null
+        };
+        if(slotBody!=null)MayFinderCapsuleVisual.Show(slotBody,slotSource,reading,level,app.Audio.Muted);
         if(sources.TryGetValue("slot",out var slot)&&!Equals(slot.ToolTip,reading))slot.ToolTip=reading;
     }
     private string ReminderSlot(DateTimeOffset now)
@@ -124,9 +134,9 @@ internal sealed partial class MayFinderWindow
         Math.Round(value*100)+"%":Localization.Text("Unavailable");
     private string WeatherSlot()
     {
-        var weather=app.Weather.Cached;string city=app.Settings.WeatherCity;
-        if(weather==null || weather.Key!=WeatherService.Key(app.Settings))return Localization.Text("Weather")+"\n"+Localization.Text("Open to load forecast");
-        string reading=Math.Round(weather.Temperature)+"°"+(app.Settings.WeatherUnits=="Fahrenheit"?"F":"C");
+        var weather=app.Weather.Saved(app.Settings);string city=app.Settings.WeatherCity;
+        if(weather==null)return Localization.Text("Weather")+"\n"+Localization.Text("Open to load forecast");
+        string reading=WeatherPresentation.Temperature(weather.Temperature,app.Settings.WeatherUnits);
         string? stale=WeatherSchedule.StaleLabel(DateTimeOffset.UtcNow,weather.Updated);
         return reading+"\n"+(stale==null?city:WeatherSchedule.Age(DateTimeOffset.UtcNow,weather.Updated)==TimeSpan.MaxValue?stale:Localization.Format("Updated {0}",stale));
     }

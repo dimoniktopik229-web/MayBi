@@ -20,12 +20,15 @@ public sealed partial class Settings
 
 internal static class StartContent
 {
+    internal static bool ShowPinned(Settings settings,int count)=>settings.StartShowPinned&&(!settings.StartHideEmpty||count>0);
+    internal static bool ShowRecent(Settings settings,int count)=>settings.StartContentEnabled&&(!settings.StartHideEmpty||count>0);
+
     internal static StartRecentItem[] Visible(IEnumerable<StartRecentItem> items,Settings settings,bool expanded=false)
     {
         if(!settings.StartContentEnabled)return [];
         var filtered=items.Where(item=>item.Kind=="Recently installed"?settings.StartRecommendedApps:settings.StartRecommendedFiles)
             .OrderByDescending(item=>item.At).DistinctBy(item=>item.Path,StringComparer.OrdinalIgnoreCase);
         return settings.StartContentMode=="Recommended"?filtered.Take(Math.Clamp(settings.StartRecommendedRows,1,3)*2).ToArray():
-            (expanded?filtered:filtered.GroupBy(item=>item.Kind).Select(group=>group.First()).Take(3)).ToArray();
+            (expanded?filtered:filtered.Take(6)).ToArray();
     }
 }

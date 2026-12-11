@@ -19,8 +19,10 @@ internal sealed partial class AssistantRuntime
     internal string WakeStatus {get;private set;}="Wake word is off. Microphone stays off until you start voice.";
     internal void StartBackgroundFeatures()
     {
-        backgroundReady=true;widgetBridge??=new(BridgeRequest);wakeWanted=Options.Enabled && Options.WakeWord.Enabled;Notify();
+        backgroundReady=true;EnsureWidgetBridge();Changed-=EnsureWidgetBridge;Changed+=EnsureWidgetBridge;wakeWanted=Options.Enabled && Options.WakeWord.Enabled;Notify();
     }
+    // The widget pipe is only served while the assistant is enabled; enabling it later creates it.
+    private void EnsureWidgetBridge(){if(backgroundReady&&!disposed&&widgetBridge==null&&Options.Enabled)widgetBridge=new(BridgeRequest);}
     private async Task<JsonElement> BridgeRequest(JsonElement request,CancellationToken token)
     {
         if(!app.Dispatcher.CheckAccess())return await app.Dispatcher.InvokeAsync(()=>BridgeRequest(request,token),System.Windows.Threading.DispatcherPriority.Normal,token).Task.Unwrap();

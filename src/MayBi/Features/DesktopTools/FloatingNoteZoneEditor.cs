@@ -16,6 +16,7 @@ internal static class FloatingNoteZoneEditor
         FloatingNoteZoneStatus.Full=>"The note zone has no room. Enlarge it, reduce the gap, or move a note. No positions were changed.",
         FloatingNoteZoneStatus.Empty=>"There are no visible floating notes on the selected display.",
         FloatingNoteZoneStatus.Changed=>"Notes or display geometry changed. Preview the arrangement again.",
+        FloatingNoteZoneStatus.LimitReached=>"You have reached the limit of 100 floating notes. Delete a note before adding another.",
         FloatingNoteZoneStatus.SaveFailed=>"Could not save floating note positions. No positions were changed.",
         _=>"Floating notes arranged."
     });
@@ -129,7 +130,7 @@ internal static class FloatingNoteZoneEditor
             var canvas=new Rect((ActualWidth-work.Width*scale)/2,(ActualHeight-work.Height*scale)/2,work.Width*scale,work.Height*scale);
             Rect Map(Rect bounds)=>new(canvas.X+(bounds.X-work.X)*scale,canvas.Y+(bounds.Y-work.Y)*scale,bounds.Width*scale,bounds.Height*scale);
             var line=new Pen(MayFinderAppearance.Line,1);
-            var accent=Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush(settings.Accent);
+            var accent=Accessibility.HighContrast?SystemColors.HighlightBrush:ThemePalette.AccentBrush(ThemeSurface.Island, settings);
             drawing.DrawRoundedRectangle(MayFinderAppearance.Surface,line,canvas,6,6);
             var zoneBounds=FloatingNoteZonePlacement.Bounds(screen,preferences);
             if(zoneBounds.IsEmpty)return;

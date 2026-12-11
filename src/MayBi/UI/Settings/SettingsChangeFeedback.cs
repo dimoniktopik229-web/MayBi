@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -12,23 +12,48 @@ internal static class SettingsChangeFeedback
 {
     private static readonly Dictionary<string,string> Labels=new()
     {
+        [nameof(Settings.HomePinnedSettings)]="Pinned settings",
+        [nameof(Settings.HoverPeek)]="Preview on hover",
+        [nameof(Settings.TwoStageHover)]="Two-stage reveal",
+        [nameof(Settings.HoverDelayMs)]="Hover delay",
+        [nameof(Settings.HideMaximized)]="Tuck above maximized apps",
+        [nameof(Settings.StartShowGreeting)]="Show greeting and date",
+        [nameof(Settings.StartShowPinned)]="Show pinned apps",
+        [nameof(Settings.StartBackgroundDim)]="Dim background (%)",
+        [nameof(Settings.MayDockSharedAppIcons)]="Unified Dock and library icons",
+        [nameof(Settings.MayDockLibraryShowNames)]="Show application names in library",
+        [nameof(Settings.MayDockLibraryIconSize)]="Library icon size",
+        [nameof(Settings.MayDockLibraryDim)]="Library wallpaper dimming",
+        [nameof(Settings.MayFinderControlsAutoHide)]="Automatically hide MayFinder controls",
+        [nameof(Settings.MayFinderLeftCapsuleAutoHide)]="Automatically hide the left capsule",
+        [nameof(Settings.GlassStrength)]="Glass intensity",
+        [nameof(Settings.ReduceMotion)]="Reduce motion",
+        [nameof(Settings.BoldHeadings)]="Bold panel and tool headings",
+        [nameof(Settings.QuietHours)]="Scheduled quiet hours",
+        [nameof(Settings.NotifyTimer)]="Timer finished",
+        [nameof(Settings.NotificationSeconds)]="Notification display time",
+        [nameof(Settings.NotificationAnimation)]="Notification animation",
         ["VolumeIndicatorStyle"]="Volume indicator style",["ReplaceSystemVolumeKeys"]="Use MayBi for standard volume keys",
         ["MonitoringIntervalSeconds"]="Global interval",["MonitoringCpuIntervalSeconds"]="CPU interval",["MonitoringRamIntervalSeconds"]="RAM interval",["MonitoringGpuIntervalSeconds"]="GPU interval",["MonitoringNetworkIntervalSeconds"]="Network interval",["MonitoringDiskIntervalSeconds"]="Disk interval",
         ["EcoMode"]="Economy mode",["InterfaceRenderMode"]="Interface rendering",["StartContentMode"]="Start menu content",["StartContentEnabled"]="Show menu content section",["StartRecommendedRows"]="Recommended rows",["StartRecommendedApps"]="Show apps in menu content",["StartRecommendedFiles"]="Show files in menu content",
-        ["WallpaperEnabled"]="Wallpapers",["WallpaperLibrary"]="Wallpaper library",["WallpaperAssignments"]="Wallpaper displays",["WallpaperPauseFullscreen"]="Pause wallpapers in fullscreen",["WallpaperPauseMaximized"]="Pause wallpapers with maximized windows",["WallpaperPauseBattery"]="Pause wallpapers on battery",["WallpaperPausePerMonitor"]="Pause wallpapers per display",["WallpaperEnginePath"]="Wallpaper Engine",["WallpaperSceneHostPath"]="Scene playback in MayBi",["WallpaperSceneAssetsPath"]="Choose optional scene assets folder…",
+        ["WallpaperEnabled"]="Wallpapers",["WallpaperLiveLockEnabled"]="Live lock screen",["WallpaperLiveLockIdleMinutes"]="Show after inactivity",["WallpaperLiveLockSyncFrame"]="Use the current frame on the Windows lock screen",["WallpaperLockModFeed"]="Send wallpaper to the lock screen mod",["WallpaperLibrary"]="Wallpaper library",["WallpaperAssignments"]="Wallpaper displays",["WallpaperQuality"]="Wallpaper quality",["WallpaperFps"]="Wallpaper scene FPS",["WallpaperPauseFullscreen"]="Pause wallpapers in fullscreen",["WallpaperPauseMaximized"]="Pause wallpapers with maximized windows",["WallpaperPauseBattery"]="Pause wallpapers on battery",["WallpaperPausePerMonitor"]="Pause wallpapers per display",["WallpaperEnginePath"]="Wallpaper Engine",["WallpaperSceneHostPath"]="Scene playback in MayBi",["WallpaperSceneAssetsPath"]="Choose optional scene assets folder…",
         ["CoverAmbient"]="Ambient light",["ClosedAmbient"]="Light on the compact island",["AmbientScope"]="Light coverage",["AmbientColorSource"]="Light color source",
         ["AmbientWidgets"]="Selected widgets",["AmbientPalette"]="Album colors",["AmbientCustomColor"]="Custom light color",["AmbientSecondaryColor"]="Second light color",
         ["AmbientDirection"]="Light direction",["AmbientBalance"]="Two-color balance",["AmbientHeight"]="Light reach",["AmbientSoftness"]="Light softness",
         ["AmbientSpread"]="Light spread",["AmbientAudioResponse"]="React to music",["AmbientSensitivity"]="Light sensitivity",["AmbientMotion"]="Light movement",
         ["WindowsTaskbarHideEnabled"]="Allow hiding Windows taskbars",["MayDockRespectTaskbar"]="Keep clear of Windows taskbar",["StartMenuWinKey"]="Win opens MayBi Start",
-        ["CapsuleLeftOrder"]="Left capsule content order",["MayFinderLeftSlot"]="Left capsule content",["MayFinderTrafficEnabled"]="Left capsule",
+        ["ExplorerStyleEnabled"]="MayBi styling for Windows Explorer",
+        ["FileManagerProvider"]="File manager",
+        ["ExplorerReplacementEnabled"]="Use the selected file manager in Windows",
+        ["CapsuleLeftOrder"]="Left capsule content order",["MayFinderLeftSlot"]="Left capsule content",["MayFinderTrafficEnabled"]="Left capsule",["MayFinderRightCapsuleEnabled"]="Show right capsule",
         ["CapsuleLeftClick"]="Left capsule click",["CapsuleLeftDoubleClick"]="Left capsule double click",["CapsuleLeftWheel"]="Left capsule wheel",
         ["ActivityKindOrder"]="Activity priority",["ActivityEnabledKinds"]="Visible activity types",["ActivityDoubleClick"]="Activity capsule double click",
         ["AmbientStrength"]="Light brightness",["AutoCheckUpdates"]="Automatic update checks",
         ["MayStageLivePreviews"]="Enable live stage previews",["MayStageEdge"]="MayStage side",["MayStageEnabled"]="Enable MayStage",
-        ["MayDockRecentDockSide"]="Recent arrow dock side",["MayDockRecentAddonEdge"]="Recent arrow position",
-        ["AutoDownloadUpdates"]="Automatic update downloads",["Width"]="Closed dock width",
+        ["AutoDownloadUpdates"]="Automatic update downloads",["AutoInstallMayBiUpdates"]="Automatic MayBi updates",["Width"]="Closed dock width",
         ["Height"]="Closed dock height",["TuckEdge"]="Tucked edge height",["Widgets"]="Widgets & order",
+        ["StatusTabEnabled"]="Show Status tab",
+        ["MayFinderMonitoringDirection"]="Mini-widget direction",["MayFinderMonitoringJoined"]="Shared glass background",
         ["Clock24Hour"]="24-hour clock",["ClockSeconds"]="Show seconds in Status",["ShowDate"]="Show date",
         ["HoverViews"]="Hover pages",["Tools"]="Tools & order",["Shortcuts"]="Shortcuts",
         ["Performance"]="Animation performance",["AutoStart"]="Start with Windows",["SettingsShowAll"]="Show all settings"

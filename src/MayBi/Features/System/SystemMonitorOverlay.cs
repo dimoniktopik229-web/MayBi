@@ -50,29 +50,26 @@ public sealed partial class OverlayWindow
         foreach(var (id,label) in new[]{("overview","Overview"),("hardware","Hardware"),("network","Network"),("storage","Storage"),("processes","Processes")})
         {
             if(id=="network" && !app.Settings.MonitorNetwork || id=="storage" && !app.Settings.MonitorStorage || id=="processes" && !app.Settings.MonitorProcesses)continue;
-            var button=UI.Button(label,()=>SelectMonitorTab(id));button.FontSize=10;button.Padding=new(7,5,7,5);button.MinHeight=28;button.Margin=new(0,0,3,3);UI.Named(button,"Monitor "+label);monitorTabs[id]=button;tabs.Children.Add(button);
+            var button=UI.Button(Localization.Text(label),()=>SelectMonitorTab(id));button.FontSize=10;button.Padding=new(7,5,7,5);button.MinHeight=28;button.Margin=new(0,0,3,3);UI.Named(button,"Monitor "+label);monitorTabs[id]=button;tabs.Children.Add(button);
         }
         panel.Children.Add(tabs);monitorDetailScroll=UI.Scroll(monitorRows);monitorDetailScroll.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;ScrollChrome.SetEnabled(monitorDetailScroll,false);monitorDetailScroll.Padding=new(0,0,2,0);UI.LocalizedName(monitorDetailScroll,"System details · scroll or use Page Down");
-        tabs.Measure(new Size(Math.Max(1,bodyWidth),double.PositiveInfinity));
-        double reserved=(WidgetOn("clock")?80:0)+49+tabs.DesiredSize.Height;
-        monitorDetailScroll.Height=Math.Clamp((app.Settings.PanelMaxHeight-app.Settings.Height-32)/app.Settings.PanelScale-reserved,92,240);
-        bodyReflow.Add(()=>{tabs.Measure(new Size(Math.Max(1,bodyWidth),double.PositiveInfinity));double reserved=(WidgetOn("clock")?80:0)+49+tabs.DesiredSize.Height;monitorDetailScroll.Height=Math.Clamp((app.Settings.PanelMaxHeight-app.Settings.Height-32)/app.Settings.PanelScale-reserved,92,240);});
         Grid.SetRow(monitorDetailScroll,1);panel.Children.Add(monitorDetailScroll);SelectMonitorTab(monitorTabs.ContainsKey(monitorTab)?monitorTab:"overview");return panel;
     }
 
     private void SizeSystemViewport()
     {
-        if(monitorDetailScroll==null)return;
-        if(app.Settings.PanelAutoHeight)
+        if(SizingPage!="status" || monitorDetailScroll?.Parent is not Grid monitor || monitor.Parent is not StackPanel status)return;
+        double reserved=monitor.Margin.Top+monitor.Margin.Bottom+(app.Settings.CompactLayout?NavigationHeight():0);
+        var constraint=new Size(bodyWidth,double.PositiveInfinity);
+        foreach(FrameworkElement block in status.Children)
         {
-            monitorDetailScroll.Height=double.NaN;
-            monitorDetailScroll.MaxHeight=Math.Max(48,(PanelHeightLimit-PanelFramePadding)/app.Settings.PanelScale-160-NavigationHeight());
+            if(block==monitor || block.Visibility==Visibility.Collapsed)continue;
+            block.Measure(constraint);reserved+=block.DesiredSize.Height;
         }
-        else
-        {
-            monitorDetailScroll.MaxHeight=double.PositiveInfinity;
-            monitorDetailScroll.Height=Math.Clamp((app.Settings.PanelMaxHeight-app.Settings.Height-32)/app.Settings.PanelScale-(WidgetOn("clock")?80:0)-90,92,240);
-        }
+        var tabs=(FrameworkElement)monitor.Children[0];tabs.Measure(constraint);reserved+=tabs.DesiredSize.Height;
+        double height=Math.Max(1,(PanelHeightLimit-PanelFramePadding)/app.Settings.PanelScale-reserved);
+        monitorDetailScroll.MaxHeight=app.Settings.PanelAutoHeight?height:Math.Min(240,height);
+        monitorDetailScroll.Height=app.Settings.PanelAutoHeight?double.NaN:monitorDetailScroll.MaxHeight;
     }
 
     private bool SystemMonitorVisible=>!monitorClosed && expanded && (app.Settings.CompactLayout || hoverPanelWidget=="system") && !commandOpen && activePage=="status" && WidgetOn("system") && IsVisible && monitorRows.IsVisible && monitorRows.IsDescendantOf(body);
@@ -122,7 +119,7 @@ public sealed partial class OverlayWindow
         {
         double? cpu=SystemMonitor.Cpu(s,monitorPrevious);
         MonitorRow("CPU",cpu.HasValue?$"{cpu:0.#}%":"Sampling…",true);
-        monitorHistory.SetValues(monitorCpuHistory,UI.Brush(app.Settings.Accent));AddMonitorElement(monitorHistory);
+        monitorHistory.SetValues(monitorCpuHistory,ThemePalette.AccentBrush(ThemeSurface.Island, app.Settings));AddMonitorElement(monitorHistory);
         AddMonitorElement(UI.Text(Localization.Text("CPU · 60 second window · 2 second samples"),10,UI.Muted));
         if(s.Total is ulong total && s.Available is ulong available)
         {

@@ -16,7 +16,8 @@ public sealed partial class SettingsWindow
         new("Interface effects","Interface visual effects","Island glass, blur and motion.","effects","effects",
             [new("eco","Economy mode","Simplifies MayBi glass, blur and complex motion.","eco")]),
         new("Advanced rendering","Interface rendering","Automatic or WPF compatibility rendering on the CPU.","chip","rendering",
-            [new("render","Interface rendering","The WPF rendering mode changes after restarting MayBi.","render")])
+            [new("render","Interface rendering","The WPF rendering mode changes after restarting MayBi.","render")]),
+        ..GameBoostGroups
     ];
 
     private void PerformanceCards()
@@ -28,7 +29,8 @@ public sealed partial class SettingsWindow
                 new[]{("Automatic","Automatic"),("SoftwareOnly","Compatibility (CPU)")},
                 Draft.InterfaceRenderMode,value=>Draft.InterfaceRenderMode=value)
         };
-        BuildIllustratedSettings(PerformanceGroups,editors,id=>
+        AddGameBoostEditors(editors);
+        BuildIllustratedSettings(PerformanceGroups,editors,id=>IsGameBoostOption(id)?BuildGameBoostSample(id):
             GeneralSettingsPreview.TryCreate("Performance",id=="eco"?"Interface effects":"Advanced rendering",editors[id],Draft)
             ??(id=="eco"?BuildEconomySample():BuildRenderingSample()));
     }
@@ -118,7 +120,7 @@ public sealed partial class SettingsWindow
             var nav=new WrapPanel { Margin=new(0,0,0,6) };
             foreach(string text in new[]{"Music","System","Tools"})
             {
-                var tab=UI.Caption(text,9,text=="Music"&&!Accessibility.HighContrast?SettingsTheme.Lime:ink);
+                var tab=UI.Caption(text,9,text=="Music"&&!Accessibility.HighContrast?SettingsTheme.NeutralAccent:ink);
                 tab.Margin=new(0,0,11,0);
                 nav.Children.Add(tab);
             }

@@ -9,6 +9,7 @@ namespace MayBi;
 
 public sealed partial class Settings
 {
+    public bool MayDockLibraryAutoRefresh {get;set;}=true;
     public List<MayDockSmartCollection> MayDockSmartCollections {get;set;}=[];
     public List<string> MayDockLibraryRibbonPins {get;set;}=[];
     public Dictionary<string,string?> MayDockLibraryIconImportUndo {get;set;}=new(StringComparer.OrdinalIgnoreCase);

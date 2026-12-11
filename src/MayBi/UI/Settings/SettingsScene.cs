@@ -9,7 +9,7 @@ namespace MayBi;
 // Static, local examples of the controls in this section. Repaint values without rebuilding editors.
 internal sealed class SettingsScene : FrameworkElement
 {
-    internal static readonly string[] Sections={"Weather","Profiles and local rules","Widget builder","Local activity history","Saved notification history","Downloads and PC status","Theme","Appearance packs","Media sources","Activity capsules","Smart warnings","Screen recording","Text from screen","Floating notes","Microphone ducking","File to phone","Capsule sizes","Pet appearance","Floating widget visibility","Monitoring placement","MayFinder appearance","Left capsule","Edge monitoring","Start monitoring","Refresh frequency","Interface effects","Advanced rendering","Wallpapers","MayBi Start","Search phrases","Independent displays","MayDock","MayStage","Stage placement and visibility","Stage thumbnails","Stage groups","MayStage app rules","Application library","Original Windows taskbars","Other apps","Feature usage","Your setup","Ambient light","Notification presentation","Visualizer","Lyrics","Move & resize","Completion sound","AI companion","Shape","Settings material","Color & material","Surface","Controls & outlines","Typography","Text and navigation","Motion","Animation performance","Dock placement","Display","Closed island","Open panel","Hover preview","Hover & swipe","Enabled widgets & order","Quick access tiles","Function icons","Individual tools","Hover pages","Clipboard history","Focus sessions","Stopwatch","Automatic tucking","Island hide shortcuts","Manual tuck shortcut","Panel navigation","Drag to Island","Detachable previews","Closed cover gestures","Automatic activity","Notch gestures","Global hotkey","Hide or show the island","Closed media display","Waveform source","Live signal","Live feedback","Volume mixer","Audio behavior","Header wheel","Clock","Monitor details","Launch display","Shortcuts","Layout profile","Notifications","Downloads","Updates","Reset preferences","Behavior","Local storage","Language & accessibility","Private diagnostics","About MayBi"};
+    internal static readonly string[] Sections={"MayBi updates","What’s new","Weather","Cinema mode","Desktop widget starters","Desktop monitoring widgets","Utility icons","Pinned items","Start mascot","Start background","Profiles and local rules","Widget builder","Local activity history","Saved notification history","Downloads and PC status","Theme","Appearance packs","Media sources","Activity capsules","Smart warnings","Screen recording","Text from screen","Floating notes","Microphone ducking","File to phone","Capsule sizes","Pet appearance","Floating widget visibility","Monitoring placement","MayFinder appearance","Left capsule","Edge monitoring","Start monitoring","Refresh frequency","Interface effects","Advanced rendering","Wallpapers","MayBi Start","Search phrases","Independent displays","MayDock","MayStage","Stage placement and visibility","Stage thumbnails","Stage groups","MayStage app rules","Application library","Original Windows taskbars","Other apps","Feature usage","Your setup","Ambient light","Notification presentation","Visualizer","Lyrics","Move & resize","Completion sound","AI companion","Shape","Settings material","Color & material","Surface","Controls & outlines","Typography","Text and navigation","Motion","Animation performance","Dock placement","Display","Closed island","Open panel","Hover preview","Hover & swipe","Enabled widgets & order","Quick access tiles","Function icons","Individual tools","Hover pages","Clipboard history","Focus sessions","Stopwatch","Automatic tucking","Island hide shortcuts","Manual tuck shortcut","Panel navigation","Drag to Island","Detachable previews","Closed cover gestures","Automatic activity","Notch gestures","Global hotkey","Hide or show the island","Closed media display","Waveform source","Live signal","Live feedback","Volume mixer","Audio behavior","Header wheel","Clock","Monitor details","Launch display","Shortcuts","Layout profile","Notifications","Downloads","Progress on the island","Updates","Reset preferences","Behavior","Local storage","Language & accessibility","Private diagnostics","About MayBi"};
     private readonly string kind;
     internal string Section=>kind;
     private readonly Settings s;
@@ -94,6 +94,8 @@ internal sealed class SettingsScene : FrameworkElement
                 Box(27,15,366,36,Brushes.Black,13);Text("Memory almost full",44,22,13,true);Text(Localization.Format("Memory usage above, %")+" "+s.SmartRamPercent,28,64,11);Text(Localization.Text("Free space below, GB")+" "+s.SmartDiskFreeGb.ToString("0.#"),235,64,11);Note("Warnings appear inside the island. The cooldown applies separately to each reason.");break;
             case "Screen recording":
                 Box(24,15,174,72,UI.Brush("#334D5A"),5);Box(37,29,146,44,UI.Brush("#DDE8ED"),3);Box(45,37,45,29,UI.Brush("#7894A3"),2);Line(102,43,170,43);Line(102,52,157,52);Text(s.CaptureRecording720p?"720p":"Source resolution",221,23,14,true);Text(s.CaptureRecordingFps+" FPS",221,49,12);Toggle(340,52,s.CaptureRecordingMicrophone);Note("MP4 · H.264 · hardware encoding when available");break;
+            case "Cinema mode":
+                Box(24,15,174,72,Brushes.Black,5);Box(37,29,146,44,UI.Brush("#26343E"),3);Island(250,30,110,30);Text("Cinema mode",250,70,12,true);break;
             case "Text from screen":
                 Box(24,15,170,72,UI.Brush("#26343E"),5);Text("Meeting notes",35,26,13,true);Text("Selected text",35,50,11);dc.DrawRectangle(null,new Pen(white,1),new Rect(31,44,148,23));Line(209,51,235,51);Text("Recognized text",250,26,13,true);Keys("Copy text",250,51,126);Note("Text recognition stays on this device.");break;
             case "Floating notes":
@@ -110,6 +112,25 @@ internal sealed class SettingsScene : FrameworkElement
                 Text(Localization.Text("Pet reactions"),24,18,15,true);Toggle(350,20,s.PetLiveReactions);Text(Localization.Format("{0}%",s.PetReactionChance),24,52,13);Text(Localization.Text("Timer appearance")+" · "+Localization.Text(s.PowerTimerAppearance),144,52,11);Note(Localization.Text("Preview pet animations"));break;
             case "Floating widget visibility":
                 Text(Localization.Text("MayBi Start"),24,18,12,true);Toggle(170,18,s.StartMenuAutoHide);Text(Localization.Text("MayFinder"),230,18,12,true);Toggle(360,18,s.MayFinderControlsAutoHide);Text(Localization.Text("Left capsule"),24,56,12);Toggle(170,56,s.MayFinderLeftCapsuleAutoHide);Text(Localization.Text("Edge monitoring"),230,56,12);Toggle(360,56,s.MayFinderMonitoringAutoHide);break;
+            case "Desktop widget starters":
+                for(int i=0;i<3;i++){Box(22+i*126,18,116,60,MayFinderAppearance.Capsule,12);Text(new[]{"Clock","Notes","Media"}[i],36+i*126,30,12,true);Text("+",36+i*126,52,13,false,muted);}
+                Note("Start from a ready widget and edit it later.");break;
+            case "Desktop monitoring widgets":
+                var desktopMonitors=new[]{("CPU",.37),("RAM",.58),("GPU",.21)};
+                for(int i=0;i<desktopMonitors.Length;i++){Box(22+i*126,18,116,60,MayFinderAppearance.Capsule,12);Text(desktopMonitors[i].Item1,36+i*126,30,12,true);Bar(36+i*126,58,88,desktopMonitors[i].Item2);}
+                Note("Monitoring cards stay on the desktop under your windows.");break;
+            case "Utility icons":
+                Box(40,30,340,46,MayFinderAppearance.Capsule,16);for(int i=0;i<5;i++)Box(58+i*64,40,28,28,UI.Brush("#5C7A8C"),8);
+                Note("Utility icons sit next to your pinned apps in MayDock.");break;
+            case "Pinned items":
+                Box(40,30,340,46,MayFinderAppearance.Capsule,16);for(int i=0;i<6;i++)Box(56+i*53,40,28,28,i==2?UI.Brush("#8FB3C7"):UI.Brush("#5C7A8C"),8);
+                Note("Drag to reorder pinned items.");break;
+            case "Start mascot":
+                Box(24,18,120,64,UI.Brush("#26343E"),14);Text("Spark",40,40,13,true);
+                Text("Start mascot",170,26,13,true);Text("Shown in MayBi Start",170,50,11,false,muted);break;
+            case "Start background":
+                Box(24,14,180,74,UI.Brush("#334D5A"),12);Box(36,26,156,50,UI.Brush("#DDE8ED"),8);
+                Text("Start background",224,26,13,true);Text("Blur and tint behind MayBi Start",224,50,11,false,muted);break;
             case "Monitoring placement":
                 Text(Localization.Text("Move monitoring pins"),24,18,14,true);Toggle(350,20,s.MayFinderMonitoringMoveEnabled);Text(Localization.Text("Monitoring grid size")+" · "+s.MayFinderMonitoringGridSize+" px",24,55,12);Toggle(350,55,s.MayFinderMonitoringSnapToGrid);Note(Localization.Text("Reset monitoring positions"));break;
             case "Appearance packs":
@@ -202,7 +223,7 @@ internal sealed class SettingsScene : FrameworkElement
             case "Settings material":
                 Box(22,18,168,65,IslandSurface.GlassMaterial);Text(Localization.Text("Settings window"),34,31,13,true);Text(SettingsBackdrop.Requested(s),34,55,11);Text(Localization.Text("Island stays independent"),210,32,11);Note(Localization.Text("Schematic only - actual status appears below"));break;
             case "Color & material":
-                Box(22,19,216,68,UI.Brush(s.Background));Box(36,33,34,34,UI.Brush(s.Accent));Text(Localization.Text("Song title"),82,34,14,true,UI.ContrastText(s.Background));Text(s.GlassStyle?Localization.Text("Black glass"):Localization.Text("Solid surface"),82,57,11,false,UI.ContrastText(s.Background));Text(Localization.Format("Opacity {0:0}%", s.Opacity*100),256,28);Text(Localization.Format("Glass {0:0}%", s.GlassStrength*100),256,52);Note(Localization.Text("Your island color and material"));break;
+                Box(22,19,216,68,UI.Brush(s.Background));Box(36,33,34,34,ThemePalette.AccentBrush(ThemeSurface.Island, s));Text(Localization.Text("Song title"),82,34,14,true,UI.ContrastText(s.Background));Text(s.GlassStyle?Localization.Text("Black glass"):Localization.Text("Solid surface"),82,57,11,false,UI.ContrastText(s.Background));Text(Localization.Format("Opacity {0:0}%", s.Opacity*100),256,28);Text(Localization.Format("Glass {0:0}%", s.GlassStrength*100),256,52);Note(Localization.Text("Your island color and material"));break;
             case "Surface":
                 var glass=new LinearGradientBrush(UI.Brush(s.Background).Color,UI.Brush("#3E424A").Color,90){Opacity=.25+s.GlassStrength*.6};
                 Box(24,18,176,61,Brushes.Black);Box(224,18,176,61,glass);Text(Localization.Text("Solid"),39,38,14,true);Text(Localization.Text("Glass"),240,38,14,true);Note(Localization.Format("Glass intensity {0:0}% · black glass {1}", s.GlassStrength*100, (s.GlassStyle?"on":"off")));break;
@@ -287,6 +308,8 @@ internal sealed class SettingsScene : FrameworkElement
                 Text(Localization.Text("A little closer to the music"),24,17,11,false,muted);Text(Localization.Text("One line, right on time"),24,42,22,true);Text(Localization.Text("Slide     Focus     Karaoke"),24,77,11,false,muted);Toggle(355,20,s.LyricsEnabled);Note(s.LyricsAnimation+Localization.Text(" · Synced lyrics via LRCLIB · no key required"));break;
             case "Move & resize":
                 Island(95,22,220,36);Line(88,18,66,18);Line(66,18,66,83);Line(66,83,88,83);Text(Localization.Text("↔"),180,70,20);Toggle(352,28,s.DockUnlocked);Note(Localization.Text("Drag the top grip to move · lower corners resize each state"));break;
+            case "Progress on the island":
+                Silhouette(24,22,208,34,s.Preset=="Mac");Text("63% · "+ProgressText.Speed(18_900_000),48,31,11,true);Bar(40,52,176,.63);Toggle(352,28,s.ProgressSteam||s.ProgressBrowser||s.ProgressCopy);Note(Localization.Text("Steam, browser downloads and Explorer copies"));break;
             case "Completion sound":
                 Text(s.CountdownSound=="Off"?Localization.Text("Silent"):Localization.Text("♪"),25,18,28,true);Wave(119,50);Text(s.CountdownSound,264,25,16,true);Text((s.CountdownSoundVolume*100).ToString("0")+Localization.Text("%"),264,53,12,false,muted);Note(Localization.Text("Timer & Focus · audible without Windows notifications"));break;
             case "Live feedback":
@@ -318,6 +341,10 @@ internal sealed class SettingsScene : FrameworkElement
                 Box(24,18,42,47);Text(Localization.Text("C"),38,26,20,true);Text(Localization.Text("Claude"),83,22,14,true);Text(Localization.Text("Your answer is ready"),83,49,11,false,muted);Toggle(350,25,s.ExternalNotifications);Note(Localization.Text("Example only · alerts other apps show in Windows"));break;
             case "Downloads":
                 Box(24,18,42,47);Text(Localization.Text("↓"),36,25,21);Text(Localization.Text("Report.pdf"),83,22,14,true);Text(Localization.Text("2 arrivals · drag originals"),83,49,11,false,muted);Toggle(350,25,s.DownloadsEnabled);Note(Localization.Text("Example only · folder arrivals inferred after stable readable size"));break;
+            case "MayBi updates":
+                Text(Localization.Text("MayBi ")+OfficialUpdates.InstalledVersion,22,15,13,true);Text(Localization.Text("MayBi updates"),24,49,15,true);Text(Localization.Text("Installs new releases for you"),24,76,12);Note(Localization.Text("Example only · updates come from the MayBi release page"));break;
+            case "What’s new":
+                Text(Localization.Text("What’s new"),22,15,13,true);Line(22,44,196,44);Text(Localization.Text("Release notes from GitHub"),22,56,12);Note(Localization.Text("Example only · notes come with each MayBi release"));break;
             case "Updates":
                 Text(Localization.Text("MayBi ")+OfficialUpdates.InstalledVersion,22,15,13,true);Text(Localization.Text("MayBi updates"),24,49,15,true);Text(Localization.Text("Install new MayBi builds manually"),24,76,12);Note(Localization.Text("No upstream update checks, downloads or installation"));break;
             case "Reset preferences":

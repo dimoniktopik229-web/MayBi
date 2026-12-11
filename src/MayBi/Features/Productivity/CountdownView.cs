@@ -54,7 +54,7 @@ internal sealed class CountdownView : StackPanel
         fields.Children.Add(Field(focus?"Focus · min":"Duration · min",minutes));
         if(focus){var field=Field("Break · min",breaks);field.Margin=new(8,0,0,0);Grid.SetColumn(field,1);fields.Children.Add(field);}
         primary=UI.CaptionButton("Start",Activate,true);AutomationProperties.SetAutomationId(primary,id+"-primary");
-        reset=UI.CaptionButton("Reset",()=>{State.Reset();app?.SaveSession();Refresh();});UI.Named(reset,Localization.Text(focus?"Reset focus":"Reset timer"));AutomationProperties.SetAutomationId(reset,id+"-reset");
+        reset=UI.CaptionButton("Reset",()=>{if(app is {} runtime)runtime.ChangePetCountdown(State,State.Reset);else State.Reset();app?.SaveSession();Refresh();});UI.Named(reset,Localization.Text(focus?"Reset focus":"Reset timer"));AutomationProperties.SetAutomationId(reset,id+"-reset");
         var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,18)};
         foreach(var button in new[]{primary,reset}){button.Width=button.Height=36;button.MinHeight=36;button.Margin=new(0);button.Padding=new(9);button.Tag=new CornerRadius(18);button.ToolTip=Localization.Text("Tab to select; Space or Enter to activate");}
         primary.Margin=new(0,0,12,0);reset.Background=Brushes.Transparent;reset.Foreground=UI.Muted;reset.BorderThickness=new(1);reset.BorderBrush=UI.Brush("#3C4048");reset.Content=Icons.Create("reset",17,UI.Muted);actions.Children.Add(primary);actions.Children.Add(reset);Children.Add(actions);
@@ -89,7 +89,7 @@ internal sealed class CountdownView : StackPanel
             var button=Icons.Button(direction<0?"minus":"plus",(direction<0?"Decrease ":"Increase ")+label,()=>Step(direction),false,28);button.Content=Icons.Create(direction<0?"minus":"plus",12,UI.Muted);button.Margin=new(0);button.Padding=new(7);button.Background=Brushes.Transparent;
             button.SetBinding(IsEnabledProperty,new System.Windows.Data.Binding("IsEnabled"){Source=input});Grid.SetColumn(button,direction<0?0:2);controls.Children.Add(button);
         }
-        panel.Children.Add(new Border{Background=UI.Brush("#14161A"),BorderBrush=UI.Brush("#30343B"),BorderThickness=new(.7),CornerRadius=new(8),Child=controls});return panel;
+        var well=new Border{BorderThickness=new(1),CornerRadius=new(10),Child=controls};well.SetResourceReference(Border.BackgroundProperty,"ControlFill");well.SetResourceReference(Border.BorderBrushProperty,"ControlBorder");panel.Children.Add(well);return panel;
     }
 
     private void Subscribe(){if(app==null || !IsLoaded || !IsVisible || subscribed)return;app.Updated+=OnUpdate;subscribed=true;Refresh();}
@@ -111,6 +111,8 @@ internal sealed class CountdownView : StackPanel
     {
         if(app==null)return;
         var now=DateTimeOffset.UtcNow;
+        app.ChangePetCountdown(State,()=>
+        {
         if(State.Running)State.Pause(now);
         else if(State.Remaining(now)>0)State.Resume(now);
         else
@@ -118,6 +120,7 @@ internal sealed class CountdownView : StackPanel
             if(!Valid(out double seconds,out _,out _)){Refresh();minutes.Focus();return;}
             CommitPreferences();State.Start(seconds,now,focus?"work":"");
         }
+        });
         app.SaveSession();Refresh();
     }
     private void Refresh()

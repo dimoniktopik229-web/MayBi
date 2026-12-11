@@ -16,6 +16,7 @@ public sealed class CustomWidgetDefinition
     public bool AnimateFill { get; set; } = true;
     public string ClickAction { get; set; } = "";
     public bool Compact { get; set; }
+    public string Style { get; set; } = "Standard";
     public bool Enabled { get; set; } = true;
     public bool AutoHide { get; set; } = true;
     public string Presentation { get; set; } = "Fill";
@@ -31,7 +32,10 @@ internal static class CustomWidgetCatalog
         ("gpu", "GPU", "settings-gpu"), ("network", "Network", "settings-network"), ("disk", "Disk space", "settings-diskSpace"),
         ("disk-activity", "Disk activity", "settings-diskPulse"), ("upload","Upload","send"), ("focus", "Focus countdown", "timer"), ("quick", "Quick access", "nav-launch"),
         ("date","Date","clock"),("battery","Battery","battery"),("uptime","System uptime","clock"),
-        ("event","Next calendar event","calendar"),("weather","Weather","weather"),("calendar-count","Upcoming events","calendar")];
+        ("event","Next calendar event","calendar"),("weather","Weather","weather"),("calendar-count","Upcoming events","calendar"),
+        ("bigdate","Large date and time","clock"),("music","Music player","play"),("tasks","To-do list","notes"),("brightness","Brightness slider","sun")];
+    // Blocks that fill the card with their own layout instead of an icon, label and value row.
+    internal static bool IsHero(string id)=>id is "bigdate" or "music" or "tasks" or "brightness";
     internal static readonly (string Id,string Caption)[] Actions=[("","No action"),("quick-access","Quick access"),("tools-record","Screen recording"),("tools-note","Floating note"),("tools-event","Until an event"),("tools-phone","Phone transfer")];
     internal static readonly string[] Tints = ["Neutral", "Green", "Amber", "Violet", "Blue", "Rose"];
     internal static List<string> NormalizeBlocks(IEnumerable<string>? blocks) => (blocks ?? Array.Empty<string>())
@@ -61,6 +65,7 @@ public sealed partial class Settings
             if(!FunctionIconCatalog.Icons.Any(x=>x.Id==card.HeaderIcon))card.HeaderIcon="";
             if(!CustomWidgetCatalog.Actions.Any(x=>x.Id==card.ClickAction))card.ClickAction="";
             if (!CustomWidgetCatalog.Tints.Contains(card.Tint)) card.Tint = "Neutral";
+            card.Style=WidgetPresentation.CustomStyle(card.Style);
             card.Presentation=WidgetPresentation.Meter(card.Presentation);card.ShowWhen=WidgetPresentation.DesktopMode(card.ShowWhen);
             card.Position ??= new(); card.Position.Monitor ??= "";
             card.Position.X = double.IsFinite(card.Position.X) ? Math.Clamp(card.Position.X, 0, 1) : .85;

@@ -16,14 +16,15 @@ namespace MayBi;
 // Commands only mutate the example. None register hooks or operate on real media.
 internal static class GeneralSettingsPreview
 {
+    internal const string PreviewDetailTag="preview-detail";
     private static Brush Ink=>Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Bone;
     private static Brush Quiet=>Accessibility.HighContrast?Ink:SettingsTheme.Quiet;
-    private static Brush Accent=>Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Lime;
+    private static Brush Accent=>Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.NeutralAccent;
     private const string SampleBrowser="Microsoft Edge";
 
     private static string PreviewSection(string section)=>section switch
     {
-        "tools-video"=>"Automatic tucking",
+        "tools-video" or "Cinema mode"=>"Automatic tucking",
         "tools-audio-profiles"=>"Audio behavior",
         _=>section
     };
@@ -182,7 +183,8 @@ internal static class GeneralSettingsPreview
             return Surface(width,height,false,presenter.Hover(width,height,Notch,detailed,page,null,NewWave));
         }
 
-        private FrameworkElement Open(string? page,Action<string>? select=null,FrameworkElement? orderedContent=null)
+        private FrameworkElement Open(string? page,Action<string>? select=null,FrameworkElement? orderedContent=null,
+            ScrollBarVisibility verticalScroll=ScrollBarVisibility.Auto)
         {
             page=page!=null&&island.PanelPages.Contains(page)?page:island.PanelPages.FirstOrDefault();
             double width=island.PanelWidth(page,DesktopWidth-24,draft.PanelAutoHeight);
@@ -197,7 +199,7 @@ internal static class GeneralSettingsPreview
             scroll.Margin=new(draft.PanelPadding,IslandPanelPresentation.Top(draft.CompactLayout),draft.PanelPadding,0);
             scroll.Height=Math.Max(1,height-frame);
             scroll.VerticalAlignment=VerticalAlignment.Top;
-            scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
+            scroll.VerticalScrollBarVisibility=verticalScroll;
             return Surface(width,height,false,scroll);
         }
 
@@ -235,6 +237,7 @@ internal static class GeneralSettingsPreview
         {
             var label=Caption(text,11,Quiet);
             label.Margin=new(0,7,0,0);
+            label.Tag=PreviewDetailTag;
             return label;
         }
         private static Button Try(string text,Action action)
@@ -359,7 +362,8 @@ internal static class GeneralSettingsPreview
                 if(switched!=change)
                 {
                     string? page=pages.Skip(change?1:0).FirstOrDefault();
-                    host.Content=Desktop(open?Open(page):Peek(page));
+                    // The live compact panel scrolls without reserving a gutter beside its header.
+                    host.Content=Desktop(open?Open(page,verticalScroll:ScrollBarVisibility.Hidden):Peek(page));
                     switched=change;
                 }
                 state.Text=available?Localization.Format("{0:0} / {1:0} px",distance.Value,draft.SwipeDistance):
@@ -697,17 +701,26 @@ internal static class GeneralSettingsPreview
         private FrameworkElement VolumeHud(int level)
         {
             var size=VolumeIndicatorVisual.SizeFor(draft.VolumeIndicatorStyle);
-            var stage=new Grid{Width=480,Height=Math.Max(240,size.Height+36)};
+            const double stageWidth=480;
+            double islandHeight=Math.Min(draft.Height,40);
+            double islandWidth=Math.Min(draft.Width,stageWidth-48);
+            var stage=new Grid{Width=stageWidth,Height=172};
             var window=new Border{Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.Card,
                 BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(10),
-                Margin=new(20,14,20,18),Padding=new(18),Child=Example(Caption("Application window",15),
-                    Caption("Volume indicator appears above windows",11,Quiet))};
+                Margin=new(20,20,20,2),Padding=new(15,8,15,8),Child=Caption("Application window",13)};
             stage.Children.Add(window);
-            stage.Children.Add(new VolumeIndicatorVisual(draft.VolumeIndicatorStyle,level/100d,false,VolumeIndicatorPalette.For(draft))
+            var capsule=Surface(islandWidth,islandHeight,true,
+                island.Closed(islandWidth,islandHeight,islandWidth,Notch,NewWave));
+            capsule.HorizontalAlignment=HorizontalAlignment.Center;
+            capsule.VerticalAlignment=VerticalAlignment.Top;
+            capsule.Margin=new(0,7,0,0);
+            stage.Children.Add(capsule);
+            var hud=new VolumeIndicatorVisual(draft.VolumeIndicatorStyle,level/100d,false,VolumeIndicatorPalette.For(draft))
             {
-                HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,
-                Margin=new(0,0,0,18),IsHitTestVisible=false
-            });
+                HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,
+                Margin=new(0,5+islandHeight,0,0),IsHitTestVisible=false
+            };
+            stage.Children.Add(hud);
             return stage;
         }
 

@@ -6,11 +6,6 @@ using System.Windows.Threading;
 
 namespace MayBi;
 
-public sealed partial class Settings
-{
-    public bool MayDockLibraryAutoRefresh {get;set;}=true;
-}
-
 // Only installed shell entries are watched. Downloaded executables and other
 // arbitrary files are never searched or automatically added to the library.
 internal sealed class MayDockLibraryMonitor:IDisposable
@@ -21,6 +16,7 @@ internal sealed class MayDockLibraryMonitor:IDisposable
     private readonly IReadOnlyList<(string Path,bool Recursive)> sources;
     private readonly List<FileSystemWatcher> watchers=[];
     private volatile bool disposed;
+    private long lastRecreate=-10000;
     internal MayDockLibraryMonitor(Dispatcher dispatcher,Action refresh,IReadOnlyList<(string Path,bool Recursive)>? sources=null,TimeSpan? debounceDelay=null,TimeSpan? pollDelay=null,bool initialRefresh=true)
     {
         this.dispatcher=dispatcher;this.refresh=refresh;
@@ -51,7 +47,22 @@ internal sealed class MayDockLibraryMonitor:IDisposable
     internal static bool Relevant(string path)=>Path.GetExtension(path).Equals(".lnk",StringComparison.OrdinalIgnoreCase)||Path.GetExtension(path).Equals(".url",StringComparison.OrdinalIgnoreCase)||!Path.HasExtension(path);
     private void Changed(object sender,FileSystemEventArgs e){if(Relevant(e.FullPath))Signal();}
     private void Renamed(object sender,RenamedEventArgs e){if(Relevant(e.FullPath)||Relevant(e.OldFullPath))Signal();}
-    private void Error(object sender,ErrorEventArgs e)=>Signal();
+    private void Error(object sender,ErrorEventArgs e)
+    {
+        Signal();
+        if(disposed||dispatcher.HasShutdownStarted)return;
+        try{dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>Recreate(sender as FileSystemWatcher)));}
+        catch(InvalidOperationException) when(dispatcher.HasShutdownStarted){}
+    }
+    // A watcher that raised Error (buffer overflow, share lost) can be dead; drop it and rebuild.
+    // Rebuilds are rate-limited so a persistently failing source cannot spin; the poll timer retries later.
+    private void Recreate(FileSystemWatcher? failed)
+    {
+        if(disposed)return;
+        if(failed!=null&&watchers.Remove(failed)){failed.EnableRaisingEvents=false;failed.Changed-=Changed;failed.Created-=Changed;failed.Deleted-=Changed;failed.Renamed-=Renamed;failed.Error-=Error;failed.Dispose();}
+        if(Environment.TickCount64-lastRecreate<5000)return;
+        lastRecreate=Environment.TickCount64;EnsureWatchers();
+    }
     private void Signal()
     {
         if(disposed||dispatcher.HasShutdownStarted)return;

@@ -41,13 +41,19 @@ internal sealed partial class CornerStartWindow
     private Rect workArea;
     private bool phoneFits;
     private Rect lastStartBounds=Rect.Empty;
-    internal bool PhonePreviewAvailable=>phone?.PreviewAvailable==true;
+    internal bool PhonePictureVisible=>phone?.PhonePictureVisible==true;
     internal CompanionPage? SelectedCompanion=>phone?.Selected;
     internal void MoveCompanion(int direction)=>phone?.Move(direction);
     internal void DiagnosticMirror()=>LaunchPhone("mirror");
     internal void DiagnosticClickPhonePicture()=>phone?.ClickPhonePicture();
     internal bool PhoneVisible=>phone?.IsVisible==true && phone.Selected==CompanionPage.Phone;
     internal string KeyboardStatus=>startKeys?.Active==true?"Win → MayBi · Ctrl+Win → Windows":"Windows key interception is off.";
+    // A Win toggle while Start is auto-hidden must open at the corner, not at the slid-out offset.
+    private void RestoreFromAutoHide()
+    {
+        if(environmentVisible!=false)return;
+        visibilityGeneration++;VisibilityTransition.Cancel(visibilitySlide,System.Windows.Media.TranslateTransform.YProperty);visibilitySlide.Y=0;environmentVisible=true;
+    }
     private void ConfigureStartKeys(VisibilitySnapshot? snapshot=null)
     {
         bool wanted=!disposed && !diagnostic && hwnd!=IntPtr.Zero && app.Settings.StartMenuEnabled && app.Settings.StartMenuWinKey;
@@ -56,8 +62,8 @@ internal sealed partial class CornerStartWindow
         if(startKeys==null)startKeys=new StartKeyHook(Dispatcher,()=>
         {
             if(disposed||StartKeyPolicy.SuspendFor(visibilityCoordinator.Current))return;
-            if(opened)Collapse();else{if(!IsVisible)Show();Open();}
-        },()=>{if(disposed||StartKeyPolicy.SuspendFor(visibilityCoordinator.Current))return;if(!IsVisible)Show();Activate();StartKeyHook.OpenWindowsStart();},initiallySuspended:suspended);
+            if(opened)Collapse();else{RestoreFromAutoHide();if(!IsVisible)Show();Open();}
+        },()=>{if(disposed||StartKeyPolicy.SuspendFor(visibilityCoordinator.Current))return;StartKeyHook.OpenWindowsStart();},initiallySuspended:suspended);
         else startKeys.SetSuspended(suspended);
     }
     private void PositionCompanion()
@@ -66,15 +72,15 @@ internal sealed partial class CornerStartWindow
         positioning=true;
         try
         {
-            var point=CornerStartLayout.Position(workArea,positionScale,viewportWidth,viewportHeight,app.Settings.StartMenuCorner);
+            var point=CornerStartLayout.Position(workArea,positionScale,WindowWidth,viewportHeight,app.Settings.StartMenuCorner);
             double reserve=phoneFits?(StartCompanionPanel.PanelWidth+StartCompanionPanel.Gap)*positionScale*CompanionReveal:0;
             if(CornerStartLayout.Left(app.Settings.StartMenuCorner)==false)point.X-=reserve*Progress;
-            var target=new Rect(Math.Round(point.X),(int)point.Y,Math.Ceiling(viewportWidth*positionScale),Math.Ceiling(viewportHeight*positionScale));
+            var target=new Rect(Math.Round(point.X),(int)point.Y,Math.Ceiling(WindowWidth*positionScale),Math.Ceiling(viewportHeight*positionScale));
             if(target!=lastStartBounds){Native.SetWindowPos(hwnd,new IntPtr(-1),(int)target.X,(int)target.Y,(int)target.Width,(int)target.Height,0x10);lastStartBounds=target;}
             if(phoneFits && Progress>.65 && CompanionReveal>.02 && IsVisible)
             {
                 EnsureCompanion();
-                phone!.Place((int)Math.Round(point.X+Math.Ceiling(viewportWidth*positionScale)+StartCompanionPanel.Gap*positionScale),(int)point.Y,positionScale,viewportHeight,Math.Min((Progress-.65)/.35,CompanionReveal));
+                phone!.Place((int)Math.Round(point.X+Math.Ceiling(WindowWidth*positionScale)+StartCompanionPanel.Gap*positionScale),(int)point.Y,positionScale,viewportHeight,Math.Min((Progress-.65)/.35,CompanionReveal));
             }
             else phone?.Hide();
         }
@@ -82,9 +88,9 @@ internal sealed partial class CornerStartWindow
     }
     private void CompanionDeactivated(object? sender,EventArgs e)
     {
-        if(diagnostic)return;Dispatcher.BeginInvoke(new Action(()=>{if(!disposed && !IsActive && phone?.IsActive!=true && app.MayFinder?.OwnsActiveWindow!=true && searchPathMenu?.IsOpen!=true)Collapse(false);}));
+        if(diagnostic||startPinned||backgroundEditorActive||startBackgroundMenu?.IsOpen==true)return;Dispatcher.BeginInvoke(new Action(()=>{if(!disposed && !startPinned && !backgroundEditorActive && startBackgroundMenu?.IsOpen!=true && !IsActive && phone?.IsActive!=true && app.MayFinder?.OwnsActiveWindow!=true && searchPathMenu?.IsOpen!=true)Collapse(false);}));
     }
-    private async void LaunchPhone(string page){try{if(page=="files"){app.Tools.OpenPage("tools-phone");return;}if(page=="mirror" && connectedPhone.Mirroring && connectedPhone.Source!=IntPtr.Zero){ShowWindow(connectedPhone.Source,9);SetForegroundWindow(connectedPhone.Source);return;}await PhoneLinkBridge.Open(page);}catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Phone Link"),Localization.Text("Open Phone Link and complete pairing in Windows."));}}
+    private async void LaunchPhone(string page){try{if(page=="files"){app.Tools.OpenPage("tools-phone");return;}if(page=="settings"){System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:mobile-devices"){UseShellExecute=true});return;}if(page=="mirror" && connectedPhone.Mirroring && connectedPhone.Source!=IntPtr.Zero){ShowWindow(connectedPhone.Source,9);SetForegroundWindow(connectedPhone.Source);return;}await PhoneLinkBridge.Open(page);}catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Phone Link"),Localization.Text("Open Phone Link and complete pairing in Windows."));}}
     [System.Runtime.InteropServices.DllImport("user32.dll")]private static extern bool ShowWindow(IntPtr window,int command);
     private bool AdditionalArea(Point point)=>phone?.ContainsScreenPoint(point)==true || app.MayFinder?.ContainsScreenPoint(point)==true || SearchPathMenuContains(point);
 }

@@ -169,7 +169,7 @@ internal sealed class ScreenshotEditorWindow : StableWindow
         Height = 690;
         MinWidth = 420;
         MinHeight = 350;
-        Background = UI.Brush("#171A20");
+        Background = UI.Brush("#171719");
         var root = new DockPanel { Margin = new(14) };
         var controls = new StackPanel();
         DockPanel.SetDock(controls, Dock.Top);
@@ -210,7 +210,7 @@ internal sealed class ScreenshotEditorWindow : StableWindow
         var view = new Viewbox { Stretch = Stretch.Uniform, Child = canvas };
         var preview = new Image { Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed };
         UI.LocalizedName(preview, "Export preview image");
-        var frame = new Grid { Background = UI.Brush("#0E1116"), ClipToBounds = true, Margin = new(0, 0, 0, 2) };
+        var frame = new Grid { Background = UI.Brush("#111113"), ClipToBounds = true, Margin = new(0, 0, 0, 2) };
         frame.Children.Add(view);
         frame.Children.Add(preview);
         root.Children.Add(frame);
@@ -305,11 +305,17 @@ internal sealed class ScreenshotEditorWindow : StableWindow
             label.Margin = new(8, 0, 5, 0);
             editing.Children.Add(UI.Row(label,field.Input));
         }
+        (BitmapSource Image, int W, int H, Int32Rect Crop, Point[][] Strokes, ScreenshotRedaction[] Masks)? composed = null;
         BitmapSource Output()
         {
             if (!int.TryParse(width.Text, out int w) || !int.TryParse(height.Text, out int h))
                 throw new ArgumentException("Unsupported screenshot dimensions. Maximum 64 megapixels.");
-            return ScreenshotImage.Render(screenshot, crop, w, h, strokes, redactions);
+            // Reuse the composed bitmap until the size, crop, strokes or redactions change.
+            if (composed is { } hit && hit.W == w && hit.H == h && hit.Crop.Equals(crop) && Enumerable.SequenceEqual(hit.Strokes, strokes) && Enumerable.SequenceEqual(hit.Masks, redactions))
+                return hit.Image;
+            var image = ScreenshotImage.Render(screenshot, crop, w, h, strokes, redactions);
+            composed = (image, w, h, crop, strokes.ToArray(), redactions.ToArray());
+            return image;
         }
         void Fail(Exception ex) => status.Text = Localization.Text(ex.Message);
         var back = UI.CaptionButton("Back to screenshot editing", () =>

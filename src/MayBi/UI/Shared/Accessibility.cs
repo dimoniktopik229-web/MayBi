@@ -75,7 +75,10 @@ internal static class Accessibility
         {
             if (border.Background is SolidColorBrush fill && fill.Color.A > 0 && fill.Color != SystemColors.HighlightColor)
                 border.SetCurrentValue(Border.BackgroundProperty, SystemColors.WindowBrush);
-            if (border.BorderBrush != null) border.SetCurrentValue(Border.BorderBrushProperty, SystemColors.WindowTextBrush);
+            if (border.BorderBrush is SolidColorBrush stroke && (stroke.Color.A == 0 || stroke.Color == SystemColors.HighlightColor))
+                return;
+            if (border.BorderBrush != null)
+                border.SetCurrentValue(Border.BorderBrushProperty, SystemColors.WindowTextBrush);
         }
     }
 

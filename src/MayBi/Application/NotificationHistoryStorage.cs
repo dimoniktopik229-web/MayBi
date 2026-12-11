@@ -66,7 +66,7 @@ internal sealed partial class InternalNotifications
         try
         {
             if(File.Exists(historyFile)&&(File.GetAttributes(historyFile)&FileAttributes.ReparsePoint)!=0)throw new IOException();
-            using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){JsonSerializer.Serialize(output,saved);output.Flush(true);}
+            using(var output=FreshTempFile.Open(temp)){JsonSerializer.Serialize(output,saved);output.Flush(true);}
             File.Move(temp,historyFile,true);PersistenceError="";
         }
         catch{PersistenceError="Could not save local notification history.";try{File.Delete(temp);}catch{}}

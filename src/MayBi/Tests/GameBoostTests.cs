@@ -1,0 +1,80 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace MayBi;
+
+// Game mode runs against a pretend Windows here; the real one is never touched by checks.
+internal static class GameBoostTests
+{
+    private sealed class FakeSystem:IGameBoostSystem
+    {
+        internal readonly Dictionary<(string,string),int> Values=new(){[(GameBoost.GameBarKey,"AutoGameModeEnabled")]=0,[(GameBoost.ThemeKey,"EnableTransparency")]=1};
+        internal string Scheme="balanced";
+        internal readonly HashSet<string> Running=new(){"WSearch"};
+        internal readonly List<string> Opened=new();
+        internal readonly HashSet<string> Apps=new(StringComparer.OrdinalIgnoreCase){"Discord"};
+        internal int GamePriority=32;
+        public int? ReadDword(string key,string name)=>Values.TryGetValue((key,name),out int v)?v:null;
+        public void WriteDword(string key,string name,int? value){if(value is {} v)Values[(key,name)]=v;else Values.Remove((key,name));}
+        public string? ActivePowerScheme()=>Scheme;
+        public bool SetPowerScheme(string scheme){Scheme=scheme;return true;}
+        public bool ServiceRunning(string name)=>Running.Contains(name);
+        public bool StopService(string name)=>Running.Remove(name);
+        public void StartService(string name)=>Running.Add(name);
+        public IReadOnlyList<(string Name,string Path)> RunningApps(IEnumerable<string> names)=>names.Where(Apps.Contains).Select(n=>(n,@"C:\Apps\"+n+".exe")).ToList();
+        public bool CloseApp(string name)=>Apps.Remove(name);
+        public void OpenApp(string path,string arguments="")=>Opened.Add(path+arguments);
+        public string? OneDrive()=>null;
+        public void StopOneDrive(string path){}
+        public int? Priority(int process,long started)=>GamePriority;
+        public void SetPriority(int process,long started,int priority)=>GamePriority=priority;
+        public long Started(int process)=>1;
+        public bool TrimStandby()=>Elevated;
+        public bool? ClientAnimation {get;set;}=true;
+        public int? WindowAnimation {get;set;}=1;
+        public int[]? Mouse {get;set;}=[6,10,1];
+        public void BroadcastTheme(){}
+        public bool Elevated {get;set;}=true;
+    }
+
+    internal static void Run(Action<string,bool> check)
+    {
+        var fake=new FakeSystem();
+        GameBoostJournal? stored=null;
+        var boost=new GameBoost(fake,()=>stored,j=>stored=j==null?null:System.Text.Json.JsonSerializer.Deserialize<GameBoostJournal>(System.Text.Json.JsonSerializer.Serialize(j)));
+        var s=new Settings{GameBoostEnabled=true,GameBoostNoTransparency=true,GameBoostNoPointerPrecision=true,GameBoostPauseIndexing=true,GameBoostCloseApps=true,GameBoostApps=["Discord","explorer"]};
+        boost.Begin(s,4242);
+        check("Game mode applies each chosen boost",fake.Values[(GameBoost.GameBarKey,"AutoGameModeEnabled")]==1&&fake.Values[(GameBoost.GameConfigKey,"GameDVR_Enabled")]==0
+            &&fake.Values[(GameBoost.ThemeKey,"EnableTransparency")]==0&&fake.Scheme==GameBoost.HighPerformance&&!fake.Running.Contains("WSearch")
+            &&fake.GamePriority==GameBoost.HighPriority&&fake.Mouse![2]==0&&fake.ClientAnimation==false&&!fake.Apps.Contains("Discord"));
+        check("Game mode never closes Windows itself",GameBoostPolicy.MayClose("Discord",null)&&!GameBoostPolicy.MayClose("explorer",null)&&!GameBoostPolicy.MayClose("game","GAME"));
+        check("Game mode keeps a restore journal while a game runs",stored is {Empty:false});
+        // A crash: a new instance finds the journal and puts everything back.
+        var after=new GameBoost(fake,()=>stored,j=>stored=j);
+        after.Recover();
+        check("Game mode restores every value after a crash",fake.Values[(GameBoost.GameBarKey,"AutoGameModeEnabled")]==0&&!fake.Values.ContainsKey((GameBoost.GameConfigKey,"GameDVR_Enabled"))
+            &&fake.Values[(GameBoost.ThemeKey,"EnableTransparency")]==1&&fake.Scheme=="balanced"&&fake.Running.Contains("WSearch")&&fake.GamePriority==32
+            &&fake.Mouse!.SequenceEqual(new[]{6,10,1})&&fake.ClientAnimation==true&&fake.WindowAnimation==1&&fake.Opened.Contains(@"C:\Apps\Discord.exe")&&stored==null);
+        var limited=new FakeSystem{Elevated=false};
+        var plain=new GameBoost(limited,()=>null,_=>{});
+        plain.Begin(new Settings{GameBoostEnabled=true,GameBoostPauseIndexing=true,GameBoostTrimStandby=true},0);
+        check("Game mode skips administrator items without rights and says so",limited.Running.Contains("WSearch")&&plain.Notes.Count==2);
+        plain.Restore();
+        check("Game mode app list accepts names and paths",GameBoostPolicy.Parse("Discord.exe, \"C:\\Steam\\steam.exe\";;spotify").SequenceEqual(new[]{"Discord","steam","spotify"}));
+        var rule=new Settings{GameBoostEnabled=true,GameBoostGames=["Witcher3"]};
+        check("Listed games start game mode in a window; other fullscreen games follow the chosen scope",GameBoostPolicy.Starts(rule,false,"witcher3")&&GameBoostPolicy.Starts(rule,true,"other")&&!GameBoostPolicy.Starts(rule,false,"other"));
+        rule.GameBoostScope="Mine";
+        check("Only my games ignores other fullscreen games",!GameBoostPolicy.Starts(rule,true,"other")&&GameBoostPolicy.Starts(rule,true,"Witcher3")&&!GameBoostPolicy.Starts(new Settings{GameBoostGames=["Witcher3"]},true,"Witcher3"));
+        var presets=new SettingsPresetLibrary();
+        var mine=new Settings{Width=333,EcoMode=true,AutoStart=false,UiLanguage="ru"};
+        check("Settings presets save under a name and replace the same name",SettingsPresetPolicy.Save(presets,"Night",mine,DateTime.UtcNow)&&SettingsPresetPolicy.Save(presets,"night ",mine,DateTime.UtcNow)&&presets.Presets.Count==1&&!SettingsPresetPolicy.Save(presets,"  ",mine,DateTime.UtcNow));
+        var target=new Settings{Width=200,EcoMode=false,AutoStart=true,UiLanguage="en"};
+        check("Settings presets restore every setting but keep startup and language of this PC",SettingsPresetPolicy.Apply(presets.Presets[0].Snapshot,target)&&target.Width==333&&target.EcoMode&&target.AutoStart&&target.UiLanguage=="en");
+        check("A broken preset changes nothing",!SettingsPresetPolicy.Apply("{oops",target)&&target.Width==333);
+        var saved=SettingsPresetPolicy.Read(presets.Presets[0].Snapshot)!;
+        check("A preset names the areas it changes and nothing when it matches",
+            SettingsPresetPolicy.Changes(saved,SettingsPresetPolicy.Read(SettingsPresetPolicy.Capture(new Settings{Width=200}))!).SequenceEqual(new[]{"Island","Performance"})&&
+            SettingsPresetPolicy.Changes(saved,SettingsPresetPolicy.Read(presets.Presets[0].Snapshot)!).Count==0);
+    }
+}

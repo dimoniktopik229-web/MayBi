@@ -26,10 +26,14 @@ internal sealed class GeometrySettingsPreview : Grid
     private readonly IslandSurface surface=new(){IsHitTestVisible=false,SharedMaterial=true};
     private readonly Canvas content=new(){ClipToBounds=true};
     private readonly Border viewport;
+    private readonly Viewbox view;
+    private readonly Border ambient;
+    private bool overlayCard;
     private readonly Grid previewComposition=new();
     private readonly UniformGrid phaseButtons=new(){Columns=3};
     private readonly WrapPanel extraActions=new(){Margin=new(0,4,0,0)};
     private readonly StackPanel previewControls;
+    private readonly Border controlsPill;
     private readonly Button islandButton=new(){Background=Brushes.Transparent,BorderThickness=new(0),Padding=new(0)};
     private readonly TextBlock metrics=Label("",11),status=Label("",11),note=Label("",11);
     private readonly Button activity,zoom;
@@ -76,8 +80,12 @@ internal sealed class GeometrySettingsPreview : Grid
         UI.LocalizedName(content,"Island preview content");
         desktop.Background=Wallpaper;
         camera.Children.Add(desktop);
-        var view=new Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.Both,Child=camera};
-        viewport=new Border{CornerRadius=new(12),BorderBrush=SettingsTheme.Line,BorderThickness=new(1),Child=view,ClipToBounds=true};
+        view=new Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.Both,Child=camera};
+        // A soft copy of the wallpaper fills the letterbox around the 16:9 desktop.
+        ambient=new Border{Background=Wallpaper,IsHitTestVisible=false,Opacity=.75,
+            Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.BlurEffect{Radius=34}};
+        viewport=new Border{CornerRadius=new(12),BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1),ClipToBounds=true,
+            Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#101215"),Child=new Grid{Children={ambient,view}}};
         viewport.SizeChanged+=(_,_)=>viewport.Clip=new RectangleGeometry(new Rect(0,0,Math.Max(1,viewport.ActualWidth),Math.Max(1,viewport.ActualHeight)),12,12);
         desktop.Children.Add(backdrop);
         desktop.Children.Add(island);
@@ -87,9 +95,14 @@ internal sealed class GeometrySettingsPreview : Grid
         previewComposition.RowDefinitions.Add(new(){Height=GridLength.Auto});
         previewComposition.RowDefinitions.Add(new(){Height=GridLength.Auto});
         previewComposition.Children.Add(viewport);
-        previewComposition.Children.Add(previewControls);
-        Grid.SetRow(previewControls,1);
+        controlsPill=new Border{Child=previewControls,CornerRadius=new(14),Padding=new(4,4,4,0),
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new(10)};
+        previewComposition.Children.Add(controlsPill);
+        Grid.SetRow(controlsPill,1);
         previewComposition.SizeChanged+=(_,args)=>{if(args.WidthChanged)ArrangePreview();};
+        previewComposition.MouseEnter+=(_,_)=>RevealControls();
+        previewComposition.MouseLeave+=(_,_)=>RevealControls();
+        controlsPill.IsKeyboardFocusWithinChanged+=(_,_)=>RevealControls();
         body.Children.Add(previewComposition);
         island.Children.Add(surface);island.Children.Add(islandButton);island.Children.Add(content);
         island.RenderTransformOrigin=new(.5,.5);
@@ -194,16 +207,41 @@ internal sealed class GeometrySettingsPreview : Grid
     private void ArrangePreview()
     {
         bool compact=double.IsFinite(viewportLimit);
-        bool side=compact&&viewportLimit>=104&&previewComposition.ActualWidth>=410*Accessibility.TextScale;
-        previewComposition.ColumnDefinitions[1].Width=side?new GridLength(146*Accessibility.TextScale):new GridLength(0);
-        Grid.SetColumn(previewControls,side?1:0);
-        Grid.SetRow(previewControls,side?0:1);
-        previewControls.Margin=side?new(12,0,0,0):new(0,10,0,0);
-        phaseButtons.Columns=side?1:3;
-        extraActions.Orientation=side?Orientation.Vertical:Orientation.Horizontal;
-        viewport.MaxHeight=!compact?double.PositiveInfinity:side?Math.Min(175,viewportLimit+34):Math.Max(58,viewportLimit-24);
+        // In the preview card the scene takes the full width and the view switches
+        // float on it as one small pill; elsewhere they sit under the scene.
+        bool overlay=compact&&viewportLimit>=104&&previewComposition.ActualWidth>=560*Accessibility.TextScale;
+        previewComposition.ColumnDefinitions[1].Width=new GridLength(0);
+        Grid.SetColumn(controlsPill,0);
+        Grid.SetRow(controlsPill,overlay?0:1);
+        controlsPill.Margin=overlay?new(10):new(0,10,0,0);
+        controlsPill.HorizontalAlignment=overlay?HorizontalAlignment.Center:HorizontalAlignment.Stretch;
+        controlsPill.Background=overlay&&!Accessibility.HighContrast?UI.Brush("#99101215"):Brushes.Transparent;
+        controlsPill.BorderBrush=overlay&&!Accessibility.HighContrast?UI.Brush("#2EFFFFFF"):Brushes.Transparent;
+        controlsPill.BorderThickness=new(overlay?1:0);
+        previewControls.Orientation=overlay?Orientation.Horizontal:Orientation.Vertical;
+        phaseButtons.Columns=3;
+        extraActions.Margin=overlay?new(4,0,0,0):new(0,4,0,0);
+        extraActions.Orientation=Orientation.Horizontal;
+        viewport.MaxHeight=!compact?double.PositiveInfinity:overlay?viewportLimit+6:Math.Max(58,viewportLimit-24);
         viewport.VerticalAlignment=VerticalAlignment.Top;
-        viewport.HorizontalAlignment=compact&&!side?HorizontalAlignment.Center:HorizontalAlignment.Stretch;
+        viewport.HorizontalAlignment=HorizontalAlignment.Stretch;
+        // The card's caption already names the value; the pixel readout and note stay for the full page.
+        metrics.Visibility=note.Visibility=status.Visibility=overlay?Visibility.Collapsed:Visibility.Visible;
+        // In the card the scene runs edge to edge with no inner frame; the view switches appear only on pointing.
+        overlayCard=overlay;
+        viewport.BorderThickness=new(overlay?0:1);
+        // The island floats over one sharp wallpaper filling the card, instead of a framed close-up.
+        ambient.Visibility=overlay?Visibility.Collapsed:Visibility.Visible;
+        view.Margin=overlay?new(0,46*Accessibility.TextScale,0,0):new(0);
+        viewport.Background=overlay?Wallpaper:Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#101215");
+        if(!MonitorScene)desktop.Background=overlay&&!Accessibility.HighContrast?null:Wallpaper;
+        RevealControls();
+    }
+
+    private void RevealControls()
+    {
+        double target=!overlayCard||previewComposition.IsMouseOver||controlsPill.IsKeyboardFocusWithin?1:0;
+        controlsPill.BeginAnimation(OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(target,TimeSpan.FromMilliseconds(160)));
     }
 
     internal void Stop()
@@ -223,7 +261,7 @@ internal sealed class GeometrySettingsPreview : Grid
     private static void At(Canvas canvas,FrameworkElement element,double x,double y){Canvas.SetLeft(element,x);Canvas.SetTop(element,y);canvas.Children.Add(element);}
     private static Button Action(string text,string id,Action clicked)
     {
-        var button=UI.Button(L(text),clicked);button.Padding=new(10,6,10,6);button.FontSize=11;button.Margin=new(0,0,7,5);button.MinHeight=30;
+        var button=UI.Button(L(text),clicked);button.Content=UI.Caption(text,11);button.Padding=new(10,6,10,6);button.FontSize=11;button.Margin=new(0,0,7,5);button.MinHeight=30;
         button.Background=SettingsTheme.Card;button.Foreground=SettingsTheme.Bone;button.BorderBrush=SettingsTheme.Line;
         button.Template=PreviewButtonTemplate(typeof(Button));
         Id(button,id);return button;
@@ -265,7 +303,7 @@ internal sealed class GeometrySettingsPreview : Grid
 
     private bool MonitorScene=>selection is "display" or "monitor" or "slide" or "slideDuration";
     private bool ManualPanelExample=>selection is "panelWidth" or "panelHeight";
-    private bool CloseUp=>!MonitorScene&&!CanMove&&(magnified??selection is not ("placement" or "edge" or "horizontal" or "vertical" or "inset" or "top" or "floatingTop" or "unlocked" or "profile"));
+    private bool CloseUp=>!MonitorScene&&!CanMove&&(magnified??true);
     private double DesktopScale=>selection switch{"panelWidth"=>.75,"panelHeight" or "top" or "floatingTop"=>.45,_=>1};
     private int DesktopWidth=>(int)Math.Round(ScreenWidth/DesktopScale);
     private int DesktopHeight=>(int)Math.Round(ScreenHeight/DesktopScale);
@@ -311,7 +349,7 @@ internal sealed class GeometrySettingsPreview : Grid
     {
         if(draft is not {} s)return;
         backdrop.Children.Clear();waves.Clear();content.Children.Clear();sceneScroll=null;
-        desktop.Background=MonitorScene?SettingsTheme.Card:Wallpaper;
+        desktop.Background=MonitorScene?SettingsTheme.Card:overlayCard&&!Accessibility.HighContrast?null:Wallpaper;
         if(MonitorScene)DrawMonitors();else
         {
             At(backdrop,new Border{Width=960,Height=540,Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#3014212C"),IsHitTestVisible=false},0,0);
@@ -339,9 +377,9 @@ internal sealed class GeometrySettingsPreview : Grid
         foreach(var button in phases)
         {
             button.IsChecked=(string)button.Tag==phase;
-            button.Background=button.IsChecked==true?(Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.LimeWash):SettingsTheme.Card;
-            button.Foreground=button.IsChecked==true?(Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.Lime):SettingsTheme.Bone;
-            button.BorderBrush=button.IsChecked==true?(Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Lime):SettingsTheme.Line;
+            button.Background=button.IsChecked==true?(Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.SelectionSurface):SettingsTheme.Card;
+            button.Foreground=button.IsChecked==true?(Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.NeutralAccent):SettingsTheme.Bone;
+            button.BorderBrush=button.IsChecked==true?(Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.NeutralAccent):SettingsTheme.Line;
         }
         syncingPhases=false;
         activity.Content=L(sampleActivity?"Show idle example":"Show activity example");
@@ -465,7 +503,7 @@ internal sealed class GeometrySettingsPreview : Grid
     private void DrawProfileContents()
     {
         var card=new StackPanel{Width=370};
-        card.Children.Add(SceneText("Layout profile",26,SettingsTheme.Lime));
+        card.Children.Add(SceneText("Layout profile",26,SettingsTheme.NeutralAccent));
         foreach(string title in new[]{"Look & colors","Position & size","Enabled widgets & order","Mouse actions"})
         {
             var row=SceneText(title,21,SettingsTheme.Bone);
@@ -502,7 +540,7 @@ internal sealed class GeometrySettingsPreview : Grid
         bool close=CloseUp;
         zoom.Visibility=MonitorScene||CanMove?Visibility.Collapsed:Visibility.Visible;
         string label=close?"Show desktop around the island":"Enlarge the island";
-        zoom.Content=L(label);
+        zoom.Content=UI.Caption(label,11);
         AutomationProperties.SetName(zoom,L(label));
         if(!close)
         {

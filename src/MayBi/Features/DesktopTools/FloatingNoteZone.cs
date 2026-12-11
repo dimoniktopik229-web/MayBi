@@ -16,7 +16,7 @@ public sealed record FloatingNoteZonePreferences
     public int Gap {get;init;}=12;
 }
 
-internal enum FloatingNoteZoneStatus { Ready, Disabled, Disconnected, Full, Empty, Changed, SaveFailed }
+internal enum FloatingNoteZoneStatus { Ready, Disabled, Disconnected, Full, Empty, Changed, SaveFailed, LimitReached }
 internal sealed record FloatingNoteZoneMove(FloatingNoteData Note,string OriginalMonitor,double OriginalX,double OriginalY,Rect Bounds);
 internal sealed record FloatingNoteZonePlan(FloatingNoteZoneStatus Status,FloatingNoteZonePreferences Preferences,DesktopScreen? Display,FloatingNoteZoneMove[] Items);
 

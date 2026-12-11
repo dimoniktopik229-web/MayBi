@@ -34,7 +34,7 @@ internal static class MinimalWidgets
             foreach(var action in actions){var item=new MenuItem{Header=action.Label};UI.Named(item,action.Label);item.Click+=(_,_)=>action.Run();menu.Items.Add(item);}
             button!.ContextMenu=menu;menu.IsOpen=true;
         });
-        button.Content=UI.Text(Localization.Text("⋯"),21);button.MinHeight=30;button.Width=30;button.Padding=new(0);button.Margin=new(8,0,0,0);button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.ToolTip=name;
+        button.Content=Icons.Create("widget-more",18,MayFinderAppearance.Ink);button.MinHeight=30;button.Width=30;button.Padding=new(0);button.Margin=new(8,0,0,0);button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.ToolTip=name;
         button.Unloaded+=(_,_)=>{if(button.ContextMenu is {} menu){menu.IsOpen=false;openMenus.Remove(menu);}};
         return button;
     }
@@ -130,12 +130,19 @@ internal sealed class ViewportThumbnails
     internal void Refresh()
     {
         if(!viewport.IsLoaded || !viewport.IsVisible || viewport.ViewportHeight<=0)return;
-        var visible=new Rect(0,-viewport.ViewportHeight*.5,Math.Max(1,viewport.ActualWidth),viewport.ViewportHeight*2);
+        var visible=new Rect(0,0,Math.Max(1,viewport.ActualWidth),Math.Min(viewport.ActualHeight,viewport.ViewportHeight));
+        for(DependencyObject? current=VisualTreeHelper.GetParent(viewport);current!=null;current=VisualTreeHelper.GetParent(current))
+        {
+            if(current is not ScrollContentPresenter clip)continue;
+            visible.Intersect(clip.TransformToVisual(viewport).TransformBounds(new Rect(clip.RenderSize)));
+            if(visible.IsEmpty)break;
+        }
+        if(!visible.IsEmpty)visible.Inflate(0,Math.Min(144,visible.Height*.35));
         foreach(var entry in entries)
         {
             Rect bounds;
             try{bounds=entry.Tile.TransformToAncestor(viewport).TransformBounds(new Rect(entry.Tile.RenderSize));}catch(InvalidOperationException){continue;}
-            bool active=entry.Tile.IsVisible&&bounds.Height>0 && visible.IntersectsWith(bounds);
+            bool active=entry.Tile.IsVisible&&bounds.Height>0&&!visible.IsEmpty&&visible.IntersectsWith(bounds);
             int pixels=(int)Math.Clamp(Math.Ceiling(Math.Max(48,entry.Tile.ActualWidth)*VisualTreeHelper.GetDpi(viewport).DpiScaleX/32)*32,64,768);
             if(active==entry.Active && (!active || entry.Pixels==pixels))continue;
             entry.Active=active;entry.Pixels=pixels;int epoch=++entry.Epoch;

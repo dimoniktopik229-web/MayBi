@@ -68,7 +68,7 @@ internal static class ReactiveAmbientDiagnostics
         }
         typeof(MediaService).GetProperty(nameof(MediaService.Artwork))!.SetValue(app.Media,savedArtwork);s.AmbientStrength=savedStrength;s.AmbientColorSource=savedSource;s.AmbientMotion=savedMotion;s.AmbientAudioResponse=savedResponse;app.PublishUpdate(RuntimeChange.Media);app.ChangeSettings();
         island.Collapse();island.PreviewActivity();island.SelectPeek("notes");check("Hover navigation immediately applies the active widget scope",!surface.AmbientVisible);island.SelectPeek("media");check("Hover Media immediately restores its ambient",surface.AmbientVisible);island.Reveal(false);
-        s.AmbientScope="All widgets";s.AmbientColorSource="Accent color";s.Accent="#AF80DA";app.ChangeSettings();check("Accent source applies to actual surface",surface.AmbientColor==UI.Brush(s.Accent).Color);
+        s.AmbientScope="All widgets";s.AmbientColorSource="Accent color";ThemePalette.SetLegacyAccent(s,"#AF80DA");app.ChangeSettings();check("Accent source applies to actual surface",surface.AmbientColor==UI.Brush(s.Accent).Color);
         s.AmbientColorSource="Album cover";typeof(MediaService).GetProperty(nameof(MediaService.Artwork))!.SetValue(app.Media,null);app.PublishUpdate(RuntimeChange.Media);check("Missing cover falls back to accent on other widgets",surface.AmbientColor==UI.Brush(s.Accent).Color);
         s.AmbientColorSource="Custom color";app.ChangeSettings();island.SelectPage("notes",false);
         s.AmbientMotion="Drift";app.ChangeSettings();await Task.Delay(100);check("Drift animates the fade even with one custom color",surface.AmbientAnimating);s.AmbientMotion="Still";app.ChangeSettings();check("Still releases the drift animation",!surface.AmbientAnimating);

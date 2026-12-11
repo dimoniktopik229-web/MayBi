@@ -24,11 +24,16 @@ internal sealed partial class CornerStartWindow:StableWindow
     private readonly Grid root=new();
     private readonly Path skin=new(){Fill=Brushes.Black,StrokeThickness=1,IsHitTestVisible=false};
     private readonly Grid content=new(){Margin=CornerStartVisual.ContentMargin,Opacity=0,Visibility=Visibility.Hidden};
+    internal const double SparkLaneWidth=68;
+    internal const double SparkLaneHeight=70;
     private readonly Button trigger;
+    private CornerStartSpark? spark;
+    private bool sparkHovered;
+    private double sparkLane;
+    private double WindowWidth=>viewportWidth+sparkLane;
     private readonly Grid faceHost=new(){Width=CornerStartVisual.FaceSize,Height=CornerStartVisual.FaceSize,IsHitTestVisible=false};
     private readonly ScaleTransform eyelid=new(1,1),leftEyelid=new(1,1);
     private readonly RotateTransform faceTilt=new(-9);
-    private int hoverVisits;
     private readonly TranslateTransform faceSlide=new(),contentSlide=new();
     private readonly TextBox search=UI.Input("Search MayBi Start","","Search pinned apps and tools");
     private readonly StackPanel entries=new();
@@ -61,14 +66,14 @@ internal sealed partial class CornerStartWindow:StableWindow
         this.app=app;this.diagnostic=diagnostic;visibilityCoordinator=VisibilityCoordinator.For(app);visibilityCoordinator.Changed+=VisibilityChanged;
         root.RenderTransform=visibilitySlide;visibilitySlide.Changed+=(_,_)=>RequestPaint();
         Title=Localization.Text("MayBi Start");WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;
-        AllowsTransparency=true;Background=Brushes.Transparent;MayFinderGlass.Attach(this,0,()=>contour);ShowInTaskbar=false;ShowActivated=false;Topmost=true;
+        AllowsTransparency=true;Background=Brushes.Transparent;MayFinderGlass.Attach(this,0,()=>contour,scaleBackdropWithThemeOpacity:false);MayFinderGlass.Blur(this,app.Settings.StartBackdropBlur);ShowInTaskbar=false;ShowActivated=false;Topmost=true;
         Width=viewportWidth;Height=viewportHeight;FontSize=13;FontFamily=new("Segoe UI Variable Text, Segoe UI");
         root.Children.Add(skin);Content=root;
         // A bare presenter avoids the standard button hover fill covering the drop's shape.
-        trigger=UI.CaptionButton("Open MayBi Start",()=>Open());trigger.Template=Presenter();trigger.Background=Brushes.Transparent;
+        trigger=UI.CaptionButton("Open MayBi Start",()=>{if(opened&&spark!=null)Collapse();else Open();});trigger.Template=Presenter();trigger.Background=Brushes.Transparent;
         trigger.Margin=new(0);trigger.Padding=new(0);trigger.HorizontalContentAlignment=HorizontalAlignment.Stretch;trigger.VerticalContentAlignment=VerticalAlignment.Stretch;
-        var eyes=CornerStartVisual.Eyes(Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White,faceTilt,eyelid,leftEyelid);
-        faceHost.RenderTransform=faceSlide;faceHost.Children.Add(eyes);trigger.Content=faceHost;root.Children.Add(trigger);
+        faceHost.RenderTransform=faceSlide;trigger.Content=faceHost;root.Children.Add(trigger);
+        RefreshTrigger();sparkLane=spark==null?0:SparkLaneWidth;Width=WindowWidth;
         root.Children.Add(content);content.RenderTransform=contentSlide;
         if(!diagnostic){phonePresence=new PhoneLinkPresence();phonePresence.Changed+=PhoneChanged;}
         trigger.MouseEnter+=(_,_)=>Hover(true);trigger.MouseLeave+=(_,_)=>Hover(false);
@@ -104,18 +109,19 @@ internal sealed partial class CornerStartWindow:StableWindow
     internal void Open(bool activate=true)
     {
         if(disposed || !app.Settings.StartMenuEnabled || !IsVisible)return;
-        if(opened)return;EnsureContent();app.InterruptPetReaction();opened=true;app.PetEvent(PetCue.Menu);
+        if(opened)return;StopExpedition();EnsureContent();app.InterruptPetReaction();opened=true;app.PetEvent(PetCue.Menu);
         previousWindow=activate?Native.GetForegroundWindow():IntPtr.Zero;
-        RefreshGreeting();if(search.Text.Length>0)search.Clear();content.Visibility=Visibility.Visible;trigger.IsHitTestVisible=false;trigger.Focusable=false;phonePresence?.SetInteractive(true);SyncCompanion();QueueRecent();
-        outside?.Dispose();outside=diagnostic?null:new OutsideClick(this,()=>Collapse(false),p=>contour.FillContains(p),additionalScreenArea:AdditionalArea);
+        RefreshGreeting();if(search.Text.Length>0)search.Clear();content.Visibility=Visibility.Visible;trigger.IsHitTestVisible=spark!=null;trigger.Focusable=false;UpdateSparkPose();phonePresence?.SetInteractive(true);SyncCompanion();QueueRecent();
+        outside?.Dispose();outside=diagnostic?null:new OutsideClick(this,()=>{if(!startPinned&&!backgroundEditorActive&&startBackgroundMenu?.IsOpen!=true)Collapse(false);},p=>contour.FillContains(p),additionalScreenArea:AdditionalArea);
         if(activate)Activate();
         content.CacheMode=Motion.Enabled?new BitmapCache():null;Animate(HoverProperty,0,100);Animate(ProgressProperty,1,360,completed:()=>{ReleaseContentMotionCache();if(opened && activate && powerFlyout==null)search.Focus();});
     }
     internal void Collapse()=>Collapse(true);
     private void Collapse(bool restoreFocus)
     {
-        if(!opened)return;app.MayFinder?.HideStartPanel();HidePower(true);CancelSearchRequest();companionRequested=false;opened=false;phonePresence?.SetInteractive(false);SyncCompanion();outside?.Dispose();outside=null;content.IsHitTestVisible=false;
+        if(!opened)return;app.MayFinder?.HideStartPanel();HidePower(true);CancelSearchRequest();companionRequested=false;opened=false;UpdateSparkPose();phonePresence?.SetInteractive(false);SyncCompanion();outside?.Dispose();outside=null;content.IsHitTestVisible=false;
         if(searchPathMenu is {IsOpen:true} menu)menu.IsOpen=false;
+        if(startBackgroundMenu!=null)startBackgroundMenu.IsOpen=false;
         content.CacheMode=Motion.Enabled?new BitmapCache():null;Animate(ProgressProperty,0,240,completed:()=>{ReleaseContentMotionCache();if(!opened){content.Visibility=Visibility.Hidden;trigger.IsHitTestVisible=true;trigger.Focusable=true;}});
         // Only return focus when our own menu still owns it, never after the person switched apps.
         if(restoreFocus && hwnd!=IntPtr.Zero && (Native.GetForegroundWindow()==hwnd || phone?.IsActive==true) && previousWindow!=IntPtr.Zero && Native.IsWindowVisible(previousWindow))SetForegroundWindow(previousWindow);
@@ -146,44 +152,119 @@ internal sealed partial class CornerStartWindow:StableWindow
     }
     internal void Hover(bool enter)
     {
-        if(opened || disposed)return;Animate(HoverProperty,enter?1:0,180);
+        if(disposed)return;
+        if(spark!=null){sparkHovered=enter;UpdateSparkPose();return;}
+        if(opened)return;Animate(HoverProperty,enter?1:0,180);
         if(enter && Motion.Enabled)
         {
-            int reaction=app.Settings.StartMenuPlayful?hoverVisits++%3:0;
-            Blink(eyelid);
-            if(reaction==1)Blink(leftEyelid);
-            if(reaction==2)Tilt(faceTilt,-9);
+            if(faceHost.Children.OfType<FrameworkElement>().FirstOrDefault() is {} icon)CornerStartIcon.React(icon,app.Settings);
         }
+    }
+    private void RefreshTrigger()
+    {
+        bool useSpark=app.Settings.StartMenuIconStyle==CornerStartIcon.SparkStyle;
+        var icon=CornerStartIcon.Create(app.Settings,useSpark?CornerStartIcon.SparkSize:34,MayFinderAppearance.Ink);
+        spark=icon as CornerStartSpark;
+        sparkHovered=trigger.IsMouseOver&&spark!=null;
+        faceHost.Children.Clear();faceHost.Children.Add(icon);
+        faceHost.Width=useSpark?SparkLaneWidth:CornerStartVisual.FaceSize;
+        faceHost.Height=useSpark?SparkLaneHeight:CornerStartVisual.FaceSize;
+        trigger.Width=useSpark?SparkLaneWidth:double.NaN;
+        trigger.Height=useSpark?SparkLaneHeight:double.NaN;
+        trigger.IsHitTestVisible=useSpark||!opened;
+        trigger.Focusable=!opened;
+        UpdateSparkPose();
+    }
+    private void UpdateSparkPose()
+        =>spark?.SetPose(opened,CornerStartLayout.Left(app.Settings.StartMenuCorner),sparkHovered&&IsVisible,
+            Motion.Enabled&&!app.Settings.ReduceMotion);
+    private static Geometry Offset(Geometry geometry,double x,double y)
+    {
+        if(x==0&&y==0)return geometry;
+        var result=geometry.Clone();
+        var translation=result.Transform.Value;
+        translation.Translate(x,y);
+        result.Transform=new MatrixTransform(translation);
+        result.Freeze();
+        return result;
     }
     private void Paint()
     {
         if(disposed)return;if(diagnostic)PaintCount++;double p=Progress,h=(double)GetValue(HoverProperty);
         string corner=app.Settings.StartMenuCorner;
-        var paintedContour=CornerStartVisual.Contour(new(viewportWidth,viewportHeight),p,h,corner);skin.Data=paintedContour;root.Clip=paintedContour;
-        contour=paintedContour;
-        if(visibilitySlide.Y!=0){contour=paintedContour.Clone();contour.Transform=new TranslateTransform(0,visibilitySlide.Y);contour.Freeze();}
+        bool left=CornerStartLayout.Left(corner),top=CornerStartLayout.Top(corner);
+        var paintedContour=CornerStartVisual.Contour(new(viewportWidth,viewportHeight),p,h,corner);
+        Geometry inputShape=paintedContour;
+        skin.Data=paintedContour;
+        if(spark!=null)
+        {
+            var pane=Offset(paintedContour,left?sparkLane:0,0);
+            skin.Data=pane;
+            var petBounds=new Rect(left?0:WindowWidth-SparkLaneWidth,top?0:viewportHeight-SparkLaneHeight,SparkLaneWidth,SparkLaneHeight);
+            var combined=new GeometryGroup{FillRule=FillRule.Nonzero};
+            combined.Children.Add(CornerStartSpark.HitContour(petBounds,left));
+            if(p>0)combined.Children.Add(pane);
+            combined.Freeze();
+            inputShape=combined;
+        }
+        root.Clip=inputShape;
+        contour=Offset(inputShape,0,visibilitySlide.Y);
+        // The foreground HWND must keep both Spark and the menu. Only the pane receives backdrop glass.
+        MayFinderGlass.SetMaterialContour(this,spark==null?contour:Offset(skin.Data,0,visibilitySlide.Y));
+        // The collapsed launcher keeps only the selected icon's own artwork.
+        // Keep the corner contour for hit testing and the reveal morph, while
+        // fading both paint and native glass in as the icon fades out.
+        skin.Opacity=Math.Clamp(p*5,0,1);MayFinderGlass.Opacity(this,skin.Opacity);
         MayFinderGlass.Shape(this);
-        CornerStartVisual.PlaceFace(faceHost,faceSlide,corner,p,h);
-        content.Opacity=Math.Clamp((p-.45)/.55,0,1);contentSlide.Y=(CornerStartLayout.Top(corner)?-1:1)*14*(1-p);content.IsHitTestVisible=opened && p>.9;PositionCompanion();
+        if(spark==null)CornerStartVisual.PlaceFace(faceHost,faceSlide,corner,p,h);
+        else
+        {
+            faceHost.Opacity=expedition==null?1:1-expeditionFaceBlend;faceSlide.X=faceSlide.Y=0;
+            faceHost.HorizontalAlignment=HorizontalAlignment.Center;
+            faceHost.VerticalAlignment=VerticalAlignment.Center;
+            spark.HorizontalAlignment=left?HorizontalAlignment.Left:HorizontalAlignment.Right;
+        }
+        content.Opacity=Math.Clamp((p-.45)/.55,0,1);
+        if(startPhoto!=null)startPhoto.Opacity=content.Opacity;
+        // Spark stays beside the pane, so the pane's contents reveal at their final vertical position.
+        contentSlide.Y=spark!=null?0:(top?-1:1)*14*(1-p);
+        content.IsHitTestVisible=opened && p>.9;
+        PlaceResizeGrips(opened&&p>.99);
+        PositionCompanion();
     }
     internal void ApplySettings()
     {
-        if(disposed)return;app.Settings.NormalizeStartMenu();if(!app.Settings.StartMenuEnabled)Collapse(false);ApplyContentCorner();CornerStartVisual.Color(skin,MayFinderAppearance.Live);MayFinderAppearance.Apply(content);MayFinderGlass.Apply(this);
-        ApplyEyeColor(faceHost);if(dropFace?.Content is DependencyObject headerEyes)ApplyEyeColor(headerEyes);
+        if(disposed)return;StopExpedition();app.Settings.NormalizeStartMenu();if(!app.Settings.StartMenuEnabled)Collapse(false);ApplyContentCorner();CornerStartVisual.Color(skin,MayFinderAppearance.Live);MayFinderAppearance.Apply(content);StartLineIcons.Apply(content,MayFinderAppearance.Live);RefreshPinButton();phone?.Invalidate();if(dropFace!=null)dropFace.Visibility=app.Settings.StartShowGreeting?System.Windows.Visibility.Visible:System.Windows.Visibility.Hidden;if(opened)RenderEntries();if(startSearch is System.Windows.Controls.Border box){box.Background=MayFinderAppearance.Tile;box.BorderBrush=MayFinderAppearance.Line;}MayFinderGlass.Blur(this,app.Settings.StartBackdropBlur);MayFinderGlass.Apply(this);
+        RefreshTrigger();
+        if(dropFace?.Content is DependencyObject headerEyes)ApplyEyeColor(headerEyes);
+        MeasureViewport();
+        Paint();ConfigureStartKeys();phonePresence?.Configure(app.Settings.StartMenuEnabled && app.Settings.StartMenuPhonePanel);SyncCompanion();
+        PositionCompanion();
+        if(ContentBuilt){RefreshSearchSettings();RefreshActions();RefreshStartBackground();RefreshPinButton();if(opened)QueueRecent();}CheckVisibility();
+    }
+    private void MeasureViewport()
+    {
         screen=Forms.Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==app.Settings.StartMenuMonitor)??Forms.Screen.PrimaryScreen??Forms.Screen.AllScreens[0];
         double scale=Native.Scale(screen);var bounds=screen.WorkingArea;
-        var size=CornerStartVisual.Viewport(new(bounds.X,bounds.Y,bounds.Width,bounds.Height),scale);viewportWidth=size.Width;viewportHeight=size.Height;
-        Width=viewportWidth;Height=viewportHeight;positionScale=scale;workArea=new(bounds.X,bounds.Y,bounds.Width,bounds.Height);phoneFits=bounds.Width/scale>=viewportWidth+StartCompanionPanel.PanelWidth+StartCompanionPanel.Gap;Paint();ConfigureStartKeys();phonePresence?.Configure(app.Settings.StartMenuEnabled && app.Settings.StartMenuPhonePanel);SyncCompanion();
-        PositionCompanion();
-        if(ContentBuilt){RefreshSearchSettings();RefreshActions();if(opened)QueueRecent();}CheckVisibility();
+        var size=CornerStartVisual.Viewport(new(bounds.X,bounds.Y,bounds.Width,bounds.Height),scale,app.Settings);
+        double availableWidth=Math.Max(160,bounds.Width/scale);
+        sparkLane=spark==null?0:Math.Clamp(availableWidth-160,0,SparkLaneWidth);
+        viewportWidth=Math.Min(size.Width,availableWidth-sparkLane);viewportHeight=size.Height;
+        bool left=CornerStartLayout.Left(app.Settings.StartMenuCorner),top=CornerStartLayout.Top(app.Settings.StartMenuCorner);
+        content.Margin=new(left?sparkLane:0,0,left?0:sparkLane,0);
+        if(startPhoto!=null)startPhoto.Margin=StartPhotoMargin;
+        trigger.HorizontalAlignment=spark==null?HorizontalAlignment.Stretch:left?HorizontalAlignment.Left:HorizontalAlignment.Right;
+        trigger.VerticalAlignment=spark==null?VerticalAlignment.Stretch:top?VerticalAlignment.Top:VerticalAlignment.Bottom;
+        Width=WindowWidth;Height=viewportHeight;positionScale=scale;workArea=new(bounds.X,bounds.Y,bounds.Width,bounds.Height);
+        phoneFits=availableWidth>=WindowWidth+StartCompanionPanel.PanelWidth+StartCompanionPanel.Gap;
     }
     private static void ApplyEyeColor(DependencyObject parent)
     {
         if(parent is Border {Width:5,Height:13} eye)eye.Background=MayFinderAppearance.Ink;
         foreach(var child in LogicalTreeHelper.GetChildren(parent))if(child is DependencyObject next)ApplyEyeColor(next);
     }
-    private void Tick(){if((app.CurrentUpdate&RuntimeChange.Clock)!=0)CheckVisibility();}
-    private void VisibilityChanged(VisibilitySnapshot snapshot){ConfigureStartKeys(snapshot);CheckVisibility();}
+    private void Tick(){if((app.CurrentUpdate&RuntimeChange.Clock)!=0){CheckVisibility();ExpeditionTick();}}
+    private void VisibilityChanged(VisibilitySnapshot snapshot){ConfigureStartKeys(snapshot);CheckVisibility();if(expedition!=null&&!ExpeditionSafe)StopExpedition();}
     private void CheckVisibility()
     {
         if(disposed || initializingSource)return;
@@ -201,13 +282,13 @@ internal sealed partial class CornerStartWindow:StableWindow
         if(environmentVisible==visible&&!motionMustSettle&&(visible||!hardHide||!IsVisible))return;bool first=environmentVisible==null;environmentVisible=visible;int generation=++visibilityGeneration;
         if(visible)
         {
-            if(!IsVisible)Show();
+            if(!IsVisible){Show();UpdateSparkPose();}
             if(first){visibilitySlide.Y=0;Paint();}
             else VisibilityTransition.Go(visibilitySlide,TranslateTransform.YProperty,0,app.Settings);
         }
         else
         {
-            Collapse(false);phone?.Hide();
+            sparkHovered=false;Collapse(false);UpdateSparkPose();phone?.Hide();
             if(first||hardHide){VisibilityTransition.Cancel(visibilitySlide,TranslateTransform.YProperty);visibilitySlide.Y=0;Hide();return;}
             VisibilityTransition.Go(visibilitySlide,TranslateTransform.YProperty,CornerStartLayout.Top(app.Settings.StartMenuCorner)?-64:64,app.Settings,()=>{if(generation==visibilityGeneration&&!disposed&&environmentVisible==false)Hide();});
         }
@@ -226,7 +307,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     }
     internal void DisposeMenu()
     {
-        if(disposed)return;HidePower(true);disposed=true;if(powerTimer!=app.PowerTimer)powerTimer?.Dispose();phonePresence?.Dispose();startKeys?.Dispose();phone?.Close();CancelSearchRequest();searchLifetime.Cancel();searchLifetime.Dispose();outside?.Dispose();outside=null;
+        if(disposed)return;StopExpedition();HidePower(true);disposed=true;if(powerTimer!=app.PowerTimer)powerTimer?.Dispose();phonePresence?.Dispose();startKeys?.Dispose();phone?.Close();CancelSearchRequest();searchLifetime.Cancel();searchLifetime.Dispose();outside?.Dispose();outside=null;
         visibilityGeneration++;visibilityCoordinator.Changed-=VisibilityChanged;visibilitySlide.BeginAnimation(TranslateTransform.YProperty,null);animations.Clear();
         BeginAnimation(CompanionProperty,null);BeginAnimation(ProgressProperty,null);BeginAnimation(HoverProperty,null);eyelid.BeginAnimation(ScaleTransform.ScaleYProperty,null);leftEyelid.BeginAnimation(ScaleTransform.ScaleYProperty,null);faceTilt.BeginAnimation(RotateTransform.AngleProperty,null);headerTilt.BeginAnimation(RotateTransform.AngleProperty,null);headerLid.BeginAnimation(ScaleTransform.ScaleYProperty,null);
         app.SettingsChanged-=ApplySettings;app.Updated-=Tick;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=DisplayChanged;

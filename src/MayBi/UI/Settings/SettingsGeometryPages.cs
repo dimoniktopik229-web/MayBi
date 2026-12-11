@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -157,13 +157,10 @@ public sealed partial class SettingsWindow
                 if(option!=null)Select(option.Id);
             };
         }
-        var reset=UI.CaptionButton("Reset this category",()=>ResetPreferences(prefix=="layout"?"Layout":"Motion"));
-        reset.Margin=new(0,3,0,4);
-        AutomationProperties.SetAutomationId(reset,prefix+"-reset");
-        page.Children.Add(reset);
+        page.Children.Add(CompactReset(()=>ResetPreferences(prefix=="layout"?"Layout":"Motion"),prefix+"-reset"));
         RefreshVisibility();
+        restoreWorkspacePreview=()=>Select(fallback);
         Select(initial!=null&&rows.ContainsKey(initial)?initial:fallback);
-        if(initial==null)disclosures[0].IsExpanded=true;
         return RefreshVisibility;
     }
 

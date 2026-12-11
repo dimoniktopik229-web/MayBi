@@ -47,18 +47,7 @@ internal static partial class PanelSettingPreviews
             Hover animation duration|MayDockHoverAnimationMs
             Dock hide animation duration|MayDockHideAnimationMs
             Dock icon style|MayDockIconStyle
-            MayBi Start|utility:start
-            Application library|utility:library
-            Add item to MayDock|utility:add
-            Recycle bin|utility:recycle
-            MayDock settings|utility:settings
-            Add installed app|AddInstalled
-            Add file or application|AddFile
-            Add folder|AddFolder
-            New application folder|NewFolder
-            New launch set|LaunchSet
-            Manage app folders and launch sets|ManageGroups
-            Saved dock layouts…|SavedLayouts
+            Unified Dock and library icons|MayDockSharedAppIcons
             Dock horizontal offset|MayDockOffsetX
             Dock vertical offset|MayDockOffsetY
             Dock screen zone|MayDockZonePercent
@@ -72,10 +61,23 @@ internal static partial class PanelSettingPreviews
             Running indicator length|MayDockIndicatorLength
             Running indicator thickness|MayDockIndicatorThickness
             Running indicator opacity|MayDockIndicatorOpacity
-            Recent files arrow addon|MayDockRecentFilesEnabled
-            Recent arrow position|MayDockRecentAddonEdge
-            Recent arrow dock side|MayDockRecentDockSide
             Preview folders on hover|MayDockFolderHoverPreview
+            """),
+        ..Group("MayDock","Utility icons", """
+            MayBi Start|utility:start
+            Application library|utility:library
+            Add item to MayDock|utility:add
+            Recycle bin|utility:recycle
+            MayDock settings|utility:settings
+            """),
+        ..Group("MayDock","Pinned items", """
+            Add installed app|AddInstalled
+            Add file or application|AddFile
+            Add folder|AddFolder
+            New application folder|NewFolder
+            New launch set|LaunchSet
+            Manage app folders and launch sets|ManageGroups
+            Saved dock layouts…|SavedLayouts
             """),
         ..Group("MayDock","Application library", """
             Enable application library|MayDockLibraryEnabled
@@ -178,6 +180,7 @@ public sealed partial class SettingsWindow
     private Action? closePrecisePreview;
     private readonly Dictionary<string,Action> sectionDefaultPreview=new(StringComparer.Ordinal);
     private readonly Dictionary<string,Action> desktopPreviewRows=new(StringComparer.Ordinal);
+    private readonly List<(string Id,string Section,Func<bool,FrameworkElement> Draw)> desktopOverviewRows=new();
     private string? desktopPreviewKey;
     private bool previewRegistrationScheduled;
     private static readonly DependencyProperty PrecisePreviewAttachedProperty=DependencyProperty.RegisterAttached(
@@ -211,7 +214,8 @@ public sealed partial class SettingsWindow
             if(revision!=navigationRevision||!IsLoaded)return;
             // Feature forms may replace their own editors after a selector is
             // changed. Register those new editors without resetting selection.
-            AttachPrecisePreviews(page.Children.OfType<Border>().Where(b=>b.Tag is string),reset:false);
+            AttachPrecisePreviews(SettingTree(page).OfType<Border>()
+                .Where(b=>b.Tag is string && b.Child is Expander expander && workspaceTiles.ContainsKey(expander)),reset:false);
         });
     }
 
@@ -222,6 +226,7 @@ public sealed partial class SettingsWindow
             closePrecisePreview?.Invoke();
             sectionDefaultPreview.Clear();
             desktopPreviewRows.Clear();
+            desktopOverviewRows.Clear();
         }
         bool desktopRail=UsesDesktopPreviewRail(current);
         var surface=current is "MayDock" or "MayStage"?panelPreviewSettings??Draft:Draft;
@@ -277,25 +282,39 @@ public sealed partial class SettingsWindow
                 Button? firstDisclosure=null;
                 foreach(var source in sources)
                 {
-                    if(islandRow&&source is CheckBox&&!Accessibility.HighContrast&&!MayFinderAppearance.Light)
-                    {
-                        source.Resources["CheckedFill"]=SettingsTheme.Lime;
-                        source.Resources["CheckedText"]=SettingsTheme.LimeInk;
-                    }
                     string name=AutomationProperties.GetName(source);
                     string id=UI.Identity(source);
                     FrameworkElement? thumbnail=null;
                     string? glyph=islandRow?(orderRow?source.Tag as string:IslandRowGlyph(id)):null;
                     if(!orderRow&&glyph==null)
                     {
-                        thumbnail=SettingsIllustrations.Rounded(SettingsIllustrations.Row(id,title,source),7);
+                        thumbnail=SettingsRowIcons.Badge(id)??SettingsIllustrations.Rounded(SettingsIllustrations.Row(id,title,source),7);
                         thumbnail.Margin=new(0,0,8,0);
                         thumbnail.VerticalAlignment=VerticalAlignment.Center;
                         thumbnail.ToolTip=name;
                         visuals.Children.Add(thumbnail);
                     }
+                    bool canPreview=definition!=null || GeneralSettingsPreview.Covers(current,title,id) ||
+                        (source is Button ? ToolSettingsPreview.SupportsAction(current,title,source) :
+                            ToolSettingsPreview.CoversOption(current,title,id) || SettingEffectPreview.HasScene(title,id,source));
+                    if(!canPreview)
+                    {
+                        // Plain editors still receive the same spacing and art.
+                        // A help-only fallback is not a visual preview and must
+                        // not expose a button or switch the contextual scene.
+                        if(glyph!=null)
+                        {
+                            var symbol=Icons.Create(glyph,16,SettingsTheme.Bone);
+                            symbol.Margin=new(0,0,8,0);
+                            symbol.VerticalAlignment=VerticalAlignment.Center;
+                            symbol.IsHitTestVisible=false;
+                            visuals.Children.Add(symbol);
+                        }
+                        continue;
+                    }
                     FrameworkElement Draw(bool compact)=>definition is {} entry && source is Control registered
-                        ?PanelSettingPreviewScene.Create(entry,Draft,surface,PanelSettingPreviews.Value(entry,Draft,surface),registered)
+                        ?PanelSettingPreviewScene.Create(entry,Draft,surface,PanelSettingPreviews.Value(entry,Draft,surface),registered,
+                            new Size(Math.Max(0,appearanceRailScroll?.ActualWidth-2??0),Math.Max(0,appearanceRailScroll?.ActualHeight-2??0)))
                         :GeneralSettingsPreview.TryCreate(current,title,source,Draft)
                             ??ToolSettingsPreview.TryCreate(current,title,source,Draft)
                             ??SettingEffectPreview.Create(title,source,Draft,compact);
@@ -310,10 +329,14 @@ public sealed partial class SettingsWindow
                         InspectSetting(source,preview,Draw,PreviewRequest.Edit);
                     }
                     sectionDefaultPreview.TryAdd(title,Activate);
-                    if(desktopRail)desktopPreviewRows[rowId]=Activate;
+                    if(desktopRail)
+                    {
+                        desktopPreviewRows[rowId]=Activate;
+                        if(reset)desktopOverviewRows.Add((rowId,title,Draw));
+                    }
                     string enablePrefix=Localization.Text("Enable ");
                     string label=Localization.Format("Preview for {0}",orderRow&&name.StartsWith(enablePrefix,StringComparison.Ordinal)?name[enablePrefix.Length..]:name);
-                    var disclose=Icons.Button("chevron-right",label,()=>
+                    var disclose=Icons.Button("eye",label,()=>
                     {
                         if(desktopRail)
                         {
@@ -321,23 +344,24 @@ public sealed partial class SettingsWindow
                             if(islandRow&&preview.Tag is Border frame)frame.BringIntoView();
                         }
                         else InspectSetting(source,preview,Draw,PreviewRequest.ToggleInline);
-                    },false,22);
+                    },false,24);
+                    disclose.Content=Icons.Create("eye",13,SettingsTheme.Quiet);
                     disclose.ToolTip=label;
                     selectedDisclosure=disclose;
                     firstDisclosure??=disclose;
                     disclose.Margin=new(0,0,3,0);
                     AutomationProperties.SetAutomationId(disclose,(desktopRail?"preview:":"inline-preview:")+rowId);
-                    AutomationProperties.SetItemStatus(disclose,Localization.Text("Collapsed"));
+                    AutomationProperties.SetItemStatus(disclose,Localization.Text("Not selected"));
                     if(glyph!=null)
                     {
-                        var symbol=Icons.Create(glyph,16,Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Lime);
+                        var symbol=Icons.Create(glyph,16,SettingsTheme.Bone);
                         symbol.Tag=glyph;
                         disclose.Content=symbol;
                         disclose.Width=32;
                         disclose.Height=32;
                         disclose.Padding=new(0);
                         disclose.Margin=new(0,0,8,0);
-                        disclose.Background=Accessibility.HighContrast?SystemColors.WindowBrush:MayFinderAppearance.Light?UI.Brush("#E3ECE2"):UI.Brush("#1D2724");
+                        disclose.Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.Card;
                         disclose.BorderBrush=SettingsTheme.LineSoft;
                         disclose.BorderThickness=new(1);
                         disclose.Tag=new CornerRadius(7);
@@ -364,10 +388,18 @@ public sealed partial class SettingsWindow
                         if(thumbnail!=null)thumbnail.MouseLeftButtonDown+=(_,_)=>Activate();
                         if(orderRow)
                             foreach(var grip in SettingTree(anchor).OfType<Button>())grip.GotKeyboardFocus+=(_,_)=>Activate();
+                        // A click anywhere on a widget or tile row (not its switch) shows that widget's own example.
+                        if(orderRow)anchor.PreviewMouseLeftButtonUp+=(_,e)=>
+                        {
+                            for(var hit=e.OriginalSource as DependencyObject;hit!=null&&!ReferenceEquals(hit,anchor);hit=VisualTreeHelper.GetParent(hit))
+                                if(hit is ToggleButton)return;
+                            Activate();
+                        };
                         source.Unloaded+=(_,_)=>Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,()=>
                         {
-                            if(ReferenceEquals(inspectedSetting,source)&&(!source.IsLoaded||!SettingTree(page).Contains(source)))
-                                CloseSettingInspector();
+                            if(!ReferenceEquals(inspectedSetting,source)||SettingTree(page).Contains(source))return;
+                            CloseSettingInspector();
+                            RestoreWorkspaceOverview();
                         });
                     }
 
@@ -403,29 +435,27 @@ public sealed partial class SettingsWindow
                 {
                     // Keep compound selectors on their own line when their
                     // values and preview buttons cannot fit side by side.
-                    bool stack=sources.Length>1&&row.ActualWidth<438;
+                    bool stack=sources.Length>1&&row.ActualWidth<438*Accessibility.TextScale;
                     Grid.SetRow(anchor,stack?1:0);
                     Grid.SetColumn(anchor,stack?0:2);
                     Grid.SetColumnSpan(anchor,stack?4:1);
-                    visuals.Visibility=row.ActualWidth<255?Visibility.Collapsed:Visibility.Visible;
+                    // The form control takes priority over decorative artwork.
+                    visuals.Visibility=row.ActualWidth<310*Accessibility.TextScale?Visibility.Collapsed:Visibility.Visible;
                 };
                 var rowFrame=new Border
                 {
-                    Child=body,Padding=new(5,4,5,4),BorderThickness=new(1),Margin=new(0,0,0,7),
-                    BorderBrush=SettingsTheme.Line,Background=SettingsTheme.Card,CornerRadius=new(9),Tag=firstDisclosure
+                    Child=body,Padding=new(5,5,6,5),BorderThickness=new(0,0,0,1),
+                    BorderBrush=SettingsTheme.LineSoft,Background=Brushes.Transparent,
+                    MinHeight=50,Tag=firstDisclosure
                 };
                 rowFrame.SetBinding(UIElement.VisibilityProperty,new Binding(nameof(Visibility)){Source=anchor,Mode=BindingMode.OneWay});
                 if(islandRow)
                 {
                     rowFrame.MinHeight=57;
                     rowFrame.Padding=new(6,4,8,4);
-                    rowFrame.Margin=new(0);
-                    rowFrame.Background=Brushes.Transparent;
-                    rowFrame.BorderBrush=SettingsTheme.LineSoft;
-                    rowFrame.BorderThickness=new(0,0,0,1);
-                    body.VerticalAlignment=VerticalAlignment.Center;
-                    MayFinderAppearance.Preserve(rowFrame);
                 }
+                body.VerticalAlignment=VerticalAlignment.Center;
+                MayFinderAppearance.Preserve(rowFrame);
                 preview.Tag=rowFrame;
                 if(desktopRail)rowFrame.PreviewMouseLeftButtonDown+=(_,_)=>
                 {
@@ -433,8 +463,13 @@ public sealed partial class SettingsWindow
                 };
                 body.Children.Add(row);
                 body.Children.Add(preview);
+                int pairKind=sources.Length!=1?0:anchor is CheckBox?1:
+                    sources[0] is ComboBox && anchor is Grid selector &&
+                    selector.Children.OfType<Control>().Count()==1?2:0;
+                rowFrame.SetValue(CompatibleEditorRowProperty,pairKind);
                 parent.Children.Insert(index,rowFrame);
             }
+            if(desktopRail)PairCompatibleEditorRows(section);
         }
     }
 }

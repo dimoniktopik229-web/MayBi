@@ -28,6 +28,7 @@ internal sealed class ScreenRecordingService : IDisposable
     private Recorder? recorder;
     private FileStream? output;
     private string outputPath = "";
+    private string? finalizeError;
     private TaskCompletionSource<CaptureRecordingResult>? completion;
     private readonly Stopwatch clock = new();
     private int disposed;
@@ -88,7 +89,7 @@ internal sealed class ScreenRecordingService : IDisposable
             // The library's filename overload fails on existing files without
             // checking SHCreateStreamOnFileEx's HRESULT. Own a checked stream so
             // both Save dialog overwrite and a compatibility retry are reliable.
-            outputPath = path;
+            outputPath = path; finalizeError = null;
             output = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read);
             current.Record(output);
         }, token);
@@ -177,15 +178,19 @@ internal sealed class ScreenRecordingService : IDisposable
             // Stop is also used after a terminal callback and may be repeated.
             // Preserve its result after cleanup instead of turning a failed
             // recording into a successful save on the next Stop.
-            if (recorder == null) return completion?.Task is { IsCompletedSuccessfully: true } finished
+            if (recorder == null) return finalizeError != null ? new(outputPath, finalizeError) : completion?.Task is { IsCompletedSuccessfully: true } finished
                 ? finished.Result : new(outputPath, null);
             await Task.Run(() => recorder.Stop()); clock.Stop();
             // A timeout cannot interrupt native finalization. Disposing an
             // active native manager suppresses its terminal callback while
             // still waiting for the same worker, losing the eventual result.
             // Retain ownership until that callback, then release normally.
-            var result = await Finished;
-            return result;
+            // Bound the wait: a native recorder that never reports completion
+            // must not leave Stop/Pause/Start waiting on this gate forever.
+            var completed = Finished;
+            if (await Task.WhenAny(completed, Task.Delay(TimeSpan.FromMinutes(2))) != completed)
+                return new(outputPath, finalizeError = "The video could not be finalized. Try recording again.");
+            return await completed;
         }
         finally { try { await Release(); } finally { commands.Release(); } }
     }
@@ -204,6 +209,8 @@ internal sealed class ScreenRecordingService : IDisposable
     public void Dispose()
     {
         if(Interlocked.Exchange(ref disposed,1)!=0)return;
+        // Only an active recording needs finalizing; otherwise never block the caller (often the UI thread).
+        if(recorder==null)return;
         try { Task.Run(Stop).Wait(TimeSpan.FromSeconds(35)); }
         catch { /* A failed recorder has no further usable output. */ }
     }

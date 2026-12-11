@@ -38,8 +38,13 @@ internal sealed class LatestWallpaperWork<TRequest,TResult>:IDisposable
         {
             while(!disposed&&pending is {} next)
             {
-                pending=null;var result=await work(next.Request);
-                if(!disposed&&next.Version==version)apply(next.Request,result);
+                pending=null;
+                try
+                {
+                    var result=await work(next.Request);
+                    if(!disposed&&next.Version==version)apply(next.Request,result);
+                }
+                catch(Exception){/* One failed request must not stop the queue from draining newer ones. */}
             }
         }
         finally{running=false;}

@@ -22,6 +22,15 @@ internal sealed class SettingsDraft
 
     internal Settings Working { get; }
     internal bool IsDirty => !JsonNode.DeepEquals(baseline, Snapshot(Working));
+    internal int ChangeCount
+    {
+        get
+        {
+            var edited = Snapshot(Working);
+            return edited.Count(item => !baseline.ContainsKey(item.Key) || !JsonNode.DeepEquals(baseline[item.Key], item.Value))
+                + baseline.Count(item => !edited.ContainsKey(item.Key));
+        }
+    }
     internal bool BackupOnApply { get; private set; }
 
     internal void Stage(Settings candidate, bool needsBackup = false)
@@ -35,6 +44,19 @@ internal sealed class SettingsDraft
         baseline = Snapshot(live);
         CopyValues(baseline.Deserialize<Settings>()!, Working);
         BackupOnApply = false;
+    }
+
+    internal void AcceptExplorerStyleDisabled()
+    {
+        baseline[nameof(Settings.ExplorerStyleEnabled)] = false;
+        Working.ExplorerStyleEnabled = false;
+    }
+
+    internal void AcceptExplorerReplacementDisabled()
+    {
+        AcceptExplorerStyleDisabled();
+        baseline[nameof(Settings.ExplorerReplacementEnabled)] = false;
+        Working.ExplorerReplacementEnabled = false;
     }
 
     internal bool ApplyTo(Settings live, Action<Settings>? persist = null)

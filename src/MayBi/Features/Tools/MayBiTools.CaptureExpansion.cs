@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -44,11 +45,7 @@ internal sealed partial class MayBiTools
             var devices = new List<(string Id, string Label)> { ("", Localization.Text("Windows default device")) };
             try
             {
-                if (!App.DiagnosticMode)
-                {
-                    if (microphone) devices.AddRange(ScreenRecorderLib.Recorder.GetSystemAudioCaptureDevices().Select(d => (d.DeviceName, d.FriendlyName)));
-                    else devices.AddRange(ScreenRecorderLib.Recorder.GetSystemAudioLoopbackDevices().Select(d => (d.DeviceName, d.FriendlyName)));
-                }
+                if (!App.DiagnosticMode) devices.AddRange(RecordingAudioEndpoints(microphone));
             }
             catch (Exception ex) { p.Children.Add(CaptureText(CaptureError(ex), 11, true)); }
             string selected = microphone ? s.CaptureMicrophoneEndpoint : s.CaptureSystemEndpoint;
@@ -63,6 +60,14 @@ internal sealed partial class MayBiTools
         p.Children.Add(CaptureText("Devices are recorded only when their sound switches above are enabled. System sound includes all apps playing on the selected output.", 11, true));
         return new Expander { Header = Localization.Text("Advanced recording settings"), Content = p, Margin = new(0, 8, 0, 4) };
     }
+
+    // Keep mixed-mode binding inside the guarded settings call.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (string Id, string Label)[] RecordingAudioEndpoints(bool microphone) =>
+        microphone
+            ? ScreenRecorderLib.Recorder.GetSystemAudioCaptureDevices().Select(d => (d.DeviceName, d.FriendlyName)).ToArray()
+            : ScreenRecorderLib.Recorder.GetSystemAudioLoopbackDevices().Select(d => (d.DeviceName, d.FriendlyName)).ToArray();
+
     private FrameworkElement OcrTranslationPanel()
     {
         var p = new StackPanel(); p.Children.Add(CaptureText("Translate recognized text", 13));
@@ -70,7 +75,7 @@ internal sealed partial class MayBiTools
         var assistant = App.Assistant;
         AssistantProvider[] providers = [];
         var provider = new ComboBox { MinHeight = 32, Margin = new(0, 5, 0, 6) }; UI.LocalizedName(provider, "Translation provider");
-        var target = UI.Input("Translation target language", "Русский"); target.MaxLength = 80; p.Children.Add(SecondaryRow(true,SecondaryField("Translation provider",provider),SecondaryField("Translation target language",target)));
+        var target = UI.Input("Translation target language", Localization.Language switch { "ru" => "Russian", "es" => "Spanish", "id" => "Indonesian", _ => "English" }); target.MaxLength = 80; p.Children.Add(SecondaryRow(true,SecondaryField("Translation provider",provider),SecondaryField("Translation target language",target)));
         var result = UI.Input("Translated text", ""); result.IsReadOnly = true; result.AcceptsReturn = true; result.TextWrapping = TextWrapping.Wrap; result.MinHeight = 100; result.MaxHeight = 240; result.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         var status = CaptureText("Configure a text provider in assistant settings first.", 11, true);
         bool alive = true, busy = false;
@@ -144,6 +149,12 @@ internal sealed partial class MayBiTools
         var p = new StackPanel(); if(navigation==null)p.Children.Add(CaptureText("MayBi media player", 15));
         p.Children.Add(CaptureText("Open a local photo, audio, or video file. Photos support zoom and rotation; videos support timeline repeat. Windows provides the media codecs.", 12, true));
         var status = CaptureText("", 11, true);
+        p.Children.Add(CaptureButton("Open media library", () =>
+        {
+            if (App.DiagnosticMode) { status.Text = Localization.Text("Local file playback requires an explicit live user action."); return; }
+            try { LocalMediaRegistration.LaunchWorkspace(); }
+            catch (Exception ex) { status.Text = CaptureError(ex); }
+        }));
         p.Children.Add(CaptureButton("Choose local media…", () =>
         {
             if (App.DiagnosticMode) { status.Text = Localization.Text("Local file playback requires an explicit live user action."); return; }
@@ -153,10 +164,8 @@ internal sealed partial class MayBiTools
             if (!LocalMiniPlayerWindow.IsLocalFile(picker.FileName)) { status.Text = Localization.Text("Choose a local media file."); return; }
             try
             {
-                Window window = LocalPhotoViewerWindow.IsSupportedImage(picker.FileName)
-                    ? new LocalPhotoViewerWindow(picker.FileName, App.Settings)
-                    : new LocalMiniPlayerWindow(picker.FileName, App.Settings);
-                TrackCaptureWindow(window); window.Show();
+                if (!LocalMediaRegistration.LaunchViewer(picker.FileName))
+                    status.Text = Localization.Text("The media window could not be opened.");
             }
             catch (Exception ex) { status.Text = CaptureError(ex); }
         })); p.Children.Add(status); return p;
@@ -164,7 +173,8 @@ internal sealed partial class MayBiTools
     private void TrackCaptureWindow(Window window)
     {
         // Bound retained images and decoders; closing a previous window releases its resources.
-        if (captureFloatingWindows.Count >= 6) captureFloatingWindows[0].Close();
+        // Screenshot editors may hold unsaved work, so only viewers and pins are auto-closed; editors stay until the user closes them.
+        if (captureFloatingWindows.Count >= 6 && captureFloatingWindows.Find(w => w is not ScreenshotEditorWindow) is { } oldest) oldest.Close();
         captureFloatingWindows.Add(window); window.Closed += (_, _) => captureFloatingWindows.Remove(window);
     }
 }

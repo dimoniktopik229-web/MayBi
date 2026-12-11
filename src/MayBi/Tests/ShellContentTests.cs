@@ -30,9 +30,9 @@ internal static class ShellContentTests
             settings.StartRecommendedApps=true;settings.StartRecommendedRows=1;Assert(StartContent.Visible(fixture,settings).Length==2);
             settings.StartContentEnabled=false;Assert(StartContent.Visible(fixture,settings).Length==0);
         });
-        test("Shell content Recent retains one entry per kind and expands local entries",()=>
+        test("Shell content Recent shows the four newest and expands local entries",()=>
         {
-            var settings=new Settings();Assert(StartContent.Visible(fixture,settings).Length==2&&StartContent.Visible(fixture,settings,true).Length==8);
+            var settings=new Settings();Assert(StartContent.Visible(fixture,settings).Length==6&&StartContent.Visible(fixture,settings,true).Length==8);
         });
         test("Shell desktop diagnostics never call the injected Shell API",()=>
         {

@@ -1,8 +1,12 @@
 using System;
+using System.Linq;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace MayBi;
 
@@ -21,6 +25,59 @@ internal static class CornerStartTests
             }
             var invalid=new Settings{StartMenuCorner="bad",StartMenuMonitor=null!};invalid.Normalize();
             Assert(invalid.StartMenuCorner=="BottomRight" && invalid.StartMenuMonitor=="","Invalid settings were not repaired.");
+        });
+        test("Corner Start icon choices survive save, older profiles and category reset",()=>
+        {
+            foreach(string style in CornerStartIcon.Styles)
+            {
+                var original=new Settings{StartMenuIconStyle=style,StartMenuCorner="TopLeft",MayDockEnabled=false};
+                var copy=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(original))!;copy.Normalize();
+                Assert(copy.StartMenuIconStyle==style&&copy.StartMenuCorner=="TopLeft"&&!copy.MayDockEnabled,"Saving the icon changed another desktop preference.");
+                var reset=PreferenceReset.ResetCandidate(copy,"StartPet");
+                Assert(reset.StartMenuIconStyle=="Concept10"&&reset.StartMenuCorner=="TopLeft"&&!reset.MayDockEnabled&&copy.StartMenuIconStyle==style,"Resetting Start changed another module or the input profile.");
+            }
+            var older=JsonSerializer.Deserialize<Settings>("{\"StartMenuEnabled\":false,\"StartMenuCorner\":\"TopLeft\"}")!;older.Normalize();
+            Assert(older.StartMenuIconStyle=="Concept10"&&!older.StartMenuEnabled&&older.StartMenuCorner=="TopLeft","An older profile did not retain its existing settings.");
+            foreach(string? invalid in new string?[]{null,"", "unknown"})
+            {
+                var recovered=new Settings{StartMenuIconStyle=invalid!};recovered.Normalize();
+                Assert(recovered.StartMenuIconStyle=="Concept10","An unsupported icon was not repaired.");
+            }
+            var legacyWindows=new Settings{StartMenuIconStyle="Windows"};legacyWindows.Normalize();
+            Assert(legacyWindows.StartMenuIconStyle=="WindowsBlue","The earlier Windows identity did not retain a Windows icon.");
+            var route=PanelSettingPreviews.All.Single(entry=>entry.Key==nameof(Settings.StartMenuIconStyle));
+            Assert(route.Category=="StartPet"&&route.Section=="Start mascot","Icon previews are registered under the wrong settings category.");
+        });
+        test("Windows Start materials render distinct colors with the same transparent silhouette",()=>
+        {
+            byte[]? contour=null,firstMaterial=null;
+            foreach(string style in CornerStartIcon.Styles.Where(style=>style.StartsWith("Windows",StringComparison.Ordinal)))
+            {
+                var visual=CornerStartIcon.Create(new Settings{StartMenuIconStyle=style},48,Brushes.White);
+                Assert(!visual.IsHitTestVisible&&AutomationProperties.GetAutomationId(visual)=="MayBiStartIcon:"+style,"The icon blocks the trigger or loses its identity.");
+                visual.Measure(new Size(48,48));visual.Arrange(new Rect(0,0,48,48));
+                var bitmap=new RenderTargetBitmap(48,48,96,96,PixelFormats.Pbgra32);bitmap.Render(visual);
+                var pixels=new byte[48*48*4];bitmap.CopyPixels(pixels,48*4,0);
+                var alpha=Enumerable.Range(0,48*48).Select(index=>(byte)(pixels[index*4+3]>0?1:0)).ToArray();
+                Assert(alpha.Any(value=>value==1)&&pixels[(24*48+24)*4+3]==0,"The standard four-pane cross is not transparent.");
+                if(contour!=null)Assert(contour.SequenceEqual(alpha),"Changing the material changed the Windows silhouette.");
+                if(firstMaterial!=null&&!Accessibility.HighContrast)Assert(!firstMaterial.SequenceEqual(pixels),"Windows materials are visually identical.");
+                contour=alpha;firstMaterial=pixels;
+            }
+            var approved=CornerStartIcon.Create(new Settings{StartMenuIconStyle="Concept10"},48,Brushes.White);
+            Assert(approved is Image{Source:BitmapSource{PixelWidth:>0,PixelHeight:>0}},"The approved concept 10 artwork did not load.");
+        });
+        test("Spark is a distinct Start icon with a transparent painted footprint",()=>
+        {
+            Assert(CornerStartIcon.Styles.Contains("Spark"),"The Spark choice is missing.");
+            var visual=CornerStartIcon.Create(new Settings{StartMenuIconStyle="Spark"},48,Brushes.White);
+            Assert(visual is CornerStartSpark&&!visual.IsHitTestVisible&&AutomationProperties.GetAutomationId(visual)=="MayBiStartIcon:Spark",
+                "The Spark renderer misplaced activation or automation identity.");
+            visual.Measure(new Size(48,48));visual.Arrange(new Rect(0,0,48,48));
+            var bitmap=new RenderTargetBitmap(48,48,96,96,PixelFormats.Pbgra32);bitmap.Render(visual);
+            var pixels=new byte[48*48*4];bitmap.CopyPixels(pixels,48*4,0);
+            Assert(Enumerable.Range(0,48*48).Any(index=>pixels[index*4+3]>0)&&pixels[3]==0,
+                "The Spark launcher is blank or has an opaque rectangular background.");
         });
         test("Corner Start monitoring retains clickable tiles through changing measurements",()=>
         {

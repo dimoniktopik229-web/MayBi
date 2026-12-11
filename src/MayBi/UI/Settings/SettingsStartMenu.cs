@@ -16,6 +16,11 @@ public sealed partial class SettingsWindow
         var s=Draft;var body=new StackPanel();
         var finderStyle=new ComboBox{SelectedValuePath="Tag"};foreach(var choice in new[]{(Id:"Glass",Caption:"Liquid glass"),(Id:"Dark",Caption:"Black theme"),(Id:"Light",Caption:"White theme"),(Id:"System",Caption:"Follow Windows")})finderStyle.Items.Add(new ComboBoxItem{Tag=choice.Id,Content=Localization.Text(choice.Caption)});UI.LocalizedName(finderStyle,"MayFinder appearance");finderStyle.SelectedValue=s.MayFinderStyle;finderStyle.SelectionChanged+=(_,_)=>{if(finderStyle.SelectedValue is string value){s.MayFinderStyle=value;Save();}};body.Children.Add(finderStyle);
 
+        var rightCapsule=Check("Show right capsule",s.MayFinderRightCapsuleEnabled,value=>s.MayFinderRightCapsuleEnabled=value);
+        AutomationProperties.SetAutomationId(rightCapsule,"Show right capsule");
+        AutomationProperties.SetHelpText(rightCapsule,Localization.Text("Show input language, system tray, notifications and quick controls beside the island."));
+        body.Children.Add(rightCapsule);
+        body.Children.Add(UI.Caption("Show input language, system tray, notifications and quick controls beside the island.",11,UI.Muted));
         page.Children.Add(Section("MayFinder appearance",body));
         FinderSlotSettings();
         FinderCapsuleSizingSettings();
@@ -37,11 +42,13 @@ public sealed partial class SettingsWindow
         StartMonitoringSettings();
         var s=Draft;var body=new StackPanel();var placement=new StackPanel();var behavior=new StackPanel();
         body.Children.Add(Check("Enable MayBi Start",s.StartMenuEnabled,value=>s.StartMenuEnabled=value));
+        var appearance=UI.CaptionButton("Start appearance",()=>Navigate(StartMenuAppearanceCategory));
+        AutomationProperties.SetAutomationId(appearance,"StartMenuAppearanceLink");body.Children.Add(appearance);
         body.Children.Add(StartContentOptions());
-        behavior.Children.Add(Check("Win opens MayBi Start",s.StartMenuWinKey,value=>s.StartMenuWinKey=value));
+        behavior.Children.Add(WindowsIntegrationLink("winStart"));
         behavior.Children.Add(UI.Caption("Win → MayBi · Ctrl+Win → Windows. Other Win shortcuts keep working. Turn this off to restore the normal Windows key.",11,UI.Muted));
-        behavior.Children.Add(UI.Caption("In games and fullscreen mode, keyboard interception is automatically suspended.",11,UI.Muted));
         behavior.Children.Add(Check("Show Phone Link beside Start",s.StartMenuPhonePanel,value=>s.StartMenuPhonePanel=value));
+        behavior.Children.Add(Check("Ask for a second click before shutting down",s.StartPowerConfirm,value=>s.StartPowerConfirm=value));
         placement.Children.Add(UI.Caption("Screen corner",12,UI.Muted));
         var corner=new ComboBox{SelectedValuePath="Tag"};
         string[] corners=["Bottom right","Bottom left","Top right","Top left"];
@@ -54,17 +61,19 @@ public sealed partial class SettingsWindow
         }
         corner.SelectedValue=s.StartMenuCorner;
         UI.LocalizedName(corner,"MayBi Start corner");
+        AppearanceOptions.Decorate(corner,"desktop-start",s,CornerStartLayout.Corners);
         corner.SelectionChanged+=(_,_)=>{if(corner.SelectedValue is string id){s.StartMenuCorner=id;Save();}};
         placement.Children.Add(corner);
         placement.Children.Add(UI.Caption("Screen",12,UI.Muted));
         var screens=Forms.Screen.AllScreens;var monitor=new ComboBox{ItemTemplate=Localization.OptionTemplate,Tag=Array.FindIndex(screens,screen=>screen.Primary)+1};monitor.Items.Add("Primary display (automatic)");
         foreach(var screen in screens)monitor.Items.Add(screen.DeviceName+" · "+screen.Bounds.Width+" × "+screen.Bounds.Height);
         monitor.SelectedIndex=Array.FindIndex(screens,item=>item.DeviceName==s.StartMenuMonitor)+1;UI.LocalizedName(monitor,"MayBi Start display");
+        AppearanceOptions.Decorate(monitor,"desktop-display",s);
         monitor.SelectionChanged+=(_,_)=>{if(monitor.SelectedIndex>=0){s.StartMenuMonitor=monitor.SelectedIndex==0?"":screens[monitor.SelectedIndex-1].DeviceName;Save();}};placement.Children.Add(monitor);
-        placement.Children.Add(UI.Caption("The drop sits at the corner of the work area and leaves the Windows taskbar accessible. Hover to wink; click to open. Esc or a click outside closes the menu.",12,UI.Muted));
+        placement.Children.Add(UI.Caption("MayBi Start sits at the corner of the work area. Click to open it. Esc or a click outside closes the menu.",12,UI.Muted));
+        placement.Children.Add(UI.Caption("Drag the free edges or corner of the open Start to resize it.",12,UI.Muted));
+        placement.Children.Add(UI.CaptionButton("Reset Start size",()=>{s.StartMenuWidth=s.StartMenuHeight=0;Save();Navigate("StartMenu");}));
         body.Children.Add(UI.Caption("Manage pinned apps in Shortcuts. Search also finds Notes, Timer, Calendar, Clipboard and File shelf.",12,UI.Muted));
-        behavior.Children.Add(Check("Little surprises",s.StartMenuPlayful,value=>s.StartMenuPlayful=value));
-        behavior.Children.Add(UI.Caption("The drop blinks, tilts and shares a tiny thought when you tap its face. No sounds or idle animations.",12,UI.Muted));
         var tryStart=UI.CaptionButton("Try MayBi Start",app.OpenStartMenu,true);
         MayFinderAppearance.Preserve(tryStart);
         tryStart.Loaded+=(_,_)=>tryStart.Foreground=WallpaperButtonInk(tryStart.Background);

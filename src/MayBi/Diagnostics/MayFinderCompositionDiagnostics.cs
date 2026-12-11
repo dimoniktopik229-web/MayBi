@@ -34,12 +34,42 @@ internal static class MayFinderCompositionDiagnostics
                 if((x/cell+y/cell)%2==0)dc.DrawRectangle(b,null,new Rect(x,y,Math.Min(cell,ActualWidth-x),Math.Min(cell,ActualHeight-y)));
         }
     }
+    private sealed class PhoneDocument(bool light):FrameworkElement
+    {
+        protected override void OnRender(DrawingContext dc)
+        {
+            var canvas=UI.Brush(light?"#F5F7FA":"#232831");
+            var sidebar=UI.Brush(light?"#E6ECF1":"#1E2229");
+            var ink=UI.Brush(light?"#324050":"#DDE5EE");
+            var rule=UI.Brush(light?"#CBD5E0":"#394653");
+            double split=ActualWidth*.43;
+            dc.DrawRectangle(canvas,null,new Rect(RenderSize));
+            dc.DrawRectangle(sidebar,null,new Rect(0,0,split,ActualHeight));
+            Label("Тестовый редактор",24,22,40);
+            Label("Тестовый документ  /  План встречи",18,split+22,40);
+            Label("Документы",15,22,92);
+            for(int i=0;i<9;i++)
+            {
+                double y=142+i*34;
+                if(y+24>ActualHeight)break;
+                Label($"Тестовая заметка {i+1:00}",13,28,y);
+                dc.DrawRectangle(rule,null,new Rect(split+30,y+2,Math.Max(1,(ActualWidth-split-60)*(i%2==0?.94:.69)),3));
+                dc.DrawRectangle(rule,null,new Rect(split+30,y+10,Math.Max(1,(ActualWidth-split-60)*(i%3==0?.73:.86)),2));
+            }
+            void Label(string value,double size,double x,double y)
+            {
+                var text=new FormattedText(value,System.Globalization.CultureInfo.CurrentUICulture,FlowDirection.LeftToRight,
+                    new Typeface("Segoe UI"),size,ink,VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                dc.DrawText(text,new Point(x,y));
+            }
+        }
+    }
     private sealed record SceneResult(string Name,MayFinderGlass.ShapeSnapshot Region,string Material,double DpiScale,int OutsideSamples,int OutsideMaxDelta,double InteriorContrastRatio,bool InsideChanged);
     internal static IntPtr HitPoint(int x,int y)=>new((long)(((uint)(ushort)y<<16)|(ushort)x));
     internal static bool CanRunVisibleFixture(string[] args)=>args.Contains("--isolated-diagnostics")&&args.Contains("--allow-visible-composition-fixture");
     internal static bool RefuseUnauthorizedEntry(string[] args)
     {
-        if(!(args.Contains("--mayfinder-composition-only")||args.Contains("--mayfinder-reading-native-only")||args.Contains("--capsule-glass-recovery-only"))||CanRunVisibleFixture(args))return false;
+        if(!(args.Contains("--mayfinder-composition-only")||args.Contains("--mayfinder-reading-native-only")||args.Contains("--capsule-glass-recovery-only")||args.Contains("--stage-monitors-native-only")||args.Contains("--phone-link-routes-live")||args.Contains("--library-live-input-only"))||CanRunVisibleFixture(args))return false;
         const string message="REFUSED: Visible compositor fixture requires --isolated-diagnostics and --allow-visible-composition-fixture. No diagnostic windows were created.";
         int at=Array.IndexOf(args,"--diagnostics");
         if(at>=0&&at+1<args.Length){Directory.CreateDirectory(args[at+1]);File.WriteAllText(Path.Combine(args[at+1],"integration-report.txt"),message);}
@@ -55,7 +85,13 @@ internal static class MayFinderCompositionDiagnostics
         if(fixtureWidth<700||fixtureHeight<620)throw new InvalidOperationException("No screen area large enough for the fully synthetic compositor fixture; capture refused.");
         check("Normal MayFinder constructor creates no synthetic desktop fixture",!System.Windows.Application.Current.Windows.OfType<Window>().Any(w=>w.Title=="MayBi synthetic compositor checkerboard"));
         var checkerboard=new Checkerboard();
-        var fixture=new Window{Title="MayBi synthetic compositor checkerboard",WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,Width=fixtureWidth/scale,Height=fixtureHeight/scale,Left=(area.Left+32)/scale,Top=(area.Top+32)/scale,ShowInTaskbar=false,ShowActivated=false,Topmost=true,Background=Brushes.Teal,Content=checkerboard};
+        var args=Environment.GetCommandLineArgs();
+        bool phoneOnly=args.Contains("--composition-phone-probe-only"),dockAndStart=args.Contains("--composition-dock-start-probe-only");
+        bool miniWidgetRail=args.Contains("--composition-mini-widget-rail-only");
+        bool documentFixture=phoneOnly||dockAndStart||miniWidgetRail;
+        var fixture=new Window{Title=documentFixture?"Тестовый документ MayBi":"MayBi synthetic compositor checkerboard",
+            WindowStyle=documentFixture?WindowStyle.SingleBorderWindow:WindowStyle.None,ResizeMode=documentFixture?ResizeMode.CanResize:ResizeMode.NoResize,
+            Width=fixtureWidth/scale,Height=fixtureHeight/scale,Left=(area.Left+32)/scale,Top=(area.Top+32)/scale,ShowInTaskbar=false,ShowActivated=false,Topmost=true,Background=Brushes.Teal,Content=checkerboard};
         var phone=new StartCompanionPanel(app,_=>throw new InvalidOperationException("Synthetic phone actions are forbidden."),()=>{},()=>{},true);
         phone.UsePhoneOnly();phone.SetPhone(new(true,"Синтетический телефон",IntPtr.Zero,Rect.Empty,"fixture"));
         var notices=new StartCompanionPanel(app,_=>throw new InvalidOperationException("Synthetic phone actions are forbidden."),()=>{},()=>{},true);notices.UseNotificationsOnly();
@@ -67,6 +103,15 @@ internal static class MayFinderCompositionDiagnostics
         {
             if(!fixture.IsVisible||!Native.GetWindowRect(FixtureHandle(),out var r))throw new InvalidOperationException("Synthetic fixture is not visible.");
             var rect=new DrawingRect(r.Left,r.Top,r.Right-r.Left,r.Bottom-r.Top);
+            if(documentFixture&&fixture.Content is FrameworkElement client)
+            {
+                // A standard window has invisible DWM resize borders. Only the
+                // verified opaque client area can be used for the pixel copy.
+                var topLeft=client.PointToScreen(new Point(2,2));
+                var bottomRight=client.PointToScreen(new Point(client.ActualWidth-2,client.ActualHeight-2));
+                rect=DrawingRect.FromLTRB((int)Math.Ceiling(topLeft.X),(int)Math.Ceiling(topLeft.Y),
+                    (int)Math.Floor(bottomRight.X),(int)Math.Floor(bottomRight.Y));
+            }
             if(!screen.Bounds.Contains(rect))throw new InvalidOperationException("Synthetic fixture extends beyond the physical monitor; capture refused.");
             return rect;
         }
@@ -183,6 +228,258 @@ internal static class MayFinderCompositionDiagnostics
         async Task Scene(Window window,string name,Action show)
         {
             HideSurfaces();await Settle();using var baseline=Capture(name+"-baseline");show();window.Show();MoveInside(window);await Settle();using var after=Capture(name);Assess(window,name,baseline,after);window.Hide();
+        }
+        async Task VerifyPhoneOverDocument()
+        {
+            app.Settings.MayFinderStyle="Glass";app.Settings.GlassOpacity=GlassTransparency.DefaultOpacity;
+            app.Settings.GlassPalette="Neutral";app.Settings.ReduceMotion=true;app.ChangeSettings();
+            var proof=new List<object>();
+            foreach(bool light in new[]{true,false})
+            {
+                string name="phone-over-"+(light?"light":"dark")+"-window";
+                HideSurfaces();fixture.Content=new PhoneDocument(light);await Settle();
+                using var baseline=Capture(name+"-background");
+                var frame=FixtureBounds();
+                phone.Place(frame.Left+44,frame.Top+68,scale,Math.Min(414,(frame.Height-136)/scale),1);
+                if(!phone.IsVisible)phone.Show();
+                MoveInside(phone,Math.Min((frame.Width-(int)(phone.Width*scale))/2-4,(int)(360*scale)),68);
+                MayFinderGlass.Blur(phone,0);await Settle();using var clear=Capture(name+"-blur-off");
+                MayFinderGlass.Blur(phone,CornerStartVisual.BackdropBlur);await Settle();using var glass=Capture(name+"-glass");
+                Assess(phone,name,baseline,glass);
+                var handle=new WindowInteropHelper(phone).Handle;
+                if(!Native.GetWindowRect(handle,out var bounds))throw new InvalidOperationException("Missing native phone panel bounds.");
+                int left=bounds.Left-frame.Left,top=bounds.Top-frame.Top;
+                int width=bounds.Right-bounds.Left,height=bounds.Bottom-bounds.Top;
+                double EdgeContrast(DrawingBitmap bitmap)
+                {
+                    double sum=0;int count=0;
+                    for(int y=top+(int)(100*scale);y<top+height-(int)(58*scale);y++)
+                    for(int x=left+width-(int)(56*scale);x<left+width-(int)(24*scale);x+=2)
+                    {
+                        var a=bitmap.GetPixel(x,y);var b=bitmap.GetPixel(x,y+2);
+                        sum+=Math.Abs(a.R-b.R)+Math.Abs(a.G-b.G)+Math.Abs(a.B-b.B);count++;
+                    }
+                    return sum/Math.Max(1,count);
+                }
+                double off=EdgeContrast(clear),on=EdgeContrast(glass);
+                check(name+": actual blur softens fine document rules without replacing foreground",MayFinderGlass.BackdropActive(phone)&&off>.3&&on/off<.92);
+                proof.Add(new{Name=name,Native=MayFinderGlass.BackdropActive(phone),Blur=CornerStartVisual.BackdropBlur,DpiScale=scale,
+                    UnblurredEdgeContrast=off,BlurredEdgeContrast=on,Ratio=on/Math.Max(.001,off)});
+            }
+            File.WriteAllText(Path.Combine(directory,"phone-window-composition.json"),JsonSerializer.Serialize(proof,new JsonSerializerOptions{WriteIndented=true}));
+        }
+        async Task VerifyMiniWidgetRail()
+        {
+            var rail=finder.EdgeMonitoring??throw new InvalidOperationException("Missing native mini-widget rail.");
+            var settings=app.Settings;
+            settings.MayFinderStyle="Glass";settings.GlassOpacity=GlassTransparency.DefaultOpacity;settings.GlassPalette="Neutral";
+            settings.ReduceMotion=true;settings.StartMenuEnabled=false;settings.MayFinderMonitoringAutoHide=false;
+            settings.HideMaximized=settings.HideFullscreen=false;
+            SetPin("cpu","GlassFill","#C58A62");SetPin("ram","GlassIcon","");SetPin("gpu","GlassIcon","");
+            SetPin("disk-activity","GlassIcon","");SetPin("disk","GlassFill","#78AEB5");
+            const MayFinderEdgeDemand demand=MayFinderEdgeDemand.Cpu|MayFinderEdgeDemand.Ram|MayFinderEdgeDemand.Gpu|MayFinderEdgeDemand.Disk|MayFinderEdgeDemand.DiskActivity;
+            var proof=new List<object>();
+            try
+            {
+                foreach(bool light in new[]{true,false})
+                {
+                    string theme=light?"light":"dark";
+                    rail.Hide();HideSurfaces();fixture.Content=new PhoneDocument(light);await Settle();
+                    using var baseline=Capture("mini-widgets-"+theme+"-background");
+                    var frame=FixtureBounds();
+                    var work=new Rect(frame.Left+frame.Width*.47,frame.Top+Math.Round(127*scale),frame.Width*.46,frame.Height-Math.Round(191*scale));
+                    foreach(string direction in new[]{"Horizontal","Vertical"})
+                    {
+                        string name="mini-widgets-"+direction.ToLowerInvariant()+"-over-"+theme;
+                        settings.MayFinderMonitoringDirection=direction;settings.MayFinderMonitoringJoined=true;
+                        app.ChangeSettings();rail.DiagnosticShow(work,scale,"TopLeft",["C:"],demand);
+                        await Settle(220);rail.UpdateLayout();
+
+                        bool horizontal=direction=="Horizontal";
+                        var buttons=FindPinButtons();
+                        var positions=buttons.Select(button=>new Rect(button.TranslatePoint(new Point(),rail),button.RenderSize))
+                            .OrderBy(rect=>horizontal?rect.X:rect.Y).ToArray();
+                        check(name+": all five native pins are fully rendered",positions.Length==5&&positions.All(rect=>rect.Width>=35&&rect.Height>=35));
+                        if(positions.Length!=5)throw new InvalidOperationException("Could not inspect all five synthetic rail pins.");
+                        check(name+": pins align on one axis without overlap",positions.All(rect=>Math.Abs((horizontal?rect.Y:rect.X)-(horizontal?positions[0].Y:positions[0].X))<1)&&
+                            positions.Zip(positions.Skip(1),(a,b)=>horizontal?a.Right<=b.Left+.5:a.Bottom<=b.Top+.5).All(value=>value));
+
+                        var first=positions[0];var second=positions[1];
+                        var gap=horizontal?new Point((first.Right+second.Left)/2,(first.Top+first.Bottom)/2):
+                            new Point((first.Left+first.Right)/2,(first.Bottom+second.Top)/2);
+                        var center=new Point((first.Left+first.Right)/2,(first.Top+first.Bottom)/2);
+                        var contour=MayFinderGlass.Contour(rail);
+                        check(name+": one visible rounded backdrop bridges the pins",contour?.FillContains(gap)==true&&HasCommonBackdrop());
+                        var railHandle=new WindowInteropHelper(rail).Handle;
+                        var gapScreen=rail.PointToScreen(gap);
+                        var centerScreen=rail.PointToScreen(center);
+                        IntPtr Hit(Point screenPoint)=>SendMessage(railHandle,0x84,IntPtr.Zero,HitPoint((int)Math.Round(screenPoint.X),(int)Math.Round(screenPoint.Y)));
+                        check(name+": the glass gap passes native clicks through and the widget receives them",
+                            Hit(gapScreen)==new IntPtr(-1)&&Hit(centerScreen)!=new IntPtr(-1)&&
+                            !rail.ContainsScreenPoint(gapScreen)&&rail.ContainsScreenPoint(centerScreen));
+                        check(name+": the floating rail cannot take foreground activation",
+                            (Native.GetWindowLong(railHandle,-20)&0x08000000)!=0&&Native.GetForegroundWindow()!=railHandle);
+
+                        double strength=MayFinderGlass.DiagnosticBlur(rail);
+                        check(name+": real DWM backdrop is active",strength>0&&MayFinderGlass.BackdropActive(rail));
+                        using var glass=Capture(name);
+                        var iconContrast=positions.Min(rect=>
+                        {
+                            var sample=rail.PointToScreen(new Point(rect.Left+rect.Width*.77,rect.Top+rect.Height*.22));
+                            var background=glass.GetPixel((int)Math.Round(sample.X)-frame.Left,(int)Math.Round(sample.Y)-frame.Top);
+                            return ThemeInk.Contrast(Colors.White,Color.FromRgb(background.R,background.G,background.B));
+                        });
+                        check(name+": the ink backing reaches 4.5:1 contrast over the test window",iconContrast>=4.5);
+                        Assess(rail,name,baseline,glass);
+                        MayFinderGlass.Blur(rail,0);await Settle(160);
+                        using var clear=Capture(name+"-blur-off");
+                        MayFinderGlass.Blur(rail,strength);await Settle();
+                        int changed=CountComposedDifferences(clear,glass,frame,contour);
+                        check(name+": captured DWM pixels differ from translucency alone",changed>=12);
+                        proof.Add(new{Theme=theme,Direction=direction,Bounds=contour?.Bounds.ToString(),Count=positions.Length,Strength=strength,PixelsChanged=changed,MinimumGlyphBackingContrast=iconContrast});
+
+                        settings.MayFinderMonitoringJoined=false;app.ChangeSettings();await Settle();rail.UpdateLayout();
+                        check(name+": disabling the shared backdrop leaves the individual pin rail visible",
+                            FindPinButtons().Length==5&&!HasCommonBackdrop());
+                        rail.Hide();await Settle();
+                    }
+                }
+                settings.MayFinderMonitoringJoined=true;app.ChangeSettings();await Settle();
+                foreach(var button in FindPinButtons())rail.DiagnosticSetTucked(System.Windows.Automation.AutomationProperties.GetAutomationId(button)["EdgePin:".Length..],true);
+                check("Tucking the last pin releases the common backing instead of leaving an empty bar",!HasCommonBackdrop()||MayFinderGlass.Contour(rail)?.Bounds.IsEmpty==true);
+
+                var laterFrame=FixtureBounds();
+                var screenWork=new Rect(area.X,area.Y,area.Width,area.Height);
+                var draggedPin=new Rect(laterFrame.Right-90*scale,laterFrame.Bottom-88*scale,36*scale,36*scale);
+                settings.MayFinderMonitoringPositions["cpu"]=MayFinderMonitoringPlacement.Save(screen.DeviceName,screenWork,draggedPin);
+                var testWork=new Rect(laterFrame.Left+40*scale,laterFrame.Top+72*scale,laterFrame.Width-82*scale,laterFrame.Height-100*scale);
+                settings.MayFinderMonitoringDirection="Vertical";app.ChangeSettings();
+                rail.DiagnosticShow(testWork,scale,"TopLeft",["C:"],demand,freePlacement:true);
+                await Settle();
+                var beforeMove=MayFinderWindow.ScreenBounds(rail.FloatingWindows.Single(window=>window.IsVisible));
+                settings.MayFinderMonitoringDirection="Horizontal";app.ChangeSettings();await Settle();
+                var afterMove=MayFinderWindow.ScreenBounds(rail.FloatingWindows.Single(window=>window.IsVisible));
+                check("Changing the joined layout preserves the position of a moved pin",!beforeMove.IsEmpty&&beforeMove==afterMove&&FindPinButtons().Length==4);
+            }
+            finally
+            {
+                rail.Hide();
+                File.WriteAllText(Path.Combine(directory,"mini-widget-rail-composition.json"),JsonSerializer.Serialize(proof,new JsonSerializerOptions{WriteIndented=true}));
+            }
+
+            void SetPin(string id,string style,string color)
+            {
+                var appearance=MonitoringWidgetAppearance.Edit(settings,id);
+                appearance.Style=style;
+                appearance.FillColor=color;
+            }
+            Button[] FindPinButtons()=>Diagnostics.Descendants(rail).OfType<Button>().Where(button=>button.IsVisible&&
+                System.Windows.Automation.AutomationProperties.GetAutomationId(button).StartsWith("EdgePin:",StringComparison.Ordinal)).ToArray();
+            bool HasCommonBackdrop()=>Diagnostics.Descendants(rail).OfType<Border>().Any(item=>item.IsVisible&&
+                System.Windows.Automation.AutomationProperties.GetAutomationId(item)=="MonitoringRailBackdrop");
+            int CountComposedDifferences(DrawingBitmap clear,DrawingBitmap blurred,DrawingRect frame,Geometry? contour)
+            {
+                if(contour==null||!Native.GetWindowRect(new WindowInteropHelper(rail).Handle,out var bounds))return 0;
+                int changed=0;
+                for(int y=2;y<bounds.Bottom-bounds.Top-2;y++)
+                for(int x=2;x<bounds.Right-bounds.Left-2;x++)
+                {
+                    if(!contour.FillContains(new Point(x/scale,y/scale)))continue;
+                    int px=bounds.Left-frame.Left+x,py=bounds.Top-frame.Top+y;
+                    var old=clear.GetPixel(px,py);var actual=blurred.GetPixel(px,py);
+                    if(Math.Max(Math.Abs(old.R-actual.R),Math.Max(Math.Abs(old.G-actual.G),Math.Abs(old.B-actual.B)))>2)changed++;
+                }
+                return changed;
+            }
+        }
+        async Task VerifyDockAndStartOverDocument()
+        {
+            bool expectDockGlass=!args.Contains("--composition-dock-baseline");
+            var settings=app.Settings;
+            settings.MayFinderStyle="Glass";settings.GlassOpacity=GlassTransparency.DefaultOpacity;settings.GlassPalette="Neutral";
+            settings.ReduceMotion=true;settings.StartMenuEnabled=true;settings.StartMenuPhonePanel=false;
+            settings.StartMenuCorner="TopLeft";settings.HideFullscreen=false;settings.HideMaximized=false;
+            settings.MayDockEdge="Bottom";settings.MayDockMagnify=false;settings.MayDockSegmented=false;
+            app.ChangeSettings();
+            using var manager=new MayDockCoordinator(app,true,true);
+            var dock=new MayDockWindow(manager,app);
+            start=new CornerStartWindow(app,true);
+            start.SetRecentFixture([new("Тестовый документ",@"D:\Fixture\Document.txt","Recently opened",DateTime.Today)]);
+            var proof=new List<object>();
+            try
+            {
+                dock.SetEntries([
+                    new("sample-folder",new(){Name="Проводник",Target="explorer.exe"},true,[]),
+                    new("sample-settings",new(){Name="Параметры",Target="ms-settings:"},true,[])
+                ],IntPtr.Zero);
+                foreach(bool light in new[]{true,false})
+                {
+                    string theme=light?"light":"dark";
+                    HideSurfaces();fixture.Content=new PhoneDocument(light);await Settle();
+                    using var background=Capture($"dock-start-{theme}-background");
+                    var frame=FixtureBounds();
+                    dock.SetVisible(true,true);dock.UpdateLayout();dock.DiagnosticLook(true);
+                    MoveInside(dock,Math.Max(12,(frame.Width-(int)Math.Ceiling(dock.ActualWidth*scale))/2-4),(int)(286*scale));
+                    await Settle();
+                    using(var actual=Capture($"dock-over-{theme}-window"))
+                    {
+                        bool native=MayFinderGlass.BackdropActive(dock);
+                        check($"MayDock over {theme}: native material matches the requested baseline",native==expectDockGlass);
+                        double blur=MayFinderGlass.DiagnosticBlur(dock);
+                        if(expectDockGlass)
+                        {
+                            MayFinderGlass.Blur(dock,0);await Settle();
+                            using var clear=Capture($"dock-over-{theme}-window-blur-off");
+                            MeasureEvidence(dock,$"MayDock over {theme}",background,clear,actual,blur);
+                            MayFinderGlass.Blur(dock,blur);
+                        }
+                    }
+                    dock.SetVisible(false,true);HideSurfaces();await Settle();
+                    start.Show();
+                    start.DiagnosticCompositionFrame(new Rect(frame.Left+44,frame.Top+44,frame.Width-88,frame.Height-88),scale);
+                    start.Open(false);await Settle();
+                    double configured=MayFinderGlass.DiagnosticBlur(start);
+                    check($"Start over {theme}: uses the phone's configured blur",MayFinderGlass.BackdropActive(start)&&Math.Abs(configured-CornerStartVisual.BackdropBlur)<.001);
+                    using var startGlass=Capture($"start-over-{theme}-window");
+                    Assess(start,$"start-over-{theme}-window",background,startGlass);
+                    MayFinderGlass.Blur(start,0);await Settle();
+                    using var startClear=Capture($"start-over-{theme}-window-blur-off");
+                    MeasureEvidence(start,$"Start over {theme}",background,startClear,startGlass,configured);
+                    MayFinderGlass.Blur(start,configured);start.Collapse();start.Hide();
+                }
+            }
+            finally{dock.DisposeSurface();}
+            File.WriteAllText(Path.Combine(directory,"dock-start-composition.json"),JsonSerializer.Serialize(proof,new JsonSerializerOptions{WriteIndented=true}));
+
+            void MeasureEvidence(Window window,string label,DrawingBitmap background,DrawingBitmap clear,DrawingBitmap glass,double strength)
+            {
+                var frame=FixtureBounds();
+                if(!Native.GetWindowRect(new WindowInteropHelper(window).Handle,out var bounds))throw new InvalidOperationException("Missing synthetic surface bounds.");
+                var left=bounds.Left-frame.Left;var top=bounds.Top-frame.Top;
+                int width=bounds.Right-bounds.Left,height=bounds.Bottom-bounds.Top;
+                if(!new DrawingRect(0,0,glass.Width,glass.Height).Contains(new DrawingRect(left,top,width,height)))
+                    throw new InvalidOperationException("Synthetic surface moved outside its capture.");
+                var dpi=VisualTreeHelper.GetDpi(window);
+                var raster=new System.Windows.Media.Imaging.RenderTargetBitmap(width,height,dpi.PixelsPerInchX,dpi.PixelsPerInchY,PixelFormats.Pbgra32);raster.Render(window);
+                var pixels=new byte[width*height*4];raster.CopyPixels(pixels,width*4,0);
+                int softened=0,halo=0,ink=0,inkChanged=0;
+                for(int y=3;y<height-3;y++)for(int x=3;x<width-3;x++)
+                {
+                    int index=(y*width+x)*4;
+                    int alpha=pixels[index+3];
+                    var before=clear.GetPixel(left+x,top+y);var after=glass.GetPixel(left+x,top+y);
+                    int delta=Delta(before,after);
+                    if(alpha is >8 and <245&&delta>2)softened++;
+                    if(alpha>=253){ink++;if(delta>4)inkChanged++;}
+                    if(alpha==0&&pixels[index-8+3]==0&&pixels[index+8+3]==0&&pixels[index-2*width*4+3]==0&&pixels[index+2*width*4+3]==0)
+                        halo=Math.Max(halo,Delta(background.GetPixel(left+x,top+y),after));
+                }
+                check(label+": DWM changes translucent background pixels",softened>=20);
+                check(label+": no matte beyond the painted surface",halo<=8);
+                check(label+": opaque foreground stays sharp",ink>30&&inkChanged<ink*.03);
+                proof.Add(new{Surface=label,ConfiguredStrength=strength,BackdropPixelsChanged=softened,OutsideMaxDelta=halo,OpaqueSamples=ink,OpaqueChanges=inkChanged});
+                static int Delta(System.Drawing.Color a,System.Drawing.Color b)=>Math.Max(Math.Abs(a.R-b.R),Math.Max(Math.Abs(a.G-b.G),Math.Abs(a.B-b.B)));
+            }
         }
         async Task VerifyTimerMaterial()
         {
@@ -338,6 +635,9 @@ internal static class MayFinderCompositionDiagnostics
         try
         {
             HideSurfaces();fixture.Show();await Settle();var bounds=FixtureBounds();
+            if(phoneOnly){await VerifyPhoneOverDocument();return;}
+            if(dockAndStart){await VerifyDockAndStartOverDocument();return;}
+            if(miniWidgetRail){await VerifyMiniWidgetRail();return;}
             app.Settings.StartMenuPhonePanel=false;app.Settings.StartMenuEnabled=true;app.Settings.StartMenuCorner="TopLeft";app.Settings.HideFullscreen=false;app.Settings.HideMaximized=false;app.Settings.ReduceMotion=true;
             app.Notifications.Clear();app.Notifications.ClearHistory();
             app.Notifications.Post(new Settings{NotificationDelivery="Notch",QuietHours=false},new("test","Синтетическое уведомление","Только тестовые данные для проверки стекла",null,"MayBi"),false,_=>{},DateTimeOffset.UtcNow);

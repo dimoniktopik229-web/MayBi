@@ -14,19 +14,21 @@ namespace MayBi;
 internal static class DockAppGroupTheme
 {
     internal static Brush Ink=>Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#F2F5F7");
-    internal static Brush Muted=>Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#C2CBD3");
-    internal static Brush Surface=>Accessibility.HighContrast?SystemColors.WindowBrush:GlassTransparency.Apply(UI.Brush("#F51D232A"),minimumAlpha:.94);
-    internal static Brush Fill=>Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#293139");
-    internal static Brush Line=>Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#52606C");
-    private static Brush Selection=>Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush("#435766");
+    internal static Brush Muted=>Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#C4C4C9");
+    internal static Brush Surface=>Accessibility.HighContrast?SystemColors.WindowBrush:GlassTransparency.Apply(UI.Brush("#F51B1B1E"),minimumAlpha:.94);
+    internal static Brush Fill=>Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#2A2A2E");
+    internal static Brush Line=>Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#4A4A50");
+    private static Brush Selection=>Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush("#44444A");
     private static Brush SelectedInk=>Accessibility.HighContrast?SystemColors.HighlightTextBrush:Ink;
+    // Own colours may be dark, so the text on them follows their lightness.
+    private static Brush ReadableOnAccent(){var c=ThemePalette.Accent(ThemeSurface.Dock);return UI.Brush(.2126*c.R+.7152*c.G+.0722*c.B>140?"#1D1D20":"#FFFFFF");}
     internal static void Apply(StableWindow window)
     {
         MayFinderAppearance.Preserve(window);ThemeInk.SetTone(window,Tone.Fixed);
         window.Background=Surface;window.Foreground=Ink;
         foreach(var (key,brush) in new (string,Brush)[]{("ControlFill",Fill),("ControlBorder",Line),("ControlText",Ink),("SelectionFill",Selection),("SelectionText",SelectedInk),
             ("PopupFill",Fill),("PopupText",Ink),("PopupBorder",Line),("PopupSelectionFill",Selection),("PopupSelectionText",SelectedInk),
-            ("Accent",Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush("#E6EDF3")),("AccentText",Accessibility.HighContrast?SystemColors.HighlightTextBrush:UI.Brush("#1D232A")),
+            ("Accent",Accessibility.HighContrast?SystemColors.HighlightBrush:ThemePalette.AccentBrush(ThemeSurface.Dock)),("AccentText",Accessibility.HighContrast?SystemColors.HighlightTextBrush:ReadableOnAccent()),
             ("CheckedFill",Selection),("CheckedText",SelectedInk),("SwitchKnob",Ink)})window.Resources[key]=brush;
         window.SourceInitialized+=(_,_)=>
         {

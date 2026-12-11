@@ -7,18 +7,94 @@ internal static class SettingsOrganizationTests
     internal static void Run(Action<string,Action> test)
     {
         void Assert(bool condition){if(!condition)throw new Exception("Settings organization invariant failed");}
+        test("Sandbox designs clean up odd values and export a picture of the asked size",()=>
+        {
+            var odd=SandboxDesign.Normalize(new SandboxDesign{Background="Video",Colors=["#zzz"],Angle=900,Vignette=-5,Effect="Lava",Shapes=[new SandboxShape{Kind="Star"}]});
+            Assert(odd.Background=="Gradient"&&odd.Colors.Count==3&&odd.Angle==360&&odd.Vignette==0&&odd.Effect=="None"&&odd.Shapes.Count==0);
+            var design=SandboxDesign.Normalize(new());var wave=design.NewShape("Wave");Assert(wave.Y>=.68&&wave.X==.5);
+            design.Shapes.Add(design.NewShape("Blob"));design.Shapes.Add(wave);
+            string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"maybi-sandbox-test-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                string path=design.Export(folder,160,90,null);
+                var frame=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(path),System.Windows.Media.Imaging.BitmapCreateOptions.None,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                Assert(frame.PixelWidth==160&&frame.PixelHeight==90);
+            }
+            finally{try{System.IO.Directory.Delete(folder,true);}catch{}}
+        });
+        test("MayBi cursors apply as a scheme and the previous scheme comes back exactly",()=>
+        {
+            string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"maybi-cursor-test-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                var target=new MemoryCursorTarget();
+                target.Values["Arrow"]=@"%SystemRoot%\cursorsero_arrow.cur";target.Values[""]="Windows Default";target.Values[CursorScheme.SchemeSource]="2";
+                var scheme=new CursorScheme(folder,target);var accent=System.Windows.Media.Color.FromRgb(90,140,220);
+                var settings=new Settings();Assert(!scheme.Sync(settings,accent)&&target.Broadcasts==0);
+                settings.CursorStyle="Rounded";settings.CursorPalette="Sakura";settings.CursorSize=48;
+                Assert(scheme.Sync(settings,accent)&&target.Broadcasts==1&&scheme.HasBackup);
+                Assert(CursorArt.Roles.All(role=>target.Values.TryGetValue(role.Role,out var file)&&System.IO.File.Exists(file)&&new System.IO.FileInfo(file!).Length>48*48*4));
+                Assert(target.Values[CursorScheme.SchemeSource]=="1"&&target.Values[""]!.StartsWith("MayBi"));
+                Assert(!scheme.Sync(settings,accent)&&target.Broadcasts==1);
+                settings.CursorPalette="Neon";Assert(scheme.Sync(settings,accent)&&target.Broadcasts==2);
+                settings.CursorStyle="Windows";Assert(scheme.Sync(settings,accent)&&!scheme.HasBackup);
+                Assert(target.Values["Arrow"]==@"%SystemRoot%\cursorsero_arrow.cur"&&target.Values[""]=="Windows Default"&&target.Values[CursorScheme.SchemeSource]=="2"&&!target.Values.ContainsKey("Hand"));
+                var odd=new Settings{CursorStyle="Pixel",CursorPalette="Plaid",CursorSize=50};odd.Normalize();
+                Assert(odd.CursorStyle=="Windows"&&odd.CursorPalette=="Glass"&&odd.CursorSize==48);
+            }
+            finally{try{System.IO.Directory.Delete(folder,true);}catch{}}
+        });
+        test("Seasonal and weather effects pick what is falling now",()=>
+        {
+            var winter=new DateTime(2026,12,9);var spring=new DateTime(2027,4,2);var summer=new DateTime(2027,7,15);var autumn=new DateTime(2027,10,1);
+            Assert(DesktopEffectPolicy.Season(winter,55)=="Snow"&&DesktopEffectPolicy.Season(spring,55)=="Sakura"&&DesktopEffectPolicy.Season(summer,55)=="Fireflies"&&DesktopEffectPolicy.Season(autumn,55)=="Leaves");
+            Assert(DesktopEffectPolicy.Season(summer,-33)=="Snow"&&DesktopEffectPolicy.Season(winter,-33)=="Fireflies");
+            var now=DateTimeOffset.UtcNow;
+            WeatherSnapshot Reading(int code,bool day)=>new(){Code=code,Day=day,Updated=now};
+            Assert(DesktopEffectPolicy.Weather(Reading(73,true),now,winter,55)=="Snow"&&DesktopEffectPolicy.Weather(Reading(61,true),now,winter,55)=="Rain"&&DesktopEffectPolicy.Weather(Reading(95,false),now,winter,55)=="Rain");
+            Assert(DesktopEffectPolicy.Weather(Reading(45,true),now,winter,55)=="Fog"&&DesktopEffectPolicy.Weather(Reading(0,false),now,winter,55)=="Stars"&&DesktopEffectPolicy.Weather(Reading(0,true),now,winter,55)=="None");
+            var stale=Reading(61,true);stale.Updated=now.AddHours(-12);
+            Assert(DesktopEffectPolicy.Weather(stale,now,autumn,55)=="Leaves"&&DesktopEffectPolicy.Weather(null,now,autumn,55)=="Leaves");
+            Assert(DesktopEffectPolicy.Resolve(new Settings{DesktopEffect="Fog"},now,winter,null)=="Fog"&&DesktopEffectPolicy.Resolve(new Settings{DesktopEffect="Seasons"},now,winter,null)=="Snow");
+        });
+        test("Desktop effects are off by default, clamp their values and reset, undo and export together",()=>
+        {
+            var fresh=new Settings();Assert(fresh.DesktopEffect=="None");
+            var odd=new Settings{DesktopEffect="Fireworks",DesktopEffectIntensity=900,DesktopEffectSpeed=1,DesktopEffectSize=-4,DesktopEffectWind=-300};odd.Normalize();
+            Assert(odd.DesktopEffect=="None"&&odd.DesktopEffectIntensity==100&&odd.DesktopEffectSpeed==25&&odd.DesktopEffectSize==50&&odd.DesktopEffectWind==-100);
+            var live=new Settings{DesktopEffect="Sakura",DesktopEffectWind=40};
+            Assert(PreferenceReset.ResetCandidate(live,"Effects").DesktopEffect=="None");
+            var profile=new Settings();CustomizationProfile.Import(CustomizationProfile.Export(live),profile);Assert(profile.DesktopEffect=="Sakura"&&profile.DesktopEffectWind==40);
+            Assert(SettingsWindow.ChangedUndoValues(JsonSerializer.SerializeToElement(new Settings()),JsonSerializer.SerializeToElement(live)).ContainsKey(nameof(Settings.DesktopEffect)));
+        });
         test("Settings organization preserves every category and routes island options separately from Start",()=>
         {
             var ids=SettingsWindow.AuditCategories.Select(c=>c.Id).ToArray();
-            string[] expected={"Home","Application","Notifications","Performance","Appearance","Ambience","Motion","Layout","Visibility","Controls","Content","Audio","Clipboard","Weather","System","StartMenu","Launch","MayDock","MayStage","MayFinder","Wallpapers","AI","ActivityCapsules","CaptureTools","DesktopTools","SmartWarnings","ModeFeatures","WidgetBuilder","OrganizationTools"};
+            string[] expected={"Home","Updates","Application","WindowsIntegration","SettingsWindowAppearance","Notifications","Performance","Appearance","IslandPet","Ambience","Motion","Layout","Visibility","Controls","Content","Audio","Clipboard","Weather","System","StartMenu","StartMenuAppearance","StartPet","Launch","MayDock","MayStage","MayFinder","Wallpapers","Colors","Effects","Cursors","Sandbox","AI","ActivityCapsules","CaptureTools","DesktopTools","SmartWarnings","ModeFeatures","WidgetBuilder","OrganizationTools"};
             Assert(ids.Length==ids.Distinct().Count() && ids.ToHashSet().SetEquals(expected));
+            Assert(SettingsWindow.AuditSections("Updates").SequenceEqual(new[]{"MayBi updates","What’s new"}));
+            Assert(Array.IndexOf(ids,"WindowsIntegration")==Array.IndexOf(ids,"Application")+1);
+            Assert(SettingsWindow.AuditCategories.Single(c=>c.Id=="WindowsIntegration").Group=="App");
+            Assert(SettingsWindow.AuditCategories.Single(c=>c.Id=="SettingsWindowAppearance").Group=="App");
+            Assert(SettingsWindow.AuditCategories.Single(c=>c.Id=="StartMenuAppearance").Group=="MayBi Start"&&
+                SettingsWindow.AuditSections("StartMenuAppearance").SequenceEqual(new[]{"Start background"}));
+            Assert(SettingsWindow.AuditSections("SettingsWindowAppearance").SequenceEqual(new[]{"Settings material"})&&!SettingsWindow.AuditSections("Appearance").Contains("Settings material"));
+            Assert(SettingsWindow.AuditSections("WindowsIntegration").SequenceEqual(new[]{"Windows File Explorer","Original Windows taskbars",
+                "Desktop and Start","Windows volume keys","Windows media defaults","Windows appearance mods"}));
+            Assert(!SettingsWindow.AuditSections("Application").Contains("Windows integration"));
+            Assert(SettingsWindow.AuditCategories.Single(c=>c.Id=="WidgetBuilder").Group=="Desktop"&&SettingsWindow.AuditCategories.Single(c=>c.Id=="WidgetBuilder").Title=="Widgets");
+            Assert(SettingsWindow.AuditSections("WidgetBuilder").Contains("Desktop widget starters")&&SettingsWindow.AuditSections("WidgetBuilder").Contains("Desktop monitoring widgets"));
             Assert(new[]{"ActivityCapsules","CaptureTools","DesktopTools","SmartWarnings","MayDock","MayStage"}.All(id=>SettingsWindow.AuditCategories.Single(c=>c.Id==id).Group=="Desktop"));
             Assert(new[]{"Appearance","Ambience","Motion","Layout","Visibility","Controls","Content","Audio","Clipboard","Weather","System"}.All(id=>SettingsWindow.AuditCategories.Single(c=>c.Id==id).Group=="Island"));
             Assert(SettingsWindow.AuditSections("StartMenu").Contains("Start monitoring") && !SettingsWindow.AuditSections("MayFinder").Contains("Start monitoring"));
-            Assert(SettingsWindow.AuditSections("Appearance").Contains("Pet appearance") && !SettingsWindow.AuditSections("StartMenu").Contains("Pet appearance"));
+            Assert(SettingsWindow.AuditCategories.Single(c=>c.Id=="IslandPet").Group=="Island" &&
+                SettingsWindow.AuditSections("IslandPet").SequenceEqual(new[]{"Pet appearance"}) &&
+                !SettingsWindow.AuditSections("Appearance").Contains("Pet appearance"));
+            Assert(SettingsWindow.AuditCategories.Single(c=>c.Id=="StartPet").Group=="MayBi Start" &&
+                SettingsWindow.AuditSections("StartPet").SequenceEqual(new[]{"Start mascot"}));
             Assert(SettingsWindow.AuditSections("Visibility").Contains("Floating widget visibility"));
             Assert(SettingsWindow.AuditSections("MayFinder").Contains("Left capsule") && SettingsWindow.AuditSections("MayFinder").Contains("Edge monitoring"));
-            Assert(SettingsWindow.AuditSections("MayDock").SequenceEqual(new[]{"MayDock","Application library","Independent displays","Original Windows taskbars"}));
+            Assert(SettingsWindow.AuditSections("MayDock").SequenceEqual(new[]{"MayDock","Utility icons","Pinned items","Application library","Independent displays","Original Windows taskbars"}));
             Assert(SettingsWindow.AuditSections("MayStage").SequenceEqual(new[]{"Stage placement and visibility","Stage thumbnails","Stage groups","Independent displays","MayStage app rules"}));
             Assert(new[]{"Music on the island","Playback visualization","Windows sound","Closed media display","Media sources","Lyrics"}
                 .All(section=>SettingsWindow.AuditSections("Audio").Contains(section)));
@@ -27,8 +103,13 @@ internal static class SettingsOrganizationTests
         test("Settings search routes monitoring visibility to Start and pins and slot to Finder",()=>
         {
             var index=SettingsWindow.AuditSearchIndex();
+            Assert(index.Single(i=>i.Control=="appearance-row:material").Category=="SettingsWindowAppearance");
+            Assert(index.Single(i=>i.Control=="appearance-row:petAnimations").Category=="IslandPet");
+            Assert(index.Where(i=>i.Control=="Start icon"||i.Control=="Little surprises").All(i=>i.Category=="StartPet"));
+            Assert(index.Any(i=>i.Control=="Start icon" && i.Category=="StartPet"));
             Assert(index.Any(i=>i.Control=="Show CPU widget" && i.Category=="StartMenu"));
             Assert(index.Any(i=>i.Control=="Show disk activity widget" && i.Category=="StartMenu"));
+            Assert(new[]{"StartBackgroundOpacity","StartBackgroundBlur"}.All(id=>index.Any(i=>i.Category=="StartMenuAppearance"&&i.Control==id)));
             Assert(index.Any(i=>i.Control=="Left capsule content" && i.Category=="MayFinder"));
             Assert(index.Any(i=>i.Control=="Pin CPU" && i.Category=="MayFinder"));
             foreach(var item in index.Where(i=>i.Section.Length>0))Assert(SettingsWindow.AuditSections(item.Category).Contains(item.Section));
@@ -51,7 +132,7 @@ internal static class SettingsOrganizationTests
             foreach(string key in new[]{"MayFinderCpuEnabled","MayFinderRamEnabled","MayFinderGpuEnabled","MayFinderNetworkEnabled","MayFinderDiskActivityEnabled"})
                 Assert(PreferenceReset.Categories["StartMenu"].Contains(key) && !PreferenceReset.Categories["MayFinder"].Contains(key));
             Assert(PreferenceReset.Categories["MayFinder"].Contains("MayFinderLeftSlot") && PreferenceReset.Categories["MayFinder"].Contains("MayFinderEdgeDriveIds"));
-            foreach(string key in new[]{"PetLiveReactions","PetRareReactions","PetReactionChance","PetReactionCooldownSeconds","PowerTimerAppearance"})Assert(PreferenceReset.Categories["Appearance"].Contains(key)&&!PreferenceReset.Categories["StartMenu"].Contains(key));
+            foreach(string key in new[]{"PetLiveReactions","PetRareReactions","PetReactionChance","PetReactionCooldownSeconds","PowerTimerAppearance"})Assert(PreferenceReset.Categories["IslandPet"].Contains(key)&&!PreferenceReset.Categories["StartMenu"].Contains(key));
             foreach(string key in new[]{"MayFinderControlsAutoHide","MayFinderLeftCapsuleAutoHide","StartMenuAutoHide","MayFinderMonitoringAutoHide","MayFinderMonitoringAutoHideOverrides"})Assert(PreferenceReset.Categories["Visibility"].Contains(key));
             Assert(PreferenceReset.Categories["Appearance"].Contains("MayFinderStyle") && !PreferenceReset.Categories["MayFinder"].Contains("MayFinderStyle"));
             Assert(PreferenceReset.Categories.Values.SelectMany(x=>x).GroupBy(x=>x).All(g=>g.Count()==1));
@@ -61,21 +142,39 @@ internal static class SettingsOrganizationTests
             var index=SettingsWindow.AuditSearchIndex();
             var previews=PanelSettingPreviews.All;
             Assert(previews.Select(entry=>(entry.Category,entry.Control)).Distinct().Count()==previews.Length);
-            Assert(previews.All(entry=>index.Any(item=>item.Category==entry.Category&&item.Section==entry.Section&&item.Control==entry.Control)));
-            var shared=new Settings{MayStageEdge="Right",MayStageCompactStack=false,MayDockRecentDockSide="End"};
+            foreach(var entry in previews)
+            {
+                // The Windows key now lives in Windows integration. MayDock's
+                // separate clearance preview still has an independent-display route.
+                var (category,section,control)=entry.Key switch
+                {
+                    nameof(Settings.StartMenuWinKey)=>("WindowsIntegration","Desktop and Start","general-control:winStart"),
+                    _=>(entry.Category,entry.Section,entry.Control)
+                };
+                Assert(index.Any(item=>item.Category==category&&item.Section==section&&item.Control==control));
+            }
+            Assert(!index.Any(item=>item.Category=="StartMenu"&&item.Control=="Win opens MayBi Start"));
+            Assert(index.Any(item=>item.Category=="WindowsIntegration"&&item.Section=="Original Windows taskbars"&&
+                item.Control=="general-control:dockTaskbar"));
+            var shared=new Settings{MayStageEdge="Right",MayStageCompactStack=false,MayDockIndicatorStyle="Line"};
             var profile=MayDockDisplayProfilePolicy.GetOrCreate(shared,"fixture-active","Active display");
             profile.MayStageEdge="Left";
-            profile.MayDockRecentDockSide="Start";
+            profile.MayDockIndicatorStyle="Dot";
+            shared.MayDockRespectTaskbar=true;
+            profile.MayDockRespectTaskbar=false;
             Assert((string?)PanelSettingPreviews.Value(previews.Single(p=>p.Key=="MayStageEdge"),shared,profile)=="Left");
-            Assert((string?)PanelSettingPreviews.Value(previews.Single(p=>p.Key=="MayDockRecentDockSide"),shared,profile)=="Start");
+            Assert((string?)PanelSettingPreviews.Value(previews.Single(p=>p.Key=="MayDockIndicatorStyle"),shared,profile)=="Dot");
             Assert(PanelSettingPreviews.Value(previews.Single(p=>p.Key=="MayStageCompactStack"),shared,profile) is false);
+            var clearance=previews.Single(p=>p.Key==nameof(Settings.MayDockRespectTaskbar));
+            Assert(clearance.Category=="MayDock"&&clearance.Section=="MayDock");
+            Assert(PanelSettingPreviews.Value(clearance,shared,shared) is true&&PanelSettingPreviews.Value(clearance,shared,profile) is false);
         });
         test("Panel reset affects only the named panel in every display profile",()=>
         {
             var settings=new Settings{MayDockDesignVersion=2,MayDockIndependentDisplays=true,MayDockEdge="Top",MayStageEdge="Left",MayStageShowWindowTitle=true};
             var first=MayDockDisplayProfilePolicy.GetOrCreate(settings,"fixture-a","Active display");
             var second=MayDockDisplayProfilePolicy.GetOrCreate(settings,"fixture-b","Disconnected display");
-            first.MayDockRecentDockSide="Start";
+            first.MayDockIndicatorStyle="Dot";
             first.MayStagePreviewSize=250;
             second.MayDockEdge="Left";
             second.MayStagePreviewSize=160;
@@ -84,11 +183,11 @@ internal static class SettingsOrganizationTests
             Assert(stage.MayDockIndependentDisplays&&stage.MayDockEdge=="Top"&&stage.MayStageEdge==stageDefaults.MayStageEdge);
             Assert(stage.MayDockDisplayProfiles.Select(profile=>profile.MonitorId).SequenceEqual(new[]{"fixture-a","fixture-b"}));
             Assert(stage.MayDockDisplayProfiles.All(profile=>profile.MayStagePreviewSize==new MayDockDisplayProfile().MayStagePreviewSize&&profile.MayStageMonitor==profile.MonitorId));
-            Assert(stage.MayDockDisplayProfiles[0].MayDockRecentDockSide=="Start"&&stage.MayDockDisplayProfiles[1].MayDockEdge=="Left");
+            Assert(stage.MayDockDisplayProfiles[0].MayDockIndicatorStyle=="Dot"&&stage.MayDockDisplayProfiles[1].MayDockEdge=="Left");
             var dock=PreferenceReset.ResetCandidate(settings,"MayDock");
             Assert(dock.MayDockIndependentDisplays&&dock.MayStageEdge=="Left"&&dock.MayStageShowWindowTitle);
-            Assert(dock.MayDockDisplayProfiles[0].MayDockRecentDockSide=="End"&&dock.MayDockDisplayProfiles[0].MayStagePreviewSize==250&&dock.MayDockDisplayProfiles[1].MayStagePreviewSize==160);
-            Assert(first.MayDockRecentDockSide=="Start"&&second.MayDockEdge=="Left");
+            Assert(dock.MayDockDisplayProfiles[0].MayDockIndicatorStyle=="Line"&&dock.MayDockDisplayProfiles[0].MayStagePreviewSize==250&&dock.MayDockDisplayProfiles[1].MayStagePreviewSize==160);
+            Assert(first.MayDockIndicatorStyle=="Dot"&&second.MayDockEdge=="Left");
         });
         test("MayFinder preview identities keep drive letters and preference ownership separate",()=>
         {

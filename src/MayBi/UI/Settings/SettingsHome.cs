@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -11,164 +12,183 @@ namespace MayBi;
 public sealed partial class SettingsWindow
 {
     private static readonly Lazy<BitmapImage> homeBrand=new(()=>HomeBitmap("maybi-mark.png"));
-    private static readonly (string Category,string Title,string Detail,string Icon,string Art)[] homeTasks=
+    private static readonly (string Category,string Title,string Detail,string Art)[] homeTasks=
     [
-        ("Appearance","Appearance","Shape, color and glow of the island.","image","look"),
-        ("Layout","Position and size","Screen, edge and size of the island.","screen","placement"),
-        ("Visibility","Auto-hide","Free the edge when an app fills the screen.","eye","autohide"),
-        ("Content","Widgets","Show the widgets you use.","layers","widgets"),
-        ("Audio","Music and lyrics","Playback controls and synced lyrics.","music-outline","music"),
-        ("Notifications","Notifications","Alerts and quiet hours.","bell","notices"),
-        ("AI","AI assistant","Chat and voice settings.","sparkles","assistant"),
-        ("Application","Application","Startup, language and updates.","nav-settings","application")
+        ("Appearance","Appearance","Theme, glass and shape of the island.","look"),
+        ("Layout","Placement","Place the island on the screen and edge you prefer.","placement"),
+        ("Visibility","Auto-hide","Free the edge when an app fills the screen.","autohide"),
+        ("Content","Tools","Arrange the panels around your everyday tasks.","widgets"),
+        ("Audio","Music","Cover art, lyrics and playback controls.","music"),
+        ("Notifications","Notifications","Alerts, banners and quiet hours.","notices"),
+        ("AI","May Ai","Chat and voice for the original companion.","assistant"),
+        ("Application","Application","Language, startup, local data and build information.","application")
     ];
 
     private void SettingsHome()
     {
-        var title=UI.Caption("Start here",32,SettingsTheme.Bone);
-        title.FontFamily=SettingsTheme.Display;
-        title.FontWeight=FontWeights.Bold;
-        title.Margin=new(6,2,0,19);
-        AutomationProperties.SetHeadingLevel(title,AutomationHeadingLevel.Level1);
-        page.Children.Add(title);
         page.Children.Add(HomeHero());
+        page.Children.Add(HomeChips());
+        page.Children.Add(HomePinnedSettingsCard());
 
         var tiles=new UniformGrid{Columns=2,Margin=new(-6,0,-6,0)};
         UI.LocalizedName(tiles,"Common tasks");
         foreach(var task in homeTasks)
-            tiles.Children.Add(HomeTask(task.Category,task.Title,task.Detail,task.Icon,task.Art));
-        tiles.SizeChanged+=(_,args)=>tiles.Columns=args.NewSize.Width<710?1:2;
+            tiles.Children.Add(HomeTask(task.Category,task.Title,task.Detail,task.Art));
+        tiles.SizeChanged+=(_,args)=>tiles.Columns=args.NewSize.Width<540*Accessibility.TextScale?1:2;
         page.Children.Add(tiles);
         HomeFeatureStatuses();
     }
 
-    private Button HomeTask(string category,string title,string detail,string icon,string art)
+    private Button HomeTask(string category,string title,string detail,string art)
     {
-        var button=UI.CaptionButton(title,()=>Navigate(category));
+        var button=UI.CaptionButton(title,()=>NavigateFromSettingsNavigation(category));
         AutomationProperties.SetAutomationId(button,"home-task:"+category);
         AutomationProperties.SetHelpText(button,Localization.Text(detail));
-        button.Tag=new CornerRadius(16);
+        if(category=="AI")UI.Named(button,title);
+        button.Tag=new CornerRadius(11);
         button.Margin=new(6,0,6,12);
-        button.Padding=new(16);
+        button.Padding=new(10);
         button.Background=HomeSurface();
         button.BorderBrush=SettingsTheme.Line;
         button.BorderThickness=new(1);
-        button.MinHeight=154;
+        button.MinHeight=94;
         button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
 
         var content=new Grid();
-        content.ColumnDefinitions.Add(new(){Width=new GridLength(1.03,GridUnitType.Star)});
-        content.ColumnDefinitions.Add(new(){Width=new GridLength(.97,GridUnitType.Star)});
-        content.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        content.RowDefinitions.Add(new(){Height=GridLength.Auto});
-
-        var copy=new DockPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,14,0)};
-        var glyph=Icons.Create(icon,22,HomeAccentInk());
-        glyph.VerticalAlignment=VerticalAlignment.Top;
-        glyph.Margin=new(0,1,12,0);
-        DockPanel.SetDock(glyph,Dock.Left);
-        copy.Children.Add(glyph);
-        var lines=new StackPanel();
-        var heading=UI.Caption(title,17,SettingsTheme.Bone);
-        heading.FontFamily=SettingsTheme.Display;
-        heading.FontWeight=FontWeights.Bold;
-        lines.Children.Add(heading);
-        var description=UI.Caption(detail,12,SettingsTheme.Quiet);
-        description.Margin=new(0,5,0,0);
-        lines.Children.Add(description);
-        copy.Children.Add(lines);
-        content.Children.Add(copy);
-
-        var graphic=SettingsIllustrations.Rounded(HomeImage(HomeBitmap(art+".png")),11);
-        graphic.HorizontalAlignment=HorizontalAlignment.Stretch;
-        graphic.VerticalAlignment=VerticalAlignment.Center;
-        graphic.Height=116;
-        graphic.IsHitTestVisible=false;
-        Grid.SetColumn(graphic,1);
+        content.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        content.ColumnDefinitions.Add(new());
+        content.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        var graphic=HomeImage(HomeBitmap(art+".png"));
+        graphic.Width=76;graphic.Height=70;graphic.Margin=new(0,0,12,0);
         content.Children.Add(graphic);
+        var labels=HomeTileLabels(category=="AI"?title:Localization.Text(title),detail,17);
+        Grid.SetColumn(labels,1);
+        content.Children.Add(labels);
+        var arrow=Icons.Create("chevron-right",13,SettingsTheme.Quiet);
+        arrow.Margin=new(7,0,0,0);
+        Grid.SetColumn(arrow,2);
+        content.Children.Add(arrow);
         button.Content=content;
 
-        bool? stacked=null;
         content.SizeChanged+=(_,args)=>
         {
-            bool compact=args.NewSize.Width<294*Accessibility.TextScale;
-            if(compact==stacked)return;
-            stacked=compact;
-            Grid.SetColumn(graphic,compact?0:1);
-            Grid.SetColumnSpan(graphic,compact?2:1);
-            Grid.SetColumnSpan(copy,compact?2:1);
-            Grid.SetRow(graphic,compact?1:0);
-            copy.Margin=compact?new(0):new(0,0,14,0);
-            graphic.Margin=compact?new(0,10,0,0):new(0);
-            graphic.Height=compact?86:116;
+            double width=Math.Clamp(args.NewSize.Width*.19,39,76);
+            graphic.Width=width;
+            graphic.Height=Math.Min(70,width);
+            graphic.Margin=new(0,0,width<55?7:12,0);
         };
         return button;
     }
 
-    private Border HomeHero()
+    // WPF has no letter-spacing, so wide-tracked uppercase titles (the look of the
+    // reference) are built from hair spaces. The plain text stays in the automation name.
+    internal static string SpacedTitle(string text)
     {
-        var grid=new Grid();
-        grid.ColumnDefinitions.Add(new());
-        grid.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-        grid.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        grid.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        var words=(text??"").Replace("\u200A","").ToUpper(System.Globalization.CultureInfo.CurrentUICulture).Split(' ',StringSplitOptions.RemoveEmptyEntries);
+        return string.Join("   ",words.Select(word=>string.Join("\u200A\u200A",word.Select(c=>c.ToString()))));
+    }
 
-        var copy=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        var heading=UI.Caption("Make MayBi yours",28,SettingsTheme.Bone);
+    private static StackPanel HomeTileLabels(string title,string explanation,double size)
+    {
+        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+        var heading=UI.Text(title,size,SettingsTheme.Bone);
         heading.FontFamily=SettingsTheme.Display;
         heading.FontWeight=FontWeights.Bold;
+        labels.Children.Add(heading);
+        var description=UI.Caption(explanation,12,SettingsTheme.Quiet);
+        description.Margin=new(0,4,0,0);
+        labels.Children.Add(description);
+        return labels;
+    }
+
+    private TextBlock HomeLabel(string text)
+    {
+        var label=UI.Caption(SpacedTitle(Localization.Text(text)),11,SettingsTheme.Quiet);
+        label.FontFamily=SettingsTheme.Display;label.FontWeight=FontWeights.Bold;label.Margin=new(2,4,0,10);
+        AutomationProperties.SetName(label,Localization.Text(text));
+        return label;
+    }
+
+    // The home card shows the person's own desktop wallpaper under the greeting, so the
+    // first screen already looks like their setup.
+    private Border HomeHero()
+    {
+        var copy=new StackPanel{VerticalAlignment=VerticalAlignment.Bottom};
+        var heading=UI.Caption(SpacedTitle(Localization.Text("Make MayBi yours")),26,Brushes.White);
+        heading.FontFamily=SettingsTheme.Display;heading.FontWeight=FontWeights.Medium;heading.TextWrapping=TextWrapping.Wrap;
+        AutomationProperties.SetName(heading,Localization.Text("Make MayBi yours"));
+        AutomationProperties.SetHeadingLevel(heading,AutomationHeadingLevel.Level1);
         copy.Children.Add(heading);
-        var detail=UI.Caption("Choose what you want to change.",14,SettingsTheme.Quiet);
-        detail.Margin=new(0,8,0,0);
+        var detail=UI.Caption("Choose what you want to change.",14,UI.Brush("#E6E6EE"));
+        detail.Margin=new(0,10,0,0);
         copy.Children.Add(detail);
-        var setup=UI.CaptionButton("Run quick setup",app.ShowWelcome,true);
+        var setup=UI.CaptionButton("Run quick setup",OpenQuickSetup,true);
         setup.Content=Localization.Text("Quick setup");
         UI.Named(setup,(string)setup.Content);
-        setup.Background=Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Lime;
-        setup.Foreground=Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.LimeInk;
-        setup.Padding=new(18,9,18,9);
-        setup.Tag=new CornerRadius(21);
+        setup.HorizontalAlignment=HorizontalAlignment.Left;
+        setup.Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.Card;
+        setup.Foreground=Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Bone;
+        setup.BorderBrush=SettingsTheme.Line;
+        setup.BorderThickness=new(1);
+        setup.FontWeight=FontWeights.SemiBold;
+        setup.Padding=new(11,4,11,4);
+        setup.MinHeight=29;
+        setup.Margin=new(0,12,0,0);
+        setup.Tag=new CornerRadius(6);
         MayFinderAppearance.Preserve(setup);
-        var search=UI.CaptionButton("Search settings",()=>settingsSearch?.Focus());
-        search.Content=Localization.Text("Find settings");
-        UI.Named(search,(string)search.Content);
-        search.Padding=new(16,9,16,9);
-        search.Background=Brushes.Transparent;
-        search.BorderBrush=SettingsTheme.Line;
-        search.BorderThickness=new(1);
-        search.Tag=new CornerRadius(21);
-        var actions=new WrapPanel{Margin=new(0,17,0,0),Children={setup,search}};
-        copy.Children.Add(actions);
-        grid.Children.Add(copy);
+        copy.Children.Add(new WrapPanel{Margin=new(0,18,0,0),Children={setup}});
 
-        var mark=CreateHomeBrandMark(224,132);
-        mark.Margin=new(24,0,2,0);
-        mark.VerticalAlignment=VerticalAlignment.Center;
-        Grid.SetColumn(mark,1);
-        grid.Children.Add(mark);
-        bool? stacked=null;
-        grid.SizeChanged+=(_,args)=>
-        {
-            bool compact=args.NewSize.Width<560*Accessibility.TextScale;
-            if(compact==stacked)return;
-            stacked=compact;
-            Grid.SetColumn(mark,compact?0:1);
-            Grid.SetRow(mark,compact?1:0);
-            mark.Width=compact?123:224;
-            mark.Height=compact?62:132;
-            mark.Margin=compact?new(0,12,0,0):new(24,0,2,0);
-            mark.HorizontalAlignment=compact?HorizontalAlignment.Left:HorizontalAlignment.Center;
-            heading.FontSize=(compact?23:28)*Accessibility.TextScale;
-        };
-
+        bool contrast=Accessibility.HighContrast;
+        var tint=WallpaperTint.Current;
+        var shade=new LinearGradientBrush(
+            [new GradientStop(Color.FromArgb(0x30,tint.R,tint.G,tint.B),0),new GradientStop(Color.FromArgb(0xC8,0x10,0x0E,0x1C),1)],90);
+        shade.Freeze();
+        var photo=new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill,AlignmentY=AlignmentY.Center};
+        photo.Freeze();
+        var overlay=new Border{CornerRadius=new(20),Background=contrast?SystemColors.WindowBrush:shade,Padding=new(28,24,28,24),Child=copy,MinHeight=210};
         var card=new Border
         {
-            Background=HomeSurface(),BorderBrush=SettingsTheme.Line,BorderThickness=new(1),
-            CornerRadius=new(17),Padding=new(24,21,24,21),Margin=new(0,0,0,18),
-            MinHeight=174,Child=grid
+            Background=contrast?SystemColors.WindowBrush:photo,BorderBrush=contrast?SystemColors.WindowTextBrush:UI.Brush("#33FFFFFF"),
+            BorderThickness=new(1),CornerRadius=new(20),Margin=new(0,0,0,16),Child=overlay
         };
+        MayFinderAppearance.Preserve(card);MayFinderAppearance.Preserve(overlay);
         UI.LocalizedName(card,"Welcome");
         return card;
+    }
+
+    // One-glance summary of the current look; every chip opens the page that changes it.
+    private FrameworkElement HomeChips()
+    {
+        var s=Draft;
+        string StyleLabel()
+        {
+            int index=Array.IndexOf(AppearanceTheme.Choices,s.MayFinderStyle);
+            return Localization.Text(index>=0?AppearanceTheme.Labels[index]:s.MayFinderStyle);
+        }
+        var row=new WrapPanel{Margin=new(0,0,0,18)};
+        Button Chip(string label,string value,string category,Brush? dot=null)
+        {
+            var content=new StackPanel{Orientation=Orientation.Horizontal};
+            if(dot!=null)content.Children.Add(new System.Windows.Shapes.Ellipse{Width=10,Height=10,Fill=dot,Margin=new(0,0,7,0),VerticalAlignment=VerticalAlignment.Center});
+            content.Children.Add(UI.Caption(Localization.Text(label),12,SettingsTheme.Quiet));
+            var text=UI.Caption(value,12,SettingsTheme.Bone);text.FontWeight=FontWeights.SemiBold;text.Margin=new(7,0,0,0);
+            content.Children.Add(text);
+            var chip=UI.CaptionButton(label,()=>Navigate(category));
+            chip.Content=content;chip.Padding=new(13,7,13,7);chip.Margin=new(0,0,8,8);chip.Tag=new CornerRadius(12);
+            chip.Background=HomeSurface();chip.BorderBrush=SettingsTheme.Line;chip.BorderThickness=new(1);
+            AutomationProperties.SetName(chip,Localization.Text(label)+": "+value);
+            AutomationProperties.SetAutomationId(chip,"home-chip:"+category+":"+label);
+            return chip;
+        }
+        row.Children.Add(Chip("Theme",StyleLabel(),"Appearance"));
+        if(s.MayFinderStyle=="Glass")
+        {
+            int palette=Array.IndexOf(GlassPalettes,s.GlassPalette);
+            row.Children.Add(Chip("Glass color palette",Localization.Text(palette>=0?GlassPaletteLabels[palette]:s.GlassPalette),"Appearance"));
+        }
+        row.Children.Add(Chip("Interface accent",ThemePalette.Hex(ThemeSurface.Settings, s),"Appearance",Accessibility.HighContrast?SystemColors.HighlightBrush:ThemePalette.AccentBrush(ThemeSurface.Settings, s)));
+        row.Children.Add(Chip("Island shape",Localization.Text(s.Preset=="Mac"?"Notch":"Pill"),"Appearance"));
+        return row;
     }
 
     private static Brush HomeSurface()
@@ -184,8 +204,7 @@ public sealed partial class SettingsWindow
         return fill;
     }
 
-    private static Brush HomeAccentInk()=>Accessibility.HighContrast?SystemColors.WindowTextBrush:
-        MayFinderAppearance.Light?UI.Brush("#3D5E1F"):SettingsTheme.Lime;
+    private static Brush HomeAccentInk()=>SettingsTheme.Bone;
 
     private static BitmapImage HomeBitmap(string asset)=>
         new(new Uri("pack://application:,,,/Assets/SettingsHome/"+asset));

@@ -8,7 +8,7 @@ using System.Text.Json;
 
 namespace MayBi;
 
-internal sealed record WallpaperProperty(string Key,string Caption,string Type,JsonElement Value,double Minimum,double Maximum,IReadOnlyList<(string Text,JsonElement Value)> Options);
+internal sealed record WallpaperProperty(string Key,string Caption,string Type,JsonElement Value,double Minimum,double Maximum,IReadOnlyList<(string Text,JsonElement Value)> Options,double Order=0,string Group="",string Condition="");
 
 internal sealed class WallpaperEngineClient
 {
@@ -20,7 +20,22 @@ internal sealed class WallpaperEngineClient
     {this.launch=launch??(info=>{using var process=Process.Start(info);});this.running=running??IsRunning;}
     internal bool Available(string executable)=>File.Exists(executable)&&new[]{"wallpaper32.exe","wallpaper64.exe"}.Contains(Path.GetFileName(executable),StringComparer.OrdinalIgnoreCase);
     internal bool IsReady(string executable)=>Available(executable)&&running(executable);
+    private static readonly object runningLock=new();
+    private static string runningExecutable="";
+    private static bool runningResult;
+    private static long runningStamp;
+    // Process enumeration is costly and is asked several times per UI refresh; reuse the answer for a few seconds.
     private static bool IsRunning(string executable)
+    {
+        lock(runningLock)
+        {
+            if(runningStamp!=0&&runningExecutable==executable&&Stopwatch.GetElapsedTime(runningStamp).TotalSeconds<3)return runningResult;
+        }
+        bool result=ScanRunning(executable);
+        lock(runningLock){runningExecutable=executable;runningResult=result;runningStamp=Stopwatch.GetTimestamp();}
+        return result;
+    }
+    private static bool ScanRunning(string executable)
     {
         foreach(string name in new[]{"wallpaper32","wallpaper64"})foreach(var process in Process.GetProcessesByName(name))using(process)
         {
@@ -54,17 +69,23 @@ internal sealed class WallpaperEngineClient
         using var document=WallpaperLibraryService.ReadMetadata(project);var root=document.RootElement;
         if(root.ValueKind!=JsonValueKind.Object||!root.TryGetProperty("general",out var general)||general.ValueKind!=JsonValueKind.Object||!general.TryGetProperty("properties",out var properties)||properties.ValueKind!=JsonValueKind.Object)return Array.Empty<WallpaperProperty>();
         var result=new List<WallpaperProperty>();
-        foreach(var property in properties.EnumerateObject().Take(128))
+        static double Order(JsonElement p) => p.ValueKind==JsonValueKind.Object && p.TryGetProperty("order",out var order)&&order.ValueKind==JsonValueKind.Number&&order.TryGetDouble(out double n)&&double.IsFinite(n)?n:0;
+        string group="";
+        foreach(var property in properties.EnumerateObject().Take(2048).OrderBy(x=>Order(x.Value)))
         {
-            var p=property.Value;if(p.ValueKind!=JsonValueKind.Object||!p.TryGetProperty("type",out var type)||type.ValueKind!=JsonValueKind.String||!p.TryGetProperty("value",out var value))continue;
-            string kind=type.GetString()??"";if(kind is not ("slider" or "bool" or "combo" or "color" or "textinput"))continue;
+            if(result.Count>=512)break;
+            var p=property.Value;if(p.ValueKind!=JsonValueKind.Object||!p.TryGetProperty("type",out var type)||type.ValueKind!=JsonValueKind.String)continue;
             string caption=p.TryGetProperty("text",out var t)&&t.ValueKind==JsonValueKind.String?t.GetString()??property.Name:property.Name;
+            string kind=type.GetString()??"";
+            if(kind=="group"){group=caption;continue;}
+            if(kind is not ("slider" or "bool" or "combo" or "color" or "textinput")||!p.TryGetProperty("value",out var value))continue;
             var options=new List<(string Text,JsonElement Value)>();
             if(p.TryGetProperty("options",out var opts)&&opts.ValueKind==JsonValueKind.Array)foreach(var option in opts.EnumerateArray().Take(100)){if(option.ValueKind==JsonValueKind.Object&&option.TryGetProperty("value",out var val))options.Add((option.TryGetProperty("label",out var label)&&label.ValueKind==JsonValueKind.String?label.GetString()??val.ToString():val.ToString(),val.Clone()));}
             double min=p.TryGetProperty("min",out var lo)&&lo.ValueKind==JsonValueKind.Number&&lo.TryGetDouble(out double l)&&double.IsFinite(l)?l:0;
             double max=p.TryGetProperty("max",out var hi)&&hi.ValueKind==JsonValueKind.Number&&hi.TryGetDouble(out double h)&&double.IsFinite(h)?h:100;
             if(max<min)(min,max)=(max,min);
-            result.Add(new(property.Name,caption,kind,value.Clone(),min,max,options));
+            string condition=p.TryGetProperty("condition",out var when)&&when.ValueKind==JsonValueKind.String?when.GetString()??"":"";
+            result.Add(new(property.Name,caption,kind,value.Clone(),min,max,options,Order(p),group,condition));
         }
         return result;
     }

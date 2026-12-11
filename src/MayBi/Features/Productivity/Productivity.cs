@@ -31,12 +31,16 @@ public sealed class ClipItem
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Kind { get; set; } = "text";
     public string Text { get; set; } = "";
+    /// <summary>DPAPI-protected (CurrentUser) base64 of <see cref="Text"/> as persisted; plaintext <see cref="Text"/> is still accepted when reading older files.</summary>
+    public string? Enc { get; set; }
     public string ImagePath { get; set; } = "";
     public bool Pinned { get; set; }
     public string Category { get; set; } = "";
     public DateTimeOffset Timestamp { get; set; } = DateTimeOffset.UtcNow;
     [JsonIgnore] public string Label => Kind=="image" ? "Image" : Text.Replace('\r',' ').Replace('\n',' ');
 }
+
+public readonly record struct ClipImageInfo(int Width,int Height,long Bytes);
 
 public sealed class ProductivityData
 {
@@ -59,6 +63,7 @@ public sealed partial class ProductivityService : IDisposable
     private bool clipboardConfigured;
     private readonly Dictionary<string,string> _imageHashes=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,(long Length,DateTime Modified)> _validatedImages=new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string,((string? Path,long Length,DateTime Modified) Version,ClipImageInfo Info)> _clipImageInfo=new(StringComparer.Ordinal);
     private HwndSource? _source;
     private bool _disposed, _writingClipboard;
     private uint _lastWriteSequence;
@@ -93,14 +98,61 @@ public sealed partial class ProductivityService : IDisposable
         var data=store.Load<ProductivityData>("productivity");
         _note=Bound(data.Note,50000);
         Tasks.AddRange(data.Tasks ?? new()); Shelf.AddRange(data.Shelf ?? new()); Clips.AddRange(data.Clips ?? new());
+        _ui=System.Windows.Threading.Dispatcher.CurrentDispatcher; DecryptClips();
         Normalize();
         PurgeOrphanImages();
+    }
+
+    private static readonly byte[] DpapiMagic=System.Text.Encoding.ASCII.GetBytes("MBDPAPI1");
+    private static readonly byte[] DpapiEntropy=System.Text.Encoding.UTF8.GetBytes("MayBi.Clipboard.v1");
+    private readonly System.Windows.Threading.Dispatcher _ui;
+    private readonly HashSet<string> _encryptedImages=new(StringComparer.OrdinalIgnoreCase);
+    private static string ProtectText(string text)=>Convert.ToBase64String(ProtectedData.Protect(System.Text.Encoding.UTF8.GetBytes(text),DpapiEntropy,DataProtectionScope.CurrentUser));
+    private static string UnprotectText(string enc)=>System.Text.Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(enc),DpapiEntropy,DataProtectionScope.CurrentUser));
+    private static byte[] ProtectImage(ReadOnlySpan<byte> png)
+    {
+        var sealedBytes=ProtectedData.Protect(png.ToArray(),DpapiEntropy,DataProtectionScope.CurrentUser);
+        var all=new byte[DpapiMagic.Length+sealedBytes.Length];DpapiMagic.CopyTo(all,0);sealedBytes.CopyTo(all,DpapiMagic.Length);return all;
+    }
+    private static bool IsProtectedImage(byte[] bytes)=>bytes.Length>DpapiMagic.Length && bytes.AsSpan(0,DpapiMagic.Length).SequenceEqual(DpapiMagic);
+    /// <summary>Reads a stored clip image, accepting both encrypted files and older plaintext PNGs.</summary>
+    internal static byte[] ReadImageBytes(string path)
+    {
+        var bytes=File.ReadAllBytes(path);
+        return IsProtectedImage(bytes) ? ProtectedData.Unprotect(bytes[DpapiMagic.Length..],DpapiEntropy,DataProtectionScope.CurrentUser) : bytes;
+    }
+    private void DecryptClips()
+    {
+        foreach(var clip in Clips)
+        {
+            if(clip==null || string.IsNullOrEmpty(clip.Enc))continue;
+            try { clip.Text=UnprotectText(clip.Enc); }
+            catch(Exception ex) when(ex is CryptographicException or FormatException) { clip.Text=""; }
+            clip.Enc=null;
+        }
+    }
+    private ClipItem ProtectedCopy(ClipItem clip)
+    {
+        if(clip.Kind!="text")return clip;
+        return new ClipItem{Id=clip.Id,Kind=clip.Kind,Text="",Enc=ProtectText(clip.Text),ImagePath="",Pinned=clip.Pinned,Category=clip.Category,Timestamp=clip.Timestamp};
+    }
+    /// <summary>Rewrites a legacy plaintext PNG in the cache as an encrypted file (once per path per run).</summary>
+    private void EncryptImageInPlace(string path)
+    {
+        if(!ConfinedImage(path) || _encryptedImages.Contains(path) || !File.Exists(path))return;
+        var bytes=File.ReadAllBytes(path);
+        if(!IsProtectedImage(bytes))
+        {
+            var temp=path+".tmp";
+            File.WriteAllBytes(temp,ProtectImage(bytes));File.Move(temp,path,true);
+        }
+        _encryptedImages.Add(path);
     }
 
     public bool Save()
     {
         if(_disposed)return false;
-        try { Normalize(); _store.Save("productivity",new ProductivityData{Note=_note,Tasks=Tasks,Shelf=Shelf,Clips=Clips.Where(c=>!IsTemporaryClip(c)).ToList()}); return true; }
+        try { Normalize(); foreach(var clip in Clips)if(clip.Kind=="image"&&!IsTemporaryClip(clip))EncryptImageInPlace(clip.ImagePath); _store.Save("productivity",new ProductivityData{Note=_note,Tasks=Tasks,Shelf=Shelf,Clips=Clips.Where(c=>!IsTemporaryClip(c)).Select(ProtectedCopy).ToList()}); return true; }
         catch(Exception ex) { ReportError(ex); return false; }
     }
 
@@ -109,6 +161,8 @@ public sealed partial class ProductivityService : IDisposable
         if(_disposed || string.IsNullOrWhiteSpace(text) || Tasks.Count>=100)return false;
         Tasks.Add(new(){Text=Bound(text.Trim(),20000)}); Commit(); return true;
     }
+    public void CompleteTask(string id)
+    {if(!_disposed && Tasks.Find(t=>t.Id==id) is {Done:false} task){task.Done=true;Commit();}}
     public void RemoveTask(string id) { if(!_disposed && Tasks.RemoveAll(t=>t.Id==id)>0)Commit(); }
     public int AddFiles(IEnumerable<string> paths)
     {
@@ -195,13 +249,43 @@ public sealed partial class ProductivityService : IDisposable
             if(!ValidImageFile(clip.ImagePath))return null;
             string thumbnailKey=clip.Id+"|"+decodeWidth+"|"+File.GetLastWriteTimeUtc(clip.ImagePath).Ticks;
             if(decodeWidth>0 && thumbnails.Get(thumbnailKey) is BitmapSource cached)return cached;
-            using var stream=File.OpenRead(clip.ImagePath);
+            using var stream=new MemoryStream(ReadImageBytes(clip.ImagePath),writable:false);
             if(decodeWidth>0)
             {
                 var thumbnail=DisplayThumbnail.Decode(stream,decodeWidth);thumbnails.Add(thumbnailKey,thumbnail);return thumbnail;
             }
             var decoder=new PngBitmapDecoder(stream,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);
             var bitmap=decoder.Frames[0]; bitmap.Freeze(); return bitmap;
+        }
+        catch(Exception ex) { ReportError(ex); return null; }
+    }
+
+    public ClipImageInfo? GetClipImageInfo(ClipItem item)
+    {
+        if(_disposed || !ClipboardEnabled || item==null)return null;
+        var clip=Clips.FirstOrDefault(c=>c.Id==item.Id && c.Kind=="image");
+        if(clip==null)return null;
+        try
+        {
+            bool temporary=IsTemporaryClip(clip);
+            var file=temporary ? null : GetImageFile(clip.ImagePath);
+            if(!temporary && file==null){_clipImageInfo.Remove(clip.Id);return null;}
+            (string? Path,long Length,DateTime Modified) version=file==null ? default : (file.FullName,file.Length,file.LastWriteTimeUtc);
+            if(_clipImageInfo.TryGetValue(clip.Id,out var cached) && cached.Version==version)return cached.Info;
+            _clipImageInfo.Remove(clip.Id);
+            byte[] png;
+            if(file!=null)png=ReadImageBytes(file.FullName);
+            else if(temporaryImages.TryGetValue(clip.Id,out var payload))png=payload.Bytes;
+            else return null;
+            if(png.Length>MaxImageBytes)return null;
+            using var stream=new MemoryStream(png,writable:false);
+            var decoder=new PngBitmapDecoder(stream,BitmapCreateOptions.DelayCreation,BitmapCacheOption.None);
+            if(decoder.Frames.Count!=1)return null;
+            var frame=decoder.Frames[0];
+            int width=frame.PixelWidth,height=frame.PixelHeight;
+            if(width<=0 || height<=0 || (long)width*height>25000000)return null;
+            var info=new ClipImageInfo(width,height,png.LongLength);
+            _clipImageInfo[clip.Id]=(version,info);return info;
         }
         catch(Exception ex) { ReportError(ex); return null; }
     }
@@ -239,7 +323,7 @@ public sealed partial class ProductivityService : IDisposable
         if(_disposed)return;
         var clip=Clips.FirstOrDefault(c=>c.Id==id);
         if(clip==null)return;
-        Clips.Remove(clip);thumbnails.Clear();
+        Clips.Remove(clip);thumbnails.Clear();_clipImageInfo.Remove(id);
         if(IsTemporaryClip(clip)){ForgetTemporaryClip(clip);Changed?.Invoke();}
         else{DeleteImage(clip.ImagePath);Commit();}
     }
@@ -247,13 +331,16 @@ public sealed partial class ProductivityService : IDisposable
     {
         if(_disposed)return;
         foreach(var clip in Clips)if(IsTemporaryClip(clip))ForgetTemporaryClip(clip);else DeleteImage(clip.ImagePath);
-        Clips.Clear();thumbnails.Clear(); _imageHashes.Clear(); PurgeOrphanImages(); Commit();
+        Clips.Clear();thumbnails.Clear();_clipImageInfo.Clear(); _imageHashes.Clear(); PurgeOrphanImages(); Commit();
     }
 
     internal bool IngestText(string? text)
     {
         if(_disposed || !ClipboardEnabled || _paused || string.IsNullOrWhiteSpace(text))return false;
         var value=Bound(text,20000);
+        // Short numeric codes (OTP/PIN style) are almost always secrets; never keep them in history.
+        var trimmed=value.Trim();
+        if(trimmed.Length is>=4 and <=8 && trimmed.All(char.IsAsciiDigit))return false;
         bool temporary=TemporaryClipboardEndsAt.HasValue;
         var duplicate=Clips.FirstOrDefault(c=>c.Kind=="text" && c.Text==value&&IsTemporaryClip(c)==temporary);
         if(duplicate!=null) { Touch(duplicate); return false; }
@@ -281,15 +368,14 @@ public sealed partial class ProductivityService : IDisposable
                 {
                     // A restored history may contain dozens of multi-megabyte PNGs.
                     // Hash existing files in place rather than allocating a full array for each.
-                    using var stream=File.OpenRead(clip.ImagePath);
-                    _imageHashes[clip.ImagePath]=existing=Convert.ToHexString(SHA256.HashData(stream));
+                    _imageHashes[clip.ImagePath]=existing=Convert.ToHexString(SHA256.HashData(ReadImageBytes(clip.ImagePath)));
                 }
                 if(existing==hash) { Touch(clip); return false; }
             }
             EnsureCache();
             path=System.IO.Path.Combine(_cache,Guid.NewGuid().ToString("N")+".png");
-            using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))file.Write(png.AsSpan());
-            _imageHashes[path]=hash;
+            using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))file.Write(ProtectImage(png.AsSpan()));
+            _imageHashes[path]=hash;_encryptedImages.Add(path);
             Clips.Insert(0,new(){Kind="image",ImagePath=path}); TrimClips(); Commit(); return true;
         }
         catch(Exception ex) { if(path!=null)DeleteImage(path); ReportError(ex); return false; }
@@ -311,11 +397,26 @@ public sealed partial class ProductivityService : IDisposable
             else if(data.GetDataPresent(DataFormats.Bitmap) && data.GetData(DataFormats.Bitmap) is BitmapSource bitmap)
             {
                 if((long)bitmap.PixelWidth*bitmap.PixelHeight>25000000)return IntPtr.Zero;
-                var encoder=new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                using var stream=new MemoryStream(); encoder.Save(stream);
-                // The encoder's buffer remains valid after a MemoryStream is disposed.
-                // Reuse only its written range, avoiding a second full PNG in memory.
-                if(stream.Length<=MaxImageBytes && stream.TryGetBuffer(out var buffer))png=buffer;
+                // PNG encoding and hashing are heavy: freeze the bitmap and finish the capture on a worker thread.
+                if(!bitmap.IsFrozen){if(!bitmap.CanFreeze)return IntPtr.Zero;bitmap.Freeze();}
+                var ui=_ui;
+                System.Threading.Tasks.Task.Run(()=>
+                {
+                    try
+                    {
+                        var encoder=new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                        using var stream=new MemoryStream(); encoder.Save(stream);
+                        if(stream.Length>MaxImageBytes || !stream.TryGetBuffer(out var buffer))return;
+                        ui.BeginInvoke(new Action(()=>
+                        {
+                            // A newer clipboard change (or a pause/disable) supersedes this capture.
+                            if(_disposed || !ClipboardEnabled || _paused || sequence!=GetClipboardSequenceNumber() || _excludedFormats.Any(f=>f!=0 && IsClipboardFormatAvailable(f)))return;
+                            TrackTemporaryClipboard(sequence);IngestImage(buffer);
+                        }));
+                    }
+                    catch(Exception ex) { try{ui.BeginInvoke(new Action(()=>ReportError(ex)));}catch(InvalidOperationException){} }
+                });
+                return IntPtr.Zero;
             }
             // Delayed-rendering clipboard owners can change while data is fetched.
             // Reject that notification instead of recording a new owner's protected data.
@@ -359,6 +460,7 @@ public sealed partial class ProductivityService : IDisposable
             Clips.Add(clip);
         }
         TrimClips();
+        foreach(var id in _clipImageInfo.Keys.Where(id=>!ids.Contains(id)&&!temporaryClipIds.Contains(id)).ToArray())_clipImageInfo.Remove(id);
     }
     private void TrimClips()
     {
@@ -372,7 +474,7 @@ public sealed partial class ProductivityService : IDisposable
                 Clips.Remove(clip);ForgetTemporaryClip(clip);continue;
             }
             if(clip.Pinned ? ++pinned<=20 : ++regular<=30)continue;
-            Clips.Remove(clip);thumbnails.Clear(); DeleteImage(clip.ImagePath);
+            Clips.Remove(clip);thumbnails.Clear();_clipImageInfo.Remove(clip.Id); DeleteImage(clip.ImagePath);
         }
     }
     private void EnsureCache()
@@ -393,16 +495,23 @@ public sealed partial class ProductivityService : IDisposable
         }
         catch(Exception ex) when(ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException) { return false; }
     }
+    private FileInfo? GetImageFile(string? path)
+    {
+        if(!ConfinedImage(path))return null;
+        var file=new FileInfo(path!);
+        return file.Exists && file.Length>0 && file.Length<=MaxImageBytes+4096 && (file.Attributes&FileAttributes.ReparsePoint)==0 ? file : null;
+    }
     private bool ValidImageFile(string? path)
     {
-        if(!ConfinedImage(path))return false;
         try
         {
-            var file=new FileInfo(path!);
-            if(!file.Exists || file.Length<=0 || file.Length>MaxImageBytes || (file.Attributes&FileAttributes.ReparsePoint)!=0)return false;
+            var file=GetImageFile(path);
+            if(file==null)return false;
             var version=(file.Length,file.LastWriteTimeUtc);
             if(_validatedImages.TryGetValue(path!,out var validated) && validated==version)return true;
-            using var stream=file.OpenRead();
+            var plain=ReadImageBytes(path!);
+            if(plain.Length>MaxImageBytes)return false;
+            using var stream=new MemoryStream(plain,writable:false);
             var decoder=new PngBitmapDecoder(stream,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);
             if(decoder.Frames.Count!=1 || (long)decoder.Frames[0].PixelWidth*decoder.Frames[0].PixelHeight>25000000)return false;
             _validatedImages[path!]=version; return true;
@@ -436,7 +545,7 @@ public sealed partial class ProductivityService : IDisposable
     public void Dispose()
     {
         if(_disposed)return;
-        EndTemporaryClipboard(DateTimeOffset.UtcNow);Save();DetachListener();thumbnails.Clear();ClipboardEnabled=false;_disposed=true;
+        EndTemporaryClipboard(DateTimeOffset.UtcNow);Save();DetachListener();thumbnails.Clear();_clipImageInfo.Clear();ClipboardEnabled=false;_disposed=true;
     }
     [DllImport("user32.dll",SetLastError=true)] [return:MarshalAs(UnmanagedType.Bool)] private static extern bool AddClipboardFormatListener(IntPtr hwnd);
     [DllImport("user32.dll",SetLastError=true)] [return:MarshalAs(UnmanagedType.Bool)] private static extern bool RemoveClipboardFormatListener(IntPtr hwnd);

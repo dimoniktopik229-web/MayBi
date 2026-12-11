@@ -17,7 +17,10 @@ public sealed partial class SettingsWindow
     private void InitializeMaterial()
     {
         SourceInitialized+=(_,_)=>ApplyMaterial();
-        materialTimer.Tick+=(_,_)=>ApplyMaterial();Loaded+=(_,_)=>materialTimer.Start();Closed+=(_,_)=>materialTimer.Stop();
+        // Poll system material conditions only while the window is actually on screen; catch up once when it returns.
+        materialTimer.Tick+=(_,_)=>ApplyMaterial();
+        void Sync(){bool shown=IsLoaded&&IsVisible&&WindowState!=WindowState.Minimized;if(shown&&!materialTimer.IsEnabled){ApplyMaterial();materialTimer.Start();}else if(!shown)materialTimer.Stop();}
+        Loaded+=(_,_)=>Sync();IsVisibleChanged+=(_,_)=>Sync();StateChanged+=(_,_)=>Sync();Closed+=(_,_)=>materialTimer.Stop();
     }
     internal void ApplyMaterial()
     {
@@ -34,7 +37,9 @@ public sealed partial class SettingsWindow
         var source=HwndSource.FromHwnd(hwnd);if(source?.CompositionTarget!=null)source.CompositionTarget.BackgroundColor=MaterialResult.Native?Colors.Transparent:MayFinderAppearance.Light?Colors.White:Color.FromRgb(17,18,20);
         // Retain native blur beneath a dark client tint so secondary text stays readable.
         Background=MayFinderAppearance.Surface;if(preview!=null)preview.Tag="MayFinderPreserve";MayFinderAppearance.Apply(this);
-        if(!Accessibility.HighContrast&&applied.MayFinderStyle=="Glass")Background=GlassTransparency.Apply(UI.Brush("#D2172D3D"),applied,.45);
+        SettingsTheme.UpdateChromeResources(Resources,applied);
+        SettingsTheme.UpdateChromeResources(settingsMainChrome,applied);
+        SettingsChoiceMenu.UpdateColors(Resources);
         ApplySettingsReadingMaterials();
         materialStatus.Text=Localization.Format("Requested: {0}. Actual: {1}. {2}",Localization.Text(MaterialResult.Requested),Localization.Text(MaterialResult.Actual),Localization.Text(MaterialResult.Reason))+Localization.Text(" Native materials apply to Settings only. The island preview keeps its existing material.");
         // Repaint retained examples once after the HWND composition change settles;
@@ -44,19 +49,51 @@ public sealed partial class SettingsWindow
     private void ApplySettingsReadingMaterials()
     {
         bool transparent=MaterialResult.Native||MaterialResult.Actual=="Simulated glass";
-        if(Accessibility.HighContrast){Background=SystemColors.WindowBrush;ApplySidebarReadingMaterial();return;}
-        if(transparent && app.Settings.MayFinderStyle!="Glass")
+        ApplyNavigationReadingMaterial();
+        if(Accessibility.HighContrast)
         {
-            Background=UI.Brush(MayFinderAppearance.Light?"#E6FFFFFF":"#B0030506");
-            if(sidebarReadingSurface!=null)sidebarReadingSurface.Background=UI.Brush(MayFinderAppearance.Light?"#80FFFFFF":"#90030506");
-            foreach(var card in page.Children.OfType<Border>().Where(b=>b.Tag is string))card.Background=UI.Brush(MayFinderAppearance.Light?"#70EDF1F4":"#7015191D");
+            if(settingsChromeFrame!=null)settingsChromeFrame.Background=SystemColors.WindowBrush;
+            if(settingsFooter!=null)settingsFooter.Background=SystemColors.WindowBrush;
+            return;
         }
-        else ApplySidebarReadingMaterial();
+        bool light=MayFinderAppearance.Light;
+        if(settingsChromeFrame!=null)settingsChromeFrame.Background=SettingsWindowPaint(light,transparent,MaterialResult.Native);
+        Background=Brushes.Transparent;
+        var bar=UI.Brush(light?(transparent?"#B7FBFAF8":"#F0EEEB"):transparent?"#A92F2D2B":"#19191C");
+        settingsNavigationBar.Background=bar;
+        if(settingsFooter!=null)settingsFooter.Background=bar;
+    }
+
+    private static Brush SettingsWindowPaint(bool light,bool glass,bool native)
+    {
+        var area=new RectangleGeometry(new Rect(0,0,1,1));
+        var drawing=new DrawingGroup();
+        Color Tone(string color)=>UI.Brush(color).Color;
+        var (start,end,ambient,secondary)=light
+            ?("#F0EEEB","#E3DFD9","#FFFDFC","#F7F5F1")
+            :glass?("#292827","#171615","#77716B","#5D564E")
+                :("#18181A","#111113","#353435","#28282B");
+        void Paint(Brush brush)=>drawing.Children.Add(new GeometryDrawing(brush,null,area));
+        var basePaint=new LinearGradientBrush(Tone(start),Tone(end),119);
+        basePaint.Opacity=native?.75:1;
+        Paint(basePaint);
+        void Glow(string tint,Point center,double width,double height,double opacity)
+        {
+            var color=Tone(tint);
+            var glow=new RadialGradientBrush(color,Color.FromArgb(0,color.R,color.G,color.B))
+                {Center=center,GradientOrigin=center,RadiusX=width,RadiusY=height,Opacity=opacity};
+            Paint(glow);
+        }
+        Glow(ambient,new(.1,-.12),1.04,.80,glass?.72:.82);
+        Glow(secondary,new(.94,.45),.61,.62,glass?.36:.52);
+        var result=new DrawingBrush(drawing){Stretch=Stretch.Fill};
+        result.Freeze();
+        return result;
     }
     private void MaterialControls()
     {
         var choice=new ComboBox{ItemTemplate=Localization.OptionTemplate,ItemsSource=SettingsBackdrop.Choices,SelectedItem=SettingsBackdrop.Requested(Draft)};UI.LocalizedName(choice,"Settings material");
-        choice.SelectionChanged+=(_,_)=>{Draft.SettingsMaterial=choice.SelectedItem?.ToString()??"";ApplyMaterial();Save();};
-        page.Children.Add(Section("Settings material",choice,materialStatus,UI.Text(Localization.Text("Mica is an opaque wallpaper/theme-based foundation. Acrylic is a translucent system blur. This illustration is schematic; see the Settings window itself for the active material. Island glass and its shaped corners remain unchanged."),11,UI.Muted)));
+        choice.SelectionChanged+=(_,_)=>{Draft.SettingsMaterial=choice.SelectedItem?.ToString()??"";Save();};
+        page.Children.Add(Section("Settings material",choice,materialStatus,UI.Caption("Open the native preview to compare the Windows backdrop.",11,UI.Muted)));
     }
 }

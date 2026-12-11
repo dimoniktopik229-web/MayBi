@@ -49,7 +49,7 @@ internal sealed partial class AssistantRuntime
     internal async Task<string> ExecuteWidgetTool(AssistantCall call,CancellationToken token)
     {
         if(!app.Dispatcher.CheckAccess())return await app.Dispatcher.InvokeAsync(()=>ExecuteWidgetTool(call,token),System.Windows.Threading.DispatcherPriority.Normal,token).Task.Unwrap();
-        token.ThrowIfCancellationRequested();if(disposed || !Options.Enabled || !Options.WidgetNavigation)return JsonSerializer.Serialize(new{ok=false,error="AI widget navigation is off. Enable it in Naby AI settings."});
+        token.ThrowIfCancellationRequested();if(disposed || !Options.Enabled || !Options.WidgetNavigation)return JsonSerializer.Serialize(new{ok=false,error="AI widget navigation is off. Enable it in May Ai settings."});
         if(call.Arguments.Length>4096)return JsonSerializer.Serialize(new{ok=false,error="Tool arguments are too large."});
         try
         {

@@ -14,7 +14,18 @@ Playback uses ongoing engine simulation at fixed 1/fps steps, paced with a
 monotonic clock, starting at the current system epoch. No video is precomputed.
 Pausing reads at a whole-frame boundary pauses production by pipe backpressure.
 Stop by terminating the companion process. No stdin commands are implemented.
-Audio output, cursor input and live property editing are not connected yet.
+Audio output and cursor input are not connected yet. Author bool, slider, combo,
+color and text input values can be supplied at initialization using
+`--properties-stdin`: write a single UTF-8 JSON object and a newline to stdin,
+then close it. The object contains the original author keys and primitive values
+(for example `{"rain":false,"vignette":false}`). The helper applies overrides
+through the engine's SessionConfig.user_properties before loading the scene.
+The host validates keys and ranges against project.json. Both sides enforce a
+48 KiB limit and reject structured values; the helper accepts at most 512 keys.
+Changing a value restarts the scene. No command, path or script is executed as
+a host action. Shortcut launchers and custom file/texture properties are not
+connected. This does not imply complete Wallpaper Engine scene compatibility;
+renderer or scene script errors still fail playback explicitly.
 
 Build in the matching WPE Baker 2.1.2 full source archive. Extract into a path
 without spaces: FFmpeg's configure rejects whitespace. Follow upstream
@@ -46,3 +57,21 @@ PNG and stderr files and `probe-live.py` remain in the isolated build root.
 
 Workshop scene resources and Wallpaper Engine built-in assets are user-provided
 read-only inputs and are not redistributed with this source.
+
+## Local x64 setup
+
+Pass `-SceneHostDirectory` and `-SceneHostSourceArchive` to `build.ps1` to
+prepare a setup that installs the companion. The source ZIP must be the
+corresponding source archive for that companion, with its runtime file hashes,
+build recipes, source files and notices.
+
+Keep `Install-MayBi-With-Scenes.ps1`, `MayBi-win-x64-Setup.exe`, the `SceneHost`
+directory and `MayBi.SceneHost-source.zip` together. Run
+`Install-MayBi-With-Scenes.ps1` to validate the pair and launch MayBi Setup.
+`-ValidateOnly` checks the pair without starting the installer.
+
+For unattended setup, pass installer options as `-SetupArguments`, for example
+
+```powershell
+.\Install-MayBi-With-Scenes.ps1 -SetupArguments @('--silent', '--install-dir', 'D:\Apps\MayBi')
+```

@@ -13,10 +13,66 @@ namespace MayBi;
 
 public sealed partial class SettingsWindow
 {
+    // Same question the window asks on close, so Quit and Uninstall cannot silently drop a pending draft.
+    private bool ConfirmDiscardUnapplied()=>app.DiagnosticMode||!draftPending||!settingsDraft.IsDirty||
+        MessageBox.Show(this,Localization.Text("Discard unapplied settings changes?"),Title,MessageBoxButton.OKCancel,MessageBoxImage.Question)==MessageBoxResult.OK;
     private sealed record GeneralOption(string Id, string Title, string Description, string Glyph);
     private sealed record GeneralGroup(string Section, string Title, string Description, string Glyph, string Art, GeneralOption[] Options);
     private sealed record GeneralSectionCard(Border Frame, Expander Disclosure);
     private sealed record GeneralRow(Border Frame, Border Scene, Button Preview, FrameworkElement? Report);
+    private sealed record StartupModeOption(string Id,string Caption,Geometry Icon,int Stars,Geometry Rating)
+    {
+        public Geometry RatingScale => FullStartupRating;
+        public string AccessibleRating => Localization.Format("Rating {0} out of 5",Stars);
+    }
+
+    private static readonly Geometry StartupStar = Geometry.Parse("M5 0.7 6.3 3.4 9.3 3.8 7.1 5.9 7.7 8.9 5 7.5 2.3 8.9 2.9 5.9 0.7 3.8 3.7 3.4 Z");
+    private static readonly Geometry FullStartupRating = StartupRating(5);
+
+    private static Geometry StartupRating(int count)
+    {
+        var scale = new GeometryGroup();
+        for (int i=0; i<count; i++)
+        {
+            var star = StartupStar.Clone();
+            star.Transform = new TranslateTransform(12*i,0);
+            scale.Children.Add(star);
+        }
+        scale.Freeze();
+        return scale;
+    }
+
+    private ComboBox StartupModeChoice()
+    {
+        static StartupModeOption Option(string id,string caption,string icon,int stars)
+            => new(id,Localization.Text(caption),Geometry.Parse(icon),stars,StartupRating(stars));
+
+        var options = new[]
+        {
+            Option("StartupFolder","Startup folder shortcut",GeneralOutlines["folder"],1),
+            Option("Registry","Current-user registry (Run)",
+                "M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v5H3zM14 15h7v5h-7z",3),
+            Option("Service","MayBi startup service",
+                "M4 4h16v6H4zM4 14h16v6H4zM7 7h.01M7 17h.01M11 7h5M11 17h5",5)
+        };
+        var choice = new ComboBox
+        {
+            ItemsSource=options,
+            SelectedValuePath=nameof(StartupModeOption.Id),
+            SelectedValue=StartupTransition.Normalize(Draft.StartupMode),
+            ItemTemplate=SettingsChoiceMenu.StartupModeTemplate,
+            ItemContainerStyle=SettingsChoiceMenu.StartupModeItemStyle,
+            MinHeight=44
+        };
+        TextSearch.SetTextPath(choice,nameof(StartupModeOption.Caption));
+        choice.SelectionChanged+=(_,_) =>
+        {
+            if (choice.SelectedValue is not string mode) return;
+            Draft.StartupMode=mode;
+            Save();
+        };
+        return choice;
+    }
 
     private static readonly GeneralGroup[] GeneralGroups =
     [
@@ -30,21 +86,8 @@ public sealed partial class SettingsWindow
         new("Behavior", "Behavior", "Windows startup and the quick setup wizard.", "behavior", "behavior",
         [
             new("autostart", "Launch at Windows startup", "Opens MayBi when you sign in to your Windows account.", "startup"),
+            new("startupMode", "How should MayBi start?", "Choose a Startup folder shortcut, the current-user registry, or the MayBi startup service.", "startup"),
             new("setup", "Quick setup wizard", "Choose a starting setup for work, music or your own mix of tools.", "guide")
-        ]),
-        new("Windows integration", "Windows integration", "Taskbars, the Windows key and opening media files.", "version", "windows",
-        [
-            new("windowsTaskbars", "Allow hiding Windows taskbars", "Apply to hide the original taskbars after the recovery shortcut is registered. Disabling restores them.", "version"),
-            new("windowsTaskbarToggle", "Hide / show Windows taskbars", "Immediate action using the saved permission and registered recovery shortcut.", "eye"),
-            new("windowsTaskbarRestore", "Restore Windows taskbars", "Immediate recovery action. Also available from the MayBi tray menu.", "restore"),
-            new("dockTaskbar", "Keep clear of Windows taskbar", "Keep MayDock inside the working area when an original taskbar is visible.", "behavior"),
-            new("winStart", "Win opens MayBi Start", "Win opens MayBi Start; Ctrl+Win opens Windows Start. Other Win shortcuts keep working.", "home"),
-            new("desktopContextMenu", "MayBi desktop context menu", "Use MayBi’s menu when you right-click an empty area of the desktop.", "behavior"),
-            new("mediaRegistration", "Offer MayBi for photo, video and audio files", "Make MayBi available in Windows Default apps.", "screen"),
-            new("mediaDefaults", "Default apps for media", "Choose which formats MayBi opens from File Explorer.", "folder"),
-            new("mediaExpanded", "Show media tools on open", "You can also reveal tools with the arrow at the top of the viewer.", "view"),
-            new("mediaPinned", "Keep player windows on top", "Use this as the starting position for new viewer windows.", "screen"),
-            new("mediaAutoPlay", "Play video and audio automatically", "When off, the file opens ready for you to press Play.", "music")
         ]),
         new("Local storage", "Local data", "MayBi's folder, exit and uninstall.", "storage", "storage",
         [
@@ -67,14 +110,6 @@ public sealed partial class SettingsWindow
             new("export", "Export diagnostics report", "Saves a JSON report to a folder you choose.", "export"),
             new("recover", "Storage recovery", "Shows how to preserve a file and its schema before recovery.", "recover")
         ]),
-        new("Updates", "Updates", "Installed version and how to update.", "updates", "updates",
-        [
-            new("version", "Installed build", "Version and architecture of the installed MayBi build.", "version"),
-            new("updates", "MayBi updates", "Checks the dedicated MayBi releases. Installation is manual.", "replaceBuild"),
-            new("releasePage", "MayBi releases on GitHub", "Open the public MayBi release page in your browser.", "replaceBuild"),
-            new("releaseDownload", "Download verified MayBi installer", "Downloads the installer for this architecture and verifies its SHA256, version and executable identity.", "replaceBuild"),
-            new("releaseInstallerFolder", "Open downloaded MayBi installer folder", "Quit MayBi before running the downloaded installer. Installation requires your action.", "folder")
-        ]),
         new("About MayBi", "About MayBi", "Version and feature availability.", "about", "about",
         [
             new("about", "MayBi information", "App version, platform and purpose.", "about"),
@@ -95,20 +130,21 @@ public sealed partial class SettingsWindow
         var supplements=new Dictionary<string,FrameworkElement>(StringComparer.Ordinal);
         var controls=GeneralControls(CreateGeneralDiagnostics(),supplements)
             .ToDictionary(item=>item.Key,item=>(FrameworkElement)item.Value);
-        BuildIllustratedSettings(GeneralGroups,controls,id=>BuildGeneralPreview(id,CategoryTitle(generalResetCategory)),supplements);
+        BuildIllustratedSettings(GeneralGroups,controls,id=>BuildGeneralPreview(id,CategoryTitle(generalResetCategory)),supplements,
+            BuildGeneralAccessibilityOverview);
     }
 
     private Dictionary<string,Control> GeneralControls(IReadOnlyDictionary<string,Control> diagnostics,Dictionary<string,FrameworkElement> supplements)
     {
         var controls = new Dictionary<string,Control>(diagnostics);
         AddGeneralAccessibilityControls(controls);
-        AddGeneralWindowsControls(controls,supplements);
-        controls["autostart"] = GeneralSwitch(Draft.AutoStart,value=>Draft.AutoStart = value);
-        controls["setup"] = GeneralAction("Open setup guide","Open wizard",app.ShowWelcome);
+        AddStartupControls(controls,supplements);
+        controls["setup"] = GeneralAction("Open setup guide","Open wizard",OpenQuickSetup);
         controls["folder"] = GeneralAction("Open settings folder","Open folder",()=>ShortcutService.Open(new(){Target=app.Store.DirectoryPath}));
-        controls["quit"] = GeneralAction("Quit MayBi","Quit",app.Quit);
+        controls["quit"] = GeneralAction("Quit MayBi","Quit",()=>{if(ConfirmDiscardUnapplied()){draftPending=false;app.Quit();}});
         controls["uninstall"] = GeneralAction("Uninstall MayBi…","Open uninstaller",()=>
         {
+            if(!ConfirmDiscardUnapplied())return;
             try{Installer.OpenUninstaller();}
             catch(Exception ex){app.Notify(Localization.Text("Uninstall MayBi"),ex.Message);}
         });
@@ -131,31 +167,14 @@ public sealed partial class SettingsWindow
         {
             revealAllSettings = false;
             Draft.SettingsShowAll = value;
-            RefreshNavigationMode();
+            RefreshSettingsDetailSwitch();
         });
-        var updateButton=GeneralAction("Check MayBi releases","Check now",()=>{});
-        updateButton.IsEnabled=app.ReleaseFeed.Enabled;
-        updateButton.Click+=async (_,_)=>
-        {
-            updateButton.IsEnabled=false;
-            try{await app.ReleaseFeed.Check(true);app.Notify(Localization.Text("MayBi updates"),Localization.Text(app.ReleaseFeed.Status));}
-            finally{updateButton.IsEnabled=app.ReleaseFeed.Enabled;}
-        };
-        controls["updates"]=updateButton;
-        controls["releasePage"]=GeneralAction("MayBi releases on GitHub","Open releases",()=>
-        {
-            if(app.ReleaseFeed.ReleasePage is Uri page)ShortcutService.Open(new(){Target=page.AbsoluteUri});
-        });
-        controls["releasePage"].IsEnabled=app.ReleaseFeed.Enabled;
-        AddMayBiReleaseDownloadControls(controls);
         return controls;
     }
 
     private CheckBox GeneralSwitch(bool selected, Action<bool> change)
     {
         var check = new CheckBox { IsChecked = selected, Width = 46, MinHeight = 34, Margin = new(0) };
-        check.Resources["CheckedFill"]=Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Lime;
-        check.Resources["CheckedText"]=Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.LimeInk;
         void Update()
         {
             change(check.IsChecked==true);
@@ -248,22 +267,18 @@ public sealed partial class SettingsWindow
         void ResizeHeader()
         {
             bool stacked = header.ActualWidth>0 && header.ActualWidth<240*Accessibility.TextScale;
-            bool open = disclosure.IsExpanded;
-            header.MinHeight = open?58:94;
+            header.MinHeight = stacked?0:74;
             Grid.SetColumn(art,stacked?1:2);
             Grid.SetColumnSpan(art,stacked?2:1);
             Grid.SetColumnSpan(copy,stacked?2:1);
             Grid.SetRow(art,stacked?1:0);
-            header.ColumnDefinitions[2].Width=open?GridLength.Auto:new(1,GridUnitType.Star);
-            art.HorizontalAlignment = stacked || open?HorizontalAlignment.Right:HorizontalAlignment.Stretch;
-            art.Width = stacked?Math.Min(120,Math.Max(55,header.ActualWidth-37)):open?116:double.NaN;
-            art.Height = stacked?56:open?58:88;
+            art.HorizontalAlignment = stacked?HorizontalAlignment.Left:HorizontalAlignment.Stretch;
+            art.Width = stacked?Math.Max(38,Math.Min(72,header.ActualWidth-37)):double.NaN;
+            art.Height = stacked?37:61;
             art.Margin = stacked?new(0,6,0,0):new(12,0,0,0);
             if(!general)graphic.Height=graphic.Width=art.Height*1.26;
         }
         header.SizeChanged+=(_,args)=> { if(args.WidthChanged) ResizeHeader(); };
-        disclosure.Expanded+=(_,args)=> { if(ReferenceEquals(args.Source,disclosure)) ResizeHeader(); };
-        disclosure.Collapsed+=(_,args)=> { if(ReferenceEquals(args.Source,disclosure)) ResizeHeader(); };
         ResizeHeader();
 
         var frame = new Border
@@ -279,28 +294,27 @@ public sealed partial class SettingsWindow
     }
 
     private static GeneralRow CreateGeneralRow(GeneralOption option,FrameworkElement? control,Action openPreview,
-        bool general,FrameworkElement? supplement=null)
+        bool general,FrameworkElement? supplement=null,bool neutral=false)
     {
-        var editor = new Grid { MinHeight = 62, Margin = new(11,0,11,0) };
+        var editor = new Grid { MinHeight=54,Margin=new(7,0,7,0) };
         editor.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         editor.ColumnDefinitions.Add(new());
         editor.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         editor.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         editor.RowDefinitions.Add(new(){Height=GridLength.Auto});
         editor.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        editor.Children.Add(new Border
-        {
-            Width=38, Height=38, Margin=new(0,10,11,10), VerticalAlignment=VerticalAlignment.Center,
-            Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.LimeGlow,
-            BorderBrush=SettingsTheme.LineSoft, BorderThickness=new(1), CornerRadius=new(10),
-            Child=general?GeneralGlyph(option.Glyph,19,HomeAccentInk()):IllustratedGlyph(option.Glyph,19,HomeAccentInk())
-        });
+        var icon=general?GeneralGlyph(neutral?WindowsEditorGlyph(option):option.Glyph,16,SettingsTheme.Quiet)
+            :IllustratedGlyph(option.Glyph,16,SettingsTheme.Quiet);
+        icon.Margin=new(0,9,7,0);
+        icon.VerticalAlignment=VerticalAlignment.Top;
+        editor.Children.Add(icon);
 
         var text = new StackPanel { VerticalAlignment=VerticalAlignment.Center, Margin=new(0,7,7,7) };
-        var heading = UI.Caption(option.Title,14,SettingsTheme.Bone);
+        var heading = UI.Caption(option.Title,13,SettingsTheme.Bone);
+        if(option.Id=="mediaRegistration")MediaIntegrationBetaNotice.Append(heading,MayFinderAppearance.Light);
         heading.FontWeight = FontWeights.SemiBold;
         text.Children.Add(heading);
-        var detail = UI.Caption(option.Description,12,SettingsTheme.Quiet);
+        var detail = UI.Caption(option.Description,11,SettingsTheme.Quiet);
         detail.Margin=new(0,3,0,0);
         text.Children.Add(detail);
         Grid.SetColumn(text,1);
@@ -309,14 +323,14 @@ public sealed partial class SettingsWindow
         string previewName = Localization.Format("Preview: {0}",Localization.Text(option.Title));
         var eye = UI.Button(previewName,openPreview);
         AutomationProperties.SetAutomationId(eye,(general?"general-preview:":"illustrated-preview:")+option.Id);
-        AutomationProperties.SetItemStatus(eye,Localization.Text("Collapsed"));
+        AutomationProperties.SetItemStatus(eye,Localization.Text("Not selected"));
         eye.Content = Icons.Create("eye",17,SettingsTheme.Quiet);
         eye.ToolTip = previewName;
         eye.Padding = new(0);
-        eye.Width = 34;
-        eye.MinHeight = 34;
+        eye.Width = 27;
+        eye.MinHeight = 28;
         eye.VerticalAlignment = VerticalAlignment.Center;
-        eye.Margin = new(8,0,0,0);
+        eye.Margin = new(3,0,0,0);
         eye.Background = Brushes.Transparent;
         eye.BorderBrush = SettingsTheme.LineSoft;
         eye.BorderThickness = new(1);
@@ -355,11 +369,11 @@ public sealed partial class SettingsWindow
             Grid.SetColumn(control,stacked?1:2);
             Grid.SetColumnSpan(control,stacked?3:1);
             control.Margin=stacked?new(0,0,8,9):new(0);
-            if(!general && control is CheckBox) control.HorizontalAlignment=stacked?HorizontalAlignment.Left:HorizontalAlignment.Right;
+            if(control is CheckBox) control.HorizontalAlignment=stacked?HorizontalAlignment.Left:HorizontalAlignment.Right;
             if(control is ComboBox)
             {
                 control.MinWidth=stacked&&!general?138:0;
-                control.Width=stacked?double.NaN:168;
+                control.Width=stacked?double.NaN:option.Id=="startupMode"?230:168;
                 control.MaxWidth=260;
                 control.HorizontalAlignment=stacked&&general?HorizontalAlignment.Stretch:HorizontalAlignment.Left;
             }
@@ -383,9 +397,9 @@ public sealed partial class SettingsWindow
         }
         var frame = new Border
         {
-            Child=body, BorderBrush=SettingsTheme.LineSoft, BorderThickness=new(1), CornerRadius=new(11),
-            Margin=new(0,0,0,7), Background=Accessibility.HighContrast?SystemColors.WindowBrush:
-                UI.Brush(MayFinderAppearance.Light?"#40FFFFFF":"#30202222")
+            Child=body, BorderBrush=NeutralRowDivider(),
+            BorderThickness=neutral?new(1):new(0,0,0,1), CornerRadius=new(neutral?11:0),
+            Margin=new(0,0,0,neutral?7:3), Background=neutral?WindowsEditorFill():Brushes.Transparent
         };
         AutomationProperties.SetAutomationId(frame,(general?"general-row:":"illustrated-row:")+option.Id);
         MayFinderAppearance.Preserve(frame);

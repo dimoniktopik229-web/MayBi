@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.IO;
 using System.Text.Json;
 using System.Windows;
 
@@ -9,6 +10,41 @@ internal static class MayFinderWidgetSettingsTests
 {
     internal static void Run(Action<string,bool> test)
     {
+        var legacy=JsonSerializer.Deserialize<Settings>("{}")!;
+        test("Monitoring legacy profiles start in a separate vertical column",legacy.MayFinderMonitoringDirection=="Vertical"&&!legacy.MayFinderMonitoringJoined);
+        foreach(string? invalid in new string?[]{null,"","horizontal","Diagonal"})
+        {
+            var invalidSettings=new Settings{MayFinderMonitoringDirection=invalid!,MayFinderMonitoringJoined=true};
+            invalidSettings.Normalize();
+            test("Monitoring invalid directions recover to vertical without losing the common background",invalidSettings.MayFinderMonitoringDirection=="Vertical"&&invalidSettings.MayFinderMonitoringJoined);
+        }
+        var live=new Settings();
+        var draft=new SettingsDraft(live);
+        draft.Working.MayFinderMonitoringDirection="Horizontal";draft.Working.MayFinderMonitoringJoined=true;
+        test("Monitoring layout edits remain staged before Apply",draft.IsDirty&&live.MayFinderMonitoringDirection=="Vertical"&&!live.MayFinderMonitoringJoined);
+        draft.ResetFrom(live);
+        test("Monitoring layout discard restores both choices",!draft.IsDirty&&draft.Working.MayFinderMonitoringDirection=="Vertical"&&!draft.Working.MayFinderMonitoringJoined);
+        draft.Working.MayFinderMonitoringDirection="Horizontal";draft.Working.MayFinderMonitoringJoined=true;
+        draft.ApplyTo(live);
+        var restoredLayout=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(live))!;restoredLayout.Normalize();
+        test("Monitoring layout Apply persists direction and shared background together",restoredLayout.MayFinderMonitoringDirection=="Horizontal"&&restoredLayout.MayFinderMonitoringJoined);
+        var profile=new Settings();CustomizationProfile.Import(CustomizationProfile.Export(restoredLayout),profile);
+        test("Monitoring layout travels with the exported layout profile",profile.MayFinderMonitoringDirection=="Horizontal"&&profile.MayFinderMonitoringJoined);
+        var reset=PreferenceReset.ResetCandidate(profile,"MayFinder");
+        test("Monitoring category reset restores the legacy column and separate tiles",reset.MayFinderMonitoringDirection=="Vertical"&&!reset.MayFinderMonitoringJoined);
+        var undo=SettingsWindow.ChangedUndoValues(JsonSerializer.SerializeToElement(new Settings()),JsonSerializer.SerializeToElement(live));
+        test("Monitoring layout changes are included in appearance Undo",undo.ContainsKey(nameof(Settings.MayFinderMonitoringDirection))&&undo.ContainsKey(nameof(Settings.MayFinderMonitoringJoined)));
+        string backupRoot=Path.Combine(Path.GetTempPath(),"MayBi-monitoring-layout-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(backupRoot);
+            var older=System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(new Settings()))!.AsObject();
+            older.Remove(nameof(Settings.MayFinderMonitoringDirection));older.Remove(nameof(Settings.MayFinderMonitoringJoined));
+            File.WriteAllText(Path.Combine(backupRoot,"preference-backup.json"),older.ToJsonString());
+            var restoredBackup=PreferenceReset.RestoreCandidate(new Store(backupRoot),live);
+            test("Monitoring pre-layout backups preserve the current direction and common background",restoredBackup.MayFinderMonitoringDirection=="Horizontal"&&restoredBackup.MayFinderMonitoringJoined);
+        }
+        finally{if(Directory.Exists(backupRoot))Directory.Delete(backupRoot,true);}
         var settings=new Settings{MayFinderMonitoringMoveEnabled=true,MayFinderMonitoringSnapToGrid=true};
         settings.MayFinderMonitoringScaleOverrides["cpu"]=1.5;
         settings.MayFinderMonitoringScaleOverrides["network"]=1.8;
