@@ -119,6 +119,19 @@ internal static class StartVisualDiagnostics
             app.Settings.StartMenuKeepOpen=true;menu.ApplySettings();await Task.Delay(300);Save(menu,Path.Combine(directory,"start-kept-open.png"),1.5);app.Settings.StartMenuKeepOpen=false;menu.ApplySettings();await Task.Delay(200);
             menu.DiagnosticShowPower(timer);await Task.Delay(60);Save(menu,Path.Combine(directory,"start-power-060.png"));await Task.Delay(80);Save(menu,Path.Combine(directory,"start-power-140.png"));await Task.Delay(340);check("Power drop stays inside open Start",menu.PowerFlyoutOpen&&menu.IsOpen);Save(menu,Path.Combine(directory,"start-power.png"));Save(menu.PowerFlyoutVisual!,Path.Combine(directory,"power-layer.png"),backdrop:UI.Brush("#59616D"));foreach(double dpi in new[]{1d,1.25,1.5,2})Save(menu,Path.Combine(directory,$"power-menu-simulated-{dpi*100:0}.png"),dpi,backdrop:UI.Brush("#59616D"));
             menu.HidePower();await Task.Delay(390);check("Power drop closes without closing Start",!menu.PowerFlyoutOpen&&menu.IsOpen);
+            {
+                // Closing mid-animation and reopening must never throw from an animation frame.
+                int failures=0;
+                void Count(object sender,System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e){failures++;e.Handled=true;}
+                app.DispatcherUnhandledException+=Count;
+                try
+                {
+                    for(int i=0;i<24;i++){menu.DiagnosticShowPower(timer,i%2==0);await Task.Delay(8+i*7%90);menu.HidePower(i%5==0);await Task.Delay(i*11%60);}
+                    await Task.Delay(500);
+                }
+                finally{app.DispatcherUnhandledException-=Count;}
+                check("Power drop survives rapid opening and closing",failures==0&&!menu.PowerFlyoutOpen&&menu.IsOpen);
+            }
             foreach(string corner in new[]{"TopRight","TopLeft","BottomLeft"})
             {
                 menu.Collapse();app.Settings.StartMenuCorner=corner;menu.ApplySettings();menu.Open(false);await Task.Delay(450);menu.DiagnosticShowPower(timer);await Task.Delay(480);Save(menu,Path.Combine(directory,"power-"+corner+".png"));Save(menu.PowerFlyoutVisual!,Path.Combine(directory,"power-layer-"+corner+".png"),backdrop:UI.Brush("#59616D"));check("Power panel adapts to "+corner,menu.PowerFlyoutOpen);

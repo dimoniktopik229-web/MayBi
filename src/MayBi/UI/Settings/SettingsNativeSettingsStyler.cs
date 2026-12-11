@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
@@ -15,10 +16,64 @@ public sealed partial class SettingsWindow
     private static readonly (string Id, WindhawkCatalogEntry Reference)[] SettingsStylerReferences =
         LoadSettingsStylerReferences();
     private string settingsStylerReference = SettingsStylerDefaultReference;
+    // Keeps the theme picker and the author gallery on the same draft choice.
+    private Action<string>? settingsStylerThemeChosen;
+
+    private void AddNativeSettingsStylerControls(string id, Dictionary<string, Control> controls,
+        Dictionary<string, FrameworkElement> supplements)
+    {
+        bool available = app.NativeSettingsStylerAvailable;
+        var enable = GeneralSwitch(Draft.SettingsStylerEnabled, value => Draft.SettingsStylerEnabled = value);
+        enable.IsEnabled = available || Draft.SettingsStylerEnabled;
+        if (!available)
+            enable.Unchecked += (_, _) => enable.IsEnabled = false;
+        controls[id] = enable;
+
+        settingsStylerReference = NativeSettingsStylerThemes.IdOf(Draft.SettingsStylerTheme);
+        var options = new GeneralPreviewGrid(1, 220) { MaxWidth = 320, HorizontalAlignment = HorizontalAlignment.Left };
+        var picker = IllustratedChoice<string>(
+            NativeSettingsStylerThemes.All.Select(theme => (Key: theme.Id, Label: theme.Title)),
+            settingsStylerReference, StageSettingsStylerTheme);
+        Action<string> follow = chosen =>
+        {
+            if (!Equals(picker.SelectedValue, chosen))
+                picker.SelectedValue = chosen;
+        };
+        picker.Loaded += (_, _) =>
+        {
+            settingsStylerThemeChosen -= follow;
+            settingsStylerThemeChosen += follow;
+        };
+        picker.Unloaded += (_, _) => settingsStylerThemeChosen -= follow;
+        AddNativeRunDialogField(options, "Windows Settings theme", "windows-settings-styler-theme", picker);
+        options.IsEnabled = available;
+
+        var note = UI.Caption(available
+            ? "While MayBi runs, the selected theme is applied to Windows Settings within a few seconds of opening it. Turning this off or quitting MayBi restores the standard appearance. Use Apply to save the changes."
+            : "Windows Settings styling is unavailable in this installation.", 11, SettingsTheme.Quiet);
+        note.Margin = new Thickness(0, 6, 0, 0);
+        var caution = UI.Caption(
+            "Experimental: themes were made for the author’s Windows build, so some pages may look different. Nothing is downloaded or sent.",
+            11, SettingsTheme.Quiet);
+        caution.Margin = new Thickness(0, 4, 0, 0);
+        supplements[id] = new StackPanel { Children = { options, note, caution } };
+    }
+
+    private void StageSettingsStylerTheme(string id)
+    {
+        string title = NativeSettingsStylerThemes.Normalize(
+            NativeSettingsStylerThemes.All.FirstOrDefault(theme => theme.Id == id).Title);
+        settingsStylerReference = id;
+        if (Draft.SettingsStylerTheme == title)
+            return;
+        Draft.SettingsStylerTheme = title;
+        settingsStylerThemeChosen?.Invoke(id);
+    }
 
     private FrameworkElement NativeSettingsStylerAuthorPreview()
     {
         var original = WindhawkCatalog.Find(SettingsStylerId)!;
+        settingsStylerReference = NativeSettingsStylerThemes.IdOf(Draft.SettingsStylerTheme);
         if (SettingsStylerReferences.Length == 0)
             return WindhawkAuthorPreview.Create(original, app.DiagnosticMode);
 
@@ -41,10 +96,26 @@ public sealed partial class SettingsWindow
             if (choice.SelectedValue is not string selected)
                 return;
 
-            settingsStylerReference = selected;
             var reference = SettingsStylerReferences.First(theme => theme.Id == selected).Reference;
             preview.Content = WindhawkAuthorPreview.Create(reference, app.DiagnosticMode);
+            // Choosing a theme in the gallery also stages it for Apply; the initial selection matches the draft.
+            if (selected != NativeSettingsStylerThemes.IdOf(Draft.SettingsStylerTheme))
+            {
+                StageSettingsStylerTheme(selected);
+                Save();
+            }
         };
+        Action<string> follow = chosen =>
+        {
+            if (!Equals(choice.SelectedValue, chosen))
+                choice.SelectedValue = chosen;
+        };
+        choice.Loaded += (_, _) =>
+        {
+            settingsStylerThemeChosen -= follow;
+            settingsStylerThemeChosen += follow;
+        };
+        choice.Unloaded += (_, _) => settingsStylerThemeChosen -= follow;
         choice.SelectedValue = settingsStylerReference;
 
         var current = LiveWindowsAction("settings", "Windows Settings",

@@ -252,6 +252,8 @@ function Invoke-NabyUninstall {
     # Remove this user's consent so it cannot start an uninstalled MayBi.
     Remove-ItemProperty -LiteralPath 'HKCU:\Software\MayBi\Startup' -Name Enabled -ErrorAction SilentlyContinue
     Remove-ItemProperty -LiteralPath 'HKCU:\Software\MayBi\WindowsIntegration' -Name FileOperationStyleEnabled -ErrorAction SilentlyContinue
+    # The Settings styler keeps only the chosen theme here. MayBi.exe has already exited, so nothing re-applies it.
+    Remove-Item -LiteralPath 'HKCU:\Software\MayBi\WindowsIntegration\SettingsStyler' -Recurse -Force -ErrorAction SilentlyContinue
     $startupLink=Join-Path ([Environment]::GetFolderPath('Startup')) 'MayBi.lnk'
     if(Test-Path -LiteralPath $startupLink){
         $startupShell=New-Object -ComObject WScript.Shell
@@ -278,7 +280,7 @@ function Invoke-NabyUninstall {
         }
     } finally { [Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) | Out-Null }
     Remove-NabySceneHost $islandTarget
-    foreach ($name in @('MayBi.exe','MayBi.UI.exe','MayBi.Core.exe','MayBi.ico','Uninstall.ps1','LICENSE','START-SHELL-APACHE-LICENSE.txt','EVERYTHING-ES-LICENSE.txt','LUCIDE-LICENSE.txt','MANROPE-OFL.txt','NAudio-LICENSE.txt','System.Speech-LICENSE.txt','DOTNET-LICENSE.txt','DOTNET-ThirdPartyNotices.txt','ROMAJI-ThirdPartyNotices.txt','LYRICS-LANGUAGE-LICENSE.txt','WINGET-INDEX-LICENSE.txt','FILES-SHELL-SELECTION-LICENSE.txt','ScreenRecorderLib-LICENSE.txt','QRCoder-LICENSE.txt','ZXing.Net-LICENSE.txt','WEBVIEW2-LICENSE.txt','WEBVIEW2-NOTICE.txt','STEAM-GAMES-IN-EXPLORER-LICENSE.txt','MACOS-MINIMIZE-ANIMATION-LICENSE.txt','FILE-OPERATION-STYLER-GPL-3.0.txt','MayBi.FileOperationPreview-1.5.0-source.zip','NATIVE-ThirdPartyNotices.txt','FFmpeg-NOTICE.txt','RUST-Library-COPYRIGHT.html')) {
+    foreach ($name in @('MayBi.exe','MayBi.UI.exe','MayBi.Core.exe','MayBi.ico','Uninstall.ps1','LICENSE','START-SHELL-APACHE-LICENSE.txt','EVERYTHING-ES-LICENSE.txt','LUCIDE-LICENSE.txt','MANROPE-OFL.txt','NAudio-LICENSE.txt','System.Speech-LICENSE.txt','DOTNET-LICENSE.txt','DOTNET-ThirdPartyNotices.txt','ROMAJI-ThirdPartyNotices.txt','LYRICS-LANGUAGE-LICENSE.txt','WINGET-INDEX-LICENSE.txt','FILES-SHELL-SELECTION-LICENSE.txt','ScreenRecorderLib-LICENSE.txt','QRCoder-LICENSE.txt','ZXing.Net-LICENSE.txt','WEBVIEW2-LICENSE.txt','WEBVIEW2-NOTICE.txt','STEAM-GAMES-IN-EXPLORER-LICENSE.txt','MACOS-MINIMIZE-ANIMATION-LICENSE.txt','FILE-OPERATION-STYLER-GPL-3.0.txt','MayBi.FileOperationPreview-1.5.0-source.zip','WINDOWS-11-SETTINGS-STYLER-GPL-3.0.txt','MayBi.NativeSettingsStyler-1.2.1-source.zip','NATIVE-ThirdPartyNotices.txt','FFmpeg-NOTICE.txt','RUST-Library-COPYRIGHT.html')) {
         $path=Assert-NabyOwnedPath (Join-Path $islandTarget $name) $islandTarget
         if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
     }

@@ -9,8 +9,8 @@ internal static class WindhawkCatalog
 {
     internal static readonly WindhawkCatalogEntry[] Entries =
     [
-        new("windows-11-settings-styler", "Translucent Seamless",
-            "Compare the author’s themes for Windows Settings.", "palette", "ArvindSaini978 · m417z",
+        new("windows-11-settings-styler", "Windows Settings styling",
+            "Style the Windows Settings app with one of the author’s themes. Turning it off restores the standard appearance.", "palette", "ArvindSaini978 · m417z",
             "https://github.com/ramensoftware/windows-11-settings-styling-guide/blob/main/Themes/Translucent%20Seamless/README.md",
             "https://raw.githubusercontent.com/ramensoftware/windows-11-settings-styling-guide/main/Themes/Translucent%20Seamless/screenshot.png"),
         new("macos-minimize-animation", "Window genie animation",

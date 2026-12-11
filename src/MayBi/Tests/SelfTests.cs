@@ -68,6 +68,7 @@ internal static class SelfTests
         MayDockCategorizationTests.Run(Test);
         WindowsShellTests.Run(Test);
         RunDialogTests.Run(Test);
+        SettingsStylerTests.Run(Test);
         MayFinderHideTests.Run(Test);
         ForegroundGameTests.Run(Test);
         VisibilitySyncTests.Run(Test);
@@ -121,6 +122,7 @@ internal static class SelfTests
         HomePinnedSettingsTests.Run(Test);
         SettingsPreviewRoutingTests.Run(Test);
         InteractionHotfixTests.Run(Test);
+        SettingsChromeHitTests.Run(Test);
         PersistenceTests.Run(Test);
         ProductionFoundationTests.Run(Test);
         UpdateTests.Run(Test);

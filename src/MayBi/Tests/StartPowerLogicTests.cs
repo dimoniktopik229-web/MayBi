@@ -8,6 +8,18 @@ internal static class StartPowerLogicTests
 {
     internal static void Run(Action<string,Action> test)
     {
+        test("Power flyout contour survives every width of its opening animation",()=>
+        {
+            // Narrow boxes put both tail limits on the same point; rounding once inverted them and threw.
+            foreach(double anchorX in new[]{52.00751024123805,0.1,33.3,517.77})
+            foreach(bool above in new[]{true,false})
+            for(int step=0;step<=2000;step++)
+            {
+                double p=step/2000d,x=anchorX-18+(anchorX*0.37-(anchorX-18))*p,size=36+244*p;
+                var geometry=StartPowerFlyoutContour.Create(new System.Windows.Rect(x,200,size,size),new System.Windows.Point(anchorX,above?600:100),above);
+                Assert(!geometry.Bounds.IsEmpty);
+            }
+        });
         test("Start power duration accepts exactly one day and rejects input outside each unit",()=>
         {
             foreach(var (unit,limit) in new[]{(StartPowerUnit.Seconds,86400),(StartPowerUnit.Minutes,1440),(StartPowerUnit.Hours,24)})

@@ -9705,7 +9705,6 @@
   "Details text size": "Размер текста в деталях",
   "Summary text size": "Размер сводки",
   "Circle percentage size": "Размер процента внутри кольца",
-  "Compare the author’s themes for Windows Settings.": "Сравни авторские темы для «Параметров Windows».",
   "Preview the author’s progress styles and configure the separate MayFiles progress panel.": "Посмотри авторские варианты индикатора и отдельно настрой панель прогресса MayFiles.",
   "Could not apply the Steam integration. Check the log for details.": "Не удалось применить интеграцию со Steam. Подробности в журнале.",
   "Genie animation style": "Стиль анимации «Джинн»",
@@ -10210,5 +10209,11 @@
   "Turned off after the lock screen failed twice. Turn the switch off and on to try again.": "Отключено после двух сбоев экрана блокировки. Выключи и снова включи переключатель, чтобы попробовать ещё раз.",
   "Ready. Last loaded into the lock screen: {0}": "Готово. Последний раз подключён к экрану блокировки: {0}",
   "Ready. Lock the PC (Win+L) to see it.": "Готово. Заблокируй ПК (Win+L), чтобы увидеть.",
-  "Could not read the MayBi service state.": "Не удалось прочитать состояние службы MayBi."
+  "Could not read the MayBi service state.": "Не удалось прочитать состояние службы MayBi.",
+  "Windows Settings styling": "Оформление «Параметров» Windows",
+  "Style the Windows Settings app with one of the author’s themes. Turning it off restores the standard appearance.": "Меняет оформление системных «Параметров» Windows по одной из авторских тем. При выключении возвращает стандартный вид.",
+  "Windows Settings theme": "Тема «Параметров» Windows",
+  "While MayBi runs, the selected theme is applied to Windows Settings within a few seconds of opening it. Turning this off or quitting MayBi restores the standard appearance. Use Apply to save the changes.": "Пока MayBi работает, выбранная тема применяется к «Параметрам» Windows через несколько секунд после их открытия. Если выключить функцию или закрыть MayBi, вернётся стандартный вид. Нажмите «Применить», чтобы сохранить изменения.",
+  "Windows Settings styling is unavailable in this installation.": "Оформление «Параметров» Windows недоступно в этой установке.",
+  "Experimental: themes were made for the author’s Windows build, so some pages may look different. Nothing is downloaded or sent.": "Экспериментальная функция: темы сделаны для сборки Windows автора, поэтому некоторые страницы могут выглядеть иначе. Ничего не скачивается и не отправляется."
 }

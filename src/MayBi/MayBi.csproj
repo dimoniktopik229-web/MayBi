@@ -11,7 +11,7 @@
     <ApplicationIcon>Assets\island.ico</ApplicationIcon>
     <AssemblyName>MayBi</AssemblyName>
     <RootNamespace>MayBi</RootNamespace>
-    <Version>2.26.6</Version>
+    <Version>2.26.7</Version>
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <Title>MayBi</Title>
     <Product>MayBi</Product>
@@ -147,6 +147,14 @@
   </ItemGroup>
   <Target Name="ValidateNativeRunDialogPayload" BeforeTargets="PrepareForBuild" Condition="'$(NativeRunDialogPayload)' != ''">
     <Error Condition="'$(RuntimeIdentifier)' != 'win-x64' or !Exists('$(NativeRunDialogPayload)')" Text="Native Windows Run styling requires the verified x64 component." />
+  </Target>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(NativeSettingsStylerDirectory)' != ''">
+    <EmbeddedResource Include="$(NativeSettingsStylerDirectory)/MayBi.NativeSettingsStyler.dll" LogicalName="MayBi.NativeSettingsStyler.x64" />
+    <EmbeddedResource Include="$(NativeSettingsStylerDirectory)/WINDOWS-11-SETTINGS-STYLER-GPL-3.0.txt" LogicalName="MayBi.WINDOWS-11-SETTINGS-STYLER-GPL-3.0.txt" />
+    <EmbeddedResource Include="$(NativeSettingsStylerDirectory)/MayBi.NativeSettingsStyler-1.2.1-source.zip" LogicalName="MayBi.MayBi.NativeSettingsStyler-1.2.1-source.zip" />
+  </ItemGroup>
+  <Target Name="ValidateNativeSettingsStylerPayload" BeforeTargets="PrepareForBuild" Condition="'$(NativeSettingsStylerDirectory)' != ''">
+    <Error Condition="'$(RuntimeIdentifier)' != 'win-x64' or !Exists('$(NativeSettingsStylerDirectory)/MayBi.NativeSettingsStyler.dll') or !Exists('$(NativeSettingsStylerDirectory)/WINDOWS-11-SETTINGS-STYLER-GPL-3.0.txt') or !Exists('$(NativeSettingsStylerDirectory)/MayBi.NativeSettingsStyler-1.2.1-source.zip')" Text="Native Windows Settings styling requires the verified x64 component, GPL notice and corresponding source." />
   </Target>
   <ItemGroup Condition="'$(ExplorerStyleNativeDirectory)' != '' and '$(RuntimeIdentifier)' != 'win-arm64'">
     <EmbeddedResource Include="$(ExplorerStyleNativeDirectory)/MayBi.ExplorerStyle.exe" LogicalName="MayBi.ExplorerStyle.Host.x64" />

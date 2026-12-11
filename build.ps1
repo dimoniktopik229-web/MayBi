@@ -3,6 +3,7 @@ param(
     [string]$MayBiReleaseRepository = '',
     [string]$ExplorerStyleNativeDirectory = '',
     [string]$NativeRunDialogPayload = '',
+    [string]$NativeSettingsStylerDirectory = '',
     [string]$NativeFileOperationPreviewDirectory = '',
     [string]$OutputDirectory = (Join-Path $PSScriptRoot 'artifacts'),
     [switch]$RunDiagnostics,
@@ -105,6 +106,19 @@ if ($Runtime -eq 'win-x64') {
             Write-Warning ("Native Windows Run styling is unavailable in this build. " + $_.Exception.Message)
         }
     }
+    if (!$NativeSettingsStylerDirectory) {
+        try {
+            $settingsStylerDirectory = Join-Path $PSScriptRoot 'outputs\native-settings-styler\win-x64'
+            & (Join-Path $PSScriptRoot 'tools\native-settings-styler\Build-Native.ps1') -OutputDirectory $settingsStylerDirectory
+            foreach ($name in 'MayBi.NativeSettingsStyler.dll','WINDOWS-11-SETTINGS-STYLER-GPL-3.0.txt','MayBi.NativeSettingsStyler-1.2.1-source.zip') {
+                if (!(Test-Path -LiteralPath (Join-Path $settingsStylerDirectory $name) -PathType Leaf)) { throw "Windows Settings styling file is missing: $name" }
+            }
+            $NativeSettingsStylerDirectory = $settingsStylerDirectory
+        } catch {
+            $NativeSettingsStylerDirectory = ''
+            Write-Warning ("Native Windows Settings styling is unavailable in this build. " + $_.Exception.Message)
+        }
+    }
     if (!$NativeFileOperationPreviewDirectory) {
         try {
             $operationPreview = Join-Path $PSScriptRoot 'outputs\native-file-operation\win-x64'
@@ -141,7 +155,7 @@ if ($Runtime -eq 'win-x64') {
 }
 # Leave assemblies file-backed at runtime. ZIP delivery still compresses the download;
 # internal bundle compression would decompress the runtime assemblies into private RAM.
-& $Dotnet publish $islandProject -c Release -r $Runtime --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=false -p:DebugType=None "-p:MayBiReleaseRepository=$MayBiReleaseRepository" "-p:NetworkCounterWorkerPayload=$counterWorkerPayload" "-p:StartupServicePayload=$startupServicePayload" "-p:TrayCaptureNativePayload=$trayCapturePayload" "-p:LockScreenNativePayload=$lockScreenPayload" "-p:NativeRunDialogPayload=$NativeRunDialogPayload" "-p:NativeFileOperationPreviewDirectory=$NativeFileOperationPreviewDirectory" "-p:ExplorerStyleNativeDirectory=$ExplorerStyleNativeDirectory" "-p:ExplorerLauncherPayload=$explorerLauncherPayload" "-p:ExplorerSelectionPayload=$explorerSelectionPayload" "-p:BundledFFmpegPayload=$BundledFFmpegPayload" "-p:BundledFFmpegPayloadSha256=$bundledFFmpegHash" -o $outputPath --nologo
+& $Dotnet publish $islandProject -c Release -r $Runtime --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=false -p:DebugType=None "-p:MayBiReleaseRepository=$MayBiReleaseRepository" "-p:NetworkCounterWorkerPayload=$counterWorkerPayload" "-p:StartupServicePayload=$startupServicePayload" "-p:TrayCaptureNativePayload=$trayCapturePayload" "-p:LockScreenNativePayload=$lockScreenPayload" "-p:NativeRunDialogPayload=$NativeRunDialogPayload" "-p:NativeSettingsStylerDirectory=$NativeSettingsStylerDirectory" "-p:NativeFileOperationPreviewDirectory=$NativeFileOperationPreviewDirectory" "-p:ExplorerStyleNativeDirectory=$ExplorerStyleNativeDirectory" "-p:ExplorerLauncherPayload=$explorerLauncherPayload" "-p:ExplorerSelectionPayload=$explorerSelectionPayload" "-p:BundledFFmpegPayload=$BundledFFmpegPayload" "-p:BundledFFmpegPayloadSha256=$bundledFFmpegHash" -o $outputPath --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
 $executable = Join-Path $outputPath 'MayBi.exe'
 $peStream=[IO.File]::OpenRead($executable)
@@ -162,6 +176,11 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'tools/steam-explorer/STEAM-GAME
 if ($NativeFileOperationPreviewDirectory) {
     foreach ($name in 'FILE-OPERATION-STYLER-GPL-3.0.txt','MayBi.FileOperationPreview-1.5.0-source.zip') {
         Copy-Item -LiteralPath (Join-Path $NativeFileOperationPreviewDirectory $name) -Destination $outputPath
+    }
+}
+if ($NativeSettingsStylerDirectory) {
+    foreach ($name in 'WINDOWS-11-SETTINGS-STYLER-GPL-3.0.txt','MayBi.NativeSettingsStyler-1.2.1-source.zip') {
+        Copy-Item -LiteralPath (Join-Path $NativeSettingsStylerDirectory $name) -Destination $outputPath
     }
 }
 foreach ($notice in (Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'licenses') -File -Filter '*.txt')) {
