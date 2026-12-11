@@ -58,6 +58,40 @@ PNG and stderr files and `probe-live.py` remain in the isolated build root.
 Workshop scene resources and Wallpaper Engine built-in assets are user-provided
 read-only inputs and are not redistributed with this source.
 
+## Shipping the companion with MayBi
+
+Official and CI builds take the companion from two release assets pinned in
+`scenehost.lock.json`: `MayBi.SceneHost-win-x64.zip` (the runtime files above)
+and `MayBi.SceneHost-source.zip` (the corresponding source with
+`source-manifest.json`). `build.ps1` runs `Prepare-SceneHost.ps1`, which
+downloads both, checks their SHA-256 against the pin and checks every runtime
+file against the source manifest. With an empty pin the build simply ships
+without the scene engine, as before.
+
+When a package is found, the x64 setup carries it as an embedded resource and
+installs it into `<app>\SceneHost`, where MayBi finds it without any setting.
+An update replaces a companion that MayBi installed itself (it holds the
+`.maybi-scene-host` ownership list); a companion placed by hand is left alone.
+If the files are in use, the rest of MayBi still installs and the reason is
+written to `SceneHost-install-error.txt` in the app folder. The x64 portable
+ZIP contains `SceneHost\` and the source archive, and every release with the
+engine publishes `MayBi.SceneHost-source.zip` next to the setups.
+
+To publish a new companion build from the build PC:
+
+```powershell
+.\tools\workshop-scene-live\New-SceneHostRelease.ps1 -SceneHostDirectory D:\Coder\MayBi-SceneHost `
+    -SceneHostSourceArchive D:\Coder\MayBi.SceneHost-source.zip -Tag scenehost-2.1.2-maybi.1 `
+    -OutputDirectory D:\Coder\SceneHostRelease
+```
+
+It validates the pair, writes both assets, pins them in `scenehost.lock.json`
+and prints the `gh release create ... --prerelease` command for
+`MayBi-Releases`. The prerelease and its `scenehost-` tag keep the in-app
+updater from offering it as an app update. Commit the changed lock file after
+the upload. `Test-SceneHostPackaging.ps1` checks this whole flow offline with
+a synthetic package on every build.
+
 ## Local x64 setup
 
 Pass `-SceneHostDirectory` and `-SceneHostSourceArchive` to `build.ps1` to

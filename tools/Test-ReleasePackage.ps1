@@ -4,6 +4,9 @@ $root=[IO.Path]::GetFullPath($OutputDirectory)
 $repo = Split-Path $PSScriptRoot -Parent
 $notices = @('LICENSE') + @(Get-ChildItem -LiteralPath (Join-Path $repo 'licenses') -File -Filter '*.txt' | Select-Object -ExpandProperty Name)
 $expected=@('MayBi-win-x64-Setup.exe','MayBi-win-x64-Portable.zip','MayBi-win-arm64-Setup.exe','MayBi-win-arm64-Portable.zip','MayBi-Notices.zip')
+$sceneSource=Join-Path $root 'MayBi.SceneHost-source.zip'
+$withScenes=Test-Path -LiteralPath $sceneSource -PathType Leaf
+if ($withScenes) { $expected+='MayBi.SceneHost-source.zip' }
 $lines=@(Get-Content -LiteralPath (Join-Path $root 'SHA256SUMS'))
 if ($lines.Count -ne $expected.Count) { throw 'Unexpected checksum entries.' }
 foreach($name in $expected) {
@@ -12,7 +15,7 @@ foreach($name in $expected) {
     $actual=(Get-FileHash -LiteralPath (Join-Path $root $name) -Algorithm SHA256).Hash
     if ($actual -ne $matching[0].Substring(0,64)) { throw "Checksum mismatch for $name" }
 }
-Write-Output 'PASS all five release asset SHA-256 hashes independently recomputed'
+Write-Output "PASS all $($expected.Count) release asset SHA-256 hashes independently recomputed"
 function Read-PeMachine([IO.Stream]$Stream) {
     $reader=[IO.BinaryReader]::new($Stream,[Text.Encoding]::UTF8,$true)
     try {
@@ -58,5 +61,18 @@ foreach($name in @('MayBi-win-x64-Portable.zip','MayBi-win-arm64-Portable.zip','
         foreach($notice in $notices) { if (!$zip.GetEntry($notice)) { throw "Missing $notice in $name" } }
         Write-Output "PASS $name contents and all required notices"
     } finally { $zip.Dispose() }
+}
+if ($withScenes) {
+    # The x64 portable app must carry the same companion that its published source archive describes.
+    $check=Join-Path ([IO.Path]::GetTempPath()) ('maybi-release-scenes-'+[Guid]::NewGuid().ToString('N'))
+    try {
+        Expand-Archive -LiteralPath (Join-Path $root 'MayBi-win-x64-Portable.zip') -DestinationPath $check
+        $portableSource=Join-Path $check 'MayBi.SceneHost-source.zip'
+        if (!(Test-Path -LiteralPath $portableSource -PathType Leaf) -or (Get-FileHash -LiteralPath $portableSource).Hash -ne (Get-FileHash -LiteralPath $sceneSource).Hash) { throw 'The x64 portable archive lacks the published SceneHost source.' }
+        & (Join-Path $repo 'tools/workshop-scene-live/Install-MayBi-With-Scenes.ps1') -ValidateOnly -SceneHostDirectory (Join-Path $check 'SceneHost') -SceneHostSourceArchive $sceneSource
+    } finally { Remove-Item -LiteralPath $check -Recurse -Force -ErrorAction SilentlyContinue }
+    $zip=[IO.Compression.ZipFile]::OpenRead((Join-Path $root 'MayBi-win-arm64-Portable.zip'))
+    try { if (@($zip.Entries | Where-Object { $_.FullName -like 'SceneHost*' }).Count) { throw 'The ARM64 portable archive contains the x64 scene companion.' } } finally { $zip.Dispose() }
+    Write-Output 'PASS x64 portable SceneHost matches its published corresponding source'
 }
 if ($ValidateWinGet) { winget validate --manifest (Join-Path $root 'winget') --disable-interactivity; if ($LASTEXITCODE -ne 0) { throw 'WinGet validation failed.' } }
