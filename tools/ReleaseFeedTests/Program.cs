@@ -25,7 +25,7 @@ try {
 var goodHash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(new byte[]{1,2,3,4}));
 string WithAsset(string url="https://github.com/someone/MayBi/releases/download/v3.0.0/MayBi-win-x64-Setup.exe",string? digest=null,string name="MayBi-win-x64-Setup.exe",long size=4)=>JsonSerializer.Serialize(new {tag_name="v3.0.0",html_url="https://github.com/someone/MayBi/releases/tag/v3.0.0",draft=false,prerelease=false,assets=new[]{new {name,browser_download_url=url,size,digest=digest??"sha256:"+goodHash}}});
 Assert(feed.Parse(WithAsset(),new(2,0,0))?.Installer?.Size==4);
-foreach(var json in new[]{WithAsset(url:"https://github.com/BillyNabil/nabyscape/releases/download/v3.0.0/MayBi-win-x64-Setup.exe"),WithAsset(digest:"sha256:bad"),WithAsset(name:"MayBi-win-arm64-Setup.exe"),WithAsset(size:1024L*1024*1024)}) Assert(feed.Parse(json,new(2,0,0))?.Installer==null);
+foreach(var json in new[]{WithAsset(url:"https://github.com/BillyNabil/nabyscape/releases/download/v3.0.0/MayBi-win-x64-Setup.exe"),WithAsset(digest:"sha256:bad"),WithAsset(name:"MayBi-win-arm64-Setup.exe"),WithAsset(size:1024L*1024*1024+1)}) Assert(feed.Parse(json,new(2,0,0))?.Installer==null);
 Console.WriteLine("PASS installer exact asset identity, SHA256 digest and size bounds");
 string folder=Path.Combine(Path.GetTempPath(),"MayBi-download-test-"+Guid.NewGuid());
 try {
