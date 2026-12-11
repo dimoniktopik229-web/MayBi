@@ -485,12 +485,23 @@ internal sealed class WallpaperController:IDisposable
         if(loaded)Status="Wallpaper applied.";
         if(PlaybackStatus==value&&!loaded&&!scenePromoted)return;PlaybackStatus=value;Changed?.Invoke();
     }
+    // The support file only needs to change when what it says changes. Writing it on every one-second
+    // tick while a wallpaper plays meant 86,400 file replacements a day, each one scanned by antivirus.
+    private const long RuntimeStatusHeartbeatMilliseconds=60_000;
+    private string runtimeStatusState="";
+    private long runtimeStatusWrittenAt;
     private void WriteRuntimeStatus()
     {
         if(runtimeStatusWriter==null)return;
         // Capture native surface state on its owning UI thread; serialization and
         // atomic file publication run on one coalescing background writer.
-        var snapshot=new{UpdatedUtc=DateTimeOffset.UtcNow,ProcessId=Environment.ProcessId,Enabled=settings.WallpaperEnabled,Videos=videos.Values.Select(v=>new{MonitorIndex=v.Monitor.Index,v.PauseReason,v.CoveringProcessId,SceneFrames=v.RenderOptions,v.Assignment.Brightness,v.Assignment.Blur,v.Assignment.Speed,Surface=v.Surface.Snapshot}).ToArray()};
+        var videosNow=videos.Values.Select(v=>new{MonitorIndex=v.Monitor.Index,v.PauseReason,v.CoveringProcessId,SceneFrames=v.RenderOptions,v.Assignment.Brightness,v.Assignment.Blur,v.Assignment.Speed,Surface=v.Surface.Snapshot}).ToArray();
+        // Everything but the playback position, which moves on every tick by design.
+        string state=settings.WallpaperEnabled+"|"+string.Join(";",videosNow.Select(v=>v with{Surface=v.Surface with{PositionSeconds=0}}));
+        long now=Environment.TickCount64;
+        if(state==runtimeStatusState&&runtimeStatusWrittenAt!=0&&now-runtimeStatusWrittenAt<RuntimeStatusHeartbeatMilliseconds)return;
+        runtimeStatusState=state;runtimeStatusWrittenAt=now;
+        var snapshot=new{UpdatedUtc=DateTimeOffset.UtcNow,ProcessId=Environment.ProcessId,Enabled=settings.WallpaperEnabled,Videos=videosNow};
         runtimeStatusWriter.Enqueue(snapshot);
     }
 

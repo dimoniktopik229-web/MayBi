@@ -179,7 +179,10 @@ internal static class UpdateHandoff
                 if(restore){snapshot=UpdateRecovery.Capture(data.InstalledPath,data.ProfileDirectory);installationStarted=true;UpdateRecovery.Restore(data.RestoreId,data.InstalledPath);Launch(data.InstalledPath,false);UpdateRecovery.Prune(snapshot);}
                 else
                 {
-                    string setup=Path.Combine(Folder,"MayBi-Setup.exe");OfficialUpdates.VerifyFile(setup,data.Hash);OfficialUpdates.InspectSetup(setup,version!);
+                    string setup=Path.Combine(Folder,"MayBi-Setup.exe");
+                    // The checked file must be the file that runs elevated: hold it until setup has finished.
+                    using var pinned=OfficialUpdates.Pin(setup);
+                    OfficialUpdates.VerifyStream(pinned,data.Hash);OfficialUpdates.InspectSetup(setup,version!);
                     snapshot=UpdateRecovery.Capture(data.InstalledPath,data.ProfileDirectory);
                     installationStarted=true;
                     RunInstaller(setup);

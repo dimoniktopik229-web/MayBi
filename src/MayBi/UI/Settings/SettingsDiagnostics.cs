@@ -66,9 +66,38 @@ public sealed partial class SettingsWindow
                 SetSaveFeedback("Could not export the report. Try another location.");
             }
         });
+        var crashes=GeneralAction("Open crash reports folder","Open folder",()=>
+        {
+            try
+            {
+                string folder=CrashReports.Folder(app.Store.DirectoryPath);
+                Directory.CreateDirectory(folder);
+                ShortcutService.Open(new(){Target=folder});
+            }
+            catch(Exception ex)
+            {
+                PrivateDiagnostics.Record(DiagnosticStage.DiagnosticsExport,PrivateDiagnostics.Classify(ex));
+                SetSaveFeedback("Could not open the crash reports folder.");
+            }
+        });
+        var crashCopy=GeneralAction("Copy latest crash report","Copy",()=>
+        {
+            var latest=CrashReports.Latest(app.Store.DirectoryPath);
+            if(latest==null){SetSaveFeedback("No crash reports yet. That is good news.");return;}
+            try
+            {
+                Clipboard.SetText(File.ReadAllText(latest.FullName));
+                SetSaveFeedback("Latest crash report copied.");
+            }
+            catch(Exception ex)
+            {
+                PrivateDiagnostics.Record(DiagnosticStage.DiagnosticsCopy,PrivateDiagnostics.Classify(ex));
+                SetSaveFeedback("Could not copy the report. Try again.");
+            }
+        });
         return new Dictionary<string,Control>
         {
-            ["report"]=preview,["refresh"]=refresh,["copy"]=copy,["export"]=export
+            ["report"]=preview,["refresh"]=refresh,["copy"]=copy,["export"]=export,["crashes"]=crashes,["crashCopy"]=crashCopy
         };
     }
 }

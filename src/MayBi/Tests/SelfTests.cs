@@ -116,6 +116,7 @@ internal static class SelfTests
         DetachedPreviewTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         SmartClipboardTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         PerformanceTests.Run(Test);
+        ReliabilityTests.Run(Test);
         LauncherTests.Run(Test);
         SettingsUxTests.Run(Test);
         SettingsDraftTests.Run(Test);

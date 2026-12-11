@@ -40,6 +40,7 @@ public sealed partial class SettingsWindow
         ["copy"] = "M8 7h12v14H8zm8-3H4v14",
         ["export"] = "M5 15v6h14v-6m-7 2V3m-5 5 5-5 5 5",
         ["recover"] = "M12 21 3 16V6l9-4 9 4v10zm0-14v5m0 4h.01",
+        ["crash"] = "M5 3h9l5 5v13H5zm9 0v5h5M12 10l-2 4h4l-2 4",
         ["updates"] = "M4 8h16v13H4zm2-5h12m-9 9v5m6-5v5",
         ["replaceBuild"] = "M4 8h12m-5-5 5 5-5 5m9 3H8m5-5-5 5 5 5",
         ["version"] = "M4 4h16v12H4zm4 16h8m-4-4v4M7 7h4m-4 3h9",

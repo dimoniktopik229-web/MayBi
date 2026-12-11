@@ -154,11 +154,12 @@ public sealed partial class App : Application
         // async void cannot report failures: a startup exception used to leave
         // a windowless process holding the single-instance mutex.
         AppDomain.CurrentDomain.UnhandledException+=OnFatalException;
-        System.Threading.Tasks.TaskScheduler.UnobservedTaskException+=(_,args)=>{try{Store?.Log(args.Exception);}catch{}args.SetObserved();};
+        System.Threading.Tasks.TaskScheduler.UnobservedTaskException+=(_,args)=>{try{Store?.Log(args.Exception);}catch{}CrashReports.Write(Store?.DirectoryPath,CrashKind.Background,args.Exception);args.SetObserved();};
         try{await StartupCore(e);}
         catch(Exception error)
         {
             try{Store?.Log(error);}catch{}
+            CrashReports.Write(Store?.DirectoryPath,CrashKind.Startup,error);
             try{WindowsShell?.EmergencyRestore();}catch{}
             // Isolated test runs must never put a dialog on the user's screen.
             if(!diagnosticMode)try{Forms.MessageBox.Show(Localization.Text("MayBi could not start. Details were saved to errors.log."),"MayBi",Forms.MessageBoxButtons.OK,Forms.MessageBoxIcon.Error);}catch{}
@@ -171,7 +172,26 @@ public sealed partial class App : Application
         // user back their Windows taskbars and keep a record, nothing else.
         try{WindowsShell?.EmergencyRestore();}catch{}
         try{if(args.ExceptionObject is Exception error)Store?.Log(error);}catch{}
+        // Write the report before anything else can fail: the next start tells the user it exists.
+        if(args.ExceptionObject is Exception fatal)CrashReports.Write(Store?.DirectoryPath,CrashKind.Fatal,fatal);
         try{if(tray!=null)tray.Visible=false;}catch{}
+    }
+    // After startup settles: tell the user once about a crash report from an earlier run, and copy any
+    // MayBi failures Windows recorded (services, lock screen) into a local report. Nothing leaves the PC.
+    private async System.Threading.Tasks.Task ReportEarlierCrashes()
+    {
+        try
+        {
+            await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(20));
+            string folder=Store.DirectoryPath;
+            await System.Threading.Tasks.Task.Run(()=>CrashReports.CollectWindowsEvents(folder,DateTimeOffset.Now));
+            string? unseen=CrashReports.TakeUnseen(folder);
+            if(unseen==null)return;
+            bool windows=Path.GetFileNameWithoutExtension(unseen).Contains("-windows",StringComparison.Ordinal);
+            Notify(Localization.Text(windows?"Windows recorded a MayBi failure":"MayBi closed unexpectedly last time"),
+                Localization.Text("A crash report was saved on this PC. Open or copy it in Settings › General › Private diagnostics. Nothing was sent."));
+        }
+        catch(Exception error){try{Store.Log(error);}catch{}}
     }
     private readonly System.Collections.Generic.Dictionary<string,DateTime> recentFailureNotices=new();
     private void OnDispatcherException(object sender,DispatcherUnhandledExceptionEventArgs args)
@@ -180,6 +200,7 @@ public sealed partial class App : Application
         try
         {
             Store.Log(args.Exception);
+            CrashReports.Write(Store.DirectoryPath,CrashKind.Interface,args.Exception);
             // A fault that repeats on every timer tick must not show a notice every second.
             string key=args.Exception.GetType().FullName+"|"+args.Exception.Message;
             var now=DateTime.UtcNow;
@@ -284,6 +305,7 @@ public sealed partial class App : Application
         ReleaseFeed.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),Localization.Format("MayBi {0} is available. See what's new in Updates.",release.Version))));
         ReleaseFeed.BackgroundReleaseChecked+=()=>{_=MayBiAutoUpdate.Background(this);};
         if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
+        if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReportEarlierCrashes();
         Updates.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),release.Version+" · "+Localization.Text("Open Settings > Application to review."))));
         Updates.DownloadReady+=()=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update ready to install"),Localization.Text("Open Settings > Application to install and restart when ready."))));
         Downloads=new(DownloadReady,DownloadFailed);

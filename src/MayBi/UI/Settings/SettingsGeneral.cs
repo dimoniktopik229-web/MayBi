@@ -108,6 +108,8 @@ public sealed partial class SettingsWindow
             new("refresh", "Refresh diagnostics preview", "Rebuilds the report from the current state.", "refresh"),
             new("copy", "Copy diagnostics report", "Copies the current report to the Windows clipboard.", "copy"),
             new("export", "Export diagnostics report", "Saves a JSON report to a folder you choose.", "export"),
+            new("crashes", "Crash reports", "Saved on this PC when something fails. Nothing is sent.", "crash"),
+            new("crashCopy", "Copy latest crash report", "Copies the newest report so you can paste it into a message.", "copy"),
             new("recover", "Storage recovery", "Shows how to preserve a file and its schema before recovery.", "recover")
         ]),
         new("About MayBi", "About MayBi", "Version and feature availability.", "about", "about",
