@@ -42,6 +42,23 @@ if (!$SceneHostDirectory -and $Runtime -eq 'win-x64' -and (Test-Path -LiteralPat
     $SceneHostDirectory = $localSceneHost
     $autoSceneHost = $true
 }
+# A local companion may keep its corresponding source beside it (or name it in MAYBI_SCENE_HOST_SOURCE).
+if ($autoSceneHost -and !$SceneHostSourceArchive) {
+    $localSource = if ($env:MAYBI_SCENE_HOST_SOURCE) { $env:MAYBI_SCENE_HOST_SOURCE } else {
+        @((Join-Path $localSceneHost 'MayBi.SceneHost-source.zip'), (Join-Path (Split-Path $localSceneHost -Parent) 'MayBi.SceneHost-source.zip')) |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    }
+    if ($localSource) { $SceneHostSourceArchive = $localSource }
+}
+# Otherwise use the companion pinned in tools/workshop-scene-live/scenehost.lock.json (CI and release builds).
+if (!$SceneHostDirectory -and $Runtime -eq 'win-x64') {
+    $pinnedSceneHost = & (Join-Path $PSScriptRoot 'tools/workshop-scene-live/Prepare-SceneHost.ps1')
+    if ($pinnedSceneHost) {
+        $SceneHostDirectory = $pinnedSceneHost.Directory
+        if (!$SceneHostSourceArchive) { $SceneHostSourceArchive = $pinnedSceneHost.SourceArchive }
+        $autoSceneHost = $true
+    }
+}
 if ($SceneHostDirectory) {
     if ($Runtime -ne 'win-x64') { throw 'The validated MayBi scene companion runs on x64.' }
     $sceneHostPackage = Get-Item -LiteralPath $SceneHostDirectory
@@ -66,6 +83,25 @@ if (!$SkipTests) {
     if ($LASTEXITCODE -ne 0) { throw 'MayBi release feed tests failed.' }
 }
 if (!$SkipTests) { & (Join-Path $PSScriptRoot 'tools\Test-SettingsScenes.ps1') }
+if (!$SkipTests) { & (Join-Path $PSScriptRoot 'tools\workshop-scene-live\Test-SceneHostPackaging.ps1') }
+# The setup carries the companion; the installer puts it in <app>\SceneHost, where MayBi finds it.
+$sceneHostPayload = ''
+if ($sceneHostPackage) {
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $payloadDirectory = Join-Path $PSScriptRoot 'outputs\scene-host-payload\win-x64'
+    New-Item -ItemType Directory -Force -Path $payloadDirectory | Out-Null
+    $sceneHostPayload = Join-Path $payloadDirectory 'MayBi.SceneHost.zip'
+    if (Test-Path -LiteralPath $sceneHostPayload) { Remove-Item -LiteralPath $sceneHostPayload -Force }
+    $payloadArchive = [IO.Compression.ZipFile]::Open($sceneHostPayload, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($file in Get-ChildItem -LiteralPath $sceneHostPackage.FullName -File -Recurse -Force | Sort-Object FullName) {
+            $relative = $file.FullName.Substring($sceneHostPackage.FullName.Length).TrimStart('\', '/').Replace('\', '/')
+            if ($relative -notmatch '/' -and ($file.Extension -eq '.zip' -or $file.Name -eq '.maybi-scene-host')) { continue }
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($payloadArchive, $file.FullName, $relative, [IO.Compression.CompressionLevel]::Optimal)
+        }
+    } finally { $payloadArchive.Dispose() }
+}
 if (!$SkipTests -and $canExecute) { & (Join-Path $PSScriptRoot 'tools\Test-UninstallPlan.ps1') }
 $islandProject = Join-Path $PSScriptRoot 'src\MayBi\MayBi.csproj'
 $outputPath = [IO.Path]::GetFullPath($OutputDirectory)
@@ -155,7 +191,7 @@ if ($Runtime -eq 'win-x64') {
 }
 # Leave assemblies file-backed at runtime. ZIP delivery still compresses the download;
 # internal bundle compression would decompress the runtime assemblies into private RAM.
-& $Dotnet publish $islandProject -c Release -r $Runtime --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=false -p:DebugType=None "-p:MayBiReleaseRepository=$MayBiReleaseRepository" "-p:NetworkCounterWorkerPayload=$counterWorkerPayload" "-p:StartupServicePayload=$startupServicePayload" "-p:TrayCaptureNativePayload=$trayCapturePayload" "-p:LockScreenNativePayload=$lockScreenPayload" "-p:NativeRunDialogPayload=$NativeRunDialogPayload" "-p:NativeSettingsStylerDirectory=$NativeSettingsStylerDirectory" "-p:NativeFileOperationPreviewDirectory=$NativeFileOperationPreviewDirectory" "-p:ExplorerStyleNativeDirectory=$ExplorerStyleNativeDirectory" "-p:ExplorerLauncherPayload=$explorerLauncherPayload" "-p:ExplorerSelectionPayload=$explorerSelectionPayload" "-p:BundledFFmpegPayload=$BundledFFmpegPayload" "-p:BundledFFmpegPayloadSha256=$bundledFFmpegHash" -o $outputPath --nologo
+& $Dotnet publish $islandProject -c Release -r $Runtime --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=false -p:DebugType=None "-p:MayBiReleaseRepository=$MayBiReleaseRepository" "-p:NetworkCounterWorkerPayload=$counterWorkerPayload" "-p:StartupServicePayload=$startupServicePayload" "-p:TrayCaptureNativePayload=$trayCapturePayload" "-p:LockScreenNativePayload=$lockScreenPayload" "-p:NativeRunDialogPayload=$NativeRunDialogPayload" "-p:NativeSettingsStylerDirectory=$NativeSettingsStylerDirectory" "-p:NativeFileOperationPreviewDirectory=$NativeFileOperationPreviewDirectory" "-p:ExplorerStyleNativeDirectory=$ExplorerStyleNativeDirectory" "-p:ExplorerLauncherPayload=$explorerLauncherPayload" "-p:ExplorerSelectionPayload=$explorerSelectionPayload" "-p:BundledFFmpegPayload=$BundledFFmpegPayload" "-p:BundledFFmpegPayloadSha256=$bundledFFmpegHash" "-p:SceneHostPayload=$sceneHostPayload" -o $outputPath --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
 $executable = Join-Path $outputPath 'MayBi.exe'
 $peStream=[IO.File]::OpenRead($executable)

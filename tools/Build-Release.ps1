@@ -22,8 +22,19 @@ foreach($rid in @('win-x64','win-arm64')) {
     if ($LASTEXITCODE -ne 0) { throw "Build checks failed for $rid." }
     $setup=Join-Path $output "MayBi-$rid-Setup.exe"
     Copy-Item -LiteralPath (Join-Path $publish "MayBi-$rid-Setup.exe") -Destination $setup
+    # The updater refuses setups above 512 MB, so a release that grows past it must fail here.
+    if ((Get-Item -LiteralPath $setup).Length -gt 512MB) { throw "MayBi-$rid-Setup.exe is larger than the 512 MB the updater accepts." }
     $portable=Join-Path $output "MayBi-$rid-Portable.zip"
     $files=@((Join-Path $publish 'MayBi.exe'))+@($notices | ForEach-Object { Join-Path $publish $_ })
+    $sceneHost=Join-Path $publish 'SceneHost'
+    if (Test-Path -LiteralPath $sceneHost -PathType Container) {
+        # GPL companion: the portable app finds it in SceneHost\, and its corresponding source ships with every copy.
+        $sceneSource=Join-Path $publish 'MayBi.SceneHost-source.zip'
+        if (!(Test-Path -LiteralPath $sceneSource -PathType Leaf)) { throw 'A release with the scene engine needs its corresponding source archive.' }
+        $files+=@($sceneHost,$sceneSource)
+        $releaseSceneSource=Join-Path $output 'MayBi.SceneHost-source.zip'
+        if (!(Test-Path -LiteralPath $releaseSceneSource)) { Copy-Item -LiteralPath $sceneSource -Destination $releaseSceneSource; $assets+=$releaseSceneSource }
+    }
     Compress-Archive -LiteralPath $files -DestinationPath $portable
     $assets+=@($setup,$portable)
 }

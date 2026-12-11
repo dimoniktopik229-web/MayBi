@@ -116,6 +116,13 @@
     <EmbeddedResource Include="$(BundledFFmpegPayload)" LogicalName="MayBi.FFmpeg.zip" />
     <AssemblyMetadata Include="BundledFFmpegPayloadSha256" Value="$(BundledFFmpegPayloadSha256)" />
   </ItemGroup>
+  <!-- The GPL scene companion (x64 only) travels inside the setup; its corresponding source is a separate release asset. -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(SceneHostPayload)' != ''">
+    <EmbeddedResource Include="$(SceneHostPayload)" LogicalName="MayBi.SceneHost.zip" />
+  </ItemGroup>
+  <Target Name="ValidateSceneHostPayload" BeforeTargets="PrepareForBuild" Condition="'$(SceneHostPayload)' != ''">
+    <Error Condition="'$(RuntimeIdentifier)' != 'win-x64' or !Exists('$(SceneHostPayload)')" Text="The MayBi scene companion payload is x64 only and must exist. Use build.ps1 to prepare it." />
+  </Target>
   <Target Name="ValidateBundledFFmpegPublishPayload" BeforeTargets="PrepareForPublish">
     <Error Condition="'$(BundledFFmpegPayload)' == '' or !Exists('$(BundledFFmpegPayload)')" Text="Offline media export requires a matching pinned FFmpeg payload. Use build.ps1 or provide BundledFFmpegPayload." />
   </Target>

@@ -1,0 +1,14 @@
+{
+    "comment":  "Pinned MayBi scene companion (GPL-2.0). Fill in with New-SceneHostRelease.ps1 after uploading the package; empty URLs mean builds ship without the scene engine.",
+    "version":  "scenehost-2.1.2-maybi.1",
+    "runtime":  {
+                    "name":  "MayBi.SceneHost-win-x64.zip",
+                    "url":  "https://github.com/dimoniktopik229-web/MayBi-Releases/releases/download/scenehost-2.1.2-maybi.1/MayBi.SceneHost-win-x64.zip",
+                    "sha256":  "82c9e204b8a94ea42e8600b89534835a17acee486ff68bce611ef387fcb4c415"
+                },
+    "source":  {
+                   "name":  "MayBi.SceneHost-source.zip",
+                   "url":  "https://github.com/dimoniktopik229-web/MayBi-Releases/releases/download/scenehost-2.1.2-maybi.1/MayBi.SceneHost-source.zip",
+                   "sha256":  "3a990a0a37c3bfd0d1f2e8ab542c1c2227219ef8901276cefd4be5cb0867c4ff"
+               }
+}

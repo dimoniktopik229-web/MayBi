@@ -33,7 +33,7 @@ internal static class SelfTests
         SettingsPresetFileTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         PresetScheduleTests.Run(Test);
         CaptureToolsTests.Run(Test);
-        LocalMediaEditTests.Run(Test); MediaTimelineProjectTests.Run(Test); BundledFFmpegTests.Run(Test);
+        LocalMediaEditTests.Run(Test); MediaTimelineProjectTests.Run(Test); BundledFFmpegTests.Run(Test); SceneHostPayloadTests.Run(Test);
         CaptureExpansionTests.Run(Test);CustomWidgetTests.Run(Test);OrganizationFeatureTests.Run(Test);
         CustomWidgetBuilderPlacementTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         ModeFeaturesTests.Run((name,pass)=>Test(name,()=>Assert(pass)));

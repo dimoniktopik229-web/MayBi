@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Win32.SafeHandles;
 
 namespace MayBi;
 
@@ -50,6 +52,7 @@ internal sealed class WorkshopSceneFrames : IDisposable
             start.ArgumentList.Add("--epoch-ms"); start.ArgumentList.Add(epoch.ToString(CultureInfo.InvariantCulture));
         }
         process = Process.Start(start) ?? throw new InvalidOperationException(Localization.Text("The MayBi scene renderer could not start."));
+        RendererJob.Attach(process);
         output = process.StandardOutput.BaseStream;
         diagnostics = ReadDiagnostics(process.StandardError);
         propertyDelivery = propertyJson.Length == 0 ? Task.CompletedTask : DeliverPropertiesAsync(process.StandardInput, propertyJson);
@@ -112,6 +115,35 @@ internal sealed class WorkshopSceneFrames : IDisposable
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
         return tail.ToString();
+    }
+
+    // Renderers belong to a job that Windows closes with MayBi, so a crash or a forced exit
+    // never leaves a renderer holding the GPU. The handle stays open for the life of the process.
+    internal static class RendererJob
+    {
+        private static readonly Lazy<SafeFileHandle?> job = new(Create, LazyThreadSafetyMode.ExecutionAndPublication);
+        internal static bool Attach(Process process)
+        {
+            var handle = job.Value;
+            // Without a job the renderer still exits when MayBi's end of the frame pipe closes.
+            return handle != null && AssignProcessToJobObject(handle, process.Handle);
+        }
+        private static SafeFileHandle? Create()
+        {
+            var handle = CreateJobObject(IntPtr.Zero, null);
+            if (handle.IsInvalid) { handle.Dispose(); return null; }
+            var limits = new JobLimits();
+            limits.Basic.LimitFlags = 0x2000; // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            if (SetInformationJobObject(handle, 9, ref limits, (uint)Marshal.SizeOf<JobLimits>())) return handle;
+            handle.Dispose();
+            return null;
+        }
+        [StructLayout(LayoutKind.Sequential)] private struct BasicLimits { public long ProcessTime, JobTime; public uint LimitFlags; public UIntPtr MinWorkingSet, MaxWorkingSet; public uint ActiveProcessLimit; public UIntPtr Affinity; public uint PriorityClass, SchedulingClass; }
+        [StructLayout(LayoutKind.Sequential)] private struct IoCounters { public ulong ReadOperations, WriteOperations, OtherOperations, ReadBytes, WriteBytes, OtherBytes; }
+        [StructLayout(LayoutKind.Sequential)] private struct JobLimits { public BasicLimits Basic; public IoCounters Io; public UIntPtr ProcessMemory, JobMemory, PeakProcessMemory, PeakJobMemory; }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern SafeFileHandle CreateJobObject(IntPtr attributes, string? name);
+        [DllImport("kernel32.dll", SetLastError = true)][return: MarshalAs(UnmanagedType.Bool)] private static extern bool SetInformationJobObject(SafeFileHandle job, int infoClass, ref JobLimits info, uint size);
+        [DllImport("kernel32.dll", SetLastError = true)][return: MarshalAs(UnmanagedType.Bool)] private static extern bool AssignProcessToJobObject(SafeFileHandle job, IntPtr process);
     }
 
     public void Dispose()

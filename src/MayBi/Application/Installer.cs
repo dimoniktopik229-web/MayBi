@@ -85,6 +85,7 @@ internal static class Installer
         string source=Environment.ProcessPath!;string executable=Path.Combine(target,"MayBi.exe");
         if(!Path.GetFileName(source).StartsWith("MayBi",StringComparison.OrdinalIgnoreCase))throw new IOException("Use MayBi-Setup.exe to install the app.");
         if(sceneHostPackage!=null)WallpaperSceneHost.Install(sceneHostPackage,target);
+        else InstallBundledSceneHost(target);
         if(!string.Equals(source,executable,StringComparison.OrdinalIgnoreCase))
         {
             File.Copy(source,executable+".new",true);File.Move(executable+".new",executable,true);
@@ -131,6 +132,38 @@ internal static class Installer
         {
             LocalMediaRegistration.MaintainAfterInstall(Path.Combine(previous, "MayBi.exe"), executable);
             RemovePreviousFiles(previous,source);
+        }
+    }
+    internal const string SceneHostErrorFile="SceneHost-install-error.txt";
+    // The scene engine is optional: if its files are in use or damaged, MayBi still installs and keeps the old engine.
+    private static void InstallBundledSceneHost(string target)
+    {
+        string report=Path.Combine(target,SceneHostErrorFile);
+        try
+        {
+            using var payload=typeof(Installer).Assembly.GetManifestResourceStream(WallpaperSceneHost.PayloadResource);
+            if(payload==null)return;
+            StopSceneHosts(target);
+            WallpaperSceneHost.InstallBundled(payload,target);
+            if(File.Exists(report))File.Delete(report);
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidDataException or BadImageFormatException)
+        {
+            try{File.WriteAllText(report,ex.ToString());}catch(IOException){}catch(UnauthorizedAccessException){}
+        }
+    }
+    // Scene companions left from a closed MayBi still hold their DLLs; only those inside this installation are stopped.
+    private static void StopSceneHosts(string target)
+    {
+        string component=Path.Combine(target,WallpaperSceneHost.DirectoryName)+Path.DirectorySeparatorChar;
+        foreach(var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(WallpaperSceneHost.Executable)))
+        {
+            using(process)
+            {
+                try{if(process.MainModule?.FileName is string path&&path.StartsWith(component,StringComparison.OrdinalIgnoreCase)){process.Kill();process.WaitForExit(5000);}}
+                catch(System.ComponentModel.Win32Exception){}
+                catch(InvalidOperationException){}
+            }
         }
     }
     private static readonly string[] CorrespondingSourceArchives={"MayBi.FileOperationPreview-1.5.0-source.zip","MayBi.NativeSettingsStyler-1.2.1-source.zip"};

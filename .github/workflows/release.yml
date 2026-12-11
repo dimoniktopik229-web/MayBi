@@ -46,5 +46,8 @@ jobs:
           GH_TOKEN: ${{ secrets.MAYBI_RELEASES_TOKEN }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) { throw 'Configure MAYBI_RELEASES_TOKEN with Contents write access only to the public MayBi-Releases repository.' }
-          gh release create "$env:GITHUB_REF_NAME" --repo "$env:MAYBI_RELEASE_REPOSITORY" --draft --target main --generate-notes "$env:RUNNER_TEMP/release/MayBi-win-x64-Setup.exe" "$env:RUNNER_TEMP/release/MayBi-win-x64-Portable.zip" "$env:RUNNER_TEMP/release/MayBi-win-arm64-Setup.exe" "$env:RUNNER_TEMP/release/MayBi-win-arm64-Portable.zip" "$env:RUNNER_TEMP/release/MayBi-Notices.zip" "$env:RUNNER_TEMP/release/SHA256SUMS"
+          $assets = @('MayBi-win-x64-Setup.exe','MayBi-win-x64-Portable.zip','MayBi-win-arm64-Setup.exe','MayBi-win-arm64-Portable.zip','MayBi-Notices.zip','SHA256SUMS')
+          # The GPL scene companion's corresponding source goes next to the setups that carry it.
+          if (Test-Path -LiteralPath "$env:RUNNER_TEMP/release/MayBi.SceneHost-source.zip") { $assets += 'MayBi.SceneHost-source.zip' }
+          gh release create "$env:GITHUB_REF_NAME" --repo "$env:MAYBI_RELEASE_REPOSITORY" --draft --target main --generate-notes @($assets | ForEach-Object { "$env:RUNNER_TEMP/release/$_" })
           if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed; existing releases are never changed.' }
