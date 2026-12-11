@@ -11,24 +11,75 @@ internal static class MayFinderCapsuleVisual
 {
     internal static (Grid Body,TextBlock Rates) Left(Size size,Brush ink)
     {
-        var rates=new TextBlock
-        {
-            Foreground=ink,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
-            TextWrapping=TextWrapping.NoWrap,TextTrimming=TextTrimming.CharacterEllipsis
-        };
-        var body=new Grid{Background=Brushes.Transparent,Cursor=System.Windows.Input.Cursors.Hand};
-        body.Children.Add(rates);SizeLeft(body,rates,size);return(body,rates);
+        var body=new LeftReading(ink){Background=Brushes.Transparent,Cursor=System.Windows.Input.Cursors.Hand};
+        SizeLeft(body,body.Value,size);return(body,body.Value);
     }
+
+    // "caption\nvalue" reads as an icon, a large value and a small caption; network speed stays two equal lines.
+    internal static void Show(Grid body,string source,string reading,double? level=null,bool muted=false)=>
+        ((LeftReading)body).Show(source,reading,level,muted);
 
     internal static void SizeLeft(Grid body,TextBlock rates,Size size)
     {
         if(body.Width!=size.Width)body.Width=size.Width;
         if(body.Height!=size.Height)body.Height=size.Height;
-        double scale=Math.Clamp(size.Height/36,.9,2);
-        double font=10*scale,line=13*scale,width=Math.Max(1,size.Width-12);
-        if(rates.FontSize!=font)rates.FontSize=font;
-        if(rates.LineHeight!=line)rates.LineHeight=line;
-        if(rates.MaxWidth!=width)rates.MaxWidth=width;
+        ((LeftReading)body).Layout(size);
+    }
+
+    private sealed class LeftReading : Grid
+    {
+        internal readonly TextBlock Value=new(){TextWrapping=TextWrapping.NoWrap,TextTrimming=TextTrimming.CharacterEllipsis};
+        private readonly TextBlock caption=new(){TextWrapping=TextWrapping.NoWrap,TextTrimming=TextTrimming.CharacterEllipsis,Opacity=.6};
+        private readonly Brush ink;
+        private readonly StackPanel row=new(){Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        private readonly StackPanel text=new(){VerticalAlignment=VerticalAlignment.Center};
+        private readonly Border icon=new(){Margin=new(0,0,7,0),VerticalAlignment=VerticalAlignment.Center};
+        private readonly Border track=new(){Height=2,CornerRadius=new(1),VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Center,IsHitTestVisible=false,Visibility=Visibility.Collapsed};
+        private readonly Border fill=new(){Height=2,CornerRadius=new(1),HorizontalAlignment=HorizontalAlignment.Left};
+        private string glyph="",source="";
+        private double scale=1,width=1,share;
+        internal LeftReading(Brush ink)
+        {
+            this.ink=ink;Value.Foreground=caption.Foreground=ink;
+            System.Windows.Documents.Typography.SetNumeralAlignment(Value,FontNumeralAlignment.Tabular);
+            var faint=ink.CloneCurrentValue();faint.Opacity=.18;faint.Freeze();track.Background=faint;fill.Background=ink;track.Child=fill;
+            text.Children.Add(Value);text.Children.Add(caption);row.Children.Add(icon);row.Children.Add(text);
+            Children.Add(row);Children.Add(track);
+        }
+        internal void Show(string nextSource,string reading,double? level,bool muted)
+        {
+            int cut=reading.IndexOf('\n');
+            string first=cut<0?reading:reading[..cut],second=cut<0?"":reading[(cut+1)..];
+            // Weather, reminders and the control center already lead with what matters.
+            bool plain=nextSource=="Network",lead=nextSource is "Reminder" or "Weather" or "QuickActions";
+            string value=plain?reading:lead||second.Length==0?first:second,note=plain?"":lead?second:second.Length==0?"":first;
+            string nextGlyph=nextSource switch
+            {
+                "Volume"=>muted?"muted":"volume","Focus"=>"focus","Timer"=>"timer","Media"=>"music","Reminder"=>"calendar","Downloads"=>"downloads",
+                "Clipboard"=>"clipboard","Quiet"=>"bell","Battery"=>"battery","Weather"=>"weather","QuickActions"=>"settings",_=>""
+            };
+            bool relayout=source!=nextSource;source=nextSource;
+            if(Value.Text!=value)Value.Text=value;if(caption.Text!=note)caption.Text=note;
+            caption.Visibility=note.Length>0?Visibility.Visible:Visibility.Collapsed;
+            if(glyph!=nextGlyph){glyph=nextGlyph;icon.Child=glyph.Length==0?null:Icons.Create(glyph,16,ink);icon.Visibility=glyph.Length==0?Visibility.Collapsed:Visibility.Visible;relayout=true;}
+            share=Math.Clamp(level??0,0,1);track.Visibility=level.HasValue?Visibility.Visible:Visibility.Collapsed;fill.Width=track.Width*share;
+            if(relayout)Apply();
+        }
+        internal void Layout(Size size)
+        {
+            double nextScale=Math.Clamp(size.Height/36,.9,2),nextWidth=Math.Max(1,size.Width-12);
+            if(nextScale==scale&&nextWidth==width&&Value.ReadLocalValue(TextBlock.FontSizeProperty)!=DependencyProperty.UnsetValue)return;
+            scale=nextScale;width=nextWidth;Apply();
+        }
+        private void Apply()
+        {
+            bool plain=source is "Network" or "";
+            Value.FontSize=(plain?10:12)*scale;Value.LineHeight=(plain?13:15)*scale;Value.FontWeight=plain?FontWeights.Normal:FontWeights.SemiBold;
+            caption.FontSize=9*scale;caption.LineHeight=11*scale;
+            Value.TextAlignment=plain?TextAlignment.Center:TextAlignment.Left;
+            Value.MaxWidth=caption.MaxWidth=Math.Max(1,width-(icon.Child==null?0:16+7));
+            track.Width=Math.Max(1,width-8);fill.Width=track.Width*share;
+        }
     }
 
     internal static (FrameworkElement Body,TextBlock Language,Button LanguageButton,Button Tray,Button Bell,Button Control) Right(
@@ -45,6 +96,10 @@ internal static class MayFinderCapsuleVisual
         tray.Content=new Path{Data=Geometry.Parse("M1,8 L6,3 L11,8"),Stroke=ink,StrokeThickness=1.5,Width=12,Height=10,Stretch=Stretch.Uniform};
         var bell=Add("bell","Notifications",openNotices);
         var control=Add("settings","Control center",openControl);
+        // A small accent dot says there is something unread without opening anything.
+        var face=new Grid();var glyph=(UIElement)bell.Content;bell.Content=null;face.Children.Add(glyph);
+        face.Children.Add(new Ellipse{Width=6,Height=6,Fill=ThemePalette.AccentBrush(ThemeSurface.Capsules,settings),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,-2,-2,0),Visibility=Visibility.Collapsed});
+        bell.Content=face;
         if(settings.MayFinderRightCapsuleWidth<=0&&settings.MayFinderRightCapsuleHeight<=0)return(row,language,lang,tray,bell,control);
 
         // Uniform scaling preserves the real proportions of icons and hit targets.

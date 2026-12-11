@@ -65,7 +65,7 @@ internal static class MayFinderAdapters
             topology=list.ToArray();topologyAt=now;return topology;
         }
     }
-    internal static MayFinderAdapterSnapshot Capture()
+    internal static MayFinderAdapterSnapshot Capture(bool hardwareOnly=false)
     {
         var candidates=new List<MayFinderAdapter>();
         foreach(var item in CurrentTopology())
@@ -78,7 +78,7 @@ internal static class MayFinderAdapters
             }
             catch(OverflowException){}
         }
-        var selected=Select(candidates);
+        var selected=Select(hardwareOnly?candidates.Where(a=>a.Hardware):candidates);
         // A VPN's payload is already present in the physical uplink's encrypted
         // traffic. Keep it selectable, but never add the two layers to one total.
         return new(selected.Select(a=>new MonitorNetwork(a.Id,a.Name,a.Received,a.Sent)).ToArray(),AggregateIds(selected));

@@ -80,6 +80,8 @@ internal sealed partial class MayFinderWidgets
             view.Adapters.SelectedValue=selectedAdapter;
         }
         view.Adapters.Visibility=adapters.Length>1?Visibility.Visible:Visibility.Collapsed;
+        // With several adapters the list already shows the name; the title would only repeat it.
+        view.Name.Visibility=adapters.Length>1?Visibility.Collapsed:Visibility.Visible;
         UpdateNetworkView(view);
     }
     private void UpdateNetworkView(NetworkView view)

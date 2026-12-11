@@ -63,7 +63,7 @@ UI.LocalizedName(compact,"Open or close island");compact.ToolTip=Localization.Te
         compact.Click+=(_,_)=> {if(app.Notifications.Current!=null && !expanded){OpenNotice();return;}if(expanded)Collapse();else{LeaveAssistantPanel();Reveal();}};
         scroll=UI.Scroll(body);scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;scroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;scroll.VerticalAlignment=VerticalAlignment.Top;scroll.HorizontalAlignment=HorizontalAlignment.Center;scroll.Visibility=Visibility.Collapsed;scroll.Opacity=0;scroll.RenderTransform=bodySlide;
         root.RenderTransform=tuckSlide;root.MouseLeftButtonDown+=(_,e)=>{if(TuckRequested && !expanded && e.OriginalSource==surface){Reveal();e.Handled=true;}};root.Children.Add(surface);root.Children.Add(visuals);visuals.Children.Add(compact);visuals.Children.Add(scroll);dockHost.Children.Add(root);dockHost.Clip=dockBoundary;Content=dockHost;
-        InitializeAssistantIsland(header);Grid.SetColumnSpan(idleDate,header.ColumnDefinitions.Count);header.Children.Add(idleDate);idleDockReady=true;InitializeDockEditing();InitializeIslandSparkWalk();
+        InitializeAssistantIsland(header);InitializeProgressIsland(header);Grid.SetColumnSpan(idleDate,header.ColumnDefinitions.Count);header.Children.Add(idleDate);idleDockReady=true;InitializeDockEditing();InitializeIslandSparkWalk();
         surface.ContourChanged+=()=>{visuals.Clip=surface.Contour;PositionCore(true);};
         foreach(var number in new[]{clock,compactClock,idleDate,cpu,ram})Typography.SetNumeralAlignment(number,FontNumeralAlignment.Tabular);
         title.FontWeight=FontWeights.SemiBold;clock.FontWeight=compactClock.FontWeight=FontWeights.Bold;
@@ -298,9 +298,9 @@ UI.LocalizedName(volume,"Windows volume");volume.Margin=new(12,0,10,0);mute=Icon
         var countdown=IslandCountdownPolicy.Select(app.Session.Focus,On("focus"),app.Session.Timer,On("timer"),now);bool feedbackVisible=FeedbackVisible;
         SyncAssistantVisibility();UpdateClosedMediaIcon();if(mediaChanged)RefreshAssistantVisuals();
         if(clockChanged){Motion.Text(compactClock,now.ToString(app.Settings.Clock24Hour?"HH:mm":"h:mm tt"));UpdateRoadmapStatus(now);}
-        SetClosedSummary(feedbackVisible?feedbackText:app.Notifications.Current is InternalNotice notice?"● "+notice.Title:countdown!=null?IslandCountdownPolicy.ClosedSummary(countdown,countdown==app.Session.Focus,now):ClosedVoiceActivity?ClosedVoiceLabel:ClosedMediaActive?ClosedMediaText:"");
+        SetClosedSummary(feedbackVisible?feedbackText:app.Notifications.Current is InternalNotice notice?"● "+notice.Title:countdown!=null?IslandCountdownPolicy.ClosedSummary(countdown,countdown==app.Session.Focus,now):ClosedProgressActive?ClosedProgressText:ClosedVoiceActivity?ClosedVoiceLabel:ClosedMediaActive?ClosedMediaText:"");
         if(!liveRendering && !AudioVisualDemand){var session=ActiveCountdown();activity.Sample(0,1,session?.Progress(now)??0,session!=null,session==app.Session.Focus,false,0);}
-        WakeLiveRendering();ApplyTitleTypography(!feedbackVisible && countdown==null && On("media") && app.Media.Available);
+        UpdateProgressStrip();WakeLiveRendering();ApplyTitleTypography(!feedbackVisible && countdown==null && On("media") && app.Media.Available);
         if(peeking && OverlayUpdatePolicy.Peek(change,peekId))UpdatePeek(false);
         if(OverlayUpdatePolicy.Mixer(change))UpdateMixer();
         if(OverlayUpdatePolicy.Monitor(change))UpdateSystemMonitor();
