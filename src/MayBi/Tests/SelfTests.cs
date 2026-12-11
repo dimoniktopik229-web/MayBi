@@ -122,6 +122,7 @@ internal static class SelfTests
         HomePinnedSettingsTests.Run(Test);
         SettingsPreviewRoutingTests.Run(Test);
         InteractionHotfixTests.Run(Test);
+        SettingsChromeHitTests.Run(Test);
         PersistenceTests.Run(Test);
         ProductionFoundationTests.Run(Test);
         UpdateTests.Run(Test);
