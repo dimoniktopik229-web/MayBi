@@ -11,14 +11,14 @@ internal static class UpdateSignature
     [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] private struct FileInfo {internal uint Size;internal string Path;internal IntPtr File,Subject;}
     [StructLayout(LayoutKind.Sequential)] private struct TrustData {internal uint Size;internal IntPtr Policy,Sip;internal uint Ui,Revocation,Choice;internal IntPtr File;internal uint State;internal IntPtr StateData,Url;internal uint Flags,Context;}
     [DllImport("wintrust.dll",ExactSpelling=true)] private static extern int WinVerifyTrust(IntPtr window,ref Guid action,ref TrustData data);
-    internal static void VerifyIfPresent(string path)
+    internal static void VerifyIfPresent(string path,bool required=false)
     {
         var file=new FileInfo{Size=(uint)Marshal.SizeOf<FileInfo>(),Path=path};IntPtr pointer=Marshal.AllocHGlobal(Marshal.SizeOf<FileInfo>());
         try
         {
             Marshal.StructureToPtr(file,pointer,false);var data=new TrustData{Size=(uint)Marshal.SizeOf<TrustData>(),Ui=2,Revocation=1,Choice=1,File=pointer};var action=new Guid("00AAC56B-CD44-11D0-8CC2-00C04FC295EE");int result=WinVerifyTrust(new IntPtr(-1),ref action,ref data);
             // Existing official releases are unsigned. Once present, Authenticode must pass Windows trust/revocation policy.
-            if(result!=0 && result!=unchecked((int)0x800B0100))throw new IOException("Windows could not validate the setup signature (0x"+result.ToString("X8")+").");
+            if(result!=0 && (required || result!=unchecked((int)0x800B0100)))throw new IOException("Windows could not validate the setup signature (0x"+result.ToString("X8")+").");
         }
         finally{Marshal.DestroyStructure<FileInfo>(pointer);Marshal.FreeHGlobal(pointer);}
     }

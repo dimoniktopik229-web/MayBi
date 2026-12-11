@@ -14,6 +14,8 @@ internal static class TrayCaptureTests
         TrayNativeTransportTests.Run(test);
         var request=new byte[64];BitConverter.GetBytes(0x3154424Du).CopyTo(request,0);
         test("Tray observer protocol accepts only bounded read context and health operations",TrayCaptureBroker.ValidRequest(request)&&!TrayCaptureBroker.ValidRequest(request.AsSpan(0,63)));
+        test("An observer from another MayBi folder is replaced, the same copy is kept",TrayCaptureBroker.OtherCopy(@"C:\old\MayBi.exe",@"C:\new\MayBi.exe")&&!TrayCaptureBroker.OtherCopy(@"C:\New\MayBi.exe",@"C:\new\MayBi.exe")&&!TrayCaptureBroker.OtherCopy(@"C:\old\MayBi.exe",null));
+        test("An observer whose MayBi is still running, or cannot be read, is never stopped",TrayCaptureBroker.HostRunning(@"C:\old\MayBi.exe",new[]{@"C:\OLD\MayBi.exe"})&&TrayCaptureBroker.HostRunning(@"C:\old\MayBi.exe",new string?[]{null})&&!TrayCaptureBroker.HostRunning(@"C:\old\MayBi.exe",new[]{@"C:\new\MayBi.exe"}));
         request[4]=5;test("Tray observer protocol rejects unknown commands",!TrayCaptureBroker.ValidRequest(request));
         request[4]=2;request[0]=0;test("Tray observer protocol rejects unrelated frames",!TrayCaptureBroker.ValidRequest(request));
         BitConverter.GetBytes(0x3154424Du).CopyTo(request,0);request[5]=1;

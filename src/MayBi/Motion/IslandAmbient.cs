@@ -27,7 +27,9 @@ internal sealed partial class IslandSurface
     internal void SetAmbient(CoverPalette colors,double strength,double spread,string motion,bool running,AmbientLook? appearance=null,bool protectLightInk=false)
     {
         var look=appearance??AmbientLook.Default;
-        var next=(colors,strength,spread,motion,Motion.Enabled && running,Math.Clamp(Motion.FrameLimit,30,240),look,protectLightInk);
+        // The glow breathes over 3.6–5.5 s: 60 updates per second are already smooth,
+        // while the monitor rate (up to 240+) re-composes the whole island each frame.
+        var next=(colors,strength,spread,motion,Motion.Enabled && running,Math.Clamp(Motion.FrameLimit,30,60),look,protectLightInk);
         if(ambientKey==next)return;
         bool samePaint=ambientKey is {} old && old.Colors==colors && old.Strength==strength && old.Spread==spread && old.Look==look && old.ProtectLightInk==protectLightInk;
         StopAmbientClock();ambientKey=next;
