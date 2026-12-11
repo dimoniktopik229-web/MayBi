@@ -28,6 +28,7 @@ public sealed partial class SettingsWindow
     {
         page.Children.Add(HomeHero());
         page.Children.Add(HomeChips());
+        page.Children.Add(HomePinnedSettingsCard());
 
         var tiles=new UniformGrid{Columns=2,Margin=new(-6,0,-6,0)};
         UI.LocalizedName(tiles,"Common tasks");
