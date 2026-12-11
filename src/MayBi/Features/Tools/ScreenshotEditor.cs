@@ -169,7 +169,7 @@ internal sealed class ScreenshotEditorWindow : StableWindow
         Height = 690;
         MinWidth = 420;
         MinHeight = 350;
-        Background = UI.Brush("#171A20");
+        Background = UI.Brush("#171719");
         var root = new DockPanel { Margin = new(14) };
         var controls = new StackPanel();
         DockPanel.SetDock(controls, Dock.Top);
@@ -210,7 +210,7 @@ internal sealed class ScreenshotEditorWindow : StableWindow
         var view = new Viewbox { Stretch = Stretch.Uniform, Child = canvas };
         var preview = new Image { Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed };
         UI.LocalizedName(preview, "Export preview image");
-        var frame = new Grid { Background = UI.Brush("#0E1116"), ClipToBounds = true, Margin = new(0, 0, 0, 2) };
+        var frame = new Grid { Background = UI.Brush("#111113"), ClipToBounds = true, Margin = new(0, 0, 0, 2) };
         frame.Children.Add(view);
         frame.Children.Add(preview);
         root.Children.Add(frame);

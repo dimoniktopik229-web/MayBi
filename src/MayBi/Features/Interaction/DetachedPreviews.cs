@@ -95,7 +95,7 @@ internal sealed class DetachedPreviewWindow : StableWindow
     {
         this.app=app;this.kind=kind;
         Title=Localization.Text("MayBi · ")+NameFor(kind);Width=350;Height=330;MinWidth=280;MinHeight=220;
-        WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.CanResize;ShowInTaskbar=true;Topmost=false;Background=UI.Brush("#101114");Foreground=Brushes.White;
+        WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.CanResize;ShowInTaskbar=true;Topmost=false;Background=UI.Brush("#171719");Foreground=Brushes.White;
         FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI");UseLayoutRounding=true;
         WindowChrome.SetWindowChrome(this,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new(6),CornerRadius=new(16),GlassFrameThickness=new(0),UseAeroCaptionButtons=false});
         UI.Named(this,Title);var layout=new DockPanel();
