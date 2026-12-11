@@ -164,7 +164,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         sort.Content=Icons.Create("sort-category",20,Ink);
         var closeButton=Tool("Close application library","×",CloseWithLibraryMotion,42);actions.Children.Add(BuildViewToggle());actions.Children.Add(sort);actions.Children.Add(layout);actions.Children.Add(refresh);actions.Children.Add(add);actions.Children.Add(closeButton);Grid.SetColumn(actions,2);header.Children.Add(actions);root.Children.Add(header);
 
-        body.RowDefinitions.Add(new(){Height=GridLength.Auto});body.RowDefinitions.Add(new(){Height=GridLength.Auto});body.RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});
+        body.RowDefinitions.Add(new(){Height=GridLength.Auto});body.RowDefinitions.Add(new(){Height=GridLength.Auto});body.RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});body.RowDefinitions.Add(new(){Height=GridLength.Auto});
         var modeRow=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,13)};
         allMode=ModeButton("All applications","All",()=>SetMode(true));
         mineMode=ModeButton("My applications","Mine",()=>SetMode(false));
@@ -177,6 +177,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         libraryArea.ColumnDefinitions.Add(new(){Width=GridLength.Auto});libraryArea.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});
         categories.Width=168;categoryScroll.Margin=new(0,0,24,0);categoryScroll.Content=categories;libraryArea.Children.Add(categoryScroll);
         Grid.SetColumn(viewport,1);libraryArea.Children.Add(viewport);Grid.SetRow(libraryArea,2);body.Children.Add(libraryArea);
+        var more=BuildMoreResults();Grid.SetRow(more,3);body.Children.Add(more);
         tiles.AllowDrop=true;tiles.DragOver+=(_,e)=>AcceptMove(e);tiles.Drop+=(_,e)=>MoveDrop(e,pageIndex,null);
         viewport.Children.Add(gridGuides);
         viewport.Children.Add(tiles);
@@ -235,6 +236,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         }
         placeholder.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
         Render();
+        QueueMoreResults();
     }
 
     private void ResetBrowsePage()

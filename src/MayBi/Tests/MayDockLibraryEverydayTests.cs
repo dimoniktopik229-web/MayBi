@@ -72,5 +72,27 @@ internal static class MayDockLibraryEverydayTests
             Assert(MayDockLibraryAppInfo.Command("cmd /c del C:\\x")==null&&MayDockLibraryAppInfo.Command("\\\\server\\share\\remove.exe")==null&&MayDockLibraryAppInfo.Command("msiexec /quiet")==null,"An unsafe command was accepted.");
             Assert(MayDockLibraryAppInfo.InstallDate("20261201")==new DateTime(2026,12,1)&&MayDockLibraryAppInfo.InstallDate("bad")==null,"The install date was misread.");
         });
+        test("Library search also finds settings and files in the user's folders",()=>
+        {
+            string root=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"MayBiWideSearch"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                string deep=System.IO.Path.Combine(root,"a","b","c","d","e","f");System.IO.Directory.CreateDirectory(deep);
+                System.IO.Directory.CreateDirectory(System.IO.Path.Combine(root,"node_modules"));
+                foreach(var file in new[]{System.IO.Path.Combine(root,"Budget 2026.xlsx"),System.IO.Path.Combine(root,"a","Holiday budget.docx"),System.IO.Path.Combine(root,"a","notes.txt"),
+                    System.IO.Path.Combine(root,"node_modules","budget.js"),System.IO.Path.Combine(deep,"budget deep.txt")})System.IO.File.WriteAllText(file,"x");
+                var paths=MayDockLibraryWideSearch.ReadFiles([root],System.Threading.CancellationToken.None);
+                Assert(paths.Length==3,"The folder scan ignored its depth limit or skipped folders.");
+                var hits=MayDockLibraryWideSearch.MatchFiles(paths,"budget",5);
+                Assert(hits.Count==2&&System.IO.Path.GetFileName(hits[0])=="Budget 2026.xlsx","File results were missing or badly ranked.");
+                Assert(MayDockLibraryWideSearch.MatchFiles(paths,"иудпуе",5).Count==2,"A query typed in the other keyboard layout found no files.");
+                Assert(MayDockLibraryWideSearch.MatchFiles(paths,"b",5).Count==0&&MayDockLibraryWideSearch.MatchFiles(paths,"udge",5).Count==0,"Single letters or mid-word fragments flooded the file results.");
+            }
+            finally{try{System.IO.Directory.Delete(root,true);}catch(System.IO.IOException){}}
+            var index=new[]{new SettingsSearchItem("Library view","MayDock","Application library","Library view","grid list"),new SettingsSearchItem("Notch width","Layout","Closed island","layout-row:width","notch width size")};
+            Assert(MayDockLibraryWideSearch.MatchSettings(index,"library",4).Single().Title=="Library view","A settings title did not match.");
+            Assert(MayDockLibraryWideSearch.MatchSettings(index,"size",4).Single().Title=="Notch width","Settings keywords were not searched.");
+            Assert(MayDockLibraryWideSearch.SettingsIndex().Count>100,"The real settings index is empty.");
+        });
     }
 }

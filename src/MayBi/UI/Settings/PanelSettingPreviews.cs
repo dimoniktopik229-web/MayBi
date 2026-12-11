@@ -103,6 +103,7 @@ internal static partial class PanelSettingPreviews
             Library view|MayDockLibraryView
             Sort applications|MayDockLibrarySortMode
             Search the entire library|MayDockLibrarySearchAllApps
+            Also search files and settings|MayDockLibrarySearchMore
             Show uninstallers and help files in All|MayDockLibraryShowUtilities
             Mark newly installed apps|MayDockLibraryNewLabels
             Open library with a shortcut|MayDockLibraryHotkeyEnabled

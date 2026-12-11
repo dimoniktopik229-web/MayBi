@@ -223,6 +223,8 @@ public sealed partial class SettingsWindow
             shared.MayDockLibrarySortMode=="Original"&&shared.MayDockLibrarySortByCategory?"Category":shared.MayDockLibrarySortMode,
             value=>{shared.MayDockLibrarySortMode=value;shared.MayDockLibrarySortByCategory=value=="Category";});
         library.Children.Add(Check("Search the entire library",shared.MayDockLibrarySearchAllApps,v=>shared.MayDockLibrarySearchAllApps=v));
+        library.Children.Add(Check("Also search files and settings",shared.MayDockLibrarySearchMore,v=>shared.MayDockLibrarySearchMore=v));
+        library.Children.Add(Note("Files come from Desktop, Documents, Downloads, Pictures, Music and Videos."));
         library.Children.Add(Check("Show uninstallers and help files in All",shared.MayDockLibraryShowUtilities,v=>shared.MayDockLibraryShowUtilities=v));
         library.Children.Add(Note("Hidden shortcuts still appear when you search for them."));
         library.Children.Add(Check("Mark newly installed apps",shared.MayDockLibraryNewLabels,v=>shared.MayDockLibraryNewLabels=v));
