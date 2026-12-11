@@ -126,7 +126,7 @@ internal static class WallpaperSceneHost
     private static void Replace(string staging, string destination)
     {
         // Leftovers from an earlier replacement that could not be deleted at the time.
-        foreach (string leftover in Directory.EnumerateDirectories(Path.GetDirectoryName(destination)!, DirectoryName + ".*.old"))
+        foreach (string leftover in Directory.EnumerateDirectories(Path.GetDirectoryName(destination)!).Where(IsRetired))
         {
             try { if (!File.GetAttributes(leftover).HasFlag(FileAttributes.ReparsePoint)) Directory.Delete(leftover, recursive: true); }
             catch (IOException) { }
@@ -145,6 +145,10 @@ internal static class WallpaperSceneHost
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
     }
+
+    // Windows wildcards would also match "SceneHost" itself, so retired copies are matched by exact name.
+    internal static bool IsRetired(string path) =>
+        System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(path), "^" + DirectoryName + @"\.[0-9a-f]{32}\.old$");
 
     private static bool IsWithin(string parent, string child) =>
         child.StartsWith(Path.EndsInDirectorySeparator(parent) ? parent : parent + Path.DirectorySeparatorChar,

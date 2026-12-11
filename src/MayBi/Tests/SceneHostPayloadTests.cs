@@ -13,6 +13,7 @@ internal static class SceneHostPayloadTests
 
     internal static void Run(Action<string, Action> test)
     {
+        RunRenderer(test);
         static void Assert(bool value, string reason) { if (!value) throw new Exception(reason); }
         test("Bundled SceneHost installs beside the app, stays on a repeat and replaces only its own older copy", () =>
         {
@@ -27,8 +28,11 @@ internal static class SceneHostPayloadTests
             using (var same = Payload("first")) WallpaperSceneHost.InstallBundled(same, app);
             using (var newer = Payload("second")) WallpaperSceneHost.InstallBundled(newer, app);
             Assert(File.ReadAllText(Path.Combine(component, "LICENSE-GPL.txt")) == "second" &&
-                !Directory.EnumerateDirectories(app, WallpaperSceneHost.DirectoryName + ".*").Any(),
+                Directory.EnumerateDirectories(app).Select(Path.GetFileName).SequenceEqual(new[] { WallpaperSceneHost.DirectoryName }),
                 "An update did not replace the companion MayBi installed, or left its old copy behind.");
+            Assert(WallpaperSceneHost.IsRetired(Path.Combine(app, "SceneHost." + Guid.NewGuid().ToString("N") + ".old")) &&
+                !WallpaperSceneHost.IsRetired(component) && !WallpaperSceneHost.IsRetired(Path.Combine(app, "SceneHost.backup.old")),
+                "Cleanup would match the installed companion or a folder it did not create.");
             Assert(WallpaperSceneHost.InstallBundled(null, app) == false && File.Exists(executable), "A setup without a companion changed the installed one.");
 
             string manual = files.Folder("manual");
@@ -73,6 +77,20 @@ internal static class SceneHostPayloadTests
             }
             catch (IOException error) { Assert(error.Message.Contains("avcodec-62.dll", StringComparison.Ordinal), "The missing companion file was not named."); }
             Assert(!Directory.Exists(Path.Combine(app, WallpaperSceneHost.DirectoryName)), "An incomplete companion left files behind.");
+        });
+    }
+
+    internal static void RunRenderer(Action<string, Action> test)
+    {
+        test("Scene renderers join a job that Windows closes with MayBi", () =>
+        {
+            var start = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c ping -n 30 127.0.0.1 >nul") { CreateNoWindow = true, UseShellExecute = false };
+            using var child = System.Diagnostics.Process.Start(start)!;
+            try
+            {
+                if (!WorkshopSceneFrames.RendererJob.Attach(child)) throw new Exception("A scene renderer was not attached to the cleanup job.");
+            }
+            finally { try { child.Kill(entireProcessTree: true); child.WaitForExit(5000); } catch (InvalidOperationException) { } }
         });
     }
 
