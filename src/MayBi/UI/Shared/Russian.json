@@ -7346,6 +7346,8 @@
   "Application labels on hover": "Подписи при наведении",
   "Most used": "Часто открываемые",
   "Library opens on": "Библиотека открывается на",
+  "Show uninstallers and help files in All": "Показывать в «Все» деинсталляторы и справку",
+  "Hidden shortcuts still appear when you search for them.": "Скрытые ярлыки всё равно находятся через поиск.",
   "Library shortcut": "Сочетание клавиш библиотеки",
   "Open library with a shortcut": "Открывать библиотеку сочетанием клавиш",
   "Library shortcut modifiers": "Клавиши-модификаторы библиотеки",

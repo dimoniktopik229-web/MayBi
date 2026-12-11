@@ -26,5 +26,22 @@ internal static class MayDockLibraryEverydayTests
             s.MayDockLibraryHotkeyEnabled=true;s.MayDockLibraryHotkeyKey=s.WindowsTaskbarHotkeyKey;s.MayDockLibraryHotkeyModifiers=s.WindowsTaskbarHotkeyModifiers;s.WindowsTaskbarHideEnabled=true;
             Assert(WindowsShellHotkeyPolicy.Conflicts(s),"The taskbar shortcut ignored the library shortcut.");
         });
+            test("All hides uninstallers help files and website links until asked while search still finds them",()=>
+        {
+            static Shortcut Link(string name,string target)=>new(){Name=name,Target=target};
+            var editor=Link("Editor",@"C:\Synthetic\Menu\Editor.lnk");var uninstall=Link("Uninstall Synthetic Tool",@"C:\Synthetic\Menu\Other\Uninstall Synthetic Tool.lnk");
+            var manual=Link("Synthetic manual",@"C:\Synthetic\Menu\Docs\Synthetic manual.lnk");var site=Link("Synthetic on the Web",@"C:\Synthetic\Menu\Synthetic on the Web.url");
+            var readme=Link("Notes",@"C:\Synthetic\Notes.txt");var game=Link("Space Game",@"C:\Synthetic\Games\Space Game.url");
+            var store=new Shortcut{Name="Get Help",Target="shell:AppsFolder\\Synthetic.GetHelp!App",AppId="Synthetic.GetHelp!App"};
+            var helper=Link("SupportAssist",@"C:\Synthetic\SupportAssist.lnk");var removal=Link("Удалить Synthetic",@"C:\Synthetic\Удалить Synthetic.lnk");
+            Assert(new[]{uninstall,manual,site,readme,removal}.All(MayDockLibraryUtilities.IsUtility),"A utility shortcut was not recognised.");
+            Assert(!new[]{editor,game,store,helper}.Any(MayDockLibraryUtilities.IsUtility),"A real application was treated as a utility.");
+            var s=new Settings{MayDockLibrarySortMode="NameAscending"};s.MayDockLibraryCatalog.AddRange([editor,uninstall,manual,site,game,store]);
+            Assert(MayDockLibraryPolicy.AllApps(s).Select(a=>a.Name).SequenceEqual(new[]{"Editor","Get Help","Space Game"}),"All showed utility shortcuts by default.");
+            Assert(MayDockLibraryPolicy.AllApps(s,"uninstall").Contains(uninstall),"Search no longer finds a hidden uninstaller.");
+            s.MayDockLibraryShowUtilities=true;Assert(MayDockLibraryPolicy.AllApps(s).Count==6,"Turning the setting on did not show utility shortcuts.");
+            s.MayDockLibraryShowUtilities=false;MayDockLibraryPolicy.Add(s,manual);
+            Assert(MayDockLibraryPolicy.AllApps(s).Contains(manual),"A utility the user added to Mine was hidden from All.");
+        });
     }
 }

@@ -12,6 +12,7 @@ public sealed partial class Settings
     public bool MayDockLibraryHotkeyEnabled {get;set;}=true;
     public string MayDockLibraryHotkeyModifiers {get;set;}="Ctrl+Alt";
     public string MayDockLibraryHotkeyKey {get;set;}="L";
+    public bool MayDockLibraryShowUtilities {get;set;}=false;
 }
 
 internal static class MayDockLibraryPreferences

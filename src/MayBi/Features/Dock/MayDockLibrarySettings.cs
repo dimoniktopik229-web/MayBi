@@ -236,9 +236,13 @@ internal static class MayDockLibraryPolicy
         var source=includePersonal?s.MayDockLibraryCatalog.Concat(s.MayDockLibraryApps):s.MayDockLibraryCatalog;
         // A group matches through its main shortcut or any related shortcut; keep the best score for ranking.
         var scores=new Dictionary<string,int>(Match);
+        bool hideUtilities=!s.MayDockLibraryShowUtilities;
+        var personal=hideUtilities?s.MayDockLibraryApps.Select(Id).ToHashSet(Match):null;
         IEnumerable<Shortcut> visible=MayDockLibraryCatalog.GroupApps(source).Where(g=>
         {
-            if(query.Length==0)return true;
+            // Uninstallers, help files and website links stay out of browsing
+            // unless the user asked to see them; search still reaches them.
+            if(query.Length==0)return !hideUtilities||personal!.Contains(Id(g.Main))||!MayDockLibraryUtilities.IsUtility(g.Main);
             int score=g.Alternatives.Prepend(g.Main).Max(a=>MayDockLibrarySearch.Score(s,a,query));
             if(score<=0)return false;
             string key=Id(g.Main);scores[key]=Math.Max(score,scores.GetValueOrDefault(key));return true;
