@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 namespace MayBi;
 internal static class NetworkCounterSetup
 {
-    internal const string SetupSwitch="--network-counter-setup",RemoveSwitch="--network-counter-remove",Resource="MayBi.NetworkCounterWorker";
+    internal const string SetupSwitch="--network-counter-setup",RemoveSwitch="--network-counter-remove",Resource="MayBi.NetworkCounterWorker",LockScreenResource="MayBi.LockScreen.Native";
     internal static bool Supported=>RuntimeInformation.OSArchitecture==Architecture.X64&&Assembly.GetExecutingAssembly().GetManifestResourceInfo(Resource)!=null;
     internal static bool TryHandle(string[] args,out int result)
     {
@@ -44,6 +44,22 @@ internal static class NetworkCounterSetup
         catch(Exception error)when(error is InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException or UnauthorizedAccessException)
         {return new(false,"Automatic traffic counting setup was not verified. Existing settings were preserved.");}
     }
+    // True when this MayBi carries a newer service or lock screen host than the one installed,
+    // so Settings offers "Update MayBi service".
+    internal static bool PayloadOutdated()
+    {
+        try{return Differs(Resource,NetworkCounterProtection.WorkerPath)||Differs(LockScreenResource,LockScreenInjector.DllPath);}
+        catch(Exception error)when(error is IOException or UnauthorizedAccessException){return false;}
+    }
+    private static bool Differs(string resource,string path)
+    {
+        using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(resource);
+        if(stream==null)return false;
+        if(!File.Exists(path))return true;
+        using var file=File.OpenRead(path);
+        if(file.Length!=stream.Length)return true;
+        return !System.Security.Cryptography.SHA256.HashData(stream).AsSpan().SequenceEqual(System.Security.Cryptography.SHA256.HashData(file));
+    }
     private static void Install(string client,string sid)
     {
         string root=NetworkCounterProtection.DirectoryPath,parent=Path.GetDirectoryName(root)!;
@@ -55,7 +71,13 @@ internal static class NetworkCounterSetup
         if(File.Exists(NetworkCounterProtection.ConfigurationPath)&&(!NetworkCounterProtection.TryRead(out var existing)||existing?.UserSid!=sid))throw new InvalidOperationException("Another account owns this setup.");
         using var payload=Assembly.GetExecutingAssembly().GetManifestResourceStream(Resource)??throw new InvalidOperationException("Worker payload is missing.");
         if(payload.Length<=0||payload.Length>64*1024*1024)throw new InvalidOperationException("Worker payload size is invalid.");
-        var paths=new[]{NetworkCounterProtection.WorkerPath,NetworkCounterProtection.ConfigurationPath,NetworkCounterProtection.NoticesPath};
+        // MayBi's lock screen host (loaded into LogonUI.exe by the service) ships with it when this build has it.
+        byte[]? lockHost=null;
+        using(var lockStream=Assembly.GetExecutingAssembly().GetManifestResourceStream(LockScreenResource))
+        {
+            if(lockStream!=null&&lockStream.Length>0&&lockStream.Length<=64*1024*1024){using var lockBytes=new MemoryStream();lockStream.CopyTo(lockBytes);lockHost=lockBytes.ToArray();}
+        }
+        var paths=new[]{NetworkCounterProtection.WorkerPath,NetworkCounterProtection.ConfigurationPath,NetworkCounterProtection.NoticesPath,LockScreenInjector.DllPath};
         var backup=new byte[]?[paths.Length];for(int index=0;index<paths.Length;index++){if(File.Exists(paths[index])){if(!NetworkCounterProtection.SafePath(paths[index],false))throw new InvalidOperationException("Counter file is not protected.");backup[index]=File.ReadAllBytes(paths[index]);}}
         NetworkCounterService.Migrate(()=>NetworkCounterScheduler.Stop(sid),()=>
         {
@@ -65,6 +87,7 @@ internal static class NetworkCounterSetup
             foreach(string name in new[]{"MayBi.LICENSE","MayBi.DOTNET-LICENSE.txt","MayBi.DOTNET-ThirdPartyNotices.txt"})
             {using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(name);if(stream!=null){using var reader=new StreamReader(stream);notices+="\n"+reader.ReadToEnd();}}
             WriteFixed(paths[2],Encoding.UTF8.GetBytes(notices),sid);
+            if(lockHost!=null)WriteFixed(paths[3],lockHost,sid);
             if(!NetworkCounterProtection.TryRead(out _))throw new InvalidOperationException("Protected files could not be verified.");
         },()=>
         {
@@ -77,8 +100,21 @@ internal static class NetworkCounterSetup
         NetworkCounterService.Remove();
         NetworkCounterScheduler.Remove(sid);
         if(Directory.Exists(NetworkCounterProtection.DirectoryPath)&&(!NetworkCounterProtection.SafePath(NetworkCounterProtection.DirectoryPath,true)||!NetworkCounterProtection.SafePath(Path.GetDirectoryName(NetworkCounterProtection.DirectoryPath)!,true)))throw new InvalidOperationException("Refusing files below an unprotected counter directory.");
-        foreach(string path in new[]{NetworkCounterProtection.WorkerPath,NetworkCounterProtection.ConfigurationPath,NetworkCounterProtection.NoticesPath})
+        foreach(string path in new[]{NetworkCounterProtection.WorkerPath,NetworkCounterProtection.ConfigurationPath,NetworkCounterProtection.NoticesPath,LockScreenInjector.DllPath})
         {if(File.Exists(path)){if(!NetworkCounterProtection.SafePath(path,false))throw new InvalidOperationException("Refusing an unprotected counter file.");SharingRetry(()=>File.Delete(path));}}
+        // Files the lock screen host wrote (loop video, caches). Never follow a link.
+        string data=LockScreenInjector.DataPath;
+        if(Directory.Exists(data))
+        {
+            if((File.GetAttributes(data)&FileAttributes.ReparsePoint)!=0)Directory.Delete(data,false);
+            else
+            {
+                foreach(string file in Directory.GetFiles(data))
+                SharingRetry(()=>File.Delete(file));   // deletes a file link itself, not its target
+                if(Directory.GetFileSystemEntries(data).Length==0)Directory.Delete(data,false);
+            }
+        }
+        try{Microsoft.Win32.Registry.LocalMachine.DeleteSubKeyTree(LockScreenInjector.MachineKey,false);}catch(UnauthorizedAccessException){}
         if(Directory.Exists(NetworkCounterProtection.DirectoryPath)&&Directory.GetFileSystemEntries(NetworkCounterProtection.DirectoryPath).Length==0)Directory.Delete(NetworkCounterProtection.DirectoryPath,false);
     }
     private static DirectorySecurity DirectoryAcl(string sid)

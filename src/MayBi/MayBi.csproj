@@ -122,6 +122,9 @@
   <ItemGroup>
     <Compile Include="..\..\tools\native-tray-capture\NativeTrayCaptureClient.cs" Link="Features\MayFinder\NativeTrayCaptureClient.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(LockScreenNativePayload)' != '' and Exists('$(LockScreenNativePayload)')">
+    <EmbeddedResource Include="$(LockScreenNativePayload)" LogicalName="MayBi.LockScreen.Native" />
+  </ItemGroup>
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(TrayCaptureNativePayload)' != '' and Exists('$(TrayCaptureNativePayload)')">
     <EmbeddedResource Include="$(TrayCaptureNativePayload)" LogicalName="MayBi.TrayCapture.Native.x64" />
   </ItemGroup>

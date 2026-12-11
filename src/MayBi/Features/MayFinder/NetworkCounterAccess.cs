@@ -53,7 +53,7 @@ internal sealed class NetworkCounterAccess:IDisposable
         {
             bool supported=NetworkCounterSetup.Supported;var service=supported?NetworkCounterService.Inspect():new NetworkCounterServiceState(false,false);
             bool installed=service.Installed||supported&&NetworkCounterScheduler.Inspect();
-            bool otherCopy=service.Installed&&supported&&NetworkCounterProtection.TryRead(out var configuration)&&LaunchesOtherCopy(configuration!.ClientPath,Environment.ProcessPath);
+            bool otherCopy=service.Installed&&supported&&NetworkCounterProtection.TryRead(out var configuration)&&(LaunchesOtherCopy(configuration!.ClientPath,Environment.ProcessPath)||NetworkCounterSetup.PayloadOutdated());
             lock(gate)automatic=new(installed,service.Running,supported&&!service.Installed,false,otherCopy?OtherCopyStatus:service.Installed?(service.Running?"MayBi service is running.":"MayBi service is installed but stopped."):installed?"Task fallback is configured. Install the MayBi service for Windows startup.":supported?"MayBi service is not installed.":"Automatic traffic counting is unavailable in this build."){ServiceInstalled=service.Installed,ServiceRunning=service.Running,ServiceLaunchesOtherCopy=otherCopy};
         }
         finally{lock(gate){lastServiceInspect=Environment.TickCount64;serviceInspecting=false;}}

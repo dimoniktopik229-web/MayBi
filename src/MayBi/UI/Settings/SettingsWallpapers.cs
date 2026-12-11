@@ -1503,46 +1503,18 @@ public sealed partial class SettingsWindow
     private StackPanel LiveLockSettings(Settings preferences)
     {
         var body=new StackPanel();
-        body.Children.Add(UI.Caption("Windows does not allow apps to animate its own lock screen. MayBi shows your live wallpaper with a clock instead; any key or click then locks Windows, whose lock screen shows a still frame of the same wallpaper.",11,UI.Muted));
-        body.Children.Add(Check("Live lock screen",preferences.WallpaperLiveLockEnabled,v=>preferences.WallpaperLiveLockEnabled=v));
-        body.Children.Add(Check("Send wallpaper to the lock screen mod",preferences.WallpaperLockModFeed,v=>preferences.WallpaperLockModFeed=v));
-        body.Children.Add(UI.Caption("For the MayBi Lock Screen Live Wallpaper mod (native/LockScreenMod in the MayBi repository), installed in Windhawk with LogonUI.exe added to its process list. Scenes play live on the real Windows lock screen; videos are played from their file. If the mod is missing nothing changes.",11,UI.Muted));
-        var modStatus=UI.Caption("",11,UI.Muted);Accessibility.Live(modStatus);
-        body.Children.Add(UI.CaptionButton("Copy lock screen mod code",()=>
-        {
-            try
-            {
-                using var stream=typeof(App).Assembly.GetManifestResourceStream("MayBi.LockScreenMod.cpp")??throw new InvalidOperationException("The lock screen mod is not part of this build.");
-                using var reader=new System.IO.StreamReader(stream,System.Text.Encoding.UTF8);
-                Clipboard.SetText(reader.ReadToEnd());
-                Accessibility.Announce(modStatus,Localization.Text("Mod code copied. In Windhawk choose Create a new mod, paste it, then Compile and Enable."));
-            }
-            catch(Exception ex) when(ex is InvalidOperationException or System.Runtime.InteropServices.COMException or System.IO.IOException)
-            {app.Store.Log(ex);Accessibility.Announce(modStatus,Localization.Text("Could not copy the mod code."));}
-        }));
-        body.Children.Add(modStatus);
-        body.Children.Add(UI.Caption("Show after inactivity",12,UI.Muted));
-        var idle=new ComboBox{Margin=new(0,4,0,8)};UI.LocalizedName(idle,"Show after inactivity");
-        foreach(int minutes in new[]{0,1,2,3,5,10,15,20,30,45,60})
-        {
-            string text=minutes==0?Localization.Text("Only from the tray or this button"):Localization.Format("{0} min",minutes);
-            idle.Items.Add(new ComboBoxItem{Content=text,Tag=minutes});
-        }
-        int current=preferences.WallpaperLiveLockIdleMinutes;
-        if(!idle.Items.Cast<ComboBoxItem>().Any(i=>(int)i.Tag==current))idle.Items.Add(new ComboBoxItem{Content=Localization.Format("{0} min",current),Tag=current});
-        idle.SelectedItem=idle.Items.Cast<ComboBoxItem>().First(i=>(int)i.Tag==current);
-        idle.SelectionChanged+=(_,_)=>{if(idle.SelectedItem is ComboBoxItem {Tag:int minutes}){preferences.WallpaperLiveLockIdleMinutes=minutes;Save();}};
-        body.Children.Add(idle);
-        body.Children.Add(UI.Caption("It does not start while a video or game keeps the screen on, or while a full-screen app is open.",11,UI.Muted));
-        body.Children.Add(Check("Use the current frame on the Windows lock screen",preferences.WallpaperLiveLockSyncFrame,v=>preferences.WallpaperLiveLockSyncFrame=v));
-        var status=UI.Caption("",11,UI.Muted);Accessibility.Live(status);
-        body.Children.Add(UI.CaptionButton("Show live lock screen now",()=>
-        {
-            if(app.LiveLock==null){Accessibility.Announce(status,Localization.Text("Wallpaper controls are unavailable in this isolated session."));return;}
-            app.LiveLock.Show();
-        }));
+        body.Children.Add(UI.Caption("MayBi plays your live wallpaper on the real Windows lock screen and on the sign-in screen after the PC starts. The MayBi service loads MayBi's lock screen module into it; Windhawk is not needed.",11,UI.Muted));
+        body.Children.Add(Check("Live wallpaper on the Windows lock screen",preferences.WallpaperLockModFeed,v=>preferences.WallpaperLockModFeed=v));
+        var status=UI.Caption(LockScreenHostStatus.Describe(),11,UI.Muted);Accessibility.Live(status);
         body.Children.Add(status);
-        body.Children.Add(UI.Caption("Win+L always opens the regular Windows lock screen right away. Wallpaper Engine and web wallpapers show their cover image; videos and scenes playing in MayBi stay animated.",11,UI.Muted));
+        body.Children.Add(UI.CaptionButton("Install or update MayBi service",async ()=>
+        {
+            Accessibility.Announce(status,Localization.Text("Windows asks permission to update the MayBi service."));
+            var result=await NetworkCounterSetup.Request(false);
+            Accessibility.Announce(status,Localization.Text(result.Success?"MayBi service updated.":result.Status)+" "+LockScreenHostStatus.Describe());
+        }));
+        body.Children.Add(UI.CaptionButton("Lock now",()=>app.LiveLock?.Show()));
+        body.Children.Add(UI.Caption("Right after the PC starts MayBi is not running yet: the sign-in screen plays a short loop that MayBi's module recorded from your live wallpaper the last time the PC was locked, or your video wallpaper. If the lock screen ever fails twice in a row, the module turns itself off and Windows shows its normal picture.",11,UI.Muted));
         return body;
     }
 }

@@ -63,7 +63,7 @@ internal sealed class LiveLockScreen:IDisposable
     internal void SettingsChanged()
     {
         if(disposed)return;
-        bool idle=settings.WallpaperLiveLockEnabled&&settings.WallpaperLiveLockIdleMinutes>0;
+        bool idle=settings.WallpaperLiveLockEnabled&&!settings.WallpaperLockModFeed&&settings.WallpaperLiveLockIdleMinutes>0;
         if(idle&&!idleTimer.IsEnabled)idleTimer.Start();else if(!idle)idleTimer.Stop();
         bool events=settings.WallpaperLiveLockEnabled||Active;
         if(events&&!systemEvents){SystemEvents.SessionSwitch+=SessionChanged;SystemEvents.DisplaySettingsChanged+=DisplaysChanged;systemEvents=true;}
@@ -84,6 +84,9 @@ internal sealed class LiveLockScreen:IDisposable
     internal void Show()
     {
         if(disposed||Active||leaving)return;
+        // With MayBi's lock screen host the real Windows lock screen is animated,
+        // so there is no separate curtain: lock right away.
+        if(settings.WallpaperLockModFeed){try{Native.LockWorkStation();}catch(Exception ex){log(ex);}return;}
         IReadOnlyList<LiveLockSurface> surfaces;
         try{surfaces=wallpapers.LiveLockSurfaces();}catch(Exception ex){log(ex);return;}
         if(surfaces.Count==0)return;

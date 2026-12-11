@@ -15,7 +15,7 @@ internal sealed class LockScreenFeed:IDisposable
 {
     internal const string Name="Local\\MayBiLockScreenFeed";
     internal const uint Magic=0x534C424D; // "MBLS"
-    internal const int HeaderSize=4096,PathOffset=48,PathMax=1024,DemandOffset=44;
+    internal const int HeaderSize=4096,PathOffset=48,PathMax=1024,DemandOffset=44,IdentityOffset=2104;
     internal const int MaximumWidth=3840,MaximumHeight=2160;
     internal const long Capacity=HeaderSize+(long)MaximumWidth*MaximumHeight*4;
     private static readonly TimeSpan DemandWindow=TimeSpan.FromMilliseconds(2500);
@@ -27,6 +27,7 @@ internal sealed class LockScreenFeed:IDisposable
     internal LockScreenFeedMode Mode {get;private set;}
     internal string Path {get;private set;}="";
     internal uint Placement {get;private set;}=uint.MaxValue;
+    internal ulong Identity {get;private set;}
 
     internal LockScreenFeed()
     {
@@ -60,18 +61,20 @@ internal sealed class LockScreenFeed:IDisposable
     // MayBi placement names -> mod fit codes (0 cover, 1 stretch, 2 fit, 3 center).
     internal static uint PlacementCode(string? placement)=>placement switch{"Fill"=>0u,"Stretch"=>1u,"Fit"=>2u,"Center"=>3u,_=>uint.MaxValue};
 
-    internal void SetMode(LockScreenFeedMode mode,string path="",string? placement=null)
+    internal void SetMode(LockScreenFeedMode mode,string path="",string? placement=null,string? identity=null)
     {
         if(disposed)return;
         if(mode==LockScreenFeedMode.File&&(path.Length==0||path.Length>=PathMax||path.Contains('\0')))mode=LockScreenFeedMode.None;
         if(mode!=LockScreenFeedMode.File)path="";
         uint code=mode==LockScreenFeedMode.None?uint.MaxValue:PlacementCode(placement);
+        // Lets the mod tell whether its recorded boot loop still shows this wallpaper.
+        ulong id=mode==LockScreenFeedMode.None||string.IsNullOrEmpty(identity)?0:IdentityHash(identity+"|"+code);
         try
         {
             lock(sync)
             {
-                if(disposed||(Mode==mode&&Path==path&&Placement==code))return;
-                BeginWrite();WriteMode(mode,path,code);EndWrite();
+                if(disposed||(Mode==mode&&Path==path&&Placement==code&&Identity==id))return;
+                BeginWrite();WriteMode(mode,path,code);view.Write(IdentityOffset,id);Identity=id;EndWrite();
             }
         }
         catch(Exception ex) when(ex is ObjectDisposedException or UnauthorizedAccessException or System.IO.IOException){}
@@ -100,6 +103,14 @@ internal sealed class LockScreenFeed:IDisposable
             return true;
         }
         catch(Exception ex) when(ex is ObjectDisposedException or UnauthorizedAccessException or System.IO.IOException){return false;}
+    }
+
+    // FNV-1a, never 0 (0 means unknown to the mod).
+    internal static ulong IdentityHash(string text)
+    {
+        ulong hash=14695981039346656037UL;
+        foreach(char c in text){hash^=c;hash*=1099511628211UL;}
+        return hash==0?1:hash;
     }
 
     private void WriteMode(LockScreenFeedMode mode,string path,uint placement=uint.MaxValue)

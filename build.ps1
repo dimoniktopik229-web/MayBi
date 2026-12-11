@@ -84,6 +84,7 @@ $explorerLauncherPayload = Join-Path $explorerLauncherPublish 'MayBi.ExplorerLau
 if (!(Test-Path -LiteralPath $explorerLauncherPayload -PathType Leaf)) { throw 'MayBi File Explorer launcher payload is missing.' }
 $counterWorkerPayload = ''
 $trayCapturePayload = ''
+$lockScreenPayload = ''
 $startupServicePublish = Join-Path $PSScriptRoot "outputs\startup-service-staging\$Runtime"
 & $Dotnet publish (Join-Path $PSScriptRoot 'src\MayBi.StartupService\MayBi.StartupService.csproj') -c Release -r $Runtime --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $startupServicePublish --nologo
 if ($LASTEXITCODE -ne 0) { throw 'MayBi startup service payload compilation failed.' }
@@ -128,10 +129,19 @@ if ($Runtime -eq 'win-x64') {
         $trayCapturePayload = ''
         Write-Warning 'Native tray context capture is unavailable in this build; ordinary MayBi remains available. No compiler is installed automatically.'
     }
+    try {
+        $lockScreenDirectory = Join-Path $PSScriptRoot 'outputs\native-lock-screen\win-x64'
+        & (Join-Path $PSScriptRoot 'native\LockScreenMod\standalone\Build-Native.ps1') -OutputDirectory $lockScreenDirectory
+        $lockScreenPayload = Join-Path $lockScreenDirectory 'MayBi.LockScreen.dll'
+        if (!(Test-Path -LiteralPath $lockScreenPayload)) { throw 'Lock screen host payload is missing.' }
+    } catch {
+        $lockScreenPayload = ''
+        Write-Warning ('MayBi lock screen host is unavailable in this build. ' + $_.Exception.Message)
+    }
 }
 # Leave assemblies file-backed at runtime. ZIP delivery still compresses the download;
 # internal bundle compression would decompress the runtime assemblies into private RAM.
-& $Dotnet publish $islandProject -c Release -r $Runtime --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=false -p:DebugType=None "-p:MayBiReleaseRepository=$MayBiReleaseRepository" "-p:NetworkCounterWorkerPayload=$counterWorkerPayload" "-p:StartupServicePayload=$startupServicePayload" "-p:TrayCaptureNativePayload=$trayCapturePayload" "-p:NativeRunDialogPayload=$NativeRunDialogPayload" "-p:NativeFileOperationPreviewDirectory=$NativeFileOperationPreviewDirectory" "-p:ExplorerStyleNativeDirectory=$ExplorerStyleNativeDirectory" "-p:ExplorerLauncherPayload=$explorerLauncherPayload" "-p:ExplorerSelectionPayload=$explorerSelectionPayload" "-p:BundledFFmpegPayload=$BundledFFmpegPayload" "-p:BundledFFmpegPayloadSha256=$bundledFFmpegHash" -o $outputPath --nologo
+& $Dotnet publish $islandProject -c Release -r $Runtime --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=false -p:DebugType=None "-p:MayBiReleaseRepository=$MayBiReleaseRepository" "-p:NetworkCounterWorkerPayload=$counterWorkerPayload" "-p:StartupServicePayload=$startupServicePayload" "-p:TrayCaptureNativePayload=$trayCapturePayload" "-p:LockScreenNativePayload=$lockScreenPayload" "-p:NativeRunDialogPayload=$NativeRunDialogPayload" "-p:NativeFileOperationPreviewDirectory=$NativeFileOperationPreviewDirectory" "-p:ExplorerStyleNativeDirectory=$ExplorerStyleNativeDirectory" "-p:ExplorerLauncherPayload=$explorerLauncherPayload" "-p:ExplorerSelectionPayload=$explorerSelectionPayload" "-p:BundledFFmpegPayload=$BundledFFmpegPayload" "-p:BundledFFmpegPayloadSha256=$bundledFFmpegHash" -o $outputPath --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
 $executable = Join-Path $outputPath 'MayBi.exe'
 $peStream=[IO.File]::OpenRead($executable)

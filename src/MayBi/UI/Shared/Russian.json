@@ -10195,5 +10195,19 @@
   "{0} days": "Дней: {0}",
   "Unpin": "Открепить",
   "Copy HEX": "Копировать HEX",
-  "Copy RGB": "Копировать RGB"
+  "Copy RGB": "Копировать RGB",
+  "MayBi plays your live wallpaper on the real Windows lock screen and on the sign-in screen after the PC starts. The MayBi service loads MayBi's lock screen module into it; Windhawk is not needed.": "MayBi показывает живые обои прямо на экране блокировки Windows и на экране входа после включения ПК. Модуль экрана блокировки подключает служба MayBi, Windhawk не нужен.",
+  "Live wallpaper on the Windows lock screen": "Живые обои на экране блокировки Windows",
+  "Install or update MayBi service": "Установить или обновить службу MayBi",
+  "Windows asks permission to update the MayBi service.": "Windows попросит разрешение на обновление службы MayBi.",
+  "MayBi service updated.": "Служба MayBi обновлена.",
+  "Lock now": "Заблокировать сейчас",
+  "Right after the PC starts MayBi is not running yet: the sign-in screen plays a short loop that MayBi's module recorded from your live wallpaper the last time the PC was locked, or your video wallpaper. If the lock screen ever fails twice in a row, the module turns itself off and Windows shows its normal picture.": "Сразу после включения ПК MayBi ещё не запущен, поэтому экран входа играет короткий ролик, который модуль записал с твоих живых обоев при прошлой блокировке, или твои видеообои. Если экран блокировки дважды подряд даст сбой, модуль сам отключится и Windows покажет обычную картинку.",
+  "The MayBi service is not installed. Press Install or update MayBi service; Windows asks for permission once.": "Служба MayBi не установлена. Нажми «Установить или обновить службу MayBi», Windows один раз спросит разрешение.",
+  "The MayBi service needs an update for the live lock screen. Press Install or update MayBi service.": "Для живого экрана блокировки службу MayBi нужно обновить. Нажми «Установить или обновить службу MayBi».",
+  "The MayBi service is installed but stopped.": "Служба MayBi установлена, но остановлена.",
+  "Turned off after the lock screen failed twice. Turn the switch off and on to try again.": "Отключено после двух сбоев экрана блокировки. Выключи и снова включи переключатель, чтобы попробовать ещё раз.",
+  "Ready. Last loaded into the lock screen: {0}": "Готово. Последний раз подключён к экрану блокировки: {0}",
+  "Ready. Lock the PC (Win+L) to see it.": "Готово. Заблокируй ПК (Win+L), чтобы увидеть.",
+  "Could not read the MayBi service state.": "Не удалось прочитать состояние службы MayBi."
 }

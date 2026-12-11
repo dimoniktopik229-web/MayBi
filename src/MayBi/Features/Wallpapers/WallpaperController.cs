@@ -142,15 +142,36 @@ internal sealed class WallpaperController:IDisposable
     {
         try
         {
+            PublishLockSwitch(!disposed&&settings.WallpaperLockModFeed);
             if(disposed||!settings.WallpaperLockModFeed){CloseLockFeed();return;}
             lockFeed??=new LockScreenFeed();
             var primary=videos.Values.FirstOrDefault(v=>v.Monitor.Primary&&v.Surface.Alive)??videos.Values.FirstOrDefault(v=>v.Surface.Alive);
             foreach(var video in videos.Values)if(video.Surface is DesktopSceneWallpaper other)other.FrameTap=null;
-            if(primary?.Surface is DesktopSceneWallpaper scene){lockFeed.SetMode(LockScreenFeedMode.Frames,"",primary.Assignment.Placement);var feed=lockFeed;scene.FrameTap=(frame,width,height)=>feed.Publish(frame,width,height);}
+            if(primary?.Surface is DesktopSceneWallpaper scene){lockFeed.SetMode(LockScreenFeedMode.Frames,"",primary.Assignment.Placement,LockIdentity(primary));var feed=lockFeed;scene.FrameTap=(frame,width,height)=>feed.Publish(frame,width,height);}
             else if(primary!=null&&primary.Entry.Kind=="Video"&&File.Exists(primary.Entry.Path))lockFeed.SetMode(LockScreenFeedMode.File,Path.GetFullPath(primary.Entry.Path),primary.Assignment.Placement);
             else lockFeed.SetMode(LockScreenFeedMode.None);
         }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidOperationException){log(ex);CloseLockFeed();}
+    }
+    // The MayBi service (LocalSystem) reads this switch to decide whether it loads
+    // MayBi's lock screen host into LogonUI.exe; it keeps a machine-wide copy so
+    // the sign-in screen right after boot follows the same choice.
+    private int lockSwitch=-1;
+    private void PublishLockSwitch(bool enabled)
+    {
+        int value=enabled?1:0;if(lockSwitch==value)return;
+        try
+        {
+            using var key=Registry.CurrentUser.CreateSubKey(@"Software\MayBi\LockScreen");
+            key.SetValue("Enabled",value,RegistryValueKind.DWord);lockSwitch=value;
+        }
+        catch(Exception ex) when(ex is UnauthorizedAccessException or IOException or System.Security.SecurityException){log(ex);}
+    }
+    private static string LockIdentity(ActiveVideo video)
+    {
+        var a=video.Assignment;
+        string properties=string.Join(";",(a.Properties??new()).OrderBy(x=>x.Key,StringComparer.Ordinal).Select(x=>x.Key+"="+x.Value.GetRawText()));
+        return string.Join("|",video.Entry.Id,video.Entry.Path,a.Brightness,a.Blur,a.Speed,properties);
     }
     private void CloseLockFeed()
     {

@@ -10,5 +10,6 @@
     <Compile Include="../MayBi/Features/MayFinder/NetworkCounterWorker.cs" Link="NetworkCounterWorker.cs" />
     <Compile Include="../MayBi/Features/MayFinder/NetworkCounterProtection.cs" Link="NetworkCounterProtection.cs" />
     <Compile Include="../MayBi/Features/MayFinder/NetworkCounterServiceHost.cs" Link="NetworkCounterServiceHost.cs" />
+    <Compile Include="../MayBi/Features/Wallpapers/LockScreenInjector.cs" Link="LockScreenInjector.cs" />
   </ItemGroup>
 </Project>

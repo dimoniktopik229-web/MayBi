@@ -465,7 +465,7 @@ Hanya diuji di Windows 11 23H2 dan 25H2. Mod ini berjalan di dalam proses UI sis
   - showOnShutdown: false
     $name: Show video on shutdown / restart screen
     $description: Show the video on the "Shutting down" / "Restarting" status screen. Off (default) = Windows' own background for that screen (usually plain black) is shown instead.
-  - bootMode: still
+  - bootMode: play
     $name: Behavior right after boot
     $description: "Show last frame = for the first minutes after boot (the duration is set below), the last saved frame is shown without decoding. Play video = the video plays immediately."
     $options:
@@ -1772,7 +1772,8 @@ static DWORD GifRun() {
 //  28  u32 stride         32 u32 placement (0 cover, 1 stretch, 2 fit, 3 center, other = unknown)
 //  36  u32 path chars
 //  40  u32 writer pid     44 u32 reader demand tick (written by this mod)
-//  48  wchar path[1024]   4096 pixels (BGRA, top-down)
+//  48  wchar path[1024]   2104 u64 wallpaper identity (0 = unknown)
+//  4096 pixels (BGRA, top-down)
 // Everything written by MayBi is treated as untrusted input: sizes are checked
 // against the mapped view before any pixel is read.
 static const wchar_t kMayBiFeedName[] = L"Local\\MayBiLockScreenFeed";
@@ -1853,6 +1854,179 @@ static int MayBiPlacement(uint32_t v) {
     }
 }
 
+// ---------- MayBi boot loop ----------
+// Right after the PC starts, MayBi is not running yet, so there is nothing live
+// to show on the sign-in screen. While live frames arrive, the mod records a
+// short H.264 loop of them into its own storage folder, and remembers what to
+// play next time MayBi is not there: that loop, or MayBi's video file.
+static uint64_t g_maybiIdentity = 0;
+static wchar_t kLoopFile[MAX_PATH] = L"";
+static wchar_t kLoopPart[MAX_PATH] = L"";
+static wchar_t kLastSource[MAX_PATH] = L"";
+static const DWORD kLoopSeconds = 12;
+static const UINT32 kLoopFps = 24;
+
+static void MayBiLoopPaths() {
+    wsprintfW(kLoopFile, L"%s\\maybi-loop.mp4", kCacheDir);
+    wsprintfW(kLoopPart, L"%s\\maybi-loop.part.mp4", kCacheDir);
+    wsprintfW(kLastSource, L"%s\\maybi-last.txt", kCacheDir);
+}
+
+// maybi-last.txt: line 1 = what to play, line 2 = placement, line 3 = loop identity.
+static void MayBiRememberLast(const std::wstring& file, int placement, uint64_t identity = 0) {
+    if (!kLastSource[0] || g_previewRole) return;
+    wchar_t text[MAX_PATH * 2 + 64];
+    int n = swprintf_s(text, L"%s\n%d\n%016llx\n", file.c_str(), placement, (unsigned long long)identity);
+    if (n <= 0) return;
+    wchar_t tmp[MAX_PATH];
+    wsprintfW(tmp, L"%s.tmp", kLastSource);
+    HANDLE h = CreateFileW(tmp, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return;
+    DWORD written = 0;
+    bool ok = WriteFile(h, text, (DWORD)(n * sizeof(wchar_t)), &written, nullptr) && written == n * sizeof(wchar_t);
+    CloseHandle(h);
+    if (!ok || !MoveFileExW(tmp, kLastSource, MOVEFILE_REPLACE_EXISTING)) DeleteFileW(tmp);
+}
+
+static bool MayBiReadLast(std::wstring& file, int& placement, uint64_t& identity) {
+    if (!kLastSource[0]) return false;
+    HANDLE h = CreateFileW(kLastSource, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    wchar_t text[MAX_PATH * 2 + 64] = {};
+    DWORD read = 0;
+    bool ok = ReadFile(h, text, sizeof(text) - sizeof(wchar_t), &read, nullptr);
+    CloseHandle(h);
+    if (!ok || read < 4) return false;
+    text[read / sizeof(wchar_t)] = 0;
+    wchar_t* line2 = wcschr(text, L'\n');
+    if (!line2) return false;
+    *line2++ = 0;
+    wchar_t* line3 = wcschr(line2, L'\n');
+    if (line3) *line3++ = 0;
+    file = text;
+    placement = _wtoi(line2);
+    identity = line3 ? _wcstoui64(line3, nullptr, 16) : 0;
+    if (file.empty() || file.size() >= MAX_PATH || file.rfind(L"\\\\", 0) == 0 || !IsVideoExt(file)) return false;
+    DWORD attr = GetFileAttributesW(file.c_str());
+    return attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+// Does the saved loop still show the wallpaper MayBi plays now?
+static bool MayBiLoopCurrent() {
+    std::wstring file;
+    int placement = -1;
+    uint64_t identity = 0;
+    if (!MayBiReadLast(file, placement, identity) || _wcsicmp(file.c_str(), kLoopFile) != 0) return false;
+    if (g_maybiIdentity != 0) return identity == g_maybiIdentity;
+    // Older MayBi without an identity: refresh the loop twice a day.
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    if (!GetFileAttributesExW(kLoopFile, GetFileExInfoStandard, &a)) return false;
+    FILETIME now;
+    GetSystemTimeAsFileTime(&now);
+    ULONGLONG age = (((ULONGLONG)now.dwHighDateTime << 32) | now.dwLowDateTime) -
+                    (((ULONGLONG)a.ftLastWriteTime.dwHighDateTime << 32) | a.ftLastWriteTime.dwLowDateTime);
+    return age < 12ull * 3600 * 10000000;
+}
+
+struct MayBiLoopRecorder {
+    IMFSinkWriter* writer = nullptr;
+    DWORD stream = 0;
+    bool mf = false;
+    int width = 0, height = 0, frames = 0;
+    ULONGLONG start = 0;
+    LONGLONG lastTime = -1;
+
+    bool Begin(int w, int h) {
+        if (!kLoopPart[0] || w < 64 || h < 64 || (w & 1) || (h & 1)) return false;
+        mf = SUCCEEDED(MFStartup(MF_VERSION));
+        if (!mf) return false;
+        DeleteFileW(kLoopPart);
+        IMFAttributes* attr = nullptr;
+        IMFMediaType* out = nullptr;
+        IMFMediaType* in = nullptr;
+        bool ok = SUCCEEDED(MFCreateAttributes(&attr, 2)) &&
+                  SUCCEEDED(attr->SetUINT32(MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, TRUE)) &&
+                  SUCCEEDED(attr->SetGUID(MF_TRANSCODE_CONTAINERTYPE, MFTranscodeContainerType_MPEG4)) &&
+                  SUCCEEDED(MFCreateSinkWriterFromURL(kLoopPart, nullptr, attr, &writer));
+        ok = ok && SUCCEEDED(MFCreateMediaType(&out)) &&
+             SUCCEEDED(out->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video)) &&
+             SUCCEEDED(out->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_H264)) &&
+             SUCCEEDED(out->SetUINT32(MF_MT_AVG_BITRATE, w >= 1600 ? 12000000 : 6000000)) &&
+             SUCCEEDED(out->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive)) &&
+             SUCCEEDED(MFSetAttributeSize(out, MF_MT_FRAME_SIZE, w, h)) &&
+             SUCCEEDED(MFSetAttributeRatio(out, MF_MT_FRAME_RATE, kLoopFps, 1)) &&
+             SUCCEEDED(MFSetAttributeRatio(out, MF_MT_PIXEL_ASPECT_RATIO, 1, 1)) &&
+             SUCCEEDED(writer->AddStream(out, &stream));
+        ok = ok && SUCCEEDED(MFCreateMediaType(&in)) &&
+             SUCCEEDED(in->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video)) &&
+             SUCCEEDED(in->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_RGB32)) &&
+             SUCCEEDED(in->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive)) &&
+             SUCCEEDED(in->SetUINT32(MF_MT_DEFAULT_STRIDE, (UINT32)(w * 4))) &&   // positive = top-down
+             SUCCEEDED(MFSetAttributeSize(in, MF_MT_FRAME_SIZE, w, h)) &&
+             SUCCEEDED(MFSetAttributeRatio(in, MF_MT_FRAME_RATE, kLoopFps, 1)) &&
+             SUCCEEDED(MFSetAttributeRatio(in, MF_MT_PIXEL_ASPECT_RATIO, 1, 1)) &&
+             SUCCEEDED(writer->SetInputMediaType(stream, in, nullptr)) &&
+             SUCCEEDED(writer->BeginWriting());
+        if (in) in->Release();
+        if (out) out->Release();
+        if (attr) attr->Release();
+        if (!ok) { FileLog(L"MayBi loop: encoder not available"); Abort(); return false; }
+        width = w; height = h; frames = 0; lastTime = -1;
+        start = GetTickCount64();
+        FileLog(L"MayBi loop: recording %dx%d", w, h);
+        return true;
+    }
+    bool Active() const { return writer != nullptr; }
+    bool Full() const { return writer && GetTickCount64() - start >= kLoopSeconds * 1000ull; }
+    void Add(const uint8_t* bgra) {
+        if (!writer) return;
+        LONGLONG t = (LONGLONG)(GetTickCount64() - start) * 10000;
+        const LONGLONG period = 10000000 / kLoopFps;
+        if (lastTime >= 0 && t - lastTime < period * 9 / 10) return;   // keep about kLoopFps
+        IMFMediaBuffer* buffer = nullptr;
+        IMFSample* sample = nullptr;
+        DWORD bytes = (DWORD)width * height * 4;
+        BYTE* dst = nullptr;
+        bool ok = SUCCEEDED(MFCreateMemoryBuffer(bytes, &buffer)) && SUCCEEDED(buffer->Lock(&dst, nullptr, nullptr));
+        if (ok) {
+            memcpy(dst, bgra, bytes);
+            buffer->Unlock();
+            ok = SUCCEEDED(buffer->SetCurrentLength(bytes)) && SUCCEEDED(MFCreateSample(&sample)) &&
+                 SUCCEEDED(sample->AddBuffer(buffer)) && SUCCEEDED(sample->SetSampleTime(t)) &&
+                 SUCCEEDED(sample->SetSampleDuration(period)) && SUCCEEDED(writer->WriteSample(stream, sample));
+        }
+        if (sample) sample->Release();
+        if (buffer) buffer->Release();
+        if (!ok) { FileLog(L"MayBi loop: writing a frame failed"); Abort(); return; }
+        lastTime = t;
+        frames++;
+    }
+    // Keeps the loop only if it is long enough to look like motion.
+    void Finish(int placement) {
+        if (!writer) return;
+        bool longEnough = frames >= (int)(kLoopFps * 3);
+        bool ok = SUCCEEDED(writer->Finalize());
+        writer->Release();
+        writer = nullptr;
+        if (mf) { MFShutdown(); mf = false; }
+        if (ok && longEnough && MoveFileExW(kLoopPart, kLoopFile, MOVEFILE_REPLACE_EXISTING)) {
+            // A loop cut short is kept but marked so the next lock records it again.
+            bool complete = frames >= (int)(kLoopFps * (kLoopSeconds - 1));
+            MayBiRememberLast(kLoopFile, placement, complete ? g_maybiIdentity : 0);
+            FileLog(L"MayBi loop: saved %d frames%s", frames, complete ? L"" : L" (short)");
+        } else {
+            DeleteFileW(kLoopPart);
+            FileLog(L"MayBi loop: discarded (%d frames)", frames);
+        }
+    }
+    void Abort() {
+        if (writer) { writer->Release(); writer = nullptr; }
+        if (mf) { MFShutdown(); mf = false; }
+        if (kLoopPart[0]) DeleteFileW(kLoopPart);
+    }
+    ~MayBiLoopRecorder() { Abort(); }
+};
+
 // Called once at init: what does MayBi want on the lock screen right now?
 // Returns 0 (nothing / MayBi not running), 1 (file, path filled) or 2 (live frames).
 static int MayBiFeedQuery(std::wstring& path) {
@@ -1871,7 +2045,11 @@ static int MayBiFeedQuery(std::wstring& path) {
     }
     MemoryBarrier();
     if (v.Seq() != s1) return 0;   // MayBi changed it while reading; use the path setting this time
-    if (mode == 2) { g_maybiPlacement = MayBiPlacement(place); return 2; }
+    if (mode == 2) {
+        g_maybiPlacement = MayBiPlacement(place);
+        g_maybiIdentity = *(volatile const uint64_t*)(v.base + 2104);
+        return 2;
+    }
     if (mode != 1) return 0;
     if (s.find(L'\0') != std::wstring::npos || !IsVideoExt(s)) return 0;
     std::wstring finalPath;
@@ -1883,6 +2061,7 @@ static int MayBiFeedQuery(std::wstring& path) {
     if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_DIRECTORY) || !IsVideoExt(finalPath)) return 0;
     path = finalPath;
     g_maybiPlacement = MayBiPlacement(place);
+    MayBiRememberLast(finalPath, g_maybiPlacement);
     return 1;
 }
 
@@ -1928,6 +2107,8 @@ static DWORD MayBiRun() {
     LONG64 lastSeq = -1;
     ULONGLONG start = GetTickCount64(), lastFrame = start;
     bool firstPublished = false, savedOnce = false, idled = false;
+    MayBiLoopRecorder loop;
+    bool wantLoop = !g_previewRole && !g_paused && kLoopFile[0] && !MayBiLoopCurrent();
     FileLog(L"MayBi: waiting for live frames");
     while (!g_stop) {
         if (g_idlePaused.load() && firstPublished) {
@@ -1967,6 +2148,14 @@ static DWORD MayBiRun() {
         lastFrame = GetTickCount64();
         if (!RenderFrame(src.data(), (size_t)fw * 4, false, fw, fh, tmp.data(), xmap)) continue;
         if (g_needSave && rawFirst.empty()) rawFirst = tmp;
+        if (wantLoop && !loop.Active()) {
+            wantLoop = false;   // one attempt per lock
+            loop.Begin(kW, kH);
+        }
+        if (loop.Active()) {
+            loop.Add(tmp.data());   // before color settings: playback applies them again
+            if (loop.Full()) loop.Finish(kFitFill);
+        }
         ApplyColor((uint32_t*)tmp.data(), (size_t)kW * kH);
         EnterCriticalSection(&g_cs);
         memcpy(g_shared.data(), tmp.data(), g_frameBytes);
@@ -1991,6 +2180,7 @@ static DWORD MayBiRun() {
         }
         if (g_paused) break;   // still-frame mode: one frame is enough
     }
+    if (loop.Active()) loop.Finish(kFitFill);
     if (g_saveLast && g_seq > 0) SaveLast();
     FileLog(L"MayBi feed stopped");
     return 0;
@@ -3373,6 +3563,7 @@ BOOL ModInitImpl() {
     wsprintfW(kLastTmp, L"%s\\last.tmp", kCacheDir);
     wsprintfW(kOverlayFile, L"%s\\overlay.bgra", kCacheDir);
     wsprintfW(kOverlayTmp, L"%s\\overlay.tmp", kCacheDir);    
+    MayBiLoopPaths();
     g_debug = Wh_GetIntSetting(L"debugLog") != 0;
     FileLog(L"Storage: %s", kCacheDir);
     {
@@ -3416,6 +3607,18 @@ BOOL ModInitImpl() {
             int mode = MayBiFeedQuery(fromApp);
             if (mode == 2) { g_maybiFrames = true; path = kMayBiFramesKey; }
             else if (mode == 1) path = fromApp;
+            else if (path.empty()) {
+                // MayBi is not running (for example right after the PC starts):
+                // play what MayBi showed last time, its recorded loop or its video.
+                std::wstring last;
+                int placement = -1;
+                uint64_t identity = 0;
+                if (MayBiReadLast(last, placement, identity)) {
+                    path = last;
+                    if (placement >= kFitCover && placement <= kFitCenter) g_maybiPlacement = placement;
+                    FileLog(L"MayBi not running, playing the last MayBi wallpaper: %s", last.c_str());
+                }
+            }
             FileLog(L"MayBi source: mode=%d%s", mode,
                     mode == 0 ? L" (MayBi not running or nothing live; using the path setting)" : L"");
         }
