@@ -91,7 +91,7 @@ internal static class LauncherTests
             var property=typeof(Settings).GetProperty("PanelNavigationStyle");Check(property!=null);
             var settings=new Settings{LaunchStyle="Text"};var before=OverlaySettingsState.Capture(settings);property!.SetValue(settings,"IconsLabels");var after=OverlaySettingsState.Capture(settings);
             Check(before.Content!=after.Content && before.Geometry==after.Geometry && before.Reflow==after.Reflow && before.Hotkeys==after.Hotkeys);
-            var reset=PreferenceReset.ResetCandidate(settings,"Appearance");Check((string?)property.GetValue(reset)=="Dots" && reset.LaunchStyle=="Text" && (string?)property.GetValue(settings)=="IconsLabels");
+            var reset=PreferenceReset.ResetCandidate(settings,"Appearance");Check((string?)property.GetValue(reset)=="Icons" && reset.LaunchStyle=="Text" && (string?)property.GetValue(settings)=="IconsLabels");
         });
         test("Panel navigation old preference backup preserves a newer navigation choice",()=>
         {
