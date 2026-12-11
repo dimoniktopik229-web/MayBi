@@ -960,6 +960,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         AddMenu(choice,"Find icon online",()=>DockPersonalization.SearchIcon(item.Name));
         if(DockPersonalization.Icon(app.Settings,id)!=null)AddMenu(choice,"Reset custom icon",()=>{DockPersonalization.ResetIcon(app,id);Render();});
         if(DockPersonalization.Name(app.Settings,id,item.Name)!=item.Name)AddMenu(choice,"Reset app name",()=>{DockPersonalization.ResetName(app,id);Render();});
+        AddAppInfoChoices(choice,item);
         if(mine)AddMenu(choice,"Remove from Mine",()=>{RememberLayout();if(MayDockLibraryPolicy.Remove(app.Settings,id)){coordinator.SaveLibrary();Render();}});
         PresentMenu(anchor,choice);
     }

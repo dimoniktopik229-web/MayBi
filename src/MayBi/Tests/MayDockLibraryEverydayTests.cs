@@ -55,5 +55,22 @@ internal static class MayDockLibraryEverydayTests
             var fresh=new Settings();fresh.MayDockLibraryAddedAt["a"]=now;fresh.MayDockLibraryAddedAt["b"]=now;
             Assert(!MayDockLibraryNew.IsNew(fresh,"a",now),"A fresh install marked every app as new.");
         });
+        test("Uninstall finds the app's own uninstaller and refuses to guess between two",()=>
+        {
+            var editor=new InstalledProgram("Synthetic Editor","Synthetic Ltd","2.1","C:\\Program Files\\Synthetic Editor\\","\"C:\\Program Files\\Synthetic Editor\\editor.exe\",0","\"C:\\Program Files\\Synthetic Editor\\unins000.exe\"",204800,"20261201");
+            var runtime=new InstalledProgram("Synthetic Runtime","Synthetic Ltd","1.0","C:\\Program Files\\Synthetic Runtime","","MsiExec.exe /I{12345678-1234-1234-1234-123456789ABC}");
+            var hidden=new InstalledProgram("Synthetic Editor","","","C:\\Program Files\\Synthetic Editor","","C:\\Windows\\hidden.exe",SystemComponent:true);
+            var list=new[]{editor,runtime,hidden};
+            Assert(MayDockLibraryAppInfo.Match(list,"Editor","C:\\Program Files\\Synthetic Editor\\editor.exe")==editor,"The icon path did not identify the program.");
+            Assert(MayDockLibraryAppInfo.Match(list,"Synthetic Runtime",null)==runtime,"An exact name did not identify the program.");
+            Assert(MayDockLibraryAppInfo.Match(list,"Paint","C:\\Tools\\paint.exe")==null,"An unrelated app matched a program.");
+            var twin=new InstalledProgram("Synthetic Runtime","Other","1.0","","","\"C:\\Other\\remove.exe\"");
+            Assert(MayDockLibraryAppInfo.Match([runtime,twin],"Synthetic Runtime",null)==null,"Two equally good uninstallers were guessed between.");
+            Assert(MayDockLibraryAppInfo.Command(editor.UninstallString) is {File:"C:\\Program Files\\Synthetic Editor\\unins000.exe",Arguments:""},"A quoted uninstaller was not split.");
+            Assert(MayDockLibraryAppInfo.Command(runtime.UninstallString) is {File:"msiexec.exe",Arguments:"/X{12345678-1234-1234-1234-123456789ABC}"},"Windows Installer was asked to repair instead of remove.");
+            Assert(MayDockLibraryAppInfo.Command("C:\\Tools\\remove.exe /S") is {File:"C:\\Tools\\remove.exe",Arguments:"/S"},"An unquoted uninstaller lost its arguments.");
+            Assert(MayDockLibraryAppInfo.Command("cmd /c del C:\\x")==null&&MayDockLibraryAppInfo.Command("\\\\server\\share\\remove.exe")==null&&MayDockLibraryAppInfo.Command("msiexec /quiet")==null,"An unsafe command was accepted.");
+            Assert(MayDockLibraryAppInfo.InstallDate("20261201")==new DateTime(2026,12,1)&&MayDockLibraryAppInfo.InstallDate("bad")==null,"The install date was misread.");
+        });
     }
 }
