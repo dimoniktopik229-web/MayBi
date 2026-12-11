@@ -3315,8 +3315,6 @@
   "Update the MayBi service": "Обновите службу MayBi",
   "The service starts another copy of MayBi at Windows startup. Update it to start this one.": "Служба запускает другую копию MayBi при старте Windows. Обновите её, чтобы запускалась эта.",
   "Update service": "Обновить службу",
-  "{0} to do · what do you want to open?": "Дел: {0} · что открыть?",
-  "What Spark wants · {0}": "Что хочет Искра · {0}",
   "Needs your attention:": "Нужно ваше внимание:",
   "Click to see what to do": "Нажмите, чтобы увидеть, что сделать",
   "Scene engine not found": "Не найден движок сцен",

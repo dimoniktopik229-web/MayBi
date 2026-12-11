@@ -23,8 +23,7 @@ internal sealed class ActionHintWindow : StableWindow
     private HwndSource? source;
     private IntPtr handle;
     internal event Action<string>? RunRequested, SnoozeRequested, HideRequested;
-    internal event Action? NextRequested, ChoiceHintsRequested, ChoiceChatRequested;
-    private const string ChoiceId = "\u0001choice";
+    internal event Action? NextRequested;
     internal event Action<bool>? PointerChanged;
     internal string? HintId { get; private set; }
     internal Rect Bounds { get; private set; }
@@ -70,22 +69,6 @@ internal sealed class ActionHintWindow : StableWindow
         root.Background = fill; root.BorderBrush = UI.Brush("#18FFFFFF");
         if (changed || opening) root.Child = Build(hints, index, busy);
         else if (root.Child is Grid grid && grid.Tag is Button primary) { primary.IsEnabled = !busy; primary.Content = busy ? Localization.Text("Working…") : hint.Button; }
-        Layout(island, edge, opening, animate);
-    }
-
-    // The two-way choice after a click on Spark: see what Spark wants, or open May Ai.
-    internal void PresentChoice(int count, Rect island, string edge, Brush fill, bool animate)
-    {
-        bool opening = !IsVisible, changed = HintId != ChoiceId;
-        HintId = ChoiceId;
-        root.CornerRadius = edge == "Bottom" ? new(Radius, Radius, 0, 0) : new(0, 0, Radius, Radius);
-        root.Background = fill; root.BorderBrush = UI.Brush("#18FFFFFF");
-        if (changed || opening) root.Child = BuildChoice(count);
-        Layout(island, edge, opening, animate);
-    }
-
-    private void Layout(Rect island, string edge, bool opening, bool animate)
-    {
         var screen = Forms.Screen.FromPoint(new System.Drawing.Point((int)(island.Left + island.Width / 2), (int)(island.Top + island.Height / 2)));
         double scale = Native.Scale(screen);
         root.Measure(new Size(CapsuleWidth, double.PositiveInfinity));
@@ -157,27 +140,6 @@ internal sealed class ActionHintWindow : StableWindow
         var snooze = Small("sleep", "Remind in 1 hour", () => SnoozeRequested?.Invoke(id)); Grid.SetColumn(snooze, 4); grid.Children.Add(snooze);
         var hide = Small("x", "Hide", () => HideRequested?.Invoke(id)); Grid.SetColumn(hide, 5); grid.Children.Add(hide);
         System.Windows.Automation.AutomationProperties.SetName(grid, hint.Title + ". " + hint.Detail);
-        return grid;
-    }
-
-    private FrameworkElement BuildChoice(int count)
-    {
-        var grid = new Grid();
-        for (int i = 0; i < 3; i++) grid.ColumnDefinitions.Add(new() { Width = i == 0 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
-        var accent = Color.FromRgb(0xFF, 0xB4, 0x54);
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 10, 0) };
-        var title = UI.Text(Localization.Text("Spark"), 13); title.FontWeight = FontWeights.SemiBold; title.TextWrapping = TextWrapping.NoWrap;
-        var detail = UI.Text(Localization.Format("{0} to do · what do you want to open?", count), 11, UI.Muted); detail.TextWrapping = TextWrapping.NoWrap; detail.TextTrimming = TextTrimming.CharacterEllipsis;
-        words.Children.Add(title); words.Children.Add(detail);
-        grid.Children.Add(words);
-        var wants = UI.Button(Localization.Format("What Spark wants · {0}", count), () => ChoiceHintsRequested?.Invoke(), true);
-        wants.MinHeight = 30; wants.Padding = new(14, 4, 14, 4); wants.Tag = new CornerRadius(15); wants.VerticalAlignment = VerticalAlignment.Center; wants.Margin = new(0, 0, 6, 0);
-        Grid.SetColumn(wants, 1); grid.Children.Add(wants);
-        var chat = UI.Button(Localization.Text("May Ai"), () => ChoiceChatRequested?.Invoke());
-        chat.MinHeight = 30; chat.Padding = new(14, 4, 14, 4); chat.Tag = new CornerRadius(15); chat.VerticalAlignment = VerticalAlignment.Center;
-        chat.Background = UI.Brush("#18FFFFFF"); chat.BorderThickness = new(0);
-        Grid.SetColumn(chat, 2); grid.Children.Add(chat);
-        System.Windows.Automation.AutomationProperties.SetName(grid, Localization.Text("Spark"));
         return grid;
     }
 
