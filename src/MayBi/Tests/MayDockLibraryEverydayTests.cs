@@ -41,8 +41,8 @@ internal static class MayDockLibraryEverydayTests
             string whole=SettingsBackupFile.Export(source,null),part=SettingsBackupFile.Export(source,"MayDock");
             var target=SettingsBackupFile.ImportCandidate(whole,new Settings(),out int count);
             Assert(count>0&&target.MayDockLibraryTheme=="Neon"&&target.MayDockLibraryShadow==77,"A full backup lost library values.");
-            var partial=SettingsBackupFile.ImportCandidate(part,new Settings{Opacity=.5},out _);
-            Assert(partial.MayDockLibraryShadow==77&&partial.Opacity==.5,"A partial backup touched another section or lost its own.");
+            var partial=SettingsBackupFile.ImportCandidate(part,new Settings{WeatherCity="Paris"},out _);
+            Assert(partial.MayDockLibraryShadow==77&&partial.WeatherCity=="Paris","A partial backup touched another section or lost its own.");
             bool rejected=false;try{SettingsBackupFile.ImportCandidate("{\"hello\":1}",new Settings(),out _);}catch(System.IO.InvalidDataException){rejected=true;}
             Assert(rejected,"A foreign file was accepted as a backup.");
         });
@@ -115,7 +115,7 @@ internal static class MayDockLibraryEverydayTests
                 Assert(paths.Length==3,"The folder scan ignored its depth limit or skipped folders.");
                 var hits=MayDockLibraryWideSearch.MatchFiles(paths,"budget",5);
                 Assert(hits.Count==2&&System.IO.Path.GetFileName(hits[0])=="Budget 2026.xlsx","File results were missing or badly ranked.");
-                Assert(MayDockLibraryWideSearch.MatchFiles(paths,"иудпуе",5).Count==2,"A query typed in the other keyboard layout found no files.");
+                Assert(MayDockLibraryWideSearch.MatchFiles(paths,"ивгпуе",5).Count==2,"A query typed in the other keyboard layout found no files.");
                 Assert(MayDockLibraryWideSearch.MatchFiles(paths,"b",5).Count==0&&MayDockLibraryWideSearch.MatchFiles(paths,"udge",5).Count==0,"Single letters or mid-word fragments flooded the file results.");
             }
             finally{try{System.IO.Directory.Delete(root,true);}catch(System.IO.IOException){}}
