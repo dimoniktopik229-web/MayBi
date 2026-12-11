@@ -94,6 +94,22 @@ internal static partial class PanelSettingPreviews
             Library background blur|MayDockLibraryBlur
             Library wallpaper dimming|MayDockLibraryDim
             Show application names in library|MayDockLibraryShowNames
+            Library icon shape|MayDockLibraryIconShape
+            Library icon shadow|MayDockLibraryShadow
+            Application label size|MayDockLibraryLabelSize
+            Application labels on hover|MayDockLibraryLabelMode
+            Snap alignment guides|MayDockLibraryAlignmentGuides
+            Library opens on|MayDockLibraryMode
+            Library view|MayDockLibraryView
+            Sort applications|MayDockLibrarySortMode
+            Search the entire library|MayDockLibrarySearchAllApps
+            Also search files and settings|MayDockLibrarySearchMore
+            Show uninstallers and help files in All|MayDockLibraryShowUtilities
+            Mark newly installed apps|MayDockLibraryNewLabels
+            Open library with a shortcut|MayDockLibraryHotkeyEnabled
+            Library shortcut modifiers|MayDockLibraryHotkeyModifiers
+            Library shortcut key|MayDockLibraryHotkeyKey
+            Run actions in screen corners|HotCornersEnabled
             Open application library|OpenLibrary
             """),
         ..Group("MayStage","Independent displays", """

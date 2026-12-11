@@ -14,6 +14,7 @@ public sealed partial class SettingsWindow
         "Visibility"=>new("Hide or show the island","Controls","Hide or show the island","Visibility hotkey key",""),
         "Tuck"=>new("Manual tuck shortcut","Controls","Manual tuck shortcut","Tuck hotkey key",""),
         "WindowsTaskbar"=>WindowsIntegrationTarget("windowsTaskbarKey") with {Title=WindowsTaskbarSection},
+        "Library"=>new("Library shortcut","MayDock","Application library","Library shortcut key",""),
         _=>new("Open dock shortcut","Controls","Global hotkey","Hotkey key","")
     };
 
@@ -43,6 +44,7 @@ public sealed partial class SettingsWindow
             else label=Localization.Text(action switch
             {
                 "Panel"=>app.HotkeyStatus,"Visibility"=>app.VisibilityHotkeyStatus,"Tuck"=>app.TuckHotkeyStatus,
+                "Library"=>app.LibraryHotkey?.Status??"Windows registration is unavailable.",
                 _=>app.WindowsShell?.ShortcutRegistered==true?"Windows registered this shortcut.":app.WindowsShell?.Status??"Windows registration is unavailable."
             });
             if(status.Text!=label)status.Text=label;

@@ -30,6 +30,8 @@ public sealed partial class App : Application
     internal MayFinderWindow? MayFinder {get;private set;}
     internal MayDockCoordinator? DesktopDock {get;private set;}
     internal WindowsShellController? WindowsShell {get;private set;}
+    internal MayDockLibraryHotkey? LibraryHotkey {get;private set;}
+    internal HotCornerController? HotCorners {get;private set;}
     internal ExplorerStyleController? ExplorerStyle { get; private set; }
     private nint explorerStyleFixtureWindow;
     internal bool CanUseExplorerStyle => !diagnosticMode || explorerStyleFixtureWindow != 0;
@@ -293,6 +295,8 @@ public sealed partial class App : Application
         else if ((explorerStyleFixtureWindow = ExplorerStyleFixture.FindTarget(e.Args)) != 0)
             ExplorerStyle = new ExplorerStyleController(this, explorerStyleFixtureWindow);
         if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);GameBoost=new GameBoostRuntime(this);}
+        if(!diagnosticMode)LibraryHotkey=new MayDockLibraryHotkey(this);
+        if(!diagnosticMode)HotCorners=new HotCornerController(this);
         if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"),persistSceneSettings:()=>Store.Save("settings",Settings));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;
             LiveLock=new LiveLockScreen(Settings,Wallpapers,Store.Log);SettingsChanged+=LiveLock.SettingsChanged;
             DesktopEffects=new DesktopEffectsController(this);SettingsChanged+=DesktopEffects.SettingsChanged;
@@ -633,6 +637,8 @@ public sealed partial class App : Application
         Safe(()=>{volumeKeys?.Dispose();volumeKeys=null;});
         Safe(()=>{desktopContextMenu?.Dispose();desktopContextMenu=null;});
         Safe(()=>WindowsShell?.Dispose());
+        Safe(()=>LibraryHotkey?.Dispose());
+        Safe(()=>HotCorners?.Dispose());
         Safe(()=>ExplorerStyle?.Dispose());
         Safe(()=>WindowBorders?.Dispose());
         Safe(()=>nativeRunDialog?.Dispose());

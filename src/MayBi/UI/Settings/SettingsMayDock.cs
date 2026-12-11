@@ -202,10 +202,68 @@ public sealed partial class SettingsWindow
         AddSlider(library,"All icon size",shared.MayDockLibraryAllIconSize,52,140,v=>shared.MayDockLibraryAllIconSize=(int)v," px",4);
         AddSlider(library,"All horizontal icon spacing",shared.MayDockLibraryAllHorizontalSpacing,0,200,v=>shared.MayDockLibraryAllHorizontalSpacing=(int)v," px",2);
         AddSlider(library,"All vertical icon spacing",shared.MayDockLibraryAllVerticalSpacing,0,200,v=>shared.MayDockLibraryAllVerticalSpacing=(int)v," px",2);
+        LibraryGroup("Library theme");
+        foreach(var theme in MayDockLibraryThemes.All)
+        {
+            var themeButton=DockAction("sparkles",theme.Caption+(shared.MayDockLibraryTheme==theme.Id?" · "+Localization.Text("Selected"):""),()=>{MayDockLibraryThemes.Apply(shared,theme.Id);OpenCategory("MayDock");});
+            themeButton.ToolTip=Localization.Text(theme.Note);
+            library.Children.Add(themeButton);
+        }
+        library.Children.Add(Note("Applies blur, dimming, icon shape, shadow and labels in one click. Every value stays adjustable."));
         LibraryGroup("Shared library appearance");
         AddSlider(library,"Library background blur",shared.MayDockLibraryBlur,0,100,v=>shared.MayDockLibraryBlur=(int)v,"%",5);
         AddSlider(library,"Library wallpaper dimming",shared.MayDockLibraryDim,0,85,v=>shared.MayDockLibraryDim=(int)v,"%",5);
         library.Children.Add(Check("Show application names in library",shared.MayDockLibraryShowNames,v=>shared.MayDockLibraryShowNames=v));
+        LibraryGroup("Library icons and labels");
+        SelectPanelOption(library,"Library icon shape",MayDockLibraryAdvanced.Shapes.Select(shape=>(shape,"Library shape "+shape)).ToArray(),
+            shared.MayDockLibraryIconShape,value=>shared.MayDockLibraryIconShape=value);
+        AddSlider(library,"Library icon shadow",shared.MayDockLibraryShadow,0,100,v=>shared.MayDockLibraryShadow=(int)v,"%",5);
+        AddSlider(library,"Application label size",shared.MayDockLibraryLabelSize,10,20,v=>shared.MayDockLibraryLabelSize=(int)v,"",1);
+        library.Children.Add(Check("Application labels on hover",shared.MayDockLibraryLabelMode=="Hover",v=>shared.MayDockLibraryLabelMode=v?"Hover":"Always"));
+        library.Children.Add(Check("Snap alignment guides",shared.MayDockLibraryAlignmentGuides,v=>shared.MayDockLibraryAlignmentGuides=v));
+        LibraryGroup("Search and order");
+        SelectPanelOption(library,"Library opens on",[("Mine","My applications"),("All","All applications")],
+            shared.MayDockLibraryMode,value=>shared.MayDockLibraryMode=value);
+        SelectPanelOption(library,"Library view",[("Grid","Icon grid"),("List","List")],
+            shared.MayDockLibraryView,value=>shared.MayDockLibraryView=value);
+        SelectPanelOption(library,"Sort applications",[("Original","Original order"),("NameAscending","Name A–Z"),("NameDescending","Name Z–A"),
+            ("Category","Category"),("Recent","Recently added"),("MostUsed","Most used")],
+            shared.MayDockLibrarySortMode=="Original"&&shared.MayDockLibrarySortByCategory?"Category":shared.MayDockLibrarySortMode,
+            value=>{shared.MayDockLibrarySortMode=value;shared.MayDockLibrarySortByCategory=value=="Category";});
+        library.Children.Add(Check("Search the entire library",shared.MayDockLibrarySearchAllApps,v=>shared.MayDockLibrarySearchAllApps=v));
+        library.Children.Add(Check("Also search files and settings",shared.MayDockLibrarySearchMore,v=>shared.MayDockLibrarySearchMore=v));
+        library.Children.Add(Note("Files come from Desktop, Documents, Downloads, Pictures, Music and Videos."));
+        library.Children.Add(Check("Show uninstallers and help files in All",shared.MayDockLibraryShowUtilities,v=>shared.MayDockLibraryShowUtilities=v));
+        library.Children.Add(Note("Hidden shortcuts still appear when you search for them."));
+        library.Children.Add(Check("Mark newly installed apps",shared.MayDockLibraryNewLabels,v=>shared.MayDockLibraryNewLabels=v));
+        library.Children.Add(Note("A dot marks apps installed in the last week until you open them."));
+        LibraryGroup("Library shortcut");
+        library.Children.Add(Check("Open library with a shortcut",shared.MayDockLibraryHotkeyEnabled,v=>shared.MayDockLibraryHotkeyEnabled=v));
+        SelectPanelOption(library,"Library shortcut modifiers",new[]{"Ctrl+Alt","Ctrl+Shift","Alt+Shift"}.Select(value=>(value,value)).ToArray(),
+            shared.MayDockLibraryHotkeyModifiers,value=>shared.MayDockLibraryHotkeyModifiers=value);
+        SelectPanelOption(library,"Library shortcut key",Enumerable.Range('A',26).Select(letter=>((char)letter).ToString()).Select(value=>(value,value)).ToArray(),
+            shared.MayDockLibraryHotkeyKey,value=>shared.MayDockLibraryHotkeyKey=value);
+        library.Children.Add(ShortcutPreview("Library"));
+        LibraryGroup("Hot corners");
+        library.Children.Add(Check("Run actions in screen corners",shared.HotCornersEnabled,v=>{shared.HotCornersEnabled=v;OpenCategory("MayDock");}));
+        if(shared.HotCornersEnabled)
+        {
+            foreach(var (corner,caption) in new[]{(HotCorner.TopLeft,"Top left corner"),(HotCorner.TopRight,"Top right corner"),(HotCorner.BottomLeft,"Bottom left corner"),(HotCorner.BottomRight,"Bottom right corner")})
+                SelectPanelOption(library,caption,HotCornerPolicy.Actions,HotCornerPolicy.Action(shared,corner),value=>
+                {
+                    switch(corner)
+                    {
+                        case HotCorner.TopLeft:shared.HotCornerTopLeft=value;break;
+                        case HotCorner.TopRight:shared.HotCornerTopRight=value;break;
+                        case HotCorner.BottomLeft:shared.HotCornerBottomLeft=value;break;
+                        default:shared.HotCornerBottomRight=value;break;
+                    }
+                });
+            AddSlider(library,"Corner hold time",shared.HotCornerDelayMs,0,1500,v=>shared.HotCornerDelayMs=(int)v," ms",50);
+            AddSlider(library,"Corner size",shared.HotCornerSize,2,30,v=>shared.HotCornerSize=(int)v," px",1);
+            library.Children.Add(Check("Pause in fullscreen apps and games",shared.HotCornersPauseInFullscreen,v=>shared.HotCornersPauseInFullscreen=v));
+            library.Children.Add(Note("Move the pointer into the corner and hold it there. Nothing runs while a mouse button is held."));
+        }
         var openLibrary=UI.CaptionButton("Open application library",()=>{if(!app.DiagnosticMode)app.DesktopDock?.OpenLibrary();});
         openLibrary.Content=UI.Caption("Open application library",12,SettingsTheme.Bone);
         openLibrary.Margin=new(5,10,5,4);
