@@ -25,7 +25,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     private readonly Grid libraryArea=new(),viewport=new();
     private readonly StackPanel categories=new(){VerticalAlignment=VerticalAlignment.Center};
     private readonly ScrollViewer categoryScroll=new(){VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
-    private readonly Canvas tiles=new(){HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,Background=Brushes.Transparent,ClipToBounds=true};
+    private readonly Canvas tiles=new(){HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,Background=Brushes.Transparent,ClipToBounds=true,UseLayoutRounding=true};
     private readonly StackPanel pages=new(){Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
     private readonly TextBox search=new();
     private readonly CheckBox librarySearchAll=new();
@@ -333,6 +333,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         var freeChoice=new StackPanel();placementRow.Children.Add(freeChoice);
         freeMode=Action(freeChoice,"Free placement",()=>SetPageSnap(false),132);freeMode.Margin=new(0);freeChoice.Children.Add(LibrarySettingExample("Free placement",()=>0));
         Action(placementTools,"Reset positions on this page",()=>{if(!Editing)return;RememberLayout();var ids=shown[pageIndex].Select(MayDockLibraryPolicy.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);app.Settings.MayDockLibraryPositions.RemoveAll(p=>ids.Contains(p.Id)&&!MayDockLibraryCustomization.IsLocked(app.Settings,p.Id));if(CurrentPageSettings is {} page){page.PreservePositions=page.LockedIds.Count>0;page.PrecisePositions=page.LockedIds.Count>0;}coordinator.SaveLibrary();Render();},270,Localization.Text("Reset positions"),showExample:true);
+        Action(placementTools,"Align icons to grid",AlignPageToGrid,270,Localization.Text("Align to grid"),showExample:true);
         Action(placementTools,"Use library layout on this page",()=>{if(CurrentPageSettings is not {} page)return;RememberLayout();if(page.AppIds.Count<=app.Settings.MayDockLibraryPageCapacity){page.Columns=null;page.Rows=null;}page.IconSize=null;page.HorizontalSpacing=null;page.VerticalSpacing=null;page.SnapToGrid=null;page.ShowGrid=true;page.FieldWidth=null;page.FieldHeight=null;page.GridPrecision=3;coordinator.SaveLibrary();Render(reuseTiles:true);},270,showExample:true);
         var iconSection=LibrarySection(content,"Library icons and labels");
         pageSize=Scale(iconSection,"Library icon size",52,140,v=>{if(All)app.Settings.MayDockLibraryAllIconSize=v;else if(CurrentPageSettings is {} page)page.IconSize=v;},"Icon size");
@@ -593,13 +594,17 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         int index=0;
         bool snap=MayDockLibraryPolicy.Snap(app.Settings,shown[pageIndex],pageIndex);
         var grid=!All&&!Filtering&&snap?MayDockLibraryPolicy.GridLocations(app.Settings,shown[pageIndex],columns,rows):null;
+        var placements=shown[pageIndex].Select((item,position)=>MayDockLibraryPolicy.PlaceTile(app.Settings,geometry,item,position,All,Filtering,snap,grid)).ToArray();
+        // Every tile reserves the same artwork slot, so labels share one
+        // baseline across a row even when one icon is larger or smaller.
+        double slot=placements.Length==0?geometry.Icon:placements.Max(p=>p.Icon);
         foreach(var item in shown[pageIndex])
         {
-            var placement=MayDockLibraryPolicy.PlaceTile(app.Settings,geometry,item,index,All,Filtering,snap,grid);
+            var placement=placements[index];
             // A page has one regular lattice. Artwork sizes vary inside a fixed tile.
-            var button=retained?visibleButtons[index]:Tile(item,placement.Icon,placement.Bounds.Width);
+            var button=retained?visibleButtons[index]:Tile(item,placement.Icon,placement.Bounds.Width,slot);
             button.Width=placement.Bounds.Width;button.Height=placement.Bounds.Height;
-            if(retained)ResizeTile(button,placement.Icon,placement.Bounds.Width);
+            if(retained)ResizeTile(button,placement.Icon,placement.Bounds.Width,slot);
             Canvas.SetLeft(button,placement.Bounds.X);Canvas.SetTop(button,placement.Bounds.Y);
             if(!retained){tiles.Children.Add(button);visibleButtons.Add(button);}index++;
         }
@@ -705,10 +710,10 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         int direction=Math.Sign(target-pageIndex);
         TransitionLibraryPage(direction,animate,()=>{FlushLibraryNote();SavePageName();selectedId=null;pageIndex=target;Render(allowDuringDrag:true,reusePages:true);});
     }
-    private void ResizeTile(Button button,double size,double width)
+    private void ResizeTile(Button button,double size,double width,double slot)
     {
         if(button.Content is not StackPanel stack||stack.Children.Count==0||stack.Children[0] is not Border icon)return;
-        icon.Width=size;icon.Height=size;
+        icon.Width=size;icon.Height=size;icon.Margin=ArtworkSlotMargin(size,slot);
         if(!DockIconVisual.ResizeShared(icon,size))
         {
             icon.CornerRadius=new(size*.24);
@@ -718,20 +723,25 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         if(stack.Children.Count>1&&stack.Children[1] is TextBlock label)label.Width=Math.Max(1,width-10);
         ApplyLibraryArtwork(icon);
     }
-    private static StackPanel CreateLibraryTileContent(string caption,double artworkSize,double width,double labelSize,out Border artwork,out TextBlock title)
+    internal static Thickness ArtworkSlotMargin(double size,double slot)
+    {
+        double spare=Math.Max(0,slot-size);double top=Math.Floor(spare/2);
+        return new(0,top,0,8+spare-top);
+    }
+    private static StackPanel CreateLibraryTileContent(string caption,double artworkSize,double width,double labelSize,out Border artwork,out TextBlock title,double slot=0)
     {
         var stack=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
-        artwork=DockIconVisual.Create(artworkSize,true,"nav-launch",Muted);artwork.Margin=new(0,0,0,8);stack.Children.Add(artwork);
+        artwork=DockIconVisual.Create(artworkSize,true,"nav-launch",Muted);artwork.Margin=ArtworkSlotMargin(artworkSize,slot);stack.Children.Add(artwork);
         title=new TextBlock{Text=caption,Foreground=Ink,FontSize=labelSize,TextAlignment=TextAlignment.Center,
             TextWrapping=TextWrapping.NoWrap,TextTrimming=TextTrimming.CharacterEllipsis,Width=width-10,Margin=new(0,0,0,2)};
         return stack;
     }
 
     internal static FrameworkElement CreateLibrarySampleTile(string caption,string id,MayDockLibraryPolicy.TilePlacement placement,Settings settings,
-        MayDockLibraryPageSettings? page,out Border artwork)
+        MayDockLibraryPageSettings? page,out Border artwork,double slot=0)
     {
         var button=ButtonFrame(caption,true);button.Width=placement.Bounds.Width;button.Height=placement.Bounds.Height;button.Focusable=false;
-        var stack=CreateLibraryTileContent(caption,placement.Icon,placement.Bounds.Width,page?.LabelSize??settings.MayDockLibraryLabelSize,out artwork,out var title);
+        var stack=CreateLibraryTileContent(caption,placement.Icon,placement.Bounds.Width,page?.LabelSize??settings.MayDockLibraryLabelSize,out artwork,out var title,slot);
         ApplySettingsTileArtwork(artwork,id,settings,page);
         string mode=page?.LabelMode is {} labelMode&&labelMode!="Inherit"?labelMode:settings.MayDockLibraryLabelMode;
         if((page?.ShowNames??settings.MayDockLibraryShowNames)&&mode!="Hover")stack.Children.Add(title);
@@ -769,14 +779,14 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
             pageWidgets.Select(widget=>new Rect(Canvas.GetLeft(widget.Shell),Canvas.GetTop(widget.Shell),widget.Shell.Width,widget.Shell.Height)).ToArray());
     }
 
-    private Button Tile(Shortcut item,double artworkSize,double width)
+    private Button Tile(Shortcut item,double artworkSize,double width,double slot)
     {
         var id=MayDockLibraryPolicy.Id(item);
         var name=DockPersonalization.Name(app.Settings,id,item.Name);
         var button=ButtonFrame(name,true);button.Tag=id;button.Margin=new(0);button.AllowDrop=!Filtering&&!All;button.ToolTip=name;
         bool locked=!All&&!Filtering&&MayDockLibraryCustomization.IsLocked(app.Settings,id);
         if(Editing){button.ToolTip=name+" · "+Localization.Text(locked?"Icon is locked":"Drag to move; select to resize");if(BatchSelected(id)){button.BorderBrush=Ink;button.Background=Fill;}}
-        var stack=CreateLibraryTileContent(name,artworkSize,width,ArtworkPage?.LabelSize??app.Settings.MayDockLibraryLabelSize,out var tile,out var title);
+        var stack=CreateLibraryTileContent(name,artworkSize,width,ArtworkPage?.LabelSize??app.Settings.MayDockLibraryLabelSize,out var tile,out var title,slot);
         tile.Tag=id;ApplyLibraryArtwork(tile);
         var manualAppearance=DockAppearancePolicy.Get(app.Settings,id) with{SizePercent=100,Alignment="Center"};
         if(Editing&&locked){title.Text+="  🔒";UI.Named(button,name+" · "+Localization.Text("Icon is locked"));}

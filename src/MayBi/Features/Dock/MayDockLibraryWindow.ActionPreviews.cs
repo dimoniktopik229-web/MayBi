@@ -125,6 +125,7 @@ internal sealed partial class MayDockLibraryWindow
             case "Apply layout preset":
             case "Use library layout on this page":
             case "Reset positions on this page":
+            case "Align icons to grid":
             case "Undo layout change":
                 bool undo=caption=="Undo layout change";
                 App(6,12,8,first);App(20,8,8,second);App(14,24,8,third);

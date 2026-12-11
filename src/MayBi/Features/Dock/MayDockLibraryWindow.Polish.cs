@@ -120,4 +120,14 @@ internal sealed partial class MayDockLibraryWindow
         if(extension.Equals(".exe",StringComparison.OrdinalIgnoreCase)||extension.Equals(".lnk",StringComparison.OrdinalIgnoreCase))
             AddMenu(choice,"Run as administrator",()=>{Close();coordinator.OpenAsAdministrator(item,target);});
     }
+
+    /// <summary>Puts every unlocked icon on this page back onto whole grid cells.</summary>
+    private void AlignPageToGrid()
+    {
+        if(!Editing||All||Filtering||shown.Count<=pageIndex)return;
+        MayDockLibraryPolicy.EnsurePersonalPages(app.Settings,Capacity);
+        RememberLayout();
+        if(CurrentPageSettings is not {} page)return;
+        if(MayDockLibraryPolicy.AlignPage(app.Settings,page,shown[pageIndex],columns,rows)){coordinator.SaveLibrary();Render();}
+    }
 }

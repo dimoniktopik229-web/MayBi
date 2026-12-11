@@ -7245,6 +7245,8 @@
   "Size of selected icons": "Размер выделенных значков",
   "Align selected in a row": "Выровнять в ряд",
   "Align selected in a column": "Выровнять в столбец",
+  "Align icons to grid": "Выровнять значки по сетке",
+  "Align to grid": "Выровнять по сетке",
   "{0} selected icons": "Выбрано значков: {0}",
   "No free space to align selected icons": "Недостаточно свободного места для выравнивания",
   "Selected icons aligned": "Выделенные значки выровнены",

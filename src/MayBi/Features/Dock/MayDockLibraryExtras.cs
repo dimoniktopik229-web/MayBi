@@ -66,7 +66,12 @@ internal static class MayDockLibraryExtras
         var fine=FineGrid(columns,rows,settings?.GridPrecision??3);
         var centres=GridCenters(fine.Columns,fine.Rows,width,height,tileWidth,tileHeight);
         var desired=new Point(4+Math.Clamp(x,0,1)*spanX+tileWidth/2,4+Math.Clamp(y,0,1)*spanY+tileHeight/2);
-        var ordered=centres.OrderBy(p=>(p-desired).LengthSquared).ToArray();
+        // Whole cells pull twice as strongly as intermediate points, so an
+        // approximate drop lands on the regular lattice instead of between
+        // columns. A deliberate drop on an intermediate point still keeps it.
+        int precision=fine.Columns>Math.Max(1,columns)||fine.Rows>Math.Max(1,rows)?Math.Clamp(settings?.GridPrecision??3,1,6):1;
+        bool Whole(int index)=>precision<=1||index%fine.Columns%precision==0&&index/fine.Columns%precision==0;
+        var ordered=centres.Select((p,i)=>(Point:p,Weight:(p-desired).LengthSquared*(Whole(i)?.25:1))).OrderBy(p=>p.Weight).Select(p=>p.Point).ToArray();
         void Save(string key,(double X,double Y) point)
         {
             var entry=s.MayDockLibraryPositions.FirstOrDefault(p=>p.Id.Equals(key,StringComparison.OrdinalIgnoreCase));

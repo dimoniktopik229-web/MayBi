@@ -356,13 +356,17 @@ internal static class MayDockLibraryPolicy
         bool free=!all&&!snap;
         double width=layout.TileWidth,height=layout.TileHeight;
         double maxX=Math.Max(0,layout.Width-width-8),maxY=Math.Max(0,layout.Height-height-8);
-        double x=saved?.X??(free?((layout.Width-layout.Columns*layout.CellX)/2+(index%layout.Columns)*layout.CellX)/Math.Max(1,maxX):
+        // Free placement starts from the same centred cells as the grid, so
+        // a new page looks tidy until the user deliberately moves an icon.
+        double x=saved?.X??(free?Math.Max(0,(layout.Width-layout.Columns*layout.CellX)/2+(layout.CellX-width)/2-4+(index%layout.Columns)*layout.CellX)/Math.Max(1,maxX):
             layout.Columns<=1?0:(double)(index%layout.Columns)/(layout.Columns-1));
-        double y=saved?.Y??(free?((index/layout.Columns)*layout.CellY)/Math.Max(1,maxY):
+        double y=saved?.Y??(free?Math.Max(0,(layout.CellY-height)/2-4+(index/layout.Columns)*layout.CellY)/Math.Max(1,maxY):
             layout.Rows<=1?0:(double)(index/layout.Columns)/(layout.Rows-1));
         if(grid?.TryGetValue(id,out var location)==true)(x,y)=location;
         double icon=all?layout.Icon:Math.Min(ItemSize(settings,id,(int)layout.Icon),Math.Max(32,Math.Min(layout.CellX-24,layout.CellY-46)));
-        return new(icon,new Rect(4+Math.Clamp(x,0,1)*maxX,4+Math.Clamp(y,0,1)*maxY,width,height));
+        // Whole device-independent pixels keep columns visibly straight;
+        // fractional offsets blur edges and make neighbours look uneven.
+        return new(icon,new Rect(Math.Round(4+Math.Clamp(x,0,1)*maxX),Math.Round(4+Math.Clamp(y,0,1)*maxY),width,height));
     }
 
     internal static void SetPagePlacement(Settings s,MayDockLibraryPageSettings page,bool snap,IReadOnlyDictionary<string,(double X,double Y)> positions)
@@ -523,6 +527,33 @@ internal static class MayDockLibraryPolicy
             var nearest=cells.OrderBy(c=>Math.Pow(c.X-x,2)+Math.Pow(c.Y-y,2)).First();cells.Remove(nearest);result[id]=nearest;
         }
         return result;
+    }
+    /// <summary>Moves every unlocked app on a page to the nearest whole cell of the regular lattice.</summary>
+    internal static bool AlignPage(Settings s,MayDockLibraryPageSettings page,IReadOnlyList<Shortcut> items,int columns,int rows)
+    {
+        columns=Math.Max(1,columns);rows=Math.Max(1,rows);double cx=Math.Max(1,columns-1),cy=Math.Max(1,rows-1);
+        var cells=Enumerable.Range(0,columns*rows).Select(i=>(X:columns<=1?0:(i%columns)/cx,Y:rows<=1?0:(i/columns)/cy)).ToList();
+        bool changed=page.PrecisePositions||!page.PreservePositions;
+        MayDockLibraryPosition? Saved(string id)=>s.MayDockLibraryPositions.FirstOrDefault(p=>Match.Equals(p.Id,id));
+        (double X,double Y) Take((double X,double Y) desired)
+        {
+            var nearest=cells.OrderBy(c=>Math.Pow(c.X-desired.X,2)+Math.Pow(c.Y-desired.Y,2)).First();cells.Remove(nearest);return nearest;
+        }
+        // Locked apps stay exactly where they are and reserve their cell first.
+        foreach(var item in items)
+        {
+            string id=Id(item);if(!MayDockLibraryCustomization.IsLocked(s,id)||Saved(id) is not {} locked||cells.Count==0)continue;Take((locked.X,locked.Y));
+        }
+        for(int i=0;i<items.Count&&cells.Count>0;i++)
+        {
+            string id=Id(items[i]);if(MayDockLibraryCustomization.IsLocked(s,id)&&Saved(id)!=null)continue;
+            var saved=Saved(id);var target=Take(saved!=null?(saved.X,saved.Y):(columns<=1?0:(i%columns)/cx,rows<=1?0:(i/columns)/cy));
+            if(saved==null){saved=new(){Id=id};s.MayDockLibraryPositions.Add(saved);changed=true;}
+            if(Math.Abs(saved.X-target.X)>.00001||Math.Abs(saved.Y-target.Y)>.00001)changed=true;
+            saved.X=target.X;saved.Y=target.Y;
+        }
+        page.PrecisePositions=false;page.PreservePositions=true;if(!(page.SnapToGrid??s.MayDockLibrarySnapToGrid))page.SnapToGrid=true;
+        return changed;
     }
     internal static bool Place(Settings s,string id,double x,double y,int columns,int rows,int? pageCapacity=null)
     {

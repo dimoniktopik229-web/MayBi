@@ -1039,9 +1039,10 @@ internal static partial class PanelSettingPreviewScene
                     Box(board,new(point.X-2,point.Y-2,4,4),Edge,null,2);
             }
 
+            double slot=presentation.Tiles.Length==0?0:presentation.Tiles.Max(t=>t.Placement.Icon);
             foreach(var tile in presentation.Tiles)
             {
-                var visual=MayDockLibraryWindow.CreateLibrarySampleTile(tile.Caption,tile.Id,tile.Placement,shared,page,out var artwork);
+                var visual=MayDockLibraryWindow.CreateLibrarySampleTile(tile.Caption,tile.Id,tile.Placement,shared,page,out var artwork,slot);
                 visual.IsHitTestVisible=false;
                 string? custom=DockPersonalization.Icon(shared,tile.Id);
                 BindPreviewArtwork(visual,shared,tile.Shortcut,custom,(source,replaced)=>
