@@ -11,7 +11,7 @@ $source = Join-Path $PSScriptRoot 'MayBiLockScreenHost.cpp'
 $dll = Join-Path $output 'MayBi.LockScreen.dll'
 $implib = Join-Path $output 'MayBi.LockScreen.lib'
 $libs = 'ole32.lib oleaut32.lib runtimeobject.lib mfplat.lib mfreadwrite.lib mfuuid.lib winmm.lib uuid.lib d3d11.lib gdi32.lib user32.lib shell32.lib uxtheme.lib advapi32.lib windowsapp.lib'
-$cl = 'cl.exe /nologo /std:c++20 /EHsc /permissive- /bigobj /utf-8 /W3 /O2 /MT /GS /guard:cf /LD /DUNICODE /D_UNICODE /DNDEBUG "{0}" /Fo"{1}\\" /link /OUT:"{2}" /IMPLIB:"{3}" /NXCOMPAT /DYNAMICBASE /guard:cf {4}' -f $source,$output,$dll,$implib,$libs
+$cl = 'cl.exe /nologo /std:c++20 /EHsc /permissive- /bigobj /utf-8 /W3 /O2 /MT /GS /guard:cf /LD /DUNICODE /D_UNICODE /DNDEBUG /D_CRT_SECURE_NO_WARNINGS "{0}" /Fo"{1}\\" /link /OUT:"{2}" /IMPLIB:"{3}" /NXCOMPAT /DYNAMICBASE /guard:cf {4}' -f $source,$output,$dll,$implib,$libs
 $command = '@echo off' + "`r`n" + ('call "{0}" >nul' -f $vcvars) + "`r`n" + $cl + "`r`n"
 $batch = Join-Path $output 'build-native.cmd'
 [IO.File]::WriteAllText($batch, $command, [Text.Encoding]::ASCII)

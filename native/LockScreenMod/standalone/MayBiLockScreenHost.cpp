@@ -75,7 +75,7 @@ static void Wh_Log(PCWSTR format, ...) {
     wchar_t text[1024];
     va_list args;
     va_start(args, format);
-    _vsnwprintf_s(text, _countof(text), _TRUNCATE, format, args);
+    _vsnwprintf_s(text, ARRAYSIZE(text), _TRUNCATE, format, args);
     va_end(args);
     OutputDebugStringW(L"[MayBi lock screen] ");
     OutputDebugStringW(text);
