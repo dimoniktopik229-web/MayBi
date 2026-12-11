@@ -26,7 +26,7 @@ internal static class MayDockLibraryEverydayTests
             s.MayDockLibraryHotkeyEnabled=true;s.MayDockLibraryHotkeyKey=s.WindowsTaskbarHotkeyKey;s.MayDockLibraryHotkeyModifiers=s.WindowsTaskbarHotkeyModifiers;s.WindowsTaskbarHideEnabled=true;
             Assert(WindowsShellHotkeyPolicy.Conflicts(s),"The taskbar shortcut ignored the library shortcut.");
         });
-            test("All hides uninstallers help files and website links until asked while search still finds them",()=>
+        test("All hides uninstallers help files and website links until asked while search still finds them",()=>
         {
             static Shortcut Link(string name,string target)=>new(){Name=name,Target=target};
             var editor=Link("Editor",@"C:\Synthetic\Menu\Editor.lnk");var uninstall=Link("Uninstall Synthetic Tool",@"C:\Synthetic\Menu\Other\Uninstall Synthetic Tool.lnk");
@@ -42,6 +42,18 @@ internal static class MayDockLibraryEverydayTests
             s.MayDockLibraryShowUtilities=true;Assert(MayDockLibraryPolicy.AllApps(s).Count==6,"Turning the setting on did not show utility shortcuts.");
             s.MayDockLibraryShowUtilities=false;MayDockLibraryPolicy.Add(s,manual);
             Assert(MayDockLibraryPolicy.AllApps(s).Contains(manual),"A utility the user added to Mine was hidden from All.");
+        });
+        test("New label marks apps installed after the first scan until they are opened",()=>
+        {
+            var s=new Settings();const long day=24*60*60*1000;long first=1_700_000_000_000,now=first+30*day;
+            s.MayDockLibraryAddedAt["old"]=first;s.MayDockLibraryAddedAt["older"]=first;s.MayDockLibraryAddedAt["fresh"]=now-2*day;s.MayDockLibraryAddedAt["stale"]=now-9*day;s.MayDockLibraryAddedAt["opened"]=now-day;
+            s.MayDockLibraryUsage["opened"]=new(){Count=1,LastOpened=now-day/2};
+            Assert(!MayDockLibraryNew.IsNew(s,"old",now)&&!MayDockLibraryNew.IsNew(s,"older",now),"Apps from the first scan were marked as new.");
+            Assert(MayDockLibraryNew.IsNew(s,"fresh",now),"An app installed this week was not marked as new.");
+            Assert(!MayDockLibraryNew.IsNew(s,"stale",now)&&!MayDockLibraryNew.IsNew(s,"opened",now)&&!MayDockLibraryNew.IsNew(s,"missing",now),"An old, opened or unknown app was marked as new.");
+            s.MayDockLibraryNewLabels=false;Assert(!MayDockLibraryNew.IsNew(s,"fresh",now),"Turning the labels off left a new mark.");
+            var fresh=new Settings();fresh.MayDockLibraryAddedAt["a"]=now;fresh.MayDockLibraryAddedAt["b"]=now;
+            Assert(!MayDockLibraryNew.IsNew(fresh,"a",now),"A fresh install marked every app as new.");
         });
     }
 }

@@ -225,6 +225,8 @@ public sealed partial class SettingsWindow
         library.Children.Add(Check("Search the entire library",shared.MayDockLibrarySearchAllApps,v=>shared.MayDockLibrarySearchAllApps=v));
         library.Children.Add(Check("Show uninstallers and help files in All",shared.MayDockLibraryShowUtilities,v=>shared.MayDockLibraryShowUtilities=v));
         library.Children.Add(Note("Hidden shortcuts still appear when you search for them."));
+        library.Children.Add(Check("Mark newly installed apps",shared.MayDockLibraryNewLabels,v=>shared.MayDockLibraryNewLabels=v));
+        library.Children.Add(Note("A dot marks apps installed in the last week until you open them."));
         LibraryGroup("Library shortcut");
         library.Children.Add(Check("Open library with a shortcut",shared.MayDockLibraryHotkeyEnabled,v=>shared.MayDockLibraryHotkeyEnabled=v));
         SelectPanelOption(library,"Library shortcut modifiers",new[]{"Ctrl+Alt","Ctrl+Shift","Alt+Shift"}.Select(value=>(value,value)).ToArray(),

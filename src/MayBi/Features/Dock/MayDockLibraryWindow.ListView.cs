@@ -87,7 +87,7 @@ internal sealed partial class MayDockLibraryWindow
         listView.Visibility=list?Visibility.Visible:Visibility.Collapsed;
         if(!list){listSignature="";return;}
         var items=shown.SelectMany(page=>page).ToList();
-        string signature=string.Join("\n",items.Select(MayDockLibraryPolicy.Id))+"\n"+search.Text+"\n"+MayDockCategorization.IsReady+"\n"+app.Settings.MayDockLibraryIconShape+"\n"+Localization.Text("Search");
+        string signature=string.Join("\n",items.Select(MayDockLibraryPolicy.Id))+"\n"+search.Text+"\n"+MayDockCategorization.IsReady+"\n"+app.Settings.MayDockLibraryIconShape+"\n"+Localization.Text("Search")+"\n"+string.Join(",",items.Select(MayDockLibraryPolicy.Id).Where(id=>MayDockLibraryNew.IsNew(app.Settings,id)));
         if(signature==listSignature)return;
         listSignature=signature;
         listView.Items.Clear();
@@ -107,11 +107,10 @@ internal sealed partial class MayDockLibraryWindow
         ApplyLibraryArtwork(artwork);content.Children.Add(artwork);
         var title=new TextBlock{Text=name,Foreground=Ink,FontSize=14,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,TextWrapping=TextWrapping.NoWrap};
         ApplySearchHighlight(title,name);Grid.SetColumn(title,1);content.Children.Add(title);
+        var right=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(right,2);content.Children.Add(right);
+        if(IsNewApp(id)){right.Children.Add(NewPill());button.ToolTip=name+" · "+Localization.Text("New app");}
         if(MayDockCategorization.IsReady||coordinator.Fixture)
-        {
-            var category=new TextBlock{Text=Localization.Text(MayDockCategorization.Category(item,app.Settings)),Foreground=Muted,FontSize=12,VerticalAlignment=VerticalAlignment.Center,Margin=new(12,0,0,0)};
-            Grid.SetColumn(category,2);content.Children.Add(category);
-        }
+            right.Children.Add(new TextBlock{Text=Localization.Text(MayDockCategorization.Category(item,app.Settings)),Foreground=Muted,FontSize=12,VerticalAlignment=VerticalAlignment.Center,Margin=new(12,0,0,0)});
         // The template centres content, so the row stretches its content to
         // the row width explicitly; long names then trim instead of spilling.
         button.SizeChanged+=(_,e)=>content.Width=Math.Max(0,e.NewSize.Width-2);

@@ -793,13 +793,15 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         var manualAppearance=DockAppearancePolicy.Get(app.Settings,id) with{SizePercent=100,Alignment="Center"};
         if(Editing&&locked){title.Text+="  🔒";UI.Named(button,name+" · "+Localization.Text("Icon is locked"));}
         if((ArtworkPage?.ShowNames??app.Settings.MayDockLibraryShowNames)||Editing&&locked)stack.Children.Add(title);
-        ApplySearchHighlight(title,name);AttachTileLift(button,stack);
+        FrameworkElement face=stack;
+        if(IsNewApp(id)){face=WithNewDot(stack,tile);button.ToolTip=name+" · "+Localization.Text("New app");}
+        ApplySearchHighlight(title,name);AttachTileLift(button,face);
         if(!(Editing&&locked)&&(ArtworkPage?.LabelMode is {} labelMode&&labelMode!="Inherit"?labelMode:app.Settings.MayDockLibraryLabelMode)=="Hover")
         {
             void UpdateLabel()=>title.Opacity=button.IsMouseOver||button.IsKeyboardFocusWithin?1:0;
             title.Opacity=0;button.MouseEnter+=(_,_)=>UpdateLabel();button.MouseLeave+=(_,_)=>UpdateLabel();button.IsKeyboardFocusWithinChanged+=(_,_)=>UpdateLabel();
         }
-        button.Content=stack;
+        button.Content=face;
         bool loadingArtwork=false;
         button.Loaded+=async(_,_)=>{if(loadingArtwork||tile.Child is Image||DockIconVisual.IsShared(tile))return;loadingArtwork=true;try
         {
