@@ -18,6 +18,7 @@ public sealed partial class OverlayWindow
     private readonly DispatcherTimer hintWatch = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private readonly HashSet<string> hintAnnounced = new(StringComparer.Ordinal);
     private int hintIndex;
+    private double hintSeconds = 12;
     private bool hintOpen, hintPointerInside, hintShown, hintReady;
     internal bool ActionHintOpen => hintShown;
     private bool HintCapsuleAllowed => IsVisible && !userHidden && !environmentHidden && !TuckRequested && !IsTucked && !expanded && !peeking
@@ -58,24 +59,26 @@ public sealed partial class OverlayWindow
         hintWindow?.Close(); hintWindow = null;
     }
 
-    // A click on Spark's badge or on Spark itself opens the capsule (or closes it when it is already open).
+    // A click on Spark's badge opens the capsule (or closes it when it is already open).
     private void ToggleActionHints()
     {
         if (!hintReady) return;
         if (hintShown) { hintOpen = false; hintTimer.Stop(); }
-        else { hintOpen = true; hintTimer.Stop(); }
+        else { hintOpen = true; hintSeconds = 60; hintTimer.Stop(); }
         UpdateHintCapsule();
     }
 
-    // Spark's own click shows the pending hints first; once the capsule is open, a click opens the chat as usual.
-    private bool SparkShowsActionHint()
+    // Pointing at Spark shows the pending hints every time and keeps them for a minute; a click opens May Ai as usual.
+    private void SparkHoverHints()
     {
-        if (!hintReady || hintShown || app.ActionHints.Count == 0) return false;
-        ToggleActionHints();
-        return hintShown;
+        if (!hintReady || app.ActionHints.Count == 0) return;
+        assistantHover.Stop();
+        hintOpen = true; hintSeconds = 60; hintTimer.Stop();
+        UpdateHintCapsule();
+        if (hintShown) RestartHintTimer();
     }
 
-    private void RestartHintTimer() { hintTimer.Stop(); if (hintOpen) hintTimer.Start(); }
+    private void RestartHintTimer() { hintTimer.Stop(); if (hintOpen) { hintTimer.Interval = TimeSpan.FromSeconds(hintSeconds); hintTimer.Start(); } }
 
     private void RefreshActionHints()
     {
@@ -84,7 +87,7 @@ public sealed partial class OverlayWindow
         actionBadge.Visibility = hints.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         actionBadgeText.Text = hints.Count > 1 ? hints.Count.ToString() : "!";
         PositionActionBadge();
-        actionBadge.ToolTip = hints.Count == 0 ? null : Localization.Text("Needs your attention:") + "\n" + string.Join("\n", System.Linq.Enumerable.Select(hints, h => "• " + h.Title)) + "\n" + Localization.Text("Click to see what to do");
+        actionBadge.ToolTip = hints.Count == 0 ? null : Localization.Text("Needs your attention:") + "\n" + string.Join("\n", System.Linq.Enumerable.Select(hints, h => "• " + h.Title));
         if (hints.Count == 0)
         {
             hintWatch.Stop(); hintTimer.Stop(); hintOpen = false; hintIndex = 0; UpdateHintCapsule(); return;
@@ -93,7 +96,7 @@ public sealed partial class OverlayWindow
         bool fresh = false;
         foreach (var hint in hints) if (hintAnnounced.Add(hint.Id)) fresh = true;
         // A new situation slides the capsule out by itself; later it is reachable through the badge.
-        if (fresh) hintOpen = true;
+        if (fresh) { hintOpen = true; hintSeconds = 12; }
         if (!hintWatch.IsEnabled) hintWatch.Start();
         UpdateHintCapsule();
     }
