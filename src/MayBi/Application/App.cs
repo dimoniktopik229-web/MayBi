@@ -241,6 +241,7 @@ public sealed partial class App : Application
         Motion.Configure(Settings);
         if (!diagnosticMode && WindowBorderController.IsSupported) WindowBorders = new(this);
         InitializeNativeRunDialog();
+        InitializeNativeSettingsStyler();
         InitializeSteamExplorer();
         Session=diagnosticPath==null?Store.Load<SessionState>("session"):new SessionState();Session.Timer??=new();Session.Focus??=new();Session.Stopwatch??=new();Session.Stopwatch.Recover();NamedTimerSchedule.Normalize(Session);TimerUnlockReminders.Normalize(Session);
         DispatcherUnhandledException+=OnDispatcherException;
@@ -605,6 +606,7 @@ public sealed partial class App : Application
         Safe(()=>ExplorerStyle?.Dispose());
         Safe(()=>WindowBorders?.Dispose());
         Safe(()=>nativeRunDialog?.Dispose());
+        Safe(()=>nativeSettingsStyler?.Dispose());
         Safe(()=>{if(LiveLock!=null){SettingsChanged-=LiveLock.SettingsChanged;LiveLock.Dispose();LiveLock=null;}});
         Safe(()=>{if(DesktopEffects!=null){SettingsChanged-=DesktopEffects.SettingsChanged;DesktopEffects.Dispose();DesktopEffects=null;}});
         Safe(()=>{if(WallpaperRotation!=null){SettingsChanged-=WallpaperRotation.SettingsChanged;WallpaperRotation.Dispose();WallpaperRotation=null;}});
