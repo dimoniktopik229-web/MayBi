@@ -2061,7 +2061,7 @@
   "Install & use": "Установка и использование",
   "Install MayBi": "Установить MayBi",
   "Install a Windows speech voice, or choose a local TTS service.": "Установите речевой голос Windows или выберите местную службу TTS.",
-  "Install and restart": "Установите и перезапустите.",
+  "Install and restart": "Установить и перезапустить",
   "Install and select this pack, then connect a chat model first.": "Установите и выберите этот пакет, затем сначала подключите модель чата.",
   "Install folder": "Папка установки",
   "Install models": "Установка моделей",
@@ -10265,5 +10265,8 @@
   "Copy a MayBi setup link first, then press Paste link again.": "Сначала скопируйте ссылку на сборку MayBi, потом снова нажмите «Вставить ссылку».",
   "Paste link": "Вставить ссылку",
   "Open a MayBi setup link someone sent you": "Открыть ссылку на сборку MayBi, которую вам прислали",
-  "Open shared setup": "Открыть сборку"
+  "Open shared setup": "Открыть сборку",
+  "Go to {0}": "Перейти: {0}",
+  "MayBi update": "Обновление MayBi",
+  "New version": "Новая версия"
 }

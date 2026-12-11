@@ -35,7 +35,11 @@ internal static class UpdateRecovery
     {
         string full=Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar);
         string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if(!string.Equals(full,Path.Combine(local,"MayBi"),StringComparison.OrdinalIgnoreCase))throw new IOException("Automatic recovery requires the standard MayBi profile folder.");
+        string standard=Path.Combine(local,"MayBi");
+        // MayBi uses the real folder behind a junction at the standard location (see Store), so that folder is the profile too.
+        string? linked=null;
+        try{if(Directory.Exists(standard))linked=new DirectoryInfo(standard).ResolveLinkTarget(true)?.FullName.TrimEnd(Path.DirectorySeparatorChar);}catch(IOException){}catch(UnauthorizedAccessException){}
+        if(!string.Equals(full,standard,StringComparison.OrdinalIgnoreCase) && !(linked!=null && string.Equals(full,linked,StringComparison.OrdinalIgnoreCase)))throw new IOException("Automatic recovery requires the standard MayBi profile folder.");
         if(Directory.Exists(full) && (File.GetAttributes(full)&FileAttributes.ReparsePoint)!=0)throw new IOException("Recovery profile folder must not be a link.");
         return full;
     }
