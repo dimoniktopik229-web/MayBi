@@ -22,20 +22,23 @@ public sealed partial class SettingsWindow
         presetsGallery=new Border{Visibility=Visibility.Collapsed,Background=Accessibility.HighContrast?SystemColors.WindowBrush:new SolidColorBrush(Color.FromRgb(0x17,0x18,0x19))};
         AutomationProperties.SetAutomationId(presetsGallery,"presets-gallery");
         UI.LocalizedName(presetsGallery,"All presets");
-        presetsGallery.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){ClosePresets();e.Handled=true;}};
+        presetsGallery.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){if(PresetSheetOpen)ClosePresetSheet();else ClosePresets();e.Handled=true;}};
         Grid.SetRow(presetsGallery,0);Panel.SetZIndex(presetsGallery,50);
-        // A preset file someone shared can be dropped straight onto the list.
+        // A preset file or a setup link someone shared can be dropped straight onto the list.
         presetsGallery.AllowDrop=true;
-        presetsGallery.DragOver+=(_,e)=>{e.Effects=DroppedPreset(e)!=null?DragDropEffects.Copy:DragDropEffects.None;e.Handled=true;};
-        presetsGallery.Drop+=(_,e)=>{if(DroppedPreset(e) is {} file)ImportPresetFile(file);e.Handled=true;};
+        presetsGallery.DragOver+=(_,e)=>{e.Effects=DroppedPreset(e)!=null||DroppedLink(e)!=null?DragDropEffects.Copy:DragDropEffects.None;e.Handled=true;};
+        presetsGallery.Drop+=(_,e)=>{if(DroppedPreset(e) is {} file)ImportPresetFile(file);else if(DroppedLink(e) is {} link)OpenIncomingSetup(link);e.Handled=true;};
         host.Children.Add(presetsGallery);
     }
 
     private static string? DroppedPreset(DragEventArgs e)=>(e.Data.GetData(DataFormats.FileDrop) as string[])
         ?.FirstOrDefault(f=>f.EndsWith(SettingsPresetFile.Extension,StringComparison.OrdinalIgnoreCase));
 
+    private static string? DroppedLink(DragEventArgs e)=>
+        e.Data.GetDataPresent(DataFormats.UnicodeText)&&SetupShareLink.TryExtract(e.Data.GetData(DataFormats.UnicodeText) as string,out var link)?link:null;
+
     // The file keeps only the look and layout, so it is safe to send to someone.
-    private void SharePreset(SettingsPreset preset)
+    private void SavePresetFile(SettingsPreset preset)
     {
         if(SettingsPresetPolicy.Read(SettingsPresetPolicy.Snapshot(preset,Draft)) is not {} stored)return;
         var dialog=new Microsoft.Win32.SaveFileDialog{Title=Localization.Text("Share preset"),Filter="MayBi preset|*"+SettingsPresetFile.Extension,
@@ -71,6 +74,7 @@ public sealed partial class SettingsWindow
 
     private void ClosePresets()
     {
+        if(presetsSheetHost!=null){presetsSheetHost.Visibility=Visibility.Collapsed;presetsSheetHost.Children.Clear();}
         if(presetsGallery!=null)presetsGallery.Visibility=Visibility.Collapsed;
         if(presetsCovered!=null)presetsCovered.Visibility=Visibility.Visible;
     }
@@ -100,7 +104,9 @@ public sealed partial class SettingsWindow
         save.Margin=new(10,0,0,0);
         name.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){SaveCurrent();e.Handled=true;}};
         var import=UI.CaptionButton("Import preset",PickPresetFile);import.Margin=new(8,0,0,0);
-        var saveRow=new WrapPanel{Margin=new(0,0,0,22),Children={name,save,import,status}};
+        var paste=UI.CaptionButton("Paste link",()=>PasteSetupLink(status));paste.Margin=new(8,0,0,0);
+        paste.ToolTip=Localization.Text("Open a MayBi setup link someone sent you");
+        var saveRow=new WrapPanel{Margin=new(0,0,0,22),Children={name,save,import,paste,status}};
         var grid=new WrapPanel();
         foreach(var preset in library.Presets)
         {
@@ -143,7 +149,7 @@ public sealed partial class SettingsWindow
             var remove=UI.CaptionButton("Remove preset",()=>{var fresh=LoadPresets();fresh.Presets.RemoveAll(p=>p.Name==chosen.Name);StorePresets(fresh);OpenPresets();});
             remove.Content=Icons.Create("trash",13,MayFinderAppearance.Ink);remove.Width=30;remove.Height=30;remove.Padding=new(4);remove.Tag=new CornerRadius(15);
             remove.HorizontalAlignment=HorizontalAlignment.Right;remove.VerticalAlignment=VerticalAlignment.Top;remove.Margin=new(0,20,34,0);
-            var share=UI.CaptionButton("Share preset",()=>SharePreset(chosen));
+            var share=UI.CaptionButton("Share preset",()=>ShowShareSheet(chosen));
             share.Content=Icons.Create("share",13,MayFinderAppearance.Ink);share.ToolTip=Localization.Text("Share preset");
             AutomationProperties.SetName(share,Localization.Text("Share preset")+": "+preset.Name);
             share.Width=30;share.Height=30;share.Padding=new(4);share.Tag=new CornerRadius(15);
@@ -163,7 +169,9 @@ public sealed partial class SettingsWindow
             back.HorizontalAlignment=HorizontalAlignment.Left;back.Margin=new(0,12,0,0);
             body.Children.Add(back);
         }
-        presetsGallery.Child=UI.Scroll(body);
+        var sheets=PresetsSheetHost();
+        sheets.Visibility=Visibility.Collapsed;sheets.Children.Clear();(sheets.Parent as Panel)?.Children.Remove(sheets);
+        presetsGallery.Child=new Grid{Children={UI.Scroll(body),sheets}};
         presetsGallery.Visibility=Visibility.Visible;
         // The page's live desktop scenes are drawn above ordinary content, so hide the page itself.
         if(presetsCovered!=null)presetsCovered.Visibility=Visibility.Hidden;

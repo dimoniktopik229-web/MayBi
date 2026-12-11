@@ -248,6 +248,10 @@ function Invoke-NabyUninstall {
         $value=(Get-ItemProperty -LiteralPath $startupKey -Name $name -ErrorAction SilentlyContinue).$name
         if ($value -and $value.Contains($islandTarget)) { Remove-ItemProperty -LiteralPath $startupKey -Name $name }
     }
+    # maybi:// setup links: remove the handler only when it still opens this MayBi.
+    $linkKey='HKCU:\Software\Classes\maybi'
+    $linkCommand=(Get-ItemProperty -LiteralPath "$linkKey\shell\open\command" -ErrorAction SilentlyContinue).'(default)'
+    if ($linkCommand -and $linkCommand.Contains($islandTarget)) { Remove-Item -LiteralPath $linkKey -Recurse -Force -ErrorAction SilentlyContinue }
     # The protected service uses a separate administrator-approved removal script.
     # Remove this user's consent so it cannot start an uninstalled MayBi.
     Remove-ItemProperty -LiteralPath 'HKCU:\Software\MayBi\Startup' -Name Enabled -ErrorAction SilentlyContinue

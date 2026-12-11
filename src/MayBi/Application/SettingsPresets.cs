@@ -62,6 +62,7 @@ internal static class SettingsPresetPolicy
         ("Music & sound",["Media","Waveform","Lyrics","Volume","Audio","Closed"]),
         ("MayDock",["MayDock"]),("MayStage",["MayStage","Stage"]),
         ("MayBi Start",["Start"]),("Notifications",["Notification","Quiet"]),
+        ("Wallpapers",["Wallpaper"]),("Effects",["DesktopEffect"]),
         ("Game mode",["GameBoost","Gaming"]),("Performance",["Eco","Interface"]),
     ];
 

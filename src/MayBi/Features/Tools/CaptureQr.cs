@@ -184,6 +184,13 @@ internal sealed class CaptureQrResultWindow : StableWindow
             try { Clipboard.SetText(result); status.Text = Localization.Text("QR content copied."); }
             catch (Exception ex) { status.Text = Localization.Text(ex.Message); }
         }));
+        // A MayBi setup QR opens its preview in Presets; nothing is applied from here.
+        if (SetupShareLink.TryExtract(result, out var setupLink))
+            actions.Children.Add(UI.CaptionButton("Open shared setup", () =>
+            {
+                if (App.Current?.DiagnosticMode == true) return;
+                App.Current?.OpenSetupLink(setupLink);
+            }, true));
         if (link != null)
         {
             actions.Children.Add(UI.CaptionButton("Open QR link…", () =>

@@ -121,6 +121,8 @@ public sealed partial class App : Application
     public static new App Current=>(Application.Current as App)!;
     [STAThread] public static void Main(string[] args)
     {
+        // A maybi:// setup link is handled before every other argument and never mixed with them.
+        if(SetupLinkInbox.TryHandle(args))return;
         if(LocalMediaRegistration.TryHandle(args))return;
         if(TryRemoveSteamExplorerRegistration(args))return;
         if(args.Length>0&&args[0]=="--wallpaper-web-host")
@@ -329,6 +331,7 @@ public sealed partial class App : Application
         PrivateDiagnostics.SetServiceState(DiagnosticService.Application,DiagnosticServiceState.Ready);
         PrivateDiagnostics.Record(DiagnosticStage.Application,DiagnosticCode.Completed,startupClock.Elapsed);
         if(diagnosticPath==null)UpdateHandoff.SignalStarted(e.Args);
+        if(diagnosticPath==null && instance=="Local\\MayBi" && Environment.ProcessPath is {} setupLinkHandler)SetupLinkInbox.Register(setupLinkHandler,ex=>Store.Log(ex));
 
         if(diagnosticPath!=null) _=Diagnostics.Run(this,overlay,diagnosticPath);
         else
@@ -582,12 +585,15 @@ public sealed partial class App : Application
         return saved;
     }
     internal void ShowSettings(string category){ShowSettings();settingsWindow?.OpenCategory(category);}
+    internal void OpenSetupLink(string link){ShowSettings();settingsWindow?.OpenIncomingSetup(link);}
     public void ShowSettings()
     {
         overlay?.Collapse();
         if(settingsWindow==null) { settingsWindow=new SettingsWindow(this);settingsWindow.Closed+=(_,_)=>settingsWindow=null; }
         if(diagnosticMode)settingsWindow.ShowActivated=false;
         settingsWindow.Show();if(!diagnosticMode)settingsWindow.Activate();
+        // A setup link someone opened: show what it holds; nothing changes until the person chooses.
+        if(!diagnosticMode && SetupLinkInbox.Take() is {} setupLink)settingsWindow.OpenIncomingSetup(setupLink);
     }
     public void Notify(string title,string text)
     { PostNotice(new("failure",title,text)); }
