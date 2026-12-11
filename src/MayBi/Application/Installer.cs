@@ -92,17 +92,18 @@ internal static class Installer
         ExplorerRoutingRegistration.MaintainAfterInstall(Path.Combine(previous,"MayBi.exe"),executable);
         RemoveRetiredHostFiles(target,source);
         File.WriteAllText(Path.Combine(target,"Uninstall.ps1"),Uninstaller);
-        foreach(var name in new[]{"LICENSE","START-SHELL-APACHE-LICENSE.txt","EVERYTHING-ES-LICENSE.txt","LUCIDE-LICENSE.txt","MANROPE-OFL.txt","NAudio-LICENSE.txt","System.Speech-LICENSE.txt","DOTNET-LICENSE.txt","DOTNET-ThirdPartyNotices.txt","ROMAJI-ThirdPartyNotices.txt","LYRICS-LANGUAGE-LICENSE.txt","WINGET-INDEX-LICENSE.txt","ScreenRecorderLib-LICENSE.txt","QRCoder-LICENSE.txt","ZXing.Net-LICENSE.txt","WEBVIEW2-LICENSE.txt","WEBVIEW2-NOTICE.txt","FILES-SHELL-SELECTION-LICENSE.txt","FFmpeg-NOTICE.txt","STEAM-GAMES-IN-EXPLORER-LICENSE.txt","MACOS-MINIMIZE-ANIMATION-LICENSE.txt","FILE-OPERATION-STYLER-GPL-3.0.txt"})
+        foreach(var name in new[]{"LICENSE","START-SHELL-APACHE-LICENSE.txt","EVERYTHING-ES-LICENSE.txt","LUCIDE-LICENSE.txt","MANROPE-OFL.txt","NAudio-LICENSE.txt","System.Speech-LICENSE.txt","DOTNET-LICENSE.txt","DOTNET-ThirdPartyNotices.txt","ROMAJI-ThirdPartyNotices.txt","LYRICS-LANGUAGE-LICENSE.txt","WINGET-INDEX-LICENSE.txt","ScreenRecorderLib-LICENSE.txt","QRCoder-LICENSE.txt","ZXing.Net-LICENSE.txt","WEBVIEW2-LICENSE.txt","WEBVIEW2-NOTICE.txt","FILES-SHELL-SELECTION-LICENSE.txt","FFmpeg-NOTICE.txt","STEAM-GAMES-IN-EXPLORER-LICENSE.txt","MACOS-MINIMIZE-ANIMATION-LICENSE.txt","FILE-OPERATION-STYLER-GPL-3.0.txt","WINDOWS-11-SETTINGS-STYLER-GPL-3.0.txt"})
         {
             using var license=typeof(Installer).Assembly.GetManifestResourceStream("MayBi."+name);
             if(license!=null){using var reader=new StreamReader(license);File.WriteAllText(Path.Combine(target,name),reader.ReadToEnd());}
         }
-        const string previewSourceName = "MayBi.FileOperationPreview-1.5.0-source.zip";
-        using (var sourceArchive = typeof(Installer).Assembly.GetManifestResourceStream("MayBi." + previewSourceName))
+        // GPL components ship their corresponding source next to the license text.
+        foreach (string sourceName in CorrespondingSourceArchives)
         {
+            using var sourceArchive = typeof(Installer).Assembly.GetManifestResourceStream("MayBi." + sourceName);
             if (sourceArchive != null)
             {
-                using var output = File.Create(Path.Combine(target, previewSourceName));
+                using var output = File.Create(Path.Combine(target, sourceName));
                 sourceArchive.CopyTo(output);
             }
         }
@@ -132,6 +133,7 @@ internal static class Installer
             RemovePreviousFiles(previous,source);
         }
     }
+    private static readonly string[] CorrespondingSourceArchives={"MayBi.FileOperationPreview-1.5.0-source.zip","MayBi.NativeSettingsStyler-1.2.1-source.zip"};
     // Only migration cleanup: the application no longer contains a separate renderer/worker.
     internal static readonly string[] RetiredHostFiles={"MayBi.UI.exe","MayBi.Core.exe","MayBi.ico","NATIVE-ThirdPartyNotices.txt","RUST-Library-COPYRIGHT.html"};
     internal static void RemoveRetiredHostFiles(string folder,string source)
@@ -143,7 +145,7 @@ internal static class Installer
     {
         RemoveRetiredHostFiles(folder,source);
         // Moving an installation removes only shipped files, never unrelated files.
-        foreach(string name in new[]{"MayBi.exe","Uninstall.ps1","MayBi.FileOperationPreview-1.5.0-source.zip","LICENSE","START-SHELL-APACHE-LICENSE.txt","EVERYTHING-ES-LICENSE.txt","LUCIDE-LICENSE.txt","MANROPE-OFL.txt","NAudio-LICENSE.txt","System.Speech-LICENSE.txt","DOTNET-LICENSE.txt","DOTNET-ThirdPartyNotices.txt","ROMAJI-ThirdPartyNotices.txt","LYRICS-LANGUAGE-LICENSE.txt","WINGET-INDEX-LICENSE.txt","ScreenRecorderLib-LICENSE.txt","QRCoder-LICENSE.txt","ZXing.Net-LICENSE.txt","WEBVIEW2-LICENSE.txt","WEBVIEW2-NOTICE.txt","FILES-SHELL-SELECTION-LICENSE.txt","FFmpeg-NOTICE.txt","STEAM-GAMES-IN-EXPLORER-LICENSE.txt","MACOS-MINIMIZE-ANIMATION-LICENSE.txt","FILE-OPERATION-STYLER-GPL-3.0.txt"})
+        foreach(string name in new[]{"MayBi.exe","Uninstall.ps1","MayBi.FileOperationPreview-1.5.0-source.zip","MayBi.NativeSettingsStyler-1.2.1-source.zip","LICENSE","START-SHELL-APACHE-LICENSE.txt","EVERYTHING-ES-LICENSE.txt","LUCIDE-LICENSE.txt","MANROPE-OFL.txt","NAudio-LICENSE.txt","System.Speech-LICENSE.txt","DOTNET-LICENSE.txt","DOTNET-ThirdPartyNotices.txt","ROMAJI-ThirdPartyNotices.txt","LYRICS-LANGUAGE-LICENSE.txt","WINGET-INDEX-LICENSE.txt","ScreenRecorderLib-LICENSE.txt","QRCoder-LICENSE.txt","ZXing.Net-LICENSE.txt","WEBVIEW2-LICENSE.txt","WEBVIEW2-NOTICE.txt","FILES-SHELL-SELECTION-LICENSE.txt","FFmpeg-NOTICE.txt","STEAM-GAMES-IN-EXPLORER-LICENSE.txt","MACOS-MINIMIZE-ANIMATION-LICENSE.txt","FILE-OPERATION-STYLER-GPL-3.0.txt","WINDOWS-11-SETTINGS-STYLER-GPL-3.0.txt"})
         {
             string path=Path.Combine(folder,name);if(string.Equals(path,source,StringComparison.OrdinalIgnoreCase))continue;
             try{if(File.Exists(path))File.Delete(path);}catch(IOException){}catch(UnauthorizedAccessException){}

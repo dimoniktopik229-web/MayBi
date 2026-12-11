@@ -302,9 +302,9 @@ internal static class SettingsGalleryDiagnostics
                 available.Contains("general-control:"+mod.ModId)&&SettingsWindow.AuditSearchIndex().Any(item=>
                     item.Category=="WindowsIntegration"&&item.Control=="general-control:"+mod.ModId)));
         check("Author references and working Windows appearance controls have distinct actions",
-            new[]{"file-operation-styler","windows-11-settings-styler"}.All(id=>
+            new[]{"file-operation-styler"}.All(id=>
                 SettingsWindow.SettingTree(page).OfType<Button>().Any(button=>Id(button)=="general-control:"+id))&&
-            new[]{"invisible-borders","macos-minimize-animation","explorer-steam-games","modern-run-dialog-ui"}.All(id=>
+            new[]{"invisible-borders","macos-minimize-animation","explorer-steam-games","modern-run-dialog-ui","windows-11-settings-styler"}.All(id=>
                 SettingsWindow.SettingTree(page).OfType<CheckBox>().Any(box=>Id(box)=="general-control:"+id)));
         check("Native Windows Run exposes author choices and a separate live preview action",
             new[]{"native-run-dialog-layout","native-run-dialog-theme","native-run-dialog-width","native-run-dialog-preview"}
@@ -443,10 +443,14 @@ internal static class SettingsGalleryDiagnostics
         var settingsStyle=SettingsWindow.AuditSearchIndex().First(item=>item.Control=="general-control:windows-11-settings-styler");
         window.OpenSettingsSearchResult(settingsStyle);
         await Settle();
-        check("System Settings styling opens its author preview without offering an inactive toggle",
+        check("System Settings styling opens its author preview with a theme picker and a toggle that stays off in diagnostics",
             SettingsWindow.SettingTree(window).Any(element=>Id(element)=="windhawk-author-preview:windows-11-settings-styler")&&
             SettingsWindow.SettingTree(window).OfType<ComboBox>().Any(choice=>
-                Id(choice)=="windows-settings-styler-author-theme"&&choice.Items.Count==9));
+                Id(choice)=="windows-settings-styler-author-theme"&&choice.Items.Count==9)&&
+            SettingsWindow.SettingTree(window).OfType<ComboBox>().Any(choice=>
+                Id(choice)=="windows-settings-styler-theme"&&choice.Items.Count==9)&&
+            SettingsWindow.SettingTree(window).OfType<CheckBox>().Any(box=>
+                Id(box)==settingsStyle.Control&&!box.IsEnabled));
 
         var steamStyle=SettingsWindow.AuditSearchIndex().First(item=>item.Control=="general-control:explorer-steam-games");
         window.OpenSettingsSearchResult(steamStyle);

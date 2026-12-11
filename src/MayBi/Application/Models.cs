@@ -146,6 +146,7 @@ public sealed partial class Settings
         NormalizePresetSchedule();
         NormalizeLocalMedia();
         NormalizeNativeRunDialog();
+        NormalizeNativeSettingsStyler();
         NormalizeSteamExplorerSettings();
         StartupMode=StartupTransition.Normalize(StartupMode);
         // Imported preferences cannot enable the upstream updater in this fork.

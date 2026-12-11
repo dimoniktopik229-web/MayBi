@@ -23,6 +23,9 @@ public sealed partial class SettingsWindow
                 case "modern-run-dialog-ui":
                     AddNativeRunDialogControls(entry.ModId,controls,supplements);
                     break;
+                case "windows-11-settings-styler":
+                    AddNativeSettingsStylerControls(entry.ModId,controls,supplements);
+                    break;
                 case "invisible-borders":
                     AddSystemBorderControls(entry.ModId, controls, supplements);
                     break;

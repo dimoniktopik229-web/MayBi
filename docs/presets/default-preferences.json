@@ -271,6 +271,8 @@
   "NativeRunDialogWidth": "default",
   "NativeRunDialogCustomBackground": "",
   "NativeRunDialogCustomCornerRadius": -1,
+  "SettingsStylerEnabled": false,
+  "SettingsStylerTheme": "Translucent Seamless",
   "ControlFill": "#16171B",
   "ControlBorder": "#303238",
   "SelectionFill": "#34373E",
