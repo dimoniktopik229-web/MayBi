@@ -102,6 +102,13 @@ public sealed partial class SettingsWindow
             new("resetAll", "Reset all preferences", "Stages the reset and saves a backup when you apply it.", "resetAll"),
             new("restore", "Restore last preference backup", "Loads the last backup into the draft so you can review it before applying.", "restore")
         ]),
+        new("Transfer settings", "Save and load settings", "Save all settings, or one section, to a file and load them on another PC.", "backup", "transfer",
+        [
+            new("exportAll", "Save all settings to a file", "Writes every preference to a .maybi-backup file. Notes, keys and history are not included.", "folder"),
+            new("backupScope", "Section to save", "Choose which settings section a partial save writes.", "choose"),
+            new("exportPart", "Save the selected section", "Writes only the selected section, such as MayDock or the library.", "folder"),
+            new("importFile", "Load settings from a file", "Loads a backup into the draft so you can review it before applying.", "restore")
+        ]),
         new("Private diagnostics", "Private diagnostics and recovery", "Report preview, export and storage recovery.", "shield", "privacy",
         [
             new("report", "Private diagnostics report preview", "Review the technical information included in the report.", "report"),
@@ -165,6 +172,10 @@ public sealed partial class SettingsWindow
         controls["resetSection"] = GeneralAction("Reset selected category","Prepare",()=>ResetPreferences(generalResetCategory));
         controls["resetAll"] = GeneralAction("Reset all preferences","Prepare",()=>ResetPreferences(null));
         controls["restore"] = GeneralAction("Restore last preference backup","Prepare",RestorePreferences);
+        controls["exportAll"] = GeneralAction("Save all settings to a file","Save",()=>ExportSettingsBackup(null));
+        controls["backupScope"] = BackupScopeBox();
+        controls["exportPart"] = GeneralAction("Save the selected section","Save",()=>ExportSettingsBackup(backupCategory));
+        controls["importFile"] = GeneralAction("Load settings from a file","Load",ImportSettingsBackup);
         controls["all"] = GeneralSwitch(Draft.SettingsShowAll,value=>
         {
             revealAllSettings = false;

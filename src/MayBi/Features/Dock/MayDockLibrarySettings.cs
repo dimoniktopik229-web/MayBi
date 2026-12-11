@@ -128,7 +128,7 @@ internal static class MayDockLibraryPolicy
         }
         if(s.MayDockLibraryMode is not ("All" or "Mine"))s.MayDockLibraryMode="Mine";
         var ids=s.MayDockLibraryApps.Select(Id).ToHashSet(Match);
-        if(s.MayDockLibrarySortMode is not ("Original" or "NameAscending" or "NameDescending" or "Category" or "Recent"))s.MayDockLibrarySortMode="Original";
+        if(s.MayDockLibrarySortMode is not ("Original" or "NameAscending" or "NameDescending" or "Category" or "Recent" or "MostUsed"))s.MayDockLibrarySortMode="Original";
         s.MayDockLibraryPages=(s.MayDockLibraryPages??[]).Where(p=>p!=null&&(s.MayDockLibraryPagesInitialized?!string.IsNullOrWhiteSpace(p.Id):ids.Contains(p.Id))).DistinctBy(p=>p.Id,Match).Take(MaxApps).ToList();
         var assigned=new HashSet<string>(Match);
         foreach(var p in s.MayDockLibraryPages)
@@ -233,9 +233,20 @@ internal static class MayDockLibraryPolicy
     internal static IReadOnlyList<Shortcut> AllApps(Settings s,string query="",string? category=null,bool categoriesReady=true,bool includePersonal=false)
     {
         query=query.Trim();
-        bool Matches(Shortcut item)=>query.Length==0||item.Name.Contains(query,StringComparison.CurrentCultureIgnoreCase)||DockPersonalization.Name(s,Id(item),item.Name).Contains(query,StringComparison.CurrentCultureIgnoreCase);
         var source=includePersonal?s.MayDockLibraryCatalog.Concat(s.MayDockLibraryApps):s.MayDockLibraryCatalog;
-        IEnumerable<Shortcut> visible=MayDockLibraryCatalog.GroupApps(source).Where(g=>Matches(g.Main)||g.Alternatives.Any(Matches)).Select(g=>g.Main);
+        // A group matches through its main shortcut or any related shortcut; keep the best score for ranking.
+        var scores=new Dictionary<string,int>(Match);
+        bool hideUtilities=!s.MayDockLibraryShowUtilities;
+        var personal=hideUtilities?s.MayDockLibraryApps.Select(Id).ToHashSet(Match):null;
+        IEnumerable<Shortcut> visible=MayDockLibraryCatalog.GroupApps(source).Where(g=>
+        {
+            // Uninstallers, help files and website links stay out of browsing
+            // unless the user asked to see them; search still reaches them.
+            if(query.Length==0)return !hideUtilities||personal!.Contains(Id(g.Main))||!MayDockLibraryUtilities.IsUtility(g.Main);
+            int score=g.Alternatives.Prepend(g.Main).Max(a=>MayDockLibrarySearch.Score(s,a,query));
+            if(score<=0)return false;
+            string key=Id(g.Main);scores[key]=Math.Max(score,scores.GetValueOrDefault(key));return true;
+        }).Select(g=>g.Main).ToArray();
         if(includePersonal)visible=visible.DistinctBy(Id,Match);
         if(category!=null&&categoriesReady)visible=visible.Where(a=>MayDockCategorization.Category(a,s)==category);
         string mode=s.MayDockLibrarySortMode=="Original"&&s.MayDockLibrarySortByCategory?"Category":s.MayDockLibrarySortMode;
@@ -245,10 +256,19 @@ internal static class MayDockLibraryPolicy
             "NameDescending"=>visible.OrderByDescending(a=>DockPersonalization.Name(s,Id(a),a.Name),StringComparer.CurrentCultureIgnoreCase),
             "Category" when categoriesReady=>MayDockCategorization.Sort(visible,s),
             "Recent"=>visible.OrderByDescending(a=>s.MayDockLibraryAddedAt.GetValueOrDefault(Id(a))).ThenBy(a=>DockPersonalization.Name(s,Id(a),a.Name),StringComparer.CurrentCultureIgnoreCase),
+            "MostUsed"=>MostUsed(s,visible),
             _=>visible
         };
+        // While searching, the best match comes first; equal matches keep the chosen order.
+        if(query.Length>0)visible=visible.OrderByDescending(a=>scores.GetValueOrDefault(Id(a)))
+            .ThenByDescending(a=>s.MayDockLibraryUsage.TryGetValue(Id(a),out var usage)?usage.Count:0);
         return visible.ToArray();
     }
+    // Most opened first, then most recently opened; never-opened apps keep their name order last.
+    internal static IEnumerable<Shortcut> MostUsed(Settings s,IEnumerable<Shortcut> apps)=>apps
+        .OrderByDescending(a=>s.MayDockLibraryUsage.TryGetValue(Id(a),out var usage)?usage.Count:0)
+        .ThenByDescending(a=>s.MayDockLibraryUsage.TryGetValue(Id(a),out var usage)?usage.LastOpened:0)
+        .ThenBy(a=>DockPersonalization.Name(s,Id(a),a.Name),StringComparer.CurrentCultureIgnoreCase);
     internal static List<List<Shortcut>> Pages(Settings s,int capacity,string query="",bool all=false,string? category=null,bool categoriesReady=true,IReadOnlyList<Shortcut>? allApps=null)
     {
         capacity=Math.Max(1,capacity);var result=new List<List<Shortcut>>();var page=new List<Shortcut>();
@@ -258,13 +278,12 @@ internal static class MayDockLibraryPolicy
             return SavedPages(s);
         }
         query=query.Trim();var breaks=(all?[]:s.MayDockLibraryPageBreaks).ToHashSet(Match);
-        bool Matches(Shortcut item)=>query.Length==0||item.Name.Contains(query,StringComparison.CurrentCultureIgnoreCase)||DockPersonalization.Name(s,Id(item),item.Name).Contains(query,StringComparison.CurrentCultureIgnoreCase);
         // The library window also needs this filtered/sorted snapshot for its
         // category counts. Share it rather than grouping the catalogue twice.
         bool globalSearch=s.MayDockLibrarySearchAllApps&&query.Length>0;
         IEnumerable<Shortcut> visible=globalSearch
             ?AllApps(s,query,categoriesReady:categoriesReady,includePersonal:true)
-            :all?allApps??AllApps(s,query,categoriesReady:categoriesReady):s.MayDockLibraryApps.Where(Matches);
+            :all?allApps??AllApps(s,query,categoriesReady:categoriesReady):MayDockLibrarySearch.Rank(s,s.MayDockLibraryApps,query);
         if(all&&!globalSearch&&category!=null&&categoriesReady)visible=visible.Where(a=>MayDockCategorization.Category(a,s)==category);
         foreach(var app in visible)
         {
@@ -341,13 +360,17 @@ internal static class MayDockLibraryPolicy
         bool free=!all&&!snap;
         double width=layout.TileWidth,height=layout.TileHeight;
         double maxX=Math.Max(0,layout.Width-width-8),maxY=Math.Max(0,layout.Height-height-8);
-        double x=saved?.X??(free?((layout.Width-layout.Columns*layout.CellX)/2+(index%layout.Columns)*layout.CellX)/Math.Max(1,maxX):
+        // Free placement starts from the same centred cells as the grid, so
+        // a new page looks tidy until the user deliberately moves an icon.
+        double x=saved?.X??(free?Math.Max(0,(layout.Width-layout.Columns*layout.CellX)/2+(layout.CellX-width)/2-4+(index%layout.Columns)*layout.CellX)/Math.Max(1,maxX):
             layout.Columns<=1?0:(double)(index%layout.Columns)/(layout.Columns-1));
-        double y=saved?.Y??(free?((index/layout.Columns)*layout.CellY)/Math.Max(1,maxY):
+        double y=saved?.Y??(free?Math.Max(0,(layout.CellY-height)/2-4+(index/layout.Columns)*layout.CellY)/Math.Max(1,maxY):
             layout.Rows<=1?0:(double)(index/layout.Columns)/(layout.Rows-1));
         if(grid?.TryGetValue(id,out var location)==true)(x,y)=location;
         double icon=all?layout.Icon:Math.Min(ItemSize(settings,id,(int)layout.Icon),Math.Max(32,Math.Min(layout.CellX-24,layout.CellY-46)));
-        return new(icon,new Rect(4+Math.Clamp(x,0,1)*maxX,4+Math.Clamp(y,0,1)*maxY,width,height));
+        // Whole device-independent pixels keep columns visibly straight;
+        // fractional offsets blur edges and make neighbours look uneven.
+        return new(icon,new Rect(Math.Round(4+Math.Clamp(x,0,1)*maxX),Math.Round(4+Math.Clamp(y,0,1)*maxY),width,height));
     }
 
     internal static void SetPagePlacement(Settings s,MayDockLibraryPageSettings page,bool snap,IReadOnlyDictionary<string,(double X,double Y)> positions)
@@ -508,6 +531,33 @@ internal static class MayDockLibraryPolicy
             var nearest=cells.OrderBy(c=>Math.Pow(c.X-x,2)+Math.Pow(c.Y-y,2)).First();cells.Remove(nearest);result[id]=nearest;
         }
         return result;
+    }
+    /// <summary>Moves every unlocked app on a page to the nearest whole cell of the regular lattice.</summary>
+    internal static bool AlignPage(Settings s,MayDockLibraryPageSettings page,IReadOnlyList<Shortcut> items,int columns,int rows)
+    {
+        columns=Math.Max(1,columns);rows=Math.Max(1,rows);double cx=Math.Max(1,columns-1),cy=Math.Max(1,rows-1);
+        var cells=Enumerable.Range(0,columns*rows).Select(i=>(X:columns<=1?0:(i%columns)/cx,Y:rows<=1?0:(i/columns)/cy)).ToList();
+        bool changed=page.PrecisePositions||!page.PreservePositions;
+        MayDockLibraryPosition? Saved(string id)=>s.MayDockLibraryPositions.FirstOrDefault(p=>Match.Equals(p.Id,id));
+        (double X,double Y) Take((double X,double Y) desired)
+        {
+            var nearest=cells.OrderBy(c=>Math.Pow(c.X-desired.X,2)+Math.Pow(c.Y-desired.Y,2)).First();cells.Remove(nearest);return nearest;
+        }
+        // Locked apps stay exactly where they are and reserve their cell first.
+        foreach(var item in items)
+        {
+            string id=Id(item);if(!MayDockLibraryCustomization.IsLocked(s,id)||Saved(id) is not {} locked||cells.Count==0)continue;Take((locked.X,locked.Y));
+        }
+        for(int i=0;i<items.Count&&cells.Count>0;i++)
+        {
+            string id=Id(items[i]);if(MayDockLibraryCustomization.IsLocked(s,id)&&Saved(id)!=null)continue;
+            var saved=Saved(id);var target=Take(saved!=null?(saved.X,saved.Y):(columns<=1?0:(i%columns)/cx,rows<=1?0:(i/columns)/cy));
+            if(saved==null){saved=new(){Id=id};s.MayDockLibraryPositions.Add(saved);changed=true;}
+            if(Math.Abs(saved.X-target.X)>.00001||Math.Abs(saved.Y-target.Y)>.00001)changed=true;
+            saved.X=target.X;saved.Y=target.Y;
+        }
+        page.PrecisePositions=false;page.PreservePositions=true;if(!(page.SnapToGrid??s.MayDockLibrarySnapToGrid))page.SnapToGrid=true;
+        return changed;
     }
     internal static bool Place(Settings s,string id,double x,double y,int columns,int rows,int? pageCapacity=null)
     {

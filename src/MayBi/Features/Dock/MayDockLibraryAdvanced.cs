@@ -58,6 +58,7 @@ internal static class MayDockLibraryAdvanced
         s.MayDockLibraryLabelSize=Math.Clamp(s.MayDockLibraryLabelSize,10,20);
         if(s.MayDockLibraryLabelMode is not ("Always" or "Hover"))s.MayDockLibraryLabelMode="Always";
         s.MayDockLibraryShadow=Math.Clamp(s.MayDockLibraryShadow,0,100);
+        MayDockLibraryPreferences.Normalize(s);
         if(!Shapes.Contains(s.MayDockLibraryIconShape))s.MayDockLibraryIconShape="Rounded";
         s.MayDockLibraryRibbonPins=(s.MayDockLibraryRibbonPins??[]).Where(DockPersonalization.ValidId).Distinct(StringComparer.OrdinalIgnoreCase).Take(12).ToList();
         s.MayDockSmartCollections=(s.MayDockSmartCollections??[]).Where(c=>c!=null&&Guid.TryParseExact(c.Id,"N",out _)).DistinctBy(c=>c.Id).Take(24).ToList();
@@ -85,8 +86,9 @@ internal static class MayDockLibraryAdvanced
             &&(collection.TargetContains.Length==0||a.Target.Contains(collection.TargetContains,StringComparison.OrdinalIgnoreCase))
             &&(collection.Category.Length==0||categoriesReady&&MayDockCategorization.Category(a,s)==collection.Category)
             &&(!collection.UsedOnly||s.MayDockLibraryUsage.ContainsKey(MayDockLibraryPolicy.Id(a)))
-            &&(query.Trim().Length==0||DockPersonalization.Name(s,MayDockLibraryPolicy.Id(a),a.Name).Contains(query.Trim(),StringComparison.CurrentCultureIgnoreCase)))
-        .OrderBy(a=>a.Name,StringComparer.CurrentCultureIgnoreCase).ToArray();
+            &&(query.Trim().Length==0||MayDockLibrarySearch.Score(s,a,query)>0))
+        .OrderByDescending(a=>query.Trim().Length==0?0:MayDockLibrarySearch.Score(s,a,query))
+        .ThenBy(a=>a.Name,StringComparer.CurrentCultureIgnoreCase).ToArray();
     internal static IReadOnlyList<Shortcut> Ribbon(Settings s,IReadOnlyList<Shortcut> ranked)
     {
         var known=MayDockLibraryExtras.KnownApps(s).ToDictionary(MayDockLibraryPolicy.Id,StringComparer.OrdinalIgnoreCase);
