@@ -28,7 +28,16 @@ internal static class MayBiAutoUpdate
                 }
                 catch(Exception error) when(error is IOException or InvalidDataException){staged=null;}
             }
-            string path=await MayBiReleaseDownload.Download(feed.Identity,release,Path.Combine(app.Store.DirectoryPath,"release-downloads"),OfficialUpdates.VerifyFile,OfficialUpdates.InspectSetup,progress:progress);
+            string versionText=release.Version.ToString(3);long size=release.Installer.Size;
+            void Island(int percent)=>app.Dispatcher.BeginInvoke(()=>app.Progress?.UpdateRelease(versionText,percent,size));
+            Island(0);
+            string path;
+            try
+            {
+                path=await MayBiReleaseDownload.Download(feed.Identity,release,Path.Combine(app.Store.DirectoryPath,"release-downloads"),OfficialUpdates.VerifyFile,OfficialUpdates.InspectSetup,
+                    progress:new Progress<int>(percent=>{Island(percent);progress?.Report(percent);}));
+            }
+            finally{Island(-1);}
             staged=new(path,release.Installer.Hash,release.Version);
             return staged;
         }

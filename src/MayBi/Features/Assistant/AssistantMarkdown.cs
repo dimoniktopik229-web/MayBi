@@ -12,7 +12,7 @@ namespace MayBi;
 // displayed separately; this renderer never executes HTML or scripts.
 internal static class AssistantMarkdown
 {
-    private static readonly Regex inline=new(@"(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|\[[^\]\n]+\]\(https?://[^\s)]+\))",RegexOptions.Compiled,TimeSpan.FromMilliseconds(100));
+    private static readonly Regex inline=new(@"(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|\[[^\]\n]+\]\(https?://[^\s)]+\)|https?://[^\s)<>]*[^\s)<>.,;:!?])",RegexOptions.Compiled,TimeSpan.FromMilliseconds(100));
     internal static FrameworkElement Render(string source)
     {
         try{return RenderCore(source);}catch(RegexMatchTimeoutException){return UI.Text(source[..Math.Min(source.Length,24000)],13);}
@@ -49,6 +49,11 @@ internal static class AssistantMarkdown
             if(value.StartsWith('`'))target.Inlines.Add(new Run(value[1..^1]){FontFamily=new FontFamily("Consolas"),Background=UI.Brush("#282E38")});
             else if(value.StartsWith("**") || value.StartsWith("__"))target.Inlines.Add(new Bold(new Run(value[2..^2])));
             else if(value.StartsWith('*'))target.Inlines.Add(new Italic(new Run(value[1..^1])));
+            else if(value.StartsWith("http",StringComparison.Ordinal))
+            {
+                string bare=value;var link=new Hyperlink(new Run(bare)){Foreground=UI.Brush("#ADC8EA"),ToolTip=bare};
+                link.Click+=(_,_)=>{try{if(Uri.TryCreate(bare,UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https" && uri.UserInfo.Length==0)ShortcutService.Open(new(){Target=bare});}catch{}};target.Inlines.Add(link);
+            }
             else
             {
                 int split=value.IndexOf("](",StringComparison.Ordinal);string url=value[(split+2)..^1];var link=new Hyperlink(new Run(value[1..split])){Foreground=UI.Brush("#ADC8EA"),ToolTip=url};

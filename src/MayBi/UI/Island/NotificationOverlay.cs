@@ -84,7 +84,7 @@ public sealed partial class OverlayWindow
         if(app.Notifications.Count>1)Right(NoticeAction("trash","Clear all",()=>{Collapse();app.Notifications.Clear();}));
         noticeNext=NoticeAction("next","Next",()=>{Collapse();app.Notifications.Dismiss();OpenNotice(true);});noticeNext.IsEnabled=app.Notifications.Count>1;noticeNext.Visibility=noticeNext.IsEnabled?Visibility.Visible:Visibility.Collapsed;Right(noticeNext);
         toolbar.Children.Add(left);
-        if(notice.Kind=="updates")left.Children.Add(NoticeAction("reset","Open Updates",()=>{Collapse();app.Notifications.Dismiss();app.ShowSettings("Updates");}));
+        if(notice.Kind=="updates"){var open=UI.Button(Localization.Text("Open Updates"),()=>{Collapse();app.Notifications.Dismiss();app.ShowSettings("Updates");},true);open.Margin=new(6,0,6,0);open.Padding=new(12,4,12,4);System.Windows.Automation.AutomationProperties.SetAutomationId(open,"Open Updates");left.Children.Add(open);}
         string[] paths=(notice.Files??Array.Empty<string>()).Where(File.Exists).Take(40).ToArray();
         if(paths.Length>0)
         {

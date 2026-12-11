@@ -30,6 +30,7 @@ internal sealed class MayBiReleaseFeed : IDisposable
     internal MayBiRelease? Available {get;private set;}
     internal Uri? ReleasePage=>Available?.Page??identity?.LatestPage;
     internal string Status {get;private set;}
+    internal System.Collections.Generic.IReadOnlyList<MayBiReleaseNotes> History {get;private set;}=Array.Empty<MayBiReleaseNotes>();
     internal event Action<MayBiRelease>? UpdateAvailable;
     internal event Action? Changed;
     internal event Action? BackgroundReleaseChecked;
@@ -71,6 +72,22 @@ internal sealed class MayBiReleaseFeed : IDisposable
             Changed?.Invoke();
             if(!manual && checkedRelease && Available?.Installer!=null)BackgroundReleaseChecked?.Invoke();
         }
+    }
+    // Release notes of recent versions for the Updates page. Failures leave the previous list in place.
+    internal async Task LoadHistory()
+    {
+        if(identity==null)return;
+        try
+        {
+            using var response=await http.GetAsync(identity.HistoryEndpoint,HttpCompletionOption.ResponseHeadersRead,lifetime.Token);
+            if(!response.IsSuccessStatusCode)return;
+            using var stream=await response.Content.ReadAsStreamAsync(lifetime.Token);
+            using var bytes=new MemoryStream();byte[] buffer=new byte[8192];int count;
+            while((count=await stream.ReadAsync(buffer,lifetime.Token))>0){if(bytes.Length+count>2*1024*1024)return;bytes.Write(buffer,0,count);}
+            History=identity.ParseHistory(System.Text.Encoding.UTF8.GetString(bytes.ToArray()));
+            Changed?.Invoke();
+        }
+        catch(Exception){}
     }
     public void Dispose(){lifetime.Cancel();http.Dispose();lifetime.Dispose();}
 }

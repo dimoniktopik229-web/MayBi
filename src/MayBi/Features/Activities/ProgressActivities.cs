@@ -9,7 +9,7 @@ using System.Windows.Threading;
 
 namespace MayBi;
 
-internal enum ProgressSource { Steam, Browser, Copy, MayBi }
+internal enum ProgressSource { Steam, Browser, Copy, MayBi, Update }
 internal enum ProgressOperationState { Running, Paused, Cancelled, Failed, Completed }
 
 // One running transfer shown on the island. Fraction is null when the total is unknown.
@@ -52,7 +52,7 @@ internal static class ProgressText
     internal static string Icon(ProgressSource source,string verb)=>source switch{ProgressSource.Steam=>"gamepad",ProgressSource.Copy=>verb=="Moving"?"folder":"copy",_=>"downloads"};
     internal static string SourceName(ProgressSource source,string verb)=>Localization.Text(source switch
     {
-        ProgressSource.Steam=>"Steam",ProgressSource.Browser=>"Browser",ProgressSource.MayBi=>"MayBi download",
+        ProgressSource.Steam=>"Steam",ProgressSource.Browser=>"Browser",ProgressSource.MayBi=>"MayBi download",ProgressSource.Update=>"MayBi update",
         _=>verb switch{"Moving"=>"Moving files","Deleting"=>"Deleting files",_=>"Copying files"}
     });
     internal static double? Eta(long? total,long done,double speed)=>total is long t&&t>done&&speed>1?(t-done)/speed:null;
@@ -260,6 +260,13 @@ internal sealed class ProgressActivities : IDisposable
             ?new[]{new ProgressOperation("maybi-url",ProgressSource.MayBi,snapshot.Name.Length>0?snapshot.Name:Localization.Text("MayBi download"),snapshot.Progress,snapshot.Received,snapshot.Total,snapshot.BytesPerSecond,snapshot.SecondsRemaining,NotifyWhenDone:false)}
             :Array.Empty<ProgressOperation>();
         Publish(ProgressSource.MayBi,operations,false);
+    }
+    // Download of a new MayBi version; percent < 0 clears the entry.
+    internal void UpdateRelease(string version,int percent,long size)
+    {
+        var operations=percent<0?Array.Empty<ProgressOperation>()
+            :new[]{new ProgressOperation("maybi-update",ProgressSource.Update,Localization.Format("MayBi {0}",version),Math.Clamp(percent,0,100)/100.0,size*Math.Clamp(percent,0,100)/100,size,0,null,"Downloading",NotifyWhenDone:false)};
+        Publish(ProgressSource.Update,operations,false);
     }
     // Test hook and the single entry point for every source.
     internal void Publish(ProgressSource source,ProgressOperation[] operations,bool announce,DateTimeOffset? sampledAt=null,IReadOnlySet<string>? confirmed=null,

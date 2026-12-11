@@ -2041,7 +2041,7 @@
   "Install & use": "Установка и использование",
   "Install MayBi": "Установить MayBi",
   "Install a Windows speech voice, or choose a local TTS service.": "Установите речевой голос Windows или выберите местную службу TTS.",
-  "Install and restart": "Установите и перезапустите.",
+  "Install and restart": "Установить и перезапустить",
   "Install and select this pack, then connect a chat model first.": "Установите и выберите этот пакет, затем сначала подключите модель чата.",
   "Install folder": "Папка установки",
   "Install models": "Установка моделей",
@@ -10200,5 +10200,8 @@
   "Windows Settings theme": "Тема «Параметров» Windows",
   "While MayBi runs, the selected theme is applied to Windows Settings within a few seconds of opening it. Turning this off or quitting MayBi restores the standard appearance. Use Apply to save the changes.": "Пока MayBi работает, выбранная тема применяется к «Параметрам» Windows через несколько секунд после их открытия. Если выключить функцию или закрыть MayBi, вернётся стандартный вид. Нажмите «Применить», чтобы сохранить изменения.",
   "Windows Settings styling is unavailable in this installation.": "Оформление «Параметров» Windows недоступно в этой установке.",
-  "Experimental: themes were made for the author’s Windows build, so some pages may look different. Nothing is downloaded or sent.": "Экспериментальная функция: темы сделаны для сборки Windows автора, поэтому некоторые страницы могут выглядеть иначе. Ничего не скачивается и не отправляется."
+  "Experimental: themes were made for the author’s Windows build, so some pages may look different. Nothing is downloaded or sent.": "Экспериментальная функция: темы сделаны для сборки Windows автора, поэтому некоторые страницы могут выглядеть иначе. Ничего не скачивается и не отправляется.",
+  "Go to {0}": "Перейти: {0}",
+  "MayBi update": "Обновление MayBi",
+  "New version": "Новая версия"
 }
