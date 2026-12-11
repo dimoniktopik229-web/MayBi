@@ -26,8 +26,11 @@ internal static class SettingsPresetPolicy
 {
     internal const string Document="settings-presets";
     internal const int Limit=24;
-    // Machine-specific choices stay as they are on this PC.
-    private static readonly HashSet<string> Kept=new(StringComparer.Ordinal){"AutoStart","StartupMode","UiLanguage","SettingsShowAll"};
+    internal const int NameLimit=48;
+    internal static StringComparer NameComparer=>StringComparer.CurrentCultureIgnoreCase;
+    // The preset scheduler and machine-specific choices belong to the current profile.
+    private static readonly HashSet<string> Kept=new(StringComparer.Ordinal){"AutoStart","StartupMode","UiLanguage","SettingsShowAll",
+        nameof(Settings.PresetScheduleEnabled),nameof(Settings.PresetScheduleRules),nameof(Settings.PresetScheduleLastAppliedRule)};
 
     internal static string Capture(Settings s)=>JsonSerializer.Serialize(s);
 
@@ -44,7 +47,7 @@ internal static class SettingsPresetPolicy
     }
 
     internal static string Snapshot(SettingsPreset preset,Settings current)=>
-        preset.Shared.Length>0&&SettingsPresetFile.TryRead(preset.Shared,current,out _,out var overlaid)?overlaid:preset.Snapshot;
+        !string.IsNullOrEmpty(preset.Shared)&&SettingsPresetFile.TryRead(preset.Shared,current,out _,out var overlaid)?overlaid:preset.Snapshot;
 
     internal static Settings? Read(string snapshot)
     {
@@ -85,9 +88,9 @@ internal static class SettingsPresetPolicy
     internal static SettingsPresetLibrary Normalize(SettingsPresetLibrary? library)
     {
         library??=new();
-        library.Presets=(library.Presets??new()).Where(p=>p!=null&&!string.IsNullOrWhiteSpace(p.Name)&&p.Snapshot.Length>0)
-            .Select(p=>{p.Name=p.Name.Trim();if(p.Name.Length>48)p.Name=p.Name[..48];return p;})
-            .DistinctBy(p=>p.Name,StringComparer.CurrentCultureIgnoreCase).Take(Limit).ToList();
+        library.Presets=(library.Presets??new()).Where(p=>p!=null&&!string.IsNullOrWhiteSpace(p.Name)&&!string.IsNullOrEmpty(p.Snapshot))
+            .Select(p=>{p.Name=p.Name.Trim();if(p.Name.Length>NameLimit)p.Name=p.Name[..NameLimit];return p;})
+            .DistinctBy(p=>p.Name,NameComparer).Take(Limit).ToList();
         return library;
     }
 
@@ -96,8 +99,8 @@ internal static class SettingsPresetPolicy
     {
         name=name.Trim();
         if(name.Length==0)return false;
-        if(name.Length>48)name=name[..48];
-        int at=library.Presets.FindIndex(p=>p.Name.Equals(name,StringComparison.CurrentCultureIgnoreCase));
+        if(name.Length>NameLimit)name=name[..NameLimit];
+        int at=library.Presets.FindIndex(p=>NameComparer.Equals(p.Name,name));
         var preset=new SettingsPreset{Name=name,Saved=now,Snapshot=Capture(s)};
         if(at>=0){library.Presets[at]=preset;return true;}
         if(library.Presets.Count>=Limit)return false;

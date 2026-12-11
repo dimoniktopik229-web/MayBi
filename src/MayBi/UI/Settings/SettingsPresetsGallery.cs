@@ -87,7 +87,7 @@ public sealed partial class SettingsWindow
         var hint=UI.Caption("A preset keeps all your MayBi settings. A click puts it into the draft: Apply keeps it, Cancel returns your settings.",12,SettingsTheme.Quiet);
         hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new(0,0,0,18);
         // Save the current settings first, so the field is the first thing on the page.
-        var name=UI.Input("Preset name","","Preset name");name.MaxLength=48;name.Width=280;
+        var name=UI.Input("Preset name","","Preset name");name.MaxLength=SettingsPresetPolicy.NameLimit;name.Width=280;
         var status=UI.Caption("",11,SettingsTheme.Quiet);status.Text=notice;status.Margin=new(12,0,0,0);status.VerticalAlignment=VerticalAlignment.Center;
         void SaveCurrent()
         {
@@ -156,7 +156,7 @@ public sealed partial class SettingsWindow
             var empty=UI.Caption("No presets yet. Give your current settings a name above to keep them.",13,SettingsTheme.Quiet);
             empty.Margin=new(2,6,0,0);list=empty;
         }
-        var body=new StackPanel{Margin=new(36,26,28,28),Children={head,hint,saveRow,list}};
+        var body=new StackPanel{Margin=new(36,26,28,28),Children={head,hint,saveRow,PresetScheduleCard(library),list}};
         if(library.Before!=null)
         {
             var back=UI.CaptionButton("Back to before",()=>{ClosePresets();RestoreBeforePreset();});
