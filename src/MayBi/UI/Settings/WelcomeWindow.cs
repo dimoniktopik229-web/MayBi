@@ -63,7 +63,7 @@ internal sealed class WelcomeWindow : StableWindow
         if(step==0)
         {
             body.Children.Add(UI.Text(Localization.Text("Choose a starting point. You can change every choice later."),13,UI.Muted));
-            foreach(var choice in new[]{("Music","Playback, volume, clock and weather"),("Productivity","Focus, timer, notes, tasks and calendar"),("AI","Naby voice, clock and notes · connect your provider next"),("Custom","Recommended MayBi setup · keep the complete default experience")})
+            foreach(var choice in new[]{("Music","Playback, volume, clock and weather"),("Productivity","Focus, timer, notes, tasks and calendar"),("AI","May Ai voice, clock and notes · connect your provider next"),("Custom","Recommended MayBi setup · keep the complete default experience")})
             {
                 var content=new StackPanel();content.Children.Add(UI.Text((choice.Item1=="Custom"?"Recommended":choice.Item1)+(purpose==choice.Item1?" · Selected":""),16));var hint=UI.Text(choice.Item2,12,UI.Muted);hint.Margin=new(0,5,0,0);content.Children.Add(hint);
                 var button=UI.CaptionButton(choice.Item1,()=>{purpose=choice.Item1;ChoosePurpose();Render();});button.Content=content;button.Padding=new(16);button.Margin=new(0,10,0,0);button.HorizontalContentAlignment=HorizontalAlignment.Left;button.Background=UI.Brush(purpose==choice.Item1?app.Settings.SelectionFill:app.Settings.ControlFill);body.Children.Add(button);

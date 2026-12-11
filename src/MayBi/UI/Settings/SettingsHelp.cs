@@ -10,7 +10,7 @@ public sealed partial class SettingsWindow
         ["Ambient sensitivity"]="Amplifies the visual response to measured media audio without changing playback volume. 100% uses the original level.",
         ["Ambient spread"]="Make the light fill more or less of the panel.",
         ["Notification lifetime"]="Time before an unopened indicator expires. Open details and active interaction pause expiry.",
-        ["Scheduled quiet hours"]="Silences Naby notifications and completion sounds during the selected local hours.",
+        ["Scheduled quiet hours"]="Silences May Ai notifications and completion sounds during the selected local hours.",
         ["Stopwatch"]="Counts elapsed time, including sleep, and keeps the session after restarting MayBi.",
         ["Display mode"]="Primary stays on the main display. Selected uses your saved display. Follow cursor waits 250 ms on another display and defers during island interaction.",
         ["Notification delivery"]="Notch uses a compact indicator. Windows uses a tray notification. Both sends each once; Off suppresses all. A manually hidden island uses Windows fallback.",

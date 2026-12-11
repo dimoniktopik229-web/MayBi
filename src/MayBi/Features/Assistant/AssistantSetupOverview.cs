@@ -12,7 +12,7 @@ internal sealed partial class AssistantProviderSettings
 {
     private readonly Dictionary<string,StackPanel> setupPages=new();
     private readonly Dictionary<string,Button> setupTabs=new();
-    private readonly TextBlock setupTitle=UI.Heading(Localization.Text("How would you like to use Naby?"),21),setupDescription=UI.Caption("",12,UI.Muted);
+    private readonly TextBlock setupTitle=UI.Heading(Localization.Text("How would you like to use May Ai?"),21),setupDescription=UI.Caption("",12,UI.Muted);
     private readonly TextBlock chatReadiness=UI.Caption("",12),chatDetail=UI.Caption("",11,UI.Muted),voiceReadiness=UI.Caption("",12),voiceDetail=UI.Caption("",11,UI.Muted);
     private Button nextSetup=null!;
     private TextBlock? setupMap;
@@ -44,9 +44,9 @@ internal sealed partial class AssistantProviderSettings
         {
             var group=new StackPanel{Margin=new(0,0,0,24)};group.Children.Add(UI.Heading(Localization.Text(title),17));var detail=UI.Caption(description,13,UI.Muted);detail.Margin=new(0,7,0,12);group.Children.Add(detail);group.Children.Add(AssistantWindow.Pill(action,open));overview.Children.Add(group);
         }
-        Choice("Chat with Naby","Ask questions, paste images and work with your files.","Set up chat",()=>SelectSetupSection("Chat"));
+        Choice("Chat with May Ai","Ask questions, paste images and work with your files.","Set up chat",()=>SelectSetupSection("Chat"));
         Choice("Talk hands-free","Choose a voice, check your microphone and set a wake word.","Set up voice",OpenVoiceSetup);
-        Choice("Use your Hermes agent","Bring your agent's memory and tools into Naby.","Connect Hermes",OpenHermesSetup);
+        Choice("Use your Hermes agent","Bring your agent's memory and tools into May Ai.","Connect Hermes",OpenHermesSetup);
         setupMap=UI.Text(Localization.Text(""),12,UI.Muted);var saved=new Expander{Header=Localization.Text("Your current setup"),Content=setupMap,IsExpanded=false,Margin=new(0,0,0,20)};overview.Children.Add(saved);
         nextSetup=AssistantWindow.Pill("Continue setup",NextSetup,true);nextSetup.HorizontalAlignment=HorizontalAlignment.Left;overview.Children.Add(nextSetup);
         foreach(var body in setupPages.Values)page.Children.Add(body);
@@ -76,7 +76,7 @@ internal sealed partial class AssistantProviderSettings
     {
         if(nextSetup==null)return;
         var ready=ai.Setup;
-        setupTitle.Text=Localization.Text(ready.Chat.Verified?"Your companion is ready":"How would you like to use Naby?");
+        setupTitle.Text=Localization.Text(ready.Chat.Verified?"Your companion is ready":"How would you like to use May Ai?");
         setupDescription.Text=Localization.Text("Choose what you want to do. Your saved setup stays available when you switch between chat and voice.");
         chatReadiness.Text=ready.Chat.Title;chatDetail.Text=ready.Chat.Detail;
         if(voiceSetupSummary!=null)voiceSetupSummary.Text=ai.VoiceConnected?Localization.Text("Microphone on · voice connected"):ai.Setup.Voice.Title;

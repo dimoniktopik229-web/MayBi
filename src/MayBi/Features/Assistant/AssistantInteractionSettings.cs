@@ -14,7 +14,7 @@ internal sealed partial class AssistantProviderSettings
     {
         var p=new StackPanel();var current=ai.Options.WakeWord;
         var enabled=new CheckBox{Content=Localization.Text("Enable wake word on this PC"),IsChecked=current.Enabled,Margin=new(0,4,0,8)};p.Children.Add(enabled);
-        p.Children.Add(UI.Text(Localization.Text("Say a phrase to open Naby voice and start your selected voice connection. Detection uses an installed Windows speech recognizer, separately from your ASR/TTS models."),11,UI.Muted));
+        p.Children.Add(UI.Text(Localization.Text("Say a phrase to open May Ai voice and start your selected voice connection. Detection uses an installed Windows speech recognizer, separately from your ASR/TTS models."),11,UI.Muted));
         var phrase=UI.Input("Wake phrase",current.Phrase);phrase.MaxLength=64;Label(p,"Wake phrase",phrase);
         var recognizer=new ComboBox();Label(p,"Windows recognition language",recognizer);UI.LocalizedName(recognizer,"Wake recognition language");
         var feedback=UI.Text(Localization.Text(""),11,UI.Muted);feedback.Margin=new(0,8,0,8);

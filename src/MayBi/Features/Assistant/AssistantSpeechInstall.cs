@@ -115,7 +115,7 @@ internal sealed partial class AssistantSpeechInstall : IDisposable
             var asr=AssistantOwnSpeech.Asr(options);var tts=AssistantOwnSpeech.Tts(options);
             string managedEngines=Path.GetFullPath(Path.Combine(root,"engines"))+Path.DirectorySeparatorChar;
             foreach(string source in new[]{asr.SourcePath,tts.SourcePath})
-                if(source.Length>0 && (source.StartsWith(managedEngines,StringComparison.OrdinalIgnoreCase) || string.Equals(source,managedEngines.TrimEnd(Path.DirectorySeparatorChar),StringComparison.OrdinalIgnoreCase)))throw new IOException("Keep your model files outside Naby's managed engines folder. Move them to a separate models folder and select them again.");
+                if(source.Length>0 && (source.StartsWith(managedEngines,StringComparison.OrdinalIgnoreCase) || string.Equals(source,managedEngines.TrimEnd(Path.DirectorySeparatorChar),StringComparison.OrdinalIgnoreCase)))throw new IOException("Keep your model files outside May Ai's managed engines folder. Move them to a separate models folder and select them again.");
             if(!HasAsrWeights(asr))throw new IOException("The selected listening pack is not installed. Install it in Automatic setup, or choose your own model file/folder.");
             if(!HasTtsWeights(tts))throw new IOException("The selected speaking pack is not installed. Install it first, or choose your own speaking model.");
             Report("Checking hardware for your model setup…");var hardware=await Scan(token);if(!hardware.Supported)throw new IOException(AssistantSpeechPlatform.NativePackUnavailable);

@@ -102,10 +102,10 @@ internal sealed partial class AssistantProviderSettings
             if(request!=providerRequest || Selected?.Id!=candidate.Id || url.Text.Trim()!=candidate.BaseUrl)return;
             if(string.IsNullOrWhiteSpace(reply.Text))throw new InvalidOperationException("The API responded but returned no text. Select a text/chat model.");
             if(savedConnection)ai.RecordConnectionCheck(candidate,true,candidate.Name+" · "+candidate.Model+" returned a chat response.");
-            ConnectionResult("Connected · "+candidate.Model+" returned a chat response. "+(savedConnection?"Saved connection checked.":"These are draft settings. Save the provider, then check its saved connection.")+" Voice and tools were not tested.",success:true);app.Notify(Localization.Text("Naby AI connected"),candidate.Name+Localization.Text(" · Chat model responded successfully."));
+            ConnectionResult("Connected · "+candidate.Model+" returned a chat response. "+(savedConnection?"Saved connection checked.":"These are draft settings. Save the provider, then check its saved connection.")+" Voice and tools were not tested.",success:true);app.Notify(Localization.Text("May Ai connected"),candidate.Name+Localization.Text(" · Chat model responded successfully."));
         }
         catch(OperationCanceledException){if(request==providerRequest){if(savedConnection && candidate!=null)ai.RecordConnectionCheck(candidate,false,"Connection check timed out. Confirm the server is running and check its address and model.");ConnectionResult("Connection check timed out. Check the endpoint, model and server availability.",true);}}
-        catch(Exception ex){if(request!=providerRequest)return;if(savedConnection && candidate!=null)ai.RecordConnectionCheck(candidate,false,ex.Message);ConnectionResult("Connection failed · "+ex.Message,true);app.Notify(Localization.Text("Naby AI connection failed"),ex.Message);}
+        catch(Exception ex){if(request!=providerRequest)return;if(savedConnection && candidate!=null)ai.RecordConnectionCheck(candidate,false,ex.Message);ConnectionResult("Connection failed · "+ex.Message,true);app.Notify(Localization.Text("May Ai connection failed"),ex.Message);}
         finally{if(request==providerRequest){providerRequest=null;SetProviderBusy(false);}request?.Dispose();}
     }
 }

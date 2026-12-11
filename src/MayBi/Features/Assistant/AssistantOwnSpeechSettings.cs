@@ -14,7 +14,7 @@ internal sealed partial class AssistantProviderSettings
     {
         var original=ai.Options.LocalVoice;var service=ai.Speech;var p=new StackPanel();
         p.Children.Add(UI.Heading(Localization.Text("Use your own model files"),16));
-        p.Children.Add(UI.Text(Localization.Text("Choose models already on your PC. Files stay in their current location; Naby saves their paths. Only missing speech engines may need downloading."),11,UI.Muted));
+        p.Children.Add(UI.Text(Localization.Text("Choose models already on your PC. Files stay in their current location; May Ai saves their paths. Only missing speech engines may need downloading."),11,UI.Muted));
         var asr=new ComboBox{ItemsSource=AssistantOwnSpeech.AsrEngines,SelectedItem=original.OwnAsrEngine};if(asr.SelectedIndex<0)asr.SelectedIndex=1;Label(p,"Listening model format",asr);
         var installedAsr=new ComboBox{ItemsSource=System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Where(SpeechCatalog.Asr,service.HasAsrWeights))};var asrInstalledField=new StackPanel();Label(asrInstalledField,"Installed listening pack",installedAsr);p.Children.Add(asrInstalledField);
         installedAsr.SelectedItem=System.Linq.Enumerable.FirstOrDefault(installedAsr.Items.Cast<SpeechAsrModel>(),a=>a.Id==original.ManagedAsr);if(installedAsr.SelectedIndex<0 && installedAsr.Items.Count>0)installedAsr.SelectedIndex=0;

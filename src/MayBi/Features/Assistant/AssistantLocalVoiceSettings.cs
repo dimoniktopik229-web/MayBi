@@ -25,7 +25,7 @@ internal sealed partial class AssistantProviderSettings
         var p=new StackPanel();var options=ai.Options.LocalVoice;
         var enabled=AssistantWindow.Pill(ai.Options.Enabled?"AI companion on":"Enable AI companion",()=>{});speechEnable=enabled;
         enabled.Click+=(_,_)=>{ai.Options.Enabled=!ai.Options.Enabled;SaveConfiguration();RefreshEnabled();enabled.Content=ai.Options.Enabled?Localization.Text("AI companion on"):Localization.Text("Enable AI companion");};
-        p.Children.Add(UI.Heading(Localization.Text("How should Naby hear and speak?"),20));
+        p.Children.Add(UI.Heading(Localization.Text("How should May Ai hear and speak?"),20));
         var intro=UI.Text(Localization.Text("Choose where your voice is processed. Your chat connection supplies the answers."),13,UI.Muted);intro.Margin=new(0,6,0,16);p.Children.Add(intro);
         var mode=new ComboBox{ItemsSource=new[]{"Online provider","On this PC","External server","My model files"},SelectedIndex=options.Enabled?(options.Managed?(options.OwnModels?3:1):2):0,ItemTemplate=Localization.OptionTemplate};speechModePicker=mode;
         var choices=new Grid{Margin=new(0,0,0,18)};choices.ColumnDefinitions.Add(new());choices.ColumnDefinitions.Add(new());
@@ -99,9 +99,9 @@ UI.LocalizedName(choices,"Voice processing location");p.Children.Add(choices);
                 }
                 else if(Type.GetTypeFromProgID("SAPI.SpVoice")==null)throw new IOException("Install a Windows speech voice, or choose a local TTS service.");
                 speechStatus.Text=Localization.Text("Speech services are reachable. No microphone or speech synthesis was started. Save voice setup, return to Voice mode and choose Start conversation.");
-                app.Notify(Localization.Text("Naby local voice"),Localization.Text("Speech services are reachable. Models and inference still depend on your server setup."));
+                app.Notify(Localization.Text("May Ai local voice"),Localization.Text("Speech services are reachable. Models and inference still depend on your server setup."));
             }
-            catch(Exception ex){speechStatus.Text=Localization.Text("Local speech connection failed: ")+(ex is HttpRequestException?"Start the local server and check its port.":ex.Message);app.Notify(Localization.Text("Naby local voice"),speechStatus.Text);}
+            catch(Exception ex){speechStatus.Text=Localization.Text("Local speech connection failed: ")+(ex is HttpRequestException?"Start the local server and check its port.":ex.Message);app.Notify(Localization.Text("May Ai local voice"),speechStatus.Text);}
         }));
         var saveVoice=AssistantWindow.Pill("Save voice setup",()=>
         {

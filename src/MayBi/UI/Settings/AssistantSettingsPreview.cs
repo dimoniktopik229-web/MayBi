@@ -43,7 +43,7 @@ internal static class AssistantSettingsPreview
         var header=new DockPanel{Margin=new(0,0,0,10)};
         orb.Margin=new(0,0,10,0);header.Children.Add(orb);
         var status=Chip(ctx,SceneTitle(SceneFor(key)),false);DockPanel.SetDock(status,Dock.Right);header.Children.Insert(0,status);
-        var title=UI.Caption("Naby AI",14,ink);title.FontWeight=FontWeights.SemiBold;title.VerticalAlignment=VerticalAlignment.Center;header.Children.Add(title);
+        var title=UI.Caption("May Ai",14,ink);title.FontWeight=FontWeights.SemiBold;title.VerticalAlignment=VerticalAlignment.Center;header.Children.Add(title);
 
         FrameworkElement body=SceneFor(key) switch
         {
@@ -254,7 +254,7 @@ internal static class AssistantSettingsPreview
 
     private static FrameworkElement Wake(Ctx ctx,FrameworkElement source)
     {
-        string phrase=Is(ctx.Key,"Wake phrase")?ctx.Value:Localization.Text("Hey Naby");
+        string phrase=Is(ctx.Key,"Wake phrase")?ctx.Value:Localization.Text("Hey May Ai");
         var said=Bubble(ctx,new StackPanel{Children={UI.Caption("You say",10,ctx.Quiet),Line(ctx,"«"+phrase+"»",15)}},true,Is(ctx.Key,"Wake phrase","Wake recognition language"));
         double level=.78,need=.6;
         if(source is Slider s)need=Math.Clamp((s.Value-s.Minimum)/Math.Max(.0001,s.Maximum-s.Minimum),0,1);
@@ -279,7 +279,7 @@ internal static class AssistantSettingsPreview
     private static FrameworkElement Live(Ctx ctx)
     {
         var you=new StackPanel{Children={UI.Caption("You",10,ctx.Quiet),Wave(ctx,18,22,null,false,2)}};
-        var naby=new StackPanel{Children={UI.Caption("Naby",10,ctx.Quiet),Wave(ctx,18,22,null,true,9)}};
+        var naby=new StackPanel{Children={UI.Caption("May Ai",10,ctx.Quiet),Wave(ctx,18,22,null,true,9)}};
         var talk=Row(new Border{Child=you,Padding=new(10,6,10,6)},Arrow(ctx,"⇄"),new Border{Child=naby,Padding=new(10,6,10,6)});
         var link=Row(
             Node(ctx,Localization.Text("Live connection"),"wss://…/realtime","Realtime WebSocket URL","Voice protocol","Voice provider"),

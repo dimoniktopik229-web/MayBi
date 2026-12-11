@@ -4,7 +4,7 @@ using System.Windows.Controls;
 
 namespace MayBi;
 
-// Half-duplex echo guard for live voice. With open speakers the microphone hears Naby, and the
+// Half-duplex echo guard for live voice. With open speakers the microphone hears May Ai, and the
 // provider treats that echo as the user barging in, chopping the reply. While assistant audio is
 // queued or playing, plus the native output latency and a short tail, microphone frames are not
 // uploaded. A stalled output stops extending the pause so the session can never go deaf.
