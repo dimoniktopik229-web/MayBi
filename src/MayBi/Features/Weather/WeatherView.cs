@@ -25,12 +25,13 @@ internal sealed class WeatherView : UserControl
     private CancellationTokenSource? lifetime,searchRequest;
     private string shownKey="",firstHour="";
     private bool busy;
+    private readonly bool configure;
     private int revision;
     private DateTimeOffset checkedAt;
     private WeatherSnapshot? shown;
     internal WeatherView(App app,bool configure=false,Settings? draft=null,Action? stage=null)
     {
-        this.app=app;settings=draft??app.Settings;this.stage=stage;summary=new(settings);
+        this.app=app;settings=draft??app.Settings;this.configure=configure;this.stage=stage;summary=new(settings);
         AutomationProperties.SetAutomationId(this,"WeatherView");
         var header=new DockPanel{Margin=new(0,0,0,6)};
         var choose=Icons.Button("settings","Choose weather city and units",()=>location.Visibility=location.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible,false,28);choose.Background=Brushes.Transparent;choose.Margin=new(0);DockPanel.SetDock(choose,Dock.Right);header.Children.Add(choose);
@@ -67,6 +68,13 @@ internal sealed class WeatherView : UserControl
                 UI.Brush(selected?(light?"#657D92":"#A8BED1"):(light?"#CDD5DD":"#495563"));
             button.Background=Accessibility.HighContrast?(selected?SystemColors.HighlightBrush:SystemColors.WindowBrush):
                 selected?UI.Brush(light?"#CBDCE8":"#374450"):Brushes.Transparent;
+            // On the island the pair matches the chips of the other pages; Settings keeps its own look.
+            if(!configure && !light && !Accessibility.HighContrast)
+            {
+                button.Tag=new CornerRadius(13);button.MinHeight=26;button.FontSize=11;
+                if(selected){button.Background=button.BorderBrush=UI.Brush("#EDEEF2");button.Foreground=UI.Brush("#121317");}
+                else{button.SetResourceReference(Control.BackgroundProperty,"ControlFill");button.SetResourceReference(Control.BorderBrushProperty,"ControlBorder");button.SetResourceReference(Control.ForegroundProperty,"ControlText");}
+            }
             if(Accessibility.HighContrast)button.Foreground=selected?SystemColors.HighlightTextBrush:SystemColors.WindowTextBrush;
             AutomationProperties.SetItemStatus(button,Localization.Text(selected?"Selected":"Not selected"));
         }

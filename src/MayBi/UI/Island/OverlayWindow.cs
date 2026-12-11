@@ -123,6 +123,7 @@ UI.LocalizedName(compact,"Open or close island");compact.ToolTip=Localization.Te
         InvalidateSystemMonitor();
         foreach(var control in new FrameworkElement[]{title,artist,clock,date,cpu,ram,battery,volumeText,artwork,sessions,volume,cpuBar,ramBar,timelinePanel})
         {if(control.Parent is Panel p)p.Children.Remove(control);else if(control.Parent is Decorator d)d.Child=null;else if(control.Parent is ContentControl c)c.Content=null;}
+        IslandPages.ApplyGlass(body,app.Settings);
         body.Children.Clear();widgets.Children.Clear();compactPages.Clear();compactTabs.Clear();compactPageHost.Children.Clear();batteryCard=null;play=null!;mute=null!;
 
         if(commandOpen){body.Children.Add(BuildCommandPage());return;}

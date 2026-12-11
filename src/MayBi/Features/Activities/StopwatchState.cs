@@ -2,7 +2,9 @@ using System;
 using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
+using System.Windows.Media;
 
 namespace MayBi;
 
@@ -35,17 +37,37 @@ internal sealed class StopwatchView : StackPanel
 {
     private readonly App app;
     internal int Refreshes {get;private set;}
-    private readonly TextBlock digits=UI.Text(Localization.Text("00:00"),29);
+    private readonly TextBlock digits;
     private readonly Button toggle;
-    internal StopwatchView(App app)
+    private readonly TextBlock? toggleLabel;
+    internal StopwatchView(App app,bool expandedIsland=false)
     {
-        this.app=app;Children.Add(UI.Heading(Localization.Text("Stopwatch"),13));digits.Margin=new(0,10,0,8);Typography.SetNumeralAlignment(digits,FontNumeralAlignment.Tabular);Children.Add(digits);
-        toggle=UI.CaptionButton("Start",()=>{app.Session.Stopwatch.Toggle();app.SaveSession();});UI.LocalizedName(toggle,"Start, pause or resume stopwatch");
+        this.app=app;digits=UI.Text("00:00",expandedIsland?44:29);Typography.SetNumeralAlignment(digits,FontNumeralAlignment.Tabular);
+        toggle=UI.CaptionButton("Start",()=>{app.Session.Stopwatch.Toggle();app.SaveSession();},expandedIsland);UI.LocalizedName(toggle,"Start, pause or resume stopwatch");
         var reset=UI.CaptionButton("Reset",()=>{app.Session.Stopwatch.Reset();app.SaveSession();});UI.LocalizedName(reset,"Reset stopwatch");
         foreach(var button in new[]{toggle,reset}){button.FontSize=11;button.Padding=new(9,4,9,4);button.MinHeight=30;button.ToolTip=Localization.Text("Tab to select; Space or Enter to activate");}
-        Children.Add(UI.Row(toggle,reset));
+        if(expandedIsland)
+        {
+            Children.Add(IslandPages.Header(Localization.Text("Stopwatch"),Localization.Text("Elapsed time")));
+            digits.FontWeight=FontWeights.Medium;digits.TextWrapping=TextWrapping.NoWrap;
+            Children.Add(new Viewbox{Child=digits,StretchDirection=StretchDirection.DownOnly,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,8)});
+            toggleLabel=UI.Text("",12);toggleLabel.FontWeight=FontWeights.SemiBold;toggleLabel.TextAlignment=TextAlignment.Center;toggleLabel.SetResourceReference(TextBlock.ForegroundProperty,"AccentText");toggle.Content=toggleLabel;
+            var resetLabel=UI.Caption("Reset",12);resetLabel.TextAlignment=TextAlignment.Center;resetLabel.SetResourceReference(TextBlock.ForegroundProperty,"ControlText");reset.Content=resetLabel;
+            var actions=new UniformGrid{Columns=2,MaxWidth=202};
+            foreach(var button in new[]{toggle,reset}){button.MinHeight=34;button.Tag=new CornerRadius(17);actions.Children.Add(button);}
+            toggle.Margin=new(0,0,4,0);reset.Margin=new(4,0,0,0);reset.BorderThickness=new(1);Children.Add(actions);
+        }
+        else
+        {
+            Children.Add(UI.Heading(Localization.Text("Stopwatch"),13));digits.Margin=new(0,10,0,8);Children.Add(digits);Children.Add(UI.Row(toggle,reset));
+        }
         IsVisibleChanged+=(_,_)=>{app.Updated-=Refresh;if(IsVisible){app.Updated+=Refresh;Refresh();}};
         Refresh();
     }
-    private void Refresh(){if(Window.GetWindow(this)?.WindowState==WindowState.Minimized)return;Refreshes++;digits.Text=app.Session.Stopwatch.Display;toggle.Content=app.Session.Stopwatch.Running?Localization.Text("Pause"):app.Session.Stopwatch.Elapsed>0?Localization.Text("Resume"):Localization.Text("Start");}
+    private void Refresh()
+    {
+        if(Window.GetWindow(this)?.WindowState==WindowState.Minimized)return;Refreshes++;digits.Text=app.Session.Stopwatch.Display;
+        string label=Localization.Text(app.Session.Stopwatch.Running?"Pause":app.Session.Stopwatch.Elapsed>0?"Resume":"Start");
+        if(toggleLabel!=null)toggleLabel.Text=label;else toggle.Content=label;
+    }
 }

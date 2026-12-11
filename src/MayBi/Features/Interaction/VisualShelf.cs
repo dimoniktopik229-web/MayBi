@@ -32,11 +32,11 @@ public sealed partial class OverlayWindow
     private void BuildFileShelf()
     {
         var p=app.Productivity;shelfSelection.RemoveWhere(path=>!p.Shelf.Any(x=>x.Path.Equals(path,StringComparison.OrdinalIgnoreCase)));
-        var heading=UI.Row(UI.Heading(Localization.Text("File shelf"),18),UI.Text(Localization.Format("{0} / 40", p.Shelf.Count),11,UI.Muted));((FrameworkElement)heading.Children[1]).Margin=new(12,0,0,0);
+
         var add=UI.CaptionButton("Add files…",()=>{var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Title=Localization.Text("Add to file shelf")};if(dialog.ShowDialog(this)==true)MutateUtility(()=>p.AddFiles(dialog.FileNames));});
         add.MinHeight=30;add.Padding=new(10,5,10,5);add.Margin=new(0);add.IsEnabled=p.Shelf.Count<40;
         var more=MinimalWidgets.More("File shelf actions",("Select all",()=>{foreach(var file in p.Shelf.Where(x=>x.Exists))shelfSelection.Add(file.Path);RefreshTools();}),("Clear selection",()=>{shelfSelection.Clear();RefreshTools();}));
-        toolsContent.Children.Add(MinimalWidgets.Header(heading,UI.Row(add,more)));
+        toolsContent.Children.Add(IslandPages.Header(Localization.Text("File shelf"),p.Shelf.Count==0?null:Localization.Format("{0} / 40", p.Shelf.Count),add,more));
         var gallery=new TileFlow{MinimumTileWidth=150,Gap=18};var viewport=UI.Scroll(gallery);viewport.Tag="panel-content-scroll";viewport.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;viewport.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;viewport.PanningMode=PanningMode.VerticalOnly;viewport.MaxHeight=Math.Clamp((app.Settings.PanelMaxHeight-160)/app.Settings.PanelScale,84,380);UI.LocalizedName(viewport,"Shelf files");toolsContent.Children.Add(viewport);
         shelfViewportThumbnails=new(viewport);
         var count=UI.Text(Localization.Text(""),10,UI.Muted);
@@ -70,7 +70,7 @@ public sealed partial class OverlayWindow
             };
             gallery.Children.Add(tile);shelfViewportThumbnails.Add(tile,image,pixels=>ShelfThumbnail(item.Path,pixels));
         }
-        if(p.Shelf.Count==0){var empty=new StackPanel{Margin=new(0,18,0,22)};var icon=ToolIcon("files");icon.Width=icon.Height=34;icon.Opacity=.6;empty.Children.Add(icon);var text=UI.Text(Localization.Text("Drop files here or add files above."),12,UI.Muted);text.HorizontalAlignment=HorizontalAlignment.Center;text.Margin=new(0,12,0,0);empty.Children.Add(text);gallery.Children.Add(empty);}
-        var footer=new DockPanel{Margin=new(0,18,0,0)};DockPanel.SetDock(count,Dock.Right);footer.Children.Add(count);footer.Children.Add(UI.Text(Localization.Text("↗  Drop files or drag out"),10,UI.Muted));toolsContent.Children.Add(footer);toolsContent.Children.Add(package);
+        if(p.Shelf.Count==0)toolsContent.Children.Add(IslandPages.Empty("folder",Localization.Text("Drop files here or add files above.")));
+        var footer=new DockPanel{Margin=new(0,10,0,0)};DockPanel.SetDock(count,Dock.Right);footer.Children.Add(count);var drag=UI.Text(Localization.Text("↗  Drop files or drag out"),10,UI.Muted);drag.HorizontalAlignment=p.Shelf.Count==0?HorizontalAlignment.Center:HorizontalAlignment.Left;footer.Children.Add(drag);toolsContent.Children.Add(footer);toolsContent.Children.Add(package);
     }
 }

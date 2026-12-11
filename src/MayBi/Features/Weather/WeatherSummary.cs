@@ -72,12 +72,12 @@ internal sealed class WeatherSummary : UserControl
     private void RenderHero()
     {
         atmosphere=null;
-        hero.CornerRadius=new(compact?13:20);hero.BorderThickness=new(1);hero.BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#637484");
+        hero.CornerRadius=new(compact?13:20);hero.BorderThickness=new(1);hero.BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#22FFFFFF");
         var scene=new Grid();ThemeInk.SetTone(scene,Tone.Fixed);hero.Child=scene;
         if(snapshot==null)
         {
-            hero.Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#182233");
-            var empty=UI.Caption("Choose a city in Weather",12,Ink);empty.Margin=new(14);scene.Children.Add(empty);return;
+            if(Accessibility.HighContrast)hero.Background=SystemColors.WindowBrush;else hero.SetResourceReference(Border.BackgroundProperty,"ControlFill");
+            var empty=IslandPages.Empty("weather",Localization.Text("Choose a city in Weather"));empty.VerticalAlignment=VerticalAlignment.Center;empty.Margin=new(8);scene.Children.Add(empty);return;
         }
         var data=snapshot;var selected=SelectedHour>0?hours[SelectedHour]:null;
         int code=selected?.Code??data.Code;bool day=selected?.Day??data.Day;

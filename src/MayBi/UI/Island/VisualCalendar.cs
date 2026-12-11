@@ -8,26 +8,40 @@ public sealed partial class OverlayWindow
 {
     private FrameworkElement CalendarToolbar()
     {
-        var month=UI.CaptionButton("Toggle calendar month",()=>{calendarMonthExpanded=!calendarMonthExpanded;RefreshTools();});var monthLabel=UI.Row(UI.Heading(calendarMonth.ToString("MMMM yyyy",Localization.DisplayCulture),17),Icons.Create("chevron",8,UI.Muted));((FrameworkElement)monthLabel.Children[1]).Margin=new(8,0,0,0);month.Content=monthLabel;month.Padding=new(0);month.Margin=new(0);month.Background=Brushes.Transparent;month.MinHeight=30;
+        var month=UI.CaptionButton("Toggle calendar month",()=>{calendarMonthExpanded=!calendarMonthExpanded;RefreshTools();});
+        var chevron=Icons.Create("chevron",8,UI.Muted);chevron.Margin=new(8,0,0,0);
+        month.Content=UI.Row(UI.Text(calendarMonth.ToString("MMMM yyyy",Localization.DisplayCulture),11),chevron);
+        month.ToolTip=Localization.Text("Toggle calendar month");
         Button Arrow(bool forward)
         {
-            var button=UI.Button(forward?Localization.Text("Next calendar month"):Localization.Text("Previous calendar month"),()=>{if(forward && calendarMonth.Year==9999 && calendarMonth.Month==12 || !forward && calendarMonth==DateTime.MinValue)return;calendarMonth=calendarMonth.AddMonths(forward?1:-1);calendarMonthExpanded=true;RefreshTools();});
-            var icon=Icons.Create("chevron",9,UI.Muted);icon.RenderTransformOrigin=new(.5,.5);icon.RenderTransform=new RotateTransform(forward?-90:90);button.Content=icon;button.Width=26;button.MinHeight=30;button.Padding=new(6);button.Margin=new(0,0,4,0);button.Background=Brushes.Transparent;button.IsEnabled=forward?calendarMonth.Year<9999 || calendarMonth.Month<12:calendarMonth>DateTime.MinValue;return button;
+            var button=IslandPages.IconAction("chevron-right",forward?"Next calendar month":"Previous calendar month",()=>{if(forward && calendarMonth.Year==9999 && calendarMonth.Month==12 || !forward && calendarMonth==DateTime.MinValue)return;calendarMonth=calendarMonth.AddMonths(forward?1:-1);calendarMonthExpanded=true;RefreshTools();},28);
+            if(!forward && button.Content is FrameworkElement icon){icon.RenderTransformOrigin=new(.5,.5);icon.RenderTransform=new RotateTransform(180);}
+            button.IsEnabled=forward?calendarMonth.Year<9999 || calendarMonth.Month<12:calendarMonth>DateTime.MinValue;return button;
         }
-        var today=UI.CaptionButton("Today",()=>{calendarDay=DateTime.Today;calendarMonth=new(calendarDay.Year,calendarDay.Month,1);calendarMonthExpanded=false;RefreshTools();});today.Padding=new(8,4,8,4);today.Margin=new(2,0,6,0);today.Background=Brushes.Transparent;today.MinHeight=30;today.FontSize=11;
-        var add=UI.CaptionButton("Add local event",()=>{calendarEditing=true;RefreshTools();});add.Content=Localization.Text("Add event");add.MinHeight=30;add.Padding=new(10,4,10,4);add.Margin=new(0);add.FontSize=11;
-        return MinimalWidgets.Header(month,UI.Row(Arrow(false),Arrow(true),today,add));
+        var today=UI.CaptionButton("Today",()=>{calendarDay=DateTime.Today;calendarMonth=new(calendarDay.Year,calendarDay.Month,1);calendarMonthExpanded=false;RefreshTools();});
+        var add=IslandPages.IconAction("plus","Add local event",()=>{calendarEditing=true;RefreshTools();},28);
+        add.ToolTip=Localization.Text("Add event");
+        var toolbar=new WrapPanel{Margin=new(0,0,0,4)};
+        foreach(var button in new[]{month,Arrow(false),Arrow(true),today,add})
+        {
+            button.Margin=new(0,0,4,4);toolbar.Children.Add(button);
+        }
+        foreach(var button in new[]{month,today}){button.MinHeight=28;button.FontSize=11;button.Padding=new(8,4,8,4);button.BorderThickness=new(1);}
+        add.SetResourceReference(Control.BackgroundProperty,"Accent");
+        add.Content=Icons.Create("plus",15,UI.ContrastText(app.Settings.Accent));
+        return toolbar;
     }
     private FrameworkElement CalendarWeek()
     {
-        var week=new System.Windows.Controls.Primitives.UniformGrid{Columns=7,Margin=new(0,6,0,18)};UI.LocalizedName(week,"Calendar week");
+        var week=new System.Windows.Controls.Primitives.UniformGrid{Columns=7,Margin=new(0,0,0,8)};UI.LocalizedName(week,"Calendar week");
         foreach(var day in MinimalWidgets.Week(calendarDay))
         {
             var content=new StackPanel();var name=UI.Text(day.ToString("ddd",Localization.DisplayCulture),9,UI.Muted);name.HorizontalAlignment=HorizontalAlignment.Center;content.Children.Add(name);
-            var number=UI.Text(day.Day.ToString(),15);number.HorizontalAlignment=HorizontalAlignment.Center;
-            var selected=new Border{Child=number,Width=30,Height=30,CornerRadius=new(15),Background=day==calendarDay?UI.Brush("#343745"):Brushes.Transparent,Margin=new(0,5,0,4)};content.Children.Add(selected);
-            var dot=new Border{Width=3,Height=3,CornerRadius=new(2),Background=UI.Brush("#9AA7C2"),Opacity=DayEvents(day).Any()?1:0,HorizontalAlignment=HorizontalAlignment.Center};content.Children.Add(dot);
-            var button=UI.Button(day.ToString("dddd, MMMM d, yyyy",Localization.DisplayCulture),()=>{calendarDay=day;calendarMonth=new(day.Year,day.Month,1);calendarMonthExpanded=false;RefreshTools();});button.Content=content;button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.Padding=new(0);button.Margin=new(0);button.ToolTip=day.ToString("D");week.Children.Add(button);
+            var number=UI.Text(day.Day.ToString(),15);number.TextAlignment=TextAlignment.Center;
+            var selected=new Border{Child=number,MaxWidth=30,Height=30,CornerRadius=new(15),Margin=new(0,5,0,4)};content.Children.Add(selected);
+            if(day==calendarDay){selected.SetResourceReference(Border.BackgroundProperty,"Accent");number.SetResourceReference(TextBlock.ForegroundProperty,"AccentText");}
+            var dot=new Border{Width=3,Height=3,CornerRadius=new(2),Opacity=DayEvents(day).Any()?1:0,HorizontalAlignment=HorizontalAlignment.Center};dot.SetResourceReference(Border.BackgroundProperty,"Accent");content.Children.Add(dot);
+            var button=UI.Button(day.ToString("dddd, MMMM d, yyyy",Localization.DisplayCulture),()=>{calendarDay=day;calendarMonth=new(day.Year,day.Month,1);calendarMonthExpanded=false;RefreshTools();});button.Content=content;button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.Padding=new(0);button.Margin=new(0);button.ToolTip=day.ToString("D",Localization.DisplayCulture);week.Children.Add(button);
         }
         return week;
     }

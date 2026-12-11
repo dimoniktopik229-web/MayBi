@@ -111,6 +111,8 @@ public sealed partial class Settings
     public string CategoryStyle { get; set; }="Dots";
     // Separate key preserves migration of the removed legacy category preference.
     public string PanelNavigationStyle { get; set; }="Dots";
+    // One-time switch of saved profiles to page icons with the island redesign.
+    public bool NavigationIconsOffered { get; set; }
     public string LaunchStyle { get; set; }="IconsLabels";
     public bool BoldMediaTitle { get; set; }=true;
     public bool BoldHeadings { get; set; }=true;
