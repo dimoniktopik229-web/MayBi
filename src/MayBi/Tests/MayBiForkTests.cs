@@ -88,6 +88,28 @@ internal static class MayBiForkTests
             catch(InvalidDataException){}
             Assert(File.ReadAllText(saved)==content && Directory.GetFiles(root,"*.partial").Length==0);
         });
+        Fixture("MayBi installer download stops when no bytes arrive and leaves no partial file",root=>
+        {
+            var identity=MayBiReleaseIdentity.TryCreate(MayBiReleaseIdentity.DefaultRepository)!;
+            var version=new Version(2,26,2);
+            string url="https://github.com/"+identity.Repository+"/releases/";
+            var release=new MayBiRelease(version,new Uri(url+"tag/v"+version))
+            {Installer=new(new Uri(url+"download/v"+version+"/"+RuntimePlatform.SetupAsset),1024,new string('A',64))};
+            bool stopped=false;var clock=System.Diagnostics.Stopwatch.StartNew();
+            try{MayBiReleaseDownload.Download(identity,release,root,OfficialUpdates.VerifyFile,(_,_)=>{},new StalledNetwork(),stall:TimeSpan.FromMilliseconds(300)).GetAwaiter().GetResult();}
+            catch(OperationCanceledException){stopped=true;}
+            Assert(stopped && clock.Elapsed<TimeSpan.FromSeconds(20) && Directory.GetFiles(root,"*.partial").Length==0);
+            Assert(MayBiReleaseDownload.StallLimit>=TimeSpan.FromMinutes(1) && MayBiReleaseDownload.TotalLimit>=TimeSpan.FromHours(1));
+        });
+        Fixture("MayBi background update backs off per version after a failed download",root=>
+        {
+            string marker=Path.Combine(root,"failed.txt");var version=new Version(2,26,7);var now=DateTimeOffset.UtcNow;
+            Assert(!MayBiAutoUpdate.Recent(marker,version,MayBiAutoUpdate.DownloadRetryDelay,now));
+            Assert(MayBiAutoUpdate.Mark(marker,version));
+            Assert(MayBiAutoUpdate.Recent(marker,version,MayBiAutoUpdate.DownloadRetryDelay,now));
+            Assert(!MayBiAutoUpdate.Recent(marker,new Version(2,26,8),MayBiAutoUpdate.DownloadRetryDelay,now));
+            Assert(!MayBiAutoUpdate.Recent(marker,version,MayBiAutoUpdate.DownloadRetryDelay,now+MayBiAutoUpdate.DownloadRetryDelay+TimeSpan.FromMinutes(1)));
+        });
         test("MayBi update helper rejects invalid handoffs",()=>
         {
             Assert(UpdateHandoff.Run()==1);
@@ -118,6 +140,24 @@ internal static class MayBiForkTests
                     tag_name=tag,html_url=page,draft=false,prerelease=false,body="## Wallpapers\n- Fixed rotation.",
                     assets=new[]{new{name=RuntimePlatform.SetupAsset,browser_download_url=url,size=42,digest="sha256:"+new string('a',64)}}
                 }))});
+        }
+    }
+
+    private sealed class StalledNetwork : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
+            =>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StreamContent(new Silent())});
+        private sealed class Silent : Stream
+        {
+            public override bool CanRead=>true;public override bool CanSeek=>false;public override bool CanWrite=>false;
+            public override long Length=>throw new NotSupportedException();public override long Position{get=>0;set=>throw new NotSupportedException();}
+            public override void Flush(){}
+            public override int Read(byte[] buffer,int offset,int count)=>throw new NotSupportedException();
+            public override async ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken token=default){await Task.Delay(Timeout.Infinite,token);return 0;}
+            public override Task<int> ReadAsync(byte[] buffer,int offset,int count,CancellationToken token)=>ReadAsync(buffer.AsMemory(offset,count),token).AsTask();
+            public override long Seek(long offset,SeekOrigin origin)=>throw new NotSupportedException();
+            public override void SetLength(long value)=>throw new NotSupportedException();
+            public override void Write(byte[] buffer,int offset,int count)=>throw new NotSupportedException();
         }
     }
 
