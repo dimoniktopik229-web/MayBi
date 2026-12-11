@@ -19,6 +19,9 @@ public sealed partial class Settings
 internal static class MayDockLibraryWideSearch
 {
     internal const int MaxFiles=30000,MaxDepth=4;
+    // Same small penalty the app search gives a query typed in the other layout;
+    // the threshold allows for it so a swapped word start still counts.
+    private const int SwappedPenalty=40;
     private static readonly TimeSpan Fresh=TimeSpan.FromMinutes(5);
     private static readonly string[] SkippedFolders=["node_modules",".git","bin","obj","__pycache__","AppData"];
     private static Task<string[]>? files;
@@ -71,8 +74,8 @@ internal static class MayDockLibraryWideSearch
         if(q.Length<2)return [];
         string swapped=MayDockLibrarySearch.Normalize(MayDockLibrarySearch.SwapLayout(q));
         return paths.Select(p=>(Path:p,Score:Math.Max(MayDockLibrarySearch.ScoreText(Path.GetFileNameWithoutExtension(p),q),
-                swapped!=q?MayDockLibrarySearch.ScoreText(Path.GetFileNameWithoutExtension(p),swapped)-40:0)))
-            .Where(p=>p.Score>=MayDockLibrarySearch.WordStart)
+                swapped!=q?MayDockLibrarySearch.ScoreText(Path.GetFileNameWithoutExtension(p),swapped)-SwappedPenalty:0)))
+            .Where(p=>p.Score>=MayDockLibrarySearch.WordStart-SwappedPenalty)
             .OrderByDescending(p=>p.Score).ThenBy(p=>p.Path.Length).ThenBy(p=>p.Path,StringComparer.OrdinalIgnoreCase)
             .Select(p=>p.Path).Take(take).ToArray();
     }
