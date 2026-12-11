@@ -19,9 +19,19 @@ public sealed partial class SettingsWindow
         StateChanged+=(_,_)=>frame.Margin=WindowState==WindowState.Maximized?new Thickness(7):new Thickness(0);
         Grid.SetRowSpan(content,2);frame.Children.Add(content);frame.Children.Add(bar);return frame;
     }
+    // The row that holds the window buttons. It has no background: its empty part lies over the Settings
+    // toolbar (search, mode and preset buttons), and a transparent fill would swallow their hover and clicks
+    // there, leaving only the strip below the row clickable. Dragging still works, because WindowChrome treats
+    // any point that is not marked hit-test visible in chrome as the caption.
+    internal static Grid SettingsCaptionRow()
+    {
+        var bar=new Grid{Background=null,VerticalAlignment=VerticalAlignment.Top,Height=42};
+        bar.ColumnDefinitions.Add(new());bar.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        return bar;
+    }
     internal static Grid CreateSettingsCaption(Window owner,bool trackState=true)
     {
-        var bar=new Grid{Background=Brushes.Transparent,VerticalAlignment=VerticalAlignment.Top,Height=42};bar.ColumnDefinitions.Add(new());bar.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        var bar=SettingsCaptionRow();
         var actions=new StackPanel{Orientation=Orientation.Horizontal};Grid.SetColumn(actions,1);bar.Children.Add(actions);
         Button Caption(string name,string data,Action action)
         {
