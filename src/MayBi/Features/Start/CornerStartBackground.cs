@@ -31,6 +31,7 @@ internal sealed partial class CornerStartWindow
         var settings=new MenuItem{Header=Localization.Text("Start settings"),Icon=StartLineIcons.Create("settings",17)};
         UI.LocalizedName(settings,"Start settings");settings.Click+=(_,_)=>Run(()=>app.ShowSettings("StartMenu"));startBackgroundMenu.Items.Add(settings);
         content.ContextMenu=startBackgroundMenu;
+        AddQuickSettings(startBackgroundMenu);
     }
     private async void RefreshStartBackground()
     {

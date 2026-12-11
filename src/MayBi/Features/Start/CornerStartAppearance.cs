@@ -35,7 +35,8 @@ internal sealed partial class CornerStartWindow
         if(ContentBuilt)return;
         // The corner trigger is always available, but the four sections, tool
         // buttons and nested widgets aren't needed until somebody opens Start.
-        BuildContent();ContentBuilt=true;EnsureResizeGrips();RefreshPinButton();ApplyContentCorner();MayFinderAppearance.Apply(content);ApplyEyeColor(dropFace);RefreshStartBackground();
+        BuildContent();ContentBuilt=true;EnsureResizeGrips();RefreshPinButton();
+        if(dropFace!=null)dropFace.Visibility=app.Settings.StartShowGreeting?Visibility.Visible:Visibility.Hidden;ApplyContentCorner();MayFinderAppearance.Apply(content);ApplyEyeColor(dropFace);RefreshStartBackground();
         RefreshActions();
     }
     private void BuildContent()
@@ -153,6 +154,8 @@ internal sealed partial class CornerStartWindow
             // Home shows the pinned apps; the star view adds every MayBi tool.
             if(home && !user)continue;
             var groupEntries=matches.Where(a=>a.User==user).ToArray();
+            // A hidden or empty section leaves no gap behind.
+            if(home&&(!app.Settings.StartShowPinned||(groupEntries.Length==0&&app.Settings.StartHideEmpty)))continue;
             if(groupEntries.Length==0 && !(user && query.Length==0))continue;
             var group=new StackPanel{Margin=new(0,0,0,8)};
             var title=user?"Pinned apps":"MayBi tools";
@@ -169,7 +172,7 @@ internal sealed partial class CornerStartWindow
                 var icon=!user?StartLineIcons.Create(entry.Name=="MayBi tools"?"grid":StartLineIcons.Tool(entry.Icon),25,Ink):StartGlyphs.Create(StartGlyphs.Kind(entry.Saved,entry.Icon),28);var iconHost=new Grid();iconHost.Children.Add(icon);
                 if(entry.Saved!=null && !StartGlyphs.Custom(entry.Saved)){var savedIcon=new ShortcutIcon(entry.Saved){HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};savedIcon.AvailabilityChanged+=loaded=>icon.Visibility=loaded?Visibility.Hidden:Visibility.Visible;iconHost.Children.Add(savedIcon);}
                 var name=UI.Text(entry.User?entry.Name:Localization.Text(entry.Name),11);name.TextTrimming=TextTrimming.CharacterEllipsis;name.TextWrapping=TextWrapping.NoWrap;
-                if(user)PinnedTile(button,iconHost,name);
+                if(user){PinnedTile(button,iconHost,name);button.DataContext=entry.Saved;}
                 else CornerStartVisual.DressTool(button,iconHost,name);
                 if(query.Length>0)RegisterSearchResult(button,entry.Open,entry.User?"pinned:"+entry.Saved?.AppId+"|"+entry.Saved?.Target+"|"+entry.Name:"tool:"+entry.Name);
                 items.Children.Add(button);
@@ -208,6 +211,7 @@ internal sealed partial class CornerStartWindow
     internal static FrameworkElement PinnedPreview(Settings settings,double available,MayFinderAppearance.Palette palette)
     {
         var group=new StackPanel{Margin=new(0,0,0,8)};
+        if(!settings.StartShowPinned||(settings.StartHideEmpty&&settings.Shortcuts.Count==0))return group;
         group.Children.Add(SectionHeader("Pinned apps","All apps",null,palette));
         int columns=PinnedColumns(available+87);double width=Math.Floor(available/columns);var items=new WrapPanel();
         foreach(var shortcut in settings.Shortcuts.Take(columns*PinnedRows(CornerStartVisual.Preferred(settings).Height)-1))
@@ -227,6 +231,7 @@ internal sealed partial class CornerStartWindow
     {
         if(startChips==null)return;
         startChips.Children.Clear();startChips.ColumnDefinitions.Clear();
+        visible&=app.Settings.StartShowTools;
         startChips.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
         if(!visible)return;
         FillChips(startChips,MayFinderAppearance.Live,id=>

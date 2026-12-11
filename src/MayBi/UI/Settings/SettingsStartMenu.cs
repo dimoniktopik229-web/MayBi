@@ -45,6 +45,14 @@ public sealed partial class SettingsWindow
         var appearance=UI.CaptionButton("Start appearance",()=>Navigate(StartMenuAppearanceCategory));
         AutomationProperties.SetAutomationId(appearance,"StartMenuAppearanceLink");body.Children.Add(appearance);
         body.Children.Add(StartContentOptions());
+        var sections=new StackPanel();
+        sections.Children.Add(Check("Show greeting and date",s.StartShowGreeting,value=>s.StartShowGreeting=value));
+        sections.Children.Add(Check("Show pinned apps",s.StartShowPinned,value=>s.StartShowPinned=value));
+        sections.Children.Add(Check("Show tool row",s.StartShowTools,value=>s.StartShowTools=value));
+        sections.Children.Add(Check("Hide empty sections",s.StartHideEmpty,value=>s.StartHideEmpty=value));
+        sections.Children.Add(Check("Phone panel: open Phone Link button",s.StartPhoneOpenApp,value=>s.StartPhoneOpenApp=value));
+        sections.Children.Add(Check("Phone panel: Windows phone settings button",s.StartPhoneWindowsSettings,value=>s.StartPhoneWindowsSettings=value));
+        body.Children.Add(Section("Sections",sections));
         behavior.Children.Add(WindowsIntegrationLink("winStart"));
         behavior.Children.Add(UI.Caption("Win → MayBi · Ctrl+Win → Windows. Other Win shortcuts keep working. Turn this off to restore the normal Windows key.",11,UI.Muted));
         behavior.Children.Add(Check("Show Phone Link beside Start",s.StartMenuPhonePanel,value=>s.StartMenuPhonePanel=value));
