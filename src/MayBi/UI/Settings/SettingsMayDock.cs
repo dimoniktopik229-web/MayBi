@@ -205,7 +205,7 @@ public sealed partial class SettingsWindow
         LibraryGroup("Library theme");
         foreach(var theme in MayDockLibraryThemes.All)
         {
-            var themeButton=DockAction("sparkles",theme.Caption+(shared.MayDockLibraryTheme==theme.Id?" · "+Localization.Text("Selected"):""),()=>{MayDockLibraryThemes.Apply(shared,theme.Id);OpenCategory(category);});
+            var themeButton=DockAction("sparkles",theme.Caption+(shared.MayDockLibraryTheme==theme.Id?" · "+Localization.Text("Selected"):""),()=>{MayDockLibraryThemes.Apply(shared,theme.Id);OpenCategory("MayDock");});
             themeButton.ToolTip=Localization.Text(theme.Note);
             library.Children.Add(themeButton);
         }
@@ -245,7 +245,7 @@ public sealed partial class SettingsWindow
             shared.MayDockLibraryHotkeyKey,value=>shared.MayDockLibraryHotkeyKey=value);
         library.Children.Add(ShortcutPreview("Library"));
         LibraryGroup("Hot corners");
-        library.Children.Add(Check("Run actions in screen corners",shared.HotCornersEnabled,v=>{shared.HotCornersEnabled=v;OpenCategory(category);}));
+        library.Children.Add(Check("Run actions in screen corners",shared.HotCornersEnabled,v=>{shared.HotCornersEnabled=v;OpenCategory("MayDock");}));
         if(shared.HotCornersEnabled)
         {
             foreach(var (corner,caption) in new[]{(HotCorner.TopLeft,"Top left corner"),(HotCorner.TopRight,"Top right corner"),(HotCorner.BottomLeft,"Bottom left corner"),(HotCorner.BottomRight,"Bottom right corner")})
