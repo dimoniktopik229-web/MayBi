@@ -1807,12 +1807,53 @@ struct MayBiFeedView {
     ~MayBiFeedView() { Close(); }
 };
 
+// A plain local path: a drive letter, then a backslash. Network, device and
+// \\?\ paths are refused before anything opens them, so a path can never make
+// this SYSTEM process sign in to another computer.
+static bool MayBiLocalDrivePath(const std::wstring& p) {
+    if (p.size() < 4 || p.size() >= MAX_PATH) return false;
+    wchar_t d = p[0];
+    if (!((d >= L'A' && d <= L'Z') || (d >= L'a' && d <= L'z')) || p[1] != L':' || p[2] != L'\\') return false;
+    if (p.find(L'/') != std::wstring::npos || p.find(L':', 2) != std::wstring::npos) return false;   // no streams
+    return true;
+}
+
+// The token whose rights decide what may play: a signed-in person's account
+// (S-1-5-21-...), never SYSTEM or a service account. An administrator's
+// elevated token is swapped for its limited twin, so the feed cannot reach
+// files that only elevated programs can read.
+static HANDLE MayBiPersonToken(HANDLE token) {
+    BYTE userBuf[SECURITY_MAX_SID_SIZE + sizeof(TOKEN_USER)] = {};
+    DWORD len = 0;
+    if (!GetTokenInformation(token, TokenUser, userBuf, sizeof(userBuf), &len)) return nullptr;
+    PSID sid = ((TOKEN_USER*)userBuf)->User.Sid;
+    SID_IDENTIFIER_AUTHORITY nt = SECURITY_NT_AUTHORITY;
+    PSID_IDENTIFIER_AUTHORITY auth = IsValidSid(sid) ? GetSidIdentifierAuthority(sid) : nullptr;
+    if (!auth || memcmp(auth, &nt, sizeof(nt)) != 0 || *GetSidSubAuthorityCount(sid) < 4 ||
+        *GetSidSubAuthority(sid, 0) != SECURITY_NT_NON_UNIQUE) return nullptr;
+    TOKEN_ELEVATION_TYPE type = TokenElevationTypeDefault;
+    if (GetTokenInformation(token, TokenElevationType, &type, sizeof(type), &len) && type == TokenElevationTypeFull) {
+        TOKEN_LINKED_TOKEN linked = {};
+        if (!GetTokenInformation(token, TokenLinkedToken, &linked, sizeof(linked), &len) || !linked.LinkedToken) return nullptr;
+        HANDLE imp = nullptr;
+        bool ok = DuplicateToken(linked.LinkedToken, SecurityImpersonation, &imp) != FALSE;
+        CloseHandle(linked.LinkedToken);
+        return ok ? imp : nullptr;
+    }
+    TOKEN_ELEVATION elevation = {};
+    if (!GetTokenInformation(token, TokenElevation, &elevation, sizeof(elevation), &len) || elevation.TokenIsElevated) return nullptr;
+    HANDLE imp = nullptr;
+    return DuplicateToken(token, SecurityImpersonation, &imp) ? imp : nullptr;
+}
+
 // The section is written by a process of the signed-in user, but this code
 // runs as SYSTEM. A file path from it is therefore opened with the writer's own
 // access token first: SYSTEM only plays files that the user could read anyway,
-// and the resolved final path (no links) is what the decoder opens.
+// and the resolved final path (no links) is what the decoder opens. The process
+// id also comes from the section, so the token must belong to a person
+// (see MayBiPersonToken), not to a SYSTEM process in the same session.
 static bool MayBiUserCanRead(DWORD pid, const std::wstring& path, std::wstring& finalPath) {
-    if (!pid || pid == GetCurrentProcessId()) return false;
+    if (!pid || pid == GetCurrentProcessId() || !MayBiLocalDrivePath(path)) return false;
     HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (!proc) return false;
     DWORD sidOwner = 0, sidSelf = 0;
@@ -1821,7 +1862,7 @@ static bool MayBiUserCanRead(DWORD pid, const std::wstring& path, std::wstring& 
     HANDLE token = nullptr, imp = nullptr;
     bool ok = false;
     if (sameSession && OpenProcessToken(proc, TOKEN_DUPLICATE | TOKEN_QUERY, &token) &&
-        DuplicateToken(token, SecurityImpersonation, &imp) && SetThreadToken(nullptr, imp)) {
+        (imp = MayBiPersonToken(token)) != nullptr && SetThreadToken(nullptr, imp)) {
         HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
                                nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (f != INVALID_HANDLE_VALUE) {
@@ -1832,7 +1873,7 @@ static bool MayBiUserCanRead(DWORD pid, const std::wstring& path, std::wstring& 
                 finalPath.assign(buf, n);
                 if (finalPath.rfind(L"\\\\?\\UNC\\", 0) == 0) finalPath.clear();   // no network paths
                 else if (finalPath.rfind(L"\\\\?\\", 0) == 0) finalPath.erase(0, 4);
-                ok = !finalPath.empty();
+                ok = MayBiLocalDrivePath(finalPath);
             }
             CloseHandle(f);
         }
@@ -1888,6 +1929,23 @@ static void MayBiRememberLast(const std::wstring& file, int placement, uint64_t 
     if (!ok || !MoveFileExW(tmp, kLastSource, MOVEFILE_REPLACE_EXISTING)) DeleteFileW(tmp);
 }
 
+// At boot nobody is signed in, so the remembered file is opened as SYSTEM with
+// no person's token to check it against. Refuse it when any folder on its path
+// has become a link (symbolic link or junction) since it was remembered: a link
+// could send SYSTEM to another computer or into a protected folder. Cloud
+// placeholders such as OneDrive files are not links and still play.
+static bool MayBiPathHasLink(const std::wstring& file) {
+    for (size_t at = file.find(L'\\', 3); ; at = file.find(L'\\', at + 1)) {
+        std::wstring part = at == std::wstring::npos ? file : file.substr(0, at);
+        WIN32_FIND_DATAW data;
+        HANDLE find = FindFirstFileExW(part.c_str(), FindExInfoBasic, &data, FindExSearchNameMatch, nullptr, 0);
+        if (find == INVALID_HANDLE_VALUE) return true;
+        FindClose(find);
+        if ((data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && IsReparseTagNameSurrogate(data.dwReserved0)) return true;
+        if (at == std::wstring::npos) return false;
+    }
+}
+
 static bool MayBiReadLast(std::wstring& file, int& placement, uint64_t& identity) {
     if (!kLastSource[0]) return false;
     HANDLE h = CreateFileW(kLastSource, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -1906,7 +1964,7 @@ static bool MayBiReadLast(std::wstring& file, int& placement, uint64_t& identity
     file = text;
     placement = _wtoi(line2);
     identity = line3 ? _wcstoui64(line3, nullptr, 16) : 0;
-    if (file.empty() || file.size() >= MAX_PATH || file.rfind(L"\\\\", 0) == 0 || !IsVideoExt(file)) return false;
+    if (!MayBiLocalDrivePath(file) || !IsVideoExt(file) || MayBiPathHasLink(file)) return false;
     DWORD attr = GetFileAttributesW(file.c_str());
     return attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY);
 }
