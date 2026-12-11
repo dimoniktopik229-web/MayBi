@@ -1,4 +1,8 @@
 {
+  "Pinned settings": "Закреплённые настройки",
+  "Add pinned setting": "Закрепить настройку",
+  "You can pin up to 8 settings.": "Можно закрепить до 8 настроек.",
+  "Capsules": "Капсулы",
   "Landscape orientation": "Альбомная",
   "Widget style": "Стиль виджета",
   "Original widget": "Исходный вид",
@@ -10115,5 +10119,9 @@
   "Complete task": "Отметить выполненной",
   "All done.": "Всё сделано.",
   "Sample task": "Пример задачи",
-  "Another sample task": "Ещё одна задача"
+  "Another sample task": "Ещё одна задача",
+  "Brightness slider": "Ползунок яркости",
+  "Screen brightness within reach on the desktop.": "Яркость экрана под рукой на рабочем столе.",
+  "This display doesn't support brightness control.": "Этот экран не позволяет менять яркость.",
+  "Start menu preview": "Пример меню «Пуск»"
 }

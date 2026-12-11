@@ -111,7 +111,7 @@ internal sealed partial class CustomWidgetCard
 
     private void AddBlock(string id, Action? quick)
     {
-        if(CustomWidgetCatalog.IsHero(id)){if(id=="music")AddPlayer();else if(id=="tasks")AddTasks();else AddBigDate();return;}
+        if(CustomWidgetCatalog.IsHero(id)){if(id=="music")AddPlayer();else if(id=="tasks")AddTasks();else if(id=="brightness")AddBrightness();else AddBigDate();return;}
         if(tiles!=null){AddCompactBlock(id,quick);return;}
         if (id == "quick")
         {

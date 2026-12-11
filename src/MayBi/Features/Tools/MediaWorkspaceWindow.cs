@@ -41,14 +41,14 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
     private bool theater;
     private bool closed;
 
-    private static Brush BackgroundInk => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#17191B");
-    private static Brush Surface => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#202427");
-    private static Brush Chip => Accessibility.HighContrast ? SystemColors.ControlBrush : UI.Brush("#272D31");
-    private static Brush Edge => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#364047");
-    private static Brush Ink => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#F1F4F5");
-    private static Brush Muted => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#B1BEC4");
-    private static Brush Accent => Accessibility.HighContrast ? SystemColors.HighlightBrush : UI.Brush("#B0D5DC");
-    private static Brush AccentInk => Accessibility.HighContrast ? SystemColors.HighlightTextBrush : UI.Brush("#16282C");
+    private static Brush BackgroundInk => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#171719");
+    private static Brush Surface => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#202023");
+    private static Brush Chip => Accessibility.HighContrast ? SystemColors.ControlBrush : UI.Brush("#2A2A2E");
+    private static Brush Edge => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#3C3C41");
+    private static Brush Ink => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#F3F3F4");
+    private static Brush Muted => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#B7B7BC");
+    private static Brush Accent => Accessibility.HighContrast ? SystemColors.HighlightBrush : SettingsTheme.Lime;
+    private static Brush AccentInk => Accessibility.HighContrast ? SystemColors.HighlightTextBrush : SettingsTheme.LimeInk;
 
     internal MediaWorkspaceWindow(Settings preferences, string dataDirectory, string? initialPath = null)
     {
@@ -219,7 +219,7 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
         context.Children.Add(stageDetail);
         DockPanel.SetDock(context, Dock.Bottom);
         stack.Children.Add(context);
-        stage.Background = UI.Brush("#101416");
+        stage.Background = UI.Brush("#111113");
         stage.ClipToBounds = true;
         stage.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2 && playingPath != null) ToggleTheater(); };
         stagePicture.CornerRadius = new CornerRadius(10);

@@ -29,7 +29,7 @@ internal static class SettingsPresetPolicy
     internal const int NameLimit=48;
     internal static StringComparer NameComparer=>StringComparer.CurrentCultureIgnoreCase;
     // The preset scheduler and machine-specific choices belong to the current profile.
-    private static readonly HashSet<string> Kept=new(StringComparer.Ordinal){"AutoStart","StartupMode","UiLanguage","SettingsShowAll",
+    private static readonly HashSet<string> Kept=new(StringComparer.Ordinal){"AutoStart","StartupMode","UiLanguage","SettingsShowAll","HomePinnedSettings",
         nameof(Settings.PresetScheduleEnabled),nameof(Settings.PresetScheduleRules),nameof(Settings.PresetScheduleLastAppliedRule)};
 
     internal static string Capture(Settings s)=>JsonSerializer.Serialize(s);
