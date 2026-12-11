@@ -100,8 +100,12 @@ internal static partial class PanelSettingPreviews
             Application labels on hover|MayDockLibraryLabelMode
             Snap alignment guides|MayDockLibraryAlignmentGuides
             Library opens on|MayDockLibraryMode
+            Library view|MayDockLibraryView
             Sort applications|MayDockLibrarySortMode
             Search the entire library|MayDockLibrarySearchAllApps
+            Open library with a shortcut|MayDockLibraryHotkeyEnabled
+            Library shortcut modifiers|MayDockLibraryHotkeyModifiers
+            Library shortcut key|MayDockLibraryHotkeyKey
             Open application library|OpenLibrary
             """),
         ..Group("MayStage","Independent displays", """

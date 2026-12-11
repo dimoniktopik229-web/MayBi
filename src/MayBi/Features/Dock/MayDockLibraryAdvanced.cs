@@ -58,6 +58,7 @@ internal static class MayDockLibraryAdvanced
         s.MayDockLibraryLabelSize=Math.Clamp(s.MayDockLibraryLabelSize,10,20);
         if(s.MayDockLibraryLabelMode is not ("Always" or "Hover"))s.MayDockLibraryLabelMode="Always";
         s.MayDockLibraryShadow=Math.Clamp(s.MayDockLibraryShadow,0,100);
+        MayDockLibraryPreferences.Normalize(s);
         if(!Shapes.Contains(s.MayDockLibraryIconShape))s.MayDockLibraryIconShape="Rounded";
         s.MayDockLibraryRibbonPins=(s.MayDockLibraryRibbonPins??[]).Where(DockPersonalization.ValidId).Distinct(StringComparer.OrdinalIgnoreCase).Take(12).ToList();
         s.MayDockSmartCollections=(s.MayDockSmartCollections??[]).Where(c=>c!=null&&Guid.TryParseExact(c.Id,"N",out _)).DistinctBy(c=>c.Id).Take(24).ToList();

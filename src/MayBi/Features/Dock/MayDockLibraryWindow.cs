@@ -162,7 +162,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         layout=Tool("Library layout","",ToggleSettings,42);layout.Content=Icons.Create("settings",20,Ink);
         sort=Tool("Sort applications","",ShowSort,42);
         sort.Content=Icons.Create("sort-category",20,Ink);
-        var closeButton=Tool("Close application library","×",CloseWithLibraryMotion,42);actions.Children.Add(sort);actions.Children.Add(layout);actions.Children.Add(refresh);actions.Children.Add(add);actions.Children.Add(closeButton);Grid.SetColumn(actions,2);header.Children.Add(actions);root.Children.Add(header);
+        var closeButton=Tool("Close application library","×",CloseWithLibraryMotion,42);actions.Children.Add(BuildViewToggle());actions.Children.Add(sort);actions.Children.Add(layout);actions.Children.Add(refresh);actions.Children.Add(add);actions.Children.Add(closeButton);Grid.SetColumn(actions,2);header.Children.Add(actions);root.Children.Add(header);
 
         body.RowDefinitions.Add(new(){Height=GridLength.Auto});body.RowDefinitions.Add(new(){Height=GridLength.Auto});body.RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});
         var modeRow=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,13)};
@@ -182,6 +182,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         viewport.Children.Add(tiles);
         viewport.Children.Add(widgetLayer);
         viewport.Children.Add(decorationLayer);
+        viewport.Children.Add(BuildListView());
         viewport.AddHandler(DragOverEvent,new DragEventHandler(TrackPageEdge),true);
         empty=new TextBlock{Foreground=Muted,FontSize=17,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,MaxWidth=440,IsHitTestVisible=false};
         // An empty page says so with a picture and offers the next step right there.
@@ -210,7 +211,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         viewport.DragLeave+=(_,e)=>{var point=e.GetPosition(viewport);if(point.X<0||point.Y<0||point.X>viewport.ActualWidth||point.Y>viewport.ActualHeight){hoverPage=-1;pageHover.Stop();}};
         pageHover.Tick+=(_,_)=>{pageHover.Stop();if(!closed&&hoverPage>=0){int next=hoverPage;hoverPage=-1;TurnTo(next,false);}};
         search.TextChanged+=(_,_)=>SearchChanged();
-        PreviewMouseWheel+=(_,e)=>{if(e.Delta==0||editor.IsMouseOver||widgetLayer.IsMouseOver||widgetPicker!=null)return;long time=Environment.TickCount64;if(time-lastPageTurn>=150){lastPageTurn=time;TurnTo(pageIndex+(e.Delta<0?1:-1));}e.Handled=true;};
+        PreviewMouseWheel+=(_,e)=>{if(e.Delta==0||ListMode||editor.IsMouseOver||widgetLayer.IsMouseOver||widgetPicker!=null)return;long time=Environment.TickCount64;if(time-lastPageTurn>=150){lastPageTurn=time;TurnTo(pageIndex+(e.Delta<0?1:-1));}e.Handled=true;};
         PreviewKeyDown+=OnKey;PreviewTextInput+=TypeToSearch;
         Deactivated+=(_,_)=>CloseIfExternalFocus();
         Closing+=(_,_)=>{SavePageName();if(settingsOpen)coordinator.SaveLibrary();};
@@ -247,7 +248,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     private void ToggleSettings()
     {
         if(!All){ToggleEditing();return;}
-        settingsOpen=!settingsOpen;RefreshEditor();if(settingsOpen)done.Focus();else{coordinator.SaveLibrary();layout.Focus();}
+        settingsOpen=!settingsOpen;RefreshEditor();RenderListView(shown.Sum(p=>p.Count));if(settingsOpen)done.Focus();else{coordinator.SaveLibrary();layout.Focus();}
     }
     private void ToggleEditing()
     {
@@ -541,7 +542,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
             :useCatalog&&failed?Localization.Text("Installed apps could not be refreshed")
             :$"{count} · {Localization.Text(All&&selectedCategory!=null?selectedCategory:"Applications")}";
         empty.Text=count>0?"":useCatalog&&loading?Localization.Text("Loading installed apps…"):Filtering?Localization.Text("No applications match your search."):Localization.Text(All?"No installed applications were found.":"Your collection is empty. Drag apps from All to Mine, or add an application.");
-        bool emptyPage=!All&&!Filtering&&shown.Count>pageIndex&&shown[pageIndex].Count==0;
+        bool emptyPage=!ListMode&&!All&&!Filtering&&shown.Count>pageIndex&&shown[pageIndex].Count==0;
         if(emptyPage)empty.Text=Localization.Text("This page is empty. Add an application or drag one from another page.");
         empty.Visibility=emptyMark.Visibility=count==0||emptyPage?Visibility.Visible:Visibility.Collapsed;
         emptyAdd.Visibility=!Filtering&&!(useCatalog&&loading)?Visibility.Visible:Visibility.Collapsed;
@@ -609,6 +610,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
             if(!retained){tiles.Children.Add(button);visibleButtons.Add(button);}index++;
         }
         ApplyPageAppearance();RefreshEditor();if(!retained)RenderPages();RenderLibraryExtras();RefreshOpenWidgetPicker();
+        RenderListView(count);
         if(!retained)PrefetchNeighbourArtwork();
         if(animate&&Motion.Enabled&&!dragging){tiles.Opacity=0;Motion.Fade(tiles,1,125);}
         else{tiles.BeginAnimation(OpacityProperty,null);tiles.Opacity=1;}
@@ -889,6 +891,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     {
         if(WidgetPickerKey(e))return;
         if(ClearSearchKey(e))return;
+        if(ListKey(e))return;
         if(e.Key==Key.Escape){if(settingsOpen)ToggleSettings();else CloseWithLibraryMotion();e.Handled=true;return;}
         if(e.Key==Key.PageDown||e.Key==Key.PageUp||(Keyboard.Modifiers.HasFlag(ModifierKeys.Control)&&e.Key is Key.Left or Key.Right))
         {TurnTo(pageIndex+(e.Key is Key.PageDown or Key.Right?1:-1));e.Handled=true;return;}
@@ -1036,7 +1039,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     private void ShowLayout(int? requestedPage=null)
     {
         if(requestedPage is {} target&&target>=0&&target<shown.Count&&target!=pageIndex)TurnTo(target,false);
-        if(!All&&!Editing)ToggleEditing();else{settingsOpen=true;RefreshEditor();done.Focus();}
+        if(!All&&!Editing)ToggleEditing();else{settingsOpen=true;RefreshEditor();RenderListView(shown.Sum(p=>p.Count));done.Focus();}
     }
     private void ApplyLayoutChange(Action<int> change,int value)
     {

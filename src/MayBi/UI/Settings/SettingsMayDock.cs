@@ -216,11 +216,20 @@ public sealed partial class SettingsWindow
         LibraryGroup("Search and order");
         SelectPanelOption(library,"Library opens on",[("Mine","My applications"),("All","All applications")],
             shared.MayDockLibraryMode,value=>shared.MayDockLibraryMode=value);
+        SelectPanelOption(library,"Library view",[("Grid","Icon grid"),("List","List")],
+            shared.MayDockLibraryView,value=>shared.MayDockLibraryView=value);
         SelectPanelOption(library,"Sort applications",[("Original","Original order"),("NameAscending","Name A–Z"),("NameDescending","Name Z–A"),
             ("Category","Category"),("Recent","Recently added"),("MostUsed","Most used")],
             shared.MayDockLibrarySortMode=="Original"&&shared.MayDockLibrarySortByCategory?"Category":shared.MayDockLibrarySortMode,
             value=>{shared.MayDockLibrarySortMode=value;shared.MayDockLibrarySortByCategory=value=="Category";});
         library.Children.Add(Check("Search the entire library",shared.MayDockLibrarySearchAllApps,v=>shared.MayDockLibrarySearchAllApps=v));
+        LibraryGroup("Library shortcut");
+        library.Children.Add(Check("Open library with a shortcut",shared.MayDockLibraryHotkeyEnabled,v=>shared.MayDockLibraryHotkeyEnabled=v));
+        SelectPanelOption(library,"Library shortcut modifiers",new[]{"Ctrl+Alt","Ctrl+Shift","Alt+Shift"}.Select(value=>(value,value)).ToArray(),
+            shared.MayDockLibraryHotkeyModifiers,value=>shared.MayDockLibraryHotkeyModifiers=value);
+        SelectPanelOption(library,"Library shortcut key",Enumerable.Range('A',26).Select(letter=>((char)letter).ToString()).Select(value=>(value,value)).ToArray(),
+            shared.MayDockLibraryHotkeyKey,value=>shared.MayDockLibraryHotkeyKey=value);
+        library.Children.Add(ShortcutPreview("Library"));
         var openLibrary=UI.CaptionButton("Open application library",()=>{if(!app.DiagnosticMode)app.DesktopDock?.OpenLibrary();});
         openLibrary.Content=UI.Caption("Open application library",12,SettingsTheme.Bone);
         openLibrary.Margin=new(5,10,5,4);

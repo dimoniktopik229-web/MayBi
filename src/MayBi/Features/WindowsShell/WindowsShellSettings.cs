@@ -29,6 +29,7 @@ internal static class WindowsShellHotkeyPolicy
     internal static bool Conflicts(Settings s)
     {
         bool Same(bool enabled,string modifiers,string key)=>enabled && modifiers==s.WindowsTaskbarHotkeyModifiers && key==s.WindowsTaskbarHotkeyKey;
-        return Same(s.HotkeyEnabled,s.HotkeyModifiers,s.HotkeyKey) || Same(s.VisibilityHotkeyEnabled,s.VisibilityHotkeyModifiers,s.VisibilityHotkeyKey) || Same(s.TuckHotkeyEnabled,s.TuckHotkeyModifiers,s.TuckHotkeyKey);
+        return Same(s.HotkeyEnabled,s.HotkeyModifiers,s.HotkeyKey) || Same(s.VisibilityHotkeyEnabled,s.VisibilityHotkeyModifiers,s.VisibilityHotkeyKey) || Same(s.TuckHotkeyEnabled,s.TuckHotkeyModifiers,s.TuckHotkeyKey)
+            || Same(s.MayDockLibraryHotkeyEnabled,s.MayDockLibraryHotkeyModifiers,s.MayDockLibraryHotkeyKey);
     }
 }
