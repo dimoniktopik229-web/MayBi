@@ -128,7 +128,7 @@ internal static class MayDockLibraryPolicy
         }
         if(s.MayDockLibraryMode is not ("All" or "Mine"))s.MayDockLibraryMode="Mine";
         var ids=s.MayDockLibraryApps.Select(Id).ToHashSet(Match);
-        if(s.MayDockLibrarySortMode is not ("Original" or "NameAscending" or "NameDescending" or "Category" or "Recent"))s.MayDockLibrarySortMode="Original";
+        if(s.MayDockLibrarySortMode is not ("Original" or "NameAscending" or "NameDescending" or "Category" or "Recent" or "MostUsed"))s.MayDockLibrarySortMode="Original";
         s.MayDockLibraryPages=(s.MayDockLibraryPages??[]).Where(p=>p!=null&&(s.MayDockLibraryPagesInitialized?!string.IsNullOrWhiteSpace(p.Id):ids.Contains(p.Id))).DistinctBy(p=>p.Id,Match).Take(MaxApps).ToList();
         var assigned=new HashSet<string>(Match);
         foreach(var p in s.MayDockLibraryPages)
@@ -233,9 +233,16 @@ internal static class MayDockLibraryPolicy
     internal static IReadOnlyList<Shortcut> AllApps(Settings s,string query="",string? category=null,bool categoriesReady=true,bool includePersonal=false)
     {
         query=query.Trim();
-        bool Matches(Shortcut item)=>query.Length==0||item.Name.Contains(query,StringComparison.CurrentCultureIgnoreCase)||DockPersonalization.Name(s,Id(item),item.Name).Contains(query,StringComparison.CurrentCultureIgnoreCase);
         var source=includePersonal?s.MayDockLibraryCatalog.Concat(s.MayDockLibraryApps):s.MayDockLibraryCatalog;
-        IEnumerable<Shortcut> visible=MayDockLibraryCatalog.GroupApps(source).Where(g=>Matches(g.Main)||g.Alternatives.Any(Matches)).Select(g=>g.Main);
+        // A group matches through its main shortcut or any related shortcut; keep the best score for ranking.
+        var scores=new Dictionary<string,int>(Match);
+        IEnumerable<Shortcut> visible=MayDockLibraryCatalog.GroupApps(source).Where(g=>
+        {
+            if(query.Length==0)return true;
+            int score=g.Alternatives.Prepend(g.Main).Max(a=>MayDockLibrarySearch.Score(s,a,query));
+            if(score<=0)return false;
+            string key=Id(g.Main);scores[key]=Math.Max(score,scores.GetValueOrDefault(key));return true;
+        }).Select(g=>g.Main).ToArray();
         if(includePersonal)visible=visible.DistinctBy(Id,Match);
         if(category!=null&&categoriesReady)visible=visible.Where(a=>MayDockCategorization.Category(a,s)==category);
         string mode=s.MayDockLibrarySortMode=="Original"&&s.MayDockLibrarySortByCategory?"Category":s.MayDockLibrarySortMode;
@@ -245,10 +252,19 @@ internal static class MayDockLibraryPolicy
             "NameDescending"=>visible.OrderByDescending(a=>DockPersonalization.Name(s,Id(a),a.Name),StringComparer.CurrentCultureIgnoreCase),
             "Category" when categoriesReady=>MayDockCategorization.Sort(visible,s),
             "Recent"=>visible.OrderByDescending(a=>s.MayDockLibraryAddedAt.GetValueOrDefault(Id(a))).ThenBy(a=>DockPersonalization.Name(s,Id(a),a.Name),StringComparer.CurrentCultureIgnoreCase),
+            "MostUsed"=>MostUsed(s,visible),
             _=>visible
         };
+        // While searching, the best match comes first; equal matches keep the chosen order.
+        if(query.Length>0)visible=visible.OrderByDescending(a=>scores.GetValueOrDefault(Id(a)))
+            .ThenByDescending(a=>s.MayDockLibraryUsage.TryGetValue(Id(a),out var usage)?usage.Count:0);
         return visible.ToArray();
     }
+    // Most opened first, then most recently opened; never-opened apps keep their name order last.
+    internal static IEnumerable<Shortcut> MostUsed(Settings s,IEnumerable<Shortcut> apps)=>apps
+        .OrderByDescending(a=>s.MayDockLibraryUsage.TryGetValue(Id(a),out var usage)?usage.Count:0)
+        .ThenByDescending(a=>s.MayDockLibraryUsage.TryGetValue(Id(a),out var usage)?usage.LastOpened:0)
+        .ThenBy(a=>DockPersonalization.Name(s,Id(a),a.Name),StringComparer.CurrentCultureIgnoreCase);
     internal static List<List<Shortcut>> Pages(Settings s,int capacity,string query="",bool all=false,string? category=null,bool categoriesReady=true,IReadOnlyList<Shortcut>? allApps=null)
     {
         capacity=Math.Max(1,capacity);var result=new List<List<Shortcut>>();var page=new List<Shortcut>();
@@ -258,13 +274,12 @@ internal static class MayDockLibraryPolicy
             return SavedPages(s);
         }
         query=query.Trim();var breaks=(all?[]:s.MayDockLibraryPageBreaks).ToHashSet(Match);
-        bool Matches(Shortcut item)=>query.Length==0||item.Name.Contains(query,StringComparison.CurrentCultureIgnoreCase)||DockPersonalization.Name(s,Id(item),item.Name).Contains(query,StringComparison.CurrentCultureIgnoreCase);
         // The library window also needs this filtered/sorted snapshot for its
         // category counts. Share it rather than grouping the catalogue twice.
         bool globalSearch=s.MayDockLibrarySearchAllApps&&query.Length>0;
         IEnumerable<Shortcut> visible=globalSearch
             ?AllApps(s,query,categoriesReady:categoriesReady,includePersonal:true)
-            :all?allApps??AllApps(s,query,categoriesReady:categoriesReady):s.MayDockLibraryApps.Where(Matches);
+            :all?allApps??AllApps(s,query,categoriesReady:categoriesReady):MayDockLibrarySearch.Rank(s,s.MayDockLibraryApps,query);
         if(all&&!globalSearch&&category!=null&&categoriesReady)visible=visible.Where(a=>MayDockCategorization.Category(a,s)==category);
         foreach(var app in visible)
         {

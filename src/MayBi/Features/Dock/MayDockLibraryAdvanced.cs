@@ -85,8 +85,9 @@ internal static class MayDockLibraryAdvanced
             &&(collection.TargetContains.Length==0||a.Target.Contains(collection.TargetContains,StringComparison.OrdinalIgnoreCase))
             &&(collection.Category.Length==0||categoriesReady&&MayDockCategorization.Category(a,s)==collection.Category)
             &&(!collection.UsedOnly||s.MayDockLibraryUsage.ContainsKey(MayDockLibraryPolicy.Id(a)))
-            &&(query.Trim().Length==0||DockPersonalization.Name(s,MayDockLibraryPolicy.Id(a),a.Name).Contains(query.Trim(),StringComparison.CurrentCultureIgnoreCase)))
-        .OrderBy(a=>a.Name,StringComparer.CurrentCultureIgnoreCase).ToArray();
+            &&(query.Trim().Length==0||MayDockLibrarySearch.Score(s,a,query)>0))
+        .OrderByDescending(a=>query.Trim().Length==0?0:MayDockLibrarySearch.Score(s,a,query))
+        .ThenBy(a=>a.Name,StringComparer.CurrentCultureIgnoreCase).ToArray();
     internal static IReadOnlyList<Shortcut> Ribbon(Settings s,IReadOnlyList<Shortcut> ranked)
     {
         var known=MayDockLibraryExtras.KnownApps(s).ToDictionary(MayDockLibraryPolicy.Id,StringComparer.OrdinalIgnoreCase);

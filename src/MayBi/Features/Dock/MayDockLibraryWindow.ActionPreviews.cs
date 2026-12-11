@@ -135,7 +135,7 @@ internal sealed partial class MayDockLibraryWindow
                 Text("C  A  B",8,4,11);
                 string mode=app.Settings.MayDockLibrarySortMode=="Original"&&app.Settings.MayDockLibrarySortByCategory
                     ? "Category":app.Settings.MayDockLibrarySortMode;
-                Text(mode switch{"NameAscending"=>"A  B  C","NameDescending"=>"C  B  A","Recent"=>"B  C  A","Category"=>"A   B  C",_=>"C  A  B"},8,21,11);
+                Text(mode switch{"NameAscending"=>"A  B  C","NameDescending"=>"C  B  A","Recent"=>"B  C  A","MostUsed"=>"B  A  C","Category"=>"A   B  C",_=>"C  A  B"},8,21,11);
                 if(mode=="Category")
                 {
                     Line(edge,8,34,18,34);

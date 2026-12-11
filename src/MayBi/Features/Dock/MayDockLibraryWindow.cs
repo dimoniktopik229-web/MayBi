@@ -211,7 +211,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         pageHover.Tick+=(_,_)=>{pageHover.Stop();if(!closed&&hoverPage>=0){int next=hoverPage;hoverPage=-1;TurnTo(next,false);}};
         search.TextChanged+=(_,_)=>SearchChanged();
         PreviewMouseWheel+=(_,e)=>{if(e.Delta==0||editor.IsMouseOver||widgetLayer.IsMouseOver||widgetPicker!=null)return;long time=Environment.TickCount64;if(time-lastPageTurn>=150){lastPageTurn=time;TurnTo(pageIndex+(e.Delta<0?1:-1));}e.Handled=true;};
-        PreviewKeyDown+=OnKey;
+        PreviewKeyDown+=OnKey;PreviewTextInput+=TypeToSearch;
         Deactivated+=(_,_)=>CloseIfExternalFocus();
         Closing+=(_,_)=>{SavePageName();if(settingsOpen)coordinator.SaveLibrary();};
         app.SettingsChanged+=InvalidatePageSnapshot;
@@ -604,6 +604,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
             if(!retained){tiles.Children.Add(button);visibleButtons.Add(button);}index++;
         }
         ApplyPageAppearance();RefreshEditor();if(!retained)RenderPages();RenderLibraryExtras();RefreshOpenWidgetPicker();
+        if(!retained)PrefetchNeighbourArtwork();
         if(animate&&Motion.Enabled&&!dragging){tiles.Opacity=0;Motion.Fade(tiles,1,125);}
         else{tiles.BeginAnimation(OpacityProperty,null);tiles.Opacity=1;}
     }
@@ -780,6 +781,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         var manualAppearance=DockAppearancePolicy.Get(app.Settings,id) with{SizePercent=100,Alignment="Center"};
         if(Editing&&locked){title.Text+="  🔒";UI.Named(button,name+" · "+Localization.Text("Icon is locked"));}
         if((ArtworkPage?.ShowNames??app.Settings.MayDockLibraryShowNames)||Editing&&locked)stack.Children.Add(title);
+        ApplySearchHighlight(title,name);AttachTileLift(button,stack);
         if(!(Editing&&locked)&&(ArtworkPage?.LabelMode is {} labelMode&&labelMode!="Inherit"?labelMode:app.Settings.MayDockLibraryLabelMode)=="Hover")
         {
             void UpdateLabel()=>title.Opacity=button.IsMouseOver||button.IsKeyboardFocusWithin?1:0;
@@ -792,11 +794,9 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
             // Use one high-resolution cached source even when the user
             // changes the display density. In particular this selects the
             // unplated 256px package artwork rather than a small Shell tile.
-            const int pixels=256;
+            const int pixels=LibraryArtworkPixels;
             string? custom=DockPersonalization.Icon(app.Settings,id);
-            string key=custom!=null||System.IO.Path.GetExtension(item.Target).Equals(".url",StringComparison.OrdinalIgnoreCase)
-                ?await Task.Run(()=>MayDockLibraryIcons.ArtworkKey(item,custom,pixels))
-                :MayDockLibraryPolicy.Id(item)+"|"+pixels;
+            string key=await LibraryArtworkKey(item,custom);
             if(closed||!button.IsLoaded)return;
             var loaded=await LoadLibraryArtwork(item,custom,key,pixels);
             if(!closed&&button.IsLoaded&&loaded.Source is {} source)
@@ -878,6 +878,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     private void OnKey(object sender,KeyEventArgs e)
     {
         if(WidgetPickerKey(e))return;
+        if(ClearSearchKey(e))return;
         if(e.Key==Key.Escape){if(settingsOpen)ToggleSettings();else CloseWithLibraryMotion();e.Handled=true;return;}
         if(e.Key==Key.PageDown||e.Key==Key.PageUp||(Keyboard.Modifiers.HasFlag(ModifierKeys.Control)&&e.Key is Key.Left or Key.Right))
         {TurnTo(pageIndex+(e.Key is Key.PageDown or Key.Right?1:-1));e.Handled=true;return;}
@@ -894,6 +895,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         if(menu!=null)menu.IsOpen=false;var id=MayDockLibraryPolicy.Id(item);
         var choice=new ContextMenu{PlacementTarget=anchor,Background=Accessibility.HighContrast?SystemColors.WindowBrush:GlassTransparency.Apply(UI.Brush("#1D2732"),minimumAlpha:.3),Foreground=Ink,BorderBrush=Line};
         AddMenu(choice,"Open",()=>Launch(item));
+        AddFileChoices(choice,item);
         AddLibraryRibbonPinChoice(choice,id);
         AddAppGroupChoices(choice,item);
         if((All||GlobalSearch)&&MayDockLibraryCatalog.GroupApps(app.Settings.MayDockLibraryCatalog).FirstOrDefault(g=>MayDockLibraryPolicy.Id(g.Main).Equals(id,StringComparison.OrdinalIgnoreCase)) is {} group&&group.Alternatives.Count>0)
@@ -1000,7 +1002,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     {
         var choice=new ContextMenu{Background=Accessibility.HighContrast?SystemColors.WindowBrush:GlassTransparency.Apply(UI.Brush("#1D2732"),minimumAlpha:.3),Foreground=Ink,BorderBrush=Line};
         string current=app.Settings.MayDockLibrarySortMode=="Original"&&app.Settings.MayDockLibrarySortByCategory?"Category":app.Settings.MayDockLibrarySortMode;
-        foreach(var (mode,caption) in new[]{("Original","Original order"),("NameAscending","Name A–Z"),("NameDescending","Name Z–A"),("Category","Category"),("Recent","Recently added")})
+        foreach(var (mode,caption) in new[]{("Original","Original order"),("NameAscending","Name A–Z"),("NameDescending","Name Z–A"),("Category","Category"),("Recent","Recently added"),("MostUsed","Most used")})
         {
             var item=AddMenu(choice,caption,()=>{app.Settings.MayDockLibrarySortMode=mode;app.Settings.MayDockLibrarySortByCategory=mode=="Category";ResetBrowsePage();coordinator.SaveLibrary();Render();});
             item.IsCheckable=true;item.IsChecked=current==mode;

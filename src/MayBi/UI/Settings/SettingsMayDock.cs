@@ -206,6 +206,21 @@ public sealed partial class SettingsWindow
         AddSlider(library,"Library background blur",shared.MayDockLibraryBlur,0,100,v=>shared.MayDockLibraryBlur=(int)v,"%",5);
         AddSlider(library,"Library wallpaper dimming",shared.MayDockLibraryDim,0,85,v=>shared.MayDockLibraryDim=(int)v,"%",5);
         library.Children.Add(Check("Show application names in library",shared.MayDockLibraryShowNames,v=>shared.MayDockLibraryShowNames=v));
+        LibraryGroup("Library icons and labels");
+        SelectPanelOption(library,"Library icon shape",MayDockLibraryAdvanced.Shapes.Select(shape=>(shape,"Library shape "+shape)).ToArray(),
+            shared.MayDockLibraryIconShape,value=>shared.MayDockLibraryIconShape=value);
+        AddSlider(library,"Library icon shadow",shared.MayDockLibraryShadow,0,100,v=>shared.MayDockLibraryShadow=(int)v,"%",5);
+        AddSlider(library,"Application label size",shared.MayDockLibraryLabelSize,10,20,v=>shared.MayDockLibraryLabelSize=(int)v,"",1);
+        library.Children.Add(Check("Application labels on hover",shared.MayDockLibraryLabelMode=="Hover",v=>shared.MayDockLibraryLabelMode=v?"Hover":"Always"));
+        library.Children.Add(Check("Snap alignment guides",shared.MayDockLibraryAlignmentGuides,v=>shared.MayDockLibraryAlignmentGuides=v));
+        LibraryGroup("Search and order");
+        SelectPanelOption(library,"Library opens on",[("Mine","My applications"),("All","All applications")],
+            shared.MayDockLibraryMode,value=>shared.MayDockLibraryMode=value);
+        SelectPanelOption(library,"Sort applications",[("Original","Original order"),("NameAscending","Name A–Z"),("NameDescending","Name Z–A"),
+            ("Category","Category"),("Recent","Recently added"),("MostUsed","Most used")],
+            shared.MayDockLibrarySortMode=="Original"&&shared.MayDockLibrarySortByCategory?"Category":shared.MayDockLibrarySortMode,
+            value=>{shared.MayDockLibrarySortMode=value;shared.MayDockLibrarySortByCategory=value=="Category";});
+        library.Children.Add(Check("Search the entire library",shared.MayDockLibrarySearchAllApps,v=>shared.MayDockLibrarySearchAllApps=v));
         var openLibrary=UI.CaptionButton("Open application library",()=>{if(!app.DiagnosticMode)app.DesktopDock?.OpenLibrary();});
         openLibrary.Content=UI.Caption("Open application library",12,SettingsTheme.Bone);
         openLibrary.Margin=new(5,10,5,4);
