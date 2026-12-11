@@ -15,9 +15,11 @@ public sealed partial class SettingsWindow
         var rows = new StackPanel();
         var feedback = UI.Caption("", 11, SettingsTheme.Quiet);
         Accessibility.Live(feedback);
-        var add = UI.CaptionButton("Add rule", AddRule);
+        Button add = null!;
+        FrameworkElement enabled = null!;
+        add = UI.CaptionButton("Add rule", AddRule);
         add.HorizontalAlignment = HorizontalAlignment.Left;
-        var enabled = Check("Enable preset schedule", Draft.PresetScheduleEnabled, value => Draft.PresetScheduleEnabled = value);
+        enabled = Check("Enable preset schedule", Draft.PresetScheduleEnabled, value => Draft.PresetScheduleEnabled = value);
 
         UpdateRows();
         return WallpaperCard("Schedule presets", new StackPanel { Children = { enabled, rows, add, feedback } });
