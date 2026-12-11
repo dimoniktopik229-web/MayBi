@@ -26,14 +26,15 @@ public partial class App
         ReleaseFeed.UpdateAvailable+=_=>Dispatcher.BeginInvoke(EvaluateUpdateHint);
         ReleaseFeed.BackgroundReleaseChecked+=()=>Dispatcher.BeginInvoke(EvaluateUpdateHint);
         Updates.DownloadReady+=()=>Dispatcher.BeginInvoke(EvaluateUpdateHint);
-        EvaluateUpdateHint();_=EvaluateServiceHint();
+        SettingsChanged+=EvaluateWallpaperHints;
+        EvaluateUpdateHint();_=EvaluateServiceHint();EvaluateWallpaperHints();
     }
     // Called from the one-second tick: wakes snoozed hints and re-checks the slow situations now and then.
     private void ActionHintsTick(int counter)
     {
         if(diagnosticMode)return;
         ActionHints.Tick(DateTimeOffset.UtcNow);
-        if(counter%300==150)_=EvaluateServiceHint();
+        if(counter%300==150){_=EvaluateServiceHint();EvaluateWallpaperHints();}
     }
     private void EvaluateUpdateHint()
     {
@@ -68,6 +69,32 @@ public partial class App
             if(!result.Success)Notify(Localization.Text("Could not update the MayBi service"),Localization.Text(result.Status));
         }
         catch(Exception error){Store.Log(error);}
-        await EvaluateServiceHint();
+        await EvaluateServiceHint();EvaluateWallpaperHints();
+    }
+    private bool lockHintChecking;
+    // Live wallpapers: the lock screen needs the MayBi service, and scene wallpapers need the scene engine.
+    private void EvaluateWallpaperHints()
+    {
+        if(diagnosticMode)return;
+        try
+        {
+            bool scenesNeedEngine=Settings.WallpaperEnabled&&Wallpapers!=null&&Wallpapers.ResolveSceneHost().Length==0
+                &&Settings.WallpaperAssignments.Exists(a=>Settings.WallpaperLibrary.Exists(e=>e.Id==a.EntryId&&e.Kind=="Engine"));
+            SetActionHint("scene-engine",scenesNeedEngine?new("scene-engine","gamepad",Localization.Text("Scene engine not found"),Localization.Text("Your scene wallpaper cannot play without it. Reinstall MayBi or choose the engine in Wallpapers."),Localization.Text("Open wallpapers"),()=>ShowSettings("Wallpapers"),15):null);
+            if(!Settings.WallpaperLockModFeed){SetActionHint("lock-service",null);return;}
+            if(lockHintChecking)return;
+            lockHintChecking=true;_=CheckLockServiceHint();
+        }
+        catch(Exception error){Store.Log(error);}
+    }
+    private async Task CheckLockServiceHint()
+    {
+        try
+        {
+            bool needs=await Task.Run(LockScreenHostStatus.NeedsServiceUpdate);
+            SetActionHint("lock-service",needs&&Settings.WallpaperLockModFeed?new("lock-service","lock",Localization.Text("Update the MayBi service"),Localization.Text("Needed for the live wallpaper on the Windows lock screen. Windows asks for permission once."),Localization.Text("Update service"),()=>_=UpdateServiceFromHint(),12,true):null);
+        }
+        catch(Exception error){Store.Log(error);}
+        finally{lockHintChecking=false;}
     }
 }

@@ -7,6 +7,13 @@ namespace MayBi;
 // One line for Settings: is MayBi's lock screen module ready on this PC?
 internal static class LockScreenHostStatus
 {
+    // True when the person wants the real lock screen animation but the MayBi service is missing or outdated.
+    // Reads the service and files, so call it off the UI thread.
+    internal static bool NeedsServiceUpdate()
+    {
+        try{var service=NetworkCounterService.Inspect();return !service.Installed||!File.Exists(LockScreenInjector.DllPath)||NetworkCounterSetup.PayloadOutdated();}
+        catch(Exception error)when(error is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException){return false;}
+    }
     internal static string Describe()
     {
         try
