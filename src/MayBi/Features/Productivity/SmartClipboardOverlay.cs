@@ -68,7 +68,7 @@ public sealed partial class OverlayWindow
         }
         Button ActionButton(string text,Action action)
         {
-            var button=UI.Button(text,action);button.FontSize=10;button.Padding=new(9,5,9,5);button.MinHeight=27;button.Margin=new(0,3,6,3);return button;
+            var button=UI.Button(Localization.Text(text),action);button.FontSize=10;button.Padding=new(9,5,9,5);button.MinHeight=27;button.Margin=new(0,3,6,3);return button;
         }
         var filterIds=new[]{"all","pinned","text","link","image","color"};
         var filterNames=new[]{"All","Pinned","Text","Links","Images","Colors"};
@@ -113,10 +113,10 @@ public sealed partial class OverlayWindow
         var details=new StackPanel();var section=IslandPages.Tile(details);section.Tag="clip-detail";section.Margin=new(0,2,0,8);
         content.Children.Insert(Array.FindIndex(tiles,entry=>entry.Item.Id==selected.Id)+1,section);
         filteredDetail=section;
-        details.Children.Add(UI.Text(detail.Kind+Localization.Text(" · ")+selected.Timestamp.ToLocalTime().ToString("g"),10,UI.Muted));
+        details.Children.Add(UI.Text(Localization.Text(detail.Kind.ToString())+" · "+selected.Timestamp.ToLocalTime().ToString("g",Localization.DisplayCulture),10,UI.Muted));
         if(p.IsTemporaryClip(selected))details.Children.Add(UI.Caption("Temporary item · kept in memory",11,UI.Muted));
         var category=UI.Input("Clipboard category",selected.Category,"Clipboard category");category.MaxLength=60;
-        var categoryRow=new DockPanel();var assign=ActionButton("Set category",()=>MutateUtility(()=>p.SetClipCategory(selected.Id,category.Text)));DockPanel.SetDock(assign,Dock.Right);categoryRow.Children.Add(assign);categoryRow.Children.Add(category);details.Children.Add(categoryRow);
+        var categoryRow=new DockPanel();var assign=ActionButton("Set category",()=>MutateUtility(()=>p.SetClipCategory(selected.Id,category.Text)));DockPanel.SetDock(assign,Dock.Right);categoryRow.Children.Add(assign);var categoryField=IslandPages.Field(category,"folder",Localization.Text("Clipboard category"));categoryField.Margin=new(0,5,0,0);categoryRow.Children.Add(categoryField);details.Children.Add(categoryRow);
         var status=UI.Text(Localization.Text(""),10,UI.Muted);var actions=new WrapPanel{Margin=new(0,5,0,0)};
         void Copy(string? variant=null){status.Text=p.TryCopyClip(selected,variant)?Localization.Text("Copied."):Localization.Text("Could not copy. The clipboard may be busy; try again.");ResizeToolPanel();}
         void Preview(string title,string text)
@@ -125,7 +125,6 @@ public sealed partial class OverlayWindow
         }
         if(detail.Kind==SmartClipKind.Image)
         {
-            if(p.LoadClipImage(selected,(int)Math.Ceiling(Math.Min(bodyWidth,400)*VisualTreeHelper.GetDpi(this).DpiScaleX)) is { } image)details.Children.Add(new Image{Source=image,MaxHeight=112,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Left,Margin=new(0,7,0,4)});
             actions.Children.Add(ActionButton("Copy image",()=>Copy()));
             actions.Children.Add(ActionButton("Save as PNG…",()=>
             {
@@ -157,7 +156,7 @@ public sealed partial class OverlayWindow
         }
         if(!p.IsTemporaryClip(selected))actions.Children.Add(ActionButton(selected.Pinned?"Unpin":"Pin",()=>MutateUtility(()=>p.ToggleClipPin(selected.Id))));
         actions.Children.Add(ActionButton("Remove",()=>MutateUtility(()=>p.RemoveClip(selected.Id))));var selectedTools=new StackPanel();
-        var selectedHeader=new DockPanel();var close=Icons.Button("x","Close clipboard selection",()=>{selectedClipId=null;RefreshTools();ResizeToolPanel();},false,24);close.Background=Brushes.Transparent;close.Margin=new(0);DockPanel.SetDock(close,Dock.Right);selectedHeader.Children.Add(close);selectedHeader.Children.Add(UI.Text(Localization.Text("Selected ")+detail.Kind.ToString().ToLowerInvariant(),10,UI.Muted));selectedTools.Children.Add(selectedHeader);
+        var selectedHeader=new DockPanel();var close=Icons.Button("x","Close clipboard selection",()=>{selectedClipId=null;RefreshTools();ResizeToolPanel();},false,24);close.Background=Brushes.Transparent;close.Margin=new(0);DockPanel.SetDock(close,Dock.Right);selectedHeader.Children.Add(close);selectedHeader.Children.Add(UI.Text(Localization.Format("Selected: {0}",Localization.Text(detail.Kind.ToString())),10,UI.Muted));selectedTools.Children.Add(selectedHeader);
         selectedTools.Children.Add(actions);selectedTools.Children.Add(status);
         var selectedBar=new Border{Child=selectedTools,BorderThickness=new(1),CornerRadius=new(12),Padding=new(9,5,9,5),Margin=new(0,3,0,6)};selectedBar.SetResourceReference(Border.BackgroundProperty,"ControlFill");selectedBar.SetResourceReference(Border.BorderBrushProperty,"ControlBorder");UI.LocalizedName(selectedBar,"Clipboard selection actions");
         filteredActions=selectedBar;panel.Children.Insert(panel.Children.IndexOf(clipboardScroll),selectedBar);Filter();selectedBar.SizeChanged+=(_,_)=>{if(clipboardHeader==panel){SizeClipboardViewport();Dispatcher.BeginInvoke(()=>{if(expanded && toolsMode=="clips")ResizeToolPanel();});}};SizeClipboardViewport();

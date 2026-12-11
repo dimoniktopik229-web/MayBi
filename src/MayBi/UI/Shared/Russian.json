@@ -3023,6 +3023,9 @@
   "Slide · flowing lines": "Слайд · плавные линии",
   "Small wheel deltas accumulate": "Накапливаются небольшие дельты колес.",
   "{0} saved": "Сохранено: {0}",
+  "Open link": "Открыть ссылку",
+  "Quick open link": "Быстро открыть ссылку",
+  "Quick copy kind": "Быстро скопировать",
   "Pinned item": "Закреплено",
   "Show details": "Показать подробности",
   "Quick pin": "Закрепить",
@@ -10189,5 +10192,8 @@
   "MayFinder": "MayFinder",
   "Everything": "Everything",
   "Application path, folder, or https:// URL": "Путь к приложению или папке либо URL с https://",
-  "{0} days": "Дней: {0}"
+  "{0} days": "Дней: {0}",
+  "Unpin": "Открепить",
+  "Copy HEX": "Копировать HEX",
+  "Copy RGB": "Копировать RGB"
 }

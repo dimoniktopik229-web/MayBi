@@ -13,6 +13,14 @@ public static class SmartClipboard
 {
     private static readonly Regex HexPattern=new(@"\A#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\z",RegexOptions.CultureInvariant);
     private static readonly Regex RgbPattern=new(@"\Argb\(\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*\)\z",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
+    public static string DescribeImage(ClipImageInfo info)
+    {
+        const int kib=1024,mib=kib*kib;
+        var size=info.Bytes<mib
+            ? Localization.Format("{0} KB",Math.Max(1,(info.Bytes+kib/2)/kib))
+            : Localization.Format("{0} MB",(info.Bytes/(double)mib).ToString("F1",Localization.DisplayCulture));
+        return $"{info.Width}×{info.Height} · {size}";
+    }
     public static bool Matches(ClipItem item,string query,string filter)
     {
         if(filter=="pinned"&&!item.Pinned)return false;
