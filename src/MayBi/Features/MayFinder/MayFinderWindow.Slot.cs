@@ -57,6 +57,8 @@ internal sealed partial class MayFinderWindow
             {
                 string caption=Localization.Text(MayFinderSlotSettings.Caption(slotSource));
                 slotBody.ToolTip=caption;System.Windows.Automation.AutomationProperties.SetName(slotBody,caption);
+                // Switching the source with the wheel or a click fades the new reading in.
+                if(Motion.Enabled){slotBody.Opacity=.3;Motion.Fade(slotBody,1,180);}
             }
             return false;
         }
@@ -101,7 +103,15 @@ internal sealed partial class MayFinderWindow
             "QuickActions"=>Line(Localization.Text("Open control center")),
             _=>""
         };
-        if(rates.Text!=reading)rates.Text=reading;
+        double? level=slotSource switch
+        {
+            "Volume" when app.Audio.Available=>app.Audio.Muted?0:app.Audio.Volume,
+            "Focus" when app.Session.Focus.Remaining(now)>0=>app.Session.Focus.Progress(now),
+            "Timer" when app.Session.Timer.Remaining(now)>0=>app.Session.Timer.Progress(now),
+            "Battery" when System.Windows.Forms.SystemInformation.PowerStatus.BatteryLifePercent is >=0 and <=1 and var charge=>charge,
+            _=>null
+        };
+        if(slotBody!=null)MayFinderCapsuleVisual.Show(slotBody,slotSource,reading,level,app.Audio.Muted);
         if(sources.TryGetValue("slot",out var slot)&&!Equals(slot.ToolTip,reading))slot.ToolTip=reading;
     }
     private string ReminderSlot(DateTimeOffset now)

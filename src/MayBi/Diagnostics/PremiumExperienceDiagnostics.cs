@@ -92,12 +92,12 @@ internal static class PremiumExperienceDiagnostics
         var fixture=new Settings{NotificationDelivery="Notch"};
         foreach(string kind in new[]{"timer","focus","updates"})app.Notifications.Post(fixture,new(kind,kind=="timer"?"Timer finished":kind=="focus"?"Focus complete":"Update available","An original notification example."),false,_=>{},DateTimeOffset.UtcNow);
         island.OpenNotice(true);await Task.Delay(80);Capture(island,"notification-queue",true);
-        var card=Field<Border>("noticeCard");check("Notification queue is visible and action names stay clear",Diagnostics.Descendants(card).OfType<TextBlock>().Any(t=>t.Text=="3 queued") && Diagnostics.Descendants(card).OfType<Button>().Any(b=>Equals(b.Content,"Clear all")));
+        var card=Field<Border>("noticeCard");check("Notification queue is visible and action names stay clear",Diagnostics.Descendants(card).OfType<TextBlock>().Any(t=>t.Text=="3 queued") && Diagnostics.Descendants(card).OfType<Button>().Any(b=>UI.Identity(b)=="Clear all"));
         check("Notifications stay on a clean dark surface",!surface.AmbientVisible);
         check("Notification details hide the closed companion to avoid overlap",!Field<FrameworkElement>("assistantCharacterHost").IsVisible);
         app.Notifications.Post(fixture,new("failure","An additional update","Local fixture"),false,_=>{},DateTimeOffset.UtcNow);check("Arrivals retain the displayed card instead of rebuilding under the pointer",ReferenceEquals(card,Field<Border>("noticeCard")));
         Diagnostics.Descendants(card).OfType<Button>().Single(b=>Equals(b.Content,"Next")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(60);check("Next advances to the next queued notification",app.Notifications.Count==3 && app.Notifications.Current?.Kind=="focus");
-        Diagnostics.Descendants(Field<Border>("noticeCard")).OfType<Button>().Single(b=>Equals(b.Content,"Clear all")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));check("Clear all empties the ephemeral notification queue",app.Notifications.Count==0);
+        Diagnostics.Descendants(Field<Border>("noticeCard")).OfType<Button>().Single(b=>UI.Identity(b)=="Clear all").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));check("Clear all empties the ephemeral notification queue",app.Notifications.Count==0);
         s.NotificationsSnoozedUntil=DateTimeOffset.UtcNow.AddMinutes(15);app.Notifications.Post(fixture,new("preview","Notification preview","Explicit preview during snooze"),false,_=>{},DateTimeOffset.UtcNow);island.OpenNotice(true);await Task.Delay(1200);
         check("An explicitly requested preview remains available during snooze",app.Notifications.Current?.Kind=="preview");s.NotificationsSnoozedUntil=null;island.Collapse();app.Notifications.Clear();
         foreach(string animation in new[]{"Lift","Fade","Soft scale"})

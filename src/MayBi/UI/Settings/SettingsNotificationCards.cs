@@ -62,6 +62,12 @@ public sealed partial class SettingsWindow
             new("watch","Watch for completed downloads","Checks new files in the selected folder. Subfolders and existing files are ignored.","watch"),
             new("folder","Download folder","Choose the Windows Downloads folder or another folder.","folder"),
             new("defaultFolder","Restore Windows Downloads","Uses the system folder, including a relocated folder.","stock")
+        ]),
+        new("Progress on the island","Progress on the island","A thin progress line on the closed island and a list of transfers on hover.","download","progress",
+        [
+            new("progressSteam","Steam downloads and updates","Reads Steam's own download state. No Steam account access is needed.","package"),
+            new("progressBrowser","Browser downloads","Unfinished files in the downloads folder from Chrome, Edge, Firefox and Opera.","download"),
+            new("progressCopy","Copying and moving in Explorer","Reads the Windows copy window: progress, speed and time left.","folder")
         ])
     ];
 
@@ -84,7 +90,10 @@ public sealed partial class SettingsWindow
             ["animation"]=IllustratedChoice([("Lift","Lift up"),("Fade","Fade in"),("Soft scale","Gentle scale")],
                 s.NotificationAnimation,value=>s.NotificationAnimation=value),
             ["lifetime"]=IllustratedSlider(s.NotificationSeconds,4,30,"s",value=>s.NotificationSeconds=value),
-            ["replay"]=GeneralAction("Island notification example","Play example",ShowNotificationReplay)
+            ["replay"]=GeneralAction("Island notification example","Play example",ShowNotificationReplay),
+            ["progressSteam"]=GeneralSwitch(s.ProgressSteam,value=>s.ProgressSteam=value),
+            ["progressBrowser"]=GeneralSwitch(s.ProgressBrowser,value=>s.ProgressBrowser=value),
+            ["progressCopy"]=GeneralSwitch(s.ProgressCopy,value=>s.ProgressCopy=value)
         };
         AppearanceOptions.Decorate((ComboBox)controls["animation"],"notification-transition",s,["Lift","Fade","Soft scale"]);
         var supplements=new Dictionary<string,FrameworkElement>

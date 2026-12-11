@@ -252,7 +252,7 @@ internal static partial class PanelSettingPreviewScene
     {
         var desired=MayFinderCapsuleSizing.Left(settings,source);
         var (body,rates)=MayFinderCapsuleVisual.Left(MayFinderCapsuleSizing.Content(desired,work),palette.Ink);
-        rates.Text=SlotSample(source);return palette.Card(body,18,true);
+        MayFinderCapsuleVisual.Show(body,source,SlotSample(source));return palette.Card(body,18,true);
     }
 
     private static Border FinderPreviewRight(Settings settings,Rect work,MayFinderAppearance.Palette palette)
