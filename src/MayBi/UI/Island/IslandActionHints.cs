@@ -18,7 +18,7 @@ public sealed partial class OverlayWindow
     private readonly DispatcherTimer hintWatch = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private readonly HashSet<string> hintAnnounced = new(StringComparer.Ordinal);
     private int hintIndex;
-    private bool hintOpen, hintPointerInside, hintShown, hintReady;
+    private bool hintOpen, hintPointerInside, hintShown, hintReady, hintChoice;
     internal bool ActionHintOpen => hintShown;
     private bool HintCapsuleAllowed => IsVisible && !userHidden && !environmentHidden && !TuckRequested && !IsTucked && !expanded && !peeking
         && !noticeShowing && !assistantOpen && !assistantPeeking && !FeedbackVisible && !dockEditing && !app.WindowsSessionLocked;
@@ -42,7 +42,7 @@ public sealed partial class OverlayWindow
         {
             hintTimer.Stop();
             if (hintPointerInside || PointerInside()) { hintTimer.Start(); return; }
-            hintOpen = false; UpdateHintCapsule();
+            hintOpen = false; hintChoice = false; UpdateHintCapsule();
         };
         hintWatch.Tick += (_, _) => UpdateHintCapsule();
         app.ActionHints.Changed += RefreshActionHints;
@@ -62,6 +62,7 @@ public sealed partial class OverlayWindow
     private void ToggleActionHints()
     {
         if (!hintReady) return;
+        hintChoice = false;
         if (hintShown) { hintOpen = false; hintTimer.Stop(); }
         else { hintOpen = true; hintTimer.Stop(); }
         UpdateHintCapsule();
@@ -70,8 +71,13 @@ public sealed partial class OverlayWindow
     // Spark's own click shows the pending hints first; once the capsule is open, a click opens the chat as usual.
     private bool SparkShowsActionHint()
     {
-        if (!hintReady || hintShown || app.ActionHints.Count == 0) return false;
-        ToggleActionHints();
+        if (!hintReady || app.ActionHints.Count == 0) return false;
+        // The capsule with a hint is already open: this click goes to May Ai as usual.
+        if (hintShown && !hintChoice) return false;
+        if (hintShown && hintChoice) { ToggleActionHints(); return true; }
+        // Otherwise offer the two ways: see what Spark wants, or open May Ai.
+        hintChoice = true; hintOpen = true; hintTimer.Stop();
+        UpdateHintCapsule();
         return hintShown;
     }
 
@@ -121,6 +127,7 @@ public sealed partial class OverlayWindow
         if (!hintReady || !hintOpen || hints.Count == 0 || !HintCapsuleAllowed || ActionHintIslandRect() is not Rect island)
         {
             if (hintShown) { hintWindow?.Dismiss(); hintShown = false; hintPointerInside = false; }
+            if (!hintOpen) hintChoice = false;
             return;
         }
         if (hintWindow == null)
@@ -131,13 +138,16 @@ public sealed partial class OverlayWindow
             hintWindow.SnoozeRequested += id => app.ActionHints.Snooze(id, TimeSpan.FromHours(1));
             hintWindow.HideRequested += id => app.ActionHints.Hide(id);
             hintWindow.RunRequested += RunActionHint;
+            hintWindow.ChoiceHintsRequested += () => { hintChoice = false; hintOpen = true; RestartHintTimer(); UpdateHintCapsule(); };
+            hintWindow.ChoiceChatRequested += () => { hintChoice = false; hintOpen = false; hintTimer.Stop(); UpdateHintCapsule(); OpenAssistant(); };
         }
         hintIndex = Math.Clamp(hintIndex, 0, hints.Count - 1);
         bool animate = !hintShown && !app.Settings.ReduceMotion;
         if (!hintShown) RestartHintTimer();
         try
         {
-            hintWindow.Present(hints, hintIndex, app.ActionHints.IsBusy(hints[hintIndex].Id), island, app.Settings.DockEdge, surface.Fill, animate);
+            if (hintChoice) hintWindow.PresentChoice(hints.Count, island, app.Settings.DockEdge, surface.Fill, animate);
+            else hintWindow.Present(hints, hintIndex, app.ActionHints.IsBusy(hints[hintIndex].Id), island, app.Settings.DockEdge, surface.Fill, animate);
             hintShown = true;
         }
         catch (Exception error)
