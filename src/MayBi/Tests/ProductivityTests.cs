@@ -28,9 +28,10 @@ public static class ProductivityTests
         }
         static void Assert(bool condition) { if(!condition)throw new InvalidOperationException("Productivity assertion failed."); }
         static ProductivityService Service(string path) => new(new Store(path),_=>{},false);
-        static byte[] Png()
+        static byte[] Png(int width=1,int height=1)
         {
-            var bitmap=BitmapSource.Create(1,1,96,96,PixelFormats.Bgra32,null,new byte[]{22,33,44,255},4);
+            var pixels=new byte[width*height*4];new byte[]{22,33,44,255}.CopyTo(pixels,0);
+            var bitmap=BitmapSource.Create(width,height,96,96,PixelFormats.Bgra32,null,pixels,width*4);
             var encoder=new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
             using var stream=new MemoryStream(); encoder.Save(stream); return stream.ToArray();
         }
@@ -46,8 +47,10 @@ public static class ProductivityTests
             using var service=Service(root);service.SetClipboardEnabled(true);
             var start=new DateTimeOffset(2026,11,29,12,0,0,TimeSpan.Zero);
             Assert(service.IngestText("synthetic saved")&&service.BeginTemporaryClipboard(10,true,start));
-            Assert(service.IngestText("synthetic saved")&&service.IngestText("synthetic expires")&&service.IngestImage(Png()));
+            var png=Png(2,3);
+            Assert(service.IngestText("synthetic saved")&&service.IngestText("synthetic expires")&&service.IngestImage(png));
             var image=service.Clips.First(item=>item.Kind=="image");Assert(service.LoadClipImage(image)!=null&&service.IsTemporaryClip(image));
+            Assert(service.GetClipImageInfo(image)==new ClipImageInfo(2,3,png.LongLength));
             service.ToggleClipPin(image.Id);Assert(!image.Pinned&&service.Save());
             var saved=new Store(root).Load<ProductivityData>("productivity").Clips;
             // Persisted clip text is encrypted at rest: no plaintext on disk, but it round-trips through a restart.
@@ -56,6 +59,7 @@ public static class ProductivityTests
             Assert(!Directory.Exists(Path.Combine(root,"clipboard-images")));
             service.TickTemporaryClipboard(start.AddMinutes(9));Assert(service.TemporaryClipboardEndsAt.HasValue);
             service.TickTemporaryClipboard(start.AddMinutes(10));Assert(!service.TemporaryClipboardEndsAt.HasValue&&service.Clips.Single().Text=="synthetic saved"&&service.LoadClipImage(image)==null);
+            Assert(service.GetClipImageInfo(image)==null);
         });
         Check("Temporary clipboard closes on opt-in lock and preserves a newer clipboard sequence",root=>
         {
@@ -166,6 +170,24 @@ public static class ProductivityTests
             Assert(!restored.IngestImage(png) && restored.Clips.Count==1 && restored.Clips.Single().Id==id);
             Assert(!restored.IngestImage(default(ArraySegment<byte>)));
             Assert(ProductivityService.ReadImageBytes(restored.Clips.Single().ImagePath).SequenceEqual(png));
+        });
+        Check("Productivity: image info reports plain PNG dimensions and bytes for stored images",root=>
+        {
+            using var service=Service(root);service.SetClipboardEnabled(true);
+            var png=Png(3,2);Assert(service.IngestText("text")&&service.IngestImage(png));
+            var image=service.Clips.Single(clip=>clip.Kind=="image");
+            Assert(service.GetClipImageInfo(image)==new ClipImageInfo(3,2,png.LongLength));
+            Assert(service.GetClipImageInfo(service.Clips.Single(clip=>clip.Kind=="text"))==null);
+            service.RemoveClip(image.Id);Assert(service.GetClipImageInfo(image)==null);
+        });
+        Check("Productivity: image info refreshes when the stored file changes",root=>
+        {
+            using var service=Service(root);service.SetClipboardEnabled(true);
+            var png=Png();Assert(service.IngestImage(png));
+            var image=service.Clips.Single();Assert(service.GetClipImageInfo(image)==new ClipImageInfo(1,1,png.LongLength));
+            var replacement=Png(4,2);var modified=File.GetLastWriteTimeUtc(image.ImagePath);
+            File.WriteAllBytes(image.ImagePath,replacement);File.SetLastWriteTimeUtc(image.ImagePath,modified.AddSeconds(5));
+            Assert(service.GetClipImageInfo(image)==new ClipImageInfo(4,2,replacement.LongLength));
         });
         Check("Productivity: clear purges pinned images and leaves source files alone",root=>
         {
