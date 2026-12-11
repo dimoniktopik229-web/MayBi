@@ -249,12 +249,12 @@ internal static class MayDockDiagnostics
                 check("Free library mode expands to the usable board and places the actual visual far from its default cell",freeBoard.Width>=gridBoard.Width&&freeBoard.Height>=gridBoard.Height&&far.X>freeBoard.Width*.65&&far.Y>freeBoard.Height*.5);
                 StartVisualDiagnostics.Save(library,Path.Combine(directory,"maydock-library-free.png"));
                 s.MayDockLibrarySnapToGrid=true;app.ChangeSettings();await Task.Delay(80);
-                check("Library uses the requested default quarter wallpaper-only blur intensity",Math.Abs(library.DiagnosticLibraryMaterial.Radius-22*.25)<.001&&library.DiagnosticLibraryMaterial.WallpaperOnly&&!MayFinderGlass.BackdropActive(library));
+                check("Library backdrop is clear by default",library.DiagnosticLibraryMaterial.Radius==0&&!library.DiagnosticLibraryMaterial.WallpaperOnly&&!MayFinderGlass.BackdropActive(library));
                 s.MayDockLibraryBlur=0;app.ChangeSettings();await Task.Delay(100);check("Zero library blur removes the wallpaper effect and keeps native backdrop disabled",Math.Abs(library.DiagnosticLibraryMaterial.Radius)<.001&&!library.DiagnosticLibraryMaterial.WallpaperOnly&&!MayFinderGlass.BackdropActive(library));
                 s.MayDockLibraryBlur=25;app.ChangeSettings();await Task.Delay(100);
                 library.DiagnosticSearch("renamed");check("Mine search sees the personalized display name",library.VisibleAppCount==1);
                 library.DiagnosticMode(true);library.DiagnosticSearch("application 59");check("All search finds applications that are absent from Mine",library.VisibleAppCount==1);
-                library.DiagnosticSearch("");s.GlassOpacity=.2;app.ChangeSettings();await Task.Delay(100);
+                library.DiagnosticSearch("");s.MayDockLibraryDim=25;s.GlassOpacity=.2;app.ChangeSettings();await Task.Delay(100);
                 var low=library.DiagnosticLibraryMaterial.Material as GradientBrush;StartVisualDiagnostics.Save(library,Path.Combine(directory,"library-glass-low.png"));
                 s.GlassOpacity=1;app.ChangeSettings();await Task.Delay(100);var high=library.DiagnosticLibraryMaterial.Material as GradientBrush;
                 check("Global glass setting changes the open library's actual material without changing icon opacity",low!=null&&high!=null&&low.GradientStops[0].Color.A<high.GradientStops[0].Color.A&&library.Opacity==1);
