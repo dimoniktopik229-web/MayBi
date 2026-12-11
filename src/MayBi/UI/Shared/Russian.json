@@ -9734,6 +9734,7 @@
   "Shown in MayBi Start": "Показывается в Пуске MayBi",
   "Blur and tint behind MayBi Start": "Размытие и оттенок за Пуском MayBi",
   "Live lock screen": "Живой экран блокировки",
+  "MayBi's own full-screen live lock screen, used only while the switch above is off.": "Собственный полноэкранный живой экран блокировки MayBi. Работает, только пока переключатель выше выключен.",
   "Show after inactivity": "Показывать после бездействия",
   "Use the current frame on the Windows lock screen": "Ставить текущий кадр на экран блокировки Windows",
   "Only from the tray or this button": "Только из трея или этой кнопкой",

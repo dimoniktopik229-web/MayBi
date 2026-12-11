@@ -16,5 +16,12 @@ internal static class LockScreenInjectorTests
             Assert(LockScreenInjector.NextFailures(1,false,0)==1,"LogonUI without the host does not reset");
             Assert(LockScreenInjector.NextFailures(-3,true,AccessViolation)==1,"a damaged counter starts again");
         });
+        test("Lock screen guard counts a reset only when the host was loaded in an earlier boot",()=>
+        {
+            Assert(LockScreenInjector.UncleanEnd(41,42),"reset in an earlier boot counts");
+            Assert(!LockScreenInjector.UncleanEnd(42,42),"service restart in the same boot does not count");
+            Assert(!LockScreenInjector.UncleanEnd(null,42),"nothing pending");
+            Assert(!LockScreenInjector.UncleanEnd(41,null),"unknown boot id is not counted");
+        });
     }
 }

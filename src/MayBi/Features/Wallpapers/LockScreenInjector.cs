@@ -46,10 +46,20 @@ internal static class LockScreenInjector
         return exitCode>=0xC0000000?Math.Max(0,failures)+1:0;
     }
 
+    // A frozen lock screen does not crash, so the crash count never sees it; the user
+    // can only hold the power button. While the host is loaded the service keeps the
+    // current boot's id in PendingBoot. A graceful stop (shutdown, restart, update)
+    // clears it. If it is still there from an earlier boot, the PC was reset while the
+    // host was loaded, and that counts like a crash.
+    private const string PendingValue="PendingBoot";
+    internal static bool UncleanEnd(uint? pendingBoot,uint? currentBoot)=>pendingBoot is uint pending&&currentBoot is uint current&&pending!=current;
+
     internal static void Run(Func<int,bool> wait,string userSid)
     {
         var watched=new Dictionary<int,Watched>();
         int lastSwitch=-1;
+        bool? pendingWritten=null;
+        CheckUncleanEnd();
         try
         {
             while(!wait(0))
@@ -66,13 +76,65 @@ internal static class LockScreenInjector
                     if(enabled)
                         foreach(int pid in running)
                             if(!watched.ContainsKey(pid))Load(pid,watched);
+                    pendingWritten=UpdatePending(watched,pendingWritten);
                 }
                 catch(Exception error)when(error is IOException or UnauthorizedAccessException or Win32Exception or InvalidOperationException or System.Security.SecurityException)
                 {Status("LastError",error.GetType().Name+": "+error.Message);}
                 if(wait(enabled?400:3000))break;
             }
         }
-        finally{foreach(var item in watched.Values)CloseHandle(item.Handle);}
+        finally
+        {
+            foreach(var item in watched.Values)CloseHandle(item.Handle);
+            ClearPending();   // the service stops normally: not a reset
+        }
+    }
+
+    private static uint? BootId()
+    {
+        try
+        {
+            using var key=Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters");
+            return key?.GetValue("BootId") is int id?unchecked((uint)id):null;
+        }
+        catch(Exception error)when(error is System.Security.SecurityException or UnauthorizedAccessException or IOException){return null;}
+    }
+
+    private static void CheckUncleanEnd()
+    {
+        try
+        {
+            using var key=Registry.LocalMachine.CreateSubKey(MachineKey);
+            if(key.GetValue(PendingValue) is not int stored)return;
+            if(!UncleanEnd(unchecked((uint)stored),BootId()))return;   // same boot (service restart) or unknown: not counted
+            key.DeleteValue(PendingValue,false);
+            int failures=NextFailures(key.GetValue("Failures") is int n?n:0,true,0xC0000000);
+            key.SetValue("Failures",failures,RegistryValueKind.DWord);
+            Status("LastCrash",$"The PC was reset while the lock screen host was loaded ({failures}/{MaxFailures}).");
+            if(failures>=MaxFailures)
+            {
+                key.SetValue("Disabled",1,RegistryValueKind.DWord);
+                Status("LastEvent","Lock screen host turned off after the PC was reset twice while it was loaded.");
+            }
+        }
+        catch(Exception error)when(error is UnauthorizedAccessException or IOException or System.Security.SecurityException){}
+    }
+
+    private static bool? UpdatePending(Dictionary<int,Watched> watched,bool? written)
+    {
+        bool hosted=false;foreach(var item in watched.Values)if(item.Hosted&&item.Handle!=IntPtr.Zero){hosted=true;break;}
+        if(written==hosted)return written;
+        if(!hosted){ClearPending();return false;}
+        if(BootId() is not uint boot)return written;   // no boot id: nothing to compare later
+        using var key=Registry.LocalMachine.CreateSubKey(MachineKey);
+        key.SetValue(PendingValue,unchecked((int)boot),RegistryValueKind.DWord);
+        return true;
+    }
+
+    private static void ClearPending()
+    {
+        try{using var key=Registry.LocalMachine.OpenSubKey(MachineKey,true);key?.DeleteValue(PendingValue,false);}
+        catch(Exception error)when(error is UnauthorizedAccessException or IOException or System.Security.SecurityException){}
     }
 
     // 1 = on, 0 = off. The user's own choice wins while their profile is loaded.

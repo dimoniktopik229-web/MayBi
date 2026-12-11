@@ -48,8 +48,14 @@ internal static class NetworkCounterServiceHost
             RunLoop(new NetworkCounterNative(),milliseconds=>Stop.Wait(milliseconds),()=>Environment.TickCount64);
         }
         catch{error=1064;}
-        finally{Publish(1,0,0,error);}
+        finally
+        {
+            // Let the lock screen thread record a normal stop before the process ends.
+            try{lockScreenThread?.Join(3000);}catch(ThreadStateException){}
+            Publish(1,0,0,error);
+        }
     }
+    private static Thread? lockScreenThread;
     // MayBi's lock screen host runs on its own thread so it never delays the counters.
     private static void StartLockScreenHost()
     {
@@ -57,7 +63,8 @@ internal static class NetworkCounterServiceHost
         {
             if(!NetworkCounterProtection.TryRead(out var configuration)||configuration==null)return;
             string sid=configuration.UserSid;
-            new Thread(()=>{try{LockScreenInjector.Run(milliseconds=>Stop.Wait(milliseconds),sid);}catch{}}){IsBackground=true,Name="MayBi lock screen"}.Start();
+            var thread=new Thread(()=>{try{LockScreenInjector.Run(milliseconds=>Stop.Wait(milliseconds),sid);}catch{}}){IsBackground=true,Name="MayBi lock screen"};
+            thread.Start();lockScreenThread=thread;
         }
         catch(Exception error)when(error is OutOfMemoryException or ThreadStateException){}
     }

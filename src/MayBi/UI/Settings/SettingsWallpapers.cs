@@ -1514,6 +1514,23 @@ public sealed partial class SettingsWindow
             Accessibility.Announce(status,Localization.Text(result.Success?"MayBi service updated.":result.Status)+" "+LockScreenHostStatus.Describe());
         }));
         body.Children.Add(UI.CaptionButton("Lock now",()=>app.LiveLock?.Show()));
+        // MayBi's own full-screen live lock screen still starts after inactivity when the
+        // switch above is off, so its own switch and delay stay here.
+        body.Children.Add(Check("Live lock screen",preferences.WallpaperLiveLockEnabled,v=>preferences.WallpaperLiveLockEnabled=v));
+        body.Children.Add(UI.Caption("MayBi's own full-screen live lock screen, used only while the switch above is off.",11,UI.Muted));
+        body.Children.Add(UI.Caption("Show after inactivity",12,UI.Muted));
+        var idle=new ComboBox{Margin=new(0,4,0,8)};UI.LocalizedName(idle,"Show after inactivity");
+        foreach(int minutes in new[]{0,1,2,3,5,10,15,20,30,45,60})
+        {
+            string text=minutes==0?Localization.Text("Only from the tray or this button"):Localization.Format("{0} min",minutes);
+            idle.Items.Add(new ComboBoxItem{Content=text,Tag=minutes});
+        }
+        int current=preferences.WallpaperLiveLockIdleMinutes;
+        if(!idle.Items.Cast<ComboBoxItem>().Any(i=>(int)i.Tag==current))idle.Items.Add(new ComboBoxItem{Content=Localization.Format("{0} min",current),Tag=current});
+        idle.SelectedItem=idle.Items.Cast<ComboBoxItem>().First(i=>(int)i.Tag==current);
+        idle.SelectionChanged+=(_,_)=>{if(idle.SelectedItem is ComboBoxItem {Tag:int minutes}){preferences.WallpaperLiveLockIdleMinutes=minutes;Save();}};
+        body.Children.Add(idle);
+        body.Children.Add(UI.Caption("It does not start while a video or game keeps the screen on, or while a full-screen app is open.",11,UI.Muted));
         body.Children.Add(UI.Caption("Right after the PC starts MayBi is not running yet: the sign-in screen plays a short loop that MayBi's module recorded from your live wallpaper the last time the PC was locked, or your video wallpaper. If the lock screen ever fails twice in a row, the module turns itself off and Windows shows its normal picture.",11,UI.Muted));
         return body;
     }
