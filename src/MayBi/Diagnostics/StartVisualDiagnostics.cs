@@ -61,6 +61,46 @@ internal static class StartVisualDiagnostics
                 finally{widget.Close();}
             }
             check("Monitor brightness converts its own range to percent and back",DisplayBrightness.ToPercent(20,60,100)==50 && DisplayBrightness.FromPercent(20,50,100)==60 && DisplayBrightness.ToPercent(5,5,5)==0);
+            {
+                // Real program icons are skipped elsewhere in diagnostics, so check their slots here.
+                string system=Environment.GetFolderPath(Environment.SpecialFolder.System),windows=Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+                var samples=new[]{("Проводник",Path.Combine(windows,"explorer.exe")),("Блокнот с очень длинным названием программы",Path.Combine(system,"notepad.exe")),("Командная строка",Path.Combine(system,"cmd.exe")),("Диспетчер задач",Path.Combine(system,"Taskmgr.exe"))}
+                    .Select(x=>new StartRecentItem(x.Item1,x.Item2,"Recently installed",DateTime.Now)).ToArray();
+                var settings=new Settings{StartContentMode="Recent",StartRecommendedRows=2};
+                foreach(double width in new[]{393d,700d})
+                {
+                    var host=new Window{ShowActivated=false,ShowInTaskbar=false,WindowStyle=WindowStyle.None,Width=width,SizeToContent=SizeToContent.Height,Background=UI.Brush("#1B1B1E"),Left=0,Top=0};
+                    try
+                    {
+                        host.Content=new Border{Padding=new(12),Child=CornerStartWindow.StartContentVisual(samples,settings,MayFinderAppearance.Live,true)};
+                        host.Show();await Task.Delay(1500);host.UpdateLayout();
+                        Save(host,Path.Combine(directory,"start-recent-icons-"+(int)width+".png"),1.75);
+                        var spilled=Diagnostics.Descendants(host).OfType<Image>().Where(image=>image.IsVisible&&image.Parent is ShortcutIcon slot&&(image.ActualWidth>slot.ActualWidth+.5||image.ActualHeight>slot.ActualHeight+.5)).Count();
+                        int loaded=Diagnostics.Descendants(host).OfType<Image>().Count(image=>image.Parent is ShortcutIcon);
+                        check("Program icons stay inside their slots at width "+(int)width+" ("+loaded+" loaded)",loaded>0&&spilled==0);
+                    }
+                    finally{host.Close();}
+                }
+            }
+            {
+                // The real menu with real icons, pins and recent apps at its smallest and a large size.
+                string system=Environment.GetFolderPath(Environment.SpecialFolder.System),windows=Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+                var programs=new[]{("Проводник",Path.Combine(windows,"explorer.exe")),("Блокнот с очень длинным названием программы",Path.Combine(system,"notepad.exe")),("Командная строка",Path.Combine(system,"cmd.exe")),("Диспетчер задач",Path.Combine(system,"Taskmgr.exe"))};
+                var pins=app.Settings.Shortcuts.ToList();app.Settings.Shortcuts.AddRange(programs.Select(x=>new Shortcut{Name=x.Item1,Target=x.Item2}));
+                StartRecentItem[]? original=null;
+                try
+                {
+                    foreach(var (name,w,h) in new[]{("min",480d,480d),("big",900d,900d)})
+                    {
+                        menu.ResizeTo(w,h);var previous=menu.ShowRecentSample(programs.Select(x=>new StartRecentItem(x.Item1,x.Item2,"Recently installed",DateTime.Now)).ToArray());original??=previous;
+                        await Task.Delay(1200);menu.UpdateLayout();
+                        Save(menu,Path.Combine(directory,"start-icons-"+name+".png"),1.75);
+                        var slots=Diagnostics.Descendants(menu).OfType<ShortcutIcon>().Where(slot=>slot.IsVisible).ToArray();
+                        check("Start icons stay inside their slots at "+name+" size ("+slots.Length+" shown)",slots.Length>0&&slots.All(slot=>slot.Children.OfType<Image>().All(image=>image.ActualWidth<=slot.ActualWidth+.5&&image.ActualHeight<=slot.ActualHeight+.5)));
+                    }
+                }
+                finally{app.Settings.Shortcuts.Clear();app.Settings.Shortcuts.AddRange(pins);if(original!=null)menu.ShowRecentSample(original,false);}
+            }
             if(menu.BackgroundMenu is {} quick){quick.IsOpen=true;await Task.Delay(400);Save(quick,Path.Combine(directory,"start-menu.png"),1.25);quick.IsOpen=false;await Task.Delay(200);}
             foreach(var (name,w,h) in new[]{("large",780d,700d),("small",480d,480d)})
             {menu.ResizeTo(w,h);await Task.Delay(500);Save(menu,Path.Combine(directory,"start-home-"+name+".png"));}

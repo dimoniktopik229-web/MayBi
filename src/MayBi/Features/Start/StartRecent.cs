@@ -118,11 +118,14 @@ internal sealed partial class CornerStartWindow
     {
         if(!app.Settings.StartContentEnabled)return;
         recentNeedsRender=false;
-        if(StartContentVisual(recent,app.Settings,MayFinderAppearance.Live,!diagnostic,recentExpanded,
+        if(StartContentVisual(recent,app.Settings,MayFinderAppearance.Live,!diagnostic||diagnosticIcons,recentExpanded,
             ()=>{recentExpanded=!recentExpanded;RenderEntries();},
             item=>Run(()=>ShortcutService.Open(new(){Name=item.Name,Target=item.Path}))) is {} visual)
             entries.Children.Add(visual);
     }
+    private bool diagnosticIcons;
+    // Layout checks need the real program icons that diagnostics otherwise skip.
+    internal StartRecentItem[] ShowRecentSample(StartRecentItem[] items,bool icons=true){var previous=recent;diagnosticIcons=icons;recent=items;RenderEntries();return previous;}
     internal static System.Windows.FrameworkElement? StartContentVisual(IEnumerable<StartRecentItem> items,Settings settings,
         MayFinderAppearance.Palette palette,bool shellIcons=false,bool expanded=false,Action? toggle=null,Action<StartRecentItem>? open=null)
     {

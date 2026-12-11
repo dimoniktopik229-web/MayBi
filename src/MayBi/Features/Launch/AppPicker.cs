@@ -15,7 +15,7 @@ internal sealed class ShortcutIcon:Grid
     internal ShortcutIcon(Shortcut shortcut)
     {
         Width=Height=24;Visibility=Visibility.Collapsed;
-        Loaded+=async(_,_)=>{var source=await AppIconCache.GetAsync(shortcut);if(!IsLoaded || Window.GetWindow(this)?.IsVisible!=true)return;AvailabilityChanged?.Invoke(source!=null);if(source==null)return;Children.Clear();Children.Add(new Image{Source=source,Width=24,Height=24});Visibility=Visibility.Visible;};
+        Loaded+=async(_,_)=>{var source=await AppIconCache.GetAsync(shortcut);if(!IsLoaded || Window.GetWindow(this)?.IsVisible!=true)return;AvailabilityChanged?.Invoke(source!=null);if(source==null)return;Children.Clear();Children.Add(new Image{Source=source,Width=Width,Height=Height});Visibility=Visibility.Visible;};
     }
 }
 internal sealed class AppPicker:StableWindow
