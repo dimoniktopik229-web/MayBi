@@ -102,6 +102,16 @@ internal sealed partial class MayFinderWindow:IDisposable
   if(trayContext?.OwnsForeground(foreground)!=true&&trayContext?.PendingForeground(foreground)!=true&&Native.IsExternalWindow(foreground)&&!Native.ForegroundIsTransientShellOrOwn(foreground))lastExternal=foreground;
   else if(lastExternal!=IntPtr.Zero)thread=GetWindowThreadProcessId(lastExternal,out _);
   int l=(int)((long)GetKeyboardLayout(thread)&0xffff);string code=LayoutCode(l);if(language.Text!=code)language.Text=code;
+  MarkRightCapsule();
+ }
+ // The unread dot on the bell, and a soft plate under the button whose panel is open.
+ private void MarkRightCapsule()
+ {
+  if(sources.TryGetValue("notifications",out var bell)&&bell is Button{Content:Grid face}&&face.Children.Count>1)
+  {var dot=app.Notifications.Unread>0&&page!="notifications"?Visibility.Visible:Visibility.Collapsed;if(face.Children[1].Visibility!=dot)face.Children[1].Visibility=dot;}
+  foreach(var (key,open) in new[]{("language",page=="language"),("notifications",page=="notifications"),("control",page=="control"),("tray",trayView!=null)})
+   if(sources.TryGetValue(key,out var source)&&source is Button button)
+   {var plate=open?UI.Brush("#2EFFFFFF"):System.Windows.Media.Brushes.Transparent;if(!ReferenceEquals(button.Background,plate))button.Background=plate;}
  }
  internal static string LayoutCode(int layout)
  {
@@ -125,7 +135,7 @@ internal sealed partial class MayFinderWindow:IDisposable
   }
   UpdateSource();
   // Navigation changes content once. A pending reverse-close must never hide a newer page.
-  panelGeneration++;traySwitchDelay.Stop();pendingTrayForeground=IntPtr.Zero;trayContext?.Dispose();trayContext=null;outside?.Dispose();outside=null;notices?.Hide();trayView?.Dispose();trayView=null;panels.Deactivate();page=id;UpdateSmartHide();
+  panelGeneration++;traySwitchDelay.Stop();pendingTrayForeground=IntPtr.Zero;trayContext?.Dispose();trayContext=null;outside?.Dispose();outside=null;notices?.Hide();trayView?.Dispose();trayView=null;panels.Deactivate();page=id;UpdateSmartHide();MarkRightCapsule();
   if(id=="notifications")
   {flyout.Hide();ReleasePopupContent();if(notices==null){notices=new(app,_=>{},HidePanel,()=>{},diagnostics);notices.NotificationSizeChanged+=PositionNotices;}notices.UseNotificationsOnly();notices.Select(CompanionPage.Notifications);PositionNotices();outside=diagnostics?null:WatchPanelOutside(notices);return;}
   if(diagnostics)PanelBuildCount++;FrameworkElement body;
@@ -250,7 +260,7 @@ internal sealed partial class MayFinderWindow:IDisposable
  private void ReleasePopupContent(){popupSurface=null;panelScroll=null;flyout.Content=null;}
  internal void HidePanel()
  {
-  if(page.Length==0)return;traySwitchDelay.Stop();pendingTrayForeground=IntPtr.Zero;trayContext?.Dispose();trayContext=null;outside?.Dispose();outside=null;notices?.Hide();trayView?.Dispose();trayView=null;panels.Deactivate();page="";QueueSmartHide();DetachSource();int generation=++panelGeneration;
+  if(page.Length==0)return;traySwitchDelay.Stop();pendingTrayForeground=IntPtr.Zero;trayContext?.Dispose();trayContext=null;outside?.Dispose();outside=null;notices?.Hide();trayView?.Dispose();trayView=null;panels.Deactivate();page="";MarkRightCapsule();QueueSmartHide();DetachSource();int generation=++panelGeneration;
   void Finish(){if(disposed||generation!=panelGeneration)return;if(flyout.IsVisible)flyout.Hide();ReleasePopupContent();}
   if(flyout.IsVisible&&popupSurface!=null)MayFinderPopupMotion.Close(popupSurface,Finish);else Finish();
  }

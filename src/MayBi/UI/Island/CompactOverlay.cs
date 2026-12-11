@@ -31,7 +31,7 @@ public sealed partial class OverlayWindow
     private readonly DispatcherTimer hoverDelay=new(){Interval=TimeSpan.FromMilliseconds(180)},leaveDelay=new(){Interval=TimeSpan.FromMilliseconds(300)},seekDelay=new(){Interval=TimeSpan.FromMilliseconds(140)};
     // Keep enough transparent host space for every contour state, including
     // pages that grow beyond the saved manual panel height.
-    private double HostHeight=>Math.Max(expandedHeight,Math.Max(PeekExpandedHeight,AssistantPeekHeight));
+    private double HostHeight=>Math.Max(expandedHeight,Math.Max(Math.Max(PeekExpandedHeight,232),AssistantPeekHeight));
     internal bool IsPeeking=>peeking;
     internal string ActivePage=>activePage;
     private static string PageFor(string widget)=>IslandPanelPresentation.PageFor(widget);
@@ -115,7 +115,7 @@ public sealed partial class OverlayWindow
         PreparePeekDeck();
         peekPanel.Visibility=Visibility.Visible;peekPanel.IsHitTestVisible=true;Motion.Fade(peekPanel,1,160);
         motion.Go(surface,IslandSurface.SurfaceWidthProperty,PeekSurfaceWidth,app.Settings.AnimationMs);
-        motion.Go(surface,IslandSurface.SurfaceHeightProperty,peekDetailed?PeekExpandedHeight:100,app.Settings.AnimationMs);motion.Go(surface,IslandSurface.GlassLiftProperty,1,app.Settings.AnimationMs);motion.OnComplete(()=>{});UpdatePeek();WakeLiveRendering();
+        motion.Go(surface,IslandSurface.SurfaceHeightProperty,PeekTargetHeight,app.Settings.AnimationMs);motion.Go(surface,IslandSurface.GlassLiftProperty,1,app.Settings.AnimationMs);motion.OnComplete(()=>{});UpdatePeek();WakeLiveRendering();
     }
     private void UpdatePeek(bool refreshAmbient=true)
     {

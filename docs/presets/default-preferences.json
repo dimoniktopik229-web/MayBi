@@ -1,4 +1,5 @@
 {
+  "HomePinnedSettings": [],
   "PetLiveReactions": true,
   "PetRareReactions": true,
   "PetReactionChance": 15,
@@ -67,6 +68,10 @@
   "NotifyTimer": true,
   "NotifyFocus": true,
   "NotifyDownloads": true,
+  "ProgressSteam": true,
+  "ProgressBrowser": true,
+  "ProgressCopy": true,
+  "ProgressTiles": false,
   "NotifyUpdates": true,
   "NotifyFailures": true,
   "ExternalNotifications": false,

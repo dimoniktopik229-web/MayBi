@@ -536,7 +536,7 @@ internal static class ToolSettingsPreview
             var palette=MayFinderAppearance.For(s);
             var size=MayFinderCapsuleSizing.Content(MayFinderCapsuleSizing.Left(s,current),new Rect(0,0,1920,1080));
             var (body,rates)=MayFinderCapsuleVisual.Left(size,palette.Ink);
-            rates.Text=current=="Network"?"↓ 4.2 MB/s\n↑ 820 KB/s":Localization.Text(MayFinderSlotSettings.Caption(current))+"\n"+value;
+            MayFinderCapsuleVisual.Show(body,current,current=="Network"?"↓ 4.2 MB/s\n↑ 820 KB/s":Localization.Text(MayFinderSlotSettings.Caption(current))+"\n"+value);
             panel.Children.Add(Scale(palette.Card(body,18,capsule:true)));
         }
         else panel.Children.Add(Note("Hidden"));

@@ -375,17 +375,17 @@ internal sealed partial class StartCompanionPanel:StableWindow
         }
         card.UseLayoutRounding=true;card.SnapsToDevicePixels=true;return card;
     }
-    private string notificationSearchText="",notificationSource="";
+    private string notificationSearchText="",notificationSource="",notificationKind=NotificationKindFilter.All;
     private void RenderNotifications()
     {
         app.Notifications.RefreshHistoryRetention();
         int mergeMinutes=ExternalRepeatPolicy.Minutes(app.Settings.ExternalNotificationMergeMinutes);
         var history=ExternalRepeatPolicy.DisplayHistory(app.Notifications.History,windowsNotices,mergeMinutes)
             .OrderBy(e=>e.SnoozedUntil??DateTimeOffset.MaxValue).ThenByDescending(e=>e.At).Take(InternalNotifications.HistoryLimit).ToArray();
-        var container=new Grid();container.RowDefinitions.Add(new(){Height=GridLength.Auto});container.RowDefinitions.Add(new());
+        var container=new Grid();container.RowDefinitions.Add(new(){Height=GridLength.Auto});container.RowDefinitions.Add(new(){Height=GridLength.Auto});container.RowDefinitions.Add(new());
         // Keep the two independent filters in a single compact toolbar.
         var controls=new Grid{Margin=new(0,0,0,8)};
-        controls.ColumnDefinitions.Add(new());controls.ColumnDefinitions.Add(new(){Width=new GridLength(118)});
+        controls.ColumnDefinitions.Add(new());controls.ColumnDefinitions.Add(new(){Width=new GridLength(156)});
         var searchHost=new Grid{Margin=new(0,0,6,0)};
         var input=UI.Input("Search notifications",notificationSearchText);notificationSearchField=input;input.MaxLength=200;input.MinHeight=32;
         searchHost.Children.Add(input);
@@ -396,10 +396,11 @@ internal sealed partial class StartCompanionPanel:StableWindow
         int sourceIndex=notificationSource.Length==0?-1:Array.FindIndex(sources,s=>string.Equals(s,notificationSource,StringComparison.CurrentCultureIgnoreCase));
         notificationSource=sourceIndex<0?"":sources[sourceIndex];
         var filter=new ComboBox{MinHeight=32,Margin=new(0),VerticalContentAlignment=VerticalAlignment.Center};filter.Items.Add(Localization.Text("All sources"));foreach(string source in sources)filter.Items.Add(source);filter.SelectedIndex=sourceIndex+1;UI.LocalizedName(filter,"Notification source");filter.ToolTip=filter.SelectedItem;Grid.SetColumn(filter,1);controls.Children.Add(filter);container.Children.Add(controls);
-        var list=new StackPanel();var scroll=UI.Scroll(list);notificationListScroll=scroll;UI.LocalizedName(scroll,"Notification list");scroll.Padding=new(0,0,0,38);Grid.SetRow(scroll,1);container.Children.Add(scroll);page.Children.Add(container);
+        var list=new StackPanel();var scroll=UI.Scroll(list);notificationListScroll=scroll;UI.LocalizedName(scroll,"Notification list");scroll.Padding=new(0,0,0,38);Grid.SetRow(scroll,2);container.Children.Add(scroll);page.Children.Add(container);
+        var chips=NotificationKindChips(history,()=>{Fill();ApplyCompanionTheme(true);});Grid.SetRow(chips,1);container.Children.Add(chips);
         void Fill()
         {
-            list.Children.Clear();var filtered=InternalNotifications.Filter(history,notificationSearchText,notificationSource).ToArray();
+            list.Children.Clear();var filtered=NotificationKindFilter.Apply(InternalNotifications.Filter(history,notificationSearchText,notificationSource),notificationKind).ToArray();
             if(filtered.Length==0)
             {
                 var empty=UI.Caption(history.Length==0?"All quiet for now.":"No matching notifications",12,UI.Muted);empty.Margin=new(0,14,0,14);list.Children.Add(empty);
@@ -413,7 +414,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
                 {
                     var group=new Grid{Margin=new(1,lastDay==null?0:10,1,9)};group.ColumnDefinitions.Add(new());group.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
                     string dayName=day==DateTime.MinValue?Localization.Text("Deferred notifications"):day==DateTime.Today?Localization.Text("Today"):day==DateTime.Today.AddDays(-1)?Localization.Text("Yesterday"):day.ToString("d MMMM",Localization.DisplayCulture);group.Children.Add(UI.Text(dayName,11,MayFinderAppearance.Muted));
-                    if(lastDay==null){var clear=UI.CaptionButton("Clear all",ClearNotificationHistory);clear.Content=Localization.Text("Clear");clear.FontSize=10;clear.Background=Brushes.Transparent;clear.Margin=new(0);clear.Padding=new(3,1,3,1);clear.MinHeight=18;Grid.SetColumn(clear,1);group.Children.Add(clear);}list.Children.Add(group);lastDay=day;
+                    if(lastDay==null&&history.Any(e=>!e.Read)){var read=UI.CaptionButton("Mark all as read",()=>{app.Notifications.MarkAllRead();RenderNotificationsPreservingView();});read.FontSize=10;read.Background=Brushes.Transparent;read.Margin=new(0);read.Padding=new(3,1,3,1);read.MinHeight=18;Grid.SetColumn(read,1);group.Children.Add(read);}list.Children.Add(group);lastDay=day;
                 }
                 list.Children.Add(NotificationDisclosure(entry));
             }

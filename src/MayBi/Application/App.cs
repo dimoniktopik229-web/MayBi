@@ -160,7 +160,8 @@ public sealed partial class App : Application
         {
             try{Store?.Log(error);}catch{}
             try{WindowsShell?.EmergencyRestore();}catch{}
-            try{Forms.MessageBox.Show(Localization.Text("MayBi could not start. Details were saved to errors.log."),"MayBi",Forms.MessageBoxButtons.OK,Forms.MessageBoxIcon.Error);}catch{}
+            // Isolated test runs must never put a dialog on the user's screen.
+            if(!diagnosticMode)try{Forms.MessageBox.Show(Localization.Text("MayBi could not start. Details were saved to errors.log."),"MayBi",Forms.MessageBoxButtons.OK,Forms.MessageBoxIcon.Error);}catch{}
             Shutdown(1);
         }
     }
@@ -291,6 +292,7 @@ public sealed partial class App : Application
         void ConfigureExternal()=>ExternalNotifications?.Configure(Settings.ExternalNotifications && !diagnosticMode);
         SettingsChanged+=ConfigureExternal;ConfigureExternal();
         ConfigureDownloads();
+        InitializeProgress();
         Media.Changed+=()=>PublishUpdate(RuntimeChange.Media);
         Audio.Changed+=()=>{PrivateDiagnostics.SetServiceState(DiagnosticService.Audio,Audio.Available?DiagnosticServiceState.Ready:DiagnosticServiceState.Degraded);PublishUpdate(RuntimeChange.Audio);};
         Productivity.Changed+=()=>PublishUpdate(RuntimeChange.Productivity);Calendar.Changed+=()=>PublishUpdate(RuntimeChange.Calendar);
@@ -612,7 +614,7 @@ public sealed partial class App : Application
         Safe(()=>PowerTimer?.Dispose());
         Safe(DisposeRuntimeRecovery);
         Safe(()=>{if(Assistant!=null)Assistant.Changed-=RefreshAssistantTray;Assistant?.Dispose();});Safe(()=>assistantWindow?.Close());
-        Safe(()=>welcomeWindow?.Close());Safe(()=>tick?.Stop());Safe(()=>Weather?.Dispose());Safe(()=>AmbientAudio?.Dispose());Safe(Lyrics.Dispose);Safe(CountdownAudio.Dispose);Safe(()=>Downloads?.Dispose());Safe(()=>ExternalNotifications?.Dispose());Safe(()=>Updates?.Dispose());Safe(()=>ReleaseFeed?.Dispose());
+        Safe(()=>welcomeWindow?.Close());Safe(()=>tick?.Stop());Safe(()=>Weather?.Dispose());Safe(()=>AmbientAudio?.Dispose());Safe(Lyrics.Dispose);Safe(CountdownAudio.Dispose);Safe(()=>Downloads?.Dispose());Safe(()=>Progress?.Dispose());Safe(()=>ExternalNotifications?.Dispose());Safe(()=>Updates?.Dispose());Safe(()=>ReleaseFeed?.Dispose());
         Safe(()=>{if(Session!=null) SaveSession();});
         Safe(()=>Previews?.Dispose());Safe(()=>overlay?.Cleanup());Safe(()=>Awake?.Dispose());Safe(()=>Productivity?.Dispose());Safe(()=>Media?.Dispose());Safe(()=>Audio?.Dispose());Safe(()=>Brightness?.Dispose());
         Safe(()=>

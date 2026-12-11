@@ -142,6 +142,7 @@ public sealed partial class Settings
     public static List<WidgetSetting> Defaults() => Names.Keys.Where(id=>id!="tools").Select(id => new WidgetSetting { Id=id,Enabled=id is not ("stopwatch" or "voice" or "power") }).ToList();
     public void Normalize()
     {
+        HomePinnedSettings=HomePinRegistry.Normalize(HomePinnedSettings);
         NormalizePresetSchedule();
         NormalizeLocalMedia();
         NormalizeNativeRunDialog();

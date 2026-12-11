@@ -25,6 +25,7 @@ public sealed partial class SettingsWindow
         new("clock-glass","Glass clock","Large day, date and time.","clock",["bigdate"],Width:340),
         new("now-playing","Now playing","Cover, track and playback buttons.","play",["music"],Width:300),
         new("todo","To-do","Your open tasks; tick them off on the desktop.","notes",["tasks"],Width:280),
+        new("brightness","Brightness","Screen brightness within reach on the desktop.","sun",["brightness"],Width:300),
         new("blank","Start from scratch","Choose the blocks yourself.","nav-launch",[])
     ];
 
