@@ -47,7 +47,7 @@ public sealed partial class ProductivityService
         if(!TemporaryClipboardEndsAt.HasValue)return;
         TemporaryClipboardEndsAt=null;temporaryClearOnLock=false;
         Clips.RemoveAll(IsTemporaryClip);
-        foreach(var image in temporaryImages.Values)CryptographicOperations.ZeroMemory(image.Bytes);
+        foreach(var image in temporaryImages){CryptographicOperations.ZeroMemory(image.Value.Bytes);_clipImageInfo.Remove(image.Key);}
         temporaryImages.Clear();temporaryClipIds.Clear();thumbnails.Clear();
         if(temporaryClipboardSequence!=0){pendingClearSequence=temporaryClipboardSequence;pendingClearUntil=now.AddSeconds(12);}
         temporaryClipboardSequence=0;
@@ -77,6 +77,7 @@ public sealed partial class ProductivityService
     private void ForgetTemporaryClip(ClipItem item)
     {
         temporaryClipIds.Remove(item.Id);
+        _clipImageInfo.Remove(item.Id);
         if(temporaryImages.Remove(item.Id,out var data))CryptographicOperations.ZeroMemory(data.Bytes);
     }
 

@@ -3023,6 +3023,9 @@
   "Slide · flowing lines": "Слайд · плавные линии",
   "Small wheel deltas accumulate": "Накапливаются небольшие дельты колес.",
   "{0} saved": "Сохранено: {0}",
+  "Open link": "Открыть ссылку",
+  "Quick open link": "Быстро открыть ссылку",
+  "Quick copy kind": "Быстро скопировать",
   "Pinned item": "Закреплено",
   "Show details": "Показать подробности",
   "Quick pin": "Закрепить",
@@ -10167,5 +10170,8 @@
   "Brightness slider": "Ползунок яркости",
   "Screen brightness within reach on the desktop.": "Яркость экрана под рукой на рабочем столе.",
   "This display doesn't support brightness control.": "Этот экран не позволяет менять яркость.",
-  "Start menu preview": "Пример меню «Пуск»"
+  "Start menu preview": "Пример меню «Пуск»",
+  "Unpin": "Открепить",
+  "Copy HEX": "Копировать HEX",
+  "Copy RGB": "Копировать RGB"
 }

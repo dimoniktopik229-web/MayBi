@@ -40,6 +40,23 @@ public static class SmartClipboardTests
             var signed="https://example.com/?sig=secret&utm_source=keep";Assert(Classify(signed).CleanedLink==signed);
             Assert(SmartClipboard.Classify(new(){Kind="image",Text="#fff"}).Kind==SmartClipKind.Image);
         });
+        Check("image descriptions use whole KB and one decimal for MB",()=>
+        {
+            var language=Localization.Language;
+            try
+            {
+                Localization.Configure(new Settings{UiLanguage="en"});
+                Assert(SmartClipboard.DescribeImage(new(1920,1080,240*1024))=="1920×1080 · 240 KB");
+                Assert(SmartClipboard.DescribeImage(new(2,3,100))=="2×3 · 1 KB");
+                Assert(SmartClipboard.DescribeImage(new(2,3,1536))=="2×3 · 2 KB");
+                Assert(SmartClipboard.DescribeImage(new(1920,1080,1024*1024))=="1920×1080 · 1.0 MB");
+                Assert(SmartClipboard.DescribeImage(new(1920,1080,1536*1024))=="1920×1080 · 1.5 MB");
+                Localization.Configure(new Settings{UiLanguage="ru"});
+                Assert(SmartClipboard.DescribeImage(new(2,3,1024))=="2×3 · 1 КБ");
+                Assert(SmartClipboard.DescribeImage(new(1920,1080,1536*1024))=="1920×1080 · 1,5 МБ");
+            }
+            finally{Localization.Configure(new Settings{UiLanguage=language});}
+        });
         Check("native-free service preserves privacy and persists source data",()=>
         {
             var root=Path.Combine(Path.GetTempPath(),"MayBi-smart-clips-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
