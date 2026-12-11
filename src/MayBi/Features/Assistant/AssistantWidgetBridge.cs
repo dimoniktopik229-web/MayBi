@@ -70,7 +70,7 @@ internal sealed class AssistantWidgetBridge : IDisposable
                 else if(method=="tools/call")
                 {
                     try{var args=root.GetProperty("params");var reply=await Request(new{operation="call",name=args.GetProperty("name").GetString(),arguments=args.TryGetProperty("arguments",out var a)?a:JsonSerializer.SerializeToElement(new{})},CancellationToken.None);bool error=reply.TryGetProperty("ok",out var ok) && ok.ValueKind==JsonValueKind.False;result=new{content=new[]{new{type="text",text=reply.GetRawText()}},isError=error};}
-                    catch{result=new{content=new[]{new{type="text",text="Start MayBi on this Windows account and enable AI widget navigation in Naby AI settings. The bridge does not launch the app or execute other actions."}},isError=true};}
+                    catch{result=new{content=new[]{new{type="text",text="Start MayBi on this Windows account and enable AI widget navigation in May Ai settings. The bridge does not launch the app or execute other actions."}},isError=true};}
                 }
                 else{await output.WriteLineAsync(JsonSerializer.Serialize(new{jsonrpc="2.0",id,error=new{code=-32601,message="Method not supported"}}));continue;}
                 await output.WriteLineAsync(JsonSerializer.Serialize(new{jsonrpc="2.0",id,result}));

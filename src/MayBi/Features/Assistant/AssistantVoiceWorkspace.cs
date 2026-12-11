@@ -47,7 +47,7 @@ internal sealed partial class AssistantProviderSettings
             body.Children.Add(element);return body;
         }
         Add("Setup","Voice setup","mic",LocalVoiceSettings);
-        Add("Wake","Wake word","mic",()=>Direct("Wake Naby with your voice","Choose a phrase and turn hands-free listening on or off.",WakeWordSettings()));
+        Add("Wake","Wake word","mic",()=>Direct("Wake May Ai with your voice","Choose a phrase and turn hands-free listening on or off.",WakeWordSettings()));
         Add("Models","Models","nav-launch",()=>Direct("Models on this PC","See installed voices and remove models you no longer use.",InstalledSpeechSettings()));
         Add("Audio","Check audio","settings",()=>Direct("Check your audio","Check listening and speaking separately using your saved setup.",SpeechChecks()));
         Select("Setup");

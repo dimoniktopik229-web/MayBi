@@ -74,7 +74,7 @@ internal sealed class AssistantVoiceSession : IAssistantVoice
         internal int StopThread;
         internal long LastImage;
     }
-    // halfDuplex: no microphone upload while Naby's reply plays, so open speakers cannot barge in.
+    // halfDuplex: no microphone upload while May Ai's reply plays, so open speakers cannot barge in.
     internal AssistantVoiceSession(string microphoneId="", bool halfDuplex=false) : this(() => new AssistantVoiceSocket(), () => new AssistantVoiceAudio(microphoneId), halfDuplex) { }
     internal AssistantVoiceSession(Func<IAssistantVoiceSocket> socketFactory, Func<IAssistantVoiceAudio> audioFactory, bool halfDuplex=false)
     { this.socketFactory = socketFactory; this.audioFactory = audioFactory; this.halfDuplex = halfDuplex; }
@@ -322,7 +322,7 @@ internal sealed class AssistantVoiceSession : IAssistantVoice
         {
             if (!Active(s)) return;
             if (bytes.Length == 0 || bytes.Length > 9600 || (bytes.Length & 1) != 0) return;
-            // Half-duplex: drop frames while Naby is audible; nothing is buffered for later upload.
+            // Half-duplex: drop frames while May Ai is audible; nothing is buffered for later upload.
             echo = !s.Gate.AllowMicrophone(Environment.TickCount64, s.Audio?.QueuedMilliseconds ?? 0,s.Audio?.PlayedMilliseconds ?? 0);
             if (!echo && s.Input.Writer.TryWrite(bytes)) return;
         }

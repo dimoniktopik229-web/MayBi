@@ -20,6 +20,9 @@ public sealed partial class Settings
 
 internal static class StartContent
 {
+    internal static bool ShowPinned(Settings settings,int count)=>settings.StartShowPinned&&(!settings.StartHideEmpty||count>0);
+    internal static bool ShowRecent(Settings settings,int count)=>settings.StartContentEnabled&&(!settings.StartHideEmpty||count>0);
+
     internal static StartRecentItem[] Visible(IEnumerable<StartRecentItem> items,Settings settings,bool expanded=false)
     {
         if(!settings.StartContentEnabled)return [];

@@ -155,7 +155,7 @@ internal sealed partial class CornerStartWindow
             if(home && !user)continue;
             var groupEntries=matches.Where(a=>a.User==user).ToArray();
             // A hidden or empty section leaves no gap behind.
-            if(home&&(!app.Settings.StartShowPinned||(groupEntries.Length==0&&app.Settings.StartHideEmpty)))continue;
+            if(home&&!StartContent.ShowPinned(app.Settings,groupEntries.Length))continue;
             if(groupEntries.Length==0 && !(user && query.Length==0))continue;
             var group=new StackPanel{Margin=new(0,0,0,8)};
             var title=user?"Pinned apps":"MayBi tools";
@@ -211,7 +211,7 @@ internal sealed partial class CornerStartWindow
     internal static FrameworkElement PinnedPreview(Settings settings,double available,MayFinderAppearance.Palette palette)
     {
         var group=new StackPanel{Margin=new(0,0,0,8)};
-        if(!settings.StartShowPinned||(settings.StartHideEmpty&&settings.Shortcuts.Count==0))return group;
+        if(!StartContent.ShowPinned(settings,settings.Shortcuts.Count))return group;
         group.Children.Add(SectionHeader("Pinned apps","All apps",null,palette));
         int columns=PinnedColumns(available+87);double width=Math.Floor(available/columns);var items=new WrapPanel();
         foreach(var shortcut in settings.Shortcuts.Take(columns*PinnedRows(CornerStartVisual.Preferred(settings).Height)-1))

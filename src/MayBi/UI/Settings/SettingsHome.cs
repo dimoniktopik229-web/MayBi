@@ -20,7 +20,7 @@ public sealed partial class SettingsWindow
         ("Content","Tools","Arrange the panels around your everyday tasks.","widgets"),
         ("Audio","Music","Cover art, lyrics and playback controls.","music"),
         ("Notifications","Notifications","Alerts, banners and quiet hours.","notices"),
-        ("AI","Naby AI","Chat and voice for the original companion.","assistant"),
+        ("AI","May Ai","Chat and voice for the original companion.","assistant"),
         ("Application","Application","Language, startup, local data and build information.","application")
     ];
 

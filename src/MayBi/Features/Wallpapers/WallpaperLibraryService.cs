@@ -53,7 +53,7 @@ internal static partial class WallpaperLibraryService
         }
         return item;
     }
-    internal static WallpaperEntry ReadProject(string project)
+    internal static WallpaperEntry ReadProject(string project,bool requireComplete=false,CancellationToken cancellation=default)
     {
         using var json=ReadMetadata(project);var root=json.RootElement;string dir=System.IO.Path.GetDirectoryName(project)!;
         if(root.ValueKind!=JsonValueKind.Object)throw new InvalidDataException(Localization.Text("This is not a supported Wallpaper Engine project."));
@@ -71,6 +71,28 @@ internal static partial class WallpaperLibraryService
         }
         else if(type.GetString()!.Equals("web",StringComparison.OrdinalIgnoreCase)&&WebEntryFile(project,root).Length>0)
             entry.Kind="Web";
+        if(requireComplete)
+        {
+            string payload=entry.Kind switch
+            {
+                "Engine"=>ScenePackagePath(project,root),
+                "Web"=>WebEntryFile(project,root),
+                _=>entry.Path
+            };
+            if(payload.Length==0||new FileInfo(payload).Length==0)
+                throw new InvalidDataException(Localization.Text("The Workshop project has missing or incomplete files."));
+            if(entry.Kind=="Engine")
+            {
+                if(Path.GetExtension(payload).Equals(".pkg",StringComparison.OrdinalIgnoreCase))
+                    WorkshopSceneMedia.ValidatePackage(payload,cancellation);
+                else
+                {
+                    using var scene=ReadMetadata(payload);
+                    if(scene.RootElement.ValueKind!=JsonValueKind.Object)
+                        throw new InvalidDataException(Localization.Text("The Workshop project has missing or incomplete files."));
+                }
+            }
+        }
         return entry;
     }
     internal static string WebEntryFile(string source)
@@ -95,6 +117,8 @@ internal static partial class WallpaperLibraryService
     internal static string ContainedFile(string directory,string? relative)
     {
         if(string.IsNullOrWhiteSpace(relative)||System.IO.Path.IsPathRooted(relative)||relative.Contains(':'))return "";
+        if(relative.Split(System.IO.Path.DirectorySeparatorChar,System.IO.Path.AltDirectorySeparatorChar)
+            .Any(component=>component==".."||(component!="."&&(component.EndsWith('.')||component.EndsWith(' ')))))return "";
         try
         {
             string root=System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(directory));
@@ -137,11 +161,14 @@ internal static partial class WallpaperLibraryService
         if(System.IO.Path.GetExtension(project.Path).Equals(".pkg",StringComparison.OrdinalIgnoreCase))return project.Path;
         if(!System.IO.Path.GetExtension(project.Path).Equals(".json",StringComparison.OrdinalIgnoreCase))return "";
         using var metadata=ReadMetadata(project.Path);
-        var value=metadata.RootElement;
+        return ScenePackagePath(project.Path,metadata.RootElement);
+    }
+    private static string ScenePackagePath(string project,JsonElement value)
+    {
         if(value.ValueKind!=JsonValueKind.Object||!value.TryGetProperty("type",out var type)||type.ValueKind!=JsonValueKind.String||
             !string.Equals(type.GetString(),"scene",StringComparison.OrdinalIgnoreCase))return "";
         string? file=value.TryGetProperty("file",out var name)&&name.ValueKind==JsonValueKind.String?name.GetString():"scene.pkg";
-        string directory=System.IO.Path.GetDirectoryName(project.Path)!;
+        string directory=System.IO.Path.GetDirectoryName(project)!;
         string? extension=System.IO.Path.GetExtension(file);
         if(string.Equals(extension,".pkg",StringComparison.OrdinalIgnoreCase))return ContainedFile(directory,file);
         if(string.Equals(extension,".json",StringComparison.OrdinalIgnoreCase))
@@ -163,11 +190,14 @@ internal static partial class WallpaperLibraryService
         if(!Digits().IsMatch(id))throw new ArgumentException("Invalid Workshop item ID.",nameof(id));
         return new Uri("steam://url/CommunityFilePage/"+id);
     }
-    internal static IReadOnlyList<string> SteamLibraries(IEnumerable<string> steamRoots)
+    internal static IReadOnlyList<string> SteamLibraries(IEnumerable<string> steamRoots,CancellationToken cancellation=default)
     {
+        cancellation.ThrowIfCancellationRequested();
         var result=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach(string candidate in steamRoots.Where(x=>!string.IsNullOrWhiteSpace(x)))
+        foreach(string candidate in steamRoots)
         {
+            cancellation.ThrowIfCancellationRequested();
+            if(string.IsNullOrWhiteSpace(candidate))continue;
             // One malformed registry path or unreadable libraryfolders.vdf must not break
             // wallpaper discovery or the Steam integration for every other library.
             try
@@ -177,6 +207,7 @@ internal static partial class WallpaperLibraryService
                 if(!File.Exists(vdf)||new FileInfo(vdf).Length>MetadataLimit)continue;
                 foreach(Match m in LibraryPath().Matches(File.ReadAllText(vdf)))
                 {
+                    cancellation.ThrowIfCancellationRequested();
                     string path=m.Groups[1].Value.Replace("\\\\","\\");
                     try{if(Directory.Exists(path))result.Add(System.IO.Path.GetFullPath(path));}
                     catch(Exception ex) when(ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException){}
@@ -184,12 +215,13 @@ internal static partial class WallpaperLibraryService
             }
             catch(Exception ex) when(ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException){}
         }
+        cancellation.ThrowIfCancellationRequested();
         return result.ToArray();
     }
     internal static WallpaperDiscovery Discover(IEnumerable<string> roots,CancellationToken cancellation=default)
     {
         var entries=new List<WallpaperEntry>();string engine="";
-        foreach(string root in SteamLibraries(roots))
+        foreach(string root in SteamLibraries(roots,cancellation))
         {
             cancellation.ThrowIfCancellationRequested();
             string installation=System.IO.Path.Combine(root,"steamapps","common","wallpaper_engine");
@@ -223,9 +255,10 @@ internal static partial class WallpaperLibraryService
     }
     internal static WallpaperEntry? FindDownloaded(IEnumerable<string> roots,string id,CancellationToken cancellation=default)
     {
+        cancellation.ThrowIfCancellationRequested();
         if(!Digits().IsMatch(id))return null;
         // Only polling needs a signature to compare successive snapshots.
-        return SteamWorkshopAcquisition.FindReady(SteamLibraries(roots),id,cancellation,includeSignature:false)?.Entry;
+        return SteamWorkshopAcquisition.FindReady(SteamLibraries(roots,cancellation),id,cancellation,includeSignature:false)?.Entry;
     }
     internal static IEnumerable<string> InstalledSteamRoots()
     {
@@ -235,6 +268,6 @@ internal static partial class WallpaperLibraryService
         // These conventional locations are checked, never enumerated recursively.
         foreach(var drive in DriveInfo.GetDrives().Where(x=>x.DriveType==DriveType.Fixed))foreach(string location in new[]{"Steam","Games\\Steam","SteamLibrary"})yield return System.IO.Path.Combine(drive.RootDirectory.FullName,location);
     }
-    [GeneratedRegex("^[0-9]{1,20}$",RegexOptions.CultureInvariant)]private static partial Regex Digits();
+    [GeneratedRegex(@"\A[0-9]{1,20}\z",RegexOptions.CultureInvariant)]private static partial Regex Digits();
     [GeneratedRegex("\\\"path\\\"\\s*\\\"([^\\\"]+)\\\"",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)]private static partial Regex LibraryPath();
 }

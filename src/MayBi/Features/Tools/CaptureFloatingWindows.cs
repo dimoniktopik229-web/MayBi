@@ -40,7 +40,7 @@ internal sealed class PinnedSnapshotWindow : StableWindow
     internal PinnedSnapshotWindow(BitmapSource snapshot)
     {
         Title = Localization.Text("Pinned screen snapshot"); Width = Math.Clamp(snapshot.PixelWidth + 32, 320, 900); Height = Math.Clamp(snapshot.PixelHeight + 150, 250, 750);
-        MinWidth = 280; MinHeight = 220; Topmost = true; ShowInTaskbar = true; Background = UI.Brush("#171A20");
+        MinWidth = 280; MinHeight = 220; Topmost = true; ShowInTaskbar = true; Background = UI.Brush("#171719");
         var root = new DockPanel { Margin = new(10) }; var controls = new StackPanel(); DockPanel.SetDock(controls, Dock.Bottom); root.Children.Add(controls);
         var buttons = new WrapPanel(); controls.Children.Add(buttons);
         var pin = new CheckBox { Content = Localization.Text("Keep on top"), IsChecked = true, Margin = new(4) }; pin.Click += (_, _) => Topmost = pin.IsChecked == true; buttons.Children.Add(pin);
@@ -163,7 +163,7 @@ internal sealed class LocalMiniPlayerWindow : StableWindow
         captionText.TextAlignment = TextAlignment.Center;
         var captionPlate = new Border
         {
-            Child = captionText, Background = UI.Brush("#DA070A0D"), CornerRadius = new(5), Padding = new(8, 3, 8, 3),
+            Child = captionText, Background = UI.Brush("#DA0B0B0C"), CornerRadius = new(5), Padding = new(8, 3, 8, 3),
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new(30, 0, 30, 110), IsHitTestVisible = false, Visibility = Visibility.Collapsed
         };
@@ -1359,8 +1359,8 @@ internal sealed class LocalMiniPlayerWindow : StableWindow
     {
         var button = new Button
         {
-            Content = Icons.Create(icon, 18, Accessibility.HighContrast ? SystemColors.HighlightTextBrush : UI.Brush("#192632")),
-            Background = Accessibility.HighContrast ? SystemColors.HighlightBrush : UI.Brush("#D9E7F8"),
+            Content = Icons.Create(icon, 18, Accessibility.HighContrast ? SystemColors.HighlightTextBrush : SettingsTheme.LimeInk),
+            Background = Accessibility.HighContrast ? SystemColors.HighlightBrush : SettingsTheme.Lime,
             Height = 40,
             Width = 40,
             Margin = new Thickness(0),

@@ -70,7 +70,7 @@ internal sealed class CaptureQrWindow : StableWindow
         Height = 625;
         MinWidth = 360;
         MinHeight = 470;
-        Background = UI.Brush("#171A20");
+        Background = UI.Brush("#171719");
         var panel = new StackPanel { Margin = new(20) };
         Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         panel.Children.Add(UI.Caption("QR from text", 18));
@@ -163,7 +163,7 @@ internal sealed class CaptureQrResultWindow : StableWindow
         Height = 315;
         MinWidth = 345;
         MinHeight = 255;
-        Background = UI.Brush("#171A20");
+        Background = UI.Brush("#171719");
         var panel = new StackPanel { Margin = new(20) };
         var link = CaptureQr.WebLink(result);
         panel.Children.Add(UI.Caption(link == null ? "QR content · Text" : "QR content · Web link", 17));

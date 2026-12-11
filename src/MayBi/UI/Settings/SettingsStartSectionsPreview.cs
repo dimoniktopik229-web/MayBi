@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
@@ -9,15 +10,16 @@ namespace MayBi;
 internal sealed class StartSectionsPreview : FrameworkElement
 {
     private readonly Settings settings;
-    internal StartSectionsPreview(Settings settings){this.settings=settings;Height=232;Margin=new(0,0,0,14);UI.LocalizedName(this,"Start menu preview");}
+    private readonly Func<IReadOnlyList<StartRecentItem>> recent;
+    internal StartSectionsPreview(Settings settings,Func<IReadOnlyList<StartRecentItem>> recent){this.settings=settings;this.recent=recent;Height=232;Margin=new(0,0,0,14);UI.LocalizedName(this,"Start menu preview");}
 
     // The parts drawn, in order; the same rules the real menu follows.
-    internal static string[] Parts(Settings s)=>new[]
+    internal static string[] Parts(Settings s,IEnumerable<StartRecentItem>? recent=null)=>new[]
     {
         s.StartShowGreeting?"greeting":"",
         "search",
-        s.StartShowPinned && !(s.StartHideEmpty && s.Shortcuts.Count==0)?"pinned":"",
-        s.StartContentEnabled?"recent":"",
+        StartContent.ShowPinned(s,s.Shortcuts.Count)?"pinned":"",
+        StartContent.ShowRecent(s,StartContent.Visible(recent??Array.Empty<StartRecentItem>(),s).Length)?"recent":"",
         s.StartShowTools?"tools":"",
     }.Where(part=>part.Length>0).ToArray();
 
@@ -32,7 +34,7 @@ internal sealed class StartSectionsPreview : FrameworkElement
         double x=left+16,inner=width-32,y=14;
         void Bar(double bx,double by,double w,double h,double r=3)=>dc.DrawRoundedRectangle(soft,null,new Rect(bx,by,w,h),r,r);
         void Label(string text,double ty)=>dc.DrawText(new FormattedText(Localization.Text(text),System.Globalization.CultureInfo.CurrentUICulture,FlowDirection.LeftToRight,new Typeface("Segoe UI"),10,ink,VisualTreeHelper.GetDpi(this).PixelsPerDip){MaxTextWidth=inner,MaxLineCount=1},new(x,ty));
-        foreach(string part in Parts(settings))
+        foreach(string part in Parts(settings,recent()))
         {
             switch(part)
             {

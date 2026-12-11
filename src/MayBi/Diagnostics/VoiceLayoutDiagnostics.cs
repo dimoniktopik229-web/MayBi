@@ -54,7 +54,7 @@ internal static class VoiceLayoutDiagnostics
         var voiceWidget=settings.Widgets.FirstOrDefault(w=>w.Id=="voice");if(voiceWidget!=null)voiceWidget.Enabled=true;else settings.Widgets.Add(new(){Id="voice",Enabled=true});
         ai.Options.Enabled=true;ai.Options.WakeWord.Enabled=true;ai.Options.LocalVoice.Enabled=false;
         var provider=new AssistantProvider{Name="Synthetic fixture",Model="fixture",RealtimeModel="fixture",RealtimeUrl="wss://voice-fixture.invalid/"};ai.Options.Providers.Add(provider);ai.Options.SelectedProvider=ai.Options.SelectedVoiceProvider=provider.Id;Set("setupCache",null);
-        ai.Conversation.Record("user","Open Chrome");ai.Conversation.Record("assistant","Speak naturally. Naby will reply.");
+        ai.Conversation.Record("user","Open Chrome");ai.Conversation.Record("assistant","Speak naturally. May Ai will reply.");
         State(AssistantState.Thinking,true);app.ChangeSettings();island.Show();island.Reveal(false);island.SelectPage("voice",false);await Settle(island);
         try
         {

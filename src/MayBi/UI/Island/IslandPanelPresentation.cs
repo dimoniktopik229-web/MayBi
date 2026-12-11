@@ -26,7 +26,7 @@ internal static class IslandPanelPresentation
 
     internal static string PageName(string page)=>Localization.Text(Settings.ToolNames.TryGetValue(page,out var tool)?tool:page switch
     {
-        "media"=>"Media","focus"=>"Focus","stopwatch"=>"Stopwatch","voice"=>"Naby voice",
+        "media"=>"Media","focus"=>"Focus","stopwatch"=>"Stopwatch","voice"=>"May Ai voice",
         "status"=>"Status","tools"=>"Tools","quick-access"=>"Quick access",_=>"Launch"
     });
 

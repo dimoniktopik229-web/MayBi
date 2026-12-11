@@ -92,7 +92,7 @@ internal sealed class MediaClipEffectsWindow : StableWindow
     private static Button Button(string key, Action action)
     {
         var button = new Button { Content = L(key), Padding = new Thickness(11, 7, 11, 7), Margin = new Thickness(0, 4, 7, 4),
-            Background = SystemParameters.HighContrast ? SystemColors.ControlBrush : UI.Brush("#353A37"), Foreground = LocalMediaDisclosure.PanelText,
+            Background = SystemParameters.HighContrast ? SystemColors.ControlBrush : UI.Brush("#2A2A2E"), Foreground = LocalMediaDisclosure.PanelText,
             BorderBrush = LocalMediaDisclosure.Separator, MinHeight = 32 };
         UI.Named(button, L(key)); AutomationProperties.SetAutomationId(button, "MediaClipEffect:" + key);
         button.Click += (_, _) => action(); return button;

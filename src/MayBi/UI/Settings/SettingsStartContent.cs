@@ -8,7 +8,19 @@ public sealed partial class SettingsWindow
 {
     private FrameworkElement StartContentOptions()
     {
-        var s=Draft;var content=new StackPanel();var preview=new StartSectionsPreview(s);content.Children.Add(preview);
+        var s=Draft;var content=new StackPanel();var preview=new StartSectionsPreview(s,()=>app.StartMenu?.RecentItems??Array.Empty<StartRecentItem>());content.Children.Add(preview);
+        CornerStartWindow? observedStart=null;
+        preview.Loaded+=(_,_)=>
+        {
+            observedStart=app.StartMenu;
+            if(observedStart!=null)observedStart.RecentItemsChanged+=preview.InvalidateVisual;
+            preview.InvalidateVisual();
+        };
+        preview.Unloaded+=(_,_)=>
+        {
+            if(observedStart!=null)observedStart.RecentItemsChanged-=preview.InvalidateVisual;
+            observedStart=null;
+        };
         content.Children.Add(Check("Show menu content section",s.StartContentEnabled,value=>{s.StartContentEnabled=value;preview.InvalidateVisual();}));
         content.Children.Add(UI.Caption("Menu content",12,UI.Muted));
         var mode=new ComboBox{SelectedValuePath="Tag"};foreach(var item in new[]{("Recent","Recent"),("Recommended","Recommended")})mode.Items.Add(new ComboBoxItem{Tag=item.Item1,Content=Localization.Text(item.Item2)});mode.SelectedValue=s.StartContentMode;UI.LocalizedName(mode,"Menu content");

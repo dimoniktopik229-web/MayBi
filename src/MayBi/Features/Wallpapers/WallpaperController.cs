@@ -267,7 +267,7 @@ internal sealed class WallpaperController:IDisposable
             string package=WallpaperLibraryService.PackagePath(entry);
             if(package.Length==0)throw new InvalidDataException(Localization.Text("Choose a scene package first."));
             var renderOptions=SceneBudget(monitor);
-            string executable=sceneExecutable??ResolveSceneHost(),assets=sceneAssets??ResolveSceneAssets();
+            string executable=ResolveSceneHost(sceneExecutable),assets=sceneAssets??ResolveSceneAssets();
             if(executable.Length==0)throw new FileNotFoundException(Localization.Text("Choose MayBi.SceneHost.exe first."));
             if(assets.Length>0&&!Directory.Exists(assets))throw new DirectoryNotFoundException(Localization.Text("The scene assets folder was not found."));
             surface=desktop.CreateScene(executable,package,assets,monitor,assignment.Placement,Failed,renderOptions,assignment.Properties);

@@ -57,7 +57,7 @@ internal sealed class MediaTransitionWindow : StableWindow
     private static void Mark(FrameworkElement element, string name) { UI.Named(element, L(name)); AutomationProperties.SetAutomationId(element, "MediaTransition:" + name); }
     private static Button Action(string key, System.Action click)
     {
-        var button = new Button { Content = L(key), Foreground = LocalMediaDisclosure.PanelText, Background = SystemParameters.HighContrast ? SystemColors.ControlBrush : UI.Brush("#353A37"), BorderBrush = LocalMediaDisclosure.Separator, Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 4, 7, 4) };
+        var button = new Button { Content = L(key), Foreground = LocalMediaDisclosure.PanelText, Background = SystemParameters.HighContrast ? SystemColors.ControlBrush : UI.Brush("#2A2A2E"), BorderBrush = LocalMediaDisclosure.Separator, Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 4, 7, 4) };
         Mark(button, key); button.Click += (_, _) => click(); return button;
     }
     private async Task PrepareEncoder()

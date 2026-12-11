@@ -46,7 +46,7 @@ internal sealed partial class LocalAssistantVoice
     {
         if(kind=="sample")
         {
-            await PrepareCheck(false,status,token);status("Playing sample · your microphone is off.");byte[] pcm=await Synthesize("Hello. This is Naby. Your speaking voice is ready.",token);
+            await PrepareCheck(false,status,token);status("Playing sample · your microphone is off.");byte[] pcm=await Synthesize("Hello. This is May Ai. Your speaking voice is ready.",token);
             using var stream=new RawSourceWaveStream(new MemoryStream(pcm),new WaveFormat(24000,16,1));using var output=new WaveOutEvent();output.Init(stream);output.Play();
             try{while(output.PlaybackState==PlaybackState.Playing)await Task.Delay(40,token);}finally{output.Stop();}
             return "Speaking sample finished. If you heard it, your selected voice and speaker work. Listening was not tested.";

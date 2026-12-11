@@ -12,7 +12,7 @@ internal sealed class AssistantVoiceView : UserControl
     private readonly App app;
     private readonly AssistantRuntime ai;
     private readonly AssistantOrb orb=new(){Width=140,Height=140};
-    private readonly TextBlock phase=UI.Caption("Ready to talk",12,UI.Muted),caption=UI.Caption("Speak naturally. Naby will reply.",17),heard=UI.Caption("",11,UI.Muted),error=UI.Caption("",10,UI.Muted);
+    private readonly TextBlock phase=UI.Caption("Ready to talk",12,UI.Muted),caption=UI.Caption("Speak naturally. May Ai will reply.",17),heard=UI.Caption("",11,UI.Muted),error=UI.Caption("",10,UI.Muted);
     private readonly Ellipse halo=new(){Width=172,Height=172,Stroke=UI.Brush("#849FBE"),StrokeThickness=1.2,Opacity=.18,IsHitTestVisible=false};
     private readonly ScaleTransform pulse=new(1,1);
     private readonly TextBlock connection;
@@ -27,7 +27,7 @@ internal sealed class AssistantVoiceView : UserControl
     internal AssistantVoiceView(App app)
     {
         this.app=app;ai=app.Assistant;var p=details;for(int i=0;i<7;i++)p.RowDefinitions.Add(new(){Height=GridLength.Auto});int row=0;void Add(UIElement child){Grid.SetRow(child,row++);p.Children.Add(child);}
-        var head=UI.Heading(Localization.Text("Naby voice"),18);head.Margin=new(0,0,0,8);Add(head);
+        var head=UI.Heading(Localization.Text("May Ai voice"),18);head.Margin=new(0,0,0,8);Add(head);
         halo.RenderTransform=pulse;halo.RenderTransformOrigin=new(.5,.5);var hero=new Grid{Width=180,Height=180};hero.Children.Add(halo);hero.Children.Add(orb);stage.Children.Add(new Viewbox{Child=hero,Stretch=Stretch.Uniform});Add(stage);
         phase.HorizontalAlignment=HorizontalAlignment.Center;phase.Margin=new(0,0,0,6);Add(phase);caption.TextAlignment=TextAlignment.Center;caption.MaxHeight=46*Accessibility.TextScale;caption.LineHeight=23*Accessibility.TextScale;Add(caption);heard.TextAlignment=TextAlignment.Center;heard.MaxHeight=19*Accessibility.TextScale;heard.Margin=new(0,4,0,5);Add(heard);
         primary=AssistantControls.Action("Start conversation","mic",()=>_=Toggle(),false);primary.MinHeight=34;primary.MaxWidth=220;primary.Tag=new CornerRadius(13);primary.SetResourceReference(BackgroundProperty,"ControlFill");primary.SetResourceReference(BorderBrushProperty,"ControlBorder");primary.BorderThickness=new(1);primary.HorizontalAlignment=HorizontalAlignment.Stretch;primary.Margin=new(0,12,0,6);
@@ -82,7 +82,7 @@ internal sealed class AssistantVoiceView : UserControl
         // capture status directly to the microphone hint.
         privacy.MaxHeight=double.PositiveInfinity;privacy.Text=ai.CaptureSummary+"\n"+privacy.Text;privacy.ToolTip=privacy.Text;
         Accessibility.Announce(phase,ai.WakeListening?Localization.Format("Waiting for “{0}”",ai.Options.WakeWord.Phrase):ai.State switch{AssistantState.Listening=>Localization.Text("Listening"),AssistantState.Speaking=>Localization.Text("Speaking"),AssistantState.Thinking=>ai.Status,AssistantState.Connecting=>Localization.Text("Connecting"),AssistantState.Error=>Localization.Text("Connection needs attention"),_=>Localization.Text("Ready to talk")});phase.TextTrimming=TextTrimming.CharacterEllipsis;phase.TextWrapping=TextWrapping.NoWrap;phase.ToolTip=ai.Status;
-        string answer=ai.VoiceCaption.Length>0 && ai.State==AssistantState.Speaking?ai.VoiceCaption:ai.Conversation.Messages.LastOrDefault(m=>m.Role=="assistant")?.Text??Localization.Text("Speak naturally. Naby will reply.");
+        string answer=ai.VoiceCaption.Length>0 && ai.State==AssistantState.Speaking?ai.VoiceCaption:ai.Conversation.Messages.LastOrDefault(m=>m.Role=="assistant")?.Text??Localization.Text("Speak naturally. May Ai will reply.");
         answer=AssistantMarkdown.Spoken(answer);if(answer.Length>220)answer=answer[..217]+"…";
         caption.ToolTip=answer;
         if(caption.Text!=answer){caption.Text=answer;if(Motion.Enabled){caption.Opacity=0;Motion.Fade(caption,1,240);}}
