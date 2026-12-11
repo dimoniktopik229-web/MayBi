@@ -160,6 +160,7 @@ internal sealed class CustomWidgetWindow : StableWindow
             command: verb =>
             {
                 if(verb=="tasks-open")app.OpenStartFeature("tasks");
+                else if(verb.StartsWith("brightness:",StringComparison.Ordinal)){if(!app.DiagnosticMode && int.TryParse(verb[11..],out int percent))DisplayBrightness.Set(percent);}
                 else if(verb.StartsWith("task:",StringComparison.Ordinal)){app.Productivity.CompleteTask(verb[5..]);UpdateValues();}
                 else _ = app.Media.Command(verb);
             });
@@ -229,6 +230,7 @@ internal sealed class CustomWidgetWindow : StableWindow
             "bigdate"=>BigDate(DateTime.Now,app.Settings.Clock24Hour),
             "music"=>app.Media.Title+"\n"+app.Media.Artist,
             "tasks"=>CustomWidgetCard.TaskLines(app.Productivity.Tasks),
+            "brightness"=>app.DiagnosticMode?"60":DisplayBrightness.Value(),
             "date"=>DateTime.Today.ToString("ddd, d MMM"),"battery"=>Percent(Battery()),
             "uptime"=>Uptime(),"event"=>NextEvent(app),"calendar-count"=>app.Calendar.Events.Count(e=>e.End>DateTimeOffset.Now).ToString(),
             "weather"=>app.Weather?.Saved(app.Settings) is {} weather?$"{weather.Temperature:0}°":Localization.Text("No data"),_ => "—"

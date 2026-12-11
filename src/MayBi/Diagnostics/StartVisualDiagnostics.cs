@@ -50,6 +50,17 @@ internal static class StartVisualDiagnostics
                 }
                 finally{widget.Close();}
             }
+            {
+                var light=new CustomWidgetDefinition{Name="Яркость",Blocks=["brightness"],Width=300};var widget=new CustomWidgetWindow(app,light){ShowActivated=false};
+                try
+                {
+                    widget.Configure(light);widget.UpdateValues();widget.Show();await Task.Delay(300);widget.UpdateValues();Save(widget,Path.Combine(directory,"widget-brightness.png"),1.5,backdrop:UI.Brush("#2B3440"));
+                    var slider=Diagnostics.Descendants(widget).OfType<Slider>().FirstOrDefault();
+                    check("Brightness widget shows the fixture level and never writes in diagnostics",slider is {IsEnabled:true,Value:60});
+                }
+                finally{widget.Close();}
+            }
+            check("Monitor brightness converts its own range to percent and back",DisplayBrightness.ToPercent(20,60,100)==50 && DisplayBrightness.FromPercent(20,50,100)==60 && DisplayBrightness.ToPercent(5,5,5)==0);
             if(menu.BackgroundMenu is {} quick){quick.IsOpen=true;await Task.Delay(400);Save(quick,Path.Combine(directory,"start-menu.png"),1.25);quick.IsOpen=false;await Task.Delay(200);}
             foreach(var (name,w,h) in new[]{("large",780d,700d),("small",480d,480d)})
             {menu.ResizeTo(w,h);await Task.Delay(500);Save(menu,Path.Combine(directory,"start-home-"+name+".png"));}

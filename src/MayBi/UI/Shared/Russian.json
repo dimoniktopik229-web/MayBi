@@ -10067,5 +10067,8 @@
   "Complete task": "Отметить выполненной",
   "All done.": "Всё сделано.",
   "Sample task": "Пример задачи",
-  "Another sample task": "Ещё одна задача"
+  "Another sample task": "Ещё одна задача",
+  "Brightness slider": "Ползунок яркости",
+  "Screen brightness within reach on the desktop.": "Яркость экрана под рукой на рабочем столе.",
+  "This display doesn't support brightness control.": "Этот экран не позволяет менять яркость."
 }
