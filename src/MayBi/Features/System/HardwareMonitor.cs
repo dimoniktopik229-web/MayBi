@@ -170,6 +170,7 @@ internal static class HardwareMonitor
 
     private static List<Dictionary<string,object?>> Query(string scope,string query)
     {
+        if(GpuPerformanceCounters.Query(query) is {} counters)return counters.Count>=4096?new():counters;
         var rows=new List<Dictionary<string,object?>>();
         try
         {

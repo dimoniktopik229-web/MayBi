@@ -443,7 +443,7 @@ internal static partial class PanelSettingPreviewScene
         var displays=FinderDisplays();
         var selected=StartDisplay(settings,displays);
         var work=FinderMonitorArea(selected,true);
-        var viewport=CornerStartVisual.Viewport(work,1);
+        var viewport=CornerStartVisual.Viewport(work,1,settings);
         bool opened=key is "StartMenuPhonePanel" or "TryStart";
         bool phone=key=="StartMenuPhonePanel"&&settings.StartMenuPhonePanel&&work.Width>=StartPreviewWidth(settings,viewport,true)+StartCompanionPanel.Gap+StartCompanionPanel.PanelWidth;
         bool playful=key=="StartMenuPlayful"&&settings.StartMenuPlayful;
@@ -521,7 +521,7 @@ internal static partial class PanelSettingPreviewScene
             var crop=new Canvas{Width=width,Height=height,Clip=new RectangleGeometry(area,6,6)};
             FinderDesktop(crop,area);
             var work=new Rect(4,4,width-8,height-8);
-            var size=opened?CornerStartVisual.MaximumViewport:StartPreviewFaceSize(settings);
+            var size=opened?CornerStartVisual.Preferred(settings):StartPreviewFaceSize(settings);
             double previewWidth=StartPreviewWidth(settings,size,opened);
             double zoom=opened?Math.Min((work.Width-2)/previewWidth,(work.Height-2)/size.Height):.29;
             var anchor=CornerStartLayout.Position(work,zoom,previewWidth,size.Height,settings.StartMenuCorner);
@@ -661,7 +661,7 @@ internal static partial class PanelSettingPreviewScene
         // real search row immediately above it as context.
         var palette=MayFinderAppearance.For(settings);
         var display=StartDisplay(settings,FinderDisplays());
-        double width=CornerStartVisual.Viewport(FinderMonitorArea(display,true),1).Width;
+        double width=CornerStartVisual.Viewport(FinderMonitorArea(display,true),1,settings).Width;
         double zoom=Math.Min(.74,248/width);
         var panel=new StackPanel{Width=width-48,Margin=new(24,10,24,12)};
         var (search,_)=CornerStartVisual.Search(UI.Input("Search MayBi Start","","Search pinned apps and tools"),palette);

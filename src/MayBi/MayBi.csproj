@@ -20,8 +20,7 @@
     <RepositoryUrl>https://github.com/BillyNabil/nabyscape</RepositoryUrl>
     <!-- WPF owns DPI awareness; WinForms is used only for Screen and NotifyIcon. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
-    <StartupObject>MayBi.App</StartupObject>
-  </PropertyGroup>
+    <StartupObject>MayBi.App</StartupObject>  </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="MayBiReleaseRepository" Value="$(MayBiReleaseRepository)" />
     <ProjectReference Include="..\MayBi.WallpaperWeb\MayBi.WallpaperWeb.csproj" />
