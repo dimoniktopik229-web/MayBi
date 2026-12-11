@@ -26,57 +26,14 @@ internal static class Installer
         var application=new Application();application.Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/MayBi;component/Theme.xaml",UriKind.Relative)});
         application.Run(CreateWindow(args));
     }
-    internal static Window CreateWindow(string[] args)
-    {
-        var window=new Window{Title=Localization.Text("Install MayBi · ")+RuntimePlatform.Rid,Width=620,Height=535,ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterScreen};
-        window.Icon=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/island.ico"));window.SourceInitialized+=(_,_)=>Native.DarkTitleBar(window);
-        var panel=new StackPanel{Margin=new(36)};panel.Children.Add(UI.Text(Localization.Text("MayBi"),36,UI.Brush("#B4F272")));panel.Children.Add(UI.Text(Localization.Text("A little space. More possibilities."),15,UI.Muted));
-        panel.Children.Add(new Border{Height=26});panel.Children.Add(UI.Text(Localization.Text("Music, focus, and your everyday tools — always close.\n\nInstalls for this Windows user only. Choose your folder and startup preference below."),14));
-        var folderLabel=UI.Text(Localization.Text("Install folder"),12,UI.Muted);folderLabel.Margin=new(0,20,0,6);panel.Children.Add(folderLabel);
-        // New installs go to Program Files; an older per-user location is only kept by silent updates, which use InstallDirectory.
-        string suggested=InstallPaths.Default;
-        var folder=new TextBox{Text=InstallPaths.FromArguments(args,suggested),MinHeight=36,VerticalContentAlignment=VerticalAlignment.Center};UI.LocalizedName(folder,"Installation folder");
-        var row=new DockPanel{Margin=new(0,0,0,6)};
-        var browse=UI.CaptionButton("Browse…",()=>
-        {
-            var picker=new OpenFolderDialog{Title=Localization.Text("Choose where to install MayBi")};
-            if(picker.ShowDialog(window)==true)folder.Text=string.Equals(Path.GetFileName(picker.FolderName),"MayBi",StringComparison.OrdinalIgnoreCase)?picker.FolderName:Path.Combine(picker.FolderName,"MayBi");
-        });DockPanel.SetDock(browse,Dock.Right);row.Children.Add(browse);row.Children.Add(folder);panel.Children.Add(row);
-        var state=UI.Text(Localization.Text("Choose a location you can write to. Your personal settings are kept separately."),11,UI.Muted);state.Margin=new(0,0,0,12);panel.Children.Add(state);
-        var startupChoice=new CheckBox{Content=Localization.Text("Start MayBi with Windows"),IsChecked=HasSavedPreferences?StartupService.Enabled():FactoryDefaults.Create().AutoStart,Margin=new(0,0,0,8)};panel.Children.Add(startupChoice);
-        var launch=new CheckBox{Content=Localization.Text("Open MayBi after installation"),IsChecked=true};panel.Children.Add(launch);
-        var button=UI.CaptionButton("Install MayBi",()=>{},true);button.Click+=async (_,_)=>
-        {
-            button.IsEnabled=false;
-            try
-            {
-                string target=InstallPaths.Validate(folder.Text.Trim());bool startup=startupChoice.IsChecked==true;string? scene=SceneHostPackage(args);
-                if(InstallPaths.NeedsElevation(target))
-                {
-                    // The Windows approval prompt can open behind this window, so say what is happening and keep the window responsive.
-                    state.Text=Localization.Text("Waiting for Windows administrator approval… Look for the shield icon on the taskbar, then press Yes.");
-                    window.Activate();
-                    await System.Threading.Tasks.Task.Run(()=>InstallElevated(target,startup,scene));
-                }
-                else
-                {
-                    state.Text=Localization.Text("Checking the Windows components MayBi needs…");
-                    await System.Threading.Tasks.Task.Run(()=>InstallPrerequisites.Ensure());
-                    state.Text=Localization.Text("Installing MayBi…");
-                    Install(target,startup,scene);
-                }
-                state.Text=Localization.Text("Installed. Opening MayBi…");
-                if(launch.IsChecked==true)Launch(target);window.Close();}
-            catch(Exception ex) {state.Text=Localization.Text("Installation failed: ")+ex.Message;button.IsEnabled=true;}
-        };panel.Children.Add(button);window.Content=panel;return window;
-    }
+    internal static Window CreateWindow(string[] args)=>InstallerWindow.Create(args);
     private static bool? StartupArgument(string[] args)
     {
         int index=Array.IndexOf(args,"--start-with-windows");
         return index>=0 && index+1<args.Length && bool.TryParse(args[index+1],out bool value)?value:null;
     }
     // Writing under Program Files needs administrator rights. The elevated copy only installs; the app is opened afterwards by this normal-rights process.
-    private static void InstallElevated(string target,bool startWithWindows,string? sceneHostPackage)
+    internal static void InstallElevated(string target,bool startWithWindows,string? sceneHostPackage)
     {
         var start=new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=true,Verb="runas"};
         start.ArgumentList.Add("--silent");start.ArgumentList.Add("--install-dir");start.ArgumentList.Add(target);
@@ -90,7 +47,7 @@ internal static class Installer
         }
         catch(System.ComponentModel.Win32Exception ex) when(ex.NativeErrorCode==1223){throw new IOException("Administrator approval is needed to install in this folder. Approve the Windows prompt, or choose another folder.");}
     }
-    private static string? SceneHostPackage(string[] args)
+    internal static string? SceneHostPackage(string[] args)
     {
         int index=Array.IndexOf(args,"--scene-host-dir");
         if(index<0)return null;
@@ -99,7 +56,13 @@ internal static class Installer
             throw new IOException("--scene-host-dir needs one local package directory with a full drive path.");
         return args[index+1];
     }
-    private static void Launch(string folder)=>Process.Start(new ProcessStartInfo(Path.Combine(folder,"MayBi.exe")){UseShellExecute=true});
+    internal static void Launch(string folder,string? language=null)
+    {
+        var start=new ProcessStartInfo(Path.Combine(folder,"MayBi.exe")){UseShellExecute=true};
+        // The language picked in setup becomes the app language (App handles --language on startup).
+        if(language!=null){start.ArgumentList.Add("--language");start.ArgumentList.Add(language);}
+        Process.Start(start)?.Dispose();
+    }
     internal static void Install(string? directory=null,bool? startWithWindows=null,string? sceneHostPackage=null)
     {
         ValidateArchitecture(Environment.ProcessPath??throw new IOException("Installer executable is unavailable."));
