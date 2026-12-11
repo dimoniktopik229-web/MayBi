@@ -54,7 +54,7 @@ internal sealed class WallpaperController:IDisposable
     internal string PlaybackStatus {get;private set;}="No MayBi video wallpapers are running.";
     internal string EnginePath=>settings.WallpaperEnginePath;
     internal WallpaperController(Settings settings,Action<Exception> log,IWallpaperDesktop? desktop=null,WallpaperEngineClient? engine=null,string? runtimeStatusPath=null,Action? persistSceneSettings=null)
-    {this.settings=settings;this.log=log;this.desktop=desktop??new WallpaperDesktop();this.engine=engine??new WallpaperEngineClient();this.runtimeStatusPath=runtimeStatusPath;runtimeStatusWriter=runtimeStatusPath==null?null:new WallpaperRuntimeStatusWriter(runtimeStatusPath);this.persistSceneSettings=persistSceneSettings;settings.NormalizeWallpapers();wallpaperWasEnabled=settings.WallpaperEnabled;timer.Tick+=(_,_)=>Tick();}
+    {this.settings=settings;this.log=log;this.desktop=desktop??new WallpaperDesktop();this.engine=engine??new WallpaperEngineClient();this.runtimeStatusPath=runtimeStatusPath;runtimeStatusWriter=runtimeStatusPath==null?null:new WallpaperRuntimeStatusWriter(runtimeStatusPath);this.persistSceneSettings=persistSceneSettings;settings.NormalizeWallpapers();wallpaperWasEnabled=settings.WallpaperEnabled;timer.Tick+=(_,_)=>Tick();PublishLockSwitch(settings.WallpaperLockModFeed);}
     internal IReadOnlyList<WallpaperMonitor> Monitors()=>monitors??=desktop.Monitors();
     internal bool EngineReady=>engine.IsReady(EnginePath);
     internal bool EngineInstalled=>engine.Available(EnginePath);
@@ -483,7 +483,7 @@ internal sealed class WallpaperController:IDisposable
         string monitor=candidate.Monitor.Id;
         pendingScenes.Remove(monitor);
         CloseVideo(monitor);
-        videos[monitor]=candidate;
+        videos[monitor]=candidate;UpdateLockFeed();
     }
     private void ConfigureMonitoring()
     {
