@@ -124,6 +124,7 @@ internal static class SelfTests
         PersistenceTests.Run(Test);
         ProductionFoundationTests.Run(Test);
         UpdateTests.Run(Test);
+        LockScreenInjectorTests.Run(Test);
         MayBiForkTests.Run(Test);
         InstallationInputTests.Run(Test);
         NotificationDownloadTests.Run(Test);ProgressActivityTests.Run(Test);

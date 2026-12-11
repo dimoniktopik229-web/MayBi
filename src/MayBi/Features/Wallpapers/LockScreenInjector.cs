@@ -18,10 +18,11 @@ namespace MayBi;
 // - only the DLL inside the service's protected Program Files folder is loaded;
 // - only when the signed-in owner turned the feature on in MayBi (HKCU switch,
 //   mirrored to HKLM so it also applies before anyone signs in);
-// - if LogonUI.exe crashes twice in a row after the host was loaded, the
-//   service stops loading it (HKLM\SOFTWARE\MayBi\LockScreen Disabled=1) and the
-//   normal Windows picture comes back. Turning the switch off and on in MayBi
-//   clears that.
+// - if LogonUI.exe crashes twice in a row while the host is loaded, however long
+//   it ran first, the service stops loading it (HKLM\SOFTWARE\MayBi\LockScreen
+//   Disabled=1) and the normal Windows picture comes back. A LogonUI.exe that
+//   ends normally (the PC was unlocked) resets the count. Turning the switch off
+//   and on in MayBi clears it too.
 internal static class LockScreenInjector
 {
     internal const string DllName="MayBi.LockScreen.dll",DataFolder="LockScreenData";
@@ -33,7 +34,16 @@ internal static class LockScreenInjector
     private sealed class Watched
     {
         internal required IntPtr Handle;
-        internal required long LoadedAt;
+        internal required bool Hosted;   // MayBi's host is loaded in this LogonUI.exe
+    }
+
+    // Crash count after a watched LogonUI.exe ended. Only processes that carried
+    // the host count. A crash (NTSTATUS error code) adds one, however late it came;
+    // a normal exit, such as after unlocking, means the host was fine and resets it.
+    internal static int NextFailures(int failures,bool hosted,uint exitCode)
+    {
+        if(!hosted)return failures;
+        return exitCode>=0xC0000000?Math.Max(0,failures)+1:0;
     }
 
     internal static void Run(Func<int,bool> wait,string userSid)
@@ -125,30 +135,22 @@ internal static class LockScreenInjector
         return result;
     }
 
-    // Counts LogonUI crashes that happen soon after the host was loaded.
+    // Counts LogonUI crashes while the host was loaded.
     private static void Review(Dictionary<int,Watched> watched,HashSet<int> running)
     {
         foreach(var pair in new List<KeyValuePair<int,Watched>>(watched))
         {
             var item=pair.Value;
             if(item.Handle==IntPtr.Zero){if(!running.Contains(pair.Key))watched.Remove(pair.Key);continue;}
-            if(WaitForSingleObject(item.Handle,0)!=0)
-            {
-                if(item.LoadedAt!=0&&Environment.TickCount64-item.LoadedAt>90_000)
-                {
-                    using var machine=Registry.LocalMachine.CreateSubKey(MachineKey);
-                    if(machine.GetValue("Failures") is int f&&f!=0)machine.SetValue("Failures",0,RegistryValueKind.DWord);
-                    item.LoadedAt=0;   // ran well; stop counting for this one
-                }
-                continue;
-            }
+            if(WaitForSingleObject(item.Handle,0)!=0)continue;   // still running
             uint code=GetExitCodeProcess(item.Handle,out uint exit)?exit:0;
-            bool crashed=item.LoadedAt!=0&&code>=0xC0000000;
             CloseHandle(item.Handle);watched.Remove(pair.Key);
-            if(!crashed)continue;
+            if(!item.Hosted)continue;
             using var key=Registry.LocalMachine.CreateSubKey(MachineKey);
-            int failures=(key.GetValue("Failures") is int n?n:0)+1;
-            key.SetValue("Failures",failures,RegistryValueKind.DWord);
+            int before=key.GetValue("Failures") is int n?n:0;
+            int failures=NextFailures(before,true,code);
+            if(failures!=before)key.SetValue("Failures",failures,RegistryValueKind.DWord);
+            if(failures==0)continue;
             Status("LastCrash",$"LogonUI.exe ended with 0x{code:X8} ({failures}/{MaxFailures}).");
             if(failures>=MaxFailures)
             {
@@ -162,11 +164,11 @@ internal static class LockScreenInjector
     {
         const uint Access=0x0002|0x0008|0x0010|0x0020|0x0400|0x00100000; // CREATE_THREAD|VM_OPERATION|VM_READ|VM_WRITE|QUERY_INFORMATION|SYNCHRONIZE
         IntPtr process=OpenProcess(Access,false,pid);
-        if(process==IntPtr.Zero){Status("LastError",$"OpenProcess({pid}) failed: {Marshal.GetLastWin32Error()}");watched[pid]=new(){Handle=OpenProcess(0x00101000,false,pid),LoadedAt=0};return;}
-        var item=new Watched{Handle=process,LoadedAt=0};
+        if(process==IntPtr.Zero){Status("LastError",$"OpenProcess({pid}) failed: {Marshal.GetLastWin32Error()}");watched[pid]=new(){Handle=OpenProcess(0x00101000,false,pid),Hosted=false};return;}
+        var item=new Watched{Handle=process,Hosted=false};
         watched[pid]=item;
         if(!IsWow64Process(process,out bool wow)||wow)return;
-        if(HasModule(process))return;   // already there, for example after a service restart
+        if(HasModule(process)){item.Hosted=true;return;}   // already there, for example after a service restart: still guarded
         string path=DllPath+"\0";
         byte[] bytes=Encoding.Unicode.GetBytes(path);
         IntPtr remote=VirtualAllocEx(process,IntPtr.Zero,(UIntPtr)bytes.Length,0x3000,0x04);
@@ -180,10 +182,10 @@ internal static class LockScreenInjector
             if(thread==IntPtr.Zero){Status("LastError","CreateRemoteThread failed: "+Marshal.GetLastWin32Error());return;}
             try
             {
-                if(WaitForSingleObject(thread,10_000)!=0){free=false;Status("LastError","LoadLibrary in LogonUI.exe did not finish in time.");return;}
+                if(WaitForSingleObject(thread,10_000)!=0){free=false;item.Hosted=true;Status("LastError","LoadLibrary in LogonUI.exe did not finish in time.");return;}   // it may still load: keep guarding
                 GetExitCodeThread(thread,out uint loaded);
                 if(loaded==0){Status("LastError","LogonUI.exe could not load the lock screen host.");return;}
-                item.LoadedAt=Environment.TickCount64;
+                item.Hosted=true;
                 Status("LastLoad",$"Loaded into LogonUI.exe pid {pid}.");
             }
             finally{CloseHandle(thread);}

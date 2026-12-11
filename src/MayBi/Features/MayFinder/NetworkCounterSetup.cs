@@ -46,10 +46,27 @@ internal static class NetworkCounterSetup
     }
     // True when this MayBi carries a newer service or lock screen host than the one installed,
     // so Settings offers "Update MayBi service".
+    // Settings and the network widget ask every few seconds, and the payloads are
+    // tens of MB, so the answer is kept until an installed file changes.
+    private static readonly object payloadGate=new();
+    private static string? payloadStamp;
+    private static bool payloadOutdated;
     internal static bool PayloadOutdated()
     {
-        try{return Differs(Resource,NetworkCounterProtection.WorkerPath)||Differs(LockScreenResource,LockScreenInjector.DllPath);}
+        try
+        {
+            string stamp=Stamp(NetworkCounterProtection.WorkerPath)+"|"+Stamp(LockScreenInjector.DllPath);
+            lock(payloadGate)if(payloadStamp==stamp)return payloadOutdated;
+            bool outdated=Differs(Resource,NetworkCounterProtection.WorkerPath)||Differs(LockScreenResource,LockScreenInjector.DllPath);
+            lock(payloadGate){payloadStamp=stamp;payloadOutdated=outdated;}
+            return outdated;
+        }
         catch(Exception error)when(error is IOException or UnauthorizedAccessException){return false;}
+    }
+    private static string Stamp(string path)
+    {
+        var info=new FileInfo(path);
+        return info.Exists?info.Length+":"+info.LastWriteTimeUtc.Ticks:"-";
     }
     private static bool Differs(string resource,string path)
     {
