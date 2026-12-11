@@ -128,10 +128,15 @@ internal static class SettingsPresetFileTests
         invalidFiles.Add(multibyte);
         check("Preset file accepts a valid file at the byte limit",
             SettingsPresetFile.TryRead(exported.PadRight(256 * 1024), current, out _, out _));
+        invalidFiles.Add(exported[..^1]);
+        invalidFiles.Add("""{"format":"maybi.preset.v1","values":{"HoverViews":[{"Id":true}],"Width":333}}""");
+        invalidFiles.Add("""{"format":"maybi.preset.v1","values":{"HoverViews":[{"Id":"..\\private\\view.json"}],"FunctionIcons":{"tools-record":"file:///private/icon.png"},"SurfaceAccents":{"Start":"https://example.test/color"},"AutoStart":true}}""");
+        string beforeRejection=SettingsPresetPolicy.Capture(current);
         check("Preset file rejects invalid and oversized input without producing a snapshot",
-            Encoding.UTF8.GetByteCount(invalidFiles[^1]) > 256 * 1024 && invalidFiles[^1].Length < 256 * 1024 &&
+            Encoding.UTF8.GetByteCount(multibyte) > 256 * 1024 && multibyte.Length < 256 * 1024 &&
             invalidFiles.All(file => !SettingsPresetFile.TryRead(file, current, out var failedName, out var failedSnapshot) &&
-                                     failedName.Length == 0 && failedSnapshot.Length == 0));
+                                     failedName.Length == 0 && failedSnapshot.Length == 0) &&
+            SettingsPresetPolicy.Capture(current)==beforeRejection);
     }
 
     private static void TestThemePalette(Action<string, bool> check)

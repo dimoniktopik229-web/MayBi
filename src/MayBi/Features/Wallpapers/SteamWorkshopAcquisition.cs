@@ -20,17 +20,19 @@ internal static class SteamWorkshopAcquisition
     internal static async Task<WallpaperEntry?> WaitForDownload(string id,IEnumerable<string> roots,CancellationToken cancellation,TimeSpan? timeout=null,TimeSpan? interval=null)
     {
         if(WallpaperLibraryService.WorkshopId(id)!=id)throw new ArgumentException("Invalid Workshop item ID.",nameof(id));
-        var libraries=await Task.Run(()=>WallpaperLibraryService.SteamLibraries(roots).ToArray(),cancellation);
+        var libraries=await Task.Run(()=>WallpaperLibraryService.SteamLibraries(roots,cancellation),cancellation);
         DateTime deadline=DateTime.UtcNow+(timeout??TimeSpan.FromMinutes(10));
         string? previous=null;
         while(DateTime.UtcNow<deadline)
         {
             cancellation.ThrowIfCancellationRequested();
             var ready=await Task.Run(()=>FindReady(libraries,id,cancellation),cancellation);
+            cancellation.ThrowIfCancellationRequested();
             if(ready is {} found && previous==found.Signature)return found.Entry;
             previous=ready?.Signature;
             await Task.Delay(interval??TimeSpan.FromSeconds(3),cancellation);
         }
+        cancellation.ThrowIfCancellationRequested();
         return null;
     }
 
@@ -71,17 +73,20 @@ internal static class SteamWorkshopAcquisition
     // Steam owns downloads. Observe only completed installation metadata and stable local files.
     internal static (WallpaperEntry Entry,string Signature)? FindReady(IEnumerable<string> libraries,string id,CancellationToken cancellation,bool includeSignature=true)
     {
+        cancellation.ThrowIfCancellationRequested();
         if(WallpaperLibraryService.WorkshopId(id)!=id)return null;
         foreach(string root in libraries)
         {
             cancellation.ThrowIfCancellationRequested();
             if(ReadInstallation(root) is {} installation && FindReady(installation,id,cancellation,includeSignature) is {} ready)return ready;
         }
+        cancellation.ThrowIfCancellationRequested();
         return null;
     }
 
     internal static (WallpaperEntry Entry,string Signature)? FindReady(Installation installation,string id,CancellationToken cancellation,bool includeSignature=false)
     {
+        cancellation.ThrowIfCancellationRequested();
         if(!installation.Installed.Contains(id)||WallpaperLibraryService.WorkshopId(id)!=id)return null;
         string workshop=Path.Combine(installation.Root,"steamapps","workshop");
         string folder=Path.Combine(workshop,"content","431960",id);
@@ -105,12 +110,14 @@ internal static class SteamWorkshopAcquisition
                 }
             }
             string project=WallpaperLibraryService.ContainedFile(folder,"project.json");
-            var item=project.Length>0?WallpaperLibraryService.ReadProject(project):null;
+            var item=project.Length>0?WallpaperLibraryService.ReadProject(project,requireComplete:true,cancellation:cancellation):null;
             // A metadata replacement or new staging directory invalidates the snapshot.
+            cancellation.ThrowIfCancellationRequested();
             if(item!=null&&!Staging()&&new FileInfo(installation.Metadata).LastWriteTimeUtc.Ticks==installation.MetadataStamp)
                 return (item,stamps==null?"":installation.Metadata+":"+installation.MetadataStamp+":"+string.Join("|",stamps.OrderBy(x=>x,StringComparer.Ordinal)));
         }
-        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException){}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException or InvalidOperationException or ArgumentException){}
+        cancellation.ThrowIfCancellationRequested();
         return null;
     }
 }

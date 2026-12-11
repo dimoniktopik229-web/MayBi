@@ -30,13 +30,6 @@ internal static class ShellContentTests
             settings.StartRecommendedApps=true;settings.StartRecommendedRows=1;Assert(StartContent.Visible(fixture,settings).Length==2);
             settings.StartContentEnabled=false;Assert(StartContent.Visible(fixture,settings).Length==0);
         });
-        test("Start recent items read Windows lists without failing and word times like Start",()=>
-        {
-            var read=StartRecent.Read();Assert(read.Length<=StartRecent.MaximumRead&&read.All(i=>i.Name.Length>0&&i.Path.Length>0));
-            var now=new DateTime(2026,12,10,15,0,0);
-            Assert(StartRecent.When(now,now)==Localization.Text("Just now")&&StartRecent.When(now.AddMinutes(-5),now)=="5 "+Localization.Text("min ago")
-                &&StartRecent.When(now.AddHours(-3),now)=="3 "+Localization.Text("h ago")&&StartRecent.When(now.AddDays(-1),now).StartsWith(Localization.Text("Yesterday")));
-        });
         test("Shell content Recent shows the four newest and expands local entries",()=>
         {
             var settings=new Settings();Assert(StartContent.Visible(fixture,settings).Length==6&&StartContent.Visible(fixture,settings,true).Length==8);

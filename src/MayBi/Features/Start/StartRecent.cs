@@ -25,8 +25,11 @@ internal static class StartRecent
         }
         catch(Exception ex)when(ex is System.Runtime.InteropServices.COMException or IOException or UnauthorizedAccessException or System.Security.SecurityException){}
         finally{if(shell!=null)System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell);}
-        return items.OrderByDescending(i=>i.At).DistinctBy(i=>i.Path,StringComparer.OrdinalIgnoreCase).Take(MaximumRead).ToArray();
+        return OrderAndLimit(items);
     }
+
+    internal static StartRecentItem[] OrderAndLimit(IEnumerable<StartRecentItem> items)=>
+        items.OrderByDescending(i=>i.At).DistinctBy(i=>i.Path,StringComparer.OrdinalIgnoreCase).Take(MaximumRead).ToArray();
 
     private static bool Switch(string key,string value,bool missing)
     {
@@ -91,6 +94,8 @@ internal static class StartRecent
 internal sealed partial class CornerStartWindow
 {
     private StartRecentItem[] recent=Array.Empty<StartRecentItem>();
+    internal IReadOnlyList<StartRecentItem> RecentItems=>recent;
+    internal event Action? RecentItemsChanged;
     private bool recentBusy,recentExpanded,recentNeedsRender;
     private DateTime recentRead;
     internal void SetRecentFixture(StartRecentItem[] items){AcceptRecent(items);RenderPendingRecent();}
@@ -98,6 +103,7 @@ internal sealed partial class CornerStartWindow
     {
         if(recent.SequenceEqual(items))return;
         recent=items;recentNeedsRender=true;
+        RecentItemsChanged?.Invoke();
     }
     private void RenderPendingRecent()
     {
@@ -131,7 +137,7 @@ internal sealed partial class CornerStartWindow
     {
         if(!settings.StartContentEnabled)return null;
         var visible=StartContent.Visible(items,settings,expanded);
-        if(visible.Length==0&&settings.StartHideEmpty)return null;
+        if(!StartContent.ShowRecent(settings,visible.Length))return null;
         bool recommended=settings.StartContentMode=="Recommended";
         var group=new System.Windows.Controls.StackPanel{Margin=new(0,0,0,4)};
         group.Children.Add(SectionHeader("Recent items",recommended?null:expanded?"Show less":"History",toggle,palette));

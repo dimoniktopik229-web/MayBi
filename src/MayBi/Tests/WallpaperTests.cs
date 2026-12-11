@@ -243,7 +243,8 @@ internal static class WallpaperTests
         {
             using var files=new Fixture();string root=Path.Combine(files.Directory,"Steam");string other=Path.Combine(files.Directory,"Second Library");Directory.CreateDirectory(Path.Combine(root,"steamapps"));Directory.CreateDirectory(other);
             File.WriteAllText(Path.Combine(root,"steamapps","libraryfolders.vdf"),"\"libraryfolders\" { \"1\" { \"path\" \""+other.Replace("\\","\\\\")+"\" } }");
-            string project=Path.Combine(other,"steamapps","workshop","content","431960","123456","project.json");Directory.CreateDirectory(Path.GetDirectoryName(project)!);File.WriteAllText(project,"{\"title\":\"Авторские обои\",\"type\":\"scene\",\"preview\":\"../../escape.png\"}");
+            string project=Path.Combine(other,"steamapps","workshop","content","431960","123456","project.json");Directory.CreateDirectory(Path.GetDirectoryName(project)!);File.WriteAllText(project,"{\"title\":\"Авторские обои\",\"type\":\"scene\",\"file\":\"scene.json\",\"preview\":\"../../escape.png\"}");
+            File.WriteAllText(Path.Combine(Path.GetDirectoryName(project)!,"scene.json"),"{}");
             string before=File.ReadAllText(project);
             Assert(WallpaperLibraryService.Discover(new[]{root}).Entries.Count==0,"Discovery accepted a folder without Steam installation metadata.");
             File.WriteAllText(Path.Combine(other,"steamapps","workshop","appworkshop_431960.acf"),"\"AppWorkshop\" { \"WorkshopItemsInstalled\" { \"123456\" { \"manifest\" \"42\" } } }");
@@ -332,6 +333,29 @@ internal static class WallpaperTests
             Assert(WallpaperSceneHost.Resolve("",deployed.Directory)==installed&&
                 WallpaperSceneHost.Resolve(custom.File("wrong.exe"),deployed.Directory)==installed&&
                 WallpaperSceneHost.Resolve(alternate,deployed.Directory)==alternate,"The deployed companion or an explicitly configured host had the wrong priority.");
+            File.Delete(alternate);File.Delete(installed);
+            Assert(WallpaperSceneHost.Resolve(alternate,deployed.Directory)==flat,"A deleted custom host did not fall back to the flat installation.");
+            File.Delete(flat);
+            Assert(WallpaperSceneHost.Resolve(alternate,deployed.Directory)==""&&WallpaperSceneHost.Resolve("","")=="","A missing host fell back to a relative executable path.");
+        });
+        test("Wallpaper pending scene rechecks a removed SceneHost before restarting",()=>
+        {
+            using var files=new Fixture();
+            string executable=files.File(WallpaperSceneHost.Executable);
+            var entry=WallpaperLibraryService.Import(files.File("scene.pkg"));
+            var settings=new Settings{WallpaperLibrary=[entry],WallpaperFps=30};
+            var desktop=new FakeDesktop{SceneInitiallyOpened=false};
+            var errors=new List<Exception>();
+            using var manager=new WallpaperController(settings,errors.Add,desktop);
+            manager.ApplyNativeScene(entry,[desktop.Displays[0]],"Fit",executable,files.Directory);
+            var original=desktop.Scenes.Single().Surface;
+            File.Delete(executable);
+            settings.WallpaperFps=15;
+            manager.SettingsChanged();
+            Assert(original.Disposed,"The obsolete scene was still pending.");
+            string fallback=WallpaperSceneHost.Resolve(executable,AppContext.BaseDirectory);
+            Assert(fallback.Length==0?desktop.Scenes.Count==1&&errors.Any(error=>error is FileNotFoundException):
+                desktop.Scenes.Count==2&&desktop.Scenes.Last().Executable==fallback,"The stale SceneHost path reached the desktop surface.");
         });
         test("A linked data folder is saved through its real location",()=>
         {
@@ -411,7 +435,8 @@ internal static class WallpaperTests
             Assert(search.Host=="steamcommunity.com"&&search.AbsolutePath=="/workshop/browse/"&&search.Query.Contains("appid=431960")&&search.Query.Contains("%26"),"Search did not encode the query on the official Workshop.");
             Assert(SteamWorkshopAcquisition.ItemWebUri("123456").AbsoluteUri=="https://steamcommunity.com/sharedfiles/filedetails/?id=123456","Wrong browser item page.");
             using var files=new Fixture();string root=Path.Combine(files.Directory,"Steam"),workshop=Path.Combine(root,"steamapps","workshop"),item=Path.Combine(workshop,"content","431960","123456");
-            Directory.CreateDirectory(item);File.WriteAllText(Path.Combine(item,"project.json"),"{\"type\":\"scene\",\"title\":\"Steam test\"}");
+            Directory.CreateDirectory(item);File.WriteAllText(Path.Combine(item,"project.json"),"{\"type\":\"scene\",\"title\":\"Steam test\",\"file\":\"scene.json\"}");
+            File.WriteAllText(Path.Combine(item,"scene.json"),"{}");
             Assert(SteamWorkshopAcquisition.FindReady(new[]{root},"123456",default)==null,"A partial download without installed metadata was imported.");
             File.WriteAllText(Path.Combine(workshop,"appworkshop_431960.acf"),"\"AppWorkshop\" { \"WorkshopItemsInstalled\" { \"123456\" { \"manifest\" \"42\" } } }");
             Assert(SteamWorkshopAcquisition.FindReady(new[]{root},"123456",default)?.Entry.Name=="Steam test","A confirmed local installation was missed.");
@@ -430,6 +455,68 @@ internal static class WallpaperTests
             using var stopped=new System.Threading.CancellationTokenSource();stopped.Cancel();
             bool canceled=false;try{SteamWorkshopAcquisition.WaitForDownload("123456",new[]{root},stopped.Token).GetAwaiter().GetResult();}catch(OperationCanceledException){canceled=true;}
             Assert(canceled,"Stopping acquisition did not cancel polling.");
+        });
+        test("Workshop acquisition skips partial and corrupt installations despite installed metadata",()=>
+        {
+            using var files=new Fixture();
+            const string id="123456";
+            string workshop=Path.Combine(files.Directory,"steamapps","workshop");
+            string item=Path.Combine(workshop,"content","431960",id);
+            Directory.CreateDirectory(item);
+            File.WriteAllText(Path.Combine(workshop,"appworkshop_431960.acf"),"\"AppWorkshop\" { \"WorkshopItemsInstalled\" { \"123456\" { \"manifest\" \"42\" } } }");
+            string project=Path.Combine(item,"project.json"),package=Path.Combine(item,"scene.pkg");
+            File.WriteAllText(project,"""{"type":"scene","file":"scene.pkg"}""");
+            Assert(WallpaperLibraryService.FindDownloaded([files.Directory],id)==null,"Missing scene package was accepted.");
+            using(var writer=new BinaryWriter(File.Create(package)))
+            {
+                writer.Write(8);writer.Write("PKGV0023"u8);writer.Write(1);
+                writer.Write(10);writer.Write("scene.json"u8);writer.Write(0u);writer.Write(2u);
+            }
+            Assert(WallpaperLibraryService.FindDownloaded([files.Directory],id)==null,"A truncated package was accepted.");
+            using(var append=new FileStream(package,FileMode.Append))append.Write("{}"u8);
+            Assert(WallpaperLibraryService.FindDownloaded([files.Directory],id)?.Path==project,"The completed package was not discovered.");
+            File.WriteAllText(project,"""{"type":"scene","file":"scene.pkg","title":"\uD800"}""");
+            Assert(WallpaperLibraryService.FindDownloaded([files.Directory],id)==null,"Damaged project metadata was not skipped.");
+            File.WriteAllText(project,"""{"type":"web","file":"missing.html"}""");
+            Assert(WallpaperLibraryService.FindDownloaded([files.Directory],id)==null,"A web project with no entry file was accepted.");
+            File.WriteAllText(project,"""{"type":"video","file":"empty.mp4"}""");
+            File.WriteAllBytes(Path.Combine(item,"empty.mp4"),[]);
+            Assert(WallpaperLibraryService.FindDownloaded([files.Directory],id)==null,"An empty video file was accepted.");
+        });
+        test("Workshop acquisition observes cancellation during library enumeration and when no roots exist",()=>
+        {
+            using var stopped=new System.Threading.CancellationTokenSource();
+            using var files=new Fixture();
+            IEnumerable<string> Roots()
+            {
+                yield return files.Directory;
+                stopped.Cancel();
+                yield return files.Directory;
+                throw new InvalidOperationException("Library enumeration continued after cancellation.");
+            }
+            bool canceled=false;
+            try{WallpaperLibraryService.FindDownloaded(Roots(),"123456",stopped.Token);}
+            catch(OperationCanceledException){canceled=true;}
+            Assert(canceled,"Library enumeration ignored cancellation.");
+            canceled=false;
+            try{SteamWorkshopAcquisition.FindReady(Array.Empty<string>(),"123456",stopped.Token);}
+            catch(OperationCanceledException){canceled=true;}
+            Assert(canceled,"An empty library search returned a result after cancellation.");
+        });
+        test("Workshop paths reject traversal segments and require exact numeric IDs",()=>
+        {
+            using var files=new Fixture();
+            string photo=files.File("sample.png");
+            Directory.CreateDirectory(Path.Combine(files.Directory,"sub"));
+            Assert(WallpaperLibraryService.ContainedFile(files.Directory,"sample.png")==photo,"A valid file was rejected.");
+            foreach(string name in new[]{@"sub\..\sample.png","sub/../sample.png",@"sub\.. \sample.png",@"..\sample.png",photo,"sample.png:alternate"})
+                Assert(WallpaperLibraryService.ContainedFile(files.Directory,name)=="","An unsafe project path was accepted: "+name);
+            foreach(string id in new[]{"../123456","123456\n","123456/1","123456%2F1"})
+            {
+                bool rejected=false;
+                try{WallpaperLibraryService.WorkshopUri(id);}catch(ArgumentException){rejected=true;}
+                Assert(rejected,"An unsafe raw Workshop ID was accepted: "+id);
+            }
         });
         test("Wallpaper Workshop links reject arbitrary URLs and open only a real item page",()=>
         {

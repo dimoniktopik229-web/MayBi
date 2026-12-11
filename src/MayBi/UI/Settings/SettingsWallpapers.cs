@@ -894,6 +894,7 @@ public sealed partial class SettingsWindow
                 if(animated&&cache==null)return;
                 var token=cancellation.Token;
                 var cover=await Task.Run(()=>WallpaperLibraryService.AsCover(project,cache,token),token);
+                token.ThrowIfCancellationRequested();
                 if(!live||version!=selectionVersion)return;
                 string id=AddLibraryEntry(cover);
                 app.ChangeSettings();RefreshLibrary(id);
@@ -935,6 +936,7 @@ public sealed partial class SettingsWindow
                 if(cache==null)return;
                 var token=cancellation.Token;
                 string extracted=await Task.Run(()=>WorkshopSceneMedia.Extract(package,asset.Name,cache,token),token);
+                token.ThrowIfCancellationRequested();
                 if(!live||version!=selectionVersion)return;
                 string id=AddLibraryEntry(WallpaperLibraryService.AsNativeAsset(project,extracted,"SceneMedia"));
                 app.ChangeSettings();RefreshLibrary(id);
@@ -1136,6 +1138,7 @@ public sealed partial class SettingsWindow
         {
             if(app.DiagnosticMode)return false;
             var item=await Task.Run(()=>WallpaperLibraryService.FindDownloaded(WallpaperLibraryService.InstalledSteamRoots(),id,token),token);
+            token.ThrowIfCancellationRequested();
             if(!live||item==null)return false;
             string entry=AddLibraryEntry(item);
             app.ChangeSettings();

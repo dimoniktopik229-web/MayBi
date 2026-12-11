@@ -1,6 +1,11 @@
 using System;
+using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace MayBi;
 
@@ -8,6 +13,46 @@ internal static class SteamWorkshopPublicCatalogTests
 {
     internal static void Run(Action<string, Action> test)
     {
+        test("Workshop response rejects partial, truncated and empty HTTP bodies",()=>
+        {
+            foreach(var (status,bytes,declared) in new[]
+            {
+                (HttpStatusCode.PartialContent,new byte[]{1,2},2),
+                (HttpStatusCode.OK,new byte[]{1,2},3),
+                (HttpStatusCode.OK,Array.Empty<byte>(),0)
+            })
+            {
+                using var response=new HttpResponseMessage(status){Content=new ByteArrayContent(bytes)};
+                response.Content.Headers.ContentLength=declared;
+                try{SteamWorkshopPublicCatalog.ReadBoundedAsync(response,16,default).GetAwaiter().GetResult();}
+                catch(InvalidDataException){continue;}
+                throw new InvalidOperationException("An incomplete Workshop response was accepted.");
+            }
+            using var complete=new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent([1,2,3])};
+            if(SteamWorkshopPublicCatalog.ReadBoundedAsync(complete,16,default).GetAwaiter().GetResult().Length!=3)
+                throw new InvalidOperationException("A complete response was rejected.");
+        });
+        test("Workshop preview cache retries corrupt artwork and never publishes canceled bytes",()=>
+        {
+            var cache=new WorkshopArtworkCache();
+            var uri=new Uri("https://images.steamusercontent.com/fixture.png");
+            int fetches=0;
+            Task<byte[]> Fetch(Uri _,CancellationToken __)=>Task.FromResult(new byte[]{(byte)++fetches});
+            Task Decode(byte[] bytes)=>bytes[0]==1?Task.FromException(new InvalidDataException("Corrupt artwork")):Task.CompletedTask;
+            bool rejected=false;
+            try{cache.Load(uri,Fetch,Decode,default).GetAwaiter().GetResult();}
+            catch(InvalidDataException){rejected=true;}
+            if(!rejected||cache.TryGet(uri,out _))throw new InvalidOperationException("Corrupt artwork reached the cache.");
+            using var stopped=new CancellationTokenSource();
+            rejected=false;
+            try{cache.Load(uri,Fetch,_=>{stopped.Cancel();return Task.CompletedTask;},stopped.Token).GetAwaiter().GetResult();}
+            catch(OperationCanceledException){rejected=true;}
+            if(!rejected||cache.TryGet(uri,out _))throw new InvalidOperationException("Canceled artwork reached the cache.");
+            cache.Load(uri,Fetch,Decode,default).GetAwaiter().GetResult();
+            cache.Load(uri,Fetch,Decode,default).GetAwaiter().GetResult();
+            if(fetches!=3||!cache.TryGet(uri,out var saved)||saved?[0]!=3)
+                throw new InvalidOperationException("Successful retry was not cached.");
+        });
         test("Workshop browsing uses the search, page and wallpaper type chosen by the user", () =>
         {
             var method = typeof(SteamWorkshopPublicCatalog).GetMethod("BrowseUri", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);

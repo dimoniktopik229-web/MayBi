@@ -54,6 +54,8 @@ internal static class SelfTests
         MayFinderWidgetTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         MayFinderEdgeMonitoringTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         StartIntegrationTests.Run(Test);
+        StartRecentTests.Run(Test);StartSectionsTests.Run(Test);StartPowerLogicTests.Run(Test);
+        DisplayBrightnessTests.Run(Test);CustomWidgetTasksTests.Run(Test);
         MayDockTests.Run(Test);
         DockGenieTests.Run(Test);
         DockAppGroupTests.Run(Test);

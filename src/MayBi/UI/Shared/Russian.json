@@ -1,4 +1,4 @@
-{
+﻿{
   "Pinned settings": "Закреплённые настройки",
   "Add pinned setting": "Закрепить настройку",
   "You can pin up to 8 settings.": "Можно закрепить до 8 настроек.",
@@ -10136,5 +10136,27 @@
   "Brightness slider": "Ползунок яркости",
   "Screen brightness within reach on the desktop.": "Яркость экрана под рукой на рабочем столе.",
   "This display doesn't support brightness control.": "Этот экран не позволяет менять яркость.",
-  "Start menu preview": "Пример меню «Пуск»"
+  "Start menu preview": "Пример меню «Пуск»",
+  "Waiting for Windows administrator approval… Look for the shield icon on the taskbar, then press Yes.": "Ожидание подтверждения от администратора Windows… Нажмите значок щита на панели задач, затем выберите «Да».",
+  "Checking the Windows components MayBi needs…": "Проверяем компоненты Windows, необходимые MayBi…",
+  "Installing MayBi…": "Устанавливаем MayBi…",
+  "Installed. Opening MayBi…": "Установка завершена. Открываем MayBi…",
+  "Display {0}": "Экран {0}",
+  "{0} DIP": "{0} лог. пикс.",
+  "Remove from group": "Убрать из группы",
+  "Drag to move. Click to open details.": "Перетащите, чтобы переместить. Нажмите, чтобы открыть подробности.",
+  "Task list": "Список задач",
+  "Nothing found": "Ничего не найдено",
+  "Sharpen": "Резкость",
+  "Workshop response was incomplete.": "Мастерская Steam вернула неполный ответ.",
+  "The Workshop project has missing or incomplete files.": "В проекте Мастерской Steam отсутствуют файлы или они загружены не полностью.",
+  "CPU  27%": "ЦП  27%",
+  "Timer · 00:00": "Таймер · 00:00",
+  "Glass controls apply in the Liquid glass theme.": "Настройки стекла действуют в теме «Жидкое стекло».",
+  "{0:0.#}% · {1:0.#} px": "{0:0.#}% · {1:0.#} пикс.",
+  "MayBi · WPF": "MayBi · WPF",
+  "MayFinder": "MayFinder",
+  "Everything": "Everything",
+  "Application path, folder, or https:// URL": "Путь к приложению или папке либо URL с https://",
+  "{0} days": "Дней: {0}"
 }

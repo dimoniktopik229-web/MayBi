@@ -18,6 +18,7 @@ internal static class WallpaperSceneHost
             File.Exists(configuredPath)) return configuredPath;
 
         // Shipped with the app: in its own folder, or flat beside MayBi.exe.
+        if(!Path.IsPathFullyQualified(appDirectory))return "";
         return new[] { Path.Combine(appDirectory, DirectoryName, Executable), Path.Combine(appDirectory, Executable) }
             .FirstOrDefault(File.Exists) ?? "";
     }

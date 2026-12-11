@@ -98,6 +98,24 @@ internal static class WorkshopSceneMediaTests
             catch (OperationCanceledException) { cancellation = true; }
             Assert(cancellation && !Directory.Exists(files.Cache), "Cancellation created output files.");
         });
+        test("Workshop cache publish failure preserves the source and removes its partial file",()=>
+        {
+            using var files=new Fixture();
+            string package=files.Package(("movie.mp4",Movie()));
+            byte[] original=File.ReadAllBytes(package);
+            string target=WorkshopSceneMedia.Extract(package,"movie.mp4",files.Cache);
+            File.Delete(target);
+            Directory.CreateDirectory(target);
+            bool failed=false;
+            try { WorkshopSceneMedia.Extract(package,"movie.mp4",files.Cache); }
+            catch(IOException) { failed=true; }
+            catch(UnauthorizedAccessException) { failed=true; }
+            Assert(failed&&Directory.Exists(target)&&!Directory.EnumerateFiles(files.Cache).Any()&&
+                File.ReadAllBytes(package).SequenceEqual(original),"A failed publish left a partial or altered the source.");
+            // Cleanup on an inaccessible path must not replace an original error or cancellation.
+            WorkshopSceneMedia.DeletePartial(target);
+            Assert(Directory.Exists(target),"Partial cleanup modified the blocked cache destination.");
+        });
     }
 
     private static byte[] ImageBytes(bool jpeg)

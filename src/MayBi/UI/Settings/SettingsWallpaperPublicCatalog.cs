@@ -156,9 +156,7 @@ public sealed partial class SettingsWindow
         Func<SteamWorkshopBrowseOptions,CancellationToken,Task<IReadOnlyList<SteamWorkshopPublicItem>>>? browse=
             app.DiagnosticMode?workshopBrowseOverride:SteamWorkshopPublicCatalog.BrowseAsync;
         var getPreview=app.DiagnosticMode?workshopPreviewOverride:SteamWorkshopPublicCatalog.PreviewAsync;
-        var artworkCache=new Dictionary<Uri,byte[]>();
-        const int MaxArtworkBytes=32*1024*1024;
-        int artworkBytes=0;
+        var artworkCache=new WorkshopArtworkCache();
         WallpaperEntry? installedPreview=null;
         ImageSource? fallbackArtwork=null;
         bool previewSuspended=false;
@@ -249,7 +247,7 @@ public sealed partial class SettingsWindow
                 else
                 {
                     byte[] bytes=localMotion.Length>0?await WallpaperPreviewFrames.ReadGifAsync(localMotion,request.Token):
-                        artworkCache.TryGetValue(item.Preview!,out var cached)?cached:await getPreview!(item.Preview!,request.Token);
+                        artworkCache.TryGet(item.Preview!,out var cached)?cached!:await getPreview!(item.Preview!,request.Token);
                     request.Token.ThrowIfCancellationRequested();
                     if(!await cardMotion.ShowImageAsync(bytes,request.Token)&&ReferenceEquals(hoverRequest,request))MarkStatic();
                 }
@@ -268,28 +266,17 @@ public sealed partial class SettingsWindow
                 await slots.WaitAsync(token);
                 try
                 {
-                    if(!artworkCache.TryGetValue(item.Preview,out var bytes))
-                    {
-                        bytes=await getPreview(item.Preview,token);
-                        token.ThrowIfCancellationRequested();
-                        if(!artworkCache.ContainsKey(item.Preview))
-                        {
-                            if(bytes.Length+artworkBytes>MaxArtworkBytes)
-                            {
-                                artworkCache.Clear();
-                                artworkBytes=0;
-                            }
-                            if(bytes.Length<=MaxArtworkBytes)
-                            {
-                                artworkCache.Add(item.Preview,bytes);
-                                artworkBytes+=bytes.Length;
-                            }
-                        }
-                    }
+                    await artworkCache.Load(item.Preview,getPreview,Decode,token);
+                    return true;
+                }
+                finally { slots.Release(); }
+
+                async Task Decode(byte[] bytes)
+                {
                     if(ReferenceEquals(image,preview))
                     {
                         await motionPreview.ShowImageAsync(bytes,token,!Draft.ReduceMotion&&!previewSuspended&&body.IsVisible);
-                        token.ThrowIfCancellationRequested();return true;
+                        return;
                     }
                     var (bitmap,animated) = await Task.Run(() =>
                     {
@@ -309,9 +296,7 @@ public sealed partial class SettingsWindow
                         return (decoded,WallpaperPreviewFrames.CanAnimateGif(metadata,bytes.Length));
                     }, token);
                     token.ThrowIfCancellationRequested(); image.Source = bitmap;motionKnown?.Invoke(animated);
-                    return true;
                 }
-                finally { slots.Release(); }
             }
             catch (OperationCanceledException) { }
             catch (Exception ex) { app.Store.Log(ex); }
@@ -603,7 +588,7 @@ public sealed partial class SettingsWindow
             }
             finally{copying=false;if(!pageCancellation.IsCancellationRequested)import.IsEnabled=selectedItem!=null;}
         };
-        body.Unloaded+=(_,_)=>{artworkCache.Clear();artworkBytes=0;};
+        body.Unloaded+=(_,_)=>artworkCache.Clear();
         body.Children.Add(searchLabel);body.Children.Add(query);body.Children.Add(controls);body.Children.Add(genreChips);body.Children.Add(advanced);
         body.Children.Add(queue);body.Children.Add(status);body.Children.Add(results);
         return body;

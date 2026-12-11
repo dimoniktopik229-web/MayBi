@@ -212,9 +212,11 @@ internal static class SteamWorkshopPublicCatalog
             c is not (>= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069')).Take(4096).ToArray()).Trim();
     }
 
-    private static async Task<byte[]> ReadBoundedAsync(HttpResponseMessage response, int limit, CancellationToken cancellation)
+    internal static async Task<byte[]> ReadBoundedAsync(HttpResponseMessage response, int limit, CancellationToken cancellation)
     {
-        if (response.Content.Headers.ContentLength > limit) throw new InvalidDataException("Workshop response exceeded its size limit.");
+        long? expected=response.Content.Headers.ContentLength;
+        if (expected > limit) throw new InvalidDataException("Workshop response exceeded its size limit.");
+        if(response.StatusCode==HttpStatusCode.PartialContent)throw new InvalidDataException(Localization.Text("Workshop response was incomplete."));
         using var input = await response.Content.ReadAsStreamAsync(cancellation);
         using var output = new MemoryStream(); byte[] buffer = new byte[16384]; int read;
         while ((read = await input.ReadAsync(buffer.AsMemory(), cancellation)) > 0)
@@ -222,6 +224,34 @@ internal static class SteamWorkshopPublicCatalog
             if (output.Length + read > limit) throw new InvalidDataException("Workshop response exceeded its size limit.");
             await output.WriteAsync(buffer.AsMemory(0, read), cancellation);
         }
+        cancellation.ThrowIfCancellationRequested();
+        if(output.Length==0||(expected.HasValue&&output.Length!=expected.Value))
+            throw new InvalidDataException(Localization.Text("Workshop response was incomplete."));
         return output.ToArray();
     }
+}
+
+// Only retain artwork after the caller successfully decodes it.
+internal sealed class WorkshopArtworkCache
+{
+    private const int MaxBytes=32*1024*1024;
+    private readonly Dictionary<Uri,byte[]> entries=new();
+    private int bytesUsed;
+
+    internal bool TryGet(Uri uri,out byte[]? bytes)=>entries.TryGetValue(uri,out bytes);
+
+    internal async Task Load(Uri uri,Func<Uri,CancellationToken,Task<byte[]>> fetch,Func<byte[],Task> decode,CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if(!entries.TryGetValue(uri,out var bytes))bytes=await fetch(uri,token);
+        token.ThrowIfCancellationRequested();
+        await decode(bytes);
+        token.ThrowIfCancellationRequested();
+        if(bytes.Length>MaxBytes||entries.ContainsKey(uri))return;
+        if(bytesUsed+bytes.Length>MaxBytes)Clear();
+        entries.Add(uri,bytes);
+        bytesUsed+=bytes.Length;
+    }
+
+    internal void Clear(){entries.Clear();bytesUsed=0;}
 }
