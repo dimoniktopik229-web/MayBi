@@ -1,7 +1,8 @@
 param(
     [string]$OutputDirectory = "$PSScriptRoot/bin/native",
     [Alias('SourcePath')][string]$UpstreamSource,
-    [string]$WinUIPackage
+    [string]$WinUIPackage,
+    [string]$WebView2Package
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,14 +11,26 @@ $lfHash = '0F83FD190ADC2089E068B517694FBE180BB4E81BE89D688F5A165718C7B9BE2E'
 $crlfHash = 'F80EAF444CD20D4153A02A5B23ACC9D00BA4899993253D9D0A215FC9F4E5EEB4'
 $upstreamName = 'windows-11-settings-styler.wh.cpp'
 $winUiVersion = '2.8.7'
-$winUiHash = '79207B10FE243EB1A8DCDC29BEACEBA2F472F145ED31F147F7AE3F43B0659C9F7'
+$winUiHash = '79207B10FE243EB1A8DCDC29BECEBA2F472F145ED31F147F7AE3F43B0659C9F7'
 $winUiEntry = 'lib/uap10.0/Microsoft.UI.Xaml.winmd'
+# Declared dependency of Microsoft.UI.Xaml 2.8.7; its metadata names WebView2 types.
+$webViewVersion = '1.0.2849.39'
+$webViewHash = '099EC21F62E0E29EF9D9A991D096421EFB256BDFDB64984216395736043560FD'
+$webViewEntry = 'lib/Microsoft.Web.WebView2.Core.winmd'
 $licenseName = 'WINDOWS-11-SETTINGS-STYLER-GPL-3.0.txt'
 $sourceArchiveName = 'MayBi.NativeSettingsStyler-1.2.1-source.zip'
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 $build = Join-Path $output ('build-' + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($build)
 $pinnedSource = Join-Path $build $upstreamName
+
+# Invoke-WebRequest in Windows PowerShell 5.1 can leave a cut-off file without an error. curl reports it
+# and continues from where it stopped. The caller still checks the pinned hash.
+function Get-NuGetPackage([string]$Id, [string]$Version, [string]$Path) {
+    $uri = "https://api.nuget.org/v3-flatcontainer/$Id/$Version/$Id.$Version.nupkg"
+    & curl.exe --silent --show-error --fail --location --retry 8 --retry-all-errors --continue-at - --max-time 900 --output $Path $uri
+    if ($LASTEXITCODE -ne 0) { throw "Could not download $Id $Version (curl $LASTEXITCODE)." }
+}
 if ($UpstreamSource) {
     Copy-Item -LiteralPath (Resolve-Path -LiteralPath $UpstreamSource).Path -Destination $pinnedSource
 } else {
@@ -39,8 +52,7 @@ $winUiPackagePath = Join-Path $build 'microsoft.ui.xaml.nupkg'
 if ($WinUIPackage) {
     Copy-Item -LiteralPath (Resolve-Path -LiteralPath $WinUIPackage).Path -Destination $winUiPackagePath
 } else {
-    Invoke-WebRequest -UseBasicParsing -TimeoutSec 120 -OutFile $winUiPackagePath -Uri (
-        "https://api.nuget.org/v3-flatcontainer/microsoft.ui.xaml/$winUiVersion/microsoft.ui.xaml.$winUiVersion.nupkg")
+    Get-NuGetPackage 'microsoft.ui.xaml' $winUiVersion $winUiPackagePath
 }
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $winUiPackagePath).Hash -ne $winUiHash) {
     throw "The package bytes do not match Microsoft.UI.Xaml $winUiVersion."
@@ -54,6 +66,23 @@ try {
     [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $winmd, $true)
 } finally { $package.Dispose() }
 
+$webViewPackagePath = Join-Path $build 'microsoft.web.webview2.nupkg'
+if ($WebView2Package) {
+    Copy-Item -LiteralPath (Resolve-Path -LiteralPath $WebView2Package).Path -Destination $webViewPackagePath
+} else {
+    Get-NuGetPackage 'microsoft.web.webview2' $webViewVersion $webViewPackagePath
+}
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $webViewPackagePath).Hash -ne $webViewHash) {
+    throw "The package bytes do not match Microsoft.Web.WebView2 $webViewVersion."
+}
+$webViewWinmd = Join-Path $build 'Microsoft.Web.WebView2.Core.winmd'
+$package = [IO.Compression.ZipFile]::OpenRead($webViewPackagePath)
+try {
+    $entry = $package.GetEntry($webViewEntry)
+    if (!$entry) { throw "Microsoft.Web.WebView2 $webViewVersion does not contain $webViewEntry." }
+    [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $webViewWinmd, $true)
+} finally { $package.Dispose() }
+
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
 if (!(Test-Path -LiteralPath $vswhere)) { throw 'Visual Studio Build Tools with C++ support are required.' }
 $installation = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -64,7 +93,7 @@ $dll = Join-Path $build 'MayBi.NativeSettingsStyler.dll'
 $batch = Join-Path $build 'build-native.cmd'
 $projection = Join-Path $build 'winui'
 $libraries = 'dwmapi.lib gdi32.lib user32.lib shell32.lib shlwapi.lib comctl32.lib version.lib imm32.lib comdlg32.lib d2d1.lib dwrite.lib advapi32.lib ole32.lib uuid.lib windowscodecs.lib runtimeobject.lib oleaut32.lib'
-$generate = 'cppwinrt.exe -in "{0}" -ref sdk -out "{1}"' -f $winmd, $projection
+$generate = 'cppwinrt.exe -in "{0}" -in "{2}" -ref sdk -out "{1}"' -f $winmd, $projection, $webViewWinmd
 $compile = 'cl.exe /nologo /std:c++20 /utf-8 /EHsc /bigobj /O2 /MT /GS /Gy /guard:cf /LD /DUNICODE /D_UNICODE /DWINVER=0x0A00 /D_WIN32_WINNT=0x0A00 /I. /I"{0}" /I"{1}" "{2}" /link /OUT:MayBi.NativeSettingsStyler.dll /Brepro /OPT:REF /NXCOMPAT /DYNAMICBASE /HIGHENTROPYVA /guard:cf {3}' -f $PSScriptRoot, $projection, $adapter, $libraries
 $commands = @(
     '@echo off',

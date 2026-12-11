@@ -11,6 +11,11 @@
 // The build verifies the complete, unmodified author source before including it.
 #include <windows-11-settings-styler.wh.cpp>
 
+// The author builds with clang, which honours __declspec(dllexport) on these two definitions.
+// MSVC ignores it in that position (C4518), so export them for the XAML diagnostics connection.
+#pragma comment(linker, "/EXPORT:DllGetClassObject,PRIVATE")
+#pragma comment(linker, "/EXPORT:DllCanUnloadNow,PRIVATE")
+
 // Privacy: the adapter contains no network code. Wh_GetUrlContent below always fails, and the
 // author's once-a-day statistics request is switched off through the stored statistics marker, so
 // neither a request nor a timer exists. Nothing is sent from this PC.
