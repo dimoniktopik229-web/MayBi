@@ -33,11 +33,24 @@ internal static class StartVisualDiagnostics
         var menu=new CornerStartWindow(app,true);int executed=0;using var timer=new StartPowerTimer(_=>executed++,_=>{});
         var icon=SyntheticIcon();var bytes=new byte[32*32*4];icon.CopyPixels(bytes,32*4,0);check("Shell icon preserves transparency and opaque white",bytes[3]==0&&bytes[(10*32+16)*4+3]==255&&bytes[(10*32+16)*4]==255);
         var board=new Border{Width=80,Height=80,Background=UI.Brush("#161719"),Child=new Image{Source=icon,Width=48,Height=48}};board.Measure(new(80,80));board.Arrange(new(0,0,80,80));Save(board,Path.Combine(directory,"icon-alpha.png"));
-        menu.SetRecentFixture(new[]{new StartRecentItem("Тестовый проводник",Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),"Recently installed",DateTime.Today),new StartRecentItem("Тестовый документ с очень длинным названием для проверки границ.pdf","C:/synthetic/report.pdf","Downloaded",DateTime.Today),new StartRecentItem("Тестовое открытие","C:/synthetic/open.txt","Recently opened",DateTime.Today),new StartRecentItem("Дополнительный документ","C:/synthetic/extra.txt","Downloaded",DateTime.Today)});
+        menu.SetRecentFixture(new[]{new StartRecentItem("Тестовый проводник",Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),"Recently installed",DateTime.Today),new StartRecentItem("Тестовый документ с очень длинным названием для проверки границ.pdf","C:/synthetic/report.pdf","Recently opened",DateTime.Now.AddMinutes(-25)),new StartRecentItem("Тестовое открытие","C:/synthetic/open.txt","Recently opened",DateTime.Today),new StartRecentItem("Дополнительный документ","C:/synthetic/extra.txt","Recently opened",DateTime.Now.AddMinutes(-25))});
         menu.SetPhoneFixture(new(true,"Тестовый телефон",IntPtr.Zero,Rect.Empty,""));
         try
         {
             menu.Show();menu.Open();await Task.Delay(650);Save(menu,Path.Combine(directory,"start-home.png"));Save(menu,Path.Combine(directory,"start-home-125.png"),1.25);Save(menu,Path.Combine(directory,"start-home-150.png"),1.5);
+            {
+                app.Productivity.AddTask("Купить молоко");app.Productivity.AddTask("Позвонить мастеру по поводу окна на кухне");app.Productivity.AddTask("Сделать резервную копию");
+                var todo=new CustomWidgetDefinition{Name="Дела",Blocks=["tasks"],Width=280};var widget=new CustomWidgetWindow(app,todo){ShowActivated=false};
+                try
+                {
+                    widget.Configure(todo);widget.UpdateValues();widget.Show();await Task.Delay(300);widget.UpdateValues();Save(widget,Path.Combine(directory,"widget-todo.png"),1.5,backdrop:UI.Brush("#2B3440"));
+                    int open=app.Productivity.Tasks.Count(t=>!t.Done);
+                    Diagnostics.Descendants(widget).OfType<Button>().First(button=>System.Windows.Automation.AutomationProperties.GetName(button).Contains("Купить молоко")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    check("To-do widget completes a task from the desktop",app.Productivity.Tasks.Count(t=>!t.Done)==open-1);
+                }
+                finally{widget.Close();}
+            }
+            if(menu.BackgroundMenu is {} quick){quick.IsOpen=true;await Task.Delay(400);Save(quick,Path.Combine(directory,"start-menu.png"),1.25);quick.IsOpen=false;await Task.Delay(200);}
             foreach(var (name,w,h) in new[]{("large",780d,700d),("small",480d,480d)})
             {menu.ResizeTo(w,h);await Task.Delay(500);Save(menu,Path.Combine(directory,"start-home-"+name+".png"));}
             app.Settings.StartMenuWidth=app.Settings.StartMenuHeight=0;menu.ResizeTo(580,520);app.Settings.StartMenuWidth=app.Settings.StartMenuHeight=0;await Task.Delay(300);
@@ -48,9 +61,11 @@ internal static class StartVisualDiagnostics
             await CheckStartAppearanceSettings(app,menu,directory,check);
             await CheckPhonePanel(app,directory,check);
             var all=Diagnostics.Descendants(menu).OfType<Button>().First(b=>UI.Identity(b)=="History");all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(50);check("Recent expansion retains extra items",Diagnostics.Descendants(menu).OfType<TextBlock>().Any(t=>t.Text=="Дополнительный документ"));Diagnostics.Descendants(menu).OfType<Button>().First(b=>UI.Identity(b)=="Show less").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var power=Diagnostics.Descendants(menu).OfType<Button>().First(b=>UI.Identity(b)=="Power");var recentTitle=Diagnostics.Descendants(menu).OfType<TextBlock>().First(t=>t.Text==Localization.Text("Recent"));check("Action icons stay above Recent",power.TranslatePoint(new Point(0,power.ActualHeight),menu).Y<=recentTitle.TranslatePoint(new Point(),menu).Y);
+            var power=Diagnostics.Descendants(menu).OfType<Button>().First(b=>UI.Identity(b)=="Power");var recentTitle=Diagnostics.Descendants(menu).OfType<TextBlock>().First(t=>t.Text==Localization.Text("Recent items"));check("Action icons stay above Recent",power.TranslatePoint(new Point(0,power.ActualHeight),menu).Y<=recentTitle.TranslatePoint(new Point(),menu).Y);
             ExternalAppIcons.DiagnosticIcon("Synthetic.Editor",icon);app.Notifications.ClearHistory();var noticeSettings=new Settings{NotificationDelivery="Notch",ExternalNotifications=true};for(int i=0;i<4;i++)app.Notifications.Post(noticeSettings,new("external","Согласование макета "+i,"Тестовое длинное уведомление. Это синтетический текст для проверки компактности и ограничения двух строк.",null,"Тестовое приложение","Synthetic.Editor"),false,_=>{},DateTimeOffset.UtcNow.AddMinutes(-i));
             var panel=new StartCompanionPanel(app,_=>{},()=>{},()=>{});try{panel.Select(CompanionPage.Notifications);panel.Place(80,80,1,536,1);await Task.Delay(150);Save(panel,Path.Combine(directory,"notifications-compact.png"));check("Notification source shows cached app image",Diagnostics.Descendants(panel).OfType<Image>().Any(i=>ReferenceEquals(i.Source,icon)));}finally{panel.Close();app.Notifications.Clear();app.Notifications.ClearHistory();}
+            menu.DiagnosticShowPower(timer,false);await Task.Delay(500);Save(menu,Path.Combine(directory,"power-quick.png"),1.5);menu.HidePower(true);
+            app.Settings.StartMenuKeepOpen=true;menu.ApplySettings();await Task.Delay(300);Save(menu,Path.Combine(directory,"start-kept-open.png"),1.5);app.Settings.StartMenuKeepOpen=false;menu.ApplySettings();await Task.Delay(200);
             menu.DiagnosticShowPower(timer);await Task.Delay(60);Save(menu,Path.Combine(directory,"start-power-060.png"));await Task.Delay(80);Save(menu,Path.Combine(directory,"start-power-140.png"));await Task.Delay(340);check("Power drop stays inside open Start",menu.PowerFlyoutOpen&&menu.IsOpen);Save(menu,Path.Combine(directory,"start-power.png"));Save(menu.PowerFlyoutVisual!,Path.Combine(directory,"power-layer.png"),backdrop:UI.Brush("#59616D"));foreach(double dpi in new[]{1d,1.25,1.5,2})Save(menu,Path.Combine(directory,$"power-menu-simulated-{dpi*100:0}.png"),dpi,backdrop:UI.Brush("#59616D"));
             menu.HidePower();await Task.Delay(390);check("Power drop closes without closing Start",!menu.PowerFlyoutOpen&&menu.IsOpen);
             foreach(string corner in new[]{"TopRight","TopLeft","BottomLeft"})

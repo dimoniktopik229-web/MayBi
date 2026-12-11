@@ -9,31 +9,82 @@ namespace MayBi;
 internal sealed record StartRecentItem(string Name,string Path,string Kind,DateTime At);
 internal static class StartRecent
 {
-    // Background-only, bounded scans. No recursive traversal or network shortcut resolution.
+    // Follows what Windows Start lists under Recommended: apps newly added to the
+    // Start menu and recently opened files, under the same Windows privacy switches.
+    // Read-only and bounded; network targets are never touched.
+    internal const int MaximumRead=30,AddedAppDays=7;
     internal static StartRecentItem[] Read()
     {
         var items=new List<StartRecentItem>();
-        void Folder(string folder,string kind,bool shortcut)
-        {
-            try{foreach(var path in Directory.EnumerateFiles(folder).Take(1500))try{var file=new FileInfo(path);if(shortcut&&!file.Extension.Equals(".lnk",StringComparison.OrdinalIgnoreCase))continue;if(file.Extension is ".tmp" or ".crdownload" or ".part")continue;items.Add(new(shortcut?System.IO.Path.GetFileNameWithoutExtension(path):file.Name,path,kind,shortcut?file.LastWriteTime:file.CreationTime));}catch(IOException){}catch(UnauthorizedAccessException){}}
-            catch(IOException){}catch(UnauthorizedAccessException){}
-        }
-        Folder(Environment.GetFolderPath(Environment.SpecialFolder.Recent),"Recently opened",true);
-        Folder(DownloadArrivals.KnownFolder(),"Downloaded",false);
-        foreach(var hive in new[]{Registry.CurrentUser,Registry.LocalMachine})
-        foreach(string branch in new[]{@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",@"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"})
+        object? shell=null;
         try
         {
-            using var root=hive.OpenSubKey(branch);if(root==null)continue;
-            foreach(string key in root.GetSubKeyNames().Take(1500))try
+            shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!);
+            if(Switch(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced","Start_TrackDocs",true))ReadFiles(shell!,items);
+            if(Switch(@"Software\Microsoft\Windows\CurrentVersion\Start","ShowRecentList",true))ReadAddedApps(shell!,items);
+        }
+        catch(Exception ex)when(ex is System.Runtime.InteropServices.COMException or IOException or UnauthorizedAccessException or System.Security.SecurityException){}
+        finally{if(shell!=null)System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell);}
+        return items.OrderByDescending(i=>i.At).DistinctBy(i=>i.Path,StringComparer.OrdinalIgnoreCase).Take(MaximumRead).ToArray();
+    }
+
+    private static bool Switch(string key,string value,bool missing)
+    {
+        using var branch=Registry.CurrentUser.OpenSubKey(key);
+        return branch?.GetValue(value) is int number?number!=0:missing;
+    }
+
+    private static string Target(object shell,string link)
+    {
+        object? shortcut=null;
+        try{shortcut=((dynamic)shell).CreateShortcut(link);return (string)((dynamic)shortcut!).TargetPath??"";}
+        catch(Exception ex)when(ex is System.Runtime.InteropServices.COMException or ArgumentException){return "";}
+        finally{if(shortcut!=null)System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shortcut);}
+    }
+
+    private static void ReadFiles(object shell,List<StartRecentItem> items)
+    {
+        bool hideExtensions=Switch(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced","HideFileExt",true);
+        var links=new DirectoryInfo(Environment.GetFolderPath(Environment.SpecialFolder.Recent));
+        int found=0;
+        foreach(var link in links.EnumerateFiles("*.lnk").OrderByDescending(f=>f.LastWriteTime).Take(120))
+        {
+            string target=Target(shell,link.FullName);
+            // Folders and links to settings pages are not listed by Start.
+            if(target.Length==0||target.StartsWith(@"\\")||!File.Exists(target))continue;
+            string name=hideExtensions?System.IO.Path.GetFileNameWithoutExtension(target):System.IO.Path.GetFileName(target);
+            items.Add(new(name,target,"Recently opened",link.LastWriteTime));
+            if(++found==MaximumRead)break;
+        }
+    }
+
+    private static void ReadAddedApps(object shell,List<StartRecentItem> items)
+    {
+        var options=new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true,MaxRecursionDepth=3};
+        foreach(var folder in new[]{Environment.SpecialFolder.Programs,Environment.SpecialFolder.CommonPrograms})
+        {
+            var root=new DirectoryInfo(Environment.GetFolderPath(folder));
+            if(!root.Exists)continue;
+            foreach(var link in root.EnumerateFiles("*.lnk",options).Where(f=>f.CreationTime>DateTime.Now.AddDays(-AddedAppDays)).Take(40))
             {
-                using var app=root.OpenSubKey(key);string? name=app?.GetValue("DisplayName") as string,date=app?.GetValue("InstallDate") as string,icon=app?.GetValue("DisplayIcon") as string;
-                if(name==null||!DateTime.TryParseExact(date,"yyyyMMdd",System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var at)||at<DateTime.Today.AddDays(-30))continue;
-                string path=(icon??"").Split(',')[0].Trim('"');if(!System.IO.Path.IsPathFullyQualified(path)||path.StartsWith(@"\\")||!path.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)||!File.Exists(path))continue;
-                items.Add(new(name,path,"Recently installed",at));
-            }catch(System.Security.SecurityException){}catch(UnauthorizedAccessException){}
-        }catch(System.Security.SecurityException){}catch(UnauthorizedAccessException){}
-        return items.OrderByDescending(i=>i.At).DistinctBy(i=>i.Path,StringComparer.OrdinalIgnoreCase).GroupBy(i=>i.Kind).SelectMany(g=>g.Take(3)).ToArray();
+                string name=System.IO.Path.GetFileNameWithoutExtension(link.Name),target=Target(shell,link.FullName);
+                if(!target.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)||name.Contains("uninstall",StringComparison.OrdinalIgnoreCase)
+                    ||name.Contains("удал",StringComparison.OrdinalIgnoreCase))continue;
+                items.Add(new(name,link.FullName,"Recently installed",link.CreationTime));
+            }
+        }
+    }
+
+    // The same wording Start uses next to an item.
+    internal static string When(DateTime at,DateTime now)
+    {
+        var age=now-at;
+        if(at.Date==now.Date&&at.TimeOfDay==TimeSpan.Zero)return Localization.Text("Today");
+        if(age<TimeSpan.FromMinutes(1)&&age>-TimeSpan.FromMinutes(1))return Localization.Text("Just now");
+        if(age>TimeSpan.Zero&&age<TimeSpan.FromHours(1))return (int)age.TotalMinutes+" "+Localization.Text("min ago");
+        if(at.Date==now.Date&&age>TimeSpan.Zero)return (int)age.TotalHours+" "+Localization.Text("h ago");
+        if(at.Date==now.Date.AddDays(-1))return Localization.Text("Yesterday")+", "+at.ToString("t",Localization.DisplayCulture);
+        return at.ToString("d MMM",Localization.DisplayCulture);
     }
 }
 
@@ -77,15 +128,17 @@ internal sealed partial class CornerStartWindow
     {
         if(!settings.StartContentEnabled)return null;
         var visible=StartContent.Visible(items,settings,expanded);
+        if(visible.Length==0&&settings.StartHideEmpty)return null;
         bool recommended=settings.StartContentMode=="Recommended";
         var group=new System.Windows.Controls.StackPanel{Margin=new(0,0,0,4)};
-        group.Children.Add(SectionHeader(recommended?"Recommended":"Recent",recommended?null:expanded?"Show less":"History",toggle,palette));
+        group.Children.Add(SectionHeader("Recent items",recommended?null:expanded?"Show less":"History",toggle,palette));
         var grid=new System.Windows.Controls.Grid();System.Windows.Automation.AutomationProperties.SetAutomationId(grid,"StartRecommendations");grid.ColumnDefinitions.Add(new());grid.ColumnDefinitions.Add(new());
         for(int i=0;i<visible.Length;i++)
         {
             if(i%2==0)grid.RowDefinitions.Add(new(){Height=System.Windows.GridLength.Auto});
             var item=visible[i];var shortcut=new Shortcut{Name=item.Name,Target=item.Path};
-            string note=Localization.Text(item.Kind)+" · "+When(item.At);
+            // Start shows only the time for files and says when an app is new.
+            string note=item.Kind=="Recently installed"?Localization.Text(item.Kind):StartRecent.When(item.At,DateTime.Now);
             var button=UI.Button(item.Name,()=>open?.Invoke(item));button.ToolTip=item.Name+"\n"+note;button.MinWidth=0;button.MinHeight=38;button.Padding=new(9,3,8,3);button.Margin=new(0,0,i%2==0?6:0,6);
             button.Background=CornerStartVisual.RecentTile(palette,settings);button.BorderBrush=palette.Line;button.BorderThickness=new(.5);button.Tag=new System.Windows.CornerRadius(12);
             button.HorizontalContentAlignment=System.Windows.HorizontalAlignment.Stretch;
@@ -100,9 +153,7 @@ internal sealed partial class CornerStartWindow
             System.Windows.Controls.Grid.SetRow(button,i/2);System.Windows.Controls.Grid.SetColumn(button,i%2);grid.Children.Add(button);
         }
         group.Children.Add(grid);
-        if(visible.Length==0){var text=UI.Caption("Recent apps and downloads will appear here.",11,palette.Muted);text.Margin=new(0,2,0,10);group.Children.Add(text);}
+        if(visible.Length==0){var text=UI.Caption("Recent files and new apps will appear here.",11,palette.Muted);text.Margin=new(0,2,0,10);group.Children.Add(text);}
         return group;
     }
-    private static string When(DateTime at)=>at.Date==DateTime.Today?at.TimeOfDay==TimeSpan.Zero?Localization.Text("Today"):at.ToString("t",Localization.DisplayCulture)
-        :at.Date==DateTime.Today.AddDays(-1)?Localization.Text("Yesterday"):at.ToString("d MMM",Localization.DisplayCulture);
 }

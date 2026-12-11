@@ -48,6 +48,7 @@ public sealed partial class SettingsWindow
         behavior.Children.Add(WindowsIntegrationLink("winStart"));
         behavior.Children.Add(UI.Caption("Win → MayBi · Ctrl+Win → Windows. Other Win shortcuts keep working. Turn this off to restore the normal Windows key.",11,UI.Muted));
         behavior.Children.Add(Check("Show Phone Link beside Start",s.StartMenuPhonePanel,value=>s.StartMenuPhonePanel=value));
+        behavior.Children.Add(Check("Ask for a second click before shutting down",s.StartPowerConfirm,value=>s.StartPowerConfirm=value));
         placement.Children.Add(UI.Caption("Screen corner",12,UI.Muted));
         var corner=new ComboBox{SelectedValuePath="Tag"};
         string[] corners=["Bottom right","Bottom left","Top right","Top left"];

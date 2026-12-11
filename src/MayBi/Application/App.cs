@@ -17,6 +17,7 @@ public sealed partial class App : Application
     private Forms.NotifyIcon? tray;
     private System.Drawing.Icon? trayIcon;
     private DispatcherTimer? tick;
+    private DispatcherTimer? presetScheduleTimer;
     private SettingsWindow? settingsWindow;
     internal SettingsWindow? ActiveSettingsWindow=>settingsWindow;
     private OverlayWindow? overlay;
@@ -294,7 +295,8 @@ public sealed partial class App : Application
         Audio.Changed+=()=>{PrivateDiagnostics.SetServiceState(DiagnosticService.Audio,Audio.Available?DiagnosticServiceState.Ready:DiagnosticServiceState.Degraded);PublishUpdate(RuntimeChange.Audio);};
         Productivity.Changed+=()=>PublishUpdate(RuntimeChange.Productivity);Calendar.Changed+=()=>PublishUpdate(RuntimeChange.Calendar);
         Media.Configure(Settings);
-        if(assistantFixture || isolatedFixture || Array.Exists(e.Args,a=>a is "--performance-benchmark" or "--performance-checks-only" or "--stage1-only" or "--stage2-only" or "--stage3-only" or "--stage4-only" or "--stage5-only" or "--stage6-only" or "--integration-settings-only" or "--interaction-hotfix-only" or "--interaction-tuck-hide-only" or "--interaction-classic-mixer-only") || diagnosticPath!=null && Array.Exists(e.Args,a=>a=="--showcase"))Media.DiagnosticFixture=true;else Media.SetEnabled(MediaFeaturesWanted);
+        bool mediaFixture=assistantFixture || isolatedFixture || Array.Exists(e.Args,a=>a is "--performance-benchmark" or "--performance-checks-only" or "--stage1-only" or "--stage2-only" or "--stage3-only" or "--stage4-only" or "--stage5-only" or "--stage6-only" or "--integration-settings-only" or "--interaction-hotfix-only" or "--interaction-tuck-hide-only" or "--interaction-classic-mixer-only") || diagnosticPath!=null && Array.Exists(e.Args,a=>a=="--showcase");
+        if(mediaFixture)Media.DiagnosticFixture=true;else Media.SetEnabled(MediaFeaturesWanted);
         Audio.Read();Usage=Native.SystemUsage();
         int counter=0;
         Func<bool> notificationBusy=()=>overlay.NotificationBusy;
@@ -320,6 +322,7 @@ public sealed partial class App : Application
         if(Store.Warning!=null) Notify(Localization.Text("Settings recovered"),Store.Warning);
         if(!Array.Exists(e.Args,a=>a=="--background")) Notify(Localization.Text("MayBi is ready"), Localization.Text("Click the island for your widgets. Right-click the tray icon for settings."));
         InitializeRuntimeRecovery();
+        if(diagnosticIndex<0 && !mediaFixture && !e.Args.Contains("--isolated-diagnostics")) StartPresetSchedule();
         PrivateDiagnostics.SetServiceState(DiagnosticService.Application,DiagnosticServiceState.Ready);
         PrivateDiagnostics.Record(DiagnosticStage.Application,DiagnosticCode.Completed,startupClock.Elapsed);
         if(diagnosticPath==null)UpdateHandoff.SignalStarted(e.Args);
@@ -366,6 +369,42 @@ public sealed partial class App : Application
         }
     }
     public void SaveSession(){PersistSessionData();Tools?.RefreshNamedTimerActivities(DateTimeOffset.UtcNow);PublishUpdate(RuntimeChange.Countdown);}
+    private void StartPresetSchedule()
+    {
+        presetScheduleTimer=new DispatcherTimer(DispatcherPriority.Background,Dispatcher){Interval=TimeSpan.FromMinutes(1)};
+        presetScheduleTimer.Tick+=(_,_)=>CheckPresetSchedule();
+        CheckPresetSchedule();
+        presetScheduleTimer.Start();
+    }
+    private void CheckPresetSchedule()
+    {
+        if(diagnosticMode || !Settings.PresetScheduleEnabled || Settings.PresetScheduleRules.Count==0)return;
+        try
+        {
+            var library=SettingsPresetPolicy.Normalize(Store.Load<SettingsPresetLibrary>(SettingsPresetPolicy.Document));
+            var rule=PresetSchedulePolicy.ActiveRule(Settings.PresetScheduleRules,TimeOnly.FromDateTime(DateTime.Now),library.Presets.Select(p=>p.Name));
+            if(rule==null || PresetSchedulePolicy.SameRule(rule,Settings.PresetScheduleLastAppliedRule))return;
+
+            var preset=library.Presets.First(p=>SettingsPresetPolicy.NameComparer.Equals(p.Name,rule.PresetName));
+            var draft=new SettingsDraft(Settings);
+            if(!SettingsPresetPolicy.Apply(SettingsPresetPolicy.Snapshot(preset,Settings),draft.Working))return;
+            draft.Working.PresetScheduleLastAppliedRule=rule;
+            // Windows registrations need the interactive settings flow.
+            draft.Working.ExplorerReplacementEnabled=Settings.ExplorerReplacementEnabled;
+            draft.Working.MayFilesOperationStyleEnabled=Settings.MayFilesOperationStyleEnabled;
+            draft.Working.LocalMediaRegistrationEnabled=Settings.LocalMediaRegistrationEnabled;
+
+            var previousBefore=library.Before;
+            library.Before=SettingsPresetPolicy.Capture(Settings);
+            Store.Save(SettingsPresetPolicy.Document,library);
+            if(!ApplySettingsDraft(draft))
+            {
+                library.Before=previousBefore;
+                Store.Save(SettingsPresetPolicy.Document,library);
+            }
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){Store.Log(ex);}
+    }
     internal bool SettingsSaveSucceeded {get;private set;}
     public void ChangeSettings()
     {
@@ -557,6 +596,7 @@ public sealed partial class App : Application
         // Each step is isolated: one failing Dispose must not skip the tray
         // icon removal, taskbar restore or the single-instance mutex release.
         void Safe(Action step){try{step();}catch(Exception ex){try{Store?.Log(ex);}catch{}}}
+        Safe(()=>presetScheduleTimer?.Stop());
         Safe(()=>{volumeKeys?.Dispose();volumeKeys=null;});
         Safe(()=>{desktopContextMenu?.Dispose();desktopContextMenu=null;});
         Safe(()=>WindowsShell?.Dispose());

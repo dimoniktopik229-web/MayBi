@@ -99,6 +99,8 @@ internal sealed partial class StartCompanionPanel:StableWindow
         notificationsOnly=true;phoneOnly=false;phoneTab.Visibility=noticeTab.Visibility=tabStrip.Visibility=Visibility.Collapsed;ApplyCompanionHeader();selected=CompanionPage.Notifications;dirty=true;if(IsVisible)Render();
     }
     internal void UsePhoneOnly(){phoneOnly=true;notificationsOnly=false;tabStrip.Visibility=noticeTab.Visibility=Visibility.Collapsed;ApplyCompanionHeader();selected=CompanionPage.Phone;dirty=true;if(IsVisible)Render();}
+    // The shown buttons follow the settings.
+    internal void Invalidate(){dirty=true;if(IsVisible)Render();}
     internal void ClickPhonePicture()=>phonePicture?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     private IntPtr handle;
     private CompanionPage selected=CompanionPage.Notifications;
@@ -242,7 +244,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
     }
     private void RenderPhone()
     {
-        var (body,area,screen,hero)=PhoneBody(phone.Name,phone.Connected,MayFinderAppearance.Live,openPhone,QueuePreviewUpdate);
+        var (body,area,screen,hero)=PhoneBody(phone.Name,phone.Connected,MayFinderAppearance.Live,openPhone,QueuePreviewUpdate,app.Settings);
         phonePicture=hero;phoneScreen=screen;
         if(phone.PictureData is string data)
         {
@@ -272,7 +274,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
             Child=UI.Row(Icons.Create("phone",16,palette.Ink),label)
         };
     }
-    private static (Grid Body,Grid Picture,Image Screen,Button Hero) PhoneBody(string device,bool connected,MayFinderAppearance.Palette palette,Action<string>? open,Action? resized=null)
+    private static (Grid Body,Grid Picture,Image Screen,Button Hero) PhoneBody(string device,bool connected,MayFinderAppearance.Palette palette,Action<string>? open,Action? resized=null,Settings? settings=null)
     {
         var body=new Grid{UseLayoutRounding=true,SnapsToDevicePixels=true};
         body.RowDefinitions.Add(new(){Height=GridLength.Auto});
@@ -326,20 +328,26 @@ internal sealed partial class StartCompanionPanel:StableWindow
         Grid.SetRow(deviceView,1);
         body.Children.Add(deviceView);
 
-        var actions=new System.Windows.Controls.Primitives.UniformGrid{Columns=4,Margin=new(-2,0,-2,0)};
-        foreach(var (key,caption) in new[]{("messages","Messages"),("calls","Calls"),("photos","Photos"),("files","Send files")})
+        var shown=new System.Collections.Generic.List<(string Key,string Caption,string Icon)>
+        {
+            ("messages","Messages","phone-messages"),("calls","Calls","phone-calls"),("photos","Photos","phone-photos"),("files","Send files","phone-files")
+        };
+        if(settings?.StartPhoneOpenApp!=false)shown.Add(("home","Open Phone Link","phone"));
+        if(settings?.StartPhoneWindowsSettings!=false)shown.Add(("settings","Windows phone settings","windows-settings"));
+        var actions=new System.Windows.Controls.Primitives.UniformGrid{Columns=shown.Count,Margin=new(-2,0,-2,0)};
+        foreach(var (key,caption,glyph) in shown)
         {
             var button=UI.CaptionButton(caption,()=>open?.Invoke(key));
             button.Background=palette.Tile;
             button.Foreground=palette.Ink;
             button.BorderBrush=palette.Line;
             button.BorderThickness=new(1);
-            button.Tag=new CornerRadius(10);
-            button.Height=40;
-            button.Padding=new(6);
+            button.Tag=new CornerRadius(9);
+            button.Height=32;button.MinHeight=0;button.MinWidth=0;
+            button.Padding=new(3);
             button.Margin=new(2,0,2,0);
             button.ToolTip=Localization.Text(caption);
-            var icon=Icons.Create("phone-"+key,22,palette.Ink);
+            var icon=Icons.Create(glyph,17,palette.Ink);
             if(icon is Viewbox {Child:Canvas canvas})
                 foreach(var stroke in canvas.Children.OfType<System.Windows.Shapes.Path>())
                     stroke.SetBinding(System.Windows.Shapes.Shape.StrokeProperty,new System.Windows.Data.Binding(nameof(Control.Foreground)){Source=button});
@@ -358,7 +366,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
         header.Margin=new(0,0,0,14);
         DockPanel.SetDock(header,Dock.Top);
         column.Children.Add(header);
-        column.Children.Add(PhoneBody(device,true,palette,null).Body);
+        column.Children.Add(PhoneBody(device,true,palette,null,null,settings).Body);
         var card=palette.Card(column,CornerStartLayout.OpenRadius);card.Width=PanelWidth;card.Height=height;card.ClipToBounds=true;
         if(card is SurfaceBorder surface)
         {

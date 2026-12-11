@@ -14,7 +14,7 @@ internal sealed partial class CornerStartWindow
     private Grid? startPhoto;
     private Button? pinStartButton;
     private ContextMenu? startBackgroundMenu;
-    private bool startPinned,backgroundEditorActive;
+    private bool backgroundEditorActive;
     private int backgroundGeneration;
     private string paintedBackground="";
     internal string BackgroundImagePath {get;private set;}="";
@@ -22,16 +22,6 @@ internal sealed partial class CornerStartWindow
     internal ContextMenu? BackgroundMenu=>startBackgroundMenu;
     internal FrameworkElement? BackgroundVisual=>startPhoto;
     private Thickness StartPhotoMargin=>new(51+content.Margin.Left,0,content.Margin.Right,0);
-    private void ToggleStartPin(){startPinned=!startPinned;RefreshPinButton();}
-    private void RefreshPinButton()
-    {
-        if(startHeader==null)return;
-        var button=pinStartButton;
-        if(button==null)return;
-        button.ToolTip=Localization.Text(startPinned?"Unpin Start":"Pin Start");
-        button.Background=startPinned?MayFinderAppearance.Tile:Brushes.Transparent;
-        System.Windows.Automation.AutomationProperties.SetItemStatus(button,Localization.Text(startPinned?"Pinned":"Unpinned"));
-    }
     private void BuildStartBackgroundMenu()
     {
         content.Background=Brushes.Transparent;
@@ -41,6 +31,7 @@ internal sealed partial class CornerStartWindow
         var settings=new MenuItem{Header=Localization.Text("Start settings"),Icon=StartLineIcons.Create("settings",17)};
         UI.LocalizedName(settings,"Start settings");settings.Click+=(_,_)=>Run(()=>app.ShowSettings("StartMenu"));startBackgroundMenu.Items.Add(settings);
         content.ContextMenu=startBackgroundMenu;
+        AddQuickSettings(startBackgroundMenu);
     }
     private async void RefreshStartBackground()
     {

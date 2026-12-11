@@ -26,6 +26,16 @@ public sealed partial class Settings
     // The size the person dragged Start to, in DIPs; zero keeps the standard size.
     public double StartMenuWidth {get;set;}
     public double StartMenuHeight {get;set;}
+    // The header pin: Start stays open until closed by hand.
+    public bool StartMenuKeepOpen {get;set;}
+    // Ask for a second click before shutting down, restarting or signing out.
+    public bool StartPowerConfirm {get;set;}
+    public bool StartShowGreeting {get;set;}=true;
+    public bool StartShowPinned {get;set;}=true;
+    public bool StartShowTools {get;set;}=true;
+    public bool StartHideEmpty {get;set;}=true;
+    public bool StartPhoneOpenApp {get;set;}=true;
+    public bool StartPhoneWindowsSettings {get;set;}=true;
     internal void NormalizeStartMenu()
     {
         NormalizeStartContent();
