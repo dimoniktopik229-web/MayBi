@@ -34,6 +34,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     private readonly StackPanel emptyMark;
     private readonly Button emptyAdd;
     private readonly Button add,refresh,allMode,mineMode,sort,layout;
+    private Button themeButton=null!;
     private readonly Border editor=new(){CornerRadius=new(18),BorderThickness=new(.8),Padding=new(16),Width=332,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Visibility=Visibility.Collapsed};
     private readonly TextBox pageName=new(){MaxLength=80,FontSize=13,Padding=new(8,6,8,6)};
     private readonly TextBlock selectedName=new(){TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
@@ -162,7 +163,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         layout=Tool("Library layout","",ToggleSettings,42);layout.Content=Icons.Create("settings",20,Ink);
         sort=Tool("Sort applications","",ShowSort,42);
         sort.Content=Icons.Create("sort-category",20,Ink);
-        var closeButton=Tool("Close application library","×",CloseWithLibraryMotion,42);actions.Children.Add(BuildViewToggle());actions.Children.Add(sort);actions.Children.Add(layout);actions.Children.Add(refresh);actions.Children.Add(add);actions.Children.Add(closeButton);Grid.SetColumn(actions,2);header.Children.Add(actions);root.Children.Add(header);
+        var closeButton=Tool("Close application library","×",CloseWithLibraryMotion,42);themeButton=Tool("Library theme","",ShowThemes,42);themeButton.Content=Icons.Create("sparkles",20,Ink);actions.Children.Add(BuildViewToggle());actions.Children.Add(themeButton);actions.Children.Add(sort);actions.Children.Add(layout);actions.Children.Add(refresh);actions.Children.Add(add);actions.Children.Add(closeButton);Grid.SetColumn(actions,2);header.Children.Add(actions);root.Children.Add(header);
 
         body.RowDefinitions.Add(new(){Height=GridLength.Auto});body.RowDefinitions.Add(new(){Height=GridLength.Auto});body.RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});body.RowDefinitions.Add(new(){Height=GridLength.Auto});
         var modeRow=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,13)};
@@ -1014,6 +1015,16 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     internal void RefreshCollection(int? destinationPage=null)
     {
         if(closed)return;layoutHistory.Clear();EndLayoutGesture();var destination=destinationPage??InsertionPage;Configure(Monitor,render:false);search.Text="";pageIndex=destination??Math.Max(0,MayDockLibraryPolicy.Pages(app.Settings,Capacity).Count-1);Render();
+    }
+    private void ShowThemes()
+    {
+        var choice=ExtrasMenu();
+        foreach(var theme in MayDockLibraryThemes.All)
+        {
+            var item=AddMenu(choice,theme.Caption,()=>{MayDockLibraryThemes.Apply(app.Settings,theme.Id);coordinator.SaveLibrary();InvalidatePageSnapshot();Render();});
+            item.IsCheckable=true;item.IsChecked=app.Settings.MayDockLibraryTheme==theme.Id;
+        }
+        PresentMenu(themeButton,choice);
     }
     private void ShowSort()=>ShowSort(sort);
     private void ShowSort(Button anchor)

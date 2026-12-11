@@ -202,6 +202,14 @@ public sealed partial class SettingsWindow
         AddSlider(library,"All icon size",shared.MayDockLibraryAllIconSize,52,140,v=>shared.MayDockLibraryAllIconSize=(int)v," px",4);
         AddSlider(library,"All horizontal icon spacing",shared.MayDockLibraryAllHorizontalSpacing,0,200,v=>shared.MayDockLibraryAllHorizontalSpacing=(int)v," px",2);
         AddSlider(library,"All vertical icon spacing",shared.MayDockLibraryAllVerticalSpacing,0,200,v=>shared.MayDockLibraryAllVerticalSpacing=(int)v," px",2);
+        LibraryGroup("Library theme");
+        foreach(var theme in MayDockLibraryThemes.All)
+        {
+            var themeButton=DockAction("sparkles",theme.Caption+(shared.MayDockLibraryTheme==theme.Id?" · "+Localization.Text("Selected"):""),()=>{MayDockLibraryThemes.Apply(shared,theme.Id);OpenCategory(category);});
+            themeButton.ToolTip=Localization.Text(theme.Note);
+            library.Children.Add(themeButton);
+        }
+        library.Children.Add(Note("Applies blur, dimming, icon shape, shadow and labels in one click. Every value stays adjustable."));
         LibraryGroup("Shared library appearance");
         AddSlider(library,"Library background blur",shared.MayDockLibraryBlur,0,100,v=>shared.MayDockLibraryBlur=(int)v,"%",5);
         AddSlider(library,"Library wallpaper dimming",shared.MayDockLibraryDim,0,85,v=>shared.MayDockLibraryDim=(int)v,"%",5);

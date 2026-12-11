@@ -16,6 +16,15 @@ internal static class MayDockLibraryEverydayTests
             Assert(s.MayDockLibraryView=="Grid"&&s.MayDockLibraryHotkeyModifiers=="Ctrl+Alt"&&s.MayDockLibraryHotkeyKey=="L","Damaged view or shortcut values survived.");
             s.MayDockLibraryView="List";MayDockLibraryPreferences.Normalize(s);Assert(s.MayDockLibraryView=="List","A valid list view was reset.");
         });
+        test("Library themes set the shared look and clear page overrides",()=>
+        {
+            var s=new Settings{MayDockLibraryPages=[new MayDockLibraryPageSettings{Id="a",IconShape="Circle",Blur=70,Shadow=90,LabelMode="Hover"}]};
+            Assert(MayDockLibraryThemes.Apply(s,"Neon")&&s.MayDockLibraryIconShape=="Circle"&&s.MayDockLibraryTheme=="Neon","Neon was not applied.");
+            var page=s.MayDockLibraryPages[0];
+            Assert(page.IconShape=="Inherit"&&page.Blur==null&&page.Shadow==null&&page.LabelMode=="Inherit","A page override survived a theme.");
+            Assert(!MayDockLibraryThemes.Apply(s,"Missing"),"An unknown theme was applied.");
+            s.MayDockLibraryTheme="Broken";MayDockLibraryPreferences.Normalize(s);Assert(s.MayDockLibraryTheme=="Custom","A damaged theme id was kept.");
+        });
         test("Library shortcut takes part in MayBi shortcut conflict checks",()=>
         {
             var s=new Settings();
