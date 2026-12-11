@@ -146,7 +146,7 @@ internal sealed class OfficialUpdates : IDisposable
             if(assets.Length!=1)throw new InvalidDataException("Missing or duplicate official asset: "+name);
             var a=assets[0];size=a.GetProperty("size").GetInt64();
             var uri=new Uri(a.GetProperty("browser_download_url").GetString()!);
-            if(uri.AbsoluteUri!=Repository+"/releases/download/"+tag+"/"+name || size<1 || size>512L*1024*1024)throw new InvalidDataException("Invalid official asset.");
+            if(uri.AbsoluteUri!=Repository+"/releases/download/"+tag+"/"+name || size<1 || size>1024L*1024*1024)throw new InvalidDataException("Invalid official asset.");
             return uri;
         }
         var setup=Asset(RuntimePlatform.SetupAsset,out long size);var sums=Asset("SHA256SUMS",out _);

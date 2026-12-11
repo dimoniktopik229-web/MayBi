@@ -22,7 +22,7 @@ foreach($rid in @('win-x64','win-arm64')) {
     if ($LASTEXITCODE -ne 0) { throw "Build checks failed for $rid." }
     $setup=Join-Path $output "MayBi-$rid-Setup.exe"
     Copy-Item -LiteralPath (Join-Path $publish "MayBi-$rid-Setup.exe") -Destination $setup
-    # The updater refuses setups above 512 MB, so a release that grows past it must fail here.
+    # Installed MayBi 2.26.x refuses setups above 512 MB (newer builds accept 1 GB); keep this cap until the 1 GB build is widely installed.
     if ((Get-Item -LiteralPath $setup).Length -gt 512MB) { throw "MayBi-$rid-Setup.exe is larger than the 512 MB the updater accepts." }
     $portable=Join-Path $output "MayBi-$rid-Portable.zip"
     $files=@((Join-Path $publish 'MayBi.exe'))+@($notices | ForEach-Object { Join-Path $publish $_ })
