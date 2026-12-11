@@ -90,6 +90,8 @@ internal static class PreferenceReset
     }
     private static string[] Keys(string? category)=>category==null?Categories.Values.SelectMany(v=>v).Concat(SharedDisplayPreferences).Where(key=>key!=nameof(Settings.ClipboardHistory)).Distinct().ToArray():Categories[category];
     internal static string[] ResettableKeys=>Keys(null);
+    internal static string[] KeysFor(string? category)=>Keys(category);
+    internal static Settings CloneOf(Settings value)=>Clone(value);
     internal static Settings ResetCandidate(Settings target,string? category)
     {
         var candidate=Clone(target);

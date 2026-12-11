@@ -1,0 +1,62 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace MayBi;
+
+// Saves MayBi preferences to a file and loads them back, either all of them or
+// one settings section. Only the preferences that "Reset" also knows about are
+// written: notes, tasks, keys, history and other personal content never leave.
+internal static class SettingsBackupFile
+{
+    internal const string Extension=".maybi-backup";
+    internal const int MaxBytes=4*1024*1024;
+    private const string Format="maybi.backup.v1";
+    private static readonly JsonSerializerOptions Pretty=new(){WriteIndented=true};
+
+    internal static string Export(Settings settings,string? category)
+    {
+        if(category!=null&&!PreferenceReset.Categories.ContainsKey(category))throw new ArgumentException("Unknown settings section.",nameof(category));
+        var values=new SortedDictionary<string,JsonElement>(StringComparer.Ordinal);
+        foreach(string key in PreferenceReset.KeysFor(category))
+        {
+            var property=typeof(Settings).GetProperty(key);
+            if(property==null||!property.CanRead)continue;
+            values[key]=JsonSerializer.SerializeToElement(property.GetValue(settings),property.PropertyType);
+        }
+        return JsonSerializer.Serialize(new SortedDictionary<string,object>(StringComparer.Ordinal)
+        {
+            ["format"]=Format,["scope"]=category??"All",["version"]=OfficialUpdates.InstalledVersion.ToString(),["values"]=values,
+        },Pretty);
+    }
+
+    // Returns a changed copy; nothing is applied until the owner reviews it and presses Apply.
+    internal static Settings ImportCandidate(string json,Settings target,out int applied)
+    {
+        if(json.Length>MaxBytes)throw new InvalidDataException("The backup file is too large.");
+        using var document=JsonDocument.Parse(json);
+        var root=document.RootElement;
+        if(root.ValueKind!=JsonValueKind.Object||!root.TryGetProperty("format",out var format)||format.GetString()!=Format
+            ||!root.TryGetProperty("values",out var values)||values.ValueKind!=JsonValueKind.Object)
+            throw new InvalidDataException("This is not a MayBi backup file.");
+        var allowed=PreferenceReset.KeysFor(null).Concat(PreferenceReset.Categories.Values.SelectMany(v=>v)).ToHashSet(StringComparer.Ordinal);
+        var candidate=PreferenceReset.CloneOf(target);
+        applied=0;
+        foreach(var entry in values.EnumerateObject())
+        {
+            if(!allowed.Contains(entry.Name))continue;
+            var property=typeof(Settings).GetProperty(entry.Name);
+            if(property==null||!property.CanWrite)continue;
+            object? value;
+            try{value=JsonSerializer.Deserialize(entry.Value.GetRawText(),property.PropertyType);}
+            catch(JsonException){throw new InvalidDataException("The backup has an invalid value: "+entry.Name);}
+            if(value==null&&Nullable.GetUnderlyingType(property.PropertyType)==null&&property.PropertyType.IsValueType)continue;
+            property.SetValue(candidate,value);applied++;
+        }
+        if(applied==0)throw new InvalidDataException("The backup file has no MayBi preferences.");
+        candidate.Normalize();
+        return candidate;
+    }
+}

@@ -35,6 +35,17 @@ internal static class MayDockLibraryEverydayTests
             var s=new Settings{HotCornerTopLeft="Bogus",HotCornerDelayMs=99999,HotCornerSize=0};HotCornerPolicy.Normalize(s);
             Assert(s.HotCornerTopLeft=="TaskView"&&s.HotCornerDelayMs==2000&&s.HotCornerSize==2,"Damaged corner settings were kept.");
         });
+        test("Settings backup round-trips a section and rejects foreign files",()=>
+        {
+            var source=new Settings{MayDockLibraryTheme="Neon",MayDockLibraryShadow=77,HotCornersEnabled=true};
+            string whole=SettingsBackupFile.Export(source,null),part=SettingsBackupFile.Export(source,"MayDock");
+            var target=SettingsBackupFile.ImportCandidate(whole,new Settings(),out int count);
+            Assert(count>0&&target.MayDockLibraryTheme=="Neon"&&target.MayDockLibraryShadow==77,"A full backup lost library values.");
+            var partial=SettingsBackupFile.ImportCandidate(part,new Settings{Opacity=.5},out _);
+            Assert(partial.MayDockLibraryShadow==77&&partial.Opacity==.5,"A partial backup touched another section or lost its own.");
+            bool rejected=false;try{SettingsBackupFile.ImportCandidate("{\"hello\":1}",new Settings(),out _);}catch(System.IO.InvalidDataException){rejected=true;}
+            Assert(rejected,"A foreign file was accepted as a backup.");
+        });
         test("Library shortcut takes part in MayBi shortcut conflict checks",()=>
         {
             var s=new Settings();
