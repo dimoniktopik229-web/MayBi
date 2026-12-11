@@ -15,7 +15,7 @@ internal static class MayBiReleaseDownload
     {
         var asset=release.Installer??throw new InvalidDataException("This release has no verified installer for this architecture.");
         string tag="v"+release.Version.ToString(3),root="https://github.com/"+identity.Repository;
-        if(MayBiReleaseIdentity.TryCreate(identity.Repository)==null || release.Page.AbsoluteUri!=root+"/releases/tag/"+tag || asset.Url.AbsoluteUri!=root+"/releases/download/"+tag+"/"+RuntimePlatform.SetupAsset || asset.Size<=0 || asset.Size>512L*1024*1024 || !System.Text.RegularExpressions.Regex.IsMatch(asset.Hash,"^[A-F0-9]{64}$"))throw new InvalidDataException("Invalid MayBi installer identity.");
+        if(MayBiReleaseIdentity.TryCreate(identity.Repository)==null || release.Page.AbsoluteUri!=root+"/releases/tag/"+tag || asset.Url.AbsoluteUri!=root+"/releases/download/"+tag+"/"+RuntimePlatform.SetupAsset || asset.Size<=0 || asset.Size>MayBiReleaseIdentity.MaximumInstallerSize || !System.Text.RegularExpressions.Regex.IsMatch(asset.Hash,"^[A-F0-9]{64}$"))throw new InvalidDataException("Invalid MayBi installer identity.");
         Directory.CreateDirectory(folder);
         string target=Path.Combine(folder,tag+"-"+RuntimePlatform.SetupAsset),partial=Path.Combine(folder,Guid.NewGuid().ToString("N")+".partial");
         var stallLimit=stall??StallLimit;

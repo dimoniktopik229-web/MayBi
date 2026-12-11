@@ -12,6 +12,8 @@ internal sealed record MayBiRelease(Version Version, Uri Page)
 internal sealed record MayBiReleaseIdentity(string Repository)
 {
     internal const string DefaultRepository="dimoniktopik229-web/MayBi-Releases";
+    // Installed copies enforce this with their own code: raise it a release before it is needed.
+    internal const long MaximumInstallerSize=1024L*1024*1024;
     internal Uri Endpoint=>new("https://api.github.com/repos/"+Repository+"/releases/latest");
     internal Uri LatestPage=>new("https://github.com/"+Repository+"/releases/latest");
     internal static MayBiReleaseIdentity? TryCreate(string? repository)
@@ -34,7 +36,7 @@ internal sealed record MayBiReleaseIdentity(string Repository)
                 if(!asset.TryGetProperty("name",out var name) || name.GetString()!=RuntimePlatform.SetupAsset)continue;
                 matches++;
                 string expected="https://github.com/"+Repository+"/releases/download/"+tag+"/"+RuntimePlatform.SetupAsset;
-                if(asset.TryGetProperty("browser_download_url",out var url) && url.GetString()==expected && asset.TryGetProperty("size",out var size) && size.TryGetInt64(out long length) && length>0 && length<=512L*1024*1024 && asset.TryGetProperty("digest",out var digest) && digest.ValueKind==JsonValueKind.String && Regex.IsMatch(digest.GetString()??"",@"^sha256:[a-fA-F0-9]{64}$"))
+                if(asset.TryGetProperty("browser_download_url",out var url) && url.GetString()==expected && asset.TryGetProperty("size",out var size) && size.TryGetInt64(out long length) && length>0 && length<=MaximumInstallerSize && asset.TryGetProperty("digest",out var digest) && digest.ValueKind==JsonValueKind.String && Regex.IsMatch(digest.GetString()??"",@"^sha256:[a-fA-F0-9]{64}$"))
                     installer=new(new Uri(expected),length,digest.GetString()![7..].ToUpperInvariant());
             }
             if(matches!=1)installer=null;
