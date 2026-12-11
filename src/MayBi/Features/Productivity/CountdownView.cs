@@ -89,7 +89,7 @@ internal sealed class CountdownView : StackPanel
             var button=Icons.Button(direction<0?"minus":"plus",(direction<0?"Decrease ":"Increase ")+label,()=>Step(direction),false,28);button.Content=Icons.Create(direction<0?"minus":"plus",12,UI.Muted);button.Margin=new(0);button.Padding=new(7);button.Background=Brushes.Transparent;
             button.SetBinding(IsEnabledProperty,new System.Windows.Data.Binding("IsEnabled"){Source=input});Grid.SetColumn(button,direction<0?0:2);controls.Children.Add(button);
         }
-        panel.Children.Add(new Border{Background=UI.Brush("#14161A"),BorderBrush=UI.Brush("#30343B"),BorderThickness=new(.7),CornerRadius=new(8),Child=controls});return panel;
+        var well=new Border{BorderThickness=new(1),CornerRadius=new(10),Child=controls};well.SetResourceReference(Border.BackgroundProperty,"ControlFill");well.SetResourceReference(Border.BorderBrushProperty,"ControlBorder");panel.Children.Add(well);return panel;
     }
 
     private void Subscribe(){if(app==null || !IsLoaded || !IsVisible || subscribed)return;app.Updated+=OnUpdate;subscribed=true;Refresh();}

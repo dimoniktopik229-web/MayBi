@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -16,7 +17,7 @@ internal static class IslandPagesDiagnostics
     {
         var s=app.Settings;
         s.UiLanguage="ru";Localization.Configure(s);
-        s.Preset="Mac";s.HoverPeek=s.CompactLayout=true;s.TwoStageHover=false;s.StatusTabEnabled=true;s.ClipboardHistory=true;
+        s.PanelNavigationStyle="Icons";s.Preset="Mac";s.HoverPeek=s.CompactLayout=true;s.TwoStageHover=false;s.StatusTabEnabled=true;s.ClipboardHistory=true;
         string[] ids={"media","clips","notes","tasks","files","calendar","weather","timer","stopwatch","clock","battery","shortcuts","tools","awake","links","power","voice"};
         foreach(var widget in s.Widgets)widget.Enabled=ids.Contains(widget.Id);
         app.ChangeSettings();
@@ -37,7 +38,7 @@ internal static class IslandPagesDiagnostics
         int saved=0;
         foreach(string page in IslandPanelPresentation.Pages(IslandPanelPresentation.Widgets(s)))
         {
-            overlay.Reveal();overlay.SelectPage(page,false);await Task.Delay(900);if(!overlay.IsExpanded){overlay.Reveal();await Task.Delay(900);}
+            if(page!="weather")overlay.Reveal();overlay.SelectPage(page,false);await Task.Delay(900);if(page=="weather"){var view=Diagnostics.Descendants(overlay).OfType<WeatherView>().First();var at=view.TranslatePoint(new Point(0,0),overlay);string chain="";for(DependencyObject? n=view;n!=null;n=VisualTreeHelper.GetParent(n))if(n is UIElement u&&(u.Opacity<1||u.Visibility!=Visibility.Visible||u.OpacityMask!=null||u.Effect!=null||u.Clip!=null))chain+=u.GetType().Name+":"+u.Opacity+"/"+u.Visibility+(u.Clip is {} c?" clip "+c.Bounds:"")+" ";var inner=string.Join(",",Diagnostics.Descendants(view).OfType<TextBlock>().Take(4).Select(t=>t.Text+"@"+(int)t.TranslatePoint(new Point(0,0),overlay).X+";"+(int)t.TranslatePoint(new Point(0,0),overlay).Y+" "+t.IsVisible+" "+t.Opacity));check("weather "+at+" window "+overlay.ActualWidth+" | "+chain+"| "+inner,true);}if(!overlay.IsExpanded){overlay.Reveal();await Task.Delay(900);}
             Save(overlay,Path.Combine(directory,"page-"+page+".png"));saved++;
         }
         check("Every enabled island page was rendered",saved>8);
@@ -52,7 +53,7 @@ internal static class IslandPagesDiagnostics
             drawing.DrawRectangle(UI.Brush("#3C4250"),null,new Rect(0,0,width,height));
             drawing.DrawRectangle(new VisualBrush(element){Stretch=Stretch.None,AlignmentX=AlignmentX.Left,AlignmentY=AlignmentY.Top,ViewboxUnits=BrushMappingMode.Absolute,Viewbox=new Rect(0,0,width,height)},null,new Rect(0,0,width,height));
         }
-        var bitmap=new RenderTargetBitmap(width*2,height*2,192,192,PixelFormats.Pbgra32);bitmap.Render(visual);
+        var bitmap=new RenderTargetBitmap(width*2,height*2,192,192,PixelFormats.Pbgra32);bitmap.Render(visual);if(path.EndsWith("weather.png")){var direct=new RenderTargetBitmap(width*2,height*2,192,192,PixelFormats.Pbgra32);direct.Render(element);var raw=new PngBitmapEncoder();raw.Frames.Add(BitmapFrame.Create(direct));using var other=File.Create(path+".direct.png");raw.Save(other);}
         var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));using var file=File.Create(path);encoder.Save(file);
     }
 }

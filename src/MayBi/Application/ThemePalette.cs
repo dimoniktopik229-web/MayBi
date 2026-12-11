@@ -69,6 +69,7 @@ internal static class ThemePalette
 
     internal static void Migrate(Settings settings)
     {
+        if(!settings.NavigationIconsOffered){if(settings.PanelNavigationStyle=="Dots")settings.PanelNavigationStyle="Icons";settings.NavigationIconsOffered=true;}
         if (settings.ThemeMigrated) return;
         settings.SurfaceAccents = NormalizeOverrides(settings.SurfaceAccents);
         foreach (var (name, hex) in LegacyOverrides(settings.Accent, settings.UiAccent))
