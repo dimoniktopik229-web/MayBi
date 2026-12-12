@@ -30,8 +30,6 @@ public sealed partial class SettingsWindow
     };
     // These pages already show their detailed controls when opened directly.
     private static readonly HashSet<string> DetailedCategories=new(){"Motion","Controls","Clipboard","System"};
-    private readonly Dictionary<string,FrameworkElement> navigationGroups=new();
-    private readonly HashSet<string> collapsedGroups=new();
     private CheckBox? showAllSwitch;
     private bool revealAllSettings,revealAllNext;
     private bool ShowAllSettings=>Draft.SettingsShowAll || revealAllSettings;
@@ -51,43 +49,6 @@ public sealed partial class SettingsWindow
             showAllSwitch.IsChecked=Draft.SettingsShowAll;
         RefreshModeMenu();
     }
-    // Collapsible group title in the wide-tracked uppercase style; the page you are on never hides.
-    private FrameworkElement NavigationGroupHeading(string group,string label)
-    {
-        var chevron=UI.Caption("\u203A",14,SettingsTheme.Quiet);chevron.Width=12;chevron.TextAlignment=TextAlignment.Center;chevron.VerticalAlignment=VerticalAlignment.Center;
-        var title=UI.Caption(SpacedTitle(Localization.Text(label)),10,SettingsTheme.Quiet);
-        title.FontFamily=SettingsTheme.Display;title.FontWeight=FontWeights.Bold;title.VerticalAlignment=VerticalAlignment.Center;
-        var row=new DockPanel{LastChildFill=true};DockPanel.SetDock(chevron,Dock.Right);chevron.Margin=new(0,0,10,0);chevron.RenderTransformOrigin=new(.5,.5);
-        row.Children.Add(chevron);row.Children.Add(title);
-        var button=UI.CaptionButton(label,()=>{});
-        button.Content=row;button.Padding=new(10,7,4,7);button.Margin=new(0,6,0,1);button.MinHeight=32;button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Tag=new CornerRadius(8);
-        System.Windows.Automation.AutomationProperties.SetName(button,Localization.Text(label));
-        System.Windows.Automation.AutomationProperties.SetHeadingLevel(button,System.Windows.Automation.AutomationHeadingLevel.Level2);
-        // Every group starts folded; only the person unfolds one.
-        if(knownGroups.Add(group))collapsedGroups.Add(group);
-        button.Click+=(_,_)=>{if(!collapsedGroups.Remove(group))collapsedGroups.Add(group);PaintNavigationGroups();RefreshNavigationGroups();};
-        navigationGroups[group]=button;navigationChevrons[group]=chevron;PaintNavigationGroups();return button;
-    }
-    private readonly HashSet<string> knownGroups=new();
-    private readonly Dictionary<string,TextBlock> navigationChevrons=new();
-    private void PaintNavigationGroups()
-    {
-        foreach(var (group,chevron) in navigationChevrons)
-        {
-            bool folded=collapsedGroups.Contains(group);
-            chevron.RenderTransform=new RotateTransform(folded?0:90);
-            if(navigationGroups.TryGetValue(group,out var heading))
-                System.Windows.Automation.AutomationProperties.SetItemStatus(heading,Localization.Text(folded?"Collapsed":"Expanded"));
-        }
-    }
-    private void RefreshNavigationGroups()
-    {
-        // Groups unfold only when the person opens them; a folded group still shows the page that is open.
-        foreach(var category in SettingsCategories)
-            if(category.Id!="Home" && sidebarGroupOf.TryGetValue(category.Id,out var group) && navigationButtons.TryGetValue(category.Id,out var button))
-                button.Visibility=collapsedGroups.Contains(group)&&category.Id!=current?Visibility.Collapsed:Visibility.Visible;
-    }
-
     private void SetShowAllSettings(bool value)
     {
         revealAllSettings=false;
