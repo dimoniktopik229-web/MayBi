@@ -47,7 +47,7 @@ public sealed partial class SettingsWindow
         new("Wallpapers","Wallpapers","Desktop","Manage your wallpaper library and playback preferences.","wallpaper background image video Steam Workshop engine desktop обои фон изображения видео рабочий стол"),
         new("Colors","Colors","Desktop","One palette for all of MayBi. Any part can still have its own colour.","color colors colour palette theme accent цвета цвет палитра тема акцент"),
         new("Effects","Effects","Desktop","Snow, rain or sakura petals over the wallpaper, under every window.","effects snow rain sakura petals particles weather эффекты снег дождь сакура лепестки частицы"),
-        new("Cursors","Cursors","Desktop","Mouse cursors in MayBi styles, applied as your Windows cursor scheme.","cursor cursors mouse pointer arrow курсор курсоры мышь указатель стрелка"),
+        new("Cursors","Cursors","Desktop","Mouse cursors in MayBi styles, applied as your Windows cursor scheme.","cursor cursors mouse pointer arrow trail neon click курсор курсоры мышь указатель стрелка шлейф хвост след неон щелчок"),
         new("Sandbox","Sandbox","Desktop","Make your own wallpapers from gradients, photos and shapes, with an effect on top.","sandbox playground create wallpaper gradient shapes песочница создать свои обои градиент фигуры"),
         new("AI","May Ai","Assistant","Connect an AI provider and manage companion preferences.","ai may ai naby hermes gemini live voice provider api key chat model token")
     };

@@ -25,6 +25,7 @@ public sealed partial class App : Application
     internal WallpaperController? Wallpapers {get;private set;}
     internal DesktopEffectsController? DesktopEffects {get;private set;}
     internal CursorController? Cursors {get;private set;}
+    internal CursorTrailController? CursorTrail {get;private set;}
     internal WallpaperRotation? WallpaperRotation {get;private set;}
     internal LiveLockScreen? LiveLock {get;private set;}
     internal MayFinderWindow? MayFinder {get;private set;}
@@ -301,6 +302,7 @@ public sealed partial class App : Application
             LiveLock=new LiveLockScreen(Settings,Wallpapers,Store.Log);SettingsChanged+=LiveLock.SettingsChanged;
             DesktopEffects=new DesktopEffectsController(this);SettingsChanged+=DesktopEffects.SettingsChanged;
             Cursors=new CursorController(this);SettingsChanged+=Cursors.SettingsChanged;
+            CursorTrail=new CursorTrailController(this);SettingsChanged+=CursorTrail.SettingsChanged;
             WallpaperRotation=new WallpaperRotation(this,Wallpapers);SettingsChanged+=WallpaperRotation.SettingsChanged;}
         Assistant.Changed+=RefreshAssistantTray;if(diagnosticPath==null)Assistant.StartBackgroundFeatures();
         Notifications.Changed+=()=>overlay.RefreshNotice();
@@ -645,6 +647,7 @@ public sealed partial class App : Application
         Safe(()=>nativeSettingsStyler?.Dispose());
         Safe(()=>{if(LiveLock!=null){SettingsChanged-=LiveLock.SettingsChanged;LiveLock.Dispose();LiveLock=null;}});
         Safe(()=>{if(DesktopEffects!=null){SettingsChanged-=DesktopEffects.SettingsChanged;DesktopEffects.Dispose();DesktopEffects=null;}});
+        Safe(()=>{if(CursorTrail!=null){SettingsChanged-=CursorTrail.SettingsChanged;CursorTrail.Dispose();CursorTrail=null;}});
         Safe(()=>{if(WallpaperRotation!=null){SettingsChanged-=WallpaperRotation.SettingsChanged;WallpaperRotation.Dispose();WallpaperRotation=null;}});
         Safe(()=>{if(Wallpapers!=null)SettingsChanged-=Wallpapers.SettingsChanged;Wallpapers?.Dispose();});
         Safe(TrayCaptureHost.Stop);
