@@ -21,14 +21,14 @@ internal static class DockAppGroupTheme
     private static Brush Selection=>Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush("#44444A");
     private static Brush SelectedInk=>Accessibility.HighContrast?SystemColors.HighlightTextBrush:Ink;
     // Own colours may be dark, so the text on them follows their lightness.
-    private static Brush ReadableOnAccent(){var c=ThemePalette.Accent(ThemeSurface.Dock);return UI.Brush(.2126*c.R+.7152*c.G+.0722*c.B>140?"#1D1D20":"#FFFFFF");}
+    private static Brush ReadableOnAccent(){var c=ThemePalette.LiveAccent(ThemeSurface.Dock);return UI.Brush(.2126*c.R+.7152*c.G+.0722*c.B>140?"#1D1D20":"#FFFFFF");}
     internal static void Apply(StableWindow window)
     {
         MayFinderAppearance.Preserve(window);ThemeInk.SetTone(window,Tone.Fixed);
         window.Background=Surface;window.Foreground=Ink;
         foreach(var (key,brush) in new (string,Brush)[]{("ControlFill",Fill),("ControlBorder",Line),("ControlText",Ink),("SelectionFill",Selection),("SelectionText",SelectedInk),
             ("PopupFill",Fill),("PopupText",Ink),("PopupBorder",Line),("PopupSelectionFill",Selection),("PopupSelectionText",SelectedInk),
-            ("Accent",Accessibility.HighContrast?SystemColors.HighlightBrush:ThemePalette.AccentBrush(ThemeSurface.Dock)),("AccentText",Accessibility.HighContrast?SystemColors.HighlightTextBrush:ReadableOnAccent()),
+            ("Accent",Accessibility.HighContrast?SystemColors.HighlightBrush:ThemePalette.LiveAccentBrush(ThemeSurface.Dock)),("AccentText",Accessibility.HighContrast?SystemColors.HighlightTextBrush:ReadableOnAccent()),
             ("CheckedFill",Selection),("CheckedText",SelectedInk),("SwitchKnob",Ink)})window.Resources[key]=brush;
         window.SourceInitialized+=(_,_)=>
         {

@@ -153,7 +153,7 @@ internal sealed partial class CornerStartWindow
             button.HorizontalContentAlignment=System.Windows.HorizontalAlignment.Stretch;
             var row=new System.Windows.Controls.Grid();row.ColumnDefinitions.Add(new(){Width=new System.Windows.GridLength(28)});row.ColumnDefinitions.Add(new());
             var iconHost=new System.Windows.Controls.Grid{Width=20,Height=20,HorizontalAlignment=System.Windows.HorizontalAlignment.Left,VerticalAlignment=System.Windows.VerticalAlignment.Center};
-            var fallback=StartLineIcons.Create(item.Kind=="Downloaded"?"download":item.Kind=="Recently installed"?"grid":"notes",18,ThemePalette.AccentBrush(ThemeSurface.Start,settings));iconHost.Children.Add(fallback);
+            var fallback=StartLineIcons.Create(item.Kind=="Downloaded"?"download":item.Kind=="Recently installed"?"grid":"notes",18,ThemePalette.LiveAccentBrush(ThemeSurface.Start,settings));iconHost.Children.Add(fallback);
             if(shellIcons){var icon=new ShortcutIcon(shortcut){Width=20,Height=20};icon.AvailabilityChanged+=loaded=>fallback.Visibility=loaded?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;iconHost.Children.Add(icon);}
             row.Children.Add(iconHost);var labels=new System.Windows.Controls.StackPanel{VerticalAlignment=System.Windows.VerticalAlignment.Center};System.Windows.Controls.Grid.SetColumn(labels,1);
             var name=UI.Text(item.Name,11.5,palette.Ink);name.TextWrapping=System.Windows.TextWrapping.NoWrap;name.TextTrimming=System.Windows.TextTrimming.CharacterEllipsis;labels.Children.Add(name);

@@ -48,7 +48,7 @@ public sealed partial class OverlayWindow
         ProgressOperationState.Paused=>"pause",ProgressOperationState.Cancelled=>"x",ProgressOperationState.Failed=>"warning-triangle",ProgressOperationState.Completed=>"check",_=>operation.Icon
     };
     private Brush StateBrush(ProgressOperationState state)=>state is ProgressOperationState.Running or ProgressOperationState.Completed
-        ?ThemePalette.AccentBrush(ThemeSurface.Island,app.Settings):UI.Brush(state switch
+        ?ThemePalette.LiveAccentBrush(ThemeSurface.Island,app.Settings):UI.Brush(state switch
     {
         ProgressOperationState.Paused=>"#E8C468",ProgressOperationState.Cancelled=>"#A9AFB9",_=>"#E58B8B"
     });
