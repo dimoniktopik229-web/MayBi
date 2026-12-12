@@ -75,7 +75,12 @@ internal static class MayBiReleaseDownload
             throw new InterruptedException("The download took too long.");
         }
         catch(OperationCanceledException){keepPartial=true;throw;}   // Paused by the person: continue later.
-        finally{if(!keepPartial && File.Exists(partial))File.Delete(partial);}
+        finally
+        {
+            // An empty part saves nothing for the next try.
+            try{if(File.Exists(partial) && (!keepPartial || new FileInfo(partial).Length==0))File.Delete(partial);}
+            catch(Exception error) when(keepPartial && error is IOException or UnauthorizedAccessException){}
+        }
     }
     private static async Task Fetch(HttpClient http,MayBiInstaller asset,string partial,TimeSpan stallLimit,IProgress<int>? progress,CancellationToken token)
     {
