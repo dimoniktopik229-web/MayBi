@@ -161,25 +161,50 @@ internal static class CursorArt
     }
 
     // A one-image .cur: a 32-bit bitmap with straight alpha, an empty mask and the hotspot.
-    internal static byte[] Cursor(BitmapSource image,Point hotspot)
+    internal static byte[] Cursor(BitmapSource image,Point hotspot)=>Cursor([image],hotspot);
+
+    // A .cur file may hold the same cursor at several sizes; Windows picks the one that matches the
+    // pointer size and display scale it needs, so the cursor stays sharp at 125 %, 150 % and 200 %
+    // instead of being stretched from one picture.
+    internal static byte[] Cursor(IReadOnlyList<BitmapSource> images,Point hotspot)
     {
-        var pixels=new FormatConvertedBitmap(image,PixelFormats.Bgra32,null,0);
-        int width=pixels.PixelWidth,height=pixels.PixelHeight,stride=width*4;
-        var data=new byte[stride*height];pixels.CopyPixels(data,stride,0);
-        int maskStride=(width+31)/32*4,imageBytes=40+data.Length+maskStride*height;
-        double scale=width/32.0;
+        var entries=new List<(int Width,int Height,byte[] Data,int HotX,int HotY)>();
+        foreach(var image in images)
+        {
+            var pixels=new FormatConvertedBitmap(image,PixelFormats.Bgra32,null,0);
+            int width=pixels.PixelWidth,height=pixels.PixelHeight,stride=width*4;
+            var data=new byte[stride*height];pixels.CopyPixels(data,stride,0);
+            int maskStride=(width+31)/32*4;
+            double scale=width/32.0;
+            using var body=new MemoryStream();using var bodyWriter=new BinaryWriter(body);
+            bodyWriter.Write(40);bodyWriter.Write(width);bodyWriter.Write(height*2);bodyWriter.Write((short)1);bodyWriter.Write((short)32);bodyWriter.Write(0);
+            bodyWriter.Write(data.Length+maskStride*height);bodyWriter.Write(0);bodyWriter.Write(0);bodyWriter.Write(0);bodyWriter.Write(0);
+            for(int row=height-1;row>=0;row--)bodyWriter.Write(data,row*stride,stride);
+            bodyWriter.Write(new byte[maskStride*height]);
+            bodyWriter.Flush();
+            entries.Add((width,height,body.ToArray(),Math.Clamp((int)Math.Round(hotspot.X*scale),0,width-1),Math.Clamp((int)Math.Round(hotspot.Y*scale),0,height-1)));
+        }
         using var stream=new MemoryStream();using var writer=new BinaryWriter(stream);
-        writer.Write((short)0);writer.Write((short)2);writer.Write((short)1);
-        writer.Write((byte)(width>=256?0:width));writer.Write((byte)(height>=256?0:height));writer.Write((byte)0);writer.Write((byte)0);
-        writer.Write((short)Math.Clamp((int)Math.Round(hotspot.X*scale),0,width-1));writer.Write((short)Math.Clamp((int)Math.Round(hotspot.Y*scale),0,height-1));
-        writer.Write(imageBytes);writer.Write(22);
-        writer.Write(40);writer.Write(width);writer.Write(height*2);writer.Write((short)1);writer.Write((short)32);writer.Write(0);
-        writer.Write(data.Length+maskStride*height);writer.Write(0);writer.Write(0);writer.Write(0);writer.Write(0);
-        for(int row=height-1;row>=0;row--)writer.Write(data,row*stride,stride);
-        writer.Write(new byte[maskStride*height]);
+        writer.Write((short)0);writer.Write((short)2);writer.Write((short)entries.Count);
+        int offset=6+16*entries.Count;
+        foreach(var entry in entries)
+        {
+            writer.Write((byte)(entry.Width>=256?0:entry.Width));writer.Write((byte)(entry.Height>=256?0:entry.Height));writer.Write((byte)0);writer.Write((byte)0);
+            writer.Write((short)entry.HotX);writer.Write((short)entry.HotY);
+            writer.Write(entry.Data.Length);writer.Write(offset);
+            offset+=entry.Data.Length;
+        }
+        foreach(var entry in entries)writer.Write(entry.Data);
         writer.Flush();return stream.ToArray();
     }
 
+    // The sizes written into one cursor file: the chosen size and the sizes Windows asks for on scaled displays.
+    internal static int[] CursorFileSizes(int size)=>new[]{1,1.25,1.5,1.75,2,2.5,3}.Select(factor=>(int)Math.Round(size*factor)).Where(pixels=>pixels<=256).Distinct().ToArray();
+
     internal static byte[] Cursor(string role,Shape shape,Palette palette,int size,bool shadow,Color accent)=>
         Cursor(Render(role,shape,palette,size,shadow,accent),Roles.First(item=>item.Role==role).Hotspot);
+
+    // The file Windows gets: the cursor at every size a display may ask for.
+    internal static byte[] CursorFile(string role,Shape shape,Palette palette,int size,bool shadow,Color accent)=>
+        Cursor(CursorFileSizes(size).Select(pixels=>Render(role,shape,palette,pixels,shadow,accent)).ToList(),Roles.First(item=>item.Role==role).Hotspot);
 }
