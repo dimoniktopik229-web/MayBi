@@ -151,25 +151,40 @@ internal sealed class DesktopSceneWallpaper : IVideoWallpaper
     {
         if (disposed || faulted) return;
         bool first = displayedFrameNumber == 0;
-        long frameNumber;
-        lock (frameSync)
-        {
-            presentationScheduled = false;
-            if (!first && resume != null) return;
-            (queuedFrame, displayFrame) = (displayFrame, queuedFrame);
-            frameNumber = queuedFrameNumber;
-        }
+        bool locked = false;
         try
         {
-            // WritePixels normally waits for the render thread. After the first
-            // frame, skip this update when that thread still owns the buffer.
-            if (!first && !bitmap.TryLock(new Duration(TimeSpan.Zero))) return;
-            try { bitmap.WritePixels(frameRectangle, displayFrame, stride, 0); }
-            finally { if (!first) bitmap.Unlock(); }
+            // WritePixels normally waits for the render thread. After the first frame, a busy
+            // buffer is retried a few milliseconds later with whatever frame is newest then,
+            // instead of dropping this frame and waiting for the next one (visible judder at
+            // 15-30 FPS). The frame is only taken from the queue once the buffer is ours.
+            if (!first)
+            {
+                if (!bitmap.TryLock(new Duration(TimeSpan.Zero))) { _ = RetryPresentationAsync(); return; }
+                locked = true;
+            }
+            long frameNumber;
+            lock (frameSync)
+            {
+                presentationScheduled = false;
+                if (!first && resume != null) return;
+                (queuedFrame, displayFrame) = (displayFrame, queuedFrame);
+                frameNumber = queuedFrameNumber;
+            }
+            bitmap.WritePixels(frameRectangle, displayFrame, stride, 0);
             displayedFrameNumber = frameNumber;
             if (first) layer.Show();
         }
         catch (Exception error) { ReportFailure(error); }
+        finally { if (locked) bitmap.Unlock(); }
+    }
+
+    private async Task RetryPresentationAsync()
+    {
+        try { await Task.Delay(4, lifetime.Token).ConfigureAwait(true); }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException) { return; }
+        if (disposed || faulted) return;
+        _ = dispatcher.InvokeAsync(PresentLatestFrame, DispatcherPriority.Background);
     }
 
     private void ReportFailure(Exception error)
