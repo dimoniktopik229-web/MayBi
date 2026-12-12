@@ -149,6 +149,16 @@ internal sealed class ActionHintWindow : StableWindow
             Math.Round(Math.Clamp(top, display.Top, Math.Max(display.Top, display.Bottom - height))), width, height);
     }
 
+    // The slot beside the island that the activity capsule and the power countdown use (screen pixels).
+    internal static Rect? CompanionSlot(Rect island)
+    {
+        var screen = Forms.Screen.FromPoint(new System.Drawing.Point((int)(island.Left + island.Width / 2), (int)(island.Top + island.Height / 2)));
+        var b = screen.Bounds;
+        return CompanionSlot(island, new Rect(b.Left, b.Top, b.Width, b.Height), Native.Scale(screen));
+    }
+
+    internal static Rect? CompanionSlot(Rect island, Rect display, double scale) => PowerDropPlacement.Place(island, display, scale)?.Bounds;
+
     private static readonly Color Accent = Color.FromRgb(0xFF, 0xB4, 0x54);
 
     private static FrameworkElement HintIcon(ActionHint hint)
