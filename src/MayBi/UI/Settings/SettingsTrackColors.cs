@@ -39,6 +39,7 @@ public sealed partial class SettingsWindow
             samples.Add(new("Now playing", app.AmbientAudio.CoverColors, artwork));
         samples.AddRange(TrackSamples);
         var sample = samples[0];
+        Action refresh = () => { };
 
         // One brush per part, animated between colors the way the real parts are.
         var live = TrackParts.ToDictionary(p => p.Part, _ => new SolidColorBrush(Colors.White), StringComparer.Ordinal);
@@ -64,7 +65,7 @@ public sealed partial class SettingsWindow
         ((FrameworkElement)badge.Child).HorizontalAlignment = HorizontalAlignment.Center;
         ((FrameworkElement)badge.Child).VerticalAlignment = VerticalAlignment.Center;
         var details = new StackPanel();
-        var power = GeneralSwitch(s.TrackColorsEnabled, value => { s.TrackColorsEnabled = value; Refresh(); });
+        var power = GeneralSwitch(s.TrackColorsEnabled, value => { s.TrackColorsEnabled = value; refresh(); });
         UI.LocalizedName(power, "Colors from music");
         power.VerticalAlignment = VerticalAlignment.Top;
         var header = new DockPanel { LastChildFill = true, Margin = new(0, 0, 0, 14) };
@@ -127,13 +128,13 @@ public sealed partial class SettingsWindow
         left.Children.Add(strengthRow);
         void ShowStrength() => strengthValue.Text = strength.Value.ToString("0", Localization.DisplayCulture) + " %";
         ShowStrength();
-        strength.ValueChanged += (_, e) => { s.TrackColorStrength = e.NewValue / 100; ShowStrength(); Refresh(); };
+        strength.ValueChanged += (_, e) => { s.TrackColorStrength = e.NewValue / 100; ShowStrength(); refresh(); };
 
         // Which cover color.
         left.Children.Add(Heading("Color from the cover"));
         string[] sources = ["Main color", "Second color", "Blend"];
         var source = Segmented("Color from the cover", sources.Select(Localization.Text).ToArray(), Math.Max(0, Array.IndexOf(TrackColorPolicy.Sources, s.TrackColorSource)),
-            at => { s.TrackColorSource = TrackColorPolicy.Sources[at]; Refresh(); });
+            at => { s.TrackColorSource = TrackColorPolicy.Sources[at]; refresh(); });
         source.Host.HorizontalAlignment = HorizontalAlignment.Left; source.Host.Margin = new(0, 0, 0, 14);
         left.Children.Add(source.Host);
 
@@ -145,13 +146,13 @@ public sealed partial class SettingsWindow
         right.Children.Add(Heading("Transition"));
         string[] speeds = ["Quick", "Smooth", "Slow"];
         var speed = Segmented("Transition", speeds.Select(Localization.Text).ToArray(), Math.Max(0, Array.IndexOf(TrackColorPolicy.Speeds, s.TrackColorSpeed)),
-            at => { s.TrackColorSpeed = TrackColorPolicy.Speeds[at]; Refresh(); });
+            at => { s.TrackColorSpeed = TrackColorPolicy.Speeds[at]; refresh(); });
         speed.Host.HorizontalAlignment = HorizontalAlignment.Left; speed.Host.Margin = new(0, 0, 0, 14);
         right.Children.Add(speed.Host);
 
         right.Children.Add(Heading("When music pauses"));
         var paused = Segmented("When music pauses", [Localization.Text("Return to my colors"), Localization.Text("Keep song colors")], s.TrackColorKeepWhenPaused ? 1 : 0,
-            at => { s.TrackColorKeepWhenPaused = at == 1; Refresh(); });
+            at => { s.TrackColorKeepWhenPaused = at == 1; refresh(); });
         paused.Host.HorizontalAlignment = HorizontalAlignment.Left;
         right.Children.Add(paused.Host);
 
@@ -194,7 +195,7 @@ public sealed partial class SettingsWindow
                 parts.Children.Add(TrackPartChip(caption, icon, on, live[part], () =>
                 {
                     if (on) s.TrackColorParts.Remove(part); else s.TrackColorParts.Add(part);
-                    Refresh();
+                    refresh();
                 }));
             }
 
@@ -202,10 +203,10 @@ public sealed partial class SettingsWindow
             foreach (var style in TrackColorPolicy.Styles)
             {
                 var shaped = TrackColorPolicy.Shape(TrackColorPolicy.Pick(sample.Palette, s.TrackColorSource), style);
-                styles.Children.Add(TrackStyleTile(style, shaped, s.TrackColorStyle == style, () => { s.TrackColorStyle = style; Refresh(); }));
+                styles.Children.Add(TrackStyleTile(style, shaped, s.TrackColorStyle == style, () => { s.TrackColorStyle = style; refresh(); }));
             }
         }
-        void Refresh() { Save(); Paint(); }
+        refresh = () => { Save(); Paint(); };
         Paint();
         return ColorCard(body);
     }
