@@ -33,6 +33,13 @@ internal static class ActionHintsTests
         check("The action capsule moves left of the left capsule when the right has no room",leftSide.Right<=1300&&leftSide.Left>=0);
         var below=ActionHintWindow.Place(new Rect(100,0,320,40),new Rect(0,0,420,1080),new Size(300,40),"Top",1,new[]{new Rect(424,0,0.5,38),new Rect(0,0,95,38)});
         check("With no room beside the island the action capsule hangs under it",below.Top>=40);
+        var slot=ActionHintWindow.CompanionSlot(island,display,1);
+        check("The activity slot is beside the island",slot is Rect s0&&s0.Left>=island.Right&&s0.Top<island.Bottom);
+        var noTools=ActionHintWindow.Place(island,display,new Size(150,40),"Top",1,new[]{slot!.Value,traffic});
+        check("Without the right capsule the action capsule keeps clear of the activity capsule",noTools.Left>=slot.Value.Right&&noTools.Top==0);
+        var reelOpen=new Rect(slot.Value.Left,0,96,120);
+        var unfolded=ActionHintWindow.Place(island,display,new Size(340,160),"Top",1,new[]{slot.Value,reelOpen,tools,traffic});
+        check("The unfolded action capsule keeps clear of the open activity carousel",!unfolded.IntersectsWith(reelOpen)&&!unfolded.IntersectsWith(tools));
         string path=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"maybi-hints-"+Guid.NewGuid().ToString("N")+".txt");
         try
         {
