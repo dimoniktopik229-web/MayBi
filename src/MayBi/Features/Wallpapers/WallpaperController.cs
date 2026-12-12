@@ -361,10 +361,31 @@ internal sealed class WallpaperController:IDisposable
     }
     internal static IReadOnlyList<WallpaperProperty> ReadProperties(WallpaperEntry entry)=>
         Path.GetExtension(entry.Path).Equals(".json",StringComparison.OrdinalIgnoreCase)?WallpaperEngineClient.ReadProperties(entry.Path):Array.Empty<WallpaperProperty>();
-    private static Dictionary<string,JsonElement> WebProperties(IReadOnlyList<WallpaperProperty> available,IReadOnlyDictionary<string,JsonElement> values)
+    private Dictionary<string,JsonElement> WebProperties(IReadOnlyList<WallpaperProperty> available,IReadOnlyDictionary<string,JsonElement> values)
     {
         var overrides=WallpaperEngineClient.Validate(values.Where(x=>available.Any(p=>p.Key==x.Key)).ToDictionary(x=>x.Key,x=>x.Value),available);
-        return available.ToDictionary(p=>p.Key,p=>overrides.TryGetValue(p.Key,out var value)?value:p.Value);
+        var result=available.ToDictionary(p=>p.Key,p=>overrides.TryGetValue(p.Key,out var value)?value:p.Value);
+        // "Colors from music" lends the song's color to the wallpaper's own scheme color.
+        // The saved choice is never changed, so turning it off restores the wallpaper.
+        if(trackScheme is {} song&&result.ContainsKey(TrackSchemeKey))result[TrackSchemeKey]=JsonSerializer.SerializeToElement(TrackColorPolicy.SchemeColor(song));
+        return result;
+    }
+    private const string TrackSchemeKey="schemecolor";
+    private System.Windows.Media.Color? trackScheme;
+    internal void SetTrackScheme(System.Windows.Media.Color? color)
+    {
+        if(trackScheme==color)return;
+        trackScheme=color;
+        foreach(var video in videos.Values.ToArray())
+        {
+            if(video.Entry.Kind!="Web"||video.Surface is not IWebWallpaperSurface surface||!surface.Alive)continue;
+            try
+            {
+                var available=ReadProperties(video.Entry);
+                if(available.Any(p=>p.Key==TrackSchemeKey))surface.SetProperties(WebProperties(available,video.Assignment.Properties));
+            }
+            catch(Exception ex){log(ex);}
+        }
     }
     internal void Stop()
     {

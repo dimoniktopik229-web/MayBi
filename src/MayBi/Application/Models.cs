@@ -144,6 +144,7 @@ public sealed partial class Settings
     {
         HomePinnedSettings=HomePinRegistry.Normalize(HomePinnedSettings);
         NormalizePresetSchedule();
+        NormalizeTrackColors();
         NormalizeLocalMedia();
         NormalizeNativeRunDialog();
         NormalizeNativeSettingsStyler();

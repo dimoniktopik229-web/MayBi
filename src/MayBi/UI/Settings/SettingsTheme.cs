@@ -28,7 +28,7 @@ internal static class SettingsTheme
     // there the readable ink takes over as the signal color.
     internal static Brush AccentOn(ThemeSurface surface,bool lightSurface,Brush ink,Settings? settings=null)
     {
-        var brush=ThemePalette.AccentBrush(surface,settings);
+        var brush=ThemePalette.LiveAccentBrush(surface,settings);
         var c=brush.Color;
         return lightSurface&&(.2126*c.R+.7152*c.G+.0722*c.B)/255>.7?ink:brush;
     }

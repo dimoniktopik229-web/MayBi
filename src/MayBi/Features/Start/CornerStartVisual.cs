@@ -149,8 +149,8 @@ internal static class CornerStartVisual
                 new LinearGradientBrush(UI.Brush("#DCE1E6").Color,UI.Brush("#CCD3DB").Color,90):
                 new LinearGradientBrush(UI.Brush("#3DFFFFFF").Color,UI.Brush("#20FFFFFF").Color,90)):Brushes.Transparent;
             button.BorderThickness=selected?new Thickness(.7):new Thickness(0);
-            button.BorderBrush=selected&&!Accessibility.HighContrast&&!ThemePalette.UsesDefault(ThemeSurface.Start,settings)
-                ?ThemePalette.AccentBrush(ThemeSurface.Start,settings):palette.Line;
+            button.BorderBrush=selected&&!Accessibility.HighContrast&&(!ThemePalette.UsesDefault(ThemeSurface.Start,settings)||ThemePalette.FollowsMusic(ThemeSurface.Start,settings))
+                ?ThemePalette.LiveAccentBrush(ThemeSurface.Start,settings):palette.Line;
             if(button.Content is Border {Tag:"StartLineIcon"} icon)icon.Background=selected&&Accessibility.HighContrast?SystemColors.HighlightTextBrush:palette.Ink;
         }
     }
