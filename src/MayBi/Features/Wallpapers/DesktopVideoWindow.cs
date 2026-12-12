@@ -54,7 +54,14 @@ internal sealed class DesktopVideoWindow:IVideoWallpaper
         // VideoDrawing can be presented by both desktop and Library. MediaPlayer
         // remains the single decoder, audio owner and playback clock.
         video.Player=media;sharedImage=new(video);presenter.Source=sharedImage;
-        media.MediaOpened+=(_,_)=>{opened=true;video.Rect=new(0,0,Math.Max(1,media.NaturalVideoWidth),Math.Max(1,media.NaturalVideoHeight));if(paused)media.Pause();else media.Play();};
+        media.MediaOpened+=(_,_)=>
+        {
+            if(disposed)return;
+            opened=true;video.Rect=new(0,0,Math.Max(1,media.NaturalVideoWidth),Math.Max(1,media.NaturalVideoHeight));if(paused)media.Pause();else media.Play();
+            // The host stays hidden until the decoder has a picture, so the previous wallpaper
+            // (kept frozen by the controller) is replaced without a black flash.
+            if(Native.IsWindow(handle))Native.ShowWindow(handle,4); // SW_SHOWNOACTIVATE
+        };
         media.MediaEnded+=(_,_)=>{if(disposed)return;media.Position=TimeSpan.Zero;if(!paused)media.Play();};
         media.MediaFailed+=(_,args)=>{if(disposed)return;media.Close();failed(args.ErrorException??new InvalidOperationException(Localization.Text("Windows could not decode this video.")));};
         try
@@ -67,7 +74,7 @@ internal sealed class DesktopVideoWindow:IVideoWallpaper
             };
             renderer=new HwndSource(parameters){RootVisual=root};
             renderer.CompositionTarget.BackgroundColor=Colors.Black;
-            Position();Native.ShowWindow(handle,4); // SW_SHOWNOACTIVATE
+            Position();
             media.Open(new Uri(path,UriKind.Absolute));media.Play();
         }
         catch{Dispose();throw;}
