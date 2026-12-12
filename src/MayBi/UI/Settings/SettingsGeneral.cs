@@ -14,6 +14,8 @@ namespace MayBi;
 public sealed partial class SettingsWindow
 {
     // Same question the window asks on close, so Quit and Uninstall cannot silently drop a pending draft.
+    // An automatic update waits while the person has changes here that are not applied yet.
+    internal bool HasUnappliedChanges=>draftPending&&settingsDraft.IsDirty;
     private bool ConfirmDiscardUnapplied()=>app.DiagnosticMode||!draftPending||!settingsDraft.IsDirty||
         MessageBox.Show(this,Localization.Text("Discard unapplied settings changes?"),Title,MessageBoxButton.OKCancel,MessageBoxImage.Question)==MessageBoxResult.OK;
     private sealed record GeneralOption(string Id, string Title, string Description, string Glyph);
