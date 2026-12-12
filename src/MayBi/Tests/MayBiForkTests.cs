@@ -96,8 +96,9 @@ internal static class MayBiForkTests
             var release=new MayBiRelease(version,new Uri(url+"tag/v"+version))
             {Installer=new(new Uri(url+"download/v"+version+"/"+RuntimePlatform.SetupAsset),1024,new string('A',64))};
             bool stopped=false;var clock=System.Diagnostics.Stopwatch.StartNew();
-            try{MayBiReleaseDownload.Download(identity,release,root,OfficialUpdates.VerifyFile,(_,_)=>{},new StalledNetwork(),stall:TimeSpan.FromMilliseconds(300)).GetAwaiter().GetResult();}
-            catch(OperationCanceledException){stopped=true;}
+            // A silent connection is tried once more, then reported as dropped (not as a pause by the person).
+            try{MayBiReleaseDownload.Download(identity,release,root,OfficialUpdates.VerifyFile,(_,_)=>{},new StalledNetwork(),stall:TimeSpan.FromMilliseconds(300),retryDelays:new[]{TimeSpan.Zero}).GetAwaiter().GetResult();}
+            catch(MayBiReleaseDownload.InterruptedException error){stopped=MayBiReleaseDownload.Classify(error)==MayBiReleaseDownload.Problem.Interrupted;}
             Assert(stopped && clock.Elapsed<TimeSpan.FromSeconds(20) && Directory.GetFiles(root,"*.partial").Length==0);
             Assert(MayBiReleaseDownload.StallLimit>=TimeSpan.FromMinutes(1) && MayBiReleaseDownload.TotalLimit>=TimeSpan.FromHours(1));
         });
