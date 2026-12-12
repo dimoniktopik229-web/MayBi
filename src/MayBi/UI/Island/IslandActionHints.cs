@@ -145,7 +145,11 @@ public sealed partial class OverlayWindow
             {
                 if (finder.RightCapsuleScreenBounds() is Rect right) avoid.Add(right);
                 if (finder.LeftCapsuleScreenBounds() is Rect leftBounds) avoid.Add(leftBounds);
+                avoid.AddRange(finder.ActivityScreenBounds());
             }
+            // The slot beside the island belongs to the activity capsule and the power countdown, even while
+            // they are hidden, so the hint never lands on them when they appear (or when the right capsule is off).
+            if ((app.MayFinder != null || powerCountdown?.IsVisible == true) && ActionHintWindow.CompanionSlot(island) is Rect slot) avoid.Add(slot);
             hintWindow.Present(hints, hintIndex, app.ActionHints.IsBusy(hints[hintIndex].Id), island, app.Settings.DockEdge, surface.Fill, avoid, animate);
             hintShown = true;
         }
