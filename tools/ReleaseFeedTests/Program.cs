@@ -52,3 +52,76 @@ try {
  Assert(!Directory.GetFiles(rejectedFolder).Any());
  Console.WriteLine("PASS untrusted redirect, forged upstream asset and executable inspection rejection without ready files");
 }finally{if(Directory.Exists(rejectedFolder))Directory.Delete(rejectedFolder,true);}
+
+// Resume: a dropped or silent connection continues from the saved bytes instead of starting over.
+string resumeFolder=Path.Combine(Path.GetTempPath(),"MayBi-download-resume-"+Guid.NewGuid());
+try {
+ byte[] payload=Enumerable.Range(0,1000).Select(i=>(byte)(i*7)).ToArray();
+ string payloadHash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(payload));
+ string Big()=>JsonSerializer.Serialize(new {tag_name="v3.0.0",html_url="https://github.com/someone/MayBi/releases/tag/v3.0.0",draft=false,prerelease=false,assets=new[]{new {name=MayBi.RuntimePlatform.SetupAsset,browser_download_url="https://github.com/someone/MayBi/releases/download/v3.0.0/"+MayBi.RuntimePlatform.SetupAsset,size=1000L,digest="sha256:"+payloadHash}}});
+ var big=feed.Parse(Big(),new(2,0,0))!;
+ void Check(string path,string hash){Assert(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)))==hash);}
+ var none=new[]{TimeSpan.Zero,TimeSpan.Zero};
+ var dropped=new ResumeTransport(payload,300);
+ string done=await MayBiReleaseDownload.Download(feed,big,resumeFolder,(p,h)=>{if(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(p)))!=h)throw new System.IO.InvalidDataException("hash");},(_,_)=>{},dropped,retryDelays:none);
+ Assert(File.ReadAllBytes(done).SequenceEqual(payload) && dropped.Ranges.SequenceEqual(new long?[]{null,300}) && !Directory.GetFiles(resumeFolder,"*.partial").Any());
+ File.Delete(done);
+ var silent=new ResumeTransport(payload,450,stallFirst:true);
+ done=await MayBiReleaseDownload.Download(feed,big,resumeFolder,Check,(_,_)=>{},silent,stall:TimeSpan.FromMilliseconds(200),retryDelays:none);
+ Assert(File.ReadAllBytes(done).SequenceEqual(payload) && silent.Ranges.SequenceEqual(new long?[]{null,450}));
+ File.Delete(done);
+ using(var pause=new CancellationTokenSource()) {
+  var paused=new ResumeTransport(payload,600,stallFirst:true);
+  var running=MayBiReleaseDownload.Download(feed,big,resumeFolder,Check,(_,_)=>{},paused,pause.Token,retryDelays:none);
+  await Task.Delay(300);pause.Cancel();
+  try {await running;throw new InvalidOperationException("Paused download completed");}catch(OperationCanceledException){}
+  Assert(MayBiReleaseDownload.Classify(new OperationCanceledException())==MayBiReleaseDownload.Problem.Cancelled);
+  string saved=MayBiReleaseDownload.PartialPath(resumeFolder,new(3,0,0),payloadHash);
+  Assert(File.Exists(saved) && new FileInfo(saved).Length==600);
+  var later=new ResumeTransport(payload);
+  done=await MayBiReleaseDownload.Download(feed,big,resumeFolder,Check,(_,_)=>{},later,retryDelays:none);
+  Assert(File.ReadAllBytes(done).SequenceEqual(payload) && later.Ranges.SequenceEqual(new long?[]{600}) && !File.Exists(saved));
+ }
+ var gone=new ResumeTransport(payload,100);
+ try {await MayBiReleaseDownload.Download(feed,big,resumeFolder,Check,(_,_)=>{},gone,retryDelays:Array.Empty<TimeSpan>());throw new InvalidOperationException("Dropped download completed");}
+ catch(MayBiReleaseDownload.InterruptedException error){Assert(MayBiReleaseDownload.Classify(error)==MayBiReleaseDownload.Problem.Interrupted);}
+ Assert(new FileInfo(MayBiReleaseDownload.PartialPath(resumeFolder,new(3,0,0),payloadHash)).Length==100);
+ Console.WriteLine("PASS installer download resumes after a drop, a stall and a pause, and keeps the saved part when it gives up");
+}finally{if(Directory.Exists(resumeFolder))Directory.Delete(resumeFolder,true);}
+
+// Pruning removes only this updater's old installers and unfinished downloads.
+string pruneFolder=Path.Combine(Path.GetTempPath(),"MayBi-download-prune-"+Guid.NewGuid());
+try {
+ Directory.CreateDirectory(pruneFolder);
+ string[] names={"v2.26.7-MayBi-win-x64-Setup.exe","v2.26.8-MayBi-win-x64-Setup.exe","v2.26.9-MayBi-win-x64-Setup.exe","v2.26.7-0123456789ABCDEF.partial","v2.26.9-0123456789ABCDEF.partial",Guid.NewGuid().ToString("N")+".partial","notes.txt","MayBi-Setup.exe"};
+ foreach(var name in names)File.WriteAllText(Path.Combine(pruneFolder,name),"x");
+ Assert(MayBiReleaseDownload.Prune(pruneFolder,new(2,26,8))==4);
+ Assert(Directory.GetFiles(pruneFolder).Select(Path.GetFileName).OrderBy(x=>x).SequenceEqual(new[]{"MayBi-Setup.exe","notes.txt","v2.26.9-0123456789ABCDEF.partial","v2.26.9-MayBi-win-x64-Setup.exe"}));
+ Assert(MayBiReleaseDownload.Prune(pruneFolder,null,Path.Combine(pruneFolder,"v2.26.9-MayBi-win-x64-Setup.exe"))==1);
+ Assert(Directory.GetFiles(pruneFolder).Length==3 && MayBiReleaseDownload.Prune(Path.Combine(pruneFolder,"missing"),null)==0);
+ Console.WriteLine("PASS pruning keeps other files, newer downloads and the ready installer");
+}finally{if(Directory.Exists(pruneFolder))Directory.Delete(pruneFolder,true);}
+
+Assert(MayBiReleaseDownload.Classify(new MayBiReleaseDownload.NotEnoughSpaceException(10,1))==MayBiReleaseDownload.Problem.NoSpace);
+Assert(MayBiReleaseDownload.Classify(new MayBiReleaseDownload.InterruptedException("lost",new HttpRequestException("offline")))==MayBiReleaseDownload.Problem.Offline);
+Assert(MayBiReleaseDownload.Classify(new HttpRequestException("busy",null,System.Net.HttpStatusCode.ServiceUnavailable))==MayBiReleaseDownload.Problem.Server);
+Assert(MayBiReleaseDownload.Classify(new System.IO.InvalidDataException("hash"))==MayBiReleaseDownload.Problem.Verification);
+Assert(MayBiReleaseDownload.Describe(new Exception("?"))=="Installer download or verification failed. Your app is unchanged.");
+try {MayBiReleaseDownload.EnsureSpace(Path.GetTempPath(),long.MaxValue/2);throw new InvalidOperationException("Impossible space accepted");}catch(MayBiReleaseDownload.NotEnoughSpaceException){}
+MayBiReleaseDownload.EnsureSpace(Path.GetTempPath(),1);
+Console.WriteLine("PASS download problems map to clear messages and free space is checked first");
+
+// Offline or rate-limited background checks back off instead of asking every minute.
+string backoffState=Path.Combine(Path.GetTempPath(),"MayBi-feed-backoff-"+Guid.NewGuid()+".json");
+try {
+ foreach(var (status,text) in new (System.Net.HttpStatusCode?,string)[]{(null,"No internet connection. MayBi will check again later."),(System.Net.HttpStatusCode.Forbidden,"GitHub is limiting checks right now. MayBi will try again later."),(System.Net.HttpStatusCode.BadGateway,"Could not check MayBi releases. Try again later.")}) {
+  var failing=new FailingTransport(status);
+  using var offline=new MayBiReleaseFeed(feed,new(2,0,0),backoffState,failing);
+  await offline.Check();await offline.Check();
+  Assert(failing.Calls==1 && offline.Status==text && offline.LastChecked==null && offline.Available==null);
+  await offline.Check(true);Assert(failing.Calls==2);
+ }
+ var working=new ReleaseTransport();
+ using(var online=new MayBiReleaseFeed(feed,new(2,0,0),backoffState,working)){await online.Check();Assert(online.LastChecked is {} at && DateTimeOffset.UtcNow-at<TimeSpan.FromMinutes(1));}
+ Console.WriteLine("PASS failed background checks wait before trying again and manual checks still run");
+}finally{File.Delete(backoffState);}

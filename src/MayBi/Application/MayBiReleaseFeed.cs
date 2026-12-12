@@ -13,6 +13,10 @@ internal sealed class MayBiReleaseFeed : IDisposable
     private readonly HttpClient http;
     private readonly CancellationTokenSource lifetime=new();
     private DateTimeOffset lastAttempt;
+    // After a failed background check (offline, GitHub busy) wait before asking again instead of every minute.
+    private DateTimeOffset retryAfter;
+    private int failures;
+    internal static readonly TimeSpan[] FailureDelays={TimeSpan.FromMinutes(5),TimeSpan.FromMinutes(15),TimeSpan.FromMinutes(30),TimeSpan.FromHours(1)};
     private Version? announcedVersion;
     private int active;
     internal MayBiReleaseFeed(MayBiReleaseIdentity? identity,Version installed,string statePath,HttpMessageHandler? transport=null)
@@ -30,19 +34,22 @@ internal sealed class MayBiReleaseFeed : IDisposable
     internal MayBiRelease? Available {get;private set;}
     internal Uri? ReleasePage=>Available?.Page??identity?.LatestPage;
     internal string Status {get;private set;}
+    // When GitHub last answered a check in this session.
+    internal DateTimeOffset? LastChecked {get;private set;}
     internal System.Collections.Generic.IReadOnlyList<MayBiReleaseNotes> History {get;private set;}=Array.Empty<MayBiReleaseNotes>();
     internal event Action<MayBiRelease>? UpdateAvailable;
     internal event Action? Changed;
     internal event Action? BackgroundReleaseChecked;
     private void StampAttempt()
     {
-        lastAttempt=DateTimeOffset.UtcNow;
+        lastAttempt=DateTimeOffset.UtcNow;LastChecked=lastAttempt;failures=0;retryAfter=default;
         // Throttle only after the server answered; failure to persist must not prevent a manual check.
         try{File.WriteAllText(statePath,lastAttempt.ToString("O",System.Globalization.CultureInfo.InvariantCulture));}catch(IOException){}catch(UnauthorizedAccessException){}
     }
     internal async Task Check(bool manual=false)
     {
-        if(identity==null || (!manual && DateTimeOffset.UtcNow-lastAttempt<TimeSpan.FromHours(1)) || Interlocked.CompareExchange(ref active,1,0)!=0)return;
+        var now=DateTimeOffset.UtcNow;
+        if(identity==null || (!manual && (now-lastAttempt<TimeSpan.FromHours(1) || now<retryAfter)) || Interlocked.CompareExchange(ref active,1,0)!=0)return;
         bool checkedRelease=false;
         try
         {
@@ -64,14 +71,21 @@ internal sealed class MayBiReleaseFeed : IDisposable
                 UpdateAvailable?.Invoke(release);
             }
         }
-        catch(OperationCanceledException){Status="MayBi release check was cancelled or timed out.";}
-        catch(Exception){Status="Could not check MayBi releases. Try again later.";}
+        catch(OperationCanceledException){Failed();Status="MayBi release check was cancelled or timed out.";}
+        catch(HttpRequestException error) when(error.StatusCode==null){Failed();Status="No internet connection. MayBi will check again later.";}
+        catch(HttpRequestException error) when(error.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests){Failed();Status="GitHub is limiting checks right now. MayBi will try again later.";}
+        catch(Exception){Failed();Status="Could not check MayBi releases. Try again later.";}
         finally
         {
             Interlocked.Exchange(ref active,0);
             Changed?.Invoke();
             if(!manual && checkedRelease && Available?.Installer!=null)BackgroundReleaseChecked?.Invoke();
         }
+    }
+    private void Failed()
+    {
+        retryAfter=DateTimeOffset.UtcNow+FailureDelays[Math.Min(failures,FailureDelays.Length-1)];
+        failures++;
     }
     // Release notes of recent versions for the Updates page. Failures leave the previous list in place.
     internal async Task LoadHistory()
