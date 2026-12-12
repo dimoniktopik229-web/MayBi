@@ -28,6 +28,13 @@ public sealed partial class Settings
     public int WallpaperPauseBusy {get;set;}
     public bool WallpaperPauseLocked {get;set;}=true;
     public bool WallpaperPausePerMonitor {get;set;}=true;
+    // Parallax: image wallpapers follow the pointer in 3D. Off until the person turns it on.
+    public bool WallpaperParallaxEnabled {get;set;}
+    public string WallpaperParallaxStyle {get;set;}="Depth";
+    public int WallpaperParallaxStrength {get;set;}=45;
+    public int WallpaperParallaxSmoothness {get;set;}=60;
+    public bool WallpaperParallaxInvert {get;set;}
+    public bool WallpaperParallaxPauseBattery {get;set;}=true;
     // Live lock screen: MayBi's full-screen wallpaper and clock before Windows locks.
     public bool WallpaperLiveLockEnabled {get;set;}
     public int WallpaperLiveLockIdleMinutes {get;set;}=5;
@@ -45,6 +52,8 @@ public sealed partial class Settings
         if(!WallpaperRenderOptions.ResolutionChoices.Contains(WallpaperSceneResolution))WallpaperSceneResolution="Display";
         if(WallpaperManagerHomeTab is not ("collection" or "workshop"))WallpaperManagerHomeTab="collection";
         if(Array.IndexOf(WallpaperBusyChoices,WallpaperPauseBusy)<0)WallpaperPauseBusy=0;
+        if(!ParallaxOptions.Styles.Contains(WallpaperParallaxStyle))WallpaperParallaxStyle="Depth";
+        WallpaperParallaxStrength=Math.Clamp(WallpaperParallaxStrength,5,100);WallpaperParallaxSmoothness=Math.Clamp(WallpaperParallaxSmoothness,0,100);
         WallpaperLiveLockIdleMinutes=LiveLockPolicy.NormalizeIdleMinutes(WallpaperLiveLockIdleMinutes);
         WallpaperEnginePath??="";WallpaperSceneHostPath??="";WallpaperSceneAssetsPath??="";
         WallpaperLibrary=(WallpaperLibrary??new()).Where(x=>x!=null&&!string.IsNullOrWhiteSpace(x.Path)).DistinctBy(x=>x.Path,StringComparer.OrdinalIgnoreCase).Take(1000).ToList();

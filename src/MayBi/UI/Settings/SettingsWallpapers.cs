@@ -1208,7 +1208,10 @@ public sealed partial class SettingsWindow
         global.ColumnDefinitions.Add(new ColumnDefinition());
         global.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         global.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        var managerCard=WallpaperCard("Wallpaper manager settings",managerPreferences);
+        global.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        var parallaxCard=WallpaperParallaxCard(preferences,s);Grid.SetColumnSpan(parallaxCard,2);
+        global.Children.Add(parallaxCard);
+        var managerCard=WallpaperCard("Wallpaper manager settings",managerPreferences);Grid.SetRow(managerCard,1);
         var performanceCard=WallpaperCard("Performance",performance);
         managerCard.VerticalAlignment=performanceCard.VerticalAlignment=VerticalAlignment.Top;
         global.Children.Add(managerCard);global.Children.Add(performanceCard);
@@ -1274,7 +1277,7 @@ public sealed partial class SettingsWindow
             global.ColumnDefinitions[0].Width=new GridLength(1,GridUnitType.Star);
             global.ColumnDefinitions[1].Width=wide?new GridLength(1,GridUnitType.Star):new GridLength(0);
             Grid.SetColumn(performanceCard,wide?1:0);
-            Grid.SetRow(performanceCard,wide?0:1);
+            Grid.SetRow(performanceCard,wide?1:2);
             performanceCard.Margin=new Thickness(wide?12:0,0,0,12);
         }
         global.SizeChanged+=(_,_)=>ArrangeGlobal();ArrangeGlobal();

@@ -22,6 +22,7 @@ internal interface IVideoWallpaper:IDisposable
     void SetPaused(bool paused);
     void Configure(string placement,double volume);
     void ConfigureAppearance(double brightness,double blur,double speed=1){}
+    void ConfigureParallax(ParallaxOptions options){}
 }
 internal interface IWebWallpaperSurface:IVideoWallpaper
 {
@@ -36,6 +37,7 @@ internal interface IWallpaperDesktop
         IReadOnlyDictionary<string,JsonElement> properties,Action<Exception> failed)=>throw new NotSupportedException();
     IVideoWallpaper CreateScene(string executable,string source,string assets,WallpaperMonitor monitor,string placement,Action<Exception> failed)=>throw new NotSupportedException();
     IVideoWallpaper CreateScene(string executable,string source,string assets,WallpaperMonitor monitor,string placement,Action<Exception> failed,WallpaperRenderOptions options,IReadOnlyDictionary<string,JsonElement>? properties=null)=>CreateScene(executable,source,assets,monitor,placement,failed);
+    IVideoWallpaper CreateParallax(string path,WallpaperMonitor monitor,string placement,ParallaxOptions options,Action<Exception> failed)=>throw new NotSupportedException();
     bool Covered(WallpaperMonitor monitor,bool fullscreen,bool maximized);
     WallpaperCoverage Coverage(WallpaperMonitor monitor,bool fullscreen,bool maximized)=>new(Covered(monitor,fullscreen,maximized),"CoveredWindow");
     IReadOnlyDictionary<string,WallpaperCoverage> CoverageForDisplays(IReadOnlyList<WallpaperMonitor> monitors,bool fullscreen,bool maximized)=>
@@ -78,6 +80,7 @@ internal sealed class WallpaperDesktop:IWallpaperDesktop
         }finally{Marshal.FinalReleaseComObject(desktop);}
     }
     public IVideoWallpaper CreateVideo(string path,WallpaperMonitor monitor,string placement,double volume,Action<Exception> failed)=>new DesktopVideoWindow(path,monitor,placement,volume,failed);
+    public IVideoWallpaper CreateParallax(string path,WallpaperMonitor monitor,string placement,ParallaxOptions options,Action<Exception> failed)=>new DesktopParallaxWallpaper(path,monitor,placement,options,failed);
     public IWebWallpaperSurface CreateWeb(string directory,string file,string data,WallpaperMonitor monitor,double volume,
         IReadOnlyDictionary<string,JsonElement> properties,Action<Exception> failed)=>new DesktopWebWallpaper(directory,file,data,monitor,volume,properties,failed);
     public IVideoWallpaper CreateScene(string executable,string source,string assets,WallpaperMonitor monitor,string placement,Action<Exception> failed)=>new DesktopSceneWallpaper(executable,source,assets,monitor,placement,failed);
