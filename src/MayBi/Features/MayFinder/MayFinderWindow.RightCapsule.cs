@@ -9,6 +9,15 @@ internal sealed partial class MayFinderWindow
     // Screen pixels of the right (tools) or left (traffic) capsule while it is shown, so other companions of the island keep clear of it.
     internal Rect? RightCapsuleScreenBounds()=>ShownBounds(tools);
     internal Rect? LeftCapsuleScreenBounds()=>ShownBounds(traffic);
+    // The activity capsule and its open carousel, while shown.
+    internal System.Collections.Generic.List<Rect> ActivityScreenBounds()
+    {
+        var list=new System.Collections.Generic.List<Rect>();
+        if(activitySurface==null)return list;
+        if(ShownBounds(activitySurface.FrontWindow) is Rect front)list.Add(front);
+        if(ShownBounds(activitySurface.ReelWindow) is Rect reel)list.Add(reel);
+        return list;
+    }
     private Rect? ShownBounds(Window window)
     {
         if(disposed||!window.IsVisible)return null;
