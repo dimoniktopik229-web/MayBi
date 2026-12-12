@@ -123,6 +123,10 @@ internal sealed class WallpaperDesktop:IWallpaperDesktop
                         return true;
                     Native.DwmGetWindowAttribute(window, 14, out int cloaked, sizeof(int));
                     if (cloaked != 0) return true;
+                    // A click-through layered window that fills the screen is an overlay (game bar,
+                    // voice-chat or GPU overlays, screen effects): the desktop stays visible under it,
+                    // so it must not freeze the wallpaper.
+                    if (IsOverlay(Native.GetWindowLongPtr(window, -20).ToInt64())) return true;
 
                     Native.GetWindowThreadProcessId(window, out uint pid);
                     match = new(true, maximized && (zoomed ??= Native.IsZoomed(window)) ? "Maximized" : "Fullscreen", pid);
@@ -134,6 +138,8 @@ internal sealed class WallpaperDesktop:IWallpaperDesktop
         }, IntPtr.Zero);
         return result;
     }
+    // WS_EX_LAYERED together with WS_EX_TRANSPARENT: input passes through to what is below.
+    internal static bool IsOverlay(long extendedStyle) => (extendedStyle & 0x80020) == 0x80020;
     private static IDesktopWallpaper Create()=>(IDesktopWallpaper)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD"))!)!;
 
     // Microsoft IDesktopWallpaper ABI. Remaining methods are kept in vtable order.
@@ -161,5 +167,6 @@ internal sealed class WallpaperDesktop:IWallpaperDesktop
         [DllImport("user32.dll")]internal static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
         [DllImport("user32.dll",CharSet=CharSet.Unicode)]internal static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int length);
         [DllImport("dwmapi.dll")]internal static extern int DwmGetWindowAttribute(IntPtr window,uint attribute,out int value,int size);
+        [DllImport("user32.dll",EntryPoint="GetWindowLongPtrW")]internal static extern IntPtr GetWindowLongPtr(IntPtr window,int index);
     }
 }
