@@ -88,6 +88,30 @@ internal sealed class WallpaperController:IDisposable
         return Directory.Exists(assets)?assets:"";
     }
     private static bool ManagedWallpaper(WallpaperEntry entry,WallpaperAssignment? assignment=null)=>entry.Kind is "Video" or "Web"||entry.Kind=="Engine"&&assignment?.NativeSceneApproved==true;
+    // Parallax runs over a Fill or Stretch image; other placements keep the plain Windows picture.
+    private bool ParallaxWanted(WallpaperEntry entry,WallpaperAssignment assignment)=>entry.Kind=="Image"&&settings.WallpaperParallaxEnabled&&assignment.Placement is "Fill" or "Stretch";
+    internal bool ParallaxRunning=>videos.Values.Any(video=>video.Entry.Kind=="Image"&&video.Surface.Alive);
+    private string CacheRoot=>runtimeStatusPath!=null?Path.GetDirectoryName(Path.GetFullPath(runtimeStatusPath))!:Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MayBi");
+    private string AdjustedImage(WallpaperEntry entry,WallpaperAssignment assignment)=>WallpaperAppearance.AdjustImage(entry.Path,assignment.Brightness,assignment.Blur,Path.Combine(CacheRoot,"wallpaper-image-cache"));
+    // The static picture is already on the desktop, so a parallax problem only logs and leaves it there.
+    private void OpenParallax(WallpaperEntry entry,WallpaperAssignment assignment,WallpaperMonitor monitor)
+    {
+        try{OpenVideo(entry,assignment,monitor);}
+        catch(Exception ex){CloseVideo(monitor.Id);log(ex);}
+    }
+    private void SyncParallax()
+    {
+        foreach(var id in videos.Where(pair=>pair.Value.Entry.Kind=="Image"&&!ParallaxWanted(pair.Value.Entry,pair.Value.Assignment)).Select(pair=>pair.Key).ToArray())CloseVideo(id);
+        if(!settings.WallpaperParallaxEnabled)return;
+        foreach(var assignment in settings.WallpaperAssignments.ToArray())
+        {
+            if(videos.ContainsKey(assignment.Monitor)||pendingScenes.ContainsKey(assignment.Monitor))continue;
+            var entry=settings.WallpaperLibrary.FirstOrDefault(e=>e.Id==assignment.EntryId);
+            if(entry==null||!ParallaxWanted(entry,assignment)||!File.Exists(entry.Path))continue;
+            var monitor=Monitors().FirstOrDefault(m=>m.Id==assignment.Monitor);
+            if(monitor!=null)OpenParallax(entry,assignment,monitor);
+        }
+    }
     internal WallpaperAssignment? FindPreferences(WallpaperEntry entry,IReadOnlyList<WallpaperMonitor> selected)
     {
         if(selected.Count==0)return null;
@@ -124,6 +148,7 @@ internal sealed class WallpaperController:IDisposable
         foreach(var assignment in settings.WallpaperAssignments.ToArray())
         {
             var entry=settings.WallpaperLibrary.FirstOrDefault(e=>e.Id==assignment.EntryId);
+            if(entry!=null&&ParallaxWanted(entry,assignment)&&File.Exists(entry.Path)){var screen=Monitors().FirstOrDefault(m=>m.Id==assignment.Monitor);if(screen!=null)OpenParallax(entry,assignment,screen);continue;}
             if(entry==null||!ManagedWallpaper(entry,assignment)||entry.Kind=="Web"&&!assignment.NativeWebApproved)continue;
             try{var monitor=Monitors().FirstOrDefault(m=>m.Id==assignment.Monitor);if(monitor!=null)OpenVideo(entry,assignment,monitor);}catch(Exception ex){Fail(ex);}
         }
@@ -212,6 +237,7 @@ internal sealed class WallpaperController:IDisposable
             if(SceneBudget(monitor)==pending.Video.RenderOptions)continue;
             try{ReopenPendingScene(pending,monitor);}catch(Exception ex){Fail(ex);}
         }
+        SyncParallax();
         foreach(var active in videos.Values.ToArray())
         {
             try
@@ -222,7 +248,7 @@ internal sealed class WallpaperController:IDisposable
             }
             catch(Exception ex){Fail(ex);}
         }
-        Tick();
+        ConfigureMonitoring();Tick();
     }
     internal void Apply(WallpaperEntry entry,IReadOnlyList<WallpaperMonitor> selected,string placement,double volume,IReadOnlyDictionary<string,JsonElement>? properties=null,double brightness=1,double blur=0,double speed=1)
     {
@@ -249,13 +275,13 @@ internal sealed class WallpaperController:IDisposable
                 ClosePendingScene(monitor.Id);recoveries.Remove(monitor.Id);
                 if(entry.Kind=="Image")
                 {
-                    string cacheRoot=runtimeStatusPath!=null?Path.GetDirectoryName(Path.GetFullPath(runtimeStatusPath))!:Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MayBi");
-                    desktop.ApplyImage(WallpaperAppearance.AdjustImage(entry.Path,assignment.Brightness,assignment.Blur,Path.Combine(cacheRoot,"wallpaper-image-cache")),monitor,placement);
+                    desktop.ApplyImage(AdjustedImage(entry,assignment),monitor,placement);
+                    if(ParallaxWanted(entry,assignment))OpenParallax(entry,assignment,monitor);else CloseVideo(monitor.Id);
                 }
                 else if(entry.Kind=="Engine"){engine.Open(EnginePath,entry.Path,monitor.Index);engine.ApplyProperties(EnginePath,monitor.Index,valid,available);}
                 else if(ManagedWallpaper(entry))OpenVideo(entry,assignment,monitor);
                 else throw new InvalidOperationException(Localization.Text("This wallpaper format is not supported."));
-                if(!ManagedWallpaper(entry))CloseVideo(monitor.Id);
+                if(!ManagedWallpaper(entry)&&entry.Kind!="Image")CloseVideo(monitor.Id);
                 SaveAssignment(assignment);settings.WallpaperEnabled=wallpaperWasEnabled=true;done++;
             }
             catch(Exception ex){log(ex);Status=done>0?"Applied to some displays. Check the remaining displays and try again.":ex.Message;Changed?.Invoke();throw;}
@@ -335,6 +361,7 @@ internal sealed class WallpaperController:IDisposable
             surface=desktop.CreateWeb(directory,relativeFile,Path.Combine(root,"web-wallpaper-runtime",key),monitor,assignment.Volume,
                 WebProperties(ReadProperties(entry),assignment.Properties),Failed);
         }
+        else if(entry.Kind=="Image")surface=desktop.CreateParallax(AdjustedImage(entry,assignment),monitor,assignment.Placement,ParallaxOptions.From(settings),Failed);
         else surface=desktop.CreateVideo(entry.Path,monitor,assignment.Placement,assignment.Volume,Failed);
         try{ConfigureSurface(surface,assignment);}catch{surface.Dispose();throw;}
         Retire(monitor.Id,surface);videos[monitor.Id]=new(entry,assignment,monitor,surface){ProgressAt=Clock()};UpdateLockFeed();
@@ -374,7 +401,7 @@ internal sealed class WallpaperController:IDisposable
         if(disposed||!settings.WallpaperEnabled)return false;
         var saved=settings.WallpaperAssignments.FirstOrDefault(a=>a.Monitor.Equals(monitor,StringComparison.OrdinalIgnoreCase)&&a.EntryId==entryId);
         var entry=settings.WallpaperLibrary.FirstOrDefault(e=>e.Id==entryId);
-        if(saved==null||entry==null||!ManagedWallpaper(entry,saved)||entry.Kind=="Web"&&!saved.NativeWebApproved)return false;
+        if(saved==null||entry==null||!ManagedWallpaper(entry,saved)&&!ParallaxWanted(entry,saved)||entry.Kind=="Web"&&!saved.NativeWebApproved)return false;
         var now=Clock();
         if(!recoveryHistory.TryGetValue(monitor,out var history))recoveryHistory[monitor]=history=new();
         history.RemoveAll(time=>now-time>=RecoveryWindow||time>now);
@@ -398,7 +425,7 @@ internal sealed class WallpaperController:IDisposable
             if(videos.ContainsKey(id)||pendingScenes.ContainsKey(id)||!settings.WallpaperEnabled)continue;
             var monitor=Monitors().FirstOrDefault(m=>m.Id.Equals(id,StringComparison.OrdinalIgnoreCase));
             if(monitor==null||!File.Exists(recovery.Entry.Path))continue;
-            try{OpenVideo(recovery.Entry,recovery.Assignment,monitor,recovery:true);Status=RestoringStatus;Changed?.Invoke();}
+            try{OpenVideo(recovery.Entry,recovery.Assignment,monitor,recovery:true);if(recovery.Entry.Kind!="Image"){Status=RestoringStatus;Changed?.Invoke();}}
             catch(Exception ex)
             {
                 log(ex);
@@ -416,10 +443,11 @@ internal sealed class WallpaperController:IDisposable
         if(double.IsNaN(video.LastPosition)||snapshot.PositionSeconds!=video.LastPosition){video.LastPosition=snapshot.PositionSeconds;video.ProgressAt=now;return false;}
         return now-video.ProgressAt>=StallLimit;
     }
-    private static void ConfigureSurface(IVideoWallpaper surface,WallpaperAssignment assignment)
+    private void ConfigureSurface(IVideoWallpaper surface,WallpaperAssignment assignment)
     {
         surface.Configure(assignment.Placement,assignment.Volume);
         surface.ConfigureAppearance(assignment.Brightness,assignment.Blur,assignment.Speed);
+        surface.ConfigureParallax(ParallaxOptions.From(settings));
     }
     internal void TogglePause(WallpaperEntry? entry=null)
     {
@@ -528,7 +556,8 @@ internal sealed class WallpaperController:IDisposable
             void PauseForPolicy(ActiveVideo video,bool loading=false)
             {
                 var covering=settings.WallpaperPausePerMonitor?covered[video.Monitor.Id]:shared;
-                video.PauseReason=manualPause?"Manual":systemSuspended?"SystemSuspended":disconnected?"SessionDisconnected":pauseForLock?"SessionLocked":battery?"Battery":covering?.Covered==true?covering.Reason:busy&&!loading&&!lockDemand?"Busy":"";
+                bool parallaxBattery=video.Entry.Kind=="Image"&&settings.WallpaperParallaxPauseBattery&&desktop.OnBattery;
+                video.PauseReason=manualPause?"Manual":systemSuspended?"SystemSuspended":disconnected?"SessionDisconnected":pauseForLock?"SessionLocked":battery||parallaxBattery?"Battery":video.Entry.Kind=="Image"&&settings.ReduceMotion?"ReduceMotion":covering?.Covered==true?covering.Reason:busy&&!loading&&!lockDemand?"Busy":"";
                 video.CoveringProcessId=covering?.Covered==true?covering.ProcessId:0;
                 video.Surface.SetPaused(video.PauseReason.Length>0);
             }
@@ -540,6 +569,8 @@ internal sealed class WallpaperController:IDisposable
                 {
                     // Explorer restarted (its desktop windows went with it) or the renderer stopped.
                     CloseVideo(active.Monitor.Id);
+                    // Parallax comes back quietly over the still picture, which stays on the desktop.
+                    if(active.Entry.Kind=="Image"){ScheduleRecovery(active.Entry.Id,active.Monitor.Id);continue;}
                     Status=ScheduleRecovery(active.Entry.Id,active.Monitor.Id)?RestoringStatus:"Explorer restarted. Press Apply to resume this video.";
                     Changed?.Invoke();continue;
                 }
@@ -619,6 +650,8 @@ internal sealed class WallpaperController:IDisposable
         bool opened=videos.Count>0&&videos.Values.All(v=>v.Surface.IsOpened);
         string value=videos.Count==0?"No MayBi video wallpapers are running.":videos.Values.All(v=>v.PauseReason.Length==0)?opened?"Video is playing on the desktop.":"Video is loading.":videos.Values.Any(v=>v.PauseReason.Length==0)?"Video is paused on covered displays and playing on other displays.":
             videos.Values.Any(v=>v.PauseReason=="Manual")?"Video paused manually.":videos.Values.Any(v=>v.PauseReason=="SessionLocked")?"Video paused while Windows is locked.":videos.Values.Any(v=>v.PauseReason=="Battery")?"Video paused on battery power.":"Video paused while an app or game covers the display.";
+        if(videos.Count>0&&videos.Values.All(v=>v.Entry.Kind=="Image"))
+            value=videos.Values.Any(v=>v.PauseReason.Length==0)?"Parallax wallpaper follows the pointer.":"Parallax wallpaper is paused.";
         if(videos.Values.Any(v=>v.Assignment.NativeSceneApproved))
             value=videos.Values.All(v=>v.PauseReason.Length==0)?opened?"Animated wallpapers are playing in MayBi.":"Animated wallpapers are loading in MayBi.":
                 videos.Values.Any(v=>v.PauseReason.Length==0)?"Animated wallpapers are paused on covered displays.":"Animated wallpapers are paused in MayBi.";
