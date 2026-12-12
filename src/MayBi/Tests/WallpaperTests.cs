@@ -158,10 +158,66 @@ internal static class WallpaperTests
         test("Wallpaper replacement, library removal and Explorer loss release video surfaces",()=>
         {
             using var files=new Fixture();var settings=new Settings();var video=WallpaperLibraryService.Import(files.File("video.mp4"));settings.WallpaperLibrary.Add(video);var image=WallpaperLibraryService.Import(files.File("image.png"));settings.WallpaperLibrary.Add(image);var desktop=new FakeDesktop();using var manager=new WallpaperController(settings,_=>{},desktop);
-            manager.Apply(video,new[]{desktop.Displays[0]},"Fit",0);var first=desktop.Videos[0];manager.Apply(video,new[]{desktop.Displays[0]},"Center",0);Assert(first.Disposed,"Replacing a video leaked a media surface.");
+            manager.Apply(video,new[]{desktop.Displays[0]},"Fit",0);var first=desktop.Videos[0];manager.Apply(video,new[]{desktop.Displays[0]},"Center",0);
+            Assert(!first.Disposed&&first.Paused&&first.Volume==0,"The outgoing video was torn down before its replacement had a picture, or kept playing under it.");
+            desktop.Videos[1].Opened=true;manager.Tick();Assert(first.Disposed,"Replacing a video leaked a media surface.");
             manager.Apply(image,new[]{desktop.Displays[0]},"Fill",0);Assert(desktop.Videos[1].Disposed&&!manager.HasVideos,"Switching to an image left the video decoding.");
-            manager.Apply(video,new[]{desktop.Displays[0]},"Fill",0);desktop.Videos[2].Alive=false;manager.Tick();Assert(!manager.HasVideos&&desktop.Videos[2].Disposed&&manager.Status.Contains("Explorer"),"Explorer loss created a floating window or endless retry loop.");
+            manager.Apply(video,new[]{desktop.Displays[0]},"Fill",0);desktop.Videos[2].Alive=false;manager.Tick();Assert(!manager.HasVideos&&desktop.Videos[2].Disposed&&manager.Recovering&&manager.Status==WallpaperController.RestoringStatus,"Explorer loss created a floating window or did not plan a recovery.");
             manager.Apply(video,new[]{desktop.Displays[0]},"Fill",0);manager.Remove(video);Assert(desktop.Videos.Last().Disposed&&File.Exists(video.Path),"Removing a playing video did not release it safely.");
+        });
+        test("Lost live wallpapers come back on their own a limited number of times",()=>
+        {
+            using var files=new Fixture();var settings=new Settings();var video=WallpaperLibraryService.Import(files.File("recover.mp4"));settings.WallpaperLibrary.Add(video);
+            var desktop=new FakeDesktop();var now=new DateTime(2026,12,12,0,0,0,DateTimeKind.Utc);
+            using var manager=new WallpaperController(settings,_=>{},desktop){Clock=()=>now};
+            manager.Apply(video,new[]{desktop.Displays[0]},"Fill",.4);
+            for(int attempt=0;attempt<WallpaperController.RecoveryDelays.Length;attempt++)
+            {
+                int before=desktop.Videos.Count;desktop.Videos.Last().Alive=false;manager.Tick();
+                Assert(manager.Recovering&&!manager.HasVideos&&desktop.Videos.Count==before,"Attempt "+attempt+": the lost wallpaper was not scheduled or was reopened at once.");
+                now+=WallpaperController.RecoveryDelays[attempt]-TimeSpan.FromMilliseconds(1);manager.Tick();
+                Assert(desktop.Videos.Count==before,"Attempt "+attempt+": recovery ran before its pause.");
+                now+=TimeSpan.FromMilliseconds(1);manager.Tick();
+                Assert(desktop.Videos.Count==before+1&&manager.HasVideos&&!manager.Recovering&&desktop.Videos.Last().Volume==.4,"Attempt "+attempt+": the wallpaper did not come back with its sound setting.");
+            }
+            desktop.Videos.Last().Alive=false;manager.Tick();
+            Assert(!manager.Recovering&&!manager.HasVideos&&manager.Status.Contains("Explorer"),"Recovery kept retrying past its limit.");
+            now+=WallpaperController.RecoveryWindow;manager.Apply(video,new[]{desktop.Displays[0]},"Fill",.4);
+            desktop.Videos.Last().Alive=false;manager.Tick();
+            Assert(manager.Recovering,"The recovery budget did not refill after a quiet period.");
+            manager.HandlePowerModeChange(Microsoft.Win32.PowerModes.Suspend);int asleep=desktop.Videos.Count;
+            now+=TimeSpan.FromMinutes(1);manager.Tick();
+            Assert(desktop.Videos.Count==asleep&&manager.Recovering,"Recovery reopened a wallpaper while Windows was asleep.");
+            manager.HandlePowerModeChange(Microsoft.Win32.PowerModes.Resume);
+            Assert(desktop.Videos.Count==asleep+1&&!manager.Recovering,"Recovery did not run after Windows woke up.");
+            desktop.Videos.Last().Alive=false;manager.Tick();manager.Stop();
+            now+=TimeSpan.FromMinutes(1);manager.Tick();
+            Assert(!manager.Recovering&&!manager.HasVideos&&desktop.Videos.All(v=>v.Disposed),"Stop did not cancel a planned recovery.");
+            settings.WallpaperEnabled=true;manager.Apply(video,new[]{desktop.Displays[0]},"Fill",0);
+            var failing=desktop.Videos.Last();failing.Alive=false;manager.Tick();manager.Remove(video);
+            now+=TimeSpan.FromMinutes(1);manager.Tick();
+            Assert(!manager.Recovering&&desktop.Videos.Last()==failing,"A wallpaper removed from the library came back.");
+        });
+        test("A frozen video wallpaper is reopened under its last picture",()=>
+        {
+            using var files=new Fixture();var settings=new Settings();var video=WallpaperLibraryService.Import(files.File("frozen.mp4"));settings.WallpaperLibrary.Add(video);
+            var desktop=new FakeDesktop();var now=new DateTime(2026,12,12,0,0,0,DateTimeKind.Utc);
+            using var manager=new WallpaperController(settings,_=>{},desktop){Clock=()=>now};
+            manager.Apply(video,new[]{desktop.Displays[0]},"Fill",.3);
+            var frozen=desktop.Videos.Single();frozen.Opened=true;frozen.Duration=20;
+            for(int i=0;i<8;i++){frozen.Position+=1;now+=TimeSpan.FromSeconds(4);manager.Tick();}
+            Assert(desktop.Videos.Count==1,"A playing video was treated as frozen.");
+            manager.TogglePause();now+=TimeSpan.FromMinutes(2);manager.Tick();manager.TogglePause();now+=TimeSpan.FromSeconds(1);manager.Tick();
+            Assert(desktop.Videos.Count==1,"A manual pause was treated as a frozen video.");
+            now+=WallpaperController.StallLimit;manager.Tick();
+            Assert(desktop.Videos.Count==2&&!frozen.Disposed&&frozen.Paused&&frozen.Volume==0,"A frozen video was not reopened under its last picture.");
+            desktop.Videos.Last().Opened=true;manager.Tick();
+            Assert(frozen.Disposed&&manager.HasVideos&&desktop.Videos.Last().Volume==.3,"The frozen video was not released once its replacement played.");
+        });
+        test("Click-through overlays never count as covering the wallpaper",()=>
+        {
+            Assert(WallpaperDesktop.IsOverlay(0x80020)&&WallpaperDesktop.IsOverlay(0x80028|0x80000)&&!WallpaperDesktop.IsOverlay(0x80000)&&!WallpaperDesktop.IsOverlay(0x20)&&!WallpaperDesktop.IsOverlay(0),
+                "Only layered click-through windows are overlays.");
         });
         test("Wallpaper lock remains paused through unrelated session events and engine pause stays separate",()=>
         {
@@ -582,7 +638,8 @@ internal static class WallpaperTests
         internal double Brightness=1,Blur,Speed=1;
         public void ConfigureAppearance(double brightness,double blur,double speed=1){Brightness=brightness;Blur=blur;Speed=speed;}
         public System.Windows.Media.ImageSource? SharedImage=>Disposed?null:Shared;
-        public WallpaperVideoSnapshot Snapshot=>new(Alive,Opened,Paused,0,null,0,0,0,0,"",false,0,0,0,0);
+        internal double Position;internal double? Duration;
+        public WallpaperVideoSnapshot Snapshot=>new(Alive,Opened,Paused,Position,Duration,0,0,0,0,"",false,0,0,0,0);
         public void SetPaused(bool paused)=>Paused=paused;public void Configure(string placement,double volume){Placement=placement;Volume=volume;}public void Dispose(){Disposed=true;Alive=false;}
     }
     internal sealed class Fixture:IDisposable
