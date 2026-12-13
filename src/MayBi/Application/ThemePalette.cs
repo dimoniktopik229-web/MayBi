@@ -41,6 +41,17 @@ internal static class ThemePalette
             return brush;
         });
 
+    // The color a part shows right now. While "Colors from music" runs, the
+    // live parts of MayBi follow the song; drafts and previews never do.
+    internal static Color LiveAccent(ThemeSurface surface, Settings? settings = null) =>
+        TrackColorDriver.Brush(surface, settings) is { } live ? live.Color : Accent(surface, settings);
+
+    internal static SolidColorBrush LiveAccentBrush(ThemeSurface surface, Settings? settings = null) =>
+        TrackColorDriver.Brush(surface, settings) ?? AccentBrush(surface, settings);
+
+    internal static bool FollowsMusic(ThemeSurface surface, Settings? settings = null) =>
+        TrackColorDriver.Brush(surface, settings) != null;
+
     internal static bool Follows(ThemeSurface surface, Settings settings) => Own(surface, settings) is null;
 
     internal static void SetOwn(ThemeSurface surface, Settings settings, string? hex)

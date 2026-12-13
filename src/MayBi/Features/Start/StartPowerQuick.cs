@@ -26,7 +26,7 @@ internal sealed partial class StartPowerView
         undo.Background=MayFinderAppearance.Ink;undo.Foreground=MayFinderAppearance.Light?Brushes.White:UI.Brush("#17191F");MayFinderAppearance.Preserve(undo);
         var row=new DockPanel();DockPanel.SetDock(undo,Dock.Right);row.Children.Add(undo);row.Children.Add(undoText);
         undoBanner=new Border{Child=row,Padding=new(12,8,8,8),CornerRadius=new(12),Background=MayFinderAppearance.Tile,BorderThickness=new(1),
-            BorderBrush=ThemePalette.AccentBrush(ThemeSurface.Start),Margin=new(0,0,0,10),Visibility=Visibility.Collapsed};
+            BorderBrush=ThemePalette.LiveAccentBrush(ThemeSurface.Start),Margin=new(0,0,0,10),Visibility=Visibility.Collapsed};
         panel.Children.Add(undoBanner);
 
         var actions=new List<StartPowerAction>{StartPowerAction.Shutdown,StartPowerAction.Restart,StartPowerAction.Sleep,StartPowerAction.Lock,StartPowerAction.SignOut};
@@ -53,7 +53,7 @@ internal sealed partial class StartPowerView
         {
             if(!LosesWork(action)){close();timer.RunNow(action);return;}
             if(!confirm){timer.ScheduleDuration(action,TimeSpan.FromSeconds(UndoSeconds),DateTimeOffset.UtcNow);return;}
-            if(!armed){armed=true;caption.Text=Localization.Text("Click again");button.BorderBrush=ThemePalette.AccentBrush(ThemeSurface.Start);return;}
+            if(!armed){armed=true;caption.Text=Localization.Text("Click again");button.BorderBrush=ThemePalette.LiveAccentBrush(ThemeSurface.Start);return;}
             timer.Cancel();close();timer.RunNow(action);
         };
         System.Windows.Automation.AutomationProperties.SetAutomationId(button,"StartPowerNow."+action);

@@ -59,6 +59,7 @@ public sealed partial class SettingsWindow
             rightCard.Margin=wide?new(14,0,0,0):new(0,14,0,0);
         };
         body.Children.Add(columns);
+        var music=TrackColorsCard(s);music.Margin=new(0,14,0,0);body.Children.Add(music);
 
         paint=()=>
         {

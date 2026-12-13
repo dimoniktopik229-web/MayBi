@@ -18,7 +18,7 @@ internal sealed partial class CornerStartWindow
 
     private void RefreshPinButton()
     {
-        var accent=ThemePalette.AccentBrush(ThemeSurface.Start);
+        var accent=ThemePalette.LiveAccentBrush(ThemeSurface.Start);
         if(startPinned){skin.Stroke=accent;skin.StrokeThickness=2.5;}
         else{skin.Stroke=CornerStartVisual.Line(MayFinderAppearance.Live);skin.StrokeThickness=1;}
         var button=pinStartButton;

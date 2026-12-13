@@ -103,6 +103,18 @@
   "ReactiveFeedback": true,
   "SmartActivities": true,
   "AlbumAccent": true,
+  "TrackColorsEnabled": false,
+  "TrackColorParts": [
+    "Island",
+    "Capsules",
+    "Dock",
+    "Menus"
+  ],
+  "TrackColorStrength": 0.7,
+  "TrackColorSource": "Main",
+  "TrackColorStyle": "Vivid",
+  "TrackColorSpeed": "Smooth",
+  "TrackColorKeepWhenPaused": false,
   "TwoStageHover": true,
   "PanelWidth": 526,
   "PanelMaxHeight": 417,

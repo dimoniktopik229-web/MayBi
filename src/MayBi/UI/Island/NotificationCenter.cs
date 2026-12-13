@@ -34,7 +34,7 @@ public sealed partial class OverlayWindow
     // A bell with an unread dot, used in panel headers.
     private FrameworkElement NotificationBell(double size)
     {
-        var(host,dot)=IslandPanelPresentation.Bell(size,ThemePalette.AccentBrush(ThemeSurface.Island, app.Settings),OpenNotificationCenter);
+        var(host,dot)=IslandPanelPresentation.Bell(size,ThemePalette.LiveAccentBrush(ThemeSurface.Island, app.Settings),OpenNotificationCenter);
         bellBadges.Add(new(dot));UpdateBellBadges();
         return host;
     }
@@ -47,7 +47,7 @@ public sealed partial class OverlayWindow
 
     private void RefreshNotificationAccent()
     {
-        var accent=ThemePalette.AccentBrush(ThemeSurface.Island,app.Settings);
+        var accent=ThemePalette.LiveAccentBrush(ThemeSurface.Island,app.Settings);
         foreach(var reference in bellBadges)if(reference.TryGetTarget(out var dot))dot.Background=accent;
         if(noticeEdge!=null)noticeEdge.Background=accent;
     }

@@ -148,6 +148,12 @@ internal sealed partial class MayDockWindow:DockSurface
         surface.MouseMove+=(_,e)=>{if(!Dragging&&!dragOver)UpdateMagnification(e.GetPosition(line));};
         surface.MouseRightButtonUp+=(_,e)=>{if(!e.Handled){OpenDockMenu(surface);e.Handled=true;}};
         Configure();
+        TrackColorDriver.EngagementChanged+=TrackColorsChanged;Closed+=(_,_)=>TrackColorDriver.EngagementChanged-=TrackColorsChanged;
+    }
+    // Running indicators switch to the song's live color, and back, without waiting for the next window scan.
+    private void TrackColorsChanged()
+    {
+        foreach(var item in entries)if(tiles.TryGetValue(item.Id,out var tile))tile.Update(item,active);
     }
     internal void Configure()
     {
@@ -1082,8 +1088,8 @@ internal sealed partial class MayDockWindow:DockSurface
         {
             Entry=item;int n=item.Windows.Length;bool active=item.Windows.Any(w=>w.Handle==foreground);
             string caption=owner?.ItemName(ItemId(item),item.Shortcut.Name)??sampleCaption??item.Shortcut.Name;
-            var palette=Accessibility.HighContrast||ThemePalette.UsesDefault(ThemeSurface.Dock,themeSettings)
-                ?null:ThemePalette.AccentBrush(ThemeSurface.Dock,themeSettings);
+            var palette=Accessibility.HighContrast||ThemePalette.UsesDefault(ThemeSurface.Dock,themeSettings)&&!ThemePalette.FollowsMusic(ThemeSurface.Dock,themeSettings)
+                ?null:ThemePalette.LiveAccentBrush(ThemeSurface.Dock,themeSettings);
             var current=(n,active,settings.MayDockHoverPreviews,caption,palette?.Color);
             if(lastVisual==current)return;lastVisual=current;
             DockPanelOptions.ApplyIndicator(indicator,settings,DockPlacement.Horizontal(settings.MayDockEdge),n,active);
