@@ -32,7 +32,7 @@ internal static class SelfTests
         GameBoostTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         SettingsPresetFileTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         SetupShareLinkTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
-        PresetScheduleTests.Run(Test);
+        PresetScheduleTests.Run(Test);CursorTrailTests.Run(Test);
         CaptureToolsTests.Run(Test);
         LocalMediaEditTests.Run(Test); MediaTimelineProjectTests.Run(Test); BundledFFmpegTests.Run(Test); SceneHostPayloadTests.Run(Test);
         CaptureExpansionTests.Run(Test);CustomWidgetTests.Run(Test);OrganizationFeatureTests.Run(Test);
