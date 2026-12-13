@@ -139,6 +139,8 @@ internal static class WallpaperParallaxTests
             Assert(desktop.Parallax.All(p=>p.Surface.Paused),"Parallax moved while Reduce motion was on.");
             settings.ReduceMotion=false;
             manager.Apply(video,new[]{desktop.Displays[0]},"Fill",0);
+            Assert(!desktop.Parallax[0].Surface.Disposed&&desktop.Parallax[0].Surface.Paused,"Parallax left the display bare before the video had a picture.");
+            desktop.Videos[0].Opened=true;manager.Tick();
             Assert(desktop.Parallax[0].Surface.Disposed&&!desktop.Parallax[1].Surface.Disposed&&desktop.Videos.Count==1,"A video did not replace parallax on its own display only.");
             manager.Apply(image,new[]{desktop.Displays[1]},"Center",0);
             Assert(desktop.Parallax[1].Surface.Disposed&&desktop.Parallax.Count==2,"Parallax ran over a centered picture.");
