@@ -898,6 +898,8 @@
   "MayDockLibraryHotkeyKey": "L",
   "MayDockLibraryShowUtilities": false,
   "MayDockLibraryTheme": "Custom",
+  "MayDockLibraryCategoryColors": {},
+  "MayDockLibraryCategoryIcons": {},
   "MayDockLibrarySearchMore": true,
   "MayDockLibraryAlignmentGuides": true,
   "GameBoostEnabled": false,

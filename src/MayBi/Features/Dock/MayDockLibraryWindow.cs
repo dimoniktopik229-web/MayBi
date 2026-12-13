@@ -632,16 +632,24 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
             string? category=key=="All"?null:key;int count=category==null?apps.Count:counts.GetValueOrDefault(key);
             bool active=smartCollectionId==null&&selectedCategory==category;
             var button=ButtonFrame(key,false);button.Height=46;button.Margin=new(0,4,0,4);button.Padding=new(12,0,12,0);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
-            button.Background=active&&!Accessibility.HighContrast?GlassTransparency.Apply(UI.Brush("#8054778F"),minimumAlpha:.3):Fill;
-            button.BorderBrush=active?(Accessibility.HighContrast?SystemColors.HighlightBrush:GlassTransparency.Apply(UI.Brush("#9CC4E9FF"),minimumAlpha:.3)):Line;
+            var tint=Accessibility.HighContrast?null:MayDockLibraryCategoryLook.Tint(app.Settings,category);
+            button.Background=active&&!Accessibility.HighContrast?(tint is {} activeTint?GlassTransparency.Apply(new SolidColorBrush(MayDockLibraryCategoryLook.WithAlpha(activeTint,.34)),minimumAlpha:.3):GlassTransparency.Apply(UI.Brush("#8054778F"),minimumAlpha:.3)):Fill;
+            button.BorderBrush=active?(Accessibility.HighContrast?SystemColors.HighlightBrush:tint is {} borderTint?GlassTransparency.Apply(new SolidColorBrush(MayDockLibraryCategoryLook.WithAlpha(borderTint,.75)),minimumAlpha:.3):GlassTransparency.Apply(UI.Brush("#9CC4E9FF"),minimumAlpha:.3)):Line;
             button.IsEnabled=category==null||ready;
             var content=new Grid{Width=categories.Width-26};content.ColumnDefinitions.Add(new(){Width=GridLength.Auto});content.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});content.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-            string glyph=key switch{"Games"=>"gamepad","Utilities"=>"nav-tools","System"=>"windows-settings","Other"=>"folder",_=>"nav-launch"};
-            var mark=Icons.Create(glyph,16,Muted);mark.Margin=new(0,0,9,0);content.Children.Add(mark);
+            var mark=CategoryMark(category,26);mark.Margin=new(0,0,9,0);content.Children.Add(mark);
             var label=new TextBlock{Text=Localization.Text(key),Foreground=Ink,FontSize=13,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};Grid.SetColumn(label,1);content.Children.Add(label);
             var total=new TextBlock{Text=ready?count.ToString(System.Globalization.CultureInfo.CurrentCulture):"",Foreground=Muted,FontSize=11,VerticalAlignment=VerticalAlignment.Center,Margin=new(8,0,0,0)};Grid.SetColumn(total,2);content.Children.Add(total);button.Content=content;
             button.ToolTip=Localization.Text(key)+(ready?" · "+count.ToString(System.Globalization.CultureInfo.CurrentCulture):"");
-            button.Click+=(_,_)=>{if(selectedCategory==category&&smartCollectionId==null)return;smartCollectionId=null;selectedCategory=category;ResetBrowsePage();Render();};categories.Children.Add(button);
+            button.Click+=(_,_)=>{if(selectedCategory==category&&smartCollectionId==null)return;smartCollectionId=null;selectedCategory=category;ResetBrowsePage();Render();};
+            if(MayDockLibraryCategoryLook.Customizable(category))
+            {
+                string id=category!;
+                System.Windows.Automation.AutomationProperties.SetHelpText(button,Localization.Text("Right-click to choose a colour and icon for this category."));
+                button.PreviewMouseRightButtonUp+=(_,e)=>{e.Handled=true;ShowCategoryLook(button,id);};
+                button.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Apps||e.Key==Key.F10&&Keyboard.Modifiers==ModifierKeys.Shift){e.Handled=true;ShowCategoryLook(button,id);}};
+            }
+            categories.Children.Add(button);
         }
         RenderSmartCollectionCategories();
     }

@@ -17,6 +17,7 @@ internal static class MayDockLibraryTests
         MayDockLibrarySearchTests.Run(test);
         MayDockLibraryGridTests.Run(test);
         MayDockLibraryEverydayTests.Run(test);
+        MayDockLibraryCategoryLookTests.Run(test);
         static void Assert(bool ok,string message){if(!ok)throw new Exception(message);}
         static InstalledApp App(string name)=>new(name,@"C:\Synthetic\"+name+".lnk");
         test("Library shares one All snapshot between page filtering and category counts",()=>
