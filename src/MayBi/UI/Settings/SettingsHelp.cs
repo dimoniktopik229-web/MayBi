@@ -6,6 +6,11 @@ public sealed partial class SettingsWindow
     {
         ["Show ambience on closed dock"]="Show ambient light on the compact dock during music, voice, countdowns or notifications. Idle and tucked docks stay black. The main ambient switch must also be on.",
         ["Ambient light"]="Add soft colored light behind your widgets.",
+        ["Parallax for image wallpapers"]="The picture follows the pointer in 3D, like a view through a window.",
+        ["Parallax strength"]="How far the picture moves when the pointer reaches the edge of the display.",
+        ["Parallax smoothness"]="How softly the picture catches up with the pointer.",
+        ["Reverse parallax direction"]="Move the picture with the pointer instead of away from it.",
+        ["Pause parallax on battery power"]="Keep the picture still while the laptop runs on battery.",
         ["Ambient intensity"]="Set the brightest the light can be. Music can make it pulse below this level.",
         ["Ambient sensitivity"]="Amplifies the visual response to measured media audio without changing playback volume. 100% uses the original level.",
         ["Ambient spread"]="Make the light fill more or less of the panel.",
