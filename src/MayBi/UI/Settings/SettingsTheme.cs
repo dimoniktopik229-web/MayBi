@@ -105,7 +105,7 @@ internal static class SettingsTheme
         resources["ControlFill"]=UI.Brush(light?"#F4F1EC":"#212124");
         resources["ControlBorder"]=UI.Brush(light?"#C5C0BA":"#4B494D");
         resources["ControlText"]=Bone;
-        resources["SwitchKnob"]=UI.Brush(light?"#65635F":"#D4D1CC");
+        resources["SwitchKnob"]=UI.Brush(light?"#FFFFFF":"#D4D1CC");
         resources["TrackFill"]=UI.Brush(light?"#D6D1CC":"#494745");
         resources["ProgressFill"]=NeutralAccent;
         resources["ProgressTrack"]=resources["TrackFill"];
