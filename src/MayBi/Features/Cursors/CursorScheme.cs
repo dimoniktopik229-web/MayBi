@@ -30,8 +30,8 @@ internal sealed class RegistryCursorTarget:ICursorTarget
         using var key=Registry.CurrentUser.CreateSubKey(KeyPath);
         foreach(var (name,value) in values)
         {
-            if(name==CursorScheme.SchemeSource){key.SetValue(name,int.TryParse(value,out int source)?source:0,RegistryValueKind.DWord);continue;}
             if(value==null){key.DeleteValue(name,false);continue;}
+            if(name==CursorScheme.SchemeSource||name==CursorScheme.BaseSize){key.SetValue(name,int.TryParse(value,out int number)?number:0,RegistryValueKind.DWord);continue;}
             key.SetValue(name,value,name.Length==0?RegistryValueKind.String:RegistryValueKind.ExpandString);
         }
     }
@@ -54,16 +54,20 @@ internal sealed class MemoryCursorTarget:ICursorTarget
 internal sealed class CursorScheme
 {
     internal const string SchemeSource="Scheme Source";
+    // Windows' own pointer size (Settings > Accessibility > Mouse pointer). Windows loads every cursor
+    // at this size times the display scale, so MayBi sets it to the chosen size; otherwise a 64 px
+    // MayBi cursor would be shrunk to the 32 px Windows asks for.
+    internal const string BaseSize="CursorBaseSize";
     private readonly string directory;
     private readonly ICursorTarget target;
     private string BackupPath=>Path.Combine(directory,"cursor-restore.json");
     private string AppliedPath=>Path.Combine(directory,"cursor-applied.txt");
-    private static IEnumerable<string> Names=>CursorArt.Roles.Select(role=>role.Role).Concat(["",SchemeSource]);
+    private static IEnumerable<string> Names=>CursorArt.Roles.Select(role=>role.Role).Concat(["",SchemeSource,BaseSize]);
 
     internal CursorScheme(string directory,ICursorTarget? target=null){this.directory=directory;this.target=target??new RegistryCursorTarget();}
 
     internal static string Signature(Settings settings,Color accent)=>settings.CursorStyle=="Windows"?"Windows":
-        string.Join('-',settings.CursorStyle,settings.CursorPalette,settings.CursorSize,settings.CursorShadow?"shadow":"flat",settings.CursorPalette=="Accent"?accent.ToString().TrimStart('#'):"");
+        string.Join('-',"v2",settings.CursorStyle,settings.CursorPalette,settings.CursorSize,settings.CursorShadow?"shadow":"flat",settings.CursorPalette=="Accent"?accent.ToString().TrimStart('#'):"");
     internal string Applied=>File.Exists(AppliedPath)?File.ReadAllText(AppliedPath).Trim():"Windows";
     internal bool HasBackup=>File.Exists(BackupPath);
 
@@ -80,17 +84,24 @@ internal sealed class CursorScheme
     {
         Directory.CreateDirectory(directory);
         if(!HasBackup)File.WriteAllText(BackupPath,JsonSerializer.Serialize(target.Read(Names)));
+        else
+        {
+            // A backup made by an older MayBi has no pointer size; it is still the user's own value, since only now does MayBi change it.
+            var saved=JsonSerializer.Deserialize<Dictionary<string,string?>>(File.ReadAllText(BackupPath))??new();
+            if(!saved.ContainsKey(BaseSize)){saved[BaseSize]=target.Read([BaseSize])[BaseSize];File.WriteAllText(BackupPath,JsonSerializer.Serialize(saved));}
+        }
         string folder=Path.Combine(directory,"cursors",signature);Directory.CreateDirectory(folder);
         var shape=CursorArt.ShapeFor(settings.CursorStyle);var palette=CursorArt.PaletteFor(settings.CursorPalette);
         var values=new Dictionary<string,string?>(StringComparer.Ordinal);
         foreach(var (role,_) in CursorArt.Roles)
         {
             string file=Path.Combine(folder,role+".cur");
-            if(!File.Exists(file))File.WriteAllBytes(file,CursorArt.Cursor(role,shape,palette,settings.CursorSize,settings.CursorShadow,accent));
+            if(!File.Exists(file))File.WriteAllBytes(file,CursorArt.CursorFile(role,shape,palette,settings.CursorSize,settings.CursorShadow,accent));
             values[role]=file;
         }
         values[""]="MayBi "+Localization.Text(shape.Title)+" · "+Localization.Text(palette.Title);
         values[SchemeSource]="1";
+        values[BaseSize]=settings.CursorSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
         target.Write(values);target.Broadcast();
         File.WriteAllText(AppliedPath,signature);
         // Older MayBi cursor files are no longer in use.
