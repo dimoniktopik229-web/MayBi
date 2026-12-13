@@ -73,40 +73,61 @@ public sealed partial class SettingsWindow
         BuildSettingsNavigation();
         settingsNavigation.Children.Clear();
         catalogueButton.Visibility=Visibility.Collapsed;
+        sidebarPanel=navigation;
+        navigation.Children.Add(SidebarFilterField());
+        navigation.Children.Add(SidebarEmptyNote());
         foreach(var id in SidebarTop)
         {
-            var button=id=="Home"?navigationButtons["Home"]:CreateCategoryButton(Category(id));
             // The widget builder reads simply as "Widgets" in the short sidebar.
-            if(id=="WidgetBuilder")ConfigureNavigationButton(button,Localization.Text("Widgets"),"widget-builder",CategoryIcon(id));
+            var button=id=="Home"?navigationButtons["Home"]:CreateCategoryButton(Category(id),id=="WidgetBuilder"?"Widgets":null);
             navigation.Children.Add(button);
+            RegisterSidebarRow(id,button,null);
         }
+        navigation.Children.Add(SidebarDivider());
         foreach(var (key,label,pages) in SidebarGroups)
         {
-            navigation.Children.Add(NavigationGroupHeading(key,label));
+            var group=SidebarGroupBlock(key,label);
+            navigation.Children.Add(group.Block);
             foreach(var id in pages)
             {
                 sidebarGroupOf[id]=key;
                 var button=CreateCategoryButton(Category(id));
-                // Pages sit a step in from their group, so the tree reads at a glance.
-                button.Margin=new(12,0,4,1);
-                navigation.Children.Add(button);
+                // Pages hang from their group's guide line, so the tree reads at a glance.
+                group.Rows.Children.Add(button);
+                RegisterSidebarRow(id,button,key);
             }
-            // Effects and Presets are places of their own, right after the Windows look group.
+            // Colors, Effects, Cursors, Sandbox and Presets are places of their own, right after the Windows look group.
             if(key=="WindowsLook")
             {
-                navigation.Children.Add(CreateCategoryButton(Category("Colors")));
-                navigation.Children.Add(CreateCategoryButton(Category("Effects")));
-                navigation.Children.Add(CreateCategoryButton(Category("Cursors")));
-                navigation.Children.Add(CreateCategoryButton(Category("Sandbox")));
-                navigation.Children.Add(SidebarPresets());
+                AddSidebarPlace(navigation,"Colors");
+                AddSidebarPlace(navigation,"Effects");
+                AddSidebarPlace(navigation,"Cursors");
+                AddSidebarPlace(navigation,"Sandbox");
+                var presets=SidebarPresets();
+                navigation.Children.Add(presets);
+                RegisterSidebarRow("Presets",presets,null);
+                navigation.Children.Add(SidebarDivider());
             }
         }
         // Pages not placed above still get a home, so nothing becomes unreachable.
-        foreach(var category in SettingsCategories.Where(c=>c.Id is not ("Home" or "Colors" or "Effects" or "Cursors" or "Sandbox")&&!SidebarTop.Contains(c.Id)&&!sidebarGroupOf.ContainsKey(c.Id)))
+        foreach(var category in SettingsCategories.Where(c=>c.Id!="Home"&&!SidebarTop.Contains(c.Id)&&!sidebarGroupOf.ContainsKey(c.Id)&&!navigationButtons.ContainsKey(c.Id)))
         {
             sidebarGroupOf[category.Id]="App";
-            var button=CreateCategoryButton(category);button.Margin=new(12,0,4,1);navigation.Children.Add(button);
+            var button=CreateCategoryButton(category);
+            sidebarGroups["App"].Rows.Children.Add(button);
+            RegisterSidebarRow(category.Id,button,"App");
         }
+        foreach(var group in sidebarGroups.Values)group.Count.Text=group.Rows.Children.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        // The sidebar paints its own rows for every material and theme.
+        MayFinderAppearance.Preserve(navigation);
+    }
+
+    private void AddSidebarPlace(StackPanel navigation,string id)
+    {
+        if(navigationButtons.ContainsKey(id))return;
+        var button=CreateCategoryButton(Category(id));
+        navigation.Children.Add(button);
+        RegisterSidebarRow(id,button,null);
     }
 
     private Button SidebarPresets()
@@ -127,7 +148,10 @@ public sealed partial class SettingsWindow
         navigation.PreviewKeyDown+=(_,e)=>
         {
             if(e.Key is not (Key.Up or Key.Down or Key.Home or Key.End))return;
-            var buttons=navigation.Children.OfType<Button>().Where(b=>b.Visibility==Visibility.Visible).ToArray();int at=Array.FindIndex(buttons,b=>b.IsKeyboardFocusWithin);if(at<0)return;
+            // The find field keeps its own keys; Down from it moves into the list.
+            if(sidebarFilter?.IsKeyboardFocusWithin==true)return;
+            var buttons=SidebarRows().ToArray();int at=Array.FindIndex(buttons,b=>b.IsKeyboardFocusWithin);if(at<0)return;
+            if(e.Key==Key.Up&&at==0&&sidebarFilter!=null){sidebarFilter.Focus();e.Handled=true;return;}
             int next=e.Key==Key.Home?0:e.Key==Key.End?buttons.Length-1:Math.Clamp(at+(e.Key==Key.Up?-1:1),0,buttons.Length-1);
             buttons[next].Focus();e.Handled=true;
         };
@@ -220,9 +244,9 @@ public sealed partial class SettingsWindow
         settingsNavigationOverlay.MaxHeight=Math.Max(0,host.ActualHeight-12);
     }
 
-    private Button CreateCategoryButton(SettingsCategory category)
+    private Button CreateCategoryButton(SettingsCategory category,string? shortTitle=null)
     {
-        string title=category.Id=="MayStage"?"MayStage":category.Title;
+        string title=shortTitle??(category.Id=="MayStage"?"MayStage":category.Title);
         string caption=category.Id is "StartMenu" or "AI"?title:Localization.Text(title);
         var button=UI.CaptionButton(title,()=>NavigateFromSettingsNavigation(category.Id));
         UI.Named(button,caption);
@@ -241,40 +265,6 @@ public sealed partial class SettingsWindow
         ConfigureNavigationButton(button,caption,image,CategoryIcon(category.Id));
         navigationButtons.Add(category.Id,button);
         return button;
-    }
-
-    private static void ConfigureNavigationButton(Button button,string caption,string image,string fallback,FrameworkElement? ending=null)
-    {
-        button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
-        button.VerticalContentAlignment=VerticalAlignment.Center;
-        button.Padding=new(8,4,8,4);
-        button.Margin=new(0,0,5,1);
-        button.Tag=new CornerRadius(8);
-        button.MinHeight=32;
-        button.BorderThickness=new(1);
-        var row=new DockPanel();
-        if(ending!=null)
-        {
-            DockPanel.SetDock(ending,Dock.Right);
-            row.Children.Add(ending);
-        }
-        // A short accent bar marks the open page; it stays hidden on the others.
-        var accent=new Border{Width=3,Height=14,CornerRadius=new(1.5),Margin=new(-5,0,6,0),Tag=NavigationAccentTag,
-            Background=Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.Bone,Opacity=0,VerticalAlignment=VerticalAlignment.Center};
-        DockPanel.SetDock(accent,Dock.Left);
-        row.Children.Add(accent);
-        var glyph=NavigationGlyph(image,fallback,18);
-        glyph.Margin=new(0,0,10,0);
-        DockPanel.SetDock(glyph,Dock.Left);
-        row.Children.Add(glyph);
-        var text=UI.Text(caption,12);
-        text.VerticalAlignment=VerticalAlignment.Center;
-        text.TextWrapping=TextWrapping.NoWrap;text.TextTrimming=TextTrimming.CharacterEllipsis;
-        text.SetBinding(TextBlock.ForegroundProperty,new Binding(nameof(Control.Foreground)){Source=button});
-        text.SetBinding(TextBlock.FontWeightProperty,new Binding(nameof(Control.FontWeight)){Source=button});
-        MayFinderAppearance.Preserve(text);
-        row.Children.Add(text);
-        button.Content=row;
     }
 
     private const string NavigationAccentTag="nav-accent";
@@ -349,34 +339,10 @@ public sealed partial class SettingsWindow
     private void NavigateFromSettingsNavigation(string category)
     {
         settingsSearch?.Clear();
+        // A found page opens in its place in the tree, so the filter steps aside.
+        if(SidebarFiltering)sidebarFilter!.Clear();
         Navigate(category);
         categoryHeading.Focus();
-    }
-
-    private void StyleNavigationSelection(string selected)
-    {
-        foreach(var (id,button) in navigationButtons)
-        {
-            bool active=id==selected;
-            SetNavigationSelection(button,active);
-            AutomationProperties.SetItemStatus(button,active?Localization.Text("Current section"):"");
-        }
-        RefreshNavigationGroups();
-    }
-
-    private static void SetNavigationSelection(Button button,bool selected)
-    {
-        button.FontWeight=selected?FontWeights.SemiBold:FontWeights.Normal;
-        button.Foreground=Accessibility.HighContrast
-            ? selected?SystemColors.HighlightTextBrush:SystemColors.WindowTextBrush
-            : SettingsTheme.Bone;
-        button.Background=selected
-            ? Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush("#1FFFFFFF")
-            : Brushes.Transparent;
-        button.BorderBrush=Brushes.Transparent;
-        if(button.Content is DockPanel row)
-            foreach(var bar in row.Children.OfType<Border>().Where(b=>Equals(b.Tag,NavigationAccentTag)))bar.Opacity=selected?1:0;
-        MayFinderAppearance.Preserve(button);
     }
 
     private void ApplyNavigationReadingMaterial()
