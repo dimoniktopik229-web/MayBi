@@ -13,7 +13,7 @@ internal static class WallpaperTests
     internal static void Run(Action<string,Action> test)
     {
         static void Assert(bool value,string reason){if(!value)throw new Exception(reason);}
-        WorkshopSceneMediaTests.Run(test);WallpaperRenderTests.Run(test);
+        WorkshopSceneMediaTests.Run(test);WallpaperRenderTests.Run(test);WallpaperParallaxTests.Run(test);
         test("Wallpaper playlist takes favourites, skips unapproved web pages and never repeats in a row",()=>
         {
             var settings=new Settings();
@@ -618,6 +618,9 @@ internal static class WallpaperTests
         {var surface=new FakeVideo{Placement=placement,Opened=SceneInitiallyOpened};Scenes.Add((executable,source,assets,surface));return surface;}
         public IVideoWallpaper CreateScene(string executable,string source,string assets,WallpaperMonitor monitor,string placement,Action<Exception> failed,WallpaperRenderOptions options,IReadOnlyDictionary<string,JsonElement>? properties=null)
         {if(FailSceneCreation)throw new InvalidOperationException("Synthetic scene startup failure.");SceneOptions.Add(options);return CreateScene(executable,source,assets,monitor,placement,failed);}
+        internal readonly List<(string Path,string Monitor,string Placement,FakeVideo Surface)> Parallax=new();
+        public IVideoWallpaper CreateParallax(string path,WallpaperMonitor monitor,string placement,ParallaxOptions options,Action<Exception> failed)
+        {Calls.Add("parallax:"+monitor.Id);var surface=new FakeVideo{Placement=placement,Opened=true,Parallax=options};Parallax.Add((path,monitor.Id,placement,surface));return surface;}
         public bool Covered(WallpaperMonitor monitor,bool fullscreen,bool maximized)=> (fullscreen||maximized)&&CoveredDisplays.Contains(monitor.Id);
     }
     internal sealed class FakeWeb:IWebWallpaperSurface
@@ -636,6 +639,8 @@ internal static class WallpaperTests
         public bool Alive{get;set;}=true;internal bool Paused,Disposed,Opened;internal string Placement="";internal double Volume;
         internal System.Windows.Media.ImageSource? Shared;
         internal double Brightness=1,Blur,Speed=1;
+        internal ParallaxOptions? Parallax;
+        public void ConfigureParallax(ParallaxOptions options)=>Parallax=options;
         public void ConfigureAppearance(double brightness,double blur,double speed=1){Brightness=brightness;Blur=blur;Speed=speed;}
         public System.Windows.Media.ImageSource? SharedImage=>Disposed?null:Shared;
         internal double Position;internal double? Duration;
