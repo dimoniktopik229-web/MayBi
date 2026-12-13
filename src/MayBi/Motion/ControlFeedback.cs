@@ -32,13 +32,22 @@ internal static class ControlFeedback
                 {
                     if(!Active){knob.RenderTransform=Transform.Identity;return;}
                     double previous=(knob.RenderTransform as TranslateTransform)?.X??0;
-                    var slide=new TranslateTransform((check.IsChecked==true?-12:12)+previous,0);knob.RenderTransform=slide;Motion.To(slide,TranslateTransform.XProperty,0,220);return;
+                    var slide=new TranslateTransform((check.IsChecked==true?-1:1)*KnobTravel(knob)+previous,0);knob.RenderTransform=slide;Motion.To(slide,TranslateTransform.XProperty,0,220);return;
                 }
                 if(!Active || check.Template?.FindName("Ring",check) is not FrameworkElement ring)return;var scale=new ScaleTransform(.84,.84);ring.RenderTransformOrigin=new(.5,.5);ring.RenderTransform=scale;Motion.To(scale,ScaleTransform.ScaleXProperty,1,220);Motion.To(scale,ScaleTransform.ScaleYProperty,1,220);
             }
             check.Checked+=(_,_)=>Pulse();check.Unchecked+=(_,_)=>Pulse();
         }
         else if(d is Expander expander)expander.Expanded+=(_,e)=>{if(Active && ReferenceEquals(e.OriginalSource,expander) && expander.Content is FrameworkElement content)Motion.Enter(content,3);};
+    }
+    // Distance between the knob's off and on positions; templates mirror the knob's
+    // inset on the far side, so the travel is the free width minus both insets.
+    private static double KnobTravel(FrameworkElement knob)
+    {
+        double width=double.IsNaN(knob.Width)?knob.ActualWidth:knob.Width;
+        if(VisualTreeHelper.GetParent(knob) is not FrameworkElement track || track.ActualWidth<=0 || width<=0)return 12;
+        double inset=Math.Max(knob.Margin.Left,knob.Margin.Right);
+        return Math.Max(0,track.ActualWidth-width-inset*2);
     }
     internal static void Artwork(FrameworkElement image)
     {

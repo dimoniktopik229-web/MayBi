@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace MayBi;
 
@@ -21,6 +22,13 @@ internal static class SettingsChoiceMenu
         UpdateColors(resources);
     }
 
+    // Settings-only slider and text field styles; other windows keep the shared ones in Theme.xaml.
+    internal static void InstallControls(ResourceDictionary resources)
+    {
+        resources[typeof(Slider)] = templates.Value["SettingsSlider"];
+        resources[typeof(TextBox)] = templates.Value["SettingsField"];
+    }
+
     internal static void UpdateColors(ResourceDictionary resources)
     {
         bool contrast = Accessibility.HighContrast;
@@ -34,5 +42,12 @@ internal static class SettingsChoiceMenu
         resources["SettingsChoiceOutline"] = contrast ? SystemColors.WindowTextBrush : UI.Brush(light ? "#756D63" : "#B8B1A9");
         resources["SettingsChoiceMark"] = contrast ? SystemColors.HighlightTextBrush : UI.Brush(light ? "#69615A" : "#DAD4CC");
         resources["SettingsChoiceMarkInk"] = contrast ? SystemColors.HighlightBrush : UI.Brush(light ? "#FFFFFF" : "#242223");
+        // Switch rows, slider knobs and chevron plates. High contrast keeps hover plates clear so
+        // row text never sits on the highlight color; lines use the window text color instead.
+        resources["SettingsRowHover"] = contrast ? Brushes.Transparent : UI.Brush(light ? "#0B000000" : "#10FFFFFF");
+        resources["SettingsSwitchLine"] = contrast ? SystemColors.WindowTextBrush : UI.Brush(light ? "#1A000000" : "#14FFFFFF");
+        resources["SettingsSwitchHoverLine"] = contrast ? SystemColors.WindowTextBrush : UI.Brush(light ? "#40000000" : "#38FFFFFF");
+        resources["SettingsKnobLine"] = contrast ? Brushes.Transparent : UI.Brush(light ? "#33000000" : "#00000000");
+        resources["SettingsSliderKnob"] = contrast ? SystemColors.WindowBrush : UI.Brush(light ? "#FFFFFF" : "#1C1C1F");
     }
 }
