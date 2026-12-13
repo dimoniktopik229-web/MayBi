@@ -154,6 +154,7 @@ public sealed partial class SettingsWindow
 
         var note=UI.Caption("Apply sets these cursors in Windows. The cursors you had are saved and come back when you choose Windows cursors or reset this page.",11,UI.Muted);
         note.TextWrapping=TextWrapping.Wrap;note.Margin=new(0,10,0,0);controls.Children.Add(note);
+        CursorTrailSection(body);
         page.Children.Add(body);
         PaintStyles();PaintSwatches();Paint();
     }
