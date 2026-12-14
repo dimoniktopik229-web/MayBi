@@ -49,8 +49,13 @@ internal sealed partial class AssistantOrb
         Brush ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:state==AssistantState.Error?errorEdge:sparkAmber;
         dc.PushTransform(new ScaleTransform(size/100,size/100));
         dc.PushTransform(new TranslateTransform((ActualWidth-size)/2*100/size,(ActualHeight-size)/2*100/size));
-        dc.PushTransform(countdownShift);dc.PushTransform(idlePose);dc.PushTransform(lift);dc.PushTransform(squash);
         bool headOnly=Presentation==PetPresentation.IslandHead&&!(scene&&sceneCue==PetCue.IslandWalk);
+        string? accessory=CurrentSparkAccessory(preferences);sparkAccessoryDrawn=accessory;
+        var accessoryLook=SparkAccessoryArt.Look(accessory);
+        double accessoryFit=headOnly?1:SparkAccessoryFit(accessoryLook),accessoryLimit=double.NegativeInfinity;
+        // Stays pushed for the rest of the drawing, like the transforms below.
+        if(accessoryFit<1)dc.PushTransform(new ScaleTransform(accessoryFit,accessoryFit,50,97));
+        dc.PushTransform(countdownShift);dc.PushTransform(idlePose);dc.PushTransform(lift);dc.PushTransform(squash);
         // Grow the island head upwards: its CRT stays above the lower edge,
         // including hover at 28 DIP. The antenna may meet the upper edge.
         if(headOnly)
@@ -59,6 +64,8 @@ internal sealed partial class AssistantOrb
             double headScale=1.34*zoom;
             double top=4-8*zoom-85*Math.Max(0,zoom-1.08);
             dc.PushTransform(new MatrixTransform(new Matrix(headScale,0,0,headScale,50-67*zoom,top)));
+            // A hat may come close to the island's upper edge, never far past it.
+            accessoryLimit=(.5-top)/headScale;
         }
         if(!headOnly)
         {
@@ -81,7 +88,9 @@ internal sealed partial class AssistantOrb
         dc.PushTransform(thinkingTilt);
         dc.PushTransform(new ScaleTransform(1,1,50,68));
         dc.DrawImage(sparkFace,SparkRect(253,258,765,609));
-        SparkLayer(dc,sparkAntenna,SparkRect(230,70,191,193),animate&&scene?Math.Sin(p*18)*8*b:0,0,0,30,21);
+        double antennaAngle=animate&&scene?Math.Sin(p*18)*8*b:0;
+        SparkLayer(dc,sparkAntenna,SparkRect(230,70,191,193),antennaAngle,0,0,30,21);
+        if(accessoryLook!=null)DrawSparkAccessory(dc,accessoryLook,!headOnly,antennaAngle,accessoryLimit);
         dc.DrawRoundedRectangle(Accessibility.HighContrast?SystemColors.WindowBrush:sparkScreen,null,new Rect(33,34.7,34,26.6),5,5);
         string[] glyph=scene?SparkFaceGlyph(sceneCue):[];
         double symbolOpacity=glyph.Length==0?0:Math.Clamp(Math.Min((p-.16)/.14,(.88-p)/.14),0,1);

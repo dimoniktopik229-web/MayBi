@@ -110,7 +110,7 @@ internal sealed partial class MayDockLibraryWindow
         var right=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(right,2);content.Children.Add(right);
         if(IsNewApp(id)){right.Children.Add(NewPill());button.ToolTip=name+" · "+Localization.Text("New app");}
         if(MayDockCategorization.IsReady||coordinator.Fixture)
-            right.Children.Add(new TextBlock{Text=Localization.Text(MayDockCategorization.Category(item,app.Settings)),Foreground=Muted,FontSize=12,VerticalAlignment=VerticalAlignment.Center,Margin=new(12,0,0,0)});
+            right.Children.Add(CategoryChip(MayDockCategorization.Category(item,app.Settings)));
         // The template centres content, so the row stretches its content to
         // the row width explicitly; long names then trim instead of spilling.
         button.SizeChanged+=(_,e)=>content.Width=Math.Max(0,e.NewSize.Width-2);

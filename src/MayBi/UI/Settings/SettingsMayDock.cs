@@ -203,12 +203,7 @@ public sealed partial class SettingsWindow
         AddSlider(library,"All horizontal icon spacing",shared.MayDockLibraryAllHorizontalSpacing,0,200,v=>shared.MayDockLibraryAllHorizontalSpacing=(int)v," px",2);
         AddSlider(library,"All vertical icon spacing",shared.MayDockLibraryAllVerticalSpacing,0,200,v=>shared.MayDockLibraryAllVerticalSpacing=(int)v," px",2);
         LibraryGroup("Library theme");
-        foreach(var theme in MayDockLibraryThemes.All)
-        {
-            var themeButton=DockAction("sparkles",theme.Caption+(shared.MayDockLibraryTheme==theme.Id?" · "+Localization.Text("Selected"):""),()=>{MayDockLibraryThemes.Apply(shared,theme.Id);OpenCategory("MayDock");});
-            themeButton.ToolTip=Localization.Text(theme.Note);
-            library.Children.Add(themeButton);
-        }
+        LibraryThemeTiles(library,shared);
         library.Children.Add(Note("Applies blur, dimming, icon shape, shadow and labels in one click. Every value stays adjustable."));
         LibraryGroup("Shared library appearance");
         AddSlider(library,"Library background blur",shared.MayDockLibraryBlur,0,100,v=>shared.MayDockLibraryBlur=(int)v,"%",5);
@@ -221,6 +216,9 @@ public sealed partial class SettingsWindow
         AddSlider(library,"Application label size",shared.MayDockLibraryLabelSize,10,20,v=>shared.MayDockLibraryLabelSize=(int)v,"",1);
         library.Children.Add(Check("Application labels on hover",shared.MayDockLibraryLabelMode=="Hover",v=>shared.MayDockLibraryLabelMode=v?"Hover":"Always"));
         library.Children.Add(Check("Snap alignment guides",shared.MayDockLibraryAlignmentGuides,v=>shared.MayDockLibraryAlignmentGuides=v));
+        LibraryGroup("Category colours and icons");
+        library.Children.Add(Note("Each category in All gets its own colour and icon. You can also right-click a category inside the library."));
+        LibraryCategoryLooks(library,shared);
         LibraryGroup("Search and order");
         SelectPanelOption(library,"Library opens on",[("Mine","My applications"),("All","All applications")],
             shared.MayDockLibraryMode,value=>shared.MayDockLibraryMode=value);
