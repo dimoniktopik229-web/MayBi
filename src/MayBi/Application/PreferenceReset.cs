@@ -39,7 +39,7 @@ internal static class PreferenceReset
         ["Appearance"]="ContextMenuStyle Preset Radius Background CollapsedSameColor CollapsedBackground CollapsedOpacity MayFinderStyle Accent Opacity GlassStyle GlassStrength GlassOpacity GlassPalette GlassTintColor GlassTintStrength UiAccent SurfaceAccents ThemeMigrated NavigationIconsOffered AppearancePacks PreviousAppearance AlbumAccent TrackColorsEnabled TrackColorParts TrackColorStrength TrackColorSource TrackColorStyle TrackColorSpeed TrackColorKeepWhenPaused ControlFill ControlBorder SelectionFill CategoryStyle PanelNavigationStyle BoldMediaTitle BoldHeadings RecentColors AdaptiveContrast ManualContrastOpacity".Split(' '),
         ["SettingsWindowAppearance"]=[nameof(Settings.SettingsMaterial)],
         ["Layout"]="FollowMonitorAnimation FollowMonitorDuration DockUnlocked PanelAutoHeight ClosedClockPosition Width Height Horizontal DockEdge DockVertical DockInset Top Monitor DisplayMode CompactLayout PanelWidth PanelMaxHeight PanelPadding PanelScale SectionGap".Split(' '),
-        ["Content"]="HoverFollowsWidgets Widgets Tools QuickAccessTiles FunctionIcons StatusTabEnabled HoverViews FocusMinutes BreakMinutes ContextSuggestionsEnabled".Split(' '),
+        ["Content"]="HoverFollowsWidgets Widgets Tools QuickAccessTiles FunctionIcons StatusTabEnabled HoverViews FocusMinutes BreakMinutes ContextSuggestionsEnabled FocusDimEnabled FocusDimWithTimer FocusDimStrength FocusDimStyle FocusDimFadeMs FocusDimAllDisplays FocusDimPauseGames FocusDimPauseFullscreen FocusDimHideFromCapture FocusDimHotkeyEnabled FocusDimHotkeyModifiers FocusDimHotkeyKey".Split(' '),
         ["Controls"]="HoverPeek TwoStageHover HoverWidth HoverHeight HoverDelayMs HoverDetailDelayMs SwipeDistance PanelSwipe DropReveal DetachablePreviews CoverGestures WheelAction MiddleAction VolumeStep HotkeyEnabled HotkeyKey HotkeyModifiers".Split(' '),
         ["Audio"]="MediaIntegrationEnabled MediaFollowsPlayback ExcludeBrowserMedia WaveformSource WaveformSensitivity LyricsEnabled LyricsAnimation LyricsTextMode LyricsOffset ClosedMediaIcon ClosedMediaContent ReactiveFeedback WaveformIdleMotion VolumeFeedback VolumeIndicatorStyle ReplaceSystemVolumeKeys BrightnessFeedback LocalAudioProfiles".Split(' '),
         ["System"]="Clock24Hour ClockSeconds ShowDate MonitorNetwork MonitorStorage MonitorProcesses".Split(' '),
@@ -156,7 +156,8 @@ internal static class HotkeyPolicy
     internal static (string Id,bool Enabled,string Modifiers,string Key)[] Bindings(Settings s)=>
     [ ("Panel",s.HotkeyEnabled,s.HotkeyModifiers,s.HotkeyKey), ("Visibility",s.VisibilityHotkeyEnabled,s.VisibilityHotkeyModifiers,s.VisibilityHotkeyKey),
       ("Tuck",s.TuckHotkeyEnabled,s.TuckHotkeyModifiers,s.TuckHotkeyKey), ("WindowsTaskbar",s.WindowsTaskbarHideEnabled,s.WindowsTaskbarHotkeyModifiers,s.WindowsTaskbarHotkeyKey),
-      ("Library",s.MayDockLibraryHotkeyEnabled,s.MayDockLibraryHotkeyModifiers,s.MayDockLibraryHotkeyKey) ];
+      ("Library",s.MayDockLibraryHotkeyEnabled,s.MayDockLibraryHotkeyModifiers,s.MayDockLibraryHotkeyKey),
+      ("FocusDim",s.FocusDimHotkeyEnabled,s.FocusDimHotkeyModifiers,s.FocusDimHotkeyKey) ];
     internal static string? ConflictTarget(Settings s,string action)
     {
         var shortcuts=Bindings(s);
