@@ -127,8 +127,8 @@ internal sealed class UiSoundPlayer
             if(output==null)
             {
                 var opened=new WaveOutEvent{DesiredLatency=80,NumberOfBuffers=3};
-                opened.Init(new SampleToWaveProvider16(mixer));
-                opened.Play();
+                try{opened.Init(new SampleToWaveProvider16(mixer));opened.Play();}
+                catch{opened.Dispose();throw;}
                 output=opened;LastError=null;
             }
             idle??=new DispatcherTimer(TimeSpan.FromSeconds(6),DispatcherPriority.Background,(_,_)=>Close(),Dispatcher.CurrentDispatcher);

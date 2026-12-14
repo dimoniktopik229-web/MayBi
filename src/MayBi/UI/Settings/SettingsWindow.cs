@@ -368,6 +368,7 @@ public sealed partial class SettingsWindow : StableWindow
             case "Colors":ColorsSettings();break;
             case "Effects":EffectsSettings();break;
             case "Cursors":CursorsSettings();break;
+            case "Sounds":SoundsSettings();break;
             case "Sandbox":SandboxSettings();break;
             case "StartMenu":StartMenuSettings();break;
             case StartPetCategory:StartPetSettings();break;

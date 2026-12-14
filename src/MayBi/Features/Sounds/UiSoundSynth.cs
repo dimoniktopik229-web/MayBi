@@ -71,11 +71,14 @@ internal static class UiSoundSynth
         lock(gate)
         {
             if(cache.TryGetValue((known.Id,sound),out var hit))return hit;
-            var samples=Draw(Tones(known.Id,sound),Loudness(sound)*known.Gain,(known.Id+sound).GetHashCode(StringComparison.Ordinal));
+            var samples=Draw(Tones(known.Id,sound),Loudness(sound)*known.Gain,Seed(known.Id+sound));
             cache[(known.Id,sound)]=samples;
             return samples;
         }
     }
+
+    // A fixed seed per sound, so the soft noise in a sound is the same every run.
+    private static int Seed(string text){unchecked{int hash=(int)2166136261;foreach(char c in text)hash=(hash^c)*16777619;return hash==0?1:hash;}}
 
     internal static Tone[] Tones(string pack,string sound)
     {
