@@ -48,6 +48,7 @@ public sealed partial class SettingsWindow
         new("Colors","Colors","Desktop","One palette for all of MayBi. Any part can still have its own colour.","color colors colour palette theme accent цвета цвет палитра тема акцент music song album cover track музыка песня обложка трек"),
         new("Effects","Effects","Desktop","Snow, rain or sakura petals over the wallpaper, under every window.","effects snow rain sakura petals particles weather эффекты снег дождь сакура лепестки частицы"),
         new("Cursors","Cursors","Desktop","Mouse cursors in MayBi styles, applied as your Windows cursor scheme.","cursor cursors mouse pointer arrow trail neon click курсор курсоры мышь указатель стрелка шлейф хвост след неон щелчок"),
+        new("FrameGlow","Frame glow","Desktop","A soft light along the top edge of the screen that flows around the island and the capsules.","frame glow edge top border ambient light ambilight neon outline island capsule aurora подсветка рамки рамка верхний край свечение эмбиент амбилайт неон обводка островок капсулы сияние"),
         new("Sandbox","Sandbox","Desktop","Make your own wallpapers from gradients, photos and shapes, with an effect on top.","sandbox playground create wallpaper gradient shapes песочница создать свои обои градиент фигуры"),
         new("AI","May Ai","Assistant","Connect an AI provider and manage companion preferences.","ai may ai naby hermes gemini live voice provider api key chat model token")
     };
