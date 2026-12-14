@@ -25,7 +25,7 @@ internal static class SettingsPresetFile
         nameof(Settings.Background), nameof(Settings.Accent), nameof(Settings.UiAccent), nameof(Settings.Opacity),
         nameof(Settings.SurfaceAccents),
         nameof(Settings.CollapsedSameColor), nameof(Settings.CollapsedBackground), nameof(Settings.CollapsedOpacity),
-        nameof(Settings.MayFinderStyle), nameof(Settings.SettingsMaterial), nameof(Settings.ContextMenuStyle),
+        nameof(Settings.MayFinderStyle), nameof(Settings.IslandStyle), nameof(Settings.SettingsMaterial), nameof(Settings.ContextMenuStyle),
         nameof(Settings.GlassStyle), nameof(Settings.GlassStrength), nameof(Settings.GlassOpacity),
         nameof(Settings.GlassPalette), nameof(Settings.GlassTintColor), nameof(Settings.GlassTintStrength),
         nameof(Settings.MayFinderLeftCapsuleWidth), nameof(Settings.MayFinderLeftCapsuleHeight),

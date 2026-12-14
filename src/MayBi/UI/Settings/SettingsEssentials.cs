@@ -13,7 +13,7 @@ public sealed partial class SettingsWindow
 {
     private static readonly Dictionary<string,string[]> EssentialSections=new()
     {
-        ["Appearance"]=new[]{"Theme","Appearance packs","Shape","Color & material","Context menus"},
+        ["Appearance"]=new[]{"Theme","Appearance packs","Shape","Island style","Color & material","Context menus"},
         ["Motion"]=new[]{"Motion"},
         ["Layout"]=new[]{"Display","Dock placement","Move & resize","Closed island"},
         ["Visibility"]=new[]{"Floating widget visibility","Automatic tucking","Hide or show the island"},
