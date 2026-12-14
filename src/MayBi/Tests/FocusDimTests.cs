@@ -65,12 +65,14 @@ internal static class FocusDimTests
             Assert(FocusDimPolicy.Classify("Progman")==FocusTargetKind.Desktop&&FocusDimPolicy.Classify("WorkerW")==FocusTargetKind.Desktop,"desktop");
             Assert(FocusDimPolicy.Classify("Chrome_WidgetWin_1")==FocusTargetKind.Window&&FocusDimPolicy.Classify("Notepad")==FocusTargetKind.Window,"apps");
         });
-        test("Focus dimming settings reset, export and undo with the Content page",()=>
+        test("Focus dimming settings reset and export with the Content page, shortcut excluded from shared looks",()=>
         {
             var keys=FocusDimPolicy.SettingNames();
             Assert(keys.Length==12,"property count");
             Assert(keys.All(key=>PreferenceReset.Categories["Content"].Contains(key)),"reset");
-            Assert(keys.All(key=>CustomizationProfile.CustomizationKeys.Contains(key)),"export");
+            // Shared looks carry the shade but never this machine's shortcut.
+            Assert(keys.Where(key=>!key.Contains("Hotkey")).All(key=>CustomizationProfile.CustomizationKeys.Contains(key)),"export");
+            Assert(!keys.Where(key=>key.Contains("Hotkey")).Any(key=>CustomizationProfile.CustomizationKeys.Contains(key)),"shortcut stays private");
         });
         test("Focus dimming shortcut joins MayBi shortcut conflict checks",()=>
         {
