@@ -96,11 +96,12 @@ public sealed partial class SettingsWindow
                 group.Rows.Children.Add(button);
                 RegisterSidebarRow(id,button,key);
             }
-            // Colors, Effects, Cursors, Sandbox and Presets are places of their own, right after the Windows look group.
+            // Colors, Effects, Frame glow, Cursors, Sandbox and Presets are places of their own, right after the Windows look group.
             if(key=="WindowsLook")
             {
                 AddSidebarPlace(navigation,"Colors");
                 AddSidebarPlace(navigation,"Effects");
+                AddSidebarPlace(navigation,"FrameGlow");
                 AddSidebarPlace(navigation,"Cursors");
                 AddSidebarPlace(navigation,"Sandbox");
                 var presets=SidebarPresets();
@@ -259,7 +260,7 @@ public sealed partial class SettingsWindow
             IslandPetCategory=>"tile-pet-appearance",StartPetCategory=>"pet-editor-character",
             SettingsWindowAppearanceCategory=>"tile-settings-material",
             "CaptureTools"=>"capture-tools","DesktopTools"=>"desktop-tools","OrganizationTools"=>"organization-tools",
-            "SmartWarnings"=>"smart-warnings","WidgetBuilder"=>"widget-builder","Effects"=>"weather","Colors"=>"appearance","Cursors"=>"controls","Sandbox"=>"widget-builder","ModeFeatures"=>"mode-features",
+            "SmartWarnings"=>"smart-warnings","WidgetBuilder"=>"widget-builder","Effects"=>"weather","Colors"=>"appearance","Cursors"=>"controls","FrameGlow"=>"ambience","Sandbox"=>"widget-builder","ModeFeatures"=>"mode-features",
             _=>category.Id.ToLowerInvariant()
         };
         ConfigureNavigationButton(button,caption,image,CategoryIcon(category.Id));
