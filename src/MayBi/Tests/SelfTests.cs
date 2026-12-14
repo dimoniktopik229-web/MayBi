@@ -29,6 +29,7 @@ internal static class SelfTests
         ActivityToolsTests.Run(Test);QuickAccessSettingsTests.Run(Test);
         NativeBackdropRecoveryTests.Run(Test);
         PetCharactersTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
+        SparkAccessoriesTests.Run(Test);
         GameBoostTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         SettingsPresetFileTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         SetupShareLinkTests.Run((name,pass)=>Test(name,()=>Assert(pass)));

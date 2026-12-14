@@ -12,6 +12,7 @@ public sealed partial class Settings
     {
         PetCharacter=PetCharacters.Normalize(PetCharacter);
         NormalizePetProfiles();
+        NormalizeSparkAccessories();
     }
 }
 
