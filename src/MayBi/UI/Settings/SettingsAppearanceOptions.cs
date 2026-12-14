@@ -116,7 +116,7 @@ internal sealed class AppearanceOptionThumbnail:FrameworkElement
     private AssistantOrb? petPortrait;
     internal static readonly DependencyProperty OptionProperty=DependencyProperty.Register(nameof(Option),typeof(AppearanceOptions.Option),typeof(AppearanceOptionThumbnail),new FrameworkPropertyMetadata(null,FrameworkPropertyMetadataOptions.AffectsRender));
     internal AppearanceOptions.Option? Option {get=>(AppearanceOptions.Option?)GetValue(OptionProperty);set=>SetValue(OptionProperty,value);}
-    public AppearanceOptionThumbnail(){Width=64;Height=38;IsHitTestVisible=false;Focusable=false;}
+    public AppearanceOptionThumbnail(){Width=64;Height=38;IsHitTestVisible=false;Focusable=false;RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);}
     private static SolidColorBrush Paint(string color)=>UI.Brush(color);
     private static Pen Line(string color,double width=1)=>new(Paint(color),width);
     private static void Box(DrawingContext dc,string color,double x,double y,double w,double h,double radius=3,string? rim=null)
@@ -159,6 +159,11 @@ internal sealed class AppearanceOptionThumbnail:FrameworkElement
             case "pack":Pack(dc,option);break;
             case "panelDots":Navigation(dc,option.ValueId);break;
             case "timerLook":Timer(dc,option.ValueId);break;
+            case "sparkAccessory":SparkAccessoryArt.DrawIcon(dc,option.ValueId,new Rect(7,3,50,32));break;
+            case "sparkAccessoryMode":
+                if(option.ValueId=="Manual")SparkAccessoryArt.DrawIcon(dc,"Crown",new Rect(14,6,36,26));
+                else foreach(var (id,x) in new[]{("NewYear",2d),("Flower",23d),("Straw",42d)})SparkAccessoryArt.DrawIcon(dc,id,new Rect(x,8,20,22));
+                break;
             case "ambient-scope":case "ambient-source":case "ambient-palette":case "ambient-direction":case "ambient-response":case "ambient-motion":
                 AmbientOption(dc,option);break;
             case "geometry-edge":case "geometry-clock":case "geometry-monitor":case "geometry-display":case "geometry-feedback":case "geometry-performance":

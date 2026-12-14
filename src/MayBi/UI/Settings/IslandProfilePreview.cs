@@ -25,7 +25,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
     private Brush Artwork=>Accessibility.HighContrast?SystemColors.ControlBrush:sampleArtwork??new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill};
     private bool HasSampleMedia=>sampleActivity&&Enabled("media");
 
-    internal static void ApplySurface(IslandSurface surface,Settings s,bool closed,string edge)
+    internal static void ApplySurface(IslandSurface surface,Settings s,bool closed,string edge,string? style=null)
     {
         bool simplify=MonitoringPolicy.SimplifyEffects(s);
         surface.GlassStyle=s.GlassStyle&&!simplify;
@@ -37,6 +37,10 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             s.MayFinderStyle=="Glass"?SurfaceMaterial.GlassIsland:MayFinderAppearance.For(s).Surface;
         paint=ModeContrastMaterial.Apply(s,paint);
         surface.Fill=custom?paint:GlassTransparency.Apply(paint,s,.35);
+        // A style card may ask for another style than the draft's own.
+        surface.Skin=Accessibility.HighContrast?IslandSkins.Classic:IslandSkins.Normalize(style??IslandSkins.Of(s));
+        surface.SkinAccent=ThemePalette.AccentBrush(ThemeSurface.Island,s);
+        if(surface.Skin!=IslandSkins.Classic)surface.Fill=IslandSkins.Base(surface.Skin);
     }
 
     internal void Scope(FrameworkElement root,bool closed)
@@ -44,7 +48,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
         TextElement.SetFontFamily(root,islandFont);
         TextElement.SetFontSize(root,13);
         TextOptions.SetTextFormattingMode(root,TextFormattingMode.Display);
-        Tone tone=IslandPalette.CustomColors(settings)?IslandPalette.ToneFor(closed?IslandPalette.Collapsed(settings):settings.Background):
+        Tone tone=IslandSkins.Active(settings)?Tone.Dark:IslandPalette.CustomColors(settings)?IslandPalette.ToneFor(closed?IslandPalette.Collapsed(settings):settings.Background):
             MayFinderAppearance.For(settings).Light?Tone.Light:Tone.Dark;
         ThemeInk.SetTone(root,tone);
         Brush Color(string value)=>tone==Tone.Light?ThemeInk.Remap(UI.Brush(value),ThemeInk.Role.Surface):UI.Brush(value);
