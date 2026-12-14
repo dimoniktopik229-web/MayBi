@@ -205,7 +205,16 @@ internal sealed class FrameGlowScene
     {
         if(colors.Length==0)return;
         wanted=colors.ToArray();
-        if(now||shown.Length!=wanted.Length){shown=wanted.ToArray();Paint();}
+        if(now||shown.Length==0){shown=wanted.ToArray();Paint();return;}
+        // A palette with another number of colors starts from the current gradient read at the new stops, so it still fades.
+        if(shown.Length!=wanted.Length){var from=shown;shown=Enumerable.Range(0,wanted.Length).Select(i=>Sample(from,wanted.Length==1?0:i/(double)(wanted.Length-1))).ToArray();Paint();}
+    }
+
+    private static Color Sample(Color[] colors,double at)
+    {
+        if(colors.Length==1)return colors[0];
+        double place=Math.Clamp(at,0,1)*(colors.Length-1);int index=Math.Min((int)place,colors.Length-2);
+        return FrameGlowPresets.Mix(colors[index],colors[index+1],place-index);
     }
 
     private void Paint()
