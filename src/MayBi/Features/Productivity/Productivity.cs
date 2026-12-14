@@ -219,10 +219,8 @@ public sealed partial class ProductivityService : IDisposable
             _writingClipboard=true;
             if(clip.Kind=="text")
             {
-                var classified=SmartClipboard.Classify(clip);
-                if(textVariant!=null && textVariant!=clip.Text &&
-                    !(classified.Kind==SmartClipKind.Link && textVariant==classified.CleanedLink) &&
-                    !(classified.Kind==SmartClipKind.Color && (textVariant==classified.Hex || textVariant==classified.Rgb)))return false;
+                // Only the original or a form the history itself offers can be written.
+                if(textVariant!=null && !SmartClipboard.IsOfferedText(clip,textVariant))return false;
                 // SetText exports only Unicode text, without HTML/RTF or simulated paste.
                 System.Windows.Clipboard.SetText(textVariant ?? clip.Text);
             }
@@ -326,6 +324,21 @@ public sealed partial class ProductivityService : IDisposable
         Clips.Remove(clip);thumbnails.Clear();_clipImageInfo.Remove(id);
         if(IsTemporaryClip(clip)){ForgetTemporaryClip(clip);Changed?.Invoke();}
         else{DeleteImage(clip.ImagePath);Commit();}
+    }
+    /// <summary>Removes everything except pinned items. Returns how many items went.</summary>
+    public int ClearUnpinnedClips()
+    {
+        if(_disposed)return 0;
+        var gone=Clips.Where(c=>!c.Pinned||IsTemporaryClip(c)).ToArray();if(gone.Length==0)return 0;
+        foreach(var clip in gone){Clips.Remove(clip);_clipImageInfo.Remove(clip.Id);if(IsTemporaryClip(clip))ForgetTemporaryClip(clip);else DeleteImage(clip.ImagePath);}
+        thumbnails.Clear();PurgeOrphanImages();Commit();return gone.Length;
+    }
+    /// <summary>Puts back a text item that was just removed, at its old place. Images and temporary items cannot come back.</summary>
+    public bool RestoreClip(ClipItem item,int index)
+    {
+        if(_disposed || !ClipboardEnabled || item==null || item.Kind!="text" || string.IsNullOrEmpty(item.Text) || Clips.Any(c=>c.Id==item.Id || c.Kind=="text" && c.Text==item.Text))return false;
+        if(item.Pinned && Clips.Count(c=>c.Pinned)>=20)item.Pinned=false;
+        Clips.Insert(Math.Clamp(index,0,Clips.Count),item);TrimClips();Commit();return Clips.Contains(item);
     }
     public void ClearClips()
     {
