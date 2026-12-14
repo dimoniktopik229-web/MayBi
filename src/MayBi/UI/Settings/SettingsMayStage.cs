@@ -34,6 +34,23 @@ public sealed partial class SettingsWindow
         thumbnails.Children.Add(UI.Caption("Click a preview to switch windows. Scroll or use the arrows to browse. Windows may keep the last available frame when minimized.",11,UI.Muted));
         page.Children.Add(Section("Stage thumbnails",thumbnails));
 
+        var look=new StackPanel();
+        look.Children.Add(UI.Caption("Choose how Stage cards look and how they are ordered. These options apply on every display.",12,UI.Muted));
+        SelectPanelOption(look,"Stage card style",[("Glass","Glass cards"),("Soft","Soft cards"),("Framed","Framed cards")],shared.MayStageCardStyle,value=>shared.MayStageCardStyle=value);
+        look.Children.Add(Check("Highlight the window in front",shared.MayStageHighlightActive,value=>shared.MayStageHighlightActive=value));
+        look.Children.Add(Check("Show titles on hover",shared.MayStageTitlesOnHover,value=>shared.MayStageTitlesOnHover=value));
+        look.Children.Add(UI.Caption("Titles on hover keep the Stage clean and show a window name only under the pointer. It has no effect while titles are always shown.",11,UI.Muted));
+        SelectPanelOption(look,"Stage order",[("Opened","In opening order"),("Recent","Recently used first")],shared.MayStageOrder,value=>shared.MayStageOrder=value);
+        page.Children.Add(Section("Stage look",look));
+
+        var arranging=new StackPanel();
+        arranging.Children.Add(UI.Caption("When you open a window from MayStage, MayBi can move it out from under the Stage. Maximized and full-screen windows stay as they are.",12,UI.Muted));
+        SelectPanelOption(arranging,"Arrange opened windows",[("Off","Leave in place"),("Aside","Move beside MayStage"),("Center","Center in free space"),("Fill","Fill free space")],shared.MayStageArrange,value=>shared.MayStageArrange=value);
+        AddSlider(arranging,"Space around windows",shared.MayStageArrangeGap,0,48,value=>shared.MayStageArrangeGap=(int)value," px",4);
+        SelectPanelOption(arranging,"Middle click on a preview",[("None","Do nothing"),("Close","Close window"),("Minimize","Minimize window")],shared.MayStageMiddleClick,value=>shared.MayStageMiddleClick=value);
+        arranging.Children.Add(UI.Caption("Right-click a preview and choose Arrange window to place it by hand.",11,UI.Muted));
+        page.Children.Add(Section("Window arranging",arranging));
+
         page.Children.Add(Section("Stage groups",
             Check("Group windows of the same app",shared.MayStageGroupByApp,value=>shared.MayStageGroupByApp=value),
             Check("Compact Stage stacks",shared.MayStageCompactStack,value=>shared.MayStageCompactStack=value),
