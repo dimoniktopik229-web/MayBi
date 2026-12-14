@@ -37,7 +37,7 @@ internal static partial class PanelSettingPreviewScene
         bool stage=entry.Category=="MayStage";
         bool desktopScene=entry.Section=="Application library"||entry.Key is "MayDockEnabled" or "MayDockEdge" or "MayDockOffsetX" or "MayDockOffsetY" or
             "MayDockZonePercent" or "MayDockRespectTaskbar" or "MayDockIndependentDisplays" or "DisplayProfile" or
-            "MayDockMonitor" or "MayDockVisibility" or "MayStageEnabled" or "MayStageEdge" or "MayStageMonitor" or "MayStageVisibility" or "MayStageMaxCards";
+            "MayDockMonitor" or "MayDockVisibility" or "MayStageEnabled" or "MayStageEdge" or "MayStageMonitor" or "MayStageVisibility" or "MayStageMaxCards" or "MayStageArrange" or "MayStageArrangeGap";
         double width=nativePanel?(stage?(desktopScene?930:570):desktopScene?780:510):280;
         double height=nativePanel?(stage?(desktopScene?485:300):desktopScene?345:270):103;
         bool startDesktop=entry.Category=="StartMenu"&&entry.Key is
@@ -798,6 +798,7 @@ internal static partial class PanelSettingPreviewScene
         var work=new Rect(display.Left,display.Top,display.Width,display.Height-24);
         double available=(fixedPreviewScale?445:work.Height)/scale-20,availableWidth=work.Width/scale-20;
         bool groupBy=key=="MayStageGroupByApp",compact=key=="MayStageCompactStack",paginate=key=="MayStageMaxCards";
+        var look=StageLook.From(shared);
         var files=PanelSampleWindow(1,0,L("Project files"));
         var notes=PanelSampleWindow(2,2,L("Design notes"));
         var other=PanelSampleWindow(3,0,L("Reference files"),false,1100,750);
@@ -805,6 +806,7 @@ internal static partial class PanelSettingPreviewScene
         DockWindow[] catalog=key switch
         {
             "MayStagePreviewSize" or "MayStageLivePreviews" or "MayStageShowWindowTitle"=>[files],
+            "MayStageOrder"=>shared.MayStageOrder=="Recent"?[other,notes,files]:[files,notes,other],
             "MayStageIncludeMinimized"=>s.MayStageIncludeMinimized?[files,minimized]:[files],
             "MayStageGroupByApp" or "MayStageCompactStack"=>[files,other,notes],
             "MayStageMaxCards"=>Enumerable.Range(0,12).Select(index=>PanelSampleWindow(index+1,index%panelApps.Length,
@@ -831,9 +833,10 @@ internal static partial class PanelSettingPreviewScene
         {
             bool beside=windowGroups[index]!=null,collapsed=stack&&entry.Group.Windows.Length>1;
             var window=entry.Window;
+            bool pinnedTitle=s.MayStageShowWindowTitle||beside||collapsed;
             var layout=MayStageWindow.CardLayout.Create(beside?groupPreviewSize:max,left,window.SourceWidth,window.SourceHeight,
-                beside?budget-MayStageWindow.GroupPadding-MayStageWindow.GroupHeaderHeight:budget,s.MayStageShowWindowTitle||beside||collapsed);
-            return layout with{Stack=collapsed,GroupFrame=beside,TitleWidth=beside?Math.Min(112,(groupWidth-2*MayStageWindow.GroupPadding-MayStageWindow.GroupCardGap)/2):128};
+                beside?budget-MayStageWindow.GroupPadding-MayStageWindow.GroupHeaderHeight:budget,pinnedTitle||look.TitlesOnHover);
+            return layout with{Stack=collapsed,GroupFrame=beside,TitleOnHover=!pinnedTitle&&look.TitlesOnHover,TitleWidth=beside?Math.Min(112,(groupWidth-2*MayStageWindow.GroupPadding-MayStageWindow.GroupCardGap)/2):128};
         }).ToArray();
         var rows=MayStageWindow.StageRows(dimensions,windowGroups,groupWidth,s.MayStageMaxCards);
         var starts=MayStageWindow.PaginateRows(rows,budget,s.MayStageMaxCards);
@@ -850,9 +853,11 @@ internal static partial class PanelSettingPreviewScene
             var dimensionsForCard=dimensions[i];
             var sample=dimensionsForCard.Stack?window with{Title=$"{group.Name} · {group.Windows.Length}"}:window;
             int iconIndex=Math.Clamp((int)sample.Pid-1,0,panelApps.Length-1);
-            var card=new MayStageWindow.StageCard(s,sample,dimensionsForCard,PanelSampleBody(iconIndex,window.Title),PanelSampleIcon(iconIndex));
+            var card=new MayStageWindow.StageCard(s,sample,dimensionsForCard,PanelSampleBody(iconIndex,window.Title),PanelSampleIcon(iconIndex),look);
             card.Root.Focusable=false;
-            card.Update(sample,key=="MayStageHideActive"&&sample==files);
+            card.Update(sample,(key is "MayStageHideActive" or "MayStageHighlightActive" or "MayStageCardStyle")&&sample==files);
+            // The hover row shows a pointer resting on the second card.
+            if(key is "MayStageTitlesOnHover" or "MayStageMiddleClick"&&i==Math.Min(1,count-1))card.Highlight(true);
             AutomationProperties.SetAutomationId(card.Root,"MayStageSampleWindow:"+i);
             At(host,card.Root,page.Positions[i]);
         }
@@ -860,8 +865,8 @@ internal static partial class PanelSettingPreviewScene
         if(navigation)
         {
             height+=MayStageWindow.CardGap;
-            var controls=MayStageWindow.CreateNavigation(_=>{},out var back,out var next,out var total);
-            back.IsEnabled=false;next.Focusable=false;total.Text=$"1/{starts.Length}";
+            var controls=MayStageWindow.CreateNavigation(_=>{},out var back,out var next,out var total,out var dots);
+            back.IsEnabled=false;next.Focusable=false;MayStageWindow.ShowPages(total,dots,0,starts.Length);
             At(host,controls,new((page.Width-controls.Width)/2,height));
             height+=controls.Height;
         }
@@ -889,6 +894,17 @@ internal static partial class PanelSettingPreviewScene
             var desktopWindow=PanelSampleBody(0,files.Title);
             desktopWindow.Width=appWidth;desktopWindow.Height=appHeight;
             At(canvas,desktopWindow,new(work.Left+(work.Width-appWidth)/2,work.Top+(work.Height-appHeight)/2));
+        }
+        if(sampleWindow&&key is "MayStageArrange" or "MayStageArrangeGap")
+        {
+            // A window opened under the Stage, and where arranging puts it.
+            double appWidth=Math.Min(430,work.Width*.5),appHeight=Math.Min(250,work.Height*.62);
+            var frame=new Rect(left?work.Left+16:work.Right-appWidth-16,work.Top+(work.Height-appHeight)/2,appWidth,appHeight);
+            var target=MayStageArrange.Target(frame,work,bounds,left,shared.MayStageArrange,shared.MayStageArrangeGap*factor,true)??frame;
+            var desktopWindow=PanelSampleBody(0,files.Title);
+            desktopWindow.Width=target.Width;desktopWindow.Height=target.Height;
+            AutomationProperties.SetAutomationId(desktopWindow,"MayStageArrangeSample");
+            At(canvas,desktopWindow,target.Location);
         }
         At(canvas,host,bounds.Location);
         return compact||groupBy&&shared.MayStageGroupByApp?L(stack?"One compact stack with two windows":"Two separate windows in the same group"):string.Empty;

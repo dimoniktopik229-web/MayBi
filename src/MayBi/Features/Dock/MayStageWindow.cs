@@ -66,13 +66,17 @@ internal sealed class NativeDockThumbnail:IDisposable
 internal sealed partial class MayStageWindow:DockSurface
 {
     internal const double CardGap=12,PageWidth=104,PageHeight=27,ActiveChipSize=32;
-    private const double PreviewRadius=5;
+    private StageLook look=StageLook.Default;
+    internal StageLook Look=>look;
+    private readonly Dictionary<IntPtr,long> recentUse=[];
+    private long recentClock;
     private readonly StackPanel root=new(){HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top};
     private readonly Grid cardHost=new();
     private readonly Canvas groupFrames=new(){IsHitTestVisible=false};
     private readonly Canvas cards=new();
     private readonly Border pageBar;
     private readonly TextBlock total;
+    private readonly StackPanel pageDots;
     private readonly Button previous,next;
     private readonly StageCardButton activeButton;
     private readonly Border activeBadge;
@@ -229,7 +233,7 @@ internal sealed partial class MayStageWindow:DockSurface
     internal MayStageWindow(MayDockCoordinator coordinator,App app,IMayDockSurfaceSettings? surfaceSettings=null):base(coordinator,app,false,7,false,surfaceSettings)
     {
         Title="MayStage";Background=Brushes.Transparent;
-        pageBar=CreateNavigation(Page,out previous,out next,out total);
+        pageBar=CreateNavigation(Page,out previous,out next,out total,out pageDots);
         pageBar.Visibility=Visibility.Collapsed;
         activeBadgeContent=new Grid();
         activeBadge=CreateActiveBadge(activeBadgeContent);
@@ -253,15 +257,41 @@ internal sealed partial class MayStageWindow:DockSurface
         Configure();
     }
     internal static Border CreateNavigation(Action<int> page,out Button previous,out Button next,out TextBlock total)
+        =>CreateNavigation(page,out previous,out next,out total,out _);
+    internal static Border CreateNavigation(Action<int> page,out Button previous,out Button next,out TextBlock total,out StackPanel dots)
     {
         previous=Icons.Button("back","Previous windows",()=>page(-1),false,24);
         next=Icons.Button("chevron-right","Next windows",()=>page(1),false,24);
         var navigation=new DockPanel{Margin=new(3,0,3,0),LastChildFill=true};
         DockPanel.SetDock(previous,Dock.Left);DockPanel.SetDock(next,Dock.Right);navigation.Children.Add(previous);navigation.Children.Add(next);
         total=UI.Text("",11,MayFinderAppearance.Muted);total.TextAlignment=TextAlignment.Center;total.VerticalAlignment=VerticalAlignment.Center;
-        navigation.Children.Add(total);
+        // A few pages read best as dots; many pages fall back to "3/9".
+        dots=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Visibility=Visibility.Collapsed,IsHitTestVisible=false};
+        var center=new Grid();center.Children.Add(total);center.Children.Add(dots);
+        navigation.Children.Add(center);
         return new Border{Width=PageWidth,Height=PageHeight,HorizontalAlignment=HorizontalAlignment.Center,CornerRadius=new(10),BorderThickness=new(.7),BorderBrush=MayFinderAppearance.Line,Background=CardMaterial,Child=navigation};
     }
+    internal const int MaximumPageDots=5;
+    internal static void ShowPages(TextBlock total,StackPanel dots,int page,int pages)
+    {
+        total.Text=$"{page+1}/{pages}";
+        bool useDots=pages>1&&pages<=MaximumPageDots;
+        dots.Visibility=useDots?Visibility.Visible:Visibility.Collapsed;
+        total.Visibility=useDots?Visibility.Hidden:Visibility.Visible;
+        if(!useDots){dots.Children.Clear();return;}
+        while(dots.Children.Count>pages)dots.Children.RemoveAt(dots.Children.Count-1);
+        while(dots.Children.Count<pages)dots.Children.Add(new Border{Height=5,CornerRadius=new(2.5),Margin=new(2,0,2,0)});
+        for(int i=0;i<pages;i++)
+        {
+            var dot=(Border)dots.Children[i];bool current=i==page;
+            dot.Width=current?13:5;
+            dot.Background=current?ActiveOutline:MayFinderAppearance.Muted;
+            dot.Opacity=current?1:.55;
+        }
+        AutomationPropertiesName(total,dots,page,pages);
+    }
+    private static void AutomationPropertiesName(TextBlock total,StackPanel dots,int page,int pages)
+        =>System.Windows.Automation.AutomationProperties.SetName(dots,Localization.Format("Page {0} of {1}",page+1,pages));
 
     internal static Border CreateActiveBadge(UIElement content)
         =>new(){CornerRadius=new(9),BorderThickness=new(1),Background=CardMaterial,BorderBrush=ActiveOutline,Child=content};
@@ -308,6 +338,8 @@ internal sealed partial class MayStageWindow:DockSurface
         // Privacy/material changes must not leave an older live drag surface.
         CancelNativePress();
         if(!app.Settings.MayStageCompactStack){collectionHover?.Stop();pendingCollection="";expandedCollections.Clear();}
+        look=StageLook.From(app.Settings);
+        if(app.Settings.MayStageOrder!="Recent")recentUse.Clear();
         total.Foreground=MayFinderAppearance.Muted;
         MayFinderAppearance.Apply(pageBar);pageBar.Background=CardMaterial;pageBar.BorderBrush=CardEdge;
         activeBadge.Background=CardMaterial;activeBadge.BorderBrush=ActiveOutline;
@@ -326,13 +358,25 @@ internal sealed partial class MayStageWindow:DockSurface
         var chosen=current.Where(w=>(s.MayStageIncludeMinimized||!w.Minimized)&&(targetMonitor.Length==0||w.Monitor.Equals(targetMonitor,StringComparison.OrdinalIgnoreCase))).ToArray();
         var map=chosen.ToDictionary(w=>w.Handle);var stable=entries.Where(w=>map.ContainsKey(w.Handle)).Select(w=>map[w.Handle]).ToList();
         foreach(var item in chosen)if(!stable.Any(x=>x.Handle==item.Handle))stable.Add(item);
+        if(app.Settings.MayStageOrder=="Recent")
+        {
+            // Most recently used windows come first, the way Stage Manager
+            // keeps the previous app within reach. Pinned and priority rules still lead.
+            var task=coordinator.Fixture?foreground:DockWindowCatalog.ResolveTaskForeground(stable,foreground);
+            if(task!=IntPtr.Zero&&stable.Any(w=>w.Handle==task)&&(!recentUse.TryGetValue(task,out var stamp)||stamp!=recentClock))recentUse[task]=++recentClock;
+            foreach(var gone in recentUse.Keys.Where(h=>!stable.Any(w=>w.Handle==h)).ToArray())recentUse.Remove(gone);
+            stable=RecentOrder(stable,recentUse).ToList();
+        }
         entries=DockAppearancePolicy.StageOrder(s,stable);active=coordinator.Fixture?foreground:DockWindowCatalog.ResolveTaskForeground(entries,foreground);Rebuild();
     }
+    internal static DockWindow[] RecentOrder(IEnumerable<DockWindow> windows,IReadOnlyDictionary<IntPtr,long> used)
+        =>windows.OrderByDescending(w=>used.TryGetValue(w.Handle,out var stamp)?stamp:0).ToArray();
     private void Page(int step)
     {int updated=Math.Clamp(page+step,0,pageStarts.Length-1);if(updated==page)return;page=updated;Rebuild();}
     private void Rebuild()
     {
         var s=SurfaceSettings;double available=AvailableLength(s.MayStageMonitor,false);
+        look=StageLook.From(app.Settings);
         var selected=ActivePreviewToHide(entries,active,coordinator.ResolveDisplay(s.MayStageMonitor).Id,s.MayStageHideActive);
         UpdateActiveChip(selected);
         var previewEntries=PresentCollections(entries.Where(w=>selected==null||w.Handle!=selected.Handle).ToArray());
@@ -349,8 +393,9 @@ internal sealed partial class MayStageWindow:DockSurface
                 ?known.Size:new Size(window.SourceWidth,window.SourceHeight);
             bool beside=windowGroups[index]!=null,collapsed=Collapsed(window);
             double cardHeight=beside?Math.Max(1,availableForCards-GroupPadding-GroupHeaderHeight):availableForCards;
-            var layout=CardLayout.Create(beside?groupPreviewSize:maxSize,s.MayStageEdge=="Left",size.Width,size.Height,cardHeight,s.MayStageShowWindowTitle||beside||collapsed);
-            return layout with{Stack=collapsed,GroupFrame=beside,TitleWidth=beside?Math.Min(112,(groupWidth-2*GroupPadding-GroupCardGap)/2):128};
+            bool pinnedTitle=s.MayStageShowWindowTitle||beside||collapsed;
+            var layout=CardLayout.Create(beside?groupPreviewSize:maxSize,s.MayStageEdge=="Left",size.Width,size.Height,cardHeight,pinnedTitle||look.TitlesOnHover);
+            return layout with{Stack=collapsed,GroupFrame=beside,TitleOnHover=!pinnedTitle&&look.TitlesOnHover,TitleWidth=beside?Math.Min(112,(groupWidth-2*GroupPadding-GroupCardGap)/2):128};
         }).ToArray();
         foreach(var stale in sourceSizes.Keys.Where(h=>!entries.Any(w=>w.Handle==h)).ToArray())sourceSizes.Remove(stale);
         var rows=StageRows(dimensions,windowGroups,groupWidth,s.MayStageMaxCards);
@@ -359,14 +404,14 @@ internal sealed partial class MayStageWindow:DockSurface
         int rowStart=pageStarts[page],rowEnd=page+1<pages?pageStarts[page+1]:rows.Length;
         int start=rowStart<rows.Length?rows[rowStart].Start:0,end=rowEnd<rows.Length?rows[rowEnd].Start:previewEntries.Length;
         bool navigation=pages>1;pageBar.Visibility=navigation?Visibility.Visible:Visibility.Collapsed;
-        total.Text=$"{page+1}/{pages}";previous.IsEnabled=page>0;next.IsEnabled=page+1<pages;
+        ShowPages(total,pageDots,page,pages);previous.IsEnabled=page>0;next.IsEnabled=page+1<pages;
         var shown=previewEntries.Skip(start).Take(end-start).ToArray();var layouts=dimensions.Skip(start).Take(shown.Length).ToArray();
         if(openMenu!=null&&!shown.Any(menuWindow.Matches))CloseStageMenu();
         bool left=s.MayStageEdge=="Left";
         var layoutPage=PlaceStageRows(rows[rowStart..rowEnd],dimensions,left,Math.Max(chip?ActiveChipSize:1,navigation?PageWidth:1));
-        string geometryKey=string.Join("|",layouts.Select((d,i)=>$"{d.PreviewWidth:R},{d.PreviewHeight:R},{d.Width:R},{d.Height:R},{layoutPage.Positions[i].X:R},{layoutPage.Positions[i].Y:R}/{d.ShowTitle}/{d.Stack}/{d.GroupFrame}"))+
-            $"/{s.MayStageEdge}/{navigation}/{chip}/"+string.Join("|",layoutPage.Groups.Select(g=>$"{g.Bounds}"));
-        string presentationKey=$"{s.MayStageLivePreviews}/{MayFinderAppearance.EffectiveStyle}/{Accessibility.HighContrast}/{GlassTransparency.PaletteKey(app.Settings)}/{app.Settings.GlassOpacity}";
+        string geometryKey=string.Join("|",layouts.Select((d,i)=>$"{d.PreviewWidth:R},{d.PreviewHeight:R},{d.Width:R},{d.Height:R},{layoutPage.Positions[i].X:R},{layoutPage.Positions[i].Y:R}/{d.ShowTitle}/{d.TitleOnHover}/{d.Stack}/{d.GroupFrame}"))+
+            $"/{s.MayStageEdge}/{navigation}/{chip}/{look}/"+string.Join("|",layoutPage.Groups.Select(g=>$"{g.Bounds}"));
+        string presentationKey=$"{s.MayStageLivePreviews}/{MayFinderAppearance.EffectiveStyle}/{Accessibility.HighContrast}/{GlassTransparency.PaletteKey(app.Settings)}/{app.Settings.GlassOpacity}/{look}";
         string key=string.Join("|",shown.Select(w=>w.Handle.ToInt64()+":"+w.Pid))+geometryKey+"/"+presentationKey+"/"+CollectionPresentationKey(shown);
         if(key!=signature)
         {
@@ -411,10 +456,11 @@ internal sealed partial class MayStageWindow:DockSurface
             {
                 var layout=layouts[i];var location=layoutPage.Positions[i];
                 Rect Shift(Rect rect)=>new(rect.X+location.X,rect.Y+location.Y,rect.Width,rect.Height);
-                Add(Shift(layout.GroupFrame?layout.Outline:layout.Frame),layout.GroupFrame?PreviewRadius+1:PreviewRadius);
-                Add(Shift(layout.Badge),9);
-                foreach(var layer in layout.Layers)Add(Shift(layer),PreviewRadius);
-                if(layout.ShowTitle&&layout.Title.Width>0)Add(Shift(layout.Title),7);
+                // The outline ring sits one pixel outside the preview frame.
+                Add(Shift(layout.Outline),look.Radius+1);
+                Add(Shift(layout.Badge),look.BadgeRadius);
+                foreach(var layer in layout.Layers)Add(Shift(layer),look.Radius);
+                if(layout.ShowTitle&&layout.Title.Width>0)Add(Shift(layout.Title),look.TitleRadius);
             }
             if(navigation)Add(new((width-PageWidth)/2,previewHeight-PageHeight,PageWidth,PageHeight),10);
             if(chip)Add(new(left?0:width-ActiveChipSize,height-ActiveChipSize,ActiveChipSize,ActiveChipSize),9);
@@ -471,7 +517,7 @@ internal sealed partial class MayStageWindow:DockSurface
                 double width=card.Preview.ActualWidth,height=card.Preview.ActualHeight;
                 // DWM paints a rectangle above WPF. Tuck its corners inside
                 // the rounded frame, including compositor pixel quantization.
-                double inset=Math.Min(2,Math.Max(0,(Math.Min(width,height)-1)/2));
+                double inset=Math.Min(look.ThumbnailInset,Math.Max(0,(Math.Min(width,height)-1)/2));
                 var rect=new Rect((origin.X+inset)*dpi,(origin.Y+inset)*dpiY,(width-2*inset)*dpi,(height-2*inset)*dpiY);
                 bool available=native.Update(rect);card.PreviewAvailable(available);
                 if(!available&&card.Preview.ActualWidth>=1&&card.Preview.ActualHeight>=1)
@@ -500,6 +546,7 @@ internal sealed partial class MayStageWindow:DockSurface
         void Item(string name,Action action){var item=new MenuItem{Header=Localization.Text(name)};item.Click+=(_,_)=>{CloseStageMenu();action();};menu.Items.Add(item);}
         Item("Open window",()=>coordinator.SelectWindow(window));Item("Minimize window",()=>coordinator.Minimize(window));
         AppendCollectionMenu(menu,window);
+        AppendArrangeMenu(menu,window);
         if(DockPinPolicy.Valid(window.Shortcut)){Item("Keep in MayDock",()=>coordinator.AddPin(window.Shortcut,source:this));menu.Items.Add(DockSelectedCustomizationUi.StageMenu(app,SurfaceSettings,DockPinPolicy.Identity(window.Shortcut)));}
         menu.Items.Add(DockSelectedCustomizationUi.StageRestoreMenu(app,SurfaceSettings));
         Item("MayStage settings",()=>coordinator.OpenStageSettings(this));
@@ -512,6 +559,7 @@ internal sealed partial class MayStageWindow:DockSurface
     {
         internal double TitleWidth {get;init;}=128;
         internal bool GroupFrame {get;init;}
+        internal bool TitleOnHover {get;init;}
         internal static CardLayout Create(double size,bool left,double sourceWidth,double sourceHeight,double availableHeight,bool title=false)
         {
             if(sourceWidth<=0||sourceHeight<=0){sourceWidth=16;sourceHeight=10;}
@@ -544,26 +592,27 @@ internal sealed partial class MayStageWindow:DockSurface
         private readonly Grid mini,largeIcon;
         private readonly TextBlock unavailable;
         private readonly StackPanel? mockPreview;
-        private bool isActive,updated;
+        private bool isActive,updated,highlighted;
+        private StageLook look;
         internal DockWindow Window {get;private set;}
         internal CardLayout Dimensions {get;private set;}
         internal StageCardButton Root {get;}
         internal Border Preview {get;}
         internal StageCard(MayStageWindow owner,DockWindow window,CardLayout dimensions)
-            :this(owner,owner.SurfaceSettings,window,dimensions,null,null) { }
+            :this(owner,owner.SurfaceSettings,window,dimensions,null,null,owner.look) { }
 
-        internal StageCard(IMayDockSurfaceSettings settings,DockWindow sample,CardLayout dimensions,FrameworkElement sampleBody,ImageSource icon)
-            :this(null,settings,sample,dimensions,sampleBody,icon) { }
+        internal StageCard(IMayDockSurfaceSettings settings,DockWindow sample,CardLayout dimensions,FrameworkElement sampleBody,ImageSource icon,StageLook? look=null)
+            :this(null,settings,sample,dimensions,sampleBody,icon,look??StageLook.Default) { }
 
-        private StageCard(MayStageWindow? owner,IMayDockSurfaceSettings settings,DockWindow window,CardLayout dimensions,FrameworkElement? sampleBody,ImageSource? sampleIcon)
+        private StageCard(MayStageWindow? owner,IMayDockSurfaceSettings settings,DockWindow window,CardLayout dimensions,FrameworkElement? sampleBody,ImageSource? sampleIcon,StageLook look)
         {
-            this.owner=owner;this.settings=settings;this.sampleBody=sampleBody;Window=window;Dimensions=dimensions;
+            this.owner=owner;this.settings=settings;this.sampleBody=sampleBody;this.look=look;Window=window;Dimensions=dimensions;
             double size=dimensions.PreviewWidth;content=new Canvas{Width=dimensions.Width,Height=dimensions.Height};
             void Place(FrameworkElement element,Rect rectangle)
             {element.Width=rectangle.Width;element.Height=rectangle.Height;Canvas.SetLeft(element,rectangle.X);Canvas.SetTop(element,rectangle.Y);content.Children.Add(element);}
-            layers=Enumerable.Range(0,2).Select(_=>new Border{Background=CardMaterial,BorderBrush=CardEdge,BorderThickness=new(.8),CornerRadius=new(PreviewRadius),Visibility=Visibility.Collapsed}).ToArray();
+            layers=Enumerable.Range(0,2).Select(_=>new Border{Background=CardMaterial,BorderBrush=CardEdge,BorderThickness=new(.8),CornerRadius=new(look.Radius),Visibility=Visibility.Collapsed}).ToArray();
             foreach(var layer in layers)content.Children.Add(layer);
-            Preview=new Border{Background=PreviewMaterial,CornerRadius=new(PreviewRadius),ClipToBounds=true};
+            Preview=new Border{Background=PreviewMaterial,CornerRadius=new(look.Radius),ClipToBounds=true};
             fallback=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
             largeIcon=new Grid{Width=29,Height=29};largeIcon.Children.Add(Icons.Create("screen",22,MayFinderAppearance.Muted));fallback.Children.Add(largeIcon);
             bool privatePreview=owner!=null&&MayStagePolicy.Private(owner.app.Settings,window);
@@ -578,15 +627,15 @@ internal sealed partial class MayStageWindow:DockSurface
             }
             Place(Preview,dimensions.Frame);
             // DWM draws above WPF inside Frame. Keep this outline just outside it.
-            previewOutline=new Border{BorderBrush=PreviewOutlineMaterial,BorderThickness=new(1),CornerRadius=new(6),IsHitTestVisible=false};
+            previewOutline=new Border{BorderBrush=PreviewOutlineMaterial,BorderThickness=new(1),CornerRadius=new(look.Radius+1),IsHitTestVisible=false};
             Place(previewOutline,dimensions.Outline);
             windowTitle=UI.Text(window.Title,10,MayFinderAppearance.Ink);windowTitle.TextWrapping=TextWrapping.NoWrap;windowTitle.TextTrimming=TextTrimming.CharacterEllipsis;windowTitle.VerticalAlignment=VerticalAlignment.Center;windowTitle.Margin=new(7,0,7,0);
-            titleBackground=new Border{CornerRadius=new(7),Background=CardMaterial,BorderBrush=CardEdge,BorderThickness=new(.7),Child=windowTitle};
+            titleBackground=new Border{CornerRadius=new(look.TitleRadius),Background=CardMaterial,BorderBrush=CardEdge,BorderThickness=new(.7),Child=windowTitle};
             Place(titleBackground,dimensions.Title);
             var badgeLayout=new Grid();mini=new Grid{Width=dimensions.BadgeSize-10,Height=dimensions.BadgeSize-10,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
             mini.Children.Add(Icons.Create("screen",17,MayFinderAppearance.Ink));badgeLayout.Children.Add(mini);
             marker=new Border{Width=6,Height=6,CornerRadius=new(3),Background=ActiveOutline,VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Right,Margin=new(0,0,2,2),Visibility=Visibility.Collapsed};badgeLayout.Children.Add(marker);
-            badge=new Border{CornerRadius=new(9),Background=CardMaterial,BorderBrush=CardEdge,BorderThickness=new(.8),Child=badgeLayout};Place(badge,dimensions.Badge);
+            badge=new Border{CornerRadius=new(look.BadgeRadius),Background=CardMaterial,BorderBrush=CardEdge,BorderThickness=new(.8),Child=badgeLayout};Place(badge,dimensions.Badge);
             Root=new StageCardButton(owner){Content=content,Background=Brushes.Transparent,BorderThickness=new(0),Padding=new(0),Width=dimensions.Width,Height=dimensions.Height,HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch,Cursor=Cursors.Hand};
             var template=new ControlTemplate(typeof(Button)){VisualTree=new FrameworkElementFactory(typeof(ContentPresenter))};Root.Template=template;
             if(owner!=null)
@@ -608,6 +657,8 @@ internal sealed partial class MayStageWindow:DockSurface
         }
         internal void Configure(DockWindow window,CardLayout dimensions,bool materialChanged)
         {
+            if(owner!=null&&owner.look!=look){look=owner.look;updated=false;Dimensions=default;}
+            ApplyLook();
             // A surviving HWND keeps its Button, artwork and compositor link.
             // Count/adaptive-size/group changes only reposition existing parts.
             if(Dimensions!=dimensions||!updated)
@@ -616,7 +667,7 @@ internal sealed partial class MayStageWindow:DockSurface
                 static void Position(FrameworkElement element,Rect rectangle)
                 {element.Width=rectangle.Width;element.Height=rectangle.Height;Canvas.SetLeft(element,rectangle.X);Canvas.SetTop(element,rectangle.Y);}
                 Position(Preview,dimensions.Frame);Position(badge,dimensions.Badge);Position(titleBackground,dimensions.Title);
-                Position(previewOutline,dimensions.Outline);previewOutline.Visibility=dimensions.GroupFrame?Visibility.Visible:Visibility.Collapsed;
+                Position(previewOutline,dimensions.Outline);
                 titleBackground.Visibility=dimensions.ShowTitle?Visibility.Visible:Visibility.Collapsed;
                 var rectangles=dimensions.Layers;
                 for(int i=0;i<layers.Length;i++){layers[i].Visibility=i<rectangles.Length?Visibility.Visible:Visibility.Collapsed;if(i<rectangles.Length)Position(layers[i],rectangles[i]);}
@@ -633,16 +684,38 @@ internal sealed partial class MayStageWindow:DockSurface
             if(materialChanged)
             {
                 badge.Background=titleBackground.Background=CardMaterial;titleBackground.BorderBrush=CardEdge;
-                previewOutline.BorderBrush=PreviewOutlineMaterial;
                 foreach(var layer in layers){layer.Background=CardMaterial;layer.BorderBrush=CardEdge;}
                 windowTitle.Foreground=MayFinderAppearance.Ink;unavailable.Foreground=MayFinderAppearance.Muted;
             }
             updated=false;
+            UpdateOutline(highlighted);
+        }
+        private void ApplyLook()
+        {
+            Preview.CornerRadius=new(look.Radius);previewOutline.CornerRadius=new(look.Radius+1);
+            titleBackground.CornerRadius=new(look.TitleRadius);badge.CornerRadius=new(look.BadgeRadius);
+            foreach(var layer in layers)layer.CornerRadius=new(look.Radius);
+        }
+        /// The ring just outside the live preview: always shown for groups and
+        /// the framed style, accent-coloured for the window in front, and
+        /// lit under the pointer. Titles shown on hover fade with it.
+        internal static (bool Visible,bool Accent,double Thickness) Ring(StageLook look,bool group,bool active,bool highlighted)
+        {
+            bool accent=active&&look.HighlightActive;
+            return (group||look.AlwaysOutline||accent||highlighted,accent,accent||highlighted?look.OutlineThickness:1);
         }
         private void UpdateOutline(bool highlighted)
         {
+            this.highlighted=highlighted;
             badge.BorderBrush=isActive?ActiveOutline:highlighted?MayFinderAppearance.Ink:CardEdge;
+            var ring=Ring(look,Dimensions.GroupFrame,isActive,highlighted);
+            previewOutline.Visibility=ring.Visible?Visibility.Visible:Visibility.Collapsed;
+            previewOutline.BorderThickness=new(ring.Thickness);
+            previewOutline.BorderBrush=ring.Accent?ActiveOutline:highlighted?MayFinderAppearance.Ink:PreviewOutlineMaterial;
+            if(Dimensions.ShowTitle)titleBackground.Opacity=!Dimensions.TitleOnHover||highlighted||isActive&&look.HighlightActive?1:0;
         }
+        /// Lets settings previews show the hover state without a pointer.
+        internal void Highlight(bool on)=>UpdateOutline(on);
         internal void Update(DockWindow current,bool active)
         {
             if(updated&&Window==current&&isActive==active)return;updated=true;

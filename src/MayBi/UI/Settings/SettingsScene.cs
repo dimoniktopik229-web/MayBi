@@ -9,7 +9,7 @@ namespace MayBi;
 // Static, local examples of the controls in this section. Repaint values without rebuilding editors.
 internal sealed class SettingsScene : FrameworkElement
 {
-    internal static readonly string[] Sections={"MayBi updates","What’s new","Weather","Cinema mode","Desktop widget starters","Desktop monitoring widgets","Utility icons","Pinned items","Start mascot","Start background","Profiles and local rules","Widget builder","Local activity history","Saved notification history","Downloads and PC status","Theme","Appearance packs","Media sources","Activity capsules","Smart warnings","Screen recording","Text from screen","Floating notes","Microphone ducking","File to phone","Capsule sizes","Pet appearance","Floating widget visibility","Monitoring placement","MayFinder appearance","Left capsule","Edge monitoring","Start monitoring","Refresh frequency","Interface effects","Advanced rendering","Wallpapers","MayBi Start","Search phrases","Independent displays","MayDock","MayStage","Stage placement and visibility","Stage thumbnails","Stage groups","MayStage app rules","Application library","Original Windows taskbars","Other apps","Feature usage","Your setup","Ambient light","Notification presentation","Visualizer","Lyrics","Move & resize","Completion sound","AI companion","Shape","Settings material","Color & material","Surface","Controls & outlines","Typography","Text and navigation","Motion","Animation performance","Dock placement","Display","Closed island","Open panel","Hover preview","Hover & swipe","Enabled widgets & order","Quick access tiles","Function icons","Individual tools","Hover pages","Clipboard history","Focus sessions","Stopwatch","Automatic tucking","Island hide shortcuts","Manual tuck shortcut","Panel navigation","Drag to Island","Detachable previews","Closed cover gestures","Automatic activity","Notch gestures","Global hotkey","Hide or show the island","Closed media display","Waveform source","Live signal","Live feedback","Volume mixer","Audio behavior","Header wheel","Clock","Monitor details","Launch display","Shortcuts","Layout profile","Notifications","Downloads","Progress on the island","Updates","Reset preferences","Behavior","Local storage","Language & accessibility","Private diagnostics","About MayBi"};
+    internal static readonly string[] Sections={"MayBi updates","What’s new","Weather","Cinema mode","Desktop widget starters","Desktop monitoring widgets","Utility icons","Pinned items","Start mascot","Start background","Profiles and local rules","Widget builder","Local activity history","Saved notification history","Downloads and PC status","Theme","Appearance packs","Media sources","Activity capsules","Smart warnings","Screen recording","Text from screen","Floating notes","Microphone ducking","File to phone","Capsule sizes","Pet appearance","Floating widget visibility","Monitoring placement","MayFinder appearance","Left capsule","Edge monitoring","Start monitoring","Refresh frequency","Interface effects","Advanced rendering","Wallpapers","MayBi Start","Search phrases","Independent displays","MayDock","MayStage","Stage placement and visibility","Stage thumbnails","Stage look","Window arranging","Stage groups","MayStage app rules","Application library","Original Windows taskbars","Other apps","Feature usage","Your setup","Ambient light","Notification presentation","Visualizer","Lyrics","Move & resize","Completion sound","AI companion","Shape","Settings material","Color & material","Surface","Controls & outlines","Typography","Text and navigation","Motion","Animation performance","Dock placement","Display","Closed island","Open panel","Hover preview","Hover & swipe","Enabled widgets & order","Quick access tiles","Function icons","Individual tools","Hover pages","Clipboard history","Focus sessions","Stopwatch","Automatic tucking","Island hide shortcuts","Manual tuck shortcut","Panel navigation","Drag to Island","Detachable previews","Closed cover gestures","Automatic activity","Notch gestures","Global hotkey","Hide or show the island","Closed media display","Waveform source","Live signal","Live feedback","Volume mixer","Audio behavior","Header wheel","Clock","Monitor details","Launch display","Shortcuts","Layout profile","Notifications","Downloads","Progress on the island","Updates","Reset preferences","Behavior","Local storage","Language & accessibility","Private diagnostics","About MayBi"};
     private readonly string kind;
     internal string Section=>kind;
     private readonly Settings s;
@@ -194,6 +194,30 @@ internal sealed class SettingsScene : FrameworkElement
             case "Stage thumbnails":
                 for(int i=0;i<2;i++){double x=32+i*173;Box(x,16,149,75,UI.Brush("#35434D"),9);if(s.MayStageLivePreviews){Box(x+8,23,133,45,UI.Brush("#667581"),5);Line(x+23,52,x+100,52);}else Box(x+62,33,24,24,white,6);if(s.MayStageShowWindowTitle)Text("Window",x+9,70,10);}
                 Note(Localization.Text("Preview size")+" · "+s.MayStagePreviewSize+" px");break;
+            case "Stage look":
+            {
+                double radius=s.MayStageCardStyle switch{"Soft"=>11,"Framed"=>7,_=>5};
+                for(int i=0;i<3;i++)
+                {
+                    double x=24+i*128;Box(x,14,112,66,UI.Brush("#35434D"),radius+3);Box(x+6,20,100,48,UI.Brush("#667581"),radius);
+                    bool ring=i==0&&s.MayStageHighlightActive||s.MayStageCardStyle=="Framed";
+                    if(ring)dc.DrawRoundedRectangle(null,new Pen(i==0&&s.MayStageHighlightActive?white:muted,i==0?2:1),new Rect(x+5,19,102,50),radius+1,radius+1);
+                    if(!s.MayStageTitlesOnHover||i==1)Text("Window",x+8,70,10);
+                }
+                Note(Localization.Text("Stage card style")+" · "+Localization.Text(s.MayStageCardStyle+" cards"));break;
+            }
+            case "Window arranging":
+            {
+                Box(20,12,380,84,UI.Brush("#24313B"),10);Box(352,20,40,68,UI.Brush("#687783"),6);
+                double gap=Math.Clamp(s.MayStageArrangeGap,0,48)/4;
+                var window=s.MayStageArrange switch
+                {
+                    "Aside"=>new Rect(212,26,126,58),"Center"=>new Rect(122,26,150,58),
+                    "Fill"=>new Rect(26+gap,18+gap,320-2*gap,72-2*gap),_=>new Rect(270,26,126,58)
+                };
+                Box(window.X,window.Y,window.Width,window.Height,UI.Brush("#667581"),6);Line(window.X+10,window.Y+14,window.X+window.Width-10,window.Y+14);
+                Note(Localization.Text("Arrange opened windows")+" · "+Localization.Text(s.MayStageArrange switch{"Aside"=>"Move beside MayStage","Center"=>"Center in free space","Fill"=>"Fill free space",_=>"Leave in place"}));break;
+            }
             case "Stage groups":
                 if(s.MayStageGroupByApp)Box(24,12,255,78,UI.Brush("#35434D"),9);
                 if(s.MayStageGroupByApp&&s.MayStageCompactStack){Box(48,26,121,51,UI.Brush("#475966"),6);Box(38,19,121,50,UI.Brush("#667581"),6);}

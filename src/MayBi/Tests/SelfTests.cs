@@ -64,7 +64,7 @@ internal static class SelfTests
         DockGenieTests.Run(Test);
         DockAppGroupTests.Run(Test);
         MayDockLibraryTests.Run(Test);
-        MayStageRefinementTests.Run(Test);
+        MayStageRefinementTests.Run(Test);MayStageUpgradeTests.Run(Test);
         MayDockDisplayProfileTests.Run(Test);
         DockLayoutTests.Run(Test);
         DockPersonalizationTests.Run(Test);
