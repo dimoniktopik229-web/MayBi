@@ -53,19 +53,20 @@ public sealed partial class SettingsWindow
         return settingsNavigationBar;
     }
 
-    // Sidebar layout: the Codex bar still owns the shared navigation state (search overlay, materials),
-    // but its category buttons are listed vertically and the "All sections" toggle is not shown.
-    // The sidebar is short, as the owner chose: a few places at the top level, Windows look in one
-    // folding group, the rest of the pages folded into a few groups, and MayBi's own settings last.
-    private static readonly string[] SidebarTop=["Home","Wallpapers","WidgetBuilder","Updates"];
+    private static readonly string[] SidebarTop=["Home"];
     private static readonly (string Key,string Label,string[] Pages)[] SidebarGroups=
     [
-        ("WindowsLook","Windows look",["MayDock","StartMenu",StartMenuAppearanceCategory,StartPetCategory,"Launch","MayFinder","MayStage","ActivityCapsules"]),
-        ("Island","Island",["Appearance",IslandPetCategory,"Ambience","Motion","Layout","Visibility","Controls","Content","ModeFeatures","Audio","Clipboard","Weather","System"]),
-        ("Tools","Tools",["CaptureTools","DesktopTools","OrganizationTools","SmartWarnings"]),
-        ("Assistant","Assistant",["AI"]),
-        ("App","MayBi settings",["Application",WindowsIntegrationCategory,SettingsWindowAppearanceCategory,"Notifications","Performance"]),
+        ("Island","Island and capsules",["Layout","Visibility","Controls",IslandPetCategory,"ActivityCapsules"]),
+        ("WindowsLook","Panels and windows",["StartMenu","MayDock","MayStage","MayFinder",StartMenuAppearanceCategory,StartPetCategory,"Launch"]),
+        ("Design","Appearance",["Appearance","Colors","Ambience","Motion",SettingsWindowAppearanceCategory]),
+        ("Desktop","Desktop",["Wallpapers","Sandbox","Effects","Cursors"]),
+        ("Tools","Widgets & tools",["Content","WidgetBuilder","Weather","System","Clipboard","CaptureTools","DesktopTools","OrganizationTools"]),
+        ("Sound","Sound and notifications",["Audio","Notifications","SmartWarnings"]),
+        ("Assistant","May Ai",["AI"]),
+        ("Windows","Windows",[WindowsIntegrationCategory]),
+        ("App","Application",["Application","Updates","Performance","ModeFeatures"]),
     ];
+    internal static string[] SidebarDestinations()=>SidebarTop.Concat(SidebarGroups.SelectMany(g=>g.Pages)).ToArray();
     private readonly System.Collections.Generic.Dictionary<string,string> sidebarGroupOf=new(StringComparer.Ordinal);
 
     private void BuildNavigation(StackPanel navigation)
@@ -96,19 +97,11 @@ public sealed partial class SettingsWindow
                 group.Rows.Children.Add(button);
                 RegisterSidebarRow(id,button,key);
             }
-            // Colors, Effects, Cursors, Sandbox and Presets are places of their own, right after the Windows look group.
-            if(key=="WindowsLook")
-            {
-                AddSidebarPlace(navigation,"Colors");
-                AddSidebarPlace(navigation,"Effects");
-                AddSidebarPlace(navigation,"Cursors");
-                AddSidebarPlace(navigation,"Sandbox");
-                var presets=SidebarPresets();
-                navigation.Children.Add(presets);
-                RegisterSidebarRow("Presets",presets,null);
-                navigation.Children.Add(SidebarDivider());
-            }
         }
+        navigation.Children.Add(SidebarDivider());
+        var presets=SidebarPresets();
+        navigation.Children.Add(presets);
+        RegisterSidebarRow("Presets",presets,null);
         // Pages not placed above still get a home, so nothing becomes unreachable.
         foreach(var category in SettingsCategories.Where(c=>c.Id!="Home"&&!SidebarTop.Contains(c.Id)&&!sidebarGroupOf.ContainsKey(c.Id)&&!navigationButtons.ContainsKey(c.Id)))
         {
@@ -271,23 +264,13 @@ public sealed partial class SettingsWindow
 
     private static FrameworkElement NavigationGlyph(string image,string fallback,double size)
     {
-        if(Accessibility.HighContrast)
-        {
-            var glyph=Icons.Create(fallback,size,SystemColors.WindowTextBrush);
-            var shapes=glyph is Viewbox {Child:Canvas canvas}?canvas.Children.OfType<Shape>():
-                glyph is Shape shape?[shape]:Enumerable.Empty<Shape>();
-            foreach(var path in shapes)
-                path.SetBinding(path.Stroke!=null?Shape.StrokeProperty:Shape.FillProperty,
-                    new Binding(nameof(Control.Foreground)){RelativeSource=new(RelativeSourceMode.FindAncestor,typeof(Button),1)});
-            return glyph;
-        }
-        var source=new BitmapImage(new Uri("pack://application:,,,/Assets/SettingsNavigation/"+image+".png"));
-        source.Freeze();
-        var icon=HomeImage(source);
-        icon.Width=size;
-        icon.Height=size;
-        icon.VerticalAlignment=VerticalAlignment.Center;
-        return icon;
+        var glyph=Icons.Create(fallback,size,SettingsTheme.Bone);
+        var shapes=glyph is Viewbox {Child:Canvas canvas}?canvas.Children.OfType<Shape>():
+            glyph is Shape shape?[shape]:Enumerable.Empty<Shape>();
+        foreach(var path in shapes)
+            path.SetBinding(path.Stroke!=null?Shape.StrokeProperty:Shape.FillProperty,
+                new Binding(nameof(Control.Foreground)){RelativeSource=new(RelativeSourceMode.FindAncestor,typeof(Button),1)});
+        return glyph;
     }
 
     private void ToggleSettingsCatalogue()

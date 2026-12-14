@@ -326,6 +326,7 @@ public sealed partial class SettingsWindow : StableWindow
         var expanded=same?SettingTree(page).OfType<Expander>().Where(e=>e.IsExpanded).Select(SettingDisclosureKey).ToHashSet():null;
         string focused=same && System.Windows.Input.Keyboard.FocusedElement is DependencyObject oldFocus?UI.Identity(oldFocus):"";
         string? desktopPreview=same?desktopPreviewKey:null;
+        dockTabs=[];selectDockTab=null;
         ClearWorkspaceTiles();
         if(!same)illustratedPreviewId=null;
         if(UsesDesktopPreviewRail(current))CloseSettingInspector();

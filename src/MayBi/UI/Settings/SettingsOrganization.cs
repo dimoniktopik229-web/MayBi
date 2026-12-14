@@ -59,6 +59,7 @@ public sealed partial class SettingsWindow
         foreach(var section in sections)
             CompactSettingRows(section);
         AttachPrecisePreviews(sections);
+        if(current=="MayDock"){ArrangeDockTabs(sections);return;}
         if(current=="Audio")AddAudioSectionGroups(sections);
         else
         {

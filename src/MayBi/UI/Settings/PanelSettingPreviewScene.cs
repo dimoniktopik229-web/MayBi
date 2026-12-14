@@ -45,7 +45,8 @@ internal static partial class PanelSettingPreviewScene
         bool finderDesktop=entry.Category=="MayFinder"&&(entry.Key is "MayFinderStyle" or "MayFinderLeftSlot"||
             entry.Key.Contains("Capsule",StringComparison.Ordinal));
         bool dockItems=entry.Category=="MayDock"&&entry.Section is ("Utility icons" or "Pinned items");
-        bool expandable=viewport.Width>0 && viewport.Height>0 && (startDesktop||finderDesktop||dockItems||
+        bool dockDetail=entry.Category=="MayDock"&&nativePanel&&!desktopScene;
+        bool expandable=viewport.Width>0 && viewport.Height>0 && (startDesktop||finderDesktop||dockItems||dockDetail||
             nativePanel&&entry.Key is "MayDockEnabled" or "MayDockEdge" or "MayDockOffsetX" or "MayDockOffsetY" or "MayDockZonePercent" or
                 "MayStageEnabled" or "MayStageEdge");
         double scale=expandable?Math.Min(startDesktop||finderDesktop?1.65:1.25,viewport.Width/width):1;
@@ -101,7 +102,7 @@ internal static partial class PanelSettingPreviewScene
         // for an extra detail from the scene. The full text is kept for screen readers.
         AutomationProperties.SetHelpText(panel,text);
         // "Sample only" stays for screen readers; on screen only a real detail is written under the scene.
-        string shown=expandable?detail:string.Join(" · ",new[]{selected,detail}.Where(part=>part.Length>0).Distinct());
+        string shown=expandable||nativePanel?detail:string.Join(" · ",new[]{selected,detail}.Where(part=>part.Length>0).Distinct());
         if(shown.Length>0)panel.Children.Add(UI.Text(shown,11,Ink));
         return panel;
     }
@@ -469,7 +470,7 @@ internal static partial class PanelSettingPreviewScene
         bool fixedPreviewScale=false,double? previewScale=null,bool sampleWindow=true)
     {
         var display=new Rect(10,8,canvas.Width-20,canvas.Height-16);
-        if(drawDesktop)PanelDesktop(canvas,display);
+        if(drawDesktop)PanelDesktop(canvas,display,taskbar:key=="MayDockRespectTaskbar");
         if(key=="MayDockEnabled"&&!s.MayDockEnabled)return L("Hidden");
 
         bool horizontal=DockPlacement.Horizontal(s.MayDockEdge);

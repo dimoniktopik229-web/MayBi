@@ -10,8 +10,8 @@ using System.Windows.Media.Imaging;
 
 namespace MayBi;
 
-// Every cursor is drawn by MayBi from vector shapes on a 32-unit grid: four shapes times ten
-// palettes, each in five sizes. The pictures are original; nothing is copied from another theme.
+// Every cursor is drawn by MayBi from vector shapes on a 32-unit grid: shapes and palettes
+// scale with the selected size. The pictures are original; nothing is copied from another theme.
 internal static class CursorArt
 {
     internal sealed record Shape(string Id,string Title,double Outline,PenLineJoin Join,string Arrow);
@@ -22,12 +22,18 @@ internal static class CursorArt
         new("Classic","Classic",1.5,PenLineJoin.Miter,"M4,3 L4,24.5 L9.3,19.6 L12.8,27.6 L16.4,26 L12.9,18.1 L20,18.1 Z"),
         new("Rounded","Rounded",2.1,PenLineJoin.Round,"M4,3 L4,24.5 L9.3,19.6 L12.8,27.6 L16.4,26 L12.9,18.1 L20,18.1 Z"),
         new("Slim","Slim",1.1,PenLineJoin.Miter,"M4,3 L4,23 L8.6,18.9 L11.6,26 L13.8,25 L10.8,18 L17,18 Z"),
+        new("North","North",1.3,PenLineJoin.Round,"M4,3 L24,17 L14,17 L10,26 Z"),
+        new("Kite","Kite",1.4,PenLineJoin.Round,"M4,3 L24,13 L16,16 L12,25 Z"),
+        new("Quill","Quill",1.2,PenLineJoin.Round,"M4,3 Q18,8 21,16 L13,15 L17,25 L14,26 L10,17 L6,22 Z"),
         new("Bold","Bold",2.4,PenLineJoin.Round,"M3.5,2.5 L3.5,26 L9.5,20.6 L13,28.5 L18,26.3 L14.5,18.8 L22,18.8 Z"),
     ];
 
     internal static readonly Palette[] Palettes=
     [
         new("Glass","Liquid glass",Color.FromRgb(255,255,255),Color.FromRgb(222,230,238),Color.FromRgb(28,32,38),Color.FromRgb(90,140,220)),
+        new("Peach","Peach",Color.FromRgb(255,234,194),Color.FromRgb(241,121,84),Color.FromRgb(84,39,27),Colors.White),
+        new("Lilac","Lilac",Color.FromRgb(244,226,255),Color.FromRgb(170,121,223),Color.FromRgb(56,31,80),Colors.White),
+        new("Frost","Frost",Color.FromRgb(212,249,252),Color.FromRgb(112,151,247),Color.FromRgb(22,51,90),Colors.White),
         new("Graphite","Graphite",Color.FromRgb(58,62,70),Color.FromRgb(22,24,28),Color.FromRgb(250,250,252),Color.FromRgb(160,200,255)),
         new("Accent","Accent",Colors.Transparent,Colors.Transparent,Color.FromRgb(255,255,255),Color.FromRgb(255,255,255)),
         new("Sakura","Sakura",Color.FromRgb(255,226,236),Color.FromRgb(244,166,192),Color.FromRgb(120,40,70),Color.FromRgb(214,80,128)),

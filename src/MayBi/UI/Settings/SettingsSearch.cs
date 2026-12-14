@@ -271,6 +271,12 @@ public sealed partial class SettingsWindow
     internal void OpenSettingsSearchResult(SettingsSearchItem item)
     {
         item=ResolveWindowsIntegrationRoute(item);
+        if(item.Category=="MayDock")item=item with {Control=item.Control switch
+        {
+            "Separate running applications" or "Show running applications" or "MayDockSeparateRunning" or "MayDockShowRunning"=>"Running applications",
+            "Application labels on hover" or "Show application names in library" or "MayDockLibraryShowNames" or "MayDockLibraryLabelMode"=>"Application labels",
+            _=>item.Control
+        }};
         if(item.Category=="Appearance"&&(item.Section=="Settings material"||item.Control is "appearance-row:material" or "Settings material" or nameof(Settings.SettingsMaterial)))
             item=item with {Category=SettingsWindowAppearanceCategory,Section="Settings material",Control="appearance-row:material"};
         if(item.Category=="Appearance"&&item.Section=="Pet appearance")item=item with {Category=IslandPetCategory};
@@ -284,6 +290,7 @@ public sealed partial class SettingsWindow
             if(revision!=navigationRevision||current!=item.Category)return;
             if(item.Category=="WidgetBuilder")revealWidgetBuilderTarget?.Invoke(item.Control);
             var section=SettingTree(page).OfType<Border>().FirstOrDefault(b=>b.Tag as string==item.Section);
+            if(current=="MayDock")RevealDockTab(item.Section,null);
             if(section!=null)ExpandSettingSection(item.Section);
             if(item.Category=="Weather"){ExpandSettingSection("Weather");SettingTree(page).OfType<WeatherView>().FirstOrDefault()?.OpenLocationEditor();}
             var inputs=SettingTree((DependencyObject?)section??page).OfType<Control>();
@@ -292,6 +299,7 @@ public sealed partial class SettingsWindow
                 target=inputs.FirstOrDefault(c=>AutomationProperties.GetName(c)==Localization.Text(item.Control));
             if(target!=null)
             {
+                if(current=="MayDock")RevealDockTab(item.Section,target);
                 if(item.Category=="AI")aiSettings?.RevealSetupTarget(target);
                 if(item.Category is "Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory && item.Control.StartsWith("appearance-row:",StringComparison.Ordinal))SelectAppearanceRow(item.Control["appearance-row:".Length..]);
                 for(DependencyObject? node=target;node!=null;node=node is Visual?VisualTreeHelper.GetParent(node):LogicalTreeHelper.GetParent(node))if(node is Expander expander)expander.IsExpanded=true;

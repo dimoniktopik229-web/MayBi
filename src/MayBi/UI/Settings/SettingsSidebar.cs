@@ -139,16 +139,16 @@ public sealed partial class SettingsWindow
         button.FontWeight=selected?FontWeights.SemiBold:FontWeights.Normal;
         button.Foreground=Accessibility.HighContrast
             ? selected?SystemColors.HighlightTextBrush:SystemColors.WindowTextBrush
-            : SettingsTheme.Bone;
+            : selected?SidebarAccent():SettingsTheme.Bone;
         button.Background=Brushes.Transparent;
         button.BorderBrush=Brushes.Transparent;
         if(SidebarPart<Border>(button,SidebarHoverTag) is {} hover)hover.Background=ink.Hover;
         if(SidebarPart<Border>(button,SidebarSelectionTag) is {} plate)
         {
-            plate.Background=ink.Selected;plate.BorderBrush=ink.SelectedLine;
+            plate.Background=Accessibility.HighContrast?ink.Selected:Brushes.Transparent;plate.BorderBrush=Brushes.Transparent;
             Motion.Fade(plate,selected?1:0,selected?170:130);
         }
-        if(SidebarPart<Border>(button,SidebarTileTag) is {} tile)tile.Background=selected?ink.TileSelected:ink.Tile;
+        if(SidebarPart<Border>(button,SidebarTileTag) is {} tile)tile.Background=Brushes.Transparent;
         if(SidebarPart<Border>(button,NavigationAccentTag) is {} bar)
         {
             bar.Background=SidebarAccent();bar.Opacity=1;
@@ -178,6 +178,10 @@ public sealed partial class SettingsWindow
     {
         "WindowsLook"=>("tile-windows-taskbar","windows-settings"),
         "Island"=>("tile-island-expanded","nav-status"),
+        "Design"=>("appearance","palette"),
+        "Desktop"=>("wallpapers","monitor"),
+        "Sound"=>("audio","mixer"),
+        "Windows"=>("application","windows-settings"),
         "Tools"=>("desktop-tools","nav-tools"),
         "Assistant"=>("ai","chat"),
         "App"=>("application","nav-settings"),
@@ -214,7 +218,7 @@ public sealed partial class SettingsWindow
         var heading=UI.CaptionButton(label,()=>ToggleSidebarGroup(key));
         heading.Template=SidebarRowTemplate;heading.Content=content;
         heading.HorizontalContentAlignment=HorizontalAlignment.Stretch;heading.VerticalContentAlignment=VerticalAlignment.Stretch;
-        heading.Padding=new(0);heading.Margin=new(0,6,4,2);heading.MinHeight=38;
+        heading.Padding=new(0);heading.Margin=new(0,1,4,1);heading.MinHeight=38;
         heading.Background=Brushes.Transparent;heading.BorderThickness=new(0);heading.Tag=new CornerRadius(10);
         heading.RenderTransform=Transform.Identity;
         HoverWash(heading,hover);
@@ -239,6 +243,7 @@ public sealed partial class SettingsWindow
         if(SidebarFiltering)return;
         bool opening=collapsedGroups.Remove(key);
         if(!opening)collapsedGroups.Add(key);
+        else foreach(var other in sidebarGroups.Keys)if(other!=key)collapsedGroups.Add(other);
         RefreshNavigationGroups();
         if(opening && sidebarGroups.TryGetValue(key,out var group))
         {
@@ -300,10 +305,10 @@ public sealed partial class SettingsWindow
             group.Title.Foreground=text;
             group.Count.Foreground=SettingsTheme.Quiet;
             group.Badge.Background=ink.Badge;
-            group.Tile.Background=holds?ink.TileSelected:ink.Tile;
+            group.Tile.Background=Brushes.Transparent;group.Badge.Visibility=Visibility.Collapsed;
             group.Guide.Background=ink.Guide;
             group.Arrow.Stroke=SettingsTheme.Quiet;
-            group.Heading.Foreground=text;
+            group.Heading.Foreground=holds?SidebarAccent():text;
             if(SidebarPart<Border>(group.Heading,SidebarHoverTag) is {} hover)hover.Background=ink.Hover;
         }
     }

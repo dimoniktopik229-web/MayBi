@@ -172,7 +172,7 @@ internal static class SettingsRowIcons
     internal static IReadOnlyDictionary<string,string> All=>Paths;
     internal static bool Has(string identity)=>Paths.ContainsKey(identity);
 
-    // A rounded accent-washed tile holding the glyph, sized like the old row thumbnails.
+    // Keep the alignment slot without a second painted surface.
     internal static FrameworkElement? Badge(string identity)
     {
         if(!Paths.TryGetValue(identity,out var data))return null;
@@ -187,7 +187,7 @@ internal static class SettingsRowIcons
         var tile=new Border
         {
             Width=36,Height=36,CornerRadius=new(10),Child=glyph,
-            Background=contrast?SystemColors.WindowBrush:SettingsTheme.LimeGlow,
+            Background=contrast?SystemColors.WindowBrush:Brushes.Transparent,
             BorderBrush=contrast?SystemColors.WindowTextBrush:SettingsTheme.LineSoft,BorderThickness=new(contrast?1:0),
             Tag="MayFinderPreserve"
         };
