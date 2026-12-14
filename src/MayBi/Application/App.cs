@@ -27,6 +27,7 @@ public sealed partial class App : Application
     internal CursorController? Cursors {get;private set;}
     internal CursorTrailController? CursorTrail {get;private set;}
     internal UiSounds? Sounds {get;private set;}
+    internal FrameGlowController? FrameGlow {get;private set;}
     internal WallpaperRotation? WallpaperRotation {get;private set;}
     internal LiveLockScreen? LiveLock {get;private set;}
     internal MayFinderWindow? MayFinder {get;private set;}
@@ -308,6 +309,7 @@ public sealed partial class App : Application
             Cursors=new CursorController(this);SettingsChanged+=Cursors.SettingsChanged;
             CursorTrail=new CursorTrailController(this);SettingsChanged+=CursorTrail.SettingsChanged;
             Sounds=new UiSounds(this);
+            FrameGlow=new FrameGlowController(this,overlay!,MayFinder);SettingsChanged+=FrameGlow.SettingsChanged;
             WallpaperRotation=new WallpaperRotation(this,Wallpapers);SettingsChanged+=WallpaperRotation.SettingsChanged;}
         Assistant.Changed+=RefreshAssistantTray;if(diagnosticPath==null)Assistant.StartBackgroundFeatures();
         Notifications.Changed+=()=>overlay.RefreshNotice();
@@ -656,6 +658,7 @@ public sealed partial class App : Application
         Safe(()=>{if(DesktopEffects!=null){SettingsChanged-=DesktopEffects.SettingsChanged;DesktopEffects.Dispose();DesktopEffects=null;}});
         Safe(()=>{if(CursorTrail!=null){SettingsChanged-=CursorTrail.SettingsChanged;CursorTrail.Dispose();CursorTrail=null;}});
         Safe(()=>{Sounds?.Dispose();Sounds=null;});
+        Safe(()=>{if(FrameGlow!=null){SettingsChanged-=FrameGlow.SettingsChanged;FrameGlow.Dispose();FrameGlow=null;}});
         Safe(()=>{if(WallpaperRotation!=null){SettingsChanged-=WallpaperRotation.SettingsChanged;WallpaperRotation.Dispose();WallpaperRotation=null;}});
         Safe(()=>{if(Wallpapers!=null)SettingsChanged-=Wallpapers.SettingsChanged;Wallpapers?.Dispose();});
         Safe(TrayCaptureHost.Stop);
