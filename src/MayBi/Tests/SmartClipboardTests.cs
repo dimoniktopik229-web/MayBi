@@ -57,6 +57,58 @@ public static class SmartClipboardTests
             }
             finally{Localization.Configure(new Settings{UiLanguage=language});}
         });
+        Check("copy variants offer only changed, unique forms of the same item",()=>
+        {
+            var spaced=new ClipItem{Text="  Hello\n  big   World "};var forms=SmartClipboard.Variants(spaced);
+            Assert(forms.Any(v=>v.Id=="trim"&&v.Value=="Hello\n  big   World") && forms.Any(v=>v.Id=="line"&&v.Value=="Hello big World"));
+            Assert(forms.Select(v=>v.Value).Distinct().Count()==forms.Count && forms.All(v=>v.Value!=spaced.Text && v.Value.Length>0));
+            Assert(SmartClipboard.IsOfferedText(spaced,spaced.Text) && forms.All(v=>SmartClipboard.IsOfferedText(spaced,v.Value)) && !SmartClipboard.IsOfferedText(spaced,"something else"));
+            Assert(SmartClipboard.Variants(new ClipItem{Text="plain"}).All(v=>v.Id!="trim"&&v.Id!="line"&&v.Id!="lower"));
+            var color=SmartClipboard.Variants(new ClipItem{Text="#abc"});Assert(color.Select(v=>v.Value).SequenceEqual(new[]{"#AABBCC","rgb(170, 187, 204)"}));
+            var link=SmartClipboard.Variants(new ClipItem{Text="https://example.com/a?utm_source=x"});Assert(link.Count==1 && link[0].Value=="https://example.com/a");
+            Assert(SmartClipboard.Variants(new ClipItem{Text="https://example.com/a"}).Count==0);
+            Assert(SmartClipboard.Variants(new ClipItem{Kind="image",ImagePath="x.png"}).Count==0);
+        });
+        Check("text stats, link parts and search highlights",()=>
+        {
+            var stats=SmartClipboard.Stats("one two\nthree");Assert(stats.Characters==13 && stats.Words==3 && stats.Lines==2);
+            Assert(SmartClipboard.Stats("").Words==0);
+            var parts=SmartClipboard.LinkParts("https://www.example.com/path?q=1#top");Assert(parts.Host=="example.com" && parts.Tail=="/path?q=1#top");
+            Assert(SmartClipboard.LinkParts("https://example.com/").Tail=="" && SmartClipboard.LinkParts("not a link").Host=="");
+            var marks=SmartClipboard.Highlights("Hello hello world","hello wor");
+            Assert(marks.Count==3 && marks[0]==(0,5) && marks[1]==(6,5) && marks[2]==(12,3));
+            Assert(SmartClipboard.Highlights("abc","").Count==0 && SmartClipboard.Highlights("aaaa","aa aaa").Count==1);
+        });
+        Check("history groups into pinned and day sections and counts by filter",()=>
+        {
+            var today=new DateTime(2026,12,14);DateTimeOffset At(int days)=>new DateTimeOffset(today.AddDays(-days).AddHours(12));
+            Assert(SmartClipboard.Section(new ClipItem{Text="a",Pinned=true,Timestamp=At(40)},today)=="pinned");
+            Assert(SmartClipboard.Section(new ClipItem{Text="a",Timestamp=At(0)},today)=="today");
+            Assert(SmartClipboard.Section(new ClipItem{Text="a",Timestamp=At(1)},today)=="yesterday");
+            Assert(SmartClipboard.Section(new ClipItem{Text="a",Timestamp=At(4)},today)=="week");
+            Assert(SmartClipboard.Section(new ClipItem{Text="a",Timestamp=At(30)},today)=="earlier");
+            Assert(SmartClipboard.Sections.All(id=>SmartClipboard.SectionTitle(id).Length>0));
+            var clips=new[]{new ClipItem{Text="#fff"},new ClipItem{Text="https://example.com",Pinned=true},new ClipItem{Text="note"}};
+            Assert(SmartClipboard.Count(clips,"color")==1 && SmartClipboard.Count(clips,"link")==1 && SmartClipboard.Count(clips,"pinned")==1 && SmartClipboard.Count(clips,"image")==0);
+        });
+        Check("clearing keeps pinned items and a removed text item can come back",()=>
+        {
+            var root=Path.Combine(Path.GetTempPath(),"MayBi-smart-clips-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+            try
+            {
+                using var service=new ProductivityService(new Store(root),_=>{},false);service.SetClipboardEnabled(true);
+                Assert(service.IngestText("first") && service.IngestText("keep me") && service.IngestText("third"));
+                var keep=service.Clips.Single(c=>c.Text=="keep me");service.ToggleClipPin(keep.Id);
+                var removed=service.Clips.Single(c=>c.Text=="third");int index=service.Clips.IndexOf(removed);
+                var copy=new ClipItem{Id=removed.Id,Kind=removed.Kind,Text=removed.Text,Timestamp=removed.Timestamp};
+                service.RemoveClip(removed.Id);Assert(service.Clips.All(c=>c.Id!=removed.Id));
+                Assert(service.RestoreClip(copy,index) && service.Clips.IndexOf(service.Clips.Single(c=>c.Id==copy.Id))==index);
+                Assert(!service.RestoreClip(copy,0) && service.Clips.Count(c=>c.Text=="third")==1);
+                Assert(service.ClearUnpinnedClips()==2 && service.Clips.Count==1 && service.Clips[0].Id==keep.Id);
+                Assert(service.ClearUnpinnedClips()==0);
+            }
+            finally {Directory.Delete(root,true);}
+        });
         Check("native-free service preserves privacy and persists source data",()=>
         {
             var root=Path.Combine(Path.GetTempPath(),"MayBi-smart-clips-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
