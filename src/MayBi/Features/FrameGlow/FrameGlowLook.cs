@@ -243,7 +243,7 @@ internal sealed class FrameGlowScene
         if(Blending)
         {
             double step=dt<=0?1:1-Math.Exp(-dt/.35);
-            for(int i=0;i<shown.Length;i++){shown[i]=FrameGlowPresets.Mix(shown[i],wanted[i],step);if(Close(shown[i],wanted[i]))shown[i]=wanted[i];}
+            for(int i=0;i<shown.Length;i++){var next=FrameGlowPresets.Mix(shown[i],wanted[i],step);shown[i]=Close(next,wanted[i])||next==shown[i]?wanted[i]:next;}
             Paint();
         }
         double speed=look.Speed,t=still?0:time;
