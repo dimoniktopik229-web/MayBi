@@ -189,7 +189,7 @@ public sealed partial class SettingsWindow
         options.Children.Add(soundRows);
 
         Heading(options,"When to stay quiet");
-        options.Children.Add(Check("Stay quiet during quiet hours",s.UiSoundQuietHours,v=>s.UiSoundQuietHours=v));
+        options.Children.Add(Check("Stay quiet during quiet hours",s.UiSoundFollowQuiet,v=>s.UiSoundFollowQuiet=v));
         options.Children.Add(Check("Stay quiet during games and in Gaming mode",s.UiSoundPauseGames,v=>s.UiSoundPauseGames=v));
         var note=UI.Caption("MayBi makes these sounds itself, so they work without any sound files. The timer keeps its own chime.",11,UI.Muted);
         note.TextWrapping=TextWrapping.Wrap;note.Margin=new(0,12,0,0);

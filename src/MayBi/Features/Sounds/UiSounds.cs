@@ -44,7 +44,7 @@ internal sealed class UiSounds:IDisposable
         if(!s.UiSoundsEnabled)return "Off";
         if(s.UiSoundVolume<=0)return "Volume";
         if(!UiSoundEvents.Enabled(s,sound))return "Sound";
-        if(s.UiSoundQuietHours&&NotificationPolicy.Quiet(s,now))return "Quiet";
+        if(s.UiSoundFollowQuiet&&NotificationPolicy.Quiet(s,now))return "Quiet";
         if(s.UiSoundPauseGames&&gaming)return "Game";
         return "";
     }

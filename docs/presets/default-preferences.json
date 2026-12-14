@@ -567,7 +567,7 @@
   "UiSoundNotification": true,
   "UiSoundDockLaunch": true,
   "UiSoundDockSwitch": true,
-  "UiSoundQuietHours": true,
+  "UiSoundFollowQuiet": true,
   "UiSoundPauseGames": true,
   "WallpaperPauseLocked": true,
   "WallpaperPausePerMonitor": true,

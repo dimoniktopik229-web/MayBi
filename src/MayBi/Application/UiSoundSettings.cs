@@ -18,7 +18,7 @@ public sealed partial class Settings
     public bool UiSoundDockLaunch {get;set;}=true;
     public bool UiSoundDockSwitch {get;set;}=true;
     // Stay silent during notification quiet hours.
-    public bool UiSoundQuietHours {get;set;}=true;
+    public bool UiSoundFollowQuiet {get;set;}=true;
     // Stay silent while a game runs or Gaming mode is on.
     public bool UiSoundPauseGames {get;set;}=true;
 

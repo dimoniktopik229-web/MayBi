@@ -12,7 +12,7 @@ internal static class UiSoundTests
         {
             var fresh=new Settings();fresh.Normalize();
             Assert(!fresh.UiSoundsEnabled&&fresh.UiSoundPack=="Soft"&&fresh.UiSoundVolume==45,"defaults");
-            Assert(fresh.UiSoundClick&&fresh.UiSoundToggle&&fresh.UiSoundNotification&&fresh.UiSoundDockLaunch&&fresh.UiSoundDockSwitch&&fresh.UiSoundQuietHours&&fresh.UiSoundPauseGames,"each sound on");
+            Assert(fresh.UiSoundClick&&fresh.UiSoundToggle&&fresh.UiSoundNotification&&fresh.UiSoundDockLaunch&&fresh.UiSoundDockSwitch&&fresh.UiSoundFollowQuiet&&fresh.UiSoundPauseGames,"each sound on");
             var odd=new Settings{UiSoundPack="Kazoo",UiSoundVolume=400};odd.Normalize();
             Assert(odd.UiSoundPack=="Soft"&&odd.UiSoundVolume==100,"clamped");
             var low=new Settings{UiSoundVolume=-5};low.Normalize();Assert(low.UiSoundVolume==0,"floor");
@@ -54,7 +54,7 @@ internal static class UiSoundTests
             Assert(UiSounds.Hold(new Settings{UiSoundsEnabled=true,UiSoundDockSwitch=false},UiSoundEvents.DockSwitch,now,false)=="Sound","dock switch off");
             Assert(UiSounds.Hold(new Settings{UiSoundsEnabled=true,UiSoundNotification=false},UiSoundEvents.Notification,now,false)=="Sound","notification off");
             Assert(UiSounds.Hold(new Settings{UiSoundsEnabled=true,ModeQuietNotifications=true},UiSoundEvents.Click,now,false)=="Quiet","quiet");
-            Assert(UiSounds.Hold(new Settings{UiSoundsEnabled=true,ModeQuietNotifications=true,UiSoundQuietHours=false},UiSoundEvents.Click,now,false)=="","quiet ignored");
+            Assert(UiSounds.Hold(new Settings{UiSoundsEnabled=true,ModeQuietNotifications=true,UiSoundFollowQuiet=false},UiSoundEvents.Click,now,false)=="","quiet ignored");
             Assert(UiSounds.Hold(on,UiSoundEvents.Click,now,true)=="Game","game");
             Assert(UiSounds.Hold(new Settings{UiSoundsEnabled=true,UiSoundPauseGames=false},UiSoundEvents.Click,now,true)=="","game ignored");
             Assert(UiSoundEvents.All.All(sound=>typeof(Settings).GetProperty(UiSoundEvents.Setting(sound))?.PropertyType==typeof(bool)),"every sound has a switch");
