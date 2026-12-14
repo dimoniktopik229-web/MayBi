@@ -57,6 +57,7 @@ internal static class SelfTests
         StartIntegrationTests.Run(Test);
         StartRecentTests.Run(Test);StartSectionsTests.Run(Test);StartPowerLogicTests.Run(Test);
         TrackColorTests.Run(Test);
+        IslandStyleTests.Run(Test);
         DisplayBrightnessTests.Run(Test);CustomWidgetTasksTests.Run(Test);
         MayDockTests.Run(Test);
         DockGenieTests.Run(Test);

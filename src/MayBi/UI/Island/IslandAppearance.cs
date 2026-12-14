@@ -8,13 +8,14 @@ public sealed partial class OverlayWindow
     private Brush? closedTextBacking;
     private void RefreshIslandAppearance()
     {
-        var s=app.Settings;bool custom=IslandPalette.CustomColors(s);
-        var open=custom?IslandPalette.ToneFor(IslandPalette.Background(s)):MayFinderAppearance.Light?Tone.Light:Tone.Dark;
+        var s=app.Settings;bool skin=IslandSkins.Active(s);bool custom=!skin&&IslandPalette.CustomColors(s);
+        // Every ready-made island style is dark, so its text is always light.
+        var open=skin?Tone.Dark:custom?IslandPalette.ToneFor(IslandPalette.Background(s)):MayFinderAppearance.Light?Tone.Light:Tone.Dark;
         var closed=custom?IslandPalette.ToneFor(IslandPalette.Collapsed(s)):open;
         if(openAppearanceTone!=open){openAppearanceTone=open;ThemeInk.SetTone(root,open);ThemeInk.Refresh(root);}
         // Preserve the reading tint for explicitly translucent custom colors.
         // Native glass uses the island surface itself behind all text.
-        var textBacking=IslandPalette.ReadingBacking(s,ClosedAppearance,closed);
+        var textBacking=skin?null:IslandPalette.ReadingBacking(s,ClosedAppearance,closed);
         if(!ReferenceEquals(closedTextBacking,textBacking))
         {
             closedTextBacking=textBacking;
@@ -23,5 +24,12 @@ public sealed partial class OverlayWindow
         }
         var header=ClosedAppearance?closed:open;
         if(closedAppearanceTone!=header){closedAppearanceTone=header;ThemeInk.SetTone(compact,header);ThemeInk.Refresh(compact);idleDateDay=default;}
+    }
+    // Pushes the current style and live accent to the island surface. The
+    // accent brush changes when "Colors from music" starts or stops.
+    private void RefreshIslandSkin()
+    {
+        surface.Skin=IslandSkins.Of(app.Settings);
+        surface.SkinAccent=ThemePalette.LiveAccentBrush(ThemeSurface.Island,app.Settings);
     }
 }

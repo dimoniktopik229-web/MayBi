@@ -44,6 +44,12 @@ internal sealed partial class IslandSurface : FrameworkElement
     private static readonly Brush glass=Frozen(new LinearGradientBrush(new GradientStopCollection{new(Color.FromRgb(18,19,23),0),new(Color.FromRgb(8,9,12),.46),new(Color.FromRgb(1,2,3),1)},new Point(0,0),new Point(.65,1)));
     internal static Brush GlassMaterial=>glass;
     public double GlassStrength {get;set;}=1;
+    private string skin=IslandSkins.Classic;
+    private Brush skinAccent=Brushes.White;
+    // A ready-made island style. Classic keeps every original layer below.
+    public string Skin {get=>skin;set{value=IslandSkins.Normalize(value);if(skin==value)return;skin=value;InvalidateVisual();}}
+    // The live island accent ("Colors from music" animates this brush in place).
+    public Brush SkinAccent {get=>skinAccent;set{value??=Brushes.White;if(ReferenceEquals(skinAccent,value))return;skinAccent=value;if(skin!=IslandSkins.Classic)InvalidateVisual();}}
     private Brush material=glass;
     private string materialColor="#000000";
     private (double Width,double Height,double Radius,bool Notch,double Offset)? contourKey;
@@ -87,6 +93,15 @@ internal sealed partial class IslandSurface : FrameworkElement
         {
             // The dock text uses WindowText; keep its painted material opaque and paired.
             context.DrawGeometry(SystemColors.WindowBrush,new Pen(SystemColors.WindowTextBrush,1),Contour);
+            return;
+        }
+        if(skin!=IslandSkins.Classic)
+        {
+            var bounds=new Rect(Math.Max(0,(ActualWidth-SurfaceWidth)/2),0,SurfaceWidth,SurfaceHeight);
+            IslandSkins.Paint(context,skin,Contour,bounds,Notch,GlassLift,skinAccent);
+            context.PushClip(Contour);
+            if(albumBrush!=null && !Motion.SimplifyEffects)context.DrawRectangle(albumBrush,null,bounds);
+            DrawAmbient(context);context.Pop();
             return;
         }
         context.DrawGeometry(Fill,null,Contour);

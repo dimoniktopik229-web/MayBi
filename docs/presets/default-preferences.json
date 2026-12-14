@@ -488,6 +488,7 @@
   "StartSearchBrowser": "",
   "StartBrowsers": [],
   "MayFinderStyle": "Glass",
+  "IslandStyle": "Classic",
   "MayFinderTrafficEnabled": true,
   "MayFinderRightCapsuleEnabled": true,
   "MayFinderCpuEnabled": true,

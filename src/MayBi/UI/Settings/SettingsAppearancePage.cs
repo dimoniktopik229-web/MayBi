@@ -42,6 +42,10 @@ public sealed partial class SettingsWindow
         [
             new("shape","Island shape","The notch meets the top edge. The capsule sits away from the edge.","island")
         ]),
+        new("Island style","Island style","Ready-made designs for the island, including a deep black.","glass",
+        [
+            new("islandStyle","Island design","Classic, black obsidian, graphite, midnight or halo. Music colors and glow work with every style.","diamond")
+        ]),
         new("Color & material","Island colors","Surface colors, accent and readability.","colors",
         [
             new("same","Use same color for both states","Turn off to customize the closed island separately.","link"),
@@ -195,6 +199,7 @@ public sealed partial class SettingsWindow
                 s.Top=value=="Mac"?0:Math.Max(8,s.Top);
             });
 
+            Add("islandStyle",IslandStyleEditor(s,Save),()=>Localization.Text(IslandSkins.Caption(s.IslandStyle)));
             Switch("same",IslandPalette.SameColor(s),value=>{s.CollapsedSameColor=value;QueueAppearanceRebuild();});
             bool shared=IslandPalette.SameColor(s);
             ColorChoice("islandColor",shared?"Island color":"Expanded island color",s.Background,
