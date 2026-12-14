@@ -597,6 +597,13 @@
   "PetProfiles": {},
   "PetSparkFollowPointer": true,
   "PetSparkIdleMotion": true,
+  "PetSparkAccessories": true,
+  "PetSparkAccessoryMode": "Auto",
+  "PetSparkAccessory": "NewYear",
+  "PetSparkAccessoryHolidays": true,
+  "PetSparkAccessoryWeather": true,
+  "PetSparkAccessorySeasons": true,
+  "PetSparkAccessoryAutoOff": "",
   "ActivityKindOrder": [
     "record",
     "event",
