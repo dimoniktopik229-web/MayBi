@@ -22,6 +22,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     private readonly Action<bool> reelState;
     private readonly Func<bool> ownerVisible;
     private readonly StableWindow front,reel;
+    private readonly CapsuleDrag drag;
     private readonly Button frontButton;
     private readonly Border frontCard;
     private readonly TimerActivityButtons frontActions;
@@ -61,6 +62,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     {
         this.app=app;this.hub=hub;this.reelState=reelState;this.ownerVisible=ownerVisible??(()=>owner.IsVisible&&owner.IsLoaded);
         front=Shell(owner,"MayBi activity capsule",96,36);reel=Shell(owner,"MayBi activity carousel",96,120);
+        drag=new(app,front,"activity",()=>{if(reel.IsVisible)PositionReel();});drag.Attach();
         MayFinderGlass.Attach(front,13,()=>frontContour);MayFinderGlass.Attach(reel,13,ReelContour);
         frontButton=UI.CaptionButton("Activity capsule",FrontClick);ConfigureButton(frontButton);frontButton.Content=frontContent.Body;
         frontActions=new(frontButton,frontContent.ProgressLine);frontCard=RoundedCard(frontActions.Body);front.Content=frontCard;reelTrack.RenderTransform=slide;viewport.Children.Add(reelTrack);reel.Content=viewport;
@@ -214,6 +216,8 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         if(animating&&(!Motion.Enabled||Motion.SimplifyEffects))StopSlide(reelRest);
         MayFinderGlass.Apply(front);MayFinderGlass.Apply(reel);frontCard.Background=MayFinderAppearance.Capsule;frontCard.BorderBrush=MayFinderAppearance.Line;
         foreach(var card in cards){card.Border.Background=MayFinderAppearance.Capsule;card.Border.BorderBrush=MayFinderAppearance.Line;}
+        ((SurfaceBorder)frontCard).SetCapsuleLight(app,true);
+        foreach(var card in cards)((SurfaceBorder)card.Border).SetCapsuleLight(app,false);
         RefreshCore(true);
     }
     private void Refresh()=>RefreshCore(false);
@@ -248,7 +252,8 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         if(disposed)return;
         monitor=work;allowed=visible;var placement=PowerDropPlacement.Place(island,work,1);positioned=placement!=null;if(placement==null){observedVisibility=false;HideWindows();return;}
         var bounds=placement.Value.Bounds;double top=bounds.Y+(bounds.Height-36)/2;
-        if(front.Left!=bounds.X)front.Left=bounds.X;if(front.Top!=top)front.Top=top;
+        var target=drag.Place(new(bounds.X,top),work);
+        if(front.Left!=target.X)front.Left=target.X;if(front.Top!=target.Y)front.Top=target.Y;
         // Island motion moves the owned window without republishing its content.
         // Still re-evaluate readiness for a just-loaded or newly revealed owner.
         if(observedVisibility!=CanShow)Refresh();if(reel.IsVisible)PositionReel();
@@ -336,7 +341,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         // A changed activity order or external selection invalidates the slide's old neighbors.
         bool restoreFocus=structural&&reel.IsKeyboardFocusWithin;
         if(structural||changedRest||(animating&&(orderChanged||selectionChanged)))StopSlide(rest);
-        if(structural){reelTrack.Children.Clear();cards.Clear();for(int i=0;i<count;i++){var card=new CarouselCard(id=>{hub.ActivityRegistry.Select(id);hub.RaiseChanged();CloseReel();});cards.Add(card);reelTrack.Children.Add(card.Border);}contourKey=null;}
+        if(structural){reelTrack.Children.Clear();cards.Clear();for(int i=0;i<count;i++){var card=new CarouselCard(id=>{hub.ActivityRegistry.Select(id);hub.RaiseChanged();CloseReel();});((SurfaceBorder)card.Border).SetCapsuleLight(app,false);cards.Add(card);reelTrack.Children.Add(card.Border);}contourKey=null;}
         double height=visible*Step-6;if(viewport.Height!=height){viewport.Height=height;reel.Height=height;contourKey=null;if(reel.IsVisible)PositionReel();}
         for(int i=0;i<count;i++)
         {

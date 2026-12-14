@@ -63,7 +63,7 @@ public sealed partial class SettingsWindow
             new("folder","Download folder","Choose the Windows Downloads folder or another folder.","folder"),
             new("defaultFolder","Restore Windows Downloads","Uses the system folder, including a relocated folder.","stock")
         ]),
-        new("Progress on the island","Progress on the island","A thin progress line on the closed island and a list of transfers on hover.","download","progress",
+        new("Progress on the island","Progress on the island","A thin progress line on the closed island and a list of transfers on hover.","download","downloads",
         [
             new("progressSteam","Steam downloads and updates","Reads Steam's own download state. No Steam account access is needed.","package"),
             new("progressBrowser","Browser downloads","Unfinished files in the downloads folder from Chrome, Edge, Firefox and Opera.","download"),

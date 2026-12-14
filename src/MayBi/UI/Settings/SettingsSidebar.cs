@@ -176,12 +176,12 @@ public sealed partial class SettingsWindow
 
     private static (string Image,string Fallback) SidebarGroupIcon(string key)=>key switch
     {
-        "WindowsLook"=>("tile-windows-taskbar","windows-settings"),
+        "WindowsLook"=>("tile-windows-taskbar","nav-panels"),
         "Island"=>("tile-island-expanded","nav-status"),
-        "Design"=>("appearance","palette"),
-        "Desktop"=>("wallpapers","monitor"),
+        "Design"=>("appearance","nav-design"),
+        "Desktop"=>("wallpapers","nav-screen"),
         "Sound"=>("audio","mixer"),
-        "Windows"=>("application","windows-settings"),
+        "Windows"=>("application","nav-win"),
         "Tools"=>("desktop-tools","nav-tools"),
         "Assistant"=>("ai","chat"),
         "App"=>("application","nav-settings"),

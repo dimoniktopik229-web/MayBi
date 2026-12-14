@@ -10,6 +10,8 @@ public sealed partial class Settings
     public string CapsuleLeftClick {get;set;}="Open";
     public string CapsuleLeftDoubleClick {get;set;}="None";
     public string CapsuleLeftWheel {get;set;}="None";
+    public bool CapsuleAmbient {get;set;}
+    public Dictionary<string,double[]> CapsulePositions {get;set;}=new();
     public string ActivityDoubleClick {get;set;}="Open";
     public bool SmartDiskWarnings {get;set;}
     public bool SmartRamWarnings {get;set;}
@@ -20,6 +22,10 @@ public sealed partial class Settings
     public int SmartWarningCooldownMinutes {get;set;}=15;
     internal void NormalizeActivityTools()
     {
+        CapsulePositions??=new();
+        foreach(var (key,point) in CapsulePositions.ToArray())
+            if(key is not ("left" or "right" or "activity") || point is not {Length:2} || point.Any(x=>!double.IsFinite(x)||x<0||x>1))
+                CapsulePositions.Remove(key);
         CapsuleLeftOrder=(CapsuleLeftOrder??[]).Where(id=>id!="Hidden"&&MayFinderSlotSettings.Sources.Contains(id)).Distinct().ToList();if(CapsuleLeftOrder.Count==0)CapsuleLeftOrder.Add("Network");
         MayFinderSlotSettings.NormalizeSelection(this);
         if(!new[]{"Open","Mixer","Next","None"}.Contains(CapsuleLeftClick))CapsuleLeftClick="Open";if(!new[]{"Open","Mixer","Next","None"}.Contains(CapsuleLeftDoubleClick))CapsuleLeftDoubleClick="None";if(!new[]{"Volume","Next","None"}.Contains(CapsuleLeftWheel))CapsuleLeftWheel="None";

@@ -23,7 +23,7 @@ internal static class SettingsGalleryDiagnostics
         app.Settings.MayFinderStyle=Environment.GetCommandLineArgs().Contains("--settings-light-theme-check")?"Light":"Dark";
         bool catalogueAudit=Environment.GetCommandLineArgs().Contains("--settings-style-audit-only");
         bool desktopWidgetAudit=Environment.GetCommandLineArgs().Contains("--desktop-widgets-settings-only");
-        if(desktopWidgetAudit||Environment.GetCommandLineArgs().Contains("--windows-integration-settings-only"))
+        if(Environment.GetCommandLineArgs().Contains("--settings-focus-only")||desktopWidgetAudit||Environment.GetCommandLineArgs().Contains("--windows-integration-settings-only"))
         {
             app.Settings.UiLanguage="ru";
             Localization.Configure(app.Settings);
@@ -44,6 +44,30 @@ internal static class SettingsGalleryDiagnostics
         var window=new SettingsWindow(app){Width=1000,Height=750,ShowActivated=false};
         if(wallpaperFixture!=null)window.UseWallpaperDiagnostics(wallpaperFixture);
         window.Show();await Task.Delay(300);
+        if(Environment.GetCommandLineArgs().Any(flag=>flag is "--settings-focus-only" or "--settings-navigation-check"))
+        {
+            try
+            {
+                foreach(var id in SettingsWindow.SidebarDestinations())
+                {
+                    window.OpenCategory(id);
+                    await Task.Delay(110);window.UpdateLayout();
+                    check("Sidebar destination "+id,Diagnostics.CurrentSettingsCategory(window)==id);
+                    if(id is "Home" or "Cursors" or "ActivityCapsules" or "MayDock")
+                        Save(window,window.ActualWidth,window.ActualHeight,Path.Combine(directory,id+".png"));
+                    if(id!="MayDock")continue;
+                    for(int i=0;i<4;i++)
+                    {
+                        var tab=Diagnostics.Descendants(window).OfType<Button>().SingleOrDefault(b=>AutomationProperties.GetAutomationId(b)=="maydock-tab-"+i);
+                        tab?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(90);window.UpdateLayout();
+                        check("Dock tab "+i,tab is {IsVisible:true} && AutomationProperties.GetItemStatus(tab)==Localization.Text("Selected"));
+                        Save(window,window.ActualWidth,window.ActualHeight,Path.Combine(directory,"dock-"+i+".png"));
+                    }
+                }
+            }
+            finally{window.Close();}
+            return;
+        }
         if(desktopWidgetAudit)
         {
             try{await CheckDesktopWidgets(window,app,directory,check);}
@@ -127,7 +151,6 @@ internal static class SettingsGalleryDiagnostics
             if(Environment.GetCommandLineArgs().Contains("--settings-preview-routing-only"))return;
             await CheckHomeAndCatalogue(app,window,directory,check);
             await CheckWorkspace(app,window,directory,check);
-            if(Environment.GetCommandLineArgs().Contains("--settings-navigation-check"))return;
             if(Environment.GetCommandLineArgs().Contains("--settings-interactive-check"))
             {
                 window.OpenCategory("StartMenu");await Task.Delay(200);File.WriteAllText(Path.Combine(directory,"interactive-ready.txt"),"Isolated synthetic Settings window ready.");

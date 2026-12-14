@@ -10526,5 +10526,9 @@
   "Panel contents": "Содержимое",
   "Panel placement": "Положение",
   "Panel behavior": "Поведение",
-  "Panel appearance": "Внешний вид"
+  "Panel appearance": "Внешний вид",
+  "Capsule lighting": "Свечение капсул",
+  "Capsule positions": "Расположение капсул",
+  "Reset capsule positions": "Вернуть капсулы на место",
+  "Uses background lighting when enabled. Drag the dots on a capsule to move it.": "Свечение работает при включённой фоновой подсветке. Чтобы переместить капсулу, потяните за точки слева."
 }

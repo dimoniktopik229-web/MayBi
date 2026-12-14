@@ -117,15 +117,40 @@ internal sealed class SurfaceBorder:Border
         pointerSeen=false;
         if(glint==null)return;glint.Center=restGlint;glint.GradientOrigin=restGlint;
     }
+    private Brush? capsuleLight;
+    private bool grip;
+    internal void SetCapsuleLight(App app,bool draggable)
+    {
+        var settings=app.Settings;
+        grip=draggable;capsuleLight=null;
+        if(settings.CapsuleAmbient&&settings.CoverAmbient&&settings.AmbientStrength>0&&!settings.EcoMode&&!Accessibility.HighContrast)
+        {
+            var colors=AmbientPolicy.ColorsFor(settings,app.AmbientAudio?.CoverColors??default);
+            var glow=new RadialGradientBrush(colors.Primary,Color.FromArgb(0,colors.Secondary.R,colors.Secondary.G,colors.Secondary.B))
+            {
+                Center=new(.35,1),GradientOrigin=new(.35,1),RadiusX=.55+settings.AmbientSpread*.45,RadiusY=1.25,
+                Opacity=.65*settings.AmbientStrength
+            };
+            glow.Freeze();capsuleLight=glow;
+        }
+        InvalidateVisual();
+    }
     protected override void OnRender(DrawingContext dc)
     {
         bool glass=GlassOverride??(!InlineTool&&!Motion.SimplifyEffects&&!Accessibility.HighContrast&&App.Current?.Settings?.MayFinderStyle=="Glass");
-        if(!glass&&!Capsule&&!InsideStroke){base.OnRender(dc);return;}
+        if(!glass&&!Capsule&&!InsideStroke&&!grip&&capsuleLight==null){base.OnRender(dc);return;}
         if(ActualWidth<=0 || ActualHeight<=0)return;
         var contour=Contour;
         // BorderThickness still reserves the original child inset. Glass paints
         // one continuous surface and one inset edge, without Border's extra rim.
         dc.DrawGeometry(Background,null,contour);
+        if(capsuleLight!=null)dc.DrawGeometry(capsuleLight,null,contour);
+        if(grip)
+        {
+            dc.PushOpacity(IsMouseOver?1:.45);
+            for(int i=-1;i<=1;i++)dc.DrawEllipse(MayFinderAppearance.Ink,null,new Point(Capsule?14:6,ActualHeight/2+4*i),1,1);
+            dc.Pop();
+        }
         if(!glass||!Reflections)
         {
             dc.PushClip(contour);dc.DrawGeometry(null,new Pen(BorderBrush,BorderThickness.Left*2),contour);dc.Pop();return;

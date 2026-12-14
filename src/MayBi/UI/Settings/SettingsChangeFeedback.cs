@@ -47,7 +47,7 @@ internal static class SettingsChangeFeedback
         ["ExplorerReplacementEnabled"]="Use the selected file manager in Windows",
         ["CapsuleLeftOrder"]="Left capsule content order",["MayFinderLeftSlot"]="Left capsule content",["MayFinderTrafficEnabled"]="Left capsule",["MayFinderRightCapsuleEnabled"]="Show right capsule",
         ["CapsuleLeftClick"]="Left capsule click",["CapsuleLeftDoubleClick"]="Left capsule double click",["CapsuleLeftWheel"]="Left capsule wheel",
-        ["ActivityKindOrder"]="Activity priority",["ActivityEnabledKinds"]="Visible activity types",["ActivityDoubleClick"]="Activity capsule double click",
+        ["ActivityKindOrder"]="Activity priority",["ActivityEnabledKinds"]="Visible activity types",["CapsuleAmbient"]="Capsule lighting",["CapsulePositions"]="Capsule positions",["ActivityDoubleClick"]="Activity capsule double click",
         ["AmbientStrength"]="Light brightness",["AutoCheckUpdates"]="Automatic update checks",
         ["MayStageLivePreviews"]="Enable live stage previews",["MayStageEdge"]="MayStage side",["MayStageEnabled"]="Enable MayStage",
         ["AutoDownloadUpdates"]="Automatic update downloads",["AutoInstallMayBiUpdates"]="Automatic MayBi updates",["Width"]="Closed dock width",

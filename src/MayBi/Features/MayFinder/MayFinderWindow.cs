@@ -40,11 +40,14 @@ internal sealed partial class MayFinderWindow:IDisposable
   return new OutsideClick(owner,()=>{if(generation==panelGeneration)HidePanel();},additionalScreenArea:point=>PanelTriggerContains(point)||trayContext?.Contains(point)==true||panels.PairingInProgress||MayFinderDevicePicker.ContainsScreenPoint(point)||MayFinderNeighbourPane.ContainsScreenPoint(point),isolatedSynthetic:diagnostics);
  }
  private static StableWindow Shell(string title)=>new(){Title=title,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,ShowInTaskbar=false,ShowActivated=false,Topmost=true,SizeToContent=SizeToContent.WidthAndHeight};
+ private readonly CapsuleDrag leftDrag,rightDrag;
  internal MayFinderWindow(App app,OverlayWindow island,bool diagnostics)
  {
   TrayCaptureHost.Start(diagnostics);
   this.app=app;this.island=island;this.diagnostics=diagnostics;MayFinderGlass.Attach(traffic,18,()=>CapsuleContour(traffic));MayFinderGlass.Attach(tools,18,()=>CapsuleContour(tools));MayFinderGlass.Attach(flyout,22,PopupContour);peripheralBattery=new(app,diagnostics);panels=new(app,diagnostics,id=>ShowPanel(id),peripheralBattery,()=>lastExternal);Widgets=new(app,diagnostics,ShowPanel);InitializeEdgeMonitoring();
   Widgets.Updated+=RefreshWidgets;app.SettingsChanged+=Rebuild;app.DesktopLibraryVisibilityChanged+=LibraryVisibilityChanged;app.Updated+=RefreshRuntime;app.Notifications.Changed+=QueueNotificationHistoryRefresh;island.LocationChanged+=Position;island.SizeChanged+=Position;island.IsVisibleChanged+=IslandVisibilityChanged;
+  leftDrag=new(app,traffic,"left",PositionPopup);rightDrag=new(app,tools,"right",PositionPopup);
+  leftDrag.Attach();rightDrag.Attach();
   traffic.SizeChanged+=Position;tools.SizeChanged+=Position;
   foreach(var capsule in new[]{traffic,tools})capsule.SourceInitialized+=(_,_)=>{var h=new WindowInteropHelper(capsule).Handle;Native.SetWindowLong(h,-20,Native.GetWindowLong(h,-20)|0x08000080);};
   flyout.SizeChanged+=(_,_)=>PositionPopup();flyout.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape)HidePanel();};Rebuild();traffic.Show();if(!SlotVisible)traffic.Hide();UpdateRightCapsuleVisibility();Position(null,EventArgs.Empty);InitializeSmartHide();
@@ -74,6 +77,7 @@ internal sealed partial class MayFinderWindow:IDisposable
   // Settings repaint the retained page. Reopening here also reloaded Explorer's
   // tray registrations, cancelled device operations and replayed the entrance.
   if(page.Length>0){if(popupSurface!=null){MayFinderAppearance.Apply(popupSurface);if((page.StartsWith("tools",StringComparison.Ordinal)||page is "widget-network" or "widget-disk-activity" or MayFinderWidgets.SafeRemovalPage)&&!Accessibility.HighContrast&&app.Settings.MayFinderStyle=="Glass"&&popupSurface is Border readingSurface)readingSurface.Background=GlassTransparency.Apply(UI.Brush(page.StartsWith("tools",StringComparison.Ordinal)?"#D2172D3D":"#CC172D3D"),app.Settings,.45);}if(!besideSource&&(sourceHost==traffic&&replacedLeft||sourceHost==tools&&replacedRight))AttachSource(DefaultSource(page));}
+  foreach(var host in new[]{traffic,tools})if(host.Content is SurfaceBorder card)card.SetCapsuleLight(app,true);
   Position(null,EventArgs.Empty);
  }
  internal int DiagnosticSlotRefreshes {get;private set;}internal int DiagnosticKeyboardRefreshes {get;private set;}
@@ -292,8 +296,9 @@ internal sealed partial class MayFinderWindow:IDisposable
   var layout=capsulePlacement;
   bool moved=false;
   void Move(Window window,Point target){if(window.Left!=target.X){window.Left=target.X;moved=true;}if(window.Top!=target.Y){window.Top=target.Y;moved=true;}}
-  Move(traffic,layout.Traffic);Move(tools,layout.Tools);
-  PositionActivities(anchor,monitorBounds);
+  var usable=new Rect(matrix.Transform(new Point(monitor.WorkingArea.Left,monitor.WorkingArea.Top)),matrix.Transform(new Point(monitor.WorkingArea.Right,monitor.WorkingArea.Bottom)));
+  Move(traffic,leftDrag.Place(layout.Traffic,usable));Move(tools,rightDrag.Place(layout.Tools,usable));
+  PositionActivities(anchor,usable);
   PositionPopup();
   // The original island owns its expanded drawing and must cover the adjacent traffic capsule.
   bool expansionChanged=lastPositionExpanded!=island.IsExpanded;lastPositionExpanded=island.IsExpanded;

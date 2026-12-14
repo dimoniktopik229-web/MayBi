@@ -51,7 +51,14 @@ internal sealed partial class MayBiTools
         var settings=draft??App.Settings;
         void Save(){if(stage!=null)stage();else{App.ChangeSettings();RaiseChanged();}}
         void RefreshEditor(){if(refresh!=null)refresh();else if(navigation==null)App.ShowSettings("ActivityCapsules");else navigation.RefreshCurrent();}
-        var p=new StackPanel();p.Children.Add(LeftCapsuleEditor(navigation,settings,stage,RefreshEditor));p.Children.Add(ToolText("Activity capsule on the right",14));p.Children.Add(ToolText("The right capsule appears during an event countdown, power countdown, recording, download arrival or file transfer. It hides when there are no active items.",11,true));p.Children.Add(ToolText("One capsule beside the pet. Click for a compact vertical carousel; scroll up or down to change the front capsule.",11,true));
+        var p=new StackPanel();
+        var light=new CheckBox{Content=Localization.Text("Capsule lighting"),IsChecked=settings.CapsuleAmbient};
+        UI.Named(light,"Capsule lighting");
+        light.Click+=(_,_)=>{settings.CapsuleAmbient=light.IsChecked==true;Save();};
+        p.Children.Add(ToolCard(light));
+        p.Children.Add(ToolText("Uses background lighting when enabled. Drag the dots on a capsule to move it.",11,true));
+        p.Children.Add(ToolButton("Reset capsule positions",()=>{settings.CapsulePositions.Clear();Save();}));
+        p.Children.Add(LeftCapsuleEditor(navigation,settings,stage,RefreshEditor));p.Children.Add(ToolText("Activity capsule on the right",14));p.Children.Add(ToolText("The right capsule appears during an event countdown, power countdown, recording, download arrival or file transfer. It hides when there are no active items.",11,true));p.Children.Add(ToolText("One capsule beside the pet. Click for a compact vertical carousel; scroll up or down to change the front capsule.",11,true));
         p.Children.Add(ToolButton("Set up an event countdown",()=>Navigate(navigation,"tools-event")));
         foreach(var kind in settings.ActivityKindOrder.ToArray())
         {

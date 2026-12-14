@@ -7,6 +7,20 @@ internal static class SettingsOrganizationTests
     internal static void Run(Action<string,Action> test)
     {
         void Assert(bool condition){if(!condition)throw new Exception("Settings organization invariant failed");}
+        test("Capsules follow available monitor space, reset and reject invalid positions",()=>
+        {
+            var s=new Settings();
+            s.CapsulePositions["left"]=[.25,1];
+            s.CapsulePositions["right"]=[-1,.5];
+            s.CapsulePositions["activity"]=[double.NaN];
+            s.Normalize();
+            var work=new System.Windows.Rect(-1920,40,1920,1040);
+            var anchor=new System.Windows.Point(-1000,40);
+            Assert(s.CapsulePositions.Count==1);
+            Assert(CapsuleDrag.Resolve(s,"left",anchor,work,1800,1000)==new System.Windows.Point(-1470,1040));
+            s.CapsulePositions.Clear();
+            Assert(CapsuleDrag.Resolve(s,"left",anchor,work,1800,1000)==anchor);
+        });
         test("Sidebar routes every settings category exactly once",()=>
         {
             var ids=SettingsWindow.SidebarDestinations();
