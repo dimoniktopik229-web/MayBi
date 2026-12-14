@@ -51,6 +51,9 @@ internal static class SettingsPresetFile
         nameof(Settings.DesktopEffectSize), nameof(Settings.DesktopEffectWind),
         nameof(Settings.PetCharacter), nameof(Settings.PetBodyColor), nameof(Settings.PetEditorHat), nameof(Settings.PetEditorMood),
         nameof(Settings.PetEditorReduceMotion), nameof(Settings.PetSparkFollowPointer), nameof(Settings.PetSparkIdleMotion),
+        nameof(Settings.PetSparkAccessories), nameof(Settings.PetSparkAccessoryMode), nameof(Settings.PetSparkAccessory),
+        nameof(Settings.PetSparkAccessoryHolidays), nameof(Settings.PetSparkAccessoryWeather), nameof(Settings.PetSparkAccessorySeasons),
+        nameof(Settings.PetSparkAccessoryAutoOff),
         nameof(Settings.PowerTimerAppearance), nameof(Settings.StartRecommendedRows),
     }, name => typeof(Settings).GetProperty(name)!);
 
