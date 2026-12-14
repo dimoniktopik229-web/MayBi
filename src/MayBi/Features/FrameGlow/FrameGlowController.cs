@@ -6,7 +6,6 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
-using Native=MayBi.CursorTrailController.Native;
 
 namespace MayBi;
 
@@ -243,7 +242,7 @@ internal sealed class FrameGlowController:IDisposable
         {
             if(!part.IsVisible||part.Opacity<.02)continue;
             var partHandle=new WindowInteropHelper(part).Handle;
-            if(partHandle==IntPtr.Zero||!Native.GetWindowRect(partHandle,out var r)||r.Right<=r.Left)continue;
+            if(partHandle==IntPtr.Zero||!GlowNative.GetWindowRect(partHandle,out var r)||r.Right<=r.Left)continue;
             var pixels=new Rect(r.Left,r.Top,r.Right-r.Left,r.Bottom-r.Top);
             placed.Add((part,pixels,outline));
             key.Append('|').Append(pixels).Append(ReferenceEquals(part,island)?0:MayFinderWindow.FrameGlowSlide(part));
@@ -264,7 +263,7 @@ internal sealed class FrameGlowController:IDisposable
             }
             catch(Exception ex){app.Store.Log(ex);}
         }
-        if(islandPixels.IsEmpty&&Native.GetWindowRect(handle,out var own))islandPixels=new Rect(own.Left,own.Top,own.Right-own.Left,Math.Max(1,own.Bottom-own.Top));
+        if(islandPixels.IsEmpty&&GlowNative.GetWindowRect(handle,out var own))islandPixels=new Rect(own.Left,own.Top,own.Right-own.Left,Math.Max(1,own.Bottom-own.Top));
         double centerX=islandPixels.IsEmpty?monitor.Left+monitor.Width/2:islandPixels.Left+islandPixels.Width/2;
         var region=FrameGlowShape.Build(monitor,s.FrameGlowEdge,s.FrameGlowEdgeSpan/100.0,centerX,scale,outlines);
         if(region.IsEmpty()){scene.Build(region,Rect.Empty,scale,look,0);window?.Show(false);return;}
@@ -288,10 +287,10 @@ internal sealed class FrameGlowController:IDisposable
     private static Rect Monitor(IntPtr handle,out double scale)
     {
         scale=1;
-        IntPtr monitor=Native.MonitorFromWindow(handle,2);
-        var info=new Native.MONITORINFO{Size=Marshal.SizeOf<Native.MONITORINFO>()};
-        if(!Native.GetMonitorInfo(monitor,ref info))return Rect.Empty;
-        if(Native.GetDpiForMonitor(monitor,0,out uint x,out _)==0&&x>0)scale=x/96.0;
+        IntPtr monitor=GlowNative.MonitorFromWindow(handle,2);
+        var info=new GlowNative.MONITORINFO{Size=Marshal.SizeOf<GlowNative.MONITORINFO>()};
+        if(!GlowNative.GetMonitorInfo(monitor,ref info))return Rect.Empty;
+        if(GlowNative.GetDpiForMonitor(monitor,0,out uint x,out _)==0&&x>0)scale=x/96.0;
         var r=info.Monitor;
         return new Rect(r.Left,r.Top,r.Right-r.Left,r.Bottom-r.Top);
     }
@@ -307,16 +306,16 @@ internal sealed class FrameGlowController:IDisposable
     // A window that covers its whole display (a game, a video, a presentation), but not the desktop or the taskbar.
     private static bool FullscreenForeground()
     {
-        IntPtr window=Native.GetForegroundWindow();
-        if(window==IntPtr.Zero||!Native.GetWindowRect(window,out var rect))return false;
-        var name=new System.Text.StringBuilder(64);Native.GetClassName(window,name,64);
+        IntPtr window=GlowNative.GetForegroundWindow();
+        if(window==IntPtr.Zero||!GlowNative.GetWindowRect(window,out var rect))return false;
+        var name=new System.Text.StringBuilder(64);GlowNative.GetClassName(window,name,64);
         string type=name.ToString();
         if(type is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")return false;
-        Native.GetWindowThreadProcessId(window,out uint process);
+        GlowNative.GetWindowThreadProcessId(window,out uint process);
         if(process==(uint)Environment.ProcessId)return false;
-        IntPtr monitor=Native.MonitorFromWindow(window,2);
-        var info=new Native.MONITORINFO{Size=Marshal.SizeOf<Native.MONITORINFO>()};
-        if(!Native.GetMonitorInfo(monitor,ref info))return false;
+        IntPtr monitor=GlowNative.MonitorFromWindow(window,2);
+        var info=new GlowNative.MONITORINFO{Size=Marshal.SizeOf<GlowNative.MONITORINFO>()};
+        if(!GlowNative.GetMonitorInfo(monitor,ref info))return false;
         var screen=info.Monitor;
         return rect.Left<=screen.Left&&rect.Top<=screen.Top&&rect.Right>=screen.Right&&rect.Bottom>=screen.Bottom;
     }
@@ -354,9 +353,9 @@ internal sealed class FrameGlowWindow:Window
         SourceInitialized+=(_,_)=>
         {
             handle=new WindowInteropHelper(this).Handle;
-            int extended=Native.GetWindowLong(handle,-20);
+            int extended=GlowNative.GetWindowLong(handle,-20);
             // Click-through, layered, never activated, absent from Alt+Tab.
-            Native.SetWindowLong(handle,-20,extended|0x20|0x80000|0x08000000|0x80);
+            GlowNative.SetWindowLong(handle,-20,extended|0x20|0x80000|0x08000000|0x80);
             Apply();ApplyCapture();
         };
         DpiChanged+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{Apply();surface.InvalidateVisual();}),DispatcherPriority.Background);
@@ -372,7 +371,7 @@ internal sealed class FrameGlowWindow:Window
     private void Apply()
     {
         if(handle==IntPtr.Zero||area.IsEmpty)return;
-        Native.SetWindowPos(handle,under!=IntPtr.Zero?under:new IntPtr(-1),(int)area.Left,(int)area.Top,(int)Math.Ceiling(area.Width),(int)Math.Ceiling(area.Height),0x0010);
+        GlowNative.SetWindowPos(handle,under!=IntPtr.Zero?under:new IntPtr(-1),(int)area.Left,(int)area.Top,(int)Math.Ceiling(area.Width),(int)Math.Ceiling(area.Height),0x0010);
     }
 
     // Right under the island, so the island always stays on top of its own light.
@@ -380,14 +379,14 @@ internal sealed class FrameGlowWindow:Window
     {
         under=island;
         if(handle==IntPtr.Zero||!IsVisible)return;
-        Native.SetWindowPos(handle,island!=IntPtr.Zero?island:new IntPtr(-1),0,0,0,0,0x0001|0x0002|0x0010);
+        GlowNative.SetWindowPos(handle,island!=IntPtr.Zero?island:new IntPtr(-1),0,0,0,0,0x0001|0x0002|0x0010);
     }
 
     internal void HideFromCapture(bool value){capture=value;ApplyCapture();}
     private void ApplyCapture()
     {
         if(handle==IntPtr.Zero)return;
-        try{Native.SetWindowDisplayAffinity(handle,capture?0x11u:0u);}catch{}
+        try{GlowNative.SetWindowDisplayAffinity(handle,capture?0x11u:0u);}catch{}
     }
 
     internal void Show(bool value)
@@ -419,4 +418,21 @@ internal sealed class FrameGlowSurface:FrameworkElement
         dc.DrawDrawing(scene.Drawing);
         dc.Pop();
     }
+}
+
+internal static class GlowNative
+{
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]internal struct RECT{internal int Left,Top,Right,Bottom;}
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]internal struct MONITORINFO{internal int Size;internal RECT Monitor;internal RECT Work;internal int Flags;}
+    [System.Runtime.InteropServices.DllImport("user32.dll")]internal static extern IntPtr MonitorFromWindow(IntPtr window,uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]internal static extern bool GetMonitorInfo(IntPtr monitor,ref MONITORINFO info);
+    [System.Runtime.InteropServices.DllImport("shcore.dll")]internal static extern int GetDpiForMonitor(IntPtr monitor,int type,out uint x,out uint y);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]internal static extern IntPtr GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]internal static extern bool GetWindowRect(IntPtr window,out RECT rectangle);
+    [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]internal static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int length);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]internal static extern uint GetWindowThreadProcessId(IntPtr window,out uint process);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]internal static extern int GetWindowLong(IntPtr window,int index);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]internal static extern int SetWindowLong(IntPtr window,int index,int value);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]internal static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]internal static extern bool SetWindowDisplayAffinity(IntPtr window,uint affinity);
 }

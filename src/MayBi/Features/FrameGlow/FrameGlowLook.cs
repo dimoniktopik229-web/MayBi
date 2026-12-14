@@ -75,12 +75,12 @@ internal sealed record FrameGlowLook(FrameGlowPreset Preset,Color[] Colors,Frame
     internal static FrameGlowLook From(Settings s,Color accent,CoverPalette music=default,string? trying=null)
     {
         var preset=FrameGlowPresets.Find(trying??s.FrameGlowPreset);
-        Color[] own=preset.Colors.Select(text=>FrameGlowPresets.ParseColor(text)??Colors.White).ToArray();
+        Color[] own=preset.Colors.Select(text=>FrameGlowPresets.ParseColor(text)??System.Windows.Media.Colors.White).ToArray();
         Color[] colors=s.FrameGlowColorSource switch
         {
             "Accent"=>[FrameGlowPresets.Lift(accent),FrameGlowPresets.Lift(FrameGlowPresets.Turn(accent,38))],
             "Music" when music.Primary.A>0=>[FrameGlowPresets.Lift(music.Primary),FrameGlowPresets.Lift(music.Secondary.A>0?music.Secondary:FrameGlowPresets.Turn(music.Primary,40))],
-            "Custom"=>[FrameGlowPresets.ParseColor(s.FrameGlowColor1)??Colors.White,FrameGlowPresets.ParseColor(s.FrameGlowColor2)??Colors.White],
+            "Custom"=>[FrameGlowPresets.ParseColor(s.FrameGlowColor1)??System.Windows.Media.Colors.White,FrameGlowPresets.ParseColor(s.FrameGlowColor2)??System.Windows.Media.Colors.White],
             _=>own
         };
         bool repeat=preset.Rainbow&&ReferenceEquals(colors,own);
