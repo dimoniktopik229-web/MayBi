@@ -66,7 +66,8 @@ public sealed partial class SettingsWindow
         var options=new StackPanel();
         var description=UI.Caption("",11,UI.Muted);description.TextWrapping=TextWrapping.Wrap;description.Margin=new(0,2,0,0);
         AutomationProperties.SetAutomationId(description,"window-motion-description");
-        var edges=Check("Bounce off the screen edges",s.WindowMotionEdgeBounce,v=>{s.WindowMotionEdgeBounce=v;Preview();});
+        CheckBox edges=null!;
+        edges=Check("Bounce off the screen edges",s.WindowMotionEdgeBounce,v=>{s.WindowMotionEdgeBounce=v;Preview();});
         AutomationProperties.SetAutomationId(edges,nameof(Settings.WindowMotionEdgeBounce));
         void Preview()
         {
