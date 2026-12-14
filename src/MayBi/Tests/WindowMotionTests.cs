@@ -113,7 +113,8 @@ internal static class WindowMotionTests
             var near=new Rect(1100,300,600,400);
             var bouncing=WindowMotionEngine.Start(Tune("Throw"),Drop(near,new Vector(4000,0),new Vector(300,0)))!;
             double furthest=0;while(!bouncing.Done){bouncing.Step(1/60.0);furthest=Math.Max(furthest,bouncing.Offset.X);}
-            Assert(Math.Abs(furthest-220)<.01&&bouncing.Offset.X<219,"bounces back from the edge");
+            // The wall can be hit between two frames, so the furthest frame may sit just short of it.
+            Assert(furthest>180&&furthest<=220.01&&bouncing.Offset.X<furthest-40,"bounces back from the edge: "+furthest.ToString("0.0")+" then "+bouncing.Offset.X.ToString("0.0"));
             var stopping=WindowMotionEngine.Start(Tune("Throw",1,.5,false),Drop(near,new Vector(4000,0),new Vector(300,0)))!;
             Play(stopping);
             Assert(Math.Abs(stopping.Offset.X-220)<.01,"stops at the edge");
