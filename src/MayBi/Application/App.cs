@@ -26,6 +26,7 @@ public sealed partial class App : Application
     internal DesktopEffectsController? DesktopEffects {get;private set;}
     internal CursorController? Cursors {get;private set;}
     internal CursorTrailController? CursorTrail {get;private set;}
+    internal UiSounds? Sounds {get;private set;}
     internal WallpaperRotation? WallpaperRotation {get;private set;}
     internal LiveLockScreen? LiveLock {get;private set;}
     internal MayFinderWindow? MayFinder {get;private set;}
@@ -94,6 +95,8 @@ public sealed partial class App : Application
         var previousNotice=System.Linq.Enumerable.FirstOrDefault(Notifications.History);
         Notifications.Post(Settings,notice,overlay?.ManuallyHidden==true,n=>tray?.ShowBalloonTip(4500,n.Title,n.Detail,Forms.ToolTipIcon.Info),DateTimeOffset.UtcNow);
         if(Settings.NotificationDelivery!="Off"&&!NotificationPolicy.Quiet(Settings,DateTimeOffset.UtcNow)&&!ReferenceEquals(previousNotice,System.Linq.Enumerable.FirstOrDefault(Notifications.History)))PetEvent(PetCue.Notification);
+        // Windows already rings for mirrored alerts, and timers have their own completion sound.
+        if(notice.Kind is not ("external" or "preview" or "timer" or "focus")&&Settings.NotificationDelivery!="Off"&&!ReferenceEquals(previousNotice,System.Linq.Enumerable.FirstOrDefault(Notifications.History)))Sounds?.Play(UiSoundEvents.Notification);
     }
     public Store Store { get; private set; }=null!;
     internal OfficialUpdates Updates {get;private set;}=null!;
@@ -304,6 +307,7 @@ public sealed partial class App : Application
             DesktopEffects=new DesktopEffectsController(this);SettingsChanged+=DesktopEffects.SettingsChanged;
             Cursors=new CursorController(this);SettingsChanged+=Cursors.SettingsChanged;
             CursorTrail=new CursorTrailController(this);SettingsChanged+=CursorTrail.SettingsChanged;
+            Sounds=new UiSounds(this);
             WallpaperRotation=new WallpaperRotation(this,Wallpapers);SettingsChanged+=WallpaperRotation.SettingsChanged;}
         Assistant.Changed+=RefreshAssistantTray;if(diagnosticPath==null)Assistant.StartBackgroundFeatures();
         Notifications.Changed+=()=>overlay.RefreshNotice();
@@ -651,6 +655,7 @@ public sealed partial class App : Application
         Safe(()=>{if(LiveLock!=null){SettingsChanged-=LiveLock.SettingsChanged;LiveLock.Dispose();LiveLock=null;}});
         Safe(()=>{if(DesktopEffects!=null){SettingsChanged-=DesktopEffects.SettingsChanged;DesktopEffects.Dispose();DesktopEffects=null;}});
         Safe(()=>{if(CursorTrail!=null){SettingsChanged-=CursorTrail.SettingsChanged;CursorTrail.Dispose();CursorTrail=null;}});
+        Safe(()=>{Sounds?.Dispose();Sounds=null;});
         Safe(()=>{if(WallpaperRotation!=null){SettingsChanged-=WallpaperRotation.SettingsChanged;WallpaperRotation.Dispose();WallpaperRotation=null;}});
         Safe(()=>{if(Wallpapers!=null)SettingsChanged-=Wallpapers.SettingsChanged;Wallpapers?.Dispose();});
         Safe(TrayCaptureHost.Stop);
