@@ -27,7 +27,7 @@ public sealed partial class OverlayWindow
     internal Geometry IslandMaterialContour {get;private set;}=Geometry.Empty;
     internal int IslandMaterialUpdates {get;private set;}
     internal int IslandMaterialSynchronizations {get;private set;}
-    private Brush IslandMaterialFill=>ApplyGlobalIslandGlass(ModeContrastMaterial.Apply(app.Settings,Accessibility.HighContrast?SystemColors.WindowBrush:IslandPalette.CustomColors(app.Settings)?IslandPalette.Fill(app.Settings,ClosedAppearance):app.Settings.MayFinderStyle=="Glass"?(islandMaterialAllowed?SurfaceMaterial.GlassLens:SurfaceMaterial.GlassIsland):MayFinderAppearance.Island,modeBackdropLuminance));
+    private Brush IslandMaterialFill=>IslandSkins.Active(app.Settings)?IslandSkins.Base(app.Settings.IslandStyle):ApplyGlobalIslandGlass(ModeContrastMaterial.Apply(app.Settings,Accessibility.HighContrast?SystemColors.WindowBrush:IslandPalette.CustomColors(app.Settings)?IslandPalette.Fill(app.Settings,ClosedAppearance):app.Settings.MayFinderStyle=="Glass"?(islandMaterialAllowed?SurfaceMaterial.GlassLens:SurfaceMaterial.GlassIsland):MayFinderAppearance.Island,modeBackdropLuminance));
     private Brush ApplyGlobalIslandGlass(Brush brush)=>IslandPalette.CustomColors(app.Settings)?brush:GlassTransparency.Apply(brush,app.Settings,.35);
     private double IslandMaterialDesiredOpacity=>Opacity*(ClosedAppearance?IslandPalette.CollapsedOpacity(app.Settings):1)*GlassTransparency.NativeOpacity(app.Settings);
     // Ambient colors and audio gain change the foreground paint, not the
@@ -42,6 +42,7 @@ public sealed partial class OverlayWindow
         islandMaterialRecovery=new NativeBackdropRecovery(Dispatcher,()=>{islandMaterialPolicy=null;islandMaterialFailedPolicy=null;RefreshIslandMaterial();});
         surface.ContourChanged+=IslandContourChanged;
         surface.Loaded+=IslandSurfaceLoaded;surface.Unloaded+=IslandSurfaceUnloaded;
+        TrackColorDriver.EngagementChanged+=RefreshIslandSkin;
         tuckSlide.Changed+=RenderIslandMaterial;
         dockBoundary.Changed+=RenderIslandMaterial;
         islandOpacityDescriptor.AddValueChanged(this,RenderIslandMaterial);
@@ -101,7 +102,8 @@ public sealed partial class OverlayWindow
     private void RefreshIslandMaterial()
     {
         if(islandMaterialDisposed)return;
-        string style=app.Settings.MayFinderStyle;var conditions=SettingsBackdrop.ReadConditions() with{HighContrast=Accessibility.HighContrast};
+        // A ready-made island style is opaque: it needs no native backdrop behind it.
+        string style=IslandSkins.Active(app.Settings)?"Style "+IslandSkins.Of(app.Settings):app.Settings.MayFinderStyle;var conditions=SettingsBackdrop.ReadConditions() with{HighContrast=Accessibility.HighContrast};
         // Native glass uses the shared lens; the unblurred fallback retains the
         // original readable tint. Neither changes the retained contour or content.
         var policy=(style,conditions,Motion.SimplifyEffects);
@@ -119,7 +121,7 @@ public sealed partial class OverlayWindow
             catch(Exception ex)when(ex is COMException or PlatformNotSupportedException or InvalidCastException or InvalidOperationException or ArgumentException)
             {islandMaterialAllowed=false;islandMaterialPolicy=null;islandMaterialFailedPolicy=policy;islandMaterialRecovery?.Failed();IslandMaterialStatus="Readable glass tint fallback: "+ex.Message;}
         }
-        RefreshIslandAppearance();surface.Fill=IslandMaterialFill;RefreshVolumeFeedbackPalette();
+        RefreshIslandAppearance();RefreshIslandSkin();surface.Fill=IslandMaterialFill;RefreshVolumeFeedbackPalette();
         RenderIslandMaterial(this,EventArgs.Empty);
     }
     private void IslandMaterialCreationFailed(Exception exception)
@@ -184,7 +186,7 @@ public sealed partial class OverlayWindow
         if(islandMaterialDisposed)return;islandMaterialDisposed=true;
         CleanupModeContrast();
         surface.ContourChanged-=IslandContourChanged;tuckSlide.Changed-=RenderIslandMaterial;dockBoundary.Changed-=RenderIslandMaterial;
-        surface.Loaded-=IslandSurfaceLoaded;surface.Unloaded-=IslandSurfaceUnloaded;
+        surface.Loaded-=IslandSurfaceLoaded;surface.Unloaded-=IslandSurfaceUnloaded;TrackColorDriver.EngagementChanged-=RefreshIslandSkin;
         islandOpacityDescriptor.RemoveValueChanged(this,RenderIslandMaterial);
         LocationChanged-=RenderIslandMaterial;SizeChanged-=RenderIslandMaterial;SourceInitialized-=IslandMaterialInitialized;
         IsVisibleChanged-=IslandMaterialVisibilityChanged;DpiChanged-=IslandMaterialDpiChanged;Closed-=IslandMaterialClosed;

@@ -90,7 +90,7 @@ internal static partial class SettingEffectPreview
 
     private static bool HasIslandDemo(string section,string key)=>(section,key) switch
     {
-        ("Closed island" or "Open panel" or "Hover preview" or "Shape" or "Color & material" or "Surface" or "Closed media display",_)=>true,
+        ("Closed island" or "Open panel" or "Hover preview" or "Shape" or "Island style" or "Color & material" or "Surface" or "Closed media display",_)=>true,
         ("Dock placement" or "Move & resize" or "Interface effects",_)=>true,
         ("Motion",_)=>true,
         (_,"Reduce motion")=>true,

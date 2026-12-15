@@ -362,6 +362,7 @@ public sealed partial class App : Application
                 overlay.CheckEnvironment();
             }
             if(counter%10==0){Productivity.DisplayThumbnails.TrimIdle();AssistantPreviewCache.TrimIdle(Assistant);}
+            if(counter%30==0)AssistantOrb.RefreshSparkAccessories();
             WeatherTick();PublishUpdate(changed);
         };
         tick.Start();CheckCountdowns();WaveMeterReport.Start(this,overlay,diagnosticMode,e.Args);

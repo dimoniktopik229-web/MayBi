@@ -344,7 +344,8 @@ internal sealed partial class MayDockCoordinator:IDisposable
                 StageClickTrace.Result(completed.Surface,new(window.Handle,window.Pid),result,Native.IsIconic(window.Handle),DockWindowCatalog.Identity(Native.GetForegroundWindow()));
                 if(!disposed&&sequence==windowActionSequence)
                     foreach(var stage in sessions.Values.Select(s=>s.Stage).OfType<MayStageWindow>())
-                        if(new System.Windows.Interop.WindowInteropHelper(stage).Handle==completed.Surface)stage.ConfirmSelection(window,result.Status);
+                        if(new System.Windows.Interop.WindowInteropHelper(stage).Handle==completed.Surface)
+                        {stage.ConfirmSelection(window,result.Status);if(!minimizeOnly)stage.ArrangeAfterSelection(window,result.Status);}
             }
             if(!disposed&&!fixture&&sequence==windowActionSequence)
             {
@@ -512,6 +513,8 @@ internal abstract class DockSurface:StableWindow
         {
             if(message is 0x201 or 0x203)handled=stage.CaptureMouseDown(window,lparam);
             else if(message==0x202)handled=stage.CaptureMouseUp(window,lparam);
+            else if(message==0x207)handled=stage.CaptureMiddleDown(lparam);
+            else if(message==0x208)handled=stage.CaptureMiddleUp(lparam);
             else if(message==0x200)stage.TrackNativePress(lparam,(wparam.ToInt64()&1)!=0);
             else if(message is 0x215 or 0x1f||message==0x2a3&&!stage.KeepNativePressOnLeave)stage.CancelNativePress(); // capture changed, cancel mode, uncaptured mouse leave
         }

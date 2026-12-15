@@ -42,6 +42,10 @@ public sealed partial class SettingsWindow
         [
             new("shape","Island shape","The notch meets the top edge. The capsule sits away from the edge.","island")
         ]),
+        new("Island style","Island style","Ready-made designs for the island, including a deep black.","glass",
+        [
+            new("islandStyle","Island design","Classic, black obsidian, graphite, midnight or halo. Music colors and glow work with every style.","diamond")
+        ]),
         new("Color & material","Island colors","Surface colors, accent and readability.","colors",
         [
             new("same","Use same color for both states","Turn off to customize the closed island separately.","link"),
@@ -97,6 +101,13 @@ public sealed partial class SettingsWindow
             new("mood","Pet mood","Choose the expression your pet shows at rest.","smile",true,"pet-editor-mood"),
             new("sparkPointer","Follow the cursor","Spark turns her head and looks toward the cursor.","mouse",Art:"tile-island-mouse"),
             new("sparkIdle","Idle animation","Spark moves gently while resting in the island.","widget-meter",Art:"motion"),
+            new("sparkAccessories","Seasonal accessories","Spark dresses up for holidays, the weather and the season.","hat",Art:"tile-pet-appearance"),
+            new("sparkAccessoryMode","How Spark picks an accessory","By the date and the weather, or always the one you choose.","sliders",Art:"tile-automatic-activity"),
+            new("sparkAccessory","Spark’s accessory","Spark always wears this one.","star",Art:"pet-editor-character"),
+            new("sparkHolidays","Holidays","A New Year hat, a heart on 14 February, a flower on 8 March and a witch hat at Halloween.","star",Art:"tile-quiet-hours"),
+            new("sparkWeather","Weather","Snow, rain, frost and hot sun, from MayBi’s weather for your city.","droplet",Art:"tile-weather"),
+            new("sparkSeasons","Seasons","A scarf in winter, a flower in spring, a straw hat in summer and a beret in autumn.","brush",Art:"tile-appearance-theme"),
+            new("sparkWardrobe","Accessories to use","Turn off any accessory you don’t want Spark to put on by herself.","layers",Art:"tile-pet-appearance"),
             new("petReduced","Reduce pet motion","Limits movement in the character reactions.","minus",true,"pet-editor-motion"),
             new("resetPet","Reset this pet","Restore the selected pet’s default preferences.","reset",true,"tile-app-reset"),
             new("petAnimations","Preview pet animations","Try sample reactions and timer phases.","nav-media",Art:"tile-motion-rendering"),
@@ -195,6 +206,7 @@ public sealed partial class SettingsWindow
                 s.Top=value=="Mac"?0:Math.Max(8,s.Top);
             });
 
+            Add("islandStyle",IslandStyleEditor(s,Save),()=>Localization.Text(IslandSkins.Caption(s.IslandStyle)));
             Switch("same",IslandPalette.SameColor(s),value=>{s.CollapsedSameColor=value;QueueAppearanceRebuild();});
             bool shared=IslandPalette.SameColor(s);
             ColorChoice("islandColor",shared?"Island color":"Expanded island color",s.Background,
@@ -234,6 +246,7 @@ public sealed partial class SettingsWindow
             Choice("mood",s.PetEditorMood,moods,moods,value=>s.PetEditorMood=value);
             Switch("sparkPointer",s.PetSparkFollowPointer,value=>s.PetSparkFollowPointer=value);
             Switch("sparkIdle",s.PetSparkIdleMotion,value=>s.PetSparkIdleMotion=value);
+            AddSparkAccessoryEditors();
             Switch("petReduced",s.PetEditorReduceMotion,value=>s.PetEditorReduceMotion=value);
             ActionRow("resetPet","Reset this pet","Restore",()=>
             {
@@ -246,6 +259,32 @@ public sealed partial class SettingsWindow
             Range("petChance",s.PetReactionChance,0,100,"%",value=>s.PetReactionChance=(int)value);
             Range("petPause",s.PetReactionCooldownSeconds,10,600,"s",value=>s.PetReactionCooldownSeconds=(int)value,10);
             Choice("timerLook",s.PowerTimerAppearance,TimerLookIds,TimerLookLabels,value=>s.PowerTimerAppearance=value);
+        }
+        void AddSparkAccessoryEditors()
+        {
+            Switch("sparkAccessories",s.PetSparkAccessories,value=>{s.PetSparkAccessories=value;UpdateAppearanceRowVisibility();});
+            Choice("sparkAccessoryMode",s.PetSparkAccessoryMode,["Auto","Manual"],["Automatically","My choice"],value=>{s.PetSparkAccessoryMode=value;UpdateAppearanceRowVisibility();});
+            Choice("sparkAccessory",s.PetSparkAccessory,SparkAccessories.Ids,SparkAccessories.Ids.Select(SparkAccessories.Caption).ToArray(),value=>s.PetSparkAccessory=value);
+            Switch("sparkHolidays",s.PetSparkAccessoryHolidays,value=>s.PetSparkAccessoryHolidays=value);
+            Switch("sparkWeather",s.PetSparkAccessoryWeather,value=>s.PetSparkAccessoryWeather=value);
+            Switch("sparkSeasons",s.PetSparkAccessorySeasons,value=>s.PetSparkAccessorySeasons=value);
+            var wardrobe=new StackPanel{Width=236};
+            foreach(var id in SparkAccessories.AutoIds)
+            {
+                var icon=new SparkAccessoryIcon(id){Width=36,Height=26,Margin=new(0,0,8,0)};
+                var toggle=GeneralSwitch(SparkAccessories.AutoAllowed(s,id),value=>SparkAccessories.SetAutoAllowed(s,id,value));
+                UI.LocalizedName(toggle,SparkAccessories.Caption(id));
+                AutomationProperties.SetAutomationId(toggle,"spark-accessory-auto:"+id);
+                var label=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children=
+                {
+                    UI.Caption(SparkAccessories.Caption(id),12,SettingsTheme.Bone),
+                    UI.Caption(SparkAccessories.When(id),10.5,SettingsTheme.Quiet)
+                }};
+                DockPanel.SetDock(icon,Dock.Left);DockPanel.SetDock(toggle,Dock.Right);
+                wardrobe.Children.Add(new DockPanel{Margin=new(0,2,0,2),Children={icon,toggle,label}});
+            }
+            Add("sparkWardrobe",wardrobe,()=>string.Format(Localization.DisplayCulture,Localization.Text("{0} of {1} on"),
+                SparkAccessories.AutoIds.Count(id=>SparkAccessories.AutoAllowed(s,id)),SparkAccessories.AutoIds.Length));
         }
         if(pet)AddPetEditors();else AddAppearanceEditors();
         ActionRow("resetPage",AppearanceReset.Title,"Reset preferences",()=>ResetPreferences(current));
@@ -357,7 +396,10 @@ public sealed partial class SettingsWindow
         {
             "collapsedColor" or "collapsedOpacity"=>Draft.CollapsedSameColor==false,
             "useTheme"=>IslandPalette.CustomColors(Draft),
-            "sparkPointer" or "sparkIdle"=>Draft.PetCharacter=="Spark",
+            "sparkPointer" or "sparkIdle" or "sparkAccessories"=>Draft.PetCharacter=="Spark",
+            "sparkAccessoryMode"=>Draft.PetCharacter=="Spark"&&Draft.PetSparkAccessories,
+            "sparkAccessory"=>Draft.PetCharacter=="Spark"&&Draft.PetSparkAccessories&&Draft.PetSparkAccessoryMode=="Manual",
+            "sparkHolidays" or "sparkWeather" or "sparkSeasons" or "sparkWardrobe"=>Draft.PetCharacter=="Spark"&&Draft.PetSparkAccessories&&Draft.PetSparkAccessoryMode!="Manual",
             "petColor" or "hat"=>Draft.PetCharacter!="Spark",
             _=>true
         });
