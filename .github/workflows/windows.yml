@@ -45,6 +45,11 @@ jobs:
           $proc = Start-Process -FilePath (Join-Path $env:RUNNER_TEMP 'maybi/MayBi.exe') -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--settings-gallery-only','--settings-focus-only') -PassThru
           if (!$proc.WaitForExit(300000)) { $proc.Kill(); Write-Output 'Screenshot run timed out.' }
           Get-ChildItem -LiteralPath $out -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+          # The pictures also go into the log so the review can read them without downloading the artifact.
+          foreach($png in Get-ChildItem -LiteralPath $out -Filter *.png -ErrorAction SilentlyContinue){
+            $b64=[Convert]::ToBase64String([IO.File]::ReadAllBytes($png.FullName))
+            for($i=0;$i -lt $b64.Length;$i+=6000){ Write-Output ('IMG64 ' + $png.Name + ' ' + $b64.Substring($i,[Math]::Min(6000,$b64.Length-$i))) }
+          }
       - name: Upload settings screenshots
         if: success() && github.head_ref == 'codex/maybi-settings-focus'
         continue-on-error: true

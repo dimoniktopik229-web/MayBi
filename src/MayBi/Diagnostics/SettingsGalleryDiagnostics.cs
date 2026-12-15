@@ -53,7 +53,7 @@ internal static class SettingsGalleryDiagnostics
                     window.OpenCategory(id);
                     await Task.Delay(110);window.UpdateLayout();
                     check("Sidebar destination "+id,Diagnostics.CurrentSettingsCategory(window)==id);
-                    if(id is "Home" or "Cursors" or "ActivityCapsules" or "MayDock")
+                    if(id is "Home" or "Cursors" or "ActivityCapsules" or "MayDock" or "FrameGlow" or "Appearance" or "Colors" or "StartMenu" or "Wallpapers" or "SettingsWindowAppearance")
                         Save(window,window.ActualWidth,window.ActualHeight,Path.Combine(directory,id+".png"));
                     if(id!="MayDock")continue;
                     for(int i=0;i<4;i++)
