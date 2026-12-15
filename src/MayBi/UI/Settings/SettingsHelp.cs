@@ -21,7 +21,6 @@ public sealed partial class SettingsWindow
         ["Stopwatch"]="Counts elapsed time, including sleep, and keeps the session after restarting MayBi.",
         ["Display mode"]="Primary stays on the main display. Selected uses your saved display. Follow cursor waits 250 ms on another display and defers during island interaction.",
         ["Notification delivery"]="Notch uses a compact indicator. Windows uses a tray notification. Both sends each once; Off suppresses all. A manually hidden island uses Windows fallback.",
-        ["Infer completed arrivals in a download folder"]="Opt-in folder watcher: ignores existing files and waits for a readable final name with stable size for two seconds. It cannot prove browser completion.",
         ["Always tucked"]="Keeps a small top edge visible until you hover; for example keep music out of the way while working.",
         ["Tucked edge height"]="Choose 0–12 layout pixels. Zero hides the dock completely; screen-edge hover and the tuck shortcut bring it back.",
         ["Enable tuck shortcut"]="Ctrl+Alt+T tucks the island; press again to release the manual latch to automatic rules.",

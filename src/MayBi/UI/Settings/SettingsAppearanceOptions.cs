@@ -263,7 +263,7 @@ internal sealed class AppearanceOptionThumbnail:FrameworkElement
         string text=option.ValueId switch
         {
             "Network"=>"↓ 4.2 MB/s","Volume"=>"♪  80%","Focus"=>"25:00","Timer"=>"02:48","Battery"=>"▰  74%",
-            "Weather"=>"☀  22°","Media"=>"♫","Downloads"=>"↓  65%",_=>Localization.Text(option.Value?.ToString()??"")
+            "Weather"=>"☀  22°","Media"=>"♫",_=>Localization.Text(option.Value?.ToString()??"")
         };
         var line=new FormattedText(text,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,
             new Typeface("Segoe UI"),7,Paint("#ECE8E0"),VisualTreeHelper.GetDpi(this).PixelsPerDip)

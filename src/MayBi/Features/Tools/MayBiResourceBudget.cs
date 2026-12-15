@@ -91,10 +91,8 @@ internal sealed partial class MayBiTools
         var features=new StackPanel{Margin=new(0,8,0,0)};
         features.Children.Add(UI.Caption("Background features",12));
         var media=new CheckBox{Content=Localization.Text("Connect to music apps"),IsChecked=App.Settings.MediaIntegrationEnabled,Margin=new(0,5,0,5)};
-        var downloads=new CheckBox{Content=Localization.Text("Watch for completed downloads"),IsChecked=App.Settings.DownloadsEnabled,Margin=new(0,4,0,5)};
         media.Click+=(_,_)=>{App.Settings.MediaIntegrationEnabled=media.IsChecked==true;App.ChangeSettings();};
-        downloads.Click+=(_,_)=>{App.Settings.DownloadsEnabled=downloads.IsChecked==true;App.ChangeSettings();};
-        features.Children.Add(media);features.Children.Add(downloads);
+        features.Children.Add(media);
         features.Children.Add(UI.CaptionButton("More feature settings",()=>{if(!App.DiagnosticMode)App.ShowSettings("Content");}));
         content.Children.Add(features);
         var timer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromSeconds(2)};timer.Tick+=(_,_)=>Sample();

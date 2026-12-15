@@ -187,7 +187,7 @@ public sealed partial class Store
                 var fallback=Fresh<T>();
                 // A damaged/future existing profile cannot consent to background
                 // capture. Fresh, genuinely missing profiles use the recommended setup.
-                if(fallback is Settings preferences){preferences.ClipboardHistory=false;preferences.DownloadsEnabled=false;}
+                if(fallback is Settings preferences)preferences.ClipboardHistory=false;
                 return fallback;
             }
         }

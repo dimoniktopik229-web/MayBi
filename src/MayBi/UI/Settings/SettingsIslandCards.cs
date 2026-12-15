@@ -105,7 +105,7 @@ public sealed partial class SettingsWindow
             "Automatically hide monitoring pins"=>"nav-status","Show all active widgets in hover"=>"eye",
             "Focus duration"=>"focus","Break duration"=>"timer","Preview stopwatch"=>"timer",
             "Show Status tab"=>"nav-status",
-            "Connect to music apps"=>"music-outline","Watch for completed downloads"=>"downloads",
+            "Connect to music apps"=>"music-outline",
             _=>null
         };
     }

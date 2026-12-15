@@ -22,7 +22,7 @@ internal static class MayFinderRuntimeRefreshPolicy
             "Media"=>RuntimeChange.Media,
             "Reminder"=>RuntimeChange.Calendar|RuntimeChange.Clock,
             "Clipboard"=>RuntimeChange.Productivity,
-            "Downloads" or "Quiet" or "Weather"=>RuntimeChange.Clock,
+            "Quiet" or "Weather"=>RuntimeChange.Clock,
             "Battery"=>RuntimeChange.Clock|RuntimeChange.System,
             _=>0
         };
@@ -95,7 +95,6 @@ internal sealed partial class MayFinderWindow
             "Timer"=>Line(app.Session.Timer.Remaining(now)>0?app.Session.Timer.Display(now):Localization.Text("No active timer")),
             "Media"=>Line(app.Media.Available?app.Media.Title:Localization.Text("Nothing playing")),
             "Reminder"=>ReminderSlot(now),
-            "Downloads"=>Line(app.Downloads?.Running==true?Localization.Format("{0} files being checked",app.Downloads.Candidates):Localization.Text("Monitoring is off")),
             "Clipboard"=>Line(app.Productivity.ClipboardEnabled?Localization.Format("{0} saved items",app.Productivity.Clips.Count):Localization.Text("Capture is off")),
             "Quiet"=>Line(Localization.Text(NotificationPolicy.Quiet(app.Settings,now)?"On":"Off")),
             "Battery"=>Line(BatterySlot()),
@@ -152,7 +151,6 @@ internal sealed partial class MayFinderWindow
             case "Reminder":app.OpenStartFeature("calendar");break;
             case "Clipboard":app.OpenStartFeature("clips");break;
             case "Weather":app.OpenStartFeature("weather");break;
-            case "Downloads":app.ShowSettings("Notifications");break;
             case "Quiet":app.ShowSettings("Notifications");break;
             case "Battery":app.OpenStartFeature("battery");break;
             case "QuickActions":ShowPanel("control",source);break;

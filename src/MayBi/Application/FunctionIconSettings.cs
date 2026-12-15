@@ -14,7 +14,7 @@ internal static class FunctionIconCatalog
         => settings?.FunctionIcons.TryGetValue(id,out var icon)==true&&Icons.Any(x=>x.Id==icon)?icon:fallback;
     internal static string Default(QuickAccessEntry entry)=>entry.Id switch{"tools-ocr"=>"file-text","tools-workspaces"=>"nav-launch","tools-event"=>"nav-focus",_=>entry.Icon};
     internal static string Activity(Settings? settings,string id,string fallback)=>Resolve(settings,id switch
-        {"record"=>"tools-record","event-countdown"=>"tools-event","workspace-restore"=>"tools-workspaces","phone-transfer"=>"tools-phone","maybi-url-download"=>"tools-downloads",_=>id},fallback);
+        {"record"=>"tools-record","event-countdown"=>"tools-event","workspace-restore"=>"tools-workspaces","phone-transfer"=>"tools-phone",_=>id},fallback);
     internal static int Signature(Settings settings)
     {
         var hash=new HashCode();foreach(var item in settings.FunctionIcons.OrderBy(x=>x.Key,StringComparer.Ordinal)){hash.Add(item.Key);hash.Add(item.Value);}return hash.ToHashCode();

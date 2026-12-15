@@ -17,7 +17,7 @@ internal static class NewToolsDiagnostics
         var finder=app.MayFinder??throw new InvalidOperationException("MayFinder was not initialized.");var tools=app.Tools;
         app.Settings.QuietHours=false;app.Settings.ReduceMotion=true;app.ChangeSettings();
         var note=tools.SeedDiagnosticTools();
-        foreach(var (id,title,icon,value) in new[]{("fixture-record","Synthetic recording","screen","00:18"),("fixture-event","Synthetic event","timer","04:59"),("fixture-power","Synthetic power countdown","timer","12:00"),("fixture-download","Synthetic download","download","68%")})tools.PublishActivity(id,title,icon,value,"Synthetic fixture",()=>{},()=>tools.RemoveActivity(id));
+        foreach(var (id,title,icon,value) in new[]{("fixture-record","Synthetic recording","screen","00:18"),("fixture-event","Synthetic event","timer","04:59"),("fixture-power","Synthetic power countdown","timer","12:00"),("workspace-restore","Synthetic workspace restore","windows","68%")})tools.PublishActivity(id,title,icon,value,"Synthetic fixture",()=>{},()=>tools.RemoveActivity(id));
         await Task.Delay(100);var surface=finder.Activities??throw new InvalidOperationException("Shared activity surface unavailable.");
         check("Shared activity uses a single native front capsule",surface.FrontWindow.IsVisible&&Math.Abs(surface.FrontWindow.Width-96)<.01&&Math.Abs(surface.FrontWindow.Height-36)<.01);
         foreach(string style in new[]{"Glass","Dark"})

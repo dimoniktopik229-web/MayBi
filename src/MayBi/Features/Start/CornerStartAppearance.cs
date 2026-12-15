@@ -88,7 +88,7 @@ internal sealed partial class CornerStartWindow
             case "recent":showPinnedHome=false;search.Clear();RenderEntries();searchScroll?.ScrollToTop();break;
             case "star":showPinnedHome=true;search.Clear();RenderEntries();searchScroll?.ScrollToTop();break;
             case "windows":companionRequested=true;SyncCompanion();break;
-            case "download":Run(()=>ShortcutService.Open(new(){Name="Downloads",Target=DownloadArrivals.KnownFolder()}));break;
+            case "download":Run(()=>ShortcutService.Open(new(){Name="Downloads",Target=DownloadsLocation.KnownFolder()}));break;
             case "trash":Run(()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe","shell:RecycleBinFolder"){UseShellExecute=true}));break;
         }
     }

@@ -26,7 +26,7 @@ internal static class CapsuleRepairDiagnostics
         {
             s.ReduceMotion=true;s.HideFullscreen=s.HideMaximized=s.AlwaysTucked=false;s.SmartActivities=false;s.TwoStageHover=false;s.PetLiveReactions=false;s.MayFinderStyle="Dark";
             s.MayFinderLeftSlot="Weather";s.MayFinderTrafficEnabled=true;s.CapsuleLeftOrder=["Media","Network","Downloads"];app.ChangeSettings();island.Collapse();await Settle();
-            Check("normalizing a legacy profile retains Weather and adds it to the editable list",s.MayFinderLeftSlot=="Weather"&&s.CapsuleLeftOrder.SequenceEqual(new[]{"Media","Network","Downloads","Weather"}));
+            Check("normalizing a legacy profile retains Weather and drops retired Downloads",s.MayFinderLeftSlot=="Weather"&&s.CapsuleLeftOrder.SequenceEqual(new[]{"Media","Network","Weather"}));
             Check("no active producer leaves the right capsule hidden",!surface.FrontWindow.IsVisible);
             var syntheticAdapter=new MayFinderAdapter("fixture-updated","Synthetic Ethernet",1,6,0,true,true,true,56789,12345);
             s.MayFinderLeftSlot="Network";app.ChangeSettings();await Settle();

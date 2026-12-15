@@ -44,7 +44,7 @@ internal static class ProductionFoundationTests
             string original="{\"Width\":333,\"FutureContent\":\"preserve\"}",metadata="{\"SchemaVersion\":999}";
             File.WriteAllText(payload,original);File.WriteAllText(schema,metadata);
             var fallback=store.Load<Settings>("settings");bool rejected=false;
-            Assert(!fallback.ClipboardHistory && !fallback.DownloadsEnabled,"Unreadable profiles must not enable background capture.");
+            Assert(!fallback.ClipboardHistory,"Unreadable profiles must not enable background capture.");
             try{store.Save("settings",fallback);}catch(StoreDocumentException){rejected=true;}
             Assert(rejected && File.ReadAllText(payload)==original && File.ReadAllText(schema)==metadata,"Future profile was changed.");
             Assert(store.GetHealth().FutureSchemaDocuments==1,"Future schema status is missing.");

@@ -94,7 +94,7 @@ internal sealed class BrowserDownloads : IDisposable
                 transfers.Remove(renamed.OldFullPath);
                 transfer.SetTarget(Path.ChangeExtension(renamed.FullPath,null));
             }
-            else if(DownloadArrivals.FinalName(renamed.FullPath))finals[renamed.OldFullPath]=renamed.FullPath;
+            else if(DownloadsLocation.FinalName(renamed.FullPath))finals[renamed.OldFullPath]=renamed.FullPath;
         }
         var ended=new List<ProgressOperation>();
         foreach(string path in transfers.Keys.Where(p=>!files.ContainsKey(p)).ToArray())

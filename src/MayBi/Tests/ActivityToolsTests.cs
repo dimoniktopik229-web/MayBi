@@ -60,6 +60,23 @@ internal static class ActivityToolsTests
             rows.Update([Item("second"),Item("first"),Item("third")]);
             Assert(rows.Body.Children.Count==3&&ReferenceEquals(second,rows.Body.Children[0])&&ReferenceEquals(first,rows.Body.Children[1]),"Activity reordering lost controls or displayed an obsolete order.");
         });
+        test("Legacy download capsule settings are ignored without breaking other capsules",()=>
+        {
+            const string saved="""{"DownloadsEnabled":true,"DownloadsFolder":"C:/old-downloads","MayFinderLeftSlot":"Downloads","CapsuleLeftOrder":["Media","Downloads","Volume"],"ActivityKindOrder":["event","download","record","power","transfer"],"ActivityEnabledKinds":["event","record","download","power","transfer"],"ProgressBrowser":false}""";
+            var s=JsonSerializer.Deserialize<Settings>(saved)!;s.Normalize();
+            Assert(!s.ActivityKindOrder.Contains("download")&&!s.ActivityEnabledKinds.Contains("download"),"A retired activity category is still configurable.");
+            Assert(s.CapsuleLeftOrder.SequenceEqual(new[]{"Media","Volume"})&&MayFinderSlotSettings.ActiveSource(s)=="Media","Legacy left selection did not fall back to a remaining source.");
+            Assert(!s.ProgressBrowser&&s.ActivityKindOrder[0]=="event","An unrelated preference or priority was changed.");
+            var registry=new MayBiActivityRegistry();
+            foreach(var id in new[]{"download-arrival","maybi-url-download","workspace-restore","phone-transfer","event-countdown","power-countdown","record"})
+                registry.Publish(id,id,"timer","1","",()=>{},null,null);
+            Assert(registry.Ordered(s).Select(x=>x.Id).SequenceEqual(new[]{"event-countdown","workspace-restore","record","power-countdown","phone-transfer"}),"Removed producers resurfaced or an unrelated capsule was lost/reordered.");
+            var imported=new Settings{MayFinderLeftSlot="Media"};
+            CustomizationProfile.Import("{\"format\":\"luma.layout.v1\",\"values\":"+saved+"}",imported);
+            Assert(imported.ActivityKindOrder.SequenceEqual(s.ActivityKindOrder)&&imported.CapsuleLeftOrder.SequenceEqual(s.CapsuleLeftOrder),"A legacy exported layout did not drop the removed slots.");
+            var roundTrip=JsonSerializer.Serialize(s);
+            Assert(!roundTrip.Contains("DownloadsEnabled")&&!roundTrip.Contains("DownloadsFolder"),"A retired setting was written again.");
+        });
         test("Tools activity registry preserves selection and cancels only the requested producer",()=>
         {
             var s=new Settings();s.Normalize();var registry=new MayBiActivityRegistry();int cancelled=0;registry.Publish("record-screen","Recording","screen","00:12","",()=>{},()=>cancelled++,2);registry.Publish("event-countdown","Meeting","timer","04:00","",()=>{},null,null);registry.Select("record-screen");registry.Publish("record-screen","Recording","screen","00:13","",()=>{},()=>cancelled++,.25);
@@ -93,12 +110,12 @@ internal static class ActivityToolsTests
         test("Live observations preserve activity order within a kind and keep cycle neighbors stable",()=>
         {
             var s=new Settings();s.Normalize();var registry=new MayBiActivityRegistry();
-            registry.Publish("download-first","First","download","10%","",()=>{},null,null);registry.Publish("download-second","Second","download","20%","",()=>{},null,null);registry.Publish("download-third","Third","download","30%","",()=>{},null,null);registry.Select("download-second");
-            registry.Publish("download-first","First","download","11%","",()=>{},null,null);
-            Assert(registry.Ordered(s).Select(activity=>activity.Id).SequenceEqual(new[]{"download-first","download-second","download-third"}),"Updating a producer changed its position in the carousel.");
-            registry.Cycle(s,-1);Assert(registry.Front(s)?.Id=="download-first","A live observation changed the selected activity's previous neighbor.");
-            registry.Remove("download-first");registry.Publish("download-first","New arrival","download","0%","",()=>{},null,null);
-            Assert(registry.Ordered(s)[^1].Id=="download-first","A genuinely new arrival did not receive a new sequence position.");
+            registry.Publish("event-first","First","timer","10%","",()=>{},null,null);registry.Publish("event-second","Second","timer","20%","",()=>{},null,null);registry.Publish("event-third","Third","timer","30%","",()=>{},null,null);registry.Select("event-second");
+            registry.Publish("event-first","First","timer","11%","",()=>{},null,null);
+            Assert(registry.Ordered(s).Select(activity=>activity.Id).SequenceEqual(new[]{"event-first","event-second","event-third"}),"Updating a producer changed its position in the carousel.");
+            registry.Cycle(s,-1);Assert(registry.Front(s)?.Id=="event-first","A live observation changed the selected activity's previous neighbor.");
+            registry.Remove("event-first");registry.Publish("event-first","New arrival","timer","0%","",()=>{},null,null);
+            Assert(registry.Ordered(s)[^1].Id=="event-first","A genuinely new arrival did not receive a new sequence position.");
         });
         test("Activity wheel keeps every full notch, fractional remainder and direction reversal",()=>
         {
@@ -111,15 +128,15 @@ internal static class ActivityToolsTests
         test("Activity registry cycles arbitrary notch counts in one selection update",()=>
         {
             var s=new Settings();s.Normalize();var registry=new MayBiActivityRegistry();
-            foreach(string id in new[]{"download-a","download-b","download-c","download-d"})registry.Publish(id,id,"download","1%","",()=>{},null,null);
-            registry.Select("download-a");registry.Cycle(s,3);Assert(registry.Front(s)?.Id=="download-d","A multi-notch update moved only one row.");
-            registry.Cycle(s,-5);Assert(registry.Front(s)?.Id=="download-c","A large reverse update did not wrap correctly.");
-            registry.Cycle(s,0);Assert(registry.Front(s)?.Id=="download-c","A zero update changed the selection.");
+            foreach(string id in new[]{"event-a","event-b","event-c","event-d"})registry.Publish(id,id,"timer","1%","",()=>{},null,null);
+            registry.Select("event-a");registry.Cycle(s,3);Assert(registry.Front(s)?.Id=="event-d","A multi-notch update moved only one row.");
+            registry.Cycle(s,-5);Assert(registry.Front(s)?.Id=="event-c","A large reverse update did not wrap correctly.");
+            registry.Cycle(s,0);Assert(registry.Front(s)?.Id=="event-c","A zero update changed the selection.");
         });
         test("Left capsule normalization retains the legacy current source and hidden visibility across reload",()=>
         {
-            var s=new Settings{MayFinderLeftSlot="Weather",CapsuleLeftOrder=["Media","Network","Downloads"]};s.Normalize();
-            Assert(MayFinderSlotSettings.ActiveSource(s)=="Weather"&&s.CapsuleLeftOrder.SequenceEqual(new[]{"Media","Network","Downloads","Weather"}),"Legacy current source was replaced or left outside its editor.");
+            var s=new Settings{MayFinderLeftSlot="Weather",CapsuleLeftOrder=["Media","Network","Reminder"]};s.Normalize();
+            Assert(MayFinderSlotSettings.ActiveSource(s)=="Weather"&&s.CapsuleLeftOrder.SequenceEqual(new[]{"Media","Network","Reminder","Weather"}),"Legacy current source was replaced or left outside its editor.");
             s.MayFinderTrafficEnabled=false;s.Normalize();var restored=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(s))!;restored.Normalize();
             Assert(MayFinderSlotSettings.ActiveSource(restored)=="Hidden"&&restored.MayFinderLeftSlot=="Weather"&&restored.CapsuleLeftOrder.Contains("Weather"),"Reload lost a hidden source or silently reenabled it.");
         });
@@ -134,7 +151,9 @@ internal static class ActivityToolsTests
         });
         test("Left capsule retains all available configured sources instead of truncating late additions",()=>
         {
-            var s=new Settings{CapsuleLeftOrder=MayFinderSlotSettings.Sources.Where(id=>id!="Hidden").ToList()};s.Normalize();s.Normalize();Assert(s.CapsuleLeftOrder.Count==12,"Normalization silently discarded configured items after the eighth row.");
+            var available=MayFinderSlotSettings.Sources.Where(id=>id!="Hidden").ToArray();
+            var s=new Settings{CapsuleLeftOrder=available.ToList()};s.Normalize();s.Normalize();
+            Assert(available.Length>8&&s.CapsuleLeftOrder.SequenceEqual(available),"Normalization silently discarded configured items after the eighth row.");
         });
         test("Left capsule wheel consumes every full notch and discards obsolete partial gestures",()=>
         {

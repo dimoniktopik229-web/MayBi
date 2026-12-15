@@ -161,11 +161,7 @@ internal static class QuickAccessInlineDiagnostics
         units.IsDropDownOpen=false;Click(Find("quick-access-back"));await Settle();
         check("Back to a long quick access grid restores its browsing position",Host().CurrentRoute.Length==0&&Math.Abs(tileViewport.VerticalOffset-tileScroll)<3);
         await Open("tools-downloads");
-        var downloadsViewport=Diagnostics.Descendants(Host()).OfType<ScrollViewer>().First(v=>v.Tag as string=="panel-content-scroll");
-        var refreshList=Diagnostics.Descendants(Host()).OfType<Button>().Single(b=>UI.Identity(b)=="Refresh list");
-        refreshList.BringIntoView();await Settle();double downloadScroll=downloadsViewport.VerticalOffset;
-        Click(refreshList);await Settle();
-        check("Refresh list keeps the same position in a long tool page without starting a download",Host().CurrentRoute=="tools-downloads"&&downloadScroll>0&&Math.Abs(downloadsViewport.VerticalOffset-downloadScroll)<3);
+        check("The explicit URL tool remains, without the watched-folder arrival list",Host().CurrentRoute=="tools-downloads"&&Diagnostics.Descendants(Host()).OfType<Button>().Any(b=>UI.Identity(b)=="Start URL download")&&!Diagnostics.Descendants(Host()).OfType<Button>().Any(b=>UI.Identity(b)=="Refresh list"));
         Click(Find("quick-access-back"));await Settle();
         s.PanelMaxHeight=640;s.QuickAccessTiles=QuickAccessCatalog.Defaults();
         s.CompactLayout=false;app.ChangeSettings();island.Reveal(false);await Settle();Host().BringIntoView();await Settle();await Open("tools-ocr");
