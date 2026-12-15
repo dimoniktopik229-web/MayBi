@@ -15,13 +15,15 @@ internal sealed class StartSparkRimSurface : Grid
 {
  readonly Viewport3D scene=new(){ClipToBounds=true,IsHitTestVisible=false};
  readonly OrthographicCamera camera=new(){LookDirection=new(0,0,-1),UpDirection=new(0,1,0)};
- readonly Model3DGroup world=new(),body,head,bootL,bootR;
+ readonly Model3DGroup world=new(),actor=new(),body,head,bootL,bootR;
  readonly Model3DGroup[] hardware=new Model3DGroup[14];
  readonly GeometryModel3D pixel, eyeL, eyeR, mouth;
+ readonly GeometryModel3D[] display=new GeometryModel3D[8];
  static readonly MeshGeometry3D Armor=RoundedCube();
 
  private double time;
  private bool right,top;
+ private SparkLanding landing;
  internal double FixedUnit { get; init; }
  internal bool Enlarged { get; init; }
  internal StartSparkRimSurface()
@@ -31,36 +33,39 @@ internal sealed class StartSparkRimSurface : Grid
   using var source=Assembly.GetExecutingAssembly().GetManifestResourceStream("MayBi.StartSparkRimMesh")!;
   using var gzip=new GZipStream(source,CompressionMode.Decompress);using var json=JsonDocument.Parse(gzip);
   head=MeshPart(json.RootElement.GetProperty("head"),false);body=MeshPart(json.RootElement.GetProperty("body"));
-  AddCaseWear(head);
-  bootL=MeshPart(json.RootElement.GetProperty("boot"));bootR=bootL.Clone();
-  world.Children.Add(new AmbientLight(Color.FromRgb(101,101,105)));
+  bootL=MeshPart(json.RootElement.GetProperty("boot"));
+  StartSparkRimArtwork.Dress(head,body,bootL);
+  bootR=bootL.Clone();
+  world.Children.Add(new AmbientLight(Color.FromRgb(118,118,122)));
   world.Children.Add(new DirectionalLight(Color.FromRgb(228,222,212),new(-2,-2.6,-3)));
   world.Children.Add(new DirectionalLight(Color.FromRgb(176,178,184),new(2,-1,1)));
   var amber=Material(Color.FromRgb(244,185,99),true);
   head.Children.Add(eyeL=new GeometryModel3D(Armor,amber));head.Children.Add(eyeR=new GeometryModel3D(Armor,amber));head.Children.Add(mouth=new GeometryModel3D(Armor,amber));
-  world.Children.Add(head);world.Children.Add(body);world.Children.Add(bootL);world.Children.Add(bootR);
+  world.Children.Add(actor);actor.Children.Add(head);actor.Children.Add(body);actor.Children.Add(bootL);actor.Children.Add(bootR);
+  for(int i=0;i<display.Length;i++)head.Children.Add(display[i]=new GeometryModel3D(Armor,amber));
   for(int i=0;i<hardware.Length;i++)
   {
-   var mat=Material(Color.FromRgb(i%7==1?(byte)115:(byte)63,i%7==1?(byte)111:(byte)62,i%7==1?(byte)110:(byte)66));
+   var mat=StartSparkRimArtwork.HardwareMaterial(i%7);
    var group=hardware[i]=new();
    group.Children.Add(new GeometryModel3D(i%7==1?Sphere():Armor,mat));
-   world.Children.Add(group);
+   StartSparkRimArtwork.DressHardware(group,i%7);
+   actor.Children.Add(group);
   }
   pixel=new GeometryModel3D(Armor,Material(Color.FromRgb(250,173,65),true));world.Children.Add(pixel);
   scene.Camera=camera;scene.Children.Add(new ModelVisual3D{Content=world});
   Children.Add(scene);
   SizeChanged+=(_,_)=>Paint();
  }
- internal void ShowFrame(double seconds,bool fromRight,bool fromTop=false)
+ internal void ShowFrame(double seconds,bool fromRight,bool fromTop=false,SparkLanding variant=SparkLanding.Tumble)
  {
-  time=seconds;right=fromRight;top=fromTop;Paint();
+  time=seconds;right=fromRight;top=fromTop;landing=variant;Paint();
  }
  void Paint()
  {
   if(ActualWidth<1||ActualHeight<1)return;
   var b=StartSparkRimBounds.Fit(ActualWidth,ActualHeight,Enlarged,FixedUnit);
   camera.Width=b.W;camera.Position=new(b.W*.5,b.H*.5,9);
-  var moment=SparkRimSequence.At(b,time,right,top);
+  var moment=SparkRimSequence.At(b,time,right,top,landing);
   var pose=moment.Pose;double action=moment.ActingClock;
   double lean=moment.EntryLean;
   var c=new Point3D(pose.X,pose.Jump,0);
@@ -68,20 +73,58 @@ internal sealed class StartSparkRimSurface : Grid
   Point3D At(double x,double y,double z)=>c+yaw.Transform(new Vector3D(x,y,z));
   double weight=StartSparkRimRig.Weight(pose,action);
   var p=At(0,.521+weight,0);
-  double strain=StartSparkRimRig.Pulse(action,2.92,3.38,3.82)+.83*StartSparkRimRig.Pulse(action,4.30,4.70,5.13);
-  double antic=StartSparkRimRig.Pulse(action,.42,.68,1.08), relief=StartSparkRimRig.Pulse(action,6.04,6.30,6.70);
-  double recoil=StartSparkRimRig.Pulse(action,3.60,3.81,4.12)+.7*StartSparkRimRig.Pulse(action,4.94,5.075,5.28);
-  body.Transform=Place(p,pose.Yaw,pose.Walk*7-7*strain+11*recoil+lean,
-      (right?-1:1)*(-4*strain+Math.Sin(pose.Phase)*2.3*pose.Walk),1+.10*recoil,1-.08*recoil,1);
+
+  double strain=pose.HighReach, recoil=moment.Impact;
+  double twist=(right?-1:1)*(Math.Sin(pose.Phase)*3*pose.Walk);
+  actor.Transform=new RotateTransform3D(new AxisAngleRotation3D(new(0,0,1),moment.Roll),pose.X,pose.Jump+.69,0);
+  body.Transform=Place(p,pose.Yaw,pose.Walk*9-9*strain+12*recoil+lean,twist,1+.10*recoil,1-.08*recoil,1);
+  double twitch=moment.Face==SparkFace.Dazed?7*Math.Sin(action*24):0;
   head.Transform=Place(At(0,1.065+weight,0),pose.Yaw+pose.Gaze,
-      -pose.Tilt-6*strain+5*recoil+lean*.35,(right?-1:1)*(3*antic-6*strain+3*relief)+Math.Sin(action*4.6)*1.1);
-  // The lens is static geometry; only these three emissive shapes move.
-  double eyelid=Math.Max(StartSparkRimRig.Pulse(action,1.36,1.413,1.475),StartSparkRimRig.Pulse(action,3.718,3.77,3.865));
-  double eyeHeight=Math.Max(.010,(.100+.025*antic-.028*strain+.016*relief)*(1-.90*eyelid));
-  double eyeX=Math.Clamp(pose.Gaze/31d,-1,1)*.069,eyeY=Math.Clamp(pose.Tilt/19d,-1,1)*.068;
-  eyeL.Transform=Place(new(-.114+eyeX,.130+eyeY,.431),0,0,0,.055,eyeHeight,.013);
-  eyeR.Transform=Place(new(.114+eyeX,.130+eyeY,.431),0,0,0,.055,eyeHeight*(1-.21*strain),.013);
-  mouth.Transform=Place(new(.38*eyeX,-.025+.11*eyeY,.431),0,0,0,.039+.027*strain,.016+.025*relief,.013);
+      -pose.Tilt-6*strain+5*recoil+lean*.35,twist*.4+twitch+(moment.Face==SparkFace.Question?-6:0),.953,1.01,1);
+  double blink=Math.Pow(Math.Max(0,Math.Cos((time-1.39)*1.8)),105);
+  double eyeHeight=Math.Max(.012,(.125-.023*strain)*(1-.9*blink));
+  double eyeX=Math.Clamp(pose.Gaze/35d,-1,1)*.072,eyeY=Math.Clamp(pose.Tilt/27d,-1,1)*.071;
+  double defaultFace=moment.Face is SparkFace.Question or SparkFace.Delight or SparkFace.Dazed?0:1;
+  bool alarm=moment.Face==SparkFace.Alarm;
+  double lensZ=.433;
+  eyeL.Transform=Place(new(-.110+eyeX,.124+eyeY,lensZ),0,0,0,.079*defaultFace,(eyeHeight+(alarm?.041:0))*defaultFace,.014);
+  eyeR.Transform=Place(new(.110+eyeX,.124+eyeY,lensZ),0,0,0,.079*defaultFace,(eyeHeight+(alarm?.041:0)-.013*strain)*defaultFace,.014);
+  mouth.Transform=Place(new(.38*eyeX,-.029+.11*eyeY,lensZ),0,0,0,(alarm?.052:.064)*defaultFace,(alarm?.059:.021)*defaultFace,.014);
+
+  int lit=0;
+  void Segment(double ax,double ay,double bx,double by,double width)
+  {
+   double length=Math.Sqrt((bx-ax)*(bx-ax)+(by-ay)*(by-ay));
+   display[lit++].Transform=Place(new((ax+bx)/2,(ay+by)/2,lensZ+.006),0,0,
+        Math.Atan2(by-ay,bx-ax)*180/Math.PI,length,width,.019);
+  }
+  if(moment.Face==SparkFace.Question)
+  {
+   Segment(-.099,.212,-.065,.261,.036);Segment(-.068,.259,.052,.259,.039);
+   Segment(.048,.261,.097,.215,.037);Segment(.096,.217,.089,.154,.036);
+   Segment(.091,.157,.004,.095,.039);Segment(.004,.1,.004,.051,.038);
+   Segment(-.016,-.020,.024,-.020,.039);
+  }
+  else if(moment.Face==SparkFace.Delight)
+  {
+   foreach(double side in new[]{-.128,.128})
+   {
+    // Amber four-point glints inside the CRT, not floating emoji.
+    Segment(side-.052,.135,side+.052,.135,.033);
+    Segment(side,.072,side,.198,.036);
+   }
+   Segment(-.062,.004,-.028,-.025,.021);Segment(-.032,-.025,.031,-.025,.021);
+   Segment(.028,-.025,.064,.004,.021);
+  }
+  else if(moment.Face==SparkFace.Dazed)
+  {
+   foreach(double e in new[]{-.111,.111})
+   {
+    Segment(e-.045,.08,e+.045,.176,.024);Segment(e-.045,.176,e+.045,.08,.024);
+   }
+   Segment(-.052,-.022,.053,-.022,.024);
+  }
+  for(int i=lit;i<display.Length;i++)display[i].Transform=Place(new(0,0,-3),0,0,0,0,0,0);
   for(int i=0;i<2;i++)
   {
    int sign=i*2-1,j=i*7;var a=StartSparkRimRig.Sample(pose,action,right,i);
@@ -93,7 +136,8 @@ internal sealed class StartSparkRimSurface : Grid
    double handYaw=a.Holding?0:pose.Yaw;
    var fingersBasis=StartSparkRimRig.AroundY(handYaw);
    var fw=a.Holding?pose.Grip+new Vector3D(0,-.04,-.027):a.Wrist;
-   double effort=(right?i==0:i==1)&&!a.Holding?pose.Reach:0;
+   double propSide=pose.Pix.X>=pose.X?1:-1;
+   double effort=a.Holding?0:(sign==propSide?pose.HighReach:0)+((right?i==0:i==1)?pose.GripReach*.48:0);
    var fingerPitch=new Matrix3D();fingerPitch.SetIdentity();fingerPitch.Rotate(new Quaternion(new Vector3D(1,0,0),-75*effort));
    hardware[j+3].Transform=Place(fw,handYaw,a.Holding?-24:-75*effort,0,.126,.093,.106);
    for(int k=0;k<2;k++)
@@ -120,6 +164,7 @@ internal sealed class StartSparkRimSurface : Grid
   var axis=b-a;double len=Math.Max(axis.Length,.001);axis.Normalize();var up=new Vector3D(0,1,0);
   var n=Vector3D.CrossProduct(up,axis);var m=Matrix3D.Identity;m.Scale(new(w,len,d));
   if(n.LengthSquared>.0000001)m.Rotate(new Quaternion(n,Vector3D.AngleBetween(up,axis)));
+  else if(axis.Y<0)m.Rotate(new Quaternion(new Vector3D(1,0,0),180));
   m.Translate((Vector3D)(a+axis*len*.5));return new MatrixTransform3D(m);
  }
  static Model3DGroup MeshPart(JsonElement part,bool includeGlow=true)
@@ -145,30 +190,6 @@ internal sealed class StartSparkRimSurface : Grid
   }
   return result;
  }
- static void AddCaseWear(Model3DGroup frame)
- {
-  // Small chips only on the metal shell; the face glass remains clean.
-  var material=Material(Color.FromRgb(133,128,122));
-  var soft=Material(Color.FromRgb(105,101,97));
-  void Patch(Material m,Point3D a,Point3D b,Point3D c,Point3D d)
-  {
-   var mesh=new MeshGeometry3D{Positions=new Point3DCollection(new[]{a,b,c,d}),
-    TriangleIndices=new Int32Collection(new[]{0,1,2,0,2,3})};
-   mesh.Freeze();frame.Children.Add(new GeometryModel3D(mesh,m){BackMaterial=m});
-  }
-  Patch(material,new(-.486,.345,.369),new(-.458,.369,.369),new(-.441,.400,.369),new(-.466,.388,.369));
-  Patch(soft,new(-.320,.418,.369),new(-.234,.444,.369),new(-.178,.447,.369),new(-.257,.421,.369));
-  Patch(soft,new(.190,-.306,.369),new(.251,-.273,.369),new(.320,-.268,.369),new(.271,-.306,.369));
-  Patch(material,new(.426,-.237,.369),new(.462,-.202,.369),new(.474,-.164,.369),new(.452,-.189,.369));
-  foreach(int side in new[]{-1,1})
-  {
-   double x=side*.545;
-   Patch(soft,new(x,.345,-.177),new(x,.337,-.134),new(x,.406,-.224),new(x,.413,-.263));
-   Patch(soft,new(x,-.263,.172),new(x,-.258,.131),new(x,-.190,.202),new(x,-.198,.231));
-  }
-  Patch(soft,new(-.179,.232,-.420),new(-.156,.205,-.420),new(-.072,.300,-.420),new(-.097,.311,-.420));
- }
-
  static Material Material(Color c,bool emit=false)
  {
   var b=new SolidColorBrush(c);

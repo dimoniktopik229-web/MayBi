@@ -161,6 +161,7 @@ internal sealed partial class CornerStartWindow
 {
     private StartExpeditionWindow? expedition;
     private StartSparkRimWindow? rimExpedition;
+    private bool nextSparkTumble;
     private Window? expeditionDim;
     private IntPtr expeditionDimHandle;
     private RadialGradientBrush? expeditionSpotlight;
@@ -214,7 +215,7 @@ internal sealed partial class CornerStartWindow
     private delegate bool ExpeditionEnumCallback(IntPtr window,IntPtr state);
     [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="EnumWindows")]private static extern bool ExpeditionEnum(ExpeditionEnumCallback callback,IntPtr state);
     [System.Runtime.InteropServices.DllImport("dwmapi.dll",EntryPoint="DwmGetWindowAttribute")]private static extern int ExpeditionCloaked(IntPtr window,int attribute,out int value,int size);
-    private void BeginExpedition(Rect target,Rect second=default,bool diagnosticRim=false)
+    private void BeginExpedition(Rect target,Rect second=default,bool diagnosticRim=false,SparkLanding variant=SparkLanding.Tumble)
     {
         StopExpedition();
         bool left=CornerStartLayout.Left(app.Settings.StartMenuCorner),top=CornerStartLayout.Top(app.Settings.StartMenuCorner);
@@ -235,7 +236,9 @@ internal sealed partial class CornerStartWindow
         expeditionVisit=new(LocalX(expeditionVisit.X),LocalY(expeditionVisit.Y));expeditionSurvey=new(LocalX(expeditionSurvey.X),LocalY(expeditionSurvey.Y));
         if(expeditionScene==2&&(!diagnostic||diagnosticRim))
         {
-            rimExpedition=new();rimExpedition.Place(workArea,positionScale,!left,top);
+            var landing=diagnosticRim?variant:nextSparkTumble?SparkLanding.Tumble:SparkLanding.Clean;
+            if(!diagnosticRim)nextSparkTumble=!nextSparkTumble;
+            rimExpedition=new();rimExpedition.Place(workArea,positionScale,!left,top,landing);
         }
         else expedition=new();
         faceHost.Opacity=0;trigger.IsHitTestVisible=true;
@@ -323,11 +326,11 @@ internal sealed partial class CornerStartWindow
         if(!diagnostic)throw new InvalidOperationException("An isolated diagnostic window is required.");
         if(ExpeditionActive&&ExpeditionInputResumed(idleSeconds))StopExpedition();
     }
-    internal StartSparkRimWindow DiagnosticRimFrame(double progress)
+    internal StartSparkRimWindow DiagnosticRimFrame(double progress,SparkLanding variant=SparkLanding.Tumble)
     {
         if(!diagnostic)throw new InvalidOperationException("An isolated diagnostic window is required.");
         expeditionScene=2;
-        if(rimExpedition==null)BeginExpedition(Rect.Empty,diagnosticRim:true);
+        if(rimExpedition==null)BeginExpedition(Rect.Empty,diagnosticRim:true,variant:variant);
         DrawExpedition(progress);
         return rimExpedition!;
     }

@@ -22,6 +22,8 @@ internal static class StartSparkRimNativeDiagnostics
         app.Settings.StartMenuIconStyle=CornerStartIcon.SparkStyle;
         app.Settings.ReduceMotion=false;Motion.Configure(app.Settings);
         StartSparkRimStory.Verify(Path.Combine(directory,"rim-geometry.txt"));
+        var introduction=SparkRimSequence.At(new StartSparkRimBounds(21,8),.65,false,false);
+        check("The pixel enters on screen before Spark leaves the seat", introduction.PixelReveal>.85 && introduction.Pose.Pix.Y>2.4);
         SparkRimSequence.Verify(Path.Combine(directory,"rim-long-sequence.txt"));
         check("The base and expanded chase pass sampled pose and continuity checks",true);
 
@@ -57,7 +59,7 @@ internal static class StartSparkRimNativeDiagnostics
                 bool airbornePixelVisible=true;
                 fixture.Menu.DiagnosticExpeditionInput(.01);
                 int phase=0;
-                foreach(double seconds in new[]{.61,top?3.26:2.21,entry+.78,entry+5.86,entry+9.3,duration-5.5,duration-1.14})
+                foreach(double seconds in new[]{.65,1.19,top?3.30:2.42,entry+2.11,entry+7.48,entry+19.93,entry+26.05,duration-1.15})
                 {
                     window=fixture.Menu.DiagnosticRimFrame(seconds/duration);
                     await window.Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
@@ -67,7 +69,7 @@ internal static class StartSparkRimNativeDiagnostics
                     bitmap.Render(surface);
                     // An emissive-only material can have RGB but zero alpha in a
                     // layered window. Require a visibly opaque airborne pixel.
-                    if(phase==2||phase==3||phase==4)
+                    if(phase==0||phase==2||phase==3||phase==4||phase==5)
                     {
                         var bounds=StartSparkRimBounds.Fit(surface.ActualWidth,surface.ActualHeight,false,34);
                         var sample=SparkRimSequence.At(bounds,seconds,right,top).Pose;
@@ -83,15 +85,36 @@ internal static class StartSparkRimNativeDiagnostics
                     frames.Add(Convert.ToHexString(SHA256.HashData(bytes)));
                     File.WriteAllBytes(Path.Combine(directory,$"rim-{corner}-{++phase:00}.png"),bytes);
                 }
-                check("Seven distinct rendered poses: "+corner,frames.Count==7);
+                check("Eight distinct rendered poses: "+corner,frames.Count==8);
                 check("Airborne pixel has visible alpha on transparent desktop: "+corner,airbornePixelVisible);
             }
+            fixture.Menu.DiagnosticExpeditionInput(.01);
+            var cleanDuration=SparkRimSequence.Duration(top,SparkLanding.Clean);
+            var clean=fixture.Menu.DiagnosticRimFrame((SparkRimSequence.Entry(top,SparkLanding.Clean)+.15)/cleanDuration,SparkLanding.Clean);
+            await clean.Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
+            check("Clean variant uses its own duration and bottom strip: "+corner,
+                clean.Duration==cleanDuration && clean.IsVisible && clean.Height<=272.5);
             fixture.Menu.DiagnosticExpeditionInput(.01);
             check("Input stops the rim chase immediately: "+corner,!fixture.Menu.ExpeditionActive&&!window.IsVisible);
         }
         var active=fixture.Menu.DiagnosticRimFrame(.42);
         app.Settings.ReduceMotion=true;Motion.Configure(app.Settings);fixture.Menu.ApplySettings();
         check("Reduced motion stops the rim chase",!fixture.Menu.ExpeditionActive&&!active.IsVisible);
+        foreach(var mode in new[]{SparkLanding.Clean,SparkLanding.Tumble})
+        foreach(bool mirrored in new[]{false,true})
+        {
+            double switchTime=SparkRimSequence.Entry(true,mode);
+            var lane=StartSparkRimBounds.Fit(210,1440,false,34);
+            var strip=StartSparkRimBounds.Fit(720,272,false,34);
+            var before=SparkRimSequence.At(lane,switchTime-1e-4,mirrored,true,mode).Pose;
+            var after=SparkRimSequence.At(strip,switchTime,mirrored,true,mode).Pose;
+            double Offset(double x,StartSparkRimBounds b)=>mirrored?b.W-x:x;
+            check("Changing the native viewport preserves the actor and pixel positions: "+mode+"/"+mirrored,
+                Math.Abs(Offset(before.X,lane)-Offset(after.X,strip))<.001 &&
+                Math.Abs(Offset(before.Pix.X,lane)-Offset(after.Pix.X,strip))<.001 &&
+                Math.Abs(before.Pix.Y-after.Pix.Y)<.001 &&
+                Math.Abs(before.Jump-after.Jump)<.001);
+        }
         var small=StartSparkRimWindow.Strip(new Rect(-2560,40,2560,1390),1.5,false);
         var wide=StartSparkRimWindow.Strip(new Rect(-2560,40,2560,1390),1.5,true);
         check("Negative monitor coordinates and 150% scale remain lower-anchored",small.Bottom==1430&&small.Left==-2560&&wide.Right==0&&wide.Height==408);

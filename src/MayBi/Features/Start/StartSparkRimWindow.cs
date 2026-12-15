@@ -11,7 +11,8 @@ internal sealed class StartSparkRimWindow : Window
     private Rect workArea;
     private double scale;
     private bool upper,upperLane;
-    internal double Duration=>SparkRimSequence.Duration(upper);
+    private SparkLanding landing;
+    internal double Duration=>SparkRimSequence.Duration(upper,landing);
     private IntPtr handle;
     internal bool EverActivated { get; private set; }
     internal StartSparkRimWindow()
@@ -48,9 +49,9 @@ internal sealed class StartSparkRimWindow : Window
         return new(right?work.Right-width:work.Left,work.Top,width,work.Height);
     }
 
-    internal void Place(Rect work,double positionScale,bool right,bool fromTop)
+    internal void Place(Rect work,double positionScale,bool right,bool fromTop,SparkLanding variant=SparkLanding.Tumble)
     {
-        workArea=work;scale=positionScale;upper=upperLane=fromTop;
+        workArea=work;scale=positionScale;upper=upperLane=fromTop;landing=variant;
         Rect box=upper?UpperLane(work,scale,right):Strip(work,scale,right);
         Width=box.Width/scale;Height=box.Height/scale;
         Opacity=0;
@@ -69,7 +70,7 @@ internal sealed class StartSparkRimWindow : Window
         double seconds=Duration*Math.Clamp(progress,0,1);
         // Keep the upper window narrow while Spark descends. It becomes the
         // same small bottom strip as the other launch positions after landing.
-        if(upperLane&&seconds>=SparkRimSequence.Entry(true))
+        if(upperLane&&seconds>=SparkRimSequence.Entry(true,landing))
         {
             upperLane=false;
             Rect box=Strip(workArea,scale,fromRight);
@@ -77,7 +78,7 @@ internal sealed class StartSparkRimWindow : Window
             PlaceNative(box);
         }
         Opacity=Fade(seconds,Duration);
-        surface.ShowFrame(seconds,fromRight,upper);
+        surface.ShowFrame(seconds,fromRight,upper,landing);
     }
 
     internal static double Fade(double seconds,double duration) => StartSparkRimStory.Ease(
