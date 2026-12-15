@@ -77,15 +77,15 @@ internal sealed class StartExpeditionPreview:Viewbox
         var sample=StartExpeditionChoreography.Sample(scene,progress,home,floor,visit,survey,1);
         Canvas.SetLeft(spark,sample.Center.X-48);
         Canvas.SetTop(spark,sample.Center.Y-48);
-        seated.Opacity=1-Math.Clamp(Math.Min(progress/.035,(1-progress)/.035),0,1);
+        seated.Opacity=1-StartExpeditionChoreography.Reveal(scene,progress);
         spark.ShowFrame(sample,1,progress,direction,scene,firstGrip,secondGrip);
         bool spotlight=scene==3&&progress>.27&&progress<.78&&!Accessibility.HighContrast;
         lightVeil.Visibility=spotlight?Visibility.Visible:Visibility.Collapsed;
         if(spotlight)
         {
-            var center=sample.Center+new Vector(direction*100,20);
+            var center=sample.Center+new Vector(StartExpeditionChoreography.LanternDirection(direction,sample.Look)*100,20);
             light.Center=light.GradientOrigin=center;
-            lightVeil.Opacity=.25*Math.Clamp(Math.Min((progress-.27)/.07,(.78-progress)/.07),0,1);
+            lightVeil.Opacity=.25*StartExpeditionChoreography.LanternFade(progress);
         }
         return sample.Center;
     }
