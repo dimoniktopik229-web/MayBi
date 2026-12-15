@@ -38,6 +38,16 @@ public sealed partial class SettingsWindow
             new("tintStrength","Glass tint intensity","How strongly the custom color tints the glass.","sliders"),
             new("uiAccent","Interface accent","Color of selections, switches and highlights in Settings and menus.","accent-switch")
         ]),
+        new("Glass lens","Glass lens effect","Sharp wallpaper that bends at the edges, as in a thick lens.","glass",
+        [
+            new("lens","Glass lens effect","The wallpaper behind the glass stays sharp and bends at the edges like a thick lens, with a thin colour fringe and a bright rim.","diamond"),
+            new("lensDock","Lens effect on MayDock","Use the lens under the dock.","layers"),
+            new("lensIsland","Lens effect on the island","Use the lens on the island at the top of the screen.","island"),
+            new("lensCapsules","Lens effect on capsules","Use the lens on the MayFinder capsules and activity capsules.","link"),
+            new("lensPanels","Lens effect on panels and widgets","Use the lens on MayFinder panels and desktop widgets.","maximize"),
+            new("lensStrength","Lens strength","How far the edges bend the picture behind the glass.","sliders"),
+            new("lensTint","Tint over the lens","How much of the usual glass color lies over the lens to keep text easy to read.","droplet")
+        ]),
         new("Shape","Island shape","An edge notch or a floating capsule.","shape",
         [
             new("shape","Island shape","The notch meets the top edge. The capsule sits away from the edge.","island")
@@ -199,6 +209,14 @@ public sealed partial class SettingsWindow
                 AppearanceOptions.Refresh(palette);
             });
             Range("tintStrength",s.GlassTintStrength*100,0,100,"%",value=>s.GlassTintStrength=value/100);
+            void Lens(Action change){change();RequestAppearancePreview();}
+            Switch("lens",s.LiquidGlass,value=>Lens(()=>{s.LiquidGlass=value;UpdateAppearanceRowVisibility();}));
+            Switch("lensDock",s.LiquidGlassDock,value=>Lens(()=>s.LiquidGlassDock=value));
+            Switch("lensIsland",s.LiquidGlassIsland,value=>Lens(()=>s.LiquidGlassIsland=value));
+            Switch("lensCapsules",s.LiquidGlassCapsules,value=>Lens(()=>s.LiquidGlassCapsules=value));
+            Switch("lensPanels",s.LiquidGlassFinder,value=>Lens(()=>s.LiquidGlassFinder=value));
+            Range("lensStrength",s.LiquidGlassStrength,10,100,"%",value=>Lens(()=>s.LiquidGlassStrength=(int)Math.Round(value)),5);
+            Range("lensTint",s.LiquidGlassTint,0,60,"%",value=>Lens(()=>s.LiquidGlassTint=(int)Math.Round(value)),2);
             ColorChoice("uiAccent","Interface accent",s.UiAccent,[SettingsTheme.DefaultAccent,"#D9CCFF","#9FD3FF","#FFFFFF","#4F6BFF","#FFB38A"],value=>s.UiAccent=value);
             Choice("shape",s.Preset,["Mac","iPhone"],["Notch cutout","Pill"],value=>
             {
@@ -401,6 +419,7 @@ public sealed partial class SettingsWindow
             "sparkAccessory"=>Draft.PetCharacter=="Spark"&&Draft.PetSparkAccessories&&Draft.PetSparkAccessoryMode=="Manual",
             "sparkHolidays" or "sparkWeather" or "sparkSeasons" or "sparkWardrobe"=>Draft.PetCharacter=="Spark"&&Draft.PetSparkAccessories&&Draft.PetSparkAccessoryMode!="Manual",
             "petColor" or "hat"=>Draft.PetCharacter!="Spark",
+            "lensDock" or "lensIsland" or "lensCapsules" or "lensPanels" or "lensStrength" or "lensTint"=>Draft.LiquidGlass,
             _=>true
         });
         layoutAppearanceRows=()=>

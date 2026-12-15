@@ -53,7 +53,7 @@ internal static class SettingsChangeFeedback
         ["ExplorerReplacementEnabled"]="Use the selected file manager in Windows",
         ["CapsuleLeftOrder"]="Left capsule content order",["MayFinderLeftSlot"]="Left capsule content",["MayFinderTrafficEnabled"]="Left capsule",["MayFinderRightCapsuleEnabled"]="Show right capsule",
         ["CapsuleLeftClick"]="Left capsule click",["CapsuleLeftDoubleClick"]="Left capsule double click",["CapsuleLeftWheel"]="Left capsule wheel",
-        ["ActivityKindOrder"]="Activity priority",["ActivityEnabledKinds"]="Visible activity types",["CapsuleAmbient"]="Capsule lighting",["CapsulePositions"]="Capsule positions",["ActivityDoubleClick"]="Activity capsule double click",
+        ["ActivityKindOrder"]="Activity priority",["ActivityEnabledKinds"]="Visible activity types",["CapsuleAmbient"]="Capsule lighting",["LiquidGlass"]="Glass lens effect",["LiquidGlassDock"]="Lens effect on MayDock",["LiquidGlassIsland"]="Lens effect on the island",["LiquidGlassCapsules"]="Lens effect on capsules",["LiquidGlassFinder"]="Lens effect on panels and widgets",["LiquidGlassStrength"]="Lens strength",["LiquidGlassTint"]="Tint over the lens",["CapsulePositions"]="Capsule positions",["ActivityDoubleClick"]="Activity capsule double click",
         ["AmbientStrength"]="Light brightness",["AutoCheckUpdates"]="Automatic update checks",
         ["MayStageLivePreviews"]="Enable live stage previews",["MayStageEdge"]="MayStage side",["MayStageEnabled"]="Enable MayStage",
         ["MayStageCardStyle"]="Stage card style",["MayStageHighlightActive"]="Highlight the window in front",["MayStageTitlesOnHover"]="Show titles on hover",

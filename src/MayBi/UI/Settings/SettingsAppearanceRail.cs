@@ -43,6 +43,7 @@ public sealed partial class SettingsWindow
     private Func<string>? activeAppearanceValue;
     private IslandSettingDemo? appearanceIsland;
     private AppearanceThemePreview? appearanceThemePreview;
+    private LensDemo? appearanceLens;
     private PetAnimationPreview? appearancePet;
     private string? currentAppearanceScene;
     private bool appearancePreviewScheduled,appearanceSystemLight,appearanceDarkWallpaper;
@@ -263,6 +264,7 @@ public sealed partial class SettingsWindow
         appearancePet=null;
         appearanceIsland=null;
         appearanceThemePreview=null;
+        appearanceLens=null;
         activeAppearanceOption=null;
         activeAppearanceValue=null;
         currentAppearanceScene=null;
@@ -309,6 +311,7 @@ public sealed partial class SettingsWindow
             appearancePet?.Dispose();
             appearancePet=null;
             appearanceIsland=null;
+            appearanceLens=null;
             if(!themeScene||appearanceThemePreview==null)appearanceRailScroll?.ScrollToTop();
         }
         currentAppearanceScene=id;
@@ -341,6 +344,19 @@ public sealed partial class SettingsWindow
             return;
         }
         appearanceThemePreview=null;
+        if(id.StartsWith("lens",StringComparison.Ordinal))
+        {
+            // The real wallpaper with the usual glass beside the lens, so the difference is visible before switching on.
+            if(appearanceLens==null)
+            {
+                appearanceLens=new LensDemo(()=>Draft.LiquidGlassStrength,()=>Draft.LiquidGlassTint/100.0){Height=200,Margin=new(0)};
+                appearancePreviewBody.Child=appearanceLens;
+            }
+            appearanceLens.Refresh();
+            if(!Draft.LiquidGlass)appearancePreviewNote.Text=Localization.Text("Switch on the lens to use it on your panels. The example shows how it looks.");
+            return;
+        }
+        appearanceLens=null;
         if(id is "shape" or "same" or "islandColor" or "collapsedColor" or "collapsedOpacity" or "useTheme" or "accent" or "opacity" or "blackGlass" or "album" or "glassStrength")
         {
             if(appearanceIsland==null)
