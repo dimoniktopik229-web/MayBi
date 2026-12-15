@@ -21,7 +21,7 @@ internal static class ControlFeedback
                 if(slider.Template?.FindName("PART_Track",slider) is not Track {Thumb:{} thumb} || thumb.Tag is ScaleTransform)return;
                 var scale=new ScaleTransform();thumb.Tag=scale;thumb.RenderTransformOrigin=new(.5,.5);thumb.RenderTransform=scale;
                 void Size(double value){if(!Active)value=1;Motion.To(scale,ScaleTransform.ScaleXProperty,value,150);Motion.To(scale,ScaleTransform.ScaleYProperty,value,150);}
-                thumb.MouseEnter+=(_,_)=>Size(1.16);thumb.MouseLeave+=(_,_)=>Size(thumb.IsDragging?1.23:1);thumb.DragStarted+=(_,_)=>Size(1.23);thumb.DragCompleted+=(_,_)=>Size(thumb.IsMouseOver?1.16:1);
+                thumb.MouseEnter+=(_,_)=>Size(1.16);thumb.MouseLeave+=(_,_)=>Size(thumb.IsDragging?1.23:1);thumb.DragStarted+=(_,_)=>{Size(1.23);Ripple(thumb);};thumb.DragCompleted+=(_,_)=>Size(thumb.IsMouseOver?1.16:1);
             };
         }
         else if(d is CheckBox check)
@@ -42,6 +42,18 @@ internal static class ControlFeedback
     }
     // Distance between the knob's off and on positions; templates mirror the knob's
     // inset on the far side, so the travel is the free width minus both insets.
+    // A ring that spreads from the knob and fades when a drag starts.
+    private static void Ripple(System.Windows.Controls.Primitives.Thumb thumb)
+    {
+        if(!Active||thumb.Template?.FindName("Ripple",thumb) is not FrameworkElement ring)return;
+        var scale=new ScaleTransform(1,1);ring.RenderTransform=scale;
+        var ease=new System.Windows.Media.Animation.CubicEase{EasingMode=System.Windows.Media.Animation.EasingMode.EaseOut};
+        var time=TimeSpan.FromMilliseconds(480);
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty,new System.Windows.Media.Animation.DoubleAnimation(1,2.1,time){EasingFunction=ease});
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty,new System.Windows.Media.Animation.DoubleAnimation(1,2.1,time){EasingFunction=ease});
+        ring.BeginAnimation(UIElement.OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(.5,0,time));
+    }
+
     private static double KnobTravel(FrameworkElement knob)
     {
         double width=double.IsNaN(knob.Width)?knob.ActualWidth:knob.Width;

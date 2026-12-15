@@ -41,6 +41,7 @@
     <Resource Include="Assets\SettingsIllustrations\*.jpg" />
     <Resource Include="Assets\SettingsHome\*.png" />
     <Resource Include="Assets\SettingsNavigation\*.png" />
+    <Resource Include="Assets\SettingsCatalog\*.png" />
     <Resource Include="Assets\SettingsGeneral\*.jpg" />
     <Resource Include="Assets\SettingsCards\*.jpg" />
     <Resource Include="Assets\Start\*.png" />

@@ -190,10 +190,14 @@
                             <Track.Thumb>
                                 <Thumb Width="20" Height="20">
                                     <Thumb.Template>
+                                        <!-- The halo answers the pointer; when a drag starts a ring ripples out from the
+                                             knob (ControlFeedback plays it, so it follows the interaction-motion setting). -->
                                         <ControlTemplate TargetType="Thumb">
                                             <Grid>
                                                 <Ellipse x:Name="Halo" Margin="-6" Fill="{DynamicResource Accent}" Opacity="0"
                                                          IsHitTestVisible="False"/>
+                                                <Ellipse x:Name="Ripple" Margin="-2" Stroke="{DynamicResource Accent}" StrokeThickness="2"
+                                                         Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5"/>
                                                 <Border x:Name="Face" Tag="MayFinderPreserve" CornerRadius="10"
                                                         Background="{DynamicResource SettingsSliderKnob}"
                                                         BorderBrush="{DynamicResource Accent}" BorderThickness="5"/>

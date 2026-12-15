@@ -62,7 +62,7 @@ public sealed partial class SettingsWindow : StableWindow
         Closed+=(_,_)=>ToolSettingsPreview.ToolPage=null;
         InitializeSettingsBounds();InitializeMaterial();
         SettingsTheme.UpdateChromeResources(Resources,app.Settings);
-        SettingsChoiceMenu.Install(Resources);SettingsChoiceMenu.InstallControls(Resources);
+        SettingsChoiceMenu.Install(Resources);SettingsChoiceMenu.InstallControls(Resources);SettingsSliderWheel.Install();
         var root=new Grid();
         root.RowDefinitions.Add(new(){Height=new GridLength(56)});
         root.RowDefinitions.Add(new(){Height=GridLength.Auto});

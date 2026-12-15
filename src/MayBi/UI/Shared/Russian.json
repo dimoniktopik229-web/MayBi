@@ -10774,5 +10774,9 @@
   "Soft matte dark gray, calm and even.": "Мягкий матовый тёмно-серый, спокойный и ровный.",
   "Night blue that glows with your accent color.": "Ночной синий, который светится цветом акцента.",
   "Pure black with a glowing accent outline.": "Чистый чёрный со светящейся обводкой цвета акцента.",
-  "Your own island colors apply to the Classic style.": "Свои цвета островка работают в классическом стиле."
+  "Your own island colors apply to the Classic style.": "Свои цвета островка работают в классическом стиле.",
+  "Decrease": "Уменьшить",
+  "Increase": "Увеличить",
+  "Decrease {0}": "Уменьшить: {0}",
+  "Increase {0}": "Увеличить: {0}"
 }

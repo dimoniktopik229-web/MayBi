@@ -98,10 +98,7 @@ public sealed partial class SettingsWindow
                 RegisterSidebarRow(id,button,key);
             }
         }
-        navigation.Children.Add(SidebarDivider());
-        var presets=SidebarPresets();
-        navigation.Children.Add(presets);
-        RegisterSidebarRow("Presets",presets,null);
+        // Presets open from the small button next to the PC mode menu at the top, so the sidebar keeps to the sections.
         // Pages not placed above still get a home, so nothing becomes unreachable.
         foreach(var category in SettingsCategories.Where(c=>c.Id!="Home"&&!SidebarTop.Contains(c.Id)&&!sidebarGroupOf.ContainsKey(c.Id)&&!navigationButtons.ContainsKey(c.Id)))
         {
@@ -121,16 +118,6 @@ public sealed partial class SettingsWindow
         var button=CreateCategoryButton(Category(id));
         navigation.Children.Add(button);
         RegisterSidebarRow(id,button,null);
-    }
-
-    private Button SidebarPresets()
-    {
-        var button=UI.CaptionButton("Presets",()=>OpenPresets());
-        UI.Named(button,Localization.Text("Presets"));
-        ConfigureNavigationButton(button,Localization.Text("Presets"),"tile-mode-profiles","layers");
-        AutomationProperties.SetAutomationId(button,"sidebar-presets");
-        SetNavigationSelection(button,false);
-        return button;
     }
 
     private FrameworkElement SidebarNavigation(StackPanel navigation)
@@ -255,7 +242,7 @@ public sealed partial class SettingsWindow
             "SmartWarnings"=>"smart-warnings","WidgetBuilder"=>"widget-builder","Effects"=>"weather","Colors"=>"appearance","Cursors"=>"controls","Sounds"=>"tile-audio-feedback","FrameGlow"=>"ambience","Sandbox"=>"widget-builder","ModeFeatures"=>"mode-features",
             _=>category.Id.ToLowerInvariant()
         };
-        ConfigureNavigationButton(button,caption,image,CategoryIcon(category.Id));
+        ConfigureNavigationButton(button,caption,image,CategoryIcon(category.Id),picture:category.Id=="Home"?"group-home":"page-"+category.Id);
         navigationButtons.Add(category.Id,button);
         return button;
     }

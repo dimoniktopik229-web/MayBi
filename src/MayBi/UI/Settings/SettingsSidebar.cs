@@ -8,6 +8,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
@@ -67,7 +68,37 @@ public sealed partial class SettingsWindow
         ThemePalette.UsesDefault(ThemeSurface.Settings,Draft)?SettingsTheme.Bone:
         SettingsTheme.AccentOn(ThemeSurface.Settings,MayFinderAppearance.Light,SettingsTheme.Bone,Draft);
 
-    private static void ConfigureNavigationButton(Button button,string caption,string image,string fallback,FrameworkElement? ending=null)
+    // Coloured pictures for the sidebar: a badge for each group and a small scene for each page.
+    private static readonly Dictionary<string,ImageSource?> catalogPictures=new(StringComparer.Ordinal);
+    private static ImageSource? CatalogPicture(string? name)
+    {
+        if(string.IsNullOrEmpty(name)||Accessibility.HighContrast)return null;
+        if(catalogPictures.TryGetValue(name,out var known))return known;
+        ImageSource? found=null;
+        try
+        {
+            var uri=new Uri("pack://application:,,,/Assets/SettingsCatalog/"+name+".png");
+            if(System.Windows.Application.GetResourceStream(uri)!=null)
+            {
+                var bitmap=new BitmapImage();
+                bitmap.BeginInit();bitmap.UriSource=uri;bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.EndInit();bitmap.Freeze();
+                found=bitmap;
+            }
+        }
+        catch(Exception ex) when(ex is System.IO.IOException or InvalidOperationException or NotSupportedException){found=null;}
+        catalogPictures[name]=found;
+        return found;
+    }
+
+    private static FrameworkElement CatalogImage(ImageSource source,double width,double height)
+    {
+        var image=new Image{Source=source,Width=width,Height=height,Stretch=Stretch.Uniform,IsHitTestVisible=false,
+            VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,SnapsToDevicePixels=true};
+        RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);
+        return image;
+    }
+
+    private static void ConfigureNavigationButton(Button button,string caption,string image,string fallback,FrameworkElement? ending=null,string? picture=null)
     {
         var ink=SidebarPalette();
         button.Template=SidebarRowTemplate;
@@ -96,10 +127,14 @@ public sealed partial class SettingsWindow
             DockPanel.SetDock(ending,Dock.Right);
             line.Children.Add(ending);
         }
-        var glyph=NavigationGlyph(image,fallback,16);
+        var art=CatalogPicture(picture);
+        // A page shows a small scene of itself, wider than an icon so it reads at a glance; a top row shows its badge.
+        bool scene=art!=null&&picture!.StartsWith("page-",StringComparison.Ordinal);
+        FrameworkElement glyph=art!=null?CatalogImage(art,scene?44:26,scene?28:26):NavigationGlyph(image,fallback,16);
         glyph.HorizontalAlignment=HorizontalAlignment.Center;
-        var tile=new Border{Tag=SidebarTileTag,Width=26,Height=26,CornerRadius=new(8),Background=ink.Tile,Child=glyph,
+        var tile=new Border{Tag=SidebarTileTag,Width=scene?44:26,Height=scene?28:26,CornerRadius=new(scene?7:8),Background=art!=null?Brushes.Transparent:ink.Tile,Child=glyph,
             Margin=new(0,0,10,0),VerticalAlignment=VerticalAlignment.Center};
+        if(scene)button.MinHeight=38;
         DockPanel.SetDock(tile,Dock.Left);
         line.Children.Add(tile);
         var text=UI.Text(caption,12.5);
@@ -188,10 +223,16 @@ public sealed partial class SettingsWindow
         _=>("menu","nav-settings")
     };
 
+    private static string SidebarGroupPicture(string key)=>key switch
+    {
+        "WindowsLook"=>"panels","Design"=>"design","Tools"=>"tools","Assistant"=>"assistant",_=>key.ToLowerInvariant()
+    };
+
     private SidebarGroup SidebarGroupBlock(string key,string label)
     {
         var ink=SidebarPalette();
         var (image,fallback)=SidebarGroupIcon(key);
+        var badgeArt=CatalogPicture("group-"+SidebarGroupPicture(key));
         var turn=new RotateTransform(0);
         var arrow=new Path
         {
@@ -202,9 +243,9 @@ public sealed partial class SettingsWindow
         var count=UI.Text("",10.5,SettingsTheme.Quiet);
         count.TextAlignment=TextAlignment.Center;count.VerticalAlignment=VerticalAlignment.Center;
         var badge=new Border{CornerRadius=new(8),Padding=new(6,1,6,1),MinWidth=20,Background=ink.Badge,Child=count,VerticalAlignment=VerticalAlignment.Center};
-        var glyph=NavigationGlyph(image,fallback,16);
+        FrameworkElement glyph=badgeArt!=null?CatalogImage(badgeArt,26,26):NavigationGlyph(image,fallback,16);
         glyph.HorizontalAlignment=HorizontalAlignment.Center;
-        var tile=new Border{Width=26,Height=26,CornerRadius=new(8),Background=ink.Tile,Child=glyph,Margin=new(0,0,10,0),VerticalAlignment=VerticalAlignment.Center};
+        var tile=new Border{Width=26,Height=26,CornerRadius=new(8),Background=badgeArt!=null?Brushes.Transparent:ink.Tile,Child=glyph,Margin=new(0,0,10,0),VerticalAlignment=VerticalAlignment.Center};
         var title=UI.Caption(label,12.5,SettingsTheme.Bone);
         title.FontFamily=SettingsTheme.Display;title.FontWeight=FontWeights.SemiBold;title.VerticalAlignment=VerticalAlignment.Center;
         title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
