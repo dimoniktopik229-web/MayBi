@@ -52,8 +52,8 @@ public sealed partial class Settings
     public string ClosedMediaContent { get; set; }="Title";
     public bool ReactiveFeedback { get; set; } = true;
     public bool SmartActivities { get; set; } = true;
-    public bool AlbumAccent { get; set; } = true;
-    public bool TwoStageHover { get; set; } = true;
+    public bool AlbumAccent { get; set; } = false;
+    public bool TwoStageHover { get; set; } = false;
     public double PanelWidth { get; set; }=384;
     public double PanelMaxHeight { get; set; }=408;
     public double PanelPadding { get; set; }=32;
@@ -111,6 +111,8 @@ public sealed partial class Settings
     public string PanelNavigationStyle { get; set; }="Dots";
     // One-time switch of saved profiles to page icons with the island redesign.
     public bool NavigationIconsOffered { get; set; }
+    // One-time move to the redesigned island: the hover card opens as the full mini player and cover colours start off.
+    public bool IslandRedesignApplied { get; set; }
     public string LaunchStyle { get; set; }="IconsLabels";
     public bool BoldMediaTitle { get; set; }=true;
     public bool BoldHeadings { get; set; }=true;
