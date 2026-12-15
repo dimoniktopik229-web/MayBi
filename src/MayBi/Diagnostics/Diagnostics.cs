@@ -188,6 +188,7 @@ internal static class Diagnostics
                 await MayStageMonitorNativeDiagnostics.Run(app,directory,Check);
                 return;
             }
+            if(Environment.GetCommandLineArgs().Contains("--library-labels-only")){await MayDockDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--may-dock-only")){await MayDockDiagnostics.Run(app,directory,Check);MayDockDisplayProfileDiagnostics.Run(app,Check);await DockAppGroupDiagnostics.Run(app,directory,Check);NativeDockDragDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--native-dock-drag-only")){NativeDockDragDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--stage-real-press-only")){await StageRealPressDiagnostics.Run(app,directory,Check);return;}
