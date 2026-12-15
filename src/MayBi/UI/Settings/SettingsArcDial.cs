@@ -230,8 +230,13 @@ public sealed partial class SettingsWindow
         text.Children.Add(title);
         string help=SettingDescription(label);
         if(help.Length>0){var hint=UI.Caption(help,11,UI.Muted);hint.Margin=new(0,4,0,0);hint.TextWrapping=TextWrapping.Wrap;text.Children.Add(hint);}
-        var layout=new DockPanel{LastChildFill=true};
-        DockPanel.SetDock(controls,Dock.Right);layout.Children.Add(controls);layout.Children.Add(text);
+        // The name and its hint sit above, so a long name never breaks inside a word; − dial + sit centred below.
+        text.Margin=new(0);text.VerticalAlignment=VerticalAlignment.Top;
+        controls.HorizontalAlignment=HorizontalAlignment.Center;controls.Margin=new(0,6,0,0);
+        var layout=new StackPanel();
+        layout.Children.Add(text);layout.Children.Add(controls);
+        // The card already drives the live preview; the per-row preview scanner must not rebuild its parts.
+        foreach(var part in new FrameworkElement[]{dial,minus,plus})part.SetValue(PrecisePreviewAttachedProperty,true);
         var card=new Border{Child=layout,Padding=new(14,10,12,10),CornerRadius=new(14),BorderThickness=new(1),
             BorderBrush=SettingsTheme.Line,Background=UI.Brush(MayFinderAppearance.Light?"#08000000":"#0AFFFFFF")};
         void Outline()=>card.BorderBrush=dial.Dragging||dial.IsKeyboardFocused||card.IsMouseOver?(TryFindResource("Accent") as Brush??SettingsTheme.Bone):SettingsTheme.Line;
