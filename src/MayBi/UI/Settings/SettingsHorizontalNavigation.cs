@@ -66,6 +66,8 @@ public sealed partial class SettingsWindow
         ("Windows","Windows",[WindowsIntegrationCategory]),
         ("App","Application",["Application","Updates","Performance","ModeFeatures"]),
     ];
+    // The kicker above a page title names the sidebar group the page sits in.
+    private static string? SidebarGroupLabel(string id)=>SidebarGroups.FirstOrDefault(group=>group.Pages.Contains(id)).Label;
     internal static string[] SidebarDestinations()=>SidebarTop.Concat(SidebarGroups.SelectMany(g=>g.Pages)).ToArray();
     private readonly System.Collections.Generic.Dictionary<string,string> sidebarGroupOf=new(StringComparer.Ordinal);
 
