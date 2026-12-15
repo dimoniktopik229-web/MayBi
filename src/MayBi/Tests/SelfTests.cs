@@ -94,7 +94,7 @@ internal static class SelfTests
             Assert(HoverPagePolicy.Pages(s).SequenceEqual(s.Widgets.Where(w=>w.Enabled && w.Id!="system" && HoverPagePolicy.Ids.Contains(w.Id)).Select(w=>w.Id)));
             Assert(string.Join(",",s.Widgets.Select(w=>w.Id))=="media,volume,timer,focus,clock,weather,system,battery,shortcuts,stopwatch,files,notes,tasks,clips,calendar,awake,links,voice,power,quick-access" && s.Widgets.All(w=>w.Enabled!=(w.Id is "voice" or "power")));
             Assert(!s.AutoCheckUpdates && !s.AutoDownloadUpdates);
-            Assert(s.ClipboardHistory && s.AutoStart && s.DownloadsEnabled && s.DownloadsFolder=="" && s.Monitor=="" && s.RecentColors.Count==0);
+            Assert(s.ClipboardHistory && s.AutoStart && s.Monitor=="" && s.RecentColors.Count==0);
             Assert(s.LyricsEnabled && s.NotificationDelivery=="Both" && s.QuietHours && s.QuietStart==22 && s.QuietEnd==7 && s.NotificationSeconds==10);
             Assert(s.Shortcuts.Count==2 && s.Shortcuts[0].Target=="explorer.exe" && s.Shortcuts[1].Target=="ms-settings:");
             s.HoverViews[0].Enabled=false;s.Widgets.Clear();Assert(FactoryDefaults.Create().HoverViews[0].Enabled && FactoryDefaults.Create().Widgets.Count==20);

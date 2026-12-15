@@ -29,7 +29,6 @@ public sealed partial class SettingsWindow
         Quiet hours and snooze|quiet-hours
         Other apps|external-notices
         Completion sound|completion-sound
-        Downloads|download-watch
         Interface effects|economy
         Advanced rendering|rendering
         Theme|appearance-theme

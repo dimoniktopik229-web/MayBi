@@ -45,13 +45,13 @@ internal sealed partial class MayBiTools
             }
         }
     }
-    internal static string ActivityKindCaption(string kind)=>Localization.Text(kind switch{"record"=>"Screen recording","event"=>"Event countdown","power"=>"Power countdown","transfer"=>"Phone transfer",_=>"Downloads"});
+    internal static string ActivityKindCaption(string kind)=>Localization.Text(kind switch{"record"=>"Screen recording","event"=>"Event countdown","power"=>"Power countdown","transfer"=>"Phone transfer","workspace"=>"Restore workspace",_=>"Activity capsule"});
     internal FrameworkElement ActivityPage(ToolPageNavigation? navigation=null,Settings? draft=null,Action? stage=null,Action? refresh=null)
     {
         var settings=draft??App.Settings;
         void Save(){if(stage!=null)stage();else{App.ChangeSettings();RaiseChanged();}}
         void RefreshEditor(){if(refresh!=null)refresh();else if(navigation==null)App.ShowSettings("ActivityCapsules");else navigation.RefreshCurrent();}
-        var p=new StackPanel();p.Children.Add(LeftCapsuleEditor(navigation,settings,stage,RefreshEditor));p.Children.Add(ToolText("Activity capsule on the right",14));p.Children.Add(ToolText("The right capsule appears during an event countdown, power countdown, recording, download arrival or file transfer. It hides when there are no active items.",11,true));p.Children.Add(ToolText("One capsule beside the pet. Click for a compact vertical carousel; scroll up or down to change the front capsule.",11,true));
+        var p=new StackPanel();p.Children.Add(LeftCapsuleEditor(navigation,settings,stage,RefreshEditor));p.Children.Add(ToolText("Activity capsule on the right",14));p.Children.Add(ToolText("The right capsule appears during an event countdown, power countdown, recording, workspace restore or file transfer. It hides when there are no active items.",11,true));p.Children.Add(ToolText("One capsule beside the pet. Click for a compact vertical carousel; scroll up or down to change the front capsule.",11,true));
         p.Children.Add(ToolButton("Set up an event countdown",()=>Navigate(navigation,"tools-event")));
         foreach(var kind in settings.ActivityKindOrder.ToArray())
         {

@@ -18,7 +18,7 @@ public partial class App
         if(Progress==null)return;
         if(diagnosticMode){Progress.Configure(false,false,false,"",false);return;}
         string folder="";
-        if(Settings.ProgressBrowser)try{folder=Settings.DownloadsFolder.Length>0?Settings.DownloadsFolder:DownloadArrivals.KnownFolder();}catch(Exception ex)when(ex is System.IO.IOException or System.Runtime.InteropServices.COMException or ArgumentException){folder="";}
+        if(Settings.ProgressBrowser)try{folder=DownloadsLocation.KnownFolder();}catch(Exception ex)when(ex is System.IO.IOException or System.Runtime.InteropServices.COMException or ArgumentException){folder="";}
         Progress.Eco=Settings.EcoMode;
         Progress.Configure(Settings.ProgressSteam,Settings.ProgressBrowser&&System.IO.Directory.Exists(folder),Settings.ProgressCopy,folder,GameForegroundPaused);
     }

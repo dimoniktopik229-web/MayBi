@@ -21,7 +21,7 @@ internal static class OrganizationFeatureDiagnostics
         {
             await MayBiUrlDownloadTests.Exercise(Path.Combine(directory,"loopback-downloads"),check);
             app.Tools.SeedForegroundUsageFixture();
-            app.Tools.RecordLocalActivity("recording-saved");app.Tools.DownloadHistory.Add(new[]{original},DateTimeOffset.UtcNow);
+            app.Tools.RecordLocalActivity("recording-saved");
             check("Organization journal records a fixed MayBi event without a private path",app.Tools.LocalJournal.Items.Any(e=>e.Kind=="recording-saved")&&!File.ReadAllText(Path.Combine(app.Store.DirectoryPath,"activity-history.local.json")).Contains(original));
             string imagePath=Path.Combine(directory,"Synthetic shelf image.png");
             var bitmap=BitmapSource.Create(2,2,96,96,PixelFormats.Bgra32,null,new byte[]{80,160,110,255,80,160,110,255,80,160,110,255,80,160,110,255},8);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));using(var imageFile=File.Create(imagePath))encoder.Save(imageFile);

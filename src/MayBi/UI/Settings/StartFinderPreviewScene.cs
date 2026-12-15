@@ -274,7 +274,7 @@ internal static partial class PanelSettingPreviewScene
         string detail=source switch
         {
             "Volume"=>MayFinderWindow.VolumeSlotText(true,.56f),"Focus"=>"18:42","Timer"=>"04:59","Media"=>"Night Walk",
-            "Reminder"=>"14:30","Downloads"=>Localization.Format("{0} files being checked",3),
+            "Reminder"=>"14:30",
             "Clipboard"=>Localization.Format("{0} saved items",3),"Quiet"=>L("On"),"Battery"=>"74%","Weather"=>"22 °C",
             "QuickActions"=>L("Open control center"),_=>string.Empty
         };

@@ -18,8 +18,8 @@ internal static class InstallationInputTests
                 if(property.CanWrite&&property.Name!="Shortcuts"&&!json.RootElement.TryGetProperty(property.Name,out _))
                     throw new InvalidOperationException("Bundled preferences omit "+property.Name+".");
             var companion=new AssistantOptions();Check(companion.Enabled && companion.IslandCharacter && companion.WidgetNavigation && !companion.WakeWord.Enabled && companion.Providers.Count==0);
-            var defaults=FactoryDefaults.Create();Check(defaults.LyricsEnabled && defaults.ClipboardHistory && defaults.DownloadsEnabled && defaults.AutoStart && defaults.NotificationDelivery=="Both" && !defaults.AutoDownloadUpdates);
-            Check(defaults.Monitor=="" && defaults.DisplayMode=="Primary" && defaults.WeatherCity=="" && defaults.WeatherLatitude==null && defaults.DownloadsFolder=="" && defaults.CountdownSoundFile=="" && defaults.Shortcuts.Count==2);
+            var defaults=FactoryDefaults.Create();Check(defaults.LyricsEnabled && defaults.ClipboardHistory && defaults.AutoStart && defaults.NotificationDelivery=="Both" && !defaults.AutoDownloadUpdates);
+            Check(defaults.Monitor=="" && defaults.DisplayMode=="Primary" && defaults.WeatherCity=="" && defaults.WeatherLatitude==null && defaults.CountdownSoundFile=="" && defaults.Shortcuts.Count==2);
             string root=Path.Combine(Path.GetTempPath(),"MayBi-fresh-preference-fixture-"+Guid.NewGuid().ToString("N"));
             try
             {

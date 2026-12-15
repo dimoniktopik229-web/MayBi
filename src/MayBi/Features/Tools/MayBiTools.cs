@@ -53,7 +53,7 @@ internal sealed class MayBiActivityRegistry
     private string[] cachedKinds=[],cachedEnabled=[];
     private bool manuallySelected;
     internal string FrontId {get;private set;}="";
-    internal static string Kind(string id)=>NamedTimerSchedule.IsTimer(id)?"timer":id.Contains("record",StringComparison.OrdinalIgnoreCase)?"record":id.Contains("power",StringComparison.OrdinalIgnoreCase)?"power":id.Contains("event",StringComparison.OrdinalIgnoreCase)?"event":id.Contains("phone",StringComparison.OrdinalIgnoreCase)||id.Contains("transfer",StringComparison.OrdinalIgnoreCase)?"transfer":"download";
+    internal static string Kind(string id)=>NamedTimerSchedule.IsTimer(id)?"timer":id.Contains("record",StringComparison.OrdinalIgnoreCase)?"record":id.Contains("power",StringComparison.OrdinalIgnoreCase)?"power":id.Contains("event",StringComparison.OrdinalIgnoreCase)?"event":id.Contains("phone",StringComparison.OrdinalIgnoreCase)||id.Contains("transfer",StringComparison.OrdinalIgnoreCase)?"transfer":id=="workspace-restore"?"workspace":"";
     internal bool Publish(string id,string title,string icon,string value,string detail,Action open,Action? cancel,double? progress,ActivityTimerControls? timer=null,string? tooltip=null)
     {
         if(string.IsNullOrWhiteSpace(id)||id.Length>100)throw new ArgumentException("Activity ID is empty or too long.",nameof(id));
@@ -79,7 +79,7 @@ internal sealed class MayBiActivityRegistry
         bool kindsChanged=!Matches(cachedKinds,s.ActivityKindOrder),enabledChanged=!Matches(cachedEnabled,s.ActivityEnabledKinds);
         if(ordered!=null&&!kindsChanged&&!enabledChanged)return ordered;
         if(kindsChanged)cachedKinds=s.ActivityKindOrder.ToArray();if(enabledChanged)cachedEnabled=s.ActivityEnabledKinds.ToArray();
-        return ordered=entries.Values.Where(a=>a.Timer!=null||s.ActivityEnabledKinds.Contains(Kind(a.Id)))
+        return ordered=entries.Values.Where(a=>a.Timer!=null||Kind(a.Id) is {Length:>0} kind&&s.ActivityEnabledKinds.Contains(kind))
             .OrderBy(a=>a.Timer!=null?-1:s.ActivityKindOrder.IndexOf(Kind(a.Id))).ThenBy(a=>a.Timer?.Deadline??DateTimeOffset.MaxValue).ThenBy(a=>a.Sequence).ToArray();
     }
     // Preserve independent snapshots for callers that need an array of their own.

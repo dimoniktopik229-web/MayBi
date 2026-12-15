@@ -83,20 +83,12 @@ internal static partial class PanelSettingPreviewScene
         columns.Children.Add(Column("Local activity history",s.LocalActivityHistory,s.LocalActivityRetentionDays,
             [("12:30","settings-film","Screen recording"),("12:12","clipboard","Clipboard"),("11:48","settings-capture","Screenshot")]));
         columns.Children.Add(Column("Saved notification history",s.PersistNotificationHistory,s.NotificationHistoryRetentionDays,
-            [("12:05","bell","MayBi reminder"),("11:40","timer","Timer"),("11:02","downloads","Download arrivals")]));
+            [("12:05","bell","MayBi reminder"),("11:40","timer","Timer"),("11:02","downloads","Download ready")]));
         var journal=new Border{Child=columns,Background=glass,BorderBrush=rim,BorderThickness=new(1),CornerRadius=new(Math.Clamp(s.Radius,8,22))};
         var size=Measure(journal,new Size(canvas.Width,canvas.Height));
         double top=island.IsEmpty?40:island.Bottom+12;
         AutomationProperties.SetAutomationId(journal,CardPartPrefix+"OrganizationTools");
         PlaceFinderVisual(canvas,journal,new(Math.Max(8,(canvas.Width-size.Width)/2),top),1);
-        if(!s.DownloadsEnabled)return;
-        var toastText=new StackPanel{Children={UI.Text(Localization.Text("Download arrivals"),11,white),UI.Text("report.pdf · 2,4 MB",10,quiet)}};
-        var toastIcon=Icons.Create("downloads",18,UI.Brush("#9FD3FF"));((FrameworkElement)toastIcon).Margin=new(0,0,9,0);
-        var toast=new Border{Background=glass,BorderBrush=rim,BorderThickness=new(1),CornerRadius=new(12),Padding=new(11,8,14,9),
-            Child=new StackPanel{Orientation=Orientation.Horizontal,Children={toastIcon,toastText}}};
-        var toastSize=Measure(toast,new Size(canvas.Width,canvas.Height));
-        AutomationProperties.SetAutomationId(toast,CardPartPrefix+"OrganizationTools");
-        PlaceFinderVisual(canvas,toast,new(canvas.Width-toastSize.Width-18,canvas.Height-toastSize.Height-70),1);
     }
 
     // Application: one "About MayBi" glass card with the choices this page makes.
@@ -161,7 +153,7 @@ internal static partial class PanelSettingPreviewScene
         }
         if(windows)
         {
-            var toast=Alert("bell","MayBi","Download arrivals",300,8);
+            var toast=Alert("bell","MayBi","Download ready",300,8);
             var size=Measure(toast,new Size(canvas.Width,canvas.Height));
             AutomationProperties.SetAutomationId(toast,CardPartPrefix+"Notifications");
             PlaceFinderVisual(canvas,toast,new(canvas.Width-size.Width-18,canvas.Height-size.Height-70),1);

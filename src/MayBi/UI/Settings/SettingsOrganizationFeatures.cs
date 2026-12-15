@@ -21,6 +21,6 @@ public sealed partial class SettingsWindow
         notices.Children.Add(UI.CaptionButton("Open notifications",app.OpenNotifications));notices.Children.Add(UI.CaptionButton("Clear MayBi notification history",()=>app.Notifications.ClearHistory()));
         if(app.Notifications.PersistenceError.Length>0)notices.Children.Add(UI.Caption(app.Notifications.PersistenceError,11,UI.Muted));
         page.Children.Add(Section("Saved notification history",notices));
-        page.Children.Add(Section("Downloads and PC status",UI.CaptionButton("Open download arrivals",()=>app.Tools.OpenPage("tools-downloads")),UI.CaptionButton("Open PC status",()=>app.Tools.OpenPage("tools-pc-health"))));
+        page.Children.Add(Section("Downloads and PC status",UI.CaptionButton("Download manager",()=>app.Tools.OpenPage("tools-downloads")),UI.CaptionButton("Open PC status",()=>app.Tools.OpenPage("tools-pc-health"))));
     }
 }

@@ -107,7 +107,7 @@ internal sealed class WelcomeWindow : StableWindow
             body.Children.Add(UI.Text(Localization.Text("Click the dock to open your widgets. Hover for a quick look. Right-click the tray icon to open Settings."),14,UI.Muted));
             body.Children.Add(UI.Text(Localization.Text(Localization.Text(Localization.Text(string.Join(" · ",widgets.Where(w=>w.Value).Select(w=>Settings.Names.GetValueOrDefault(w.Key)??w.Key))))),13));
             if(purpose!="AI")body.Children.Add(UI.Card(Localization.Text("AI is optional"),UI.Text(Localization.Text("Connect your own provider or Hermes whenever you're ready. Voice starts only when you choose it."),13,UI.Muted),UI.CaptionButton("Set up AI",()=>Finish(true))));
-            body.Children.Add(UI.Text(Localization.Text("Clipboard history: ")+(app.Settings.ClipboardHistory?"On":"Off")+Localization.Text(" · Download alerts: ")+(app.Settings.DownloadsEnabled?"On":"Off")+Localization.Text(". Change these in Settings at any time."),12,UI.Muted));
+            body.Children.Add(UI.Text(Localization.Text("Clipboard history: ")+(app.Settings.ClipboardHistory?"On":"Off")+Localization.Text(". Change these in Settings at any time."),12,UI.Muted));
             body.Children.Add(UI.Text(Localization.Text("You can reopen this guide from Settings > General."),12,UI.Muted));
         }
         body.Children.Add(error);

@@ -27,7 +27,7 @@ internal static class Stage4Diagnostics
         var settings=app.Settings;settings.NotificationDelivery="Notch";settings.SmartActivities=false;app.Notifications.Clear();island.Collapse();app.ChangeSettings();
         var handle=new WindowInteropHelper(island).Handle;
         var before=Native.GetForegroundWindow();
-        app.PostNotice(new("downloads","2 downloads ready","Folder arrival inferred · originals stay in place",new[]{one,two}));await Task.Delay(150);
+        app.PostNotice(new("downloads","2 downloads ready","Transfer complete · originals stay in place",new[]{one,two}));await Task.Delay(150);
         check("Stage4 arrival remains compact and does not take focus",!island.IsExpanded && !island.IsPeeking && Native.GetForegroundWindow()==before);
         check("Stage4 compact indicator names arrivals",island.HeaderLabel.Text.Contains("downloads ready"));Capture(island,"stage4-compact");
         island.DiagnosticFeedFeedback(false,65);await Task.Delay(100);check("Stage4 volume indication shows the new level",island.DiagnosticVolumeIndicators is {VisibleCount:>0,Label:"65%"});
@@ -70,14 +70,6 @@ internal static class Stage4Diagnostics
         check("Stage4 cancelled external drag restores pending notice and actions",Field("noticeShowing") is true && ReferenceEquals(pending,app.Notifications.Current) && Action("Add to shelf").IsVisible && !island.IsExpanded);
         Invoke("BeginFileDrop");Invoke("ShowShelfDropPreview",(object)new[]{one});app.Productivity.AddFiles(new[]{one});Invoke("FinishFileDrop",true);await Settled();
         check("Stage4 accepted external drag exposes Files and retains pending notice",Field("noticeShowing") is false && island.IsPeeking && island.PeekPage=="files" && Field("peekPanel") is Grid {IsVisible:true} && Field("shelfDropPreview")==null && ReferenceEquals(pending,app.Notifications.Current));
-        island.Collapse();app.Notifications.Clear();settings.DownloadsEnabled=true;
-        var epoch=typeof(App).GetField("downloadEpoch",fields)!;var failure=typeof(App).GetMethod("DownloadFailed",fields)!;
-        failure.Invoke(app,new object[]{"Old folder failure"});epoch.SetValue(app,(int)epoch.GetValue(app)!+1);await Task.Delay(100);
-        check("Stage4 stale failure callback after folder change is suppressed",app.Notifications.Count==0);
-        failure.Invoke(app,new object[]{"Current folder failure"});await Task.Delay(100);
-        check("Stage4 current configuration failure still notifies",app.Notifications.Current?.Title=="Downloads unavailable");
-        app.Notifications.Clear();failure.Invoke(app,new object[]{"Disabled folder failure"});settings.DownloadsEnabled=false;await Task.Delay(100);
-        check("Stage4 disabling downloads rejects queued failure",app.Notifications.Count==0);
         island.DiagnosticPointerPresent=false;
         island.Collapse();app.Notifications.Clear();settings.AlwaysTucked=true;app.ChangeSettings();app.PostNotice(new("timer","Timer finished","Time is up"));for(int frame=0;frame<80 && island.TuckMoving;frame++)await Task.Delay(25);
         check("Stage4 tucked arrival stays at edge",island.IsTucked && !island.IsPeeking && !island.IsExpanded && Math.Abs(island.VisibleBounds.Height-settings.TuckEdge)<1);
@@ -99,22 +91,21 @@ internal static class Stage4Diagnostics
         island.Collapse();app.Notifications.Clear();settings.NotificationDelivery="Both";app.PostNotice(new("updates","Update available","Fixture version"));check("Stage4 Both queues exactly one island notice",app.Notifications.Count==1);
         settings.NotificationDelivery="Off";app.ChangeSettings();app.PostNotice(new("timer","Off fixture","Suppressed"));check("Stage4 Off clears pending and suppresses notices",app.Notifications.Count==0);
         settings.NotificationDelivery="Notch";app.ChangeSettings();app.PostNotice(new("failure","Timeout","Ephemeral"));app.Notifications.Tick(DateTimeOffset.UtcNow.AddSeconds(13),false);check("Stage4 pending timeout leaves no history",app.Notifications.Count==0);
+        settings.SettingsShowAll=true;
         var window=new SettingsWindow(app);
         try
         {
-            window.Show();window.OpenSettingsSearchResult(new("Downloads","Notifications","Downloads","",""));
-            await Task.Delay(150);
-            foreach(var (title,id,example) in new[]{("Notifications","NotificationDelivery","Windows"),("Downloads","DownloadsEnabled","Project.zip")})
-            {
-                var toggle=Diagnostics.Descendants(window).OfType<Button>().Single(button=>UI.Identity(button)=="preview:"+id);
-                toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(100);window.UpdateLayout();
-                var preview=Diagnostics.Descendants(window).OfType<Border>().Single(border=>UI.Identity(border)=="Sample only"&&border.Child!=null);
-                check("Stage4 renders the distinct settings preview for "+title,preview.ActualWidth>0&&preview.ActualHeight>0
-                    &&Diagnostics.Descendants(preview).OfType<TextBlock>().Any(text=>text.Text==example));
-                Capture(window,"stage4-settings-"+title.ToLowerInvariant());
-            }
-            window.Width=580;window.Height=700;await Task.Delay(150);var folderButton=Diagnostics.Descendants(window).OfType<Button>().Single(b=>AutomationProperties.GetName(b)=="Choose folder…");folderButton.BringIntoView();await Task.Delay(150);Capture(window,"stage4-settings-narrow");
-            var origin=folderButton.TransformToAncestor(window).Transform(new Point());check("Stage4 narrow folder controls contained",origin.X>=0 && origin.X+folderButton.ActualWidth<=window.ActualWidth+1);
+            window.Show();window.OpenCategory("Notifications");
+            await Task.Delay(150);window.UpdateLayout();
+            foreach(var section in Diagnostics.Descendants(window).OfType<Expander>().Where(e=>UI.Identity(e) is "section:Notifications" or "section:Progress on the island"))section.IsExpanded=true;
+            window.UpdateLayout();
+            var elements=Diagnostics.Descendants(window).OfType<FrameworkElement>().ToArray();
+            check("Stage4 general delivery and independent transfer controls remain",
+                elements.Any(control=>UI.Identity(control)=="illustrated-control:delivery")&&
+                new[]{"progressSteam","progressBrowser","progressCopy"}.All(id=>elements.Any(control=>UI.Identity(control)=="illustrated-control:"+id)));
+            check("Stage4 retired folder-monitoring controls are absent",
+                new[]{"watch","folder","defaultFolder"}.All(id=>!elements.Any(control=>UI.Identity(control)=="illustrated-control:"+id)));
+            Capture(window,"stage4-notification-settings");
         }
         finally{window.Close();island.Collapse();app.Notifications.Clear();}
     }

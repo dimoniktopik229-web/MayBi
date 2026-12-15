@@ -55,7 +55,7 @@ internal static class MayFinderCapsuleVisual
             string value=plain?reading:lead||second.Length==0?first:second,note=plain?"":lead?second:second.Length==0?"":first;
             string nextGlyph=nextSource switch
             {
-                "Volume"=>muted?"muted":"volume","Focus"=>"focus","Timer"=>"timer","Media"=>"music","Reminder"=>"calendar","Downloads"=>"downloads",
+                "Volume"=>muted?"muted":"volume","Focus"=>"focus","Timer"=>"timer","Media"=>"music","Reminder"=>"calendar",
                 "Clipboard"=>"clipboard","Quiet"=>"bell","Battery"=>"battery","Weather"=>"weather","QuickActions"=>"settings",_=>""
             };
             bool relayout=source!=nextSource;source=nextSource;

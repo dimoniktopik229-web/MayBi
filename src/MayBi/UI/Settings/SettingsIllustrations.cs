@@ -43,7 +43,7 @@ internal static class SettingsIllustrations
         Display|screen|Displays|Choose which screen the island uses and how it follows you.
         Dock placement|arrow|Placement|Choose the island's edge, offset and alignment.
         Downloads|downloads|Downloads|Choose which folder MayBi watches for completed downloads.
-        Downloads and PC status|downloads|Memory|Open download arrivals or review system status.
+        Downloads and PC status|downloads|Memory|Open the download manager or review system status.
         Drag to Island|send|Drop|Choose whether dragging a file reveals the island.
         Edge monitoring|nav-status|EdgeMeters|Pin live resource readings beside the screen edge.
         Enabled widgets & order|sort-category|Order|Choose the widgets and arrange them in the order you want.
@@ -229,7 +229,7 @@ internal static class SettingsIllustrations
             "Lyrics animation preset" or "Lyrics timing offset" or "Lyrics writing system" or "Show synced lyrics in the media panel"=>Figure.Lyrics,
             "Notification delivery"=>Figure.Toast,
             "Timer finished" or "Focus finished"=>Figure.Focus,
-            "Downloads ready" or "Recording folder" or "Download folder" or "Watch for completed downloads" or "Open download arrivals"=>Figure.Downloads,
+            "Downloads ready" or "Recording folder" or "Download manager"=>Figure.Downloads,
             "Keep local activity history" or "Keep local app usage totals" or "Activity history retention"=>Figure.History,
             "Save notification history on this PC" or "Notification history retention"=>Figure.NoticeHistory,
             "Open PC status"=>Figure.Memory,

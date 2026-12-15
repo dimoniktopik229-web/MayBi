@@ -73,7 +73,7 @@ internal static class ToolSettingsPreview
                 key.StartsWith("Raise priority: ",StringComparison.Ordinal)||key.StartsWith("Lower priority: ",StringComparison.Ordinal),
             "CaptureTools"=>Is(key,"Choose recording folder…"),
             "DesktopTools"=>Is(key,"Open floating notes","Choose ducking applications","Open file to phone","Preview existing notes arrangement","Confirm note arrangement"),
-            "OrganizationTools"=>Is(key,"Open local activity history","Clear local activity history","Open notifications","Clear MayBi notification history","Open download arrivals","Open PC status"),
+            "OrganizationTools"=>Is(key,"Open local activity history","Clear local activity history","Open notifications","Clear MayBi notification history","Download manager","Open PC status"),
             "Wallpapers"=>Is(key,"Apply wallpaper","Open Wallpaper Engine","Pause / resume","Stop MayBi video wallpapers",
                 "Add images or videos…","Remove from library","Apply wallpaper properties"),
             _=>false
@@ -120,8 +120,6 @@ internal static class ToolSettingsPreview
         "Feature usage" when Is(key,"Connect to music apps")=>Group(
             Island(s,"media",sampleActivity:s.MediaIntegrationEnabled),
             Note(s.MediaIntegrationEnabled?"Media source picker":"Off disconnects Windows media sessions and releases track artwork. It leaves playback in your music app untouched.")),
-        "Feature usage" when Is(key,"Watch for completed downloads")=>Outcome(s,"downloads","Download arrivals",
-            s.DownloadsEnabled?"12:30 · report.pdf":Localization.Text("Off")),
         "Feature usage"=>Island(s,null),
         "Clipboard history"=>Clipboard(key,s),
         "Enabled widgets & order" when Is(key,"Show Status tab")=>Group(Island(s,"clock",settingsDesktop:true),
@@ -501,7 +499,7 @@ internal static class ToolSettingsPreview
         foreach(var (id,kind,glyph,value) in new (string,string,string,string)[]
         {
             ("record","record","screen","01:15"),("event-countdown","event","calendar","24:51"),("power","power","timer","03:40"),
-            ("download","download","downloads","68%"),("phone-transfer","transfer","phone","42%")
+            ("workspace-restore","workspace","windows","68%"),("phone-transfer","transfer","phone","42%")
         })
             registry.Publish(id,MayBiTools.ActivityKindCaption(kind),glyph,value,"",noAction,null,null);
         var activities=registry.Ordered(s);
@@ -665,7 +663,7 @@ internal static class ToolSettingsPreview
     {
         if(section=="Downloads and PC status")
             return Is(key,"Open PC status")?SystemStatus("",s):
-                Outcome(s,"downloads","Download arrivals","12:30  ·  "+Localization.Text("Sample only")+"  ·  report.pdf");
+                Outcome(s,"downloads","Download manager","12:30  ·  "+Localization.Text("Sample only")+"  ·  report.pdf");
         bool notices=section=="Saved notification history";
         bool enabled=notices?s.PersistNotificationHistory:s.LocalActivityHistory;
         int days=notices?s.NotificationHistoryRetentionDays:s.LocalActivityRetentionDays;
