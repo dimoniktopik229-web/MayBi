@@ -131,6 +131,17 @@ internal static partial class PanelSettingPreviews
             Preview size|MayStagePreviewSize
             Windows per page|MayStageMaxCards
             """),
+        ..Group("MayStage","Stage look", """
+            Stage card style|MayStageCardStyle
+            Highlight the window in front|MayStageHighlightActive
+            Show titles on hover|MayStageTitlesOnHover
+            Stage order|MayStageOrder
+            """),
+        ..Group("MayStage","Window arranging", """
+            Arrange opened windows|MayStageArrange
+            Space around windows|MayStageArrangeGap
+            Middle click on a preview|MayStageMiddleClick
+            """),
         ..Group("MayStage","Stage groups", """
             Group windows of the same app|MayStageGroupByApp
             Compact Stage stacks|MayStageCompactStack

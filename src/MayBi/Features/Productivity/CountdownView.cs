@@ -24,6 +24,7 @@ internal sealed class CountdownView : StackPanel
     private readonly ProgressRing progress=new();
     private readonly TextBox minutes, breaks;
     private readonly Button primary, reset;
+    private readonly Button? dim;
     private bool syncing, subscribed;
     private int knownWork,knownRest;
     private Guid shownRun;
@@ -57,7 +58,15 @@ internal sealed class CountdownView : StackPanel
         reset=UI.CaptionButton("Reset",()=>{if(app is {} runtime)runtime.ChangePetCountdown(State,State.Reset);else State.Reset();app?.SaveSession();Refresh();});UI.Named(reset,Localization.Text(focus?"Reset focus":"Reset timer"));AutomationProperties.SetAutomationId(reset,id+"-reset");
         var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,18)};
         foreach(var button in new[]{primary,reset}){button.Width=button.Height=36;button.MinHeight=36;button.Margin=new(0);button.Padding=new(9);button.Tag=new CornerRadius(18);button.ToolTip=Localization.Text("Tab to select; Space or Enter to activate");}
-        primary.Margin=new(0,0,12,0);reset.Background=Brushes.Transparent;reset.Foreground=UI.Muted;reset.BorderThickness=new(1);reset.BorderBrush=UI.Brush("#3C4048");reset.Content=Icons.Create("reset",17,UI.Muted);actions.Children.Add(primary);actions.Children.Add(reset);Children.Add(actions);
+        primary.Margin=new(0,0,12,0);reset.Background=Brushes.Transparent;reset.Foreground=UI.Muted;reset.BorderThickness=new(1);reset.BorderBrush=UI.Brush("#3C4048");reset.Content=Icons.Create("reset",17,UI.Muted);actions.Children.Add(primary);actions.Children.Add(reset);
+        if(focus)
+        {
+            // Dims everything except the window in front; the shade itself lives in FocusDimController.
+            dim=UI.CaptionButton("Dim other windows",()=>{app?.FocusDim?.Toggle();Refresh();});AutomationProperties.SetAutomationId(dim,id+"-dim");
+            dim.Width=dim.Height=36;dim.MinHeight=36;dim.Margin=new(12,0,0,0);dim.Padding=new(9);dim.Tag=new CornerRadius(18);dim.BorderThickness=new(1);
+            dim.IsEnabled=app?.FocusDim!=null;actions.Children.Add(dim);
+        }
+        Children.Add(actions);
         Children.Add(fields);hint.MinHeight=20;hint.Margin=new(0,10,0,0);hint.VerticalAlignment=VerticalAlignment.Top;Children.Add(hint);
         if(!focus)Children.Add(new NamedTimersView(app));
         foreach(var input in new[]{minutes,breaks})
@@ -123,6 +132,19 @@ internal sealed class CountdownView : StackPanel
         });
         app.SaveSession();Refresh();
     }
+    private void PaintDim()
+    {
+        if(dim==null)return;
+        bool on=app?.FocusDim?.IsOn==true;
+        string state=on?"On":"Off";
+        if(AutomationProperties.GetItemStatus(dim)==state&&dim.Content!=null)return;
+        var accent=new SolidColorBrush(CursorController.Accent(Preferences));
+        dim.Background=on?accent:Brushes.Transparent;dim.BorderBrush=on?accent:UI.Brush("#3C4048");
+        dim.Content=Icons.Create("focus-dim",17,on?Brushes.Black:UI.Muted);
+        AutomationProperties.SetItemStatus(dim,state);
+        AutomationProperties.SetName(dim,Localization.Text(on?"Stop dimming other windows":"Dim other windows"));
+        dim.ToolTip=Localization.Text(on?"Stop dimming other windows":"Dim other windows")+" · "+(Preferences.FocusDimHotkeyEnabled?Preferences.FocusDimHotkeyModifiers+"+"+Preferences.FocusDimHotkeyKey:Localization.Text("Focus dimming"));
+    }
     private void Refresh()
     {
         if(Window.GetWindow(this)?.WindowState==WindowState.Minimized)return;
@@ -148,6 +170,7 @@ internal sealed class CountdownView : StackPanel
         AutomationProperties.SetName(primary,Localization.Text(state.Running?(focus?"Pause focus":"Pause timer"):active?(focus?"Resume focus":"Resume timer"):(focus?"Start focus":"Start")));
         primary.IsEnabled=active || valid;reset.IsEnabled=active || completed;
         minutes.IsEnabled=breaks.IsEnabled=!active;
+        if(dim!=null)PaintDim();
         progress.Value=active || completed?state.Progress(now):0;
         progress.Accent(focus && state.Phase!="break");
         durationLabel.Text=active || completed?Localization.Text("of ")+(state.DurationSeconds/60).ToString("0.#",CultureInfo.CurrentCulture)+Localization.Text(" min"):focus?Localization.Text("Focus · ")+minutes.Text+Localization.Text(" min"):Localization.Text("of ")+minutes.Text+Localization.Text(" min");

@@ -135,6 +135,7 @@ public sealed partial class SettingsWindow
         var note=UI.Caption("Effects fall over the wallpaper and the desktop icons, under every window. Clicks go through them.",11,UI.Muted);
         note.TextWrapping=TextWrapping.Wrap;note.Margin=new(0,10,0,0);controls.Children.Add(note);
         controls.Children.Add(UI.Caption("Changes stay in this draft until Apply.",11,UI.Muted));
+        WindowMotionSection(body);
         page.Children.Add(body);
         Paint();
     }

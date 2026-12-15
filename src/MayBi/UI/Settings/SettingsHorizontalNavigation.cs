@@ -58,10 +58,10 @@ public sealed partial class SettingsWindow
     [
         ("Island","Island and capsules",["Layout","Visibility","Controls",IslandPetCategory,"ActivityCapsules"]),
         ("WindowsLook","Panels and windows",["StartMenu","MayDock","MayStage","MayFinder",StartMenuAppearanceCategory,StartPetCategory,"Launch"]),
-        ("Design","Appearance",["Appearance","Colors","Ambience","Motion",SettingsWindowAppearanceCategory]),
+        ("Design","Appearance",["Appearance","Colors","Ambience","FrameGlow","Motion",SettingsWindowAppearanceCategory]),
         ("Desktop","Desktop",["Wallpapers","Sandbox","Effects","Cursors"]),
         ("Tools","Widgets & tools",["Content","WidgetBuilder","Weather","System","Clipboard","CaptureTools","DesktopTools","OrganizationTools"]),
-        ("Sound","Sound and notifications",["Audio","Notifications","SmartWarnings"]),
+        ("Sound","Sound and notifications",["Audio","Sounds","Notifications","SmartWarnings"]),
         ("Assistant","May Ai",["AI"]),
         ("Windows","Windows",[WindowsIntegrationCategory]),
         ("App","Application",["Application","Updates","Performance","ModeFeatures"]),
@@ -252,7 +252,7 @@ public sealed partial class SettingsWindow
             IslandPetCategory=>"tile-pet-appearance",StartPetCategory=>"pet-editor-character",
             SettingsWindowAppearanceCategory=>"tile-settings-material",
             "CaptureTools"=>"capture-tools","DesktopTools"=>"desktop-tools","OrganizationTools"=>"organization-tools",
-            "SmartWarnings"=>"smart-warnings","WidgetBuilder"=>"widget-builder","Effects"=>"weather","Colors"=>"appearance","Cursors"=>"controls","Sandbox"=>"widget-builder","ModeFeatures"=>"mode-features",
+            "SmartWarnings"=>"smart-warnings","WidgetBuilder"=>"widget-builder","Effects"=>"weather","Colors"=>"appearance","Cursors"=>"controls","Sounds"=>"tile-audio-feedback","FrameGlow"=>"ambience","Sandbox"=>"widget-builder","ModeFeatures"=>"mode-features",
             _=>category.Id.ToLowerInvariant()
         };
         ConfigureNavigationButton(button,caption,image,CategoryIcon(category.Id));

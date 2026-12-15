@@ -445,6 +445,8 @@ internal sealed partial class MayDockWindow:DockSurface
         var button=CreateTileButton(caption,width,height,horizontal,SurfaceSettings.MayDockSpacing,keepForeground,
             keepForeground==null?null:BeginTilePress);
         button.ToolTipOpening+=(_,_)=>PlaceTooltip(button);
+        // The dock plays its own launch and switch sounds from Activate, so the tile's click stays silent.
+        UiSounds.SetSilent(button,true);
         return button;
     }
     internal static Button CreateTileButton(string caption,double width,double height,bool horizontal,double spacing,
@@ -645,6 +647,8 @@ internal sealed partial class MayDockWindow:DockSurface
     private void Activate(DockTile tile)
     {
         var entry=tile.Entry;
+        bool launch=entry.Windows.Length==0&&!(SurfaceSettings.MayDockFolderStacks&&DockPinPolicy.IsFolder(entry.Shortcut));
+        UiSounds.Current?.Play(launch?UiSoundEvents.DockLaunch:UiSoundEvents.DockSwitch);
         if(entry.Windows.Length==0)
         {
             ClosePreview();

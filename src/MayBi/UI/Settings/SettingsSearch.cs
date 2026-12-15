@@ -178,6 +178,7 @@ public sealed partial class SettingsWindow
         Add("Image input & support test","AI","AI companion","Image input","image input vision send pictures photo support test");
         Add("Test microphone and speech","AI","AI companion","Speech checks","microphone not working test transcription asr tts play sample speaker voice");
         Add("Timer & focus duration","Content","Focus sessions","","focus timer pomodoro menit durasi break istirahat");
+        Add("Focus dimming","Content","Focus sessions","","dim dimming spotlight shade darken focus mode active window затемнение затемнить фокус режим фокуса активное окно тень");
         Add("Notification sounds","Notifications","Completion sound","","notifikasi notif suara sound bunyi timer fokus");
         Add("Notifications from other apps","Notifications","Other apps",IllustratedControlId("external"),"claude chatgpt telegram whatsapp discord windows toast notif aplikasi lain other apps");
         Add("Quiet hours","Notifications","Quiet hours and snooze",IllustratedControlId("quiet"),"quiet hours mute silent senyap diam jadwal malam");

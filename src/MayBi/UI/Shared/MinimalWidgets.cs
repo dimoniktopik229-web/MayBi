@@ -29,15 +29,26 @@ internal static class MinimalWidgets
         Button? button=null;
         button=UI.Button(name,()=>
         {
-            var menu=new ContextMenu{PlacementTarget=button};
-            menu.Opened+=(_,_)=>openMenus.Add(menu);menu.Closed+=(_,_)=>openMenus.Remove(menu);
-            foreach(var action in actions){var item=new MenuItem{Header=action.Label};UI.Named(item,action.Label);item.Click+=(_,_)=>action.Run();menu.Items.Add(item);}
-            button!.ContextMenu=menu;menu.IsOpen=true;
+            var menu=Menu(button!,actions);button!.ContextMenu=menu;menu.IsOpen=true;
         });
         button.Content=Icons.Create("widget-more",18,MayFinderAppearance.Ink);button.MinHeight=30;button.Width=30;button.Padding=new(0);button.Margin=new(8,0,0,0);button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.ToolTip=name;
         button.Unloaded+=(_,_)=>{if(button.ContextMenu is {} menu){menu.IsOpen=false;openMenus.Remove(menu);}};
         return button;
     }
+    // A menu that keeps its owner window open while it is showing. A null entry draws a separator.
+    internal static ContextMenu Menu(FrameworkElement target,IEnumerable<(string Label,Action Run)?> actions)
+    {
+        var menu=new ContextMenu{PlacementTarget=target};
+        menu.Opened+=(_,_)=>openMenus.Add(menu);menu.Closed+=(_,_)=>openMenus.Remove(menu);
+        foreach(var entry in actions)
+        {
+            if(entry is not {} action){if(menu.Items.Count>0 && menu.Items[^1] is not Separator)menu.Items.Add(new Separator{Style=Application.Current?.TryFindResource(typeof(Separator)) as Style});continue;}
+            var item=new MenuItem{Header=action.Label};UI.Named(item,action.Label);item.Click+=(_,_)=>action.Run();menu.Items.Add(item);
+        }
+        if(menu.Items.Count>0 && menu.Items[^1] is Separator)menu.Items.RemoveAt(menu.Items.Count-1);
+        return menu;
+    }
+    internal static ContextMenu Menu(FrameworkElement target,params (string Label,Action Run)[] actions)=>Menu(target,actions.Select(a=>((string,Action)?)a));
     internal static void Reveal(Button button,FrameworkElement owner)
     {
         void Update()=>Motion.Fade(button,owner.IsMouseOver || owner.IsKeyboardFocusWithin?1:.12,130);

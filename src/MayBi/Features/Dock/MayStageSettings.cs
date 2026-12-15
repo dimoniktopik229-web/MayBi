@@ -11,6 +11,14 @@ public sealed partial class Settings
     public bool MayStageAutoSize {get;set;}=true;
     public List<string> MayStagePrivateApps {get;set;}=[];
     public List<MayStageWindowGroup> MayStageGroups {get;set;}=[];
+    // Look and arranging options apply on every display.
+    public string MayStageCardStyle {get;set;}="Glass";
+    public bool MayStageHighlightActive {get;set;}=true;
+    public bool MayStageTitlesOnHover {get;set;}
+    public string MayStageOrder {get;set;}="Opened";
+    public string MayStageMiddleClick {get;set;}="None";
+    public string MayStageArrange {get;set;}="Off";
+    public int MayStageArrangeGap {get;set;}=16;
 }
 
 public sealed class MayStageWindowGroup
@@ -36,8 +44,17 @@ internal static class MayStagePolicy
     }
     internal static bool ValidApp(string? id)=>!string.IsNullOrWhiteSpace(id)&&id.Length<=4096&&!id.Any(char.IsControl)&&
         (id.StartsWith("target:",StringComparison.OrdinalIgnoreCase)||id.StartsWith("app:",StringComparison.OrdinalIgnoreCase));
+    internal static readonly string[] CardStyles=["Glass","Soft","Framed"];
+    internal static readonly string[] Orders=["Opened","Recent"];
+    internal static readonly string[] MiddleClickActions=["None","Close","Minimize"];
+    internal static string Choice(string? value,string[] allowed)=>allowed.FirstOrDefault(a=>a.Equals(value,StringComparison.OrdinalIgnoreCase))??allowed[0];
     internal static void Normalize(Settings settings)
     {
+        settings.MayStageCardStyle=Choice(settings.MayStageCardStyle,CardStyles);
+        settings.MayStageOrder=Choice(settings.MayStageOrder,Orders);
+        settings.MayStageMiddleClick=Choice(settings.MayStageMiddleClick,MiddleClickActions);
+        settings.MayStageArrange=Choice(settings.MayStageArrange,MayStageArrange.Modes);
+        settings.MayStageArrangeGap=Math.Clamp(settings.MayStageArrangeGap,0,48);
         settings.MayStagePrivateApps=(settings.MayStagePrivateApps??[]).Where(ValidApp).Distinct(StringComparer.OrdinalIgnoreCase).Take(4096).ToList();
         settings.MayStageGroups=(settings.MayStageGroups??[]).Where(g=>g!=null&&Guid.TryParseExact(g.Id,"N",out _)&&DockPersonalization.ValidName(g.Name))
             .DistinctBy(g=>g.Id,StringComparer.Ordinal).Take(64).ToList();

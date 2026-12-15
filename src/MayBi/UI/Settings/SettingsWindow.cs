@@ -369,6 +369,8 @@ public sealed partial class SettingsWindow : StableWindow
             case "Colors":ColorsSettings();break;
             case "Effects":EffectsSettings();break;
             case "Cursors":CursorsSettings();break;
+            case "Sounds":SoundsSettings();break;
+            case "FrameGlow":FrameGlowSettings();break;
             case "Sandbox":SandboxSettings();break;
             case "StartMenu":StartMenuSettings();break;
             case StartPetCategory:StartPetSettings();break;
@@ -544,7 +546,7 @@ public sealed partial class SettingsWindow : StableWindow
         page.Children.Add(Section("Quick access tiles",UI.Caption("Choose the tiles on Quick access. Drag the grip or press Alt+↑ / Alt+↓ to reorder. Turn every tile off to leave this page empty.",11,UI.Muted),LazyToolSettings("tools-context"),WidgetOrder(s.QuickAccessTiles,"quick-access")));
         page.Children.Add(Section("Function icons",FunctionIconEditor()));
         var focus=new StackPanel();AddSlider(focus,"Focus duration",s.FocusMinutes,1,240,v=>s.FocusMinutes=(int)v," min");AddSlider(focus,"Break duration",s.BreakMinutes,1,120,v=>s.BreakMinutes=(int)v," min");
-        focus.Children.Add(UI.Caption("New durations apply to the next session.",11,UI.Muted));page.Children.Add(Section("Focus sessions",focus));
+        focus.Children.Add(UI.Caption("New durations apply to the next session.",11,UI.Muted));focus.Children.Add(FocusDimSettings());page.Children.Add(Section("Focus sessions",focus));
         var stopwatchPreview=UI.CaptionButton("Preview stopwatch",()=>
         {
             if(desktopPreviewRows.TryGetValue("Preview stopwatch",out var show))show();

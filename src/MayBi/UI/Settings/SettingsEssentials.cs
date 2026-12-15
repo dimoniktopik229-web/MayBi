@@ -13,7 +13,7 @@ public sealed partial class SettingsWindow
 {
     private static readonly Dictionary<string,string[]> EssentialSections=new()
     {
-        ["Appearance"]=new[]{"Theme","Appearance packs","Shape","Color & material","Context menus"},
+        ["Appearance"]=new[]{"Theme","Appearance packs","Shape","Island style","Color & material","Context menus"},
         ["Motion"]=new[]{"Motion"},
         ["Layout"]=new[]{"Display","Dock placement","Move & resize","Closed island"},
         ["Visibility"]=new[]{"Floating widget visibility","Automatic tucking","Hide or show the island"},
@@ -25,7 +25,7 @@ public sealed partial class SettingsWindow
         ["System"]=new[]{"Clock"},
         ["StartMenu"]=new[]{"MayBi Start","Start monitoring","Search phrases"},
         ["MayDock"]=new[]{"Independent displays","MayDock","Utility icons","Pinned items","Application library","Original Windows taskbars"},
-        ["MayStage"]=new[]{"Independent displays","Stage placement and visibility","Stage thumbnails","Stage groups","MayStage app rules"},
+        ["MayStage"]=new[]{"Independent displays","Stage placement and visibility","Stage thumbnails","Stage look","Window arranging","Stage groups","MayStage app rules"},
         ["Launch"]=new[]{"Shortcuts"}
     };
     // These pages already show their detailed controls when opened directly.

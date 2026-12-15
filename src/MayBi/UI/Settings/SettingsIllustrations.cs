@@ -18,6 +18,7 @@ internal static class SettingsIllustrations
         Activity capsules|activity|Capsules|Choose left capsule content and the order of activities on the right.
         Music on the island|music|Media|Choose the playback app, compact player and lyrics.
         Playback visualization|activity|Spectrum|Choose how MayBi draws the playback signal.
+        Window arranging|stage-stack|Placement|Move windows opened from MayStage out from under the Stage.
         Windows sound|mixer|Mixer|Manage the mixer, output and audio feedback.
         Advanced rendering|chip|Gpu|Choose the renderer used for compatibility.
         Ambient light|sun|Glow|Choose which surfaces glow, and where the light falls.
@@ -106,6 +107,7 @@ internal static class SettingsIllustrations
         Shortcuts|link|Shortcut|Choose the apps, folders and websites you want to open quickly.
         Smart warnings|warning-triangle|Warning|Set thresholds for low disk space, memory pressure and stalled apps.
         Stage groups|stage-stack|StageGroups|Choose separate thumbnails or compact stacks for window groups.
+        Stage look|image|Shape|Choose card shapes, the highlight and the order of Stage previews.
         Stage placement and visibility|stage-stack|StageRail|Choose the side and when the Stage rail stays visible.
         Stage thumbnails|image|StageLive|Set thumbnail size, titles, minimized windows and live previews.
         Start monitoring|activity|StartMeters|Choose the system readings available inside MayBi Start.
@@ -194,6 +196,13 @@ internal static class SettingsIllustrations
             "Windows per page"=>Figure.StagePages,
             "Group windows of the same app"=>Figure.StageGroups,
             "Compact Stage stacks"=>Figure.Layers,
+            "Stage card style"=>Figure.Shape,
+            "Highlight the window in front"=>Figure.StageLive,
+            "Show titles on hover"=>Figure.StageTitles,
+            "Stage order"=>Figure.Recent,
+            "Arrange opened windows"=>Figure.Placement,
+            "Space around windows"=>Figure.Spacing,
+            "Middle click on a preview"=>Figure.Pointer,
             "MayStage screen" or "MayDock screen" or "MayBi Start display" or "Display to configure" or "Independent panels on every display"=>Figure.Displays,
             "Dock screen edge" or "Dock side" or "MayBi Start corner"=>Figure.Placement,
             "Keep clear of Windows taskbar" or "Restore Windows taskbars"=>Figure.Taskbar,
