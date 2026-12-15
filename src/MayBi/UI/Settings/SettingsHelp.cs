@@ -6,6 +6,8 @@ public sealed partial class SettingsWindow
     {
         ["Show ambience on closed dock"]="Show ambient light on the compact dock during music, voice, countdowns or notifications. Idle and tucked docks stay black. The main ambient switch must also be on.",
         ["Ambient light"]="Add soft colored light behind your widgets.",
+        ["Motion strength"]="How far a window travels after you let go.",
+        ["Springiness"]="How many times a window swings before it rests.",
         ["Parallax for image wallpapers"]="The picture follows the pointer in 3D, like a view through a window.",
         ["Parallax strength"]="How far the picture moves when the pointer reaches the edge of the display.",
         ["Parallax smoothness"]="How softly the picture catches up with the pointer.",

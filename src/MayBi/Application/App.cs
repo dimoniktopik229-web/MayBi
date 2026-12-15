@@ -26,6 +26,7 @@ public sealed partial class App : Application
     internal DesktopEffectsController? DesktopEffects {get;private set;}
     internal CursorController? Cursors {get;private set;}
     internal CursorTrailController? CursorTrail {get;private set;}
+    internal WindowMotionController? WindowMotion {get;private set;}
     internal FocusDimController? FocusDim {get;private set;}
     internal UiSounds? Sounds {get;private set;}
     internal FrameGlowController? FrameGlow {get;private set;}
@@ -309,6 +310,7 @@ public sealed partial class App : Application
             DesktopEffects=new DesktopEffectsController(this);SettingsChanged+=DesktopEffects.SettingsChanged;
             Cursors=new CursorController(this);SettingsChanged+=Cursors.SettingsChanged;
             CursorTrail=new CursorTrailController(this);SettingsChanged+=CursorTrail.SettingsChanged;
+            WindowMotion=new WindowMotionController(this);SettingsChanged+=WindowMotion.SettingsChanged;
             FocusDim=new FocusDimController(this);SettingsChanged+=FocusDim.SettingsChanged;
             Sounds=new UiSounds(this);
             FrameGlow=new FrameGlowController(this,overlay!,MayFinder);SettingsChanged+=FrameGlow.SettingsChanged;
@@ -660,6 +662,7 @@ public sealed partial class App : Application
         Safe(()=>{if(LiveLock!=null){SettingsChanged-=LiveLock.SettingsChanged;LiveLock.Dispose();LiveLock=null;}});
         Safe(()=>{if(DesktopEffects!=null){SettingsChanged-=DesktopEffects.SettingsChanged;DesktopEffects.Dispose();DesktopEffects=null;}});
         Safe(()=>{if(CursorTrail!=null){SettingsChanged-=CursorTrail.SettingsChanged;CursorTrail.Dispose();CursorTrail=null;}});
+        Safe(()=>{if(WindowMotion!=null){SettingsChanged-=WindowMotion.SettingsChanged;WindowMotion.Dispose();WindowMotion=null;}});
         Safe(()=>{if(FocusDim!=null){SettingsChanged-=FocusDim.SettingsChanged;FocusDim.Dispose();FocusDim=null;}});
         Safe(()=>{Sounds?.Dispose();Sounds=null;});
         Safe(()=>{if(FrameGlow!=null){SettingsChanged-=FrameGlow.SettingsChanged;FrameGlow.Dispose();FrameGlow=null;}});

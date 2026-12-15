@@ -42,6 +42,7 @@ internal static class SettingsChangeFeedback
         ["FrameGlowEdgeSpan"]="Edge length",["FrameGlowBrightness"]="Glow brightness",["FrameGlowSize"]="Glow size",["FrameGlowLine"]="Bright line at the edge",["FrameGlowSpeed"]="Glow speed",
         ["FrameGlowMusic"]="Breathe with the music",["FrameGlowFrameRate"]="Glow smoothness",["FrameGlowPauseGames"]="Hide during games and in Gaming mode",["FrameGlowPauseFullscreen"]="Hide in full-screen apps",
         ["FrameGlowStillOnBattery"]="Stand still on battery power",["FrameGlowHideFromCapture"]="Hide the glow from screenshots and screen sharing",
+        ["WindowMotionEnabled"]="Soft windows when you drag them",["WindowMotionStyle"]="Motion",["WindowMotionStrength"]="Motion strength",["WindowMotionBounce"]="Springiness",["WindowMotionEdgeBounce"]="Bounce off the screen edges",
         ["CoverAmbient"]="Ambient light",["ClosedAmbient"]="Light on the compact island",["AmbientScope"]="Light coverage",["AmbientColorSource"]="Light color source",
         ["AmbientWidgets"]="Selected widgets",["AmbientPalette"]="Album colors",["AmbientCustomColor"]="Custom light color",["AmbientSecondaryColor"]="Second light color",
         ["AmbientDirection"]="Light direction",["AmbientBalance"]="Two-color balance",["AmbientHeight"]="Light reach",["AmbientSoftness"]="Light softness",
