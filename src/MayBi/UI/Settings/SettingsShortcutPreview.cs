@@ -15,6 +15,7 @@ public sealed partial class SettingsWindow
         "Tuck"=>new("Manual tuck shortcut","Controls","Manual tuck shortcut","Tuck hotkey key",""),
         "WindowsTaskbar"=>WindowsIntegrationTarget("windowsTaskbarKey") with {Title=WindowsTaskbarSection},
         "Library"=>new("Library shortcut","MayDock","Application library","Library shortcut key",""),
+        "FocusDim"=>new("Focus dimming shortcut","Content","Focus sessions","Focus dimming shortcut key",""),
         _=>new("Open dock shortcut","Controls","Global hotkey","Hotkey key","")
     };
 
@@ -45,6 +46,7 @@ public sealed partial class SettingsWindow
             {
                 "Panel"=>app.HotkeyStatus,"Visibility"=>app.VisibilityHotkeyStatus,"Tuck"=>app.TuckHotkeyStatus,
                 "Library"=>app.LibraryHotkey?.Status??"Windows registration is unavailable.",
+                "FocusDim"=>app.FocusDim?.HotkeyStatus??"Windows registration is unavailable.",
                 _=>app.WindowsShell?.ShortcutRegistered==true?"Windows registered this shortcut.":app.WindowsShell?.Status??"Windows registration is unavailable."
             });
             if(status.Text!=label)status.Text=label;
