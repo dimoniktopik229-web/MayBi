@@ -20,6 +20,8 @@ internal sealed class StartExpeditionPreview:Viewbox
     private readonly CornerStartSpark seated=new(CornerStartIcon.SparkSize);
     private readonly Point home,floor,visit,survey,firstGrip,secondGrip;
     private readonly double direction;
+    private readonly bool upper;
+    internal double RimDuration=>SparkRimSequence.Duration(upper);
     private StartSparkRimSurface? rimChase;
 
     internal StartExpeditionPreview(string corner)
@@ -30,6 +32,7 @@ internal sealed class StartExpeditionPreview:Viewbox
         stage.Background=PetStudio.StageSurface();
         bool left=CornerStartLayout.Left(corner),top=CornerStartLayout.Top(corner);
         direction=left?1:-1;
+        upper=top;
         home=new(left?72:WidthDip-72,top?64:HeightDip-64);
         floor=home+new Vector(direction*96,top?118:-64);
         visit=new(left?242:WidthDip-242,top?180:HeightDip-157);
@@ -83,9 +86,9 @@ internal sealed class StartExpeditionPreview:Viewbox
                 stage.Children.Add(rimChase);
             }
             foreach(UIElement child in stage.Children)child.Visibility=child==rimChase?Visibility.Visible:Visibility.Collapsed;
-            rimChase.ShowFrame(StartSparkRimStory.End*progress,direction<0);
+            rimChase.ShowFrame(RimDuration*progress,direction<0,upper);
             var bounds=StartSparkRimBounds.Fit(WidthDip,HeightDip);
-            var pose=StartSparkRimStory.At(bounds,progress*StartSparkRimStory.End,direction<0);
+            var pose=SparkRimSequence.At(bounds,progress*RimDuration,direction<0,upper).Pose;
             return new Point(pose.X*WidthDip/bounds.W,HeightDip-pose.Jump*HeightDip/bounds.H);
         }
         if(rimChase!=null)

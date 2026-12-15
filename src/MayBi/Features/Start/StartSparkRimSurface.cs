@@ -21,7 +21,8 @@ internal sealed class StartSparkRimSurface : Grid
  static readonly MeshGeometry3D Armor=RoundedCube();
 
  private double time;
- private bool right;
+ private bool right,top;
+ internal double FixedUnit { get; init; }
  internal bool Enlarged { get; init; }
  internal StartSparkRimSurface()
  {
@@ -30,49 +31,52 @@ internal sealed class StartSparkRimSurface : Grid
   using var source=Assembly.GetExecutingAssembly().GetManifestResourceStream("MayBi.StartSparkRimMesh")!;
   using var gzip=new GZipStream(source,CompressionMode.Decompress);using var json=JsonDocument.Parse(gzip);
   head=MeshPart(json.RootElement.GetProperty("head"),false);body=MeshPart(json.RootElement.GetProperty("body"));
+  AddCaseWear(head);
   bootL=MeshPart(json.RootElement.GetProperty("boot"));bootR=bootL.Clone();
-  world.Children.Add(new AmbientLight(Color.FromRgb(113,126,145)));
-  world.Children.Add(new DirectionalLight(Color.FromRgb(212,221,237),new(-2,-2.6,-3)));
-  world.Children.Add(new DirectionalLight(Color.FromRgb(155,163,180),new(2,-1,1)));
-  var amber=Material(Color.FromRgb(255,191,83),true);
+  world.Children.Add(new AmbientLight(Color.FromRgb(101,101,105)));
+  world.Children.Add(new DirectionalLight(Color.FromRgb(228,222,212),new(-2,-2.6,-3)));
+  world.Children.Add(new DirectionalLight(Color.FromRgb(176,178,184),new(2,-1,1)));
+  var amber=Material(Color.FromRgb(244,185,99),true);
   head.Children.Add(eyeL=new GeometryModel3D(Armor,amber));head.Children.Add(eyeR=new GeometryModel3D(Armor,amber));head.Children.Add(mouth=new GeometryModel3D(Armor,amber));
   world.Children.Add(head);world.Children.Add(body);world.Children.Add(bootL);world.Children.Add(bootR);
   for(int i=0;i<hardware.Length;i++)
   {
-   var mat=Material(Color.FromRgb(i%7==1?(byte)113:(byte)66,i%7==1?(byte)123:(byte)79,i%7==1?(byte)136:(byte)91));
+   var mat=Material(Color.FromRgb(i%7==1?(byte)115:(byte)63,i%7==1?(byte)111:(byte)62,i%7==1?(byte)110:(byte)66));
    var group=hardware[i]=new();
    group.Children.Add(new GeometryModel3D(i%7==1?Sphere():Armor,mat));
    world.Children.Add(group);
   }
-  pixel=new GeometryModel3D(Armor,Material(Color.FromRgb(255,177,60),true));world.Children.Add(pixel);
+  pixel=new GeometryModel3D(Armor,Material(Color.FromRgb(250,173,65),true));world.Children.Add(pixel);
   scene.Camera=camera;scene.Children.Add(new ModelVisual3D{Content=world});
   Children.Add(scene);
   SizeChanged+=(_,_)=>Paint();
  }
- internal void ShowFrame(double seconds,bool fromRight)
+ internal void ShowFrame(double seconds,bool fromRight,bool fromTop=false)
  {
-  time=seconds;right=fromRight;Paint();
+  time=seconds;right=fromRight;top=fromTop;Paint();
  }
  void Paint()
  {
   if(ActualWidth<1||ActualHeight<1)return;
-  var b=StartSparkRimBounds.Fit(ActualWidth,ActualHeight,Enlarged);
+  var b=StartSparkRimBounds.Fit(ActualWidth,ActualHeight,Enlarged,FixedUnit);
   camera.Width=b.W;camera.Position=new(b.W*.5,b.H*.5,9);
-  var pose=StartSparkRimStory.At(b,time,right);
+  var moment=SparkRimSequence.At(b,time,right,top);
+  var pose=moment.Pose;double action=moment.ActingClock;
+  double lean=moment.EntryLean;
   var c=new Point3D(pose.X,pose.Jump,0);
   var yaw=StartSparkRimRig.AroundY(pose.Yaw);
   Point3D At(double x,double y,double z)=>c+yaw.Transform(new Vector3D(x,y,z));
-  double weight=StartSparkRimRig.Weight(pose,time);
+  double weight=StartSparkRimRig.Weight(pose,action);
   var p=At(0,.521+weight,0);
-  double strain=StartSparkRimRig.Pulse(time,2.92,3.38,3.82)+.83*StartSparkRimRig.Pulse(time,4.30,4.70,5.13);
-  double antic=StartSparkRimRig.Pulse(time,.42,.68,1.08), relief=StartSparkRimRig.Pulse(time,6.04,6.30,6.70);
-  double recoil=StartSparkRimRig.Pulse(time,3.60,3.81,4.12)+.7*StartSparkRimRig.Pulse(time,4.94,5.075,5.28);
-  body.Transform=Place(p,pose.Yaw,pose.Walk*7-7*strain+11*recoil,
+  double strain=StartSparkRimRig.Pulse(action,2.92,3.38,3.82)+.83*StartSparkRimRig.Pulse(action,4.30,4.70,5.13);
+  double antic=StartSparkRimRig.Pulse(action,.42,.68,1.08), relief=StartSparkRimRig.Pulse(action,6.04,6.30,6.70);
+  double recoil=StartSparkRimRig.Pulse(action,3.60,3.81,4.12)+.7*StartSparkRimRig.Pulse(action,4.94,5.075,5.28);
+  body.Transform=Place(p,pose.Yaw,pose.Walk*7-7*strain+11*recoil+lean,
       (right?-1:1)*(-4*strain+Math.Sin(pose.Phase)*2.3*pose.Walk),1+.10*recoil,1-.08*recoil,1);
   head.Transform=Place(At(0,1.065+weight,0),pose.Yaw+pose.Gaze,
-      -pose.Tilt-6*strain+5*recoil,(right?-1:1)*(3*antic-6*strain+3*relief)+Math.Sin(time*4.6)*1.1);
+      -pose.Tilt-6*strain+5*recoil+lean*.35,(right?-1:1)*(3*antic-6*strain+3*relief)+Math.Sin(action*4.6)*1.1);
   // The lens is static geometry; only these three emissive shapes move.
-  double eyelid=Math.Max(StartSparkRimRig.Pulse(time,1.36,1.413,1.475),StartSparkRimRig.Pulse(time,3.718,3.77,3.865));
+  double eyelid=Math.Max(StartSparkRimRig.Pulse(action,1.36,1.413,1.475),StartSparkRimRig.Pulse(action,3.718,3.77,3.865));
   double eyeHeight=Math.Max(.010,(.100+.025*antic-.028*strain+.016*relief)*(1-.90*eyelid));
   double eyeX=Math.Clamp(pose.Gaze/31d,-1,1)*.069,eyeY=Math.Clamp(pose.Tilt/19d,-1,1)*.068;
   eyeL.Transform=Place(new(-.114+eyeX,.130+eyeY,.431),0,0,0,.055,eyeHeight,.013);
@@ -80,7 +84,7 @@ internal sealed class StartSparkRimSurface : Grid
   mouth.Transform=Place(new(.38*eyeX,-.025+.11*eyeY,.431),0,0,0,.039+.027*strain,.016+.025*relief,.013);
   for(int i=0;i<2;i++)
   {
-   int sign=i*2-1,j=i*7;var a=StartSparkRimRig.Sample(pose,time,right,i);
+   int sign=i*2-1,j=i*7;var a=StartSparkRimRig.Sample(pose,action,right,i);
    (i==0?bootL:bootR).Transform=Place(a.Foot,pose.Yaw+sign*7,a.ToeAngle,0);
    hardware[j+6].Transform=Link(a.Hip,a.Foot+new Vector3D(0,.114,0),.115,.132);
    hardware[j].Transform=Link(a.Shoulder,a.Elbow,.148,.162);
@@ -100,7 +104,8 @@ internal sealed class StartSparkRimSurface : Grid
     hardware[j+4+k].Transform=Place(finger,handYaw,a.Holding?-25:-75*effort,s*(a.Holding?-12:7),.041,.100,.073);
    }
   }
-  pixel.Transform=Place(pose.Pix,pose.Caught?18:time*138,pose.Caught?4:time*89,0,.12,.12,.12);
+  double pixelScale=.12*moment.PixelReveal;
+  pixel.Transform=Place(pose.Pix,pose.Caught?18:time*138,pose.Caught?4:time*89,0,pixelScale,pixelScale,pixelScale);
  }
  static Transform3D Place(Point3D p,double y,double x,double z,double a=1,double b=1,double c=1)
  {
@@ -125,7 +130,13 @@ internal sealed class StartSparkRimSurface : Grid
    var rgb=group[0].EnumerateArray().Select(x=>x.GetDouble()).ToArray();
    if(!includeGlow&&rgb[0]>.8)continue;
    byte R(double x)=>(byte)Math.Clamp(Math.Round(Math.Pow(x,.49)*255),0,255);
-   var mat=Material(Color.FromRgb(R(rgb[0]),R(rgb[1]),R(rgb[2])),rgb[0]>.8);
+   var color = rgb[0] switch
+   {
+    < .03=>Color.FromRgb(21,21,23), < .072=>Color.FromRgb(44,43,46),
+    < .14=>Color.FromRgb(55,54,56), < .22=>Color.FromRgb(82,80,81),
+    < .7=>Color.FromRgb(123,119,117), _=>Color.FromRgb(R(rgb[0]),R(rgb[1]),R(rgb[2]))
+   };
+   var mat=Material(color,rgb[0]>.8);
    var verts=group[1].EnumerateArray().Select(x=>x.GetDouble()).ToArray();
    var mesh=new MeshGeometry3D();
    for(int i=0;i<verts.Length;i+=3)mesh.Positions.Add(new(verts[i],verts[i+1],verts[i+2]));
@@ -134,11 +145,35 @@ internal sealed class StartSparkRimSurface : Grid
   }
   return result;
  }
+ static void AddCaseWear(Model3DGroup frame)
+ {
+  // Small chips only on the metal shell; the face glass remains clean.
+  var material=Material(Color.FromRgb(133,128,122));
+  var soft=Material(Color.FromRgb(105,101,97));
+  void Patch(Material m,Point3D a,Point3D b,Point3D c,Point3D d)
+  {
+   var mesh=new MeshGeometry3D{Positions=new Point3DCollection(new[]{a,b,c,d}),
+    TriangleIndices=new Int32Collection(new[]{0,1,2,0,2,3})};
+   mesh.Freeze();frame.Children.Add(new GeometryModel3D(mesh,m){BackMaterial=m});
+  }
+  Patch(material,new(-.486,.345,.369),new(-.458,.369,.369),new(-.441,.400,.369),new(-.466,.388,.369));
+  Patch(soft,new(-.320,.418,.369),new(-.234,.444,.369),new(-.178,.447,.369),new(-.257,.421,.369));
+  Patch(soft,new(.190,-.306,.369),new(.251,-.273,.369),new(.320,-.268,.369),new(.271,-.306,.369));
+  Patch(material,new(.426,-.237,.369),new(.462,-.202,.369),new(.474,-.164,.369),new(.452,-.189,.369));
+  foreach(int side in new[]{-1,1})
+  {
+   double x=side*.545;
+   Patch(soft,new(x,.345,-.177),new(x,.337,-.134),new(x,.406,-.224),new(x,.413,-.263));
+   Patch(soft,new(x,-.263,.172),new(x,-.258,.131),new(x,-.190,.202),new(x,-.198,.231));
+  }
+  Patch(soft,new(-.179,.232,-.420),new(-.156,.205,-.420),new(-.072,.300,-.420),new(-.097,.311,-.420));
+ }
+
  static Material Material(Color c,bool emit=false)
  {
   var b=new SolidColorBrush(c);
-  var m=new MaterialGroup();m.Children.Add(new DiffuseMaterial(emit?new SolidColorBrush(Color.FromRgb((byte)(c.R*.49),(byte)(c.G*.46),(byte)(c.B*.42))):b));
-  if(emit)m.Children.Add(new EmissiveMaterial(b));else m.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(77,87,106)),24));
+  var m=new MaterialGroup();m.Children.Add(new DiffuseMaterial(emit?new SolidColorBrush(Color.FromRgb(22,18,14)):b));
+  if(emit)m.Children.Add(new EmissiveMaterial(b));else m.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(55,53,52)),19));
   m.Freeze();return m;
  }
  static MeshGeometry3D RoundedCube()

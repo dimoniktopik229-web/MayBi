@@ -235,7 +235,7 @@ internal sealed partial class CornerStartWindow
         expeditionVisit=new(LocalX(expeditionVisit.X),LocalY(expeditionVisit.Y));expeditionSurvey=new(LocalX(expeditionSurvey.X),LocalY(expeditionSurvey.Y));
         if(expeditionScene==2&&(!diagnostic||diagnosticRim))
         {
-            rimExpedition=new();rimExpedition.Place(workArea,positionScale,!left);
+            rimExpedition=new();rimExpedition.Place(workArea,positionScale,!left,top);
         }
         else expedition=new();
         faceHost.Opacity=0;trigger.IsHitTestVisible=true;
@@ -247,7 +247,7 @@ internal sealed partial class CornerStartWindow
     private void AdvanceExpedition(object? sender,EventArgs args)
     {
         if(!ExpeditionSafe||ExpeditionInputResumed(PetIdleInput.Seconds())){StopExpedition();return;}
-        double duration=rimExpedition!=null?StartSparkRimStory.End*1000:StartExpeditionChoreography.DurationMilliseconds(expeditionScene);
+        double duration=rimExpedition!=null?rimExpedition.Duration*1000:StartExpeditionChoreography.DurationMilliseconds(expeditionScene);
         double p=(Environment.TickCount64-expeditionStarted)/duration;
         if(p>=1){StopExpedition();return;}DrawExpedition(p);
     }
@@ -255,7 +255,7 @@ internal sealed partial class CornerStartWindow
     {
         if(rimExpedition!=null)
         {
-            expeditionFaceBlend=StartSparkRimWindow.Fade(p*StartSparkRimStory.End);
+            expeditionFaceBlend=StartSparkRimWindow.Fade(p*rimExpedition.Duration,rimExpedition.Duration);
             faceHost.Opacity=1-expeditionFaceBlend;
             rimExpedition.ShowFrame(p,!CornerStartLayout.Left(app.Settings.StartMenuCorner));
             return;

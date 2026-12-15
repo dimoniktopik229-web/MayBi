@@ -7,7 +7,11 @@ namespace MayBi;
 
 internal sealed class StartSparkRimWindow : Window
 {
-    private readonly StartSparkRimSurface surface=new();
+    private readonly StartSparkRimSurface surface=new(){FixedUnit=34};
+    private Rect workArea;
+    private double scale;
+    private bool upper,upperLane;
+    internal double Duration=>SparkRimSequence.Duration(upper);
     private IntPtr handle;
     internal bool EverActivated { get; private set; }
     internal StartSparkRimWindow()
@@ -38,23 +42,44 @@ internal sealed class StartSparkRimWindow : Window
         return new(right?work.Right-width:work.Left,work.Bottom-height,width,height);
     }
 
-    internal void Place(Rect work,double scale,bool right)
+    internal static Rect UpperLane(Rect work,double scale,bool right)
     {
-        Rect box=Strip(work,scale,right);
+        double width=Math.Min(work.Width,210*scale);
+        return new(right?work.Right-width:work.Left,work.Top,width,work.Height);
+    }
+
+    internal void Place(Rect work,double positionScale,bool right,bool fromTop)
+    {
+        workArea=work;scale=positionScale;upper=upperLane=fromTop;
+        Rect box=upper?UpperLane(work,scale,right):Strip(work,scale,right);
         Width=box.Width/scale;Height=box.Height/scale;
         Opacity=0;
         Show();
+        PlaceNative(box);
+    }
+
+    private void PlaceNative(Rect box)
+    {
         Native.SetWindowPos(handle,new IntPtr(-1),(int)Math.Round(box.Left),(int)Math.Round(box.Top),
             (int)Math.Round(box.Width),(int)Math.Round(box.Height),0x10);
     }
 
     internal void ShowFrame(double progress,bool fromRight)
     {
-        double seconds=StartSparkRimStory.End*Math.Clamp(progress,0,1);
-        Opacity=Fade(seconds);
-        surface.ShowFrame(seconds,fromRight);
+        double seconds=Duration*Math.Clamp(progress,0,1);
+        // Keep the upper window narrow while Spark descends. It becomes the
+        // same small bottom strip as the other launch positions after landing.
+        if(upperLane&&seconds>=SparkRimSequence.Entry(true))
+        {
+            upperLane=false;
+            Rect box=Strip(workArea,scale,fromRight);
+            Width=box.Width/scale;Height=box.Height/scale;
+            PlaceNative(box);
+        }
+        Opacity=Fade(seconds,Duration);
+        surface.ShowFrame(seconds,fromRight,upper);
     }
 
-    internal static double Fade(double seconds) => StartSparkRimStory.Ease(
-        Math.Min(seconds/.245,(StartSparkRimStory.End-seconds)/.29));
+    internal static double Fade(double seconds,double duration) => StartSparkRimStory.Ease(
+        Math.Min(seconds/.245,(duration-seconds)/.29));
 }

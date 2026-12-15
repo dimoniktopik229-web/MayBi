@@ -5,7 +5,7 @@ namespace MayBi;
 
 internal readonly record struct StartSparkRimBounds(double W,double H)
 {
- internal static StartSparkRimBounds Fit(double w,double h,bool enlarged=true){double a=Math.Max(1,w)/Math.Max(1,h); double hh=enlarged ? Math.Max(3.4,3.30/a) : Math.Max(Math.Max(3.4,3.30/a),h/Math.Clamp(Math.Min(w,h)/10,31,56));return new(hh*a,hh);}
+ internal static StartSparkRimBounds Fit(double w,double h,bool enlarged=true,double fixedUnit=0){double a=Math.Max(1,w)/Math.Max(1,h); double hh=enlarged ? Math.Max(3.4,3.30/a) : Math.Max(Math.Max(3.4,3.30/a),h/(fixedUnit>0?Math.Min(fixedUnit,w/3.30):Math.Clamp(Math.Min(w,h)/10,31,56)));return new(hh*a,hh);}
 }
 internal readonly record struct StartSparkRimPose(double X,double Jump,double Yaw,double Gaze,double Tilt,double Walk,double Phase,double Reach,Point3D Pix,Point3D Grip,bool Caught,string Beat);
 internal static class StartSparkRimStory
