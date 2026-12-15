@@ -160,6 +160,7 @@ internal sealed class StartExpeditionDrawing:FrameworkElement
 internal sealed partial class CornerStartWindow
 {
     private StartExpeditionWindow? expedition;
+    private StartSparkRimWindow? rimExpedition;
     private Window? expeditionDim;
     private IntPtr expeditionDimHandle;
     private RadialGradientBrush? expeditionSpotlight;
@@ -183,7 +184,7 @@ internal sealed partial class CornerStartWindow
         if(diagnostic)return;
         double idle=PetIdleInput.Seconds();
         if(idle<2)expeditionSeenIdle=shortExpeditionSeenIdle=false;
-        if(expedition!=null){if(!ExpeditionSafe||ExpeditionInputResumed(idle))StopExpedition();return;}
+        if(ExpeditionActive){if(!ExpeditionSafe||ExpeditionInputResumed(idle))StopExpedition();return;}
         if(!ExpeditionSafe)return;
         long now=Environment.TickCount64;
         if(idle>=900&&!expeditionSeenIdle&&now>=nextExpedition)
@@ -213,7 +214,7 @@ internal sealed partial class CornerStartWindow
     private delegate bool ExpeditionEnumCallback(IntPtr window,IntPtr state);
     [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="EnumWindows")]private static extern bool ExpeditionEnum(ExpeditionEnumCallback callback,IntPtr state);
     [System.Runtime.InteropServices.DllImport("dwmapi.dll",EntryPoint="DwmGetWindowAttribute")]private static extern int ExpeditionCloaked(IntPtr window,int attribute,out int value,int size);
-    private void BeginExpedition(Rect target,Rect second=default)
+    private void BeginExpedition(Rect target,Rect second=default,bool diagnosticRim=false)
     {
         StopExpedition();
         bool left=CornerStartLayout.Left(app.Settings.StartMenuCorner),top=CornerStartLayout.Top(app.Settings.StartMenuCorner);
@@ -232,20 +233,33 @@ internal sealed partial class CornerStartWindow
         double LocalX(double x)=>Math.Clamp(x,Math.Max(workArea.Left+inset,expeditionFloor.X-320*positionScale),Math.Min(workArea.Right-inset,expeditionFloor.X+320*positionScale));
         double LocalY(double y)=>Math.Clamp(y,Math.Max(workArea.Top+inset,expeditionFloor.Y-205*positionScale),Math.Min(workArea.Bottom-inset,expeditionFloor.Y+205*positionScale));
         expeditionVisit=new(LocalX(expeditionVisit.X),LocalY(expeditionVisit.Y));expeditionSurvey=new(LocalX(expeditionSurvey.X),LocalY(expeditionSurvey.Y));
-        expedition=new();faceHost.Opacity=0;trigger.IsHitTestVisible=true;
+        if(expeditionScene==2&&(!diagnostic||diagnosticRim))
+        {
+            rimExpedition=new();rimExpedition.Place(workArea,positionScale,!left);
+        }
+        else expedition=new();
+        faceHost.Opacity=0;trigger.IsHitTestVisible=true;
         expeditionStarted=Environment.TickCount64;DrawExpedition(0);
         if(diagnostic)return;
-        expeditionTimer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(40)};
+        expeditionTimer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(rimExpedition!=null?33:40)};
         expeditionTimer.Tick+=AdvanceExpedition;expeditionTimer.Start();
     }
     private void AdvanceExpedition(object? sender,EventArgs args)
     {
         if(!ExpeditionSafe||ExpeditionInputResumed(PetIdleInput.Seconds())){StopExpedition();return;}
-        double p=(Environment.TickCount64-expeditionStarted)/(double)StartExpeditionChoreography.DurationMilliseconds(expeditionScene);
+        double duration=rimExpedition!=null?StartSparkRimStory.End*1000:StartExpeditionChoreography.DurationMilliseconds(expeditionScene);
+        double p=(Environment.TickCount64-expeditionStarted)/duration;
         if(p>=1){StopExpedition();return;}DrawExpedition(p);
     }
     private void DrawExpedition(double p)
     {
+        if(rimExpedition!=null)
+        {
+            expeditionFaceBlend=StartSparkRimWindow.Fade(p*StartSparkRimStory.End);
+            faceHost.Opacity=1-expeditionFaceBlend;
+            rimExpedition.ShowFrame(p,!CornerStartLayout.Left(app.Settings.StartMenuCorner));
+            return;
+        }
         expeditionFaceBlend=Math.Clamp(Math.Min(p/.035,(1-p)/.035),0,1);faceHost.Opacity=1-expeditionFaceBlend;
         var sample=StartExpeditionChoreography.Sample(expeditionScene,p,expeditionHome,expeditionFloor,expeditionVisit,expeditionSurvey,positionScale);
         DrawExpeditionDim(p,sample);
@@ -292,10 +306,10 @@ internal sealed partial class CornerStartWindow
     }
     private void StopExpedition()
     {
-        if(expedition==null&&expeditionTimer==null&&expeditionDim==null)return;
+        if(!ExpeditionActive&&expeditionTimer==null&&expeditionDim==null)return;
         expeditionTimer?.Stop();if(expeditionTimer!=null)expeditionTimer.Tick-=AdvanceExpedition;expeditionTimer=null;
         expeditionDim?.Close();expeditionDim=null;expeditionDimHandle=IntPtr.Zero;expeditionSpotlight=null;expeditionShadow=null;
-        expedition?.Close();expedition=null;expeditionFaceBlend=0;skin.Opacity=1;trigger.IsHitTestVisible=!opened;Paint();
+        expedition?.Close();expedition=null;rimExpedition?.Close();rimExpedition=null;expeditionFaceBlend=0;skin.Opacity=1;trigger.IsHitTestVisible=!opened;Paint();
     }
     // Synthetic caller supplies a fake window frame; no desktop/window enumeration.
     internal void DiagnosticExpedition(double progress,Rect syntheticWindow,Rect second=default,int scene=0)
@@ -307,9 +321,17 @@ internal sealed partial class CornerStartWindow
     internal void DiagnosticExpeditionInput(double idleSeconds)
     {
         if(!diagnostic)throw new InvalidOperationException("An isolated diagnostic window is required.");
-        if(expedition!=null&&ExpeditionInputResumed(idleSeconds))StopExpedition();
+        if(ExpeditionActive&&ExpeditionInputResumed(idleSeconds))StopExpedition();
     }
-    internal bool ExpeditionActive=>expedition!=null;
+    internal StartSparkRimWindow DiagnosticRimFrame(double progress)
+    {
+        if(!diagnostic)throw new InvalidOperationException("An isolated diagnostic window is required.");
+        expeditionScene=2;
+        if(rimExpedition==null)BeginExpedition(Rect.Empty,diagnosticRim:true);
+        DrawExpedition(progress);
+        return rimExpedition!;
+    }
+    internal bool ExpeditionActive=>expedition!=null||rimExpedition!=null;
     internal Window? ExpeditionSurface=>expedition;
     internal Window? ExpeditionDimSurface=>expeditionDim;
     internal Rect ExpeditionWorkArea=>workArea;

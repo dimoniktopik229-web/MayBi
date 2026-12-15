@@ -20,6 +20,7 @@ internal sealed class StartExpeditionPreview:Viewbox
     private readonly CornerStartSpark seated=new(CornerStartIcon.SparkSize);
     private readonly Point home,floor,visit,survey,firstGrip,secondGrip;
     private readonly double direction;
+    private StartSparkRimSurface? rimChase;
 
     internal StartExpeditionPreview(string corner)
     {
@@ -74,6 +75,23 @@ internal sealed class StartExpeditionPreview:Viewbox
 
     internal Point ShowFrame(int scene,double progress)
     {
+        if(scene==2)
+        {
+            if(rimChase==null)
+            {
+                rimChase=new(){Width=WidthDip,Height=HeightDip,Enlarged=true};
+                stage.Children.Add(rimChase);
+            }
+            foreach(UIElement child in stage.Children)child.Visibility=child==rimChase?Visibility.Visible:Visibility.Collapsed;
+            rimChase.ShowFrame(StartSparkRimStory.End*progress,direction<0);
+            var bounds=StartSparkRimBounds.Fit(WidthDip,HeightDip);
+            var pose=StartSparkRimStory.At(bounds,progress*StartSparkRimStory.End,direction<0);
+            return new Point(pose.X*WidthDip/bounds.W,HeightDip-pose.Jump*HeightDip/bounds.H);
+        }
+        if(rimChase!=null)
+        {
+            foreach(UIElement child in stage.Children)child.Visibility=child==rimChase?Visibility.Collapsed:Visibility.Visible;
+        }
         var sample=StartExpeditionChoreography.Sample(scene,progress,home,floor,visit,survey,1);
         Canvas.SetLeft(spark,sample.Center.X-48);
         Canvas.SetTop(spark,sample.Center.Y-48);

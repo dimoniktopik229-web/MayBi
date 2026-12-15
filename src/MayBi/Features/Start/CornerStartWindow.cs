@@ -264,7 +264,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         foreach(var child in LogicalTreeHelper.GetChildren(parent))if(child is DependencyObject next)ApplyEyeColor(next);
     }
     private void Tick(){if((app.CurrentUpdate&RuntimeChange.Clock)!=0){CheckVisibility();ExpeditionTick();}}
-    private void VisibilityChanged(VisibilitySnapshot snapshot){ConfigureStartKeys(snapshot);CheckVisibility();if(expedition!=null&&!ExpeditionSafe)StopExpedition();}
+    private void VisibilityChanged(VisibilitySnapshot snapshot){ConfigureStartKeys(snapshot);CheckVisibility();if(ExpeditionActive&&!ExpeditionSafe)StopExpedition();}
     private void CheckVisibility()
     {
         if(disposed || initializingSource)return;
