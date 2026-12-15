@@ -88,17 +88,3 @@ internal static class LocalHistoryStorage
         byte[] bytes=new byte[(int)input.Length];input.ReadExactly(bytes);return JsonSerializer.Deserialize<T>(bytes);
     }
 }
-
-internal sealed record DownloadArrivalEntry(string Path,DateTimeOffset At);
-internal sealed class DownloadArrivalHistory
-{
-    private readonly List<DownloadArrivalEntry> items=new();
-    internal IReadOnlyList<DownloadArrivalEntry> Items=>items;
-    internal void Add(IEnumerable<string> paths,DateTimeOffset now)
-    {
-        foreach(string path in paths.Where(System.IO.Path.IsPathFullyQualified).Distinct(StringComparer.OrdinalIgnoreCase))
-        {items.RemoveAll(e=>e.Path.Equals(path,StringComparison.OrdinalIgnoreCase));items.Insert(0,new(path,now));}
-        if(items.Count>100)items.RemoveRange(100,items.Count-100);
-    }
-    internal void Clear()=>items.Clear();
-}

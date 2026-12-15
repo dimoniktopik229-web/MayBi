@@ -28,8 +28,8 @@ internal static class ActivityCarouselDiagnostics
         using var surface=new ActivityCapsuleSurface(app,owner,app.Tools,_=>{});
         var evidence=new List<object>();
         int opened=0;
-        var ids=new[]{"carousel-event","carousel-power","carousel-record","carousel-download","carousel-transfer","carousel-download-two"};
-        var fixtures=new[]{(Icon:"timer",Value:"04:59",Detail:"Встреча · длинное описание события"),(Icon:"power",Value:"12:00",Detail:"Выключение · длинное описание"),(Icon:"screen",Value:"00:18",Detail:"Запись экрана · длинное описание"),(Icon:"download",Value:"68%",Detail:"Загрузка фото · длинное описание"),(Icon:"phone",Value:"12 MB",Detail:"Передача файла · длинное описание"),(Icon:"download",Value:"87%",Detail:"Загрузка видео · длинное описание")};
+        var ids=new[]{"carousel-event","carousel-power","carousel-record","workspace-restore","carousel-transfer","carousel-event-two"};
+        var fixtures=new[]{(Icon:"timer",Value:"04:59",Detail:"Встреча · длинное описание события"),(Icon:"power",Value:"12:00",Detail:"Выключение · длинное описание"),(Icon:"screen",Value:"00:18",Detail:"Запись экрана · длинное описание"),(Icon:"windows",Value:"68%",Detail:"Восстановление рабочего пространства"),(Icon:"phone",Value:"12 MB",Detail:"Передача файла · длинное описание"),(Icon:"timer",Value:"03:17",Detail:"Второе событие")};
         void Seed(int count)
         {
             foreach(var id in ids)app.Tools.ActivityRegistry.Remove(id);
@@ -39,6 +39,12 @@ internal static class ActivityCarouselDiagnostics
         async Task Settle(){await Task.Delay(90);surface.FrontWindow.UpdateLayout();surface.ReelWindow.UpdateLayout();}
         try
         {
+            foreach(var retired in new[]{"download-arrival","maybi-url-download"})
+                app.Tools.ActivityRegistry.Publish(retired,"Removed fixture","download","1","save.zip",()=>{},null,1);
+            app.Tools.RaiseChanged();surface.Place(new Rect(400,80,200,40),new Rect(0,0,1280,900),true);
+            await Settle();
+            check("An old download publisher cannot make the capsule appear",!surface.FrontWindow.IsVisible&&!surface.ReelWindow.IsVisible);
+            foreach(var retired in new[]{"download-arrival","maybi-url-download"})app.Tools.ActivityRegistry.Remove(retired);
             foreach(int count in new[]{1,2,3,6})
             {
                 Seed(count);surface.OpenReel();await Settle();

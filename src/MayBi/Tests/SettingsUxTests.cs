@@ -18,7 +18,7 @@ internal static class SettingsUxTests
         test("Settings save feedback names changed preferences without exposing personal content",()=>
         {
             var settings=new Settings();var before=System.Text.Json.JsonSerializer.SerializeToElement(settings);
-            settings.CoverAmbient=!settings.CoverAmbient;settings.Width=444;settings.DownloadsFolder="C:/private/example";
+            settings.CoverAmbient=!settings.CoverAmbient;settings.Width=444;settings.CountdownSoundFile="C:/private/example";
             string message=SettingsChangeFeedback.Describe(before,settings);
             Assert(message.StartsWith("Saved · ") && message.Contains("Ambient light: ") && message.Contains("Closed dock width: 444") && !message.Contains("private"));
         });
@@ -26,7 +26,7 @@ internal static class SettingsUxTests
         {
             var settings=new Settings();double oldWidth=settings.Width;bool oldAmbient=settings.CoverAmbient;
             var before=System.Text.Json.JsonSerializer.SerializeToElement(settings);
-            settings.Width=444;settings.CoverAmbient=!oldAmbient;settings.DownloadsFolder="C:/private/example";
+            settings.Width=444;settings.CoverAmbient=!oldAmbient;settings.CountdownSoundFile="C:/private/example";
             var after=System.Text.Json.JsonSerializer.SerializeToElement(settings);
             string message=SettingsChangeFeedback.Describe(before,after);
             Assert(message==SettingsChangeFeedback.Describe(before,settings));

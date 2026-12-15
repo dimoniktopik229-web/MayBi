@@ -41,7 +41,7 @@ public sealed partial class SettingsWindow
         {
             "delivery" or "timer" or "soundTest" => ("timer",TimerNotice,"TIMER",null),
             "focus" => ("focus",FocusNotice,"FOCUS",null),
-            "downloaded" or "watch" or "folder" or "defaultFolder" => ("downloads",DownloadNotice,"DOWNLOADS","Trip plan.pdf"),
+            "downloaded" => ("downloads",DownloadNotice,"DOWNLOADS","Trip plan.pdf"),
             "updates" => ("updates",UpdateNotice,"UPDATE",null),
             "failures" => ("failure",FailureNotice,"MAYBI",null),
             "test" => ("test",TestNotice,"MAYBI",null),
@@ -51,11 +51,11 @@ public sealed partial class SettingsWindow
         if(sample is not {} chosen)return null;
         var (kind,preview,label,file)=chosen;
         bool external=kind=="external";
-        bool enabled=InternalNotifications.Enabled(Draft,kind)&&(kind!="downloads"||Draft.DownloadsEnabled);
+        bool enabled=InternalNotifications.Enabled(Draft,kind);
         var route=InternalNotifications.Route(Draft.NotificationDelivery,false);
         // The example always shows where this alert lands on the chosen route; a chip says when it is switched off.
         bool island=route.Notch&&(!external||Draft.ExternalNotificationPopup),windows=route.Windows&&!external;
-        reason=!enabled?(kind=="downloads"&&Draft.NotifyDownloads?"Folder watching is off":external?"Windows import is off":"This type of notification is off")
+        reason=!enabled?(external?"Windows import is off":"This type of notification is off")
             :Draft.NotificationDelivery=="Off"?"Notifications are off"
             :external&&!island?"Island pop-ups are off":null;
         string source=Localization.Text(preview.Source);

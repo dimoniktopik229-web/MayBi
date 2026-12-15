@@ -244,7 +244,7 @@ internal static class ProgressActivityTests
             Assert(progress.Operations.Single().State==ProgressOperationState.Cancelled&&completed.Count==1,"A network estimate cannot confirm completion.");
             progress.Publish(ProgressSource.Steam,Array.Empty<ProgressOperation>(),false);
             progress.Publish(ProgressSource.Browser,new[]{Op("b",ProgressSource.Browser,null,notify:false)},true);progress.Publish(ProgressSource.Browser,Array.Empty<ProgressOperation>(),true);
-            Assert(completed.Count==1,"Browser arrivals already notify through the downloads folder.");
+            Assert(completed.Count==1,"Browser partial-file progress does not synthesize a completion alert.");
             progress.Publish(ProgressSource.Browser,Array.Empty<ProgressOperation>(),false);
             progress.UpdateMayBi(new UrlDownloadSnapshot("downloading","file.zip",50,100,25,2));
             Assert(progress.Operations.Single().Fraction==.5&&progress.Operations[0].Source==ProgressSource.MayBi);

@@ -34,7 +34,8 @@ internal static class PerformanceTests
             Assert(MayFinderRuntimeRefreshPolicy.Slot("Timer",RuntimeChange.Countdown)&&MayFinderRuntimeRefreshPolicy.Slot("Focus",clock));
             Assert(MayFinderRuntimeRefreshPolicy.Slot("Clipboard",RuntimeChange.Productivity)&&!MayFinderRuntimeRefreshPolicy.Slot("Clipboard",clock));
             Assert(MayFinderRuntimeRefreshPolicy.Slot("Reminder",RuntimeChange.Calendar)&&MayFinderRuntimeRefreshPolicy.Slot("Reminder",clock));
-            foreach(string source in new[]{"Battery","Downloads","Quiet","Weather"})Assert(MayFinderRuntimeRefreshPolicy.Slot(source,clock));
+            foreach(string source in new[]{"Battery","Quiet","Weather"})Assert(MayFinderRuntimeRefreshPolicy.Slot(source,clock));
+            Assert(!MayFinderRuntimeRefreshPolicy.Slot("Downloads",clock));
             Assert(!MayFinderRuntimeRefreshPolicy.Slot("QuickActions",RuntimeChange.Clock)&&!MayFinderRuntimeRefreshPolicy.Slot("Network",RuntimeChange.Clock));
             Assert(MayFinderRuntimeRefreshPolicy.Monitoring("Network")&&!MayFinderRuntimeRefreshPolicy.Monitoring("Volume"));
             foreach(string source in MayFinderSlotSettings.Sources)Assert(MayFinderRuntimeRefreshPolicy.Slot(source,RuntimeChange.All)==(source!="Hidden"));

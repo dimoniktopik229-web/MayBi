@@ -10,8 +10,6 @@ internal sealed partial class MayBiTools
 {
     private LocalActivityJournal localJournal=null!;
     internal MayBiUrlDownload UrlDownloads {get;}=new();
-    internal DownloadArrivalHistory DownloadHistory {get;}=new();
-    private DownloadArrivals? observedDownloads;
     internal LocalActivityJournal LocalJournal=>localJournal;
     internal void InitializeOrganizationFeatures()
     {
@@ -23,7 +21,6 @@ internal sealed partial class MayBiTools
         App.SettingsChanged-=OrganizationSettingsChanged;
         UrlDownloads.Changed-=UrlDownloadChanged;UrlDownloads.Dispose();
         DisposeForegroundUsage();
-        if(observedDownloads!=null)observedDownloads.Arrived-=OrganizationDownloadArrived;
     }
     private void OrganizationSettingsChanged()
     {
@@ -31,22 +28,6 @@ internal sealed partial class MayBiTools
         ConfigureForegroundUsage();
         localJournal.Configure(App.Settings.LocalActivityHistory,App.Settings.LocalActivityRetentionDays,DateTimeOffset.UtcNow);
         App.Notifications.ConfigureHistory(App.Store.DirectoryPath,App.Settings.PersistNotificationHistory,App.Settings.NotificationHistoryRetentionDays,DateTimeOffset.UtcNow);
-        if(!ReferenceEquals(observedDownloads,App.Downloads))
-        {
-            if(observedDownloads!=null)observedDownloads.Arrived-=OrganizationDownloadArrived;
-            observedDownloads=App.Downloads;if(observedDownloads!=null)observedDownloads.Arrived+=OrganizationDownloadArrived;
-        }
-    }
-    internal void RefreshOrganizationFeatures()=>OrganizationSettingsChanged();
-    private void OrganizationDownloadArrived(string[] paths)
-    {
-        var source=observedDownloads;
-        App.Dispatcher.BeginInvoke(()=>
-        {
-            if(IsDisposed||!App.Settings.DownloadsEnabled||source?.Running!=true||!ReferenceEquals(App.Downloads,source)||paths.Any(p=>!string.Equals(Path.GetDirectoryName(p),source.Folder,StringComparison.OrdinalIgnoreCase)))return;
-            var fresh=paths.Where(path=>!DownloadHistory.Items.Any(item=>item.Path.Equals(path,StringComparison.OrdinalIgnoreCase))).ToArray();if(fresh.Length==0)return;
-            DownloadHistory.Add(fresh,DateTimeOffset.UtcNow);RecordLocalActivity("download-arrived");RaiseChanged();
-        });
     }
     internal void RecordLocalActivity(string kind)
     {
@@ -56,28 +37,8 @@ internal sealed partial class MayBiTools
     }
     internal FrameworkElement? OrganizationFeaturesPage(string id,ToolPageNavigation? navigation=null)=>id switch
     {
-        "tools-downloads"=>DownloadHistoryPage(navigation),"tools-history"=>LocalHistoryPage(navigation),"tools-pc-health"=>PcHealthPage(navigation),_=>null
+        "tools-downloads"=>UrlDownloadControls(navigation),"tools-history"=>LocalHistoryPage(navigation),"tools-pc-health"=>PcHealthPage(navigation),_=>null
     };
-    private FrameworkElement DownloadHistoryPage(ToolPageNavigation? navigation)
-    {
-        var body=new StackPanel();body.Children.Add(UrlDownloadControls(navigation));body.Children.Add(DesktopCaption("Arrivals in the watched folder",15));
-        body.Children.Add(DesktopCaption("Files detected during this MayBi session. Browser progress, speed and pause are unavailable.",11,true));
-        body.Children.Add(UI.Text(App.Downloads?.Running==true?App.Downloads.Folder:Localization.Text("Folder monitoring is off or unavailable."),11,MayFinderAppearance.Muted));
-        body.Children.Add(SecondaryRow(navigation!=null,DesktopButton("Download monitoring settings",()=>App.ShowSettings("Notifications")),DesktopButton("Refresh list",()=>Navigate(navigation,"tools-downloads"))));
-        if(DownloadHistory.Items.Count==0)body.Children.Add(DesktopCaption("No new arrivals in this session",12,true));
-        foreach(var entry in DownloadHistory.Items.ToArray())
-        {
-            string path=entry.Path;bool exists=File.Exists(path);var row=new StackPanel();
-            row.Children.Add(UI.Text(Path.GetFileName(path),13,MayFinderAppearance.Ink));
-            row.Children.Add(UI.Text(entry.At.ToLocalTime().ToString("g",Localization.DisplayCulture)+(exists?"":" · "+Localization.Text("File not found")),11,MayFinderAppearance.Muted));
-            var open=DesktopButton("Open file",()=>OrganizationOpen(path,false));open.IsEnabled=exists;
-            var show=DesktopButton("Show in folder",()=>OrganizationOpen(path,true));show.IsEnabled=exists;
-            var shelf=DesktopButton("Add to file shelf",()=>{App.Productivity.AddFiles(new[]{path});Navigate(navigation,"tools-downloads");});shelf.IsEnabled=exists&&App.Productivity.Shelf.Count<40&&!App.Productivity.Shelf.Any(e=>e.Path.Equals(path,StringComparison.OrdinalIgnoreCase));
-            row.Children.Add(SecondaryRow(navigation!=null,3,108,open,show,shelf));
-            body.Children.Add(DesktopCard(row));
-        }
-        body.Children.Add(DesktopButton("Clear arrival list",()=>{DownloadHistory.Clear();Navigate(navigation,"tools-downloads");}));return body;
-    }
     private void OrganizationOpen(string path,bool folder)
     {
         try

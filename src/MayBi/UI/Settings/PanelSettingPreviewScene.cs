@@ -115,25 +115,6 @@ internal static partial class PanelSettingPreviewScene
 
     private static string DrawNotification(Canvas canvas,PanelSettingPreview entry,Settings settings,object? value)
     {
-        if(entry.Key=="DownloadsEnabled")
-        {
-            Box(canvas,new(7,9,110,78),WindowFill,Edge,7);
-            Label(canvas,L("Downloads"),new(15,17),11,Ink);
-            Label(canvas,"Project.zip",new(15,39),10,Ink);
-            Box(canvas,new(15,60,74,5),Accent,null,2,settings.DownloadsEnabled?1:.35);
-            bool localCard=settings.NotifyDownloads&&settings.NotificationDelivery is "Notch" or "Both";
-            bool systemAlert=settings.NotifyDownloads&&settings.NotificationDelivery is "Windows" or "Both";
-            if(settings.DownloadsEnabled&&(localCard||systemAlert))
-            {
-                Segment(canvas,new(122,49),new(148,49),Accent,1);
-                Box(canvas,new(153,16,120,66),WindowFill,Accent,8);
-                Label(canvas,L("Downloads ready"),new(161,23),10,Ink);
-                Label(canvas,"Project.zip",new(161,40),10,Ink);
-                Label(canvas,localCard?L("Open downloaded file"):"Windows",new(161,62),9,Accent);
-            }
-            else Label(canvas,L("No arrival alert"),new(150,44),11,Ink);
-            return L(!settings.DownloadsEnabled?"Folder watching is disabled.":localCard?"When visible, the island shows the completed download.":systemAlert?"Windows shows the download alert.":"MayBi will watch the folder without a download alert.");
-        }
         bool enabled=entry.Key=="NotificationDelivery"||value is true;
         bool island=enabled&&settings.NotificationDelivery is "Notch" or "Both";
         bool windows=enabled&&settings.NotificationDelivery is "Windows" or "Both";

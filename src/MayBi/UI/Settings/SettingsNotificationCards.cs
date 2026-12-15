@@ -20,7 +20,7 @@ public sealed partial class SettingsWindow
             new("delivery","Notification delivery","Show alerts in the island, Windows, both, or without pop-ups.","route"),
             new("timer","Timer finished","Alerts you when the countdown reaches zero.","timer"),
             new("focus","Focus finished","Alerts you at the end of a focus session.","focus"),
-            new("downloaded","Downloads ready","Alerts you when new files are ready in the watched folder.","download"),
+            new("downloaded","Downloads ready","Alerts you when a transfer reported by MayBi finishes.","download"),
             new("updates","Update available","Controls alerts in builds with update support.","update"),
             new("failures","Important app failures","Alerts you when a MayBi action fails.","caution"),
             new("test","Test notification","Sends a test to the island, or to Windows if the island is hidden manually.","send"),
@@ -57,13 +57,7 @@ public sealed partial class SettingsWindow
             new("merge","Merge identical external alerts","Groups identical alerts within 5 or 15 minutes.","merge"),
             new("apps","Apps in the notification center","Choose which sources are allowed in MayBi.","rule")
         ]),
-        new("Downloads","Completed downloads","Watch a folder for new files and choose its path.","package","downloads",
-        [
-            new("watch","Watch for completed downloads","Checks new files in the selected folder. Subfolders and existing files are ignored.","watch"),
-            new("folder","Download folder","Choose the Windows Downloads folder or another folder.","folder"),
-            new("defaultFolder","Restore Windows Downloads","Uses the system folder, including a relocated folder.","stock")
-        ]),
-        new("Progress on the island","Progress on the island","A thin progress line on the closed island and a list of transfers on hover.","download","downloads",
+        new("Progress on the island","Progress on the island","A thin progress line on the closed island and a list of transfers on hover.","download","delivery",
         [
             new("progressSteam","Steam downloads and updates","Reads Steam's own download state. No Steam account access is needed.","package"),
             new("progressBrowser","Browser downloads","Unfinished files in the downloads folder from Chrome, Edge, Firefox and Opera.","download"),
@@ -104,7 +98,6 @@ public sealed partial class SettingsWindow
         AddNotificationQuietEditors(s,controls,supplements);
         AddNotificationSoundEditors(s,controls,supplements);
         AddNotificationExternalEditors(s,controls,supplements);
-        AddNotificationDownloadEditors(s,controls,supplements);
         BuildIllustratedSettings(NotificationGroups,controls,BuildNotificationSettingPreview,supplements);
     }
 

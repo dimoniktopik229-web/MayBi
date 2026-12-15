@@ -56,41 +56,13 @@ public sealed partial class App : Application
     internal LyricsService Lyrics {get;}=new();
     internal WeatherService Weather {get;private set;}=null!;
     internal CountdownAudio CountdownAudio {get;}=new();
-    internal DownloadArrivals? Downloads {get;private set;}
     private bool diagnosticMode;
-    private string downloadConfiguration="";
-    private int downloadEpoch;
-    private void DownloadReady(string[] paths)
-    {
-        int epoch=downloadEpoch;Dispatcher.BeginInvoke(()=>
-        {
-            if(epoch!=downloadEpoch || !Settings.DownloadsEnabled || Downloads?.Running!=true || paths.Length==0 || !string.Equals(Path.GetDirectoryName(paths[0]),Downloads.Folder,StringComparison.OrdinalIgnoreCase))return;
-            PetEvent(PetCue.Download);
-            Tools?.PublishActivity("download-arrival",Localization.Text(paths.Length==1?"Download complete":"Downloads complete"),"download",paths.Length.ToString(),Path.GetFileName(paths[0]),()=>OpenNotifications(),()=>Tools?.RemoveActivity("download-arrival"),1);
-            PostNotice(new("downloads",paths.Length==1?Localization.Text("Download ready"):Localization.Format("{0} downloads ready",paths.Length),Localization.Text("Folder arrival inferred · drag originals or add to shelf"),paths));
-        });
-    }
-    private void DownloadFailed(string error)
-    {
-        int epoch=downloadEpoch;Dispatcher.BeginInvoke(()=>
-        {
-            if(epoch==downloadEpoch && Settings.DownloadsEnabled)Notify(Localization.Text("Downloads unavailable"),error);
-        });
-    }
     internal void OpenNotifications()=>MayFinder?.ShowPanel("notifications");
     internal void OpenStartNotifications()=>OpenNotifications();
     // Shows exactly how an alert appears on the dock and in the notification center.
     internal void SendTestNotification()
     {
         Notifications.Post(Settings,new("test",Localization.Text("Test notification"),Localization.Text("This is how alerts appear on your dock. Click it, or let it fold away on its own."),null,"MayBi"),overlay?.ManuallyHidden==true,n=>tray?.ShowBalloonTip(4500,n.Title,n.Detail,Forms.ToolTipIcon.Info),DateTimeOffset.UtcNow);
-    }
-    private void ConfigureDownloads()
-    {
-        if(diagnosticMode)return;
-        string key=Settings.DownloadsEnabled+"|"+Settings.DownloadsFolder;if(key==downloadConfiguration)return;downloadConfiguration=key;
-        Downloads?.Configure(false,"");downloadEpoch++;
-        try{Downloads?.Configure(Settings.DownloadsEnabled,Settings.DownloadsEnabled?(Settings.DownloadsFolder.Length==0?DownloadArrivals.KnownFolder():Settings.DownloadsFolder):"");}
-        catch(Exception ex){Notify(Localization.Text("Downloads unavailable"),ex.Message);}
     }
     internal void PostNotice(InternalNotice notice)
     {
@@ -329,13 +301,11 @@ public sealed partial class App : Application
         Updates.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),release.Version+" · "+Localization.Text("Open Settings > Application to review."))));
         Updates.DownloadReady+=()=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update ready to install"),Localization.Text("Open Settings > Application to install and restart when ready."))));
         InitializeActionHints();
-        Downloads=new(DownloadReady,DownloadFailed);
         Tools.InitializeExpandedFeatures();
         ExternalNotifications=new(ex=>Store.Log(ex));
         ExternalNotifications.Arrived+=toast=>{if(ExternalNotificationPolicy.Allowed(Settings,toast.App))PostNotice(new("external",toast.Title,toast.Body,null,toast.App,toast.AppId,toast.Identity));};
         void ConfigureExternal()=>ExternalNotifications?.Configure(Settings.ExternalNotifications && !diagnosticMode);
         SettingsChanged+=ConfigureExternal;ConfigureExternal();
-        ConfigureDownloads();
         InitializeProgress();
         Media.Changed+=()=>PublishUpdate(RuntimeChange.Media);
         TrackColors=new TrackColorDriver(this);
@@ -559,7 +529,7 @@ public sealed partial class App : Application
     }
     private void PublishSettingsUpdate()
     {
-        ConfigureDownloads();if(Settings.NotificationDelivery is "Off" or "Windows" || NotificationPolicy.Quiet(Settings,DateTimeOffset.UtcNow))Notifications.Clear();
+        if(Settings.NotificationDelivery is "Off" or "Windows" || NotificationPolicy.Quiet(Settings,DateTimeOffset.UtcNow))Notifications.Clear();
         Previews?.ApplySettings();AssistantOrb.ApplyLivePetSettings(Settings);SettingsChanged?.Invoke();WeatherTick(true);PublishUpdate(RuntimeChange.Settings);
     }
     internal bool OpenExplorer(string? path = null) => ExplorerLaunch.TryStart(path);
@@ -673,7 +643,7 @@ public sealed partial class App : Application
         Safe(()=>PowerTimer?.Dispose());
         Safe(DisposeRuntimeRecovery);
         Safe(()=>{if(Assistant!=null)Assistant.Changed-=RefreshAssistantTray;Assistant?.Dispose();});Safe(()=>assistantWindow?.Close());
-        Safe(()=>welcomeWindow?.Close());Safe(()=>tick?.Stop());Safe(()=>Weather?.Dispose());Safe(()=>AmbientAudio?.Dispose());Safe(()=>TrackColors?.Dispose());Safe(Lyrics.Dispose);Safe(CountdownAudio.Dispose);Safe(()=>Downloads?.Dispose());Safe(()=>Progress?.Dispose());Safe(()=>ExternalNotifications?.Dispose());Safe(()=>Updates?.Dispose());Safe(()=>ReleaseFeed?.Dispose());
+        Safe(()=>welcomeWindow?.Close());Safe(()=>tick?.Stop());Safe(()=>Weather?.Dispose());Safe(()=>AmbientAudio?.Dispose());Safe(()=>TrackColors?.Dispose());Safe(Lyrics.Dispose);Safe(CountdownAudio.Dispose);Safe(()=>Progress?.Dispose());Safe(()=>ExternalNotifications?.Dispose());Safe(()=>Updates?.Dispose());Safe(()=>ReleaseFeed?.Dispose());
         Safe(()=>{if(Session!=null) SaveSession();});
         Safe(()=>Previews?.Dispose());Safe(()=>overlay?.Cleanup());Safe(()=>Awake?.Dispose());Safe(()=>Productivity?.Dispose());Safe(()=>Media?.Dispose());Safe(()=>Audio?.Dispose());Safe(()=>Brightness?.Dispose());
         Safe(()=>

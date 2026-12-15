@@ -80,7 +80,6 @@
   "ExternalNotificationQuietHours": false,
   "ExternalNotificationMergeMinutes": 5,
   "ExternalNotificationMuted": [],
-  "DownloadsEnabled": true,
   "Preset": "Mac",
   "PresetScheduleEnabled": false,
   "PresetScheduleRules": [],
@@ -474,7 +473,6 @@
   "WeatherCity": "",
   "WeatherLatitude": null,
   "WeatherLongitude": null,
-  "DownloadsFolder": "",
   "CountdownSoundFile": "",
   "RecentColors": [],
   "NotificationsSnoozedUntil": null,
@@ -660,14 +658,14 @@
     "record",
     "event",
     "power",
-    "download",
+    "workspace",
     "transfer"
   ],
   "ActivityEnabledKinds": [
     "record",
     "event",
     "power",
-    "download",
+    "workspace",
     "transfer"
   ],
   "CapsuleAmbient": false,

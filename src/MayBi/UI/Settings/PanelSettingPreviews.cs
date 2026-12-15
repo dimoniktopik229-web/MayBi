@@ -167,9 +167,6 @@ internal static partial class PanelSettingPreviews
             Downloads ready|NotifyDownloads
             Update available|NotifyUpdates
             Important app failures|NotifyFailures
-            """),
-        ..Group("Notifications","Downloads","""
-            Infer completed arrivals in a download folder|DownloadsEnabled
             """)
     ];
 

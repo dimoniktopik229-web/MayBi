@@ -39,14 +39,13 @@ public sealed partial class SettingsWindow
                 NoticePlate(NoticeStack(NoticeText("Break", 11), NoticeText("5 min", strong: true)), "#334434", radius: 5), gap: 6, threshold: 145)),
             "The focus schedule continues. This switch controls its alerts and completion sound."),
         "downloaded" => NoticeEventPreview(id, "downloads", DownloadNotice,
-            NoticeFile("file", "Trip plan.pdf", "New file in the watched folder"), Draft.DownloadsEnabled
-                ? "Folder watching is on in the draft. The notification follows the shared delivery route."
-                : "Turn on folder watching under Downloads to receive these events."),
+            NoticeFile("file", "Trip plan.pdf", "MayBi download"),
+            "The notification follows the shared delivery route."),
         "updates" => NoticeEventPreview(id, "updates", UpdateNotice,
             NoticeFile("package", "Manual check", "Example of receiving information about a new version"),
             "Built-in update checking is disabled in this MayBi build. The example shows the rule for that event."),
         "failures" => NoticeEventPreview(id, "failure", FailureNotice,
-            NoticeFile("caution", "No access to the downloads folder", "Folder watching was interrupted"),
+            NoticeFile("caution", "Important app failures", "The file may have moved or become unavailable."),
             "This switch controls the alert. The source of the event still reports the failure."),
         "test" => IllustratedScene(id, "sample", "Where the test notification appears",
             NoticeColumns(NoticeLabeled("Island is visible", NoticeDesktop(TestNotice, true, false, id)),
@@ -59,7 +58,6 @@ public sealed partial class SettingsWindow
         "snoozed" or "resume" => NoticePausePreview(id),
         "sound" or "volume" or "wav" or "soundTest" => NoticeSoundPreview(id),
         "external" or "permission" or "externalPopup" or "externalText" or "externalQuiet" or "merge" or "apps" => NoticeExternalPreview(id),
-        "watch" or "folder" or "defaultFolder" => NoticeDownloadPreview(id),
         "progressSteam" or "progressBrowser" or "progressCopy" => NoticeProgressPreview(id),
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, null)
     };
@@ -90,12 +88,12 @@ public sealed partial class SettingsWindow
 
     private FrameworkElement NoticeEventPreview(string id, string kind, PreviewNotice sample, FrameworkElement source, string note)
     {
-        bool enabled = InternalNotifications.Enabled(Draft, kind) && (kind != "downloads" || Draft.DownloadsEnabled);
+        bool enabled = InternalNotifications.Enabled(Draft, kind);
         var route = InternalNotifications.Route(Draft.NotificationDelivery, false);
         string resultLabel = !enabled ? "Result"
             : route.Notch ? (route.Windows ? "Island and Windows" : "Island")
             : route.Windows ? "Windows banner" : "MayBi center";
-        string resultState = !enabled ? (kind == "downloads" && Draft.NotifyDownloads ? "Folder watching is off" : "This type of notification is off")
+        string resultState = !enabled ? ("This type of notification is off")
             : route.Notch || route.Windows ? resultLabel : "Keeps a session entry";
         FrameworkElement result = !enabled ? NoticeEmpty(resultState)
             : route.Notch ? NoticeMessage(sample, PreviewNoticeSurface.Island)
@@ -419,28 +417,6 @@ public sealed partial class SettingsWindow
             NoticeColumns(NoticeLabeled("Example sources", list), NoticeLabeled("Import result", NoticeCenter(entries,
                 empty: Draft.ExternalNotifications ? "All three examples are excluded" : "Windows import is off"))),
             "Exclusions apply to MayBi. Windows continues showing notifications from these apps.");
-    }
-
-    private FrameworkElement NoticeDownloadPreview(string id)
-    {
-        bool custom = !string.IsNullOrEmpty(Draft.DownloadsFolder);
-        string folder = custom ? "Project materials" : "Downloads";
-        if (id == "watch")
-        {
-            FrameworkElement Step(string title, string detail) => NoticeSeparated(NoticePaired(NoticeText(title, strong: true), NoticeText(detail, 11, muted: true)));
-            return IllustratedScene(id, "download", "How MayBi detects a new file",
-                NoticeColumns(NoticeFile("folder", folder, "Watched folder"), NoticeStack(
-                        Step("File appears", "Trip plan.pdf"), Step("File is readable", "Size is stable for 2 s"),
-                        Step(Draft.DownloadsEnabled ? "Arrival detected" : "Folder watching is off",
-                            Draft.DownloadsEnabled && Draft.NotifyDownloads ? "MayBi can notify" : "No notification")), ratio: .55),
-                "MayBi checks new files in the selected folder itself. A stable file size alone cannot tell whether the browser finished downloading.");
-        }
-        var files = NoticePlate(NoticeStack(
-            NoticeSeparated(NoticePaired(NoticeIconText("folder", NoticeText(folder, strong: true)), NoticeText(custom ? "Selected folder · example" : "Windows system folder", 11, muted: true))),
-            NoticeSeparated(NoticePaired(NoticeIconText("file", NoticeText("Trip plan.pdf")), NoticeText(Draft.DownloadsEnabled ? "In the folder · checked" : "Folder watching is off", 11, muted: true))),
-            NoticePaired(NoticeIconText("folder", NoticeText("Archive")), NoticeText("Subfolder · outside watching", 11, muted: true))), "#26302F");
-        return IllustratedScene(id, "folder", id == "defaultFolder" ? "Returning to the Windows folder" : "Where new files are checked", files,
-            "MayBi follows the Windows system folder if it moves. Selecting a folder does not move files.");
     }
 
     private FrameworkElement NoticeDesktop(PreviewNotice sample, bool island, bool windows, string id, bool hidden = false,

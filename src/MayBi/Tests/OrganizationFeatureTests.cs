@@ -76,11 +76,5 @@ internal static class OrganizationFeatureTests
             Assert(StartUniversalSearch.Actions("история").Any(e=>e.Id=="tools-history"));Assert(StartUniversalSearch.Actions("powershell -Command remove-item").Length==0);
             Assert(StartUniversalSearch.Settings("Theme").Any());Assert(StartUniversalSearch.Commands.All(e=>e.Id is "files" or "timer" or "focus" or "notifications"||e.Id.StartsWith("tools-",StringComparison.Ordinal)));
         });
-        test("Organization: arrival list deduplicates original paths and caps session metadata",()=>
-        {
-            var history=new DownloadArrivalHistory();string root=Path.GetFullPath(Path.GetTempPath());var now=DateTimeOffset.UtcNow;
-            history.Add(Enumerable.Range(0,140).Select(i=>Path.Combine(root,"synthetic-"+i+".txt")),now);Assert(history.Items.Count==100);
-            string path=history.Items[0].Path;history.Add(new[]{path,path},now.AddSeconds(1));Assert(history.Items.Count==100&&history.Items.Count(e=>e.Path==path)==1);history.Clear();Assert(history.Items.Count==0);
-        });
     }
 }
