@@ -97,9 +97,8 @@ internal static class Stage4Diagnostics
         {
             window.Show();window.OpenCategory("Notifications");
             await Task.Delay(150);window.UpdateLayout();
-            foreach(var section in Diagnostics.Descendants(window).OfType<Expander>().Where(e=>UI.Identity(e) is "section:Notifications" or "section:Progress on the island"))section.IsExpanded=true;
-            window.UpdateLayout();
-            var elements=Diagnostics.Descendants(window).OfType<FrameworkElement>().ToArray();
+            // Settings tiles keep their controls in the logical tree before expansion.
+            var elements=SettingsWindow.SettingTree(window).OfType<FrameworkElement>().ToArray();
             check("Stage4 general delivery and independent transfer controls remain",
                 elements.Any(control=>UI.Identity(control)=="illustrated-control:delivery")&&
                 new[]{"progressSteam","progressBrowser","progressCopy"}.All(id=>elements.Any(control=>UI.Identity(control)=="illustrated-control:"+id)));
