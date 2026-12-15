@@ -39,8 +39,8 @@ internal sealed class StartSparkRimWindow : Window
     // coordinates keep a left-hand secondary screen and mixed DPI unambiguous.
     internal static Rect Strip(Rect work,double scale,bool right)
     {
-        double width=Math.Min(work.Width,720*scale),height=Math.Min(work.Height,272*scale);
-        return new(right?work.Right-width:work.Left,work.Bottom-height,width,height);
+        double height=Math.Min(work.Height,272*scale);
+        return new(work.Left,work.Bottom-height,work.Width,height);
     }
 
     internal static Rect UpperLane(Rect work,double scale,bool right)

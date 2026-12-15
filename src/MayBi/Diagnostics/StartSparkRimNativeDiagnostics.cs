@@ -49,7 +49,7 @@ internal static class StartSparkRimNativeDiagnostics
             check("Rim chase appears along the selected monitor bottom after departure: "+corner,
                 got&&Math.Abs(rect.Bottom-work.Bottom)<=1&&
                  (right?Math.Abs(rect.Right-work.Right)<=1:Math.Abs(rect.Left-work.Left)<=1)&&
-                 rect.Top>=work.Top-1&&rect.Right<=work.Right+1&&rect.Left>=work.Left-1);
+                 rect.Top>=work.Top-1&&Math.Abs(rect.Right-work.Right)<=1&&Math.Abs(rect.Left-work.Left)<=1);
             check("Rim chase is click-through and does not take foreground: "+corner,
               (Native.GetWindowLong(hwnd,-20)&0x08000020)==0x08000020&&afterShow!=hwnd&&Native.GetForegroundWindow()!=hwnd&&!window.EverActivated&&!window.IsHitTestVisible);
             if(original!=afterShow)File.AppendAllText(Path.Combine(directory,"focus-events.txt"),$"{corner}: foreground changed between external windows while the rim window never activated.{Environment.NewLine}");
@@ -59,17 +59,18 @@ internal static class StartSparkRimNativeDiagnostics
                 bool airbornePixelVisible=true;
                 fixture.Menu.DiagnosticExpeditionInput(.01);
                 int phase=0;
-                foreach(double seconds in new[]{.65,1.19,top?3.30:2.42,entry+2.11,entry+7.48,entry+19.93,entry+26.05,duration-1.15})
+                foreach(double seconds in new[]{.65,1.19,top?3.30:2.42,entry+2.11,entry+7.48,entry+13.72,entry+19.93,entry+26.05,duration-1.15})
                 {
                     window=fixture.Menu.DiagnosticRimFrame(seconds/duration);
                     await window.Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
                     await Task.Delay(30);
                     var surface=(FrameworkElement)window.Content;
-                    var bitmap=new RenderTargetBitmap((int)Math.Ceiling(surface.ActualWidth*2),(int)Math.Ceiling(surface.ActualHeight*2),192,192,PixelFormats.Pbgra32);
+                    double scale=Math.Min(2,4800/Math.Max(1,surface.ActualWidth));
+                    var bitmap=new RenderTargetBitmap((int)Math.Ceiling(surface.ActualWidth*scale),(int)Math.Ceiling(surface.ActualHeight*scale),96*scale,96*scale,PixelFormats.Pbgra32);
                     bitmap.Render(surface);
                     // An emissive-only material can have RGB but zero alpha in a
                     // layered window. Require a visibly opaque airborne pixel.
-                    if(phase==0||phase==2||phase==3||phase==4||phase==5)
+                    if(phase==0||phase==2||phase==3||phase==4||phase==5||phase==6)
                     {
                         var bounds=StartSparkRimBounds.Fit(surface.ActualWidth,surface.ActualHeight,false,34);
                         var sample=SparkRimSequence.At(bounds,seconds,right,top).Pose;
@@ -85,7 +86,7 @@ internal static class StartSparkRimNativeDiagnostics
                     frames.Add(Convert.ToHexString(SHA256.HashData(bytes)));
                     File.WriteAllBytes(Path.Combine(directory,$"rim-{corner}-{++phase:00}.png"),bytes);
                 }
-                check("Eight distinct rendered poses: "+corner,frames.Count==8);
+                check("Nine distinct rendered poses: "+corner,frames.Count==9);
                 check("Airborne pixel has visible alpha on transparent desktop: "+corner,airbornePixelVisible);
             }
             fixture.Menu.DiagnosticExpeditionInput(.01);
@@ -105,7 +106,7 @@ internal static class StartSparkRimNativeDiagnostics
         {
             double switchTime=SparkRimSequence.Entry(true,mode);
             var lane=StartSparkRimBounds.Fit(210,1440,false,34);
-            var strip=StartSparkRimBounds.Fit(720,272,false,34);
+            var strip=StartSparkRimBounds.Fit(2560,272,false,34);
             var before=SparkRimSequence.At(lane,switchTime-1e-4,mirrored,true,mode).Pose;
             var after=SparkRimSequence.At(strip,switchTime,mirrored,true,mode).Pose;
             double Offset(double x,StartSparkRimBounds b)=>mirrored?b.W-x:x;
@@ -117,7 +118,7 @@ internal static class StartSparkRimNativeDiagnostics
         }
         var small=StartSparkRimWindow.Strip(new Rect(-2560,40,2560,1390),1.5,false);
         var wide=StartSparkRimWindow.Strip(new Rect(-2560,40,2560,1390),1.5,true);
-        check("Negative monitor coordinates and 150% scale remain lower-anchored",small.Bottom==1430&&small.Left==-2560&&wide.Right==0&&wide.Height==408);
+        check("Negative monitor coordinates and 150% scale remain lower-anchored",small.Bottom==1430&&small.Left==-2560&&wide.Right==0&&wide.Width==2560&&wide.Height==408);
     }
 
     private sealed class IsolatedStartFixture : IDisposable
