@@ -100,20 +100,30 @@ internal sealed partial class MayDockLibraryWindow
         string id=MayDockLibraryPolicy.Id(item);
         string name=DockPersonalization.Name(app.Settings,id,item.Name);
         var button=ButtonFrame(name,true);button.Tag=id;button.Height=ListRowHeight;button.Margin=new(0,2,0,2);
-        button.HorizontalAlignment=HorizontalAlignment.Stretch;button.ToolTip=name;
+        button.HorizontalAlignment=button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         var content=new Grid{Margin=new(12,0,14,0),VerticalAlignment=VerticalAlignment.Center};
         content.ColumnDefinitions.Add(new(){Width=GridLength.Auto});content.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});content.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         var artwork=DockIconVisual.Create(ListArtwork,true,"nav-launch",Muted);artwork.Tag=id;artwork.Margin=new(0,0,14,0);artwork.VerticalAlignment=VerticalAlignment.Center;
         ApplyLibraryArtwork(artwork);content.Children.Add(artwork);
         var title=new TextBlock{Text=name,Foreground=Ink,FontSize=14,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,TextWrapping=TextWrapping.NoWrap};
         ApplySearchHighlight(title,name);Grid.SetColumn(title,1);content.Children.Add(title);
-        var right=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(right,2);content.Children.Add(right);
-        if(IsNewApp(id)){right.Children.Add(NewPill());button.ToolTip=name+" · "+Localization.Text("New app");}
-        if(MayDockCategorization.IsReady||coordinator.Fixture)
-            right.Children.Add(CategoryChip(MayDockCategorization.Category(item,app.Settings)));
-        // The template centres content, so the row stretches its content to
-        // the row width explicitly; long names then trim instead of spilling.
-        button.SizeChanged+=(_,e)=>content.Width=Math.Max(0,e.NewSize.Width-2);
+        var right=new Grid{VerticalAlignment=VerticalAlignment.Center};
+        right.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        right.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        Grid.SetColumn(right,2);content.Children.Add(right);
+        bool isNew=IsNewApp(id);
+        if(isNew)right.Children.Add(NewPill());
+        string? category=MayDockCategorization.IsReady||coordinator.Fixture
+            ?MayDockCategorization.Category(item,app.Settings):null;
+        if(category!=null)
+        {
+            var chip=CategoryChip(category);
+            Grid.SetColumn(chip,1);right.Children.Add(chip);
+        }
+        // The content presenter uses the actual viewport slot after the
+        // scrollbar and button border; never feed its width back on resize.
+        button.ToolTip=name+(category==null?"":" · "+Localization.Text(category))+
+            (isNew?" · "+Localization.Text("New app"):"");
         button.Content=content;
         bool loading=false;
         button.Loaded+=async(_,_)=>{if(loading||artwork.Child is Image||DockIconVisual.IsShared(artwork))return;loading=true;try
