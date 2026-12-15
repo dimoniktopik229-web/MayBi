@@ -55,7 +55,21 @@ internal static class SettingsGalleryDiagnostics
                     check("Sidebar destination "+id,Diagnostics.CurrentSettingsCategory(window)==id);
                     if(id is "Home" or "Cursors" or "ActivityCapsules" or "MayDock" or "FrameGlow" or "Appearance" or "Colors" or "StartMenu" or "Wallpapers" or "SettingsWindowAppearance")
                         Save(window,window.ActualWidth,window.ActualHeight,Path.Combine(directory,id+".png"));
+                    if(id=="Appearance")
+                    {
+                        // The lens rows open with their example in the preview rail.
+                        var lens=Diagnostics.Descendants(window).OfType<Expander>().FirstOrDefault(e=>Diagnostics.Descendants(e).OfType<FrameworkElement>().Any(f=>AutomationProperties.GetAutomationId(f)=="appearance-row:lens"));
+                        if(lens!=null){lens.IsExpanded=true;await Task.Delay(150);window.UpdateLayout();lens.BringIntoView();}
+                        typeof(SettingsWindow).GetMethod("SelectAppearanceRow",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)?.Invoke(window,new object[]{"lens"});
+                        await Task.Delay(1500);window.UpdateLayout();
+                        Save(window,window.ActualWidth,window.ActualHeight,Path.Combine(directory,"Appearance-lens.png"));
+                    }
                     if(id!="MayDock")continue;
+                    if(Diagnostics.Descendants(window).OfType<ArcDial>().FirstOrDefault() is {} dial)
+                    {
+                        dial.BringIntoView();await Task.Delay(150);window.UpdateLayout();
+                        Save(window,window.ActualWidth,window.ActualHeight,Path.Combine(directory,"dock-dials.png"));
+                    }
                     for(int i=0;i<4;i++)
                     {
                         var tab=Diagnostics.Descendants(window).OfType<Button>().SingleOrDefault(b=>AutomationProperties.GetAutomationId(b)=="maydock-tab-"+i);

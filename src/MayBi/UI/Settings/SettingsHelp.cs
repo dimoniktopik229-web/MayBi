@@ -76,6 +76,7 @@ public sealed partial class SettingsWindow
         ["Lens effect on the island"]="Use the lens on the island at the top of the screen.",
         ["Lens effect on capsules"]="Use the lens on the MayFinder capsules and activity capsules.",
         ["Lens effect on panels and widgets"]="Use the lens on MayFinder panels and desktop widgets.",
+        ["Capsule lighting"]="Soft music-colored light inside the capsules. It is the same switch as on the activity capsules page.",
         ["Lens strength"]="How far the edges bend the picture behind the glass.",
         ["Tint over the lens"]="How much of the usual glass color lies over the lens to keep text easy to read.",
         ["Opacity"]="Overall visibility of the island. 100% keeps the surface fully opaque.",

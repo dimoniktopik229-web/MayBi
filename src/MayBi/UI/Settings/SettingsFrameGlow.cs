@@ -209,6 +209,8 @@ public sealed partial class SettingsWindow
         AddSlider(options,"Edge length",s.FrameGlowEdgeSpan,20,100,v=>{s.FrameGlowEdgeSpan=(int)v;Preview();},"%",5);
         AddSlider(options,"Glow speed",s.FrameGlowSpeed,25,300,v=>{s.FrameGlowSpeed=(int)v;Preview();},"%",5);
         options.Children.Add(Check("Breathe with the music",s.FrameGlowMusic,v=>{s.FrameGlowMusic=v;Preview();}));
+        // The same switch as on the activity capsules page: all glow settings now live together here.
+        options.Children.Add(Check("Capsule lighting",s.CapsuleAmbient,v=>{s.CapsuleAmbient=v;Preview();}));
 
         Heading(options,"Smoothness");
         var rates=Settings.FrameGlowFrameRates;

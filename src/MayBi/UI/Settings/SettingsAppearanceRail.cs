@@ -209,6 +209,38 @@ public sealed partial class SettingsWindow
         catch(InvalidOperationException){return Rect.Empty;}
     }
 
+    // The preview card grows and shrinks smoothly when it is folded, opened or resized; checks see the final size at once.
+    private static readonly bool previewEaseOff=Environment.GetCommandLineArgs().Any(flag=>flag is "--self-test" or "--diagnostics" or "--isolated-diagnostics");
+    private EventHandler? previewEase;
+    private RowDefinition? previewEaseRow;
+    private double previewEaseFrom,previewEaseTarget=-1;
+    private long previewEaseStart;
+    private void EasePreviewRow(RowDefinition row,double target)
+    {
+        double now=row.Height.IsAbsolute?row.Height.Value:0;
+        if(previewEase!=null&&ReferenceEquals(previewEaseRow,row)&&previewEaseTarget==target)return;
+        StopPreviewEase();
+        if(previewEaseOff||!Motion.Enabled||!IsVisible||now<=0||target<=0||Math.Abs(now-target)<2)
+        {
+            if(!row.Height.IsAbsolute||row.Height.Value!=target)row.Height=new GridLength(target);
+            return;
+        }
+        previewEaseRow=row;previewEaseFrom=now;previewEaseTarget=target;previewEaseStart=Environment.TickCount64;
+        previewEase=(_,_)=>
+        {
+            double t=Math.Clamp((Environment.TickCount64-previewEaseStart)/220.0,0,1);
+            double eased=1-Math.Pow(1-t,3);
+            row.Height=new GridLength(Math.Round(previewEaseFrom+(previewEaseTarget-previewEaseFrom)*eased,1));
+            if(t>=1)StopPreviewEase();
+        };
+        CompositionTarget.Rendering+=previewEase;
+    }
+    private void StopPreviewEase()
+    {
+        if(previewEase!=null)CompositionTarget.Rendering-=previewEase;
+        previewEase=null;previewEaseRow=null;previewEaseTarget=-1;
+    }
+
     private (double Min,double Max) PreviewHeightLimits(Grid workspace)
     {
         double controlsHeight=ComparingDesktopMenus?64:128;
@@ -234,7 +266,7 @@ public sealed partial class SettingsWindow
         ambienceGeometryViewportLimit=topHeight-130*scale;
         ambienceScene?.SetGeometryViewport(ambienceGeometryViewportLimit);
         if(geometry)geometryPreview?.SetViewportLimit(geometryViewportLimit);
-        if(workspace.RowDefinitions[1].Height!=reservedHeight)workspace.RowDefinitions[1].Height=reservedHeight;
+        EasePreviewRow(workspace.RowDefinitions[1],topHeight);
         if(appearanceRail==null)return;
         appearanceRail.Visibility=showing&&topHeight>=(appearancePreviewCollapsed?40:62)?Visibility.Visible:Visibility.Collapsed;
         if(appearanceRailScroll!=null)appearanceRailScroll.Visibility=appearancePreviewCollapsed?Visibility.Collapsed:Visibility.Visible;
