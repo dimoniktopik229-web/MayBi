@@ -57,6 +57,24 @@ internal sealed class ExternalNotificationWatcher : IDisposable
     private int idle;
     private void Pace(bool quiet){idle=quiet?Math.Min(idle+1,1000):0;var next=TimeSpan.FromMilliseconds(idle<20?1500:3000);if(timer.Interval!=next)timer.Interval=next;}
     internal string Status { get; private set; }="Off";
+    internal event Action<DockSender[]>? CenterChanged;
+    private DockSender[] center=[];
+    private void PublishCenter(DockSender[] next)
+    {
+        if(center.SequenceEqual(next))return;
+        center=next;CenterChanged?.Invoke(next);
+    }
+    private static DockSender? Sender(UserNotification item)
+    {
+        try
+        {
+            var info=item.AppInfo;
+            string id=info?.AppUserModelId??"",name=info?.DisplayInfo?.DisplayName??"";
+            if(ExternalNotificationPolicy.IsOwn(name,id))return null;
+            return new(new(item.Id,id,item.CreationTime),name);
+        }
+        catch{return null;}
+    }
     internal event Action<ExternalToast>? Arrived;
     internal event Action? StatusChanged;
     internal ExternalNotificationWatcher(Action<Exception> log){this.log=log;timer.Tick+=async(_,_)=>await Poll();}
@@ -66,7 +84,7 @@ internal sealed class ExternalNotificationWatcher : IDisposable
         if(enabled==timer.IsEnabled)return;
         seen.Reset();Pace(false);
         if(enabled){timer.Start();_=Poll();}
-        else{timer.Stop();SetStatus("Off");}
+        else{PublishCenter([]);timer.Stop();SetStatus("Off");}
     }
     private void SetStatus(string value){if(Status==value)return;Status=value;StatusChanged?.Invoke();}
     internal static async Task<UserNotificationListenerAccessStatus> AccessAsync()
@@ -80,9 +98,10 @@ internal sealed class ExternalNotificationWatcher : IDisposable
         if(polling || !timer.IsEnabled)return;polling=true;
         try
         {
-            if(await AccessAsync()!=UserNotificationListenerAccessStatus.Allowed){SetStatus("Blocked by Windows");seen.Reset();Pace(true);return;}
+            if(await AccessAsync()!=UserNotificationListenerAccessStatus.Allowed){PublishCenter([]);SetStatus("Blocked by Windows");seen.Reset();Pace(true);return;}
             var list=await UserNotificationListener.Current.GetNotificationsAsync(NotificationKinds.Toast);
             if(!timer.IsEnabled)return;
+            PublishCenter(list.Select(Sender).OfType<DockSender>().OrderBy(s=>s.Identity.Id).ToArray());
             var fresh=seen.Observe(list);SetStatus("On");
             Pace(fresh.Count==0);
             if(fresh.Count==0)return;
@@ -93,7 +112,7 @@ internal sealed class ExternalNotificationWatcher : IDisposable
                 Arrived?.Invoke(toast);
             }
         }
-        catch(Exception ex){SetStatus("Unavailable");log(ex);}
+        catch(Exception ex){PublishCenter([]);SetStatus("Unavailable");log(ex);}
         finally{polling=false;}
     }
     internal static ExternalToast? Read(UserNotification item)
