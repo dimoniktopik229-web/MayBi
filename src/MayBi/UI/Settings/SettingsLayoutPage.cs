@@ -18,6 +18,8 @@ public sealed partial class SettingsWindow
             new("radius","Corner radius","Rounds the island surface. The top notch stays attached to the screen edge.","radius"),
             new("horizontal","Horizontal position","0% is left, 50% is centered and 100% is right.","horizontal"),
             new("top","Top offset","The top notch stays attached to the edge. Other shapes can use a top offset.","top"),
+            new("privacy","Camera and microphone indicator","Show active devices at the edge of the closed island. Hover for app names.","privacy"),
+            new("privacyMic","Show for microphone","Include microphone use when the indicator is on.","privacyMic"),
             new("clock","Clock position","Center keeps the time in the middle while the dock is idle. Music, lyrics, timers and notices take the middle while active, and the time moves right. Closed media None keeps it centered.","clock")
         ]),
         new("Open panel","Expanded island panel","Size, content and spacing.","art-layout-open",
@@ -78,6 +80,9 @@ public sealed partial class SettingsWindow
         editors["radius"]=GeometryRange(s.Radius,0,40,"px",value=>s.Radius=value);
         editors["horizontal"]=GeometryRange(s.Horizontal,0,100,"%",value=>s.Horizontal=value);
         editors["top"]=GeometryRange(s.Top,0,Math.Max(150,SystemParameters.WorkArea.Height-72),"px",value=>{s.Top=value;SyncPlacementFields();});
+        editors["privacy"]=GeometrySwitch(s.PrivacyDotEnabled,value=>{s.PrivacyDotEnabled=value;editors["privacyMic"].View.IsEnabled=value;});
+        editors["privacyMic"]=GeometrySwitch(s.PrivacyDotMicrophone,value=>s.PrivacyDotMicrophone=value);
+        editors["privacyMic"].View.IsEnabled=s.PrivacyDotEnabled;
         editors["clock"]=GeometryChoice("clock",s.ClosedClockPosition,Settings.ClosedClockPositions,Settings.ClosedClockPositions,value=>s.ClosedClockPosition=value);
 
         editors["compact"]=GeometrySwitch(s.CompactLayout,value=>s.CompactLayout=value);

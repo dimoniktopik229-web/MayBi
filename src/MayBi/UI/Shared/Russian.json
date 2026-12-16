@@ -10760,5 +10760,11 @@
   "Alerts you when a transfer reported by MayBi finishes.": "Уведомляет, когда MayBi сообщает о завершении передачи.",
   "The notification follows the shared delivery route.": "Уведомление показывается согласно общим настройкам доставки.",
   "Open the download manager or review system status.": "Откройте менеджер загрузок или посмотрите состояние системы.",
-  "Timer, focus, media, reminders and clipboard use MayBi's existing data. Weather uses the latest forecast for your saved city.": "Таймер, фокус, медиа, напоминания и буфер обмена используют данные MayBi. Погода показывает прогноз для выбранного города."
+  "Timer, focus, media, reminders and clipboard use MayBi's existing data. Weather uses the latest forecast for your saved city.": "Таймер, фокус, медиа, напоминания и буфер обмена используют данные MayBi. Погода показывает прогноз для выбранного города.",
+  "Camera and microphone indicator": "Индикатор камеры и микрофона",
+  "Show for microphone": "Показывать для микрофона",
+  "Show active devices at the edge of the closed island. Hover for app names.": "На краю закрытого острова видны активные устройства. Наведите указатель, чтобы узнать приложения.",
+  "Include microphone use when the indicator is on.": "Показывать использование микрофона, когда индикатор включён.",
+  "Camera and microphone": "Камера и микрофон",
+  "Camera": "Камера"
 }

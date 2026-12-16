@@ -13,6 +13,8 @@ internal static class SettingsRowIcons
 {
     private static readonly Dictionary<string,string> Paths=new(System.StringComparer.Ordinal)
     {
+        ["Camera and microphone indicator"]="M3 6 H15 V18 H3 Z M15 10 L21 7 V17 L15 14 M6 9 H8",
+        ["Show for microphone"]="M9 6 A3 3 0 0 1 15 6 V11 A3 3 0 0 1 9 11 Z M5 10 A7 7 0 0 0 19 10 M12 17 V21 M9 21 H15",
         ["Dock icon size"]="M7 9 H17 V19 H7 Z M3 7 V3 H7 M21 7 V3 H17 M3 21 H5 M19 21 H21",
         ["Pinned section icon size"]="M5 10 H15 V20 H5 Z M17 3 L21 7 M18 4 L15 9 M20 6 L15 9 M15 9 L13 11 M19 15 V20 H14",
         ["Running section icon size"]="M6 4 H18 V16 H6 Z M11 20 H13 M2 10 V4 H4 M22 10 V4 H20",
