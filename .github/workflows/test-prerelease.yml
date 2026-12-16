@@ -1,0 +1,37 @@
+name: Temporary test pre-release
+# Temporary: builds the test branch once and publishes MayBi.exe as a
+# pre-release in this repository. The branch carrying this file is deleted
+# after the run. The auto-updater only reads MayBi-Releases, so it never sees this.
+on:
+  push:
+    branches: [claude/test-prerelease]
+permissions:
+  contents: read
+jobs:
+  prerelease:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: dff5d8a6ffd848ba5f2e48d0eb4c2cae760ef508
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build test
+        shell: pwsh
+        run: ./build.ps1 -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Publish pre-release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP 'maybi/MayBi.exe'
+          $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $size = [math]::Round((Get-Item -LiteralPath $exe).Length / 1MB, 1)
+          $notes = "Тестовая сборка ветки test (коммит dff5d8a, 16 декабря 2026). Не для обычного обновления.`n`nMayBi.exe: $size МБ, SHA-256 $hash"
+          gh release create 'test-2026-12-16-dff5d8a' $exe --repo $env:GITHUB_REPOSITORY --target 'dff5d8a6ffd848ba5f2e48d0eb4c2cae760ef508' --prerelease --latest=false --title 'MayBi test 16 декабря (тестовая сборка)' --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw 'Pre-release creation failed.' }
