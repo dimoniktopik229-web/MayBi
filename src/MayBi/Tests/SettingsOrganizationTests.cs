@@ -121,7 +121,7 @@ internal static class SettingsOrganizationTests
             Assert(SettingsWindow.AuditSections("Visibility").Contains("Floating widget visibility"));
             Assert(SettingsWindow.AuditSections("MayFinder").Contains("Left capsule") && SettingsWindow.AuditSections("MayFinder").Contains("Edge monitoring"));
             Assert(SettingsWindow.AuditSections("MayDock").SequenceEqual(new[]{"MayDock","Utility icons","Pinned items","Application library","Independent displays","Original Windows taskbars"}));
-            Assert(SettingsWindow.AuditSections("MayStage").SequenceEqual(new[]{"Stage placement and visibility","Stage thumbnails","Stage look","Window arranging","Stage groups","Independent displays","MayStage app rules"}));
+            Assert(SettingsWindow.AuditSections("MayStage").SequenceEqual(new[]{"Stage placement and visibility","Stage thumbnails","Always on top","Stage look","Window arranging","Stage groups","Independent displays","MayStage app rules"}));
             Assert(new[]{"Music on the island","Playback visualization","Windows sound","Closed media display","Media sources","Lyrics"}
                 .All(section=>SettingsWindow.AuditSections("Audio").Contains(section)));
             Assert(!SettingsWindow.AuditSections("MayFinder").Contains("MayStage"));

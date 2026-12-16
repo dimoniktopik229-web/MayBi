@@ -840,13 +840,15 @@ internal sealed partial class MayDockWindow:DockSurface
             menu.Items.Add(Menu("Open containing folder",()=>coordinator.Open(new(){Name=Path.GetFileName(directory),Target=directory})));
         if(entry.Windows.Length==1)
         {
-            menu.Items.Add(new System.Windows.Controls.Separator());menu.Items.Add(Menu("Minimize window",()=>coordinator.Minimize(entry.Windows[0],GenieAnchor(anchor))));menu.Items.Add(Menu("Close window",()=>coordinator.CloseWindow(entry.Windows[0])));menu.Items.Add(EndApplicationMenu(entry.Windows[0]));
+            menu.Items.Add(new System.Windows.Controls.Separator());menu.Items.Add(Menu("Minimize window",()=>coordinator.Minimize(entry.Windows[0],GenieAnchor(anchor))));menu.Items.Add(WindowPins.Item(app,entry.Windows[0]));menu.Items.Add(Menu("Close window",()=>coordinator.CloseWindow(entry.Windows[0])));menu.Items.Add(EndApplicationMenu(entry.Windows[0]));
         }
         else if(entry.Windows.Length>1)
         {
+            var top=new MenuItem{Header=Localization.Text("Always on top")};
+            foreach(var win in entry.Windows)top.Items.Add(WindowPins.Item(app,win,true));
             var minimize=new MenuItem{Header=Localization.Text("Minimize window")};var close=new MenuItem{Header=Localization.Text("Close window")};var end=new MenuItem{Header=Localization.Text("End application")};
             foreach(var win in entry.Windows){var w=win;var m=new MenuItem{Header=w.Title};m.Click+=(_,_)=>coordinator.Minimize(w,GenieAnchor(anchor));minimize.Items.Add(m);var c=new MenuItem{Header=w.Title};c.Click+=(_,_)=>coordinator.CloseWindow(w);close.Items.Add(c);var terminate=EndApplicationMenu(w);terminate.Header=w.Title;end.Items.Add(terminate);}
-            menu.Items.Add(new System.Windows.Controls.Separator());menu.Items.Add(minimize);menu.Items.Add(close);menu.Items.Add(end);
+            menu.Items.Add(new System.Windows.Controls.Separator());menu.Items.Add(minimize);menu.Items.Add(top);menu.Items.Add(close);menu.Items.Add(end);
         }
         if(GlassDockMenus)OrganizeGlassItemMenu(menu,ItemName(id,entry.Shortcut.Name),"Appearance","Position","Add to app folder or launch set","MayStage application preference","Open containing folder");
         PresentMenu(anchor,menu);
@@ -1009,6 +1011,7 @@ internal sealed partial class MayDockWindow:DockSurface
         private readonly IMayDockSurfaceSettings settings;
         private readonly string? sampleCaption;
         private readonly Settings themeSettings;
+        private readonly Border pinBadge=WindowPins.Badge();
         private readonly Grid iconHost;
         internal Border Artwork {get;}
         internal DockMotionItem MotionItem {get;}
@@ -1056,6 +1059,7 @@ internal sealed partial class MayDockWindow:DockSurface
             }
             count=UI.Text("",10,MayFinderAppearance.Ink);count.FontWeight=FontWeights.SemiBold;
             var badge=new Border{CornerRadius=new(7),Background=MayFinderAppearance.Surface,BorderBrush=MayFinderAppearance.Line,BorderThickness=new(.7),Padding=new(4,1,4,1),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Child=count};iconHost.Children.Add(badge);count.Text="";badge.Visibility=Visibility.Collapsed;CountBadge=badge;
+            iconHost.Children.Add(pinBadge);
             var edge=settings.MayDockEdge;
             indicator=new Border{Width=horizontal?8:2,Height=horizontal?2:8,Margin=edge switch{"Top"=>new(0,0,0,4),"Left"=>new(0,0,4,0),"Right"=>new(4,0,0,0),_=>new(0,4,0,0)},CornerRadius=new(1),Background=MayFinderAppearance.Muted,Opacity=0,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
             if(indicatorStyle=="Count")
@@ -1105,7 +1109,9 @@ internal sealed partial class MayDockWindow:DockSurface
         private (int Count,bool Active,bool Preview,string Caption,Color? Accent)? lastVisual;
         internal void Update(DockEntry item,IntPtr foreground)
         {
-            Entry=item;int n=item.Windows.Length;bool active=item.Windows.Any(w=>w.Handle==foreground);
+            Entry=item;int n=item.Windows.Length;
+            pinBadge.Visibility=owner?.app.PinnedWindows is {} pins&&item.Windows.Any(pins.Pinned)?Visibility.Visible:Visibility.Collapsed;
+            bool active=item.Windows.Any(w=>w.Handle==foreground);
             string caption=owner?.ItemName(ItemId(item),item.Shortcut.Name)??sampleCaption??item.Shortcut.Name;
             var palette=Accessibility.HighContrast||ThemePalette.UsesDefault(ThemeSurface.Dock,themeSettings)&&!ThemePalette.FollowsMusic(ThemeSurface.Dock,themeSettings)
                 ?null:ThemePalette.LiveAccentBrush(ThemeSurface.Dock,themeSettings);

@@ -77,6 +77,8 @@ public sealed partial class SettingsWindow
         Add("Left capsule","MayFinder","Left capsule","Left capsule content","network focus timer media reminder downloads clipboard quiet battery weather quick actions hidden слева сеть капсула фокус таймер погода буфер заряд");
         foreach(var widget in new[]{"CPU","RAM","GPU","network","disk activity"})Add("Show "+widget+" widget","StartMenu","Start monitoring","Show "+widget+" widget","start monitoring пуск мониторинг "+widget);
         Add("Edge monitoring","MayFinder","Edge monitoring","Pin CPU","pins edge мониторинг закрепить край диск сеть");
+        Add("Highlight pinned windows","MayStage","Always on top","Highlight pinned windows","pin topmost поверх остальных закрепление рамка");
+        Add("Use MayBi accent","MayStage","Always on top","Use MayBi accent","pin color цвет рамки закреплённых окон");
         Add("Global interval","MayFinder","Refresh frequency","Global interval","monitoring interval refresh polling CPU RAM GPU network disk частота интервал обновления процессор память сеть диск");
         foreach(var (category,groups) in new[]{("Notifications",NotificationGroups),("Performance",PerformanceGroups)})
         {

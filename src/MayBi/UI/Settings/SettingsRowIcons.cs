@@ -13,6 +13,7 @@ internal static class SettingsRowIcons
 {
     private static readonly Dictionary<string,string> Paths=new(System.StringComparer.Ordinal)
     {
+        ["Highlight pinned windows"]="M3 4 H21 V20 H3 Z M9 7 H15 M10 7 V11 L8 13 H16 L14 11 V7 M12 13 V17",
         ["Dock icon size"]="M7 9 H17 V19 H7 Z M3 7 V3 H7 M21 7 V3 H17 M3 21 H5 M19 21 H21",
         ["Pinned section icon size"]="M5 10 H15 V20 H5 Z M17 3 L21 7 M18 4 L15 9 M20 6 L15 9 M15 9 L13 11 M19 15 V20 H14",
         ["Running section icon size"]="M6 4 H18 V16 H6 Z M11 20 H13 M2 10 V4 H4 M22 10 V4 H20",

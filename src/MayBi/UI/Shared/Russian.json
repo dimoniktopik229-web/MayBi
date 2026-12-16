@@ -3890,7 +3890,7 @@
   "Al pasar el cursor": "Пасар эль курсор",
   "Almacenamiento local": "Местный Альмасенамиенто",
   "Alto contraste": "Альтовый контраст",
-  "Always on top": "Всегда на высоте",
+  "Always on top": "Поверх остальных окон",
   "An interface is unavailable": "Интерфейс недоступен.",
   "Anda dapat menambahkan hingga 40 pintasan.": "Анда дапат менамбахкан хинга 40 пинтасан.",
   "Anda menggunakan versi stabil terbaru.": "И снова стабильная версия.",
@@ -8777,6 +8777,7 @@
   "Included in light coverage": "В списке подсветки",
   "Excluded from light coverage": "Вне списка подсветки",
   "MayBi accent": "Акцент MayBi",
+  "Use MayBi accent": "Использовать акцент MayBi",
   "Own color": "Свой цвет",
   "Two own colors": "Два своих цвета",
   "Two album colors": "Два цвета обложки",
@@ -10760,5 +10761,12 @@
   "Alerts you when a transfer reported by MayBi finishes.": "Уведомляет, когда MayBi сообщает о завершении передачи.",
   "The notification follows the shared delivery route.": "Уведомление показывается согласно общим настройкам доставки.",
   "Open the download manager or review system status.": "Откройте менеджер загрузок или посмотрите состояние системы.",
-  "Timer, focus, media, reminders and clipboard use MayBi's existing data. Weather uses the latest forecast for your saved city.": "Таймер, фокус, медиа, напоминания и буфер обмена используют данные MayBi. Погода показывает прогноз для выбранного города."
+  "Timer, focus, media, reminders and clipboard use MayBi's existing data. Weather uses the latest forecast for your saved city.": "Таймер, фокус, медиа, напоминания и буфер обмена используют данные MayBi. Погода показывает прогноз для выбранного города.",
+  "Highlight pinned windows": "Подсвечивать закреплённые окна",
+  "Pinned window border color": "Цвет рамки закреплённых окон",
+  "Windows running as administrator cannot be pinned.": "Нельзя закрепить окно приложения, запущенного от имени администратора.",
+  "MayBi cannot verify this window’s permissions.": "MayBi не удалось проверить права этого окна.",
+  "This window is already kept on top by another app.": "Другое приложение уже удерживает это окно поверх остальных.",
+  "Window highlight": "Подсветка окна",
+  "Choose the border of windows pinned above others.": "Настройте рамку окон, закреплённых поверх остальных."
 }

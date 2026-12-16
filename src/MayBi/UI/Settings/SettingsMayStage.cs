@@ -41,6 +41,25 @@ public sealed partial class SettingsWindow
         look.Children.Add(Check("Show titles on hover",shared.MayStageTitlesOnHover,value=>shared.MayStageTitlesOnHover=value));
         look.Children.Add(UI.Caption("Titles on hover keep the Stage clean and show a window name only under the pointer. It has no effect while titles are always shown.",11,UI.Muted));
         SelectPanelOption(look,"Stage order",[("Opened","In opening order"),("Recent","Recently used first")],shared.MayStageOrder,value=>shared.MayStageOrder=value);
+        var highlights=new StackPanel();
+        var choices=new StackPanel{IsEnabled=shared.HighlightPinnedWindows};
+        var custom=new StackPanel{Visibility=shared.PinnedWindowColor=="Accent"?Visibility.Collapsed:Visibility.Visible};
+        var initial=WindowPinPolicy.ColorFor(shared,ThemePalette.LiveAccent(ThemeSurface.Island,shared));
+        string selected=$"#{initial.R:X2}{initial.G:X2}{initial.B:X2}";
+        highlights.Children.Add(Check("Highlight pinned windows",shared.HighlightPinnedWindows,value=>
+            {shared.HighlightPinnedWindows=value;choices.IsEnabled=value;}));
+        choices.Children.Add(Check("Use MayBi accent",shared.PinnedWindowColor=="Accent",value=>
+        {
+            shared.PinnedWindowColor=value?"Accent":selected;
+            custom.Visibility=value?Visibility.Collapsed:Visibility.Visible;
+        }));
+        ColorControl(custom,"Pinned window border color",selected,value=>
+        {
+            if(value.Length==9&&value[0]=='#')value="#"+value[3..];
+            if(FrameGlowPresets.ParseColor(value)!=null)shared.PinnedWindowColor=selected=value;
+        },FrameGlowSwatches);
+        choices.Children.Add(custom);highlights.Children.Add(choices);
+        page.Children.Add(Section("Always on top",highlights));
         page.Children.Add(Section("Stage look",look));
 
         var arranging=new StackPanel();

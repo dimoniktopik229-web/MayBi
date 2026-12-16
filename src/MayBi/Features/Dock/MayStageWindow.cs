@@ -545,6 +545,7 @@ internal sealed partial class MayStageWindow:DockSurface
         var window=card.Window;var menu=new ContextMenu{Placement=DockPlacement.InwardPopup(SurfaceSettings.MayStageEdge)};
         void Item(string name,Action action){var item=new MenuItem{Header=Localization.Text(name)};item.Click+=(_,_)=>{CloseStageMenu();action();};menu.Items.Add(item);}
         Item("Open window",()=>coordinator.SelectWindow(window));Item("Minimize window",()=>coordinator.Minimize(window));
+        menu.Items.Add(WindowPins.Item(app,window,close:CloseStageMenu));
         AppendCollectionMenu(menu,window);
         AppendArrangeMenu(menu,window);
         if(DockPinPolicy.Valid(window.Shortcut)){Item("Keep in MayDock",()=>coordinator.AddPin(window.Shortcut,source:this));menu.Items.Add(DockSelectedCustomizationUi.StageMenu(app,SurfaceSettings,DockPinPolicy.Identity(window.Shortcut)));}
@@ -582,6 +583,7 @@ internal sealed partial class MayStageWindow:DockSurface
         private readonly IMayDockSurfaceSettings settings;
         private readonly FrameworkElement? sampleBody;
         private readonly TextBlock windowTitle;
+        private readonly Border pinBadge=WindowPins.Badge();
         private readonly Border badge;
         private readonly Border marker;
         private readonly StackPanel fallback;
@@ -635,6 +637,7 @@ internal sealed partial class MayStageWindow:DockSurface
             var badgeLayout=new Grid();mini=new Grid{Width=dimensions.BadgeSize-10,Height=dimensions.BadgeSize-10,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
             mini.Children.Add(Icons.Create("screen",17,MayFinderAppearance.Ink));badgeLayout.Children.Add(mini);
             marker=new Border{Width=6,Height=6,CornerRadius=new(3),Background=ActiveOutline,VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Right,Margin=new(0,0,2,2),Visibility=Visibility.Collapsed};badgeLayout.Children.Add(marker);
+            badgeLayout.Children.Add(pinBadge);
             badge=new Border{CornerRadius=new(look.BadgeRadius),Background=CardMaterial,BorderBrush=CardEdge,BorderThickness=new(.8),Child=badgeLayout};Place(badge,dimensions.Badge);
             Root=new StageCardButton(owner){Content=content,Background=Brushes.Transparent,BorderThickness=new(0),Padding=new(0),Width=dimensions.Width,Height=dimensions.Height,HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch,Cursor=Cursors.Hand};
             var template=new ControlTemplate(typeof(Button)){VisualTree=new FrameworkElementFactory(typeof(ContentPresenter))};Root.Template=template;
@@ -718,6 +721,7 @@ internal sealed partial class MayStageWindow:DockSurface
         internal void Highlight(bool on)=>UpdateOutline(on);
         internal void Update(DockWindow current,bool active)
         {
+            pinBadge.Visibility=owner?.app.PinnedWindows?.Pinned(current)==true?Visibility.Visible:Visibility.Collapsed;
             if(updated&&Window==current&&isActive==active)return;updated=true;
             Window=current;isActive=active;windowTitle.Text=owner?.CardCaption(current)??current.Title;
             string state=Localization.Text(current.Minimized?"Minimized window state":active?"Active window state":"Opened window state");
