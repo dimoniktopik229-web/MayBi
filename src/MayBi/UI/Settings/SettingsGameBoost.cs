@@ -16,9 +16,11 @@ public sealed partial class SettingsWindow
     [
         new("Game mode","Game mode","While a game is in front, MayBi turns off what costs frames and puts it all back afterwards.","gamepad","motion-performance",
         [
-            new("boost","Game mode","Starts a few seconds after a fullscreen game comes to the front and ends when you leave it.","gamepad"),
-            new("boostScope","Start for","Any fullscreen game, or only the games in your list.","nav-launch"),
+            new("boost","Game mode","Starts a few seconds after a game comes to the front and ends when you leave it. Fullscreen video only hides MayBi.","gamepad"),
+            new("boostScope","Start for","Any game MayBi recognises, or only the games in your list.","nav-launch"),
             new("boostGames","My games","Games that always start game mode, even in a window.","gamepad"),
+            new("boostNever","Never start for","Apps that never start game mode, even in fullscreen. Browsers and players are here from the start.","x"),
+            new("boostNotice","Show in the island","After the game, a short note says what was put back.","bell"),
             new("boostGameMode","Windows Game Mode","Lets Windows give the game the processor first.","gamepad"),
             new("boostRecording","No background recording","Stops Xbox Game Bar from recording the last minutes in the background.","settings-capture"),
             new("boostPower","High performance power plan","Switches the power plan while you play and returns your own plan after.","power"),
@@ -44,8 +46,10 @@ public sealed partial class SettingsWindow
     private void AddGameBoostEditors(Dictionary<string,FrameworkElement> editors)
     {
         editors["boost"]=GeneralSwitch(Draft.GameBoostEnabled,value=>Draft.GameBoostEnabled=value);
-        editors["boostScope"]=IllustratedChoice(new[]{("Any","Any fullscreen game"),("Mine","Only my games")},Draft.GameBoostScope,value=>Draft.GameBoostScope=value);
-        editors["boostGames"]=GameListEditor();
+        editors["boostScope"]=IllustratedChoice(new[]{("Any","Any recognised game"),("Mine","Only my games")},Draft.GameBoostScope,value=>Draft.GameBoostScope=value);
+        editors["boostGames"]=GameListEditor(()=>Draft.GameBoostGames,"Add game","Remove game","game-boost-add-game");
+        editors["boostNever"]=GameListEditor(()=>Draft.GameBoostNever,"Add app","Remove app","game-boost-add-never");
+        editors["boostNotice"]=GeneralSwitch(Draft.GameBoostIslandNotice,value=>Draft.GameBoostIslandNotice=value);
         editors["boostGameMode"]=GeneralSwitch(Draft.GameBoostWindowsGameMode,value=>Draft.GameBoostWindowsGameMode=value);
         editors["boostRecording"]=GeneralSwitch(Draft.GameBoostNoBackgroundRecording,value=>Draft.GameBoostNoBackgroundRecording=value);
         editors["boostPower"]=GeneralSwitch(Draft.GameBoostHighPerformancePower,value=>Draft.GameBoostHighPerformancePower=value);
@@ -72,26 +76,27 @@ public sealed partial class SettingsWindow
         editors["boostApps"]=new StackPanel{Orientation=Orientation.Horizontal,Children={apps,appsSwitch}};
     }
 
-    // Chips for each listed game and an Add button with the apps open right now or a file picker.
-    private FrameworkElement GameListEditor()
+    // Chips for each listed app and an Add button with the apps open right now or a file picker.
+    // Used for "My games" and for "Never start for".
+    private FrameworkElement GameListEditor(Func<List<string>> items,string addLabel,string removeLabel,string automationId)
     {
         var host=new WrapPanel{MaxWidth=300,HorizontalAlignment=HorizontalAlignment.Right};
         void Rebuild()
         {
             host.Children.Clear();
-            foreach(string game in Draft.GameBoostGames)
+            foreach(string game in items().ToList())
             {
                 string name=game;
-                var remove=UI.CaptionButton("Remove game",()=>{Draft.GameBoostGames.RemoveAll(g=>g.Equals(name,StringComparison.OrdinalIgnoreCase));Save();Rebuild();});
+                var remove=UI.CaptionButton(removeLabel,()=>{items().RemoveAll(g=>g.Equals(name,StringComparison.OrdinalIgnoreCase));Save();Rebuild();});
                 remove.Content=Icons.Create("x",10,SettingsTheme.Quiet);
                 remove.Padding=new(4,0,2,0);remove.BorderThickness=new(0);remove.Background=Brushes.Transparent;remove.MinHeight=0;
-                AutomationProperties.SetName(remove,Localization.Text("Remove game")+": "+name);
+                AutomationProperties.SetName(remove,Localization.Text(removeLabel)+": "+name);
                 var chip=new Border{CornerRadius=new(12),Padding=new(10,3,4,4),Margin=new(0,0,6,6),Background=SettingsTheme.IconSurface,BorderBrush=SettingsTheme.Line,BorderThickness=new(.7),
                     Child=new StackPanel{Orientation=Orientation.Horizontal,Children={UI.Caption(name,12,SettingsTheme.Bone),remove}}};
                 host.Children.Add(chip);
             }
-            var add=UI.CaptionButton("Add game",()=>{});
-            add.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={Icons.Create("plus",12,SettingsTheme.Bone),new TextBlock{Text=Localization.Text("Add game"),Margin=new(6,0,0,0),FontSize=12,Foreground=SettingsTheme.Bone}}};
+            var add=UI.CaptionButton(addLabel,()=>{});
+            add.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={Icons.Create("plus",12,SettingsTheme.Bone),new TextBlock{Text=Localization.Text(addLabel),Margin=new(6,0,0,0),FontSize=12,Foreground=SettingsTheme.Bone}}};
             add.Padding=new(10,4,12,5);add.Tag=new CornerRadius(12);add.Margin=new(0,0,6,6);
             add.Click+=(_,_)=>
             {
@@ -99,12 +104,13 @@ public sealed partial class SettingsWindow
                 void Put(string process)
                 {
                     process=GameBoostPolicy.ProcessName(process);
-                    if(process.Length==0||Draft.GameBoostGames.Contains(process,StringComparer.OrdinalIgnoreCase)||Draft.GameBoostGames.Count>=64)return;
-                    Draft.GameBoostGames.Add(process);Save();Rebuild();
+                    var list=items();
+                    if(process.Length==0||list.Contains(process,StringComparer.OrdinalIgnoreCase)||list.Count>=64)return;
+                    list.Add(process);Save();Rebuild();
                 }
                 var running=System.Diagnostics.Process.GetProcesses().Where(p=>{try{return p.MainWindowHandle!=IntPtr.Zero&&p.Id!=Environment.ProcessId;}catch(InvalidOperationException){return false;}})
                     .Select(p=>{string n=p.ProcessName;string title;try{title=p.MainWindowTitle;}catch(InvalidOperationException){title="";}p.Dispose();return (n,title);})
-                    .Where(x=>GameBoostPolicy.MayClose(x.n,null)&&!Draft.GameBoostGames.Contains(x.n,StringComparer.OrdinalIgnoreCase))
+                    .Where(x=>GameBoostPolicy.MayClose(x.n,null)&&!items().Contains(x.n,StringComparer.OrdinalIgnoreCase))
                     .DistinctBy(x=>x.n,StringComparer.OrdinalIgnoreCase).OrderBy(x=>x.n,StringComparer.OrdinalIgnoreCase).Take(20).ToList();
                 if(running.Count>0)menu.Items.Add(new MenuItem{Header=Localization.Text("Open now"),IsEnabled=false});
                 foreach(var (n,title) in running)
@@ -113,16 +119,17 @@ public sealed partial class SettingsWindow
                     string chosen=n;item.Click+=(_,_)=>Put(chosen);menu.Items.Add(item);
                 }
                 if(running.Count>0)menu.Items.Add(new Separator());
-                var browse=new MenuItem{Header=Localization.Text("Choose a game file…")};
+                string pick=addLabel=="Add game"?"Choose a game file…":"Choose a program file…";
+                var browse=new MenuItem{Header=Localization.Text(pick)};
                 browse.Click+=(_,_)=>
                 {
-                    var dialog=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text("Choose a game file…"),Filter=Localization.Text("Programs")+"|*.exe"};
+                    var dialog=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text(pick),Filter=Localization.Text("Programs")+"|*.exe"};
                     if(dialog.ShowDialog(this)==true)Put(dialog.FileName);
                 };
                 menu.Items.Add(browse);
                 menu.IsOpen=true;
             };
-            AutomationProperties.SetAutomationId(add,"game-boost-add-game");
+            AutomationProperties.SetAutomationId(add,automationId);
             host.Children.Add(add);
         }
         Rebuild();
@@ -165,6 +172,7 @@ public sealed partial class SettingsWindow
             UI.Caption(Draft.GameBoostEnabled?"Everything returns when the game closes.":"Turn on Game mode to use these.",11,SettingsTheme.Quiet)
         }});
         list.Children.Add(head);
+        if(app.GameBoost is {} runtime)list.Children.Add(GameBoostStatus(runtime));
         foreach(var item in items)
         {
             bool selected=item.Id==id;
@@ -189,5 +197,45 @@ public sealed partial class SettingsWindow
         }
         return new Border{CornerRadius=new(16),Padding=new(16),Background=SettingsTheme.Card,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1),
             MaxWidth=420,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Child=list};
+    }
+
+    // What game mode is doing right now, or what the last session put back. Refreshes itself while shown.
+    private static FrameworkElement GameBoostStatus(GameBoostRuntime runtime)
+    {
+        var host=new ContentControl{Margin=new(0,0,0,10)};
+        void Render()
+        {
+            if(runtime.Session is not {} session){host.Content=null;host.Visibility=Visibility.Collapsed;return;}
+            host.Visibility=Visibility.Visible;
+            bool live=session.Ended==null;
+            var body=new StackPanel();
+            var top=new StackPanel{Orientation=Orientation.Horizontal};
+            top.Children.Add(new Border{Width=8,Height=8,CornerRadius=new(4),Margin=new(0,0,8,0),VerticalAlignment=VerticalAlignment.Center,
+                Background=live?SettingsTheme.Lime:SettingsTheme.Quiet});
+            top.Children.Add(UI.Caption(live?"Running now":"Last game",11,SettingsTheme.Quiet));
+            body.Children.Add(top);
+            var name=UI.Text(session.Game,14,SettingsTheme.Bone);
+            name.Margin=new(0,4,0,0);name.TextTrimming=TextTrimming.CharacterEllipsis;name.TextWrapping=TextWrapping.NoWrap;
+            body.Children.Add(name);
+            var facts=new List<string>{Localization.Text(GameBoostRuntime.Explain(session.Reason))};
+            facts.Add(GameBoostRuntime.Duration((session.Ended??DateTimeOffset.Now)-session.Started));
+            facts.Add(live?string.Format(Localization.Text("{0} changes made"),session.Changes)
+                :session.Changes>0?string.Format(Localization.Text("put back {0} changes"),session.Changes):Localization.Text("nothing to put back"));
+            body.Children.Add(UI.Text(string.Join(" · ",facts),11,SettingsTheme.Quiet));
+            foreach(string note in session.Notes)
+            {
+                var line=UI.Text(Localization.Text(note),11,SettingsTheme.Quiet);
+                line.Margin=new(0,4,0,0);
+                body.Children.Add(line);
+            }
+            host.Content=new Border{CornerRadius=new(12),Padding=new(12,10,12,10),Background=live?SettingsTheme.LimeWash:SettingsTheme.IconSurface,Child=body};
+        }
+        var tick=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromSeconds(30)};
+        tick.Tick+=(_,_)=>Render();
+        void Changed()=>host.Dispatcher.BeginInvoke(new Action(Render));
+        host.Loaded+=(_,_)=>{runtime.SessionChanged+=Changed;tick.Start();Render();};
+        host.Unloaded+=(_,_)=>{runtime.SessionChanged-=Changed;tick.Stop();};
+        Render();
+        return host;
     }
 }

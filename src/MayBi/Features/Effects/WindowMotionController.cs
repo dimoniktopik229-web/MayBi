@@ -79,7 +79,7 @@ internal sealed class WindowMotionController:IDisposable
         return !settings.WindowMotionEnabled?"Off":
             Accessibility.HighContrast?"Contrast":
             !Motion.Enabled?"Motion":
-            settings.WindowMotionPauseGames&&(app.GameForegroundPaused||settings.GameBoostEnabled||app.GameBoost?.Boost.Active==true)?"Game":
+            settings.WindowMotionPauseGames&&(app.GameForegroundPaused||app.GameBoost?.Boost.Active==true)?"Game":
             settings.WindowMotionPauseFullscreen&&app.GameForegroundPaused?"Fullscreen":
             settings.WindowMotionPauseBattery&&SystemParameters.PowerLineStatus==PowerLineStatus.Offline?"Battery":"";
     }
