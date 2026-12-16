@@ -1,14 +1,15 @@
 using Microsoft.Win32;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
-using System.ServiceProcess;
 
-if(args.Contains("--self-test")){StartupSessionPolicy.Tests();return;}
-ServiceBase.Run(new MayBiStartupService());
+// Native AOT: the service is one small executable with no bundled .NET runtime to extract.
+if(args.Contains("--self-test")){StartupSessionPolicy.Tests();ScheduledTask.SelfTest();return 0;}
+if(args.Contains("--scheduler-run-test")){ScheduledTask.RunTest(args);return 0;}
+return ServiceHost.Run(new MayBiStartupService());
 
-internal sealed class MayBiStartupService : ServiceBase
+internal sealed class MayBiStartupService
 {
+    internal const string ServiceName="MayBiStartup";
     private const int TaskRunUseSessionId=0x4;
     private const int TaskRunUserSid=0x8;
     private const int MaxAttempts=13;
@@ -17,30 +18,28 @@ internal sealed class MayBiStartupService : ServiceBase
     private readonly HashSet<int> launched=[];
     private readonly object gate=new();
 
-    internal MayBiStartupService(){ServiceName="MayBiStartup";CanHandleSessionChangeEvent=true;CanStop=true;AutoLog=true;}
-
-    protected override void OnStart(string[] args)
+    internal void OnStart()
     {
         // Catch an interactive console logon which completed before SCM started us.
         uint console=SessionIdentity.WTSGetActiveConsoleSessionId();
         if(console>0 && console<int.MaxValue)QueueLaunch((int)console,"ServiceStart");
     }
 
-    protected override void OnStop()
+    internal void OnStop()
     {
         lock(gate){pending.Clear();launched.Clear();}
     }
 
-    protected override void OnSessionChange(SessionChangeDescription change)
+    internal void OnSessionChange(SessionChangeReason reason,int sessionId)
     {
-        if(change.Reason==SessionChangeReason.SessionLogoff)
+        if(reason==SessionChangeReason.SessionLogoff)
         {
-            lock(gate){pending.Remove(change.SessionId);launched.Remove(change.SessionId);}
+            lock(gate){pending.Remove(sessionId);launched.Remove(sessionId);}
             _=Task.Run(()=>Report("Received SessionLogoff notification.",100));
             return;
         }
-        string? signal=StartupSessionPolicy.LaunchSignal(change.Reason);
-        if(signal!=null)QueueLaunch(change.SessionId,signal);
+        string? signal=StartupSessionPolicy.LaunchSignal(reason);
+        if(signal!=null)QueueLaunch(sessionId,signal);
     }
 
     private void QueueLaunch(int session,string signal)
@@ -65,11 +64,11 @@ internal sealed class MayBiStartupService : ServiceBase
         {
             // The only machine configuration is written by the administrator beneath HKLM.
             // No command, assembly, DLL, or executable is loaded from the user's profile.
-            using var config=Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\MayBiStartup\Parameters");
-            string? sid=config?.GetValue("UserSid") as string;
+            string? sid;
+            using(var config=Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\MayBiStartup\Parameters"))sid=config?.GetValue("UserSid") as string;
             if(!StartupSessionPolicy.Allowed(session,sid))
             {
-                Report($"{signal}: the service has no valid intended account.",104,EventLogEntryType.Warning);
+                Report($"{signal}: the service has no valid intended account.",104,EventKind.Warning);
                 return;
             }
 
@@ -87,13 +86,13 @@ internal sealed class MayBiStartupService : ServiceBase
                 if(!StartupSessionPolicy.ShouldRetry(result))
                 {
                     Report($"{signal}: {result}.",result==StartupAttempt.Submitted?102:103,
-                        result==StartupAttempt.InvalidTask?EventLogEntryType.Warning:EventLogEntryType.Information);
+                        result==StartupAttempt.InvalidTask?EventKind.Warning:EventKind.Information);
                     return;
                 }
                 string errorSuffix=errorCode==0?"":$" (0x{errorCode:X8})";
                 if(attempt==MaxAttempts)
                 {
-                    Report($"{signal}: timed out after {MaxAttempts} attempts. Last state: {result}{errorSuffix}.",104,EventLogEntryType.Warning);
+                    Report($"{signal}: timed out after {MaxAttempts} attempts. Last state: {result}{errorSuffix}.",104,EventKind.Warning);
                     return;
                 }
                 if(previous!=result || previousError!=errorCode)
@@ -105,7 +104,7 @@ internal sealed class MayBiStartupService : ServiceBase
         }
         catch(Exception error)
         {
-            Report($"{signal}: launch aborted (0x{error.HResult:X8}).",104,EventLogEntryType.Warning);
+            Report($"{signal}: launch aborted (0x{error.HResult:X8}).",104,EventKind.Warning);
         }
         finally
         {
@@ -124,27 +123,19 @@ internal sealed class MayBiStartupService : ServiceBase
         var consent=ReadConsent(sid);
         if(consent!=StartupAttempt.Ready)return consent;
 
-        object? scheduler=null,folder=null,task=null,definition=null,principal=null,running=null;
-        try
+        using var task=ScheduledTask.Open(@"\MayBi","Startup-"+sid);
+        // Never run a replaced task under SYSTEM or an elevated principal.
+        if(!StartupSessionPolicy.AllowedPrincipal(sid,task.PrincipalUserId,task.LogonType,task.RunLevel))
+            return StartupAttempt.InvalidTask;
+        lock(gate)
         {
-            scheduler=Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")!);((dynamic)scheduler!).Connect();
-            folder=((dynamic)scheduler).GetFolder(@"\MayBi");task=((dynamic)folder).GetTask("Startup-"+sid);
-            definition=((dynamic)task).Definition;principal=((dynamic)definition).Principal;
-            // Never run a replaced task under SYSTEM or an elevated principal.
-            if(!StartupSessionPolicy.AllowedPrincipal(sid,(string)((dynamic)principal).UserId,(int)((dynamic)principal).LogonType,(int)((dynamic)principal).RunLevel))
-                return StartupAttempt.InvalidTask;
-            lock(gate)
-            {
-                if(!IsCurrent(session,request))return StartupAttempt.Canceled;
-                // RunEx needs both flags when the explicit user is supplied as a SID.
-                // InteractiveToken uses that signed-in user's token in the requested session.
-                running=((dynamic)task).RunEx(null,TaskRunUseSessionId|TaskRunUserSid,session,sid);
-                if(running==null)return StartupAttempt.SchedulerUnavailable;
-                launched.Add(session);
-                return StartupAttempt.Submitted;
-            }
+            if(!IsCurrent(session,request))return StartupAttempt.Canceled;
+            // RunEx needs both flags when the explicit user is supplied as a SID.
+            // InteractiveToken uses that signed-in user's token in the requested session.
+            if(!task.RunEx(TaskRunUseSessionId|TaskRunUserSid,session,sid))return StartupAttempt.SchedulerUnavailable;
+            launched.Add(session);
+            return StartupAttempt.Submitted;
         }
-        finally{Release(running);Release(principal);Release(definition);Release(task);Release(folder);Release(scheduler);}
     }
 
     private static StartupAttempt ReadConsent(string sid)
@@ -154,13 +145,14 @@ internal sealed class MayBiStartupService : ServiceBase
         return StartupSessionPolicy.Consent(profile!=null,optIn?.GetValue("Enabled"));
     }
 
-    private void Report(string message,int eventId,EventLogEntryType type=EventLogEntryType.Information)
-    {
-        try{EventLog.WriteEntry(message,type,eventId);}
-        catch(Exception error) when(error is InvalidOperationException or System.ComponentModel.Win32Exception or System.Security.SecurityException or UnauthorizedAccessException){}
-    }
+    internal static void Report(string message,int eventId,EventKind type=EventKind.Information)=>ServiceEventLog.Write(message,type,eventId);
+}
 
-    private static void Release(object? item){if(item!=null && Marshal.IsComObject(item))Marshal.FinalReleaseComObject(item);}
+// Values of the Windows WTS session notifications (and of .NET's SessionChangeReason).
+internal enum SessionChangeReason
+{
+    ConsoleConnect=1, ConsoleDisconnect=2, RemoteConnect=3, RemoteDisconnect=4, SessionLogon=5,
+    SessionLogoff=6, SessionLock=7, SessionUnlock=8, SessionRemoteControl=9
 }
 
 internal enum StartupAttempt

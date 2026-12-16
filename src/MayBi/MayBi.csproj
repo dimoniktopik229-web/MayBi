@@ -13,6 +13,8 @@
     <RootNamespace>MayBi</RootNamespace>
     <Version>2.26.7</Version>
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <!-- The .NET and WPF runtime messages ship only in MayBi's own UI languages; others fall back to English. -->
+    <SatelliteResourceLanguages>en;ru;es</SatelliteResourceLanguages>
     <Title>MayBi</Title>
     <Product>MayBi</Product>
     <Company>MayBi</Company>

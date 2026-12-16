@@ -123,7 +123,8 @@ $counterWorkerPayload = ''
 $trayCapturePayload = ''
 $lockScreenPayload = ''
 $startupServicePublish = Join-Path $PSScriptRoot "outputs\startup-service-staging\$Runtime"
-& $Dotnet publish (Join-Path $PSScriptRoot 'src\MayBi.StartupService\MayBi.StartupService.csproj') -c Release -r $Runtime --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $startupServicePublish --nologo
+# Native AOT: one small executable, no bundled .NET runtime (the self-contained bundle it replaced was 71 MB).
+& $Dotnet publish (Join-Path $PSScriptRoot 'src\MayBi.StartupService\MayBi.StartupService.csproj') -c Release -r $Runtime -o $startupServicePublish --nologo
 if ($LASTEXITCODE -ne 0) { throw 'MayBi startup service payload compilation failed.' }
 $startupServicePayload = Join-Path $startupServicePublish 'MayBi.StartupService.exe'
 if ($canExecute) {
@@ -238,6 +239,9 @@ if ($sceneSourcePackage) {
     }
     Copy-Item -LiteralPath $sceneSetupScript -Destination $outputPath
 }
+# Show what the setup is made of, so a size change is visible in every build log.
+try { & (Join-Path $PSScriptRoot 'tools\Get-PackageSizeReport.ps1') -Executable $executable -SceneHostDirectory (Join-Path $outputPath 'SceneHost') }
+catch { Write-Warning ('The package size report is unavailable. ' + $_.Exception.Message) }
 if (!$SkipTests -and $canExecute) {
     $testProcess = Start-Process -FilePath $executable -ArgumentList @('--self-test', '--report', ('"' + (Join-Path $outputPath 'unit-report.txt') + '"')) -WindowStyle Hidden -PassThru -Wait
     if ($testProcess.ExitCode -ne 0) {

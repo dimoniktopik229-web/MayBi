@@ -11,9 +11,11 @@
 Сборка (без установки):
 
 ```powershell
-& "$env:USERPROFILE\.dotnet\dotnet.exe" publish src/MayBi.StartupService/MayBi.StartupService.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o outputs/startup-service-staging/win-x64
+& "$env:USERPROFILE\.dotnet\dotnet.exe" publish src/MayBi.StartupService/MayBi.StartupService.csproj -c Release -r win-x64 -o outputs/startup-service-staging/win-x64
 & ./outputs/startup-service-staging/win-x64/MayBi.StartupService.exe --self-test
 ```
+
+С 16 декабря 2026 хост собирается через Native AOT: это один exe размером несколько мегабайт без встроенной среды .NET (раньше самодостаточный пакет весил 71 МБ). ServiceBase заменён прямыми вызовами диспетчера служб (остановка и уведомления о сеансах), планировщик заданий вызывается через COM-интерфейсы taskschd.h по номерам методов, журнал событий пишется через ReportEvent под тем же источником MayBiStartup. `--self-test` дополнительно читает встроенную задачу Windows и сверяет раскладку интерфейсов; в CI `--scheduler-run-test` создаёт временную задачу текущего пользователя, проверяет её принципала тем же кодом, что и служба, запускает её через RunEx и удаляет. Уже установленная служба продолжает работать со своей копией хоста; новая копия ставится только при следующей ручной установке.
 
 В полной сборке кнопка «Подготовить файлы установки» в разделе способа автозапуска создаёт отдельную папку с хостом, скриптами, лицензиями и локализованным README. Она открывает папку и не запускает PowerShell, UAC или установщик. Команды в README содержат точный зарегистрированный путь установленной MayBi, SID текущей учётной записи и SHA256 встроенного хоста. Сборка включает хост через `StartupServicePayload`; `build.ps1` собирает его последовательно и запускает проверку политики без установки.
 

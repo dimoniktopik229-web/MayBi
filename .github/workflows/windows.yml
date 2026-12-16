@@ -27,6 +27,35 @@ jobs:
       - name: Publish and run logic checks
         shell: pwsh
         run: ./build.ps1 -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Check the startup service against Task Scheduler
+        shell: pwsh
+        run: |
+          & ./outputs/startup-service-staging/win-x64/MayBi.StartupService.exe --scheduler-run-test
+          if ($LASTEXITCODE -ne 0) { throw "The startup service Task Scheduler check failed ($LASTEXITCODE)." }
+      - name: Run the startup service under the service manager
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path ./outputs/startup-service-staging/win-x64/MayBi.StartupService.exe).Path
+          $name = 'MayBiStartupCI'
+          $since = Get-Date
+          New-Service -Name $name -BinaryPathName ('"' + $exe + '"') -StartupType Manual | Out-Null
+          try {
+            Start-Service $name
+            (Get-Service $name).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+            Start-Sleep -Seconds 3
+            if ((Get-Service $name).Status -ne 'Running') { throw 'The startup service did not stay running.' }
+            Stop-Service $name
+            (Get-Service $name).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+            $messages = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'MayBiStartup'; StartTime = $since } -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.Properties[0].Value })
+            $messages | ForEach-Object { Write-Output "event: $_" }
+            foreach ($expected in 'Service started successfully.', 'Service stopped successfully.') {
+              if (-not ($messages | Where-Object { $_ -like "*$expected*" })) { throw "The startup service did not log: $expected" }
+            }
+            Write-Output 'PASS: the startup service started, logged, and stopped under the service manager.'
+          } finally {
+            Stop-Service $name -ErrorAction SilentlyContinue
+            & sc.exe delete $name | Out-Null
+          }
       - name: Upload Windows build
         continue-on-error: true
         if: success()
