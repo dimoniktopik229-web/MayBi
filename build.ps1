@@ -238,6 +238,9 @@ if ($sceneSourcePackage) {
     }
     Copy-Item -LiteralPath $sceneSetupScript -Destination $outputPath
 }
+# Show what the setup is made of, so a size change is visible in every build log.
+try { & (Join-Path $PSScriptRoot 'tools\Get-PackageSizeReport.ps1') -Executable $executable -SceneHostDirectory (Join-Path $outputPath 'SceneHost') }
+catch { Write-Warning ('The package size report is unavailable. ' + $_.Exception.Message) }
 if (!$SkipTests -and $canExecute) {
     $testProcess = Start-Process -FilePath $executable -ArgumentList @('--self-test', '--report', ('"' + (Join-Path $outputPath 'unit-report.txt') + '"')) -WindowStyle Hidden -PassThru -Wait
     if ($testProcess.ExitCode -ne 0) {
