@@ -81,7 +81,7 @@ internal static class MayFinderAdapters
         var selected=Select(hardwareOnly?candidates.Where(a=>a.Hardware):candidates);
         // A VPN's payload is already present in the physical uplink's encrypted
         // traffic. Keep it selectable, but never add the two layers to one total.
-        return new(selected.Select(a=>new MonitorNetwork(a.Id,a.Name,a.Received,a.Sent)).ToArray(),AggregateIds(selected));
+        return new(selected.Select(a=>new MonitorNetwork(a.Id,a.Name,a.Received,a.Sent,a.Type,a.Hardware)).ToArray(),AggregateIds(selected));
     }
     private static bool Usable(IPAddress address)=>!IPAddress.IsLoopback(address) && !address.Equals(IPAddress.Any) && !address.Equals(IPAddress.IPv6Any) && !address.IsIPv6LinkLocal &&
         !(address.AddressFamily==AddressFamily.InterNetwork && address.GetAddressBytes()[0]==169 && address.GetAddressBytes()[1]==254);

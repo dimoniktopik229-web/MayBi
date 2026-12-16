@@ -16,8 +16,9 @@ internal static class MayFinderCapsuleVisual
     }
 
     // "caption\nvalue" reads as an icon, a large value and a small caption; network speed stays two equal lines.
-    internal static void Show(Grid body,string source,string reading,double? level=null,bool muted=false)=>
-        ((LeftReading)body).Show(source,reading,level,muted);
+    // Network speed also gets a faint download trace behind its two lines.
+    internal static void Show(Grid body,string source,string reading,double? level=null,bool muted=false,System.Collections.Generic.IReadOnlyList<NetworkHistoryPoint>? history=null)=>
+        ((LeftReading)body).Show(source,reading,level,muted,history);
 
     internal static void SizeLeft(Grid body,TextBlock rates,Size size)
     {
@@ -36,6 +37,10 @@ internal static class MayFinderCapsuleVisual
         private readonly Border icon=new(){Margin=new(0,0,7,0),VerticalAlignment=VerticalAlignment.Center};
         private readonly Border track=new(){Height=2,CornerRadius=new(1),VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Center,IsHitTestVisible=false,Visibility=Visibility.Collapsed};
         private readonly Border fill=new(){Height=2,CornerRadius=new(1),HorizontalAlignment=HorizontalAlignment.Left};
+        private readonly Path trace=new(){IsHitTestVisible=false,Stretch=Stretch.None,VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Center,Visibility=Visibility.Collapsed};
+        private System.Collections.Generic.IReadOnlyList<NetworkHistoryPoint>? history;
+        private string traceKey="";
+        private string? rates;
         private string glyph="",source="";
         private double scale=1,width=1,share;
         internal LeftReading(Brush ink)
@@ -44,10 +49,11 @@ internal static class MayFinderCapsuleVisual
             System.Windows.Documents.Typography.SetNumeralAlignment(Value,FontNumeralAlignment.Tabular);
             var faint=ink.CloneCurrentValue();faint.Opacity=.18;faint.Freeze();track.Background=faint;fill.Background=ink;track.Child=fill;
             text.Children.Add(Value);text.Children.Add(caption);row.Children.Add(icon);row.Children.Add(text);
-            Children.Add(row);Children.Add(track);
+            Children.Add(trace);Children.Add(row);Children.Add(track);
         }
-        internal void Show(string nextSource,string reading,double? level,bool muted)
+        internal void Show(string nextSource,string reading,double? level,bool muted,System.Collections.Generic.IReadOnlyList<NetworkHistoryPoint>? nextHistory=null)
         {
+            history=nextSource=="Network"?nextHistory:null;
             int cut=reading.IndexOf('\n');
             string first=cut<0?reading:reading[..cut],second=cut<0?"":reading[(cut+1)..];
             // Weather, reminders and the control center already lead with what matters.
@@ -59,11 +65,46 @@ internal static class MayFinderCapsuleVisual
                 "Clipboard"=>"clipboard","Quiet"=>"bell","Battery"=>"battery","Weather"=>"weather","QuickActions"=>"settings",_=>""
             };
             bool relayout=source!=nextSource;source=nextSource;
-            if(Value.Text!=value)Value.Text=value;if(caption.Text!=note)caption.Text=note;
+            if(plain){if(rates!=value){rates=value;Rates(value);}}else{rates=null;if(Value.Text!=value)Value.Text=value;}if(caption.Text!=note)caption.Text=note;
             caption.Visibility=note.Length>0?Visibility.Visible:Visibility.Collapsed;
             if(glyph!=nextGlyph){glyph=nextGlyph;icon.Child=glyph.Length==0?null:Icons.Create(glyph,16,ink);icon.Visibility=glyph.Length==0?Visibility.Collapsed:Visibility.Visible;relayout=true;}
             share=Math.Clamp(level??0,0,1);track.Visibility=level.HasValue?Visibility.Visible:Visibility.Collapsed;fill.Width=track.Width*share;
             if(relayout)Apply();
+            Trace();
+        }
+        // Download reads first in the panel's teal and upload in its peach, so the capsule and the panel speak alike.
+        private void Rates(string value)
+        {
+            Value.Inlines.Clear();var lines=value.Split('\n');
+            for(int i=0;i<lines.Length;i++)
+            {
+                if(i>0)Value.Inlines.Add(new System.Windows.Documents.LineBreak());
+                string line=lines[i];
+                if(line.Length>1&&line[0] is '↓' or '↑')
+                {
+                    Value.Inlines.Add(new System.Windows.Documents.Run(line[..1]){Foreground=MayFinderWidgets.NetworkTone(line[0]=='↓'?"down":"up"),FontWeight=FontWeights.SemiBold});
+                    Value.Inlines.Add(new System.Windows.Documents.Run(line[1..]));
+                }
+                else Value.Inlines.Add(new System.Windows.Documents.Run(line));
+            }
+        }
+        private void Trace()
+        {
+            bool show=history is {Count:>1}&&width>=60&&!Accessibility.HighContrast;
+            trace.Visibility=show?Visibility.Visible:Visibility.Collapsed;
+            if(!show)return;
+            var points=history!;double height=Math.Max(6,ActualHeight>0?ActualHeight*.42:14*scale),span=width;
+            string key=points.Count+":"+points[^1].At+":"+span+":"+height;if(key==traceKey)return;traceKey=key;
+            double top=Math.Max(1024,points.Max(p=>p.Down))*1.15,step=span/(MonitoringSampleCache.HistoryLength-1),start=span-step*(points.Count-1);
+            var geometry=new StreamGeometry();
+            using(var draw=geometry.Open())
+            {
+                draw.BeginFigure(new Point(start,height),true,true);
+                for(int i=0;i<points.Count;i++)draw.LineTo(new Point(start+step*i,height-height*Math.Clamp(points[i].Down/top,0,1)),true,true);
+                draw.LineTo(new Point(span,height),true,true);
+            }
+            geometry.Freeze();trace.Data=geometry;trace.Width=span;trace.Height=height;
+            var tone=MayFinderWidgets.NetworkTone("down").CloneCurrentValue();tone.Opacity=.16;tone.Freeze();trace.Fill=tone;
         }
         internal void Layout(Size size)
         {
@@ -79,6 +120,7 @@ internal static class MayFinderCapsuleVisual
             Value.TextAlignment=plain?TextAlignment.Center:TextAlignment.Left;
             Value.MaxWidth=caption.MaxWidth=Math.Max(1,width-(icon.Child==null?0:16+7));
             track.Width=Math.Max(1,width-8);fill.Width=track.Width*share;
+            traceKey="";Trace();
         }
     }
 

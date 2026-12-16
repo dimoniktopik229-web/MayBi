@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 
 namespace MayBi;
 
-internal sealed record MonitorNetwork(string Id,string Name,long Received,long Sent);
+internal sealed record MonitorNetwork(string Id,string Name,long Received,long Sent,uint Type=0,bool Hardware=true);
 internal sealed record MonitorDrive(string Name,long Free,long Total)
 {internal double? Percent=>Total>0&&Free>=0&&Free<=Total?100d*(Total-Free)/Total:null;}
 internal sealed record MonitorProcess(string Name,int Id,long WorkingSet);

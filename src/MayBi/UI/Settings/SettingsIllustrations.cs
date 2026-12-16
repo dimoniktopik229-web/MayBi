@@ -116,6 +116,7 @@ internal static class SettingsIllustrations
         Text and navigation|nav-launch|PageDots|See how the dots identify and switch between panels.
         Text from screen|file-text|Ocr|Choose the language used to recognize text on screen.
         Theme|image|Theme|Switch the appearance of MayBi and the tint of its glass.
+        Traffic counting by app|settings-network|Gauge|Install or remove the MayBi service that counts each app's traffic.
         Typography|lyrics|Typography|Choose separate weights for music titles and panel headings.
         Updates|downloads|Update|See the update behavior of this MayBi build.
         Visualizer|activity|Spectrum|Choose the visualizer input and sensitivity.

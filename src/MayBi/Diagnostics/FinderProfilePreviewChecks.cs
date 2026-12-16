@@ -71,7 +71,7 @@ internal static class FinderProfilePreviewChecks
                     var liveText=Diagnostics.Descendants(runtimeLeft).OfType<TextBlock>().Single().Text;
                     string firstLine=Localization.Text("Timer");
                     check("Finder profile "+profile+" slot content matches its source in runtime and is synthetic in Settings",
-                        compact?sampleText.StartsWith("↑ ",StringComparison.Ordinal)&&liveText.StartsWith("↑ ",StringComparison.Ordinal):
+                        compact?sampleText.StartsWith("↓ ",StringComparison.Ordinal)&&liveText.StartsWith("↓ ",StringComparison.Ordinal):
                         sampleText.StartsWith(firstLine+"\n",StringComparison.Ordinal)&&liveText.StartsWith(firstLine+"\n",StringComparison.Ordinal));
                     var liveLabel=Diagnostics.Descendants(runtimeLeft).OfType<TextBlock>().Single();
                     liveLabel.Text=sampleText;

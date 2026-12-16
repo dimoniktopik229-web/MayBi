@@ -270,7 +270,7 @@ internal static partial class PanelSettingPreviewScene
 
     private static string SlotSample(string source)
     {
-        if(source=="Network")return "↑ "+MayFinderRateText.Format(FixtureUpload)+"\n↓ "+MayFinderRateText.Format(FixtureDownload);
+        if(source=="Network")return "↓ "+MayFinderRateText.Format(FixtureDownload)+"\n↑ "+MayFinderRateText.Format(FixtureUpload);
         string detail=source switch
         {
             "Volume"=>MayFinderWindow.VolumeSlotText(true,.56f),"Focus"=>"18:42","Timer"=>"04:59","Media"=>"Night Walk",

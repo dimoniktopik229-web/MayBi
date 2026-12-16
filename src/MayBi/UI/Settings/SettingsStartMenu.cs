@@ -23,6 +23,7 @@ public sealed partial class SettingsWindow
         body.Children.Add(UI.Caption("Show input language, system tray, notifications and quick controls beside the island.",11,UI.Muted));
         page.Children.Add(Section("MayFinder appearance",body));
         FinderSlotSettings();
+        NetworkServiceSettings();
         FinderCapsuleSizingSettings();
         var edge=new StackPanel();
         edge.Children.Add(UI.Caption("Monitoring pins start beside MayBi Start. Enable positioning below to drag them anywhere on a display. Outside positioning mode, click a pin for details.",11,UI.Muted));
