@@ -19,7 +19,7 @@ public sealed partial class SettingsWindow
     private static string[] CategorySections(string id)=>Category(id).Sections??(id switch
     {
         "ActivityCapsules"=>new[]{"Activity capsules"},"SmartWarnings"=>new[]{"Smart warnings"},"CaptureTools"=>new[]{"Screen recording","Text from screen"},"DesktopTools"=>new[]{"Floating notes","Microphone ducking","File to phone"},
-        "MayFinder"=>new[]{"MayFinder appearance","Left capsule","Capsule sizes","Edge monitoring","Monitoring placement","Refresh frequency"},
+        "MayFinder"=>new[]{"MayFinder appearance","Left capsule","Traffic counting by app","Capsule sizes","Edge monitoring","Monitoring placement","Refresh frequency"},
         "Wallpapers"=>new[]{"Library","Selected wallpaper","Performance and pause","Wallpaper Engine and Workshop"},
         "Performance"=>new[]{"Interface effects","Advanced rendering","Game mode","Lighter Windows","Background work"},
         "Layout"=>LayoutGroups.Select(group=>group.Section).ToArray(),
