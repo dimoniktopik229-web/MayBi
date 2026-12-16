@@ -51,13 +51,14 @@ internal sealed partial class MayFinderWidgets : IDisposable
             modules=["#1 · DDR5 · 16 ГБ · 6000 МГц · пример","#2 · DDR5 · 16 ГБ · 6000 МГц · пример"];
             apps=[new("OBS Studio",1,3,820*1024,16*1024),new("Firefox",2,2,112*1024,220*1024),new("Discord",3,2,64*1024,84*1024),new("Система",4,2,28*1024,24*1024)];
             NetworkRates=(1024*1024,344*1024);sent=160*1024*1024;received=2.4*1024*1024*1024;
-            priorNetworks["example"]=new("example","Ethernet",0,0);adapterRates["example"]=(NetworkRates.Upload,NetworkRates.Download);
+            priorNetworks["example"]=new("example","Ethernet",0,0,6);adapterRates["example"]=(NetworkRates.Upload,NetworkRates.Download);samples.AggregateIds=["example"];
+            SyntheticHistory(1024*1024,344*1024);
         }
         app.SettingsChanged+=RepaintSettings;backgroundCounters.Refresh();timer.Start();if(app.GameForegroundPaused)SetGamePaused(true);}
     private void RepaintSettings()
     {
         if(disposed)return;views.RemoveAll(v=>!v.Panel.TryGetTarget(out _));
-        foreach(var view in views.ToArray())if(view.Panel.TryGetTarget(out var panel)){if(view.Id=="start"||panel.Tag is MetricDetailView)panel.Tag=null;Render(panel,view.Id);}
+        foreach(var view in views.ToArray())if(view.Panel.TryGetTarget(out var panel)){if(view.Id is "start" or "widgets"||panel.Tag is MetricDetailView||panel.Tag is NetworkView)panel.Tag=null;Render(panel,view.Id);}
         Updated?.Invoke();Refresh();
     }
     internal FrameworkElement Build(string id)
@@ -67,10 +68,18 @@ internal sealed partial class MayFinderWidgets : IDisposable
     {
         if(!diagnostics)throw new InvalidOperationException("Synthetic network fixtures require isolated diagnostics.");
         var selected=MayFinderAdapters.Select(adapters);var totals=MayFinderAdapters.AggregateIds(selected).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        priorNetworks.Clear();adapterRates.Clear();foreach(var n in selected){priorNetworks[n.Id]=new(n.Id,n.Name,n.Received,n.Sent);adapterRates[n.Id]=(n.Sent,n.Received);}
+        priorNetworks.Clear();adapterRates.Clear();foreach(var n in selected){priorNetworks[n.Id]=new(n.Id,n.Name,n.Received,n.Sent,n.Type,n.Hardware);adapterRates[n.Id]=(n.Sent,n.Received);}
         NetworkRates=(selected.Where(n=>totals.Contains(n.Id)).Sum(n=>(double)n.Sent),selected.Where(n=>totals.Contains(n.Id)).Sum(n=>(double)n.Received));apps=applications;
+        samples.AggregateIds=totals.ToArray();SyntheticHistory(NetworkRates.Download??0,NetworkRates.Upload??0);
         foreach(var view in views)if(view.Id=="widget-network"&&view.Panel.TryGetTarget(out var panel))RenderNetwork(panel);Updated?.Invoke();
     }
+    // Diagnostics draw a believable minute of traffic so the chart and capsule trend can be checked.
+    private void SyntheticHistory(double down,double up)
+    {
+        samples.NetworkHistory.Clear();long now=Environment.TickCount64;
+        for(int i=0;i<MonitoringSampleCache.HistoryLength;i++){double wave=.55+.35*Math.Sin(i*.45)+.1*Math.Cos(i*1.7);samples.AddHistory(now-(MonitoringSampleCache.HistoryLength-1-i)*1500L,down*wave,up*(.5+.3*Math.Cos(i*.6)));}
+    }
+    internal IReadOnlyList<NetworkHistoryPoint> NetworkHistory=>samples.NetworkHistory;
     private bool Enabled(string id)=>Enabled(app.Settings,id);
     private static bool Enabled(Settings settings,string id)=>id switch{"cpu"=>settings.MayFinderCpuEnabled,"ram"=>settings.MayFinderRamEnabled,"gpu"=>settings.MayFinderGpuEnabled,"disk-activity"=>settings.MayFinderDiskActivityEnabled,_=>settings.MayFinderNetworkEnabled};
     internal static MonitoringStream StreamsForView(Settings settings,string id)=>id=="start"?
@@ -100,8 +109,10 @@ internal sealed partial class MayFinderWidgets : IDisposable
         if((pinnedDemand&MayFinderEdgeDemand.Network)!=0)demand|=MonitoringStream.Network;
         if((pinnedDemand&(MayFinderEdgeDemand.Disk|MayFinderEdgeDemand.DiskActivity))!=0)demand|=MonitoringStream.Disk;
         foreach(var view in visible)demand|=StreamsForView(app.Settings,view.Id);
+        // The monitoring hub shows a live reading beside every entry.
+        bool hubWanted=visible.Any(v=>v.Id=="widgets");if(hubWanted)demand|=MonitoringStream.Cpu|MonitoringStream.Ram|MonitoringStream.Gpu|MonitoringStream.Network|MonitoringStream.Disk;
         if(MayFinderSlotSettings.ActiveSource(app.Settings)=="Network")demand|=MonitoringStream.Network;
-        bool activityWanted=(pinnedDemand&MayFinderEdgeDemand.DiskActivity)!=0||visible.Any(v=>v.Id=="widget-disk-activity"||v.Id=="start"&&app.Settings.MayFinderDiskActivityEnabled);
+        bool activityWanted=(pinnedDemand&MayFinderEdgeDemand.DiskActivity)!=0||hubWanted||visible.Any(v=>v.Id=="widget-disk-activity"||v.Id=="start"&&app.Settings.MayFinderDiskActivityEnabled);
         bool networkDetailsWanted=visible.Any(v=>v.Id=="widget-network");
         bool ramDetailsWanted=visible.Any(v=>v.Id=="widget-ram"),cpuDetailsWanted=visible.Any(v=>v.Id=="widget-cpu");
         HardwareReadDetail hardwareDetails=HardwareReadDetail.Usage;foreach(var view in visible)hardwareDetails|=HardwareDetailsForView(view.Id);
@@ -112,6 +123,8 @@ internal sealed partial class MayFinderWidgets : IDisposable
         // Details newly opened need their first reading even when a compact tile has just sampled.
         if(ramDetailsWanted&&!observedRamDetails)schedule.Request(MonitoringStream.Ram);
         if(cpuDetailsWanted&&!observedCpuDetails)schedule.Request(MonitoringStream.Cpu);
+        // Per-app speeds need two TCP samples; take the first one as the panel opens, not on the next tick.
+        if(networkDetailsWanted&&!observedNetworkDetails)schedule.Request(MonitoringStream.Network);
         if((hardwareDetails&~observedHardwareDetails)!=0)schedule.Request(MonitoringStream.Gpu);
         observedRamDetails=ramDetailsWanted;observedCpuDetails=cpuDetailsWanted;observedHardwareDetails=hardwareDetails;
         if(work.Busy)invalidatedDemand|=dropped;
@@ -161,7 +174,7 @@ internal sealed partial class MayFinderWidgets : IDisposable
             if((published&MonitoringStream.Cpu)!=0&&result.cpus is {Length:>0})cpuModels=result.cpus;
             if((published&MonitoringStream.Ram)!=0&&result.ram!=null)modules=result.ram;if((published&MonitoringStream.Network)!=0&&result.connections!=null&&networkDetailsLease==networkDetailsGeneration)apps=result.connections;
             samples.ApplyNetwork(published,result.counters,result.aggregateIds,result.Item6,Stopwatch.Frequency);
-            if(published!=MonitoringStream.None){foreach(var v in VisibleViews())if((StreamsForView(app.Settings,v.Id)&published)!=0&&v.Panel.TryGetTarget(out var panel))Render(panel,v.Id);Updated?.Invoke();}
+            if(published!=MonitoringStream.None){foreach(var v in VisibleViews())if((v.Id=="widgets"||(StreamsForView(app.Settings,v.Id)&published)!=0)&&v.Panel.TryGetTarget(out var panel))Render(panel,v.Id);Updated?.Invoke();}
         }
         catch(Exception error)
         {
@@ -180,8 +193,7 @@ internal sealed partial class MayFinderWidgets : IDisposable
         if(MayFinderDrivePins.FromPanel(id) is string drive){RenderDisk(panel,drive);return;}
         if(id=="widget-network"){RenderNetwork(panel);return;}
         if(id=="start"){RenderStartWidgets(panel);return;}
-        if(id=="widgets")
-        {panel.Children.Clear();panel.Children.Add(Text("Выбери, что показывать в Пуске.",13));foreach(var option in new[]{"cpu","ram","gpu","network","disk-activity"}){var k=option;var check=MayFinderPanels.CompactToggle(Label(k),Enabled(k),value=>{switch(k){case "cpu":app.Settings.MayFinderCpuEnabled=value;break;case "ram":app.Settings.MayFinderRamEnabled=value;break;case "gpu":app.Settings.MayFinderGpuEnabled=value;break;case "disk-activity":app.Settings.MayFinderDiskActivityEnabled=value;break;default:app.Settings.MayFinderNetworkEnabled=value;break;}app.ChangeSettings();});panel.Children.Add(MayFinderPanels.ToggleLine(Label(k),check));}var traffic=MayFinderPanels.CompactToggle("Капсула слева от островка",app.Settings.MayFinderTrafficEnabled,value=>{app.Settings.MayFinderTrafficEnabled=value;app.ChangeSettings();});panel.Children.Add(MayFinderPanels.ToggleLine("Капсула слева от островка",traffic));return;}
+        if(id=="widgets"){RenderHub(panel);return;}
         RenderMetricDetail(panel,id.Replace("widget-",""));
     }
     private string Value(string key)

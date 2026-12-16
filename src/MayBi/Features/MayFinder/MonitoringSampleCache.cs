@@ -14,6 +14,11 @@ internal sealed class MonitoringSampleCache
     internal long NetworkTimestamp;
     internal double Sent,Received;
     internal (double? Upload,double? Download) NetworkRates;
+    // About a minute of combined speed for the capsule trend and the panel chart.
+    internal const int HistoryLength=40;
+    internal readonly List<NetworkHistoryPoint> NetworkHistory=new();
+    internal string[] AggregateIds=[];
+    internal readonly Dictionary<string,(double Sent,double Received)> AdapterSession=new(StringComparer.OrdinalIgnoreCase);
     internal void ApplySnapshot(MonitoringStream due,MonitorSnapshot? sample,bool ramDetails=false)
     {
         if(sample==null)return;
@@ -37,7 +42,7 @@ internal sealed class MonitoringSampleCache
     }
     internal void ResetNetworkObservation()
     {
-        PriorNetworks.Clear();AdapterRates.Clear();NetworkTimestamp=0;NetworkRates=(null,null);
+        PriorNetworks.Clear();AdapterRates.Clear();NetworkTimestamp=0;NetworkRates=(null,null);NetworkHistory.Clear();
     }
     internal void ApplyNetwork(MonitoringStream due,IReadOnlyList<MonitorNetwork> samples,string[] aggregateIds,long timestamp,double frequency)
     {
@@ -50,10 +55,20 @@ internal sealed class MonitoringSampleCache
             if(!PriorNetworks.TryGetValue(item.Id,out var prior)||NetworkTimestamp==0)continue;
             double? upload=SystemMonitor.Rate(item.Sent,prior.Sent,seconds),download=SystemMonitor.Rate(item.Received,prior.Received,seconds);
             AdapterRates[item.Id]=(upload,download);
+            if(upload.HasValue&&download.HasValue)
+            {var total=AdapterSession.GetValueOrDefault(item.Id);AdapterSession[item.Id]=(total.Sent+item.Sent-prior.Sent,total.Received+item.Received-prior.Received);}
             if(upload.HasValue&&download.HasValue&&Array.IndexOf(aggregateIds,item.Id)>=0)
             {up+=upload.Value;down+=download.Value;Sent+=item.Sent-prior.Sent;Received+=item.Received-prior.Received;matched=true;}
         }
         PriorNetworks.Clear();foreach(var item in samples)PriorNetworks[item.Id]=item;
-        NetworkTimestamp=timestamp;NetworkRates=matched?(up,down):(null,null);
+        NetworkTimestamp=timestamp;NetworkRates=matched?(up,down):(null,null);AggregateIds=aggregateIds;
+        if(matched)AddHistory(Environment.TickCount64,down,up);
+    }
+    internal void AddHistory(long at,double down,double up)
+    {
+        NetworkHistory.Add(new(at,down,up));
+        if(NetworkHistory.Count>HistoryLength)NetworkHistory.RemoveRange(0,NetworkHistory.Count-HistoryLength);
     }
 }
+
+internal readonly record struct NetworkHistoryPoint(long At,double Down,double Up);
