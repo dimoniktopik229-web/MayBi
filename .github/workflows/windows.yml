@@ -27,6 +27,11 @@ jobs:
       - name: Publish and run logic checks
         shell: pwsh
         run: ./build.ps1 -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Check the startup service against Task Scheduler
+        shell: pwsh
+        run: |
+          & ./outputs/startup-service-staging/win-x64/MayBi.StartupService.exe --scheduler-run-test
+          if ($LASTEXITCODE -ne 0) { throw "The startup service Task Scheduler check failed ($LASTEXITCODE)." }
       - name: Upload Windows build
         continue-on-error: true
         if: success()

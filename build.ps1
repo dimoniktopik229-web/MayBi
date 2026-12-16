@@ -123,7 +123,8 @@ $counterWorkerPayload = ''
 $trayCapturePayload = ''
 $lockScreenPayload = ''
 $startupServicePublish = Join-Path $PSScriptRoot "outputs\startup-service-staging\$Runtime"
-& $Dotnet publish (Join-Path $PSScriptRoot 'src\MayBi.StartupService\MayBi.StartupService.csproj') -c Release -r $Runtime --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $startupServicePublish --nologo
+# Native AOT: one small executable, no bundled .NET runtime (the self-contained bundle it replaced was 71 MB).
+& $Dotnet publish (Join-Path $PSScriptRoot 'src\MayBi.StartupService\MayBi.StartupService.csproj') -c Release -r $Runtime -o $startupServicePublish --nologo
 if ($LASTEXITCODE -ne 0) { throw 'MayBi startup service payload compilation failed.' }
 $startupServicePayload = Join-Path $startupServicePublish 'MayBi.StartupService.exe'
 if ($canExecute) {
