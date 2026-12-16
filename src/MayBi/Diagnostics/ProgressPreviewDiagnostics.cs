@@ -63,7 +63,7 @@ internal static class ProgressPreviewDiagnostics
     {
         var palette=MayFinderAppearance.For(app.Settings);
         var sheet=new System.Windows.Controls.WrapPanel{Width=520,Margin=new(10)};
-        foreach(var (source,reading,level) in new (string,string,double?)[]{("Network","↑ 820 КБ/с\n↓ 4,2 МБ/с",null),("Volume","Громкость\n56%",.56),("Timer","Таймер\n04:59",.7),("Focus","Фокус\n18:42",.3),("Media","Сейчас играет\nNight Walk",null),("Battery","Батарея\n74%",.74),("Weather","22 °C\nМосква",null),("Reminder","пт 14:30\nСозвон с командой",null),("Clipboard","Буфер обмена\n3 сохранено",null)})
+        foreach(var (source,reading,level) in new (string,string,double?)[]{("Network","↓ 4,2 МБ/с\n↑ 820 КБ/с",null),("Volume","Громкость\n56%",.56),("Timer","Таймер\n04:59",.7),("Focus","Фокус\n18:42",.3),("Media","Сейчас играет\nNight Walk",null),("Battery","Батарея\n74%",.74),("Weather","22 °C\nМосква",null),("Reminder","пт 14:30\nСозвон с командой",null),("Clipboard","Буфер обмена\n3 сохранено",null)})
         {
             var (body,_)=MayFinderCapsuleVisual.Left(MayFinderCapsuleSizing.Content(MayFinderCapsuleSizing.Left(app.Settings,source),new Rect(0,0,1920,1080)),palette.Ink);
             MayFinderCapsuleVisual.Show(body,source,reading,level);

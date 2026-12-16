@@ -90,7 +90,7 @@ internal sealed partial class MayFinderWindow
         string reading=slotSource switch
         {
             "Volume"=>Line(VolumeSlotText(app.Audio.Available,app.Audio.Volume)),
-            "Network"=>$"↑ {Rate(Widgets.NetworkRates.Upload)}\n↓ {Rate(Widgets.NetworkRates.Download)}",
+            "Network"=>$"↓ {Rate(Widgets.NetworkRates.Download)}\n↑ {Rate(Widgets.NetworkRates.Upload)}",
             "Focus"=>Line(app.Session.Focus.Remaining(now)>0?app.Session.Focus.Display(now):Localization.Text("No active session")),
             "Timer"=>Line(app.Session.Timer.Remaining(now)>0?app.Session.Timer.Display(now):Localization.Text("No active timer")),
             "Media"=>Line(app.Media.Available?app.Media.Title:Localization.Text("Nothing playing")),
@@ -110,7 +110,7 @@ internal sealed partial class MayFinderWindow
             "Battery" when System.Windows.Forms.SystemInformation.PowerStatus.BatteryLifePercent is >=0 and <=1 and var charge=>charge,
             _=>null
         };
-        if(slotBody!=null)MayFinderCapsuleVisual.Show(slotBody,slotSource,reading,level,app.Audio.Muted);
+        if(slotBody!=null)MayFinderCapsuleVisual.Show(slotBody,slotSource,reading,level,app.Audio.Muted,slotSource=="Network"?Widgets.NetworkHistory:null);
         if(sources.TryGetValue("slot",out var slot)&&!Equals(slot.ToolTip,reading))slot.ToolTip=reading;
     }
     private string ReminderSlot(DateTimeOffset now)
