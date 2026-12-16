@@ -6086,6 +6086,7 @@
   "Settings sidebar": "Разделы настроек",
   "Left capsule": "Капсула слева",
   "Traffic counting by app": "Подсчёт трафика приложений",
+  "MayBi service": "Служба MayBi",
   "Install or remove the MayBi service that counts each app's traffic.": "Установить или удалить службу MayBi, которая считает трафик каждого приложения.",
   "The MayBi service counts each app's traffic in the Internet panel from Windows startup, so Windows does not ask for permission every time.": "Служба MayBi считает трафик каждого приложения в панели «Интернет» с запуска Windows, и Windows не спрашивает разрешение каждый раз.",
   "Turn on MayFinder to manage the MayBi service.": "Включи MayFinder, чтобы управлять службой MayBi.",
