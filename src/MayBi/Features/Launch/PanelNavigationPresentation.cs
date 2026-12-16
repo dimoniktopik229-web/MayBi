@@ -38,8 +38,9 @@ internal static class PanelNavigationPresentation
         Brush foreground=Accessibility.HighContrast?SystemColors.WindowTextBrush:selected?Brushes.White:UI.Muted;
         button.MinWidth=mode=="Dots"?18:mode=="Bars"?26:32;
         button.Width=mode=="Dots"?18:mode=="Bars"?26:double.NaN;
-        button.MinHeight=30;button.Padding=icons?new Thickness(8,6,8,6):new Thickness(mode=="Dots"?2.5:3);
-        button.Margin=new Thickness(0);button.Tag=new CornerRadius(icons?9:15);
+        button.MinHeight=30;button.Padding=icons?new Thickness(mode=="IconsLabels"?11:9,6,mode=="IconsLabels"?12:9,6):new Thickness(mode=="Dots"?2.5:3);
+        // Pill tabs inside the rounded track.
+        button.Margin=new Thickness(0);button.Tag=new CornerRadius(15);
         button.Background=icons && selected?(Accessibility.HighContrast?SystemColors.HighlightBrush:selection):Brushes.Transparent;
         if(icons && selected)foreground=Accessibility.HighContrast?SystemColors.HighlightTextBrush:selection is SolidColorBrush solid?UI.ContrastText(solid.Color.ToString()):Brushes.White;
         button.Foreground=foreground;

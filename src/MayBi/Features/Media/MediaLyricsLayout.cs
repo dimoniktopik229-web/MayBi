@@ -25,7 +25,8 @@ public sealed partial class OverlayWindow
     private FrameworkElement WrapMediaLyrics(FrameworkElement controls)
     {
         mediaLyricsLayout=new Grid();mediaLyricsLayout.ColumnDefinitions.Add(new());mediaLyricsLayout.ColumnDefinitions.Add(new(){Width=GridLength.Auto});mediaLyricsLayout.RowDefinitions.Add(new(){Height=GridLength.Auto});mediaLyricsLayout.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        lyricsAside=new Border{Child=mediaLyrics,Visibility=Visibility.Collapsed,BorderBrush=UI.Brush("#303137")};mediaLyricsLayout.Children.Add(controls);mediaLyricsLayout.Children.Add(lyricsAside);ArrangeMediaLyrics();return mediaLyricsLayout;
+        // The lyrics stage: a soft card beside the player, no divider line.
+        lyricsAside=new Border{Child=mediaLyrics,Visibility=Visibility.Collapsed,Background=UI.Brush("#0FFFFFFF"),CornerRadius=new(18)};mediaLyricsLayout.Children.Add(controls);mediaLyricsLayout.Children.Add(lyricsAside);ArrangeMediaLyrics();return mediaLyricsLayout;
     }
     private void ArrangeMediaLyrics()
     {
@@ -33,7 +34,8 @@ public sealed partial class OverlayWindow
         bool visible=mediaLyrics.Visibility==Visibility.Visible,side=visible && bodyWidth>=MediaLyricsLayout.MinimumBodyWidth;
         lyricsAside.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
         Grid.SetColumn(lyricsAside,side?1:0);Grid.SetRow(lyricsAside,side?0:1);
-        lyricsAside.Width=side?256:double.NaN;lyricsAside.Margin=side?new Thickness(24,0,0,0):new Thickness(0,8,0,0);lyricsAside.Padding=side?new Thickness(20,0,0,0):new Thickness(0);lyricsAside.BorderThickness=side?new Thickness(1,0,0,0):new Thickness(0);
-        mediaLyrics.Height=side?200:130;mediaLyrics.Margin=side?new Thickness(0):new Thickness(0,6,0,12);mediaLyrics.VerticalAlignment=VerticalAlignment.Center;
+        lyricsAside.Width=side?268:double.NaN;lyricsAside.Margin=side?new Thickness(20,0,0,0):new Thickness(0,10,0,0);lyricsAside.Padding=side?new Thickness(20,16,18,12):new Thickness(16,10,16,6);lyricsAside.BorderThickness=new Thickness(0);
+        lyricsAside.VerticalAlignment=side?VerticalAlignment.Stretch:VerticalAlignment.Top;
+        mediaLyrics.Height=side?212:130;mediaLyrics.Margin=new Thickness(0);mediaLyrics.VerticalAlignment=VerticalAlignment.Center;
     }
 }

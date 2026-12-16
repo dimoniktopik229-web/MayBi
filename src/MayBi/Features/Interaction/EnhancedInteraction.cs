@@ -149,7 +149,7 @@ public sealed partial class OverlayWindow
             tintedArtwork=app.Media.Artwork;
             coverPalette=app.AmbientAudio.CoverColors;
         }
-        var tint=coverPalette.Primary;surface.AlbumTint=app.Settings.AlbumAccent && tint.A>0?Color.FromArgb(24,tint.R,tint.G,tint.B):Colors.Transparent;
+        var tint=coverPalette.Primary;surface.AlbumTint=app.Settings.AlbumAccent && tint.A>0?Color.FromArgb(58,tint.R,tint.G,tint.B):Colors.Transparent;
         UpdateAmbientMotion();
     }
 }

@@ -12,20 +12,21 @@ internal static class IslandGeometry
     {
         width=Math.Max(1,width);height=Math.Max(1,height);
         if(!notch) {var pill=new RectangleGeometry(new Rect(offset,0,width,height),Math.Min(radius,height/2),Math.Min(radius,height/2));pill.Freeze();return pill;}
-        double shoulder=Math.Min(16,height*.36),r=Math.Min(radius,Math.Min(height-shoulder,(width-2*shoulder)/2));
+        // Wider, circular shoulders: the screen edge bends into the island with no visible corner.
+        double shoulder=Math.Min(20,height*.4),r=Math.Min(radius,Math.Min(height-shoulder,(width-2*shoulder)/2));
         var geometry=new StreamGeometry();
         using(var c=geometry.Open())
         {
             double left=offset+shoulder,right=offset+width-shoulder;
             c.BeginFigure(new Point(offset,0),true,true);
             c.LineTo(new Point(offset+width,0),true,false);
-            c.BezierTo(new Point(right,0),new Point(right,shoulder*.38),new Point(right,shoulder),true,false);
+            c.BezierTo(new Point(offset+width-shoulder*.552,0),new Point(right,shoulder*.448),new Point(right,shoulder),true,false);
             c.LineTo(new Point(right,height-r),true,false);
             c.BezierTo(new Point(right,height-r*.448),new Point(right-r*.448,height),new Point(right-r,height),true,false);
             c.LineTo(new Point(left+r,height),true,false);
             c.BezierTo(new Point(left+r*.448,height),new Point(left,height-r*.448),new Point(left,height-r),true,false);
             c.LineTo(new Point(left,shoulder),true,false);
-            c.BezierTo(new Point(left,shoulder*.38),new Point(left,0),new Point(offset,0),true,false);
+            c.BezierTo(new Point(left,shoulder*.448),new Point(offset+shoulder*.552,0),new Point(offset,0),true,false);
         }
         geometry.Freeze();return geometry;
     }
@@ -118,18 +119,26 @@ internal sealed partial class IslandSurface : FrameworkElement
                 if(albumBrush!=null&&!Motion.SimplifyEffects)context.DrawRectangle(albumBrush,null,area);
                 context.Pop();
                 DrawAmbient(context);context.Pop();
+                if(Notch)context.PushClip(new RectangleGeometry(new Rect(0,2,ActualWidth,Math.Max(0,ActualHeight-2))));
                 LiquidGlass.DrawRim(context,Contour,area);
+                if(Notch)context.Pop();
                 return;
             }
         }
         context.DrawGeometry(Fill,null,Contour);
         context.PushClip(Contour);
+        // Cover colours (off by default) tint the plain island too, not only the glass one.
+        if(!GlassStyle && albumBrush!=null && !Motion.SimplifyEffects)context.DrawRectangle(albumBrush,null,new Rect(Math.Max(0,(ActualWidth-SurfaceWidth)/2),0,SurfaceWidth,SurfaceHeight));
         if(GlassStyle && !Motion.SimplifyEffects){context.PushOpacity((.45+.55*GlassLift)*GlassStrength);
         if(!SharedMaterial)context.DrawGeometry(material,null,Contour);
         var rect=new Rect(Math.Max(0,(ActualWidth-SurfaceWidth)/2),0,SurfaceWidth,SurfaceHeight);
         if(albumBrush!=null)context.DrawRectangle(albumBrush,null,rect);
         context.DrawRectangle(reflection,null,rect);
-        if(SharedMaterial)SurfaceMaterial.Edge(context,Contour);else context.DrawGeometry(null,edge,Contour);context.Pop();}
+        // No hairline along the screen edge: the rim starts below the top so the island flows out of the bezel.
+        if(SharedMaterial && Notch){context.PushClip(new RectangleGeometry(new Rect(0,2,ActualWidth,Math.Max(0,ActualHeight-2))));SurfaceMaterial.Edge(context,Contour);context.Pop();}
+        else if(SharedMaterial)SurfaceMaterial.Edge(context,Contour);
+        else if(!Notch)context.DrawGeometry(null,edge,Contour);
+        context.Pop();}
         DrawAmbient(context);context.Pop();
     }
     protected override HitTestResult? HitTestCore(PointHitTestParameters parameters)

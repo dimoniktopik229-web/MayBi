@@ -142,11 +142,31 @@ public sealed partial class OverlayWindow
     private LyricsView? mediaLyrics;
     private Button? lyricsButton;
     private void ToggleLyrics(){app.Settings.LyricsEnabled=!app.Settings.LyricsEnabled;app.ChangeSettings();}
-    private void SyncLyrics()
+    // The open panel looks lyrics up itself, so the music page can pick its layout:
+    // the lyrics stage when lyrics were found, the big-cover player when not.
+    private readonly object lyricsProbe=new();
+    private bool lyricsProbing;
+    private static bool LyricsFound(LyricResult result)=>result.Lines.Length>0 || result.Plain.Length>0;
+    private void ProbeLyrics(bool wanted,bool compatible)
+    {
+        if(!wanted){StopLyricsProbe();return;}
+        if(!lyricsProbing){lyricsProbing=true;app.Lyrics.Acquire(lyricsProbe);app.Lyrics.Changed+=LyricsProbeChanged;}
+        app.Lyrics.SetTextMode(app.Settings.LyricsTextMode);_=app.Lyrics.Load(app.Media.Title,app.Media.Artist,app.Media.Timeline().duration,true,compatible,app.Media.Selected?.SourceAppUserModelId);
+    }
+    private void StopLyricsProbe(){if(!lyricsProbing)return;lyricsProbing=false;app.Lyrics.Changed-=LyricsProbeChanged;app.Lyrics.Release(lyricsProbe);}
+    private void LyricsProbeChanged()
+    {
+        if(!Dispatcher.CheckAccess()){_=Dispatcher.BeginInvoke(new Action(LyricsProbeChanged));return;}
+        if(lyricsProbing)SyncLyrics(false);
+    }
+    private void SyncLyrics()=>SyncLyrics(true);
+    private void SyncLyrics(bool load)
     {
         bool compatible=LyricTiming.CanUse(app.Media);
         bool changed=false;
-        if(mediaLyrics!=null){var visible=app.Settings.LyricsEnabled && compatible?Visibility.Visible:Visibility.Collapsed;changed=mediaLyrics.Visibility!=visible;mediaLyrics.Visibility=visible;}
+        bool wanted=mediaLyrics!=null && expanded && app.Settings.LyricsEnabled && compatible;
+        if(load)ProbeLyrics(wanted,compatible);
+        if(mediaLyrics!=null){var visible=wanted && LyricsFound(app.Lyrics.Result)?Visibility.Visible:Visibility.Collapsed;changed=mediaLyrics.Visibility!=visible;mediaLyrics.Visibility=visible;}
         if(lyricsButton!=null){lyricsButton.Visibility=compatible?Visibility.Visible:Visibility.Collapsed;lyricsButton.Background=app.Settings.LyricsEnabled?UI.Brush(app.Settings.SelectionFill):Brushes.Transparent;lyricsButton.ToolTip=app.Settings.LyricsEnabled?Localization.Text("Hide lyrics"):Localization.Text("Show synced lyrics · looks up track details with LRCLIB");System.Windows.Automation.AutomationProperties.SetItemStatus(lyricsButton,app.Settings.LyricsEnabled?"On":"Off");}
         if(changed && mediaLyricsLayout?.IsLoaded==true)ResizeToolPanel();
     }
