@@ -7,6 +7,25 @@ internal static class SettingsOrganizationTests
     internal static void Run(Action<string,Action> test)
     {
         void Assert(bool condition){if(!condition)throw new Exception("Settings organization invariant failed");}
+        test("Capsules follow available monitor space, reset and reject invalid positions",()=>
+        {
+            var s=new Settings();
+            s.CapsulePositions["left"]=[.25,1];
+            s.CapsulePositions["right"]=[-1,.5];
+            s.CapsulePositions["activity"]=[double.NaN];
+            s.Normalize();
+            var work=new System.Windows.Rect(-1920,40,1920,1040);
+            var anchor=new System.Windows.Point(-1000,40);
+            Assert(s.CapsulePositions.Count==1);
+            Assert(CapsuleDrag.Resolve(s,"left",anchor,work,1800,1000)==new System.Windows.Point(-1470,1040));
+            s.CapsulePositions.Clear();
+            Assert(CapsuleDrag.Resolve(s,"left",anchor,work,1800,1000)==anchor);
+        });
+        test("Sidebar routes every settings category exactly once",()=>
+        {
+            var ids=SettingsWindow.SidebarDestinations();
+            Assert(ids.Order().SequenceEqual(SettingsWindow.AuditCategories.Select(c=>c.Id).Order()));
+        });
         test("Sandbox designs clean up odd values and export a picture of the asked size",()=>
         {
             var odd=SandboxDesign.Normalize(new SandboxDesign{Background="Video",Colors=["#zzz"],Angle=900,Vignette=-5,Effect="Lava",Shapes=[new SandboxShape{Kind="Star"}]});
@@ -39,8 +58,15 @@ internal static class SettingsOrganizationTests
                 settings.CursorPalette="Neon";Assert(scheme.Sync(settings,accent)&&target.Broadcasts==2);
                 settings.CursorStyle="Windows";Assert(scheme.Sync(settings,accent)&&!scheme.HasBackup);
                 Assert(target.Values["Arrow"]==@"%SystemRoot%\cursorsero_arrow.cur"&&target.Values[""]=="Windows Default"&&target.Values[CursorScheme.SchemeSource]=="2"&&!target.Values.ContainsKey("Hand"));
+                foreach(int size in new[]{16,20,31,48,128})
+                {
+                    var sample=new Settings{CursorStyle="North",CursorPalette="Peach",CursorSize=size};sample.Normalize();
+                    Assert(sample.CursorSize==size&&sample.CursorStyle=="North"&&sample.CursorPalette=="Peach");
+                    var bytes=CursorArt.CursorFile("Arrow",CursorArt.ShapeFor("North"),CursorArt.PaletteFor("Peach"),size,false,accent);
+                    Assert(bytes[6]==size&&BitConverter.ToUInt16(bytes,10)==(int)Math.Round(size*4/32d));
+                }
                 var odd=new Settings{CursorStyle="Pixel",CursorPalette="Plaid",CursorSize=50};odd.Normalize();
-                Assert(odd.CursorStyle=="Windows"&&odd.CursorPalette=="Glass"&&odd.CursorSize==48);
+                Assert(odd.CursorStyle=="Windows"&&odd.CursorPalette=="Glass"&&odd.CursorSize==50);
             }
             finally{try{System.IO.Directory.Delete(folder,true);}catch{}}
         });

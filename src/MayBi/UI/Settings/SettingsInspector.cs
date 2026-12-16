@@ -142,7 +142,7 @@ public sealed partial class SettingsWindow
         row.BorderThickness=on?new(2,0,0,1):new(0,0,0,1);
         row.CornerRadius=new(0);
         row.BorderBrush=on?SettingsTheme.NeutralAccent:SettingsTheme.LineSoft;
-        row.Background=on?(Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.SelectionSurface):Brushes.Transparent;
+        row.Background=Accessibility.HighContrast?SystemColors.WindowBrush:Brushes.Transparent;
         if(row.Tag is Button disclosure)
         {
             AutomationProperties.SetItemStatus(disclosure,Localization.Text(on?"Selected":"Not selected"));

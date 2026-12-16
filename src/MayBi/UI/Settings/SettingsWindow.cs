@@ -62,7 +62,7 @@ public sealed partial class SettingsWindow : StableWindow
         Closed+=(_,_)=>ToolSettingsPreview.ToolPage=null;
         InitializeSettingsBounds();InitializeMaterial();
         SettingsTheme.UpdateChromeResources(Resources,app.Settings);
-        SettingsChoiceMenu.Install(Resources);SettingsChoiceMenu.InstallControls(Resources);
+        SettingsChoiceMenu.Install(Resources);SettingsChoiceMenu.InstallControls(Resources);SettingsSliderWheel.Install();
         var root=new Grid();
         root.RowDefinitions.Add(new(){Height=new GridLength(56)});
         root.RowDefinitions.Add(new(){Height=GridLength.Auto});
@@ -326,6 +326,7 @@ public sealed partial class SettingsWindow : StableWindow
         var expanded=same?SettingTree(page).OfType<Expander>().Where(e=>e.IsExpanded).Select(SettingDisclosureKey).ToHashSet():null;
         string focused=same && System.Windows.Input.Keyboard.FocusedElement is DependencyObject oldFocus?UI.Identity(oldFocus):"";
         string? desktopPreview=same?desktopPreviewKey:null;
+        dockTabs=[];selectDockTab=null;
         ClearWorkspaceTiles();
         if(!same)illustratedPreviewId=null;
         if(UsesDesktopPreviewRail(current))CloseSettingInspector();
@@ -335,7 +336,7 @@ public sealed partial class SettingsWindow : StableWindow
         if(UsesGeometryPage(current))ClearGeometryPreview();
         illustratedPreview=null;
         revealWidgetBuilderTarget=null;
-        previewRevision++;settingExamples.Clear();HidePinnedAmbientPreview();current=name;categoryHeading.Text=SpacedTitle(CategoryTitle(name));AutomationProperties.SetName(categoryHeading,CategoryTitle(name));categoryDescription.Text=Localization.Text(Category(name).Group);previewFocus.Text=Localization.Text(CategoryTitle(name))+Localization.Text(" — ")+Localization.Text("Overview");previewContent="Music";previewMode="Closed";if(name=="Launch"){previewContent="Launch";previewMode="Panel";}if(name=="Content"){previewContent="Navigation";previewMode="Panel";}if(name=="Controls"){previewContent="Music";previewMode="Hover";}if(name=="System"){previewContent="System";previewMode="Panel";}if(name=="Audio"){previewContent="Music";previewMode="Panel";}if(name=="AI"){previewContent="AI";previewMode="Panel";}if(name=="Application"){previewContent="Startup";previewMode="Panel";}if(!same)settingsScroll.ScrollToTop();page.Children.Clear();
+        previewRevision++;settingExamples.Clear();HidePinnedAmbientPreview();current=name;categoryHeading.Text=SpacedTitle(CategoryTitle(name));AutomationProperties.SetName(categoryHeading,CategoryTitle(name));categoryDescription.Text=Localization.Text(SidebarGroupLabel(name)??Category(name).Group);previewFocus.Text=Localization.Text(CategoryTitle(name))+Localization.Text(" — ")+Localization.Text("Overview");previewContent="Music";previewMode="Closed";if(name=="Launch"){previewContent="Launch";previewMode="Panel";}if(name=="Content"){previewContent="Navigation";previewMode="Panel";}if(name=="Controls"){previewContent="Music";previewMode="Hover";}if(name=="System"){previewContent="System";previewMode="Panel";}if(name=="Audio"){previewContent="Music";previewMode="Panel";}if(name=="AI"){previewContent="AI";previewMode="Panel";}if(name=="Application"){previewContent="Startup";previewMode="Panel";}if(!same)settingsScroll.ScrollToTop();page.Children.Clear();
         AutomationProperties.SetHelpText(categoryHeading,Localization.Text(Category(name).Description));
         StyleNavigationSelection(name);
         switch(SettingsRoot(name))

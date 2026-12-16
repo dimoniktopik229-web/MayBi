@@ -43,6 +43,7 @@ internal sealed partial class MayDockWindow:DockSurface
     private readonly Grid surface=new(){Background=Brushes.Transparent};
     private readonly Grid railHost=new();
     private readonly System.Windows.Shapes.Path rail=new(){IsHitTestVisible=false,StrokeThickness=.65,Stretch=Stretch.None};
+    private LiquidShapeLayer? liquid;
     private readonly ScaleTransform railScale=new(1,1);
     private readonly Canvas dragOverlay=new(){IsHitTestVisible=false};
     private readonly Border dropMarker=new(){Background=GlassTransparency.Apply(UI.Brush("#85D8ED")),CornerRadius=new(2),Visibility=Visibility.Collapsed};
@@ -139,7 +140,9 @@ internal sealed partial class MayDockWindow:DockSurface
         scroll.Template=new ControlTemplate(typeof(ScrollViewer)){VisualTree=viewport};ScrollChrome.SetEnabled(scroll,false);
         scroll.ScrollChanged+=(_,_)=>{if(SurfaceSettings.MayDockSegmented)UpdateSegmentedRail();};
         dragOverlay.Children.Add(dropMarker);
-        surface.Children.Add(rail);surface.Children.Add(scroll);surface.Children.Add(railHost);surface.Children.Add(dragOverlay);
+        liquid=new LiquidShapeLayer(rail,"Dock",()=>Math.Min(railCross/2,SurfaceSettings.MayDockCornerRadius));
+        liquid.ActiveChanged+=_=>PaintRail();
+        surface.Children.Add(liquid);surface.Children.Add(rail);surface.Children.Add(scroll);surface.Children.Add(railHost);surface.Children.Add(dragOverlay);
         Content=surface;AllowDrop=true;PreviewDrop+=ExternalDrop;PreviewDragOver+=DragOverDock;
         DragLeave+=(_,e)=>{if(!InsideSurface(e.GetPosition(surface)))EndExternalDrag();};
         PreviewMouseWheel+=(_,e)=>{double delta=-e.Delta/120d*(iconSize+15)*2;if(horizontal)scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset+delta);else scroll.ScrollToVerticalOffset(scroll.VerticalOffset+delta);e.Handled=true;};
@@ -155,6 +158,18 @@ internal sealed partial class MayDockWindow:DockSurface
     {
         foreach(var item in entries)if(tiles.TryGetValue(item.Id,out var tile))tile.Update(item,active);
     }
+    // With liquid glass under it the rail keeps only a light tint, so the bent wallpaper shows through.
+    private void PaintRail()
+    {
+        var s=SurfaceSettings;
+        rail.Stroke=DockMaterial.RailOutline();
+        if(liquid?.Active==true)
+        {
+            var tint=DockMaterial.ForOpacity(s.MayDockOpacity).Clone();tint.Opacity=LiquidGlass.Tint;tint.Freeze();
+            rail.Fill=tint;
+        }
+        else rail.Fill=DockMaterial.ForOpacity(s.MayDockOpacity);
+    }
     internal void Configure()
     {
         var s=SurfaceSettings;horizontal=DockPlacement.Horizontal(s.MayDockEdge);iconSize=s.MayDockIconSize;
@@ -162,7 +177,7 @@ internal sealed partial class MayDockWindow:DockSurface
         line.VerticalAlignment=horizontal?(s.MayDockEdge=="Top"?VerticalAlignment.Top:VerticalAlignment.Bottom):VerticalAlignment.Center;
         line.HorizontalAlignment=horizontal?HorizontalAlignment.Center:(s.MayDockEdge=="Left"?HorizontalAlignment.Left:HorizontalAlignment.Right);
         scroll.HorizontalScrollBarVisibility=horizontal?ScrollBarVisibility.Hidden:ScrollBarVisibility.Disabled;scroll.VerticalScrollBarVisibility=horizontal?ScrollBarVisibility.Disabled:ScrollBarVisibility.Hidden;
-        rail.Fill=DockMaterial.ForOpacity(s.MayDockOpacity);rail.Stroke=DockMaterial.RailOutline();
+        PaintRail();liquid?.Refresh();
         if(!s.MayDockHoverPreviews&&!manualPreview)ClosePreview();
         if(!RebuildIfNeeded())
             foreach(var item in entries)if(tiles.TryGetValue(item.Id,out var tile))tile.Update(item,active);

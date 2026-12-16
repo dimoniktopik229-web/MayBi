@@ -12,6 +12,8 @@ namespace MayBi;
 public sealed partial class SettingsWindow
 {
     private static readonly Lazy<BitmapImage> homeBrand=new(()=>HomeBitmap("maybi-mark.png"));
+    // Small marks use a copy shrunk ahead of time; scaling the large picture down forty times on the fly leaves jagged edges.
+    private static readonly Lazy<BitmapImage> homeBrandSmall=new(()=>HomeBitmap("maybi-mark-128.png"));
     private static readonly (string Category,string Title,string Detail,string Art)[] homeTasks=
     [
         ("Appearance","Appearance","Theme, glass and shape of the island.","look"),
@@ -218,7 +220,8 @@ public sealed partial class SettingsWindow
 
     private static Image CreateHomeBrandMark(double width,double height)
     {
-        var mark=HomeImage(homeBrand.Value);
+        var mark=HomeImage(Math.Max(width,height)<=64?homeBrandSmall.Value:homeBrand.Value);
+        mark.UseLayoutRounding=true;mark.SnapsToDevicePixels=true;
         mark.Width=width;
         mark.Height=height;
         return mark;

@@ -29,7 +29,17 @@ public sealed partial class SettingsWindow
         };
         paintModeBar();
         mode.Click+=(_,_)=>OpenGlassMenu(mode,ModeMenuItems);
-        var preset=TopMenuButton("Preset",new ContentControl{Width=16,Height=16,Content=Icons.Create("layers",16,SettingsTheme.Bone)},UI.Caption("Preset",12,SettingsTheme.Bone));
+        // Presets sit right beside the mode as one small round button; the tooltip and the menu name it.
+        var preset=UI.CaptionButton("Presets",()=>{});
+        var presetIcon=Icons.Create("layers",15,SettingsTheme.Bone);
+        presetIcon.HorizontalAlignment=HorizontalAlignment.Center;presetIcon.VerticalAlignment=VerticalAlignment.Center;
+        preset.Content=presetIcon;preset.Width=34;preset.Height=34;preset.MinHeight=34;preset.Padding=new(0);preset.Tag=new CornerRadius(17);
+        preset.BorderThickness=new(.7);preset.BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Line;
+        preset.Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#14FFFFFF");
+        preset.Cursor=System.Windows.Input.Cursors.Hand;
+        preset.ToolTip=Localization.Text("Presets");
+        UI.Named(preset,Localization.Text("Presets"));
+        MayFinderAppearance.Preserve(preset);
         preset.Margin=new(6,0,0,0);
         preset.Click+=(_,_)=>OpenGlassMenu(preset,PresetMenuItems);
         AutomationProperties.SetAutomationId(preset,"top-preset-menu");

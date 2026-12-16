@@ -13,7 +13,7 @@ namespace MayBi;
 public sealed partial class OverlayWindow : StableWindow
 {
     private readonly App app;
-    private readonly IslandSurface surface=new();
+    private readonly IslandSurface surface=new(){Liquid="Island"};
     private readonly SurfaceMotion motion=new();
     private readonly Grid root=new(),visuals=new(),dockHost=new();
     private readonly RectangleGeometry dockBoundary=new();
@@ -65,6 +65,7 @@ UI.LocalizedName(compact,"Open or close island");compact.ToolTip=Localization.Te
         root.RenderTransform=tuckSlide;root.MouseLeftButtonDown+=(_,e)=>{if(TuckRequested && !expanded && e.OriginalSource==surface){Reveal();e.Handled=true;}};root.Children.Add(surface);root.Children.Add(visuals);visuals.Children.Add(compact);visuals.Children.Add(scroll);dockHost.Children.Add(root);dockHost.Clip=dockBoundary;Content=dockHost;
         InitializeAssistantIsland(header);InitializeActionHints();InitializeProgressIsland(header);Grid.SetColumnSpan(idleDate,header.ColumnDefinitions.Count);header.Children.Add(idleDate);idleDockReady=true;InitializeDockEditing();InitializeIslandSparkWalk();
         surface.ContourChanged+=()=>{visuals.Clip=surface.Contour;PositionCore(true);};
+        LiquidGlass.Attach(app);
         foreach(var number in new[]{clock,compactClock,idleDate,cpu,ram})Typography.SetNumeralAlignment(number,FontNumeralAlignment.Tabular);
         title.FontWeight=FontWeights.SemiBold;clock.FontWeight=compactClock.FontWeight=FontWeights.Bold;
         Typography.SetNumeralAlignment(compactClock,FontNumeralAlignment.Tabular);

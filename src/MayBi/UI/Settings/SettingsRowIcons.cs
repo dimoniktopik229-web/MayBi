@@ -35,6 +35,8 @@ internal static class SettingsRowIcons
         ["Grayscale icons while idle"]="M5 5 H19 V19 H5 Z M5 9 L9 5 M5 13 L13 5 M5 17 L17 5 M7 19 L19 7",
         ["Idle icon opacity"]="M5 5 H8 M11 5 H13 M16 5 H19 V8 M19 11 V13 M19 16 V19 H16 M13 19 H11 M8 19 H5 V16 M5 13 V11 M5 8 V5",
         ["Show names under app icons"]="M7 3 H17 V13 H7 Z M5 17 H19 M8 21 H16",
+        ["Running applications"]="M4 4 H20 V16 H4 Z M4 8 H20 M10 20 H14",
+        ["Application labels"]="M5 3 H19 V16 H5 Z M4 20 H20 M9 7 H15 V12 H9 Z",
         ["Show running applications"]="M6 3 H18 V15 H6 Z M12 19 A1.5 1.5 0 1 1 11.99 19 M9 9 L11 11 L15 7",
         ["Click active app to minimize"]="M3 4 H21 V16 H3 Z M3 8 H21 M12 11 V21 M9 18 L12 21 L15 18",
         ["Enable MayDock"]="M2 15 H22 V21 H2 Z M6 18 H7 M11 18 H12 M16 18 H17 M12 3 V10 M8 6 A6 6 0 1 0 16 6",
@@ -179,7 +181,7 @@ internal static class SettingsRowIcons
     internal static IReadOnlyDictionary<string,string> All=>Paths;
     internal static bool Has(string identity)=>Paths.ContainsKey(identity);
 
-    // A rounded accent-washed tile holding the glyph, sized like the old row thumbnails.
+    // Keep the alignment slot without a second painted surface.
     internal static FrameworkElement? Badge(string identity)
     {
         if(!Paths.TryGetValue(identity,out var data))return null;
@@ -194,7 +196,7 @@ internal static class SettingsRowIcons
         var tile=new Border
         {
             Width=36,Height=36,CornerRadius=new(10),Child=glyph,
-            Background=contrast?SystemColors.WindowBrush:SettingsTheme.LimeGlow,
+            Background=contrast?SystemColors.WindowBrush:Brushes.Transparent,
             BorderBrush=contrast?SystemColors.WindowTextBrush:SettingsTheme.LineSoft,BorderThickness=new(contrast?1:0),
             Tag="MayFinderPreserve"
         };

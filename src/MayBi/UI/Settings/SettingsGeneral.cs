@@ -104,7 +104,7 @@ public sealed partial class SettingsWindow
             new("resetAll", "Reset all preferences", "Stages the reset and saves a backup when you apply it.", "resetAll"),
             new("restore", "Restore last preference backup", "Loads the last backup into the draft so you can review it before applying.", "restore")
         ]),
-        new("Transfer settings", "Save and load settings", "Save all settings, or one section, to a file and load them on another PC.", "backup", "transfer",
+        new("Transfer settings", "Save and load settings", "Save all settings, or one section, to a file and load them on another PC.", "backup", "storage",
         [
             new("exportAll", "Save all settings to a file", "Writes every preference to a .maybi-backup file. Notes, keys and history are not included.", "folder"),
             new("backupScope", "Section to save", "Choose which settings section a partial save writes.", "choose"),

@@ -73,6 +73,8 @@ internal sealed partial class IslandSurface : FrameworkElement
     public double SurfaceWidth {get=>(double)GetValue(SurfaceWidthProperty);set=>SetValue(SurfaceWidthProperty,value);}
     public double SurfaceHeight {get=>(double)GetValue(SurfaceHeightProperty);set=>SetValue(SurfaceHeightProperty,value);}
     public double Radius {get;set;}=22;
+    // The live island follows the liquid-glass switch; previews in Settings leave this empty.
+    internal string? Liquid {get;set;}
     public bool Notch {get;set;}=true;
     public static readonly DependencyProperty FillProperty=DependencyProperty.Register(nameof(Fill),typeof(Brush),typeof(IslandSurface),new FrameworkPropertyMetadata(Brushes.Black,FrameworkPropertyMetadataOptions.AffectsRender));
     public Brush Fill {get=>(Brush)GetValue(FillProperty);set=>SetValue(FillProperty,value);}
@@ -103,6 +105,22 @@ internal sealed partial class IslandSurface : FrameworkElement
             if(albumBrush!=null && !Motion.SimplifyEffects)context.DrawRectangle(albumBrush,null,bounds);
             DrawAmbient(context);context.Pop();
             return;
+        }
+        if(Liquid is {} kind&&LiquidGlass.Wanted(kind)&&!Contour.Bounds.IsEmpty)
+        {
+            LiquidGlass.Track(this);
+            var area=Contour.Bounds;
+            if(LiquidGlass.Render(this,area,Radius) is {} bent)
+            {
+                // Liquid glass: the sharp, bent wallpaper, a light veil of the island colour, the ambient light, then the rim.
+                context.PushClip(Contour);context.DrawImage(bent,area);
+                context.PushOpacity(LiquidGlass.Tint);context.DrawGeometry(Fill,null,Contour);
+                if(albumBrush!=null&&!Motion.SimplifyEffects)context.DrawRectangle(albumBrush,null,area);
+                context.Pop();
+                DrawAmbient(context);context.Pop();
+                LiquidGlass.DrawRim(context,Contour,area);
+                return;
+            }
         }
         context.DrawGeometry(Fill,null,Contour);
         context.PushClip(Contour);

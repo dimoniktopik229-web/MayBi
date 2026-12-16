@@ -15,6 +15,27 @@ internal static class SettingsDraftTests
 
     internal static void Run(Action<string, Action> test)
     {
+        test("Each independently editable switch survives Apply and JSON reload",()=>
+        {
+            var baseline=new Settings();baseline.Normalize();
+            string json=JsonSerializer.Serialize(baseline);
+            var failures=new List<string>();
+            foreach(var property in typeof(Settings).GetProperties().Where(p=>p.PropertyType==typeof(bool)&&p.SetMethod?.IsPublic==true&&p.GetMethod?.IsPublic==true))
+            {
+                var live=JsonSerializer.Deserialize<Settings>(json)!;
+                var draft=new SettingsDraft(live);
+                bool value=!(bool)property.GetValue(live)!;
+                property.SetValue(draft.Working,value);
+                var expected=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(draft.Working))!;
+                expected.Normalize();
+                if(!Equals(property.GetValue(expected),value))continue; // dependent or non-persistent
+                draft.ApplyTo(live);
+                var reloaded=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(live))!;
+                reloaded.Normalize();
+                if(!Equals(property.GetValue(reloaded),value))failures.Add(property.Name);
+            }
+            Assert(failures.Count==0,string.Join(", ",failures));
+        });
         test("Startup service prerequisite failure keeps the complete settings draft without touching registrations",()=>
         {
             var live=new Settings{AutoStart=true,StartupMode="Registry",Width=228};live.Normalize();

@@ -101,7 +101,7 @@ internal static partial class PanelSettingPreviewScene
         version.VerticalAlignment=VerticalAlignment.Bottom;DockPanel.SetDock(version,Dock.Right);head.Children.Add(version);
         var name=UI.Text("MayBi",20,white);name.FontWeight=FontWeights.SemiBold;head.Children.Add(name);
         body.Children.Add(head);
-        string language=s.UiLanguage=="ru"?"Русский":"English";
+        string language=s.UiLanguage switch{"ru"=>"Русский","es"=>"Español","id"=>"Bahasa Indonesia",_=>"English"};
         string startup=StartupTransition.Normalize(s.StartupMode) switch
         {
             "Registry"=>"Current-user registry (Run)","Service"=>"MayBi startup service",_=>"Startup folder shortcut"
@@ -110,7 +110,7 @@ internal static partial class PanelSettingPreviewScene
         {
             ("chat","Language",language),
             ("search","Text size",$"{s.AccessibilityTextScale*100:0}%"),
-            ("restart","Updates",Localization.Text(s.AutoCheckUpdates?"Automatic":"Manual")),
+            ("restart","Updates",Localization.Text(s.AutoInstallMayBiUpdates?"Automatic":"Manual")),
             ("power","Startup",Localization.Text(startup))
         })
         {

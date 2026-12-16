@@ -52,6 +52,10 @@ internal sealed class SurfaceBorder:Border
     internal const double CapsuleShoulderPadding=14;
     internal bool Capsule {get;init;}
     internal bool? GlassOverride {get;init;}
+    // Which liquid-glass switch this surface follows; Settings previews and inline tools follow none.
+    // Activity capsules are drawn as rounded cards, so they name their switch themselves.
+    internal string? Liquid {get;set;}
+    private string? LiquidKind=>GlassOverride!=null||InlineTool?null:Liquid??(Capsule?"Capsules":"Finder");
     private (double Width,double Height,double Radius,bool Capsule)? contourKey;
     private Geometry contour=Geometry.Empty;
     private Geometry? clippedContour;
@@ -117,15 +121,55 @@ internal sealed class SurfaceBorder:Border
         pointerSeen=false;
         if(glint==null)return;glint.Center=restGlint;glint.GradientOrigin=restGlint;
     }
+    private Brush? capsuleLight;
+    private bool grip;
+    internal void SetCapsuleLight(App app,bool draggable)
+    {
+        var settings=app.Settings;
+        grip=draggable;capsuleLight=null;
+        if(settings.CapsuleAmbient&&settings.CoverAmbient&&settings.AmbientStrength>0&&!settings.EcoMode&&!Accessibility.HighContrast)
+        {
+            var colors=AmbientPolicy.ColorsFor(settings,app.AmbientAudio?.CoverColors??default);
+            var glow=new RadialGradientBrush(colors.Primary,Color.FromArgb(0,colors.Secondary.R,colors.Secondary.G,colors.Secondary.B))
+            {
+                Center=new(.35,1),GradientOrigin=new(.35,1),RadiusX=.55+settings.AmbientSpread*.45,RadiusY=1.25,
+                Opacity=.65*settings.AmbientStrength
+            };
+            glow.Freeze();capsuleLight=glow;
+        }
+        InvalidateVisual();
+    }
     protected override void OnRender(DrawingContext dc)
     {
         bool glass=GlassOverride??(!InlineTool&&!Motion.SimplifyEffects&&!Accessibility.HighContrast&&App.Current?.Settings?.MayFinderStyle=="Glass");
-        if(!glass&&!Capsule&&!InsideStroke){base.OnRender(dc);return;}
+        bool liquid=LiquidKind is {} wanted&&LiquidGlass.Wanted(wanted);
+        if(!glass&&!liquid&&!Capsule&&!InsideStroke&&!grip&&capsuleLight==null){base.OnRender(dc);return;}
         if(ActualWidth<=0 || ActualHeight<=0)return;
         var contour=Contour;
+        if(LiquidKind is {} kind&&LiquidGlass.Wanted(kind))
+        {
+            LiquidGlass.Track(this);
+            if(LiquidGlass.Render(this,new Rect(RenderSize),CornerRadius.TopLeft) is {} bent)
+            {
+                // Liquid glass: the sharp, bent wallpaper, a light veil of the usual tint for contrast, then the rim.
+                var bounds=new Rect(0,0,ActualWidth,ActualHeight);
+                dc.PushClip(contour);dc.DrawImage(bent,bounds);dc.Pop();
+                dc.PushOpacity(LiquidGlass.Tint);dc.DrawGeometry(Background,null,contour);dc.Pop();
+                if(capsuleLight!=null)dc.DrawGeometry(capsuleLight,null,contour);
+                LiquidGlass.DrawRim(dc,contour,bounds);
+                return;
+            }
+        }
         // BorderThickness still reserves the original child inset. Glass paints
         // one continuous surface and one inset edge, without Border's extra rim.
         dc.DrawGeometry(Background,null,contour);
+        if(capsuleLight!=null)dc.DrawGeometry(capsuleLight,null,contour);
+        if(grip)
+        {
+            dc.PushOpacity(IsMouseOver?1:.45);
+            for(int i=-1;i<=1;i++)dc.DrawEllipse(MayFinderAppearance.Ink,null,new Point(Capsule?14:6,ActualHeight/2+4*i),1,1);
+            dc.Pop();
+        }
         if(!glass||!Reflections)
         {
             dc.PushClip(contour);dc.DrawGeometry(null,new Pen(BorderBrush,BorderThickness.Left*2),contour);dc.Pop();return;

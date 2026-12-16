@@ -178,6 +178,13 @@ public sealed partial class OverlayWindow
             var operation=operations[i];
             if(!progressViews.TryGetValue(operation.Id,out var view))progressViews[operation.Id]=view=new(this,tiles);
             view.Show(operation,StateBrush(operation.State));
+            if(all.Count==1)
+            {
+                view.Root.Background=Brushes.Transparent;
+                view.Root.BorderBrush=Brushes.Transparent;
+                view.Root.Padding=new(1,2,1,2);
+            }
+            else if(!tiles)view.Root.Padding=new(9,5,10,5);
             view.Root.Margin=tiles?new(i==0?0:6,0,0,0):new(0,i==0?0:5,0,0);
             if(progressItems.Children.IndexOf(view.Root)!=i){progressItems.Children.Remove(view.Root);progressItems.Children.Insert(i,view.Root);}
         }
@@ -197,7 +204,7 @@ public sealed partial class OverlayWindow
     }
     private void FitProgressDeck()
     {
-        if(!peeking||noticeShowing||assistantPeeking||PeekPages() is not [ProgressPeekId])return;
+        if(!peeking||noticeShowing||assistantPeeking||peekId!=ProgressPeekId)return;
         ApplyPeekGeometry();motion.Go(surface,IslandSurface.SurfaceHeightProperty,PeekTargetHeight,app.Settings.AnimationMs);
     }
     private void OpenProgressOperation(ProgressOperation operation)

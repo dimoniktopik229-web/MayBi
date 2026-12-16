@@ -70,7 +70,7 @@ public sealed partial class SettingsWindow
             var shape=CursorArt.ShapeFor(mine?s.CursorStyle:"Classic");var palette=CursorArt.PaletteFor(mine?s.CursorPalette:"Glass");
             foreach(string role in CursorPreviewRoles)
             {
-                var image=new Image{Source=CursorArt.Render(role,shape,palette,64,s.CursorShadow,accent),Width=Math.Min(64,s.CursorSize*1.4),Height=Math.Min(64,s.CursorSize*1.4),
+                var image=new Image{Source=CursorArt.Render(role,shape,palette,64,s.CursorShadow,accent),Width=12+s.CursorSize*.4,Height=12+s.CursorSize*.4,
                     HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
                 var label=UI.Caption(CursorRoleName(role),10.5,Brushes.White);label.HorizontalAlignment=HorizontalAlignment.Center;label.Margin=new(0,6,0,0);
                 var tile=new Border{Margin=new(6),Padding=new(6,12,6,10),CornerRadius=new(14),Background=new SolidColorBrush(Color.FromArgb(0x55,0,0,0)),
@@ -146,10 +146,8 @@ public sealed partial class SettingsWindow
         looks.Children.Add(swatches);
 
         Heading(looks,"Size");
-        var sizes=Settings.CursorSizes;
-        var (sizeChoice,_)=Segmented("Cursor size",sizes.Select(size=>size.ToString()).ToArray(),Math.Max(0,Array.IndexOf(sizes,s.CursorSize)),index=>{s.CursorSize=sizes[index];Paint();Save();});
-        sizeChoice.HorizontalAlignment=HorizontalAlignment.Left;AutomationProperties.SetAutomationId(sizeChoice,nameof(Settings.CursorSize));
-        looks.Children.Add(sizeChoice);
+        AddSlider(looks,"Cursor size",s.CursorSize,Settings.MinCursorSize,Settings.MaxCursorSize,
+            v=>{s.CursorSize=(int)v;Paint();}," px");
         looks.Children.Add(Check("Soft shadow",s.CursorShadow,v=>{s.CursorShadow=v;Paint();}));
 
         var note=UI.Caption("Apply sets these cursors in Windows. The cursors you had are saved and come back when you choose Windows cursors or reset this page.",11,UI.Muted);

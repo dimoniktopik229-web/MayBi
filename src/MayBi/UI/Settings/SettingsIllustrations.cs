@@ -252,7 +252,8 @@ internal static class SettingsIllustrations
             "Ambient spread" or "Light reach" or "Light direction" or "Ambient softness" or "Color balance"=>Figure.LightPlacement,
             "Start automatically when signing in to Windows"=>Figure.Startup,
             "Bold media titles" or "Bold panel and tool headings" or "Text size"=>Figure.Typography,
-            "Opacity" or "Dock opacity" or "Glass intensity" or "Glass opacity"=>Figure.Glass,
+            "Opacity" or "Dock opacity" or "Glass intensity" or "Glass opacity" or "Glass lens effect" or "Lens effect on MayDock" or "Lens effect on the island" or
+                "Lens effect on capsules" or "Lens effect on panels and widgets" or "Lens strength" or "Tint over the lens"=>Figure.Glass,
             "Closed width" or "Closed height"=>Figure.Island,
             "Panel width" or "Maximum panel height" or "Content inset" or "Content size" or "Section spacing"=>Figure.Panel,
             "Preview width" or "Preview height" or "Preview delay" or "Preview detail delay"=>Figure.Hover,
