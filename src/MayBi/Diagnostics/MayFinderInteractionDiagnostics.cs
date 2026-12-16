@@ -22,14 +22,15 @@ internal static class MayFinderInteractionDiagnostics
             .Concat(Enumerable.Range(0,20).Select(i=>new MayFinderAdapter("filter"+i,"WFP / QoS · пример",(uint)(i+4),6,7,true,true,true,344*1024,1024*1024))).ToArray();
         var applications=new MayFinderNetworkApp[]{new MayFinderNetworkApp("OBS Studio · пример",1,3,820*1024,16*1024),new("Браузер · пример",2,2,112*1024,220*1024),new("Мессенджер · пример",3,2,null,null,true)};
         finder.Widgets.SetNetworkFixture(fixtures,applications);finder.ShowPanel("widget-network");await Task.Delay(380);var window=finder.FlyoutWindow;window.UpdateLayout();
-        var selector=Diagnostics.Descendants(window).OfType<ComboBox>().SingleOrDefault();
-        check("Network overview retains three real interfaces and hides twenty driver filters",selector?.Items.Count==3);
+        var connections=Diagnostics.Descendants(window).OfType<Grid>().Where(g=>System.Windows.Automation.AutomationProperties.GetAutomationId(g).StartsWith("NetworkConnection:",StringComparison.Ordinal)).ToArray();
+        check("Network overview lists three real interfaces at once and hides twenty driver filters",connections.Length==3&&!Diagnostics.Descendants(window).OfType<ComboBox>().Any());
         check("Network physical aggregate excludes duplicate VPN payload",finder.Widgets.NetworkRates.Upload==1040*1024 && finder.Widgets.NetworkRates.Download==392*1024);
         check("Network app traffic remains in compact visible viewport",window.ActualHeight<580 && Diagnostics.Descendants(window).OfType<TextBlock>().Any(t=>t.IsVisible&&t.Text.Contains("OBS Studio",StringComparison.Ordinal)));
         var row=Diagnostics.Descendants(window).OfType<TextBlock>().Single(t=>t.Text=="OBS Studio · пример");
         finder.Widgets.SetNetworkFixture(fixtures,applications.Select(a=>a with{Upload=(a.Upload??0)+1024}).ToArray());
         check("Network polling preserves existing app row visuals",Diagnostics.Descendants(window).OfType<TextBlock>().Any(t=>ReferenceEquals(t,row)));
-        if(selector!=null){selector.SelectedValue="vpn";check("Network adapter switch selects routed VPN without a page rebuild",selector.SelectedValue?.ToString()=="vpn" && Diagnostics.Descendants(window).OfType<TextBlock>().Any(t=>ReferenceEquals(t,row)) && Diagnostics.Descendants(window).OfType<TextBlock>().Any(t=>t.Text.StartsWith("800",StringComparison.Ordinal)));}
+        var vpn=connections.SingleOrDefault(g=>System.Windows.Automation.AutomationProperties.GetAutomationId(g)=="NetworkConnection:vpn");
+        check("Network VPN row shows its own rate and is marked as already in the total",vpn!=null&&Diagnostics.Descendants(vpn).OfType<TextBlock>().Any(t=>t.Text.Contains("800",StringComparison.Ordinal))&&Diagnostics.Descendants(vpn).OfType<TextBlock>().Any(t=>t.Text.Contains("уже в общем трафике",StringComparison.Ordinal)));
         Capture(window,directory,"interaction-network-compact");
         finder.ShowPanel("language");await Task.Delay(350);var captions=Diagnostics.Descendants(window).OfType<TextBlock>().Select(t=>t.Text).ToArray();
         check("Russian keyboard names use application display language",Localization.Language!="ru" || captions.Any(t=>t.Contains("русский",StringComparison.OrdinalIgnoreCase))&&captions.All(t=>!t.Contains("Russian (Russia)",StringComparison.Ordinal)));
