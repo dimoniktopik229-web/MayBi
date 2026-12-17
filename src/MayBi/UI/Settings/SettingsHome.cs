@@ -179,7 +179,7 @@ public sealed partial class SettingsWindow
     {
         var s=Draft;
         int index=Array.IndexOf(AppearanceTheme.Choices,s.MayFinderStyle);
-        var row=new StackPanel{Orientation=Orientation.Horizontal};
+        var row=new WrapPanel();
         Button Chip(string label,string value,Brush? dot=null)
         {
             var line=new StackPanel{Orientation=Orientation.Horizontal};
