@@ -31,30 +31,20 @@ internal sealed partial class MayFinderWidgets
     }
     private void RenderDiskActivity(StackPanel panel)
     {
-        var details=BeginDetails(panel);var heading=details.Section();
-        heading.Caption(Localization.Text("Active time, read and write speed"),12,true);
-        if(diskActivityWarmup.Warming)heading.Caption(Localization.Text("Measuring disk activity…"),11);
-        if(diagnostics)heading.Caption(Localization.Text("Synthetic measurements"),10);
-        heading.ActionRow(SafeRemovalTitle,OpenSafeRemoval);heading.End();
-        var drives=ActivitySamples;
-        double peak=drives.Select(d=>Math.Max(d.ReadBytesPerSecond??0,d.WriteBytesPerSecond??0)).DefaultIfEmpty().Max();
-        string missing=Localization.Text("No data");
-        foreach(var sample in drives)
+        panel.Children.Clear();
+        var heading=new StackPanel();heading.Children.Add(Text(Localization.Text("Disk activity"),13,true));
+        heading.Children.Add(Text(Localization.Text("Active time, read and write speed"),11));
+        if(diskActivityWarmup.Warming)heading.Children.Add(Text(Localization.Text("Measuring disk activity…"),11));
+        if(diagnostics)heading.Children.Add(Text("Пример показателей",10));
+        heading.Children.Add(RemovalButton(SafeRemovalTitle,OpenSafeRemoval));panel.Children.Add(DetailCard(heading));
+        foreach(var sample in ActivitySamples)
         {
-            var body=details.Section();
-            body.Gauge("disk",sample.ActivePercent,MayFinderDrivePins.Caption(sample.Drive),Localization.Text("Active time"),
-                sample.ActivePercent.HasValue?DiskActivityText.Percent(sample.ActivePercent):missing);
-            RateLine("Read",sample.ReadBytesPerSecond,"down");
-            RateLine("Write",sample.WriteBytesPerSecond,"up");
-            body.End();
-
-            void RateLine(string label,double? rate,string tone)
-            {
-                body.Pair(Localization.Text(label),rate.HasValue?Rate(rate):missing);
-                if(rate.HasValue)body.Scale(peak>0?100*rate.Value/peak:0,tone);
-            }
+            var body=new StackPanel();body.Children.Add(Text(MayFinderDrivePins.Caption(sample.Drive),13,true));
+            body.Children.Add(Row(Localization.Text("Active time"),sample.ActivePercent.HasValue?DiskActivityText.Percent(sample.ActivePercent):Localization.Text("No data")));
+            body.Children.Add(Row(Localization.Text("Read"),sample.ReadBytesPerSecond.HasValue?Rate(sample.ReadBytesPerSecond):Localization.Text("No data")));
+            body.Children.Add(Row(Localization.Text("Write"),sample.WriteBytesPerSecond.HasValue?Rate(sample.WriteBytesPerSecond):Localization.Text("No data")));
+            panel.Children.Add(Card(body));
         }
-        if(drives.Length==0){var empty=details.Section();empty.Caption(missing,12);empty.End();}
-        details.End();
+        if(ActivitySamples.Length==0)panel.Children.Add(Text(Localization.Text("No data"),12));
     }
 }

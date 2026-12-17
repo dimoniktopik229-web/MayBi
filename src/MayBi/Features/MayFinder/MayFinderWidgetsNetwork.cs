@@ -347,4 +347,64 @@ internal sealed partial class MayFinderWidgets
             }
         }
     }
+    internal sealed class ShareTrack : Grid
+    {
+        internal readonly string Tone;
+        internal ShareTrack(string tone,double height=4)
+        {
+            Tone=tone;
+            Height=height;
+            ColumnDefinitions.Add(new());ColumnDefinitions.Add(new());
+            var track=new Border{CornerRadius=new(height/2),Background=GaugeTrack};
+            SetColumnSpan(track,2);Children.Add(track);
+            Children.Add(new Border{CornerRadius=new(height/2),Background=NetworkTone(tone)});
+            MayFinderAppearance.Preserve(this);
+        }
+        internal void SetFraction(double value)
+        {
+            double fraction=double.IsFinite(value)?Math.Clamp(value,0,1):0;
+            ColumnDefinitions[0].Width=new(fraction,GridUnitType.Star);
+            ColumnDefinitions[1].Width=new(1-fraction,GridUnitType.Star);
+        }
+    }
+
+    private static Border MonitoringCard(UIElement content,bool first=false)
+    {
+        var card=MayFinderAppearance.Card(content);
+        card.Background=MayFinderAppearance.Tile;card.Padding=new(12,10,12,10);
+        card.Margin=new(0,first?0:8,0,0);
+        card.Tag="MonitoringCard";
+        return card;
+    }
+
+    private static Viewbox FitReading(UIElement child,bool right=false)=>new()
+    {
+        Child=child,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,
+        HorizontalAlignment=right?HorizontalAlignment.Right:HorizontalAlignment.Left,
+        VerticalAlignment=VerticalAlignment.Center
+    };
+
+    // Equal star columns keep all name tracks aligned, independent of the rate or unit.
+    private static Grid ProcessGrid()
+    {
+        var grid=new Grid{Height=64};
+        grid.ColumnDefinitions.Add(new(){Width=new GridLength(40)});
+        grid.ColumnDefinitions.Add(new(){Width=new GridLength(10)});
+        grid.ColumnDefinitions.Add(new());
+        grid.ColumnDefinitions.Add(new(){Width=new GridLength(8)});
+        grid.ColumnDefinitions.Add(new(){MaxWidth=94});
+        return grid;
+    }
+
+    private static (TextBlock Name,ShareTrack Track) ProcessLabel(Grid grid,string tone)
+    {
+        var body=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+        var name=NetworkText("",12);name.FontWeight=FontWeights.SemiBold;
+        name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;
+        var track=new ShareTrack(tone){Margin=new(0,6,0,0)};
+        body.Children.Add(name);body.Children.Add(track);Grid.SetColumn(body,2);grid.Children.Add(body);
+        return(name,track);
+    }
+
+    private static Brush GaugeTrack=>Accessibility.HighContrast?SystemColors.GrayTextBrush:MayFinderAppearance.Line;
 }

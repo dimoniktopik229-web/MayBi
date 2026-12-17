@@ -34,9 +34,15 @@ internal sealed partial class MayFinderWidgets
     private void RenderDisk(StackPanel panel,string drive)
     {
         var details=BeginDetails(panel);var disk=DriveMetric(drive);var body=details.Section();
-        string capacity=disk?.Percent!=null?Localization.Format("Free {0} of {1}",Bytes(disk.Free),Bytes(disk.Total)):Localization.Text("No data");
-        body.Gauge("disk",disk?.Percent,Localization.Text("Used space"),capacity,large:true);
-        if(diagnostics)body.Caption(Localization.Text("Synthetic measurements"),10);
+        body.Caption(MayFinderDrivePins.Caption(drive),13,true);
+        body.Caption(disk?.Percent is double used?$"{used:0}%":Localization.Text("No data"),26,true);
+        body.Caption(Localization.Text("Used space"),11);
+        if(disk?.Percent.HasValue==true&&disk is {Free:long free,Total:long total})
+        {
+            body.Meter(disk?.Percent??0,true);
+            body.Caption(Localization.Format("Free {0} of {1}",Bytes(free),Bytes(total)),12);
+        }
+        if(diagnostics)body.Caption("Пример показателей",10);
         body.End();
         var removal=details.Section();
         removal.ActionRow(SafeRemovalTitle,OpenSafeRemoval);

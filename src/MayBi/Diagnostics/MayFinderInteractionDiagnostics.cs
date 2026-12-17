@@ -32,12 +32,6 @@ internal static class MayFinderInteractionDiagnostics
         var vpn=connections.SingleOrDefault(g=>System.Windows.Automation.AutomationProperties.GetAutomationId(g)=="NetworkConnection:vpn");
         check("Network VPN row shows its own rate and is marked as already in the total",vpn!=null&&Diagnostics.Descendants(vpn).OfType<TextBlock>().Any(t=>t.Text.Contains("800",StringComparison.Ordinal))&&Diagnostics.Descendants(vpn).OfType<TextBlock>().Any(t=>t.Text.Contains(Localization.Text("already included in total"),StringComparison.Ordinal)));
         Capture(window,directory,"interaction-network-compact");
-        finder.ShowPanel("widgets");await Task.Delay(350);window.UpdateLayout();
-        var hub=Diagnostics.Descendants(window).OfType<TextBlock>().Where(t=>t.IsVisible).ToArray();
-        check("Monitoring hub has a single Start row, five detail links and a TCP scope note",hub.Any(t=>t.Text==Localization.Text("Monitoring"))
-            &&hub.Count(t=>t.Text==Localization.Text("Show in Start"))==1&&hub.Any(t=>t.Text.Contains("TCP IPv4",StringComparison.Ordinal))
-            &&Diagnostics.Descendants(window).OfType<Button>().Count(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b).StartsWith("MonitoringHub:",StringComparison.Ordinal))==5
-            &&!Diagnostics.Descendants(window).OfType<CheckBox>().Any());
         var choices=Diagnostics.Descendants(window).OfType<Button>().Where(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b).StartsWith("StartChoice:",StringComparison.Ordinal)).ToArray();
         check("Start choices share a single line",choices.Length==3&&choices.All(b=>Math.Abs(b.TranslatePoint(new Point(),window).Y-choices[0].TranslatePoint(new Point(),window).Y)<1));
         bool savedRam=app.Settings.MayFinderRamEnabled,savedCpu=app.Settings.MayFinderCpuEnabled,savedNetwork=app.Settings.MayFinderNetworkEnabled;

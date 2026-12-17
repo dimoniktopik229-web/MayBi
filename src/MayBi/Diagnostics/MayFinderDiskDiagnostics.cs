@@ -33,13 +33,10 @@ internal static class MayFinderDiskDiagnostics
             finder.ShowPanel(MayFinderDrivePins.Panel("D:"),d);await Task.Delay(80);finder.FlyoutWindow.UpdateLayout();
             string captions=string.Join(" | ",Diagnostics.Descendants(finder.FlyoutWindow).OfType<TextBlock>().Select(text=>text.Text));
             check(style+" D capacity detail uses D totals instead of C",captions.Contains("D:",StringComparison.Ordinal)&&captions.Contains("600",StringComparison.Ordinal)&&!captions.Contains("512",StringComparison.Ordinal));
-            check(style+" D capacity ring uses the selected drive",Diagnostics.Descendants(finder.FlyoutWindow).OfType<MayFinderWidgets.UsageRing>().SingleOrDefault()?.Percent is >41 and <42);
             StartVisualDiagnostics.Save(finder.FlyoutWindow,Path.Combine(directory,"disk-d-capacity-"+style.ToLowerInvariant()+".png"));finder.HidePanel();
             finder.ShowPanel("widget-disk-activity",d);await Task.Delay(80);finder.FlyoutWindow.UpdateLayout();
             var text=Diagnostics.Descendants(finder.FlyoutWindow).OfType<TextBlock>().Select(block=>block.Text).ToArray();
             check(style+" disk activity separately shows active percentage read and write rates",text.Contains("32%")&&text.Contains("7%")&&text.Any(value=>value.Contains("18",StringComparison.Ordinal)&&value.Contains("/с",StringComparison.Ordinal)));
-            var rings=Diagnostics.Descendants(finder.FlyoutWindow).OfType<MayFinderWidgets.UsageRing>().ToArray();
-            check(style+" activity rings keep missing data distinct from zero",rings.Select(r=>r.Percent).SequenceEqual(new double?[]{32,7,null}));
             StartVisualDiagnostics.Save(finder.FlyoutWindow,Path.Combine(directory,"disk-activity-"+style.ToLowerInvariant()+".png"));finder.HidePanel();
         }
         rail.Hide();finder.Widgets.RegisterEdgeDemand(MayFinderEdgeDemand.None);

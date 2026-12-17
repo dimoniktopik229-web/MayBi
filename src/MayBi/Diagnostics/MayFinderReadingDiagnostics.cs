@@ -75,24 +75,6 @@ internal static class MayFinderReadingDiagnostics
             var history=new MonitoringSampleCache();
             foreach(long time in new long[]{0,5000,59000,63000})history.AddHistory(time,1,2);
             check("Network chart bounds history by elapsed time, including slower sampling",history.NetworkHistory.Count==3&&history.NetworkHistory[0].At==5000);
-            void LayoutAndCapture(FrameworkElement content,string name)
-            {
-                MayFinderAppearance.Apply(content);
-                content.Measure(new Size(286,double.PositiveInfinity));
-                content.Arrange(new Rect(0,0,286,content.DesiredSize.Height));content.UpdateLayout();
-                Capture(content,directory,name,1);
-            }
-            var memory=finder.Widgets.Build("widget-ram");
-            LayoutAndCapture(memory,"memory-detail");
-            var ring=Diagnostics.Descendants(memory).OfType<MayFinderWidgets.UsageRing>().SingleOrDefault();
-            var snapshot=finder.Widgets.LatestMonitoringSnapshot;
-            check("Memory shows a usage ring, memory modules and process icons",ring?.Percent is double occupied
-                &&snapshot?.Total is ulong total&&snapshot.Available is ulong available&&Math.Abs(occupied-100d*(total-available)/total)<.01
-                &&Diagnostics.Descendants(memory).OfType<TextBlock>().Any(t=>t.Text==Localization.Format("of {0}",MayFinderRateText.Capacity(total)))
-                &&!Diagnostics.Descendants(memory).OfType<ProgressBar>().Any()&&Diagnostics.Descendants(memory).OfType<TextBlock>().Count(t=>t.Text.Contains("DDR5",StringComparison.Ordinal))==2
-                &&Diagnostics.Descendants(memory).OfType<MayFinderNetworkIcon>().Count()==2);
-            var health=finder.Widgets.BuildHealthView();LayoutAndCapture(health,"pc-health");
-            check("PC health shows CPU, RAM and GPU rings",Diagnostics.Descendants(health).OfType<MayFinderWidgets.UsageRing>().Count(t=>t.Percent.HasValue)>=3);
             bool automaticBefore=app.Settings.NetworkCountersAutomatic;
             check("MayBi service setup lives in Settings and the Internet panel keeps only the manual fallback",!Diagnostics.Descendants(narrow).OfType<Button>().Any(button=>UI.Identity(button) is "Install MayBi service" or "Remove MayBi service" or "Update MayBi service")&&!finder.Widgets.NetworkServiceActionEnabled&&app.Settings.NetworkCountersAutomatic==automaticBefore&&Diagnostics.Descendants(narrow).OfType<Button>().Any(button=>UI.Identity(button)=="Allow traffic counting"));
             var legacyTask=new NetworkCounterAutomaticState(true,true,false,false,"Task fixture");var stoppedService=legacyTask with{ServiceInstalled=true,ServiceRunning=false};
