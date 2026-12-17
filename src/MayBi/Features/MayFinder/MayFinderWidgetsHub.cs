@@ -72,7 +72,7 @@ internal sealed partial class MayFinderWidgets
         if(view.Shown!=null)
         {
             var on=HubKeys.Where(k=>Enabled(k)).Select(HubShort).ToArray();
-            Motion.Text(view.Shown,on.Length==HubKeys.Length?"все":on.Length>0?string.Join(" · ",on):"ничего");
+            Motion.Text(view.Shown,on.Length==HubKeys.Length?"все":on.Length>3?$"{on.Length} из {HubKeys.Length}":on.Length>0?string.Join(" · ",on):"ничего");
         }
     }
     private static string HubName(string key)=>key switch{"ram"=>"Память","disk-activity"=>"Диск",_=>Label(key)};
