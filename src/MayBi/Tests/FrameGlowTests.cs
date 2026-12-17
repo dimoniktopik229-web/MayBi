@@ -89,6 +89,41 @@ internal static class FrameGlowTests
             int jump=0;for(int y=1;y<rows;y++)jump=Math.Max(jump,Math.Abs(Alpha(400,y)-Alpha(400,y-1)));
             Assert(jump<24,"no hard line, jump "+jump);
         });
+        test("TEMP ribbon previews",()=>
+        {
+            var folder=Environment.GetEnvironmentVariable("MAYBI_PREVIEW_DIR");
+            if(string.IsNullOrEmpty(folder))return;
+            System.IO.Directory.CreateDirectory(folder);
+            var monitor=new Rect(0,0,1920,1080);
+            void Save(string name,Settings s,double time,double? music,Color top,Color bottom,Rect islandRect)
+            {
+                var island=IslandGeometry.Create(islandRect.Width,islandRect.Height,18,true,islandRect.Left);
+                var look=FrameGlowLook.From(s,accent);
+                double height=Math.Ceiling(Math.Max(FrameGlowScene.RibbonHeight(look,1),island.Bounds.Bottom+look.Spread*1.15+6));
+                var area=new Rect(0,0,1920,height);
+                var scene=new FrameGlowScene();
+                scene.Build(FrameGlowShape.Build(monitor,true,s.FrameGlowEdgeSpan/100.0,960,1,[island]),area,1,look,22,FrameGlowShape.Band(monitor,s.FrameGlowEdgeSpan/100.0,960,1,island.Bounds,[island]));
+                scene.Animate(time,music,false);
+                var visual=new DrawingVisual();
+                using(var dc=visual.RenderOpen())
+                {
+                    dc.DrawRectangle(new LinearGradientBrush(top,bottom,90),null,new Rect(0,0,1920,260));
+                    dc.DrawDrawing(scene.Drawing);
+                    dc.DrawGeometry(Brushes.Black,null,island);
+                }
+                var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap(1920,260,96,96,PixelFormats.Pbgra32);bitmap.Render(visual);
+                var png=new System.Windows.Media.Imaging.PngBitmapEncoder();png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+                using var file=System.IO.File.Create(System.IO.Path.Combine(folder,name+".png"));png.Save(file);
+            }
+            var night=Color.FromRgb(14,23,37);var deep=Color.FromRgb(19,19,39);
+            var small=new Rect(830,0,260,40);
+            foreach(var preset in FrameGlowPresets.All)Save(preset.Id,new Settings{FrameGlowPreset=preset.Id},6,null,night,deep,small);
+            Save("Aurora-later",new Settings(),11,null,night,deep,small);
+            Save("Aurora-music",new Settings(),6,1,night,deep,small);
+            Save("Aurora-light-wallpaper",new Settings(),6,null,Color.FromRgb(214,224,238),Color.FromRgb(240,236,230),small);
+            Save("Aurora-open-island",new Settings(),6,null,night,deep,new Rect(660,0,600,200));
+            Save("Aurora-short-edge",new Settings{FrameGlowEdgeSpan=40},6,null,night,deep,small);
+        });
         test("Frame glow settings reset, export and undo with their page",()=>
         {
             var keys=typeof(Settings).GetProperties().Where(property=>property.Name.StartsWith("FrameGlow")&&property.CanWrite).Select(property=>property.Name).ToArray();
