@@ -11,7 +11,7 @@ namespace MayBi;
 // so a design can be compared with its mockup: --diagnostics <dir> --isolated-diagnostics --monitoring-panels-preview-only
 internal static class MonitoringPanelPreviewDiagnostics
 {
-    internal static readonly string[] Panels=["widgets","widget-network","widget-ram","widget-cpu","widget-gpu","widget-disk-activity","widget-disk","pc-health"];
+    internal static readonly string[] Panels=["widgets","widget-network","widget-ram","widget-cpu","widget-gpu","widget-disk-activity","widget-disk","tools-pc-health"];
     internal static async Task Run(App app,string directory,Action<string,bool> check)
     {
         if(!Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--isolated-diagnostics"))throw new InvalidOperationException("Monitoring previews require an isolated synthetic profile.");
