@@ -126,7 +126,7 @@ internal static class SettingsControlsAudit
                                 window.Close();window=Open();await Task.Delay(150);
                                 await Go(window,id,tab);
                                 var again=(await Controls(window,card)).FirstOrDefault(c=>c.GetType()==control.GetType()&&(UI.Identity(c)??"")==name);
-                                reopened=again==null?"hidden":Equals(Value(again),wanted)?"ok":$"was {wanted} now {Value(again)}";
+                                reopened=again==null?"hidden: "+WhyHidden(window,control.GetType(),name):Equals(Value(again),wanted)?"ok":$"was {wanted} now {Value(again)}";
                             }
                             rows.Add($"{id}\t{tab}\t{kind}\t{name}\tTrue\t{hit}\t{string.Join(",",keys)}\t{canApply}\t{preview}\t{stored}\t{reopened}");
                         }
@@ -157,6 +157,44 @@ internal static class SettingsControlsAudit
         }
         finally{timed.Close();Restore();}
         check($"Settings controls audit wrote {rows.Count-1} rows",rows.Count>1);
+    }
+
+    // Says which ancestor keeps a setting out of sight after reopening, or that it is not built at all.
+    private static string WhyHidden(Window window,Type type,string name)
+    {
+        var match=Diagnostics.Descendants(window).OfType<FrameworkElement>().FirstOrDefault(c=>c.GetType()==type&&(UI.Identity(c)??"")==name);
+        if(match==null)return "not built";
+        for(DependencyObject? at=match;at!=null;at=VisualTreeHelper.GetParent(at))
+            if(at is UIElement{Visibility:not Visibility.Visible} hidden)
+                return hidden.GetType().Name+" "+(hidden is FrameworkElement f?UI.Identity(f)??f.Name:"");
+        return "visible now";
+    }
+
+    // Screenshots of every page at the top and after scrolling, off every monitor.
+    internal static async Task Shots(App app,OverlayWindow island,string directory,Action<string,bool> check)
+    {
+        island.Hide();
+        app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);app.Settings.ReduceMotion=true;app.Settings.SettingsShowAll=true;app.ChangeSettings();
+        var window=new SettingsWindow(app){Width=1230,Height=750,ShowActivated=false,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.Manual,Left=-20000,Top=0};
+        typeof(SettingsWindow).GetField("fittingBounds",Hidden)!.SetValue(window,true);
+        window.Show();
+        try
+        {
+            await Task.Delay(600);
+            var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
+            foreach(string id in Pages)
+            {
+                window.OpenCategory(id);await Task.Delay(700);window.UpdateLayout();
+                Shot(window,Path.Combine(directory,id+".png"));
+                double wanted=Math.Min(220,scroll.ScrollableHeight);
+                if(wanted<=16){check($"INFO {id}: nothing to scroll",true);continue;}
+                scroll.ScrollToVerticalOffset(wanted);await Task.Delay(500);window.UpdateLayout();
+                Shot(window,Path.Combine(directory,id+"-scrolled.png"));
+                check($"{id}: scroll stays at {wanted:0} (is {scroll.VerticalOffset:0}), viewport {scroll.ViewportHeight:0}",Math.Abs(scroll.VerticalOffset-wanted)<2);
+                scroll.ScrollToVerticalOffset(0);await Task.Delay(200);window.UpdateLayout();
+            }
+        }
+        finally{window.Close();}
     }
 
     private static JsonObject Snapshot(Settings settings)=>(JsonObject)JsonSerializer.SerializeToNode(settings)!;
