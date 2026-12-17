@@ -19,18 +19,9 @@ jobs:
       - uses: actions/setup-dotnet@v6.0.0
         with:
           dotnet-version: 10.0.x
-      # The pinned FFmpeg archive is no longer downloadable, so the full publish fails for every branch.
-      # A plain build needs no FFmpeg payload and runs the same logic checks and the render.
-      - name: Build without the FFmpeg payload
+      - name: Publish and run logic checks
         shell: pwsh
-        run: dotnet build src/MayBi/MayBi.csproj -c Release -r win-x64 --self-contained false -o "$env:RUNNER_TEMP/maybi" --nologo
-      - name: Run all logic checks
-        shell: pwsh
-        run: |
-          $report = Join-Path $env:RUNNER_TEMP 'unit-report.txt'
-          $p = Start-Process -FilePath (Join-Path $env:RUNNER_TEMP 'maybi/MayBi.exe') -ArgumentList @('--self-test', '--report', ('"' + $report + '"')) -PassThru -Wait
-          Get-Content $report | Where-Object { $_ -like 'FAIL  *' -or $_ -like 'RESULT:*' }
-          if ($p.ExitCode -ne 0) { throw "Logic checks failed ($($p.ExitCode))." }
+        run: ./build.ps1 -OutputDirectory "$env:RUNNER_TEMP/maybi"
       - name: Render game mode settings
         shell: pwsh
         run: |
