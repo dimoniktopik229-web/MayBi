@@ -21,6 +21,8 @@ internal static class MonitoringPanelPreviewDiagnostics
         app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);app.Settings.ReduceMotion=true;app.Settings.MayFinderTrafficEnabled=true;app.Settings.MayFinderLeftSlot="Network";
         string saved=app.Settings.MayFinderStyle;
         // Real programs with their own icons stand in for the synthetic process rows.
+        var launched=new[]{"notepad","msedge","firefox","chrome"};
+        var before=new System.Collections.Generic.HashSet<int>(System.Diagnostics.Process.GetProcesses().Where(p=>launched.Contains(p.ProcessName,StringComparer.OrdinalIgnoreCase)).Select(p=>p.Id));
         var started=new System.Collections.Generic.List<System.Diagnostics.Process>();
         foreach(string program in new[]{"notepad.exe","msedge.exe","firefox.exe","chrome.exe"})
             try{var process=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(program){UseShellExecute=true,WindowStyle=System.Diagnostics.ProcessWindowStyle.Minimized});if(process!=null)started.Add(process);}catch{}
@@ -50,7 +52,9 @@ internal static class MonitoringPanelPreviewDiagnostics
         finally
         {
             app.Settings.MayFinderStyle=saved;app.ChangeSettings();finder.HidePanel();MayFinderWidgets.ProcessIcon.PreviewIcons=false;
+            // Browsers hand off to new processes, so close every launched-name process that was not running before.
             foreach(var process in started)using(process)try{if(!process.HasExited)process.Kill(true);}catch{}
+            foreach(var process in System.Diagnostics.Process.GetProcesses())using(process)try{if(launched.Contains(process.ProcessName,StringComparer.OrdinalIgnoreCase)&&!before.Contains(process.Id))process.Kill(true);}catch{}
         }
     }
     // Panels sit on a neutral backdrop at 2x so corners and text can be judged against the mockup.
