@@ -8,6 +8,7 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -27,7 +28,7 @@ internal static class MayDockMenuLook
     internal const double Width=276,MediaWidth=284;
     internal static readonly string[] ResourceKeys=
     {
-        "DockMenuFill","DockMenuBorder","DockMenuHighlight","DockMenuGlow","DockMenuInk","DockMenuInk2","DockMenuMuted",
+        "DockMenuFill","DockMenuShadowColor","DockMenuBorder","DockMenuHighlight","DockMenuGlow","DockMenuInk","DockMenuInk2","DockMenuMuted",
         "DockMenuHover","DockMenuHoverInk","DockMenuLine","DockMenuDanger","DockMenuCard","DockMenuCardLine"
     };
 
@@ -58,6 +59,7 @@ internal static class MayDockMenuLook
             fill=SystemColors.WindowBrush;border=SystemColors.WindowTextBrush;ink=SystemColors.WindowTextBrush;hover=SystemColors.HighlightBrush;line=SystemColors.WindowTextBrush;accent=SystemColors.HighlightBrush;
             r["DockMenuInk2"]=ink;r["DockMenuMuted"]=SystemColors.GrayTextBrush;r["DockMenuHoverInk"]=SystemColors.HighlightTextBrush;r["DockMenuDanger"]=ink;
             r["DockMenuCard"]=fill;r["DockMenuCardLine"]=line;r["DockMenuHighlight"]=Brushes.Transparent;r["DockMenuGlow"]=Brushes.Transparent;
+            r["DockMenuShadowColor"]=Colors.Transparent;
         }
         else
         {
@@ -71,6 +73,8 @@ internal static class MayDockMenuLook
             var glow=new LinearGradientBrush(Color.FromArgb((byte)(highlight.A*.35),highlight.R,highlight.G,highlight.B),Color.FromArgb(0,highlight.R,highlight.G,highlight.B),90);glow.Freeze();
             r["DockMenuInk2"]=B(C(t.Ink2));r["DockMenuMuted"]=B(C(t.Muted));r["DockMenuHoverInk"]=ink;r["DockMenuDanger"]=B(C(t.Danger));
             r["DockMenuCard"]=B(C(t.Card));r["DockMenuCardLine"]=B(C(t.CardLine));r["DockMenuHighlight"]=B(highlight);r["DockMenuGlow"]=glow;
+            // Mockup A: black, 43% under glass and 51% under the solid themes.
+            r["DockMenuShadowColor"]=Color.FromArgb(glass?(byte)110:(byte)130,0,0,0);
             accent=App.Current==null&&Application.Current?.Resources["MenuAccent"] is SolidColorBrush standalone?standalone:SettingsTheme.AccentOn(ThemeSurface.Menus,light,ink);
             // On the light surface the accent is a step deeper so the bar,
             // the check and the dot stay visible (mockup light theme).
@@ -135,11 +139,24 @@ internal static class MayDockMenuLook
         return new Viewbox{Width=size,Height=size,Stretch=Stretch.Uniform,Child=new Canvas{Width=24,Height=24,Children={path}},IsHitTestVisible=false};
     }
 
+    // Where the menu window goes next to its dock icon, in device pixels from
+    // the icon's top left: inward from the dock edge, flipped when it does
+    // not fit, with the shadow room outside the icon.
+    internal static CustomPopupPlacement[] Place(Size popup,Size target,string edge,DpiScale dpi)
+    {
+        var s=MayDockMenuShadow.Space;double l=s.Left*dpi.DpiScaleX,t=s.Top*dpi.DpiScaleY,r=s.Right*dpi.DpiScaleX,b=s.Bottom*dpi.DpiScaleY;
+        var above=new CustomPopupPlacement(new Point(-l,-(popup.Height-b)),PopupPrimaryAxis.Horizontal);
+        var below=new CustomPopupPlacement(new Point(-l,target.Height-t),PopupPrimaryAxis.Horizontal);
+        var right=new CustomPopupPlacement(new Point(target.Width-l,-t),PopupPrimaryAxis.Vertical);
+        var left=new CustomPopupPlacement(new Point(-(popup.Width-r),-t),PopupPrimaryAxis.Vertical);
+        return edge switch{"Top"=>[below,above],"Left"=>[right,left],"Right"=>[left,right],_=>[above,below]};
+    }
+
     // ---------- building blocks ----------
     internal static ContextMenu Menu(double width=Width)
     {
         var menu=new ContextMenu();ContextMenuMaterial.SetDock(menu,true);menu.Style=Get("MayDockMenu");
-        if(width!=Width)menu.Width=width;return menu;
+        if(width!=Width)menu.Width=width+MayDockMenuShadow.Space.Left+MayDockMenuShadow.Space.Right;return menu;
     }
     private static TextBlock Label(string text)=>new(){Text=text,TextTrimming=TextTrimming.CharacterEllipsis};
     private static void Dock(MenuItem item){ContextMenuMaterial.SetDock(item,true);item.Style=Get("MayDockMenuItem");}

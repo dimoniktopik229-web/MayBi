@@ -57,6 +57,11 @@ internal static class MayDockMenuDiagnostics
                     var menu=dock.BuildWindowMenu(anchor,entry);
                     check($"Dock menu {name} ({theme}) has a header and actions",menu.Items.Count>=4);
                     var surface=await Show(menu,anchor);
+                    if(name=="firefox")
+                    {
+                        var face=menu.Template?.FindName("MenuSurface",menu) as FrameworkElement;
+                        check($"Dock menu ({theme}) keeps room for its shadow around the surface",face!=null&&face.Margin==MayDockMenuShadow.Space&&Math.Abs(face.ActualWidth-MayDockMenuLook.Width)<0.5);
+                    }
                     Save(surface,folder,$"{theme}-{name}",backdrop);
                     if(name=="firefox")
                     {
