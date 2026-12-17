@@ -60,6 +60,7 @@ internal static class MayDockMenuDiagnostics
                     if(name=="firefox")
                     {
                         var face=menu.Template?.FindName("MenuSurface",menu) as FrameworkElement;
+                        check($"Dock menu ({theme}) shows every row without scrolling",menu.Template?.FindName("MenuSurface",menu) is Border {Child:Grid g}&&g.Children.OfType<ScrollViewer>().FirstOrDefault() is {} viewer&&viewer.ScrollableHeight<0.5);
                         check($"Dock menu ({theme}) keeps room for its shadow around the surface",face!=null&&face.Margin==MayDockMenuShadow.Space&&Math.Abs(face.ActualWidth-MayDockMenuLook.Width)<0.5);
                     }
                     Save(surface,folder,$"{theme}-{name}",backdrop);
@@ -70,7 +71,7 @@ internal static class MayDockMenuDiagnostics
                         if(icon!=null)
                         {
                             icon.IsSubmenuOpen=true;await Task.Delay(260);
-                            if(icon.Template.FindName("PART_Popup",icon) is Popup {Child:FrameworkElement sub})Save(sub,folder,$"{theme}-submenu",backdrop);
+                            if(icon.Template.FindName("PART_Popup",icon) is Popup {Child:FrameworkElement sub})Save(VisualTreeHelper.GetParent(sub) as FrameworkElement??sub,folder,$"{theme}-submenu",backdrop);
                             icon.IsSubmenuOpen=false;
                         }
                     }

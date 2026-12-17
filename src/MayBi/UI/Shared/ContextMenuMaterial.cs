@@ -126,7 +126,7 @@ internal static class ContextMenuMaterial
             if(menu is MenuItem&&args.OriginalSource!=null&&!ReferenceEquals(args.OriginalSource,menu))return;
             if(menu is ContextMenu context)
             {
-                AdjacentContextMenu.FitRoot(context);
+                AdjacentContextMenu.FitRoot(context,Dock?MayDockMenuShadow.Space:null);
                 // Root menus open with the same soft scale-and-fade as submenus.
                 if(context.Template?.FindName("MenuSurface",context) is Border {Child:FrameworkElement rootContent})
                 {
