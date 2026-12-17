@@ -1,0 +1,47 @@
+name: Panel previews
+
+# Renders the MayFinder monitoring panels to PNG files for design review against the mockups.
+on:
+  pull_request:
+    paths:
+      - 'src/MayBi/Features/MayFinder/**'
+      - 'src/MayBi/Diagnostics/MonitoringPanelPreviewDiagnostics.cs'
+      - '.github/workflows/panel-previews.yml'
+
+concurrency:
+  group: panel-previews-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  previews:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build without tests
+        shell: pwsh
+        run: ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Render monitoring panels
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'previews'
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--monitoring-panels-preview-only') -PassThru -Wait
+          Write-Output "exit: $($p.ExitCode)"
+          Get-ChildItem -Path $out -ErrorAction SilentlyContinue | ForEach-Object { Write-Output $_.Name }
+          Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 40
+      - name: Upload previews
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: monitoring-panel-previews
+          path: ${{ runner.temp }}/previews/
+          retention-days: 14
