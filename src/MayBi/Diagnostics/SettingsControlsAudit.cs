@@ -192,6 +192,7 @@ internal static class SettingsControlsAudit
                 scroll.ScrollToVerticalOffset(wanted);await Task.Delay(500);window.UpdateLayout();
                 Shot(window,Path.Combine(directory,id+"-scrolled.png"));
                 check($"{id}: scroll stays at {wanted:0} (is {scroll.VerticalOffset:0}), viewport {scroll.ViewportHeight:0}",Math.Abs(scroll.VerticalOffset-wanted)<2);
+                if(id=="Home"){scroll.ScrollToEnd();await Task.Delay(400);window.UpdateLayout();Shot(window,Path.Combine(directory,"Home-end.png"));}
                 scroll.ScrollToVerticalOffset(0);await Task.Delay(200);window.UpdateLayout();
             }
         }

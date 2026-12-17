@@ -94,7 +94,7 @@ public sealed partial class SettingsWindow
                         Child=new StackPanel{Children={actions,HomePinEditor(pin)}}
                     };
                 }
-                body.Margin=new(0,0,8,8);
+                body.Margin=new(0,0,8,8);body.VerticalAlignment=VerticalAlignment.Top;
                 rows.Children.Add(body);
             }
             if(focus!=null)

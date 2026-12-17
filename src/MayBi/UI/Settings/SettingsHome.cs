@@ -133,7 +133,7 @@ public sealed partial class SettingsWindow
     private Border HomeHero()
     {
         bool contrast=Accessibility.HighContrast;
-        var scene=new Grid{Height=Math.Round(208*Accessibility.TextScale)};
+        var scene=new Grid{Height=Math.Round(232*Accessibility.TextScale)};
         var picture=new Border();scene.Children.Add(picture);
         var summary=new StackPanel();
         var title=UI.Caption("Your MayBi right now",15,contrast?SystemColors.WindowTextBrush:Brushes.White);
@@ -150,7 +150,7 @@ public sealed partial class SettingsWindow
         var glass=new Border
         {
             Child=summary,CornerRadius=new(16),Padding=new(16,12,16,12),Margin=new(14),
-            HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,
+            HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,
             Background=contrast?SystemColors.WindowBrush:UI.Brush("#C0181A1F"),
             BorderBrush=contrast?SystemColors.WindowTextBrush:UI.Brush("#33FFFFFF"),BorderThickness=new(1)
         };
