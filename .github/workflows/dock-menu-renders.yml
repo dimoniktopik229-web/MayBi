@@ -1,0 +1,36 @@
+name: Dock menu renders (temporary)
+
+on:
+  push:
+    branches: [claude/dock-menu-renders]
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        shell: pwsh
+        run: ./build.ps1 -OutputDirectory "$env:RUNNER_TEMP/maybi" -SkipTests
+      - name: Render the dock menus
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'diag'
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP/maybi/MayBi.exe" -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--dock-menu-only') -PassThru -Wait
+          Write-Output "exit: $($p.ExitCode)"
+          Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Write-Output
+          New-Item -ItemType Directory -Force renders | Out-Null
+          Copy-Item (Join-Path $out 'dock-menu/*') renders -ErrorAction SilentlyContinue
+          Copy-Item (Join-Path $out 'integration-report.txt') renders -ErrorAction SilentlyContinue
+          git config user.name 'github-actions'
+          git config user.email 'github-actions@users.noreply.github.com'
+          git add renders
+          git commit -m 'Dock menu renders'
+          git push origin HEAD:claude/dock-menu-renders
