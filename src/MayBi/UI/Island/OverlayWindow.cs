@@ -51,7 +51,7 @@ public sealed partial class OverlayWindow : StableWindow
     {
         this.app=app;Title=Localization.Text("MayBi");WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;
         AllowsTransparency=true;Background=Brushes.Transparent;ShowInTaskbar=false;Topmost=true;ShowActivated=false;
-        FontFamily=IslandMockupStyle.Font;FontSize=13;UseLayoutRounding=false;SnapsToDevicePixels=false;
+        FontFamily=IslandMockupStyle.Font;FontSize=13;IslandControlStyles.Apply(this);UseLayoutRounding=false;SnapsToDevicePixels=false;
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
         var header=new Grid();header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});header.ColumnDefinitions.Add(new());header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         activity.Margin=new(0,0,9,0);header.Children.Add(activity);closedCover.Child=WrapArtwork(closedCoverImage);header.Children.Add(closedCover);header.Children.Add(feedbackIcon);
