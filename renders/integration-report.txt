@@ -1,0 +1,34 @@
+PASS  MayDock menu styles load
+PASS  Dock menu firefox (glass) has a header and actions
+PASS  Dock menu (glass) shows every row without scrolling
+PASS  Dock menu (glass) keeps room for its shadow around the surface
+PASS  Dock menu (glass) groups icon settings in one submenu
+PASS  Dock menu explorer (glass) has a header and actions
+PASS  Dock menu music (glass) has a header and actions
+PASS  Dock menu not-running (glass) has a header and actions
+PASS  Empty dock menu (glass) is built
+PASS  Dock menu firefox (dark) has a header and actions
+PASS  Dock menu (dark) shows every row without scrolling
+PASS  Dock menu (dark) keeps room for its shadow around the surface
+PASS  Dock menu (dark) groups icon settings in one submenu
+PASS  Dock menu explorer (dark) has a header and actions
+PASS  Dock menu music (dark) has a header and actions
+PASS  Dock menu not-running (dark) has a header and actions
+PASS  Empty dock menu (dark) is built
+PASS  Dock menu firefox (light) has a header and actions
+PASS  Dock menu (light) shows every row without scrolling
+PASS  Dock menu (light) keeps room for its shadow around the surface
+PASS  Dock menu (light) groups icon settings in one submenu
+PASS  Dock menu explorer (light) has a header and actions
+PASS  Dock menu music (light) has a header and actions
+PASS  Dock menu not-running (light) has a header and actions
+PASS  Empty dock menu (light) is built
+PASS  Dock menu firefox (high-contrast) has a header and actions
+PASS  Dock menu (high-contrast) shows every row without scrolling
+PASS  Dock menu (high-contrast) keeps room for its shadow around the surface
+PASS  Dock menu (high-contrast) groups icon settings in one submenu
+PASS  Dock menu explorer (high-contrast) has a header and actions
+PASS  Dock menu music (high-contrast) has a header and actions
+PASS  Dock menu not-running (high-contrast) has a header and actions
+PASS  Empty dock menu (high-contrast) is built
+RESULT: 0 failures
