@@ -72,6 +72,9 @@ internal sealed class GameBoost:IDisposable
     private readonly Action<GameBoostJournal?> save;
     private GameBoostJournal? journal;
     internal bool Active=>journal!=null;
+    // How many things the running session changed, counted from its journal.
+    internal int Changes=>journal is {} j?j.Registry.Count+j.StoppedServices.Count+j.ClosedApps.Count+(j.PowerScheme!=null?1:0)
+        +(j.OneDrivePath!=null?1:0)+(j.GamePriority!=null?1:0)+(j.Mouse!=null?1:0)+(j.ClientAnimation!=null||j.WindowAnimation!=null?1:0):0;
     // What the last session did or could not do, for the settings page.
     internal IReadOnlyList<string> Notes=>notes;
     private readonly List<string> notes=new();
@@ -181,10 +184,18 @@ internal sealed class GameBoost:IDisposable
     public void Dispose()=>Restore();
 }
 
-// Watches the foreground: a game (or any fullscreen app MayBi hides for) starts a session after a
-// short settle, and the session ends a little after the game leaves the front or the mode turns off.
+// One game session as the settings page and the island show it. Ended is null while it runs.
+internal sealed record GameBoostSession(string Game,string? Reason,DateTimeOffset Started,DateTimeOffset? Ended,int Changes,IReadOnlyList<string> Notes);
+
+// Watches the foreground: a recognised game (or one from "My games") starts a session after a short
+// settle, and the session ends a little after the game leaves the front or the mode turns off.
+// Fullscreen video and other fullscreen apps only hide MayBi; they never start the boosts.
 internal sealed class GameBoostRuntime:IDisposable
 {
+    // The running session, or the last one after it ended.
+    internal GameBoostSession? Session {get;private set;}
+    internal event Action? SessionChanged;
+    private readonly Dictionary<IntPtr,(uint Id,string? Name)> names=new();
     private readonly App app;
     internal readonly GameBoost Boost;
     private readonly DispatcherTimer settle=new(){Interval=TimeSpan.FromSeconds(3)};
@@ -212,14 +223,24 @@ internal sealed class GameBoostRuntime:IDisposable
     private bool Playing(VisibilitySnapshot snapshot)
     {
         if(!app.Settings.GameBoostEnabled)return false;
-        string? process=null;
-        if(app.Settings.GameBoostGames.Count>0&&snapshot.ExternalForeground!=IntPtr.Zero)
-        {
-            GetWindowThreadProcessId(snapshot.ExternalForeground,out uint id);
-            try{using var p=System.Diagnostics.Process.GetProcessById((int)id);process=p.ProcessName;}
-            catch(Exception ex) when(ex is ArgumentException or InvalidOperationException){}
-        }
-        return GameBoostPolicy.Starts(app.Settings,snapshot.Eligible&&(snapshot.Game||snapshot.FullscreenManaged),process);
+        string? process=ProcessName(snapshot.ExternalForeground);
+        // snapshot.Game is the recogniser's verdict; FullscreenManaged (video, slides) only hides MayBi.
+        return GameBoostPolicy.Starts(app.Settings,snapshot.Eligible&&snapshot.Game,process);
+    }
+
+    // The process behind a window, remembered per window so the 3 s and 8 s checks stay cheap.
+    private string? ProcessName(IntPtr window)
+    {
+        if(window==IntPtr.Zero)return null;
+        GetWindowThreadProcessId(window,out uint id);
+        if(id==0)return null;
+        if(names.TryGetValue(window,out var known)&&known.Id==id)return known.Name;
+        string? name=null;
+        try{using var p=Process.GetProcessById((int)id);name=p.ProcessName;}
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or Win32Exception){}
+        if(names.Count>32)names.Clear();
+        names[window]=(id,name);
+        return name;
     }
 
     private void Changed(VisibilitySnapshot snapshot)
@@ -244,17 +265,79 @@ internal sealed class GameBoostRuntime:IDisposable
 
     private void End()
     {
+        bool was=Boost.Active;
+        int changes=Boost.Changes;
+        var notes=Boost.Notes.ToList();
         Boost.Restore();
         app.SetGameForegroundPaused(app.Settings.VideoModeEnabled||VisibilityCoordinator.For(app).Current.PauseBackgroundWork);
+        if(!was||Session is not {Ended:null} running)return;
+        var ended=running with{Ended=DateTimeOffset.Now,Changes=changes,Notes=notes};
+        Session=ended;
+        Raise();
+        // The island hides while the game is in front, so the summary waits until the game is gone.
+        if(app.Settings.GameBoostIslandNotice)app.PostNotice(new("game",Localization.Text("Game mode is off"),Summary(ended),null,"MayBi"));
+    }
+
+    private void Raise(){try{SessionChanged?.Invoke();}catch(Exception ex) when(ex is not OutOfMemoryException){Trace.WriteLine(ex);}}
+
+    // "Witcher 3 · 42 min · put back 7 changes", plus anything that was skipped.
+    internal static string Summary(GameBoostSession session)
+    {
+        var parts=new List<string>{session.Game};
+        if(session.Ended is {} end)parts.Add(Duration(end-session.Started));
+        parts.Add(session.Changes>0?string.Format(Localization.Text("put back {0} changes"),session.Changes):Localization.Text("nothing to put back"));
+        string text=string.Join(" · ",parts);
+        if(session.Notes.Count>0)text+=". "+string.Join(" ",session.Notes.Select(note=>Localization.Text(note)));
+        return text;
+    }
+
+    internal static string Duration(TimeSpan time)=>time.TotalMinutes<1?Localization.Text("under a minute")
+        :time.TotalHours<1?string.Format(Localization.Text("{0} min"),(int)time.TotalMinutes)
+        :string.Format(Localization.Text("{0} h {1} min"),(int)time.TotalHours,time.Minutes);
+
+    // How the game was recognised, as a sentence for the settings page.
+    internal static string Explain(string? reason)=>reason switch
+    {
+        "Steam library"=>"Found in your Steam library",
+        "Ubisoft library"=>"Found in your Ubisoft library",
+        "Epic Games library"=>"Found in your Epic Games library",
+        "GOG library"=>"Found in your GOG library",
+        "EA library"=>"Found in your EA library",
+        "Xbox library"=>"Found in your Xbox library",
+        "Riot Games library"=>"Found in your Riot Games library",
+        "Known game"=>"A game MayBi knows",
+        "Minecraft"=>"Recognised Minecraft",
+        "Xbox Game Bar list"=>"Windows lists it as a game",
+        "Game engine"=>"Runs on a game engine",
+        "Fullscreen Direct3D"=>"Runs in exclusive fullscreen",
+        "Game SDK"=>"Uses a game store library",
+        "My games"=>"In your games list",
+        _=>"Recognised as a game"
+    };
+
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]private static extern int GetWindowText(IntPtr window,System.Text.StringBuilder text,int max);
+
+    private string GameTitle(IntPtr window,string? process)
+    {
+        var text=new System.Text.StringBuilder(128);
+        string title=window!=IntPtr.Zero&&GetWindowText(window,text,text.Capacity)>0?text.ToString().Trim():"";
+        if(title.Length is >0 and <=48)return title;
+        return process??Localization.Text("Game");
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]private static extern uint GetWindowThreadProcessId(IntPtr window,out uint process);
 
     private void Start(VisibilitySnapshot snapshot)
     {
-        GetWindowThreadProcessId(snapshot.RuleWindow!=IntPtr.Zero?snapshot.RuleWindow:snapshot.ExternalForeground,out uint process);
+        IntPtr window=snapshot.RuleWindow!=IntPtr.Zero?snapshot.RuleWindow:snapshot.ExternalForeground;
+        GetWindowThreadProcessId(window,out uint process);
         Boost.Begin(app.Settings,(int)process);
         if(app.Settings.GameBoostStopMayBiMotion)app.SetGameForegroundPaused(true);
+        string? name=ProcessName(snapshot.ExternalForeground);
+        string? reason=name!=null&&app.Settings.GameBoostGames.Contains(name,StringComparer.OrdinalIgnoreCase)?"My games"
+            :VisibilityCoordinator.For(app).GameReason(window)??VisibilityCoordinator.For(app).GameReason(snapshot.ExternalForeground);
+        Session=new(GameTitle(snapshot.ExternalForeground,name),reason,DateTimeOffset.Now,null,Boost.Changes,Boost.Notes.ToList());
+        Raise();
     }
 
     public void Dispose()

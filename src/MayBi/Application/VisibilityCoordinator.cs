@@ -59,6 +59,8 @@ internal sealed class VisibilityCoordinator:IDisposable
     private readonly NativeEvent callback;private IntPtr foregroundHook,locationHook,minimizeHook;
     internal VisibilitySnapshot Current=>pump.Current;
     internal bool IsDispatching=>pump.IsDispatching;
+    // Why the window in front counts as a game ("Steam library", "Game engine"...), or null.
+    internal string? GameReason(IntPtr window)=>disposed?null:games.Reason(window);
     internal event Action<VisibilitySnapshot>? Changed;
     private delegate void NativeEvent(IntPtr hook,uint kind,IntPtr window,int objectId,int childId,uint thread,uint time);
     [DllImport("user32.dll",EntryPoint="SetWinEventHook")]private static extern IntPtr Hook(uint first,uint last,IntPtr module,NativeEvent callback,uint process,uint thread,uint flags);
