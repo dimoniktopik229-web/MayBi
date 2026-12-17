@@ -22,7 +22,7 @@ internal sealed partial class MayFinderWidgets
             if(next==sections.Count)
             {
                 var body=new StackPanel();sections.Add(new(body));
-                panel.Children.Add(next==0?DetailCard(body):Card(body));
+                panel.Children.Add(SectionCard(body,next==0));
             }
             var section=sections[next++];section.Begin();return section;
         }
@@ -43,20 +43,22 @@ internal sealed partial class MayFinderWidgets
             if(next==body.Children.Count)body.Children.Add(element);
             else{body.Children.RemoveAt(next);body.Children.Insert(next,element);}
         }
-        internal void Caption(string value,double size,bool bold=false)
+        internal void Caption(string value,double size,bool bold=false,bool muted=false)
         {
+            TextBlock caption;
             if(Current is TextBlock text&&text.FontSize==size&&text.FontWeight==(bold?FontWeights.SemiBold:FontWeights.Normal))
-                Motion.Text(text,value);
-            else Replace(Text(value,size,bold));
+            {caption=text;Motion.Text(caption,value);}
+            else{caption=Text(value,size,bold);if(size>=20)caption.Margin=new(0,0,0,2);Replace(caption);}
+            caption.Foreground=muted?MayFinderAppearance.Muted:MayFinderAppearance.Ink;
             next++;
         }
         internal void Pair(string label,string value)
         {
-            if(Current is Grid row)
+            if(Current is Grid{Tag:null} row)
             {
                 Motion.Text((TextBlock)row.Children[0],label);Motion.Text((TextBlock)row.Children[1],value);
             }
-            else Replace(Row(label,value));
+            else Replace(PairRow(label,value));
             next++;
         }
         internal void Meter(double value,bool disk=false,string? tone=null)
@@ -68,9 +70,9 @@ internal sealed partial class MayFinderWidgets
             else
             {
                 var color=tone!=null?NetworkTone(tone):disk?(Accessibility.HighContrast?SystemColors.HighlightBrush:MayFinderAppearance.Light?UI.Brush("#5666C8"):MayFinderAppearance.Ink):MayFinderAppearance.Ink;
-                var progress=new ProgressBar{Minimum=0,Maximum=100,Value=value,Height=tone!=null?8:6,Background=MayFinderAppearance.Tile,Foreground=color,Margin=new(0,10,0,10)};
-                // Keep the disk indicator legible in the light theme, as before.
-                if(disk)MayFinderAppearance.Preserve(progress);
+                var progress=new ProgressBar{Minimum=0,Maximum=100,Value=value,Height=6,Background=tone!=null?Faded(MayFinderAppearance.Ink,.08):MayFinderAppearance.Tile,Foreground=color,Margin=tone!=null?new(0,8,0,6):new(0,10,0,10),BorderThickness=new(0)};
+                // Keep the disk indicator legible in the light theme, as before; a toned bar keeps its colour in every theme.
+                if(disk||tone!=null)MayFinderAppearance.Preserve(progress);
                 Replace(progress);
             }
             next++;
@@ -100,6 +102,32 @@ internal sealed partial class MayFinderWidgets
             }
             next++;
         }
+        // The memory card: a ring with the used share inside it, and the amounts beside it.
+        internal void Ring(double percent,string used,string total,string free,string? detail,string tone)
+        {
+            percent=System.Math.Clamp(double.IsFinite(percent)?percent:0,0,100);
+            if(Current is not Border{Tag:RingParts parts})
+            {
+                parts=new RingParts(tone);Replace(parts.Root);
+            }
+            parts.Set(percent,used,total,free,detail);
+            next++;
+        }
+        // One process: its own icon, a bar for its share of the busiest one, and its amount on the right.
+        internal void Process(int pid,string label,string value,double fraction,string tone,bool diagnostics)
+        {
+            fraction=System.Math.Clamp(double.IsFinite(fraction)?fraction:0,0,1);
+            if(Current is not Border{Tag:ProcessParts parts}){parts=new ProcessParts(pid,label,tone,diagnostics);Replace(parts.Root);}
+            parts.Set(pid,label,value,fraction);
+            next++;
+        }
+        // Two readings side by side, each with a coloured arrow, like read and write speed.
+        internal void Rates(string leftCaption,string leftValue,string leftTone,string rightCaption,string rightValue,string rightTone)
+        {
+            if(Current is not Border{Tag:RatesParts parts}){parts=new RatesParts(leftCaption,leftTone,rightCaption,rightTone);Replace(parts.Root);}
+            Motion.Text(parts.Left,leftValue);Motion.Text(parts.Right,rightValue);
+            next++;
+        }
         internal void ActionRow(string caption,System.Action action)
         {
             if(Current is not Button button||UI.Identity(button)!=caption)Replace(RemovalButton(caption,action));
@@ -110,10 +138,26 @@ internal sealed partial class MayFinderWidgets
             while(body.Children.Count>next)body.Children.RemoveAt(body.Children.Count-1);
         }
     }
+    // Mockup A cards: a filled tile with soft corners and no outline.
+    private static Border SectionCard(UIElement body,bool first)=>new(){Child=body,Background=MayFinderAppearance.Tile,CornerRadius=new(20),Padding=new(14,12,14,12),Margin=first?new(0):new(0,10,0,0)};
+    private static Grid PairRow(string label,string value)
+    {
+        var grid=new Grid{Margin=new(0,3,0,3)};grid.ColumnDefinitions.Add(new());grid.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        var name=Text(label,12);name.Margin=new(0);name.Foreground=MayFinderAppearance.Muted;grid.Children.Add(name);
+        var amount=Text(value,12,true);amount.Margin=new(10,0,0,0);amount.TextWrapping=TextWrapping.NoWrap;Grid.SetColumn(amount,1);grid.Children.Add(amount);
+        return grid;
+    }
     private static MetricDetailView BeginDetails(StackPanel panel)
     {
         if(panel.Tag is not MetricDetailView details){details=new(panel);panel.Tag=details;}
         details.Begin();return details;
+    }
+    // Design previews only: show real running programs so their own icons and names can be checked.
+    internal void SetProcessFixture(MonitorProcess[] processes)
+    {
+        if(!diagnostics||snapshot==null)throw new System.InvalidOperationException("Process fixtures require isolated diagnostics.");
+        snapshot=snapshot with{Processes=processes};
+        foreach(var view in views.ToArray())if(view.Panel.TryGetTarget(out var panel)&&view.Id=="widget-ram")Render(panel,view.Id);
     }
     private double? MetricLoad(string key)
     {
@@ -128,22 +172,23 @@ internal sealed partial class MayFinderWidgets
     private void RenderMetricDetail(StackPanel panel,string key)
     {
         var details=BeginDetails(panel);var card=details.Section();
-        card.Caption(Label(key),13,true);card.Caption(Value(key),26,true);
-        if(diagnostics)card.Caption("Пример показателей",10);
         if(key=="ram")
         {
-            if(snapshot?.Total is ulong total&&snapshot.Available is ulong available)
-            {card.Meter(100d*(total-available)/total,tone:"ram");card.Caption("Доступно "+Bytes(available)+" из "+Bytes(total),12);}
+            if(snapshot?.Total is ulong total&&snapshot.Available is ulong available&&total>0)
+                card.Ring(100d*(total-available)/total,Bytes(total-available),"из "+Bytes(total),"Свободно "+Bytes(available),ModuleSummary(),"ram");
+            else{card.Caption(Value(key),26,true);card.Caption("Ожидание данных памяти",11.5,muted:true);}
+            if(diagnostics)card.Caption("Пример показателей",10,muted:true);
             card.End();var processes=details.Section();processes.Caption("Больше всего памяти",13,true);
             var list=snapshot?.Processes??[];double top=list.Count>0?System.Math.Max(1,list.Max(p=>p.WorkingSet)):1;
-            foreach(var p in list)processes.Share(p.Name,Bytes(p.WorkingSet),p.WorkingSet/top,"ram");
-            if(list.Count==0)processes.Caption("Ожидание данных процессов",12);
-            processes.End();var memory=details.Section();memory.Caption("Модули RAM",13,true);
-            foreach(string module in modules)memory.Caption(module,12);
-            if(modules.Length==0)memory.Caption("Данные модулей недоступны или загружаются",12);
-            memory.End();details.End();return;
+            foreach(var p in list)processes.Process(p.Id,p.Name,Bytes(p.WorkingSet),p.WorkingSet/top,"ram",diagnostics);
+            if(list.Count==0)processes.Caption("Ожидание данных процессов",12,muted:true);
+            processes.End();details.End();return;
         }
+        // Processor and graphics card: the load in large figures, a coloured bar, then the hardware.
+        card.Caption(Value(key),26,true);
+        card.Caption(key=="cpu"?"Загрузка процессора":"Загрузка видеокарты",11.5,muted:true);
         if(MetricLoad(key) is double load)card.Meter(System.Math.Clamp(load,0,100),tone:key);
+        if(diagnostics)card.Caption("Пример показателей",10,muted:true);
         if(key=="cpu")
         {
             card.End();
@@ -151,7 +196,7 @@ internal sealed partial class MayFinderWidgets
             {
                 var model=details.Section();model.Caption(cpu.Name,13,true);
                 model.Pair("Ядра / потоки",$"{cpu.Cores?.ToString()??"—"} / {cpu.Threads?.ToString()??"—"}");model.Pair("Максимальная частота",cpu.MaxClock is double mhz?$"{mhz/1000:0.##} ГГц":"Недоступно");
-                model.Caption("Текущая частота здесь не измеряется",11);model.End();
+                model.Caption("Текущая частота здесь не измеряется",11,muted:true);model.End();
             }
             details.End();return;
         }
@@ -166,6 +211,7 @@ internal sealed partial class MayFinderWidgets
                 if(i<gpus.Count)
                 {
                     var gpu=gpus[i];
+                    if(gpu.Utilization is double used&&double.IsFinite(used)){adapter.Pair("Загрузка",$"{used:0}%");adapter.Meter(System.Math.Clamp(used,0,100),tone:"gpu");}
                     adapter.Pair("Выделенная память",gpu.Dedicated is ulong d?Bytes(d):"Недоступно");adapter.Pair("Общая память",gpu.Shared is ulong sh?Bytes(sh):"Недоступно");
                 }
                 adapter.End();
@@ -173,5 +219,12 @@ internal sealed partial class MayFinderWidgets
             details.End();return;
         }
         card.End();details.End();
+    }
+    // "2 × DDR5 · 6000 МГц" from the per-slot lines, grouped by type and speed.
+    private string? ModuleSummary()
+    {
+        var slots=modules.Select(m=>m.Split(" · ")).Where(p=>p.Length>=4).ToArray();
+        if(slots.Length==0)return null;
+        return string.Join(", ",slots.GroupBy(p=>(Type:p[1].Trim(),Speed:p[3].Trim())).Select(g=>$"{g.Count()} × {g.Key.Type}"+(g.Key.Speed.Length>4&&char.IsDigit(g.Key.Speed[0])?" · "+g.Key.Speed:"")));
     }
 }
