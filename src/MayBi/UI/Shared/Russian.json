@@ -6785,6 +6785,7 @@
   "{0} free of {1}": "Свободно {0} из {1}",
   "Disk totals unavailable or waiting for a sample.": "Показатели дисков недоступны или ожидают замера.",
   "Temperature sensors unavailable or not sampled.": "Датчики температуры недоступны или ещё не опрошены.",
+  "Temperatures": "Температуры",
   "MayBi settings": "Настройки MayBi",
   "MayBi actions": "Действия MayBi",
   "Open MayBi tool": "Открыть инструмент MayBi",
