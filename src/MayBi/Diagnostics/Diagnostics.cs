@@ -286,6 +286,7 @@ internal static class Diagnostics
 
             if(Environment.GetCommandLineArgs().Contains("--monitoring-performance-only")){await MonitoringPerformanceDiagnostics.Run(app,directory,Check);return;}
 
+            if(Environment.GetCommandLineArgs().Contains("--settings-controls-audit")){await SettingsControlsAudit.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--settings-gallery-only")){await SettingsGalleryDiagnostics.Run(app,overlay,directory,Check);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--native-settings-uia-only")){await NativeSettingsAutomationFixture.Run(app,directory,Check);return;}
