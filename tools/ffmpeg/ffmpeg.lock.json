@@ -11,7 +11,7 @@
   "buildScripts": {
     "commit": "c749f2e6531ef8ff4b83c5babe7af739d5243aa6",
     "url": "https://codeload.github.com/FFmpeg-Builds/FFmpeg-Builds/zip/c749f2e6531ef8ff4b83c5babe7af739d5243aa6",
-    "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    "sha256": "022b306315be58186b80424d3b3cc17a643e3d8c78e90998f70f1e1c2d381089"
   },
   "runtimes": {
     "win-x64": {
