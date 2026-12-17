@@ -22,7 +22,7 @@ internal sealed partial class MayFinderWidgets
         internal Border? ConnectionsCard;
         internal readonly string Look=CurrentLook;
         internal readonly Dictionary<string,(Grid Row,Border Glyph,TextBlock Name,TextBlock Kind,TextBlock Down,TextBlock Up)> ConnectionRows=new(StringComparer.OrdinalIgnoreCase);
-        internal readonly TextBlock Name=NetworkText("",11),SessionDown=NetworkText("—",13,true),SessionUp=NetworkText("—",13,true),BadgeText=NetworkText("",10.5),SessionDownName=NetworkText("",10),SessionUpName=NetworkText("",10);
+        internal readonly TextBlock Name=NetworkText("",11),SessionDown=NetworkText("—",13,true),SessionUp=NetworkText("—",13,true),BadgeText=NetworkText("",10.5),SessionDownName=NetworkText("",9.5),SessionUpName=NetworkText("",9.5);
         internal readonly Border Badge=new(){CornerRadius=new(10),Padding=new(8,3,9,3),VerticalAlignment=VerticalAlignment.Center};
         internal readonly Ellipse BadgeDot=new(){Width=6,Height=6,Margin=new(0,0,5,0),VerticalAlignment=VerticalAlignment.Center};
         internal readonly StackPanel Apps=new(),IdleApps=new(){Visibility=Visibility.Collapsed};
@@ -98,10 +98,10 @@ internal sealed partial class MayFinderWidgets
             foreach(var (column,up,label,value) in new[]{(0,false,view.SessionDownName,view.SessionDown),(2,true,view.SessionUpName,view.SessionUp)})
             {
                 var tile=new DockPanel{VerticalAlignment=VerticalAlignment.Center};
-                var glyph=NetworkArrow(up,up?"up":"down",14);glyph.Margin=new(0,0,8,0);DockPanel.SetDock(glyph,Dock.Left);tile.Children.Add(glyph);
+                var glyph=NetworkArrow(up,up?"up":"down",14);glyph.Margin=new(0,0,5,0);DockPanel.SetDock(glyph,Dock.Left);tile.Children.Add(glyph);
                 var lines=new StackPanel();label.Foreground=MayFinderAppearance.Muted;label.TextWrapping=TextWrapping.NoWrap;label.TextTrimming=TextTrimming.CharacterEllipsis;label.LineHeight=13;
                 value.FontWeight=FontWeights.SemiBold;value.LineHeight=17;lines.Children.Add(label);lines.Children.Add(FitReading(value));tile.Children.Add(lines);
-                var card=NetworkCard(tile,16,new(12,6,10,6),first:true);card.Height=44;Grid.SetColumn(card,column);session.Children.Add(card);
+                var card=NetworkCard(tile,16,new(9,6,4,6),first:true);card.Height=44;Grid.SetColumn(card,column);session.Children.Add(card);
             }
             var sessionRow=new Border{Child=session};UI.LocalizedName(sessionRow,"Session traffic");
             sessionRow.ToolTip=Localization.Text("External traffic during this MayBi session. VPN traffic is counted only once.");
@@ -266,7 +266,7 @@ internal sealed partial class MayFinderWidgets
     }
     private static TextBlock NetworkText(string text,double size,bool numeric=false)
     {
-        var label=Text(text,size);label.Margin=new(0);label.FontFamily=size>=18?NetworkDisplayFont:NetworkFont;label.LineHeight=size*1.4;
+        var label=Text(text,size);label.Margin=new(0);label.FontFamily=NetworkFont;label.LineHeight=size*1.4;
         if(numeric){label.TextWrapping=TextWrapping.NoWrap;Typography.SetNumeralAlignment(label,FontNumeralAlignment.Tabular);Typography.SetNumeralStyle(label,FontNumeralStyle.Lining);}
         return label;
     }
@@ -393,8 +393,7 @@ internal sealed partial class MayFinderWidgets
     }
 
     // One place for the panel and capsule typeface.
-    internal static readonly FontFamily NetworkFont=new("Segoe UI Variable Text, Segoe UI");
-    private static readonly FontFamily NetworkDisplayFont=new("Segoe UI Variable Display, Segoe UI");
+    internal static readonly FontFamily NetworkFont=new(new Uri("pack://application:,,,/"),"./Assets/Fonts/#Inter, Segoe UI Variable Text, Segoe UI");
 
     // A filled head on a thick stem: the text glyphs ↓ ↑ are too thin to read.
     internal static FrameworkElement NetworkArrow(bool up,string tone,double size)
