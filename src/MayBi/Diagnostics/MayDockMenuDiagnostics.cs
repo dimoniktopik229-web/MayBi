@@ -37,7 +37,7 @@ internal static class MayDockMenuDiagnostics
             var dock=coordinator.Dock??throw new InvalidOperationException("Synthetic MayDock failed to initialize.");
             var cover=Cover();
             dock.DiagnosticMedia=entry=>entry.Id=="fixture-music"
-                ?new MayDockMenuLook.MediaView{Title="Синтетический трек",Artist="Тестовый исполнитель",Cover=cover,Playing=true,CanPrevious=true,CanNext=true,CanToggle=true}
+                ?new MayDockMenuLook.MediaView{Title="Ночной город",Artist="Исполнитель",Cover=cover,Playing=true,CanPrevious=true,CanNext=true,CanToggle=true}
                 :null;
             string firefox=@"C:\Program Files\Mozilla Firefox\firefox.exe",explorer=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
             string notepad=Path.Combine(Environment.SystemDirectory,"notepad.exe");
@@ -46,7 +46,7 @@ internal static class MayDockMenuDiagnostics
             {
                 ("firefox",new("fixture-firefox",new(){Name="Firefox",Target=firefox},true,[Window(0x1001,firefox,"GitHub — MayBi — Mozilla Firefox"),Window(0x1002,firefox,"Новая вкладка — Mozilla Firefox")])),
                 ("explorer",new("fixture-explorer",new(){Name="Проводник",Target="explorer.exe"},true,[Window(0x2001,explorer,"Загрузки")])),
-                ("music",new("fixture-music",new(){Name="Музыка",Target=@"C:\Fixture\Music.exe"},false,[Window(0x3001,@"C:\Fixture\Music.exe","Музыка")])),
+                ("music",new("fixture-music",new(){Name="Музыка",Target=@"C:\Fixture\Music.exe"},true,[Window(0x3001,@"C:\Fixture\Music.exe","Музыка")])),
                 ("not-running",new("fixture-notepad",new(){Name="Блокнот",Target=notepad},true,[]))
             };
             foreach(var (theme,style,high) in new[]{("glass","Glass",false),("dark","Dark",false),("light","Light",false),("high-contrast","Dark",true)})
