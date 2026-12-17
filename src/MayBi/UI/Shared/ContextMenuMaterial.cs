@@ -24,6 +24,11 @@ internal static class ContextMenuMaterial
         "PreviewStyle",typeof(string),typeof(ContextMenuMaterial),new FrameworkPropertyMetadata(null,FrameworkPropertyMetadataOptions.Inherits));
     public static string? GetPreviewStyle(DependencyObject element)=>(string?)element.GetValue(PreviewStyleProperty);
     public static void SetPreviewStyle(DependencyObject element,string? value)=>element.SetValue(PreviewStyleProperty,value);
+    // MayDock menus (mockup A) paint their own DockMenu* resources; see MayDockMenuLook.
+    public static readonly DependencyProperty DockProperty=DependencyProperty.RegisterAttached(
+        "Dock",typeof(bool),typeof(ContextMenuMaterial),new FrameworkPropertyMetadata(false,FrameworkPropertyMetadataOptions.Inherits));
+    public static bool GetDock(DependencyObject element)=>(bool)element.GetValue(DockProperty);
+    public static void SetDock(DependencyObject element,bool value)=>element.SetValue(DockProperty,value);
     internal sealed record Palette(string Fill,string Selection,string Style);
     private static readonly DependencyProperty PaletteProperty=DependencyProperty.RegisterAttached(
         "Palette",typeof(Palette),typeof(ContextMenuMaterial),new PropertyMetadata(null));
@@ -83,6 +88,8 @@ internal static class ContextMenuMaterial
         internal string Status {get;private set;}="Menu is closed";
         private bool IsOpen=>menu is ContextMenu context?context.IsOpen:((MenuItem)menu).IsSubmenuOpen;
         private Palette? CustomPalette=>menu.GetValue(PaletteProperty) as Palette;
+        private bool Dock=>GetDock(menu);
+        private int CornerRadius=>Dock||GlassStyle?16:Radius;
         private bool GlassStyle=>!Accessibility.HighContrast&&(GetPreviewStyle(menu)??App.Current?.Settings?.ContextMenuStyle)=="Glass";
         private FrameworkElement? Surface=>menu is ContextMenu?menu:(menu.Template?.FindName("PART_Popup",menu) as Popup)?.Child as FrameworkElement;
         internal State(Control menu)
@@ -94,6 +101,7 @@ internal static class ContextMenuMaterial
         }
         private void Paint()
         {
+            if(Dock){MayDockMenuLook.Paint(menu,Active);return;}
             bool high=Accessibility.HighContrast,light=MayFinderAppearance.Light;
             bool glass=GlassStyle;SetGlass(menu,glass);
             var palette=high?null:CustomPalette;
@@ -135,7 +143,7 @@ internal static class ContextMenuMaterial
                     MayFinderPopupMotion.Open(content,new Point(0,.2));
                 }
             }
-            Paint();MenuItemIcons.Fill((ItemsControl)menu,menu.Resources["ControlText"] as Brush??menu.Foreground);menu.SizeChanged-=Sized;menu.SizeChanged+=Sized;
+            Paint();if(!Dock)MenuItemIcons.Fill((ItemsControl)menu,menu.Resources["ControlText"] as Brush??menu.Foreground);menu.SizeChanged-=Sized;menu.SizeChanged+=Sized;
             if(owner==null&&Application.Current is App app){owner=app;owner.SettingsChanged+=SettingsChanged;}
             Schedule();
         }
@@ -170,7 +178,7 @@ internal static class ContextMenuMaterial
                     source.AddHook(hook);
                 }
                 var conditions=SettingsBackdrop.ReadConditions() with{HighContrast=Accessibility.HighContrast};
-                string style=CustomPalette?.Style??(GlassStyle?"Glass":owner?.Settings?.MayFinderStyle??"Dark");
+                string style=Dock?MayFinderAppearance.EffectiveStyle:CustomPalette?.Style??(GlassStyle?"Glass":owner?.Settings?.MayFinderStyle??"Dark");
                 var next=(style,Motion.SimplifyEffects,conditions);
                 if(policy!=next){ResetMaterial();policy=next;}
                 bool allowed=!suppressed&&MayFinderGlass.NativeAllowed(style,true,Motion.SimplifyEffects,conditions,OperatingSystem.IsWindowsVersionAtLeast(10,0,22000));
@@ -187,10 +195,10 @@ internal static class ContextMenuMaterial
                 if(width!=w||height!=h||dpi!=resolution)
                 {
                     width=w;height=h;dpi=resolution;double scale=dpi/96d;
-                    var region=MayFinderGlass.RoundedRegion(w,h,GlassStyle?16:Radius,scale);
+                    var region=MayFinderGlass.RoundedRegion(w,h,CornerRadius,scale);
                     material?.CopyRegion(region);if(SetWindowRgn(source.Handle,region,true)==0)MayFinderGlass.DeleteObject(region);
                 }
-                material?.Update(width,height,GlassStyle?16:Radius,dpi/96d,1);
+                material?.Update(width,height,CornerRadius,dpi/96d,1);
                 material?.Opacity(GlassTransparency.NativeOpacity()*diagnosticOpacity);material?.Enabled(allowed);material?.Sync();Paint();
                 if(!allowed)Status="Opaque readable menu fallback; native blur disabled by theme, Eco or system policy.";
                 else if(material?.MaterialActive!=true)Status="Opaque readable menu while native composition is unavailable or pending.";
@@ -214,6 +222,7 @@ internal static class ContextMenuMaterial
             else
             {
                 foreach(string key in new[]{"ControlText","ControlBorder","SelectionFill","SelectionText","ContextMenuFill","ContextMenuLine","MenuAccent"})menu.Resources.Remove(key);
+                foreach(string key in MayDockMenuLook.ResourceKeys)menu.Resources.Remove(key);
             }
             Status="Menu is closed";
         }
