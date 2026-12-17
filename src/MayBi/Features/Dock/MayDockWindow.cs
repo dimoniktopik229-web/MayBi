@@ -432,17 +432,6 @@ internal sealed partial class MayDockWindow:DockSurface
         SetAppGroupTooltip(button,group,caption);
         RegisterMotion(button,groupHost,size);WireDrag(button,id,frame,()=>suppressed=true,()=>suppressed=false);return button;
     }
-    private void GroupMenu(FrameworkElement anchor,MayDockAppGroup group)
-    {
-        string id=DockAppGroupPolicy.Identity(group);var menu=new ContextMenu();
-        menu.Items.Add(Menu(group.Kind==MayDockAppGroupKind.Folder?"Open application folder":"Launch app set",()=>coordinator.OpenAppGroup(this,id)));
-        menu.Items.Add(Menu("Edit app group",()=>coordinator.EditAppGroup(this,group.Kind,id)));
-        menu.Items.Add(PersonalizeMenu(id,group.Name,group.Kind==MayDockAppGroupKind.Folder));menu.Items.Add(PositionMenu(id));
-        menu.Items.Add(Menu("Remove group from MayDock",()=>{group.ShowInDock=false;app.ChangeSettings();}));
-        menu.Items.Add(Menu("Delete app group",()=>coordinator.RemoveAppGroup(id)));
-        if(GlassDockMenus)OrganizeGlassItemMenu(menu,ItemName(id,group.Name),"Edit app group","Appearance","Position");
-        PresentMenu(anchor,menu);
-    }
     private MenuItem AddToGroupMenu(Shortcut item)
     {
         var groups=new MenuItem{Header=Localization.Text("Add to app folder or launch set")};
@@ -728,35 +717,26 @@ internal sealed partial class MayDockWindow:DockSurface
     }
     private async void FolderMenu(FrameworkElement anchor,Shortcut shortcut,bool preview=false)
     {
-        var menu=new ContextMenu();menu.Items.Add(Menu("Open folder",()=>coordinator.Open(shortcut)));menu.Items.Add(new System.Windows.Controls.Separator());
-        var hint=new MenuItem{Header=Localization.Text("Loading folder…"),IsEnabled=false};menu.Items.Add(hint);PresentMenu(anchor,menu);
+        var menu=MayDockMenuLook.Menu();
+        menu.Items.Add(MayDockMenuLook.Row("menu-folder",Localization.Text("Open folder"),()=>coordinator.Open(shortcut),"MenuAccent"));
+        menu.Items.Add(MayDockMenuLook.Line());
+        var hint=MayDockMenuLook.Caption(Localization.Text("Loading folder…"));menu.Items.Add(hint);PresentMenu(anchor,menu);
         try
         {
             var paths=await DockFiles.Folder(shortcut.Target);
             if(!menu.IsOpen)return;menu.Items.Remove(hint);
-            if(paths.Length==0)menu.Items.Add(new MenuItem{Header=Localization.Text("This folder is empty."),IsEnabled=false});
+            if(paths.Length==0)menu.Items.Add(MayDockMenuLook.Caption(Localization.Text("This folder is empty.")));
             foreach(var item in paths)
             {
                 string path=item;var name=Path.GetFileName(path);
-                var row=new MenuItem{Header=name.Length>60?name[..57]+"…":name,ToolTip=name,Icon=Icons.Create(Directory.Exists(path)?"folder":"file-text",14,MayFinderAppearance.Ink)};
-                row.Click+=(_,_)=>coordinator.Open(new(){Name=name,Target=path});menu.Items.Add(row);
+                var row=MayDockMenuLook.Row(Directory.Exists(path)?"menu-folder":"menu-doc",name,()=>coordinator.Open(new(){Name=name,Target=path}));
+                row.ToolTip=name;menu.Items.Add(row);
             }
         }
         catch{if(menu.IsOpen)hint.Header=Localization.Text("Folder could not be read.");}
     }
     private MenuItem Menu(string caption,Action action)
     {var menu=new MenuItem{Header=Localization.Text(caption)};menu.Click+=(_,_)=>action();return menu;}
-    private MenuItem PersonalizeMenu(string id,string caption,bool folder=false)
-    {
-        var submenu=new MenuItem{Header=Localization.Text("Appearance")};
-        submenu.Items.Add(Menu("Customize colors, size and shape…",()=>DockSelectedCustomizationUi.EditAppearance(this,app,SurfaceSettings,id,ItemName(id,caption),folder)));
-        submenu.Items.Add(Menu("Rename…",()=>{if(!coordinator.Fixture)DockPersonalization.Rename(this,app,id,caption,surface:SurfaceSettings);}));
-        submenu.Items.Add(Menu("Choose custom icon…",()=>{if(!coordinator.Fixture)DockPersonalization.ChooseIcon(this,app,id,surface:SurfaceSettings);}));
-        submenu.Items.Add(Menu("Search for icon online…",()=>{if(!coordinator.Fixture)DockPersonalization.SearchIcon(ItemName(id,caption));}));
-        if(SurfaceSettings.MayDockCustomNames.ContainsKey(id))submenu.Items.Add(Menu("Restore original name",()=>DockPersonalization.ResetName(app,id,surface:SurfaceSettings)));
-        if(DockPersonalization.Icon(SurfaceSettings,id)!=null)submenu.Items.Add(Menu("Restore default dock icon",()=>DockPersonalization.ResetIcon(app,id,surface:SurfaceSettings)));
-        return submenu;
-    }
     private MenuItem PositionMenu(string id)
     {
         int index=Array.FindIndex(visibleOrder,x=>x.Equals(id,StringComparison.OrdinalIgnoreCase));
@@ -767,96 +747,12 @@ internal sealed partial class MayDockWindow:DockSurface
         var later=Menu("Move later",()=>{SurfaceSettings.MayDockItemOrder=DockLayoutPolicy.Move(SurfaceSettings.MayDockItemOrder,visibleOrder,id,index+2);app.ChangeSettings();});later.IsEnabled=index>=0&&index<visibleOrder.Length-1&&SameGroup(visibleOrder[index+1]);
         position.Items.Add(earlier);position.Items.Add(later);position.Items.Add(DockSelectedCustomizationUi.DividerMenu(app,SurfaceSettings,id));return position;
     }
-    private void UtilityMenu(FrameworkElement anchor,string id,string caption,Action clicked)
-    {
-        var menu=new ContextMenu();menu.Items.Add(Menu("Open",clicked));menu.Items.Add(PersonalizeMenu(id,caption));menu.Items.Add(PositionMenu(id));
-        menu.Items.Add(Menu("Hide from MayDock",()=>{if(!SurfaceSettings.MayDockHiddenUtilities.Contains(id,StringComparer.OrdinalIgnoreCase))SurfaceSettings.MayDockHiddenUtilities.Add(id);app.ChangeSettings();}));
-        if(GlassDockMenus)OrganizeGlassItemMenu(menu,Localization.Text(caption),"Appearance","Position","Hide from MayDock");
-        PresentMenu(anchor,menu);
-    }
     private string DockItemCaption(string id)
     {
         if(entries.FirstOrDefault(e=>ItemId(e).Equals(id,StringComparison.OrdinalIgnoreCase)) is {} entry)return ItemName(id,entry.Shortcut.Name);
         if(app.Settings.MayDockAppGroups.FirstOrDefault(g=>DockAppGroupPolicy.Identity(g).Equals(id,StringComparison.OrdinalIgnoreCase)) is {} group)return ItemName(id,group.Name);
         string fallback=id switch{"utility:start"=>"MayBi Start","utility:library"=>"Application library","utility:add"=>"Add item to MayDock","utility:recycle"=>"Recycle bin","utility:settings"=>"MayDock settings",_=>id};
         return ItemName(id,fallback);
-    }
-    private ContextMenu CreateDockMenu()
-    {
-        var menu=new ContextMenu();var add=new MenuItem{Header=Localization.Text("Add to MayDock")};
-        add.Items.Add(Menu("Add installed app",()=>coordinator.PickApp(this,source:this)));add.Items.Add(Menu("Add file or application",()=>coordinator.PickFile(this,source:this)));add.Items.Add(Menu("Add folder",()=>coordinator.PickFolder(this,source:this)));menu.Items.Add(add);
-        menu.Items.Add(Menu("New application folder",()=>coordinator.EditAppGroup(this,MayDockAppGroupKind.Folder)));
-        menu.Items.Add(Menu("New launch set",()=>coordinator.EditAppGroup(this,MayDockAppGroupKind.LaunchSet)));
-        menu.Items.Add(Menu("Manage app folders and launch sets",()=>coordinator.ManageAppGroups(this)));
-        var utilities=new MenuItem{Header=Localization.Text("Utility icons")};
-        foreach(var item in new[]{("utility:start","MayBi Start"),("utility:library","Application library"),("utility:add","Add item to MayDock"),("utility:recycle","Recycle bin"),("utility:settings","MayDock settings")})
-        {
-            string id=item.Item1;var toggle=new MenuItem{Header=Localization.Text(item.Item2),IsCheckable=true,IsChecked=!SurfaceSettings.MayDockHiddenUtilities.Contains(id,StringComparer.OrdinalIgnoreCase)&&(id!="utility:library"||app.Settings.MayDockLibraryEnabled),StaysOpenOnClick=true};
-            toggle.Click+=(_,_)=>{if(toggle.IsChecked){SurfaceSettings.MayDockHiddenUtilities.RemoveAll(x=>x.Equals(id,StringComparison.OrdinalIgnoreCase));if(id=="utility:library")app.Settings.MayDockLibraryEnabled=true;}else if(!SurfaceSettings.MayDockHiddenUtilities.Contains(id,StringComparer.OrdinalIgnoreCase))SurfaceSettings.MayDockHiddenUtilities.Add(id);app.ChangeSettings();};utilities.Items.Add(toggle);
-        }
-        menu.Items.Add(utilities);
-        menu.Items.Add(PanelOptionsMenu());
-        menu.Items.Add(Menu("Edit multiple dock icons…",()=>DockSelectedCustomizationUi.Batch(this,app,SurfaceSettings,visibleOrder.Select(id=>(id,DockItemCaption(id))))));
-        menu.Items.Add(Menu("Saved dock layouts…",()=>DockSelectedCustomizationUi.Layouts(this,app,SurfaceSettings)));
-        menu.Items.Add(DockSelectedCustomizationUi.StageRestoreMenu(app,SurfaceSettings));
-        var separate=new MenuItem{Header=Localization.Text("Separate running applications"),IsCheckable=true,IsChecked=SurfaceSettings.MayDockSeparateRunning};separate.Click+=(_,_)=>{SurfaceSettings.MayDockSeparateRunning=separate.IsChecked;app.ChangeSettings();};menu.Items.Add(separate);
-        var running=new MenuItem{Header=Localization.Text("Show running applications"),IsCheckable=true,IsChecked=SurfaceSettings.MayDockShowRunning};running.Click+=(_,_)=>{SurfaceSettings.MayDockShowRunning=running.IsChecked;app.ChangeSettings();};menu.Items.Add(running);
-        menu.Items.Add(new System.Windows.Controls.Separator());menu.Items.Add(Menu("MayDock settings",()=>coordinator.OpenSettings(this)));return menu;
-    }
-    private void OpenDockMenu(FrameworkElement anchor)
-    {
-        var menu=CreateDockMenu();
-        if(GlassDockMenus)OrganizeGlassDockMenu(menu);
-        PresentMenu(anchor,menu);
-    }
-    private void OpenAddMenu(FrameworkElement anchor)
-    {
-        var menu=new ContextMenu();menu.Items.Add(Menu("Add installed app",()=>coordinator.PickApp(this,source:this)));
-        menu.Items.Add(Menu("Add file or application",()=>coordinator.PickFile(this,source:this)));menu.Items.Add(Menu("Add folder",()=>coordinator.PickFolder(this,source:this)));
-        menu.Items.Add(Menu("New application folder",()=>coordinator.EditAppGroup(this,MayDockAppGroupKind.Folder)));
-        menu.Items.Add(Menu("New launch set",()=>coordinator.EditAppGroup(this,MayDockAppGroupKind.LaunchSet)));
-        menu.Items.Add(Menu("Manage app folders and launch sets",()=>coordinator.ManageAppGroups(this)));
-        menu.Items.Add(new System.Windows.Controls.Separator());menu.Items.Add(Menu("MayDock settings",()=>coordinator.OpenSettings(this)));if(GlassDockMenus)OrganizeGlassItemMenu(menu,Localization.Text("Add item to MayDock"),"Manage app folders and launch sets","MayDock settings");PresentMenu(anchor,menu);
-    }
-    private void WindowMenu(FrameworkElement anchor,DockEntry entry)
-    {
-        var menu=new ContextMenu();string id=ItemId(entry);bool launchable=DockPinPolicy.Valid(entry.Shortcut);
-        if(launchable)menu.Items.Add(Menu(entry.Windows.Length>0?"Open new instance":"Open",()=>coordinator.Open(entry.Shortcut)));
-        if(entry.Windows.Length>1)
-        {
-            var windows=new MenuItem{Header=Localization.Format("{0} open windows",entry.Windows.Length)};
-            foreach(var win in entry.Windows)
-            {var window=win;var row=new MenuItem{Header=window.Title.Length>60?window.Title[..57]+"…":window.Title,ToolTip=window.Title};row.Click+=(_,_)=>coordinator.SelectWindow(window,genie:GenieAnchor(anchor));windows.Items.Add(row);}
-            menu.Items.Add(windows);
-        }
-        else if(entry.Windows.Length==1)menu.Items.Add(Menu("Activate window",()=>coordinator.SelectWindow(entry.Windows[0],genie:GenieAnchor(anchor))));
-        if(entry.Pinned)menu.Items.Add(Menu("Remove from MayDock",()=>coordinator.RemovePin(entry.Id,source:this)));
-        else if(launchable)menu.Items.Add(Menu("Keep in MayDock",()=>coordinator.AddPin(entry.Shortcut,source:this)));
-        if(launchable){menu.Items.Add(PersonalizeMenu(id,entry.Shortcut.Name,DockPinPolicy.IsFolder(entry.Shortcut)));menu.Items.Add(PositionMenu(id));menu.Items.Add(AddToGroupMenu(entry.Shortcut));
-            string stageId=entry.Windows.FirstOrDefault(w=>DockPinPolicy.Valid(w.Shortcut)) is {} window?DockPinPolicy.Identity(window.Shortcut):id;
-            if(entry.Windows.Length>0||entry.Shortcut.AppId!=null||entry.Shortcut.Target.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))menu.Items.Add(DockSelectedCustomizationUi.StageMenu(app,SurfaceSettings,stageId));}
-        string path=Environment.ExpandEnvironmentVariables(entry.Shortcut.Target);
-        if(entry.Shortcut.AppId==null&&Path.IsPathFullyQualified(path)&&Path.GetDirectoryName(path) is {} directory&&Directory.Exists(directory))
-            menu.Items.Add(Menu("Open containing folder",()=>coordinator.Open(new(){Name=Path.GetFileName(directory),Target=directory})));
-        if(entry.Windows.Length==1)
-        {
-            menu.Items.Add(new System.Windows.Controls.Separator());menu.Items.Add(Menu("Minimize window",()=>coordinator.Minimize(entry.Windows[0],GenieAnchor(anchor))));menu.Items.Add(Menu("Close window",()=>coordinator.CloseWindow(entry.Windows[0])));menu.Items.Add(EndApplicationMenu(entry.Windows[0]));
-        }
-        else if(entry.Windows.Length>1)
-        {
-            var minimize=new MenuItem{Header=Localization.Text("Minimize window")};var close=new MenuItem{Header=Localization.Text("Close window")};var end=new MenuItem{Header=Localization.Text("End application")};
-            foreach(var win in entry.Windows){var w=win;var m=new MenuItem{Header=w.Title};m.Click+=(_,_)=>coordinator.Minimize(w,GenieAnchor(anchor));minimize.Items.Add(m);var c=new MenuItem{Header=w.Title};c.Click+=(_,_)=>coordinator.CloseWindow(w);close.Items.Add(c);var terminate=EndApplicationMenu(w);terminate.Header=w.Title;end.Items.Add(terminate);}
-            menu.Items.Add(new System.Windows.Controls.Separator());menu.Items.Add(minimize);menu.Items.Add(close);menu.Items.Add(end);
-        }
-        if(GlassDockMenus)OrganizeGlassItemMenu(menu,ItemName(id,entry.Shortcut.Name),"Appearance","Position","Add to app folder or launch set","MayStage application preference","Open containing folder");
-        PresentMenu(anchor,menu);
-    }
-    private MenuItem EndApplicationMenu(DockWindow window)
-    {
-        var item=Menu("End application",()=>coordinator.EndApplication(window));
-        item.ToolTip=Localization.Text("Forcibly ends this window's process. Unsaved changes in its windows will be lost.");
-        item.IsEnabled=coordinator.Fixture||window.ProcessCreated!=0&&DockProcessTermination.Allowed(window.Pid,window.Path,Environment.GetFolderPath(Environment.SpecialFolder.Windows));
-        return item;
     }
     private void PresentMenu(FrameworkElement anchor,ContextMenu menu)
     {if(menu.CustomPopupPlacementCallback==null)menu.Placement=DockPlacement.InwardPopup(SurfaceSettings.MayDockEdge);CloseFolderTooltips();ClosePreview();openMenu=menu;menu.Closed+=(_,_)=>{if(ReferenceEquals(openMenu,menu))openMenu=null;};ShowMenu(anchor,menu);}
