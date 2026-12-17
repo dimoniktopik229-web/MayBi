@@ -20,13 +20,16 @@ internal static class AdjacentContextMenu
         menu.SetCurrentValue(FrameworkElement.MaxWidthProperty,Math.Min(460,area.Width*.84/dpi.DpiScaleX));
     }
 
-    internal static void Configure(Popup popup,MenuItem anchor)
+    // shadow: transparent room that both the parent menu window and the
+    // submenu window keep around their surfaces (MayDock menus). Placement
+    // works on the surfaces, so the submenu still sits right next to its parent.
+    internal static void Configure(Popup popup,MenuItem anchor,Thickness? shadow=null)
     {
         if(popup.Placement==PlacementMode.Custom)return;
         popup.PlacementTarget=anchor;
         popup.HorizontalOffset=0;
         popup.VerticalOffset=0;
-        popup.CustomPopupPlacementCallback=(size,_,_)=>Position(popup,anchor,size);
+        popup.CustomPopupPlacementCallback=(size,_,_)=>Position(popup,anchor,size,shadow??default);
         popup.Placement=PlacementMode.Custom;
         if(popup.Child is FrameworkElement surface)
         {
@@ -40,28 +43,30 @@ internal static class AdjacentContextMenu
         }
     }
 
-    private static CustomPopupPlacement[] Position(Popup popup,MenuItem anchor,Size size)
+    private static CustomPopupPlacement[] Position(Popup popup,MenuItem anchor,Size size,Thickness shadow)
     {
         if(PresentationSource.FromVisual(anchor) is not HwndSource source
             ||!Native.GetWindowRect(source.Handle,out var parentPixels))return [];
         var origin=anchor.PointToScreen(new Point());
         var display=Forms.Screen.FromHandle(source.Handle).WorkingArea;
-        var parent=new Rect(parentPixels.Left,parentPixels.Top,parentPixels.Right-parentPixels.Left,parentPixels.Bottom-parentPixels.Top);
-        var work=new Rect(display.X,display.Y,display.Width,display.Height);
         var dpi=VisualTreeHelper.GetDpi(anchor);
+        double l=shadow.Left*dpi.DpiScaleX,t=shadow.Top*dpi.DpiScaleY,r=shadow.Right*dpi.DpiScaleX,b=shadow.Bottom*dpi.DpiScaleY;
+        var parent=new Rect(parentPixels.Left+l,parentPixels.Top+t,Math.Max(1,parentPixels.Right-parentPixels.Left-l-r),Math.Max(1,parentPixels.Bottom-parentPixels.Top-t-b));
+        var work=new Rect(display.X,display.Y,display.Width,display.Height);
+        var desired=new Size(Math.Max(1,size.Width-l-r),Math.Max(1,size.Height-t-b));
         // WPF supplies Popup child size and consumes the offset in device pixels.
-        var position=Place(origin,parent,work,size,Math.Ceiling(3*dpi.DpiScaleX),SystemParameters.MenuDropAlignment);
-        if(position.IsEmpty)return [new(new Point(parent.Right-origin.X,0),PopupPrimaryAxis.None)];
+        var position=Place(origin,parent,work,desired,Math.Ceiling(3*dpi.DpiScaleX),SystemParameters.MenuDropAlignment);
+        if(position.IsEmpty)return [new(new Point(parent.Right-origin.X-l,-t),PopupPrimaryAxis.None)];
         if(popup.Child is FrameworkElement surface)
         {
-            if(position.Width+1<size.Width)
+            if(position.Width+1<desired.Width)
             {
                 surface.MinWidth=Math.Min(surface.MinWidth,position.Width/dpi.DpiScaleX);
                 surface.MaxWidth=position.Width/dpi.DpiScaleX;
             }
-            if(position.Height+1<size.Height)surface.MaxHeight=position.Height/dpi.DpiScaleY;
+            if(position.Height+1<desired.Height)surface.MaxHeight=position.Height/dpi.DpiScaleY;
         }
-        return [new(new Point(position.X-origin.X,position.Y-origin.Y),PopupPrimaryAxis.None)];
+        return [new(new Point(position.X-origin.X-l,position.Y-origin.Y-t),PopupPrimaryAxis.None)];
     }
 
     internal static Rect Place(Point anchor,Rect parent,Rect work,Size desired,double gap,bool preferLeft)
