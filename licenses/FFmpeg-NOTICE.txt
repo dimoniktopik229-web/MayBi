@@ -20,7 +20,7 @@ Exact FFmpeg source commit:
 https://github.com/FFmpeg/FFmpeg/tree/b19b76de5528db185d0887a931957afbb16d3194
 Exact FFmpeg source archive:
 https://codeload.github.com/FFmpeg/FFmpeg/zip/b19b76de5528db185d0887a931957afbb16d3194
-SHA256: SOURCE_SHA
+SHA256: 6f8ac2ee3fea30334987f51db6d143d7f4a1d664857a6d6b92d663d72ef4e0b1
 Exact distributor build scripts, patches and dependency revision pins:
 https://github.com/FFmpeg-Builds/FFmpeg-Builds/tree/c749f2e6531ef8ff4b83c5babe7af739d5243aa6
 Build-script archive SHA256:
