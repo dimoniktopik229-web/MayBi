@@ -35,7 +35,7 @@ internal sealed partial class MayDockWindow
         {
             menu.Items.Add(Look.Caption(Localization.Text("Windows")));
             IntPtr foreground=coordinator.Fixture?windows[0].Handle:Native.GetForegroundWindow();
-            foreach(var window in windows){var target=window;menu.Items.Add(Look.WindowRow(target.Title,target.Handle==foreground,()=>coordinator.SelectWindow(target,genie:genie)));}
+            foreach(var window in windows){var target=window;menu.Items.Add(Look.WindowRow(ShortTitle(target.Title,entry.Shortcut.Name),target.Handle==foreground,()=>coordinator.SelectWindow(target,genie:genie)));}
             menu.Items.Add(Look.Line());
         }
         if(explorer&&count>0)
@@ -88,6 +88,19 @@ internal sealed partial class MayDockWindow
             }
         }
         Look.TrimSeparators(menu);return menu;
+    }
+    // "Новая вкладка — Mozilla Firefox" shows as "Новая вкладка": the header
+    // already names the app.
+    private static string ShortTitle(string title,string app)
+    {
+        if(string.IsNullOrWhiteSpace(app))return title;
+        foreach(string separator in new[]{" — "," – "," - "," | "})
+        {
+            int at=title.LastIndexOf(separator,StringComparison.Ordinal);if(at<=0)continue;
+            string tail=title[(at+separator.Length)..].Trim();
+            if(tail.Length>0&&(tail.Contains(app,StringComparison.OrdinalIgnoreCase)||app.Contains(tail,StringComparison.OrdinalIgnoreCase)))return title[..at];
+        }
+        return title;
     }
     private bool CanEnd(DockWindow window)
         =>coordinator.Fixture||window.ProcessCreated!=0&&DockProcessTermination.Allowed(window.Pid,window.Path,Environment.GetFolderPath(Environment.SpecialFolder.Windows));
