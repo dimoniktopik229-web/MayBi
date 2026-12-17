@@ -11,13 +11,14 @@
         <Setter Property="Foreground" Value="{DynamicResource DockMenuInk}"/>
         <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
         <Setter Property="FontSize" Value="13.5"/>
-        <Setter Property="Width" Value="276"/>
+        <Setter Property="Width" Value="356"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
-                    <Border x:Name="MenuSurface" Tag="MayFinderPreserve" Background="{DynamicResource DockMenuFill}"
+                    <Border x:Name="MenuSurface" Tag="MayFinderPreserve" Background="{DynamicResource DockMenuFill}" Margin="40,30,40,50"
                             BorderBrush="{DynamicResource DockMenuBorder}" BorderThickness="0.7" CornerRadius="16" SnapsToDevicePixels="True">
                         <Grid>
+                            <local:MayDockMenuShadow Margin="-40.7,-30.7,-40.7,-50.7" ShadowColor="{DynamicResource DockMenuShadowColor}"/>
                             <Border Height="28" VerticalAlignment="Top" CornerRadius="16,16,0,0" Background="{DynamicResource DockMenuGlow}" IsHitTestVisible="False"/>
                             <Border CornerRadius="16" BorderThickness="0,0.8,0,0" BorderBrush="{DynamicResource DockMenuHighlight}" IsHitTestVisible="False"/>
                             <ScrollViewer Margin="0,8" CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -51,8 +52,8 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <ContentPresenter x:Name="Icon" ContentSource="Icon" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                            <ContentPresenter x:Name="Caption" Grid.Column="1" ContentSource="Header" RecognizesAccessKey="False" VerticalAlignment="Center"/>
+                            <ContentPresenter x:Name="Icon" ContentSource="Icon" Width="14" Height="14" Margin="1,2,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                            <ContentPresenter x:Name="Caption" Grid.Column="1" ContentSource="Header" RecognizesAccessKey="False" VerticalAlignment="Center" Margin="0,0,0,2"/>
                             <Grid Grid.Column="2" Width="14" Margin="6,0,14,0">
                                 <Viewbox x:Name="Chevron" Width="12" Height="12" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
                                     <Canvas Width="24" Height="24">
@@ -70,9 +71,10 @@
                         <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="-4" VerticalOffset="-9" AllowsTransparency="True" Focusable="False" PopupAnimation="None"
                                IsOpen="{Binding IsSubmenuOpen,RelativeSource={RelativeSource TemplatedParent}}">
                             <Border x:Name="SubmenuSurface" Tag="MayFinderPreserve" Background="{DynamicResource DockMenuFill}" BorderBrush="{DynamicResource DockMenuBorder}"
-                                    BorderThickness="0.7" CornerRadius="16" MinWidth="262" MaxWidth="360" SnapsToDevicePixels="True"
+                                    BorderThickness="0.7" CornerRadius="16" MinWidth="262" MaxWidth="360" SnapsToDevicePixels="True" Margin="40,30,40,50"
                                     TextElement.FontSize="13.5" TextElement.FontFamily="Segoe UI Variable Text, Segoe UI">
                                 <Grid>
+                                    <local:MayDockMenuShadow Margin="-40.7,-30.7,-40.7,-50.7" ShadowColor="{DynamicResource DockMenuShadowColor}"/>
                                     <Border Height="28" VerticalAlignment="Top" CornerRadius="16,16,0,0" Background="{DynamicResource DockMenuGlow}" IsHitTestVisible="False"/>
                                     <Border CornerRadius="16" BorderThickness="0,0.8,0,0" BorderBrush="{DynamicResource DockMenuHighlight}" IsHitTestVisible="False"/>
                                     <ScrollViewer Margin="0,8" MaxHeight="600" CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

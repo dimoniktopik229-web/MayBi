@@ -755,7 +755,15 @@ internal sealed partial class MayDockWindow:DockSurface
         return ItemName(id,fallback);
     }
     private void PresentMenu(FrameworkElement anchor,ContextMenu menu)
-    {if(menu.CustomPopupPlacementCallback==null)menu.Placement=DockPlacement.InwardPopup(SurfaceSettings.MayDockEdge);CloseFolderTooltips();ClosePreview();openMenu=menu;menu.Closed+=(_,_)=>{if(ReferenceEquals(openMenu,menu))openMenu=null;};ShowMenu(anchor,menu);}
+    {
+        if(menu.CustomPopupPlacementCallback==null)
+        {
+            // Dock menus keep transparent room for their shadow; place the
+            // visible surface where the plain menu used to be.
+            if(ContextMenuMaterial.GetDock(menu)){string edge=SurfaceSettings.MayDockEdge;var dpi=VisualTreeHelper.GetDpi(anchor);menu.Placement=System.Windows.Controls.Primitives.PlacementMode.Custom;menu.CustomPopupPlacementCallback=(popup,target,_)=>MayDockMenuLook.Place(popup,target,edge,dpi);}
+            else menu.Placement=DockPlacement.InwardPopup(SurfaceSettings.MayDockEdge);
+        }
+        CloseFolderTooltips();ClosePreview();openMenu=menu;menu.Closed+=(_,_)=>{if(ReferenceEquals(openMenu,menu))openMenu=null;};ShowMenu(anchor,menu);}
     private bool InsideSurface(Point point)=>point.X>=0&&point.Y>=0&&point.X<=surface.ActualWidth&&point.Y<=surface.ActualHeight;
     private int DropSlot(Point point,out double mark)
     {
