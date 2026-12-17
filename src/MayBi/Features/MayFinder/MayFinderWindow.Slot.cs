@@ -56,7 +56,7 @@ internal sealed partial class MayFinderWindow
             if(previousSource!=slotSource)
             {
                 string caption=Localization.Text(MayFinderSlotSettings.Caption(slotSource));
-                slotBody.ToolTip=caption;(traffic.Content as UIElement)?.InvalidateVisual();System.Windows.Automation.AutomationProperties.SetName(slotBody,caption);
+                slotBody.ToolTip=caption;System.Windows.Automation.AutomationProperties.SetName(slotBody,caption);
                 // Switching the source with the wheel or a click fades the new reading in.
                 if(Motion.Enabled){slotBody.Opacity=.3;Motion.Fade(slotBody,1,180);}
             }
@@ -66,9 +66,7 @@ internal sealed partial class MayFinderWindow
         slotBody=capsule;rates=text;
         ConfigureLeftInteractions(capsule);capsule.ToolTip=Localization.Text(MayFinderSlotSettings.Caption(slotSource));
         System.Windows.Automation.AutomationProperties.SetName(capsule,Localization.Text(MayFinderSlotSettings.Caption(slotSource)));sources["widget-network"]=capsule;sources["slot"]=capsule;
-        var surface=(SurfaceBorder)MayFinderAppearance.Card(capsule,17,true);
-        surface.Solid=()=>slotSource=="Network"&&!MayFinderAppearance.Light&&!Accessibility.HighContrast;
-        traffic.Content=surface;return true;
+        traffic.Content=MayFinderAppearance.Card(capsule,17,true);return true;
 
         Size InnerSize()=>new(outer.Width-MayFinderCapsuleSizing.HorizontalInset,outer.Height-MayFinderCapsuleSizing.VerticalInset);
     }

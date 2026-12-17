@@ -55,8 +55,6 @@ internal sealed class SurfaceBorder:Border
     // Which liquid-glass switch this surface follows; Settings previews and inline tools follow none.
     // Activity capsules are drawn as rounded cards, so they name their switch themselves.
     internal string? Liquid {get;set;}
-    // A surface that is one solid colour right now: no glass, rim or border (the network capsule).
-    internal Func<bool>? Solid {get;set;}
     private string? LiquidKind=>GlassOverride!=null||InlineTool?null:Liquid??(Capsule?"Capsules":"Finder");
     private (double Width,double Height,double Radius,bool Capsule)? contourKey;
     private Geometry contour=Geometry.Empty;
@@ -148,7 +146,6 @@ internal sealed class SurfaceBorder:Border
         if(!glass&&!liquid&&!Capsule&&!InsideStroke&&!grip&&capsuleLight==null){base.OnRender(dc);return;}
         if(ActualWidth<=0 || ActualHeight<=0)return;
         var contour=Contour;
-        if(Solid?.Invoke()==true){dc.DrawGeometry(UI.Brush("#141519"),null,contour);return;}
         if(LiquidKind is {} kind&&LiquidGlass.Wanted(kind))
         {
             LiquidGlass.Track(this);

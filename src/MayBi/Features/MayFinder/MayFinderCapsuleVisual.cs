@@ -29,7 +29,7 @@ internal static class MayFinderCapsuleVisual
 
     private sealed class LeftReading : Grid
     {
-        internal readonly TextBlock Value=new(){TextWrapping=TextWrapping.NoWrap,TextTrimming=TextTrimming.CharacterEllipsis};
+        internal readonly TextBlock Value=new(){Tag="CapsuleReading",TextWrapping=TextWrapping.NoWrap,TextTrimming=TextTrimming.CharacterEllipsis};
         private readonly TextBlock caption=new(){TextWrapping=TextWrapping.NoWrap,TextTrimming=TextTrimming.CharacterEllipsis,Opacity=.6};
         private readonly Brush ink;
         private readonly StackPanel row=new(){Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
@@ -85,10 +85,12 @@ internal static class MayFinderCapsuleVisual
                 string line=lines[i];
                 if(line.Length>1&&line[0] is '↓' or '↑')
                 {
-                    Value.Inlines.Add(new System.Windows.Documents.Run(line[..1]){Foreground=MayFinderWidgets.NetworkTone(line[0]=='↓'?"down":"up"),FontWeight=FontWeights.SemiBold});
                     // Download is the bright first line, upload sits quieter under it.
-                    bool down=line[0]=='↓';var amount=new System.Windows.Documents.Run(line[1..]){FontWeight=down?FontWeights.SemiBold:FontWeights.Medium};
-                    if(!down&&!MayFinderAppearance.Light&&!Accessibility.HighContrast)amount.Foreground=UI.Brush("#C4C8D0");
+                    bool down=line[0]=='↓';
+                    var arrow=MayFinderWidgets.NetworkArrow(!down,down?"down":"up",10*scale);arrow.Margin=new(0,0,4*scale,0);
+                    Value.Inlines.Add(new System.Windows.Documents.InlineUIContainer(arrow){BaselineAlignment=BaselineAlignment.Center});
+                    var amount=new System.Windows.Documents.Run(line[1..].TrimStart()){FontWeight=down?FontWeights.SemiBold:FontWeights.Medium};
+                    if(!down)amount.Foreground=MayFinderAppearance.Muted;
                     Value.Inlines.Add(amount);
                 }
                 else Value.Inlines.Add(new System.Windows.Documents.Run(line));
@@ -117,7 +119,9 @@ internal static class MayFinderCapsuleVisual
         private void Apply()
         {
             bool plain=source is "Network" or "";
+            if(plain)Value.FontFamily=MayFinderWidgets.NetworkFont;else Value.ClearValue(TextBlock.FontFamilyProperty);
             Value.FontSize=(plain?11:12)*scale;Value.LineHeight=(plain?14:15)*scale;Value.FontWeight=plain?FontWeights.Medium:FontWeights.SemiBold;
+            if(rates!=null)Rates(rates);
             caption.FontSize=9*scale;caption.LineHeight=11*scale;
             Value.TextAlignment=TextAlignment.Left;
             Value.MaxWidth=caption.MaxWidth=Math.Max(1,width-(icon.Child==null?0:16+7));

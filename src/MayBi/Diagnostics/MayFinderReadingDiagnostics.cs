@@ -55,7 +55,7 @@ internal static class MayFinderReadingDiagnostics
             check("Internet session pill names the connection and its traffic since MayBi started",Diagnostics.Descendants(narrow).OfType<Border>().Any(border=>UI.Identity(border)=="Session traffic")&&Diagnostics.Descendants(narrow).OfType<TextBlock>().Any(text=>text.Text==Localization.Format("{0} · this session","Synthetic Ethernet adapter with a long readable connection name")));
             check("Internet long rates stay on one line with tabular numerals",rates.Length>=2&&rates.All(text=>text.TextWrapping==TextWrapping.NoWrap&&Typography.GetNumeralAlignment(text)==FontNumeralAlignment.Tabular&&text.TransformToAncestor(narrow).TransformBounds(new Rect(text.RenderSize)).Right<=230.5));
             var appRows=Diagnostics.Descendants(narrow).OfType<Grid>().Where(row=>System.Windows.Automation.AutomationProperties.GetAutomationId(row).StartsWith("NetworkApplication:",StringComparison.Ordinal)).ToArray();
-            check("Internet unknown TCP rates remain unavailable and partial measurement stays in the row tooltip",Diagnostics.Descendants(narrow).OfType<TextBlock>().Any(text=>text.Text=="↑ —")&&appRows.Any(row=>row.ToolTip is string detail&&detail.Contains(Localization.Text("Partial data. Some connections have not been measured yet. Unknown rates are not treated as zero."),StringComparison.Ordinal)));
+            check("Internet unknown TCP rates remain unavailable and partial measurement stays in the row tooltip",Diagnostics.Descendants(narrow).OfType<TextBlock>().Any(text=>text.Text=="—")&&appRows.Any(row=>row.ToolTip is string detail&&detail.Contains(Localization.Text("Partial data. Some connections have not been measured yet. Unknown rates are not treated as zero."),StringComparison.Ordinal)));
             Rect Bounds(FrameworkElement element)=>element.TransformToAncestor(narrow).TransformBounds(new Rect(element.RenderSize));
             var chart=Diagnostics.Descendants(overview).OfType<MayFinderWidgets.NetworkChart>().Single();
             var axis=Diagnostics.Descendants(overview).OfType<TextBlock>().Where(t=>t.Text==Localization.Text("1 min ago")||t.Text==Localization.Text("now")).OrderBy(t=>Bounds(t).Left).ToArray();
@@ -87,7 +87,7 @@ internal static class MayFinderReadingDiagnostics
                 {
                     app.Settings.MayFinderStyle=style;app.ChangeSettings();
                     var current=Diagnostics.Descendants(narrow).OfType<Border>().Single(border=>UI.Identity(border)=="Network overview");
-                    var expected=MayFinderWidgets.NetworkCardFill;
+                    var expected=MayFinderAppearance.Tile;
                     followsTheme&=ReferenceEquals(current.Background,expected)||current.Background is SolidColorBrush actual&&expected is SolidColorBrush target&&actual.Color==target.Color;
                 }
                 check("Internet overview follows Glass Light Dark and back on settings refresh",followsTheme);
