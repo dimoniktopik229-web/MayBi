@@ -66,6 +66,29 @@ internal static class FrameGlowTests
             for(int i=1;i<200;i++)scene.Animate(.5+i/30.0,null,false);
             Assert(!scene.Blending,"fade ends");
         });
+        test("Frame glow edge is a soft ribbon that wraps the island and fades at its ends",()=>
+        {
+            var monitor=new Rect(0,0,1920,1080);
+            var island=IslandGeometry.Create(260,40,18,true,830);
+            var look=FrameGlowLook.From(new Settings{FrameGlowBrightness=100},accent);
+            var area=new Rect(0,0,1920,FrameGlowScene.RibbonHeight(look,1));
+            var scene=new FrameGlowScene();
+            scene.Build(FrameGlowShape.Build(monitor,true,1,960,1,[island]),area,1,look,18,FrameGlowShape.Band(monitor,1,960,1,island.Bounds,[island]));
+            scene.Animate(5,null,false);
+            int rows=(int)area.Height;
+            var visual=new DrawingVisual();using(var dc=visual.RenderOpen())dc.DrawDrawing(scene.Drawing);
+            var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap(1920,rows,96,96,PixelFormats.Pbgra32);bitmap.Render(visual);
+            var px=new byte[1920*rows*4];bitmap.CopyPixels(px,1920*4,0);
+            int Alpha(int x,int y)=>px[(y*1920+x)*4+3];
+            int Peak(int x){int best=0;for(int y=0;y<rows;y++)if(Alpha(x,y)>Alpha(x,best))best=y;return best;}
+            Assert(Alpha(400,Peak(400))>60,"ribbon is visible");
+            Assert(Alpha(2,Peak(400))<8&&Alpha(1917,Peak(400))<8,"ends fade out");
+            Assert(Alpha(400,rows-1)<8,"bottom fades out");
+            Assert(Alpha(960,20)==0,"nothing drawn inside the island");
+            Assert(Peak(960)>40,"ribbon passes under the island");
+            int jump=0;for(int y=1;y<rows;y++)jump=Math.Max(jump,Math.Abs(Alpha(400,y)-Alpha(400,y-1)));
+            Assert(jump<24,"no hard line, jump "+jump);
+        });
         test("Frame glow settings reset, export and undo with their page",()=>
         {
             var keys=typeof(Settings).GetProperties().Where(property=>property.Name.StartsWith("FrameGlow")&&property.CanWrite).Select(property=>property.Name).ToArray();
