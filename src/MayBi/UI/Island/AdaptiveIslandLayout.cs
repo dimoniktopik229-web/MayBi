@@ -133,13 +133,13 @@ public sealed partial class OverlayWindow
                 string page=SizingPage;
                 double preferred=AdaptiveIslandLayout.BodyWidth(page,quickAccessHost?.CurrentRoute??"",PanelWidgets.Count(w=>PageFor(w.Id)=="focus"));
                 expandedWidth=assistantOpen?Math.Min(availableWidth,AssistantView.PanelSize(s).Width):AdaptiveIslandLayout.Width(preferred,s.PanelPadding,s.PanelScale,availableWidth);
-                if(ShowLyricsLayout)expandedWidth=Math.Min(availableWidth,expandedWidth+280*s.PanelScale);
-            }
-            else expandedWidth=assistantOpen || VoiceRoomOpen?AssistantView.PanelSize(s,VoiceRoomOpen).Width:MediaLyricsLayout.Width(s,availableWidth,ShowLyricsLayout);
+                            }
+            else expandedWidth=assistantOpen || VoiceRoomOpen?AssistantView.PanelSize(s,VoiceRoomOpen).Width:Math.Min(s.PanelWidth,availableWidth);
+            if(ShowLyricsLayout)expandedWidth=Math.Min(availableWidth,IslandMockupStyle.PanelWidth*s.PanelScale);
             // Specialized pages retain their preferred sizes, while the monitor
             // budget remains the final authority even below their own minimums.
             expandedWidth=AdaptiveIslandLayout.FitWidth(expandedWidth,availableWidth);
-            bodyWidth=Math.Max(1,(expandedWidth-s.PanelPadding*2)/s.PanelScale);body.Width=bodyWidth;
+            bodyWidth=Math.Max(1,(expandedWidth-PanelSide*2)/s.PanelScale);body.Width=bodyWidth;
             if(body.LayoutTransform is ScaleTransform scaling)scaling.ScaleX=scaling.ScaleY=s.PanelScale;
             else body.LayoutTransform=new ScaleTransform(s.PanelScale,s.PanelScale);
             if(Math.Abs(oldBodyWidth-bodyWidth)>.5)foreach(var reflow in bodyReflow)reflow();
@@ -153,7 +153,7 @@ public sealed partial class OverlayWindow
                 s.PanelAutoHeight?AdaptiveIslandLayout.Height(MeasurePanelContent(contentChanged),PanelFramePadding,s.PanelScale,availableHeight,s.Height):
                 VoiceRoomOpen?AssistantView.PanelSize(s,true).Height:s.PanelMaxHeight;
             expandedHeight=Math.Min(availableHeight,Math.Max(s.Height,desired));
-            scroll.Width=Math.Max(1,expandedWidth-s.PanelPadding*2);scroll.Height=Math.Max(0,expandedHeight-PanelFramePadding);scroll.Margin=new(0,PanelFramePadding==44?20:10,0,0);
+            scroll.Width=Math.Max(1,expandedWidth-PanelSide*2);scroll.Height=Math.Max(0,expandedHeight-PanelFramePadding);scroll.Margin=new(0,PanelFramePadding==44?20:10,0,0);
             SizeVoiceViewport();
             // Grow the transparent HWND before animating its contour. Shrinking
             // the host during a return animation could clip the outgoing page.

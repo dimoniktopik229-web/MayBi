@@ -10760,5 +10760,8 @@
   "Alerts you when a transfer reported by MayBi finishes.": "Уведомляет, когда MayBi сообщает о завершении передачи.",
   "The notification follows the shared delivery route.": "Уведомление показывается согласно общим настройкам доставки.",
   "Open the download manager or review system status.": "Откройте менеджер загрузок или посмотрите состояние системы.",
-  "Timer, focus, media, reminders and clipboard use MayBi's existing data. Weather uses the latest forecast for your saved city.": "Таймер, фокус, медиа, напоминания и буфер обмена используют данные MayBi. Погода показывает прогноз для выбранного города."
+  "Timer, focus, media, reminders and clipboard use MayBi's existing data. Weather uses the latest forecast for your saved city.": "Таймер, фокус, медиа, напоминания и буфер обмена используют данные MayBi. Погода показывает прогноз для выбранного города.",
+  "Song lyrics": "Текст песни",
+  "Lyrics search is off": "Поиск текста выключен",
+  "Looking for timed lyrics…": "Ищу текст с таймингом…"
 }

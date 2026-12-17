@@ -18,8 +18,8 @@ public sealed partial class OverlayWindow
     // The music page opens straight into the full mini player: cover, track, timeline, transport and volume.
     private const double MediaCoverFull=72,MediaTransportRow=48,MediaVolumeRow=30;
     private const double MediaPeekContent=MediaCoverFull+18+18+MediaTransportRow+MediaVolumeRow;
-    private const double MediaPeekHeight=MediaPeekContent+24+36;
-    private double PeekSurfaceWidth=>Math.Min(app.Settings.HoverWidth,IslandScreen.WorkingArea.Width/Native.Scale(IslandScreen)-24);
+    private const double MediaPeekHeight=IslandMockupStyle.HoverHeight;
+    private double PeekSurfaceWidth=>Math.Min(Math.Max(app.Settings.HoverWidth,IslandMockupStyle.HoverWidth),IslandScreen.WorkingArea.Width/Native.Scale(IslandScreen)-24);
     private double WindowHostWidth {get{double scale=Native.Scale(IslandScreen);return Math.Ceiling(Math.Max(Math.Max(expandedWidth,app.Settings.Width),PeekSurfaceWidth)*scale)/scale;}}
     private double PeekWidth=>PeekSurfaceWidth-64;
     private readonly Grid peekMedia=new(),peekViewport=new(){ClipToBounds=true,Height=124,Background=Brushes.Transparent};
@@ -78,19 +78,19 @@ public sealed partial class OverlayWindow
         peekMedia.Height=124;peekMedia.Width=PeekWidth;peekMedia.Visibility=Visibility.Visible;
         // Full mini player rows: centred transport (play sits between previous and next), then a quiet volume row.
         peekMedia.RowDefinitions.Add(new(){Height=new GridLength(MediaTransportRow)});peekMedia.RowDefinitions.Add(new(){Height=new GridLength(MediaVolumeRow)});
-        var previous=PeekIcon("previous","Previous track in preview",()=>_=app.Media.Command("previous"));var next=PeekIcon("next","Next track in preview",()=>_=app.Media.Command("next"));var mute=PeekIcon("volume","Mute preview audio",()=>{app.Audio.ToggleMute();app.Audio.Read();Update();});var output=PeekIcon("chevron","Choose preview audio output",OpenAudioMenu);
+        var previous=PeekIcon("previous","Previous track in preview",()=>_=app.Media.Command("previous"));var next=PeekIcon("next","Next track in preview",()=>_=app.Media.Command("next"));var mute=PeekIcon("volume","Mute preview audio",()=>{app.Audio.ToggleMute();app.Audio.Read();Update();});var output=PeekIcon("output","Choose preview audio output",OpenAudioMenu);
         previous.Width=previous.Height=next.Width=next.Height=36;previous.Content=Icons.Create("previous",17);next.Content=Icons.Create("next",17);
         peekTrackPrevious=previous;peekTrackNext=next;peekMute=mute;peekOutput=output;
         var transport=new Grid{Tag="peek-transport",VerticalAlignment=VerticalAlignment.Center};transport.ColumnDefinitions.Add(new());transport.ColumnDefinitions.Add(new(){Width=new GridLength(40)});transport.ColumnDefinitions.Add(new(){Width=new GridLength(76)});transport.ColumnDefinitions.Add(new(){Width=new GridLength(40)});transport.ColumnDefinitions.Add(new());
         Grid.SetColumn(previous,1);transport.Children.Add(previous);Grid.SetColumn(next,3);transport.Children.Add(next);Grid.SetRow(transport,3);Grid.SetColumnSpan(transport,3);peekMedia.Children.Add(transport);
         var controls=new Grid{Tag="peek-volume",Margin=new(0,2,0,0)};controls.ColumnDefinitions.Add(new(){Width=new GridLength(30)});controls.ColumnDefinitions.Add(new());controls.ColumnDefinitions.Add(new(){Width=new GridLength(28)});controls.ColumnDefinitions.Add(new(){Width=new GridLength(28)});
         controls.Children.Add(mute);
-        peekVolume=new Slider{Minimum=0,Maximum=100,Height=26,Margin=new(6,0,8,0),VerticalAlignment=VerticalAlignment.Center};UI.LocalizedName(peekVolume,"Preview volume");peekVolume.ValueChanged+=(_,_)=>{if(!updating){app.Audio.SetVolume(peekVolume.Value/100);}};Grid.SetColumn(peekVolume,1);controls.Children.Add(peekVolume);Grid.SetColumn(output,2);controls.Children.Add(output);var mixerButton=PeekIcon("mixer","Open mixer from preview",OpenMixer);Grid.SetColumn(mixerButton,3);controls.Children.Add(mixerButton);Grid.SetRow(controls,4);Grid.SetColumnSpan(controls,3);peekMedia.Children.Add(controls);AddPeekView("media",peekMedia);
+        peekVolume=new Slider{Minimum=0,Maximum=100,Height=26,Margin=new(6,0,8,0),VerticalAlignment=VerticalAlignment.Center};UI.LocalizedName(peekVolume,"Preview volume");peekVolume.ValueChanged+=(_,_)=>{if(!updating){app.Audio.SetVolume(peekVolume.Value/100);}};peekTransport=transport;peekVolumeRow=controls;Grid.SetColumn(peekVolume,1);controls.Children.Add(peekVolume);Grid.SetColumn(output,2);controls.Children.Add(output);var mixerButton=PeekIcon("mixer","Open mixer from preview",OpenMixer);Grid.SetColumn(mixerButton,3);controls.Children.Add(mixerButton);Grid.SetRow(controls,4);Grid.SetColumnSpan(controls,3);peekMedia.Children.Add(controls);AddPeekView("media",peekMedia);
         var footer=new Grid{Margin=new(0,2,0,0)};peekFooter=footer;footer.ColumnDefinitions.Add(new(){Width=new GridLength(50)});footer.ColumnDefinitions.Add(new());footer.ColumnDefinitions.Add(new(){Width=new GridLength(48)});footer.ColumnDefinitions.Add(new(){Width=new GridLength(74)});footer.Children.Add(peekPageName);
         var dots=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};peekDotStrip=dots;Grid.SetColumn(dots,1);footer.Children.Add(dots);
         foreach(var id in HoverPagePolicy.Ids.Append(ProgressPeekId))
         {
-            var dot=PlainPeekButton("Show "+PeekName(id)+" preview",()=>SelectPeek(id));dot.Width=14;dot.Height=22;dot.Content=new Border{Width=4,Height=4,CornerRadius=new(2),Background=Brushes.White,Opacity=.3};peekDots[id]=dot;dots.Children.Add(dot);
+            var dot=PlainPeekButton("Show "+PeekName(id)+" preview",()=>SelectPeek(id));dot.Width=13;dot.Height=22;dot.Padding=new(0);dot.Content=new Border{Width=5,Height=5,CornerRadius=new(2.5),Background=Brushes.White,Opacity=.3};peekDots[id]=dot;dots.Children.Add(dot);
         }
         var arrows=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};peekPrevious=PeekArrow(false,()=>NavigatePeek(-1));peekNext=PeekArrow(true,()=>NavigatePeek(1));arrows.Children.Add(peekPrevious);arrows.Children.Add(peekNext);Grid.SetColumn(arrows,2);footer.Children.Add(arrows);var detachTools=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
         var handle=new Thumb{Width=18,Height=22,Cursor=Cursors.SizeAll,Background=Brushes.Transparent,ToolTip="Drag to detach this preview"};var grip=new FrameworkElementFactory(typeof(Border));grip.SetValue(WidthProperty,12d);grip.SetValue(HeightProperty,3d);grip.SetValue(Border.CornerRadiusProperty,new CornerRadius(1.5));grip.SetValue(Border.BackgroundProperty,UI.Brush("#8B8D94"));handle.Template=new ControlTemplate(typeof(Thumb)){VisualTree=grip};UI.LocalizedName(handle,"Drag preview out");Point detachStart=default;bool detached=false;handle.DragStarted+=(_,_)=>{detachStart=Mouse.GetPosition(this);detached=false;};handle.DragDelta+=(_,_)=>{if(!detached && (Mouse.GetPosition(this)-detachStart).Length>10){detached=true;var location=PointToScreen(Mouse.GetPosition(this));var kind=peekId;handle.CancelDrag();Collapse();app.Previews?.OpenAt(kind,location,true);}};detachTools.Children.Add(handle);
@@ -183,7 +183,7 @@ public sealed partial class OverlayWindow
         if(!orderChanged && highlightedPeekPage==peekId)return;
         highlightedPeekPage=peekId;PeekNavigationUpdates++;
         foreach(var pair in peekViews){bool selected=pair.Key==peekId;pair.Value.IsHitTestVisible=selected;KeyboardNavigation.SetTabNavigation(pair.Value,selected?KeyboardNavigationMode.Continue:KeyboardNavigationMode.None);if(!selected && pair.Value.IsKeyboardFocusWithin)peekPanel.Focus();}
-        foreach(var pair in peekDots){pair.Value.Visibility=ids.Contains(pair.Key)?Visibility.Visible:Visibility.Collapsed;if(pair.Value.Content is Border dot){dot.Width=pair.Key==peekId?13:4;Motion.Fade(dot,pair.Key==peekId?.9:.25,180);}}
+        foreach(var pair in peekDots){pair.Value.Visibility=ids.Contains(pair.Key)?Visibility.Visible:Visibility.Collapsed;if(pair.Value.Content is Border dot){dot.Width=pair.Key==peekId?18:5;pair.Value.Width=dot.Width+(pair.Key==peekId?6:8);if(pair.Key==peekId)dot.SetResourceReference(Border.BackgroundProperty,"IslandSoft");else dot.Background=Brushes.White;Motion.Fade(dot,pair.Key==peekId?.9:.25,180);}}
         peekPageName.Text=PeekName(peekId);peekPrevious.IsEnabled=index>0;peekNext.IsEnabled=index<ids.Length-1;peekPrevious.Opacity=peekPrevious.IsEnabled?1:.25;peekNext.Opacity=peekNext.IsEnabled?1:.25;
         UpdatePeekFooterVisibility();
     }
@@ -206,9 +206,9 @@ public sealed partial class OverlayWindow
     {for(var node=source;node!=null;node=node is Visual?VisualTreeHelper.GetParent(node):LogicalTreeHelper.GetParent(node))if(node==peekNote)return true;return false;}
     private void SelectPeekPage(string id)
     {
-        double before=PeekTargetHeight;
+        double before=PeekTargetHeight;bool media=peekId=="media"||id=="media";
         peekId=id;
-        if(!peekDetailed||Math.Abs(PeekTargetHeight-before)<.5)return;
+        if(!peekDetailed||(!media && Math.Abs(PeekTargetHeight-before)<.5))return;
         ApplyPeekGeometry();
         motion.Go(surface,IslandSurface.SurfaceHeightProperty,PeekTargetHeight,app.Settings.AnimationMs);
     }
@@ -217,15 +217,19 @@ public sealed partial class OverlayWindow
         if(assistantPeeking){LayoutAssistantPeek();return;}
         double height=PeekTargetHeight;
         var safe=PeekLayout.SafeBounds(PeekSurfaceWidth,height,app.Settings.Radius,surface.Notch);
+        // The music player spans the whole body, as drawn in the mockup.
+        if(PeekMediaMockup){double side=surface.Notch?IslandMockupStyle.Shoulder:0;safe=new Rect(side,0,Math.Max(1,PeekSurfaceWidth-2*side),height-2);}
         peekPanel.Width=peekViewport.Width=safe.Width;peekPanel.Height=safe.Height;
         peekPanel.Margin=new(0,safe.Top,0,0);
         // A lone transfers page has no footer and takes its space.
         bool lone=PeekPages() is [ProgressPeekId];
-        double contentHeight=lone?safe.Height:peekDetailed&&peekId==ProgressPeekId?Math.Max(1,safe.Height-24):peekDetailed&&peekId=="media"?Math.Min(MediaPeekContent,Math.Max(124,safe.Height-24)):peekDetailed?124:Math.Min(64,safe.Height);
-        ArrangePeekMedia(peekDetailed);
-        peekFooter.ColumnDefinitions[0].Width=new(peekDetailed && safe.Width>=270?50:0);peekPageName.Visibility=safe.Width>=270?Visibility.Visible:Visibility.Collapsed;
+        double contentHeight=lone?safe.Height:peekDetailed&&peekId==ProgressPeekId?Math.Max(1,safe.Height-24):PeekMediaMockup?Math.Max(124,safe.Height-24):peekDetailed&&peekId=="media"?Math.Min(MediaPeekContent,Math.Max(124,safe.Height-24)):peekDetailed?124:Math.Min(64,safe.Height);
+        ArrangePeekMedia(peekDetailed);ArrangePeekMockup(PeekMediaMockup,safe.Width);
+        bool titled=safe.Width>=270 && !PeekMediaMockup;peekFooter.ColumnDefinitions[0].Width=new(peekDetailed && titled?50:0);peekPageName.Visibility=titled?Visibility.Visible:Visibility.Collapsed;
+        ((FrameworkElement)peekPrevious.Parent).Visibility=PeekMediaMockup?Visibility.Collapsed:Visibility.Visible;
+        peekFooter.ColumnDefinitions[2].Width=new(PeekMediaMockup?0:48);
         UpdatePeekFooterVisibility();
-        foreach(var dot in peekDots.Values)dot.Width=Math.Min(14,Math.Max(7,(safe.Width-48-(app.Settings.DetachablePreviews?74:0)-(safe.Width>=270?50:0))/Math.Max(1,PeekPages().Length)));peekViewport.Height=contentHeight;peekPanel.RowDefinitions[0].Height=new(contentHeight);
+        peekViewport.Height=contentHeight;peekPanel.RowDefinitions[0].Height=new(contentHeight);
         peekPanel.RowDefinitions[1].Height=new(peekDetailed&&!lone?24:0);peekFooter.Visibility=peekDetailed&&!lone?Visibility.Visible:Visibility.Collapsed;
         foreach(var pair in peekViews)
         {
@@ -243,19 +247,20 @@ public sealed partial class OverlayWindow
     private void ArrangePeekMedia(bool full)
     {
         if(peekCover==null || peekPlay==null || peekMedia.RowDefinitions.Count<5)return;
-        double size=full?MediaCoverFull:56,corner=full?18:14;
+        bool mockup=PeekMediaMockup;
+        double size=mockup?104:full?MediaCoverFull:56,corner=mockup?22:full?18:14;
         peekMedia.RowDefinitions[0].Height=new(size);
         peekCover.Width=peekCover.Height=peekArt.Width=peekArt.Height=size;
         if(previousArtwork.TryGetValue(peekArt,out var outgoing))outgoing.Width=outgoing.Height=size;
         peekCover.CornerRadius=new(corner);peekCover.Clip=new RectangleGeometry(new Rect(0,0,size,size),corner,corner);
-        peekTitle.FontSize=full?17:15;peekSubtitle.FontSize=full?13:12;
+        peekTitle.FontSize=full?17:15;peekSubtitle.FontSize=mockup?12.5:full?13:12;
         if(previousText.TryGetValue(peekTitle,out var oldTitle))oldTitle.FontSize=peekTitle.FontSize;
         if(previousText.TryGetValue(peekSubtitle,out var oldSubtitle))oldSubtitle.FontSize=peekSubtitle.FontSize;
         // Play stays beside the track in the brief peek and moves to the middle of the transport row in the full player.
         Grid.SetRow(peekPlay,full?3:0);Grid.SetColumn(peekPlay,full?0:2);Grid.SetColumnSpan(peekPlay,full?3:1);
         peekPlay.HorizontalAlignment=HorizontalAlignment.Center;peekPlay.VerticalAlignment=VerticalAlignment.Center;
         peekPlay.Margin=full?new Thickness(0):new Thickness(16,0,0,0);
-        double playSize=full?44:38;peekPlay.Width=peekPlay.Height=peekPlay.MinHeight=playSize;peekPlay.Tag=new CornerRadius(playSize/2);
+        double playSize=mockup?46:full?44:38;peekPlay.Width=peekPlay.Height=peekPlay.MinHeight=playSize;peekPlay.Tag=new CornerRadius(playSize/2);
     }
     private void UpdatePeekFooterVisibility()
     {
