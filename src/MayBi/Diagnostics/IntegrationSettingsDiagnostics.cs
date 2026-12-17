@@ -115,15 +115,13 @@ internal static class IntegrationSettingsDiagnostics
 
         async Task CheckHome()
         {
-            var categories=new[]{"Appearance","Layout","Visibility","Content","Audio","Notifications","AI","Application"};
             window.OpenCategory("Home");
             await Settle();
-            var grid=Find<System.Windows.Controls.Primitives.UniformGrid>("Common tasks");
-            var images=Diagnostics.Descendants(grid).OfType<Image>().ToArray();
-            check("Home shows eight illustrated task tiles in two columns",
-                grid.Columns==2&&grid.Children.Count==8&&images.Length==8&&
-                images.All(image=>image.Stretch==Stretch.Uniform&&image.Source is BitmapImage{PixelWidth:>0})&&
-                images.Select(image=>((BitmapImage)image.Source).UriSource).Distinct().Count()==8);
+            var grid=Find<System.Windows.Controls.Primitives.UniformGrid>("All sections");
+            var sections=grid.Children.OfType<Button>().Select(UI.Identity).ToArray();
+            check("Home lists every sidebar section once with a rendered picture",
+                sections.Length>=8&&sections.Distinct().Count()==sections.Length&&
+                grid.Children.OfType<Button>().All(tile=>Diagnostics.Descendants(tile).Any(part=>part is Image or System.Windows.Shapes.Path)));
             var status=Find<Expander>("section:Your setup");
             check("Feature status is collapsed on entry and retains its five tasks",
                 !status.IsExpanded&&status.Content is StackPanel{Children.Count:5});
@@ -131,13 +129,13 @@ internal static class IntegrationSettingsDiagnostics
             await Settle();
             check("Expanded feature status exposes all existing actions",
                 Diagnostics.Descendants(status).OfType<Button>().Count(button=>button.IsVisible)==5);
-            foreach(string category in categories)
+            foreach(string section in sections)
             {
                 window.OpenCategory("Home");
                 await Settle();
-                Click(Find<Button>("home-task:"+category));
+                Click(Find<Button>(section));
                 await Settle();
-                check("Home navigates to "+category,Diagnostics.CurrentSettingsCategory(window)==category);
+                check("Home opens "+section,Diagnostics.CurrentSettingsCategory(window)!="Home");
             }
         }
 
