@@ -364,7 +364,7 @@ internal static class TrayCaptureHost
                 if(control==IntPtr.Zero){SetReason("Native tray observer could not be created");return;}
                 hook=SetWinEventHook(0x8000,0x8001,IntPtr.Zero,events,0,0,2);
                 SetTimer(control,new UIntPtr(1),1000,IntPtr.Zero);
-                Synchronize();ImportHandoff();WriteReport();ready.TrySetResult(true);if(stopped)return;
+                Synchronize();ImportHandoff();WriteReport();ready.TrySetResult(true);TrayCaptureHandoff.Warm();if(stopped)return;
                 while(GetMessage(out var message,IntPtr.Zero,0,0)>0){TranslateMessage(ref message);DispatchMessage(ref message);}
             }
             catch(Exception ex)when(ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException or PlatformNotSupportedException)
@@ -674,7 +674,9 @@ internal static class TrayCaptureHost
                 var icon=new TrayHandoffIcon(target.Owner.ToInt64(),target.Uid,captured.Identity.Guid,target.Callback,target.Version,pid,target.Process.Created,tid,cls.ToString());if(TrayCaptureHandoff.IconEligible(icon,ValidHandoffOwner))icons.Add(icon);
             }
             try{if(icons.Count>0){TrayCaptureHandoff.Write(TrayCaptureHandoff.ProfilePath,new(DateTime.UtcNow,Guid.NewGuid(),shellStamp.Pid,shellStamp.Created,explorer.ToInt64(),icons.ToArray()));savedHandoff=icons.Count;}}
-            catch(Exception ex)when(ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException){}
+            // The handoff is optional. This runs while the observer thread ends, where any escaping
+            // error (such as a part missing after the exe was deleted) would crash the process.
+            catch(Exception){}
         }
         private void SetReason(string value){lock(stateGate){reason=value;dirty=true;}}
         private void WriteReport(bool force=false)
