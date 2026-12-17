@@ -38,14 +38,26 @@ Applies to the app (`src/MayBi`, WPF). The website follows `website/DESIGN.md`. 
 Glass panels over the user's own wallpaper: quiet, compact, readable. Three themes (Glass by default, Dark, Light)
 plus high contrast. The desktop stays the hero and settings show it live.
 
-The settings redesign follows **concept A**: sidebar on the left, controls in a middle column of stacked cards,
-a live preview of the user's own desktop on the right, always visible. Grouping: Appearance, Island, Desktop, Tools,
-Notifications, Games and modes; app settings at the bottom of the menu.
+## Settings window: target design (mockups v3)
+
+The owner approved the mockups in `docs/settings-focus` (`Window.png`, `Contents.png`, `Capsules.png`, `MayDock.png`,
+`README.md`, `Settings-map.md`). They **replace the earlier concept A** wherever the two differ. They are the target,
+not proof of what the code already does; check the current `test` branch before changing anything.
+
+- Window 1230 x 750, minimum width 660. Sidebar 264 wide with search, nine groups plus Home, presets at the bottom.
+  Only the selected group is expanded; the active item has a thin line.
+- Page: breadcrumb and back arrow, title with icon, monitor picker and feature switch, tabs, one full-width preview
+  over one background showing only the edited object in its draft state, then rows with hairline dividers.
+- Footer: list of changes (each can be undone), Cancel and Apply.
+- Warm graphite `#20201F`, sidebar `#191918`, text `#F6F3EE`, secondary `#BCB9B2`, accent `#F2A07C`.
+  The user's own colors, the light theme and high contrast still win.
+- Line icons without background squares. A selected tile has only an outline and a mark, no fill.
+- Long secondary explanations and rare settings open in place.
 
 ## Colors
 
-- The accent is the user's choice (`ThemePalette`); the default is lime. Mockups with a lavender accent show one such choice.
-  Settings controls use the neutral accent (`SettingsTheme.NeutralAccent`).
+- The accent is the user's choice (`ThemePalette`); the code's default is lime. In the current code, Settings controls use
+  `SettingsTheme.NeutralAccent`; the v3 mockups use `#F2A07C`.
 - Glass is a translucent gradient with a thin top highlight (`SurfaceMaterial.Glass`, `Highlight`).
   Popups and floating search results are opaque.
 - Colors may follow the playing music on live surfaces, never in drafts or previews.
