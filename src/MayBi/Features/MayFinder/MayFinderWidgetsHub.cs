@@ -30,7 +30,7 @@ internal sealed partial class MayFinderWidgets
                 var row=new Grid{Height=52};row.ColumnDefinitions.Add(new(){Width=new GridLength(34)});row.ColumnDefinitions.Add(new(){Width=new GridLength(12)});row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=new GridLength(18)});
                 var tone=NetworkTone(HubTone(key));
                 var chip=new Border{Width=34,Height=34,CornerRadius=new(11),Background=Faded(tone,.18),VerticalAlignment=VerticalAlignment.Center};
-                var code=NetworkText(HubCode(key),9);code.Foreground=tone;code.FontWeight=FontWeights.Bold;code.HorizontalAlignment=HorizontalAlignment.Center;code.VerticalAlignment=VerticalAlignment.Center;code.TextWrapping=TextWrapping.NoWrap;chip.Child=code;row.Children.Add(chip);
+                var code=NetworkText(HubCode(key),9);code.Foreground=tone;code.FontWeight=FontWeights.Bold;code.HorizontalAlignment=HorizontalAlignment.Center;code.VerticalAlignment=VerticalAlignment.Center;code.TextWrapping=TextWrapping.NoWrap;chip.Child=code;MayFinderAppearance.Preserve(chip);row.Children.Add(chip);
                 var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(text,2);
                 var name=NetworkText(HubName(key),12.5);name.FontWeight=FontWeights.Medium;name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;text.Children.Add(name);
                 var value=NetworkText("",11,true);value.Foreground=MayFinderAppearance.Muted;value.Margin=new(0,1,0,0);text.Children.Add(value);row.Children.Add(text);
@@ -41,7 +41,7 @@ internal sealed partial class MayFinderWidgets
                 System.Windows.Automation.AutomationProperties.SetAutomationId(button,"MonitoringHub:"+key);
                 list.Children.Add(button);view.Values[key]=value;
             }
-            var listCard=DetailCard(list);listCard.Padding=new(4,6,4,6);listCard.CornerRadius=new(20);UI.LocalizedName(listCard,"Monitoring");panel.Children.Add(listCard);
+            var listCard=SectionCard(list,true);listCard.Padding=new(4,6,4,6);UI.LocalizedName(listCard,"Monitoring");panel.Children.Add(listCard);
 
             // The switches stay folded away; the line itself says which readings are in Start.
             var options=new StackPanel{Visibility=Visibility.Collapsed,Margin=new(0,2,0,0)};
@@ -51,7 +51,7 @@ internal sealed partial class MayFinderWidgets
                 options.Children.Add(MayFinderPanels.ToggleLine(Label(k),check));
             }
             var traffic=MayFinderPanels.CompactToggle("Капсула слева от островка",app.Settings.MayFinderTrafficEnabled,value=>{app.Settings.MayFinderTrafficEnabled=value;app.ChangeSettings();});options.Children.Add(MayFinderPanels.ToggleLine("Капсула слева от островка",traffic));
-            var optionsCard=Card(options);optionsCard.Background=MayFinderAppearance.Tile;optionsCard.Margin=new(0,4,0,0);optionsCard.CornerRadius=new(20);optionsCard.Visibility=Visibility.Collapsed;
+            var optionsCard=SectionCard(options,false);optionsCard.Margin=new(0,4,0,0);optionsCard.Visibility=Visibility.Collapsed;
 
             var line=new Grid();line.ColumnDefinitions.Add(new(){Width=GridLength.Auto});line.ColumnDefinitions.Add(new());line.ColumnDefinitions.Add(new(){Width=new GridLength(16)});
             var caption=NetworkText("Показывать в Пуске",12);caption.FontWeight=FontWeights.Medium;caption.TextWrapping=TextWrapping.NoWrap;line.Children.Add(caption);
@@ -72,7 +72,7 @@ internal sealed partial class MayFinderWidgets
         if(view.Shown!=null)
         {
             var on=HubKeys.Where(k=>Enabled(k)).Select(HubShort).ToArray();
-            Motion.Text(view.Shown,on.Length>0?string.Join(" · ",on):"ничего");
+            Motion.Text(view.Shown,on.Length==HubKeys.Length?"все":on.Length>0?string.Join(" · ",on):"ничего");
         }
     }
     private static string HubName(string key)=>key switch{"ram"=>"Память","disk-activity"=>"Диск",_=>Label(key)};

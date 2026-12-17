@@ -75,7 +75,7 @@ internal sealed partial class MayFinderWidgets
             var grid=new Grid{Height=36};grid.ColumnDefinitions.Add(new(){Width=new GridLength(24)});grid.ColumnDefinitions.Add(new(){Width=new GridLength(10)});grid.ColumnDefinitions.Add(new());grid.ColumnDefinitions.Add(new(){Width=new GridLength(14)});grid.ColumnDefinitions.Add(new(){Width=GridLength.Auto,MinWidth=56});
             // Until Windows hands over the app's own icon, a tinted tile with its first letter stands in.
             letter=NetworkText("",11);letter.FontWeight=FontWeights.Bold;letter.HorizontalAlignment=HorizontalAlignment.Center;letter.VerticalAlignment=VerticalAlignment.Center;letter.TextWrapping=TextWrapping.NoWrap;
-            tile=new Border{Width=24,Height=24,CornerRadius=new(7),Child=letter};
+            tile=new Border{Width=24,Height=24,CornerRadius=new(7),Child=letter};MayFinderAppearance.Preserve(tile);
             icon=new MayFinderNetworkIcon(pid,diagnostics,24,tile);grid.Children.Add(icon);
             var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
             name=NetworkText("",12);name.FontWeight=FontWeights.Medium;name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;text.Children.Add(name);

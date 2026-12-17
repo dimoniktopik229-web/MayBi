@@ -22,8 +22,7 @@ internal sealed partial class MayFinderWidgets
             if(next==sections.Count)
             {
                 var body=new StackPanel();sections.Add(new(body));
-                var card=next==0?DetailCard(body):Card(body);card.Padding=new(14,12,14,12);card.CornerRadius=new(20);
-                panel.Children.Add(card);
+                panel.Children.Add(SectionCard(body,next==0));
             }
             var section=sections[next++];section.Begin();return section;
         }
@@ -59,7 +58,7 @@ internal sealed partial class MayFinderWidgets
             {
                 Motion.Text((TextBlock)row.Children[0],label);Motion.Text((TextBlock)row.Children[1],value);
             }
-            else Replace(Row(label,value));
+            else Replace(PairRow(label,value));
             next++;
         }
         internal void Meter(double value,bool disk=false,string? tone=null)
@@ -71,9 +70,9 @@ internal sealed partial class MayFinderWidgets
             else
             {
                 var color=tone!=null?NetworkTone(tone):disk?(Accessibility.HighContrast?SystemColors.HighlightBrush:MayFinderAppearance.Light?UI.Brush("#5666C8"):MayFinderAppearance.Ink):MayFinderAppearance.Ink;
-                var progress=new ProgressBar{Minimum=0,Maximum=100,Value=value,Height=tone!=null?8:6,Background=MayFinderAppearance.Tile,Foreground=color,Margin=new(0,10,0,10)};
-                // Keep the disk indicator legible in the light theme, as before.
-                if(disk)MayFinderAppearance.Preserve(progress);
+                var progress=new ProgressBar{Minimum=0,Maximum=100,Value=value,Height=6,Background=tone!=null?Faded(MayFinderAppearance.Ink,.08):MayFinderAppearance.Tile,Foreground=color,Margin=tone!=null?new(0,8,0,6):new(0,10,0,10),BorderThickness=new(0)};
+                // Keep the disk indicator legible in the light theme, as before; a toned bar keeps its colour in every theme.
+                if(disk||tone!=null)MayFinderAppearance.Preserve(progress);
                 Replace(progress);
             }
             next++;
@@ -138,6 +137,15 @@ internal sealed partial class MayFinderWidgets
         {
             while(body.Children.Count>next)body.Children.RemoveAt(body.Children.Count-1);
         }
+    }
+    // Mockup A cards: a filled tile with soft corners and no outline.
+    private static Border SectionCard(UIElement body,bool first)=>new(){Child=body,Background=MayFinderAppearance.Tile,CornerRadius=new(20),Padding=new(14,12,14,12),Margin=first?new(0):new(0,10,0,0)};
+    private static Grid PairRow(string label,string value)
+    {
+        var grid=new Grid{Margin=new(0,3,0,3)};grid.ColumnDefinitions.Add(new());grid.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        var name=Text(label,12);name.Margin=new(0);name.Foreground=MayFinderAppearance.Muted;grid.Children.Add(name);
+        var amount=Text(value,12,true);amount.Margin=new(10,0,0,0);amount.TextWrapping=TextWrapping.NoWrap;Grid.SetColumn(amount,1);grid.Children.Add(amount);
+        return grid;
     }
     private static MetricDetailView BeginDetails(StackPanel panel)
     {
