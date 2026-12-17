@@ -32,23 +32,18 @@ internal sealed class MayFinderNetworkIcon:Grid
 {
     private static readonly NetworkProcessIconCache images=new(async identity=>await AppIconCache.GetAsync(new Shortcut{Name="",Target=identity.Path}));
     private readonly bool diagnostics;
-    private readonly FrameworkElement generic;
-    private readonly double size;
-    private readonly bool ownPlaceholder;
+    private readonly FrameworkElement generic=Icons.Create("screen",16,MayFinderAppearance.Ink);
     private NetworkProcessIdentity? identity;
     private int pid,generation;
     private bool pending;
-    internal MayFinderNetworkIcon(int pid,bool diagnostics):this(pid,diagnostics,16,null){}
-    // A larger icon may bring its own placeholder, such as a tinted tile with the app's first letter.
-    internal MayFinderNetworkIcon(int pid,bool diagnostics,double size,FrameworkElement? placeholder)
+    internal MayFinderNetworkIcon(int pid,bool diagnostics)
     {
-        this.pid=pid;this.diagnostics=diagnostics;this.size=size;ownPlaceholder=placeholder!=null;generic=placeholder??Icons.Create("screen",16,MayFinderAppearance.Ink);
-        Width=Height=size;IsHitTestVisible=false;VerticalAlignment=VerticalAlignment.Center;Children.Add(generic);
+        this.pid=pid;this.diagnostics=diagnostics;Width=Height=16;IsHitTestVisible=false;VerticalAlignment=VerticalAlignment.Center;Children.Add(generic);
         Loaded+=(_,_)=>Refresh(pid);Unloaded+=(_,_)=>++generation;
     }
     internal async void Refresh(int processId)
     {
-        pid=processId;if(!ownPlaceholder)MayFinderAppearance.Apply(generic);
+        pid=processId;MayFinderAppearance.Apply(generic);
         if(diagnostics||!IsLoaded||pending)return;
         pending=true;int request=++generation;var prior=identity;
         try
@@ -59,7 +54,7 @@ internal sealed class MayFinderNetworkIcon:Grid
             if(identity is {} same&&same.Pid==current.Value.Pid&&same.Created==current.Value.Created)return;
             var source=await images.Get(current.Value);
             if(request!=generation||!IsLoaded||pid!=processId)return;
-            identity=current;if(source==null){Fallback();return;}Children.Clear();Children.Add(new Image{Source=source,Width=size,Height=size,Stretch=Stretch.Uniform,IsHitTestVisible=false});
+            identity=current;if(source==null){Fallback();return;}Children.Clear();Children.Add(new Image{Source=source,Width=16,Height=16,Stretch=Stretch.Uniform,IsHitTestVisible=false});
         }
         catch{if(request==generation){identity=null;Fallback();}}
         finally{pending=false;}

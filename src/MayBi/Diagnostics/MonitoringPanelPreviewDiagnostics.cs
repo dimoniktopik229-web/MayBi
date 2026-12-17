@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
@@ -19,6 +20,17 @@ internal static class MonitoringPanelPreviewDiagnostics
         Directory.CreateDirectory(directory);
         app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);app.Settings.ReduceMotion=true;app.Settings.MayFinderTrafficEnabled=true;app.Settings.MayFinderLeftSlot="Network";
         string saved=app.Settings.MayFinderStyle;
+        // Real programs with their own icons stand in for the synthetic process rows.
+        var started=new System.Collections.Generic.List<System.Diagnostics.Process>();
+        foreach(string program in new[]{"notepad.exe","msedge.exe","firefox.exe","chrome.exe"})
+            try{var process=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(program){UseShellExecute=true,WindowStyle=System.Diagnostics.ProcessWindowStyle.Minimized});if(process!=null)started.Add(process);}catch{}
+        await Task.Delay(3500);
+        var wanted=new[]{"firefox","msedge","chrome","notepad","pwsh","explorer"};
+        var real=System.Diagnostics.Process.GetProcesses().Where(p=>wanted.Contains(p.ProcessName,StringComparer.OrdinalIgnoreCase)).Select(p=>{try{return new MonitorProcess(p.ProcessName,p.Id,p.WorkingSet64);}catch{return null;}}).OfType<MonitorProcess>()
+            .GroupBy(p=>p.Name,StringComparer.OrdinalIgnoreCase).Select(g=>g.OrderByDescending(p=>p.WorkingSet).First()).OrderByDescending(p=>p.WorkingSet).Take(4).ToList();
+        using(var self=System.Diagnostics.Process.GetCurrentProcess())if(real.Count<4)real.Add(new MonitorProcess(self.ProcessName,self.Id,self.WorkingSet64));
+        check("Monitoring preview found real programs for icons ("+string.Join(", ",real.Select(p=>p.Name))+")",real.Count>=2);
+        MayFinderWidgets.ProcessIcon.PreviewIcons=true;finder.Widgets.SetProcessFixture(real.ToArray());
         try
         {
             foreach(string style in new[]{"Dark","Light"})
@@ -26,7 +38,7 @@ internal static class MonitoringPanelPreviewDiagnostics
                 app.Settings.MayFinderStyle=style;app.ChangeSettings();await Task.Delay(400);
                 foreach(string id in Panels)
                 {
-                    finder.ShowPanel(id);await Task.Delay(450);
+                    finder.ShowPanel(id);await Task.Delay(id=="widget-ram"?1500:450);
                     bool shown=finder.FlyoutWindow.IsVisible&&finder.FlyoutWindow.ActualHeight>40;
                     check("Monitoring preview "+id+" "+style+" renders",shown);
                     if(shown)Capture(finder.FlyoutWindow,directory,"panel-"+id.Replace(':','-')+"-"+style.ToLowerInvariant());
@@ -35,7 +47,11 @@ internal static class MonitoringPanelPreviewDiagnostics
                 Capture(finder.TrafficWindow,directory,"capsule-left-"+style.ToLowerInvariant());
             }
         }
-        finally{app.Settings.MayFinderStyle=saved;app.ChangeSettings();finder.HidePanel();}
+        finally
+        {
+            app.Settings.MayFinderStyle=saved;app.ChangeSettings();finder.HidePanel();MayFinderWidgets.ProcessIcon.PreviewIcons=false;
+            foreach(var process in started)using(process)try{if(!process.HasExited)process.Kill(true);}catch{}
+        }
     }
     // Panels sit on a neutral backdrop at 2x so corners and text can be judged against the mockup.
     private static void Capture(Window window,string directory,string name)

@@ -1,4 +1,7 @@
 using System;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -63,12 +66,13 @@ internal sealed partial class MayFinderWidgets
     {
         private static readonly string[] Hues=["cpu","up","good","ram","disk","down"];
         internal readonly Border Root;
-        private readonly MayFinderNetworkIcon icon;
+        private readonly ProcessIcon icon;
         private readonly Border tile;
         private readonly TextBlock letter,name,amount;
         private readonly ColumnDefinition share=new(){Width=new GridLength(0,GridUnitType.Star)},rest=new(){Width=new GridLength(1,GridUnitType.Star)};
         private readonly Border fill;
         private int pid;
+        private string label="";
         internal ProcessParts(int pid,string label,string tone,bool diagnostics)
         {
             this.pid=pid;
@@ -76,7 +80,7 @@ internal sealed partial class MayFinderWidgets
             // Until Windows hands over the app's own icon, a tinted tile with its first letter stands in.
             letter=NetworkText("",11);letter.FontWeight=FontWeights.Bold;letter.HorizontalAlignment=HorizontalAlignment.Center;letter.VerticalAlignment=VerticalAlignment.Center;letter.TextWrapping=TextWrapping.NoWrap;
             tile=new Border{Width=24,Height=24,CornerRadius=new(7),Child=letter};MayFinderAppearance.Preserve(tile);
-            icon=new MayFinderNetworkIcon(pid,diagnostics,24,tile);grid.Children.Add(icon);
+            icon=new ProcessIcon(tile,diagnostics,Named);grid.Children.Add(icon);
             var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
             name=NetworkText("",12);name.FontWeight=FontWeights.Medium;name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;text.Children.Add(name);
             var bar=new Grid{Height=4,Margin=new(0,4,0,0)};bar.ColumnDefinitions.Add(share);bar.ColumnDefinitions.Add(rest);
@@ -85,10 +89,13 @@ internal sealed partial class MayFinderWidgets
             Grid.SetColumn(text,2);grid.Children.Add(text);
             amount=NetworkText("",11.5,true);amount.FontWeight=FontWeights.SemiBold;amount.HorizontalAlignment=HorizontalAlignment.Right;amount.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(amount,4);grid.Children.Add(amount);
             Root=new Border{Tag=this,Child=grid};
-            Label(label);
+            Label(label);icon.Show(pid);
         }
+        // Windows names a process by its file ("firefox"); the app's own description reads better ("Firefox").
+        private void Named(int processId,string description){if(processId==pid&&description.Length>0)Motion.Text(name,description);}
         private void Label(string label)
         {
+            this.label=label;
             Motion.Text(name,label);
             string initial=label.Trim().Length>0?label.Trim()[..1].ToUpperInvariant():"•";
             Motion.Text(letter,initial);
@@ -99,8 +106,8 @@ internal sealed partial class MayFinderWidgets
         }
         internal void Set(int processId,string label,string value,double fraction)
         {
-            if(name.Text!=label)Label(label);
-            if(processId!=pid){pid=processId;icon.Refresh(processId);}
+            if(processId!=pid){pid=processId;Label(label);icon.Show(processId);}
+            else if(this.label!=label)Label(label);
             Motion.Text(amount,value);
             share.Width=new GridLength(fraction,GridUnitType.Star);rest.Width=new GridLength(1-fraction,GridUnitType.Star);
         }
@@ -126,5 +133,55 @@ internal sealed partial class MayFinderWidgets
             var value=NetworkText("",15,true);value.FontWeight=FontWeights.SemiBold;value.Margin=new(0,2,0,0);column.Children.Add(value);
             return(column,value);
         }
+    }
+
+    // The app's own icon, read from its executable once per process; the tinted letter tile stays
+    // when Windows does not let us open the process or the file has no icon.
+    internal sealed class ProcessIcon:Grid
+    {
+        internal static bool PreviewIcons;
+        private readonly FrameworkElement placeholder;
+        private readonly bool diagnostics;
+        private readonly Action<int,string> named;
+        private int pid=-1,generation;
+        internal ProcessIcon(FrameworkElement placeholder,bool diagnostics,Action<int,string> named)
+        {
+            this.placeholder=placeholder;this.diagnostics=diagnostics;this.named=named;
+            Width=Height=24;IsHitTestVisible=false;VerticalAlignment=VerticalAlignment.Center;Children.Add(placeholder);
+            Loaded+=(_,_)=>{int wanted=pid;pid=-1;Show(wanted);};Unloaded+=(_,_)=>++generation;
+        }
+        internal async void Show(int processId)
+        {
+            if(processId==pid)return;pid=processId;int request=++generation;
+            if(Children.Count!=1||!ReferenceEquals(Children[0],placeholder)){Children.Clear();Children.Add(placeholder);}
+            if(diagnostics&&!PreviewIcons||!IsLoaded||processId<=0)return;
+            try
+            {
+                var found=await Task.Run(()=>Read(processId));
+                if(found==null||request!=generation)return;
+                if(found.Value.Description.Length>0)named(processId,found.Value.Description);
+                var image=await AppIconCache.GetAsync(new Shortcut{Name="",Target=found.Value.Path},48);
+                if(image==null||request!=generation)return;
+                Children.Clear();Children.Add(new Image{Source=image,Width=24,Height=24,Stretch=Stretch.Uniform,IsHitTestVisible=false});
+            }
+            catch{}
+        }
+        private static (string Path,string Description)? Read(int processId)
+        {
+            var handle=OpenProcess(0x1000,false,(uint)processId);if(handle==IntPtr.Zero)return null;
+            try
+            {
+                var buffer=new StringBuilder(32768);int size=buffer.Capacity;if(!QueryFullProcessImageName(handle,0,buffer,ref size))return null;
+                string path=buffer.ToString(),description="";
+                try{description=System.Diagnostics.FileVersionInfo.GetVersionInfo(path).FileDescription?.Trim()??"";}catch{}
+                // Some files describe themselves at length; a short product name is kept, a sentence is not.
+                if(description.Length>28)description="";
+                return(path,description);
+            }
+            finally{CloseHandle(handle);}
+        }
+        [DllImport("kernel32.dll")]private static extern IntPtr OpenProcess(uint access,bool inherit,uint pid);
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]private static extern bool QueryFullProcessImageName(IntPtr process,uint flags,StringBuilder path,ref int size);
+        [DllImport("kernel32.dll")]private static extern bool CloseHandle(IntPtr handle);
     }
 }

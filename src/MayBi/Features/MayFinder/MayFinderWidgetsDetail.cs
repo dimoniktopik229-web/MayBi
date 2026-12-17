@@ -152,6 +152,13 @@ internal sealed partial class MayFinderWidgets
         if(panel.Tag is not MetricDetailView details){details=new(panel);panel.Tag=details;}
         details.Begin();return details;
     }
+    // Design previews only: show real running programs so their own icons and names can be checked.
+    internal void SetProcessFixture(MonitorProcess[] processes)
+    {
+        if(!diagnostics||snapshot==null)throw new System.InvalidOperationException("Process fixtures require isolated diagnostics.");
+        snapshot=snapshot with{Processes=processes};
+        foreach(var view in views.ToArray())if(view.Panel.TryGetTarget(out var panel)&&view.Id=="widget-ram")Render(panel,view.Id);
+    }
     private double? MetricLoad(string key)
     {
         if(diagnostics)return key switch{"cpu"=>23,"gpu"=>28,_=>null};
