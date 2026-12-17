@@ -16,12 +16,17 @@ $runtimePin = $pin.runtimes.$Runtime
 New-Item -ItemType Directory -Force -Path $OutputDirectory,$CacheDirectory | Out-Null
 function Get-PinnedArchive([string]$Url,[string]$Hash,[string]$Name) {
     $destination = Join-Path $CacheDirectory $Name
+    # A cache left by an earlier pin is replaced by the archive the current pin names.
+    if ((Test-Path -LiteralPath $destination -PathType Leaf) -and !$Offline -and (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -ne $Hash) {
+        Remove-Item -LiteralPath $destination -Force
+    }
     if (!(Test-Path -LiteralPath $destination -PathType Leaf)) {
         if ($Offline) { throw "The pinned FFmpeg cache is incomplete: $Name" }
-        & curl.exe --fail --location --retry 2 --silent --show-error --output $destination $Url
-        if ($LASTEXITCODE -ne 0) { throw "FFmpeg download failed: $Name" }
+        & curl.exe --fail --location --retry 3 --retry-all-errors --silent --show-error --output $destination $Url
+        if ($LASTEXITCODE -ne 0) { throw "FFmpeg download failed: $Name ($Url)" }
     }
-    if ((Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -ne $Hash) { throw "FFmpeg SHA256 mismatch: $Name" }
+    $actual = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash
+    if ($actual -ne $Hash) { throw "FFmpeg SHA256 mismatch: $Name (expected $($Hash.ToLowerInvariant()), got $($actual.ToLowerInvariant()))" }
     return $destination
 }
 function Write-Utf8([string]$Path,[string]$Text) {
