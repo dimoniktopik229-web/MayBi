@@ -160,8 +160,8 @@ internal static class FrameGlowShape
 // Light is drawn as several wide strokes along the outline, clipped so that it only falls outside the shape.
 internal sealed class FrameGlowScene
 {
-    private static readonly double[] Widths=[1,.64,.36,.17];
-    private static readonly double[] Strengths=[.09,.15,.25,.42];
+    // Many faint strokes, widest first, so the halo fades without visible steps.
+    private const int Steps=14;
     private readonly DrawingGroup root=new();
     private readonly DrawingGroup light=new();
     private readonly DrawingGroup comet=new();
@@ -211,11 +211,15 @@ internal sealed class FrameGlowScene
             region=band.Halo;
         }
         double spread=look.Spread*this.scale;
-        for(int i=0;i<Widths.Length;i++)
+        double laid=0;
+        for(int i=Steps;i>0;i--)
         {
-            var layer=new DrawingGroup{Opacity=Strengths[i]};
-            layer.Children.Add(new GeometryDrawing(null,Stroke(flow,spread*2*Widths[i]),region));
+            // Each layer only adds what the wider ones have not lit yet.
+            double mid=(i-.5)/Steps,target=.66*(1-mid)*(1-mid);
+            var layer=new DrawingGroup{Opacity=(target-laid)/(1-laid)};
+            layer.Children.Add(new GeometryDrawing(null,Stroke(flow,spread*2*i/Steps),region));
             light.Children.Add(layer);
+            laid=target;
         }
         // Around the island and the capsules the halo stays soft: a bright outline would fight the ribbon.
         if(look.Line>0&&!silk)light.Children.Add(new GeometryDrawing(null,Stroke(core,Math.Max(.8,2.2*look.Line*this.scale)),region));

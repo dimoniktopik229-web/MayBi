@@ -82,7 +82,7 @@ internal sealed class FrameGlowRibbon
                     shine+=power[j]*Gauss(d*2.2);
                 }
                 int at=4*(y*columns+x);
-                double alpha=ends[x]*Smooth((Rows-1-y)/(Rows*.42))*(1-Math.Exp(-1.55*sum));
+                double alpha=ends[x]*Smooth((Rows-1-y)/(Rows*.42))*(1-Math.Exp(-2.2*sum));
                 if(alpha<=.002){pixels[at]=pixels[at+1]=pixels[at+2]=pixels[at+3]=0;continue;}
                 // The silk catches the light along the middle of a wave.
                 double white=Math.Clamp(shine*.3*strand,0,.55),tone=1/sum*(1-white),lift=255*white;
