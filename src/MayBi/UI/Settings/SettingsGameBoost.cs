@@ -172,7 +172,8 @@ public sealed partial class SettingsWindow
             UI.Caption(Draft.GameBoostEnabled?"Everything returns when the game closes.":"Turn on Game mode to use these.",11,SettingsTheme.Quiet)
         }});
         list.Children.Add(head);
-        if(app.GameBoost is {} runtime)list.Children.Add(GameBoostStatus(runtime));
+        if(app.GameBoost is {} runtime)list.Children.Add(GameBoostStatus(()=>runtime.Session,runtime));
+        else if(gameBoostFixture is {} fixture)list.Children.Add(GameBoostStatus(()=>fixture,null));
         foreach(var item in items)
         {
             bool selected=item.Id==id;
@@ -200,12 +201,16 @@ public sealed partial class SettingsWindow
     }
 
     // What game mode is doing right now, or what the last session put back. Refreshes itself while shown.
-    private static FrameworkElement GameBoostStatus(GameBoostRuntime runtime)
+    private GameBoostSession? gameBoostFixture;
+    // Isolated diagnostics have no game mode runtime; they render a synthetic session instead.
+    internal void UseGameBoostDiagnostics(GameBoostSession? session)=>gameBoostFixture=session;
+
+    private static FrameworkElement GameBoostStatus(Func<GameBoostSession?> current,GameBoostRuntime? runtime)
     {
         var host=new ContentControl{Margin=new(0,0,0,10)};
         void Render()
         {
-            if(runtime.Session is not {} session){host.Content=null;host.Visibility=Visibility.Collapsed;return;}
+            if(current() is not {} session){host.Content=null;host.Visibility=Visibility.Collapsed;return;}
             host.Visibility=Visibility.Visible;
             bool live=session.Ended==null;
             var body=new StackPanel();
@@ -233,8 +238,8 @@ public sealed partial class SettingsWindow
         var tick=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromSeconds(30)};
         tick.Tick+=(_,_)=>Render();
         void Changed()=>host.Dispatcher.BeginInvoke(new Action(Render));
-        host.Loaded+=(_,_)=>{runtime.SessionChanged+=Changed;tick.Start();Render();};
-        host.Unloaded+=(_,_)=>{runtime.SessionChanged-=Changed;tick.Stop();};
+        host.Loaded+=(_,_)=>{if(runtime!=null)runtime.SessionChanged+=Changed;tick.Start();Render();};
+        host.Unloaded+=(_,_)=>{if(runtime!=null)runtime.SessionChanged-=Changed;tick.Stop();};
         Render();
         return host;
     }

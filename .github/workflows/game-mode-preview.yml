@@ -1,0 +1,41 @@
+# Temporary: renders the game mode settings for review on this branch only. Removed before merge.
+name: Game mode preview
+
+on:
+  push:
+    branches: [claude/game-mode-improvements]
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish and run logic checks
+        shell: pwsh
+        run: ./build.ps1 -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Render game mode settings
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'game-mode-preview'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $p = Start-Process -FilePath (Join-Path $env:RUNNER_TEMP 'maybi/MayBi.exe') -ArgumentList @('--diagnostics', ('"' + $out + '"'), '--game-mode-preview-only') -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw 'Preview timed out.' }
+          Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue
+          Get-Content (Join-Path $out 'game-mode-notice.txt') -ErrorAction SilentlyContinue
+          Get-ChildItem $out -Filter *.png | ForEach-Object { $_.Name }
+      - name: Upload renders
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: game-mode-preview
+          path: ${{ runner.temp }}/game-mode-preview/
+          retention-days: 7
