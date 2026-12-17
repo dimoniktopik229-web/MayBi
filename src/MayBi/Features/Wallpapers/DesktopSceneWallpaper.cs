@@ -38,6 +38,7 @@ internal sealed class DesktopSceneWallpaper : IVideoWallpaper
     internal int HelperProcessId => liveRenderer?.ProcessId ?? 0;
     internal (int Width,int Height) PaintSize => DesktopWallpaperLayer.ClientSize(child.Handle);
     public bool Alive => !disposed && !faulted && layer.Alive && !child.IsDisposed;
+    public Exception? Failure {get;private set;}
     public bool IsOpened => displayedFrameNumber != 0;
     public ImageSource? SharedImage => Alive && displayedFrameNumber != 0 ? bitmap : null;
     public WallpaperVideoSnapshot Snapshot => layer.Snapshot(displayedFrameNumber != 0, resume != null) with
@@ -190,6 +191,7 @@ internal sealed class DesktopSceneWallpaper : IVideoWallpaper
     private void ReportFailure(Exception error)
     {
         if (disposed || faulted) return;
+        Failure = error;
         faulted = true;
         lifetime.Cancel();
         layer.Hide();
@@ -222,4 +224,34 @@ internal sealed class DesktopSceneWallpaper : IVideoWallpaper
         child.Dispose();
         layer.Dispose();
     }
+}
+
+// A temporary desktop child leaves the Windows wallpaper and global placement untouched.
+internal sealed class DesktopSceneCover : IDisposable
+{
+    private readonly DesktopWallpaperLayer layer;
+    private readonly HwndSource child;
+
+    internal DesktopSceneCover(string path,WallpaperMonitor monitor,string placement)
+    {
+        using var input=System.IO.File.OpenRead(path);
+        if(input.Length>WallpaperPreviewFrames.MaximumBytes)throw new System.IO.InvalidDataException();
+        var bytes=new byte[(int)input.Length];input.ReadExactly(bytes);
+        var frame=WallpaperPreviewFrames.Decode(bytes,animate:false).Frames[0];
+        layer=new DesktopWallpaperLayer(monitor);
+        try
+        {
+            child=new HwndSource(new HwndSourceParameters("MayBi scene cover")
+            {
+                ParentWindow=layer.Handle,WindowStyle=0x50000000,ExtendedWindowStyle=0x08000020,
+                Width=monitor.Bounds.Width,Height=monitor.Bounds.Height
+            });
+            child.CompositionTarget.BackgroundColor=Colors.Black;
+            child.RootVisual=new Image{Source=frame,IsHitTestVisible=false,Stretch=placement switch
+                {"Fit"=>Stretch.Uniform,"Stretch"=>Stretch.Fill,"Center"=>Stretch.None,_=>Stretch.UniformToFill}};
+            layer.Show();
+        }
+        catch{child?.Dispose();layer.Dispose();throw;}
+    }
+    public void Dispose(){child.Dispose();layer.Dispose();}
 }
