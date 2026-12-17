@@ -37,11 +37,18 @@ internal static class GameModeDiagnostics
         {
             window.OpenCategory("Performance");await Task.Delay(200);window.UpdateLayout();
             preview.Invoke(window,new object[]{row});await Task.Delay(400);window.UpdateLayout();
-            if(Diagnostics.Descendants(window).OfType<FrameworkElement>().FirstOrDefault(e=>AutomationProperties.GetAutomationId(e)=="game-boost-add-never") is {} never)
-            {never.BringIntoView();await Task.Delay(200);window.UpdateLayout();}
+            Save(window,Path.Combine(directory,name));
+        }
+        async Task ShootRows(string name)
+        {
+            if(Diagnostics.LogicalDescendants(window).OfType<FrameworkElement>().FirstOrDefault(e=>AutomationProperties.GetAutomationId(e)=="game-boost-add-never") is not {} never)return;
+            foreach(var expander in Diagnostics.LogicalDescendants(window).OfType<System.Windows.Controls.Expander>().Where(x=>Diagnostics.LogicalDescendants(x).Contains(never)))expander.IsExpanded=true;
+            await Task.Delay(300);window.UpdateLayout();
+            never.BringIntoView();await Task.Delay(300);window.UpdateLayout();
             Save(window,Path.Combine(directory,name));
         }
         await Shoot("boost","game-mode-running.png");
+        await ShootRows("game-mode-rows.png");
         check("Running session shows in the game mode preview",Diagnostics.Descendants(window).OfType<System.Windows.Controls.TextBlock>().Any(t=>t.Text=="Сейчас работает"));
         window.UseGameBoostDiagnostics(finished);
         await Shoot("boostNever","game-mode-last-session.png");
