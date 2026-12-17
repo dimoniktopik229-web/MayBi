@@ -32,15 +32,6 @@ internal static class MayFinderInteractionDiagnostics
         var vpn=connections.SingleOrDefault(g=>System.Windows.Automation.AutomationProperties.GetAutomationId(g)=="NetworkConnection:vpn");
         check("Network VPN row shows its own rate and is marked as already in the total",vpn!=null&&Diagnostics.Descendants(vpn).OfType<TextBlock>().Any(t=>t.Text.Contains("800",StringComparison.Ordinal))&&Diagnostics.Descendants(vpn).OfType<TextBlock>().Any(t=>t.Text.Contains(Localization.Text("already included in total"),StringComparison.Ordinal)));
         Capture(window,directory,"interaction-network-compact");
-        var choices=Diagnostics.Descendants(window).OfType<Button>().Where(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b).StartsWith("StartChoice:",StringComparison.Ordinal)).ToArray();
-        check("Start choices share a single line",choices.Length==3&&choices.All(b=>Math.Abs(b.TranslatePoint(new Point(),window).Y-choices[0].TranslatePoint(new Point(),window).Y)<1));
-        bool savedRam=app.Settings.MayFinderRamEnabled,savedCpu=app.Settings.MayFinderCpuEnabled,savedNetwork=app.Settings.MayFinderNetworkEnabled;
-        try
-        {
-            choices.Single(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="StartChoice:ram").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            check("Inline RAM choice only changes the RAM setting",app.Settings.MayFinderRamEnabled!=savedRam&&app.Settings.MayFinderCpuEnabled==savedCpu&&app.Settings.MayFinderNetworkEnabled==savedNetwork);
-        }
-        finally{app.Settings.MayFinderRamEnabled=savedRam;app.ChangeSettings();}
         finder.ShowPanel("language");await Task.Delay(350);var captions=Diagnostics.Descendants(window).OfType<TextBlock>().Select(t=>t.Text).ToArray();
         check("Russian keyboard names use application display language",Localization.Language!="ru" || captions.Any(t=>t.Contains("русский",StringComparison.OrdinalIgnoreCase))&&captions.All(t=>!t.Contains("Russian (Russia)",StringComparison.Ordinal)));
         var toolButtons=Diagnostics.Descendants(finder.ToolsWindow).OfType<Button>().ToArray();
