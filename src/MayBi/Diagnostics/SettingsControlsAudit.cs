@@ -174,7 +174,8 @@ internal static class SettingsControlsAudit
     internal static async Task Shots(App app,OverlayWindow island,string directory,Action<string,bool> check)
     {
         island.Hide();
-        app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);app.Settings.ReduceMotion=true;app.Settings.SettingsShowAll=true;app.ChangeSettings();
+        app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);app.Settings.ReduceMotion=true;app.Settings.SettingsShowAll=true;
+        app.Settings.HomePinnedSettings=["dock.library-icon-size","appearance.island-opacity","island.hover-preview"];app.ChangeSettings();
         var window=new SettingsWindow(app){Width=1230,Height=750,ShowActivated=false,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.Manual,Left=-20000,Top=0};
         typeof(SettingsWindow).GetField("fittingBounds",Hidden)!.SetValue(window,true);
         window.Show();
@@ -182,7 +183,7 @@ internal static class SettingsControlsAudit
         {
             await Task.Delay(600);
             var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
-            foreach(string id in Pages)
+            foreach(string id in Pages.Prepend("Home").Append("Home"))
             {
                 window.OpenCategory(id);await Task.Delay(700);window.UpdateLayout();
                 Shot(window,Path.Combine(directory,id+".png"));
