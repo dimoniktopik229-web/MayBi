@@ -156,7 +156,10 @@ internal sealed class SurfaceBorder:Border
                 dc.PushClip(contour);dc.DrawImage(bent,bounds);dc.Pop();
                 dc.PushOpacity(LiquidGlass.Tint);dc.DrawGeometry(Background,null,contour);dc.Pop();
                 if(capsuleLight!=null)dc.DrawGeometry(capsuleLight,null,contour);
+                // Capsules hang from the screen edge: no bright rim along the top, so they merge with the bezel.
+                if(Capsule)dc.PushClip(new RectangleGeometry(new Rect(0,2,bounds.Width,Math.Max(0,bounds.Height-2))));
                 LiquidGlass.DrawRim(dc,contour,bounds);
+                if(Capsule)dc.Pop();
                 return;
             }
         }
@@ -172,12 +175,14 @@ internal sealed class SurfaceBorder:Border
         }
         if(!glass||!Reflections)
         {
-            dc.PushClip(contour);dc.DrawGeometry(null,new Pen(BorderBrush,BorderThickness.Left*2),contour);dc.Pop();return;
+            dc.PushClip(contour);if(Capsule)dc.PushClip(new RectangleGeometry(new Rect(0,2,ActualWidth,Math.Max(0,ActualHeight-2))));dc.DrawGeometry(null,new Pen(BorderBrush,BorderThickness.Left*2),contour);if(Capsule)dc.Pop();dc.Pop();return;
         }
         dc.PushClip(contour);
         dc.DrawRectangle(GlintEnabled?glint??SurfaceMaterial.GlassReflection:SurfaceMaterial.GlassReflection,null,new Rect(0,0,ActualWidth,ActualHeight));
         dc.DrawRectangle(SurfaceMaterial.GlassSideReflection,null,new Rect(0,0,ActualWidth,ActualHeight));dc.Pop();
+        if(Capsule)dc.PushClip(new RectangleGeometry(new Rect(0,2,ActualWidth,Math.Max(0,ActualHeight-2))));
         SurfaceMaterial.Edge(dc,contour,.75);
+        if(Capsule)dc.Pop();
     }
     protected override HitTestResult? HitTestCore(PointHitTestParameters parameters)
         =>!Capsule?base.HitTestCore(parameters):Contour.FillContains(parameters.HitPoint,.05,ToleranceType.Absolute)?new PointHitTestResult(this,parameters.HitPoint):null;
