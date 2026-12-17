@@ -59,7 +59,8 @@ public sealed partial class SettingsWindow
         bool light=MayFinderAppearance.Light;
         if(settingsChromeFrame!=null)settingsChromeFrame.Background=SettingsWindowPaint(light,transparent,MaterialResult.Native);
         Background=Brushes.Transparent;
-        var bar=UI.Brush(light?(transparent?"#B7FBFAF8":"#F0EEEB"):transparent?"#A92F2D2B":"#19191C");
+        var tone=SettingsTheme.Tone("#191918","#EDE9E2",.06);
+        var bar=SettingsTheme.Paint(tone).CloneCurrentValue();bar.Opacity=transparent?.72:1;
         settingsNavigationBar.Background=bar;
         if(settingsFooter!=null)settingsFooter.Background=bar;
     }
@@ -68,18 +69,19 @@ public sealed partial class SettingsWindow
     {
         var area=new RectangleGeometry(new Rect(0,0,1,1));
         var drawing=new DrawingGroup();
-        Color Tone(string color)=>UI.Brush(color).Color;
-        var (start,end,ambient,secondary)=light
-            ?("#F0EEEB","#E3DFD9","#FFFDFC","#F7F5F1")
-            :glass?("#292827","#171615","#77716B","#5D564E")
-                :("#18181A","#111113","#353435","#28282B");
+        // The accent lights the upper left, its neighbouring hue the right edge.
+        var signal=SettingsTheme.Signal;
+        var neighbour=Color.FromRgb(signal.B,signal.R,signal.G);
+        var start=SettingsTheme.Tone("#2A2928","#F8F5F0",glass?.14:.10);
+        var end=SettingsTheme.Tone("#181817","#EAE5DD",.04);
+        var ambient=SettingsTheme.Mix(signal,light?Colors.White:Color.FromRgb(0x30,0x2E,0x2C),light?.55:.30);
+        var secondary=SettingsTheme.Mix(neighbour,light?Colors.White:Color.FromRgb(0x24,0x23,0x22),light?.60:.45);
         void Paint(Brush brush)=>drawing.Children.Add(new GeometryDrawing(brush,null,area));
-        var basePaint=new LinearGradientBrush(Tone(start),Tone(end),119);
+        var basePaint=new LinearGradientBrush(start,end,119);
         basePaint.Opacity=native?.75:1;
         Paint(basePaint);
-        void Glow(string tint,Point center,double width,double height,double opacity)
+        void Glow(Color color,Point center,double width,double height,double opacity)
         {
-            var color=Tone(tint);
             var glow=new RadialGradientBrush(color,Color.FromArgb(0,color.R,color.G,color.B))
                 {Center=center,GradientOrigin=center,RadiusX=width,RadiusY=height,Opacity=opacity};
             Paint(glow);

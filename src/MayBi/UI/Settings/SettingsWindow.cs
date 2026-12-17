@@ -133,16 +133,16 @@ public sealed partial class SettingsWindow : StableWindow
         var footer=new Border{Padding=new(40,10,26,12),BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(0,1,0,0),Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.Void,Child=saveRow};
         settingsFooter=footer;
         applyDraft.Margin=new(8,0,0,0);discardDraft.Margin=new(8,0,0,0);
-        var applyCaption=UI.Caption("Apply changes",12,Accessibility.HighContrast?SystemColors.HighlightTextBrush:UI.Brush("#232325"));
+        var applyCaption=UI.Caption("Apply changes",12,SettingsTheme.NeutralAccentInk);
         MayFinderAppearance.Preserve(applyCaption);
         applyDraft.Content=applyCaption;
         void DraftButtonAppearance()
         {
             if(!Accessibility.HighContrast)
             {
-                applyDraft.Background=UI.Brush(applyDraft.IsEnabled
-                    ? MayFinderAppearance.Light?"#333235":"#DDD9D5" : MayFinderAppearance.Light?"#C9C6C1":"#7D7A78");
-                applyCaption.Foreground=UI.Brush(MayFinderAppearance.Light&&applyDraft.IsEnabled?"#FAF8F5":"#232325");
+                applyDraft.Background=applyDraft.IsEnabled?SettingsTheme.NeutralAccent
+                    :SettingsTheme.Paint(SettingsTheme.Mix(SettingsTheme.Signal,SettingsTheme.Tone("#20201F","#F6F3EE",0),.55));
+                applyCaption.Foreground=SettingsTheme.NeutralAccentInk;
             }
             else
             {

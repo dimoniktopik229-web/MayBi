@@ -58,7 +58,7 @@ internal static class MayFinderAppearance
  private static bool SharedSurface(Brush? brush)=>GlassTransparency.Is(brush,SurfaceMaterial.Glass)||GlassTransparency.Is(brush,SurfaceMaterial.GlassLens)||ReferenceEquals(brush,SurfaceMaterial.Dark)||ReferenceEquals(brush,SurfaceMaterial.Light);
  private static bool SharedTile(Brush? brush)=>GlassTransparency.Is(brush,SurfaceMaterial.GlassTile)||brush is SolidColorBrush solid&&solid.Color.ToString() is "#FFEDF1F4" or "#FF15191D" or "#FFE4E4EC" or "#FF30323E";
  private static bool IsThemeInk(Color color)=>color.ToString() is "#FF202331" or "#FFFFFFFF" or "#FFF2F3F5";
- private static bool Neutral(Brush? brush)=>brush is SolidColorBrush solid && solid.Color.A>0 && solid.Color.R<85 && solid.Color.G<85 && solid.Color.B<95 && Math.Abs(solid.Color.R-solid.Color.G)<18;
+ private static bool Neutral(Brush? brush)=>brush is SolidColorBrush solid && !SettingsTheme.Owns(solid) && solid.Color.A>0 && solid.Color.R<85 && solid.Color.G<85 && solid.Color.B<95 && Math.Abs(solid.Color.R-solid.Color.G)<18;
  internal static void Apply(FrameworkElement root)
  {
   // A dropdown overlays existing content. Keep its separate opaque surface even
