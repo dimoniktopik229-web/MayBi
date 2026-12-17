@@ -25,7 +25,11 @@ $canExecute = $Runtime -eq "win-$hostArchitecture"
 if ($RunDiagnostics -and !$canExecute) { throw 'Diagnostics require a host matching the target architecture.' }
 if (!$BundledFFmpegPayload) {
     $cachedFFmpegPayload = Join-Path $PSScriptRoot "outputs/dependencies/ffmpeg/$Runtime/MayBi.FFmpeg.zip"
-    if (Test-Path -LiteralPath $cachedFFmpegPayload -PathType Leaf) { $BundledFFmpegPayload = $cachedFFmpegPayload }
+    $cachedFFmpegLock = Join-Path $PSScriptRoot "outputs/dependencies/ffmpeg/$Runtime/ffmpeg.lock.json"
+    $pinnedFFmpegId = (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'tools/ffmpeg/ffmpeg.lock.json') | ConvertFrom-Json).id
+    # A payload prepared for an earlier pin is rebuilt instead of failing validation.
+    $cachedFFmpegCurrent = (Test-Path -LiteralPath $cachedFFmpegPayload -PathType Leaf) -and (Test-Path -LiteralPath $cachedFFmpegLock -PathType Leaf) -and ((Get-Content -Raw -LiteralPath $cachedFFmpegLock | ConvertFrom-Json).id -eq $pinnedFFmpegId)
+    if ($cachedFFmpegCurrent) { $BundledFFmpegPayload = $cachedFFmpegPayload }
     else {
         $ffmpegPackage = & (Join-Path $PSScriptRoot 'tools/ffmpeg/Prepare-FFmpeg.ps1') -Runtime $Runtime
         $BundledFFmpegPayload = $ffmpegPackage.Payload

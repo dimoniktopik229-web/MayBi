@@ -13,7 +13,9 @@ internal static class MayFinderWidgetTests
         var pendingTcp=MayFinderWidgets.NetworkAccessPresentation(true,true);var needsTcp=MayFinderWidgets.NetworkAccessPresentation(true,false);
         test("Network counter approved helper suppresses duplicate permission prompts while keeping unavailable rates explicit",!pendingTcp.ShowPermission&&pendingTcp.StatusOverride!=null&&!pendingTcp.StatusOverride.Contains("разрешить",StringComparison.OrdinalIgnoreCase)&&needsTcp.ShowPermission&&needsTcp.StatusOverride==null);
         MayFinderBrightnessTests.Run(test);
-        TrayCaptureTests.Run(test);
+        // A restricted account may refuse Windows data protection; the remaining tests still run.
+        try{TrayCaptureTests.Run(test);}
+        catch(System.Security.Cryptography.CryptographicException error){test("Tray handoff needs Windows data protection: "+error.HResult.ToString("X8"),false);}
         MayFinderTrayContextTests.Run(test);
         MayFinderPopupPlacementTests.Run(test);
         var apps=MayFinderNetwork.Aggregate(new (uint,double?,double?)[]{(1,10,20),(1,null,null),(2,100,200),(3,null,null)},pid=>"App "+pid);
