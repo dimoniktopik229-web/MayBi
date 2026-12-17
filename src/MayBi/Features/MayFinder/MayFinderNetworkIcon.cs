@@ -30,20 +30,24 @@ internal sealed class NetworkProcessIconCache
 // time. Shell extraction uses the existing path cache and never runs per poll.
 internal sealed class MayFinderNetworkIcon:Grid
 {
-    private static readonly NetworkProcessIconCache images=new(async identity=>await AppIconCache.GetAsync(new Shortcut{Name="",Target=identity.Path}));
+    private static readonly NetworkProcessIconCache images=new(async identity=>await AppIconCache.GetAsync(new Shortcut{Name="",Target=identity.Path},pixels:80));
     private readonly bool diagnostics;
-    private readonly FrameworkElement generic=Icons.Create("screen",16,MayFinderAppearance.Ink);
+    private readonly FrameworkElement generic;
     private NetworkProcessIdentity? identity;
     private int pid,generation;
     private bool pending;
     internal MayFinderNetworkIcon(int pid,bool diagnostics)
     {
-        this.pid=pid;this.diagnostics=diagnostics;Width=Height=16;IsHitTestVisible=false;VerticalAlignment=VerticalAlignment.Center;Children.Add(generic);
+        this.pid=pid;this.diagnostics=diagnostics;Width=Height=40;IsHitTestVisible=false;VerticalAlignment=VerticalAlignment.Center;
+        // Protected processes and synthetic rows keep a single-stroke fallback without shell access.
+        var tone=MayFinderWidgets.NetworkTone((pid%4) switch{0=>"down",1=>"ram",2=>"cpu",_=>"gpu"});
+        generic=new Border{CornerRadius=new(12),Background=MayFinderWidgets.Faded(tone,.14),Child=Icons.Create("screen",22,tone)};
+        MayFinderAppearance.Preserve(generic);Children.Add(generic);
         Loaded+=(_,_)=>Refresh(pid);Unloaded+=(_,_)=>++generation;
     }
     internal async void Refresh(int processId)
     {
-        pid=processId;MayFinderAppearance.Apply(generic);
+        pid=processId;
         if(diagnostics||!IsLoaded||pending)return;
         pending=true;int request=++generation;var prior=identity;
         try
@@ -54,7 +58,7 @@ internal sealed class MayFinderNetworkIcon:Grid
             if(identity is {} same&&same.Pid==current.Value.Pid&&same.Created==current.Value.Created)return;
             var source=await images.Get(current.Value);
             if(request!=generation||!IsLoaded||pid!=processId)return;
-            identity=current;if(source==null){Fallback();return;}Children.Clear();Children.Add(new Image{Source=source,Width=16,Height=16,Stretch=Stretch.Uniform,IsHitTestVisible=false});
+            identity=current;if(source==null){Fallback();return;}Children.Clear();Children.Add(new Image{Source=source,Stretch=Stretch.Uniform,IsHitTestVisible=false});
         }
         catch{if(request==generation){identity=null;Fallback();}}
         finally{pending=false;}

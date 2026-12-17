@@ -12,18 +12,32 @@ internal sealed partial class MayFinderWidgets
     internal FrameworkElement BuildHealthView()=>Build("pc-health");
     private void RenderHealth(StackPanel panel)
     {
-        panel.Children.Clear();
+        var details=BeginDetails(panel);var summary=details.Section();
         string sampled=diagnostics?Localization.Text("Synthetic measurements"):snapshot==null?Localization.Text("Waiting for a shared sample"):Localization.Format("Shared sample age: {0:0} s",Math.Max(0,Stopwatch.GetElapsedTime(snapshot.Timestamp).TotalSeconds));
-        panel.Children.Add(UI.Text(sampled,11,MayFinderAppearance.Muted));
-        if(work.Paused)panel.Children.Add(UI.Caption("Monitoring is paused while a game is active.",11,MayFinderAppearance.Muted));
-        panel.Children.Add(Row("CPU",Value("cpu")));panel.Children.Add(Row("RAM",Value("ram")));panel.Children.Add(Row("GPU",Value("gpu")));
-        if(snapshot!=null)panel.Children.Add(Row(Localization.Text("Uptime"),Localization.Format("{0} d {1} h {2} min",(int)snapshot.Uptime.TotalDays,snapshot.Uptime.Hours,snapshot.Uptime.Minutes)));
-        foreach(var drive in snapshot?.Drives??[])panel.Children.Add(Row(drive.Name,Localization.Format("{0} free of {1}",SystemMonitor.Bytes(drive.Free),SystemMonitor.Bytes(drive.Total))));
-        if(snapshot?.Drives.Count is not >0)panel.Children.Add(UI.Caption("Disk totals unavailable or waiting for a sample.",11,MayFinderAppearance.Muted));
+        summary.Caption(sampled,11);
+        if(work.Paused)summary.Caption(Localization.Text("Monitoring is paused while a game is active."),11);
+        double? cpu=MetricLoad("cpu"),gpu=MetricLoad("gpu");
+        summary.Gauge("cpu",cpu,Localization.Text("CPU"),cpu.HasValue?"":Value("cpu"));
+        string memory=MemoryPercent.HasValue&&snapshot?.Total is ulong total&&snapshot.Available is ulong available
+            ?Bytes(total-available):Localization.Text("No data");
+        summary.Gauge("ram",MemoryPercent,Localization.Text("Memory"),memory);
+        summary.Gauge("gpu",gpu,Localization.Text("GPU"),gpu.HasValue?"":Value("gpu"));
+        if(snapshot!=null)summary.Pair(Localization.Text("Uptime"),Localization.Format("{0} d {1} h {2} min",(int)snapshot.Uptime.TotalDays,snapshot.Uptime.Hours,snapshot.Uptime.Minutes));
+        summary.End();
+        var storage=details.Section();
+        foreach(var drive in snapshot?.Drives??[])
+        {
+            storage.Pair(drive.Name,drive.Percent.HasValue?Localization.Format("{0} free of {1}",SystemMonitor.Bytes(drive.Free),SystemMonitor.Bytes(drive.Total)):Localization.Text("No data"));
+            if(drive.Percent is double percent)storage.Scale(percent,"disk");
+        }
+        if(snapshot?.Drives.Count is not >0)storage.Caption(Localization.Text("Disk totals unavailable or waiting for a sample."),11);
+        storage.End();
+        var temperatures=details.Section();
         var sensors=hardware?.Sensors.Where(s=>s.Type=="Temperature").Take(6).ToArray();
-        if(sensors is {Length:>0})foreach(var sensor in sensors)panel.Children.Add(Row(sensor.Name,HardwareMonitor.SensorValue(sensor)));
-        else panel.Children.Add(UI.Caption("Temperature sensors unavailable or not sampled.",11,MayFinderAppearance.Muted));
-        foreach(string error in snapshot?.Errors??[])panel.Children.Add(UI.Text(Localization.Text(error),11,MayFinderAppearance.Muted));
+        if(sensors is {Length:>0})foreach(var sensor in sensors)temperatures.Pair(sensor.Name,HardwareMonitor.SensorValue(sensor));
+        else temperatures.Caption(Localization.Text("Temperature sensors unavailable or not sampled."),11);
+        foreach(string error in snapshot?.Errors??[])temperatures.Caption(Localization.Text(error),11);
+        temperatures.End();details.End();
     }
     internal string HealthReport()=>JsonSerializer.Serialize(new
     {

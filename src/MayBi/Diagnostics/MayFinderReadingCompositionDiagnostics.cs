@@ -138,7 +138,7 @@ internal static class MayFinderReadingCompositionDiagnostics
                     return double.IsFinite(minimum)?minimum:0;
                 }
                 var title=Diagnostics.Descendants(window).OfType<TextBlock>().Single(text=>text.IsVisible&&text.Text==Localization.Text("Internet"));
-                var adapter=Diagnostics.Descendants(window).OfType<TextBlock>().Single(text=>text.IsVisible&&text.Text=="Ethernet · synthetic");
+                var adapter=Diagnostics.Descendants(window).OfType<TextBlock>().Single(text=>text.IsVisible&&text.Text==Localization.Format("{0} · this session","Ethernet · synthetic"));
                 double titleContrast=Contrast(title),adapterContrast=Contrast(adapter);
                 check(name+" title and adapter remain readable over the actual native backdrop",titleContrast>=4.5&&adapterContrast>=4.5);
                 evidence.Add(new{Name=name,Material=MayFinderGlass.Status(window),Native=MayFinderGlass.BackdropActive(window),RealDpi=VisualTreeHelper.GetDpi(window).DpiScaleX,TitleBackgroundContrast=titleContrast,AdapterBackgroundContrast=adapterContrast,Panel=frame});

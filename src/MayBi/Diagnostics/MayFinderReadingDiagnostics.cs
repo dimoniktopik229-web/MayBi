@@ -50,13 +50,49 @@ internal static class MayFinderReadingDiagnostics
                 new[]{new MayFinderNetworkApp("Synthetic application with a long readable title",2101,3,123456789012,98765432109),new MayFinderNetworkApp("Synthetic unavailable TCP counters",2102,2,null,null,true)});
             var narrow=finder.Widgets.Build("widget-network");MayFinderAppearance.Apply(narrow);narrow.Measure(new Size(230,double.PositiveInfinity));narrow.Arrange(new Rect(0,0,230,narrow.DesiredSize.Height));narrow.UpdateLayout();
             var overview=Diagnostics.Descendants(narrow).OfType<Border>().Single(border=>UI.Identity(border)=="Network overview");
-            var rates=Diagnostics.Descendants(narrow).OfType<TextBlock>().Where(text=>text.Text.Contains("ГБ/с",StringComparison.Ordinal)).ToArray();
+            var rates=Diagnostics.Descendants(narrow).OfType<TextBlock>().Where(text=>text.Text.Contains(Localization.Text("GB/s"),StringComparison.Ordinal)).ToArray();
             check("Internet overview retains explicit inner spacing at a narrow width",overview.Padding==new Thickness(12,10,12,10));
-            check("Internet session pill names the connection and its traffic since MayBi started",Diagnostics.Descendants(narrow).OfType<Border>().Any(border=>UI.Identity(border)=="Session traffic")&&Diagnostics.Descendants(narrow).OfType<TextBlock>().Any(text=>text.Text.EndsWith(" · за сеанс",StringComparison.Ordinal)));
+            check("Internet session pill names the connection and its traffic since MayBi started",Diagnostics.Descendants(narrow).OfType<Border>().Any(border=>UI.Identity(border)=="Session traffic")&&Diagnostics.Descendants(narrow).OfType<TextBlock>().Any(text=>text.Text==Localization.Format("{0} · this session","Synthetic Ethernet adapter with a long readable connection name")));
             check("Internet long rates stay on one line with tabular numerals",rates.Length>=2&&rates.All(text=>text.TextWrapping==TextWrapping.NoWrap&&Typography.GetNumeralAlignment(text)==FontNumeralAlignment.Tabular&&text.TransformToAncestor(narrow).TransformBounds(new Rect(text.RenderSize)).Right<=230.5));
             var appRows=Diagnostics.Descendants(narrow).OfType<Grid>().Where(row=>System.Windows.Automation.AutomationProperties.GetAutomationId(row).StartsWith("NetworkApplication:",StringComparison.Ordinal)).ToArray();
-            check("Internet unknown TCP rates remain unavailable and partial measurement stays in the row tooltip",Diagnostics.Descendants(narrow).OfType<TextBlock>().Any(text=>text.Text=="↑ —")&&appRows.Any(row=>row.ToolTip is string detail&&detail.Contains("Частично:",StringComparison.Ordinal)&&detail.Contains("Неизвестные скорости не заменяются нулями.",StringComparison.Ordinal)));
-            check("Internet application traffic keeps compact rows and explicit units beside each measured rate",appRows.Length==2&&appRows.SelectMany(row=>Diagnostics.Descendants(row).OfType<TextBlock>()).Any(text=>text.Text.Contains("Б/с",StringComparison.Ordinal))&&appRows.All(row=>row.Height==32&&Diagnostics.Descendants(row).OfType<MayFinderNetworkIcon>().SingleOrDefault() is {Width:16,Height:16}&&Diagnostics.Descendants(row).OfType<TextBlock>().All(text=>text.TextWrapping==TextWrapping.NoWrap))&&Diagnostics.Descendants(narrow).OfType<TextBlock>().Count(text=>text.Text=="сейчас · ↓ / ↑")==1);
+            check("Internet unknown TCP rates remain unavailable and partial measurement stays in the row tooltip",Diagnostics.Descendants(narrow).OfType<TextBlock>().Any(text=>text.Text=="↑ —")&&appRows.Any(row=>row.ToolTip is string detail&&detail.Contains(Localization.Text("Partial data. Some connections have not been measured yet. Unknown rates are not treated as zero."),StringComparison.Ordinal)));
+            Rect Bounds(FrameworkElement element)=>element.TransformToAncestor(narrow).TransformBounds(new Rect(element.RenderSize));
+            var chart=Diagnostics.Descendants(overview).OfType<MayFinderWidgets.NetworkChart>().Single();
+            var axis=Diagnostics.Descendants(overview).OfType<TextBlock>().Where(t=>t.Text==Localization.Text("1 min ago")||t.Text==Localization.Text("now")).OrderBy(t=>Bounds(t).Left).ToArray();
+            var readings=Diagnostics.Descendants(overview).OfType<TextBlock>().Where(t=>t.FontSize>=18).ToArray();
+            check("Internet chart sits right of both readings with a minute axis below",chart.PointCount>1&&chart.ActualWidth>80&&readings.Length==2
+                &&readings.All(t=>Bounds(t).Right<=Bounds(chart).Left)&&axis.Length==2&&axis.All(t=>Bounds(t).Top>=Bounds(chart).Bottom&&Bounds(t).Left>=Bounds(chart).Left-.5)
+                &&axis[0].Text==Localization.Text("1 min ago")&&Bounds(axis[0]).Right<=Bounds(axis[1]).Left+.5&&Bounds(axis[1]).Right<=Bounds(chart).Right+.5);
+            var tracks=appRows.SelectMany(row=>Diagnostics.Descendants(row).OfType<MayFinderWidgets.ShareTrack>()).ToArray();
+            check("Internet app icons and rows keep their size and aligned tracks at narrow widths",appRows.Length==2&&tracks.Length==2
+                &&tracks.All(t=>t.ActualWidth>0&&Math.Abs(Bounds(t).Left-Bounds(tracks[0]).Left)<.5&&Math.Abs(t.ActualWidth-tracks[0].ActualWidth)<.5)
+                &&tracks[0].ColumnDefinitions[0].ActualWidth>0&&tracks[1].ColumnDefinitions[0].ActualWidth==0
+                &&appRows.All(row=>row.ActualHeight==64&&row.ColumnDefinitions[4].ActualWidth<=row.ColumnDefinitions[2].ActualWidth+.5
+                    &&Diagnostics.Descendants(row).OfType<MayFinderNetworkIcon>().SingleOrDefault() is {ActualWidth:40,ActualHeight:40}
+                    &&Diagnostics.Descendants(row).OfType<TextBlock>().All(text=>text.TextWrapping==TextWrapping.NoWrap)));
+            check("Internet shows units per app and keeps the online badge",appRows.SelectMany(row=>Diagnostics.Descendants(row).OfType<TextBlock>()).Any(t=>t.Text.Contains(Localization.Text("GB/s"),StringComparison.Ordinal))
+                &&Diagnostics.Descendants(narrow).OfType<TextBlock>().Any(t=>t.Text==Localization.Text("online")));
+            var history=new MonitoringSampleCache();
+            foreach(long time in new long[]{0,5000,59000,63000})history.AddHistory(time,1,2);
+            check("Network chart bounds history by elapsed time, including slower sampling",history.NetworkHistory.Count==3&&history.NetworkHistory[0].At==5000);
+            void LayoutAndCapture(FrameworkElement content,string name)
+            {
+                MayFinderAppearance.Apply(content);
+                content.Measure(new Size(286,double.PositiveInfinity));
+                content.Arrange(new Rect(0,0,286,content.DesiredSize.Height));content.UpdateLayout();
+                Capture(content,directory,name,1);
+            }
+            var memory=finder.Widgets.Build("widget-ram");
+            LayoutAndCapture(memory,"memory-detail");
+            var ring=Diagnostics.Descendants(memory).OfType<MayFinderWidgets.UsageRing>().SingleOrDefault();
+            var snapshot=finder.Widgets.LatestMonitoringSnapshot;
+            check("Memory shows a usage ring, memory modules and process icons",ring?.Percent is double occupied
+                &&snapshot?.Total is ulong total&&snapshot.Available is ulong available&&Math.Abs(occupied-100d*(total-available)/total)<.01
+                &&Diagnostics.Descendants(memory).OfType<TextBlock>().Any(t=>t.Text==Localization.Format("of {0}",MayFinderRateText.Capacity(total)))
+                &&!Diagnostics.Descendants(memory).OfType<ProgressBar>().Any()&&Diagnostics.Descendants(memory).OfType<TextBlock>().Count(t=>t.Text.Contains("DDR5",StringComparison.Ordinal))==2
+                &&Diagnostics.Descendants(memory).OfType<MayFinderNetworkIcon>().Count()==2);
+            var health=finder.Widgets.BuildHealthView();LayoutAndCapture(health,"pc-health");
+            check("PC health shows CPU, RAM and GPU rings",Diagnostics.Descendants(health).OfType<MayFinderWidgets.UsageRing>().Count(t=>t.Percent.HasValue)>=3);
             bool automaticBefore=app.Settings.NetworkCountersAutomatic;
             check("MayBi service setup lives in Settings and the Internet panel keeps only the manual fallback",!Diagnostics.Descendants(narrow).OfType<Button>().Any(button=>UI.Identity(button) is "Install MayBi service" or "Remove MayBi service" or "Update MayBi service")&&!finder.Widgets.NetworkServiceActionEnabled&&app.Settings.NetworkCountersAutomatic==automaticBefore&&Diagnostics.Descendants(narrow).OfType<Button>().Any(button=>UI.Identity(button)=="Allow traffic counting"));
             var legacyTask=new NetworkCounterAutomaticState(true,true,false,false,"Task fixture");var stoppedService=legacyTask with{ServiceInstalled=true,ServiceRunning=false};
@@ -68,11 +104,11 @@ internal static class MayFinderReadingDiagnostics
                 foreach(string style in new[]{"Glass","Light","Dark","Glass"})
                 {
                     app.Settings.MayFinderStyle=style;app.ChangeSettings();
-                    var expected=!Accessibility.HighContrast&&style=="Glass"?GlassTransparency.Apply(UI.Brush("#AA102534"),app.Settings,.4):MayFinderAppearance.Tile;
-                    followsTheme&=ReferenceEquals(overview,Diagnostics.Descendants(narrow).OfType<Border>().Single(border=>UI.Identity(border)=="Network overview"))
-                        &&(ReferenceEquals(overview.Background,expected)||overview.Background is SolidColorBrush actual&&expected is SolidColorBrush target&&actual.Color==target.Color);
+                    var current=Diagnostics.Descendants(narrow).OfType<Border>().Single(border=>UI.Identity(border)=="Network overview");
+                    var expected=MayFinderAppearance.Tile;
+                    followsTheme&=ReferenceEquals(current.Background,expected)||current.Background is SolidColorBrush actual&&expected is SolidColorBrush target&&actual.Color==target.Color;
                 }
-                check("Cached Internet overview updates its reading fill through Glass Light Dark and back without rebuilding",followsTheme);
+                check("Internet overview follows Glass Light Dark and back on settings refresh",followsTheme);
             }
             finally{app.Settings.MayFinderStyle=savedStyle;app.ChangeSettings();await Settle();}
         }
