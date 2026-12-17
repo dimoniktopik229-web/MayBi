@@ -10,14 +10,16 @@ namespace MayBi;
 
 internal static class AdjacentContextMenu
 {
-    internal static void FitRoot(ContextMenu menu)
+    // shadow: transparent room around the visible surface, not counted
+    // against the limits.
+    internal static void FitRoot(ContextMenu menu,Thickness? shadow=null)
     {
         if(menu.PlacementTarget is not Visual anchor||PresentationSource.FromVisual(anchor) is not HwndSource source)return;
         var area=Forms.Screen.FromHandle(source.Handle).WorkingArea;
-        var dpi=VisualTreeHelper.GetDpi(anchor);
+        var dpi=VisualTreeHelper.GetDpi(anchor);var room=shadow??default;
         // Preserve enough room above or below a wide menu on small displays.
-        menu.SetCurrentValue(FrameworkElement.MaxHeightProperty,Math.Min(580,area.Height*.62/dpi.DpiScaleY));
-        menu.SetCurrentValue(FrameworkElement.MaxWidthProperty,Math.Min(460,area.Width*.84/dpi.DpiScaleX));
+        menu.SetCurrentValue(FrameworkElement.MaxHeightProperty,Math.Min(580,area.Height*.62/dpi.DpiScaleY)+room.Top+room.Bottom);
+        menu.SetCurrentValue(FrameworkElement.MaxWidthProperty,Math.Min(460,area.Width*.84/dpi.DpiScaleX)+room.Left+room.Right);
     }
 
     // shadow: transparent room that both the parent menu window and the
