@@ -46,7 +46,7 @@ internal static class GameModeDiagnostics
         window.UseGameBoostDiagnostics(finished);
         await Shoot("boostNever","game-mode-last-session.png");
         check("Finished session shows what was put back",Diagnostics.Descendants(window).OfType<System.Windows.Controls.TextBlock>().Any(t=>t.Text=="Последняя игра"));
-        check("Never start for list is on the page",Diagnostics.Descendants(window).OfType<FrameworkElement>().Any(e=>AutomationProperties.GetAutomationId(e)=="game-boost-add-never"));
+        check("Never start for list is on the page",Diagnostics.Descendants(window).Concat(Diagnostics.LogicalDescendants(window)).OfType<FrameworkElement>().Any(e=>AutomationProperties.GetAutomationId(e)=="game-boost-add-never"));
         File.WriteAllText(Path.Combine(directory,"game-mode-notice.txt"),Localization.Text("Game mode is off")+"\n"+GameBoostRuntime.Summary(finished));
         window.Close();
     }

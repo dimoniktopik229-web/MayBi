@@ -32,6 +32,7 @@ jobs:
           Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue
           Get-Content (Join-Path $out 'game-mode-notice.txt') -ErrorAction SilentlyContinue
           Get-ChildItem $out -Filter *.png | ForEach-Object { $_.Name }
+          Get-ChildItem $out -Filter *.png | ForEach-Object { "BEGIN-PNG $($_.Name)"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)) -split '(.{4000})' | Where-Object { $_ }; "END-PNG $($_.Name)" }
       - name: Upload renders
         if: always()
         uses: actions/upload-artifact@v7.0.2
