@@ -14,14 +14,15 @@ internal sealed partial class MayFinderWidgets
 {
     private sealed class NetworkView
     {
-        internal readonly TextBlock Upload=NetworkText("—",19,true),Download=NetworkText("—",19,true);
-        internal readonly NetworkChart Chart=new(){Height=68,Margin=new(0,0,0,5),ClipToBounds=true};
-        internal readonly TextBlock ChartStart=NetworkText(Localization.Text("1 min ago"),10),ChartEnd=NetworkText(Localization.Text("now"),10);
+        internal readonly TextBlock Upload=NetworkText("—",26,true),Download=NetworkText("—",26,true);
+        internal readonly NetworkChart Chart=new(){Height=50,Margin=new(0,0,0,5),ClipToBounds=true};
+        internal readonly TextBlock ChartStart=NetworkText(Localization.Text("1 min ago"),9.5),ChartEnd=NetworkText(Localization.Text("now"),9.5);
         internal readonly StackPanel Connections=new();
         internal readonly TextBlock ConnectionsHeading=NetworkText(Localization.Text("Network connections"),12);
         internal Border? ConnectionsCard;
+        internal readonly List<Border> Cards=new();
         internal readonly Dictionary<string,(Grid Row,Border Glyph,TextBlock Name,TextBlock Kind,TextBlock Down,TextBlock Up)> ConnectionRows=new(StringComparer.OrdinalIgnoreCase);
-        internal readonly TextBlock Name=NetworkText("",11),SessionDown=NetworkText("—",13,true),SessionUp=NetworkText("—",13,true),BadgeText=NetworkText("",11);
+        internal readonly TextBlock Name=NetworkText("",11),SessionDown=NetworkText("—",13,true),SessionUp=NetworkText("—",13,true),BadgeText=NetworkText("",10.5),SessionDownName=NetworkText("",10),SessionUpName=NetworkText("",10);
         internal readonly Border Badge=new(){CornerRadius=new(10),Padding=new(8,3,9,3),VerticalAlignment=VerticalAlignment.Center};
         internal readonly Ellipse BadgeDot=new(){Width=6,Height=6,Margin=new(0,0,5,0),VerticalAlignment=VerticalAlignment.Center};
         internal readonly StackPanel Apps=new(),IdleApps=new(){Visibility=Visibility.Collapsed};
@@ -29,7 +30,7 @@ internal sealed partial class MayFinderWidgets
         internal readonly TextBlock IdleCaption=NetworkText("",11);
         internal readonly RotateTransform IdleChevron=new(0);
         internal bool ShowIdle;
-        internal readonly TextBlock Status=NetworkText("",10);
+        internal readonly TextBlock Status=NetworkText("",9.5);
         internal readonly Button Access=new(){Content=Localization.Text("Allow traffic counting"),Margin=new(0,9,0,0),Padding=new(10,6,10,6),HorizontalAlignment=HorizontalAlignment.Left};
         internal readonly TextBlock AccessStatus=NetworkText("",11);
         internal readonly Dictionary<int,(Grid Row,MayFinderNetworkIcon Icon,TextBlock Name,TextBlock Up,TextBlock Down,ShareTrack Track)> Rows=new();
@@ -66,59 +67,60 @@ internal sealed partial class MayFinderWidgets
             view=new();panel.Tag=view;panel.Children.Clear();
             var saved=view;
 
-            var overview=new Grid();
-            overview.ColumnDefinitions.Add(new());
-            overview.ColumnDefinitions.Add(new(){Width=new GridLength(10)});
-            overview.ColumnDefinitions.Add(new());
-            var rates=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+            // Connection and state, the two big readings, then the last minute across the whole card.
+            var overview=new StackPanel();
+            var title=new DockPanel();
+            var badge=new StackPanel{Orientation=Orientation.Horizontal};badge.Children.Add(view.BadgeDot);view.BadgeText.FontWeight=FontWeights.Medium;view.BadgeText.TextWrapping=TextWrapping.NoWrap;badge.Children.Add(view.BadgeText);
+            MayFinderAppearance.Preserve(view.Badge);view.Badge.Child=badge;DockPanel.SetDock(view.Badge,Dock.Right);title.Children.Add(view.Badge);
+            view.Name.FontSize=12;view.Name.FontWeight=FontWeights.Medium;view.Name.Foreground=MayFinderAppearance.Muted;view.Name.TextWrapping=TextWrapping.NoWrap;view.Name.TextTrimming=TextTrimming.CharacterEllipsis;view.Name.VerticalAlignment=VerticalAlignment.Center;title.Children.Add(view.Name);
+            overview.Children.Add(title);
+            var rates=new Grid{Margin=new(0,10,0,0)};rates.ColumnDefinitions.Add(new());rates.ColumnDefinitions.Add(new());
             view.Download.FontWeight=view.Upload.FontWeight=FontWeights.SemiBold;
-            rates.Children.Add(RateLabel("↓",Localization.Text("Download speed"),"down"));
-            rates.Children.Add(FitReading(view.Download));
-            var upload=RateLabel("↑",Localization.Text("Upload"),"up");upload.Margin=new(0,5,0,0);
-            rates.Children.Add(upload);rates.Children.Add(FitReading(view.Upload));
-            overview.Children.Add(rates);
-            var plot=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-            plot.Children.Add(view.Chart);
+            var downColumn=new StackPanel();downColumn.Children.Add(RateLabel("↓",Localization.Text("Download speed"),"down"));downColumn.Children.Add(FitReading(view.Download));
+            var upColumn=new StackPanel{Margin=new(6,0,0,0)};upColumn.Children.Add(RateLabel("↑",Localization.Text("Upload"),"up"));upColumn.Children.Add(FitReading(view.Upload));
+            Grid.SetColumn(upColumn,1);rates.Children.Add(downColumn);rates.Children.Add(upColumn);overview.Children.Add(rates);
+            view.Chart.Margin=new(0,4,0,8);overview.Children.Add(view.Chart);
             var axis=new DockPanel();
-            view.ChartStart.Foreground=view.ChartEnd.Foreground=MayFinderAppearance.Muted;
+            view.ChartStart.Foreground=view.ChartEnd.Foreground=MayFinderAppearance.Muted;view.ChartStart.Opacity=view.ChartEnd.Opacity=.75;
+            view.ChartStart.FontWeight=view.ChartEnd.FontWeight=FontWeights.Medium;
             view.ChartStart.TextWrapping=view.ChartEnd.TextWrapping=TextWrapping.NoWrap;
             DockPanel.SetDock(view.ChartEnd,Dock.Right);axis.Children.Add(view.ChartEnd);
             view.ChartStart.Margin=new(0,0,3,0);axis.Children.Add(FitReading(view.ChartStart));
-            plot.Children.Add(axis);Grid.SetColumn(plot,2);overview.Children.Add(plot);
-            var overviewCard=MonitoringCard(overview,first:true);overviewCard.Tag="MayFinderNetworkReadingSurface";
+            overview.Children.Add(axis);
+            var overviewCard=NetworkCard(overview,20,new(16,13,16,12),first:true);view.Cards.Add(overviewCard);overviewCard.Tag="MayFinderNetworkReadingSurface";
             UI.LocalizedName(overviewCard,"Network overview");panel.Children.Add(overviewCard);
 
-            // Session total, as one pill: connection · за сеанс, both totals and whether it is online.
-            var pill=new Grid();pill.ColumnDefinitions.Add(new());pill.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-            var pillText=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-            view.Name.Foreground=MayFinderAppearance.Muted;view.Name.TextWrapping=TextWrapping.NoWrap;view.Name.TextTrimming=TextTrimming.CharacterEllipsis;pillText.Children.Add(view.Name);
-            var totals=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,1,0,0)};
-            totals.Children.Add(Arrow("↓","down",13));view.SessionDown.FontWeight=FontWeights.SemiBold;totals.Children.Add(view.SessionDown);
-            var gap=Arrow("↑","up",13);gap.Margin=new(12,0,0,0);totals.Children.Add(gap);view.SessionUp.FontWeight=FontWeights.SemiBold;totals.Children.Add(view.SessionUp);
-            pillText.Children.Add(FitReading(totals));pill.Children.Add(pillText);
-            var badge=new StackPanel{Orientation=Orientation.Horizontal};badge.Children.Add(view.BadgeDot);view.BadgeText.FontWeight=FontWeights.SemiBold;view.BadgeText.TextWrapping=TextWrapping.NoWrap;badge.Children.Add(view.BadgeText);
-            MayFinderAppearance.Preserve(view.Badge);view.Badge.Child=badge;view.Badge.Margin=new(8,0,0,0);Grid.SetColumn(view.Badge,1);pill.Children.Add(view.Badge);
-            var sessionPill=MonitoringCard(pill);UI.LocalizedName(sessionPill,"Session traffic");
-            sessionPill.ToolTip=Localization.Text("External traffic during this MayBi session. VPN traffic is counted only once.");
-            panel.Children.Add(sessionPill);
+            // Session totals: one tile for each direction.
+            var session=new Grid{Margin=new(0,12,0,0)};session.ColumnDefinitions.Add(new());session.ColumnDefinitions.Add(new(){Width=new GridLength(8)});session.ColumnDefinitions.Add(new());
+            foreach(var (column,arrow,tone,label,value) in new[]{(0,"↓","down",view.SessionDownName,view.SessionDown),(2,"↑","up",view.SessionUpName,view.SessionUp)})
+            {
+                var tile=new DockPanel{VerticalAlignment=VerticalAlignment.Center};
+                var glyph=Arrow(arrow,tone,13);glyph.Margin=new(0,0,7,0);glyph.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(glyph,Dock.Left);tile.Children.Add(glyph);
+                var lines=new StackPanel();label.Foreground=MayFinderAppearance.Muted;label.TextWrapping=TextWrapping.NoWrap;label.TextTrimming=TextTrimming.CharacterEllipsis;label.LineHeight=13;
+                value.FontWeight=FontWeights.SemiBold;value.LineHeight=17;lines.Children.Add(label);lines.Children.Add(FitReading(value));tile.Children.Add(lines);
+                var card=NetworkCard(tile,16,new(12,6,10,6),first:true);view.Cards.Add(card);card.Height=44;Grid.SetColumn(card,column);session.Children.Add(card);
+            }
+            var sessionRow=new Border{Child=session};UI.LocalizedName(sessionRow,"Session traffic");
+            sessionRow.ToolTip=Localization.Text("External traffic during this MayBi session. VPN traffic is counted only once.");
+            panel.Children.Add(sessionRow);
 
             // Every active connection with its own speed: two cables, or a cable and Wi-Fi.
             var connections=new StackPanel();view.ConnectionsHeading.FontWeight=FontWeights.SemiBold;view.ConnectionsHeading.Margin=new(0,0,0,4);connections.Children.Add(view.ConnectionsHeading);connections.Children.Add(view.Connections);
-            var connectionsCard=MonitoringCard(connections);UI.LocalizedName(connectionsCard,"Network connections");view.ConnectionsCard=connectionsCard;panel.Children.Add(connectionsCard);
+            var connectionsCard=NetworkCard(connections,20,new(16,12,16,8));view.Cards.Add(connectionsCard);UI.LocalizedName(connectionsCard,"Network connections");view.ConnectionsCard=connectionsCard;panel.Children.Add(connectionsCard);
 
             // Applications: busy ones first, background services without traffic folded away.
-            var usage=new StackPanel();var heading=new Grid{Margin=new(0,0,0,5)};heading.ColumnDefinitions.Add(new());heading.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-            var headingText=UI.Caption("Applications",12,MayFinderAppearance.Ink);headingText.FontWeight=FontWeights.SemiBold;heading.Children.Add(headingText);
-            var units=NetworkText(Localization.Text("now")+" · ↓ / ↑",10);units.Foreground=MayFinderAppearance.Muted;units.TextWrapping=TextWrapping.NoWrap;units.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(units,1);heading.Children.Add(units);usage.Children.Add(heading);
+            var usage=new StackPanel();var heading=new Grid{Margin=new(0,0,0,8)};heading.ColumnDefinitions.Add(new());heading.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+            var headingText=UI.Caption("Applications",13,MayFinderAppearance.Ink);headingText.FontWeight=FontWeights.SemiBold;heading.Children.Add(headingText);
+            var units=NetworkText(Localization.Text("now"),10.5);units.ToolTip="↓ / ↑";units.Foreground=MayFinderAppearance.Muted;units.Opacity=.75;units.TextWrapping=TextWrapping.NoWrap;units.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(units,1);heading.Children.Add(units);usage.Children.Add(heading);
             usage.Children.Add(view.Apps);
-            var toggle=new Grid{Height=28};toggle.ColumnDefinitions.Add(new());toggle.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+            var toggle=new Grid{Height=30};toggle.ColumnDefinitions.Add(new());toggle.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
             view.IdleCaption.TextTrimming=TextTrimming.CharacterEllipsis;view.IdleCaption.Foreground=MayFinderAppearance.Muted;view.IdleCaption.TextWrapping=TextWrapping.NoWrap;view.IdleCaption.VerticalAlignment=VerticalAlignment.Center;toggle.Children.Add(view.IdleCaption);
             var chevron=Icons.Create("chevron",10,MayFinderAppearance.Muted);chevron.RenderTransformOrigin=new(.5,.5);chevron.RenderTransform=view.IdleChevron;chevron.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(chevron,1);toggle.Children.Add(chevron);
-            view.IdleToggle.Content=toggle;UI.LocalizedName(view.IdleToggle,"Background apps without traffic");usage.Children.Add(view.IdleToggle);usage.Children.Add(view.IdleApps);
+            view.IdleToggle.Content=new Border{BorderBrush=MayFinderAppearance.Line,BorderThickness=new(0,1,0,0),Child=toggle};UI.LocalizedName(view.IdleToggle,"Background apps without traffic");usage.Children.Add(view.IdleToggle);usage.Children.Add(view.IdleApps);
             view.IdleToggle.Click+=(_,_)=>{saved.ShowIdle=!saved.ShowIdle;UpdateNetworkView(saved);};
-            view.Status.Margin=new(4,8,4,0);view.Status.Foreground=MayFinderAppearance.Muted;
+            view.Status.Margin=new(4,10,4,0);view.Status.Foreground=MayFinderAppearance.Muted;view.Status.TextAlignment=TextAlignment.Center;view.Status.FontWeight=FontWeights.Medium;
             UI.LocalizedName(view.Access,"Allow traffic counting");view.Access.ToolTip=Localization.Text("Windows asks permission to enable TCP counters. MayBi keeps running without administrator rights.");Motion.Button(view.Access);usage.Children.Add(view.Access);view.AccessStatus.Margin=new(0,7,0,0);view.AccessStatus.Foreground=MayFinderAppearance.Muted;usage.Children.Add(view.AccessStatus);
-            panel.Children.Add(MonitoringCard(usage));panel.Children.Add(view.Status);
+            var usageCard=NetworkCard(usage,20,new(16,12,16,8));view.Cards.Add(usageCard);panel.Children.Add(usageCard);panel.Children.Add(view.Status);
 
             view.Access.Click+=async(_,_)=>
             {
@@ -132,6 +134,7 @@ internal sealed partial class MayFinderWidgets
 
     private void UpdateNetworkView(NetworkView view)
     {
+        foreach(var card in view.Cards)card.Background=NetworkCardFill;
         Motion.Text(view.Download,NetworkRate(NetworkRates.Download));Motion.Text(view.Upload,NetworkRate(NetworkRates.Upload));
         view.Chart.Show(samples.NetworkHistory,NetworkTone("down"),NetworkTone("up"),MayFinderAppearance.Line);
 
@@ -140,8 +143,10 @@ internal sealed partial class MayFinderWidgets
         var main=connections.Where(c=>Counted(c.Id)).ToArray();
         string connectionName=main.Length==1?main[0].Name:main.Length>1?Localization.Text("All connections"):
             connections.Length>0?connections[0].Name:Localization.Text("No connection");
-        Motion.Text(view.Name,Localization.Format("{0} · this session",connectionName));view.Name.ToolTip=view.Name.Text;
-        Motion.Text(view.SessionDown," "+Bytes(received));Motion.Text(view.SessionUp," "+Bytes(sent));
+        Motion.Text(view.Name,connectionName);view.Name.ToolTip=connectionName;
+        string period=Localization.Format("{0} · this session",connectionName);
+        foreach(var label in new[]{view.SessionDownName,view.SessionUpName}){Motion.Text(label,period);label.ToolTip=period;}
+        Motion.Text(view.SessionDown,Bytes(received));Motion.Text(view.SessionUp,Bytes(sent));
         bool online=connections.Length>0;var good=online?NetworkTone("good"):MayFinderAppearance.Muted;
         Motion.Text(view.BadgeText,Localization.Text(online?"online":"offline"));view.BadgeText.Foreground=good;view.BadgeDot.Fill=good;view.Badge.Background=Faded(good,.16);
 
@@ -154,8 +159,8 @@ internal sealed partial class MayFinderWidgets
             var connection=connections[index];string kind=NetworkKind(connection);bool countedHere=Counted(connection.Id);
             if(!view.ConnectionRows.TryGetValue(connection.Id,out var row))
             {
-                var grid=ProcessGrid();
-                var glyph=new Border{Width=40,Height=40,CornerRadius=new(12),Background=Faded(MayFinderAppearance.Ink,.07),VerticalAlignment=VerticalAlignment.Center};grid.Children.Add(glyph);
+                var grid=ProcessGrid();grid.Height=40;grid.ColumnDefinitions[0].Width=new(24);
+                var glyph=new Border{Width=24,Height=24,CornerRadius=new(7),Background=Faded(MayFinderAppearance.Ink,.07),VerticalAlignment=VerticalAlignment.Center};grid.Children.Add(glyph);
                 var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var name=NetworkText("",11.5);name.FontWeight=FontWeights.SemiBold;name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;
                 var caption=NetworkText("",10);caption.Foreground=MayFinderAppearance.Muted;caption.TextWrapping=TextWrapping.NoWrap;caption.TextTrimming=TextTrimming.CharacterEllipsis;text.Children.Add(name);text.Children.Add(caption);Grid.SetColumn(text,2);grid.Children.Add(text);
                 var values=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var downValue=NetworkText("",11,true);downValue.FontWeight=FontWeights.SemiBold;downValue.HorizontalAlignment=HorizontalAlignment.Right;
@@ -177,7 +182,9 @@ internal sealed partial class MayFinderWidgets
         UpdateNetworkApps(view);
 
         var automatic=counterAccess.AutomaticState;bool helperActive=counterAccess.Active;var presentation=NetworkAccessPresentation(network.AccessDenied,helperActive,automatic.ServiceInstalled);
-        Motion.Text(view.Status,diagnostics?Localization.Text("Synthetic measurements"):presentation.StatusOverride??NetworkTrafficFooter(network.Status,apps));
+        string footer=presentation.StatusOverride??NetworkTrafficFooter(network.Status,apps);
+        // The everyday footer states what is counted; problems still say what is wrong.
+        Motion.Text(view.Status,diagnostics||footer.StartsWith("Текущий трафик")?Localization.Text("Counts TCP IPv4 · without UDP, QUIC and IPv6"):footer);
         view.Status.ToolTip=network.Status+"\n"+Localization.Text("App traffic covers TCP IPv4 only. UDP, QUIC and IPv6 are excluded.")+" "+Localization.Text("New connections need a second sample.");
         view.Access.Visibility=presentation.ShowPermission?Visibility.Visible:Visibility.Collapsed;
         view.Access.IsEnabled=!diagnostics&&!counterAccess.Starting&&!counterAccess.Active&&!automatic.ServiceInstalled&&!automatic.Starting&&!NetworkServiceBusy;
@@ -215,12 +222,13 @@ internal sealed partial class MayFinderWidgets
     }
     private (Grid Row,MayFinderNetworkIcon Icon,TextBlock Name,TextBlock Up,TextBlock Down,ShareTrack Track) AppRow(MayFinderNetworkApp item)
     {
-        var grid=ProcessGrid();
-        var icon=new MayFinderNetworkIcon(item.Pid,diagnostics);grid.Children.Add(icon);
+        var grid=ProcessGrid();grid.Height=40;grid.ColumnDefinitions[0].Width=new(24);
+        var icon=new MayFinderNetworkIcon(item.Pid,diagnostics,24);grid.Children.Add(icon);
         var (name,track)=ProcessLabel(grid,"down");
+        name.FontSize=12.5;name.LineHeight=16;name.FontWeight=FontWeights.Medium;track.Width=120;track.HorizontalAlignment=HorizontalAlignment.Left;track.Margin=new(0,3,0,0);
         var values=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        var down=NetworkText("",12,true);down.FontWeight=FontWeights.SemiBold;
-        var up=NetworkText("",11,true);up.Foreground=MayFinderAppearance.Muted;up.Margin=new(0,2,0,0);
+        var down=NetworkText("",11.5,true);down.FontWeight=FontWeights.SemiBold;down.LineHeight=14;down.HorizontalAlignment=HorizontalAlignment.Right;
+        var up=NetworkText("",10,true);up.FontWeight=FontWeights.Medium;up.Foreground=MayFinderAppearance.Muted;up.LineHeight=13;up.HorizontalAlignment=HorizontalAlignment.Right;
         values.Children.Add(FitReading(down,true));values.Children.Add(FitReading(up,true));
         Grid.SetColumn(values,4);grid.Children.Add(values);
         UI.Named(grid,item.Name);System.Windows.Automation.AutomationProperties.SetAutomationId(grid,"NetworkApplication:"+item.Pid);
@@ -254,7 +262,7 @@ internal sealed partial class MayFinderWidgets
             "mobile"=>"M5,19 V16 M10,19 V12 M15,19 V8 M20,19 V4",
             _=>"M4,5 H20 V16 H15 V20 H9 V16 H4 Z M8,9 V12 M12,9 V12 M16,9 V12"
         };
-        return new Path{Data=Geometry.Parse(data),Stroke=brush,StrokeThickness=1.7,StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,Width=22,Height=22,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        return new Path{Data=Geometry.Parse(data),Stroke=brush,StrokeThickness=1.7,StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,Width=14,Height=14,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
     }
     private static TextBlock NetworkText(string text,double size,bool numeric=false)
     {
@@ -375,6 +383,15 @@ internal sealed partial class MayFinderWidgets
         card.Margin=new(0,first?0:8,0,0);
         card.Tag="MonitoringCard";
         return card;
+    }
+
+    // The mockup's soft cards: (31,33,38) without an outline in the dark theme.
+    internal static Brush NetworkCardFill=>Accessibility.HighContrast||MayFinderAppearance.Light?MayFinderAppearance.Tile:UI.Brush("#1F2126");
+    private static Border NetworkCard(UIElement content,double radius,Thickness padding,bool first=false)
+    {
+        var card=new Border{Child=content,CornerRadius=new(radius),Padding=padding,Margin=new(0,first?0:12,0,0),
+            Background=NetworkCardFill};
+        MayFinderAppearance.Preserve(card);return card;
     }
 
     private static Viewbox FitReading(UIElement child,bool right=false)=>new()

@@ -40,7 +40,7 @@ internal static class MayFinderCapsuleSizingDiagnostics
                 check("Scaled capsule action keeps a usable target: "+size.Name+" / "+UI.Identity(button),bounds.Width>=24&&bounds.Height>=24);
             }
             var trend=Diagnostics.Descendants(finder.TrafficWindow).OfType<MayFinderWidgets.NetworkChart>().Single();
-            var rates=Diagnostics.Descendants(finder.TrafficWindow).OfType<TextBlock>().Single(t=>t.Text.Contains('↓'));
+            var rates=Diagnostics.Descendants(finder.TrafficWindow).OfType<TextBlock>().Single(t=>new System.Windows.Documents.TextRange(t.ContentStart,t.ContentEnd).Text.Contains('↓'));
             check("Network trend sits beside the rates or yields space in compact capsules: "+size.Name,
                 trend.IsVisible?trend.ActualWidth>=18&&rates.TranslatePoint(new Point(rates.ActualWidth,0),finder.TrafficWindow).X<=trend.TranslatePoint(new Point(),finder.TrafficWindow).X:size.Name!="large");
             MayFinderCapsuleDiagnostics.Run(finder,check);

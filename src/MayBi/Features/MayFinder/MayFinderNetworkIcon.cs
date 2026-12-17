@@ -36,12 +36,12 @@ internal sealed class MayFinderNetworkIcon:Grid
     private NetworkProcessIdentity? identity;
     private int pid,generation;
     private bool pending;
-    internal MayFinderNetworkIcon(int pid,bool diagnostics)
+    internal MayFinderNetworkIcon(int pid,bool diagnostics,double size=40)
     {
-        this.pid=pid;this.diagnostics=diagnostics;Width=Height=40;IsHitTestVisible=false;VerticalAlignment=VerticalAlignment.Center;
+        this.pid=pid;this.diagnostics=diagnostics;Width=Height=size;IsHitTestVisible=false;VerticalAlignment=VerticalAlignment.Center;
         // Protected processes and synthetic rows keep a single-stroke fallback without shell access.
         var tone=MayFinderWidgets.NetworkTone((pid%4) switch{0=>"down",1=>"ram",2=>"cpu",_=>"gpu"});
-        generic=new Border{CornerRadius=new(12),Background=MayFinderWidgets.Faded(tone,.14),Child=Icons.Create("screen",22,tone)};
+        generic=new Border{CornerRadius=new(size*.28),Background=MayFinderWidgets.Faded(tone,.14),Child=Icons.Create("screen",size*.55,tone)};
         MayFinderAppearance.Preserve(generic);Children.Add(generic);
         Loaded+=(_,_)=>Refresh(pid);Unloaded+=(_,_)=>++generation;
     }

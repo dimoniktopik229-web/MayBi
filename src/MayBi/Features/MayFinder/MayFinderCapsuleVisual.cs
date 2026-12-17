@@ -39,7 +39,7 @@ internal static class MayFinderCapsuleVisual
         private readonly Border fill=new(){Height=2,CornerRadius=new(1),HorizontalAlignment=HorizontalAlignment.Left};
         private readonly MayFinderWidgets.NetworkChart trend=new()
         {
-            IsHitTestVisible=false,ClipToBounds=true,Margin=new(5,0,0,0),
+            IsHitTestVisible=false,ClipToBounds=true,Margin=new(7,0,0,0),
             VerticalAlignment=VerticalAlignment.Center,Visibility=Visibility.Collapsed
         };
         private System.Collections.Generic.IReadOnlyList<NetworkHistoryPoint>? history;
@@ -86,7 +86,10 @@ internal static class MayFinderCapsuleVisual
                 if(line.Length>1&&line[0] is '↓' or '↑')
                 {
                     Value.Inlines.Add(new System.Windows.Documents.Run(line[..1]){Foreground=MayFinderWidgets.NetworkTone(line[0]=='↓'?"down":"up"),FontWeight=FontWeights.SemiBold});
-                    Value.Inlines.Add(new System.Windows.Documents.Run(line[1..]));
+                    // Download is the bright first line, upload sits quieter under it.
+                    bool down=line[0]=='↓';var amount=new System.Windows.Documents.Run(line[1..]){FontWeight=down?FontWeights.SemiBold:FontWeights.Medium};
+                    if(!down&&!MayFinderAppearance.Light&&!Accessibility.HighContrast)amount.Foreground=UI.Brush("#C4C8D0");
+                    Value.Inlines.Add(amount);
                 }
                 else Value.Inlines.Add(new System.Windows.Documents.Run(line));
             }
@@ -100,8 +103,9 @@ internal static class MayFinderCapsuleVisual
             Value.Measure(new Size(width,double.PositiveInfinity));
             double room=width-Math.Ceiling(Value.DesiredSize.Width)-trend.Margin.Left;
             if(room<18){trend.Visibility=Visibility.Collapsed;return;}
-            trend.Width=Math.Min(room,width*.45);trend.Height=22*scale;
-            trend.Show(history,MayFinderWidgets.NetworkTone("down"),MayFinderWidgets.NetworkTone("up"),MayFinderAppearance.Line);
+            trend.Width=Math.Min(room,30*scale);trend.Height=20*scale;
+            // A small download sparkline only, as in the mockup.
+            trend.Show(history,MayFinderWidgets.NetworkTone("down"),Brushes.Transparent,Brushes.Transparent);
             trend.Visibility=Visibility.Visible;
         }
         internal void Layout(Size size)
@@ -113,9 +117,9 @@ internal static class MayFinderCapsuleVisual
         private void Apply()
         {
             bool plain=source is "Network" or "";
-            Value.FontSize=(plain?10:12)*scale;Value.LineHeight=(plain?13:15)*scale;Value.FontWeight=plain?FontWeights.Normal:FontWeights.SemiBold;
+            Value.FontSize=(plain?11:12)*scale;Value.LineHeight=(plain?14:15)*scale;Value.FontWeight=plain?FontWeights.Medium:FontWeights.SemiBold;
             caption.FontSize=9*scale;caption.LineHeight=11*scale;
-            Value.TextAlignment=plain?TextAlignment.Center:TextAlignment.Left;
+            Value.TextAlignment=TextAlignment.Left;
             Value.MaxWidth=caption.MaxWidth=Math.Max(1,width-(icon.Child==null?0:16+7));
             track.Width=Math.Max(1,width-8);fill.Width=track.Width*share;
             UpdateTrend();

@@ -6112,7 +6112,7 @@
   "Turn on MayFinder to manage the MayBi service.": "Включи MayFinder, чтобы управлять службой MayBi.",
   "Session traffic": "Трафик за сеанс",
   "Network connections": "Подключения",
-  "Background apps without traffic": "Фоновые приложения без трафика",
+  "Background apps without traffic": "Фоновые службы без трафика",
   "Left capsule content": "Что показывать слева",
   "Start monitoring": "Мониторинг в Пуске",
   "Choose the monitoring widgets shown inside MayBi Start. Edge pins are configured in MayFinder.": "Выберите виджеты мониторинга внутри MayBi Start. Закрепление у края экрана настраивается в MayFinder.",
@@ -10780,5 +10780,6 @@
   "Alerts you when a transfer reported by MayBi finishes.": "Уведомляет, когда MayBi сообщает о завершении передачи.",
   "The notification follows the shared delivery route.": "Уведомление показывается согласно общим настройкам доставки.",
   "Open the download manager or review system status.": "Откройте менеджер загрузок или посмотрите состояние системы.",
-  "Timer, focus, media, reminders and clipboard use MayBi's existing data. Weather uses the latest forecast for your saved city.": "Таймер, фокус, медиа, напоминания и буфер обмена используют данные MayBi. Погода показывает прогноз для выбранного города."
+  "Timer, focus, media, reminders and clipboard use MayBi's existing data. Weather uses the latest forecast for your saved city.": "Таймер, фокус, медиа, напоминания и буфер обмена используют данные MayBi. Погода показывает прогноз для выбранного города.",
+  "Counts TCP IPv4 · without UDP, QUIC and IPv6": "Учитывается TCP IPv4 · без UDP, QUIC и IPv6"
 }
