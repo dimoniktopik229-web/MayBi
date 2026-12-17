@@ -13,6 +13,8 @@ namespace MayBi;
 // two 18 DIP shoulders that join the island to the screen edge.
 internal static class IslandMockupStyle
 {
+    // The mockup typeface for everything the island shows.
+    internal static readonly FontFamily Font=new(new System.Uri("pack://application:,,,/"),"./Assets/Fonts/#Inter, Segoe UI Variable Text, Segoe UI");
     internal const double Shoulder=18,CornerRadius=28,HoverBody=440,HoverHeight=248,PanelBody=700,PanelSide=36,PanelFrame=28;
     internal const double HoverWidth=HoverBody+2*Shoulder,PanelWidth=PanelBody+2*Shoulder;
 
