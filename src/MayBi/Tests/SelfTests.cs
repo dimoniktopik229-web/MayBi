@@ -24,6 +24,12 @@ internal static class SelfTests
             if(reportAt>=0 && reportAt+1<args.Length)File.WriteAllLines(args[reportAt+1],checks);
             Environment.ExitCode=failed==0?0:1;
         }
+        // A fault outside a single test ends the run with a report, never with a Windows error dialog.
+        AppDomain.CurrentDomain.UnhandledException+=(_,e)=>
+        {
+            try{failed++;checks.Add("FAIL  Self-test run aborted: "+e.ExceptionObject);Finish();}catch{}
+            Environment.Exit(1);
+        };
         WeatherRefreshTests.Run(Test);MediaPlaybackTests.Run(Test);
         AppearanceThemeTests.Run(Test);ClosedDockClockTests.Run(Test);
         ActivityToolsTests.Run(Test);QuickAccessSettingsTests.Run(Test);

@@ -128,7 +128,7 @@ internal sealed class FrameGlowController:IDisposable
         var s=app.Settings;
         string reason=!s.FrameGlowEnabled?"Off":
             Accessibility.HighContrast?"Contrast":
-            s.FrameGlowPauseGames&&(app.GameForegroundPaused||s.GameBoostEnabled||app.GameBoost?.Boost.Active==true||island.GameSuppressed)?"Game":
+            s.FrameGlowPauseGames&&(app.GameForegroundPaused||app.GameBoost?.Boost.Active==true||island.GameSuppressed)?"Game":
             s.FrameGlowPauseFullscreen&&FullscreenForeground()?"Fullscreen":
             !island.FrameGlowVisible?"Hidden":
             !s.FrameGlowEdge&&!s.FrameGlowIsland&&!s.FrameGlowLeftCapsule&&!s.FrameGlowRightCapsule&&!s.FrameGlowActivities?"Empty":"";

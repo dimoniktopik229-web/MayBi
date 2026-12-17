@@ -66,6 +66,12 @@ internal static class GameBoostTests
         check("Listed games start game mode in a window; other fullscreen games follow the chosen scope",GameBoostPolicy.Starts(rule,false,"witcher3")&&GameBoostPolicy.Starts(rule,true,"other")&&!GameBoostPolicy.Starts(rule,false,"other"));
         rule.GameBoostScope="Mine";
         check("Only my games ignores other fullscreen games",!GameBoostPolicy.Starts(rule,true,"other")&&GameBoostPolicy.Starts(rule,true,"Witcher3")&&!GameBoostPolicy.Starts(new Settings{GameBoostGames=["Witcher3"]},true,"Witcher3"));
+        var never=new Settings{GameBoostEnabled=true,GameBoostGames=["Witcher3"]};
+        check("Browsers and players never start game mode",!GameBoostPolicy.Starts(never,true,"chrome")&&!GameBoostPolicy.Starts(never,true,"vlc")&&GameBoostPolicy.Starts(never,true,"game"));
+        never.GameBoostNever=["witcher3"];
+        check("The never list wins over my games",!GameBoostPolicy.Starts(never,false,"Witcher3")&&!GameBoostPolicy.Starts(never,true,"Witcher3"));
+        var loaded=new Settings{GameBoostNever=["C:\\Apps\\Foo.exe","foo","  "]};loaded.NormalizeGameBoost();
+        check("The never list keeps clean process names",loaded.GameBoostNever.SequenceEqual(new[]{"Foo"}));
         var presets=new SettingsPresetLibrary();
         var mine=new Settings{Width=333,EcoMode=true,AutoStart=false,UiLanguage="ru"};
         check("Settings presets save under a name and replace the same name",SettingsPresetPolicy.Save(presets,"Night",mine,DateTime.UtcNow)&&SettingsPresetPolicy.Save(presets,"night ",mine,DateTime.UtcNow)&&presets.Presets.Count==1&&!SettingsPresetPolicy.Save(presets,"  ",mine,DateTime.UtcNow));

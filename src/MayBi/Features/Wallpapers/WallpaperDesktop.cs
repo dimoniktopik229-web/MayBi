@@ -14,6 +14,7 @@ internal sealed record WallpaperVideoSnapshot(bool Alive,bool Opened,bool Paused
 internal interface IVideoWallpaper:IDisposable
 {
     bool Alive {get;}
+    Exception? Failure=>null;
     bool IsOpened=>Snapshot.Opened;
     // A shared drawing uses the existing decoder and playback owner. Consumers
     // may present it, but never open another player or control its audio/clock.
@@ -32,6 +33,7 @@ internal interface IWallpaperDesktop
 {
     IReadOnlyList<WallpaperMonitor> Monitors();
     void ApplyImage(string path,WallpaperMonitor monitor,string placement);
+    IDisposable ShowCover(string path,WallpaperMonitor monitor,string placement);
     IVideoWallpaper CreateVideo(string path,WallpaperMonitor monitor,string placement,double volume,Action<Exception> failed);
     IWebWallpaperSurface CreateWeb(string directory,string file,string data,WallpaperMonitor monitor,double volume,
         IReadOnlyDictionary<string,JsonElement> properties,Action<Exception> failed)=>throw new NotSupportedException();
@@ -70,6 +72,7 @@ internal sealed class WallpaperDesktop:IWallpaperDesktop
         }finally{Marshal.FinalReleaseComObject(desktop);}
         return result;
     }
+    public IDisposable ShowCover(string path,WallpaperMonitor monitor,string placement)=>new DesktopSceneCover(path,monitor,placement);
     public void ApplyImage(string path,WallpaperMonitor monitor,string placement)
     {
         var desktop=Create();try
