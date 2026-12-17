@@ -992,5 +992,19 @@
   "GameBoostCloseApps": false,
   "GameBoostApps": [],
   "GameBoostGames": [],
-  "GameBoostScope": "Any"
+  "GameBoostScope": "Any",
+  "GameBoostNever": [
+    "chrome",
+    "msedge",
+    "firefox",
+    "opera",
+    "brave",
+    "vivaldi",
+    "browser",
+    "vlc",
+    "mpc-hc64",
+    "mpv",
+    "PotPlayerMini64"
+  ],
+  "GameBoostIslandNotice": true
 }

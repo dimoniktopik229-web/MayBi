@@ -179,6 +179,7 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--island-native-material-only")){await MayFinderCompositionDiagnostics.VerifyNativeIslandMaterial(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--mayfinder-island-material-only")){await MayFinderCompositionDiagnostics.VerifyIslandMaterial(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--mayfinder-composition-only")){await MayFinderCompositionDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--monitoring-panels-preview-only")){await Task.Delay(800);await MonitoringPanelPreviewDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--mayfinder-only")){await MayFinderDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--phone-link-routes-live")){await PhoneLinkLiveRouteDiagnostics.Run(app,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--may-finder-multimonitor-only")){await MayFinderMultimonitorDiagnostics.Run(app,directory,Check);return;}
@@ -285,6 +286,8 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--shell-content-only")){await ShellContentDiagnostics.Run(app,directory,Check);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--monitoring-performance-only")){await MonitoringPerformanceDiagnostics.Run(app,directory,Check);return;}
+
+            if(Environment.GetCommandLineArgs().Contains("--game-mode-preview-only")){await GameModeDiagnostics.Run(app,overlay,directory,Check);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--settings-gallery-only")){await SettingsGalleryDiagnostics.Run(app,overlay,directory,Check);return;}
 
