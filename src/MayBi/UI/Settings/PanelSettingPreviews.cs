@@ -489,6 +489,8 @@ public sealed partial class SettingsWindow
                 Grid.SetColumn(disclosures,3);disclosures.HorizontalAlignment=HorizontalAlignment.Right;disclosures.Margin=new(0,0,-27*disclosures.Children.Count,0);}
                 Grid.SetColumn(visuals,1);row.Children.Add(visuals);
                 Grid.SetColumn(anchor,2);row.Children.Add(anchor);
+                // An action sits at its natural width next to the row's icon, not as a bar across the page.
+                if(anchor is Button){anchor.HorizontalAlignment=HorizontalAlignment.Left;anchor.Width=double.NaN;anchor.MinWidth=0;}
                 Grid.SetColumn(toggles,3);row.Children.Add(toggles);
                 row.SizeChanged+=(_,_) =>
                 {

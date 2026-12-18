@@ -474,9 +474,8 @@ public sealed partial class SettingsWindow : StableWindow
         string help=SettingDescription(label);
         var (pill,slider,number)=PillNumber(label,value,min,max,unit,step);
         slider.Help=help;pill.Width=300;
-        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};labels.Children.Add(RowTitle(label));
-        if(help.Length>0){var hint=UI.Caption(help,12,SettingsTheme.Quiet);hint.Margin=new(0,3,0,0);labels.Children.Add(hint);}
-        target.Children.Add(RowLayout(labels,pill,inset:0));
+        // The row keeps its colored icon like every other row on the page.
+        target.Children.Add(RowLayout(RowHeading(RowBadge(label),RowTitle(label),help),pill));
         UI.LocalizedName(slider,label);slider.ValueChanged+=(_,_)=>{if(!number.IsKeyboardFocusWithin)number.Text=NumberText(slider.Value);change(slider.Value);ConfigurePreviewForSetting(label);if(label is "Panel width" or "Maximum panel height" or "Content inset" or "Content size" or "Section spacing")previewMode="Panel";else if(label.StartsWith("Preview"))previewMode="Hover";else if(label.StartsWith("Closed") || label=="Corner radius")previewMode="Closed";Save();};
         WireSettingPreview(slider,label);WireSettingPreview(number,label);
         void Commit(){if(double.TryParse(number.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out double n) && double.IsFinite(n))slider.Value=Math.Clamp(Math.Round(n/step)*step,min,max);else Accessibility.Announce(status,Localization.Format("Enter a number from {0} to {1} {2}.",min.ToString("0.##"),max.ToString("0.##"),unit));number.Text=NumberText(slider.Value);}

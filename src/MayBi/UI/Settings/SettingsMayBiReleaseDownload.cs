@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace MayBi;
 
@@ -46,10 +47,6 @@ public sealed partial class SettingsWindow
         automatic.HorizontalAlignment=HorizontalAlignment.Left;
         automatic.IsEnabled=MayBiAutoUpdate.CanInstall;
         UI.LocalizedName(automatic,"Update MayBi automatically");
-        var mode=UI.Caption(MayBiAutoUpdate.CanInstall
-            ?"Automatic installation restarts MayBi after verifying the download."
-            :"This portable copy can download the installer here. Run it to install MayBi.",12,UI.Muted);
-        mode.Margin=new(0,4,0,0);
         var actions=new DockPanel{LastChildFill=false};
         var icons=new StackPanel{Orientation=Orientation.Horizontal};
         foreach(var b in new[]{checkIcon,downloadIcon,browse,releasePage}){b.Margin=new(8,12,0,0);icons.Children.Add(b);}
@@ -135,9 +132,32 @@ public sealed partial class SettingsWindow
         install.Click+=async (_,_)=>await GetInstaller(true);
         browse.Click+=(_,_)=>{if(downloaded!=null)ShortcutService.Open(new(){Target=Path.GetDirectoryName(downloaded.Path)!});};
 
-        var overview=Section("MayBi updates",version,state,details,progressBar,actions,automatic,mode);
+        // v3 template: page tabs, a wide card in place of the preview, then rows with colored icons.
+        automatic.Content=null;
+        var badge=SettingsRowIcons.SectionBadge("MayBi updates",Icons.Create("refresh",16,Brushes.White));
+        badge.LayoutTransform=new ScaleTransform(1.6,1.6);badge.VerticalAlignment=VerticalAlignment.Top;badge.Margin=new(0,2,18,0);
+        version.Margin=new(0);
+        var summary=new StackPanel();
+        foreach(var part in new UIElement[]{version,state,details,progressBar,actions}){if(part is FrameworkElement{Parent:Panel old})old.Children.Remove(part);summary.Children.Add(part);}
+        state.Margin=new(0,8,0,0);
+        var heroBody=new DockPanel();DockPanel.SetDock(badge,Dock.Left);heroBody.Children.Add(badge);heroBody.Children.Add(summary);
+        var glass=new Border{Child=heroBody,Padding=new(22,18,22,16),CornerRadius=new(16),MaxWidth=620,Margin=new(28,24,28,24),VerticalAlignment=VerticalAlignment.Center,
+            Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#E01C1C1E"),BorderBrush=UI.Brush("#26FFFFFF"),BorderThickness=new(1)};
+        var hero=new Border{Child=glass,CornerRadius=new(14),BorderThickness=new(1),BorderBrush=PreviewCardRim,Background=PreviewCardWallpaper,MinHeight=236,Margin=new(0,0,0,14),ClipToBounds=true};
+        UI.LocalizedName(hero,"MayBi updates");
+        var rows=new StackPanel();
+        rows.Children.Add(RowFrame(RowLayout(RowHeading(RowBadge("Update MayBi automatically"),RowTitle("Update MayBi automatically"),
+            MayBiAutoUpdate.CanInstall?"Automatic installation restarts MayBi after verifying the download.":"This portable copy can download the installer here. Run it to install MayBi."),automatic)));
+        var updatesTab=new StackPanel();updatesTab.Children.Add(hero);updatesTab.Children.Add(rows);
+        var notesTab=new StackPanel{Visibility=Visibility.Collapsed};
+        var notesTitle=RowTitle("What’s new");notesTitle.Margin=new(2,0,0,10);notesTab.Children.Add(notesTitle);notesTab.Children.Add(notes);
+        var strip=new SettingsTabStrip();
+        strip.Add("MayBi updates","updates-tab:main",()=>{updatesTab.Visibility=Visibility.Visible;notesTab.Visibility=Visibility.Collapsed;});
+        strip.Add("What’s new","updates-tab:notes",()=>{updatesTab.Visibility=Visibility.Collapsed;notesTab.Visibility=Visibility.Visible;});
+        strip.Select(0);
+        pageTabsHost.Content=strip;
         bool opened=false;
-        overview.Loaded+=async (_,_)=>
+        updatesTab.Loaded+=async (_,_)=>
         {
             feed.Changed+=Refresh;Refresh();
             if(feed.History.Count==0)_=feed.LoadHistory();
@@ -145,9 +165,9 @@ public sealed partial class SettingsWindow
             opened=true;
             await feed.Check();
         };
-        overview.Unloaded+=(_,_)=>feed.Changed-=Refresh;
-        page.Children.Add(overview);
-        page.Children.Add(Section("What’s new",notes));
+        updatesTab.Unloaded+=(_,_)=>feed.Changed-=Refresh;
+        page.Children.Add(updatesTab);
+        page.Children.Add(notesTab);
         Refresh();
     }
 }

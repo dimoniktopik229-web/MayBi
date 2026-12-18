@@ -101,6 +101,13 @@ public sealed partial class SettingsWindow
         foreach (var child in panel.Children.OfType<FrameworkElement>())
         {
             if (child is StackPanel) { InsetLooseNotes(child); continue; }
+            // A lone action button sits where row names start, at its own width, not as a bar across the page.
+            if (child is Button { HorizontalAlignment: HorizontalAlignment.Stretch } action && action.Margin.Left < RowTextInset)
+            {
+                action.HorizontalAlignment = HorizontalAlignment.Left;
+                action.Margin = new(RowTextInset + 2, Math.Max(action.Margin.Top, 6), action.Margin.Right, Math.Max(action.Margin.Bottom, 10));
+                continue;
+            }
             if (child is not TextBlock { FontSize: <= 12.5 } note || note.FontWeight > FontWeights.Normal || note.Margin.Left >= RowTextInset) continue;
             note.Margin = new(RowTextInset + 2, Math.Max(note.Margin.Top, 4), note.Margin.Right, Math.Max(note.Margin.Bottom, 10));
             note.TextWrapping = TextWrapping.Wrap;
