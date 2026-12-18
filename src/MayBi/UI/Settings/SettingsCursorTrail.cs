@@ -18,78 +18,39 @@ public sealed partial class SettingsWindow
     // The trail section of the Cursors page: a live preview that draws the trail along a figure
     // eight (or behind the real pointer while it is over the card), a gallery of presets, colors,
     // sizes, the click effect, smoothness and when the trail steps aside.
-    private void CursorTrailSection(StackPanel body)
+    private void CursorTrailSection()
     {
         var s=Draft;
-        var heading=new TextBlock{Text=Localization.Text("Cursor trail"),FontFamily=SettingsTheme.Display,FontWeight=FontWeights.Bold,
-            FontSize=17*Accessibility.TextScale,Foreground=SettingsTheme.Bone,Margin=new(2,28,0,4)};
-        var intro=UI.Caption("Neon, stars, smoke and more follow the pointer. The pointer itself never slows down: the trail is drawn on top and fades away when you stop.",11.5,UI.Muted);
-        intro.TextWrapping=TextWrapping.Wrap;intro.Margin=new(2,0,0,12);
-        body.Children.Add(heading);body.Children.Add(intro);
-
-        var layout=new Grid();
-        layout.ColumnDefinitions.Add(new());layout.ColumnDefinitions.Add(new());
-        layout.RowDefinitions.Add(new(){Height=GridLength.Auto});layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        var controls=new StackPanel();
-        AutomationProperties.SetAutomationId(layout,"cursor-trail");
 
         // Preview: the same engine that draws on the desktop, in a card.
-        var stage=new CursorTrailPreview(CursorTrailLook.From(s,CursorController.Accent(s))){MinHeight=300};
+        var stage=new CursorTrailPreview(CursorTrailLook.From(s,CursorController.Accent(s)));
         UI.LocalizedName(stage,"Cursor trail preview");
         var hint=new Border{CornerRadius=new(10),Padding=new(10,5,10,6),Margin=new(0,0,0,14),Background=new SolidColorBrush(Color.FromArgb(0x99,0,0,0)),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,IsHitTestVisible=false,
             Child=UI.Caption("Move the pointer here and click to try it.",11.5,Brushes.White)};
-        var pill=new Border
-        {
-            CornerRadius=new(12),Padding=new(12,5,12,6),Margin=new(12),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false,
-            Background=new SolidColorBrush(Color.FromArgb(70,0,0,0)),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
-            Child=new TextBlock{Text=SpacedTitle(Localization.Text("Cursor trail")),FontFamily=SettingsTheme.Display,FontWeight=FontWeights.Bold,
-                FontSize=10.5*Accessibility.TextScale,Foreground=Brushes.White}
-        };
-        var presetName=new TextBlock{FontFamily=SettingsTheme.Display,FontWeight=FontWeights.SemiBold,FontSize=12*Accessibility.TextScale,Foreground=Brushes.White,
-            Margin=new(14),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false};
-        var card=new Border
-        {
-            CornerRadius=new(18),BorderThickness=new(1),BorderBrush=PreviewCardRim,Background=PreviewCardWallpaper,ClipToBounds=true,
-            VerticalAlignment=VerticalAlignment.Top,Child=new Grid{Children={stage,hint,pill,presetName}},
-            Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=28,ShadowDepth=6,Direction=270,Opacity=.32,Color=Colors.Black}
-        };
-        var panel=new Border{CornerRadius=new(18),BorderThickness=new(1),BorderBrush=SettingsTheme.Line,Background=SettingsTheme.CardRaised,
-            Padding=new(18,14,18,16),VerticalAlignment=VerticalAlignment.Top,Child=controls};
-        layout.Children.Add(card);layout.Children.Add(panel);body.Children.Add(layout);
-        void Arrange()
-        {
-            bool wide=layout.ActualWidth>=770*Accessibility.TextScale;
-            layout.ColumnDefinitions[0].Width=new GridLength(wide?1.35:1,GridUnitType.Star);
-            layout.ColumnDefinitions[1].Width=wide?new GridLength(1,GridUnitType.Star):new GridLength(0);
-            Grid.SetColumn(panel,wide?1:0);Grid.SetRow(panel,wide?0:1);
-            panel.Margin=wide?new Thickness(16,0,0,0):new Thickness(0,16,0,0);
-        }
-        layout.SizeChanged+=(_,args)=>{if(args.WidthChanged)Arrange();};
-        Arrange();
 
+        var studio=CreateStudioStage("Cursor trail",stage,overlays:hint);
+        var controls=StudioSection("Cursor trail",studio,"Neon, stars, smoke and more follow the pointer. The pointer itself never slows down: the trail is drawn on top and fades away when you stop.");
+        AutomationProperties.SetAutomationId(controls,"cursor-trail");
+        var behavior=StudioSection("When to step aside",studio);
         var options=new StackPanel();
         string? trying=null;
         void Preview()
         {
+            var s=Draft;
             var look=CursorTrailLook.From(s,CursorController.Accent(s),trying);
             stage.Look=look;
-            presetName.Text=Localization.Text(look.Preset.Title);
-            options.IsEnabled=s.CursorTrailEnabled;options.Opacity=s.CursorTrailEnabled?1:.5;
+            studio.Value=Localization.Text(look.Preset.Title);
+            EnableRows(s.CursorTrailEnabled,options,behavior);
             stage.Opacity=s.CursorTrailEnabled||trying!=null?1:.55;
         }
-        void Heading(Panel target,string text,bool first=false)
-        {
-            var label=UI.Caption(text,13,SettingsTheme.Bone);label.FontWeight=FontWeights.SemiBold;label.Margin=new(0,first?0:16,0,6);
-            target.Children.Add(label);
-        }
+        studio.Repaint=Preview;
         var toggle=Check("Show a trail behind the pointer",s.CursorTrailEnabled,v=>{s.CursorTrailEnabled=v;Preview();});
         AutomationProperties.SetAutomationId(toggle,nameof(Settings.CursorTrailEnabled));
         controls.Children.Add(toggle);
         controls.Children.Add(options);
 
         // Presets: each tile shows its own trail; pointing at a tile tries it in the preview.
-        Heading(options,"Presets");
         var presets=new WrapPanel();UI.LocalizedName(presets,"Presets");
         var presetTiles=new List<(Button Button,Image Image,string Id)>();
         void PaintPresets(bool pictures)
@@ -119,10 +80,9 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetAutomationId(button,"cursor-trail-preset-"+id);
             presetTiles.Add((button,image,id));presets.Children.Add(button);
         }
-        options.Children.Add(presets);
+        options.Children.Add(StudioRow("Presets",presets));
 
         // Colors: the preset's own, the accent color, or one color for everything.
-        Heading(options,"Trail color");
         var colors=new WrapPanel();UI.LocalizedName(colors,"Trail color");
         var colorButtons=new List<(Button Button,string Id)>();
         void PaintColors()
@@ -153,15 +113,13 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetName(button,hex);AutomationProperties.SetAutomationId(button,"cursor-trail-color-"+hex.TrimStart('#'));
             colorButtons.Add((button,hex));colors.Children.Add(button);
         }
-        options.Children.Add(colors);
+        options.Children.Add(StudioRow("Trail color",colors));
 
-        Heading(options,"Size and length");
         AddSlider(options,"Trail length",s.CursorTrailLength,25,300,v=>{s.CursorTrailLength=(int)v;Preview();},"%",5);
         AddSlider(options,"Trail thickness",s.CursorTrailSize,50,250,v=>{s.CursorTrailSize=(int)v;Preview();},"%",5);
         AddSlider(options,"Trail opacity",s.CursorTrailOpacity,20,100,v=>{s.CursorTrailOpacity=(int)v;Preview();},"%",5);
         AddSlider(options,"Particle amount",s.CursorTrailDensity,25,200,v=>{s.CursorTrailDensity=(int)v;Preview();},"%",5);
 
-        Heading(options,"Click effect");
         var clicks=new WrapPanel();UI.LocalizedName(clicks,"Click effect");
         var clickChips=new List<(Button Button,string Id)>();
         void PaintClicks()
@@ -183,21 +141,17 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetAutomationId(button,"cursor-trail-click-"+id);MayFinderAppearance.Preserve(button);
             clickChips.Add((button,id));clicks.Children.Add(button);
         }
-        options.Children.Add(clicks);
+        options.Children.Add(StudioRow("Click effect",clicks));
 
-        Heading(options,"Smoothness");
         var rates=Settings.CursorTrailFrameRates;
         var (smooth,_)=Segmented("Trail smoothness",["Economy","Smooth","Maximum"],Math.Max(0,Array.IndexOf(rates,s.CursorTrailFrameRate)),index=>{s.CursorTrailFrameRate=rates[index];Save();});
         smooth.HorizontalAlignment=HorizontalAlignment.Left;AutomationProperties.SetAutomationId(smooth,nameof(Settings.CursorTrailFrameRate));
-        options.Children.Add(smooth);
-        var rateNote=UI.Caption("Economy draws 30 frames a second, Smooth 60 and Maximum up to 120 on fast displays. The trail only draws while the pointer moves.",11,UI.Muted);
-        rateNote.TextWrapping=TextWrapping.Wrap;rateNote.Margin=new(0,6,0,0);options.Children.Add(rateNote);
+        behavior.Children.Insert(0,StudioRow("Trail smoothness",smooth,"Economy draws 30 frames a second, Smooth 60 and Maximum up to 120 on fast displays. The trail only draws while the pointer moves.",below:false));
 
-        Heading(options,"When to step aside");
-        options.Children.Add(Check("Pause in full-screen apps",s.CursorTrailPauseFullscreen,v=>s.CursorTrailPauseFullscreen=v));
-        options.Children.Add(Check("Pause during games and in Gaming mode",s.CursorTrailPauseGames,v=>s.CursorTrailPauseGames=v));
-        options.Children.Add(Check("Pause on battery power",s.CursorTrailPauseBattery,v=>s.CursorTrailPauseBattery=v));
-        options.Children.Add(Check("Hide the trail from screenshots and screen sharing",s.CursorTrailHideFromCapture,v=>s.CursorTrailHideFromCapture=v));
+        behavior.Children.Add(Check("Pause in full-screen apps",s.CursorTrailPauseFullscreen,v=>s.CursorTrailPauseFullscreen=v));
+        behavior.Children.Add(Check("Pause during games and in Gaming mode",s.CursorTrailPauseGames,v=>s.CursorTrailPauseGames=v));
+        behavior.Children.Add(Check("Pause on battery power",s.CursorTrailPauseBattery,v=>s.CursorTrailPauseBattery=v));
+        behavior.Children.Add(Check("Hide the trail from screenshots and screen sharing",s.CursorTrailHideFromCapture,v=>s.CursorTrailHideFromCapture=v));
 
         string reason=app.CursorTrail?.PauseReason??"";
         if(app.Settings.CursorTrailEnabled&&reason.Length>0&&reason!="Off")

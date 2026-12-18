@@ -227,7 +227,7 @@ internal static class SettingsControlsAudit
                 }
             }
         }
-        finally{window.Close();}
+        finally{File.WriteAllLines(Path.Combine(directory,"rows-without-art.txt"),SettingsWindow.RowsWithoutArt.Order());window.Close();}
     }
 
     private static JsonObject Snapshot(Settings settings)=>(JsonObject)JsonSerializer.SerializeToNode(settings)!;

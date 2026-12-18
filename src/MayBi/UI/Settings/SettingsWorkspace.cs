@@ -30,6 +30,7 @@ public sealed partial class SettingsWindow
     {
         workspaceSelection = null;
         workspaceTiles.Clear();
+        studioStages.Clear();
         sectionStrip = null;
         restoreWorkspacePreview = null;
         desktopOverviewScene = null;
@@ -52,6 +53,7 @@ public sealed partial class SettingsWindow
             body.Margin = new(0, 4, 0, 4);
             disclosure.Margin = new(0);
             disclosure.Template = SectionBodyTemplate();
+            if (studioStages.ContainsKey((string)frame.Tag) && body is Panel studio) DressRows(studio);
             PairDials(body);
             if (ownTabs)
             {
@@ -111,6 +113,7 @@ public sealed partial class SettingsWindow
         }
         tile.Disclosure.IsExpanded = true;
         sectionStrip?.Select(tile.Index);
+        if (ShowOpenStudioStage()) return;
         if (UsesDesktopPreviewRail(current) && !UsesIllustratedSettings(current) && !restoringAppearanceDisclosures)
         {
             if (sectionDefaultPreview.TryGetValue(tile.Section, out var show)) show();
@@ -152,6 +155,7 @@ public sealed partial class SettingsWindow
 
     private void RestoreWorkspaceOverview()
     {
+        if (ShowOpenStudioStage()) return;
         if (restoreWorkspacePreview is { } restore)
         {
             restore();

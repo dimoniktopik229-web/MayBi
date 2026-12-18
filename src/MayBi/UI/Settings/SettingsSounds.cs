@@ -20,18 +20,11 @@ public sealed partial class SettingsWindow
     private void SoundsSettings()
     {
         var s=Draft;
-        var body=new StackPanel();AutomationProperties.SetAutomationId(body,"sounds-page");
-        // The page plays its own previews, so its buttons and switches never add a second sound.
-        UiSounds.SetSilent(body,true);
-        var layout=new Grid();
-        layout.ColumnDefinitions.Add(new());layout.ColumnDefinitions.Add(new());
-        layout.RowDefinitions.Add(new(){Height=GridLength.Auto});layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        var controls=new StackPanel();
 
         // Preview card: a waveform of the last sound and a row of things to press.
         const int bars=36;
         var scope=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
-            Height=90,Margin=new(18,64,18,0),IsHitTestVisible=false};
+            Height=70,Margin=new(18,44,18,0),IsHitTestVisible=false};
         var scopeBars=new List<Rectangle>();
         for(int index=0;index<bars;index++)
         {
@@ -39,40 +32,19 @@ public sealed partial class SettingsWindow
             scopeBars.Add(bar);scope.Children.Add(bar);
         }
         UI.LocalizedName(scope,"Sound waveform");
-        var tryouts=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center,Margin=new(14,18,14,10)};
+        var tryouts=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center,Margin=new(14,12,14,8)};
         var hint=new Border{CornerRadius=new(10),Padding=new(10,5,10,6),Margin=new(0,0,0,14),Background=new SolidColorBrush(Color.FromArgb(0x99,0,0,0)),
             HorizontalAlignment=HorizontalAlignment.Center,IsHitTestVisible=false,
             Child=UI.Caption("Press a button to hear it.",11.5,Brushes.White)};
-        var stage=new StackPanel{MinHeight=300,Children={scope,tryouts,hint}};
+        var stage=new StackPanel{Children={scope,tryouts,hint}};
         UI.LocalizedName(stage,"Sound preview");AutomationProperties.SetAutomationId(stage,"sound-preview");
-        var pill=new Border
-        {
-            CornerRadius=new(12),Padding=new(12,5,12,6),Margin=new(12),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false,
-            Background=new SolidColorBrush(Color.FromArgb(70,0,0,0)),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
-            Child=new TextBlock{Text=SpacedTitle(Localization.Text("Sounds")),FontFamily=SettingsTheme.Display,FontWeight=FontWeights.Bold,
-                FontSize=10.5*Accessibility.TextScale,Foreground=Brushes.White}
-        };
-        var packName=new TextBlock{FontFamily=SettingsTheme.Display,FontWeight=FontWeights.SemiBold,FontSize=12*Accessibility.TextScale,Foreground=Brushes.White,
-            Margin=new(14),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false};
-        var card=new Border
-        {
-            CornerRadius=new(18),BorderThickness=new(1),BorderBrush=PreviewCardRim,Background=PreviewCardWallpaper,ClipToBounds=true,
-            VerticalAlignment=VerticalAlignment.Top,Child=new Grid{Children={stage,pill,packName}},
-            Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=28,ShadowDepth=6,Direction=270,Opacity=.32,Color=Colors.Black}
-        };
-        var panel=new Border{CornerRadius=new(18),BorderThickness=new(1),BorderBrush=SettingsTheme.Line,Background=SettingsTheme.CardRaised,
-            Padding=new(18,14,18,16),VerticalAlignment=VerticalAlignment.Top,Child=controls};
-        layout.Children.Add(card);layout.Children.Add(panel);body.Children.Add(layout);
-        void Arrange()
-        {
-            bool wide=layout.ActualWidth>=770*Accessibility.TextScale;
-            layout.ColumnDefinitions[0].Width=new GridLength(wide?1.2:1,GridUnitType.Star);
-            layout.ColumnDefinitions[1].Width=wide?new GridLength(1,GridUnitType.Star):new GridLength(0);
-            Grid.SetColumn(panel,wide?1:0);Grid.SetRow(panel,wide?0:1);
-            panel.Margin=wide?new Thickness(16,0,0,0):new Thickness(0,16,0,0);
-        }
-        layout.SizeChanged+=(_,args)=>{if(args.WidthChanged)Arrange();};
-        Arrange();
+
+        var studio=CreateStudioStage("Sounds",stage,fitted:true);
+        var controls=StudioSection("Sound pack",studio);AutomationProperties.SetAutomationId(controls,"sounds-page");
+        var which=StudioSection("Which sounds play",studio);
+        var quiet=StudioSection("When to stay quiet",studio);
+        foreach(var section in new[]{controls,which,quiet})UiSounds.SetSilent(section,true);
+        UiSounds.SetSilent(studio.Host,true);
 
         Color PackColor(string id)=>(ColorConverter.ConvertFromString(UiSoundPacks.For(id).Color) as Color?)??Colors.White;
         void Draw(string pack,string sound)
@@ -83,7 +55,7 @@ public sealed partial class SettingsWindow
             {
                 var bar=scopeBars[index];
                 bar.Fill=brush;
-                bar.Height=4+86*Math.Clamp(outline[index],0,1);
+                bar.Height=4+66*Math.Clamp(outline[index],0,1);
                 if(Accessibility.HighContrast||!SystemParameters.ClientAreaAnimation){bar.Opacity=.9;continue;}
                 bar.BeginAnimation(OpacityProperty,new DoubleAnimation(1,.45,TimeSpan.FromMilliseconds(900))
                     {BeginTime=TimeSpan.FromMilliseconds(index*8),EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}});
@@ -121,14 +93,10 @@ public sealed partial class SettingsWindow
         var soundRows=new StackPanel();
         void Refresh()
         {
+            var s=Draft;
             var pack=UiSoundPacks.For(s.UiSoundPack);
-            packName.Text=Localization.Text(pack.Title);
-            options.IsEnabled=s.UiSoundsEnabled;options.Opacity=s.UiSoundsEnabled?1:.5;
-        }
-        void Heading(Panel target,string text,bool first=false)
-        {
-            var label=UI.Caption(text,13,SettingsTheme.Bone);label.FontWeight=FontWeights.SemiBold;label.Margin=new(0,first?0:16,0,6);
-            target.Children.Add(label);
+            studio.Value=Localization.Text(pack.Title);
+            EnableRows(s.UiSoundsEnabled,options,which,quiet);
         }
         var master=Check("Play interface sounds",s.UiSoundsEnabled,v=>{s.UiSoundsEnabled=v;Refresh();if(v)Hear(s.UiSoundPack,UiSoundEvents.ToggleOn);});
         AutomationProperties.SetAutomationId(master,nameof(Settings.UiSoundsEnabled));
@@ -137,7 +105,6 @@ public sealed partial class SettingsWindow
         AddSlider(options,"Sound volume",s.UiSoundVolume,0,100,v=>{s.UiSoundVolume=(int)v;},"%",5);
 
         // Packs: each tile shows the shape of its click and plays it when picked.
-        Heading(options,"Sound pack");
         var packs=new WrapPanel();UI.LocalizedName(packs,"Sound pack");
         var packTiles=new List<(Button Button,string Id)>();
         void PaintPacks()
@@ -166,10 +133,9 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetAutomationId(button,"sound-pack-"+id);
             packTiles.Add((button,id));packs.Children.Add(button);
         }
-        options.Children.Add(packs);
+        options.Children.Add(StudioRow("Sound pack",packs));
 
         // One switch per sound, each with a button to hear it.
-        Heading(options,"Which sounds play");
         void SoundRow(string name,string sound,bool value,Action<bool> change)
         {
             var check=Check(name,value,change);
@@ -186,16 +152,13 @@ public sealed partial class SettingsWindow
         SoundRow("Notifications",UiSoundEvents.Notification,s.UiSoundNotification,v=>s.UiSoundNotification=v);
         SoundRow("Opening apps from the dock",UiSoundEvents.DockLaunch,s.UiSoundDockLaunch,v=>s.UiSoundDockLaunch=v);
         SoundRow("Switching windows in the dock",UiSoundEvents.DockSwitch,s.UiSoundDockSwitch,v=>s.UiSoundDockSwitch=v);
-        options.Children.Add(soundRows);
+        which.Children.Add(soundRows);
 
-        Heading(options,"When to stay quiet");
-        options.Children.Add(Check("Stay quiet during quiet hours",s.UiSoundFollowQuiet,v=>s.UiSoundFollowQuiet=v));
-        options.Children.Add(Check("Stay quiet during games and in Gaming mode",s.UiSoundPauseGames,v=>s.UiSoundPauseGames=v));
-        var note=UI.Caption("MayBi makes these sounds itself, so they work without any sound files. The timer keeps its own chime.",11,UI.Muted);
-        note.TextWrapping=TextWrapping.Wrap;note.Margin=new(0,12,0,0);
-        options.Children.Add(note);
+        quiet.Children.Add(Check("Stay quiet during quiet hours",s.UiSoundFollowQuiet,v=>s.UiSoundFollowQuiet=v));
+        quiet.Children.Add(Check("Stay quiet during games and in Gaming mode",s.UiSoundPauseGames,v=>s.UiSoundPauseGames=v));
+        quiet.Children.Add(StudioNote("MayBi makes these sounds itself, so they work without any sound files. The timer keeps its own chime."));
 
         PaintPacks();Refresh();Draw(s.UiSoundPack,UiSoundEvents.Click);
-        page.Children.Add(body);
+        studio.Repaint=Refresh;
     }
 }

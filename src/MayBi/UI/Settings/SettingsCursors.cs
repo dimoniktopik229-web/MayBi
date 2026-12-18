@@ -19,50 +19,22 @@ public sealed partial class SettingsWindow
     private void CursorsSettings()
     {
         var s=Draft;
-        var body=new StackPanel();AutomationProperties.SetAutomationId(body,"cursors-page");
-        var layout=new Grid();
-        layout.ColumnDefinitions.Add(new());layout.ColumnDefinitions.Add(new());
-        layout.RowDefinitions.Add(new(){Height=GridLength.Auto});layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        var controls=new StackPanel();
 
-        var tiles=new System.Windows.Controls.Primitives.UniformGrid{Columns=4,Margin=new(22,58,22,50)};
+        var tiles=new System.Windows.Controls.Primitives.UniformGrid{Columns=8,Margin=new(22,44,22,44)};
         var hint=new Border{CornerRadius=new(10),Padding=new(10,5,10,6),Margin=new(0,0,0,14),Background=new SolidColorBrush(Color.FromArgb(0x99,0,0,0)),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,
             Child=UI.Caption("Point at a cursor to try it.",11.5,Brushes.White)};
-        var scene=new Grid{MinHeight=340};scene.Children.Add(tiles);scene.Children.Add(hint);
+        var scene=new Grid{Children={tiles}};
         UI.LocalizedName(scene,"Cursor preview");AutomationProperties.SetAutomationId(scene,"cursor-preview");
-        var pill=new Border
-        {
-            CornerRadius=new(12),Padding=new(12,5,12,6),Margin=new(12),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,
-            Background=new SolidColorBrush(Color.FromArgb(70,0,0,0)),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
-            Child=new TextBlock{Text=SpacedTitle(Localization.Text("Cursors")),FontFamily=SettingsTheme.Display,FontWeight=FontWeights.Bold,
-                FontSize=10.5*Accessibility.TextScale,Foreground=Brushes.White}
-        };
-        var card=new Border
-        {
-            CornerRadius=new(18),BorderThickness=new(1),BorderBrush=PreviewCardRim,Background=PreviewCardWallpaper,ClipToBounds=true,
-            VerticalAlignment=VerticalAlignment.Top,Child=new Grid{Children={scene,pill}},
-            Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=28,ShadowDepth=6,Direction=270,Opacity=.32,Color=Colors.Black}
-        };
-        var panel=new Border{CornerRadius=new(18),BorderThickness=new(1),BorderBrush=SettingsTheme.Line,Background=SettingsTheme.CardRaised,
-            Padding=new(18,14,18,16),VerticalAlignment=VerticalAlignment.Top,Child=controls};
-        layout.Children.Add(card);layout.Children.Add(panel);body.Children.Add(layout);
-        void Arrange()
-        {
-            bool wide=layout.ActualWidth>=770*Accessibility.TextScale;
-            layout.ColumnDefinitions[0].Width=new GridLength(wide?1.35:1,GridUnitType.Star);
-            layout.ColumnDefinitions[1].Width=wide?new GridLength(1,GridUnitType.Star):new GridLength(0);
-            Grid.SetColumn(panel,wide?1:0);Grid.SetRow(panel,wide?0:1);
-            panel.Margin=wide?new Thickness(16,0,0,0):new Thickness(0,16,0,0);
-        }
-        layout.SizeChanged+=(_,args)=>{if(args.WidthChanged)Arrange();};
-        Arrange();
 
+        var stage=CreateStudioStage("Cursors",scene,fitted:true,overlays:hint);
+        var controls=StudioSection("Style",stage);AutomationProperties.SetAutomationId(controls,"cursors-page");
         var looks=new StackPanel();
         var swatchButtons=new List<(Button Button,string Id)>();
         var swatchImages=new List<(Image Image,CursorArt.Palette Palette)>();
         void Paint()
         {
+            var s=Draft;
             bool mine=s.CursorStyle!="Windows";
             looks.IsEnabled=mine;looks.Opacity=mine?1:.5;
             tiles.Children.Clear();
@@ -87,12 +59,7 @@ public sealed partial class SettingsWindow
             }
             hint.Visibility=mine?Visibility.Visible:Visibility.Collapsed;
         }
-        void Heading(Panel target,string text,bool first=false)
-        {
-            var label=UI.Caption(text,13,SettingsTheme.Bone);label.FontWeight=FontWeights.SemiBold;label.Margin=new(0,first?0:16,0,6);
-            target.Children.Add(label);
-        }
-        Heading(controls,"Style",true);
+        stage.Repaint=Paint;
         var styleChips=new List<(Button Button,string Id)>();
         void PaintStyles()
         {
@@ -114,10 +81,9 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetAutomationId(button,"cursor-style-"+id);MayFinderAppearance.Preserve(button);
             styleChips.Add((button,id));styles.Children.Add(button);
         }
-        controls.Children.Add(styles);
+        controls.Children.Add(StudioRow("Style",styles));
         controls.Children.Add(looks);
 
-        Heading(looks,"Colors");
         var swatches=new WrapPanel();UI.LocalizedName(swatches,"Colors");
         void PaintSwatches()
         {
@@ -143,17 +109,14 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetAutomationId(button,"cursor-palette-"+id);
             swatchButtons.Add((button,id));swatches.Children.Add(button);
         }
-        looks.Children.Add(swatches);
+        looks.Children.Add(StudioRow("Colors",swatches));
 
-        Heading(looks,"Size");
         AddSlider(looks,"Cursor size",s.CursorSize,Settings.MinCursorSize,Settings.MaxCursorSize,
             v=>{s.CursorSize=(int)v;Paint();}," px");
         looks.Children.Add(Check("Soft shadow",s.CursorShadow,v=>{s.CursorShadow=v;Paint();}));
 
-        var note=UI.Caption("Apply sets these cursors in Windows. The cursors you had are saved and come back when you choose Windows cursors or reset this page.",11,UI.Muted);
-        note.TextWrapping=TextWrapping.Wrap;note.Margin=new(0,10,0,0);controls.Children.Add(note);
-        CursorTrailSection(body);
-        page.Children.Add(body);
+        controls.Children.Add(StudioNote("Apply sets these cursors in Windows. The cursors you had are saved and come back when you choose Windows cursors or reset this page."));
+        CursorTrailSection();
         PaintStyles();PaintSwatches();Paint();
     }
 

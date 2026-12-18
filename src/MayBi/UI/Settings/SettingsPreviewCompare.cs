@@ -21,6 +21,7 @@ public sealed partial class SettingsWindow
             comparingSaved=on;
             RequestAppearancePreview();RequestAmbiencePreview();RequestGeometryPreview();
             previewRevision++;InvalidateExamples(null);RefreshPreview();RequestDesktopOverviewRefresh();RefreshSelectedSetting();
+            if(workspaceSelection is {} open&&studioStages.TryGetValue(open.Section,out var studio))studio.Repaint?.Invoke();
             if(illustratedPreviewId is {} shown)illustratedPreview?.Invoke(shown,false);
         }
         button.PreviewMouseLeftButtonDown+=(_,_)=>Compare(true);

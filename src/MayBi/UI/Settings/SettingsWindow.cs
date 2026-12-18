@@ -457,18 +457,13 @@ public sealed partial class SettingsWindow : StableWindow
     }
     private void AddSlider(StackPanel target,string label,double value,double min,double max,Action<double> change,string unit="",double step=1)
     {
-        // A filled pill with the name inside on the left and the value inside on the right.
-        // A setting with an explanation keeps its text above the pill.
+        // Name and help on the left, a filled pill with the exact value on the right (mockup v3-3).
         string help=SettingDescription(label);
-        bool named=help.Length==0;
         var (pill,slider,number)=PillNumber(label,value,min,max,unit,step);
-        slider.Help=help;
-        var row=new Grid{Margin=new(0,5,0,5)};row.RowDefinitions.Add(new(){Height=GridLength.Auto});row.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};labels.Children.Add(UI.Caption(label,13));
-        if(named){labels.IsHitTestVisible=false;Panel.SetZIndex(labels,1);labels.Margin=new(14,0,110,0);}
-        else {var hint=UI.Caption(help,12,UI.Muted);hint.Margin=new(0,3,0,0);labels.Children.Add(hint);labels.Margin=new(0,1,12,6);}
-        Grid.SetRow(pill,named?0:1);
-        row.Children.Add(labels);row.Children.Add(pill);target.Children.Add(row);
+        slider.Help=help;pill.Width=300;
+        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};labels.Children.Add(RowTitle(label));
+        if(help.Length>0){var hint=UI.Caption(help,12,SettingsTheme.Quiet);hint.Margin=new(0,3,0,0);labels.Children.Add(hint);}
+        target.Children.Add(RowLayout(labels,pill,inset:0));
         UI.LocalizedName(slider,label);slider.ValueChanged+=(_,_)=>{if(!number.IsKeyboardFocusWithin)number.Text=NumberText(slider.Value);change(slider.Value);ConfigurePreviewForSetting(label);if(label is "Panel width" or "Maximum panel height" or "Content inset" or "Content size" or "Section spacing")previewMode="Panel";else if(label.StartsWith("Preview"))previewMode="Hover";else if(label.StartsWith("Closed") || label=="Corner radius")previewMode="Closed";Save();};
         WireSettingPreview(slider,label);WireSettingPreview(number,label);
         void Commit(){if(double.TryParse(number.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out double n) && double.IsFinite(n))slider.Value=Math.Clamp(Math.Round(n/step)*step,min,max);else Accessibility.Announce(status,Localization.Format("Enter a number from {0} to {1} {2}.",min.ToString("0.##"),max.ToString("0.##"),unit));number.Text=NumberText(slider.Value);}
@@ -477,9 +472,10 @@ public sealed partial class SettingsWindow : StableWindow
     private CheckBox Check(string name,bool value,Action<bool> change)
     {
         // The switch itself shows On/Off; the label stays a plain name so rows scan quickly.
-        var label=new StackPanel{Margin=new(0,7,0,7)};var stateLabel=UI.Text(Localization.Text(name),12,MayFinderAppearance.Ink);label.Children.Add(stateLabel);
-        string help=SettingDescription(name);if(help.Length>0){var description=UI.Caption(help,11,UI.Muted);description.Margin=new(0,4,0,0);label.Children.Add(description);}
+        var label=new StackPanel{VerticalAlignment=VerticalAlignment.Center};label.Children.Add(RowTitle(name));
+        string help=SettingDescription(name);if(help.Length>0){var description=UI.Caption(help,12,SettingsTheme.Quiet);description.Margin=new(0,3,0,0);label.Children.Add(description);}
         var check=new CheckBox{Content=label,IsChecked=value,Foreground=MayFinderAppearance.Ink};UI.LocalizedName(check,name);check.ToolTip=help.Length>0?Localization.Text(help):null;
+        check.SetValue(RowNameProperty,name);
         WireSettingPreview(check,name);
         void ApplyValue(object sender,RoutedEventArgs args)
         {

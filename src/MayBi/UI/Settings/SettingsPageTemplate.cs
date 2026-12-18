@@ -154,8 +154,12 @@ public sealed partial class SettingsWindow
         return text;
     }
 
+    // Rows that still show a stand-in picture; the settings shots list them.
+    internal static readonly HashSet<string> RowsWithoutArt=new(StringComparer.Ordinal);
+
     private static FrameworkElement RowBadge(string identity,Func<FrameworkElement>? glyph=null)
     {
+        if(SettingsRowIcons.Badge(identity) is null)RowsWithoutArt.Add(identity);
         var badge=SettingsRowIcons.Badge(identity)??SettingsRowIcons.SectionBadge(identity,
             glyph?.Invoke()??AppearanceGlyph(SettingsIllustrations.SectionIcon(identity),16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White));
         badge.VerticalAlignment=VerticalAlignment.Center;badge.HorizontalAlignment=HorizontalAlignment.Left;
@@ -176,7 +180,7 @@ public sealed partial class SettingsWindow
     }
 
     // Name on the left, control on the right; the control moves under the name when there is no room.
-    private static Grid RowLayout(FrameworkElement heading,FrameworkElement? control,bool below=false)
+    private static Grid RowLayout(FrameworkElement heading,FrameworkElement? control,bool below=false,double inset=RowTextInset)
     {
         var layout=new Grid();
         layout.ColumnDefinitions.Add(new());layout.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
@@ -199,12 +203,12 @@ public sealed partial class SettingsWindow
         void Place()
         {
             double scale=Accessibility.TextScale;
-            bool fits=!below&&(layout.ActualWidth<=0||layout.ActualWidth>=(RowTextInset+170)*scale+Math.Min(preferred*scale,340*scale));
+            bool fits=!below&&(layout.ActualWidth<=0||layout.ActualWidth>=(inset+170)*scale+Math.Min(preferred*scale,340*scale));
             if(beside==fits)return;
             beside=fits;
             Grid.SetColumnSpan(heading,fits?1:2);
             Grid.SetRow(control,fits?0:1);Grid.SetColumn(control,fits?1:0);Grid.SetColumnSpan(control,fits?1:2);
-            control.Margin=fits?new(16,0,0,0):new(RowTextInset,8,0,0);
+            control.Margin=fits?new(16,0,0,0):new(inset,8,0,0);
             control.VerticalAlignment=VerticalAlignment.Center;
             control.HorizontalAlignment=fits?HorizontalAlignment.Right:below?HorizontalAlignment.Stretch:HorizontalAlignment.Left;
         }

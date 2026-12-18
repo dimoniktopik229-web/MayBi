@@ -20,60 +20,30 @@ public sealed partial class SettingsWindow
     private void FrameGlowSettings()
     {
         var s=Draft;
-        var body=new StackPanel();AutomationProperties.SetAutomationId(body,"frame-glow-page");
-        var layout=new Grid();
-        layout.ColumnDefinitions.Add(new());layout.ColumnDefinitions.Add(new());
-        layout.RowDefinitions.Add(new(){Height=GridLength.Auto});layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        var controls=new StackPanel();
 
         Color Accent()=>ThemePalette.LiveAccent(ThemeSurface.Island,s);
         CoverPalette Music()=>app.AmbientAudio?.CoverColors??default;
-        var stage=new FrameGlowPreview{MinHeight=340};
+        var stage=new FrameGlowPreview();
         UI.LocalizedName(stage,"Frame glow preview");AutomationProperties.SetAutomationId(stage,"frame-glow-preview");
-        var pill=new Border
-        {
-            CornerRadius=new(12),Padding=new(12,5,12,6),Margin=new(12),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,IsHitTestVisible=false,
-            Background=new SolidColorBrush(Color.FromArgb(70,0,0,0)),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
-            Child=new TextBlock{Text=SpacedTitle(Localization.Text("Frame glow")),FontFamily=SettingsTheme.Display,FontWeight=FontWeights.Bold,
-                FontSize=10.5*Accessibility.TextScale,Foreground=Brushes.White}
-        };
-        var presetName=new TextBlock{FontFamily=SettingsTheme.Display,FontWeight=FontWeights.SemiBold,FontSize=12*Accessibility.TextScale,Foreground=Brushes.White,
-            Margin=new(14),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,IsHitTestVisible=false};
-        var card=new Border
-        {
-            CornerRadius=new(18),BorderThickness=new(1),BorderBrush=PreviewCardRim,Background=PreviewCardWallpaper,ClipToBounds=true,
-            VerticalAlignment=VerticalAlignment.Top,Child=new Grid{Children={stage,pill,presetName}},
-            Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=28,ShadowDepth=6,Direction=270,Opacity=.32,Color=Colors.Black}
-        };
-        var panel=new Border{CornerRadius=new(18),BorderThickness=new(1),BorderBrush=SettingsTheme.Line,Background=SettingsTheme.CardRaised,
-            Padding=new(18,14,18,16),VerticalAlignment=VerticalAlignment.Top,Child=controls};
-        layout.Children.Add(card);layout.Children.Add(panel);body.Children.Add(layout);
-        void Arrange()
-        {
-            bool wide=layout.ActualWidth>=770*Accessibility.TextScale;
-            layout.ColumnDefinitions[0].Width=new GridLength(wide?1.35:1,GridUnitType.Star);
-            layout.ColumnDefinitions[1].Width=wide?new GridLength(1,GridUnitType.Star):new GridLength(0);
-            Grid.SetColumn(panel,wide?1:0);Grid.SetRow(panel,wide?0:1);
-            panel.Margin=wide?new Thickness(16,0,0,0):new Thickness(0,16,0,0);
-        }
-        layout.SizeChanged+=(_,args)=>{if(args.WidthChanged)Arrange();};
-        Arrange();
 
+        var studio=CreateStudioStage("Frame glow",stage);
+        var controls=StudioSection("Styles",studio);AutomationProperties.SetAutomationId(controls,"frame-glow-page");
+        var what=StudioSection("What glows",studio);
+        var tint=StudioSection("Glow colors",studio);
+        var light=StudioSection("Light",studio);
+        var behavior=StudioSection("When to step aside",studio);
         var options=new StackPanel();
         string? trying=null;
         void Preview()
         {
+            var s=Draft;
             var look=FrameGlowLook.From(s,Accent(),Music(),trying);
             stage.Configure(look,s.FrameGlowEdge,s.FrameGlowIsland,s.FrameGlowLeftCapsule,s.FrameGlowRightCapsule,s.FrameGlowActivities,s.FrameGlowEdgeSpan/100.0);
-            presetName.Text=Localization.Text(look.Preset.Title);
-            options.IsEnabled=s.FrameGlowEnabled;options.Opacity=s.FrameGlowEnabled?1:.5;
+            studio.Value=Localization.Text(look.Preset.Title);
+            EnableRows(s.FrameGlowEnabled,options,what,tint,light,behavior);
             stage.Opacity=s.FrameGlowEnabled||trying!=null?1:.55;
         }
-        void Heading(Panel target,string text,bool first=false)
-        {
-            var label=UI.Caption(text,13,SettingsTheme.Bone);label.FontWeight=FontWeights.SemiBold;label.Margin=new(0,first?0:16,0,6);
-            target.Children.Add(label);
-        }
+        studio.Repaint=Preview;
         Button Chip(string title,string automation,Action click)
         {
             var text=UI.Caption(title,12,SettingsTheme.Quiet);MayFinderAppearance.Preserve(text);
@@ -90,15 +60,13 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetItemStatus(button,on?Localization.Text("Selected"):"");
         }
 
-        var intro=UI.Caption("A soft light along the top edge of the screen that flows around the island. It is drawn under the island, never takes clicks and steps aside in games.",11.5,UI.Muted);
-        intro.TextWrapping=TextWrapping.Wrap;intro.Margin=new(0,0,0,8);controls.Children.Add(intro);
         var toggle=Check("Light up the top edge",s.FrameGlowEnabled,v=>{s.FrameGlowEnabled=v;Preview();});
         AutomationProperties.SetAutomationId(toggle,nameof(Settings.FrameGlowEnabled));
         controls.Children.Add(toggle);
         controls.Children.Add(options);
+        controls.Children.Add(StudioNote("A soft light along the top edge of the screen that flows around the island. It is drawn under the island, never takes clicks and steps aside in games."));
 
         // Styles: each tile shows its own light; pointing at a tile tries it in the preview.
-        Heading(options,"Styles");
         var presets=new WrapPanel();UI.LocalizedName(presets,"Styles");
         var presetTiles=new List<(Button Button,Image Image,string Id)>();
         void PaintPresets(bool pictures)
@@ -128,10 +96,9 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetAutomationId(button,"frame-glow-preset-"+id);
             presetTiles.Add((button,image,id));presets.Children.Add(button);
         }
-        options.Children.Add(presets);
+        options.Children.Add(StudioRow("Styles",presets));
 
         // What glows: the edge, the island and each capsule can be switched on their own.
-        Heading(options,"What glows");
         var parts=new WrapPanel();UI.LocalizedName(parts,"What glows");
         var partChips=new List<(Button Button,string Id)>();
         bool PartOn(string id)=>id switch{"Edge"=>s.FrameGlowEdge,"Island"=>s.FrameGlowIsland,"LeftCapsule"=>s.FrameGlowLeftCapsule,"RightCapsule"=>s.FrameGlowRightCapsule,_=>s.FrameGlowActivities};
@@ -145,15 +112,13 @@ public sealed partial class SettingsWindow
             var button=Chip(title,"frame-glow-part-"+id,()=>{SetPart(id,!PartOn(id));PaintParts();Preview();Save();});
             partChips.Add((button,id));parts.Children.Add(button);
         }
-        options.Children.Add(parts);
-        var partNote=UI.Caption("Capsules glow while they are shown next to the island. The island glows when it sits near the top of the screen.",11,UI.Muted);
-        partNote.TextWrapping=TextWrapping.Wrap;partNote.Margin=new(0,2,0,0);options.Children.Add(partNote);
+        what.Children.Add(StudioRow("What glows",parts));
+        what.Children.Add(StudioNote("Capsules glow while they are shown next to the island. The island glows when it sits near the top of the screen."));
 
         // Colors: the style's own, the accent (it follows "Colors from music" too), the album cover or two colors of your own.
-        Heading(options,"Glow colors");
         var sources=new WrapPanel();UI.LocalizedName(sources,"Glow colors");
         var sourceChips=new List<(Button Button,string Id)>();
-        var custom=new StackPanel{Margin=new(0,4,0,0)};
+        var custom=new StackPanel();
         var sourceNote=UI.Caption("",11,UI.Muted);sourceNote.TextWrapping=TextWrapping.Wrap;sourceNote.Margin=new(0,2,0,0);
         void PaintSources()
         {
@@ -172,7 +137,7 @@ public sealed partial class SettingsWindow
             var button=Chip(title,"frame-glow-colors-"+id,()=>{s.FrameGlowColorSource=id;PaintSources();PaintPresets(true);Preview();Save();});
             sourceChips.Add((button,id));sources.Children.Add(button);
         }
-        options.Children.Add(sources);options.Children.Add(sourceNote);
+        tint.Children.Add(StudioRow("Glow colors",new StackPanel{Children={sources,sourceNote}}));
         var swatchButtons=new List<(Button Button,string Hex,bool First)>();
         void PaintSwatches()
         {
@@ -186,7 +151,6 @@ public sealed partial class SettingsWindow
         }
         foreach(var (first,title) in new[]{(true,"First color"),(false,"Second color")})
         {
-            var label=UI.Caption(title,11.5,SettingsTheme.Quiet);label.Margin=new(0,4,0,4);custom.Children.Add(label);
             var row=new WrapPanel();UI.LocalizedName(row,title);
             foreach(string hex in FrameGlowSwatches)
             {
@@ -198,33 +162,28 @@ public sealed partial class SettingsWindow
                 AutomationProperties.SetName(button,hex);AutomationProperties.SetAutomationId(button,"frame-glow-color"+(first?"1-":"2-")+hex.TrimStart('#'));
                 swatchButtons.Add((button,hex,first));row.Children.Add(button);
             }
-            custom.Children.Add(row);
+            custom.Children.Add(StudioRow(title,row));
         }
-        options.Children.Add(custom);
+        tint.Children.Add(custom);
 
-        Heading(options,"Light");
-        AddSlider(options,"Glow brightness",s.FrameGlowBrightness,20,100,v=>{s.FrameGlowBrightness=(int)v;Preview();},"%",5);
-        AddSlider(options,"Glow size",s.FrameGlowSize,50,250,v=>{s.FrameGlowSize=(int)v;Preview();},"%",5);
-        AddSlider(options,"Bright line at the edge",s.FrameGlowLine,0,200,v=>{s.FrameGlowLine=(int)v;Preview();},"%",5);
-        AddSlider(options,"Edge length",s.FrameGlowEdgeSpan,20,100,v=>{s.FrameGlowEdgeSpan=(int)v;Preview();},"%",5);
-        AddSlider(options,"Glow speed",s.FrameGlowSpeed,25,300,v=>{s.FrameGlowSpeed=(int)v;Preview();},"%",5);
-        options.Children.Add(Check("Breathe with the music",s.FrameGlowMusic,v=>{s.FrameGlowMusic=v;Preview();}));
+        AddSlider(light,"Glow brightness",s.FrameGlowBrightness,20,100,v=>{s.FrameGlowBrightness=(int)v;Preview();},"%",5);
+        AddSlider(light,"Glow size",s.FrameGlowSize,50,250,v=>{s.FrameGlowSize=(int)v;Preview();},"%",5);
+        AddSlider(light,"Bright line at the edge",s.FrameGlowLine,0,200,v=>{s.FrameGlowLine=(int)v;Preview();},"%",5);
+        AddSlider(light,"Edge length",s.FrameGlowEdgeSpan,20,100,v=>{s.FrameGlowEdgeSpan=(int)v;Preview();},"%",5);
+        AddSlider(light,"Glow speed",s.FrameGlowSpeed,25,300,v=>{s.FrameGlowSpeed=(int)v;Preview();},"%",5);
+        light.Children.Add(Check("Breathe with the music",s.FrameGlowMusic,v=>{s.FrameGlowMusic=v;Preview();}));
         // The same switch as on the activity capsules page: all glow settings now live together here.
-        options.Children.Add(Check("Capsule lighting",s.CapsuleAmbient,v=>{s.CapsuleAmbient=v;Preview();}));
+        light.Children.Add(Check("Capsule lighting",s.CapsuleAmbient,v=>{s.CapsuleAmbient=v;Preview();}));
 
-        Heading(options,"Smoothness");
         var rates=Settings.FrameGlowFrameRates;
         var (smooth,_)=Segmented("Glow smoothness",["Economy","Smooth"],Math.Max(0,Array.IndexOf(rates,s.FrameGlowFrameRate)),index=>{s.FrameGlowFrameRate=rates[index];Save();});
         smooth.HorizontalAlignment=HorizontalAlignment.Left;AutomationProperties.SetAutomationId(smooth,nameof(Settings.FrameGlowFrameRate));
-        options.Children.Add(smooth);
-        var rateNote=UI.Caption("Economy moves the light 30 times a second, Smooth 60. A still style draws once and then costs nothing.",11,UI.Muted);
-        rateNote.TextWrapping=TextWrapping.Wrap;rateNote.Margin=new(0,6,0,0);options.Children.Add(rateNote);
+        behavior.Children.Insert(0,StudioRow("Glow smoothness",smooth,"Economy moves the light 30 times a second, Smooth 60. A still style draws once and then costs nothing.",below:false));
 
-        Heading(options,"When to step aside");
-        options.Children.Add(Check("Hide in full-screen apps",s.FrameGlowPauseFullscreen,v=>s.FrameGlowPauseFullscreen=v));
-        options.Children.Add(Check("Hide during games and in Gaming mode",s.FrameGlowPauseGames,v=>s.FrameGlowPauseGames=v));
-        options.Children.Add(Check("Stand still on battery power",s.FrameGlowStillOnBattery,v=>s.FrameGlowStillOnBattery=v));
-        options.Children.Add(Check("Hide the glow from screenshots and screen sharing",s.FrameGlowHideFromCapture,v=>s.FrameGlowHideFromCapture=v));
+        behavior.Children.Add(Check("Hide in full-screen apps",s.FrameGlowPauseFullscreen,v=>s.FrameGlowPauseFullscreen=v));
+        behavior.Children.Add(Check("Hide during games and in Gaming mode",s.FrameGlowPauseGames,v=>s.FrameGlowPauseGames=v));
+        behavior.Children.Add(Check("Stand still on battery power",s.FrameGlowStillOnBattery,v=>s.FrameGlowStillOnBattery=v));
+        behavior.Children.Add(Check("Hide the glow from screenshots and screen sharing",s.FrameGlowHideFromCapture,v=>s.FrameGlowHideFromCapture=v));
 
         string reason=app.FrameGlow?.PauseReason??"";
         if(app.Settings.FrameGlowEnabled&&reason.Length>0&&reason!="Off")
@@ -242,7 +201,6 @@ public sealed partial class SettingsWindow
             status.TextWrapping=TextWrapping.Wrap;status.Margin=new(0,10,0,0);controls.Children.Add(status);
         }
 
-        page.Children.Add(body);
         PaintPresets(true);PaintParts();PaintSources();PaintSwatches();Preview();
     }
 }
