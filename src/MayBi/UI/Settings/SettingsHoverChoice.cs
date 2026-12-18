@@ -17,7 +17,7 @@ partial class SettingsWindow
     // Choices whose selection rebuilds the page: hovering them would pull the pill from under the pointer.
     private readonly HashSet<string> hoverRebuilds=new(StringComparer.Ordinal);
 
-    private static readonly string[] HoverSkipped=["Running applications","Application labels","Display to configure"];
+    private static readonly string[] HoverSkipped=["Running applications","Application labels","Display to configure","MayBi Start display"];
 
     // Mockup 2: resting on a pill shows that choice in the preview; leaving returns the chosen one.
     // It goes through the ordinary selection, so it only ever touches the draft, and a click keeps it.

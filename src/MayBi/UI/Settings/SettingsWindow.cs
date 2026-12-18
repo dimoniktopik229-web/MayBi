@@ -287,7 +287,7 @@ public sealed partial class SettingsWindow : StableWindow
             SetSaveFeedback("No unapplied changes");
             return;
         }
-        if(draftPending)return;
+        if(draftPending){UpdateChangesPill();return;}
         draftPending=true;
         UpdateDraftActions();
         saveIndicator.Fill=SettingsTheme.Quiet;
