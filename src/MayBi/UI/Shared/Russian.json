@@ -10886,5 +10886,14 @@
   "Close {0} window (one)": "Закрыть {0} окно",
   "Close {0} windows (few)": "Закрыть {0} окна",
   "Close {0} windows": "Закрыть {0} окон",
-  "Untitled window": "Окно без названия"
+  "Untitled window": "Окно без названия",
+  "used": "занято",
+  "Free {0}": "Свободно {0}",
+  "Waiting for memory data": "Ожидание данных памяти",
+  "Using the most memory": "Больше всего памяти",
+  "Waiting for process data": "Ожидание данных процессов",
+  "Show in Start": "Показывать в Пуске",
+  "all": "все",
+  "none": "ничего",
+  "{0} MHz": "{0} МГц"
 }
