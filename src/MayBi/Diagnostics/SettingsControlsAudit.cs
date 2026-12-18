@@ -178,10 +178,15 @@ internal static class SettingsControlsAudit
         app.Settings.HomePinnedSettings=["dock.library-icon-size","appearance.island-opacity","island.hover-preview"];app.ChangeSettings();
         var window=new SettingsWindow(app){Width=1230,Height=750,ShowActivated=false,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.Manual,Left=-20000,Top=0};
         typeof(SettingsWindow).GetField("fittingBounds",Hidden)!.SetValue(window,true);
+        // A build machine's screen can be narrower than the window; Windows would then shrink it to the screen.
+        window.SourceInitialized+=(_,_)=>System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(window).Handle)?.AddHook(AnySize);
         window.Show();
         try
         {
-            await Task.Delay(600);
+            await Task.Delay(300);
+            window.Width=1231;window.Height=751;window.UpdateLayout();window.Width=1230;window.Height=750;
+            await Task.Delay(300);
+            check($"Settings shots are {((FrameworkElement)window.Content).ActualWidth:0} px wide",((FrameworkElement)window.Content).ActualWidth>=1200);
             var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
             // "--settings-pages=Layout,Motion" shoots only those pages, so several runs can share the work.
             string[] wanted=Environment.GetCommandLineArgs().FirstOrDefault(a=>a.StartsWith("--settings-pages=",StringComparison.Ordinal)) is {} pages
@@ -228,6 +233,14 @@ internal static class SettingsControlsAudit
             }
         }
         finally{File.WriteAllLines(Path.Combine(directory,"rows-without-art.txt"),SettingsWindow.RowsWithoutArt.Order());window.Close();}
+    }
+
+    // WM_GETMINMAXINFO: allow a window larger than the screen, so every shot has the size of the mockups.
+    private static IntPtr AnySize(IntPtr hwnd,int message,IntPtr wparam,IntPtr lparam,ref bool handled)
+    {
+        if(message!=0x0024)return IntPtr.Zero;
+        System.Runtime.InteropServices.Marshal.WriteInt32(lparam,32,8000);System.Runtime.InteropServices.Marshal.WriteInt32(lparam,36,8000);
+        return IntPtr.Zero;
     }
 
     private static JsonObject Snapshot(Settings settings)=>(JsonObject)JsonSerializer.SerializeToNode(settings)!;
