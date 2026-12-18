@@ -359,6 +359,7 @@ public sealed partial class SettingsWindow
         };
         if(mini!=null)AppearanceOptions.Decorate(box,mini,Draft,options.Select(option=>option.Id).ToArray());
         box.SelectionChanged+=(_,_)=>{if(box.SelectedIndex>=0){changed(options[box.SelectedIndex].Id);if(updatesSettings)Save();}};
+        if(updatesSettings && options.Any(x=>x.Id.Equals(value,StringComparison.OrdinalIgnoreCase)))PreviewChoiceOnHover(box,options,changed);
         panel.Children.Add(box);
         return box;
     }
