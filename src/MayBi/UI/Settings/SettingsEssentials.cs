@@ -25,7 +25,7 @@ public sealed partial class SettingsWindow
         ["System"]=new[]{"Clock"},
         ["StartMenu"]=new[]{"MayBi Start","Start monitoring","Search phrases"},
         ["MayDock"]=new[]{"Independent displays","MayDock","Utility icons","Pinned items","Application library","Original Windows taskbars"},
-        ["MayStage"]=new[]{"Independent displays","Stage placement and visibility","Stage thumbnails","Stage look","Window arranging","Stage groups","MayStage app rules"},
+        ["MayStage"]=new[]{"Independent displays","Stage placement and visibility","Stage thumbnails","Always on top","Stage look","Window arranging","Stage groups","MayStage app rules"},
         ["Launch"]=new[]{"Shortcuts"}
     };
     // These pages already show their detailed controls when opened directly.

@@ -922,6 +922,7 @@ internal sealed partial class MayDockWindow:DockSurface
         private readonly IMayDockSurfaceSettings settings;
         private readonly string? sampleCaption;
         private readonly Settings themeSettings;
+        private readonly Border pinBadge=WindowPins.Badge();
         private readonly TranslateTransform hop=new();
         private readonly Border attention=new(){Width=6,Height=6,CornerRadius=new(3),HorizontalAlignment=HorizontalAlignment.Left,
             VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false,Visibility=Visibility.Collapsed};
@@ -987,6 +988,7 @@ internal sealed partial class MayDockWindow:DockSurface
             }
             count=UI.Text("",10,MayFinderAppearance.Ink);count.FontWeight=FontWeights.SemiBold;
             var badge=new Border{CornerRadius=new(7),Background=MayFinderAppearance.Surface,BorderBrush=MayFinderAppearance.Line,BorderThickness=new(.7),Padding=new(4,1,4,1),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Child=count};lifted.Children.Add(badge);count.Text="";badge.Visibility=Visibility.Collapsed;CountBadge=badge;
+            lifted.Children.Add(pinBadge);
             var edge=settings.MayDockEdge;
             indicator=new Border{Width=horizontal?8:2,Height=horizontal?2:8,Margin=edge switch{"Top"=>new(0,0,0,4),"Left"=>new(0,0,4,0),"Right"=>new(4,0,0,0),_=>new(0,4,0,0)},CornerRadius=new(1),Background=MayFinderAppearance.Muted,Opacity=0,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
             if(indicatorStyle=="Count")
@@ -1036,7 +1038,9 @@ internal sealed partial class MayDockWindow:DockSurface
         private (int Count,bool Active,bool Preview,string Caption,Color? Accent,int Unread,bool Attention)? lastVisual;
         internal void Update(DockEntry item,IntPtr foreground)
         {
-            Entry=item;int n=item.Windows.Length;bool active=item.Windows.Any(w=>w.Handle==foreground);
+            Entry=item;int n=item.Windows.Length;
+            pinBadge.Visibility=owner?.app.PinnedWindows is {} pins&&item.Windows.Any(pins.Pinned)?Visibility.Visible:Visibility.Collapsed;
+            bool active=item.Windows.Any(w=>w.Handle==foreground);
             string caption=owner?.ItemName(ItemId(item),item.Shortcut.Name)??sampleCaption??item.Shortcut.Name;
             var palette=Accessibility.HighContrast||ThemePalette.UsesDefault(ThemeSurface.Dock,themeSettings)&&!ThemePalette.FollowsMusic(ThemeSurface.Dock,themeSettings)
                 ?null:ThemePalette.LiveAccentBrush(ThemeSurface.Dock,themeSettings);

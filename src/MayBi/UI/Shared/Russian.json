@@ -3900,7 +3900,7 @@
   "Al pasar el cursor": "Пасар эль курсор",
   "Almacenamiento local": "Местный Альмасенамиенто",
   "Alto contraste": "Альтовый контраст",
-  "Always on top": "Всегда на высоте",
+  "Always on top": "Поверх остальных окон",
   "An interface is unavailable": "Интерфейс недоступен.",
   "Anda dapat menambahkan hingga 40 pintasan.": "Анда дапат менамбахкан хинга 40 пинтасан.",
   "Anda menggunakan versi stabil terbaru.": "И снова стабильная версия.",
@@ -8808,6 +8808,7 @@
   "Included in light coverage": "В списке подсветки",
   "Excluded from light coverage": "Вне списка подсветки",
   "MayBi accent": "Акцент MayBi",
+  "Use MayBi accent": "Использовать акцент MayBi",
   "Own color": "Свой цвет",
   "Two own colors": "Два своих цвета",
   "Two album colors": "Два цвета обложки",
@@ -10871,5 +10872,12 @@
   "Show active devices at the edge of the closed island. Hover for app names.": "На краю закрытого острова видны активные устройства. Наведите указатель, чтобы узнать приложения.",
   "Include microphone use when the indicator is on.": "Показывать использование микрофона, когда индикатор включён.",
   "Camera and microphone": "Камера и микрофон",
-  "Camera": "Камера"
+  "Camera": "Камера",
+  "Highlight pinned windows": "Подсвечивать закреплённые окна",
+  "Pinned window border color": "Цвет рамки закреплённых окон",
+  "Windows running as administrator cannot be pinned.": "Нельзя закрепить окно приложения, запущенного от имени администратора.",
+  "MayBi cannot verify this window’s permissions.": "MayBi не удалось проверить права этого окна.",
+  "This window is already kept on top by another app.": "Другое приложение уже удерживает это окно поверх остальных.",
+  "Window highlight": "Подсветка окна",
+  "Choose the border of windows pinned above others.": "Настройте рамку окон, закреплённых поверх остальных."
 }

@@ -17,6 +17,7 @@ internal static class SettingsRowIcons
         ["Bounce when an app needs attention"]="M4 20 H20 M6 14 H18 V18 H6 Z M12 10 V3 M8 7 L12 3 L16 7",
         ["Camera and microphone indicator"]="M3 6 H15 V18 H3 Z M15 10 L21 7 V17 L15 14 M6 9 H8",
         ["Show for microphone"]="M9 6 A3 3 0 0 1 15 6 V11 A3 3 0 0 1 9 11 Z M5 10 A7 7 0 0 0 19 10 M12 17 V21 M9 21 H15",
+        ["Highlight pinned windows"]="M3 4 H21 V20 H3 Z M9 7 H15 M10 7 V11 L8 13 H16 L14 11 V7 M12 13 V17",
         ["Dock icon size"]="M7 9 H17 V19 H7 Z M3 7 V3 H7 M21 7 V3 H17 M3 21 H5 M19 21 H21",
         ["Pinned section icon size"]="M5 10 H15 V20 H5 Z M17 3 L21 7 M18 4 L15 9 M20 6 L15 9 M15 9 L13 11 M19 15 V20 H14",
         ["Running section icon size"]="M6 4 H18 V16 H6 Z M11 20 H13 M2 10 V4 H4 M22 10 V4 H20",
