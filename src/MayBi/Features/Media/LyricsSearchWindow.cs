@@ -16,12 +16,13 @@ internal sealed class LyricsSearchWindow : StableWindow
         var panel=new StackPanel{Margin=new(20)};Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         panel.Children.Add(UI.Heading(Localization.Text("Choose lyrics provider"),21));
         panel.Children.Add(UI.Text(Localization.Text("Tap a provider to fetch lyrics, then choose a synced version."),12,UI.Muted));
-        int selectedSource=app.Lyrics.Result.Status.Contains("BiniLyrics",StringComparison.Ordinal)?1:app.Lyrics.Result.Status.Contains("custom API",StringComparison.Ordinal)?2:0;Button? search=null;
+        var current=app.Lyrics.Current(title,artist,duration);
+        int selectedSource=current.Status.Contains("BiniLyrics",StringComparison.Ordinal)?1:current.Status.Contains("custom API",StringComparison.Ordinal)?2:0;Button? search=null;
         var endpoint=UI.Input("Compatible API base URL","");endpoint.MaxLength=2048;endpoint.Visibility=Visibility.Collapsed;
         string[] sources={"LRCLIB","BiniLyrics","Custom LRCLIB-compatible API"};
         for(int i=0;i<sources.Length;i++)
         {
-            int selected=i;var labels=new StackPanel();labels.Children.Add(UI.Text(sources[i],14));labels.Children.Add(UI.Text(i==selectedSource && app.Lyrics.Result.Lines.Length>0?Localization.Text("Current provider"):i==2?Localization.Text("Enter your server URL"):Localization.Text("Tap to fetch"),11,UI.Muted));
+            int selected=i;var labels=new StackPanel();labels.Children.Add(UI.Text(sources[i],14));labels.Children.Add(UI.Text(i==selectedSource && current is {State:LyricState.Found,Lines.Length:>0}?Localization.Text("Current provider"):i==2?Localization.Text("Enter your server URL"):Localization.Text("Tap to fetch"),11,UI.Muted));
             var row=new RadioButton{Content=labels,GroupName="LyricsProviders",IsChecked=i==selectedSource,Padding=new(12),Margin=new(0,8,0,0),HorizontalContentAlignment=HorizontalAlignment.Stretch};UI.Named(row,"Fetch lyrics from "+sources[i]);
             row.Click+=(_,_)=>{selectedSource=selected;endpoint.Visibility=selected==2?Visibility.Visible:Visibility.Collapsed;if(selected!=2)search?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));};panel.Children.Add(row);
         }
