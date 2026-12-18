@@ -10865,5 +10865,11 @@
   "Notification counts on icons": "Число уведомлений на значках",
   "Bounce when an app needs attention": "Подпрыгивать, когда приложение просит внимания",
   "To show counts, turn on Notifications from other apps": "Для счётчиков включите «Уведомления других приложений»",
-  "Allow notification access in Windows to show counts": "Для счётчиков разрешите доступ к уведомлениям в Windows"
+  "Allow notification access in Windows to show counts": "Для счётчиков разрешите доступ к уведомлениям в Windows",
+  "Camera and microphone indicator": "Индикатор камеры и микрофона",
+  "Show for microphone": "Показывать для микрофона",
+  "Show active devices at the edge of the closed island. Hover for app names.": "На краю закрытого острова видны активные устройства. Наведите указатель, чтобы узнать приложения.",
+  "Include microphone use when the indicator is on.": "Показывать использование микрофона, когда индикатор включён.",
+  "Camera and microphone": "Камера и микрофон",
+  "Camera": "Камера"
 }
