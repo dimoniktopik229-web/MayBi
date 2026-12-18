@@ -159,6 +159,7 @@ internal static class Icons
     };
     private static readonly System.Collections.Generic.Dictionary<string,Geometry> geometries=new();
     private static Geometry IconGeometry(string data){lock(geometries){if(geometries.TryGetValue(data,out var geometry))return geometry;geometry=Geometry.Parse(data);geometry.Freeze();geometries.Add(data,geometry);return geometry;}}
+    internal static IEnumerable<string> Names=>System.Linq.Enumerable.Union(NavigationPaths.Keys,Paths.Keys);
     public static FrameworkElement Create(string name,double size=20,Brush? color=null)
     {
         if(Accessibility.HighContrast)color=SystemColors.WindowTextBrush;
