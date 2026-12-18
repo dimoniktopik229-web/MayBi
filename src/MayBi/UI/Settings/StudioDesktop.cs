@@ -62,7 +62,7 @@ internal sealed partial class StudioDesktop : Grid
             this.card=true;
             screenWidth=Math.Min(screenWidth,cardScreen);
             selected="";
-            screenHeight=Math.Round(screenWidth*size.Height/size.Width);
+            screenHeight=CardHeight(screenWidth,size);
             IsHitTestVisible=false;
         }
         screen=new Canvas{Width=screenWidth,Height=screenHeight,ClipToBounds=true,
@@ -117,10 +117,13 @@ internal sealed partial class StudioDesktop : Grid
     // Draws the page's own elements onto the extras layer after each repaint.
     internal Action<Canvas,Settings>? Decorate;
 
+    // Keep room for both desktop margins (16), the taskbar (24) and a usable dock on very wide cards.
+    internal static double CardHeight(double width,Size viewport)=>Math.Max(64,Math.Round(width*viewport.Height/viewport.Width));
+
     private void Fit()
     {
         if(ActualWidth<1||ActualHeight<1)return;
-        double height=Math.Round(screenWidth*ActualHeight/ActualWidth);
+        double height=CardHeight(screenWidth,RenderSize);
         if(Math.Abs(height-screenHeight)<2)return;
         screenHeight=height;
         foreach(var layer in new FrameworkElement[]{screen,dockLayer,extras,chrome,shade})layer.Height=height;
@@ -155,7 +158,8 @@ internal sealed partial class StudioDesktop : Grid
     {
         draft=s;
         dockLayer.Children.Clear();
-        if(s.MayDockEnabled)PanelSettingPreviewScene.DrawDockOn(dockLayer,s);
+        var dock=DockSurface??s;
+        if(dock.MayDockEnabled)PanelSettingPreviewScene.DrawDockOn(dockLayer,s,dock);
         PaintIsland(s);
         PaintNotifications(s);
         PaintExtras(s);
@@ -177,6 +181,7 @@ internal sealed partial class StudioDesktop : Grid
     internal bool CapsuleIsland;
     // MayDock's own close-up: the dock is outlined and labelled with its icon size.
     internal bool ShowDockSize;
+    internal IMayDockSurfaceSettings? DockSurface;
 
     private void DrawCapsule(Settings s)
     {
@@ -192,6 +197,7 @@ internal sealed partial class StudioDesktop : Grid
     private void DrawDockSize(Settings s)
     {
         if(!ReferenceEquals(draft,s))return;
+        int iconSize=(DockSurface??s).MayDockIconSize;
         // As in the mockup, one application icon carries the accent frame and the size above it.
         var icons=new System.Collections.Generic.List<Rect>();
         void Walk(DependencyObject parent)
@@ -199,7 +205,7 @@ internal sealed partial class StudioDesktop : Grid
             for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
             {
                 var child=VisualTreeHelper.GetChild(parent,i);
-                if(child is Image {IsVisible:true} image&&image.ActualWidth>=s.MayDockIconSize*.6)
+                if(child is Image {IsVisible:true} image&&image.ActualWidth>=iconSize*.6)
                     icons.Add(image.TransformToAncestor(dockLayer).TransformBounds(new Rect(image.RenderSize)));
                 else Walk(child);
             }
@@ -211,7 +217,7 @@ internal sealed partial class StudioDesktop : Grid
         var outline=new Border{Width=icon.Width+8,Height=icon.Height+8,CornerRadius=new(14),BorderBrush=accent,BorderThickness=new(2.5)};
         Canvas.SetLeft(outline,icon.Left-4);Canvas.SetTop(outline,icon.Top-4);
         var chip=new Border{Width=76,Height=22,CornerRadius=new(11),Background=UI.Brush("#D0141416"),
-            Child=new TextBlock{Text=s.MayDockIconSize.ToString()+" "+Localization.Text("px"),FontSize=11,Foreground=accent,
+            Child=new TextBlock{Text=iconSize.ToString()+" "+Localization.Text("px"),FontSize=11,Foreground=accent,
                 HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
         Canvas.SetLeft(chip,icon.Left+(icon.Width-76)/2);Canvas.SetTop(chip,icon.Top-40);
         extras.Children.Add(outline);extras.Children.Add(chip);

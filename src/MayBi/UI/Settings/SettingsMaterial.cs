@@ -46,9 +46,11 @@ public sealed partial class SettingsWindow
         // do not rebuild controls or attach a continuous rendering callback.
         Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>{if(IsVisible)foreach(var scene in settingExamples)scene.InvalidateVisual();});
     }
+    private readonly Border settingsReadingSurface=new(){IsHitTestVisible=false};
+
     private void ApplySettingsReadingMaterials()
     {
-        bool transparent=MaterialResult.Native||MaterialResult.Actual=="Simulated glass";
+        settingsReadingSurface.Background=null;
         ApplyNavigationReadingMaterial();
         if(Accessibility.HighContrast)
         {
@@ -57,17 +59,17 @@ public sealed partial class SettingsWindow
             return;
         }
         bool light=MayFinderAppearance.Light;
-        // Mockup v3-6: glass belongs over pictures only. Reading panels and the sidebar stay solid under
-        // Mica, Acrylic and simulated glass; the window transparency setting is the way to see through.
-        if(settingsChromeFrame!=null)settingsChromeFrame.Background=SettingsWindowPaint(light,transparent);
+        // Only the chrome reveals the compositor. Keep a solid backing under the form and editor.
+        if(settingsChromeFrame!=null)settingsChromeFrame.Background=SettingsWindowPaint(light,SettingsUsesGlass,MaterialResult.Native);
+        if(MaterialResult.Native)settingsReadingSurface.Background=SettingsWindowPaint(light,true);
         Background=Brushes.Transparent;
         var tone=SettingsTheme.Tone("#191918","#EDE9E2",.008);
-        var bar=SettingsTheme.Paint(tone);
+        var bar=MaterialResult.Native?Brushes.Transparent:SettingsTheme.Paint(tone);
         settingsNavigationBar.Background=bar;
         if(settingsFooter!=null)settingsFooter.Background=bar;
     }
 
-    private static Brush SettingsWindowPaint(bool light,bool glass)
+    internal static Brush SettingsWindowPaint(bool light,bool glass,bool native=false)
     {
         var area=new RectangleGeometry(new Rect(0,0,1,1));
         var drawing=new DrawingGroup();
@@ -88,7 +90,7 @@ public sealed partial class SettingsWindow
         }
         Glow(ambient,new(.1,-.12),1.04,.80,glass?.07:.08);
         Glow(secondary,new(.94,.45),.61,.62,0);
-        var result=new DrawingBrush(drawing){Stretch=Stretch.Fill};
+        var result=new DrawingBrush(drawing){Stretch=Stretch.Fill,Opacity=native?.75:1};
         result.Freeze();
         return result;
     }

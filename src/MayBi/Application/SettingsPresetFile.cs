@@ -234,7 +234,8 @@ internal static class SettingsPresetFile
 
     private static Settings Defaults()
     {
-        var defaults = new Settings();
+        // The v1 "defaults" base predates peach. New links must write peach explicitly.
+        var defaults = new Settings { UiAccent = SettingsTheme.LegacyDefaultAccent };
         defaults.Normalize();
         return defaults;
     }

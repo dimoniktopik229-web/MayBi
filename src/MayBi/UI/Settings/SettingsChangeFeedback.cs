@@ -48,6 +48,7 @@ internal static class SettingsChangeFeedback
         ["AmbientDirection"]="Light direction",["AmbientBalance"]="Two-color balance",["AmbientHeight"]="Light reach",["AmbientSoftness"]="Light softness",
         ["AmbientSpread"]="Light spread",["AmbientAudioResponse"]="React to music",["AmbientSensitivity"]="Light sensitivity",["AmbientMotion"]="Light movement",
         ["WindowsTaskbarHideEnabled"]="Allow hiding Windows taskbars",["MayDockRespectTaskbar"]="Keep clear of Windows taskbar",["StartMenuWinKey"]="Win opens MayBi Start",
+        ["MayDockIconSize"]="Dock icon size",["MayDockSpacing"]="Dock icon spacing",["MayDockDisplayProfiles"]="Independent displays",
         ["ExplorerStyleEnabled"]="MayBi styling for Windows Explorer",
         ["FileManagerProvider"]="File manager",
         ["ExplorerReplacementEnabled"]="Use the selected file manager in Windows",
@@ -66,6 +67,7 @@ internal static class SettingsChangeFeedback
         ["HoverViews"]="Hover pages",["Tools"]="Tools & order",["Shortcuts"]="Shortcuts",
         ["Performance"]="Animation performance",["AutoStart"]="Start with Windows",["SettingsShowAll"]="Show all settings"
     };
+    internal static string Label(string key)=>Labels.GetValueOrDefault(key)??Regex.Replace(key,"(?<=[a-z0-9])([A-Z])"," $1");
     internal static string Describe(JsonElement before,Settings settings)=>Describe(before,JsonSerializer.SerializeToElement(settings));
     internal static string Describe(JsonElement before,JsonElement after)
     {
@@ -73,7 +75,7 @@ internal static class SettingsChangeFeedback
         foreach(var property in after.EnumerateObject())
         {
             if(before.TryGetProperty(property.Name,out var old) && old.GetRawText()==property.Value.GetRawText())continue;
-            string label=Labels.GetValueOrDefault(property.Name)??Regex.Replace(property.Name,"(?<=[a-z0-9])([A-Z])"," $1");
+            string label=Label(property.Name);
             string value=property.Value.ValueKind switch
             {
                 JsonValueKind.True=>Localization.Text("On"),JsonValueKind.False=>Localization.Text("Off"),
