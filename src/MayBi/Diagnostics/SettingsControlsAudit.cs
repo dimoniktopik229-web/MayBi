@@ -291,7 +291,7 @@ internal static class SettingsControlsAudit
     private static void IconSheet(string directory)
     {
         var wrap=new WrapPanel{Width=1200,Background=SettingsTheme.Void};
-        foreach(string identity in SettingsRowIcons.All.Keys)
+        foreach(string identity in SettingsRowIcons.All.Keys.Concat(SettingsRowPictures.ByRow.Keys))
         {
             var name=UI.Text(Localization.Text(identity),9,SettingsTheme.Quiet);name.TextWrapping=TextWrapping.Wrap;name.TextAlignment=TextAlignment.Center;name.Height=36;
             var badge=SettingsRowIcons.Badge(identity)!;badge.HorizontalAlignment=HorizontalAlignment.Center;badge.Margin=new(0,8,0,4);
