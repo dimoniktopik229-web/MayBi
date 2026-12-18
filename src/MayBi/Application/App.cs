@@ -159,6 +159,8 @@ public sealed partial class App : Application
         // Write the report before anything else can fail: the next start tells the user it exists.
         if(args.ExceptionObject is Exception fatal)CrashReports.Write(Store?.DirectoryPath,CrashKind.Fatal,fatal);
         try{if(tray!=null)tray.Visible=false;}catch{}
+        // Isolated test runs must never put a Windows error dialog on the user's screen.
+        if(diagnosticMode)Environment.Exit(1);
     }
     // After startup settles: tell the user once about a crash report from an earlier run, and copy any
     // MayBi failures Windows recorded (services, lock screen) into a local report. Nothing leaves the PC.

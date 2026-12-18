@@ -24,6 +24,12 @@ internal static class SelfTests
             if(reportAt>=0 && reportAt+1<args.Length)File.WriteAllLines(args[reportAt+1],checks);
             Environment.ExitCode=failed==0?0:1;
         }
+        // A fault outside a single test ends the run with a report, never with a Windows error dialog.
+        AppDomain.CurrentDomain.UnhandledException+=(_,e)=>
+        {
+            try{failed++;checks.Add("FAIL  Self-test run aborted: "+e.ExceptionObject);Finish();}catch{}
+            Environment.Exit(1);
+        };
         WeatherRefreshTests.Run(Test);MediaPlaybackTests.Run(Test);
         AppearanceThemeTests.Run(Test);ClosedDockClockTests.Run(Test);
         ActivityToolsTests.Run(Test);QuickAccessSettingsTests.Run(Test);
@@ -102,7 +108,7 @@ internal static class SelfTests
         Test("App resources retain installer notices, theme and icon after source relocation",()=>
         {
             var assembly=typeof(App).Assembly;
-            foreach(string name in new[]{"LICENSE","NAudio-LICENSE.txt","LUCIDE-LICENSE.txt","DOTNET-LICENSE.txt","DOTNET-ThirdPartyNotices.txt"})
+            foreach(string name in new[]{"LICENSE","INTER-OFL.txt","NAudio-LICENSE.txt","LUCIDE-LICENSE.txt","DOTNET-LICENSE.txt","DOTNET-ThirdPartyNotices.txt"})
             {using var notice=assembly.GetManifestResourceStream("MayBi."+name);Assert(notice is {Length:>0},"Missing embedded notice: "+name);}
             using var packed=assembly.GetManifestResourceStream("MayBi.g.resources");Assert(packed!=null,"Missing WPF resource bundle");
             using var reader=new System.Resources.ResourceReader(packed!);

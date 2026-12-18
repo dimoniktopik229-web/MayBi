@@ -32,6 +32,14 @@ UI.LocalizedName(border,"Lyrics source popover");popup.Child=border;popup.Placem
         popup.Closed+=(_,_)=>{System.Threading.Interlocked.Decrement(ref openPopups);pending?.Cancel();menu.Children.Clear();AutomationPropertiesStatus(false);};Unloaded+=(_,_)=>{popup.IsOpen=false;pending?.Cancel();};
         viewport.PreviewMouseWheel+=(_,e)=>{viewport.ScrollToVerticalOffset(viewport.VerticalOffset-e.Delta*.35);e.Handled=true;};
     }
+    // The island's lyrics card shows the same menu behind a «Song lyrics» pill.
+    internal void AsCardHeader()
+    {
+        var glyph=Icons.Create("lyrics",13,Brushes.White);glyph.Margin=new(0,0,7,0);var chevron=Icons.Create("chevron",8,UI.Muted);chevron.Margin=new(7,0,0,0);
+        var caption=UI.Caption("Song lyrics",12);caption.FontWeight=FontWeights.Medium;caption.TextWrapping=TextWrapping.NoWrap;
+        trigger.Content=UI.Row(glyph,caption,chevron);trigger.Height=trigger.MinHeight=28;trigger.Padding=new(12,0,12,0);trigger.Margin=new(0);trigger.Tag=new CornerRadius(14);
+        trigger.Background=UI.Brush("#12FFFFFF");trigger.BorderThickness=new(0);HorizontalAlignment=HorizontalAlignment.Left;
+    }
     private void AutomationPropertiesStatus(bool open)=>System.Windows.Automation.AutomationProperties.SetItemStatus(trigger,open?"Expanded":"Collapsed");
     private void Heading(string text){var label=UI.Text(text,11,UI.Muted);label.Margin=new(4,2,4,8);menu.Children.Add(label);}
     private Button Row(string name,string detail,Action click,bool selected=false)

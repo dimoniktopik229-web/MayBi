@@ -2,6 +2,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using Forms=System.Windows.Forms;
@@ -20,8 +21,8 @@ internal static class DockEditGrip
     {
         var handle=new Thumb{Width=move?42:16,Height=move?9:16,Background=Brushes.Transparent};
         var shape=new FrameworkElementFactory(typeof(Border));
-        shape.SetValue(Border.BackgroundProperty,UI.Brush("#989DA7"));
-        shape.SetValue(Border.CornerRadiusProperty,new CornerRadius(2));
+        shape.SetResourceReference(Border.BackgroundProperty,"ControlText");
+        shape.SetValue(Border.CornerRadiusProperty,new CornerRadius(3));
         shape.SetValue(FrameworkElement.WidthProperty,move?26d:6d);
         shape.SetValue(FrameworkElement.HeightProperty,move?3d:6d);
         shape.SetValue(UIElement.OpacityProperty,.7);
@@ -44,7 +45,8 @@ public sealed partial class OverlayWindow
         Thumb Grip(string name,Cursor cursor,bool move,bool left=false)
         {
             var handle=DockEditGrip.Create(move);
-            handle.Cursor=cursor;handle.Focusable=true;handle.ToolTip=name+" · arrow keys adjust · Esc cancels";UI.Named(handle,name);
+            handle.Cursor=cursor;handle.Focusable=true;
+            handle.ToolTip=Localization.Text(name)+Localization.Text(" · arrow keys adjust · Esc cancels");UI.LocalizedName(handle,name);
             dockHandles.Children.Add(handle);
             handle.DragStarted+=(_,_)=>
             {
@@ -109,8 +111,39 @@ public sealed partial class OverlayWindow
         moveGrip=Grip("Move island",Cursors.SizeAll,true);resizeLeft=Grip("Resize island from left",Cursors.SizeNESW,false,true);resizeRight=Grip("Resize island from right",Cursors.SizeNWSE,false);
         root.Children.Add(dockHandles);surface.ContourChanged+=RefreshDockHandles;root.SizeChanged+=(_,_)=>RefreshDockHandles();app.SettingsChanged+=RefreshDockHandles;
         PreviewKeyDown+=(_,_)=>RefreshDockHandles();PreviewKeyUp+=(_,_)=>RefreshDockHandles();
-        var menu=new ContextMenu();var unlock=new MenuItem{Header=Localization.Text("Move & resize island"),IsCheckable=true};unlock.Click+=(_,_)=>ToggleDockEditing();menu.Opened+=(_,_)=>unlock.IsChecked=app.Settings.DockUnlocked;menu.Items.Add(unlock);compact.ContextMenu=menu;
+        compact.ContextMenu=DockEditMenu();
         RefreshDockHandles();
+    }
+
+    private ContextMenu DockEditMenu()
+    {
+        const string name="Move & resize island";
+        var menu=new ContextMenu{FontFamily=IslandMockupStyle.Font,Padding=new(6)};
+        var unlock=new MenuItem{Header=Localization.Text(name),IsCheckable=true,FontWeight=FontWeights.Medium};
+        UI.LocalizedName(unlock,name);
+        // Keep the native MenuItem as the single keyboard and click target. The
+        // shared switch only displays its checked state, replacing the checkmark.
+        var toggle=new FrameworkElementFactory(typeof(CheckBox));
+        toggle.SetResourceReference(StyleProperty,"SettingsSwitch");
+        toggle.SetValue(IsHitTestVisibleProperty,false);
+        toggle.SetValue(FocusableProperty,false);
+        toggle.SetValue(MarginProperty,new Thickness(12,0,12,0));
+        toggle.SetValue(ContentControl.ContentProperty,new TemplateBindingExtension(MenuItem.HeaderProperty));
+        toggle.SetValue(Control.ForegroundProperty,new TemplateBindingExtension(MenuItem.ForegroundProperty));
+        toggle.SetBinding(ToggleButton.IsCheckedProperty,new Binding(nameof(MenuItem.IsChecked)){RelativeSource=RelativeSource.TemplatedParent,Mode=BindingMode.OneWay});
+        var face=new FrameworkElementFactory(typeof(Border));
+        face.SetValue(Border.CornerRadiusProperty,new CornerRadius(14));
+        face.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(MenuItem.BackgroundProperty));
+        face.AppendChild(toggle);
+        var template=new ControlTemplate(typeof(MenuItem)){VisualTree=face};
+        var highlight=new Trigger{Property=MenuItem.IsHighlightedProperty,Value=true};
+        highlight.Setters.Add(new Setter(BackgroundProperty,new DynamicResourceExtension("SelectionFill")));
+        highlight.Setters.Add(new Setter(ForegroundProperty,new DynamicResourceExtension("SelectionText")));
+        template.Triggers.Add(highlight);unlock.Template=template;
+        unlock.Click+=(_,_)=>ToggleDockEditing();
+        menu.Opened+=(_,_)=>unlock.IsChecked=app.Settings.DockUnlocked;
+        menu.Items.Add(unlock);
+        return menu;
     }
     private void RefreshDockHandles()
     {

@@ -75,7 +75,7 @@ internal sealed class CursorTrailController:IDisposable
         string reason=!settings.CursorTrailEnabled?"Off":
             Accessibility.HighContrast?"Contrast":
             !Motion.Enabled?"Motion":
-            settings.CursorTrailPauseGames&&(app.GameForegroundPaused||settings.GameBoostEnabled||app.GameBoost?.Boost.Active==true)?"Game":
+            settings.CursorTrailPauseGames&&(app.GameForegroundPaused||app.GameBoost?.Boost.Active==true)?"Game":
             settings.CursorTrailPauseFullscreen&&FullscreenForeground()?"Fullscreen":
             settings.CursorTrailPauseBattery&&SystemParameters.PowerLineStatus==PowerLineStatus.Offline?"Battery":"";
         if(reason.Length>0){Stop(reason);return;}

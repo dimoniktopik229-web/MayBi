@@ -17,6 +17,58 @@ internal static class WallpaperRenderTests
     internal static void Run(Action<string,Action> test)
     {
         static void Assert(bool value,string reason){if(!value)throw new Exception(reason);}
+        test("Scene EOF preserves compiler diagnostics, shows a still once and stops after three attempts",()=>
+        {
+            using var files=new WallpaperTests.Fixture();
+            string executable=files.File("MayBi.SceneHost.exe");files.File("scene.pkg");
+            File.WriteAllBytes(files.File("preview.gif"),AnimatedPreviewFixture());
+            var entry=WallpaperLibraryService.Import(files.File("project.json","{\"type\":\"scene\",\"file\":\"scene.json\",\"preview\":\"preview.gif\"}"));
+            var desktop=new WallpaperTests.FakeDesktop{SceneInitiallyOpened=false};
+            var settings=new Settings{WallpaperLibrary=[entry]};
+            var errors=new System.Collections.Generic.List<Exception>();
+            using var manager=new WallpaperController(settings,errors.Add,desktop);
+            var now=DateTime.UtcNow;manager.Clock=()=>now;
+            void Apply()=>manager.ApplyNativeScene(entry,[desktop.Displays[1]],"Fit",executable,"");
+            const string shader="glslang(parse): ERROR: ww:1530: 'macro expansion' : unexpected '#' mix";
+            errors.Clear(); // Only count failures after requesting the scene.
+            Apply();
+            for(int attempt=1;attempt<=3;attempt++)
+            {
+                Assert(desktop.Scenes.Count==attempt,"Unexpected number of renderer launches.");
+                var surface=desktop.Scenes.Last().Surface;
+                try{WorkshopSceneFrames.ReadFrameAsync(new MemoryStream([1]),new byte[4],
+                    System.Threading.Tasks.Task.FromResult(shader+"\nMayBi live: renderer reported initialization errors"),TimeSpan.FromSeconds(1),default).GetAwaiter().GetResult();}
+                catch(InvalidDataException error){surface.Failure=error;}
+                surface.Alive=false;manager.Tick();
+                Assert(manager.Status.Contains(shader)&&manager.Status==manager.SceneStatus(entry,[desktop.Displays[1]])&&
+                    manager.Status!=WallpaperController.RestoringStatus,"The shader diagnostic was lost.");
+                now+=TimeSpan.FromMinutes(1);manager.Tick();
+            }
+            Apply();
+            Assert(desktop.Scenes.Count==3&&!manager.Recovering&&errors.Single().ToString().Contains("renderer reported initialization errors")&&
+                desktop.Covers.Single()=="right"&&settings.WallpaperAssignments.Count==0,"Fallback changed assignments, retried or logged repeatedly.");
+            File.SetLastWriteTimeUtc(executable,now);Apply();
+            Assert(desktop.Scenes.Count==4,"Updating the renderer did not unblock the scene.");
+        });
+        test("Scene without a usable preview freezes the previous frame or exposes Windows",()=>
+        {
+            using var files=new WallpaperTests.Fixture();
+            string executable=files.File("MayBi.SceneHost.exe");files.File("scene.pkg");files.File("broken.png");
+            var entry=WallpaperLibraryService.Import(files.File("project.json","{\"type\":\"scene\",\"file\":\"scene.json\",\"preview\":\"broken.png\"}"));
+            var video=WallpaperLibraryService.Import(files.File("previous.mp4"));
+            var desktop=new WallpaperTests.FakeDesktop{SceneInitiallyOpened=false};
+            using var manager=new WallpaperController(new Settings{WallpaperLibrary=[entry,video]},_=>{},desktop);
+            manager.Apply(video,[desktop.Displays[0]],"Fill",0);
+            var previous=desktop.Videos.Single();previous.Opened=true;
+            manager.ApplyNativeScene(entry,desktop.Displays,"Fit",executable,"");
+            foreach(var scene in desktop.Scenes)scene.Surface.Alive=false;
+            manager.Tick();manager.Tick();
+            Assert(previous.Paused&&!previous.Disposed&&desktop.Images.Count==0&&desktop.Covers.Count==0&&
+                manager.SceneStatus(entry,[desktop.Displays[0]])!=manager.SceneStatus(entry,[desktop.Displays[1]]),
+                "A broken cover lost the previous frame or changed the Windows background.");
+            manager.Apply(video,desktop.Displays,"Fill",0);
+            Assert(!manager.Recovering&&manager.SceneStatus(entry,desktop.Displays)==null,"Changing wallpaper retained a scene retry.");
+        });
         test("Wallpaper preview frames preserve GIF motion, timing, bounded memory and cancellation",()=>
         {
             byte[] bytes=AnimatedPreviewFixture();

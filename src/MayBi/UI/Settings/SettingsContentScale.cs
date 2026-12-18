@@ -1,0 +1,82 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace MayBi;
+
+public sealed partial class SettingsWindow
+{
+    private readonly ScaleTransform settingsContentTransform=new();
+    private readonly TextBlock settingsScaleLabel=UI.Text("",12,SettingsTheme.Bone);
+    private Button decreaseSettingsScale=null!,increaseSettingsScale=null!;
+
+    private FrameworkElement InitializeSettingsContentScale(Grid body,WrapPanel actions)
+    {
+        // Keep the shared title bar and its native hit-test area outside the transform.
+        // At high zoom, let the body pan instead of squeezing the form behind the sidebar.
+        var viewport=new ScrollViewer
+        {
+            Content=body,LayoutTransform=settingsContentTransform,Focusable=false,
+            HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,
+            Style=null // The application template only supplies a vertical scrollbar.
+        };
+        body.MinWidth=MinimumSettingsWidth;
+        body.SetBinding(WidthProperty,new Binding(nameof(ActualWidth)){Source=viewport});
+        viewport.Loaded+=(_,_)=>
+        {
+            if(viewport.Template.FindName("PART_HorizontalScrollBar",viewport) is ScrollBar bar)
+                bar.Style=null; // The shared track is vertical only.
+        };
+
+        Button StepButton(string symbol,string name,int direction)
+        {
+            var button=UI.CaptionButton(symbol,()=>StepSettingsContentScale(direction));
+            UI.LocalizedName(button,name);
+            button.ToolTip=Localization.Text(name);
+            button.Width=28;button.MinHeight=28;button.Padding=new(0);button.Margin=new(0);
+            return button;
+        }
+        decreaseSettingsScale=StepButton("−","Decrease settings content scale",-1);
+        increaseSettingsScale=StepButton("+","Increase settings content scale",1);
+        settingsScaleLabel.MinWidth=48;
+        settingsScaleLabel.TextAlignment=TextAlignment.Center;
+        settingsScaleLabel.TextWrapping=TextWrapping.NoWrap;
+        settingsScaleLabel.ToolTip=Localization.Text("Settings content scale (Ctrl + mouse wheel)");
+        var controls=UI.Row(decreaseSettingsScale,settingsScaleLabel,increaseSettingsScale);
+        controls.VerticalAlignment=VerticalAlignment.Center;
+        actions.Children.Add(controls);
+
+        // Consume the tunneling event before slider handlers and page scrolling, even at a limit.
+        PreviewMouseWheel+=(_,e)=>
+        {
+            if((Keyboard.Modifiers&ModifierKeys.Control)==0)return;
+            e.Handled=true;
+            if(e.Delta!=0)StepSettingsContentScale(Math.Sign(e.Delta));
+        };
+        return viewport;
+    }
+
+    private void StepSettingsContentScale(int direction)
+    {
+        double next=Math.Clamp(Math.Round(Draft.SettingsContentScale+direction*.05,12),
+            Settings.MinSettingsContentScale,Settings.MaxSettingsContentScale);
+        if(next==Draft.SettingsContentScale)return;
+        Draft.SettingsContentScale=next;
+        Save();
+    }
+
+    private void RefreshSettingsContentScale()
+    {
+        double scale=Draft.SettingsContentScale;
+        if(settingsContentTransform.ScaleX==scale && settingsScaleLabel.Text.Length!=0)return;
+        settingsContentTransform.ScaleX=settingsContentTransform.ScaleY=scale;
+        settingsScaleLabel.Text=Localization.Format("{0:0} %",scale*100);
+        decreaseSettingsScale.IsEnabled=scale>Settings.MinSettingsContentScale;
+        increaseSettingsScale.IsEnabled=scale<Settings.MaxSettingsContentScale;
+    }
+}

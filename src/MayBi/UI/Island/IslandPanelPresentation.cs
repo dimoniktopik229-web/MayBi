@@ -145,7 +145,7 @@ internal static class IslandPanelPresentation
         };
         // The tabs sit in one soft rounded track, whichever tab style is chosen (dots, bars, icons or icons with labels).
         tabs.Margin=new(3);
-        var track=new Border{Tag="panel-navigation-track",CornerRadius=new(18),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false,
+        var track=new Border{Tag="panel-navigation-track",CornerRadius=new(16),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false,
             Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#12FFFFFF")};
         void FitTrack(){track.Width=System.Math.Max(0,System.Math.Min(tabs.ActualWidth+6,strip.ActualWidth));track.Height=tabs.ActualHeight>0?tabs.ActualHeight+6:0;}
         tabs.SizeChanged+=(_,_)=>FitTrack();strip.SizeChanged+=(_,_)=>FitTrack();

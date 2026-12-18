@@ -32,7 +32,7 @@ public sealed partial class OverlayWindow
     private readonly DispatcherTimer hoverDelay=new(){Interval=TimeSpan.FromMilliseconds(180)},leaveDelay=new(){Interval=TimeSpan.FromMilliseconds(300)},seekDelay=new(){Interval=TimeSpan.FromMilliseconds(140)};
     // Keep enough transparent host space for every contour state, including
     // pages that grow beyond the saved manual panel height.
-    private double HostHeight=>Math.Max(expandedHeight,Math.Max(Math.Max(PeekExpandedHeight,232),AssistantPeekHeight));
+    private double HostHeight=>Math.Max(expandedHeight,Math.Max(Math.Max(PeekExpandedHeight,MediaPeekHeight),AssistantPeekHeight));
     internal bool IsPeeking=>peeking;
     internal string ActivePage=>activePage;
     private static string PageFor(string widget)=>IslandPanelPresentation.PageFor(widget);
@@ -82,15 +82,17 @@ public sealed partial class OverlayWindow
         peekTitle.FontSize=15;peekSubtitle.FontSize=12;peekSubtitle.Margin=new(0,6,0,0);
         peekTitle.TextWrapping=TextWrapping.NoWrap;peekTitle.TextTrimming=TextTrimming.CharacterEllipsis;peekTitle.FontWeight=FontWeights.SemiBold;
         peekSubtitle.TextWrapping=TextWrapping.NoWrap;peekSubtitle.TextTrimming=TextTrimming.CharacterEllipsis;
-        var info=new StackPanel{VerticalAlignment=VerticalAlignment.Center};info.Children.Add(WrapTitle(peekTitle));info.Children.Add(WrapTitle(peekSubtitle));Grid.SetColumn(info,1);peekMedia.Children.Add(info);
+        var info=new StackPanel{VerticalAlignment=VerticalAlignment.Center};peekInfo=info;peekTitleFull=IslandMockupStyle.TwoLineTitle(peekTitle,16,21);peekTitleFull.Visibility=Visibility.Collapsed;info.Children.Add(peekTitleFull);info.Children.Add(WrapTitle(peekTitle));info.Children.Add(WrapTitle(peekSubtitle));Grid.SetColumn(info,1);peekMedia.Children.Add(info);
         peekPlay=Icons.Button("play","Play or pause from preview",()=>_=app.Media.Command("toggle"),true,38);peekPlay.Margin=new(16,0,0,0);Grid.SetColumn(peekPlay,2);peekMedia.Children.Add(peekPlay);
         Grid.SetRow(peekProgress,1);Grid.SetColumnSpan(peekProgress,3);peekProgress.Margin=new(0,12,0,0);peekProgress.Height=4;peekMedia.Children.Add(peekProgress);
-        var peekTimes=new DockPanel{Margin=new(0,6,0,0)};DockPanel.SetDock(peekDuration,Dock.Right);peekTimes.Children.Add(peekDuration);peekTimes.Children.Add(peekElapsed);Grid.SetRow(peekTimes,2);Grid.SetColumnSpan(peekTimes,3);peekMedia.Children.Add(peekTimes);
+        var peekTimes=new DockPanel{Margin=new(0,6,0,0)};peekTimeRow=peekTimes;DockPanel.SetDock(peekDuration,Dock.Right);peekTimes.Children.Add(peekDuration);peekTimes.Children.Add(peekElapsed);Grid.SetRow(peekTimes,2);Grid.SetColumnSpan(peekTimes,3);peekMedia.Children.Add(peekTimes);
         Grid.SetRow(peekWave,2);Grid.SetColumn(peekWave,1);peekWave.HorizontalAlignment=HorizontalAlignment.Center;peekWave.Margin=new(0,6,0,0);peekMedia.Children.Add(peekWave);
 
         timelinePanel.RowDefinitions.Add(new(){Height=GridLength.Auto});timelinePanel.RowDefinitions.Add(new(){Height=GridLength.Auto});
         var labels=new DockPanel();DockPanel.SetDock(duration,Dock.Right);labels.Children.Add(duration);labels.Children.Add(elapsed);timelinePanel.Children.Add(labels);
-        Grid.SetRow(seekSlider,1);timelinePanel.Children.Add(seekSlider);UI.LocalizedName(seekSlider,"Playback position");
+        Grid.SetRow(labels,1);timelinePanel.Children.Add(seekSlider);seekSlider.Height=22;seekSlider.Template=IslandMockupStyle.Slider(5,12,"IslandFill");
+        foreach(var time in new[]{elapsed,duration}){time.FontSize=11;time.FontWeight=FontWeights.Medium;time.Foreground=UI.Muted;}
+        IslandMockupStyle.ApplyColors(null);UI.LocalizedName(seekSlider,"Playback position");
         InitializeMediaTimeline();
         seekSlider.PreviewMouseLeftButtonDown+=(_,e)=>
         {
@@ -132,7 +134,7 @@ public sealed partial class OverlayWindow
         if(media)SwapText(peekTitle,caption);else Motion.Text(peekTitle,caption);
         string detail=media?app.Media.Artist:countdown!=null?Localization.Text(countdown.Running?"Session running · click for controls":"Session paused"):now.ToString("dddd, d MMMM",Localization.DisplayCulture);
         if(media)SwapText(peekSubtitle,detail);else Motion.Text(peekSubtitle,detail);
-        if(peekPlay!=null){peekPlay.Visibility=media?Visibility.Visible:Visibility.Collapsed;peekPlay.IsEnabled=app.Media.CanToggle;Motion.Icon(peekPlay,app.Media.Playing?"pause":"play",18,Brushes.Black);}
+        if(peekPlay!=null){peekPlay.Visibility=media?Visibility.Visible:Visibility.Collapsed;peekPlay.IsEnabled=app.Media.CanToggle;Motion.Icon(peekPlay,app.Media.Playing?"pause":"play",18,peekMockup?Brushes.White:Brushes.Black);}
         var position=media?app.Media.Timeline():(countdown!=null?(countdown.DurationSeconds-countdown.Remaining(now),countdown.DurationSeconds):(0d,0d));
         peekProgress.Visibility=position.Item2>0?Visibility.Visible:Visibility.Collapsed;
         peekElapsed.Visibility=peekDuration.Visibility=Visibility.Visible;
@@ -236,15 +238,18 @@ public sealed partial class OverlayWindow
             {
                 title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;artist.TextWrapping=TextWrapping.NoWrap;artist.TextTrimming=TextTrimming.CharacterEllipsis;artist.Margin=new(0,4,0,0);
                 // The big-cover player: a large rounded-square cover, a bigger title and a calm, centred transport.
-                var cover=new Border{Child=WrapArtwork(artwork),Width=112,Height=112,Margin=new(0,0,22,0),Clip=new RectangleGeometry(new Rect(0,0,112,112),20,20)};
-                var row=IslandMediaPresentation.Track(cover,WrapTitle(title),WrapTitle(artist));row.Margin=new(0,2,0,12);
+                var cover=new Border{Child=WrapArtwork(artwork),Width=112,Height=112,Margin=new(0,0,18,0),Clip=new RectangleGeometry(new Rect(0,0,112,112),22,22)};
+                var marquee=WrapTitle(title);marquee.Visibility=Visibility.Collapsed;var heading=new StackPanel{Children={IslandMockupStyle.TwoLineTitle(title,17,23),marquee}};
+                artist.FontWeight=FontWeights.Medium;artist.SetResourceReference(TextBlock.ForegroundProperty,"IslandArtist");artist.Margin=new(0,6,0,0);
+                var row=IslandMediaPresentation.Track(cover,heading,WrapTitle(artist));row.Margin=new(0,4,0,0);var labelStack=(FrameworkElement)row.Children[1];labelStack.VerticalAlignment=VerticalAlignment.Top;labelStack.Margin=new(0,8,0,0);
                 (previous,play,next)=IslandMediaPresentation.Transport("play",true,()=>_=app.Media.Command("previous"),()=>_=app.Media.Command("toggle"),()=>_=app.Media.Command("next"));playIcon="";
                 previous.Margin=new(0,0,8,0);play.Margin=new(0);next.Margin=new(8,0,0,0);
-                lyricsButton=Icons.Button("lyrics","Show or hide synced lyrics",ToggleLyrics,false,28);lyricsButton.Margin=new(16,0,0,0);lyricsButton.Background=Brushes.Transparent;
-                var buttons=UI.Row(previous,play,next);buttons.HorizontalAlignment=HorizontalAlignment.Center;var playbackRow=new Grid{Margin=new(0)};playbackRow.Children.Add(buttons);lyricsButton.HorizontalAlignment=HorizontalAlignment.Right;lyricsButton.VerticalAlignment=VerticalAlignment.Center;lyricsButton.Margin=new(0);playbackRow.Children.Add(lyricsButton);
-                panel.Children.Add(row);panel.Children.Add(playbackRow);row.Loaded+=(_,_)=>QueueMediaLayout();row.IsVisibleChanged+=(_,_)=>{if(row.IsVisible)QueueMediaLayout();};
-                row.SizeChanged+=(_,_)=>{bool narrow=row.ActualWidth<310;double size=narrow?64:112,corner=narrow?12:20;cover.Width=cover.Height=artwork.Width=artwork.Height=size;cover.Margin=new(0,0,narrow?14:22,0);if(previousArtwork.TryGetValue(artwork,out var outgoing))outgoing.Width=outgoing.Height=size;musicWave.Width=narrow?112:164;cover.Clip=new RectangleGeometry(new Rect(0,0,size,size),corner,corner);previous.Width=previous.Height=next.Width=next.Height=narrow?30:40;play.Width=play.Height=narrow?40:52;play.Tag=new CornerRadius(play.Width/2);title.FontSize=narrow?15:20;artist.FontSize=narrow?12:14;if(previousText.TryGetValue(title,out var oldTitle))oldTitle.FontSize=title.FontSize;if(previousText.TryGetValue(artist,out var oldArtist))oldArtist.FontSize=artist.FontSize;previous.Margin=new(0,0,narrow?4:14,0);next.Margin=new(narrow?4:14,0,0,0);};
-                if(app.Settings.LiveActivity){if(musicWave.Parent is Panel oldWave)oldWave.Children.Remove(musicWave);musicWave.Height=22;musicWave.Margin=new(0,0,0,8);var waveHost=new Grid{Margin=new(0,3,0,0)};waveHost.Children.Add(musicWave);panel.Children.Add(waveHost);}mediaLyrics=new LyricsView(app);SyncLyrics();timelinePanel.Margin=new(0,0,0,10);panel.Children.Add(timelinePanel);
+                lyricsButton=Icons.Button("lyrics","Show or hide synced lyrics",ToggleLyrics,false,34);lyricsButton.Tag=new CornerRadius(17);
+                var buttons=UI.Row(previous,play,next);buttons.HorizontalAlignment=HorizontalAlignment.Center;var playbackRow=new Grid{Margin=new(0,8,0,0)};playbackRow.Children.Add(buttons);lyricsButton.HorizontalAlignment=HorizontalAlignment.Right;lyricsButton.VerticalAlignment=VerticalAlignment.Center;lyricsButton.Margin=new(0);playbackRow.Children.Add(lyricsButton);
+                panel.Children.Add(row);row.Loaded+=(_,_)=>QueueMediaLayout();row.IsVisibleChanged+=(_,_)=>{if(row.IsVisible)QueueMediaLayout();};
+                row.SizeChanged+=(_,_)=>{bool narrow=row.ActualWidth<310;double size=narrow?64:112,corner=narrow?12:22;cover.Width=cover.Height=artwork.Width=artwork.Height=size;cover.Margin=new(0,0,narrow?14:18,0);if(previousArtwork.TryGetValue(artwork,out var outgoing))outgoing.Width=outgoing.Height=size;musicWave.Width=narrow?112:164;cover.Clip=new RectangleGeometry(new Rect(0,0,size,size),corner,corner);previous.Width=previous.Height=next.Width=next.Height=narrow?30:40;play.Width=play.Height=narrow?40:50;play.Tag=new CornerRadius(play.Width/2);title.FontSize=narrow?15:17;artist.FontSize=narrow?12:13;if(previousText.TryGetValue(title,out var oldTitle))oldTitle.FontSize=title.FontSize;if(previousText.TryGetValue(artist,out var oldArtist))oldArtist.FontSize=artist.FontSize;previous.Margin=new(0,0,narrow?4:23,0);next.Margin=new(narrow?4:23,0,0,0);};
+                mediaLyrics=new LyricsView(app,sources:false);SyncLyrics();timelinePanel.Margin=new(0,15,0,0);
+                play.SetResourceReference(Control.BackgroundProperty,"IslandPlayFill");play.SetResourceReference(Control.BorderBrushProperty,"IslandPlayStroke");play.BorderThickness=new(1.4);play.Foreground=Brushes.White;play.Tag=new CornerRadius(25);panel.Children.Add(timelinePanel);panel.Children.Add(playbackRow);
             }
             var controls=BuildMediaControls(panel);
             return WidgetOn("media")?WrapMediaLyrics(controls):controls;

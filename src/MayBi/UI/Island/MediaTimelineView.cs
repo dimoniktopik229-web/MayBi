@@ -23,7 +23,7 @@ public sealed partial class OverlayWindow
     {
         // The notice takes the place of the labels and slider so the panel height never jumps.
         timelineNotice.TextWrapping=TextWrapping.NoWrap;timelineNotice.TextTrimming=TextTrimming.CharacterEllipsis;timelineNotice.VerticalAlignment=VerticalAlignment.Center;timelineNotice.Visibility=Visibility.Collapsed;
-        Grid.SetRow(readOnlyTimeline,1);timelinePanel.Children.Add(readOnlyTimeline);
+        readOnlyTimeline.Height=22;readOnlyTimeline.Margin=new(0);readOnlyTimeline.Template=IslandMockupStyle.Progress(5,12,"IslandFill");timelinePanel.Children.Add(readOnlyTimeline);
         Grid.SetRowSpan(timelineNotice,2);timelinePanel.Children.Add(timelineNotice);
         peekTimelineNotice.VerticalAlignment=VerticalAlignment.Center;peekTimelineNotice.HorizontalAlignment=HorizontalAlignment.Center;peekTimelineNotice.Visibility=Visibility.Collapsed;
         Grid.SetRow(peekTimelineNotice,1);Grid.SetColumnSpan(peekTimelineNotice,3);peekMedia.Children.Add(peekTimelineNotice);

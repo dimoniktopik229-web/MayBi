@@ -642,7 +642,7 @@ public sealed partial class SettingsWindow
             listAssets.IsEnabled=!preparingAsset;
             sceneRenderer.Visibility=scene&&packagePath.Length>0?Visibility.Visible:Visibility.Collapsed;
             nativeSetup.Visibility=scene&&packagePath.Length>0?Visibility.Visible:Visibility.Collapsed;
-            sceneHostState.Text=nativePath.Length>0?Localization.Text("MayBi scene renderer is available."):Localization.Text("This build has no MayBi scene renderer.");
+            sceneHostState.Text=(item==null?null:manager.SceneStatus(item,monitors))??Localization.Text(nativePath.Length>0?"MayBi scene renderer is available.":"This build has no MayBi scene renderer.");
             sceneAssetsState.Text=preferences.WallpaperSceneAssetsPath.Length>0?preferences.WallpaperSceneAssetsPath:Localization.Text("Using the scene helper default assets.");
             playScene.Visibility=scene&&packagePath.Length>0?Visibility.Visible:Visibility.Collapsed;
             playScene.IsEnabled=nativeReady&&!loadingEditor&&monitors.Length>0;

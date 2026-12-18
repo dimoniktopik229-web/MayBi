@@ -14,8 +14,9 @@ internal sealed class MonitoringSampleCache
     internal long NetworkTimestamp;
     internal double Sent,Received;
     internal (double? Upload,double? Download) NetworkRates;
-    // About a minute of combined speed for the capsule trend and the panel chart.
-    internal const int HistoryLength=40;
+    // The time axis is fixed even when the user changes the sampling interval.
+    internal const long HistoryWindowMs=60_000;
+    internal const int HistoryLength=41; // 40 intervals of 1.5 seconds in the synthetic fixture.
     internal readonly List<NetworkHistoryPoint> NetworkHistory=new();
     internal string[] AggregateIds=[];
     internal readonly Dictionary<string,(double Sent,double Received)> AdapterSession=new(StringComparer.OrdinalIgnoreCase);
@@ -63,11 +64,14 @@ internal sealed class MonitoringSampleCache
         PriorNetworks.Clear();foreach(var item in samples)PriorNetworks[item.Id]=item;
         NetworkTimestamp=timestamp;NetworkRates=matched?(up,down):(null,null);AggregateIds=aggregateIds;
         if(matched)AddHistory(Environment.TickCount64,down,up);
+        else NetworkHistory.Clear();
     }
     internal void AddHistory(long at,double down,double up)
     {
         NetworkHistory.Add(new(at,down,up));
-        if(NetworkHistory.Count>HistoryLength)NetworkHistory.RemoveRange(0,NetworkHistory.Count-HistoryLength);
+        int expired=0;
+        while(expired<NetworkHistory.Count&&NetworkHistory[expired].At<at-HistoryWindowMs)expired++;
+        if(expired>0)NetworkHistory.RemoveRange(0,expired);
     }
 }
 

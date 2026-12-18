@@ -331,7 +331,7 @@ public sealed partial class SettingsWindow
     {
         var (name, start, appearance, apply) = language switch
         {
-            "ru" => ("Настройки", "Начните здесь", "Внешний вид", "Применить"),
+            "ru" => ("Настройки", Localization.Russian["Start here"], Localization.Russian["Appearance settings group"], "Применить"),
             "es" => ("Ajustes", "Empieza aquí", "Apariencia", "Aplicar"),
             "id" => ("Pengaturan", "Mulai di sini", "Tampilan", "Terapkan"),
             _ => ("Settings", "Start here", "Appearance", "Apply")

@@ -5,7 +5,10 @@ the GPL libraries. The runtime uses an embedded ZIP and does not need a network
 download, PATH-installed FFmpeg, or a separately installed codec package.
 
 The exact release/9.1 build, two native Windows architectures, distributor URLs,
-source commits and SHA256 values are in `ffmpeg.lock.json`. The distributor is
+source commits and SHA256 values are in `ffmpeg.lock.json`. Pin only a month-end
+`autobuild-YYYY-MM-DD` release: the distributor deletes its daily releases after
+about two weeks and keeps the last build of each month, so a daily pin stops
+downloading and breaks CI. The distributor is
 linked by <https://ffmpeg.org/download.html>. GPL shared was selected to provide
 libx264 along with AAC, xfade and acrossfade while avoiding three copies of the
 large libraries in a static ffmpeg/ffprobe/ffplay distribution. The payload keeps

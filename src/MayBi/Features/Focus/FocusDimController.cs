@@ -99,7 +99,7 @@ internal sealed class FocusDimController:IDisposable
         // The poll also notices a focus session starting or ending when no event says so.
         if(s.FocusDimEnabled||s.FocusDimWithTimer)poll.Start();else poll.Stop();
         if(!FocusDimPolicy.Wanted(s,app.Session.Focus,snoozedRun,DateTimeOffset.UtcNow)){Stop("Off");return;}
-        bool game=app.GameForegroundPaused||s.GameBoostEnabled||app.GameBoost?.Boost.Active==true;
+        bool game=app.GameForegroundPaused||app.GameBoost?.Boost.Active==true;
         string reason=FocusDimPolicy.PauseReason(s,game,s.FocusDimPauseFullscreen&&FullscreenForeground());
         if(reason.Length>0){Stop(reason);return;}
         PauseReason="";
