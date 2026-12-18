@@ -205,7 +205,8 @@ public sealed partial class SettingsWindow
                 var tiles = grid;
                 tiles.SizeChanged += (_, _) =>
                 {
-                    int columns = tiles.ActualWidth >= 450 * Accessibility.TextScale ? 2 : 1;
+                    // Appearance reads as a list of rows, like the mockups; the other pages keep two columns.
+                    int columns = current != "Appearance" && tiles.ActualWidth >= 450 * Accessibility.TextScale ? 2 : 1;
                     if (tiles.Columns != columns) tiles.Columns = columns;
                 };
                 page.Children.Add(grid);
@@ -262,6 +263,13 @@ public sealed partial class SettingsWindow
             RestoreWorkspaceOverview();
             refreshSettingsLayout?.Invoke();
         };
+        if (current == "Appearance")
+        {
+            // A compact row with a hairline under it instead of a tall tile.
+            frame.MinHeight = 0; frame.Margin = new(0); frame.CornerRadius = new(0);
+            disclosure.SetValue(SectionHeaderHeightProperty, 60d);
+            frame.BorderThickness = new(0,0,0,1); frame.BorderBrush = SettingsTheme.LineSoft;
+        }
         PaintWorkspaceTile(tile, false);
         if (disclosure.IsExpanded) OpenWorkspaceTile(tile);
     }
@@ -391,7 +399,7 @@ public sealed partial class SettingsWindow
         toggle.SetValue(Control.TemplateProperty, new ControlTemplate(typeof(ToggleButton)) { VisualTree = hitBackground });
         toggle.SetValue(Control.FocusVisualStyleProperty, (Style)FindResource("KeyboardFocusOutline"));
         toggle.SetValue(CursorProperty, Cursors.Hand);
-        toggle.SetValue(MinHeightProperty, 96d);
+        toggle.SetValue(MinHeightProperty, current == "Appearance" ? 60d : 96d);
         toggle.SetBinding(ContentControl.ContentProperty, new Binding(nameof(Expander.Header))
         {
             RelativeSource = new RelativeSource(RelativeSourceMode.TemplatedParent)

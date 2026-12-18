@@ -203,6 +203,20 @@ internal static class SettingsRowIcons
         return ("#98969E","#66646C");
     }
 
+    // The same coloured tile around a ready-made white glyph, for section rows.
+    internal static FrameworkElement SectionBadge(string identity,UIElement glyph)
+    {
+        bool contrast=Accessibility.HighContrast;
+        var hue=Hue(identity);
+        Brush fill=SystemColors.WindowFrameBrush;
+        if(!contrast)
+        {
+            fill=new LinearGradientBrush((Color)ColorConverter.ConvertFromString(hue.Top),(Color)ColorConverter.ConvertFromString(hue.Bottom),90);
+            fill.Freeze();
+        }
+        return new Border{Width=34,Height=34,CornerRadius=new(10),Child=glyph,Background=fill,Tag="MayFinderPreserve",VerticalAlignment=VerticalAlignment.Center};
+    }
+
     internal static FrameworkElement? Badge(string identity)
     {
         if(!Paths.TryGetValue(identity,out var data))return null;
