@@ -219,16 +219,12 @@ public sealed partial class SettingsWindow
                 var editor=editors[option.Id];
                 string controlId=editor.View is ComboBox?IllustratedControlId(option.Id):"ambience-control:"+option.Id;
                 var frame=CreateContextRow(option,editor.View,()=>Select(option.Id),"ambience-row:",controlId,out var selector,
-                    fullWidth:editor.View is DockPanel,divided:true);
+                    fullWidth:false);
                 rows.Add(option.Id,(frame,selector,option));
                 body.Children.Add(frame);
                 if(option.Id=="widgets")body.Children.Add(widgetScroll);
             }
-            string glyph=group.Art switch
-            {
-                "coverage"=>"grid","color"=>"droplet","geometry"=>"brightness",_=>"activity"
-            };
-            var card=CreateContextCard(group,body,"ambience-"+group.Art,out var disclosure,glyph);
+            var card=CreateContextCard(group,body,out var disclosure);
             page.Children.Add(card);
             disclosures.Add(disclosure);
             disclosure.Expanded+=(_,eventArgs)=>

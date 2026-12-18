@@ -167,8 +167,7 @@
     <Setter Property="Foreground" Value="{DynamicResource ControlText}"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Expander"><StackPanel>
       <ToggleButton x:Name="HeaderSite" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" Content="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}" Background="Transparent" HorizontalContentAlignment="Left" FocusVisualStyle="{StaticResource KeyboardFocusOutline}">
-        <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent" Padding="0,4"
-          MinHeight="{Binding Path=(local:SettingsWindow.SectionHeaderHeight), RelativeSource={RelativeSource AncestorType={x:Type Expander}}}"><DockPanel>
+        <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent" Padding="0,4"><DockPanel>
           <Path x:Name="Arrow" Data="M1,1 L4,4 1,7" Width="4" Height="7" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Margin="2,0,10,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
           <ContentPresenter VerticalAlignment="Center"/>
         </DockPanel></Border><ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="Arrow" Property="RenderTransform"><Setter.Value><RotateTransform Angle="90"/></Setter.Value></Setter></Trigger></ControlTemplate.Triggers></ControlTemplate></ToggleButton.Template>
@@ -176,70 +175,6 @@
       <ContentPresenter x:Name="ExpandSite" ContentSource="Content" Margin="0" Visibility="Collapsed"/>
     </StackPanel><ControlTemplate.Triggers><Trigger Property="IsExpanded" Value="True"><Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
   </Style>
-  <ControlTemplate x:Key="IslandSettingsCardTemplate" TargetType="Expander">
-    <StackPanel>
-      <ToggleButton x:Name="HeaderSite" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
-          Content="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}" FocusVisualStyle="{StaticResource KeyboardFocusOutline}">
-        <ToggleButton.Template>
-          <ControlTemplate TargetType="ToggleButton">
-            <Border x:Name="HeaderFill" Background="Transparent" Padding="13,10" CornerRadius="13"
-                    MinHeight="{Binding Path=(local:SettingsWindow.SectionHeaderHeight), RelativeSource={RelativeSource AncestorType={x:Type Expander}}}">
-              <DockPanel>
-                <Path x:Name="Arrow" DockPanel.Dock="Left" Data="M1,1 L5,5 1,9" Width="6" Height="10"
-                      Stroke="{TemplateBinding Foreground}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                      Margin="0,0,12,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
-                <ContentPresenter VerticalAlignment="Center"/>
-              </DockPanel>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="HeaderFill" Property="Background" Value="#0AFFFFFF"/></Trigger>
-              <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Arrow" Property="RenderTransform"><Setter.Value><RotateTransform Angle="90"/></Setter.Value></Setter>
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </ToggleButton.Template>
-      </ToggleButton>
-      <Border x:Name="ExpandSite" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="0,1,0,0" Padding="8,4,8,7" Visibility="Collapsed">
-        <ContentPresenter ContentSource="Content"/>
-      </Border>
-    </StackPanel>
-    <ControlTemplate.Triggers>
-      <Trigger Property="IsExpanded" Value="True"><Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/></Trigger>
-    </ControlTemplate.Triggers>
-  </ControlTemplate>
-  <ControlTemplate x:Key="SettingsHomeStatusTemplate" TargetType="Expander">
-    <StackPanel>
-      <ToggleButton x:Name="HeaderSite" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
-                    Content="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}" Tag="{TemplateBinding Tag}"
-                    FocusVisualStyle="{StaticResource KeyboardFocusOutline}" Cursor="Hand">
-        <ToggleButton.Template>
-          <ControlTemplate TargetType="ToggleButton">
-            <Border x:Name="Surface" Background="Transparent" CornerRadius="13" Padding="16,12"
-                    MinHeight="{Binding Path=(local:SettingsWindow.SectionHeaderHeight), RelativeSource={RelativeSource AncestorType={x:Type Expander}}}">
-              <DockPanel>
-                <Path x:Name="Arrow" DockPanel.Dock="Left" Data="M1,1 L5,5 1,9" Width="6" Height="10" Margin="0,0,12,0"
-                      Stroke="{TemplateBinding Foreground}" StrokeThickness="1.35" StrokeStartLineCap="Round"
-                      StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
-                <ContentPresenter VerticalAlignment="Center"/>
-              </DockPanel>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#128C8C8C"/></Trigger>
-              <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Arrow" Property="RenderTransform"><Setter.Value><RotateTransform Angle="90"/></Setter.Value></Setter>
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </ToggleButton.Template>
-      </ToggleButton>
-      <ContentPresenter x:Name="ExpandSite" ContentSource="Content" Visibility="Collapsed"/>
-    </StackPanel>
-    <ControlTemplate.Triggers>
-      <Trigger Property="IsExpanded" Value="True"><Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/></Trigger>
-      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
-    </ControlTemplate.Triggers>
-  </ControlTemplate>
   <ControlTemplate x:Key="SettingsHomeFeatureStatusTemplate" TargetType="Expander">
     <StackPanel>
       <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"

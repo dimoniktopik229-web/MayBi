@@ -47,6 +47,7 @@ public sealed partial class SettingsWindow
         Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>{if(IsVisible)foreach(var scene in settingExamples)scene.InvalidateVisual();});
     }
     private readonly Border settingsReadingSurface=new(){IsHitTestVisible=false};
+    private readonly Border settingsSidebarTop=new(){IsHitTestVisible=false,HorizontalAlignment=HorizontalAlignment.Left,BorderThickness=new(0,0,1,0)};
 
     private void ApplySettingsReadingMaterials()
     {
@@ -56,21 +57,26 @@ public sealed partial class SettingsWindow
         {
             if(settingsChromeFrame!=null)settingsChromeFrame.Background=SystemColors.WindowBrush;
             if(settingsFooter!=null)settingsFooter.Background=SystemColors.WindowBrush;
+            settingsSidebarTop.Background=SystemColors.WindowBrush;settingsSidebarTop.BorderBrush=SystemColors.WindowTextBrush;
             return;
         }
         bool light=MayFinderAppearance.Light;
         // Only the chrome reveals the compositor. Keep a solid backing under the form and editor.
-        if(settingsChromeFrame!=null)settingsChromeFrame.Background=SettingsWindowPaint(light,SettingsUsesGlass,MaterialResult.Native);
+        if(settingsChromeFrame!=null)settingsChromeFrame.Background=SettingsWindowPaint(light,MaterialResult.Native,MaterialResult.Native);
         if(MaterialResult.Native)settingsReadingSurface.Background=SettingsWindowPaint(light,true);
         Background=Brushes.Transparent;
-        var tone=SettingsTheme.Tone("#191918","#EDE9E2",.008);
-        var bar=MaterialResult.Native?Brushes.Transparent:SettingsTheme.Paint(tone);
-        settingsNavigationBar.Background=bar;
-        if(settingsFooter!=null)settingsFooter.Background=bar;
+        var side=MaterialResult.Native?Brushes.Transparent:SettingsTheme.Sidebar;
+        settingsNavigationBar.Background=side;
+        // The sidebar runs up to the window's top edge, behind the brand.
+        settingsSidebarTop.Background=side;
+        settingsNavigationBar.BorderBrush=settingsSidebarTop.BorderBrush=SettingsTheme.LineSoft;
+        if(settingsFooter!=null){settingsFooter.Background=MaterialResult.Native?Brushes.Transparent:SettingsTheme.Void;settingsFooter.BorderBrush=SettingsTheme.LineSoft;}
     }
 
     internal static Brush SettingsWindowPaint(bool light,bool glass,bool native=false)
     {
+        // One flat graphite page (mockups v3); only a system backdrop keeps its tinted glass.
+        if(!native&&!glass)return SettingsTheme.Paint(SettingsTheme.Tone("#20201F","#F6F3EE",.008));
         var area=new RectangleGeometry(new Rect(0,0,1,1));
         var drawing=new DrawingGroup();
         // The accent lights the upper left, its neighbouring hue the right edge.

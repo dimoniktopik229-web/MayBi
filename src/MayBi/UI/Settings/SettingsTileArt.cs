@@ -149,46 +149,4 @@ public sealed partial class SettingsWindow
         return QuickSetupWindow.LoadArt(asset.StartsWith("setup-",StringComparison.Ordinal)?asset:"tile-"+asset);
     }
 
-    private FrameworkElement UnifiedTileHeader(string section,Expander disclosure)
-    {
-        var title=UI.Text(AutomationProperties.GetName(disclosure),15,SettingsTheme.Bone);
-        title.FontWeight=FontWeights.Bold;
-        AutomationProperties.SetHeadingLevel(title,AutomationHeadingLevel.Level2);
-        var copy=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        copy.Children.Add(title);
-        string details=AutomationProperties.GetHelpText(disclosure);
-        if(details.Length>0)
-        {
-            var description=UI.Text(details,11,SettingsTheme.Quiet);
-            description.Margin=new(0,3,0,0);
-            copy.Children.Add(description);
-        }
-        // Mockup 7: coloured badges. The island pages keep their art, which the native checks read.
-        if(current is not ("Controls" or "Content" or "Visibility"))
-        {
-            var badge=SettingsRowIcons.SectionBadge(section,AppearanceGlyph(SettingsIllustrations.SectionIcon(section),17,Brushes.White));
-            badge.Margin=new(0,0,12,0);DockPanel.SetDock(badge,Dock.Left);
-            return new DockPanel{Children={badge,copy}};
-        }
-        var subject=UsesIslandCards(current)&&IslandCardArt.TryGetValue(section,out var art)
-            ?IslandCardPicture(section,art):SettingsIllustrations.Section(section);
-        var illustration=new Viewbox
-        {
-            Child=subject,
-            Width=64,Height=59,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Center,
-            Margin=new(0,0,9,0),IsHitTestVisible=false
-        };
-        var row=new DockPanel{Children={illustration,copy}};
-        DockPanel.SetDock(illustration,Dock.Left);
-        row.SizeChanged+=(_,args)=>
-        {
-            if(!args.WidthChanged)return;
-            double width=args.NewSize.Width;
-            illustration.Width=width>=245?64:width>=155?43:31;
-            illustration.Height=width>=245?59:width>=155?45:36;
-            illustration.Margin=new(0,0,width<155?5:9,0);
-            Accessibility.SetFontSize(title,width<180?13:15);
-        };
-        return row;
-    }
 }

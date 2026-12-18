@@ -102,7 +102,6 @@ public sealed partial class SettingsWindow
             IsExpanded=false,Foreground=SettingsTheme.Bone,
             Template=(ControlTemplate)FindResource("SettingsHomeFeatureStatusTemplate")
         };
-        SizeSettingsSection(expander);
         UI.LocalizedName(expander,"Feature status");
         AutomationProperties.SetAutomationId(expander,"section:Your setup");
         page.Children.Add(new Border

@@ -222,7 +222,7 @@ public sealed partial class App : Application
         bool assistantFixture=Array.Exists(e.Args,a=>a=="--assistant-only") && Array.Exists(e.Args,a=>a=="--diagnostics");
         bool showcaseFixture=Array.Exists(e.Args,a=>a=="--showcase") && Array.Exists(e.Args,a=>a=="--diagnostics");
         bool isolatedFixture=Array.Exists(e.Args,a=>a=="--isolated-diagnostics") && Array.IndexOf(e.Args,"--diagnostics") is int diagnosticAt && diagnosticAt>=0 && diagnosticAt+1<e.Args.Length;
-        string instance=isolatedFixture?"Local\\MayBi.IsolatedDiagnostics":showcaseFixture?"Local\\MayBi.Showcase":assistantFixture?"Local\\MayBi.AssistantDiagnostics":"Local\\MayBi";
+        string instance=isolatedFixture?"Local\\MayBi.IsolatedDiagnostics"+(Array.Exists(e.Args,a=>a=="--settings-shots")?"."+Environment.ProcessId:""):showcaseFixture?"Local\\MayBi.Showcase":assistantFixture?"Local\\MayBi.AssistantDiagnostics":"Local\\MayBi";
         mutex=new Mutex(true,instance+".Desktop",out var created);
         if(!created) {if(!Array.Exists(e.Args,a=>a=="--background")){try {using var signal=EventWaitHandle.OpenExisting(instance+".OpenSettings");signal.Set();}catch(WaitHandleCannotBeOpenedException){}}Shutdown();return; }
         openEvent=new EventWaitHandle(false,EventResetMode.AutoReset,instance+".OpenSettings");

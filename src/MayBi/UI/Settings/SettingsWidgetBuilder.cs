@@ -73,9 +73,9 @@ public sealed partial class SettingsWindow
         add.HorizontalAlignment=HorizontalAlignment.Right;
         StyleBuilderPrimary(add);
         add.Margin=new(0,0,0,12);
-        var listTile=CreateGeneralTile(new("My widgets","My widgets","Select a widget to see it on the right.","nav-launch","widget-collection",[]),library,false);
-        var editorTile=CreateGeneralTile(new("Widget editor","Widget editor","Choose blocks, appearance and when the widget is visible.","settings","widget-editor",[]),editor,false);
-        var placementTile=CreateGeneralTile(new("Arrange on screens","Arrange on screens","Choose a monitor and position your widget.","screen","widget-placement",[]),placement,false);
+        var listTile=CreateGeneralTile(new("My widgets","My widgets","Select a widget to see it on the right.","nav-launch","widget-collection",[]),library);
+        var editorTile=CreateGeneralTile(new("Widget editor","Widget editor","Choose blocks, appearance and when the widget is visible.","settings","widget-editor",[]),editor);
+        var placementTile=CreateGeneralTile(new("Arrange on screens","Arrange on screens","Choose a monitor and position your widget.","screen","widget-placement",[]),placement);
         Action refreshStarters=()=>{};
         page.Children.Add(DesktopWidgetStarters(settings,widget=>
         {

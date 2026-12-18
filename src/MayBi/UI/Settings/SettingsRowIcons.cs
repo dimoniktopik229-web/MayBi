@@ -2,13 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
-using ShapePath=System.Windows.Shapes.Path;
 
 namespace MayBi;
 
-// One outline glyph per setting row (24x24, stroked). Every row gets its own picture so
+// One outline per setting row (24x24); SettingsBadgeArt draws it filled on a coloured tile. Every row gets its own picture so
 // rows that used to share a generic illustration (all "icon size" rows, all running
 // indicator rows, ...) can be told apart at a glance. Keys are the rows' English labels.
 internal static class SettingsRowIcons
@@ -194,76 +191,35 @@ internal static class SettingsRowIcons
     internal static IReadOnlyDictionary<string,string> All=>Paths;
     internal static bool Has(string identity)=>Paths.ContainsKey(identity);
 
-    // Mockup 7: one coloured badge per kind of setting, with a white glyph.
-    private static readonly (string[] Words,string Top,string Bottom)[] Hues=
+    // Mockup v3-7: one tile colour per kind of setting.
+    private static readonly (string[] Words,string Hue)[] Hues=
     [
-        (["spacing","gap","interval","inset","padding","offset"],"#4FC3D9","#2C8FA8"),
-        (["shape","radius","corner","style","outline"],"#FF7E96","#D94F72"),
-        (["label","text","caption","font","name","language"],"#F6C25B","#D09428"),
-        (["magnif","hover","zoom","animation","motion","speed","transition","delay","time","duration"],"#B08CFF","#7D58D6"),
-        (["indicator","show","enable","visib","monitor","startup","start "],"#62CF8F","#37A066"),
-        (["background","glass","material","opacity","transparen","blur","dim","wallpaper"],"#6DB4F5","#3C80C9"),
-        (["preview","window","notif","volume","sound","audio","music"],"#FF9F5F","#DD6E2D"),
-        (["size","width","height","scale","columns","rows"],"#6F9BFF","#4468D0"),
-        (["color","accent","palette","theme","tint"],"#FF7FA8","#C9467E")
+        (["spacing","gap","interval","inset","padding","offset"],"gap"),
+        (["shape","radius","corner","style","outline"],"shape"),
+        (["label","text","caption","font","name","language"],"label"),
+        (["wheel","click","mouse","gesture","swipe"],"wheel"),
+        (["magnif","hover","zoom","animation","motion","speed","transition","delay","time","duration"],"magnify"),
+        (["indicator","show","enable","visib","monitor","startup","start "],"indicator"),
+        (["opacity","transparen"],"transparency"),
+        (["background","glass","material","blur","dim","wallpaper"],"background"),
+        (["preview","window","notif","volume","sound","audio","music"],"preview"),
+        (["size","width","height","scale","columns","rows"],"size"),
+        (["color","accent","palette","theme","tint"],"color")
     ];
-    private static (string Top,string Bottom) Hue(string identity)
+    private static string Hue(string identity)
     {
-        if(identity=="Content scale")return ("#FFAF8D","#A2684C");
-        if(identity=="Row density")return ("#9BD689","#52834B");
+        if(SettingsBadgeArt.HueOf(identity) is {} known)return known;
         foreach(var hue in Hues)
             foreach(var word in hue.Words)
-                if(identity.Contains(word,StringComparison.OrdinalIgnoreCase))return (hue.Top,hue.Bottom);
+                if(identity.Contains(word,StringComparison.OrdinalIgnoreCase))return hue.Hue;
         // No keyword: a steady colour of its own, so a list of rows never turns grey.
-        var own=Hues[identity.Aggregate(0,(sum,letter)=>(sum*31+letter)&0xFFFFFF)%Hues.Length];
-        return (own.Top,own.Bottom);
+        return Hues[identity.Aggregate(0,(sum,letter)=>(sum*31+letter)&0xFFFFFF)%Hues.Length].Hue;
     }
 
-    // The same coloured tile around a ready-made white glyph, for section rows.
-    internal static FrameworkElement SectionBadge(string identity,UIElement glyph)
-    {
-        bool contrast=Accessibility.HighContrast;
-        var hue=Hue(identity);
-        Brush fill=SystemColors.WindowFrameBrush;
-        if(!contrast)
-        {
-            fill=new LinearGradientBrush((Color)ColorConverter.ConvertFromString(hue.Top),(Color)ColorConverter.ConvertFromString(hue.Bottom),90);
-            fill.Freeze();
-        }
-        return new Border{Width=34,Height=34,CornerRadius=new(10),Child=glyph,Background=fill,Tag="MayFinderPreserve",VerticalAlignment=VerticalAlignment.Center};
-    }
+    // The same tile around a ready-made glyph, redrawn filled.
+    internal static FrameworkElement SectionBadge(string identity,FrameworkElement glyph)
+        =>SettingsBadgeArt.Badge(identity,Hue(identity),SettingsBadgeArt.OutlineOf(glyph),glyph);
 
     internal static FrameworkElement? Badge(string identity)
-    {
-        if(!Paths.TryGetValue(identity,out var data))return null;
-        bool contrast=Accessibility.HighContrast;
-        var glyph=new ShapePath
-        {
-            Data=Geometry.Parse(data),Width=17,Height=17,Stretch=Stretch.Uniform,
-            Stroke=contrast?SystemColors.WindowTextBrush:Brushes.White,StrokeThickness=1.6,
-            StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center
-        };
-        if(identity is "Dock icon size" or "Dock icon spacing" or "Dock icon style" or "Dock icon labels" or "Window transparency")
-        {
-            glyph.Fill=glyph.Stroke;
-            glyph.StrokeThickness=identity=="Window transparency"?.2:1.3;
-        }
-        var hue=Hue(identity);
-        Brush fill=SystemColors.WindowBrush;
-        if(!contrast)
-        {
-            fill=new LinearGradientBrush((Color)ColorConverter.ConvertFromString(hue.Top),(Color)ColorConverter.ConvertFromString(hue.Bottom),90);
-            fill.Freeze();
-        }
-        var tile=new Border
-        {
-            Width=32,Height=32,CornerRadius=new(9),Child=glyph,
-            Background=fill,
-            BorderBrush=contrast?SystemColors.WindowTextBrush:Brushes.Transparent,BorderThickness=new(contrast?1:0),
-            Tag="MayFinderPreserve"
-        };
-        System.Windows.Automation.AutomationProperties.SetAutomationId(tile,"row-icon:"+identity);
-        return tile;
-    }
+        =>Paths.TryGetValue(identity,out var data)?SettingsBadgeArt.Badge(identity,Hue(identity),data):null;
 }

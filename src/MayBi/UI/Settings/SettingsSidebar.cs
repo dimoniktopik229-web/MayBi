@@ -30,7 +30,6 @@ public sealed partial class SettingsWindow
 
     private readonly Dictionary<string,SidebarGroup> sidebarGroups=new(StringComparer.Ordinal);
     private readonly List<SidebarEntry> sidebarEntries=new();
-    private readonly List<Border> sidebarDividers=new();
     private readonly HashSet<string> collapsedGroups=new(StringComparer.Ordinal);
     private readonly HashSet<string> knownGroups=new(StringComparer.Ordinal);
     private StackPanel? sidebarPanel;
@@ -65,8 +64,7 @@ public sealed partial class SettingsWindow
 
     // The bar follows the person's Settings accent when they chose one; otherwise it stays neutral like the other controls.
     private Brush SidebarAccent()=>Accessibility.HighContrast?SystemColors.HighlightTextBrush:
-        ThemePalette.UsesDefault(ThemeSurface.Settings,Draft)?SettingsTheme.Bone:
-        SettingsTheme.AccentOn(ThemeSurface.Settings,MayFinderAppearance.Light,SettingsTheme.Bone,Draft);
+        SettingsTheme.NeutralAccent;
 
     // Coloured pictures for the sidebar: a badge for each group and a small scene for each page.
     private static readonly Dictionary<string,ImageSource?> catalogPictures=new(StringComparer.Ordinal);
@@ -137,9 +135,10 @@ public sealed partial class SettingsWindow
         if(scene)button.MinHeight=40;
         DockPanel.SetDock(tile,Dock.Left);
         line.Children.Add(tile);
-        var text=UI.Text(caption,12.5);
+        var text=UI.Text(caption,13.5);
         text.VerticalAlignment=VerticalAlignment.Center;
-        text.TextWrapping=TextWrapping.NoWrap;text.TextTrimming=TextTrimming.CharacterEllipsis;
+        // A long page name takes a second line instead of losing its end.
+        text.TextWrapping=scene?TextWrapping.Wrap:TextWrapping.NoWrap;text.LineHeight=17*Accessibility.TextScale;text.LineStackingStrategy=LineStackingStrategy.BlockLineHeight;text.TextTrimming=TextTrimming.CharacterEllipsis;
         text.SetBinding(TextBlock.ForegroundProperty,new Binding(nameof(Control.Foreground)){Source=button});
         text.SetBinding(TextBlock.FontWeightProperty,new Binding(nameof(Control.FontWeight)){Source=button});
         MayFinderAppearance.Preserve(text);
@@ -171,10 +170,11 @@ public sealed partial class SettingsWindow
     private void SetNavigationSelection(Button button,bool selected)
     {
         var ink=SidebarPalette();
+        bool page=SidebarPart<Border>(button,SidebarTileTag) is {} scene&&scene.Width>scene.Height;
         button.FontWeight=selected?FontWeights.SemiBold:FontWeights.Normal;
         button.Foreground=Accessibility.HighContrast
             ? selected?SystemColors.HighlightTextBrush:SystemColors.WindowTextBrush
-            : SettingsTheme.Bone;
+            : selected||!page?SettingsTheme.Bone:SettingsTheme.Quiet;
         button.Background=Brushes.Transparent;
         button.BorderBrush=Brushes.Transparent;
         if(SidebarPart<Border>(button,SidebarHoverTag) is {} hover)hover.Background=ink.Hover;
@@ -252,8 +252,8 @@ public sealed partial class SettingsWindow
         FrameworkElement glyph=badgeArt!=null?CatalogImage(badgeArt,26,26):NavigationGlyph(image,fallback,16);
         glyph.HorizontalAlignment=HorizontalAlignment.Center;
         var tile=new Border{Width=26,Height=26,CornerRadius=new(8),Background=badgeArt!=null?Brushes.Transparent:ink.Tile,Child=glyph,Margin=new(0,0,10,0),VerticalAlignment=VerticalAlignment.Center};
-        var title=UI.Caption(label,12.5,SettingsTheme.Bone);
-        title.FontFamily=SettingsTheme.Display;title.FontWeight=FontWeights.SemiBold;title.VerticalAlignment=VerticalAlignment.Center;
+        var title=UI.Caption(label,13.5,SettingsTheme.Bone);
+        title.FontWeight=FontWeights.Medium;title.VerticalAlignment=VerticalAlignment.Center;
         title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
         var line=new DockPanel{Margin=new(9,5,8,5),LastChildFill=true};
         DockPanel.SetDock(arrow,Dock.Right);line.Children.Add(arrow);
@@ -304,7 +304,6 @@ public sealed partial class SettingsWindow
         if(sidebarPanel==null)return;
         if(SidebarFiltering){ApplySidebarFilter();return;}
         if(sidebarEmpty!=null)sidebarEmpty.Visibility=Visibility.Collapsed;
-        foreach(var divider in sidebarDividers)divider.Visibility=Visibility.Visible;
         foreach(var entry in sidebarEntries.Where(e=>e.Group==null))entry.Row.Visibility=Visibility.Visible;
         foreach(var group in sidebarGroups.Values)
         {
@@ -345,7 +344,6 @@ public sealed partial class SettingsWindow
         if(sidebarFilterHint!=null)sidebarFilterHint.Foreground=SettingsTheme.Quiet;
         if(sidebarFilterGlyph!=null)TintGlyph(sidebarFilterGlyph,SettingsTheme.Quiet);
         if(sidebarEmpty!=null)sidebarEmpty.Foreground=SettingsTheme.Quiet;
-        foreach(var divider in sidebarDividers)divider.Background=ink.Guide;
         foreach(var group in sidebarGroups.Values)
         {
             bool holds=sidebarEntries.Any(e=>e.Group==group.Key&&e.Id==SidebarPlace(current));
@@ -374,13 +372,6 @@ public sealed partial class SettingsWindow
             if(shape.Stroke!=null)shape.Stroke=brush;
             else if(shape.Fill!=null)shape.Fill=brush;
         }
-    }
-
-    private Border SidebarDivider()
-    {
-        var divider=new Border{Height=1,Margin=new(10,8,14,4),Background=SidebarPalette().Guide,IsHitTestVisible=false};
-        sidebarDividers.Add(divider);
-        return divider;
     }
 
     private TextBlock SidebarEmptyNote()
@@ -472,7 +463,6 @@ public sealed partial class SettingsWindow
             group.Block.Visibility=any?Visibility.Visible:Visibility.Collapsed;
             group.Frame.Visibility=Visibility.Visible;
         }
-        foreach(var divider in sidebarDividers)divider.Visibility=Visibility.Collapsed;
         if(sidebarEmpty!=null)sidebarEmpty.Visibility=found==0?Visibility.Visible:Visibility.Collapsed;
         PaintNavigationGroups();
     }

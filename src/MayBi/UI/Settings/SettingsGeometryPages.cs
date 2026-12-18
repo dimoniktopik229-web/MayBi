@@ -104,7 +104,6 @@ public sealed partial class SettingsWindow
                 if(alternative!=null)Select(alternative.Id,reveal);
                 return;
             }
-            if(selectedFrame!=null)selectedFrame.BorderBrush=SettingsTheme.LineSoft;
             if(selectedButton!=null)AutomationProperties.SetItemStatus(selectedButton,"");
             selectedFrame=row.Frame;
             selectedButton=row.Selector;
@@ -112,7 +111,6 @@ public sealed partial class SettingsWindow
             activeGeometryOption=row.Option;
             activeGeometryValue=editors[id].Value;
             geometryRowActivated|=current=="Layout";
-            selectedFrame.BorderBrush=Accessibility.HighContrast?SystemColors.HighlightBrush:HomeAccentInk();
             AutomationProperties.SetItemStatus(selectedButton,Localization.Text("Selected for live preview"));
             if(reveal)selectedFrame.BringIntoView();
             RequestGeometryPreview();
@@ -146,7 +144,7 @@ public sealed partial class SettingsWindow
                 if(input is not ComboBox and not CheckBox && id is not ("placement" or "profile" or "stats"))
                     if(SettingTree(input).OfType<Slider>().FirstOrDefault() is {} slider)slider.ValueChanged+=(_,_)=>{if(!syncingGeometryInputs)Select(id);};
             }
-            var card=CreateContextCard(group,body,group.Art,out var disclosure,GeometrySettingsArtwork.GroupGlyph(group.Art));
+            var card=CreateContextCard(group,body,out var disclosure);
             page.Children.Add(card);
             disclosures.Add(disclosure);
             disclosure.Expanded+=(_,eventArgs)=>

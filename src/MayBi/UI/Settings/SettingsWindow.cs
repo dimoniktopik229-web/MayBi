@@ -67,20 +67,22 @@ public sealed partial class SettingsWindow : StableWindow
         root.RowDefinitions.Add(new(){Height=new GridLength(48)});
         root.RowDefinitions.Add(new(){Height=GridLength.Auto});
         root.RowDefinitions.Add(new());
-        var top=new Grid{Margin=new(18,4,148,4)};top.ColumnDefinitions.Add(new(){Width=new GridLength(246)});top.ColumnDefinitions.Add(new());
+        FontFamily=SettingsTheme.Body;System.Windows.Documents.TextElement.SetFontFamily(appearancePreviewBody,SettingsTheme.Scene);
+        settingsSidebarTop.Width=SidebarWidth*Draft.SettingsContentScale;root.Children.Add(settingsSidebarTop);
+        var top=new Grid{Margin=new(18,4,148,4)};top.ColumnDefinitions.Add(new(){Width=new GridLength(SidebarWidth-18)});top.ColumnDefinitions.Add(new());
         var brand=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         var settingsMark=CreateHomeBrandMark(32,32);
         settingsMark.Margin=new(0,0,9,0);
         brand.Children.Add(settingsMark);
         var brandName=UI.Text("MayBi",16,SettingsTheme.Bone);brandName.FontWeight=FontWeights.Bold;brandName.VerticalAlignment=VerticalAlignment.Center;brand.Children.Add(brandName);
-        var brandPlace=UI.Text(Localization.Text("Settings"),12,SettingsTheme.Quiet);brandPlace.Margin=new(7,1,0,0);brandPlace.VerticalAlignment=VerticalAlignment.Center;brand.Children.Add(brandPlace);top.Children.Add(brand);
+        var brandPlace=UI.Text(Localization.Text("Settings"),13,SettingsTheme.Quiet);brandPlace.Margin=new(7,1,0,0);brandPlace.VerticalAlignment=VerticalAlignment.Center;brand.Children.Add(brandPlace);top.Children.Add(brand);
         var trail=new DockPanel{VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(trail,1);top.Children.Add(trail);
         var back=Icons.Button("back","Back to Home",()=>Navigate("Home"),false,30);back.Background=Brushes.Transparent;back.Margin=new(0,0,10,0);trail.Children.Add(back);
         breadcrumb.Foreground=SettingsTheme.Quiet;breadcrumb.VerticalAlignment=VerticalAlignment.Center;breadcrumb.TextTrimming=TextTrimming.CharacterEllipsis;breadcrumb.TextWrapping=TextWrapping.NoWrap;trail.Children.Add(breadcrumb);
         System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(back,true);
         root.Children.Add(top);
         var navigation=new StackPanel();BuildNavigation(navigation);InitializeSettingsDetailSwitch();
-        var bodyLayout=new Grid();bodyLayout.ColumnDefinitions.Add(new(){Width=new GridLength(264)});bodyLayout.ColumnDefinitions.Add(new());
+        var bodyLayout=new Grid();bodyLayout.ColumnDefinitions.Add(new(){Width=new GridLength(SidebarWidth)});bodyLayout.ColumnDefinitions.Add(new());
         bodyLayout.Children.Add(SidebarNavigation(navigation));
         settingsMainChrome=SettingsTheme.ChromeResources(app.Settings);
         var main=new Grid{Resources=settingsMainChrome};Grid.SetColumn(main,1);bodyLayout.Children.Add(main);main.RowDefinitions.Add(new());main.RowDefinitions.Add(new(){Height=GridLength.Auto});
@@ -91,7 +93,7 @@ public sealed partial class SettingsWindow : StableWindow
         Grid.SetRow(settingsReadingSurface,1);Grid.SetRowSpan(settingsReadingSurface,2);Grid.SetColumnSpan(settingsReadingSurface,2);
         workspace.Children.Add(settingsReadingSurface);
         var form=new Grid{ClipToBounds=true};form.RowDefinitions.Add(new(){Height=GridLength.Auto});form.RowDefinitions.Add(new());Grid.SetRow(form,2);workspace.Children.Add(form);
-        InitializeSettingInspector(workspace);InitializeAppearanceRail(workspace);InitializeWorkspaceEditor(workspace);
+        InitializeSettingInspector(workspace);InitializeAppearanceRail(workspace);
         var column=new StackPanel{HorizontalAlignment=HorizontalAlignment.Left};
         var pageHeader=new Grid{Margin=new(0,0,0,20)};
         pageHeader.ColumnDefinitions.Add(new());
@@ -102,14 +104,14 @@ public sealed partial class SettingsWindow : StableWindow
         categoryHeading.Focusable=true;
         KeyboardNavigation.SetIsTabStop(categoryHeading,false);
         AutomationProperties.SetHeadingLevel(categoryHeading,AutomationHeadingLevel.Level1);
-        categoryHeading.FontFamily=SettingsTheme.Display;categoryHeading.FontWeight=FontWeights.Bold;categoryHeading.Foreground=SettingsTheme.Bone;
+        categoryHeading.FontFamily=SettingsTheme.Display;categoryHeading.FontWeight=FontWeights.SemiBold;categoryHeading.Foreground=SettingsTheme.Bone;
         var titleRow=new DockPanel{VerticalAlignment=VerticalAlignment.Center};Grid.SetRow(titleRow,1);pageHeader.Children.Add(titleRow);
         DockPanel.SetDock(categoryBadge,Dock.Left);titleRow.Children.Add(categoryBadge);
         categoryHeading.VerticalAlignment=VerticalAlignment.Center;titleRow.Children.Add(categoryHeading);
         var headerTools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         headerTools.Children.Add(ModeBar());headerTools.Children.Add(featureSwitchHost);Grid.SetRow(headerTools,1);Grid.SetColumn(headerTools,1);pageHeader.Children.Add(headerTools);
         Grid.SetColumnSpan(pageHeader,2);workspace.Children.Add(pageHeader);
-        var scroll=UI.Scroll(column);scroll.Padding=new(0,0,8,20);form.Children.Add(scroll);Grid.SetRow(scroll,1);settingsScroll=scroll;InitializePinnedAmbientPreview(form,scroll);
+        var scroll=UI.Scroll(column);scroll.Padding=new(0,0,0,20);form.Children.Add(scroll);Grid.SetRow(scroll,1);settingsScroll=scroll;InitializePinnedAmbientPreview(form,scroll);
         scroll.ScrollChanged+=(_,e)=>{if(ReferenceEquals(e.Source,scroll)&&e.VerticalChange!=0)CompactPreviewOnScroll(scroll.VerticalOffset);};
         InitializePreviewEditorRegistration();
         InitializeSettingsSearch(sidebarSearchHost);
@@ -172,7 +174,7 @@ public sealed partial class SettingsWindow : StableWindow
         void Responsive()
         {
             double inset=NavigationInset(root.ActualWidth);
-            top.Margin=new(inset,4,148,4);
+            trail.Margin=new(inset-8,0,0,0);
             bool narrow=workspace.ActualWidth<650,shortScreen=ActualHeight<600;
             bool noPreview=UsesContextRail(current)||current!="Audio";
             rail.Visibility=noPreview?Visibility.Collapsed:Visibility.Visible;
@@ -183,19 +185,14 @@ public sealed partial class SettingsWindow : StableWindow
             // Mockup v3-8: Home has no way back, only a quiet line in the breadcrumb's place.
             back.Visibility=home?Visibility.Collapsed:Visibility.Visible;
             categoryHeading.Visibility=Visibility.Visible;
-            Accessibility.SetFontSize(categoryHeading,shortScreen?20:26);
-            pageHeader.Margin=new(inset,shortScreen?6:root.ActualWidth<800?14:24,inset,shortScreen?6:12);
+            Accessibility.SetFontSize(categoryHeading,shortScreen?20:24);
+            pageHeader.Margin=new(inset,shortScreen?2:6,inset,shortScreen?4:6);
             DraftButtonAppearance();
             ArrangeAppearanceRail(workspace,inset);
-            double editorWidth=ArrangeWorkspaceEditor(workspace,inset);
-            if(workspace.ColumnDefinitions[1].Width.Value!=editorWidth)
-                workspace.ColumnDefinitions[1].Width=new GridLength(editorWidth);
-            double formWidth=Math.Max(0,workspace.ActualWidth-editorWidth);
-            double side=inset,right=home?inset:7;
             // The extra bottom space equals what the preview gave up, so the scroll range stays the same and the offset is not clamped.
-            column.Margin=new(side,0,right,20+previewShrink);
-            column.Width=Math.Max(160,formWidth-side-right-22);page.Width=column.Width;page.Margin=new(0);
-            footer.Padding=new(inset,shortScreen?4:9,inset,shortScreen?4:9);
+            column.Margin=new(inset,0,0,20+previewShrink);
+            column.Width=Math.Max(160,workspace.ActualWidth-inset*2);page.Width=column.Width;page.Margin=new(0);
+            footer.Padding=new(inset,shortScreen?4:13,inset,shortScreen?4:13);
             bool stackedFooter=ActualHeight>=390&&(workspace.ActualWidth<650||Accessibility.TextScale>1.1);
             Grid.SetColumn(saveActions,stackedFooter?0:1);Grid.SetColumnSpan(saveActions,stackedFooter?2:1);Grid.SetRow(saveStatus,stackedFooter?1:0);Grid.SetColumnSpan(saveStatus,stackedFooter?2:1);saveStatus.Margin=new(0,stackedFooter?4:0,stackedFooter?0:12,0);
         }
@@ -431,9 +428,8 @@ public sealed partial class SettingsWindow : StableWindow
         if(UsesDesktopPreviewRail(name)&&name!="WidgetBuilder")
         {
             if(desktopPreview!=null&&desktopPreviewRows.TryGetValue(desktopPreview,out var restorePreview))restorePreview();
-            else if(!UsesIllustratedSettings(name)&&workspaceSelection is {} tile
-                &&sectionDefaultPreview.TryGetValue((string)tile.Frame.Tag,out var show))show();
-            else if(workspaceSelection==null||!UsesIllustratedSettings(name))RestoreWorkspaceOverview();
+            // A page opens on its overview; a rebuild of the same page keeps the row the person was on.
+            else if(!same||!UsesIllustratedSettings(name))RestoreWorkspaceOverview();
         }
         MayFinderAppearance.Apply(page);SettingsTheme.UseNeutralControls(page.Resources);
         ShowFeatureSwitch();
@@ -461,28 +457,21 @@ public sealed partial class SettingsWindow : StableWindow
     }
     private void AddSlider(StackPanel target,string label,double value,double min,double max,Action<double> change,string unit="",double step=1)
     {
-        var row=new Grid{Margin=new(0,5,0,5)};row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});row.ColumnDefinitions.Add(new(){Width=new GridLength(64)});row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});row.RowDefinitions.Add(new(){Height=GridLength.Auto});row.RowDefinitions.Add(new(){Height=GridLength.Auto});var labelBlock=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new(0,1,12,1)};labelBlock.Children.Add(UI.Caption(label,12));string help=SettingDescription(label);if(help.Length>0){var hint=UI.Caption(help,11,UI.Muted);hint.Margin=new(0,3,0,0);labelBlock.Children.Add(hint);}row.Children.Add(labelBlock);var number=UI.Input(label+Localization.Text(" value"),value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture));number.Padding=new(6,4,6,4);number.Margin=new(0);number.HorizontalContentAlignment=HorizontalAlignment.Right;number.ToolTip=Localization.Format("{0:0.##} to {1:0.##} {2}", min, max, unit);Grid.SetColumn(number,2);row.Children.Add(number);
-        string unitLabel=unit.Trim();
-        var suffix=UI.Caption(unitLabel,10,UI.Muted);
-        suffix.Margin=new(7,0,0,0);
-        suffix.MinWidth=22;
-        suffix.Visibility=unitLabel.Length>0?Visibility.Visible:Visibility.Collapsed;
-        Grid.SetColumn(suffix,3);row.Children.Add(suffix);target.Children.Add(row);
-        var slider=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=step,IsSnapToTickEnabled=true,VerticalAlignment=VerticalAlignment.Center};row.Children.Add(slider);
-        // Mockup 2: a filled pill with the name inside on the left and the value inside on the right.
+        // A filled pill with the name inside on the left and the value inside on the right.
         // A setting with an explanation keeps its text above the pill.
+        string help=SettingDescription(label);
         bool named=help.Length==0;
-        slider.Height=34;slider.Margin=new(0);slider.Tag="pill";
-        Grid.SetRow(slider,named?0:1);Grid.SetColumnSpan(slider,4);
-        if(named){labelBlock.IsHitTestVisible=false;Panel.SetZIndex(labelBlock,1);labelBlock.Margin=new(14,0,12,0);labelBlock.VerticalAlignment=VerticalAlignment.Center;}
-        else labelBlock.Margin=new(0,1,12,6);
-        Grid.SetRow(number,named?0:1);Grid.SetRow(suffix,named?0:1);
-        number.Background=Brushes.Transparent;number.BorderThickness=new(0);number.VerticalAlignment=VerticalAlignment.Center;
-        suffix.VerticalAlignment=VerticalAlignment.Center;suffix.Margin=new(2,0,14,0);
-        Panel.SetZIndex(number,1);Panel.SetZIndex(suffix,1);suffix.IsHitTestVisible=false;
-        UI.LocalizedName(slider,label);slider.ValueChanged+=(_,_)=>{if(!number.IsKeyboardFocusWithin)number.Text=slider.Value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);change(slider.Value);ConfigurePreviewForSetting(label);if(label is "Panel width" or "Maximum panel height" or "Content inset" or "Content size" or "Section spacing")previewMode="Panel";else if(label.StartsWith("Preview"))previewMode="Hover";else if(label.StartsWith("Closed") || label=="Corner radius")previewMode="Closed";Save();};
+        var (pill,slider,number)=PillNumber(label,value,min,max,unit,step);
+        slider.Help=help;
+        var row=new Grid{Margin=new(0,5,0,5)};row.RowDefinitions.Add(new(){Height=GridLength.Auto});row.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};labels.Children.Add(UI.Caption(label,13));
+        if(named){labels.IsHitTestVisible=false;Panel.SetZIndex(labels,1);labels.Margin=new(14,0,110,0);}
+        else {var hint=UI.Caption(help,12,UI.Muted);hint.Margin=new(0,3,0,0);labels.Children.Add(hint);labels.Margin=new(0,1,12,6);}
+        Grid.SetRow(pill,named?0:1);
+        row.Children.Add(labels);row.Children.Add(pill);target.Children.Add(row);
+        UI.LocalizedName(slider,label);slider.ValueChanged+=(_,_)=>{if(!number.IsKeyboardFocusWithin)number.Text=NumberText(slider.Value);change(slider.Value);ConfigurePreviewForSetting(label);if(label is "Panel width" or "Maximum panel height" or "Content inset" or "Content size" or "Section spacing")previewMode="Panel";else if(label.StartsWith("Preview"))previewMode="Hover";else if(label.StartsWith("Closed") || label=="Corner radius")previewMode="Closed";Save();};
         WireSettingPreview(slider,label);WireSettingPreview(number,label);
-        void Commit(){if(double.TryParse(number.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out double n) && double.IsFinite(n)){slider.Value=Math.Clamp(Math.Round(n/step)*step,min,max);number.Text=slider.Value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);}else{number.Text=slider.Value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);Accessibility.Announce(status,Localization.Format("Enter a number from {0} to {1} {2}.",min.ToString("0.##"),max.ToString("0.##"),unit));}}
+        void Commit(){if(double.TryParse(number.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out double n) && double.IsFinite(n))slider.Value=Math.Clamp(Math.Round(n/step)*step,min,max);else Accessibility.Announce(status,Localization.Format("Enter a number from {0} to {1} {2}.",min.ToString("0.##"),max.ToString("0.##"),unit));number.Text=NumberText(slider.Value);}
         number.LostKeyboardFocus+=(_,_)=>Commit();number.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){Commit();e.Handled=true;}};
     }
     private CheckBox Check(string name,bool value,Action<bool> change)

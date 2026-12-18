@@ -100,9 +100,9 @@ public sealed partial class SettingsWindow
             {
                 "MayBi Start display"=>320,
                 "Middle-click action"=>208,
-                _=>UsesIslandCards(current)?156:220
+                _=>230
             };
-            if(SegmentWidth(box) is {} segments){box.Style=SettingsChoiceMenu.SegmentsStyle;width=segments;PreviewChoiceOnHover(box);}
+            if(SegmentWidth(box) is {} segments){ShowSegments(box);width=segments;PreviewChoiceOnHover(box);}
             parent.Children.Insert(at,SettingRow(label,box,width));
         }
     }
@@ -110,8 +110,7 @@ public sealed partial class SettingsWindow
     // Two to four short words fit side by side; longer lists stay dropdowns.
     private static double? SegmentWidth(ComboBox box)
     {
-        if(box.ItemsSource is not IEnumerable<string>&&box.Items.OfType<string>().Count()!=box.Items.Count)return null;
-        var words=box.Items.OfType<object>().Select(item=>item as string).ToArray();
+        var words=box.Items.OfType<object>().Select(item=>(item is ComboBoxItem own?own.Content:item) as string).ToArray();
         if(words.Length is <2 or >4||words.Any(word=>word==null))return null;
         double width=words.Sum(word=>Localization.Text(word!).Length*7.2+30)+10;
         return width<=430?width:null;

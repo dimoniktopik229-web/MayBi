@@ -239,11 +239,6 @@ public sealed partial class SettingsWindow
             {
                 settingsSearch.Clear();settingsSearch.Focus();e.Handled=true;
             }
-            else if(e.Key==Key.Escape && workspaceSelection is { } tile
-                && !SettingTree(tile.Body).OfType<ComboBox>().Any(box=>box.IsDropDownOpen))
-            {
-                CloseWorkspaceEditor();e.Handled=true;
-            }
         };
     }
     private static bool Inside(DependencyObject source,DependencyObject ancestor)
@@ -293,7 +288,7 @@ public sealed partial class SettingsWindow
             if(revision!=navigationRevision||current!=item.Category)return;
             if(item.Category=="WidgetBuilder")revealWidgetBuilderTarget?.Invoke(item.Control);
             var section=SettingTree(page).OfType<Border>().FirstOrDefault(b=>b.Tag as string==item.Section);
-            if(current=="MayDock"||UsesSectionTabs(current))RevealDockTab(item.Section,null);
+            if(current=="MayDock")RevealDockTab(item.Section,null);
             if(section!=null)ExpandSettingSection(item.Section);
             if(item.Category=="Weather"){ExpandSettingSection("Weather");SettingTree(page).OfType<WeatherView>().FirstOrDefault()?.OpenLocationEditor();}
             var inputs=SettingTree((DependencyObject?)section??page).OfType<Control>();
@@ -302,7 +297,7 @@ public sealed partial class SettingsWindow
                 target=inputs.FirstOrDefault(c=>AutomationProperties.GetName(c)==Localization.Text(item.Control));
             if(target!=null)
             {
-                if(current=="MayDock"||UsesSectionTabs(current))RevealDockTab(item.Section,target);
+                if(current=="MayDock")RevealDockTab(item.Section,target);
                 if(item.Category=="AI")aiSettings?.RevealSetupTarget(target);
                 if(item.Category is "Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory && item.Control.StartsWith("appearance-row:",StringComparison.Ordinal))SelectAppearanceRow(item.Control["appearance-row:".Length..]);
                 for(DependencyObject? node=target;node!=null;node=node is Visual?VisualTreeHelper.GetParent(node):LogicalTreeHelper.GetParent(node))if(node is Expander expander)expander.IsExpanded=true;

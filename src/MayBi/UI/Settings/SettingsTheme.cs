@@ -77,8 +77,11 @@ internal static class SettingsTheme
         accent=new(c,fill,luminance>.55?Solid(Color.FromRgb(0x0B,0x13,0x06)):Solid(Colors.White),Solid(wash),Solid(Color.FromArgb(0x33,c.R,c.G,c.B)));
         return accent;
     }
-    internal static readonly FontFamily Display=new(new Uri("pack://application:,,,/"),"./Assets/Fonts/#Manrope, Segoe UI Variable Display, Segoe UI");
-    internal static readonly FontFamily Body=new("Segoe UI Variable Text, Segoe UI");
+    // The v3 mockups are set in Inter throughout.
+    internal static readonly FontFamily Body=new(new Uri("pack://application:,,,/"),"./Assets/Fonts/#Inter, Segoe UI Variable Text, Segoe UI");
+    internal static readonly FontFamily Display=Body;
+    // Scenes that show the user's island and panels keep the app's own face.
+    internal static readonly FontFamily Scene=new("Segoe UI Variable, Segoe UI");
     internal static readonly FontFamily Mono=new("Cascadia Mono, Consolas");
     // Control template resources (see Theme.xaml) re-pointed for Settings only.
     internal static ResourceDictionary ChromeResources(Settings? settings=null)

@@ -9,25 +9,6 @@ using System.Windows.Threading;
 namespace MayBi;
 public sealed partial class SettingsWindow
 {
-    public static readonly DependencyProperty SectionHeaderHeightProperty=DependencyProperty.RegisterAttached(
-        "SectionHeaderHeight",typeof(double),typeof(SettingsWindow),
-        new PropertyMetadata(0d));
-
-    public static double GetSectionHeaderHeight(DependencyObject element)=>(double)element.GetValue(SectionHeaderHeightProperty);
-    public static void SetSectionHeaderHeight(DependencyObject element,double value)=>element.SetValue(SectionHeaderHeightProperty,value);
-
-    private static void SizeSettingsSection(Expander disclosure)
-    {
-        void SizeHeader()=>SetSectionHeaderHeight(disclosure,disclosure.GetValue(WorkspaceBodyProperty) is FrameworkElement?96:disclosure.IsExpanded?82:118);
-        void Update(object sender,RoutedEventArgs args)
-        {
-            if(ReferenceEquals(args.Source,disclosure))SizeHeader();
-        }
-        disclosure.Expanded+=Update;
-        disclosure.Collapsed+=Update;
-        SizeHeader();
-    }
-
     private void WireSettingPreview(FrameworkElement control,string name)
     {
         void Show(){ConfigurePreviewForSetting(name);RefreshPreview();}
@@ -39,12 +20,6 @@ public sealed partial class SettingsWindow
         {
             yield return child;
             foreach (var item in SettingTree(child)) yield return item;
-        }
-        // A tile owns its searchable form even while that form is hosted on the right.
-        if (node is Expander && node.GetValue(WorkspaceBodyProperty) is FrameworkElement body)
-        {
-            yield return body;
-            foreach (var item in SettingTree(body)) yield return item;
         }
     }
     private void OrganizeSettings()
@@ -64,19 +39,7 @@ public sealed partial class SettingsWindow
         else
         {
             if(current=="Visibility")sections=GroupIslandHideShortcuts(sections);
-            if(UsesSectionTabs(current)){ArrangeSectionTabs(sections);return;}
             foreach(var section in sections)AddSectionDisclosure(section,false);
-            if(UsesIslandCards(current))
-            {
-                var cards=sections.Select(section=>section.Child).OfType<Expander>().ToArray();
-                foreach(var card in cards)
-                    card.Expanded+=(_,args)=>
-                    {
-                        if(restoringAppearanceDisclosures||!ReferenceEquals(args.Source,card))return;
-                        foreach(var other in cards)
-                            if(!ReferenceEquals(card,other)&&other.IsExpanded)other.IsExpanded=false;
-                    };
-            }
         }
     }
 
@@ -113,93 +76,30 @@ public sealed partial class SettingsWindow
 
     private static void StyleAudioSubsection(Border subsection,bool first)
     {
-        string id=(string)subsection.Tag;
-        subsection.Padding=new(0,first?3:12,0,0);subsection.Margin=new(0,0,0,4);
-        subsection.Background=Brushes.Transparent;
-        subsection.BorderBrush=SettingsTheme.LineSoft;subsection.BorderThickness=new(0,first?0:1,0,0);
-        subsection.CornerRadius=new(0);
-        if(subsection.Child is not StackPanel body || body.Children.Count==0 || body.Children[0] is not TextBlock title)return;
-        body.Children.RemoveAt(0);title.Margin=new(0);
-        var header=new DockPanel{Margin=new(0,0,0,7)};
-        var picture=SettingsIllustrations.Rounded(SettingsIllustrations.Section(id),6);
-        picture.Width=48;picture.Height=31;picture.Margin=new(0,0,8,0);
-        picture.VerticalAlignment=VerticalAlignment.Center;picture.IsHitTestVisible=false;
-        DockPanel.SetDock(picture,Dock.Left);header.Children.Add(picture);
-        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        var titleLine=new DockPanel();
-        var glyph=Icons.Create(SettingsIllustrations.SectionIcon(id),14,SettingsTheme.Bone);
-        glyph.Margin=new(0,0,7,0);glyph.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(glyph,Dock.Left);
-        titleLine.Children.Add(glyph);titleLine.Children.Add(title);labels.Children.Add(titleLine);
-        if(SettingsIllustrations.SectionDescription(id) is string hint)
+        subsection.Padding=new(0);subsection.Margin=new(0);subsection.CornerRadius=new(0);
+        subsection.Background=Brushes.Transparent;subsection.BorderThickness=new(0);
+        if(subsection.Child is StackPanel {Children:[TextBlock title,..]} body)
         {
-            var description=UI.Caption(hint,11,SettingsTheme.Quiet);
-            description.Margin=new(0,2,0,0);labels.Children.Add(description);
+            body.Children.RemoveAt(0);
+            var heading=SectionTitle(title.Text);
+            if(first)heading.Margin=new(6,6,0,6);
+            body.Children.Insert(0,heading);
         }
-        header.Children.Add(labels);body.Children.Insert(0,header);
     }
 
     private void AddSectionDisclosure(Border section,bool initiallyOpen)
     {
         if(section.Tag is not string id||section.Child is not StackPanel body||body.Children.Count==0)return;
-        var title=(FrameworkElement)body.Children[0];
         body.Children.RemoveAt(0);
-        title.Margin=new(0);
-        section.CornerRadius=new(13);
-        section.Padding=new(11,0,11,0);
-        section.Margin=new(0,0,0,8);
-        string? artKey=UsesIslandCards(current)?IslandCardArt.GetValueOrDefault(id):null;
-        var artwork=artKey!=null?IslandCardPicture(id,artKey):SettingsIllustrations.Section(id);
-        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        var titleRow=new DockPanel();
-        var glyph=Icons.Create(SettingsIllustrations.SectionIcon(id),17,HomeAccentInk());
-        glyph.VerticalAlignment=VerticalAlignment.Center;glyph.Margin=new(0,0,9,0);
-        DockPanel.SetDock(glyph,Dock.Left);titleRow.Children.Add(glyph);
-        titleRow.Children.Add(title);labels.Children.Add(titleRow);
         string? description=SettingsIllustrations.SectionDescription(id)??SectionHints.GetValueOrDefault(id);
-        if(description!=null && !Equals(Localization.Text(description),categoryDescription.Text))
-        {
-            var takeaway=UI.Caption(description,11,SettingsTheme.Quiet);
-            takeaway.Margin=new(0,2,0,0);labels.Children.Add(takeaway);
-        }
-        var disclosure=new Expander
-        {
-            Header=SettingsSectionHeader(labels,artwork),Content=body,IsExpanded=initiallyOpen,
-            Foreground=SettingsTheme.Bone,Background=System.Windows.Media.Brushes.Transparent
-        };
-        UI.LocalizedName(disclosure,FriendlySection(id));
-        AutomationProperties.SetAutomationId(disclosure,"section:"+id);
-        if(description!=null)AutomationProperties.SetHelpText(disclosure,Localization.Text(description));
-        section.Child=disclosure;
-        if(artKey!=null)StyleIslandSection(section,disclosure);
-        else
-        {
-            SizeSettingsSection(disclosure);
-            body.Margin=new(0,5,0,8);
-        }
-        void RefreshHeader()
-        {
-            bool expanded=disclosure.IsExpanded;
-            if(!Accessibility.HighContrast&&artKey==null)
-            {
-                section.Background=expanded?Brushes.Transparent:SettingsTheme.Card;
-                section.BorderBrush=expanded?Brushes.Transparent:SettingsTheme.LineSoft;
-            }
-        }
-        RefreshHeader();
+        section.Child=null;
+        section.Child=SectionDisclosure(id,FriendlySection(id),description,body,out var disclosure);
+        disclosure.IsExpanded=initiallyOpen;
         disclosure.Expanded+=(_,args)=>
         {
             if(!ReferenceEquals(args.Source,disclosure))return;
-            RefreshHeader();
             ConfigurePreviewForSection(id);
             RefreshPreview();
-            if(UsesDesktopPreviewRail(current)&&!workspaceTiles.ContainsKey(disclosure)&&!restoringAppearanceDisclosures&&
-                sectionDefaultPreview.TryGetValue(id,out var show))show();
-        };
-        disclosure.Collapsed+=(_,args)=>
-        {
-            if(!ReferenceEquals(args.Source,disclosure))return;
-            RefreshHeader();
-            if(!workspaceTiles.ContainsKey(disclosure)&&inspectedSetting!=null&&SettingTree(body).Contains(inspectedSetting))CloseSettingInspector();
         };
     }
     private void ExpandSettingSection(string id)

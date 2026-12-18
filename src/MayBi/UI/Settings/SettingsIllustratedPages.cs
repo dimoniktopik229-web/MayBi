@@ -53,13 +53,6 @@ public sealed partial class SettingsWindow
                 previous.Scene.Child=null;
                 previous.Scene.Visibility=Visibility.Collapsed;
                 if(previous.Report!=null)previous.Report.Visibility=Visibility.Collapsed;
-                previous.Frame.BorderBrush=NeutralRowDivider();
-                if(!neutral)
-                {
-                    previous.Frame.BorderThickness=new(0,0,0,1);
-                    previous.Frame.CornerRadius=new(0);
-                    previous.Frame.Background=Brushes.Transparent;
-                }
                 previous.Preview.Background=Brushes.Transparent;
                 AutomationProperties.SetItemStatus(previous.Preview,Localization.Text("Not selected"));
             }
@@ -85,13 +78,6 @@ public sealed partial class SettingsWindow
                 row.Scene.Visibility=Visibility.Visible;
             }
             if(row.Report!=null)row.Report.Visibility=Visibility.Visible;
-            row.Frame.BorderBrush=SettingsTheme.NeutralAccent;
-            if(!neutral)
-            {
-                row.Frame.BorderThickness=new(2,0,0,1);
-                row.Frame.CornerRadius=new(0);
-                row.Frame.Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.SelectionSurface;
-            }
             row.Preview.Background=Brushes.Transparent;
             AutomationProperties.SetItemStatus(row.Preview,Localization.Text("Selected"));
             if(reveal&&!rail)
@@ -142,7 +128,7 @@ public sealed partial class SettingsWindow
                     control.AddHandler(TextBox.TextChangedEvent,new TextChangedEventHandler((_,_)=>Update()));
                 }
             }
-            var card=CreateGeneralTile(group,body,general);
+            var card=CreateGeneralTile(group,body);
             sections.Add(card);
             page.Children.Add(card.Frame);
             card.Disclosure.Expanded+=(_,args)=>
@@ -225,29 +211,11 @@ public sealed partial class SettingsWindow
     private FrameworkElement IllustratedSlider(double value,double min,double max,string unit,Action<double> stage,double step=1,
         Func<bool>? canStage=null,bool adaptive=false)
     {
-        string Format(double n)=>n.ToString("0",CultureInfo.InvariantCulture);
-        var slider=new Slider { Minimum=min,Maximum=max,Value=value,TickFrequency=step,IsSnapToTickEnabled=true };
-        var input=UI.Input("Enter exact value",Format(value));
-        input.Width=46;
-        input.Margin=new(8,0,0,0);
-        input.Padding=new(5,4,5,4);
-        input.HorizontalContentAlignment=HorizontalAlignment.Right;
-        var suffix=UI.Caption(unit,11,SettingsTheme.Quiet);
-        suffix.Margin=new(4,0,0,0);
-        var row=new DockPanel
-        {
-            Width=adaptive?double.NaN:203,MaxWidth=203,
-            HorizontalAlignment=adaptive?HorizontalAlignment.Stretch:HorizontalAlignment.Left
-        };
-        if(adaptive)slider.MinWidth=24;
-        DockPanel.SetDock(suffix,Dock.Right);
-        DockPanel.SetDock(input,Dock.Right);
-        row.Children.Add(suffix);
-        row.Children.Add(input);
-        row.Children.Add(slider);
+        var (view,slider,input)=PillNumber("",value,min,max,unit,step);
+        if(!adaptive)view.Width=300;
         slider.ValueChanged+=(_,_) =>
         {
-            if(!input.IsKeyboardFocusWithin)input.Text=Format(slider.Value);
+            if(!input.IsKeyboardFocusWithin)input.Text=NumberText(slider.Value);
             if(canStage?.Invoke()==false)return;
             stage(slider.Value);
             Save();
@@ -256,10 +224,10 @@ public sealed partial class SettingsWindow
         {
             if(double.TryParse(input.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out double candidate) && double.IsFinite(candidate))
                 slider.Value=Math.Clamp(Math.Round(candidate/step)*step,min,max);
-            input.Text=Format(slider.Value);
+            input.Text=NumberText(slider.Value);
         }
         input.LostKeyboardFocus+=(_,_)=>Commit();
         input.KeyDown+=(_,e)=> { if(e.Key==Key.Enter){Commit();e.Handled=true;} };
-        return row;
+        return view;
     }
 }

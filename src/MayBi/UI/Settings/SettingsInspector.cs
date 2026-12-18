@@ -137,12 +137,6 @@ public sealed partial class SettingsWindow
     private void Outline(Border preview,bool on)
     {
         if(preview.Tag is not Border row)return;
-        // The control keeps its own keyboard focus ring; the selected preview
-        // row only needs a leading mark and background, not a second frame.
-        row.BorderThickness=on?new(2,0,0,1):new(0,0,0,1);
-        row.CornerRadius=new(0);
-        row.BorderBrush=on?SettingsTheme.NeutralAccent:SettingsTheme.LineSoft;
-        row.Background=Accessibility.HighContrast?SystemColors.WindowBrush:Brushes.Transparent;
         if(row.Tag is Button disclosure)
         {
             AutomationProperties.SetItemStatus(disclosure,Localization.Text(on?"Selected":"Not selected"));

@@ -79,6 +79,7 @@ public sealed partial class SettingsWindow
         double scale=Draft.SettingsContentScale;
         if(settingsContentTransform.ScaleX==scale && settingsScaleLabel.Text.Length!=0)return;
         settingsContentTransform.ScaleX=settingsContentTransform.ScaleY=scale;
+        settingsSidebarTop.Width=SidebarWidth*scale;
         if(contentScaleDial!=null)contentScaleDial.Value=Math.Round(scale*100);
         settingsScaleLabel.Text=Localization.Format("{0:0} %",scale*100);
         decreaseSettingsScale.IsEnabled=scale>Settings.MinSettingsContentScale;

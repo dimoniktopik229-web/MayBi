@@ -173,7 +173,7 @@
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="ComboBoxItem">
-                                <Border x:Name="Pill" Tag="MayFinderPreserve" CornerRadius="9" Padding="13,6" Margin="1,0"
+                                <Border x:Name="Pill" Tag="MayFinderPreserve" CornerRadius="14" Padding="13,6" Margin="1,0"
                                         Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
                                     <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Border>
@@ -183,6 +183,7 @@
                                     </Trigger>
                                     <Trigger Property="IsSelected" Value="True">
                                         <Setter TargetName="Pill" Property="Background" Value="{DynamicResource SelectionFill}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
@@ -194,7 +195,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBox">
-                    <Border Tag="MayFinderPreserve" CornerRadius="12" Padding="3" BorderThickness="1"
+                    <Border Tag="MayFinderPreserve" CornerRadius="17" Padding="2" BorderThickness="1"
                             Background="{DynamicResource ControlFill}" BorderBrush="{DynamicResource ControlBorder}">
                         <WrapPanel IsItemsHost="True"/>
                     </Border>

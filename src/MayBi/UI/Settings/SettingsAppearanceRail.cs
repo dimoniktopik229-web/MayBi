@@ -49,7 +49,7 @@ public sealed partial class SettingsWindow
     private bool appearancePreviewScheduled,appearanceSystemLight,appearanceDarkWallpaper;
     private string appearanceNavigationPage="media";
     private TimerAppearance nextAppearanceAuto=TimerAppearance.Liquid;
-    private double requestedPreviewHeight=300;
+    private double requestedPreviewHeight=250;
     private double requestedDesktopMenuPreviewHeight=425;
     private double appearanceSceneHeightLimit=double.PositiveInfinity;
     private double ambienceGeometryViewportLimit=150;
@@ -96,7 +96,7 @@ public sealed partial class SettingsWindow
         DockPanel.SetDock(appearancePreviewCollapse,Dock.Right);
         PaintAppearancePreviewCollapse();
         var studio=UI.CaptionButton("Open full-screen preview",OpenDesktopStudio);
-        studio.Content=UI.Caption("⛶",13,SettingsTheme.Bone);
+        studio.Content=PreviewToolGlyph("M4,9 V4 H9 M15,4 H20 V9 M20,15 V20 H15 M9,20 H4 V15");
         studio.ToolTip=Localization.Text("Open full-screen preview");
         studio.Padding=new(10,3,10,4);studio.MinHeight=28;studio.Tag=new CornerRadius(12);
         studio.VerticalAlignment=VerticalAlignment.Center;studio.Margin=new(8,0,0,0);
@@ -177,6 +177,13 @@ public sealed partial class SettingsWindow
     private static Brush PreviewCardWallpaper=>Accessibility.HighContrast?SystemColors.WindowBrush:
         new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill,Opacity=.92};
     private static Brush PreviewCardRim=>Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#40FFFFFF");
+
+    internal static FrameworkElement PreviewToolGlyph(string data)=>new System.Windows.Shapes.Path
+    {
+        Data=Geometry.Parse(data),Width=20,Height=20,Stretch=Stretch.Uniform,Stroke=Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White,StrokeThickness=1.7,
+        StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,
+        LayoutTransform=new ScaleTransform(.9,.9),IsHitTestVisible=false
+    };
 
     private object? seamlessChild;
 
@@ -314,7 +321,7 @@ public sealed partial class SettingsWindow
         appearancePreviewName.Foreground=SettingsTheme.Bone;
         appearancePreviewValue.Foreground=SettingsTheme.Quiet;
         if(Accessibility.HighContrast)appearancePreviewNote.Foreground=SettingsTheme.Quiet;
-        appearanceRail.Margin=new(inset,6,workspaceSelection==null?inset:7,14);
+        appearanceRail.Margin=new(inset,6,inset,14);
         bool desktopRail=UsesDesktopPreviewRail(current);
         if(current is not ("Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory))
             appearancePreviewNote.Visibility=geometry||desktopRail||current=="Ambience"?Visibility.Collapsed:Visibility.Visible;

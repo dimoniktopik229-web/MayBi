@@ -432,15 +432,12 @@ public sealed partial class SettingsWindow
             if(!rows.TryGetValue(id,out var row)||!Available(row.Option))return;
             if(activeAppearanceOption!=null && rows.TryGetValue(activeAppearanceOption.Id,out var previous))
             {
-                previous.Frame.BorderBrush=AppearanceRowRim(previous.Option);
                 if(appearanceRows.TryGetValue(previous.Option.Id,out var oldSelector))
                     AutomationProperties.SetItemStatus(oldSelector,"");
             }
             activeAppearanceOption=row.Option;
             activeAppearanceValue=row.Editor.Value;
             illustratedPreviewId=id;
-            row.Frame.BorderBrush=row.Option.Art!=null?SettingsTheme.NeutralAccent:
-                Accessibility.HighContrast?SystemColors.HighlightBrush:HomeAccentInk();
             AutomationProperties.SetItemStatus(appearanceRows[id],Localization.Text("Selected for live preview"));
             RequestAppearancePreview();
             if(reveal)row.Frame.BringIntoView();
@@ -457,7 +454,7 @@ public sealed partial class SettingsWindow
                 rows.Add(option.Id,(frame,option,editor));
                 body.Children.Add(frame);
             }
-            var card=CreateContextCard(group,body,"appearance-"+group.Art,out var disclosure);
+            var card=CreateContextCard(group,body,out var disclosure);
             disclosures.Add(disclosure);
             page.Children.Add(card);
             disclosure.Expanded+=(_,args)=>
@@ -486,32 +483,8 @@ public sealed partial class SettingsWindow
     private void SelectAppearanceRow(string id)=>illustratedPreview?.Invoke(id,false);
     private void UpdateAppearanceRowVisibility()=>layoutAppearanceRows?.Invoke();
 
-    private static Border CreateContextCard(AppearanceGroup group,FrameworkElement body,string image,out Expander disclosure,string? glyph=null)
-    {
-        const double size=64;
-        var mark=new Image {Source=LoadSettingsCardArt(image),Width=size,Height=size,Stretch=Stretch.Uniform};
-        RenderOptions.SetBitmapScalingMode(mark,BitmapScalingMode.HighQuality);
-        var art=SettingsIllustrations.Rounded(mark,9);
-        art.Width=size;art.Height=size;
-        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        var title=UI.Caption(group.Title,15,SettingsTheme.Bone);
-        title.FontWeight=FontWeights.Bold;
-        AutomationProperties.SetHeadingLevel(title,AutomationHeadingLevel.Level2);
-        var icon=AppearanceGlyph(glyph??SettingsIllustrations.SectionIcon(group.Section),16,HomeAccentInk());
-        icon.Margin=new(0,0,7,0);DockPanel.SetDock(icon,Dock.Left);
-        labels.Children.Add(new DockPanel{Children={icon,title}});
-        labels.Children.Add(UI.Caption(group.Help,12,SettingsTheme.Quiet));
-        var header=SettingsSectionHeader(labels,art);
-        disclosure=new Expander{Header=header,Content=body,Foreground=SettingsTheme.Bone};
-        SizeSettingsSection(disclosure);
-        UI.LocalizedName(disclosure,group.Title);
-        AutomationProperties.SetAutomationId(disclosure,"section:"+group.Section);
-        AutomationProperties.SetHelpText(disclosure,Localization.Text(group.Help));
-        var card=new AppearanceContourBorder{Tag=group.Section,Child=disclosure,Background=SettingsTheme.Card,BorderBrush=SettingsTheme.LineSoft,
-            BorderThickness=new(1),CornerRadius=new(15),Padding=new(9,0,9,0),Margin=new(0,0,0,9)};
-        MayFinderAppearance.Preserve(card);
-        return card;
-    }
+    private static Border CreateContextCard(AppearanceGroup group,FrameworkElement body,out Expander disclosure)
+        =>SectionFrame(group.Section,group.Title,group.Help,body,out disclosure);
 
     private Border CreateAppearanceRow(AppearanceOption option,FrameworkElement control,Action select)
     {
@@ -520,133 +493,35 @@ public sealed partial class SettingsWindow
         return frame;
     }
 
+    // A v3 row: badge, name and explanation on the left, its control on the right. The left half is a button that
+    // shows the row in the preview.
     private Border CreateContextRow(AppearanceOption option,FrameworkElement control,Action select,string rowPrefix,string controlId,out Button selector,
-        bool fullWidth=false,bool divided=false)
+        bool fullWidth=false)
     {
-        bool illustrated=option.Art!=null;
-        var layout=new Grid{Margin=divided?new(4,9,4,9):new(8,5,8,5)};
-        layout.ColumnDefinitions.Add(new());
-        layout.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-        layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        var heading=UI.Caption(option.Id=="islandColor"&&!IslandPalette.SameColor(Draft)?"Expanded island color":option.Title,13,SettingsTheme.Bone);
-        heading.FontWeight=FontWeights.SemiBold;
-        var description=UI.Caption(option.Help,11,SettingsTheme.Quiet);
-        FrameworkElement labelRow;
-        FrameworkElement? petIcon=null;
-        Image? illustration=null;
-        if(illustrated)
-        {
-            petIcon=AppearanceGlyph(option.Icon,14,SettingsTheme.Bone);
-            petIcon.VerticalAlignment=VerticalAlignment.Top;
-            petIcon.Margin=new(0,2,6,0);
-            DockPanel.SetDock(petIcon,Dock.Left);
-            var titleRow=new DockPanel{Children={petIcon,heading}};
-            var labels=new Grid{VerticalAlignment=VerticalAlignment.Center};
-            labels.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-            labels.ColumnDefinitions.Add(new());
-            labels.RowDefinitions.Add(new(){Height=GridLength.Auto});
-            labels.RowDefinitions.Add(new(){Height=GridLength.Auto});
-            Grid.SetColumn(titleRow,1);
-            Grid.SetRow(description,1);
-            labels.Children.Add(titleRow);
-            labels.Children.Add(description);
-            if(!Accessibility.HighContrast)
-            {
-                illustration=QuickSetupWindow.Art(option.Art!,48,40);
-                var artSlot=new Grid{VerticalAlignment=VerticalAlignment.Center,Children={illustration}};
-                if(option.Id=="character")
-                {
-                    artSlot.Background=new RadialGradientBrush(
-                        UI.Brush(MayFinderAppearance.Light?"#D5D1CB":"#49474B").Color,Colors.Transparent);
-                    illustration.RenderTransformOrigin=new(.5,.5);
-                    illustration.RenderTransform=new ScaleTransform(1.20,1.20);
-                }
-                Grid.SetRowSpan(artSlot,2);
-                labels.Children.Add(artSlot);
-            }
-            labelRow=labels;
-        }
-        else if(divided)
-        {
-            var glyph=AppearanceGlyph(option.Icon,14,SettingsTheme.Quiet);
-            glyph.Margin=new(0,1,7,0);
-            glyph.VerticalAlignment=VerticalAlignment.Center;
-            DockPanel.SetDock(glyph,Dock.Left);
-            labelRow=new DockPanel{Children={glyph,heading}};
-        }
-        else
-        {
-            var glyph=AppearanceGlyph(option.Icon,16,SettingsTheme.Quiet);
-            glyph.VerticalAlignment=VerticalAlignment.Top;
-            glyph.Margin=new(0,3,8,0);
-            DockPanel.SetDock(glyph,Dock.Left);
-            var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={heading,description}};
-            labelRow=new DockPanel{Children={glyph,labels}};
-        }
+        string title=option.Id=="islandColor"&&!IslandPalette.SameColor(Draft)?"Expanded island color":option.Title;
+        FrameworkElement Glyph()=>AppearanceGlyph(option.Icon,16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White);
         selector=UI.Button(Localization.Text(option.Title),select);
-        selector.Background=Brushes.Transparent;selector.BorderThickness=new(0);selector.Padding=new(0,3,4,3);selector.Margin=new(0);
-        if(divided)selector.ToolTip=description.Text;
+        selector.Background=Brushes.Transparent;selector.BorderThickness=new(0);selector.Padding=new(0);selector.Margin=new(0);
         selector.HorizontalContentAlignment=HorizontalAlignment.Stretch;
-        selector.Content=labelRow;
+        selector.Content=RowHeading(RowBadge(option.Title,Glyph),RowTitle(title),Localization.Text(option.Help));
         AutomationProperties.SetAutomationId(selector,rowPrefix+option.Id);
         AutomationProperties.SetHelpText(selector,Localization.Text(option.Help));
-        layout.Children.Add(selector);
 
-        var input=control is ColorPicker or DockPositionEditor?control:SettingTree(control).OfType<Slider>().FirstOrDefault()??control;
+        var slider=SettingTree(control).OfType<Slider>().FirstOrDefault();
+        var input=control is ColorPicker or DockPositionEditor?control:slider??control;
+        if(slider is ArcDial number){number.Label=option.Title;number.Help=Localization.Text(option.Help);number.Glyph=Glyph;}
         if(control is StackPanel && option.Id=="pack")input=SettingTree(control).OfType<ComboBox>().Single();
-        UI.LocalizedName(input,option.Id=="pack"?"Appearance pack":heading.Text==Localization.Text("Expanded island color")?"Expanded island color":option.Title);
+        UI.LocalizedName(input,option.Id=="pack"?"Appearance pack":title);
         AutomationProperties.SetAutomationId(input,controlId);
         AutomationProperties.SetHelpText(input,Localization.Text(option.Help));
-        if((illustrated||divided)&&control is CheckBox && !Accessibility.HighContrast)
+        if(control is CheckBox && !Accessibility.HighContrast)
         {
             control.Resources.Remove("CheckedFill");
             control.Resources.Remove("CheckedText");
         }
-        layout.Children.Add(control);
-        control.Margin=new(9,0,0,0);
-        control.VerticalAlignment=VerticalAlignment.Center;
-        if(control is ComboBox || option.Id is "pack" or "savePack")control.Width=205;
-        void Arrange()
-        {
-            bool full=fullWidth || control is ColorPicker || layout.ActualWidth<420*Accessibility.TextScale;
-            bool compact=illustration!=null&&layout.ActualWidth>0&&layout.ActualWidth<240*Accessibility.TextScale;
-            if(illustration!=null)
-            {
-                illustration.Width=compact?27:48;
-                illustration.Height=compact?26:40;
-                petIcon!.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
-                var artSlot=(Grid)illustration.Parent;
-                Grid.SetRowSpan(artSlot,compact?1:2);
-            }
-            if(illustrated)
-            {
-                Grid.SetColumn(description,compact?0:1);
-                Grid.SetColumnSpan(description,compact?2:1);
-                description.Margin=compact?new(0,3,0,0):new(0);
-            }
-            double inset=divided?0:illustrated?compact?0:(illustration?.Width??0)+(illustration?.Margin.Right??0):24;
-            Grid.SetColumn(control,full?0:1);Grid.SetRow(control,full?1:0);Grid.SetColumnSpan(control,full?2:1);
-            control.Margin=full?new(inset,4,0,2):new(8,0,0,0);
-            bool themeChoice=control is ComboBox&&option.Id is "style" or "palette";
-            control.HorizontalAlignment=fullWidth||control is ColorPicker||(divided||themeChoice)&&full&&control is ComboBox
-                ?HorizontalAlignment.Stretch:HorizontalAlignment.Left;
-            if((divided||themeChoice)&&control is ComboBox&&full)
-            {
-                control.Width=double.NaN;
-                if(themeChoice)control.MaxWidth=205;
-            }
-            else if(control is ComboBox || option.Id is "pack" or "savePack")
-                control.Width=full?(illustrated&&layout.ActualWidth>0
-                    ?Math.Clamp(layout.ActualWidth-inset-6,0,205):Math.Clamp(layout.ActualWidth-44,112,205)):205;
-        }
-        layout.SizeChanged+=(_,args)=>{if(args.WidthChanged)Arrange();};
-        Arrange();
-        var frame=new AppearanceContourBorder{Child=layout,Margin=divided?new(0):new(0,3,0,3),CornerRadius=new(divided?0:11),
-            BorderThickness=divided?new(0,0,0,1):new(1),BorderBrush=divided?NeutralRowDivider():AppearanceRowRim(option),
-            Background=divided?Brushes.Transparent:illustrated?PetEditorSurface():SettingsTheme.Card};
-        MayFinderAppearance.Preserve(frame);
-        // Clicking unused tile space selects its example. The editor keeps its own input behavior.
+        if(option.Id is "pack" or "savePack")control.Width=230;
+        var frame=RowFrame(RowLayout(selector,control,fullWidth||control is ColorPicker));
+        // Clicking unused row space selects its example. The editor keeps its own input behavior.
         frame.PreviewMouseDown+=(_,args)=>
         {
             if(args.ChangedButton==MouseButton.Left)select();
@@ -654,12 +529,6 @@ public sealed partial class SettingsWindow
         control.GotKeyboardFocus+=(_,_)=>select();
         return frame;
     }
-
-    private static Brush AppearanceRowRim(AppearanceOption option)=>option.Art==null||Accessibility.HighContrast?SettingsTheme.LineSoft:
-        UI.Brush(MayFinderAppearance.Light?"#D6D1CB":"#403E42");
-
-    private static Brush PetEditorSurface()=>Accessibility.HighContrast?SystemColors.WindowBrush:
-        UI.Brush(MayFinderAppearance.Light?"#FAF8F5":"#232326");
 
     private static Brush NeutralRowDivider()=>Accessibility.HighContrast?SystemColors.WindowTextBrush:
         UI.Brush(MayFinderAppearance.Light?"#D6D1CB":"#3B3A3E");

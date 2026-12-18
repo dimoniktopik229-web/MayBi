@@ -15,287 +15,125 @@ namespace MayBi;
 
 public sealed partial class SettingsWindow
 {
-    private sealed record WorkspaceTile(Border Frame, Expander Disclosure, FrameworkElement Body,
-        string Title, SettingsCross Mark, Border InnerOutline);
+    private sealed record WorkspaceTile(Border Frame, Expander Disclosure, string Section, int Index);
 
-    private static readonly DependencyProperty WorkspaceBodyProperty = DependencyProperty.RegisterAttached(
-        "WorkspaceBody", typeof(FrameworkElement), typeof(SettingsWindow));
-    private static readonly DependencyProperty WorkspaceOwnerProperty = DependencyProperty.RegisterAttached(
-        "WorkspaceOwner", typeof(Expander), typeof(SettingsWindow));
     private readonly Dictionary<Expander, WorkspaceTile> workspaceTiles = new();
-    private readonly Border workspaceEditorBody = new();
-    private readonly TextBlock workspaceEditorTitle = UI.Caption("Parameters", 16, SettingsTheme.Bone);
-    private readonly TextBlock workspaceEditorHint = UI.Caption("Choose a tile to edit its settings.", 12, SettingsTheme.Quiet);
-    private Border? workspaceEditor;
-    private ScrollViewer? workspaceEditorScroll;
-    private Button? workspaceEditorClose;
+    private readonly Dictionary<string, string> openSections = new(StringComparer.Ordinal);
     private WorkspaceTile? workspaceSelection;
+    private SettingsTabStrip? sectionStrip;
     private Action? restoreWorkspacePreview;
     private FrameworkElement? desktopOverviewScene;
     private string? desktopOverviewTitle;
     private bool desktopOverviewRefreshQueued;
-    private GridSplitter? workspaceEditorSplitter;
-    // A temporary narrow window must not erase the width the user chose.
-    // This is window layout state, independent of the settings draft.
-    private double? preferredWorkspaceEditorWidth;
-
-    private void InitializeWorkspaceEditor(Grid workspace)
-    {
-        workspaceEditorClose = Icons.Button("x", Localization.Text("Close settings editor"), CloseWorkspaceEditor, false, 30);
-        AutomationProperties.SetAutomationId(workspaceEditorClose, "settings-editor-close");
-        DockPanel.SetDock(workspaceEditorClose, Dock.Right);
-        workspaceEditorTitle.FontWeight = FontWeights.Bold;
-        workspaceEditorTitle.VerticalAlignment = VerticalAlignment.Center;
-        AutomationProperties.SetHeadingLevel(workspaceEditorTitle, AutomationHeadingLevel.Level2);
-        var header = new DockPanel { Margin = new(10,7,10,7), Children = { workspaceEditorClose, workspaceEditorTitle } };
-        var content = new DockPanel();
-        DockPanel.SetDock(header, Dock.Top);
-        content.Children.Add(header);
-        var body = new Grid { Margin = new(9,0,9,8) };
-        workspaceEditorBody.Padding = new(0,6,0,0);
-        workspaceEditorBody.BorderThickness = new(0,1,0,0);
-        workspaceEditorBody.BorderBrush = SettingsTheme.Line;
-        workspaceEditorHint.Margin = new(4,12,4,0);
-        workspaceEditorHint.VerticalAlignment = VerticalAlignment.Top;
-        body.Children.Add(workspaceEditorHint);
-        body.Children.Add(workspaceEditorBody);
-        workspaceEditorScroll = UI.Scroll(body);
-        workspaceEditorScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
-        AutomationProperties.SetAutomationId(workspaceEditorScroll, "settings-editor-viewport");
-        workspaceEditorScroll.SetValue(PreviewEditorScopeProperty,true);
-        content.Children.Add(workspaceEditorScroll);
-        workspaceEditor = new Border
-        {
-            Child = content, BorderBrush = SettingsTheme.Line, BorderThickness = new(1),
-            CornerRadius = new(13), ClipToBounds = true, Visibility = Visibility.Collapsed
-        };
-        UI.LocalizedName(workspaceEditor, "Settings editor");
-        AutomationProperties.SetAutomationId(workspaceEditor, "settings-editor");
-        Grid.SetColumn(workspaceEditor, 1);
-        Grid.SetRow(workspaceEditor, 1);
-        Grid.SetRowSpan(workspaceEditor, 2);
-        workspace.Children.Add(workspaceEditor);
-        InitializeWorkspaceEditorSplitter(workspace);
-        workspaceEditorClose.Visibility = Visibility.Hidden;
-    }
-
-    private void InitializeWorkspaceEditorSplitter(Grid workspace)
-    {
-        var splitter = workspaceEditorSplitter = new GridSplitter
-        {
-            Width = 10, HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Stretch, Margin = new(0,4,0,14),
-            ResizeDirection = GridResizeDirection.Columns,
-            ResizeBehavior = GridResizeBehavior.PreviousAndCurrent,
-            ShowsPreview = false, DragIncrement = 1, KeyboardIncrement = 12,
-            Focusable = true, Cursor = Cursors.SizeWE, Background = Brushes.Transparent,
-            FocusVisualStyle = (Style)FindResource("KeyboardFocusOutline"),
-            Visibility = Visibility.Collapsed,
-            ToolTip = Localization.Text("Resize settings editor") + " · " +
-                Localization.Text("Drag or use Left and Right arrow keys")
-        };
-        UI.LocalizedName(splitter, "Resize settings editor");
-        AutomationProperties.SetAutomationId(splitter, "settings-editor-resize");
-        AutomationProperties.SetHelpText(splitter, Localization.Text("Drag or use Left and Right arrow keys"));
-        var surface = new FrameworkElementFactory(typeof(Border));
-        surface.SetValue(Border.BackgroundProperty, Brushes.Transparent);
-        var grip = new FrameworkElementFactory(typeof(Border));
-        grip.SetValue(WidthProperty, 2d);
-        grip.SetValue(HeightProperty, 44d);
-        grip.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
-        grip.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
-        grip.SetValue(Border.BackgroundProperty, SettingsTheme.Quiet);
-        grip.SetValue(Border.CornerRadiusProperty, new CornerRadius(1));
-        surface.AppendChild(grip);
-        splitter.Template = new ControlTemplate(typeof(GridSplitter)) { VisualTree = surface };
-        Grid.SetColumn(splitter, 1);
-        Grid.SetRow(splitter, 1);
-        Grid.SetRowSpan(splitter, 2);
-        workspace.Children.Add(splitter);
-        void RememberWidth()
-        {
-            var editorColumn = workspace.ColumnDefinitions[1];
-            preferredWorkspaceEditorWidth = editorColumn.Width.IsAbsolute
-                ? editorColumn.Width.Value : editorColumn.ActualWidth;
-            // GridSplitter can convert the other column to pixels. Restore its
-            // star sizing so the next window resize still fills the workspace.
-            workspace.ColumnDefinitions[0].Width = new(1, GridUnitType.Star);
-            refreshSettingsLayout?.Invoke();
-        }
-        splitter.DragCompleted += (_, args) => { if (!args.Canceled) RememberWidth(); };
-        splitter.KeyUp += (_, args) => { if (args.Key is Key.Left or Key.Right) RememberWidth(); };
-    }
-
-    private double ArrangeWorkspaceEditor(Grid workspace, double inset)
-    {
-        // The editor slides in only while a tile is open; otherwise the settings use the full width.
-        bool show = UsesContextRail(current) && workspaceSelection != null;
-        workspaceEditor!.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        workspaceEditorSplitter!.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        var editorColumn = workspace.ColumnDefinitions[1];
-        if (!show)
-        {
-            editorColumn.MinWidth = 0;
-            editorColumn.MaxWidth = double.PositiveInfinity;
-            workspace.ColumnDefinitions[0].MinWidth = 0;
-            return 0;
-        }
-        workspaceEditor.Margin = new(12,4,inset,14);
-        workspaceEditor.Background = WorkspacePaper();
-        workspaceEditor.BorderBrush = WorkspaceRim();
-        double available = Math.Max(0, workspace.ActualWidth);
-        // Keep the scene/section tiles reachable while permitting a roomy
-        // editor. Text scaling also raises the preferred minimum form width.
-        double leftMinimum = Math.Min(250, available * .42);
-        double maximum = Math.Max(0, available - leftMinimum);
-        double minimum = Math.Min(maximum, 225 + inset);
-        workspace.ColumnDefinitions[0].MinWidth = leftMinimum;
-        editorColumn.MaxWidth = Math.Max(editorColumn.MinWidth, maximum);
-        editorColumn.MinWidth = minimum;
-        editorColumn.MaxWidth = maximum;
-        return Math.Clamp(preferredWorkspaceEditorWidth ?? Math.Max(available * .36, 280 * Accessibility.TextScale + inset),
-            minimum, maximum);
-    }
 
     private void ClearWorkspaceTiles()
     {
-        workspaceEditorBody.Child = null;
         workspaceSelection = null;
         workspaceTiles.Clear();
+        sectionStrip = null;
         restoreWorkspacePreview = null;
         desktopOverviewScene = null;
         desktopOverviewTitle = null;
-        ResetWorkspaceEditorHeader();
     }
 
-    private void ResetWorkspaceEditorHeader()
-    {
-        workspaceEditorTitle.Text = Localization.Text("Parameters");
-        workspaceEditorClose!.Visibility = Visibility.Hidden;
-        workspaceEditorHint.Visibility = Visibility.Visible;
-        workspaceEditorBody.Visibility = Visibility.Collapsed;
-    }
-
-    private void CloseWorkspaceEditor()
-    {
-        if (workspaceSelection is not { } tile) return;
-        tile.Disclosure.IsExpanded = false;
-        tile.Disclosure.ApplyTemplate();
-        (tile.Disclosure.Template.FindName("HeaderSite", tile.Disclosure) as ToggleButton)?.Focus();
-    }
-
+    // Every page shows its sections as tabs above the preview; the open section's settings sit right
+    // under the preview. MayDock and the Settings window group their sections into tabs of their own.
     private void ArrangeWorkspaceTiles()
     {
-        if (!UsesContextRail(current)) return;
-        var original = page.Children.Cast<UIElement>().ToArray();
-        page.Children.Clear();
-        UniformGrid? grid = null;
-        foreach (var element in original)
+        var sections = page.Children.OfType<Border>().Where(frame => frame is { Tag: string, Child: Expander { Content: FrameworkElement } }).ToArray();
+        if (!UsesContextRail(current) || sections.Length == 0) return;
+        bool ownTabs = pageTabsHost.Content is SettingsTabStrip && current != "Appearance";
+        foreach (var frame in sections)
         {
-            if (element is not Border { Child: Expander { Content: FrameworkElement body } disclosure } frame ||
-                frame.Tag is not string)
+            var disclosure = (Expander)frame.Child;
+            var body = (FrameworkElement)disclosure.Content;
+            frame.Padding = new(0); frame.Margin = new(0); frame.CornerRadius = new(0); frame.MinHeight = 0;
+            frame.BorderThickness = new(0); frame.Background = Brushes.Transparent;
+            body.Margin = new(0, 4, 0, 4);
+            disclosure.Margin = new(0);
+            disclosure.Template = SectionBodyTemplate();
+            PairDials(body);
+            if (ownTabs)
             {
-                page.Children.Add(element);
-                grid = null;
+                if (current == "MayDock" && body is StackPanel stack) stack.Children.Insert(0, SectionTitle(AutomationProperties.GetName(disclosure)));
+                disclosure.IsExpanded = true;
                 continue;
             }
-            if (grid == null)
+            workspaceTiles.Add(disclosure, new(frame, disclosure, (string)frame.Tag, workspaceTiles.Count));
+            disclosure.Expanded += (_, args) =>
             {
-                // One row per section, as in the mockups.
-                grid = new UniformGrid { Columns = 1, Margin = new(-5,0,-5,0) };
-                page.Children.Add(grid);
-            }
-            grid.Children.Add(frame);
-            RegisterWorkspaceTile(frame, disclosure, body);
+                if (ReferenceEquals(args.OriginalSource, disclosure) && workspaceTiles.TryGetValue(disclosure, out var tile)) OpenWorkspaceTile(tile);
+            };
         }
+        if (ownTabs) return;
+        if (sections.Length > 1 || pageTabsHost.Content != null)
+        {
+            sectionStrip = new SettingsTabStrip();
+            foreach (var tile in workspaceTiles.Values)
+                sectionStrip.Add(AutomationProperties.GetName(tile.Disclosure), "section-tab:" + tile.Section, () => ShowSection(tile));
+            if (current == "Appearance") sectionStrip.Add("Colors", "theme-tab:Colors", () => NavigateFromSettingsNavigation("Colors"));
+            pageTabsHost.Content = sectionStrip;
+            foreach (var tile in workspaceTiles.Values)
+            {
+                void Follow() => sectionStrip?.Hide(tile.Index, tile.Frame.Visibility == Visibility.Collapsed);
+                Follow();
+                var visibility = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(VisibilityProperty, typeof(Border));
+                EventHandler changed = (_, _) => Follow();
+                visibility.AddValueChanged(tile.Frame, changed);
+                tile.Frame.Unloaded += (_, _) => visibility.RemoveValueChanged(tile.Frame, changed);
+            }
+        }
+        var first = workspaceTiles.Values.FirstOrDefault(tile => tile.Section == openSections.GetValueOrDefault(current) && tile.Frame.Visibility == Visibility.Visible)
+            ?? workspaceTiles.Values.FirstOrDefault(tile => tile.Frame.Visibility == Visibility.Visible) ?? workspaceTiles.Values.First();
+        bool restoring = restoringAppearanceDisclosures;
+        restoringAppearanceDisclosures = true;
+        try { OpenWorkspaceTile(first); }
+        finally { restoringAppearanceDisclosures = restoring; }
     }
 
-    private void RegisterWorkspaceTile(Border frame, Expander disclosure, FrameworkElement body)
+    private void ShowSection(WorkspaceTile tile)
     {
-        string title = AutomationProperties.GetName(disclosure);
-        var mark = new SettingsCross { VerticalAlignment = VerticalAlignment.Center, Margin = new(5,0,0,0) };
-        var header = new DockPanel();
-        DockPanel.SetDock(mark, Dock.Right);
-        header.Children.Add(mark);
-        header.Children.Add(UnifiedTileHeader((string)frame.Tag,disclosure));
-        disclosure.Content = null;
-        disclosure.SetValue(WorkspaceBodyProperty, body);
-        body.SetValue(WorkspaceOwnerProperty,disclosure);
-        disclosure.SetValue(SectionHeaderHeightProperty, 96d);
-        disclosure.Template = CreateWorkspaceTileTemplate();
-        var innerOutline = new Border
-        {
-            Padding = new(8,5,8,5), CornerRadius = new(12),
-            BorderBrush = Brushes.Transparent, BorderThickness = new(1.5), Child = header
-        };
-        MayFinderAppearance.Preserve(innerOutline);
-        disclosure.Header = innerOutline;
-        disclosure.Margin = new(0);
-        frame.Padding = new(0);
-        frame.Margin = new(5,0,5,10);
-        frame.MinHeight = 98;
-        frame.VerticalAlignment = VerticalAlignment.Stretch;
-        frame.Background = Brushes.Transparent;
-        frame.BorderBrush = Brushes.Transparent;
-        frame.BorderThickness = new(0);
-        MayFinderAppearance.Preserve(frame);
-        body.Margin = new(0,3,0,4);
-        var tile = new WorkspaceTile(frame, disclosure, body, title, mark, innerOutline);
-        workspaceTiles.Add(disclosure, tile);
-        disclosure.Expanded += (_, args) =>
-        {
-            if (ReferenceEquals(args.OriginalSource, disclosure)) OpenWorkspaceTile(tile);
-        };
-        disclosure.Collapsed += (_, args) =>
-        {
-            if (!ReferenceEquals(args.OriginalSource, disclosure)) return;
-            PaintWorkspaceTile(tile, false);
-            if (!ReferenceEquals(workspaceSelection, tile)) return;
-            workspaceEditorBody.Child = null;
-            workspaceSelection = null;
-            ResetWorkspaceEditorHeader();
-            RestoreWorkspaceOverview();
-            refreshSettingsLayout?.Invoke();
-        };
-        // A compact row with a hairline under it instead of a tall tile.
-        frame.MinHeight = 0; frame.Margin = new(0); frame.CornerRadius = new(0);
-        disclosure.SetValue(SectionHeaderHeightProperty, 60d);
-        frame.BorderThickness = new(0,0,0,1); frame.BorderBrush = SettingsTheme.LineSoft;
-        PaintWorkspaceTile(tile, false);
-        if (disclosure.IsExpanded) OpenWorkspaceTile(tile);
+        settingsScroll.ScrollToTop();
+        OpenWorkspaceTile(tile);
     }
-
-    internal static DependencyObject? SettingsParent(DependencyObject element)
-        => element.GetValue(WorkspaceOwnerProperty) as Expander ?? LogicalTreeHelper.GetParent(element);
 
     private void OpenWorkspaceTile(WorkspaceTile tile)
     {
         if (ReferenceEquals(workspaceSelection, tile)) return;
-        var previous = workspaceSelection;
         workspaceSelection = tile;
-        if (previous != null) previous.Disclosure.IsExpanded = false;
-        workspaceEditorBody.Child = tile.Body;
-        workspaceEditorBody.Visibility = Visibility.Visible;
-        workspaceEditorTitle.Text = tile.Title;
-        workspaceEditorHint.Visibility = Visibility.Collapsed;
-        workspaceEditorClose!.Visibility = Visibility.Visible;
-        workspaceEditorScroll?.ScrollToTop();
-        PaintWorkspaceTile(tile, true);
-        refreshSettingsLayout?.Invoke();
+        openSections[current] = tile.Section;
+        foreach (var other in workspaceTiles.Values)
+        {
+            bool open = ReferenceEquals(other, tile);
+            other.Disclosure.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            if (!open) other.Disclosure.IsExpanded = false;
+            AutomationProperties.SetItemStatus(other.Disclosure, open ? Localization.Text("Selected") : string.Empty);
+        }
+        tile.Disclosure.IsExpanded = true;
+        sectionStrip?.Select(tile.Index);
         if (UsesDesktopPreviewRail(current) && !UsesIllustratedSettings(current) && !restoringAppearanceDisclosures)
         {
-            if (sectionDefaultPreview.TryGetValue((string)tile.Frame.Tag,out var show))show();
+            if (sectionDefaultPreview.TryGetValue(tile.Section, out var show)) show();
             else ShowDesktopOverview();
         }
     }
 
-    private void PaintWorkspaceTile(WorkspaceTile tile, bool selected)
+    internal static DependencyObject? SettingsParent(DependencyObject element) => LogicalTreeHelper.GetParent(element);
+
+    private static FrameworkElement SectionTitle(string name)
     {
-        tile.InnerOutline.BorderBrush = selected ? SettingsTheme.NeutralAccent : Brushes.Transparent;
-        tile.Mark.Opacity = selected || Accessibility.HighContrast ? 1 : .6;
-        AutomationProperties.SetItemStatus(tile.Disclosure,selected?Localization.Text("Selected"):string.Empty);
-        bool motion = !Draft.ReduceMotion && SystemParameters.ClientAreaAnimation;
-        tile.Mark.ShowState(selected, motion);
+        var title = UI.Text(name, 15, SettingsTheme.Bone);
+        title.FontWeight = FontWeights.SemiBold; title.Margin = new(6, 18, 0, 6);
+        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
+        return title;
+    }
+
+    // The tab names the section, so the disclosure itself only holds its settings.
+    private static ControlTemplate SectionBodyTemplate()
+    {
+        var content = new FrameworkElementFactory(typeof(ContentPresenter), "ExpandSite");
+        content.SetValue(ContentPresenter.ContentSourceProperty, "Content");
+        return new ControlTemplate(typeof(Expander)) { VisualTree = content };
     }
 
     private bool SettingsUsesGlass => MaterialResult.Native || MaterialResult.Actual=="Simulated glass";
@@ -376,78 +214,5 @@ public sealed partial class SettingsWindow
         // a library selection. Never substitute another category's island theme.
         appearancePreviewBody.Child = desktopOverviewScene = current=="Wallpapers" ? ToolSettingsPreview.WallpaperOverview(Draft) :
             current=="Weather" ? StageForCard(WeatherSettingsOverview()) : UI.Caption(Category(current).Description,12,SettingsTheme.Quiet);
-    }
-
-    private ControlTemplate CreateWorkspaceTileTemplate()
-    {
-        var hitBackground = new FrameworkElementFactory(typeof(Border));
-        hitBackground.SetValue(Border.BackgroundProperty, Brushes.Transparent);
-        hitBackground.SetValue(Border.CornerRadiusProperty, new CornerRadius(12));
-        var content = new FrameworkElementFactory(typeof(ContentPresenter));
-        content.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
-        hitBackground.AppendChild(content);
-        var toggle = new FrameworkElementFactory(typeof(ToggleButton), "HeaderSite");
-        toggle.SetValue(Control.TemplateProperty, new ControlTemplate(typeof(ToggleButton)) { VisualTree = hitBackground });
-        toggle.SetValue(Control.FocusVisualStyleProperty, (Style)FindResource("KeyboardFocusOutline"));
-        toggle.SetValue(CursorProperty, Cursors.Hand);
-        toggle.SetValue(MinHeightProperty, current == "Appearance" ? 60d : 96d);
-        toggle.SetBinding(ContentControl.ContentProperty, new Binding(nameof(Expander.Header))
-        {
-            RelativeSource = new RelativeSource(RelativeSourceMode.TemplatedParent)
-        });
-        toggle.SetBinding(ToggleButton.IsCheckedProperty, new Binding(nameof(Expander.IsExpanded))
-        {
-            RelativeSource = new RelativeSource(RelativeSourceMode.TemplatedParent), Mode = BindingMode.TwoWay
-        });
-        return new ControlTemplate(typeof(Expander)) { VisualTree = toggle };
-    }
-
-    private sealed class SettingsCross : Canvas
-    {
-        private readonly List<(TranslateTransform Shift, double X, double Y)> arms = new();
-
-        internal SettingsCross()
-        {
-            Width = Height = 12;
-            IsHitTestVisible = false;
-            var art = QuickSetupWindow.LoadArt("tile-cross");
-            for (int quadrant = 0; quadrant < 4; quadrant++)
-            {
-                int x = quadrant % 2, y = quadrant / 2;
-                var shift = new TranslateTransform(x == 0 ? -1 : 1, y == 0 ? -1 : 1);
-                var arm = new Image
-                {
-                    Width = 12, Height = 12, Source = art,
-                    Clip = new RectangleGeometry(new Rect(x*6,y*6,6,6)),
-                    RenderTransform = shift
-                };
-                if (Accessibility.HighContrast)
-                {
-                    Children.Add(new System.Windows.Shapes.Line
-                    {
-                        X1=6,Y1=6,X2=1+x*10,Y2=1+y*10,
-                        Stroke=SystemColors.WindowTextBrush,StrokeThickness=1.5,RenderTransform=shift
-                    });
-                }
-                else Children.Add(arm);
-                arms.Add((shift,shift.X,shift.Y));
-            }
-        }
-
-        internal void ShowState(bool selected, bool motion)
-        {
-            foreach (var (shift, x, y) in arms)
-            {
-                Move(shift, TranslateTransform.XProperty, selected ? 0 : x);
-                Move(shift, TranslateTransform.YProperty, selected ? 0 : y);
-            }
-            void Move(TranslateTransform shift, DependencyProperty axis, double end)
-            {
-                double start = (double)shift.GetValue(axis);
-                shift.SetValue(axis, end);
-                shift.BeginAnimation(axis, motion && Math.Abs(start-end) > .01
-                    ? new DoubleAnimation(start,end,TimeSpan.FromMilliseconds(160)) { FillBehavior = FillBehavior.Stop } : null);
-            }
-        }
     }
 }

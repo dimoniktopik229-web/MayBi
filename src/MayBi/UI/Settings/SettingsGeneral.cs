@@ -213,211 +213,63 @@ public sealed partial class SettingsWindow
         return button;
     }
 
-    private GeneralSectionCard CreateGeneralTile(GeneralGroup group,StackPanel body,bool general)
-    {
-        var header = new Grid();
-        header.ColumnDefinitions.Add(new(){ Width = GridLength.Auto });
-        header.ColumnDefinitions.Add(new(){ Width = new(1.24,GridUnitType.Star) });
-        header.ColumnDefinitions.Add(new(){ Width = new(1,GridUnitType.Star) });
-        header.RowDefinitions.Add(new(){ Height = GridLength.Auto });
-        header.RowDefinitions.Add(new(){ Height = GridLength.Auto });
-        var icon = general?GeneralGlyph(group.Glyph,22,HomeAccentInk()):IllustratedGlyph(group.Glyph,22,HomeAccentInk());
-        icon.Margin = new(0,0,12,0);
-        header.Children.Add(icon);
+    private static GeneralSectionCard CreateGeneralTile(GeneralGroup group,StackPanel body)
+        =>new(SectionFrame(group.Section,group.Title,group.Description,body,out var disclosure),disclosure);
 
-        var copy = new StackPanel{ VerticalAlignment = VerticalAlignment.Center };
-        var title = UI.Caption(group.Title,17,SettingsTheme.Bone);
-        title.FontFamily = SettingsTheme.Display;
-        title.FontWeight = FontWeights.Bold;
-        AutomationProperties.SetHeadingLevel(title,AutomationHeadingLevel.Level2);
-        copy.Children.Add(title);
-        var description = UI.Caption(group.Description,12,SettingsTheme.Quiet);
-        description.Margin = new(0,5,0,0);
-        copy.Children.Add(description);
-        Grid.SetColumn(copy,1);
-        header.Children.Add(copy);
-
-        string resource=group.Art=="windows"?"SettingsCards/appearance-window.jpg":(general?"SettingsGeneral":"SettingsCards")+"/art-"+group.Art+".jpg";
-        if(!GeneralArt.TryGetValue(resource,out var bitmap))
-        {
-            bitmap = new BitmapImage(new Uri("pack://application:,,,/Assets/"+resource));
-            bitmap.Freeze();
-            GeneralArt.Add(resource,bitmap);
-        }
-        var graphic = HomeImage(bitmap);
-        FrameworkElement artContent=graphic;
-        if(!general)
-        {
-            graphic.HorizontalAlignment=HorizontalAlignment.Center;
-            graphic.VerticalAlignment=VerticalAlignment.Center;
-            var fade=new LinearGradientBrush { StartPoint=new(0,0), EndPoint=new(1,0) };
-            fade.GradientStops.Add(new(Colors.Transparent,0));
-            fade.GradientStops.Add(new(Colors.Black,.11));
-            fade.GradientStops.Add(new(Colors.Black,.89));
-            fade.GradientStops.Add(new(Colors.Transparent,1));
-            fade.Freeze();
-            graphic.OpacityMask=fade;
-            // The square asset can extend vertically into empty image padding. Keep the tile's viewport rounded.
-            artContent=new Grid { ClipToBounds=true, Children={graphic} };
-        }
-        var art = SettingsIllustrations.Rounded(artContent,10);
-        art.Height = 88;
-        art.Background = Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush(MayFinderAppearance.Light?"#DFE4E6":general?"#222627":"#1B2022");
-        art.IsHitTestVisible = false;
-        art.VerticalAlignment = VerticalAlignment.Center;
-        header.Children.Add(art);
-
-        var disclosure = new Expander
-        {
-            Header = header, Content = body,
-            Template = (ControlTemplate)FindResource("SettingsHomeStatusTemplate"),
-            Tag = "SettingsGeneralTile",
-            Foreground = SettingsTheme.Bone
-        };
-        SizeSettingsSection(disclosure);
-        UI.LocalizedName(disclosure,group.Title);
-        AutomationProperties.SetAutomationId(disclosure,"section:"+group.Section);
-        AutomationProperties.SetHelpText(disclosure,Localization.Text(group.Description));
-
-        void ResizeHeader()
-        {
-            bool stacked = header.ActualWidth>0 && header.ActualWidth<240*Accessibility.TextScale;
-            header.MinHeight = stacked?0:74;
-            Grid.SetColumn(art,stacked?1:2);
-            Grid.SetColumnSpan(art,stacked?2:1);
-            Grid.SetColumnSpan(copy,stacked?2:1);
-            Grid.SetRow(art,stacked?1:0);
-            art.HorizontalAlignment = stacked?HorizontalAlignment.Left:HorizontalAlignment.Stretch;
-            art.Width = stacked?Math.Max(38,Math.Min(72,header.ActualWidth-37)):double.NaN;
-            art.Height = stacked?37:61;
-            art.Margin = stacked?new(0,6,0,0):new(12,0,0,0);
-            if(!general)graphic.Height=graphic.Width=art.Height*1.26;
-        }
-        header.SizeChanged+=(_,args)=> { if(args.WidthChanged) ResizeHeader(); };
-        ResizeHeader();
-
-        var frame = new Border
-        {
-            Tag = group.Section, Child = disclosure,
-            Background = Accessibility.HighContrast||MayFinderAppearance.Light?HomeSurface():UI.Brush("#242A2E2C"),
-            BorderBrush = Accessibility.HighContrast?SystemColors.WindowTextBrush:MayFinderAppearance.Light?SettingsTheme.Line:UI.Brush("#52FFFFFF"),
-            BorderThickness = new(1), CornerRadius = new(16),
-            Margin = new(6,0,6,12), VerticalAlignment = VerticalAlignment.Top
-        };
-        MayFinderAppearance.Preserve(frame);
-        return new(frame,disclosure);
-    }
-
-    private static GeneralRow CreateGeneralRow(GeneralOption option,FrameworkElement? control,Action openPreview,
+    private GeneralRow CreateGeneralRow(GeneralOption option,FrameworkElement? control,Action openPreview,
         bool general,FrameworkElement? supplement=null,bool neutral=false)
     {
-        var editor = new Grid { MinHeight=54,Margin=new(7,0,7,0) };
-        editor.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-        editor.ColumnDefinitions.Add(new());
-        editor.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-        editor.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-        editor.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        editor.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        var icon=general?GeneralGlyph(neutral?WindowsEditorGlyph(option):option.Glyph,16,SettingsTheme.Quiet)
-            :IllustratedGlyph(option.Glyph,16,SettingsTheme.Quiet);
-        icon.Margin=new(0,9,7,0);
-        icon.VerticalAlignment=VerticalAlignment.Top;
-        editor.Children.Add(icon);
-
-        var text = new StackPanel { VerticalAlignment=VerticalAlignment.Center, Margin=new(0,7,7,7) };
-        var heading = UI.Caption(option.Title,13,SettingsTheme.Bone);
-        if(option.Id=="mediaRegistration")MediaIntegrationBetaNotice.Append(heading,MayFinderAppearance.Light);
-        heading.FontWeight = FontWeights.SemiBold;
-        text.Children.Add(heading);
-        var detail = UI.Caption(option.Description,11,SettingsTheme.Quiet);
-        detail.Margin=new(0,3,0,0);
-        text.Children.Add(detail);
-        Grid.SetColumn(text,1);
-        editor.Children.Add(text);
+        Brush ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White;
+        FrameworkElement Glyph()=>general?GeneralGlyph(neutral?WindowsEditorGlyph(option):option.Glyph,16,ink):IllustratedGlyph(option.Glyph,16,ink);
+        var title=RowTitle(option.Title);
+        if(option.Id=="mediaRegistration")MediaIntegrationBetaNotice.Append(title,MayFinderAppearance.Light);
+        string help=Localization.Text(option.Description);
+        var heading=RowHeading(RowBadge(option.Title,Glyph),title,help);
 
         string previewName = Localization.Format("Preview: {0}",Localization.Text(option.Title));
         var eye = UI.Button(previewName,openPreview);
         AutomationProperties.SetAutomationId(eye,(general?"general-preview:":"illustrated-preview:")+option.Id);
         AutomationProperties.SetItemStatus(eye,Localization.Text("Not selected"));
-        eye.Content = Icons.Create("eye",17,SettingsTheme.Quiet);
+        eye.Content = Icons.Create("eye",14,SettingsTheme.Quiet);
         eye.ToolTip = previewName;
-        eye.Padding = new(0);
-        eye.Width = 27;
-        eye.MinHeight = 28;
+        eye.Padding = new(0);eye.Margin = new(0,0,-22,0);
+        eye.Width = 22;eye.MinHeight = 26;
         eye.VerticalAlignment = VerticalAlignment.Center;
-        eye.Margin = new(3,0,0,0);
-        eye.Background = Brushes.Transparent;
-        eye.BorderBrush = SettingsTheme.LineSoft;
-        eye.BorderThickness = new(1);
+        eye.Background = Brushes.Transparent;eye.BorderThickness = new(0);
         eye.Tag = new CornerRadius(9);
-        eye.IsKeyboardFocusedChanged+=(_,_) =>
-        {
-            eye.BorderBrush=eye.IsKeyboardFocused?SettingsTheme.Bone:SettingsTheme.LineSoft;
-            eye.BorderThickness=new(eye.IsKeyboardFocused?2:1);
-        };
-        Grid.SetColumn(eye,3);
-        editor.Children.Add(eye);
 
         if (control != null)
         {
-            var input=control is Panel?SettingTree(control).OfType<Slider>().FirstOrDefault()??control:control;
+            var slider=SettingTree(control).OfType<Slider>().FirstOrDefault();
+            if(slider is ArcDial number){number.Label=option.Title;number.Help=help;number.Glyph=Glyph;}
+            var input=control is Panel?slider??control:control;
             AutomationProperties.SetAutomationId(input,(general?"general-control:":"illustrated-control:")+option.Id);
             AutomationProperties.SetName(input,Localization.Text(option.Title));
-            AutomationProperties.SetHelpText(input,Localization.Text(option.Description));
-            if(option.Id!="report")
-            {
-                editor.Children.Add(control);
-                control.VerticalAlignment = VerticalAlignment.Center;
-                if (control is ComboBox) control.Margin = new(0);
-            }
+            AutomationProperties.SetHelpText(input,help);
         }
-
-        bool? previous = null;
-        void ArrangeEditor()
-        {
-            bool stacked = editor.ActualWidth>0 && editor.ActualWidth<530*Accessibility.TextScale;
-            if(previous==stacked) return;
-            previous=stacked;
-            Grid.SetColumnSpan(text,stacked?2:1);
-            if(control==null || option.Id=="report") return;
-            Grid.SetRow(control,stacked?1:0);
-            Grid.SetColumn(control,stacked?1:2);
-            Grid.SetColumnSpan(control,stacked?3:1);
-            control.Margin=stacked?new(0,0,8,9):new(0);
-            if(control is CheckBox) control.HorizontalAlignment=stacked?HorizontalAlignment.Left:HorizontalAlignment.Right;
-            if(control is ComboBox)
-            {
-                control.MinWidth=stacked&&!general?138:0;
-                control.Width=stacked?double.NaN:option.Id=="startupMode"?230:168;
-                control.MaxWidth=260;
-                control.HorizontalAlignment=stacked&&general?HorizontalAlignment.Stretch:HorizontalAlignment.Left;
-            }
-        }
-        ArrangeEditor();
-        editor.SizeChanged+=(_,args)=> { if(args.WidthChanged) ArrangeEditor(); };
-        var scene = new Border { Visibility=Visibility.Collapsed, Margin=new(11,0,11,10) };
-        var body = new StackPanel { Children={editor} };
+        var line=new DockPanel();
+        DockPanel.SetDock(eye,Dock.Right);
+        line.Children.Add(eye);
+        line.Children.Add(RowLayout(heading,option.Id=="report"?null:control));
+        var scene = new Border { Visibility=Visibility.Collapsed, Margin=new(RowTextInset,10,0,4) };
+        var body = new StackPanel { Children={line} };
         if(supplement!=null)
         {
-            supplement.Margin=new(11,0,11,10);
+            supplement.Margin=new(RowTextInset,10,0,4);
             body.Children.Add(supplement);
         }
         body.Children.Add(scene);
         var report = option.Id=="report"?control:null;
         if(report!=null)
         {
-            report.Margin = new(11,0,11,10);
+            report.Margin = new(RowTextInset,10,0,4);
             report.Visibility = Visibility.Collapsed;
             body.Children.Add(report);
         }
-        var frame = new Border
-        {
-            Child=body, BorderBrush=NeutralRowDivider(),
-            BorderThickness=neutral?new(1):new(0,0,0,1), CornerRadius=new(neutral?11:0),
-            Margin=new(0,0,0,neutral?7:3), Background=neutral?WindowsEditorFill():Brushes.Transparent
-        };
+        var frame = RowFrame(body);
+        // The preview button appears while the pointer or the keyboard is on the row.
+        frame.Tag = eye;
         AutomationProperties.SetAutomationId(frame,(general?"general-row:":"illustrated-row:")+option.Id);
-        MayFinderAppearance.Preserve(frame);
         return new(frame,scene,eye,report);
     }
 }

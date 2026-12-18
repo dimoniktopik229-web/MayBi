@@ -183,9 +183,13 @@ internal static class SettingsControlsAudit
         {
             await Task.Delay(600);
             var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
-            foreach(string id in Pages.Prepend("Home").Append("Home"))
+            // "--settings-pages=Layout,Motion" shoots only those pages, so several runs can share the work.
+            string[] wanted=Environment.GetCommandLineArgs().FirstOrDefault(a=>a.StartsWith("--settings-pages=",StringComparison.Ordinal)) is {} pages
+                ?pages["--settings-pages=".Length..].Split(','):SettingsWindow.SidebarDestinations();
+            foreach(string id in wanted)
             {
-                window.OpenCategory(id);await Task.Delay(700);window.UpdateLayout();
+                if(id=="Icons"){IconSheet(directory);continue;}
+                window.OpenCategory(id);await Task.Delay(450);window.UpdateLayout();
                 if(id=="Home")
                 {
                     var sections=Diagnostics.Descendants(scroll).OfType<UniformGrid>().Single(grid=>UI.Identity(grid)=="All sections");
@@ -193,14 +197,34 @@ internal static class SettingsControlsAudit
                     check($"Home at 1230x750 shows all sections above the fold ({bottom:0} of {scroll.ViewportHeight:0})",
                         sections.IsVisible&&sections.Columns==sections.Children.Count&&scroll.VerticalOffset==0&&bottom<=scroll.ViewportHeight+1);
                 }
-                Shot(window,Path.Combine(directory,id+".png"));
-                double wanted=Math.Min(220,scroll.ScrollableHeight);
-                if(wanted<=16){check($"INFO {id}: nothing to scroll",true);continue;}
-                scroll.ScrollToVerticalOffset(wanted);await Task.Delay(500);window.UpdateLayout();
-                Shot(window,Path.Combine(directory,id+"-scrolled.png"));
-                check($"{id}: scroll stays at {wanted:0} (is {scroll.VerticalOffset:0}), viewport {scroll.ViewportHeight:0}",Math.Abs(scroll.VerticalOffset-wanted)<2);
-                if(id=="Home"){scroll.ScrollToEnd();await Task.Delay(400);window.UpdateLayout();Shot(window,Path.Combine(directory,"Home-end.png"));}
-                scroll.ScrollToVerticalOffset(0);await Task.Delay(200);window.UpdateLayout();
+                foreach(var section in SettingsWindow.SettingTree(window).OfType<Border>().Where(b=>b.Tag is string&&b.IsVisible&&SettingsWindow.SettingTree(b).Any(x=>x is Slider or CheckBox or ComboBox or Button)))
+                {
+                    var tree=SettingsWindow.SettingTree(section).ToArray();
+                    check($"INFO {id} | {section.Tag} | {Localization.Text((string)section.Tag)} | sliders {tree.OfType<Slider>().Count()} choices {tree.OfType<ComboBox>().Count()} switches {tree.OfType<CheckBox>().Count()} buttons {tree.OfType<Button>().Count()}",true);
+                }
+                string[] Tabs()=>Diagnostics.Descendants(window).OfType<Button>()
+                    .Select(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)??"")
+                    .Where(a=>a.StartsWith("maydock-tab-")||a.StartsWith("section-tab:")||a.StartsWith("window-tab-")).ToArray();
+                var tabs=Tabs();
+                for(int tab=0;tab<Math.Max(1,tabs.Length);tab++)
+                {
+                    if(tab>0)
+                    {
+                        Diagnostics.Descendants(window).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)==tabs[tab])
+                            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        await Task.Delay(300);
+                    }
+                    string name=id+(tab==0?"":"-tab"+tab);
+                    scroll.ScrollToVerticalOffset(0);await Task.Delay(150);window.UpdateLayout();
+                    Shot(window,Path.Combine(directory,name+".png"));
+                    for(int step=1;step<=6&&scroll.VerticalOffset<scroll.ScrollableHeight-16;step++)
+                    {
+                        double next=Math.Min(scroll.VerticalOffset+scroll.ViewportHeight*.85,scroll.ScrollableHeight);
+                        scroll.ScrollToVerticalOffset(next);await Task.Delay(220);window.UpdateLayout();
+                        Shot(window,Path.Combine(directory,name+"-s"+step+".png"));
+                        check($"{name}: scroll stays at {next:0} (is {scroll.VerticalOffset:0})",Math.Abs(scroll.VerticalOffset-next)<2);
+                    }
+                }
             }
         }
         finally{window.Close();}
@@ -262,6 +286,22 @@ internal static class SettingsControlsAudit
     }
 
     private static int Difference(int[] a,int[] b)=>a.Length!=b.Length?int.MaxValue:a.Where((pixel,i)=>pixel!=b[i]).Count();
+
+    // Every row badge at four times its size, with the setting it stands for.
+    private static void IconSheet(string directory)
+    {
+        var wrap=new WrapPanel{Width=1200,Background=SettingsTheme.Void};
+        foreach(string identity in SettingsRowIcons.All.Keys)
+        {
+            var name=UI.Text(Localization.Text(identity),9,SettingsTheme.Quiet);name.TextWrapping=TextWrapping.Wrap;name.TextAlignment=TextAlignment.Center;name.Height=36;
+            var badge=SettingsRowIcons.Badge(identity)!;badge.HorizontalAlignment=HorizontalAlignment.Center;badge.Margin=new(0,8,0,4);
+            wrap.Children.Add(new StackPanel{Width=80,Children={badge,name}});
+            var alone=SettingsRowIcons.Badge(identity)!;alone.Measure(new Size(28,28));alone.Arrange(new Rect(0,0,28,28));alone.UpdateLayout();
+            StartVisualDiagnostics.Save(alone,Path.Combine(directory,"icon-"+string.Concat(identity.Split(Path.GetInvalidFileNameChars()))+".png"),4);
+        }
+        wrap.Measure(new Size(1200,double.PositiveInfinity));wrap.Arrange(new Rect(wrap.DesiredSize));wrap.UpdateLayout();
+        StartVisualDiagnostics.Save(wrap,Path.Combine(directory,"icons.png"),2);
+    }
 
     private static void Shot(Window window,string path)
     {

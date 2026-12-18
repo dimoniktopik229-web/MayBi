@@ -81,26 +81,15 @@ public sealed partial class SettingsWindow
     // Mockup 5: "Size and view" and "Behavior" above the preview.
     private void ArrangeWindowTabs(FrameworkElement[] size,FrameworkElement behavior)
     {
-        var strip=new WrapPanel{Margin=new(0,12,0,-8)};
-        var buttons=new[]{"Size and view","Behavior"}.Select((label,i)=>
-        {
-            var button=UI.CaptionButton(label,()=>selectDockTab?.Invoke(i));
-            button.Padding=new(8,6,8,6);button.Margin=new(0,0,10,4);button.BorderThickness=new(0,0,0,2);button.Background=Brushes.Transparent;
-            AutomationProperties.SetAutomationId(button,"window-tab-"+i);
-            strip.Children.Add(button);
-            return button;
-        }).ToArray();
+        var strip=new SettingsTabStrip();
+        string[] labels=["Size and view","Behavior"];
+        for(int i=0;i<labels.Length;i++){int tab=i;strip.Add(labels[i],"window-tab-"+i,()=>selectDockTab?.Invoke(tab));}
         pageTabsHost.Content=strip;
         selectDockTab=selected=>
         {
             windowTab=selected;
             ShowWindowTab(selected,size,behavior);
-            for(int i=0;i<buttons.Length;i++)
-            {
-                buttons[i].BorderBrush=selected==i?SettingsTheme.NeutralAccent:Brushes.Transparent;
-                buttons[i].Foreground=selected==i?SettingsTheme.Bone:SettingsTheme.Quiet;
-                AutomationProperties.SetItemStatus(buttons[i],selected==i?Localization.Text("Selected"):"");
-            }
+            strip.Select(selected);
         };
         // Search can expand the material section while Behavior is selected.
         foreach(var frame in size.OfType<Border>())
@@ -112,8 +101,6 @@ public sealed partial class SettingsWindow
     {
         foreach(var element in size)
         {
-            // Collapsing the disclosure also detaches its body from the workspace editor.
-            if(selected!=0&&element is Border{Child:Expander disclosure})disclosure.IsExpanded=false;
             element.Visibility=selected==0?Visibility.Visible:Visibility.Collapsed;
         }
         behavior.Visibility=selected==1?Visibility.Visible:Visibility.Collapsed;
@@ -122,15 +109,7 @@ public sealed partial class SettingsWindow
     private static readonly string[] RowDensities=["Spacious","Normal","Compact"];
 
     private FrameworkElement WindowRow(string label,FrameworkElement control)
-    {
-        var row=new DockPanel{MinHeight=50+RowDensity,LastChildFill=true};
-        control.VerticalAlignment=VerticalAlignment.Center;control.HorizontalAlignment=HorizontalAlignment.Right;
-        DockPanel.SetDock(control,Dock.Right);row.Children.Add(control);
-        if(SettingsRowIcons.Badge(label) is {} badge){badge.Margin=new(0,0,12,0);DockPanel.SetDock(badge,Dock.Left);row.Children.Add(badge);}
-        var title=UI.Text(Localization.Text(label),14,MayFinderAppearance.Ink);title.FontWeight=FontWeights.SemiBold;title.VerticalAlignment=VerticalAlignment.Center;
-        row.Children.Add(title);
-        return new Border{Child=row,Padding=new(6,4,6,4),BorderThickness=new(0,0,0,1),BorderBrush=SettingsTheme.LineSoft};
-    }
+        =>RowFrame(RowLayout(RowHeading(RowBadge(label),RowTitle(label),SettingDescription(label)),control));
 
     // Added to the height and vertical padding of the one-line setting rows.
     private double RowDensity=>Draft.SettingsRowDensity switch{"Spacious"=>9,"Compact"=>-9,_=>0};

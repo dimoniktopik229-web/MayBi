@@ -344,8 +344,8 @@ public sealed partial class SettingsWindow
                     string? glyph=islandRow?(orderRow?source.Tag as string:IslandRowGlyph(id)):null;
                     if(!orderRow&&glyph==null)
                     {
-                        thumbnail=SettingsRowIcons.Badge(id)??SettingsIllustrations.Rounded(SettingsIllustrations.Row(id,title,source),7);
-                        thumbnail.Margin=new(0,0,8,0);
+                        thumbnail=RowBadge(id);
+                        thumbnail.Margin=new(0,0,RowTextInset-thumbnail.Width,0);
                         thumbnail.VerticalAlignment=VerticalAlignment.Center;
                         thumbnail.ToolTip=name;
                         visuals.Children.Add(thumbnail);
@@ -361,7 +361,7 @@ public sealed partial class SettingsWindow
                         if(glyph!=null)
                         {
                             var symbol=SettingsRowIcons.SectionBadge(id,Icons.Create(glyph,16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White));
-                            symbol.Margin=new(0,0,8,0);
+                            symbol.Margin=new(0,0,RowTextInset-symbol.Width,0);
                             symbol.IsHitTestVisible=false;
                             visuals.Children.Add(symbol);
                         }
@@ -413,13 +413,12 @@ public sealed partial class SettingsWindow
                         var symbol=Icons.Create(glyph,16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White);
                         symbol.Tag=glyph;
                         disclose.Content=SettingsRowIcons.SectionBadge(id,symbol);
-                        disclose.Width=32;
-                        disclose.Height=32;
+                        disclose.Width=SettingsBadgeArt.Size;disclose.MinHeight=0;
+                        disclose.Height=SettingsBadgeArt.Size;
                         disclose.Padding=new(0);
-                        disclose.Margin=new(0,0,8,0);
-                        disclose.Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.Card;
-                        disclose.BorderBrush=SettingsTheme.LineSoft;
-                        disclose.BorderThickness=new(1);
+                        disclose.Margin=new(0,0,orderRow?12:RowTextInset-SettingsBadgeArt.Size,0);
+                        disclose.Background=Brushes.Transparent;
+                        disclose.BorderThickness=new(0);
                         disclose.Tag=new CornerRadius(7);
                         MayFinderAppearance.Preserve(disclose);
                     }
@@ -486,7 +485,8 @@ public sealed partial class SettingsWindow
                 row.Children.Add(disclosures);
                 // A plain preview button waits at the row's end (mockup v3-2), so the row's icon lines up with the cards above.
                 if(desktopRail&&firstDisclosure is {Content:not FrameworkElement{Tag:string}}&&disclosures.Children.Count>0)
-                {Grid.SetColumn(disclosures,3);disclosures.Margin=new(6,0,0,0);}
+                {// It hangs in the page margin, so every control keeps the same right edge.
+                Grid.SetColumn(disclosures,3);disclosures.HorizontalAlignment=HorizontalAlignment.Right;disclosures.Margin=new(0,0,-27*disclosures.Children.Count,0);}
                 Grid.SetColumn(visuals,1);row.Children.Add(visuals);
                 Grid.SetColumn(anchor,2);row.Children.Add(anchor);
                 Grid.SetColumn(toggles,3);row.Children.Add(toggles);
@@ -503,16 +503,13 @@ public sealed partial class SettingsWindow
                 };
                 var rowFrame=new Border
                 {
-                    Child=body,Padding=new(5,5+RowDensity/2,6,5+RowDensity/2),BorderThickness=new(0,0,0,1),
-                    BorderBrush=SettingsTheme.LineSoft,Background=Brushes.Transparent,
-                    MinHeight=50+RowDensity,Tag=firstDisclosure
+                    Padding=new(2,0,0,0),Background=Brushes.Transparent,
+                    MinHeight=(orderRow?52:64)+RowDensity,Tag=firstDisclosure
                 };
+                var divider=new Border{Height=1,Margin=new(RowTextInset,0,0,0),VerticalAlignment=VerticalAlignment.Bottom,Background=NeutralRowDivider(),IsHitTestVisible=false};
+                body.Margin=new(0,7+RowDensity/2,0,7+RowDensity/2);
+                rowFrame.Child=new Grid{Children={divider,body}};
                 rowFrame.SetBinding(UIElement.VisibilityProperty,new Binding(nameof(Visibility)){Source=anchor,Mode=BindingMode.OneWay});
-                if(islandRow)
-                {
-                    rowFrame.MinHeight=57+RowDensity;
-                    rowFrame.Padding=new(6,4,8,4);
-                }
                 OutlineOnHover(rowFrame);
                 body.VerticalAlignment=VerticalAlignment.Center;
                 MayFinderAppearance.Preserve(rowFrame);
