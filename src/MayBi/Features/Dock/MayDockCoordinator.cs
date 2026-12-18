@@ -87,7 +87,7 @@ internal sealed partial class MayDockCoordinator:IDisposable
         lastWakeEvaluate=now;Evaluate(true);
     }
     private void DisplaysChanged(object? sender,EventArgs e)=>app.Dispatcher.BeginInvoke(new Action(()=>ConfigureSurfaces(true)));
-    private void Configure()=>ConfigureSurfaces(false);
+    private void Configure(){ConfigureSurfaces(false);UpdateSurfaces();}
     private void ConfigureSurfaces(bool force)
     {
         if(disposed)return;
@@ -209,9 +209,72 @@ internal sealed partial class MayDockCoordinator:IDisposable
         catch(Exception ex){if(!disposed)app.Store.Log(ex);}
         finally{matching=false;if(!disposed&&string.Join("|",sessions.Values.SelectMany(s=>s.Settings.MayDockPins).DistinctBy(DockPinPolicy.Identity,StringComparer.OrdinalIgnoreCase).OrderBy(DockPinPolicy.Identity,StringComparer.OrdinalIgnoreCase).Select(DockPinPolicy.Identity))!=pinSignature)ResolvePins();}
     }
+    private DockSender[] senders=[];
+    private readonly HashSet<ExternalNotificationIdentity> readNotifications=[];
+    private readonly Dictionary<IntPtr,uint> flashing=new();
+    internal void CenterChanged(DockSender[] snapshot)
+    {
+        senders=snapshot.ToArray();
+        var live=snapshot.Select(s=>s.Identity).ToHashSet();
+        readNotifications.RemoveWhere(id=>!live.Contains(id));
+        UpdateSurfaces();
+    }
+    // A running window on another display can provide the exe for a .lnk pin.
+    private void ResolveSenders()
+    {
+        for(int i=0;i<senders.Length;i++)
+        {
+            var sender=senders[i];
+            if(sender.Exe.Length!=0||string.IsNullOrWhiteSpace(sender.Identity.AppId))continue;
+            var win=windows.FirstOrDefault(w=>string.Equals(w.AppId,sender.Identity.AppId,StringComparison.OrdinalIgnoreCase)
+                &&!string.IsNullOrWhiteSpace(w.Path));
+            if(win!=null)senders[i]=sender with{Exe=win.Path};
+        }
+    }
+    internal Dictionary<string,int> Counts(DockEntry[] entries)=>
+        DockAttention.Counts(Settings,senders,entries,readNotifications,visibility.Current.Foreground,pinMatches);
+
+    [DllImport("user32.dll")] private static extern bool RegisterShellHookWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool DeregisterShellHookWindow(IntPtr hwnd);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int RegisterWindowMessage(string name);
+    internal void ListenForAttention(MayDockWindow dock)
+    {
+        if(fixture||headless)return;
+        dock.SourceInitialized+=(_,_)=>
+        {
+            var hwnd=new System.Windows.Interop.WindowInteropHelper(dock).Handle;
+            var source=System.Windows.Interop.HwndSource.FromHwnd(hwnd);
+            int shell=RegisterWindowMessage("SHELLHOOK");
+            if(source==null||shell==0||!RegisterShellHookWindow(hwnd))return;
+            IntPtr Hook(IntPtr h,int message,IntPtr code,IntPtr target,ref bool handled)
+            {
+                if(message==shell&&code.ToInt64()==0x8006&&!disposed)
+                    dock.Dispatcher.BeginInvoke(()=>Flash(target));
+                return IntPtr.Zero;
+            }
+            source.AddHook(Hook);
+            dock.Closed+=(_,_)=>{DeregisterShellHookWindow(hwnd);if(!source.IsDisposed)source.RemoveHook(Hook);};
+        };
+    }
+    internal bool Attention(DockWindow w)=>flashing.TryGetValue(w.Handle,out var pid)&&pid==w.Pid;
+    private void Flash(IntPtr target)
+    {
+        if(disposed||!Settings.DockAttentionBounce||target==IntPtr.Zero||target==Native.GetForegroundWindow())return;
+        var state=visibility.Current;
+        var window=windows.FirstOrDefault(w=>w.Handle==target);
+        if(window==null||!flashing.TryAdd(target,window.Pid))return;
+        UpdateSurfaces();
+        bool full=state.FullscreenManaged||System.Windows.Forms.Screen.AllScreens.Any(d=>state.Covers(d,true,false));
+        if(DockAttention.Bounce(true,state.Game||app.GameForegroundPaused,full,Settings.ReduceMotion||!Motion.Enabled||Accessibility.HighContrast))
+            foreach(var session in sessions.Values)session.Dock?.Bounce(target);
+    }
     private void UpdateSurfaces()
     {
         if(disposed)return;
+        ResolveSenders();
+        if(!Settings.DockAttentionBounce)flashing.Clear();
+        foreach(var handle in flashing.Keys.ToArray())
+            if(handle==visibility.Current.Foreground||!windows.Any(w=>w.Handle==handle&&Attention(w)))flashing.Remove(handle);
         foreach(var session in sessions.Values)
         {
             var s=session.Settings;var local=DockMonitorPlanner.WindowsFor(session.Target,windows);

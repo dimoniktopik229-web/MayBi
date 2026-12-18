@@ -305,6 +305,7 @@ public sealed partial class App : Application
         InitializeActionHints();
         Tools.InitializeExpandedFeatures();
         ExternalNotifications=new(ex=>Store.Log(ex));
+        ExternalNotifications.CenterChanged+=items=>DesktopDock?.CenterChanged(items);
         ExternalNotifications.Arrived+=toast=>{if(ExternalNotificationPolicy.Allowed(Settings,toast.App))PostNotice(new("external",toast.Title,toast.Body,null,toast.App,toast.AppId,toast.Identity));};
         void ConfigureExternal()=>ExternalNotifications?.Configure(Settings.ExternalNotifications && !diagnosticMode);
         SettingsChanged+=ConfigureExternal;ConfigureExternal();
