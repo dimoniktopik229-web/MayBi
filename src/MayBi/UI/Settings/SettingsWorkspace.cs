@@ -55,6 +55,7 @@ public sealed partial class SettingsWindow
             disclosure.Template = SectionBodyTemplate();
             if (studioStages.ContainsKey((string)frame.Tag) && body is Panel studio) DressRows(studio);
             PairDials(body);
+            InsetLooseNotes(body);
             if (ownTabs)
             {
                 if (current == "MayDock" && body is StackPanel stack) stack.Children.Insert(0, SectionTitle(AutomationProperties.GetName(disclosure)));
@@ -91,6 +92,19 @@ public sealed partial class SettingsWindow
         restoringAppearanceDisclosures = true;
         try { OpenWorkspaceTile(first); }
         finally { restoringAppearanceDisclosures = restoring; }
+    }
+
+    // A short note between rows starts where the row names start, as the help text inside a row does (mockup v3-1).
+    private static void InsetLooseNotes(FrameworkElement body)
+    {
+        if (body is not StackPanel { Orientation: Orientation.Vertical } panel) return;
+        foreach (var child in panel.Children.OfType<FrameworkElement>())
+        {
+            if (child is StackPanel) { InsetLooseNotes(child); continue; }
+            if (child is not TextBlock { FontSize: <= 12.5 } note || note.FontWeight > FontWeights.Normal || note.Margin.Left >= RowTextInset) continue;
+            note.Margin = new(RowTextInset + 2, Math.Max(note.Margin.Top, 4), note.Margin.Right, Math.Max(note.Margin.Bottom, 10));
+            note.TextWrapping = TextWrapping.Wrap;
+        }
     }
 
     private void ShowSection(WorkspaceTile tile)
