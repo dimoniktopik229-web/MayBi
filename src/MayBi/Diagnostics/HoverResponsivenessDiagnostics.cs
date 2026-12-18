@@ -20,6 +20,8 @@ internal static class HoverResponsivenessDiagnostics
         const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
         var settings=app.Settings;settings.SmartActivities=false;settings.HideFullscreen=settings.HideMaximized=false;
         settings.HoverPeek=settings.CompactLayout=true;settings.ReduceMotion=false;settings.AnimationMs=420;settings.TwoStageHover=false;
+        // Measure with the bent-wallpaper glass on as well, since its picture is made while the island opens.
+        if(Environment.GetCommandLineArgs().Contains("--with-glass")){settings.LiquidGlass=settings.LiquidGlassIsland=true;}
         foreach(var widget in settings.Widgets)widget.Enabled=true;
         foreach(var page in settings.HoverViews)page.Enabled=true;
         app.ChangeSettings();app.Media.DiagnosticPlayback(true);app.Audio.DiagnosticPeak=()=>.3f;
