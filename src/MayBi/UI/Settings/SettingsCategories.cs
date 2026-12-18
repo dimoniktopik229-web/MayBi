@@ -11,7 +11,7 @@ public sealed partial class SettingsWindow
 {
     private static readonly SettingsCategory[] SettingsCategories=
     {
-        new("Home","Start here","App","Make MayBi work the way you want.","home start setup help beginner"),
+        new("Home","Start here","App","Make MayBi work the way you want.","home start setup help beginner начните здесь"),
         new("Updates","Updates","App","Check for MayBi updates and read release notes.","update download release notes version обновления скачать изменения версия",["MayBi updates","What’s new"]),
         new("Application","Application","App","MayBi language, accessibility, startup and local data.","general общие startup update version install storage data reset backup mulai windows"),
         new(WindowsIntegrationCategory,"Windows integration","App","File Explorer, taskbars, Start, volume keys and default media apps.","windows integration explorer win+e start keyboard shell context taskbar tray volume media defaults интеграция замена проводник пуск контекстное меню панель задач трей громкость по умолчанию"),
@@ -51,7 +51,7 @@ public sealed partial class SettingsWindow
         new("FrameGlow","Frame glow","Desktop","A soft light along the top edge of the screen that flows around the island and the capsules.","frame glow edge top border ambient light ambilight neon outline island capsule aurora подсветка рамки рамка верхний край свечение эмбиент амбилайт неон обводка островок капсулы сияние"),
         new("Sounds","Sounds","Desktop","Short sounds for clicks, switches, notifications and the dock. Each one can be turned off.","sound sounds audio click tap switch toggle notification dock volume pack interface feedback звук звуки щелчок клик нажатие переключатель уведомление док громкость набор интерфейс"),
         new("Sandbox","Sandbox","Desktop","Make your own wallpapers from gradients, photos and shapes, with an effect on top.","sandbox playground create wallpaper gradient shapes песочница создать свои обои градиент фигуры"),
-        new("AI","May Ai","Assistant","Connect an AI provider and manage companion preferences.","ai may ai naby hermes gemini live voice provider api key chat model token")
+        new("AI","May Ai","Assistant","Connect an AI provider and manage companion preferences.","ai may ai naby hermes gemini live voice provider api key chat model token ии-помощник наби")
     };
     internal static SettingsCategory[] AuditCategories=>SettingsCategories;
     internal static string[] AuditSections(string id)=>CategorySections(id);
