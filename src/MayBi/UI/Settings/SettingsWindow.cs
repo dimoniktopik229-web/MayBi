@@ -80,7 +80,7 @@ public sealed partial class SettingsWindow : StableWindow
         System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(back,true);
         root.Children.Add(top);
         var navigation=new StackPanel();BuildNavigation(navigation);InitializeSettingsDetailSwitch();
-        var bodyLayout=new Grid();bodyLayout.ColumnDefinitions.Add(new(){Width=new GridLength(264)});bodyLayout.ColumnDefinitions.Add(new());Grid.SetRow(bodyLayout,2);root.Children.Add(bodyLayout);
+        var bodyLayout=new Grid();bodyLayout.ColumnDefinitions.Add(new(){Width=new GridLength(264)});bodyLayout.ColumnDefinitions.Add(new());
         bodyLayout.Children.Add(SidebarNavigation(navigation));
         settingsMainChrome=SettingsTheme.ChromeResources(app.Settings);
         var main=new Grid{Resources=settingsMainChrome};Grid.SetColumn(main,1);bodyLayout.Children.Add(main);main.RowDefinitions.Add(new());main.RowDefinitions.Add(new(){Height=GridLength.Auto});
@@ -164,6 +164,8 @@ public sealed partial class SettingsWindow : StableWindow
         applyDraft.IsEnabledChanged+=(_,_)=>DraftButtonAppearance();
         applyDraft.Click+=(_,_)=>CommitSettings();
         discardDraft.Click+=(_,_)=>DiscardSettingsDraft();
+        var scaledBody=InitializeSettingsContentScale(bodyLayout,saveActions);
+        Grid.SetRow(scaledBody,2);root.Children.Add(scaledBody);
         saveActions.Children.Add(discardDraft);saveActions.Children.Add(applyDraft);
         UpdateDraftActions();
         status.TextWrapping=TextWrapping.NoWrap;status.TextTrimming=TextTrimming.CharacterEllipsis;
@@ -269,6 +271,7 @@ public sealed partial class SettingsWindow : StableWindow
     }
     private void Save()
     {
+        RefreshSettingsContentScale();
         CaptureDisplayDraftEdits();
         RequestAppearancePreview();
         RequestAmbiencePreview();
@@ -326,6 +329,7 @@ public sealed partial class SettingsWindow : StableWindow
     }
     private void Navigate(string name)
     {
+        RefreshSettingsContentScale();
         CloseSettingsNavigationOverlay();ClosePresets();
         Accessibility.Announce(status,Localization.Text(draftPending?"Unapplied changes":name=="AI"?"Connection fields use Save provider. Voice and wake word changes use their Save buttons.":"No unapplied changes"));previewHelp.Text=Localization.Text("The preview uses your draft settings.");
         bool same=name==current && page.Children.Count>0;previewDefaultPending|=!same;revealAllSettings=revealAllNext || DetailedCategories.Contains(name) || same && revealAllSettings;revealAllNext=false;double offset=settingsScroll.VerticalOffset;int revision=++navigationRevision;
