@@ -104,7 +104,7 @@ public sealed partial class SettingsWindow : StableWindow
         DockPanel.SetDock(categoryBadge,Dock.Left);titleRow.Children.Add(categoryBadge);
         categoryHeading.VerticalAlignment=VerticalAlignment.Center;titleRow.Children.Add(categoryHeading);
         var headerTools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-        headerTools.Children.Add(ChangesPill());headerTools.Children.Add(ModeBar());Grid.SetRow(headerTools,1);Grid.SetColumn(headerTools,1);pageHeader.Children.Add(headerTools);
+        headerTools.Children.Add(ModeBar());headerTools.Children.Add(featureSwitchHost);Grid.SetRow(headerTools,1);Grid.SetColumn(headerTools,1);pageHeader.Children.Add(headerTools);
         Grid.SetColumnSpan(pageHeader,2);workspace.Children.Add(pageHeader);
         var scroll=UI.Scroll(column);scroll.Padding=new(0,0,8,20);form.Children.Add(scroll);Grid.SetRow(scroll,1);settingsScroll=scroll;InitializePinnedAmbientPreview(form,scroll);
         scroll.ScrollChanged+=(_,e)=>{if(ReferenceEquals(e.Source,scroll)&&e.VerticalChange!=0)CompactPreviewOnScroll(scroll.VerticalOffset);};
@@ -134,7 +134,7 @@ public sealed partial class SettingsWindow : StableWindow
         var rail=new Border{Child=previewExpander,Margin=new(0,10,0,0)};
         sectionIndexHost.Visibility=Visibility.Collapsed;column.Children.Add(sectionIndexHost);column.Children.Add(page);column.Children.Add(rail);
         var saveRow=new Grid();saveRow.ColumnDefinitions.Add(new());saveRow.ColumnDefinitions.Add(new(){Width=GridLength.Auto});saveRow.RowDefinitions.Add(new(){Height=GridLength.Auto});saveRow.RowDefinitions.Add(new(){Height=GridLength.Auto});var saveActions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};Grid.SetColumn(saveActions,1);saveRow.Children.Add(saveActions);var saveStatus=new DockPanel{VerticalAlignment=VerticalAlignment.Center};saveRow.Children.Add(saveStatus);undoSettings.Visibility=Visibility.Collapsed;undoSettings.Click+=(_,_)=>UndoSettings();DockPanel.SetDock(undoSettings,Dock.Right);saveActions.Children.Add(undoSettings);retrySave.Visibility=Visibility.Collapsed;retrySave.HorizontalAlignment=HorizontalAlignment.Right;retrySave.Click+=(_,_)=>CommitSettings();DockPanel.SetDock(retrySave,Dock.Right);saveActions.Children.Add(retrySave);
-        saveIndicator.Fill=SettingsTheme.NeutralAccent;saveStatus.Children.Add(saveIndicator);status.VerticalAlignment=VerticalAlignment.Center;status.Foreground=SettingsTheme.Quiet;saveStatus.Children.Add(status);
+        saveIndicator.Fill=SettingsTheme.NeutralAccent;saveStatus.Children.Add(saveIndicator);status.VerticalAlignment=VerticalAlignment.Center;status.Foreground=SettingsTheme.Quiet;saveStatus.Children.Add(status);saveStatus.Children.Add(ChangesPill());
         var footer=new Border{Padding=new(40,10,26,12),BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(0,1,0,0),Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.Void,Child=saveRow};
         settingsFooter=footer;
         applyDraft.Margin=new(8,0,0,0);discardDraft.Margin=new(8,0,0,0);
@@ -156,6 +156,7 @@ public sealed partial class SettingsWindow : StableWindow
             }
             discardDraft.Content=Localization.Text("Cancel");
             AutomationProperties.SetName(discardDraft,Localization.Text("Cancel"));
+            discardDraft.Background=Brushes.Transparent;discardDraft.BorderThickness=new(0);discardDraft.FontWeight=FontWeights.SemiBold;
             discardDraft.Background=Brushes.Transparent;
             discardDraft.BorderBrush=WorkspaceRim();
             discardDraft.BorderThickness=new(1);
@@ -427,6 +428,7 @@ public sealed partial class SettingsWindow : StableWindow
             else if(workspaceSelection==null||!UsesIllustratedSettings(name))RestoreWorkspaceOverview();
         }
         MayFinderAppearance.Apply(page);SettingsTheme.UseNeutralControls(page.Resources);
+        ShowFeatureSwitch();
         ApplySettingsReadingMaterials();
         RefreshPreview();
     }

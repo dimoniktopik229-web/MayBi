@@ -86,8 +86,8 @@ public sealed partial class SettingsWindow
                 {Center=center,GradientOrigin=center,RadiusX=width,RadiusY=height,Opacity=opacity};
             Paint(glow);
         }
-        Glow(ambient,new(.1,-.12),1.04,.80,glass?.72:.82);
-        Glow(secondary,new(.94,.45),.61,.62,glass?.36:.52);
+        Glow(ambient,new(.1,-.12),1.04,.80,glass?.38:.45);
+        Glow(secondary,new(.94,.45),.61,.62,glass?.10:.16);
         var result=new DrawingBrush(drawing){Stretch=Stretch.Fill};
         result.Freeze();
         return result;
