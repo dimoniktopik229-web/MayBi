@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -67,19 +68,36 @@ public sealed partial class OverlayWindow
         // Foreground location noise never arms it; there is no periodic capture.
         modeContrastDelay.Stop();modeContrastDelay.Interval=TimeSpan.FromMilliseconds(Math.Max(180,modeContrastNextAt-Environment.TickCount64));modeContrastDelay.Start();
     }
+    private int modeContrastGeneration;
     private void ModeContrastSample(object? sender,EventArgs args)
     {
         modeContrastDelay.Stop();
         if(!ModeContrastSamplingAllowed||!IsVisible||displayRecoveryDisposed||surface.Contour.IsEmpty())return;
+        Rect island,display;
         try
         {
             var logical=surface.TransformToAncestor(this).TransformBounds(surface.Contour.Bounds);
             var topLeft=PointToScreen(logical.TopLeft);var bottomRight=PointToScreen(logical.BottomRight);var screen=Native.ChooseScreen(app.Settings);
-            var next=BackdropContrastSampler.Sample(new Rect(topLeft,bottomRight),new Rect(screen.Bounds.X,screen.Bounds.Y,screen.Bounds.Width,screen.Bounds.Height));
-            modeContrastNextAt=Environment.TickCount64+700;
-            if(next.HasValue)next=Math.Round(next.Value*10)/10;
-            if(next==modeBackdropLuminance)return;modeBackdropLuminance=next;surface.Fill=IslandMaterialFill;RefreshVolumeFeedbackPalette();
+            island=new Rect(topLeft,bottomRight);display=new Rect(screen.Bounds.X,screen.Bounds.Y,screen.Bounds.Width,screen.Bounds.Height);
         }
-        catch(InvalidOperationException){modeBackdropLuminance=null;surface.Fill=IslandMaterialFill;RefreshVolumeFeedbackPalette();}
+        catch(InvalidOperationException){ApplyModeContrast(null);return;}
+        modeContrastNextAt=Environment.TickCount64+700;
+        // Reading desktop pixels makes Windows copy the composed screen back for every pixel.
+        // That can take tens of milliseconds, so it runs off the UI thread and never stalls
+        // the open animation or the hover. A newer request makes an older answer obsolete.
+        int generation=++modeContrastGeneration;
+        Task.Run(()=>BackdropContrastSampler.Sample(island,display)).ContinueWith(sample=>
+        {
+            double? next=sample.Status==TaskStatus.RanToCompletion?sample.Result:null;
+            Dispatcher.BeginInvoke(DispatcherPriority.Background,()=>
+            {
+                if(generation!=modeContrastGeneration||displayRecoveryDisposed||!ModeContrastSamplingAllowed||!IsVisible)return;
+                ApplyModeContrast(next.HasValue?Math.Round(next.Value*10)/10:null);
+            });
+        },TaskScheduler.Default);
+    }
+    private void ApplyModeContrast(double? next)
+    {
+        if(next==modeBackdropLuminance)return;modeBackdropLuminance=next;surface.Fill=IslandMaterialFill;RefreshVolumeFeedbackPalette();
     }
 }
