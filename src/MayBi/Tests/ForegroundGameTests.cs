@@ -28,6 +28,19 @@ internal static class ForegroundGameTests
             Assert(!ForegroundGamePolicy.IsGame(Evidence(@"D:\Games\Launcher.exe","UnrealWindow","steam_api64.dll")),"A game launcher was suppressed");
             Assert(!ForegroundGamePolicy.IsGame(Evidence(@"D:\Steam\steamapps\common\Utility\Utility.exe")),"A Steam folder alone was treated as a game");
         });
+        test("Foreground game says why it is a game and ignores fullscreen video",()=>
+        {
+            Assert(ForegroundGamePolicy.Reason(Evidence(@"D:\Games\Steam\steamapps\common\Mirage\ACMirage.exe"))=="Steam library","Library reason was lost");
+            Assert(ForegroundGamePolicy.Reason(Evidence(@"C:\Program Files (x86)\GOG Galaxy\Games\Witcher\game.exe") with{CoversScreen=true})=="GOG library","A fullscreen GOG game was missed");
+            Assert(ForegroundGamePolicy.Reason(Evidence(@"E:\XboxGames\Forza\Content\forza.exe") with{CoversScreen=true})=="Xbox library","A fullscreen Xbox game was missed");
+            Assert(!ForegroundGamePolicy.IsGame(Evidence(@"E:\XboxGames\Forza\Content\forza.exe"),()=>[]),"A windowed library file without evidence became a game");
+            Assert(ForegroundGamePolicy.Reason(Evidence(@"D:\Indie\Game.exe") with{KnownToWindows=true},()=>[])=="Xbox Game Bar list","A Game Bar game was missed");
+            Assert(ForegroundGamePolicy.Reason(Evidence(@"D:\Indie\Game.exe") with{ExclusiveFullscreen=true},()=>[])=="Fullscreen Direct3D","An exclusive fullscreen game was missed");
+            Assert(ForegroundGamePolicy.Reason(Evidence(@"C:\Java\bin\javaw.exe","GLFW30"),()=>[])=="Minecraft","Minecraft Java was missed");
+            foreach(string player in new[]{@"C:\Apps\chrome.exe",@"C:\Apps\msedge.exe",@"C:\VLC\vlc.exe",@"C:\Daum\PotPlayerMini64.exe",@"C:\Apps\Telegram.exe"})
+                Assert(!ForegroundGamePolicy.IsGame(Evidence(player) with{CoversScreen=true,ExclusiveFullscreen=true,KnownToWindows=true},()=>[]),"Fullscreen video started game mode: "+player);
+            Assert(!ForegroundGamePolicy.IsGame(Evidence(@"C:\Java\bin\javaw.exe","SunAwtFrame"),()=>[]),"An ordinary Java window became a game");
+        });
         test("Standalone World of Tanks is recognised without Steam modules or fullscreen geometry",()=>
         {
             int reads=0;

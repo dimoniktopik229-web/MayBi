@@ -84,9 +84,21 @@ internal sealed class WorkshopSceneFrames : IDisposable
         try
         {
             await propertyDelivery.WaitAsync(timeout, cancellation).ConfigureAwait(false);
+            await ReadFrameAsync(output,frame,diagnostics,timeout,cancellation).ConfigureAwait(false);
+        }
+        catch (TimeoutException ex)
+        {
+            throw new TimeoutException(Localization.Text("The MayBi scene renderer timed out."), ex);
+        }
+    }
+
+    internal static async Task ReadFrameAsync(Stream output,Memory<byte> frame,Task<string> diagnostics,TimeSpan timeout,CancellationToken cancellation)
+    {
+        try
+        {
             await output.ReadExactlyAsync(frame, cancellation).AsTask().WaitAsync(timeout, cancellation).ConfigureAwait(false);
         }
-        catch (EndOfStreamException ex)
+        catch (IOException ex)
         {
             string tail = diagnostics.IsCompletedSuccessfully ? diagnostics.Result : "";
             if (tail.Length == 0)
@@ -94,10 +106,6 @@ internal sealed class WorkshopSceneFrames : IDisposable
                 catch (TimeoutException) { }
             throw new InvalidDataException(Localization.Text("The MayBi scene renderer stopped before sending a complete frame."),
                 tail.Length == 0 ? ex : new InvalidDataException(tail.Trim(), ex));
-        }
-        catch (TimeoutException ex)
-        {
-            throw new TimeoutException(Localization.Text("The MayBi scene renderer timed out."), ex);
         }
     }
 

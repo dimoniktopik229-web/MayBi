@@ -19,13 +19,38 @@ internal static class CapsuleRepairDiagnostics
         var finder=app.MayFinder??throw new InvalidOperationException("MayFinder is unavailable.");
         var surface=finder.Activities??throw new InvalidOperationException("Activity surface is unavailable.");var tools=app.Tools;var s=app.Settings;
         void Check(string name,bool value)=>check("Capsule repair: "+name,value);
-        T Control<T>(string id) where T:Control=>Diagnostics.Descendants(app.ActiveSettingsWindow!).OfType<T>().Single(control=>AutomationProperties.GetAutomationId(control)==id);
+        T Control<T>(string id) where T:Control
+        {
+            // Workspace tiles own their forms even when the editor is detached from the visual tree.
+            var window=app.ActiveSettingsWindow!;
+            var control=Diagnostics.LogicalDescendants(window).OfType<T>().SingleOrDefault(c=>AutomationProperties.GetAutomationId(c)==id)
+                ??throw new InvalidOperationException($"Missing capsule setting: {id}");
+            Diagnostics.ExpandSettingsAncestors(control);
+            window.UpdateLayout();
+            if(!control.IsVisible)throw new InvalidOperationException($"Capsule setting did not open: {id}");
+            return control;
+        }
         void Click(string id)=>Control<Button>(id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         async Task Settle(){await Task.Delay(100);island.UpdateLayout();}
+        async Task Apply()
+        {
+            var window=app.ActiveSettingsWindow!;
+            var apply=Diagnostics.Descendants(window).OfType<Button>().Single(b=>UI.Identity(b)=="Apply changes");
+            if(!window.HasUnappliedChanges||!apply.IsEnabled)throw new InvalidOperationException("Capsule edit did not stage a change.");
+            apply.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Settle();
+            if(window.HasUnappliedChanges||!app.SettingsSaveSucceeded)throw new InvalidOperationException("Capsule edit was not saved.");
+        }
+        bool Displays(string source)
+        {
+            var labels=Diagnostics.Descendants(finder.TrafficWindow).OfType<TextBlock>().Where(t=>t.IsVisible).ToArray();
+            return MayFinderSlotSettings.ActiveSource(s)==source&&labels.Any(t=>t.Text==Localization.Text(MayFinderSlotSettings.Caption(source)))
+                &&labels.Any(t=>Equals(t.Tag,"CapsuleReading")&&!string.IsNullOrWhiteSpace(t.Text));
+        }
         try
         {
             s.ReduceMotion=true;s.HideFullscreen=s.HideMaximized=s.AlwaysTucked=false;s.SmartActivities=false;s.TwoStageHover=false;s.PetLiveReactions=false;s.MayFinderStyle="Dark";
-            s.MayFinderLeftSlot="Weather";s.MayFinderTrafficEnabled=true;s.CapsuleLeftOrder=["Media","Network","Downloads"];app.ChangeSettings();island.Collapse();await Settle();
+            s.MayFinderLeftSlot="Weather";s.MayFinderTrafficEnabled=true;s.CapsuleLeftWheel="None";s.CapsuleLeftOrder=["Media","Network","Downloads"];app.ChangeSettings();island.Collapse();await Settle();
             Check("normalizing a legacy profile retains Weather and drops retired Downloads",s.MayFinderLeftSlot=="Weather"&&s.CapsuleLeftOrder.SequenceEqual(new[]{"Media","Network","Weather"}));
             Check("no active producer leaves the right capsule hidden",!surface.FrontWindow.IsVisible);
             var syntheticAdapter=new MayFinderAdapter("fixture-updated","Synthetic Ethernet",1,6,0,true,true,true,56789,12345);
@@ -33,11 +58,20 @@ internal static class CapsuleRepairDiagnostics
             int slotBefore=finder.DiagnosticSlotRefreshes,keyboardBefore=finder.DiagnosticKeyboardRefreshes;
             finder.Widgets.SetNetworkFixture(new[]{syntheticAdapter},[]);
             Check("a synthetic network sample refreshes only the network capsule, not keyboard polling",finder.DiagnosticSlotRefreshes==slotBefore+1&&finder.DiagnosticKeyboardRefreshes==keyboardBefore);
+            // Exercise recovery without accessing a real process or the shell.
+            var process=new NetworkProcessIdentity(42,100,"synthetic.exe");
+            var icon=new DrawingImage();int loads=0;
+            var icons=new NetworkProcessIconCache(_=>Task.FromResult<ImageSource?>(++loads==1?null:icon));
+            Check("a temporary icon miss is throttled, retried and replaced by a cached image",
+                await icons.Get(process,0)==null&&await icons.Get(process,1000)==null&&loads==1
+                &&ReferenceEquals(await icons.Get(process,240_000),icon)&&ReferenceEquals(await icons.Get(process,480_000),icon)&&loads==2);
             s.MayFinderLeftSlot="Weather";app.ChangeSettings();await Settle();
             app.ShowSettings("ActivityCapsules");await Settle();
             var retainedLeft=finder.TrafficWindow.Content;var retainedControls=finder.ToolsWindow.Content;
             Control<ComboBox>("CapsuleLeftActive").SelectedValue="Volume";await Settle();
-            Check("Show now updates the live left capsule immediately",MayFinderSlotSettings.ActiveSource(s)=="Volume"&&Diagnostics.Descendants(finder.TrafficWindow).OfType<TextBlock>().Any(text=>text.Text.StartsWith(Localization.Text("Volume")+"\n",StringComparison.Ordinal)));
+            Check("Show now stages the selection without changing the live capsule",MayFinderSlotSettings.ActiveSource(s)=="Weather"&&Control<ComboBox>("CapsuleLeftActive").SelectedValue is "Volume");
+            await Apply();
+            Check("Apply updates the live left capsule caption and reading",Displays("Volume"));
             Check("changing the left selection retains both capsule visual trees",ReferenceEquals(retainedLeft,finder.TrafficWindow.Content)&&ReferenceEquals(retainedControls,finder.ToolsWindow.Content));
             slotBefore=finder.DiagnosticSlotRefreshes;keyboardBefore=finder.DiagnosticKeyboardRefreshes;
             for(int burst=0;burst<20;burst++)app.PublishUpdate(RuntimeChange.Media|RuntimeChange.Productivity|RuntimeChange.Calendar);
@@ -48,19 +82,21 @@ internal static class CapsuleRepairDiagnostics
             app.PublishUpdate(RuntimeChange.Clock);
             Check("the regular clock retains the Windows keyboard and volume fallback",finder.DiagnosticSlotRefreshes==slotBefore+2&&finder.DiagnosticKeyboardRefreshes==keyboardBefore+1);
             var oldAdd=Control<Button>("CapsuleLeftAdd");var oldUp=Control<Button>("CapsuleLeftUp:Volume");
-            // The action dropdown normalizes Settings without rebuilding this page.
-            // The following old controls must operate on the replacement list.
+            // Apply normalizes the order and rebuilds the page. Retained handlers must
+            // edit the replacement list on the same draft, not their original list.
             Control<ComboBox>("CapsuleAction:Left capsule wheel").SelectedIndex=1;
-            oldUp.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Settle();
-            Check("changing an action then moving a row edits the current normalized list",s.CapsuleLeftOrder.IndexOf("Volume")==3);
-            oldAdd.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Settle();
-            Check("an existing Add handler survives normalization and page replacement",s.CapsuleLeftOrder.Contains("Focus"));
-            Control<ComboBox>("CapsuleLeftItem:Volume").SelectedIndex=Array.IndexOf(MayFinderSlotSettings.Sources,"Battery");await Settle();
-            Check("editing the selected row changes the live source and text",s.MayFinderLeftSlot=="Battery"&&Diagnostics.Descendants(finder.TrafficWindow).OfType<TextBlock>().Any(text=>text.Text.StartsWith(Localization.Text("Battery")+"\n",StringComparison.Ordinal)));
-            Click("CapsuleLeftRemove:Battery");await Settle();
+            await Apply();
+            Check("the wheel action is saved before reordering",s.CapsuleLeftWheel=="Next"&&s.CapsuleLeftOrder.SequenceEqual(new[]{"Media","Network","Weather","Volume"}));
+            oldUp.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Apply();
+            Check("changing an action then moving a row edits the current normalized list",s.CapsuleLeftOrder.SequenceEqual(new[]{"Media","Network","Volume","Weather"}));
+            oldAdd.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Apply();
+            Check("an existing Add handler survives normalization and page replacement",s.CapsuleLeftOrder.SequenceEqual(new[]{"Media","Network","Volume","Weather","Focus"}));
+            Control<ComboBox>("CapsuleLeftItem:Volume").SelectedIndex=Array.IndexOf(MayFinderSlotSettings.Sources,"Battery");await Apply();
+            Check("editing the selected row changes the live source and text",Displays("Battery"));
+            Click("CapsuleLeftRemove:Battery");await Apply();
             Check("removing the current source selects a retained row without readding it",!s.CapsuleLeftOrder.Contains("Battery")&&s.CapsuleLeftOrder.Contains(s.MayFinderLeftSlot));
             app.ShowSettings("MayFinder");await Settle();
-            var legacy=Diagnostics.Descendants(app.ActiveSettingsWindow!).OfType<ComboBox>().Single(box=>AutomationProperties.GetName(box)==Localization.Text("Left capsule content"));legacy.SelectedValue="Quiet";await Settle();
+            Control<ComboBox>("Left capsule content").SelectedValue="Quiet";await Apply();
             Check("the original MayFinder picker uses the same editable selection",s.MayFinderLeftSlot=="Quiet"&&s.CapsuleLeftOrder.Contains("Quiet"));
             var wheelTarget=(FrameworkElement)((Border)finder.TrafficWindow.Content).Child;
             var previous=s.MayFinderLeftSlot;
@@ -69,8 +105,7 @@ internal static class CapsuleRepairDiagnostics
             Check("the left capsule accumulates high-resolution wheel movement before switching",s.MayFinderLeftSlot==previous);
             Wheel(30);await Settle();
             Check("a full wheel notch switches once and keeps the same input target",s.MayFinderLeftSlot!=previous&&ReferenceEquals(wheelTarget,((Border)finder.TrafficWindow.Content).Child));
-            // The original picker uses SettingsWindow's real 180ms debounced
-            // commit. Wait for its persisted values, without forcing a save.
+            // The picker uses Apply; the wheel persists the subsequent live selection.
             string expectedSource=s.MayFinderLeftSlot;var expectedOrder=s.CapsuleLeftOrder.ToArray();var saveWait=Stopwatch.StartNew();
             bool Committed(Settings value)=>value.MayFinderLeftSlot==expectedSource&&value.CapsuleLeftOrder.SequenceEqual(expectedOrder)&&value.CapsuleLeftWheel=="Next";
             while(!Committed(app.Store.Load<Settings>("settings"))&&saveWait.ElapsedMilliseconds<3000)await Task.Delay(25);

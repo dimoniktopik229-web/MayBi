@@ -4,7 +4,6 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
 
 namespace MayBi;
 public sealed partial class OverlayWindow
@@ -18,9 +17,9 @@ public sealed partial class OverlayWindow
     private Button? noticeNext;
     private void RefreshNoticeEdge()
     {
-        if(noticeEdge==null){noticeEdge=new(){Width=18,Height=2,CornerRadius=new(1),Background=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false};visuals.Children.Add(noticeEdge);}
+        if(noticeEdge==null){noticeEdge=new(){Width=20,Height=3,CornerRadius=new(1.5),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false};visuals.Children.Add(noticeEdge);}
         // A short accent line under the closed dock means unread alerts are waiting in the center.
-        noticeEdge.Width=20;noticeEdge.Height=3;noticeEdge.CornerRadius=new(1.5);noticeEdge.Background=ThemePalette.LiveAccentBrush(ThemeSurface.Island, app.Settings);
+        noticeEdge.Background=ThemePalette.LiveAccentBrush(ThemeSurface.Island, app.Settings);
         noticeEdge.Margin=new(0,app.Settings.Height-4,0,0);
         bool waiting=app.Notifications.Current!=null || app.Notifications.Unread>0;
         noticeEdge.Visibility=waiting && !expanded && !peeking && !ProgressStripVisible?Visibility.Visible:Visibility.Collapsed;
@@ -53,6 +52,40 @@ public sealed partial class OverlayWindow
         if(noticeCard!=null)visuals.Children.Remove(noticeCard);
         noticeCard=null;noticeQueue=null;noticeRepeats=null;noticeNext=null;
     }
+
+    private void AddNoticeRepeats(DockPanel header)
+    {
+        int count=app.Notifications.CurrentRepeatCount;
+        noticeRepeats=IslandNoticeStyle.Text(count>1?$"×{count}":"",11,true);
+        noticeRepeats.Margin=new(8,0,0,0);
+        noticeRepeats.Visibility=count>1?Visibility.Visible:Visibility.Collapsed;
+        DockPanel.SetDock(noticeRepeats,Dock.Right);header.Children.Add(noticeRepeats);
+    }
+
+    private void PresentNoticeCard(Border card,double width)
+    {
+        const double gap=8;
+        card.Width=width-2*(gap+(surface.Notch?IslandMockupStyle.Shoulder:0));
+        card.Margin=new(0,gap,0,gap);
+        card.VerticalAlignment=VerticalAlignment.Top;
+        card.HorizontalAlignment=HorizontalAlignment.Center;
+        noticeCard=card;
+        visuals.Children.Add(card);compact.IsHitTestVisible=false;compact.Opacity=0;Show();Dimensions();
+        motion.Go(surface,IslandSurface.SurfaceWidthProperty,width,app.Settings.AnimationMs);
+        // Refit when hover, queue controls or scaled text change the number of lines.
+        card.Measure(new Size(card.Width,double.PositiveInfinity));
+        double height=card.DesiredSize.Height;
+        motion.Go(surface,IslandSurface.SurfaceHeightProperty,height,app.Settings.AnimationMs);
+        card.SizeChanged+=(_,e)=>
+        {
+            double next=e.NewSize.Height+2*gap;
+            if(card!=noticeCard||!e.HeightChanged||Math.Abs(next-height)<.5)return;
+            height=next;
+            motion.Go(surface,IslandSurface.SurfaceHeightProperty,height,app.Settings.AnimationMs);
+        };
+        ControlFeedback.Notice(card,app.Settings.NotificationAnimation);
+    }
+
     internal void OpenNotice(bool requested=false)
     {
         // An open notification center already lists new alerts; never replace it with a popup.
@@ -65,31 +98,46 @@ public sealed partial class OverlayWindow
         StopHoverTimers();SetTucked(false);peeking=true;noticeShowing=true;RefreshNoticeEdge();peekPanel.Visibility=Visibility.Collapsed;SyncAssistantVisibility();
         app.Notifications.MarkDisplayed();
         var content=new StackPanel();
-        var header=new DockPanel{Margin=new(0,0,0,8)};
-        noticeQueue=UI.Text(app.Notifications.Count>1?app.Notifications.Count+Localization.Text(" queued"):"",10,UI.Muted);noticeQueue.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(noticeQueue,Dock.Right);header.Children.Add(noticeQueue);
-        int repeatCount=app.Notifications.CurrentRepeatCount;
-        noticeRepeats=UI.Text(repeatCount>1?$"×{repeatCount}":"",10,UI.Muted);noticeRepeats.Margin=new(8,0,0,0);noticeRepeats.VerticalAlignment=VerticalAlignment.Center;noticeRepeats.Visibility=repeatCount>1?Visibility.Visible:Visibility.Collapsed;DockPanel.SetDock(noticeRepeats,Dock.Right);header.Children.Add(noticeRepeats);
-        var icon=NoticeAvatar.Create(notice,24);icon.Margin=new(0,0,10,0);icon.VerticalAlignment=VerticalAlignment.Center;header.Children.Add(icon);
-        var kind=UI.Text(NotificationCenterText.Kind(notice),11,UI.Muted);kind.FontWeight=FontWeights.Medium;kind.VerticalAlignment=VerticalAlignment.Center;kind.TextWrapping=TextWrapping.NoWrap;kind.TextTrimming=TextTrimming.CharacterEllipsis;header.Children.Add(kind);content.Children.Add(header);
-        var noticeTitle=UI.Heading(notice.Title,14);noticeTitle.FontWeight=FontWeights.SemiBold;noticeTitle.Margin=new(0,0,0,3);content.Children.Add(noticeTitle);
+        var header=new DockPanel();
+        header.Children.Add(NoticeGlyph(notice,38));
+        var words=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+        var meta=new DockPanel();
+        noticeQueue=IslandNoticeStyle.Text(app.Notifications.Count>1?app.Notifications.Count+Localization.Text(" queued"):"",11,true);
+        noticeQueue.Margin=new(8,0,0,0);DockPanel.SetDock(noticeQueue,Dock.Right);meta.Children.Add(noticeQueue);
+        AddNoticeRepeats(meta);
+        var kind=IslandNoticeStyle.Text(NotificationCenterText.Kind(notice),11.5,true);
+        kind.TextWrapping=TextWrapping.NoWrap;meta.Children.Add(kind);words.Children.Add(meta);
+        var noticeTitle=IslandNoticeStyle.Text(notice.Title,15);noticeTitle.Margin=new(0,2,0,0);words.Children.Add(noticeTitle);
+        header.Children.Add(words);content.Children.Add(header);
         // Message text from other apps can be private; the setting keeps it off the screen edge.
         bool hideText=notice.Kind=="external" && !app.Settings.ExternalNotificationText;
-        var detail=UI.Text(hideText?Localization.Text("Open the notification center to read it."):notice.Detail,12,UI.Muted);detail.LineHeight=17;content.Children.Add(detail);
+        if(hideText||notice.Detail.Length>0)
+        {
+            var detail=IslandNoticeStyle.Text(hideText?Localization.Text("Open the notification center to read it."):notice.Detail,13,true);
+            detail.LineHeight=19*Accessibility.TextScale;detail.Margin=new(0,10,0,0);content.Children.Add(detail);
+        }
         // One toolbar: what you can do with this notice on the left, queue and dismissal on the right.
-        var toolbar=new DockPanel{Margin=new(-6,8,-4,0),LastChildFill=false};
-        void Right(Button button){DockPanel.SetDock(button,Dock.Right);toolbar.Children.Add(button);}
-        var left=new WrapPanel();DockPanel.SetDock(left,Dock.Left);
+        var toolbar=new DockPanel{Margin=new(0,9,-6,-3)};
+        void Right(Button button){button.VerticalAlignment=VerticalAlignment.Top;button.Margin=new(0,3,6,3);DockPanel.SetDock(button,Dock.Right);toolbar.Children.Add(button);}
+        var left=new WrapPanel{ItemHeight=38};
         Right(NoticeAction("x","Dismiss",()=>{Collapse();app.Notifications.Dismiss();}));
         Right(NoticeAction("bell","View all",()=>{Collapse();app.Notifications.Clear();OpenNotificationCenter();}));
         if(app.Notifications.Count>1)Right(NoticeAction("trash","Clear all",()=>{Collapse();app.Notifications.Clear();}));
         noticeNext=NoticeAction("next","Next",()=>{Collapse();app.Notifications.Dismiss();OpenNotice(true);});noticeNext.IsEnabled=app.Notifications.Count>1;noticeNext.Visibility=noticeNext.IsEnabled?Visibility.Visible:Visibility.Collapsed;Right(noticeNext);
         toolbar.Children.Add(left);
-        if(notice.Kind=="updates"){var open=UI.Button(Localization.Text("Open Updates"),()=>{Collapse();app.Notifications.Dismiss();app.ShowSettings("Updates");},true);open.Margin=new(6,0,6,0);open.Padding=new(12,4,12,4);System.Windows.Automation.AutomationProperties.SetAutomationId(open,"Open Updates");left.Children.Add(open);}
+        if(notice.Kind=="updates")
+        {
+            var open=UI.CaptionButton("Open Updates",()=>{Collapse();app.Notifications.Dismiss();app.ShowSettings("Updates");});
+            IslandNoticeStyle.Pill(open,true);left.Children.Add(open);
+        }
         string[] paths=(notice.Files??Array.Empty<string>()).Where(File.Exists).Take(40).ToArray();
         if(paths.Length>0)
         {
             var row=new DockPanel{Margin=new(0,8,0,0)};var image=new Image{Width=32,Height=32,Margin=new(0,0,10,0)};row.Children.Add(image);_=LoadShelfThumbnail(paths[0],image);
-            var drag=UI.Button(Path.GetFileName(paths[0])+(paths.Length>1?$" +{paths.Length-1}":""),()=>{});drag.Content=new TextBlock{Text=Path.GetFileName(paths[0])+(paths.Length>1?$" +{paths.Length-1}":""),TextWrapping=TextWrapping.NoWrap,TextTrimming=TextTrimming.CharacterEllipsis};drag.ToolTip=Localization.Text("Drag original files · use Show in folder or Add to shelf with keyboard");row.Children.Add(drag);content.Children.Add(row);
+            string filename=Path.GetFileName(paths[0])+(paths.Length>1?$" +{paths.Length-1}":"");
+            var drag=UI.Button(filename,()=>{});IslandNoticeStyle.Pill(drag);
+            drag.Content=new TextBlock{Text=filename,TextWrapping=TextWrapping.NoWrap,TextTrimming=TextTrimming.CharacterEllipsis};
+            drag.ToolTip=Localization.Text("Drag original files · use Show in folder or Add to shelf with keyboard");row.Children.Add(drag);content.Children.Add(row);
             Point? down=null;drag.PreviewMouseLeftButtonDown+=(_,e)=>down=e.GetPosition(drag);
             drag.PreviewMouseMove+=(_,e)=>
             {
@@ -106,28 +154,22 @@ public sealed partial class OverlayWindow
             if(notice.Kind=="downloads"&&paths.Length==1&&Path.GetExtension(paths[0]).Equals(".zip",StringComparison.OrdinalIgnoreCase))
                 left.Children.Add(NoticeAction("save-file","Extract ZIP…",()=>ExtractDownloadZip(paths[0])));
         }
-        else if(notice.Kind=="downloads"&&notice.Files!=null)content.Children.Add(UI.Text(Localization.Text("These files are no longer available."),11,UI.Muted));
-        if(notice.Kind=="external" && !string.IsNullOrEmpty(notice.AppId))left.Children.Add(NoticeAction("link","Open app",()=>{Collapse();app.Notifications.Dismiss();ExternalAppLauncher.Open(notice.AppId);}));
+        else if(notice.Kind=="downloads"&&notice.Files!=null)content.Children.Add(IslandNoticeStyle.Text(Localization.Text("These files are no longer available."),11,true));
+        if(notice.Kind=="external" && !string.IsNullOrEmpty(notice.AppId))left.Children.Add(NoticeAction("link","Open app",()=>{Collapse();app.Notifications.Dismiss();ExternalAppLauncher.Open(notice.AppId);},true));
         if(app.Notifications.CanSnoozeCurrent)
         {
             long revision=noticeRevision;
             foreach(int minutes in new[]{15,30})
             {
-                var remind=NoticeAction("timer",Localization.Format("Remind in {0} min",minutes),()=>{if(app.Notifications.SnoozeCurrent(revision,minutes,DateTimeOffset.UtcNow))Collapse();});
-                var label=new StackPanel{Orientation=Orientation.Horizontal};label.Children.Add(Icons.Create("timer",14));var text=UI.Text(minutes.ToString(),11);text.Margin=new(4,0,0,0);label.Children.Add(text);
-                remind.Content=label;remind.Width=46;left.Children.Add(remind);
+                var remind=NoticeAction("timer",Localization.Format("Remind in {0} min",minutes),()=>{if(app.Notifications.SnoozeCurrent(revision,minutes,DateTimeOffset.UtcNow))Collapse();},minutes.ToString());
+                remind.Padding=new(10,0,10,0);left.Children.Add(remind);
             }
         }
         content.Children.Add(toolbar);
         var screen=Native.ChooseScreen(app.Settings);double scale=Native.Scale(screen);
         double width=Math.Max(260,PeekSurfaceWidth);
-        var viewport=new ScrollViewer{Content=content,MaxHeight=Math.Max(100,Math.Min(HostHeight-40,screen.WorkingArea.Height/scale-48)),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
-        noticeCard=new(){Child=viewport,Width=width-(surface.Notch?64:32),Margin=new(0,12,0,0),VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Center};
-        visuals.Children.Add(noticeCard);compact.IsHitTestVisible=false;compact.Opacity=0;Show();Dimensions();
-        viewport.Measure(new Size(noticeCard.Width,double.PositiveInfinity));
-        motion.Go(surface,IslandSurface.SurfaceWidthProperty,width,app.Settings.AnimationMs);
-        motion.Go(surface,IslandSurface.SurfaceHeightProperty,viewport.DesiredSize.Height+22,app.Settings.AnimationMs);
-        ControlFeedback.Notice(noticeCard,app.Settings.NotificationAnimation);
+        var viewport=new ScrollViewer{Content=content,MaxHeight=Math.Max(100,Math.Min(HostHeight,screen.WorkingArea.Height/scale-16)-48),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+        PresentNoticeCard(IslandNoticeStyle.Card(viewport,new(16,14,16,14)),width);
     }
 
     private async void ExtractDownloadZip(string path)
@@ -149,5 +191,12 @@ public sealed partial class OverlayWindow
         catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.ComponentModel.Win32Exception)
         {app.Store.Log(ex);app.Notify(Localization.Text("Could not extract ZIP"),ex.Message);}
     }
-    internal static FrameworkElement NoticeGlyph(InternalNotice notice,double size)=>NoticeAvatar.Create(notice,size);
+    internal static FrameworkElement NoticeGlyph(InternalNotice notice,double size)
+    {
+        var avatar=NoticeAvatar.Create(notice,size);
+        if(avatar is Grid grid)IslandNoticeStyle.TintAvatar(grid);
+        avatar.VerticalAlignment=VerticalAlignment.Center;
+        avatar.Margin=new(0,0,10,0);
+        return avatar;
+    }
 }

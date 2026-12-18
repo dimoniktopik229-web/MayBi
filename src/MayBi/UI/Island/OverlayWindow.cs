@@ -37,7 +37,8 @@ public sealed partial class OverlayWindow : StableWindow
     private string sessionKey="",playIcon="",muteIcon="";
     private IntPtr hwnd;
     internal double PaintedWidth=>surface.SurfaceWidth;
-    internal double MayFinderAnchorWidth=>ClosedSurfaceWidth;
+    // The open music panel is wide, so the side capsules step aside instead of lying under it.
+    internal double MayFinderAnchorWidth=>expanded && ShowLyricsLayout?Math.Max(ClosedSurfaceWidth,expandedWidth):ClosedSurfaceWidth;
     internal double PaintedHeight=>surface.SurfaceHeight;
     internal bool IsAnimating=>motion.Active;
     internal bool IsExpanded=>expanded;
@@ -50,7 +51,7 @@ public sealed partial class OverlayWindow : StableWindow
     {
         this.app=app;Title=Localization.Text("MayBi");WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;
         AllowsTransparency=true;Background=Brushes.Transparent;ShowInTaskbar=false;Topmost=true;ShowActivated=false;
-        FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI");FontSize=13;UseLayoutRounding=false;SnapsToDevicePixels=false;
+        FontFamily=IslandMockupStyle.Font;FontSize=13;IslandControlStyles.Apply(this);UseLayoutRounding=false;SnapsToDevicePixels=false;
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
         var header=new Grid();header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});header.ColumnDefinitions.Add(new());header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         activity.Margin=new(0,0,9,0);header.Children.Add(activity);closedCover.Child=WrapArtwork(closedCoverImage);header.Children.Add(closedCover);header.Children.Add(feedbackIcon);
@@ -95,7 +96,7 @@ UI.LocalizedName(compact,"Open or close island");compact.ToolTip=Localization.Te
         Dispatcher.BeginInvoke(()=>{displayRefreshQueued=false;if(DiagnosticRun || displayRecoveryDisposed || app.Dispatcher.HasShutdownStarted)return;RefreshRuntimeDisplay();app.RuntimeDisplayChanged();});
     });
     internal void RefreshRuntimeDisplay(){if(DiagnosticRun || displayRecoveryDisposed)return;ApplySettings();ReflowDisplay();ConfigureDisplayFollow();CheckEnvironment();}
-    private double PanelFramePadding=>IslandPanelPresentation.Frame(app.Settings.CompactLayout && !assistantOpen && !commandOpen);
+    private double PanelFramePadding=>ShowLyricsLayout?IslandMockupStyle.PanelFrame:IslandPanelPresentation.Frame(app.Settings.CompactLayout && !assistantOpen && !commandOpen);
     private bool VoiceRoomOpen=>app.Settings.CompactLayout && !assistantOpen && !commandOpen && activePage=="voice";
     private void ApplySettings()
     {
@@ -311,7 +312,7 @@ UI.LocalizedName(volume,"Windows volume");volume.Margin=new(12,0,10,0);mute=Icon
             if(mediaChanged)
             {
             SyncLyrics();SwapText(title,app.Media.Title);SwapText(artist,app.Media.Artist);SwapArtwork(artwork,app.Media.Artwork);artwork.Visibility=app.Media.Artwork==null?Visibility.Collapsed:Visibility.Visible;
-            if(play!=null){var icon=app.Media.Playing?"pause":"play";if(playIcon!=icon){playIcon=icon;play.Content=Icons.Create(icon,22,Brushes.Black);}play.IsEnabled=app.Media.CanToggle;next.IsEnabled=app.Media.CanNext;previous.IsEnabled=app.Media.CanPrevious;}
+            if(play!=null){var icon=app.Media.Playing?"pause":"play";if(playIcon!=icon){playIcon=icon;play.Content=Icons.Create(icon,20,play.Foreground);}play.IsEnabled=app.Media.CanToggle;next.IsEnabled=app.Media.CanNext;previous.IsEnabled=app.Media.CanPrevious;}
             var key=string.Join("|",app.Media.Sessions.Select(s=>s.SourceAppUserModelId));bool sessionsChanged=key!=sessionKey;if(sessionsChanged){sessionKey=key;sessions.Items.Clear();foreach(var session in app.Media.Sessions)sessions.Items.Add(MediaService.SessionName(session));}sessions.SelectedIndex=app.Media.Sessions.FindIndex(s=>s.SourceAppUserModelId==app.Media.Selected?.SourceAppUserModelId);var sessionVisibility=app.Media.Sessions.Count>1?Visibility.Visible:Visibility.Collapsed;bool sessionLayoutChanged=sessions.Visibility!=sessionVisibility;sessions.Visibility=sessionVisibility;
             if((sessionsChanged || sessionLayoutChanged) && app.Settings.CompactLayout){Dimensions();motion.Go(surface,IslandSurface.SurfaceHeightProperty,expandedHeight,Math.Min(300,app.Settings.AnimationMs));motion.OnComplete(()=>{});}
             }

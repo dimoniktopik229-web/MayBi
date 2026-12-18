@@ -49,6 +49,14 @@ internal sealed class MediaControls : Grid
         popover.PreviewMouseWheel+=(_,e)=>{if(popover.Child is ScrollViewer viewer)viewer.ScrollToVerticalOffset(viewer.VerticalOffset-e.Delta*.35);e.Handled=true;};
         Refresh(0,false,false);
     }
+    internal void Inline(Button mute,Slider slider,Button mixer)
+    {
+        footer.Margin=new(0,16,0,0);footer.ColumnDefinitions.Clear();
+        foreach(var width in new[]{new GridLength(24),new GridLength(1,GridUnitType.Star),GridLength.Auto,new GridLength(34)})footer.ColumnDefinitions.Add(new(){Width=width});
+        footer.Children.Remove(level);footer.Children.Add(mute);Grid.SetColumn(slider,1);footer.Children.Add(slider);
+        Grid.SetColumn(source,2);source.Height=source.MinHeight=30;source.Padding=new(12,0,12,0);source.Tag=new CornerRadius(15);source.Background=UI.Brush("#12FFFFFF");
+        mixer.HorizontalAlignment=HorizontalAlignment.Right;Grid.SetColumn(mixer,3);footer.Children.Add(mixer);
+    }
     private static Button FooterButton(string name,Action run)
     {
         var button=UI.CaptionButton(name,run);button.MinHeight=28;button.Padding=new(5,3,5,3);button.Margin=new(0);button.Background=Brushes.Transparent;button.BorderThickness=new(0);return button;
@@ -94,7 +102,7 @@ internal sealed class MediaControls : Grid
     {
         if(!IsOpen)return false;kind="";popover.Visibility=Visibility.Collapsed;popover.Child=null;
         popover.BeginAnimation(OpacityProperty,null);popover.Opacity=1;if(popover.RenderTransform is TranslateTransform move)move.BeginAnimation(TranslateTransform.YProperty,null);
-        if(anchor!=null){anchor.Background=Brushes.Transparent;AutomationProperties.SetItemStatus(anchor,"Collapsed");if(restoreFocus && anchor.IsVisible)anchor.Focus();}anchor=null;LayoutRequested?.Invoke();return true;
+        if(anchor!=null){anchor.Background=anchor==source && !footer.Children.Contains(level)?UI.Brush("#12FFFFFF"):Brushes.Transparent;AutomationProperties.SetItemStatus(anchor,"Collapsed");if(restoreFocus && anchor.IsVisible)anchor.Focus();}anchor=null;LayoutRequested?.Invoke();return true;
     }
     internal bool ContainsControl(DependencyObject? target)
     {

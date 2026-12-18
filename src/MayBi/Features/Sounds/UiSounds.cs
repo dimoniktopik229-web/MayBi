@@ -61,7 +61,7 @@ internal sealed class UiSounds:IDisposable
         _=>null
     };
 
-    private bool Gaming=>app.GameForegroundPaused||app.Settings.GameBoostEnabled||app.GameBoost?.Boost.Active==true;
+    private bool Gaming=>app.GameForegroundPaused||app.GameBoost?.Boost.Active==true;
 
     internal void Play(string sound)
     {

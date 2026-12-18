@@ -39,6 +39,10 @@ internal static class MayFinderCapsuleSizingDiagnostics
                 var bounds=button.TransformToAncestor((System.Windows.Media.Visual)finder.ToolsWindow.Content).TransformBounds(new Rect(button.RenderSize));
                 check("Scaled capsule action keeps a usable target: "+size.Name+" / "+UI.Identity(button),bounds.Width>=24&&bounds.Height>=24);
             }
+            var trend=Diagnostics.Descendants(finder.TrafficWindow).OfType<MayFinderWidgets.NetworkChart>().Single();
+            var rates=Diagnostics.Descendants(finder.TrafficWindow).OfType<TextBlock>().Single(t=>Equals(t.Tag,"CapsuleReading"));
+            check("Network trend sits beside the rates or yields space in compact capsules: "+size.Name,
+                trend.IsVisible?trend.ActualWidth>=18&&rates.TranslatePoint(new Point(rates.ActualWidth,0),finder.TrafficWindow).X<=trend.TranslatePoint(new Point(),finder.TrafficWindow).X:size.Name!="large");
             MayFinderCapsuleDiagnostics.Run(finder,check);
         }
     }

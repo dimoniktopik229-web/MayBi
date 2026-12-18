@@ -11,6 +11,9 @@ $pin = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'ffmpeg.lock.json'
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 foreach ($item in @(@{ Name='ffmpeg-source.zip'; Pin=$pin.source },@{ Name='build-scripts.zip'; Pin=$pin.buildScripts })) {
     $destination = Join-Path $OutputDirectory $item.Name
+    if ((Test-Path -LiteralPath $destination -PathType Leaf) -and !$Offline -and (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -ne $item.Pin.sha256) {
+        Remove-Item -LiteralPath $destination -Force
+    }
     if (!(Test-Path -LiteralPath $destination -PathType Leaf)) {
         if ($Offline) { throw "Missing pinned corresponding source archive: $($item.Name)" }
         & curl.exe --fail --location --retry 2 --silent --show-error --output $destination $item.Pin.url
