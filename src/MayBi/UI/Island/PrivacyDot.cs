@@ -37,6 +37,9 @@ public sealed partial class OverlayWindow
         Closed+=(_,_)=>{app.SettingsChanged-=ConfigurePrivacy;privacyTimer.Stop();privacyVersion++;};
     }
 
+    // Isolated previews only: shows sample devices without reading the registry.
+    internal ToolTip? DiagnosticDevices(DeviceUser[] users){ShowDevices(users,true);return privacyDots.ToolTip as ToolTip;}
+
     private void ConfigurePrivacy()
     {
         privacyVersion++;

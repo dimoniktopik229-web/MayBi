@@ -14,6 +14,9 @@ internal static class DockAttention
     internal static string Label(int n)=>n<=0?"":n>99?"99+":n.ToString();
     internal static bool Bounce(bool enabled,bool game,bool fullscreen,bool reduced)=>enabled&&!game&&!fullscreen&&!reduced;
     private static bool Same(string? a,string? b)=>!string.IsNullOrWhiteSpace(a)&&string.Equals(a,b,StringComparison.OrdinalIgnoreCase);
+    // Desktop apps send toasts under an identity without "!" that only their Start menu shortcut knows.
+    internal static bool NeedsTarget(DockSender sender)=>sender.Exe.Length==0&&!WindowsAppCatalog.ValidAppId(sender.Identity.AppId)
+        &&AppIconCache.NotificationIdentity(sender.Identity.AppId)&&!ExternalNotificationPolicy.IsOwn(sender.Name,sender.Identity.AppId);
     internal static DockEntry? Match(DockSender sender,IReadOnlyList<DockEntry> entries,IReadOnlyDictionary<string,string>? links=null)
     {
         string id=sender.Identity.AppId;

@@ -26,7 +26,7 @@ public sealed partial class OverlayWindow
         {
             double baseline=app.Settings.Width;
             if(!WantsClosedLyrics)return baseline;
-            var lines=app.Lyrics.Result.Lines;int index=ClosedLyricIndex;if(index<0)return baseline;
+            int index=ClosedVocal(out var lines);if(index<0)return baseline;
             string text=lines[index].Text;
             double dpi=VisualTreeHelper.GetDpi(summary).PixelsPerDip;
             string key=text+"|"+summary.FontFamily+"|"+summary.FontSize+"|"+summary.FontWeight+"|"+dpi;
@@ -44,13 +44,18 @@ public sealed partial class OverlayWindow
     private bool ClosedMediaActive=>app.Settings.ClosedMediaContent!="None" && WidgetOn("media") && app.Media.Available && app.Media.Playing;
     private bool WantsClosedLyrics=>!closedLyricsDisposed && app.Settings.ClosedMediaContent=="Lyrics" && ClosedMediaActive &&
         IsVisible && WindowState!=WindowState.Minimized && !userHidden && !IsTucked && !TuckRequested && !expanded && !peeking && !FeedbackVisible && app.Notifications.Current==null && !ClosedVoiceActivity && ActiveCountdown()==null && !ClosedProgressActive;
-    private int ClosedLyricIndex=>LyricTiming.CanUse(app.Media)?LyricTiming.VocalIndex(app.Lyrics.Result.Lines,app.Media.Timeline().elapsed+app.Settings.LyricsOffset):-1;
+    private int ClosedLyricIndex=>ClosedVocal(out _);
+    private int ClosedVocal(out LyricLine[] lines)
+    {
+        var result=app.Lyrics.Current(app.Media);lines=result.Lines;
+        return result.State==LyricState.Found && LyricTiming.CanUse(app.Media)?LyricTiming.VocalIndex(lines,app.Media.Timeline().elapsed+app.Settings.LyricsOffset):-1;
+    }
     private string ClosedMediaText
     {
         get
         {
             if(app.Settings.ClosedMediaContent!="Lyrics")return app.Media.Title;
-            var lines=app.Lyrics.Result.Lines;int index=ClosedLyricIndex;
+            int index=ClosedVocal(out var lines);
             if(index<0)return "";
             double end=index+1<lines.Length?lines[index+1].At:app.Media.Timeline().duration;
             return ClosedLyricPhrase(lines[index].Text,lines[index].At,end,app.Media.Timeline().elapsed+app.Settings.LyricsOffset);
@@ -75,20 +80,26 @@ public sealed partial class OverlayWindow
         }
         if(!closedLyricAttached){closedLyricAttached=true;app.Lyrics.Acquire(closedLyricConsumer);app.Lyrics.Changed+=PaintClosedLyrics;}
         app.Lyrics.SetTextMode(app.Settings.LyricsTextMode);_=app.Lyrics.Load(app.Media.Title,app.Media.Artist,app.Media.Timeline().duration,true,LyricTiming.CanUse(app.Media),app.Media.Selected?.SourceAppUserModelId);
-        PaintClosedLyrics();if(app.Lyrics.Result.Lines.Length>0 && LyricTiming.CanUse(app.Media))closedLyricTick.Start();else closedLyricTick.Stop();
+        PaintClosedLyrics();
     }
     private void PaintClosedLyrics()
     {
         if(!WantsClosedLyrics)return;RefreshIdleDock();SetClosedSummary(ClosedMediaText);UpdateClosedMediaWaveform();
-        if(app.Lyrics.Result.Lines.Length>0 && LyricTiming.CanUse(app.Media) && !closedLyricTick.IsEnabled)closedLyricTick.Start();
+        if(app.Lyrics.Current(app.Media) is {State:LyricState.Found,Lines.Length:>0} && LyricTiming.CanUse(app.Media))
+        {if(!closedLyricTick.IsEnabled)closedLyricTick.Start();}
+        else closedLyricTick.Stop();
     }
+    private LyricKey summaryTrack;
     private void SetClosedSummary(string text)
     {
+        var track=app.Settings.ClosedMediaContent=="Lyrics" && app.Lyrics.Current(app.Media) is {State:LyricState.Found} result?result.Key:default;
+        bool stale=summaryTrack!=default && summaryTrack!=track;summaryTrack=track;
+        if(stale)previousLyric.Text="";
         if(summary.Text==text){RefreshLyricMarquee();return;}
         bool animate=WantsClosedLyrics && Motion.Enabled && !app.Settings.ReduceMotion && summary.Text.Length>0;
         if(animate)
         {
-            previousLyric.Text=summary.Text;previousLyric.FontFamily=summary.FontFamily;previousLyric.FontSize=summary.FontSize;
+            previousLyric.Text=stale?"":summary.Text;previousLyric.FontFamily=summary.FontFamily;previousLyric.FontSize=summary.FontSize;
             previousLyric.FontWeight=summary.FontWeight;previousLyric.Foreground=summary.Foreground;previousLyric.FlowDirection=summary.FlowDirection;
             previousLyric.Padding=summary.Padding;previousLyric.Width=summary.Width;previousLyric.HorizontalAlignment=summary.HorizontalAlignment;
             previousLyricMove.BeginAnimation(TranslateTransform.XProperty,null);previousLyricMove.X=lyricHorizontal.X;

@@ -53,7 +53,8 @@ internal sealed partial class LyricsService
     {
         var queries=LyricsMetadata.Queries(title,artist);if(queries.Length==0)return null;
         using var total=CancellationTokenSource.CreateLinkedTokenSource(token);total.CancelAfter(TimeSpan.FromSeconds(8));
-        async Task<(LyricChoice Choice,string Source)?> Attempt(string source,CancellationToken race)
+        Exception? failure=null;
+        async Task<(LyricChoice? Choice,string Source,Exception? Error)> Attempt(string source,CancellationToken race)
         {
             using var attempt=CancellationTokenSource.CreateLinkedTokenSource(race);attempt.CancelAfter(TimeSpan.FromMilliseconds(3500));
             try
@@ -62,11 +63,13 @@ internal sealed partial class LyricsService
                 {
                     var choices=source=="LRCLIB"?await Search(query.Title,query.Artist,attempt.Token):source=="BiniLyrics"?await SearchBini(query.Title,query.Artist,attempt.Token,2):await FetchProvider(source,query.Title,query.Artist,duration,attempt.Token);
                     var selected=await Task.Run(()=>LyricsMetadata.Best(choices,query,duration,true),attempt.Token);
-                    if(selected!=null)return (selected,source);
+                    if(selected!=null)return (selected,source,null);
                 }
             }
-            catch(Exception ex) when(ex is OperationCanceledException or HttpRequestException or System.IO.IOException or System.IO.InvalidDataException or System.Text.Json.JsonException or System.Xml.XmlException or FormatException or InvalidOperationException or RegexMatchTimeoutException){}
-            return null;
+            catch(HttpRequestException ex) when(ex.StatusCode==System.Net.HttpStatusCode.NotFound){}
+            catch(Exception ex) when(ex is OperationCanceledException or HttpRequestException or System.IO.IOException or System.IO.InvalidDataException or System.Text.Json.JsonException or System.Xml.XmlException or FormatException or InvalidOperationException or RegexMatchTimeoutException)
+            {return (null,source,ex);}
+            return (null,source,null);
         }
         foreach(var sources in new[]{new[]{"LRCLIB","BiniLyrics"},new[]{"BetterLyrics","LyricsPlus"}})
         {
@@ -76,9 +79,13 @@ internal sealed partial class LyricsService
             while(tasks.Count>0)
             {
                 var completed=await Task.WhenAny(tasks);tasks.Remove(completed);var result=await completed;
-                if(result!=null){race.Cancel();return result;}
+                if(result.Choice!=null){race.Cancel();return (result.Choice,result.Source);}
+                failure??=result.Error;
             }
         }
-        token.ThrowIfCancellationRequested();return null;
+        total.Token.ThrowIfCancellationRequested();
+        // A match wins even if another source failed. Only a complete miss is cacheable.
+        if(failure!=null)throw failure;
+        return null;
     }
 }

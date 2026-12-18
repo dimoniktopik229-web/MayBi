@@ -40,7 +40,9 @@ internal sealed partial class LyricsService
 {
     private string textMode="Original";
     private int textRevision;
-    private LyricResult originalResult=new(Array.Empty<LyricLine>(),"Lyrics are off.");
+    private LyricResult originalResult=LyricResult.Off;
+    internal Func<string[],CancellationToken,Task<string[]>> Romanize {get;init;}=LyricsRomaji.Convert;
+    internal Task Conversion {get;private set;}=Task.CompletedTask;
     private CancellationTokenSource? romanizing;
     private readonly Dictionary<LyricResult,LyricResult> romanized=new();
     internal void SetTextMode(string mode)
@@ -51,20 +53,21 @@ internal sealed partial class LyricsService
     private void Present(LyricResult result)
     {
         int revision=++textRevision;romanizing?.Cancel();romanizing=null;
-        if(textMode!="Romaji" || !result.Lines.Any(l=>LyricsRomaji.ContainsJapanese(l.Text)) && !LyricsRomaji.ContainsJapanese(result.Plain)){Result=result;Changed?.Invoke();return;}
+        if(result.State!=LyricState.Found || textMode!="Romaji" || !result.Lines.Any(l=>LyricsRomaji.ContainsJapanese(l.Text)) && !LyricsRomaji.ContainsJapanese(result.Plain)){Result=result;Changed?.Invoke();return;}
         if(romanized.TryGetValue(result,out var converted)){Result=converted;Changed?.Invoke();return;}
         Result=result with{Status="Preparing Romaji… · "+result.Status};Changed?.Invoke();
-        var operation=new CancellationTokenSource();romanizing=operation;_=ConvertResult(result,revision,operation);
+        if(disposed || revision!=textRevision)return;
+        var operation=new CancellationTokenSource();romanizing=operation;Conversion=ConvertResult(result,revision,operation);
     }
     private async Task ConvertResult(LyricResult original,int revision,CancellationTokenSource operation)
     {
         try
         {
             string[] source=original.Lines.Select(l=>l.Text).Concat(new[]{original.Plain}).ToArray();
-            string[] converted=await LyricsRomaji.Convert(source,operation.Token);
+            string[] converted=await Romanize(source,operation.Token);
             if(disposed || operation.IsCancellationRequested || revision!=textRevision)return;
             var lines=original.Lines.Select((l,i)=>new LyricLine(l.At,converted[i])).ToArray();
-            var result=new LyricResult(lines,"Romaji · "+original.Status,converted[^1]);
+            var result=original with{Lines=lines,Status="Romaji · "+original.Status,Plain=converted[^1]};
             if(romanized.Count>=4)romanized.Remove(romanized.Keys.First());romanized[original]=result;Result=result;Changed?.Invoke();
         }
         catch(Exception)

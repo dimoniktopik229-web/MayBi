@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace MayBi;
+
+// Pictures of the dock notification counts, the attention dot and hop, the camera and microphone dot,
+// and a window kept on top, from synthetic windows and sample senders only. Nothing is read from the
+// notification center or the registry: --diagnostics <dir> --isolated-diagnostics --attention-preview-only
+internal static class AttentionPreviewDiagnostics
+{
+    private const string PinTag="MayBi.WindowPin.Owner";
+
+    internal static async Task Run(App app,OverlayWindow overlay,string directory,Action<string,bool> check)
+    {
+        if(!app.DiagnosticMode||!Environment.GetCommandLineArgs().Contains("--isolated-diagnostics"))throw new InvalidOperationException("Attention previews require isolated diagnostics.");
+        Directory.CreateDirectory(directory);
+        var s=app.Settings;
+        s.UiLanguage="ru";Localization.Configure(s);
+        s.MayDockEnabled=s.MayStageEnabled=true;s.MayDockVisibility=s.MayStageVisibility="Always";s.MayDockShowRunning=true;s.MayDockEdge="Bottom";s.MayStageEdge="Right";s.MayDockIconSize=46;s.MayStagePreviewSize=200;s.MayStageHideActive=false;
+        s.MayDockPins=[new(){Name="Explorer",Target="explorer.exe"},new(){Name="Windows settings",Target="ms-settings:"}];s.ReduceMotion=true;app.ChangeSettings();
+        // The watcher never runs in diagnostic mode; the switch only lets the dock count the sample senders.
+        s.ExternalNotifications=true;s.DockNotificationBadges=true;s.DockAttentionBounce=true;
+        var screen=System.Windows.Forms.Screen.PrimaryScreen??System.Windows.Forms.Screen.AllScreens[0];
+        VisibilityCoordinator.For(app).DiagnosticPublish(new VisibilitySnapshot(1,Environment.TickCount64,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero,Rect.Empty,Rect.Empty,screen.DeviceName,false,false));
+        using var manager=new MayDockCoordinator(app,true);
+        var sources=new List<Window>();var entries=new List<DockWindow>();
+        WindowPins? pins=null;
+        try
+        {
+            foreach(var (name,color,path,left) in new[]{("Studio","#244D68",@"C:\Fixture\Studio.exe",80),("Browser","#435A42",@"C:\Fixture\Browser.exe",420),("Browser","#3A5240",@"C:\Fixture\Browser.exe",470),("Editor","#655170",@"C:\Fixture\Editor.exe",760)})
+            {
+                var content=new StackPanel{Margin=new(22)};content.Children.Add(UI.Text(name+" synthetic window",18,Brushes.White));
+                var window=new Window{Title=name+" synthetic window",Width=300,Height=220,Left=screen.WorkingArea.Left+left,Top=screen.WorkingArea.Top+120,WindowStartupLocation=WindowStartupLocation.Manual,
+                    ShowInTaskbar=false,ShowActivated=false,Background=UI.Brush(color),Content=content};
+                sources.Add(window);window.Show();var handle=new WindowInteropHelper(window).Handle;
+                entries.Add(new(handle,(uint)Environment.ProcessId,path,name,window.Title,screen.DeviceName,false,SourceWidth:300,SourceHeight:220));
+            }
+            manager.SetFixture(entries.ToArray());await Task.Delay(450);
+            var dock=manager.Dock!;var stage=manager.Stage!;
+            Capture(dock,directory,"dock-0-before-counts");
+
+            // 1. Counts: 3 for a single window, 120 for an app with two windows (shows 99+ beside the window count).
+            var now=DateTimeOffset.UtcNow;uint id=1;
+            var senders=Enumerable.Range(0,3).Select(_=>new DockSender(new(id++,"",now),"Studio"))
+                .Concat(Enumerable.Range(0,120).Select(_=>new DockSender(new(id++,"",now),"Browser"))).ToArray();
+            manager.CenterChanged(senders);await Task.Delay(300);
+            var counts=manager.Counts(entries.GroupBy(e=>e.Path).Select(g=>new DockEntry(g.Key,new(){Name=g.First().Name,Target=g.Key},false,g.ToArray())).ToArray());
+            check("Dock counts sample senders by app name (Studio 3, Browser 120)",counts.Values.OrderBy(v=>v).SequenceEqual([3,120]));
+            Capture(dock,directory,"dock-1-counts");
+
+            // 2. Attention: a still dot (reduced motion), then the hop mid-flight.
+            manager.DiagnosticFlash(entries[3].Handle);await Task.Delay(250);
+            check("Dock marks a flashing window with the attention dot",manager.Attention(entries[3]));
+            Capture(dock,directory,"dock-2-attention-still");
+            s.ReduceMotion=false;
+            manager.DiagnosticFlash(entries[0].Handle);await Task.Delay(120);
+            Capture(dock,directory,"dock-3-attention-hop");
+            await Task.Delay(1200);
+            Capture(dock,directory,"dock-4-attention-after-hop");
+            s.ReduceMotion=true;
+
+            // 3. Read: the notification center clears, counts leave.
+            manager.CenterChanged([]);await Task.Delay(300);
+            Capture(dock,directory,"dock-5-counts-cleared");
+
+            // 4. Keep on top: the menu item, then a pin made the same way as Toggle, then its badge and outline.
+            typeof(App).GetProperty(nameof(App.PinnedWindows),BindingFlags.Instance|BindingFlags.NonPublic)!.GetSetMethod(true)!.Invoke(app,[pins=new WindowPins(app)]);
+            var item=WindowPins.Item(app,entries[1]);
+            check("Dock menu item reads «"+item.Header+"», enabled "+item.IsEnabled+(item.ToolTip is string tip?" ("+tip+")":""),Equals(item.Header,"Поверх остальных окон"));
+            var target=entries[1];
+            var policy=(WindowPinPolicy)typeof(WindowPins).GetField("pins",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(pins)!;
+            bool pinned=SetProp(target.Handle,PinTag,Environment.ProcessId)&&Native.SetWindowPos(target.Handle,-1,0,0,0,0,0x0013);
+            if(pinned){policy.Add(new(target.Handle,target.Pid));typeof(WindowPins).GetMethod("Refresh",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(pins,null);}
+            manager.RefreshPins();await Task.Delay(500);
+            check("A pinned window is topmost and reported as pinned",pinned&&pins.Pinned(target));
+            var again=WindowPins.Item(app,target);
+            check("The menu item of a pinned window is checked",again.IsChecked);
+            Capture(dock,directory,"dock-6-pinned-badge");
+            Capture(stage,directory,"stage-6-pinned-badge");
+            CaptureScreen(target.Handle,directory,"window-6-pinned-outline");
+            pins.Dispose();await Task.Delay(300);
+            check("Ending the pin returns the window to normal order",(Native.GetWindowLong(target.Handle,-20)&8)==0);
+            manager.RefreshPins();await Task.Delay(300);
+            Capture(dock,directory,"dock-7-unpinned");
+
+            // 4b. Desktop toast identities: the shell names the program behind a Start menu shortcut.
+            var probes=new List<string>{"Microsoft.Windows.Explorer","MSEdge","Chrome"};
+            try
+            {
+                dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
+                foreach(dynamic shellItem in shell.NameSpace("shell:AppsFolder").Items())
+                {
+                    string parsing=shellItem.Path;
+                    if(probes.Count<25&&!parsing.Contains('!')&&AppIconCache.NotificationIdentity(parsing))probes.Add(parsing);
+                }
+            }
+            catch(Exception ex){check("Apps folder could not be listed: "+ex.GetType().Name,true);}
+            var targets=await ShellWorker.Run(()=>probes.Distinct().Select(p=>(Id:p,Path:DockWindowCatalog.AppTarget(p))).ToArray());
+            File.WriteAllLines(Path.Combine(directory,"desktop-toast-identities.txt"),targets.Select(t=>t.Id+" -> "+(t.Path??"(none)")));
+            foreach(var t in targets.Take(12))check("Desktop identity "+t.Id+" -> "+(t.Path??"(none)"),true);
+            check("The shell names a program for at least one desktop identity",targets.Any(t=>t.Path!=null));
+
+            // 5. Camera and microphone dot on the closed island, with its tooltip.
+            overlay.UpdateLayout();
+            CaptureIsland(overlay,directory,"island-0-no-devices");
+            DeviceUser[] users=[new("Zoom",true,true,@"C:#Fixture#Zoom.exe"),new("Discord",false,true,@"C:#Fixture#Discord.exe")];
+            var tooltip=overlay.DiagnosticDevices(users);await Task.Delay(300);
+            CaptureIsland(overlay,directory,"island-1-camera-and-microphone");
+            if(tooltip?.Content is FrameworkElement card)CaptureElement(card,directory,"island-2-devices-tooltip");
+            check("The device dot has a tooltip with both apps",tooltip!=null);
+            overlay.DiagnosticDevices([new("Discord",false,true,@"C:#Fixture#Discord.exe")]);await Task.Delay(200);
+            CaptureIsland(overlay,directory,"island-3-microphone-only");
+            overlay.DiagnosticDevices([]);await Task.Delay(200);
+            CaptureIsland(overlay,directory,"island-4-cleared");
+        }
+        finally
+        {
+            pins?.Dispose();
+            typeof(App).GetProperty(nameof(App.PinnedWindows),BindingFlags.Instance|BindingFlags.NonPublic)!.GetSetMethod(true)!.Invoke(app,[null]);
+            foreach(var window in sources)window.Close();
+        }
+    }
+
+    // Each surface sits on a neutral backdrop at 2x so badges and dots can be judged.
+    private static void Capture(Window window,string directory,string name)
+    {
+        window.UpdateLayout();
+        if(window.Content is FrameworkElement content)CaptureElement(content,directory,name,window.ActualWidth,window.ActualHeight);
+    }
+    private static void CaptureElement(FrameworkElement element,string directory,string name,double width=0,double height=0)
+    {
+        if(width<=0||height<=0)
+        {
+            if(!element.IsLoaded){element.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));element.Arrange(new Rect(element.DesiredSize));element.UpdateLayout();}
+            width=Math.Max(element.ActualWidth,element.DesiredSize.Width);height=Math.Max(element.ActualHeight,element.DesiredSize.Height);
+        }
+        const double scale=2;
+        int w=(int)Math.Ceiling(width*scale),h=(int)Math.Ceiling(height*scale);
+        if(w<2||h<2)return;
+        var visual=new DrawingVisual();
+        using(var drawing=visual.RenderOpen())
+        {
+            drawing.DrawRectangle(UI.Brush("#3B3550"),null,new Rect(0,0,width,height));
+            drawing.DrawRectangle(new VisualBrush(element){Stretch=Stretch.None,AlignmentX=AlignmentX.Left,AlignmentY=AlignmentY.Top},null,new Rect(0,0,width,height));
+        }
+        Save(visual,w,h,96*scale,directory,name);
+    }
+    private static void CaptureIsland(OverlayWindow overlay,string directory,string name)
+    {
+        overlay.UpdateLayout();
+        int fullWidth=(int)Math.Ceiling(overlay.ActualWidth),fullHeight=(int)Math.Ceiling(overlay.ActualHeight);
+        if(fullWidth<2||fullHeight<2)return;
+        var full=new RenderTargetBitmap(fullWidth*2,fullHeight*2,192,192,PixelFormats.Pbgra32);full.Render(overlay);
+        int width=Math.Min(full.PixelWidth,(int)Math.Ceiling(overlay.PaintedWidth*2)),height=Math.Min(full.PixelHeight,(int)Math.Ceiling(overlay.PaintedHeight*2));
+        if(width<2||height<2)return;
+        var cropped=new CroppedBitmap(full,new Int32Rect(Math.Max(0,(full.PixelWidth-width)/2),0,width,height));
+        var visual=new DrawingVisual();
+        using(var drawing=visual.RenderOpen()){drawing.DrawRectangle(UI.Brush("#3C4250"),null,new Rect(0,0,width+64,height+40));drawing.DrawImage(cropped,new Rect(32,0,width,height));}
+        Save(visual,width+64,height+40,96,directory,name);
+    }
+    // The outline is its own window behind the target, so only the screen shows both together.
+    private static void CaptureScreen(IntPtr target,string directory,string name)
+    {
+        if(!Native.GetWindowRect(target,out var r))return;
+        int pad=24,left=r.Left-pad,top=r.Top-pad,width=r.Right-r.Left+2*pad,height=r.Bottom-r.Top+2*pad;
+        using var bitmap=new System.Drawing.Bitmap(width,height);
+        using(var graphics=System.Drawing.Graphics.FromImage(bitmap))graphics.CopyFromScreen(left,top,0,0,new System.Drawing.Size(width,height));
+        bitmap.Save(Path.Combine(directory,name+".png"),System.Drawing.Imaging.ImageFormat.Png);
+    }
+    private static void Save(Visual visual,int width,int height,double dpi,string directory,string name)
+    {
+        var image=new RenderTargetBitmap(width,height,dpi,dpi,PixelFormats.Pbgra32);image.Render(visual);
+        var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(image));
+        using var file=File.Create(Path.Combine(directory,name+".png"));encoder.Save(file);
+    }
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern bool SetProp(IntPtr h,string key,nint value);
+}
