@@ -46,13 +46,29 @@ internal sealed partial class AssistantProviderSettings
         if(embeddedLook)tabs.Visibility=Visibility.Collapsed;
         var overview=setupPages["Overview"];
         overview.Children.Add(setupTitle);setupDescription.Margin=new(0,6,0,16);overview.Children.Add(setupDescription);
-        void Choice(string title,string description,string action,Action open)
+        void Choice(string title,string description,string action,Action open,string glyph)
         {
+            if(embeddedLook)
+            {
+                // Inside settings each way to use May Ai is one row: icon tile, name and help, the action on the right (template v3).
+                var row=new Grid{MinHeight=64,Margin=new(2,0,0,0)};
+                row.ColumnDefinitions.Add(new(){Width=new GridLength(44)});row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+                var tile=SettingsRowIcons.SectionBadge(title,Icons.Create(glyph,16,Brushes.White));tile.VerticalAlignment=VerticalAlignment.Center;tile.HorizontalAlignment=HorizontalAlignment.Left;
+                var names=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new(0,10,16,10)};
+                var name=UI.Caption(title,14,SettingsTheme.Bone);name.FontWeight=FontWeights.SemiBold;names.Children.Add(name);
+                var help=UI.Caption(description,12,SettingsTheme.Quiet);help.TextWrapping=TextWrapping.Wrap;help.Margin=new(0,3,0,0);names.Children.Add(help);
+                var go=AssistantWindow.Pill(action,open);go.VerticalAlignment=VerticalAlignment.Center;go.HorizontalAlignment=HorizontalAlignment.Right;
+                Grid.SetColumn(names,1);Grid.SetColumn(go,2);
+                var line=new Border{Height=1,Margin=new(44,0,0,0),VerticalAlignment=VerticalAlignment.Bottom,Background=SettingsTheme.LineSoft,IsHitTestVisible=false};Grid.SetColumnSpan(line,3);
+                row.Children.Add(line);row.Children.Add(tile);row.Children.Add(names);row.Children.Add(go);
+                overview.Children.Add(row);
+                return;
+            }
             var group=new StackPanel{Margin=new(0,0,0,24)};group.Children.Add(UI.Heading(Localization.Text(title),17));var detail=UI.Caption(description,13,UI.Muted);detail.Margin=new(0,7,0,12);group.Children.Add(detail);group.Children.Add(AssistantWindow.Pill(action,open));overview.Children.Add(group);
         }
-        Choice("Chat with May Ai","Ask questions, paste images and work with your files.","Set up chat",()=>SelectSetupSection("Chat"));
-        Choice("Talk hands-free","Choose a voice, check your microphone and set a wake word.","Set up voice",OpenVoiceSetup);
-        Choice("Use your Hermes agent","Bring your agent's memory and tools into May Ai.","Connect Hermes",OpenHermesSetup);
+        Choice("Chat with May Ai","Ask questions, paste images and work with your files.","Set up chat",()=>SelectSetupSection("Chat"),"chat");
+        Choice("Talk hands-free","Choose a voice, check your microphone and set a wake word.","Set up voice",OpenVoiceSetup,"mic");
+        Choice("Use your Hermes agent","Bring your agent's memory and tools into May Ai.","Connect Hermes",OpenHermesSetup,"link");
         setupMap=UI.Text(Localization.Text(""),12,UI.Muted);var saved=new Expander{Header=Localization.Text("Your current setup"),Content=setupMap,IsExpanded=false,Margin=new(0,0,0,20)};overview.Children.Add(saved);
         nextSetup=AssistantWindow.Pill("Continue setup",NextSetup,true);nextSetup.HorizontalAlignment=HorizontalAlignment.Left;overview.Children.Add(nextSetup);
         foreach(var body in setupPages.Values)page.Children.Add(body);
