@@ -33,63 +33,80 @@ public sealed partial class OverlayWindow
         StopHoverTimers();SetTucked(false);peeking=true;noticeShowing=true;bannerShowing=true;peekPanel.Visibility=Visibility.Collapsed;SyncAssistantVisibility();RefreshNoticeEdge();
         app.Notifications.MarkDisplayed();
         bool hideText=notice.Kind=="external" && !app.Settings.ExternalNotificationText;
-        var row=new DockPanel{Height=26};
-        var glyph=NoticeAvatar.Create(notice,24);glyph.Margin=new(0,0,10,0);glyph.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(glyph);
-        int repeatCount=app.Notifications.CurrentRepeatCount;
-        noticeRepeats=UI.Text(repeatCount>1?$"×{repeatCount}":"",10,UI.Muted);noticeRepeats.Margin=new(8,0,0,0);noticeRepeats.VerticalAlignment=VerticalAlignment.Center;noticeRepeats.Visibility=repeatCount>1?Visibility.Visible:Visibility.Collapsed;
-        DockPanel.SetDock(noticeRepeats,Dock.Right);row.Children.Add(noticeRepeats);
-        var headline=UI.Text("",12.5);headline.TextWrapping=TextWrapping.NoWrap;headline.TextTrimming=TextTrimming.CharacterEllipsis;headline.VerticalAlignment=VerticalAlignment.Center;
-        headline.Inlines.Add(new System.Windows.Documents.Run(NotificationCenterText.Kind(notice)+Localization.Text("  ·  ")){Foreground=UI.Muted});
-        headline.Inlines.Add(new System.Windows.Documents.Run(notice.Title){FontWeight=FontWeights.SemiBold});
-        row.Children.Add(headline);
-        var more=new StackPanel{Visibility=Visibility.Collapsed,Margin=new(34,2,0,0)};
+        double width=Math.Max(260,PeekSurfaceWidth);
+        var row=new DockPanel();
+        row.Children.Add(NoticeGlyph(notice,28));
+        AddNoticeRepeats(row);
+        var senderName=IslandNoticeStyle.Text(NotificationCenterText.Kind(notice),11.5,true);
+        senderName.TextWrapping=TextWrapping.NoWrap;senderName.MaxWidth=width*.25;senderName.Margin=new(0,0,9,0);
+        row.Children.Add(senderName);
+        var headline=IslandNoticeStyle.Text(notice.Title,13);
+        headline.TextWrapping=TextWrapping.NoWrap;row.Children.Add(headline);
+        var more=new StackPanel{Visibility=Visibility.Collapsed,Margin=new(0,4,0,4)};
         string line=hideText?Localization.Text("New notification"):notice.Detail;
-        if(line.Length>0){var body=UI.Text(line,11.5,UI.Muted);body.TextTrimming=TextTrimming.CharacterEllipsis;body.LineHeight=16;body.MaxHeight=48;more.Children.Add(body);}
-        var actions=new DockPanel{Margin=new(-6,4,0,0),LastChildFill=false};
-        void Add(Button button,Dock side){DockPanel.SetDock(button,side);actions.Children.Add(button);}
-        Add(NoticeAction("x","Dismiss",()=>CloseBanner(true)),Dock.Right);
-        Add(NoticeAction("bell","View all notifications",()=>{CloseBanner(false);OpenNotificationCenter();}),Dock.Right);
-        if(notice.Kind=="external"&&!string.IsNullOrEmpty(notice.AppId))Add(NoticeAction("link","Open app",()=>ActivateBanner(notice)),Dock.Left);
+        if(line.Length>0)
+        {
+            var body=IslandNoticeStyle.Text(line,12.5,true);body.Margin=new(38,0,4,0);
+            body.LineHeight=18*Accessibility.TextScale;body.MaxHeight=body.LineHeight*3;
+            more.Children.Add(body);
+        }
+        var actions=new DockPanel{Margin=new(0,9,0,0)};
+        var left=new WrapPanel{ItemHeight=36};
+        void Right(Button button){DockPanel.SetDock(button,Dock.Right);actions.Children.Add(button);}
+        Right(NoticeAction("x","Dismiss",()=>CloseBanner(true)));
+        Right(NoticeAction("bell","View all notifications",()=>{CloseBanner(false);OpenNotificationCenter();}));
+        actions.Children.Add(left);
+        if(notice.Kind=="external"&&!string.IsNullOrEmpty(notice.AppId))left.Children.Add(NoticeAction("link","Open app",()=>ActivateBanner(notice),true));
         else if(notice.Files?.Length>0&&System.IO.File.Exists(notice.Files[0]))
         {
             string path=notice.Files[0];
-            Add(NoticeAction("file-text","Open downloaded file",()=>{if(!DiagnosticRun){OpenNoticeFile(path);CloseBanner(true);}}),Dock.Left);
-            Add(NoticeAction("folder","Show in folder",()=>{if(!DiagnosticRun){RevealNoticeFile(path);CloseBanner(true);}}),Dock.Left);
+            left.Children.Add(NoticeAction("file-text","Open downloaded file",()=>{if(!DiagnosticRun){OpenNoticeFile(path);CloseBanner(true);}},true));
+            left.Children.Add(NoticeAction("folder","Show in folder",()=>{if(!DiagnosticRun){RevealNoticeFile(path);CloseBanner(true);}}));
         }
-        else Add(NoticeAction("chevron-right","Open details",()=>ActivateBanner(notice)),Dock.Left);
+        else left.Children.Add(NoticeAction("chevron-right","Open details",()=>ActivateBanner(notice),true));
         more.Children.Add(actions);
         var content=new StackPanel();content.Children.Add(row);content.Children.Add(more);
-        var hit=new Border{Child=content,Background=Brushes.Transparent,Cursor=Cursors.Hand,Padding=new(2,0,2,0)};
+        var hit=IslandNoticeStyle.Card(content,new(7,6,10,6));hit.Cursor=Cursors.Hand;
         System.Windows.Automation.AutomationProperties.SetName(hit,NotificationCenterText.Kind(notice)+": "+notice.Title);
         hit.MouseLeftButtonUp+=(_,e)=>{if(e.OriginalSource is DependencyObject source && IsInside(source,actions))return;e.Handled=true;ActivateBanner(notice);};
         hit.MouseEnter+=(_,_)=>{PauseBanner(true);ExpandBanner(more,hit,true);};hit.MouseLeave+=(_,_)=>{PauseBanner(false);ExpandBanner(more,hit,false);};
-        var screen=Native.ChooseScreen(app.Settings);double scale=Native.Scale(screen);
-        // Banners use the hover width from Position & size.
-        double width=Math.Max(260,PeekSurfaceWidth);
-        double inset=surface.Notch?30:18;
-        noticeCard=new(){Child=hit,Width=width-inset*2,Margin=new(0,surface.Notch?10:9,0,0),VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Center};
-        visuals.Children.Add(noticeCard);compact.IsHitTestVisible=false;compact.Opacity=0;Show();Dimensions();
-        hit.Measure(new Size(noticeCard.Width,double.PositiveInfinity));
-        motion.Go(surface,IslandSurface.SurfaceWidthProperty,width,app.Settings.AnimationMs);
-        motion.Go(surface,IslandSurface.SurfaceHeightProperty,BannerHeight(hit),app.Settings.AnimationMs);
-        ControlFeedback.Notice(noticeCard,app.Settings.NotificationAnimation);
+        PresentNoticeCard(hit,width);
         bannerTimer.Interval=TimeSpan.FromSeconds(BannerSeconds(app.Settings));StartBannerCountdown();
     }
-    private double BannerHeight(FrameworkElement content)=>content.DesiredSize.Height+(surface.Notch?20:18);
     private void ExpandBanner(FrameworkElement more,FrameworkElement hit,bool open)
     {
-        if(!NoticeBannerOpen||noticeCard==null)return;
+        if(!NoticeBannerOpen||noticeCard!=hit)return;
         more.Visibility=open?Visibility.Visible:Visibility.Collapsed;
-        hit.Measure(new Size(noticeCard.Width,double.PositiveInfinity));
-        motion.Go(surface,IslandSurface.SurfaceHeightProperty,BannerHeight(hit),app.Settings.AnimationMs);
         if(open&&Motion.Enabled)Motion.Fade(more,1,160);
     }
-    // One style for every island notice action: a small round icon button with a tooltip.
-    private static Button NoticeAction(string icon,string name,Action action)
+    private static Button NoticeAction(string icon,string name,Action action,bool showLabel)
+        =>NoticeAction(icon,name,action,showLabel?Localization.Text(name):null);
+
+    private static Button NoticeAction(string icon,string name,Action action,string? caption=null)
     {
-        var button=Icons.Button(icon,name,action,false,30);System.Windows.Automation.AutomationProperties.SetAutomationId(button,name);
-        button.Content=Icons.Create(icon,15);button.Padding=new(0);button.Margin=new(0,0,2,0);button.Background=Brushes.Transparent;button.BorderThickness=new(0);
+        var button=UI.CaptionButton(name,action);
+        IslandNoticeStyle.Pill(button);
+        button.ToolTip=Localization.Text(name);
+        var glyph=NoticeActionIcon(icon);
+        if(caption!=null)
+        {
+            var label=new TextBlock{Text=caption,Margin=new(6,0,0,0),VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};
+            var row=new DockPanel();row.Children.Add(glyph);row.Children.Add(label);button.Content=row;
+        }
+        else {button.Content=glyph;button.Padding=new(0);button.Width=32;}
         return button;
+    }
+
+    private static FrameworkElement NoticeActionIcon(string icon)
+    {
+        var glyph=Icons.Create(icon,16);
+        // Icons.Create emits either a filled path or an outlined viewbox.
+        if(glyph is System.Windows.Shapes.Path filled)
+            filled.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,"SelectionText");
+        else if(glyph is Viewbox {Child: Canvas canvas})
+            foreach(var child in canvas.Children)
+                if(child is System.Windows.Shapes.Path stroke)stroke.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"SelectionText");
+        return glyph;
     }
     private void OpenNoticeFile(string path)
     {
