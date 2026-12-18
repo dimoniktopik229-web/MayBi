@@ -16,7 +16,7 @@ public sealed partial class SettingsWindow : StableWindow
     private readonly App app;
     private readonly SettingsDraft settingsDraft;
     private readonly ResourceDictionary settingsMainChrome;
-    private Settings Draft=>settingsDraft.Working;
+    private Settings Draft=>comparingSaved?app.Settings:settingsDraft.Working;
     private bool draftPending;
     private readonly Button applyDraft=UI.CaptionButton("Apply changes",()=>{},true);
     private readonly Button discardDraft=UI.CaptionButton("Discard changes",()=>{});

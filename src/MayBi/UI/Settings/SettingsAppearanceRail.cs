@@ -99,8 +99,12 @@ public sealed partial class SettingsWindow
         studio.VerticalAlignment=VerticalAlignment.Center;studio.Margin=new(8,0,0,0);
         AutomationProperties.SetAutomationId(studio,"preview-full-screen");
         DockPanel.SetDock(studio,Dock.Right);
-        // The scene is the card: the caption and the two pills float over its top corners.
-        var header=new DockPanel{Margin=new(10,10,10,0),MinHeight=30,LastChildFill=false,VerticalAlignment=VerticalAlignment.Top,Children={appearancePreviewCollapse,studio,caption}};
+        var compare=CompareButton();
+        compare.Padding=new(10,3,10,4);compare.MinHeight=28;compare.Tag=new CornerRadius(12);
+        compare.VerticalAlignment=VerticalAlignment.Center;compare.Margin=new(8,0,0,0);
+        DockPanel.SetDock(compare,Dock.Right);
+        // The scene is the card: the caption and the pills float over its top corners.
+        var header=new DockPanel{Margin=new(10,10,10,0),MinHeight=30,LastChildFill=false,VerticalAlignment=VerticalAlignment.Top,Children={appearancePreviewCollapse,studio,compare,caption}};
         ThemeInk.SetTone(header,Tone.Fixed);
         Grid.SetRow(header,1);Panel.SetZIndex(header,10);
         appearanceRailLayout.Children.Add(header);
