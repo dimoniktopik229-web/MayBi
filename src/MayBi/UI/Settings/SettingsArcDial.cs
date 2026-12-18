@@ -273,7 +273,7 @@ public sealed partial class SettingsWindow
         dial.Margin=new(4,0,4,0);
         controls.Children.Add(minus);controls.Children.Add(dial);controls.Children.Add(plus);
         var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,10,0)};
-        var title=UI.Text(Localization.Text(label),13,MayFinderAppearance.Ink);title.FontWeight=FontWeights.SemiBold;title.TextWrapping=TextWrapping.Wrap;
+        var title=UI.Text(Localization.Text(label),14,MayFinderAppearance.Ink);title.FontWeight=FontWeights.SemiBold;title.TextWrapping=TextWrapping.Wrap;
         if(SettingsRowIcons.Badge(label) is {} badge)
         {
             var named=new DockPanel();badge.Margin=new(0,0,10,0);DockPanel.SetDock(badge,Dock.Left);named.Children.Add(badge);
@@ -281,7 +281,7 @@ public sealed partial class SettingsWindow
         }
         else text.Children.Add(title);
         string help=SettingDescription(label);
-        if(help.Length>0){var hint=UI.Caption(help,11,UI.Muted);hint.Margin=new(0,4,0,0);hint.TextWrapping=TextWrapping.Wrap;text.Children.Add(hint);}
+        if(help.Length>0){var hint=UI.Caption(help,12,UI.Muted);hint.Margin=new(0,4,0,0);hint.TextWrapping=TextWrapping.Wrap;text.Children.Add(hint);}
         // The name and its hint sit above, so a long name never breaks inside a word; − dial + sit centred below.
         // A wide card puts the name beside the dial, as in the mockups, which keeps it low enough
         // to sit whole under the preview; a narrow one stacks them.

@@ -18,6 +18,9 @@ internal static class ThemePalette
 {
     private const string LegacyDefault = "#FFFFFF";
     private static readonly Color DefaultShared = (Color)ColorConverter.ConvertFromString(SettingsTheme.DefaultAccent);
+    private static readonly Color LegacyShared = (Color)ColorConverter.ConvertFromString(SettingsTheme.LegacyDefaultAccent);
+    // Profiles saved before the peach default keep the old lime; it still reads as the factory accent.
+    private static bool IsFactoryShared(Color shared) => shared == DefaultShared || shared == LegacyShared;
     private static readonly ThemeSurface[] LegacySurfaces = [ThemeSurface.Island, ThemeSurface.Capsules, ThemeSurface.Dock];
     private static readonly ConcurrentDictionary<Color, SolidColorBrush> BrushesByColor = new();
 
@@ -29,7 +32,7 @@ internal static class ThemePalette
         // The old UI had two factory defaults. Keep the white surfaces white
         // until the shared color changes, without persisting any overrides.
         var shared = Shared(settings);
-        return shared == DefaultShared && surface is ThemeSurface.Island or ThemeSurface.Capsules or ThemeSurface.Dock
+        return IsFactoryShared(shared) && surface is ThemeSurface.Island or ThemeSurface.Capsules or ThemeSurface.Dock
             ? Colors.White : shared;
     }
 
@@ -63,7 +66,7 @@ internal static class ThemePalette
     }
 
     internal static bool UsesDefault(ThemeSurface surface, Settings settings) =>
-        Follows(surface, settings) && Shared(settings) == DefaultShared;
+        Follows(surface, settings) && IsFactoryShared(Shared(settings));
 
     internal static string Hex(ThemeSurface surface, Settings? settings = null)
     {

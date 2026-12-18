@@ -90,7 +90,7 @@ public sealed partial class SettingsWindow
         fine.Children.Add(Check("Grayscale icons while idle",s.MayDockIdleMonochrome,v=>s.MayDockIdleMonochrome=v));
         AddArcDials(style,("Dock icon size",s.MayDockIconSize,28,76,v=>s.MayDockIconSize=(int)v," px",2),
             ("Dock icon spacing",s.MayDockSpacing,2,14,v=>s.MayDockSpacing=(int)v," px",1));
-        SelectPanelOption(style,"Dock icon style",[("Rounded","Rounded"),("Circle","Circle"),("Square","Square"),("Original","Original")],s.MayDockIconStyle,v=>s.MayDockIconStyle=v);
+        SelectPanelOption(style,"Dock icon style",[("Original","Original"),("Rounded","Rounded"),("Circle","Circle"),("Square","Square")],s.MayDockIconStyle,v=>s.MayDockIconStyle=v);
         SelectPanelOption(style,"Dock icon color",new[]{("Colored","Colored"),("Accent","Follow accent"),("Muted","Subdued")},s.MayDockIconColor,v=>s.MayDockIconColor=v);
         SelectPanelOption(style,"Dock icon labels",[("Always","Always"),("Hover","On hover"),("Never","Never")],s.MayDockLabelMode,v=>s.MayDockLabelMode=v);
         SelectPanelOption(style,"Dock background material",[("Glass","Glass"),("Acrylic","Acrylic"),("Solid","Solid")],s.MayDockMaterial,v=>s.MayDockMaterial=v);

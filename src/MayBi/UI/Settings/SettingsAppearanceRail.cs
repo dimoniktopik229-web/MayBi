@@ -80,11 +80,14 @@ public sealed partial class SettingsWindow
         appearancePreviewName.Visibility=Visibility.Collapsed;
         var dot=UI.Text("·",12,SettingsTheme.Quiet);dot.Margin=new(8,0,8,0);dot.VerticalAlignment=VerticalAlignment.Center;
         dot.SetBinding(VisibilityProperty,new System.Windows.Data.Binding(nameof(TextBlock.Text)){Source=appearancePreviewValue,Converter=SpacedCaption.Presence});
+        // Mockups v3-1 and v3-2: a small accent dot leads the caption.
+        var mark=new System.Windows.Shapes.Ellipse{Width=6,Height=6,Margin=new(0,0,7,0),VerticalAlignment=VerticalAlignment.Center};
+        mark.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,"Accent");
         var caption=new Border
         {
-            CornerRadius=new(12),Padding=new(12,5,12,6),HorizontalAlignment=HorizontalAlignment.Left,
+            CornerRadius=new(12),Padding=new(10,5,12,6),HorizontalAlignment=HorizontalAlignment.Left,
             Background=new SolidColorBrush(Color.FromArgb(70,0,0,0)),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
-            Child=new StackPanel{Orientation=Orientation.Horizontal,Children={spaced,appearancePreviewName,dot,appearancePreviewValue}}
+            Child=new StackPanel{Orientation=Orientation.Horizontal,Children={mark,spaced,appearancePreviewName,dot,appearancePreviewValue}}
         };
         MayFinderAppearance.Preserve(caption);
         appearancePreviewCollapse=UI.CaptionButton("Collapse preview",ToggleAppearancePreviewCollapsed);

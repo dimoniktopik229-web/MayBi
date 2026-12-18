@@ -484,6 +484,9 @@ public sealed partial class SettingsWindow
                 int index=parent.Children.IndexOf(anchor);
                 parent.Children.RemoveAt(index);
                 row.Children.Add(disclosures);
+                // A plain preview button waits at the row's end (mockup v3-2), so the row's icon lines up with the cards above.
+                if(desktopRail&&firstDisclosure is {Content:not FrameworkElement{Tag:string}}&&disclosures.Children.Count>0)
+                {Grid.SetColumn(disclosures,3);disclosures.Margin=new(6,0,0,0);}
                 Grid.SetColumn(visuals,1);row.Children.Add(visuals);
                 Grid.SetColumn(anchor,2);row.Children.Add(anchor);
                 Grid.SetColumn(toggles,3);row.Children.Add(toggles);

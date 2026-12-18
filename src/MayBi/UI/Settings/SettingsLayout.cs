@@ -93,7 +93,8 @@ public sealed partial class SettingsWindow
                 && (caption.Tag is null || UI.IsHeading(caption)))
             {label=caption;parent.Children.RemoveAt(at-1);at--;}
             label??=UI.Text(Localization.Text(UI.Identity(box)),12);
-            if(label is TextBlock text){text.FontSize=12;text.Foreground=SettingsTheme.Bone;}
+            // Mockups v3-1 and v3-2: a row's name reads as a title beside its icon.
+            if(label is TextBlock text){text.FontSize=14;text.FontWeight=FontWeights.SemiBold;text.Foreground=SettingsTheme.Bone;}
             parent.Children.RemoveAt(at);
             double width=UI.Identity(box) switch
             {

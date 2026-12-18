@@ -45,9 +45,11 @@ internal static class SettingsTheme
     internal static Brush LineSoft=>Themed("#323231","#E4DFD7",.03,SystemColors.WindowTextBrush);
     internal static Brush Bone=>Accessibility.HighContrast?SystemColors.WindowTextBrush:Paint(Hex(MayFinderAppearance.Light?"#23211F":"#F6F3EE"));
     internal static Brush Quiet=>Accessibility.HighContrast?SystemColors.GrayTextBrush:Paint(Hex(MayFinderAppearance.Light?"#6B665F":"#BCB9B2"));
-    // The signal color is the person's interface accent (lime by default). The
+    // The signal color is the person's interface accent: the mockups' peach by default (v3-6). The
     // names stay "Lime" so existing call sites keep working.
-    internal const string DefaultAccent="#C7FF91";
+    internal const string DefaultAccent="#F2A07C";
+    // The factory accent before v3. A profile that still holds it keeps it, and it still counts as untouched.
+    internal const string LegacyDefaultAccent="#C7FF91";
     internal static Brush Lime=>AccentSet().Fill;
     internal static Brush LimeInk=>AccentSet().Ink;
     internal static Brush LimeWash=>AccentSet().Wash;

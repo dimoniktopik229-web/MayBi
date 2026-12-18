@@ -21,7 +21,7 @@ public sealed partial class SettingsWindow
 
         var heading=HomeSectionHeading("Pinned settings");
         heading.Margin=new(2,0,10,0);
-        var hint=UI.Caption("Changes apply right here",11,SettingsTheme.Quiet);
+        var hint=UI.Caption("Changes apply right here",12,SettingsTheme.Quiet);
         hint.VerticalAlignment=VerticalAlignment.Center;
         var header=new DockPanel();
         DockPanel.SetDock(add,Dock.Right);
@@ -84,9 +84,13 @@ public sealed partial class SettingsWindow
                     var dialCard=ArcDialCard(slider.Title,slider.Get(Draft),slider.Min,slider.Max,value=>{slider.Set(Draft,value);homeHeroPaint?.Invoke();},slider.Unit,slider.Step);
                     AutomationProperties.SetAutomationId(SettingTree(dialCard).OfType<ArcDial>().Single(),"home-pins:edit:"+pin.Id);
                     actions.Margin=new(0,4,6,0);
-                    // Home shows the dials a size smaller, so recent pages and sections stay on screen.
-                    dialCard.Padding=new(12,5,12,5);
-                    dialCard.LayoutTransform=new System.Windows.Media.ScaleTransform(.8,.8);
+                    // Mockup v3-8: the same full-size dial card as on its own page while the pins fit in one row.
+                    // More rows show the dials a size smaller, so recent pages and sections stay on screen.
+                    if(ids.Count>2)
+                    {
+                        dialCard.Padding=new(12,5,12,5);
+                        dialCard.LayoutTransform=new System.Windows.Media.ScaleTransform(.8,.8);
+                    }
                     body=new Grid{Children={dialCard,actions}};
                 }
                 else

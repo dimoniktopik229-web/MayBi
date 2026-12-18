@@ -67,7 +67,7 @@ public sealed partial class SettingsWindow
             var line=new DockPanel();
             if(CatalogPicture("page-"+id) is {} art)
             {
-                var image=CatalogImage(art,52,34);image.Margin=new(0,0,10,0);
+                var image=CatalogImage(art,58,37);image.Margin=new(0,0,11,0);
                 DockPanel.SetDock(image,Dock.Left);line.Children.Add(image);
             }
             var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
@@ -91,8 +91,10 @@ public sealed partial class SettingsWindow
             var glyph=CatalogPicture("group-"+SidebarGroupPicture(key)) is {} art?CatalogImage(art,30,30):NavigationGlyph(SidebarGroupIcon(key).Image,SidebarGroupIcon(key).Fallback,24);
             glyph.HorizontalAlignment=HorizontalAlignment.Center;
             content.Children.Add(glyph);
-            var title=UI.Caption(SidebarLabelKey(label),11,SettingsTheme.Quiet);
-            title.TextAlignment=TextAlignment.Center;title.TextWrapping=TextWrapping.Wrap;title.Margin=new(0,3,0,0);
+            // Mockup v3-8: one short word under each section badge.
+            string shortLabel=key switch{"Island"=>"Island","WindowsLook"=>"Panels","Tools"=>"Widgets","Sound"=>"Sound",_=>SidebarLabelKey(label)};
+            var title=UI.Caption(shortLabel,11.5,SettingsTheme.Bone);
+            title.TextAlignment=TextAlignment.Center;title.TextWrapping=TextWrapping.Wrap;title.Margin=new(0,5,0,0);
             content.Children.Add(title);
             grid.Children.Add(HomeTile("home-section:"+key,Localization.Text(SidebarLabelKey(label)),content,pages[0]));
         }

@@ -178,7 +178,8 @@ public sealed partial class SettingsWindow : StableWindow
             previewStage.Height=shortScreen?90:140;StageCompact(stage,narrow);
             examples.Visibility=narrow?Visibility.Collapsed:Visibility.Visible;
             bool home=current=="Home";
-            breadcrumb.Visibility=back.Visibility=home?Visibility.Collapsed:Visibility.Visible;
+            // Mockup v3-8: Home has no way back, only a quiet line in the breadcrumb's place.
+            back.Visibility=home?Visibility.Collapsed:Visibility.Visible;
             categoryHeading.Visibility=Visibility.Visible;
             Accessibility.SetFontSize(categoryHeading,shortScreen?20:26);
             pageHeader.Margin=new(inset,shortScreen?6:root.ActualWidth<800?14:24,inset,shortScreen?6:12);
@@ -348,7 +349,7 @@ public sealed partial class SettingsWindow : StableWindow
         if(UsesGeometryPage(current))ClearGeometryPreview();
         illustratedPreview=null;
         revealWidgetBuilderTarget=null;
-        previewRevision++;settingExamples.Clear();HidePinnedAmbientPreview();current=name;homeHeroPaint=null;RememberPage(name);categoryHeading.Text=SpacedTitle(CategoryTitle(name));AutomationProperties.SetName(categoryHeading,CategoryTitle(name));categoryDescription.Text=Localization.Text(SidebarGroupLabel(name)??Category(name).Group);ShowPagePlace(name);previewFocus.Text=Localization.Text(CategoryTitle(name))+Localization.Text(" — ")+Localization.Text("Overview");previewContent="Music";previewMode="Closed";if(name=="Launch"){previewContent="Launch";previewMode="Panel";}if(name=="Content"){previewContent="Navigation";previewMode="Panel";}if(name=="Controls"){previewContent="Music";previewMode="Hover";}if(name=="System"){previewContent="System";previewMode="Panel";}if(name=="Audio"){previewContent="Music";previewMode="Panel";}if(name=="AI"){previewContent="AI";previewMode="Panel";}if(name=="Application"){previewContent="Startup";previewMode="Panel";}if(!same)settingsScroll.ScrollToTop();page.Children.Clear();
+        previewRevision++;settingExamples.Clear();HidePinnedAmbientPreview();current=name;homeHeroPaint=null;RememberPage(name);categoryHeading.Text=SpacedTitle(CategoryTitle(SidebarPlace(name)));AutomationProperties.SetName(categoryHeading,CategoryTitle(SidebarPlace(name)));categoryDescription.Text=Localization.Text(SidebarGroupLabel(name)??Category(name).Group);ShowPagePlace(name);previewFocus.Text=Localization.Text(CategoryTitle(name))+Localization.Text(" — ")+Localization.Text("Overview");previewContent="Music";previewMode="Closed";if(name=="Launch"){previewContent="Launch";previewMode="Panel";}if(name=="Content"){previewContent="Navigation";previewMode="Panel";}if(name=="Controls"){previewContent="Music";previewMode="Hover";}if(name=="System"){previewContent="System";previewMode="Panel";}if(name=="Audio"){previewContent="Music";previewMode="Panel";}if(name=="AI"){previewContent="AI";previewMode="Panel";}if(name=="Application"){previewContent="Startup";previewMode="Panel";}if(!same)settingsScroll.ScrollToTop();page.Children.Clear();
         AutomationProperties.SetHelpText(categoryHeading,Localization.Text(Category(name).Description));
         StyleNavigationSelection(name);
         switch(SettingsRoot(name))

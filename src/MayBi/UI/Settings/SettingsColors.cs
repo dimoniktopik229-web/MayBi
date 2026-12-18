@@ -14,7 +14,7 @@ namespace MayBi;
 // of the person's own setup, and a switch per part for its own colour.
 public sealed partial class SettingsWindow
 {
-    private static readonly string[] AccentSwatches=[SettingsTheme.DefaultAccent,"#FFFFFF","#9FD3FF","#D9CCFF","#F1DBAD","#FF9EB5","#4F6BFF","#FFB38A"];
+    private static readonly string[] AccentSwatches=[SettingsTheme.DefaultAccent,"#FFFFFF","#9FD3FF","#D9CCFF","#F1DBAD","#FF9EB5","#4F6BFF",SettingsTheme.LegacyDefaultAccent];
     private static readonly (ThemeSurface Surface,string Title)[] ColorSurfaces=
     [
         (ThemeSurface.Island,"Island"),(ThemeSurface.Capsules,"Capsules and timers"),(ThemeSurface.Start,"MayBi Start"),

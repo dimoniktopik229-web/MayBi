@@ -305,8 +305,8 @@ public sealed partial class SettingsWindow
         if(Accessibility.HighContrast)return SystemColors.WindowBrush;
         if(MayFinderAppearance.Light)return UI.Brush("#F7F5F2");
         if(!SettingsUsesGlass)return UI.Brush("#19191C");
-        return new LinearGradientBrush(
-            UI.Brush("#B94B4742").Color,UI.Brush("#C422211F").Color,141);
+        // Solid even under a system material: glass belongs over pictures only (mockup v3-6).
+        return new LinearGradientBrush(UI.Brush("#403D39").Color,UI.Brush("#22211F").Color,141);
     }
 
     private Brush WorkspaceRim()=>Accessibility.HighContrast?SystemColors.WindowTextBrush:

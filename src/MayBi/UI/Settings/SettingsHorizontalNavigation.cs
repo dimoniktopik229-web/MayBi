@@ -58,7 +58,7 @@ public sealed partial class SettingsWindow
     [
         ("Island","Island and capsules",["Layout","Visibility","Controls",IslandPetCategory,"ActivityCapsules"]),
         ("WindowsLook","Panels and windows",["StartMenu","MayDock","MayStage","MayFinder",StartMenuAppearanceCategory,StartPetCategory,"Launch"]),
-        ("Design","Appearance",["Appearance","Colors","Ambience","FrameGlow","Motion",SettingsWindowAppearanceCategory]),
+        ("Design","Appearance",["Appearance","Colors","Motion","Ambience","FrameGlow",SettingsWindowAppearanceCategory]),
         ("Desktop","Desktop",["Wallpapers","Sandbox","Effects","Cursors"]),
         ("Tools","Widgets & tools",["Content","WidgetBuilder","Weather","System","Clipboard","CaptureTools","DesktopTools","OrganizationTools"]),
         ("Sound","Sound and notifications",["Audio","Sounds","Notifications","SmartWarnings"]),
@@ -83,6 +83,10 @@ public sealed partial class SettingsWindow
         return label+" "+Localization.Text(label)+(key==label?"":" "+Localization.Text(key));
     }
     internal static string[] SidebarDestinations()=>SidebarTop.Concat(SidebarGroups.SelectMany(g=>g.Pages)).ToArray();
+    // Mockup v3-7: "Theme & colors" is one place in the sidebar. Colors keeps its own id, links and search,
+    // and opens as the second tab of that place.
+    private static readonly (string Id,string Label)[] ThemeTabs=[("Appearance","Appearance"),("Colors","Colors")];
+    internal static string SidebarPlace(string id)=>id=="Colors"?"Appearance":id;
     private readonly System.Collections.Generic.Dictionary<string,string> sidebarGroupOf=new(StringComparer.Ordinal);
 
     private readonly Border sidebarSearchHost=new(){Margin=new(0,0,0,8)};
@@ -103,10 +107,30 @@ public sealed partial class SettingsWindow
             RefreshNavigationGroups();
         }
         var group=SidebarGroups.FirstOrDefault(candidate=>candidate.Pages.Contains(id));
-        breadcrumb.Text=group.Key==null?CategoryTitle(id):Localization.Text(SidebarLabelKey(group.Label))+"  ›  "+CategoryTitle(id);
+        string place=CategoryTitle(SidebarPlace(id));
+        breadcrumb.Text=id=="Home"?Localization.Text("Overview and quick access"):group.Key==null?place:Localization.Text(SidebarLabelKey(group.Label))+"  ›  "+place;
         var art=CatalogPicture(id=="Home"?"group-home":group.Key==null?"page-"+id:"group-"+SidebarGroupPicture(group.Key));
         categoryBadge.Child=art==null?null:CatalogImage(art,30,30);
         categoryBadge.Visibility=art==null?Visibility.Collapsed:Visibility.Visible;
+        if(ThemeTabs.Any(tab=>tab.Id==id))pageTabsHost.Content=ThemeTabStrip(id);
+    }
+
+    // The same quiet tabs as MayDock and the Settings window page; each tab opens its own page.
+    private WrapPanel ThemeTabStrip(string id)
+    {
+        var strip=new WrapPanel{Margin=new(0,12,0,-8)};
+        foreach(var (tab,label) in ThemeTabs)
+        {
+            bool active=tab==id;
+            var button=UI.CaptionButton(label,()=>{if(current!=tab)NavigateFromSettingsNavigation(tab);});
+            button.Padding=new(8,6,8,6);button.Margin=new(0,0,10,4);button.BorderThickness=new(0,0,0,2);button.Background=Brushes.Transparent;
+            button.BorderBrush=active?SettingsTheme.NeutralAccent:Brushes.Transparent;
+            button.Foreground=active?SettingsTheme.Bone:SettingsTheme.Quiet;
+            AutomationProperties.SetAutomationId(button,"theme-tab:"+tab);
+            AutomationProperties.SetItemStatus(button,active?Localization.Text("Selected"):"");
+            strip.Children.Add(button);
+        }
+        return strip;
     }
 
     private void BuildNavigation(StackPanel navigation)
@@ -135,6 +159,8 @@ public sealed partial class SettingsWindow
             {
                 sidebarGroupOf[id]=key;
                 var button=CreateCategoryButton(Category(id));
+                // A tab of another place keeps its button for links, but no row of its own.
+                if(SidebarPlace(id)!=id)continue;
                 // Pages hang from their group's guide line, so the tree reads at a glance.
                 group.Rows.Children.Add(button);
                 RegisterSidebarRow(id,button,key);

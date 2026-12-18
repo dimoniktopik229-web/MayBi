@@ -57,15 +57,17 @@ public sealed partial class SettingsWindow
             return;
         }
         bool light=MayFinderAppearance.Light;
-        if(settingsChromeFrame!=null)settingsChromeFrame.Background=SettingsWindowPaint(light,transparent,MaterialResult.Native);
+        // Mockup v3-6: glass belongs over pictures only. Reading panels and the sidebar stay solid under
+        // Mica, Acrylic and simulated glass; the window transparency setting is the way to see through.
+        if(settingsChromeFrame!=null)settingsChromeFrame.Background=SettingsWindowPaint(light,transparent);
         Background=Brushes.Transparent;
         var tone=SettingsTheme.Tone("#191918","#EDE9E2",.008);
-        var bar=SettingsTheme.Paint(tone).CloneCurrentValue();bar.Opacity=transparent?.72:1;
+        var bar=SettingsTheme.Paint(tone);
         settingsNavigationBar.Background=bar;
         if(settingsFooter!=null)settingsFooter.Background=bar;
     }
 
-    private static Brush SettingsWindowPaint(bool light,bool glass,bool native)
+    private static Brush SettingsWindowPaint(bool light,bool glass)
     {
         var area=new RectangleGeometry(new Rect(0,0,1,1));
         var drawing=new DrawingGroup();
@@ -77,9 +79,7 @@ public sealed partial class SettingsWindow
         var ambient=SettingsTheme.Mix(signal,light?Colors.White:Color.FromRgb(0x30,0x2E,0x2C),light?.55:.30);
         var secondary=SettingsTheme.Mix(neighbour,light?Colors.White:Color.FromRgb(0x24,0x23,0x22),light?.60:.45);
         void Paint(Brush brush)=>drawing.Children.Add(new GeometryDrawing(brush,null,area));
-        var basePaint=new LinearGradientBrush(start,end,119);
-        basePaint.Opacity=native?.75:1;
-        Paint(basePaint);
+        Paint(new LinearGradientBrush(start,end,119));
         void Glow(Color color,Point center,double width,double height,double opacity)
         {
             var glow=new RadialGradientBrush(color,Color.FromArgb(0,color.R,color.G,color.B))

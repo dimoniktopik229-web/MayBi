@@ -110,7 +110,7 @@ public sealed partial class SettingsWindow
         control.VerticalAlignment=VerticalAlignment.Center;control.HorizontalAlignment=HorizontalAlignment.Right;
         DockPanel.SetDock(control,Dock.Right);row.Children.Add(control);
         if(SettingsRowIcons.Badge(label) is {} badge){badge.Margin=new(0,0,12,0);DockPanel.SetDock(badge,Dock.Left);row.Children.Add(badge);}
-        var title=UI.Text(Localization.Text(label),13,MayFinderAppearance.Ink);title.VerticalAlignment=VerticalAlignment.Center;
+        var title=UI.Text(Localization.Text(label),14,MayFinderAppearance.Ink);title.FontWeight=FontWeights.SemiBold;title.VerticalAlignment=VerticalAlignment.Center;
         row.Children.Add(title);
         return new Border{Child=row,Padding=new(6,4,6,4),BorderThickness=new(0,0,0,1),BorderBrush=SettingsTheme.LineSoft};
     }
@@ -192,7 +192,7 @@ public sealed partial class SettingsWindow
         {
             Child=readingBody,Opacity=inline&&!Accessibility.HighContrast?1-source.SettingsWindowTransparency/100d:1,
             Resources=SettingsTheme.ChromeResources(source),Background=Accessibility.HighContrast?SystemColors.WindowBrush:
-                SettingsWindowPaint(light,material!="Solid",native),BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:
+                SettingsWindowPaint(light,material!="Solid"),BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:
                 UI.Brush(light?"#C6C2BD":"#514B47"),BorderThickness=new(1),CornerRadius=new(10)
         };
         AutomationProperties.SetAutomationId(content,"settings-material-preview-components");
@@ -252,7 +252,7 @@ public sealed partial class SettingsWindow
             if(HwndSource.FromHwnd(hwnd)?.CompositionTarget is {} composition)
                 composition.BackgroundColor=actual.Native?Colors.Transparent:light?Colors.White:Color.FromRgb(17,18,20);
             Background=Brushes.Transparent;
-            frame.Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsWindowPaint(light,actual.Actual!="Solid",actual.Native);
+            frame.Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsWindowPaint(light,actual.Actual!="Solid");
             Foreground=Accessibility.HighContrast?SystemColors.WindowTextBrush:light?UI.Brush("#242327"):UI.Brush("#EEEAE4");
             ThemeInk.SetTone(frame,light?Tone.Light:Tone.Dark);
             SettingsTheme.UpdateChromeResources(Resources,source);SettingsChoiceMenu.UpdateColors(Resources);
