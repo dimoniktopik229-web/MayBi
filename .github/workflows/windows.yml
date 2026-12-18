@@ -39,6 +39,20 @@ jobs:
           if (-not $process.WaitForExit(360000)) { $process.Kill($true); Write-Warning 'The island audit did not finish in 6 minutes.' }
           Get-Content -LiteralPath (Join-Path $dir 'integration-report.txt') -ErrorAction SilentlyContinue | Write-Output
           Write-Output ('Pictures: ' + @(Get-ChildItem -LiteralPath $dir -Filter *.png -ErrorAction SilentlyContinue).Count)
+      # The same pictures as text in the log, for reviewers whose network can reach the log but not artifact storage.
+      - name: Print island pictures into the log
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'island-audit'
+          Get-ChildItem -LiteralPath $dir -Filter *.png -Recurse -ErrorAction SilentlyContinue | Sort-Object FullName | ForEach-Object {
+            $name = $_.FullName.Substring($dir.Length).TrimStart('\','/') -replace '[\\/]','__'
+            $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+            Write-Output "SHOT-BEGIN $name"
+            for ($i = 0; $i -lt $text.Length; $i += 3000) { Write-Output ("SHOT|" + $text.Substring($i, [Math]::Min(3000, $text.Length - $i))) }
+            Write-Output "SHOT-END $name"
+          }
       - name: Upload island pictures
         if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         continue-on-error: true
