@@ -465,28 +465,18 @@ public sealed partial class SettingsWindow : StableWindow
         suffix.Visibility=unitLabel.Length>0?Visibility.Visible:Visibility.Collapsed;
         Grid.SetColumn(suffix,3);row.Children.Add(suffix);target.Children.Add(row);
         var slider=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=step,IsSnapToTickEnabled=true,VerticalAlignment=VerticalAlignment.Center};row.Children.Add(slider);
-        bool? inline=null,narrow=null;
-        double minimumInlineWidth=(help.Length>0?560:UsesDesktopPreviewRail(current)?446:420)*Accessibility.TextScale;
-        void Arrange()
-        {
-            double width=row.ActualWidth;
-            bool fits=width<=0||width>=minimumInlineWidth;
-            bool compact=!fits&&width<205*Accessibility.TextScale;
-            if(inline==fits&&narrow==compact)return;
-            inline=fits;
-            narrow=compact;
-            Grid.SetColumnSpan(labelBlock,compact?4:1);
-            labelBlock.Margin=compact?new(0,1,0,1):new(0,1,12,1);
-            Grid.SetRow(number,compact?1:0);
-            Grid.SetRow(suffix,compact?1:0);
-            number.VerticalAlignment=compact?VerticalAlignment.Center:VerticalAlignment.Stretch;
-            Grid.SetRow(slider,fits?0:1);
-            Grid.SetColumn(slider,fits?1:0);
-            Grid.SetColumnSpan(slider,fits?1:compact?2:4);
-            slider.Width=fits?190:double.NaN;
-            slider.Margin=fits?new(0,0,12,0):compact?new(0,4,8,4):new(0,8,0,4);
-        }
-        Arrange();row.SizeChanged+=(_,_)=>Arrange();UI.LocalizedName(slider,label);slider.ValueChanged+=(_,_)=>{if(!number.IsKeyboardFocusWithin)number.Text=slider.Value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);change(slider.Value);ConfigurePreviewForSetting(label);if(label is "Panel width" or "Maximum panel height" or "Content inset" or "Content size" or "Section spacing")previewMode="Panel";else if(label.StartsWith("Preview"))previewMode="Hover";else if(label.StartsWith("Closed") || label=="Corner radius")previewMode="Closed";Save();};
+        // Mockup 2: a filled pill with the name inside on the left and the value inside on the right.
+        // A setting with an explanation keeps its text above the pill.
+        bool named=help.Length==0;
+        slider.Height=34;slider.Margin=new(0);slider.Tag="pill";
+        Grid.SetRow(slider,named?0:1);Grid.SetColumnSpan(slider,4);
+        if(named){labelBlock.IsHitTestVisible=false;Panel.SetZIndex(labelBlock,1);labelBlock.Margin=new(14,0,12,0);labelBlock.VerticalAlignment=VerticalAlignment.Center;}
+        else labelBlock.Margin=new(0,1,12,6);
+        Grid.SetRow(number,named?0:1);Grid.SetRow(suffix,named?0:1);
+        number.Background=Brushes.Transparent;number.BorderThickness=new(0);number.VerticalAlignment=VerticalAlignment.Center;
+        suffix.VerticalAlignment=VerticalAlignment.Center;suffix.Margin=new(2,0,14,0);
+        Panel.SetZIndex(number,1);Panel.SetZIndex(suffix,1);suffix.IsHitTestVisible=false;
+        UI.LocalizedName(slider,label);slider.ValueChanged+=(_,_)=>{if(!number.IsKeyboardFocusWithin)number.Text=slider.Value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);change(slider.Value);ConfigurePreviewForSetting(label);if(label is "Panel width" or "Maximum panel height" or "Content inset" or "Content size" or "Section spacing")previewMode="Panel";else if(label.StartsWith("Preview"))previewMode="Hover";else if(label.StartsWith("Closed") || label=="Corner radius")previewMode="Closed";Save();};
         WireSettingPreview(slider,label);WireSettingPreview(number,label);
         void Commit(){if(double.TryParse(number.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out double n) && double.IsFinite(n)){slider.Value=Math.Clamp(Math.Round(n/step)*step,min,max);number.Text=slider.Value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);}else{number.Text=slider.Value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);Accessibility.Announce(status,Localization.Format("Enter a number from {0} to {1} {2}.",min.ToString("0.##"),max.ToString("0.##"),unit));}}
         number.LostKeyboardFocus+=(_,_)=>Commit();number.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){Commit();e.Handled=true;}};

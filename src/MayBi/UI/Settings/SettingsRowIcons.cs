@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -207,7 +208,9 @@ internal static class SettingsRowIcons
         foreach(var hue in Hues)
             foreach(var word in hue.Words)
                 if(identity.Contains(word,StringComparison.OrdinalIgnoreCase))return (hue.Top,hue.Bottom);
-        return ("#98969E","#66646C");
+        // No keyword: a steady colour of its own, so a list of rows never turns grey.
+        var own=Hues[identity.Aggregate(0,(sum,letter)=>(sum*31+letter)&0xFFFFFF)%Hues.Length];
+        return (own.Top,own.Bottom);
     }
 
     // The same coloured tile around a ready-made white glyph, for section rows.

@@ -104,7 +104,18 @@ public sealed partial class SettingsWindow
         compare.VerticalAlignment=VerticalAlignment.Center;compare.Margin=new(8,0,0,0);
         DockPanel.SetDock(compare,Dock.Right);
         // The scene is the card: the caption and the pills float over its top corners.
-        var header=new DockPanel{Margin=new(10,10,10,0),MinHeight=30,LastChildFill=false,VerticalAlignment=VerticalAlignment.Top,Children={appearancePreviewCollapse,studio,compare,caption}};
+        // The three preview buttons share one translucent capsule, as in the mockups.
+        foreach(var button in new[]{compare,appearancePreviewCollapse,studio})
+        {
+            button.Margin=new(0);button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.Padding=new(9,3,9,4);
+            button.VerticalAlignment=VerticalAlignment.Center;
+        }
+        var tools=new Border{CornerRadius=new(15),Padding=new(3,1,3,1),VerticalAlignment=VerticalAlignment.Center,
+            Background=new SolidColorBrush(Color.FromArgb(96,0,0,0)),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
+            Child=new StackPanel{Orientation=Orientation.Horizontal,Children={compare,appearancePreviewCollapse,studio}}};
+        MayFinderAppearance.Preserve(tools);
+        DockPanel.SetDock(tools,Dock.Right);
+        var header=new DockPanel{Margin=new(10,10,10,0),MinHeight=30,LastChildFill=false,VerticalAlignment=VerticalAlignment.Top,Children={tools,caption}};
         ThemeInk.SetTone(header,Tone.Fixed);
         Grid.SetRow(header,1);Panel.SetZIndex(header,10);
         appearanceRailLayout.Children.Add(header);

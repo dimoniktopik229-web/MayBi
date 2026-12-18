@@ -174,19 +174,25 @@ public sealed partial class SettingsWindow
         button.FontWeight=selected?FontWeights.SemiBold:FontWeights.Normal;
         button.Foreground=Accessibility.HighContrast
             ? selected?SystemColors.HighlightTextBrush:SystemColors.WindowTextBrush
-            : selected?SidebarAccent():SettingsTheme.Bone;
+            : SettingsTheme.Bone;
         button.Background=Brushes.Transparent;
         button.BorderBrush=Brushes.Transparent;
         if(SidebarPart<Border>(button,SidebarHoverTag) is {} hover)hover.Background=ink.Hover;
         if(SidebarPart<Border>(button,SidebarSelectionTag) is {} plate)
         {
-            plate.Background=Accessibility.HighContrast?ink.Selected:Brushes.Transparent;plate.BorderBrush=Brushes.Transparent;
+            plate.Background=ink.Selected;plate.BorderBrush=Brushes.Transparent;
             Motion.Fade(plate,selected?1:0,selected?170:130);
         }
-        if(SidebarPart<Border>(button,SidebarTileTag) is {} tile)tile.Background=Brushes.Transparent;
+        if(SidebarPart<Border>(button,SidebarTileTag) is {} tile)
+        {
+            tile.Background=Brushes.Transparent;
+            // Page thumbnails (the wide tiles) get the accent frame when their page is open.
+            tile.BorderThickness=new(tile.Width>tile.Height?1.5:0);
+            tile.BorderBrush=selected&&tile.Width>tile.Height?SidebarAccent():Brushes.Transparent;
+        }
         if(SidebarPart<Border>(button,NavigationAccentTag) is {} bar)
         {
-            bar.Background=SidebarAccent();bar.Opacity=1;
+            bar.Background=SidebarAccent();bar.Opacity=Accessibility.HighContrast?1:0;
             var scale=bar.RenderTransform as ScaleTransform;
             if(scale==null||scale.IsFrozen){scale=new ScaleTransform(1,0);bar.RenderTransformOrigin=new(.5,.5);bar.RenderTransform=scale;}
             Motion.To(scale,ScaleTransform.ScaleYProperty,selected?1:0,selected?240:130);
