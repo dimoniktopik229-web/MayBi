@@ -332,9 +332,9 @@ internal sealed class QuickAccessView : StackPanel
             var content=new StackPanel();
             string symbol=FunctionIconCatalog.Resolve(draft??App.Current?.Settings,entry.Id,FunctionIconCatalog.Default(entry));
             var icon=Icons.Create(symbol,19,(Brush)Resources["ControlText"]);
-            var iconWell=new Border{Width=32,Height=32,CornerRadius=new(10),HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,4),Child=icon};
+            var iconWell=new Border{Width=40,Height=40,CornerRadius=new(14),HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,4),Child=icon};
             iconWell.SetResourceReference(Border.BackgroundProperty,"ControlFill");
-            iconWell.SetResourceReference(Border.BorderBrushProperty,"ControlBorder");iconWell.BorderThickness=new(Accessibility.HighContrast?1:.7);
+            iconWell.SetResourceReference(Border.BorderBrushProperty,"ControlBorder");iconWell.BorderThickness=new(Accessibility.HighContrast?1:0);
             content.Children.Add(iconWell);
             var label=UI.Caption(caption,12,UI.Brush("#F2F3F5"));label.FontWeight=FontWeights.Medium;label.TextAlignment=TextAlignment.Center;label.TextWrapping=TextWrapping.Wrap;label.HorizontalAlignment=HorizontalAlignment.Stretch;
             label.SetResourceReference(TextBlock.ForegroundProperty,"ControlText");
