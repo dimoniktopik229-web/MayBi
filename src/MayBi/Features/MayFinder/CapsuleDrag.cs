@@ -27,7 +27,7 @@ internal sealed class CapsuleDrag(App app,Window window,string key,Action move)
     private bool Grip(MouseEventArgs e)
     {
         var point=e.GetPosition(window);
-        return Math.Abs(point.X-(key=="activity"?6:14))<=5 && Math.Abs(point.Y-window.ActualHeight/2)<=9;
+        return Math.Abs(point.X-(key=="activity"?6:SurfaceBorder.CapsuleGripX))<=5 && Math.Abs(point.Y-window.ActualHeight/2)<=9;
     }
     internal void Attach()
     {

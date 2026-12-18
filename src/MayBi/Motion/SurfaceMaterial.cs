@@ -50,6 +50,8 @@ internal sealed class SurfaceBorder:Border
     internal bool InsideStroke {get;set;}
     internal bool Reflections {get;set;}=true;
     internal const double CapsuleShoulderPadding=14;
+    // The grip sits inside the body, clear of the curved edge that starts at the shoulder.
+    internal const double CapsuleGripX=CapsuleShoulderPadding+6;
     internal bool Capsule {get;init;}
     internal bool? GlassOverride {get;init;}
     // Which liquid-glass switch this surface follows; Settings previews and inline tools follow none.
@@ -170,7 +172,7 @@ internal sealed class SurfaceBorder:Border
         if(grip)
         {
             dc.PushOpacity(IsMouseOver?1:.45);
-            for(int i=-1;i<=1;i++)dc.DrawEllipse(MayFinderAppearance.Ink,null,new Point(Capsule?14:6,ActualHeight/2+4*i),1,1);
+            for(int i=-1;i<=1;i++)dc.DrawEllipse(MayFinderAppearance.Ink,null,new Point(Capsule?CapsuleGripX:6,ActualHeight/2+4*i),1,1);
             dc.Pop();
         }
         if(!glass||!Reflections)
