@@ -20,6 +20,14 @@ internal sealed class ArcDial:Slider
         new FrameworkPropertyMetadata(1d,FrameworkPropertyMetadataOptions.AffectsRender));
     internal static readonly DependencyProperty EdgeFlashProperty=DependencyProperty.Register(nameof(EdgeFlash),typeof(double),typeof(ArcDial),
         new FrameworkPropertyMetadata(0d,FrameworkPropertyMetadataOptions.AffectsRender));
+    // While dragging, sparks run along the arc to the knob and the number rolls from the last value.
+    internal static readonly DependencyProperty SparkProperty=DependencyProperty.Register(nameof(Spark),typeof(double),typeof(ArcDial),
+        new FrameworkPropertyMetadata(0d,FrameworkPropertyMetadataOptions.AffectsRender));
+    internal static readonly DependencyProperty RollProperty=DependencyProperty.Register(nameof(Roll),typeof(double),typeof(ArcDial),
+        new FrameworkPropertyMetadata(0d,FrameworkPropertyMetadataOptions.AffectsRender));
+    private double Spark=>(double)GetValue(SparkProperty);
+    private double Roll=>(double)GetValue(RollProperty);
+    private double rolledFrom;
     private double ShownValue{get=>(double)GetValue(ShownValueProperty);set=>SetValue(ShownValueProperty,value);}
     private double KnobScale=>(double)GetValue(KnobScaleProperty);
     private double EdgeFlash=>(double)GetValue(EdgeFlashProperty);
@@ -48,6 +56,11 @@ internal sealed class ArcDial:Slider
         else BeginAnimation(ShownValueProperty,new DoubleAnimation(newValue,TimeSpan.FromMilliseconds(140)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});
         if((newValue<=Minimum||newValue>=Maximum)&&oldValue!=newValue&&!Calm)
             BeginAnimation(EdgeFlashProperty,new DoubleAnimation(1,0,TimeSpan.FromMilliseconds(420)));
+        if(dragging&&!Calm&&oldValue!=newValue)
+        {
+            rolledFrom=oldValue;
+            BeginAnimation(RollProperty,new DoubleAnimation(1,0,TimeSpan.FromMilliseconds(180)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});
+        }
         InvalidateVisual();
     }
 
@@ -69,6 +82,7 @@ internal sealed class ArcDial:Slider
         Focus();
         if(!CaptureMouse())return;
         dragging=true;DraggingChanged?.Invoke(true);
+        if(!Calm)BeginAnimation(SparkProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(900)){RepeatBehavior=RepeatBehavior.Forever});
         Swell(1.25);
         MoveTo(e.GetPosition(this),true);
         e.Handled=true;
@@ -93,6 +107,7 @@ internal sealed class ArcDial:Slider
         base.OnLostMouseCapture(e);
         if(!dragging)return;
         dragging=false;DraggingChanged?.Invoke(false);
+        BeginAnimation(SparkProperty,null);BeginAnimation(RollProperty,null);
         Swell(IsMouseOver?1.12:1);
     }
 
@@ -162,6 +177,13 @@ internal sealed class ArcDial:Slider
             var end=On(c,r,fraction>=.5?StartAngle+Sweep:StartAngle);
             dc.DrawEllipse(glow,null,end,thickness*(1+EdgeFlash),thickness*(1+EdgeFlash));
         }
+        if(dragging&&!Calm&&IsEnabled)
+            for(int spark=0;spark<7;spark++)
+            {
+                double along=(spark/7d+Spark)%1;
+                var glint=new SolidColorBrush(Color.FromArgb((byte)(40+200*along),255,255,255));
+                dc.DrawEllipse(glint,null,On(c,r+(spark%3-1)*2.5,StartAngle+along*fraction*Sweep),1.2,1.2);
+            }
         var knob=On(c,r,StartAngle+fraction*Sweep);
         double k=8*KnobScale;
         if(KnobScale>1.01)dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(0x40,accentColor.R,accentColor.G,accentColor.B)),null,knob,k+6,k+6);
@@ -170,7 +192,16 @@ internal sealed class ArcDial:Slider
         double dpi=VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var number=new FormattedText(Math.Round(ShownValue).ToString(CultureInfo.CurrentCulture),CultureInfo.CurrentCulture,FlowDirection.LeftToRight,
             new Typeface(SettingsTheme.Display,FontStyles.Normal,FontWeights.SemiBold,FontStretches.Normal),26,dragging?accent:ink,dpi);
-        dc.DrawText(number,new Point(c.X-number.Width/2,c.Y-number.Height/2-6));
+        double roll=dragging?Roll:0,rise=Value>=rolledFrom?1:-1;
+        dc.DrawText(number,new Point(c.X-number.Width/2,c.Y-number.Height/2-6+rise*14*roll));
+        if(roll>0)
+        {
+            var before=new FormattedText(Math.Round(rolledFrom).ToString(CultureInfo.CurrentCulture),CultureInfo.CurrentCulture,FlowDirection.LeftToRight,
+                new Typeface(SettingsTheme.Display,FontStyles.Normal,FontWeights.SemiBold,FontStretches.Normal),18,SettingsTheme.Quiet,dpi);
+            dc.PushOpacity(roll);
+            dc.DrawText(before,new Point(c.X-before.Width/2,c.Y-before.Height/2-6-rise*18*(1.4-roll)));
+            dc.Pop();
+        }
         if(Unit.Length>0)
         {
             var unit=new FormattedText(Unit,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,new Typeface(FontFamily,FontStyles.Normal,FontWeights.Normal,FontStretches.Normal),10.5,SettingsTheme.Quiet,dpi);

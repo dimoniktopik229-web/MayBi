@@ -469,14 +469,14 @@ public sealed partial class SettingsWindow
                 };
                 var rowFrame=new Border
                 {
-                    Child=body,Padding=new(5,5,6,5),BorderThickness=new(0,0,0,1),
+                    Child=body,Padding=new(5,5+RowDensity/2,6,5+RowDensity/2),BorderThickness=new(0,0,0,1),
                     BorderBrush=SettingsTheme.LineSoft,Background=Brushes.Transparent,
-                    MinHeight=50,Tag=firstDisclosure
+                    MinHeight=50+RowDensity,Tag=firstDisclosure
                 };
                 rowFrame.SetBinding(UIElement.VisibilityProperty,new Binding(nameof(Visibility)){Source=anchor,Mode=BindingMode.OneWay});
                 if(islandRow)
                 {
-                    rowFrame.MinHeight=57;
+                    rowFrame.MinHeight=57+RowDensity;
                     rowFrame.Padding=new(6,4,8,4);
                 }
                 body.VerticalAlignment=VerticalAlignment.Center;

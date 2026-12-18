@@ -34,6 +34,7 @@ public sealed partial class SettingsWindow
             var factory=FactoryDefaults.Create();
             Draft.SettingsMaterial=factory.SettingsMaterial;Draft.SettingsContentScale=factory.SettingsContentScale;
             Draft.SettingsWindowTransparency=factory.SettingsWindowTransparency;Draft.SettingsWheelZoom=factory.SettingsWheelZoom;
+            Draft.SettingsRowDensity=factory.SettingsRowDensity;
             Save();Navigate(current);
         });
         var editors=new Dictionary<string,AppearanceEditor>(StringComparer.Ordinal)
@@ -44,9 +45,39 @@ public sealed partial class SettingsWindow
         // The pinned preview above already shows this window; the dials follow it, as in the mockup.
         AddArcDials(page,("Content scale",Math.Round(Draft.SettingsContentScale*100),65,150,v=>Draft.SettingsContentScale=v/100," %",5),
             ("Window transparency",Draft.SettingsWindowTransparency,0,40,v=>Draft.SettingsWindowTransparency=(int)v," %",5));
+        // The mockup's two rows under the dials.
+        var density=new ComboBox{ItemsSource=new[]{Localization.Text("Spacious"),Localization.Text("Normal"),Localization.Text("Compact")},
+            SelectedIndex=Array.IndexOf(RowDensities,Draft.SettingsRowDensity),Style=SettingsChoiceMenu.SegmentsStyle};
+        UI.LocalizedName(density,"Row density");
+        // The page is rebuilt to show the new spacing, so this choice has no preview on hover.
+        density.SelectionChanged+=(_,_)=>
+        {
+            if(density.SelectedIndex<0)return;
+            Draft.SettingsRowDensity=RowDensities[density.SelectedIndex];Save();
+            Dispatcher.BeginInvoke(()=>Navigate(current));
+        };
+        page.Children.Add(WindowRow("Row density",density));
+        var wheel=Check("Zoom with Ctrl and mouse wheel",Draft.SettingsWheelZoom,v=>Draft.SettingsWheelZoom=v);
+        wheel.Content=null;
+        page.Children.Add(WindowRow("Zoom with Ctrl and mouse wheel",wheel));
         BuildAppearanceRows([Array.Find(AppearanceGroups,group=>group.Section=="Settings material")!],editors);
-        page.Children.Add(Check("Zoom with Ctrl and mouse wheel",Draft.SettingsWheelZoom,v=>Draft.SettingsWheelZoom=v));
     }
+
+    private static readonly string[] RowDensities=["Spacious","Normal","Compact"];
+
+    private FrameworkElement WindowRow(string label,FrameworkElement control)
+    {
+        var row=new DockPanel{MinHeight=50+RowDensity,LastChildFill=true};
+        control.VerticalAlignment=VerticalAlignment.Center;control.HorizontalAlignment=HorizontalAlignment.Right;
+        DockPanel.SetDock(control,Dock.Right);row.Children.Add(control);
+        if(SettingsRowIcons.Badge(label) is {} badge){badge.Margin=new(0,0,12,0);DockPanel.SetDock(badge,Dock.Left);row.Children.Add(badge);}
+        var title=UI.Text(Localization.Text(label),13,MayFinderAppearance.Ink);title.VerticalAlignment=VerticalAlignment.Center;
+        row.Children.Add(title);
+        return new Border{Child=row,Padding=new(6,4,6,4),BorderThickness=new(0,0,0,1),BorderBrush=SettingsTheme.LineSoft};
+    }
+
+    // Added to the height and vertical padding of the one-line setting rows.
+    private double RowDensity=>Draft.SettingsRowDensity switch{"Spacious"=>9,"Compact"=>-9,_=>0};
 
     // The saved transparency applies to the whole window, as a layered window's alpha.
     private bool windowLayered;

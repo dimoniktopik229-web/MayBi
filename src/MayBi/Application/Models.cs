@@ -49,6 +49,7 @@ public sealed partial class Settings
     public double SettingsContentScale { get; set; } = 1.0;
     public int SettingsWindowTransparency { get; set; }
     public bool SettingsWheelZoom { get; set; } = true;
+    public string SettingsRowDensity { get; set; } = "Normal";
     // Settings opens in essentials mode; this reveals every section and detailed help.
     public bool SettingsShowAll { get; set; }
     public bool LiveActivity { get; set; } = true;
@@ -162,6 +163,7 @@ public sealed partial class Settings
         if(Array.IndexOf(SettingsBackdrop.Choices,SettingsMaterial)<0)SettingsMaterial="";
         SettingsContentScale=Clamp(SettingsContentScale,MinSettingsContentScale,MaxSettingsContentScale,1);
         SettingsWindowTransparency=Math.Clamp(SettingsWindowTransparency,0,40);
+        SettingsRowDensity=SettingsRowDensity is "Spacious" or "Compact"?SettingsRowDensity:"Normal";
         if(NotificationDelivery is not ("Notch" or "Windows" or "Both" or "Off"))NotificationDelivery="Notch";
         ExternalNotificationMuted=(ExternalNotificationMuted??new()).Where(n=>!string.IsNullOrWhiteSpace(n)).Select(n=>n.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Take(100).ToList();
         static double Clamp(double value,double min,double max,double fallback) => double.IsFinite(value) ? Math.Clamp(value,min,max) : fallback;
