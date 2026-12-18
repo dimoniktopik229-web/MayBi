@@ -4,6 +4,8 @@ public sealed partial class SettingsWindow
 {
     private static readonly Dictionary<string,string> SettingDescriptions=new()
     {
+        ["Content scale"]="Fonts, icons and spacing inside this window.",
+        ["Window transparency"]="How much of the desktop shows through this window after Apply.",
         ["Dock icon size"]="How big all icons on the dock are.",
         ["Dock icon spacing"]="The gap between icons.",
         ["Show ambience on closed dock"]="Show ambient light on the compact dock during music, voice, countdowns or notifications. Idle and tucked docks stay black. The main ambient switch must also be on.",

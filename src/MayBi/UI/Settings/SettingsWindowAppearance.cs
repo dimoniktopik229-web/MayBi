@@ -31,7 +31,9 @@ public sealed partial class SettingsWindow
         };
         var reset=GeneralAction("Reset this category","Reset preferences",()=>
         {
-            Draft.SettingsMaterial=FactoryDefaults.Create().SettingsMaterial;
+            var factory=FactoryDefaults.Create();
+            Draft.SettingsMaterial=factory.SettingsMaterial;Draft.SettingsContentScale=factory.SettingsContentScale;
+            Draft.SettingsWindowTransparency=factory.SettingsWindowTransparency;Draft.SettingsWheelZoom=factory.SettingsWheelZoom;
             Save();Navigate(current);
         });
         var editors=new Dictionary<string,AppearanceEditor>(StringComparer.Ordinal)
@@ -39,8 +41,30 @@ public sealed partial class SettingsWindow
             ["material"]=new(choice,()=>Localization.Text(SettingsBackdrop.Requested(Draft))),
             [AppearanceReset.Id]=new(reset)
         };
+        // The pinned preview above already shows this window; the dials follow it, as in the mockup.
+        AddArcDials(page,("Content scale",Math.Round(Draft.SettingsContentScale*100),65,150,v=>Draft.SettingsContentScale=v/100," %",5),
+            ("Window transparency",Draft.SettingsWindowTransparency,0,40,v=>Draft.SettingsWindowTransparency=(int)v," %",5));
         BuildAppearanceRows([Array.Find(AppearanceGroups,group=>group.Section=="Settings material")!],editors);
+        page.Children.Add(Check("Zoom with Ctrl and mouse wheel",Draft.SettingsWheelZoom,v=>Draft.SettingsWheelZoom=v));
     }
+
+    // The saved transparency applies to the whole window, as a layered window's alpha.
+    private bool windowLayered;
+    private void ApplyWindowTransparency()
+    {
+        var handle=new WindowInteropHelper(this).Handle;
+        if(handle==IntPtr.Zero)return;
+        int percent=Accessibility.HighContrast?0:app.Settings.SettingsWindowTransparency;
+        if(percent==0&&!windowLayered)return;
+        const int ExtendedStyle=-20,Layered=0x80000;
+        int style=GetWindowLong(handle,ExtendedStyle);
+        windowLayered=percent>0;
+        SetWindowLong(handle,ExtendedStyle,windowLayered?style|Layered:style&~Layered);
+        if(windowLayered)SetLayeredWindowAttributes(handle,0,(byte)Math.Round(255*(100-percent)/100d),2);
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindowLongW")] private static extern int GetWindowLong(IntPtr window,int index);
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SetWindowLongW")] private static extern int SetWindowLong(IntPtr window,int index,int value);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(IntPtr window,int key,byte alpha,int flags);
 
     private void OpenSettingsMaterialPreview()
     {
@@ -96,7 +120,8 @@ public sealed partial class SettingsWindow
         }
         var content=new Border
         {
-            Child=readingBody,Resources=SettingsTheme.ChromeResources(source),Background=Accessibility.HighContrast?SystemColors.WindowBrush:
+            Child=readingBody,Opacity=inline&&!Accessibility.HighContrast?1-source.SettingsWindowTransparency/100d:1,
+            Resources=SettingsTheme.ChromeResources(source),Background=Accessibility.HighContrast?SystemColors.WindowBrush:
                 SettingsWindowPaint(light,material!="Solid",native),BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:
                 UI.Brush(light?"#C6C2BD":"#514B47"),BorderThickness=new(1),CornerRadius=new(10)
         };

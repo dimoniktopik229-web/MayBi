@@ -96,6 +96,8 @@
   "GlassStyle": false,
   "SettingsMaterial": "Solid",
   "SettingsContentScale": 1.0,
+  "SettingsWindowTransparency": 0,
+  "SettingsWheelZoom": true,
   "SettingsShowAll": false,
   "LiveActivity": true,
   "ClosedMediaIcon": "Artwork",

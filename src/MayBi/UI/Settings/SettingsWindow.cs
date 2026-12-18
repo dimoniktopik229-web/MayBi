@@ -298,6 +298,7 @@ public sealed partial class SettingsWindow : StableWindow
         ApplyMaterial();
         SettingsTheme.UpdateChromeResources(Resources,app.Settings);
         SettingsTheme.UpdateChromeResources(settingsMainChrome,app.Settings);
+        ApplyWindowTransparency();
         if(applyingSettings)return;
         if(!draftPending)
         {

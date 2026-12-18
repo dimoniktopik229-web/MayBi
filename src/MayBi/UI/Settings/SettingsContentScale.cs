@@ -54,7 +54,7 @@ public sealed partial class SettingsWindow
         // Consume the tunneling event before slider handlers and page scrolling, even at a limit.
         PreviewMouseWheel+=(_,e)=>
         {
-            if((Keyboard.Modifiers&ModifierKeys.Control)==0)return;
+            if((Keyboard.Modifiers&ModifierKeys.Control)==0||!Draft.SettingsWheelZoom)return;
             e.Handled=true;
             if(e.Delta!=0)StepSettingsContentScale(Math.Sign(e.Delta));
         };
