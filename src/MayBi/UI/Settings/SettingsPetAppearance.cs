@@ -41,19 +41,13 @@ internal static class PetStudio
         window.MinWidth=340;
         window.MinHeight=360;
         window.WindowStartupLocation=WindowStartupLocation.CenterOwner;
-        window.Background=SettingsTheme.FloatingSurface;
-        window.Foreground=SettingsTheme.Bone;
-        window.FontFamily=SettingsTheme.Body;
-        window.Resources.MergedDictionaries.Add(SettingsTheme.ChromeResources());
+        SettingsDialogChrome.Configure(window);
 
         var body=new Grid{ClipToBounds=true};
         body.RowDefinitions.Add(new(){Height=GridLength.Auto});
         body.RowDefinitions.Add(new());
         body.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        var heading=UI.Caption("Animation studio",21,SettingsTheme.Bone);
-        heading.FontFamily=SettingsTheme.Display;
-        heading.FontWeight=FontWeights.Bold;
-        AutomationProperties.SetHeadingLevel(heading,AutomationHeadingLevel.Level1);
+        var heading=SettingsDialogChrome.Title(Localization.Text("Animation studio"));
         var label=UI.Caption(context,12,SettingsTheme.Quiet);
         label.Margin=new(0,3,0,0);
         var headings=new StackPanel{Children={heading,label}};
@@ -65,14 +59,9 @@ internal static class PetStudio
         Grid.SetRow(content,1);
         body.Children.Add(content);
 
-        var close=UI.CaptionButton("Close",window.Close);
+        var close=SettingsDialogChrome.ActionButton("Close",window.Close,true);
         close.HorizontalAlignment=HorizontalAlignment.Right;
-        close.MinWidth=74;
-        close.Margin=new(0);
-        var footer=new Border
-        {
-            BorderBrush=SettingsTheme.Line,BorderThickness=new(0,1,0,0),Padding=new(18,7,18,8),Child=close
-        };
+        var footer=SettingsDialogChrome.Footer(close);
         Grid.SetRow(footer,2);
         body.Children.Add(footer);
         window.Content=body;
@@ -98,7 +87,10 @@ internal static class PetStudio
         };
     }
 
-    internal static Brush StageSurface()
+    internal static Brush StageSurface()=>SettingsTheme.CardRaised;
+
+    // The existing inline preview on the settings page keeps its own artwork.
+    internal static Brush EmbeddedStageSurface()
     {
         if(Accessibility.HighContrast)return SystemColors.WindowBrush;
         bool light=MayFinderAppearance.Light;
@@ -119,14 +111,14 @@ internal static class PetStudio
         if(parent.Children.Count>0)
             parent.Children.Add(new Border{Height=1,Background=SettingsTheme.Line,Margin=new(0,10,0,10)});
         var title=UI.Caption(heading,14,SettingsTheme.Bone);
-        title.FontWeight=FontWeights.SemiBold;
+        title.FontWeight=FontWeights.Bold;
         title.Margin=new(0,0,0,5);
         AutomationProperties.SetHeadingLevel(title,AutomationHeadingLevel.Level2);
         parent.Children.Add(title);
         foreach(var control in controls)parent.Children.Add(control);
     }
 
-    internal static Button IconButton(string icon,string title,Action action)
+    internal static Button IconButton(string icon,string title,Action action,bool embedded=false)
     {
         var button=Icons.Button(icon,title,action,false,32);
         var glyph=Icons.Create(icon=="prev"?"next":icon,17,SettingsTheme.Bone);
@@ -136,6 +128,13 @@ internal static class PetStudio
             glyph.RenderTransform=new ScaleTransform(-1,1);
         }
         button.Content=glyph;
+        if(!embedded)
+        {
+            button.Tag=new CornerRadius(10);
+            button.Background=SettingsTheme.Card;
+            button.BorderBrush=SettingsTheme.Line;
+            button.BorderThickness=new(1);
+        }
         button.Margin=new(0,2,4,0);
         button.MinHeight=32;
         UI.LocalizedName(button,title);
@@ -175,20 +174,20 @@ internal sealed class StartPetPreviewWindow:StableWindow
         viewport=new Border
         {
             MinHeight=115,Background=PetStudio.StageSurface(),BorderBrush=SettingsTheme.Line,
-            BorderThickness=new(1),CornerRadius=new(12),ClipToBounds=true
+            BorderThickness=new(1),CornerRadius=new(16),ClipToBounds=true
         };
         content.Children.Add(viewport);
         var controls=new StackPanel{Margin=new(0,9,0,0)};
         Accessibility.Live(status);
         controls.Children.Add(status);
         var actions=new WrapPanel();
-        turn=UI.CaptionButton("Look toward Start",()=>
+        turn=SettingsDialogChrome.ActionButton("Look toward Start",()=>
         {
             Stop();
             if(character is CornerStartSpark spark)spark.SetPose(true,MenuOnRight,false,Animate);
             Report("Look toward Start");
         });
-        swing=UI.CaptionButton("Swing feet",()=>
+        swing=SettingsDialogChrome.ActionButton("Swing feet",()=>
         {
             Stop();
             if(character is CornerStartSpark spark)
@@ -198,7 +197,7 @@ internal sealed class StartPetPreviewWindow:StableWindow
             }
             Report("Swing feet");
         });
-        pulse=UI.CaptionButton("Hover highlight",()=>
+        pulse=SettingsDialogChrome.ActionButton("Hover highlight",()=>
         {
             Stop();
             CornerStartIcon.React(character,settings);
@@ -207,7 +206,7 @@ internal sealed class StartPetPreviewWindow:StableWindow
         actions.Children.Add(turn);
         actions.Children.Add(swing);
         actions.Children.Add(pulse);
-        actions.Children.Add(UI.CaptionButton("Stop preview",Stop));
+        actions.Children.Add(SettingsDialogChrome.ActionButton("Stop preview",Stop));
         controls.Children.Add(actions);
         icons=new ComboBox
         {
@@ -225,6 +224,7 @@ internal sealed class StartPetPreviewWindow:StableWindow
             MinWidth=220,HorizontalAlignment=HorizontalAlignment.Left
         };
         UI.LocalizedName(expeditionScenes,"Spark expeditions");
+        SettingsDialogChrome.RoundInputs(icons,expeditionScenes);
         UI.LocalizedName(expeditionTimeline,"Expedition timeline");
         expeditionTimeline.ValueChanged+=(_,_)=>
         {
@@ -256,6 +256,7 @@ internal sealed class StartPetPreviewWindow:StableWindow
         };
         var scroll=UI.Scroll(controls);
         scroll.MaxHeight=248;
+        content.SizeChanged+=(_,_)=>scroll.MaxHeight=Math.Clamp(content.ActualHeight-115,0,248);
         Grid.SetRow(scroll,1);
         content.Children.Add(scroll);
         hoverDuration.Tick+=(_,_)=>

@@ -57,7 +57,7 @@ internal sealed class PetAnimationPreview:Grid,IDisposable
     {
         this.settings=settings.CopyForPetPreview();
         small.PreviewSettings=large.PreviewSettings=walkingPet.PreviewSettings=this.settings;
-        Background=SettingsTheme.FloatingSurface;
+        Background=embedded?SettingsTheme.FloatingSurface:SettingsTheme.Void;
         ClipToBounds=true;
         RowDefinitions.Add(new());
         RowDefinitions.Add(new(){Height=GridLength.Auto});
@@ -76,8 +76,8 @@ internal sealed class PetAnimationPreview:Grid,IDisposable
         display.ColumnDefinitions.Add(new(){Width=new GridLength(0)});
         var displayFrame=new Border
         {
-            Child=display, Background=PetStudio.StageSurface(), BorderBrush=SettingsTheme.Line,
-            BorderThickness=new(1), CornerRadius=new(12)
+            Child=display, Background=embedded?PetStudio.EmbeddedStageSurface():PetStudio.StageSurface(), BorderBrush=SettingsTheme.Line,
+            BorderThickness=new(1), CornerRadius=new(embedded?12:16)
         };
         stage.Children.Add(displayFrame);
 
@@ -162,12 +162,12 @@ internal sealed class PetAnimationPreview:Grid,IDisposable
         };
         transport.Children.Add(playhead);
         var buttons=new WrapPanel();
-        buttons.Children.Add(PetStudio.IconButton("reset","Replay scene",()=>replay?.Invoke()));
-        buttons.Children.Add(PetStudio.IconButton("prev","Previous frame",()=>Seek(Math.Max(0,playhead.Value-.05))));
-        buttons.Children.Add(PetStudio.IconButton("play","Resume scene",PlayOrResume));
-        buttons.Children.Add(PetStudio.IconButton("pause","Pause scene",Pause));
-        buttons.Children.Add(PetStudio.IconButton("next","Next frame",()=>Seek(Math.Min(1,playhead.Value+.05))));
-        buttons.Children.Add(PetStudio.IconButton("stop","Stop preview",Stop));
+        buttons.Children.Add(PetStudio.IconButton("reset","Replay scene",()=>replay?.Invoke(),embedded));
+        buttons.Children.Add(PetStudio.IconButton("prev","Previous frame",()=>Seek(Math.Max(0,playhead.Value-.05)),embedded));
+        buttons.Children.Add(PetStudio.IconButton("play","Resume scene",PlayOrResume,embedded));
+        buttons.Children.Add(PetStudio.IconButton("pause","Pause scene",Pause,embedded));
+        buttons.Children.Add(PetStudio.IconButton("next","Next frame",()=>Seek(Math.Min(1,playhead.Value+.05)),embedded));
+        buttons.Children.Add(PetStudio.IconButton("stop","Stop preview",Stop,embedded));
         transport.Children.Add(buttons);
         Children.Add(stage);
 
@@ -205,11 +205,12 @@ internal sealed class PetAnimationPreview:Grid,IDisposable
         PetStudio.Section(controls,"Character",characters);
 
         var everyday=new ComboBox{ItemTemplate=Localization.OptionTemplate};
+        if(!embedded)SettingsDialogChrome.RoundInputs(characters,everyday,packs,rareModes,appearanceModes);
         var cues=Enum.GetValues<PetCue>();
         everyday.ItemsSource=Array.ConvertAll(cues,PetCueTitle);
         everyday.SelectedIndex=0;
         UI.LocalizedName(everyday,"Everyday reactions");
-        PetStudio.Section(controls,"Everyday reactions",everyday,UI.CaptionButton("Play reaction",()=>Cue(cues[everyday.SelectedIndex])));
+        PetStudio.Section(controls,"Everyday reactions",everyday,SettingsDialogChrome.ActionButton("Play reaction",()=>Cue(cues[everyday.SelectedIndex])));
         everyday.SelectionChanged+=(_,_)=>{if(everyday.SelectedIndex>=0)Cue(cues[everyday.SelectedIndex]);};
 
         packs.ItemsSource=new[]{"Original","Sleepy","Spring","Ninja"};
@@ -218,22 +219,22 @@ internal sealed class PetAnimationPreview:Grid,IDisposable
         var phases=new UniformGrid{Columns=3,Margin=new(0,6,0,0)};
         foreach(int seconds in new[]{30,10,5})
         {
-            var button=UI.CaptionButton(seconds+" seconds",()=>Phase(seconds));
+            var button=SettingsDialogChrome.ActionButton(seconds+" seconds",()=>Phase(seconds));
             button.Margin=new(0,0,3,0);
             button.Padding=new(3,6,3,6);
             button.FontSize=12;
             phases.Children.Add(button);
         }
         var actions=new WrapPanel();
-        actions.Children.Add(UI.CaptionButton("Play whole pack",Sequence));
-        actions.Children.Add(UI.CaptionButton("Preview cancellation",CancelPreview));
+        actions.Children.Add(SettingsDialogChrome.ActionButton("Play whole pack",Sequence));
+        actions.Children.Add(SettingsDialogChrome.ActionButton("Preview cancellation",CancelPreview));
         PetStudio.Section(controls,"Timer packs",packs,phases,actions);
 
         UI.LocalizedName(rareModes,"Rare scene");
-        PetStudio.Section(controls,"Rare scenes",rareModes,UI.CaptionButton("Play rare scene",Rare));
+        PetStudio.Section(controls,"Rare scenes",rareModes,SettingsDialogChrome.ActionButton("Play rare scene",Rare));
 
         UI.LocalizedName(appearanceModes,"Timer appearance preview");
-        PetStudio.Section(controls,"Timer appearance",appearanceModes,UI.CaptionButton("Preview appearance",Appearance));
+        PetStudio.Section(controls,"Timer appearance",appearanceModes,SettingsDialogChrome.ActionButton("Preview appearance",Appearance));
 
         packs.SelectionChanged+=(_,_)=>Phase(30);
         rareModes.SelectionChanged+=(_,_)=>Rare();
