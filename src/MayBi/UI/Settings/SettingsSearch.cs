@@ -38,7 +38,7 @@ public sealed partial class SettingsWindow
         {
             string group=catalogueColumns.SelectMany(column=>column).FirstOrDefault(entry=>entry.Key==category.Group).Label;
             string groupTerms=group==null?"":group+" "+Localization.Text(group);
-            items.Add(new(category.Title,category.Id,"","",category.Terms+" "+category.Description+" "+groupTerms));
+            items.Add(new(category.Title,category.Id,"","",category.Terms+" "+category.Description+" "+groupTerms+" "+SidebarGroupTerms(category.Id)));
             foreach(string section in CategorySections(category.Id))
             {
                 var related=category.Id=="Audio"?AudioGroups.FirstOrDefault(group=>group.Title==section).Sections:null;

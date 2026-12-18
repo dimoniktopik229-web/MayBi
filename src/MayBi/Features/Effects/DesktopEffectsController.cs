@@ -76,7 +76,7 @@ internal sealed class DesktopEffectsController:IDisposable
         foreach(var window in windows.Values)window.Layer.Configure(look);
         string reason=!Motion.Enabled?"Motion":
             settings.DesktopEffectPauseBattery&&desktop.OnBattery?"Battery":
-            settings.DesktopEffectPauseGames&&(app.GameForegroundPaused||settings.GameBoostEnabled||app.GameBoost?.Boost.Active==true)?"Game":"";
+            settings.DesktopEffectPauseGames&&(app.GameForegroundPaused||app.GameBoost?.Boost.Active==true)?"Game":"";
         IReadOnlyDictionary<string,WallpaperCoverage> covered=new Dictionary<string,WallpaperCoverage>();
         if(reason.Length==0&&settings.DesktopEffectPauseCovered)
         {

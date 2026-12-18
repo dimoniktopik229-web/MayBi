@@ -13,7 +13,10 @@ internal static class IslandGeometry
         width=Math.Max(1,width);height=Math.Max(1,height);
         if(!notch) {var pill=new RectangleGeometry(new Rect(offset,0,width,height),Math.Min(radius,height/2),Math.Min(radius,height/2));pill.Freeze();return pill;}
         // Wider, circular shoulders: the screen edge bends into the island with no visible corner.
-        double shoulder=Math.Min(20,height*.4),r=Math.Min(radius,Math.Min(height-shoulder,(width-2*shoulder)/2));
+        double shoulder=Math.Min(IslandMockupStyle.Shoulder,height*.4);
+        // An opened island (preview or panel) has the softer mockup corners.
+        if(height>=180)radius=Math.Max(radius,IslandMockupStyle.CornerRadius);
+        double r=Math.Min(radius,Math.Min(height-shoulder,(width-2*shoulder)/2));
         var geometry=new StreamGeometry();
         using(var c=geometry.Open())
         {
@@ -40,7 +43,10 @@ internal sealed partial class IslandSurface : FrameworkElement
     internal bool SharedMaterial {get;set;}
     private Brush? albumBrush;
     private Color albumTint;
-    public Color AlbumTint {get=>albumTint;set{if(albumTint==value)return;albumTint=value;albumBrush=new RadialGradientBrush(value,Colors.Transparent){Center=new(.1,.35),GradientOrigin=new(.1,.35),RadiusX=1,RadiusY=1};albumBrush.Freeze();InvalidateVisual();}}
+    public Color AlbumTint {get=>albumTint;set{if(albumTint==value)return;albumTint=value;albumBrush=new RadialGradientBrush(value,Color.FromArgb(0,value.R,value.G,value.B)){Center=new(.1,.1),GradientOrigin=new(.1,.1),RadiusX=1,RadiusY=1};albumBrush.Freeze();InvalidateVisual();}}
+    private static readonly Brush openedFill=Frozen(new SolidColorBrush(Color.FromArgb(242,20,21,25)));
+    // An opened island is nearly solid so text and controls read as in the mockup.
+    private Brush Body=>SurfaceHeight>=180 && !MayFinderAppearance.Light?openedFill:Fill;
     private double lightX=.5,lightY=.25;
     private static readonly Brush glass=Frozen(new LinearGradientBrush(new GradientStopCollection{new(Color.FromRgb(18,19,23),0),new(Color.FromRgb(8,9,12),.46),new(Color.FromRgb(1,2,3),1)},new Point(0,0),new Point(.65,1)));
     internal static Brush GlassMaterial=>glass;
@@ -115,17 +121,16 @@ internal sealed partial class IslandSurface : FrameworkElement
             {
                 // Liquid glass: the sharp, bent wallpaper, a light veil of the island colour, the ambient light, then the rim.
                 context.PushClip(Contour);context.DrawImage(bent,area);
-                context.PushOpacity(LiquidGlass.Tint);context.DrawGeometry(Fill,null,Contour);
+                bool opened=SurfaceHeight>=180;context.PushOpacity(opened?Math.Max(LiquidGlass.Tint,.92):LiquidGlass.Tint);context.DrawGeometry(Body,null,Contour);
                 if(albumBrush!=null&&!Motion.SimplifyEffects)context.DrawRectangle(albumBrush,null,area);
                 context.Pop();
                 DrawAmbient(context);context.Pop();
-                if(Notch)context.PushClip(new RectangleGeometry(new Rect(0,2,ActualWidth,Math.Max(0,ActualHeight-2))));
-                LiquidGlass.DrawRim(context,Contour,area);
-                if(Notch)context.Pop();
+                // An island joined to the screen edge has no outline at all.
+                if(!Notch)LiquidGlass.DrawRim(context,Contour,area);
                 return;
             }
         }
-        context.DrawGeometry(Fill,null,Contour);
+        context.DrawGeometry(Body,null,Contour);
         context.PushClip(Contour);
         // Cover colours (off by default) tint the plain island too, not only the glass one.
         if(!GlassStyle && albumBrush!=null && !Motion.SimplifyEffects)context.DrawRectangle(albumBrush,null,new Rect(Math.Max(0,(ActualWidth-SurfaceWidth)/2),0,SurfaceWidth,SurfaceHeight));
@@ -134,10 +139,8 @@ internal sealed partial class IslandSurface : FrameworkElement
         var rect=new Rect(Math.Max(0,(ActualWidth-SurfaceWidth)/2),0,SurfaceWidth,SurfaceHeight);
         if(albumBrush!=null)context.DrawRectangle(albumBrush,null,rect);
         context.DrawRectangle(reflection,null,rect);
-        // No hairline along the screen edge: the rim starts below the top so the island flows out of the bezel.
-        if(SharedMaterial && Notch){context.PushClip(new RectangleGeometry(new Rect(0,2,ActualWidth,Math.Max(0,ActualHeight-2))));SurfaceMaterial.Edge(context,Contour);context.Pop();}
-        else if(SharedMaterial)SurfaceMaterial.Edge(context,Contour);
-        else if(!Notch)context.DrawGeometry(null,edge,Contour);
+        // An island joined to the screen edge has no outline and no light line.
+        if(!Notch){if(SharedMaterial)SurfaceMaterial.Edge(context,Contour);else context.DrawGeometry(null,edge,Contour);}
         context.Pop();}
         DrawAmbient(context);context.Pop();
     }

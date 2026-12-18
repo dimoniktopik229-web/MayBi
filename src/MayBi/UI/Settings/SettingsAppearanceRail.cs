@@ -248,6 +248,16 @@ public sealed partial class SettingsWindow
         return (Math.Min(150,max),max);
     }
 
+    private bool previewCompact;
+    private double previewShrink;
+    // Two states with a gap between them, so a small scroll back and forth does not make the preview jump.
+    private void CompactPreviewOnScroll(double offset)
+    {
+        bool compact=previewCompact?offset>0:offset>16;
+        if(compact==previewCompact)return;
+        previewCompact=compact;refreshSettingsLayout?.Invoke();
+    }
+
     private void ArrangeAppearanceRail(Grid workspace,double inset)
     {
         bool showing=UsesContextRail(current);
@@ -258,7 +268,10 @@ public sealed partial class SettingsWindow
         if(topHeight<62)topHeight=0;
         // Collapsed: a thin strip with the caption and the expand pill; pinned above the settings either way.
         if(showing&&appearancePreviewCollapsed&&topHeight>0)topHeight=Math.Round(52*Accessibility.TextScale);
-        var reservedHeight=new GridLength(topHeight);
+        // Scrolled settings get a shorter preview (v3-4) so the controls below fit. Only scenes that scale shrink: a theme card would cut its dock.
+        double compact=Math.Min(topHeight,Math.Round(190*Accessibility.TextScale));
+        previewShrink=showing&&previewCompact&&!appearancePreviewCollapsed&&(geometry||UsesDesktopPreviewRail(current))?topHeight-compact:0;
+        topHeight-=previewShrink;
         double scale=Accessibility.TextScale;
         geometryViewportLimit=Math.Clamp(topHeight-8,60,520);
         appearanceSceneHeightLimit=Math.Max(72,topHeight-137*scale);
