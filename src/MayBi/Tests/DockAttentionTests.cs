@@ -34,6 +34,16 @@ internal static class DockAttentionTests
             Assert(DockAttention.Counts(s,[sender],entries,read,4).Count==0&&DockAttention.Counts(s,[sender],entries,read,0).Count==0);
             Assert(DockAttention.Label(100)=="99+"&&DockAttention.Label(99)=="99"&&DockAttention.Label(0)=="");
         });
+        test("Desktop toast identities are resolved through their Start menu shortcut",()=>
+        {
+            var desktop=new DockSender(new(7,"Telegram.TelegramDesktop",DateTimeOffset.UtcNow),"Telegram Desktop");
+            Assert(DockAttention.NeedsTarget(desktop)&&!DockAttention.NeedsTarget(sender)&&!DockAttention.NeedsTarget(desktop with{Exe=@"C:\Telegram.exe"}));
+            Assert(!DockAttention.NeedsTarget(desktop with{Name="MayBi"})&&!DockAttention.NeedsTarget(desktop with{Identity=desktop.Identity with{AppId=@"..\other"}}));
+            // Once the shortcut names the program, a pin with another name still gets the count.
+            var pin=new DockEntry("pin",new(){Name="Telegram",Target="telegram.lnk"},true,[]);
+            var resolved=desktop with{Exe=@"C:\Apps\Telegram.exe"};
+            Assert(DockAttention.Match(desktop,[pin])==null&&DockAttention.Match(resolved,[pin],new Dictionary<string,string>{{"pin",DockPinPolicy.Key(resolved.Exe)}})==pin);
+        });
         test("Dock hop respects games, full screen and motion",()=>Assert(DockAttention.Bounce(true,false,false,false)
             &&!DockAttention.Bounce(true,true,false,false)&&!DockAttention.Bounce(true,false,true,false)&&!DockAttention.Bounce(true,false,false,true)));
     }

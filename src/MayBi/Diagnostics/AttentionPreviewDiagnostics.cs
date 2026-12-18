@@ -93,6 +93,23 @@ internal static class AttentionPreviewDiagnostics
             manager.RefreshPins();await Task.Delay(300);
             Capture(dock,directory,"dock-7-unpinned");
 
+            // 4b. Desktop toast identities: the shell names the program behind a Start menu shortcut.
+            var probes=new List<string>{"Microsoft.Windows.Explorer","MSEdge","Chrome"};
+            try
+            {
+                dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
+                foreach(dynamic item in shell.NameSpace("shell:AppsFolder").Items())
+                {
+                    string parsing=item.Path;
+                    if(probes.Count<25&&!parsing.Contains('!')&&AppIconCache.NotificationIdentity(parsing))probes.Add(parsing);
+                }
+            }
+            catch(Exception ex){check("Apps folder could not be listed: "+ex.GetType().Name,true);}
+            var targets=await ShellWorker.Run(()=>probes.Distinct().Select(p=>(Id:p,Path:DockWindowCatalog.AppTarget(p))).ToArray());
+            File.WriteAllLines(Path.Combine(directory,"desktop-toast-identities.txt"),targets.Select(t=>t.Id+" -> "+(t.Path??"(none)")));
+            foreach(var t in targets.Take(12))check("Desktop identity "+t.Id+" -> "+(t.Path??"(none)"),true);
+            check("The shell names a program for at least one desktop identity",targets.Any(t=>t.Path!=null));
+
             // 5. Camera and microphone dot on the closed island, with its tooltip.
             overlay.UpdateLayout();
             CaptureIsland(overlay,directory,"island-0-no-devices");
