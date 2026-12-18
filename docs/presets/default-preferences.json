@@ -721,6 +721,8 @@
   "CollapsedSameColor": null,
   "CollapsedBackground": "#000000",
   "CollapsedOpacity": 1,
+  "PrivacyDotEnabled": true,
+  "PrivacyDotMicrophone": true,
   "ClosedClockPosition": "Automatic",
   "MediaFollowsPlayback": true,
   "ExcludeBrowserMedia": false,
