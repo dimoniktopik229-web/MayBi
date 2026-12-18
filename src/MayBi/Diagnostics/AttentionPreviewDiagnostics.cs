@@ -98,9 +98,9 @@ internal static class AttentionPreviewDiagnostics
             try
             {
                 dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
-                foreach(dynamic item in shell.NameSpace("shell:AppsFolder").Items())
+                foreach(dynamic shellItem in shell.NameSpace("shell:AppsFolder").Items())
                 {
-                    string parsing=item.Path;
+                    string parsing=shellItem.Path;
                     if(probes.Count<25&&!parsing.Contains('!')&&AppIconCache.NotificationIdentity(parsing))probes.Add(parsing);
                 }
             }
