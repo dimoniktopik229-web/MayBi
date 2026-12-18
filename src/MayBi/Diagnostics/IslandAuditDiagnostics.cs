@@ -144,10 +144,10 @@ internal static class IslandAuditDiagnostics
             var window=new ActionHintWindow();var bounds=new Rect(800,0,292,41);
             var hints=new[]
             {
-                new ActionHint("service-copy","restart",Localization.Text("Update service"),Localization.Text("The MayBi service starts another copy of MayBi at Windows startup. Press Update: Windows asks permission once, then the service starts this copy."),Localization.Text("Update"),()=>{}),
+                new ActionHint("service-copy","restart",Localization.Text("Update service"),Localization.Text("The MayBi service starts another copy of MayBi at Windows startup. Press Update: Windows asks permission once, then the service starts this copy."),Localization.Text("Update now"),()=>{}),
                 new ActionHint("update:2.26.8","downloads",Localization.Format("Update {0}","2.26.8"),Localization.Text("A new MayBi version is out. Open the Updates section: you will see what changed and can update from there."),Localization.Text("Open updates"),()=>{}),
                 new ActionHint("scene-engine","gamepad",Localization.Text("Scene engine not found"),Localization.Text("Your scene wallpaper cannot play without the scene engine. Reinstall MayBi or choose the engine in Wallpapers."),Localization.Text("Open wallpapers"),()=>{}),
-                new ActionHint("lock-service","lock",Localization.Text("Update service"),Localization.Text("The live wallpaper on the Windows lock screen needs an updated MayBi service. Press Update: Windows asks permission once."),Localization.Text("Update"),()=>{})
+                new ActionHint("lock-service","lock",Localization.Text("Update service"),Localization.Text("The live wallpaper on the Windows lock screen needs an updated MayBi service. Press Update: Windows asks permission once."),Localization.Text("Update now"),()=>{})
             };
             for(int i=0;i<hints.Length;i++)
             {
