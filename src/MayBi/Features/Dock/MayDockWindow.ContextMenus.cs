@@ -71,6 +71,13 @@ internal sealed partial class MayDockWindow
             menu.Items.Add(count==1
                 ?Look.Row("menu-minimize",Localization.Text("Minimize window"),()=>coordinator.Minimize(windows[0],genie))
                 :Look.Row("menu-minimize-all",Localization.Text("Minimize all windows"),()=>{foreach(var window in windows)coordinator.Minimize(window,genie);}));
+            if(count==1)menu.Items.Add(Look.Restyle(WindowPins.Item(app,windows[0]),"menu-pin",Localization.Text("Always on top")));
+            else
+            {
+                var top=Look.Sub("menu-pin",Localization.Text("Always on top"));
+                foreach(var window in windows)top.Items.Add(Look.Restyle(WindowPins.Item(app,window,true),"menu-window",ShortTitle(window.Title,entry.Shortcut.Name)));
+                menu.Items.Add(top);
+            }
         }
         if(launchable)menu.Items.Add(IconMenu(id,entry.Shortcut.Name,DockPinPolicy.IsFolder(entry.Shortcut),entry));
         menu.Items.Add(Look.Line());

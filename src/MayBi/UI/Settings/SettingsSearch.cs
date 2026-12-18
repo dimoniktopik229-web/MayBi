@@ -79,6 +79,8 @@ public sealed partial class SettingsWindow
         Add("Edge monitoring","MayFinder","Edge monitoring","Pin CPU","pins edge мониторинг закрепить край диск сеть");
         Add("Notification counts on icons","MayDock","MayDock","Notification counts on icons","badge unread dock уведомления значки счётчик");
         Add("Bounce when an app needs attention","MayDock","MayDock","Bounce when an app needs attention","bounce flash dock подпрыгивание внимание");
+        Add("Highlight pinned windows","MayStage","Always on top","Highlight pinned windows","pin topmost поверх остальных закрепление рамка");
+        Add("Use MayBi accent","MayStage","Always on top","Use MayBi accent","pin color цвет рамки закреплённых окон");
         Add("Global interval","MayFinder","Refresh frequency","Global interval","monitoring interval refresh polling CPU RAM GPU network disk частота интервал обновления процессор память сеть диск");
         foreach(var (category,groups) in new[]{("Notifications",NotificationGroups),("Performance",PerformanceGroups)})
         {

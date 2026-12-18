@@ -339,6 +339,7 @@ internal sealed partial class MayDockCoordinator:IDisposable
         }
         return overridden;
     }
+    internal void RefreshPins()=>UpdateSurfaces();
     internal void RefreshAfterAction(){visibility.Request();Request();}
     internal void RequestStageVisibility()=>visibility.Request();
     internal void Open(Shortcut shortcut)
