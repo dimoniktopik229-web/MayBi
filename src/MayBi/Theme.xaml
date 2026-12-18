@@ -134,6 +134,14 @@
       <ControlTemplate.Triggers>
         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="RowPlate" Property="Opacity" Value="1"/><Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource SettingsSwitchHoverLine}"/></Trigger>
         <Trigger Property="IsChecked" Value="True"><Setter TargetName="Track" Property="Background" Value="{DynamicResource CheckedFill}"/><Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource CheckedFill}"/><Setter TargetName="Knob" Property="Background" Value="{DynamicResource CheckedText}"/><Setter TargetName="Knob" Property="BorderBrush" Value="Transparent"/><Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="Knob" Property="Margin" Value="0,0,2,0"/><Setter TargetName="KnobTick" Property="Visibility" Value="Visible"/></Trigger>
+        <MultiDataTrigger>
+          <MultiDataTrigger.Conditions>
+            <Condition Binding="{Binding IsChecked, RelativeSource={RelativeSource Self}}" Value="True"/>
+            <Condition Binding="{Binding IsVisible, RelativeSource={RelativeSource AncestorType={x:Type local:SettingsWindow}}}" Value="True"/>
+          </MultiDataTrigger.Conditions>
+          <Setter TargetName="Knob" Property="Background" Value="White"/>
+          <Setter TargetName="KnobTick" Property="Visibility" Value="Hidden"/>
+        </MultiDataTrigger>
         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Knob" Property="Width" Value="19"/></Trigger>
         <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="RowPlate" Property="Opacity" Value="1"/><Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource ControlText}"/></Trigger>
         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>

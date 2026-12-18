@@ -362,8 +362,7 @@ public sealed partial class SettingsWindow
             currentAppearanceScene=id;
             appearancePreviewName.Text=Localization.Text("Settings window");
             appearancePreviewValue.Text=Localization.Text(SettingsBackdrop.Requested(Draft));
-            appearancePreviewNote.Text=Localization.Text("Try the draft material in a separate native window. Apply changes saves it; Discard changes restores the current material.");
-            appearancePreviewNote.Visibility=Visibility.Visible;
+            appearancePreviewNote.Visibility=Visibility.Collapsed;
             appearancePreviewBody.Child=AppearanceSettingsMaterial(Draft);
             return;
         }
@@ -531,14 +530,15 @@ public sealed partial class SettingsWindow
 
     private FrameworkElement AppearanceSettingsMaterial(Settings source)
     {
-        // A small Settings window standing on the card's wallpaper; the native comparison opens from a pill in its corner.
-        var preview=SettingsMiniature(source);
-        var window=new Viewbox{Child=preview,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,MaxHeight=232,
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,0,0,12)};
-        var action=GeneralAction("Preview native Settings window","Preview native Settings window",OpenSettingsMaterialPreview);
-        AutomationProperties.SetAutomationId(action,"settings-material-native-preview");
-        action.HorizontalAlignment=HorizontalAlignment.Right;action.VerticalAlignment=VerticalAlignment.Bottom;action.Margin=new(0,0,12,12);
-        return new Grid {Children={window,action}};
+        // Size by width and let the viewport crop the lower rows of the miniature.
+        var window=new Viewbox{Child=SettingsMiniature(source),Stretch=Stretch.Uniform,Margin=new(0,24,0,0),
+            VerticalAlignment=VerticalAlignment.Top};
+        var scene=new Grid{Tag=PanelSettingPreviewScene.CardBleed,ClipToBounds=true};
+        foreach(double width in new[]{24d,70d,6d})scene.ColumnDefinitions.Add(new(){Width=new GridLength(width,GridUnitType.Star)});
+        var column=new StackPanel{Children={window}};
+        Grid.SetColumn(column,1);scene.Children.Add(column);
+        if(appearanceRailScroll!=null)scene.SetBinding(HeightProperty,new System.Windows.Data.Binding(nameof(ActualHeight)){Source=appearanceRailScroll});
+        return scene;
     }
 
     private FrameworkElement AppearanceContrast()

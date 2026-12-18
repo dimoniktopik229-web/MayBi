@@ -21,54 +21,76 @@ public sealed partial class SettingsWindow
         Brush accent=contrast?SystemColors.HighlightBrush:SettingsTheme.NeutralAccent;
         double density=source.SettingsRowDensity switch{"Spacious"=>9,"Compact"=>-9,_=>0};
 
-        var side=new StackPanel{Width=210,Margin=new(14,12,10,0)};
-        side.Children.Add(UI.Caption("MayBi · Settings",15,ink));
+        var side=new StackPanel{Width=246,Margin=new(14,12,10,0)};
+        var brand=new StackPanel{Orientation=Orientation.Horizontal,Children={CreateHomeBrandMark(26,26)}};
+        brand.Children.Add(new TextBlock{Text=Localization.Text("MayBi · Settings"),FontSize=15,Foreground=ink,Margin=new(10,2,0,0)});
+        side.Children.Add(brand);
         var search=UI.Input("Settings search example",Localization.Text("Find a setting"));
         search.IsReadOnly=true;search.FontSize=13*Accessibility.TextScale;search.Margin=new(0,10,0,8);
         AutomationProperties.SetAutomationId(search,"settings-material-preview-input");
         side.Children.Add(search);
+        void Navigation(string picture,string label,bool nested=false)
+        {
+            var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(nested?32:6,0,0,0),Height=38+density/2};
+            if(CatalogPicture(picture) is {} art)row.Children.Add(CatalogImage(art,nested?46:26,nested?30:26));
+            var name=UI.Caption(label,13,label=="MayDock"?ink:quiet);name.Margin=new(10,0,0,0);
+            row.Children.Add(name);
+            side.Children.Add(new Border{Child=row,CornerRadius=new(9),Background=label=="MayDock"?card:Brushes.Transparent});
+        }
+        Navigation("group-home","Home");
         foreach(var (key,label,pages) in SidebarGroups)
         {
-            bool here=pages.Contains(SettingsWindowAppearanceCategory);
-            var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(6,0,0,0),Height=38+density/2};
-            if(CatalogPicture("group-"+SidebarGroupPicture(key)) is {} art)row.Children.Add(CatalogImage(art,22,22));
-            var name=UI.Caption(SidebarLabelKey(label),13,here?ink:quiet);name.Margin=new(10,0,0,0);name.VerticalAlignment=VerticalAlignment.Center;
-            row.Children.Add(name);
-            side.Children.Add(new Border{Child=row,CornerRadius=new(9),Background=here?card:Brushes.Transparent});
+            Navigation("group-"+SidebarGroupPicture(key),SidebarLabelKey(label));
+            if(pages.Contains("MayDock"))
+                foreach(string id in pages.Take(4))Navigation("page-"+id,id=="StartMenu"?"MayBi Start":id,true);
         }
 
-        var page=new StackPanel{Margin=new(22,14,22,0)};
-        var title=UI.Caption("Settings window",22,ink);title.FontWeight=FontWeights.Bold;page.Children.Add(title);
-        // A small wallpaper with a dock stands in for the page's own preview.
-        var dock=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        foreach(string color in new[]{"#6C7BF0","#F0B44C","#57B6E8","#E8669A","#62C07A","#A58BF0"})
-            dock.Children.Add(new Border{Width=34,Height=34,CornerRadius=new(9),Margin=new(4,0,4,0),Background=UI.Brush(color)});
-        page.Children.Add(new Border{Height=170,Margin=new(0,12,0,10),CornerRadius=new(14),
-            Background=new LinearGradientBrush(Color.FromRgb(0x8F,0xA5,0xB8),Color.FromRgb(0x2B,0x36,0x45),90),
-            Child=new Border{Child=dock,Padding=new(8),CornerRadius=new(14),Background=UI.Brush("#99202022"),
-                HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}});
+        var page=new StackPanel{Margin=new(24,18,24,0)};
+        page.Children.Add(UI.Text("←    "+Localization.Text("Panels and windows")+"    ›    MayDock",13,quiet));
+        var heading=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,16,0,14)};
+        if(CatalogPicture("group-"+SidebarGroupPicture("WindowsLook")) is {} icon)heading.Children.Add(CatalogImage(icon,30,30));
+        var title=UI.Caption("MayDock",23,ink);title.FontWeight=FontWeights.Bold;title.Margin=new(10,0,0,0);
+        heading.Children.Add(title);page.Children.Add(heading);
+        var tabs=new StackPanel{Orientation=Orientation.Horizontal};
+        foreach(string label in new[]{"Panel appearance","Panel contents","Panel placement","Panel behavior"})
+            tabs.Children.Add(new Border{Child=UI.Caption(label,13,label=="Panel appearance"?ink:quiet),Padding=new(0,0,0,8),
+                Margin=new(0,0,26,0),BorderThickness=new(0,0,0,2),BorderBrush=label=="Panel appearance"?accent:Brushes.Transparent});
+        page.Children.Add(tabs);
+        var desktop=new StudioDesktop(false,false,false,new Size(910,250),860)
+            {Height=250,CapsuleIsland=true,ShowDockSize=true};
+        desktop.Paint(source);
+        var scene=new Grid{Margin=new(0,14,0,12),Children={SettingsIllustrations.Rounded(desktop,16)}};
+        scene.Children.Add(DesktopPreviewLabel("Dock icon size"));
+        page.Children.Add(scene);
+
         var dials=new UniformGrid{Columns=2};
-        foreach(var (label,value) in new[]{("Content scale",Math.Round(source.SettingsContentScale*100)+" %"),("Window transparency",source.SettingsWindowTransparency+" %")})
+        foreach(var (label,value,min,max) in new[]{("Dock icon size",source.MayDockIconSize,28,76),("Dock icon spacing",source.MayDockSpacing,2,14)})
         {
-            var number=UI.Caption(value,22,ink);number.FontWeight=FontWeights.SemiBold;number.HorizontalAlignment=HorizontalAlignment.Right;
-            var caption=UI.Caption(label,13,ink);caption.VerticalAlignment=VerticalAlignment.Center;
-            var content=new DockPanel();DockPanel.SetDock(number,Dock.Right);content.Children.Add(number);content.Children.Add(caption);
-            dials.Children.Add(new Border{Child=content,Padding=new(14,16,14,16),Margin=new(0,0,8,0),CornerRadius=new(12),Background=card});
+            var dial=new ArcDial{Minimum=min,Maximum=max,Value=value,Unit=Localization.Text("px"),Foreground=ink,Focusable=false};
+            var controls=new StackPanel{Orientation=Orientation.Horizontal,Children={UI.Text("−",20,quiet),dial,UI.Text("+",20,quiet)}};
+            var content=new DockPanel();DockPanel.SetDock(controls,Dock.Right);content.Children.Add(controls);
+            var caption=new StackPanel{Orientation=Orientation.Horizontal};
+            if(SettingsRowIcons.Badge(label) is {} badge)caption.Children.Add(badge);
+            var name=UI.Caption(label,14,ink);name.Margin=new(10,0,0,0);caption.Children.Add(name);
+            var hint=UI.Caption(SettingDescription(label),12,quiet);hint.Margin=new(0,8,8,0);
+            content.Children.Add(new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={caption,hint}});
+            dials.Children.Add(new Border{Child=content,Padding=new(14,10,14,10),Margin=new(0,0,10,0),CornerRadius=new(14),
+                BorderThickness=new(1),BorderBrush=label=="Dock icon size"?accent:card,Background=card});
         }
         page.Children.Add(dials);
-        foreach(string label in new[]{"Row density","Zoom with Ctrl and mouse wheel","Settings material"})
+        foreach(var (label,choice) in new[]{("Dock icon style","Original¦shape"),("Dock icon labels","On hover"),("Dock background material","Glass")})
         {
-            var row=new DockPanel{Height=44+density};
-            var control=new Border{Width=44,Height=22,CornerRadius=new(11),Background=accent,VerticalAlignment=VerticalAlignment.Center};
-            DockPanel.SetDock(control,Dock.Right);row.Children.Add(control);
-            var text=UI.Caption(label,13,ink);text.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(text);
+            var row=new DockPanel{Height=54+density};
+            var control=UI.Caption(choice,13,quiet);DockPanel.SetDock(control,Dock.Right);row.Children.Add(control);
+            if(SettingsRowIcons.Badge(label) is {} badge)row.Children.Add(badge);
+            var text=UI.Caption(label,14,ink);text.Margin=new(10,0,0,0);row.Children.Add(text);
             page.Children.Add(new Border{Child=row,BorderThickness=new(0,0,0,1),BorderBrush=card});
         }
 
         // Content scale zooms what is inside the window; the window itself keeps its size.
         var inside=new DockPanel{LayoutTransform=new ScaleTransform(source.SettingsContentScale,source.SettingsContentScale)};
         DockPanel.SetDock(side,Dock.Left);inside.Children.Add(side);inside.Children.Add(page);
-        var window=new Border{Width=860,Height=520,Child=inside,ClipToBounds=true,CornerRadius=new(14),BorderThickness=new(1),
+        var window=new Border{Width=1230,Height=750,Child=inside,ClipToBounds=true,CornerRadius=new(14),BorderThickness=new(1),
             Resources=SettingsTheme.ChromeResources(source),IsHitTestVisible=false,
             Opacity=contrast?1:1-source.SettingsWindowTransparency/100d,
             Background=contrast?SystemColors.WindowBrush:UI.Brush(light?"#F4F2EF":"#1D1C1B"),

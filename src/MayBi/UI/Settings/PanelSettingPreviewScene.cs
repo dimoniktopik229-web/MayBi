@@ -446,10 +446,11 @@ internal static partial class PanelSettingPreviewScene
     }
 
     // Draws the draft's dock straight onto a desktop-sized canvas (the full-screen studio).
-    internal static void DrawDockOn(Canvas canvas,Settings draft)=>DrawDock(canvas,"MayDockEdge",draft,draft,drawDesktop:false);
+    internal static void DrawDockOn(Canvas canvas,Settings draft,bool sampleDock=false)=>
+        DrawDock(canvas,"MayDockEdge",draft,draft,drawDesktop:false,sampleDock:sampleDock);
 
     private static string DrawDock(Canvas canvas,string key,Settings shared,IMayDockSurfaceSettings s,bool drawDesktop=true,
-        bool fixedPreviewScale=false,double? previewScale=null,bool sampleWindow=true)
+        bool fixedPreviewScale=false,double? previewScale=null,bool sampleWindow=true,bool sampleDock=false)
     {
         var display=new Rect(10,8,canvas.Width-20,canvas.Height-16);
         if(drawDesktop)PanelDesktop(canvas,display,taskbar:key=="MayDockRespectTaskbar");
@@ -560,12 +561,23 @@ internal static partial class PanelSettingPreviewScene
 
         var firstApp=content.Items.FirstOrDefault(item=>item.App!=null);
         var firstFolder=content.Items.FirstOrDefault(item=>item.App is {} app&&LooksLikeFolder(app));
+        // Keep the overview's marks while trying appearance controls, without changing the user's pin order.
+        sampleDock|=key is "MayDockIconSize" or "MayDockSpacing" or "MayDockIconStyle" or "MayDockIconColor"
+            or "MayDockLabelMode" or "MayDockMaterial" or "MayDockOpacity" or "MayDockCornerRadius";
+        int sampleDivider=sampleDock&&s.MayDockDividers.Count==0
+            ?Array.FindIndex(content.Items,item=>item.Id is "utility:recycle" or "utility:settings"):-1;
         MayDockWindow.DockMotionItem? anchorItem=null,folderItem=null;
         for(int index=0;index<content.Items.Length;index++)
         {
             var item=content.Items[index];
             bool hasDivider=s.MayDockDividers.TryGetValue(item.Id,out var kind);
-            if(hasDivider||index==content.Separator)
+            if(index>0&&index==sampleDivider)
+            {
+                var line=MayDockWindow.CreateDockSeparator(s,horizontal,iconSize,MayDockDividerKind.Line);
+                if(horizontal)line.Height=iconSize;else line.Width=iconSize;
+                Add(new(line,null,0,s.MayDockEdge),true);
+            }
+            else if(hasDivider||index==content.Separator)
             {
                 var separator=MayDockWindow.CreateDockSeparator(s,horizontal,iconSize,hasDivider?kind:null);
                 Add(new(separator,null,0,s.MayDockEdge),true);
@@ -629,6 +641,14 @@ internal static partial class PanelSettingPreviewScene
             item.SetFrame(0,horizontal);
         }
 
+        if(sampleDock&&s.MayDockShowRunning&&s.MayDockIndicatorStyle!="None")
+        {
+            var pins=content.Items.Where(item=>item.App!=null).Take(3).Select(item=>item.Id).ToHashSet();
+            foreach(var (item,_) in panelItems)
+                if(item.Element.Tag is string id&&pins.Contains(id))
+                    At(tileHost,new Ellipse{Width=4,Height=4,Fill=Brushes.White,Opacity=s.MayDockIndicatorOpacity/100d,
+                        IsHitTestVisible=false},Axis(contentStart+item.Center-2,railDepth+railCross-6));
+        }
         host.Width=horizontal?length:cross;host.Height=horizontal?cross:length;
         var visible=DockPlacement.Place(work,host.Width*scale,host.Height*scale,s.MayDockEdge,8*scale);
         visible=DockPanelOptions.Offset(visible,work,s.MayDockOffsetX*scale,s.MayDockOffsetY*scale,8*scale);

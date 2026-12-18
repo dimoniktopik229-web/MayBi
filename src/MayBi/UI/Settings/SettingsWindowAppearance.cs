@@ -63,10 +63,14 @@ public sealed partial class SettingsWindow
         page.Children.Add(WindowRow("Row density",density));
         var wheel=Check("Zoom with Ctrl and mouse wheel",Draft.SettingsWheelZoom,v=>Draft.SettingsWheelZoom=v);
         wheel.Content=null;
-        var behavior=new StackPanel();
-        behavior.Children.Add(WindowRow("Zoom with Ctrl and mouse wheel",wheel));
+        page.Children.Add(WindowRow("Zoom with Ctrl and mouse wheel",wheel));
         BuildAppearanceRows([Array.Find(AppearanceGroups,group=>group.Section=="Settings material")!],editors);
         var size=page.Children.OfType<FrameworkElement>().ToArray();
+        var behavior=new StackPanel{Margin=new(6,12,6,0)};
+        var action=GeneralAction("Preview native Settings window","Preview native Settings window",OpenSettingsMaterialPreview);
+        AutomationProperties.SetAutomationId(action,"settings-material-native-preview");
+        behavior.Children.Add(action);
+        behavior.Children.Add(Note("Try the draft material in a separate native window. Apply changes saves it; Discard changes restores the current material."));
         page.Children.Add(behavior);
         ArrangeWindowTabs(size,behavior);
     }

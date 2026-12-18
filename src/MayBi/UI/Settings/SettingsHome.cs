@@ -126,12 +126,40 @@ public sealed partial class SettingsWindow
         return label;
     }
 
+    private static Border DesktopPreviewLabel(string label)
+    {
+        var dot=new System.Windows.Shapes.Ellipse{Width=6,Height=6,Fill=SettingsTheme.NeutralAccent,Margin=new(0,0,7,0)};
+        return new Border{CornerRadius=new(14),Padding=new(11,5,12,6),Margin=new(12),
+            Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#66000000"),
+            HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false,
+            Child=new StackPanel{Orientation=Orientation.Horizontal,Children={dot,UI.Caption(label,12,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White)}}};
+    }
+
+    private static StackPanel PreviewMusic(Brush ink,bool detailed)
+    {
+        var icon=new Border{Width=detailed?26:20,Height=detailed?26:20,CornerRadius=new(5),Margin=new(0,0,8,0),
+            Background=new LinearGradientBrush(Color.FromRgb(255,127,144),Color.FromRgb(223,32,79),90),
+            Child=Icons.Create("music",detailed?17:14,Brushes.White)};
+        var title=UI.Caption("Now playing",12,ink);title.FontWeight=FontWeights.SemiBold;
+        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={title}};
+        if(detailed)labels.Children.Add(UI.Caption("Night city",11,ink));
+        return new StackPanel{Orientation=Orientation.Horizontal,Children={icon,labels}};
+    }
+
+    private static StackPanel PreviewTile(Brush ink,bool calendar=false)
+    {
+        var heading=UI.Text(Localization.Text(calendar?"Friday":"Dushanbe").ToUpperInvariant(),11,ink);
+        var value=UI.Text(calendar?"30":"22°",31,ink);value.FontWeight=FontWeights.SemiBold;value.Margin=new(0,3,0,6);
+        return new StackPanel{Children={heading,value,UI.Caption(calendar?"Coffee at 9:40":"Cloudy¦preview",12,ink)}};
+    }
+
     // The first screen is the person's own desktop drawn from the draft, with the current look summed up on it.
     private Border HomeHero()
     {
         bool contrast=Accessibility.HighContrast;
-        var scene=new Grid{Height=Math.Round(150*Accessibility.TextScale)};
+        var scene=new Grid{Height=Math.Round(168*Accessibility.TextScale)};
         var picture=new Border();scene.Children.Add(picture);
+        scene.Children.Add(DesktopPreviewLabel("Your desktop"));
         var summary=new StackPanel();
         var title=UI.Caption("Your MayBi right now",15,contrast?SystemColors.WindowTextBrush:Brushes.White);
         title.FontFamily=SettingsTheme.Display;title.FontWeight=FontWeights.Bold;
@@ -146,7 +174,7 @@ public sealed partial class SettingsWindow
         summary.Children.Add(setup);
         var glass=new Border
         {
-            Child=summary,CornerRadius=new(16),Padding=new(14,8,14,8),Margin=new(10),
+            Child=summary,CornerRadius=new(20),Padding=new(16,8,16,8),Margin=new(16,44*Accessibility.TextScale,0,0),
             HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,
             Background=contrast?SystemColors.WindowBrush:UI.Brush("#C0181A1F"),
             BorderBrush=contrast?SystemColors.WindowTextBrush:UI.Brush("#33FFFFFF"),BorderThickness=new(1)
@@ -160,13 +188,12 @@ public sealed partial class SettingsWindow
             BorderBrush=contrast?SystemColors.WindowTextBrush:UI.Brush("#33FFFFFF"),BorderThickness=new(1)
         };
         var ink=contrast?SystemColors.WindowTextBrush:Brushes.White;
-        var playing=Sample(UI.Caption("\u266B  "+Localization.Text("Now playing"),11,ink),12,new(12,5,12,5));
+        var playing=Sample(PreviewMusic(ink,false),16,new(8,4,14,4));
         playing.HorizontalAlignment=HorizontalAlignment.Left;
-        var forecast=new StackPanel();
-        forecast.Children.Add(UI.Caption("\u2600  22\u00B0",22,ink));
-        forecast.Children.Add(UI.Caption("Cloudy",11,ink));
-        var weather=Sample(forecast,16,new(18,12,22,12));
-        weather.HorizontalAlignment=HorizontalAlignment.Right;weather.VerticalAlignment=VerticalAlignment.Center;weather.Margin=new(0,0,16,0);
+        var weather=Sample(PreviewTile(ink),21,new(16,13,16,13));
+        weather.Width=150*Accessibility.TextScale;
+        weather.HorizontalAlignment=HorizontalAlignment.Right;weather.Margin=new(0,48*Accessibility.TextScale,20,0);
+        if(!contrast)playing.Background=weather.Background=GlassTransparency.Apply(SurfaceMaterial.Glass,Draft,.32);
         MayFinderAppearance.Preserve(playing);MayFinderAppearance.Preserve(weather);
         scene.Children.Add(playing);scene.Children.Add(weather);
         var card=new Border{Child=scene,CornerRadius=new(18),Margin=new(0,0,0,8),BorderThickness=new(1),
@@ -182,13 +209,14 @@ public sealed partial class SettingsWindow
             if(!e.WidthChanged||e.NewSize.Width<300)return;
             scene.Clip=new RectangleGeometry(new Rect(e.NewSize),17,17);
             // Narrow windows keep only the summary card and the desktop itself.
-            playing.Visibility=weather.Visibility=e.NewSize.Width>=720?Visibility.Visible:Visibility.Collapsed;
+            playing.Visibility=weather.Visibility=e.NewSize.Width>=800*Accessibility.TextScale?Visibility.Visible:Visibility.Collapsed;
             // The desktop is centred a little to the right, so its dock stays clear of the summary card.
             double shift=e.NewSize.Width>=720?150:0;
             picture.HorizontalAlignment=HorizontalAlignment.Left;picture.Width=e.NewSize.Width+shift;
-            playing.Margin=new((e.NewSize.Width+shift)/2+100,8,0,0);
+            playing.Margin=new((e.NewSize.Width+shift)/2+90,9,0,0);
             if(contrast)return;
-            desk=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(e.NewSize.Width+shift,e.NewSize.Height));desk.CapsuleIsland=true;
+            desk=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(e.NewSize.Width+shift,e.NewSize.Height))
+                {CapsuleIsland=true,SampleDock=true};
             desk.Paint(Draft);picture.Child=desk;
         };
         return card;

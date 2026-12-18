@@ -15,6 +15,9 @@ public sealed partial class SettingsWindow
         var rows=new WrapPanel{Margin=new(0,3,-8,0)};
         rows.SizeChanged+=(_,e)=>rows.ItemWidth=Math.Floor(e.NewSize.Width/(e.NewSize.Width<660*Accessibility.TextScale?1:2));
         var add=GeneralAction("Add pinned setting","Add",()=>{});
+        add.Content=UI.Text("+ "+Localization.Text("Add"),13,SettingsTheme.NeutralAccent);
+        add.Background=System.Windows.Media.Brushes.Transparent;add.BorderThickness=new(0);
+        MayFinderAppearance.Preserve(add);
         AutomationProperties.SetAutomationId(add,"home-pins:add");
         add.MinHeight=28;add.Padding=new(10,3,10,4);
         ToolTipService.SetShowOnDisabled(add,true);

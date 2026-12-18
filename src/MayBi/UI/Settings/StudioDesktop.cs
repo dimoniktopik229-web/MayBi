@@ -155,7 +155,7 @@ internal sealed partial class StudioDesktop : Grid
     {
         draft=s;
         dockLayer.Children.Clear();
-        if(s.MayDockEnabled)PanelSettingPreviewScene.DrawDockOn(dockLayer,s);
+        if(s.MayDockEnabled)PanelSettingPreviewScene.DrawDockOn(dockLayer,s,ShowDockSize||SampleDock);
         PaintIsland(s);
         PaintNotifications(s);
         PaintExtras(s);
@@ -177,6 +177,7 @@ internal sealed partial class StudioDesktop : Grid
     internal bool CapsuleIsland;
     // MayDock's own close-up: the dock is outlined and labelled with its icon size.
     internal bool ShowDockSize;
+    internal bool SampleDock;
 
     private void DrawCapsule(Settings s)
     {
@@ -213,7 +214,10 @@ internal sealed partial class StudioDesktop : Grid
         var chip=new Border{Width=76,Height=22,CornerRadius=new(11),Background=UI.Brush("#D0141416"),
             Child=new TextBlock{Text=s.MayDockIconSize.ToString()+" "+Localization.Text("px"),FontSize=11,Foreground=accent,
                 HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
-        Canvas.SetLeft(chip,icon.Left+(icon.Width-76)/2);Canvas.SetTop(chip,icon.Top-40);
+        double top=icon.Top-40;
+        if(icon.Top<chip.Height+8&&icon.Bottom+chip.Height+12<=screenHeight)top=icon.Bottom+8;
+        Canvas.SetLeft(chip,Math.Clamp(icon.Left+(icon.Width-chip.Width)/2,4,screenWidth-chip.Width-4));
+        Canvas.SetTop(chip,Math.Clamp(top,4,Math.Max(4,screenHeight-chip.Height-4)));
         extras.Children.Add(outline);extras.Children.Add(chip);
     }
 
