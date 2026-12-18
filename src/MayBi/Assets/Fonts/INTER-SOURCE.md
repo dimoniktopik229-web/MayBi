@@ -1,6 +1,6 @@
 # Inter 4.1
 
-Used by the MayFinder network capsule and Internet panel only.
+Used by the island and the MayFinder capsules and panels.
 License: SIL Open Font License 1.1, `licenses/INTER-OFL.txt`.
 
 Source: https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip

@@ -15,6 +15,33 @@ internal static class SettingsDraftTests
 
     internal static void Run(Action<string, Action> test)
     {
+        test("Settings content scale clamps finite values and resets non-finite values",()=>
+        {
+            var settings=new Settings();
+            Assert(settings.SettingsContentScale==1,"Unexpected default Settings scale.");
+            foreach(var (input,expected) in new[]{(.5,.65),(.65,.65),(1.12,1.12),(1.5,1.5),(2d,1.5),
+                (double.NaN,1d),(double.NegativeInfinity,1d),(double.PositiveInfinity,1d)})
+            {
+                settings.SettingsContentScale=input;
+                settings.Normalize();
+                Assert(settings.SettingsContentScale==expected,$"Unexpected normalized Settings scale for {input}.");
+            }
+        });
+        test("Settings content scale stays in the draft until Apply and Cancel restores the saved scale",()=>
+        {
+            var live=new Settings{SettingsContentScale=.9};
+            live.Normalize();
+            var draft=new SettingsDraft(live);
+            draft.Working.SettingsContentScale=1.15;
+            Assert(draft.IsDirty && live.SettingsContentScale==.9,"Preview changed live settings.");
+            string saved="";
+            Assert(draft.ApplyTo(live,value=>saved=JsonSerializer.Serialize(value)) && !draft.IsDirty &&
+                live.SettingsContentScale==1.15 && JsonSerializer.Deserialize<Settings>(saved)!.SettingsContentScale==1.15,
+                "Apply did not persist the draft scale.");
+            draft.Working.SettingsContentScale=.65;
+            draft.ResetFrom(live);
+            Assert(!draft.IsDirty && draft.Working.SettingsContentScale==1.15,"Cancel lost the applied scale.");
+        });
         test("Each independently editable switch survives Apply and JSON reload",()=>
         {
             var baseline=new Settings();baseline.Normalize();
