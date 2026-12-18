@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -14,8 +16,71 @@ internal static class CaptureNativeBootstrap
     // The mixed-mode loader can fail even below MAX_PATH while loading the native module.
     internal const int MaximumLoadPathLength = 240;
 
+    // The recorder is a C++/CLI library built for .NET Framework. Its runtime registers its own native cleanup on
+    // ProcessExit, and on 18 December 2026 that cleanup threw DllNotFoundException while MayBi was closing: an
+    // exception from a ProcessExit handler is unhandled, so a normal exit ended as a fatal crash. Subscribing here,
+    // before the recorder can load, puts FinishComponentCleanup ahead of it: it runs that cleanup under a catch,
+    // and the library's own handler then finds nothing left to do.
+    private static readonly System.Reflection.FieldInfo? ProcessExitField =
+        typeof(AppDomain).GetField("ProcessExit", BindingFlags.Instance | BindingFlags.NonPublic);
+
     [ModuleInitializer]
-    internal static void Initialize() => AssemblyLoadContext.Default.Resolving += Resolve;
+    internal static void Initialize()
+    {
+        AssemblyLoadContext.Default.Resolving += Resolve;
+        AppDomain.CurrentDomain.ProcessExit += FinishComponentCleanup;
+    }
+
+    internal static void FinishComponentCleanup(object? sender, EventArgs arguments)
+    {
+        try { DrainComponentUninitializers(ProcessExitHandlers(), sender, arguments, NoteCleanupFailure); }
+        catch { }
+    }
+
+    // The handlers subscribed to ProcessExit, in the order the runtime will call them. Empty when this runtime
+    // keeps them somewhere else; the exit then behaves as before.
+    internal static Delegate[] ProcessExitHandlers()
+    {
+        try { return (ProcessExitField?.GetValue(AppDomain.CurrentDomain) as Delegate)?.GetInvocationList() ?? []; }
+        catch { return []; }
+    }
+
+    internal static bool IsComponentUninitializer(Delegate handler) =>
+        handler is EventHandler && handler.Target is Stack &&
+        handler.Method.Name == "SingletonDomainUnload" && handler.Method.DeclaringType?.Name == "ModuleUninitializer";
+
+    // Runs each C++/CLI module cleanup until its stack is empty. Every call takes cleanups off the stack before it
+    // runs them, so a failure only stops that call; the next one goes on with the rest. A cleanup that stays on the
+    // stack after failing is dropped, because the process is ending anyway. Other handlers are left alone.
+    internal static int DrainComponentUninitializers(IEnumerable<Delegate> handlers, object? sender, EventArgs arguments, Action<Exception> report)
+    {
+        int failures = 0;
+        foreach (var handler in handlers)
+        {
+            if (!IsComponentUninitializer(handler)) continue;
+            var pending = (Stack)handler.Target!;
+            for (int attempt = 0; attempt < 64 && pending.Count > 0; attempt++)
+            {
+                int before = pending.Count;
+                try { ((EventHandler)handler)(sender, arguments); }
+                catch (Exception error)
+                {
+                    failures++;
+                    try { report(error); } catch { }
+                    if (pending.Count >= before) break;
+                }
+            }
+            if (pending.Count != 0) pending.Clear();
+        }
+        return failures;
+    }
+
+    private static void NoteCleanupFailure(Exception error)
+    {
+        // One line in errors.log; the message stays out of it like in crash reports, the type names the failure.
+        try { (System.Windows.Application.Current as App)?.Store?.Note("The screen recorder's cleanup failed while MayBi was closing; the exit went on normally. " + error.GetType().FullName); }
+        catch { }
+    }
 
     private static Assembly? Resolve(AssemblyLoadContext context, AssemblyName name)
     {

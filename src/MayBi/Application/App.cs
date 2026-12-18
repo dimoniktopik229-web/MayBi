@@ -106,6 +106,7 @@ public sealed partial class App : Application
     {
         // A maybi:// setup link is handled before every other argument and never mixed with them.
         if(SetupLinkInbox.TryHandle(args))return;
+        if(CaptureExitTests.TryRunProbe(args))return;
         if(LocalMediaRegistration.TryHandle(args))return;
         if(TryRemoveSteamExplorerRegistration(args))return;
         if(args.Length>0&&args[0]=="--wallpaper-web-host")
