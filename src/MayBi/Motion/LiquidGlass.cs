@@ -223,6 +223,15 @@ internal static class LiquidGlass
     internal static BitmapSource? DemoBend(Forms.Screen screen,Rect device,double radius,double strength)
         =>For(screen) is {} b?Bend(b,device,radius,strength):null;
 
+    // For the design check in CI: the lens over a picture given as the whole monitor's wallpaper.
+    internal static BitmapSource PreviewBend(BitmapSource wallpaper,Rect area,double radius,double strength)
+    {
+        var bgra=new FormatConvertedBitmap(wallpaper,PixelFormats.Bgra32,null,0);
+        int w=bgra.PixelWidth,h=bgra.PixelHeight;var pixels=new byte[w*h*4];bgra.CopyPixels(pixels,w*4,0);
+        var monitor=new Rect(0,0,w,h);
+        return Bend(new Backdrop("preview",pixels,w,h,monitor,monitor,Colors.Black,"Fill"),area,radius,strength);
+    }
+
     private static Backdrop? For(Forms.Screen screen)
     {
         string name=screen.DeviceName;
