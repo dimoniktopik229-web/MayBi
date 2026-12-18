@@ -96,6 +96,7 @@ public sealed partial class SettingsWindow : StableWindow
         pageHeader.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         pageHeader.RowDefinitions.Add(new(){Height=GridLength.Auto});
         pageHeader.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        pageHeader.RowDefinitions.Add(new(){Height=GridLength.Auto});Grid.SetRow(pageTabsHost,2);Grid.SetColumnSpan(pageTabsHost,2);pageHeader.Children.Add(pageTabsHost);
         categoryHeading.Focusable=true;
         KeyboardNavigation.SetIsTabStop(categoryHeading,false);
         AutomationProperties.SetHeadingLevel(categoryHeading,AutomationHeadingLevel.Level1);
@@ -157,9 +158,6 @@ public sealed partial class SettingsWindow : StableWindow
             discardDraft.Content=Localization.Text("Cancel");
             AutomationProperties.SetName(discardDraft,Localization.Text("Cancel"));
             discardDraft.Background=Brushes.Transparent;discardDraft.BorderThickness=new(0);discardDraft.FontWeight=FontWeights.SemiBold;
-            discardDraft.Background=Brushes.Transparent;
-            discardDraft.BorderBrush=WorkspaceRim();
-            discardDraft.BorderThickness=new(1);
         }
         applyDraft.IsEnabledChanged+=(_,_)=>DraftButtonAppearance();
         applyDraft.Click+=(_,_)=>CommitSettings();

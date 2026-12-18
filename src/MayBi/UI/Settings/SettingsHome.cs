@@ -150,6 +150,23 @@ public sealed partial class SettingsWindow
             BorderBrush=contrast?SystemColors.WindowTextBrush:UI.Brush("#33FFFFFF"),BorderThickness=new(1)
         };
         scene.Children.Add(glass);
+        // The mockup's sample desktop: what is playing beside the island and the weather at the right.
+        Border Sample(UIElement child,double radius,Thickness padding)=>new()
+        {
+            Child=child,CornerRadius=new(radius),Padding=padding,IsHitTestVisible=false,VerticalAlignment=VerticalAlignment.Top,
+            Background=contrast?SystemColors.WindowBrush:UI.Brush("#C0181A1F"),
+            BorderBrush=contrast?SystemColors.WindowTextBrush:UI.Brush("#33FFFFFF"),BorderThickness=new(1)
+        };
+        var ink=contrast?SystemColors.WindowTextBrush:Brushes.White;
+        var playing=Sample(UI.Caption("\u266B  "+Localization.Text("Now playing"),11,ink),12,new(12,5,12,5));
+        playing.HorizontalAlignment=HorizontalAlignment.Left;
+        var forecast=new StackPanel();
+        forecast.Children.Add(UI.Caption("\u2600  22\u00B0",22,ink));
+        forecast.Children.Add(UI.Caption("Cloudy",11,ink));
+        var weather=Sample(forecast,16,new(18,12,22,12));
+        weather.HorizontalAlignment=HorizontalAlignment.Right;weather.VerticalAlignment=VerticalAlignment.Center;weather.Margin=new(0,0,16,0);
+        MayFinderAppearance.Preserve(playing);MayFinderAppearance.Preserve(weather);
+        scene.Children.Add(playing);scene.Children.Add(weather);
         var card=new Border{Child=scene,CornerRadius=new(18),Margin=new(0,0,0,14),BorderThickness=new(1),
             BorderBrush=contrast?SystemColors.WindowTextBrush:UI.Brush("#33FFFFFF"),
             Background=contrast?SystemColors.WindowBrush:new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill}};
@@ -162,6 +179,9 @@ public sealed partial class SettingsWindow
         {
             if(!e.WidthChanged||e.NewSize.Width<300)return;
             scene.Clip=new RectangleGeometry(new Rect(e.NewSize),17,17);
+            // Narrow windows keep only the summary card and the desktop itself.
+            playing.Visibility=weather.Visibility=e.NewSize.Width>=720?Visibility.Visible:Visibility.Collapsed;
+            playing.Margin=new(e.NewSize.Width/2+100,8,0,0);
             if(contrast)return;
             desk=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,e.NewSize);
             desk.Paint(Draft);picture.Child=desk;
@@ -191,7 +211,10 @@ public sealed partial class SettingsWindow
             return chip;
         }
         row.Children.Add(Chip("Theme",Localization.Text(index>=0?AppearanceTheme.Labels[index]:s.MayFinderStyle)));
-        row.Children.Add(Chip("Accent",ThemePalette.Hex(ThemeSurface.Settings,s),Accessibility.HighContrast?SystemColors.HighlightBrush:ThemePalette.AccentBrush(ThemeSurface.Settings,s)));
+        // Until an accent is picked the window itself is peach, so say that rather than the stored default.
+        bool peach=ThemePalette.UsesDefault(ThemeSurface.Settings,s);
+        row.Children.Add(Chip("Accent",peach?Localization.Text("Peach"):ThemePalette.Hex(ThemeSurface.Settings,s),
+            Accessibility.HighContrast?SystemColors.HighlightBrush:peach?SettingsTheme.NeutralAccent:ThemePalette.AccentBrush(ThemeSurface.Settings,s)));
         row.Children.Add(Chip("Island shape",Localization.Text(s.Preset=="Mac"?"Notch":"Pill")));
         return row;
     }

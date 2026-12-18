@@ -40,7 +40,7 @@ public sealed partial class SettingsWindow
             strip.Children.Add(button);
             return button;
         }).ToArray();
-        page.Children.Insert(page.Children.IndexOf(sections[0]),strip);
+        strip.Margin=new(0,12,0,-8);pageTabsHost.Content=strip;
         foreach(var section in sections)
         {
             section.Background=Brushes.Transparent;section.BorderThickness=new(0);section.Padding=new(0);
@@ -85,7 +85,7 @@ public sealed partial class SettingsWindow
             strip.Children.Add(button);
             return button;
         }).ToArray();
-        page.Children.Insert(0,strip);
+        strip.Margin=new(0,12,0,-8);pageTabsHost.Content=strip;
         foreach(var section in sections)
         {
             if(section.Tag is "Application library" or WindowsTaskbarSection)

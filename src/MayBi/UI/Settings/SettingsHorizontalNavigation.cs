@@ -89,8 +89,12 @@ public sealed partial class SettingsWindow
     private readonly TextBlock breadcrumb=UI.Caption("",12,SettingsTheme.Quiet);
     private readonly Border categoryBadge=new(){Margin=new(0,0,12,0),VerticalAlignment=VerticalAlignment.Center};
 
+    // The mockups keep a page's tabs above its preview, so they live in the pinned header.
+    private readonly ContentControl pageTabsHost=new(){IsTabStop=false};
+
     private void ShowPagePlace(string id)
     {
+        pageTabsHost.Content=null;
         var group=SidebarGroups.FirstOrDefault(candidate=>candidate.Pages.Contains(id));
         breadcrumb.Text=group.Key==null?CategoryTitle(id):Localization.Text(SidebarLabelKey(group.Label))+"  ›  "+CategoryTitle(id);
         var art=CatalogPicture(id=="Home"?"group-home":group.Key==null?"page-"+id:"group-"+SidebarGroupPicture(group.Key));
