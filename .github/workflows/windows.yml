@@ -39,6 +39,23 @@ jobs:
           if (-not $process.WaitForExit(360000)) { $process.Kill($true); Write-Warning 'The island audit did not finish in 6 minutes.' }
           Get-Content -LiteralPath (Join-Path $dir 'integration-report.txt') -ErrorAction SilentlyContinue | Write-Output
           Write-Output ('Pictures: ' + @(Get-ChildItem -LiteralPath $dir -Filter *.png -ErrorAction SilentlyContinue).Count)
+      - name: Measure island hover timing
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        timeout-minutes: 6
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP 'maybi/MayBi.exe'
+          foreach ($mode in @('plain', 'glass')) {
+            $dir = Join-Path $env:RUNNER_TEMP ('hover-' + $mode)
+            $arguments = @('--isolated-diagnostics', '--diagnostics', ('"' + $dir + '"'), '--hover-responsiveness-only')
+            if ($mode -eq 'glass') { $arguments += '--with-glass' }
+            $process = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
+            if (-not $process.WaitForExit(120000)) { $process.Kill($true); Write-Warning "Hover timing ($mode) did not finish in 2 minutes." }
+            Write-Output "HOVER-TIMING $mode"
+            Get-Content -LiteralPath (Join-Path $dir 'hover-timing.json') -ErrorAction SilentlyContinue | Write-Output
+            Get-Content -LiteralPath (Join-Path $dir 'integration-report.txt') -ErrorAction SilentlyContinue | Select-String -Pattern 'FAIL|paused' | Write-Output
+          }
       # The same pictures as text in the log, for reviewers whose network can reach the log but not artifact storage.
       - name: Print island pictures into the log
         if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
