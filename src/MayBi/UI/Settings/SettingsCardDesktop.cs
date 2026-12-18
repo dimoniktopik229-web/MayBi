@@ -23,7 +23,7 @@ public sealed partial class SettingsWindow
     private FrameworkElement CardDesktop(string category)
     {
         double height=CardDesktopHeight;
-        var desk=CardDesktopScene(height,category=="MayDock"?640:1280);desk.Height=height;
+        var desk=CardDesktopScene(height,category=="MayDock"?820:1280);desk.Height=height;
         desk.CapsuleIsland=category is "MayDock" or "MayStage" or "Wallpapers" or "DesktopTools";
         desk.ShowDockSize=category=="MayDock";
         var surface=CardSurface(category,Draft,panelPreviewSettings);
