@@ -91,10 +91,10 @@ public sealed partial class SettingsWindow
             var glyph=CatalogPicture("group-"+SidebarGroupPicture(key)) is {} art?CatalogImage(art,36,36):NavigationGlyph(SidebarGroupIcon(key).Image,SidebarGroupIcon(key).Fallback,24);
             glyph.HorizontalAlignment=HorizontalAlignment.Center;
             content.Children.Add(glyph);
-            var title=UI.Caption(Localization.Text(label),11,SettingsTheme.Quiet);
+            var title=UI.Caption(Localization.Text(SidebarLabelKey(label)),11,SettingsTheme.Quiet);
             title.TextAlignment=TextAlignment.Center;title.TextWrapping=TextWrapping.Wrap;title.Margin=new(0,6,0,0);
             content.Children.Add(title);
-            grid.Children.Add(HomeTile("home-section:"+key,Localization.Text(label),content,pages[0]));
+            grid.Children.Add(HomeTile("home-section:"+key,Localization.Text(SidebarLabelKey(label)),content,pages[0]));
         }
         grid.SizeChanged+=(_,e)=>grid.Columns=Math.Clamp((int)(e.NewSize.Width/(96*Accessibility.TextScale)),3,SidebarGroups.Length);
         return grid;
