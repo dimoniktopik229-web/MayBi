@@ -239,7 +239,20 @@ internal sealed partial class MayFinderWidgets
         grid.ColumnDefinitions[4].Width=GridLength.Auto;
         var icon=new MayFinderNetworkIcon(item.Pid,diagnostics,24);grid.Children.Add(icon);
         var (name,track)=ProcessLabel(grid,"down");
-        name.FontSize=12.5;name.LineHeight=16;name.FontWeight=FontWeights.Medium;track.Width=120;track.HorizontalAlignment=HorizontalAlignment.Left;track.Margin=new(0,3,0,0);
+        name.FontSize=12.5;name.LineHeight=16;name.FontWeight=FontWeights.Medium;
+        const double trackWidth=120;
+        track.Width=trackWidth;track.HorizontalAlignment=HorizontalAlignment.Left;track.Margin=new(0,3,0,0);
+        // Keep the whole share bar visible and equally wide for every app, even
+        // when a short rate leaves more space for that row's name.
+        var columns=grid.ColumnDefinitions;
+        grid.SizeChanged+=(_,e)=>
+        {
+            if(!e.WidthChanged)return;
+            double available=Math.Max(0,e.NewSize.Width-columns[0].Width.Value-columns[1].Width.Value-columns[3].Width.Value);
+            // The standard panel has room for a 120 DIP track and 90 DIP rates.
+            columns[4].MaxWidth=Math.Min(90,available/2);
+            track.Width=Math.Min(trackWidth,available-columns[4].MaxWidth);
+        };
         var values=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
         var down=NetworkText("",11.5,true);down.FontWeight=FontWeights.SemiBold;down.LineHeight=14;down.HorizontalAlignment=HorizontalAlignment.Right;
         var up=NetworkText("",10,true);up.FontWeight=FontWeights.Medium;up.Foreground=MayFinderAppearance.Muted;up.LineHeight=13;up.HorizontalAlignment=HorizontalAlignment.Right;

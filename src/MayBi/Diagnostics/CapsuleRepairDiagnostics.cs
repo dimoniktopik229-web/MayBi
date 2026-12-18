@@ -58,6 +58,13 @@ internal static class CapsuleRepairDiagnostics
             int slotBefore=finder.DiagnosticSlotRefreshes,keyboardBefore=finder.DiagnosticKeyboardRefreshes;
             finder.Widgets.SetNetworkFixture(new[]{syntheticAdapter},[]);
             Check("a synthetic network sample refreshes only the network capsule, not keyboard polling",finder.DiagnosticSlotRefreshes==slotBefore+1&&finder.DiagnosticKeyboardRefreshes==keyboardBefore);
+            // Exercise recovery without accessing a real process or the shell.
+            var process=new NetworkProcessIdentity(42,100,"synthetic.exe");
+            var icon=new DrawingImage();int loads=0;
+            var icons=new NetworkProcessIconCache(_=>Task.FromResult<ImageSource?>(++loads==1?null:icon));
+            Check("a temporary icon miss is throttled, retried and replaced by a cached image",
+                await icons.Get(process,0)==null&&await icons.Get(process,1000)==null&&loads==1
+                &&ReferenceEquals(await icons.Get(process,240_000),icon)&&ReferenceEquals(await icons.Get(process,480_000),icon)&&loads==2);
             s.MayFinderLeftSlot="Weather";app.ChangeSettings();await Settle();
             app.ShowSettings("ActivityCapsules");await Settle();
             var retainedLeft=finder.TrafficWindow.Content;var retainedControls=finder.ToolsWindow.Content;
