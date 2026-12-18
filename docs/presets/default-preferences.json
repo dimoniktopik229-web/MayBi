@@ -840,6 +840,7 @@
   "MayDockHoverAnimationMs": 180,
   "MayDockHideAnimationMs": 240,
   "MayDockIconStyle": "Rounded",
+  "MayDockIconColor": "Colored",
   "MayDockSharedAppIcons": false,
   "MayDockLibraryEnabled": true,
   "MayDockLibraryColumns": 7,
