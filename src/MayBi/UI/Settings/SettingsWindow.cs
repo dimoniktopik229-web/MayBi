@@ -162,7 +162,7 @@ public sealed partial class SettingsWindow : StableWindow
         applyDraft.IsEnabledChanged+=(_,_)=>DraftButtonAppearance();
         applyDraft.Click+=(_,_)=>CommitSettings();
         discardDraft.Click+=(_,_)=>DiscardSettingsDraft();
-        var scaledBody=InitializeSettingsContentScale(bodyLayout,saveActions);
+        var scaledBody=InitializeSettingsContentScale(bodyLayout,saveStatus);
         Grid.SetRow(scaledBody,2);root.Children.Add(scaledBody);
         saveActions.Children.Add(discardDraft);saveActions.Children.Add(applyDraft);
         UpdateDraftActions();

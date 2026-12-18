@@ -14,7 +14,7 @@ public sealed partial class SettingsWindow
     private readonly TextBlock settingsScaleLabel=UI.Text("",12,SettingsTheme.Bone);
     private Button decreaseSettingsScale=null!,increaseSettingsScale=null!;
 
-    private FrameworkElement InitializeSettingsContentScale(Grid body,WrapPanel actions)
+    private FrameworkElement InitializeSettingsContentScale(Grid body,Panel actions)
     {
         // Keep the shared title bar and its native hit-test area outside the transform.
         // At high zoom, let the body pan instead of squeezing the form behind the sidebar.
@@ -48,8 +48,11 @@ public sealed partial class SettingsWindow
         settingsScaleLabel.TextWrapping=TextWrapping.NoWrap;
         settingsScaleLabel.ToolTip=Localization.Text("Settings content scale (Ctrl + mouse wheel)");
         var controls=UI.Row(decreaseSettingsScale,settingsScaleLabel,increaseSettingsScale);
-        controls.VerticalAlignment=VerticalAlignment.Center;
-        actions.Children.Add(controls);
+        // One pill, as in the mockups, beside the change counter.
+        var pill=new Border{Child=controls,CornerRadius=new(16),Padding=new(3,1,3,1),Margin=new(10,0,0,0),HorizontalAlignment=HorizontalAlignment.Left,
+            BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,VerticalAlignment=VerticalAlignment.Center};
+        foreach(var button in new[]{decreaseSettingsScale,increaseSettingsScale}){button.Background=Brushes.Transparent;button.BorderThickness=new(0);}
+        actions.Children.Add(pill);
 
         // Consume the tunneling event before slider handlers and page scrolling, even at a limit.
         PreviewMouseWheel+=(_,e)=>

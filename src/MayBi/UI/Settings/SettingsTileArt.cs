@@ -163,7 +163,8 @@ public sealed partial class SettingsWindow
             description.Margin=new(0,3,0,0);
             copy.Children.Add(description);
         }
-        if(current=="Appearance")
+        // Mockup 7: coloured badges. The island pages keep their art, which the native checks read.
+        if(current is not ("Controls" or "Content" or "Visibility"))
         {
             var badge=SettingsRowIcons.SectionBadge(section,AppearanceGlyph(SettingsIllustrations.SectionIcon(section),17,Brushes.White));
             badge.Margin=new(0,0,12,0);DockPanel.SetDock(badge,Dock.Left);
