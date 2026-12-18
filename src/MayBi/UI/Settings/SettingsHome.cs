@@ -42,7 +42,7 @@ public sealed partial class SettingsWindow
     private static TextBlock HomeSectionHeading(string text)
     {
         var heading=UI.Caption(text,14,SettingsTheme.Bone);
-        heading.FontFamily=SettingsTheme.Display;heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(2,0,0,5);
+        heading.FontFamily=SettingsTheme.Display;heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(2,0,0,3);
         AutomationProperties.SetHeadingLevel(heading,AutomationHeadingLevel.Level2);
         return heading;
     }
@@ -52,7 +52,7 @@ public sealed partial class SettingsWindow
         var button=UI.CaptionButton(name,()=>NavigateFromSettingsNavigation(category));
         AutomationProperties.SetAutomationId(button,identity);
         UI.Named(button,name);
-        button.Content=content;button.Tag=new CornerRadius(12);button.Margin=new(0,0,8,8);button.Padding=new(10);
+        button.Content=content;button.Tag=new CornerRadius(12);button.Margin=new(0,0,8,5);button.Padding=new(6,5,6,5);
         button.Background=HomeSurface();button.BorderBrush=SettingsTheme.Line;button.BorderThickness=new(1);
         button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         return button;
@@ -60,7 +60,7 @@ public sealed partial class SettingsWindow
 
     private UniformGrid HomeRecentPages()
     {
-        var grid=new UniformGrid{Columns=4,Margin=new(0,0,-8,6)};
+        var grid=new UniformGrid{Columns=4,Margin=new(0,0,-8,2)};
         UI.LocalizedName(grid,"Recent pages");
         foreach(var id in recentPages)
         {
@@ -88,15 +88,15 @@ public sealed partial class SettingsWindow
         foreach(var (key,label,pages) in SidebarGroups)
         {
             var content=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};
-            var glyph=CatalogPicture("group-"+SidebarGroupPicture(key)) is {} art?CatalogImage(art,36,36):NavigationGlyph(SidebarGroupIcon(key).Image,SidebarGroupIcon(key).Fallback,24);
+            var glyph=CatalogPicture("group-"+SidebarGroupPicture(key)) is {} art?CatalogImage(art,30,30):NavigationGlyph(SidebarGroupIcon(key).Image,SidebarGroupIcon(key).Fallback,24);
             glyph.HorizontalAlignment=HorizontalAlignment.Center;
             content.Children.Add(glyph);
             var title=UI.Caption(Localization.Text(SidebarLabelKey(label)),11,SettingsTheme.Quiet);
-            title.TextAlignment=TextAlignment.Center;title.TextWrapping=TextWrapping.Wrap;title.Margin=new(0,6,0,0);
+            title.TextAlignment=TextAlignment.Center;title.TextWrapping=TextWrapping.Wrap;title.Margin=new(0,3,0,0);
             content.Children.Add(title);
             grid.Children.Add(HomeTile("home-section:"+key,Localization.Text(SidebarLabelKey(label)),content,pages[0]));
         }
-        grid.SizeChanged+=(_,e)=>grid.Columns=Math.Clamp((int)(e.NewSize.Width/(96*Accessibility.TextScale)),3,SidebarGroups.Length);
+        grid.SizeChanged+=(_,e)=>grid.Columns=Math.Clamp((int)(e.NewSize.Width/(88*Accessibility.TextScale)),3,SidebarGroups.Length);
         return grid;
     }
 
@@ -128,23 +128,23 @@ public sealed partial class SettingsWindow
     private Border HomeHero()
     {
         bool contrast=Accessibility.HighContrast;
-        var scene=new Grid{Height=Math.Round(188*Accessibility.TextScale)};
+        var scene=new Grid{Height=Math.Round(150*Accessibility.TextScale)};
         var picture=new Border();scene.Children.Add(picture);
         var summary=new StackPanel();
         var title=UI.Caption("Your MayBi right now",15,contrast?SystemColors.WindowTextBrush:Brushes.White);
         title.FontFamily=SettingsTheme.Display;title.FontWeight=FontWeights.Bold;
         summary.Children.Add(title);
-        var chips=new ContentControl{Focusable=false,Margin=new(0,8,0,0),Content=HomeChips()};
+        var chips=new ContentControl{Focusable=false,Margin=new(0,5,0,0),Content=HomeChips()};
         summary.Children.Add(chips);
         var setup=UI.CaptionButton("Run quick setup",OpenQuickSetup,true);
         setup.Content=Localization.Text("Quick setup");
         UI.Named(setup,(string)setup.Content);
-        setup.HorizontalAlignment=HorizontalAlignment.Left;setup.Margin=new(0,10,0,0);
+        setup.HorizontalAlignment=HorizontalAlignment.Left;setup.Margin=new(0,6,0,0);
         setup.Padding=new(12,5,12,5);setup.MinHeight=30;setup.Tag=new CornerRadius(15);setup.FontWeight=FontWeights.SemiBold;
         summary.Children.Add(setup);
         var glass=new Border
         {
-            Child=summary,CornerRadius=new(16),Padding=new(16,12,16,12),Margin=new(14),
+            Child=summary,CornerRadius=new(16),Padding=new(14,8,14,8),Margin=new(10),
             HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,
             Background=contrast?SystemColors.WindowBrush:UI.Brush("#C0181A1F"),
             BorderBrush=contrast?SystemColors.WindowTextBrush:UI.Brush("#33FFFFFF"),BorderThickness=new(1)

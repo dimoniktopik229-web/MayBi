@@ -186,6 +186,13 @@ internal static class SettingsControlsAudit
             foreach(string id in Pages.Prepend("Home").Append("Home"))
             {
                 window.OpenCategory(id);await Task.Delay(700);window.UpdateLayout();
+                if(id=="Home")
+                {
+                    var sections=Diagnostics.Descendants(scroll).OfType<UniformGrid>().Single(grid=>UI.Identity(grid)=="All sections");
+                    double bottom=sections.TranslatePoint(new Point(0,sections.ActualHeight),scroll).Y;
+                    check($"Home at 1230x750 shows all sections above the fold ({bottom:0} of {scroll.ViewportHeight:0})",
+                        sections.IsVisible&&sections.Columns==sections.Children.Count&&scroll.VerticalOffset==0&&bottom<=scroll.ViewportHeight+1);
+                }
                 Shot(window,Path.Combine(directory,id+".png"));
                 double wanted=Math.Min(220,scroll.ScrollableHeight);
                 if(wanted<=16){check($"INFO {id}: nothing to scroll",true);continue;}

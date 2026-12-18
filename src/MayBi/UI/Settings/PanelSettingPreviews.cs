@@ -27,7 +27,8 @@ internal static partial class PanelSettingPreviews
             Separate running applications|MayDockSeparateRunning
             Click active app to minimize|MayDockClickMinimize
             Keep clear of Windows taskbar|MayDockRespectTaskbar
-            Show names under app icons|MayDockShowNames
+            Dock icon labels|MayDockLabelMode
+            Dock background material|MayDockMaterial
             MayDock screen|MayDockMonitor
             Dock screen edge|MayDockEdge
             Dock visibility|MayDockVisibility

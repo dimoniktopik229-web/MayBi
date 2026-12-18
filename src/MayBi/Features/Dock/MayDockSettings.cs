@@ -12,7 +12,12 @@ public sealed partial class Settings
     public bool MayDockShowRunning {get;set;}=true;
     public bool MayDockSeparateRunning {get;set;}=true;
     public bool MayDockMagnify {get;set;}=true;
-    public bool MayDockShowNames {get;set;}
+    private string? mayDockLabelMode;
+    public string MayDockLabelMode {get=>mayDockLabelMode??"Never";set=>mayDockLabelMode=value;}
+    // Read old preferences once. An explicit mode wins regardless of JSON property order.
+    [System.Text.Json.Serialization.JsonInclude]
+    internal bool MayDockShowNames {set=>mayDockLabelMode??=value?"Always":"Never";}
+    public string MayDockMaterial {get;set;}="Glass";
     public bool MayDockClickMinimize {get;set;}=true;
     public bool MayDockRespectTaskbar {get;set;}=true;
     public string MayDockEdge {get;set;}="Bottom";
@@ -56,8 +61,7 @@ public sealed partial class Settings
         // Migrate it once; a later explicit Desktop choice stays persistent.
         if(MayDockDesignVersion<2){if(MayStageVisibility=="Desktop")MayStageVisibility="Smart";MayDockDesignVersion=2;}
         MayDockIdleOpacity=Math.Clamp(MayDockIdleOpacity,20,100);MayDockHoverAnimationMs=Math.Clamp(MayDockHoverAnimationMs,60,500);MayDockHideAnimationMs=Math.Clamp(MayDockHideAnimationMs,80,650);
-        MayDockIconStyle=MayDockIconStyle is "Rounded" or "Original"?MayDockIconStyle:"Rounded";
-        MayDockIconColor=MayDockIconColor is "Accent" or "Muted"?MayDockIconColor:"Colored";
+        MayDockDisplayProfilePolicy.NormalizeAppearance(this);
         NormalizeMayDockLibrary();
         MayDockEdge=DockPlacement.Edges.Contains(MayDockEdge)?MayDockEdge:"Bottom";
         MayDockMonitor??="";MayStageMonitor??="";

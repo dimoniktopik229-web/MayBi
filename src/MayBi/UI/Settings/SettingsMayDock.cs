@@ -87,15 +87,16 @@ public sealed partial class SettingsWindow
         if(!shared.MayDockIndependentDisplays)SelectPanelOption(placement,"MayDock screen",PanelMonitorOptions(s.MayDockMonitor),s.MayDockMonitor,v=>s.MayDockMonitor=v);
         SelectPanelOption(placement,"Dock screen edge",DockPlacement.Edges.Select(x=>(x,x)).ToArray(),s.MayDockEdge,v=>s.MayDockEdge=v);
         SelectPanelOption(placement,"Dock visibility",PanelVisibilityModes,s.MayDockVisibility,v=>s.MayDockVisibility=v);
-        fine.Children.Add(Check("Show names under app icons",s.MayDockShowNames,v=>s.MayDockShowNames=v));
         fine.Children.Add(Check("Grayscale icons while idle",s.MayDockIdleMonochrome,v=>s.MayDockIdleMonochrome=v));
         AddArcDials(style,("Dock icon size",s.MayDockIconSize,28,76,v=>s.MayDockIconSize=(int)v," px",2),
             ("Dock icon spacing",s.MayDockSpacing,2,14,v=>s.MayDockSpacing=(int)v," px",1));
-        SelectPanelOption(style,"Dock icon style",new[]{("Rounded","Rounded app icons"),("Original","Original app icons")},s.MayDockIconStyle,v=>s.MayDockIconStyle=v);
+        SelectPanelOption(style,"Dock icon style",[("Rounded","Rounded"),("Circle","Circle"),("Square","Square"),("Original","Original")],s.MayDockIconStyle,v=>s.MayDockIconStyle=v);
         SelectPanelOption(style,"Dock icon color",new[]{("Colored","Colored"),("Accent","Follow accent"),("Muted","Subdued")},s.MayDockIconColor,v=>s.MayDockIconColor=v);
+        SelectPanelOption(style,"Dock icon labels",[("Always","Always"),("Hover","On hover"),("Never","Never")],s.MayDockLabelMode,v=>s.MayDockLabelMode=v);
+        SelectPanelOption(style,"Dock background material",[("Glass","Glass"),("Acrylic","Acrylic"),("Solid","Solid")],s.MayDockMaterial,v=>s.MayDockMaterial=v);
+        AddSlider(style,"Dock corner radius",s.MayDockCornerRadius,12,36,v=>s.MayDockCornerRadius=(int)v," px",2);
+        AddSlider(style,"Dock opacity",s.MayDockOpacity,65,100,v=>s.MayDockOpacity=(int)v,"%",1);
         fine.Children.Add(Check("Unified Dock and library icons",shared.MayDockSharedAppIcons,v=>shared.MayDockSharedAppIcons=v));
-        AddSlider(fine,"Dock opacity",s.MayDockOpacity,65,100,v=>s.MayDockOpacity=(int)v,"%",1);
-        AddSlider(fine,"Dock corner radius",s.MayDockCornerRadius,12,36,v=>s.MayDockCornerRadius=(int)v," px",2);
         AddSlider(fine,"Idle icon opacity",s.MayDockIdleOpacity,20,100,v=>s.MayDockIdleOpacity=(int)v,"%",5);
         fine.Children.Add(Check("Show dock rail while idle",s.MayDockIdleRail,v=>s.MayDockIdleRail=v));
         SelectPanelOption(items,"Running applications",[("Off","Do not show"),("Mixed","With pinned apps"),("Group","Separate group")],
