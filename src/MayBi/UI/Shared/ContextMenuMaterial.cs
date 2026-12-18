@@ -24,6 +24,11 @@ internal static class ContextMenuMaterial
         "PreviewStyle",typeof(string),typeof(ContextMenuMaterial),new FrameworkPropertyMetadata(null,FrameworkPropertyMetadataOptions.Inherits));
     public static string? GetPreviewStyle(DependencyObject element)=>(string?)element.GetValue(PreviewStyleProperty);
     public static void SetPreviewStyle(DependencyObject element,string? value)=>element.SetValue(PreviewStyleProperty,value);
+    // MayDock menus (mockup A) paint their own DockMenu* resources; see MayDockMenuLook.
+    public static readonly DependencyProperty DockProperty=DependencyProperty.RegisterAttached(
+        "Dock",typeof(bool),typeof(ContextMenuMaterial),new FrameworkPropertyMetadata(false,FrameworkPropertyMetadataOptions.Inherits));
+    public static bool GetDock(DependencyObject element)=>(bool)element.GetValue(DockProperty);
+    public static void SetDock(DependencyObject element,bool value)=>element.SetValue(DockProperty,value);
     internal sealed record Palette(string Fill,string Selection,string Style);
     private static readonly DependencyProperty PaletteProperty=DependencyProperty.RegisterAttached(
         "Palette",typeof(Palette),typeof(ContextMenuMaterial),new PropertyMetadata(null));
@@ -83,6 +88,8 @@ internal static class ContextMenuMaterial
         internal string Status {get;private set;}="Menu is closed";
         private bool IsOpen=>menu is ContextMenu context?context.IsOpen:((MenuItem)menu).IsSubmenuOpen;
         private Palette? CustomPalette=>menu.GetValue(PaletteProperty) as Palette;
+        private bool Dock=>GetDock(menu);
+        private int CornerRadius=>Dock||GlassStyle?16:Radius;
         private bool GlassStyle=>!Accessibility.HighContrast&&(GetPreviewStyle(menu)??App.Current?.Settings?.ContextMenuStyle)=="Glass";
         private FrameworkElement? Surface=>menu is ContextMenu?menu:(menu.Template?.FindName("PART_Popup",menu) as Popup)?.Child as FrameworkElement;
         internal State(Control menu)
@@ -94,6 +101,7 @@ internal static class ContextMenuMaterial
         }
         private void Paint()
         {
+            if(Dock){MayDockMenuLook.Paint(menu,Active);return;}
             bool high=Accessibility.HighContrast,light=MayFinderAppearance.Light;
             bool glass=GlassStyle;SetGlass(menu,glass);
             var palette=high?null:CustomPalette;
@@ -118,7 +126,7 @@ internal static class ContextMenuMaterial
             if(menu is MenuItem&&args.OriginalSource!=null&&!ReferenceEquals(args.OriginalSource,menu))return;
             if(menu is ContextMenu context)
             {
-                AdjacentContextMenu.FitRoot(context);
+                AdjacentContextMenu.FitRoot(context,Dock?MayDockMenuShadow.Space:null);
                 // Root menus open with the same soft scale-and-fade as submenus.
                 if(context.Template?.FindName("MenuSurface",context) is Border {Child:FrameworkElement rootContent})
                 {
@@ -135,14 +143,14 @@ internal static class ContextMenuMaterial
                     MayFinderPopupMotion.Open(content,new Point(0,.2));
                 }
             }
-            Paint();MenuItemIcons.Fill((ItemsControl)menu,menu.Resources["ControlText"] as Brush??menu.Foreground);menu.SizeChanged-=Sized;menu.SizeChanged+=Sized;
+            Paint();if(!Dock)MenuItemIcons.Fill((ItemsControl)menu,menu.Resources["ControlText"] as Brush??menu.Foreground);menu.SizeChanged-=Sized;menu.SizeChanged+=Sized;
             if(owner==null&&Application.Current is App app){owner=app;owner.SettingsChanged+=SettingsChanged;}
             Schedule();
         }
         private void PrepareSubmenu(object sender,RoutedEventArgs args)
         {
             if(menu is MenuItem item&&item.Template?.FindName("PART_Popup",item) is Popup popup)
-                AdjacentContextMenu.Configure(popup,item);
+                AdjacentContextMenu.Configure(popup,item,Dock?MayDockMenuShadow.Space:null);
         }
         private void SettingsChanged(){ResetMaterial();Paint();Schedule();}
         private void Sized(object sender,SizeChangedEventArgs args)=>Schedule();
@@ -170,7 +178,7 @@ internal static class ContextMenuMaterial
                     source.AddHook(hook);
                 }
                 var conditions=SettingsBackdrop.ReadConditions() with{HighContrast=Accessibility.HighContrast};
-                string style=CustomPalette?.Style??(GlassStyle?"Glass":owner?.Settings?.MayFinderStyle??"Dark");
+                string style=Dock?MayFinderAppearance.EffectiveStyle:CustomPalette?.Style??(GlassStyle?"Glass":owner?.Settings?.MayFinderStyle??"Dark");
                 var next=(style,Motion.SimplifyEffects,conditions);
                 if(policy!=next){ResetMaterial();policy=next;}
                 bool allowed=!suppressed&&MayFinderGlass.NativeAllowed(style,true,Motion.SimplifyEffects,conditions,OperatingSystem.IsWindowsVersionAtLeast(10,0,22000));
@@ -184,13 +192,28 @@ internal static class ContextMenuMaterial
                 }
                 if(!Native.GetWindowRect(source.Handle,out var rect))return;
                 int w=Math.Max(1,rect.Right-rect.Left),h=Math.Max(1,rect.Bottom-rect.Top),resolution=(int)GetDpiForWindow(source.Handle);if(resolution<=0)resolution=96;
-                if(width!=w||height!=h||dpi!=resolution)
+                // MayDock menus keep a transparent margin for their shadow:
+                // the backdrop is clipped to the surface inside it, and the
+                // window keeps its full size so the shadow is not cut off.
+                Rect? inner=Dock?DockSurface(source):null;
+                if(width!=w||height!=h||dpi!=resolution||inner!=dockSurface)
                 {
-                    width=w;height=h;dpi=resolution;double scale=dpi/96d;
-                    var region=MayFinderGlass.RoundedRegion(w,h,GlassStyle?16:Radius,scale);
-                    material?.CopyRegion(region);if(SetWindowRgn(source.Handle,region,true)==0)MayFinderGlass.DeleteObject(region);
+                    width=w;height=h;dpi=resolution;double scale=dpi/96d;dockSurface=inner;
+                    if(inner is Rect r)
+                    {
+                        dockContour=new RectangleGeometry(r,CornerRadius,CornerRadius);dockContour.Freeze();
+                        var region=MayFinderGlass.RoundedRegion(Math.Max(1,(int)Math.Round(r.Width*scale)),Math.Max(1,(int)Math.Round(r.Height*scale)),CornerRadius,scale);
+                        OffsetRgn(region,(int)Math.Round(r.X*scale),(int)Math.Round(r.Y*scale));
+                        material?.CopyRegion(region);MayFinderGlass.DeleteObject(region);
+                    }
+                    else
+                    {
+                        dockContour=null;
+                        var region=MayFinderGlass.RoundedRegion(w,h,CornerRadius,scale);
+                        material?.CopyRegion(region);if(SetWindowRgn(source.Handle,region,true)==0)MayFinderGlass.DeleteObject(region);
+                    }
                 }
-                material?.Update(width,height,GlassStyle?16:Radius,dpi/96d,1);
+                material?.Update(width,height,CornerRadius,dpi/96d,1,dockContour);
                 material?.Opacity(GlassTransparency.NativeOpacity()*diagnosticOpacity);material?.Enabled(allowed);material?.Sync();Paint();
                 if(!allowed)Status="Opaque readable menu fallback; native blur disabled by theme, Eco or system policy.";
                 else if(material?.MaterialActive!=true)Status="Opaque readable menu while native composition is unavailable or pending.";
@@ -199,8 +222,17 @@ internal static class ContextMenuMaterial
             {Release();Paint();Status="Opaque readable menu fallback: "+ex.Message;}
             finally{updating=false;}
         }
+        private Rect? dockSurface;private RectangleGeometry? dockContour;
+        // The menu surface inside the popup window, in DIPs from its top left.
+        private Rect? DockSurface(HwndSource window)
+        {
+            var surface=menu is ContextMenu context?context.Template?.FindName("MenuSurface",context) as FrameworkElement:Surface;
+            if(surface==null||window.RootVisual is not Visual root||!surface.IsDescendantOf(root)||surface.ActualWidth<1||surface.ActualHeight<1)return null;
+            var r=surface.TransformToAncestor(root).TransformBounds(new Rect(surface.RenderSize));
+            return new Rect(Math.Round(r.X,2),Math.Round(r.Y,2),Math.Round(r.Width,2),Math.Round(r.Height,2));
+        }
         private void Release(){var old=material;material=null;old?.Dispose();}
-        private void ResetMaterial(){Release();policy=null;attempted=false;width=height=dpi=0;}
+        private void ResetMaterial(){Release();policy=null;attempted=false;width=height=dpi=0;dockSurface=null;dockContour=null;}
         internal void Suppress(bool value){suppressed=value;ResetMaterial();Paint();Schedule();}
         internal void NativeOpacity(double value){diagnosticOpacity=Math.Clamp(value,0,1);material?.Opacity(GlassTransparency.NativeOpacity()*diagnosticOpacity);}
         private void Closed(object? sender,RoutedEventArgs args){if(menu is ContextMenu||ReferenceEquals(args.OriginalSource,menu))Close();}
@@ -214,6 +246,7 @@ internal static class ContextMenuMaterial
             else
             {
                 foreach(string key in new[]{"ControlText","ControlBorder","SelectionFill","SelectionText","ContextMenuFill","ContextMenuLine","MenuAccent"})menu.Resources.Remove(key);
+                foreach(string key in MayDockMenuLook.ResourceKeys)menu.Resources.Remove(key);
             }
             Status="Menu is closed";
         }
@@ -226,4 +259,5 @@ internal static class ContextMenuMaterial
     }
     [DllImport("user32.dll")]private static extern uint GetDpiForWindow(IntPtr window);
     [DllImport("user32.dll")]private static extern int SetWindowRgn(IntPtr window,IntPtr region,bool redraw);
+    [DllImport("gdi32.dll")]private static extern int OffsetRgn(IntPtr region,int x,int y);
 }

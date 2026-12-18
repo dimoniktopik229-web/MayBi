@@ -443,7 +443,7 @@ public sealed partial class SettingsWindow
             words.AddRange(new[]{category.Title,Localization.Text(category.Title),category.Terms,Localization.Text(category.Description)});
             foreach(var page in category.Sections??Array.Empty<string>())words.AddRange(new[]{page,Localization.Text(page)});
         }
-        if(group!=null && SidebarGroups.FirstOrDefault(g=>g.Key==group).Label is {} label)words.AddRange(new[]{label,Localization.Text(label)});
+        if(group!=null)words.Add(SidebarGroupTerms(id));
         sidebarEntries.Add(new(id,row,group,SidebarText(string.Join(' ',words))));
     }
 
