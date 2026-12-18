@@ -91,7 +91,7 @@ public sealed partial class SettingsWindow
             var glyph=CatalogPicture("group-"+SidebarGroupPicture(key)) is {} art?CatalogImage(art,30,30):NavigationGlyph(SidebarGroupIcon(key).Image,SidebarGroupIcon(key).Fallback,24);
             glyph.HorizontalAlignment=HorizontalAlignment.Center;
             content.Children.Add(glyph);
-            var title=UI.Caption(Localization.Text(SidebarLabelKey(label)),11,SettingsTheme.Quiet);
+            var title=UI.Caption(SidebarLabelKey(label),11,SettingsTheme.Quiet);
             title.TextAlignment=TextAlignment.Center;title.TextWrapping=TextWrapping.Wrap;title.Margin=new(0,3,0,0);
             content.Children.Add(title);
             grid.Children.Add(HomeTile("home-section:"+key,Localization.Text(SidebarLabelKey(label)),content,pages[0]));
