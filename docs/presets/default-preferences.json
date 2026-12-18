@@ -95,6 +95,7 @@
   "CoverGestures": true,
   "GlassStyle": false,
   "SettingsMaterial": "Solid",
+  "SettingsContentScale": 1.0,
   "SettingsShowAll": false,
   "LiveActivity": true,
   "ClosedMediaIcon": "Artwork",
