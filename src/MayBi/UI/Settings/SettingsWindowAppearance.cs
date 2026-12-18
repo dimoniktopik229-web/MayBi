@@ -63,11 +63,45 @@ public sealed partial class SettingsWindow
         page.Children.Add(WindowRow("Row density",density));
         var wheel=Check("Zoom with Ctrl and mouse wheel",Draft.SettingsWheelZoom,v=>Draft.SettingsWheelZoom=v);
         wheel.Content=null;
-        page.Children.Add(WindowRow("Zoom with Ctrl and mouse wheel",wheel));
+        var behavior=new StackPanel();
+        behavior.Children.Add(WindowRow("Zoom with Ctrl and mouse wheel",wheel));
         BuildAppearanceRows([Array.Find(AppearanceGroups,group=>group.Section=="Settings material")!],editors);
+        var size=page.Children.OfType<FrameworkElement>().ToArray();
+        page.Children.Add(behavior);
+        ArrangeWindowTabs(size,behavior);
     }
 
     private ArcDial? contentScaleDial;
+    private int windowTab;
+
+    // Mockup 5: "Size and view" and "Behavior" above the preview.
+    private void ArrangeWindowTabs(FrameworkElement[] size,FrameworkElement behavior)
+    {
+        var strip=new WrapPanel{Margin=new(0,12,0,-8)};
+        var buttons=new[]{"Size and view","Behavior"}.Select((label,i)=>
+        {
+            var button=UI.CaptionButton(label,()=>selectDockTab?.Invoke(i));
+            button.Padding=new(8,6,8,6);button.Margin=new(0,0,10,4);button.BorderThickness=new(0,0,0,2);button.Background=Brushes.Transparent;
+            AutomationProperties.SetAutomationId(button,"window-tab-"+i);
+            strip.Children.Add(button);
+            return button;
+        }).ToArray();
+        pageTabsHost.Content=strip;
+        selectDockTab=selected=>
+        {
+            windowTab=selected;
+            foreach(var element in size)element.Visibility=selected==0?Visibility.Visible:Visibility.Collapsed;
+            behavior.Visibility=selected==1?Visibility.Visible:Visibility.Collapsed;
+            for(int i=0;i<buttons.Length;i++)
+            {
+                buttons[i].BorderBrush=selected==i?SettingsTheme.NeutralAccent:Brushes.Transparent;
+                buttons[i].Foreground=selected==i?SettingsTheme.Bone:SettingsTheme.Quiet;
+                AutomationProperties.SetItemStatus(buttons[i],selected==i?Localization.Text("Selected"):"");
+            }
+        };
+        selectDockTab(windowTab);
+    }
+
     private static readonly string[] RowDensities=["Spacious","Normal","Compact"];
 
     private FrameworkElement WindowRow(string label,FrameworkElement control)

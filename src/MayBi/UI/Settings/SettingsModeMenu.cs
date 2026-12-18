@@ -12,23 +12,20 @@ public sealed partial class SettingsWindow
 {
     private Action? paintModeBar;
 
-    // Top bar: two compact buttons. The mode button shows how MayBi behaves now and opens a menu to
-    // switch it; the preset button opens the person's own saved presets.
+    // Top bar: two compact buttons. The display button says which screen the page's settings are for;
+    // the preset button opens the PC mode and the person's own saved presets.
     private FrameworkElement ModeBar()
     {
-        var modeIcon=new ContentControl{Width=16,Height=16};
-        var modeLabel=UI.Caption("",12,SettingsTheme.Bone);
-        var mode=TopMenuButton("PC mode",modeIcon,modeLabel);
-        mode.ToolTip=Localization.Text("Gaming: economy mode, hiding over fullscreen games and the game boosts in Performance. Normal: full glass and motion.");
-        AutomationProperties.SetAutomationId(mode,"top-mode-menu");
+        var monitorLabel=UI.Caption("",12,SettingsTheme.Bone);
+        var monitor=TopMenuButton("Display to configure",Icons.Create("screen",16,SettingsTheme.Bone),monitorLabel);
+        AutomationProperties.SetAutomationId(monitor,"top-monitor-menu");
         paintModeBar=()=>
         {
-            modeIcon.Content=Icons.Create(GamingMode?"gamepad":"screen",16,GamingMode?SettingsTheme.Lime:SettingsTheme.Bone);
-            modeLabel.Text=Localization.Text(GamingMode?"Gaming":"Normal");
-            AutomationProperties.SetItemStatus(mode,modeLabel.Text);
+            monitorLabel.Text=MonitorCaption(MonitorTarget().Id);
+            AutomationProperties.SetItemStatus(monitor,monitorLabel.Text);
         };
         paintModeBar();
-        mode.Click+=(_,_)=>OpenGlassMenu(mode,ModeMenuItems);
+        monitor.Click+=(_,_)=>OpenGlassMenu(monitor,MonitorMenuItems);
         // Presets sit right beside the mode as one small round button; the tooltip and the menu name it.
         var preset=UI.CaptionButton("Presets",()=>{});
         var presetIcon=Icons.Create("layers",15,SettingsTheme.Bone);
@@ -41,9 +38,9 @@ public sealed partial class SettingsWindow
         UI.Named(preset,Localization.Text("Presets"));
         MayFinderAppearance.Preserve(preset);
         preset.Margin=new(6,0,0,0);
-        preset.Click+=(_,_)=>OpenGlassMenu(preset,PresetMenuItems);
+        preset.Click+=(_,_)=>OpenGlassMenu(preset,close=>ModeMenuItems(close).Append(GlassDivider()).Concat(PresetMenuItems(close)));
         AutomationProperties.SetAutomationId(preset,"top-preset-menu");
-        var bar=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(12,0,0,0),VerticalAlignment=VerticalAlignment.Center,Children={mode,preset}};
+        var bar=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(12,0,0,0),VerticalAlignment=VerticalAlignment.Center,Children={monitor,preset}};
         System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(bar,true);
         Grid.SetColumn(bar,3);
         return bar;
@@ -121,6 +118,41 @@ public sealed partial class SettingsWindow
         yield return GlassRow("gamepad","Gaming","Economy mode, hiding over games and game boosts.",()=>SetGamingMode(true),close,GamingMode);
         yield return GlassDivider();
         yield return GlassRow("settings","Game mode settings",null,()=>NavigateFromSettingsNavigation("Performance"),close);
+    }
+
+    // The screen the current page is about, and how choosing another one is stored.
+    private (string Id,Action<string> Choose) MonitorTarget()
+    {
+        bool apart=Draft.MayDockIndependentDisplays&&current is "MayDock" or "MayStage";
+        if(apart)return (mayDockSettingsMonitor,value=>{mayDockSettingsMonitor=value;OpenCategory(current);});
+        void Store(Action change){change();Save();Navigate(current);}
+        return current switch
+        {
+            "MayDock"=>(Draft.MayDockMonitor,value=>Store(()=>Draft.MayDockMonitor=value)),
+            "MayStage"=>(Draft.MayStageMonitor,value=>Store(()=>Draft.MayStageMonitor=value)),
+            "StartMenu"=>(Draft.StartMenuMonitor,value=>Store(()=>Draft.StartMenuMonitor=value)),
+            _=>(Draft.DisplayMode=="Selected"?Draft.Monitor:"",value=>Store(()=>{Draft.Monitor=value;Draft.DisplayMode=value.Length>0?"Selected":"Primary";}))
+        };
+    }
+
+    private static string MonitorCaption(string id)
+    {
+        int index=Array.FindIndex(System.Windows.Forms.Screen.AllScreens,screen=>screen.DeviceName.Equals(id,StringComparison.OrdinalIgnoreCase));
+        return index<0?Localization.Text("Primary"):Localization.Format("Display {0}",index+1);
+    }
+
+    private IEnumerable<UIElement> MonitorMenuItems(Action close)
+    {
+        var target=MonitorTarget();
+        yield return GlassHeading("Display to configure");
+        yield return GlassRow("screen","Primary display",null,()=>target.Choose(""),close,target.Id.Length==0);
+        var screens=System.Windows.Forms.Screen.AllScreens;
+        for(int i=0;i<screens.Length;i++)
+        {
+            string device=screens[i].DeviceName;
+            yield return GlassRow("screen",Localization.Format("Display {0}",i+1),screens[i].Bounds.Width+" × "+screens[i].Bounds.Height,
+                ()=>target.Choose(device),close,device.Equals(target.Id,StringComparison.OrdinalIgnoreCase));
+        }
     }
 
     private bool GamingMode=>Draft.EcoMode&&Draft.HideFullscreen;

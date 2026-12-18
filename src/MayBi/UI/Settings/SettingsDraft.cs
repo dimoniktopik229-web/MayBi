@@ -33,6 +33,16 @@ internal sealed class SettingsDraft
     }
     internal bool BackupOnApply { get; private set; }
 
+    internal string[] ChangedKeys() => Snapshot(Working).Where(item => !baseline.ContainsKey(item.Key) || !JsonNode.DeepEquals(baseline[item.Key], item.Value))
+        .Select(item => item.Key).ToArray();
+
+    // Puts one edited setting back to its saved value.
+    internal void Revert(string key)
+    {
+        if (Properties.FirstOrDefault(property => property.Name == key) is { } property)
+            property.SetValue(Working, property.GetValue(baseline.Deserialize<Settings>()));
+    }
+
     internal void Stage(Settings candidate, bool needsBackup = false)
     {
         CopyValues(candidate, Working);

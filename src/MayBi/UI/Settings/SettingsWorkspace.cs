@@ -201,14 +201,8 @@ public sealed partial class SettingsWindow
             }
             if (grid == null)
             {
-                grid = new UniformGrid { Columns = 2, Margin = new(-5,0,-5,0) };
-                var tiles = grid;
-                tiles.SizeChanged += (_, _) =>
-                {
-                    // Appearance reads as a list of rows, like the mockups; the other pages keep two columns.
-                    int columns = current != "Appearance" && tiles.ActualWidth >= 450 * Accessibility.TextScale ? 2 : 1;
-                    if (tiles.Columns != columns) tiles.Columns = columns;
-                };
+                // One row per section, as in the mockups.
+                grid = new UniformGrid { Columns = 1, Margin = new(-5,0,-5,0) };
                 page.Children.Add(grid);
             }
             grid.Children.Add(frame);
@@ -263,13 +257,10 @@ public sealed partial class SettingsWindow
             RestoreWorkspaceOverview();
             refreshSettingsLayout?.Invoke();
         };
-        if (current == "Appearance")
-        {
-            // A compact row with a hairline under it instead of a tall tile.
-            frame.MinHeight = 0; frame.Margin = new(0); frame.CornerRadius = new(0);
-            disclosure.SetValue(SectionHeaderHeightProperty, 60d);
-            frame.BorderThickness = new(0,0,0,1); frame.BorderBrush = SettingsTheme.LineSoft;
-        }
+        // A compact row with a hairline under it instead of a tall tile.
+        frame.MinHeight = 0; frame.Margin = new(0); frame.CornerRadius = new(0);
+        disclosure.SetValue(SectionHeaderHeightProperty, 60d);
+        frame.BorderThickness = new(0,0,0,1); frame.BorderBrush = SettingsTheme.LineSoft;
         PaintWorkspaceTile(tile, false);
         if (disclosure.IsExpanded) OpenWorkspaceTile(tile);
     }

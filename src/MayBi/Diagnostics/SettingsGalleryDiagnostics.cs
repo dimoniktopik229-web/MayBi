@@ -782,9 +782,7 @@ internal static class SettingsGalleryDiagnostics
                 AutomationProperties.GetAutomationId(disclosure).StartsWith("section:",StringComparison.Ordinal)).ToArray();
             var left=Bounds(tiles[0]);var right=Bounds(tiles[1]);var sceneBounds=Bounds(stage);
             var tileGrid=(UniformGrid)((Border)tiles[0].Parent).Parent;
-            bool columnsFit=tileGrid.ActualWidth>=450*Accessibility.TextScale;
-            bool arranged=columnsFit?tileGrid.Columns==2&&left.Right<right.Left&&Math.Abs(left.Top-right.Top)<1:
-                tileGrid.Columns==1&&left.Bottom<=right.Top&&Math.Abs(left.Left-right.Left)<1;
+            bool arranged=tileGrid.Columns==1&&left.Bottom<=right.Top&&Math.Abs(left.Left-right.Left)<1;
             check($"Workspace {size.Item1}: opens with a live sample, adaptive collapsed tiles and a right editor",
                 stage.IsVisible&&scene.Child!=null&&editor.IsVisible&&tiles.All(tile=>!tile.IsExpanded)&&
                 sceneBounds.Bottom<=left.Top+1&&arranged&&sceneBounds.Right<Bounds(editor).Left+1);
@@ -793,7 +791,7 @@ internal static class SettingsGalleryDiagnostics
             await Task.Delay(70);window.UpdateLayout();
             var scroll=Find<ScrollViewer>(window,"settings-editor-viewport");
             check($"Workspace {size.Item1}: tiles have a clear outer surface, an inner selection outline and a keyboard focus target",
-                tiles.All(tile=>tile.Parent is Border {Background:SolidColorBrush {Color.A:0}} frame&&frame.BorderThickness==new Thickness(0))&&
+                tiles.All(tile=>tile.Parent is Border {Background:SolidColorBrush {Color.A:0}} frame&&frame.BorderThickness==new Thickness(0,0,0,1))&&
                 tiles[0].Header is Border {Background:null,BorderBrush:SolidColorBrush {Color.A:>0}} selectedTile&&selectedTile.BorderThickness.Left>0&&
                 tiles[1].Header is Border {Background:null,BorderBrush:SolidColorBrush {Color.A:0}}&&
                 AutomationProperties.GetItemStatus(tiles[0])==Localization.Text("Selected")&&

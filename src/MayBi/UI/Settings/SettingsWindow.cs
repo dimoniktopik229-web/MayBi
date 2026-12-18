@@ -256,6 +256,7 @@ public sealed partial class SettingsWindow : StableWindow
         saveIndicator.Fill=Accessibility.HighContrast?SystemColors.WindowTextBrush:error?UI.Brush("#F0B8B2"):SettingsTheme.NeutralAccent;
         retrySave.Visibility=error && current!="AI"?Visibility.Visible:Visibility.Collapsed;
         status.Foreground=Accessibility.HighContrast?SystemColors.WindowTextBrush:error?UI.Brush(MayFinderAppearance.Light?"#9A2420":"#F0B8B2"):MayFinderAppearance.Ink;
+        if(error)status.Visibility=saveIndicator.Visibility=Visibility.Visible;
         Accessibility.Announce(status,Localization.Text(text));status.ToolTip=Localization.Text(text);
     }
     private string CaptureSavedSettings()

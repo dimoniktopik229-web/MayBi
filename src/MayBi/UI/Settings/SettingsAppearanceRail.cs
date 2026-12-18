@@ -518,9 +518,8 @@ public sealed partial class SettingsWindow
     private FrameworkElement AppearanceSettingsMaterial(Settings source)
     {
         // A small Settings window standing on the card's wallpaper; the native comparison opens from a pill in its corner.
-        var preview=CreateSettingsMaterialContents(source,false);
-        preview.Width=520;
-        var window=new Viewbox{Child=preview,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,MaxHeight=172,
+        var preview=SettingsMiniature(source);
+        var window=new Viewbox{Child=preview,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,MaxHeight=232,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,0,0,12)};
         var action=GeneralAction("Preview native Settings window","Preview native Settings window",OpenSettingsMaterialPreview);
         AutomationProperties.SetAutomationId(action,"settings-material-native-preview");
