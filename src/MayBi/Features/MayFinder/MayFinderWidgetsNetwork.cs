@@ -62,11 +62,21 @@ internal sealed partial class MayFinderWidgets
 
     private static string CurrentLook=>MayFinderAppearance.EffectiveStyle+Accessibility.HighContrast;
 
+    private static void AlignNetworkScroll(object sender,RoutedEventArgs args)
+    {
+        // The shared template always reserves its scrollbar column. Put that column
+        // in the flyout's right inset so the cards line up with both header edges.
+        if(sender is StackPanel {Parent:ScrollViewer viewer} &&
+            viewer.Template?.FindName("ScrollGutter",viewer) is ColumnDefinition gutter && gutter.Width.IsAbsolute)
+            viewer.Margin=new(0,0,-gutter.Width.Value,0);
+    }
+
     private void RenderNetwork(StackPanel panel)
     {
         // Arrows and muted captions take their colours when built, so a theme change rebuilds the page.
         if(panel.Tag is not NetworkView view||view.Look!=CurrentLook)
         {
+            panel.Loaded-=AlignNetworkScroll;panel.Loaded+=AlignNetworkScroll;
             view=new();panel.Tag=view;panel.Children.Clear();
             var saved=view;
 
@@ -225,6 +235,8 @@ internal sealed partial class MayFinderWidgets
     private (Grid Row,MayFinderNetworkIcon Icon,TextBlock Name,TextBlock Up,TextBlock Down,ShareTrack Track) AppRow(MayFinderNetworkApp item)
     {
         var grid=ProcessGrid();grid.Height=40;grid.ColumnDefinitions[0].Width=new(24);
+        // Let short rates (especially unavailable counters) give their unused space to the name.
+        grid.ColumnDefinitions[4].Width=GridLength.Auto;
         var icon=new MayFinderNetworkIcon(item.Pid,diagnostics,24);grid.Children.Add(icon);
         var (name,track)=ProcessLabel(grid,"down");
         name.FontSize=12.5;name.LineHeight=16;name.FontWeight=FontWeights.Medium;track.Width=120;track.HorizontalAlignment=HorizontalAlignment.Left;track.Margin=new(0,3,0,0);
@@ -435,9 +447,9 @@ internal sealed partial class MayFinderWidgets
     {
         var body=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
         var name=NetworkText("",12);name.FontWeight=FontWeights.SemiBold;
-        name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;
+        name.TextWrapping=TextWrapping.NoWrap;
         var track=new ShareTrack(tone){Margin=new(0,6,0,0)};
-        body.Children.Add(name);body.Children.Add(track);Grid.SetColumn(body,2);grid.Children.Add(body);
+        body.Children.Add(FitReading(name));body.Children.Add(track);Grid.SetColumn(body,2);grid.Children.Add(body);
         return(name,track);
     }
 
