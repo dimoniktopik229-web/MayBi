@@ -58,7 +58,7 @@ public partial class App
         {
             if(!NetworkCounterSetup.Supported||Environment.ProcessPath==null)return;
             bool otherCopy=await Task.Run(()=>NetworkCounterService.Inspect().Installed&&NetworkCounterProtection.TryRead(out var configuration)&&configuration!=null&&NetworkCounterAccess.LaunchesOtherCopy(configuration.ClientPath,Environment.ProcessPath));
-            SetActionHint("service",otherCopy?new("service-copy","restart",Localization.Text("Update service"),Localization.Text("The MayBi service starts another copy of MayBi at Windows startup. Press Update: Windows asks permission once, then the service starts this copy."),Localization.Text("Update"),()=>_=UpdateServiceFromHint(),10,true):null);
+            SetActionHint("service",otherCopy?new("service-copy","restart",Localization.Text("Update service"),Localization.Text("The MayBi service starts another copy of MayBi at Windows startup. Press Update: Windows asks permission once, then the service starts this copy."),Localization.Text("Update now"),()=>_=UpdateServiceFromHint(),10,true):null);
         }
         catch(Exception error){Store.Log(error);}
     }
@@ -93,7 +93,7 @@ public partial class App
         try
         {
             bool needs=await Task.Run(LockScreenHostStatus.NeedsServiceUpdate);
-            SetActionHint("lock-service",needs&&Settings.WallpaperLockModFeed?new("lock-service","lock",Localization.Text("Update service"),Localization.Text("The live wallpaper on the Windows lock screen needs an updated MayBi service. Press Update: Windows asks permission once."),Localization.Text("Update"),()=>_=UpdateServiceFromHint(),12,true):null);
+            SetActionHint("lock-service",needs&&Settings.WallpaperLockModFeed?new("lock-service","lock",Localization.Text("Update service"),Localization.Text("The live wallpaper on the Windows lock screen needs an updated MayBi service. Press Update: Windows asks permission once."),Localization.Text("Update now"),()=>_=UpdateServiceFromHint(),12,true):null);
         }
         catch(Exception error){Store.Log(error);}
         finally{lockHintChecking=false;}
