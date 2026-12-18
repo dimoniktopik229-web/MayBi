@@ -157,6 +157,22 @@ internal static class DockWindowCatalog
         catch{return null;}
         finally{PropVariantClear(ref value);if(store!=null&&Marshal.IsComObject(store))Marshal.ReleaseComObject(store);}
     }
+    // A desktop app's toast identity lives on its Start menu shortcut, and the shell can name the program behind it.
+    internal static string? AppTarget(string appId)
+    {
+        IPropertyStore? store=null;PropVariant value=default;
+        try
+        {
+            var iid=typeof(IPropertyStore).GUID;
+            if(SHGetPropertyStoreFromParsingName("shell:AppsFolder\\"+appId,IntPtr.Zero,0,ref iid,out store)!=0||store==null)return null;
+            var key=new PropertyKey{Fmtid=new Guid("B9B4B3FC-2B51-4A42-B5D8-324146AFCF25"),Pid=2};
+            if(store.GetValue(ref key,out value)!=0||value.Type!=31)return null;
+            string? path=Marshal.PtrToStringUni(value.Pointer);
+            return path!=null&&Path.IsPathFullyQualified(path)&&path.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?path:null;
+        }
+        catch{return null;}
+        finally{PropVariantClear(ref value);if(store!=null&&Marshal.IsComObject(store))Marshal.ReleaseComObject(store);}
+    }
     internal static bool Valid(DockWindow source)=>IsWindow(source.Handle)&&GetWindowThreadProcessId(source.Handle,out uint pid)!=0&&pid==source.Pid&&Native.IsWindowVisible(source.Handle);
     internal static DockWindow? RefreshState(DockWindow source)
     {
@@ -251,6 +267,7 @@ internal static class DockWindowCatalog
     [DllImport("user32.dll")]private static extern bool PostMessage(IntPtr hwnd,uint msg,IntPtr wparam,IntPtr lparam);
     [DllImport("dwmapi.dll")]private static extern int DwmGetWindowAttribute(IntPtr hwnd,int attribute,out int value,int size);
     [DllImport("shell32.dll")]private static extern int SHGetPropertyStoreForWindow(IntPtr hwnd,ref Guid iid,[MarshalAs(UnmanagedType.Interface)]out IPropertyStore store);
+    [DllImport("shell32.dll",CharSet=CharSet.Unicode)]private static extern int SHGetPropertyStoreFromParsingName(string path,IntPtr bind,int flags,ref Guid iid,[MarshalAs(UnmanagedType.Interface)]out IPropertyStore store);
     [DllImport("ole32.dll")]private static extern int PropVariantClear(ref PropVariant value);
 }
 
