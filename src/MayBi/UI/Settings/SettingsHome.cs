@@ -186,7 +186,7 @@ public sealed partial class SettingsWindow
             picture.HorizontalAlignment=HorizontalAlignment.Left;picture.Width=e.NewSize.Width+shift;
             playing.Margin=new((e.NewSize.Width+shift)/2+100,8,0,0);
             if(contrast)return;
-            desk=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(e.NewSize.Width+shift,e.NewSize.Height));
+            desk=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(e.NewSize.Width+shift,e.NewSize.Height));desk.CapsuleIsland=true;
             desk.Paint(Draft);picture.Child=desk;
         };
         return card;

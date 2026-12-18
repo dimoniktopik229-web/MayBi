@@ -350,7 +350,7 @@ public sealed partial class SettingsWindow
         }
         if(UsesCardDesktop(current))
         {
-            appearancePreviewName.Text=desktopOverviewTitle=CategoryTitle(current);
+            appearancePreviewName.Text=desktopOverviewTitle=current=="MayDock"?Localization.Text("Icon size"):CategoryTitle(current);
             appearancePreviewValue.Text="";
             appearancePreviewBody.Child=desktopOverviewScene=CardDesktop(current);
             return;

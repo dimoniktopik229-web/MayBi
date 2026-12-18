@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -167,6 +167,54 @@ internal sealed partial class StudioDesktop : Grid
     {
         extras.Children.Clear();
         Decorate?.Invoke(extras,s);
+        if(CapsuleIsland)DrawCapsule(s);
+        // The close-up shows the dock alone.
+        if(ShowDockSize)for(int i=extras.Children.Count-1;i>=0;i--)extras.Children.RemoveAt(i);
+        if(ShowDockSize)Dispatcher.BeginInvoke(DispatcherPriority.Loaded,()=>DrawDockSize(s));
+    }
+
+    // Pages that are not about the island show it as the mockups do: a black capsule with a green dot.
+    internal bool CapsuleIsland;
+    // MayDock's own close-up: the dock is outlined and labelled with its icon size.
+    internal bool ShowDockSize;
+
+    private void DrawCapsule(Settings s)
+    {
+        island.Visibility=Visibility.Collapsed;
+        var rect=IslandRect(s);
+        double width=screenWidth>800?190:120,height=screenWidth>800?40:26;
+        var dot=new Ellipse{Width=height*.32,Height=height*.32,Fill=UI.Brush("#46D47E"),HorizontalAlignment=HorizontalAlignment.Right,Margin=new(0,0,height*.35,0)};
+        var capsule=new Border{Width=width,Height=height,CornerRadius=new(height/2),Background=Brushes.Black,Child=dot};
+        Canvas.SetLeft(capsule,rect.Left+(rect.Width-width)/2);Canvas.SetTop(capsule,Math.Max(8,rect.Top+8));
+        extras.Children.Add(capsule);
+    }
+
+    private void DrawDockSize(Settings s)
+    {
+        if(!ReferenceEquals(draft,s))return;
+        // As in the mockup, one application icon carries the accent frame and the size above it.
+        var icons=new System.Collections.Generic.List<Rect>();
+        void Walk(DependencyObject parent)
+        {
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
+            {
+                var child=VisualTreeHelper.GetChild(parent,i);
+                if(child is Image {IsVisible:true} image&&image.ActualWidth>=s.MayDockIconSize*.6)
+                    icons.Add(image.TransformToAncestor(dockLayer).TransformBounds(new Rect(image.RenderSize)));
+                else Walk(child);
+            }
+        }
+        Walk(dockLayer);
+        if(icons.Count==0)return;
+        var icon=icons.OrderBy(r=>r.Left).ElementAt(System.Math.Min(1,icons.Count-1));
+        var accent=SettingsTheme.NeutralAccent;
+        var outline=new Border{Width=icon.Width+8,Height=icon.Height+8,CornerRadius=new(14),BorderBrush=accent,BorderThickness=new(2.5)};
+        Canvas.SetLeft(outline,icon.Left-4);Canvas.SetTop(outline,icon.Top-4);
+        var chip=new Border{Width=76,Height=22,CornerRadius=new(11),Background=UI.Brush("#D0141416"),
+            Child=new TextBlock{Text=s.MayDockIconSize.ToString()+" "+Localization.Text("px"),FontSize=11,Foreground=accent,
+                HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
+        Canvas.SetLeft(chip,icon.Left+(icon.Width-76)/2);Canvas.SetTop(chip,icon.Top-40);
+        extras.Children.Add(outline);extras.Children.Add(chip);
     }
 
     private Rect IslandRect(Settings s)
