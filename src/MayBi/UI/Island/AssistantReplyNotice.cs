@@ -3,7 +3,6 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Media;
 
 namespace MayBi;
 
@@ -11,7 +10,7 @@ public sealed partial class OverlayWindow
 {
     private readonly StackPanel assistantPeekWords=new(){VerticalAlignment=VerticalAlignment.Center,Margin=new(12,0,0,0)};
     private readonly WrapPanel assistantPeekActions=new(){Margin=new(0,6,0,0)};
-    private readonly DockPanel assistantReplyActions=new(){Margin=new(0,6,0,0),Visibility=Visibility.Collapsed};
+    private readonly DockPanel assistantReplyActions=new(){Margin=new(0,8,0,0),Visibility=Visibility.Collapsed};
     private AssistantMessage? assistantPendingReply,assistantDisplayedReply;
     private bool assistantReplyShowing;
     private long assistantReplyUntil,assistantReplyQueuedUntil;
@@ -26,10 +25,18 @@ public sealed partial class OverlayWindow
 
     private void InitializeAssistantReply()
     {
-        var dismiss=Icons.Button("x","Dismiss reply",Collapse,size:28);dismiss.Content=Icons.Create("x",14);dismiss.Margin=new(8,0,0,0);DockPanel.SetDock(dismiss,Dock.Right);assistantReplyActions.Children.Add(dismiss);
-        var open=AssistantWindow.Pill("Open chat",()=>OpenAssistant());open.HorizontalAlignment=HorizontalAlignment.Left;open.MinHeight=open.Height=28;open.Padding=new(10,3,10,3);open.Margin=new(0);assistantReplyActions.Children.Add(open);
+        // The preview already reserves safe insets for both island contours.
+        var face=IslandNoticeStyle.Card(null,new(0));
+        face.Margin=new(-12,-8,-12,-8);face.IsHitTestVisible=false;
+        Grid.SetRowSpan(face,2);assistantPeek.Children.Insert(0,face);
+        foreach(var action in assistantPeekActions.Children.OfType<Button>())
+            IslandNoticeStyle.Pill(action,action!=assistantTalk);
+        var dismiss=NoticeAction("x","Dismiss reply",Collapse);
+        dismiss.Margin=new(8,0,0,0);DockPanel.SetDock(dismiss,Dock.Right);assistantReplyActions.Children.Add(dismiss);
+        var open=NoticeAction("chat","Open chat",()=>OpenAssistant(),true);
+        open.HorizontalAlignment=HorizontalAlignment.Left;assistantReplyActions.Children.Add(open);
         Grid.SetRow(assistantReplyActions,1);assistantPeek.Children.Add(assistantReplyActions);
-        AutomationProperties.SetName(assistantPeek,"May Ai reply");
+        UI.LocalizedName(assistantPeek,"May Ai reply");
         AutomationProperties.SetLiveSetting(assistantCaption,AutomationLiveSetting.Polite);
     }
 
@@ -37,13 +44,16 @@ public sealed partial class OverlayWindow
     {
         assistantPeekActions.Visibility=assistantReplyShowing?Visibility.Collapsed:Visibility.Visible;
         assistantReplyActions.Visibility=assistantReplyShowing?Visibility.Visible:Visibility.Collapsed;
-        peekAssistant.Width=peekAssistant.Height=assistantReplyShowing?64:72;
-        assistantGreeting.FontSize=assistantReplyShowing?11:17;
-        assistantGreeting.Foreground=assistantReplyShowing?UI.Muted:UI.Brush("#F2F3F5");
-        assistantCaption.FontSize=assistantReplyShowing?13:11;
-        assistantCaption.Foreground=assistantReplyShowing?UI.Brush("#F2F3F5"):UI.Muted;
-        assistantCaption.LineHeight=assistantReplyShowing?18:double.NaN;
-        assistantCaption.MaxHeight=assistantReplyShowing?90:46;
+        peekAssistant.Width=peekAssistant.Height=assistantReplyShowing?56:72;
+        Accessibility.SetFontSize(assistantGreeting,assistantReplyShowing?14:17);
+        assistantGreeting.SetResourceReference(TextBlock.ForegroundProperty,"ControlText");
+        Accessibility.SetFontSize(assistantCaption,assistantReplyShowing?13:12);
+        assistantCaption.FontWeight=FontWeights.Medium;
+        assistantCaption.SetResourceReference(TextBlock.ForegroundProperty,"ControlText");
+        assistantCaption.Opacity=Accessibility.HighContrast?1:.76;
+        assistantCaption.LineHeight=18*Accessibility.TextScale;
+        double available=assistantReplyShowing?Math.Max(54,AssistantPeekHeight-82-22*Accessibility.TextScale):46;
+        assistantCaption.MaxHeight=Math.Floor(available/assistantCaption.LineHeight)*assistantCaption.LineHeight;
     }
 
     private void RefreshAssistantReplyText()
@@ -113,7 +123,7 @@ public sealed partial class OverlayWindow
         assistantDisplayedReply=reply;
         string plain=AssistantMarkdown.Spoken(reply.Text);
         plain=string.Join(" ",plain.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries));
-        if(plain.Length==0)plain="Your reply is ready. Open chat to read it.";
+        if(plain.Length==0)plain=Localization.Text("Your reply is ready. Open chat to read it.");
         assistantReplyPlain=plain.Length>560?plain[..560].TrimEnd()+"…":plain;
         assistantReplyReadingMs=Math.Clamp(plain.Length*55,7000,18000);
     }
