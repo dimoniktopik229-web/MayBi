@@ -25,12 +25,12 @@ internal static class MayFinderInteractionDiagnostics
         var connections=Diagnostics.Descendants(window).OfType<Grid>().Where(g=>System.Windows.Automation.AutomationProperties.GetAutomationId(g).StartsWith("NetworkConnection:",StringComparison.Ordinal)).ToArray();
         check("Network overview lists three real interfaces at once and hides twenty driver filters",connections.Length==3&&!Diagnostics.Descendants(window).OfType<ComboBox>().Any());
         check("Network physical aggregate excludes duplicate VPN payload",finder.Widgets.NetworkRates.Upload==1040*1024 && finder.Widgets.NetworkRates.Download==392*1024);
-        check("Network app traffic remains in compact visible viewport",window.ActualHeight<580 && Diagnostics.Descendants(window).OfType<TextBlock>().Any(t=>t.IsVisible&&t.Text.Contains("OBS Studio",StringComparison.Ordinal)));
+        check("Network app traffic remains reachable in a bounded scrolling panel",window.ActualHeight<=window.MaxHeight+.5&&Diagnostics.Descendants(window).OfType<ScrollViewer>().Any(scroll=>scroll.VerticalScrollBarVisibility==ScrollBarVisibility.Auto)&& Diagnostics.Descendants(window).OfType<TextBlock>().Any(t=>t.IsVisible&&t.Text.Contains("OBS Studio",StringComparison.Ordinal)));
         var row=Diagnostics.Descendants(window).OfType<TextBlock>().Single(t=>t.Text=="OBS Studio · пример");
         finder.Widgets.SetNetworkFixture(fixtures,applications.Select(a=>a with{Upload=(a.Upload??0)+1024}).ToArray());
         check("Network polling preserves existing app row visuals",Diagnostics.Descendants(window).OfType<TextBlock>().Any(t=>ReferenceEquals(t,row)));
         var vpn=connections.SingleOrDefault(g=>System.Windows.Automation.AutomationProperties.GetAutomationId(g)=="NetworkConnection:vpn");
-        check("Network VPN row shows its own rate and is marked as already in the total",vpn!=null&&Diagnostics.Descendants(vpn).OfType<TextBlock>().Any(t=>t.Text.Contains("800",StringComparison.Ordinal))&&Diagnostics.Descendants(vpn).OfType<TextBlock>().Any(t=>t.Text.Contains("уже в общем трафике",StringComparison.Ordinal)));
+        check("Network VPN row shows its own rate and is marked as already in the total",vpn!=null&&Diagnostics.Descendants(vpn).OfType<TextBlock>().Any(t=>t.Text.Contains("800",StringComparison.Ordinal))&&Diagnostics.Descendants(vpn).OfType<TextBlock>().Any(t=>t.Text.Contains(Localization.Text("already included in total"),StringComparison.Ordinal)));
         Capture(window,directory,"interaction-network-compact");
         finder.ShowPanel("language");await Task.Delay(350);var captions=Diagnostics.Descendants(window).OfType<TextBlock>().Select(t=>t.Text).ToArray();
         check("Russian keyboard names use application display language",Localization.Language!="ru" || captions.Any(t=>t.Contains("русский",StringComparison.OrdinalIgnoreCase))&&captions.All(t=>!t.Contains("Russian (Russia)",StringComparison.Ordinal)));

@@ -66,7 +66,7 @@ internal sealed partial class MayFinderWindow
         slotBody=capsule;rates=text;
         ConfigureLeftInteractions(capsule);capsule.ToolTip=Localization.Text(MayFinderSlotSettings.Caption(slotSource));
         System.Windows.Automation.AutomationProperties.SetName(capsule,Localization.Text(MayFinderSlotSettings.Caption(slotSource)));sources["widget-network"]=capsule;sources["slot"]=capsule;
-        traffic.Content=MayFinderAppearance.Card(capsule,18,true);return true;
+        traffic.Content=MayFinderAppearance.Card(capsule,17,true);return true;
 
         Size InnerSize()=>new(outer.Width-MayFinderCapsuleSizing.HorizontalInset,outer.Height-MayFinderCapsuleSizing.VerticalInset);
     }
