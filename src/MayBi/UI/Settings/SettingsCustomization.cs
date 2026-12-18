@@ -89,7 +89,8 @@ public sealed partial class SettingsWindow
             FrameworkElement? icon=s.ClosedMediaIcon=="Artwork" && app.Media.Artwork!=null?new Border{Width=20,Height=20,CornerRadius=new(5),Clip=new RectangleGeometry(new Rect(0,0,20,20),5,5),Margin=new(0,0,8,0),VerticalAlignment=VerticalAlignment.Center,Child=new Image{Source=app.Media.Artwork,Stretch=Stretch.UniformToFill}}:s.LiveActivity && s.ClosedMediaIcon=="Waveform" && s.ClosedMediaContent=="Title"?PreviewWave():null;
             if(icon!=null){DockPanel.SetDock(icon,Dock.Left);header.Children.Insert(leadingTime?1:0,icon);}
         }
-        int vocalAt=LyricTiming.CanUse(app.Media)?LyricTiming.VocalIndex(app.Lyrics.Result.Lines,app.Media.Timeline().elapsed+s.LyricsOffset):-1;
+        var lyrics=app.Lyrics.Current(app.Media);
+        int vocalAt=lyrics.State==LyricState.Found && LyricTiming.CanUse(app.Media)?LyricTiming.VocalIndex(lyrics.Lines,app.Media.Timeline().elapsed+s.LyricsOffset):-1;
         bool lyricWave=s.ClosedMediaContent=="Lyrics" && vocalAt<0;
         if(closed && previewContent=="Music" && app.Media.Available && (s.ClosedMediaContent=="Waveform" || lyricWave))
         {
@@ -98,7 +99,7 @@ public sealed partial class SettingsWindow
         if(closed && previewContent=="Music" && s.ClosedMediaContent=="None")appName.Text="";
         if(closed && previewContent=="Music" && s.ClosedMediaContent=="Lyrics" && !lyricWave)
         {
-            appName.Text=app.Lyrics.Result.Lines[vocalAt].Text;
+            appName.Text=lyrics.Lines[vocalAt].Text;
         }
         if(closed && previewContent=="Volume feedback")
         {

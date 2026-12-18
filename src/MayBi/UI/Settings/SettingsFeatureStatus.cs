@@ -76,11 +76,14 @@ public sealed partial class SettingsWindow
         Row("Lyrics",()=>!app.Settings.LyricsEnabled && app.Settings.ClosedMediaContent!="Lyrics"?("Off","Enable panel lyrics or choose Live lyrics for the closed dock.","Choose lyrics"):
             !app.Media.Available?("Waiting for music","Play a song to look up timed lyrics.","Music settings"):
             !LyricTiming.CanUse(app.Media)?("Unavailable","This player has not provided enough track details or playback timing.","Music settings"):
-            app.Lyrics.Result.Lines.Length>0?("Ready","Timed lyrics are available for the selected track.","Lyrics settings"):
-            app.Lyrics.Result.Status.StartsWith("Finding",StringComparison.Ordinal)?("Finding lyrics","Looking up timed lyrics for this song.","Lyrics settings"):
-            app.Lyrics.Result.Status.StartsWith("No synced",StringComparison.Ordinal) || app.Lyrics.Result.Status.StartsWith("Instrumental",StringComparison.Ordinal)?("Unavailable for this song","No timed lyrics were found. The closed dock uses the song title.","Lyrics settings"):
-            app.Lyrics.Result.Status.Contains("unavailable",StringComparison.OrdinalIgnoreCase) || app.Lyrics.Result.Status.Contains("timed out",StringComparison.OrdinalIgnoreCase)?("Needs attention","Lyrics lookup could not complete. Open the lyrics panel to retry.","Lyrics settings"):
-            ("Waiting for lyrics","Show the lyrics view to look up this song. Some songs have no timed lyrics.","Lyrics settings"),()=>Navigate("Audio"));
+            app.Lyrics.Current(app.Media) switch
+            {
+                {State:LyricState.Found,Lines.Length:>0}=>("Ready","Timed lyrics are available for the selected track.","Lyrics settings"),
+                {State:LyricState.Searching}=>("Finding lyrics","Looking up timed lyrics for this song.","Lyrics settings"),
+                {State:LyricState.None}=>("Unavailable for this song","No timed lyrics were found. The closed dock uses the song title.","Lyrics settings"),
+                {State:LyricState.Failed}=>("Needs attention","Lyrics lookup could not complete. Open the lyrics panel to retry.","Lyrics settings"),
+                _=>("Waiting for lyrics","Show the lyrics view to look up this song. Some songs have no timed lyrics.","Lyrics settings")
+            },()=>Navigate("Audio"));
         Row("Weather",()=>WeatherService.Key(app.Settings).Length==0?("Needs a city","Choose your city to see the forecast.","Choose city"):
             app.Weather.Cached?.Key==WeatherService.Key(app.Settings)?("Forecast saved","Open Weather to view the forecast and its update time.","Open weather"):
             ("Needs a forecast","Your city is selected. Open Weather to load its forecast.","Open weather"),()=>Navigate("Weather"));
