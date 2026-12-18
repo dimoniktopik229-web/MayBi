@@ -224,6 +224,21 @@ public sealed partial class SettingsWindow
         }
         var controls=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         var minus=Step("−",-1);var plus=Step("+",1);
+        // The wheel turns the dial only after the pointer rested on it or clicked it, so scrolling the
+        // page across a dial never changes a value. Shift turns five steps at a time.
+        long rested=long.MaxValue;
+        controls.Background=System.Windows.Media.Brushes.Transparent;
+        controls.MouseEnter+=(_,_)=>rested=Environment.TickCount64+300;
+        controls.MouseLeave+=(_,_)=>rested=long.MaxValue;
+        controls.PreviewMouseLeftButtonDown+=(_,_)=>rested=0;
+        controls.PreviewMouseWheel+=(_,e)=>
+        {
+            if(Keyboard.Modifiers.HasFlag(ModifierKeys.Control)||e.Delta==0)return;
+            if(Environment.TickCount64<rested){rested=long.MaxValue;return;}
+            e.Handled=true;
+            int turn=Math.Sign(e.Delta)*(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)?5:1);
+            dial.Value=Math.Clamp(dial.Value+turn*step,min,max);
+        };
         dial.Margin=new(4,0,4,0);
         controls.Children.Add(minus);controls.Children.Add(dial);controls.Children.Add(plus);
         var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,10,0)};
