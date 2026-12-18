@@ -77,7 +77,7 @@ public sealed partial class SettingsWindow
         editors["height"]=GeometryRange(s.Height,28,72,"px",value=>s.Height=value);
         editors["radius"]=GeometryRange(s.Radius,0,40,"px",value=>s.Radius=value);
         editors["horizontal"]=GeometryRange(s.Horizontal,0,100,"%",value=>s.Horizontal=value);
-        editors["top"]=GeometryRange(s.Top,0,Math.Max(150,SystemParameters.WorkArea.Height-72),"px",value=>{s.Top=value;SyncPlacementFields();});
+        editors["top"]=GeometryRange(s.Top,0,Math.Clamp(SystemParameters.WorkArea.Height-72,150,3000),"px",value=>{s.Top=value;SyncPlacementFields();});
         editors["clock"]=GeometryChoice("clock",s.ClosedClockPosition,Settings.ClosedClockPositions,Settings.ClosedClockPositions,value=>s.ClosedClockPosition=value);
 
         editors["compact"]=GeometrySwitch(s.CompactLayout,value=>s.CompactLayout=value);

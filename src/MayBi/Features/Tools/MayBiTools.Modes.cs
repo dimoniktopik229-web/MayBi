@@ -95,9 +95,11 @@ internal sealed partial class MayBiTools
         var s=App.Settings;if(s.VideoModeEnabled==enabled)return false;
         s.VideoModeEnabled=enabled;if(manual)ManualModeOverride();App.ChangeSettings();RecordLocalActivity("video-mode-changed");RaiseChanged();return true;
     }
-    private bool ApplyAudioProfile(string id,bool manual=true)
+    private bool ApplyAudioProfile(string id,bool manual=true)=>
+        App.Settings.LocalAudioProfiles.FirstOrDefault(p=>p.Id==id) is {} saved && ApplyAudioProfile(saved,manual);
+    // The editor passes its own profile: in Settings it may be a draft that is not applied yet.
+    private bool ApplyAudioProfile(LocalAudioProfile p,bool manual=true)
     {
-        var p=App.Settings.LocalAudioProfiles.FirstOrDefault(p=>p.Id==id);if(p==null)return false;
         if(App.DiagnosticMode){modeStatus=Localization.Text("Audio changes are disabled in isolated diagnostics.");return false;}
         if(manual){ManualModeOverride();App.ChangeSettings();}
         int changed=0,failed=0,missing=0;var errors=new List<string>();
@@ -264,7 +266,7 @@ internal sealed partial class MayBiTools
                 ModeSlider(group,"App volume",app.Volume,0,1,v=>{app.Volume=v;ModeSave(s,stage);},true,compact);
                 group.Children.Add(SecondaryRow(compact,ModeCheck("Muted",app.Muted,v=>{app.Muted=v;ModeSave(s,stage);}),ToolButton("Remove app from profile",()=>{profile.Apps.Remove(app);ModeSave(s,stage);Navigate(navigation,"tools-audio-profiles");})));
             }
-            group.Children.Add(SecondaryRow(compact,ToolButton("Apply audio profile",()=>{ApplyAudioProfile(profile.Id);Navigate(navigation,"tools-audio-profiles");}),ToolButton("Delete audio profile",()=>{s.LocalAudioProfiles.Remove(profile);ModeSave(s,stage);Navigate(navigation,"tools-audio-profiles");})));p.Children.Add(group);
+            group.Children.Add(SecondaryRow(compact,ToolButton("Apply audio profile",()=>{ApplyAudioProfile(profile);Navigate(navigation,"tools-audio-profiles");}),ToolButton("Delete audio profile",()=>{s.LocalAudioProfiles.Remove(profile);ModeSave(s,stage);Navigate(navigation,"tools-audio-profiles");})));p.Children.Add(group);
         }
         p.Children.Add(ModeLabel("Inactive apps are skipped. Refresh the saved profile after starting their audio. Disconnected outputs are reported without choosing a substitute.",true));ModeStatus(p);return p;
     }
