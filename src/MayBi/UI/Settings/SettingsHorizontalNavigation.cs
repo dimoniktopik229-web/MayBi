@@ -66,8 +66,22 @@ public sealed partial class SettingsWindow
         ("Windows","Windows",[WindowsIntegrationCategory]),
         ("App","Application",["Application","Updates","Performance","ModeFeatures"]),
     ];
-    // The kicker above a page title names the sidebar group the page sits in.
-    private static string? SidebarGroupLabel(string id)=>SidebarGroups.FirstOrDefault(group=>group.Pages.Contains(id)).Label;
+    // Only Russian needs separate keys for these headings. Keep the original labels for search.
+    private static string SidebarLabelKey(string label)=>Localization.Language!="ru"?label:label switch
+    {
+        "Appearance"=>"Appearance settings group",
+        "Windows"=>"Windows settings group",
+        _=>label
+    };
+    internal static string? SidebarGroupLabel(string id)=>
+        SidebarGroups.FirstOrDefault(group=>group.Pages.Contains(id)).Label is {} label?SidebarLabelKey(label):null;
+    private static string SidebarGroupTerms(string id)
+    {
+        var label=SidebarGroups.FirstOrDefault(group=>group.Pages.Contains(id)).Label;
+        if(label==null)return "";
+        string key=SidebarLabelKey(label);
+        return label+" "+Localization.Text(label)+(key==label?"":" "+Localization.Text(key));
+    }
     internal static string[] SidebarDestinations()=>SidebarTop.Concat(SidebarGroups.SelectMany(g=>g.Pages)).ToArray();
     private readonly System.Collections.Generic.Dictionary<string,string> sidebarGroupOf=new(StringComparer.Ordinal);
 
@@ -104,7 +118,7 @@ public sealed partial class SettingsWindow
         navigation.Children.Add(SidebarDivider());
         foreach(var (key,label,pages) in SidebarGroups)
         {
-            var group=SidebarGroupBlock(key,label);
+            var group=SidebarGroupBlock(key,SidebarLabelKey(label));
             navigation.Children.Add(group.Block);
             foreach(var id in pages)
             {

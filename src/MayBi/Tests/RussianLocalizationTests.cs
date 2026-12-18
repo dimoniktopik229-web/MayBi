@@ -20,6 +20,26 @@ internal static class RussianLocalizationTests
                 Assert(original.SequenceEqual(translated),"Russian placeholders differ: "+key);
             }
         });
+        test("Russian Settings names keep their search aliases and leave shared captions intact",()=>
+        {
+            try
+            {
+                Localization.Configure(new Settings{UiLanguage="ru"});
+                var index=SettingsWindow.AuditSearchIndex();
+                string Title(string id)=>Localization.Text(SettingsWindow.AuditCategories.Single(c=>c.Id==id).Title);
+                string Group(string id)=>Localization.Text(SettingsWindow.SidebarGroupLabel(id)!);
+                Assert(Title("Home")=="Главная","Wrong Settings home caption.");
+                Assert(Title("AI")=="May Ai" && Group("AI")=="May Ai","May Ai was translated.");
+                Assert(Group("Colors")=="Оформление" && Localization.Text("Appearance")=="Внешний вид","Appearance captions were mixed.");
+                Assert(Group("WindowsIntegration")=="Windows" && Localization.Text("Windows")=="Окна","Windows captions were mixed.");
+                foreach(var (id,alias) in new[]{("Home","Начните здесь"),("Colors","Внешний вид"),("Colors","Оформление"),("AI","ИИ-помощник"),("WindowsIntegration","Окна")})
+                    Assert(index.Any(i=>i.Category==id && i.Section=="" && i.Control=="" && i.Keywords.Contains(alias,StringComparison.OrdinalIgnoreCase)),
+                        "Missing Settings search term: "+alias);
+                Localization.Configure(new Settings{UiLanguage="en"});
+                Assert(Title("Home")=="Start here" && Group("Colors")=="Appearance" && Group("WindowsIntegration")=="Windows","English Settings captions changed.");
+            }
+            finally{Localization.Configure(new Settings());}
+        });
         test("Russian formatted-caption matchers are allocated only for their own prefix",()=>
         {
             var first=new Localization.RussianCaptionPattern("Available: {0}","Доступно: {0}");
