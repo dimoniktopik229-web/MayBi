@@ -92,7 +92,7 @@ public sealed partial class SettingsWindow
     private void ShowPagePlace(string id)
     {
         var group=SidebarGroups.FirstOrDefault(candidate=>candidate.Pages.Contains(id));
-        breadcrumb.Text=group.Key==null?CategoryTitle(id):Localization.Text(group.Label)+"  ›  "+CategoryTitle(id);
+        breadcrumb.Text=group.Key==null?CategoryTitle(id):Localization.Text(SidebarLabelKey(group.Label))+"  ›  "+CategoryTitle(id);
         var art=CatalogPicture(id=="Home"?"group-home":group.Key==null?"page-"+id:"group-"+SidebarGroupPicture(group.Key));
         categoryBadge.Child=art==null?null:CatalogImage(art,30,30);
         categoryBadge.Visibility=art==null?Visibility.Collapsed:Visibility.Visible;
