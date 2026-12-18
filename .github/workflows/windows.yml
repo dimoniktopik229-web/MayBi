@@ -26,15 +26,7 @@ jobs:
           dotnet-version: 10.0.x
       - name: Publish and run logic checks
         shell: pwsh
-        env:
-          MAYBI_PREVIEW_DIR: ${{ runner.temp }}/frame-previews
         run: ./build.ps1 -OutputDirectory "$env:RUNNER_TEMP/maybi"
-      - name: TEMP upload frame previews
-        if: always()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: frame-previews
-          path: ${{ runner.temp }}/frame-previews/
       - name: Check the startup service against Task Scheduler
         shell: pwsh
         run: |
