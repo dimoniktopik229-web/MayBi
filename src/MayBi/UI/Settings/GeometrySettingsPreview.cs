@@ -352,7 +352,8 @@ internal sealed class GeometrySettingsPreview : Grid
         desktop.Background=MonitorScene?SettingsTheme.Card:overlayCard&&!Accessibility.HighContrast?null:Wallpaper;
         if(MonitorScene)DrawMonitors();else
         {
-            At(backdrop,new Border{Width=960,Height=540,Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#3014212C"),IsHitTestVisible=false},0,0);
+            // In the preview card the island sits on the card's own wallpaper: a tinted desktop there shows as a seam.
+            if(!overlayCard)At(backdrop,new Border{Width=960,Height=540,Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#3014212C"),IsHitTestVisible=false},0,0);
             var caption=SceneText(Localization.Format("Example desktop · {0} × {1} px",DesktopWidth,DesktopHeight),21);
             caption.Opacity=.9;At(backdrop,caption,26,ScreenHeight-42);
             if(selection=="profile")DrawProfileContents();

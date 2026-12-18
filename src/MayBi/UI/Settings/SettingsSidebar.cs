@@ -255,7 +255,7 @@ public sealed partial class SettingsWindow
         var title=UI.Caption(label,13.5,SettingsTheme.Bone);
         title.FontWeight=FontWeights.Medium;title.VerticalAlignment=VerticalAlignment.Center;
         title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
-        var line=new DockPanel{Margin=new(9,5,8,5),LastChildFill=true};
+        var line=new DockPanel{Margin=new(9,5,4,5),LastChildFill=true};
         DockPanel.SetDock(arrow,Dock.Right);line.Children.Add(arrow);
         DockPanel.SetDock(badge,Dock.Right);line.Children.Add(badge);
         DockPanel.SetDock(tile,Dock.Left);line.Children.Add(tile);

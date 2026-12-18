@@ -27,7 +27,7 @@ internal sealed partial class AssistantProviderSettings : UserControl
     private readonly Expander connectionEditor=new(){Header="Edit connection details",IsExpanded=false,Margin=new(0,14,0,8)};
     internal AssistantProviderSettings(App app,bool embedded=true)
     {
-        this.app=app;ai=app.Assistant;Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/MayBi;component/Features/Assistant/AssistantTheme.xaml",UriKind.Relative)});
+        this.app=app;ai=app.Assistant;embeddedLook=embedded;Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/MayBi;component/Features/Assistant/AssistantTheme.xaml",UriKind.Relative)});
         var page=new StackPanel{Margin=embedded?new Thickness(0):new Thickness(24,20,24,24)};
         var header=new DockPanel();var orb=new AssistantOrb{Width=54,Height=54,ReduceMotion=app.Settings.ReduceMotion};header.Children.Add(orb);var intro=new StackPanel{Margin=new(12,0,0,0)};intro.Children.Add(UI.Heading(Localization.Text("Your AI, your provider"),22));intro.Children.Add(UI.Text(Localization.Text("Connect an API. Choose how you chat, speak and share context."),12,UI.Muted));header.Children.Add(intro);if(!embedded)page.Children.Add(header);
         BuildSetupNavigation(page);var chatPage=setupPages["Chat"];var voicePage=setupPages["Voice"];var advancedPage=setupPages["Advanced"];
@@ -63,6 +63,24 @@ Label(providerLibrary,"Saved connection to edit",list);chatPage.Children.Add(new
         page.Children.Add(UI.Text(Localization.Text("You choose when to use the microphone or share your screen. Hermes manages its own tools and permissions."),11,UI.Muted));
         Content=page;
         Reload();RefreshEnabled();SelectSetupSection("Overview");InitializeDraftFeedback();RefreshDraftFeedback();
+    }
+    private readonly bool embeddedLook;
+    // Inside the settings window the panel speaks in the settings type scale: section titles, not poster headings.
+    internal void UseSettingsTypeScale()
+    {
+        foreach(var text in Descendants(this).OfType<TextBlock>())
+        {
+            if(text.FontSize>=16){text.FontSize=15;text.FontWeight=FontWeights.SemiBold;}
+            else if(text.FontSize<11)text.FontSize=11;
+        }
+        static System.Collections.Generic.IEnumerable<DependencyObject> Descendants(DependencyObject root)
+        {
+            foreach(var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+            {
+                yield return child;
+                foreach(var deeper in Descendants(child))yield return deeper;
+            }
+        }
     }
     internal void ClearSecrets(){key.Clear();hermesPassword?.Clear();}
     private static void Label(Panel page,string title,UIElement control)

@@ -264,6 +264,8 @@ public sealed partial class SettingsWindow
 
     private static bool InsideDisclosure(DependencyObject element,DependencyObject root)
     {
+        // The section body itself sits in its tab's disclosure; only folds inside the body count.
+        if(ReferenceEquals(element,root))return false;
         for(var node=LogicalTreeHelper.GetParent(element);node!=null&&!ReferenceEquals(node,root);node=LogicalTreeHelper.GetParent(node))
             if(node is Expander)return true;
         return false;

@@ -43,7 +43,20 @@ public sealed partial class SettingsWindow : StableWindow
     internal void OpenAiSettings(){Navigate("AI");ExpandSettingSection("AI companion");aiSettings?.OpenSetupOverview();}
     internal void OpenAiHermesSettings(){Navigate("AI");ExpandSettingSection("AI companion");Dispatcher.BeginInvoke(()=>aiSettings?.OpenHermesSetup());}
     internal void OpenAiVoiceSettings(){Navigate("AI");ExpandSettingSection("AI companion");Dispatcher.BeginInvoke(()=>aiSettings?.OpenVoiceSetup());}
-    private void AiSettings(){if(aiSettings==null){aiSettings=new(app);aiSettings.FeedbackChanged+=SetSaveFeedback;}page.Children.Add(Section("AI companion",aiSettings));}
+    private Action<string>? followAiTab;
+    private void AiSettings()
+    {
+        if(aiSettings==null){aiSettings=new(app);aiSettings.FeedbackChanged+=SetSaveFeedback;aiSettings.UseSettingsTypeScale();}
+        // The panel's own steps become the page's tabs, like every other v3 page.
+        var strip=new SettingsTabStrip();var sections=AssistantProviderSettings.SetupSections;
+        foreach(var (key,label) in sections){string section=key;strip.Add(label,"ai-tab:"+key,()=>aiSettings.ShowSetupSection(section));}
+        if(followAiTab!=null)aiSettings.SetupSectionChanged-=followAiTab;
+        followAiTab=key=>strip.Select(Array.FindIndex(sections,item=>item.Key==key));
+        aiSettings.SetupSectionChanged+=followAiTab;
+        strip.Select(Math.Max(0,Array.FindIndex(sections,item=>item.Key==aiSettings.CurrentSetupSection)));
+        pageTabsHost.Content=strip;
+        page.Children.Add(Section("AI companion",aiSettings));
+    }
 
     private readonly TextBlock frameStatus=UI.Caption("",11,UI.Muted);
     public SettingsWindow(App app)

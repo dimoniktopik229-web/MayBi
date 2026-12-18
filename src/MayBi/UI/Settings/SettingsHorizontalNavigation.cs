@@ -196,6 +196,8 @@ public sealed partial class SettingsWindow
         navigation.Margin=new(8,10,8,12);
         var viewport=new ScrollViewer{Content=navigation,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,CanContentScroll=false};
         UI.LocalizedName(viewport,"Settings navigation");
+        // The thin scroll grip floats over the list's right margin, so long page names keep the room the mockup gives them.
+        viewport.Loaded+=(_,_)=>{viewport.ApplyTemplate();if(viewport.Template?.FindName("PART_ScrollContentPresenter",viewport) is FrameworkElement list)Grid.SetColumnSpan(list,2);};
         navigation.PreviewKeyDown+=(_,e)=>
         {
             if(e.Key is not (Key.Up or Key.Down or Key.Home or Key.End))return;
