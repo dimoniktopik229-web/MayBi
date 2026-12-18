@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -42,7 +42,7 @@ public sealed partial class SettingsWindow
     private static TextBlock HomeSectionHeading(string text)
     {
         var heading=UI.Caption(text,14,SettingsTheme.Bone);
-        heading.FontFamily=SettingsTheme.Display;heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(2,4,0,8);
+        heading.FontFamily=SettingsTheme.Display;heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(2,0,0,5);
         AutomationProperties.SetHeadingLevel(heading,AutomationHeadingLevel.Level2);
         return heading;
     }
@@ -128,7 +128,7 @@ public sealed partial class SettingsWindow
     private Border HomeHero()
     {
         bool contrast=Accessibility.HighContrast;
-        var scene=new Grid{Height=Math.Round(200*Accessibility.TextScale)};
+        var scene=new Grid{Height=Math.Round(188*Accessibility.TextScale)};
         var picture=new Border();scene.Children.Add(picture);
         var summary=new StackPanel();
         var title=UI.Caption("Your MayBi right now",15,contrast?SystemColors.WindowTextBrush:Brushes.White);
@@ -167,7 +167,7 @@ public sealed partial class SettingsWindow
         weather.HorizontalAlignment=HorizontalAlignment.Right;weather.VerticalAlignment=VerticalAlignment.Center;weather.Margin=new(0,0,16,0);
         MayFinderAppearance.Preserve(playing);MayFinderAppearance.Preserve(weather);
         scene.Children.Add(playing);scene.Children.Add(weather);
-        var card=new Border{Child=scene,CornerRadius=new(18),Margin=new(0,0,0,14),BorderThickness=new(1),
+        var card=new Border{Child=scene,CornerRadius=new(18),Margin=new(0,0,0,8),BorderThickness=new(1),
             BorderBrush=contrast?SystemColors.WindowTextBrush:UI.Brush("#33FFFFFF"),
             Background=contrast?SystemColors.WindowBrush:new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill}};
         MayFinderAppearance.Preserve(card);MayFinderAppearance.Preserve(glass);

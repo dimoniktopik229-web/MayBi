@@ -11,10 +11,11 @@ public sealed partial class SettingsWindow
 {
     private Border HomePinnedSettingsCard()
     {
-        var rows=new UniformGrid{Columns=2,Margin=new(0,8,-8,0)};
+        var rows=new UniformGrid{Columns=2,Margin=new(0,4,-8,0)};
         rows.SizeChanged+=(_,e)=>rows.Columns=e.NewSize.Width<660*Accessibility.TextScale?1:2;
         var add=GeneralAction("Add pinned setting","Add",()=>{});
         AutomationProperties.SetAutomationId(add,"home-pins:add");
+        add.MinHeight=28;add.Padding=new(10,3,10,4);
         ToolTipService.SetShowOnDisabled(add,true);
 
         var heading=HomeSectionHeading("Pinned settings");
@@ -33,7 +34,7 @@ public sealed partial class SettingsWindow
 
         var card=new Border
         {
-            Margin=new(0,0,0,8),
+            Margin=new(0,-4,0,0),
             Child=new StackPanel{Children={header,empty,rows}}
         };
         UI.LocalizedName(card,"Pinned settings");
@@ -82,6 +83,8 @@ public sealed partial class SettingsWindow
                     var dialCard=ArcDialCard(slider.Title,slider.Get(Draft),slider.Min,slider.Max,value=>{slider.Set(Draft,value);homeHeroPaint?.Invoke();},slider.Unit,slider.Step);
                     AutomationProperties.SetAutomationId(SettingTree(dialCard).OfType<ArcDial>().Single(),"home-pins:edit:"+pin.Id);
                     actions.Margin=new(0,4,6,0);
+                    // Home shows the dials a size smaller, so recent pages and sections stay on screen.
+                    dialCard.LayoutTransform=new System.Windows.Media.ScaleTransform(.86,.86);
                     body=new Grid{Children={dialCard,actions}};
                 }
                 else
@@ -89,7 +92,7 @@ public sealed partial class SettingsWindow
                     actions.Margin=new(0,2,6,0);
                     var editorCard=new Border
                     {
-                        Background=HomeSurface(),BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(14),Padding=new(12,26,12,10),
+                        Background=HomeSurface(),BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(14),Padding=new(12,6,12,6),
                         Child=HomePinEditor(pin)
                     };
                     body=new Grid{Children={editorCard,actions}};

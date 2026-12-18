@@ -488,13 +488,8 @@ public sealed partial class SettingsWindow
                 };
                 body.Children.Add(row);
                 body.Children.Add(preview);
-                int pairKind=sources.Length!=1?0:anchor is CheckBox?1:
-                    sources[0] is ComboBox && anchor is Grid selector &&
-                    selector.Children.OfType<Control>().Count()==1?2:0;
-                rowFrame.SetValue(CompatibleEditorRowProperty,pairKind);
                 parent.Children.Insert(index,rowFrame);
             }
-            if(desktopRail)PairCompatibleEditorRows(section);
         }
     }
 }

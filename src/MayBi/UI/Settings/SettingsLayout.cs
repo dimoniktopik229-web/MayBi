@@ -101,7 +101,7 @@ public sealed partial class SettingsWindow
                 "Middle-click action"=>208,
                 _=>UsesIslandCards(current)?156:220
             };
-            if(SegmentWidth(box) is {} segments){box.Style=SettingsChoiceMenu.SegmentsStyle;width=segments;}
+            if(SegmentWidth(box) is {} segments){box.Style=SettingsChoiceMenu.SegmentsStyle;width=segments;PreviewChoiceOnHover(box);}
             parent.Children.Insert(at,SettingRow(label,box,width));
         }
     }
@@ -114,61 +114,5 @@ public sealed partial class SettingsWindow
         if(words.Length is <2 or >4||words.Any(word=>word==null))return null;
         double width=words.Sum(word=>Localization.Text(word!).Length*7.2+30)+10;
         return width<=430?width:null;
-    }
-
-    private static readonly DependencyProperty CompatibleEditorRowProperty = DependencyProperty.RegisterAttached(
-        "CompatibleEditorRow", typeof(int), typeof(SettingsWindow), new PropertyMetadata(0));
-
-    private static void PairCompatibleEditorRows(DependencyObject section)
-    {
-        // Preserve the original StackPanels: feature forms retain references to
-        // them and may replace controls. Only adjacent simple rows can pair;
-        // headings, advanced sections, sliders, groups and cards break a pair.
-        foreach(var parent in SettingTree(section).OfType<StackPanel>()
-            .Where(panel=>panel.Orientation==Orientation.Vertical).ToArray())
-        {
-            for(int index=0;index+1<parent.Children.Count;index++)
-            {
-                if(parent.Children[index] is not FrameworkElement first ||
-                    parent.Children[index+1] is not FrameworkElement second)continue;
-                int kind=(int)first.GetValue(CompatibleEditorRowProperty);
-                if(kind==0 || kind!=(int)second.GetValue(CompatibleEditorRowProperty))continue;
-                parent.Children.RemoveAt(index+1);
-                parent.Children.RemoveAt(index);
-                parent.Children.Insert(index,new SettingsEditorRowPair(first,second));
-            }
-        }
-    }
-}
-
-// Logical order remains first, then second for tab traversal and screen readers
-// in both layouts. No duplicated controls, draft values or preview handlers.
-internal sealed class SettingsEditorRowPair : Grid
-{
-    private readonly FrameworkElement first,second;
-    private bool? paired;
-
-    internal SettingsEditorRowPair(FrameworkElement first,FrameworkElement second)
-    {
-        this.first=first;this.second=second;
-        ColumnDefinitions.Add(new());ColumnDefinitions.Add(new());
-        RowDefinitions.Add(new(){Height=GridLength.Auto});RowDefinitions.Add(new(){Height=GridLength.Auto});
-        Children.Add(first);Children.Add(second);
-        SizeChanged+=(_,_)=>ArrangeRows();
-        first.IsVisibleChanged+=(_,_)=>ArrangeRows();
-        second.IsVisibleChanged+=(_,_)=>ArrangeRows();
-        ArrangeRows();
-    }
-
-    private void ArrangeRows()
-    {
-        bool fits=ActualWidth>=640*Accessibility.TextScale &&
-            first.Visibility==Visibility.Visible && second.Visibility==Visibility.Visible;
-        if(paired==fits)return;
-        paired=fits;
-        SetColumnSpan(first,fits?1:2);
-        SetRow(second,fits?0:1);SetColumn(second,fits?1:0);SetColumnSpan(second,fits?1:2);
-        first.Margin=fits?new(0,0,6,0):new(0);
-        second.Margin=fits?new(6,0,0,0):new(0);
     }
 }

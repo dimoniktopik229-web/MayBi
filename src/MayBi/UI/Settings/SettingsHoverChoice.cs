@@ -1,5 +1,8 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -9,45 +12,56 @@ namespace MayBi;
 
 partial class SettingsWindow
 {
-    // Mockup 2: resting on a pill shows that choice in the preview; leaving returns the chosen one.
-    // The draft is only borrowed: nothing is saved until the pill is clicked.
-    private void PreviewChoiceOnHover(ComboBox box,(string Id,string Caption)[] options,Action<string> changed)
-    {
-        var rest=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(180)};
-        int pointed=-1;bool borrowed=false;
+    private readonly ConditionalWeakTable<ComboBox,object> hoverWired=new();
+    // Choices whose selection rebuilds the page: hovering them would pull the pill from under the pointer.
+    private readonly HashSet<string> hoverRebuilds=new(StringComparer.Ordinal);
 
-        void Show(int index)
+    // Mockup 2: resting on a pill shows that choice in the preview; leaving returns the chosen one.
+    // It goes through the ordinary selection, so it only ever touches the draft, and a click keeps it.
+    private void PreviewChoiceOnHover(ComboBox box)
+    {
+        if(hoverWired.TryGetValue(box,out _))return;
+        hoverWired.Add(box,box);
+        var rest=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(180)};
+        int pointed=-1,chosen=-1;string value="";
+
+        void Label(string choice)
         {
-            changed(options[index].Id);
-            previewRevision++;InvalidateExamples(box);RefreshPreview();
+            string shown=Localization.Format("Hovering: {0} · click to choose",choice);
+            Dispatcher.BeginInvoke(DispatcherPriority.Background,()=>{if(chosen>=0)appearancePreviewValue.Text=shown;});
         }
         void Return()
         {
             rest.Stop();pointed=-1;
-            if(!borrowed)return;
-            borrowed=false;
-            if(box.SelectedIndex>=0)Show(box.SelectedIndex);
+            if(chosen<0)return;
+            int back=chosen;chosen=-1;
+            appearancePreviewValue.Text=value;
+            box.SelectedIndex=back;
         }
         rest.Tick+=(_,_)=>
         {
             rest.Stop();
-            if(pointed<0||!box.IsMouseOver)return;
-            borrowed=pointed!=box.SelectedIndex;
-            Show(pointed);
+            if(pointed<0||!box.IsMouseOver||pointed==box.SelectedIndex)return;
+            if(chosen<0){chosen=box.SelectedIndex;value=appearancePreviewValue.Text;}
+            if(chosen<0)return;
+            int revision=navigationRevision;
+            string name=AutomationProperties.GetName(box);
+            var option=box.Items[pointed];
+            box.SelectedIndex=pointed;
+            if(revision!=navigationRevision){hoverRebuilds.Add(name);return;}
+            Label(Localization.Text(option as string??option?.ToString()??""));
         };
         box.PreviewMouseMove+=(_,e)=>
         {
-            // Only the side-by-side pills preview; a drop-down list keeps its ordinary behaviour.
-            if(box.Style!=SettingsChoiceMenu.SegmentsStyle)return;
+            if(box.Style!=SettingsChoiceMenu.SegmentsStyle||hoverRebuilds.Contains(AutomationProperties.GetName(box)))return;
             var node=e.OriginalSource as DependencyObject;
             while(node is Visual && node is not ComboBoxItem)node=VisualTreeHelper.GetParent(node);
             int index=node is ComboBoxItem item?box.ItemContainerGenerator.IndexFromContainer(item):-1;
             if(index<0||index==pointed)return;
             pointed=index;rest.Stop();rest.Start();
         };
+        box.PreviewMouseLeftButtonDown+=(_,_)=>{rest.Stop();if(chosen>=0){chosen=-1;appearancePreviewValue.Text=value;}};
         box.MouseLeave+=(_,_)=>Return();
         box.Unloaded+=(_,_)=>Return();
-        // A click keeps the shown value; the ordinary selection handler has already saved it.
-        box.SelectionChanged+=(_,_)=>{rest.Stop();borrowed=false;pointed=box.SelectedIndex;};
     }
 }
