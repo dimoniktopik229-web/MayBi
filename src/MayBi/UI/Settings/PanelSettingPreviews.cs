@@ -47,6 +47,7 @@ internal static partial class PanelSettingPreviews
             Hover animation duration|MayDockHoverAnimationMs
             Dock hide animation duration|MayDockHideAnimationMs
             Dock icon style|MayDockIconStyle
+            Dock icon color|MayDockIconColor
             Unified Dock and library icons|MayDockSharedAppIcons
             Dock horizontal offset|MayDockOffsetX
             Dock vertical offset|MayDockOffsetY

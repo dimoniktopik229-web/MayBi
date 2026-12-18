@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -30,6 +30,7 @@ public partial interface IMayDockSurfaceSettings
     int MayDockHoverAnimationMs {get;set;}
     int MayDockHideAnimationMs {get;set;}
     string MayDockIconStyle {get;set;}
+    string MayDockIconColor {get;set;}
     bool MayDockHoverPreviews {get;set;}
     int MayDockPreviewDelayMs {get;set;}
     bool MayDockFolderStacks {get;set;}
@@ -91,6 +92,7 @@ public sealed partial class MayDockDisplayProfile:IMayDockSurfaceSettings
     public int MayDockHoverAnimationMs {get;set;}=180;
     public int MayDockHideAnimationMs {get;set;}=240;
     public string MayDockIconStyle {get;set;}="Rounded";
+    public string MayDockIconColor {get;set;}="Colored";
     public bool MayDockHoverPreviews {get;set;}=true;
     public int MayDockPreviewDelayMs {get;set;}=350;
     public bool MayDockFolderStacks {get;set;}=true;
@@ -162,6 +164,7 @@ internal static class MayDockDisplayProfilePolicy
     {
         s.MayDockIdleOpacity=Math.Clamp(s.MayDockIdleOpacity,20,100);s.MayDockHoverAnimationMs=Math.Clamp(s.MayDockHoverAnimationMs,60,500);s.MayDockHideAnimationMs=Math.Clamp(s.MayDockHideAnimationMs,80,650);
         s.MayDockIconStyle=s.MayDockIconStyle is "Rounded" or "Original"?s.MayDockIconStyle:"Rounded";
+        s.MayDockIconColor=s.MayDockIconColor is "Accent" or "Muted"?s.MayDockIconColor:"Colored";
         s.MayDockEdge=DockPlacement.Edges.Contains(s.MayDockEdge)?s.MayDockEdge:"Bottom";
         s.MayDockMonitor??="";s.MayStageMonitor??="";
         s.MayDockVisibility=DockPlacement.Modes.Contains(s.MayDockVisibility)?s.MayDockVisibility:"Smart";

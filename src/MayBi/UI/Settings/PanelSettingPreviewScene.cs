@@ -500,11 +500,11 @@ internal static partial class PanelSettingPreviewScene
             DockAppearancePolicy.ApplyArtwork(visual.Artwork,appearance,horizontal);
             var custom=DockPersonalization.Icon(s,item.Id);
             bool unified=shared.MayDockSharedAppIcons&&DockIconVisual.SharedAppEligible(shortcut,custom!=null,appearance);
-            if(item.Running)DockIconVisual.SetImage(visual.Artwork,PanelSampleIcon(3),size,s.MayDockIconStyle!="Original",shared:unified);
+            if(item.Running)DockIconVisual.SetImage(visual.Artwork,PanelSampleIcon(3),size,s.MayDockIconStyle!="Original",unified,s.MayDockIconColor,DockIconVisual.TintAccent(shared));
             else BindPreviewArtwork(visual.Root,shared,folderStyle?null:shortcut,custom,(source,replaced)=>
             {
                 bool useShared=shared.MayDockSharedAppIcons&&DockIconVisual.SharedAppEligible(shortcut,replaced,appearance);
-                DockIconVisual.SetImage(visual.Artwork,source,size,s.MayDockIconStyle!="Original",shared:useShared);
+                DockIconVisual.SetImage(visual.Artwork,source,size,s.MayDockIconStyle!="Original",useShared,s.MayDockIconColor,DockIconVisual.TintAccent(shared));
                 DockAppearancePolicy.ApplyArtwork(visual.Artwork,appearance,horizontal);
                 DockIconVisual.SetIdle(visual.Artwork,idle&&s.MayDockIdleMonochrome&&!Accessibility.HighContrast,0);
             });
@@ -530,7 +530,7 @@ internal static partial class PanelSettingPreviewScene
                 DockAppearancePolicy.ApplyArtwork(artwork,appearance,horizontal);
                 BindPreviewArtwork(button,shared,null,DockPersonalization.Icon(s,item.Id),(source,_)=>
                 {
-                    DockIconVisual.SetImage(artwork,source,size,s.MayDockIconStyle!="Original");
+                    DockIconVisual.SetImage(artwork,source,size,s.MayDockIconStyle!="Original",false,s.MayDockIconColor,DockIconVisual.TintAccent(shared));
                     DockAppearancePolicy.ApplyArtwork(artwork,appearance,horizontal);
                     DockIconVisual.SetIdle(artwork,idle&&s.MayDockIdleMonochrome&&!Accessibility.HighContrast,0);
                 });

@@ -92,6 +92,7 @@ public sealed partial class SettingsWindow
         AddArcDials(style,("Dock icon size",s.MayDockIconSize,28,76,v=>s.MayDockIconSize=(int)v," px",2),
             ("Dock icon spacing",s.MayDockSpacing,2,14,v=>s.MayDockSpacing=(int)v," px",1));
         SelectPanelOption(style,"Dock icon style",new[]{("Rounded","Rounded app icons"),("Original","Original app icons")},s.MayDockIconStyle,v=>s.MayDockIconStyle=v);
+        SelectPanelOption(style,"Dock icon color",new[]{("Colored","Colored"),("Accent","Follow accent"),("Muted","Subdued")},s.MayDockIconColor,v=>s.MayDockIconColor=v);
         fine.Children.Add(Check("Unified Dock and library icons",shared.MayDockSharedAppIcons,v=>shared.MayDockSharedAppIcons=v));
         AddSlider(fine,"Dock opacity",s.MayDockOpacity,65,100,v=>s.MayDockOpacity=(int)v,"%",1);
         AddSlider(fine,"Dock corner radius",s.MayDockCornerRadius,12,36,v=>s.MayDockCornerRadius=(int)v," px",2);

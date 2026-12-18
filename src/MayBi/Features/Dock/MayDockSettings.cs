@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -30,6 +30,7 @@ public sealed partial class Settings
     public int MayDockHoverAnimationMs {get;set;}=180;
     public int MayDockHideAnimationMs {get;set;}=240;
     public string MayDockIconStyle {get;set;}="Rounded";
+    public string MayDockIconColor {get;set;}="Colored";
     public bool MayDockSharedAppIcons {get;set;}
     public bool MayDockHoverPreviews {get;set;}=true;
     public int MayDockPreviewDelayMs {get;set;}=350;
@@ -56,6 +57,7 @@ public sealed partial class Settings
         if(MayDockDesignVersion<2){if(MayStageVisibility=="Desktop")MayStageVisibility="Smart";MayDockDesignVersion=2;}
         MayDockIdleOpacity=Math.Clamp(MayDockIdleOpacity,20,100);MayDockHoverAnimationMs=Math.Clamp(MayDockHoverAnimationMs,60,500);MayDockHideAnimationMs=Math.Clamp(MayDockHideAnimationMs,80,650);
         MayDockIconStyle=MayDockIconStyle is "Rounded" or "Original"?MayDockIconStyle:"Rounded";
+        MayDockIconColor=MayDockIconColor is "Accent" or "Muted"?MayDockIconColor:"Colored";
         NormalizeMayDockLibrary();
         MayDockEdge=DockPlacement.Edges.Contains(MayDockEdge)?MayDockEdge:"Bottom";
         MayDockMonitor??="";MayStageMonitor??="";

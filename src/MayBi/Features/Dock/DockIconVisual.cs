@@ -45,10 +45,10 @@ internal static class DockIconVisual
         RenderOptions.SetEdgeMode(frame,EdgeMode.Unspecified);
         return frame;
     }
-    internal static void SetImage(Border frame,BitmapSource source,double size,bool rounded,bool shared=false)
+    internal static void SetImage(Border frame,BitmapSource source,double size,bool rounded,bool shared=false,string tint="Colored",Color accent=default)
     {
         idleLayers.Remove(frame);sharedArtwork.Remove(frame);
-        var artwork=PrepareArtwork(source);var art=artwork.Image;var display=Smooth(art);
+        var artwork=PrepareArtwork(source);var art=artwork.Image;var display=Tint(Smooth(art),tint,accent);
         if(shared&&!Accessibility.HighContrast)
         {
             var state=new SharedArtwork(artwork,display);sharedArtwork.Add(frame,state);SetSharedImage(frame,state,size);return;
@@ -92,6 +92,37 @@ internal static class DockIconVisual
             var result=BitmapSource.Create(width,height,converted.DpiX,converted.DpiY,PixelFormats.Pbgra32,null,pixels,stride);result.Freeze();return result;
         });
     }
+    private static readonly ConditionalWeakTable<BitmapSource,System.Collections.Generic.Dictionary<(string,Color),BitmapSource>> tinted=new();
+    // "Accent" repaints an icon in the accent's shades, "Muted" takes most of its color away.
+    internal static BitmapSource Tint(BitmapSource bitmap,string mode,Color accent)
+    {
+        if(mode is not ("Accent" or "Muted")||Accessibility.HighContrast)return bitmap;
+        var made=tinted.GetOrCreateValue(bitmap);var key=(mode,mode=="Accent"?accent:default);
+        if(made.TryGetValue(key,out var ready))return ready;
+        var converted=bitmap.Format==PixelFormats.Pbgra32?bitmap:new FormatConvertedBitmap(bitmap,PixelFormats.Pbgra32,null,0);
+        int width=converted.PixelWidth,height=converted.PixelHeight,stride=width*4;
+        var pixels=new byte[stride*height];converted.CopyPixels(pixels,stride,0);
+        for(int i=0;i<pixels.Length;i+=4)
+        {
+            int alpha=pixels[i+3];if(alpha==0)continue;
+            double gray=.0722*pixels[i]+.7152*pixels[i+1]+.2126*pixels[i+2];
+            for(int channel=0;channel<3;channel++)
+            {
+                double value;
+                if(mode=="Muted")value=gray+(pixels[i+channel]-gray)*.18;
+                else
+                {
+                    double paint=channel==0?accent.B:channel==1?accent.G:accent.R;
+                    value=paint*(.42*alpha/255d+.72*gray/255d);
+                }
+                pixels[i+channel]=(byte)Math.Clamp((int)Math.Round(value),0,alpha);
+            }
+        }
+        var result=BitmapSource.Create(width,height,converted.DpiX,converted.DpiY,PixelFormats.Pbgra32,null,pixels,stride);result.Freeze();
+        return made[key]=result;
+    }
+    // The dock's own accent when it has one, otherwise the shared accent (the dock's factory white would tint nothing).
+    internal static Color TintAccent(Settings settings)=>ThemePalette.Accent(ThemePalette.Follows(ThemeSurface.Dock,settings)?ThemeSurface.Settings:ThemeSurface.Dock,settings);
     internal static void SetIdle(Border frame,bool idle,int duration)
     {
         if(IsShared(frame))idle=false;

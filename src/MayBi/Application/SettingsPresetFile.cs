@@ -66,7 +66,7 @@ internal static class SettingsPresetFile
         nameof(Settings.MayDockIconSize), nameof(Settings.MayDockMagnification), nameof(Settings.MayDockSpacing),
         nameof(Settings.MayDockOpacity), nameof(Settings.MayDockCornerRadius), nameof(Settings.MayDockIdleOpacity),
         nameof(Settings.MayDockIdleMonochrome), nameof(Settings.MayDockIdleRail),
-        nameof(Settings.MayDockHoverAnimationMs), nameof(Settings.MayDockHideAnimationMs), nameof(Settings.MayDockIconStyle),
+        nameof(Settings.MayDockHoverAnimationMs), nameof(Settings.MayDockHideAnimationMs), nameof(Settings.MayDockIconStyle), nameof(Settings.MayDockIconColor),
         nameof(Settings.MayDockSegmented), nameof(Settings.MayDockSeparatorSize), nameof(Settings.MayDockWaveWidth),
         nameof(Settings.MayDockIndicatorStyle), nameof(Settings.MayDockIndicatorLength), nameof(Settings.MayDockIndicatorThickness),
         nameof(Settings.MayDockIndicatorOpacity), nameof(Settings.MayDockPinnedSizePercent),
