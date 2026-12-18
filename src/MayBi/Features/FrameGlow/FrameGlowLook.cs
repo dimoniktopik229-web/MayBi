@@ -92,6 +92,21 @@ internal sealed record FrameGlowLook(FrameGlowPreset Preset,Color[] Colors,Frame
 // Everything is in screen pixels. The edge is a band just above the screen, so its lower side is the edge itself.
 internal static class FrameGlowShape
 {
+    // Where the lit part of the edge starts and ends.
+    internal static (double Left,double Right) Span(Rect monitor,double span,double centerX,double scale)
+    {
+        if(span>=.999)return (monitor.Left,monitor.Right);
+        double width=Math.Max(40,monitor.Width*Math.Clamp(span,.05,1));
+        double left=Math.Clamp(centerX-width/2,monitor.Left,Math.Max(monitor.Left,monitor.Right-width));
+        return (left,left+width);
+    }
+
+    internal static FrameGlowBand Band(Rect monitor,double span,double centerX,double scale,Rect island,IEnumerable<Geometry> parts)
+    {
+        var (left,right)=Span(monitor,span,centerX,scale);
+        return new(Build(monitor,false,1,centerX,scale,parts),left,right,island);
+    }
+
     internal static Geometry Edge(Rect monitor,double span,double centerX,double scale)
     {
         const double Above=400;
@@ -100,8 +115,8 @@ internal static class FrameGlowShape
             var band=new RectangleGeometry(new Rect(monitor.Left-Above,monitor.Top-Above,monitor.Width+Above*2,Above));
             band.Freeze();return band;
         }
-        double width=Math.Max(40,monitor.Width*Math.Clamp(span,.05,1));
-        double left=Math.Clamp(centerX-width/2,monitor.Left,Math.Max(monitor.Left,monitor.Right-width)),right=left+width;
+        var (left,right)=Span(monitor,span,centerX,scale);
+        double width=right-left;
         double taper=Math.Min(width*.22,170*scale),lift=36*scale,top=monitor.Top;
         // The ends curve up off the screen, so the light fades in instead of stopping at a corner.
         var figure=new PathFigure{StartPoint=new Point(left,top-Above),IsClosed=true,IsFilled=true};
@@ -145,8 +160,8 @@ internal static class FrameGlowShape
 // Light is drawn as several wide strokes along the outline, clipped so that it only falls outside the shape.
 internal sealed class FrameGlowScene
 {
-    private static readonly double[] Widths=[1,.64,.36,.17];
-    private static readonly double[] Strengths=[.09,.15,.25,.42];
+    // Many faint strokes, widest first, so the halo fades without visible steps.
+    private const int Steps=14;
     private readonly DrawingGroup root=new();
     private readonly DrawingGroup light=new();
     private readonly DrawingGroup comet=new();
@@ -154,6 +169,9 @@ internal sealed class FrameGlowScene
     private readonly LinearGradientBrush flow=new(){MappingMode=BrushMappingMode.Absolute};
     private readonly LinearGradientBrush core=new(){MappingMode=BrushMappingMode.Absolute};
     private readonly RadialGradientBrush spot=new(){MappingMode=BrushMappingMode.Absolute};
+    private readonly FrameGlowRibbon ribbon=new();
+    private bool silk;
+    private double drift,along=-1,swell;
     private Color[] shown=[],wanted=[];
     private FrameGlowLook? look;
     private Rect area=Rect.Empty;
@@ -167,7 +185,8 @@ internal sealed class FrameGlowScene
     internal bool Blending=>shown.Length!=wanted.Length||!shown.SequenceEqual(wanted);
     internal double Strength {get;private set;}
 
-    internal void Build(Geometry region,Rect area,double scale,FrameGlowLook look,double cometY)
+    // With a band the top edge is the silk ribbon and only the band's halo outlines are stroked.
+    internal void Build(Geometry region,Rect area,double scale,FrameGlowLook look,double cometY,FrameGlowBand? band=null)
     {
         this.area=area;this.scale=Math.Max(.5,scale);this.look=look;this.cometY=cometY;
         root.Children.Clear();light.Children.Clear();comet.Children.Clear();
@@ -178,24 +197,48 @@ internal sealed class FrameGlowScene
         period=Math.Max(620*this.scale,area.Width*.42);
         flow.StartPoint=core.StartPoint=new Point(area.Left,0);flow.EndPoint=core.EndPoint=new Point(area.Left+period,0);
         flow.SpreadMethod=core.SpreadMethod=look.Repeat?GradientSpreadMethod.Repeat:GradientSpreadMethod.Reflect;
-        SetColors(look.Colors,true);
-        double spread=look.Spread*this.scale;
-        for(int i=0;i<Widths.Length;i++)
+        silk=band!=null;
+        if(band!=null)
         {
-            var layer=new DrawingGroup{Opacity=Strengths[i]};
-            layer.Children.Add(new GeometryDrawing(null,Stroke(flow,spread*2*Widths[i]),region));
-            light.Children.Add(layer);
+            double height=Math.Min(area.Height,RibbonHeight(look,this.scale));
+            ribbon.Place(new Rect(area.Left,area.Top,area.Width,height),band,this.scale);
         }
-        if(look.Line>0)light.Children.Add(new GeometryDrawing(null,Stroke(core,Math.Max(.8,2.2*look.Line*this.scale)),region));
+        SetColors(look.Colors,true);
+        if(band!=null)
+        {
+            PaintRibbon();
+            root.Children.Add(new ImageDrawing(ribbon.Source,ribbon.Area));
+            region=band.Halo;
+        }
+        double spread=look.Spread*this.scale;
+        double laid=0;
+        for(int i=Steps;i>0;i--)
+        {
+            // Each layer only adds what the wider ones have not lit yet.
+            double mid=(i-.5)/Steps,target=.66*(1-mid)*(1-mid);
+            var layer=new DrawingGroup{Opacity=(target-laid)/(1-laid)};
+            layer.Children.Add(new GeometryDrawing(null,Stroke(flow,spread*2*i/Steps),region));
+            light.Children.Add(layer);
+            laid=target;
+        }
+        // Around the island and the capsules the halo stays soft: a bright outline would fight the ribbon.
+        if(look.Line>0&&!silk)light.Children.Add(new GeometryDrawing(null,Stroke(core,Math.Max(.8,2.2*look.Line*this.scale)),region));
         root.Children.Add(light);
         if(look.Motion==FrameGlowMotion.Comet)
         {
             spot.RadiusX=280*this.scale;spot.RadiusY=150*this.scale;
             comet.Children.Add(new GeometryDrawing(null,Stroke(spot,spread*1.6),region));
-            comet.Children.Add(new GeometryDrawing(null,Stroke(spot,Math.Max(1.2,3*Math.Max(.4,look.Line)*this.scale)),region));
+            if(!silk)comet.Children.Add(new GeometryDrawing(null,Stroke(spot,Math.Max(1.2,3*Math.Max(.4,look.Line)*this.scale)),region));
             root.Children.Add(comet);
         }
         lastTime=double.NaN;
+    }
+
+    internal static double RibbonHeight(FrameGlowLook look,double scale)=>look.Spread*scale*6.2;
+
+    private void PaintRibbon()
+    {
+        if(silk&&look!=null)ribbon.Paint(shown,drift,swell,look.Line,along);
     }
 
     private static Pen Stroke(Brush brush,double width)=>new(brush,Math.Max(.5,width)){LineJoin=PenLineJoin.Round,StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round};
@@ -255,17 +298,22 @@ internal sealed class FrameGlowScene
             _=>1
         };
         if(level is double music&&look.Music>0)strength*=1-look.Music*.4+look.Music*.75*Math.Clamp(music,0,1);
+        bool moving=!still&&look.Motion!=FrameGlowMotion.Still;
+        // A standing ribbon rests in a pose with all three waves apart.
+        drift=moving?t*speed*(look.Motion==FrameGlowMotion.Breathe?.6:1.5):5;
+        swell=level??0;along=-1;
         if(!still&&look.Motion!=FrameGlowMotion.Still)shift.X=(t*speed*70*scale)%(period*2);
         else shift.X=0;
         if(look.Motion==FrameGlowMotion.Comet)
         {
             // Runs from one end to the other and back, slowing near the ends.
-            double phase=still?.5:(t*speed*.11)%2;double along=phase<1?phase:2-phase;along=along*along*(3-2*along);
+            double phase=still?.5:(t*speed*.11)%2;along=phase<1?phase:2-phase;along=along*along*(3-2*along);
             spot.Center=spot.GradientOrigin=new Point(area.Left+area.Width*(.04+.92*along),cometY);
             comet.Opacity=Math.Clamp(level is double beat&&look.Music>0?.75+.5*beat:1,0,1);
         }
         Strength=Math.Clamp(strength,0,1.2);
         root.Opacity=Math.Clamp(look.Opacity*Strength,0,1);
+        PaintRibbon();
     }
 
     private static bool Close(Color a,Color b)=>Math.Abs(a.R-b.R)<3&&Math.Abs(a.G-b.G)<3&&Math.Abs(a.B-b.B)<3;

@@ -1,0 +1,262 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace MayBi;
+
+// Changes every slider, switch and list on the main pages of an isolated profile and follows each one
+// through draft, preview, Apply, the stored file and a rebuilt page. Writes controls.tsv and 1230x750 shots.
+internal static class SettingsControlsAudit
+{
+    private const BindingFlags Hidden=BindingFlags.Instance|BindingFlags.NonPublic;
+    private static readonly string[] Pages=["MayDock","Appearance","Colors","Layout","Visibility","Controls","ActivityCapsules","Wallpapers","Application"];
+
+    internal static async Task Run(App app,OverlayWindow island,string directory,Action<string,bool> check)
+    {
+        island.Hide();
+        app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);
+        app.Settings.ReduceMotion=true;app.Settings.SettingsShowAll=true;app.ChangeSettings();
+        string pristine=JsonSerializer.Serialize(app.Settings);
+        var rows=new List<string>{"page\ttab\tkind\tname\tenabled\thit\tdraft\tapply\tpreview\tstored\treopened"};
+
+        SettingsWindow Open()
+        {
+            // Off every monitor, so a run never covers the owner's screen.
+            var opened=new SettingsWindow(app){Width=1230,Height=750,ShowActivated=false,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.Manual,Left=-20000,Top=0};
+            typeof(SettingsWindow).GetField("fittingBounds",Hidden)!.SetValue(opened,true);
+            opened.Show();return opened;
+        }
+        async Task Settle(Window w){await Task.Delay(90);w.UpdateLayout();}
+        void Restore()
+        {
+            var saved=JsonSerializer.Deserialize<Settings>(pristine)!;
+            foreach(var property in typeof(Settings).GetProperties().Where(p=>p.CanRead&&p.SetMethod?.IsPublic==true))
+                property.SetValue(app.Settings,property.GetValue(saved));
+            app.ChangeSettings();
+        }
+        async Task Go(SettingsWindow w,string id,int tab)
+        {
+            w.OpenCategory(id);await Settle(w);
+            if(tab<0)return;
+            Diagnostics.Descendants(w).OfType<Button>().FirstOrDefault(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="maydock-tab-"+tab)
+                ?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Settle(w);
+        }
+        static Expander[] Cards(SettingsWindow w)=>Diagnostics.Descendants((FrameworkElement)typeof(SettingsWindow).GetField("page",Hidden)!.GetValue(w)!)
+            .OfType<Expander>().ToArray();
+        // Pages group their settings in cards where opening one closes the others, so each card is read on its own.
+        async Task<FrameworkElement[]> Controls(SettingsWindow w,int card)
+        {
+            var cards=Cards(w);
+            if(card>=0)
+            {
+                if(card>=cards.Length)return [];
+                cards[card].IsExpanded=true;await Task.Delay(120);w.UpdateLayout();
+                foreach(var inner in Diagnostics.Descendants(cards[card]).OfType<Expander>().ToArray())inner.IsExpanded=true;
+                await Task.Delay(60);w.UpdateLayout();
+            }
+            // A card may show its settings in a panel outside itself, so read the whole window.
+            return Diagnostics.Descendants(w).OfType<FrameworkElement>()
+                .Where(c=>c is Slider or CheckBox or ComboBox&&c.IsVisible&&UI.Identity(c)!="Show all settings").ToArray();
+        }
+
+        var window=Open();await Task.Delay(500);
+        try
+        {
+            foreach(string id in Pages)
+            {
+                Restore();await Go(window,id,id=="MayDock"?0:-1);
+                Shot(window,Path.Combine(directory,id+".png"));
+                for(int tab=id=="MayDock"?0:-1;tab<(id=="MayDock"?4:0);tab++)
+                {
+                    Restore();await Go(window,id,tab);
+                    if(tab>0)Shot(window,Path.Combine(directory,id+"-tab"+tab+".png"));
+                    int cardCount=Cards(window).Length;
+                    var seen=new HashSet<string>();
+                    check($"INFO {id}/{tab}: {cardCount} cards",true);
+                    for(int card=-1;card<cardCount;card++)
+                    {
+                    Restore();await Go(window,id,tab);
+                    int count=(await Controls(window,card)).Length;
+                    check($"INFO {id}/{tab} card {card}: {count} controls",true);
+                    for(int i=0;i<count;i++)
+                    {
+                        Restore();await Go(window,id,tab);
+                        var all=await Controls(window,card);if(i>=all.Length)break;
+                        if(!seen.Add(all[i].GetType().Name+"|"+(UI.Identity(all[i])??$"#{card}.{i}")))continue;
+                        var control=all[i];
+                        string name=UI.Identity(control)??"";
+                        string kind=control.GetType().Name;
+                        try
+                        {
+                            control.BringIntoView();await Settle(window);
+                            string hit=HitProblem(window,control);
+                            if(!control.IsEnabled){rows.Add($"{id}\t{tab}\t{kind}\t{name}\tFalse\t{hit}\t\t\t\t\t");continue;}
+                            var draft=(SettingsDraft)typeof(SettingsWindow).GetField("settingsDraft",Hidden)!.GetValue(window)!;
+                            var apply=(Button)typeof(SettingsWindow).GetField("applyDraft",Hidden)!.GetValue(window)!;
+                            var before=Snapshot(draft.Working);
+                            int[] quiet=Preview(window);await Task.Delay(120);
+                            int noise=Difference(quiet,Preview(window));
+                            quiet=Preview(window);
+                            if(!Change(control)){rows.Add($"{id}\t{tab}\t{kind}\t{name}\tTrue\t{hit}\tno-other-value\t\t\t\t");continue;}
+                            object? wanted=Value(control);
+                            await Task.Delay(260);window.UpdateLayout();
+                            var keys=Changed(before,Snapshot(draft.Working));
+                            bool canApply=apply.IsEnabled;
+                            int delta=Difference(quiet,Preview(window));
+                            string preview=delta>Math.Max(40,noise*2)?"changed":"same";
+                            string stored="",reopened="";
+                            if(canApply)
+                            {
+                                var expected=Snapshot(draft.Working);
+                                apply.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Settle(window);
+                                var disk=Snapshot(app.Store.Load<Settings>("settings"));
+                                var lost=keys.Where(k=>!JsonNode.DeepEquals(disk[k],expected[k])).ToArray();
+                                stored=lost.Length==0?"ok":"lost:"+string.Join(",",lost);
+                                window.Close();window=Open();await Task.Delay(150);
+                                await Go(window,id,tab);
+                                var again=(await Controls(window,card)).FirstOrDefault(c=>c.GetType()==control.GetType()&&(UI.Identity(c)??"")==name);
+                                reopened=again==null?"hidden: "+WhyHidden(window,control.GetType(),name):Equals(Value(again),wanted)?"ok":$"was {wanted} now {Value(again)}";
+                            }
+                            rows.Add($"{id}\t{tab}\t{kind}\t{name}\tTrue\t{hit}\t{string.Join(",",keys)}\t{canApply}\t{preview}\t{stored}\t{reopened}");
+                        }
+                        catch(Exception error){rows.Add($"{id}\t{tab}\t{kind}\t{name}\tERROR {error.GetType().Name}: {error.Message.ReplaceLineEndings(" ")}");}
+                    }
+                    File.WriteAllLines(Path.Combine(directory,"controls.tsv"),rows);
+                    }
+                }
+            }
+        }
+        finally{window.Close();Restore();File.WriteAllLines(Path.Combine(directory,"controls.tsv"),rows);}
+        // How long one slider step keeps the window busy: a drag sends dozens of them.
+        Restore();
+        var timed=Open();
+        try
+        {
+            await Task.Delay(400);await Go(timed,"MayDock",0);
+            foreach(var slider in Diagnostics.Descendants(timed).OfType<Slider>().Where(s=>s.IsVisible).Take(4).ToArray())
+            {
+                var clock=System.Diagnostics.Stopwatch.StartNew();
+                for(int step=0;step<10;step++)
+                {
+                    slider.Value=Math.Clamp(slider.Value+(step%2==0?1:-1)*Math.Max(1,slider.TickFrequency),slider.Minimum,slider.Maximum);
+                    timed.UpdateLayout();
+                }
+                check($"INFO {UI.Identity(slider)}: {clock.Elapsed.TotalMilliseconds/10:0} ms per step",true);
+            }
+        }
+        finally{timed.Close();Restore();}
+        check($"Settings controls audit wrote {rows.Count-1} rows",rows.Count>1);
+    }
+
+    // Says which ancestor keeps a setting out of sight after reopening, or that it is not built at all.
+    private static string WhyHidden(Window window,Type type,string name)
+    {
+        var match=Diagnostics.Descendants(window).OfType<FrameworkElement>().FirstOrDefault(c=>c.GetType()==type&&(UI.Identity(c)??"")==name);
+        if(match==null)return "not built";
+        for(DependencyObject? at=match;at!=null;at=VisualTreeHelper.GetParent(at))
+            if(at is UIElement{Visibility:not Visibility.Visible} hidden)
+                return hidden.GetType().Name+" "+(hidden is FrameworkElement f?UI.Identity(f)??f.Name:"");
+        return "visible now";
+    }
+
+    // Screenshots of every page at the top and after scrolling, off every monitor.
+    internal static async Task Shots(App app,OverlayWindow island,string directory,Action<string,bool> check)
+    {
+        island.Hide();
+        app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);app.Settings.ReduceMotion=true;app.Settings.SettingsShowAll=true;app.ChangeSettings();
+        var window=new SettingsWindow(app){Width=1230,Height=750,ShowActivated=false,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.Manual,Left=-20000,Top=0};
+        typeof(SettingsWindow).GetField("fittingBounds",Hidden)!.SetValue(window,true);
+        window.Show();
+        try
+        {
+            await Task.Delay(600);
+            var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
+            foreach(string id in Pages)
+            {
+                window.OpenCategory(id);await Task.Delay(700);window.UpdateLayout();
+                Shot(window,Path.Combine(directory,id+".png"));
+                double wanted=Math.Min(220,scroll.ScrollableHeight);
+                if(wanted<=16){check($"INFO {id}: nothing to scroll",true);continue;}
+                scroll.ScrollToVerticalOffset(wanted);await Task.Delay(500);window.UpdateLayout();
+                Shot(window,Path.Combine(directory,id+"-scrolled.png"));
+                check($"{id}: scroll stays at {wanted:0} (is {scroll.VerticalOffset:0}), viewport {scroll.ViewportHeight:0}",Math.Abs(scroll.VerticalOffset-wanted)<2);
+                scroll.ScrollToVerticalOffset(0);await Task.Delay(200);window.UpdateLayout();
+            }
+        }
+        finally{window.Close();}
+    }
+
+    private static JsonObject Snapshot(Settings settings)=>(JsonObject)JsonSerializer.SerializeToNode(settings)!;
+    private static string[] Changed(JsonObject before,JsonObject after)=>after.Where(p=>!JsonNode.DeepEquals(before[p.Key],p.Value)).Select(p=>p.Key).ToArray();
+    private static object? Value(FrameworkElement control)=>control switch{Slider s=>Math.Round(s.Value,2),CheckBox c=>c.IsChecked,ComboBox b=>b.SelectedIndex,_=>null};
+
+    private static bool Change(FrameworkElement control)
+    {
+        switch(control)
+        {
+            case Slider s:
+                double step=s.TickFrequency>0?s.TickFrequency:(s.Maximum-s.Minimum)/10;
+                double middle=s.Minimum+Math.Round((s.Maximum-s.Minimum)*.8/step)*step;
+                if(Math.Abs(middle-s.Value)<step)middle=s.Minimum+Math.Round((s.Maximum-s.Minimum)*.2/step)*step;
+                double old=s.Value;s.Value=Math.Clamp(middle,s.Minimum,s.Maximum);return s.Value!=old;
+            case CheckBox c:c.IsChecked=c.IsChecked!=true;return true;
+            case ComboBox b when b.Items.Count>1:b.SelectedIndex=(b.SelectedIndex+1)%b.Items.Count;return true;
+            default:return false;
+        }
+    }
+
+    // What a real pointer would land on: empty when the control itself (its thumb for a slider) takes the click.
+    private static string HitProblem(Window window,FrameworkElement control)
+    {
+        var target=control;
+        if(control is Slider slider&&slider.Template?.FindName("PART_Track",slider) is Track{Thumb:{} thumb})target=thumb;
+        if(target.ActualWidth<1||target.ActualHeight<1)return $"zero-size {target.ActualWidth:0}x{target.ActualHeight:0}";
+        var root=(FrameworkElement)window.Content;
+        var point=target.TransformToAncestor(root).Transform(new Point(target.ActualWidth/2,target.ActualHeight/2));
+        if(point.X<0||point.Y<0||point.X>root.ActualWidth||point.Y>root.ActualHeight)return $"offscreen {point.X:0},{point.Y:0}";
+        var node=root.InputHitTest(point) as DependencyObject;
+        for(var at=node;at!=null;at=at is Visual?VisualTreeHelper.GetParent(at):LogicalTreeHelper.GetParent(at))
+            if(ReferenceEquals(at,control))return "";
+        return "blocked by "+(node==null?"nothing":node.GetType().Name+" "+((node as FrameworkElement)?.Name??""));
+    }
+
+    private static RenderTargetBitmap Render(Window window)
+    {
+        var root=(FrameworkElement)window.Content;
+        var bitmap=new RenderTargetBitmap((int)root.ActualWidth,(int)root.ActualHeight,96,96,PixelFormats.Pbgra32);
+        bitmap.Render(root);return bitmap;
+    }
+
+    // Pixels outside the form, header and footer: whatever is left is the live preview.
+    private static int[] Preview(Window window)
+    {
+        var bitmap=Render(window);
+        var pixels=new int[bitmap.PixelWidth*bitmap.PixelHeight];
+        bitmap.CopyPixels(pixels,bitmap.PixelWidth*4,0);
+        var form=Diagnostics.Descendants(window).OfType<ScrollViewer>().FirstOrDefault(v=>UI.Identity(v)=="Settings form viewport");
+        var masked=form==null?Rect.Empty:form.TransformToAncestor((Visual)window.Content).TransformBounds(new Rect(form.RenderSize));
+        for(int y=0;y<bitmap.PixelHeight;y++)
+            for(int x=0;x<bitmap.PixelWidth;x++)
+                if(y<64||y>bitmap.PixelHeight-70||masked.Contains(x,y))pixels[y*bitmap.PixelWidth+x]=0;
+        return pixels;
+    }
+
+    private static int Difference(int[] a,int[] b)=>a.Length!=b.Length?int.MaxValue:a.Where((pixel,i)=>pixel!=b[i]).Count();
+
+    private static void Shot(Window window,string path)
+    {
+        var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(Render(window)));
+        using var stream=File.Create(path);encoder.Save(stream);
+    }
+}

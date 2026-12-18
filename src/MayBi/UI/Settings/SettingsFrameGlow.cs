@@ -295,7 +295,8 @@ internal sealed class FrameGlowPreview:FrameworkElement
         if(right)shapes.Add(rightShape);
         if(activities)shapes.Add(activityShape);
         var region=FrameGlowShape.Build(new Rect(0,0,size.Width,size.Height),edge,span,size.Width/2,1,shapes);
-        scene.Build(region,new Rect(0,0,size.Width,size.Height),1,look,18);
+        var band=edge?FrameGlowShape.Band(new Rect(0,0,size.Width,size.Height),span,size.Width/2,1,island?islandShape.Bounds:Rect.Empty,shapes):null;
+        scene.Build(region,new Rect(0,0,size.Width,size.Height),1,look,18,band);
         // Parts that don't glow are still drawn, so the picture stays a real screen.
         shapes.Clear();shapes.Add(islandShape);shapes.Add(leftShape);shapes.Add(rightShape);shapes.Add(activityShape);
     }
@@ -343,7 +344,8 @@ internal sealed class FrameGlowPreview:FrameworkElement
         var scene=new FrameGlowScene();
         var islandShape=IslandGeometry.Create(40,13,6,true,width/2.0-20);
         var region=FrameGlowShape.Build(new Rect(0,0,width,height),true,1,width/2.0,.45,[islandShape]);
-        scene.Build(region,new Rect(0,0,width,height),.45,look,7);
+        var band=FrameGlowShape.Band(new Rect(0,0,width,height),1,width/2.0,.45,islandShape.Bounds,[islandShape]);
+        scene.Build(region,new Rect(0,0,width,height),.45,look,7,band);
         scene.Animate(1.7,null,false);
         var visual=new DrawingVisual();
         using(var dc=visual.RenderOpen())

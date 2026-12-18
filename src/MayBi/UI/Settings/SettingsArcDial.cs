@@ -144,8 +144,9 @@ internal sealed class ArcDial:Slider
         var (c,r)=Geometry();
         var accent=Resource("Accent",SettingsTheme.Bone);
         var accentColor=accent is SolidColorBrush solid?solid.Color:Colors.White;
-        var track=Resource("TrackFill",new SolidColorBrush(Color.FromArgb(0x30,0xFF,0xFF,0xFF)));
         var ink=Foreground??Brushes.White;
+        // TrackFill matches the card in the dark theme, so the unfilled arc vanished; a tint of the text colour stays visible in both themes.
+        Brush track=Accessibility.HighContrast?SystemColors.GrayTextBrush:new SolidColorBrush(ink is SolidColorBrush text?text.Color:Colors.White){Opacity=.18};
         const double thickness=10;
         dc.DrawGeometry(null,new Pen(track,thickness){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round},Arc(c,r,StartAngle,Sweep));
         double fraction=Fraction(ShownValue);

@@ -269,12 +269,23 @@ internal sealed class FrameGlowController:IDisposable
         if(region.IsEmpty()){scene.Build(region,Rect.Empty,scale,look,0);window?.Show(false);return;}
         double spread=look.Spread*scale*1.15+6*scale;
         double bottom=Math.Min(monitor.Bottom,Math.Max(monitor.Top,region.Bounds.Bottom));
-        double height=Math.Ceiling(Math.Clamp(bottom-monitor.Top+spread,spread,monitor.Height));
+        double needed=bottom-monitor.Top+spread;
+        if(s.FrameGlowEdge)needed=Math.Max(needed,FrameGlowScene.RibbonHeight(look,scale));
+        double height=Math.Ceiling(Math.Clamp(needed,spread,monitor.Height));
         // Small changes reuse the window so an opening island doesn't resize it every frame.
         if(!area.IsEmpty&&area.Left==monitor.Left&&area.Top==monitor.Top&&area.Width==monitor.Width&&height<=area.Height&&height>area.Height-48*scale)height=area.Height;
         area=new Rect(monitor.Left,monitor.Top,monitor.Width,height);
         double cometY=monitor.Top+(islandPixels.IsEmpty?0:Math.Max(0,Math.Min(islandPixels.Bottom,monitor.Top+80*scale)-monitor.Top)*.55);
-        scene.Build(region,area,scale,look,cometY);
+        // The ribbon wraps the island's drawn outline even when the island's own halo is off.
+        Rect wrap=Rect.Empty;
+        if(s.FrameGlowEdge&&GlowNative.GetWindowRect(handle,out var shown))
+        {
+            var dpi=VisualTreeHelper.GetDpi(island);
+            var drawn=FrameGlowShape.ToScreen(island.VisibleContour,new Rect(shown.Left,shown.Top,1,1),dpi.DpiScaleX,dpi.DpiScaleY);
+            if(!drawn.IsEmpty())wrap=drawn.Bounds;
+        }
+        var band=s.FrameGlowEdge?FrameGlowShape.Band(monitor,s.FrameGlowEdgeSpan/100.0,centerX,scale,wrap,outlines):null;
+        scene.Build(region,area,scale,look,cometY,band);
         if(window==null)
         {
             try{window=new FrameGlowWindow(scene);window.HideFromCapture(s.FrameGlowHideFromCapture);}
