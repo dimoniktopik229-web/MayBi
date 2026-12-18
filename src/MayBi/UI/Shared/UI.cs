@@ -54,7 +54,7 @@ internal static class UI
     public static Border Card(string? title,params UIElement[] content)
     {
         var panel=new StackPanel();if(title!=null)panel.Children.Add(Label(title));foreach(var c in content) panel.Children.Add(c);
-        var card=new Border{BorderThickness=new(1),CornerRadius=new(14),Padding=new(16),Margin=new(0,0,0,12),Child=panel};
+        var card=new Border{BorderThickness=new(1),CornerRadius=new(20),Padding=new(16),Margin=new(0,0,0,12),Child=panel};
         card.SetResourceReference(Border.BackgroundProperty,"ControlFill");card.SetResourceReference(Border.BorderBrushProperty,"ControlBorder");return card;
     }
     public static TextBox Input(string name,string text,string? tooltip=null)

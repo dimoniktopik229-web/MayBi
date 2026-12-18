@@ -18,7 +18,19 @@ public sealed partial class OverlayWindow
                 // A session may disappear after its menu was rendered.
                 if(app.Media.Sessions.Contains(session))app.Media.Select(session);
             }))).ToArray(),()=>app.Media.SourceSelectionId,BuildVolumePopover);
+        // The player carries its own volume row, like the hover preview, even without the volume widget.
+        if(app.Settings.CompactLayout && WidgetOn("media"))InlineVolume(mediaControls);
         mediaControls.LayoutRequested+=QueueMediaLayout;mediaControls.SizeChanged+=(_,_)=>QueueMediaLayout();RefreshMediaControls(true);return mediaControls;
+    }
+    // The mockup keeps volume in the player itself: speaker, slider, source and mixer in one row.
+    private void InlineVolume(MediaControls controls)
+    {
+        DetachMediaControl(volume);
+        mute=Icons.Button("volume","Mute or unmute",()=>{app.Audio.ToggleMute();Update();},false,24);mute.Background=Brushes.Transparent;mute.Margin=new(0);muteIcon="";
+        mute.ToolTip=Localization.Text("Mute or unmute");mute.MouseRightButtonUp+=(_,e)=>{OpenAudioMenu();e.Handled=true;};
+        var mixer=Icons.Button("mixer","Open volume mixer",OpenMixer,false,28);mixer.Background=Brushes.Transparent;mixer.Margin=new(0);
+        volume.Margin=new(6,0,18,0);volume.Template=IslandMockupStyle.Slider(4,10,"IslandSoft");UI.LocalizedName(volume,"Windows volume");
+        controls.Inline(mute,volume,mixer);Update();
     }
     private FrameworkElement BuildVolumePopover()
     {

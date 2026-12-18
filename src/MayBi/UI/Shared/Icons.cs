@@ -16,6 +16,7 @@ internal static class Icons
         ["stop-filled"]="M6,6 H18 V18 H6 Z",
         ["play"]="M7,4 L20,12 7,20 Z",
         ["chevron"]="M4,7 L12,15 20,7 22,9 12,19 2,9 Z",
+        ["output"]="M2,3 H22 V17 H2 Z M5,6 V14 H19 V6 Z M12,16 L18,22 H6 Z",
         ["pause"]="M6,4 L10,4 10,20 6,20 Z M14,4 L18,4 18,20 14,20 Z",
         ["next"]="M3,5 L13,12 3,19 Z M13,5 L22,12 13,19 Z",
         ["previous"]="M21,5 L11,12 21,19 Z M11,5 L2,12 11,19 Z",
