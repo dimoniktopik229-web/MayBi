@@ -71,7 +71,7 @@ internal sealed class WallpaperRotation:IDisposable
     {
         var settings=app.Settings;
         if(!settings.WallpaperRotate||!settings.WallpaperEnabled)return;
-        if(settings.WallpaperRotatePauseGames&&(app.GameForegroundPaused||settings.GameBoostEnabled||app.GameBoost?.Boost.Active==true))return;
+        if(settings.WallpaperRotatePauseGames&&(app.GameForegroundPaused||app.GameBoost?.Boost.Active==true))return;
         if(DateTime.UtcNow<NextChange)return;
         Advance();
     }

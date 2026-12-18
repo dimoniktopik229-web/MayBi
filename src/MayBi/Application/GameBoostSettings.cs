@@ -28,14 +28,21 @@ public sealed partial class Settings
     public List<string> GameBoostApps {get;set;}=new();
     // Games (process names) that start game mode on their own, even in a window.
     public List<string> GameBoostGames {get;set;}=new();
-    // "Any": any fullscreen game or listed game; "Mine": only the listed games.
+    // "Any": any recognised game or listed game; "Mine": only the listed games.
+    // Fullscreen video and other fullscreen apps never start the boosts; MayBi only hides over them.
     public string GameBoostScope {get;set;}="Any";
+    // Process names that never start game mode, even when they look like a game.
+    public List<string> GameBoostNever {get;set;}=GameBoostPolicy.DefaultNever();
+    // A short summary in the island when a game ends and everything is put back.
+    public bool GameBoostIslandNotice {get;set;}=true;
 
     internal void NormalizeGameBoost()
     {
         GameBoostApps=(GameBoostApps??new()).Select(GameBoostPolicy.ProcessName).Where(name=>name.Length>0)
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(32).ToList();
         GameBoostGames=(GameBoostGames??new()).Select(GameBoostPolicy.ProcessName).Where(name=>name.Length>0&&GameBoostPolicy.MayClose(name,null))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Take(64).ToList();
+        GameBoostNever=(GameBoostNever??new()).Select(GameBoostPolicy.ProcessName).Where(name=>name.Length>0)
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(64).ToList();
         if(GameBoostScope!="Mine")GameBoostScope="Any";
     }
@@ -57,11 +64,17 @@ internal static class GameBoostPolicy
         {"MayBi","explorer","dwm","csrss","winlogon","lsass","services","svchost","System","Idle","ShellExperienceHost","StartMenuExperienceHost","SearchHost","sihost","ctfmon"};
     internal static bool MayClose(string name,string? game)=>name.Length>0&&!Protected.Contains(name)&&!string.Equals(name,game,StringComparison.OrdinalIgnoreCase);
 
-    // Whether the app in front should start game mode.
-    internal static bool Starts(Settings s,bool fullscreenGame,string? process)
+    // Browsers and video players: fullscreen video only hides MayBi, it never starts the boosts.
+    internal static List<string> DefaultNever()=>new(){"chrome","msedge","firefox","opera","brave","vivaldi","browser","vlc","mpc-hc64","mpv","PotPlayerMini64"};
+
+    // Whether the app in front should start game mode. A recognised game is one that
+    // ForegroundGamePolicy identified; a window that only fills the screen is not enough.
+    internal static bool Starts(Settings s,bool recognisedGame,string? process)
     {
+        if(!s.GameBoostEnabled)return false;
+        if(process!=null&&s.GameBoostNever.Contains(process,StringComparer.OrdinalIgnoreCase))return false;
         bool mine=process!=null&&s.GameBoostGames.Contains(process,StringComparer.OrdinalIgnoreCase);
-        return s.GameBoostEnabled&&(mine||s.GameBoostScope!="Mine"&&fullscreenGame);
+        return mine||s.GameBoostScope!="Mine"&&recognisedGame;
     }
 
     internal static IEnumerable<string> Parse(string text)=>text.Split([',',';','\n','\r'],StringSplitOptions.RemoveEmptyEntries).Select(ProcessName).Where(n=>n.Length>0);

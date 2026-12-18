@@ -28,6 +28,13 @@ internal static class TrayCaptureHandoff
     internal static bool IconEligible(TrayHandoffIcon icon,Func<TrayHandoffIcon,bool> ownerValid)=>
         icon.Owner!=0 && icon.Pid!=0 && icon.Created!=0 && icon.Thread!=0 && !string.IsNullOrEmpty(icon.ClassName) &&
         icon.Callback>=0x400 && icon.Callback<=0xffff && icon.Version is 0 or 3 or 4 && (icon.Version<4||icon.Uid<=ushort.MaxValue) && ownerValid(icon);
+    // A single-file app loads its parts from the exe on first use. An observer whose
+    // exe was moved or deleted can still save the handoff if they are loaded up front.
+    internal static void Warm()
+    {
+        try{Protect(JsonSerializer.SerializeToUtf8Bytes(new TrayHandoff(default,default,0,0,0,Array.Empty<TrayHandoffIcon>())),false);}
+        catch(Exception){}
+    }
     internal static void Write(string path,TrayHandoff value)
     {
         byte[] plain=JsonSerializer.SerializeToUtf8Bytes(value);byte[] encrypted=Protect(plain,false);
