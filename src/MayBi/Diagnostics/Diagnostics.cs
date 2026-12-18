@@ -179,6 +179,7 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--island-native-material-only")){await MayFinderCompositionDiagnostics.VerifyNativeIslandMaterial(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--mayfinder-island-material-only")){await MayFinderCompositionDiagnostics.VerifyIslandMaterial(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--mayfinder-composition-only")){await MayFinderCompositionDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--monitoring-panels-preview-only")){await Task.Delay(800);await MonitoringPanelPreviewDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--mayfinder-only")){await MayFinderDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--phone-link-routes-live")){await PhoneLinkLiveRouteDiagnostics.Run(app,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--may-finder-multimonitor-only")){await MayFinderMultimonitorDiagnostics.Run(app,directory,Check);return;}
@@ -194,6 +195,7 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--stage-collections-only")){await MayStageCollectionsDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--stage-edges-only")){await MayStageEdgeDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--context-menu-material-only")){await ContextMenuMaterialDiagnostics.Run(app,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--dock-menu-only")){await MayDockMenuDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--corner-start-only")){await CornerStartDiagnostics.Run(app,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--russian-ui-only")){await RussianUiDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--lyrics-language-live-only")){await LyricsPopoverDiagnostics.RunLanguageLive(app,directory);return;}
@@ -395,6 +397,8 @@ internal static class Diagnostics
             // The assistant isolation flag must not shadow a targeted suite.
 
             if(Environment.GetCommandLineArgs().Contains("--assistant-only")){await AssistantDiagnostics.Run(app,overlay,directory,Check);return;}
+            // Renders the MayDock right-click menus in every theme for review.
+            await MayDockMenuDiagnostics.Run(app,directory,Check);
 
             await Task.Delay(2500);
 

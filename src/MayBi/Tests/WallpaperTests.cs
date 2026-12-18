@@ -606,6 +606,12 @@ internal static class WallpaperTests
         internal readonly List<(string Executable,string Package,string Assets,FakeVideo Surface)> Scenes=new();
         internal readonly List<WallpaperRenderOptions> SceneOptions=new();
         internal bool FailSceneCreation;
+        internal readonly List<string> Covers=new();
+        public IDisposable ShowCover(string path,WallpaperMonitor monitor,string placement)
+        {
+            _=WallpaperPreviewFrames.Decode(File.ReadAllBytes(path),animate:false);
+            Covers.Add(monitor.Id);return new MemoryStream();
+        }
         internal bool SceneInitiallyOpened=true;
         public bool OnBattery {get;set;}
         public double? CurrentLoad;public double? Load()=>CurrentLoad;
@@ -638,6 +644,7 @@ internal static class WallpaperTests
     {
         public bool Alive{get;set;}=true;internal bool Paused,Disposed,Opened;internal string Placement="";internal double Volume;
         internal System.Windows.Media.ImageSource? Shared;
+        public Exception? Failure{get;set;}
         internal double Brightness=1,Blur,Speed=1;
         internal ParallaxOptions? Parallax;
         public void ConfigureParallax(ParallaxOptions options)=>Parallax=options;
