@@ -95,6 +95,13 @@ public sealed partial class SettingsWindow
     private void ShowPagePlace(string id)
     {
         pageTabsHost.Content=null;
+        // The mockups keep the open page's group unfolded, with its sibling pages and their pictures.
+        if(!SidebarFiltering)
+        {
+            foreach(var key in sidebarGroups.Keys)collapsedGroups.Add(key);
+            if(sidebarGroupOf.TryGetValue(id,out var open))collapsedGroups.Remove(open);
+            RefreshNavigationGroups();
+        }
         var group=SidebarGroups.FirstOrDefault(candidate=>candidate.Pages.Contains(id));
         breadcrumb.Text=group.Key==null?CategoryTitle(id):Localization.Text(SidebarLabelKey(group.Label))+"  ›  "+CategoryTitle(id);
         var art=CatalogPicture(id=="Home"?"group-home":group.Key==null?"page-"+id:"group-"+SidebarGroupPicture(group.Key));

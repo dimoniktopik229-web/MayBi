@@ -81,19 +81,24 @@ public sealed partial class SettingsWindow
                     // The same dial as on its own page; the caption row keeps room for the pin buttons.
                     var dialCard=ArcDialCard(slider.Title,slider.Get(Draft),slider.Min,slider.Max,value=>{slider.Set(Draft,value);homeHeroPaint?.Invoke();},slider.Unit,slider.Step);
                     AutomationProperties.SetAutomationId(SettingTree(dialCard).OfType<ArcDial>().Single(),"home-pins:edit:"+pin.Id);
-                    dialCard.Padding=new(14,34,12,10);
                     actions.Margin=new(0,4,6,0);
                     body=new Grid{Children={dialCard,actions}};
                 }
                 else
                 {
-                    actions.Margin=new(0,0,0,4);
-                    body=new Border
+                    actions.Margin=new(0,2,6,0);
+                    var editorCard=new Border
                     {
-                        Background=HomeSurface(),BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(14),Padding=new(12,8,12,10),
-                        Child=new StackPanel{Children={actions,HomePinEditor(pin)}}
+                        Background=HomeSurface(),BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(14),Padding=new(12,26,12,10),
+                        Child=HomePinEditor(pin)
                     };
+                    body=new Grid{Children={editorCard,actions}};
                 }
+                // Reorder and unpin stay out of the way until the card is pointed at or tabbed into.
+                actions.Opacity=0;
+                var card=body;
+                void Reveal()=>actions.Opacity=card.IsMouseOver||actions.IsKeyboardFocusWithin?1:0;
+                card.MouseEnter+=(_,_)=>Reveal();card.MouseLeave+=(_,_)=>Reveal();actions.IsKeyboardFocusWithinChanged+=(_,_)=>Reveal();
                 body.Margin=new(0,0,8,8);body.VerticalAlignment=VerticalAlignment.Top;
                 rows.Children.Add(body);
             }

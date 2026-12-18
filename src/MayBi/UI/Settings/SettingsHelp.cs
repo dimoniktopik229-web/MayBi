@@ -4,6 +4,8 @@ public sealed partial class SettingsWindow
 {
     private static readonly Dictionary<string,string> SettingDescriptions=new()
     {
+        ["Dock icon size"]="How big all icons on the dock are.",
+        ["Dock icon spacing"]="The gap between icons.",
         ["Show ambience on closed dock"]="Show ambient light on the compact dock during music, voice, countdowns or notifications. Idle and tucked docks stay black. The main ambient switch must also be on.",
         ["Ambient light"]="Add soft colored light behind your widgets.",
         ["Motion strength"]="How far a window travels after you let go.",

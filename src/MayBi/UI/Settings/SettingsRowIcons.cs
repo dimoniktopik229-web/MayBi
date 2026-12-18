@@ -24,6 +24,7 @@ internal static class SettingsRowIcons
         ["Running indicator length"]="M7 3 H17 V13 H7 Z M4 19 H20 M4 17 V21 M20 17 V21",
         ["Running indicator thickness"]="M7 3 H17 V12 H7 Z M7 17 H17 V20 H7 Z M21 15 V22 M20 16 L21 15 L22 16 M20 21 L21 22 L22 21",
         ["Running indicator opacity"]="M7 3 H17 V13 H7 Z M5 19 H8 M10 19 H13 M15 19 H16 M18 19 H18.5",
+        ["Opacity"]="M4 4 H20 V20 H4 Z M4 12 H20 M12 4 V20 M6 6 L10 10 M14 14 L18 18",
         ["Dock opacity"]="M2 15 H22 V21 H2 Z M5 18 H6 M9 18 H10 M13 18 H14 M17 18 H18 M8 4 A4 4 0 1 1 7.99 4 M8 4 V12",
         ["Library background blur"]="M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M3 15 Q6 13 9 15 Q12 17 15 15 Q18 13 21 15 M3 19 Q6 17 9 19 Q12 21 15 19 Q18 17 21 19",
         ["Library wallpaper dimming"]="M3 5 H21 V19 H3 Z M3 15 L8 10 L13 15 L16 12 L21 17 M18 6 A3 3 0 1 0 20 10 A3 3 0 0 1 18 6 Z",

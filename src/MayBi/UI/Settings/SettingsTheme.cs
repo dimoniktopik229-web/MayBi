@@ -35,14 +35,14 @@ internal static class SettingsTheme
     }
     internal static Color Tone(string dark,string light,double amount)=>Mix(Hex(MayFinderAppearance.Light?light:dark),Signal,amount);
     private static Brush Themed(string dark,string light,double amount,Brush contrast)=>Accessibility.HighContrast?contrast:Paint(Tone(dark,light,amount));
-    internal static Brush Void=>Themed("#20201F","#F6F3EE",.05,SystemColors.WindowBrush);
-    internal static Brush Sidebar=>Themed("#191918","#EDE9E2",.05,SystemColors.WindowBrush);
-    internal static Brush Card=>Themed("#272625","#FFFDFA",.06,SystemColors.WindowBrush);
-    internal static Brush CardRaised=>Themed("#2E2D2B","#FFFFFF",.08,SystemColors.WindowBrush);
+    internal static Brush Void=>Themed("#20201F","#F6F3EE",.008,SystemColors.WindowBrush);
+    internal static Brush Sidebar=>Themed("#191918","#EDE9E2",.005,SystemColors.WindowBrush);
+    internal static Brush Card=>Themed("#272726","#FFFDFA",.012,SystemColors.WindowBrush);
+    internal static Brush CardRaised=>Themed("#2E2E2D","#FFFFFF",.02,SystemColors.WindowBrush);
     // Menus and search results overlay real page text and therefore require full paint coverage.
-    internal static Brush FloatingSurface=>Themed("#282726","#FFFDFA",.09,SystemColors.WindowBrush);
-    internal static Brush Line=>Themed("#3A3936","#DCD6CD",.14,SystemColors.WindowTextBrush);
-    internal static Brush LineSoft=>Themed("#333230","#E4DFD7",.10,SystemColors.WindowTextBrush);
+    internal static Brush FloatingSurface=>Themed("#282827","#FFFDFA",.025,SystemColors.WindowBrush);
+    internal static Brush Line=>Themed("#3A3937","#DCD6CD",.05,SystemColors.WindowTextBrush);
+    internal static Brush LineSoft=>Themed("#323231","#E4DFD7",.03,SystemColors.WindowTextBrush);
     internal static Brush Bone=>Accessibility.HighContrast?SystemColors.WindowTextBrush:Paint(Hex(MayFinderAppearance.Light?"#23211F":"#F6F3EE"));
     internal static Brush Quiet=>Accessibility.HighContrast?SystemColors.GrayTextBrush:Paint(Hex(MayFinderAppearance.Light?"#6B665F":"#BCB9B2"));
     // The signal color is the person's interface accent (lime by default). The

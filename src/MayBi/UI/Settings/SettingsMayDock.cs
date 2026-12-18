@@ -76,7 +76,6 @@ public sealed partial class SettingsWindow
         var shared=Draft;
         var s=MayPanelDisplaySettings("MayDock");
         var dock=new StackPanel();
-        dock.Children.Add(Check("Enable MayDock",s.MayDockEnabled,v=>s.MayDockEnabled=v));
         var style=new StackPanel();var items=new StackPanel();var placement=new StackPanel();var actions=new StackPanel();
         var fine=new StackPanel();
         var delay=new StackPanel{Visibility=s.MayDockHoverPreviews?Visibility.Visible:Visibility.Collapsed};
@@ -90,10 +89,10 @@ public sealed partial class SettingsWindow
         SelectPanelOption(placement,"Dock visibility",PanelVisibilityModes,s.MayDockVisibility,v=>s.MayDockVisibility=v);
         fine.Children.Add(Check("Show names under app icons",s.MayDockShowNames,v=>s.MayDockShowNames=v));
         fine.Children.Add(Check("Grayscale icons while idle",s.MayDockIdleMonochrome,v=>s.MayDockIdleMonochrome=v));
-        SelectPanelOption(style,"Dock icon style",new[]{("Rounded","Rounded app icons"),("Original","Original app icons")},s.MayDockIconStyle,v=>s.MayDockIconStyle=v);
-        fine.Children.Add(Check("Unified Dock and library icons",shared.MayDockSharedAppIcons,v=>shared.MayDockSharedAppIcons=v));
         AddArcDials(style,("Dock icon size",s.MayDockIconSize,28,76,v=>s.MayDockIconSize=(int)v," px",2),
             ("Dock icon spacing",s.MayDockSpacing,2,14,v=>s.MayDockSpacing=(int)v," px",1));
+        SelectPanelOption(style,"Dock icon style",new[]{("Rounded","Rounded app icons"),("Original","Original app icons")},s.MayDockIconStyle,v=>s.MayDockIconStyle=v);
+        fine.Children.Add(Check("Unified Dock and library icons",shared.MayDockSharedAppIcons,v=>shared.MayDockSharedAppIcons=v));
         AddSlider(fine,"Dock opacity",s.MayDockOpacity,65,100,v=>s.MayDockOpacity=(int)v,"%",1);
         AddSlider(fine,"Dock corner radius",s.MayDockCornerRadius,12,36,v=>s.MayDockCornerRadius=(int)v," px",2);
         AddSlider(fine,"Idle icon opacity",s.MayDockIdleOpacity,20,100,v=>s.MayDockIdleOpacity=(int)v,"%",5);
@@ -117,6 +116,7 @@ public sealed partial class SettingsWindow
         AddSlider(actions,"Dock hide animation duration",s.MayDockHideAnimationMs,80,650,v=>s.MayDockHideAnimationMs=(int)v," ms",20);
         MayDockAdvancedOptions(style,s);
         style.Children.Add(Advanced("Dock appearance",fine));
+        dock.Children.Add(Check("Enable MayDock",s.MayDockEnabled,v=>s.MayDockEnabled=v));
         page.Children.Add(Section("MayDock",dock));
 
         var utilities=new WrapPanel();

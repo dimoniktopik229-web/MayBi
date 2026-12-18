@@ -128,7 +128,7 @@ public sealed partial class SettingsWindow
     private Border HomeHero()
     {
         bool contrast=Accessibility.HighContrast;
-        var scene=new Grid{Height=Math.Round(232*Accessibility.TextScale)};
+        var scene=new Grid{Height=Math.Round(200*Accessibility.TextScale)};
         var picture=new Border();scene.Children.Add(picture);
         var summary=new StackPanel();
         var title=UI.Caption("Your MayBi right now",15,contrast?SystemColors.WindowTextBrush:Brushes.White);
@@ -181,9 +181,12 @@ public sealed partial class SettingsWindow
             scene.Clip=new RectangleGeometry(new Rect(e.NewSize),17,17);
             // Narrow windows keep only the summary card and the desktop itself.
             playing.Visibility=weather.Visibility=e.NewSize.Width>=720?Visibility.Visible:Visibility.Collapsed;
-            playing.Margin=new(e.NewSize.Width/2+100,8,0,0);
+            // The desktop is centred a little to the right, so its dock stays clear of the summary card.
+            double shift=e.NewSize.Width>=720?150:0;
+            picture.HorizontalAlignment=HorizontalAlignment.Left;picture.Width=e.NewSize.Width+shift;
+            playing.Margin=new((e.NewSize.Width+shift)/2+100,8,0,0);
             if(contrast)return;
-            desk=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,e.NewSize);
+            desk=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(e.NewSize.Width+shift,e.NewSize.Height));
             desk.Paint(Draft);picture.Child=desk;
         };
         return card;

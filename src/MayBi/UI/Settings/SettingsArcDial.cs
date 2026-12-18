@@ -237,10 +237,24 @@ public sealed partial class SettingsWindow
         string help=SettingDescription(label);
         if(help.Length>0){var hint=UI.Caption(help,11,UI.Muted);hint.Margin=new(0,4,0,0);hint.TextWrapping=TextWrapping.Wrap;text.Children.Add(hint);}
         // The name and its hint sit above, so a long name never breaks inside a word; − dial + sit centred below.
-        text.Margin=new(0);text.VerticalAlignment=VerticalAlignment.Top;
-        controls.HorizontalAlignment=HorizontalAlignment.Center;controls.Margin=new(0,6,0,0);
-        var layout=new StackPanel();
+        // A wide card puts the name beside the dial, as in the mockups, which keeps it low enough
+        // to sit whole under the preview; a narrow one stacks them.
+        var layout=new Grid();
+        layout.ColumnDefinitions.Add(new());layout.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        layout.RowDefinitions.Add(new(){Height=GridLength.Auto});layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
         layout.Children.Add(text);layout.Children.Add(controls);
+        bool? beside=null;
+        void Place()
+        {
+            bool fits=layout.ActualWidth>=360*Accessibility.TextScale;
+            if(beside==fits)return;
+            beside=fits;
+            Grid.SetColumnSpan(text,fits?1:2);
+            Grid.SetRow(controls,fits?0:1);Grid.SetColumn(controls,fits?1:0);Grid.SetColumnSpan(controls,fits?1:2);
+            text.VerticalAlignment=fits?VerticalAlignment.Center:VerticalAlignment.Top;text.Margin=new(0,0,fits?12:0,0);
+            controls.HorizontalAlignment=HorizontalAlignment.Center;controls.Margin=new(0,fits?0:6,0,0);
+        }
+        Place();layout.SizeChanged+=(_,_)=>Place();
         // The card already drives the live preview; the per-row preview scanner must not rebuild its parts.
         foreach(var part in new FrameworkElement[]{dial,minus,plus})part.SetValue(PrecisePreviewAttachedProperty,true);
         var card=new Border{Child=layout,Padding=new(14,10,12,10),CornerRadius=new(14),BorderThickness=new(1),

@@ -59,7 +59,7 @@ public sealed partial class SettingsWindow
         bool light=MayFinderAppearance.Light;
         if(settingsChromeFrame!=null)settingsChromeFrame.Background=SettingsWindowPaint(light,transparent,MaterialResult.Native);
         Background=Brushes.Transparent;
-        var tone=SettingsTheme.Tone("#191918","#EDE9E2",.06);
+        var tone=SettingsTheme.Tone("#191918","#EDE9E2",.008);
         var bar=SettingsTheme.Paint(tone).CloneCurrentValue();bar.Opacity=transparent?.72:1;
         settingsNavigationBar.Background=bar;
         if(settingsFooter!=null)settingsFooter.Background=bar;
@@ -72,8 +72,8 @@ public sealed partial class SettingsWindow
         // The accent lights the upper left, its neighbouring hue the right edge.
         var signal=SettingsTheme.Signal;
         var neighbour=Color.FromRgb(signal.B,signal.R,signal.G);
-        var start=SettingsTheme.Tone("#2A2928","#F8F5F0",glass?.14:.10);
-        var end=SettingsTheme.Tone("#181817","#EAE5DD",.04);
+        var start=SettingsTheme.Tone("#222221","#F8F5F0",glass?.03:.012);
+        var end=SettingsTheme.Tone("#1E1E1D","#EAE5DD",.008);
         var ambient=SettingsTheme.Mix(signal,light?Colors.White:Color.FromRgb(0x30,0x2E,0x2C),light?.55:.30);
         var secondary=SettingsTheme.Mix(neighbour,light?Colors.White:Color.FromRgb(0x24,0x23,0x22),light?.60:.45);
         void Paint(Brush brush)=>drawing.Children.Add(new GeometryDrawing(brush,null,area));
@@ -86,8 +86,8 @@ public sealed partial class SettingsWindow
                 {Center=center,GradientOrigin=center,RadiusX=width,RadiusY=height,Opacity=opacity};
             Paint(glow);
         }
-        Glow(ambient,new(.1,-.12),1.04,.80,glass?.38:.45);
-        Glow(secondary,new(.94,.45),.61,.62,glass?.10:.16);
+        Glow(ambient,new(.1,-.12),1.04,.80,glass?.07:.08);
+        Glow(secondary,new(.94,.45),.61,.62,0);
         var result=new DrawingBrush(drawing){Stretch=Stretch.Fill};
         result.Freeze();
         return result;
