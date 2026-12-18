@@ -94,8 +94,7 @@ public sealed partial class SettingsWindow
         selectDockTab=selected=>
         {
             windowTab=selected;
-            foreach(var element in size)element.Visibility=selected==0?Visibility.Visible:Visibility.Collapsed;
-            behavior.Visibility=selected==1?Visibility.Visible:Visibility.Collapsed;
+            ShowWindowTab(selected,size,behavior);
             for(int i=0;i<buttons.Length;i++)
             {
                 buttons[i].BorderBrush=selected==i?SettingsTheme.NeutralAccent:Brushes.Transparent;
@@ -103,7 +102,21 @@ public sealed partial class SettingsWindow
                 AutomationProperties.SetItemStatus(buttons[i],selected==i?Localization.Text("Selected"):"");
             }
         };
+        // Search can expand the material section while Behavior is selected.
+        foreach(var frame in size.OfType<Border>())
+            if(frame.Child is Expander disclosure)disclosure.Expanded+=(_,_)=>{if(windowTab!=0)selectDockTab?.Invoke(0);};
         selectDockTab(windowTab);
+    }
+
+    internal static void ShowWindowTab(int selected,FrameworkElement[] size,FrameworkElement behavior)
+    {
+        foreach(var element in size)
+        {
+            // Collapsing the disclosure also detaches its body from the workspace editor.
+            if(selected!=0&&element is Border{Child:Expander disclosure})disclosure.IsExpanded=false;
+            element.Visibility=selected==0?Visibility.Visible:Visibility.Collapsed;
+        }
+        behavior.Visibility=selected==1?Visibility.Visible:Visibility.Collapsed;
     }
 
     private static readonly string[] RowDensities=["Spacious","Normal","Compact"];
@@ -256,7 +269,7 @@ public sealed partial class SettingsWindow
             if(HwndSource.FromHwnd(hwnd)?.CompositionTarget is {} composition)
                 composition.BackgroundColor=actual.Native?Colors.Transparent:light?Colors.White:Color.FromRgb(17,18,20);
             Background=Brushes.Transparent;
-            frame.Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsWindowPaint(light,actual.Actual!="Solid");
+            frame.Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsWindowPaint(light,actual.Actual!="Solid",actual.Native);
             Foreground=Accessibility.HighContrast?SystemColors.WindowTextBrush:light?UI.Brush("#242327"):UI.Brush("#EEEAE4");
             ThemeInk.SetTone(frame,light?Tone.Light:Tone.Dark);
             SettingsTheme.UpdateChromeResources(Resources,source);SettingsChoiceMenu.UpdateColors(Resources);

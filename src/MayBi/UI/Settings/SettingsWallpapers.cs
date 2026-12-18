@@ -25,6 +25,7 @@ public sealed partial class SettingsWindow
     private bool allowDiagnosticLockMotion;
     private string? wallpaperSelectedEntryId;
     private string? wallpaperSelectedMonitorId;
+    private ComboBox? wallpaperDisplayPicker;
     private string? wallpaperManagerTab;
     private readonly Dictionary<(string Entry,string Display),WallpaperEditorDraft> wallpaperEditorDrafts=new();
     private readonly Dictionary<string,WallpaperLockProfile> wallpaperLockDrafts=new();
@@ -68,7 +69,7 @@ public sealed partial class SettingsWindow
         var previewHint=UI.Caption("No preview available",12,UI.Muted);
         var wallpaperPreview=new WallpaperManagerPreview(previewImage,previewShade,previewHint,wallpaperDesktopPreviewOverride);
         var selectedPreview=new Border{CornerRadius=new(12),Margin=new(0,8,0,8),Child=wallpaperPreview.View};
-        var monitorBox=new ComboBox{Margin=new(0,4,0,10)};UI.LocalizedName(monitorBox,"Wallpaper display");
+        var monitorBox=wallpaperDisplayPicker=new ComboBox{Margin=new(0,4,0,10)};UI.LocalizedName(monitorBox,"Wallpaper display");
         IReadOnlyList<WallpaperMonitor> availableMonitors=Array.Empty<WallpaperMonitor>();
         bool refreshingMonitors=false;
         var displays=new WrapPanel{Margin=new(0,0,0,8)};
@@ -793,6 +794,7 @@ public sealed partial class SettingsWindow
         monitorBox.SelectionChanged+=async(_,_)=>
         {
             if(monitorBox.SelectedItem is ComboBoxItem choice)wallpaperSelectedMonitorId=choice.Tag is WallpaperMonitor display?display.Id:"All";
+            RefreshModeMenu();
             monitorBox.ToolTip=(monitorBox.SelectedItem as ComboBoxItem)?.ToolTip;
             System.Windows.Automation.AutomationProperties.SetHelpText(monitorBox,monitorBox.ToolTip?.ToString()??"");
             if(live&&!refreshingMonitors)await LoadSelection();

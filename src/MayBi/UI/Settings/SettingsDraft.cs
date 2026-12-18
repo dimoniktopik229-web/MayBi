@@ -22,25 +22,59 @@ internal sealed class SettingsDraft
 
     internal Settings Working { get; }
     internal bool IsDirty => !JsonNode.DeepEquals(baseline, Snapshot(Working));
-    internal int ChangeCount
+    internal bool BackupOnApply { get; private set; }
+    internal readonly record struct Change(string Key, string? MonitorId = null, bool Reordered = false);
+    private const string Profiles = nameof(Settings.MayDockDisplayProfiles);
+
+    internal IEnumerable<Change> Changes()
     {
-        get
+        var edited = Snapshot(Working);
+        foreach (var (key, value) in edited)
         {
-            var edited = Snapshot(Working);
-            return edited.Count(item => !baseline.ContainsKey(item.Key) || !JsonNode.DeepEquals(baseline[item.Key], item.Value))
-                + baseline.Count(item => !edited.ContainsKey(item.Key));
+            if (JsonNode.DeepEquals(baseline[key], value)) continue;
+            if (key != Profiles || baseline[key] is not JsonArray saved || value is not JsonArray profiles ||
+                Index(saved, "MonitorId") is not { } before || Index(profiles, "MonitorId") is not { } after)
+            {
+                yield return new(key);
+                continue;
+            }
+
+            foreach (string id in before.Keys.Union(after.Keys, before.Comparer))
+            {
+                if (!before.TryGetValue(id, out var original) || !after.TryGetValue(id, out var profile))
+                    yield return new(Profiles, id);
+                else
+                    foreach (var (field, item) in profile)
+                        if (!JsonNode.DeepEquals(original[field], item)) yield return new(field, id);
+            }
+            if (!before.Keys.Where(after.ContainsKey).SequenceEqual(after.Keys.Where(before.ContainsKey), before.Comparer))
+                yield return new(Profiles, Reordered: true);
         }
     }
-    internal bool BackupOnApply { get; private set; }
 
-    internal string[] ChangedKeys() => Snapshot(Working).Where(item => !baseline.ContainsKey(item.Key) || !JsonNode.DeepEquals(baseline[item.Key], item.Value))
-        .Select(item => item.Key).ToArray();
-
-    // Puts one edited setting back to its saved value.
-    internal void Revert(string key)
+    internal void Revert(Change change)
     {
-        if (Properties.FirstOrDefault(property => property.Name == key) is { } property)
-            property.SetValue(Working, property.GetValue(baseline.Deserialize<Settings>()));
+        var saved = baseline.Deserialize<Settings>()!;
+        var profiles = Working.MayDockDisplayProfiles;
+        if (change.MonitorId is { } id)
+        {
+            bool Match(MayDockDisplayProfile profile) => profile.MonitorId.Equals(id, StringComparison.OrdinalIgnoreCase);
+            int index = saved.MayDockDisplayProfiles.FindIndex(Match);
+            var profile = profiles.Find(Match);
+            if (index < 0) profiles.RemoveAll(Match);
+            else if (profile == null) profiles.Insert(Math.Min(index, profiles.Count), saved.MayDockDisplayProfiles[index]);
+            else if (typeof(MayDockDisplayProfile).GetProperty(change.Key) is { CanWrite: true } field)
+                field.SetValue(profile, field.GetValue(saved.MayDockDisplayProfiles[index]));
+        }
+        else if (change.Reordered)
+        {
+            // Reordering must keep edits and profiles added in the draft.
+            var order = saved.MayDockDisplayProfiles.Select((p, i) => (p.MonitorId, i))
+                .ToDictionary(item => item.MonitorId, item => item.i, StringComparer.OrdinalIgnoreCase);
+            Working.MayDockDisplayProfiles = profiles.OrderBy(p => order.GetValueOrDefault(p.MonitorId, int.MaxValue)).ToList();
+        }
+        else if (Properties.FirstOrDefault(property => property.Name == change.Key) is { } property)
+            property.SetValue(Working, property.GetValue(saved));
     }
 
     internal void Stage(Settings candidate, bool needsBackup = false)

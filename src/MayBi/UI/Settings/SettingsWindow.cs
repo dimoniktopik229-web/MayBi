@@ -88,6 +88,8 @@ public sealed partial class SettingsWindow : StableWindow
         workspace.RowDefinitions.Add(new(){Height=GridLength.Auto});workspace.RowDefinitions.Add(new(){Height=new GridLength(0)});workspace.RowDefinitions.Add(new());
         workspace.ColumnDefinitions.Add(new());
         workspace.ColumnDefinitions.Add(new(){Width=new GridLength(0)});
+        Grid.SetRow(settingsReadingSurface,1);Grid.SetRowSpan(settingsReadingSurface,2);Grid.SetColumnSpan(settingsReadingSurface,2);
+        workspace.Children.Add(settingsReadingSurface);
         var form=new Grid{ClipToBounds=true};form.RowDefinitions.Add(new(){Height=GridLength.Auto});form.RowDefinitions.Add(new());Grid.SetRow(form,2);workspace.Children.Add(form);
         InitializeSettingInspector(workspace);InitializeAppearanceRail(workspace);InitializeWorkspaceEditor(workspace);
         var column=new StackPanel{HorizontalAlignment=HorizontalAlignment.Left};
@@ -273,6 +275,7 @@ public sealed partial class SettingsWindow : StableWindow
     {
         RefreshSettingsContentScale();
         CaptureDisplayDraftEdits();
+        if(current=="Layout")RefreshModeMenu();
         RequestAppearancePreview();
         RequestAmbiencePreview();
         RequestGeometryPreview();
@@ -339,7 +342,7 @@ public sealed partial class SettingsWindow : StableWindow
         var expanded=same?SettingTree(page).OfType<Expander>().Where(e=>e.IsExpanded).Select(SettingDisclosureKey).ToHashSet():null;
         string focused=same && System.Windows.Input.Keyboard.FocusedElement is DependencyObject oldFocus?UI.Identity(oldFocus):"";
         string? desktopPreview=same?desktopPreviewKey:null;
-        dockTabs=[];selectDockTab=null;
+        dockTabs=[];selectDockTab=null;wallpaperDisplayPicker=null;
         ClearWorkspaceTiles();
         if(!same)illustratedPreviewId=null;
         if(UsesDesktopPreviewRail(current))CloseSettingInspector();

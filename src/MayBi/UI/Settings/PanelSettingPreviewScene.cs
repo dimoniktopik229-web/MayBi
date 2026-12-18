@@ -446,8 +446,8 @@ internal static partial class PanelSettingPreviewScene
     }
 
     // Draws the draft's dock straight onto a desktop-sized canvas (the full-screen studio).
-    internal static void DrawDockOn(Canvas canvas,Settings draft,bool sampleDock=false)=>
-        DrawDock(canvas,"MayDockEdge",draft,draft,drawDesktop:false,sampleDock:sampleDock);
+    internal static void DrawDockOn(Canvas canvas,Settings draft,IMayDockSurfaceSettings dock,bool sampleDock=false)=>
+        DrawDock(canvas,"MayDockEdge",draft,dock,drawDesktop:false,sampleDock:sampleDock);
 
     private static string DrawDock(Canvas canvas,string key,Settings shared,IMayDockSurfaceSettings s,bool drawDesktop=true,
         bool fixedPreviewScale=false,double? previewScale=null,bool sampleWindow=true,bool sampleDock=false)

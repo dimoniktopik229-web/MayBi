@@ -21,7 +21,8 @@ public sealed partial class SettingsWindow
         AutomationProperties.SetAutomationId(monitor,"top-monitor-menu");
         paintModeBar=()=>
         {
-            monitorLabel.Text=MonitorCaption(MonitorTarget().Id);
+            monitor.IsEnabled=current!="Wallpapers"||wallpaperDisplayPicker?.SelectedItem!=null;
+            monitorLabel.Text=current=="Wallpapers"?WallpaperCaption(wallpaperDisplayPicker?.SelectedItem as ComboBoxItem):MonitorCaption(MonitorTarget().Id);
             AutomationProperties.SetItemStatus(monitor,monitorLabel.Text);
         };
         paintModeBar();
@@ -64,6 +65,13 @@ public sealed partial class SettingsWindow
 
     private Popup? glassMenu;
 
+    // Reserve space for the border, padding, shadow and gap beside the anchor.
+    internal static ScrollViewer GlassMenuViewport(StackPanel list,double availableHeight)=>new()
+    {
+        Content=list,MaxHeight=Math.Max(1,availableHeight-36),CanContentScroll=false,
+        VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled
+    };
+
     // A floating glass panel under the button; each row closes it after its action.
     private void OpenGlassMenu(FrameworkElement anchor,Func<Action,IEnumerable<UIElement>> rows)
     {
@@ -72,10 +80,16 @@ public sealed partial class SettingsWindow
         var popup=new Popup{PlacementTarget=anchor,Placement=PlacementMode.Custom,StaysOpen=false,AllowsTransparency=true,
             PopupAnimation=SystemParameters.ClientAreaAnimation&&!Draft.ReduceMotion?PopupAnimation.Fade:PopupAnimation.None};
         // Right edges line up, so the menu never runs past the window's right side.
-        popup.CustomPopupPlacementCallback=(size,target,_)=>[new CustomPopupPlacement(new Point(target.Width-size.Width+12,target.Height+6),PopupPrimaryAxis.Horizontal)];
+        popup.CustomPopupPlacementCallback=(size,target,_)=>[
+            new CustomPopupPlacement(new Point(target.Width-size.Width+12,target.Height+6),PopupPrimaryAxis.Horizontal),
+            new CustomPopupPlacement(new Point(target.Width-size.Width+12,-size.Height-6),PopupPrimaryAxis.Horizontal)];
         void Close()=>popup.IsOpen=false;
         foreach(var row in rows(Close))list.Children.Add(row);
-        popup.Child=new Border{Child=list,Padding=new(6),CornerRadius=new(14),BorderThickness=new(.8),
+        var top=anchor.PointToScreen(new Point());
+        var bottom=anchor.PointToScreen(new Point(0,anchor.ActualHeight));
+        var screen=System.Windows.Forms.Screen.FromPoint(new((int)top.X,(int)top.Y));
+        double room=Math.Max(top.Y-screen.WorkingArea.Top,screen.WorkingArea.Bottom-bottom.Y)/Native.Scale(screen);
+        popup.Child=new Border{Child=GlassMenuViewport(list,room),Padding=new(6),CornerRadius=new(14),BorderThickness=new(.8),
             Background=SettingsTheme.FloatingSurface,BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Line,
             Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=24,ShadowDepth=6,Opacity=.35,Color=Colors.Black},Margin=new(0,0,12,14)};
         popup.Closed+=(_,_)=>{if(ReferenceEquals(glassMenu,popup))glassMenu=null;};
@@ -120,8 +134,13 @@ public sealed partial class SettingsWindow
         yield return GlassRow("settings","Game mode settings",null,()=>NavigateFromSettingsNavigation("Performance"),close);
     }
 
-    // The screen the current page is about, and how choosing another one is stored.
-    private (string Id,Action<string> Choose) MonitorTarget()
+    // An empty ID selects Primary. Follow has no fixed display and keeps the saved monitor.
+    internal static string? IslandMonitorId(Settings draft)=>draft.DisplayMode switch
+    {
+        "Follow"=>null,"Selected"=>draft.Monitor,_=>""
+    };
+
+    private (string? Id,Action<string> Choose) MonitorTarget()
     {
         bool apart=Draft.MayDockIndependentDisplays&&current is "MayDock" or "MayStage";
         if(apart)return (mayDockSettingsMonitor,value=>{mayDockSettingsMonitor=value;OpenCategory(current);});
@@ -131,21 +150,45 @@ public sealed partial class SettingsWindow
             "MayDock"=>(Draft.MayDockMonitor,value=>Store(()=>Draft.MayDockMonitor=value)),
             "MayStage"=>(Draft.MayStageMonitor,value=>Store(()=>Draft.MayStageMonitor=value)),
             "StartMenu"=>(Draft.StartMenuMonitor,value=>Store(()=>Draft.StartMenuMonitor=value)),
-            _=>(Draft.DisplayMode=="Selected"?Draft.Monitor:"",value=>Store(()=>{Draft.Monitor=value;Draft.DisplayMode=value.Length>0?"Selected":"Primary";}))
+            _=>(IslandMonitorId(Draft),value=>Store(()=>{Draft.Monitor=value;Draft.DisplayMode=value.Length>0?"Selected":"Primary";}))
         };
     }
 
-    private static string MonitorCaption(string id)
+    internal static string MonitorCaption(string? id)
     {
+        if(id==null)return Localization.Text("Follow cursor");
         int index=Array.FindIndex(System.Windows.Forms.Screen.AllScreens,screen=>screen.DeviceName.Equals(id,StringComparison.OrdinalIgnoreCase));
         return index<0?Localization.Text("Primary"):Localization.Format("Display {0}",index+1);
     }
 
+    private static string WallpaperCaption(ComboBoxItem? option)=>option?.Tag switch
+    {
+        WallpaperMonitor display=>Localization.Format("Display {0}",display.Index+1),
+        "All"=>Localization.Text("All displays"),
+        _=>Localization.Text("Wallpaper display")
+    };
+
+    // The wallpaper service uses its own stable IDs and can also target all displays.
+    internal static IEnumerable<(string Title,string? Detail,bool Selected,Action Choose)> WallpaperChoices(ComboBox picker)
+    {
+        foreach(var option in picker.Items.OfType<ComboBoxItem>())
+            yield return (WallpaperCaption(option),(option.Tag as WallpaperMonitor)?.Name,option==picker.SelectedItem,
+                ()=>picker.SelectedItem=option);
+    }
+
     private IEnumerable<UIElement> MonitorMenuItems(Action close)
     {
-        var target=MonitorTarget();
         yield return GlassHeading("Display to configure");
-        yield return GlassRow("screen","Primary display",null,()=>target.Choose(""),close,target.Id.Length==0);
+        if(current=="Wallpapers")
+        {
+            if(wallpaperDisplayPicker is {} picker)
+                foreach(var choice in WallpaperChoices(picker))
+                    yield return GlassRow("screen",choice.Title,choice.Detail,choice.Choose,close,choice.Selected);
+            yield break;
+        }
+        var target=MonitorTarget();
+        if(target.Id==null)yield return GlassRow("screen","Follow cursor",null,()=>{},close,true);
+        yield return GlassRow("screen","Primary display",null,()=>target.Choose(""),close,target.Id=="");
         var screens=System.Windows.Forms.Screen.AllScreens;
         for(int i=0;i<screens.Length;i++)
         {
