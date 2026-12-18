@@ -155,8 +155,8 @@ public sealed partial class SettingsWindow : StableWindow
                 applyDraft.SetResourceReference(Control.BackgroundProperty,"Accent");
                 applyCaption.Foreground=SystemColors.HighlightTextBrush;
             }
-            discardDraft.Content=Localization.Text("Cancel");
-            AutomationProperties.SetName(discardDraft,Localization.Text("Cancel"));
+            discardDraft.Content=Localization.Text("Cancel¦changes");
+            AutomationProperties.SetName(discardDraft,Localization.Text("Cancel¦changes"));
             discardDraft.Background=Brushes.Transparent;discardDraft.BorderThickness=new(0);discardDraft.FontWeight=FontWeights.SemiBold;
         }
         applyDraft.IsEnabledChanged+=(_,_)=>DraftButtonAppearance();

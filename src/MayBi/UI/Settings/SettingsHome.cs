@@ -92,7 +92,7 @@ public sealed partial class SettingsWindow
             glyph.HorizontalAlignment=HorizontalAlignment.Center;
             content.Children.Add(glyph);
             // Mockup v3-8: one short word under each section badge.
-            string shortLabel=key switch{"Island"=>"Island","WindowsLook"=>"Panels","Tools"=>"Widgets","Sound"=>"Sound",_=>SidebarLabelKey(label)};
+            string shortLabel=key switch{"Island"=>"Island¦tile","WindowsLook"=>"Panels","Tools"=>"Widgets","Sound"=>"Sound",_=>SidebarLabelKey(label)};
             var title=UI.Caption(shortLabel,11.5,SettingsTheme.Bone);
             title.TextAlignment=TextAlignment.Center;title.TextWrapping=TextWrapping.Wrap;title.Margin=new(0,5,0,0);
             content.Children.Add(title);
