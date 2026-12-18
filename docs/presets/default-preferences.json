@@ -786,6 +786,8 @@
     }
   ],
   "FunctionIcons": {},
+  "DockNotificationBadges": true,
+  "DockAttentionBounce": true,
   "MayDockEnabled": true,
   "MayDockShowRunning": true,
   "MayDockMagnify": true,
