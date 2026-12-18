@@ -14,7 +14,7 @@ namespace MayBi;
 // of the person's own setup, and a switch per part for its own colour.
 public sealed partial class SettingsWindow
 {
-    private static readonly string[] AccentSwatches=[SettingsTheme.DefaultAccent,"#FFFFFF","#9FD3FF","#D9CCFF","#F1DBAD","#FF9EB5","#4F6BFF","#FFB38A"];
+    private static readonly string[] AccentSwatches=[SettingsTheme.DefaultAccent,"#FFFFFF","#9FD3FF","#D9CCFF","#F1DBAD","#FF9EB5","#4F6BFF",SettingsTheme.LegacyDefaultAccent];
     private static readonly (ThemeSurface Surface,string Title)[] ColorSurfaces=
     [
         (ThemeSurface.Island,"Island"),(ThemeSurface.Capsules,"Capsules and timers"),(ThemeSurface.Start,"MayBi Start"),
@@ -160,56 +160,57 @@ public sealed partial class SettingsWindow
         return row;
     }
 
-    // The person's own desktop (wallpaper, island, dock) with a small card for every other part.
+    // Sample widgets share the draft's glass and show custom accents on their controls.
     private void PaintColorPreview(Grid preview,Settings s)
     {
         preview.Children.Clear();
         if(!Accessibility.HighContrast)
         {
-            var desk=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(960,360));
+            var desk=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(960,360))
+                {CapsuleIsland=true,SampleDock=true};
             desk.Paint(s);preview.Children.Add(desk);
         }
         var look=MayFinderAppearance.For(s);
-        Border Part(UIElement child,double width,HorizontalAlignment x,Thickness margin,double radius=16)
+        Brush Accent(ThemeSurface surface)=>Accessibility.HighContrast||ThemePalette.UsesDefault(surface,s)
+            ?look.Ink:ThemePalette.AccentBrush(surface,s);
+        void Part(UIElement child,double x,double y,double width,double height,double radius=22)
         {
-            var part=new Border
-            {
-                Width=width,Padding=new(12,9,12,10),CornerRadius=new(radius),Background=look.Surface,BorderBrush=look.Line,BorderThickness=new(.8),
-                HorizontalAlignment=x,VerticalAlignment=VerticalAlignment.Top,Margin=margin,Child=child
-            };
+            var part=look.Card(new Viewbox{Child=child,StretchDirection=StretchDirection.DownOnly},radius);
+            part.Width=width;part.Height=height;part.Padding=new(9,4,9,4);
+            part.HorizontalAlignment=HorizontalAlignment.Left;part.VerticalAlignment=VerticalAlignment.Top;
+            part.Margin=new(x,y,0,0);
             MayFinderAppearance.Preserve(part);
             preview.Children.Add(part);
-            return part;
         }
-        TextBlock Words(string text,double size,Brush? ink=null)
+        TextBlock Center(string text,double size)
         {
-            var label=UI.Text(Localization.Text(text),size,ink??look.Ink);label.TextWrapping=TextWrapping.NoWrap;label.TextTrimming=TextTrimming.CharacterEllipsis;
+            var label=UI.Text(text,size,look.Ink);label.HorizontalAlignment=HorizontalAlignment.Center;
+            if(size>=18)label.FontWeight=FontWeights.SemiBold;
             return label;
         }
-        Border Bar(Brush brush,double width,double height=5)=>new(){Width=width,Height=height,CornerRadius=new(height/2),Background=brush,HorizontalAlignment=HorizontalAlignment.Left};
 
-        var timer=Icons.Create("timer",15,ThemePalette.AccentBrush(ThemeSurface.Capsules,s));
-        var clock=Words("24:59",13);clock.Margin=new(8,0,0,0);
-        Part(new StackPanel{Orientation=Orientation.Horizontal,Children={timer,clock}},110,HorizontalAlignment.Left,new(16,14,0,0),18);
+        Part(PreviewMusic(Accent(ThemeSurface.Capsules),true),562,6,174,42);
+        var forecast=new StackPanel{Width=166};
+        forecast.Children.Add(Center(Localization.Text("Dushanbe"),20));
+        forecast.Children.Add(Center(Localization.Text("Today"),13));
+        forecast.Children.Add(new WeatherArtwork{Code=2,Width=94,Height=80,DecorativeMotion=false,Margin=new(0,8,0,0)});
+        forecast.Children.Add(Center("21°",36));
+        forecast.Children.Add(Center(Localization.Text("Cloudy¦preview"),14));
+        var details=Center(Localization.Format("{0:0} km/h",4)+"       45 %       56 %",12);
+        details.Margin=new(0,12,0,0);forecast.Children.Add(details);
+        Part(forecast,32,62,194,256,30);
 
-        var startAccent=ThemePalette.AccentBrush(ThemeSurface.Start,s);
-        var search=new Border{Height=28,CornerRadius=new(14),Background=look.Tile,Margin=new(0,8,0,8),Child=Words("Search MayBi Start",10.5,look.Muted)};
-        ((TextBlock)search.Child).Margin=new(12,6,12,0);
-        var apps=new StackPanel{Orientation=Orientation.Horizontal};
-        for(int i=0;i<5;i++)apps.Children.Add(new Border{Width=28,Height=28,CornerRadius=new(8),Margin=new(0,0,8,0),Background=look.Tile,BorderBrush=i==0?startAccent:look.Line,BorderThickness=new(i==0?1.6:.7)});
-        Part(new StackPanel{Children={Words("MayBi Start",13,startAccent),search,apps}},232,HorizontalAlignment.Left,new(16,62,0,0));
-
-        var settingsAccent=ThemePalette.AccentBrush(ThemeSurface.Settings,s);
-        var knob=new Border{Width=14,Height=14,CornerRadius=new(7),Background=UI.Brush("#14171B"),HorizontalAlignment=HorizontalAlignment.Right,Margin=new(0,0,2,0)};
-        var toggle=new Border{Width=34,Height=18,CornerRadius=new(9),Background=settingsAccent,Child=knob};
-        var motion=new DockPanel{Margin=new(0,8,0,9)};DockPanel.SetDock(toggle,Dock.Right);motion.Children.Add(toggle);motion.Children.Add(Words("Animations",11.5));
-        Part(new StackPanel{Children={Words("Settings",13),motion,Bar(settingsAccent,130)}},216,HorizontalAlignment.Center,new(0,96,0,0));
-
-        var menuAccent=ThemePalette.AccentBrush(ThemeSurface.Menus,s);
-        var pin=Words("Pin",11.5,menuAccent);
-        var chosen=new Border{CornerRadius=new(8),Background=look.Tile,Padding=new(9,4,9,5),Child=pin};
-        var open=Words("Open",11.5);open.Margin=new(9,2,9,6);
-        var properties=Words("Properties",11.5);properties.Margin=new(9,6,9,2);
-        Part(new StackPanel{Children={open,chosen,properties}},160,HorizontalAlignment.Right,new(0,76,16,0),14);
+        for(int column=0;column<2;column++)
+        {
+            double x=684+column*132;
+            var tile=PreviewTile(look.Ink,calendar:column==0);tile.Width=94;
+            Part(tile,x,62,122,106);
+            var controls=new UniformGrid{Columns=2,Rows=2,Width=102,Height=94};
+            for(int i=0;i<4;i++)
+                controls.Children.Add(new Border{Width=38,Height=38,CornerRadius=new(19),Background=look.Tile,
+                    BorderBrush=look.Line,BorderThickness=new(1),
+                    Child=new System.Windows.Shapes.Ellipse{Width=9,Height=9,Fill=Accent(column==0?ThemeSurface.Settings:ThemeSurface.Menus)}});
+            Part(controls,x,178,122,106);
+        }
     }
 }

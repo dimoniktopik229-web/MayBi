@@ -4,6 +4,14 @@ public sealed partial class SettingsWindow
 {
     private static readonly Dictionary<string,string> SettingDescriptions=new()
     {
+        ["Row density"]="How much room each setting row takes.",
+        ["Content scale"]="Fonts, icons and spacing inside this window.",
+        ["Window transparency"]="How much of the desktop shows through this window after Apply.",
+        ["Dock icon size"]="How big all icons on the dock are.",
+        ["Dock icon style"]="Choose how MayDock crops each icon.",
+        ["Dock icon labels"]="When to show app and group names on the dock.",
+        ["Dock background material"]="Glass uses a light blur, Acrylic a stronger blur, and Solid a flat color.",
+        ["Dock icon spacing"]="The gap between icons.",
         ["Show ambience on closed dock"]="Show ambient light on the compact dock during music, voice, countdowns or notifications. Idle and tucked docks stay black. The main ambient switch must also be on.",
         ["Ambient light"]="Add soft colored light behind your widgets.",
         ["Motion strength"]="How far a window travels after you let go.",

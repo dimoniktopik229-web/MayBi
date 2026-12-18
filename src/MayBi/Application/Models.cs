@@ -47,6 +47,9 @@ public sealed partial class Settings
     public string SettingsMaterial { get; set; } = "";
     internal const double MinSettingsContentScale=.65, MaxSettingsContentScale=1.50;
     public double SettingsContentScale { get; set; } = 1.0;
+    public int SettingsWindowTransparency { get; set; }
+    public bool SettingsWheelZoom { get; set; } = true;
+    public string SettingsRowDensity { get; set; } = "Normal";
     // Settings opens in essentials mode; this reveals every section and detailed help.
     public bool SettingsShowAll { get; set; }
     public bool LiveActivity { get; set; } = true;
@@ -159,6 +162,8 @@ public sealed partial class Settings
         NormalizeActivityTools();NormalizeDesktopTools();NormalizePetCharacter();CaptureRecordingFps=CaptureRecordingFps==60?60:30;CaptureRecordingCountdown=CaptureRecordingCountdown==0?0:3;CaptureRecordingFolder??="";CaptureOcrLanguage=string.IsNullOrWhiteSpace(CaptureOcrLanguage)?"auto":CaptureOcrLanguage;NormalizeLanguageAccessibility();NormalizeStartMenu();NormalizeMonitoringPerformance();NormalizeGameBoost();NormalizeMonitoringPlacement();NormalizeWallpapers();NormalizeWallpaperRotation();NormalizeDesktopEffects();NormalizeCursors();NormalizeCursorTrail();NormalizeWindowMotion();NormalizeDockAttention();NormalizePrivacyDot();NormalizeFocusDim();NormalizeFrameGlow();NormalizeLiquidGlass();NormalizeUiSounds();PetReactionChance=Math.Clamp(PetReactionChance,0,100);PetReactionCooldownSeconds=Math.Clamp(PetReactionCooldownSeconds,10,600);if(PowerTimerAppearance is not ("Auto" or "Liquid" or "Spring" or "Quiet"))PowerTimerAppearance="Auto";
         if(Array.IndexOf(SettingsBackdrop.Choices,SettingsMaterial)<0)SettingsMaterial="";
         SettingsContentScale=Clamp(SettingsContentScale,MinSettingsContentScale,MaxSettingsContentScale,1);
+        SettingsWindowTransparency=Math.Clamp(SettingsWindowTransparency,0,40);
+        SettingsRowDensity=SettingsRowDensity is "Spacious" or "Compact"?SettingsRowDensity:"Normal";
         if(NotificationDelivery is not ("Notch" or "Windows" or "Both" or "Off"))NotificationDelivery="Notch";
         ExternalNotificationMuted=(ExternalNotificationMuted??new()).Where(n=>!string.IsNullOrWhiteSpace(n)).Select(n=>n.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).TakeLast(1000).ToList();
         static double Clamp(double value,double min,double max,double fallback) => double.IsFinite(value) ? Math.Clamp(value,min,max) : fallback;

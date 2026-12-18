@@ -80,11 +80,14 @@ public sealed partial class SettingsWindow
         appearancePreviewName.Visibility=Visibility.Collapsed;
         var dot=UI.Text("·",12,SettingsTheme.Quiet);dot.Margin=new(8,0,8,0);dot.VerticalAlignment=VerticalAlignment.Center;
         dot.SetBinding(VisibilityProperty,new System.Windows.Data.Binding(nameof(TextBlock.Text)){Source=appearancePreviewValue,Converter=SpacedCaption.Presence});
+        // Mockups v3-1 and v3-2: a small accent dot leads the caption.
+        var mark=new System.Windows.Shapes.Ellipse{Width=6,Height=6,Margin=new(0,0,7,0),VerticalAlignment=VerticalAlignment.Center};
+        mark.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,"Accent");
         var caption=new Border
         {
-            CornerRadius=new(12),Padding=new(12,5,12,6),HorizontalAlignment=HorizontalAlignment.Left,
+            CornerRadius=new(12),Padding=new(10,5,12,6),HorizontalAlignment=HorizontalAlignment.Left,
             Background=new SolidColorBrush(Color.FromArgb(70,0,0,0)),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
-            Child=new StackPanel{Orientation=Orientation.Horizontal,Children={spaced,appearancePreviewName,dot,appearancePreviewValue}}
+            Child=new StackPanel{Orientation=Orientation.Horizontal,Children={mark,spaced,appearancePreviewName,dot,appearancePreviewValue}}
         };
         MayFinderAppearance.Preserve(caption);
         appearancePreviewCollapse=UI.CaptionButton("Collapse preview",ToggleAppearancePreviewCollapsed);
@@ -99,8 +102,23 @@ public sealed partial class SettingsWindow
         studio.VerticalAlignment=VerticalAlignment.Center;studio.Margin=new(8,0,0,0);
         AutomationProperties.SetAutomationId(studio,"preview-full-screen");
         DockPanel.SetDock(studio,Dock.Right);
-        // The scene is the card: the caption and the two pills float over its top corners.
-        var header=new DockPanel{Margin=new(10,10,10,0),MinHeight=30,LastChildFill=false,VerticalAlignment=VerticalAlignment.Top,Children={appearancePreviewCollapse,studio,caption}};
+        var compare=CompareButton();
+        compare.Padding=new(10,3,10,4);compare.MinHeight=28;compare.Tag=new CornerRadius(12);
+        compare.VerticalAlignment=VerticalAlignment.Center;compare.Margin=new(8,0,0,0);
+        DockPanel.SetDock(compare,Dock.Right);
+        // The scene is the card: the caption and the pills float over its top corners.
+        // The three preview buttons share one translucent capsule, as in the mockups.
+        foreach(var button in new[]{compare,appearancePreviewCollapse,studio})
+        {
+            button.Margin=new(0);button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.Padding=new(9,3,9,4);
+            button.VerticalAlignment=VerticalAlignment.Center;
+        }
+        var tools=new Border{CornerRadius=new(15),Padding=new(3,1,3,1),VerticalAlignment=VerticalAlignment.Center,
+            Background=new SolidColorBrush(Color.FromArgb(96,0,0,0)),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
+            Child=new StackPanel{Orientation=Orientation.Horizontal,Children={compare,appearancePreviewCollapse,studio}}};
+        MayFinderAppearance.Preserve(tools);
+        DockPanel.SetDock(tools,Dock.Right);
+        var header=new DockPanel{Margin=new(10,10,10,0),MinHeight=30,LastChildFill=false,VerticalAlignment=VerticalAlignment.Top,Children={tools,caption}};
         ThemeInk.SetTone(header,Tone.Fixed);
         Grid.SetRow(header,1);Panel.SetZIndex(header,10);
         appearanceRailLayout.Children.Add(header);
@@ -344,8 +362,7 @@ public sealed partial class SettingsWindow
             currentAppearanceScene=id;
             appearancePreviewName.Text=Localization.Text("Settings window");
             appearancePreviewValue.Text=Localization.Text(SettingsBackdrop.Requested(Draft));
-            appearancePreviewNote.Text=Localization.Text("Try the draft material in a separate native window. Apply changes saves it; Discard changes restores the current material.");
-            appearancePreviewNote.Visibility=Visibility.Visible;
+            appearancePreviewNote.Visibility=Visibility.Collapsed;
             appearancePreviewBody.Child=AppearanceSettingsMaterial(Draft);
             return;
         }
@@ -513,15 +530,15 @@ public sealed partial class SettingsWindow
 
     private FrameworkElement AppearanceSettingsMaterial(Settings source)
     {
-        // A small Settings window standing on the card's wallpaper; the native comparison opens from a pill in its corner.
-        var preview=CreateSettingsMaterialContents(source,false);
-        preview.Width=520;
-        var window=new Viewbox{Child=preview,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,MaxHeight=172,
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,0,0,12)};
-        var action=GeneralAction("Preview native Settings window","Preview native Settings window",OpenSettingsMaterialPreview);
-        AutomationProperties.SetAutomationId(action,"settings-material-native-preview");
-        action.HorizontalAlignment=HorizontalAlignment.Right;action.VerticalAlignment=VerticalAlignment.Bottom;action.Margin=new(0,0,12,12);
-        return new Grid {Children={window,action}};
+        // Size by width and let the viewport crop the lower rows of the miniature.
+        var window=new Viewbox{Child=SettingsMiniature(source),Stretch=Stretch.Uniform,Margin=new(0,24,0,0),
+            VerticalAlignment=VerticalAlignment.Top};
+        var scene=new Grid{Tag=PanelSettingPreviewScene.CardBleed,ClipToBounds=true};
+        foreach(double width in new[]{24d,70d,6d})scene.ColumnDefinitions.Add(new(){Width=new GridLength(width,GridUnitType.Star)});
+        var column=new StackPanel{Children={window}};
+        Grid.SetColumn(column,1);scene.Children.Add(column);
+        if(appearanceRailScroll!=null)scene.SetBinding(HeightProperty,new System.Windows.Data.Binding(nameof(ActualHeight)){Source=appearanceRailScroll});
+        return scene;
     }
 
     private FrameworkElement AppearanceContrast()

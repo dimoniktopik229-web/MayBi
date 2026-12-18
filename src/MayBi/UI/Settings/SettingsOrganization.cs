@@ -64,6 +64,7 @@ public sealed partial class SettingsWindow
         else
         {
             if(current=="Visibility")sections=GroupIslandHideShortcuts(sections);
+            if(UsesSectionTabs(current)){ArrangeSectionTabs(sections);return;}
             foreach(var section in sections)AddSectionDisclosure(section,false);
             if(UsesIslandCards(current))
             {

@@ -44,15 +44,13 @@ public sealed partial class SettingsWindow
             Height=Math.Clamp(owner.ActualHeight-56,460,780);
             MinWidth=430;
             MinHeight=410;
-            UseLayoutRounding=true;
+            SettingsDialogChrome.Configure(this);
             SnapsToDevicePixels=true;
             WindowStyle=WindowStyle.None;
             ResizeMode=ResizeMode.CanResizeWithGrip;
             WindowChrome.SetWindowChrome(this,new WindowChrome{CaptionHeight=54,ResizeBorderThickness=new(6),
                 CornerRadius=new(14),GlassFrameThickness=new(0),UseAeroCaptionButtons=false});
-            Resources=SettingsTheme.ChromeResources();
             AutomationProperties.SetAutomationId(this,"widget-builder-catalog");
-            Background=Accessibility.HighContrast?SystemColors.WindowBrush:MayFinderAppearance.Light?UI.Brush("#EDF0ED"):UI.Brush("#252A29");
             choices=WidgetTemplates.Select(template=>new Choice(template.Id,Localization.Text(template.Name),Localization.Text(template.Description),
                 new()
                 {
@@ -61,9 +59,11 @@ public sealed partial class SettingsWindow
                 },false))
                 .Concat(settings.CustomIslandWidgets.Select(widget=>new Choice(widget.Id,BuilderWidgetName(widget),
                     Localization.Format("{0} of {1} blocks",widget.Blocks.Count,4),CopyWidget(widget),true))).ToArray();
-            var root=new DockPanel{Margin=new(17)};
-            var header=new DockPanel{Margin=new(0,0,0,14)};
-            var close=BuilderIconButton("x","Close",()=>DialogResult=false);
+            var root=new DockPanel{Margin=new(1)};
+            var header=new DockPanel{Margin=new(18,13,18,12)};
+            var close=Icons.Button("x","Close",()=>DialogResult=false,false,30);
+            close.Content=Icons.Create("x",16,SettingsTheme.Bone);
+            close.Tag=new CornerRadius(10);
             close.Margin=new(8,0,0,0);
             close.VerticalAlignment=VerticalAlignment.Top;
             WindowChrome.SetIsHitTestVisibleInChrome(close,true);
@@ -72,39 +72,31 @@ public sealed partial class SettingsWindow
             var image=new Image{Source=new BitmapImage(new Uri("pack://application:,,,/Assets/SettingsCards/art-widget-create.jpg")),
                 Stretch=Stretch.Uniform,Width=63,Height=63,IsHitTestVisible=false};
             RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);
-            var art=SettingsIllustrations.Rounded(image,9);
+            var art=SettingsIllustrations.Rounded(image,14);
             DockPanel.SetDock(art,Dock.Right);
             header.Children.Add(art);
-            var heading=UI.Caption("New widget",21,SettingsTheme.Bone);
-            heading.FontWeight=FontWeights.SemiBold;
-            AutomationProperties.SetHeadingLevel(heading,AutomationHeadingLevel.Level1);
-            header.Children.Add(new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children=
+            var heading=SettingsDialogChrome.Title(Title);
+            header.Children.Add(new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,12,0),Children=
             {
                 heading,UI.Caption("Choose a template, reuse one of your own or start from scratch.",12,SettingsTheme.Quiet)
             }});
             DockPanel.SetDock(header,Dock.Top);
             root.Children.Add(header);
 
-            create=GeneralAction("Create in draft","Create in draft",Commit);
-            StyleBuilderPrimary(create);
-            create.HorizontalAlignment=HorizontalAlignment.Right;
+            create=SettingsDialogChrome.ActionButton("Create in draft",Commit,true);
             AutomationProperties.SetAutomationId(create,"widget-builder-catalog-commit");
-            var cancel=GeneralAction("Cancel","Cancel",()=>DialogResult=false);
+            var cancel=SettingsDialogChrome.ActionButton("Cancel",()=>DialogResult=false);
             cancel.IsCancel=true;
-            cancel.Margin=new(0,0,7,0);
-            var footer=new DockPanel{LastChildFill=false,Margin=new(0,12,0,0)};
+            var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Children={cancel,create}};
+            DockPanel.SetDock(actions,Dock.Right);
             var count=UI.Text(Localization.Format("{0} of {1} widgets",settings.CustomIslandWidgets.Count,12),11,SettingsTheme.Quiet);
             count.VerticalAlignment=VerticalAlignment.Center;
-            DockPanel.SetDock(count,Dock.Left);
-            footer.Children.Add(count);
-            DockPanel.SetDock(create,Dock.Right);
-            footer.Children.Add(create);
-            DockPanel.SetDock(cancel,Dock.Right);
-            footer.Children.Add(cancel);
+            count.Margin=new(4,0,5,0);
+            var footer=SettingsDialogChrome.Footer(new DockPanel{Children={actions,count}});
             DockPanel.SetDock(footer,Dock.Bottom);
             root.Children.Add(footer);
 
-            var filters=new DockPanel{Margin=new(0,0,0,9)};
+            var filters=new DockPanel{Margin=new(18,0,18,10)};
             foreach(var (id,caption) in new[]{("all","All"),("factory","Templates"),("personal","My widgets")})
             {
                 var item=new ComboBoxItem{Content=Localization.Text(caption),Tag=id};
@@ -117,6 +109,7 @@ public sealed partial class SettingsWindow
             DockPanel.SetDock(source,Dock.Right);
             filters.Children.Add(source);
             search=UI.Input("Search widget templates","","Search widget templates");
+            SettingsDialogChrome.RoundInputs(search,source,size);
             search.Margin=new(0);
             AutomationProperties.SetAutomationId(search,"widget-builder-catalog-search");
             var hint=UI.Caption("Search widget templates",12,SettingsTheme.Quiet);
@@ -127,7 +120,7 @@ public sealed partial class SettingsWindow
             DockPanel.SetDock(filters,Dock.Top);
             root.Children.Add(filters);
 
-            var workspace=new Grid();
+            var workspace=new Grid{Margin=new(18,0,18,12)};
             workspace.ColumnDefinitions.Add(new(){Width=new(1.5,GridUnitType.Star)});
             workspace.ColumnDefinitions.Add(new(){Width=new(1,GridUnitType.Star)});
             var gallery=UI.Scroll(new StackPanel{Children={empty,grid}});
@@ -138,7 +131,8 @@ public sealed partial class SettingsWindow
             Grid.SetColumn(detailsScroller,1);
             workspace.Children.Add(detailsScroller);
             root.Children.Add(workspace);
-            title.FontWeight=FontWeights.SemiBold;
+            title.FontWeight=FontWeights.Bold;
+            description.Margin=new(0,4,0,0);
             requirements.Margin=new(0,10,0,0);
             details.Children.Add(title);
             details.Children.Add(description);
@@ -157,7 +151,6 @@ public sealed partial class SettingsWindow
             source.SelectionChanged+=(_,_)=>RenderChoices();
             gallery.SizeChanged+=(_,_)=>grid.Columns=gallery.ActualWidth<300*Accessibility.TextScale?1:2;
             Content=new Border{BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(14),Child=root};
-            MayFinderAppearance.Apply(root);
             RenderChoices();
             Loaded+=(_,_)=>search.Focus();
         }
@@ -178,7 +171,7 @@ public sealed partial class SettingsWindow
                     Select(choice);
                     foreach(var candidate in grid.Children.OfType<Button>())PaintSelection(candidate);
                 });
-                tile.Tag=new CornerRadius(10);
+                tile.Tag=new CornerRadius(14);
                 tile.Margin=new(0,0,7,7);
                 tile.Padding=new(8);
                 tile.HorizontalContentAlignment=HorizontalAlignment.Stretch;
@@ -189,12 +182,12 @@ public sealed partial class SettingsWindow
                 thumbnail.Height=125;
                 thumbnail.Margin=new(0,0,0,7);
                 var label=UI.Text(choice.Title,13,SettingsTheme.Bone);
-                label.FontWeight=FontWeights.SemiBold;
+                label.FontWeight=FontWeights.Bold;
+                label.Margin=new(0,0,0,3);
                 tile.Content=new StackPanel{Children={thumbnail,label,UI.Text(choice.Description,11,SettingsTheme.Quiet)}};
                 grid.Children.Add(tile);
                 PaintSelection(tile);
             }
-            MayFinderAppearance.Apply(grid);
         }
 
         private static string SearchableText(Choice choice)=>choice.Title+" "+choice.Description+" "+choice.Id+" "+
@@ -204,9 +197,9 @@ public sealed partial class SettingsWindow
         private void PaintSelection(Button card)
         {
             bool active=AutomationProperties.GetAutomationId(card)=="widget-builder-template:"+selected?.Id;
-            card.BorderBrush=active?HomeAccentInk():SettingsTheme.LineSoft;
-            card.Background=active?SettingsTheme.IconSurface:SettingsTheme.Card;
-            card.BorderThickness=new(active?1.4:1);
+            card.BorderBrush=active?SettingsTheme.NeutralAccent:SettingsTheme.LineSoft;
+            card.Background=active&&!Accessibility.HighContrast?SettingsTheme.SelectionSurface:SettingsTheme.Card;
+            card.BorderThickness=new(active&&Accessibility.HighContrast?2:1);
             MayFinderAppearance.Preserve(card);
             AutomationProperties.SetItemStatus(card,Localization.Text(active?"Selected":""));
         }
@@ -245,10 +238,10 @@ public sealed partial class SettingsWindow
         private Border CardThumbnail(CustomWidgetDefinition sample)
         {
             FrameworkElement card=sample.Blocks.Count==0
-                ?Icons.Create("plus",31,HomeAccentInk())
+                ?Icons.Create("plus",31,SettingsTheme.NeutralAccent)
                 :CustomWidgetBuilderPreview.Card(settings,sample);
             card.IsHitTestVisible=false;
-            return new Border{CornerRadius=new(9),Background=SettingsTheme.CardRaised,Padding=new(7),Child=
+            return new Border{CornerRadius=new(14),Background=SettingsTheme.CardRaised,Padding=new(7),Child=
                 new Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,Child=card},IsHitTestVisible=false};
         }
 
@@ -266,7 +259,7 @@ public sealed partial class SettingsWindow
             {
                 var wallpaper=new BitmapImage(new Uri("pack://application:,,,/Assets/VisualPreviews/coast.jpg"));
                 scene.Background=new ImageBrush(wallpaper){Stretch=Stretch.UniformToFill};
-                scene.SizeChanged+=(_,e)=>scene.Clip=new RectangleGeometry(new Rect(e.NewSize),9,9);
+                scene.SizeChanged+=(_,e)=>scene.Clip=new RectangleGeometry(new Rect(e.NewSize),14,14);
             }
             visual.Child=scene;
         }

@@ -20,6 +20,14 @@ internal sealed class ArcDial:Slider
         new FrameworkPropertyMetadata(1d,FrameworkPropertyMetadataOptions.AffectsRender));
     internal static readonly DependencyProperty EdgeFlashProperty=DependencyProperty.Register(nameof(EdgeFlash),typeof(double),typeof(ArcDial),
         new FrameworkPropertyMetadata(0d,FrameworkPropertyMetadataOptions.AffectsRender));
+    // While dragging, sparks run along the arc to the knob and the number rolls from the last value.
+    internal static readonly DependencyProperty SparkProperty=DependencyProperty.Register(nameof(Spark),typeof(double),typeof(ArcDial),
+        new FrameworkPropertyMetadata(0d,FrameworkPropertyMetadataOptions.AffectsRender));
+    internal static readonly DependencyProperty RollProperty=DependencyProperty.Register(nameof(Roll),typeof(double),typeof(ArcDial),
+        new FrameworkPropertyMetadata(0d,FrameworkPropertyMetadataOptions.AffectsRender));
+    private double Spark=>(double)GetValue(SparkProperty);
+    private double Roll=>(double)GetValue(RollProperty);
+    private double rolledFrom;
     private double ShownValue{get=>(double)GetValue(ShownValueProperty);set=>SetValue(ShownValueProperty,value);}
     private double KnobScale=>(double)GetValue(KnobScaleProperty);
     private double EdgeFlash=>(double)GetValue(EdgeFlashProperty);
@@ -48,6 +56,11 @@ internal sealed class ArcDial:Slider
         else BeginAnimation(ShownValueProperty,new DoubleAnimation(newValue,TimeSpan.FromMilliseconds(140)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});
         if((newValue<=Minimum||newValue>=Maximum)&&oldValue!=newValue&&!Calm)
             BeginAnimation(EdgeFlashProperty,new DoubleAnimation(1,0,TimeSpan.FromMilliseconds(420)));
+        if(dragging&&!Calm&&oldValue!=newValue)
+        {
+            rolledFrom=oldValue;
+            BeginAnimation(RollProperty,new DoubleAnimation(1,0,TimeSpan.FromMilliseconds(180)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});
+        }
         InvalidateVisual();
     }
 
@@ -69,6 +82,7 @@ internal sealed class ArcDial:Slider
         Focus();
         if(!CaptureMouse())return;
         dragging=true;DraggingChanged?.Invoke(true);
+        if(!Calm)BeginAnimation(SparkProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(900)){RepeatBehavior=RepeatBehavior.Forever});
         Swell(1.25);
         MoveTo(e.GetPosition(this),true);
         e.Handled=true;
@@ -93,6 +107,7 @@ internal sealed class ArcDial:Slider
         base.OnLostMouseCapture(e);
         if(!dragging)return;
         dragging=false;DraggingChanged?.Invoke(false);
+        BeginAnimation(SparkProperty,null);BeginAnimation(RollProperty,null);
         Swell(IsMouseOver?1.12:1);
     }
 
@@ -162,6 +177,13 @@ internal sealed class ArcDial:Slider
             var end=On(c,r,fraction>=.5?StartAngle+Sweep:StartAngle);
             dc.DrawEllipse(glow,null,end,thickness*(1+EdgeFlash),thickness*(1+EdgeFlash));
         }
+        if(dragging&&!Calm&&IsEnabled)
+            for(int spark=0;spark<7;spark++)
+            {
+                double along=(spark/7d+Spark)%1;
+                var glint=new SolidColorBrush(Color.FromArgb((byte)(40+200*along),255,255,255));
+                dc.DrawEllipse(glint,null,On(c,r+(spark%3-1)*2.5,StartAngle+along*fraction*Sweep),1.2,1.2);
+            }
         var knob=On(c,r,StartAngle+fraction*Sweep);
         double k=8*KnobScale;
         if(KnobScale>1.01)dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(0x40,accentColor.R,accentColor.G,accentColor.B)),null,knob,k+6,k+6);
@@ -170,7 +192,16 @@ internal sealed class ArcDial:Slider
         double dpi=VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var number=new FormattedText(Math.Round(ShownValue).ToString(CultureInfo.CurrentCulture),CultureInfo.CurrentCulture,FlowDirection.LeftToRight,
             new Typeface(SettingsTheme.Display,FontStyles.Normal,FontWeights.SemiBold,FontStretches.Normal),26,dragging?accent:ink,dpi);
-        dc.DrawText(number,new Point(c.X-number.Width/2,c.Y-number.Height/2-6));
+        double roll=dragging?Roll:0,rise=Value>=rolledFrom?1:-1;
+        dc.DrawText(number,new Point(c.X-number.Width/2,c.Y-number.Height/2-6+rise*14*roll));
+        if(roll>0)
+        {
+            var before=new FormattedText(Math.Round(rolledFrom).ToString(CultureInfo.CurrentCulture),CultureInfo.CurrentCulture,FlowDirection.LeftToRight,
+                new Typeface(SettingsTheme.Display,FontStyles.Normal,FontWeights.SemiBold,FontStretches.Normal),18,SettingsTheme.Quiet,dpi);
+            dc.PushOpacity(roll);
+            dc.DrawText(before,new Point(c.X-before.Width/2,c.Y-before.Height/2-6-rise*18*(1.4-roll)));
+            dc.Pop();
+        }
         if(Unit.Length>0)
         {
             var unit=new FormattedText(Unit,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,new Typeface(FontFamily,FontStyles.Normal,FontWeights.Normal,FontStretches.Normal),10.5,SettingsTheme.Quiet,dpi);
@@ -224,18 +255,52 @@ public sealed partial class SettingsWindow
         }
         var controls=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         var minus=Step("−",-1);var plus=Step("+",1);
+        // The wheel turns the dial only after the pointer rested on it or clicked it, so scrolling the
+        // page across a dial never changes a value. Shift turns five steps at a time.
+        long rested=long.MaxValue;
+        controls.Background=System.Windows.Media.Brushes.Transparent;
+        controls.MouseEnter+=(_,_)=>rested=Environment.TickCount64+300;
+        controls.MouseLeave+=(_,_)=>rested=long.MaxValue;
+        controls.PreviewMouseLeftButtonDown+=(_,_)=>rested=0;
+        controls.PreviewMouseWheel+=(_,e)=>
+        {
+            if(Keyboard.Modifiers.HasFlag(ModifierKeys.Control)||e.Delta==0)return;
+            if(Environment.TickCount64<rested){rested=long.MaxValue;return;}
+            e.Handled=true;
+            int turn=Math.Sign(e.Delta)*(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)?5:1);
+            dial.Value=Math.Clamp(dial.Value+turn*step,min,max);
+        };
         dial.Margin=new(4,0,4,0);
         controls.Children.Add(minus);controls.Children.Add(dial);controls.Children.Add(plus);
         var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,10,0)};
-        var title=UI.Text(Localization.Text(label),13,MayFinderAppearance.Ink);title.FontWeight=FontWeights.SemiBold;title.TextWrapping=TextWrapping.Wrap;
-        text.Children.Add(title);
+        var title=UI.Text(Localization.Text(label),14,MayFinderAppearance.Ink);title.FontWeight=FontWeights.SemiBold;title.TextWrapping=TextWrapping.Wrap;
+        if(SettingsRowIcons.Badge(label) is {} badge)
+        {
+            var named=new DockPanel();badge.Margin=new(0,0,10,0);DockPanel.SetDock(badge,Dock.Left);named.Children.Add(badge);
+            title.VerticalAlignment=VerticalAlignment.Center;named.Children.Add(title);text.Children.Add(named);
+        }
+        else text.Children.Add(title);
         string help=SettingDescription(label);
-        if(help.Length>0){var hint=UI.Caption(help,11,UI.Muted);hint.Margin=new(0,4,0,0);hint.TextWrapping=TextWrapping.Wrap;text.Children.Add(hint);}
+        if(help.Length>0){var hint=UI.Caption(help,12,UI.Muted);hint.Margin=new(0,4,0,0);hint.TextWrapping=TextWrapping.Wrap;text.Children.Add(hint);}
         // The name and its hint sit above, so a long name never breaks inside a word; − dial + sit centred below.
-        text.Margin=new(0);text.VerticalAlignment=VerticalAlignment.Top;
-        controls.HorizontalAlignment=HorizontalAlignment.Center;controls.Margin=new(0,6,0,0);
-        var layout=new StackPanel();
+        // A wide card puts the name beside the dial, as in the mockups, which keeps it low enough
+        // to sit whole under the preview; a narrow one stacks them.
+        var layout=new Grid();
+        layout.ColumnDefinitions.Add(new());layout.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        layout.RowDefinitions.Add(new(){Height=GridLength.Auto});layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
         layout.Children.Add(text);layout.Children.Add(controls);
+        bool? beside=null;
+        void Place()
+        {
+            bool fits=layout.ActualWidth>=360*Accessibility.TextScale;
+            if(beside==fits)return;
+            beside=fits;
+            Grid.SetColumnSpan(text,fits?1:2);
+            Grid.SetRow(controls,fits?0:1);Grid.SetColumn(controls,fits?1:0);Grid.SetColumnSpan(controls,fits?1:2);
+            text.VerticalAlignment=fits?VerticalAlignment.Center:VerticalAlignment.Top;text.Margin=new(0,0,fits?12:0,0);
+            controls.HorizontalAlignment=HorizontalAlignment.Center;controls.Margin=new(0,fits?0:6,0,0);
+        }
+        Place();layout.SizeChanged+=(_,_)=>Place();
         // The card already drives the live preview; the per-row preview scanner must not rebuild its parts.
         foreach(var part in new FrameworkElement[]{dial,minus,plus})part.SetValue(PrecisePreviewAttachedProperty,true);
         var card=new Border{Child=layout,Padding=new(14,10,12,10),CornerRadius=new(14),BorderThickness=new(1),

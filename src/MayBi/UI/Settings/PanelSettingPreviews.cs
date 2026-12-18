@@ -27,7 +27,8 @@ internal static partial class PanelSettingPreviews
             Separate running applications|MayDockSeparateRunning
             Click active app to minimize|MayDockClickMinimize
             Keep clear of Windows taskbar|MayDockRespectTaskbar
-            Show names under app icons|MayDockShowNames
+            Dock icon labels|MayDockLabelMode
+            Dock background material|MayDockMaterial
             MayDock screen|MayDockMonitor
             Dock screen edge|MayDockEdge
             Dock visibility|MayDockVisibility
@@ -47,6 +48,7 @@ internal static partial class PanelSettingPreviews
             Hover animation duration|MayDockHoverAnimationMs
             Dock hide animation duration|MayDockHideAnimationMs
             Dock icon style|MayDockIconStyle
+            Dock icon color|MayDockIconColor
             Unified Dock and library icons|MayDockSharedAppIcons
             Dock horizontal offset|MayDockOffsetX
             Dock vertical offset|MayDockOffsetY
@@ -200,6 +202,36 @@ internal static partial class PanelSettingPreviews
 
 public sealed partial class SettingsWindow
 {
+    // The row under the pointer is framed in the accent colour, and only then offers its preview button.
+    private static void OutlineOnHover(Border row)
+    {
+        // The row's Tag holds its preview button once the row is built.
+        Button? eye=null;
+        row.Loaded+=(_,_)=>
+        {
+            // A button that carries the row's own picture (its Tag names the glyph) stays visible.
+            if(eye!=null||row.Tag is not Button found||found.Content is FrameworkElement{Tag:string})return;
+            eye=found;eye.Opacity=0;
+            eye.GotKeyboardFocus+=(_,_)=>found.Opacity=1;
+            eye.LostKeyboardFocus+=(_,_)=>found.Opacity=row.IsMouseOver?1:0;
+        };
+        var rest=(row.BorderThickness,row.BorderBrush,row.Padding,row.CornerRadius);
+        row.MouseEnter+=(_,_)=>
+        {
+            if(eye!=null)eye.Opacity=1;
+            rest=(row.BorderThickness,row.BorderBrush,row.Padding,row.CornerRadius);
+            var t=row.BorderThickness;var p=row.Padding;
+            // Padding gives back what the frame takes, so nothing moves.
+            row.Padding=new(Math.Max(0,p.Left+t.Left-1),Math.Max(0,p.Top+t.Top-1),Math.Max(0,p.Right+t.Right-1),Math.Max(0,p.Bottom+t.Bottom-1));
+            row.BorderThickness=new(1);row.CornerRadius=new(10);row.BorderBrush=SettingsTheme.NeutralAccent;
+        };
+        row.MouseLeave+=(_,_)=>
+        {
+            if(eye!=null&&!eye.IsKeyboardFocused)eye.Opacity=0;
+            (row.BorderThickness,row.BorderBrush,row.Padding,row.CornerRadius)=rest;
+        };
+    }
+
     private IMayDockSurfaceSettings? panelPreviewSettings;
     private Action? closePrecisePreview;
     private readonly Dictionary<string,Action> sectionDefaultPreview=new(StringComparer.Ordinal);
@@ -328,9 +360,8 @@ public sealed partial class SettingsWindow
                         // not expose a button or switch the contextual scene.
                         if(glyph!=null)
                         {
-                            var symbol=Icons.Create(glyph,16,SettingsTheme.Bone);
+                            var symbol=SettingsRowIcons.SectionBadge(id,Icons.Create(glyph,16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White));
                             symbol.Margin=new(0,0,8,0);
-                            symbol.VerticalAlignment=VerticalAlignment.Center;
                             symbol.IsHitTestVisible=false;
                             visuals.Children.Add(symbol);
                         }
@@ -378,9 +409,10 @@ public sealed partial class SettingsWindow
                     AutomationProperties.SetItemStatus(disclose,Localization.Text("Not selected"));
                     if(glyph!=null)
                     {
-                        var symbol=Icons.Create(glyph,16,SettingsTheme.Bone);
+                        // Mockup 7: a white glyph on a coloured tile, like every other row.
+                        var symbol=Icons.Create(glyph,16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White);
                         symbol.Tag=glyph;
-                        disclose.Content=symbol;
+                        disclose.Content=SettingsRowIcons.SectionBadge(id,symbol);
                         disclose.Width=32;
                         disclose.Height=32;
                         disclose.Padding=new(0);
@@ -452,6 +484,9 @@ public sealed partial class SettingsWindow
                 int index=parent.Children.IndexOf(anchor);
                 parent.Children.RemoveAt(index);
                 row.Children.Add(disclosures);
+                // A plain preview button waits at the row's end (mockup v3-2), so the row's icon lines up with the cards above.
+                if(desktopRail&&firstDisclosure is {Content:not FrameworkElement{Tag:string}}&&disclosures.Children.Count>0)
+                {Grid.SetColumn(disclosures,3);disclosures.Margin=new(6,0,0,0);}
                 Grid.SetColumn(visuals,1);row.Children.Add(visuals);
                 Grid.SetColumn(anchor,2);row.Children.Add(anchor);
                 Grid.SetColumn(toggles,3);row.Children.Add(toggles);
@@ -468,16 +503,17 @@ public sealed partial class SettingsWindow
                 };
                 var rowFrame=new Border
                 {
-                    Child=body,Padding=new(5,5,6,5),BorderThickness=new(0,0,0,1),
+                    Child=body,Padding=new(5,5+RowDensity/2,6,5+RowDensity/2),BorderThickness=new(0,0,0,1),
                     BorderBrush=SettingsTheme.LineSoft,Background=Brushes.Transparent,
-                    MinHeight=50,Tag=firstDisclosure
+                    MinHeight=50+RowDensity,Tag=firstDisclosure
                 };
                 rowFrame.SetBinding(UIElement.VisibilityProperty,new Binding(nameof(Visibility)){Source=anchor,Mode=BindingMode.OneWay});
                 if(islandRow)
                 {
-                    rowFrame.MinHeight=57;
+                    rowFrame.MinHeight=57+RowDensity;
                     rowFrame.Padding=new(6,4,8,4);
                 }
+                OutlineOnHover(rowFrame);
                 body.VerticalAlignment=VerticalAlignment.Center;
                 MayFinderAppearance.Preserve(rowFrame);
                 preview.Tag=rowFrame;
@@ -487,13 +523,8 @@ public sealed partial class SettingsWindow
                 };
                 body.Children.Add(row);
                 body.Children.Add(preview);
-                int pairKind=sources.Length!=1?0:anchor is CheckBox?1:
-                    sources[0] is ComboBox && anchor is Grid selector &&
-                    selector.Children.OfType<Control>().Count()==1?2:0;
-                rowFrame.SetValue(CompatibleEditorRowProperty,pairKind);
                 parent.Children.Insert(index,rowFrame);
             }
-            if(desktopRail)PairCompatibleEditorRows(section);
         }
     }
 }

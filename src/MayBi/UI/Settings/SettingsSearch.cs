@@ -200,7 +200,7 @@ public sealed partial class SettingsWindow
         shortcut.FontFamily=SettingsTheme.Mono;shortcut.Margin=new(7,0,4,0);shortcut.IsHitTestVisible=false;
         DockPanel.SetDock(shortcut,Dock.Right);row.Children.Add(shortcut);
         var inputHost=new Grid();inputHost.Children.Add(settingsSearch);
-        var hint=UI.Caption("Search settings",12,SettingsTheme.Quiet);
+        var hint=UI.Caption("Find a setting",12,SettingsTheme.Quiet);
         hint.IsHitTestVisible=false;hint.TextWrapping=TextWrapping.NoWrap;hint.TextTrimming=TextTrimming.CharacterEllipsis;
         inputHost.Children.Add(hint);row.Children.Add(inputHost);
         var field=new Border{Child=row,Background=SettingsTheme.Card,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(8),Padding=new(10,0,6,0)};
@@ -293,7 +293,7 @@ public sealed partial class SettingsWindow
             if(revision!=navigationRevision||current!=item.Category)return;
             if(item.Category=="WidgetBuilder")revealWidgetBuilderTarget?.Invoke(item.Control);
             var section=SettingTree(page).OfType<Border>().FirstOrDefault(b=>b.Tag as string==item.Section);
-            if(current=="MayDock")RevealDockTab(item.Section,null);
+            if(current=="MayDock"||UsesSectionTabs(current))RevealDockTab(item.Section,null);
             if(section!=null)ExpandSettingSection(item.Section);
             if(item.Category=="Weather"){ExpandSettingSection("Weather");SettingTree(page).OfType<WeatherView>().FirstOrDefault()?.OpenLocationEditor();}
             var inputs=SettingTree((DependencyObject?)section??page).OfType<Control>();
@@ -302,7 +302,7 @@ public sealed partial class SettingsWindow
                 target=inputs.FirstOrDefault(c=>AutomationProperties.GetName(c)==Localization.Text(item.Control));
             if(target!=null)
             {
-                if(current=="MayDock")RevealDockTab(item.Section,target);
+                if(current=="MayDock"||UsesSectionTabs(current))RevealDockTab(item.Section,target);
                 if(item.Category=="AI")aiSettings?.RevealSetupTarget(target);
                 if(item.Category is "Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory && item.Control.StartsWith("appearance-row:",StringComparison.Ordinal))SelectAppearanceRow(item.Control["appearance-row:".Length..]);
                 for(DependencyObject? node=target;node!=null;node=node is Visual?VisualTreeHelper.GetParent(node):LogicalTreeHelper.GetParent(node))if(node is Expander expander)expander.IsExpanded=true;

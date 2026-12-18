@@ -11,34 +11,44 @@ public sealed partial class SettingsWindow
 {
     private Border HomePinnedSettingsCard()
     {
-        var rows=new StackPanel();
+        // A row of toggles only needs its own height, even when the previous row holds dials.
+        var rows=new WrapPanel{Margin=new(0,3,-8,0)};
+        rows.SizeChanged+=(_,e)=>rows.ItemWidth=Math.Floor(e.NewSize.Width/(e.NewSize.Width<660*Accessibility.TextScale?1:2));
         var add=GeneralAction("Add pinned setting","Add",()=>{});
+        add.Content=UI.Text("+ "+Localization.Text("Add"),13,SettingsTheme.NeutralAccent);
+        add.Background=System.Windows.Media.Brushes.Transparent;add.BorderThickness=new(0);
+        MayFinderAppearance.Preserve(add);
         AutomationProperties.SetAutomationId(add,"home-pins:add");
+        add.MinHeight=28;add.Padding=new(10,3,10,4);
         ToolTipService.SetShowOnDisabled(add,true);
-        add.Click+=(_,_)=>OpenHomePinsMenu(add,UpdateRows);
 
-        var heading=UI.Caption("Pinned settings",12,SettingsTheme.Quiet);
-        heading.FontFamily=SettingsTheme.Display;
-        heading.FontWeight=FontWeights.SemiBold;
-        AutomationProperties.SetHeadingLevel(heading,AutomationHeadingLevel.Level2);
+        var heading=HomeSectionHeading("Pinned settings");
+        heading.Margin=new(2,0,10,0);
+        var hint=UI.Caption("Changes apply right here",12,SettingsTheme.Quiet);
+        hint.VerticalAlignment=VerticalAlignment.Center;
         var header=new DockPanel();
         DockPanel.SetDock(add,Dock.Right);
         add.Margin=new(12,0,0,0);
         header.Children.Add(add);
+        DockPanel.SetDock(heading,Dock.Left);
         header.Children.Add(heading);
+        header.Children.Add(hint);
+        var empty=UI.Caption("Pin the settings you change often; they will be here.",12,SettingsTheme.Quiet);
+        empty.Margin=new(2,8,0,0);
 
         var card=new Border
         {
-            Background=HomeSurface(),BorderBrush=SettingsTheme.Line,BorderThickness=new(1),
-            CornerRadius=new(11),Padding=new(12,8,12,8),Margin=new(0,0,0,12),
-            Child=new StackPanel{Children={header,rows}}
+            Margin=new(0,-4,0,0),
+            Child=new StackPanel{Children={header,empty,rows}}
         };
         UI.LocalizedName(card,"Pinned settings");
 
+        add.Click+=(_,_)=>OpenHomePinsMenu(add,UpdateRows);
         void UpdateRows(string? focusedId,int direction)
         {
             var ids=Draft.HomePinnedSettings;
             rows.Children.Clear();
+            empty.Visibility=ids.Count==0?Visibility.Visible:Visibility.Collapsed;
             add.IsEnabled=ids.Count<HomePinRegistry.Limit;
             add.ToolTip=Localization.Text(add.IsEnabled?"Add pinned setting":"You can pin up to 8 settings.");
             AutomationProperties.SetHelpText(add,(string)add.ToolTip);
@@ -68,18 +78,41 @@ public sealed partial class SettingsWindow
                     focus=direction switch { -1=>up.IsEnabled?up:down, 1=>down.IsEnabled?down:up, _=>remove };
 
                 var actions=UI.Row(up,down,remove);
-                actions.Margin=new(8,0,0,0);
-                actions.VerticalAlignment=VerticalAlignment.Center;
-                var row=new Grid();
-                row.ColumnDefinitions.Add(new());
-                row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-                row.Children.Add(HomePinEditor(pin));
-                Grid.SetColumn(actions,1);
-                row.Children.Add(actions);
-                rows.Children.Add(new Border
+                actions.HorizontalAlignment=HorizontalAlignment.Right;
+                actions.VerticalAlignment=VerticalAlignment.Top;
+                FrameworkElement body;
+                if(pin is HomePinSlider slider)
                 {
-                    Child=row,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(0,1,0,0),Padding=new(0,4,0,4)
-                });
+                    // The same dial as on its own page; the caption row keeps room for the pin buttons.
+                    var dialCard=ArcDialCard(slider.Title,slider.Get(Draft),slider.Min,slider.Max,value=>{slider.Set(Draft,value);homeHeroPaint?.Invoke();},slider.Unit,slider.Step);
+                    AutomationProperties.SetAutomationId(SettingTree(dialCard).OfType<ArcDial>().Single(),"home-pins:edit:"+pin.Id);
+                    actions.Margin=new(0,4,6,0);
+                    // Mockup v3-8: the same full-size dial card as on its own page while the pins fit in one row.
+                    // More rows show the dials a size smaller, so recent pages and sections stay on screen.
+                    if(ids.Count>2)
+                    {
+                        dialCard.Padding=new(12,5,12,5);
+                        dialCard.LayoutTransform=new System.Windows.Media.ScaleTransform(.8,.8);
+                    }
+                    body=new Grid{Children={dialCard,actions}};
+                }
+                else
+                {
+                    actions.Margin=new(0,2,6,0);
+                    var editorCard=new Border
+                    {
+                        Background=HomeSurface(),BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(14),Padding=new(12,3,12,3),
+                        Child=HomePinEditor(pin)
+                    };
+                    body=new Grid{Children={editorCard,actions}};
+                }
+                // Reorder and unpin stay out of the way until the card is pointed at or tabbed into.
+                actions.Opacity=0;
+                var card=body;
+                void Reveal()=>actions.Opacity=card.IsMouseOver||actions.IsKeyboardFocusWithin?1:0;
+                card.MouseEnter+=(_,_)=>Reveal();card.MouseLeave+=(_,_)=>Reveal();actions.IsKeyboardFocusWithinChanged+=(_,_)=>Reveal();
+                body.Margin=new(0,0,8,5);body.VerticalAlignment=VerticalAlignment.Top;
+                rows.Children.Add(body);
             }
             if(focus!=null)
             {
@@ -135,18 +168,9 @@ public sealed partial class SettingsWindow
         switch(pin)
         {
             case HomePinToggle toggle:
-                var check=Check(pin.Title,toggle.Get(Draft),value=>toggle.Set(Draft,value));
+                var check=Check(pin.Title,toggle.Get(Draft),value=>{toggle.Set(Draft,value);homeHeroPaint?.Invoke();});
                 AutomationProperties.SetAutomationId(check,"home-pins:edit:"+pin.Id);
                 return check;
-            case HomePinSlider slider:
-                var sliderRow=new StackPanel();
-                AddSlider(sliderRow,pin.Title,slider.Get(Draft),slider.Min,slider.Max,value=>slider.Set(Draft,value),
-                    Localization.Text(slider.Unit),slider.Step);
-                var sliderControl=SettingTree(sliderRow).OfType<Slider>().Single();
-                AutomationProperties.SetAutomationId(sliderControl,"home-pins:edit:"+pin.Id);
-                var exactValue=SettingTree(sliderRow).OfType<TextBox>().Single();
-                UI.Named(exactValue,Localization.Text(pin.Title)+Localization.Text(" value"));
-                return sliderRow;
             case HomePinChoice choice:
                 var choiceRow=new StackPanel{Margin=new(0,4,0,4)};
                 choiceRow.Children.Add(UI.Caption(pin.Title,12));

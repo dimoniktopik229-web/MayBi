@@ -22,6 +22,8 @@ internal static class SettingsChoiceMenu
         UpdateColors(resources);
     }
 
+    internal static Style SegmentsStyle => (Style)templates.Value["SettingsSegments"];
+
     // Settings-only slider and text field styles; other windows keep the shared ones in Theme.xaml.
     internal static void InstallControls(ResourceDictionary resources)
     {

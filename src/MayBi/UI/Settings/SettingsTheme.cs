@@ -7,19 +7,49 @@ namespace MayBi;
 // Live island previews get the colors of their own draft.
 internal static class SettingsTheme
 {
-    internal static Brush Void=>MayFinderAppearance.Surface;
-    internal static Brush Sidebar=>MayFinderAppearance.Surface;
-    internal static Brush Card=>MayFinderAppearance.Tile;
-    internal static Brush CardRaised=>MayFinderAppearance.Tile;
-    // Search results overlay real page text and therefore require full paint coverage.
-    internal static Brush FloatingSurface=>Accessibility.HighContrast?SystemColors.WindowBrush:MayFinderAppearance.Light?SurfaceMaterial.Light:SurfaceMaterial.Dark;
-    internal static Brush Line=>MayFinderAppearance.Line;
-    internal static Brush LineSoft=>MayFinderAppearance.Line;
-    internal static Brush Bone=>MayFinderAppearance.Ink;
-    internal static Brush Quiet=>MayFinderAppearance.Muted;
-    // The signal color is the person's interface accent (lime by default). The
+    // The mockups' warm peach stands in until the person picks their own accent.
+    // Every surface is a neutral base carrying a little of the accent, so each accent is its own theme.
+    internal static Color Signal
+    {
+        get
+        {
+            var settings=App.Current?.Settings;
+            if(settings==null||ThemePalette.UsesDefault(ThemeSurface.Settings,settings))return Hex(MayFinderAppearance.Light?"#C4633A":"#F2A07C");
+            return ThemePalette.Accent(ThemeSurface.Settings,settings);
+        }
+    }
+    private static Color Hex(string value)=>(Color)ColorConverter.ConvertFromString(value);
+    internal static Color Mix(Color a,Color b,double amount)=>Color.FromRgb(
+        (byte)Math.Round(a.R+(b.R-a.R)*amount),(byte)Math.Round(a.G+(b.G-a.G)*amount),(byte)Math.Round(a.B+(b.B-a.B)*amount));
+    private static readonly System.Collections.Generic.Dictionary<Color,SolidColorBrush> painted=new();
+    private static readonly System.Collections.Generic.HashSet<Brush> own=new();
+    // MayFinderAppearance repaints neutral dark fills; these already are the theme.
+    internal static bool Owns(Brush brush)=>own.Contains(brush);
+    internal static Brush Paint(Color color)
+    {
+        lock(painted)
+        {
+            if(painted.TryGetValue(color,out var found))return found;
+            var brush=new SolidColorBrush(color);brush.Freeze();painted[color]=brush;own.Add(brush);return brush;
+        }
+    }
+    internal static Color Tone(string dark,string light,double amount)=>Mix(Hex(MayFinderAppearance.Light?light:dark),Signal,amount);
+    private static Brush Themed(string dark,string light,double amount,Brush contrast)=>Accessibility.HighContrast?contrast:Paint(Tone(dark,light,amount));
+    internal static Brush Void=>Themed("#20201F","#F6F3EE",.008,SystemColors.WindowBrush);
+    internal static Brush Sidebar=>Themed("#191918","#EDE9E2",.005,SystemColors.WindowBrush);
+    internal static Brush Card=>Themed("#272726","#FFFDFA",.012,SystemColors.WindowBrush);
+    internal static Brush CardRaised=>Themed("#2E2E2D","#FFFFFF",.02,SystemColors.WindowBrush);
+    // Menus and search results overlay real page text and therefore require full paint coverage.
+    internal static Brush FloatingSurface=>Themed("#282827","#FFFDFA",.025,SystemColors.WindowBrush);
+    internal static Brush Line=>Themed("#3A3937","#DCD6CD",.05,SystemColors.WindowTextBrush);
+    internal static Brush LineSoft=>Themed("#323231","#E4DFD7",.03,SystemColors.WindowTextBrush);
+    internal static Brush Bone=>Accessibility.HighContrast?SystemColors.WindowTextBrush:Paint(Hex(MayFinderAppearance.Light?"#23211F":"#F6F3EE"));
+    internal static Brush Quiet=>Accessibility.HighContrast?SystemColors.GrayTextBrush:Paint(Hex(MayFinderAppearance.Light?"#6B665F":"#BCB9B2"));
+    // The signal color is the person's interface accent: the mockups' peach by default (v3-6). The
     // names stay "Lime" so existing call sites keep working.
-    internal const string DefaultAccent="#C7FF91";
+    internal const string DefaultAccent="#F2A07C";
+    // The factory accent before v3. A profile that still holds it keeps it, and it still counts as untouched.
+    internal const string LegacyDefaultAccent="#C7FF91";
     internal static Brush Lime=>AccentSet().Fill;
     internal static Brush LimeInk=>AccentSet().Ink;
     internal static Brush LimeWash=>AccentSet().Wash;
@@ -77,22 +107,20 @@ internal static class SettingsTheme
             return;
         }
         UseNeutralControls(d);
-        if(settings!=null&&!ThemePalette.UsesDefault(ThemeSurface.Settings,settings))
-        {
-            var colors=AccentSet(settings);
-            d["Accent"]=d["CheckedFill"]=d["ProgressFill"]=colors.Fill;
-            d["AccentText"]=d["CheckedText"]=colors.Ink;
-        }
     }
 
-    internal static Brush NeutralAccent=>Accessibility.HighContrast?SystemColors.HighlightBrush:
-        UI.Brush(MayFinderAppearance.Light?"#5A5855":"#DEDAD4");
-    internal static Brush NeutralAccentInk=>Accessibility.HighContrast?SystemColors.HighlightTextBrush:
-        UI.Brush(MayFinderAppearance.Light?"#FFFFFF":"#19191C");
-    internal static Brush SelectionSurface=>Accessibility.HighContrast?SystemColors.HighlightBrush:
-        UI.Brush(MayFinderAppearance.Light?"#E4E0DA":"#343337");
-    internal static Brush IconSurface=>Accessibility.HighContrast?SystemColors.WindowBrush:
-        UI.Brush(MayFinderAppearance.Light?"#F0EDE8":"#343337");
+    internal static Brush NeutralAccent=>Accessibility.HighContrast?SystemColors.HighlightBrush:Paint(Signal);
+    internal static Brush NeutralAccentInk
+    {
+        get
+        {
+            if(Accessibility.HighContrast)return SystemColors.HighlightTextBrush;
+            var c=Signal;
+            return Paint((.2126*c.R+.7152*c.G+.0722*c.B)/255>.5?Mix(Hex("#1A1918"),c,.12):Colors.White);
+        }
+    }
+    internal static Brush SelectionSurface=>Themed("#353432","#EAE5DC",.16,SystemColors.HighlightBrush);
+    internal static Brush IconSurface=>Themed("#343337","#F0EDE8",.12,SystemColors.WindowBrush);
 
     internal static void UseNeutralControls(ResourceDictionary resources)
     {
@@ -102,11 +130,11 @@ internal static class SettingsTheme
         resources["AccentText"]=NeutralAccentInk;
         resources["CheckedFill"]=resources["Accent"];
         resources["CheckedText"]=resources["AccentText"];
-        resources["ControlFill"]=UI.Brush(light?"#F4F1EC":"#212124");
-        resources["ControlBorder"]=UI.Brush(light?"#C5C0BA":"#4B494D");
+        resources["ControlFill"]=Card;
+        resources["ControlBorder"]=Line;
         resources["ControlText"]=Bone;
         resources["SwitchKnob"]=UI.Brush(light?"#FFFFFF":"#D4D1CC");
-        resources["TrackFill"]=UI.Brush(light?"#D6D1CC":"#494745");
+        resources["TrackFill"]=Paint(Tone("#454341","#D6D1CC",.12));
         resources["ProgressFill"]=NeutralAccent;
         resources["ProgressTrack"]=resources["TrackFill"];
         resources["SelectionFill"]=SelectionSurface;

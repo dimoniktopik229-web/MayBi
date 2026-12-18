@@ -130,11 +130,11 @@ public sealed partial class SettingsWindow
         var art=CatalogPicture(picture);
         // A page shows a small scene of itself, wider than an icon so it reads at a glance; a top row shows its badge.
         bool scene=art!=null&&picture!.StartsWith("page-",StringComparison.Ordinal);
-        FrameworkElement glyph=art!=null?CatalogImage(art,scene?44:26,scene?28:26):NavigationGlyph(image,fallback,16);
+        FrameworkElement glyph=art!=null?CatalogImage(art,scene?46:26,scene?30:26):NavigationGlyph(image,fallback,16);
         glyph.HorizontalAlignment=HorizontalAlignment.Center;
-        var tile=new Border{Tag=SidebarTileTag,Width=scene?44:26,Height=scene?28:26,CornerRadius=new(scene?7:8),Background=art!=null?Brushes.Transparent:ink.Tile,Child=glyph,
+        var tile=new Border{Tag=SidebarTileTag,Width=scene?46:26,Height=scene?30:26,CornerRadius=new(scene?7:8),Background=art!=null?Brushes.Transparent:ink.Tile,Child=glyph,
             Margin=new(0,0,10,0),VerticalAlignment=VerticalAlignment.Center};
-        if(scene)button.MinHeight=38;
+        if(scene)button.MinHeight=40;
         DockPanel.SetDock(tile,Dock.Left);
         line.Children.Add(tile);
         var text=UI.Text(caption,12.5);
@@ -174,19 +174,25 @@ public sealed partial class SettingsWindow
         button.FontWeight=selected?FontWeights.SemiBold:FontWeights.Normal;
         button.Foreground=Accessibility.HighContrast
             ? selected?SystemColors.HighlightTextBrush:SystemColors.WindowTextBrush
-            : selected?SidebarAccent():SettingsTheme.Bone;
+            : SettingsTheme.Bone;
         button.Background=Brushes.Transparent;
         button.BorderBrush=Brushes.Transparent;
         if(SidebarPart<Border>(button,SidebarHoverTag) is {} hover)hover.Background=ink.Hover;
         if(SidebarPart<Border>(button,SidebarSelectionTag) is {} plate)
         {
-            plate.Background=Accessibility.HighContrast?ink.Selected:Brushes.Transparent;plate.BorderBrush=Brushes.Transparent;
+            plate.Background=ink.Selected;plate.BorderBrush=Brushes.Transparent;
             Motion.Fade(plate,selected?1:0,selected?170:130);
         }
-        if(SidebarPart<Border>(button,SidebarTileTag) is {} tile)tile.Background=Brushes.Transparent;
+        if(SidebarPart<Border>(button,SidebarTileTag) is {} tile)
+        {
+            tile.Background=Brushes.Transparent;
+            // Page thumbnails (the wide tiles) get the accent frame when their page is open.
+            tile.BorderThickness=new(tile.Width>tile.Height?1.5:0);
+            tile.BorderBrush=selected&&tile.Width>tile.Height?SidebarAccent():Brushes.Transparent;
+        }
         if(SidebarPart<Border>(button,NavigationAccentTag) is {} bar)
         {
-            bar.Background=SidebarAccent();bar.Opacity=1;
+            bar.Background=SidebarAccent();bar.Opacity=Accessibility.HighContrast?1:0;
             var scale=bar.RenderTransform as ScaleTransform;
             if(scale==null||scale.IsFrozen){scale=new ScaleTransform(1,0);bar.RenderTransformOrigin=new(.5,.5);bar.RenderTransform=scale;}
             Motion.To(scale,ScaleTransform.ScaleYProperty,selected?1:0,selected?240:130);
@@ -198,14 +204,14 @@ public sealed partial class SettingsWindow
     {
         foreach(var (id,button) in navigationButtons)
         {
-            bool active=id==selected;
+            bool active=id==SidebarPlace(selected);
             SetNavigationSelection(button,active);
             AutomationProperties.SetItemStatus(button,active?Localization.Text("Current section"):"");
         }
         RefreshNavigationGroups();
         PaintSidebar();
         // Opening a page from search or a link scrolls its row into the sidebar's view.
-        if(navigationButtons.TryGetValue(selected,out var chosen))
+        if(navigationButtons.TryGetValue(SidebarPlace(selected),out var chosen))
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded,()=>{if(chosen.IsVisible)chosen.BringIntoView();});
     }
 
@@ -307,7 +313,7 @@ public sealed partial class SettingsWindow
             bool folded=collapsedGroups.Contains(group.Key),any=false;
             foreach(var entry in sidebarEntries.Where(e=>e.Group==group.Key))
             {
-                bool show=!folded||entry.Id==current;
+                bool show=!folded||entry.Id==SidebarPlace(current);
                 entry.Row.Visibility=show?Visibility.Visible:Visibility.Collapsed;
                 any|=show;
             }
@@ -342,7 +348,7 @@ public sealed partial class SettingsWindow
         foreach(var divider in sidebarDividers)divider.Background=ink.Guide;
         foreach(var group in sidebarGroups.Values)
         {
-            bool holds=sidebarEntries.Any(e=>e.Group==group.Key&&e.Id==current);
+            bool holds=sidebarEntries.Any(e=>e.Group==group.Key&&e.Id==SidebarPlace(current));
             group.Title.Foreground=text;
             group.Count.Foreground=SettingsTheme.Quiet;
             group.Badge.Background=ink.Badge;
@@ -443,6 +449,9 @@ public sealed partial class SettingsWindow
             words.AddRange(new[]{category.Title,Localization.Text(category.Title),category.Terms,Localization.Text(category.Description)});
             foreach(var page in category.Sections??Array.Empty<string>())words.AddRange(new[]{page,Localization.Text(page)});
         }
+        // A place with tabs is found by the words of every tab.
+        foreach(var tab in SettingsCategories.Where(c=>c.Id!=id&&SidebarPlace(c.Id)==id))
+            words.AddRange(new[]{tab.Title,Localization.Text(tab.Title),tab.Terms,Localization.Text(tab.Description)});
         if(group!=null)words.Add(SidebarGroupTerms(id));
         sidebarEntries.Add(new(id,row,group,SidebarText(string.Join(' ',words))));
     }

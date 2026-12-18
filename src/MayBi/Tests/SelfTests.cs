@@ -131,6 +131,7 @@ internal static class SelfTests
         LauncherTests.Run(Test);
         SettingsUxTests.Run(Test);
         SettingsDraftTests.Run(Test);
+        SettingsWindowRegressionTests.Run(Test);
         HomePinnedSettingsTests.Run(Test);
         SettingsPreviewRoutingTests.Run(Test);
         InteractionHotfixTests.Run(Test);

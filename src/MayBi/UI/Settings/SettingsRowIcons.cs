@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -17,7 +19,7 @@ internal static class SettingsRowIcons
         ["Bounce when an app needs attention"]="M4 20 H20 M6 14 H18 V18 H6 Z M12 10 V3 M8 7 L12 3 L16 7",
         ["Camera and microphone indicator"]="M3 6 H15 V18 H3 Z M15 10 L21 7 V17 L15 14 M6 9 H8",
         ["Show for microphone"]="M9 6 A3 3 0 0 1 15 6 V11 A3 3 0 0 1 9 11 Z M5 10 A7 7 0 0 0 19 10 M12 17 V21 M9 21 H15",
-        ["Dock icon size"]="M7 9 H17 V19 H7 Z M3 7 V3 H7 M21 7 V3 H17 M3 21 H5 M19 21 H21",
+        ["Dock icon size"]="M3 14 H10 V21 H3 Z M11 3 H21 V13 H11 Z M5 14 L11 8",
         ["Pinned section icon size"]="M5 10 H15 V20 H5 Z M17 3 L21 7 M18 4 L15 9 M20 6 L15 9 M15 9 L13 11 M19 15 V20 H14",
         ["Running section icon size"]="M6 4 H18 V16 H6 Z M11 20 H13 M2 10 V4 H4 M22 10 V4 H20",
         ["Utility section icon size"]="M6 6 H18 V18 H6 Z M12 9 V15 M9 12 H15 M2 2 L5 5 M22 2 L19 5",
@@ -27,6 +29,13 @@ internal static class SettingsRowIcons
         ["Running indicator length"]="M7 3 H17 V13 H7 Z M4 19 H20 M4 17 V21 M20 17 V21",
         ["Running indicator thickness"]="M7 3 H17 V12 H7 Z M7 17 H17 V20 H7 Z M21 15 V22 M20 16 L21 15 L22 16 M20 21 L21 22 L22 21",
         ["Running indicator opacity"]="M7 3 H17 V13 H7 Z M5 19 H8 M10 19 H13 M15 19 H16 M18 19 H18.5",
+        ["Opacity"]="M4 4 H20 V20 H4 Z M4 12 H20 M12 4 V20 M6 6 L10 10 M14 14 L18 18",
+        ["Dock icon color"]="M12 3 A9 9 0 1 1 11.99 3 M12 3 V12 L20 16 M12 12 L4 16",
+        ["Content scale"]="M3 5 H21 V19 H3 Z M7 15 L10 9 L13 15 M14 15 L16 11 L18 15",
+        ["Window transparency"]="M12 2 H22 V22 H12 Z M2 2 H7 V7 H2 Z M7 7 H12 V12 H7 Z M2 12 H7 V17 H2 Z M7 17 H12 V22 H7 Z",
+        ["Zoom with Ctrl and mouse wheel"]="M8 3 H16 Q18 3 18 7 V17 Q18 21 12 21 Q6 21 6 17 V7 Q6 3 8 3 Z M12 7 V11",
+        ["Row density"]="M4 6 H20 M4 10 H20 M4 14 H20 M4 18 H20",
+        ["Dock background material"]="M3 7 L9 3 M8 9 L16 4 M5 14 H19 A3 3 0 0 1 19 20 H5 A3 3 0 0 1 5 14 Z M7 17 H8 M11.5 17 H12.5 M16 17 H17",
         ["Dock opacity"]="M2 15 H22 V21 H2 Z M5 18 H6 M9 18 H10 M13 18 H14 M17 18 H18 M8 4 A4 4 0 1 1 7.99 4 M8 4 V12",
         ["Library background blur"]="M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M3 15 Q6 13 9 15 Q12 17 15 15 Q18 13 21 15 M3 19 Q6 17 9 19 Q12 21 15 19 Q18 17 21 19",
         ["Library wallpaper dimming"]="M3 5 H21 V19 H3 Z M3 15 L8 10 L13 15 L16 12 L21 17 M18 6 A3 3 0 1 0 20 10 A3 3 0 0 1 18 6 Z",
@@ -38,7 +47,7 @@ internal static class SettingsRowIcons
         ["Dock magnification"]="M2 20 H22 M3 17 H5 V15 H3 Z M7 17 H10 V13 H7 Z M11 17 H15 V9 H11 Z M16 17 H19 V13 H16 Z M20 17 H22 V15 H20 Z",
         ["Grayscale icons while idle"]="M5 5 H19 V19 H5 Z M5 9 L9 5 M5 13 L13 5 M5 17 L17 5 M7 19 L19 7",
         ["Idle icon opacity"]="M5 5 H8 M11 5 H13 M16 5 H19 V8 M19 11 V13 M19 16 V19 H16 M13 19 H11 M8 19 H5 V16 M5 13 V11 M5 8 V5",
-        ["Show names under app icons"]="M7 3 H17 V13 H7 Z M5 17 H19 M8 21 H16",
+        ["Dock icon labels"]="M7 3 H17 V13 H7 Z M5 17 H19 M8 21 H16",
         ["Running applications"]="M4 4 H20 V16 H4 Z M4 8 H20 M10 20 H14",
         ["Application labels"]="M5 3 H19 V16 H5 Z M4 20 H20 M9 7 H15 V12 H9 Z",
         ["Show running applications"]="M6 3 H18 V15 H6 Z M12 19 A1.5 1.5 0 1 1 11.99 19 M9 9 L11 11 L15 7",
@@ -55,7 +64,7 @@ internal static class SettingsRowIcons
         ["Open folder stacks"]="M3 9 H9 L11 11 H21 V20 H3 Z M5 6 H19 M7 3 H17",
         ["Open dropped files with applications"]="M6 2 H13 L17 6 V12 M6 2 V12 M13 2 V6 H17 M4 17 H20 V21 H4 Z M12 12 V15 M10 13 L12 15 L14 13",
         ["Show dock rail while idle"]="M2 19 H22 M7 15 H17 M10 8 A2 2 0 1 1 9.99 8 M14 8 A2 2 0 1 1 13.99 8",
-        ["Dock icon style"]="M4 4 H10 V10 H4 Z M17 4 A3 3 0 1 1 16.99 4 M4 14 L7 20 L10 14 Z M14 14 Q20 14 20 20 Q14 20 14 14 Z",
+        ["Dock icon style"]="M7 13 A5 5 0 1 1 13 7 M11 9 H19 Q21 9 21 11 V19 Q21 21 19 21 H11 Q9 21 9 19 V11 Q9 9 11 9 Z",
         ["Application library"]="M4 3 H8 V21 H4 Z M10 3 H14 V21 H10 Z M16 4 L19.5 3.5 L22 20.5 L18.5 21 Z",
         ["Add item to MayDock"]="M2 16 H22 V21 H2 Z M12 3 V12 M8 7 H16",
         ["Recycle bin"]="M4 6 H20 M9 6 V3 H15 V6 M6 6 L7 21 H17 L18 6 M10 10 V17 M14 10 V17",
@@ -185,23 +194,73 @@ internal static class SettingsRowIcons
     internal static IReadOnlyDictionary<string,string> All=>Paths;
     internal static bool Has(string identity)=>Paths.ContainsKey(identity);
 
-    // Keep the alignment slot without a second painted surface.
+    // Mockup 7: one coloured badge per kind of setting, with a white glyph.
+    private static readonly (string[] Words,string Top,string Bottom)[] Hues=
+    [
+        (["spacing","gap","interval","inset","padding","offset"],"#4FC3D9","#2C8FA8"),
+        (["shape","radius","corner","style","outline"],"#FF7E96","#D94F72"),
+        (["label","text","caption","font","name","language"],"#F6C25B","#D09428"),
+        (["magnif","hover","zoom","animation","motion","speed","transition","delay","time","duration"],"#B08CFF","#7D58D6"),
+        (["indicator","show","enable","visib","monitor","startup","start "],"#62CF8F","#37A066"),
+        (["background","glass","material","opacity","transparen","blur","dim","wallpaper"],"#6DB4F5","#3C80C9"),
+        (["preview","window","notif","volume","sound","audio","music"],"#FF9F5F","#DD6E2D"),
+        (["size","width","height","scale","columns","rows"],"#6F9BFF","#4468D0"),
+        (["color","accent","palette","theme","tint"],"#FF7FA8","#C9467E")
+    ];
+    private static (string Top,string Bottom) Hue(string identity)
+    {
+        if(identity=="Content scale")return ("#FFAF8D","#A2684C");
+        if(identity=="Row density")return ("#9BD689","#52834B");
+        foreach(var hue in Hues)
+            foreach(var word in hue.Words)
+                if(identity.Contains(word,StringComparison.OrdinalIgnoreCase))return (hue.Top,hue.Bottom);
+        // No keyword: a steady colour of its own, so a list of rows never turns grey.
+        var own=Hues[identity.Aggregate(0,(sum,letter)=>(sum*31+letter)&0xFFFFFF)%Hues.Length];
+        return (own.Top,own.Bottom);
+    }
+
+    // The same coloured tile around a ready-made white glyph, for section rows.
+    internal static FrameworkElement SectionBadge(string identity,UIElement glyph)
+    {
+        bool contrast=Accessibility.HighContrast;
+        var hue=Hue(identity);
+        Brush fill=SystemColors.WindowFrameBrush;
+        if(!contrast)
+        {
+            fill=new LinearGradientBrush((Color)ColorConverter.ConvertFromString(hue.Top),(Color)ColorConverter.ConvertFromString(hue.Bottom),90);
+            fill.Freeze();
+        }
+        return new Border{Width=34,Height=34,CornerRadius=new(10),Child=glyph,Background=fill,Tag="MayFinderPreserve",VerticalAlignment=VerticalAlignment.Center};
+    }
+
     internal static FrameworkElement? Badge(string identity)
     {
         if(!Paths.TryGetValue(identity,out var data))return null;
         bool contrast=Accessibility.HighContrast;
         var glyph=new ShapePath
         {
-            Data=Geometry.Parse(data),Width=20,Height=20,Stretch=Stretch.Uniform,
-            Stroke=contrast?SystemColors.WindowTextBrush:SettingsTheme.Bone,StrokeThickness=1.5,
+            Data=Geometry.Parse(data),Width=17,Height=17,Stretch=Stretch.Uniform,
+            Stroke=contrast?SystemColors.WindowTextBrush:Brushes.White,StrokeThickness=1.6,
             StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center
         };
+        if(identity is "Dock icon size" or "Dock icon spacing" or "Dock icon style" or "Dock icon labels" or "Window transparency")
+        {
+            glyph.Fill=glyph.Stroke;
+            glyph.StrokeThickness=identity=="Window transparency"?.2:1.3;
+        }
+        var hue=Hue(identity);
+        Brush fill=SystemColors.WindowBrush;
+        if(!contrast)
+        {
+            fill=new LinearGradientBrush((Color)ColorConverter.ConvertFromString(hue.Top),(Color)ColorConverter.ConvertFromString(hue.Bottom),90);
+            fill.Freeze();
+        }
         var tile=new Border
         {
-            Width=36,Height=36,CornerRadius=new(10),Child=glyph,
-            Background=contrast?SystemColors.WindowBrush:Brushes.Transparent,
-            BorderBrush=contrast?SystemColors.WindowTextBrush:SettingsTheme.LineSoft,BorderThickness=new(contrast?1:0),
+            Width=32,Height=32,CornerRadius=new(9),Child=glyph,
+            Background=fill,
+            BorderBrush=contrast?SystemColors.WindowTextBrush:Brushes.Transparent,BorderThickness=new(contrast?1:0),
             Tag="MayFinderPreserve"
         };
         System.Windows.Automation.AutomationProperties.SetAutomationId(tile,"row-icon:"+identity);

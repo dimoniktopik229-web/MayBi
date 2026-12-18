@@ -163,6 +163,13 @@ public sealed partial class SettingsWindow
             description.Margin=new(0,3,0,0);
             copy.Children.Add(description);
         }
+        // Mockup 7: coloured badges. The island pages keep their art, which the native checks read.
+        if(current is not ("Controls" or "Content" or "Visibility"))
+        {
+            var badge=SettingsRowIcons.SectionBadge(section,AppearanceGlyph(SettingsIllustrations.SectionIcon(section),17,Brushes.White));
+            badge.Margin=new(0,0,12,0);DockPanel.SetDock(badge,Dock.Left);
+            return new DockPanel{Children={badge,copy}};
+        }
         var subject=UsesIslandCards(current)&&IslandCardArt.TryGetValue(section,out var art)
             ?IslandCardPicture(section,art):SettingsIllustrations.Section(section);
         var illustration=new Viewbox

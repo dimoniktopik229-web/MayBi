@@ -217,7 +217,7 @@ public sealed partial class SettingsWindow
             Switch("lensPanels",s.LiquidGlassFinder,value=>Lens(()=>s.LiquidGlassFinder=value));
             Range("lensStrength",s.LiquidGlassStrength,10,100,"%",value=>Lens(()=>s.LiquidGlassStrength=(int)Math.Round(value)),5);
             Range("lensTint",s.LiquidGlassTint,0,60,"%",value=>Lens(()=>s.LiquidGlassTint=(int)Math.Round(value)),2);
-            ColorChoice("uiAccent","Interface accent",s.UiAccent,[SettingsTheme.DefaultAccent,"#D9CCFF","#9FD3FF","#FFFFFF","#4F6BFF","#FFB38A"],value=>s.UiAccent=value);
+            ColorChoice("uiAccent","Interface accent",s.UiAccent,[SettingsTheme.DefaultAccent,"#D9CCFF","#9FD3FF","#FFFFFF","#4F6BFF",SettingsTheme.LegacyDefaultAccent],value=>s.UiAccent=value);
             Choice("shape",s.Preset,["Mac","iPhone"],["Notch cutout","Pill"],value=>
             {
                 s.Preset=value;

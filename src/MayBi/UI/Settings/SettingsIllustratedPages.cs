@@ -125,8 +125,6 @@ public sealed partial class SettingsWindow
                     row.Frame.GotKeyboardFocus+=(_,_)=>Show(option.Id);
                 }
                 rows.Add(option.Id,row);
-                bool hasSupplement=supplements?.GetValueOrDefault(option.Id)!=null;
-                row.Frame.SetValue(CompatibleEditorRowProperty,hasSupplement?0:control is CheckBox?1:control is ComboBox?2:0);
                 body.Children.Add(row.Frame);
                 void Update()
                 {
@@ -145,7 +143,6 @@ public sealed partial class SettingsWindow
                 }
             }
             var card=CreateGeneralTile(group,body,general);
-            if(rail)PairCompatibleEditorRows(card.Frame);
             sections.Add(card);
             page.Children.Add(card.Frame);
             card.Disclosure.Expanded+=(_,args)=>

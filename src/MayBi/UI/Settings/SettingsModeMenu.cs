@@ -12,23 +12,21 @@ public sealed partial class SettingsWindow
 {
     private Action? paintModeBar;
 
-    // Top bar: two compact buttons. The mode button shows how MayBi behaves now and opens a menu to
-    // switch it; the preset button opens the person's own saved presets.
+    // Top bar: two compact buttons. The display button says which screen the page's settings are for;
+    // the preset button opens the PC mode and the person's own saved presets.
     private FrameworkElement ModeBar()
     {
-        var modeIcon=new ContentControl{Width=16,Height=16};
-        var modeLabel=UI.Caption("",12,SettingsTheme.Bone);
-        var mode=TopMenuButton("PC mode",modeIcon,modeLabel);
-        mode.ToolTip=Localization.Text("Gaming: economy mode, hiding over fullscreen games and the game boosts in Performance. Normal: full glass and motion.");
-        AutomationProperties.SetAutomationId(mode,"top-mode-menu");
+        var monitorLabel=UI.Caption("",12,SettingsTheme.Bone);
+        var monitor=TopMenuButton("Display to configure",Icons.Create("screen",16,SettingsTheme.Bone),monitorLabel);
+        AutomationProperties.SetAutomationId(monitor,"top-monitor-menu");
         paintModeBar=()=>
         {
-            modeIcon.Content=Icons.Create(GamingMode?"gamepad":"screen",16,GamingMode?SettingsTheme.Lime:SettingsTheme.Bone);
-            modeLabel.Text=Localization.Text(GamingMode?"Gaming":"Normal");
-            AutomationProperties.SetItemStatus(mode,modeLabel.Text);
+            monitor.IsEnabled=current!="Wallpapers"||wallpaperDisplayPicker?.SelectedItem!=null;
+            monitorLabel.Text=current=="Wallpapers"?WallpaperCaption(wallpaperDisplayPicker?.SelectedItem as ComboBoxItem):MonitorCaption(MonitorTarget().Id);
+            AutomationProperties.SetItemStatus(monitor,monitorLabel.Text);
         };
         paintModeBar();
-        mode.Click+=(_,_)=>OpenGlassMenu(mode,ModeMenuItems);
+        monitor.Click+=(_,_)=>OpenGlassMenu(monitor,MonitorMenuItems);
         // Presets sit right beside the mode as one small round button; the tooltip and the menu name it.
         var preset=UI.CaptionButton("Presets",()=>{});
         var presetIcon=Icons.Create("layers",15,SettingsTheme.Bone);
@@ -41,9 +39,9 @@ public sealed partial class SettingsWindow
         UI.Named(preset,Localization.Text("Presets"));
         MayFinderAppearance.Preserve(preset);
         preset.Margin=new(6,0,0,0);
-        preset.Click+=(_,_)=>OpenGlassMenu(preset,PresetMenuItems);
+        preset.Click+=(_,_)=>OpenGlassMenu(preset,close=>ModeMenuItems(close).Append(GlassDivider()).Concat(PresetMenuItems(close)));
         AutomationProperties.SetAutomationId(preset,"top-preset-menu");
-        var bar=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(12,0,0,0),VerticalAlignment=VerticalAlignment.Center,Children={mode,preset}};
+        var bar=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(12,0,0,0),VerticalAlignment=VerticalAlignment.Center,Children={monitor,preset}};
         System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(bar,true);
         Grid.SetColumn(bar,3);
         return bar;
@@ -67,6 +65,13 @@ public sealed partial class SettingsWindow
 
     private Popup? glassMenu;
 
+    // Reserve space for the border, padding, shadow and gap beside the anchor.
+    internal static ScrollViewer GlassMenuViewport(StackPanel list,double availableHeight)=>new()
+    {
+        Content=list,MaxHeight=Math.Max(1,availableHeight-36),CanContentScroll=false,
+        VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled
+    };
+
     // A floating glass panel under the button; each row closes it after its action.
     private void OpenGlassMenu(FrameworkElement anchor,Func<Action,IEnumerable<UIElement>> rows)
     {
@@ -75,10 +80,16 @@ public sealed partial class SettingsWindow
         var popup=new Popup{PlacementTarget=anchor,Placement=PlacementMode.Custom,StaysOpen=false,AllowsTransparency=true,
             PopupAnimation=SystemParameters.ClientAreaAnimation&&!Draft.ReduceMotion?PopupAnimation.Fade:PopupAnimation.None};
         // Right edges line up, so the menu never runs past the window's right side.
-        popup.CustomPopupPlacementCallback=(size,target,_)=>[new CustomPopupPlacement(new Point(target.Width-size.Width+12,target.Height+6),PopupPrimaryAxis.Horizontal)];
+        popup.CustomPopupPlacementCallback=(size,target,_)=>[
+            new CustomPopupPlacement(new Point(target.Width-size.Width+12,target.Height+6),PopupPrimaryAxis.Horizontal),
+            new CustomPopupPlacement(new Point(target.Width-size.Width+12,-size.Height-6),PopupPrimaryAxis.Horizontal)];
         void Close()=>popup.IsOpen=false;
         foreach(var row in rows(Close))list.Children.Add(row);
-        popup.Child=new Border{Child=list,Padding=new(6),CornerRadius=new(14),BorderThickness=new(.8),
+        var top=anchor.PointToScreen(new Point());
+        var bottom=anchor.PointToScreen(new Point(0,anchor.ActualHeight));
+        var screen=System.Windows.Forms.Screen.FromPoint(new((int)top.X,(int)top.Y));
+        double room=Math.Max(top.Y-screen.WorkingArea.Top,screen.WorkingArea.Bottom-bottom.Y)/Native.Scale(screen);
+        popup.Child=new Border{Child=GlassMenuViewport(list,room),Padding=new(6),CornerRadius=new(14),BorderThickness=new(.8),
             Background=SettingsTheme.FloatingSurface,BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Line,
             Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=24,ShadowDepth=6,Opacity=.35,Color=Colors.Black},Margin=new(0,0,12,14)};
         popup.Closed+=(_,_)=>{if(ReferenceEquals(glassMenu,popup))glassMenu=null;};
@@ -121,6 +132,70 @@ public sealed partial class SettingsWindow
         yield return GlassRow("gamepad","Gaming","Economy mode, hiding over games and game boosts.",()=>SetGamingMode(true),close,GamingMode);
         yield return GlassDivider();
         yield return GlassRow("settings","Game mode settings",null,()=>NavigateFromSettingsNavigation("Performance"),close);
+    }
+
+    // An empty ID selects Primary. Follow has no fixed display and keeps the saved monitor.
+    internal static string? IslandMonitorId(Settings draft)=>draft.DisplayMode switch
+    {
+        "Follow"=>null,"Selected"=>draft.Monitor,_=>""
+    };
+
+    private (string? Id,Action<string> Choose) MonitorTarget()
+    {
+        bool apart=Draft.MayDockIndependentDisplays&&current is "MayDock" or "MayStage";
+        if(apart)return (mayDockSettingsMonitor,value=>{mayDockSettingsMonitor=value;OpenCategory(current);});
+        void Store(Action change){change();Save();Navigate(current);}
+        return current switch
+        {
+            "MayDock"=>(Draft.MayDockMonitor,value=>Store(()=>Draft.MayDockMonitor=value)),
+            "MayStage"=>(Draft.MayStageMonitor,value=>Store(()=>Draft.MayStageMonitor=value)),
+            "StartMenu"=>(Draft.StartMenuMonitor,value=>Store(()=>Draft.StartMenuMonitor=value)),
+            _=>(IslandMonitorId(Draft),value=>Store(()=>{Draft.Monitor=value;Draft.DisplayMode=value.Length>0?"Selected":"Primary";}))
+        };
+    }
+
+    internal static string MonitorCaption(string? id)
+    {
+        if(id==null)return Localization.Text("Follow cursor");
+        int index=Array.FindIndex(System.Windows.Forms.Screen.AllScreens,screen=>screen.DeviceName.Equals(id,StringComparison.OrdinalIgnoreCase));
+        return index<0?Localization.Text("Primary"):Localization.Format("Display {0}",index+1);
+    }
+
+    private static string WallpaperCaption(ComboBoxItem? option)=>option?.Tag switch
+    {
+        WallpaperMonitor display=>Localization.Format("Display {0}",display.Index+1),
+        "All"=>Localization.Text("All displays"),
+        _=>Localization.Text("Wallpaper display")
+    };
+
+    // The wallpaper service uses its own stable IDs and can also target all displays.
+    internal static IEnumerable<(string Title,string? Detail,bool Selected,Action Choose)> WallpaperChoices(ComboBox picker)
+    {
+        foreach(var option in picker.Items.OfType<ComboBoxItem>())
+            yield return (WallpaperCaption(option),(option.Tag as WallpaperMonitor)?.Name,option==picker.SelectedItem,
+                ()=>picker.SelectedItem=option);
+    }
+
+    private IEnumerable<UIElement> MonitorMenuItems(Action close)
+    {
+        yield return GlassHeading("Display to configure");
+        if(current=="Wallpapers")
+        {
+            if(wallpaperDisplayPicker is {} picker)
+                foreach(var choice in WallpaperChoices(picker))
+                    yield return GlassRow("screen",choice.Title,choice.Detail,choice.Choose,close,choice.Selected);
+            yield break;
+        }
+        var target=MonitorTarget();
+        if(target.Id==null)yield return GlassRow("screen","Follow cursor",null,()=>{},close,true);
+        yield return GlassRow("screen","Primary display",null,()=>target.Choose(""),close,target.Id=="");
+        var screens=System.Windows.Forms.Screen.AllScreens;
+        for(int i=0;i<screens.Length;i++)
+        {
+            string device=screens[i].DeviceName;
+            yield return GlassRow("screen",Localization.Format("Display {0}",i+1),screens[i].Bounds.Width+" × "+screens[i].Bounds.Height,
+                ()=>target.Choose(device),close,device.Equals(target.Id,StringComparison.OrdinalIgnoreCase));
+        }
     }
 
     private bool GamingMode=>Draft.EcoMode&&Draft.HideFullscreen;

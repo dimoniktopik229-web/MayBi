@@ -17,11 +17,17 @@ public sealed partial class SettingsWindow
 
     private double CardDesktopHeight=>appearanceRailScroll is {ActualHeight:>80} scroll?scroll.ActualHeight-2:CardSceneHeight;
 
+    internal static IMayDockSurfaceSettings CardSurface(string category,Settings draft,IMayDockSurfaceSettings? selected)
+        =>category is "MayDock" or "MayStage" && draft.MayDockIndependentDisplays ? selected??draft : draft;
+
     private FrameworkElement CardDesktop(string category)
     {
         double height=CardDesktopHeight;
-        var desk=CardDesktopScene(height);desk.Height=height;
-        var surface=category=="MayStage"?panelPreviewSettings??Draft:Draft;
+        var desk=CardDesktopScene(height,category=="MayDock"?640:1280);desk.Height=height;
+        desk.CapsuleIsland=category is "MayDock" or "MayStage" or "Wallpapers" or "DesktopTools";
+        desk.ShowDockSize=category=="MayDock";
+        var surface=CardSurface(category,Draft,panelPreviewSettings);
+        desk.DockSurface=surface;
         desk.Decorate=(layer,s)=>
         {
             switch(category)

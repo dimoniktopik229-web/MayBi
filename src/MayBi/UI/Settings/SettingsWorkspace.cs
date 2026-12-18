@@ -201,13 +201,8 @@ public sealed partial class SettingsWindow
             }
             if (grid == null)
             {
-                grid = new UniformGrid { Columns = 2, Margin = new(-5,0,-5,0) };
-                var tiles = grid;
-                tiles.SizeChanged += (_, _) =>
-                {
-                    int columns = tiles.ActualWidth >= 450 * Accessibility.TextScale ? 2 : 1;
-                    if (tiles.Columns != columns) tiles.Columns = columns;
-                };
+                // One row per section, as in the mockups.
+                grid = new UniformGrid { Columns = 1, Margin = new(-5,0,-5,0) };
                 page.Children.Add(grid);
             }
             grid.Children.Add(frame);
@@ -262,6 +257,10 @@ public sealed partial class SettingsWindow
             RestoreWorkspaceOverview();
             refreshSettingsLayout?.Invoke();
         };
+        // A compact row with a hairline under it instead of a tall tile.
+        frame.MinHeight = 0; frame.Margin = new(0); frame.CornerRadius = new(0);
+        disclosure.SetValue(SectionHeaderHeightProperty, 60d);
+        frame.BorderThickness = new(0,0,0,1); frame.BorderBrush = SettingsTheme.LineSoft;
         PaintWorkspaceTile(tile, false);
         if (disclosure.IsExpanded) OpenWorkspaceTile(tile);
     }
@@ -306,8 +305,8 @@ public sealed partial class SettingsWindow
         if(Accessibility.HighContrast)return SystemColors.WindowBrush;
         if(MayFinderAppearance.Light)return UI.Brush("#F7F5F2");
         if(!SettingsUsesGlass)return UI.Brush("#19191C");
-        return new LinearGradientBrush(
-            UI.Brush("#B94B4742").Color,UI.Brush("#C422211F").Color,141);
+        // Solid even under a system material: glass belongs over pictures only (mockup v3-6).
+        return new LinearGradientBrush(UI.Brush("#403D39").Color,UI.Brush("#22211F").Color,141);
     }
 
     private Brush WorkspaceRim()=>Accessibility.HighContrast?SystemColors.WindowTextBrush:
@@ -351,7 +350,7 @@ public sealed partial class SettingsWindow
         }
         if(UsesCardDesktop(current))
         {
-            appearancePreviewName.Text=desktopOverviewTitle=CategoryTitle(current);
+            appearancePreviewName.Text=desktopOverviewTitle=current=="MayDock"?Localization.Text("Icon size"):CategoryTitle(current);
             appearancePreviewValue.Text="";
             appearancePreviewBody.Child=desktopOverviewScene=CardDesktop(current);
             return;
@@ -391,7 +390,7 @@ public sealed partial class SettingsWindow
         toggle.SetValue(Control.TemplateProperty, new ControlTemplate(typeof(ToggleButton)) { VisualTree = hitBackground });
         toggle.SetValue(Control.FocusVisualStyleProperty, (Style)FindResource("KeyboardFocusOutline"));
         toggle.SetValue(CursorProperty, Cursors.Hand);
-        toggle.SetValue(MinHeightProperty, 96d);
+        toggle.SetValue(MinHeightProperty, current == "Appearance" ? 60d : 96d);
         toggle.SetBinding(ContentControl.ContentProperty, new Binding(nameof(Expander.Header))
         {
             RelativeSource = new RelativeSource(RelativeSourceMode.TemplatedParent)

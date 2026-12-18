@@ -174,7 +174,8 @@ internal static class SettingsControlsAudit
     internal static async Task Shots(App app,OverlayWindow island,string directory,Action<string,bool> check)
     {
         island.Hide();
-        app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);app.Settings.ReduceMotion=true;app.Settings.SettingsShowAll=true;app.ChangeSettings();
+        app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);app.Settings.ReduceMotion=true;app.Settings.SettingsShowAll=true;
+        app.Settings.HomePinnedSettings=["dock.library-icon-size","appearance.island-opacity","island.hover-preview"];app.ChangeSettings();
         var window=new SettingsWindow(app){Width=1230,Height=750,ShowActivated=false,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.Manual,Left=-20000,Top=0};
         typeof(SettingsWindow).GetField("fittingBounds",Hidden)!.SetValue(window,true);
         window.Show();
@@ -182,15 +183,23 @@ internal static class SettingsControlsAudit
         {
             await Task.Delay(600);
             var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
-            foreach(string id in Pages)
+            foreach(string id in Pages.Prepend("Home").Append("Home"))
             {
                 window.OpenCategory(id);await Task.Delay(700);window.UpdateLayout();
+                if(id=="Home")
+                {
+                    var sections=Diagnostics.Descendants(scroll).OfType<UniformGrid>().Single(grid=>UI.Identity(grid)=="All sections");
+                    double bottom=sections.TranslatePoint(new Point(0,sections.ActualHeight),scroll).Y;
+                    check($"Home at 1230x750 shows all sections above the fold ({bottom:0} of {scroll.ViewportHeight:0})",
+                        sections.IsVisible&&sections.Columns==sections.Children.Count&&scroll.VerticalOffset==0&&bottom<=scroll.ViewportHeight+1);
+                }
                 Shot(window,Path.Combine(directory,id+".png"));
                 double wanted=Math.Min(220,scroll.ScrollableHeight);
                 if(wanted<=16){check($"INFO {id}: nothing to scroll",true);continue;}
                 scroll.ScrollToVerticalOffset(wanted);await Task.Delay(500);window.UpdateLayout();
                 Shot(window,Path.Combine(directory,id+"-scrolled.png"));
                 check($"{id}: scroll stays at {wanted:0} (is {scroll.VerticalOffset:0}), viewport {scroll.ViewportHeight:0}",Math.Abs(scroll.VerticalOffset-wanted)<2);
+                if(id=="Home"){scroll.ScrollToEnd();await Task.Delay(400);window.UpdateLayout();Shot(window,Path.Combine(directory,"Home-end.png"));}
                 scroll.ScrollToVerticalOffset(0);await Task.Delay(200);window.UpdateLayout();
             }
         }

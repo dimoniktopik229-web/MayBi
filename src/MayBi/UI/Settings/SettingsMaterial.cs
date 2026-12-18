@@ -16,7 +16,7 @@ public sealed partial class SettingsWindow
     internal SettingsBackdrop.Result MaterialResult {get;private set;}
     private void InitializeMaterial()
     {
-        SourceInitialized+=(_,_)=>ApplyMaterial();
+        SourceInitialized+=(_,_)=>{ApplyMaterial();ApplyWindowTransparency();};
         // Poll system material conditions only while the window is actually on screen; catch up once when it returns.
         materialTimer.Tick+=(_,_)=>ApplyMaterial();
         void Sync(){bool shown=IsLoaded&&IsVisible&&WindowState!=WindowState.Minimized;if(shown&&!materialTimer.IsEnabled){ApplyMaterial();materialTimer.Start();}else if(!shown)materialTimer.Stop();}
@@ -36,7 +36,7 @@ public sealed partial class SettingsWindow
         var chrome=WindowChrome.GetWindowChrome(this);chrome.GlassFrameThickness=MaterialResult.Native?new Thickness(-1):new Thickness(0);
         var source=HwndSource.FromHwnd(hwnd);if(source?.CompositionTarget!=null)source.CompositionTarget.BackgroundColor=MaterialResult.Native?Colors.Transparent:MayFinderAppearance.Light?Colors.White:Color.FromRgb(17,18,20);
         // Retain native blur beneath a dark client tint so secondary text stays readable.
-        Background=MayFinderAppearance.Surface;if(preview!=null)preview.Tag="MayFinderPreserve";MayFinderAppearance.Apply(this);
+        Background=MayFinderAppearance.Surface;if(preview!=null)preview.Tag="MayFinderPreserve";MayFinderAppearance.Apply(this);SettingsTheme.UseNeutralControls(Resources);
         SettingsTheme.UpdateChromeResources(Resources,applied);
         SettingsTheme.UpdateChromeResources(settingsMainChrome,applied);
         SettingsChoiceMenu.UpdateColors(Resources);
@@ -46,9 +46,11 @@ public sealed partial class SettingsWindow
         // do not rebuild controls or attach a continuous rendering callback.
         Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>{if(IsVisible)foreach(var scene in settingExamples)scene.InvalidateVisual();});
     }
+    private readonly Border settingsReadingSurface=new(){IsHitTestVisible=false};
+
     private void ApplySettingsReadingMaterials()
     {
-        bool transparent=MaterialResult.Native||MaterialResult.Actual=="Simulated glass";
+        settingsReadingSurface.Background=null;
         ApplyNavigationReadingMaterial();
         if(Accessibility.HighContrast)
         {
@@ -57,36 +59,38 @@ public sealed partial class SettingsWindow
             return;
         }
         bool light=MayFinderAppearance.Light;
-        if(settingsChromeFrame!=null)settingsChromeFrame.Background=SettingsWindowPaint(light,transparent,MaterialResult.Native);
+        // Only the chrome reveals the compositor. Keep a solid backing under the form and editor.
+        if(settingsChromeFrame!=null)settingsChromeFrame.Background=SettingsWindowPaint(light,SettingsUsesGlass,MaterialResult.Native);
+        if(MaterialResult.Native)settingsReadingSurface.Background=SettingsWindowPaint(light,true);
         Background=Brushes.Transparent;
-        var bar=UI.Brush(light?(transparent?"#B7FBFAF8":"#F0EEEB"):transparent?"#A92F2D2B":"#19191C");
+        var tone=SettingsTheme.Tone("#191918","#EDE9E2",.008);
+        var bar=MaterialResult.Native?Brushes.Transparent:SettingsTheme.Paint(tone);
         settingsNavigationBar.Background=bar;
         if(settingsFooter!=null)settingsFooter.Background=bar;
     }
 
-    private static Brush SettingsWindowPaint(bool light,bool glass,bool native)
+    internal static Brush SettingsWindowPaint(bool light,bool glass,bool native=false)
     {
         var area=new RectangleGeometry(new Rect(0,0,1,1));
         var drawing=new DrawingGroup();
-        Color Tone(string color)=>UI.Brush(color).Color;
-        var (start,end,ambient,secondary)=light
-            ?("#F0EEEB","#E3DFD9","#FFFDFC","#F7F5F1")
-            :glass?("#292827","#171615","#77716B","#5D564E")
-                :("#18181A","#111113","#353435","#28282B");
+        // The accent lights the upper left, its neighbouring hue the right edge.
+        var signal=SettingsTheme.Signal;
+        var neighbour=Color.FromRgb(signal.B,signal.R,signal.G);
+        var start=SettingsTheme.Tone("#222221","#F8F5F0",glass?.03:.012);
+        var end=SettingsTheme.Tone("#1E1E1D","#EAE5DD",.008);
+        var ambient=SettingsTheme.Mix(signal,light?Colors.White:Color.FromRgb(0x30,0x2E,0x2C),light?.55:.30);
+        var secondary=SettingsTheme.Mix(neighbour,light?Colors.White:Color.FromRgb(0x24,0x23,0x22),light?.60:.45);
         void Paint(Brush brush)=>drawing.Children.Add(new GeometryDrawing(brush,null,area));
-        var basePaint=new LinearGradientBrush(Tone(start),Tone(end),119);
-        basePaint.Opacity=native?.75:1;
-        Paint(basePaint);
-        void Glow(string tint,Point center,double width,double height,double opacity)
+        Paint(new LinearGradientBrush(start,end,119));
+        void Glow(Color color,Point center,double width,double height,double opacity)
         {
-            var color=Tone(tint);
             var glow=new RadialGradientBrush(color,Color.FromArgb(0,color.R,color.G,color.B))
                 {Center=center,GradientOrigin=center,RadiusX=width,RadiusY=height,Opacity=opacity};
             Paint(glow);
         }
-        Glow(ambient,new(.1,-.12),1.04,.80,glass?.72:.82);
-        Glow(secondary,new(.94,.45),.61,.62,glass?.36:.52);
-        var result=new DrawingBrush(drawing){Stretch=Stretch.Fill};
+        Glow(ambient,new(.1,-.12),1.04,.80,glass?.07:.08);
+        Glow(secondary,new(.94,.45),.61,.62,0);
+        var result=new DrawingBrush(drawing){Stretch=Stretch.Fill,Opacity=native?.75:1};
         result.Freeze();
         return result;
     }
