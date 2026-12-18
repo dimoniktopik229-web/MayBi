@@ -59,6 +59,24 @@ internal static class LyricsAutomaticTests
             using var service=new LyricsService(fake,new AssistantMemoryKeys());await service.Load("Song","Artist",180,true,true);
             Assert(service.Result.Lines.Length==0 && service.Result.Status.Contains("English, Japanese or Korean",StringComparison.Ordinal));
         }).GetAwaiter().GetResult());
+        test("A track without lyrics says so at once when the panel opens again, and Retry still searches",()=>Task.Run(async()=>
+        {
+            var fake=new Fake((request,token)=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)));
+            using var service=new LyricsService(fake,new AssistantMemoryKeys());var owner=new object();
+            service.Acquire(owner);await service.Load("Song","Artist",180,true,true);service.Release(owner);int searched=fake.Requests.Count;
+            service.Acquire(owner);var again=service.Load("Song","Artist",180,true,true);
+            Assert(again.IsCompleted && service.Result.Lines.Length==0 && !service.Result.Status.StartsWith("Finding",StringComparison.Ordinal) && fake.Requests.Count==searched);
+            service.Retry();await service.Load("Song","Artist",180,true,true);Assert(fake.Requests.Count>searched);
+        }).GetAwaiter().GetResult());
+        test("Liquid glass never bends past the screen into black",()=>
+            Assert(LiquidGlass.OnMonitor(-21,0,2560)==.5 && LiquidGlass.OnMonitor(2600,0,2560)==2559.5 && LiquidGlass.OnMonitor(1919.5,1920,1920)==1920.5 && LiquidGlass.OnMonitor(40,0,2560)==40));
+        test("A logo with wide empty margins is trimmed to its picture",()=>
+        {
+            var pixels=new byte[96*96*4];for(int y=40;y<56;y++)for(int x=38;x<54;x++)pixels[(y*96+x)*4+3]=255;
+            var logo=System.Windows.Media.Imaging.BitmapSource.Create(96,96,96,96,System.Windows.Media.PixelFormats.Bgra32,null,pixels,96*4);
+            var trimmed=ExternalAppIcons.Trim(logo);Assert(trimmed.PixelWidth==16 && trimmed.PixelHeight==16);
+        });
+        test("Only real interface pauses are written down",()=>Assert(!StallWatch.Counts(120) && StallWatch.Counts(900) && !StallWatch.Counts(3_600_000)));
         test("Browser lyric queries remove presentation labels but preserve real song versions",()=>
         {
             var query=LyricsMetadata.Queries("Artist - Song [Official Music Video] (Lyrics)","Artist - Topic")[0];Assert(query==new LyricsQuery("Song","Artist"));

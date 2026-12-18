@@ -272,6 +272,12 @@ public sealed partial class Store
     public void Save<T>(string name,T value)
         =>SaveDocument(name,value);
     private static readonly object logGate=new();
+    // A short diagnostic line in the same local log; not an error.
+    public void Note(string message)
+    {
+        try{lock(logGate)File.AppendAllText(Path.Combine(DirectoryPath,"errors.log"),DateTimeOffset.Now+" NOTE "+message+Environment.NewLine);}
+        catch{}
+    }
     public void Log(Exception ex)
     {
         PrivateDiagnostics.Record(DiagnosticStage.Application,PrivateDiagnostics.Classify(ex));

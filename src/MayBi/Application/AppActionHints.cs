@@ -23,6 +23,7 @@ public partial class App
     private void InitializeActionHints()
     {
         if(diagnosticMode)return;
+        StallWatch.Start(Dispatcher,()=>overlay is {IsVisible:true}?"island "+(int)overlay.ActualWidth+"x"+(int)overlay.ActualHeight+(overlay.IsMouseOver?", pointer on it":""):"island hidden",Store.Note);
         ReleaseFeed.UpdateAvailable+=_=>Dispatcher.BeginInvoke(EvaluateUpdateHint);
         ReleaseFeed.BackgroundReleaseChecked+=()=>Dispatcher.BeginInvoke(EvaluateUpdateHint);
         Updates.DownloadReady+=()=>Dispatcher.BeginInvoke(EvaluateUpdateHint);

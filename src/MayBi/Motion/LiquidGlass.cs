@@ -153,10 +153,11 @@ internal static class LiquidGlass
         known.Local=local;known.Untransformed=untransformed;
         bool covered=Occluded(surface,area);
         known.Occluded=covered;
-        if(covered)return null;
+        if(covered){Explain(surface,"another window lies under it");return null;}
         var screen=Forms.Screen.FromRectangle(new System.Drawing.Rectangle((int)area.X,(int)area.Y,Math.Max(1,(int)area.Width),Math.Max(1,(int)area.Height)));
         var backdrop=For(screen);
-        if(backdrop==null)return null;
+        if(backdrop==null){Explain(surface,"the wallpaper picture is not ready or cannot be read");return null;}
+        Explain(surface,"");
         double pixelsPerDip=area.Width/Math.Max(1,size.Width);
         int strength=App.Current?.Settings?.LiquidGlassStrength??60;
         string key=$"{generation}|{backdrop.Key}|{area.X:0}|{area.Y:0}|{area.Width:0}|{area.Height:0}|{radius:0.#}|{strength}";
@@ -177,6 +178,15 @@ internal static class LiquidGlass
     }
 
     internal static int Generation=>generation;
+
+    private static string islandReason="";
+    private static int islandNotes;
+    private static void Explain(UIElement surface,string reason)
+    {
+        if(surface is not IslandSurface||reason==islandReason||islandNotes>=30)return;
+        islandReason=reason;if(reason.Length==0)return;
+        islandNotes++;App.Current?.Store?.Note("Island glass is off: "+reason+".");
+    }
 
     // Applied settings repaint every panel when a lens switch, the strength or the tint changed.
     private static bool attached;
@@ -234,7 +244,9 @@ internal static class LiquidGlass
                         var placed=MayDockLibraryWallpaper.ImageBounds(source.Placement,result.Natural,source.Monitor,source.Desktop);
                         made=new(result.Key,pixels,w,h,placed,source.Monitor,source.Background,source.Placement);
                     }
-                    else made=new(result.Key,[],0,0,Rect.Empty,source.Monitor,source.Background,source.Placement);
+                    // A wallpaper file that could not be read (it is being rewritten) is not a black desktop:
+                    // panels keep their usual glass until the next change.
+                    else if(source.Path.Length==0)made=new(result.Key,[],0,0,Rect.Empty,source.Monitor,source.Background,source.Placement);
                 }
                 await dispatcher.InvokeAsync(()=>
                 {
@@ -252,6 +264,9 @@ internal static class LiquidGlass
     private static void Sample(Backdrop b,double x,double y,out double r,out double g,out double bl)
     {
         if(b.Width==0||b.Image.IsEmpty){r=b.Fill.R;g=b.Fill.G;bl=b.Fill.B;return;}
+        // A panel on the screen edge bends outward past the screen, where there is no picture: the edge pixel is
+        // repeated there. Without this the rim of the island and the capsules turned black.
+        x=OnMonitor(x,b.Monitor.Left,b.Monitor.Width);y=OnMonitor(y,b.Monitor.Top,b.Monitor.Height);
         double u=(x-b.Monitor.X-b.Image.X)*b.Width/b.Image.Width-.5,v=(y-b.Monitor.Y-b.Image.Y)*b.Height/b.Image.Height-.5;
         if(b.Placement=="Tile"){u=((u%b.Width)+b.Width)%b.Width;v=((v%b.Height)+b.Height)%b.Height;}
         else if(u<-1||v<-1||u>b.Width||v>b.Height){r=b.Fill.R;g=b.Fill.G;bl=b.Fill.B;return;}
@@ -264,6 +279,8 @@ internal static class LiquidGlass
         g=p[i00+1]*w00+p[i10+1]*w10+p[i01+1]*w01+p[i11+1]*w11;
         r=p[i00+2]*w00+p[i10+2]*w10+p[i01+2]*w01+p[i11+2]*w11;
     }
+
+    internal static double OnMonitor(double value,double start,double length)=>Math.Clamp(value,start+.5,start+Math.Max(.5,length-.5));
 
     // Signed distance to a rounded rectangle centred at the origin (negative inside) and its outward direction.
     internal static double Distance(double x,double y,double halfWidth,double halfHeight,double radius,out double nx,out double ny)
