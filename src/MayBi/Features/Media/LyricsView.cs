@@ -70,8 +70,9 @@ internal sealed class LyricsView : Grid
     {
         // Plain lyrics and loading/error messages have no time-dependent pixels.
         // Changed wakes the clock immediately when timed lines become available.
+        int lines=visible && fixture==null && last?.State==LyricState.Found?last.Lines.Length:0;
         bool timed=LyricsViewDemand.NeedsClock(visible,fixture!=null,app.Media.Playing,app.Settings.LyricsEnabled,
-            visible && fixture==null && app.Lyrics.Result.Lines.Length>0 && (compatible??LyricTiming.CanUse(app.Media)),app.Lyrics.Result.Lines.Length);
+            lines>0 && (compatible??LyricTiming.CanUse(app.Media)),lines);
         if(timed)tick.Start();else tick.Stop();
     }
     private void Refresh()
@@ -85,11 +86,12 @@ internal sealed class LyricsView : Grid
     private bool Paint()
     {
         if(!attached || !ElementVisibility.InViewport(this)){tick.Stop();return false;}
-        var result=fixture?.Result??app.Lyrics.Result;var lines=result.Lines;
+        var result=fixture?.Result??(app.Settings.LyricsEnabled?app.Lyrics.Current(app.Media):LyricResult.Off);
+        var lines=result.State==LyricState.Found?result.Lines:Array.Empty<LyricLine>();
         (double elapsed,double duration) position=lines.Length==0?default:fixture is {} sample?(sample.At,sample.Duration):app.Media.Timeline();
         double at=position.elapsed+settings.LyricsOffset;
         int now=LyricTiming.Index(lines,at);bool change=now!=index || !ReferenceEquals(last,result) || style!=settings.LyricsAnimation;index=now;last=result;style=settings.LyricsAnimation;
-        Motion.Text(credit,result.Status);var retryVisibility=lines.Length==0 && !result.Status.StartsWith("Finding")?Visibility.Visible:Visibility.Collapsed;
+        Motion.Text(credit,result.Status);var retryVisibility=lines.Length==0 && result.State!=LyricState.Searching?Visibility.Visible:Visibility.Collapsed;
         if(retry.Visibility!=retryVisibility)retry.Visibility=retryVisibility;
         if(change)
         {
@@ -142,11 +144,9 @@ public sealed partial class OverlayWindow
     private LyricsView? mediaLyrics;
     private Button? lyricsButton;
     private void ToggleLyrics(){app.Settings.LyricsEnabled=!app.Settings.LyricsEnabled;app.ChangeSettings();}
-    // The open panel looks lyrics up itself, so the music page can pick its layout:
-    // the lyrics stage when lyrics were found, the big-cover player when not.
+    // Keep probing while the lyrics view itself is collapsed.
     private readonly object lyricsProbe=new();
     private bool lyricsProbing;
-    private static bool LyricsFound(LyricResult result)=>result.Lines.Length>0 || result.Plain.Length>0;
     private void ProbeLyrics(bool wanted,bool compatible)
     {
         if(!wanted){StopLyricsProbe();return;}
@@ -160,11 +160,11 @@ public sealed partial class OverlayWindow
         if(lyricsProbing)SyncLyrics(false);
     }
     private void SyncLyrics()=>SyncLyrics(true);
-    private void ShowLyricsEmpty(bool empty,bool compatible)
+    private void ShowLyricsEmpty(bool empty,bool compatible,LyricResult result)
     {
         if(lyricsEmpty==null || lyricsEmptyDetail==null || lyricsEmptyDots==null)return;
         lyricsEmpty.Visibility=empty?Visibility.Visible:Visibility.Collapsed;
-        string status=app.Lyrics.Result.Status;bool searching=app.Settings.LyricsEnabled && compatible && (status.Length==0 || status.StartsWith("Finding"));
+        string status=result.Status;bool searching=app.Settings.LyricsEnabled && compatible && result.State is LyricState.Searching or LyricState.Off;
         lyricsEmptyDetail.Text=Localization.Text(!app.Settings.LyricsEnabled?"Lyrics search is off":!compatible?"This player doesn't share its position":searching?"Looking for timed lyrics…":status);
         lyricsEmptyDots.Visibility=searching?Visibility.Visible:Visibility.Collapsed;
     }
@@ -174,7 +174,7 @@ public sealed partial class OverlayWindow
         bool changed=false;
         bool wanted=mediaLyrics!=null && expanded && app.Settings.LyricsEnabled && compatible;
         if(load)ProbeLyrics(wanted,compatible);
-        if(mediaLyrics!=null){var visible=wanted && LyricsFound(app.Lyrics.Result)?Visibility.Visible:Visibility.Collapsed;changed=mediaLyrics.Visibility!=visible;mediaLyrics.Visibility=visible;ShowLyricsEmpty(visible!=Visibility.Visible,compatible);}
+        if(mediaLyrics!=null){var result=app.Lyrics.Current(app.Media);var visible=wanted && result.State==LyricState.Found?Visibility.Visible:Visibility.Collapsed;changed=mediaLyrics.Visibility!=visible;mediaLyrics.Visibility=visible;ShowLyricsEmpty(visible!=Visibility.Visible,compatible,result);}
         if(lyricsButton!=null){lyricsButton.Visibility=compatible?Visibility.Visible:Visibility.Collapsed;lyricsButton.Background=UI.Brush(app.Settings.LyricsEnabled?"#1FFFFFFF":"#0FFFFFFF");lyricsButton.ToolTip=app.Settings.LyricsEnabled?Localization.Text("Hide lyrics"):Localization.Text("Show synced lyrics · looks up track details with LRCLIB");System.Windows.Automation.AutomationProperties.SetItemStatus(lyricsButton,app.Settings.LyricsEnabled?"On":"Off");}
         if(changed && mediaLyricsLayout?.IsLoaded==true)ResizeToolPanel();
     }
