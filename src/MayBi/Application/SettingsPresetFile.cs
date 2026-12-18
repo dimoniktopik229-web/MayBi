@@ -62,7 +62,7 @@ internal static class SettingsPresetFile
     // choices; never pins, icons, names or the monitor (they are paths and personal).
     private static readonly PropertyInfo[] DockProperties = Array.ConvertAll(new[]
     {
-        nameof(Settings.MayDockEdge), nameof(Settings.MayDockMagnify), nameof(Settings.MayDockShowNames),
+        nameof(Settings.MayDockEdge), nameof(Settings.MayDockMagnify), nameof(Settings.MayDockLabelMode), nameof(Settings.MayDockMaterial),
         nameof(Settings.MayDockIconSize), nameof(Settings.MayDockMagnification), nameof(Settings.MayDockSpacing),
         nameof(Settings.MayDockOpacity), nameof(Settings.MayDockCornerRadius), nameof(Settings.MayDockIdleOpacity),
         nameof(Settings.MayDockIdleMonochrome), nameof(Settings.MayDockIdleRail),
@@ -172,6 +172,9 @@ internal static class SettingsPresetFile
                 if (dock.ValueKind != JsonValueKind.Object) return false;
                 int before = overlay.Count;
                 if (!ReadValues(dock, DockProperties, overlay)) return false;
+                if (!dock.TryGetProperty(nameof(Settings.MayDockLabelMode), out _) &&
+                    dock.TryGetProperty("MayDockShowNames", out var names) && names.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    overlay[typeof(Settings).GetProperty(nameof(Settings.MayDockLabelMode))!] = names.GetBoolean() ? "Always" : "Never";
                 dockIncluded = overlay.Count > before;
             }
             if (root.TryGetProperty("wallpaper", out var shared))

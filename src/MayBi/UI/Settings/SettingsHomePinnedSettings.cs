@@ -11,8 +11,9 @@ public sealed partial class SettingsWindow
 {
     private Border HomePinnedSettingsCard()
     {
-        var rows=new UniformGrid{Columns=2,Margin=new(0,4,-8,0)};
-        rows.SizeChanged+=(_,e)=>rows.Columns=e.NewSize.Width<660*Accessibility.TextScale?1:2;
+        // A row of toggles only needs its own height, even when the previous row holds dials.
+        var rows=new WrapPanel{Margin=new(0,3,-8,0)};
+        rows.SizeChanged+=(_,e)=>rows.ItemWidth=Math.Floor(e.NewSize.Width/(e.NewSize.Width<660*Accessibility.TextScale?1:2));
         var add=GeneralAction("Add pinned setting","Add",()=>{});
         AutomationProperties.SetAutomationId(add,"home-pins:add");
         add.MinHeight=28;add.Padding=new(10,3,10,4);
@@ -84,7 +85,8 @@ public sealed partial class SettingsWindow
                     AutomationProperties.SetAutomationId(SettingTree(dialCard).OfType<ArcDial>().Single(),"home-pins:edit:"+pin.Id);
                     actions.Margin=new(0,4,6,0);
                     // Home shows the dials a size smaller, so recent pages and sections stay on screen.
-                    dialCard.LayoutTransform=new System.Windows.Media.ScaleTransform(.86,.86);
+                    dialCard.Padding=new(12,5,12,5);
+                    dialCard.LayoutTransform=new System.Windows.Media.ScaleTransform(.8,.8);
                     body=new Grid{Children={dialCard,actions}};
                 }
                 else
@@ -92,7 +94,7 @@ public sealed partial class SettingsWindow
                     actions.Margin=new(0,2,6,0);
                     var editorCard=new Border
                     {
-                        Background=HomeSurface(),BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(14),Padding=new(12,6,12,6),
+                        Background=HomeSurface(),BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(14),Padding=new(12,3,12,3),
                         Child=HomePinEditor(pin)
                     };
                     body=new Grid{Children={editorCard,actions}};
@@ -102,7 +104,7 @@ public sealed partial class SettingsWindow
                 var card=body;
                 void Reveal()=>actions.Opacity=card.IsMouseOver||actions.IsKeyboardFocusWithin?1:0;
                 card.MouseEnter+=(_,_)=>Reveal();card.MouseLeave+=(_,_)=>Reveal();actions.IsKeyboardFocusWithinChanged+=(_,_)=>Reveal();
-                body.Margin=new(0,0,8,8);body.VerticalAlignment=VerticalAlignment.Top;
+                body.Margin=new(0,0,8,5);body.VerticalAlignment=VerticalAlignment.Top;
                 rows.Children.Add(body);
             }
             if(focus!=null)

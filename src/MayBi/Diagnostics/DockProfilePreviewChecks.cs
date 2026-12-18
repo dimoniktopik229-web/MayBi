@@ -215,7 +215,7 @@ internal static class DockProfilePreviewChecks
         display.MayDockMonitor=monitor;
         display.MayDockVisibility="Always";
         display.MayDockShowRunning=false;
-        display.MayDockShowNames=alternate;
+        display.MayDockLabelMode=alternate?"Always":"Never";
         display.MayDockIconSize=alternate?64:46;
         display.MayDockSpacing=alternate?14:6;
         display.MayDockSegmented=true;

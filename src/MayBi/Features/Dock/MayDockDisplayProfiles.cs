@@ -13,7 +13,8 @@ public partial interface IMayDockSurfaceSettings
     bool MayDockShowRunning {get;set;}
     bool MayDockSeparateRunning {get;set;}
     bool MayDockMagnify {get;set;}
-    bool MayDockShowNames {get;set;}
+    string MayDockLabelMode {get;set;}
+    string MayDockMaterial {get;set;}
     bool MayDockClickMinimize {get;set;}
     bool MayDockRespectTaskbar {get;set;}
     string MayDockEdge {get;set;}
@@ -75,7 +76,12 @@ public sealed partial class MayDockDisplayProfile:IMayDockSurfaceSettings
     public bool MayDockShowRunning {get;set;}=true;
     public bool MayDockSeparateRunning {get;set;}=true;
     public bool MayDockMagnify {get;set;}=true;
-    public bool MayDockShowNames {get;set;}
+    private string? mayDockLabelMode;
+    public string MayDockLabelMode {get=>mayDockLabelMode??"Never";set=>mayDockLabelMode=value;}
+    // Read old preferences once. An explicit mode wins regardless of JSON property order.
+    [System.Text.Json.Serialization.JsonInclude]
+    internal bool MayDockShowNames {set=>mayDockLabelMode??=value?"Always":"Never";}
+    public string MayDockMaterial {get;set;}="Glass";
     public bool MayDockClickMinimize {get;set;}=true;
     public bool MayDockRespectTaskbar {get;set;}=true;
     public string MayDockEdge {get;set;}="Bottom";
@@ -160,11 +166,17 @@ internal static class MayDockDisplayProfilePolicy
         profile.MayDockMonitor=profile.MayStageMonitor=monitorId;
         settings.MayDockDisplayProfiles.Add(profile);return profile;
     }
+    internal static void NormalizeAppearance(IMayDockSurfaceSettings s)
+    {
+        s.MayDockIconStyle=s.MayDockIconStyle is "Circle" or "Square" or "Original"?s.MayDockIconStyle:"Rounded";
+        s.MayDockIconColor=s.MayDockIconColor is "Accent" or "Muted"?s.MayDockIconColor:"Colored";
+        s.MayDockLabelMode=s.MayDockLabelMode is "Always" or "Hover"?s.MayDockLabelMode:"Never";
+        s.MayDockMaterial=s.MayDockMaterial is "Acrylic" or "Solid"?s.MayDockMaterial:"Glass";
+    }
     internal static void Normalize(IMayDockSurfaceSettings s)
     {
         s.MayDockIdleOpacity=Math.Clamp(s.MayDockIdleOpacity,20,100);s.MayDockHoverAnimationMs=Math.Clamp(s.MayDockHoverAnimationMs,60,500);s.MayDockHideAnimationMs=Math.Clamp(s.MayDockHideAnimationMs,80,650);
-        s.MayDockIconStyle=s.MayDockIconStyle is "Rounded" or "Original"?s.MayDockIconStyle:"Rounded";
-        s.MayDockIconColor=s.MayDockIconColor is "Accent" or "Muted"?s.MayDockIconColor:"Colored";
+        NormalizeAppearance(s);
         s.MayDockEdge=DockPlacement.Edges.Contains(s.MayDockEdge)?s.MayDockEdge:"Bottom";
         s.MayDockMonitor??="";s.MayStageMonitor??="";
         s.MayDockVisibility=DockPlacement.Modes.Contains(s.MayDockVisibility)?s.MayDockVisibility:"Smart";
