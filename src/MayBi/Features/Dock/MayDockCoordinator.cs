@@ -256,6 +256,8 @@ internal sealed partial class MayDockCoordinator:IDisposable
             dock.Closed+=(_,_)=>{DeregisterShellHookWindow(hwnd);if(!source.IsDisposed)source.RemoveHook(Hook);};
         };
     }
+    // Isolated previews only: the shell hook is not registered for fixtures.
+    internal void DiagnosticFlash(IntPtr target){if(!fixture)throw new InvalidOperationException();Flash(target);}
     internal bool Attention(DockWindow w)=>flashing.TryGetValue(w.Handle,out var pid)&&pid==w.Pid;
     private void Flash(IntPtr target)
     {
