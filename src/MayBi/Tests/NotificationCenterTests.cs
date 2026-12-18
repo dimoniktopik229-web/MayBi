@@ -49,6 +49,8 @@ internal static class NotificationCenterTests
         test("Other apps are ignored until the person turns the feature on",mirror.History.Count==2);
         var muted=new Settings{ExternalNotificationMuted={"Telegram"}};
         test("Muted apps are filtered by name, ignoring case",!ExternalNotificationPolicy.Allowed(muted,"telegram") && ExternalNotificationPolicy.Allowed(muted,"Claude"));
+        var many=new Settings{ExternalNotificationMuted=System.Linq.Enumerable.Range(1,101).Select(i=>"App "+i).ToList()};many.Normalize();
+        test("The 101st muted app stays muted after saving",!ExternalNotificationPolicy.Allowed(many,"App 101") && !ExternalNotificationPolicy.Allowed(many,"App 1"));
         test("MayBi's own Windows balloons are never mirrored back",ExternalNotificationPolicy.IsOwn("MayBi","") && ExternalNotificationPolicy.IsOwn("App","BillyNabil.MayBi") && !ExternalNotificationPolicy.IsOwn("Claude","Claude"));
         test("First line becomes the title and remaining message paragraphs are preserved",ExternalNotificationPolicy.Split("Claude",new[]{"Done"," Your file is ready ","Open it"})==("Done","Your file is ready"+Environment.NewLine+"Open it") && ExternalNotificationPolicy.Split("Claude",System.Array.Empty<string>())==("Claude",""));
         test("Notification icon identities include desktop senders without accepting shell paths",AppIconCache.NotificationIdentity("Windows.Defender.SecurityCenter")&&AppIconCache.NotificationIdentity("Microsoft.Windows.SecHealthUI_cw5n1h2txyewy!SecHealthUI")&&!AppIconCache.NotificationIdentity("shell:AppsFolder\\other")&&!AppIconCache.NotificationIdentity("..\\other")&&!AppIconCache.NotificationIdentity("https://example.com/icon.png"));

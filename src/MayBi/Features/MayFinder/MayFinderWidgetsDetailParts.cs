@@ -16,32 +16,35 @@ internal sealed partial class MayFinderWidgets
 {
     private sealed class RingParts
     {
-        private const double Diameter=96,Stroke=9;
+        private const double Diameter=88,Stroke=9;
         internal readonly Border Root;
         private readonly Path arc;
         private readonly TextBlock percent,used,total,free,detail;
         internal RingParts(string tone)
         {
-            var grid=new Grid();grid.ColumnDefinitions.Add(new(){Width=new GridLength(Diameter)});grid.ColumnDefinitions.Add(new(){Width=new GridLength(20)});grid.ColumnDefinitions.Add(new());
+            var grid=new Grid{Margin=new(6,0,0,0)};grid.ColumnDefinitions.Add(new(){Width=new GridLength(Diameter)});grid.ColumnDefinitions.Add(new(){Width=new GridLength(20)});grid.ColumnDefinitions.Add(new());
             var ring=new Grid{Width=Diameter,Height=Diameter,VerticalAlignment=VerticalAlignment.Center};
             ring.Children.Add(new Ellipse{Stroke=Faded(MayFinderAppearance.Ink,.1),StrokeThickness=Stroke});
-            arc=new Path{Stroke=NetworkTone(tone),StrokeThickness=Stroke,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round};ring.Children.Add(arc);
-            var center=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-            percent=NetworkText("",20,true);percent.FontWeight=FontWeights.SemiBold;percent.HorizontalAlignment=HorizontalAlignment.Center;center.Children.Add(percent);
-            var caption=NetworkText("занято",10);caption.Foreground=MayFinderAppearance.Muted;caption.HorizontalAlignment=HorizontalAlignment.Center;center.Children.Add(caption);
-            ring.Children.Add(center);grid.Children.Add(ring);
+            arc=new Path{Stroke=NetworkTone(tone),StrokeThickness=Stroke};ring.Children.Add(arc);
+            var center=new StackPanel();
+            percent=NetworkText("",20,true);percent.FontWeight=FontWeights.SemiBold;percent.LineHeight=22;percent.TextAlignment=TextAlignment.Center;center.Children.Add(percent);
+            var caption=NetworkText(Localization.Text("used"),10);caption.Foreground=MayFinderAppearance.Muted;caption.FontWeight=FontWeights.Medium;caption.LineHeight=11;caption.TextAlignment=TextAlignment.Center;center.Children.Add(caption);
+            total=NetworkText("",10,true);total.Foreground=MayFinderAppearance.Muted;total.FontWeight=FontWeights.Medium;total.LineHeight=11;total.TextAlignment=TextAlignment.Center;center.Children.Add(total);
+            // Even the corners of this box fit the 70 DIP opening, including at larger text scales.
+            var inner=FitReading(center);inner.HorizontalAlignment=HorizontalAlignment.Center;inner.MaxWidth=54;inner.MaxHeight=44;
+            ring.Children.Add(inner);grid.Children.Add(ring);
             var side=new StackPanel{VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(side,2);
-            used=NetworkText("",22,true);used.FontWeight=FontWeights.SemiBold;side.Children.Add(used);
-            total=NetworkText("",12);total.Foreground=MayFinderAppearance.Muted;side.Children.Add(total);
-            free=NetworkText("",11.5,true);free.Margin=new(0,12,0,0);side.Children.Add(free);
-            detail=NetworkText("",11);detail.Foreground=MayFinderAppearance.Muted;detail.TextWrapping=TextWrapping.Wrap;side.Children.Add(detail);
+            used=NetworkText("",22,true);used.FontWeight=FontWeights.SemiBold;side.Children.Add(FitReading(used));
+            free=NetworkText("",11.5,true);free.FontWeight=FontWeights.Medium;free.Margin=new(0,16,0,0);side.Children.Add(FitReading(free));
+            detail=NetworkText("",11);detail.FontWeight=FontWeights.Medium;detail.Foreground=MayFinderAppearance.Muted;
+            detail.TextWrapping=TextWrapping.NoWrap;detail.TextTrimming=TextTrimming.CharacterEllipsis;detail.Margin=new(0,2,0,0);side.Children.Add(detail);
             grid.Children.Add(side);
-            Root=new Border{Tag=this,Child=grid,Padding=new(0,4,0,4)};
+            Root=new Border{Tag=this,Child=grid,MinHeight=126}; // 150 including the card padding.
         }
         internal void Set(double share,string usedText,string totalText,string freeText,string? detailText)
         {
             Motion.Text(percent,$"{share:0}%");Motion.Text(used,usedText);Motion.Text(total,totalText);Motion.Text(free,freeText);
-            Motion.Text(detail,detailText??"");detail.Visibility=string.IsNullOrEmpty(detailText)?Visibility.Collapsed:Visibility.Visible;
+            Motion.Text(detail,detailText??"");detail.ToolTip=detailText;detail.Visibility=string.IsNullOrEmpty(detailText)?Visibility.Collapsed:Visibility.Visible;
             arc.Data=Arc(share/100);
             UI.Named(Root,$"{share:0}% · {usedText} {totalText}");
         }
@@ -69,47 +72,52 @@ internal sealed partial class MayFinderWidgets
         private readonly ProcessIcon icon;
         private readonly Border tile;
         private readonly TextBlock letter,name,amount;
-        private readonly ColumnDefinition share=new(){Width=new GridLength(0,GridUnitType.Star)},rest=new(){Width=new GridLength(1,GridUnitType.Star)};
-        private readonly Border fill;
+        private readonly ShareTrack track;
         private int pid;
         private string label="";
         internal ProcessParts(int pid,string label,string tone,bool diagnostics)
         {
             this.pid=pid;
-            var grid=new Grid{Height=36};grid.ColumnDefinitions.Add(new(){Width=new GridLength(24)});grid.ColumnDefinitions.Add(new(){Width=new GridLength(10)});grid.ColumnDefinitions.Add(new());grid.ColumnDefinitions.Add(new(){Width=new GridLength(14)});grid.ColumnDefinitions.Add(new(){Width=GridLength.Auto,MinWidth=56});
+            var grid=new Grid{MinHeight=36};
+            grid.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+            grid.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});
+            grid.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
             // Until Windows hands over the app's own icon, a tinted tile with its first letter stands in.
             letter=NetworkText("",11);letter.FontWeight=FontWeights.Bold;letter.HorizontalAlignment=HorizontalAlignment.Center;letter.VerticalAlignment=VerticalAlignment.Center;letter.TextWrapping=TextWrapping.NoWrap;
-            tile=new Border{Width=24,Height=24,CornerRadius=new(7),Child=letter};MayFinderAppearance.Preserve(tile);
-            icon=new ProcessIcon(tile,diagnostics,Named);grid.Children.Add(icon);
+            tile=new Border{CornerRadius=new(7),Child=letter};MayFinderAppearance.Preserve(tile);
+            icon=new ProcessIcon(tile,diagnostics,Named){Margin=new(0,0,10,0)};grid.Children.Add(icon);
             var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
             name=NetworkText("",12);name.FontWeight=FontWeights.Medium;name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;text.Children.Add(name);
-            var bar=new Grid{Height=4,Margin=new(0,4,0,0)};bar.ColumnDefinitions.Add(share);bar.ColumnDefinitions.Add(rest);
-            var track=new Border{CornerRadius=new(2),Background=Faded(MayFinderAppearance.Ink,.08)};Grid.SetColumnSpan(track,2);bar.Children.Add(track);
-            fill=new Border{CornerRadius=new(2),Background=NetworkTone(tone)};bar.Children.Add(fill);text.Children.Add(bar);
-            Grid.SetColumn(text,2);grid.Children.Add(text);
-            amount=NetworkText("",11.5,true);amount.FontWeight=FontWeights.SemiBold;amount.HorizontalAlignment=HorizontalAlignment.Right;amount.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(amount,4);grid.Children.Add(amount);
+            // Keep shares comparable without imposing the track width on the process name.
+            var bar=new Grid{Margin=new(0,2,0,0)};bar.ColumnDefinitions.Add(new(){MaxWidth=140});
+            track=new ShareTrack(tone);bar.Children.Add(track);text.Children.Add(bar);
+            Grid.SetColumn(text,1);grid.Children.Add(text);
+            amount=NetworkText("",11.5,true);amount.FontWeight=FontWeights.SemiBold;amount.Margin=new(8,0,0,0);amount.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(amount,2);grid.Children.Add(amount);
             Root=new Border{Tag=this,Child=grid};
             Label(label);icon.Show(pid);
         }
         // Windows names a process by its file ("firefox"); the app's own description reads better ("Firefox").
-        private void Named(int processId,string description){if(processId==pid&&description.Length>0)Motion.Text(name,description);}
+        private void Named(int processId,string description)
+        {
+            if(processId!=pid)return;
+            Motion.Text(name,description);name.ToolTip=description;UI.Named(Root,description);
+        }
         private void Label(string label)
         {
             this.label=label;
-            Motion.Text(name,label);
+            Named(pid,label);
             string initial=label.Trim().Length>0?label.Trim()[..1].ToUpperInvariant():"•";
             Motion.Text(letter,initial);
             int hash=0;foreach(char ch in label)hash=unchecked(hash*31+ch);
             var hue=NetworkTone(Hues[(int)((uint)hash%(uint)Hues.Length)]);
             tile.Background=Faded(hue,.22);letter.Foreground=hue;
-            UI.Named(Root,label);
         }
         internal void Set(int processId,string label,string value,double fraction)
         {
             if(processId!=pid){pid=processId;Label(label);icon.Show(processId);}
             else if(this.label!=label)Label(label);
             Motion.Text(amount,value);
-            share.Width=new GridLength(fraction,GridUnitType.Star);rest.Width=new GridLength(1-fraction,GridUnitType.Star);
+            track.SetFraction(fraction);
         }
     }
 
@@ -147,7 +155,7 @@ internal sealed partial class MayFinderWidgets
         internal ProcessIcon(FrameworkElement placeholder,bool diagnostics,Action<int,string> named)
         {
             this.placeholder=placeholder;this.diagnostics=diagnostics;this.named=named;
-            Width=Height=24;IsHitTestVisible=false;VerticalAlignment=VerticalAlignment.Center;Children.Add(placeholder);
+            Width=Height=22;IsHitTestVisible=false;VerticalAlignment=VerticalAlignment.Center;Children.Add(placeholder);
             Loaded+=(_,_)=>{int wanted=pid;pid=-1;Show(wanted);};Unloaded+=(_,_)=>++generation;
         }
         internal async void Show(int processId)
@@ -162,7 +170,7 @@ internal sealed partial class MayFinderWidgets
                 if(found.Value.Description.Length>0)named(processId,found.Value.Description);
                 var image=await AppIconCache.GetAsync(new Shortcut{Name="",Target=found.Value.Path},48);
                 if(image==null||request!=generation)return;
-                Children.Clear();Children.Add(new Image{Source=image,Width=24,Height=24,Stretch=Stretch.Uniform,IsHitTestVisible=false});
+                Children.Clear();Children.Add(new Image{Source=image,Stretch=Stretch.Uniform,IsHitTestVisible=false});
             }
             catch{}
         }
