@@ -50,6 +50,9 @@
     <Resource Include="Assets\Fonts\Manrope-Medium.ttf" />
     <Resource Include="Assets\Fonts\Manrope-SemiBold.ttf" />
     <Resource Include="Assets\Fonts\Manrope-Bold.ttf" />
+    <Resource Include="Assets\Fonts\Inter-Medium.ttf" />
+    <Resource Include="Assets\Fonts\Inter-SemiBold.ttf" />
+    <Resource Include="Assets\Fonts\Inter-Bold.ttf" />
     <EmbeddedResource Include="..\..\docs\presets\default-preferences.json" LogicalName="MayBi.DefaultPreferences.json" />
     <EmbeddedResource Include="..\..\native\LockScreenMod\maybi-lock-screen-live-wallpaper.wh.cpp" LogicalName="MayBi.LockScreenMod.cpp" />
     <EmbeddedResource Include="..\..\tools\Uninstall-MayBi.ps1" LogicalName="MayBi.Uninstall.ps1" />
@@ -58,6 +61,7 @@
     <EmbeddedResource Include="..\..\LICENSE" LogicalName="MayBi.LICENSE" />
     <EmbeddedResource Include="..\..\licenses\NAudio-LICENSE.txt" LogicalName="MayBi.NAudio-LICENSE.txt" />
     <EmbeddedResource Include="..\..\licenses\System.Speech-LICENSE.txt" LogicalName="MayBi.System.Speech-LICENSE.txt" />
+    <EmbeddedResource Include="..\..\licenses\INTER-OFL.txt" LogicalName="MayBi.INTER-OFL.txt" />
     <EmbeddedResource Include="..\..\licenses\LUCIDE-LICENSE.txt" LogicalName="MayBi.LUCIDE-LICENSE.txt" />
     <EmbeddedResource Include="..\..\licenses\MANROPE-OFL.txt" LogicalName="MayBi.MANROPE-OFL.txt" />
     <EmbeddedResource Include="..\..\licenses\DOTNET-LICENSE.txt" LogicalName="MayBi.DOTNET-LICENSE.txt" />

@@ -44,16 +44,15 @@ internal static class MediaFooterDiagnostics
         island.Collapse();typeof(MediaService).GetField("timelineStamp",flags)!.SetValue(app.Media,0L);
         island.Reveal(false);island.SelectPage("media",false);app.PublishUpdate(RuntimeChange.Media);await Task.Delay(180);
         var controls=Field<MediaControls>("mediaControls");double closedHeight=island.PaintedHeight;
-        check("Default media has two compact footer actions",controls.SourceButton.IsVisible && controls.VolumeButton.IsVisible);
-        check("Default hides the full-width selector and slider",!Diagnostics.Descendants(island).OfType<Slider>().Any(slider=>slider.IsVisible && Named(slider,"Windows volume")) && !Field<ComboBox>("sessions").IsVisible);
-        Click(controls.VolumeButton);await Task.Delay(70);island.UpdateLayout();
-        check("Volume mounts the original Windows slider",Field<Slider>("volume").IsVisible && Diagnostics.Descendants(controls.Popover).Contains(Field<Slider>("volume")));
-        check("Mute, mixer, devices and microphone remain accessible",new[]{"Mute or unmute","Open volume mixer","Audio devices and microphone"}.All(name=>Diagnostics.Descendants(controls.Popover).OfType<Button>().Any(button=>Named(button,name))));
-        check("Volume disclosure opens below the footer without covering playback",controls.Popover.TransformToAncestor(controls).Transform(new Point()).Y>=controls.VolumeButton.TransformToAncestor(controls).Transform(new Point(0,controls.VolumeButton.ActualHeight)).Y);Capture("media-volume-integrated");
+        // The mockup player keeps volume inline; only the source list is still a popover.
+        check("Default media offers the source beside an inline volume row",controls.SourceButton.IsVisible && !controls.VolumeButton.IsVisible);
+        check("The player carries the Windows slider, mute and mixer inline",Field<Slider>("volume").IsVisible && Diagnostics.Descendants(controls).Contains(Field<Slider>("volume")) && new[]{"Mute or unmute","Open volume mixer"}.All(name=>Diagnostics.Descendants(controls).OfType<Button>().Any(button=>button.IsVisible && Named(button,name))) && !Field<ComboBox>("sessions").IsVisible);
+        Click(controls.SourceButton);await Task.Delay(70);island.UpdateLayout();
+        check("Source disclosure opens below the footer without covering playback",controls.Popover.TransformToAncestor(controls).Transform(new Point()).Y>=controls.SourceButton.TransformToAncestor(controls).Transform(new Point(0,controls.SourceButton.ActualHeight)).Y-.5);Capture("media-sources-integrated");
         check("Open popover defers cursor following",(bool)typeof(OverlayWindow).GetProperty("FollowInteraction",flags)!.GetValue(island)!);
         Escape();check("Escape dismisses before collapsing the dock",!controls.IsOpen && island.IsExpanded);
-        Click(controls.VolumeButton);Click(controls.VolumeButton);check("The same footer button toggles closed",!controls.IsOpen);
-        Click(controls.SourceButton);Click(controls.VolumeButton);check("Only the most recently chosen popover is open",controls.OpenKind=="volume");
+        Click(controls.SourceButton);Click(controls.SourceButton);check("The same footer button toggles closed",!controls.IsOpen);
+        Click(controls.SourceButton);
         var dismiss=typeof(OverlayWindow).GetMethod("DismissMediaOrCollapse",flags)!;dismiss.Invoke(island,null);dismiss.Invoke(island,null);check("Duplicate external click notifications do not collapse the dock",!controls.IsOpen && island.IsExpanded);
 
         controls=Field<MediaControls>("mediaControls");Click(controls.SourceButton);await Task.Delay(30);Click(Diagnostics.Descendants(controls.Popover).OfType<Button>().Single(button=>Named(button,"Use media source None")));app.PublishUpdate(RuntimeChange.Media);
@@ -120,7 +119,7 @@ internal static class MediaFooterDiagnostics
         island.SelectPage("media",false);controls.Toggle("volume");island.Collapse();check("Collapsing releases the popover",!controls.IsOpen);
         s.PanelWidth=526;foreach(var widget in s.Widgets)if(widget.Id=="volume")widget.Enabled=false;
         app.ChangeSettings();island.Reveal(false);island.SelectPage("media",false);await Task.Delay(80);controls=Field<MediaControls>("mediaControls");
-        check("Disabling volume hides its footer action",controls.SourceButton.IsVisible && !controls.VolumeButton.IsVisible);
+        check("The player keeps its own volume row without the volume widget",controls.SourceButton.IsVisible && !controls.VolumeButton.IsVisible && Field<Slider>("volume").IsVisible);
         foreach(var widget in s.Widgets){if(widget.Id=="volume")widget.Enabled=true;if(widget.Id=="media")widget.Enabled=false;}
         app.ChangeSettings();island.SelectPage("media",false);await Task.Delay(80);controls=Field<MediaControls>("mediaControls");Click(controls.VolumeButton);await Task.Delay(60);island.UpdateLayout();
         var volumeBounds=controls.Popover.TransformToAncestor(controls).TransformBounds(new Rect(controls.Popover.RenderSize));
