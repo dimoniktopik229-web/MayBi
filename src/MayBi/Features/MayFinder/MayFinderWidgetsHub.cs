@@ -54,7 +54,7 @@ internal sealed partial class MayFinderWidgets
         {
             0=>Localization.Text("none"),
             var n when n==HubKeys.Length=>Localization.Text("all"),
-            >3=>Localization.Format("{0} of {1}",enabled.Length,HubKeys.Length),
+            >3=>string.Join(" · ",enabled.Take(3).Select(HubShort))+" +"+(enabled.Length-3).ToString(Localization.DisplayCulture),
             _=>string.Join(" · ",enabled.Select(HubShort))
         };
         var line=new Grid();
