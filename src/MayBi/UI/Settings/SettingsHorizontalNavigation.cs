@@ -71,13 +71,28 @@ public sealed partial class SettingsWindow
     internal static string[] SidebarDestinations()=>SidebarTop.Concat(SidebarGroups.SelectMany(g=>g.Pages)).ToArray();
     private readonly System.Collections.Generic.Dictionary<string,string> sidebarGroupOf=new(StringComparer.Ordinal);
 
+    private readonly Border sidebarSearchHost=new(){Margin=new(0,0,0,8)};
+    private readonly TextBlock breadcrumb=UI.Caption("",12,SettingsTheme.Quiet);
+    private readonly Border categoryBadge=new(){Margin=new(0,0,12,0),VerticalAlignment=VerticalAlignment.Center};
+
+    private void ShowPagePlace(string id)
+    {
+        var group=SidebarGroups.FirstOrDefault(candidate=>candidate.Pages.Contains(id));
+        breadcrumb.Text=group.Key==null?CategoryTitle(id):Localization.Text(group.Label)+"  ›  "+CategoryTitle(id);
+        var art=CatalogPicture(id=="Home"?"group-home":group.Key==null?"page-"+id:"group-"+SidebarGroupPicture(group.Key));
+        categoryBadge.Child=art==null?null:CatalogImage(art,30,30);
+        categoryBadge.Visibility=art==null?Visibility.Collapsed:Visibility.Visible;
+    }
+
     private void BuildNavigation(StackPanel navigation)
     {
         BuildSettingsNavigation();
         settingsNavigation.Children.Clear();
         catalogueButton.Visibility=Visibility.Collapsed;
         sidebarPanel=navigation;
-        navigation.Children.Add(SidebarFilterField());
+        // One search, as in the mockups; the old section filter stays for keyboard code but is not shown.
+        navigation.Children.Add(sidebarSearchHost);
+        var filterField=SidebarFilterField();filterField.Visibility=Visibility.Collapsed;navigation.Children.Add(filterField);
         navigation.Children.Add(SidebarEmptyNote());
         foreach(var id in SidebarTop)
         {

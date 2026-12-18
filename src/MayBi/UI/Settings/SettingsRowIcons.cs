@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -181,23 +182,50 @@ internal static class SettingsRowIcons
     internal static IReadOnlyDictionary<string,string> All=>Paths;
     internal static bool Has(string identity)=>Paths.ContainsKey(identity);
 
-    // Keep the alignment slot without a second painted surface.
+    // Mockup 7: one coloured badge per kind of setting, with a white glyph.
+    private static readonly (string[] Words,string Top,string Bottom)[] Hues=
+    [
+        (["spacing","gap","interval","inset","padding","offset"],"#4FC3D9","#2C8FA8"),
+        (["shape","radius","corner","style","outline"],"#FF7E96","#D94F72"),
+        (["label","text","caption","font","name","language"],"#F6C25B","#D09428"),
+        (["magnif","hover","zoom","animation","motion","speed","transition","delay","time","duration"],"#B08CFF","#7D58D6"),
+        (["indicator","show","enable","visib","monitor","startup","start "],"#62CF8F","#37A066"),
+        (["background","glass","material","opacity","transparen","blur","dim","wallpaper"],"#6DB4F5","#3C80C9"),
+        (["preview","window","notif","volume","sound","audio","music"],"#FF9F5F","#DD6E2D"),
+        (["size","width","height","scale","columns","rows"],"#6F9BFF","#4468D0"),
+        (["color","accent","palette","theme","tint"],"#FF7FA8","#C9467E")
+    ];
+    private static (string Top,string Bottom) Hue(string identity)
+    {
+        foreach(var hue in Hues)
+            foreach(var word in hue.Words)
+                if(identity.Contains(word,StringComparison.OrdinalIgnoreCase))return (hue.Top,hue.Bottom);
+        return ("#98969E","#66646C");
+    }
+
     internal static FrameworkElement? Badge(string identity)
     {
         if(!Paths.TryGetValue(identity,out var data))return null;
         bool contrast=Accessibility.HighContrast;
         var glyph=new ShapePath
         {
-            Data=Geometry.Parse(data),Width=20,Height=20,Stretch=Stretch.Uniform,
-            Stroke=contrast?SystemColors.WindowTextBrush:SettingsTheme.Bone,StrokeThickness=1.5,
+            Data=Geometry.Parse(data),Width=17,Height=17,Stretch=Stretch.Uniform,
+            Stroke=contrast?SystemColors.WindowTextBrush:Brushes.White,StrokeThickness=1.6,
             StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center
         };
+        var hue=Hue(identity);
+        Brush fill=SystemColors.WindowBrush;
+        if(!contrast)
+        {
+            fill=new LinearGradientBrush((Color)ColorConverter.ConvertFromString(hue.Top),(Color)ColorConverter.ConvertFromString(hue.Bottom),90);
+            fill.Freeze();
+        }
         var tile=new Border
         {
-            Width=36,Height=36,CornerRadius=new(10),Child=glyph,
-            Background=contrast?SystemColors.WindowBrush:Brushes.Transparent,
-            BorderBrush=contrast?SystemColors.WindowTextBrush:SettingsTheme.LineSoft,BorderThickness=new(contrast?1:0),
+            Width=32,Height=32,CornerRadius=new(9),Child=glyph,
+            Background=fill,
+            BorderBrush=contrast?SystemColors.WindowTextBrush:Brushes.Transparent,BorderThickness=new(contrast?1:0),
             Tag="MayFinderPreserve"
         };
         System.Windows.Automation.AutomationProperties.SetAutomationId(tile,"row-icon:"+identity);

@@ -228,7 +228,12 @@ public sealed partial class SettingsWindow
         controls.Children.Add(minus);controls.Children.Add(dial);controls.Children.Add(plus);
         var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,10,0)};
         var title=UI.Text(Localization.Text(label),13,MayFinderAppearance.Ink);title.FontWeight=FontWeights.SemiBold;title.TextWrapping=TextWrapping.Wrap;
-        text.Children.Add(title);
+        if(SettingsRowIcons.Badge(label) is {} badge)
+        {
+            var named=new DockPanel();badge.Margin=new(0,0,10,0);DockPanel.SetDock(badge,Dock.Left);named.Children.Add(badge);
+            title.VerticalAlignment=VerticalAlignment.Center;named.Children.Add(title);text.Children.Add(named);
+        }
+        else text.Children.Add(title);
         string help=SettingDescription(label);
         if(help.Length>0){var hint=UI.Caption(help,11,UI.Muted);hint.Margin=new(0,4,0,0);hint.TextWrapping=TextWrapping.Wrap;text.Children.Add(hint);}
         // The name and its hint sit above, so a long name never breaks inside a word; − dial + sit centred below.

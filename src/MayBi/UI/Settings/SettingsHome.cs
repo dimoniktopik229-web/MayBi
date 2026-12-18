@@ -100,13 +100,8 @@ public sealed partial class SettingsWindow
         return grid;
     }
 
-    // WPF has no letter-spacing, so wide-tracked uppercase titles (the look of the
-    // reference) are built from hair spaces. The plain text stays in the automation name.
-    internal static string SpacedTitle(string text)
-    {
-        var words=(text??"").Replace("\u200A","").ToUpper(System.Globalization.CultureInfo.CurrentUICulture).Split(' ',StringSplitOptions.RemoveEmptyEntries);
-        return string.Join("   ",words.Select(word=>string.Join("\u200A\u200A",word.Select(c=>c.ToString()))));
-    }
+    // The v3 mockups write titles and captions in normal case.
+    internal static string SpacedTitle(string text)=>text??"";
 
     private static StackPanel HomeTileLabels(string title,string explanation,double size)
     {

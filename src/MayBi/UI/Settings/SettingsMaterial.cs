@@ -36,7 +36,7 @@ public sealed partial class SettingsWindow
         var chrome=WindowChrome.GetWindowChrome(this);chrome.GlassFrameThickness=MaterialResult.Native?new Thickness(-1):new Thickness(0);
         var source=HwndSource.FromHwnd(hwnd);if(source?.CompositionTarget!=null)source.CompositionTarget.BackgroundColor=MaterialResult.Native?Colors.Transparent:MayFinderAppearance.Light?Colors.White:Color.FromRgb(17,18,20);
         // Retain native blur beneath a dark client tint so secondary text stays readable.
-        Background=MayFinderAppearance.Surface;if(preview!=null)preview.Tag="MayFinderPreserve";MayFinderAppearance.Apply(this);
+        Background=MayFinderAppearance.Surface;if(preview!=null)preview.Tag="MayFinderPreserve";MayFinderAppearance.Apply(this);SettingsTheme.UseNeutralControls(Resources);
         SettingsTheme.UpdateChromeResources(Resources,applied);
         SettingsTheme.UpdateChromeResources(settingsMainChrome,applied);
         SettingsChoiceMenu.UpdateColors(Resources);

@@ -64,16 +64,21 @@ public sealed partial class SettingsWindow : StableWindow
         SettingsTheme.UpdateChromeResources(Resources,app.Settings);
         SettingsChoiceMenu.Install(Resources);SettingsChoiceMenu.InstallControls(Resources);SettingsSliderWheel.Install();
         var root=new Grid();
-        root.RowDefinitions.Add(new(){Height=new GridLength(56)});
+        root.RowDefinitions.Add(new(){Height=new GridLength(48)});
         root.RowDefinitions.Add(new(){Height=GridLength.Auto});
         root.RowDefinitions.Add(new());
-        var top=new Grid{Margin=new(18,4,148,4)};top.ColumnDefinitions.Add(new(){Width=GridLength.Auto});top.ColumnDefinitions.Add(new());
+        var top=new Grid{Margin=new(18,4,148,4)};top.ColumnDefinitions.Add(new(){Width=new GridLength(246)});top.ColumnDefinitions.Add(new());
         var brand=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         var settingsMark=CreateHomeBrandMark(32,32);
         settingsMark.Margin=new(0,0,9,0);
         brand.Children.Add(settingsMark);
-        brand.Children.Add(UI.Text("MayBi",17));top.Children.Add(brand);
-        var searchHost=new Border{Margin=new(20,0,0,0),MaxWidth=420,HorizontalAlignment=HorizontalAlignment.Stretch};Grid.SetColumn(searchHost,1);top.Children.Add(searchHost);top.ColumnDefinitions.Add(new(){Width=GridLength.Auto});top.Children.Add(ChangesPill());top.ColumnDefinitions.Add(new(){Width=GridLength.Auto});top.Children.Add(ModeBar());root.Children.Add(top);
+        var brandName=UI.Text("MayBi",16,SettingsTheme.Bone);brandName.FontWeight=FontWeights.Bold;brandName.VerticalAlignment=VerticalAlignment.Center;brand.Children.Add(brandName);
+        var brandPlace=UI.Text(Localization.Text("Settings"),12,SettingsTheme.Quiet);brandPlace.Margin=new(7,1,0,0);brandPlace.VerticalAlignment=VerticalAlignment.Center;brand.Children.Add(brandPlace);top.Children.Add(brand);
+        var trail=new DockPanel{VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(trail,1);top.Children.Add(trail);
+        var back=Icons.Button("back","Back to Home",()=>Navigate("Home"),false,30);back.Background=Brushes.Transparent;back.Margin=new(0,0,10,0);trail.Children.Add(back);
+        breadcrumb.Foreground=SettingsTheme.Quiet;breadcrumb.VerticalAlignment=VerticalAlignment.Center;breadcrumb.TextTrimming=TextTrimming.CharacterEllipsis;breadcrumb.TextWrapping=TextWrapping.NoWrap;trail.Children.Add(breadcrumb);
+        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(back,true);
+        root.Children.Add(top);
         var navigation=new StackPanel();BuildNavigation(navigation);InitializeSettingsDetailSwitch();
         var bodyLayout=new Grid();bodyLayout.ColumnDefinitions.Add(new(){Width=new GridLength(264)});bodyLayout.ColumnDefinitions.Add(new());Grid.SetRow(bodyLayout,2);root.Children.Add(bodyLayout);
         bodyLayout.Children.Add(SidebarNavigation(navigation));
@@ -95,17 +100,17 @@ public sealed partial class SettingsWindow : StableWindow
         KeyboardNavigation.SetIsTabStop(categoryHeading,false);
         AutomationProperties.SetHeadingLevel(categoryHeading,AutomationHeadingLevel.Level1);
         categoryHeading.FontFamily=SettingsTheme.Display;categoryHeading.FontWeight=FontWeights.Bold;categoryHeading.Foreground=SettingsTheme.Bone;
-        Grid.SetRow(categoryHeading,1);
-        pageHeader.Children.Add(categoryHeading);
-        categoryDescription.Foreground=SettingsTheme.Quiet;categoryDescription.Margin=new(0,0,0,4);
-        Grid.SetColumnSpan(categoryDescription,2);pageHeader.Children.Add(categoryDescription);
+        var titleRow=new DockPanel{VerticalAlignment=VerticalAlignment.Center};Grid.SetRow(titleRow,1);pageHeader.Children.Add(titleRow);
+        DockPanel.SetDock(categoryBadge,Dock.Left);titleRow.Children.Add(categoryBadge);
+        categoryHeading.VerticalAlignment=VerticalAlignment.Center;titleRow.Children.Add(categoryHeading);
+        var headerTools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+        headerTools.Children.Add(ChangesPill());headerTools.Children.Add(ModeBar());Grid.SetRow(headerTools,1);Grid.SetColumn(headerTools,1);pageHeader.Children.Add(headerTools);
         Grid.SetColumnSpan(pageHeader,2);workspace.Children.Add(pageHeader);
         var scroll=UI.Scroll(column);scroll.Padding=new(0,0,8,20);form.Children.Add(scroll);Grid.SetRow(scroll,1);settingsScroll=scroll;InitializePinnedAmbientPreview(form,scroll);
         scroll.ScrollChanged+=(_,e)=>{if(ReferenceEquals(e.Source,scroll)&&e.VerticalChange!=0)CompactPreviewOnScroll(scroll.VerticalOffset);};
         InitializePreviewEditorRegistration();
-        InitializeSettingsSearch(searchHost);
+        InitializeSettingsSearch(sidebarSearchHost);
         InitializeSettingsCatalogue(main);
-        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(searchHost,true);
         preview=new Border{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top};
         var previewColumn=new StackPanel{Margin=new(13,10,13,9)};previewFocus.Margin=new(0,2,0,0);previewFocus.Foreground=SettingsTheme.Bone;previewColumn.Children.Add(previewFocus);
         var modes=new Grid{Margin=new(0,6,0,5)};for(int i=0;i<3;i++)modes.ColumnDefinitions.Add(new());int modeColumn=0;
@@ -172,9 +177,9 @@ public sealed partial class SettingsWindow : StableWindow
             previewStage.Height=shortScreen?90:140;StageCompact(stage,narrow);
             examples.Visibility=narrow?Visibility.Collapsed:Visibility.Visible;
             bool home=current=="Home";
-            categoryDescription.Visibility=shortScreen||home?Visibility.Collapsed:Visibility.Visible;
+            breadcrumb.Visibility=back.Visibility=home?Visibility.Collapsed:Visibility.Visible;
             categoryHeading.Visibility=Visibility.Visible;
-            Accessibility.SetFontSize(categoryHeading,shortScreen?21:Math.Clamp(root.ActualWidth*.031,23,43));
+            Accessibility.SetFontSize(categoryHeading,shortScreen?20:26);
             pageHeader.Margin=new(inset,shortScreen?6:root.ActualWidth<800?14:24,inset,shortScreen?6:12);
             DraftButtonAppearance();
             ArrangeAppearanceRail(workspace,inset);
@@ -338,7 +343,7 @@ public sealed partial class SettingsWindow : StableWindow
         if(UsesGeometryPage(current))ClearGeometryPreview();
         illustratedPreview=null;
         revealWidgetBuilderTarget=null;
-        previewRevision++;settingExamples.Clear();HidePinnedAmbientPreview();current=name;homeHeroPaint=null;RememberPage(name);categoryHeading.Text=SpacedTitle(CategoryTitle(name));AutomationProperties.SetName(categoryHeading,CategoryTitle(name));categoryDescription.Text=Localization.Text(SidebarGroupLabel(name)??Category(name).Group);previewFocus.Text=Localization.Text(CategoryTitle(name))+Localization.Text(" — ")+Localization.Text("Overview");previewContent="Music";previewMode="Closed";if(name=="Launch"){previewContent="Launch";previewMode="Panel";}if(name=="Content"){previewContent="Navigation";previewMode="Panel";}if(name=="Controls"){previewContent="Music";previewMode="Hover";}if(name=="System"){previewContent="System";previewMode="Panel";}if(name=="Audio"){previewContent="Music";previewMode="Panel";}if(name=="AI"){previewContent="AI";previewMode="Panel";}if(name=="Application"){previewContent="Startup";previewMode="Panel";}if(!same)settingsScroll.ScrollToTop();page.Children.Clear();
+        previewRevision++;settingExamples.Clear();HidePinnedAmbientPreview();current=name;homeHeroPaint=null;RememberPage(name);categoryHeading.Text=SpacedTitle(CategoryTitle(name));AutomationProperties.SetName(categoryHeading,CategoryTitle(name));categoryDescription.Text=Localization.Text(SidebarGroupLabel(name)??Category(name).Group);ShowPagePlace(name);previewFocus.Text=Localization.Text(CategoryTitle(name))+Localization.Text(" — ")+Localization.Text("Overview");previewContent="Music";previewMode="Closed";if(name=="Launch"){previewContent="Launch";previewMode="Panel";}if(name=="Content"){previewContent="Navigation";previewMode="Panel";}if(name=="Controls"){previewContent="Music";previewMode="Hover";}if(name=="System"){previewContent="System";previewMode="Panel";}if(name=="Audio"){previewContent="Music";previewMode="Panel";}if(name=="AI"){previewContent="AI";previewMode="Panel";}if(name=="Application"){previewContent="Startup";previewMode="Panel";}if(!same)settingsScroll.ScrollToTop();page.Children.Clear();
         AutomationProperties.SetHelpText(categoryHeading,Localization.Text(Category(name).Description));
         StyleNavigationSelection(name);
         switch(SettingsRoot(name))
@@ -421,7 +426,7 @@ public sealed partial class SettingsWindow : StableWindow
                 &&sectionDefaultPreview.TryGetValue((string)tile.Frame.Tag,out var show))show();
             else if(workspaceSelection==null||!UsesIllustratedSettings(name))RestoreWorkspaceOverview();
         }
-        MayFinderAppearance.Apply(page);
+        MayFinderAppearance.Apply(page);SettingsTheme.UseNeutralControls(page.Resources);
         ApplySettingsReadingMaterials();
         RefreshPreview();
     }
@@ -455,7 +460,7 @@ public sealed partial class SettingsWindow : StableWindow
         Grid.SetColumn(suffix,3);row.Children.Add(suffix);target.Children.Add(row);
         var slider=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=step,IsSnapToTickEnabled=true,VerticalAlignment=VerticalAlignment.Center};row.Children.Add(slider);
         bool? inline=null,narrow=null;
-        double minimumInlineWidth=UsesDesktopPreviewRail(current)?446*Accessibility.TextScale:380;
+        double minimumInlineWidth=(help.Length>0?560:UsesDesktopPreviewRail(current)?446:420)*Accessibility.TextScale;
         void Arrange()
         {
             double width=row.ActualWidth;

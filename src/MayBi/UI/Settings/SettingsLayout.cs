@@ -73,7 +73,9 @@ public sealed partial class SettingsWindow
             bool fits=row.ActualWidth<=0 || row.ActualWidth>=scaledControlWidth+150*Accessibility.TextScale;
             if(wide==fits)return;wide=fits;
             Grid.SetRow(control,fits?0:1);Grid.SetColumn(control,fits?1:0);Grid.SetColumnSpan(control,fits?1:2);
-            control.Width=fits?scaledControlWidth:double.NaN;control.Margin=fits?new Thickness(0):new Thickness(0,7,0,0);
+            bool segmented=control is ComboBox choice&&ReferenceEquals(choice.Style,SettingsChoiceMenu.SegmentsStyle);
+            control.Width=fits&&!segmented?scaledControlWidth:double.NaN;control.Margin=fits?new Thickness(0):new Thickness(0,7,0,0);
+            if(segmented)control.HorizontalAlignment=fits?HorizontalAlignment.Right:HorizontalAlignment.Left;
             label.Margin=fits?new Thickness(0,0,12,0):new Thickness(0);
         }
         Layout();row.SizeChanged+=(_,_)=>Layout();
@@ -99,8 +101,19 @@ public sealed partial class SettingsWindow
                 "Middle-click action"=>208,
                 _=>UsesIslandCards(current)?156:220
             };
+            if(SegmentWidth(box) is {} segments){box.Style=SettingsChoiceMenu.SegmentsStyle;width=segments;}
             parent.Children.Insert(at,SettingRow(label,box,width));
         }
+    }
+
+    // Two to four short words fit side by side; longer lists stay dropdowns.
+    private static double? SegmentWidth(ComboBox box)
+    {
+        if(box.ItemsSource is not IEnumerable<string>&&box.Items.OfType<string>().Count()!=box.Items.Count)return null;
+        var words=box.Items.OfType<object>().Select(item=>item as string).ToArray();
+        if(words.Length is <2 or >4||words.Any(word=>word==null))return null;
+        double width=words.Sum(word=>Localization.Text(word!).Length*7.2+30)+10;
+        return width<=430?width:null;
     }
 
     private static readonly DependencyProperty CompatibleEditorRowProperty = DependencyProperty.RegisterAttached(

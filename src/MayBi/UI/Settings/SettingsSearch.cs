@@ -198,7 +198,7 @@ public sealed partial class SettingsWindow
         shortcut.FontFamily=SettingsTheme.Mono;shortcut.Margin=new(7,0,4,0);shortcut.IsHitTestVisible=false;
         DockPanel.SetDock(shortcut,Dock.Right);row.Children.Add(shortcut);
         var inputHost=new Grid();inputHost.Children.Add(settingsSearch);
-        var hint=UI.Caption("Search settings",12,SettingsTheme.Quiet);
+        var hint=UI.Caption("Find a setting",12,SettingsTheme.Quiet);
         hint.IsHitTestVisible=false;hint.TextWrapping=TextWrapping.NoWrap;hint.TextTrimming=TextTrimming.CharacterEllipsis;
         inputHost.Children.Add(hint);row.Children.Add(inputHost);
         var field=new Border{Child=row,Background=SettingsTheme.Card,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(8),Padding=new(10,0,6,0)};
