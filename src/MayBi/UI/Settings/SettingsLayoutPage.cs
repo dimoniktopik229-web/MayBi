@@ -79,7 +79,7 @@ public sealed partial class SettingsWindow
         editors["height"]=GeometryRange(s.Height,28,72,"px",value=>s.Height=value);
         editors["radius"]=GeometryRange(s.Radius,0,40,"px",value=>s.Radius=value);
         editors["horizontal"]=GeometryRange(s.Horizontal,0,100,"%",value=>s.Horizontal=value);
-        editors["top"]=GeometryRange(s.Top,0,Math.Max(150,SystemParameters.WorkArea.Height-72),"px",value=>{s.Top=value;SyncPlacementFields();});
+        editors["top"]=GeometryRange(s.Top,0,Math.Clamp(SystemParameters.WorkArea.Height-72,150,3000),"px",value=>{s.Top=value;SyncPlacementFields();});
         editors["privacy"]=GeometrySwitch(s.PrivacyDotEnabled,value=>{s.PrivacyDotEnabled=value;editors["privacyMic"].View.IsEnabled=value;});
         editors["privacyMic"]=GeometrySwitch(s.PrivacyDotMicrophone,value=>s.PrivacyDotMicrophone=value);
         editors["privacyMic"].View.IsEnabled=s.PrivacyDotEnabled;

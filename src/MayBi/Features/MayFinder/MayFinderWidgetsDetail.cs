@@ -43,13 +43,14 @@ internal sealed partial class MayFinderWidgets
             if(next==body.Children.Count)body.Children.Add(element);
             else{body.Children.RemoveAt(next);body.Children.Insert(next,element);}
         }
-        internal void Caption(string value,double size,bool bold=false,bool muted=false)
+        internal void Caption(string value,double size,bool bold=false,bool muted=false,bool networkFont=false)
         {
             TextBlock caption;
             if(Current is TextBlock text&&text.FontSize==size&&text.FontWeight==(bold?FontWeights.SemiBold:FontWeights.Normal))
             {caption=text;Motion.Text(caption,value);}
             else{caption=Text(value,size,bold);if(size>=20)caption.Margin=new(0,0,0,2);Replace(caption);}
             caption.Foreground=muted?MayFinderAppearance.Muted:MayFinderAppearance.Ink;
+            if(networkFont)caption.FontFamily=NetworkFont;
             next++;
         }
         internal void Pair(string label,string value)
@@ -116,7 +117,6 @@ internal sealed partial class MayFinderWidgets
         // One process: its own icon, a bar for its share of the busiest one, and its amount on the right.
         internal void Process(int pid,string label,string value,double fraction,string tone,bool diagnostics)
         {
-            fraction=System.Math.Clamp(double.IsFinite(fraction)?fraction:0,0,1);
             if(Current is not Border{Tag:ProcessParts parts}){parts=new ProcessParts(pid,label,tone,diagnostics);Replace(parts.Root);}
             parts.Set(pid,label,value,fraction);
             next++;
@@ -171,17 +171,21 @@ internal sealed partial class MayFinderWidgets
     }
     private void RenderMetricDetail(StackPanel panel,string key)
     {
+        if(key=="ram"&&panel.Tag is not MetricDetailView)
+        {
+            panel.Loaded-=AlignNetworkScroll;panel.Loaded+=AlignNetworkScroll;
+        }
         var details=BeginDetails(panel);var card=details.Section();
         if(key=="ram")
         {
             if(snapshot?.Total is ulong total&&snapshot.Available is ulong available&&total>0)
-                card.Ring(100d*(total-available)/total,Bytes(total-available),"из "+Bytes(total),"Свободно "+Bytes(available),ModuleSummary(),"ram");
-            else{card.Caption(Value(key),26,true);card.Caption("Ожидание данных памяти",11.5,muted:true);}
+                card.Ring(100d*(total-available)/total,Bytes(total-available),Localization.Format("of {0}",Bytes(total)),Localization.Format("Free {0}",Bytes(available)),ModuleSummary(),"ram");
+            else{card.Caption(Value(key),26,true,networkFont:true);card.Caption(Localization.Text("Waiting for memory data"),11.5,muted:true,networkFont:true);}
             if(diagnostics)card.Caption("Пример показателей",10,muted:true);
-            card.End();var processes=details.Section();processes.Caption("Больше всего памяти",13,true);
+            card.End();var processes=details.Section();processes.Caption(Localization.Text("Using the most memory"),13,true,networkFont:true);
             var list=snapshot?.Processes??[];double top=list.Count>0?System.Math.Max(1,list.Max(p=>p.WorkingSet)):1;
             foreach(var p in list)processes.Process(p.Id,p.Name,Bytes(p.WorkingSet),p.WorkingSet/top,"ram",diagnostics);
-            if(list.Count==0)processes.Caption("Ожидание данных процессов",12,muted:true);
+            if(list.Count==0)processes.Caption(Localization.Text("Waiting for process data"),12,muted:true,networkFont:true);
             processes.End();details.End();return;
         }
         // Processor and graphics card: the load in large figures, a coloured bar, then the hardware.
@@ -225,6 +229,11 @@ internal sealed partial class MayFinderWidgets
     {
         var slots=modules.Select(m=>m.Split(" · ")).Where(p=>p.Length>=4).ToArray();
         if(slots.Length==0)return null;
-        return string.Join(", ",slots.GroupBy(p=>(Type:p[1].Trim(),Speed:p[3].Trim())).Select(g=>$"{g.Count()} × {g.Key.Type}"+(g.Key.Speed.Length>4&&char.IsDigit(g.Key.Speed[0])?" · "+g.Key.Speed:"")));
+        var groups=slots.GroupBy(p=>(Type:p[1].Trim(),Speed:p[3].Trim().Split(' ')[0]));
+        return string.Join(", ",groups.Select(group=>
+        {
+            var label=$"{group.Count()} × {group.Key.Type}";
+            return int.TryParse(group.Key.Speed,out int mhz)&&mhz>0?label+" · "+Localization.Format("{0} MHz",mhz):label;
+        }));
     }
 }

@@ -122,6 +122,7 @@ internal sealed partial class MayDockWindow:DockSurface
     internal MayDockWindow(MayDockCoordinator coordinator,App app,IMayDockSurfaceSettings? surfaceSettings=null):base(coordinator,app,true,22,surfaceSettings:surfaceSettings)
     {
         Title="MayDock";
+        coordinator.ListenForAttention(this);
         MayFinderGlass.Blur(this,DockMaterial.BackdropBlur);
         MayFinderGlass.Opacity(this,0);MayFinderGlass.SetMaterialContour(this,Geometry.Empty);
         rail.LayoutUpdated+=(_,_)=>RefreshRailBackdrop();
@@ -185,9 +186,17 @@ internal sealed partial class MayDockWindow:DockSurface
         foreach(var button in groupItems.Values.OfType<Button>())if(button.ToolTip is ToolTip)SetFolderTooltipDelay(button);
         UpdateMagnification(expanded&&IsMouseOver?Mouse.GetPosition(line):null,!motionItems.Any(m=>Math.Abs(m.ReflowOffset)>.25),true);MayFinderGlass.Apply(this);
     }
+    private Dictionary<string,int> unread=new();
+    internal void Bounce(IntPtr handle)
+    {
+        if(!IsVisible)return;
+        foreach(var tile in tiles.Values)
+            if(tile.Entry.Windows.Any(w=>w.Handle==handle))tile.Bounce();
+    }
     internal void SetEntries(DockEntry[] next,IntPtr foreground)
     {
         entries=next;active=foreground;
+        unread=coordinator.Counts(next);
         if(!RebuildIfNeeded())
             foreach(var item in next)if(tiles.TryGetValue(item.Id,out var tile))tile.Update(item,foreground);
         if(previewTile!=null){if(!tiles.ContainsKey(previewTile.Entry.Id)||previewTile.Entry.Windows.Length==0)ClosePreview();else if(windowPreview?.IsVisible==true)PresentPreview(previewTile);}
@@ -195,7 +204,7 @@ internal sealed partial class MayDockWindow:DockSurface
     private bool RebuildIfNeeded()
     {
         var s=SurfaceSettings;
-        string style=DockPanelOptions.Signature(s)+"/"+DockAppearancePolicy.Signature(s)+"/"+string.Join("|",s.MayDockCustomNames.Select(x=>x.Key+"="+x.Value))+"/"+string.Join("|",s.MayDockCustomIcons.Select(x=>x.Key+"="+x.Value))+$"/{s.MayDockEdge}/{s.MayDockIconSize}/{s.MayDockSpacing}/{s.MayDockShowNames}/{s.MayDockMagnify}/{s.MayDockMagnification}/{s.MayDockIconStyle}/{app.Settings.MayDockSharedAppIcons}/{app.Settings.GlassOpacity}/{GlassTransparency.PaletteKey(app.Settings)}/{Motion.SimplifyEffects}/{MayFinderAppearance.EffectiveStyle}/{Accessibility.HighContrast}";
+        string style=string.Join(",",entries.Where(e=>unread.ContainsKey(e.Id)&&e.Windows.Length>1).Select(e=>e.Id))+"/"+DockPanelOptions.Signature(s)+"/"+DockAppearancePolicy.Signature(s)+"/"+string.Join("|",s.MayDockCustomNames.Select(x=>x.Key+"="+x.Value))+"/"+string.Join("|",s.MayDockCustomIcons.Select(x=>x.Key+"="+x.Value))+$"/{s.MayDockEdge}/{s.MayDockIconSize}/{s.MayDockSpacing}/{s.MayDockShowNames}/{s.MayDockMagnify}/{s.MayDockMagnification}/{s.MayDockIconStyle}/{app.Settings.MayDockSharedAppIcons}/{app.Settings.GlassOpacity}/{GlassTransparency.PaletteKey(app.Settings)}/{Motion.SimplifyEffects}/{MayFinderAppearance.EffectiveStyle}/{Accessibility.HighContrast}";
         string key=string.Join("|",entries.Select(e=>e.Id+"#"+e.Shortcut.Name+"#"+e.Shortcut.Target+"#"+e.Shortcut.AppId+"#"+e.Pinned))+"/"+string.Join("|",s.MayDockItemOrder)+"/"+string.Join("|",s.MayDockHiddenUtilities)+$"/{app.Settings.MayDockLibraryEnabled}/{s.MayDockSeparateRunning}/"+DockAppGroupPolicy.Signature(app.Settings)+"/"+style;
         if(key==layoutKey)return false;
         bool reset=style!=layoutStyleKey;layoutKey=key;layoutStyleKey=style;
@@ -913,6 +922,20 @@ internal sealed partial class MayDockWindow:DockSurface
         private readonly IMayDockSurfaceSettings settings;
         private readonly string? sampleCaption;
         private readonly Settings themeSettings;
+        private readonly TranslateTransform hop=new();
+        private readonly Border attention=new(){Width=6,Height=6,CornerRadius=new(3),HorizontalAlignment=HorizontalAlignment.Left,
+            VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false,Visibility=Visibility.Collapsed};
+        internal void Bounce()
+        {
+            var edge=settings.MayDockEdge;
+            var property=DockPlacement.Horizontal(edge)?TranslateTransform.YProperty:TranslateTransform.XProperty;
+            double offset=Math.Min(iconHost.Width*.18,8)*(edge is "Left" or "Top"?1:-1);
+            hop.BeginAnimation(property,new DoubleAnimation(0,offset,TimeSpan.FromMilliseconds(180))
+            {
+                EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut},AutoReverse=true,
+                RepeatBehavior=new RepeatBehavior(2),FillBehavior=FillBehavior.Stop
+            });
+        }
         private readonly Grid iconHost;
         internal Border Artwork {get;}
         internal DockMotionItem MotionItem {get;}
@@ -940,6 +963,7 @@ internal sealed partial class MayDockWindow:DockSurface
             bool horizontal=DockPlacement.Horizontal(settings.MayDockEdge);
             double width=size+(horizontal?4:10),height=size+(horizontal?10:4)+(names?15:0);
             string indicatorStyle=settings.MayDockIndicatorStyle;
+            if(entry.Windows.Length>1&&owner?.unread.ContainsKey(entry.Id)==true)indicatorStyle="Count";
             if(indicatorStyle=="Count")
             {
                 double countWidth=DockPanelOptions.CountWidth(settings);
@@ -950,16 +974,19 @@ internal sealed partial class MayDockWindow:DockSurface
             Root=owner?.CreateButton(caption,width,height,IsActiveToggleTarget)??CreateTileButton(caption,width,height,horizontal,settings.MayDockSpacing);
             var stack=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
             iconHost=new Grid{Width=size,Height=size};
+            var lifted=new Grid{RenderTransform=hop};
+            iconHost.Children.Add(lifted);
+            lifted.Children.Add(attention);Panel.SetZIndex(attention,2);
             bool rounded=settings.MayDockIconStyle!="Original";
             var frame=DockIconVisual.Create(size,rounded,entry.Shortcut.Target.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)||entry.Shortcut.AppId!=null?"nav-launch":"folder",MayFinderAppearance.Ink);
-            Artwork=frame;iconHost.Children.Add(frame);if(owner!=null)owner.idleArtwork[Root]=frame;var appearance=DockAppearancePolicy.Get(settings,id);DockAppearancePolicy.ApplyArtwork(frame,appearance,horizontal);
+            Artwork=frame;lifted.Children.Add(frame);if(owner!=null)owner.idleArtwork[Root]=frame;var appearance=DockAppearancePolicy.Get(settings,id);DockAppearancePolicy.ApplyArtwork(frame,appearance,horizontal);
             if(indicatorStyle=="Halo")
             {
                 halo=new Border{CornerRadius=new(9),Visibility=Visibility.Collapsed,IsHitTestVisible=false};
-                iconHost.Children.Add(halo);
+                lifted.Children.Add(halo);
             }
             count=UI.Text("",10,MayFinderAppearance.Ink);count.FontWeight=FontWeights.SemiBold;
-            var badge=new Border{CornerRadius=new(7),Background=MayFinderAppearance.Surface,BorderBrush=MayFinderAppearance.Line,BorderThickness=new(.7),Padding=new(4,1,4,1),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Child=count};iconHost.Children.Add(badge);count.Text="";badge.Visibility=Visibility.Collapsed;CountBadge=badge;
+            var badge=new Border{CornerRadius=new(7),Background=MayFinderAppearance.Surface,BorderBrush=MayFinderAppearance.Line,BorderThickness=new(.7),Padding=new(4,1,4,1),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Child=count};lifted.Children.Add(badge);count.Text="";badge.Visibility=Visibility.Collapsed;CountBadge=badge;
             var edge=settings.MayDockEdge;
             indicator=new Border{Width=horizontal?8:2,Height=horizontal?2:8,Margin=edge switch{"Top"=>new(0,0,0,4),"Left"=>new(0,0,4,0),"Right"=>new(4,0,0,0),_=>new(0,4,0,0)},CornerRadius=new(1),Background=MayFinderAppearance.Muted,Opacity=0,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
             if(indicatorStyle=="Count")
@@ -1006,14 +1033,16 @@ internal sealed partial class MayDockWindow:DockSurface
             foreground.Matches(Entry.Windows[0]);
 
         private Border CountBadge{get;}
-        private (int Count,bool Active,bool Preview,string Caption,Color? Accent)? lastVisual;
+        private (int Count,bool Active,bool Preview,string Caption,Color? Accent,int Unread,bool Attention)? lastVisual;
         internal void Update(DockEntry item,IntPtr foreground)
         {
             Entry=item;int n=item.Windows.Length;bool active=item.Windows.Any(w=>w.Handle==foreground);
             string caption=owner?.ItemName(ItemId(item),item.Shortcut.Name)??sampleCaption??item.Shortcut.Name;
             var palette=Accessibility.HighContrast||ThemePalette.UsesDefault(ThemeSurface.Dock,themeSettings)&&!ThemePalette.FollowsMusic(ThemeSurface.Dock,themeSettings)
                 ?null:ThemePalette.LiveAccentBrush(ThemeSurface.Dock,themeSettings);
-            var current=(n,active,settings.MayDockHoverPreviews,caption,palette?.Color);
+            int messages=owner?.unread.GetValueOrDefault(item.Id)??0;
+            bool flash=owner!=null&&item.Windows.Any(owner.coordinator.Attention);
+            var current=(n,active,settings.MayDockHoverPreviews,caption,palette?.Color,messages,flash);
             if(lastVisual==current)return;lastVisual=current;
             DockPanelOptions.ApplyIndicator(indicator,settings,DockPlacement.Horizontal(settings.MayDockEdge),n,active);
             var appearance=DockAppearancePolicy.Get(settings,ItemId(item));
@@ -1022,7 +1051,23 @@ internal sealed partial class MayDockWindow:DockSurface
             if(edgeCount!=null){edgeCount.Text=n>99?"99+":n>0?n.ToString():"";indicator.BorderBrush=tint;}
             else indicator.Background=tint;
             if(halo!=null)DockPanelOptions.ApplyHalo(halo,settings,n,active,tint);
-            count.Text=n>1?n.ToString():"";CountBadge.Visibility=n>1&&edgeCount==null?Visibility.Visible:Visibility.Collapsed;
+            if(edgeCount!=null&&settings.MayDockIndicatorStyle!="Count")
+            {
+                indicator.Width=DockPanelOptions.CountWidth(settings);indicator.Height=DockPanelOptions.CountHeight(settings);
+                indicator.CornerRadius=new(indicator.Height/2);indicator.Opacity=1;
+                if(halo!=null)halo.Visibility=Visibility.Collapsed;
+            }
+            var accent=ThemePalette.LiveAccentBrush(ThemeSurface.Dock,themeSettings);
+            Brush highlight=Accessibility.HighContrast?SystemColors.HighlightBrush:accent;
+            attention.Background=highlight;attention.Visibility=flash?Visibility.Visible:Visibility.Collapsed;
+            if(!flash||themeSettings.ReduceMotion)
+            {
+                hop.BeginAnimation(TranslateTransform.XProperty,null);hop.BeginAnimation(TranslateTransform.YProperty,null);
+            }
+            CountBadge.Background=messages>0?highlight:MayFinderAppearance.Surface;
+            count.Foreground=messages==0?MayFinderAppearance.Ink:Accessibility.HighContrast?SystemColors.HighlightTextBrush:UI.ContrastText(accent.Color.ToString());
+            count.Text=messages>0?DockAttention.Label(messages):n>1?n.ToString():"";
+            CountBadge.Visibility=messages>0||n>1&&edgeCount==null?Visibility.Visible:Visibility.Collapsed;
             ToolTipService.SetIsEnabled(Root,n==0||!settings.MayDockHoverPreviews);owner?.SetTooltip(Root,caption+(n>0?" · "+Localization.Format("{0} open windows",n):""));
             UI.Named(Root,caption);
         }
