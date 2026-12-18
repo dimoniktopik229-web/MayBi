@@ -67,6 +67,9 @@ internal sealed partial class LyricsService : IDisposable
     private readonly HttpClient client;
     private readonly IAssistantKeys lyricKeys;
     private readonly Dictionary<string,LyricResult> cache=new();
+    // "No lyrics for this track" is remembered for a few minutes, so reopening the panel says so at once.
+    private readonly Dictionary<string,(LyricResult Result,long At)> missed=new();
+    private const long MissedFor=5*60*1000;
     private CancellationTokenSource? pending;
     private string key="";
     private bool disposed;
@@ -89,6 +92,7 @@ internal sealed partial class LyricsService : IDisposable
         if(!enabled || !compatible){Cancel();key="";Set(new(Array.Empty<LyricLine>(),enabled?"Choose a music session with a title, artist and playback timeline.":"Lyrics are off."));return;}
         string selectedSource=SelectedSource;string next=selectedSource+"\n"+TrackKey(title,artist,duration);if(next==key)return;Cancel();key=next;
         if(cache.TryGetValue(next,out var found)){Set(found);return;}
+        if(missed.TryGetValue(next,out var miss)&&Environment.TickCount64-miss.At<MissedFor){Set(miss.Result);return;}
         var request=new CancellationTokenSource();pending=request;Set(new(Array.Empty<LyricLine>(),"Finding synced lyrics…"));
         try
         {
@@ -97,7 +101,8 @@ internal sealed partial class LyricsService : IDisposable
                 var match=await FindAutomatic(title,artist==mediaSource?"":artist,duration,request.Token);
                 if(request.IsCancellationRequested || disposed || key!=next)return;
                 var automatic=match==null?new LyricResult(Array.Empty<LyricLine>(),"No matching English, Japanese or Korean lyrics. Try another source or LRC."):new LyricResult(LyricTiming.Parse(match.Value.Choice.Lrc),"Synced lyrics · "+match.Value.Source+" · Automatic");
-                if(automatic.Lines.Length>0){if(cache.Count>=20)cache.Remove(cache.Keys.First());cache[next]=automatic;}
+                if(automatic.Lines.Length>0){if(cache.Count>=20)cache.Remove(cache.Keys.First());cache[next]=automatic;missed.Remove(next);}
+                else{if(missed.Count>=40)missed.Remove(missed.Keys.First());missed[next]=(automatic,Environment.TickCount64);}
                 Set(automatic);return;
             }
             if(string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(artist))throw new InvalidDataException("Track details are unavailable.");
@@ -192,14 +197,14 @@ internal sealed partial class LyricsService : IDisposable
     internal void Import(string title,string artist,double duration,string lrc,string origin="Local LRC · this session")
     {
         var lines=LyricTiming.Parse(lrc);if(lines.Length==0)throw new InvalidDataException("Choose an LRC file with [mm:ss] line timestamps.");
-        Cancel();key=SelectedSource+"\n"+TrackKey(title,artist,duration);var result=new LyricResult(lines,origin);if(cache.Count>=20)cache.Remove(cache.Keys.First());cache[key]=result;Set(result);
+        Cancel();key=SelectedSource+"\n"+TrackKey(title,artist,duration);missed.Remove(key);var result=new LyricResult(lines,origin);if(cache.Count>=20)cache.Remove(cache.Keys.First());cache[key]=result;Set(result);
     }
     internal void ImportPlain(string title,string artist,double duration,string text,string origin)
     {
         if(string.IsNullOrWhiteSpace(text) || text.Length>100000)throw new InvalidDataException("Plain lyrics are empty or too large.");
         Cancel();key=SelectedSource+"\n"+TrackKey(title,artist,duration);var result=new LyricResult(Array.Empty<LyricLine>(),origin,text);if(cache.Count>=20)cache.Remove(cache.Keys.First());cache[key]=result;Set(result);
     }
-    internal void Retry(){cache.Remove(key);key="";}
+    internal void Retry(){cache.Remove(key);missed.Remove(key);key="";}
     internal void Cancel(){if(pending!=null){pending.Cancel();pending=null;key="";}}
     public void Dispose(){disposed=true;Cancel();++textRevision;romanizing?.Cancel();romanizing=null;romanized.Clear();client.Dispose();cache.Clear();}
 }
