@@ -1,0 +1,95 @@
+name: Settings shots
+
+# Photographs every settings page (top, each tab, each scroll step) for design review
+# against the v3 mockups. The pictures go into the log as text, for reviewers whose
+# network can reach the log but not artifact storage.
+on:
+  push:
+    branches: ['claude/settings-v3-match']
+    paths:
+      - 'src/MayBi/**'
+      - 'docs/settings-focus/v3/shot-pages.txt'
+      - '.github/workflows/settings-shots.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: settings-shots-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build without tests
+        shell: pwsh
+        run: ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Photograph the settings pages
+        continue-on-error: true
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'settings-shots'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $arguments = @('--isolated-diagnostics', '--diagnostics', ('"' + $dir + '"'), '--settings-shots')
+          # One page id per line; an empty or missing file means every page.
+          $list = 'docs/settings-focus/v3/shot-pages.txt'
+          if (Test-Path $list) {
+            $pages = @(Get-Content $list | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
+            if ($pages.Count -gt 0) { $arguments += ('--settings-pages=' + ($pages -join ',')) }
+          }
+          Write-Output ('Arguments: ' + ($arguments -join ' '))
+          $process = Start-Process -FilePath $exe.FullName -ArgumentList $arguments -PassThru
+          if (-not $process.WaitForExit(1080000)) { $process.Kill($true); Write-Warning 'The settings shots did not finish in 18 minutes.' }
+          Write-Output "exit: $($process.ExitCode)"
+          Get-Content -LiteralPath (Join-Path $dir 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 200 | Write-Output
+          Write-Output ('Pictures: ' + @(Get-ChildItem -LiteralPath $dir -Filter *.png -ErrorAction SilentlyContinue).Count)
+      - name: Shrink the pictures
+        continue-on-error: true
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $dir = Join-Path $env:RUNNER_TEMP 'settings-shots'
+          $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+          $parameters = New-Object System.Drawing.Imaging.EncoderParameters 1
+          $parameters.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]86)
+          Get-ChildItem -LiteralPath $dir -Filter *.png -ErrorAction SilentlyContinue | ForEach-Object {
+            $image = [System.Drawing.Image]::FromFile($_.FullName)
+            $flat = New-Object System.Drawing.Bitmap $image.Width, $image.Height
+            $graphics = [System.Drawing.Graphics]::FromImage($flat)
+            $graphics.Clear([System.Drawing.Color]::Black)
+            $graphics.DrawImage($image, 0, 0, $image.Width, $image.Height)
+            $graphics.Dispose(); $image.Dispose()
+            $flat.Save([IO.Path]::ChangeExtension($_.FullName, '.jpg'), $codec, $parameters)
+            $flat.Dispose()
+          }
+      - name: Print the pictures into the log
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'settings-shots'
+          Get-ChildItem -LiteralPath $dir -Include *.jpg, *.txt -Recurse -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+            $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+            Write-Output "SHOT-BEGIN $($_.Name)"
+            for ($i = 0; $i -lt $text.Length; $i += 3000) { Write-Output ("SHOT|" + $text.Substring($i, [Math]::Min(3000, $text.Length - $i))) }
+            Write-Output "SHOT-END $($_.Name)"
+          }
+      - name: Upload the pictures
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: settings-shots
+          path: ${{ runner.temp }}/settings-shots/
+          retention-days: 14
