@@ -129,6 +129,8 @@ internal static class ThemePalette
         return IsSurfaceName(name) && settings?.SurfaceAccents?.GetValueOrDefault(name) is { } hex && IsRgb(hex) ? hex : null;
     }
 
+    internal static Color SharedAccent(Settings settings)=>Shared(settings);
+
     private static Color Shared(Settings? settings) => Parse(settings?.UiAccent ?? SettingsTheme.DefaultAccent);
 
     private static Color Parse(string hex)

@@ -16,7 +16,7 @@ public sealed partial class SettingsWindow
     internal SettingsBackdrop.Result MaterialResult {get;private set;}
     private void InitializeMaterial()
     {
-        SourceInitialized+=(_,_)=>ApplyMaterial();
+        SourceInitialized+=(_,_)=>{ApplyMaterial();ApplyWindowTransparency();};
         // Poll system material conditions only while the window is actually on screen; catch up once when it returns.
         materialTimer.Tick+=(_,_)=>ApplyMaterial();
         void Sync(){bool shown=IsLoaded&&IsVisible&&WindowState!=WindowState.Minimized;if(shown&&!materialTimer.IsEnabled){ApplyMaterial();materialTimer.Start();}else if(!shown)materialTimer.Stop();}

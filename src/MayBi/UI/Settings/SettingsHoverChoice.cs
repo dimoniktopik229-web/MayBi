@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Automation;
@@ -15,6 +16,8 @@ partial class SettingsWindow
     private readonly ConditionalWeakTable<ComboBox,object> hoverWired=new();
     // Choices whose selection rebuilds the page: hovering them would pull the pill from under the pointer.
     private readonly HashSet<string> hoverRebuilds=new(StringComparer.Ordinal);
+
+    private static readonly string[] HoverSkipped=["Running applications","Application labels","Display to configure"];
 
     // Mockup 2: resting on a pill shows that choice in the preview; leaving returns the chosen one.
     // It goes through the ordinary selection, so it only ever touches the draft, and a click keeps it.
@@ -53,7 +56,9 @@ partial class SettingsWindow
         };
         box.PreviewMouseMove+=(_,e)=>
         {
-            if(box.Style!=SettingsChoiceMenu.SegmentsStyle||hoverRebuilds.Contains(AutomationProperties.GetName(box)))return;
+            string shown=AutomationProperties.GetName(box);
+            // Choices that also change other values, or open another page, cannot be undone by re-selecting.
+            if(box.Style!=SettingsChoiceMenu.SegmentsStyle||hoverRebuilds.Contains(shown)||HoverSkipped.Any(name=>shown==Localization.Text(name)))return;
             var node=e.OriginalSource as DependencyObject;
             while(node is Visual && node is not ComboBoxItem)node=VisualTreeHelper.GetParent(node);
             int index=node is ComboBoxItem item?box.ItemContainerGenerator.IndexFromContainer(item):-1;

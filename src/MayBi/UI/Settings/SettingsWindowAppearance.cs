@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -45,6 +46,9 @@ public sealed partial class SettingsWindow
         // The pinned preview above already shows this window; the dials follow it, as in the mockup.
         AddArcDials(page,("Content scale",Math.Round(Draft.SettingsContentScale*100),65,150,v=>Draft.SettingsContentScale=v/100," %",5),
             ("Window transparency",Draft.SettingsWindowTransparency,0,40,v=>Draft.SettingsWindowTransparency=(int)v," %",5));
+        // Ctrl + wheel and the footer buttons move this dial too.
+        contentScaleDial=SettingTree(page).OfType<ArcDial>().FirstOrDefault();
+        if(contentScaleDial!=null)contentScaleDial.Unloaded+=(_,_)=>contentScaleDial=null;
         // The mockup's two rows under the dials.
         var density=new ComboBox{ItemsSource=new[]{Localization.Text("Spacious"),Localization.Text("Normal"),Localization.Text("Compact")},
             SelectedIndex=Array.IndexOf(RowDensities,Draft.SettingsRowDensity),Style=SettingsChoiceMenu.SegmentsStyle};
@@ -63,6 +67,7 @@ public sealed partial class SettingsWindow
         BuildAppearanceRows([Array.Find(AppearanceGroups,group=>group.Section=="Settings material")!],editors);
     }
 
+    private ArcDial? contentScaleDial;
     private static readonly string[] RowDensities=["Spacious","Normal","Compact"];
 
     private FrameworkElement WindowRow(string label,FrameworkElement control)

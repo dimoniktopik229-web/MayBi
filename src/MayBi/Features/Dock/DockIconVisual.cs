@@ -119,10 +119,12 @@ internal static class DockIconVisual
             }
         }
         var result=BitmapSource.Create(width,height,converted.DpiX,converted.DpiY,PixelFormats.Pbgra32,null,pixels,stride);result.Freeze();
+        // Only the latest accent is kept, so trying colours does not pile up bitmaps.
+        if(mode=="Accent")foreach(var old in System.Linq.Enumerable.ToArray(made.Keys))if(old.Item1=="Accent")made.Remove(old);
         return made[key]=result;
     }
     // The dock's own accent when it has one, otherwise the shared accent (the dock's factory white would tint nothing).
-    internal static Color TintAccent(Settings settings)=>ThemePalette.Accent(ThemePalette.Follows(ThemeSurface.Dock,settings)?ThemeSurface.Settings:ThemeSurface.Dock,settings);
+    internal static Color TintAccent(Settings settings)=>ThemePalette.Follows(ThemeSurface.Dock,settings)?ThemePalette.SharedAccent(settings):ThemePalette.Accent(ThemeSurface.Dock,settings);
     internal static void SetIdle(Border frame,bool idle,int duration)
     {
         if(IsShared(frame))idle=false;

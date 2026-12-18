@@ -143,7 +143,7 @@ internal static class PreferenceReset
         var restored=json.RootElement.Deserialize<Settings>()??throw new InvalidDataException("The preference backup is empty.");
         ThemePalette.Migrate(restored);
         var candidate=Clone(target);
-        foreach(string key in Keys(null))if(json.RootElement.TryGetProperty(key,out _) || (!ExpandedModePreferences.Contains(key) && !Categories["WidgetBuilder"].Contains(key) && !StartBackgroundPreferences.Contains(key) && !("CaptureQuality CaptureBitrateMbps CaptureCodec CaptureSystemEndpoint CaptureMicrophoneEndpoint CaptureMaximumHeight CaptureRecordingReserveMiB CaptureRecordingWarningMinutes CaptureMicrophoneProbeSeconds CaptureEraseMicrophoneProbeOnClose".Split(' ').Contains(key))))Copy(restored,candidate,key);
+        foreach(string key in Keys(null))if((json.RootElement.TryGetProperty(key,out _) || key is not (nameof(Settings.SettingsContentScale) or nameof(Settings.SettingsWindowTransparency) or nameof(Settings.SettingsWheelZoom) or nameof(Settings.SettingsRowDensity))) && (json.RootElement.TryGetProperty(key,out _) || (!ExpandedModePreferences.Contains(key) && !Categories["WidgetBuilder"].Contains(key) && !StartBackgroundPreferences.Contains(key) && !("CaptureQuality CaptureBitrateMbps CaptureCodec CaptureSystemEndpoint CaptureMicrophoneEndpoint CaptureMaximumHeight CaptureRecordingReserveMiB CaptureRecordingWarningMinutes CaptureMicrophoneProbeSeconds CaptureEraseMicrophoneProbeOnClose".Split(' ').Contains(key)))))Copy(restored,candidate,key);
         candidate.SurfaceAccents=restored.SurfaceAccents;candidate.ThemeMigrated=restored.ThemeMigrated;
         candidate.Normalize();return candidate;
     }

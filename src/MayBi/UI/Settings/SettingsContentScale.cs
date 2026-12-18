@@ -63,6 +63,7 @@ public sealed partial class SettingsWindow
 
     private void StepSettingsContentScale(int direction)
     {
+        if(comparingSaved)return; // Draft is the saved settings while comparing: nothing may be edited.
         double next=Math.Clamp(Math.Round(Draft.SettingsContentScale+direction*.05,12),
             Settings.MinSettingsContentScale,Settings.MaxSettingsContentScale);
         if(next==Draft.SettingsContentScale)return;
@@ -75,6 +76,7 @@ public sealed partial class SettingsWindow
         double scale=Draft.SettingsContentScale;
         if(settingsContentTransform.ScaleX==scale && settingsScaleLabel.Text.Length!=0)return;
         settingsContentTransform.ScaleX=settingsContentTransform.ScaleY=scale;
+        if(contentScaleDial!=null)contentScaleDial.Value=Math.Round(scale*100);
         settingsScaleLabel.Text=Localization.Format("{0:0} %",scale*100);
         decreaseSettingsScale.IsEnabled=scale>Settings.MinSettingsContentScale;
         increaseSettingsScale.IsEnabled=scale<Settings.MaxSettingsContentScale;
