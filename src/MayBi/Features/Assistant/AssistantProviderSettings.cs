@@ -109,6 +109,11 @@ Label(providerLibrary,"Saved connection to edit",list);chatPage.Children.Add(new
                 // A row of action buttons starts where row names start too.
                 if(child is WrapPanel buttons&&buttons.Children.Count>0&&buttons.Children.OfType<UIElement>().All(item=>item is Button)&&buttons.Margin.Left<44&&LogicalTreeHelper.GetParent(buttons) is StackPanel)
                 {buttons.Margin=new(46,Math.Max(buttons.Margin.Top,6),0,Math.Max(buttons.Margin.Bottom,6));continue;}
+                // Nested notes too, unless they sit in a row (a grid) or explain the heading just above them.
+                if(child is TextBlock{FontSize:<=13.5} nested&&nested.FontWeight<=FontWeights.Normal&&nested.Margin.Left<44
+                    &&LogicalTreeHelper.GetParent(nested) is StackPanel{Orientation:Orientation.Vertical} holder&&LogicalTreeHelper.GetParent(holder) is not (Grid or DockPanel or WrapPanel)
+                    &&!(holder.Children.IndexOf(nested)>0&&holder.Children[holder.Children.IndexOf(nested)-1] is TextBlock{FontSize:>=15}))
+                {nested.Margin=new(46,Math.Max(nested.Margin.Top,4),0,Math.Max(nested.Margin.Bottom,8));nested.FontSize=12;nested.MaxWidth=640;nested.HorizontalAlignment=HorizontalAlignment.Left;nested.TextWrapping=TextWrapping.Wrap;continue;}
                 if(child is TextBlock{FontSize:>=16.5} heading){heading.FontSize=15;heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(2,Math.Max(heading.Margin.Top,14),0,4);continue;}
                 if(child is Button{HorizontalAlignment:HorizontalAlignment.Stretch} action&&LogicalTreeHelper.GetParent(action) is StackPanel{Orientation:Orientation.Vertical})
                 {
