@@ -589,15 +589,21 @@ public sealed partial class SettingsWindow : StableWindow
         for(int i=0;i<s.Shortcuts.Count;i++)
         {
             var index=i;var shortcut=s.Shortcuts[i];
-            var row=new DockPanel{Margin=new(0,0,0,8)};
             var up=UI.CaptionButton("↑",()=>Move(s.Shortcuts,index,-1));UI.LocalizedName(up,"Move up");var down=UI.CaptionButton("↓",()=>Move(s.Shortcuts,index,1));UI.LocalizedName(down,"Move down");var buttons=UI.Row(up,down,UI.CaptionButton("Remove",()=> {s.Shortcuts.RemoveAt(index);Save();Navigate(current);}));
             ((Button)buttons.Children[0]).IsEnabled=i>0;((Button)buttons.Children[1]).IsEnabled=i<s.Shortcuts.Count-1;
-            DockPanel.SetDock(buttons,Dock.Right);row.Children.Add(buttons);
-            var detail=new StackPanel();detail.Children.Add(UI.Text(shortcut.Name));var target=UI.Text(shortcut.Target,10,UI.Muted);target.TextWrapping=TextWrapping.NoWrap;target.TextTrimming=TextTrimming.CharacterEllipsis;detail.Children.Add(target);row.Children.Add(detail);shortcuts.Children.Add(row);
+            // Template v3: each shortcut is a row: icon, its name and target, then move and remove on the right.
+            buttons.VerticalAlignment=VerticalAlignment.Center;foreach(var action in buttons.Children.OfType<Button>())action.Margin=new(4,0,0,0);
+            var title=RowTitle(shortcut.Name);title.Text=shortcut.Name;
+            var heading=RowHeading(RowBadge("Shortcuts",()=>Icons.Create("link",16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White)),title,"");
+            var target=UI.Text(shortcut.Target,12,SettingsTheme.Quiet);target.TextWrapping=TextWrapping.NoWrap;target.TextTrimming=TextTrimming.CharacterEllipsis;target.Margin=new(0,3,0,0);
+            ((Panel)heading.Children[1]).Children.Add(target);
+            shortcuts.Children.Add(RowFrame(RowLayout(heading,buttons)));
         }
         var name=UI.Input("Shortcut name","","e.g. Browser");var targetInput=UI.Input("Shortcut destination","","Application path, folder, or https:// URL");
-        shortcuts.Children.Add(UI.Caption("Shortcut name",12,UI.Muted));shortcuts.Children.Add(name);shortcuts.Children.Add(UI.Caption("Application, folder, or URL",12,UI.Muted));shortcuts.Children.Add(targetInput);
-        shortcuts.Children.Add(new WrapPanel{Children={UI.CaptionButton("Choose file",()=> {var dialog=new Microsoft.Win32.OpenFileDialog{Filter="Applications & files|*.*"};if(dialog.ShowDialog(this)==true){targetInput.Text=dialog.FileName;if(string.IsNullOrWhiteSpace(name.Text))name.Text=System.IO.Path.GetFileNameWithoutExtension(dialog.FileName);}}),UI.CaptionButton("Choose folder",()=> {var dialog=new Microsoft.Win32.OpenFolderDialog();if(dialog.ShowDialog(this)==true){targetInput.Text=dialog.FolderName;if(string.IsNullOrWhiteSpace(name.Text))name.Text=System.IO.Path.GetFileName(dialog.FolderName);}})}});
+        name.Width=300;name.Margin=new(0);targetInput.Width=300;targetInput.Margin=new(0);
+        shortcuts.Children.Add(RowFrame(RowLayout(RowHeading(RowBadge("Shortcut name",()=>Icons.Create("notes",16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White)),RowTitle("Shortcut name"),""),name)));
+        shortcuts.Children.Add(RowFrame(RowLayout(RowHeading(RowBadge("Application, folder, or URL",()=>Icons.Create("folder",16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White)),RowTitle("Application, folder, or URL"),""),targetInput)));
+        shortcuts.Children.Add(new WrapPanel{Margin=new(RowTextInset+2,8,0,4),Children={UI.CaptionButton("Choose file",()=> {var dialog=new Microsoft.Win32.OpenFileDialog{Filter="Applications & files|*.*"};if(dialog.ShowDialog(this)==true){targetInput.Text=dialog.FileName;if(string.IsNullOrWhiteSpace(name.Text))name.Text=System.IO.Path.GetFileNameWithoutExtension(dialog.FileName);}}),UI.CaptionButton("Choose folder",()=> {var dialog=new Microsoft.Win32.OpenFolderDialog();if(dialog.ShowDialog(this)==true){targetInput.Text=dialog.FolderName;if(string.IsNullOrWhiteSpace(name.Text))name.Text=System.IO.Path.GetFileName(dialog.FolderName);}})}});
         shortcuts.Children.Add(UI.CaptionButton("Add shortcut",()=>
         {
             if(string.IsNullOrWhiteSpace(name.Text) || string.IsNullOrWhiteSpace(targetInput.Text)){Accessibility.Announce(status,Localization.Text("Enter a name and destination first."));return;}
