@@ -153,10 +153,11 @@ internal static class LiquidGlass
         known.Local=local;known.Untransformed=untransformed;
         bool covered=Occluded(surface,area);
         known.Occluded=covered;
-        if(covered)return null;
+        if(covered){Explain(surface,"another window lies under it");return null;}
         var screen=Forms.Screen.FromRectangle(new System.Drawing.Rectangle((int)area.X,(int)area.Y,Math.Max(1,(int)area.Width),Math.Max(1,(int)area.Height)));
         var backdrop=For(screen);
-        if(backdrop==null)return null;
+        if(backdrop==null){Explain(surface,"the wallpaper picture is not ready or cannot be read");return null;}
+        Explain(surface,"");
         double pixelsPerDip=area.Width/Math.Max(1,size.Width);
         int strength=App.Current?.Settings?.LiquidGlassStrength??60;
         string key=$"{generation}|{backdrop.Key}|{area.X:0}|{area.Y:0}|{area.Width:0}|{area.Height:0}|{radius:0.#}|{strength}";
@@ -177,6 +178,15 @@ internal static class LiquidGlass
     }
 
     internal static int Generation=>generation;
+
+    private static string islandReason="";
+    private static int islandNotes;
+    private static void Explain(UIElement surface,string reason)
+    {
+        if(surface is not IslandSurface||reason==islandReason||islandNotes>=30)return;
+        islandReason=reason;if(reason.Length==0)return;
+        islandNotes++;App.Current?.Store?.Note("Island glass is off: "+reason+".");
+    }
 
     // Applied settings repaint every panel when a lens switch, the strength or the tint changed.
     private static bool attached;
@@ -213,6 +223,20 @@ internal static class LiquidGlass
     internal static BitmapSource? DemoBend(Forms.Screen screen,Rect device,double radius,double strength)
         =>For(screen) is {} b?Bend(b,device,radius,strength):null;
 
+    // For the design check in CI: the lens over a picture given as the whole monitor's wallpaper.
+    private static readonly ConditionalWeakTable<BitmapSource,Backdrop> previews=new();
+    internal static BitmapSource PreviewBend(BitmapSource wallpaper,Rect area,double radius,double strength)
+    {
+        var backdrop=previews.GetValue(wallpaper,image=>
+        {
+            var bgra=new FormatConvertedBitmap(image,PixelFormats.Bgra32,null,0);
+            int w=bgra.PixelWidth,h=bgra.PixelHeight;var pixels=new byte[w*h*4];bgra.CopyPixels(pixels,w*4,0);
+            var monitor=new Rect(0,0,w,h);
+            return new Backdrop("preview",pixels,w,h,monitor,monitor,Colors.Black,"Fill");
+        });
+        return Bend(backdrop,area,radius,strength);
+    }
+
     private static Backdrop? For(Forms.Screen screen)
     {
         string name=screen.DeviceName;
@@ -234,7 +258,9 @@ internal static class LiquidGlass
                         var placed=MayDockLibraryWallpaper.ImageBounds(source.Placement,result.Natural,source.Monitor,source.Desktop);
                         made=new(result.Key,pixels,w,h,placed,source.Monitor,source.Background,source.Placement);
                     }
-                    else made=new(result.Key,[],0,0,Rect.Empty,source.Monitor,source.Background,source.Placement);
+                    // A wallpaper file that could not be read (it is being rewritten) is not a black desktop:
+                    // panels keep their usual glass until the next change.
+                    else if(source.Path.Length==0)made=new(result.Key,[],0,0,Rect.Empty,source.Monitor,source.Background,source.Placement);
                 }
                 await dispatcher.InvokeAsync(()=>
                 {
@@ -252,6 +278,9 @@ internal static class LiquidGlass
     private static void Sample(Backdrop b,double x,double y,out double r,out double g,out double bl)
     {
         if(b.Width==0||b.Image.IsEmpty){r=b.Fill.R;g=b.Fill.G;bl=b.Fill.B;return;}
+        // A panel on the screen edge bends outward past the screen, where there is no picture: the edge pixel is
+        // repeated there. Without this the rim of the island and the capsules turned black.
+        x=OnMonitor(x,b.Monitor.Left,b.Monitor.Width);y=OnMonitor(y,b.Monitor.Top,b.Monitor.Height);
         double u=(x-b.Monitor.X-b.Image.X)*b.Width/b.Image.Width-.5,v=(y-b.Monitor.Y-b.Image.Y)*b.Height/b.Image.Height-.5;
         if(b.Placement=="Tile"){u=((u%b.Width)+b.Width)%b.Width;v=((v%b.Height)+b.Height)%b.Height;}
         else if(u<-1||v<-1||u>b.Width||v>b.Height){r=b.Fill.R;g=b.Fill.G;bl=b.Fill.B;return;}
@@ -264,6 +293,23 @@ internal static class LiquidGlass
         g=p[i00+1]*w00+p[i10+1]*w10+p[i01+1]*w01+p[i11+1]*w11;
         r=p[i00+2]*w00+p[i10+2]*w10+p[i01+2]*w01+p[i11+2]*w11;
     }
+
+    // One colour channel of the wallpaper at a point (0 blue, 1 green, 2 red), read like Sample.
+    private static double Channel(Backdrop b,double x,double y,int channel)
+    {
+        if(b.Width==0||b.Image.IsEmpty)return channel==0?b.Fill.B:channel==1?b.Fill.G:b.Fill.R;
+        x=OnMonitor(x,b.Monitor.Left,b.Monitor.Width);y=OnMonitor(y,b.Monitor.Top,b.Monitor.Height);
+        double u=(x-b.Monitor.X-b.Image.X)*b.Width/b.Image.Width-.5,v=(y-b.Monitor.Y-b.Image.Y)*b.Height/b.Image.Height-.5;
+        if(b.Placement=="Tile"){u=((u%b.Width)+b.Width)%b.Width;v=((v%b.Height)+b.Height)%b.Height;}
+        else if(u<-1||v<-1||u>b.Width||v>b.Height)return channel==0?b.Fill.B:channel==1?b.Fill.G:b.Fill.R;
+        int x0=(int)Math.Floor(u),y0=(int)Math.Floor(v);double fx=u-x0,fy=v-y0;
+        int xa=Math.Clamp(x0,0,b.Width-1),xb=Math.Clamp(x0+1,0,b.Width-1),ya=Math.Clamp(y0,0,b.Height-1),yb=Math.Clamp(y0+1,0,b.Height-1);
+        var p=b.Pixels;
+        return p[(ya*b.Width+xa)*4+channel]*(1-fx)*(1-fy)+p[(ya*b.Width+xb)*4+channel]*fx*(1-fy)
+              +p[(yb*b.Width+xa)*4+channel]*(1-fx)*fy+p[(yb*b.Width+xb)*4+channel]*fx*fy;
+    }
+
+    internal static double OnMonitor(double value,double start,double length)=>Math.Clamp(value,start+.5,start+Math.Max(.5,length-.5));
 
     // Signed distance to a rounded rectangle centred at the origin (negative inside) and its outward direction.
     internal static double Distance(double x,double y,double halfWidth,double halfHeight,double radius,out double nx,out double ny)
@@ -286,65 +332,160 @@ internal static class LiquidGlass
         double scale=Math.Min(1,Math.Min(1400/area.Width,420/area.Height));
         int w=Math.Max(2,(int)Math.Round(area.Width*scale)),h=Math.Max(2,(int)Math.Round(area.Height*scale));
         var pixels=new byte[w*h*4];
-        double hw=area.Width/2,hh=area.Height/2,cx=area.X+hw,cy=area.Y+hh;
-        radius=Math.Clamp(radius,0,Math.Min(hw,hh));
-        // The bending band follows the panel's thickness, so slim capsules and a tall dock both look like lenses.
-        double band=Math.Min(Math.Min(hw,hh)*.92,Math.Max(10,Math.Min(area.Width,area.Height)*.42));
-        double depth=band*(.55+1.1*strength);
+        var lens=LensShape.For(b.Monitor,area,radius,strength);
         Parallel.For(0,h,row=>
         {
             for(int col=0;col<w;col++)
             {
                 double x=area.X+(col+.5)/scale,y=area.Y+(row+.5)/scale;
-                double d=Distance(x-cx,y-cy,hw,hh,radius,out double nx,out double ny);
-                double inside=-d;
                 double r,g,bl;
-                if(inside<band)
-                {
-                    double t=1-Math.Max(0,inside)/band;
-                    double bend=t*t*t*depth;
-                    // Red bends a little more than blue, which gives the thin colour fringe at the rim.
-                    Sample(b,x+nx*bend*1.10,y+ny*bend*1.10,out r,out _,out _);
-                    Sample(b,x+nx*bend,y+ny*bend,out _,out g,out _);
-                    Sample(b,x+nx*bend*.90,y+ny*bend*.90,out _,out _,out bl);
-                    // The rim itself is brighter where the light is caught.
-                    double lift=1+.10*t*t;
-                    r*=lift;g*=lift;bl*=lift;
-                }
+                if(!lens.At(x,y,scale,out var bend))Sample(b,x,y,out r,out g,out bl);
                 else
                 {
-                    // The middle magnifies a touch, as a real slab of glass does.
-                    Sample(b,cx+(x-cx)*.975,cy+(y-cy)*.975,out r,out g,out bl);
+                    // A rim pixel covers more of the picture than one sample reads; a few samples across the rim
+                    // average it, so lines and letters squeezed there stay smooth instead of breaking into steps.
+                    r=0;g=0;bl=0;
+                    // Thick glass also softens what it bends: the samples alternate a little to each side along
+                    // the rim, more toward the edge, so the bevel reads as frosted without extra samples.
+                    int count=Math.Max(bend.Taps,bend.Soft>.3?2:1);
+                    for(int tap=0;tap<count;tap++)
+                    {
+                        double along=bend.Shift+((tap+.5)/count-.5)*bend.Footprint;
+                        double side=count>1?(tap%2==0?-.7:.7)*bend.Soft:0;
+                        double ox=-bend.Ny*side,oy=bend.Nx*side;
+                        // Red bends a hair more than blue: a thin colour fringe, not a rainbow.
+                        r+=Channel(b,x+bend.Nx*along*(1+LensShape.Fringe)+ox,y+bend.Ny*along*(1+LensShape.Fringe)+oy,2);
+                        g+=Channel(b,x+bend.Nx*along+ox,y+bend.Ny*along+oy,1);
+                        bl+=Channel(b,x+bend.Nx*along*(1-LensShape.Fringe)+ox,y+bend.Ny*along*(1-LensShape.Fringe)+oy,0);
+                    }
+                    double shade=bend.Lift/count;
+                    r*=shade;g*=shade;bl*=shade;
+                    // Light caught inside the bevel: a soft glow on the side facing the light, a fainter one opposite.
+                    r+=(255-r)*bend.Glow;g+=(255-g)*bend.Glow;bl+=(255-bl)*bend.Glow;
                 }
+                // Glass deepens colour a little, as a slab of it does.
+                double lum=.2126*r+.7152*g+.0722*bl;
+                r=lum+(r-lum)*Vibrance;g=lum+(g-lum)*Vibrance;bl=lum+(bl-lum)*Vibrance;
                 int i=(row*w+col)*4;
                 pixels[i]=(byte)Math.Clamp(bl,0,255);pixels[i+1]=(byte)Math.Clamp(g,0,255);pixels[i+2]=(byte)Math.Clamp(r,0,255);pixels[i+3]=255;
             }
         });
+        // A touch of frost over the whole panel, so it reads as glass and not as a hole in the screen,
+        // while letters and lines behind stay readable.
+        Soften(pixels,w,h,(.3+.6*Math.Clamp(strength,0,1))*scale);
         var bitmap=BitmapSource.Create(w,h,96,96,PixelFormats.Bgra32,null,pixels,w*4);
         bitmap.Freeze();
         return bitmap;
     }
 
-    // The bright edge that sells the effect: strong at the top left, faint at the bottom right.
+    private const double Vibrance=1.12;
+
+    // A small Gaussian blur (five taps each way) of the colour channels, in place.
+    private static void Soften(byte[] pixels,int w,int h,double sigma)
+    {
+        if(sigma<.15)return;
+        Span<double> k=stackalloc double[5];double sum=0;
+        for(int i=0;i<5;i++){k[i]=Math.Exp(-(i-2)*(i-2)/(2*sigma*sigma));sum+=k[i];}
+        for(int i=0;i<5;i++)k[i]/=sum;
+        double k0=k[0],k1=k[1],k2=k[2];
+        var line=new byte[pixels.Length];
+        Parallel.For(0,h,row=>
+        {
+            int start=row*w*4;
+            for(int col=0;col<w;col++)
+                for(int c=0;c<3;c++)
+                {
+                    int a=Math.Max(0,col-2),b=Math.Max(0,col-1),d=Math.Min(w-1,col+1),e=Math.Min(w-1,col+2);
+                    double v=k0*(pixels[start+a*4+c]+pixels[start+e*4+c])+k1*(pixels[start+b*4+c]+pixels[start+d*4+c])+k2*pixels[start+col*4+c];
+                    line[start+col*4+c]=(byte)(v+.5);
+                }
+        });
+        Parallel.For(0,h,row=>
+        {
+            int a=Math.Max(0,row-2)*w*4,b=Math.Max(0,row-1)*w*4,m=row*w*4,d=Math.Min(h-1,row+1)*w*4,e=Math.Min(h-1,row+2)*w*4;
+            for(int col=0;col<w;col++)
+                for(int c=0;c<3;c++)
+                {
+                    int o=col*4+c;
+                    double v=k0*(line[a+o]+line[e+o])+k1*(line[b+o]+line[d+o])+k2*line[m+o];
+                    pixels[m+o]=(byte)(v+.5);
+                }
+        });
+    }
+
+    // The shape of the lens for one panel, in device pixels. Only a bevel along the rim bends the picture;
+    // the middle shows it as it is, so there is no seam where the bevel ends. The bend grows smoothly from
+    // nothing at the bevel's inner edge to its full reach at the rim. Corners bend at least as round as the
+    // bevel is wide, so the bend turns smoothly around them instead of folding along the diagonal. A side
+    // that touches the screen edge (a capsule or an island hanging from the top) is not a glass edge: the
+    // shape carries on past it, so nothing is pulled in from beyond the screen there.
+    internal readonly record struct LensShape(double Cx,double Cy,double HalfWidth,double HalfHeight,double Corner,double Band,double Reach,double Frost)
+    {
+        internal const double Fringe=.045;
+
+        internal readonly record struct Rim(double Nx,double Ny,double Shift,double Footprint,int Taps,double Lift,double Soft,double Glow);
+
+        internal static LensShape For(Rect monitor,Rect area,double radius,double strength)
+        {
+            double hw=area.Width/2,hh=area.Height/2;
+            radius=Math.Clamp(radius,0,Math.Max(0,Math.Min(hw,hh)));
+            // A slim capsule and a tall card both get a rim in proportion to their thickness, but a large card
+            // does not turn into a fishbowl: the bevel stays near the corner rounding.
+            double band=Math.Min(Math.Min(hw,hh)*.75,Math.Min(Math.Max(8,Math.Min(area.Width,area.Height)*.30),Math.Max(14,radius*1.2)));
+            band=Math.Max(1,band);
+            double reach=band*(.30+.75*Math.Clamp(strength,0,1));
+            double extra=band+radius+2;
+            double left=area.Left-(area.Left<=monitor.Left+1?extra:0),right=area.Right+(area.Right>=monitor.Right-1?extra:0);
+            double top=area.Top-(area.Top<=monitor.Top+1?extra:0),bottom=area.Bottom+(area.Bottom>=monitor.Bottom-1?extra:0);
+            double halfWidth=(right-left)/2,halfHeight=(bottom-top)/2;
+            double corner=Math.Min(Math.Max(radius,band),Math.Min(halfWidth,halfHeight));
+            return new(left+halfWidth,top+halfHeight,halfWidth,halfHeight,corner,band,reach,.6+1.6*Math.Clamp(strength,0,1));
+        }
+
+        // False in the flat middle. Otherwise the outward direction, how far to read outward, how much of the
+        // picture across the rim one output pixel covers, how many samples that needs, and the rim's light.
+        internal bool At(double x,double y,double scale,out Rim point)
+        {
+            double inside=-Distance(x-Cx,y-Cy,HalfWidth,HalfHeight,Corner,out double nx,out double ny);
+            if(inside>=Band){point=default;return false;}
+            double t=1-Math.Max(0,inside)/Band;
+            double squeeze=1+Reach*2*t/Band;
+            double footprint=squeeze/Math.Max(.01,scale);
+            int taps=Math.Clamp((int)Math.Ceiling(footprint),1,4);
+            double f=t*t;
+            // Thickness: the side of the bevel facing the light is lighter, the far side a little darker.
+            double lift=1+f*(.03+.07*Math.Max(0,-ny)-.05*Math.Max(0,ny));
+            // The light comes from the top left; its echo shows on the bottom right.
+            double facing=nx*-.55+ny*-.83;
+            double near=Math.Max(0,1-Math.Max(0,inside)/(Band*.55));
+            double glow=near*near*(.12*Math.Max(0,facing)+.05*Math.Max(0,-facing));
+            point=new(nx,ny,Reach*f,footprint,taps,lift,Frost*f,glow);
+            return true;
+        }
+    }
+
+    // The bright edge that sells the effect: a crisp line of light, strong at the top left, an echo at the
+    // bottom right and almost nothing on the sides, a soft glow just inside it, and a faint dark line outside
+    // so the panel keeps its outline on bright wallpaper. No flat sheen: it greyed the top of every panel.
     internal static void DrawRim(DrawingContext dc,Geometry contour,Rect bounds)
     {
-        var light=new LinearGradientBrush{StartPoint=new(0,0),EndPoint=new(1,1)};
-        light.GradientStops.Add(new(Color.FromArgb(220,255,255,255),0));
-        light.GradientStops.Add(new(Color.FromArgb(40,255,255,255),.35));
-        light.GradientStops.Add(new(Color.FromArgb(18,255,255,255),.65));
-        light.GradientStops.Add(new(Color.FromArgb(150,255,255,255),1));
-        light.Freeze();
-        var sheen=new LinearGradientBrush{StartPoint=new(.5,0),EndPoint=new(.5,1)};
-        sheen.GradientStops.Add(new(Color.FromArgb(46,255,255,255),0));
-        sheen.GradientStops.Add(new(Color.FromArgb(0,255,255,255),.45));
-        sheen.Freeze();
         dc.PushClip(contour);
-        dc.DrawRectangle(sheen,null,bounds);
-        dc.DrawGeometry(null,new Pen(light,2.4),contour);
+        dc.DrawGeometry(null,RimLine,contour);
+        dc.DrawGeometry(null,RimGlow,contour);
         dc.Pop();
-        var shade=new Pen(new SolidColorBrush(Color.FromArgb(60,0,0,0)),.6);shade.Freeze();
-        dc.DrawGeometry(null,shade,contour);
+        dc.DrawGeometry(null,RimShade,contour);
     }
+    private static Pen Frozen(Pen pen){pen.Freeze();return pen;}
+    private static LinearGradientBrush Diagonal(params (byte Alpha,double At)[] stops)
+    {
+        var brush=new LinearGradientBrush{StartPoint=new(0,0),EndPoint=new(1,1)};
+        foreach(var (alpha,at) in stops)brush.GradientStops.Add(new(Color.FromArgb(alpha,255,255,255),at));
+        brush.Freeze();return brush;
+    }
+    // Pens are drawn on the contour and clipped to it, so half of each width shows inside.
+    private static readonly Pen RimLine=Frozen(new(Diagonal((210,0),(40,.28),(14,.5),(40,.72),(130,1)),2));
+    private static readonly Pen RimGlow=Frozen(new(Diagonal((34,0),(0,.35),(0,.65),(18,1)),7));
+    private static readonly Pen RimShade=Frozen(new(new SolidColorBrush(Color.FromArgb(50,0,0,0)),.6));
 
     // True when another program's window lies between this panel and the desktop.
     private static bool Occluded(Visual surface,Rect area)

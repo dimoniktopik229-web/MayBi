@@ -94,6 +94,7 @@ public sealed partial class App : Application
     internal void FlushPreferenceEditors()=>overlay?.FlushPreferenceEditors();
     // Countdown completions route through the shared notification manager.
     internal void OpenVoice()=>overlay?.OpenFeaturePage("voice");
+    internal WindowPins? PinnedWindows { get; private set; }
     internal WindowBorderController? WindowBorders { get; private set; }
     public event Action? SettingsChanged;
     public event Action? Updated;
@@ -105,6 +106,7 @@ public sealed partial class App : Application
     {
         // A maybi:// setup link is handled before every other argument and never mixed with them.
         if(SetupLinkInbox.TryHandle(args))return;
+        if(CaptureExitTests.TryRunProbe(args))return;
         if(LocalMediaRegistration.TryHandle(args))return;
         if(TryRemoveSteamExplorerRegistration(args))return;
         if(args.Length>0&&args[0]=="--wallpaper-web-host")
@@ -247,6 +249,7 @@ public sealed partial class App : Application
         if(!diagnosticMode)MonitoringPolicy.ApplyStartup(Settings);
         Motion.Configure(Settings);
         if (!diagnosticMode && WindowBorderController.IsSupported) WindowBorders = new(this);
+        if(!diagnosticMode)PinnedWindows=new(this);
         InitializeNativeRunDialog();
         InitializeNativeSettingsStyler();
         InitializeSteamExplorer();
@@ -629,6 +632,7 @@ public sealed partial class App : Application
         Safe(()=>LibraryHotkey?.Dispose());
         Safe(()=>HotCorners?.Dispose());
         Safe(()=>ExplorerStyle?.Dispose());
+        Safe(()=>PinnedWindows?.Dispose());
         Safe(()=>WindowBorders?.Dispose());
         Safe(()=>nativeRunDialog?.Dispose());
         Safe(()=>nativeSettingsStyler?.Dispose());

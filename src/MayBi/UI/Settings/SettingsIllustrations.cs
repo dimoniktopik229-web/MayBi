@@ -107,6 +107,7 @@ internal static class SettingsIllustrations
         Shortcuts|link|Shortcut|Choose the apps, folders and websites you want to open quickly.
         Smart warnings|warning-triangle|Warning|Set thresholds for low disk space, memory pressure and stalled apps.
         Stage groups|stage-stack|StageGroups|Choose separate thumbnails or compact stacks for window groups.
+        Always on top|settings-pin|StageLive|Choose the border of windows pinned above others.
         Stage look|image|Shape|Choose card shapes, the highlight and the order of Stage previews.
         Stage placement and visibility|stage-stack|StageRail|Choose the side and when the Stage rail stays visible.
         Stage thumbnails|image|StageLive|Set thumbnail size, titles, minimized windows and live previews.

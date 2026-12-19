@@ -179,7 +179,6 @@ internal static class ExternalAppIcons
             using var stream=await logo.OpenReadAsync();
             using var source=stream.AsStreamForRead();using var copy=new MemoryStream();await source.CopyToAsync(copy);copy.Position=0;
             var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=96;bitmap.StreamSource=copy;bitmap.EndInit();image=DisplayThumbnail.Detach(bitmap);
-            if(OpaqueCorner((BitmapSource)image))lock(cache)fullBleed.Add(appId);
         }
         catch{/* Desktop/system senders may expose their icon only through registration. */}
         if(!Store(appId,image))await LoadByIdAsync(appId);
@@ -187,7 +186,25 @@ internal static class ExternalAppIcons
     private static bool Store(string appId,ImageSource? image)
     {
         if(image==null)return false;
-        lock(cache){cache[appId]=image;if(image is BitmapSource bitmap&&OpaqueCorner(bitmap))fullBleed.Add(appId);}return true;
+        bool plate=image is BitmapSource source&&OpaqueCorner(source);
+        // Many logos carry wide empty margins and showed as a speck in a dark circle.
+        if(!plate&&image is BitmapSource glyph)image=Trim(glyph);
+        lock(cache){cache[appId]=image;if(plate)fullBleed.Add(appId);}return true;
+    }
+    // The visible part of a logo, kept square so it is not stretched.
+    internal static BitmapSource Trim(BitmapSource bitmap)
+    {
+        var converted=new FormatConvertedBitmap(bitmap,PixelFormats.Bgra32,null,0);
+        int width=converted.PixelWidth,height=converted.PixelHeight;var pixels=new byte[width*height*4];converted.CopyPixels(pixels,width*4,0);
+        int left=width,top=height,right=-1,bottom=-1;
+        for(int y=0;y<height;y++)
+            for(int x=0;x<width;x++)
+                if(pixels[(y*width+x)*4+3]>24){left=Math.Min(left,x);right=Math.Max(right,x);top=Math.Min(top,y);bottom=Math.Max(bottom,y);}
+        if(right<0)return bitmap;
+        int side=Math.Min(Math.Max(right-left+1,bottom-top+1),Math.Min(width,height));
+        if(side>=Math.Min(width,height))return bitmap;
+        int cropX=Math.Clamp((left+right+1-side)/2,0,width-side),cropY=Math.Clamp((top+bottom+1-side)/2,0,height-side);
+        var cropped=new CroppedBitmap(converted,new System.Windows.Int32Rect(cropX,cropY,side,side));cropped.Freeze();return cropped;
     }
     private static async Task<ImageSource?> RegisteredIcon(string appId)
     {

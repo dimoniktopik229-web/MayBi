@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace MayBi;
 public sealed partial class OverlayWindow
@@ -48,7 +49,7 @@ public sealed partial class OverlayWindow
     }
     private void HideNotice()
     {
-        noticeShowing=false;noticeRevision=0;bannerShowing=false;bannerTimer.Stop();
+        noticeShowing=false;noticeRevision=0;bannerShowing=false;bannerTimer.Stop();surface.Reading=false;
         if(noticeCard!=null)visuals.Children.Remove(noticeCard);
         noticeCard=null;noticeQueue=null;noticeRepeats=null;noticeNext=null;
     }
@@ -70,6 +71,9 @@ public sealed partial class OverlayWindow
         card.VerticalAlignment=VerticalAlignment.Top;
         card.HorizontalAlignment=HorizontalAlignment.Center;
         noticeCard=card;
+        // No plate inside the island: a second, darker card with a grey rim read as a black box.
+        if(!Accessibility.HighContrast)card.Background=Brushes.Transparent;
+        surface.Reading=true;
         visuals.Children.Add(card);compact.IsHitTestVisible=false;compact.Opacity=0;Show();Dimensions();
         motion.Go(surface,IslandSurface.SurfaceWidthProperty,width,app.Settings.AnimationMs);
         // Refit when hover, queue controls or scaled text change the number of lines.

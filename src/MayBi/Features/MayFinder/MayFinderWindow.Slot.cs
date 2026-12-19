@@ -107,7 +107,7 @@ internal sealed partial class MayFinderWindow
             "Volume" when app.Audio.Available=>app.Audio.Muted?0:app.Audio.Volume,
             "Focus" when app.Session.Focus.Remaining(now)>0=>app.Session.Focus.Progress(now),
             "Timer" when app.Session.Timer.Remaining(now)>0=>app.Session.Timer.Progress(now),
-            "Battery" when System.Windows.Forms.SystemInformation.PowerStatus.BatteryLifePercent is >=0 and <=1 and var charge=>charge,
+            "Battery" when BatteryLevel(System.Windows.Forms.SystemInformation.PowerStatus.BatteryChargeStatus,System.Windows.Forms.SystemInformation.PowerStatus.BatteryLifePercent) is {} charge=>charge,
             _=>null
         };
         if(slotBody!=null)MayFinderCapsuleVisual.Show(slotBody,slotSource,reading,level,app.Audio.Muted,slotSource=="Network"?Widgets.NetworkHistory:null);
@@ -123,6 +123,9 @@ internal sealed partial class MayFinderWindow
         var power=System.Windows.Forms.SystemInformation.PowerStatus;
         return BatterySlotText(power.BatteryChargeStatus,power.BatteryLifePercent);
     }
+    // A desktop without a battery reports 100 %, which must not draw a full level line.
+    internal static double? BatteryLevel(System.Windows.Forms.BatteryChargeStatus status,float value)=>
+        status==System.Windows.Forms.BatteryChargeStatus.Unknown||status.HasFlag(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery)||value is <0 or >1?null:value;
     internal static string BatterySlotText(System.Windows.Forms.BatteryChargeStatus status,float value)
     {
         if(status==System.Windows.Forms.BatteryChargeStatus.Unknown)return Localization.Text("Unavailable");

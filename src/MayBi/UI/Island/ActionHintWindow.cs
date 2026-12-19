@@ -19,7 +19,10 @@ internal sealed class ActionHintWindow : StableWindow
     private const int ExtendedStyles = -20, ToolWindow = 0x80, NoActivate = 0x08000000;
     private const uint PositionWithoutActivation = 0x0010 | 0x0200;
     private const double OpenWidth = 340;
-    private readonly Border root = new() { BorderThickness = new(1, 0, 1, 1), Background = Brushes.Transparent };
+    // The same plate as the activity capsules: their material, rounding and typeface.
+    private readonly Border root = MayFinderAppearance.Card(new Grid(), Radius, false);
+    private const double Radius = 17, OpenRadius = 22;
+    private double corner = Radius;
     private readonly TranslateTransform reveal = new();
     private readonly DispatcherTimer foldTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private HwndSource? source;
@@ -40,7 +43,10 @@ internal sealed class ActionHintWindow : StableWindow
         WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.Manual;
         AllowsTransparency = true; Background = Brushes.Transparent; Focusable = false;
-        root.RenderTransform = reveal;
+        root.RenderTransform = reveal; root.Tag = "MayFinderPreserve";
+        if (root is SurfaceBorder glass) glass.Liquid = "Capsules";
+        FontFamily = MayFinderWidgets.NetworkFont;
+        MayFinderGlass.Attach(this, Radius, () => new RectangleGeometry(new Rect(0, 0, Math.Max(0, ActualWidth), Math.Max(0, ActualHeight)), corner, corner));
         Content = root;
         MouseEnter += (_, _) => { foldTimer.Stop(); PointerChanged?.Invoke(true); SetUnfolded(true); };
         MouseLeave += (_, _) => { PointerChanged?.Invoke(false); foldTimer.Stop(); foldTimer.Start(); };
@@ -84,16 +90,16 @@ internal sealed class ActionHintWindow : StableWindow
         double scale = Native.Scale(screen);
         double miniHeight = Math.Max(24, Math.Round(island.Height / scale));
         bool bottom = edge == "Bottom";
-        double radius = unfolded ? 22 : miniHeight / 2;
-        root.CornerRadius = bottom ? new(radius, radius, 0, 0) : new(0, 0, radius, radius);
-        root.Background = fill; root.BorderBrush = UI.Brush("#18FFFFFF");
+        corner = unfolded ? OpenRadius : Math.Min(Radius, miniHeight / 2);
+        root.CornerRadius = new(corner);
+        root.Background = MayFinderAppearance.Capsule;
         string key = hint.Id + "|" + hint.Title + "|" + hint.Detail + "|" + hint.Button + "|" + unfolded + "|" + hints.Count + "|" + index + "|" + busy + "|" + miniHeight;
         if (key != builtKey)
         {
             builtKey = key;
             root.Child = unfolded ? BuildOpen(hints, index, busy) : BuildMini(hints, hint, miniHeight);
         }
-        root.Padding = unfolded ? new(14, 10, 12, 12) : new(12, 0, 14, 0);
+        root.Padding = unfolded ? new(14, 10, 12, 12) : new(7, 0, 14, 0);
         root.Width = unfolded ? OpenWidth : double.NaN;
         root.Height = unfolded ? double.NaN : miniHeight;
         root.Measure(new Size(unfolded ? OpenWidth : double.PositiveInfinity, double.PositiveInfinity));
@@ -111,6 +117,7 @@ internal sealed class ActionHintWindow : StableWindow
             Show();
         }
         Place(target);
+        MayFinderGlass.QueueShape(this);
     }
 
     internal void Dismiss()
@@ -159,13 +166,17 @@ internal sealed class ActionHintWindow : StableWindow
 
     internal static Rect? CompanionSlot(Rect island, Rect display, double scale) => PowerDropPlacement.Place(island, display, scale)?.Bounds;
 
-    private static readonly Color Accent = Color.FromRgb(0xFF, 0xB4, 0x54);
+    private static Brush Accent => Application.Current?.TryFindResource("Accent") as Brush ?? SystemColors.HighlightBrush;
 
+    // A bold glyph on a round tint of the theme accent, like the readings in the capsules.
     private static FrameworkElement HintIcon(ActionHint hint)
     {
-        var icon = Icons.Create(hint.Icon, 15, new SolidColorBrush(Accent));
-        icon.VerticalAlignment = VerticalAlignment.Center;
-        return icon;
+        var glyph = Icons.Create(hint.Icon, 14, Accent);
+        if (glyph is Viewbox { Child: Canvas canvas })
+            foreach (var child in canvas.Children)
+                if (child is System.Windows.Shapes.Path stroke && stroke.StrokeThickness > 0) stroke.StrokeThickness *= 1.35;
+        var tint = Accent.Clone(); tint.Opacity = .2;
+        return new Border { Width = 24, Height = 24, CornerRadius = new(12), Background = tint, Child = glyph, VerticalAlignment = VerticalAlignment.Center };
     }
 
     // One line, always whole: icon, short title and a small count when there is more than one thing to do.
@@ -173,10 +184,10 @@ internal sealed class ActionHintWindow : StableWindow
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand, Background = Brushes.Transparent };
         var icon = HintIcon(hint); icon.Margin = new(0, 0, 8, 0); row.Children.Add(icon);
-        var title = UI.Text(hint.Title, 12.5); title.FontWeight = FontWeights.SemiBold; title.TextWrapping = TextWrapping.NoWrap; row.Children.Add(title);
+        var title = UI.Text(hint.Title, 12.5, MayFinderAppearance.Ink); title.FontWeight = FontWeights.SemiBold; title.TextWrapping = TextWrapping.NoWrap; title.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(title);
         if (hints.Count > 1)
         {
-            var count = UI.Text("+" + (hints.Count - 1), 10.5, new SolidColorBrush(Accent)); count.FontWeight = FontWeights.Bold; count.Margin = new(8, 0, 0, 0); count.TextWrapping = TextWrapping.NoWrap; row.Children.Add(count);
+            var count = UI.Text("+" + (hints.Count - 1), 10.5, Accent); count.FontWeight = FontWeights.Bold; count.Margin = new(8, 0, 0, 0); count.TextWrapping = TextWrapping.NoWrap; count.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(count);
         }
         row.ToolTip = hint.Detail;
         System.Windows.Automation.AutomationProperties.SetName(row, hint.Title + ". " + hint.Detail);
@@ -193,25 +204,25 @@ internal sealed class ActionHintWindow : StableWindow
         top.ColumnDefinitions.Add(new() { Width = GridLength.Auto }); top.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new() { Width = GridLength.Auto }); top.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         var icon = HintIcon(hint); icon.Margin = new(0, 0, 8, 0); top.Children.Add(icon);
-        var title = UI.Text(hint.Title, 12.5); title.FontWeight = FontWeights.SemiBold; title.TextWrapping = TextWrapping.NoWrap; title.TextTrimming = TextTrimming.CharacterEllipsis;
+        var title = UI.Text(hint.Title, 12.5, MayFinderAppearance.Ink); title.FontWeight = FontWeights.SemiBold; title.TextWrapping = TextWrapping.NoWrap; title.VerticalAlignment = VerticalAlignment.Center; title.TextTrimming = TextTrimming.CharacterEllipsis;
         Grid.SetColumn(title, 1); top.Children.Add(title);
         if (hints.Count > 1)
         {
-            var counter = UI.Text((index + 1) + "/" + hints.Count, 10.5, new SolidColorBrush(Accent)); counter.FontWeight = FontWeights.Bold; counter.Margin = new(8, 0, 4, 0); counter.TextWrapping = TextWrapping.NoWrap;
+            var counter = UI.Text((index + 1) + "/" + hints.Count, 10.5, Accent); counter.FontWeight = FontWeights.Bold; counter.Margin = new(8, 0, 4, 0); counter.TextWrapping = TextWrapping.NoWrap;
             counter.Cursor = Cursors.Hand; counter.Background = Brushes.Transparent; counter.ToolTip = Localization.Format("{0} of {1} · click for the next", index + 1, hints.Count);
             counter.MouseLeftButtonUp += (_, e) => { e.Handled = true; NextRequested?.Invoke(); };
             Grid.SetColumn(counter, 2); top.Children.Add(counter);
         }
         var hide = Small("x", "Hide", () => HideRequested?.Invoke(id)); Grid.SetColumn(hide, 3); top.Children.Add(hide);
         column.Children.Add(top);
-        var detail = UI.Text(hint.Detail, 11.5, UI.Muted); detail.LineHeight = 17; detail.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; detail.Margin = new(23, 6, 0, 10);
+        var detail = UI.Text(hint.Detail, 11.5, MayFinderAppearance.Muted); detail.LineHeight = 17; detail.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; detail.Margin = new(32, 6, 0, 10);
         column.Children.Add(detail);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(23, 0, 0, 0) };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(32, 0, 0, 0) };
         var primary = UI.Button(busy ? Localization.Text("Working…") : hint.Button, () => RunRequested?.Invoke(id), true);
-        primary.IsEnabled = !busy; primary.MinHeight = 28; primary.Padding = new(14, 3, 14, 3); primary.Tag = new CornerRadius(14); primary.Margin = new(0, 0, 8, 0);
+        primary.IsEnabled = !busy; IslandNoticeStyle.Pill(primary, true); primary.Margin = new(0, 0, 8, 0);
         actions.Children.Add(primary);
         var later = UI.CaptionButton("Later", () => SnoozeRequested?.Invoke(id));
-        later.MinHeight = 28; later.Padding = new(12, 3, 12, 3); later.Tag = new CornerRadius(14); later.Background = UI.Brush("#14FFFFFF"); later.BorderThickness = new(0); later.Foreground = UI.Muted;
+        IslandNoticeStyle.Pill(later); later.BorderThickness = new(0);
         later.ToolTip = Localization.Text("Remind in 1 hour");
         actions.Children.Add(later);
         column.Children.Add(actions);
@@ -222,7 +233,7 @@ internal sealed class ActionHintWindow : StableWindow
     private static Button Small(string icon, string name, Action action)
     {
         var button = Icons.Button(icon, name, action, false, 24);
-        button.Content = Icons.Create(icon, 12, UI.Muted); button.Padding = new(0); button.Margin = new(0);
+        button.Content = Icons.Create(icon, 12, MayFinderAppearance.Muted); button.Padding = new(0); button.Margin = new(0);
         button.Background = Brushes.Transparent; button.BorderThickness = new(0); button.VerticalAlignment = VerticalAlignment.Center;
         return button;
     }

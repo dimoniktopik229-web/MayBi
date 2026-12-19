@@ -39,10 +39,10 @@ internal static class SelfTests
         GameBoostTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         SettingsPresetFileTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         SetupShareLinkTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
-        PresetScheduleTests.Run(Test);CursorTrailTests.Run(Test);UiSoundTests.Run(Test);FrameGlowTests.Run(Test);DockAttentionTests.Run(Test);PrivacyDotTests.Run(Test);FocusDimTests.Run(Test);WindowMotionTests.Run(Test);
+        PresetScheduleTests.Run(Test);CursorTrailTests.Run(Test);UiSoundTests.Run(Test);FrameGlowTests.Run(Test);DockAttentionTests.Run(Test);PrivacyDotTests.Run(Test);WindowPinTests.Run(Test);FocusDimTests.Run(Test);WindowMotionTests.Run(Test);
         CaptureToolsTests.Run(Test);
         LocalMediaEditTests.Run(Test); MediaTimelineProjectTests.Run(Test); BundledFFmpegTests.Run(Test); SceneHostPayloadTests.Run(Test);
-        CaptureExpansionTests.Run(Test);CustomWidgetTests.Run(Test);OrganizationFeatureTests.Run(Test);
+        CaptureExpansionTests.Run(Test);CaptureExitTests.Run(Test);CustomWidgetTests.Run(Test);OrganizationFeatureTests.Run(Test);
         CustomWidgetBuilderPlacementTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         ModeFeaturesTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         DesktopToolsTests.Run((name,pass)=>Test(name,()=>Assert(pass)));

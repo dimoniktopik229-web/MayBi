@@ -159,7 +159,7 @@ public sealed partial class Settings
         // Imported preferences cannot enable the upstream updater in this fork.
         AutoCheckUpdates=false;AutoDownloadUpdates=false;
         if(MayFinderStyle is not ("Glass" or "Dark" or "Light" or "System"))MayFinderStyle="Glass";
-        NormalizeActivityTools();NormalizeDesktopTools();NormalizePetCharacter();CaptureRecordingFps=CaptureRecordingFps==60?60:30;CaptureRecordingCountdown=CaptureRecordingCountdown==0?0:3;CaptureRecordingFolder??="";CaptureOcrLanguage=string.IsNullOrWhiteSpace(CaptureOcrLanguage)?"auto":CaptureOcrLanguage;NormalizeLanguageAccessibility();NormalizeStartMenu();NormalizeMonitoringPerformance();NormalizeGameBoost();NormalizeMonitoringPlacement();NormalizeWallpapers();NormalizeWallpaperRotation();NormalizeDesktopEffects();NormalizeCursors();NormalizeCursorTrail();NormalizeWindowMotion();NormalizeDockAttention();NormalizePrivacyDot();NormalizeFocusDim();NormalizeFrameGlow();NormalizeLiquidGlass();NormalizeUiSounds();PetReactionChance=Math.Clamp(PetReactionChance,0,100);PetReactionCooldownSeconds=Math.Clamp(PetReactionCooldownSeconds,10,600);if(PowerTimerAppearance is not ("Auto" or "Liquid" or "Spring" or "Quiet"))PowerTimerAppearance="Auto";
+        NormalizeActivityTools();NormalizeDesktopTools();NormalizePetCharacter();CaptureRecordingFps=CaptureRecordingFps==60?60:30;CaptureRecordingCountdown=CaptureRecordingCountdown==0?0:3;CaptureRecordingFolder??="";CaptureOcrLanguage=string.IsNullOrWhiteSpace(CaptureOcrLanguage)?"auto":CaptureOcrLanguage;NormalizeLanguageAccessibility();NormalizeStartMenu();NormalizeMonitoringPerformance();NormalizeGameBoost();NormalizeMonitoringPlacement();NormalizeWallpapers();NormalizeWallpaperRotation();NormalizeDesktopEffects();NormalizeCursors();NormalizeCursorTrail();NormalizeWindowMotion();NormalizeDockAttention();NormalizePrivacyDot();NormalizeWindowPin();NormalizeFocusDim();NormalizeFrameGlow();NormalizeLiquidGlass();NormalizeUiSounds();PetReactionChance=Math.Clamp(PetReactionChance,0,100);PetReactionCooldownSeconds=Math.Clamp(PetReactionCooldownSeconds,10,600);if(PowerTimerAppearance is not ("Auto" or "Liquid" or "Spring" or "Quiet"))PowerTimerAppearance="Auto";
         if(Array.IndexOf(SettingsBackdrop.Choices,SettingsMaterial)<0)SettingsMaterial="";
         SettingsContentScale=Clamp(SettingsContentScale,MinSettingsContentScale,MaxSettingsContentScale,1);
         SettingsWindowTransparency=Math.Clamp(SettingsWindowTransparency,0,40);
@@ -277,6 +277,12 @@ public sealed partial class Store
     public void Save<T>(string name,T value)
         =>SaveDocument(name,value);
     private static readonly object logGate=new();
+    // A short diagnostic line in the same local log; not an error.
+    public void Note(string message)
+    {
+        try{lock(logGate)File.AppendAllText(Path.Combine(DirectoryPath,"errors.log"),DateTimeOffset.Now+" NOTE "+message+Environment.NewLine);}
+        catch{}
+    }
     public void Log(Exception ex)
     {
         PrivateDiagnostics.Record(DiagnosticStage.Application,PrivateDiagnostics.Classify(ex));

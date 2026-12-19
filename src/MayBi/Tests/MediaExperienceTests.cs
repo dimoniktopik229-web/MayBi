@@ -35,6 +35,7 @@ internal static class MediaExperienceTests
         LyricsProviderTests.Run(test);
         LyricsAutomaticTests.Run(test);
         LyricsRomajiTests.Run(test);
+        LyricsTrackStateTests.Run(test);
         test("Visible lyrics run an animation clock only while timed lines need playback updates",()=>
         {
             Assert(LyricsViewDemand.NeedsClock(true,false,true,true,true,3));

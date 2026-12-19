@@ -83,6 +83,9 @@ internal sealed partial class IslandSurface : FrameworkElement
     // The live island follows the liquid-glass switch; previews in Settings leave this empty.
     internal string? Liquid {get;set;}
     public bool Notch {get;set;}=true;
+    // Text is being read on the island (a notice): it gets the dense body of an opened panel.
+    public bool Reading {get=>reading;set{if(reading==value)return;reading=value;InvalidateVisual();}}
+    private bool reading;
     public static readonly DependencyProperty FillProperty=DependencyProperty.Register(nameof(Fill),typeof(Brush),typeof(IslandSurface),new FrameworkPropertyMetadata(Brushes.Black,FrameworkPropertyMetadataOptions.AffectsRender));
     public Brush Fill {get=>(Brush)GetValue(FillProperty);set=>SetValue(FillProperty,value);}
     public Geometry Contour {get;private set;}=Geometry.Empty;
@@ -121,7 +124,7 @@ internal sealed partial class IslandSurface : FrameworkElement
             {
                 // Liquid glass: the sharp, bent wallpaper, a light veil of the island colour, the ambient light, then the rim.
                 context.PushClip(Contour);context.DrawImage(bent,area);
-                bool opened=SurfaceHeight>=180;context.PushOpacity(opened?Math.Max(LiquidGlass.Tint,.92):LiquidGlass.Tint);context.DrawGeometry(Body,null,Contour);
+                bool opened=Reading||SurfaceHeight>=180;context.PushOpacity(opened?Math.Max(LiquidGlass.Tint,.92):LiquidGlass.Tint);context.DrawGeometry(Body,null,Contour);
                 if(albumBrush!=null&&!Motion.SimplifyEffects)context.DrawRectangle(albumBrush,null,area);
                 context.Pop();
                 DrawAmbient(context);context.Pop();

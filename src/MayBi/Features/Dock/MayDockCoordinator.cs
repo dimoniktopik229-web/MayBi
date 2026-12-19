@@ -218,6 +218,27 @@ internal sealed partial class MayDockCoordinator:IDisposable
         var live=snapshot.Select(s=>s.Identity).ToHashSet();
         readNotifications.RemoveWhere(id=>!live.Contains(id));
         UpdateSurfaces();
+        ResolveSenderTargets();
+    }
+    // AppId -> program, or "" when the shell knows none. Looked up once per app, off the UI thread.
+    private readonly Dictionary<string,string> senderTargets=new(StringComparer.OrdinalIgnoreCase);
+    private bool resolvingTargets;
+    private async void ResolveSenderTargets()
+    {
+        if(resolvingTargets||fixture||headless)return;
+        var wanted=senders.Where(DockAttention.NeedsTarget).Select(s=>s.Identity.AppId).Where(id=>!senderTargets.ContainsKey(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if(wanted.Length==0)return;
+        resolvingTargets=true;
+        try
+        {
+            var found=await ShellWorker.Run(()=>wanted.Select(id=>(Id:id,Path:DockWindowCatalog.AppTarget(id)??"")).ToArray());
+            if(disposed)return;
+            foreach(var (id,path) in found)senderTargets[id]=path;
+            UpdateSurfaces();
+        }
+        catch(Exception ex){if(!disposed)app.Store.Log(ex);}
+        finally{resolvingTargets=false;}
+        if(!disposed&&senders.Any(s=>DockAttention.NeedsTarget(s)&&!senderTargets.ContainsKey(s.Identity.AppId)))ResolveSenderTargets();
     }
     // A running window on another display can provide the exe for a .lnk pin.
     private void ResolveSenders()
@@ -226,6 +247,7 @@ internal sealed partial class MayDockCoordinator:IDisposable
         {
             var sender=senders[i];
             if(sender.Exe.Length!=0||string.IsNullOrWhiteSpace(sender.Identity.AppId))continue;
+            if(senderTargets.TryGetValue(sender.Identity.AppId,out var target)&&target.Length!=0){senders[i]=sender with{Exe=target};continue;}
             var win=windows.FirstOrDefault(w=>string.Equals(w.AppId,sender.Identity.AppId,StringComparison.OrdinalIgnoreCase)
                 &&!string.IsNullOrWhiteSpace(w.Path));
             if(win!=null)senders[i]=sender with{Exe=win.Path};
@@ -256,6 +278,8 @@ internal sealed partial class MayDockCoordinator:IDisposable
             dock.Closed+=(_,_)=>{DeregisterShellHookWindow(hwnd);if(!source.IsDisposed)source.RemoveHook(Hook);};
         };
     }
+    // Isolated previews only: the shell hook is not registered for fixtures.
+    internal void DiagnosticFlash(IntPtr target){if(!fixture)throw new InvalidOperationException();Flash(target);}
     internal bool Attention(DockWindow w)=>flashing.TryGetValue(w.Handle,out var pid)&&pid==w.Pid;
     private void Flash(IntPtr target)
     {
@@ -339,6 +363,7 @@ internal sealed partial class MayDockCoordinator:IDisposable
         }
         return overridden;
     }
+    internal void RefreshPins()=>UpdateSurfaces();
     internal void RefreshAfterAction(){visibility.Request();Request();}
     internal void RequestStageVisibility()=>visibility.Request();
     internal void Open(Shortcut shortcut)

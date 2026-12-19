@@ -827,6 +827,8 @@
       "AppId": null
     }
   ],
+  "HighlightPinnedWindows": true,
+  "PinnedWindowColor": "Accent",
   "MayStageEnabled": true,
   "MayStageIncludeMinimized": true,
   "MayStageMonitor": "",
