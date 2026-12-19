@@ -289,6 +289,21 @@ internal static class LiquidGlass
         r=p[i00+2]*w00+p[i10+2]*w10+p[i01+2]*w01+p[i11+2]*w11;
     }
 
+    // One colour channel of the wallpaper at a point (0 blue, 1 green, 2 red), read like Sample.
+    private static double Channel(Backdrop b,double x,double y,int channel)
+    {
+        if(b.Width==0||b.Image.IsEmpty)return channel==0?b.Fill.B:channel==1?b.Fill.G:b.Fill.R;
+        x=OnMonitor(x,b.Monitor.Left,b.Monitor.Width);y=OnMonitor(y,b.Monitor.Top,b.Monitor.Height);
+        double u=(x-b.Monitor.X-b.Image.X)*b.Width/b.Image.Width-.5,v=(y-b.Monitor.Y-b.Image.Y)*b.Height/b.Image.Height-.5;
+        if(b.Placement=="Tile"){u=((u%b.Width)+b.Width)%b.Width;v=((v%b.Height)+b.Height)%b.Height;}
+        else if(u<-1||v<-1||u>b.Width||v>b.Height)return channel==0?b.Fill.B:channel==1?b.Fill.G:b.Fill.R;
+        int x0=(int)Math.Floor(u),y0=(int)Math.Floor(v);double fx=u-x0,fy=v-y0;
+        int xa=Math.Clamp(x0,0,b.Width-1),xb=Math.Clamp(x0+1,0,b.Width-1),ya=Math.Clamp(y0,0,b.Height-1),yb=Math.Clamp(y0+1,0,b.Height-1);
+        var p=b.Pixels;
+        return p[(ya*b.Width+xa)*4+channel]*(1-fx)*(1-fy)+p[(ya*b.Width+xb)*4+channel]*fx*(1-fy)
+              +p[(yb*b.Width+xa)*4+channel]*(1-fx)*fy+p[(yb*b.Width+xb)*4+channel]*fx*fy;
+    }
+
     internal static double OnMonitor(double value,double start,double length)=>Math.Clamp(value,start+.5,start+Math.Max(.5,length-.5));
 
     // Signed distance to a rounded rectangle centred at the origin (negative inside) and its outward direction.
@@ -324,21 +339,19 @@ internal static class LiquidGlass
                 {
                     // A rim pixel covers more of the picture than one sample reads; a few samples across the rim
                     // average it, so lines and letters squeezed there stay smooth instead of breaking into steps.
-                    r=0;g=0;bl=0;int count=0;
-                    // Thick glass also softens what it bends: a little blur along the rim, growing toward the edge.
-                    int sides=bend.Soft>.3?1:0;
-                    for(int tap=0;tap<bend.Taps;tap++)
+                    r=0;g=0;bl=0;
+                    // Thick glass also softens what it bends: the samples alternate a little to each side along
+                    // the rim, more toward the edge, so the bevel reads as frosted without extra samples.
+                    int count=Math.Max(bend.Taps,bend.Soft>.3?2:1);
+                    for(int tap=0;tap<count;tap++)
                     {
-                        double along=bend.Shift+((tap+.5)/bend.Taps-.5)*bend.Footprint;
-                        for(int side=-sides;side<=sides;side++,count++)
-                        {
-                            double ox=-bend.Ny*side*bend.Soft,oy=bend.Nx*side*bend.Soft;
-                            // Red bends a hair more than blue: a thin colour fringe, not a rainbow.
-                            Sample(b,x+bend.Nx*along*(1+LensShape.Fringe)+ox,y+bend.Ny*along*(1+LensShape.Fringe)+oy,out double rr,out _,out _);
-                            Sample(b,x+bend.Nx*along+ox,y+bend.Ny*along+oy,out _,out double gg,out _);
-                            Sample(b,x+bend.Nx*along*(1-LensShape.Fringe)+ox,y+bend.Ny*along*(1-LensShape.Fringe)+oy,out _,out _,out double bb);
-                            r+=rr;g+=gg;bl+=bb;
-                        }
+                        double along=bend.Shift+((tap+.5)/count-.5)*bend.Footprint;
+                        double side=count>1?(tap%2==0?-.7:.7)*bend.Soft:0;
+                        double ox=-bend.Ny*side,oy=bend.Nx*side;
+                        // Red bends a hair more than blue: a thin colour fringe, not a rainbow.
+                        r+=Channel(b,x+bend.Nx*along*(1+LensShape.Fringe)+ox,y+bend.Ny*along*(1+LensShape.Fringe)+oy,2);
+                        g+=Channel(b,x+bend.Nx*along+ox,y+bend.Ny*along+oy,1);
+                        bl+=Channel(b,x+bend.Nx*along*(1-LensShape.Fringe)+ox,y+bend.Ny*along*(1-LensShape.Fringe)+oy,0);
                     }
                     double shade=bend.Lift/count;
                     r*=shade;g*=shade;bl*=shade;
