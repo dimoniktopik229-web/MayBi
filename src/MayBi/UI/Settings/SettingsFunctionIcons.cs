@@ -21,7 +21,7 @@ public sealed partial class SettingsWindow
         var track=new Border{Child=symbols,CornerRadius=new(18),Padding=new(3,3,1,1),BorderThickness=new(1),HorizontalAlignment=HorizontalAlignment.Left};
         track.SetResourceReference(Border.BackgroundProperty,"SettingsChoiceSurface");track.SetResourceReference(Border.BorderBrushProperty,"SettingsChoiceBorder");
         var restore=GeneralAction("Restore default icon","Restore default icon",()=>{if(choice.SelectedIndex<0)return;Draft.FunctionIcons.Remove(entries[choice.SelectedIndex].Id);Save();Update();});
-        var symbolRow=RowLayout(RowHeading(badgeHost,current,""),track,below:true);
+        var symbolRow=RowLayout(RowHeading(badgeHost,current,""),new Grid{Children={track}},below:true);
         var symbolBody=new StackPanel{Children={symbolRow}};
         restore.Margin=new(RowTextInset,10,0,0);symbolBody.Children.Add(restore);
         root.Children.Add(RowFrame(symbolBody));
