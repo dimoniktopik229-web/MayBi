@@ -67,7 +67,7 @@ public sealed partial class SettingsWindow
             };
             MayFinderAppearance.Apply(host);
             // Switches keep the settings window's own on and off colors, like every other row (template v3).
-            if(!Accessibility.HighContrast)foreach(string key in new[]{"CheckedFill","CheckedText","SwitchKnob","TrackFill"})host.Resources.Remove(key);
+            if(!Accessibility.HighContrast)foreach(string key in new[]{"CheckedFill","CheckedText","SwitchKnob","TrackFill"}){host.Resources.Remove(key);tool.Resources.Remove(key);}
         }
         chooser.SelectionChanged+=(_,_)=>{if(chooser.SelectedIndex>=0){route=entries[chooser.SelectedIndex].Id;Render();}};
         root.Unloaded+=(_,_)=>context?.Close();Render();return root;
