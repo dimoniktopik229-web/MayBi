@@ -162,9 +162,13 @@ public sealed partial class SettingsWindow
             Draft.FileManagerProvider, value => { Draft.FileManagerProvider = value; Update(); });
         UI.LocalizedName(provider, "File manager");
         AutomationProperties.SetAutomationId(provider, "file-manager-provider");
-        explorerDetails.Children.Add(UI.Caption("File manager", 12, SettingsTheme.Bone));
-        explorerDetails.Children.Add(provider);
-        explorerDetails.Children.Add(UI.Caption("The selected file manager is used after Apply changes. Windows integration is optional.", 11, SettingsTheme.Quiet));
+        // One v3 row: badge, name and note on the left, the choice on the right (mockup v3).
+        // The supplement already starts where row names start; the row's badge goes back to the left edge.
+        state.Margin = new(2, 0, 0, 6);
+        var managerRow = RowFrame(RowLayout(RowHeading(RowBadge("File manager"), RowTitle("File manager"),
+            "The selected file manager is used after Apply changes. Windows integration is optional."), provider));
+        managerRow.Margin = new(-RowTextInset, 0, 0, 0);
+        explorerDetails.Children.Add(managerRow);
         supplements["explorerReplacement"] = explorerDetails;
 
         void Update()

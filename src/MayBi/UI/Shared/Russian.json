@@ -10916,5 +10916,6 @@
   "Show active devices at the edge of the closed island. Hover for app names.": "На краю закрытого острова видны активные устройства. Наведите указатель, чтобы узнать приложения.",
   "Include microphone use when the indicator is on.": "Показывать использование микрофона, когда индикатор включён.",
   "Camera and microphone": "Камера и микрофон",
-  "Camera": "Камера"
+  "Camera": "Камера",
+  "Forecast source": "Источник прогноза"
 }

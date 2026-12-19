@@ -88,12 +88,13 @@ public sealed partial class SettingsWindow
         header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         header.ColumnDefinitions.Add(new());
         var illustration=HomeImage(HomeBitmap("status.png"));
-        illustration.Width=68;
-        illustration.Height=62;
+        illustration.Width=40;
+        illustration.Height=36;
         illustration.Margin=new(0,0,10,0);
         header.Children.Add(illustration);
-        var labels=HomeTileLabels(Localization.Text("Feature status"),"Review music, chat, voice, timed lyrics and weather.",17);
-        foreach(var label in labels.Children.OfType<TextBlock>())label.TextAlignment=TextAlignment.Center;
+        var labels=HomeTileLabels(Localization.Text("Feature status"),"Review music, chat, voice, timed lyrics and weather.",14);
+        // A quiet row under the sections, not a banner (mockup v3-8).
+        foreach(var label in labels.Children.OfType<TextBlock>()){label.TextAlignment=TextAlignment.Left;label.HorizontalAlignment=HorizontalAlignment.Left;}
         Grid.SetColumn(labels,1);
         header.Children.Add(labels);
         var expander=new Expander

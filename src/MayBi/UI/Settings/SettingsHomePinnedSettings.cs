@@ -22,7 +22,7 @@ public sealed partial class SettingsWindow
         add.MinHeight=28;add.Padding=new(10,3,10,4);
         ToolTipService.SetShowOnDisabled(add,true);
 
-        var heading=HomeSectionHeading("Pinned settings");
+        var heading=HomeSectionHeading("Pinned");
         heading.Margin=new(2,0,10,0);
         var hint=UI.Caption("Changes apply right here",12,SettingsTheme.Quiet);
         hint.VerticalAlignment=VerticalAlignment.Center;
@@ -87,13 +87,7 @@ public sealed partial class SettingsWindow
                     var dialCard=ArcDialCard(slider.Title,slider.Get(Draft),slider.Min,slider.Max,value=>{slider.Set(Draft,value);homeHeroPaint?.Invoke();},slider.Unit,slider.Step);
                     AutomationProperties.SetAutomationId(SettingTree(dialCard).OfType<ArcDial>().Single(),"home-pins:edit:"+pin.Id);
                     actions.Margin=new(0,4,6,0);
-                    // Mockup v3-8: the same full-size dial card as on its own page while the pins fit in one row.
-                    // More rows show the dials a size smaller, so recent pages and sections stay on screen.
-                    if(ids.Count>2)
-                    {
-                        dialCard.Padding=new(12,5,12,5);
-                        dialCard.LayoutTransform=new System.Windows.Media.ScaleTransform(.8,.8);
-                    }
+                    // Mockup v3-8: the same full-size dial card as on its own page, however many pins there are.
                     body=new Grid{Children={dialCard,actions}};
                 }
                 else
@@ -101,7 +95,7 @@ public sealed partial class SettingsWindow
                     actions.Margin=new(0,2,6,0);
                     var editorCard=new Border
                     {
-                        Background=HomeSurface(),BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(14),Padding=new(12,3,12,3),
+                        Background=HomeSurface(),BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(14),Padding=new(16,3,16,3),
                         Child=HomePinEditor(pin)
                     };
                     body=new Grid{Children={editorCard,actions}};
@@ -170,7 +164,12 @@ public sealed partial class SettingsWindow
             case HomePinToggle toggle:
                 var check=Check(pin.Title,toggle.Get(Draft),value=>{toggle.Set(Draft,value);homeHeroPaint?.Invoke();});
                 AutomationProperties.SetAutomationId(check,"home-pins:edit:"+pin.Id);
-                return check;
+                // A switch pin reads like a dial card's head: badge, name and note, the switch on the right.
+                string note=SettingDescription(pin.Title);
+                check.Content=null;check.Margin=new(0);check.VerticalAlignment=VerticalAlignment.Center;
+                var switchRow=RowLayout(RowHeading(RowBadge(pin.Title),RowTitle(pin.Title),note),check);
+                switchRow.Margin=new(0,10,0,10);
+                return switchRow;
             case HomePinChoice choice:
                 var choiceRow=new StackPanel{Margin=new(0,4,0,4)};
                 choiceRow.Children.Add(UI.Caption(pin.Title,12));

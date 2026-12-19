@@ -67,9 +67,33 @@ public sealed partial class SettingsWindow
     private Border StudioRow(string title,FrameworkElement? control,string help="",bool below=true)
     {
         if(control is Panel chips&&below)chips.Margin=new(0);
+        control=TrackChips(control);
         var row=RowFrame(RowLayout(RowHeading(RowBadge(title),RowTitle(title),help),control,below));
         AutomationProperties.SetAutomationId(row,"studio-row:"+title);
         return row;
+    }
+
+    // Word chips sit in one rounded track, like the segmented choices of mockup v3-1, instead of loose outlined pills.
+    private static FrameworkElement? TrackChips(FrameworkElement? control)
+    {
+        static bool Words(WrapPanel panel)=>panel.Children.Count>1&&panel.Children.OfType<UIElement>().All(child=>child is Button{Content:TextBlock});
+        static Border Track(WrapPanel chips)
+        {
+            foreach(var chip in chips.Children.OfType<Button>()){chip.BorderThickness=new(0);chip.Margin=new(0,1,2,1);chip.MinHeight=30;chip.Padding=new(13,5,13,6);chip.Tag=new CornerRadius(15);}
+            var margin=chips.Margin;chips.Margin=new(0);
+            var track=new Border{Child=chips,CornerRadius=new(18),Padding=new(3,2,1,2),BorderThickness=new(1),HorizontalAlignment=HorizontalAlignment.Left,Margin=margin};
+            track.SetResourceReference(Border.BackgroundProperty,"SettingsChoiceSurface");
+            track.SetResourceReference(Border.BorderBrushProperty,"SettingsChoiceBorder");
+            MayFinderAppearance.Preserve(track);
+            return track;
+        }
+        if(control is WrapPanel alone&&Words(alone))return Track(alone);
+        if(control is StackPanel stack)
+            foreach(var chips in stack.Children.OfType<WrapPanel>().Where(Words).ToArray())
+            {
+                int at=stack.Children.IndexOf(chips);stack.Children.RemoveAt(at);stack.Children.Insert(at,Track(chips));
+            }
+        return control;
     }
 
     private static TextBlock StudioNote(string text)
@@ -96,6 +120,12 @@ public sealed partial class SettingsWindow
             if(name==null)continue;
             int at=body.Children.IndexOf(anchor);
             body.Children.RemoveAt(at);
+            // A row that already carries its icon (a number row) only gets the row frame.
+            if(anchor is Grid ready&&ready.Children.OfType<Grid>().Any(heading=>heading.ColumnDefinitions.Count==2&&heading.ColumnDefinitions[0].Width.Value==RowTextInset))
+            {
+                var framed=RowFrame(anchor);framed.SetBinding(VisibilityProperty,new Binding(nameof(Visibility)){Source=anchor});
+                body.Children.Insert(at,framed);continue;
+            }
             var badge=RowBadge(name);badge.Margin=new(0,0,RowTextInset-badge.Width,0);
             DockPanel.SetDock(badge,Dock.Left);
             var row=RowFrame(new DockPanel{Children={badge,anchor}});

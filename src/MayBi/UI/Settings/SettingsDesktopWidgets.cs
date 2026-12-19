@@ -16,21 +16,20 @@ public sealed partial class SettingsWindow
     private Border DesktopWidgetStarters(Settings settings,Action<CustomWidgetDefinition> select,out Action refresh)
     {
         var body=new StackPanel();
-        body.Children.Add(UI.Caption("Desktop widgets are separate from island tabs. Changes stay in the draft until Apply.",12,SettingsTheme.Quiet));
-        body.Children.Add(UI.Caption("Previews use sample readings.",11,SettingsTheme.Quiet));
-        var gallery=new WrapPanel{Margin=new(0,10,0,0)};body.Children.Add(gallery);
+        // v3 rows: icon, name and what the widget shows; Edit and the switch on the right.
+        // The wide preview above the tabs shows the selected widget, so rows carry no thumbnails.
+        var note=UI.Caption("Desktop widgets are separate from island tabs. Changes stay in the draft until Apply.",12,SettingsTheme.Quiet);
+        note.Margin=new(RowTextInset+2,0,0,4);note.TextWrapping=TextWrapping.Wrap;body.Children.Add(note);
+        var toggles=new System.Collections.Generic.List<CheckBox>();
+        void Limit()
+        {
+            foreach(var toggle in toggles)
+                if(toggle.Tag is string id)toggle.IsEnabled=FindDesktopStarter(settings,id)!=null||settings.CustomIslandWidgets.Count<12;
+        }
         foreach(var template in WidgetTemplates.Where(item=>item.Blocks.Length>0))
         {
             var existing=FindDesktopStarter(settings,template.Id);
-            var sample=existing??CreateDesktopStarter(template.Id);
-            var content=new StackPanel();
-            content.Children.Add(UI.Caption(template.Name,14));
-            content.Children.Add(UI.Caption(template.Description,11,SettingsTheme.Quiet));
-            var preview=CustomWidgetBuilderPreview.Card(settings,sample);
-            preview.IsHitTestVisible=false;
-            var image=new Viewbox{Child=preview,Stretch=Stretch.Uniform,Width=200,Height=100,HorizontalAlignment=HorizontalAlignment.Left,Margin=new(0,8,0,8)};
-            content.Children.Add(image);
-            var enabled=new CheckBox{Content=Localization.Text("Show widget"),IsChecked=existing?.Enabled==true,Margin=new(0,2,0,4),IsEnabled=existing!=null||settings.CustomIslandWidgets.Count<12};
+            var enabled=new CheckBox{IsChecked=existing?.Enabled==true,VerticalAlignment=VerticalAlignment.Center,IsEnabled=existing!=null||settings.CustomIslandWidgets.Count<12};
             UI.LocalizedName(enabled,template.Name);
             AutomationProperties.SetAutomationId(enabled,"desktop-widget-starter:"+template.Id);
             enabled.Click+=(_,_)=>
@@ -42,10 +41,9 @@ public sealed partial class SettingsWindow
                     widget=CreateDesktopStarter(template.Id);settings.CustomIslandWidgets.Add(widget);
                 }
                 widget.Enabled=enabled.IsChecked==true;select(widget);
-                foreach(var toggle in gallery.Children.OfType<Border>().SelectMany(card=>((StackPanel)card.Child).Children.OfType<CheckBox>()))
-                    if(toggle.Tag is string id)toggle.IsEnabled=FindDesktopStarter(settings,id)!=null||settings.CustomIslandWidgets.Count<12;
+                Limit();
             };
-            enabled.Tag=template.Id;content.Children.Add(enabled);
+            enabled.Tag=template.Id;toggles.Add(enabled);
             var edit=UI.CaptionButton("Edit widget",()=>
             {
                 var widget=FindDesktopStarter(settings,template.Id);
@@ -58,18 +56,18 @@ public sealed partial class SettingsWindow
                 select(widget);enabled.IsChecked=widget.Enabled;
             });
             AutomationProperties.SetAutomationId(edit,"desktop-widget-edit:"+template.Id);
-            content.Children.Add(edit);
-            gallery.Children.Add(new Border{Child=content,Width=232,Padding=new(12),Margin=new(0,0,8,8),CornerRadius=new(12),Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.Line,BorderThickness=new(1)});
+            edit.Margin=new(0,0,14,0);edit.VerticalAlignment=VerticalAlignment.Center;
+            var controls=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+            controls.Children.Add(edit);controls.Children.Add(enabled);
+            string icon=template.Icon;
+            body.Children.Add(RowFrame(RowLayout(RowHeading(RowBadge(template.Name,()=>Icons.Create(icon,16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White)),
+                RowTitle(template.Name),template.Description),controls)));
         }
         refresh=()=>
         {
-            foreach(var toggle in gallery.Children.OfType<Border>().SelectMany(card=>((StackPanel)card.Child).Children.OfType<CheckBox>()))
-                if(toggle.Tag is string id)
-                {
-                    var widget=FindDesktopStarter(settings,id);
-                    toggle.IsChecked=widget?.Enabled==true;
-                    toggle.IsEnabled=widget!=null||settings.CustomIslandWidgets.Count<12;
-                }
+            foreach(var toggle in toggles)
+                if(toggle.Tag is string id)toggle.IsChecked=FindDesktopStarter(settings,id)?.Enabled==true;
+            Limit();
         };
         return Section("Desktop widget starters",body);
     }

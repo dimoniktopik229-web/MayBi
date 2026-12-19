@@ -92,6 +92,11 @@ public sealed partial class SettingsWindow
     }
     private void WeatherSettingsPage()
     {
-        page.Children.Add(Section("Weather",new WeatherView(app,true,Draft,Save)));
+        page.Children.Add(Section("Weather",new WeatherView(app,true,Draft,Save,(title,glyph,control,detail)=>
+        {
+            var heading=RowHeading(RowBadge(title,()=>Icons.Create(glyph,16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White)),RowTitle(title),"");
+            if(detail!=null){detail.Margin=new(0,3,0,0);((Panel)heading.Children[1]).Children.Add(detail);}
+            return RowFrame(RowLayout(heading,control));
+        })));
     }
 }

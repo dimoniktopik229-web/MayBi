@@ -51,7 +51,9 @@ internal sealed class WeatherView : UserControl
     private int revision;
     private DateTimeOffset checkedAt;
     private WeatherSnapshot? shown;
-    internal WeatherView(App app,bool configure=false,Settings? draft=null,Action? stage=null)
+    // Settings pass a row builder so the page uses the v3 rows: icon, name and note, control on the right.
+    internal delegate FrameworkElement SettingsRow(string title,string glyph,FrameworkElement control,FrameworkElement? detail);
+    internal WeatherView(App app,bool configure=false,Settings? draft=null,Action? stage=null,SettingsRow? row=null)
     {
         this.app=app;settings=draft??app.Settings;this.stage=stage;
         AutomationProperties.SetAutomationId(this,"WeatherView");
@@ -88,7 +90,7 @@ internal sealed class WeatherView : UserControl
         selector.SetResourceReference(Border.BackgroundProperty,"ControlFill");
         var header=MinimalWidgets.Header(title,UI.Row(selector,choose));
         header.Margin=new(0,4,0,14);
-        page.Children.Add(header);
+        if(row==null)page.Children.Add(header);
         var searchRow=new DockPanel();
         find=UI.CaptionButton("Search",()=>_=Search());
         find.Tag=new CornerRadius(18);find.FontWeight=FontWeights.SemiBold;find.FontSize=12;
@@ -105,15 +107,26 @@ internal sealed class WeatherView : UserControl
         searchHint.TextWrapping=TextWrapping.NoWrap;searchHint.TextTrimming=TextTrimming.CharacterEllipsis;
         searchHost.Children.Add(searchHint);
         search.TextChanged+=(_,_)=>searchHint.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
-        searchRow.Children.Add(searchHost);location.Children.Add(searchRow);
+        searchRow.Children.Add(searchHost);
+        if(row==null)location.Children.Add(searchRow);
+        else
+        {
+            title.Children.Remove(city);
+            city.FontSize=12;city.FontWeight=FontWeights.Normal;city.Foreground=SettingsTheme.Quiet;city.TextWrapping=TextWrapping.Wrap;
+            searchRow.Width=360;
+            location.Children.Add(row("Weather city","weather",searchRow,city));
+            page.Children.Add(row("Weather temperature units","sun",Detach(selector),null));
+        }
         search.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){_=Search();e.Handled=true;}};
         var list=UI.Scroll(results);list.Tag="panel-content-scroll";list.MaxHeight=150;location.Children.Add(list);
-        location.Margin=new(0,0,0,12);page.Children.Add(location);
+        location.Margin=new(0,0,0,row==null?12:0);page.Children.Insert(row==null?page.Children.Count:0,location);
+        if(row!=null)list.Margin=new(46,0,0,8);
         hourCard=UI.Card(null,ForecastLabel(Localization.Text("Hourly forecast"),15),hours);
         if(configure)
         {
             preview=new(settings);
-            page.Children.Add(preview);
+            // The settings page already shows the forecast in its wide preview, so rows do not repeat it.
+            if(row==null)page.Children.Add(preview);
         }
         else
         {
@@ -139,7 +152,14 @@ internal sealed class WeatherView : UserControl
         credit.Padding=new(10,4,10,4);credit.MinHeight=30;credit.Margin=new(6,0,0,0);
         DockPanel.SetDock(credit,Dock.Right);footer.Children.Add(credit);
         status.FontSize=11;status.FontWeight=FontWeights.Medium;
-        footer.Children.Add(status);page.Children.Add(footer);
+        if(row==null){footer.Children.Add(status);page.Children.Add(footer);}
+        else
+        {
+            footer.Children.Remove(retry);footer.Children.Remove(credit);
+            retry.Margin=new(6,0,0,0);credit.Margin=new(0);
+            status.FontSize=12;status.FontWeight=FontWeights.Normal;status.Foreground=SettingsTheme.Quiet;status.TextWrapping=TextWrapping.Wrap;
+            page.Children.Add(row("Forecast source","link",UI.Row(credit,retry),status));
+        }
         page.SizeChanged+=(_,_)=>ContentSizeChanged?.Invoke();
         Content=page;IsVisibleChanged+=(_,_)=>
         {
@@ -149,6 +169,12 @@ internal sealed class WeatherView : UserControl
             else{lifetime?.Cancel();lifetime?.Dispose();lifetime=null;searchRequest?.Cancel();searchRequest?.Dispose();searchRequest=null;revision++;busy=false;find.IsEnabled=true;}
         };Loaded+=LoadedView;Unloaded+=UnloadedView;location.Visibility=configure || WeatherService.Key(settings).Length==0?Visibility.Visible:Visibility.Collapsed;
         city.Text=settings.WeatherCity.Length>0?settings.WeatherCity:Localization.Text("Your daily outlook");Render(null);
+    }
+    private static FrameworkElement Detach(FrameworkElement element)
+    {
+        if(element.Parent is Panel panel)panel.Children.Remove(element);
+        else if(element.Parent is Decorator decorator)decorator.Child=null;
+        return element;
     }
     internal void OpenLocationEditor(){location.Visibility=Visibility.Visible;}
     private void ChangeUnits(string unit)
