@@ -204,7 +204,7 @@ public sealed partial class SettingsWindow
         if(control is not ComboBox)
         {
             if(control.DesiredSize.Height<=0)control.Measure(new(double.PositiveInfinity,double.PositiveInfinity));
-            if(control.DesiredSize.Height>96)below=true;
+            if(control.DesiredSize.Height>96||control.DesiredSize.Width>640)below=true;
         }
         bool? beside=null;
         void Place()

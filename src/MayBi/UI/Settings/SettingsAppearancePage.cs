@@ -520,7 +520,7 @@ public sealed partial class SettingsWindow
             control.Resources.Remove("CheckedFill");
             control.Resources.Remove("CheckedText");
         }
-        if(option.Id is "pack" or "savePack")control.Width=230;
+        if(option.Id is "savePack")control.Width=230;
         var frame=RowFrame(RowLayout(selector,control,fullWidth||control is ColorPicker));
         // Clicking unused row space selects its example. The editor keeps its own input behavior.
         frame.PreviewMouseDown+=(_,args)=>
