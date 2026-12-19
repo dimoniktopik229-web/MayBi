@@ -12,7 +12,7 @@ internal static class SurfaceMaterial
     private static Brush Freeze(Brush brush){brush.Freeze();return brush;}
     internal static readonly Brush Glass=Freeze(new LinearGradientBrush(new GradientStopCollection
     {
-        new(Color.FromArgb(35,255,255,255),0),new(Color.FromArgb(85,15,41,59),.62),new(Color.FromArgb(19,193,236,255),1)
+        new(Color.FromArgb(206,30,32,38),0),new(Color.FromArgb(218,20,21,25),.62),new(Color.FromArgb(224,17,18,22),1)
     },new Point(0,0),new Point(1,1)));
     internal static readonly Brush GlassLens=Freeze(new LinearGradientBrush(new GradientStopCollection
     {
@@ -20,7 +20,7 @@ internal static class SurfaceMaterial
     },new Point(0,0),new Point(1,1)));
     internal static readonly Brush Dark=Freeze(new SolidColorBrush(Color.FromRgb(3,5,6)));
     internal static readonly Brush Light=Freeze(new SolidColorBrush(Colors.White));
-    internal static readonly Brush GlassTile=Freeze(new SolidColorBrush(Color.FromArgb(53,21,45,61)));
+    internal static readonly Brush GlassTile=Freeze(new SolidColorBrush(Color.FromArgb(22,255,255,255)));
     internal static readonly Brush GlassIsland=Freeze(new SolidColorBrush(Color.FromArgb(206,23,36,43)));
     internal static readonly Brush GlassReflection=Freeze(new RadialGradientBrush(new GradientStopCollection
     {
@@ -32,7 +32,7 @@ internal static class SurfaceMaterial
     },new Point(0,0),new Point(1,.625)));
     internal static readonly Brush Highlight=Freeze(new LinearGradientBrush(new GradientStopCollection
     {
-        new(Color.FromArgb(224,255,255,255),0),new(Color.FromArgb(55,255,255,255),.3),new(Color.FromArgb(26,255,255,255),.72),new(Color.FromArgb(80,255,255,255),1)
+        new(Color.FromArgb(46,255,255,255),0),new(Color.FromArgb(14,255,255,255),.3),new(Color.FromArgb(6,255,255,255),.72),new(Color.FromArgb(16,255,255,255),1)
     },new Point(0,0),new Point(.8,1)));
     internal static Brush Resolve(string? style,bool highContrast=false)=>highContrast?SystemColors.WindowBrush:MayFinderAppearance.ResolveStyle(style,ThemeInk.SystemLight) switch{"Light"=>Light,"Dark"=>Dark,_=>Motion.SimplifyEffects?Dark:Glass};
     internal static void Edge(DrawingContext context,Geometry contour,double thickness=.75)
