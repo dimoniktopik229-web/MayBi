@@ -101,9 +101,9 @@ internal sealed partial class AssistantProviderSettings
         var ready=ai.Setup;
         setupTitle.Text=Localization.Text(ready.Chat.Verified?"Your companion is ready":"How would you like to use May Ai?");
         setupDescription.Text=Localization.Text("Choose what you want to do. Your saved setup stays available when you switch between chat and voice.");
-        chatReadiness.Text=ready.Chat.Title;chatDetail.Text=ready.Chat.Detail;
-        if(voiceSetupSummary!=null)voiceSetupSummary.Text=ai.VoiceConnected?Localization.Text("Microphone on · voice connected"):ai.Setup.Voice.Title;
-        voiceReadiness.Text=ai.VoiceConnected?Localization.Text("Voice connected · microphone on"):ready.Voice.Title;voiceDetail.Text=ready.Voice.Detail;
+        chatReadiness.Text=Localization.Text(ready.Chat.Title);chatDetail.Text=Localization.Text(ready.Chat.Detail);
+        if(voiceSetupSummary!=null)voiceSetupSummary.Text=ai.VoiceConnected?Localization.Text("Microphone on · voice connected"):Localization.Text(ai.Setup.Voice.Title);
+        voiceReadiness.Text=ai.VoiceConnected?Localization.Text("Voice connected · microphone on"):Localization.Text(ready.Voice.Title);voiceDetail.Text=Localization.Text(ready.Voice.Detail);
         string nextCaption=!ai.Options.Enabled?"Enable AI companion":!ready.Chat.Configured?"Set up chat":!ready.Chat.Verified?"Check chat connection":"Open chat";nextSetup.Content=Localization.Text(nextCaption);UI.LocalizedName(nextSetup,nextCaption);
         if(setupMap!=null)setupMap.Text=ai.SetupSummary;
         nextSetup.IsEnabled=!providerBusy;
