@@ -35,6 +35,13 @@ internal sealed partial class AssistantProviderSettings : UserControl
         var character=AssistantWindow.Pill(ai.Options.IslandCharacter?"Idle character visible":"Idle character hidden",()=>{});
         character.Click+=(_,_)=>{try{ai.SetIslandCharacter(!ai.Options.IslandCharacter);character.Content=ai.Options.IslandCharacter?Localization.Text("Idle character visible"):Localization.Text("Idle character hidden");Feedback("Idle character saved · "+(ai.Options.IslandCharacter?"On":"Off")+".");}catch{Feedback("Could not save the island character preference.",true);}};
         advancedPage.Children.Add(character);setupPages["Hermes"].Children.Add(HermesSetup());
+        if(embedded)
+        {
+            // Settings template v3: each on/off pill is a row with its icon and name, the pill on the right.
+            advancedPage.Children.Remove(enable);advancedPage.Children.Remove(character);
+            advancedPage.Children.Insert(0,PillRow("AI companion","sparkles",enable));
+            advancedPage.Children.Insert(1,PillRow("Idle character","eye",character));
+        }
         chatPage.Children.Add(UI.Heading(Localization.Text("Your chat connection"),20));chatPage.Children.Add(UI.Text(Localization.Text("Choose who answers your messages. Your connection stays saved on this PC."),13,UI.Muted));
         Label(chatPage,"Use for chat",chatProvider);UI.LocalizedName(chatProvider,"Chat provider");chatProvider.SelectionChanged+=async(_,_)=>{if(!syncing && chatProvider.SelectedItem is AssistantProvider selected && selected.Id!=ai.Options.SelectedProvider){try{if(!await ConfirmProviderChanges()){syncing=true;chatProvider.SelectedItem=ai.Provider;syncing=false;return;}ai.SelectProvider(selected.Id);Reload(selected.Id);Feedback("Chat provider saved · "+selected.Name+".");}catch(Exception){Feedback("Could not save the chat provider.",true);}}};
         voiceProvider.SelectionChanged+=(_,_)=>{if(!syncing && voiceProvider.SelectedItem is AssistantProvider selected){ai.Options.SelectedVoiceProvider=selected.Id;SaveConfiguration("Voice provider");}};
@@ -100,6 +107,18 @@ Label(providerLibrary,"Saved connection to edit",list);chatPage.Children.Add(new
                 Walk(child);
             }
         }
+    }
+    private static FrameworkElement PillRow(string title,string glyph,Button pill)
+    {
+        var row=new Grid{MinHeight=64,Margin=new(2,0,0,0)};
+        row.ColumnDefinitions.Add(new(){Width=new GridLength(44)});row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        var tile=SettingsRowIcons.SectionBadge(title,Icons.Create(glyph,16,System.Windows.Media.Brushes.White));tile.VerticalAlignment=VerticalAlignment.Center;tile.HorizontalAlignment=HorizontalAlignment.Left;
+        var name=UI.Caption(title,14,SettingsTheme.Bone);name.FontWeight=FontWeights.SemiBold;name.VerticalAlignment=VerticalAlignment.Center;
+        pill.Margin=new(0);pill.VerticalAlignment=VerticalAlignment.Center;pill.HorizontalAlignment=HorizontalAlignment.Right;
+        Grid.SetColumn(name,1);Grid.SetColumn(pill,2);
+        var line=new Border{Height=1,Margin=new(44,0,0,0),VerticalAlignment=VerticalAlignment.Bottom,Background=SettingsTheme.LineSoft,IsHitTestVisible=false};Grid.SetColumnSpan(line,3);
+        row.Children.Add(line);row.Children.Add(tile);row.Children.Add(name);row.Children.Add(pill);
+        return row;
     }
     private static void Label(Panel page,string title,UIElement control)
     {var label=UI.Text(Localization.Text(title),13,UI.Muted);label.Margin=new(0,12,0,5);page.Children.Add(label);if(control is Control c){c.MinHeight=40;if(System.Windows.Automation.AutomationProperties.GetName(c).Length==0)UI.Named(c,title);}page.Children.Add(control);}

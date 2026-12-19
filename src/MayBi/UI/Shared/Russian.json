@@ -1264,7 +1264,7 @@
   "AI chat": "ИИ-чат",
   "AI companion": "ИИ-помощник",
   "Open AI companion": "Открыть ИИ-помощника",
-  "AI companion on": "AI-компаньон включен",
+  "AI companion on": "ИИ-помощник включён",
   "AI companion · hover to meet · click to chat": "AI-компаньон · наведите курсор, чтобы встретиться · нажмите, чтобы пообщаться",
   "AI connection & API key": "AI-соединение и ключ API",
   "AI conversation": "Разговор с ИИ",
@@ -1882,7 +1882,7 @@
   "Edit timer": "Редактировать таймер",
   "Elements inside the island belong to it": "Элементы внутри острова принадлежат ему.",
   "Enable ": "Включить ",
-  "Enable AI companion": "Включить ИИ-компаньона",
+  "Enable AI companion": "Включить ИИ-помощника",
   "Enable history": "Включить историю",
   "Enable image input if this model can understand attached images, PDF pages, video frames and shared windows. Agent tools are managed in Hermes; May Ai does not execute local actions.": "Включите ввод изображений, если эта модель может распознавать прикрепленные изображения, страницы PDF, видеокадры и общие окна. Инструменты агента управляются в Hermes; Наби не выполняет локальные действия.",
   "Enable image replies only for compatible image models: Responses image generation, Gemini image models or Chat Completions endpoints with image output. Hermes uses its own configured image tools. Image links returned in chat can always be displayed.": "Включите ответы изображениями только для совместимых моделей изображений: создание изображений ответов, модели изображений Gemini или конечные точки завершения чата с выводом изображений. Hermes использует собственные настроенные инструменты обработки изображений. Ссылки на изображения, возвращенные в чате, всегда можно отобразить.",
@@ -2099,9 +2099,9 @@
   "Icons + labels": "Иконки + метки",
   "Icons only": "Только значки",
   "IconsLabels": "ЗначкиЭтикетки",
-  "Idle character hidden": "Неактивный символ скрыт.",
+  "Idle character hidden": "Персонаж в покое скрыт",
   "Idle character saved · ": "Неактивный персонаж сохранен · ",
-  "Idle character visible": "Виден пустой символ",
+  "Idle character visible": "Персонаж в покое виден",
   "Illustrative controls · open the mixer to adjust real audio": "Наглядные элементы управления · откройте микшер, чтобы настроить реальный звук",
   "Illustrative update cadence · your display sets the visible limit": "Иллюстративная частота обновления · ваш дисплей устанавливает видимый предел",
   "Image": "Изображение",
@@ -10919,5 +10919,6 @@
   "Camera": "Камера",
   "Forecast source": "Источник прогноза",
   "Closed island shows": "Показывать в закрытом острове",
-  "Models": "Модели"
+  "Models": "Модели",
+  "Idle character": "Персонаж в покое"
 }
