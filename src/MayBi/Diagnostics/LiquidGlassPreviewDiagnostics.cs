@@ -39,8 +39,10 @@ internal static class LiquidGlassPreviewDiagnostics
         }
         // How long the dock's lens takes on its own, the panel that is redrawn most.
         var timer=System.Diagnostics.Stopwatch.StartNew();
-        for(int i=0;i<5;i++)LiquidGlass.PreviewBend(wallpaper,Panels[0].Area,Panels[0].Radius,.6);
-        check($"Dock lens takes {timer.ElapsedMilliseconds/5} ms",true);
+        for(int i=0;i<3;i++)LiquidGlass.PreviewBend(wallpaper,Panels[0].Area,Panels[0].Radius,.6);
+        timer.Restart();
+        for(int i=0;i<20;i++)LiquidGlass.PreviewBend(wallpaper,Panels[0].Area,Panels[0].Radius,.6);
+        check($"Dock lens takes {timer.ElapsedMilliseconds/20.0:0.0} ms",true);
         return Task.CompletedTask;
     }
 

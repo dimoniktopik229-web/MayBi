@@ -224,12 +224,17 @@ internal static class LiquidGlass
         =>For(screen) is {} b?Bend(b,device,radius,strength):null;
 
     // For the design check in CI: the lens over a picture given as the whole monitor's wallpaper.
+    private static readonly ConditionalWeakTable<BitmapSource,Backdrop> previews=new();
     internal static BitmapSource PreviewBend(BitmapSource wallpaper,Rect area,double radius,double strength)
     {
-        var bgra=new FormatConvertedBitmap(wallpaper,PixelFormats.Bgra32,null,0);
-        int w=bgra.PixelWidth,h=bgra.PixelHeight;var pixels=new byte[w*h*4];bgra.CopyPixels(pixels,w*4,0);
-        var monitor=new Rect(0,0,w,h);
-        return Bend(new Backdrop("preview",pixels,w,h,monitor,monitor,Colors.Black,"Fill"),area,radius,strength);
+        var backdrop=previews.GetValue(wallpaper,image=>
+        {
+            var bgra=new FormatConvertedBitmap(image,PixelFormats.Bgra32,null,0);
+            int w=bgra.PixelWidth,h=bgra.PixelHeight;var pixels=new byte[w*h*4];bgra.CopyPixels(pixels,w*4,0);
+            var monitor=new Rect(0,0,w,h);
+            return new Backdrop("preview",pixels,w,h,monitor,monitor,Colors.Black,"Fill");
+        });
+        return Bend(backdrop,area,radius,strength);
     }
 
     private static Backdrop? For(Forms.Screen screen)
@@ -392,7 +397,7 @@ internal static class LiquidGlass
                 {
                     int a=Math.Max(0,col-2),b=Math.Max(0,col-1),d=Math.Min(w-1,col+1),e=Math.Min(w-1,col+2);
                     double v=k0*(pixels[start+a*4+c]+pixels[start+e*4+c])+k1*(pixels[start+b*4+c]+pixels[start+d*4+c])+k2*pixels[start+col*4+c];
-                    line[start+col*4+c]=(byte)Math.Clamp(Math.Round(v),0,255);
+                    line[start+col*4+c]=(byte)(v+.5);
                 }
         });
         Parallel.For(0,h,row=>
@@ -403,7 +408,7 @@ internal static class LiquidGlass
                 {
                     int o=col*4+c;
                     double v=k0*(line[a+o]+line[e+o])+k1*(line[b+o]+line[d+o])+k2*line[m+o];
-                    pixels[m+o]=(byte)Math.Clamp(Math.Round(v),0,255);
+                    pixels[m+o]=(byte)(v+.5);
                 }
         });
     }
