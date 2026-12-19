@@ -76,7 +76,7 @@ internal sealed partial class MayFinderWindow:IDisposable
   var visible=SlotVisible&&!app.DesktopLibraryVisible?Visibility.Visible:Visibility.Hidden;if(traffic.Visibility!=visible)traffic.Visibility=visible;UpdateRightCapsuleVisibility();Refresh();
   // Settings repaint the retained page. Reopening here also reloaded Explorer's
   // tray registrations, cancelled device operations and replayed the entrance.
-  if(page.Length>0){if(popupSurface!=null){MayFinderAppearance.Apply(popupSurface);if((page.StartsWith("tools",StringComparison.Ordinal)||page is "widget-network" or "widget-disk-activity" or MayFinderWidgets.SafeRemovalPage)&&!Accessibility.HighContrast&&app.Settings.MayFinderStyle=="Glass"&&popupSurface is Border readingSurface)readingSurface.Background=GlassTransparency.Apply(UI.Brush(page.StartsWith("tools",StringComparison.Ordinal)?"#D2172D3D":"#CC172D3D"),app.Settings,.45);}if(!besideSource&&(sourceHost==traffic&&replacedLeft||sourceHost==tools&&replacedRight))AttachSource(DefaultSource(page));}
+  if(page.Length>0){if(popupSurface!=null){MayFinderAppearance.Apply(popupSurface);if((page.StartsWith("tools",StringComparison.Ordinal)||page is "widget-network" or "widget-disk-activity" or MayFinderWidgets.SafeRemovalPage)&&!Accessibility.HighContrast&&app.Settings.MayFinderStyle=="Glass"&&popupSurface is Border readingSurface)readingSurface.Background=GlassTransparency.Apply(UI.Brush("#E0141519"),app.Settings,.45);}if(!besideSource&&(sourceHost==traffic&&replacedLeft||sourceHost==tools&&replacedRight))AttachSource(DefaultSource(page));}
   foreach(var host in new[]{traffic,tools})if(host.Content is SurfaceBorder card)card.SetCapsuleLight(app,true);
   Position(null,EventArgs.Empty);
  }
