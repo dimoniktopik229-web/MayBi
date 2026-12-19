@@ -38,9 +38,10 @@ internal sealed class SettingsTabStrip:Border
     private static Button Create(string label,string id,Action select)
     {
         var button=UI.CaptionButton(label,select);
-        button.Content=new TextBlock{Text=Localization.Text(label),FontSize=14*Accessibility.TextScale,FontFamily=SettingsTheme.Body};
-        button.Padding=new(0,6,0,9);button.Margin=new(0,0,26,-1);button.MinHeight=0;button.MinWidth=0;button.Tag=new CornerRadius(0);
-        button.BorderThickness=new(0,0,0,3);button.BorderBrush=Brushes.Transparent;button.Background=Brushes.Transparent;
+        // Mockup v3-1: quiet 13 px tab names and a 2 px line under the open tab.
+        button.Content=new TextBlock{Text=Localization.Text(label),FontSize=13*Accessibility.TextScale,FontFamily=SettingsTheme.Body};
+        button.Padding=new(0,6,0,9);button.Margin=new(0,0,24,-1);button.MinHeight=0;button.MinWidth=0;button.Tag=new CornerRadius(0);
+        button.BorderThickness=new(0,0,0,2);button.BorderBrush=Brushes.Transparent;button.Background=Brushes.Transparent;
         AutomationProperties.SetAutomationId(button,id);
         MayFinderAppearance.Preserve(button);
         return button;
@@ -74,7 +75,7 @@ internal sealed class SettingsTabStrip:Border
         var button=tabs[i].Button;
         button.BorderBrush=active?SettingsTheme.NeutralAccent:Brushes.Transparent;
         button.Foreground=active?SettingsTheme.Bone:SettingsTheme.Quiet;
-        button.FontWeight=active?FontWeights.SemiBold:FontWeights.Normal;
+        button.FontWeight=active?FontWeights.Medium:FontWeights.Normal;
         AutomationProperties.SetItemStatus(button,active?Localization.Text("Selected"):"");
     }
 

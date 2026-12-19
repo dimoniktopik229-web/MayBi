@@ -111,6 +111,9 @@ public sealed partial class SettingsWindow
             if (child is not TextBlock { FontSize: <= 12.5 } note || note.FontWeight > FontWeights.Normal || note.Margin.Left >= RowTextInset) continue;
             note.Margin = new(RowTextInset + 2, Math.Max(note.Margin.Top, 4), note.Margin.Right, Math.Max(note.Margin.Bottom, 10));
             note.TextWrapping = TextWrapping.Wrap;
+            // Long notes keep a readable line length instead of running under the controls on the right.
+            note.MaxWidth = 640;
+            note.HorizontalAlignment = HorizontalAlignment.Left;
         }
     }
 

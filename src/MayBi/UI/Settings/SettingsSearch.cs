@@ -196,14 +196,16 @@ public sealed partial class SettingsWindow
         settingsSearchIndex=BuildSettingsSearchIndex();settingsSearch=UI.Input("Search settings","");settingsSearch.Background=Brushes.Transparent;settingsSearch.BorderThickness=new(0);settingsSearch.Margin=new(0);settingsSearch.Padding=new(0,6,0,6);settingsSearch.MinHeight=34;
         var row=new DockPanel();var glyph=Icons.Create("search",15,UI.Muted);glyph.Margin=new(0,0,10,0);DockPanel.SetDock(glyph,Dock.Left);row.Children.Add(glyph);
         var clear=Icons.Button("x","Clear settings search",()=>settingsSearch.Clear(),false,28);clear.Background=Brushes.Transparent;clear.Margin=new(5,0,0,0);clear.Visibility=Visibility.Collapsed;DockPanel.SetDock(clear,Dock.Right);row.Children.Add(clear);
-        var shortcut=UI.Text("Ctrl+K",10,SettingsTheme.Quiet);
-        shortcut.FontFamily=SettingsTheme.Mono;shortcut.Margin=new(7,0,4,0);shortcut.IsHitTestVisible=false;
+        // Mockup v3: the shortcut is a small outlined key chip, not loose monospace text.
+        var keys=UI.Text("Ctrl K",11,SettingsTheme.Quiet);keys.VerticalAlignment=VerticalAlignment.Center;
+        var shortcut=new Border{Child=keys,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(6),Padding=new(6,1,6,2),
+            Margin=new(7,0,2,0),VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false};
         DockPanel.SetDock(shortcut,Dock.Right);row.Children.Add(shortcut);
         var inputHost=new Grid();inputHost.Children.Add(settingsSearch);
         var hint=UI.Caption("Find a setting",12,SettingsTheme.Quiet);
         hint.IsHitTestVisible=false;hint.TextWrapping=TextWrapping.NoWrap;hint.TextTrimming=TextTrimming.CharacterEllipsis;
         inputHost.Children.Add(hint);row.Children.Add(inputHost);
-        var field=new Border{Child=row,Background=SettingsTheme.Card,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(8),Padding=new(10,0,6,0)};
+        var field=new Border{Child=row,Background=SettingsTheme.Card,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(10),Padding=new(10,0,6,0)};
         settingsSearchHeader=field;fieldHost.Child=field;
         var resultsScroll=UI.Scroll(settingsResults);resultsScroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;
         resultsScroll.MaxHeight=520;
