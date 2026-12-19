@@ -9,7 +9,7 @@ namespace MayBi;
 // Static, local examples of the controls in this section. Repaint values without rebuilding editors.
 internal sealed class SettingsScene : FrameworkElement
 {
-    internal static readonly string[] Sections={"MayBi updates","What’s new","Weather","Cinema mode","Desktop widget starters","Desktop monitoring widgets","Utility icons","Pinned items","Start mascot","Start background","Profiles and local rules","Widget builder","Local activity history","Saved notification history","Downloads and PC status","Theme","Appearance packs","Media sources","Activity capsules","Smart warnings","Screen recording","Text from screen","Floating notes","Microphone ducking","File to phone","Capsule sizes","Pet appearance","Floating widget visibility","Monitoring placement","MayFinder appearance","Left capsule","Traffic counting by app","Edge monitoring","Start monitoring","Refresh frequency","Interface effects","Advanced rendering","Wallpapers","MayBi Start","Search phrases","Independent displays","MayDock","MayStage","Stage placement and visibility","Stage thumbnails","Always on top","Stage look","Window arranging","Stage groups","MayStage app rules","Application library","Original Windows taskbars","Other apps","Feature usage","Your setup","Ambient light","Notification presentation","Visualizer","Lyrics","Move & resize","Completion sound","AI companion","Shape","Settings material","Color & material","Surface","Controls & outlines","Typography","Text and navigation","Motion","Animation performance","Dock placement","Display","Closed island","Open panel","Hover preview","Hover & swipe","Enabled widgets & order","Quick access tiles","Function icons","Individual tools","Hover pages","Clipboard history","Focus sessions","Stopwatch","Automatic tucking","Island hide shortcuts","Manual tuck shortcut","Panel navigation","Drag to Island","Detachable previews","Closed cover gestures","Automatic activity","Notch gestures","Global hotkey","Hide or show the island","Closed media display","Waveform source","Live signal","Live feedback","Volume mixer","Audio behavior","Header wheel","Clock","Monitor details","Launch display","Shortcuts","Layout profile","Notifications","Progress on the island","Updates","Reset preferences","Behavior","Local storage","Language & accessibility","Private diagnostics","About MayBi"};
+    internal static readonly string[] Sections={"MayBi updates","What’s new","Weather","Cinema mode","Desktop widget starters","Desktop monitoring widgets","Utility icons","Pinned items","Start mascot","Start background","Profiles and local rules","Widget builder","Local activity history","Saved notification history","Downloads and PC status","Theme","Appearance packs","Media sources","Activity capsules","Smart warnings","Screen recording","Text from screen","Floating notes","Microphone ducking","File to phone","Capsule sizes","Pet appearance","Floating widget visibility","Monitoring placement","MayFinder appearance","Left capsule","Traffic counting by app","Edge monitoring","Start monitoring","Refresh frequency","Interface effects","Advanced rendering","Wallpapers","MayBi Start","Search phrases","Independent displays","MayDock","MayStage","Stage placement and visibility","Stage thumbnails","Always on top","Stage look","Window arranging","Stage groups","MayStage app rules","Application library","Original Windows taskbars","Other apps","Feature usage","Your setup","Ambient light","Notification presentation","Visualizer","Lyrics","Move & resize","Completion sound","AI companion","Shape","Settings material","Color & material","Surface","Controls & outlines","Typography","Text and navigation","Motion","Animation performance","Dock placement","Display","Closed island","Open panel","Hover preview","Hover & swipe","Enabled widgets & order","Quick access tiles","Function icons","Individual tools","Hover pages","Clipboard history","Focus sessions","Stopwatch","Automatic tucking","Island hide shortcuts","Manual tuck shortcut","Panel navigation","Drag to Island","Detachable previews","Closed cover gestures","Automatic activity","Notch gestures","Global hotkey","Hide or show the island","Closed media display","Waveform source","Live signal","Live feedback","Volume mixer","Audio behavior","Header wheel","Clock","Monitor details","Launch display","Shortcuts","Layout profile","Notifications","Progress on the island","Updates","Reset preferences","Behavior","Local storage","Language & accessibility","Private diagnostics","About MayBi","General","Activity capsule on the right","Background","Blur","Color","Cursor trail","Effect","Effect on top","Glow colors","Image","Light","Pause","Save","Shapes","Soft windows","Sound pack","Style","Styles","What glows","When to stay quiet","When to step aside","Which sounds play"};
     private readonly string kind;
     internal string Section=>kind;
     private readonly Settings s;
@@ -88,6 +88,8 @@ internal sealed class SettingsScene : FrameworkElement
             case "Downloads and PC status":
                 Box(24,21,177,59);Text("Downloads",38,34,13,true);Bar(38,61,137,.5);
                 Box(218,21,177,59);Text("PC status",232,34,13,true);Bar(232,61,137,.25);break;
+            case "General":
+            case "Activity capsule on the right":
             case "Activity capsules":
                 Island(24,39,180,34);for(int i=0;i<3;i++){dc.PushOpacity(i==1?1:.5);Box(250,7+i*30,96,26,MayFinderAppearance.Capsule,10);Text(new[]{"00:18","04:59","68%"}[i],274,12+i*30,11,true);dc.Pop();}Note("Click: carousel. Scroll up or down: another activity.");break;
             case "Smart warnings":
@@ -157,6 +159,27 @@ internal sealed class SettingsScene : FrameworkElement
                     for(int second=0;second<=10;second++)if(second%interval==0)Box(190+second*18,y+4,4,6,white,1);
                 }
                 Note(Localization.Text("Shared schedule · visible widgets only"));break;
+            // Studio pages draw their own live stage; their sections share the effects example here.
+            case "Background":
+            case "Blur":
+            case "Color":
+            case "Cursor trail":
+            case "Effect":
+            case "Effect on top":
+            case "Glow colors":
+            case "Image":
+            case "Light":
+            case "Pause":
+            case "Save":
+            case "Shapes":
+            case "Soft windows":
+            case "Sound pack":
+            case "Style":
+            case "Styles":
+            case "What glows":
+            case "When to stay quiet":
+            case "When to step aside":
+            case "Which sounds play":
             case "Interface effects":
                 bool simplified=MonitoringPolicy.SimplifyEffects(s);
                 Silhouette(24,24,150,45,s.Preset=="Mac");
