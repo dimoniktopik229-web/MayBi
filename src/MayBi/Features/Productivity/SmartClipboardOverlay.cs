@@ -377,7 +377,7 @@ public sealed partial class OverlayWindow
             ShowClipboardNotice(copied?Localization.Text("Copied."):Localization.Text("Could not copy. The clipboard may be busy; try again."));
         },true));
         if(detail.Kind==SmartClipKind.Link && Uri.TryCreate(selected.Text.Trim(),UriKind.Absolute,out var address) && (address.Scheme==Uri.UriSchemeHttp||address.Scheme==Uri.UriSchemeHttps))
-            actions.Children.Add(ClipPill("arrow","Open link",()=>ShortcutService.Open(new(){Target=address.AbsoluteUri})));
+            actions.Children.Add(ClipPill("external-link","Open link",()=>ShortcutService.Open(new(){Target=address.AbsoluteUri})));
         if(detail.Kind==SmartClipKind.Image)actions.Children.Add(ClipPill("save-file","Save as PNG…",()=>SaveClipImageAs(selected,ShowClipboardNotice)));
         if(!temporary)actions.Children.Add(ClipPill("settings-pin",selected.Pinned?"Unpin":"Pin",()=>ToggleClipPinFromList(selected,false)));
         actions.Children.Add(ClipPill("trash","Remove",()=>RemoveClipWithUndo(selected,false),false,ClipDanger));

@@ -95,7 +95,7 @@ internal sealed partial class MediaWorkspaceWindow
         volume.Margin = new Thickness(2, 0, 8, 0);
         secondary.Children.Add(volume);
         secondary.Children.Add(Command("Fullscreen playback", "fit-frame", ToggleTheater, iconOnly: true));
-        secondary.Children.Add(Command("Open in mini player", "arrow", OpenMiniPlayer, iconOnly: true));
+        secondary.Children.Add(Command("Open in mini player", "pip", OpenMiniPlayer, iconOnly: true));
         var more = Command("Playback options", null, () => { }, iconOnly: true);
         more.Content = "···";
         var options = new ContextMenu();

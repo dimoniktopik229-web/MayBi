@@ -121,7 +121,7 @@ public sealed partial class OverlayWindow
         if(kind.Kind==SmartClipKind.Link&&Uri.TryCreate(item.Text.Trim(),UriKind.Absolute,out var parsed)&&(parsed.Scheme==Uri.UriSchemeHttp||parsed.Scheme==Uri.UriSchemeHttps))
         {
             address=parsed;
-            var open=IslandPages.IconAction("arrow","Quick open link",()=>ShortcutService.Open(new(){Target=parsed.AbsoluteUri}),28);
+            var open=IslandPages.IconAction("external-link","Quick open link",()=>ShortcutService.Open(new(){Target=parsed.AbsoluteUri}),28);
             open.ToolTip=Localization.Text("Open link");row.Children.Add(open);extra.Add(open);
         }
         if(!temporary)
