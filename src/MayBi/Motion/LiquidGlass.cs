@@ -358,13 +358,54 @@ internal static class LiquidGlass
                     // Light caught inside the bevel: a soft glow on the side facing the light, a fainter one opposite.
                     r+=(255-r)*bend.Glow;g+=(255-g)*bend.Glow;bl+=(255-bl)*bend.Glow;
                 }
+                // Glass deepens colour a little, as a slab of it does.
+                double lum=.2126*r+.7152*g+.0722*bl;
+                r=lum+(r-lum)*Vibrance;g=lum+(g-lum)*Vibrance;bl=lum+(bl-lum)*Vibrance;
                 int i=(row*w+col)*4;
                 pixels[i]=(byte)Math.Clamp(bl,0,255);pixels[i+1]=(byte)Math.Clamp(g,0,255);pixels[i+2]=(byte)Math.Clamp(r,0,255);pixels[i+3]=255;
             }
         });
+        // A touch of frost over the whole panel, so it reads as glass and not as a hole in the screen,
+        // while letters and lines behind stay readable.
+        Soften(pixels,w,h,(.3+.6*Math.Clamp(strength,0,1))*scale);
         var bitmap=BitmapSource.Create(w,h,96,96,PixelFormats.Bgra32,null,pixels,w*4);
         bitmap.Freeze();
         return bitmap;
+    }
+
+    private const double Vibrance=1.12;
+
+    // A small Gaussian blur (five taps each way) of the colour channels, in place.
+    private static void Soften(byte[] pixels,int w,int h,double sigma)
+    {
+        if(sigma<.15)return;
+        Span<double> k=stackalloc double[5];double sum=0;
+        for(int i=0;i<5;i++){k[i]=Math.Exp(-(i-2)*(i-2)/(2*sigma*sigma));sum+=k[i];}
+        for(int i=0;i<5;i++)k[i]/=sum;
+        double k0=k[0],k1=k[1],k2=k[2];
+        var line=new byte[pixels.Length];
+        Parallel.For(0,h,row=>
+        {
+            int start=row*w*4;
+            for(int col=0;col<w;col++)
+                for(int c=0;c<3;c++)
+                {
+                    int a=Math.Max(0,col-2),b=Math.Max(0,col-1),d=Math.Min(w-1,col+1),e=Math.Min(w-1,col+2);
+                    double v=k0*(pixels[start+a*4+c]+pixels[start+e*4+c])+k1*(pixels[start+b*4+c]+pixels[start+d*4+c])+k2*pixels[start+col*4+c];
+                    line[start+col*4+c]=(byte)Math.Clamp(Math.Round(v),0,255);
+                }
+        });
+        Parallel.For(0,h,row=>
+        {
+            int a=Math.Max(0,row-2)*w*4,b=Math.Max(0,row-1)*w*4,m=row*w*4,d=Math.Min(h-1,row+1)*w*4,e=Math.Min(h-1,row+2)*w*4;
+            for(int col=0;col<w;col++)
+                for(int c=0;c<3;c++)
+                {
+                    int o=col*4+c;
+                    double v=k0*(line[a+o]+line[e+o])+k1*(line[b+o]+line[d+o])+k2*line[m+o];
+                    pixels[m+o]=(byte)Math.Clamp(Math.Round(v),0,255);
+                }
+        });
     }
 
     // The shape of the lens for one panel, in device pixels. Only a bevel along the rim bends the picture;
