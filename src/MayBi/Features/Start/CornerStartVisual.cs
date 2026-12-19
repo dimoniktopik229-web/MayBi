@@ -39,7 +39,7 @@ internal static class CornerStartVisual
     }
     internal static readonly (string Title,string Icon,string Feature)[] DefaultTools=
     [
-        ("Workspaces","windows","tools-workspaces"),("MayBi tools","settings","tools"),("Notes","notes","notes"),
+        ("Workspaces","workspaces","tools-workspaces"),("MayBi tools","settings","tools"),("Notes","notes","notes"),
         ("Timer","timer","timer"),("Calendar","calendar","calendar"),("Clipboard","clipboard","clips"),
         ("File shelf","folder","files"),("Settings","settings","")
     ];
