@@ -98,6 +98,8 @@ Label(providerLibrary,"Saved connection to edit",list);chatPage.Children.Add(new
         {
             foreach(var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
             {
+                // Big window headings read as the quiet group titles of the settings pages.
+                if(child is TextBlock{FontSize:>=16.5} heading){heading.FontSize=15;heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(2,Math.Max(heading.Margin.Top,14),0,4);continue;}
                 if(child is Button{HorizontalAlignment:HorizontalAlignment.Stretch} action&&LogicalTreeHelper.GetParent(action) is StackPanel{Orientation:Orientation.Vertical})
                 {
                     action.HorizontalAlignment=HorizontalAlignment.Left;
