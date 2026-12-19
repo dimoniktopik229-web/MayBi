@@ -209,7 +209,7 @@ internal static class SettingsControlsAudit
                 }
                 string[] Tabs()=>Diagnostics.Descendants(window).OfType<Button>()
                     .Select(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)??"")
-                    .Where(a=>a.StartsWith("maydock-tab-")||a.StartsWith("section-tab:")||a.StartsWith("window-tab-")).ToArray();
+                    .Where(a=>a.StartsWith("maydock-tab-")||a.StartsWith("section-tab:")||a.StartsWith("window-tab-")||a.StartsWith("ai-tab:")).ToArray();
                 var tabs=Tabs();
                 for(int tab=0;tab<Math.Max(1,tabs.Length);tab++)
                 {
