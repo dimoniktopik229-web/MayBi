@@ -212,7 +212,7 @@ public sealed partial class SettingsWindow
         Func<bool>? canStage=null,bool adaptive=false)
     {
         var (view,slider,input)=PillNumber("",value,min,max,unit,step);
-        if(!adaptive)view.Width=300;
+        if(!adaptive)view.Width=300;else view.MinWidth=280;
         slider.ValueChanged+=(_,_) =>
         {
             if(!input.IsKeyboardFocusWithin)input.Text=NumberText(slider.Value);

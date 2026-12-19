@@ -256,6 +256,8 @@ public sealed partial class SettingsWindow
         if(supplement!=null)
         {
             supplement.Margin=new(RowTextInset,10,0,4);
+            // An action under a row sits at its natural width, like every other button (template v3).
+            if(supplement is Button){supplement.HorizontalAlignment=HorizontalAlignment.Left;supplement.Width=double.NaN;}
             body.Children.Add(supplement);
         }
         body.Children.Add(scene);
