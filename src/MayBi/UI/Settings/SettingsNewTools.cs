@@ -67,7 +67,7 @@ public sealed partial class SettingsWindow
                     replacement=RowFrame(RowLayout(RowHeading(RowBadge(name),RowTitle(caption.Text),""),choice));break;
                 case DockPanel order when order.Children.OfType<ComboBox>().FirstOrDefault() is {} slot:
                     // One line of the left capsule's order: the choice, then move and remove.
-                    order.Margin=new(RowTextInset+2,2,0,2);slot.Width=260;slot.HorizontalAlignment=HorizontalAlignment.Left;break;
+                    order.Margin=new(RowTextInset+2,2,0,2);order.HorizontalAlignment=HorizontalAlignment.Left;slot.Width=280;slot.HorizontalAlignment=HorizontalAlignment.Left;break;
             }
             if(replacement==null)continue;
             panel.Children.RemoveAt(at);panel.Children.Insert(at,replacement);

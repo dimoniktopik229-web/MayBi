@@ -200,6 +200,8 @@ public sealed partial class SettingsWindow
             control.Measure(new(double.PositiveInfinity,double.PositiveInfinity));
             preferred=control.DesiredSize.Width;
         }
+        // A gallery or any control taller than a row goes under the name, so the name never floats beside it.
+        if(control is not ComboBox&&control.DesiredSize.Height>96)below=true;
         bool? beside=null;
         void Place()
         {
