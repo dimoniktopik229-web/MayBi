@@ -14,7 +14,7 @@ internal static class SurfaceMaterial
     // sits on the darker part. The old diagonal teal band read as a smudge across wide panels.
     internal static readonly Brush Glass=Freeze(new LinearGradientBrush(new GradientStopCollection
     {
-        new(Color.FromArgb(38,255,255,255),0),new(Color.FromArgb(70,16,20,26),.42),new(Color.FromArgb(92,10,13,18),1)
+        new(Color.FromArgb(30,255,255,255),0),new(Color.FromArgb(62,18,22,28),.4),new(Color.FromArgb(84,12,15,20),1)
     },new Point(.5,0),new Point(.5,1)));
     internal static readonly Brush GlassLens=Freeze(new LinearGradientBrush(new GradientStopCollection
     {
@@ -27,7 +27,7 @@ internal static class SurfaceMaterial
     // A soft glow under the top edge, where light enters the glass.
     internal static readonly Brush GlassReflection=Freeze(new RadialGradientBrush(new GradientStopCollection
     {
-        new(Color.FromArgb(30,255,255,255),0),new(Color.FromArgb(10,255,255,255),.55),new(Colors.Transparent,1)
+        new(Color.FromArgb(26,255,255,255),0),new(Color.FromArgb(9,255,255,255),.55),new(Colors.Transparent,1)
     }){Center=new Point(.5,0),GradientOrigin=new Point(.5,0),RadiusX=.9,RadiusY=.7});
     // A faint lift along the left and right edges, so the slab has sides.
     internal static readonly Brush GlassSideReflection=Freeze(new LinearGradientBrush(new GradientStopCollection
@@ -44,7 +44,7 @@ internal static class SurfaceMaterial
     private static Brush Noise()
     {
         const int size=96;var pixels=new byte[size*size*4];var random=new Random(7);
-        for(int i=0;i<pixels.Length;i+=4){byte v=(byte)(random.Next(2)==0?0:255);pixels[i]=v;pixels[i+1]=v;pixels[i+2]=v;pixels[i+3]=(byte)random.Next(0,18);}
+        for(int i=0;i<pixels.Length;i+=4){byte v=(byte)(random.Next(2)==0?0:255);pixels[i]=v;pixels[i+1]=v;pixels[i+2]=v;pixels[i+3]=(byte)random.Next(0,8);}
         var image=System.Windows.Media.Imaging.BitmapSource.Create(size,size,96,96,PixelFormats.Bgra32,null,pixels,size*4);image.Freeze();
         return Freeze(new ImageBrush(image){TileMode=TileMode.Tile,Viewport=new Rect(0,0,size,size),ViewportUnits=BrushMappingMode.Absolute,Stretch=Stretch.None});
     }
