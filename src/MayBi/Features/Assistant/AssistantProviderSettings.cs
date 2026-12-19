@@ -93,12 +93,22 @@ Label(providerLibrary,"Saved connection to edit",list);chatPage.Children.Add(new
     // Settings template v3: an action sits at its natural width where row names start, not as a bar across the page.
     private void InsetActions()
     {
-        foreach(var body in setupPages.Values)Walk(body);
+        foreach(var body in setupPages.Values)
+        {
+            // Loose notes directly on a page read as quiet help under the rows.
+            foreach(var note in body.Children.OfType<TextBlock>().Where(text=>text.FontSize<=13.5&&text.FontWeight<=FontWeights.Normal&&text.Margin.Left<44
+                &&!(body.Children.IndexOf(text)>0&&body.Children[body.Children.IndexOf(text)-1] is TextBlock{FontSize:>=15})).ToArray())
+            {note.Margin=new(46,Math.Max(note.Margin.Top,4),0,Math.Max(note.Margin.Bottom,8));note.FontSize=12;note.MaxWidth=640;note.HorizontalAlignment=HorizontalAlignment.Left;note.TextWrapping=TextWrapping.Wrap;}
+            Walk(body);
+        }
         static void Walk(DependencyObject node)
         {
             foreach(var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
             {
                 // Big window headings read as the quiet group titles of the settings pages.
+                // A row of action buttons starts where row names start too.
+                if(child is WrapPanel buttons&&buttons.Children.Count>0&&buttons.Children.OfType<UIElement>().All(item=>item is Button)&&buttons.Margin.Left<44&&LogicalTreeHelper.GetParent(buttons) is StackPanel)
+                {buttons.Margin=new(46,Math.Max(buttons.Margin.Top,6),0,Math.Max(buttons.Margin.Bottom,6));continue;}
                 if(child is TextBlock{FontSize:>=16.5} heading){heading.FontSize=15;heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(2,Math.Max(heading.Margin.Top,14),0,4);continue;}
                 if(child is Button{HorizontalAlignment:HorizontalAlignment.Stretch} action&&LogicalTreeHelper.GetParent(action) is StackPanel{Orientation:Orientation.Vertical})
                 {
