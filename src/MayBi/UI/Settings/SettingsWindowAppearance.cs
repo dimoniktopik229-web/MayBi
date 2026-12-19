@@ -101,6 +101,8 @@ public sealed partial class SettingsWindow
     {
         foreach(var element in size)
         {
+            // Behavior hides the material section, so its detached editor closes with it.
+            if(selected!=0&&element is Border{Child:Expander{IsExpanded:true} disclosure})disclosure.IsExpanded=false;
             element.Visibility=selected==0?Visibility.Visible:Visibility.Collapsed;
         }
         behavior.Visibility=selected==1?Visibility.Visible:Visibility.Collapsed;

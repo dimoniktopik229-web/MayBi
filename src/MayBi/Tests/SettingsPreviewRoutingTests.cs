@@ -74,8 +74,8 @@ internal static class SettingsPreviewRoutingTests
             string id=category.Id;
             test("Settings contextual preview route for "+id,()=>
             {
-                // Wallpapers shows the person's own desktop in the shared card; Start appearance and Effects keep their own large preview.
-                bool usesSharedPreview=id is not ("Home" or "Updates" or "StartMenuAppearance" or "Colors" or "Effects" or "Cursors" or "Sounds" or "FrameGlow" or "Sandbox");
+                // Settings v3: every live page, the studio pages included, uses the shared full-width preview card.
+                bool usesSharedPreview=id is not ("Home" or "Updates" or "Colors");
                 if((bool)context.Invoke(null,[id])! != usesSharedPreview)
                     throw new InvalidOperationException("Unexpected shared preview route: "+id);
             });
