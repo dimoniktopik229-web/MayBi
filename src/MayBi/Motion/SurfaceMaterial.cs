@@ -10,19 +10,18 @@ namespace MayBi;
 internal static class SurfaceMaterial
 {
     private static Brush Freeze(Brush brush){brush.Freeze();return brush;}
-    // Glass is lit from above: a pale top that settles into a neutral smoke toward the bottom, where text
-    // sits on the darker part. The old diagonal teal band read as a smudge across wide panels.
+    // Panels are dense near-black glass (mockups A and C2).
     internal static readonly Brush Glass=Freeze(new LinearGradientBrush(new GradientStopCollection
     {
-        new(Color.FromArgb(30,255,255,255),0),new(Color.FromArgb(62,18,22,28),.4),new(Color.FromArgb(84,12,15,20),1)
-    },new Point(.5,0),new Point(.5,1)));
+        new(Color.FromArgb(206,30,32,38),0),new(Color.FromArgb(218,20,21,25),.62),new(Color.FromArgb(224,17,18,22),1)
+    },new Point(0,0),new Point(1,1)));
     internal static readonly Brush GlassLens=Freeze(new LinearGradientBrush(new GradientStopCollection
     {
         new(Color.FromArgb(34,255,255,255),0),new(Color.FromArgb(36,16,22,28),.5),new(Color.FromArgb(48,14,18,24),1)
     },new Point(.5,0),new Point(.5,1)));
     internal static readonly Brush Dark=Freeze(new SolidColorBrush(Color.FromRgb(3,5,6)));
     internal static readonly Brush Light=Freeze(new SolidColorBrush(Colors.White));
-    internal static readonly Brush GlassTile=Freeze(new SolidColorBrush(Color.FromArgb(53,21,45,61)));
+    internal static readonly Brush GlassTile=Freeze(new SolidColorBrush(Color.FromArgb(22,255,255,255)));
     internal static readonly Brush GlassIsland=Freeze(new SolidColorBrush(Color.FromArgb(206,23,36,43)));
     // A soft glow under the top edge, where light enters the glass.
     internal static readonly Brush GlassReflection=Freeze(new RadialGradientBrush(new GradientStopCollection
@@ -34,11 +33,11 @@ internal static class SurfaceMaterial
     {
         new(Color.FromArgb(16,255,255,255),0),new(Colors.Transparent,.12),new(Colors.Transparent,.88),new(Color.FromArgb(12,255,255,255),1)
     },new Point(0,.5),new Point(1,.5)));
-    // The light line around the edge: bright along the top, almost gone down the sides, a faint echo at the bottom.
+    // The edge is a faint line, brightest at the top left (mockups A and C2).
     internal static readonly Brush Highlight=Freeze(new LinearGradientBrush(new GradientStopCollection
     {
-        new(Color.FromArgb(210,255,255,255),0),new(Color.FromArgb(70,255,255,255),.2),new(Color.FromArgb(20,255,255,255),.62),new(Color.FromArgb(52,255,255,255),1)
-    },new Point(.35,0),new Point(.65,1)));
+        new(Color.FromArgb(46,255,255,255),0),new(Color.FromArgb(14,255,255,255),.3),new(Color.FromArgb(6,255,255,255),.72),new(Color.FromArgb(16,255,255,255),1)
+    },new Point(0,0),new Point(.8,1)));
     // A fine grain, as frosted glass has, so large panels do not look like flat plastic.
     internal static readonly Brush Grain=Noise();
     private static Brush Noise()
