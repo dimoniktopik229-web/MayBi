@@ -555,7 +555,10 @@ public sealed partial class SettingsWindow : StableWindow
         {
             if(desktopPreviewRows.TryGetValue("Preview stopwatch",out var show))show();
         });
-        page.Children.Add(Section("Stopwatch",stopwatchPreview,new StopwatchView(app),UI.Caption("The stopwatch counts time during sleep and keeps its session after restart. Enable its widget to open it from the island.",11,UI.Muted)));
+        // v3 row: the stopwatch shows in the wide preview above, so the page keeps one row with its button.
+        stopwatchPreview.VerticalAlignment=VerticalAlignment.Center;
+        page.Children.Add(Section("Stopwatch",RowFrame(RowLayout(RowHeading(RowBadge("Stopwatch",()=>Icons.Create("timer",16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White)),RowTitle("Stopwatch"),
+            "The stopwatch counts time during sleep and keeps its session after restart. Enable its widget to open it from the island."),stopwatchPreview))));
         HoverPageSettings();
         var temporaryExample=UI.Text("",11,SettingsTheme.Quiet);
         void TemporaryExample()=>temporaryExample.Text=Localization.Format("{0}:00 of temporary copies → removed from MayBi",ProductivityService.TemporaryMinutes(s.ClipboardTemporaryMinutes))
@@ -565,7 +568,9 @@ public sealed partial class SettingsWindow : StableWindow
         UI.LocalizedName(temporaryDuration,"Temporary clipboard duration");
         temporaryDuration.SelectionChanged+=(_,_)=>{if(temporaryDuration.SelectedIndex<0)return;s.ClipboardTemporaryMinutes=new[]{5,10,30}[temporaryDuration.SelectedIndex];TemporaryExample();Save();};
         TemporaryExample();
-        var temporaryCard=new Border{Child=temporaryExample,Padding=new(10),CornerRadius=new(9),Background=SettingsTheme.Void,BorderBrush=SettingsTheme.Line,BorderThickness=new(1)};
+        // A quiet example line under the switch, where row names start, not a boxed card (mockup v3-1).
+        temporaryExample.FontSize=12;temporaryExample.TextWrapping=TextWrapping.Wrap;
+        var temporaryCard=new Border{Child=temporaryExample,Margin=new(RowTextInset+2,6,0,4)};
         page.Children.Add(Section("Clipboard history",Check("Save text & image history locally",s.ClipboardHistory,v=>s.ClipboardHistory=v),UI.Caption("Capture starts when enabled. Turning it off clears saved history and images. Pause and pin items in Tools → Clipboard.",12,UI.Muted),
             temporaryDuration,Check("End temporary clipboard on Windows lock",s.ClipboardTemporaryClearOnLock,v=>{s.ClipboardTemporaryClearOnLock=v;TemporaryExample();}),temporaryCard,
             UI.Caption("Start temporary mode from Clipboard. Protected clipboard formats are skipped. When it ends, Windows clipboard is cleared only if it still holds the last temporary copy.",11,UI.Muted)));
@@ -605,18 +610,39 @@ public sealed partial class SettingsWindow : StableWindow
         var s=Draft;
         var mediaIcon=new ComboBox(){ItemTemplate=Localization.OptionTemplate};mediaIcon.Items.Add("Waveform");mediaIcon.Items.Add("Album artwork");mediaIcon.Items.Add("None");mediaIcon.SelectedIndex=s.ClosedMediaIcon=="None"?2:s.ClosedMediaIcon=="Artwork"?1:0;UI.LocalizedName(mediaIcon,"Closed media icon");mediaIcon.SelectionChanged+=(_,_)=>{s.ClosedMediaIcon=mediaIcon.SelectedIndex==2?"None":mediaIcon.SelectedIndex==1?"Artwork":"Waveform";previewMode="Closed";previewContent="Music";Save();};
 
-        var choices=new System.Windows.Controls.Primitives.UniformGrid{Columns=2,Margin=new(0,8,0,8)};
+        // v3 row: the four modes sit in one segmented track on the right; the note under the name follows the choice.
+        var choices=new System.Windows.Controls.Primitives.UniformGrid{Rows=1,Columns=4};
         string[] ids={"Waveform","Lyrics","Title","None"};string[] labels={"Waveform","Live lyrics","Song title","None"};
         string[] hints={"Follow the music","One line, in sync","Keep it simple","Show idle or your timer"};
         var buttons=new System.Collections.Generic.List<Button>();
-        void RefreshChoices(){for(int i=0;i<buttons.Count;i++){bool selected=s.ClosedMediaContent==ids[i];buttons[i].Background=UI.Brush(selected?s.SelectionFill:s.ControlFill);if(buttons[i].Content is StackPanel body && body.Children[0] is TextBlock title)title.Text=Localization.Text(labels[i])+(selected?" · "+Localization.Text("Selected"):"");}}
+        var modeHint=UI.Caption("",12,SettingsTheme.Quiet);modeHint.Margin=new(0,3,0,0);
+        void RefreshChoices()
+        {
+            for(int i=0;i<buttons.Count;i++)
+            {
+                bool selected=s.ClosedMediaContent==ids[i];
+                buttons[i].SetResourceReference(Control.BackgroundProperty,selected?"SettingsChoiceSelected":"SettingsChoiceSurface");
+                if(buttons[i].Content is TextBlock label)label.Foreground=selected?SettingsTheme.Bone:SettingsTheme.Quiet;
+                AutomationProperties.SetItemStatus(buttons[i],selected?Localization.Text("Selected"):"");
+                if(selected)modeHint.Text=Localization.Text(hints[i]);
+            }
+        }
         for(int i=0;i<ids.Length;i++)
         {
-            int index=i;var content=new StackPanel();content.Children.Add(UI.Caption(labels[i],14));var hint=UI.Caption(hints[i],12,UI.Muted);hint.Margin=new(0,5,0,0);content.Children.Add(hint);
-            var button=UI.CaptionButton(labels[i],()=>{s.ClosedMediaContent=ids[index];RefreshChoices();previewMode="Closed";previewContent="Music";Save();});button.Content=content;button.HorizontalContentAlignment=HorizontalAlignment.Left;button.Padding=new(14);button.Margin=new(0,0,8,8);button.MinHeight=76;choices.Children.Add(button);buttons.Add(button);
+            int index=i;
+            var button=UI.CaptionButton(labels[i],()=>{s.ClosedMediaContent=ids[index];RefreshChoices();previewMode="Closed";previewContent="Music";Save();});
+            var text=UI.Caption(labels[i],12.5,SettingsTheme.Quiet);text.TextTrimming=TextTrimming.CharacterEllipsis;
+            button.Content=text;button.HorizontalContentAlignment=HorizontalAlignment.Center;button.Padding=new(12,5,12,6);button.Margin=new(0,0,2,0);
+            button.MinHeight=30;button.BorderThickness=new(0);button.Tag=new CornerRadius(15);
+            choices.Children.Add(button);buttons.Add(button);
         }
         RefreshChoices();UI.LocalizedName(choices,"Closed media content");
-        page.Children.Add(Section("Closed media display",choices,UI.Caption("Live lyrics switches to a waveform when lyrics are unavailable or during marked instrumental breaks. Track details are sent to LRCLIB while visible. None shows idle or your timer without stopping music.",12,UI.Muted),UI.Caption("Media icon",12,UI.Muted),mediaIcon));
+        var track=new Border{Child=choices,CornerRadius=new(18),Padding=new(3,2,1,2),BorderThickness=new(1),VerticalAlignment=VerticalAlignment.Center};
+        track.SetResourceReference(Border.BackgroundProperty,"SettingsChoiceSurface");track.SetResourceReference(Border.BorderBrushProperty,"SettingsChoiceBorder");
+        var modeHeading=RowHeading(RowBadge("Closed media content"),RowTitle("Closed island shows"),"");
+        ((Panel)modeHeading.Children[1]).Children.Add(modeHint);
+        var modeRow=RowFrame(RowLayout(modeHeading,track));
+        page.Children.Add(Section("Closed media display",modeRow,UI.Caption("Live lyrics switches to a waveform when lyrics are unavailable or during marked instrumental breaks. Track details are sent to LRCLIB while visible. None shows idle or your timer without stopping music.",12,UI.Muted),UI.Caption("Media icon",12,UI.Muted),mediaIcon));
     }
     private void DisplaySettings()
     {

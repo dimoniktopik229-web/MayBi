@@ -22,12 +22,17 @@ public sealed partial class SettingsWindow
     }
     private FrameworkElement LyricsAnimationExample()
     {
-        var sample=new LyricResult(new[]{new LyricLine(0,"A little closer to the music"),new LyricLine(4,"One line, right on time"),new LyricLine(8,"Let the next moment arrive")},"Animation preview · original sample text");
-        var view=new LyricsView(app,Draft){Height=124,Margin=new(0,0,0,14)};view.SetFixture(sample,5.5,12);
+        var sample=new LyricResult(new[]{new LyricLine(0,Localization.Text("A little closer to the music")),new LyricLine(4,Localization.Text("One line, right on time")),new LyricLine(8,Localization.Text("Let the next moment arrive"))},Localization.Text("Animation preview · original sample text"));
+        var view=new LyricsView(app,Draft){Height=118};view.SetFixture(sample,5.5,12);
         var timer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(100)};var clock=System.Diagnostics.Stopwatch.StartNew();
         void Sync(){if(ElementVisibility.InViewport(view) && !Draft.ReduceMotion && Motion.Enabled)timer.Start();else timer.Stop();view.SetFixture(sample,5.5,12);}
         ScrollChangedEventHandler scrolled=(_,_)=>Sync();EventHandler state=(_,_)=>Sync();
-        timer.Tick+=(_,_)=>{if(!ElementVisibility.InViewport(view)){timer.Stop();return;}view.SetFixture(sample,clock.Elapsed.TotalSeconds%12,12);};view.Loaded+=(_,_)=>{app.SettingsChanged+=Sync;settingsScroll.ScrollChanged+=scrolled;StateChanged+=state;Sync();};view.Unloaded+=(_,_)=>{app.SettingsChanged-=Sync;settingsScroll.ScrollChanged-=scrolled;StateChanged-=state;timer.Stop();};view.IsVisibleChanged+=(_,_)=>Sync();view.SizeChanged+=(_,_)=>Sync();return view;
+        timer.Tick+=(_,_)=>{if(!ElementVisibility.InViewport(view)){timer.Stop();return;}view.SetFixture(sample,clock.Elapsed.TotalSeconds%12,12);};view.Loaded+=(_,_)=>{app.SettingsChanged+=Sync;settingsScroll.ScrollChanged+=scrolled;StateChanged+=state;Sync();};view.Unloaded+=(_,_)=>{app.SettingsChanged-=Sync;settingsScroll.ScrollChanged-=scrolled;StateChanged-=state;timer.Stop();};view.IsVisibleChanged+=(_,_)=>Sync();view.SizeChanged+=(_,_)=>Sync();
+        // A small dark sample card where row names start, the way the island shows lyrics (mockup v3-1 keeps the page to rows).
+        var card=new Border{Child=view,CornerRadius=new(16),Padding=new(18,10,18,8),Margin=new(RowTextInset+2,4,0,12),MaxWidth=560,HorizontalAlignment=HorizontalAlignment.Left,
+            Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#F01A1A1C"),BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1)};
+        MayFinderAppearance.Preserve(card);
+        return card;
     }
     private void DockEditingSettings()
     {
