@@ -141,7 +141,7 @@ internal static class MayFinderCapsuleVisual
         if(openLanguage!=null)lang.Click+=(_,_)=>openLanguage(lang);
         lang.Content=language;lang.MinHeight=30;lang.Padding=new(6,0,6,0);lang.Margin=new(0);lang.Background=Brushes.Transparent;
         row.Children.Add(lang);
-        var tray=Add("arrow","System tray",openTray);
+        var tray=Add("chevron-up","System tray",openTray);
         tray.Content=new Path{Data=Geometry.Parse("M1,8 L6,3 L11,8"),Stroke=ink,StrokeThickness=1.5,Width=12,Height=10,Stretch=Stretch.Uniform};
         var bell=Add("bell","Notifications",openNotices);
         var control=Add("settings","Control center",openControl);

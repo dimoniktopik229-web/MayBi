@@ -47,7 +47,7 @@ internal sealed partial class CustomWidgetCard
         if (definition.ClickAction.Length > 0)
         {
             var action = Button("Open widget action", open);
-            action.Content = Icons.Create("arrow", 12, palette.Ink);
+            action.Content = Icons.Create("external-link", 12, palette.Ink);
             action.Width = 24;
             action.Padding = new(3);
             DockPanel.SetDock(action, Dock.Right);
