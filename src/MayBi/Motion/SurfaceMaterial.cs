@@ -10,30 +10,44 @@ namespace MayBi;
 internal static class SurfaceMaterial
 {
     private static Brush Freeze(Brush brush){brush.Freeze();return brush;}
+    // Glass is lit from above: a pale top that settles into a neutral smoke toward the bottom, where text
+    // sits on the darker part. The old diagonal teal band read as a smudge across wide panels.
     internal static readonly Brush Glass=Freeze(new LinearGradientBrush(new GradientStopCollection
     {
-        new(Color.FromArgb(35,255,255,255),0),new(Color.FromArgb(85,15,41,59),.62),new(Color.FromArgb(19,193,236,255),1)
-    },new Point(0,0),new Point(1,1)));
+        new(Color.FromArgb(38,255,255,255),0),new(Color.FromArgb(70,16,20,26),.42),new(Color.FromArgb(92,10,13,18),1)
+    },new Point(.5,0),new Point(.5,1)));
     internal static readonly Brush GlassLens=Freeze(new LinearGradientBrush(new GradientStopCollection
     {
-        new(Color.FromArgb(36,255,255,255),0),new(Color.FromArgb(32,16,42,56),.48),new(Color.FromArgb(18,255,255,255),1)
-    },new Point(0,0),new Point(1,1)));
+        new(Color.FromArgb(34,255,255,255),0),new(Color.FromArgb(36,16,22,28),.5),new(Color.FromArgb(48,14,18,24),1)
+    },new Point(.5,0),new Point(.5,1)));
     internal static readonly Brush Dark=Freeze(new SolidColorBrush(Color.FromRgb(3,5,6)));
     internal static readonly Brush Light=Freeze(new SolidColorBrush(Colors.White));
     internal static readonly Brush GlassTile=Freeze(new SolidColorBrush(Color.FromArgb(53,21,45,61)));
     internal static readonly Brush GlassIsland=Freeze(new SolidColorBrush(Color.FromArgb(206,23,36,43)));
+    // A soft glow under the top edge, where light enters the glass.
     internal static readonly Brush GlassReflection=Freeze(new RadialGradientBrush(new GradientStopCollection
     {
-        new(Color.FromArgb(24,255,255,255),0),new(Color.FromArgb(9,255,255,255),.52),new(Colors.Transparent,1)
-    }){Center=new Point(.2,0),GradientOrigin=new Point(.2,0),RadiusX=.85,RadiusY=.75});
+        new(Color.FromArgb(30,255,255,255),0),new(Color.FromArgb(10,255,255,255),.55),new(Colors.Transparent,1)
+    }){Center=new Point(.5,0),GradientOrigin=new Point(.5,0),RadiusX=.9,RadiusY=.7});
+    // A faint lift along the left and right edges, so the slab has sides.
     internal static readonly Brush GlassSideReflection=Freeze(new LinearGradientBrush(new GradientStopCollection
     {
-        new(Color.FromArgb(28,255,255,255),0),new(Colors.Transparent,.2),new(Colors.Transparent,.78),new(Color.FromArgb(24,255,255,255),1)
-    },new Point(0,0),new Point(1,.625)));
+        new(Color.FromArgb(16,255,255,255),0),new(Colors.Transparent,.12),new(Colors.Transparent,.88),new(Color.FromArgb(12,255,255,255),1)
+    },new Point(0,.5),new Point(1,.5)));
+    // The light line around the edge: bright along the top, almost gone down the sides, a faint echo at the bottom.
     internal static readonly Brush Highlight=Freeze(new LinearGradientBrush(new GradientStopCollection
     {
-        new(Color.FromArgb(224,255,255,255),0),new(Color.FromArgb(55,255,255,255),.3),new(Color.FromArgb(26,255,255,255),.72),new(Color.FromArgb(80,255,255,255),1)
-    },new Point(0,0),new Point(.8,1)));
+        new(Color.FromArgb(210,255,255,255),0),new(Color.FromArgb(70,255,255,255),.2),new(Color.FromArgb(20,255,255,255),.62),new(Color.FromArgb(52,255,255,255),1)
+    },new Point(.35,0),new Point(.65,1)));
+    // A fine grain, as frosted glass has, so large panels do not look like flat plastic.
+    internal static readonly Brush Grain=Noise();
+    private static Brush Noise()
+    {
+        const int size=96;var pixels=new byte[size*size*4];var random=new Random(7);
+        for(int i=0;i<pixels.Length;i+=4){byte v=(byte)(random.Next(2)==0?0:255);pixels[i]=v;pixels[i+1]=v;pixels[i+2]=v;pixels[i+3]=(byte)random.Next(0,18);}
+        var image=System.Windows.Media.Imaging.BitmapSource.Create(size,size,96,96,PixelFormats.Bgra32,null,pixels,size*4);image.Freeze();
+        return Freeze(new ImageBrush(image){TileMode=TileMode.Tile,Viewport=new Rect(0,0,size,size),ViewportUnits=BrushMappingMode.Absolute,Stretch=Stretch.None});
+    }
     internal static Brush Resolve(string? style,bool highContrast=false)=>highContrast?SystemColors.WindowBrush:MayFinderAppearance.ResolveStyle(style,ThemeInk.SystemLight) switch{"Light"=>Light,"Dark"=>Dark,_=>Motion.SimplifyEffects?Dark:Glass};
     internal static void Edge(DrawingContext context,Geometry contour,double thickness=.75)
     {
@@ -76,7 +90,7 @@ internal sealed class SurfaceBorder:Border
             return contour;
         }
     }
-    private static readonly Point restGlint=new(.2,0);
+    private static readonly Point restGlint=new(.5,0);
     private RadialGradientBrush? glint;
     private Point lastPointer;
     private long lastGlint;
@@ -168,6 +182,7 @@ internal sealed class SurfaceBorder:Border
         // BorderThickness still reserves the original child inset. Glass paints
         // one continuous surface and one inset edge, without Border's extra rim.
         dc.DrawGeometry(Background,null,contour);
+        if(glass)dc.DrawGeometry(SurfaceMaterial.Grain,null,contour);
         if(capsuleLight!=null)dc.DrawGeometry(capsuleLight,null,contour);
         if(grip)
         {
