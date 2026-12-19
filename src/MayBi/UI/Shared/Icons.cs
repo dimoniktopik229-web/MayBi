@@ -35,6 +35,7 @@ internal static class Icons
     // Lucide icons, ISC license in LUCIDE-LICENSE.txt. Consistent 24px canvas.
     private static readonly Dictionary<string,string> NavigationPaths=new()
     {
+        ["arrow"]="M7 17 17 7M8.5 7H17v8.5",
         ["settings-cpu"]="M6 6h12v12H6zM9 9h6v6H9zM9 3v3m6-3v3m-6 12v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3",
         ["settings-ram"]="M3 7h18v9H3zM6 16v3m3-3v3m6-3v3m3-3v3M6 10h3m2 0h2m2 0h3M6 13h3m2 0h2m2 0h3",
         ["settings-gpu"]="M4 6h17v11H4zM2 5v14m4-2v2h8m-2-10a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5Zm5 0h1m-1 5h1",
@@ -161,6 +162,7 @@ internal static class Icons
     public static FrameworkElement Create(string name,double size=20,Brush? color=null)
     {
         if(Accessibility.HighContrast)color=SystemColors.WindowTextBrush;
+        if(!Paths.ContainsKey(name) && !NavigationPaths.ContainsKey(name))name="arrow";
         if(NavigationPaths.TryGetValue(name,out var outline))
         {
             var canvas=new Canvas{Width=24,Height=24};
