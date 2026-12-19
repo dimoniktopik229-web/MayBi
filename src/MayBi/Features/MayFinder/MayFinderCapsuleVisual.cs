@@ -125,7 +125,8 @@ internal static class MayFinderCapsuleVisual
             caption.FontSize=9*scale;caption.LineHeight=11*scale;
             Value.TextAlignment=TextAlignment.Left;
             Value.MaxWidth=caption.MaxWidth=Math.Max(1,width-(icon.Child==null?0:16+7));
-            track.Width=Math.Max(1,width-8);fill.Width=track.Width*share;
+            // Inset from the rounded bottom corners and lifted off the edge, so the level never draws along the outline.
+            track.Width=Math.Max(1,width-28*scale);track.Margin=new(0,0,0,3*scale);fill.Width=track.Width*share;
             UpdateTrend();
         }
     }
