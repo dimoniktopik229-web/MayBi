@@ -14,7 +14,7 @@ public sealed partial class SettingsWindow
     private FrameworkElement IslandStyleEditor(Settings s,Action changed)
     {
         var panel=new StackPanel();
-        var gallery=new System.Windows.Controls.Primitives.UniformGrid{Columns=2,Margin=new(-4,0,-4,0)};
+        var gallery=new WrapPanel{Margin=new(-4,0,-4,0)};
         var frames=new List<(string Id,Border Frame,Button Card)>();
         var note=UI.Caption("Your own island colors apply to the Classic style.",11,SettingsTheme.Quiet);
         note.TextWrapping=TextWrapping.Wrap;note.Margin=new(2,6,2,0);
@@ -41,7 +41,7 @@ public sealed partial class SettingsWindow
             var frame=new Border{CornerRadius=new(14),BorderThickness=new(1),Padding=new(3),Child=IslandStyleSwatch(s,style)};
             var card=new Button
             {
-                Content=new StackPanel{Children={frame,title,help}},Padding=new(4),Margin=new(0,0,0,6),
+                Content=new StackPanel{Children={frame,title,help}},Padding=new(4),Margin=new(0,0,10,8),
                 Background=Brushes.Transparent,BorderThickness=new(0),Tag=new CornerRadius(14),
                 HorizontalContentAlignment=HorizontalAlignment.Left,VerticalContentAlignment=VerticalAlignment.Top,
                 Cursor=System.Windows.Input.Cursors.Hand,ToolTip=Localization.Text(IslandSkins.Description(style))
