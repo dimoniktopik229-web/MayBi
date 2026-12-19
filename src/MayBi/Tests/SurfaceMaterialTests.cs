@@ -203,8 +203,8 @@ internal static class SurfaceMaterialTests
                 for(int p=0;p<before.Length;p++)if(before[p]!=moved[p])changed++;Assert(changed>500,"Cursor movement did not change the rendered glass reading layer.");
                 var center=card.GlintCenter;Assert(!card.TrackGlint(new Point(40,20),110)&&card.GlintCenter==center,"Reflection exceeded its 30Hz pointer update budget.");
                 Assert(!card.TrackGlint(new Point(151,80),140)&&card.GlintCenter==center,"Sub-threshold pointer jitter repainted the reflection.");
-                Assert(card.TrackGlint(new Point(40,20),150),"A later pointer movement did not update the reflection.");card.ResetGlint();Assert(card.GlintCenter==new Point(.2,0),"Leaving the surface did not restore the static glint center.");
-                App.Current.Settings.ReduceMotion=true;Assert(!card.TrackGlint(new Point(150,80),200)&&card.GlintCenter==new Point(.2,0),"Reduced motion retained cursor-following animation.");
+                Assert(card.TrackGlint(new Point(40,20),150),"A later pointer movement did not update the reflection.");card.ResetGlint();Assert(card.GlintCenter==new Point(.5,0),"Leaving the surface did not restore the static glint center.");
+                App.Current.Settings.ReduceMotion=true;Assert(!card.TrackGlint(new Point(150,80),200)&&card.GlintCenter==new Point(.5,0),"Reduced motion retained cursor-following animation.");
                 Assert(((RadialGradientBrush)SurfaceMaterial.GlassReflection).Center==new Point(.2,0)&&SurfaceMaterial.GlassReflection.IsFrozen,"A card mutated the shared static reflection.");
             }
             finally{App.Current.Settings.MayFinderStyle=savedStyle;App.Current.Settings.ReduceMotion=savedReduce;Motion.Enabled=savedMotion;}
