@@ -35,7 +35,7 @@ public sealed partial class SettingsWindow
         content.Children.Add(Check("Phone panel: open Phone Link button",s.StartPhoneOpenApp,value=>{s.StartPhoneOpenApp=value;preview.InvalidateVisual();}));
         content.Children.Add(Check("Phone panel: Windows phone settings button",s.StartPhoneWindowsSettings,value=>{s.StartPhoneWindowsSettings=value;preview.InvalidateVisual();}));
         // Template v3: a plain group of rows under a quiet heading, the sample menu as a small card where row names start.
-        preview.HorizontalAlignment=HorizontalAlignment.Left;preview.MaxWidth=360;preview.Margin=new(RowTextInset+2,0,0,10);
+        preview.HorizontalAlignment=HorizontalAlignment.Left;preview.Width=380;preview.Margin=new(RowTextInset+2,0,0,10);
         var heading=new StackPanel();var title=UI.Caption("Start menu content",15,SettingsTheme.Bone);title.FontWeight=FontWeights.SemiBold;title.Margin=new(2,18,0,10);heading.Children.Add(title);heading.Children.Add(content);
         return new Border{Child=heading,Margin=new(0,0,0,12)};
     }

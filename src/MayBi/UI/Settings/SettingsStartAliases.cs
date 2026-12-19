@@ -62,6 +62,6 @@ public sealed partial class SettingsWindow
             }
         }
         DrawAliases();
-        page.Children.Add(Section("Search phrases",body,UI.Caption("Type your saved phrase in MayBi Start to find the section it opens.",11,SettingsTheme.Quiet)));
+        page.Children.Add(Section("Search phrases",body));
     }
 }
