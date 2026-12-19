@@ -44,7 +44,7 @@ public sealed partial class SettingsWindow
                 Limit();
             };
             enabled.Tag=template.Id;toggles.Add(enabled);
-            var edit=UI.CaptionButton("Edit widget",()=>
+            var edit=GeneralAction("Edit widget","Edit widget",()=>
             {
                 var widget=FindDesktopStarter(settings,template.Id);
                 if(widget==null)

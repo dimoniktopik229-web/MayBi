@@ -73,15 +73,23 @@ public sealed partial class SettingsWindow
         add.HorizontalAlignment=HorizontalAlignment.Right;
         StyleBuilderPrimary(add);
         add.Margin=new(0,0,0,12);
-        var listTile=CreateGeneralTile(new("My widgets","My widgets","Select a widget to see it on the right.","nav-launch","widget-collection",[]),library);
+        // The ready widgets and monitoring pins belong to the My widgets tab only, as plain row groups (mockup v3-1).
+        var myWidgets=new StackPanel{Margin=library.Margin};library.Margin=new(0);
+        var listTile=CreateGeneralTile(new("My widgets","My widgets","Select a widget to see it on the right.","nav-launch","widget-collection",[]),myWidgets);
         var editorTile=CreateGeneralTile(new("Widget editor","Widget editor","Choose blocks, appearance and when the widget is visible.","settings","widget-editor",[]),editor);
         var placementTile=CreateGeneralTile(new("Arrange on screens","Arrange on screens","Choose a monitor and position your widget.","screen","widget-placement",[]),placement);
         Action refreshStarters=()=>{};
-        page.Children.Add(DesktopWidgetStarters(settings,widget=>
+        static Border Plain(Border group)
+        {
+            group.Background=System.Windows.Media.Brushes.Transparent;group.BorderThickness=new(0);group.Padding=new(0);group.Margin=new(0,4,0,18);
+            return group;
+        }
+        myWidgets.Children.Add(Plain(DesktopWidgetStarters(settings,widget=>
         {
             Select(widget,"editor");Stage();
-        },out refreshStarters));
-        page.Children.Add(DesktopMonitoringWidgets(settings));
+        },out refreshStarters)));
+        myWidgets.Children.Add(Plain(DesktopMonitoringWidgets(settings)));
+        myWidgets.Children.Add(library);
         page.Children.Add(add);
         add.Click+=(_,_)=>OpenCatalog();
         revealWidgetBuilderTarget=target=>

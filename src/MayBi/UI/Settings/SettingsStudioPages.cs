@@ -87,7 +87,8 @@ public sealed partial class SettingsWindow
             MayFinderAppearance.Preserve(track);
             return track;
         }
-        if(control is WrapPanel alone&&Words(alone))return Track(alone);
+        // The row stretches a control placed under its name; the host takes that, so the track keeps its own width.
+        if(control is WrapPanel alone&&Words(alone))return new Grid{Children={Track(alone)}};
         if(control is StackPanel stack)
             foreach(var chips in stack.Children.OfType<WrapPanel>().Where(Words).ToArray())
             {
