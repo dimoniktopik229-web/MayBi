@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 namespace MayBi;
 internal sealed partial class AssistantProviderSettings
 {
@@ -35,16 +36,46 @@ internal sealed partial class AssistantProviderSettings
         for(int i=0;i<4;i++)
         {
             if(i%2==0)choices.RowDefinitions.Add(new(){Height=GridLength.Auto});int index=i;
-            var content=new StackPanel();content.Children.Add(UI.Heading(titles[i],15));var caption=UI.Text(captions[i],12,UI.Muted);caption.Margin=new(0,5,0,0);content.Children.Add(caption);
+            var content=new StackPanel();content.Children.Add(UI.Heading(Localization.Text(titles[i]),15));var caption=UI.Text(Localization.Text(captions[i]),12,UI.Muted);caption.Margin=new(0,5,0,0);content.Children.Add(caption);
             var button=UI.Button(titles[i],()=>mode.SelectedIndex=index);button.SetBinding(IsEnabledProperty,new System.Windows.Data.Binding("IsEnabled"){Source=mode});button.Content=content;button.HorizontalContentAlignment=HorizontalAlignment.Left;button.Padding=new(16);button.MinHeight=84;button.Margin=new(0,0,i%2==0?10:0,10);button.Tag=new CornerRadius(10);choiceButtons.Add(button);Grid.SetRow(button,i/2);Grid.SetColumn(button,i%2);choices.Children.Add(button);
         }
-UI.LocalizedName(choices,"Voice processing location");p.Children.Add(choices);
+UI.LocalizedName(choices,"Voice processing location");
+        TextBlock? sourceHint=null;
+        if(embeddedLook)
+        {
+            // Inside settings: one v3 row, the four sources in a single segmented track under the name.
+            foreach(var heading in p.Children.OfType<TextBlock>().ToArray())p.Children.Remove(heading);
+            choices.Children.Clear();
+            var track=new WrapPanel();
+            for(int i=0;i<choiceButtons.Count;i++)
+            {
+                var chip=choiceButtons[i];
+                var label=UI.Caption(titles[i],12.5,SettingsTheme.Quiet);chip.Content=label;
+                chip.Padding=new(13,5,13,6);chip.MinHeight=30;chip.Margin=new(0,1,2,1);chip.Tag=new CornerRadius(15);chip.BorderThickness=new(0);
+                chip.HorizontalContentAlignment=HorizontalAlignment.Center;Grid.SetRow(chip,0);Grid.SetColumn(chip,0);
+                track.Children.Add(chip);
+            }
+            UI.LocalizedName(track,"Voice processing location");
+            var trackFrame=new Border{Child=track,CornerRadius=new(18),Padding=new(3,2,1,2),BorderThickness=new(1),HorizontalAlignment=HorizontalAlignment.Left,Margin=new(44,8,0,4)};
+            trackFrame.SetResourceReference(Border.BackgroundProperty,"SettingsChoiceSurface");trackFrame.SetResourceReference(Border.BorderBrushProperty,"SettingsChoiceBorder");
+            var row=new Grid{Margin=new(2,4,0,10)};
+            row.ColumnDefinitions.Add(new(){Width=new GridLength(44)});row.ColumnDefinitions.Add(new());
+            row.RowDefinitions.Add(new(){Height=GridLength.Auto});row.RowDefinitions.Add(new(){Height=GridLength.Auto});
+            var tile=SettingsRowIcons.SectionBadge("Voice processing location",Icons.Create("mic",16,Brushes.White));tile.VerticalAlignment=VerticalAlignment.Center;
+            var names=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+            var name=UI.Caption("Voice processing location",14,SettingsTheme.Bone);name.FontWeight=FontWeights.SemiBold;names.Children.Add(name);
+            sourceHint=UI.Caption("",12,SettingsTheme.Quiet);sourceHint.Margin=new(0,3,0,0);sourceHint.TextWrapping=TextWrapping.Wrap;names.Children.Add(sourceHint);
+            Grid.SetColumn(names,1);Grid.SetRow(trackFrame,1);Grid.SetColumnSpan(trackFrame,2);
+            row.Children.Add(tile);row.Children.Add(names);row.Children.Add(trackFrame);
+            p.Children.Add(row);
+        }
+        else p.Children.Add(choices);
         var realtimeHelp=new StackPanel();realtimeHelp.Children.Add(UI.Heading(Localization.Text("Online voice"),17));Label(realtimeHelp,"Voice provider",voiceProvider);
         realtimeHelp.Children.Add(UI.Text(Localization.Text("Uses the realtime model and voice saved for this provider. API usage may be billed by your provider."),12,UI.Muted));
         realtimeHelp.Children.Add(AssistantWindow.Pill("Configure provider",()=>{SelectSetupSection("Chat");connectionEditor.IsExpanded=true;}));p.Children.Add(realtimeHelp);
         var automatic=AutomaticSpeechSettings(mode);p.Children.Add(automatic);var own=OwnSpeechSettings(mode);p.Children.Add(own);
         var local=new StackPanel();
-        void SpeechMode(){for(int i=0;i<choiceButtons.Count;i++){bool selected=i==mode.SelectedIndex;choiceButtons[i].SetResourceReference(Control.BackgroundProperty,selected?"SelectionFill":"ControlFill");if(choiceButtons[i].Content is StackPanel card && card.Children[0] is TextBlock heading)heading.Text=titles[i]+(selected?" · Selected":"");System.Windows.Automation.AutomationProperties.SetHelpText(choiceButtons[i],selected?"Selected voice source":"Choose this voice source");}own.Visibility=mode.SelectedIndex==3?Visibility.Visible:Visibility.Collapsed;local.Visibility=mode.SelectedIndex==2?Visibility.Visible:Visibility.Collapsed;automatic.Visibility=mode.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;realtimeHelp.Visibility=mode.SelectedIndex==0?Visibility.Visible:Visibility.Collapsed;}
+        void SpeechMode(){for(int i=0;i<choiceButtons.Count;i++){bool selected=i==mode.SelectedIndex;choiceButtons[i].SetResourceReference(Control.BackgroundProperty,selected?"SelectionFill":"ControlFill");if(choiceButtons[i].Content is TextBlock chipLabel){chipLabel.Foreground=selected?SettingsTheme.Bone:SettingsTheme.Quiet;choiceButtons[i].SetResourceReference(Control.BackgroundProperty,selected?"SettingsChoiceSelected":"SettingsChoiceSurface");if(selected&&sourceHint!=null)sourceHint.Text=Localization.Text(captions[i]);}else if(choiceButtons[i].Content is StackPanel card && card.Children[0] is TextBlock heading)heading.Text=Localization.Text(titles[i])+(selected?Localization.Text(" · ")+Localization.Text("Selected"):"");System.Windows.Automation.AutomationProperties.SetHelpText(choiceButtons[i],selected?"Selected voice source":"Choose this voice source");}own.Visibility=mode.SelectedIndex==3?Visibility.Visible:Visibility.Collapsed;local.Visibility=mode.SelectedIndex==2?Visibility.Visible:Visibility.Collapsed;automatic.Visibility=mode.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;realtimeHelp.Visibility=mode.SelectedIndex==0?Visibility.Visible:Visibility.Collapsed;}
         mode.SelectionChanged+=(_,_)=>SpeechMode();SpeechMode();
         var tier=new ComboBox{ItemsSource=new[]{"Light · CPU","Balanced · CPU / GPU","Quality · about 8 GB VRAM"},SelectedItem=options.Tier,ItemTemplate=Localization.OptionTemplate};Label(local,"Hardware template",tier);
         var info=UI.Text(Localization.Text("Templates are starting points, not hardware guarantees. Speech services run separately and use additional RAM/VRAM. A local chat model shares that budget."),10,UI.Muted);local.Children.Add(info);

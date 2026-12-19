@@ -27,7 +27,7 @@ internal sealed partial class AssistantProviderSettings : UserControl
     private readonly Expander connectionEditor=new(){Header="Edit connection details",IsExpanded=false,Margin=new(0,14,0,8)};
     internal AssistantProviderSettings(App app,bool embedded=true)
     {
-        this.app=app;ai=app.Assistant;embeddedLook=embedded;Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/MayBi;component/Features/Assistant/AssistantTheme.xaml",UriKind.Relative)});
+        this.app=app;ai=app.Assistant;embeddedLook=embedded;if(embedded){Loaded+=(_,_)=>InsetActions();SetupSectionChanged+=_=>Dispatcher.BeginInvoke(new Action(InsetActions),System.Windows.Threading.DispatcherPriority.Loaded);}Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/MayBi;component/Features/Assistant/AssistantTheme.xaml",UriKind.Relative)});
         var page=new StackPanel{Margin=embedded?new Thickness(0):new Thickness(24,20,24,24)};
         var header=new DockPanel();var orb=new AssistantOrb{Width=54,Height=54,ReduceMotion=app.Settings.ReduceMotion};header.Children.Add(orb);var intro=new StackPanel{Margin=new(12,0,0,0)};intro.Children.Add(UI.Heading(Localization.Text("Your AI, your provider"),22));intro.Children.Add(UI.Text(Localization.Text("Connect an API. Choose how you chat, speak and share context."),12,UI.Muted));header.Children.Add(intro);if(!embedded)page.Children.Add(header);
         BuildSetupNavigation(page);var chatPage=setupPages["Chat"];var voicePage=setupPages["Voice"];var advancedPage=setupPages["Advanced"];
@@ -83,8 +83,26 @@ Label(providerLibrary,"Saved connection to edit",list);chatPage.Children.Add(new
         }
     }
     internal void ClearSecrets(){key.Clear();hermesPassword?.Clear();}
+    // Settings template v3: an action sits at its natural width where row names start, not as a bar across the page.
+    private void InsetActions()
+    {
+        foreach(var body in setupPages.Values)Walk(body);
+        static void Walk(DependencyObject node)
+        {
+            foreach(var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
+            {
+                if(child is Button{HorizontalAlignment:HorizontalAlignment.Stretch} action&&LogicalTreeHelper.GetParent(action) is StackPanel{Orientation:Orientation.Vertical})
+                {
+                    action.HorizontalAlignment=HorizontalAlignment.Left;
+                    action.Margin=new(46,Math.Max(action.Margin.Top,6),0,Math.Max(action.Margin.Bottom,8));
+                    continue;
+                }
+                Walk(child);
+            }
+        }
+    }
     private static void Label(Panel page,string title,UIElement control)
-    {var label=UI.Text(title,13,UI.Muted);label.Margin=new(0,12,0,5);page.Children.Add(label);if(control is Control c){c.MinHeight=40;if(System.Windows.Automation.AutomationProperties.GetName(c).Length==0)UI.Named(c,title);}page.Children.Add(control);}
+    {var label=UI.Text(Localization.Text(title),13,UI.Muted);label.Margin=new(0,12,0,5);page.Children.Add(label);if(control is Control c){c.MinHeight=40;if(System.Windows.Automation.AutomationProperties.GetName(c).Length==0)UI.Named(c,title);}page.Children.Add(control);}
     private AssistantProvider? editorProvider;
     private AssistantProvider? Selected=>editorProvider;
     private void RefreshEnabled(){RefreshSetupOverview();enable.Content=ai.Options.Enabled?Localization.Text("AI companion on"):Localization.Text("Enable AI companion");if(speechEnable!=null)speechEnable.Content=enable.Content;}

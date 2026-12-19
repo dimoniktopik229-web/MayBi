@@ -345,7 +345,7 @@ public sealed partial class SettingsWindow : StableWindow
     {
         RefreshSettingsContentScale();
         CloseSettingsNavigationOverlay();ClosePresets();
-        Accessibility.Announce(status,Localization.Text(draftPending?"Unapplied changes":name=="AI"?"Connection fields use Save provider. Voice and wake word changes use their Save buttons.":"No unapplied changes"));previewHelp.Text=Localization.Text("The preview uses your draft settings.");
+        Accessibility.Announce(status,Localization.Text(draftPending?"Unapplied changes":"No unapplied changes"));status.ToolTip=name=="AI"?Localization.Text("Connection fields use Save provider. Voice and wake word changes use their Save buttons."):null;previewHelp.Text=Localization.Text("The preview uses your draft settings.");
         bool same=name==current && page.Children.Count>0;previewDefaultPending|=!same;revealAllSettings=revealAllNext || DetailedCategories.Contains(name) || same && revealAllSettings;revealAllNext=false;double offset=settingsScroll.VerticalOffset;int revision=++navigationRevision;
         // Only a same-category rebuild restores the old controls. On a category
         // switch, walking the page about to be detached cannot affect the result.

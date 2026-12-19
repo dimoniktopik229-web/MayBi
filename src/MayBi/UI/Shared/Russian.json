@@ -1660,7 +1660,7 @@
   "Connect AI": "Подключите ИИ",
   "Connect Hermes": "Подключите Гермес",
   "Connect Hermes & other MCP clients": "Подключите Hermes и другие клиенты MCP",
-  "Connect Hermes · guided setup": "Connect Hermes · пошаговая настройка",
+  "Connect Hermes · guided setup": "Подключение Гермеса · пошаговая настройка",
   "Connect a chat model first. Add voice when you want to talk. Hermes can be your chat connection.": "Сначала подключите модель чата. Добавьте голос, когда захотите поговорить. Гермес может быть вашим собеседником в чате.",
   "Connect an AI provider and manage companion preferences.": "Подключите поставщика искусственного интеллекта и управляйте настройками компаньона.",
   "Connect an API. Choose how you chat, speak and share context.": "Подключите API. Выбирайте, как вы общаетесь, говорите и делитесь контекстом.",
@@ -10918,5 +10918,6 @@
   "Camera and microphone": "Камера и микрофон",
   "Camera": "Камера",
   "Forecast source": "Источник прогноза",
-  "Closed island shows": "Показывать в закрытом острове"
+  "Closed island shows": "Показывать в закрытом острове",
+  "Models": "Модели"
 }
