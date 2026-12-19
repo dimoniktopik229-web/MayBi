@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -15,6 +16,7 @@ internal static class LyricsViewDemand
 
 internal sealed class LyricsView : Grid
 {
+    internal static string StatusText(string status)=>string.Join(" · ",status.Split(" · ").Select(Localization.Text));
     private readonly App app;
     private readonly Settings settings;
     private readonly TextBlock previous=UI.Text(Localization.Text(""),11,UI.Muted),current=UI.Text(Localization.Text(""),18),next=UI.Text(Localization.Text(""),12,UI.Muted),credit=UI.Text(Localization.Text(""),9,UI.Muted),highlight=UI.Text(Localization.Text(""),18);
@@ -91,7 +93,7 @@ internal sealed class LyricsView : Grid
         (double elapsed,double duration) position=lines.Length==0?default:fixture is {} sample?(sample.At,sample.Duration):app.Media.Timeline();
         double at=position.elapsed+settings.LyricsOffset;
         int now=LyricTiming.Index(lines,at);bool change=now!=index || !ReferenceEquals(last,result) || style!=settings.LyricsAnimation;index=now;last=result;style=settings.LyricsAnimation;
-        Motion.Text(credit,result.Status);var retryVisibility=lines.Length==0 && result.State!=LyricState.Searching?Visibility.Visible:Visibility.Collapsed;
+        Motion.Text(credit,StatusText(result.Status));var retryVisibility=lines.Length==0 && result.State!=LyricState.Searching?Visibility.Visible:Visibility.Collapsed;
         if(retry.Visibility!=retryVisibility)retry.Visibility=retryVisibility;
         if(change)
         {
@@ -165,7 +167,7 @@ public sealed partial class OverlayWindow
         if(lyricsEmpty==null || lyricsEmptyDetail==null || lyricsEmptyDots==null)return;
         lyricsEmpty.Visibility=empty?Visibility.Visible:Visibility.Collapsed;
         string status=result.Status;bool searching=app.Settings.LyricsEnabled && compatible && result.State is LyricState.Searching or LyricState.Off;
-        lyricsEmptyDetail.Text=Localization.Text(!app.Settings.LyricsEnabled?"Lyrics search is off":!compatible?"This player doesn't share its position":searching?"Looking for timed lyrics…":status);
+        lyricsEmptyDetail.Text=Localization.Text(!app.Settings.LyricsEnabled?"Lyrics search is off":!compatible?"This player doesn't share its position":searching?"Looking for timed lyrics…":result.State==LyricState.Failed?"Couldn't load lyrics. Check the connection and retry.":status=="Instrumental track"?status:"Couldn't find lyrics for this song. Try another source.");
         lyricsEmptyDots.Visibility=searching?Visibility.Visible:Visibility.Collapsed;
     }
     private void SyncLyrics(bool load)
