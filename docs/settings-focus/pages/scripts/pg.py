@@ -151,6 +151,42 @@ def draw_rows(c, items, y, marks):
                 pill(c, ax, y + hh, w, 30, v); ax += w + 8
             h = hh + 44
             c.line([(x + 44, y + h), (x + CW, y + h)], (48, 47, 45), 1)
+        elif kind == 'squares':
+            hh = 64
+            heading(c, x, y, hh, it['id'], it['t'], it.get('s'), 0)
+            sz = it.get('size', 104)
+            gap = 12
+            ty = y + hh
+            if it.get('filter'):
+                segmented(c, x + 44, ty, it['filter'], it['filter'][0])
+                ty += 44
+            per = int((CW - 44 + gap) // (sz + gap))
+            for i, tile in enumerate(it['tiles']):
+                lab, art, on = tile[0], tile[1], tile[2]
+                tx = x + 44 + (i % per) * (sz + gap)
+                yy = ty + (i // per) * (sz + 36 + gap)
+                hl = i == it.get('sel')
+                tint = tile[3] if len(tile) > 3 and tile[3] else (46, 45, 42)
+                c.rect(tx, yy, sz, sz, 18, fill=mix(tint, (34, 33, 31), .55) if on else (38, 37, 35),
+                       outline=acc() if hl else ((92, 88, 82) if on else (56, 55, 52)), width=2 if hl else 1)
+                if isinstance(art, Image.Image):
+                    a = art.convert('RGBA')
+                    k = (sz * .58 * c.k) / max(a.width, a.height)
+                    a = a.resize((max(1, int(a.width * k)), max(1, int(a.height * k))), Image.NEAREST)
+                    if not on:
+                        a.putalpha(a.getchannel('A').point(lambda v: v * .45))
+                    c.img.paste(a, (int((tx + sz / 2) * c.k - a.width / 2), int((yy + sz / 2) * c.k - a.height / 2)), a)
+                elif isinstance(art, str):
+                    put_badge(c, art, tx + sz / 2 - 22, yy + sz / 2 - 22, 44)
+                if on:
+                    c.ell(tx + sz - 24, yy + 8, 16, 16, fill=acc())
+                    c.line([(tx + sz - 20, yy + 16), (tx + sz - 17.5, yy + 19), (tx + sz - 12, yy + 13)], acc_ink(), 1.8)
+                else:
+                    c.ell(tx + sz - 24, yy + 8, 16, 16, outline=(90, 88, 84), width=1.4)
+                c.text(tx + sz / 2, yy + sz + 14, lab, 11.5, 'SemiBold' if on else 'Medium', TEXT if on else MUTED, 'mm')
+            rows = (len(it['tiles']) + per - 1) // per
+            h = ty - y + rows * (sz + 36 + gap) + 6
+            c.line([(x + 44, y + h), (x + CW, y + h)], (48, 47, 45), 1)
         elif kind == 'reset':
             c.text(x + 22, y + 20, 'Сбросить эту категорию', 12.5, 'Medium', TEXT2, 'lm')
             c.d.arc(c.box(x + 2, y + 14, 12, 12), 40, 330, fill=TEXT2, width=c.p(1.4))
