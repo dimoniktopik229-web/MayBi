@@ -200,6 +200,50 @@ full4 = dict(id='full4', code='✓', title='Решение полное? Мож�
 rest = [i for i in items if i['sec'] == 'review']
 items[:] = [i for i in items if i['sec'] != 'review']
 items[0:0] = [full4, q] + rest + rev8
+
+# ---- decisions on round 8, 20 Dec 20:02 ----
+byid = {}
+for it in items: byid.setdefault(it['id'], []).append(it)
+def one(iid, code=None):
+    lst = byid[iid]
+    return [x for x in lst if code is None or x['code'] == code][0]
+byid['name1'][0]['sec'] = 'drop'
+one('j25')['st'] = 'rejected'; one('j25')['sec'] = 'rejected'
+YES8 = {1: '', 3: '', 4: '', 5: '', 7: '', 8: '', 10: '', 12: 'и так вроде есть это, просто улучшить можно', 13: '', 14: '', 15: '', 16: '', 17: '',
+        20: 'в островке улучшить стиль уведомления, а так же возможность отдельной карточки без островка', 21: '', 22: '',
+        23: 'у нас и так есть трей, можно его чуть улучшить просто дизайн', 24: 'просто улучшим дизайн меню', 25: '', 26: '', 27: '', 29: ''}
+HOW8 = {12: 'Улучшаю нынешнюю подложку дока, делаю её мягким стеклом.', 20: 'Стиль уведомления в острове улучшаю, и есть вариант отдельной карточкой без острова.',
+        23: 'Только новый дизайн нынешнего меню трея.', 24: 'Только новый дизайн нынешнего окна May Ai.'}
+for k, said in YES8.items():
+    it = one(f'k{k}', f'К8.{k}'); it['st'] = 'todo'; it['sec'] = 'general'; it['line'] = 'Принято 20 декабря, круг 8'
+    if said: it['rows'].append(['Ты написал', '«' + said + '»'])
+    if k in HOW8: it['rows'].append(['Как сделаю', HOW8[k]])
+for k in (9, 11, 18, 19, 28, 30):
+    it = one(f'k{k}', f'К8.{k}'); it['st'] = 'rejected'; it['sec'] = 'rejected'
+k6i = one('k6', 'К8.6'); k6i['line'] = 'Круг 8: ещё решить'; k6i['id'] = 'cardpages'; k6i['rows'].append(['Ты написал', '«сделай макет попонятней»']); k6i['rows'].append(['Теперь', 'набросок «Сейчас / Будет»: слева строки и пустота, справа те же строки в карточках «Внешний вид» и «Поведение»'])
+k2i = one('k2', 'К8.2'); k2i['id'] = 'ty2'; k2i['line'] = 'Круг 8: ещё решить'; k2i['rows'].append(['Почему снова', 'твой ответ на этот пункт не сохранился из-за моей ошибки, отметь ещё раз'])
+items[:] = [i for i in items if i['sec'] not in ('drop',) and i['id'] != 'full4']
+# ---- round 9: improve what exists ----
+from ideas9 import R9, ORDER
+flat = [s_ for g, lst in R9 for s_ in lst]
+grpof = [g for g, lst in R9 for s_ in lst]
+rev9 = []
+n9 = 0
+for s_, g, img in zip(flat, grpof, ORDER):
+    if img == 'k6': continue
+    n9 += 1; t, l = s_.split('|')
+    rev9.append(dict(id=f'q{img}', code=f'К9.{n9}', title=t, st='review', sec='review', img=f'q{img}.png', rows=[['Улучшение', l]], line='Круг 9 · ' + g))
+done5 = dict(id='done5', code='✓', title='Решение полное? Можно переделывать макеты', st='review', sec='review', img=None, line='',
+    rows=[['Что будет', 'по «Да» переделываю макеты 1–4 по всем решениям одним проходом и показываю их здесь на проверку'], ['Если «Нет»', 'продолжаем улучшать, макеты не трогаю']])
+rest = [i for i in items if i['sec'] == 'review']
+items[:] = [i for i in items if i['sec'] != 'review']
+items[0:0] = [done5] + rest + rev9
+
+for t_, l_ in (('Полноэкранный режим превью', 'улучшаем его как Ф6, позже Д1 и Д4'), ('Запись экрана', 'улучшаем: вывод в GIF, панель записи'), ('Миниатюры окон у дока', 'улучшаем дизайн'),
+               ('Громкость по программам', 'уже есть, не дублируем'), ('Увеличение значков дока', 'уже есть, не дублируем'), ('Наборы оформления', 'уже есть, не дублируем'),
+               ('Меню трея', 'улучшаем только дизайн'), ('Окно May Ai', 'улучшаем только дизайн меню'), ('Значки погоды', 'уже красивые, не трогаем'), ('Подложка дока', 'улучшаем до мягкого стекла'),
+               ('Счётчик уведомлений на Искре', 'цифрами, как ты сказал'), ('Принудительное скрытие', 'бывший «Режим кино»: прячет и ставит на паузу остров, док, виджеты, обои')):
+    items.append(dict(id='have-' + t_[:8], code='', title=t_, st='have', sec='existing', img=None, rows=[], line=l_))
 data = json.dumps(items, ensure_ascii=False).replace('<', '\\u003c')
 html = open('/home/user/mock/plan_template.html').read().replace('/*DATA*/[]', data).replace('<!--META-->', META)
 open(OUT, 'w').write(html)

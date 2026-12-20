@@ -103,6 +103,7 @@ footer{color:var(--mute);font-size:13px;padding:40px 0 60px}
   <a href="#general">Общие функции</a>
   <a href="#pages">Страницы 1–4</a>
   <a href="#others">Страницы 5–34</a>
+  <a href="#existing">Уже есть</a>
   <a href="#later">Позже</a>
   <a href="#rejected">Отклонено</a>
 </div></nav>
@@ -120,6 +121,7 @@ footer{color:var(--mute);font-size:13px;padding:40px 0 60px}
   <section id="general"><h2>Общие функции окна</h2><p class="sub">Решено, войдут во все страницы настроек.</p><div class="grid" id="g-general"></div></section>
   <section id="pages"><h2>Страницы 1–4: остров</h2><p class="sub">Макеты готовы в первой версии, решения внесу одним проходом.</p><div class="grid" id="g-pages"></div></section>
   <section id="others"><h2>Страницы 5–34</h2><p class="sub">Принятые идеи. Макет каждой страницы появится в её пачке.</p><div class="rows" id="g-others"></div></section>
+  <section id="existing"><h2>Уже есть в MayBi</h2><p class="sub">Что уже есть в приложении по твоим словам. Новые идеи это не повторяют, а только улучшают.</p><div class="rows" id="g-existing"></div></section>
   <section id="later"><h2>Позже</h2><div class="rows" id="g-later"></div></section>
   <section id="rejected"><h2>Отклонено</h2><details><summary>Что ты не выбрал, в план не идёт</summary><div class="rej" id="g-rejected"></div></details></section>
   <footer>План обновляется после каждого твоего ответа.</footer>
@@ -127,7 +129,7 @@ footer{color:var(--mute);font-size:13px;padding:40px 0 60px}
 <script id="data" type="application/json">/*DATA*/[]</script>
 <script>
 {
-const ST = {review:['На проверку','--review'],done:['Выполнено','--done'],finish:['Доделать','--finish'],fix:['Починить','--fix'],improve:['Улучшить','--improve'],todo:['Не выполнено','--todo'],later:['Позже','--later'],rejected:['Отклонено','--rejected']};
+const ST = {review:['На проверку','--review'],done:['Выполнено','--done'],finish:['Доделать','--finish'],fix:['Починить','--fix'],improve:['Улучшить','--improve'],todo:['Не выполнено','--todo'],later:['Позже','--later'],have:['Уже есть','--done'],rejected:['Отклонено','--rejected']};
 const items = JSON.parse(document.getElementById('data').textContent);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const stTag = s => `<span class="st" style="--c:var(${ST[s][1]})">${ST[s][0]}</span>`;
@@ -146,7 +148,7 @@ for (const s of ['general', 'pages']) document.getElementById('g-' + s).innerHTM
 const groups = [...new Set(of('review').map(i => i.line || ''))];
 document.getElementById('g-review').innerHTML = groups.map((g, k) => `${g ? `<h3 class="grp" id="rg${k}">${esc(g)} <span>${of('review').filter(i => (i.line || '') === g).length}</span></h3>` : ''}<div class="grid">${of('review').filter(i => (i.line || '') === g).map(card).join('')}</div>`).join('');
 document.getElementById('rgroups').innerHTML = groups.map((g, k) => g ? `<a href="#rg${k}">${esc(g)}</a>` : '').join('');
-for (const s of ['progress', 'others', 'later']) document.getElementById('g-' + s).innerHTML = of(s).map(row).join('');
+for (const s of ['progress', 'others', 'later', 'existing']) document.getElementById('g-' + s).innerHTML = of(s).map(row).join('');
 document.getElementById('g-rejected').innerHTML = of('rejected').map(i => `<span data-st="rejected">${esc(i.code ? i.code + ' · ' : '')}${esc(i.title)}</span>`).join('');
 document.getElementById('revcount').textContent = of('review').length;
 
