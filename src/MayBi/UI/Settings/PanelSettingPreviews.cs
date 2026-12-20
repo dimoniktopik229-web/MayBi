@@ -491,16 +491,21 @@ public sealed partial class SettingsWindow
                 Grid.SetColumn(anchor,2);row.Children.Add(anchor);
                 // An action sits at its natural width next to the row's icon, not as a bar across the page.
                 if(anchor is Button){anchor.HorizontalAlignment=HorizontalAlignment.Left;anchor.Width=double.NaN;anchor.MinWidth=0;}
-                // Template v3: an action reads like every other row, its name beside the icon and a quiet arrow at the end,
+                // Template v3: an action reads like every other row, its name beside the icon and its verb as a pill on the right,
                 // instead of a lone pill next to an icon with no name.
-                if(anchor is Button {Content:string actionLabel} action&&!orderRow&&toggles.Children.Count==0&&!Accessibility.HighContrast)
-                    ShapeActionRow(action,actionLabel,anchor);
+                bool actionRow=anchor is Button {Content:string}&&!orderRow&&toggles.Children.Count==0&&sources.Length==1;
+                if(actionRow&&anchor is Button {Content:string actionLabel} action)ShapeActionRow(action,actionLabel,row);
                 Grid.SetColumn(toggles,3);row.Children.Add(toggles);
                 row.SizeChanged+=(_,_) =>
                 {
                     // Keep compound selectors on their own line when their
                     // values and preview buttons cannot fit side by side.
                     bool stack=sources.Length>1&&row.ActualWidth<438*Accessibility.TextScale;
+                    if(actionRow)
+                    {
+                        visuals.Visibility=row.ActualWidth<310*Accessibility.TextScale?Visibility.Collapsed:Visibility.Visible;
+                        return;
+                    }
                     Grid.SetRow(anchor,stack?1:0);
                     Grid.SetColumn(anchor,stack?0:2);
                     Grid.SetColumnSpan(anchor,stack?4:1);
@@ -531,16 +536,29 @@ public sealed partial class SettingsWindow
         }
     }
 
-    private static void ShapeActionRow(Button action,string label,FrameworkElement anchor)
+    // Like the Application page: the action's name on the left, a short pill with its verb on the right.
+    // Labels that do not start with a verb keep the name and get a quiet arrow instead.
+    private static void ShapeActionRow(Button action,string label,Grid row)
     {
-        var name=new TextBlock{Text=label,FontSize=14,FontWeight=FontWeights.SemiBold,Foreground=SettingsTheme.Bone,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center};
-        var arrow=new TextBlock{Text="\u203A",FontSize=20,Foreground=SettingsTheme.Quiet,VerticalAlignment=VerticalAlignment.Center,Margin=new(12,-2,2,0)};
-        DockPanel.SetDock(arrow,Dock.Right);
-        var content=new DockPanel{LastChildFill=true,Children={arrow,name}};
-        action.Content=content;
-        action.Background=Brushes.Transparent;action.BorderThickness=new(0);action.Padding=new(0,8,6,8);
-        action.HorizontalAlignment=HorizontalAlignment.Stretch;action.HorizontalContentAlignment=HorizontalAlignment.Stretch;
-        action.SizeChanged+=(_,_)=>content.Width=Math.Max(0,action.ActualWidth-action.Padding.Left-action.Padding.Right-2);
-        Grid.SetColumnSpan(anchor,2);
+        var name=new TextBlock{Text=label.TrimEnd('…','.'),FontSize=14,FontWeight=FontWeights.SemiBold,Foreground=SettingsTheme.Bone,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center};
+        Grid.SetColumn(name,2);row.Children.Add(name);
+        Grid.SetColumn(action,3);
+        action.HorizontalAlignment=HorizontalAlignment.Right;action.VerticalAlignment=VerticalAlignment.Center;action.Margin=new(16,0,0,0);
+        if(ActionVerb(label) is {} verb)action.Content=verb;
+        else
+        {
+            action.Content=new TextBlock{Text="\u203A",FontSize=20,Margin=new(0,-3,0,0),Foreground=SettingsTheme.Quiet};
+            action.Background=Brushes.Transparent;action.BorderThickness=new(0);
+        }
+    }
+
+    private static readonly string[] EnglishVerbs=["Open","Choose","Apply","Save","Add","Restore","Resume","Delete","Preview","Confirm","Select","Reset","Show","Import","Export","Clear","Test","Check","Update","Install","Remove"];
+    internal static string? ActionVerb(string label)
+    {
+        var words=label.TrimEnd('…','.').Split(' ',StringSplitOptions.RemoveEmptyEntries);
+        if(words.Length<2)return null;
+        string first=words[0];
+        if(first.EndsWith("ть",StringComparison.Ordinal)||first.EndsWith("ться",StringComparison.Ordinal)||Array.IndexOf(EnglishVerbs,first)>=0)return first;
+        return null;
     }
 }
