@@ -67,7 +67,8 @@ h3{margin:0;font-size:18px;line-height:1.25}
 .btns button:disabled{opacity:.45;cursor:default}
 textarea{width:100%;min-height:64px;resize:vertical;border-radius:14px;border:1px solid var(--line);background:#191817;color:var(--ink);font:16px/1.4 Inter,sans-serif;padding:10px 12px}
 button:focus-visible,textarea:focus-visible,a:focus-visible,.stat:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.saved{font-size:12.5px;color:var(--mute);min-height:18px}
+.saved{font-size:12.5px;color:var(--mute);min-height:18px}.saved.ok{color:var(--done)}.saved.err{color:var(--fix);font-weight:600}
+.copy{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:18px 0 8px}.copy button{min-height:46px;padding:0 20px;border-radius:14px;border:0;background:var(--acc);color:var(--accink);font:700 16px Inter,sans-serif;cursor:pointer}.copy span{color:var(--ink2);font-size:14px}#copyout{margin-bottom:10px;min-height:160px}
 .rows{display:grid;gap:8px}
 .row{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--pane);border:1px solid var(--line);border-radius:16px;padding:12px 16px}
 .row .n{font-weight:800;color:var(--acc)}
@@ -108,6 +109,8 @@ footer{color:var(--mute);font-size:13px;padding:40px 0 60px}
     <h2>На проверку <em id="revcount"></em></h2>
     <p class="sub">Посмотри, реши и при желании напиши, что поменять. Ответы сохраняются сами. <span id="dbnote"></span></p>
     <div class="grid" id="g-review"></div>
+    <div class="copy"><button id="copy">Скопировать ответы</button><span id="copynote"></span></div>
+    <textarea id="copyout" readonly hidden aria-label="Ответы текстом"></textarea>
   </section>
   <section id="progress"><h2>Ход работ</h2><p class="sub">Что сделано, что доделать, починить и улучшить.</p><div class="rows" id="g-progress"></div></section>
   <section id="general"><h2>Общие функции окна</h2><p class="sub">Решено, войдут во все страницы настроек.</p><div class="grid" id="g-general"></div></section>
@@ -130,7 +133,7 @@ const decide = it => `<div class="decide" data-id="${esc(it.id)}">
   <div class="btns"><button class="yes" aria-pressed="false" disabled>Да</button><button class="no" aria-pressed="false" disabled>Нет</button></div>
   <textarea aria-label="Комментарий к ${esc(it.code)}" placeholder="Комментарий: что поменять" disabled></textarea>
   <div class="saved"></div></div>`;
-const card = it => `<article class="card${it.sec === 'pages' || it.id === 'ф6' || it.id === 'к2' ? ' wide' : ''}" data-st="${it.st}">${pic(it)}<div class="body">
+const card = it => `<article class="card${it.sec === 'pages' || it.id === 'f6' || it.id === 'k2' ? ' wide' : ''}" data-st="${it.st}">${pic(it)}<div class="body">
   <div class="top">${it.code ? `<span class="code">${esc(it.code)}</span>` : ''}<h3>${esc(it.title)}</h3>${it.line && it.sec === 'review' ? `<span class="tag">${esc(it.line)}</span>` : ''}${stTag(it.st)}</div>
   ${kv(it.rows)}${it.line && it.sec !== 'review' ? `<p class="line">${esc(it.line)}</p>` : ''}${it.sec === 'review' ? decide(it) : ''}</div></article>`;
 const row = it => `<div class="row" data-st="${it.st}"><span class="n">${esc(it.code)}</span><div><h3>${esc(it.title)}</h3><p>${esc(it.line)}</p></div>${stTag(it.st)}</div>`;
@@ -156,6 +159,9 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-f]')
 
 // decisions
 const state = {}; const timers = {};
+const LS = 'maybi-plan-decisions';
+const backup = () => { try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {} };
+try { Object.assign(state, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) {}
 const note = document.getElementById('dbnote');
 const boxes = [...document.querySelectorAll('.decide')];
 const paint = id => {
@@ -166,33 +172,47 @@ const paint = id => {
   const ta = box.querySelector('textarea');
   if (document.activeElement !== ta) ta.value = d.comment || '';
 };
-const off = msg => { note.textContent = msg; boxes.forEach(b => b.querySelectorAll('button,textarea').forEach(x => x.disabled = true)); };
+const off = msg => { note.textContent = msg + ' Ответы останутся в этом браузере, а кнопка «Скопировать ответы» внизу соберёт их для чата.'; local(); };
+const local = () => {
+  boxes.forEach(box => { const id = box.dataset.id; paint(id); box.querySelectorAll('button,textarea').forEach(x => x.disabled = false);
+    if (box.dataset.local) return; box.dataset.local = 1;
+    for (const val of ['yes', 'no']) box.querySelector('.' + val).addEventListener('click', () => { if (dbOn) return; const d = state[id] = { ...(state[id] || {}) }; d.choice = d.choice === val ? '' : val; paint(id); backup(); });
+    box.querySelector('textarea').addEventListener('input', e => { if (dbOn) return; const d = state[id] = { ...(state[id] || {}) }; d.comment = e.target.value; backup(); });
+  });
+};
+let dbOn = false;
 const startDb = db => {
   let ready = false;
   const t = setTimeout(() => { if (!ready) off('Сохранение сейчас недоступно, напиши решение в чат.'); }, 10000);
   db.collection('decisions').onSnapshot(snap => {
     clearTimeout(t);
-    for (const d of snap.docs) { state[d.id] = { ...d.data() }; paint(d.id); }
+    for (const d of snap.docs) { const v = d.data(); if (v.updatedAt >= (state[d.id]?.updatedAt || '') || !state[d.id]?.updatedAt) state[d.id] = { ...v }; paint(d.id); }
     if (!ready && !snap.metadata?.fromCache) {
-      ready = true; note.textContent = '';
+      ready = true; dbOn = true; note.textContent = '';
+      boxes.forEach(b => paint(b.dataset.id));
       boxes.forEach(b => b.querySelectorAll('button,textarea').forEach(x => x.disabled = false));
     }
   }, () => { clearTimeout(t); off('Сохранение сейчас недоступно, напиши решение в чат.'); });
   const save = id => {
     const d = state[id]; const box = boxes.find(b => b.dataset.id === id); const lab = box.querySelector('.saved');
-    lab.textContent = 'Сохраняю…';
-    db.doc('decisions/' + id).set({ choice: d.choice || '', comment: d.comment || '', updatedAt: new Date().toISOString() })
-      .then(() => { lab.textContent = 'Сохранено'; })
-      .catch(() => { lab.textContent = 'Не сохранилось, напиши в чат.'; });
+    backup();
+    lab.className = 'saved'; lab.textContent = 'Сохраняю…';
+    const fail = () => { lab.className = 'saved err'; lab.textContent = 'Не сохранилось. Нажми «Скопировать ответы» внизу и вставь в чат.'; };
+    try {
+      Promise.resolve(db.doc('decisions/' + id).set({ choice: d.choice || '', comment: d.comment || '', updatedAt: new Date().toISOString() }))
+        .then(() => { lab.className = 'saved ok'; lab.textContent = 'Сохранено'; }, fail);
+    } catch (e) { fail(); }
   };
   for (const box of boxes) {
     const id = box.dataset.id;
     for (const [cls, val] of [['yes', 'yes'], ['no', 'no']]) box.querySelector('.' + cls).addEventListener('click', () => {
+      if (!dbOn) return;
       const d = state[id] = { ...(state[id] || {}) };
-      d.choice = d.choice === val ? '' : val; paint(id); save(id);
+      d.choice = d.choice === val ? '' : val; d.updatedAt = new Date().toISOString(); paint(id); save(id);
     });
     box.querySelector('textarea').addEventListener('input', e => {
-      const d = state[id] = { ...(state[id] || {}) }; d.comment = e.target.value;
+      if (!dbOn) return;
+      const d = state[id] = { ...(state[id] || {}) }; d.comment = e.target.value; d.updatedAt = new Date().toISOString(); backup();
       box.querySelector('.saved').textContent = '';
       clearTimeout(timers[id]); timers[id] = setTimeout(() => save(id), 900);
     });
@@ -200,6 +220,14 @@ const startDb = db => {
 };
 note.textContent = 'Подключаю сохранение…';
 (window.claude?.use ? window.claude.use('db') : Promise.resolve(null)).then(db => db ? startDb(db) : off('Сохранение здесь недоступно, напиши решение в чат.'), () => off('Сохранение здесь недоступно, напиши решение в чат.'));
+document.getElementById('copy').addEventListener('click', () => {
+  const lines = items.filter(i => i.sec === 'review').map(i => { const d = state[i.id] || {}; const c = ({ yes: 'Да', no: 'Нет' })[d.choice] || '—'; return `${i.code} ${i.title}: ${c}${d.comment ? ' — ' + d.comment : ''}`; });
+  const text = 'Ответы по плану настроек:\n' + lines.join('\n');
+  const out = document.getElementById('copyout'); const cn = document.getElementById('copynote');
+  out.value = text;
+  const show = () => { out.hidden = false; out.select(); cn.textContent = 'Скопируй текст ниже и вставь в чат.'; };
+  try { navigator.clipboard.writeText(text).then(() => { cn.textContent = 'Скопировано, вставь в чат.'; }, show); } catch (e) { show(); }
+});
 addEventListener('claude:export', e => e.detail.setRows('#g-review', items.filter(i => i.sec === 'review').map(i => ({ 'Код': i.code, 'Пункт': i.title, 'Решение': ({ yes: 'Да', no: 'Нет' })[state[i.id]?.choice] || '', 'Комментарий': state[i.id]?.comment || '' }))));
 }
 </script>
