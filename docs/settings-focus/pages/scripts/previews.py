@@ -47,7 +47,7 @@ def dark_cut(name, box, thr=95, close=25):
 
 
 def island():  # closed island with Spark, as it looks now
-    return dark_cut('Layout.jpg', (270, 44, 660, 104))
+    return dark_cut('Layout.jpg', (270, 47, 660, 104))
 
 
 def chip(d, x, y, text, col=(242, 160, 124, 255), size=22):
