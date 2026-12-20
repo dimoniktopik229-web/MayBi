@@ -244,7 +244,37 @@ for t_, l_ in (('Полноэкранный режим превью', 'улуч�
                ('Меню трея', 'улучшаем только дизайн'), ('Окно May Ai', 'улучшаем только дизайн меню'), ('Значки погоды', 'уже красивые, не трогаем'), ('Подложка дока', 'улучшаем до мягкого стекла'),
                ('Счётчик уведомлений на Искре', 'цифрами, как ты сказал'), ('Принудительное скрытие', 'бывший «Режим кино»: прячет и ставит на паузу остров, док, виджеты, обои')):
     items.append(dict(id='have-' + t_[:8], code='', title=t_, st='have', sec='existing', img=None, rows=[], line=l_))
+
+# ---- codebase map (20 Dec 20:20) ----
+import html as H, re as RE
+src = open('/mnt/project-files/maybi-map/plan-section.md').read()
+rows_ = [l for l in src.splitlines() if l.startswith('|') and not l.startswith('|---') and 'Часть' not in l]
+def cell(c):
+    c = H.escape(c.strip())
+    return RE.sub(r'`([^`]*)`', r'<code>\1</code>', c)
+MAPHTML = '<table class="map"><thead><tr><th>Часть</th><th>Что делает</th><th>Ключевые файлы</th></tr></thead><tbody>' + ''.join(
+    '<tr>' + ''.join(f'<td>{cell(c)}</td>' for c in l.strip('|').split('|')) + '</tr>' for l in rows_) + '</tbody></table>'
+MAPHTML += '<ul class="mapnotes"><li>Вид v3 окна настроек есть только в черновых PR 89 и 85, в test окно ещё старое.</li><li>Новая настройка регистрируется в пяти местах: Settings.Normalize, PreferenceReset, SettingsUndo, CustomizationProfile, default-preferences.json, плюс строка в Russian.json.</li></ul>'
+MAPNOTE = {'i44': 'горячие углы уже есть в MayDock (по умолчанию выключены): улучшаем их настройку, а не делаем заново',
+           'j12': 'группы и стопки папок в доке уже есть: улучшаем их вид',
+           'k14': 'подпрыгивание значка уже есть: делаем его мягче',
+           'j27': 'превью окон у дока уже есть: улучшаем вид',
+           'j23': 'полка уже есть среди инструментов: позже улучшим её и свяжем с островом',
+           'j30': 'перевод, распознавание текста и QR уже есть в инструментах: собираем их в одно меню у выделенного',
+           'j26': 'Bluetooth уже есть в правой капсуле: добавляем показ заряда',
+           'i43': 'пункт управления уже есть в правой капсуле, песочница обоев тоже: переделываем пункт управления',
+           'q28': 'стопки папок в доке уже есть: это про их вид',
+           'q27': 'док уже умеет перетаскивание: это про плавность'}
+for it in items:
+    if it['id'] in MAPNOTE: it['rows'].append(['По карте кода', MAPNOTE[it['id']]])
+for t_, l_ in (('Полный плеер открывается при наведении', 'по твоему решению наведение показывает только компактный вид, полный плеер по клику; сейчас миграция ставит TwoStageHover=false'),
+               ('В коде режим ещё называется «Режим кино»', 'переименовать в «Принудительное скрытие» в интерфейсе (VideoModeEnabled, VideoHideSurfaces)')):
+    items.append(dict(id='fix-' + t_[:10], code='Карта', title=t_, st='fix', sec='progress', img=None, rows=[], line=l_))
+for t_, l_ in (('Горячие углы', 'в MayDock, по умолчанию выключены'), ('Группы, стопки папок и подпрыгивание в доке', 'в MayDock'), ('Полка, буфер, заметки, таймеры', 'инструменты продуктивности'),
+               ('Запись экрана, OCR, QR, перевод', 'инструменты'), ('Мастер первого запуска', 'WelcomeWindow и быстрая настройка'), ('Пресеты: галерея, поделиться, расписание', 'в окне настроек'),
+               ('Пункт управления в правой капсуле', 'Wi‑Fi, Bluetooth, звук, дисплей, трей')):
+    items.append(dict(id='have2-' + t_[:8], code='', title=t_, st='have', sec='existing', img=None, rows=[], line='по карте кода: ' + l_))
 data = json.dumps(items, ensure_ascii=False).replace('<', '\\u003c')
-html = open('/home/user/mock/plan_template.html').read().replace('/*DATA*/[]', data).replace('<!--META-->', META)
+html = open('/home/user/mock/plan_template.html').read().replace('<!--MAP-->', MAPHTML).replace('/*DATA*/[]', data).replace('<!--META-->', META)
 open(OUT, 'w').write(html)
 print('ok', len(items))

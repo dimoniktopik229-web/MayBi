@@ -82,6 +82,9 @@ summary{cursor:pointer;padding:12px 0;font-weight:600;min-height:44px}
 .rej{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:14px}
 .rej span{background:#1a1918;border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--mute);font-size:14px;text-decoration:line-through}
 .empty{color:var(--mute);padding:10px 0}
+table.map{width:100%;border-collapse:collapse;background:var(--pane);border:1px solid var(--line);border-radius:18px;overflow:hidden;font-size:14.5px}table.map th,table.map td{padding:10px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}table.map th{color:var(--mute);font-size:12.5px;font-weight:600}table.map td:first-child{color:var(--acc);font-weight:600;white-space:nowrap}table.map code{font-size:12.5px;color:var(--ink2);overflow-wrap:anywhere}
+.mapnotes{margin:14px 0 0;padding:14px 18px;background:var(--pane);border:1px solid var(--line);border-radius:18px;color:var(--ink2);font-size:14.5px}.mapnotes li{margin:4px 0}
+@media(max-width:700px){table.map thead{display:none}table.map tr{display:grid;padding:8px 0}table.map td{border:0;padding:3px 14px}table.map td:first-child{white-space:normal}}
 footer{color:var(--mute);font-size:13px;padding:40px 0 60px}
 [hidden]{display:none!important}
 @media(max-width:860px){.hero .wrap{grid-template-columns:1fr}.card.wide{grid-template-columns:1fr}.grid{grid-template-columns:minmax(0,1fr)}.kv{grid-template-columns:1fr;gap:2px}.row{grid-template-columns:48px minmax(0,1fr)}.row .st{grid-column:2;margin-left:0;justify-self:start}}
@@ -104,6 +107,7 @@ footer{color:var(--mute);font-size:13px;padding:40px 0 60px}
   <a href="#pages">Страницы 1–4</a>
   <a href="#others">Страницы 5–34</a>
   <a href="#existing">Уже есть</a>
+  <a href="#map">Карта MayBi</a>
   <a href="#later">Позже</a>
   <a href="#rejected">Отклонено</a>
 </div></nav>
@@ -121,6 +125,7 @@ footer{color:var(--mute);font-size:13px;padding:40px 0 60px}
   <section id="general"><h2>Общие функции окна</h2><p class="sub">Решено, войдут во все страницы настроек.</p><div class="grid" id="g-general"></div></section>
   <section id="pages"><h2>Страницы 1–4: остров</h2><p class="sub">Макеты готовы в первой версии, решения внесу одним проходом.</p><div class="grid" id="g-pages"></div></section>
   <section id="others"><h2>Страницы 5–34</h2><p class="sub">Принятые идеи. Макет каждой страницы появится в её пачке.</p><div class="rows" id="g-others"></div></section>
+  <section id="map"><h2>Карта MayBi</h2><p class="sub">Где что лежит в коде. По ней я сверяю идеи с тем, что уже есть. Полная карта: docs/CODEBASE_MAP.md.</p><!--MAP--></section>
   <section id="existing"><h2>Уже есть в MayBi</h2><p class="sub">Что уже есть в приложении по твоим словам. Новые идеи это не повторяют, а только улучшают.</p><div class="rows" id="g-existing"></div></section>
   <section id="later"><h2>Позже</h2><div class="rows" id="g-later"></div></section>
   <section id="rejected"><h2>Отклонено</h2><details><summary>Что ты не выбрал, в план не идёт</summary><div class="rej" id="g-rejected"></div></details></section>
