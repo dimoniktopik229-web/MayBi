@@ -6432,6 +6432,7 @@
   "Recognition cancelled.": "Распознавание отменено.",
   "Capture is disabled in visual diagnostics.": "Захват отключён в визуальной диагностике.",
   "Choose recording folder…": "Выбрать папку записей…",
+  "Recording folder": "Папка записей",
   "Choose recording folder": "Выберите папку записей",
   "Record system sound": "Записывать звук системы",
   "Record microphone": "Записывать микрофон",

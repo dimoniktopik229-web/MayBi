@@ -491,6 +491,10 @@ public sealed partial class SettingsWindow
                 Grid.SetColumn(anchor,2);row.Children.Add(anchor);
                 // An action sits at its natural width next to the row's icon, not as a bar across the page.
                 if(anchor is Button){anchor.HorizontalAlignment=HorizontalAlignment.Left;anchor.Width=double.NaN;anchor.MinWidth=0;}
+                // Template v3: an action reads like every other row, its name beside the icon and a quiet arrow at the end,
+                // instead of a lone pill next to an icon with no name.
+                if(anchor is Button {Content:string actionLabel} action&&!orderRow&&toggles.Children.Count==0&&!Accessibility.HighContrast)
+                    ShapeActionRow(action,actionLabel,anchor);
                 Grid.SetColumn(toggles,3);row.Children.Add(toggles);
                 row.SizeChanged+=(_,_) =>
                 {
@@ -525,5 +529,18 @@ public sealed partial class SettingsWindow
                 parent.Children.Insert(index,rowFrame);
             }
         }
+    }
+
+    private static void ShapeActionRow(Button action,string label,FrameworkElement anchor)
+    {
+        var name=new TextBlock{Text=label,FontSize=14,FontWeight=FontWeights.SemiBold,Foreground=SettingsTheme.Bone,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center};
+        var arrow=new TextBlock{Text="\u203A",FontSize=20,Foreground=SettingsTheme.Quiet,VerticalAlignment=VerticalAlignment.Center,Margin=new(12,-2,2,0)};
+        DockPanel.SetDock(arrow,Dock.Right);
+        var content=new DockPanel{LastChildFill=true,Children={arrow,name}};
+        action.Content=content;
+        action.Background=Brushes.Transparent;action.BorderThickness=new(0);action.Padding=new(0,8,6,8);
+        action.HorizontalAlignment=HorizontalAlignment.Stretch;action.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+        action.SizeChanged+=(_,_)=>content.Width=Math.Max(0,action.ActualWidth-action.Padding.Left-action.Padding.Right-2);
+        Grid.SetColumnSpan(anchor,2);
     }
 }
