@@ -302,7 +302,7 @@ it = g1('q14'); it['line'] = 'Круг 9: ещё решить'; it['rows'].appen
 g1('q9')['line'] = 'Круг 9: ещё решить'
 items[:] = [i for i in items if i['id'] != 'done5']
 items.insert(0, dict(id='done6', code='✓', title='Решение полное? Можно переделывать макеты', st='review', sec='review', img=None, line='',
-    rows=[['Что будет', 'по «Да» переделываю макеты 1–4 по всем решениям одним проходом и показываю их здесь на проверку'], ['Сейчас', 'ты написал: сначала всё в карту кода, потом новые идеи с учётом карты']]))
+    rows=[['Что будет', 'по «Да» переделываю макеты 1–4 по всем решениям одним проходом и показываю их здесь на проверку'], ['Сейчас', 'карта кода готова и связана с планом, круг 10 сделан по ней']]))
 items.append(dict(id='p-mapfix', code='Карта', title='В плане было «MayFinder — это поиск»', st='done', sec='progress', img=None, rows=[], line='исправлено по карте: MayFinder — это капсулы; поиск — в Пуске'))
 # ---- link plan items to map parts ----
 PARTS = []
@@ -350,6 +350,59 @@ MAPHTML = '<table class="map"><thead><tr><th>Часть</th><th>Что дела�
     f'<tr id="mp{i}"><td>{cell(p["name"])}</td><td>{cell(p["what"])}</td><td><code>{H.escape(p["files"])}</code></td><td><details><summary>{len(p["items"])}</summary>'
     + ''.join(f'<div class="mpi"><b>{H.escape(c)}</b> {H.escape(t)}</div>' for c, t, s_ in p['items']) + '</details></td></tr>' for i, p in enumerate(PARTS)) + '</tbody></table>' + MAPHTML[MAPHTML.index('<ul class="mapnotes">'):]
 MAPPARTS = json.dumps([dict(name=p['name'], files=p['files']) for p in PARTS], ensure_ascii=False).replace('<', '\\u003c')
+
+# ---- round 10: improvements from the map ----
+from ideas10 import R10
+IDS10 = [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+PART10 = {1: 'Остров', 2: 'Музыка и тексты', 3: 'Настройки (данные)', 4: 'Уведомления и загрузки', 5: 'Стекло и темы', 6: 'MayStage и закреп окон', 7: 'Игровой режим и режимы',
+          8: 'Инструменты', 9: 'Ядро', 10: 'May Ai и Spark', 11: 'Эффекты', 12: 'Точка приватности', 13: 'Капсулы (MayFinder)', 14: 'Трей',
+          15: 'Горячие углы, затемнение, каталог приложений', 16: 'Горячие углы, затемнение, каталог приложений', 17: 'Остров', 18: 'Остров', 19: 'Эффекты', 20: 'Интеграция с Windows', 21: 'MayDock'}
+flat10 = [(g, it_) for g, lst in R10 for it_ in lst]
+flat10.append(('Улучшить то, что есть', ('Цвета из одного места', 'Тема, стиль острова, стекло, акценты, цвет трека и оттенок обоев берутся из одного места и не спорят.', 'Карта: цвета спорят между собой.')))
+IDS10.append(5)
+rev10 = []
+for n_, ((g, (t, l, src)), rid) in enumerate(zip(flat10, IDS10), 1):
+    rev10.append(dict(id=f'r{rid}', code=f'К10.{n_}', title=t, st='review', sec='review', img=f'r{rid}.png', rows=[['Улучшение', l], ['По карте', src.replace('Карта: ', '')]], line='Круг 10 · ' + g, mp=PI[PART10[rid]]))
+items.extend(rev10)
+# ---- relink with map v2 (plan-links.md, 21 Dec) ----
+LINKS = {}
+cur = None
+for line in open('/mnt/project-files/maybi-map/plan-links.md').read().splitlines():
+    m_ = RE.match(r'## mp(\d+)\.', line)
+    if m_: cur = int(m_.group(1)); continue
+    if cur is None or not line.lstrip().startswith('- '): continue
+    ref = 'см. mp' in line
+    toks = RE.findall(r'\*\*([^*]+)\*\*', line)
+    clean = RE.sub(r'\*\*|`', '', line.strip()[2:])
+    for tk in toks:
+        tk = tk.strip()
+        mm = RE.match(r'Стр\. (\d+)$', tk)
+        key = 'p' + mm.group(1) if mm else tk
+        old = LINKS.get(key)
+        if old is None or (old[2] and not ref):
+            LINKS[key] = (cur, clean, ref)
+nlinked = 0
+for it in items:
+    if 'mp' not in it and not (it['sec'] == 'review' and it['id'] not in ('done6',)): continue
+    it['rows'] = [r for r in it['rows'] if r[0] != 'По карте кода']
+    keys = [('p' + it['code']) if it['sec'] in ('pages', 'others') else c.strip() for c in (it['code'] or '').split('·')]
+    hit = next((LINKS[k] for k in keys if k in LINKS), None)
+    if hit:
+        it['mp'] = hit[0]; nlinked += 1
+        txt_ = hit[1].replace(' (проверка)', '').replace(' (позже)', '')
+        if it['code'] == 'К9.18': it['mp'] = PI['Пуск MayBi']; txt_ = 'Поиск живёт в Пуске: CornerStartSearch.cs, StartUniversalSearch.cs, раскрытие в CornerStartWindow*.cs.'
+        if len(txt_) > 320: txt_ = txt_[:317].rsplit(' ', 1)[0] + '…'
+        it['rows'].append(['Где в коде', txt_])
+for i, p in enumerate(PARTS):
+    p['items'] = [(it['code'] or '•', it['title'], it['st']) for it in items if it.get('mp') == i and it['sec'] != 'rejected']
+MAPHTML = '<table class="map"><thead><tr><th>Часть</th><th>Что делает</th><th>Ключевые файлы</th><th>Пункты плана</th></tr></thead><tbody>' + ''.join(
+    f'<tr id="mp{i}"><td>{cell(p["name"])}</td><td>{cell(p["what"])}</td><td><code>{H.escape(p["files"])}</code></td><td><details><summary>{len(p["items"])}</summary>'
+    + ''.join(f'<div class="mpi"><b>{H.escape(c)}</b> {H.escape(t)}</div>' for c, t, s_ in p['items']) + '</details></td></tr>' for i, p in enumerate(PARTS)) + '</tbody></table>'
+notes_src = open('/mnt/project-files/maybi-map/plan-section.md').read().split('Важное для плана:')[-1]
+notes = [RE.sub(r'`', '', l.strip()[2:]) for l in notes_src.splitlines() if l.strip().startswith('- ')]
+MAPHTML += '<ul class="mapnotes">' + ''.join(f'<li>{H.escape(n_)}</li>' for n_ in notes) + '</ul><p class="sub" style="margin-top:12px">Полная карта и «Где менять» на 180 правок: docs/CODEBASE_MAP.md, ключи настроек: SETTINGS_KEYS.md (ветка PR 112).</p>'
+MAPPARTS = json.dumps([dict(name=p['name'], files=p['files']) for p in PARTS], ensure_ascii=False).replace('<', '\\u003c')
+print('linked by map', nlinked, 'parts', len(PARTS))
 data = json.dumps(items, ensure_ascii=False).replace('<', '\\u003c')
 html = open('/home/user/mock/plan_template.html').read().replace('<!--MAP-->', MAPHTML).replace('/*PARTS*/[]', MAPPARTS).replace('/*DATA*/[]', data).replace('<!--META-->', META)
 open(OUT, 'w').write(html)
