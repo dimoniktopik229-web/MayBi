@@ -459,6 +459,30 @@ for g, lst in R13:
     for vid, t, l, src in lst:
         n13 += 1
         items.append(dict(id=f'v{vid}', code=f'К13.{n13}', title=t, st='review', sec='review', img=f'rd13-{vid}.png', rows=[['Улучшение', l], ['По карте', src]], line='Круг 13 · ' + g, mp=PI[PART13[vid]], ask='a4'))
+# ---- decisions on round 13 + u2/hv2/u1 (21 Dec 15:50) ----
+byid = {}
+for it in items: byid.setdefault(it['id'], []).append(it)
+g1 = lambda iid: byid[iid][0]
+for vid in (1, 3, 4, 5, 7, 8, 9, 11, 12, 13, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27):
+    it = g1(f'v{vid}'); it['st'] = 'todo'; it['sec'] = 'general'; it['line'] = 'Принято 21 декабря, круг 13'
+it = g1('u2'); it['st'] = 'todo'; it['sec'] = 'general'; it['line'] = 'Принято 21 декабря, круг 12'
+it = g1('u1'); it['st'] = 'rejected'; it['sec'] = 'rejected'
+it = g1('hv2'); it['st'] = 'rejected'; it['sec'] = 'rejected'; it['title'] = 'Карточки наведения рядом'
+it = g1('r17'); it['img'] = 'hv3.png'; it['rows'] = [r for r in it['rows'] if r[0] != 'Как будет'] + [['Как будет', 'Колесо и ряд отклонены. Третий вариант на проверке: одна карточка и значки остальных сверху, наведение на значок меняет карточку. Если и он не подойдёт, откладываю.']]
+items[:] = [i for i in items if i['id'] != 'done9']
+items.insert(0, dict(id='done10', code='✓', title='Решение полное? Можно переделывать макеты', st='review', sec='review', img=None, line='', ask='a5',
+    rows=[['Что будет', 'по «Да» переделываю макеты 1–4 по всем решениям одним проходом и показываю их здесь на проверку'], ['Если «Нет»', 'продолжаем улучшать']]))
+items.insert(1, dict(id='hv3', code='К10.16', title='Третий вариант: карточка с вкладками', st='review', sec='review', img='hv3.png', line='Макеты на проверку', ask='a5', mp=PI['Остров'],
+    rows=[['Как будет', 'Наводишь на остров — одна карточка, над ней цветные значки остальных. Навёл на значок — карточка сменилась. Клик открывает её целиком. Порядок значков задаётся в настройках «Наведение».'],
+          ['Если «Нет»', 'карточки наведения откладываю, пока не придумаем лучше']]))
+items.append(dict(id='dec-13', code='13', title='Круг 13: 22 приняты, ряд карточек наведения и шлейф на экране блокировки отклонены', st='done', sec='progress', img=None, rows=[], line='твои решения записаны в плане'))
+# ---- round 14 ----
+from ideas14 import R14, PART14
+n14 = 0
+for g, lst in R14:
+    for wid, t, l, src in lst:
+        n14 += 1
+        items.append(dict(id=f'w{wid}', code=f'К14.{n14}', title=t, st='review', sec='review', img=f'rd14-{wid}.png', rows=[['Улучшение', l], ['По карте', src]], line='Круг 14 · ' + g, mp=PI[PART14[wid]], ask='a5'))
 # ---- relink with map v2 (plan-links.md, 21 Dec) ----
 LINKS = {}
 cur = None
