@@ -399,6 +399,35 @@ for g, lst in R11:
     for sid, t, l, src in lst:
         n11 += 1
         items.append(dict(id=f's{sid}', code=f'К11.{n11}', title=t, st='review', sec='review', img=f's{sid}.png', rows=[['Улучшение', l], ['По карте', src]], line='Круг 11 · ' + g, mp=PI[PART11[sid]]))
+# ---- decisions on round 11 + r8/r17 (21 Dec 15:29) ----
+byid = {}
+for it in items: byid.setdefault(it['id'], []).append(it)
+g1 = lambda iid: byid[iid][0]
+it = g1('r8'); it['st'] = 'todo'; it['sec'] = 'general'; it['line'] = 'Принято 21 декабря, круг 10'
+it = g1('r17'); it['st'] = 'finish'; it['sec'] = 'general'; it['line'] = 'Принято 21 декабря, круг 10'; it['img'] = 'hv1.png'
+it['rows'] = [r for r in it['rows'] if r[0] not in ('Как будет',)] + [['Ты написал', '«мне нужен макет получше как это будет»'], ['Как будет', 'Колесо карточек как у капли таймера: средняя карточка целиком, соседние полупрозрачные, колёсико листает, клик открывает; порядок задаётся в настройках «Наведение». Новый макет на проверке.']]
+for n_ in range(1, 18):
+    pass
+for sid in (1, 2, 3, 4, 5, 6, 7, 15, 8, 9, 10, 11, 12, 13, 14, 16, 17):
+    it = g1(f's{sid}'); it['st'] = 'todo'; it['sec'] = 'general'; it['line'] = 'Принято 21 декабря, круг 11'
+it = g1('s1'); it['rows'].append(['Ты написал', '«так же на искре я придумал что на экране будут отображаеться что и как, допустим если уведы то значок уведомления и цыферка над ним сколько, если намремер уведы и системное то вместить 2 значка»'])
+it['rows'].append(['Как сделаю', 'На экране Искры значок того, что пришло, и цифра над ним; если пришли и уведомления, и системное — два значка рядом. Набросок ниже.']); it['img'] = 'isk1.png'
+items[:] = [i for i in items if i['id'] != 'done7']
+items.insert(0, dict(id='done8', code='✓', title='Решение полное? Можно переделывать макеты', st='review', sec='review', img=None, line='',
+    rows=[['Что будет', 'по «Да» переделываю макеты 1–4 по всем решениям одним проходом и показываю их здесь на проверку'], ['Если «Нет»', 'продолжаем улучшать']], ask='a3'))
+items.insert(1, dict(id='hv1', code='К10.16', title='Новый макет: карточки наведения колесом', st='review', sec='review', img='hv1.png', line='Макеты на проверку',
+    rows=[['Как будет', 'Наводишь на остров — колесо карточек. Колёсико мыши листает вверх и вниз, средняя видна целиком, соседние полупрозрачные, клик открывает. Порядок задаётся в настройках «Наведение».']], ask='a3', mp=PI['Остров']))
+items.append(dict(id='dec-11', code='11', title='Круг 11: 17 приняты', st='done', sec='progress', img=None, rows=[], line='твои решения записаны в плане'))
+items.append(dict(id='p-save', code='Стр.', title='Сохранение ответов на странице починено', st='done', sec='progress', img=None, rows=[], line='очередь записи с повтором, сохранение при уходе со страницы, полоса «Отвечено N из M», кнопка «Отправить ответы в чат»; старые комментарии больше не показываются'))
+# ---- round 12 ----
+from ideas12 import R12
+PART12 = {1: 'Эффекты', 2: 'Эффекты', 3: 'Интеграция с Windows', 4: 'Интеграция с Windows', 5: 'Обои', 6: 'Обои', 15: 'Эффекты', 7: 'Горячие углы, затемнение, каталог приложений',
+          8: 'Пуск MayBi', 9: 'Виджеты и мониторинг', 10: 'Виджеты и мониторинг', 11: 'Музыка и тексты', 12: 'Капсулы (MayFinder)', 13: 'Трей', 14: 'Игровой режим и режимы'}
+n12 = 0
+for g, lst in R12:
+    for uid, t, l, src in lst:
+        n12 += 1
+        items.append(dict(id=f'u{uid}', code=f'К12.{n12}', title=t, st='review', sec='review', img=f'u{uid}.png', rows=[['Улучшение', l], ['По карте', src]], line='Круг 12 · ' + g, mp=PI[PART12[uid]], ask='a3'))
 # ---- relink with map v2 (plan-links.md, 21 Dec) ----
 LINKS = {}
 cur = None
@@ -438,6 +467,8 @@ notes = [RE.sub(r'`', '', l.strip()[2:]) for l in notes_src.splitlines() if l.st
 MAPHTML += '<ul class="mapnotes">' + ''.join(f'<li>{H.escape(n_)}</li>' for n_ in notes) + '</ul><p class="sub" style="margin-top:12px">Полная карта и «Где менять» на 180 правок: docs/CODEBASE_MAP.md, ключи настроек: SETTINGS_KEYS.md (ветка PR 112).</p>'
 MAPPARTS = json.dumps([dict(name=p['name'], files=p['files']) for p in PARTS], ensure_ascii=False).replace('<', '\\u003c')
 print('linked by map', nlinked, 'parts', len(PARTS))
+for it_ in items:
+    if it_['sec'] == 'review': it_.setdefault('ask', 'a2')
 data = json.dumps(items, ensure_ascii=False).replace('<', '\\u003c')
 html = open('/home/user/mock/plan_template.html').read().replace('<!--MAP-->', MAPHTML).replace('/*PARTS*/[]', MAPPARTS).replace('/*DATA*/[]', data).replace('<!--META-->', META)
 open(OUT, 'w').write(html)
