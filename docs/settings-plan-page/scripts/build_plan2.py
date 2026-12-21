@@ -469,6 +469,9 @@ MAPPARTS = json.dumps([dict(name=p['name'], files=p['files']) for p in PARTS], e
 print('linked by map', nlinked, 'parts', len(PARTS))
 for it_ in items:
     if it_['sec'] == 'review': it_.setdefault('ask', 'a2')
+from collections import Counter as _C
+_dup = [k for k, v in _C(i_['img'] for i_ in items if i_.get('img')).items() if v > 1 and k != 'general-on-layout.png']
+if _dup: print('WARNING duplicate image names:', _dup)
 data = json.dumps(items, ensure_ascii=False).replace('<', '\\u003c')
 html = open('/home/user/mock/plan_template.html').read().replace('<!--MAP-->', MAPHTML).replace('/*PARTS*/[]', MAPPARTS).replace('/*DATA*/[]', data).replace('<!--META-->', META)
 open(OUT, 'w').write(html)
