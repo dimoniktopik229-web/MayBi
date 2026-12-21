@@ -20,7 +20,7 @@ img{display:block;max-width:100%}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:36px;align-items:center;padding-top:44px;padding-bottom:40px}
 h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;margin:0 0 14px;font-weight:800;letter-spacing:-.02em}
 .lead{color:var(--ink2);font-size:17px;max-width:520px;margin:0 0 22px}
-.shot{border-radius:22px;overflow:hidden;max-height:420px;border:1px solid #4a3a32;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.shot{border-radius:22px;overflow:hidden;border:1px solid #4a3a32;box-shadow:0 30px 80px rgba(0,0,0,.55)}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .stat{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:12px 14px;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
 .stat b{display:block;font-size:28px;line-height:1.1;font-weight:800}
@@ -45,12 +45,19 @@ h2{font-size:28px;line-height:1.15;margin:0 0 6px;font-weight:700}
 .card{background:var(--pane);border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column}
 .review .card{background:#221d1a;border-color:#4a3a32}
 .card .pic{background:#0e0e0d;aspect-ratio:900/380;overflow:hidden}
-.card .pic img{width:100%;height:100%;object-fit:cover;object-position:top}
+.card .pic img{width:100%;height:100%;object-fit:contain;object-position:top}
 .card.wide{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
 .card.wide .pic{aspect-ratio:auto}
 .card.wide .pic img{height:auto;object-fit:contain}
-.card.mock .pic{max-height:620px;overflow:hidden}
-.card.mock .pic img{height:620px;object-fit:cover;object-position:top}
+.card.mock{grid-column:1/-1;display:flex;flex-direction:column}
+.card.mock .pic{aspect-ratio:auto;overflow:visible;background:#141413}
+.card.mock .pic img{width:100%;max-width:1230px;height:auto;object-fit:initial;margin:0 auto}
+.pic{cursor:zoom-in}
+.lb{position:fixed;inset:0;z-index:50;background:rgba(8,8,8,.92);overflow:auto;display:none;padding:56px 16px 24px}
+.lb.on{display:block}
+.lb img{display:block;width:100%;max-width:1230px;height:auto;margin:0 auto;border-radius:14px}
+.lb button{position:fixed;top:12px;right:16px;background:#2b2a28;color:#f6f3ee;border:1px solid #4a4744;border-radius:999px;padding:8px 16px;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+@media(min-width:1500px){.wrap{max-width:1480px}}
 .body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
 .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .code{background:var(--acc);color:var(--accink);font-weight:800;font-size:13px;padding:2px 10px;border-radius:999px}
@@ -105,7 +112,7 @@ footer{color:var(--mute);font-size:13px;padding:40px 0 60px}
     <p class="lead">Что меняем в окне настроек, как это выглядит и как работает. Сверху то, что ждёт твоего решения: нажми «Да» или «Нет» и оставь комментарий, я увижу.</p>
     <div class="stats" id="stats"></div>
   </div>
-  <a class="shot" href="img/mk2-01-layout.jpg" target="_blank"><img src="img/mk2-01-layout.jpg" alt="Макет страницы «Положение и размер» острова"></a>
+  <a class="shot pic" href="img/mk2-01-layout.jpg" target="_blank"><img src="img/hero-mk2.jpg" alt="Макет страницы «Положение и размер» острова"></a>
 </div></header>
 <nav><div class="wrap">
   <a class="hot" href="#review">На проверку</a>
@@ -155,7 +162,7 @@ const decide = it => `<div class="decide" data-id="${esc(it.id)}">
   <div class="btns"><button class="yes" aria-pressed="false" disabled>Да</button><button class="no" aria-pressed="false" disabled>Нет</button></div>
   <textarea aria-label="Комментарий к ${esc(it.code)}" placeholder="Комментарий: что поменять" disabled></textarea>
   <div class="saved"></div></div>`;
-const card = it => `<article class="card${it.sec === 'pages' || it.id === 'f6' || it.id === 'k2' || (it.id || '').startsWith('mk2') ? ' wide' : ''}${(it.id || '').startsWith('mk2') ? ' mock' : ''}" data-st="${it.st}">${pic(it)}<div class="body">
+const card = it => `<article class="card${it.sec === 'pages' || it.id === 'f6' || it.id === 'k2' ? ' wide' : ''}${(it.img || '').startsWith('mk2') ? ' mock' : ''}" data-st="${it.st}">${pic(it)}<div class="body">
   <div class="top">${it.code ? `<span class="code">${esc(it.code)}</span>` : ''}<h3>${esc(it.title)}</h3>${stTag(it.st)}</div>
   ${kv(it.rows)}${mapRow(it)}${it.line && it.sec !== 'review' ? `<p class="line">${esc(it.line)}</p>` : ''}${it.sec === 'review' ? decide(it) : ''}</div></article>`;
 const row = it => `<div class="row" data-st="${it.st}"><span class="n">${esc(it.code)}</span><div><h3>${esc(it.title)}</h3><p>${esc(it.line)}</p>${Number.isInteger(it.mp) && parts[it.mp] ? `<p><a class="mplink" href="#mp${it.mp}">Карта: ${esc(parts[it.mp].name)}</a></p>` : ''}</div>${stTag(it.st)}</div>`;
@@ -301,6 +308,14 @@ document.getElementById('onlyopen').addEventListener('click', e => {
 });
 addEventListener('claude:export', e => e.detail.setRows('#g-review', items.filter(i => i.sec === 'review').map(i => ({ 'Код': i.code, 'Пункт': i.title, 'Решение': ({ yes: 'Да', no: 'Нет' })[state[i.id]?.choice] || '', 'Комментарий': state[i.id]?.comment || '' }))));
 }
+</script>
+<div class="lb" id="lb" role="dialog" aria-label="Макет целиком"><button type="button" id="lbx">Закрыть · Esc</button><img id="lbimg" alt=""></div>
+<script>
+(function(){const lb=document.getElementById('lb'),im=document.getElementById('lbimg');
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a.pic');if(!a||e.ctrlKey||e.metaKey)return;e.preventDefault();im.src=a.getAttribute('href');im.alt=(a.querySelector('img')||{}).alt||'';lb.classList.add('on');lb.scrollTop=0;document.body.style.overflow='hidden'});
+function close(){lb.classList.remove('on');document.body.style.overflow='';im.removeAttribute('src')}
+lb.addEventListener('click',e=>{if(e.target===lb||e.target.id==='lbx')close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&lb.classList.contains('on'))close()});})();
 </script>
 </body>
 </html>
