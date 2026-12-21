@@ -483,6 +483,40 @@ for g, lst in R14:
     for wid, t, l, src in lst:
         n14 += 1
         items.append(dict(id=f'w{wid}', code=f'К14.{n14}', title=t, st='review', sec='review', img=f'rd14-{wid}.png', rows=[['Улучшение', l], ['По карте', src]], line='Круг 14 · ' + g, mp=PI[PART14[wid]], ask='a5'))
+# ---- decisions on round 14 (21 Dec 16:01) ----
+byid = {}
+for it in items: byid.setdefault(it['id'], []).append(it)
+g1 = lambda iid: byid[iid][0]
+DUP14 = {1: 's5', 13: 's6', 2: 's9', 17: 'u9', 16: 'u12', 3: 's12', 10: 'r14'}
+for wid, orig in DUP14.items():
+    g1(orig)['rows'].append(['Ещё раз', f'Ты подтвердил это снова в круге 14 (К14 повторял этот пункт, объединено).'])
+items[:] = [i for i in items if not (i['id'].startswith('w') and int(i['id'][1:]) in DUP14)]
+for wid in (4, 5, 6, 7, 8, 9, 11, 12, 14, 15, 18):
+    it = g1(f'w{wid}'); it['st'] = 'todo'; it['sec'] = 'general'; it['line'] = 'Принято 21 декабря, круг 14'
+it = g1('hv3'); it['st'] = 'rejected'; it['sec'] = 'rejected'; it['title'] = 'Карточка с вкладками'
+it = g1('r17'); it['st'] = 'have'; it['sec'] = 'existing'; it['img'] = None; it['title'] = 'Карточки наведения острова: остаются как сейчас'
+it['rows'] = [['Ты написал', '«мне нравилось так как было в общем»'], ['Решение', 'Колесо, ряд и вкладки отклонены; карточки наведения не переделываем.']]
+items[:] = [i for i in items if i['id'] != 'done10']
+items.insert(0, dict(id='done11', code='✓', title='Решение полное? Можно переделывать макеты', st='review', sec='review', img=None, line='', ask='a6',
+    rows=[['Что будет', 'по «Да» переделываю макеты 1–4 по всем решениям одним проходом и показываю их здесь на проверку'], ['Если «Нет»', 'продолжаем улучшать']]))
+items.append(dict(id='dec-14', code='14', title='Круг 14: 11 новых приняты, 7 повторяли прежние пункты и объединены; карточки наведения остаются как сейчас', st='done', sec='progress', img=None, rows=[], line='твои решения записаны в плане'))
+items.append(dict(id='p-dmap', code='Карта', title='Карта дизайна MayBi', st='done', sec='progress', img=None, rows=[], line='25 радиусов, 25 размеров текста, 38 теней, зашитые цвета по частям; файл maybi-map/DESIGN_MAP.md'))
+# ---- round 15: design only ----
+from ideas15 import R15, PART15
+n15 = 0
+for g, lst in R15:
+    for xid, t, l, src in lst:
+        n15 += 1
+        items.append(dict(id=f'x{xid}', code=f'К15.{n15}', title=t, st='review', sec='review', img=f'rd15-{xid}.png', rows=[['Как будет', l], ['Сейчас в коде', src]], line='Круг 15 · дизайн · ' + g, mp=PI[PART15[xid]], ask='a6'))
+# repeat guard: new review items vs everything else
+import re as _re
+def _w(t): return set(x for x in _re.findall(r'[а-яёa-z0-9]{4,}', t.lower()))
+_old = [(i['id'], _w(i['title'])) for i in items if i['sec'] != 'review']
+for i in items:
+    if i['sec'] != 'review': continue
+    nw = _w(i['title'])
+    for oid, ow in _old:
+        if nw and len(nw & ow) >= max(2, len(nw) * .6): print('REPEAT?', i['id'], i['title'], '~', oid)
 # ---- relink with map v2 (plan-links.md, 21 Dec) ----
 LINKS = {}
 cur = None
