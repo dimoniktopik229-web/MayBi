@@ -102,8 +102,25 @@ def fallback_icon(identity):
     return 'nav-settings'
 
 
-@lru_cache(maxsize=None)
+import os as _os, hashlib as _hl
+_BC = '/home/user/mock/.badge_cache'
+
+
 def badge(identity, px=56, glyph=None):
+    """Disk-cached wrapper: rendering one badge takes tens of seconds."""
+    from PIL import Image as _I
+    _os.makedirs(_BC, exist_ok=True)
+    key = _hl.md5(f'{identity}|{px}|{glyph}'.encode()).hexdigest()
+    f = f'{_BC}/{key}.png'
+    if _os.path.exists(f):
+        return _I.open(f).convert('RGBA')
+    im = _disk_badge(identity, px, glyph)
+    im.save(f)
+    return im
+
+
+@lru_cache(maxsize=None)
+def _disk_badge(identity, px=56, glyph=None):
     """identity: English row label. glyph: optional explicit outline path (24 units)."""
     h = hue_of(identity)
     top, bottom = HUES[h]
