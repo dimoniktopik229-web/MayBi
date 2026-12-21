@@ -85,6 +85,9 @@ summary{cursor:pointer;padding:12px 0;font-weight:600;min-height:44px}
 table.map{width:100%;border-collapse:collapse;background:var(--pane);border:1px solid var(--line);border-radius:18px;overflow:hidden;font-size:14.5px}table.map th,table.map td{padding:10px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}table.map th{color:var(--mute);font-size:12.5px;font-weight:600}table.map td:first-child{color:var(--acc);font-weight:600;white-space:nowrap}table.map code{font-size:12.5px;color:var(--ink2);overflow-wrap:anywhere}
 .mapnotes{margin:14px 0 0;padding:14px 18px;background:var(--pane);border:1px solid var(--line);border-radius:18px;color:var(--ink2);font-size:14.5px}.mapnotes li{margin:4px 0}
 @media(max-width:700px){table.map thead{display:none}table.map tr{display:grid;padding:8px 0}table.map td{border:0;padding:3px 14px}table.map td:first-child{white-space:normal}}
+.mplink{color:var(--acc);text-decoration:none;font-weight:600}.mplink:hover{text-decoration:underline}.kv code{font-size:12.5px;color:var(--mute);overflow-wrap:anywhere}
+table.map details summary{min-height:0;padding:0;color:var(--acc);font-weight:700}.mpi{font-size:13.5px;color:var(--ink2);padding:2px 0}.mpi b{color:var(--ink)}
+table.map tr:target{background:#3a2a22}
 footer{color:var(--mute);font-size:13px;padding:40px 0 60px}
 [hidden]{display:none!important}
 @media(max-width:860px){.hero .wrap{grid-template-columns:1fr}.card.wide{grid-template-columns:1fr}.grid{grid-template-columns:minmax(0,1fr)}.kv{grid-template-columns:1fr;gap:2px}.row{grid-template-columns:48px minmax(0,1fr)}.row .st{grid-column:2;margin-left:0;justify-self:start}}
@@ -132,13 +135,16 @@ footer{color:var(--mute);font-size:13px;padding:40px 0 60px}
   <footer>План обновляется после каждого твоего ответа.</footer>
 </main>
 <script id="data" type="application/json">/*DATA*/[]</script>
+<script id="parts" type="application/json">/*PARTS*/[]</script>
 <script>
 {
 const ST = {review:['На проверку','--review'],done:['Выполнено','--done'],finish:['Доделать','--finish'],fix:['Починить','--fix'],improve:['Улучшить','--improve'],todo:['Не выполнено','--todo'],later:['Позже','--later'],have:['Уже есть','--done'],rejected:['Отклонено','--rejected']};
 const items = JSON.parse(document.getElementById('data').textContent);
+const parts = JSON.parse(document.getElementById('parts').textContent);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const stTag = s => `<span class="st" style="--c:var(${ST[s][1]})">${ST[s][0]}</span>`;
 const kv = r => r.map(([k, v]) => `<div class="kv"><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('');
+const mapRow = it => Number.isInteger(it.mp) && parts[it.mp] ? `<div class="kv"><b>Карта</b><span><a class="mplink" href="#mp${it.mp}">${esc(parts[it.mp].name)}</a> · <code>${esc(parts[it.mp].files)}</code></span></div>` : '';
 const pic = it => it.img ? `<a class="pic" href="img/${esc(it.img)}" target="_blank"><img src="img/${esc(it.img)}" loading="lazy" alt="${esc(it.title)}"></a>` : '';
 const decide = it => `<div class="decide" data-id="${esc(it.id)}">
   <div class="btns"><button class="yes" aria-pressed="false" disabled>Да</button><button class="no" aria-pressed="false" disabled>Нет</button></div>
@@ -146,8 +152,8 @@ const decide = it => `<div class="decide" data-id="${esc(it.id)}">
   <div class="saved"></div></div>`;
 const card = it => `<article class="card${it.sec === 'pages' || it.id === 'f6' || it.id === 'k2' ? ' wide' : ''}" data-st="${it.st}">${pic(it)}<div class="body">
   <div class="top">${it.code ? `<span class="code">${esc(it.code)}</span>` : ''}<h3>${esc(it.title)}</h3>${stTag(it.st)}</div>
-  ${kv(it.rows)}${it.line && it.sec !== 'review' ? `<p class="line">${esc(it.line)}</p>` : ''}${it.sec === 'review' ? decide(it) : ''}</div></article>`;
-const row = it => `<div class="row" data-st="${it.st}"><span class="n">${esc(it.code)}</span><div><h3>${esc(it.title)}</h3><p>${esc(it.line)}</p></div>${stTag(it.st)}</div>`;
+  ${kv(it.rows)}${mapRow(it)}${it.line && it.sec !== 'review' ? `<p class="line">${esc(it.line)}</p>` : ''}${it.sec === 'review' ? decide(it) : ''}</div></article>`;
+const row = it => `<div class="row" data-st="${it.st}"><span class="n">${esc(it.code)}</span><div><h3>${esc(it.title)}</h3><p>${esc(it.line)}</p>${Number.isInteger(it.mp) && parts[it.mp] ? `<p><a class="mplink" href="#mp${it.mp}">Карта: ${esc(parts[it.mp].name)}</a></p>` : ''}</div>${stTag(it.st)}</div>`;
 const of = s => items.filter(i => i.sec === s);
 for (const s of ['general', 'pages']) document.getElementById('g-' + s).innerHTML = of(s).map(card).join('');
 const groups = [...new Set(of('review').map(i => i.line || ''))];

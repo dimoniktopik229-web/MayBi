@@ -110,6 +110,45 @@ def _():  # clipboard cards
         txt(d, (120, y), v, 18, 'SemiBold'); txt(d, (w - 60, y), t, 15, fill=G, anchor='rm')
     return b
 
+def q8_new():
+    b = screen_sky(); d = ImageDraw.Draw(b, 'RGBA')
+    veil(b, (20, 20, 520, h - 20), (30, 30, 29), 245, 20); d = ImageDraw.Draw(b, 'RGBA')
+    txt(d, (44, 54), 'Настройки › История и загрузки', 16, 'SemiBold', fill=OR)
+    for k, (t, s_, f) in enumerate((('фото.zip', '120 МБ', 1), ('видео.mp4', '1,4 ГБ', .62), ('отчёт.pdf', '2 МБ', 1))):
+        y = 110 + k * 72
+        d.rounded_rectangle((40, y - 30, 500, y + 30), 14, fill=(44, 43, 40, 255))
+        tile(b, 56, y - 20, 40, ('amber', 'purple', 'red')[k], 'folder'); d = ImageDraw.Draw(b, 'RGBA')
+        txt(d, (110, y - 8), t, 17, 'SemiBold'); txt(d, (110, y + 14), s_, 13, fill=G)
+        if f < 1: d.arc((450, y - 16, 482, y + 16), -90, -90 + 360 * f, fill=OR, width=4)
+        else: txt(d, (466, y), '✓', 18, 'Bold', fill=(92, 186, 110, 255), anchor='mm')
+    put(b, ISL, 720, 70, .4)
+    veil(b, (600, 120, 860, 200), (14, 14, 14), 240, 18); d = ImageDraw.Draw(b, 'RGBA')
+    tile(b, 616, 140, 40, 'purple', 'folder'); d = ImageDraw.Draw(b, 'RGBA'); txt(d, (668, 150), 'видео.mp4', 15, 'SemiBold', fill=WH)
+    d.rounded_rectangle((668, 170, 840, 176), 3, fill=(70, 68, 64, 255)); d.rounded_rectangle((668, 170, 775, 176), 3, fill=OR)
+    veil(b, (560, 230, 880, 300), (18, 18, 18), 215, 16); d = ImageDraw.Draw(b, 'RGBA')
+    txt(d, (576, 252), 'Слева: список в настройках', 15, fill=WH); txt(d, (576, 280), 'Справа: та же загрузка на острове', 15, fill=WH)
+    return b
+
+
+def q14_new():
+    b = screen_sky(); d = ImageDraw.Draw(b, 'RGBA')
+    d.ellipse((-60, h - 120, 80, h + 20), fill=OR)
+    bx = (40, 30, 560, h - 60)
+    bl = b.crop(bx).filter(ImageFilter.GaussianBlur(18)); m = Image.new('L', bl.size, 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, bl.size[0] - 1, bl.size[1] - 1), 24, fill=255)
+    b.paste(bl, bx[:2], m); veil(b, bx, (20, 20, 20), 150, 24); d = ImageDraw.Draw(b, 'RGBA')
+    d.rounded_rectangle((60, 50, 540, 100), 18, fill=(46, 45, 42, 220)); txt(d, (86, 75), 'настр', 20, fill=WH)
+    for k, t in enumerate(('Настройки MayBi', 'Параметры Windows')):
+        y = 135 + k * 50
+        if k == 0: d.rounded_rectangle((60, y - 22, 540, y + 22), 12, fill=(242, 160, 124, 70))
+        txt(d, (80, y), t, 17, 'SemiBold', fill=WH)
+    for k, (key, t) in enumerate((('Enter', 'открыть'), ('Tab', 'действия'), ('Esc', 'закрыть'))):
+        x = 60 + k * 165
+        d.rounded_rectangle((x, 262, x + 56, 288), 8, fill=(70, 68, 64, 255)); txt(d, (x + 28, 275), key, 13, 'Bold', fill=WH, anchor='mm'); txt(d, (x + 64, 275), t, 14, fill=L)
+    veil(b, (590, 120, 880, 230), (18, 18, 18), 215, 16); d = ImageDraw.Draw(b, 'RGBA')
+    txt(d, (606, 145), 'Это поиск в Пуске', 16, 'SemiBold', fill=WH); txt(d, (606, 175), '(капля в углу).', 15, fill=L); txt(d, (606, 205), 'MayFinder тут ни при чём', 15, fill=L)
+    return b
+
+
 @sk(8)
 def _():  # downloads list
     b, d = panel()
@@ -364,7 +403,7 @@ R9 = [
    'Умные предупреждения|Карточка с цветным значком, коротким советом и одной кнопкой.',
    'Панель записи|Компактная капсула с таймером и «Стоп», область пунктиром.']),
  ('Пуск, MayFinder, MayStage', ['Пуск раскрывается из центра|Плавное раскрытие, поиск сверху крупнее.',
-   'MayFinder на стекле|Окно на размытых обоях, внизу подсказки клавиш.',
+   'Поиск Пуска на стекле|Панель поиска в Пуске на размытых обоях, внизу подсказки клавиш.',
    'Группы окон стопкой|В MayStage окна группы лежат стопкой со смещением.']),
  ('Окно настроек', ['Карточки на коротких страницах|Строки собраны в карточки по смыслу, страница цельная.',
    'Прилипающая шапка|При прокрутке шапка страницы с вкладками сжимается и остаётся сверху.',
