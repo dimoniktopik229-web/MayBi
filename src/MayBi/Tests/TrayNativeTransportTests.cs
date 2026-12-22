@@ -19,6 +19,7 @@ internal static class TrayNativeTransportTests
         test("Native tray bridge rejects expired recycled inaccessible and wrong-thread owners",!TrayNativeRecordValidation.TryPacket(add with{OwnerValid=false},owner,out _)&&!TrayNativeRecordValidation.TryPacket(add,owner with{Pid=43},out _)&&!TrayNativeRecordValidation.TryPacket(add,owner with{Created=987654321},out _)&&!TrayNativeRecordValidation.TryPacket(add,owner with{Thread=18},out _)&&!TrayNativeRecordValidation.TryPacket(add,owner with{ClassName=""},out _));
         test("Native tray bridge never trusts rejected ADD or an unknown operation",!TrayNativeRecordValidation.TryPacket(add with{Result=0},owner,out _)&&!TrayNativeRecordValidation.TryPacket(add with{Operation=8},owner,out _));
         var cache=new TrayCaptureCache();cache.Observe(packet,true,owner,1);var version=add with{Operation=4,Version=4};TrayNativeRecordValidation.TryPacket(version,owner,out var versionPacket);cache.Observe(versionPacket,true,owner,1);
+        test("Native tray watches only windows that own an icon when windows close",cache.Tracks(packet.Owner)&&!cache.Tracks(new IntPtr(0x7777))&&!new TrayCaptureCache().Tracks(packet.Owner));
         test("Native tray accepted ADD and SETVERSION authorize only their genuine callback",cache.TryGet(packet.Identity,out var target)&&target.Callback==0x8001&&target.Version==4&&target.Process==owner);
         var captureStamp=owner with{ClassName=""};
         bool deferred=cache.ObservePending(packet with{Operation=1,Flags=0x20},captureStamp,1);
