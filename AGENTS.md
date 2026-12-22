@@ -12,3 +12,7 @@ The built copy on the owner's PC is `D:/Coder/Tools/quiet-errors/QuietErrors.dll
 - Inside Codex, when `$env:DOTNET_STARTUP_HOOKS` is empty: set it to that path at the start of every command that runs `MayBi.exe`, `dotnet` or a program you built. Each command is a new shell. Other ways, such as `SetErrorMode` from PowerShell, are blocked in the sandbox.
 - In a throwaway probe, put the whole body of `Main` inside `try`, print the exception and return 1.
 - Run MayBi only with `--self-test` or `--isolated-diagnostics`. Do not stop or replace the copy the owner is running.
+
+## Code graph
+
+Before searching the code, build the graph once (`python tools/code-map/build.py`, about 40 s, no model) and ask it: `graphify def|callers|affected|explain NAME`, or `graphify query "…"`. See `tools/code-map/README.md`. Add decisions the code does not show to `docs/code-map/NOTES.md`, one line each.
