@@ -62,20 +62,7 @@ public sealed partial class SettingsWindow
 
         var placement=new StackPanel();
         placement.Children.Add(UI.Caption("Screen corner",12,UI.Muted));
-        var corner=new ComboBox{SelectedValuePath="Tag"};
-        string[] corners=["Bottom right","Bottom left","Top right","Top left"];
-        for(int index=0;index<corners.Length;index++)
-        {
-            string id=CornerStartLayout.Corners[index];
-            var option=new ComboBoxItem{Tag=id,Content=Localization.Text(corners[index])};
-            AutomationProperties.SetAutomationId(option,"StartCornerOption."+id);
-            corner.Items.Add(option);
-        }
-        corner.SelectedValue=s.StartMenuCorner;
-        UI.LocalizedName(corner,"MayBi Start corner");
-        AppearanceOptions.Decorate(corner,"desktop-start",s,CornerStartLayout.Corners);
-        corner.SelectionChanged+=(_,_)=>{if(corner.SelectedValue is string id){s.StartMenuCorner=id;Save();}};
-        placement.Children.Add(corner);
+        placement.Children.Add(StartCornerTiles());
         placement.Children.Add(UI.Caption("Screen",12,UI.Muted));
         var screens=Forms.Screen.AllScreens;var monitor=new ComboBox{ItemTemplate=Localization.OptionTemplate,Tag=Array.FindIndex(screens,screen=>screen.Primary)+1};monitor.Items.Add("Primary display (automatic)");
         foreach(var screen in screens)monitor.Items.Add(screen.DeviceName+" · "+screen.Bounds.Width+" × "+screen.Bounds.Height);

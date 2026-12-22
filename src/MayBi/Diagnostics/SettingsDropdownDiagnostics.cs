@@ -29,7 +29,6 @@ internal static class SettingsDropdownDiagnostics
                     (Category:"Application",Label:"How should MayBi start?",Control:"general-control:startupMode",File:"StartupMode"),
                     (Category:"MayFinder",Label:"Left capsule content",Control:"Left capsule content",File:"MayFinder"),
                     (Category:"Performance",Label:"Interface rendering",Control:"illustrated-control:render",File:"Performance"),
-                    (Category:"StartMenu",Label:"MayBi Start corner",Control:"MayBi Start corner",File:"StartMenu"),
                     (Category:"Appearance",Label:"Island shape",Control:"illustrated-control:shape",File:"Appearance"),
                 })
                 {

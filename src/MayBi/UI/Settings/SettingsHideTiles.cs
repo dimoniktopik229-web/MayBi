@@ -2,6 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -29,6 +30,39 @@ public sealed partial class SettingsWindow
         void Apply(object sender,RoutedEventArgs args){change(tile.IsChecked==true);ConfigurePreviewForSetting(identity);Save();}
         tile.Checked+=Apply;tile.Unchecked+=Apply;
         return tile;
+    }
+
+    // The corner is picked on small pictures of the screen instead of a list.
+    private UniformGrid StartCornerTiles()
+    {
+        var grid=new UniformGrid{Columns=4,Margin=new(0,6,0,6)};
+        UI.LocalizedName(grid,"MayBi Start corner");
+        string[] titles=["Bottom right","Bottom left","Top right","Top left"];
+        var tiles=new CheckBox[titles.Length];
+        for(int index=0;index<titles.Length;index++)
+        {
+            string id=CornerStartLayout.Corners[index];
+            var desk=new Canvas{Width=180,Height=96};
+            bool right=id.EndsWith("Right",StringComparison.Ordinal),top=id.StartsWith("Top",StringComparison.Ordinal);
+            Put(desk,right?106:8,top?8:28,66,60,10,SceneInk);
+            Put(desk,right?118:20,top?20:40,42,7,3.5,Hue("#F2A07C"));
+            Put(desk,right?118:20,top?34:54,42,5,2.5,Hue("#8D8C89"));
+            Put(desk,right?118:20,top?46:66,30,5,2.5,Hue("#8D8C89"));
+            var name=UI.Caption(titles[index],12,SettingsTheme.Bone);name.TextWrapping=TextWrapping.Wrap;name.Margin=new(8,8,6,8);
+            var tile=new CheckBox{Content=new StackPanel{Children={Scene(desk),name}},IsChecked=Draft.StartMenuCorner==id,Template=HideTileTemplate,
+                Margin=new(0,0,8,0),Cursor=System.Windows.Input.Cursors.Hand,HorizontalContentAlignment=HorizontalAlignment.Stretch};
+            System.Windows.Automation.AutomationProperties.SetAutomationId(tile,"StartCornerOption."+id);
+            System.Windows.Automation.AutomationProperties.SetName(tile,Localization.Text(titles[index]));
+            MayFinderAppearance.Preserve(tile);
+            tile.Click+=(_,_)=>
+            {
+                Draft.StartMenuCorner=id;
+                for(int other=0;other<tiles.Length;other++)tiles[other].IsChecked=CornerStartLayout.Corners[other]==id;
+                Save();
+            };
+            tiles[index]=tile;grid.Children.Add(tile);
+        }
+        return grid;
     }
 
     private static Border Scene(Canvas desk)=>new(){Child=new Viewbox{Child=desk,Stretch=Stretch.Uniform},Height=96,ClipToBounds=true,CornerRadius=new(12),

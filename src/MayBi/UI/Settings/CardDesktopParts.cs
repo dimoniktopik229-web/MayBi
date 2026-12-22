@@ -46,7 +46,7 @@ internal static partial class PanelSettingPreviewScene
         if(!s.StartMenuEnabled)return;
         var size=CornerStartVisual.MaximumViewport;
         double width=StartPreviewWidth(s,size,true);
-        double zoom=Math.Min(1,Math.Min(canvas.Height*.78/size.Height,canvas.Width*.55/width));
+        double zoom=Math.Min(1,Math.Min(canvas.Height*.94/size.Height,canvas.Width*.7/width));
         var at=CornerStartLayout.Position(new Rect(0,0,canvas.Width,canvas.Height),zoom,width,size.Height,s.StartMenuCorner);
         var drop=StartDrop(s,size,1,0,false);
         AutomationProperties.SetAutomationId(drop,CardPartPrefix+"StartPet");
