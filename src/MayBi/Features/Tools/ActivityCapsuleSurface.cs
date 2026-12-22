@@ -71,7 +71,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         drag=new(app,front,"activity",Moved,()=>joined?SurfaceBorder.CapsuleShoulderPadding+5:6);drag.Attach();
         MayFinderGlass.Attach(front,13,()=>joined&&frontCard is SurfaceBorder hanging?hanging.Contour:frontContour);MayFinderGlass.Attach(reel,13,ReelContour);
         frontButton=UI.CaptionButton("Activity capsule",FrontClick);ConfigureButton(frontButton);frontButton.Content=frontContent.Body;
-        frontActions=new(frontButton,frontContent.ProgressLine);frontCard=RoundedCard(frontActions.Body);front.Content=frontCard;((SurfaceBorder)frontCard).Beside=()=>app.Island?.CapsulePaint;reelTrack.RenderTransform=slide;viewport.Children.Add(reelTrack);reel.Content=viewport;
+        frontActions=new(frontButton,frontContent.ProgressLine){Compact=frontContent.Compact};frontCard=RoundedCard(frontActions.Body);front.Content=frontCard;((SurfaceBorder)frontCard).Beside=()=>app.Island?.CapsulePaint;reelTrack.RenderTransform=slide;viewport.Children.Add(reelTrack);reel.Content=viewport;
         slide.Changed+=(_,_)=>{contourKey=null;if(reel.IsVisible)MayFinderGlass.QueueShape(reel);};
         foreach(var window in new[]{front,reel})
         {
@@ -153,7 +153,10 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             Body.IsKeyboardFocusWithinChanged+=(_,_)=>ApplyVisibility();
         }
 
-        internal void Join(bool value)=>actions.Margin=new(0,0,value?SurfaceBorder.CapsuleShoulderPadding+4:4,0);
+        internal Action<bool>? Compact;
+        private bool joined;
+        internal void Join(bool value){joined=value;actions.Margin=new(0,0,value?SurfaceBorder.CapsuleShoulderPadding+4:4,0);Compact?.Invoke(value&&actions.Visibility==Visibility.Visible);Clear();}
+        private void Clear()=>anchor.Margin=actions.Visibility==Visibility.Visible?new Thickness(0,0,joined?SurfaceBorder.CapsuleShoulderPadding+46:44,0):new Thickness(0);
         internal void Update(MayBiActivity activity,bool enabled,string suffix="")
         {
             string previousTitle=toggle.ToolTip?.ToString()??"";
@@ -178,7 +181,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             var visible=show?Visibility.Visible:Visibility.Collapsed;
             if(actions.Visibility==visible)return;
             actions.Visibility=visible;
-            anchor.Margin=show?new Thickness(0,0,44,0):new Thickness(0);
+            Clear();Compact?.Invoke(show&&joined);
         }
     }
     private static ControlTemplate ButtonTemplate()
@@ -215,20 +218,39 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         internal Brush? IslandInk;
         private readonly ActivityVisual wave=new(){WaveOnly=true,Width=48,Height=16,HorizontalAlignment=HorizontalAlignment.Right,Visibility=Visibility.Collapsed};
         private DispatcherTimer? waveTick;
+        // The capsules are equally wide; only a longer text, such as a line of a song, stretches one.
         internal double JoinedNeed()
         {
-            double width=JoinedWidth;
-            if(wave.Visibility!=Visibility.Visible)
+            if(!compact)
             {
-                value.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));value.InvalidateMeasure();
-                width=Math.Clamp(Math.Ceiling((value.DesiredSize.Width+(Body.ColumnDefinitions[0].Width.Value>0?16+8:0)+2*SurfaceBorder.CapsuleShoulderPadding+20)/4)*4,JoinedWidth,JoinedMaximum);
+                Body.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));Body.InvalidateMeasure();
+                need=Math.Clamp(Math.Ceiling(Body.DesiredSize.Width/4)*4,JoinedWidth,JoinedMaximum);
             }
-            ProgressLine.Width=joined?width-2*(SurfaceBorder.CapsuleShoulderPadding+10):CapsuleWidth-20;
-            return width;
+            ProgressLine.Width=joined?need-2*(SurfaceBorder.CapsuleShoulderPadding+10):CapsuleWidth-20;
+            return need;
         }
-        private void ShowWave(bool shown)
+        private double need=JoinedWidth;
+        private bool compact;
+        private string kind="";
+        // While the pointer shows the timer buttons, the time alone stays beside them.
+        internal void Compact(bool value)
         {
-            wave.Visibility=shown?Visibility.Visible:Visibility.Collapsed;value.Visibility=shown?Visibility.Collapsed:Visibility.Visible;
+            if(compact==value)return;compact=value;Arrange();
+        }
+        private void Arrange()
+        {
+            double side=SurfaceBorder.CapsuleShoulderPadding;
+            Body.Margin=!joined?new(7,2,7,2):compact?new(side+4,0,0,0):new(side+14,0,side+14,0);
+            Body.HorizontalAlignment=!joined?HorizontalAlignment.Stretch:compact?HorizontalAlignment.Left:HorizontalAlignment.Center;
+            bool held=joined&&ContentSymbol.HoldsValue(icon);
+            // A line of a song needs the whole capsule, so it goes without an icon.
+            var width=kind=="lyrics"||joined&&compact?new GridLength(0):held?GridLength.Auto:new GridLength(joined?25:16);
+            if(Body.ColumnDefinitions[0].Width!=width)Body.ColumnDefinitions[0].Width=width;
+            ShowWave(kind=="music",held);
+        }
+        private void ShowWave(bool shown,bool held)
+        {
+            wave.Width=joined?36:48;wave.Visibility=shown?Visibility.Visible:Visibility.Collapsed;value.Visibility=shown||held?Visibility.Collapsed:Visibility.Visible;
         }
         private void RunWave()
         {
@@ -245,26 +267,15 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             },wave.Dispatcher);
             waveTick.Start();
         }
-        // A cover, the weather picture and the red recording dot; everything else is a line icon.
-        private static FrameworkElement Symbol(string glyph,bool joined,Brush ink)
-        {
-            if(glyph=="record-dot")return new Border{Width=15,Height=15,CornerRadius=new(7.5),Background=UI.Brush("#33FF6B62"),Child=new Ellipse{Width=9,Height=9,Fill=UI.Brush("#FF6B62")}};
-            if(glyph.StartsWith("weather:",StringComparison.Ordinal)&&glyph.Split(':') is [_,var code,var day])
-                return new WeatherArtwork{Width=18,Height=15,Code=int.Parse(code,System.Globalization.CultureInfo.InvariantCulture),Day=day=="1",DecorativeMotion=false};
-            if(glyph.StartsWith("media:",StringComparison.Ordinal))
-                return App.Current?.Media.Artwork is {} cover?new Border{Width=16,Height=16,CornerRadius=new(4),Background=new ImageBrush(cover){Stretch=Stretch.UniformToFill}}:Icons.Create("music",joined?15:13,ink);
-            return Icons.Create(glyph,joined?15:13,ink);
-        }
-        // Like the closed island: one centred row, the icon left, the value right and the line near the bottom.
+        // Like the closed island: the icon and the value side by side in the middle, the line near the bottom.
         internal void Join(bool value)
         {
             if(joined==value)return;joined=value;
             double side=SurfaceBorder.CapsuleShoulderPadding;
-            Body.Margin=value?new(side+11,0,side+9,0):new(7,2,7,2);
             ProgressLine.Margin=new(0,0,0,value?3:2);
-            detail.Visibility=value?Visibility.Collapsed:Visibility.Visible;this.value.MaxWidth=value?JoinedMaximum-2*side-20:61;
+            detail.Visibility=value?Visibility.Collapsed:Visibility.Visible;this.value.MaxWidth=value?JoinedMaximum-4*side-(kind=="lyrics"?0:25):61;
             this.value.FontWeight=value?FontWeights.SemiBold:FontWeights.Medium;
-            textOffset.Y=!value&&ProgressLine.Visibility==Visibility.Visible?-3:0;icon="";
+            textOffset.Y=!value&&ProgressLine.Visibility==Visibility.Visible?-3:0;icon="";Arrange();
         }
         internal CapsuleContent()
         {
@@ -283,13 +294,13 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             // A paused timer is amber; otherwise the capsules keep their own theme accent when one is set.
             var accent=contrast?currentInk:paused?pausedInk:
                 settings!=null&&IslandInk==null&&!ThemePalette.UsesDefault(ThemeSurface.Capsules,settings)?ThemePalette.AccentBrush(ThemeSurface.Capsules,settings):currentInk;
-            string kind=MayBiActivityRegistry.Kind(activity.Id);
-            var glyph=activity.Icon.Contains(':')?activity.Icon:FunctionIconCatalog.Activity(settings,activity.Id,activity.Icon);
-            if(kind=="record"&&glyph==activity.Icon&&!contrast)glyph="record-dot";
-            // A line of a song needs the whole capsule, so it goes without an icon.
-            var iconColumn=new GridLength(kind=="lyrics"?0:16);if(Body.ColumnDefinitions[0].Width!=iconColumn)Body.ColumnDefinitions[0].Width=iconColumn;
-            ShowWave(kind=="music");
-            if(icon!=glyph||iconInk!=accent||highContrast!=contrast){icon=glyph;iconInk=accent;highContrast=contrast;Body.Children.RemoveAt(0);var symbol=Symbol(icon,joined,accent);symbol.VerticalAlignment=VerticalAlignment.Center;Body.Children.Insert(0,symbol);}
+            kind=MayBiActivityRegistry.Kind(activity.Id);
+            if(ReferenceEquals(accent,currentInk))accent=ContentSymbol.Tint(kind,currentInk);
+            var glyph=ContentSymbol.Glyph(settings,activity);
+            // The round capsule is too narrow for two rings.
+            if(!joined&&ContentSymbol.HoldsValue(glyph))glyph="settings-cpu";
+            if(icon!=glyph||iconInk!=accent||highContrast!=contrast){icon=glyph;iconInk=accent;highContrast=contrast;Body.Children.RemoveAt(0);var symbol=ContentSymbol.Create(icon,joined?15:13,accent);symbol.VerticalAlignment=VerticalAlignment.Center;if(joined)symbol.HorizontalAlignment=HorizontalAlignment.Left;Body.Children.Insert(0,symbol);}
+            Arrange();if(joined)value.MaxWidth=JoinedMaximum-4*SurfaceBorder.CapsuleShoulderPadding-(kind=="lyrics"?0:25);
             if(value.Text!=activity.Value)value.Text=activity.Value;if(detail.Text!=activity.Detail)detail.Text=activity.Detail;
             double opacity=neighbor?.8:1;if(Body.Opacity!=opacity)Body.Opacity=ProgressLine.Opacity=opacity;
             if(value.Foreground!=currentInk)value.Foreground=currentInk;if(detail.Foreground!=currentMuted)detail.Foreground=currentMuted;

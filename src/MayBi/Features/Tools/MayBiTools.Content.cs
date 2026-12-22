@@ -49,7 +49,7 @@ internal sealed partial class MayBiTools
             PutContent("weather",Localization.Text("Weather"),"weather:"+weather.Code+":"+(weather.Day?1:0),Math.Round(weather.Temperature).ToString("0",System.Globalization.CultureInfo.InvariantCulture)+"°",settings.WeatherCity,()=>App.OpenStartFeature("weather"));
         else DropContent("weather");
         if(Wanted("battery")&&Forms.SystemInformation.PowerStatus is var power&&MayFinderWindow.BatteryLevel(power.BatteryChargeStatus,power.BatteryLifePercent) is {} charge)
-            PutContent("battery",Localization.Text("Battery"),"battery",Whole(charge*100),Localization.Text(power.PowerLineStatus==Forms.PowerLineStatus.Online?"Charging":"On battery"),()=>App.OpenStartFeature("battery"));
+            PutContent("battery",Localization.Text("Battery"),FormattableString.Invariant($"battery:{Math.Round(charge*100):0}"),Whole(charge*100),Localization.Text(power.PowerLineStatus==Forms.PowerLineStatus.Online?"Charging":"On battery"),()=>App.OpenStartFeature("battery"));
         else DropContent("battery");
         if(Wanted("headphones")){ReadHeadphones(now);if(headphonesLevel is {} level)PutContent("headphones",Localization.Text("Headphones"),"headphones",Whole(level),Localization.Text("Battery"),()=>OpenPage("sound"));else DropContent("headphones");}
         else{headphonesLevel=null;headphonesAt=default;DropContent("headphones");}
@@ -58,7 +58,7 @@ internal sealed partial class MayBiTools
         if(Wanted("load"))
         {
             var (cpu,used,total)=App.Usage;double memory=total>0?used/total*100:0;
-            PutContent("load",Localization.Text("Processor and memory"),"settings-cpu",$"{cpu:0} · {Whole(memory)}",Localization.Text("Processor and memory"),()=>App.OpenStartFeature("system"));
+            PutContent("load",Localization.Text("Processor and memory"),FormattableString.Invariant($"load:{cpu:0}:{memory:0}"),$"{cpu:0} · {Whole(memory)}",Localization.Text("Processor and memory"),()=>App.OpenStartFeature("system"));
         }
         else DropContent("load");
         int unread=Wanted("messages")?App.Notifications.History.Count(entry=>!entry.Read&&entry.SnoozedUntil==null&&entry.Notice.Kind=="external"):0;

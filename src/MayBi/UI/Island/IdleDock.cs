@@ -25,6 +25,8 @@ public sealed partial class OverlayWindow
     private void PlaceClosedClock()
     {
         var slot=ClosedClockLayout.Slot(app.Settings.ClosedClockPosition,idleClosed);
+        // Beside a small value, such as the battery, the clock keeps its idle place on the left.
+        if(app.Settings.ClosedClockPosition is not ("Left" or "Right" or "Center")&&ClosedContent is {Progress:null})slot=ClosedClockSlot.Leading;
         if(clockSlot!=slot && compactClock.Parent is Grid header)
         {
             clockSlot=slot;IslandPanelPresentation.PlaceClosedClock(header,compactClock,slot);

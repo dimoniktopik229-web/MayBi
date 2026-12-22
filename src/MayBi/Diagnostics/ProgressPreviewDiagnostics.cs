@@ -68,7 +68,7 @@ internal static class ProgressPreviewDiagnostics
     private static async Task Places(App app,OverlayWindow overlay,string directory,Action<string,bool> check,ActivityCapsuleSurface surface)
     {
         app.Tools.RemoveActivity("event-countdown");
-        foreach(var (kind,icon,value,title) in new[]{("record","screen","00:18","Запись экрана"),("battery","battery","54\u00a0%","Батарея"),("headphones","headphones","80\u00a0%","Наушники"),("network","network-speed","3,4\u00a0МБ/с","Скорость сети"),("load","settings-cpu","34\u00a0·\u00a062\u00a0%","Процессор и память"),("messages","chat","3\u00a0новых","Новые сообщения"),("lyrics","lyrics","Свет маяка вдали","Текст песни"),("weather","weather:2:1","22°","Погода"),("task","check","Отчёт","Ближайшая задача"),("mic","mic","Включён","Микрофон")})
+        foreach(var (kind,icon,value,title) in new[]{("record","screen","00:18","Запись экрана"),("battery","battery:54","54\u00a0%","Батарея"),("headphones","headphones","80\u00a0%","Наушники"),("network","network-speed","3,4\u00a0МБ/с","Скорость сети"),("load","load:34:62","34\u00a0·\u00a062\u00a0%","Процессор и память"),("messages","chat","3\u00a0новых","Новые сообщения"),("lyrics","lyrics","Свет маяка вдали","Текст песни"),("weather","weather:2:1","22°","Погода"),("task","check","Отчёт","Ближайшая задача"),("mic","mic","Включён","Микрофон")})
         {
             // The suffix keeps the live readers of this kind away from the sample.
             string id="content-"+kind+":sample",before=ContentPlaces.Of(app.Settings,kind);

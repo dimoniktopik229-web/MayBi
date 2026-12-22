@@ -42,7 +42,7 @@ public sealed partial class OverlayWindow
             return registry.OnIsland(app.Settings,false)??(ClosedMediaActive?null:registry.OnIsland(app.Settings,true));
         }
     }
-    private static string ClosedContentText(MayBiActivity content)=>content.Title.Length==0||content.Title==content.Value||ContentPlaces.Calm(MayBiActivityRegistry.Kind(content.Id))?content.Value:content.Value+" · "+content.Title;
+    private static string ClosedContentText(MayBiActivity content)=>ContentSymbol.HoldsValue(content.Icon)?"":content.Title.Length==0||content.Title==content.Value||ContentPlaces.Calm(MayBiActivityRegistry.Kind(content.Id))?content.Value:content.Value+" · "+content.Title;
     internal bool ClosedRowActive=>ClosedProgressActive||ClosedContent!=null;
     internal bool ClosedProgressActive=>IslandTransfers.Count>0&&app.Notifications.Current==null&&!FeedbackVisible&&!ClosedVoiceActivity&&ActiveCountdown()==null;
     internal string ClosedProgressText=>ClosedTransferText(IslandTransfers);
@@ -124,15 +124,18 @@ public sealed partial class OverlayWindow
         // Volume or brightness takes the row for two seconds and uses the same icon place and line.
         bool feedback=FeedbackVisible&&!noticeShowing&&!IsTucked;closed|=feedback;
         var content=closed||expanded||peeking||noticeShowing||IsTucked||userHidden?null:ClosedContent;closed|=content!=null;
-        string icon=feedback?feedbackGlyph:content!=null?content.Icon:head==null?"downloads":StateIcon(head);
+        string icon=feedback?feedbackGlyph:content!=null?ContentSymbol.Glyph(app.Settings,content):head==null?"downloads":StateIcon(head);
         if(icon!=progressIconName&&progressIcon.Parent is Grid header)
         {
-            progressIconName=icon;int index=header.Children.IndexOf(progressIcon);var next=Icons.Create(icon,15);
+            progressIconName=icon;int index=header.Children.IndexOf(progressIcon);var next=content==null?Icons.Create(icon,15):ContentSymbol.Create(icon,15,ContentSymbol.Tint(MayBiActivityRegistry.Kind(content.Id),summary.Foreground));
             next.Margin=progressIcon.Margin;next.VerticalAlignment=VerticalAlignment.Center;next.IsHitTestVisible=false;next.Visibility=progressIcon.Visibility;
             header.Children.RemoveAt(index);header.Children.Insert(index,next);progressIcon=next;
         }
+        // The percentage of the volume stands on the right; any other text follows its icon.
+        closedSummaryHost.HorizontalAlignment=feedback?HorizontalAlignment.Right:HorizontalAlignment.Stretch;
         progressIcon.Visibility=closed?Visibility.Visible:Visibility.Collapsed;
-        if(closed&&Math.Abs(progressIcon.Margin.Left-activity.Margin.Left)>.5)progressIcon.Margin=new(activity.Margin.Left,0,8,0);
+        double lead=activity.Margin.Left+(content!=null&&activity.Margin.Left>0?8:0);
+        if(closed&&Math.Abs(progressIcon.Margin.Left-lead)>.5)progressIcon.Margin=new(lead,0,8,0);
         progressTrack.Visibility=closed?Visibility.Visible:Visibility.Collapsed;
         if(!closed||head==null&&!feedback&&content==null)return;
         progressTrack.Background=UI.Brush("#26FFFFFF");progressFill.Background=StateBrush(feedback||content!=null?ProgressOperationState.Running:head!.State);
