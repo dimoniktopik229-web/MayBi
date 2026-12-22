@@ -66,28 +66,38 @@ internal static class FrameGlowTests
             for(int i=1;i<200;i++)scene.Animate(.5+i/30.0,null,false);
             Assert(!scene.Blending,"fade ends");
         });
-        test("Frame glow edge is a soft ribbon that wraps the island and fades at its ends",()=>
+        test("Frame glow views start at the edge, go around the island and capsules and fade out softly",()=>
         {
             var monitor=new Rect(0,0,1920,1080);
             var island=IslandGeometry.Create(260,40,18,true,830);
-            var look=FrameGlowLook.From(new Settings{FrameGlowBrightness=100},accent);
-            var area=new Rect(0,0,1920,FrameGlowScene.RibbonHeight(look,1));
-            var scene=new FrameGlowScene();
-            scene.Build(FrameGlowShape.Build(monitor,true,1,960,1,[island]),area,1,look,18,FrameGlowShape.Band(monitor,1,960,1,island.Bounds,[island]));
-            scene.Animate(5,null,false);
-            int rows=(int)area.Height;
-            var visual=new DrawingVisual();using(var dc=visual.RenderOpen())dc.DrawDrawing(scene.Drawing);
-            var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap(1920,rows,96,96,PixelFormats.Pbgra32);bitmap.Render(visual);
-            var px=new byte[1920*rows*4];bitmap.CopyPixels(px,1920*4,0);
-            int Alpha(int x,int y)=>px[(y*1920+x)*4+3];
-            int Peak(int x){int best=0;for(int y=0;y<rows;y++)if(Alpha(x,y)>Alpha(x,best))best=y;return best;}
-            Assert(Alpha(400,Peak(400))>60,"ribbon is visible");
-            Assert(Alpha(2,Peak(400))<8&&Alpha(1917,Peak(400))<8,"ends fade out");
-            Assert(Alpha(400,rows-1)<8,"bottom fades out");
-            Assert(Alpha(960,20)==0,"nothing drawn inside the island");
-            Assert(Peak(960)>40,"ribbon passes under the island");
-            int jump=0;for(int y=1;y<rows;y++)jump=Math.Max(jump,Math.Abs(Alpha(400,y)-Alpha(400,y-1)));
-            Assert(jump<24,"no hard line, jump "+jump);
+            var capsule=new RectangleGeometry(new Rect(1200,-20,110,54),17,17);
+            foreach(var form in Settings.FrameGlowForms)
+            {
+                var look=FrameGlowLook.From(new Settings{FrameGlowBrightness=100,FrameGlowForm=form},accent);
+                Assert(look.Form==form,"form "+form);
+                var area=new Rect(0,0,1920,Math.Ceiling(FrameGlowScene.FieldHeight(look,1)));
+                var scene=new FrameGlowScene();
+                scene.Build(FrameGlowShape.Build(monitor,true,1,960,1,[island,capsule]),area,1,look,18,FrameGlowShape.Band(monitor,1,960,1,island.Bounds,[island,capsule]));
+                scene.Animate(5,null,false);
+                int rows=(int)area.Height;
+                var visual=new DrawingVisual();using(var dc=visual.RenderOpen())dc.DrawDrawing(scene.Drawing);
+                var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap(1920,rows,96,96,PixelFormats.Pbgra32);bitmap.Render(visual);
+                var px=new byte[1920*rows*4];bitmap.CopyPixels(px,1920*4,0);
+                int Alpha(int x,int y)=>px[(y*1920+x)*4+3];
+                Assert(Alpha(400,2)>20,form+": light starts right at the edge, "+Alpha(400,2));
+                Assert(Alpha(400,rows-1)<8,form+": bottom fades out");
+                Assert(Alpha(960,20)==0&&Alpha(1255,20)==0,form+": nothing drawn inside the island or the capsule");
+                Assert(Alpha(960,48)>0&&Alpha(1255,40)>0,form+": light goes around under the island and the capsule");
+                int jump=0;for(int y=8;y<rows;y++)jump=Math.Max(jump,Math.Abs(Alpha(400,y)-Alpha(400,y-1)));
+                Assert(jump<24,form+": no hard line, jump "+jump);
+            }
+            var half=new FrameGlowScene();var calm=FrameGlowLook.From(new Settings(),accent);
+            half.Build(FrameGlowShape.Build(monitor,true,.4,960,1,[]),new Rect(0,0,1920,160),1,calm,18,FrameGlowShape.Band(monitor,.4,960,1,Rect.Empty,[]));
+            half.Animate(5,null,false);
+            var picture=new DrawingVisual();using(var dc=picture.RenderOpen())dc.DrawDrawing(half.Drawing);
+            var shot=new System.Windows.Media.Imaging.RenderTargetBitmap(1920,160,96,96,PixelFormats.Pbgra32);shot.Render(picture);
+            byte At(int x,int y){var one=new byte[4];shot.CopyPixels(new Int32Rect(x,y,1,1),one,4,0);return one[3];}
+            Assert(At(960,2)>20&&At(40,2)<8,"a shorter edge lights only its middle");
         });
         test("Frame glow settings reset, export and undo with their page",()=>
         {

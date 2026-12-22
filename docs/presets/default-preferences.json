@@ -621,6 +621,7 @@
   "UiSoundPauseGames": true,
   "FrameGlowEnabled": false,
   "FrameGlowPreset": "Aurora",
+  "FrameGlowForm": "Aura",
   "FrameGlowColorSource": "Preset",
   "FrameGlowColor1": "#7C5CFF",
   "FrameGlowColor2": "#22D3EE",
