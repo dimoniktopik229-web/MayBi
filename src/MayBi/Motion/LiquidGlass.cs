@@ -119,7 +119,7 @@ internal static partial class LiquidGlass
             if(!cache.TryGetValue(surface,out var known))continue;
             var area=ScreenArea(element,known.Local,known.Untransformed);
             if(area is not {} rect)continue;
-            bool covered=Occluded(element,rect);
+            bool covered=pinnedDesktop==null&&Occluded(element,rect);
             if(covered!=known.Occluded)surface.InvalidateVisual();
             if(covered||live.Count==0)continue;
             string monitor=ScreenOf(rect).DeviceName;
@@ -160,7 +160,7 @@ internal static partial class LiquidGlass
         var size=local.Size;
         var known=cache.GetOrCreateValue(surface);
         known.Local=local;known.Untransformed=untransformed;
-        bool covered=Occluded(surface,area);
+        bool covered=pinnedDesktop==null&&Occluded(surface,area);
         known.Occluded=covered;
         if(covered){Explain(surface,"another window lies under it ("+cover+")");return null;}
         var screen=ScreenOf(area);
@@ -248,6 +248,7 @@ internal static partial class LiquidGlass
 
     private static Backdrop? For(Forms.Screen screen)
     {
+        if(pinnedDesktop!=null)return pinnedLive??pinnedDesktop;
         if(Live(screen,out var frame))return frame;
         string name=screen.DeviceName;
         if(backdrops.TryGetValue(name,out var ready))return ready;

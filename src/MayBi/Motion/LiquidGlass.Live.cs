@@ -165,6 +165,25 @@ internal static partial class LiquidGlass
         return result;
     }
 
+    // For the design check in CI: real panels over a given desktop picture and, when set, a playing wallpaper on top of it.
+    private static Backdrop? pinnedDesktop,pinnedLive;
+    internal static void Pin(BitmapSource? desktop,BitmapSource? playing,Rect monitor)
+    {
+        Backdrop Whole(BitmapSource image)
+        {
+            var bgra=new FormatConvertedBitmap(image,PixelFormats.Bgra32,null,0);
+            int w=bgra.PixelWidth,h=bgra.PixelHeight;var pixels=new byte[w*h*4];bgra.CopyPixels(pixels,w*4,0);
+            return new("pinned",pixels,w,h,new(0,0,monitor.Width,monitor.Height),monitor,Colors.Black,"Stretch");
+        }
+        pinnedDesktop=desktop==null?null:Whole(desktop);pinnedLive=null;
+        if(playing!=null)
+        {
+            var (pixels,width,height)=LiveFrame(playing,"Fill",1,(int)monitor.Width,(int)monitor.Height);
+            pinnedLive=new("pinned-live",pixels,width,height,new(0,0,monitor.Width,monitor.Height),monitor,Colors.Black,"Stretch");
+        }
+        generation++;RefreshAll();
+    }
+
     // For the design check in CI: the lens over a playing wallpaper given as the picture of the whole monitor.
     internal static BitmapSource PreviewLiveBend(BitmapSource wallpaper,Rect area,double radius,double strength)
     {
