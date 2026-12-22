@@ -691,6 +691,7 @@
   "PetSparkAccessoryWeather": true,
   "PetSparkAccessorySeasons": true,
   "PetSparkAccessoryAutoOff": "",
+  "ContentPlaces": {},
   "ActivityKindOrder": [
     "record",
     "event",

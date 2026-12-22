@@ -10929,5 +10929,16 @@
   "{0} minutes (many)": "{0} минут",
   "{0} second": "{0} секунда",
   "{0} seconds (few)": "{0} секунды",
-  "{0} seconds (many)": "{0} секунд"
+  "{0} seconds (many)": "{0} секунд",
+  "Nearest task": "Ближайшая задача",
+  "Network speed": "Скорость сети",
+  "Processor and memory": "Процессор и память",
+  "New messages": "Новые сообщения",
+  "Camera is on": "Включена",
+  "Microphone is on": "Включён",
+  "File copying": "Копирование файлов",
+  "In progress": "Идёт",
+  "{0} new (one)": "{0} новое",
+  "{0} new (many)": "{0} новых",
+  "Download": "Загрузка"
 }

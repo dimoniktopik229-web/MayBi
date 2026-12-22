@@ -64,6 +64,27 @@ internal static class ProgressPreviewDiagnostics
         finally{panel.Close();}
         Capsules(app,directory);
     }
+    // The same content in the capsule and then on the island.
+    private static async Task Places(App app,OverlayWindow overlay,string directory,Action<string,bool> check,ActivityCapsuleSurface surface)
+    {
+        app.Tools.RemoveActivity("event-countdown");
+        foreach(var (kind,icon,value,title) in new[]{("record","screen","00:18","Запись экрана"),("battery","battery","54\u00a0%","Батарея"),("headphones","headphones","80\u00a0%","Наушники"),("network","network-speed","3,4\u00a0МБ/с","Скорость сети"),("load","settings-cpu","34\u00a0·\u00a062\u00a0%","Процессор и память"),("messages","chat","3\u00a0новых","Новые сообщения"),("lyrics","lyrics","Свет маяка вдали","Текст песни"),("weather","weather:2:1","22°","Погода"),("task","check","Отчёт","Ближайшая задача"),("mic","mic","Включён","Микрофон")})
+        {
+            // The suffix keeps the live readers of this kind away from the sample.
+            string id="content-"+kind+":sample",before=ContentPlaces.Of(app.Settings,kind);
+            ContentPlaces.Set(app.Settings,kind,ContentPlaces.Capsule);app.Tools.PublishActivity(id,title,icon,value,title,()=>{});await Task.Delay(300);
+            check("The capsule shows "+kind,surface.FrontWindow.IsVisible);
+            Save((FrameworkElement)surface.FrontWindow.Content,Path.Combine(directory,"place-capsule-"+kind+".png"));
+            if(!ContentPlaces.DrawnByIsland(kind))
+            {
+                ContentPlaces.Set(app.Settings,kind,ContentPlaces.Island);app.Tools.RaiseChanged();app.PublishUpdate(RuntimeChange.All);await Task.Delay(500);
+                check("The island shows "+kind+" and the capsule leaves",overlay.ClosedRowActive&&!surface.FrontWindow.IsVisible);
+                Save(overlay,Path.Combine(directory,"place-island-"+kind+".png"));
+            }
+            app.Tools.RemoveActivity(id);ContentPlaces.Set(app.Settings,kind,before);
+        }
+        app.Tools.PublishActivity("event-countdown","Встреча","timer","04:59","Встреча",()=>{},()=>{});await Task.Delay(300);
+    }
     // The activity capsule beside the closed island, and the round one after it was moved away.
     private static async Task ActivityCapsule(App app,OverlayWindow overlay,string directory,Action<string,bool> check)
     {
@@ -73,6 +94,7 @@ internal static class ProgressPreviewDiagnostics
         check("The capsule beside the island takes its contour and height",surface.Joined&&surface.FrontWindow.IsVisible&&Math.Abs(surface.FrontWindow.Height-app.Settings.Height)<.01);
         Pair("capsule-joined.png");
         app.Tools.RemoveActivity("phone-transfer");app.Tools.PublishActivity("event-countdown","Встреча","timer","04:59","Встреча",()=>{},()=>{});await Task.Delay(300);Pair("capsule-joined-timer.png");
+        await Places(app,overlay,directory,check,surface);
         app.Settings.CapsulePositions["activity"]=[.75,.02];app.ChangeSettings();await Task.Delay(400);
         check("A moved capsule is round again",!surface.Joined&&Math.Abs(surface.FrontWindow.Height-ActivityCapsuleSurface.CapsuleHeight)<.01);
         Save((FrameworkElement)surface.FrontWindow.Content,Path.Combine(directory,"capsule-moved.png"));

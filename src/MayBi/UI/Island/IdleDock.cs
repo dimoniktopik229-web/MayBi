@@ -15,9 +15,9 @@ public sealed partial class OverlayWindow
     private bool? idleLayoutState;
     private bool ClosedVoiceActivity=>app.Assistant.VoiceConnected || app.Assistant.Busy || app.Assistant.Desktop.Sharing;
     private bool IdleContent=>!FeedbackVisible && app.Notifications.Current==null && !ClosedVoiceActivity &&
-        !(ClosedMediaActive) && !ClosedProgressActive &&
-        !(WidgetOn("focus") && app.Session.Focus.Remaining(DateTimeOffset.UtcNow)>0) &&
-        !(WidgetOn("timer") && app.Session.Timer.Remaining(DateTimeOffset.UtcNow)>0);
+        !(ClosedMediaActive) && !ClosedRowActive &&
+        !(IslandClock("focus") && app.Session.Focus.Remaining(DateTimeOffset.UtcNow)>0) &&
+        !(IslandClock("timer") && app.Session.Timer.Remaining(DateTimeOffset.UtcNow)>0);
     private double ClosedSurfaceWidth=>ClosedLyricsWidth;
     private double ClosedContentWidth=>ClosedClockLayout.ContentWidth(ClosedSurfaceWidth,expandedWidth,surface.Notch);
     private ClosedClockSlot? clockSlot;
