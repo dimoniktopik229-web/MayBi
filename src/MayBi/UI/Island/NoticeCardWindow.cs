@@ -88,6 +88,8 @@ internal static class NoticeStack
             int depth=(int)edge.Tag;
             edge.Width=Math.Max(0,width*(.78-depth*.06));
             Canvas.SetLeft(edge,left+(width-edge.Width)/2);Canvas.SetTop(edge,top+height-26+11+depth*7);
+            // Only the part below the alert is drawn: a translucent island would show the rest through itself.
+            edge.Clip=new RectangleGeometry(new Rect(0,15-depth*7,edge.Width,26));
         }
     }
 }

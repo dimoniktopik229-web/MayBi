@@ -20,7 +20,7 @@ internal static class NoticePreviewDiagnostics
     internal static async Task Run(App app,OverlayWindow overlay,string directory,Action<string,bool> check)
     {
         var s=app.Settings;s.UiLanguage="ru";Localization.Configure(s);
-        s.Preset="Mac";s.DockEdge="Top";s.ExternalNotifications=true;s.ExternalNotificationText=true;s.NotificationDelivery="Notch";s.QuietHours=false;app.ChangeSettings();
+        s.Preset="Mac";s.DockEdge="Top";s.ExternalNotifications=true;s.ExternalNotificationText=true;s.NotificationDelivery="Notch";s.QuietHours=false;s.WeatherRainWarning=true;app.ChangeSettings();
         overlay.Show();await Task.Delay(600);overlay.DiagnosticBanners=true;
         string file=Path.Combine(directory,"Фото.zip");File.WriteAllBytes(file,new byte[400*1024]);
         var message=new InternalNotice("external","Анна","Встречаемся в 18:00 у входа",null,"Telegram","Synthetic.Chat");
@@ -83,7 +83,7 @@ internal static class NoticePreviewDiagnostics
         var visual=new DrawingVisual();
         using(var drawing=visual.RenderOpen())
         {
-            drawing.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0x7F,0xA9,0xD6),Color.FromRgb(0x5A,0x6E,0x58),90),null,new Rect(0,0,TileWidth,TileHeight));
+            // The background stays clear, so the picture can be put over any wallpaper.
             foreach(var part in new Window?[]{overlay,window})
                 if(part is {IsVisible:true,Content:Visual content})
                     drawing.DrawRectangle(new VisualBrush(content){Stretch=Stretch.None,AlignmentX=AlignmentX.Left,AlignmentY=AlignmentY.Top,ViewboxUnits=BrushMappingMode.Absolute,Viewbox=new Rect(0,0,part.ActualWidth,part.ActualHeight)},null,new Rect(part.Left-left,part.Top-top,part.ActualWidth,part.ActualHeight));
@@ -96,7 +96,6 @@ internal static class NoticePreviewDiagnostics
         var visual=new DrawingVisual();
         using(var drawing=visual.RenderOpen())
         {
-            drawing.DrawRectangle(UI.Brush("#1B1A18"),null,new Rect(0,0,width,height));
             for(int i=0;i<tiles.Count;i++)
             {
                 double x=gap+i%2*(TileWidth+gap),y=gap+i/2*(TileHeight+caption+gap);
