@@ -48,9 +48,23 @@ internal sealed class WeatherView : UserControl
     private int revision;
     private DateTimeOffset checkedAt;
     private WeatherSnapshot? shown;
-    internal WeatherView(App app)
+    // The settings preview shows the same two cards with sample readings: no search, no requests.
+    internal static WeatherView Sample(App app,Settings settings,WeatherSnapshot data,double width)
     {
-        this.app=app;settings=app.Settings;
+        var view=new WeatherView(app,settings,true){IsHitTestVisible=false,Focusable=false};
+        foreach(UIElement part in view.page.Children)if(part!=view.forecast)part.Visibility=Visibility.Collapsed;
+        view.Render(data);
+        view.days.Visibility=Visibility.Collapsed;
+        view.page.Width=width;
+        view.forecast.ColumnDefinitions[1].Width=new(1.1,GridUnitType.Star);
+        Grid.SetColumn(view.hourCard,1);Grid.SetRow(view.hourCard,0);
+        view.hourCard.Margin=new(12,0,0,0);view.hours.Columns=4;
+        return view;
+    }
+    internal WeatherView(App app):this(app,app.Settings,false){}
+    private WeatherView(App app,Settings settings,bool sample)
+    {
+        this.app=app;this.settings=settings;
         AutomationProperties.SetAutomationId(this,"WeatherView");
         var choose=Icons.Button("settings","Choose weather city and units",()=>
         {
@@ -130,7 +144,9 @@ internal sealed class WeatherView : UserControl
         status.FontSize=11;status.FontWeight=FontWeights.Medium;
         footer.Children.Add(status);page.Children.Add(footer);
         page.SizeChanged+=(_,_)=>ContentSizeChanged?.Invoke();
-        Content=page;IsVisibleChanged+=(_,_)=>
+        Content=page;
+        if(sample){Loaded+=(_,_)=>IslandPageLayout.ApplyLightGlass(this);return;}
+        IsVisibleChanged+=(_,_)=>
         {
             if(!IsLoaded)return;
             Watch(IsVisible);

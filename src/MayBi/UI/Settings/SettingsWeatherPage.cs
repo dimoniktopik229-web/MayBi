@@ -312,7 +312,7 @@ public sealed partial class SettingsWindow
 
     private void ShowWeatherStage()
     {
-        weatherStage??=new(app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter);
+        weatherStage??=new(app,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter);
         weatherStage.Show(Draft);
         weatherStage.Scene.Height=CardSceneHeight;
         desktopOverviewScene=weatherStage.Scene;
@@ -323,15 +323,17 @@ public sealed partial class SettingsWindow
 
     private sealed class WeatherStage
     {
+        private const double PanelWidth=690;
+        private readonly App app;
         private readonly bool assistant,character;
         private readonly Canvas desk=new();
         private readonly DesktopEffectLayer rain=new(new("Rain",70,100,100,12),1080);
         private Settings shown=new();
         internal CardScene Scene {get;}
 
-        internal WeatherStage(bool assistant,bool character)
+        internal WeatherStage(App app,bool assistant,bool character)
         {
-            this.assistant=assistant;this.character=character;
+            this.app=app;this.assistant=assistant;this.character=character;
             Scene=new CardScene(new Border{Background=UI.Brush("#6B0B1026")},rain,desk){Background=Brushes.Transparent,OwnCaption=true};
             AutomationProperties.SetAutomationId(Scene,"settings-weather-preview");
             Scene.Stage.SizeChanged+=(_,e)=>{if(e.WidthChanged)Draw();};
@@ -363,24 +365,26 @@ public sealed partial class SettingsWindow
             if(shown.ToolEnabled("weather"))
             {
                 // The buttons of the preview keep the right corner.
-                double open=Math.Min(440,width*.55);
-                Put(desk,OpenWeatherIsland(shown,new(open,170),Panel(day)),width*.31,0);
+                double open=Math.Min(500,width*.55),inner=open-60;
+                var panel=Panel(day,inner);
+                panel.Measure(new(open,double.PositiveInfinity));
+                Put(desk,OpenWeatherIsland(shown,new(open,panel.DesiredSize.Height+14),panel),width*.31,0);
             }
         }
 
-        private FrameworkElement Panel(List<WeatherHour> day)
+        // The island's own weather page: the same cards, laid out at their real size and scaled down.
+        private FrameworkElement Panel(List<WeatherHour> day,double width)
         {
-            string city=shown.WeatherCity.Length>0?shown.WeatherCity.Split(", ")[0]:Localization.Text("Your city");
-            TextBlock Words(string text,double size,double opacity,bool strong)=>new(){Text=text,FontSize=size,Foreground=Brushes.White,Opacity=opacity,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal,
-                TextWrapping=TextWrapping.NoWrap,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
-            var art=WeatherArt(day[0].Code,40);
-            var degrees=Words(Degrees(day[0].Temperature),32,1,true);degrees.Margin=new(14,0,14,0);
-            var about=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={Words(city,12.5,1,true),
-                Words(WeatherService.Condition(day[0].Code)+" · "+Localization.Format("Feels like {0}",Degrees(WeatherPresentation.FromCelsius(21,shown.WeatherUnits))).ToLower(Localization.DisplayCulture),10.5,.78,false)}};
-            var head=new DockPanel{Margin=new(4,0,0,12)};
-            DockPanel.SetDock(art,Dock.Left);DockPanel.SetDock(degrees,Dock.Left);
-            head.Children.Add(art);head.Children.Add(degrees);head.Children.Add(about);
-            return new StackPanel{Margin=new(18,16,18,0),Children={head,HourRow(day,shown,false)}};
+            var data=new WeatherSnapshot
+            {
+                Updated=DateTimeOffset.UtcNow,Temperature=day[0].Temperature,Code=day[0].Code,Day=true,RainChance=day[0].RainChance,Hours=day.Skip(1).Select((h,i)=>new WeatherHour{Time=h.Time,Stamp=DateTime.UtcNow.AddHours(i+1).ToString("yyyy-MM-dd'T'HH:mm",System.Globalization.CultureInfo.InvariantCulture),Temperature=h.Temperature,Code=h.Code,Day=h.Day,RainChance=h.RainChance}).ToList(),
+                FeelsLike=WeatherPresentation.FromCelsius(21,shown.WeatherUnits),Wind=11,Humidity=58,High=day.Max(h=>h.Temperature),Low=day.Min(h=>h.Temperature)
+            };
+            var view=WeatherView.Sample(app,shown,data,PanelWidth);
+            double scale=width/PanelWidth;
+            view.LayoutTransform=new ScaleTransform(scale,scale);
+            view.HorizontalAlignment=HorizontalAlignment.Center;view.Margin=new(0,14,0,0);
+            return view;
         }
     }
 }
