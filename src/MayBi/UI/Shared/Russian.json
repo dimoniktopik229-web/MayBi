@@ -10076,6 +10076,8 @@
   "Could not clear standby memory.": "Не удалось очистить кэш памяти.",
   "Could not pause search indexing.": "Не удалось приостановить индексацию.",
   "Could not pause Windows Update.": "Не удалось приостановить Центр обновления.",
+  "Soft windows can't move this window": "Мягкие окна не могут двигать это окно",
+  "It runs as administrator and MayBi does not, so Windows keeps MayBi from moving it. Run MayBi as administrator to include such windows.": "Оно запущено от администратора, а MayBi нет, поэтому Windows не даёт MayBi его двигать. Запустите MayBi от администратора, чтобы двигать и такие окна.",
   "Full glass and motion.": "Полное стекло и анимации.",
   "Economy mode, hiding over games and game boosts.": "Экономный режим, скрытие поверх игр и ускорения.",
   "Game mode settings": "Настройки игрового режима",

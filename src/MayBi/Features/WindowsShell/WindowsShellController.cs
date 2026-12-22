@@ -62,7 +62,7 @@ internal sealed class WindowsShellController : IDisposable
             registered=RegisterHotKey(source!.Handle,HotkeyId,WindowsShellHotkeyPolicy.Modifiers(s.WindowsTaskbarHotkeyModifiers)|0x4000,(uint)s.WindowsTaskbarHotkeyKey[0]);
             if(!registered)
             {error="Taskbar shortcut unavailable. Choose another combination before hiding Windows taskbars.";retry.Stop();Changed?.Invoke();return;}
-            session.SetHidden(true,true);retry.Start();
+            session.SetHidden(true,true);retry.Start();Guard();
         }
         catch(Exception ex)
         {
@@ -96,9 +96,14 @@ internal sealed class WindowsShellController : IDisposable
     {
         if(disposed || app.DiagnosticMode || !registered || !app.Settings.WindowsTaskbarHideEnabled)return;
         error="";
-        try{session.SetHidden(!session.Hidden,registered);}
+        try{session.SetHidden(!session.Hidden,registered);Guard();}
         catch(Exception ex){TryRestore();app.Store.Log(ex);}
         Changed?.Invoke();
+    }
+    // Hidden taskbars get a guard process, so they come back even if MayBi is ended by force.
+    private void Guard()
+    {
+        if(!disposed&&!app.DiagnosticMode&&session.Hidden&&session.OwnedCount>0)TaskbarGuard.Ensure(app.Store.DirectoryPath);
     }
     internal void Restore()
     {
@@ -116,7 +121,7 @@ internal sealed class WindowsShellController : IDisposable
         string before=Status;bool hidden=session.Hidden;
         try
         {
-            session.Refresh();
+            session.Refresh();Guard();
             if(!app.Settings.WindowsTaskbarHideEnabled && session.OwnedCount==0){Unregister();retry.Stop();}
             if(configuration.Length==0 && session.OwnedCount==0)Configure();
         }
