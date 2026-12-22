@@ -33,7 +33,7 @@ public sealed partial class OverlayWindow
         quick.Toggle(Localization.Text("Tuck away to the edge"),s=>s.AlwaysTucked,(s,v)=>s.AlwaysTucked=v);
         quick.LocalToggle(Localization.Text("Pet on the island"),app.Assistant.Options.IslandCharacter,app.Assistant.SetIslandCharacter);
         quick.Menu.Items.Add(MayDockMenuLook.Line());
-        quick.Menu.Items.Add(MayDockMenuLook.Toggle("menu-move",Localization.Text("Move & resize island"),app.Settings.DockUnlocked,_=>{app.Settings.DockUnlocked=!app.Settings.DockUnlocked;app.ChangeSettings();}));
+        quick.Menu.Items.Add(MayDockMenuLook.Toggle("menu-move",Localization.Text("Move & size"),app.Settings.DockUnlocked,_=>{app.Settings.DockUnlocked=!app.Settings.DockUnlocked;app.ChangeSettings();}));
         quick.Footer();
         quick.Menu.Items.Add(MayDockMenuLook.Row("menu-gear",Localization.Text("All island settings…"),()=>app.ShowSettings("Layout"),"MenuAccent"));
         return quick.Menu;

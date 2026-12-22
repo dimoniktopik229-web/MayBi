@@ -173,9 +173,9 @@ internal sealed partial class MayDockWindow
         IMayDockSurfaceSettings Target(Settings s)=>profile==null?s
             :s.MayDockDisplayProfiles.FirstOrDefault(p=>p.MonitorId.Equals(profile,StringComparison.OrdinalIgnoreCase)) as IMayDockSurfaceSettings??s;
         quick.Stepper(Localization.Text("Icon size"),s=>Target(s).MayDockIconSize,(s,v)=>Target(s).MayDockIconSize=v,4,28,76);
-        quick.Choice(Localization.Text("Visibility"),[("Smart","Smart auto-hide"),("Desktop","Only on desktop"),("Always","Always visible"),("Hover","Show at edge")],
+        quick.Choice(Localization.Text("Visibility"),[("Smart","Smart"),("Desktop","On desktop"),("Always","Always"),("Hover","At edge")],
             s=>Target(s).MayDockVisibility,(s,v)=>Target(s).MayDockVisibility=v);
-        quick.Toggle(Localization.Text("Magnify icons on hover"),s=>Target(s).MayDockMagnify,(s,v)=>Target(s).MayDockMagnify=v);
+        quick.Toggle(Localization.Text("Magnify icons"),s=>Target(s).MayDockMagnify,(s,v)=>Target(s).MayDockMagnify=v);
         quick.Toggle(Localization.Text("Show running"),s=>Target(s).MayDockShowRunning,(s,v)=>Target(s).MayDockShowRunning=v);
         quick.Footer();
         menu.Items.Add(Look.Line());

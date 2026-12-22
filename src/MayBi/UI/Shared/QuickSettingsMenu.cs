@@ -32,6 +32,7 @@ internal sealed class QuickSettingsMenu
     internal QuickSettingsMenu(App app,ContextMenu menu)
     {
         this.app=app;Menu=menu;draft=new SettingsDraft(app.Settings);
+        menu.Width=Width+MayDockMenuShadow.Space.Left+MayDockMenuShadow.Space.Right;
     }
 
     internal Settings Draft=>draft.Working;
@@ -43,7 +44,7 @@ internal sealed class QuickSettingsMenu
         void Move(int direction){set(Draft,Math.Clamp(get(Draft)+direction*step,min,max));Changed();}
         var lower=Pill("",()=>Move(-1));var value=Pill("",()=>{});var higher=Pill("",()=>Move(1));
         value.FontWeight=FontWeights.SemiBold;value.FontSize=14;
-        strip.Children.Add(lower);strip.Children.Add(value);strip.Children.Add(higher);
+        foreach(var cell in new[]{lower,value,higher}){cell.Padding=new(5,0,5,0);strip.Children.Add(cell);}
         var plate=Plate(strip);
         plate.MouseWheel+=(_,e)=>{Move(e.Delta>0?1:-1);e.Handled=true;};
         value.PreviewKeyDown+=(_,e)=>
@@ -69,11 +70,12 @@ internal sealed class QuickSettingsMenu
     internal void Choice(string label,IReadOnlyList<(string Id,string Caption)> choices,Func<Settings,string> get,Action<Settings,string> set)
     {
         bool stacked=choices.Count>3;
-        Panel strip=stacked?new UniformGrid{Columns=2}:new StackPanel{Orientation=Orientation.Horizontal};
+        Panel strip=stacked?new UniformGrid{Rows=1}:new StackPanel{Orientation=Orientation.Horizontal};
         foreach(var (id,caption) in choices)
         {
             string chosen=id;
             var pill=Pill(Localization.Text(caption),()=>{set(Draft,chosen);Changed();});
+            if(stacked)pill.Padding=new(2,0,2,0);
             AutomationProperties.SetName(pill,label+" "+Localization.Text(caption));
             strip.Children.Add(pill);
             refresh.Add(()=>
@@ -163,7 +165,7 @@ internal sealed class QuickSettingsMenu
     {
         var text=new TextBlock{Text=label,FontSize=13.5,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};
         text.SetResourceReference(TextBlock.ForegroundProperty,"DockMenuInk");
-        var row=new DockPanel{Margin=new(16,5,14,5),MinHeight=32};
+        var row=new DockPanel{Margin=new(16,3,14,3),MinHeight=32};
         if(stacked)
         {
             DockPanel.SetDock(text,Dock.Top);text.Margin=new(0,0,0,6);row.Children.Add(text);row.Children.Add(control);
