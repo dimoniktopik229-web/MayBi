@@ -35,11 +35,31 @@ internal static class PrivacyDotPolicy
         return name.Equals("MayBi",StringComparison.OrdinalIgnoreCase)?"MayBi":name;
     }
 
-    internal static DeviceUser[] Active(IEnumerable<DeviceUsage> samples,bool microphone)
-        =>samples.Where(x=>x.Start>0&&x.Stop==0&&(x.Camera||microphone)&&!string.IsNullOrWhiteSpace(x.Key))
+    // Windows writes the stop time only when an app releases the device. An app that crashed
+    // leaves an open record behind, so an open record also needs a live process (see alive).
+    internal static DeviceUser[] Active(IEnumerable<DeviceUsage> samples,bool microphone,Func<DeviceUsage,bool>? alive=null)
+        =>samples.Where(x=>x.Start>0&&x.Stop==0&&(x.Camera||microphone)&&!string.IsNullOrWhiteSpace(x.Key)&&(alive?.Invoke(x)??true))
             .GroupBy(x=>x.Key,StringComparer.OrdinalIgnoreCase)
             .Select(group=>new DeviceUser(Name(group.Key),group.Any(x=>x.Camera),group.Any(x=>!x.Camera),group.Key))
             .Where(x=>x.Name.Length>0).OrderBy(x=>x.Name,StringComparer.OrdinalIgnoreCase).ToArray();
+
+    // Start times are UTC file times. A process whose start time is unknown counts as live:
+    // the dot may stay on a little longer, but it never hides a device that is in use.
+    private const long ClockSlack=5*TimeSpan.TicksPerSecond;
+    internal static bool Alive(long usageStart,long bootTime,IReadOnlyCollection<long?>? processStarts)
+    {
+        if(usageStart<bootTime-ClockSlack)return false;
+        return processStarts==null||processStarts.Any(start=>start is not long created||created<=usageStart+ClockSlack);
+    }
+
+    // The dots keep one place on the island in every state. Closed: side by side in the end
+    // padding, level with the clock. Open: one above the other in the empty side margin.
+    internal const double DotSize=10;
+    internal static System.Windows.Point Place(double host,double surface,double closedHeight,bool notch,bool open,int dots)
+    {
+        double right=Math.Max(0,(host-surface)/2)+surface-(notch?16:6)-(open?8:3);
+        return open?new(right-DotSize,Math.Max(0,closedHeight/2-DotSize/2)):new(right-DotSize*dots,Math.Max(0,(closedHeight-DotSize)/2));
+    }
 
     internal static Color ColorFor(bool camera)
         =>FrameGlowPresets.ParseColor(FrameGlowPresets.Find(camera?"Mint":"Sunset").Colors[0])!.Value;

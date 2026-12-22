@@ -16,25 +16,43 @@ namespace MayBi;
 public sealed partial class OverlayWindow
 {
     private readonly DispatcherTimer privacyTimer=new(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(1500)};
-    private readonly StackPanel privacyDots=new(){VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right,
-        Margin=new(0,0,-11,0),Background=Brushes.Transparent,Opacity=0,IsHitTestVisible=false};
+    private readonly TranslateTransform privacyPlace=new();
+    private readonly StackPanel privacyDots=new(){VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Left,
+        Background=Brushes.Transparent,Opacity=0,IsHitTestVisible=false};
     private DeviceUser[] deviceUsers=[];
     private bool samplingDevices;
     private int privacyVersion;
 
-    private void InitializePrivacyDot(Grid header)
+    private void InitializePrivacyDot()
     {
-        // Use the existing end padding. No auto column or space is taken from the clock or title.
-        Grid.SetColumnSpan(privacyDots,header.ColumnDefinitions.Count);Panel.SetZIndex(privacyDots,200);
-        header.Children.Add(privacyDots);
+        // Above the closed row, the preview and the panel, so the dots never fade with one of them.
+        // They use the existing side padding; no space is taken from the clock, title or pages.
+        Panel.SetZIndex(privacyDots,200);privacyDots.RenderTransform=privacyPlace;
+        visuals.Children.Add(privacyDots);
+        surface.ContourChanged+=PlacePrivacyDots;
         ToolTipService.SetInitialShowDelay(privacyDots,100);
         ToolTipService.SetShowDuration(privacyDots,int.MaxValue);
         privacyDots.MouseEnter+=(_,_)=>hoverDelay.Stop();
-        compact.MouseMove+=(_,_)=>{if(privacyDots.IsMouseOver)hoverDelay.Stop();};
+        privacyDots.MouseMove+=(_,_)=>hoverDelay.Stop();
+        // On the closed island the dots are part of the row: a click still opens the panel.
+        privacyDots.MouseLeftButtonUp+=(_,e)=>
+        {
+            if(expanded||peeking||e.Handled)return;
+            e.Handled=true;compact.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent,compact));
+        };
         privacyTimer.Tick+=ReadDevices;
         Loaded+=(_,_)=>ConfigurePrivacy();
         app.SettingsChanged+=ConfigurePrivacy;
         Closed+=(_,_)=>{app.SettingsChanged-=ConfigurePrivacy;privacyTimer.Stop();privacyVersion++;};
+    }
+
+    private void PlacePrivacyDots()
+    {
+        if(deviceUsers.Length==0)return;
+        bool open=expanded||peeking||assistantPeeking;
+        privacyDots.Orientation=open?Orientation.Vertical:Orientation.Horizontal;
+        var place=PrivacyDotPolicy.Place(surface.ActualWidth,surface.SurfaceWidth,app.Settings.Height,surface.Notch,open,privacyDots.Children.Count);
+        privacyPlace.X=place.X;privacyPlace.Y=place.Y;
     }
 
     // Isolated previews only: shows sample devices without reading the registry.
@@ -61,7 +79,7 @@ public sealed partial class OverlayWindow
         bool mic=app.Settings.PrivacyDotMicrophone;
         try
         {
-            var users=await Task.Run(()=>PrivacyDotPolicy.Active(DeviceSamples(mic),mic));
+            var users=await Task.Run(()=>PrivacyDotPolicy.Active(DeviceSamples(mic),mic,DeviceProcesses.Alive));
             if(version==privacyVersion&&!deviceUsers.SequenceEqual(users))ShowDevices(users,false);
         }
         finally{samplingDevices=false;}
@@ -117,6 +135,7 @@ public sealed partial class OverlayWindow
             }
             if(users.Any(u=>u.Camera))Dot(true);
             if(users.Any(u=>u.Microphone))Dot(false);
+            PlacePrivacyDots();
             var list=new StackPanel();
             var labels=new List<string>();
             foreach(var user in users)

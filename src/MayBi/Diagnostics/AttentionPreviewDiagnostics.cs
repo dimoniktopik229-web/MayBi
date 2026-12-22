@@ -120,6 +120,9 @@ internal static class AttentionPreviewDiagnostics
             check("The device dot has a tooltip with both apps",tooltip!=null);
             overlay.DiagnosticDevices([new("Discord",false,true,@"C:#Fixture#Discord.exe")]);await Task.Delay(200);
             CaptureIsland(overlay,directory,"island-3-microphone-only");
+            overlay.DiagnosticDevices(users);overlay.Reveal(false);await Task.Delay(900);
+            CaptureIsland(overlay,directory,"island-5-open-panel");
+            overlay.Collapse();await Task.Delay(700);
             overlay.DiagnosticDevices([]);await Task.Delay(200);
             CaptureIsland(overlay,directory,"island-4-cleared");
         }
