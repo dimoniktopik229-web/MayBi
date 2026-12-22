@@ -102,11 +102,8 @@ internal static class ExpandedFeatureDiagnostics
                 Diagnostics.Descendants(colors).OfType<ComboBox>().Any(c=>UI.Identity(c)=="illustrated-control:contrast"&&c.Items.Count==4)&&
                 Diagnostics.Descendants(colors).OfType<Slider>().Any(c=>UI.Identity(c)=="illustrated-control:manualOpacity"));
             preferences.OpenCategory("IslandPet");
-            var pets=Diagnostics.Descendants(preferences).OfType<Expander>().Single(e=>UI.Identity(e)=="section:Pet appearance");
-            pets.IsExpanded=true;preferences.UpdateLayout();await Task.Delay(140);
-            check("Pet appearance keeps one character chooser and all four editor controls",
-                Diagnostics.Descendants(pets).OfType<ComboBox>().Count(c=>UI.Identity(c)=="illustrated-control:character")==1&&
-                new[]{"petColor","hat","mood","petReduced"}.All(id=>Diagnostics.Descendants(pets).OfType<Button>().Any(b=>UI.Identity(b)=="appearance-row:"+id)));
+            check("Pet page keeps one character chooser and all four editor controls",
+                new[]{"character","petColor","hat","mood","petReduced"}.All(id=>Diagnostics.LogicalDescendants(preferences).OfType<FrameworkElement>().Count(c=>UI.Identity(c)=="appearance-row:"+id)==1));
             foreach(var (category,label,route) in new[]{("Content","Context suggestions","tools-context"),("Visibility","Cinema mode","tools-video"),("Audio","Audio profiles","tools-audio-profiles")})
             {
                 preferences.OpenCategory(category);await Task.Delay(120);

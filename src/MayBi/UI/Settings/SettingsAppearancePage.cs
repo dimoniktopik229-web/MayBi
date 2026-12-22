@@ -481,7 +481,11 @@ public sealed partial class SettingsWindow
     }
 
     private bool restoringAppearanceDisclosures;
-    private void SelectAppearanceRow(string id)=>illustratedPreview?.Invoke(id,false);
+    private void SelectAppearanceRow(string id)
+    {
+        if(current==IslandPetCategory)petReveal?.Invoke(id);
+        else illustratedPreview?.Invoke(id,false);
+    }
     private void UpdateAppearanceRowVisibility()=>layoutAppearanceRows?.Invoke();
 
     private static Border CreateContextCard(AppearanceGroup group,FrameworkElement body,out Expander disclosure)

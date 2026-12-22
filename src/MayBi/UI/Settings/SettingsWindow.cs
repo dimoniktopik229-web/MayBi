@@ -382,7 +382,7 @@ public sealed partial class SettingsWindow : StableWindow
             case "Notifications":NotificationCards();break;
             case "Weather":WeatherSettingsPage();break;
             case "Appearance":AppearancePage();break;
-            case IslandPetCategory:AppearancePage(pet:true);break;
+            case IslandPetCategory:PetPage();break;
             case SettingsWindowAppearanceCategory:SettingsWindowAppearancePage();break;
             case "Ambience":AmbiencePage();break;
             case "Motion":MotionSettingsNative();break;
@@ -416,7 +416,13 @@ public sealed partial class SettingsWindow : StableWindow
             case "System":SystemSettings();break;
             case "AI":AiSettings();break;
         }
-        if(name=="Controls")
+        if(name==IslandPetCategory)
+        {
+            // Cards of its own around the fitting room; nothing is regrouped.
+            sectionIndexHost.Child=null;sectionIndexHost.Visibility=Visibility.Collapsed;
+            AttachPrecisePreviews([]);
+        }
+        else if(name=="Controls")
         {
             // Cards of its own: nothing here is regrouped, and gestures have no preview to attach.
             if(page.Children.OfType<Border>().Any(section=>section.Tag is string))

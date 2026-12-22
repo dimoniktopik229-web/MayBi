@@ -900,30 +900,22 @@ internal static class SettingsGalleryDiagnostics
                 .Any(image=>image.Source is BitmapSource {PixelWidth:>0,PixelHeight:>0});
 
             window.OpenCategory("IslandPet");
-            var tile=SettingsWindow.SettingTree(page).OfType<Expander>().Single(section=>UI.Identity(section)=="section:Pet appearance");
-            tile.IsExpanded=true;
             await window.Dispatcher.InvokeAsync(window.UpdateLayout,System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-            var editor=Find<Border>(window,"settings-editor");
-            string[] petRows=["character","mood","sparkPointer","sparkIdle","petReduced","resetPet","petAnimations","petLive","petRare","petChance","petPause","timerLook"];
-            check("The Spark editor has an illustration on each visible setting",
-                petRows.All(id=>HasArt(Find<Button>(editor,"appearance-row:"+id))));
-            var live=Find<CheckBox>(editor,"illustrated-control:petLive");
-            check("The pet editor paints the switch with the neutral selection resource",
-                live.TryFindResource("CheckedFill") is SolidColorBrush fill&&fill.Color==((SolidColorBrush)SettingsTheme.NeutralAccent).Color);
+            Click(Find<Button>(page,"pet-tab:reactions"));
+            await window.Dispatcher.InvokeAsync(window.UpdateLayout,System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            var live=Find<CheckBox>(page,"appearance-row:petLive");
             bool oldReactions=app.Settings.PetLiveReactions;
             live.IsChecked=!oldReactions;
-            check("The illustrated pet switch edits only the draft",draft.PetLiveReactions!=oldReactions&&app.Settings.PetLiveReactions==oldReactions);
+            check("The pet page switch edits only the draft",draft.PetLiveReactions!=oldReactions&&app.Settings.PetLiveReactions==oldReactions);
             live.IsChecked=oldReactions;
+            Click(Find<Button>(page,"pet-tab:character"));
+            await window.Dispatcher.InvokeAsync(window.UpdateLayout,System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            check("The fitting room shows the pet above its settings",Find<Border>(page,"pet-stage") is {IsVisible:true,ActualHeight:>0});
             Save(window,window.ActualWidth,window.ActualHeight,Path.Combine(directory,"pet-editor-wide.png"));
 
             window.Width=660;window.Height=700;
             await window.Dispatcher.InvokeAsync(window.UpdateLayout,System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-            var viewport=Find<ScrollViewer>(editor,"settings-editor-viewport");
-            check("The narrow pet editor can scroll through the illustrated controls",viewport.ScrollableHeight>0&&viewport.ExtentWidth<=viewport.ViewportWidth+.5);
             Save(window,window.ActualWidth,window.ActualHeight,Path.Combine(directory,"pet-editor-narrow.png"));
-            viewport.ScrollToBottom();window.UpdateLayout();
-            Save(window,window.ActualWidth,window.ActualHeight,Path.Combine(directory,"pet-editor-narrow-bottom.png"));
-
             // An isolated test profile cannot register an Explorer handler. Seed the draft
             // to exercise the supported path where an existing choice can still be turned off.
             draft.ExplorerReplacementEnabled=true;

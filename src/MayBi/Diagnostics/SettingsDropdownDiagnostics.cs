@@ -31,8 +31,6 @@ internal static class SettingsDropdownDiagnostics
                     (Category:"Performance",Label:"Interface rendering",Control:"illustrated-control:render",File:"Performance"),
                     (Category:"StartMenu",Label:"MayBi Start corner",Control:"MayBi Start corner",File:"StartMenu"),
                     (Category:"Appearance",Label:"Island shape",Control:"illustrated-control:shape",File:"Appearance"),
-                    (Category:"IslandPet",Label:"Pet character",Control:"illustrated-control:character",File:"PetCharacter"),
-                    (Category:"IslandPet",Label:"Pet mood",Control:"illustrated-control:mood",File:"PetMood")
                 })
                 {
                     window.OpenCategory(target.Category);await Task.Delay(60);
@@ -126,6 +124,7 @@ internal static class SettingsDropdownDiagnostics
                 monitoringPoint is {} leading && startPoint is {} trailing&&
                 (leading.Y<trailing.Y || Math.Abs(leading.Y-trailing.Y)<1&&leading.X<trailing.X));
             window.OpenCategory("IslandPet");await Task.Delay(50);
+            Diagnostics.LogicalDescendants(window).OfType<Button>().Single(tile=>UI.Identity(tile)=="pet-tab:reactions").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var reactions=Diagnostics.LogicalDescendants(window).OfType<CheckBox>().Single(control=>
                 AutomationProperties.GetName(control)==Localization.Text("Live pet reactions"));
             Diagnostics.ExpandSettingsAncestors(reactions);
