@@ -128,7 +128,14 @@ internal sealed class CursorController
 {
     private readonly App app;
     internal CursorScheme Scheme {get;}
-    internal CursorController(App app){this.app=app;Scheme=new CursorScheme(app.Store.DirectoryPath);SettingsChanged();}
+    internal CursorController(App app){this.app=app;Scheme=new CursorScheme(app.Store.DirectoryPath);SettingsChanged();app.Exit+=Exited;}
+    // MayBi cursors live only while MayBi runs: on exit the user's own Windows scheme comes back,
+    // and the next start applies the MayBi cursors again (the applied marker is gone, so Sync writes them).
+    private void Exited(object? sender,System.Windows.ExitEventArgs e)
+    {
+        try{Scheme.Restore();}
+        catch(Exception ex){try{app.Store.Log(ex);}catch{}}
+    }
     internal void SettingsChanged()
     {
         try{Scheme.Sync(app.Settings,Accent(app.Settings));}

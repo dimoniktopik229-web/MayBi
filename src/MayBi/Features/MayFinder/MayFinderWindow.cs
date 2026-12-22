@@ -315,6 +315,8 @@ internal sealed partial class MayFinderWindow:IDisposable
  {
   if(disposed)return;
   if(!tools.Dispatcher.CheckAccess()){tools.Dispatcher.BeginInvoke(new Action(QueueNotificationHistoryRefresh));return;}
+  // The bell's dot answers at once instead of waiting for the next clock tick.
+  MarkRightCapsule();
   // UseNotificationsOnly compares local history again on open, so a closed
   // center need not queue or scan history for unrelated notification changes.
   if(!NotificationHistoryVisible||notificationHistoryQueued)return;notificationHistoryQueued=true;

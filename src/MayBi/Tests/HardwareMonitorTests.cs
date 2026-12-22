@@ -96,6 +96,15 @@ internal static class HardwareMonitorTests
         now=0;
         worker=new HardwareCaptureWorker(_=>Task.FromResult(late),Missing,()=>now,task=>{worker!.ResetSampling();return true;});
         check("Reset during caller wait also rejects completed hardware sample",worker.Capture().Sensors.Count==0);
+
+        int seen=-1;now=0;
+        worker=new HardwareCaptureWorker(g=>{seen=g;return Task.FromResult(fresh);},Missing,()=>now,task=>task.IsCompleted);
+        worker.Capture();now=2000;worker.ResetSamplingIfIdle(10000);worker.Capture();
+        check("Opening the island panel while capsules sample keeps their shared baseline",seen==0);
+        now=20000;worker.ResetSamplingIfIdle(10000);worker.Capture();
+        check("After a pause the shared hardware baseline starts over",seen==1);
+        check("Processes and drives read for one view serve another while fresh",SystemMonitor.ShareCovers(true,true,false,false)&&SystemMonitor.ShareCovers(true,false,true,false)
+            &&!SystemMonitor.ShareCovers(false,true,true,true)&&!SystemMonitor.ShareCovers(true,false,true,true)&&!SystemMonitor.ShareFresh(0,1));
     }
 
     private static void CheckMetadataRecovery(Action<string,bool> check)
