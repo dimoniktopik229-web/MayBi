@@ -101,7 +101,9 @@ internal sealed class FocusDimController:IDisposable
         if(!FocusDimPolicy.Wanted(s,app.Session.Focus,snoozedRun,DateTimeOffset.UtcNow)){Stop("Off");return;}
         bool game=app.GameForegroundPaused||app.GameBoost?.Boost.Active==true;
         string reason=FocusDimPolicy.PauseReason(s,game,s.FocusDimPauseFullscreen&&FullscreenForeground());
-        if(reason.Length>0){Stop(reason);return;}
+        // Paused for a game or fullscreen: a window event still wakes the dim at once, so the poll can slow down.
+        if(reason.Length>0){Pace(TimeSpan.FromSeconds(2));Stop(reason);return;}
+        Pace(TimeSpan.FromMilliseconds(400));
         PauseReason="";
         Hook();
         if(displays.Count==0)Build();
@@ -110,6 +112,8 @@ internal sealed class FocusDimController:IDisposable
         else if(kind==FocusTargetKind.Desktop)next=IntPtr.Zero;
         Apply(next);
     }
+
+    private void Pace(TimeSpan interval){if(poll.Interval!=interval)poll.Interval=interval;}
 
     // The window that should stay bright: the active window's top owner.
     private IntPtr Resolve(out FocusTargetKind kind)

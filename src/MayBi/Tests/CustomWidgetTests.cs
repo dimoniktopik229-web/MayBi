@@ -11,6 +11,15 @@ internal static class CustomWidgetTests
     {
         CompactWidgetStyleTests.Run(test);
         static void Assert(bool value) { if (!value) throw new Exception("Custom widget invariant failed."); }
+        test("Desktop widgets wake only for the sources their values show",()=>
+        {
+            Assert(CustomWidgetFeeds.FromRuntime(RuntimeChange.Clock)==WidgetFeed.Clock);
+            Assert(CustomWidgetFeeds.FromRuntime(RuntimeChange.Audio)==WidgetFeed.None);
+            Assert(CustomWidgetFeeds.FromRuntime(RuntimeChange.Settings|RuntimeChange.Clock)==WidgetFeed.All);
+            Assert((CustomWidgetFeeds.Of(new[]{"music"})&WidgetFeed.Clock)==0&&(CustomWidgetFeeds.Of(new[]{"music"})&WidgetFeed.Media)!=0);
+            Assert((CustomWidgetFeeds.Of(new[]{"clock","cpu"})&WidgetFeed.System)!=0&&(CustomWidgetFeeds.Of(new[]{"tasks"})&WidgetFeed.System)==0);
+            Assert(CustomWidgetFeeds.Of("something-new")==WidgetFeed.All);
+        });
         test("Desktop widget starters create independent valid draft definitions",()=>
         {
             var before=new Settings();string unchanged=JsonSerializer.Serialize(before);
