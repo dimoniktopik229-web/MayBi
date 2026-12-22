@@ -153,7 +153,7 @@ internal static class LiquidGlass
         known.Local=local;known.Untransformed=untransformed;
         bool covered=Occluded(surface,area);
         known.Occluded=covered;
-        if(covered){Explain(surface,"another window lies under it");return null;}
+        if(covered){Explain(surface,"another window lies under it ("+cover+")");return null;}
         var screen=Forms.Screen.FromRectangle(new System.Drawing.Rectangle((int)area.X,(int)area.Y,Math.Max(1,(int)area.Width),Math.Max(1,(int)area.Height)));
         var backdrop=For(screen);
         if(backdrop==null){Explain(surface,"the wallpaper picture is not ready or cannot be read");return null;}
@@ -488,6 +488,30 @@ internal static class LiquidGlass
     private static readonly Pen RimShade=Frozen(new(new SolidColorBrush(Color.FromArgb(50,0,0,0)),.6));
 
     // True when another program's window lies between this panel and the desktop.
+    // The window that last kept the glass off, named in the log so a black island can be traced.
+    private static string cover="";
+    private static readonly Dictionary<uint,string> processNames=new();
+    private static string ProcessName(uint id)
+    {
+        if(processNames.TryGetValue(id,out var known))return known;
+        string name="";
+        try{using var process=System.Diagnostics.Process.GetProcessById((int)id);name=process.ProcessName;}catch(ArgumentException){}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+        if(processNames.Count>256)processNames.Clear();
+        processNames[id]=name;return name;
+    }
+    // Windows that sit over the desktop without hiding it: click-through or invisible layers, tool and
+    // no-activate overlays (game, chat and capture overlays, desktop widgets), the taskbars, and MayBi's own
+    // helper processes such as the web wallpaper and scene renderer.
+    internal static bool SeeThrough(string kind,long extended,string process,byte? layeredAlpha)
+    {
+        const long Transparent=0x20,Tool=0x80,Layered=0x80000,NoActivate=0x08000000;
+        if((extended&Transparent)!=0)return true;
+        if((extended&Layered)!=0&&layeredAlpha is <16)return true;
+        if((extended&(Tool|NoActivate))!=0)return true;
+        if(kind is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "NotifyIconOverflowWindow" or "TopLevelWindowForOverflowXamlIsland" or "Windows.UI.Core.CoreWindow")return true;
+        if(process.StartsWith("MayBi",StringComparison.OrdinalIgnoreCase))return true;
+        return false;
+    }
     private static bool Occluded(Visual surface,Rect area)
     {
         if(PresentationSource.FromVisual(surface) is not HwndSource source)return true;
@@ -505,9 +529,12 @@ internal static class LiquidGlass
             name.Clear();GetClassName(next,name,64);
             string kind=name.ToString();
             if(kind is "Progman" or "WorkerW")return false;
-            // Click-through overlays draw nothing solid.
             long style=GetWindowLongPtr(next,-20).ToInt64();
-            if((style&0x20)!=0)continue;
+            byte? alpha=null;
+            if((style&0x80000)!=0&&GetLayeredWindowAttributes(next,out _,out byte value,out uint flags)&&(flags&2)!=0)alpha=value;
+            string owner=ProcessName(process);
+            if(SeeThrough(kind,style,owner,alpha))continue;
+            cover=kind+" from "+(owner.Length>0?owner:"another app");
             return true;
         }
         return false;
@@ -521,6 +548,7 @@ internal static class LiquidGlass
     [DllImport("user32.dll")]private static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint process);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]private static extern int GetClassName(IntPtr hwnd,StringBuilder name,int count);
     [DllImport("user32.dll")]private static extern IntPtr GetWindowLongPtr(IntPtr hwnd,int index);
+    [DllImport("user32.dll")]private static extern bool GetLayeredWindowAttributes(IntPtr hwnd,out uint key,out byte alpha,out uint flags);
     [DllImport("dwmapi.dll")]private static extern int DwmGetWindowAttribute(IntPtr hwnd,int attribute,out int value,int size);
 }
 
