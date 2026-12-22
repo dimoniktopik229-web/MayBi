@@ -1,0 +1,69 @@
+name: Island audit shots (temporary)
+
+# Photographs every settings page (top, each tab, each scroll step) for design review
+# against the v3 mockups. The pictures go into the log as text, for reviewers whose
+# network can reach the log but not artifact storage.
+on:
+  push:
+    branches: ['claude/island-audit-shots']
+    paths:
+      - 'src/MayBi/**'
+      - '.github/workflows/island-audit-shots.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: island-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build without tests
+        shell: pwsh
+        run: ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Photograph the settings pages
+        continue-on-error: true
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'settings-shots'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $arguments = @('--isolated-diagnostics', '--diagnostics', ('"' + $dir + '"'), '--island-audit-only')
+          Write-Output ('Arguments: ' + ($arguments -join ' '))
+          $process = Start-Process -FilePath $exe.FullName -ArgumentList $arguments -PassThru
+          if (-not $process.WaitForExit(1080000)) { $process.Kill($true); Write-Warning 'The settings shots did not finish in 18 minutes.' }
+          Write-Output "exit: $($process.ExitCode)"
+          Get-Content -LiteralPath (Join-Path $dir 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 200 | Write-Output
+          Write-Output ('Pictures: ' + @(Get-ChildItem -LiteralPath $dir -Filter *.png -ErrorAction SilentlyContinue).Count)
+      - name: Print the pictures into the log
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'settings-shots'
+          Get-ChildItem -LiteralPath $dir -Include *.png, *.txt -Recurse -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+            $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+            Write-Output "SHOT-BEGIN $($_.Name)"
+            for ($i = 0; $i -lt $text.Length; $i += 3000) { Write-Output ("SHOT|" + $text.Substring($i, [Math]::Min(3000, $text.Length - $i))) }
+            Write-Output "SHOT-END $($_.Name)"
+          }
+      - name: Upload the pictures
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: settings-shots
+          path: ${{ runner.temp }}/settings-shots/
+          retention-days: 14

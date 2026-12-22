@@ -136,6 +136,7 @@ internal static class Diagnostics
         {
 
             overlay.DiagnosticRun=true;app.Settings.SmartActivities=false;
+            if(Environment.GetCommandLineArgs().Contains("--island-audit-only")){await IslandAuditDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--panel-navigation-only")){await PanelNavigationDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--expanded-features-only")){await ExpandedFeatureDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--capture-expansion-only")){var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,"--capture-expansion-video");await CaptureExpansionDiagnostics.Run(app,directory,at>=0&&at+1<args.Length?args[at+1]:null,Check);return;}
