@@ -11105,5 +11105,12 @@
   "Right-click menu": "Меню по правой кнопке",
   "Right-click the island, an empty spot of the dock or a capsule for its main settings.": "Правая кнопка по острову, пустому месту дока или капсуле открывает главные настройки.",
   "Alt + click opens settings": "Alt + клик открывает настройки",
-  "Alt + click on the island, the dock or a capsule opens its settings page.": "Alt + клик по острову, доку или капсуле открывает их страницу настроек."
+  "Alt + click on the island, the dock or a capsule opens its settings page.": "Alt + клик по острову, доку или капсуле открывает их страницу настроек.",
+  "Edge¦card": "Край",
+  "When it leaves¦card": "Когда уходить",
+  "Edge¦tab": "Край",
+  "Forced hiding¦tab": "Принудительное скрытие",
+  "Shortcuts¦tab": "Сочетания",
+  "Preview¦tab": "Просмотр",
+  "Widgets¦tab": "Виджеты"
 }

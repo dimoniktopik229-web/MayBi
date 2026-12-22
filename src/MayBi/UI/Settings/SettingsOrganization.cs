@@ -93,7 +93,13 @@ public sealed partial class SettingsWindow
         body.Children.RemoveAt(0);
         string? description=SettingsIllustrations.SectionDescription(id)??SectionHints.GetValueOrDefault(id);
         section.Child=null;
-        section.Child=SectionDisclosure(id,FriendlySection(id),description,body,out var disclosure);
+        // Mockup v3-02: the tabs of "Show and hide" carry one or two words.
+        string title=current!="Visibility"?FriendlySection(id):id switch
+        {
+            "Automatic tucking"=>"Edge¦tab","Cinema mode"=>"Forced hiding¦tab","Island hide shortcuts"=>"Shortcuts¦tab",
+            "Automatic activity"=>"Preview¦tab","Floating widget visibility"=>"Widgets¦tab",_=>FriendlySection(id)
+        };
+        section.Child=SectionDisclosure(id,title,description,body,out var disclosure);
         disclosure.IsExpanded=initiallyOpen;
         disclosure.Expanded+=(_,args)=>
         {

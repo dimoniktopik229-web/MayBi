@@ -12,7 +12,9 @@ public sealed partial class SettingsWindow
     {
         var s=Draft;
         var edge=new StackPanel();AddSlider(edge,"Tucked edge height",s.TuckEdge,0,12,v=>s.TuckEdge=v," px");edge.Children.Add(UI.Text(Localization.Text("0 hides the dock completely. Use the tuck shortcut or hover the screen edge to reveal it."),11,UI.Muted));
-        page.Children.Add(Section("Automatic tucking",Check("Always tucked",s.AlwaysTucked,v=>s.AlwaysTucked=v),edge,Check("Tuck above maximized apps",s.HideMaximized,v=>s.HideMaximized=v),Check("Tuck above fullscreen apps",s.HideFullscreen,v=>s.HideFullscreen=v),UI.Text(Localization.Text("Leaves a small edge at the top when Chrome or another app fills this display. Move the pointer to that edge to reveal the preview. Manual hide still hides the whole island."),11,UI.Muted)));
+        page.Children.Add(Section("Automatic tucking",
+            PageCard("Edge¦card",Check("Always tucked",s.AlwaysTucked,v=>s.AlwaysTucked=v),edge),
+            PageCard("When it leaves¦card",Check("Tuck above maximized apps",s.HideMaximized,v=>s.HideMaximized=v),Check("Tuck above fullscreen apps",s.HideFullscreen,v=>s.HideFullscreen=v),UI.Text(Localization.Text("Leaves a small edge at the top when Chrome or another app fills this display. Move the pointer to that edge to reveal the preview. Manual hide still hides the whole island."),11,UI.Muted))));
         // Cinema mode is a tile like its neighbours; its tool form opens in the side panel.
         var cinemaEntry=MayBiTools.ModeFeatureEntries.Single(item=>item.Id=="tools-video");
         page.Children.Add(Section("Cinema mode",ToolSettingsHost([cinemaEntry])));
