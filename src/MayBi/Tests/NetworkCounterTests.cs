@@ -21,6 +21,19 @@ internal static class NetworkCounterTests
         public NetworkTcpSample CollectionEnabled(NetworkTcpConnection row)=>Flag(row);
         public uint Enable(NetworkTcpConnection row){Enabled.Add(row.LocalPort);return EnableResult;}
     }
+    // Opens a real loopback connection and looks for it in the system table; the counters are not switched on.
+    private static bool LoopbackSeen()
+    {
+        if(!System.Net.Sockets.Socket.OSSupportsIPv6)return new NetworkCounterNative().Connections()!=null;
+        using var listener=new System.Net.Sockets.TcpListener(System.Net.IPAddress.IPv6Loopback,0);listener.Start();
+        int port=((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        using var client=new System.Net.Sockets.TcpClient(System.Net.Sockets.AddressFamily.InterNetworkV6);client.Connect(System.Net.IPAddress.IPv6Loopback,port);
+        using var accepted=listener.AcceptTcpClient();
+        uint network=(uint)((port&0xff)<<8|port>>8);var api=new NetworkCounterNative();
+        foreach(var row in api.Connections())
+            if(row.V6!=null&&row.Pid==Environment.ProcessId&&row.State==5&&row.RemotePort==network)return api.CollectionEnabled(row).Error is 0 or 5;
+        return false;
+    }
     internal static void Run(Action<string,bool> test)
     {
         NetworkCounterAutomaticTests.Run(test);
@@ -55,6 +68,15 @@ internal static class NetworkCounterTests
         test("Network counter helper preserves already enabled flags ignores listeners and never reads traffic payload counters",!denied&&api.Enabled.SequenceEqual(new uint[]{2})&&api.DataReads==0);
         api.Enabled.Clear();NetworkCounterWorker.EnablePass(api,()=>0,2000,()=>true);
         test("Network counter stop signal prevents privileged counter writes",api.Enabled.Count==0);
+        var owner=new byte[NetworkCounterNative.Owner6Size];
+        for(int i=0;i<16;i++){owner[i]=(byte)(i+1);owner[24+i]=(byte)(0xa0+i);}
+        owner[16]=7;owner[20]=0x1f;owner[21]=0x90;owner[40]=9;owner[44]=0x01;owner[45]=0xbb;owner[48]=5;owner[52]=42;
+        var six=NetworkCounterNative.ReadOwner6(owner);var native=NetworkCounterNative.Row6(six);
+        test("IPv6 connections keep their owner state ports scopes and addresses in the native row",six.Pid==42&&six.State==5&&six.LocalPort==0x901f&&six.RemotePort==0xbb01&&
+            native.Length==NetworkCounterNative.Row6Size&&native[0]==5&&native.AsSpan(4,16).SequenceEqual(owner.AsSpan(0,16))&&native[20]==7&&native.AsSpan(24,4).SequenceEqual(owner.AsSpan(20,4))&&
+            native.AsSpan(28,16).SequenceEqual(owner.AsSpan(24,16))&&native[44]==9&&native.AsSpan(48,4).SequenceEqual(owner.AsSpan(44,4)));
+        test("IPv6 and IPv4 connections never share a counter key",six.Key!=(six with{V6=null}).Key&&six.Key!=(six with{V6=six.V6! with{RemoteScope=8}}).Key);
+        test("The native connection table reads both address families without failing",LoopbackSeen());
         long elapsed=0;api.Flag=_=>{elapsed=2001;return new(0,false);};NetworkCounterWorker.EnablePass(api,()=>elapsed,2000,()=>false);
         test("Network counter deadline is checked again after reading the collection flag",api.Enabled.Count==0);
         api.Flag=_=>new(0,false);api.EnableResult=5;elapsed=0;

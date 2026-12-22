@@ -46,8 +46,15 @@ internal static class WallpaperTint
         }
     }
 
+    private static bool followingWallpapers;
     private static void Watch()
     {
+        // MayBi's own wallpaper can start after the first read, so the subscription is tried until it takes.
+        if(!followingWallpapers&&Application.Current is App app&&app.Wallpapers is {} wallpapers)
+        {
+            followingWallpapers=true;
+            wallpapers.Changed+=()=>Application.Current?.Dispatcher.BeginInvoke(Refresh);
+        }
         if(watching||Application.Current is not App)return;
         watching=true;
         SystemEvents.UserPreferenceChanged+=(_,e)=>{if(e.Category is UserPreferenceCategory.Desktop or UserPreferenceCategory.General)Application.Current?.Dispatcher.BeginInvoke(Refresh);};
@@ -56,15 +63,25 @@ internal static class WallpaperTint
     internal static void Refresh()
     {
         if(reading)return;
+        Watch();
         reading=true;checkedAt=DateTime.UtcNow;
         var screen=Forms.Screen.PrimaryScreen;
         var dispatcher=Application.Current?.Dispatcher;
+        // A MayBi video, scene or picture on the main screen is what the person sees, not the Windows desktop image.
+        var live=LiveWallpaper();
         Task.Run(()=>
         {
             Color? color=null;string next="";BitmapSource? picture=null;
             try
             {
-                if(screen!=null&&MayDockLibraryWallpaper.Read(screen) is {} source)
+                if(live is {} own)
+                {
+                    next=own.Key;
+                    if(next==key)return;
+                    picture=own.Frame??LoadStill(own.Still);
+                    if(picture!=null)color=Average(picture);else next="";
+                }
+                if(color==null&&screen!=null&&MayDockLibraryWallpaper.Read(screen) is {} source)
                 {
                     // Slideshow and Spotlight rewrite the same file, so its timestamp is part of the key.
                     string stamp=MayDockLibraryWallpaper.LocalFile(source.Path)?File.GetLastWriteTimeUtc(source.Path).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture):"";
@@ -86,6 +103,36 @@ internal static class WallpaperTint
                 if(dispatcher==null)reading=false;
             }
         });
+    }
+
+    // The main screen's MayBi wallpaper: its current frame when MayBi draws it, otherwise its picture or cover.
+    private static (string Key,BitmapSource? Frame,string? Still)? LiveWallpaper()
+    {
+        try
+        {
+            if(Application.Current is not App app||app.Wallpapers is not {} wallpapers||!app.Settings.WallpaperEnabled)return null;
+            LiveLockSurface? primary=null;
+            foreach(var surface in wallpapers.LiveLockSurfaces())if(surface.Monitor.Primary){primary=surface;break;}
+            if(primary?.Entry is not {} entry)return null;
+            BitmapSource? frame=null;
+            if(primary.Live is BitmapSource shown&&shown.PixelWidth>0){frame=shown.Clone();frame.Freeze();}
+            string? still=entry.Kind=="Image"&&File.Exists(entry.Path)?entry.Path:
+                WallpaperLibraryService.HasCover(entry)&&!WallpaperLibraryService.IsAnimatedCover(entry.PreviewPath)?entry.PreviewPath:null;
+            if(frame==null&&still==null)return null;
+            return ("maybi|"+entry.Id+"|"+entry.Path,frame,still);
+        }
+        catch(Exception ex) when(ex is InvalidOperationException or ArgumentException or IOException){return null;}
+    }
+
+    private static BitmapSource? LoadStill(string? path)
+    {
+        if(path==null)return null;
+        try
+        {
+            var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.CreateOptions=BitmapCreateOptions.IgnoreColorProfile;
+            image.DecodePixelWidth=1280;image.UriSource=new Uri(Path.GetFullPath(path));image.EndInit();image.Freeze();return image;
+        }
+        catch(Exception ex) when(ex is IOException or NotSupportedException or UriFormatException or UnauthorizedAccessException or InvalidOperationException or ArgumentException){return null;}
     }
 
     internal static Color Average(BitmapSource image)

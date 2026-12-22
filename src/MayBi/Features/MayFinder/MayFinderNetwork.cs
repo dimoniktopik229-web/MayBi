@@ -15,7 +15,7 @@ internal sealed class MayFinderNetwork
     private readonly bool probeAllowed;
     private bool deniedKnown;
     private readonly Dictionary<string,(ulong Sent,ulong Received,long Time)> before=new();
-    internal string Status {get;private set;}="Ожидание измерения TCP IPv4";
+    internal string Status {get;private set;}="Ожидание измерения TCP";
     internal bool AccessDenied {get;private set;}
     // Called on the same shared worker before the next detail capture. Retain
     // permission knowledge but don't average traffic across a hidden popup.
@@ -53,7 +53,7 @@ internal sealed class MayFinderNetwork
             }
             foreach(string key in before.Keys.Where(k=>!seen.Contains(k)).ToArray())before.Remove(key);
             AccessDenied=denied;
-            Status=denied?"Для скоростей приложений нужно разрешить подсчёт TCP. UDP, QUIC и IPv6 не учитываются.":disabled?"Часть счётчиков TCP недоступна. UDP, QUIC и IPv6 не учитываются.":"Скорости TCP IPv4 · без UDP, QUIC и IPv6 · новые соединения ожидают второй замер";
+            Status=denied?"Для скоростей приложений нужно разрешить подсчёт TCP. UDP и QUIC не учитываются.":disabled?"Часть счётчиков TCP недоступна. UDP и QUIC не учитываются.":"Скорости TCP · без UDP и QUIC · новые соединения ожидают второй замер";
             return Aggregate(rows,name);
         }
         catch(Exception error)when(error is InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)

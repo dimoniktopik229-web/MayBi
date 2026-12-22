@@ -10,7 +10,7 @@ internal static class LyricsRomajiTests
     private static void Assert(bool value){if(!value)throw new Exception("Romaji lyrics assertion failed.");}
     internal static void Run(Action<string,Action> test)
     {
-        test("Offline Romaji worker reads kanji and particles and preserves non-Japanese text",()=>Task.Run(async()=>
+        test("Offline Romaji reads kanji and particles and preserves non-Japanese text",()=>Task.Run(async()=>
         {
             var result=await LyricsRomaji.Convert(new[]{"君の声が聞こえる","私は学校へ行く","Hello, world!","[Instrumental]",""},CancellationToken.None);
             Assert(result.Length==5 && result[0]=="kimi no koe ga kikoeru" && result[1].Contains("wa",StringComparison.Ordinal) && result[1].Contains(" e iku",StringComparison.Ordinal));
@@ -31,12 +31,34 @@ internal static class LyricsRomajiTests
             using var service=new LyricsService();service.SetTextMode("Romaji");service.Import("Fixture","Artist",100,"[00:01]君の声が聞こえる");
             service.SetTextMode("Original");await Task.Delay(150);Assert(service.Result.Lines[0].Text=="君の声が聞こえる" && !service.Result.Status.Contains("Romaji",StringComparison.Ordinal));
         }).GetAwaiter().GetResult());
+        test("Romaji converts inside MayBi, stops when cancelled and leaves its input unchanged",()=>Task.Run(async()=>
+        {
+            var source=new[]{"君の声が聞こえる","Hello"};
+            var both=await Task.WhenAll(LyricsRomaji.Convert(source,CancellationToken.None),LyricsRomaji.Convert(source,CancellationToken.None));
+            Assert(both.All(r=>r[0]=="kimi no koe ga kikoeru" && r[1]=="Hello") && source[0]=="君の声が聞こえる");
+            using var cancelled=new CancellationTokenSource();cancelled.Cancel();
+            bool stopped=false;try{await LyricsRomaji.Convert(source,cancelled.Token);}catch(OperationCanceledException){stopped=true;}Assert(stopped);
+        }).GetAwaiter().GetResult());
+        test("The closed island follows the lyrics switch",()=>
+        {
+            Assert(!OverlayWindow.ClosedLyricsAllowed(new Settings{ClosedMediaContent="Lyrics",LyricsEnabled=false}));
+            Assert(OverlayWindow.ClosedLyricsAllowed(new Settings{ClosedMediaContent="Lyrics",LyricsEnabled=true}));
+            Assert(!OverlayWindow.ClosedLyricsAllowed(new Settings{ClosedMediaContent="Title",LyricsEnabled=true}));
+        });
+        test("The chosen lyrics source is remembered, a one-track video source is not",()=>
+        {
+            var settings=new Settings{LyricsSource="KuGou"};settings.Normalize();var saved=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(settings))!;saved.Normalize();Assert(saved.LyricsSource=="KuGou");
+            foreach(string value in new[]{"YouTube Music","unknown",null!}){saved.LyricsSource=value;saved.Normalize();Assert(saved.LyricsSource=="Automatic");}
+            using var service=new LyricsService();service.UseSavedSource("KuGou");Assert(service.SelectedSource=="KuGou");
+            service.SelectedSource="YouTube Music";service.UseSavedSource("KuGou");Assert(service.SelectedSource=="YouTube Music");
+            service.UseSavedSource("Automatic");Assert(service.SelectedSource=="Automatic");
+        });
         test("Lyric text preferences persist and normalize unsupported values",()=>
         {
             var settings=new Settings{LyricsTextMode="Romaji"};settings.Normalize();var saved=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(settings))!;saved.Normalize();Assert(saved.LyricsTextMode=="Romaji");
             saved.LyricsTextMode="invalid";saved.Normalize();Assert(saved.LyricsTextMode=="Original");
         });
-        test("Romaji input is bounded before a worker starts",()=>Task.Run(async()=>
+        test("Romaji input is bounded before conversion",()=>Task.Run(async()=>
         {
             bool rejected=false;try{await LyricsRomaji.Convert(Enumerable.Repeat("a",5001).ToArray(),CancellationToken.None);}catch(InvalidDataException){rejected=true;}Assert(rejected);
         }).GetAwaiter().GetResult());
