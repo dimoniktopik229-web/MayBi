@@ -22,6 +22,8 @@ internal sealed record DeviceUser(string Name,bool Camera,bool Microphone,string
 
 internal static class PrivacyDotPolicy
 {
+    internal static bool Watched(bool visible,bool hiddenByUser,bool covered,bool tucked)=>visible&&!hiddenByUser&&!covered&&!tucked;
+
     internal static string Name(string key)
     {
         string name=key.Replace('#','\\').Split('\\').Last();

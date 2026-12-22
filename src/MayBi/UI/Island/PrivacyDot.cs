@@ -42,6 +42,7 @@ public sealed partial class OverlayWindow
         };
         privacyTimer.Tick+=ReadDevices;
         Loaded+=(_,_)=>ConfigurePrivacy();
+        IsVisibleChanged+=(_,_)=>SyncPrivacyWatch();
         app.SettingsChanged+=ConfigurePrivacy;
         Closed+=(_,_)=>{app.SettingsChanged-=ConfigurePrivacy;privacyTimer.Stop();privacyVersion++;};
     }
@@ -57,11 +58,17 @@ public sealed partial class OverlayWindow
     // Isolated previews only: shows sample devices without reading the registry.
     internal ToolTip? DiagnosticDevices(DeviceUser[] users){ShowDevices(users,true);return privacyDots.ToolTip as ToolTip;}
 
+    // Devices are read only while the dots can be seen: not while the island is hidden,
+    // tucked away or masked by a game or fullscreen video.
+    private bool PrivacyWatched=>IsLoaded&&!DiagnosticRun&&!app.DiagnosticMode&&app.Settings.PrivacyDotEnabled&&PrivacyDotPolicy.Watched(IsVisible,userHidden,gameSuppressed||fullscreenMasked,IsTucked);
+    private void SyncPrivacyWatch(){if(PrivacyWatched!=privacyTimer.IsEnabled)ConfigurePrivacy();}
+
     private void ConfigurePrivacy()
     {
         privacyVersion++;
         privacyTimer.Stop();
-        if(!IsLoaded||DiagnosticRun||app.DiagnosticMode||!app.Settings.PrivacyDotEnabled)
+        // Leaving also clears the dots, so the island never comes back with an old one.
+        if(!PrivacyWatched)
         {
             ShowDevices([],true);return;
         }
@@ -82,6 +89,8 @@ public sealed partial class OverlayWindow
             if(version==privacyVersion&&!deviceUsers.SequenceEqual(users))ShowDevices(users,false);
         }
         finally{samplingDevices=false;}
+        // The island came back or a setting changed during this read: its result was dropped, read again now.
+        if(version!=privacyVersion)ReadDevices(null,EventArgs.Empty);
     }
 
     private static List<DeviceUsage> DeviceSamples(bool microphone)

@@ -18,6 +18,12 @@ internal static class PrivacyDotTests
             Assert(active.Single(x=>x.Name=="Meeting").Executable==null);
             Assert(PrivacyDotPolicy.Active([],true).Length==0);
         });
+        test("Devices are read only while the island is on screen",()=>
+        {
+            Assert(PrivacyDotPolicy.Watched(true,false,false,false));
+            Assert(!PrivacyDotPolicy.Watched(false,false,false,false)&&!PrivacyDotPolicy.Watched(true,true,false,false));
+            Assert(!PrivacyDotPolicy.Watched(true,false,true,false)&&!PrivacyDotPolicy.Watched(true,false,false,true));
+        });
         test("An open record of a crashed app does not keep the dot on",()=>
         {
             long second=TimeSpan.TicksPerSecond,boot=1000*second,start=2000*second;

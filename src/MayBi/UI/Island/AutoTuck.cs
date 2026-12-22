@@ -47,7 +47,7 @@ public sealed partial class OverlayWindow
     private void SetTucked(bool value)
     {
         RefreshActivitiesVisibility();
-        bool changed=tucked!=value;tucked=value;ConfigureDisplayFollow();RefreshNoticeEdge();UpdateAmbientMotion();
+        bool changed=tucked!=value;tucked=value;ConfigureDisplayFollow();RefreshNoticeEdge();UpdateAmbientMotion();SyncPrivacyWatch();
         double destination=0,destinationX=0;
         if(value)
         {
