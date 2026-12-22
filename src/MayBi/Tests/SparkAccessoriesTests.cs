@@ -115,6 +115,42 @@ internal static class SparkAccessoriesTests
                 }
             }
         });
+        test("Spark's screen shows event colors, the warning sign and unread counts",()=>
+        {
+            byte[] Render(SparkScreen shown,double size,PetPresentation presentation,bool asleep=false)
+            {
+                var orb=new AssistantOrb{Width=size,Height=size,PreviewSettings=new Settings{PetSparkAccessories=false},Character="Spark",PreviewMode=true,ReduceMotion=true,Presentation=presentation,Screen=shown,Asleep=asleep};
+                orb.Measure(new Size(size,size));orb.Arrange(new Rect(0,0,size,size));
+                var visual=new DrawingVisual();using(var context=visual.RenderOpen())orb.DrawCharacter(context,false);
+                int px=(int)size;var bitmap=new RenderTargetBitmap(px,px,96,96,PixelFormats.Pbgra32);bitmap.Render(visual);
+                var pixels=new byte[px*px*4];bitmap.CopyPixels(pixels,px*4,0);return pixels;
+            }
+            foreach(double size in new[]{26d,120d})foreach(var presentation in new[]{PetPresentation.IslandHead,PetPresentation.FullCharacter})
+            {
+                var pictures=SparkScreens.Examples.Select(example=>Render(example.Screen,size,presentation)).ToArray();
+                for(int i=0;i<pictures.Length;i++)for(int j=i+1;j<pictures.Length;j++)
+                    Assert(!pictures[i].SequenceEqual(pictures[j]),"Two screens look the same: "+SparkScreens.Examples[i].Id+" / "+SparkScreens.Examples[j].Id);
+                foreach(var many in new SparkScreen[]{new(SparkFace.Calm,12),new(SparkFace.Calm,400),new(SparkFace.Calm,40,30),new(SparkFace.Calm,0,2)})
+                    Assert(!Render(many,size,presentation).SequenceEqual(pictures[0]),"A large count is not drawn");
+                Assert(Render(new(SparkFace.Alarm,2,1),size,presentation,true).SequenceEqual(Render(default,size,presentation,true)),"A sleeping Spark shows the counts");
+            }
+        });
+        test("Spark's screen follows notices for a short time and lets the eyes return",()=>
+        {
+            var settings=new Settings();var schedule=new SparkScreenSchedule();
+            Assert(schedule.At(5000,settings,(0,0))==default,"The screen changes without any notice");
+            schedule.Arrived("downloads",100000);
+            Assert(schedule.At(101000,settings,(1,0)).Face==SparkFace.Ready&&!schedule.At(101000,settings,(1,0)).ShowsCounts,"A download does not color the eyes first");
+            Assert(schedule.At(105000,settings,(1,2))==new SparkScreen(SparkFace.Calm,1,2),"Unread counts do not follow the color");
+            Assert(schedule.At(105000,settings,(0,0)).Face==SparkFace.Ready,"The color ends too early when nothing is unread");
+            Assert(schedule.At(111000,settings,(1,0))==default&&schedule.At(136000,settings,(1,0)).ShowsCounts,"The eyes do not take turns with the counts");
+            settings.PetScreenCounts=false;Assert(!schedule.At(105000,settings,(1,2)).ShowsCounts,"Counts stay after they are turned off");
+            settings.PetEyesFollowEvents=false;Assert(schedule.At(101000,settings,(1,0))==default,"Eye colors stay after they are turned off");
+            Assert(SparkScreens.FaceFor("smart-warning")==SparkFace.Alarm&&SparkScreens.FaceFor("external")==SparkFace.Notice&&SparkScreens.FaceFor("timer")==SparkFace.Ready,"A notice has the wrong face");
+            var at=DateTimeOffset.UtcNow;
+            var counted=SparkScreens.Count([new(new("external","a",""),at),new(new("smart-warning","b",""),at),new(new("updates","c",""),at){Read=true}]);
+            Assert(counted==(1,1),"Unread notices and system alerts are mixed up");
+        });
         test("Accessory menu pictures are drawn for every accessory",()=>
         {
             foreach(var id in SparkAccessories.Ids)

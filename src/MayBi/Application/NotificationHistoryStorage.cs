@@ -26,7 +26,7 @@ internal sealed partial class InternalNotifications
     internal void ConfigureHistory(string directory,bool enabled,int days,DateTimeOffset now)
     {
         bool initialEnable=enabled&&(!persistHistory||!historyLoaded);
-        historyFile=Path.Combine(directory,"notification-history.local.json");retentionDays=Math.Clamp(days,1,30);
+        historyFile=Path.Combine(directory,"notification-history.local.json");retentionDays=Settings.Retention(days);
         persistHistory=enabled;
         if(enabled&&!historyLoaded)
         {
@@ -55,7 +55,7 @@ internal sealed partial class InternalNotifications
     private static string Bound(string? value,int limit)=>value==null?"":value.Length<=limit?value:value[..limit];
     private static DateTimeOffset? ReminderDate(DateTimeOffset? until,DateTimeOffset now)=>until<=now.AddMinutes(31)?until:null;
     private bool Retained(DateTimeOffset original,DateTimeOffset? until,DateTimeOffset now)
-        =>original<=now.AddMinutes(1)&&(original>=now.AddDays(-retentionDays)||ReminderDate(until,now)>=now.AddDays(-retentionDays));
+        =>original<=now.AddMinutes(1)&&(retentionDays==0||original>=now.AddDays(-retentionDays)||ReminderDate(until,now)>=now.AddDays(-retentionDays));
     private void SaveHistory(DateTimeOffset? at=null,bool onlyIfPruned=false)
     {
         if(!persistHistory||historyFile==null||historyStorageBlocked)return;

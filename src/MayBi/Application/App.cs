@@ -37,6 +37,7 @@ public sealed partial class App : Application
     internal WindowsShellController? WindowsShell {get;private set;}
     internal MayDockLibraryHotkey? LibraryHotkey {get;private set;}
     internal SettingsHotkey? OpenSettingsHotkey {get;private set;}
+    internal RecordingHotkey? RecordingKeys {get;private set;}
     internal HotCornerController? HotCorners {get;private set;}
     internal ExplorerStyleController? ExplorerStyle { get; private set; }
     private nint explorerStyleFixtureWindow;
@@ -123,7 +124,6 @@ public sealed partial class App : Application
         if(NetworkCounterWorker.TryHandle(args,out int networkWorkerExit)){Environment.ExitCode=networkWorkerExit;return;}
         if(MayFinderCompositionDiagnostics.RefuseUnauthorizedEntry(args))return;
         if(args.Length>0&&args[0]=="--start-uia-probe"){Environment.ExitCode=StartAccessibilityStress.Probe(args);return;}
-        if(args.Length==1 && args[0]=="--lyrics-romaji-worker"){LyricsRomajiWorker.Run();return;}
         if(args.Length==2 && args[0]=="--speech-worker"){AssistantSpeechWorker.Run(args[1]).GetAwaiter().GetResult();return;}
         if(Array.Exists(args,a=>a=="--widget-mcp")){AssistantWidgetBridge.RunStdio().GetAwaiter().GetResult();return;}
         var culture=System.Globalization.CultureInfo.GetCultureInfo("en-US");
@@ -258,7 +258,7 @@ public sealed partial class App : Application
         Session=diagnosticPath==null?Store.Load<SessionState>("session"):new SessionState();Session.Timer??=new();Session.Focus??=new();Session.Stopwatch??=new();Session.Stopwatch.Recover();NamedTimerSchedule.Normalize(Session);TimerUnlockReminders.Normalize(Session);
         DispatcherUnhandledException+=OnDispatcherException;
         PowerTimer=new(StartPower.Execute,ex=>{Store.Log(ex);Notify(Localization.Text("Power"),ex.Message);},appearanceChoice:()=>Settings.PowerTimerAppearance,rareChance:()=>Settings.PetRareReactions&&Settings.PetLiveReactions?Settings.PetReactionChance:0);
-        Audio=new(Store.Log){SpectrumEnabled=Settings.WaveformSource=="Spectrum"};Media=new(Store.Log);Productivity=new(Store,Store.Log,diagnosticPath==null);Productivity.SetClipboardEnabled(Settings.ClipboardHistory);
+        Audio=new(Store.Log){SpectrumEnabled=Settings.WaveformSource=="Spectrum"};Media=new(Store.Log);Productivity=new(Store,Store.Log,diagnosticPath==null);Productivity.ApplyClipboardSettings(Settings);Productivity.SetClipboardEnabled(Settings.ClipboardHistory);
         AmbientAudio=new(this);
         Weather=new(Store,isolatedFixture&&e.Args.Contains("--island-weather-only")?IslandWeatherDiagnostics.Fetch:null);
         Brightness=new();Brightness.Start(diagnosticPath==null && Settings.ReactiveFeedback && Settings.BrightnessFeedback);
@@ -282,7 +282,7 @@ public sealed partial class App : Application
         else if ((explorerStyleFixtureWindow = ExplorerStyleFixture.FindTarget(e.Args)) != 0)
             ExplorerStyle = new ExplorerStyleController(this, explorerStyleFixtureWindow);
         if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);GameBoost=new GameBoostRuntime(this);}
-        if(!diagnosticMode)LibraryHotkey=new MayDockLibraryHotkey(this);
+        if(!diagnosticMode){LibraryHotkey=new MayDockLibraryHotkey(this);RecordingKeys=new RecordingHotkey(this);}
         if(!diagnosticMode)OpenSettingsHotkey=new SettingsHotkey(this);
         if(!diagnosticMode)HotCorners=new HotCornerController(this);
         if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"),persistSceneSettings:()=>Store.Save("settings",Settings));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;
@@ -507,8 +507,8 @@ public sealed partial class App : Application
         ConfigureDesktopContextMenu();
         ConfigureLocalMediaRegistration();
         Media.Configure(Settings);Media.SetEnabled(MediaFeaturesWanted);Brightness.Start(!diagnosticMode && Settings.ReactiveFeedback && Settings.BrightnessFeedback);Audio.SpectrumEnabled=!GameForegroundPaused&&Settings.WaveformSource=="Spectrum";UI.ResourceBrush("Accent",ThemePalette.LiveAccentBrush(ThemeSurface.Island, Settings));ApplyAppearance();Motion.Configure(Settings);
-        Productivity?.SetClipboardEnabled(Settings.ClipboardHistory);
-        Lyrics.SetTextMode(Settings.LyricsTextMode);
+        Productivity?.ApplyClipboardSettings(Settings);Productivity?.SetClipboardEnabled(Settings.ClipboardHistory);
+        Lyrics.UseSavedSource(Settings.LyricsSource);Lyrics.SetTextMode(Settings.LyricsTextMode);
     }
     internal bool LocalMediaRegistrationFailed { get; private set; }
     private void SyncMayFilesOperationStyle()
@@ -636,7 +636,7 @@ public sealed partial class App : Application
         Safe(()=>{volumeKeys?.Dispose();volumeKeys=null;});
         Safe(()=>{desktopContextMenu?.Dispose();desktopContextMenu=null;});
         Safe(()=>WindowsShell?.Dispose());
-        Safe(()=>LibraryHotkey?.Dispose());
+        Safe(()=>LibraryHotkey?.Dispose());Safe(()=>RecordingKeys?.Dispose());
         Safe(()=>OpenSettingsHotkey?.Dispose());
         Safe(()=>HotCorners?.Dispose());
         Safe(()=>ExplorerStyle?.Dispose());

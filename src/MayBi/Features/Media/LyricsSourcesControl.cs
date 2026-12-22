@@ -48,12 +48,18 @@ UI.LocalizedName(border,"Lyrics source popover");popup.Child=border;popup.Placem
         var row=new DockPanel();var check=UI.Text(selected?Localization.Text("✓"):"",13);check.Width=20;DockPanel.SetDock(check,Dock.Right);row.Children.Add(check);
         var labels=new StackPanel();labels.Children.Add(UI.Text(name,12));if(detail.Length>0)labels.Children.Add(UI.Text(detail,10,UI.Muted));row.Children.Add(labels);button.Content=row;menu.Children.Add(button);return button;
     }
+    private void Select(string source)
+    {
+        string saved=LyricsProviders.Remembered(source);
+        if(app.Settings.LyricsSource!=saved){app.Settings.LyricsSource=saved;app.ChangeSettings();}
+        app.Lyrics.SelectedSource=source;
+    }
     private void ShowSources()
     {
         pending?.Cancel();menu.Children.Clear();Heading("Lyrics source");AutomationPropertiesStatus(true);
         Row("Lyric text",app.Settings.LyricsTextMode=="Romaji"?"Japanese Romaji":"Original script",ShowTextChoices);
         menu.Children.Add(new Separator{Margin=new(0,6,0,6)});
-        Row("Automatic","English · Japanese · Korean",()=>{popup.IsOpen=false;app.Lyrics.SelectedSource="Automatic";retry();},app.Lyrics.SelectedSource=="Automatic");
+        Row("Automatic","English · Japanese · Korean",()=>{popup.IsOpen=false;Select("Automatic");retry();},app.Lyrics.SelectedSource=="Automatic");
         menu.Children.Add(new Separator{Margin=new(0,6,0,6)});
         foreach(string source in LyricsProviders.Names)
         {
@@ -101,7 +107,7 @@ UI.LocalizedName(border,"Lyrics source popover");popup.Child=border;popup.Placem
             foreach(var choice in choices.Take(30))Row(choice.Title+" · "+choice.Artist,choice.Album,()=>
             {
                 if(app.Media.Title!=title || app.Media.Artist!=artist || Math.Round(app.Media.Timeline().duration)!=Math.Round(duration)){menu.Children.Clear();Heading("Track changed — fetch again");Row("Sources","",ShowSources);return;}
-                try{app.Lyrics.SelectedSource=source;if(choice.Plain.Length>0)app.Lyrics.ImportPlain(title,artist,duration,choice.Plain,"Plain lyrics · "+source+" · "+choice.Album);else app.Lyrics.Import(title,artist,duration,choice.Lrc,"Selected lyrics · "+source);popup.IsOpen=false;}
+                try{Select(source);if(choice.Plain.Length>0)app.Lyrics.ImportPlain(title,artist,duration,choice.Plain,"Plain lyrics · "+source+" · "+choice.Album);else app.Lyrics.Import(title,artist,duration,choice.Lrc,"Selected lyrics · "+source);popup.IsOpen=false;}
                 catch(Exception ex){status.Text=ex.Message;}
             });
         }

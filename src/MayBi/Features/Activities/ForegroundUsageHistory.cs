@@ -25,7 +25,7 @@ internal sealed class ForegroundUsageHistory
     internal ForegroundUsageHistory(Store store)=>file=Path.Combine(store.DirectoryPath,"foreground-usage.local.json");
     internal void Configure(bool value,int days,DateTimeOffset now)
     {
-        enabled=value;retention=Math.Clamp(days,1,30);
+        enabled=value;retention=Settings.Retention(days);
         if(!loaded)
         {
             loaded=true;
@@ -36,7 +36,7 @@ internal sealed class ForegroundUsageHistory
     }
     private void Prune(DateTimeOffset now)
     {
-        DateOnly today=DateOnly.FromDateTime(now.Date),oldest=today.AddDays(1-retention);
+        DateOnly today=DateOnly.FromDateTime(now.Date),oldest=retention==0?DateOnly.MinValue:today.AddDays(1-retention);
         var valid=buckets.Where(b=>b!=null&&b.Day>=oldest&&b.Day<=today&&SafeLabel(b.App)&&double.IsFinite(b.Seconds)&&b.Seconds>0)
             .GroupBy(b=>(b.Day,b.App,b.Game)).OrderByDescending(g=>g.Key.Day).Take(3000)
             .Select(g=>new ForegroundUsageBucket{Day=g.Key.Day,App=g.Key.App,Game=g.Key.Game,Seconds=Math.Min(86400,g.Sum(b=>b.Seconds))}).ToArray();

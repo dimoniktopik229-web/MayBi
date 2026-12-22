@@ -100,7 +100,7 @@ internal static class NetworkCounterSetup
         {
             using var bytes=new MemoryStream();payload.CopyTo(bytes);WriteFixed(paths[0],bytes.ToArray(),sid);
             WriteFixed(paths[1],Encoding.UTF8.GetBytes(NetworkCounterProtection.Serialize(new(NetworkCounterProtection.Version,sid,Path.GetFullPath(client)))),sid);
-            string notices="MayBi service. Enables IPv4 TCP EStats collection in Windows session 0.\n";
+            string notices="MayBi service. Enables TCP EStats collection in Windows session 0.\n";
             foreach(string name in new[]{"MayBi.LICENSE","MayBi.DOTNET-LICENSE.txt","MayBi.DOTNET-ThirdPartyNotices.txt"})
             {using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(name);if(stream!=null){using var reader=new StreamReader(stream);notices+="\n"+reader.ReadToEnd();}}
             WriteFixed(paths[2],Encoding.UTF8.GetBytes(notices),sid);

@@ -11814,5 +11814,20 @@
   "Changing the window in the dock¦sound": "Смена окна в доке",
   "Each one by itself¦sound": "Каждый отдельно",
   "During quiet hours¦sound": "В тихие часы",
-  "In games and Gaming mode¦sound": "В играх и игровом режиме"
+  "In games and Gaming mode¦sound": "В играх и игровом режиме",
+  "TCP · {0} connections": "TCP · соединений {0}",
+  "App traffic covers TCP only. UDP and QUIC are excluded.": "Трафик приложений учитывается только для TCP. UDP и QUIC не учитываются.",
+  "24 fps": "24 кадра/с",
+  "Call": "Звонок",
+  "Light file": "Лёгкий файл",
+  "My set": "Свой набор",
+  "Recording shortcut": "Клавиши начала и остановки записи",
+  "Recording shortcut conflicts with another MayBi shortcut. Choose another combination.": "Сочетание записи совпадает с другим сочетанием MayBi. Выберите другое.",
+  "Recording shortcut is in use by another app. Choose another combination.": "Сочетание записи уже занято другим приложением. Выберите другое.",
+  "Recording shortcut could not be registered.": "Не удалось зарегистрировать сочетание записи.",
+  "Counts TCP · without UDP and QUIC": "Учитывается TCP · без UDP и QUIC",
+  "Retention: always · up to 300 events": "Хранить: всегда · до 300 событий",
+  "Could not read the list of downloads. Clear history to reset this file.": "Не удалось прочитать список загрузок. Очистите историю, чтобы начать его заново.",
+  "Could not save the list of downloads.": "Не удалось сохранить список загрузок.",
+  "{0}% battery": "Заряд {0}%"
 }

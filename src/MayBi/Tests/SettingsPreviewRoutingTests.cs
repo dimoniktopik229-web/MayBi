@@ -75,7 +75,8 @@ internal static class SettingsPreviewRoutingTests
             test("Settings contextual preview route for "+id,()=>
             {
                 // Settings v3: every live page, the studio pages included, uses the shared full-width preview card.
-                bool usesSharedPreview=id is not ("Home" or "Updates" or "Colors");
+                // Sounds has nothing to look at: its cards play instead (mockup v3-27).
+                bool usesSharedPreview=id is not ("Home" or "Updates" or "Colors" or "Sounds");
                 if((bool)context.Invoke(null,[id])! != usesSharedPreview)
                     throw new InvalidOperationException("Unexpected shared preview route: "+id);
             });

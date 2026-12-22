@@ -32,12 +32,12 @@ internal sealed partial class MayBiTools
     {
         var p = new StackPanel(); var s = App.Settings; s.NormalizeCaptureExpansion();
         var quality=CaptureChoice("Recording quality preset", ["Compact · quality 60", "Balanced · quality 85", "Detailed · quality 95"], s.CaptureQuality >= 95 ? 2 : s.CaptureQuality < 75 ? 0 : 1,
-            n => { s.CaptureQuality = new[] { 60, 85, 95 }[n]; CaptureSave(); });
+            n => { s.CaptureQuality = new[] { 60, 85, 95 }[n]; CaptureKeep(); });
         int[] rates = [0, 2, 4, 8, 12, 20, 35, 50];
         var bitrate=CaptureChoice("Video bitrate", ["Automatic bitrate · quality preset", "2 Mbps", "4 Mbps", "8 Mbps", "12 Mbps", "20 Mbps", "35 Mbps", "50 Mbps"], Math.Max(0, Array.IndexOf(rates, s.CaptureBitrateMbps)), n => { s.CaptureBitrateMbps = rates[n]; CaptureSave(); });
         var codec=CaptureChoice("Video codec and profile", ["H.264 High · MP4", "H.264 Main · compatible MP4"], s.CaptureCodec == "H264Main" ? 1 : 0, n => { s.CaptureCodec = n == 1 ? "H264Main" : "H264"; CaptureSave(); });
         int[] heights = [0, 1080, 1440, 2160];
-        var resolution=CaptureChoice("Maximum recording resolution", ["Source resolution", "1080p maximum", "1440p maximum", "2160p maximum"], Math.Max(0, Array.IndexOf(heights, s.CaptureMaximumHeight)), n => { s.CaptureMaximumHeight = heights[n]; CaptureSave(); });
+        var resolution=CaptureChoice("Maximum recording resolution", ["Source resolution", "1080p maximum", "1440p maximum", "2160p maximum"], Math.Max(0, Array.IndexOf(heights, s.CaptureMaximumHeight)), n => { s.CaptureMaximumHeight = heights[n]; CaptureKeep(); });
         p.Children.Add(SecondaryRow(true,2,160,SecondaryField("Recording quality preset",quality),SecondaryField("Video bitrate",bitrate),SecondaryField("Video codec and profile",codec),SecondaryField("Maximum recording resolution",resolution)));
         p.Children.Add(CaptureText("720p takes priority. Fixed bitrate overrides the quality preset. H.265 and AV1 are not advertised without a verified encoder.", 11, true));
         FrameworkElement Endpoint(string label, bool microphone)
