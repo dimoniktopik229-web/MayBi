@@ -284,7 +284,10 @@ public sealed partial class SettingsWindow
     private void ShortcutListPage()
     {
         var back=PagePill("Back to Controls",()=>Navigate("Controls"));back.Margin=new(0,8,0,0);back.HorizontalAlignment=HorizontalAlignment.Left;
-        var search=UI.Input("Find a shortcut","");search.MinHeight=36;search.Margin=new(0,2,0,8);
+        var search=UI.Input("Find a shortcut","");search.MinHeight=36;
+        var hint=UI.Caption("Find a shortcut",13,SettingsTheme.Quiet);hint.IsHitTestVisible=false;hint.Margin=new(14,0,0,0);hint.VerticalAlignment=VerticalAlignment.Center;
+        search.TextChanged+=(_,_)=>hint.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
+        var searchField=new Grid{Margin=new(0,2,0,8),Children={search,hint}};
         var lists=new StackPanel();
         bool Refused(string id)=>!app.DiagnosticMode&&id switch
         {
@@ -326,7 +329,7 @@ public sealed partial class SettingsWindow
         page.Children.Add(back);
         var heading=UI.Caption("All MayBi shortcuts",17,SettingsTheme.Bone);heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(2,14,0,10);
         AutomationProperties.SetHeadingLevel(heading,AutomationHeadingLevel.Level2);
-        page.Children.Add(heading);page.Children.Add(search);page.Children.Add(lists);
+        page.Children.Add(heading);page.Children.Add(searchField);page.Children.Add(lists);
     }
 
     // ---- Try a gesture
@@ -342,6 +345,9 @@ public sealed partial class SettingsWindow
         var fill=Accessibility.HighContrast?SystemColors.WindowTextBrush:IslandPalette.CustomColors(s)?IslandPalette.Fill(s,true):MayFinderAppearance.Island;
         var island=new Grid{Width=width,Height=height,Background=fill,Clip=IslandGeometry.Create(width,height,Math.Min(s.Radius,height/2),true),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,Cursor=Cursors.Hand,AllowDrop=true,Children={time,pet}};
+        // The island is as dark as the field, so its real outline is drawn over it.
+        island.Children.Add(new System.Windows.Shapes.Path{Data=IslandGeometry.Create(width,height,Math.Min(s.Radius,height/2),true),IsHitTestVisible=false,
+            Stroke=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.NeutralAccent,StrokeThickness=2,Opacity=.75});
         MayFinderAppearance.Preserve(island);MayFinderAppearance.Preserve(time);
         AutomationProperties.SetAutomationId(island,"gesture-tester-island");
         var ask=UI.Caption("Make a gesture over the island above: turn the wheel, press, point at it",12,SettingsTheme.Quiet);

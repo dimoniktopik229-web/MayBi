@@ -70,7 +70,7 @@ public sealed partial class SettingsWindow
         // The sidebar runs up to the window's top edge, behind the brand.
         settingsSidebarTop.Background=side;
         settingsNavigationBar.BorderBrush=settingsSidebarTop.BorderBrush=SettingsTheme.LineSoft;
-        if(settingsFooter!=null){settingsFooter.Background=MaterialResult.Native?Brushes.Transparent:SettingsTheme.Void;settingsFooter.BorderBrush=SettingsTheme.LineSoft;}
+        if(settingsFooter!=null){settingsFooter.Background=Brushes.Transparent;}
     }
 
     internal static Brush SettingsWindowPaint(bool light,bool glass,bool native=false)

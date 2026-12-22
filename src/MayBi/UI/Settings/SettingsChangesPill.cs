@@ -12,6 +12,8 @@ public sealed partial class SettingsWindow
 {
     private Button? changesPill;
     private TextBlock? changesText;
+    private Border? changesCapsule;
+    private bool saveMessage,saveFailed,footerStacked;
     // The name each edited setting had on screen, so the list can say what changed.
     private readonly Dictionary<SettingsDraft.Change,string> changeNames=new();
 
@@ -32,6 +34,38 @@ public sealed partial class SettingsWindow
         MayFinderAppearance.Preserve(changesPill);
         Accessibility.Live(changesText);
         return changesPill;
+    }
+
+    private static Border ChangesCapsule(UIElement content)
+    {
+        bool contrast=Accessibility.HighContrast;
+        var capsule=new Border
+        {
+            Child=content,CornerRadius=new(18),Padding=new(8,5,6,5),BorderThickness=new(1),VerticalAlignment=VerticalAlignment.Center,Visibility=Visibility.Collapsed,
+            Background=contrast?SystemColors.WindowBrush:SettingsTheme.SelectionSurface,BorderBrush=contrast?SystemColors.WindowTextBrush:SettingsTheme.Line,
+            Effect=contrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=24,ShadowDepth=6,Direction=270,Opacity=.4,Color=Colors.Black}
+        };
+        AutomationProperties.SetAutomationId(capsule,"changes-capsule");
+        MayFinderAppearance.Preserve(capsule);
+        Panel.SetZIndex(capsule,1);
+        return capsule;
+    }
+
+    // In the middle while there is nothing to read beside it; at the right when a failed save has to be explained.
+    private void ArrangeChangesCapsule()
+    {
+        if(changesCapsule==null)return;
+        bool aside=saveFailed&&!footerStacked;
+        Grid.SetColumn(changesCapsule,aside?1:0);Grid.SetColumnSpan(changesCapsule,aside?1:2);
+        changesCapsule.HorizontalAlignment=aside?HorizontalAlignment.Right:HorizontalAlignment.Center;
+        changesCapsule.Margin=new(0,0,aside&&retrySave.Visibility==Visibility.Visible?retrySave.ActualWidth+12:0,0);
+    }
+
+    private void UpdateSaveMessage()
+    {
+        // The counter already says that something is changed, so only a result or a failure is written out.
+        status.Visibility=saveIndicator.Visibility=saveFailed||(saveMessage&&!draftPending)?Visibility.Visible:Visibility.Collapsed;
+        ArrangeChangesCapsule();
     }
 
     internal static IEnumerable<UIElement> ChangeMenuItems(SettingsDraft draft,Dictionary<SettingsDraft.Change,string> names,Action close,Action refresh)
@@ -59,7 +93,9 @@ public sealed partial class SettingsWindow
         var changes=draftPending?settingsDraft.Changes().ToArray():[];
         int count=changes.Length;
         changesPill.Visibility=count>0?Visibility.Visible:Visibility.Collapsed;
-        status.Visibility=saveIndicator.Visibility=count>0?Visibility.Collapsed:Visibility.Visible;
+        if(!draftPending)saveFailed=false;
+        if(changesCapsule!=null)changesCapsule.Visibility=draftPending?Visibility.Visible:Visibility.Collapsed;
+        UpdateSaveMessage();
         if(count==0){changeNames.Clear();return;}
         foreach(var stale in changeNames.Keys.Except(changes).ToArray())changeNames.Remove(stale);
         var added=changes.Where(change=>!changeNames.ContainsKey(change)).ToArray();

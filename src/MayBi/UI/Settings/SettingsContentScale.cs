@@ -48,11 +48,11 @@ public sealed partial class SettingsWindow
         settingsScaleLabel.TextWrapping=TextWrapping.NoWrap;
         settingsScaleLabel.ToolTip=Localization.Text("Settings content scale (Ctrl + mouse wheel)");
         var controls=UI.Row(decreaseSettingsScale,settingsScaleLabel,increaseSettingsScale);
-        // One pill, as in the mockups, beside the change counter.
-        var pill=new Border{Child=controls,CornerRadius=new(16),Padding=new(3,1,3,1),Margin=new(10,0,0,0),HorizontalAlignment=HorizontalAlignment.Left,
+        // One pill, as in the mockups, at the left of the bottom row.
+        var pill=new Border{Child=controls,CornerRadius=new(16),Padding=new(3,1,3,1),Margin=new(0,0,14,0),HorizontalAlignment=HorizontalAlignment.Left,
             BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,VerticalAlignment=VerticalAlignment.Center};
         foreach(var button in new[]{decreaseSettingsScale,increaseSettingsScale}){button.Background=Brushes.Transparent;button.BorderThickness=new(0);}
-        actions.Children.Add(pill);
+        actions.Children.Insert(0,pill);
 
         // Consume the tunneling event before slider handlers and page scrolling, even at a limit.
         PreviewMouseWheel+=(_,e)=>

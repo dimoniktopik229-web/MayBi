@@ -151,9 +151,16 @@ public sealed partial class SettingsWindow : StableWindow
         previewExpander.Expanded+=(_,args)=>{if(ReferenceEquals(args.Source,previewExpander))RefreshPreview();};
         var rail=new Border{Child=previewExpander,Margin=new(0,10,0,0)};
         sectionIndexHost.Visibility=Visibility.Collapsed;column.Children.Add(sectionIndexHost);column.Children.Add(page);column.Children.Add(rail);
-        var saveRow=new Grid();saveRow.ColumnDefinitions.Add(new());saveRow.ColumnDefinitions.Add(new(){Width=GridLength.Auto});saveRow.RowDefinitions.Add(new(){Height=GridLength.Auto});saveRow.RowDefinitions.Add(new(){Height=GridLength.Auto});var saveActions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};Grid.SetColumn(saveActions,1);saveRow.Children.Add(saveActions);var saveStatus=new DockPanel{VerticalAlignment=VerticalAlignment.Center};saveRow.Children.Add(saveStatus);undoSettings.Visibility=Visibility.Collapsed;undoSettings.Click+=(_,_)=>UndoSettings();DockPanel.SetDock(undoSettings,Dock.Right);saveActions.Children.Add(undoSettings);retrySave.Visibility=Visibility.Collapsed;retrySave.HorizontalAlignment=HorizontalAlignment.Right;retrySave.Click+=(_,_)=>CommitSettings();DockPanel.SetDock(retrySave,Dock.Right);saveActions.Children.Add(retrySave);
-        saveIndicator.Fill=SettingsTheme.NeutralAccent;saveStatus.Children.Add(saveIndicator);status.VerticalAlignment=VerticalAlignment.Center;status.Foreground=SettingsTheme.Quiet;saveStatus.Children.Add(status);saveStatus.Children.Add(ChangesPill());
-        var footer=new Border{Padding=new(40,10,26,12),BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(0,1,0,0),Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.Void,Child=saveRow};
+        // Accepted item K9.23: no bar at the bottom. The zoom pill stands alone, and the counter with Cancel and Apply floats in the middle while something is changed.
+        var saveRow=new Grid();saveRow.ColumnDefinitions.Add(new());saveRow.ColumnDefinitions.Add(new(){Width=GridLength.Auto});saveRow.RowDefinitions.Add(new(){Height=GridLength.Auto});saveRow.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        var saveStatus=new DockPanel{VerticalAlignment=VerticalAlignment.Center,MinHeight=36};saveRow.Children.Add(saveStatus);
+        var saveHelp=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(saveHelp,1);saveRow.Children.Add(saveHelp);
+        undoSettings.Visibility=Visibility.Collapsed;undoSettings.Click+=(_,_)=>UndoSettings();saveHelp.Children.Add(undoSettings);
+        retrySave.Visibility=Visibility.Collapsed;retrySave.Click+=(_,_)=>CommitSettings();saveHelp.Children.Add(retrySave);
+        var saveActions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+        saveIndicator.Fill=SettingsTheme.NeutralAccent;saveStatus.Children.Add(saveIndicator);status.VerticalAlignment=VerticalAlignment.Center;status.Foreground=SettingsTheme.Quiet;saveStatus.Children.Add(status);saveActions.Children.Add(ChangesPill());
+        changesCapsule=ChangesCapsule(saveActions);saveRow.Children.Add(changesCapsule);
+        var footer=new Border{Background=Accessibility.HighContrast?SystemColors.WindowBrush:Brushes.Transparent,Child=saveRow};
         settingsFooter=footer;
         applyDraft.Margin=new(8,0,0,0);discardDraft.Margin=new(8,0,0,0);
         var applyCaption=UI.Caption("Apply changes",12,SettingsTheme.NeutralAccentInk);
@@ -205,9 +212,9 @@ public sealed partial class SettingsWindow : StableWindow
             // The extra bottom space equals what the preview gave up, so the scroll range stays the same and the offset is not clamped.
             column.Margin=new(inset,0,0,20+previewShrink);
             column.Width=Math.Max(160,workspace.ActualWidth-inset*2);page.Width=column.Width;page.Margin=new(0);
-            footer.Padding=new(inset,shortScreen?4:13,inset,shortScreen?4:13);
-            bool stackedFooter=ActualHeight>=390&&(workspace.ActualWidth<650||Accessibility.TextScale>1.1);
-            Grid.SetColumn(saveActions,stackedFooter?0:1);Grid.SetColumnSpan(saveActions,stackedFooter?2:1);Grid.SetRow(saveStatus,stackedFooter?1:0);Grid.SetColumnSpan(saveStatus,stackedFooter?2:1);saveStatus.Margin=new(0,stackedFooter?4:0,stackedFooter?0:12,0);
+            footer.Padding=new(inset,shortScreen?2:5,inset,shortScreen?4:11);
+            bool stackedFooter=ActualHeight>=390&&(workspace.ActualWidth<760||Accessibility.TextScale>1.1);
+            footerStacked=stackedFooter;Grid.SetRow(saveStatus,stackedFooter?1:0);Grid.SetRow(saveHelp,stackedFooter?1:0);saveStatus.Margin=new(0,stackedFooter?4:0,12,0);ArrangeChangesCapsule();
         }
         refreshSettingsLayout=Responsive;
         UI.LocalizedName(previewExpander,"Settings live preview");UI.LocalizedName(scroll,"Settings form viewport");UI.LocalizedName(rail,"Settings preview rail");
@@ -266,10 +273,11 @@ public sealed partial class SettingsWindow : StableWindow
     }
     private void SetSaveFeedback(string text,bool error=false)
     {
+        saveMessage=text!="No unapplied changes";saveFailed=error;
         saveIndicator.Fill=Accessibility.HighContrast?SystemColors.WindowTextBrush:error?UI.Brush("#F0B8B2"):SettingsTheme.NeutralAccent;
         retrySave.Visibility=error && current!="AI"?Visibility.Visible:Visibility.Collapsed;
         status.Foreground=Accessibility.HighContrast?SystemColors.WindowTextBrush:error?UI.Brush(MayFinderAppearance.Light?"#9A2420":"#F0B8B2"):MayFinderAppearance.Ink;
-        if(error)status.Visibility=saveIndicator.Visibility=Visibility.Visible;
+        UpdateSaveMessage();
         Accessibility.Announce(status,Localization.Text(text));status.ToolTip=Localization.Text(text);
     }
     private string CaptureSavedSettings()

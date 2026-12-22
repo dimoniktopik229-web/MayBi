@@ -235,10 +235,16 @@ internal static class SettingsControlsAudit
                     // The states a tab does not show by itself: a combination used twice, recording, and the list of shortcuts.
                     void Press(string identity)=>Diagnostics.Descendants(window).OfType<Button>().First(b=>b.IsVisible&&UI.Identity(b)==identity).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var draft=(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
-                    string key=draft.HotkeyKey;draft.HotkeyKey=draft.VisibilityHotkeyKey;
-                    window.OpenCategory(id);await Task.Delay(300);Press("section-tab:Global hotkey");await Task.Delay(200);Press("Hotkey key");await Task.Delay(300);window.UpdateLayout();
+                    void Call(string method)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,null);
+                    draft.HotkeyEnabled=draft.VisibilityHotkeyEnabled=true;draft.HotkeyKey=draft.VisibilityHotkeyKey;Call("Save");
+                    window.OpenCategory(id);await Task.Delay(300);Press("section-tab:Global hotkey");await Task.Delay(200);window.UpdateLayout();
                     Shot(window,Path.Combine(directory,id+"-conflict.png"));
-                    draft.HotkeyKey=key;
+                    var capsule=Diagnostics.Descendants(window).OfType<Border>().Single(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="changes-capsule");
+                    check("A change shows the floating capsule with Apply",capsule.IsVisible&&Diagnostics.Descendants(capsule).OfType<Button>().Count(b=>b.IsVisible&&b.IsEnabled)>=3);
+                    Press("Hotkey key");await Task.Delay(300);window.UpdateLayout();
+                    Shot(window,Path.Combine(directory,id+"-recording.png"));
+                    Call("DiscardSettingsDraft");await Task.Delay(100);
+                    check("Without changes the capsule is gone",!capsule.IsVisible);
                     window.OpenCategory(id);await Task.Delay(300);Press("Open");await Task.Delay(300);window.UpdateLayout();
                     Shot(window,Path.Combine(directory,id+"-shortcuts.png"));
                     window.OpenCategory(id);await Task.Delay(100);
