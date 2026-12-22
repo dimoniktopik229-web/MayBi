@@ -72,7 +72,7 @@ internal sealed partial class MayBiTools
             try
             {
                 ClosePhoneUpload(); phoneUploadReportedCount = 0;
-                phoneUpload = new(phoneUploadFolder, TimeSpan.FromMinutes(Math.Clamp(App.Settings.PhoneTransferExpiryMinutes, 1, 30)));
+                phoneUpload = new(phoneUploadFolder, TimeSpan.FromMinutes(Math.Clamp(App.Settings.PhoneTransferExpiryMinutes, 1, 60)));
                 phoneUpload.Changed += PhoneUploadChanged; phoneUploadStatus = ""; Navigate(navigation, "tools-phone");
             }
             catch (Exception ex) { phoneUploadStatus = ex.Message; state.Text = phoneUploadStatus; state.Visibility = Visibility.Visible; }
@@ -112,6 +112,7 @@ internal sealed partial class MayBiTools
         if (IsDisposed) return;
         if (!App.Dispatcher.CheckAccess()) { App.Dispatcher.BeginInvoke(PhoneUploadChanged); return; }
         desktopPhoneRefresh?.Invoke();
+        while (phoneUpload != null && phoneUpload.Arrivals.TryDequeue(out var arrived)) AddDownload("Phone", arrived);
         if (phoneUpload != null && phoneUpload.ReceivedCount > phoneUploadReportedCount)
         { phoneUploadReportedCount = phoneUpload.ReceivedCount; RecordLocalActivity("phone-received"); }
     }

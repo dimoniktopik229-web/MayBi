@@ -13,7 +13,7 @@ internal sealed partial class MayBiTools
     internal LocalActivityJournal LocalJournal=>localJournal;
     internal void InitializeOrganizationFeatures()
     {
-        localJournal=new(App.Store);InitializeForegroundUsage();App.SettingsChanged+=OrganizationSettingsChanged;UrlDownloads.Changed+=UrlDownloadChanged;
+        localJournal=new(App.Store);RecentDownloads=new(App.Store);InitializeForegroundUsage();App.SettingsChanged+=OrganizationSettingsChanged;UrlDownloads.Changed+=UrlDownloadChanged;
         OrganizationSettingsChanged();
     }
     internal void DisposeOrganizationFeatures()
@@ -55,7 +55,7 @@ internal sealed partial class MayBiTools
         var body=new StackPanel();body.Children.Add(ForegroundUsageView(navigation!=null));body.Children.Add(DesktopCaption("Local activity history",navigation==null?15:13));
         body.Children.Add(DesktopCaption("Only completed MayBi actions are recorded. File paths, note text, clipboard and recognized text are not included.",11,true));
         body.Children.Add(DesktopCheck("Keep local activity history",App.Settings.LocalActivityHistory,value=>{App.Settings.LocalActivityHistory=value;App.ChangeSettings();Navigate(navigation,"tools-history");}));
-        body.Children.Add(UI.Text(Localization.Format("Retention: {0} days · up to 300 events",App.Settings.LocalActivityRetentionDays),11,MayFinderAppearance.Muted));
+        body.Children.Add(UI.Text(App.Settings.LocalActivityRetentionDays==0?Localization.Text("Retention: always · up to 300 events"):Localization.Format("Retention: {0} days · up to 300 events",App.Settings.LocalActivityRetentionDays),11,MayFinderAppearance.Muted));
         var historySettings=DesktopButton("History settings",()=>App.ShowSettings("OrganizationTools"));
         var clearHistory=DesktopButton("Clear local activity history",()=>{localJournal.Clear();Navigate(navigation,"tools-history");});
         body.Children.Add(navigation==null?historySettings:SecondaryRow(true,historySettings,clearHistory));

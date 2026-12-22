@@ -41,7 +41,7 @@ internal sealed partial class InternalNotifications
     internal IReadOnlyList<NoticeEntry> History=>history;
     internal int Unread=>history.Count(e=>!e.Read&&e.SnoozedUntil==null);
     internal void MarkAllRead(){if(history.All(e=>e.Read))return;foreach(var entry in history)entry.Read=true;Publish();}
-    internal void MarkRead(NoticeEntry entry){entry.Read=true;SaveHistory();}
+    internal void MarkRead(NoticeEntry entry){if(entry.Read)return;entry.Read=true;Publish();}
     internal void Remove(NoticeEntry entry){if(history.Remove(entry)){RemovePending(entry,DateTimeOffset.UtcNow);Publish();}}
     internal void ClearHistory(){history.Clear();historyStorageBlocked=false;Publish();}
     private NoticeEntry Record(InternalNotice notice,DateTimeOffset now,bool read)

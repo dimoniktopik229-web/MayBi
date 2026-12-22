@@ -9,7 +9,7 @@ internal static class ClosedLyricsFallbackDiagnostics
     internal static async Task Run(App app,OverlayWindow dock,Action<string,bool> check)
     {
         var s=app.Settings;
-        s.ClosedMediaContent="Lyrics";s.HideFullscreen=s.HideMaximized=s.AlwaysTucked=false;
+        s.ClosedMediaContent="Lyrics";s.LyricsEnabled=true;s.HideFullscreen=s.HideMaximized=s.AlwaysTucked=false;
         s.SmartActivities=false;s.ReduceMotion=false;s.LiveActivity=true;s.LyricsOffset=0;
         s.ClosedMediaIcon="None";s.CoverAmbient=false;s.ClosedAmbient=false;
         app.Session.Timer.Reset();app.Session.Focus.Reset();

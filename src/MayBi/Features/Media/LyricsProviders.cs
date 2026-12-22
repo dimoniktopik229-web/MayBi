@@ -16,6 +16,8 @@ internal static class LyricsProviders
     internal const string PaxKey="e8c75c4cbdf942a287e83dfb7d132497";
     internal const string MusixmatchKey="f81603ae56d94e67a516a047ca2ed735";
     internal static bool NeedsConnector(string source)=>false;
+    // A video source is tied to one track's link, so it is never kept for the next start.
+    internal static string Remembered(string? source)=>source!=null && Names.Contains(source) && !NeedsVideo(source)?source:"Automatic";
     internal static bool NeedsVideo(string source)=>source is "YouTube captions" or "YouTube Music";
     internal static string KeyFor(string source)=>source=="Musixmatch"?MusixmatchKey:PaxKey;
     internal static bool NeedsKey(string source)=>source is "PaxSenix: Spotify" or "PaxSenix: Musixmatch" or "Musixmatch";
@@ -23,6 +25,13 @@ internal static class LyricsProviders
 internal sealed partial class LyricsService
 {
     internal string SelectedSource {get;set;}="Automatic";
+    private string savedSource="Automatic";
+    // Follows the saved choice when it changes; a source used only for this track stays until then.
+    internal void UseSavedSource(string source)
+    {
+        source=LyricsProviders.Remembered(source);if(savedSource==source)return;
+        savedSource=SelectedSource=source;
+    }
     private readonly Dictionary<string,Uri> connectors=new();
     private string videoTrack="",videoId="";
     internal bool HasVideo(string title,string artist)=>videoTrack==title+"\n"+artist && videoId.Length==11;

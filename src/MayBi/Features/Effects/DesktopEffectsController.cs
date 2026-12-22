@@ -80,7 +80,7 @@ internal sealed class DesktopEffectsController:IDisposable
         IReadOnlyDictionary<string,WallpaperCoverage> covered=new Dictionary<string,WallpaperCoverage>();
         if(reason.Length==0&&settings.DesktopEffectPauseCovered)
         {
-            try{covered=desktop.CoverageForDisplays(monitors,true,true);}
+            try{covered=desktop.CoverageForDisplays(monitors,settings.DesktopEffectPauseFullscreen,settings.DesktopEffectPauseMaximized);}
             catch(Exception ex){app.Store.Log(ex);}
         }
         PauseReason=reason;

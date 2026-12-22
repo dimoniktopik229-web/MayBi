@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -142,8 +143,12 @@ internal static class NetworkCounterWorker
     [DllImport("advapi32.dll",EntryPoint="GetTokenInformation")]private static extern bool GetTokenInformationNumber(SafeAccessTokenHandle token,int type,out uint number,int size,out int needed);
 }
 
-internal readonly record struct NetworkTcpConnection(uint Pid,uint State,uint Local,uint LocalPort,uint Remote,uint RemotePort)
-{internal string Key=>$"{Pid}:{Local}:{LocalPort}:{Remote}:{RemotePort}";}
+// IPv6 connections keep both addresses with their scopes in V6; Local and Remote then stay zero.
+internal sealed record NetworkTcpAddresses(UInt128 Local,uint LocalScope,UInt128 Remote,uint RemoteScope);
+internal readonly record struct NetworkTcpConnection(uint Pid,uint State,uint Local,uint LocalPort,uint Remote,uint RemotePort,NetworkTcpAddresses? V6=null)
+{
+    internal string Key=>V6 is {} v6?$"{Pid}:{v6.Local:x}%{v6.LocalScope}:{LocalPort}:{v6.Remote:x}%{v6.RemoteScope}:{RemotePort}":$"{Pid}:{Local}:{LocalPort}:{Remote}:{RemotePort}";
+}
 internal readonly record struct NetworkTcpSample(uint Error,bool Enabled,ulong Sent=0,ulong Received=0);
 internal interface INetworkCounterApi
 {
@@ -156,21 +161,48 @@ internal sealed class NetworkCounterNative:INetworkCounterApi
 {
     [StructLayout(LayoutKind.Sequential)]private struct Row{internal uint State,Local,LocalPort,Remote,RemotePort;}
     [StructLayout(LayoutKind.Sequential)]private struct Owner{internal Row Row;internal uint Pid;}
+    // MIB_TCP6ROW: state, address, scope, port, address, scope, port.
+    internal const int Row6Size=52,Owner6Size=56;
+    private const int V4=2,V6=23;
     public IReadOnlyList<NetworkTcpConnection> Connections()
     {
-        int size=0;uint result=GetExtendedTcpTable(IntPtr.Zero,ref size,false,2,5,0);
+        var connections=Table(V4);
+        // A PC with IPv6 switched off still reports its IPv4 connections.
+        try{connections.AddRange(Table(V6));}catch(InvalidOperationException){}
+        return connections;
+    }
+    internal static NetworkTcpConnection ReadOwner6(ReadOnlySpan<byte> row)
+    {
+        uint Number(ReadOnlySpan<byte> data,int at)=>BinaryPrimitives.ReadUInt32LittleEndian(data[at..]);
+        return new(Number(row,52),Number(row,48),0,Number(row,20),0,Number(row,44),
+            new(BinaryPrimitives.ReadUInt128BigEndian(row),Number(row,16),BinaryPrimitives.ReadUInt128BigEndian(row[24..]),Number(row,40)));
+    }
+    internal static byte[] Row6(NetworkTcpConnection c)
+    {
+        var row=new byte[Row6Size];var v6=c.V6!;
+        void Number(int at,uint value)=>BinaryPrimitives.WriteUInt32LittleEndian(row.AsSpan(at),value);
+        Number(0,c.State);BinaryPrimitives.WriteUInt128BigEndian(row.AsSpan(4),v6.Local);Number(20,v6.LocalScope);Number(24,c.LocalPort);
+        BinaryPrimitives.WriteUInt128BigEndian(row.AsSpan(28),v6.Remote);Number(44,v6.RemoteScope);Number(48,c.RemotePort);
+        return row;
+    }
+    private static List<NetworkTcpConnection> Table(int family)
+    {
+        int size=0;uint result=GetExtendedTcpTable(IntPtr.Zero,ref size,false,family,5,0);
         if(result is not 0 and not 122||size<=0||size>16*1024*1024)throw new InvalidOperationException("TCP table is unavailable.");
         for(int attempt=0;attempt<3;attempt++)
         {
             int allocated=size;var buffer=Marshal.AllocHGlobal(allocated);
             try
             {
-                result=GetExtendedTcpTable(buffer,ref size,false,2,5,0);
+                result=GetExtendedTcpTable(buffer,ref size,false,family,5,0);
                 if(result==122&&size>allocated&&size<=16*1024*1024)continue;
                 if(result!=0||size>allocated)throw new InvalidOperationException("TCP table is unavailable.");
-                int count=Marshal.ReadInt32(buffer),stride=Marshal.SizeOf<Owner>();var connections=new List<NetworkTcpConnection>();
+                int count=Marshal.ReadInt32(buffer),stride=family==V6?Owner6Size:Marshal.SizeOf<Owner>();var connections=new List<NetworkTcpConnection>();
                 for(int index=0;index<count&&4+(long)(index+1)*stride<=size;index++)
-                {var value=Marshal.PtrToStructure<Owner>(buffer+4+index*stride);connections.Add(new(value.Pid,value.Row.State,value.Row.Local,value.Row.LocalPort,value.Row.Remote,value.Row.RemotePort));}
+                {
+                    if(family==V6){var row=new byte[Owner6Size];Marshal.Copy(buffer+4+index*stride,row,0,row.Length);connections.Add(ReadOwner6(row));continue;}
+                    var value=Marshal.PtrToStructure<Owner>(buffer+4+index*stride);connections.Add(new(value.Pid,value.Row.State,value.Row.Local,value.Row.LocalPort,value.Row.Remote,value.Row.RemotePort));
+                }
                 return connections;
             }
             finally{Marshal.FreeHGlobal(buffer);}
@@ -180,18 +212,30 @@ internal sealed class NetworkCounterNative:INetworkCounterApi
     private static Row Native(NetworkTcpConnection c)=>new(){State=c.State,Local=c.Local,LocalPort=c.LocalPort,Remote=c.Remote,RemotePort=c.RemotePort};
     public NetworkTcpSample Read(NetworkTcpConnection connection)
     {
-        var row=Native(connection);var rw=new byte[1];var data=new byte[96];
-        uint result=GetPerTcpConnectionEStats(ref row,1,rw,0,1,IntPtr.Zero,0,0,data,0,(uint)data.Length);
+        var rw=new byte[1];var data=new byte[96];
+        if(connection.V6!=null)return Sample(GetPerTcp6ConnectionEStats(Row6(connection),1,rw,0,1,IntPtr.Zero,0,0,data,0,(uint)data.Length),rw,data);
+        var row=Native(connection);
+        return Sample(GetPerTcpConnectionEStats(ref row,1,rw,0,1,IntPtr.Zero,0,0,data,0,(uint)data.Length),rw,data);
+    }
+    private static NetworkTcpSample Sample(uint result,byte[] rw,byte[] data)
+    {
         return new(result,rw[0]!=0,result==0?BitConverter.ToUInt64(data,0):0,result==0?BitConverter.ToUInt64(data,16):0);
     }
     public NetworkTcpSample CollectionEnabled(NetworkTcpConnection connection)
     {
-        var row=Native(connection);var rw=new byte[1];
+        var rw=new byte[1];
+        if(connection.V6!=null)return new(GetPerTcp6ConnectionEStats(Row6(connection),1,rw,0,1,IntPtr.Zero,0,0,null,0,0),rw[0]!=0);
+        var row=Native(connection);
         uint result=GetPerTcpConnectionEStats(ref row,1,rw,0,1,IntPtr.Zero,0,0,null,0,0);return new(result,rw[0]!=0);
     }
     public uint Enable(NetworkTcpConnection connection)
-    {var row=Native(connection);return SetPerTcpConnectionEStats(ref row,1,new byte[]{1},0,1,0);}
+    {
+        if(connection.V6!=null)return SetPerTcp6ConnectionEStats(Row6(connection),1,new byte[]{1},0,1,0);
+        var row=Native(connection);return SetPerTcpConnectionEStats(ref row,1,new byte[]{1},0,1,0);
+    }
     [DllImport("iphlpapi.dll")]private static extern uint GetExtendedTcpTable(IntPtr table,ref int size,bool order,int family,int tableClass,uint reserved);
     [DllImport("iphlpapi.dll")]private static extern uint GetPerTcpConnectionEStats(ref Row row,int type,byte[] rw,uint rwVersion,uint rwSize,IntPtr ros,uint rosVersion,uint rosSize,byte[]? rod,uint rodVersion,uint rodSize);
+    [DllImport("iphlpapi.dll")]private static extern uint GetPerTcp6ConnectionEStats(byte[] row,int type,byte[] rw,uint rwVersion,uint rwSize,IntPtr ros,uint rosVersion,uint rosSize,byte[]? rod,uint rodVersion,uint rodSize);
+    [DllImport("iphlpapi.dll")]private static extern uint SetPerTcp6ConnectionEStats(byte[] row,int type,byte[] rw,uint version,uint size,uint offset);
     [DllImport("iphlpapi.dll")]private static extern uint SetPerTcpConnectionEStats(ref Row row,int type,byte[] rw,uint version,uint size,uint offset);
 }

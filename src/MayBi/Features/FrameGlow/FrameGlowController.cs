@@ -130,6 +130,7 @@ internal sealed class FrameGlowController:IDisposable
             Accessibility.HighContrast?"Contrast":
             s.FrameGlowPauseGames&&(app.GameForegroundPaused||app.GameBoost?.Boost.Active==true||island.GameSuppressed)?"Game":
             s.FrameGlowPauseFullscreen&&FullscreenForeground()?"Fullscreen":
+            s.FrameGlowExcludedApps.Count>0&&ForcedHidePolicy.ListedApp(s.FrameGlowExcludedApps,WindowProcess.Executable(GlowNative.GetForegroundWindow()))?"App":
             !island.FrameGlowVisible?"Hidden":
             !s.FrameGlowEdge&&!s.FrameGlowIsland&&!s.FrameGlowLeftCapsule&&!s.FrameGlowRightCapsule&&!s.FrameGlowActivities?"Empty":"";
         if(reason.Length>0){Stop(reason);return;}
