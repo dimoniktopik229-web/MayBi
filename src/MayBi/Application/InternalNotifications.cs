@@ -95,6 +95,8 @@ internal sealed partial class InternalNotifications
         // Mirrored alerts already appeared in Windows: never send them back, and pop up only on request.
         if(notice.Kind=="external")route=(route.Notch && settings.ExternalNotificationPopup && !hidden,false);
         if(notice.Kind=="test")route=(!hidden,hidden);
+        // A kind sent nowhere only waits in the list.
+        if(NoticeLook.Place(settings,notice)==NoticeLook.Nowhere)route=(false,false);
         var entry=notice.Kind!="preview"?Record(notice,now,false):null;
         if(route.Windows)try{windows(notice);}catch{/* Do not recurse on delivery failures. */}
         if(!route.Notch){Publish();return;}

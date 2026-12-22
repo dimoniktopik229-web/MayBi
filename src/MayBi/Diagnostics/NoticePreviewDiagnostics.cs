@@ -54,13 +54,14 @@ internal static class NoticePreviewDiagnostics
             foreach(var (name,notice) in kinds)await Both(name,NoticeLook.Glow,[notice],false,all);
             Sheet(all,Path.Combine(directory,"notice-kinds.png"));
         }
-        finally{s.NoticePlace=NoticeLook.Island;s.NoticeLook=NoticeLook.Glow;overlay.DiagnosticBanners=false;app.Notifications.Clear();app.Notifications.ClearHistory();File.Delete(file);}
+        finally{s.NoticePlaces.Clear();s.NoticeLook=NoticeLook.Glow;overlay.DiagnosticBanners=false;app.Notifications.Clear();app.Notifications.ClearHistory();File.Delete(file);}
 
         async Task Both(string name,string look,InternalNotice[] notices,bool hover,List<(string,BitmapSource)> target)
         {
             foreach(string place in new[]{NoticeLook.Island,NoticeLook.Card})
             {
-                s.NoticePlace=place;overlay.Collapse();app.Notifications.Clear();await Task.Delay(450);
+                foreach(string kind in NoticeLook.Kinds)s.NoticePlaces[kind]=place;
+                overlay.Collapse();app.Notifications.Clear();await Task.Delay(450);
                 foreach(var notice in notices)app.Notifications.Post(s,notice,false,_=>{},DateTimeOffset.UtcNow,insideOnly:notice.Kind!="external");
                 await Task.Delay(900);
                 var window=overlay.DiagnosticNoticeWindow;bool card=place==NoticeLook.Card;

@@ -113,7 +113,11 @@ internal static class NotificationCenterTests
         test("A queued alert gets a full lifetime even when its predecessor times out",timed.Count==1 && timed.Current!.Title=="Second");
         timed.Tick(now.AddSeconds(26),false,12);test("The successor expires after its own lifetime",timed.Count==0 && timed.History.Count==2);
 
-        test("Alert looks fall back to the first one and to the island",NoticeLook.Normalize("Neon")==NoticeLook.Glow && NoticeLook.Normalize("Line")==NoticeLook.Line && NoticeLook.Place(null)==NoticeLook.Island && NoticeLook.Place("Card")==NoticeLook.Card);
+        var places=new Settings{NotificationDelivery="Notch",NoticePlaces=new(){["timer"]="Card",["update"]="Nowhere",["focus"]="Moon",["other"]="Card"}};places.Normalize();
+        test("Unknown places and kinds of alerts are dropped",places.NoticePlaces.Count==2 && NoticeLook.Place(places,new("timer","",""))==NoticeLook.Card && NoticeLook.Place(places,new("focus","",""))==NoticeLook.Island);
+        var silent=new InternalNotifications();silent.Post(places,new("updates","New version",""),false,_=>{},now);
+        test("An alert sent nowhere stays in the list without a popup",silent.Count==0 && silent.Unread==1);
+        test("Alert looks fall back to the first one",NoticeLook.Normalize("Neon")==NoticeLook.Glow && NoticeLook.Normalize("Line")==NoticeLook.Line);
         var disk=new InternalNotice("smart-warning","Low","",Reason:"disk:C:\\");
         test("A warning names its reason and what it is about",NoticeLook.Reason(disk)=="disk" && NoticeLook.Subject(disk)=="C:\\" && NoticeLook.For(disk).Icon=="drive" && NoticeLook.Subject(new("timer","","",Reason:"timer:"))=="");
         InternalNotice App(string source)=>new("external","Anna","Hello",null,source,"id");

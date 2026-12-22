@@ -91,7 +91,7 @@
   "NotifyFailures": true,
   "NotifyEvents": true,
   "NoticeLook": "Glow",
-  "NoticePlace": "Island",
+  "NoticePlaces": {},
   "ExternalNotifications": false,
   "ExternalNotificationPopup": true,
   "ExternalNotificationText": true,

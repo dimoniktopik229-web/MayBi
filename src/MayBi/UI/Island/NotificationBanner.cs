@@ -33,7 +33,7 @@ public sealed partial class OverlayWindow
     {
         var notice=app.Notifications.Current;
         if(notice==null || app.Notifications.CurrentDisplayed || BannerBlocked || NoticeHeld)return;
-        if(app.Settings.NoticePlace==NoticeLook.Card && IsLoaded){ShowNoticeWindow(notice);return;}
+        if(NoticeLook.Place(app.Settings,notice)==NoticeLook.Card && IsLoaded){ShowNoticeWindow(notice);return;}
         if(!bannerTimerReady){bannerTimerReady=true;bannerTimer.Tick+=(_,_)=>BannerTimeout();}
         HideNotice();noticeRevision=app.Notifications.CurrentRevision;
         StopHoverTimers();SetTucked(false);peeking=true;noticeShowing=true;bannerShowing=true;peekPanel.Visibility=Visibility.Collapsed;SyncAssistantVisibility();RefreshNoticeEdge();

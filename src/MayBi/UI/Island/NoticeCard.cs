@@ -16,7 +16,18 @@ internal static class NoticeLook
 {
     internal const string Glow="Glow",Calm="Calm",Line="Line",Island="Island",Card="Card";
     internal static string Normalize(string? look)=>look is Calm or Line?look:Glow;
-    internal static string Place(string? place)=>place==Card?Card:Island;
+    internal const string Nowhere="Nowhere";
+    // Every kind of alert has its own place; a kind that is not named here goes to the island.
+    internal static readonly string[] Kinds=["message","timer","focus","event","download","update","error","rain","disk","memory","hung"];
+    internal static string Kind(InternalNotice notice)=>notice.Kind switch
+    {
+        "external"=>"message","timer"=>"timer","focus"=>"focus","event" or "event-complete"=>"event","downloads"=>"download","updates"=>"update","failure"=>"error","weather"=>"rain",
+        "smart-warning"=>Reason(notice) switch{"disk"=>"disk","ram"=>"memory","hung"=>"hung",_=>""},
+        _=>""
+    };
+    internal static string Place(Settings settings,InternalNotice notice)=>settings.NoticePlaces.GetValueOrDefault(Kind(notice),Island);
+    internal static Dictionary<string,string> Places(Dictionary<string,string>? places)=>
+        (places??new()).Where(pair=>Kinds.Contains(pair.Key)&&pair.Value is Island or Card or Nowhere).ToDictionary(pair=>pair.Key,pair=>pair.Value,StringComparer.Ordinal);
     // The settings page draws the same alert from an unsaved draft.
     private static readonly Color blue=Rgb(0x5B8CFF),violet=Rgb(0x8F7BFF),orange=Rgb(0xFF9D5C),red=Rgb(0xFF6B62),green=Rgb(0x5FD08A),teal=Rgb(0x4FC3D0);
     private static Color Rgb(int value)=>Color.FromRgb((byte)(value>>16),(byte)(value>>8),(byte)value);
