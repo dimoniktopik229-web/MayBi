@@ -61,6 +61,7 @@ public sealed class MediaService : IDisposable
     public string Artist { get; private set; }=Localization.Text("Play something in your favorite app");
     public ImageSource? Artwork { get; private set; }
     public bool Playing { get; private set; }
+    internal string SourceId=>selected?.SourceAppUserModelId??"";
     internal bool DiagnosticFixture {get;set;}
     internal void DiagnosticPlayback(bool playing){if(!DiagnosticFixture)throw new InvalidOperationException();Playing=playing;Title=Localization.Text("Performance fixture");Artist="Deterministic local signal";CanToggle=CanSeek=true;Changed?.Invoke();}
     public bool Available=>!SourceDisabled && (DiagnosticFixture || selected!=null);

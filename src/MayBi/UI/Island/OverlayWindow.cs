@@ -268,10 +268,14 @@ UI.LocalizedName(volume,"Windows volume");volume.Margin=new(12,0,10,0);mute=Icon
         // Every automatic surface evaluates the same retained foreground sample.
         var ruleWindow=DiagnosticRun?foreground:shared?.RuleWindow??VisibilityPolicy.RuleWindow(foreground,lastExternalForeground,Native.ForegroundIsTransientShellOrOwn());
         bool hide=visibilityOverride==IntPtr.Zero && (shared?.Covers(Native.ChooseScreen(app.Settings),app.Settings.HideFullscreen,app.Settings.HideMaximized)??Native.ShouldHideOn(Native.ChooseScreen(app.Settings),ruleWindow,app.Settings.HideFullscreen,app.Settings.HideMaximized));
+        if(!hide&&visibilityOverride==IntPtr.Zero&&app.Settings.HideOverApps.Count>0&&ruleWindow!=IntPtr.Zero)
+            hide=ForcedHidePolicy.ListedApp(app.Settings.HideOverApps,WindowProcess.Executable(ruleWindow))&&
+                Forms.Screen.FromHandle(ruleWindow).DeviceName==Native.ChooseScreen(app.Settings).DeviceName;
+        hide|=visibilityOverride==IntPtr.Zero&&shared is {ForcedTuck:true}&&shared.Monitor==Native.ChooseScreen(app.Settings).DeviceName;
         environmentHidden=hide;
         if(TuckRequested)
         {
-            bool engaged=DiagnosticRun&&DiagnosticVisibilityEngaged.HasValue?DiagnosticVisibilityEngaged.Value:fileDragActive || PointerInside() || PeekInteractionActive || IsMouseCaptureWithin || (expanded && IsKeyboardFocusWithin);
+            bool engaged=DiagnosticRun&&DiagnosticVisibilityEngaged.HasValue?DiagnosticVisibilityEngaged.Value:fileDragActive || forcedAway&&noticeShowing || PointerInside() || PeekInteractionActive || IsMouseCaptureWithin || (expanded && IsKeyboardFocusWithin);
             if(AutoTuckPolicy.ShouldTuck(TuckRequested,userHidden,expanded,peeking,engaged)){Collapse();ApplyEnvironmentTuck();}
         }
         else SetTucked(false);
