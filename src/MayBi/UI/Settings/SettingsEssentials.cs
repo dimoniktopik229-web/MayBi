@@ -24,7 +24,7 @@ public sealed partial class SettingsWindow
         ["Notifications"]=new[]{"Notifications","Other apps"},
         ["Application"]=new[]{"Language & accessibility","Behavior","Updates","Local storage","About MayBi","Settings detail level"},
         ["System"]=new[]{"Clock"},
-        ["StartMenu"]=new[]{"MayBi Start","Start monitoring","Search phrases"},
+        ["StartMenu"]=new[]{"MayBi Start","Start sections","Start position","Start search","Start monitoring","Search phrases"},
         ["MayDock"]=new[]{"Independent displays","MayDock","Utility icons","Pinned items","Application library","Original Windows taskbars"},
         ["MayStage"]=new[]{"Independent displays","Stage placement and visibility","Stage thumbnails","Always on top","Stage look","Window arranging","Stage groups","MayStage app rules"},
         ["Launch"]=new[]{"Shortcuts"}

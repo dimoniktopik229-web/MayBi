@@ -115,14 +115,9 @@ internal static class SettingsDropdownDiagnostics
             window.OpenCategory("StartMenu");await Task.Delay(50);
             var sections=Diagnostics.Descendants(window).OfType<Border>().Where(border=>border.Tag is string).ToArray();
             var monitoring=sections.FirstOrDefault(section=>section.Tag as string=="Start monitoring");
-            var start=sections.FirstOrDefault(section=>section.Tag as string=="MayBi Start");
             var disk=monitoring==null?null:Diagnostics.LogicalDescendants(monitoring).OfType<CheckBox>().SingleOrDefault(control=>UI.Identity(control)=="Show disk activity widget");
             if(disk!=null){Diagnostics.ExpandSettingsAncestors(disk);await Task.Delay(50);}
-            var monitoringPoint=monitoring?.TranslatePoint(new Point(),window);
-            var startPoint=start?.TranslatePoint(new Point(),window);
-            check("Disk activity switch is discoverable before the long Start settings",disk is {IsVisible:true}&&
-                monitoringPoint is {} leading && startPoint is {} trailing&&
-                (leading.Y<trailing.Y || Math.Abs(leading.Y-trailing.Y)<1&&leading.X<trailing.X));
+            check("Disk activity switch is discoverable on the Start page",disk is {IsVisible:true});
             window.OpenCategory("IslandPet");await Task.Delay(50);
             Diagnostics.LogicalDescendants(window).OfType<Button>().Single(tile=>UI.Identity(tile)=="pet-tab:reactions").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var reactions=Diagnostics.LogicalDescendants(window).OfType<CheckBox>().Single(control=>

@@ -269,7 +269,7 @@ internal static class IntegrationSettingsDiagnostics
                 app.Settings.MayFinderLeftSlot==originalLiveSource&&DesktopPreviewText("mayfinder").Contains("04:59"));
             finderChoice.SelectedValue=originalSource;
             window.OpenCategory("StartMenu");
-            ExpandSection("MayBi Start");
+            ExpandSection("Start search");
             ExpandDisclosures(Find<ScrollViewer>("Settings form viewport"));
             await OpenDesktopPreview("StartSearchEngine");
             var engine=Find<ComboBox>("Start search engine");

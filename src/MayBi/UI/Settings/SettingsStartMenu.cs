@@ -40,16 +40,27 @@ public sealed partial class SettingsWindow
     }
     private void StartMenuSettings()
     {
-        StartMonitoringSettings();
-        var s=Draft;var body=new StackPanel();var placement=new StackPanel();var behavior=new StackPanel();
+        var s=Draft;var body=new StackPanel();
         body.Children.Add(Check("Enable MayBi Start",s.StartMenuEnabled,value=>s.StartMenuEnabled=value));
+        body.Children.Add(WindowsIntegrationLink("winStart"));
+        body.Children.Add(UI.Caption("Win → MayBi · Ctrl+Win → Windows. Other Win shortcuts keep working. Turn this off to restore the normal Windows key.",11,UI.Muted));
+        body.Children.Add(Check("Show Phone Link beside Start",s.StartMenuPhonePanel,value=>s.StartMenuPhonePanel=value));
+        body.Children.Add(Check("Ask for a second click before shutting down",s.StartPowerConfirm,value=>s.StartPowerConfirm=value));
+        var tryStart=UI.CaptionButton("Try MayBi Start",app.OpenStartMenu,true);
+        MayFinderAppearance.Preserve(tryStart);
+        tryStart.Loaded+=(_,_)=>tryStart.Foreground=WallpaperButtonInk(tryStart.Background);
+        body.Children.Add(tryStart);
         var appearance=UI.CaptionButton("Start appearance",()=>Navigate(StartMenuAppearanceCategory));
         AutomationProperties.SetAutomationId(appearance,"StartMenuAppearanceLink");body.Children.Add(appearance);
-        body.Children.Add(StartContentOptions());
-        behavior.Children.Add(WindowsIntegrationLink("winStart"));
-        behavior.Children.Add(UI.Caption("Win → MayBi · Ctrl+Win → Windows. Other Win shortcuts keep working. Turn this off to restore the normal Windows key.",11,UI.Muted));
-        behavior.Children.Add(Check("Show Phone Link beside Start",s.StartMenuPhonePanel,value=>s.StartMenuPhonePanel=value));
-        behavior.Children.Add(Check("Ask for a second click before shutting down",s.StartPowerConfirm,value=>s.StartPowerConfirm=value));
+        page.Children.Add(Section("MayBi Start",body));
+
+        var sections=new StackPanel();
+        sections.Children.Add(StartContentOptions());
+        sections.Children.Add(UI.Caption("Manage pinned apps in Shortcuts. Search also finds Notes, Timer, Calendar, Clipboard and File shelf.",12,UI.Muted));
+        sections.Children.Add(UI.CaptionButton("Manage pinned apps",()=>Navigate("Launch")));
+        page.Children.Add(Section("Start sections",sections));
+
+        var placement=new StackPanel();
         placement.Children.Add(UI.Caption("Screen corner",12,UI.Muted));
         var corner=new ComboBox{SelectedValuePath="Tag"};
         string[] corners=["Bottom right","Bottom left","Top right","Top left"];
@@ -74,46 +85,36 @@ public sealed partial class SettingsWindow
         placement.Children.Add(UI.Caption("MayBi Start sits at the corner of the work area. Click to open it. Esc or a click outside closes the menu.",12,UI.Muted));
         placement.Children.Add(UI.Caption("Drag the free edges or corner of the open Start to resize it.",12,UI.Muted));
         placement.Children.Add(UI.CaptionButton("Reset Start size",()=>{s.StartMenuWidth=s.StartMenuHeight=0;Save();Navigate("StartMenu");}));
-        body.Children.Add(UI.Caption("Manage pinned apps in Shortcuts. Search also finds Notes, Timer, Calendar, Clipboard and File shelf.",12,UI.Muted));
-        var tryStart=UI.CaptionButton("Try MayBi Start",app.OpenStartMenu,true);
-        MayFinderAppearance.Preserve(tryStart);
-        tryStart.Loaded+=(_,_)=>tryStart.Foreground=WallpaperButtonInk(tryStart.Background);
-        body.Children.Add(tryStart);
-        var pair=new Grid();pair.ColumnDefinitions.Add(new());pair.ColumnDefinitions.Add(new());pair.RowDefinitions.Add(new(){Height=GridLength.Auto});pair.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        Border Card(string title,UIElement child){var stack=new StackPanel();var label=UI.Caption(title,17);label.Margin=new(0,0,0,12);stack.Children.Add(label);stack.Children.Add(child);return new Border{Child=stack,Padding=new(16),Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(12),Margin=new(0,0,0,12)};}
-        var positionCard=Card("Position & size",placement);var behaviorCard=Card("Behavior",behavior);pair.Children.Add(positionCard);pair.Children.Add(behaviorCard);
-        void ArrangePair(){bool wide=pair.ActualWidth>=730;Grid.SetColumn(positionCard,0);Grid.SetColumnSpan(positionCard,wide?1:2);Grid.SetColumn(behaviorCard,wide?1:0);Grid.SetColumnSpan(behaviorCard,wide?1:2);Grid.SetRow(behaviorCard,wide?0:1);positionCard.Margin=new(0,0,wide?6:0,12);behaviorCard.Margin=new(wide?6:0,0,0,12);}
-        pair.SizeChanged+=(_,_)=>ArrangePair();ArrangePair();body.Children.Add(pair);
-        body.Children.Add(UI.CaptionButton("Manage pinned apps",()=>Navigate("Launch")));
-        var searchSettings=new StackPanel();searchSettings.Children.Add(UI.Caption("Search engine",12,UI.Muted));
+        page.Children.Add(Section("Start position",placement));
+
+        var search=new StackPanel();search.Children.Add(UI.Caption("Search engine",12,UI.Muted));
         var engine=new ComboBox{ItemsSource=StartWebSearch.Engines,SelectedItem=s.StartSearchEngine};UI.LocalizedName(engine,"Start search engine");
-        engine.SelectionChanged+=(_,_)=>{if(engine.SelectedItem is string selected){s.StartSearchEngine=selected;Save();}};searchSettings.Children.Add(engine);
-        searchSettings.Children.Add(UI.Caption("Browser",12,UI.Muted));
+        engine.SelectionChanged+=(_,_)=>{if(engine.SelectedItem is string selected){s.StartSearchEngine=selected;Save();}};search.Children.Add(engine);
+        search.Children.Add(UI.Caption("Browser",12,UI.Muted));
         var browser=new ComboBox{ItemsSource=new[]{Localization.Text("System default")}.Concat(s.StartBrowsers.Select(b=>b.Name)).ToArray(),SelectedIndex=s.StartBrowsers.FindIndex(b=>b.Path==s.StartSearchBrowser)+1};UI.LocalizedName(browser,"Start search browser");
-        browser.SelectionChanged+=(_,_)=>{if(browser.SelectedIndex>=0){s.StartSearchBrowser=browser.SelectedIndex==0?"":s.StartBrowsers[browser.SelectedIndex-1].Path;Save();}};searchSettings.Children.Add(browser);
-        searchSettings.Children.Add(UI.CaptionButton("Add browser…",()=>
+        browser.SelectionChanged+=(_,_)=>{if(browser.SelectedIndex>=0){s.StartSearchBrowser=browser.SelectedIndex==0?"":s.StartBrowsers[browser.SelectedIndex-1].Path;Save();}};search.Children.Add(browser);
+        search.Children.Add(UI.CaptionButton("Add browser…",()=>
         {
             var picker=new Microsoft.Win32.OpenFileDialog{Filter="Applications|*.exe",Title=Localization.Text("Choose your browser")};if(picker.ShowDialog(this)!=true)return;
             if(!s.StartBrowsers.Any(b=>b.Path.Equals(picker.FileName,StringComparison.OrdinalIgnoreCase)))s.StartBrowsers.Add(new(){Name=Path.GetFileNameWithoutExtension(picker.FileName),Path=picker.FileName});
             s.StartSearchBrowser=picker.FileName;Save();Navigate("StartMenu");
         }));
-        searchSettings.Children.Add(UI.CaptionButton("Remove selected browser",()=>{if(browser.SelectedIndex<=0)return;s.StartBrowsers.RemoveAt(browser.SelectedIndex-1);s.StartSearchBrowser="";Save();Navigate("StartMenu");}));
-        searchSettings.Children.Add(UI.Caption("Enter opens the first match. Ctrl+Enter searches the web. Text is sent to the browser only when you choose web search.",11,UI.Muted));
-        searchSettings.Children.Add(Check("Search files with Everything",s.StartSearchEverything,value=>s.StartSearchEverything=value));
-        searchSettings.Children.Add(UI.Caption("Everything must be running to return files. MayBi includes the official ES search helper.",11,UI.Muted));
-        searchSettings.Children.Add(UI.Text(s.StartEverythingPath.Length>0?s.StartEverythingPath:Localization.Text("Everything.exe not selected"),11,UI.Muted));
-        searchSettings.Children.Add(UI.CaptionButton("Choose Everything.exe…",()=>{var picker=new Microsoft.Win32.OpenFileDialog{Filter="Everything|Everything.exe|Applications|*.exe"};if(picker.ShowDialog(this)!=true)return;s.StartEverythingPath=picker.FileName;Save();Navigate("StartMenu");}));
-        searchSettings.Children.Add(UI.CaptionButton("Start Everything",()=>
+        search.Children.Add(UI.CaptionButton("Remove selected browser",()=>{if(browser.SelectedIndex<=0)return;s.StartBrowsers.RemoveAt(browser.SelectedIndex-1);s.StartSearchBrowser="";Save();Navigate("StartMenu");}));
+        search.Children.Add(UI.Caption("Enter opens the first match. Ctrl+Enter searches the web. Text is sent to the browser only when you choose web search.",11,UI.Muted));
+        search.Children.Add(Check("Search files with Everything",s.StartSearchEverything,value=>s.StartSearchEverything=value));
+        search.Children.Add(UI.Caption("Everything must be running to return files. MayBi includes the official ES search helper.",11,UI.Muted));
+        search.Children.Add(UI.Text(s.StartEverythingPath.Length>0?s.StartEverythingPath:Localization.Text("Everything.exe not selected"),11,UI.Muted));
+        search.Children.Add(UI.CaptionButton("Choose Everything.exe…",()=>{var picker=new Microsoft.Win32.OpenFileDialog{Filter="Everything|Everything.exe|Applications|*.exe"};if(picker.ShowDialog(this)!=true)return;s.StartEverythingPath=picker.FileName;Save();Navigate("StartMenu");}));
+        search.Children.Add(UI.CaptionButton("Start Everything",()=>
         {
             if(!File.Exists(s.StartEverythingPath)){MessageBox.Show(this,Localization.Text("Choose Everything.exe first."),Localization.Text("Everything"));return;}
             try{var info=new ProcessStartInfo(s.StartEverythingPath){UseShellExecute=true};info.ArgumentList.Add("-startup");Process.Start(info);}catch(Exception ex){app.Store.Log(ex);MessageBox.Show(this,Localization.Text("Everything search unavailable.")+"\n"+ex.Message,Localization.Text("Everything"));}
         }));
-        searchSettings.Children.Add(UI.CaptionButton("Download Everything",()=>Process.Start(new ProcessStartInfo("https://www.voidtools.com/downloads/"){UseShellExecute=true})));
-        body.Children.Add(new Expander{Header=Localization.Text("Apps, browsers and Everything"),Content=searchSettings,IsExpanded=false,Margin=new(0,12,0,12)});
+        search.Children.Add(UI.CaptionButton("Download Everything",()=>Process.Start(new ProcessStartInfo("https://www.voidtools.com/downloads/"){UseShellExecute=true})));
+        page.Children.Add(Section("Start search",search));
 
-        page.Children.Add(Section("MayBi Start",body));
+        StartMonitoringSettings();
         StartCommandAliasSettings();
-
     }
     private void StartMonitoringSettings()
     {

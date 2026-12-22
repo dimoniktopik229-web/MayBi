@@ -213,7 +213,7 @@ internal static class SettingsGalleryDiagnostics
                 .Where(b=>b.Tag is string id && b.Child is Expander expander && AutomationProperties.GetAutomationId(expander)=="section:"+id)
                 .Select(b=>(string)b.Tag).ToArray();
             navigate.Invoke(window,new object[]{"StartMenu"});window.UpdateLayout();
-            check("Start settings retain monitoring, launcher and search phrases",Sections().SequenceEqual(new[]{"Start monitoring","MayBi Start","Search phrases"}));
+            check("Start settings retain monitoring, launcher and search phrases",Sections().SequenceEqual(new[]{"MayBi Start","Start sections","Start position","Start search","Start monitoring","Search phrases"}));
             navigate.Invoke(window,new object[]{"Appearance"});window.UpdateLayout();
             string[] appearanceEssentials={"Theme","Shape","Color & material","Appearance packs"};
             check("Essentials: appearance retains theme, shape, colors, packs and character",Sections().SequenceEqual(appearanceEssentials));
