@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace MayBi;
@@ -38,6 +39,8 @@ public sealed partial class Settings
     public int FrameGlowFrameRate {get;set;}=30;
     public bool FrameGlowPauseGames {get;set;}=true;
     public bool FrameGlowPauseFullscreen {get;set;}=true;
+    // The glow is hidden while one of these programs is in front: a path or a file name such as "vlc.exe".
+    public List<string> FrameGlowExcludedApps {get;set;}=new();
     // On battery the glow stays but stops moving.
     public bool FrameGlowStillOnBattery {get;set;}=true;
     // Keeps the glow out of screenshots and screen recordings.
@@ -58,5 +61,6 @@ public sealed partial class Settings
         FrameGlowLine=Math.Clamp(FrameGlowLine,0,200);
         FrameGlowSpeed=Math.Clamp(FrameGlowSpeed,25,300);
         FrameGlowFrameRate=FrameGlowFrameRate>=45?60:30;
+        FrameGlowExcludedApps=ForcedHidePolicy.CleanApps(FrameGlowExcludedApps);
     }
 }

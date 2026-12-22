@@ -222,6 +222,10 @@
     }
   ],
   "ClipboardHistory": true,
+  "ClipboardKeepCount": 50,
+  "ClipboardKeepImages": true,
+  "ClipboardSkipPasswords": true,
+  "ClipboardExcludedApps": [],
   "ClipboardTemporaryMinutes": 10,
   "ClipboardTemporaryClearOnLock": true,
   "Tools": [
@@ -564,6 +568,8 @@
   "DesktopEffectSize": 100,
   "DesktopEffectWind": 0,
   "DesktopEffectPauseCovered": true,
+  "DesktopEffectPauseFullscreen": true,
+  "DesktopEffectPauseMaximized": true,
   "DesktopEffectPauseBattery": true,
   "DesktopEffectPauseGames": true,
   "CursorStyle": "Windows",
@@ -632,6 +638,7 @@
   "FrameGlowFrameRate": 30,
   "FrameGlowPauseGames": true,
   "FrameGlowPauseFullscreen": true,
+  "FrameGlowExcludedApps": [],
   "FrameGlowStillOnBattery": true,
   "FrameGlowHideFromCapture": false,
   "WallpaperPauseLocked": true,

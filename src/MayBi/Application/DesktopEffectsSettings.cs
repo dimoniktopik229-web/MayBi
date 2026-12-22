@@ -17,8 +17,17 @@ public sealed partial class Settings
     public int DesktopEffectSize {get;set;}=100;
     // Sideways drift, -100 (to the left) … 100 (to the right).
     public int DesktopEffectWind {get;set;}
-    // Hidden on a display while a window fills it, so nobody draws what can't be seen.
-    public bool DesktopEffectPauseCovered {get;set;}=true;
+    // The one switch older versions had for both pauses below. Setting it sets both, so an old settings
+    // file, profile or page keeps working. It has to stay above them: the file is read from top to bottom.
+    public bool DesktopEffectPauseCovered
+    {
+        get=>DesktopEffectPauseFullscreen||DesktopEffectPauseMaximized;
+        set=>DesktopEffectPauseFullscreen=DesktopEffectPauseMaximized=value;
+    }
+    // Hidden on a display while a program runs there in full screen, so nobody draws what can't be seen.
+    public bool DesktopEffectPauseFullscreen {get;set;}=true;
+    // The same for a maximized window.
+    public bool DesktopEffectPauseMaximized {get;set;}=true;
     public bool DesktopEffectPauseBattery {get;set;}=true;
     // Hidden while a game is in front or the Gaming mode is on.
     public bool DesktopEffectPauseGames {get;set;}=true;
