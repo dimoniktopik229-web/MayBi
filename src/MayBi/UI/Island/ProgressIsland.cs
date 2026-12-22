@@ -140,10 +140,11 @@ public sealed partial class OverlayWindow
         if(!closed||head==null&&!feedback&&content==null)return;
         progressTrack.Background=UI.Brush("#26FFFFFF");progressFill.Background=StateBrush(feedback||content!=null?ProgressOperationState.Running:head!.State);
         // The Spark pet sits at the right edge and covers the full height, so the line stops before it.
-        double inset=surface.Notch?32:20,reserve=assistantCharacterHost.Visibility==Visibility.Visible&&assistantCharacterButton!=null?assistantCharacterButton.Width+assistantCharacterButton.Margin.Right+6:inset;
+        // On the left the line starts under the icon.
+        double start=surface.Notch?15:20,inset=surface.Notch?24:20,reserve=assistantCharacterHost.Visibility==Visibility.Visible&&assistantCharacterButton!=null?assistantCharacterButton.Width+assistantCharacterButton.Margin.Right+6:inset;
         reserve=Math.Max(inset,reserve);
-        progressTrack.Width=Math.Max(24,ClosedContentWidth-inset-reserve);progressFill.Width=progressTrack.Width;
-        progressTrack.Margin=new(0,Math.Max(0,app.Settings.Height-5),reserve-inset,0);
+        progressTrack.Width=Math.Max(24,ClosedContentWidth-start-reserve);progressFill.Width=progressTrack.Width;
+        progressTrack.Margin=new(0,Math.Max(0,app.Settings.Height-5),reserve-start,0);
         if(feedback){progressBar?.Set(feedbackLevel);if(noticeEdge!=null)noticeEdge.Visibility=Visibility.Collapsed;return;}
         if(content!=null)
         {
