@@ -96,5 +96,50 @@ internal static class CursorTrailTests
             }
             finally{try{System.IO.Directory.Delete(folder,true);}catch{}}
         });
+        test("Every picture cursor set draws every role and moves where the theme does",()=>
+        {
+            Assert(CursorSets.All.Length==18&&CursorSets.All.All(set=>CursorSets.Groups.Contains(set.Group)),"sets");
+            foreach(var set in CursorSets.All)foreach(var (role,_) in CursorArt.Roles)
+            {
+                var image=CursorSets.Render(set.Id,role,32,false);var pixels=new byte[32*32*4];image.CopyPixels(pixels,32*4,0);
+                Assert(pixels.Where((_,index)=>index%4==3).Any(alpha=>alpha>60),"empty "+set.Id+" "+role);
+            }
+            var arrow=CursorSets.CursorFile("BibataAmber","Arrow",32,true);
+            Assert(arrow.Extension==".cur"&&BitConverter.ToInt16(arrow.Data,2)==2&&BitConverter.ToInt16(arrow.Data,4)==7,"still");
+            var wait=CursorSets.CursorFile("Breeze","Wait",32,true);
+            Assert(wait.Extension==".ani"&&System.Text.Encoding.ASCII.GetString(wait.Data,8,4)=="ACON"&&BitConverter.ToInt32(wait.Data,4)==wait.Data.Length-8,"animated");
+            string file=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"maybi-"+Guid.NewGuid().ToString("N")+".ani");
+            try{System.IO.File.WriteAllBytes(file,wait.Data);Assert(CursorOwn.Preview(file,32).PixelWidth>0,"Windows loads the animation");}
+            finally{System.IO.File.Delete(file);}
+        });
+        test("Picture sets, a random set and own cursor files apply and restore the Windows scheme",()=>
+        {
+            string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"maybi-cursor-sets-"+Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(folder);
+            try
+            {
+                var target=new MemoryCursorTarget();target.Values["Arrow"]="old.cur";target.Values["Hand"]="old-hand.cur";
+                var scheme=new CursorScheme(folder,target);
+                var settings=new Settings{CursorStyle="ComixBlue",CursorSize=32};settings.Normalize();
+                Assert(settings.CursorStyle=="ComixBlue"&&scheme.Sync(settings,accent)&&target.Values["Wait"]!.EndsWith(".ani")&&System.IO.File.Exists(target.Values["Arrow"]),"set");
+                Assert(!scheme.Sync(settings,accent),"applied once");
+                settings.CursorStyle=CursorSets.RandomStyle;settings.Normalize();
+                Assert(CursorSets.Has(CursorScheme.Style(settings)),"random resolves");
+                string before=CursorSets.Session;Assert(CursorSets.Shuffle()!=before,"shuffle changes the set");
+
+                string picture=System.IO.Path.Combine(folder,"mine.png");
+                using(var stream=System.IO.File.Create(picture))
+                {var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(CursorSets.Render("DmzWhite","Arrow",64,false)));encoder.Save(stream);}
+                settings.CursorStyle=CursorSets.OwnStyle;settings.CursorOwnFiles.Clear();
+                Assert(CursorScheme.Style(settings)=="Windows","no files means Windows");
+                settings.CursorOwnFiles["Arrow"]=CursorOwn.Import(folder,picture);settings.CursorOwnFiles["Bogus"]="x.png";settings.CursorOwnFiles["Wait"]="..\\x.cur";settings.Normalize();
+                Assert(settings.CursorOwnFiles.Count==1&&scheme.Sync(settings,accent),"own file");
+                Assert(target.Values["Arrow"]!.EndsWith("Arrow.cur")&&target.Values["Hand"]=="old-hand.cur","other roles stay with Windows");
+                string bad=System.IO.Path.Combine(folder,"bad.cur");System.IO.File.WriteAllText(bad,"not a cursor");
+                bool refused=false;try{CursorOwn.Import(folder,bad);}catch(System.IO.InvalidDataException){refused=true;}Assert(refused,"broken file refused");
+                settings.CursorStyle="Windows";Assert(scheme.Sync(settings,accent)&&target.Values["Arrow"]=="old.cur"&&target.Values["Hand"]=="old-hand.cur","restored");
+            }
+            finally{try{System.IO.Directory.Delete(folder,true);}catch{}}
+        });
     }
 }
