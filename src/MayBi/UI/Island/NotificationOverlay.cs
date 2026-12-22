@@ -26,7 +26,7 @@ public sealed partial class OverlayWindow
         noticeEdge.Visibility=waiting && !expanded && !peeking && !ProgressStripVisible?Visibility.Visible:Visibility.Collapsed;
     }
     internal bool ManuallyHidden=>userHidden;
-    internal bool NotificationBusy=>expanded || peeking || FeedbackVisible || fileDragActive || PeekInteractionActive || PointerInside();
+    internal bool NotificationBusy=>NoticeHeld || expanded || peeking || FeedbackVisible || fileDragActive || PeekInteractionActive || PointerInside();
     internal void RefreshNotice()
     {
         if(!IsLoaded)return;
@@ -94,6 +94,7 @@ public sealed partial class OverlayWindow
     {
         // An open notification center already lists new alerts; never replace it with a popup.
         if(bannerShowing && !requested)return;
+        PromotePassingNotice();if(!requested&&NoticeHeld)return;
         var notice=app.Notifications.Current;
         if(requested && expanded)Collapse();
         if(notice==null || userHidden || expanded || fileDragActive || PeekInteractionActive || FeedbackVisible)return;
