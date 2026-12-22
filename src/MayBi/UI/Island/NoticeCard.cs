@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+
+namespace MayBi;
+
+// What an alert looks like: its color, its sign and the words on it. The island and the separate card share this.
+internal static class NoticeLook
+{
+    internal const string Glow="Glow",Calm="Calm",Line="Line",Island="Island",Card="Card";
+    internal static string Normalize(string? look)=>look is Calm or Line?look:Glow;
+    internal static string Place(string? place)=>place==Card?Card:Island;
+    // The settings page draws the same alert from an unsaved draft.
+    private static readonly Color blue=Rgb(0x5B8CFF),violet=Rgb(0x8F7BFF),orange=Rgb(0xFF9D5C),red=Rgb(0xFF6B62),green=Rgb(0x5FD08A),teal=Rgb(0x4FC3D0);
+    private static Color Rgb(int value)=>Color.FromRgb((byte)(value>>16),(byte)(value>>8),(byte)value);
+
+    // Null icon: the alert is shown by a face (a sender, an app or the MayBi pet).
+    internal static (Color Tint,string? Icon) For(InternalNotice notice)=>notice.Kind switch
+    {
+        "external"=>(ExternalAppIcons.Tint(notice.AppId)??(Color)ColorConverter.ConvertFromString(NoticeAvatar.Color(notice.Source??"App")),null),
+        "timer"=>(orange,"timer"),
+        "focus"=>(green,"target"),
+        "event" or "event-complete"=>(red,"calendar"),
+        "downloads"=>(blue,"downloads"),
+        "updates"=>(teal,"refresh"),
+        "weather"=>(blue,"rain"),
+        "game"=>(violet,"gamepad"),
+        "smart-warning"=>Reason(notice) switch{"disk"=>(orange,"drive"),"ram"=>(violet,"chip"),"hung"=>(red,"hourglass"),_=>(orange,"warning-triangle")},
+        "failure"=>(red,"error-circle"),
+        _=>(blue,null)
+    };
+    // "disk:C:\" and "hung:1234" name the thing the warning is about.
+    internal static string Reason(InternalNotice notice)=>notice.Reason?.Split(':')[0]??"";
+    internal static string Subject(InternalNotice notice){string reason=notice.Reason??"";int at=reason.IndexOf(':');return at<0?"":reason[(at+1)..];}
+
+    private static readonly string[] messengers=["telegram","whatsapp","discord","slack","teams","viber","signal","messenger","skype","vkontakte","icq","max","wechat","line","element"];
+    // Only in a messenger is the headline a person.
+    internal static bool Messenger(InternalNotice notice)
+    {
+        if(notice.Kind!="external")return false;
+        // Whole words, so that "SignalRGB" or "Online" are not taken for a chat.
+        var words=(notice.Source??"").Split([' ','-','_','.','(',')'],StringSplitOptions.RemoveEmptyEntries);
+        return words.Any(word=>messengers.Contains(word,StringComparer.OrdinalIgnoreCase));
+    }
+
+    internal static (string Title,string Detail) Words(InternalNotice notice)
+    {
+        string detail=Localization.Text(notice.Detail);
+        if(notice.Kind=="downloads"&&notice.Files is [var path])
+        {
+            try
+            {
+                var file=new FileInfo(path);
+                if(file.Exists)
+                    return(Localization.Format("{0} is downloaded",file.Name),Localization.Format("{0}, folder “{1}”",ProgressText.Bytes(file.Length),file.Directory?.Name??""));
+            }
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException){/* The plain words below still say what arrived. */}
+        }
+        return(Localization.Text(notice.Title),detail);
+    }
+
+    internal static Brush Shade(Color tint,double opacity){var brush=new SolidColorBrush(Color.FromArgb((byte)Math.Round(opacity*255),tint.R,tint.G,tint.B));brush.Freeze();return brush;}
+    // Light of the alert's color from the lower left corner.
+    internal static Brush Light(Color tint)
+    {
+        Color At(double opacity)=>Color.FromArgb((byte)Math.Round(opacity*255),tint.R,tint.G,tint.B);
+        var brush=new RadialGradientBrush{Center=new(.08,1.1),GradientOrigin=new(.08,1.1),RadiusX=1.2,RadiusY=1.5,
+            GradientStops=new(){new(At(.34),0),new(At(.16),.31),new(At(0),.62)}};
+        brush.Freeze();return brush;
+    }
+}
+
+internal sealed record NoticeButton(string Caption,Action Run,bool Primary);
+
+// The alert itself, without the surface it lies on.
+internal sealed class NoticeCard
+{
+    internal const double Body=340,LineBody=298;
+    private const double FaceSize=42,LineFace=26;
+    private readonly TextBlock body;
+    private readonly FrameworkElement? unfold;
+    private readonly Border more;
+    private readonly TextBlock time,moreText;
+    private readonly Button close;
+    private readonly bool line;
+    private bool open;
+    internal Border Root {get;}
+    internal double Width=>line?LineBody:Body;
+    internal event Action? Activated;
+
+    internal NoticeCard(InternalNotice notice,string look,bool hideText,IReadOnlyList<NoticeButton> buttons,double side,Action dismiss)
+    {
+        var (tint,icon)=NoticeLook.For(notice);var (headline,detail)=NoticeLook.Words(notice);
+        if(hideText)detail=Localization.Text("New notification");
+        line=look==NoticeLook.Line;
+        var row=new Grid{MinHeight=line?LineFace:44};
+        row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        var face=Face(notice,tint,icon,line?LineFace:FaceSize);face.Margin=new(0,0,line?9:12,0);face.VerticalAlignment=line?VerticalAlignment.Center:VerticalAlignment.Top;row.Children.Add(face);
+        var title=IslandNoticeStyle.Text(headline,line?13:14.5);title.TextWrapping=TextWrapping.NoWrap;
+        body=IslandNoticeStyle.Text(detail,line?13:12.5,true);body.FontWeight=FontWeights.Normal;
+        body.LineHeight=17*Accessibility.TextScale;body.Visibility=detail.Length>0?Visibility.Visible:Visibility.Collapsed;
+        if(line)
+        {
+            // Name first, then as much of the message as fits on the same line.
+            var words=new DockPanel{VerticalAlignment=VerticalAlignment.Center};title.MaxWidth=LineBody*.5;title.Margin=new(0,0,8,0);
+            words.Children.Add(title);words.Children.Add(body);Grid.SetColumn(words,1);row.Children.Add(words);
+        }
+        else
+        {
+            var words=new StackPanel{VerticalAlignment=VerticalAlignment.Center};words.Children.Add(title);body.Margin=new(0,1,0,0);words.Children.Add(body);Grid.SetColumn(words,1);row.Children.Add(words);
+        }
+        time=IslandNoticeStyle.Text(Localization.Text("now"),11,true);time.FontWeight=FontWeights.Normal;time.Opacity=Accessibility.HighContrast?1:.55;
+        moreText=IslandNoticeStyle.Text("",11);moreText.FontWeight=FontWeights.Bold;
+        more=new Border{Child=moreText,CornerRadius=new(9),Padding=new(8,1,8,2),Background=UI.Brush("#1FFFFFFF"),Visibility=Visibility.Collapsed};
+        close=UI.CaptionButton("Dismiss",dismiss);close.Content=Icons.Create("x",10);close.Tag=new CornerRadius(10);
+        close.Width=close.Height=20;close.MinWidth=close.MinHeight=0;close.Padding=new(0);close.Margin=new(0);close.Visibility=Visibility.Collapsed;
+        var corner=new Grid{Margin=new(8,line?0:2,0,0),VerticalAlignment=line?VerticalAlignment.Center:VerticalAlignment.Top};
+        if(!line)corner.Children.Add(time);corner.Children.Add(more);corner.Children.Add(close);
+        foreach(FrameworkElement part in corner.Children)part.HorizontalAlignment=HorizontalAlignment.Right;
+        Grid.SetColumn(corner,2);row.Children.Add(corner);
+        var content=new StackPanel{Margin=new(side+(line?9:14),line?7:14,side+(line?12:16),line?7:14)};content.Children.Add(row);
+        if(buttons.Count>0)
+        {
+            var actions=new Grid{Margin=new(0,line?10:14,0,line?3:0)};
+            for(int i=0;i<buttons.Count;i++)
+            {
+                if(i>0)actions.ColumnDefinitions.Add(new(){Width=new(8)});
+                actions.ColumnDefinitions.Add(new());
+                var button=ActionButton(buttons[i],tint);Grid.SetColumn(button,i*2);actions.Children.Add(button);
+            }
+            content.Children.Add(actions);
+            if(line){actions.Visibility=Visibility.Collapsed;unfold=actions;}
+        }
+        Root=new Border{Child=content,Cursor=Cursors.Hand,Background=look==NoticeLook.Glow&&!Accessibility.HighContrast?NoticeLook.Light(tint):Brushes.Transparent};
+        AutomationProperties.SetName(Root,NotificationCenterText.Kind(notice)+": "+headline);
+        Root.MouseLeftButtonUp+=(_,e)=>{if(e.OriginalSource is DependencyObject source&&Inside<Button>(source))return;e.Handled=true;Activated?.Invoke();};
+        Root.MouseEnter+=(_,_)=>Unfold(true);Root.MouseLeave+=(_,_)=>Unfold(false);
+        Unfold(false);
+    }
+    // Waiting alerts are a number here and the edge of the next card below.
+    internal void Waiting(int count)
+    {
+        moreText.Text=count>0?Localization.Format("{0} more",count):"";
+        more.Visibility=count>0&&!open?Visibility.Visible:Visibility.Collapsed;
+        time.Visibility=count>0||open?Visibility.Collapsed:Visibility.Visible;
+    }
+    // Pointing at the alert shows the whole message, a close button and, on one line, the buttons.
+    internal void Unfold(bool value)
+    {
+        open=value;
+        body.TextWrapping=line&&!value?TextWrapping.NoWrap:TextWrapping.Wrap;
+        body.MaxHeight=body.LineHeight*(value?6:line?1:2);
+        close.Visibility=value?Visibility.Visible:Visibility.Collapsed;
+        if(unfold!=null){unfold.Visibility=value?Visibility.Visible:Visibility.Collapsed;if(value&&Motion.Enabled)Motion.Fade(unfold,1,160);}
+        bool waiting=moreText.Text.Length>0;more.Visibility=waiting&&!value?Visibility.Visible:Visibility.Collapsed;time.Visibility=waiting||value?Visibility.Collapsed:Visibility.Visible;
+    }
+
+    private static Button ActionButton(NoticeButton action,Color tint)
+    {
+        var button=UI.CaptionButton(action.Caption,action.Run);
+        IslandNoticeStyle.Pill(button,action.Primary);
+        button.Tag=new CornerRadius(12);button.Margin=new(0);button.Padding=new(8,0,8,0);button.HorizontalAlignment=HorizontalAlignment.Stretch;button.MinWidth=0;button.FontSize=12.5;
+        if(!Accessibility.HighContrast)
+        {
+            button.Background=action.Primary?NoticeLook.Shade(tint,.34):UI.Brush("#14FFFFFF");
+            button.Foreground=action.Primary?Brushes.White:UI.Brush("#E6E7EA");
+        }
+        return button;
+    }
+
+    private static FrameworkElement Face(InternalNotice notice,Color tint,string? icon,double size)
+    {
+        if(icon!=null)
+        {
+            var sign=Icons.Create(icon,size*.5,new SolidColorBrush(tint));sign.HorizontalAlignment=HorizontalAlignment.Center;sign.VerticalAlignment=VerticalAlignment.Center;
+            return new Border{Width=size,Height=size,CornerRadius=new(Math.Round(size*.36)),Background=Accessibility.HighContrast?Brushes.Transparent:NoticeLook.Shade(tint,.22),Child=sign};
+        }
+        if(!NoticeLook.Messenger(notice))return NoticeAvatar.Create(notice,size);
+        // A person: their initial, with the messenger on the corner.
+        var host=new Grid{Width=size,Height=size};
+        host.Children.Add(new Ellipse{Fill=Person(notice.Title)});
+        var letter=UI.Text(NoticeAvatar.Initial(notice.Title),size*.42);letter.FontWeight=FontWeights.Bold;letter.Foreground=Brushes.White;letter.HorizontalAlignment=HorizontalAlignment.Center;host.Children.Add(letter);
+        double badge=Math.Round(size*.43);
+        FrameworkElement logo=ExternalAppIcons.Get(notice.AppId) is {} image
+            ?new Image{Source=image,Stretch=Stretch.Uniform,Width=badge-2,Height=badge-2}:Icons.Create("chat",badge*.62);
+        logo.HorizontalAlignment=HorizontalAlignment.Center;logo.VerticalAlignment=VerticalAlignment.Center;
+        host.Children.Add(new Border
+        {
+            Width=badge+4,Height=badge+4,CornerRadius=new(badge*.35+2),BorderThickness=new(2),BorderBrush=UI.Brush("#1C1D1F"),Child=logo,
+            Background=ExternalAppIcons.Get(notice.AppId)==null?NoticeLook.Shade(tint,1):UI.Brush("#2A2D33"),
+            HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new(0,0,-5,-5)
+        });
+        return host;
+    }
+    private static readonly (int Light,int Deep)[] people=[(0xFFB38A,0xE0708F),(0x8FC7FF,0x5B7BE0),(0xA6E3B0,0x3F9E7C),(0xD9B3FF,0x8A63D2),(0xFFD98A,0xE08A4F),(0x8FE3E3,0x3E8FB0)];
+    private static Brush Person(string name)
+    {
+        int hash=0;foreach(char c in name.ToLowerInvariant())hash=unchecked(hash*31+c);
+        var (light,deep)=people[(int)((uint)hash%(uint)people.Length)];
+        Color At(int value)=>Color.FromRgb((byte)(value>>16),(byte)(value>>8),(byte)value);
+        var brush=new LinearGradientBrush(At(light),At(deep),new Point(.2,0),new Point(.8,1));brush.Freeze();return brush;
+    }
+    private static bool Inside<T>(DependencyObject source) where T:DependencyObject
+    {for(DependencyObject? node=source;node!=null;node=node is Visual?VisualTreeHelper.GetParent(node):LogicalTreeHelper.GetParent(node))if(node is T)return true;return false;}
+}

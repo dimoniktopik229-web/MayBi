@@ -29,6 +29,10 @@ public sealed partial class Settings
     public bool NotifyDownloads {get;set;}=true;
     public bool NotifyUpdates {get;set;}=true;
     public bool NotifyFailures {get;set;}=true;
+    public bool NotifyEvents {get;set;}=true;
+    // How an arriving alert looks (Glow, Calm, Line) and where it appears (Island, Card).
+    public string NoticeLook {get;set;}="Glow";
+    public string NoticePlace {get;set;}="Island";
     // Alerts other apps show in Windows (Claude, Telegram, ...). Off until the person turns it on.
     public bool ExternalNotifications {get;set;}
     public bool ExternalNotificationPopup {get;set;}=true;
@@ -163,6 +167,7 @@ public sealed partial class Settings
         if(Array.IndexOf(SettingsBackdrop.Choices,SettingsMaterial)<0)SettingsMaterial="";
         SettingsContentScale=Clamp(SettingsContentScale,MinSettingsContentScale,MaxSettingsContentScale,1);
         if(NotificationDelivery is not ("Notch" or "Windows" or "Both" or "Off"))NotificationDelivery="Notch";
+        NoticeLook=MayBi.NoticeLook.Normalize(NoticeLook);NoticePlace=MayBi.NoticeLook.Place(NoticePlace);
         ExternalNotificationMuted=(ExternalNotificationMuted??new()).Where(n=>!string.IsNullOrWhiteSpace(n)).Select(n=>n.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).TakeLast(1000).ToList();
         static double Clamp(double value,double min,double max,double fallback) => double.IsFinite(value) ? Math.Clamp(value,min,max) : fallback;
         TuckEdge=Clamp(TuckEdge,0,12,6);

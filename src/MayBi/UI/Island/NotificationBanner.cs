@@ -7,14 +7,18 @@ using System.Windows.Threading;
 
 namespace MayBi;
 
-// A new alert grows out of the closed dock as one short line (icon, source, title) and folds back
-// on its own. Hovering keeps it and unfolds the text and a few icon actions; clicking opens the
-// sender or the full card.
+// A new alert grows out of the closed dock, or appears as its own card below it, and leaves on its own.
+// Hovering keeps it and unfolds the whole message; clicking opens the sender or the full card.
 public sealed partial class OverlayWindow
 {
     private readonly DispatcherTimer bannerTimer=new(){Interval=TimeSpan.FromSeconds(6)};
     private bool bannerShowing,bannerTimerReady;
+    private NoticeCard? banner;
+    private NoticeCardWindow? noticeWindow;
+    private readonly Canvas noticeStack=new();
+    internal NoticeCardWindow? DiagnosticNoticeWindow=>DiagnosticRun?noticeWindow:null;
     internal bool NoticeBannerOpen=>bannerShowing && noticeShowing;
+    private bool NoticeWindowOpen=>noticeWindow?.IsVisible==true;
     internal static double BannerSeconds(Settings s)=>Math.Clamp(s.NotificationSeconds,4,12);
     private bool BannerBlocked=>userHidden || expanded || peeking || fileDragActive || dockEditing || PeekInteractionActive || FeedbackVisible || assistantOpen || commandOpen;
     private void QueueNoticeBanner()
@@ -29,57 +33,116 @@ public sealed partial class OverlayWindow
     {
         var notice=app.Notifications.Current;
         if(notice==null || app.Notifications.CurrentDisplayed || BannerBlocked || NoticeHeld)return;
+        if(app.Settings.NoticePlace==NoticeLook.Card && IsLoaded){ShowNoticeWindow(notice);return;}
         if(!bannerTimerReady){bannerTimerReady=true;bannerTimer.Tick+=(_,_)=>BannerTimeout();}
         HideNotice();noticeRevision=app.Notifications.CurrentRevision;
         StopHoverTimers();SetTucked(false);peeking=true;noticeShowing=true;bannerShowing=true;peekPanel.Visibility=Visibility.Collapsed;SyncAssistantVisibility();RefreshNoticeEdge();
         app.Notifications.MarkDisplayed();
-        bool hideText=notice.Kind=="external" && !app.Settings.ExternalNotificationText;
-        double width=Math.Max(260,PeekSurfaceWidth);
-        var row=new DockPanel();
-        row.Children.Add(NoticeGlyph(notice,28));
-        AddNoticeRepeats(row);
-        var senderName=IslandNoticeStyle.Text(NotificationCenterText.Kind(notice),11.5,true);
-        senderName.TextWrapping=TextWrapping.NoWrap;senderName.MaxWidth=width*.25;senderName.Margin=new(0,0,9,0);
-        row.Children.Add(senderName);
-        var headline=IslandNoticeStyle.Text(notice.Title,13);
-        headline.TextWrapping=TextWrapping.NoWrap;row.Children.Add(headline);
-        var more=new StackPanel{Visibility=Visibility.Collapsed,Margin=new(0,4,0,4)};
-        string line=hideText?Localization.Text("New notification"):notice.Detail;
-        if(line.Length>0)
-        {
-            var body=IslandNoticeStyle.Text(line,12.5,true);body.Margin=new(38,0,4,0);
-            body.LineHeight=18*Accessibility.TextScale;body.MaxHeight=body.LineHeight*3;
-            more.Children.Add(body);
-        }
-        var actions=new DockPanel{Margin=new(0,9,0,0)};
-        var left=new WrapPanel{ItemHeight=36};
-        void Right(Button button){DockPanel.SetDock(button,Dock.Right);actions.Children.Add(button);}
-        Right(NoticeAction("x","Dismiss",()=>CloseBanner(true)));
-        Right(NoticeAction("bell","View all notifications",()=>{CloseBanner(false);OpenNotificationCenter();}));
-        actions.Children.Add(left);
-        if(notice.Kind=="external"&&!string.IsNullOrEmpty(notice.AppId))left.Children.Add(NoticeAction("link","Open app",()=>ActivateBanner(notice),true));
-        else if(notice.Files?.Length>0&&System.IO.File.Exists(notice.Files[0]))
-        {
-            string path=notice.Files[0];
-            left.Children.Add(NoticeAction("file-text","Open downloaded file",()=>{if(!DiagnosticRun){OpenNoticeFile(path);CloseBanner(true);}},true));
-            left.Children.Add(NoticeAction("folder","Show in folder",()=>{if(!DiagnosticRun){RevealNoticeFile(path);CloseBanner(true);}}));
-        }
-        else left.Children.Add(NoticeAction("chevron-right","Open details",()=>ActivateBanner(notice),true));
-        more.Children.Add(actions);
-        var content=new StackPanel();content.Children.Add(row);content.Children.Add(more);
-        var hit=IslandNoticeStyle.Card(content,new(7,6,10,6));hit.Cursor=Cursors.Hand;
-        System.Windows.Automation.AutomationProperties.SetName(hit,NotificationCenterText.Kind(notice)+": "+notice.Title);
-        hit.MouseLeftButtonUp+=(_,e)=>{if(e.OriginalSource is DependencyObject source && IsInside(source,actions))return;e.Handled=true;ActivateBanner(notice);};
-        hit.MouseEnter+=(_,_)=>{PauseBanner(true);ExpandBanner(more,hit,true);};hit.MouseLeave+=(_,_)=>{PauseBanner(false);ExpandBanner(more,hit,false);};
-        PresentNoticeCard(hit,width);
+        banner=CreateNoticeCard(notice,surface.Notch?IslandMockupStyle.Shoulder:0);
+        banner.Root.MouseEnter+=(_,_)=>PauseBanner(true);banner.Root.MouseLeave+=(_,_)=>PauseBanner(false);
+        PresentNoticeCard(banner.Root,banner.Width+(surface.Notch?2*IslandMockupStyle.Shoulder:0),0);
+        RefreshNoticeStack();
         bannerTimer.Interval=TimeSpan.FromSeconds(BannerSeconds(app.Settings));StartBannerCountdown();
     }
-    private void ExpandBanner(FrameworkElement more,FrameworkElement hit,bool open)
+    private NoticeCard CreateNoticeCard(InternalNotice notice,double side)
     {
-        if(!NoticeBannerOpen||noticeCard!=hit)return;
-        more.Visibility=open?Visibility.Visible:Visibility.Collapsed;
-        if(open&&Motion.Enabled)Motion.Fade(more,1,160);
+        bool hideText=notice.Kind=="external" && !app.Settings.ExternalNotificationText;
+        var card=new NoticeCard(notice,app.Settings.NoticeLook,hideText,NoticeButtons(notice),side,()=>CloseBanner(true));
+        card.Waiting(app.Notifications.Count-1);card.Activated+=()=>ActivateBanner(notice);
+        return card;
     }
+    private void ShowNoticeWindow(InternalNotice notice)
+    {
+        if(noticeWindow==null)
+        {
+            noticeWindow=new(this);noticeWindow.TimedOut+=()=>CloseBanner(true);
+            noticeWindow.SizeChanged+=(_,_)=>PlaceNoticeWindow();
+            surface.ContourChanged+=()=>{if(NoticeWindowOpen)PlaceNoticeWindow();};
+            LocationChanged+=(_,_)=>{if(NoticeWindowOpen)PlaceNoticeWindow();};
+        }
+        app.Notifications.MarkDisplayed();
+        noticeWindow.Present(CreateNoticeCard(notice,0),app.Notifications.CurrentRevision,BannerSeconds(app.Settings),app.Notifications.Count-1);
+        PlaceNoticeWindow();
+    }
+    private void PlaceNoticeWindow()
+    {
+        if(noticeWindow==null)return;
+        var contour=surface.Contour.Bounds;bool below=app.Settings.DockEdge!="Bottom";
+        if(contour.IsEmpty||!IsVisible)contour=new(0,0,ActualWidth,0);
+        noticeWindow.Place(Left+contour.X+contour.Width/2,Top+(below?contour.Bottom:contour.Top),below);
+    }
+    // The next alerts show as edges under the island.
+    private void RefreshNoticeStack()
+    {
+        int waiting=Math.Max(0,app.Notifications.Count-1);
+        banner?.Waiting(waiting);
+        if(NoticeWindowOpen)noticeWindow!.Waiting(waiting);
+        if(noticeStack.Parent==null){root.Children.Insert(0,noticeStack);surface.ContourChanged+=PlaceNoticeStack;}
+        NoticeStack.Fill(noticeStack,NoticeBannerOpen&&app.Settings.DockEdge!="Bottom"?waiting:0);PlaceNoticeStack();
+    }
+    private void PlaceNoticeStack()
+    {
+        if(noticeStack.Children.Count==0)return;
+        var contour=surface.Contour.Bounds;if(contour.IsEmpty)return;
+        double shoulder=surface.Notch?IslandMockupStyle.Shoulder:0;
+        NoticeStack.Place(noticeStack,Math.Max(0,contour.Width-2*shoulder),contour.Height,contour.X+shoulder,contour.Y);
+    }
+
+    // At most two answers to an alert. Whatever has no action of its own can be opened or put away.
+    private NoticeButton[] NoticeButtons(InternalNotice notice)
+    {
+        string subject=NoticeLook.Subject(notice);long revision=app.Notifications.CurrentRevision;
+        NoticeButton Do(string caption,bool primary,Action? run=null)=>new(caption,()=>
+        {
+            if(revision!=app.Notifications.CurrentRevision)return;
+            CloseBanner(true);
+            if(run==null||DiagnosticRun)return;
+            try{run();}catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Could not do that"),ex.Message);}
+        },primary);
+        switch(notice.Kind)
+        {
+            case "external":
+                // Windows gives other programs no way to answer from here, so "Reply" opens the chat itself.
+                var read=Do("Mark as read",false,()=>{if(notice.ExternalIdentity is {} identity)ExternalNotificationDismiss.Try(identity,app.Settings.ExternalNotifications);});
+                if(string.IsNullOrEmpty(notice.AppId))return[read];
+                return[Do(NoticeLook.Messenger(notice)?"Reply":"Open",true,()=>ExternalAppLauncher.Open(notice.AppId)),read];
+            case "timer":return[Do("5 more minutes",false,()=>app.TryStartNamedTimer(subject.Length==0?null:subject,300)),Do("Done",true)];
+            case "focus":return[Do(subject=="break"?"Break":"Later",false),Do("Once more",true,app.StartFocusAgain)];
+            case "event":return[Do("Remind me later",false,()=>app.EventReminders.Later(subject)),Do("Open",true,()=>OpenFeaturePage("calendar"))];
+            case "event-complete" when app.Notifications.CanSnoozeCurrent:
+                return[new("Remind me later",()=>{if(!app.Notifications.SnoozeCurrent(revision,15,DateTimeOffset.UtcNow))CloseBanner(true);},false),Do("Done",true)];
+            case "downloads" when notice.Files is {Length:>0} files&&System.IO.File.Exists(files[0]):
+                return[Do("Show in folder",false,()=>RevealNoticeFile(files[0])),Do("Open",true,()=>OpenNoticeFile(files[0]))];
+            case "updates":
+                void Updates()=>app.ShowSettings("Updates");
+                if(subject=="available")return[Do("What's new",false,Updates),Do("Install update",true,Updates)];
+                return[Do("What's new",true,Updates)];
+            case "smart-warning":
+                switch(NoticeLook.Reason(notice))
+                {
+                    case "disk":return[Do("Later",false),Do("Free up space",true,()=>ShortcutService.Open(new(){Target="ms-settings:storagesense"}))];
+                    case "ram":return[Do("Later",false),Do("Take a look",true,()=>app.MayFinder?.ShowPanel("widget-ram"))];
+                    case "hung" when uint.TryParse(subject,out uint pid):return[Do("Close",false,()=>EndHungApp(pid,false)),Do("End this app",true,()=>EndHungApp(pid,true))];
+                }
+                return[Do("Hide",false)];
+            case "failure":return[Do("Hide",false),new("See details",()=>ActivateBanner(notice),true)];
+            default:return[];
+        }
+    }
+    // "Close" asks the window as its own cross does; "End app" stops the process like the dock menu.
+    private async void EndHungApp(uint pid,bool force)
+    {
+        try
+        {
+            await System.Threading.Tasks.Task.Run(()=>
+            {
+                var window=System.Linq.Enumerable.FirstOrDefault(DockWindowCatalog.Read(),w=>w.Pid==pid)??throw new InvalidOperationException(Localization.Text("This window is no longer available."));
+                if(force)DockProcessTermination.End(window);else DockWindowCatalog.Close(window);
+            });
+        }
+        catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Could not end application"),ex is InvalidOperationException?Localization.Text(ex.Message):Localization.Text("Windows denied the request or the application is no longer available."));}
+    }
+
     private static Button NoticeAction(string icon,string name,Action action,bool showLabel)
         =>NoticeAction(icon,name,action,showLabel?Localization.Text(name):null);
 
@@ -124,8 +187,6 @@ public sealed partial class OverlayWindow
         }
         catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Could not show file"),ex.Message);}
     }
-    private static bool IsInside(DependencyObject source,DependencyObject ancestor)
-    {for(var node=source;node!=null;node=node is Visual?VisualTreeHelper.GetParent(node):LogicalTreeHelper.GetParent(node))if(node==ancestor)return true;return false;}
     private void StartBannerCountdown(){bannerTimer.Stop();bannerTimer.Start();}
     private void PauseBanner(bool hovering)
     {
@@ -142,12 +203,13 @@ public sealed partial class OverlayWindow
     private void CloseBanner(bool showNext)
     {
         bannerTimer.Stop();
-        if(NoticeBannerOpen){Collapse();app.Notifications.Dismiss();}
+        if(NoticeWindowOpen){noticeWindow!.Dismiss();app.Notifications.Dismiss();}
+        else if(NoticeBannerOpen){Collapse();app.Notifications.Dismiss();}
         if(showNext)Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{if(!noticeShowing)QueueNoticeBanner();}));
     }
     private void ActivateBanner(InternalNotice notice)
     {
         if(notice.Kind=="external" && ExternalAppLauncher.Open(notice.AppId)){CloseBanner(true);return;}
-        bannerTimer.Stop();bannerShowing=false;Collapse();OpenNotice(true);
+        bannerTimer.Stop();bannerShowing=false;noticeWindow?.Dismiss();Collapse();OpenNotice(true);
     }
 }

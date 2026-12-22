@@ -133,8 +133,8 @@ public sealed partial class App
         {
             Tools?.RecordLocalActivity("timer-finished");
             if(TimerUnlockReminders.TryDefer(Session,timer,timerLockedSince,Settings.NotifyTimer))continue;
-            PostNotice(timer.Name.Length==0?new("timer","Timer finished","Your timer has finished."):
-                new("timer","Timer finished",timer.Name));
+            string length=Localization.Format("Timer for {0}",ProgressText.TimeWords(timer.Clock.DurationSeconds));
+            PostNotice(new("timer",Localization.Text("Time's up"),timer.Name.Length==0?length:timer.Name,Reason:"timer:"+timer.Name));
             playSound|=timer.PlaySound;
         }
         if(playSound&&Settings.NotifyTimer&&!NotificationPolicy.Quiet(Settings,now))CountdownAudio.Play(Settings);
