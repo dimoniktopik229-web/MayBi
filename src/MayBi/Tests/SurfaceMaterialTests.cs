@@ -132,6 +132,16 @@ internal static class SurfaceMaterialTests
                 finally{MayFinderGlass.DeleteObject(region);}
             }
         });
+        test("Liquid glass ignores overlays that do not hide the desktop but still yields to real windows",()=>
+        {
+            Assert(LiquidGlass.SeeThrough("Chrome_WidgetWin_1",0x80000|0x8|0x80,"Discord",255),"A tool overlay switched the island glass off.");
+            Assert(LiquidGlass.SeeThrough("CEF-OSC-WIDGET",0x08000000|0x80000,"NVIDIA Overlay",null),"A no-activate overlay switched the island glass off.");
+            Assert(LiquidGlass.SeeThrough("AnyLayer",0x80000,"Widgets",0),"An invisible layered window switched the island glass off.");
+            Assert(LiquidGlass.SeeThrough("Shell_TrayWnd",0,"explorer",null),"The taskbar switched the island glass off.");
+            Assert(LiquidGlass.SeeThrough("HwndWrapper[MayBi.WallpaperWeb;;1]",0,"MayBi.WallpaperWeb",null),"MayBi's own wallpaper helper switched the island glass off.");
+            Assert(!LiquidGlass.SeeThrough("Chrome_WidgetWin_1",0x100,"chrome",null),"A browser window under the island did not count as covering the desktop.");
+            Assert(!LiquidGlass.SeeThrough("Notepad",0x80000,"notepad",255),"An opaque layered app window did not count as covering the desktop.");
+        });
         test("Glass material keeps alpha and nested cards are lighter than the island",()=>
         {
             var tile=(SolidColorBrush)SurfaceMaterial.GlassTile;var island=(SolidColorBrush)SurfaceMaterial.GlassIsland;
