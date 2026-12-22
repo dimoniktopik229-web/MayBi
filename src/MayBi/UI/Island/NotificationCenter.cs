@@ -18,8 +18,8 @@ internal static class NotificationCenterText
         if(age<TimeSpan.FromDays(1))return Localization.Format("{0} h ago",(int)age.TotalHours);
         return at.ToLocalTime().ToString("dd MMM HH:mm",Localization.DisplayCulture);
     }
-    internal static string Kind(InternalNotice notice)=>notice.Kind=="external"?notice.Source??Localization.Text("App"):!string.IsNullOrWhiteSpace(notice.Source)&&notice.Kind=="downloads"?notice.Source:Localization.Text(notice.Kind switch{"timer"=>"Timer","focus"=>"Focus","downloads"=>"Downloads","updates"=>"Update","game"=>"Game mode",_=>"MayBi"});
-    internal static string Icon(string kind)=>kind switch{"timer"=>"timer","focus"=>"focus","downloads"=>"folder","updates"=>"refresh","game"=>"gamepad",_=>"bell"};
+    internal static string Kind(InternalNotice notice)=>notice.Kind=="external"?notice.Source??Localization.Text("App"):!string.IsNullOrWhiteSpace(notice.Source)&&notice.Kind=="downloads"?notice.Source:Localization.Text(notice.Kind switch{"timer"=>"Timer","focus"=>"Focus","downloads"=>"Downloads","updates"=>"Update","game"=>"Game mode","weather"=>"Weather",_=>"MayBi"});
+    internal static string Icon(string kind)=>kind switch{"timer"=>"timer","focus"=>"focus","downloads"=>"folder","updates"=>"refresh","game"=>"gamepad","weather"=>"weather",_=>"bell"};
 }
 
 // Keep the existing history window, disclosure automation and filter state. Scope

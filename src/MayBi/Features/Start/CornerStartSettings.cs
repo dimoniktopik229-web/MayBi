@@ -42,6 +42,8 @@ public sealed partial class Settings
         StartSectionOrder=StartSections.Join(StartSections.Parse(StartSectionOrder));
         NormalizeStartBackground();
         StartMenuIconStyle=CornerStartIcon.Normalize(StartMenuIconStyle);
+        StartPetOutfit=MayBi.StartPetOutfit.Normalize(StartPetOutfit);
+        StartPetAccessory=SparkAccessories.Normalize(StartPetAccessory);
         StartMenuWidth=StartMenuWidth>0?Math.Clamp(StartMenuWidth,CornerStartLayout.MinimumSize.Width,CornerStartLayout.MaximumSize.Width):0;
         StartMenuHeight=StartMenuHeight>0?Math.Clamp(StartMenuHeight,CornerStartLayout.MinimumSize.Height,CornerStartLayout.MaximumSize.Height):0;
         if(Array.IndexOf(CornerStartLayout.Corners,StartMenuCorner)<0)StartMenuCorner="BottomRight";

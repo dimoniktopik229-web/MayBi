@@ -165,9 +165,16 @@ internal sealed partial class CornerStartWindow
             int columns=PinnedColumns(viewportWidth);
             double width=user?Math.Floor(available/columns):CornerStartVisual.ToolWidth(available);var items=new WrapPanel();
             // Two or three rows on home, with the last place left for managing the pins.
+            // Pins in a folder share one tile; a search lists every pin on its own.
+            var folders=user&&query.Length==0?ShortcutFolders.Group(groupEntries.Where(a=>a.Saved!=null).Select(a=>a.Saved!)):null;
+            if(folders!=null)groupEntries=groupEntries.Where(a=>folders.Any(t=>ReferenceEquals(t.Items[0],a.Saved))).ToArray();
             var shown=home?groupEntries.Take(columns*PinnedRows(viewportHeight)-1).ToArray():groupEntries;
             foreach(var entry in shown)
             {
+                if(folders?.FirstOrDefault(t=>ReferenceEquals(t.Items[0],entry.Saved)) is {IsFolder:true} folder)
+                {
+                    items.Children.Add(FolderTile(folder,width,Ink,null,true));continue;
+                }
                 var button=UI.Button(entry.User?entry.Name:Localization.Text(entry.Name),()=>Run(entry.Open));
                 button.Width=width-(user?0:6);button.Margin=user?new(0):new(0,0,6,6);button.ToolTip=entry.User?entry.Name:Localization.Text(entry.Name);button.Tag=new CornerRadius(user?14:12);
                 var icon=!user?StartLineIcons.Create(entry.Name=="MayBi tools"?"grid":StartLineIcons.Tool(entry.Icon),25,Ink):StartGlyphs.Create(StartGlyphs.Kind(entry.Saved,entry.Icon),28);var iconHost=new Grid();iconHost.Children.Add(icon);
@@ -215,8 +222,10 @@ internal sealed partial class CornerStartWindow
         if(!StartContent.ShowPinned(settings,settings.Shortcuts.Count))return group;
         group.Children.Add(SectionHeader("Pinned apps","All apps",null,palette));
         int columns=PinnedColumns(available+87);double width=Math.Floor(available/columns);var items=new WrapPanel();
-        foreach(var shortcut in settings.Shortcuts.Take(columns*PinnedRows(CornerStartVisual.Preferred(settings).Height)-1))
+        foreach(var tile in ShortcutFolders.Group(settings.Shortcuts).Take(columns*PinnedRows(CornerStartVisual.Preferred(settings).Height)-1))
         {
+            if(tile.IsFolder){items.Children.Add(FolderTile(tile,width,palette.Ink,palette.Tile,false));continue;}
+            var shortcut=tile.Items[0];
             var button=UI.Button(shortcut.Name,()=>{});button.Width=width;button.Margin=new(0);button.Tag=new CornerRadius(14);
             var glyph=StartGlyphs.Create(StartGlyphs.Kind(shortcut,"arrow"),28);var host=new Grid();host.Children.Add(glyph);
             if(!StartGlyphs.Custom(shortcut)){var icon=new ShortcutIcon(shortcut){HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};icon.AvailabilityChanged+=loaded=>glyph.Visibility=loaded?Visibility.Hidden:Visibility.Visible;host.Children.Add(icon);}
@@ -227,6 +236,27 @@ internal sealed partial class CornerStartWindow
         var plus=new Grid();plus.Children.Add(Icons.Create("plus",20,palette.Ink));
         var label=UI.Text(Localization.Text("More"),11,palette.Ink);label.TextWrapping=TextWrapping.NoWrap;PinnedTile(more,plus,label,palette.Tile);items.Children.Add(more);
         group.Children.Add(items);return group;
+    }
+    // Four small icons stand for the folder; a click lists what is inside.
+    private static Button FolderTile(ShortcutFolders.Tile folder,double width,Brush ink,Brush? fill,bool live)
+    {
+        var button=UI.Button(folder.Folder,()=>{});button.Width=width;button.Margin=new(0);button.Tag=new CornerRadius(14);button.ToolTip=folder.Folder;
+        var small=new System.Windows.Controls.Primitives.UniformGrid{Rows=2,Columns=2,Width=30,Height=30};
+        foreach(var item in folder.Items.Take(4))small.Children.Add(StartGlyphs.Create(StartGlyphs.Kind(item,"arrow"),13));
+        var host=new Grid();host.Children.Add(small);
+        var name=UI.Text(folder.Folder,11,ink);name.TextTrimming=TextTrimming.CharacterEllipsis;name.TextWrapping=TextWrapping.NoWrap;
+        PinnedTile(button,host,name,fill);
+        if(live)button.Click+=(_,_)=>
+        {
+            var menu=new ContextMenu{PlacementTarget=button,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};
+            foreach(var saved in folder.Items)
+            {
+                var item=new MenuItem{Header=new TextBlock{Text=saved.Name},Icon=StartGlyphs.Create(StartGlyphs.Kind(saved,"arrow"),17)};
+                item.Click+=(_,_)=>ShortcutService.Open(saved);menu.Items.Add(item);
+            }
+            menu.IsOpen=true;
+        };
+        return button;
     }
     private void RenderChips(bool visible)
     {

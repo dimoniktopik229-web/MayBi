@@ -27,7 +27,7 @@ internal sealed partial class AssistantOrb
     }
     private static readonly ImageSource sparkBody=SparkImage("body"),sparkFace=SparkImage("faceplate"),sparkAntenna=SparkImage("antenna"),sparkLeftFoot=SparkImage("left-foot"),sparkRightFoot=SparkImage("right-foot"),sparkArm=SparkImage("arm-broad");
     private static readonly Brush sparkScreen=Ink("#151618"),sparkAmber=Ink("#FFC86F");
-    private static Rect SparkRect(double x,double y,double width,double height)=>new(x/12.78,y/12.3,width/12.78,height/12.3);
+    internal static Rect SparkRect(double x,double y,double width,double height)=>new(x/12.78,y/12.3,width/12.78,height/12.3);
     private void DrawSpark(DrawingContext dc)
     {
         double size=Math.Min(ActualWidth,ActualHeight);if(size<=0)return;

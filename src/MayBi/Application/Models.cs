@@ -17,6 +17,9 @@ public sealed class Shortcut
     public string Name { get; set; } = "";
     public string Target { get; set; } = "";
     public string? AppId { get; set; }
+    // Name of the folder this pin sits in on Start; empty means it stands on its own.
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Folder { get; set; }
 }
 public sealed partial class Settings
 {

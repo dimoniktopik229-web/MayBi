@@ -177,7 +177,8 @@ internal static class SelfTests
         MediaExperienceTests.Run(Test);
         AutoTuckTests.Run((name,result)=>Test("Auto tuck: "+name,()=>Assert(result)));
         StartSectionTests.Run((name,result)=>Test("Start sections: "+name,()=>Assert(result)));
-        NotificationCenterTests.Run((name,result)=>Test("Notification center: "+name,()=>Assert(result)));
+        MockupGapTests.Run((name,result)=>Test("Mockups: "+name,()=>Assert(result)));
+            NotificationCenterTests.Run((name,result)=>Test("Notification center: "+name,()=>Assert(result)));
         ExternalNotificationDismissTests.Run((name,result)=>Test("Notification dismiss: "+name,()=>Assert(result)));
         OwnedPopupTests.Run((name,result)=>Test("Island popups: "+name,()=>Assert(result)));
         PeekInteractionTests.Run((name,result)=>Test("Peek: "+name,()=>Assert(result)));

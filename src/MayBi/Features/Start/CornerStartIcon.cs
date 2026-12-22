@@ -41,7 +41,13 @@ internal static class CornerStartIcon
         string style=Normalize(settings.StartMenuIconStyle);
         FrameworkElement visual;
         if(style==SparkStyle)
-            visual=new CornerStartSpark(size);
+        {
+            WeatherSnapshot? weather=null;
+            if(settings.StartPetOutfit=="Island")
+                try{weather=(Application.Current as App)?.Weather?.Saved(settings);}
+                catch(Exception ex) when(ex is InvalidOperationException or FormatException){}
+            visual=new CornerStartSpark(size){Accessory=StartPetOutfit.Resolve(settings,DateTime.Now,DateTimeOffset.UtcNow,weather)};
+        }
         else if(style=="Concept10")
         {
             if(concept10==null)
