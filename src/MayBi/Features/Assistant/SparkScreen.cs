@@ -107,16 +107,22 @@ internal sealed partial class AssistantOrb
     // Below this size a badge would be two pixels wide, so plain large digits are drawn instead.
     internal const double SparkBadgeSize=40;
     private static Brush SparkFaceInk(SparkFace face)=>face switch{SparkFace.Notice=>sparkBlue,SparkFace.Ready=>sparkGreen,SparkFace.Alarm=>sparkAlarm,_=>sparkAmber};
-    private static void SparkPixels(DrawingContext dc,Brush ink,string[] rows,double x,double y,double px)
+    private static readonly Dictionary<string[],Geometry> sparkGlyphs=new(ReferenceEqualityComparer.Instance);
+    // One geometry per glyph: separate rows would leave hairlines between scaled pixels.
+    private static Geometry SparkGlyph(string[] rows)
     {
-        // One rectangle per run keeps seams out of small, scaled glyphs.
-        for(int row=0;row<rows.Length;row++)for(int from=0;from<rows[row].Length;from++)
+        if(sparkGlyphs.TryGetValue(rows,out var known))return known;
+        var shape=new StreamGeometry{FillRule=FillRule.Nonzero};
+        using(var path=shape.Open())for(int row=0;row<rows.Length;row++)for(int from=0;from<rows[row].Length;from++)
         {
             if(rows[row][from]!='1')continue;
-            int to=from;while(to+1<rows[row].Length&&rows[row][to+1]=='1')to++;
-            dc.DrawRectangle(ink,null,new Rect(x+from*px,y+row*px,(to-from+1)*px,px+.05));from=to;
+            int to=from+1;while(to<rows[row].Length&&rows[row][to]=='1')to++;
+            path.BeginFigure(new(from,row),true,true);path.PolyLineTo([new(to,row),new(to,row+1),new(from,row+1)],false,false);from=to;
         }
+        shape.Freeze();return sparkGlyphs[rows]=shape;
     }
+    private static void SparkPixels(DrawingContext dc,Brush ink,string[] rows,double x,double y,double px)
+    {dc.PushTransform(new MatrixTransform(px,0,0,px,x,y));dc.DrawGeometry(ink,null,SparkGlyph(rows));dc.Pop();}
     private static string[][] SparkNumber(int value,int limit)
     {
         if(value>limit)return limit<10?[sparkDigits[9],sparkPlus]:[sparkDigits[9],sparkDigits[9]];
