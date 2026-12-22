@@ -41,6 +41,18 @@ internal static class ForegroundGameTests
                 Assert(!ForegroundGamePolicy.IsGame(Evidence(player) with{CoversScreen=true,ExclusiveFullscreen=true,KnownToWindows=true},()=>[]),"Fullscreen video started game mode: "+player);
             Assert(!ForegroundGamePolicy.IsGame(Evidence(@"C:\Java\bin\javaw.exe","SunAwtFrame"),()=>[]),"An ordinary Java window became a game");
         });
+        test("Games with anti-cheat or administrator rights are recognised, browsers and players never",()=>
+        {
+            // The modules of such games cannot be read, so the folder beside the executable is the evidence.
+            Assert(ForegroundGamePolicy.Reason(Evidence(@"D:\Games\Arena\Arena.exe") with{AntiCheat=true},()=>[])=="Anti-cheat","An anti-cheat game was missed");
+            Assert(ForegroundGamePolicy.Reason(Evidence(@"D:\Steam\steamapps\common\Arena\Arena.exe") with{AntiCheat=true},()=>[])=="Steam library","An anti-cheat Steam game lost its library");
+            Assert(ForegroundGamePolicy.Reason(Evidence(@"D:\Games\Arena\Arena.exe"),()=>["UnityPlayer.dll","EOSSDK-Win64-Shipping.dll"])!=null,"Shipped engine libraries were ignored");
+            Assert(!ForegroundGamePolicy.IsGame(Evidence(@"D:\Games\Arena\CrashReporter.exe") with{AntiCheat=true},()=>[]),"A crash reporter became a game");
+            Assert(!ForegroundGamePolicy.IsGame(Evidence(@"D:\Games\Arena\ArenaLauncher.exe") with{AntiCheat=true},()=>[]),"A launcher became a game");
+            foreach(string player in new[]{@"C:\Apps\chrome.exe",@"C:\Apps\msedge.exe",@"C:\Apps\firefox.exe",@"C:\VLC\vlc.exe",@"C:\mpv\mpv.exe"})
+                Assert(!ForegroundGamePolicy.IsGame(Evidence(player) with{AntiCheat=true,CoversScreen=true,ExclusiveFullscreen=true},
+                    ()=>["UnityPlayer.dll","steam_api64.dll","EOSSDK-Win64-Shipping.dll","d3d11.dll"]),"A fullscreen browser or player became a game: "+player);
+        });
         test("Standalone World of Tanks is recognised without Steam modules or fullscreen geometry",()=>
         {
             int reads=0;

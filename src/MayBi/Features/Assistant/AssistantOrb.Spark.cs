@@ -27,7 +27,7 @@ internal sealed partial class AssistantOrb
     }
     private static readonly ImageSource sparkBody=SparkImage("body"),sparkFace=SparkImage("faceplate"),sparkAntenna=SparkImage("antenna"),sparkLeftFoot=SparkImage("left-foot"),sparkRightFoot=SparkImage("right-foot"),sparkArm=SparkImage("arm-broad");
     private static readonly Brush sparkScreen=Ink("#151618"),sparkAmber=Ink("#FFC86F");
-    private static Rect SparkRect(double x,double y,double width,double height)=>new(x/12.78,y/12.3,width/12.78,height/12.3);
+    internal static Rect SparkRect(double x,double y,double width,double height)=>new(x/12.78,y/12.3,width/12.78,height/12.3);
     private void DrawSpark(DrawingContext dc)
     {
         double size=Math.Min(ActualWidth,ActualHeight);if(size<=0)return;
@@ -37,7 +37,7 @@ internal sealed partial class AssistantOrb
         bool scene=sceneCue!=null&&p<1;
         bool walking=scene&&sceneCue is PetCue.Drag or PetCue.IdlePlay or PetCue.IslandWalk;
         double step=walking&&animate?Math.Sin(p*Math.PI*8):0;
-        bool sleeping=scene&&sceneCue==PetCue.Idle;
+        bool sleeping=scene&&sceneCue==PetCue.Idle||asleep&&!scene&&state==AssistantState.Idle&&!pressed;
         bool happy=state is not (AssistantState.Thinking or AssistantState.Error) && (music||preferences?.PetEditorMood=="Happy"||scene&&sceneCue is PetCue.Wake or PetCue.AppLaunch or PetCue.Music or PetCue.TimerCancel or PetCue.TimerFinished or PetCue.TimerResume);
         bool surprised=pressed||state is AssistantState.Listening or AssistantState.Approval||scene&&sceneCue is PetCue.Notification or PetCue.TimerStart or PetCue.WindowMaximized;
         bool puzzled=scene&&sparkPoke&&sparkPuzzled;
@@ -45,6 +45,7 @@ internal sealed partial class AssistantOrb
         surprised|=timerUrgent;
         happy|=scene&&sceneCue==PetCue.TimerFinished;
         bool curious=hovered||preferences?.PetEditorMood=="Curious";
+        if(asleep&&sleeping)happy=false;
         bool focused=state is AssistantState.Thinking or AssistantState.Error||scene&&sceneCue is PetCue.CpuPeak or PetCue.Search or PetCue.Drag;
         Brush ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:state==AssistantState.Error?errorEdge:sparkAmber;
         dc.PushTransform(new ScaleTransform(size/100,size/100));

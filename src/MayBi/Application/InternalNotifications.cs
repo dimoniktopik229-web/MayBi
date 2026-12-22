@@ -73,7 +73,7 @@ internal sealed partial class InternalNotifications
     }
     internal event Action? Changed;
     private void Publish(){SaveHistory();try{Changed?.Invoke();}catch{/* Never notify about notification-delivery failures. */}}
-    internal static bool Enabled(Settings s,string kind)=>kind switch{"test" or "smart-warning" or "event-complete"=>true,"external"=>s.ExternalNotifications,"timer"=>s.NotifyTimer,"focus"=>s.NotifyFocus,"downloads"=>s.NotifyDownloads,"updates"=>s.NotifyUpdates,"game"=>s.GameBoostIslandNotice,_=>s.NotifyFailures};
+    internal static bool Enabled(Settings s,string kind)=>kind switch{"test" or "smart-warning" or "event-complete"=>true,"external"=>s.ExternalNotifications,"timer"=>s.NotifyTimer,"focus"=>s.NotifyFocus,"downloads"=>s.NotifyDownloads,"updates"=>s.NotifyUpdates,"game"=>s.GameBoostIslandNotice,"weather"=>s.WeatherRainWarning,_=>s.NotifyFailures};
     internal static (bool Notch,bool Windows) Route(string mode,bool hidden)=>mode switch{"Windows"=>(false,true),"Both"=>(!hidden,true),"Off"=>(false,false),_=>(!hidden,hidden)};
     internal void Post(Settings settings,InternalNotice notice,bool hidden,Action<InternalNotice> windows,DateTimeOffset now,bool insideOnly=false)
     {
@@ -124,4 +124,10 @@ internal sealed partial class InternalNotifications
     internal void Dismiss()=>DismissAt(DateTimeOffset.UtcNow);
     private void DismissAt(DateTimeOffset now){if(queue.Count>0){queue.RemoveAt(0);if(queue.Count>0)queue[0]=queue[0] with{At=now};Publish();}}
     internal void Clear(){queue.Clear();Publish();}
+    // Moves the first waiting alert that matches to the front.
+    internal void Promote(Func<InternalNotice,bool> wanted)
+    {
+        int index=queue.FindIndex(item=>wanted(item.Notice));if(index<=0)return;
+        var item=queue[index] with{At=DateTimeOffset.UtcNow};queue.RemoveAt(index);queue.Insert(0,item);Publish();
+    }
 }

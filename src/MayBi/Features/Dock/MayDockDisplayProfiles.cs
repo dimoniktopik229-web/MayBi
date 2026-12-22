@@ -37,6 +37,7 @@ public partial interface IMayDockSurfaceSettings
     List<Shortcut> MayDockPins {get;set;}
     bool MayStageEnabled {get;set;}
     bool MayStageIncludeMinimized {get;set;}
+    bool MayStageIncludeOpen {get;set;}
     bool MayStageHideActive {get;set;}
     string MayStageMonitor {get;set;}
     string MayStageEdge {get;set;}
@@ -98,6 +99,7 @@ public sealed partial class MayDockDisplayProfile:IMayDockSurfaceSettings
     public List<Shortcut> MayDockPins {get;set;}=DockPinPolicy.Defaults();
     public bool MayStageEnabled {get;set;}=true;
     public bool MayStageIncludeMinimized {get;set;}=true;
+    public bool MayStageIncludeOpen {get;set;}=true;
     public bool MayStageHideActive {get;set;}=true;
     public string MayStageMonitor {get;set;}="";
     public string MayStageEdge {get;set;}="Right";
