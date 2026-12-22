@@ -20,6 +20,30 @@ internal static class ForcedHidePolicy
         .Where(part=>Array.IndexOf(Kinds,part)>=0).ToHashSet(StringComparer.Ordinal);
     internal static string JoinKinds(IReadOnlySet<string> kinds)=>string.Join(",",Kinds.Where(kinds.Contains));
 
+    internal static readonly string[] PassKinds=["Calls","Alarms","Important","Downloads"];
+    internal static HashSet<string> ParsePass(string? text)=>(text??"").Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries)
+        .Where(part=>Array.IndexOf(PassKinds,part)>=0).ToHashSet(StringComparer.Ordinal);
+    internal static string JoinPass(IReadOnlySet<string> kinds)=>string.Join(",",PassKinds.Where(kinds.Contains));
+
+    // Windows does not mark a mirrored alert as a call, so a call is recognised by
+    // a calling program together with the words such an alert carries.
+    private static readonly string[] CallApps=["phone","yourphone","whatsapp","telegram","skype","teams","zoom","discord","viber","facetime"];
+    private static readonly string[] CallWords=["incoming call","incoming video call","is calling","video call","voice call","входящий вызов","входящий звонок","видеозвонок","аудиозвонок","звонит"];
+
+    // Whether an alert may arrive while MayBi is hidden. A test the person asked for always may.
+    internal static bool Passes(Settings s,InternalNotice notice)
+    {
+        if(notice.Kind=="test")return true;
+        var chosen=ParsePass(s.ForcedHidePass);
+        bool external=notice.Kind=="external";
+        string app=(notice.AppId??"")+" "+(notice.Source??""),text=notice.Title+" "+notice.Detail;
+        bool Has(string value,string part)=>value.Contains(part,StringComparison.OrdinalIgnoreCase);
+        return chosen.Contains("Alarms")&&(notice.Kind is "timer" or "focus"||external&&Has(app,"WindowsAlarms"))||
+            chosen.Contains("Downloads")&&notice.Kind=="downloads"||
+            chosen.Contains("Calls")&&external&&CallApps.Any(item=>Has(app,item))&&CallWords.Any(item=>Has(text,item))||
+            chosen.Contains("Important")&&external&&s.ImportantPeople.Any(name=>Has(notice.Title,name));
+    }
+
     private static string Name(string executable)=>Path.GetFileNameWithoutExtension(executable.Replace('/','\\').Split('\\')[^1]).ToLowerInvariant();
 
     // Windows does not say whether a browser tab plays video or only sound,

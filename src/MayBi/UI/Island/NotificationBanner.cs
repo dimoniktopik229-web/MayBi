@@ -20,14 +20,15 @@ public sealed partial class OverlayWindow
     private void QueueNoticeBanner()
     {
         if(DiagnosticRun && !DiagnosticBanners)return;
-        if(app.Notifications.Current==null || app.Notifications.CurrentDisplayed || BannerBlocked)return;
+        PromotePassingNotice();
+        if(app.Notifications.Current==null || app.Notifications.CurrentDisplayed || BannerBlocked || NoticeHeld)return;
         Dispatcher.BeginInvoke(DispatcherPriority.Background,ShowNoticeBanner);
     }
     internal bool DiagnosticBanners { get; set; }
     internal void ShowNoticeBanner()
     {
         var notice=app.Notifications.Current;
-        if(notice==null || app.Notifications.CurrentDisplayed || BannerBlocked)return;
+        if(notice==null || app.Notifications.CurrentDisplayed || BannerBlocked || NoticeHeld)return;
         if(!bannerTimerReady){bannerTimerReady=true;bannerTimer.Tick+=(_,_)=>BannerTimeout();}
         HideNotice();noticeRevision=app.Notifications.CurrentRevision;
         StopHoverTimers();SetTucked(false);peeking=true;noticeShowing=true;bannerShowing=true;peekPanel.Visibility=Visibility.Collapsed;SyncAssistantVisibility();RefreshNoticeEdge();

@@ -14,6 +14,13 @@ public sealed partial class Settings
     public string ForcedHideKinds {get;set;}="FullscreenVideo,Games";
     // Programs the island always tucks away over: full .exe paths or bare file names.
     public List<string> HideOverApps {get;set;}=new();
+    // What happens while forced hiding is at work; none of it matters while the mode is "Off".
+    // False leaves the dock, MayFinder and capsules in place and tucks only the island.
+    public bool ForcedHideSurfaces {get;set;}=true;
+    // Comma separated ids from ForcedHidePolicy.PassKinds: these arrive at once, the rest wait.
+    public string ForcedHidePass {get;set;}="Calls,Alarms,Important";
+    // Names that make a mirrored alert important when they appear in its title.
+    public List<string> ImportantPeople {get;set;}=new();
     public bool PetSleepEnabled {get;set;}
     public string PetSleepStart {get;set;}="23:00";
     public string PetSleepEnd {get;set;}="07:00";
@@ -24,6 +31,9 @@ public sealed partial class Settings
         ForcedHideKinds=ForcedHidePolicy.JoinKinds(ForcedHidePolicy.ParseKinds(ForcedHideKinds));
         HideOverApps=(HideOverApps??new()).Where(item=>!string.IsNullOrWhiteSpace(item)&&item.Length<=1024)
             .Select(item=>item.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Take(40).ToList();
+        ForcedHidePass=ForcedHidePolicy.JoinPass(ForcedHidePolicy.ParsePass(ForcedHidePass));
+        ImportantPeople=(ImportantPeople??new()).Where(item=>!string.IsNullOrWhiteSpace(item))
+            .Select(item=>item.Trim()).Where(item=>item.Length is >=2 and <=80).Distinct(StringComparer.OrdinalIgnoreCase).Take(40).ToList();
         if(!LocalRulePolicy.Time(PetSleepStart,out _))PetSleepStart="23:00";
         if(!LocalRulePolicy.Time(PetSleepEnd,out _))PetSleepEnd="07:00";
     }

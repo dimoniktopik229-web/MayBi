@@ -8,7 +8,8 @@ using Forms=System.Windows.Forms;
 namespace MayBi;
 
 internal sealed record VisibilitySnapshot(long Sequence,long Timestamp,IntPtr Foreground,IntPtr ExternalForeground,IntPtr RuleWindow,
-    Rect Frame,Rect WindowBounds,string Monitor,bool Maximized,bool Eligible,bool Game=false,bool FullscreenManaged=false,bool FullscreenRevealed=false,bool Captioned=false)
+    Rect Frame,Rect WindowBounds,string Monitor,bool Maximized,bool Eligible,bool Game=false,bool FullscreenManaged=false,bool FullscreenRevealed=false,bool Captioned=false,
+    bool Forced=false,bool ForcedTuck=false)
 {
     internal static readonly VisibilitySnapshot Empty=new(0,0,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero,Rect.Empty,Rect.Empty,"",false,false);
     internal bool GameOn(Forms.Screen screen)=>GameOn(screen.DeviceName);
@@ -113,11 +114,13 @@ internal sealed class VisibilityCoordinator:IDisposable
         bool manual=app.Settings.VideoModeEnabled&&app.Settings.VideoHideSurfaces&&snapshot.Eligible;
         // No monitor lookup is needed on the normal captioned/disabled path.
         bool forced=app.Settings.ForcedHideMode!="Off"&&snapshot.Eligible&&ForcedHidden(snapshot);
-        manual|=forced;
+        // With "hide the other panels" off, only the island leaves and nothing is masked.
+        bool tuckOnly=forced&&!app.Settings.ForcedHideSurfaces&&!manual;
+        manual|=forced&&!tuckOnly;
         var screen=manual||app.Settings.HideFullscreen&&snapshot.Eligible&&!snapshot.Captioned?Array.Find(Forms.Screen.AllScreens,item=>item.DeviceName==snapshot.Monitor):null;
-        bool managed=screen!=null&&(manual||app.Settings.HideFullscreen&&!snapshot.Captioned&&(snapshot with{FullscreenRevealed=false}).Covers(screen,true,false));
+        bool managed=screen!=null&&!tuckOnly&&(manual||app.Settings.HideFullscreen&&!snapshot.Captioned&&(snapshot with{FullscreenRevealed=false}).Covers(screen,true,false));
         fullscreen.Prepare(managed?snapshot.Monitor:"",snapshot.RuleWindow);
-        return snapshot with{FullscreenManaged=managed,FullscreenRevealed=managed&&fullscreen.Revealed};
+        return snapshot with{FullscreenManaged=managed,FullscreenRevealed=managed&&fullscreen.Revealed,Forced=forced&&managed,ForcedTuck=tuckOnly};
     }
     private bool ForcedHidden(VisibilitySnapshot snapshot)
     {

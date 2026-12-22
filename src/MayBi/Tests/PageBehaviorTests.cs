@@ -42,6 +42,20 @@ internal static class PageBehaviorTests
         check("Listed programs match by file name or full path",ForcedHidePolicy.ListedApp(list,@"D:\Games\Steam.exe")&&ForcedHidePolicy.ListedApp(list,"c:/apps/studio/OBS64.exe")&&
             !ForcedHidePolicy.ListedApp(list,@"C:\Other\obs64.exe")&&!ForcedHidePolicy.ListedApp(list,""));
 
+        var pass=new Settings{ImportantPeople=new(){"Аня"}};pass.Normalize();
+        bool Through(string kind,string title,string detail="",string? app=null)=>ForcedHidePolicy.Passes(pass,new InternalNotice(kind,title,detail,null,app,app));
+        check("Calls, alarms and important people arrive while hidden",Through("external","Мама","Входящий звонок","WhatsApp")&&
+            Through("timer","Пора вставать")&&Through("external","Будильник","","Microsoft.WindowsAlarms_8wekyb3d8bbwe!App")&&Through("external","Аня","Ты где?","Telegram"));
+        check("Other alerts wait, downloads too",!Through("external","Олег","Call me later","Telegram")&&!Through("external","Sale","Входящий звонок","Shop")&&
+            !Through("downloads","Download ready")&&!Through("updates","Update ready"));
+        pass.ForcedHidePass="Downloads";check("Only the chosen groups pass",Through("downloads","Download ready")&&!Through("timer","x"));
+
+        var queue=new InternalNotifications();var on=new Settings{ExternalNotifications=true};
+        queue.Post(on,new("external","one","",null,"A"),false,_=>{},DateTimeOffset.UtcNow);
+        queue.Post(on,new("external","two","",null,"B"),false,_=>{},DateTimeOffset.UtcNow);
+        queue.Promote(notice=>notice.Title=="two");
+        check("A passing alert moves ahead of waiting ones",queue.Count==2&&queue.Current?.Title=="two");
+
         var random=new Random(7);var spark=new Settings();bool changed=true;
         for(int i=0;i<20;i++){string before=spark.PetSparkAccessoryMode+spark.PetSparkAccessory;spark.RandomizePetLook(random);changed&=before!=spark.PetSparkAccessoryMode+spark.PetSparkAccessory;}
         check("A random look always changes Spark's accessory",changed&&spark.PetSparkAccessoryMode=="Manual");
