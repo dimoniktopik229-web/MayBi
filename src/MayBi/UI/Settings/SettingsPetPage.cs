@@ -111,21 +111,35 @@ public sealed partial class SettingsWindow
 
         // ---- Accessories
         bool manual=s.PetSparkAccessoryMode=="Manual";
-        var wear=new UniformGrid{Columns=4};
-        foreach(var id in manual?SparkAccessories.Ids:SparkAccessories.AutoIds)
+        var wear=new StackPanel();
+        var offered=manual?SparkAccessories.Ids:SparkAccessories.AutoIds;
+        (string Title,string[] Ids)[] occasions=
+        [
+            ("Holidays",["NewYear","Heart","Witch","Party","Crown"]),
+            ("Weather",["Snow","Rain","Winter","Sunglasses"]),
+            ("Seasons",["Flower","Straw","Autumn"])
+        ];
+        foreach(var occasion in occasions)
         {
-            var copy=s.CopyForPetPreview();
-            copy.PetSparkAccessories=true;copy.PetSparkAccessoryMode="Manual";copy.PetSparkAccessory=id;
-            bool on=manual?s.PetSparkAccessory==id:SparkAccessories.AutoAllowed(s,id);
-            var tile=PetTile(PetOrb(copy,76),SparkAccessories.Caption(id),manual?null:SparkAccessories.When(id),on,()=>
+            var label=UI.Caption(occasion.Title,12,SettingsTheme.Quiet);
+            label.FontWeight=FontWeights.SemiBold;label.Margin=new(0,8,0,8);
+            var line=new UniformGrid{Columns=4};
+            foreach(var id in occasion.Ids.Where(offered.Contains))
             {
-                if(manual)Draft.PetSparkAccessory=id;
-                else SparkAccessories.SetAutoAllowed(Draft,id,!SparkAccessories.AutoAllowed(Draft,id));
-                Save();QueueAppearanceRebuild();
-            });
-            AutomationProperties.SetItemStatus(tile,Localization.Text(on?"On":"Off"));
-            if(!rowGroup.ContainsKey(manual?"sparkAccessory":"sparkWardrobe"))Identify(tile,"accessories",manual?"sparkAccessory":"sparkWardrobe");
-            wear.Children.Add(tile);
+                var copy=Wearing(s,id);
+                bool on=manual?s.PetSparkAccessory==id:SparkAccessories.AutoAllowed(s,id);
+                var tile=PetTile(PetScene(AccessoryTint(id),100,(PetOrb(copy,84),0,4)),SparkAccessories.Caption(id),manual?null:SparkAccessories.When(id),on,()=>
+                {
+                    if(manual)Draft.PetSparkAccessory=id;
+                    else SparkAccessories.SetAutoAllowed(Draft,id,!SparkAccessories.AutoAllowed(Draft,id));
+                    Save();QueueAppearanceRebuild();
+                },captionLeft:true);
+                if(!on)((FrameworkElement)tile.Content).Opacity=.45;
+                AutomationProperties.SetItemStatus(tile,Localization.Text(on?"On":"Off"));
+                if(!rowGroup.ContainsKey(manual?"sparkAccessory":"sparkWardrobe"))Identify(tile,"accessories",manual?"sparkAccessory":"sparkWardrobe");
+                line.Children.Add(tile);
+            }
+            wear.Children.Add(label);wear.Children.Add(line);
         }
         var accessories=new StackPanel();
         if(!spark)accessories.Children.Add(PageCard("Accessories¦pet tab",CardNote("Accessories are made for Spark. Choose Spark to dress her up.")));
@@ -175,33 +189,59 @@ public sealed partial class SettingsWindow
             foreach(var pair in groups)pair.Value.Visibility=pair.Key==group?Visibility.Visible:Visibility.Collapsed;
             foreach(var pair in navs)MarkTile(pair.Value,pair.Key==group);
         }
-        Button Nav(string group,string title,double size)
+        Button Nav(string group,string title,Border scene)
         {
-            var art=PetOrb(s,size);
-            art.ReduceMotion=true;
-            var tile=PetTile(art,title,null,false,()=>Show(group));
+            var tile=PetTile(scene,title,null,false,()=>Show(group));
             AutomationProperties.SetAutomationId(tile,"pet-tab:"+group);
             tile.Margin=new(0,0,0,12);
             navs[group]=tile;
             return tile;
         }
+        AssistantOrb Still(Settings source,double size){var still=PetOrb(source,size);still.ReduceMotion=true;return still;}
+        Settings Other(string id){var copy=s.CopyForPetPreview();copy.SelectPetCharacter(id);return copy;}
+        TextBlock Heart(double size){var mark=new TextBlock{Text="\u2665",FontSize=size,Foreground=new SolidColorBrush(Color.FromRgb(255,214,224))};return mark;}
+        var ball=new Ellipse{Width=20,Height=20,Fill=new RadialGradientBrush(Color.FromRgb(255,150,130),Color.FromRgb(214,64,58)){GradientOrigin=new(.35,.3)}};
         var left=new StackPanel();
-        left.Children.Add(Nav("character","Character¦pet tab",64));
-        left.Children.Add(Nav("accessories","Accessories¦pet tab",64));
+        left.Children.Add(Nav("character","Character¦pet tab",PetScene(Color.FromRgb(122,92,170),122,
+            (Still(Other("Cat"),42),-32,-22),(Still(Other("Ghost"),42),32,-22),(Still(Other("Spark"),84),0,14))));
+        left.Children.Add(Nav("accessories","Accessories¦pet tab",PetScene(Color.FromRgb(196,116,58),122,(Still(Wearing(s,"Witch"),96),0,6))));
         var right=new StackPanel();
-        right.Children.Add(Nav("reactions","Reactions¦pet tab",64));
-        right.Children.Add(Nav("scenes","Scenes¦pet tab",64));
+        right.Children.Add(Nav("reactions","Reactions¦pet tab",PetScene(Color.FromRgb(176,72,104),122,
+            (Still(s,84),0,14),(Heart(22),-34,-34),(Heart(18),30,-38),(Heart(13),36,-14))));
+        right.Children.Add(Nav("scenes","Scenes¦pet tab",PetScene(Color.FromRgb(38,128,122),122,(Still(s,80),-12,14),(ball,34,-28))));
 
-        var podium=new Ellipse{Width=300,Height=44,Fill=SettingsTheme.CardRaised,Stroke=SettingsTheme.NeutralAccent,StrokeThickness=1,
-            VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,62),IsHitTestVisible=false};
-        orb.VerticalAlignment=VerticalAlignment.Bottom;orb.HorizontalAlignment=HorizontalAlignment.Center;orb.Margin=new(0,0,0,76);
+        var light=new Polygon
+        {
+            Points=[new(96,0),new(204,0),new(300,310),new(0,310)],IsHitTestVisible=false,
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,
+            Fill=new LinearGradientBrush(Color.FromArgb(54,255,214,170),Color.FromArgb(8,255,214,170),90)
+        };
+        Ellipse Disc(double bottom,Brush fill,Brush? edge)=>new()
+        {
+            Width=300,Height=42,Fill=fill,Stroke=edge,StrokeThickness=edge==null?0:1,IsHitTestVisible=false,
+            VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,bottom)
+        };
+        var side=Disc(52,new SolidColorBrush(Color.FromRgb(44,38,36)),null);
+        var rim=new Rectangle{Width=300,Height=14,Fill=side.Fill,IsHitTestVisible=false,VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,73)};
+        var top=Disc(66,new LinearGradientBrush(Color.FromRgb(120,104,94),Color.FromRgb(74,66,62),90),new SolidColorBrush(Color.FromArgb(150,242,160,124)));
+        if(Accessibility.HighContrast){light.Visibility=Visibility.Collapsed;}
+        orb.VerticalAlignment=VerticalAlignment.Bottom;orb.HorizontalAlignment=HorizontalAlignment.Center;orb.Margin=new(0,0,0,80);
         var chip=new Border{Child=caption,Background=SettingsTheme.FloatingSurface,CornerRadius=new(10),Padding=new(12,6,12,7),
             HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,Margin=new(14)};
         var stroke=PagePill("Pet¦button",()=>orb.PlayPetCue(PetCue.Menu));
         stroke.HorizontalAlignment=HorizontalAlignment.Center;stroke.VerticalAlignment=VerticalAlignment.Bottom;stroke.Margin=new(0,0,0,14);
         AutomationProperties.SetAutomationId(stroke,"pet-stroke");
-        var stage=new Border{Height=360,CornerRadius=new(24),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=PetStudio.EmbeddedStageSurface(),
-            ClipToBounds=true,Child=new Grid{Children={podium,orb,chip,stroke}}};
+        if(!Accessibility.HighContrast)
+        {
+            var ink=new SolidColorBrush(Color.FromRgb(58,32,22));
+            var words=new StackPanel{Orientation=Orientation.Horizontal};
+            words.Children.Add(new TextBlock{Text="\u2665",FontSize=13,Foreground=ink,Margin=new(0,0,8,0),VerticalAlignment=VerticalAlignment.Center});
+            words.Children.Add(UI.Text("Pet¦button",13,ink));
+            stroke.Content=words;stroke.Background=SettingsTheme.NeutralAccent;stroke.Padding=new(18,8,18,8);
+            MayFinderAppearance.Preserve(stroke);
+        }
+        var stage=new Border{Height=348,CornerRadius=new(24),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=PetStudio.EmbeddedStageSurface(),
+            ClipToBounds=true,Child=new Grid{Children={light,side,rim,top,orb,chip,stroke}}};
         AutomationProperties.SetAutomationId(stage,"pet-stage");
         MayFinderAppearance.Preserve(stage);
 
@@ -227,19 +267,52 @@ public sealed partial class SettingsWindow
         ReduceMotion=source.ReduceMotion||source.PetEditorReduceMotion
     };
 
+    private static Settings Wearing(Settings source,string accessory)
+    {
+        var copy=source.CopyForPetPreview();
+        copy.SelectPetCharacter("Spark");
+        copy.PetSparkAccessories=true;copy.PetSparkAccessoryMode="Manual";copy.PetSparkAccessory=accessory;
+        return copy;
+    }
+
+    private static Color AccessoryTint(string id)=>id switch
+    {
+        "NewYear"=>Color.FromRgb(150,58,62),"Heart"=>Color.FromRgb(166,70,112),"Witch"=>Color.FromRgb(92,70,148),
+        "Snow"=>Color.FromRgb(70,116,168),"Rain"=>Color.FromRgb(146,116,46),"Winter"=>Color.FromRgb(48,112,128),
+        "Sunglasses"=>Color.FromRgb(174,112,46),"Flower"=>Color.FromRgb(166,82,122),"Straw"=>Color.FromRgb(128,106,54),
+        "Autumn"=>Color.FromRgb(150,76,50),_=>Color.FromRgb(96,88,140)
+    };
+
+    // A coloured backdrop with a few things placed around its middle (x, y are offsets from the centre).
+    private static Border PetScene(Color tint,double height,params (FrameworkElement Art,double X,double Y)[] pieces)
+    {
+        var stage=new Grid{Height=height,ClipToBounds=true};
+        foreach(var piece in pieces)
+        {
+            piece.Art.HorizontalAlignment=HorizontalAlignment.Center;piece.Art.VerticalAlignment=VerticalAlignment.Center;
+            piece.Art.RenderTransform=new TranslateTransform(piece.X,piece.Y);
+            stage.Children.Add(piece.Art);
+        }
+        var shade=Color.FromRgb((byte)(tint.R*.32),(byte)(tint.G*.32),(byte)(tint.B*.32));
+        var scene=new Border{Child=stage,CornerRadius=new(14),Background=new RadialGradientBrush(tint,shade){GradientOrigin=new(.5,.35),Center=new(.5,.35),RadiusX=.85,RadiusY=.85}};
+        if(Accessibility.HighContrast)scene.Background=SystemColors.WindowBrush;
+        return scene;
+    }
+
     // A picture with its name under it. Only the chosen tiles carry the accent outline.
-    private static Button PetTile(FrameworkElement art,string title,string? note,bool chosen,Action action)
+    private static Button PetTile(FrameworkElement art,string title,string? note,bool chosen,Action action,bool captionLeft=false)
     {
         var body=new StackPanel();
-        art.HorizontalAlignment=HorizontalAlignment.Center;art.Margin=new(0,8,0,6);
+        if(art is Border){art.HorizontalAlignment=HorizontalAlignment.Stretch;art.Margin=new(0,0,0,8);}
+        else{art.HorizontalAlignment=HorizontalAlignment.Center;art.Margin=new(0,8,0,6);}
         body.Children.Add(art);
         var name=UI.Caption(title,13,SettingsTheme.Bone);
-        name.FontWeight=FontWeights.SemiBold;name.TextAlignment=TextAlignment.Center;name.TextWrapping=TextWrapping.Wrap;name.Margin=new(6,0,6,note==null?8:0);
+        name.FontWeight=FontWeights.SemiBold;name.TextAlignment=captionLeft?TextAlignment.Left:TextAlignment.Center;name.TextWrapping=TextWrapping.Wrap;name.Margin=new(captionLeft?10:6,0,6,note==null?8:0);
         body.Children.Add(name);
         if(note!=null)
         {
             var hint=UI.Caption(note,11,SettingsTheme.Quiet);
-            hint.TextAlignment=TextAlignment.Center;hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new(6,2,6,8);
+            hint.TextAlignment=captionLeft?TextAlignment.Left:TextAlignment.Center;hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new(captionLeft?10:6,2,6,8);
             body.Children.Add(hint);
         }
         var button=UI.CaptionButton(title,action);
