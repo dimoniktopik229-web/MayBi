@@ -32,10 +32,14 @@ public sealed partial class SettingsWindow
     {
         var s=Draft;var body=new StackPanel();
         body.Children.Add(UI.Caption("Set automatic hiding separately for Start, capsules and monitoring pins.",11,UI.Muted));
-        body.Children.Add(Check("Automatically hide MayBi Start",s.StartMenuAutoHide,v=>s.StartMenuAutoHide=v));
-        body.Children.Add(Check("Automatically hide MayFinder controls",s.MayFinderControlsAutoHide,v=>s.MayFinderControlsAutoHide=v));
-        body.Children.Add(Check("Automatically hide the left capsule",s.MayFinderLeftCapsuleAutoHide,v=>s.MayFinderLeftCapsuleAutoHide=v));
-        body.Children.Add(Check("Automatically hide monitoring pins",s.MayFinderMonitoringAutoHide,v=>s.MayFinderMonitoringAutoHide=v));
+        // Mockup v3-02 "Widgets": pick by picture what leaves together with the island.
+        body.Children.Add(new System.Windows.Controls.Primitives.UniformGrid{Columns=4,Margin=new(0,8,-8,4),Children=
+        {
+            HideTile("Automatically hide MayBi Start","MayBi Start",StartScene(),s.StartMenuAutoHide,v=>s.StartMenuAutoHide=v),
+            HideTile("Automatically hide MayFinder controls","MayFinder",CapsuleScene(false),s.MayFinderControlsAutoHide,v=>s.MayFinderControlsAutoHide=v),
+            HideTile("Automatically hide the left capsule","Left capsule",CapsuleScene(true),s.MayFinderLeftCapsuleAutoHide,v=>s.MayFinderLeftCapsuleAutoHide=v),
+            HideTile("Automatically hide monitoring pins","Monitoring",PinScene(),s.MayFinderMonitoringAutoHide,v=>s.MayFinderMonitoringAutoHide=v)
+        }});
         var overrides=new StackPanel();
         var pins=new List<(string Id,string Title)>{("cpu","CPU"),("ram","RAM"),("gpu","GPU"),("network","Network activity"),("disk-activity","Disk activity")};
         foreach(string drive in MayFinderDrivePins.Available().Concat(new[]{"C:"}).Concat(MayFinderDrivePins.Selected(s)).Distinct(StringComparer.OrdinalIgnoreCase))

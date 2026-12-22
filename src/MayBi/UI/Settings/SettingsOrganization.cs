@@ -94,7 +94,11 @@ public sealed partial class SettingsWindow
         string? description=SettingsIllustrations.SectionDescription(id)??SectionHints.GetValueOrDefault(id);
         section.Child=null;
         // Mockup v3-02: the tabs of "Show and hide" carry one or two words.
-        string title=current!="Visibility"?FriendlySection(id):id switch
+        string title=current=="Layout"?id switch
+        {
+            "Hover preview"=>"Hover¦tab","Display"=>"Screen¦tab","Dock placement"=>"Side¦tab","Move & resize"=>"Move¦tab",_=>FriendlySection(id)
+        }
+        :current!="Visibility"?FriendlySection(id):id switch
         {
             "Automatic tucking"=>"Edge¦tab","Cinema mode"=>"Forced hiding¦tab","Island hide shortcuts"=>"Shortcuts¦tab",
             "Automatic activity"=>"Preview¦tab","Floating widget visibility"=>"Widgets¦tab",_=>FriendlySection(id)

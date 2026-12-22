@@ -21,7 +21,8 @@ public sealed partial class SettingsWindow
 
     private FrameworkElement ShortcutPreview(string action)
     {
-        var key=UI.Text("",14,SettingsTheme.Bone);key.FontFamily=SettingsTheme.Mono;
+        // Mockup v3-02: the combination reads as keys.
+        var key=new Border{HorizontalAlignment=HorizontalAlignment.Left,Margin=new(0,0,0,4)};
         var status=UI.Text("",11,SettingsTheme.Quiet);Accessibility.Live(status);
         var jump=UI.CaptionButton("Go to conflicting shortcut",()=>
         {
@@ -29,11 +30,11 @@ public sealed partial class SettingsWindow
         });
         jump.HorizontalAlignment=HorizontalAlignment.Left;jump.Margin=new(0,5,0,0);
         var content=new StackPanel();content.Children.Add(key);content.Children.Add(status);content.Children.Add(jump);
-        var card=new Border{Child=content,Background=SettingsTheme.Void,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(8),Padding=new(10),Margin=new(0,5,0,7)};
+        var card=new Border{Child=content,Padding=new(RowTextInset,6,0,4),Margin=new(0,5,0,7)};
         void Update(bool draft)
         {
             var binding=HotkeyPolicy.Bindings(Draft).First(item=>item.Id==action);
-            key.Text=binding.Modifiers+" + "+binding.Key;
+            key.Child=KeyCaps((binding.Modifiers+"+"+binding.Key).Split('+'));
             string? conflict=HotkeyPolicy.ConflictTarget(Draft,action);
             jump.Visibility=conflict==null?Visibility.Collapsed:Visibility.Visible;
             string label;
