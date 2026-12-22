@@ -31,6 +31,7 @@ internal static class WindowsShellHotkeyPolicy
         bool Same(bool enabled,string modifiers,string key)=>enabled && modifiers==s.WindowsTaskbarHotkeyModifiers && key==s.WindowsTaskbarHotkeyKey;
         return Same(s.HotkeyEnabled,s.HotkeyModifiers,s.HotkeyKey) || Same(s.VisibilityHotkeyEnabled,s.VisibilityHotkeyModifiers,s.VisibilityHotkeyKey) || Same(s.TuckHotkeyEnabled,s.TuckHotkeyModifiers,s.TuckHotkeyKey)
             || Same(s.MayDockLibraryHotkeyEnabled,s.MayDockLibraryHotkeyModifiers,s.MayDockLibraryHotkeyKey)
-            || Same(s.FocusDimHotkeyEnabled,s.FocusDimHotkeyModifiers,s.FocusDimHotkeyKey);
+            || Same(s.FocusDimHotkeyEnabled,s.FocusDimHotkeyModifiers,s.FocusDimHotkeyKey)
+            || Same(s.CaptureHotkeyEnabled,s.CaptureHotkeyModifiers,s.CaptureHotkeyKey);
     }
 }

@@ -32,7 +32,7 @@ internal static class SystemMonitor
         if(cpu){if(GetSystemTimes(out long i,out long k,out long u)){idle=i;totalCpu=k+u;}else errors.Add("CPU unavailable");}
         var memory=new Memory{Length=(uint)Marshal.SizeOf<Memory>()};
         bool hasMemory=ram && GlobalMemoryStatusEx(ref memory);if(ram && !hasMemory)errors.Add("Memory unavailable");
-        var (count,threads,partial,top)=processCounts || processes?CaptureProcesses(processes,Process.GetProcesses,processCounts):(null,null,false,Array.Empty<MonitorProcess>());
+        var (count,threads,partial,top)=processCounts || processes?SharedProcesses(processes,processCounts):(null,null,false,Array.Empty<MonitorProcess>());
         if(processCounts && count==null)errors.Add("Process enumeration unavailable");
         var networks=new List<MonitorNetwork>();
         if(network)try
@@ -43,8 +43,8 @@ internal static class SystemMonitor
                 var stats=adapter.GetIPStatistics();networks.Add(new(adapter.Id,adapter.Name,stats.BytesReceived,stats.BytesSent));
             }catch{errors.Add("An interface is unavailable");}
         }catch{errors.Add("Network unavailable");}
-        var drives=new List<MonitorDrive>();
-        if(storage)try
+        var drives=storage&&SharedDrives() is {} known?new List<MonitorDrive>(known):new List<MonitorDrive>();
+        if(storage&&drives.Count==0)try
         {
             foreach(var drive in DriveInfo.GetDrives())try
             {
@@ -52,10 +52,34 @@ internal static class SystemMonitor
                 drives.Add(new(drive.Name,drive.TotalFreeSpace,drive.TotalSize));
             }catch{errors.Add("A volume is unavailable");}
         }catch{errors.Add("Storage unavailable");}
+        if(storage&&drives.Count>0)KeepDrives(drives);
         return new(Stopwatch.GetTimestamp(),idle,totalCpu,hasMemory?memory.AvailablePhysical:null,hasMemory?memory.TotalPhysical:null,
             TimeSpan.FromMilliseconds(Environment.TickCount64),count,threads,partial,networks,drives,
             top,errors.Distinct().ToArray(),hardware?HardwareMonitor.Capture(gpuOnly?HardwareReadDetail.Usage:HardwareReadDetail.Full):null);
     }
+
+    // The island panel and the capsules both read processes and drives every second or two. One reading
+    // serves both while it is fresh, so the work is done once and both show the same numbers. CPU and
+    // memory stay per call: they are cheap, and each reader works out its own change since its last call.
+    private static readonly object shareGate=new();
+    private static (long At,bool Top,bool Counts,(int? Count,int? Threads,bool Partial,MonitorProcess[] Top) Value)? processShare;
+    private static (long At,MonitorDrive[] Value)? driveShare;
+    internal const double ShareSeconds=1.5;
+    internal static bool ShareFresh(long at,long now)=>at!=0&&now>=at&&Stopwatch.GetElapsedTime(at,now).TotalSeconds<ShareSeconds;
+    internal static bool ShareCovers(bool sharedTop,bool sharedCounts,bool top,bool counts)=>(sharedTop||!top)&&(sharedCounts||!counts);
+    private static (int? Count,int? Threads,bool Partial,MonitorProcess[] Top) SharedProcesses(bool top,bool counts)
+    {
+        long now=Stopwatch.GetTimestamp();
+        lock(shareGate)if(processShare is {} known&&ShareFresh(known.At,now)&&ShareCovers(known.Top,known.Counts,top,counts))return known.Value;
+        var value=CaptureProcesses(top,Process.GetProcesses,counts);
+        lock(shareGate)processShare=(Stopwatch.GetTimestamp(),top,counts,value);
+        return value;
+    }
+    private static MonitorDrive[]? SharedDrives()
+    {
+        lock(shareGate)return driveShare is {} known&&ShareFresh(known.At,Stopwatch.GetTimestamp())?known.Value:null;
+    }
+    private static void KeepDrives(List<MonitorDrive> drives){lock(shareGate)driveShare=(Stopwatch.GetTimestamp(),drives.ToArray());}
 
     internal static (int? Count,int? Threads,bool Partial,MonitorProcess[] Top) CaptureProcesses(bool includeTop,Func<Process[]> enumerate,bool includeCounts=true,Func<Process,int>? readThreads=null,Func<Process,MonitorProcess>? readTop=null)
     {

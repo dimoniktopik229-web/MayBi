@@ -17,7 +17,8 @@ internal sealed record CaptureSource(string Title, string? Display, IntPtr Windo
     public override string ToString() => Title;
 }
 internal sealed record CaptureRecordingOptions(bool Limit720p, int Fps, bool SystemAudio, bool Microphone,
-    int Quality = 85, int BitrateMbps = 0, string Codec = "H264", string SystemEndpoint = "", string MicrophoneEndpoint = "", int MaximumHeight = 0);
+    int Quality = 85, int BitrateMbps = 0, string Codec = "H264", string SystemEndpoint = "", string MicrophoneEndpoint = "", int MaximumHeight = 0,
+    bool Pointer = true, bool MicrophoneAuto = false, int MicrophoneVolume = 100);
 internal sealed record CaptureRecordingResult(string Path, string? Error);
 
 // Native Media Foundation owns capture, composition and encoding on its worker threads.
@@ -31,6 +32,8 @@ internal sealed class ScreenRecordingService : IDisposable
     private string? finalizeError;
     private TaskCompletionSource<CaptureRecordingResult>? completion;
     private readonly Stopwatch clock = new();
+    private CaptureAudioSource? microphone;
+    private MicrophoneListener? voice;
     private int disposed;
     internal TimeSpan Elapsed => clock.Elapsed;
     internal bool IsPaused { get; private set; }
@@ -63,6 +66,7 @@ internal sealed class ScreenRecordingService : IDisposable
                 await Begin(source, options with { Limit720p = true, Fps = 30 }, path, false, token);
             }
             IsRecording = true; IsPaused = false; clock.Start();
+            if (options.Microphone && options.MicrophoneAuto) FollowVoice(options.MicrophoneEndpoint);
         }
         catch { await Release(); throw; }
         finally { commands.Release(); }
@@ -82,6 +86,7 @@ internal sealed class ScreenRecordingService : IDisposable
                     throw new InvalidOperationException("Native capture tracing requires an owned isolated diagnostic window.");
                 settings.LogOptions = new LogOptions { IsLogEnabled = true, LogFilePath = Path.GetFullPath(nativeLogPath), LogSeverityLevel = LogLevel.Info };
             }
+            microphone = settings.AudioOptions.AudioSources.OfType<CaptureAudioSource>().FirstOrDefault();
             var current = Recorder.CreateRecorder(settings); recorder = current;
             current.OnStatusChanged += (_, e) => { if (e.Status == RecorderStatus.Recording) started.TrySetResult(); };
             current.OnRecordingComplete += (_, e) => { clock.Stop(); IsRecording = false; done.TrySetResult(new(path, null)); started.TrySetException(new InvalidOperationException("Recording ended before it started.")); };
@@ -136,7 +141,7 @@ internal sealed class ScreenRecordingService : IDisposable
         if (options.Microphone)
         {
             if (options.MicrophoneEndpoint.Length > 0 && !Recorder.GetSystemAudioCaptureDevices().Any(d => d.DeviceName == options.MicrophoneEndpoint)) throw new InvalidOperationException("Selected microphone disconnected. Choose another audio device.");
-            audio.Add(new CaptureAudioSource(options.MicrophoneEndpoint));
+            audio.Add(new CaptureAudioSource(options.MicrophoneEndpoint) { Volume = options.MicrophoneAuto ? 1 : Math.Clamp(options.MicrophoneVolume, 0, 100) / 100f });
         }
         return new RecorderOptions
         {
@@ -145,13 +150,13 @@ internal sealed class ScreenRecordingService : IDisposable
             VideoEncoderOptions = new VideoEncoderOptions
             {
                 Encoder = new H264VideoEncoder { EncoderProfile = options.Codec == "H264Main" ? H264Profile.Main : H264Profile.High, BitrateMode = options.BitrateMbps > 0 ? H264BitrateControlMode.CBR : H264BitrateControlMode.Quality },
-                Framerate = options.Fps == 60 ? 60 : 30, Quality = Math.Clamp(options.Quality, 30, 100), Bitrate = options.BitrateMbps > 0 ? Math.Clamp(options.BitrateMbps, 1, 50) * 1_000_000 : 4_000_000, IsHardwareEncodingEnabled = hardware,
+                Framerate = CapturePresets.Rate(options.Fps), Quality = Math.Clamp(options.Quality, 30, 100), Bitrate = options.BitrateMbps > 0 ? Math.Clamp(options.BitrateMbps, 1, 50) * 1_000_000 : 4_000_000, IsHardwareEncodingEnabled = hardware,
                 // The native component waits for source frames before starting
                 // the shared audio/video clock, so fixed FPS has no black pre-roll.
                 IsFixedFramerate = true, IsThrottlingDisabled = false, IsMp4FastStartEnabled = true
             },
             AudioOptions = new AudioOptions { IsAudioEnabled = audio.Count > 0, AudioSources = audio, Channels = AudioChannels.Stereo, Bitrate = AudioBitrate.bitrate_192kbps },
-            MouseOptions = new MouseOptions { IsMousePointerEnabled = true, IsMouseClicksDetected = false },
+            MouseOptions = new MouseOptions { IsMousePointerEnabled = options.Pointer, IsMouseClicksDetected = options.Pointer },
             LogOptions = new LogOptions { IsLogEnabled = false }
         };
     }
@@ -160,6 +165,20 @@ internal sealed class ScreenRecordingService : IDisposable
         if (width < 2 || height < 2 || (long)width * height > 64_000_000) throw new InvalidOperationException("Choose a smaller recording area.");
         double scale = limit720p ? Math.Min(1, Math.Min(1280d / width, 720d / height)) : 1;
         return new(Math.Max(2, (int)(width * scale) / 2 * 2), Math.Max(2, (int)(height * scale) / 2 * 2));
+    }
+    // The recorder itself has one fixed volume for a microphone, so the level is measured beside it
+    // and the volume of the running recording is moved. Losing the measurement only leaves the last volume.
+    private void FollowVoice(string endpoint)
+    {
+        var gain = new MicrophoneGain(); float applied = 1;
+        voice = new MicrophoneListener(endpoint, peak =>
+        {
+            float next = gain.Next(peak);
+            if (Math.Abs(next - applied) < .04f || microphone is not { } source || recorder is not { } current || !IsRecording) return;
+            applied = source.Volume = next;
+            try { current.GetDynamicOptionsBuilder().SetUpdatedAudioSource(source).Apply(); }
+            catch (Exception error) when (error is ObjectDisposedException or InvalidOperationException) { /* The recording is ending. */ }
+        }, _ => { });
     }
     internal async Task TogglePause()
     {
@@ -196,6 +215,7 @@ internal sealed class ScreenRecordingService : IDisposable
     }
     private async Task Release()
     {
+        voice?.Dispose(); voice = null; microphone = null;
         var old = recorder; recorder = null;
         var stream=output;output=null;
         await ReleaseResources(()=>old==null?Task.CompletedTask:Task.Run(() => { try { old.Stop(); } finally { old.Dispose(); } }),stream,()=>{IsRecording=IsPaused=false;clock.Stop();});

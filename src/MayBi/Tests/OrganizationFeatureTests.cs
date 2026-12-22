@@ -45,6 +45,27 @@ internal static class OrganizationFeatureTests
             var restored=new InternalNotifications();restored.ConfigureHistory(root,true,7,now);Assert(restored.History.Count==1&&restored.History[0].Notice.Files==null&&restored.History[0].Notice.ExternalIdentity==null);
             restored.ConfigureHistory(root,false,7,now);Assert(!File.Exists(Path.Combine(root,"notification-history.local.json")));
         }));
+        test("Organization: zero days keeps history for good",()=>Fixture(root=>
+        {
+            var settings=new Settings{LocalActivityRetentionDays=0,NotificationHistoryRetentionDays=-4};settings.Normalize();
+            Assert(settings.LocalActivityRetentionDays==0&&settings.NotificationHistoryRetentionDays==0&&Settings.Retention(99)==30);
+            var now=DateTimeOffset.UtcNow;var store=new Store(root);
+            var journal=new LocalActivityJournal(store);journal.Configure(true,0,now);journal.Record("timer-finished",now);journal.Configure(true,0,now.AddYears(2));Assert(journal.Items.Count==1);
+            var usage=new ForegroundUsageHistory(store);usage.Configure(true,0,now);usage.Add("SyntheticEditor",false,5,now);usage.Configure(true,0,now.AddYears(2));Assert(usage.Buckets.Count==1);
+            var notices=new InternalNotifications();notices.ConfigureHistory(root,true,0,now);
+            notices.Post(new Settings{QuietHours=false,NotificationDelivery="Off",NotifyDownloads=true},new("downloads","Title","Detail"),false,_=>{},now);
+            var later=new InternalNotifications();later.ConfigureHistory(root,true,0,now.AddYears(2));Assert(later.History.Count==1);
+        }));
+        test("Organization: recent downloads are kept, bounded and cleared without touching the files",()=>Fixture(root=>
+        {
+            var now=DateTimeOffset.UtcNow;var store=new Store(root);var downloads=new RecentDownloads(store);
+            string file=Path.Combine(root,"report.pdf");File.WriteAllText(file,"synthetic");
+            downloads.Add("Browser","report.pdf",9,file,now);downloads.Add("Browser","report.pdf",9,file,now.AddSeconds(1));downloads.Add("Torrent","x",1,"",now);
+            Assert(downloads.Items.Count==1);
+            for(int i=0;i<60;i++)downloads.Add("Steam","Game "+i,1,"",now.AddMinutes(i+1));
+            var restored=new RecentDownloads(store);Assert(restored.Items.Count==RecentDownloads.Limit&&restored.Items[0].Name=="Game 59"&&restored.Items[0].Source=="Steam");
+            restored.Clear();Assert(new RecentDownloads(store).Items.Count==0&&File.Exists(file));
+        }));
         test("Organization: notification query combines source and message without changing stored text",()=>
         {
             var rows=new[]{new NoticeEntry(new("external","Итог","Обновление готово",Source:"Example"),DateTimeOffset.UtcNow),new NoticeEntry(new("timer","Timer","Finished"),DateTimeOffset.UtcNow)};

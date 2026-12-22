@@ -147,6 +147,20 @@ public static class ProductivityTests
             service.ToggleClipPin(service.Clips.First(c=>c.Pinned).Id);
             Assert(service.Clips.Count==49 && service.Clips.Count(c=>!c.Pinned)==30);
         });
+        Check("Productivity: the chosen clipboard limit, images and code rules apply",root=>
+        {
+            using(var service=Service(root))
+            {
+                service.ApplyClipboardSettings(new Settings{ClipboardKeepCount=50});service.SetClipboardEnabled(true);
+                for(int i=0;i<60;i++)service.IngestText("item"+i);
+                Assert(service.Clips.Count==50 && !service.IngestText("123456"));
+                service.ApplyClipboardSettings(new Settings{ClipboardKeepCount=50,ClipboardKeepImages=false,ClipboardSkipPasswords=false});
+                Assert(!service.IngestImage(Png()) && service.IngestText("123456") && service.Clips.Count==50);
+            }
+            using var restored=Service(root);Assert(restored.Clips.Count==50);
+            restored.ApplyClipboardSettings(new Settings{ClipboardKeepCount=20});
+            Assert(restored.Clips.Count==20 && restored.Clips[0].Text=="123456");
+        });
         Check("Productivity: image deduplication, removal and 10 MB cap",root=>
         {
             using var service=Service(root); service.SetClipboardEnabled(true);

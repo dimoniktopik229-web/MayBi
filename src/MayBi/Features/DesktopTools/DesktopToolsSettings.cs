@@ -5,6 +5,7 @@ namespace MayBi;
 
 public sealed partial class Settings
 {
+    // New installs start without desktop notes (see default-preferences.json); a saved profile keeps its value.
     public bool FloatingNoteEnabled {get;set;}=true;
     public bool FloatingNoteAutoHide {get;set;}
     public bool FloatingNoteSnapToGrid {get;set;}=true;
@@ -20,6 +21,6 @@ public sealed partial class Settings
         MusicDuckingPercent=Math.Clamp(MusicDuckingPercent,0,100);
         MusicDuckingTransitionMs=Math.Clamp(MusicDuckingTransitionMs,100,3000);
         MusicDuckingApps??=[];
-        PhoneTransferExpiryMinutes=Math.Clamp(PhoneTransferExpiryMinutes,1,30);
+        PhoneTransferExpiryMinutes=Math.Clamp(PhoneTransferExpiryMinutes,1,60);
     }
 }

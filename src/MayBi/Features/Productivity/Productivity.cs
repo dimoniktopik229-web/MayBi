@@ -99,7 +99,8 @@ public sealed partial class ProductivityService : IDisposable
         _note=Bound(data.Note,50000);
         Tasks.AddRange(data.Tasks ?? new()); Shelf.AddRange(data.Shelf ?? new()); Clips.AddRange(data.Clips ?? new());
         _ui=System.Windows.Threading.Dispatcher.CurrentDispatcher; DecryptClips();
-        Normalize();
+        // The chosen limit arrives with ApplyClipboardSettings; until then a longer saved history must survive.
+        clipLimit=Settings.ClipboardKeepMaximum;Normalize();clipLimit=30;
         PurgeOrphanImages();
     }
 
@@ -183,6 +184,27 @@ public sealed partial class ProductivityService : IDisposable
         var full=CanonicalPath(path);
         if(full!=null && Shelf.RemoveAll(s=>string.Equals(s.Path,full,StringComparison.OrdinalIgnoreCase))>0)Commit();
     }
+
+    private int clipLimit;
+    private bool keepImages=true,skipPasswords=true;
+    private IReadOnlyCollection<string> excludedClipApps=Array.Empty<string>();
+    internal void ApplyClipboardSettings(Settings settings)
+    {
+        if(_disposed)return;
+        keepImages=settings.ClipboardKeepImages;skipPasswords=settings.ClipboardSkipPasswords;
+        excludedClipApps=settings.ClipboardExcludedApps.ToArray();
+        if(clipLimit==settings.ClipboardKeepCount)return;
+        clipLimit=settings.ClipboardKeepCount;
+        int before=Clips.Count;TrimClips();if(Clips.Count!=before)Commit();
+    }
+    // The program that put the data there, or the one in front when Windows does not name an owner.
+    private bool CopiedInExcludedApp()
+    {
+        if(excludedClipApps.Count==0)return false;
+        var owner=GetClipboardOwner();
+        return ForcedHidePolicy.ListedApp(excludedClipApps,WindowProcess.Executable(owner!=IntPtr.Zero?owner:GetForegroundWindow()));
+    }
+    private bool MarkedPrivate()=>skipPasswords&&_excludedFormats.Any(f=>f!=0 && IsClipboardFormatAvailable(f));
 
     public void SetClipboardEnabled(bool enabled)
     {
@@ -353,7 +375,7 @@ public sealed partial class ProductivityService : IDisposable
         var value=Bound(text,20000);
         // Short numeric codes (OTP/PIN style) are almost always secrets; never keep them in history.
         var trimmed=value.Trim();
-        if(trimmed.Length is>=4 and <=8 && trimmed.All(char.IsAsciiDigit))return false;
+        if(skipPasswords && trimmed.Length is>=4 and <=8 && trimmed.All(char.IsAsciiDigit))return false;
         bool temporary=TemporaryClipboardEndsAt.HasValue;
         var duplicate=Clips.FirstOrDefault(c=>c.Kind=="text" && c.Text==value&&IsTemporaryClip(c)==temporary);
         if(duplicate!=null) { Touch(duplicate); return false; }
@@ -364,7 +386,7 @@ public sealed partial class ProductivityService : IDisposable
     internal bool IngestImage(byte[]? png)=>png!=null && IngestImage(new ArraySegment<byte>(png));
     internal bool IngestImage(ArraySegment<byte> png)
     {
-        if(_disposed || !ClipboardEnabled || _paused || png.Array==null || png.Count==0 || png.Count>MaxImageBytes)return false;
+        if(_disposed || !ClipboardEnabled || _paused || !keepImages || png.Array==null || png.Count==0 || png.Count>MaxImageBytes)return false;
         string? path=null;
         try
         {
@@ -402,12 +424,12 @@ public sealed partial class ProductivityService : IDisposable
             TickTemporaryClipboard(DateTimeOffset.UtcNow);
             var sequence=GetClipboardSequenceNumber();
             if(sequence!=0 && sequence==_lastWriteSequence)return IntPtr.Zero;
-            if(_excludedFormats.Any(f=>f!=0 && IsClipboardFormatAvailable(f)))return IntPtr.Zero;
+            if(MarkedPrivate() || CopiedInExcludedApp())return IntPtr.Zero;
             var data=System.Windows.Clipboard.GetDataObject();
             if(data==null)return IntPtr.Zero;
             string? text=null; ArraySegment<byte> png=default;
             if(data.GetDataPresent(DataFormats.UnicodeText))text=data.GetData(DataFormats.UnicodeText) as string;
-            else if(data.GetDataPresent(DataFormats.Bitmap) && data.GetData(DataFormats.Bitmap) is BitmapSource bitmap)
+            else if(keepImages && data.GetDataPresent(DataFormats.Bitmap) && data.GetData(DataFormats.Bitmap) is BitmapSource bitmap)
             {
                 if((long)bitmap.PixelWidth*bitmap.PixelHeight>25000000)return IntPtr.Zero;
                 // PNG encoding and hashing are heavy: freeze the bitmap and finish the capture on a worker thread.
@@ -423,7 +445,7 @@ public sealed partial class ProductivityService : IDisposable
                         ui.BeginInvoke(new Action(()=>
                         {
                             // A newer clipboard change (or a pause/disable) supersedes this capture.
-                            if(_disposed || !ClipboardEnabled || _paused || sequence!=GetClipboardSequenceNumber() || _excludedFormats.Any(f=>f!=0 && IsClipboardFormatAvailable(f)))return;
+                            if(_disposed || !ClipboardEnabled || _paused || sequence!=GetClipboardSequenceNumber() || MarkedPrivate())return;
                             TrackTemporaryClipboard(sequence);IngestImage(buffer);
                         }));
                     }
@@ -433,7 +455,7 @@ public sealed partial class ProductivityService : IDisposable
             }
             // Delayed-rendering clipboard owners can change while data is fetched.
             // Reject that notification instead of recording a new owner's protected data.
-            if(sequence!=GetClipboardSequenceNumber() || _excludedFormats.Any(f=>f!=0 && IsClipboardFormatAvailable(f)))return IntPtr.Zero;
+            if(sequence!=GetClipboardSequenceNumber() || MarkedPrivate())return IntPtr.Zero;
             if(!string.IsNullOrWhiteSpace(text)){TrackTemporaryClipboard(sequence);IngestText(text);}
             else if(png.Array!=null&&png.Count!=0){TrackTemporaryClipboard(sequence);IngestImage(png);}
         }
@@ -486,7 +508,7 @@ public sealed partial class ProductivityService : IDisposable
                 if(++temporary<=TemporaryClipLimit&&imageBytes<=TemporaryImageLimit)continue;
                 Clips.Remove(clip);ForgetTemporaryClip(clip);continue;
             }
-            if(clip.Pinned ? ++pinned<=20 : ++regular<=30)continue;
+            if(clip.Pinned ? ++pinned<=20 : ++regular<=clipLimit)continue;
             Clips.Remove(clip);thumbnails.Clear();_clipImageInfo.Remove(clip.Id); DeleteImage(clip.ImagePath);
         }
     }
@@ -563,6 +585,8 @@ public sealed partial class ProductivityService : IDisposable
     [DllImport("user32.dll",SetLastError=true)] [return:MarshalAs(UnmanagedType.Bool)] private static extern bool AddClipboardFormatListener(IntPtr hwnd);
     [DllImport("user32.dll",SetLastError=true)] [return:MarshalAs(UnmanagedType.Bool)] private static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
+    [DllImport("user32.dll")] private static extern IntPtr GetClipboardOwner();
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern uint RegisterClipboardFormat(string name);
     [DllImport("user32.dll")] [return:MarshalAs(UnmanagedType.Bool)] private static extern bool IsClipboardFormatAvailable(uint format);
 }
