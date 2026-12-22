@@ -150,6 +150,8 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
     private string? AvailablePanelPage(string? selected)=>selected!=null&&PanelPages.Contains(selected)?selected:PanelPages.FirstOrDefault();
 
     internal double PanelWidth(string? selected,double available,bool auto)=>
+        // The player with the lyrics card has a width of its own, like the real panel.
+        auto&&settings.CompactLayout&&Enabled("media")&&AvailablePanelPage(selected)=="media"?Math.Min(available,IslandMockupStyle.PanelWidth*settings.PanelScale):
         auto?AdaptiveIslandLayout.Width(AdaptiveIslandLayout.BodyWidth(!settings.CompactLayout?"classic":AvailablePanelPage(selected)??"media","",
             widgets.Count(widget=>IslandPanelPresentation.PageFor(widget.Id)=="focus")),settings.PanelPadding,settings.PanelScale,available):
             AdaptiveIslandLayout.FitWidth(settings.PanelWidth,available);
@@ -197,6 +199,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             };
             var contents=selected==null?UI.Caption("Enable widgets in Settings.",12,UI.Muted):PanelPage(selected,bodyWidth,newWave);
             contents.IsHitTestVisible=false;
+            IslandPages.ApplyGlass(contents,settings);
             KeyboardNavigation.SetTabNavigation(contents,KeyboardNavigationMode.None);
             body.Children.Add(contents);
         }
@@ -234,19 +237,18 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
         }
         if(page=="status")
         {
-            var panel=new StackPanel();
+            var panel=new StackPanel{Children={IslandPages.Header(Localization.Text("Status"),Localization.Text("Device overview"))}};
             foreach(var widget in widgets.Where(widget=>IslandPanelPresentation.PageFor(widget.Id)=="status"))
             {
                 if(widget.Id=="clock")
                 {
-                    panel.Children.Add(PanelClock(26));
-                    panel.Children.Add(PanelDate(new(0,3,0,12)));
+                    panel.Children.Add(IslandPages.Tile(new StackPanel{Children={PanelClock(26),PanelDate(new(0,3,0,0))}}));
                 }
-                else if(widget.Id=="battery")panel.Children.Add(new Border{Margin=new(0,10,0,0),Child=BatterySample()});
+                else if(widget.Id=="battery"){var battery=IslandPages.Tile(BatterySample());battery.Margin=new(0,8,0,0);panel.Children.Add(battery);}
             }
             return panel;
         }
-        if(page=="media")return Media(bodyWidth,true,newWave);
+        if(page=="media")return Enabled("media")?IslandSamplePages.Media(settings,Artwork,HasSampleMedia,bodyWidth):Media(bodyWidth,true,newWave);
         if(page=="access")return Shortcuts();
         if(page=="tools")
         {
@@ -255,7 +257,9 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             return list;
         }
         if(page=="quick-access")return QuickAccess();
-        return Tool(page);
+        // The weather needs the running app for its own view; tests show the short sample.
+        if(page=="weather"&&Application.Current is App app)return WeatherView.Sample(app,settings,SettingsWindow.SampleForecast(settings),bodyWidth);
+        return IslandSamplePages.Page(page,settings,sampleTime)??Tool(page);
     }
 
     internal Border ClassicCard(string id,double width,Func<double,double,bool,ActivityVisual> newWave)=>id switch
@@ -295,6 +299,14 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
         if(selected==null)
         {
             body.Children.Add(UI.Caption("Enable widgets in Settings.",12,UI.Muted));
+            return body;
+        }
+        if(detailed&&selected=="media")
+        {
+            string[] all=HoverPages;
+            body.Children.Add(IslandSamplePages.HoverMedia(settings,Artwork,HasSampleMedia,all.Length,Array.IndexOf(all,selected)));
+            double side=notch?IslandMockupStyle.Shoulder*Math.Min(1,width/IslandMockupStyle.HoverWidth):0;
+            body.Width=Math.Max(1,width-2*side);body.Height=Math.Max(1,height);body.Margin=new(0);
             return body;
         }
         double pageHeight=detailed?124:Math.Min(64,safe.Height);

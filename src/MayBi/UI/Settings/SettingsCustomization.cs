@@ -61,14 +61,6 @@ public sealed partial class SettingsWindow
     {
         var s=Draft;var timing=new StackPanel();AddSlider(timing,"Hover delay",s.HoverDelayMs,80,900,v=>s.HoverDelayMs=(int)v,"ms",10);AddSlider(timing,"Detail delay",s.HoverDetailDelayMs,200,1200,v=>s.HoverDetailDelayMs=(int)v,"ms",10);AddSlider(timing,"Swipe distance",s.SwipeDistance,24,100,v=>s.SwipeDistance=v,"px");page.Children.Add(Section("Hover & swipe",UI.Text(Localization.Text("Scroll anywhere on a preview to browse. Click to open its panel."),11,UI.Muted),Check("Preview on hover",s.HoverPeek,v=>s.HoverPeek=v),Check("Two-stage reveal",s.TwoStageHover,v=>s.TwoStageHover=v),Advanced("Hover timing",timing)));
     }
-    private void HoverPageSettings()
-    {
-        var s=Draft;
-        var views=new StackPanel{Visibility=s.HoverFollowsWidgets?Visibility.Collapsed:Visibility.Visible};
-        views.Children.Add(WidgetOrder(s.HoverViews,"hover"));
-        page.Children.Add(Section("Hover pages",Check("Show all active widgets in hover",s.HoverFollowsWidgets,v=>{s.HoverFollowsWidgets=v;views.Visibility=v?Visibility.Collapsed:Visibility.Visible;}),UI.Text(Localization.Text("Uses the same order as Your widgets. Turn this off to choose a separate hover order below."),11,UI.Muted),views));
-    }
-
     private void RenderSettingsPreview()
     {
         if(preview==null)return;if(previewExamples!=null && previewExamples.Items.Contains(previewContent) && previewExamples.SelectedItem?.ToString()!=previewContent)previewExamples.SelectedItem=previewContent;var s=Draft;bool closed=previewMode=="Closed",hover=previewMode=="Hover";double width=closed?s.Width:hover?Math.Min(s.HoverWidth,s.PanelWidth):s.PanelWidth;double height=closed?s.Height:hover?s.HoverHeight:s.PanelMaxHeight;

@@ -214,6 +214,16 @@ public sealed partial class SettingsWindow
         }).ToList();
     }
 
+    internal static WeatherSnapshot SampleForecast(Settings s)
+    {
+        var day=RainyDay(s,DateTimeOffset.UtcNow);
+        return new()
+        {
+            Updated=DateTimeOffset.UtcNow,Temperature=day[0].Temperature,Code=day[0].Code,Day=true,RainChance=day[0].RainChance,Hours=day.Skip(1).Select((h,i)=>new WeatherHour{Time=h.Time,Stamp=DateTime.UtcNow.AddHours(i+1).ToString("yyyy-MM-dd'T'HH:mm",System.Globalization.CultureInfo.InvariantCulture),Temperature=h.Temperature,Code=h.Code,Day=h.Day,RainChance=h.RainChance}).ToList(),
+            FeelsLike=WeatherPresentation.FromCelsius(21,s.WeatherUnits),Wind=11,Humidity=58,High=day.Max(h=>h.Temperature),Low=day.Min(h=>h.Temperature)
+        };
+    }
+
     private static List<WeatherHour> WeatherHours(WeatherSnapshot data,DateTimeOffset now)
         =>WeatherSchedule.Upcoming(data,now,7).Prepend(new WeatherHour{Time=Localization.Text("Now"),Temperature=data.Temperature,Code=data.Code,Day=data.Day,RainChance=data.RainChance}).ToList();
 
@@ -366,21 +376,16 @@ public sealed partial class SettingsWindow
             {
                 // The buttons of the preview keep the right corner.
                 double open=Math.Min(500,width*.55),inner=open-60;
-                var panel=Panel(day,inner);
+                var panel=Panel(inner);
                 panel.Measure(new(open,double.PositiveInfinity));
                 Put(desk,OpenWeatherIsland(shown,new(open,panel.DesiredSize.Height+14),panel),width*.31,0);
             }
         }
 
         // The island's own weather page: the same cards, laid out at their real size and scaled down.
-        private FrameworkElement Panel(List<WeatherHour> day,double width)
+        private FrameworkElement Panel(double width)
         {
-            var data=new WeatherSnapshot
-            {
-                Updated=DateTimeOffset.UtcNow,Temperature=day[0].Temperature,Code=day[0].Code,Day=true,RainChance=day[0].RainChance,Hours=day.Skip(1).Select((h,i)=>new WeatherHour{Time=h.Time,Stamp=DateTime.UtcNow.AddHours(i+1).ToString("yyyy-MM-dd'T'HH:mm",System.Globalization.CultureInfo.InvariantCulture),Temperature=h.Temperature,Code=h.Code,Day=h.Day,RainChance=h.RainChance}).ToList(),
-                FeelsLike=WeatherPresentation.FromCelsius(21,shown.WeatherUnits),Wind=11,Humidity=58,High=day.Max(h=>h.Temperature),Low=day.Min(h=>h.Temperature)
-            };
-            var view=WeatherView.Sample(app,shown,data,PanelWidth);
+            var view=WeatherView.Sample(app,shown,SampleForecast(shown),PanelWidth);
             double scale=width/PanelWidth;
             view.LayoutTransform=new ScaleTransform(scale,scale);
             view.HorizontalAlignment=HorizontalAlignment.Center;view.Margin=new(0,14,0,0);

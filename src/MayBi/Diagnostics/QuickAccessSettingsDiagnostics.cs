@@ -57,6 +57,7 @@ internal static class QuickAccessSettingsDiagnostics
         try
         {
             window.Show();await Task.Delay(150);window.OpenCategory("Content");await Task.Delay(150);Save("default");
+            Diagnostics.Descendants(Section()).OfType<Button>().Single(button=>UI.Identity(button)=="quick-access-add").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             check("Quick access Settings section is visible in the real essentials page",Section().IsVisible && Switches().Length==QuickAccessCatalog.Entries.Count && Grips().Length==QuickAccessCatalog.Entries.Count);
             Evidence("initial");await Toggle(Switches()[0]);
             check("Quick access production switch callback persists through debounce and Normalize",!Read().QuickAccessTiles.Single(tile=>tile.Id=="tools-record").Enabled && !s.QuickAccessTiles[0].Enabled);

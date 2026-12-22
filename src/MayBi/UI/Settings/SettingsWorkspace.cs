@@ -213,6 +213,7 @@ public sealed partial class SettingsWindow
         if(current=="Ambience"){ShowAmbienceStage();return;}
         if(current=="Weather"){ShowWeatherStage();return;}
         if(current=="FrameGlow"){ShowFrameGlowStage();return;}
+        if(current=="Content"){ShowContentStage();return;}
         if(desktopOverviewScene!=null)
         {
             appearancePreviewName.Text=desktopOverviewTitle??categoryHeading.Text;
@@ -231,7 +232,7 @@ public sealed partial class SettingsWindow
         {
             "MayDock" => "MayDockEnabled", "MayStage" => "MayStageEnabled",
             "MayFinder" => "MayFinderLeftSlot",
-            "Content" => WidgetOrderPrefix+"widgets:media", _ => null
+            _ => null
         };
         foreach(var candidate in desktopOverviewRows.OrderByDescending(row=>row.Id==overview))
         {

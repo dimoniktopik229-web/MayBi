@@ -58,7 +58,7 @@ public sealed partial class SettingsWindow
     internal static SettingsSearchItem[] AuditSearchIndex()=>BuildSettingsSearchIndex();
     private static SettingsCategory Category(string id)=>SettingsCategories.FirstOrDefault(c=>c.Id==id)??SettingsCategories[0];
     private static string CategoryTitle(string id)=>Localization.Text(Category(id).Title);
-    private static string SettingsRoot(string id)=>id switch{"Visibility"=>"Controls","Clipboard"=>"Content",_=>id};
+    private static string SettingsRoot(string id)=>id switch{"Visibility"=>"Controls",_=>id};
     private static string FriendlySection(string title)=>title switch
     {
         "Weather places"=>"Where the weather shows","Weather today"=>"Hourly forecast","Ambient coverage"=>"Where the light appears","Ambient color"=>"Light color","Ambient geometry"=>"How the light spreads","Ambient music"=>"Music and motion",
@@ -67,7 +67,7 @@ public sealed partial class SettingsWindow
     private void FilterSettingsCategory(string id)
     {
         var definition=Category(id);
-        var excluded=id switch{"Content"=>ShowAllSettings?new[]{"Clipboard history"}:Array.Empty<string>(),"Application"=>Category("Notifications").Sections!,"Controls"=>Category("Visibility").Sections!,_=>Array.Empty<string>()};
+        var excluded=id switch{"Application"=>Category("Notifications").Sections!,"Controls"=>Category("Visibility").Sections!,_=>Array.Empty<string>()};
         foreach(var section in page.Children.OfType<Border>().Where(b=>b.Tag is string).ToArray())
         {
             string key=(string)section.Tag;

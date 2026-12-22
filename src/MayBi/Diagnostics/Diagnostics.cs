@@ -1064,30 +1064,23 @@ internal static class Diagnostics
                 var toggles=LogicalDescendants(widgets).OfType<CheckBox>()
                     .Where(box=>UI.Identity(box).StartsWith(SettingsWindow.WidgetOrderPrefix+"widgets:",StringComparison.Ordinal)).ToArray();
                 string WidgetToggle(string id)=>SettingsWindow.WidgetOrderPrefix+"widgets:"+id;
-                Check("All widget switches are available",toggles.Length==app.Settings.Widgets.Count &&
-                    app.Settings.Widgets.All(item=>toggles.Any(toggle=>toggle.IsVisible && UI.Identity(toggle)==WidgetToggle(item.Id))));
-                Check("Widget grips and switches do not overlap",toggles.Length>0 && toggles.All(toggle=>
-                {
-                    var row=(DockPanel)toggle.Parent;
-                    var grip=row.Children.OfType<Button>().Single(button=>AutomationProperties.GetName(button)
-                        .StartsWith(Localization.Text("Drag to reorder "),StringComparison.Ordinal));
-                    return grip.IsVisible && grip.TransformToAncestor(row).TransformBounds(new Rect(grip.RenderSize)).Right+4
-                        <=toggle.TransformToAncestor(row).TransformBounds(new Rect(toggle.RenderSize)).Left;
-                }));
+                Check("All widget switches are available",app.Settings.Widgets.GroupBy(item=>IslandPanelPresentation.PageFor(item.Id)).Where(group=>group.Count()==1).
+                    All(group=>toggles.Any(toggle=>toggle.IsVisible && UI.Identity(toggle)==WidgetToggle(group.Single().Id))));
+                var grips=LogicalDescendants(widgets).OfType<Button>().Where(button=>button.Content as string=="⠿").ToArray();
+                Check("Every island tab has a card with a grip",grips.Length==app.Settings.Widgets.Select(item=>IslandPanelPresentation.PageFor(item.Id)).Distinct().Count());
                 Capture(settings,"settings-widgets");
 
                 var originalOrder=app.Settings.Widgets.Select(item=>item.Id).ToArray();
                 var movingWidget=app.Settings.Widgets[^1];
-                var target=SettingsControl<CheckBox>(WidgetToggle(originalOrder[0]),widgets);
-                var card=(Border)((DockPanel)target.Parent).Parent;
+                var card=(Border)((StackPanel)((DockPanel)grips[0].Parent).Parent).Parent;
                 card.BringIntoView();
                 settings.UpdateLayout();
-                var data=new DataObject("MayBi.Order.widgets",movingWidget);
+                var data=new DataObject("MayBi.Order.widgets",IslandPanelPresentation.PageFor(movingWidget.Id));
                 var drop=(DragEventArgs)Activator.CreateInstance(typeof(DragEventArgs),
                     System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic,
                     null,new object[]{data,DragDropKeyStates.None,DragDropEffects.Move,card,
                         card.TranslatePoint(new Point(2,2),(UIElement)PresentationSource.FromVisual(card).RootVisual)},null)!;
-                int reorderedIndex=drop.GetPosition(card).Y>card.ActualHeight/2?1:0;
+                int reorderedIndex=0;
                 drop.RoutedEvent=DragDrop.DropEvent;
                 card.RaiseEvent(drop);
                 Check("Widget reorder stages changes while preserving the committed order",

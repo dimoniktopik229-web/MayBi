@@ -6,7 +6,7 @@ namespace MayBi;
 
 public sealed partial class SettingsWindow
 {
-    private static bool UsesIslandCards(string category)=>category is "Visibility" or "Controls" or "Content";
+    private static bool UsesIslandCards(string category)=>category is "Visibility" or "Controls";
 
     private Border[] GroupIslandHideShortcuts(Border[] sections)
     {

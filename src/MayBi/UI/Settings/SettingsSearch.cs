@@ -24,7 +24,7 @@ public sealed partial class SettingsWindow
         "Wallpapers"=>new[]{"Library","Selected wallpaper","Performance and pause","Wallpaper Engine and Workshop"},
         "Performance"=>new[]{"Interface effects","Advanced rendering","Game mode","Lighter Windows","Background work"},
         "Layout"=>LayoutGroups.Select(group=>group.Section).ToArray(),
-        "Content"=>new[]{"Enabled widgets & order","Quick access tiles","Function icons","Hover pages","Individual tools","Focus sessions","Stopwatch","Feature usage"},
+        "Content"=>new[]{"Enabled widgets & order","Quick access tiles","Function icons","Hover pages","Individual tools","Focus sessions","Focus dimming","Stopwatch","Feature usage"},
         "Controls"=>new[]{"Notch gestures","Hover & swipe","Global hotkey","Panel navigation","Drag to Island","Detachable previews","Closed cover gestures"},
         "Audio"=>AudioGroups.SelectMany(group=>new[]{group.Title}.Concat(group.Sections)).ToArray(),
         "System"=>new[]{"Clock","Monitor details"},"Launch"=>new[]{"Launch display","Shortcuts"},"AI"=>new[]{"AI companion"},"Weather"=>new[]{"Weather","Weather places","Weather today"},
@@ -209,7 +209,7 @@ public sealed partial class SettingsWindow
         Add("Image input & support test","AI","AI companion","Image input","image input vision send pictures photo support test");
         Add("Test microphone and speech","AI","AI companion","Speech checks","microphone not working test transcription asr tts play sample speaker voice");
         Add("Timer & focus duration","Content","Focus sessions","","focus timer pomodoro menit durasi break istirahat");
-        Add("Focus dimming","Content","Focus sessions","","dim dimming spotlight shade darken focus mode active window затемнение затемнить фокус режим фокуса активное окно тень");
+        Add("Dim the rest of the screen¦content","Content","Focus sessions","Dim automatically during focus sessions","dim dimming spotlight shade darken focus mode active window затемнение затемнить фокус режим фокуса активное окно тень");
         Add("Notification sounds","Notifications","Completion sound","","notifikasi notif suara sound bunyi timer fokus");
         Add("Notifications from other apps","Notifications","Other apps",IllustratedControlId("external"),"claude chatgpt telegram whatsapp discord windows toast notif aplikasi lain other apps");
         Add("Quiet hours","Notifications","Quiet hours and snooze",IllustratedControlId("quiet"),"quiet hours mute silent senyap diam jadwal malam");

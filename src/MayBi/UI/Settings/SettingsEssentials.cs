@@ -19,7 +19,7 @@ public sealed partial class SettingsWindow
         ["Layout"]=new[]{"Display","Dock placement","Move & resize","Closed island"},
         ["Visibility"]=new[]{"Floating widget visibility","Automatic tucking","Hide or show the island"},
         ["Controls"]=new[]{"Notch gestures","Global hotkey"},
-        ["Content"]=new[]{"Enabled widgets & order","Quick access tiles","Function icons","Focus sessions","Clipboard history"},
+        ["Content"]=new[]{"Enabled widgets & order","Quick access tiles","Focus sessions"},
         ["Audio"]=new[]{"Media sources","Closed media display","Lyrics","Audio behavior"},
         ["Notifications"]=new[]{"Notifications","Other apps"},
         ["Application"]=new[]{"Language & accessibility","Behavior","Updates","Local storage","About MayBi","Settings detail level"},

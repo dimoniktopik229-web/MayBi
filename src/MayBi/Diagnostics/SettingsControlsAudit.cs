@@ -249,9 +249,71 @@ internal static class SettingsControlsAudit
                     Shot(window,Path.Combine(directory,id+"-shortcuts.png"));
                     window.OpenCategory(id);await Task.Delay(100);
                 }
+                if(id=="Content")await ContentScenario(app,window,directory,check);
             }
         }
         finally{File.WriteAllLines(Path.Combine(directory,"rows-without-art.txt"),SettingsWindow.RowsWithoutArt.Order());window.Close();}
+    }
+
+    // Page 18: open a tab in the preview, switch and move cards, discard, apply, and bring the old choice back.
+    private static async Task ContentScenario(App app,SettingsWindow window,string directory,Action<string,bool> check)
+    {
+        var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
+        Settings Draft()=>(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+        void Call(string method,params object[] arguments)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,arguments);
+        CheckBox Switch(string id)=>SettingsWindow.SettingTree(window).OfType<CheckBox>().First(box=>System.Windows.Automation.AutomationProperties.GetAutomationId(box)==id);
+        Button Grip(string title)=>SettingsWindow.SettingTree(window).OfType<Button>().First(button=>button.IsVisible&&button.Content as string=="⠿"&&
+            System.Windows.Automation.AutomationProperties.GetName(button)==Localization.Text("Drag to reorder ")+Localization.Text(title));
+        string[] Tabs(Settings settings)=>settings.Widgets.Select(item=>IslandPanelPresentation.PageFor(item.Id)).Distinct().ToArray();
+        async Task Settle(){await Task.Delay(700);window.UpdateLayout();}
+        void Save(string name)=>Shot(window,Path.Combine(directory,"Content-"+name+".png"));
+
+        window.OpenCategory("Content");await Settle();
+        string[] before=Tabs(app.Settings);
+        check("Widgets: every widget has one switch",app.Settings.Widgets.All(item=>SettingsWindow.SettingTree(window).OfType<CheckBox>()
+            .Count(box=>System.Windows.Automation.AutomationProperties.GetAutomationId(box)==SettingsWindow.WidgetOrderPrefix+"widgets:"+item.Id)==1));
+        foreach(string tab in new[]{"media","calendar","weather"})
+        {
+            Call("ShowContentTab",tab);await Settle();Save("preview-"+tab);
+            check("Widgets: the preview opens the tab "+tab,Diagnostics.Descendants(window).OfType<FrameworkElement>().Any(part=>
+                part.IsVisible&&System.Windows.Automation.AutomationProperties.GetAutomationId(part)=="settings-content-preview"&&
+                Diagnostics.Descendants(part).OfType<FrameworkElement>().Any(island=>System.Windows.Automation.AutomationProperties.GetAutomationId(island)=="content-tab:"+tab)));
+        }
+        string tasks=SettingsWindow.WidgetOrderPrefix+"widgets:tasks";
+        bool on=Switch(tasks).IsChecked==true;
+        Switch(tasks).IsChecked=!on;await Settle();
+        check("Widgets: a switch changes the draft only",Draft().Widgets.Find(item=>item.Id=="tasks")!.Enabled==!on&&app.Settings.Widgets.Find(item=>item.Id=="tasks")!.Enabled==on);
+        Switch("widget-tab:media").IsChecked=false;await Settle();
+        check("Widgets: the Music card switches the player and the volume together",Draft().Widgets.Where(item=>item.Id is "media" or "volume").All(item=>!item.Enabled)&&
+            Switch(SettingsWindow.WidgetOrderPrefix+"widgets:volume").IsChecked==false);
+        Switch(SettingsWindow.WidgetOrderPrefix+"widgets:volume").IsChecked=true;await Settle();
+        check("Widgets: one part inside brings the card back alone",Switch("widget-tab:media").IsChecked==true&&!Draft().Widgets.Find(item=>item.Id=="media")!.Enabled);
+        Call("DiscardSettingsDraft");await Settle();
+        check("Widgets: cancel returns every switch",Switch(tasks).IsChecked==on&&Switch("widget-tab:media").IsChecked==true&&Draft().Widgets.Find(item=>item.Id=="media")!.Enabled);
+
+        SettingsWindow.WidgetOrderMoveDown.Execute(null,Grip("Music"));await Settle();
+        string[] moved=Tabs(Draft());
+        check("Widgets: a card moves one place in the draft",moved[1]=="media"&&moved[0]==before[1]&&Tabs(app.Settings).SequenceEqual(before));
+        scroll.ScrollToVerticalOffset(0);await Settle();Save("moved");
+        Call("CommitSettings");await Settle();
+        var saved=app.Store.Load<Settings>("settings");saved.Normalize();
+        check("Widgets: apply saves the order",Tabs(app.Settings).SequenceEqual(moved)&&Tabs(saved).SequenceEqual(moved));
+        Call("UndoSettings");Call("CommitSettings");await Settle();
+        check("Widgets: undo after apply returns the order",Tabs(app.Settings).SequenceEqual(before));
+
+        window.OpenCategory("Content");await Settle();
+        var add=SettingsWindow.SettingTree(window).OfType<Button>().First(button=>System.Windows.Automation.AutomationProperties.GetAutomationId(button)=="quick-access-add");
+        add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Settle();
+        check("Widgets: the add button shows every function",QuickAccessCatalog.Entries.All(entry=>Switch(SettingsWindow.WidgetOrderPrefix+"quick-access:"+entry.Id).IsVisible));
+        add.BringIntoView();await Settle();Save("add");
+        foreach(var more in SettingsWindow.SettingTree(window).OfType<Expander>().Where(part=>UI.Identity(part)=="Rare widget settings"))more.IsExpanded=true;
+        await Settle();
+        for(int step=1;step<=6;step++)
+        {
+            double next=Math.Min(scroll.ScrollableHeight,scroll.VerticalOffset+scroll.ViewportHeight*.85);
+            if(next-scroll.VerticalOffset<16)break;
+            scroll.ScrollToVerticalOffset(next);await Settle();Save("rare-s"+step);
+        }
     }
 
     // WM_GETMINMAXINFO: allow a window larger than the screen, so every shot has the size of the mockups.

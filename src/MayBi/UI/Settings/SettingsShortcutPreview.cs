@@ -15,7 +15,7 @@ public sealed partial class SettingsWindow
         "Tuck"=>new("Manual tuck shortcut","Visibility","Manual tuck shortcut","Tuck hotkey key",""),
         "WindowsTaskbar"=>WindowsIntegrationTarget("windowsTaskbarKey") with {Title=WindowsTaskbarSection},
         "Library"=>new("Library shortcut","MayDock","Application library","Library shortcut key",""),
-        "FocusDim"=>new("Focus dimming shortcut","Content","Focus sessions","Focus dimming shortcut key",""),
+        "FocusDim"=>new("Focus dimming shortcut","Content","Focus dimming","Focus dimming shortcut key",""),
         "Recording"=>new("Recording shortcut","CaptureTools","Screen recording","Recording frame rate",""),
         _=>new("Open dock shortcut","Controls","Global hotkey","Hotkey key","")
     };

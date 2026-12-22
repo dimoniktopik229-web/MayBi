@@ -385,7 +385,8 @@ public sealed partial class SettingsWindow : StableWindow
             case "Ambience":AmbiencePage();break;
             case "Motion":MotionSettingsPage();break;
             case "Layout":LayoutSettingsNative();break;
-            case "Content":ContentSettings();break;
+            case "Content":ContentPage();break;
+            case "Clipboard":ClipboardSettings();break;
             case "ModeFeatures":ModeFeaturesSettings();break;
             case "WidgetBuilder":WidgetBuilderSettings();break;
             case "OrganizationTools":OrganizationFeaturesSettings();break;
@@ -561,27 +562,9 @@ public sealed partial class SettingsWindow : StableWindow
         VisibilityControls();
 
     }
-    private void ContentSettings()
+    private void ClipboardSettings()
     {
-        var s=Draft;FeatureResourceSettings();var widgets=new StackPanel();
-        widgets.Children.Add(Check("Show Status tab",s.StatusTabEnabled,v=>s.StatusTabEnabled=v));
-        widgets.Children.Add(UI.Caption("Drag the grip to arrange your widgets. Switch any widget on or off.",11,UI.Muted));
-        widgets.Children.Add(WidgetOrder(s.Widgets,"widgets",RefreshFeatureUsage));
-        widgets.Children.Add(UI.Caption("Each tool has its own panel above. Enable and reorder Notes, Tasks, Shelf, Clipboard, Calendar, Keep awake and Clean links alongside your other widgets. Saved content is preserved.",11,UI.Muted));
-        page.Children.Add(Section("Enabled widgets & order",widgets));
-        page.Children.Add(Section("Quick access tiles",UI.Caption("Choose the tiles on Quick access. Drag the grip or press Alt+↑ / Alt+↓ to reorder. Turn every tile off to leave this page empty.",11,UI.Muted),LazyToolSettings("tools-context"),WidgetOrder(s.QuickAccessTiles,"quick-access")));
-        page.Children.Add(Section("Function icons",FunctionIconEditor()));
-        var focus=new StackPanel();AddSlider(focus,"Focus duration",s.FocusMinutes,1,240,v=>s.FocusMinutes=(int)v," min");AddSlider(focus,"Break duration",s.BreakMinutes,1,120,v=>s.BreakMinutes=(int)v," min");
-        focus.Children.Add(UI.Caption("New durations apply to the next session.",11,UI.Muted));focus.Children.Add(FocusDimSettings());page.Children.Add(Section("Focus sessions",focus));
-        var stopwatchPreview=UI.CaptionButton("Preview stopwatch",()=>
-        {
-            if(desktopPreviewRows.TryGetValue("Preview stopwatch",out var show))show();
-        });
-        // v3 row: the stopwatch shows in the wide preview above, so the page keeps one row with its button.
-        stopwatchPreview.VerticalAlignment=VerticalAlignment.Center;
-        page.Children.Add(Section("Stopwatch",RowFrame(RowLayout(RowHeading(RowBadge("Stopwatch",()=>Icons.Create("timer",16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White)),RowTitle("Stopwatch"),
-            "The stopwatch counts time during sleep and keeps its session after restart. Enable its widget to open it from the island."),stopwatchPreview))));
-        HoverPageSettings();
+        var s=Draft;
         var temporaryExample=UI.Text("",11,SettingsTheme.Quiet);
         void TemporaryExample()=>temporaryExample.Text=Localization.Format("{0}:00 of temporary copies → removed from MayBi",ProductivityService.TemporaryMinutes(s.ClipboardTemporaryMinutes))
             +(s.ClipboardTemporaryClearOnLock?"\n"+Localization.Text("Locking Windows ends the countdown immediately."):"");
