@@ -39,6 +39,7 @@ public sealed partial class Settings
     internal void NormalizeStartMenu()
     {
         NormalizeStartContent();
+        StartSectionOrder=StartSections.Join(StartSections.Parse(StartSectionOrder));
         NormalizeStartBackground();
         StartMenuIconStyle=CornerStartIcon.Normalize(StartMenuIconStyle);
         StartMenuWidth=StartMenuWidth>0?Math.Clamp(StartMenuWidth,CornerStartLayout.MinimumSize.Width,CornerStartLayout.MaximumSize.Width):0;

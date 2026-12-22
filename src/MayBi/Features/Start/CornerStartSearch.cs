@@ -103,7 +103,7 @@ internal sealed partial class CornerStartWindow
         string query=matcher.Text;
         SearchExtraCount=0;if(query.Length==0)return;
         var preferred=app.Settings.StartPreferredAppVariants;
-        var apps=StartAppSearch.Match(installedApps,matcher,preferred);
+        var apps=StartAppSearch.Match(app.Settings.StartSearchApps?installedApps:Array.Empty<InstalledApp>(),matcher,preferred);
         var paths=app.Settings.StartSearchEverything && fileQuery==query?fileResults:Array.Empty<string>();
         void Heading(string text){var label=UI.Caption(text,11,UI.Muted);label.Margin=new(0,8,0,9);entries.Children.Add(label);}
         if(apps.Length>0)Heading("Applications");
@@ -148,8 +148,7 @@ internal sealed partial class CornerStartWindow
         Heading("Search the web");
         Action openWeb=()=>StartWebSearch.Open(app.Settings,query);
         var web=UI.Button(Localization.Format("Search in {0}",app.Settings.StartSearchEngine)+" · "+query,()=>Run(openWeb));
-        web.HorizontalContentAlignment=HorizontalAlignment.Left;web.Margin=new(0,0,0,8);web.ToolTip=Localization.Text("Ctrl+Enter searches the web in your selected browser.");entries.Children.Add(web);
-        RegisterSearchResult(web,openWeb,"web");
+        web.HorizontalContentAlignment=HorizontalAlignment.Left;web.Margin=new(0,0,0,8);web.ToolTip=Localization.Text("Ctrl+Enter searches the web in your selected browser.");if(app.Settings.StartSearchWeb){entries.Children.Add(web);RegisterSearchResult(web,openWeb,"web");}
         empty.Visibility=Visibility.Collapsed;
     }
     private Button SearchRow(string name,string detail,Shortcut shortcut,Action action,bool minimal=false,string? identity=null)
@@ -189,7 +188,7 @@ internal sealed partial class CornerStartWindow
     private void SearchResultKey(object sender,KeyEventArgs e)
     {
         if(!opened || renderedQuery.Length==0 || sender is not Button button)return;
-        if(e.Key==Key.Enter && Keyboard.Modifiers==ModifierKeys.Control){string query=renderedQuery;Run(()=>StartWebSearch.Open(app.Settings,query));e.Handled=true;return;}
+        if(e.Key==Key.Enter && Keyboard.Modifiers==ModifierKeys.Control && app.Settings.StartSearchWeb){string query=renderedQuery;Run(()=>StartWebSearch.Open(app.Settings,query));e.Handled=true;return;}
         if(Keyboard.Modifiers!=ModifierKeys.None || e.Key is not (Key.Up or Key.Down))return;
         int current=searchRows.FindIndex(row=>ReferenceEquals(row.Button,button));if(current<0)return;
         int next=current+(e.Key==Key.Down?1:-1);
@@ -201,7 +200,7 @@ internal sealed partial class CornerStartWindow
         if(e.Key==Key.Down && Keyboard.Modifiers==ModifierKeys.None && FirstSearchNavigationButton is Button first){first.Focus();first.BringIntoView();e.Handled=true;}
         else if(e.Key==Key.Enter && (Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Control) && search.Text.Trim().Length>0)
         {
-            string query=search.Text.Trim();if(Keyboard.Modifiers==ModifierKeys.Control)Run(()=>StartWebSearch.Open(app.Settings,query));else if(firstSearchAction!=null)Run(firstSearchAction);e.Handled=true;
+            string query=search.Text.Trim();if(Keyboard.Modifiers==ModifierKeys.Control){if(app.Settings.StartSearchWeb)Run(()=>StartWebSearch.Open(app.Settings,query));}else if(firstSearchAction!=null)Run(firstSearchAction);e.Handled=true;
         }
     }
 }

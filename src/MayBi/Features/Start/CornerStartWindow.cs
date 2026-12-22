@@ -77,7 +77,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         root.Children.Add(content);content.RenderTransform=contentSlide;
         if(!diagnostic){phonePresence=new PhoneLinkPresence();phonePresence.Changed+=PhoneChanged;}
         trigger.MouseEnter+=(_,_)=>Hover(true);trigger.MouseLeave+=(_,_)=>Hover(false);
-        PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){if(searchPathMenu is {IsOpen:true} menu)menu.IsOpen=false;else if(powerFlyout!=null)HidePower();else Collapse();e.Handled=true;}};
+        PreviewKeyDown+=(_,e)=>{RevealSearchOnTyping(e);if(e.Key==Key.Escape){if(searchPathMenu is {IsOpen:true} menu)menu.IsOpen=false;else if(powerFlyout!=null)HidePower();else Collapse();e.Handled=true;}};
         Deactivated+=(_,_)=>{CompanionDeactivated(this,EventArgs.Empty);};
         SourceInitialized+=(_,_)=>
         {
@@ -234,7 +234,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     }
     internal void ApplySettings()
     {
-        if(disposed)return;StopExpedition();app.Settings.NormalizeStartMenu();if(!app.Settings.StartMenuEnabled)Collapse(false);ApplyContentCorner();CornerStartVisual.Color(skin,MayFinderAppearance.Live);MayFinderAppearance.Apply(content);StartLineIcons.Apply(content,MayFinderAppearance.Live);RefreshPinButton();phone?.Invalidate();if(dropFace!=null)dropFace.Visibility=app.Settings.StartShowGreeting?System.Windows.Visibility.Visible:System.Windows.Visibility.Hidden;if(opened)RenderEntries();if(startSearch is System.Windows.Controls.Border box){box.Background=MayFinderAppearance.Tile;box.BorderBrush=MayFinderAppearance.Line;}MayFinderGlass.Blur(this,app.Settings.StartBackdropBlur);MayFinderGlass.Apply(this);
+        if(disposed)return;StopExpedition();app.Settings.NormalizeStartMenu();ArrangeSections();if(!app.Settings.StartMenuEnabled)Collapse(false);ApplyContentCorner();CornerStartVisual.Color(skin,MayFinderAppearance.Live);MayFinderAppearance.Apply(content);StartLineIcons.Apply(content,MayFinderAppearance.Live);RefreshPinButton();phone?.Invalidate();if(dropFace!=null)dropFace.Visibility=app.Settings.StartShowGreeting?System.Windows.Visibility.Visible:System.Windows.Visibility.Hidden;if(opened)RenderEntries();if(startSearch is System.Windows.Controls.Border box){box.Background=MayFinderAppearance.Tile;box.BorderBrush=MayFinderAppearance.Line;}MayFinderGlass.Blur(this,app.Settings.StartBackdropBlur);MayFinderGlass.Apply(this);
         RefreshTrigger();
         if(dropFace?.Content is DependencyObject headerEyes)ApplyEyeColor(headerEyes);
         MeasureViewport();

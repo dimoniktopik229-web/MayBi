@@ -58,9 +58,9 @@ internal sealed partial class CornerStartWindow
         void SearchFocus(){searchSurface.BorderBrush=Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush(search.IsKeyboardFocusWithin?"#50565F":"#28292C");searchSurface.BorderThickness=new(Accessibility.HighContrast?2:1);}
         search.IsKeyboardFocusWithinChanged+=(_,_)=>SearchFocus();
         search.MaxLength=512;search.PreviewKeyDown+=SearchKey;
-        search.TextChanged+=(_,_)=>{placeholder.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;if(search.Text.Trim()!=renderedQuery){QueueSearch();RenderEntries();}};
+        search.TextChanged+=(_,_)=>{placeholder.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;ShowSearchBox();if(search.Text.Trim()!=renderedQuery){QueueSearch();RenderEntries();}};
 
-        var list=new Grid();var listBody=new StackPanel();listBody.Children.Add(entries);finderStartWidgets=app.FinderWidgets?.BuildStartWidgets();if(finderStartWidgets!=null)listBody.Children.Add(finderStartWidgets);var scroll=UI.Scroll(listBody);searchScroll=scroll;scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;scroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;list.Children.Add(scroll);
+        var list=new Grid();var listBody=new StackPanel();startListBody=listBody;listBody.Children.Add(entries);finderStartWidgets=app.FinderWidgets?.BuildStartWidgets();if(finderStartWidgets!=null)listBody.Children.Add(finderStartWidgets);var scroll=UI.Scroll(listBody);searchScroll=scroll;scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;scroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;list.Children.Add(scroll);
         empty.Text=Localization.Text("No matches. Try another name.");empty.HorizontalAlignment=HorizontalAlignment.Center;empty.VerticalAlignment=VerticalAlignment.Center;list.Children.Add(empty);Grid.SetRow(list,3);content.Children.Add(list);
         startList=list;
         // The everyday tools stay in reach under the scrolling list.
@@ -100,6 +100,7 @@ internal sealed partial class CornerStartWindow
         if(startBrand!=null)startBrand.Effect=null;
         greeting.Effect=null;mood.Effect=null;
         CornerStartVisual.Layout(content,startHeader,startSearch,startFooter,startList);startDock.FlowDirection=FlowDirection.LeftToRight;
+        ArrangeSections();
     }
     private void RefreshGreeting()
     {
@@ -143,7 +144,7 @@ internal sealed partial class CornerStartWindow
     private void RenderEntries()
     {
         if(!ContentBuilt)return;
-        string query=search.Text.Trim();var matcher=new StartSearchQuery(query);string? focused=BeginSearchRender(query);entries.Children.Clear();
+        string query=search.Text.Trim();var matcher=new StartSearchQuery(query);string? focused=BeginSearchRender(query);entries.Children.Clear();recentApart.Children.Clear();
         var searchable=actions.AsEnumerable();if(query.Length>0)searchable=searchable.Concat(MayBiTools.Entries.Where(t=>!actions.Any(a=>!a.User&&a.Name==t.Title)).Select(t=>(Name:t.Title,Icon:t.Icon,Open:(Action)(()=>app.OpenStartFeature(t.Id)),User:false,Saved:(Shortcut?)null)));
         var matches=searchable.Where(a=>query.Length==0 || matcher.Match(a.Name) || (!a.User && matcher.Match(Localization.Text(a.Name)))).ToArray();
         visibleEntryCount=matches.Length;double available=Math.Max(64,viewportWidth-87);
