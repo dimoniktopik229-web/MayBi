@@ -38,6 +38,9 @@ internal sealed class ArcDial:Slider
     internal string Help{get;set;}="";
     internal Func<FrameworkElement>? Glyph{get;set;}
     internal bool Pill{get;private set;}
+    // A thin line with a round knob; the exact value stands in a field of its own beside it.
+    internal bool Track{get;private set;}
+    private double usual;
     internal bool Dragging=>dragging;
     internal event Action<bool>? DraggingChanged;
 
@@ -51,7 +54,7 @@ internal sealed class ArcDial:Slider
 
     internal void ShowDial()
     {
-        Pill=false;
+        Pill=Track=false;
         Style=null;Template=null;Tag=null;
         Width=118;Height=108;
         Cursor=Cursors.Hand;
@@ -66,6 +69,15 @@ internal sealed class ArcDial:Slider
         ClearValue(TemplateProperty);ClearValue(WidthProperty);ClearValue(CursorProperty);ClearValue(FocusVisualStyleProperty);
         Height=34;Margin=new(0);Tag="pill";
         SetResourceReference(StyleProperty,typeof(Slider));
+    }
+
+    // "Usual" is the standard value, marked by a small dot under the line.
+    internal void ShowTrack(double usual)
+    {
+        ShowDial();
+        Track=true;this.usual=usual;
+        Width=256;Height=36;
+        InvalidateVisual();
     }
 
     private static bool Calm=>!Motion.Enabled||Motion.Interaction=="Off";
@@ -142,6 +154,13 @@ internal sealed class ArcDial:Slider
 
     private void MoveTo(Point point,bool jump)
     {
+        if(Track)
+        {
+            double reached=Minimum+Math.Clamp((point.X-TrackEnd)/Math.Max(1,ActualWidth-TrackEnd*2),0,1)*(Maximum-Minimum);
+            if(IsSnapToTickEnabled&&TickFrequency>0)reached=Minimum+Math.Round((reached-Minimum)/TickFrequency)*TickFrequency;
+            Value=Math.Clamp(reached,Minimum,Maximum);
+            return;
+        }
         var (center,_)=Geometry();
         double angle=Math.Atan2(point.Y-center.Y,point.X-center.X)*180/Math.PI;
         double along=((angle-StartAngle)%360+360)%360;
@@ -172,12 +191,30 @@ internal sealed class ArcDial:Slider
         return g;
     }
 
+    private const double TrackEnd=13;
+
+    private void RenderTrack(DrawingContext dc)
+    {
+        bool contrast=Accessibility.HighContrast;
+        double y=ActualHeight/2,length=Math.Max(1,ActualWidth-TrackEnd*2),knob=TrackEnd+length*Fraction(ShownValue);
+        Color accent=SettingsTheme.NeutralAccent is SolidColorBrush solid?solid.Color:Colors.White;
+        Brush rest=contrast?SystemColors.GrayTextBrush:UI.Brush(MayFinderAppearance.Light?"#24000000":"#26FFFFFF");
+        dc.DrawRoundedRectangle(rest,null,new Rect(TrackEnd-3,y-3,length+6,6),3,3);
+        Brush fill=contrast?SystemColors.HighlightBrush:new LinearGradientBrush(Color.FromRgb((byte)(accent.R*.76),(byte)(accent.G*.66),(byte)(accent.B*.6)),accent,0);
+        if(IsEnabled)dc.DrawRoundedRectangle(fill,null,new Rect(TrackEnd-3,y-3,Math.Max(6,knob-TrackEnd+3),6),3,3);
+        dc.DrawEllipse(contrast?SystemColors.WindowTextBrush:SettingsTheme.Quiet,null,new Point(TrackEnd+length*Fraction(usual),ActualHeight-3.5),1.8,1.8);
+        double swell=(KnobScale-1)*8;
+        if(swell>.05||IsKeyboardFocused)dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(0x48,accent.R,accent.G,accent.B)),IsKeyboardFocused?new Pen(fill,1.5):null,new Point(knob,y),13,13);
+        dc.DrawEllipse(contrast?SystemColors.WindowTextBrush:IsEnabled?Brushes.White:SettingsTheme.Quiet,new Pen(new SolidColorBrush(Color.FromArgb(0x38,0,0,0)),1),new Point(knob,y),9.5+swell*.4,9.5+swell*.4);
+    }
+
     private Brush Resource(string key,Brush fallback)=>TryFindResource(key) as Brush??fallback;
 
     protected override void OnRender(DrawingContext dc)
     {
         if(Pill){base.OnRender(dc);return;}
         dc.DrawRectangle(Brushes.Transparent,null,new Rect(RenderSize));
+        if(Track){RenderTrack(dc);return;}
         var (c,r)=Geometry();
         var accent=Resource("Accent",SettingsTheme.Bone);
         var accentColor=accent is SolidColorBrush solid?solid.Color:Colors.White;

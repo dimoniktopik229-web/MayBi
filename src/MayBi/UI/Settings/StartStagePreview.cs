@@ -41,8 +41,12 @@ internal static partial class PanelSettingPreviewScene
         }
     }
 
-    internal static StartStage DrawStartStage(Canvas canvas,Settings s,string section,Action<string> pickCorner)
+    internal const string StartLookSection="Start look";
+
+    // "Side" is the wallpaper kept free beside the menu; the small style pictures keep almost none.
+    internal static StartStage DrawStartStage(Canvas canvas,Settings s,string section,Action<string> pickCorner,ImageSource? picture=null,double side=300)
     {
+        bool look=section==StartLookSection;
         const double radius=22;
         double width=CornerStartVisual.MaximumViewport.Width;
         var palette=MayFinderAppearance.For(s);
@@ -52,8 +56,18 @@ internal static partial class PanelSettingPreviewScene
         // The wallpaper would shine through the menu's glass without the blur of the real one.
         var paper=new Border{CornerRadius=new(radius),Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush(palette.Light?"#D0F1F2F4":"#C4121519"),Tag="MayFinderPreserve"};
         var skin=new Border{CornerRadius=new(radius),Background=CornerStartVisual.Surface(palette,s),BorderBrush=CornerStartVisual.Line(palette,s),BorderThickness=new(1),Tag="MayFinderPreserve"};
-        root.Children.Add(paper);root.Children.Add(skin);
-        var photo=StartBackground.Surface(s);photo.Margin=new(51,0,0,0);photo.VerticalAlignment=VerticalAlignment.Top;root.Children.Add(photo);
+        // Where the look is chosen, the real wallpaper shows how much of the desktop the glass lets through.
+        Border? desktop=null;
+        if(look&&palette.Style=="Glass"&&!s.StartBackgroundSolid&&!Accessibility.HighContrast)
+        {
+            desktop=new Border{Background=new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill},Tag="MayFinderPreserve"};
+            double strength=double.IsFinite(s.StartBackdropBlur)?Math.Clamp(s.StartBackdropBlur,0,1):.35;
+            if(strength>0)desktop.Effect=new System.Windows.Media.Effects.BlurEffect{Radius=36*strength,RenderingBias=System.Windows.Media.Effects.RenderingBias.Performance};
+            root.Children.Add(new Canvas{Children={desktop}});
+        }
+        else root.Children.Add(paper);
+        root.Children.Add(skin);
+        var photo=StartBackground.Surface(s,picture);photo.Margin=new(51,0,0,0);photo.VerticalAlignment=VerticalAlignment.Top;root.Children.Add(photo);
 
         var stage=new StartStage(root);
         var body=new Grid();
@@ -86,7 +100,7 @@ internal static partial class PanelSettingPreviewScene
         body.Children.Add(list);
         CornerStartVisual.Layout(body,header.Header,search,rail,list);
         root.Children.Add(body);
-        root.Opacity=s.StartMenuEnabled?1:.4;
+        root.Opacity=s.StartMenuEnabled||look?1:.4;
 
         // The menu takes the height of what is in it; the scene fits it between the edges.
         bool phone=section=="MayBi Start"&&s.StartMenuEnabled&&s.StartMenuPhonePanel;
@@ -101,17 +115,22 @@ internal static partial class PanelSettingPreviewScene
         {
             double height=Math.Max(root.ActualHeight,root.MinHeight);
             double total=width+(phone?StartCompanionPanel.Gap*3+StartCompanionPanel.PanelWidth:0);
-            double zoom=Math.Min(1.15,Math.Min(canvas.Height*.93/height,(canvas.Width-300)/total));
+            double zoom=Math.Min(1.15,Math.Min(canvas.Height*.93/height,(canvas.Width-side)/total));
             double x=(canvas.Width-total*zoom)/2,y=(canvas.Height-height*zoom)/2;
             root.RenderTransform=new ScaleTransform(zoom,zoom);Canvas.SetLeft(root,x);Canvas.SetTop(root,y);
             root.Clip=new RectangleGeometry(new Rect(0,0,width,height),radius,radius);
+            if(desktop!=null)
+            {
+                desktop.Width=canvas.Width/zoom;desktop.Height=canvas.Height/zoom;
+                Canvas.SetLeft(desktop,-x/zoom);Canvas.SetTop(desktop,-y/zoom);
+            }
             if(companion==null)return;
             companion.Height=height;companion.RenderTransform=new ScaleTransform(zoom,zoom);
             Canvas.SetLeft(companion,x+(width+StartCompanionPanel.Gap*3)*zoom);Canvas.SetTop(companion,y);
         }
         Fit();root.SizeChanged+=(_,_)=>Fit();
 
-        if(s.StartMenuEnabled)
+        if(s.StartMenuEnabled&&!look)
         {
             const double zoom=1.25;
             var size=StartPreviewFaceSize(s);

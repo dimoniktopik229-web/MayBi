@@ -42,6 +42,7 @@
   "StartBackgroundBlur": 0,
   "StartBackdropBlur": 0.35,
   "StartBackgroundFit": "Cover",
+  "StartBackgroundSolid": false,
   "AccessibilityTextScale": 1,
   "AccessibilityHighContrast": false,
   "BrowserMediaPreviews": true,

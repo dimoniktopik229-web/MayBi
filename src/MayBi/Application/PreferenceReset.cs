@@ -9,7 +9,7 @@ namespace MayBi;
 internal static class PreferenceReset
 {
     private static readonly string[] SharedDisplayPreferences=[nameof(Settings.MayDockIndependentDisplays),nameof(Settings.MayDockDisplayProfiles)];
-    private static readonly string[] StartBackgroundPreferences=[nameof(Settings.StartBackgroundPath),nameof(Settings.StartBackgroundDim),nameof(Settings.StartBackgroundSaturation),nameof(Settings.StartBackgroundOpacity),nameof(Settings.StartBackgroundBlur),nameof(Settings.StartBackdropBlur),nameof(Settings.StartBackgroundFit)];
+    private static readonly string[] StartBackgroundPreferences=[nameof(Settings.StartBackgroundPath),nameof(Settings.StartBackgroundSolid),nameof(Settings.StartBackgroundDim),nameof(Settings.StartBackgroundSaturation),nameof(Settings.StartBackgroundOpacity),nameof(Settings.StartBackgroundBlur),nameof(Settings.StartBackdropBlur),nameof(Settings.StartBackgroundFit)];
     private const string StagePreferenceNames="MayStageAppPreferences HighlightPinnedWindows PinnedWindowColor MayStageEnabled MayStageIncludeMinimized MayStageHideActive MayStageMonitor MayStageEdge MayStageVisibility MayStagePreviewSize MayStageMaxCards MayStageShowWindowTitle MayStageLivePreviews MayStageGroupByApp MayStageCompactStack MayStageAutoSize MayStagePrivateApps MayStageGroups MayStageCardStyle MayStageHighlightActive MayStageTitlesOnHover MayStageOrder MayStageMiddleClick MayStageArrange MayStageArrangeGap";
     // Older backups may predate these settings, regardless of which category
     // now owns them. Preserve the newer values when restoring such a backup.

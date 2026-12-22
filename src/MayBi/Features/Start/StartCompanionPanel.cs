@@ -38,7 +38,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
     private BitmapSource? cachedPicture;
     private string? cachedPictureData;
     private bool dirty;
-    private (string Style,bool HighContrast,bool Simplified,double GlassOpacity,string GlassPalette,double StartBackdropBlur)? appliedTheme;
+    private (string Style,bool HighContrast,bool Simplified,double GlassOpacity,string GlassPalette,double StartBackdropBlur,bool Solid)? appliedTheme;
     private bool phoneOnly,notificationsOnly;
     private (NoticeEntry Entry,InternalNotice Notice,DateTimeOffset At,DateTimeOffset? SnoozedUntil,int RepeatCount)[]? renderedLocalHistory;
     private TextBox? notificationSearchField;
@@ -216,7 +216,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
     // Position and opacity follow animation frames, but the theme does not.
     private void ApplyCompanionTheme(bool force=false)
     {
-        var theme=(MayFinderAppearance.EffectiveStyle,Accessibility.HighContrast,Motion.SimplifyEffects,GlassTransparency.Level(),GlassTransparency.PaletteKey(),app.Settings.StartBackdropBlur);
+        var theme=(MayFinderAppearance.EffectiveStyle,Accessibility.HighContrast,Motion.SimplifyEffects,GlassTransparency.Level(),GlassTransparency.PaletteKey(),app.Settings.StartBackdropBlur,app.Settings.StartBackgroundSolid);
         if(!force&&appliedTheme==theme)return;
         if(Content is SurfaceBorder surface)
         {

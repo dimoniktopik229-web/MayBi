@@ -597,9 +597,9 @@ internal static class SettingsGalleryDiagnostics
                 }
                 if(category.Id=="StartMenuAppearance")
                 {
-                    routes.Add(category.Id+": dedicated Start preview");
-                    check("Start appearance shows its own preview without a second settings rail",!rail.IsVisible&&
-                        Diagnostics.Descendants(page).OfType<FrameworkElement>().Any(element=>Id(element)=="start-appearance-preview"&&element.IsVisible));
+                    routes.Add(category.Id+": the Start menu in the shared preview");
+                    check("Start appearance shows the menu in the shared preview card",rail.IsVisible&&
+                        Diagnostics.Descendants(rail).OfType<FrameworkElement>().Any(element=>Id(element)=="start-appearance-preview"&&element.IsVisible));
                     continue;
                 }
                 routes.Add(category.Id+": "+Describe());
