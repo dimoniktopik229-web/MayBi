@@ -19,7 +19,7 @@ public sealed partial class SettingsWindow
         _=>new("Open dock shortcut","Controls","Global hotkey","Hotkey key","")
     };
 
-    private FrameworkElement ShortcutPreview(string action)
+    private FrameworkElement ShortcutPreview(string action,bool problemsOnly=false)
     {
         // Mockup v3-02: the combination reads as keys.
         var key=new Border{HorizontalAlignment=HorizontalAlignment.Left,Margin=new(0,0,0,4)};
@@ -36,6 +36,14 @@ public sealed partial class SettingsWindow
             var binding=HotkeyPolicy.Bindings(Draft).First(item=>item.Id==action);
             key.Child=KeyCaps((binding.Modifiers+"+"+binding.Key).Split('+'));
             string? conflict=HotkeyPolicy.ConflictTarget(Draft,action);
+            if(problemsOnly)
+            {
+                // The page already shows the keys; this line speaks up only when they do not work.
+                key.Visibility=Visibility.Collapsed;
+                bool refused=!app.DiagnosticMode&&!draft&&binding.Enabled&&(action=="Tuck"&&!app.TuckHotkeyStatus.StartsWith("Tuck / return",StringComparison.Ordinal)||
+                    action=="Visibility"&&!app.VisibilityHotkeyStatus.StartsWith("Hide / show ·",StringComparison.Ordinal));
+                card.Visibility=binding.Enabled&&conflict!=null||refused?Visibility.Visible:Visibility.Collapsed;
+            }
             jump.Visibility=conflict==null?Visibility.Collapsed:Visibility.Visible;
             string label;
             if(!binding.Enabled)label=Localization.Text("Shortcut is disabled.");

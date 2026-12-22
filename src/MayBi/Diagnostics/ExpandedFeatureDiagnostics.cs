@@ -104,7 +104,7 @@ internal static class ExpandedFeatureDiagnostics
             preferences.OpenCategory("IslandPet");
             check("Pet page keeps one character chooser and all four editor controls",
                 new[]{"character","petColor","hat","mood","petReduced"}.All(id=>Diagnostics.LogicalDescendants(preferences).OfType<FrameworkElement>().Count(c=>UI.Identity(c)=="appearance-row:"+id)==1));
-            foreach(var (category,label,route) in new[]{("Content","Context suggestions","tools-context"),("Visibility","Cinema mode","tools-video"),("Audio","Audio profiles","tools-audio-profiles")})
+            foreach(var (category,label,route) in new[]{("Content","Context suggestions","tools-context"),("Audio","Audio profiles","tools-audio-profiles")})
             {
                 preferences.OpenCategory(category);await Task.Delay(120);
                 var disclosure=Diagnostics.Descendants(preferences).OfType<Expander>().Single(e=>UI.Identity(e)==label);

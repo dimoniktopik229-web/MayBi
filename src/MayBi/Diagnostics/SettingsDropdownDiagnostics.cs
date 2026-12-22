@@ -124,7 +124,7 @@ internal static class SettingsDropdownDiagnostics
             Diagnostics.ExpandSettingsAncestors(reactions);
             check("Pet reactions live in the Island pet category",reactions.IsVisible);
             window.OpenCategory("Visibility");await Task.Delay(50);
-            var widgetToggles=new[]{"Automatically hide MayBi Start","Automatically hide MayFinder controls","Automatically hide the left capsule","Automatically hide monitoring pins"}
+            var widgetToggles=new[]{"Automatically hide MayBi Start","Automatically hide MayFinder controls","Automatically hide monitoring pins"}
                 .Select(id=>Diagnostics.LogicalDescendants(window).OfType<CheckBox>().Single(control=>UI.Identity(control)==id)).ToArray();
             Diagnostics.ExpandSettingsAncestors(widgetToggles[0]);
             check("Floating widget auto-hide settings live in Show and hide",widgetToggles.All(toggle=>toggle.IsVisible));

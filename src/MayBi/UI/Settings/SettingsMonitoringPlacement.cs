@@ -31,15 +31,13 @@ public sealed partial class SettingsWindow
     private void FloatingVisibilitySettings()
     {
         var s=Draft;var body=new StackPanel();
-        body.Children.Add(UI.Caption("Set automatic hiding separately for Start, capsules and monitoring pins.",11,UI.Muted));
         // Mockup v3-02 "Widgets": pick by picture what leaves together with the island.
-        body.Children.Add(new System.Windows.Controls.Primitives.UniformGrid{Columns=4,Margin=new(0,8,-8,4),Children=
+        body.Children.Add(PageCard("What leaves with the island",CardBlock("Choose what to hide","Outlined parts leave, the rest stay in place.",new System.Windows.Controls.Primitives.UniformGrid{Columns=3,Children=
         {
-            HideTile("Automatically hide MayBi Start","MayBi Start",StartScene(),s.StartMenuAutoHide,v=>s.StartMenuAutoHide=v),
-            HideTile("Automatically hide MayFinder controls","MayFinder",CapsuleScene(false),s.MayFinderControlsAutoHide,v=>s.MayFinderControlsAutoHide=v),
-            HideTile("Automatically hide the left capsule","Left capsule",CapsuleScene(true),s.MayFinderLeftCapsuleAutoHide,v=>s.MayFinderLeftCapsuleAutoHide=v),
-            HideTile("Automatically hide monitoring pins","Monitoring",PinScene(),s.MayFinderMonitoringAutoHide,v=>s.MayFinderMonitoringAutoHide=v)
-        }});
+            HideTile("Automatically hide MayBi Start","MayBi Start",HideArt.Start(),s.StartMenuAutoHide,v=>s.StartMenuAutoHide=v,"Over maximized windows"),
+            HideTile("Automatically hide MayFinder controls","MayFinder",HideArt.Finder(),s.MayFinderControlsAutoHide||s.MayFinderLeftCapsuleAutoHide,v=>s.MayFinderControlsAutoHide=s.MayFinderLeftCapsuleAutoHide=v,"Network, language, alerts"),
+            HideTile("Automatically hide monitoring pins","Monitoring",HideArt.Meters(),s.MayFinderMonitoringAutoHide,v=>s.MayFinderMonitoringAutoHide=v,"Processor, memory, graphics")
+        }})));
         var overrides=new StackPanel();
         var pins=new List<(string Id,string Title)>{("cpu","CPU"),("ram","RAM"),("gpu","GPU"),("network","Network activity"),("disk-activity","Disk activity")};
         foreach(string drive in MayFinderDrivePins.Available().Concat(new[]{"C:"}).Concat(MayFinderDrivePins.Selected(s)).Distinct(StringComparer.OrdinalIgnoreCase))

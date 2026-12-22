@@ -48,7 +48,7 @@ internal static class Stage2Diagnostics
         Check("reset flushes pending note and retains editor selection and position",app.Productivity.Note=="Pending note before reset" && restored.SelectionStart==3 && restored.SelectionLength==4 && island.Left==left && island.BodyBuilds==builds);
         PreferenceReset.Restore(app.Store,s);app.ChangeSettings();Check("restore updates appearance resources",s.Accent=="#112233");
         var settings=new SettingsWindow(app);try{settings.Show();typeof(SettingsWindow).GetMethod("Navigate",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(settings,new object[]{"Visibility"});await Task.Delay(100);
-        Check("Settings exposes always edge and configurable tuck shortcut",new[]{"Always tucked","Tucked edge height","Enable tuck shortcut","Tuck hotkey key","Tuck hotkey modifiers"}.All(name=>Diagnostics.Descendants(settings).OfType<FrameworkElement>().Any(e=>AutomationProperties.GetName(e)==name)));
+        Check("Settings exposes always edge and configurable tuck shortcut",new[]{"Always tucked","Tucked edge height","Enable tuck shortcut","Tuck hotkey key"}.All(name=>Diagnostics.Descendants(settings).OfType<FrameworkElement>().Any(e=>AutomationProperties.GetName(e)==name)));
         int registrations=0;island.DiagnosticHotkeyRegistration=(_,_,_,_)=>{registrations++;return true;};
         try
         {

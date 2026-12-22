@@ -41,7 +41,7 @@ internal static class GeneralSettingsPreview
         ("Controls","Global hotkey","Enable open / close hotkey" or "Hotkey modifiers" or "Hotkey key")=>true,
         ("Controls" or "Visibility","Automatic activity","Preview new tracks & sessions ending soon" or "Automatic browser media previews")=>true,
         ("Controls" or "Visibility","Automatic tucking","Always tucked" or "Tucked edge height" or "Tuck above maximized apps" or "Tuck above fullscreen apps" or
-            "Cinema mode" or "Hide MayBi surfaces during cinema mode" or "Quiet notifications during cinema mode")=>true,
+            "Forced hiding" or "Hide the dock, MayFinder and capsules")=>true,
         ("Controls" or "Visibility","Hide or show the island","Enable visibility shortcut" or "Visibility hotkey modifiers" or "Visibility hotkey key")=>true,
         ("Controls" or "Visibility","Manual tuck shortcut","Enable tuck shortcut" or "Tuck hotkey modifiers" or "Tuck hotkey key")=>true,
         ("Audio","Closed media display","Closed media content" or "Closed media icon")=>true,
@@ -124,8 +124,8 @@ internal static class GeneralSettingsPreview
             Require(draft.TuckHotkeyEnabled,"Enable tuck shortcut",()=>sample.TuckHotkeyEnabled=true);
         if(key is "Visibility hotkey modifiers" or "Visibility hotkey key")
             Require(draft.VisibilityHotkeyEnabled,"Enable visibility shortcut",()=>sample.VisibilityHotkeyEnabled=true);
-        if(key is "Hide MayBi surfaces during cinema mode" or "Quiet notifications during cinema mode")
-            Require(draft.VideoModeEnabled,"Cinema mode",()=>sample.VideoModeEnabled=true);
+        if(key=="Hide the dock, MayFinder and capsules")
+            Require(draft.ForcedHideMode!="Off"||draft.VideoModeEnabled,"Forced hiding",()=>sample.ForcedHideMode="Fullscreen");
         if(key=="Automatic browser media previews")
             Require(draft.SmartActivities,"Preview new tracks & sessions ending soon",()=>sample.SmartActivities=true);
         if(key=="Control playback from album cover"&&draft.CoverGestures)
@@ -566,31 +566,22 @@ internal static class GeneralSettingsPreview
 
         internal FrameworkElement Tucking(string key)
         {
-            bool cinema=key is "Cinema mode" or "Hide MayBi surfaces during cinema mode" or "Quiet notifications during cinema mode";
+            if(key is "Forced hiding" or "Hide the dock, MayFinder and capsules")return ForcedPair();
             bool fullscreen=key=="Tuck above fullscreen apps",maximized=key=="Tuck above maximized apps";
             bool tucked=draft.AlwaysTucked||key=="Tucked edge height"||fullscreen&&draft.HideFullscreen||maximized&&draft.HideMaximized;
-            bool masked=cinema&&draft.VideoModeEnabled&&draft.VideoHideSurfaces;
-            bool quiet=cinema&&draft.VideoModeEnabled&&draft.VideoQuietNotifications;
-            string windowCaption=fullscreen||cinema?"Fullscreen application":maximized?"Maximized application":"Foreground application";
-            var host=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch,Content=cinema?CinemaPair(masked):TuckDesktop(tucked,masked,windowCaption)};
+            string windowCaption=fullscreen?"Fullscreen application":maximized?"Maximized application":"Foreground application";
+            var host=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch,Content=TuckDesktop(tucked,false,windowCaption)};
             string outcome=key switch
             {
-                "Quiet notifications during cinema mode"=>quiet?"Cinema mode suppresses notification delivery.":"This setting does not silence notifications in the current draft.",
-                "Cinema mode" or "Hide MayBi surfaces during cinema mode"=>masked?"Cinema mode hides MayBi over an eligible foreground window.":"These settings keep MayBi visible in this cinema-mode example.",
                 _ when tucked=>Localization.Format("{0:0} px of the island remain at the edge",draft.TuckEdge),
                 _=>maximized?"The island remains visible above a maximized window.":fullscreen?"The island remains visible above a fullscreen window.":"The island follows automatic tucking rules."
             };
             // The picture answers the pointer itself, so it gets the whole card.
             host.ToolTip=outcome;
-            if(tucked&&!masked&&!cinema)
+            if(tucked)
             {
                 host.MouseEnter+=(_,_)=>host.Content=Desktop(Peek());
                 host.MouseLeave+=(_,_)=>host.Content=TuckDesktop(true,false,windowCaption);
-            }
-            if(key=="Quiet notifications during cinema mode")
-            {
-                var notice=quiet?Caption("No banner for the sample notification",12,Quiet):IconLine("bell","New notification");
-                return Example(host,Plate(notice));
             }
             return host;
         }
@@ -659,31 +650,45 @@ internal static class GeneralSettingsPreview
             return new Border{Background=sky,CornerRadius=new(8),Child=content};
         }
 
-        // Cinema mode reads best as two screens: an ordinary desktop and the film.
-        private FrameworkElement CinemaPair(bool masked)
+        // Forced hiding reads best as two screens: the ordinary desktop and what makes MayBi leave.
+        private FrameworkElement ForcedPair()
         {
-            FrameworkElement Screen(Border picture,bool island,string text)
+            string mode=draft.ForcedHideMode=="Off"&&draft.VideoModeEnabled&&draft.VideoHideSurfaces?"Fullscreen":draft.ForcedHideMode;
+            var chosen=ForcedHidePolicy.ParseKinds(draft.ForcedHideKinds);
+            string? kind=mode=="Media"?Array.Find(ForcedHidePolicy.Kinds,chosen.Contains):"FullscreenVideo";
+            bool hidden=mode!="Off"&&kind!=null;
+            FrameworkElement Screen(Brush picture,bool island,bool dock,string text)
             {
-                var screen=new Grid{Width=250,Height=140,ClipToBounds=true};
-                screen.Children.Add(picture);
-                if(island)screen.Children.Add(new Border{Width=86,Height=16,CornerRadius=new(0,0,8,8),Background=UI.Brush("#101113"),
-                    HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top});
-                var label=UI.Caption(text,11,Brushes.White);
-                label.HorizontalAlignment=HorizontalAlignment.Center;
-                label.Margin=new(0,7,0,0);
-                var column=new StackPanel{Width=250};
-                column.Children.Add(new Border{BorderBrush=UI.Brush("#101113"),BorderThickness=new(4),CornerRadius=new(10),Child=screen});
-                column.Children.Add(label);
-                return column;
+                var screen=new Grid{Width=290,Height=163};
+                screen.Children.Add(new Border{Background=picture,CornerRadius=new(8)});
+                if(island)screen.Children.Add(new Viewbox{Width=132,Child=Closed(media:false),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top});
+                if(dock)
+                {
+                    var icons=new StackPanel{Orientation=Orientation.Horizontal};
+                    foreach(string color in new[]{"#5BA8FF","#7FD79A","#FFC665","#FF88AB","#B991FF","#E9E9EE"})
+                        icons.Children.Add(new Border{Width=13,Height=13,CornerRadius=new(4),Background=UI.Brush(color),Margin=new(2.5,0,2.5,0)});
+                    screen.Children.Add(new Border{Child=icons,Padding=new(4.5,5,4.5,5),CornerRadius=new(9),Background=UI.Brush("#50FFFFFF"),BorderBrush=UI.Brush("#40FFFFFF"),BorderThickness=new(1),
+                        HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new(0,0,0,7)});
+                }
+                var label=UI.Caption(text,12,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White);
+                label.FontWeight=FontWeights.SemiBold;label.HorizontalAlignment=HorizontalAlignment.Center;label.Margin=new(0,8,0,0);
+                return new StackPanel{Width=300,Children={
+                    new Border{BorderBrush=UI.Brush("#0B0C0E"),Background=UI.Brush("#0B0C0E"),BorderThickness=new(5),CornerRadius=new(13),Child=screen},label}};
             }
-            var pair=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(12,4,12,4)};
-            pair.Children.Add(Screen(DocumentPicture("Foreground application"),true,"Ordinary desktop: the island is in place"));
-            var arrow=UI.Caption("→",20,Brushes.White);
-            arrow.VerticalAlignment=VerticalAlignment.Center;
-            arrow.Margin=new(14,0,14,18);
-            pair.Children.Add(arrow);
-            pair.Children.Add(Screen(VideoPicture("Fullscreen application"),!masked,
-                masked?"Full-screen video: MayBi is hidden":"Full-screen video: the island stays"));
+            var arrow=new Grid{Width=34,Height=34,Margin=new(13,0,13,26),VerticalAlignment=VerticalAlignment.Center,Children={
+                new System.Windows.Shapes.Ellipse{Fill=Accent},
+                new System.Windows.Shapes.Path{Data=Geometry.Parse("M10.5,17 H23 M18,11.8 L23.2,17 L18,22.2"),Stroke=Accessibility.HighContrast?SystemColors.HighlightTextBrush:UI.Brush("#33190D"),StrokeThickness=2.5,
+                    StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round}}};
+            string caption=kind switch
+            {
+                "WindowPlayer"=>hidden?"Player in a window: MayBi is hidden":"",
+                "TabVideo"=>hidden?"Video in a tab: MayBi is hidden":"",
+                "Games"=>hidden?"Game: MayBi is hidden":"",
+                _=>hidden?"Full-screen video: MayBi is hidden":"Full-screen video: the island stays"
+            };
+            var pair=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(12,8,12,4),Children={
+                Screen(Wallpaper,true,true,"Ordinary desktop: the island is in place"),arrow,
+                Screen(HideSceneArt.Scene(kind??"FullscreenVideo"),!hidden,false,caption)}};
             return Desktop(pair);
         }
 

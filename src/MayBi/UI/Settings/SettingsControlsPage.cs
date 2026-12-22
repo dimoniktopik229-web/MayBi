@@ -148,102 +148,7 @@ public sealed partial class SettingsWindow
         var s=Draft;
         var conflicts=new StackPanel();
         var enabled=GestureSwitch("Enable open / close hotkey",s.HotkeyEnabled,v=>{s.HotkeyEnabled=v;Conflicts();});
-        var holder=new Border{VerticalAlignment=VerticalAlignment.Center};
-        var recorder=new Border{Visibility=Visibility.Collapsed,Focusable=true,CornerRadius=new(12),BorderThickness=new(1),BorderBrush=SettingsTheme.NeutralAccent,
-            Background=SettingsTheme.Void,Padding=new(16,14,16,14),FocusVisualStyle=null};
-        UI.LocalizedName(recorder,"New shortcut");MayFinderAppearance.Preserve(recorder);
-        var pressed=new Border{VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,16,0)};
-        var state=UI.Text("",13,SettingsTheme.Bone);state.FontWeight=FontWeights.SemiBold;Accessibility.Live(state);
-        var next=UI.Caption("Press other keys, or Esc to cancel",12,SettingsTheme.Quiet);next.Margin=new(0,3,0,0);
-        var words=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={state,next}};
-        var recording=new DockPanel();DockPanel.SetDock(pressed,Dock.Left);recording.Children.Add(pressed);recording.Children.Add(words);recorder.Child=recording;
-        var recorderRow=CardBlock("New shortcut","Keys appear as you press them.",recorder);recorderRow.Visibility=Visibility.Collapsed;
-
-        Button change=null!;bool listening=false;
-        void Shown()=>holder.Child=KeyCaps((s.HotkeyModifiers+"+"+s.HotkeyKey).Split('+'));
-        change=UI.CaptionButton("Hotkey key",Record);
-        change.Content=holder;change.Background=Brushes.Transparent;change.BorderThickness=new(0);change.Padding=new(4);change.MinHeight=36;change.Tag=new CornerRadius(12);change.Cursor=Cursors.Hand;
-        change.ToolTip=Localization.Text("Click, then press the new keys.");
-        MayFinderAppearance.Preserve(change);
-
-        // A registered shortcut never reaches the window as a key press, so the message itself is read while
-        // recording: the taken combination is shown here and the island does not react to it.
-        void Listen(bool on)
-        {
-            if(listening==on)return;
-            listening=on;
-            if(on)ComponentDispatcher.ThreadFilterMessage+=Filter;else ComponentDispatcher.ThreadFilterMessage-=Filter;
-        }
-        void Filter(ref MSG message,ref bool handled)
-        {
-            if(message.message!=0x0312||handled||!IsActive)return;
-            handled=true;
-            long data=message.lParam.ToInt64();
-            var held=(ModifierKeys)(int)(data&0xFFFF);
-            var key=KeyInterop.KeyFromVirtualKey((int)((data>>16)&0xFFFF));
-            Dispatcher.BeginInvoke(DispatcherPriority.Input,()=>{if(listening)Take(held,key);});
-        }
-        void Record()
-        {
-            recorder.Visibility=recorderRow.Visibility=Visibility.Visible;
-            Show(ModifierKeys.None,"",false);
-            state.Text=Localization.Text("Press the new keys");state.Foreground=SettingsTheme.Bone;
-            Listen(true);
-            Dispatcher.BeginInvoke(DispatcherPriority.Input,()=>{recorder.Focus();recorder.BringIntoView();});
-        }
-        void Finish(bool focus)
-        {
-            Listen(false);
-            recorder.Visibility=recorderRow.Visibility=Visibility.Collapsed;
-            Shown();
-            if(focus)change.Focus();
-        }
-        void Show(ModifierKeys held,string key,bool taken)
-        {
-            var keys=new List<string>();
-            if(held.HasFlag(ModifierKeys.Control))keys.Add("Ctrl");
-            if(held.HasFlag(ModifierKeys.Alt))keys.Add("Alt");
-            if(held.HasFlag(ModifierKeys.Shift))keys.Add("Shift");
-            if(key.Length>0)keys.Add(key);
-            if(keys.Count==0)keys.Add("…");
-            pressed.Child=KeyCaps(keys,taken);
-        }
-        void Take(ModifierKeys held,Key key)
-        {
-            string letter=key is >=Key.A and <=Key.Z?key.ToString():"";
-            string? modifiers=held switch
-            {
-                ModifierKeys.Control|ModifierKeys.Alt=>"Ctrl+Alt",ModifierKeys.Control|ModifierKeys.Shift=>"Ctrl+Shift",ModifierKeys.Alt|ModifierKeys.Shift=>"Alt+Shift",_=>null
-            };
-            if(letter.Length==0||modifiers==null)
-            {
-                Show(held,letter,false);
-                state.Text=Localization.Text("Two of Ctrl, Alt and Shift plus a letter");state.Foreground=SettingsTheme.Bone;
-                return;
-            }
-            string? owner=ShortcutOwner("Panel",modifiers,letter);
-            Show(held,letter,owner!=null);
-            if(owner!=null)
-            {
-                state.Text=Localization.Format("Already taken: “{0}”",owner);
-                state.Foreground=Accessibility.HighContrast?SettingsTheme.Bone:UI.Brush(MayFinderAppearance.Light?"#A83A30":"#FFAA96");
-                return;
-            }
-            s.HotkeyModifiers=modifiers;s.HotkeyKey=letter;Save();
-            Conflicts();Finish(true);
-        }
-        recorder.PreviewKeyDown+=(_,e)=>
-        {
-            var key=e.Key==Key.System?e.SystemKey:e.Key;
-            if(key==Key.Tab&&Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift&&key==Key.Tab)return;
-            e.Handled=true;
-            if(e.IsRepeat)return;
-            if(key==Key.Escape){Finish(true);return;}
-            if(key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift){Show(Keyboard.Modifiers,"",false);return;}
-            Take(Keyboard.Modifiers,key);
-        };
-        recorder.LostKeyboardFocus+=(_,_)=>{if(recorder.Visibility==Visibility.Visible)Finish(false);};
-        recorder.Unloaded+=(_,_)=>Listen(false);
+        var (change,recorderRow)=KeyRecorder("Panel","Hotkey key",()=>s.HotkeyModifiers+"+"+s.HotkeyKey,(modifiers,key)=>{s.HotkeyModifiers=modifiers;s.HotkeyKey=key;Save();Conflicts();});
 
         void Conflicts()
         {
@@ -269,7 +174,7 @@ public sealed partial class SettingsWindow
                 conflicts.Children.Add(frame);
             }
         }
-        Shown();Conflicts();
+        Conflicts();
         return
         [
             PageCard("Open the island",

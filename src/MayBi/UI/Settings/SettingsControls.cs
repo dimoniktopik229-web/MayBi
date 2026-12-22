@@ -17,13 +17,13 @@ public sealed partial class SettingsWindow
     }
     private void VisibilityControls()
     {
-        var s=Draft;var modifiers=new ComboBox();foreach(string label in new[]{"Ctrl+Alt","Ctrl+Shift","Alt+Shift"})modifiers.Items.Add(label);modifiers.SelectedItem=s.VisibilityHotkeyModifiers;UI.LocalizedName(modifiers,"Visibility hotkey modifiers");modifiers.SelectionChanged+=(_,_)=>{s.VisibilityHotkeyModifiers=modifiers.SelectedItem?.ToString()??"Ctrl+Alt";Save();};
-        var key=new ComboBox();foreach(string label in Enumerable.Range('A',26).Select(n=>((char)n).ToString()))key.Items.Add(label);key.SelectedItem=s.VisibilityHotkeyKey;UI.LocalizedName(key,"Visibility hotkey key");key.SelectionChanged+=(_,_)=>{s.VisibilityHotkeyKey=key.SelectedItem?.ToString()??"H";Save();};
-        page.Children.Add(Section("Hide or show the island",Check("Enable visibility shortcut",s.VisibilityHotkeyEnabled,v=>s.VisibilityHotkeyEnabled=v),modifiers,key,ShortcutPreview("Visibility"),UI.Text(Localization.Text("Default: Ctrl+Alt+H. Shows the closed island even over the current maximized or fullscreen app. Switching apps restores automatic hiding."),11,UI.Muted)));
-        var tuckModifiers=new ComboBox{ItemsSource=new[]{"Ctrl+Alt","Ctrl+Shift","Alt+Shift"},SelectedItem=s.TuckHotkeyModifiers,ItemTemplate=Localization.OptionTemplate};UI.LocalizedName(tuckModifiers,"Tuck hotkey modifiers");tuckModifiers.SelectionChanged+=(_,_)=>{s.TuckHotkeyModifiers=tuckModifiers.SelectedItem?.ToString()??"Ctrl+Alt";Save();};
-        var tuckKey=new ComboBox{ItemsSource=Enumerable.Range('A',26).Select(n=>((char)n).ToString()).ToArray(),SelectedItem=s.TuckHotkeyKey};UI.LocalizedName(tuckKey,"Tuck hotkey key");tuckKey.SelectionChanged+=(_,_)=>{s.TuckHotkeyKey=tuckKey.SelectedItem?.ToString()??"T";Save();};
-        page.Children.Add(Section("Manual tuck shortcut",Check("Enable tuck shortcut",s.TuckHotkeyEnabled,v=>s.TuckHotkeyEnabled=v),tuckModifiers,tuckKey,ShortcutPreview("Tuck"),UI.Text(Localization.Text("Default: Ctrl+Alt+T. First press tucks to the edge; second returns to automatic rules. Manual hide stays hidden. Choose distinct combinations for panel, visibility and tuck; registration errors appear above."),11,UI.Muted)));
-
+        var s=Draft;
+        page.Children.Add(Section("Manual tuck shortcut",HideShortcutCard("Tuck to the edge¦card","Tuck","Enable tuck shortcut",s.TuckHotkeyEnabled,v=>s.TuckHotkeyEnabled=v,
+            "Tuck hotkey key","Tuck keys","Click the keys, then press the new ones.",()=>s.TuckHotkeyModifiers+"+"+s.TuckHotkeyKey,
+            (modifiers,key)=>{s.TuckHotkeyModifiers=modifiers;s.TuckHotkeyKey=key;Save();})));
+        page.Children.Add(Section("Hide or show the island",HideShortcutCard("Show or hide¦card","Visibility","Enable visibility shortcut",s.VisibilityHotkeyEnabled,v=>s.VisibilityHotkeyEnabled=v,
+            "Visibility hotkey key","Hide keys","Works over a full screen too.",()=>s.VisibilityHotkeyModifiers+"+"+s.VisibilityHotkeyKey,
+            (modifiers,key)=>{s.VisibilityHotkeyModifiers=modifiers;s.VisibilityHotkeyKey=key;Save();})));
     }
     private void AudioFeedbackSettings()
     {

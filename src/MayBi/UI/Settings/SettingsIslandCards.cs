@@ -16,8 +16,10 @@ public sealed partial class SettingsWindow
         foreach(var member in members)
         {
             page.Children.Remove(member);
-            member.Padding=new(0,6,0,0);
-            member.Margin=new(0,0,0,6);
+            // The card inside carries the name; the heading of the section would repeat it.
+            if(member.Child is StackPanel {Children.Count:>1} body)body.Children[0].Visibility=Visibility.Collapsed;
+            member.Padding=new(0);
+            member.Margin=new(0);
             member.BorderThickness=new(0);
             member.Background=System.Windows.Media.Brushes.Transparent;
         }
@@ -46,14 +48,10 @@ public sealed partial class SettingsWindow
             "Swipe distance"=>"arrow","Swipe between open panels"=>"nav-launch",
             "Reveal shelf when dragging files"=>"folder","Allow detachable previews"=>"copy",
             "Control playback from album cover"=>"settings-mediaToggle",
-            "Always tucked"=>"minus","Tucked edge height"=>"arrow","Tuck above maximized apps"=>"screen",
-            "Tuck above fullscreen apps"=>"dock-rail","Enable visibility shortcut"=>"eye",
-            "Enable tuck shortcut" or "Enable open / close hotkey"=>"link",
+            "Enable open / close hotkey"=>"link",
             "Visibility hotkey modifiers" or "Tuck hotkey modifiers" or "Hotkey modifiers"=>"link",
             "Visibility hotkey key" or "Tuck hotkey key" or "Hotkey key"=>"file-text",
-            "Preview new tracks & sessions ending soon"=>"activity","Automatic browser media previews"=>"nav-media",
-            "Cinema mode"=>"nav-media","Hide MayBi surfaces during cinema mode"=>"screen",
-            "Quiet notifications during cinema mode"=>"bell","Automatically hide MayBi Start"=>"windows-settings",
+            "Automatically hide MayBi Start"=>"windows-settings",
             "Automatically hide MayFinder controls"=>"mixer","Automatically hide the left capsule"=>"minus",
             "Automatically hide monitoring pins"=>"nav-status","Show all active widgets in hover"=>"eye",
             "Focus duration"=>"focus","Break duration"=>"timer","Preview stopwatch"=>"timer",
