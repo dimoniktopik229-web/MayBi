@@ -580,18 +580,19 @@ internal static class GeneralSettingsPreview
                 _ when tucked=>Localization.Format("{0:0} px of the island remain at the edge",draft.TuckEdge),
                 _=>maximized?"The island remains visible above a maximized window.":fullscreen?"The island remains visible above a fullscreen window.":"The island follows automatic tucking rules."
             };
-            bool reveal=false;
-            var action=Try("Simulate moving to the edge",()=>{
-                reveal=!reveal;
-                host.Content=reveal?Desktop(Peek()):TuckDesktop(tucked,masked,windowCaption);
-            });
-            action.IsEnabled=tucked&&!masked;
+            // The picture answers the pointer itself, so it gets the whole card.
+            host.ToolTip=outcome;
+            if(tucked&&!masked&&!cinema)
+            {
+                host.MouseEnter+=(_,_)=>host.Content=Desktop(Peek());
+                host.MouseLeave+=(_,_)=>host.Content=TuckDesktop(true,false,windowCaption);
+            }
             if(key=="Quiet notifications during cinema mode")
             {
                 var notice=quiet?Caption("No banner for the sample notification",12,Quiet):IconLine("bell","New notification");
-                return Example(host,Plate(notice),Detail(outcome),action);
+                return Example(host,Plate(notice));
             }
-            return Example(host,Detail(outcome),action);
+            return host;
         }
 
         private FrameworkElement TuckDesktop(bool tucked,bool masked,string windowCaption="Foreground application")
