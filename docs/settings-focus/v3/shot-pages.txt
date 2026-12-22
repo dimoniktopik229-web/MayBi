@@ -5,3 +5,4 @@ StartMenu
 StartMenuAppearance
 StartPet
 Launch
+MayStage

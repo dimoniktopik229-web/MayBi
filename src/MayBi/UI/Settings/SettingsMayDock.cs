@@ -16,17 +16,20 @@ public sealed partial class SettingsWindow
     private JsonElement newPanelProfileBaseline;
     internal void OpenMayDockProfile(string monitorId){mayDockSettingsMonitor=monitorId;OpenCategory("MayDock");}
     internal void OpenMayStageProfile(string monitorId){mayDockSettingsMonitor=monitorId;OpenCategory("MayStage");}
-    private IMayDockSurfaceSettings MayPanelDisplaySettings(string category)
+    private IMayDockSurfaceSettings MayPanelDisplaySettings(string category,Panel? cards=null)
     {
         newPanelProfile=null;
         var shared=Draft;
         var displays=new StackPanel();
-        displays.Children.Add(Check("Independent panels on every display",shared.MayDockIndependentDisplays,v=>
+        void Separate(bool on)
         {
-            shared.MayDockIndependentDisplays=v;
-            if(v)EnsureDisplayProfiles();
+            shared.MayDockIndependentDisplays=on;
+            if(on)EnsureDisplayProfiles();
             OpenCategory(category);
-        }));
+        }
+        cards?.Children.Add(CardRow("Independent panels on every display","Each screen keeps its own dock, pinned programs and stage.",
+            GestureSwitch("Independent panels on every display",shared.MayDockIndependentDisplays,Separate)));
+        displays.Children.Add(Check("Independent panels on every display",shared.MayDockIndependentDisplays,Separate));
         displays.Children.Add(UI.Caption("Each connected display has its own dock, pinned items and Stage layout. Disconnected display preferences are kept.",11,UI.Muted));
         IMayDockSurfaceSettings s=shared;
         if(shared.MayDockIndependentDisplays)
@@ -48,13 +51,15 @@ public sealed partial class SettingsWindow
             if(selected!=null)
             {
                 mayDockSettingsMonitor=selected.MonitorId;
+                cards?.Children.Add(CardRow("Display to configure","The settings above belong to this screen.",StartChoice("Display to configure",choices.Select(choice=>choice.Item2).ToArray(),
+                    Array.FindIndex(choices,choice=>choice.MonitorId==mayDockSettingsMonitor),index=>{mayDockSettingsMonitor=choices[index].MonitorId;OpenCategory(category);})));
                 SelectPanelOption(displays,"Display to configure",choices,mayDockSettingsMonitor,value=>{mayDockSettingsMonitor=value;OpenCategory(category);},updatesSettings:false);
                 s=selected;
                 if(!shared.MayDockDisplayProfiles.Contains(selected))
                 {newPanelProfile=selected;newPanelProfileBaseline=JsonSerializer.SerializeToElement(selected);}
             }
         }
-        page.Children.Add(Section("Independent displays",displays));
+        if(cards==null)page.Children.Add(Section("Independent displays",displays));
         void EnsureDisplayProfiles()
         {
             foreach(var (screen,index) in Forms.Screen.AllScreens.Select((screen,index)=>(screen,index)))

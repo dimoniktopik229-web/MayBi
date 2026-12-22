@@ -262,7 +262,7 @@ public sealed partial class SettingsWindow
     private void RegisterNewPreviewEditors(object sender,RoutedEventArgs args)
     {
         // The Start page shows every row on its one large menu.
-        if(UsesStartStage(current)||!UsesDesktopPreviewRail(current)||UsesIllustratedSettings(current)||previewRegistrationScheduled)return;
+        if(UsesOwnCards(current)||!UsesDesktopPreviewRail(current)||UsesIllustratedSettings(current)||previewRegistrationScheduled)return;
         previewRegistrationScheduled=true;
         int revision=navigationRevision;
         _=Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,()=>

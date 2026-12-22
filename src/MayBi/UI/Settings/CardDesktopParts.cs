@@ -26,7 +26,7 @@ internal static partial class PanelSettingPreviewScene
 
     internal static void DrawStageOn(Canvas canvas,Settings shared,IMayDockSurfaceSettings surface,double scale=.75)
     {
-        DrawStage(canvas,"MayStageEnabled",shared,surface,drawDesktop:false,previewScale:scale,sampleWindow:false);
+        DrawStage(canvas,StagePageKey,shared,surface,drawDesktop:false,previewScale:scale);
         foreach(var child in canvas.Children.OfType<FrameworkElement>())
             if(AutomationProperties.GetAutomationId(child)=="MayStageSettingsCards")
                 AutomationProperties.SetAutomationId(child,CardPartPrefix+"MayStage");

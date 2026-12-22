@@ -77,24 +77,32 @@ public sealed partial class SettingsWindow
     // Programs the island always leaves for: a chip with a cross for each, and a dashed button to add one.
     private Border HiddenOverPrograms()
     {
-        var s=Draft;var chips=new WrapPanel();
+        var s=Draft;
+        // Store apps keep their package id as a name; ordinary ones are remembered by their program file.
+        return CardBlock("Always hide over programs","Even when the window is not maximized.",ProgramChips("Add a program the island hides over",s.HideOverApps,
+            shortcut=>shortcut.AppId!=null?null:WorkspaceService.MatchExecutable(shortcut.Target),program=>(ProgramTitle(program),new Shortcut{Name=ProgramTitle(program),Target=program})));
+    }
+
+    private StackPanel ProgramChips(string name,List<string> programs,Func<Shortcut,string?> identify,Func<string,(string Title,Shortcut Icon)> describe)
+    {
+        var chips=new WrapPanel();
         void Fill()
         {
             chips.Children.Clear();
-            foreach(string entry in s.HideOverApps.ToArray())
+            foreach(string entry in programs.ToArray())
             {
-                string program=entry,title=ProgramTitle(program);
+                string program=entry;var (title,shown)=describe(program);
                 var icon=new Grid{Width=22,Height=22,Margin=new(0,0,8,0)};
                 var letter=UI.Text(title[..Math.Min(2,title.Length)],10,SettingsTheme.Bone);letter.FontWeight=FontWeights.Bold;letter.HorizontalAlignment=HorizontalAlignment.Center;letter.VerticalAlignment=VerticalAlignment.Center;
                 var plate=new Border{CornerRadius=new(7),Background=SettingsTheme.Void,Child=letter};
                 icon.Children.Add(plate);
-                if(System.IO.Path.IsPathFullyQualified(program)&&!app.DiagnosticMode)
+                if((shown.AppId!=null||System.IO.Path.IsPathFullyQualified(shown.Target))&&!app.DiagnosticMode)
                 {
-                    var own=new ShortcutIcon(new Shortcut{Name=title,Target=program}){Width=22,Height=22};
+                    var own=new ShortcutIcon(shown){Width=22,Height=22};
                     own.AvailabilityChanged+=known=>plate.Visibility=known?Visibility.Collapsed:Visibility.Visible;
                     icon.Children.Add(own);
                 }
-                var cross=UI.CaptionButton("×",()=>{s.HideOverApps.Remove(program);Save();Fill();});
+                var cross=UI.CaptionButton("×",()=>{programs.Remove(program);Save();Fill();});
                 cross.Background=Brushes.Transparent;cross.BorderThickness=new(0);cross.Padding=new(7,0,7,2);cross.Margin=new(4,0,0,0);cross.MinHeight=28;cross.MinWidth=28;cross.Foreground=SettingsTheme.Quiet;cross.FontSize=15;cross.Cursor=Cursors.Hand;
                 string remove=Localization.Format("Remove {0} from the list",title);
                 AutomationProperties.SetName(cross,remove);cross.ToolTip=remove;
@@ -109,17 +117,16 @@ public sealed partial class SettingsWindow
                 if(app.DiagnosticMode)return;
                 new AppPicker(this,shortcut=>
                 {
-                    // Store apps keep their package id as a name; ordinary ones are remembered by their program file.
-                    string? program=shortcut.AppId!=null?null:WorkspaceService.MatchExecutable(shortcut.Target);
+                    string? program=identify(shortcut);
                     if(program==null){ShowProgramNote();return;}
-                    if(s.HideOverApps.Any(item=>string.Equals(item,program,StringComparison.OrdinalIgnoreCase)))return;
-                    s.HideOverApps.Add(program);Save();Fill();
+                    if(programs.Any(item=>string.Equals(item,program,StringComparison.OrdinalIgnoreCase)))return;
+                    programs.Add(program);Save();Fill();
                 }).Show();
             });
             add.Content=UI.Text("+ "+Localization.Text("Add¦program"),13,SettingsTheme.NeutralAccent);
             add.Background=Brushes.Transparent;add.BorderThickness=new(0);add.Padding=new(14,4,14,5);add.MinHeight=34;add.Cursor=Cursors.Hand;add.Tag=new CornerRadius(10);
             MayFinderAppearance.Preserve(add);
-            UI.LocalizedName(add,"Add a program the island hides over");
+            UI.LocalizedName(add,name);
             var frame=new Grid{Margin=new(0,0,0,8),Children={new Rectangle{Stroke=SettingsTheme.NeutralAccent,StrokeThickness=1,StrokeDashArray=new([3,2.5]),RadiusX=10,RadiusY=10,IsHitTestVisible=false},add}};
             chips.Children.Add(frame);
         }
@@ -127,7 +134,7 @@ public sealed partial class SettingsWindow
         note.Visibility=Visibility.Collapsed;note.TextWrapping=TextWrapping.Wrap;Accessibility.Live(note);
         void ShowProgramNote()=>note.Visibility=Visibility.Visible;
         Fill();
-        return CardBlock("Always hide over programs","Even when the window is not maximized.",new StackPanel{Children={chips,note}});
+        return new StackPanel{Children={chips,note}};
     }
 
     private static string ProgramTitle(string program)

@@ -265,6 +265,8 @@ public sealed partial class SettingsWindow
     // ---- Preview
 
     // Pages whose preview is the one large menu.
+    // Pages laid out in cards of their own under one large steady preview: nothing on them is regrouped or decorated.
+    private static bool UsesOwnCards(string category)=>UsesStartStage(category)||category=="MayStage";
     private static bool UsesStartStage(string category)=>category is "StartMenu" or StartMenuAppearanceCategory or StartPetCategory or "Launch";
 
     private string? DefaultStartPart=>startStageSection=="Start search"?"search":null;

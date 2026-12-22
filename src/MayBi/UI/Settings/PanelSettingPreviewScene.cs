@@ -789,12 +789,15 @@ internal static partial class PanelSettingPreviewScene
             BorderBrush=MayFinderAppearance.Line,Background=MayFinderAppearance.Surface,Child=panel};
     }
 
+    // The page's own desktop: a work window, a chat with two windows, notes, and what is minimized.
+    private const string StagePageKey="MayStagePage";
+
     private static string DrawStage(Canvas canvas,string key,Settings shared,IMayDockSurfaceSettings s,bool drawDesktop=true,
         bool fixedPreviewScale=false,double? previewScale=null,bool sampleWindow=true)
     {
         var display=new Rect(10,8,canvas.Width-20,canvas.Height-16);
         if(drawDesktop)PanelDesktop(canvas,display);
-        if(key=="MayStageEnabled"&&!s.MayStageEnabled)return L("Hidden");
+        if(key is "MayStageEnabled" or StagePageKey&&!s.MayStageEnabled)return L("Hidden");
 
         double scale=previewScale??(canvas.Width>=700?.53:.87);
         bool left=s.MayStageEdge=="Left";
@@ -808,6 +811,9 @@ internal static partial class PanelSettingPreviewScene
         var minimized=PanelSampleWindow(4,3,L("Downloads"),true);
         DockWindow[] catalog=key switch
         {
+            StagePageKey=>new[]{PanelSampleWindow(1,1,L("Plan.pdf¦window")),PanelSampleWindow(2,0,L("Project files"),false,1100,750),PanelSampleWindow(3,2,L("Design notes")),
+                PanelSampleWindow(4,0,L("Reference files")),PanelSampleWindow(5,3,L("Downloads"),true)}
+                .Where(window=>window.Minimized?s.MayStageIncludeMinimized:s.MayStageIncludeOpen).ToArray(),
             "MayStagePreviewSize" or "MayStageLivePreviews" or "MayStageShowWindowTitle"=>[files],
             "MayStageOrder"=>shared.MayStageOrder=="Recent"?[other,notes,files]:[files,notes,other],
             "MayStageIncludeMinimized"=>s.MayStageIncludeMinimized?[files,minimized]:[files],
@@ -818,10 +824,10 @@ internal static partial class PanelSettingPreviewScene
         };
         // An explicit sample group isolates the compact-stack switch even if
         // automatic grouping is disabled in the current monitor profile.
-        var groupPolicy=new Settings{MayStageGroupByApp=compact||groupBy&&shared.MayStageGroupByApp};
-        var active=MayStageWindow.ActivePreviewToHide(catalog,files.Handle,"settings-sample",s.MayStageHideActive&&key=="MayStageHideActive");
+        var groupPolicy=new Settings{MayStageGroupByApp=compact||(groupBy||key==StagePageKey)&&shared.MayStageGroupByApp};
+        var active=MayStageWindow.ActivePreviewToHide(catalog,files.Handle,"settings-sample",s.MayStageHideActive&&key is "MayStageHideActive" or StagePageKey&&s.MayStageHideActive);
         var groups=MayStagePolicy.Collections(groupPolicy,catalog.Where(w=>w!=active).ToArray(),new());
-        bool stack=shared.MayStageCompactStack&&compact;
+        bool stack=shared.MayStageCompactStack&&(compact||key==StagePageKey);
         var entries=groups.SelectMany(group=>group.Windows.Take(stack&&group.Windows.Length>1?1:group.Windows.Length).Select(window=>(Window:window,Group:group))).ToArray();
         double budget=Math.Max(1,available-(active!=null?MayStageWindow.ActiveChipSize+MayStageWindow.CardGap:0)-
             MayStageWindow.PageHeight-MayStageWindow.CardGap);
@@ -856,9 +862,9 @@ internal static partial class PanelSettingPreviewScene
             var dimensionsForCard=dimensions[i];
             var sample=dimensionsForCard.Stack?window with{Title=$"{group.Name} · {group.Windows.Length}"}:window;
             int iconIndex=Math.Clamp((int)sample.Pid-1,0,panelApps.Length-1);
-            var card=new MayStageWindow.StageCard(s,sample,dimensionsForCard,PanelSampleBody(iconIndex,window.Title),PanelSampleIcon(iconIndex),look);
+            var card=new MayStageWindow.StageCard(s,sample,dimensionsForCard,key==StagePageKey?WorkThumbnail(iconIndex,window.Title,440,440*window.SourceHeight/Math.Max(1d,window.SourceWidth)):PanelSampleBody(iconIndex,window.Title),PanelSampleIcon(iconIndex),look);
             card.Root.Focusable=false;
-            card.Update(sample,(key is "MayStageHideActive" or "MayStageHighlightActive" or "MayStageCardStyle")&&sample==files);
+            card.Update(sample,(key is "MayStageHideActive" or "MayStageHighlightActive" or "MayStageCardStyle")&&sample==files||key==StagePageKey&&shared.MayStageHighlightActive&&window.Handle==files.Handle);
             // The hover row shows a pointer resting on the second card.
             if(key is "MayStageTitlesOnHover" or "MayStageMiddleClick"&&i==Math.Min(1,count-1))card.Highlight(true);
             AutomationProperties.SetAutomationId(card.Root,"MayStageSampleWindow:"+i);
@@ -897,6 +903,14 @@ internal static partial class PanelSettingPreviewScene
             var desktopWindow=PanelSampleBody(0,files.Title);
             desktopWindow.Width=appWidth;desktopWindow.Height=appHeight;
             At(canvas,desktopWindow,new(work.Left+(work.Width-appWidth)/2,work.Top+(work.Height-appHeight)/2));
+        }
+        if(sampleWindow&&key==StagePageKey)
+        {
+            // The window in front stands in the free space beside the stage, under the island.
+            double free=work.Width-bounds.Width-8*factor,appWidth=free*.72,appHeight=work.Height-116;
+            var desktopWindow=WorkWindow(1,L("Plan.pdf¦window"),appWidth,appHeight);
+            AutomationProperties.SetAutomationId(desktopWindow,"MayStagePageWindow");
+            At(canvas,desktopWindow,new((left?bounds.Right:work.Left)+(free-appWidth)/2,work.Top+62));
         }
         if(sampleWindow&&key is "MayStageArrange" or "MayStageArrangeGap")
         {

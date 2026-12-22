@@ -222,15 +222,11 @@ internal static class IntegrationSettingsDiagnostics
         {
             window.OpenCategory("MayStage");
             window.UpdateLayout();
-            check("MayStage has distinct collapsed placement, thumbnail and group tiles",
-                new[]{"Stage placement and visibility","Stage thumbnails","Stage groups"}
-                    .All(section=>Find<Expander>("section:"+section) is {IsExpanded:false,IsVisible:true}));
+            await Settle();
+            check("MayStage shows its settings at once in cards under one desktop",
+                new[]{"MayStage side","MayStage visibility","Show window titles in stage"}.All(name=>Find<ComboBox>(name).IsVisible));
             var stageScene=Find<Border>("maystage-preview-scene");
-            check("MayStage allocates no example before opening a group",stageScene.Child==null);
-            ExpandSection("Stage placement and visibility");
-            ExpandSection("Stage thumbnails");
             var stageOption=Find<ComboBox>("MayStage side");
-            await OpenDesktopPreview("MayStageEdge");
             double FirstCardX()=>Diagnostics.Descendants(stageScene).OfType<FrameworkElement>()
                 .Where(element=>UI.Identity(element).StartsWith("MayStageSampleWindow:",StringComparison.Ordinal))
                 .Select(element=>element.TranslatePoint(new Point(),stageScene).X).DefaultIfEmpty(double.NaN).Min();
@@ -239,20 +235,16 @@ internal static class IntegrationSettingsDiagnostics
             stageOption.SelectedIndex=before==0?1:0;
             await Settle();
             double moved=FirstCardX();
-            check("MayStage side selection moves the shared card in the right preview",OpenPreviews().Length==0&&stageScene.Child!=null&&double.IsFinite(original)&&double.IsFinite(moved)&&original!=moved);
+            check("MayStage side selection moves the thumbnails on the page's desktop",stageScene.Child!=null&&double.IsFinite(original)&&double.IsFinite(moved)&&original!=moved);
             stageOption.SelectedIndex=before;
-            var firstSample=stageScene.Child;
-            await OpenDesktopPreview("MayStageLivePreviews");
-            check("Opening a second MayStage row releases the first example",stageScene.Child!=null&&firstSample is FrameworkElement {Parent:null});
-            var live=Find<CheckBox>("Enable live stage previews");
-            bool initial=live.IsChecked==true;
-            bool saved=app.Store.Load<Settings>("settings").MayStageLivePreviews;
-            live.IsChecked=!initial;
+            var titles=Find<ComboBox>("Show window titles in stage");
+            int shown=titles.SelectedIndex;
+            bool initial=app.Settings.MayStageShowWindowTitle;
+            titles.SelectedIndex=initial?2:0;
             await Settle();
-            check("MayStage toggle updates its example without changing the live or stored preference",
-                app.Settings.MayStageLivePreviews==initial&&app.Store.Load<Settings>("settings").MayStageLivePreviews==saved&&
-                DesktopPreviewText("maystage").Any(text=>text.Split(" · ").Contains(Localization.Text(initial?"Off":"On"))));
-            live.IsChecked=initial;
+            check("MayStage titles stay a draft until Apply",
+                app.Settings.MayStageShowWindowTitle==initial&&app.Store.Load<Settings>("settings").MayStageShowWindowTitle==initial);
+            titles.SelectedIndex=shown;
         }
 
         async Task CheckStartFinderPreviews()
@@ -285,23 +277,23 @@ internal static class IntegrationSettingsDiagnostics
         async Task CheckInspectorPlacement()
         {
             window.Width=1320;
-            window.OpenCategory("MayStage");
-            ExpandSection("Stage placement and visibility");
-            Click(Find<Button>("preview:MayStageEdge"));
+            window.OpenCategory("MayDock");
+            ExpandSection("MayDock");
+            Click(Find<Button>("preview:MayDockEdge"));
             await Settle();
 
             var form=Find<ScrollViewer>("Settings form viewport");
-            var inspector=Find<Border>("maystage-live-preview");
-            var scene=Find<Border>("maystage-preview-scene",inspector);
+            var inspector=Find<Border>("maydock-live-preview");
+            var scene=Find<Border>("maydock-preview-scene",inspector);
             var original=scene.Child;
-            check("Wide MayStage preview occupies a separate column with one WPF scene",
+            check("Wide MayDock preview occupies a separate column with one WPF scene",
                 inspector.IsVisible&&original!=null&&OpenPreviews().Length==0&&Bounds(form).Right<=Bounds(inspector).Left+1);
 
             window.Width=650;
             await Settle();
             check("Tight layouts retain the same scene above settings without overlap",
                 inspector.IsVisible&&ReferenceEquals(scene.Child,original)&&Bounds(inspector).Bottom<=Bounds(form).Top+1);
-            Find<Expander>("section:Stage placement and visibility").IsExpanded=false;
+            Find<Expander>("section:MayDock").IsExpanded=false;
             await Settle();
             check("Collapsing the source section releases its preview",scene.Child==null);
 
