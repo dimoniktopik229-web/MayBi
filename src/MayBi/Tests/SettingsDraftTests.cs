@@ -15,6 +15,24 @@ internal static class SettingsDraftTests
 
     internal static void Run(Action<string, Action> test)
     {
+        test("A wallpaper rotation while Settings are open survives Apply of unrelated edits",()=>
+        {
+            var live=new Settings{Width=228};
+            live.WallpaperAssignments.Add(new WallpaperAssignment{Monitor="DISPLAY1",EntryId="sunrise",Brightness=.8});
+            live.Normalize();
+            var draft=new SettingsDraft(live);
+            // The playlist moves on while the window is open: it changes the live settings directly.
+            live.WallpaperAssignments[0].EntryId="forest";
+            draft.Working.Width=300;
+            Assert(draft.ApplyTo(live)&&live.Width==300&&live.WallpaperAssignments.Single().EntryId=="forest",
+                "Apply put back the wallpaper that was showing when Settings opened.");
+            // Editing the same screen's look in Settings keeps the rotated wallpaper too.
+            var second=new SettingsDraft(live);
+            live.WallpaperAssignments[0].EntryId="ocean";
+            second.Working.WallpaperAssignments[0].Brightness=.5;
+            Assert(second.ApplyTo(live)&&live.WallpaperAssignments.Single().EntryId=="ocean"&&live.WallpaperAssignments.Single().Brightness==.5,
+                "Editing a screen's brightness reverted the rotated wallpaper.");
+        });
         test("Settings content scale clamps finite values and resets non-finite values",()=>
         {
             var settings=new Settings();

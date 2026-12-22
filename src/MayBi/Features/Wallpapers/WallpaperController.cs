@@ -760,7 +760,7 @@ internal sealed class WallpaperController:IDisposable
     private void ConfigureMonitoring()
     {
         bool needed=NeedsTick&&!disposed;
-        if(needed){if(!timer.IsEnabled)timer.Start();if(!systemEvents){SystemEvents.DisplaySettingsChanged+=DisplaysChanged;SystemEvents.SessionSwitch+=SessionChanged;SystemEvents.PowerModeChanged+=PowerChanged;systemEvents=true;}}
+        if(needed){if(!timer.IsEnabled)timer.Start();if(!systemEvents){SystemEvents.DisplaySettingsChanged+=DisplaysChanged;SystemEvents.SessionSwitch+=SessionChanged;SystemEvents.PowerModeChanged+=PowerChanged;systemEvents=true;ReadSessionLock();}}
         else{timer.Stop();if(systemEvents){SystemEvents.DisplaySettingsChanged-=DisplaysChanged;SystemEvents.SessionSwitch-=SessionChanged;SystemEvents.PowerModeChanged-=PowerChanged;systemEvents=false;}UpdatePlaybackStatus();WriteRuntimeStatus();}
     }
     private void UpdatePlaybackStatus(bool scenePromoted=false)
@@ -801,6 +801,14 @@ internal sealed class WallpaperController:IDisposable
     }
 
     private void DisplaysChanged(object? sender,EventArgs args)=>timer.Dispatcher.BeginInvoke(()=>{if(!disposed)try{RefreshDisplays();}catch(Exception ex){Fail(ex);}});
+    // Lock and unlock arrive only while MayBi listens. Whenever it starts listening again, Windows is asked
+    // for the real state, so a wallpaper started after an unlock it never heard of plays instead of
+    // staying paused as "locked" (and one started under the lock waits for the unlock).
+    private void ReadSessionLock()
+    {
+        if(desktop is not WallpaperDesktop)return;
+        if(SessionLockState.Read() is {} now)locked=now;
+    }
     internal void HandleSessionChange(SessionSwitchReason reason)
     {
         if(disposed)return;
