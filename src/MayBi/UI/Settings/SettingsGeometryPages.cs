@@ -86,7 +86,8 @@ public sealed partial class SettingsWindow
         return new(choice,()=>choice.SelectedIndex<0?"":names[choice.SelectedIndex]);
     }
 
-    private Action BuildGeometryPage(AppearanceGroup[] groups,Dictionary<string,AppearanceEditor> editors,Func<AppearanceOption,bool>? available=null)
+    private Action BuildGeometryPage(AppearanceGroup[] groups,Dictionary<string,AppearanceEditor> editors,Func<AppearanceOption,bool>? available=null,
+        Func<AppearanceGroup,GeometryComposer,UIElement[]?>? compose=null)
     {
         var rows=new Dictionary<string,(Border Frame,Button Selector,AppearanceOption Option)>(StringComparer.Ordinal);
         var disclosures=new List<Expander>();
@@ -123,17 +124,28 @@ public sealed partial class SettingsWindow
         illustratedPreview=Select;
         foreach(var group in groups)
         {
-            var body=new StackPanel{Margin=new(10,3,10,8)};
-            foreach(var option in group.Options)
+            var made=new Dictionary<string,(Border Frame,Button Selector)>(StringComparer.Ordinal);
+            Border Row(string id)
             {
-                string id=option.Id;
+                var option=group.Options.First(candidate=>candidate.Id==id);
                 var input=editors[id].View;
                 string inputId=input is ComboBox?IllustratedControlId(id):prefix+"-control:"+id;
                 string glyph=GeometrySettingsArtwork.RowGlyph(id)??option.Icon;
                 var frame=CreateContextRow(option with{Icon=glyph},input,()=>Select(id),prefix+"-row:",inputId,out var selector,
                     fullWidth:id is "monitor" or "placement" or "profile" or "stats");
+                made.Add(id,(frame,selector));
+                return frame;
+            }
+            // A page may arrange its rows in cards of its own; otherwise they simply follow each other.
+            var cards=compose?.Invoke(group,new(Row,(id,frame,selector)=>made.Add(id,(frame,selector)),id=>Select(id)));
+            var body=new StackPanel{Margin=cards==null?new(10,3,10,8):new(0,0,0,4)};
+            foreach(var element in cards??group.Options.Select(option=>(UIElement)Row(option.Id)).ToArray())body.Children.Add(element);
+            foreach(var option in group.Options)
+            {
+                string id=option.Id;
+                var input=editors[id].View;
+                var (frame,selector)=made[id];
                 rows.Add(id,(frame,selector,option));
-                body.Children.Add(frame);
                 var combo=input as ComboBox??SettingTree(input).OfType<ComboBox>().FirstOrDefault();
                 if(combo!=null)combo.SelectionChanged+=(_,_)=>{Select(id);RefreshVisibility();};
                 if(input is CheckBox check)
@@ -161,6 +173,8 @@ public sealed partial class SettingsWindow
         Select(initial!=null&&rows.ContainsKey(initial)?initial:fallback);
         return RefreshVisibility;
     }
+
+    private sealed record GeometryComposer(Func<string,Border> Row,Action<string,Border,Button> Register,Action<string> Select);
 
     private void RequestGeometryPreview()
     {

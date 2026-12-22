@@ -16,8 +16,6 @@ public sealed partial class SettingsWindow
             new("width","Closed width","This is the notch bar width. With move and resize handles on, drag a lower corner of the island to resize it on screen.","width"),
             new("height","Closed height","Height of the closed island.","height"),
             new("radius","Corner radius","Rounds the island surface. The top notch stays attached to the screen edge.","radius"),
-            new("horizontal","Horizontal position","0% is left, 50% is centered and 100% is right.","horizontal"),
-            new("top","Top offset","The top notch stays attached to the edge. Other shapes can use a top offset.","top"),
             new("privacy","Camera and microphone indicator","Show active devices at the edge of the closed island. Hover for app names.","privacy"),
             new("privacyMic","Show for microphone","Include microphone use when the indicator is on.","privacyMic"),
             new("clock","Clock position","Center keeps the time in the middle while the dock is idle. Music, lyrics, timers and notices take the middle while active, and the time moves right. Closed media None keeps it centered.","clock")
@@ -55,6 +53,8 @@ public sealed partial class SettingsWindow
         [
             new("unlocked","Show island move and resize handles","Drag the top grip to reposition the island. Drag either lower corner to resize the current state: closed, hover or open panel. Position and each size are saved separately. Hold Alt while the island is focused to reveal handles temporarily; Esc cancels a drag. Dragging down detaches a notch into a pill; a drag that begins as a notch can snap back to the top edge.","unlocked"),
             new("placement","Precise dock position & center","Drag the dock marker. Center guides snap within 1%. Values are Windows layout pixels (DIPs).","placement"),
+            new("horizontal","Horizontal position","0% is left, 50% is centered and 100% is right.","horizontal"),
+            new("top","Top offset","The top notch stays attached to the edge. Other shapes can use a top offset.","top"),
             new("profile","Layout profile","Includes appearance, layout, widget order and gestures. Personal notes, shortcuts and startup settings are excluded.","profile")
         ])
     ];
@@ -159,6 +159,6 @@ public sealed partial class SettingsWindow
         // Preserve the native source's visibility. Alignment/inset and manual panel dimensions
         // remain editable, including while they are not currently the active placement mode.
         var groups=LayoutGroups.Where(group=>ShowAllSettings||EssentialSetting("Layout",group.Section)).ToArray();
-        refresh=BuildGeometryPage(groups,editors,Available);
+        refresh=BuildGeometryPage(groups,editors,Available,(group,composer)=>LayoutCards(group,composer,editors,SyncPlacementFields));
     }
 }
