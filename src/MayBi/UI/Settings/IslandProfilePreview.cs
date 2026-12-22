@@ -123,7 +123,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             Grid.SetColumn(summary,1);
             header.Children.Add(summary);
         }
-        else if(visibleClock&&settings.ShowDate&&ClosedClockLayout.Date(slot,header.Width,clockWidth) is {Visible:true} date)
+        else if(visibleClock&&(settings.ShowDate||settings.WeatherOnClosed)&&ClosedClockLayout.Date(slot,header.Width,clockWidth) is {Visible:true} date)
         {
             var caption=UI.Text("",11,UI.Muted);
             caption.Background=backing;
@@ -132,8 +132,15 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             caption.TextAlignment=date.Leading?TextAlignment.Left:TextAlignment.Center;
             caption.TextWrapping=TextWrapping.NoWrap;
             caption.ClipToBounds=true;
-            IslandPanelPresentation.PaintClosedDate(caption,sampleTime,
-                value=>Accessibility.HighContrast?SystemColors.WindowTextBrush:ThemeInk.LightAt(container)?ThemeInk.Remap(UI.Brush(value),ThemeInk.Role.Ink):UI.Brush(value));
+            Brush Ink(string value)=>Accessibility.HighContrast?SystemColors.WindowTextBrush:ThemeInk.LightAt(container)?ThemeInk.Remap(UI.Brush(value),ThemeInk.Role.Ink):UI.Brush(value);
+            // The weather takes the date's place, as on the island itself.
+            if(settings.WeatherOnClosed)
+            {
+                caption.Inlines.Add(new System.Windows.Documents.InlineUIContainer(new WeatherArtwork{Width=18,Height=15,Code=2,DecorativeMotion=false}){BaselineAlignment=BaselineAlignment.Center});
+                caption.Inlines.Add(new System.Windows.Documents.Run("  "+Math.Round(WeatherPresentation.FromCelsius(22,settings.WeatherUnits)).ToString("0",System.Globalization.CultureInfo.InvariantCulture)+"°")
+                    {FontSize=12*Accessibility.TextScale,FontWeight=FontWeights.SemiBold,Foreground=Ink("#E5E8ED")});
+            }
+            else IslandPanelPresentation.PaintClosedDate(caption,sampleTime,Ink);
             Grid.SetColumnSpan(caption,header.ColumnDefinitions.Count);
             header.Children.Add(caption);
         }

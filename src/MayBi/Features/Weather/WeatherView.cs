@@ -14,8 +14,6 @@ internal sealed class WeatherView : UserControl
 {
     private readonly App app;
     private readonly Settings settings;
-    private readonly Action? stage;
-    private readonly WeatherSummary? preview;
     private readonly Grid forecast=new();
     private readonly UniformGrid hours=new();
     private readonly Border current=new(){CornerRadius=new(20)};
@@ -26,7 +24,6 @@ internal sealed class WeatherView : UserControl
     // The containing panel owns vertical scrolling. Keep native text readable at narrow widths.
     internal void SetContentWidth(double width)
     {
-        if(preview!=null)return;
         // The host has already removed PanelPadding from both sides, before scaling.
         double inset=IslandPageLayout.Inset(settings);
         page.Width=Math.Max(1,width-2*inset);
@@ -51,11 +48,9 @@ internal sealed class WeatherView : UserControl
     private int revision;
     private DateTimeOffset checkedAt;
     private WeatherSnapshot? shown;
-    // Settings pass a row builder so the page uses the v3 rows: icon, name and note, control on the right.
-    internal delegate FrameworkElement SettingsRow(string title,string glyph,FrameworkElement control,FrameworkElement? detail);
-    internal WeatherView(App app,bool configure=false,Settings? draft=null,Action? stage=null,SettingsRow? row=null)
+    internal WeatherView(App app)
     {
-        this.app=app;settings=draft??app.Settings;this.stage=stage;
+        this.app=app;settings=app.Settings;
         AutomationProperties.SetAutomationId(this,"WeatherView");
         var choose=Icons.Button("settings","Choose weather city and units",()=>
         {
@@ -65,7 +60,7 @@ internal sealed class WeatherView : UserControl
         choose.Margin=new(8,0,0,0);
         choose.Content=Icons.Create("settings",16,MayFinderAppearance.Ink);
         var title=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        var heading=UI.Heading(Localization.Text(configure?"Location & forecast":"Weather summary"),16);
+        var heading=UI.Heading(Localization.Text("Weather summary"),16);
         heading.FontWeight=FontWeights.SemiBold;
         title.Children.Add(heading);
         city.Margin=new(0,3,0,0);
@@ -77,8 +72,7 @@ internal sealed class WeatherView : UserControl
         celsius=UI.Button("°C",()=>ChangeUnits("Celsius"));fahrenheit=UI.Button("°F",()=>ChangeUnits("Fahrenheit"));
         foreach(var (button,unit) in new[]{(celsius,"Celsius"),(fahrenheit,"Fahrenheit")})
         {
-            if(configure)button.Tag=new CornerRadius(14);
-            else button.ClearValue(TagProperty);
+            button.ClearValue(TagProperty);
             button.MinWidth=40;button.MinHeight=28;button.Margin=new(0);button.Padding=new(9,4,9,4);
             button.FontSize=12;button.FontWeight=FontWeights.SemiBold;
             AutomationProperties.SetAutomationId(button,"WeatherUnits:"+unit);
@@ -90,7 +84,7 @@ internal sealed class WeatherView : UserControl
         selector.SetResourceReference(Border.BackgroundProperty,"ControlFill");
         var header=MinimalWidgets.Header(title,UI.Row(selector,choose));
         header.Margin=new(0,4,0,14);
-        if(row==null)page.Children.Add(header);
+        page.Children.Add(header);
         var searchRow=new DockPanel();
         find=UI.CaptionButton("Search",()=>_=Search());
         find.Tag=new CornerRadius(18);find.FontWeight=FontWeights.SemiBold;find.FontSize=12;
@@ -108,41 +102,23 @@ internal sealed class WeatherView : UserControl
         searchHost.Children.Add(searchHint);
         search.TextChanged+=(_,_)=>searchHint.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
         searchRow.Children.Add(searchHost);
-        if(row==null)location.Children.Add(searchRow);
-        else
-        {
-            title.Children.Remove(city);
-            city.FontSize=12;city.FontWeight=FontWeights.Normal;city.Foreground=SettingsTheme.Quiet;city.TextWrapping=TextWrapping.Wrap;
-            searchRow.Width=360;
-            location.Children.Add(row("Weather city","weather",searchRow,city));
-            page.Children.Add(row("Weather temperature units","sun",Detach(selector),null));
-        }
+        location.Children.Add(searchRow);
         search.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){_=Search();e.Handled=true;}};
         var list=UI.Scroll(results);list.Tag="panel-content-scroll";list.MaxHeight=150;location.Children.Add(list);
-        location.Margin=new(0,0,0,row==null?12:0);page.Children.Insert(row==null?page.Children.Count:0,location);
-        if(row!=null)list.Margin=new(46,0,0,8);
+        location.Margin=new(0,0,0,12);page.Children.Add(location);
         hourCard=UI.Card(null,ForecastLabel(Localization.Text("Hourly forecast"),15),hours);
-        if(configure)
-        {
-            preview=new(settings);
-            // The settings page already shows the forecast in its wide preview, so rows do not repeat it.
-            if(row==null)page.Children.Add(preview);
-        }
-        else
-        {
-            page.HorizontalAlignment=HorizontalAlignment.Center;
-            forecast.ColumnDefinitions.Add(new());forecast.ColumnDefinitions.Add(new());
-            forecast.RowDefinitions.Add(new(){Height=GridLength.Auto});forecast.RowDefinitions.Add(new(){Height=GridLength.Auto});
-            current.SetResourceReference(Border.BackgroundProperty,"ControlFill");
-            AutomationProperties.SetAutomationId(current,"WeatherHero:Full");
-            forecast.Children.Add(current);forecast.Children.Add(hourCard);
-            AutomationProperties.SetAutomationId(forecast,"WeatherSummary:Full");
-            UI.Named(forecast,Localization.Text("Weather summary"));
-            hourCard.BorderThickness=new(0);hourCard.Padding=new(12,14,12,14);
-            hours.Margin=new(-3,9,-3,-3);
-            days.Margin=new(-5,7,-5,-5);
-            page.Children.Add(forecast);page.Children.Add(days);
-        }
+        page.HorizontalAlignment=HorizontalAlignment.Center;
+        forecast.ColumnDefinitions.Add(new());forecast.ColumnDefinitions.Add(new());
+        forecast.RowDefinitions.Add(new(){Height=GridLength.Auto});forecast.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        current.SetResourceReference(Border.BackgroundProperty,"ControlFill");
+        AutomationProperties.SetAutomationId(current,"WeatherHero:Full");
+        forecast.Children.Add(current);forecast.Children.Add(hourCard);
+        AutomationProperties.SetAutomationId(forecast,"WeatherSummary:Full");
+        UI.Named(forecast,Localization.Text("Weather summary"));
+        hourCard.BorderThickness=new(0);hourCard.Padding=new(12,14,12,14);
+        hours.Margin=new(-3,9,-3,-3);
+        days.Margin=new(-5,7,-5,-5);
+        page.Children.Add(forecast);page.Children.Add(days);
         var footer=new DockPanel{Margin=new(0,10,0,4)};
         retry=Icons.Button("reset","Refresh weather",()=>_=Reload(true),false,30);
         retry.Content=Icons.Create("reset",15,MayFinderAppearance.Ink);
@@ -152,14 +128,7 @@ internal sealed class WeatherView : UserControl
         credit.Padding=new(10,4,10,4);credit.MinHeight=30;credit.Margin=new(6,0,0,0);
         DockPanel.SetDock(credit,Dock.Right);footer.Children.Add(credit);
         status.FontSize=11;status.FontWeight=FontWeights.Medium;
-        if(row==null){footer.Children.Add(status);page.Children.Add(footer);}
-        else
-        {
-            footer.Children.Remove(retry);footer.Children.Remove(credit);
-            retry.Margin=new(6,0,0,0);credit.Margin=new(0);
-            status.FontSize=12;status.FontWeight=FontWeights.Normal;status.Foreground=SettingsTheme.Quiet;status.TextWrapping=TextWrapping.Wrap;
-            page.Children.Add(row("Forecast source","link",UI.Row(credit,retry),status));
-        }
+        footer.Children.Add(status);page.Children.Add(footer);
         page.SizeChanged+=(_,_)=>ContentSizeChanged?.Invoke();
         Content=page;IsVisibleChanged+=(_,_)=>
         {
@@ -167,16 +136,9 @@ internal sealed class WeatherView : UserControl
             Watch(IsVisible);
             if(IsVisible){lifetime??=new();_=Reload();}
             else{lifetime?.Cancel();lifetime?.Dispose();lifetime=null;searchRequest?.Cancel();searchRequest?.Dispose();searchRequest=null;revision++;busy=false;find.IsEnabled=true;}
-        };Loaded+=LoadedView;Unloaded+=UnloadedView;location.Visibility=configure || WeatherService.Key(settings).Length==0?Visibility.Visible:Visibility.Collapsed;
+        };Loaded+=LoadedView;Unloaded+=UnloadedView;location.Visibility=WeatherService.Key(settings).Length==0?Visibility.Visible:Visibility.Collapsed;
         city.Text=settings.WeatherCity.Length>0?settings.WeatherCity:Localization.Text("Your daily outlook");Render(null);
     }
-    private static FrameworkElement Detach(FrameworkElement element)
-    {
-        if(element.Parent is Panel panel)panel.Children.Remove(element);
-        else if(element.Parent is Decorator decorator)decorator.Child=null;
-        return element;
-    }
-    internal void OpenLocationEditor(){location.Visibility=Visibility.Visible;}
     private void ChangeUnits(string unit)
     {if(settings.WeatherUnits==unit)return;settings.WeatherUnits=unit;UpdateUnits();SaveLocation();}
     private void UpdateUnits()
@@ -192,7 +154,7 @@ internal sealed class WeatherView : UserControl
     }
     private void LoadedView(object sender,RoutedEventArgs e)
     {
-        if(preview==null)IslandPageLayout.ApplyLightGlass(this);
+        IslandPageLayout.ApplyLightGlass(this);
         lifetime?.Cancel();lifetime?.Dispose();lifetime=IsVisible?new():null;app.Updated+=Heartbeat;app.SettingsChanged+=Preferences;Watch(IsVisible);if(IsVisible)_=Reload();
     }
     private void UnloadedView(object sender,RoutedEventArgs e)
@@ -202,10 +164,9 @@ internal sealed class WeatherView : UserControl
     private void Preferences()
     {
         UpdateUnits();
-        preview?.RefreshMotion();
         if(atmosphere!=null)atmosphere.ReduceMotion=settings.ReduceMotion;
         foreach(var art in Artworks(page)){art.ReduceMotion=settings.ReduceMotion;art.RefreshMotion();}
-        if(IsVisible && (stage!=null || shownKey!=WeatherService.Key(settings)))_=Reload();
+        if(IsVisible && shownKey!=WeatherService.Key(settings))_=Reload();
     }
     private static IEnumerable<WeatherArtwork> Artworks(DependencyObject node)
     {
@@ -216,7 +177,7 @@ internal sealed class WeatherView : UserControl
         if(!IsVisible || (app.CurrentUpdate&RuntimeChange.Clock)==0 || Window.GetWindow(this)?.WindowState==WindowState.Minimized || DateTimeOffset.UtcNow-checkedAt<TimeSpan.FromMinutes(1))return;
         checkedAt=DateTimeOffset.UtcNow;
         if(shown!=null && (WeatherSchedule.Upcoming(shown,checkedAt,1).FirstOrDefault()?.Stamp??"")!=firstHour)Render(shown);
-        if(!busy && (stage==null || shownKey==WeatherService.Key(app.Settings)))ShowStatus();
+        if(!busy)ShowStatus();
     }
     private async Task Search()
     {
@@ -239,20 +200,11 @@ internal sealed class WeatherView : UserControl
         catch(Exception){if(IsLoaded)status.Text=Localization.Text("City search is unavailable. Please try again.");}
         finally{if(IsLoaded && request==searchRequest)find.IsEnabled=true;}
     }
-    private void SaveLocation()
-    {
-        if(stage==null){app.ChangeSettings();return;}
-        stage();_ = Reload();
-    }
+    private void SaveLocation()=>app.ChangeSettings();
     private async Task Reload(bool force=false)
     {
         if(lifetime==null)return;string key=WeatherService.Key(settings);int version=++revision;shownKey=key;city.Text=settings.WeatherCity.Length>0?settings.WeatherCity:Localization.Text("Your daily outlook");
         if(key.Length==0){shown=null;busy=false;Render(null);status.Text=Localization.Text("Choose a city to see today's weather.");retry.IsEnabled=false;return;}
-        if(stage!=null && key!=WeatherService.Key(app.Settings))
-        {
-            shown=WeatherPresentation.Sample(settings,DateTimeOffset.UtcNow);
-            busy=false;Render(shown);status.Text=Localization.Text("Sample forecast. Apply to save weather settings.");retry.IsEnabled=false;return;
-        }
         var saved=app.Weather.Saved(settings);if(shown?.Key!=key || !ReferenceEquals(saved,shown)){shown=saved;Render(shown);}
         busy=true;retry.IsEnabled=false;var token=lifetime.Token;
         try
@@ -267,14 +219,14 @@ internal sealed class WeatherView : UserControl
     }
     private void Watch(bool value)
     {
-        app.Weather.SetVisible(this,value && stage==null);app.Weather.Changed-=ServiceChanged;
+        app.Weather.SetVisible(this,value);app.Weather.Changed-=ServiceChanged;
         if(value)app.Weather.Changed+=ServiceChanged;
     }
     private void ShowStatus()=>status.Text=WeatherSchedule.Status(DateTimeOffset.UtcNow,shown?.Updated,app.Weather.UpdatingFor(settings),app.Weather.FailedFor(settings),settings.Clock24Hour);
     private void ServiceChanged()
     {
         if(!Dispatcher.CheckAccess()){Dispatcher.BeginInvoke(ServiceChanged);return;}
-        if(!IsLoaded || !IsVisible || lifetime==null || shownKey!=WeatherService.Key(settings) || shownKey!=WeatherService.Key(app.Settings))return;
+        if(!IsLoaded || !IsVisible || lifetime==null || shownKey!=WeatherService.Key(settings))return;
         if(app.Weather.Saved(settings) is {} saved && !ReferenceEquals(saved,shown)){shown=saved;Render(saved);}
         if(!busy)ShowStatus();
     }
@@ -283,32 +235,28 @@ internal sealed class WeatherView : UserControl
         var now=DateTimeOffset.UtcNow;
         List<WeatherHour> upcoming=data==null?[]:WeatherSchedule.Upcoming(data,now,data.Hours.Count);
         firstHour=upcoming.FirstOrDefault()?.Stamp??"";
-        if(preview!=null)preview.Update(data,settings.WeatherCity,now);
+        hours.Children.Clear();days.Children.Clear();
+        Grid.SetColumnSpan(current,data==null?2:1);
+        hourCard.Visibility=data==null?Visibility.Collapsed:Visibility.Visible;
+        if(data==null)
+        {
+            atmosphere=null;selectedStamp="";
+            var empty=IslandPages.Empty("weather",Localization.Text(WeatherService.Key(settings).Length==0
+                ?"Choose a city in Weather":"No upcoming forecast hours"));
+            empty.Margin=new(16,24,16,24);
+            current.Child=empty;
+            UI.Named(current,"");
+        }
         else
         {
-            hours.Children.Clear();days.Children.Clear();
-            Grid.SetColumnSpan(current,data==null?2:1);
-            hourCard.Visibility=data==null?Visibility.Collapsed:Visibility.Visible;
-            if(data==null)
+            RenderDays(data,now,upcoming);
+            var readings=upcoming.Take(7).Prepend(new WeatherHour
             {
-                atmosphere=null;selectedStamp="";
-                var empty=IslandPages.Empty("weather",Localization.Text(WeatherService.Key(settings).Length==0
-                    ?"Choose a city in Weather":"No upcoming forecast hours"));
-                empty.Margin=new(16,24,16,24);
-                current.Child=empty;
-                UI.Named(current,"");
-            }
-            else
-            {
-                RenderDays(data,now,upcoming);
-                var readings=upcoming.Take(7).Prepend(new WeatherHour
-                {
-                    Time=Localization.Text("Now"),Temperature=data.Temperature,Code=data.Code,Day=data.Day,RainChance=data.RainChance
-                }).ToArray();
-                RenderHours(data,readings);
-            }
-            days.Visibility=days.Children.Count==0?Visibility.Collapsed:Visibility.Visible;
+                Time=Localization.Text("Now"),Temperature=data.Temperature,Code=data.Code,Day=data.Day,RainChance=data.RainChance
+            }).ToArray();
+            RenderHours(data,readings);
         }
+        days.Visibility=days.Children.Count==0?Visibility.Collapsed:Visibility.Visible;
         ContentSizeChanged?.Invoke();
     }
     private string Degrees(double value)=>WeatherPresentation.Temperature(value,settings.WeatherUnits);

@@ -139,7 +139,6 @@ internal static class SettingsStyleAuditDiagnostics
     private static async Task CheckWeatherPreview(SettingsWindow window,string directory,Action<string,bool> check)
     {
         window.OpenCategory("Weather");await Settle(window);
-        Visible<Expander>(window).Single(item=>UI.Identity(item)=="section:Weather").IsExpanded=true;await Settle(window);
         const BindingFlags hidden=BindingFlags.Instance|BindingFlags.NonPublic;
         var draft=(Settings)typeof(SettingsWindow).GetProperty("Draft",hidden)!.GetValue(window)!;
         var app=(App)typeof(SettingsWindow).GetField("app",hidden)!.GetValue(window)!;
@@ -148,7 +147,7 @@ internal static class SettingsStyleAuditDiagnostics
         bool Shows(string unit)=>Diagnostics.Descendants(preview).OfType<TextBlock>().Any(text=>text.Text.Contains(unit,StringComparison.Ordinal));
         try
         {
-            foreach(var (units,suffix) in new[]{("Celsius","°C"),("Fahrenheit","°F")})
+            foreach(var (units,suffix) in new[]{("Celsius","22°"),("Fahrenheit","72°")})
             {
                 var button=Visible<Button>(window).Single(item=>AutomationProperties.GetAutomationId(item)=="WeatherUnits:"+units);
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Settle(window);

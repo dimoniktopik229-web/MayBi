@@ -29,7 +29,7 @@ public sealed partial class SettingsWindow
         new("ModeFeatures","Profiles and local rules","Island","Configure profiles and local automation rules.","profiles rules automation work game rest профили правила автоматизация работа игры отдых",new[]{"Profiles and local rules"}),
         new("Audio","Music & sound","Island","Customize music controls, lyrics and the audio visualizer.","music spotify volume musik suara waveform spectrum lirik lyrics audio microphone audio profiles звуковые профили"),
         new("Clipboard","Clipboard","Island","Control whether copied text and images are saved on this device.","clipboard salin copy paste capture history riwayat gambar",new[]{"Clipboard history"}),
-        new("Weather","Weather","Island","Choose your city and see the weather in Celsius or Fahrenheit.","weather cuaca kota city temperature suhu rain hujan"),
+        new("Weather","Weather","Island","Choose your city and see the weather in Celsius or Fahrenheit.","weather cuaca kota city temperature suhu rain hujan",new[]{"Weather","Weather places","Weather today"}),
         new("System","Clock & system","Island","Choose the clock format and computer information shown in widgets.","clock jam tanggal date battery cpu ram network storage system"),
         new("StartMenu","MayBi Start","MayBi Start","Choose a corner, a screen and the character of your little launcher.","start menu corner drop launcher monitoring CPU RAM GPU network disk пуск капля угол мониторинг процессор память сеть диск",new[]{"MayBi Start","Start sections","Start position","Start search","Start monitoring","Search phrases"}),
         new(StartMenuAppearanceCategory,"Start appearance","MayBi Start","Customize the Start background, transparency and blur before applying.","start appearance background photo image opacity transparency saturation dim blur пуск внешний вид фон картинка изображение прозрачность насыщенность затемнение размытие",new[]{"Start background"}),
@@ -61,7 +61,7 @@ public sealed partial class SettingsWindow
     private static string SettingsRoot(string id)=>id switch{"Visibility"=>"Controls","Clipboard"=>"Content",_=>id};
     private static string FriendlySection(string title)=>title switch
     {
-        "Ambient coverage"=>"Where the light appears","Ambient color"=>"Light color","Ambient geometry"=>"How the light spreads","Ambient music"=>"Music and motion",
+        "Weather places"=>"Where the weather shows","Weather today"=>"Hourly forecast","Ambient coverage"=>"Where the light appears","Ambient color"=>"Light color","Ambient geometry"=>"How the light spreads","Ambient music"=>"Music and motion",
         "Shape"=>"Dock shape","Color & material"=>"Colors","Settings material"=>"Settings window","Surface"=>"Glass appearance","Controls & outlines"=>"Buttons & input fields","Typography"=>"Text weight","Text and navigation"=>"Panel dots","Animation performance"=>"Smoothness & power","Display"=>"Screen","Closed island"=>"Compact dock","Open panel"=>"Expanded dock","Enabled widgets & order"=>"Your widgets","Notch gestures"=>"Mouse actions","Global hotkey"=>"Open dock shortcut","Automatic activity"=>"Automatic previews","Clipboard history"=>"Clipboard capture","Completion sound"=>"Timer & focus sound",_=>title
     };
     private void FilterSettingsCategory(string id)
@@ -89,14 +89,5 @@ public sealed partial class SettingsWindow
         }
         if(definition.Sections!=null)foreach(var note in page.Children.OfType<TextBlock>().Skip(1).ToArray())page.Children.Remove(note);
         var retained=page.Children.OfType<Border>().Select(b=>b.Tag as string).ToHashSet();settingExamples.RemoveAll(scene=>!retained.Contains(scene.Section));
-    }
-    private void WeatherSettingsPage()
-    {
-        page.Children.Add(Section("Weather",new WeatherView(app,true,Draft,Save,(title,glyph,control,detail)=>
-        {
-            var heading=RowHeading(RowBadge(title,()=>Icons.Create(glyph,16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White)),RowTitle(title),"");
-            if(detail!=null){detail.Margin=new(0,3,0,0);((Panel)heading.Children[1]).Children.Add(detail);}
-            return RowFrame(RowLayout(heading,control));
-        })));
     }
 }

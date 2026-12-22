@@ -211,6 +211,7 @@ public sealed partial class SettingsWindow
         if(current=="MayFinder"){ShowFinderStage();return;}
         if(current=="Motion"){ShowMotionStage();return;}
         if(current=="Ambience"){ShowAmbienceStage();return;}
+        if(current=="Weather"){ShowWeatherStage();return;}
         if(desktopOverviewScene!=null)
         {
             appearancePreviewName.Text=desktopOverviewTitle??categoryHeading.Text;
@@ -244,7 +245,6 @@ public sealed partial class SettingsWindow
         appearancePreviewValue.Text = "";
         // The wallpaper preview also works in isolation, without a controller or
         // a library selection. Never substitute another category's island theme.
-        appearancePreviewBody.Child = desktopOverviewScene = current=="Wallpapers" ? ToolSettingsPreview.WallpaperOverview(Draft) :
-            current=="Weather" ? StageForCard(WeatherSettingsOverview()) : UI.Caption(Category(current).Description,12,SettingsTheme.Quiet);
+        appearancePreviewBody.Child = desktopOverviewScene = current=="Wallpapers" ? ToolSettingsPreview.WallpaperOverview(Draft) : UI.Caption(Category(current).Description,12,SettingsTheme.Quiet);
     }
 }

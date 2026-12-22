@@ -26,7 +26,7 @@ public sealed partial class SettingsWindow
         "Content"=>new[]{"Enabled widgets & order","Quick access tiles","Function icons","Hover pages","Individual tools","Focus sessions","Stopwatch","Feature usage"},
         "Controls"=>new[]{"Notch gestures","Hover & swipe","Global hotkey","Panel navigation","Drag to Island","Detachable previews","Closed cover gestures"},
         "Audio"=>AudioGroups.SelectMany(group=>new[]{group.Title}.Concat(group.Sections)).ToArray(),
-        "System"=>new[]{"Clock","Monitor details"},"Launch"=>new[]{"Launch display","Shortcuts"},"AI"=>new[]{"AI companion"},"Weather"=>new[]{"Weather"},
+        "System"=>new[]{"Clock","Monitor details"},"Launch"=>new[]{"Launch display","Shortcuts"},"AI"=>new[]{"AI companion"},"Weather"=>new[]{"Weather","Weather places","Weather today"},
         "Application"=>GeneralGroups.Select(group=>group.Section).ToArray(),
         WindowsIntegrationCategory=>WindowsIntegrationGroups.Select(group=>group.Section).ToArray(),
         _=>Array.Empty<string>()
@@ -155,6 +155,8 @@ public sealed partial class SettingsWindow
         Add("Volume indicator above windows","Audio","Live feedback","Volume indicator above windows","volume hud popup громкость индикатор поверх окон");
         Add("Clipboard capture","Clipboard","Clipboard history","Save text & image history locally","clipboard history salin copy paste riwayat gambar capture");
         Add("Weather city","Weather","","Weather city search","cuaca kota city location lokasi weather");
+        Add("Where weather shows","Weather","Weather places","Where weather shows","погода на закрытом острове панель дождь предупреждение closed island rain warning");
+        Add("Refresh weather","Weather","Weather today","Refresh weather","погода обновить прогноз по часам forecast hourly");
         Add("Weather temperature units","Weather","","Weather temperature units","suhu temperature celsius fahrenheit derajat");
         Add("AI connection & API key","AI","AI companion","Chat provider","may ai naby hermes gemini provider api key endpoint model voice chat");
         Add("Choose a chat model","AI","AI companion","Chat model","discover models paste manual ai model");
@@ -318,7 +320,6 @@ public sealed partial class SettingsWindow
             var section=SettingTree(page).OfType<Border>().FirstOrDefault(b=>b.Tag as string==item.Section);
             if(current=="MayDock")RevealDockTab(item.Section,null);
             if(section!=null)ExpandSettingSection(item.Section);
-            if(item.Category=="Weather"){ExpandSettingSection("Weather");SettingTree(page).OfType<WeatherView>().FirstOrDefault()?.OpenLocationEditor();}
             var inputs=SettingTree((DependencyObject?)section??page).OfType<Control>();
             var target=inputs.FirstOrDefault(c=>item.Control.Length>0 && UI.Identity(c)==item.Control);
             if(target==null && item.Control.Length>0 && item.Category is ("Notifications" or "Performance"))

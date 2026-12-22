@@ -9,3 +9,4 @@ MayStage
 MayFinder
 Motion
 Ambience
+Weather
