@@ -668,7 +668,7 @@ internal sealed class WallpaperController:IDisposable
                 .DistinctBy(monitor=>monitor.Id,StringComparer.OrdinalIgnoreCase).ToArray();
             // Under the lock screen the desktop is not visible anyway; windows behind it must not pause the frames the lock asks for.
             bool coverageOn=!suspended&&!presentationHold&&!lockDemand;
-            var covered=desktop.CoverageForDisplays(watched,coverageOn&&settings.WallpaperPauseFullscreen,coverageOn&&settings.WallpaperPauseMaximized);
+            var covered=Coverage(watched,coverageOn&&settings.WallpaperPauseFullscreen,coverageOn&&settings.WallpaperPauseMaximized);
             var shared=covered.Values.FirstOrDefault(x=>x.Covered);
             bool promotedScene=false;
             void PauseForPolicy(ActiveVideo video,bool loading=false)
@@ -839,5 +839,32 @@ internal sealed class WallpaperController:IDisposable
     private void ClosePendingScene(string monitor){if(pendingScenes.Remove(monitor,out var pending))pending.Video.Surface.Dispose();}
     private void CloseVideos(){foreach(var id in sceneFailures.Keys.ToArray())ClearSceneFailure(id);recoveries.Clear();recoveryHistory.Clear();foreach(var id in pendingScenes.Keys.ToArray())ClosePendingScene(id);foreach(var video in videos.Values)video.Surface.Dispose();videos.Clear();ReleaseRetired(all:true);UpdateLockFeed();ConfigureMonitoring();UpdatePlaybackStatus();WriteRuntimeStatus();}
     private void Fail(Exception ex){log(ex);Status=ex.Message;Changed?.Invoke();}
-    public void Dispose(){if(disposed)return;disposed=true;CloseVideos();CloseLockFeed();runtimeStatusWriter?.Complete();}
+    public void Dispose(){if(disposed)return;disposed=true;CloseVideos();CloseLockFeed();runtimeStatusWriter?.Complete();windowChanges?.Dispose();windowChanges=null;}
+
+    // Walking every window each second costs the most while a live wallpaper plays. The real desktop
+    // reuses the last answer while no window has appeared, moved, changed state or come to the front.
+    private WindowChangeSignal? windowChanges;
+    private bool windowChangesTried;
+    private IReadOnlyDictionary<string,WallpaperCoverage>? lastCoverage;
+    private long lastCoverageVersion=-1;
+    private string lastCoverageKey="";
+    private DateTime lastCoverageAt=DateTime.MinValue;
+    private IReadOnlyDictionary<string,WallpaperCoverage> Coverage(IReadOnlyList<WallpaperMonitor> monitors,bool fullscreen,bool maximized)
+    {
+        if(!fullscreen&&!maximized||monitors.Count==0)return desktop.CoverageForDisplays(monitors,fullscreen,maximized);
+        if(!windowChangesTried&&desktop is WallpaperDesktop)
+        {
+            windowChangesTried=true;
+            try{windowChanges=new WindowChangeSignal();if(!windowChanges.Live){windowChanges.Dispose();windowChanges=null;}}
+            catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException){windowChanges=null;}
+        }
+        string key=fullscreen+"|"+maximized+"|"+string.Join(";",monitors.Select(monitor=>monitor.Id+"@"+monitor.Bounds));
+        var now=DateTime.UtcNow;
+        if(lastCoverage!=null&&windowChanges is {} signal&&CoverageReuse.Allowed(signal.Live,signal.Version,lastCoverageVersion,key,lastCoverageKey,now,lastCoverageAt))
+            return lastCoverage;
+        long version=windowChanges?.Version??-1;
+        var result=desktop.CoverageForDisplays(monitors,fullscreen,maximized);
+        lastCoverage=result;lastCoverageVersion=version;lastCoverageKey=key;lastCoverageAt=now;
+        return result;
+    }
 }
