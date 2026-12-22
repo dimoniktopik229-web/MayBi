@@ -36,6 +36,18 @@ public sealed partial class OverlayWindow
     {
         AssistantState.Listening=>"Listening",AssistantState.Thinking=>"Thinking…",AssistantState.Speaking=>"Speaking",AssistantState.Connecting=>"Connecting…",AssistantState.Error=>"Voice needs attention",_=>app.Assistant.Desktop.Sharing?"Screen sharing":"May Ai voice"
     };
+    private string closedWeatherShown="";
+    private void PaintClosedWeather(WeatherSnapshot weather)
+    {
+        string degrees=Math.Round(weather.Temperature).ToString("0",System.Globalization.CultureInfo.InvariantCulture)+"°";
+        var ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:ThemeInk.LightAt(compact)?ThemeInk.Remap(UI.Brush("#E5E8ED"),ThemeInk.Role.Ink):UI.Brush("#E5E8ED");
+        string key=weather.Code+"|"+weather.Day+"|"+degrees+"|"+ink+"|"+Accessibility.TextScale;
+        if(key==closedWeatherShown&&idleDateDay==default)return;
+        closedWeatherShown=key;idleDateDay=default;idleDate.Inlines.Clear();idleDate.ToolTip=null;
+        var art=new WeatherArtwork{Width=18,Height=15,Code=weather.Code,Day=weather.Day,DecorativeMotion=false};
+        idleDate.Inlines.Add(new System.Windows.Documents.InlineUIContainer(art){BaselineAlignment=BaselineAlignment.Center});
+        idleDate.Inlines.Add(new System.Windows.Documents.Run("  "+degrees){FontSize=12*Accessibility.TextScale,FontWeight=FontWeights.SemiBold,Foreground=ink});
+    }
     private void RefreshIdleDock()
     {
         if(!idleDockReady)return;
@@ -54,8 +66,11 @@ public sealed partial class OverlayWindow
         // a centered clock takes the middle, so the date moves to the left edge.
         var dateRoom=ClosedClockLayout.Date(clockSlot??ClosedClockSlot.Leading,ClosedContentWidth-compact.Padding.Left-compact.Padding.Right,compactClock.ActualWidth);
         idleDate.MaxWidth=dateRoom.MaxWidth;idleDate.HorizontalAlignment=dateRoom.Leading?HorizontalAlignment.Left:HorizontalAlignment.Center;idleDate.TextAlignment=dateRoom.Leading?TextAlignment.Left:TextAlignment.Center;
-        idleDate.Visibility=idleClosed && app.Settings.ShowDate && compactClock.Visibility==Visibility.Visible && dateRoom.Visible?Visibility.Visible:Visibility.Collapsed;
-        if(idleDate.Visibility==Visibility.Visible && idleDateDay!=DateTime.Today)
+        var weather=app.Settings.WeatherOnClosed?app.Weather?.Saved(app.Settings):null;
+        idleDate.Visibility=idleClosed && (app.Settings.ShowDate || weather!=null) && compactClock.Visibility==Visibility.Visible && dateRoom.Visible?Visibility.Visible:Visibility.Collapsed;
+        // The weather takes the date's place while it is switched on.
+        if(idleDate.Visibility==Visibility.Visible && weather!=null)PaintClosedWeather(weather);
+        else if(idleDate.Visibility==Visibility.Visible && idleDateDay!=DateTime.Today)
         {
             idleDateDay=DateTime.Today;
             System.Windows.Media.Brush DateInk(string color)=>Accessibility.HighContrast?SystemColors.WindowTextBrush:closedTextBacking!=null?ThemeInk.LightAt(compact)?ThemeInk.Remap(UI.Brush("#F2F3F5"),ThemeInk.Role.Ink):UI.Brush("#F2F3F5"):ThemeInk.LightAt(compact)?ThemeInk.Remap(UI.Brush(color),ThemeInk.Role.Ink):UI.Brush(color);

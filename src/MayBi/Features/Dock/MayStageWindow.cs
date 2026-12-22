@@ -355,7 +355,7 @@ internal sealed partial class MayStageWindow:DockSurface
         // previous catalog's opposite state during that fast path.
         var current=coordinator.Fixture?all:all.Select(DockWindowCatalog.RefreshState).OfType<DockWindow>().ToArray();
         string targetMonitor=s.MayStageMonitor.Length==0?"":coordinator.ResolveDisplay(s.MayStageMonitor).Id;
-        var chosen=current.Where(w=>(s.MayStageIncludeMinimized||!w.Minimized)&&(targetMonitor.Length==0||w.Monitor.Equals(targetMonitor,StringComparison.OrdinalIgnoreCase))).ToArray();
+        var chosen=current.Where(w=>MayStagePolicy.Shows(app.Settings,s,w)&&(targetMonitor.Length==0||w.Monitor.Equals(targetMonitor,StringComparison.OrdinalIgnoreCase))).ToArray();
         var map=chosen.ToDictionary(w=>w.Handle);var stable=entries.Where(w=>map.ContainsKey(w.Handle)).Select(w=>map[w.Handle]).ToList();
         foreach(var item in chosen)if(!stable.Any(x=>x.Handle==item.Handle))stable.Add(item);
         if(app.Settings.MayStageOrder=="Recent")

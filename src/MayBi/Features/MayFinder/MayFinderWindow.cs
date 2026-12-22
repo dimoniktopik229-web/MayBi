@@ -54,7 +54,7 @@ internal sealed partial class MayFinderWindow:IDisposable
  }
  private static Geometry CapsuleContour(Window window)=>SmartContour(window);
  private (string Style,string EffectiveStyle,bool HighContrast,bool Motion,bool Simplified,Brush Ink,Brush Fill,Brush Line)? capsuleAppearance;
- private Size? rightCapsuleSize;
+ private Size? rightCapsuleSize;private string? rightCapsuleIcons;
  private void Rebuild()
  {
   if(!app.Settings.MayFinderRightCapsuleEnabled&&sourceHost==tools)CloseRightCapsulePanel();
@@ -63,10 +63,10 @@ internal sealed partial class MayFinderWindow:IDisposable
   bool appearanceChanged=capsuleAppearance!=appearance;capsuleAppearance=appearance;
   bool replacedLeft=BuildSlot(appearanceChanged);
   var rightSize=new Size(app.Settings.MayFinderRightCapsuleWidth,app.Settings.MayFinderRightCapsuleHeight);
-  bool replacedRight=appearanceChanged||rightCapsuleSize!=rightSize||tools.Content==null;
+  bool replacedRight=appearanceChanged||rightCapsuleSize!=rightSize||rightCapsuleIcons!=app.Settings.MayFinderRightIcons||tools.Content==null;
   if(replacedRight)
   {
-   rightCapsuleSize=rightSize;
+   rightCapsuleSize=rightSize;rightCapsuleIcons=app.Settings.MayFinderRightIcons;
    var controls=MayFinderCapsuleVisual.Right(app.Settings,MayFinderAppearance.Ink,
        b=>ShowPanel("language",b),b=>OpenTray(b),b=>ShowPanel("notifications",b),b=>ShowPanel("control",b));
    language=controls.Language;controlsSizer=controls.Body as Viewbox;

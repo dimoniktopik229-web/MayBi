@@ -149,6 +149,8 @@ internal static class MayFinderCapsuleVisual
         var face=new Grid();var glyph=(UIElement)bell.Content;bell.Content=null;face.Children.Add(glyph);
         face.Children.Add(new Ellipse{Width=6,Height=6,Fill=ThemePalette.AccentBrush(ThemeSurface.Capsules,settings),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,-2,-2,0),Visibility=Visibility.Collapsed});
         bell.Content=face;
+        foreach(var (button,id) in new[]{(lang,"Language"),(tray,"Tray"),(bell,"Notifications"),(control,"Control")})
+            if(!MayFinderRightIcons.Shown(settings,id))button.Visibility=Visibility.Collapsed;
         if(settings.MayFinderRightCapsuleWidth<=0&&settings.MayFinderRightCapsuleHeight<=0)return(row,language,lang,tray,bell,control);
 
         // Uniform scaling preserves the real proportions of icons and hit targets.

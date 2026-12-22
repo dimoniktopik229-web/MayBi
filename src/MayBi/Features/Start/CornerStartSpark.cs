@@ -25,6 +25,11 @@ internal sealed class CornerStartSpark : FrameworkElement
     private static readonly Brush Seat = Ink(37, 39, 43);
     private static readonly Brush SeatEdge = Ink(94, 97, 103);
 
+    // Set by the Start window; null draws Spark without a hat.
+    internal string? Accessory {get;set;}
+    // Where the island Spark's faceplate sits in the units the accessory art is drawn in.
+    private static readonly Rect AccessoryFace=AssistantOrb.SparkRect(253,258,765,609);
+
     private bool poseSet;
     private bool poseAnimated;
     private bool feetSwinging;
@@ -109,6 +114,13 @@ internal sealed class CornerStartSpark : FrameworkElement
         drawing.PushTransform(new TranslateTransform((ActualWidth - 100 * scale) / 2, (ActualHeight - 100 * scale) / 2));
         drawing.PushTransform(new ScaleTransform(scale, scale));
 
+        var look=SparkAccessoryArt.Look(Accessory);
+        var toStart=new Matrix(66/AccessoryFace.Width,0,0,55/AccessoryFace.Height,17-AccessoryFace.X*66/AccessoryFace.Width,2-AccessoryFace.Y*55/AccessoryFace.Height);
+        // A tall hat makes Spark sit a little smaller so it stays inside the window.
+        double top=look==null?0:toStart.Transform(new Point(0,SparkAccessoryArt.Top(look,false))).Y;
+        double fit=top<-4?Math.Clamp(109/(105-top),.75,1):1;
+        drawing.PushTransform(new ScaleTransform(fit,fit,50,105));
+
         // The arms rest on the ledge, while the boots hang in front of its edge.
         Brush seatFill = highContrast ? SystemColors.WindowBrush : Seat;
         Brush seatEdge = highContrast ? SystemColors.WindowTextBrush : SeatEdge;
@@ -136,6 +148,14 @@ internal sealed class CornerStartSpark : FrameworkElement
         Brush eyes = highContrast ? SystemColors.WindowTextBrush : Eyes;
         drawing.DrawRoundedRectangle(eyes, null, new Rect(42 + LookOffset, 29, 5, 6.5), 1.5, 1.5);
         drawing.DrawRoundedRectangle(eyes, null, new Rect(53 + LookOffset, 29, 5, 6.5), 1.5, 1.5);
+        if(look!=null)
+        {
+            drawing.PushTransform(new MatrixTransform(toStart));
+            SparkAccessoryArt.Draw(drawing,look.Head);
+            SparkAccessoryArt.Draw(drawing,look.Tip);
+            drawing.Pop();
+        }
+        drawing.Pop();
         drawing.Pop();
         drawing.Pop();
         drawing.Pop();
