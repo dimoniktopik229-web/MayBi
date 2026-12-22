@@ -28,9 +28,9 @@ internal static class CursorSets
         new("BibataClassic","Bibata","Popular"),new("BibataAmber","Bibata Amber","Popular"),new("BibataIce","Bibata Ice","Popular"),
         new("PhingerLight","Phinger","Popular"),new("PhingerDark","Phinger dark","Popular"),new("Breeze","Breeze","Popular"),
         new("BreezeSnow","Breeze Snow","Classic and glass"),new("DmzWhite","DMZ","Classic and glass"),new("DmzBlack","DMZ black","Classic and glass"),
-        new("WhiteGlass","White glass","Classic and glass"),new("RedGlass","Red glass","Classic and glass"),new("BibataSharp","Bibata sharp","Classic and glass"),
+        new("WhiteGlass","White glass","Classic and glass"),new("BibataSharp","Bibata sharp","Classic and glass"),
         new("ComixWhite","Comix","Fun"),new("ComixBlue","Comix blue","Fun"),new("ComixGreen","Comix green","Fun"),
-        new("ComixOrange","Comix orange","Fun"),new("ComixRed","Comix red","Fun"),new("Handheld","Pocket","Fun"),
+        new("ComixOrange","Comix orange","Fun"),new("ComixRed","Comix red","Fun"),
     ];
     internal static bool Has(string id)=>All.Any(set=>set.Id==id);
     internal static Set Find(string id)=>All.First(set=>set.Id==id);

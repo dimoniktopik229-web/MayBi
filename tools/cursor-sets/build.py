@@ -14,11 +14,11 @@ SETS = [  # id, theme folder, flags
     ('BibataClassic', 'Bibata-Modern-Classic'), ('BibataAmber', 'Bibata-Modern-Amber'), ('BibataIce', 'Bibata-Modern-Ice'),
     ('PhingerLight', 'phinger-cursors-light'), ('PhingerDark', 'phinger-cursors'), ('Breeze', 'breeze_cursors'),
     ('BreezeSnow', 'Breeze_Snow'), ('DmzWhite', 'DMZ-White'), ('DmzBlack', 'DMZ-Black'),
-    ('WhiteGlass', 'whiteglass'), ('RedGlass', 'redglass'), ('BibataSharp', 'Bibata-Original-Classic'),
+    ('WhiteGlass', 'whiteglass'), ('BibataSharp', 'Bibata-Original-Classic'),
     ('ComixWhite', 'ComixCursors-White'), ('ComixBlue', 'ComixCursors-Blue'), ('ComixGreen', 'ComixCursors-Green'),
-    ('ComixOrange', 'ComixCursors-Orange'), ('ComixRed', 'ComixCursors-Red'), ('Handheld', 'handhelds'),
+    ('ComixOrange', 'ComixCursors-Orange'), ('ComixRed', 'ComixCursors-Red'),
 ]
-PIXEL = {'Handheld'}                                    # enlarged without smoothing
+PIXEL = set()                                          # ids of sets enlarged without smoothing
 FLAT = {'PhingerLight', 'PhingerDark'}                 # no shadow of its own
 ROLES = {
     'Arrow': 'left_ptr default', 'Help': 'question_arrow help left_ptr', 'AppStarting': 'left_ptr_watch progress', 'Wait': 'watch wait',

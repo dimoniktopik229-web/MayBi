@@ -24,7 +24,7 @@ ComixCursors (white, blue, green, orange, red)
   Copyright 2005-2018 Jens Luetkens, 2010-2013 Ben Finney. GNU GPL version 3
   or later.
   Source: https://gitlab.com/limitland/comixcursors
-White glass, Red glass, Handheld (handhelds) from xcursor-themes
+White glass from xcursor-themes
   Copyright The XFree86 Project, Keith Packard, Jorge Criado and others.
   MIT/X11 licences, given in full below.
   Source: https://gitlab.freedesktop.org/xorg/data/cursors

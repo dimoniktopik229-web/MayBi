@@ -98,7 +98,7 @@ internal static class CursorTrailTests
         });
         test("Every picture cursor set draws every role and moves where the theme does",()=>
         {
-            Assert(CursorSets.All.Length==18&&CursorSets.All.All(set=>CursorSets.Groups.Contains(set.Group)),"sets");
+            Assert(CursorSets.All.Length==16&&CursorSets.All.All(set=>CursorSets.Groups.Contains(set.Group)),"sets");
             foreach(var set in CursorSets.All)foreach(var (role,_) in CursorArt.Roles)
             {
                 var image=CursorSets.Render(set.Id,role,32,false);var pixels=new byte[32*32*4];image.CopyPixels(pixels,32*4,0);
