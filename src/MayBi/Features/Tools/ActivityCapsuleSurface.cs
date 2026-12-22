@@ -71,7 +71,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         drag=new(app,front,"activity",Moved,()=>joined?SurfaceBorder.CapsuleShoulderPadding+5:6);drag.Attach();
         MayFinderGlass.Attach(front,13,()=>joined&&frontCard is SurfaceBorder hanging?hanging.Contour:frontContour);MayFinderGlass.Attach(reel,13,ReelContour);
         frontButton=UI.CaptionButton("Activity capsule",FrontClick);ConfigureButton(frontButton);frontButton.Content=frontContent.Body;
-        frontActions=new(frontButton,frontContent.ProgressLine);frontCard=RoundedCard(frontActions.Body);front.Content=frontCard;reelTrack.RenderTransform=slide;viewport.Children.Add(reelTrack);reel.Content=viewport;
+        frontActions=new(frontButton,frontContent.ProgressLine);frontCard=RoundedCard(frontActions.Body);front.Content=frontCard;((SurfaceBorder)frontCard).Beside=()=>app.Island?.CapsulePaint;reelTrack.RenderTransform=slide;viewport.Children.Add(reelTrack);reel.Content=viewport;
         slide.Changed+=(_,_)=>{contourKey=null;if(reel.IsVisible)MayFinderGlass.QueueShape(reel);};
         foreach(var window in new[]{front,reel})
         {
@@ -102,7 +102,20 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         if(joined==value&&front.Width==width&&front.Height==height)return;
         joined=value;front.Width=width;front.Height=height;card.Capsule=value;
         frontContent.Join(value);frontActions.Join(value);
+        // The paint and the ink follow the island only while the capsule hangs beside it.
+        if(watchedIsland==null&&value&&app.Island?.CapsulePaint is {} island){watchedIsland=island;island.PaintChanged+=IslandPaintChanged;}
+        RefreshIslandInk();
         card.InvalidateVisual();MayFinderGlass.QueueShape(front);
+    }
+    private IslandSurface? watchedIsland;
+    private void IslandPaintChanged(){if(disposed||!joined)return;RefreshIslandInk();frontCard.InvalidateVisual();}
+    private void RefreshIslandInk()
+    {
+        frontCard.Opacity=joined&&!Accessibility.HighContrast?app.Island?.CapsulePaintOpacity??1:1;
+        var ink=joined&&!Accessibility.HighContrast?app.Island?.CapsuleInk:null;
+        if(ReferenceEquals(ink,frontContent.IslandInk))return;
+        frontContent.IslandInk=ink;publishedSnapshot=null;
+        if(hub.ActivityRegistry.Front(app.Settings) is {} current)frontContent.Update(current);
     }
     // The timer actions are siblings of the main button. They never invoke its click or close the reel.
     private sealed class TimerActivityButtons
@@ -190,6 +203,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         private string icon="";
         private Brush? iconInk;
         private bool highContrast,joined;
+        internal Brush? IslandInk;
         // Like the closed island: one centred row, the icon left, the value right and the line near the bottom.
         internal void Join(bool value)
         {
@@ -211,12 +225,12 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         }
         internal void Update(MayBiActivity activity,bool neighbor=false)
         {
-            var currentInk=MayFinderAppearance.Ink;var currentMuted=MayFinderAppearance.Muted;
+            var currentInk=IslandInk??MayFinderAppearance.Ink;var currentMuted=MayFinderAppearance.Muted;
             var settings=App.Current?.Settings;
             bool contrast=Accessibility.HighContrast,paused=activity.Timer is {Running:false};
             // A paused timer is amber; otherwise the capsules keep their own theme accent when one is set.
             var accent=contrast?currentInk:paused?pausedInk:
-                settings!=null&&!ThemePalette.UsesDefault(ThemeSurface.Capsules,settings)?ThemePalette.AccentBrush(ThemeSurface.Capsules,settings):currentInk;
+                settings!=null&&IslandInk==null&&!ThemePalette.UsesDefault(ThemeSurface.Capsules,settings)?ThemePalette.AccentBrush(ThemeSurface.Capsules,settings):currentInk;
             var glyph=FunctionIconCatalog.Activity(settings,activity.Id,activity.Icon);
             if(icon!=glyph||iconInk!=accent||highContrast!=contrast){icon=glyph;iconInk=accent;highContrast=contrast;Body.Children.RemoveAt(0);var symbol=Icons.Create(icon,joined?15:13,accent);symbol.VerticalAlignment=VerticalAlignment.Center;Body.Children.Insert(0,symbol);}
             if(value.Text!=activity.Value)value.Text=activity.Value;if(detail.Text!=activity.Detail)detail.Text=activity.Detail;
@@ -252,7 +266,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         if(animating&&(!Motion.Enabled||Motion.SimplifyEffects))StopSlide(reelRest);
         MayFinderGlass.Apply(front);MayFinderGlass.Apply(reel);frontCard.Background=MayFinderAppearance.Capsule;frontCard.BorderBrush=MayFinderAppearance.Line;
         foreach(var card in cards){card.Border.Background=MayFinderAppearance.Capsule;card.Border.BorderBrush=MayFinderAppearance.Line;}
-        ((SurfaceBorder)frontCard).SetCapsuleLight(app,false);
+        ((SurfaceBorder)frontCard).SetCapsuleLight(app,false);RefreshIslandInk();
         foreach(var card in cards)((SurfaceBorder)card.Border).SetCapsuleLight(app,false);
         RefreshCore(true);
     }
@@ -412,5 +426,5 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     }
     private void HideWindows(){publishedSnapshot=null;CloseReel(false);if(front.IsVisible)front.Hide();}
     internal void Hide(){observedVisibility=null;HideWindows();}
-    public void Dispose(){if(disposed)return;CloseReel(false);disposed=true;hub.Changed-=Refresh;app.SettingsChanged-=RefreshAppearance;front.Close();reel.Close();}
+    public void Dispose(){if(disposed)return;CloseReel(false);disposed=true;hub.Changed-=Refresh;app.SettingsChanged-=RefreshAppearance;if(watchedIsland!=null)watchedIsland.PaintChanged-=IslandPaintChanged;front.Close();reel.Close();}
 }
