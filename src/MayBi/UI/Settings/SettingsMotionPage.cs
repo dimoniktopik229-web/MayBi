@@ -189,7 +189,7 @@ public sealed partial class SettingsWindow
             var play=UI.CaptionButton("Play¦motion",()=>Play(shown,false,0));play.Content=words;play.Background=SettingsTheme.NeutralAccent;play.BorderThickness=new(0);play.Padding=new(16,6,18,7);play.Tag=new CornerRadius(10);
             play.HorizontalAlignment=HorizontalAlignment.Center;play.VerticalAlignment=VerticalAlignment.Bottom;play.Margin=new(0,0,0,12);
             AutomationProperties.SetAutomationId(play,"motion-play");MayFinderAppearance.Preserve(play);
-            Scene=new CardScene(frames,film,play){Background=Brushes.Transparent};
+            Scene=new CardScene(frames,film,play){Background=Brushes.Transparent,OwnCaption=true};
             Scene.Stage.SizeChanged+=(_,e)=>{if(e.WidthChanged)Draw();};
             wait.Tick+=(_,_)=>{wait.Stop();Start();};
             Scene.Unloaded+=(_,_)=>Stop();
@@ -235,8 +235,8 @@ public sealed partial class SettingsWindow
             double width=Scene.Stage.ActualWidth;if(width<100)return;
             frames.Children.Clear();
             double speed=OpenCloseSpeed.Open(shown);
-            // The caption covers the left corner, so the closed island stands a little further in.
-            double[] centers=[width*.165,width*.455,width*.79];
+            // The buttons of the card keep the right corner, so the open island stands a little further in.
+            double[] centers=[width*.14,width*.42,width*.735];
             for(int index=0;index<3;index++)
             {
                 double open=index/2d;var size=At(open);

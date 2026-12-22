@@ -10,3 +10,4 @@ MayFinder
 Motion
 Ambience
 Weather
+FrameGlow

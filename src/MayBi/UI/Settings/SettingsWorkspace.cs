@@ -212,6 +212,7 @@ public sealed partial class SettingsWindow
         if(current=="Motion"){ShowMotionStage();return;}
         if(current=="Ambience"){ShowAmbienceStage();return;}
         if(current=="Weather"){ShowWeatherStage();return;}
+        if(current=="FrameGlow"){ShowFrameGlowStage();return;}
         if(desktopOverviewScene!=null)
         {
             appearancePreviewName.Text=desktopOverviewTitle??categoryHeading.Text;

@@ -155,6 +155,16 @@ public sealed partial class SettingsWindow
         Add("Volume indicator above windows","Audio","Live feedback","Volume indicator above windows","volume hud popup громкость индикатор поверх окон");
         Add("Clipboard capture","Clipboard","Clipboard history","Save text & image history locally","clipboard history salin copy paste riwayat gambar capture");
         Add("Weather city","Weather","","Weather city search","cuaca kota city location lokasi weather");
+        foreach(var (title,section,terms) in new[]
+        {
+            ("Light up the top edge","Glow view","включить подсветку рамки on off"),("Glow view","Glow view","вид свечения сияние шёлк рассвет огни aura silk dawn lights"),
+            ("Styles","Glow colors","готовые сочетания аврора неон закат радуга"),("Glow colors","Glow colors","цвет подсветки свой акцент обложка"),
+            ("What glows","What glows","край экрана остров капсулы активности"),
+            ("Glow brightness","Light","яркость"),("Glow size","Light","размер"),("Bright line at the edge","Light","линия"),("Edge length","Light","длина"),("Glow speed","Light","скорость"),
+            ("Breathe with the music","Light","дышать под музыку"),("Glow smoothness","Light","плавность кадры 30 60"),
+            ("Hide in full-screen apps","When to step aside","полный экран"),("Hide during games and in Gaming mode","When to step aside","игры"),
+            ("Stand still on battery power","When to step aside","батарея"),("Hide the glow from screenshots and screen sharing","When to step aside","снимки запись показ экрана")
+        })Add(title,"FrameGlow",section,title,terms+" frame glow подсветка рамки свечение");
         Add("Where weather shows","Weather","Weather places","Where weather shows","погода на закрытом острове панель дождь предупреждение closed island rain warning");
         Add("Refresh weather","Weather","Weather today","Refresh weather","погода обновить прогноз по часам forecast hourly");
         Add("Weather temperature units","Weather","","Weather temperature units","suhu temperature celsius fahrenheit derajat");

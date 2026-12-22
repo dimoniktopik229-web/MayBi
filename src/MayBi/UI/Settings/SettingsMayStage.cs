@@ -51,7 +51,7 @@ public sealed partial class SettingsWindow
     }
 
     // Pictures that are switched on or off, or one of which is chosen: the state is read again after every click.
-    private UniformGrid StageTiles(string identity,params (string Title,string Note,FrameworkElement Art,Func<bool> Chosen,Action Choose)[] choices)
+    private UniformGrid StageTiles(string identity,params (string Title,string? Note,FrameworkElement Art,Func<bool> Chosen,Action Choose)[] choices)
     {
         var grid=new UniformGrid{Columns=choices.Length};
         var tiles=new List<Button>();
