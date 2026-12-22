@@ -112,7 +112,7 @@ internal static class SettingsDropdownDiagnostics
                 }
             }
             window.OpenCategory("StartMenu");await Task.Delay(50);
-            var sections=Diagnostics.Descendants(window).OfType<Border>().Where(border=>border.Tag is string).ToArray();
+            var sections=Diagnostics.LogicalDescendants(window).OfType<Border>().Where(border=>border.Tag is string).ToArray();
             var monitoring=sections.FirstOrDefault(section=>section.Tag as string=="Start monitoring");
             var disk=monitoring==null?null:Diagnostics.LogicalDescendants(monitoring).OfType<CheckBox>().SingleOrDefault(control=>UI.Identity(control)=="Show disk activity widget");
             if(disk!=null){Diagnostics.ExpandSettingsAncestors(disk);await Task.Delay(50);}

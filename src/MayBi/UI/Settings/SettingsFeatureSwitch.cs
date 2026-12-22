@@ -16,6 +16,8 @@ public sealed partial class SettingsWindow
     private void ShowFeatureSwitch()
     {
         featureSwitchHost.Content=null;
+        // The first row of the Start page is that switch already (mockup v3-05).
+        if(current=="StartMenu")return;
         var main=SettingTree(page).OfType<CheckBox>().FirstOrDefault(box=>UI.Identity(box).StartsWith("Enable May",System.StringComparison.Ordinal));
         if(main==null)return;
         var mirror=new CheckBox{Width=44,Margin=new(12,0,0,0)};

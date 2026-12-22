@@ -1,0 +1,299 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Forms=System.Windows.Forms;
+
+namespace MayBi;
+
+// The MayBi Start page of mockup v3-05: four tabs of cards under one large menu. A row under the pointer, or
+// with the keyboard in it, outlines its part of that menu. Rare settings wait behind one quiet line.
+public sealed partial class SettingsWindow
+{
+    private string startStageSection="";
+    private (string Part,string Title)? startHighlight;
+    private PanelSettingPreviewScene.StartStage? startStage;
+
+    private void StartMenuSettings()
+    {
+        startHighlight=null;startStage=null;
+        AddStartTab("MayBi Start","Menu¦tab",StartMenuCards());
+        AddStartTab("Start sections","Sections¦tab",StartSectionCards());
+        AddStartTab("Start position","Position¦tab",StartPositionCards());
+        AddStartTab("Start search","Search¦tab",StartSearchCards());
+
+        void AddStartTab(string section,string title,params UIElement[] cards)
+        {
+            var body=new StackPanel();
+            foreach(var card in cards)body.Children.Add(card);
+            page.Children.Add(SectionFrame(section,title,SectionHints.GetValueOrDefault(section),body,out _));
+        }
+    }
+
+    // ---- Menu
+
+    private UIElement[] StartMenuCards()
+    {
+        var s=Draft;
+        return
+        [
+            PageCard("Menu¦tab",
+                CardRow("MayBi Start¦row","A menu in the corner of the screen with search and apps.",GestureSwitch("Enable MayBi Start",s.StartMenuEnabled,v=>s.StartMenuEnabled=v)),
+                CardRow("Win key opens MayBi","Ctrl + Win opens Windows Start.",GestureSwitch("Win key opens MayBi",s.StartMenuWinKey,v=>s.StartMenuWinKey=v)),
+                CardRow("Phone panel beside","Phone Link at the side of the menu.",GestureSwitch("Show Phone Link beside Start",s.StartMenuPhonePanel,v=>s.StartMenuPhonePanel=v)),
+                CardRow("Ask before turning off","A second click is needed.",GestureSwitch("Ask for a second click before shutting down",s.StartPowerConfirm,v=>s.StartPowerConfirm=v))),
+            RareSettings("Rare Start menu settings","3 rare settings: opening the menu and phone buttons",
+                PageCard(null,
+                    CardRow("Try MayBi Start","Opens the menu with the settings you have applied.",StartPill("Try MayBi Start","Open",app.OpenStartMenu)),
+                    CardRow("Phone Link button","In the phone panel.",GestureSwitch("Phone panel: open Phone Link button",s.StartPhoneOpenApp,v=>s.StartPhoneOpenApp=v)),
+                    CardRow("Phone settings button","In the phone panel, opens Windows settings.",GestureSwitch("Phone panel: Windows phone settings button",s.StartPhoneWindowsSettings,v=>s.StartPhoneWindowsSettings=v))))
+        ];
+    }
+
+    // ---- Sections
+
+    private UIElement[] StartSectionCards()
+    {
+        var s=Draft;
+        var included=StartChoice("Show apps in menu content",["Programs and files","Programs","Files"],s.StartRecommendedApps==s.StartRecommendedFiles?s.StartRecommendedApps?0:-1:s.StartRecommendedApps?1:2,index=>
+        {
+            s.StartRecommendedApps=index is 0 or 1;s.StartRecommendedFiles=index is 0 or 2;
+        });
+        var rare=RareSettings("Rare Start section settings","4 rare settings: monitoring, pinned apps and empty sections",
+            StartMonitoringCard(),
+            PageCard(null,
+                StartRow("pinned",CardRow("Manage pinned apps","Names, icons and order of the pinned apps.",StartPill("Manage pinned apps","Open",()=>Navigate("Launch")))),
+                CardRow("Hide empty sections","A section without apps or files takes no space.",GestureSwitch("Hide empty sections",s.StartHideEmpty,v=>s.StartHideEmpty=v))));
+        return
+        [
+            PageCard("In the menu",
+                StartRow("greeting",CardRow("Greeting and date","",GestureSwitch("Show greeting and date",s.StartShowGreeting,v=>s.StartShowGreeting=v))),
+                StartRow("pinned",CardRow("Pinned apps¦row","",GestureSwitch("Show pinned apps",s.StartShowPinned,v=>s.StartShowPinned=v))),
+                StartRow("recent",CardRow("Recent¦start","",GestureSwitch("Show menu content section",s.StartContentEnabled,v=>s.StartContentEnabled=v))),
+                StartRow("tools",CardRow("Tool row¦start","",GestureSwitch("Show tool row",s.StartShowTools,v=>s.StartShowTools=v)))),
+            PageCard("What Recent shows",
+                StartRow("recent",CardRow("Content¦recent","Opened last or opened often.",
+                    StartChoice("Menu content",["Recent¦start","Recommended¦start"],s.StartContentMode=="Recommended"?1:0,index=>s.StartContentMode=index==1?"Recommended":"Recent")),"Recent¦start"),
+                StartRow("recent",CardRow("Included¦recent","",included),"Recent¦start"),
+                StartRow("recent",CardRow("How many rows","",StartChoice("Recommended rows",["1","2","3"],Math.Clamp(s.StartRecommendedRows,1,3)-1,index=>s.StartRecommendedRows=index+1)),"Recent¦start")),
+            rare
+        ];
+    }
+
+    private UIElement StartMonitoringCard()
+    {
+        var s=Draft;
+        Border Meter(string name,string identity,bool value,Action<bool> change)=>StartRow("monitoring",CardRow(name,"",GestureSwitch(identity,value,change)),"Monitoring¦start");
+        return TaggedCard("Start monitoring",PageCard("Monitoring in the menu",
+            Meter("Processor¦start","Show CPU widget",s.MayFinderCpuEnabled,v=>s.MayFinderCpuEnabled=v),
+            Meter("Memory¦start","Show RAM widget",s.MayFinderRamEnabled,v=>s.MayFinderRamEnabled=v),
+            Meter("Graphics card¦start","Show GPU widget",s.MayFinderGpuEnabled,v=>s.MayFinderGpuEnabled=v),
+            Meter("Network¦start","Show network widget",s.MayFinderNetworkEnabled,v=>s.MayFinderNetworkEnabled=v),
+            Meter("Disk activity¦start","Show disk activity widget",s.MayFinderDiskActivityEnabled,v=>s.MayFinderDiskActivityEnabled=v),
+            CardRow("Disk details¦start","Active time, reading and writing speed.",StartPill("Open disk activity","Open",()=>app.MayFinder?.ShowPanel("widget-disk-activity")))));
+    }
+
+    // ---- Position
+
+    private UIElement[] StartPositionCards()
+    {
+        var s=Draft;
+        var screens=Forms.Screen.AllScreens;
+        var monitor=new ComboBox{ItemTemplate=Localization.OptionTemplate,Tag=Array.FindIndex(screens,screen=>screen.Primary)+1,Width=230};
+        monitor.Items.Add("Main, automatic¦screen");
+        for(int index=0;index<screens.Length;index++)
+            monitor.Items.Add(Localization.Format("Screen {0} · {1} × {2}",index+1,screens[index].Bounds.Width,screens[index].Bounds.Height));
+        monitor.SelectedIndex=Array.FindIndex(screens,item=>item.DeviceName==s.StartMenuMonitor)+1;
+        UI.LocalizedName(monitor,"MayBi Start display");
+        AppearanceOptions.Decorate(monitor,"desktop-display",s);
+        monitor.SelectionChanged+=(_,_)=>
+        {
+            if(monitor.SelectedIndex<0)return;
+            s.StartMenuMonitor=monitor.SelectedIndex==0?"":screens[monitor.SelectedIndex-1].DeviceName;Save();
+        };
+        return
+        [
+            PageCard("Where it opens",
+                CardBlock("Screen corner¦start","",StartCornerTiles()),
+                CardRow("Screen¦start","",monitor),
+                CardRow("Menu size","Drag the free edges of the open menu.",StartPill("Reset Start size","Reset",()=>{s.StartMenuWidth=s.StartMenuHeight=0;Save();})))
+        ];
+    }
+
+    private void PickStartCorner(string corner)
+    {
+        if(SettingTree(page).OfType<CheckBox>().FirstOrDefault(tile=>AutomationProperties.GetAutomationId(tile)=="StartCornerOption."+corner) is {} choice)
+            choice.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+    }
+
+    // ---- Search
+
+    private UIElement[] StartSearchCards()
+    {
+        var s=Draft;
+        var engine=new ComboBox{ItemTemplate=Localization.OptionTemplate,ItemsSource=StartWebSearch.Engines,SelectedItem=s.StartSearchEngine};
+        UI.LocalizedName(engine,"Start search engine");
+        engine.SelectionChanged+=(_,_)=>{if(engine.SelectedItem is string selected){s.StartSearchEngine=selected;Save();}};
+        var browser=new ComboBox{ItemTemplate=Localization.OptionTemplate,ItemsSource=new[]{"System default"}.Concat(s.StartBrowsers.Select(b=>b.Name)).ToArray(),
+            SelectedIndex=s.StartBrowsers.FindIndex(b=>b.Path==s.StartSearchBrowser)+1,Width=230};
+        UI.LocalizedName(browser,"Start search browser");
+        browser.SelectionChanged+=(_,_)=>{if(browser.SelectedIndex>=0){s.StartSearchBrowser=browser.SelectedIndex==0?"":s.StartBrowsers[browser.SelectedIndex-1].Path;Save();}};
+        return
+        [
+            PageCard("Where to look",
+                StartRow("files",CardRow("Files¦start","Through Everything, which must be running.",GestureSwitch("Search files with Everything",s.StartSearchEverything,v=>s.StartSearchEverything=v)))),
+            PageCard("Internet¦start",
+                StartRow("web",CardRow("Search engine¦start","",engine),"Internet¦start"),
+                StartRow("web",CardRow("Browser¦start","",browser),"Internet¦start")),
+            RareSettings("Rare Start search settings","6 rare settings: your phrases, Everything and other browsers",
+                StartPhrasesCard(),
+                PageCard("Everything",
+                    CardRow("Everything program",s.StartEverythingPath.Length>0?s.StartEverythingPath:"Everything.exe not selected",StartPill("Choose Everything.exe…","Choose…",ChooseEverything)),
+                    CardRow("Run Everything","It finds files only while it is running.",StartPill("Start Everything","Run",RunEverything)),
+                    CardRow("Get Everything","From voidtools.com, free.",StartPill("Download Everything","Download",()=>Process.Start(new ProcessStartInfo("https://www.voidtools.com/downloads/"){UseShellExecute=true})))),
+                PageCard("Browsers",
+                    CardRow("Another browser","Adds a program to the browser list.",StartPill("Add browser…","Choose…",AddStartBrowser)),
+                    CardRow("Remove the browser","The selected one leaves the list and stays on the PC.",StartPill("Remove selected browser","Remove",()=>
+                    {
+                        if(browser.SelectedIndex<=0)return;
+                        s.StartBrowsers.RemoveAt(browser.SelectedIndex-1);s.StartSearchBrowser="";Save();Navigate("StartMenu");
+                    }))))
+        ];
+    }
+
+    private void ChooseEverything()
+    {
+        var picker=new Microsoft.Win32.OpenFileDialog{Filter="Everything|Everything.exe|Applications|*.exe"};
+        if(picker.ShowDialog(this)!=true)return;
+        Draft.StartEverythingPath=picker.FileName;Save();Navigate("StartMenu");
+    }
+
+    private void RunEverything()
+    {
+        if(!File.Exists(Draft.StartEverythingPath)){MessageBox.Show(this,Localization.Text("Choose Everything.exe first."),Localization.Text("Everything"));return;}
+        try
+        {
+            var info=new ProcessStartInfo(Draft.StartEverythingPath){UseShellExecute=true};info.ArgumentList.Add("-startup");Process.Start(info);
+        }
+        catch(Exception ex)
+        {
+            app.Store.Log(ex);MessageBox.Show(this,Localization.Text("Everything search unavailable.")+"\n"+ex.Message,Localization.Text("Everything"));
+        }
+    }
+
+    private void AddStartBrowser()
+    {
+        var picker=new Microsoft.Win32.OpenFileDialog{Filter="Applications|*.exe",Title=Localization.Text("Choose your browser")};
+        if(picker.ShowDialog(this)!=true)return;
+        if(!Draft.StartBrowsers.Any(b=>b.Path.Equals(picker.FileName,StringComparison.OrdinalIgnoreCase)))
+            Draft.StartBrowsers.Add(new(){Name=Path.GetFileNameWithoutExtension(picker.FileName),Path=picker.FileName});
+        Draft.StartSearchBrowser=picker.FileName;Save();Navigate("StartMenu");
+    }
+
+    // ---- Parts of the page
+
+    private ComboBox StartChoice(string name,string[] labels,int selected,Action<int> change)
+    {
+        var choice=new ComboBox{ItemTemplate=Localization.OptionTemplate,ItemsSource=labels,SelectedIndex=selected};
+        UI.LocalizedName(choice,name);
+        choice.SelectionChanged+=(_,_)=>{if(choice.SelectedIndex<0)return;change(choice.SelectedIndex);Save();};
+        return choice;
+    }
+
+    // The button keeps the full name for search and screen readers; the row beside it lets the label be short.
+    private static Button StartPill(string identity,string caption,Action action)
+    {
+        var pill=PagePill(identity,action);pill.Content=Localization.Text(caption);
+        return pill;
+    }
+
+    private static Border TaggedCard(string section,Border card)
+    {
+        var frame=new Border{Tag=section,Child=card,Background=Brushes.Transparent};
+        MayFinderAppearance.Preserve(frame);
+        return frame;
+    }
+
+    // Rare settings stay one line high until they are asked for; search opens them by itself.
+    private static FrameworkElement RareSettings(string name,string caption,params UIElement[] cards)
+    {
+        var body=new StackPanel();
+        foreach(var card in cards)body.Children.Add(card);
+        var more=new Expander{Content=body,Visibility=Visibility.Collapsed,Template=SectionBodyTemplate(),Margin=new(0)};
+        UI.LocalizedName(more,name);
+        var line=UI.CaptionButton(name,()=>more.IsExpanded=!more.IsExpanded);
+        line.Background=Brushes.Transparent;line.BorderThickness=new(0);line.Padding=new(2,8,8,8);line.HorizontalAlignment=HorizontalAlignment.Left;line.Foreground=SettingsTheme.Quiet;
+        void Show()
+        {
+            more.Visibility=more.IsExpanded?Visibility.Visible:Visibility.Collapsed;
+            line.Content=Localization.Text(caption)+" · "+Localization.Text(more.IsExpanded?"Hide¦rare":"Show¦rare");
+        }
+        more.Expanded+=(_,args)=>{if(ReferenceEquals(args.OriginalSource,more))Show();};
+        more.Collapsed+=(_,args)=>{if(ReferenceEquals(args.OriginalSource,more))Show();};
+        Show();
+        return new StackPanel{Children={line,more}};
+    }
+
+    private Border StartRow(string part,Border row,string? title=null)
+    {
+        string name=title??part switch
+        {
+            "greeting"=>"Greeting and date","pinned"=>"Pinned apps¦row","recent"=>"Recent¦start","monitoring"=>"Monitoring¦start",
+            "tools"=>"Tool row¦start","files"=>"Files¦start",_=>"Internet¦start"
+        };
+        row.CornerRadius=new(10);
+        void Update()
+        {
+            bool on=row.IsMouseOver||row.IsKeyboardFocusWithin;
+            row.Background=on&&!Accessibility.HighContrast?UI.Brush(MayFinderAppearance.Light?"#0C000000":"#0CFFFFFF"):Brushes.Transparent;
+            if(on)startHighlight=(part,name);
+            else if(startHighlight?.Part==part)startHighlight=null;
+            startStage?.Highlight(startHighlight?.Part??DefaultStartPart);
+            if(inspectedSetting==null&&current=="StartMenu")StartStageCaption();
+        }
+        row.MouseEnter+=(_,_)=>Update();row.MouseLeave+=(_,_)=>Update();
+        row.IsKeyboardFocusWithinChanged+=(_,_)=>Update();
+        MayFinderAppearance.Preserve(row);
+        return row;
+    }
+
+    // ---- Preview
+
+    private string? DefaultStartPart=>startStageSection=="Start search"?"search":null;
+
+    private void ShowStartStage()
+    {
+        string section=openSections.GetValueOrDefault("StartMenu","MayBi Start");
+        if(desktopOverviewScene==null||startStageSection!=section)
+        {
+            if(startStageSection!=section)startHighlight=null;
+            startStageSection=section;
+            double height=CardDesktopHeight;
+            var desk=CardDesktopScene(height);desk.Height=height;desk.Bare=true;
+            desk.Decorate=(layer,s)=>
+            {
+                startStage=PanelSettingPreviewScene.DrawStartStage(layer,s,section,PickStartCorner);
+                startStage.Highlight(startHighlight?.Part??DefaultStartPart);
+            };
+            desk.Paint(Draft);
+            desktopOverviewScene=Framed(desk);
+        }
+        appearancePreviewBody.Child=desktopOverviewScene;
+        StartStageCaption();
+    }
+
+    private void StartStageCaption()
+    {
+        appearancePreviewValue.Text="";
+        appearancePreviewName.Text=desktopOverviewTitle=startHighlight is {} row?Localization.Format("Highlighted: {0}",Localization.Text(row.Title))
+            :Localization.Text(!Draft.StartMenuEnabled?"Start is off¦preview":startStageSection switch
+            {
+                "Start position"=>"Click a corner¦preview","Start search"=>"What search finds¦preview","Start sections"=>"Point at a row¦preview",_=>"Start is on¦preview"
+            });
+    }
+}

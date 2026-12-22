@@ -422,9 +422,9 @@ public sealed partial class SettingsWindow : StableWindow
             sectionIndexHost.Child=null;sectionIndexHost.Visibility=Visibility.Collapsed;
             AttachPrecisePreviews([]);
         }
-        else if(name=="Controls")
+        else if(name is "Controls" or "StartMenu")
         {
-            // Cards of its own: nothing here is regrouped, and gestures have no preview to attach.
+            // Cards of its own: nothing here is regrouped. Gestures have no preview; Start shows its rows on one menu.
             if(page.Children.OfType<Border>().Any(section=>section.Tag is string))
                 page.Children.Add(CompactReset(()=>ResetPreferences(current),"category-reset"));
             sectionIndexHost.Child=null;sectionIndexHost.Visibility=Visibility.Collapsed;

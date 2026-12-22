@@ -55,7 +55,7 @@ internal static class SettingsBadgeArt
         ["wheel"]=("#CFABFF","#9073B8"),["color"]=("#FF88AB","#B85673")
     };
 
-    internal static string? HueOf(string identity)=>Named.TryGetValue(identity,out var own)?own.Hue:null;
+    internal static string? HueOf(string identity)=>Named.TryGetValue(identity,out var own)?own.Hue:SettingsRowGlyphs.ByRow.TryGetValue(identity,out var row)?row.Hue:null;
 
     internal static Border Badge(string identity,string hue,string? outline,UIElement? fallback=null)
     {
@@ -66,7 +66,8 @@ internal static class SettingsBadgeArt
         if(fill.CanFreeze)fill.Freeze();
         var white=contrast?SystemColors.WindowTextBrush:Brushes.White;
         var ink=contrast?SystemColors.WindowBrush:Frozen(Parse(bottom));
-        DrawingGroup? art=Named.TryGetValue(identity,out var own)?Picture(Pictures[own.Picture],white,ink):outline==null?null:Solid(outline,white,ink);
+        DrawingGroup? art=Named.TryGetValue(identity,out var own)?Picture(Pictures[own.Picture],white,ink)
+            :SettingsRowGlyphs.ByRow.TryGetValue(identity,out var row)?Picture(row.Picture,white,ink):outline==null?null:Solid(outline,white,ink);
         var tile=new Border
         {
             Width=Size,Height=Size,CornerRadius=new(Size/4),Background=fill,Child=art==null?fallback:new Glyph(art),
@@ -105,6 +106,11 @@ internal static class SettingsBadgeArt
             double opacity=1;int at=kind.IndexOf('@');
             if(at>=0){opacity=double.Parse(kind[(at+1)..],CultureInfo.InvariantCulture);kind=kind[..at];}
             var shape=Geometry.Parse(layer[(gap+1)..]);
+            if(kind[0]=='g')
+            {
+                shape=shape.Clone();
+                shape.Transform=new MatrixTransform(1.25,0,0,1.25,Tile/2-12.5,Tile/2-12.5);
+            }
             Drawing part=kind[0]=='s'?new GeometryDrawing(null,Line(white,double.Parse(kind[1..],CultureInfo.InvariantCulture)),shape)
                 :new GeometryDrawing(kind[0]=='i'?ink:white,null,shape);
             if(opacity<1)part=new DrawingGroup{Opacity=opacity,Children={part}};

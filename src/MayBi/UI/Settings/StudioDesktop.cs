@@ -158,6 +158,12 @@ internal sealed partial class StudioDesktop : Grid
     {
         draft=s;
         dockLayer.Children.Clear();
+        if(Bare)
+        {
+            island.Visibility=notice.Visibility=toast.Visibility=Visibility.Collapsed;
+            PaintExtras(s);
+            return;
+        }
         var dock=DockSurface??s;
         if(dock.MayDockEnabled)PanelSettingPreviewScene.DrawDockOn(dockLayer,s,dock,ShowDockSize||SampleDock);
         PaintIsland(s);
@@ -181,6 +187,13 @@ internal sealed partial class StudioDesktop : Grid
     internal bool CapsuleIsland;
     // MayDock's own close-up: the dock is outlined and labelled with its icon size.
     internal bool ShowDockSize;
+    // Only the wallpaper and the page's own element, which may answer clicks: the Start preview of mockup v3-05.
+    internal bool Bare
+    {
+        get=>bare;
+        set{bare=value;extras.IsHitTestVisible=value;dockLayer.IsHitTestVisible=!value;if(card)IsHitTestVisible=value;}
+    }
+    private bool bare;
     internal bool SampleDock;
     internal IMayDockSurfaceSettings? DockSurface;
 

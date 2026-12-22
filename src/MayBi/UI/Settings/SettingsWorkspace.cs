@@ -207,6 +207,7 @@ public sealed partial class SettingsWindow
     private void ShowDesktopOverview()
     {
         if(inspectedSetting!=null)CloseSettingInspector();
+        if(current=="StartMenu"){ShowStartStage();return;}
         if(desktopOverviewScene!=null)
         {
             appearancePreviewName.Text=desktopOverviewTitle??categoryHeading.Text;
@@ -224,7 +225,7 @@ public sealed partial class SettingsWindow
         string? overview = current switch
         {
             "MayDock" => "MayDockEnabled", "MayStage" => "MayStageEnabled",
-            "MayFinder" => "MayFinderLeftSlot", "StartMenu" => "StartMenuEnabled",
+            "MayFinder" => "MayFinderLeftSlot",
             "Content" => WidgetOrderPrefix+"widgets:media", _ => null
         };
         foreach(var candidate in desktopOverviewRows.OrderByDescending(row=>row.Id==overview))

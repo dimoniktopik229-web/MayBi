@@ -293,6 +293,7 @@ public sealed partial class SettingsWindow
         if(item.Category=="Appearance"&&item.Section=="Pet appearance")item=item with {Category=IslandPetCategory};
         if(item.Category=="StartMenu"&&item.Control is "Start icon" or "Little surprises")
             item=item with {Category=StartPetCategory,Section="Start mascot"};
+        if(item.Category=="StartMenu"&&item.Control=="Show files in menu content")item=item with {Control="Show apps in menu content"};
         settingsSearch?.Clear();revealAllNext=!Draft.SettingsShowAll && (!EssentialSetting(item.Category,item.Section)||UsesContextRail(item.Category));if(revealAllNext && item.Category==current)revealAllSettings=false;Navigate(item.Category);
         categoryHeading.Focus();
         int revision=navigationRevision;

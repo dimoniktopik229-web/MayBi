@@ -271,7 +271,7 @@ internal static class IntegrationSettingsDiagnostics
             window.OpenCategory("StartMenu");
             ExpandSection("Start search");
             ExpandDisclosures(Find<ScrollViewer>("Settings form viewport"));
-            await OpenDesktopPreview("StartSearchEngine");
+            await Settle();
             var engine=Find<ComboBox>("Start search engine");
             object originalEngine=engine.SelectedItem;
             string originalLiveEngine=app.Settings.StartSearchEngine;

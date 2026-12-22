@@ -7,7 +7,7 @@ namespace MayBi;
 
 public sealed partial class SettingsWindow
 {
-    private void StartCommandAliasSettings()
+    private Border StartPhrasesCard()
     {
         var prefs=Draft;
         var body=new StackPanel();
@@ -62,6 +62,6 @@ public sealed partial class SettingsWindow
             }
         }
         DrawAliases();
-        page.Children.Add(Section("Search phrases",body));
+        return TaggedCard("Search phrases",PageCard("Search phrases",body));
     }
 }

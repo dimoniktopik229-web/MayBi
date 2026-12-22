@@ -234,5 +234,5 @@ internal static class SettingsRowIcons
         =>SettingsBadgeArt.Badge(identity,Hue(identity),SettingsBadgeArt.OutlineOf(glyph),glyph);
 
     internal static FrameworkElement? Badge(string identity)
-        =>Paths.TryGetValue(identity,out var data)||SettingsRowPictures.ByRow.TryGetValue(identity,out data)?SettingsBadgeArt.Badge(identity,Hue(identity),data):null;
+        =>SettingsRowGlyphs.ByRow.ContainsKey(identity)?SettingsBadgeArt.Badge(identity,Hue(identity),null):Paths.TryGetValue(identity,out var data)||SettingsRowPictures.ByRow.TryGetValue(identity,out data)?SettingsBadgeArt.Badge(identity,Hue(identity),data):null;
 }
