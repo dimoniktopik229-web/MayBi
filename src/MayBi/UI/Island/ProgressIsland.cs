@@ -33,6 +33,7 @@ public sealed partial class OverlayWindow
     private readonly Dictionary<string,ProgressOperationState> progressStates=new(StringComparer.Ordinal);
     internal bool ClosedProgressActive=>app.Progress?.Any==true&&app.Notifications.Current==null&&!FeedbackVisible&&!ClosedVoiceActivity&&ActiveCountdown()==null;
     internal string ClosedProgressText=>ClosedTransferText(app.Progress?.Operations??Array.Empty<ProgressOperation>());
+    internal double ProgressStripValue=>progressFill.RenderTransform is ScaleTransform scale?scale.ScaleX:0;
     internal bool ProgressStripVisible=>progressTrack.Visibility==Visibility.Visible;
     private bool ProgressPeekWanted=>app.Progress?.Any==true;
     // While something is transferring (or has just ended), hovering shows the transfers alone.

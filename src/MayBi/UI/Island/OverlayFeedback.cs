@@ -42,7 +42,8 @@ public sealed partial class OverlayWindow
         feedbackLevel=double.IsFinite(level)?Math.Clamp(level,0,1):0;feedbackGlyph=glyph;feedbackVolume=volume;
         feedbackText=Localization.Format("{0:0}%",feedbackLevel*100);
         feedbackUntil=DateTimeOffset.UtcNow.AddSeconds(2);
-        feedbackTick.Start();RefreshFeedback();
+        // The number and the line change together, not one update apart.
+        SetClosedSummary(feedbackText);feedbackTick.Start();RefreshFeedback();
     }
     // The closed island shows the volume itself when it is free and on screen; otherwise the chosen indicator does.
     private bool VolumeFitsIsland=>app.Settings.VolumeInIsland && !expanded && !peeking && !noticeShowing && !assistantPeeking && !dockEditing &&
