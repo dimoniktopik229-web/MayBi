@@ -28,6 +28,8 @@ internal sealed class GeometrySettingsPreview : Grid
     private readonly Border viewport;
     private readonly Viewbox view;
     private readonly Border ambient;
+    // Whole screens stand on the wallpaper stepped back evenly, edge to edge of the card.
+    private readonly Border shade=new(){Background=UI.Brush("#A60B121D"),IsHitTestVisible=false,Visibility=Visibility.Collapsed};
     private bool overlayCard;
     private readonly Grid previewComposition=new();
     private readonly UniformGrid phaseButtons=new(){Columns=3};
@@ -85,7 +87,7 @@ internal sealed class GeometrySettingsPreview : Grid
         ambient=new Border{Background=Wallpaper,IsHitTestVisible=false,Opacity=.75,
             Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.BlurEffect{Radius=34}};
         viewport=new Border{CornerRadius=new(12),BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1),ClipToBounds=true,
-            Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#101215"),Child=new Grid{Children={ambient,view}}};
+            Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#101215"),Child=new Grid{Children={ambient,shade,view}}};
         viewport.SizeChanged+=(_,_)=>viewport.Clip=new RectangleGeometry(new Rect(0,0,Math.Max(1,viewport.ActualWidth),Math.Max(1,viewport.ActualHeight)),12,12);
         desktop.Children.Add(backdrop);
         desktop.Children.Add(edgeSlots);
@@ -236,6 +238,7 @@ internal sealed class GeometrySettingsPreview : Grid
         ambient.Visibility=overlay?Visibility.Collapsed:Visibility.Visible;
         // The island hangs from the very top of the card, exactly as on a screen; whole screens keep a little air.
         view.Margin=overlay&&(EdgeScene||MonitorScene)?new(0,12,0,12):new(0);
+        shade.Visibility=overlay&&(EdgeScene||MonitorScene)&&!Accessibility.HighContrast?Visibility.Visible:Visibility.Collapsed;
         viewport.Background=overlay?Wallpaper:Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#101215");
         desktop.Background=DesktopFill;
         RevealControls();
@@ -306,6 +309,9 @@ internal sealed class GeometrySettingsPreview : Grid
 
     // In the card an island or a pair of screens stands on the card's own wallpaper; only the edge scene is a screen itself.
     private Brush? DesktopFill=>overlayCard&&!EdgeScene&&!Accessibility.HighContrast?null:MonitorScene?SettingsTheme.Card:Wallpaper;
+    // Two screens side by side fill the card, so the floating caption steps aside.
+    internal static bool OwnsCaption(string? id)=>id is "display" or "monitor" or "slide" or "slideDuration";
+    internal static bool Tall(string? id)=>id is "edge" or "vertical" or "inset" or "floatingTop";
     private bool MonitorScene=>selection is "display" or "monitor" or "slide" or "slideDuration";
     private bool ManualPanelExample=>selection is "panelWidth" or "panelHeight";
     private bool CloseUp=>!MonitorScene&&!CanMove&&!EdgeScene&&(magnified??true);
@@ -397,7 +403,7 @@ internal sealed class GeometrySettingsPreview : Grid
         if(MonitorScene)DrawMonitors();else
         {
             // In the preview card the island sits on the card's own wallpaper: a tinted desktop there shows as a seam.
-            if(EdgeScene)At(backdrop,new Border{Width=960,Height=540,BorderBrush=UI.Brush("#E6101114"),BorderThickness=new(6),IsHitTestVisible=false},0,0);
+            if(EdgeScene)At(backdrop,new Border{Width=960,Height=540,BorderBrush=UI.Brush("#0B0C0E"),BorderThickness=new(8),CornerRadius=new(18),IsHitTestVisible=false},0,0);
             if(!overlayCard)At(backdrop,new Border{Width=960,Height=540,Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#3014212C"),IsHitTestVisible=false},0,0);
             var caption=SceneText(Localization.Format("Example desktop · {0} × {1} px",DesktopWidth,DesktopHeight),21);
             caption.Opacity=.9;if(!EdgeScene)At(backdrop,caption,26,ScreenHeight-42);
@@ -536,7 +542,6 @@ internal sealed class GeometrySettingsPreview : Grid
 
     private void DrawMonitors()
     {
-        if(overlayCard&&!Accessibility.HighContrast)At(backdrop,new Border{Width=4000,Height=1600,Background=UI.Brush("#730A0E14"),IsHitTestVisible=false},-1500,-500);
         foreach(int index in new[]{0,1})
         {
             double x=index==0?24:504;

@@ -100,7 +100,7 @@ public sealed partial class SettingsWindow
         var character=new StackPanel();
         character.Children.Add(PageCard("Character¦pet tab",
             CardBlock("Who lives in the island","Point at one and the character comes alive.",who),
-            Row("Pet mood","Choose the expression your pet shows at rest.",Segments("character","mood","Pet mood",moods,moods,s.PetEditorMood,v=>s.PetEditorMood=v)),
+            Row("Pet mood","Choose the expression your pet shows at rest.",Segments("character","mood","Pet mood",moods,moods.Select(mood=>mood+"¦mood").ToArray(),s.PetEditorMood,v=>s.PetEditorMood=v)),
             Row("Follow the cursor","Spark turns her head and looks toward the cursor.",Toggle("character","sparkPointer","Follow the cursor",s.PetSparkFollowPointer,v=>s.PetSparkFollowPointer=v),spark),
             Row("Idle animation","Spark moves gently while resting in the island.",Toggle("character","sparkIdle","Idle animation",s.PetSparkIdleMotion,v=>s.PetSparkIdleMotion=v),spark),
             Row("Pet body color","Choose a color for the character body.",color,!spark),
@@ -221,7 +221,7 @@ public sealed partial class SettingsWindow
         groups["sleep"]=sleep;
 
         // ---- Fitting room
-        var dark=new Border{IsHitTestVisible=false,Background=new RadialGradientBrush(Color.FromRgb(38,60,128),Color.FromRgb(10,16,36)){GradientOrigin=new(.5,.3),Center=new(.5,.3),RadiusX=.8,RadiusY=.9}};
+        var dark=new Border{IsHitTestVisible=false,CornerRadius=new(18),Background=new RadialGradientBrush(Color.FromRgb(38,60,128),Color.FromRgb(10,16,36)){GradientOrigin=new(.5,.3),Center=new(.5,.3),RadiusX=.8,RadiusY=.9}};
         TextBlock Snore(double size,double x,double y)=>new(){Text="z",FontSize=size,FontWeight=FontWeights.Bold,Foreground=new SolidColorBrush(Color.FromRgb(196,212,255)),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,RenderTransform=new TranslateTransform(x,y),IsHitTestVisible=false};
         var snore=new Grid{IsHitTestVisible=false,Children={Snore(34,100,-112),Snore(26,122,-132),Snore(18,140,-148)}};

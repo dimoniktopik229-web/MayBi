@@ -41,6 +41,8 @@ internal sealed class CardScene : Grid
 {
     internal const double DesignHeight=240;
     internal Grid Stage { get; } = new(){Height=DesignHeight,Width=910};
+    // The scene names its own parts, so the card's floating caption would only cover it.
+    internal bool OwnCaption { get; init; }
 
     internal CardScene(params UIElement[] parts)
     {

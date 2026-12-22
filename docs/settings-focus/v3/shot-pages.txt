@@ -3,3 +3,5 @@ Visibility
 IslandPet
 StartMenu
 StartMenuAppearance
+StartPet
+Launch

@@ -332,7 +332,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             {
                 var detachButton=IslandPanelPresentation.HoverButton("Detach preview",noCommand);
                 detachButton.Content=Localization.Text("Detach");
-                detachButton.Width=52;
+                detachButton.Width=74;
                 detachButton.FontSize=10;
                 detachButton.IsHitTestVisible=false;
                 detachButton.HorizontalAlignment=HorizontalAlignment.Right;

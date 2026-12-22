@@ -14,21 +14,6 @@ public sealed partial class SettingsWindow
     private const string StartPetCategory="StartPet";
 
     private void OpenIslandPetStudio()=>new PetAnimationPreviewWindow(Draft){Owner=this}.ShowDialog();
-
-    private void StartPetSettings()
-    {
-        var settings=Draft;
-        var options=new StackPanel();
-        options.Children.Add(UI.Caption("Start icon",12,SettingsTheme.Quiet));
-        options.Children.Add(StartIconDesign(settings));
-        var surprises=Check("Little surprises",settings.StartMenuPlayful,value=>settings.StartMenuPlayful=value);
-        const string help="Offer a playful message when the corner character is tapped.";
-        surprises.ToolTip=Localization.Text(help);
-        AutomationProperties.SetHelpText(surprises,Localization.Text(help));
-        options.Children.Add(surprises);
-        options.Children.Add(UI.CaptionButton("Preview Start animations",()=>new StartPetPreviewWindow(settings){Owner=this}.ShowDialog(),true));
-        page.Children.Add(Section("Start mascot",options));
-    }
 }
 
 internal static class PetStudio

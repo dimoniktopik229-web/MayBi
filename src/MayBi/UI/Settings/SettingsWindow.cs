@@ -422,7 +422,7 @@ public sealed partial class SettingsWindow : StableWindow
             sectionIndexHost.Child=null;sectionIndexHost.Visibility=Visibility.Collapsed;
             AttachPrecisePreviews([]);
         }
-        else if(name is "Controls" or "StartMenu" or StartMenuAppearanceCategory)
+        else if(name is "Controls"||UsesStartStage(name))
         {
             // Cards of its own: nothing here is regrouped. Gestures have no preview; Start shows its rows on one menu.
             if(page.Children.OfType<Border>().Any(section=>section.Tag is string))
@@ -598,42 +598,6 @@ public sealed partial class SettingsWindow : StableWindow
         page.Children.Add(Section("Clipboard history",Check("Save text & image history locally",s.ClipboardHistory,v=>s.ClipboardHistory=v),UI.Caption("Capture starts when enabled. Turning it off clears saved history and images. Pause and pin items in Tools → Clipboard.",12,UI.Muted),
             temporaryDuration,Check("End temporary clipboard on Windows lock",s.ClipboardTemporaryClearOnLock,v=>{s.ClipboardTemporaryClearOnLock=v;TemporaryExample();}),temporaryCard,
             UI.Caption("Start temporary mode from Clipboard. Protected clipboard formats are skipped. When it ends, Windows clipboard is cleared only if it still holds the last temporary copy.",11,UI.Muted)));
-    }
-    private void Move<T>(System.Collections.Generic.List<T> list,int index,int delta)
-    {int to=index+delta;if(to<0 || to>=list.Count)return;(list[index],list[to])=(list[to],list[index]);Save();Navigate(current);}
-    private void LaunchSettings()
-    {
-        var s=Draft;
-        page.Children.Add(Section("Launch display",StyleChoice("Launch appearance",s.LaunchStyle,v=>s.LaunchStyle=v)));
-        var shortcuts=new StackPanel();shortcuts.Children.Add(UI.CaptionButton("Add installed app",()=>new AppPicker(this,shortcut=>
-        {
-            if(s.Shortcuts.Count>=40){Accessibility.Announce(status,Localization.Text("You can add up to 40 shortcuts."));return;}
-            s.Shortcuts.Add(shortcut);Save();Navigate(current);
-        }).ShowDialog()));
-        for(int i=0;i<s.Shortcuts.Count;i++)
-        {
-            var index=i;var shortcut=s.Shortcuts[i];
-            var up=UI.CaptionButton("↑",()=>Move(s.Shortcuts,index,-1));UI.LocalizedName(up,"Move up");var down=UI.CaptionButton("↓",()=>Move(s.Shortcuts,index,1));UI.LocalizedName(down,"Move down");var buttons=UI.Row(up,down,UI.CaptionButton("Remove",()=> {s.Shortcuts.RemoveAt(index);Save();Navigate(current);}));
-            ((Button)buttons.Children[0]).IsEnabled=i>0;((Button)buttons.Children[1]).IsEnabled=i<s.Shortcuts.Count-1;
-            // Template v3: each shortcut is a row: icon, its name and target, then move and remove on the right.
-            buttons.VerticalAlignment=VerticalAlignment.Center;foreach(var action in buttons.Children.OfType<Button>())action.Margin=new(4,0,0,0);
-            var title=RowTitle(shortcut.Name);title.Text=shortcut.Name;
-            var heading=RowHeading(RowBadge("Shortcuts",()=>Icons.Create("link",16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White)),title,"");
-            var target=UI.Text(shortcut.Target,12,SettingsTheme.Quiet);target.TextWrapping=TextWrapping.NoWrap;target.TextTrimming=TextTrimming.CharacterEllipsis;target.Margin=new(0,3,0,0);
-            ((Panel)heading.Children[1]).Children.Add(target);
-            shortcuts.Children.Add(RowFrame(RowLayout(heading,buttons)));
-        }
-        var name=UI.Input("Shortcut name","","e.g. Browser");var targetInput=UI.Input("Shortcut destination","","Application path, folder, or https:// URL");
-        name.Width=300;name.Margin=new(0);targetInput.Width=300;targetInput.Margin=new(0);
-        shortcuts.Children.Add(RowFrame(RowLayout(RowHeading(RowBadge("Shortcut name",()=>Icons.Create("notes",16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White)),RowTitle("Shortcut name"),""),name)));
-        shortcuts.Children.Add(RowFrame(RowLayout(RowHeading(RowBadge("Application, folder, or URL",()=>Icons.Create("folder",16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White)),RowTitle("Application, folder, or URL"),""),targetInput)));
-        shortcuts.Children.Add(new WrapPanel{Margin=new(RowTextInset+2,8,0,4),Children={UI.CaptionButton("Choose file",()=> {var dialog=new Microsoft.Win32.OpenFileDialog{Filter="Applications & files|*.*"};if(dialog.ShowDialog(this)==true){targetInput.Text=dialog.FileName;if(string.IsNullOrWhiteSpace(name.Text))name.Text=System.IO.Path.GetFileNameWithoutExtension(dialog.FileName);}}),UI.CaptionButton("Choose folder",()=> {var dialog=new Microsoft.Win32.OpenFolderDialog();if(dialog.ShowDialog(this)==true){targetInput.Text=dialog.FolderName;if(string.IsNullOrWhiteSpace(name.Text))name.Text=System.IO.Path.GetFileName(dialog.FolderName);}})}});
-        shortcuts.Children.Add(UI.CaptionButton("Add shortcut",()=>
-        {
-            if(string.IsNullOrWhiteSpace(name.Text) || string.IsNullOrWhiteSpace(targetInput.Text)){Accessibility.Announce(status,Localization.Text("Enter a name and destination first."));return;}
-            if(s.Shortcuts.Count>=40){Accessibility.Announce(status,Localization.Text("You can add up to 40 shortcuts."));return;}
-            s.Shortcuts.Add(new(){Name=name.Text.Trim(),Target=targetInput.Text.Trim()});Save();Navigate(current);
-        },true));page.Children.Add(Section("Shortcuts",shortcuts));
     }
     private void MediaAppearanceSettings()
     {

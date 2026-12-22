@@ -41,16 +41,16 @@ internal static partial class PanelSettingPreviewScene
         }
     }
 
-    internal const string StartLookSection="Start look";
+    internal const string StartLookSection="Start look",StartPetSection="Start pet",StartPinsSection="Start pins";
 
     // "Side" is the wallpaper kept free beside the menu; the small style pictures keep almost none.
     internal static StartStage DrawStartStage(Canvas canvas,Settings s,string section,Action<string> pickCorner,ImageSource? picture=null,double side=300)
     {
-        bool look=section==StartLookSection;
+        bool look=section==StartLookSection,pins=section==StartPinsSection;
         const double radius=22;
         double width=CornerStartVisual.MaximumViewport.Width;
         var palette=MayFinderAppearance.For(s);
-        var root=new Grid{Width=width,MinHeight=430,IsHitTestVisible=false,Focusable=false};
+        var root=new Grid{Width=width,MinHeight=pins?330:430,IsHitTestVisible=false,Focusable=false};
         KeyboardNavigation.SetTabNavigation(root,KeyboardNavigationMode.None);
         System.Windows.Automation.AutomationProperties.SetAutomationId(root,CardPartPrefix+"StartMenu");
         // The wallpaper would shine through the menu's glass without the blur of the real one.
@@ -74,10 +74,10 @@ internal static partial class PanelSettingPreviewScene
         for(int row=0;row<4;row++)body.RowDefinitions.Add(new());
         var header=CornerStartVisual.Header(UI.Caption(Localization.Text("Good evening.").TrimEnd('.'),21,palette.Ink),
             UI.Caption(DateTime.Now.ToString("dddd, d MMMM",Localization.DisplayCulture),11.5,palette.Muted),new(),new(1,1),palette,()=>{});
-        header.Face.Visibility=s.StartShowGreeting?Visibility.Visible:Visibility.Hidden;
+        header.Face.Visibility=s.StartShowGreeting&&!pins?Visibility.Visible:Visibility.Hidden;
         body.Children.Add(header.Header);stage.Add("greeting",header.Face);
         bool searching=section=="Start search";
-        var (search,placeholder)=CornerStartVisual.Search(UI.Input("Search MayBi Start",searching?"Plan":"","Search pinned apps and tools"),palette);
+        var (search,placeholder)=CornerStartVisual.Search(UI.Input("Search MayBi Start",searching?Localization.Text("Plan¦search"):"","Search pinned apps and tools"),palette);
         placeholder.Visibility=searching?Visibility.Hidden:Visibility.Visible;
         body.Children.Add(search);stage.Add("search",search);
         var (rail,dock,_)=CornerStartVisual.Footer(palette,null,s);
@@ -88,10 +88,11 @@ internal static partial class PanelSettingPreviewScene
         {
             var pinned=CornerStartWindow.PinnedPreview(s,Math.Max(64,width-87),palette);
             list.Children.Add(pinned);stage.Add("pinned",pinned);
-            var recent=CornerStartWindow.StartContentVisual(startExamples,s,palette);
+            // The shortcuts page shows only the pinned part.
+            var recent=pins?null:CornerStartWindow.StartContentVisual(startExamples,s,palette);
             if(recent!=null){list.Children.Add(recent);stage.Add("recent",recent);}
-            var meters=StartMonitoringPreview(s);list.Children.Add(meters);stage.Add("monitoring",meters);
-            if(s.StartShowTools)
+            if(!pins){var meters=StartMonitoringPreview(s);list.Children.Add(meters);stage.Add("monitoring",meters);}
+            if(s.StartShowTools&&!pins)
             {
                 var chips=new Grid{Margin=new(0,10,0,0)};CornerStartWindow.FillChips(chips,palette,null);
                 list.Children.Add(chips);stage.Add("tools",chips);
@@ -100,7 +101,7 @@ internal static partial class PanelSettingPreviewScene
         body.Children.Add(list);
         CornerStartVisual.Layout(body,header.Header,search,rail,list);
         root.Children.Add(body);
-        root.Opacity=s.StartMenuEnabled||look?1:.4;
+        root.Opacity=s.StartMenuEnabled||look||pins?1:.4;
 
         // The menu takes the height of what is in it; the scene fits it between the edges.
         bool phone=section=="MayBi Start"&&s.StartMenuEnabled&&s.StartMenuPhonePanel;
@@ -130,7 +131,7 @@ internal static partial class PanelSettingPreviewScene
         }
         Fit();root.SizeChanged+=(_,_)=>Fit();
 
-        if(s.StartMenuEnabled&&!look)
+        if(s.StartMenuEnabled&&!look&&!pins)
         {
             const double zoom=1.25;
             var size=StartPreviewFaceSize(s);
@@ -169,7 +170,7 @@ internal static partial class PanelSettingPreviewScene
         Group("files","Files","notes",L("Plan.pdf"),L("Documents"),s.StartSearchEverything);
         string browser=s.StartBrowsers.Find(item=>item.Path==s.StartSearchBrowser)?.Name??L("System default");
         var web=Group("web","Internet","search",Localization.Format("Search {0} for “Plan”",L(s.StartSearchEngine)),"Ctrl + Enter · "+browser);
-        web.Children.Add(new Border{Child=Line(StartWebSearch.Url(s.StartSearchEngine,"Plan"),10.5,palette.Muted),Margin=new(3,6,0,0)});
+        web.Children.Add(new Border{Child=Line(StartWebSearch.Url(s.StartSearchEngine,Localization.Text("Plan¦search")),10.5,palette.Muted),Margin=new(3,6,0,0)});
     }
 
     private static Border CornerTarget(Canvas canvas,string corner,Action<string> pick)

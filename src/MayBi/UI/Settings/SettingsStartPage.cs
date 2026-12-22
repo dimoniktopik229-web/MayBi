@@ -264,11 +264,14 @@ public sealed partial class SettingsWindow
 
     // ---- Preview
 
+    // Pages whose preview is the one large menu.
+    private static bool UsesStartStage(string category)=>category is "StartMenu" or StartMenuAppearanceCategory or StartPetCategory or "Launch";
+
     private string? DefaultStartPart=>startStageSection=="Start search"?"search":null;
 
     private void ShowStartStage()
     {
-        string section=openSections.GetValueOrDefault("StartMenu","MayBi Start");
+        string section=current switch{StartPetCategory=>PanelSettingPreviewScene.StartPetSection,"Launch"=>PanelSettingPreviewScene.StartPinsSection,_=>openSections.GetValueOrDefault("StartMenu","MayBi Start")};
         if(desktopOverviewScene==null||startStageSection!=section)
         {
             if(startStageSection!=section)startHighlight=null;
@@ -293,7 +296,7 @@ public sealed partial class SettingsWindow
         appearancePreviewName.Text=desktopOverviewTitle=startHighlight is {} row?Localization.Format("Highlighted: {0}",Localization.Text(row.Title))
             :Localization.Text(!Draft.StartMenuEnabled?"Start is off¦preview":startStageSection switch
             {
-                "Start position"=>"Click a corner¦preview","Start search"=>"What search finds¦preview","Start sections"=>"Point at a row¦preview",_=>"Start is on¦preview"
+                "Start position"=>"Click a corner¦preview",PanelSettingPreviewScene.StartPetSection=>"Sits in the same corner as Start¦preview",PanelSettingPreviewScene.StartPinsSection=>"How it looks in Start¦preview","Start search"=>"What search finds¦preview","Start sections"=>"Point at a row¦preview",_=>"Start is on¦preview"
             });
     }
 }

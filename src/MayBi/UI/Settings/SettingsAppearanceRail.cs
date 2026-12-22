@@ -52,6 +52,9 @@ public sealed partial class SettingsWindow
     private double requestedPreviewHeight=250;
     // The open Start menu is tall: in a low preview it would be too small to read.
     private const double StartPreviewHeight=390;
+    // The whole screen is the choice on the edge tab: it needs room to be pressed.
+    private const double EdgePreviewHeight=360;
+    private bool edgePreviewTall;
     private double requestedDesktopMenuPreviewHeight=425;
     private double appearanceSceneHeightLimit=double.PositiveInfinity;
     private double ambienceGeometryViewportLimit=150;
@@ -112,10 +115,10 @@ public sealed partial class SettingsWindow
         // The three preview buttons share one translucent capsule, as in the mockups.
         foreach(var button in new[]{compare,appearancePreviewCollapse,studio})
         {
-            button.Margin=new(0);button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.Padding=new(9,3,9,4);
+            button.Margin=new(button==compare?0:4,0,0,0);button.Background=UI.Brush("#14FFFFFF");button.BorderThickness=new(0);button.Padding=new(7,3,7,3);button.Tag=new CornerRadius(9);
             button.VerticalAlignment=VerticalAlignment.Center;
         }
-        var tools=new Border{CornerRadius=new(15),Padding=new(3,1,3,1),VerticalAlignment=VerticalAlignment.Center,
+        var tools=new Border{CornerRadius=new(13),Padding=new(4),VerticalAlignment=VerticalAlignment.Center,
             Background=UI.Brush("#D815181D"),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
             Child=new StackPanel{Orientation=Orientation.Horizontal,Children={compare,appearancePreviewCollapse,studio}}};
         MayFinderAppearance.Preserve(tools);
@@ -137,6 +140,10 @@ public sealed partial class SettingsWindow
                 ||appearancePreviewBody.Child is Border {Child:StudioDesktop}||appearancePreviewBody.Child is FrameworkElement {Tag:PanelSettingPreviewScene.CardBleed};
             var padding=bleed?new Thickness(0):new Thickness(0,46*Accessibility.TextScale,0,0);
             if(appearancePreviewBody.Padding!=padding)appearancePreviewBody.Padding=padding;
+            bool named=appearancePreviewBody.Child is CardScene {OwnCaption:true}||appearancePreviewBody.Child is GeometrySettingsPreview&&GeometrySettingsPreview.OwnsCaption(illustratedPreviewId);
+            // Collapsed to a strip, the caption is all there is to read.
+            var captionShown=named&&!appearancePreviewCollapsed?Visibility.Collapsed:Visibility.Visible;
+            if(caption.Visibility!=captionShown)caption.Visibility=captionShown;
             if(!ReferenceEquals(appearancePreviewBody.Child,seamlessChild))
             {
                 seamlessChild=appearancePreviewBody.Child;
@@ -290,7 +297,8 @@ public sealed partial class SettingsWindow
         bool showing=UsesContextRail(current)&&HasPagePreview(current);
         bool geometry=UsesGeometryPage(current);
         var (min,max)=PreviewHeightLimits(workspace);
-        double requested=ComparingDesktopMenus?requestedDesktopMenuPreviewHeight:current is "StartMenu" or "StartMenuAppearance"?StartPreviewHeight:requestedPreviewHeight;
+        double requested=ComparingDesktopMenus?requestedDesktopMenuPreviewHeight:UsesStartStage(current)?StartPreviewHeight
+            :geometry&&current=="Layout"&&GeometrySettingsPreview.Tall(illustratedPreviewId)?Math.Max(EdgePreviewHeight,requestedPreviewHeight):requestedPreviewHeight;
         double topHeight=showing?Math.Clamp(requested,min,max):0;
         if(topHeight<62)topHeight=0;
         // Collapsed: a thin strip with the caption and the expand pill; pinned above the settings either way.

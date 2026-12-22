@@ -136,7 +136,7 @@ internal sealed partial class CornerStartWindow
     private void RefreshActions()
     {
         actions.Clear();
-        foreach(var shortcut in app.Settings.Shortcuts){var saved=shortcut;actions.Add((saved.Name,"arrow",()=>ShortcutService.Open(saved),true,saved));}
+        foreach(var shortcut in app.Settings.Shortcuts){var saved=shortcut;actions.Add((ShortcutFolders.Caption(saved),"arrow",()=>ShortcutService.Open(saved),true,saved));}
         foreach(var tool in CornerStartVisual.DefaultTools)
             actions.Add((tool.Title,tool.Icon,tool.Feature.Length==0?()=>app.ShowSettings():()=>app.OpenStartFeature(tool.Feature),false,null));
         RenderEntries();
@@ -226,10 +226,10 @@ internal sealed partial class CornerStartWindow
         {
             if(tile.IsFolder){items.Children.Add(FolderTile(tile,width,palette.Ink,palette.Tile,false));continue;}
             var shortcut=tile.Items[0];
-            var button=UI.Button(shortcut.Name,()=>{});button.Width=width;button.Margin=new(0);button.Tag=new CornerRadius(14);
+            var button=UI.Button(ShortcutFolders.Caption(shortcut),()=>{});button.Width=width;button.Margin=new(0);button.Tag=new CornerRadius(14);
             var glyph=StartGlyphs.Create(StartGlyphs.Kind(shortcut,"arrow"),28);var host=new Grid();host.Children.Add(glyph);
             if(!StartGlyphs.Custom(shortcut)){var icon=new ShortcutIcon(shortcut){HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};icon.AvailabilityChanged+=loaded=>glyph.Visibility=loaded?Visibility.Hidden:Visibility.Visible;host.Children.Add(icon);}
-            var name=UI.Text(shortcut.Name,11,palette.Ink);name.TextTrimming=TextTrimming.CharacterEllipsis;name.TextWrapping=TextWrapping.NoWrap;
+            var name=UI.Text(ShortcutFolders.Caption(shortcut),11,palette.Ink);name.TextTrimming=TextTrimming.CharacterEllipsis;name.TextWrapping=TextWrapping.NoWrap;
             PinnedTile(button,host,name,palette.Tile);items.Children.Add(button);
         }
         var more=UI.Button(Localization.Text("Manage pinned apps"),()=>{});more.Width=width;more.Margin=new(0);more.Tag=new CornerRadius(14);

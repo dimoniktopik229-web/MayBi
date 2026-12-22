@@ -133,7 +133,7 @@ public sealed partial class SettingsWindow
                 string inputId=input is ComboBox?IllustratedControlId(id):prefix+"-control:"+id;
                 string glyph=GeometrySettingsArtwork.RowGlyph(id)??option.Icon;
                 var frame=CreateContextRow(option with{Icon=glyph},input,()=>Select(id),prefix+"-row:",inputId,out var selector,
-                    fullWidth:id is "monitor" or "placement" or "profile" or "stats");
+                    fullWidth:id is "placement" or "stats");
                 made.Add(id,(frame,selector));
                 return frame;
             }
@@ -192,6 +192,8 @@ public sealed partial class SettingsWindow
                 appearancePreviewBody.Child=geometryPreview;
             }
             if(paintedGeometryId!=illustratedPreviewId)appearanceRailScroll?.ScrollToTop();
+            bool tall=current=="Layout"&&GeometrySettingsPreview.Tall(illustratedPreviewId);
+            if(tall!=edgePreviewTall){edgePreviewTall=tall;refreshSettingsLayout?.Invoke();}
             paintedGeometryId=illustratedPreviewId;
             appearancePreviewName.Text=Localization.Text(activeGeometryOption.Title);
             appearancePreviewValue.Text=activeGeometryValue?.Invoke()??"";

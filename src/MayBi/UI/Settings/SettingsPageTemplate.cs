@@ -306,10 +306,9 @@ public sealed partial class SettingsWindow
     private static StackPanel DialText(FrameworkElement badge,string label,string help)
     {
         var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        var named=new DockPanel();
-        badge.Margin=new(0,0,10,0);DockPanel.SetDock(badge,Dock.Left);named.Children.Add(badge);named.Children.Add(RowTitle(label));
-        text.Children.Add(named);
-        if(help.Length>0){var hint=UI.Caption(help,12,SettingsTheme.Quiet);hint.Margin=new(0,8,0,0);hint.TextWrapping=TextWrapping.Wrap;text.Children.Add(hint);}
+        badge.Margin=new(0,0,0,8);badge.HorizontalAlignment=HorizontalAlignment.Left;
+        text.Children.Add(badge);text.Children.Add(RowTitle(label));
+        if(help.Length>0){var hint=UI.Caption(help,12,SettingsTheme.Quiet);hint.Margin=new(0,4,0,0);hint.TextWrapping=TextWrapping.Wrap;text.Children.Add(hint);}
         return text;
     }
 

@@ -73,8 +73,8 @@ public sealed partial class SettingsWindow
                 var show=PagePill("Show¦on screen",()=>app.ShowIslandOnScreen(s));
                 AutomationProperties.SetAutomationId(show,"layout-control:show");
 
-                var camera=LayoutTile("Camera","Green dot on the island",MiniIsland(.5,dot:PrivacyDotPolicy.ColorFor(true),wide:true),s.PrivacyDotEnabled,"layout-control:privacy");
-                var microphone=LayoutTile("Microphone","A second dot while the microphone listens",MiniIsland(.5,dot:PrivacyDotPolicy.ColorFor(false),wide:true),s.PrivacyDotEnabled&&s.PrivacyDotMicrophone,"layout-control:privacyMic");
+                var camera=LayoutTile("Camera","Green dot on the island",MiniIsland(.5,dot:PrivacyDotPolicy.ColorFor(true),wide:true,below:CallCard()),s.PrivacyDotEnabled,"layout-control:privacy");
+                var microphone=LayoutTile("Microphone","Red, blinks while recording",MiniIsland(.5,dot:PrivacyDotPolicy.ColorFor(false),wide:true,below:RecordCard()),s.PrivacyDotEnabled&&s.PrivacyDotMicrophone,"layout-control:privacyMic");
                 microphone.IsEnabled=s.PrivacyDotEnabled;
                 camera.Click+=(_,_)=>
                 {
@@ -90,7 +90,7 @@ public sealed partial class SettingsWindow
                 editors["privacy"]=new(camera,()=>Localization.Text(s.PrivacyDotEnabled?"On":"Off"));
                 editors["privacyMic"]=new(microphone,()=>Localization.Text(s.PrivacyDotMicrophone?"On":"Off"));
                 var dots=new UniformGrid{Columns=2,Margin=new(RowTextInset,10,-8,0),Children={camera,microphone}};
-                var dotsHead=LayoutHeading("privacy","A dot when you are seen or heard","Outlined choices are on.",composer,out var dotsSelector);
+                var dotsHead=LayoutHeading("privacy","A dot when you are seen or heard","The dot lights up on outlined choices.",composer,out var dotsSelector);
                 var dotsBlock=new Border{Child=new StackPanel{Children={dotsHead,dots}},Padding=new(2,10,0,2),Background=Brushes.Transparent};
                 composer.Register("privacy",dotsBlock,dotsSelector);
                 composer.Register("privacyMic",new Border(),new Button());
@@ -109,7 +109,7 @@ public sealed partial class SettingsWindow
                 return
                 [
                     LayoutCard("Size¦card",CardRow("Preset size","One choice sets width, height and radius at once.",sizes),DialPair(width,height),radius,shapeBlock),
-                    LayoutCard("Place¦card",CardBlock("Where the island stands","For an exact spot use the Move tab.",places),
+                    LayoutCard("Place¦card",CardBlock("Where the island stands","For an exact spot use the Move tab or drag the island in the preview.",places),
                         CardRow("Show on my screen","The island stands on your real screen for 3 seconds with this size.",show)),
                     LayoutCard("On the island¦card",dotsBlock,clockBlock)
                 ];
@@ -197,7 +197,7 @@ public sealed partial class SettingsWindow
         var selector=UI.Button(Localization.Text(label),()=>composer.Select(id));
         selector.Background=Brushes.Transparent;selector.BorderThickness=new(0);selector.Padding=new(0);selector.Margin=new(0);
         selector.HorizontalContentAlignment=HorizontalAlignment.Stretch;
-        selector.Content=DialText(RowBadge(label),label,Localization.Text(help));
+        selector.Content=DialText(RowBadge(LayoutGroups.SelectMany(group=>group.Options).First(option=>option.Id==id).Title),label,Localization.Text(help));
         AutomationProperties.SetAutomationId(selector,"layout-row:"+id);
         var card=new Border{Child=DialLayout(dial,selector)};
         StyleDialCard(card,dial);
@@ -327,7 +327,35 @@ public sealed partial class SettingsWindow
 
     // A small desktop with the person's own closed island: its colors, pet and clock, only smaller.
     // Place is where it stands along the top edge (0 left, 1 right).
-    private Border MiniIsland(double place,string clock="Left",Color? dot=null,bool music=false,string? shape=null,bool wide=false)
+    // What makes the dot light up: a video call for the camera, a recording for the microphone.
+    private static Border CallCard()
+    {
+        var face=new Canvas{Width=26,Height=26,Clip=new RectangleGeometry(new(0,0,26,26),9,9),Background=new LinearGradientBrush(Color.FromRgb(122,168,216),Color.FromRgb(60,92,138),70)};
+        foreach(var (shape,color) in new[]{("M8.4,10.5 a4.6,4.6 0 1 1 9.2,0 a4.6,4.6 0 1 1 -9.2,0Z","#F1CDAE"),("M8.3,9.4 C8.3,3.4 17.7,3.4 17.7,9.4 C15.7,7.6 11.7,7 8.3,9.4Z","#4A2F22"),("M4.5,26 C5,19 8.5,16.5 13,16.5 S21,19 21.5,26Z","#E8E4DE")})
+            face.Children.Add(new System.Windows.Shapes.Path{Data=Geometry.Parse(shape),Fill=UI.Brush(color)});
+        return UseCard(face,UI.Text(Localization.Text("Video call"),11.5,Brushes.White),"02:14");
+    }
+    private static Border RecordCard()
+    {
+        var mark=new Border{Width=26,Height=26,CornerRadius=new(9),Background=UI.Brush("#E5484D"),
+            Child=new System.Windows.Shapes.Ellipse{Width=9,Height=9,Fill=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
+        var bars=new StackPanel{Orientation=Orientation.Horizontal,Height=18};
+        foreach(int height in new[]{6,11,16,9,14,7,12,5,9,4})
+            bars.Children.Add(new System.Windows.Shapes.Rectangle{Width=2.6,Height=height,RadiusX=1.3,RadiusY=1.3,Fill=UI.Brush("#FF6F61"),Margin=new(0,0,2.4,0),VerticalAlignment=VerticalAlignment.Center});
+        return UseCard(mark,bars,"0:07");
+    }
+    private static Border UseCard(FrameworkElement mark,FrameworkElement body,string time)
+    {
+        var clock=UI.Text(time,11.5,UI.Brush("#A9ADB5"));
+        DockPanel.SetDock(mark,Dock.Left);DockPanel.SetDock(clock,Dock.Right);
+        body.Margin=new(8,0,8,0);body.HorizontalAlignment=HorizontalAlignment.Left;
+        if(body is TextBlock words){words.FontWeight=FontWeights.SemiBold;words.TextWrapping=TextWrapping.NoWrap;}
+        foreach(var part in new[]{mark,body,clock})part.VerticalAlignment=VerticalAlignment.Center;
+        return new Border{Width=200,Height=36,CornerRadius=new(12),Background=UI.Brush("#E816181D"),BorderBrush=UI.Brush("#24FFFFFF"),BorderThickness=new(1),Padding=new(4,0,9,0),
+            Child=new DockPanel{Children={mark,clock,body}}};
+    }
+
+    private Border MiniIsland(double place,string clock="Left",Color? dot=null,bool music=false,string? shape=null,bool wide=false,Border? below=null)
     {
         var s=PreferenceReset.CloneOf(Draft);
         s.ClosedClockPosition=clock;s.ShowDate=false;s.Width=wide?260:shape==null?214:228;s.Height=34;s.Radius=16;s.DockEdge="Top";
@@ -351,6 +379,11 @@ public sealed partial class SettingsWindow
         // The strip shows only its lower edge; the pill hangs a little below the frame.
         Canvas.SetTop(island,shape=="Strip"?-height*scale+7:shape=="Pill"?9:0);
         desk.SizeChanged+=(_,e)=>Canvas.SetLeft(island,Math.Max(0,(e.NewSize.Width-width*scale)*place));
-        return new Border{Child=desk,Height=wide?92:78,ClipToBounds=true,CornerRadius=new(14),Background=PreviewCardWallpaper,IsHitTestVisible=false};
+        if(below!=null)
+        {
+            desk.Children.Add(below);Canvas.SetTop(below,46);
+            desk.SizeChanged+=(_,e)=>Canvas.SetLeft(below,Math.Max(0,(e.NewSize.Width-below.Width)/2));
+        }
+        return new Border{Child=desk,Height=wide?96:78,ClipToBounds=true,CornerRadius=new(14),Background=PreviewCardWallpaper,IsHitTestVisible=false};
     }
 }

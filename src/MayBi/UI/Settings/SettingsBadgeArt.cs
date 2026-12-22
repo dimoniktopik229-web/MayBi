@@ -17,7 +17,7 @@ internal static class SettingsBadgeArt
     internal const double Size=28;
     private const double Tile=40;
 
-    // "f" fills, "s<width>" strokes; "@" is the opacity. Coordinates follow the mockup's 40 px tile.
+    // "f" fills, "s<width>" strokes, "i" and "c<width>" do the same in the tile's own colour; "@" is the opacity. Coordinates follow the mockup's 40 px tile.
     private static readonly Dictionary<string,string> Pictures=new(StringComparer.Ordinal)
     {
         ["size"]="f@.6 M9,22 H14.5 Q16.7,22 16.7,24.2 V29.3 Q16.7,31.5 14.5,31.5 H9 Q6.8,31.5 6.8,29.3 V24.2 Q6.8,22 9,22 Z|s2 M13,19.5 L19.5,13.3|f M21.8,9.3 H30.4 Q33.3,9.3 33.3,12.2 V20.5 Q33.3,23.4 30.4,23.4 H21.8 Q19,23.4 19,20.5 V12.2 Q19,9.3 21.8,9.3 Z",
@@ -52,7 +52,7 @@ internal static class SettingsBadgeArt
         ["size"]=("#73A3FF","#456CB8"),["gap"]=("#6ECFE0","#41909E"),["shape"]=("#FF9AA3","#B8656C"),["label"]=("#FFC665","#B8893A"),
         ["magnify"]=("#B991FF","#7F5EB8"),["indicator"]=("#7FD79A","#4F9765"),["background"]=("#77BDFF","#4882B8"),["preview"]=("#FFAB6E","#B87341"),
         ["more"]=("#A3A3AA","#6C6C72"),["scale"]=("#F4AB8C","#AE7359"),["transparency"]=("#88C6FF","#5689B8"),["density"]=("#9ACF88","#659056"),
-        ["wheel"]=("#CFABFF","#9073B8"),["color"]=("#FF88AB","#B85673")
+        ["wheel"]=("#CFABFF","#9073B8"),["color"]=("#FF88AB","#B85673"),["indigo"]=("#8C8CFF","#4A44C8")
     };
 
     internal static string? HueOf(string identity)=>Named.TryGetValue(identity,out var own)?own.Hue:SettingsRowGlyphs.ByRow.TryGetValue(identity,out var row)?row.Hue:null;
@@ -111,7 +111,7 @@ internal static class SettingsBadgeArt
                 shape=shape.Clone();
                 shape.Transform=new MatrixTransform(1.25,0,0,1.25,Tile/2-12.5,Tile/2-12.5);
             }
-            Drawing part=kind[0]=='s'?new GeometryDrawing(null,Line(white,double.Parse(kind[1..],CultureInfo.InvariantCulture)),shape)
+            Drawing part=kind[0] is 's' or 'c'?new GeometryDrawing(null,Line(kind[0]=='c'?ink:white,double.Parse(kind[1..],CultureInfo.InvariantCulture)),shape)
                 :new GeometryDrawing(kind[0]=='i'?ink:white,null,shape);
             if(opacity<1)part=new DrawingGroup{Opacity=opacity,Children={part}};
             art.Children.Add(part);

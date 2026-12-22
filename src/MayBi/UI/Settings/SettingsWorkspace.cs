@@ -206,8 +206,8 @@ public sealed partial class SettingsWindow
     private void ShowDesktopOverview()
     {
         if(inspectedSetting!=null)CloseSettingInspector();
-        if(current=="StartMenu"){ShowStartStage();return;}
         if(current==StartMenuAppearanceCategory){ShowStartLook();return;}
+        if(UsesStartStage(current)){ShowStartStage();return;}
         if(desktopOverviewScene!=null)
         {
             appearancePreviewName.Text=desktopOverviewTitle??categoryHeading.Text;

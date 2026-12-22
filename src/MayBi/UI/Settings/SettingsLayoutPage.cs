@@ -11,7 +11,7 @@ public sealed partial class SettingsWindow
 {
     private static readonly AppearanceGroup[] LayoutGroups =
     [
-        new("Closed island","Compact island settings","Size, position and clock.","art-layout-closed",
+        new("Closed island","Closed island¦tab","Size, position and clock.","art-layout-closed",
         [
             new("width","Closed width","This is the notch bar width. With move and resize handles on, drag a lower corner of the island to resize it on screen.","width"),
             new("height","Closed height","Height of the closed island.","height"),
@@ -39,8 +39,8 @@ public sealed partial class SettingsWindow
         [
             new("display","Display mode","Primary uses the main display. Selected uses the display below, falling back to Primary if disconnected. Follow cursor slides after 250 ms on another display; it waits during interaction and manual hide. Detached previews stay where placed. Example: move to a second display, pause, then continue working.","display"),
             new("monitor","Island display","Selected display is saved; cursor moves never rewrite this preference.","monitor"),
-            new("slide","Slide smoothly between monitors","Animates movement in Follow cursor mode.","slide"),
-            new("slideDuration","Monitor slide duration","Time taken to move between displays.","slideDuration")
+            new("slide","Slide smoothly between monitors","The island does not jump, it glides to the other screen.","slide"),
+            new("slideDuration","Monitor slide duration","","slideDuration")
         ]),
         new("Dock placement","Screen edge placement","Screen edge, alignment and inset.","art-layout-edge",
         [
@@ -53,8 +53,8 @@ public sealed partial class SettingsWindow
         [
             new("unlocked","Show island move and resize handles","Drag the top grip to reposition the island. Drag either lower corner to resize the current state: closed, hover or open panel. Position and each size are saved separately. Hold Alt while the island is focused to reveal handles temporarily; Esc cancels a drag. Dragging down detaches a notch into a pill; a drag that begins as a notch can snap back to the top edge.","unlocked"),
             new("placement","Precise dock position & center","Drag the dock marker. Center guides snap within 1%. Values are Windows layout pixels (DIPs).","placement"),
-            new("horizontal","Horizontal position","0% is left, 50% is centered and 100% is right.","horizontal"),
-            new("top","Top offset","The top notch stays attached to the edge. Other shapes can use a top offset.","top"),
+            new("horizontal","Horizontal position","","horizontal"),
+            new("top","Top offset","","top"),
             new("profile","Layout profile","Includes appearance, layout, widget order and gestures. Personal notes, shortcuts and startup settings are excluded.","profile")
         ])
     ];
@@ -101,7 +101,7 @@ public sealed partial class SettingsWindow
         var mode=(ComboBox)editors["display"].View;
         var screens=System.Windows.Forms.Screen.AllScreens;
         geometrySecondaryDisplay=()=>s.DisplayMode=="Selected"&&screens.Any(screen=>!screen.Primary&&screen.DeviceName==s.Monitor);
-        var monitors=new ComboBox{HorizontalAlignment=HorizontalAlignment.Left,HorizontalContentAlignment=HorizontalAlignment.Stretch,MaxWidth=230,MaxDropDownHeight=320};
+        var monitors=new ComboBox{HorizontalAlignment=HorizontalAlignment.Right,HorizontalContentAlignment=HorizontalAlignment.Stretch,MaxWidth=230,MaxDropDownHeight=320};
         // A disconnected saved display remains in the draft until a display is explicitly chosen.
         monitors.Items.Add(Localization.Text("Primary display (automatic)"));
         foreach(var screen in screens)monitors.Items.Add(screen.DeviceName+" · "+screen.Bounds.Width+" × "+screen.Bounds.Height);
@@ -144,10 +144,10 @@ public sealed partial class SettingsWindow
             _=>Localization.Format("{0:0.#}% · {1:0.#} px",s.Horizontal,s.DockEdge=="Bottom"?s.DockInset:s.Top)
         });
         var profile=new WrapPanel();
-        var export=GeneralAction("Export layout","Export layout",ExportCustomization);
-        var import=GeneralAction("Import layout","Import layout",ImportCustomization);
-        export.Margin=new(0,0,6,4);
-        import.Margin=new(0,0,0,4);
+        var export=PagePill("Save to file¦layout",ExportCustomization);
+        var import=PagePill("Load¦layout",ImportCustomization);
+        UI.LocalizedName(export,"Export layout");UI.LocalizedName(import,"Import layout");
+        export.Margin=new(0,0,8,0);
         AutomationProperties.SetAutomationId(export,"layout-control:export");
         AutomationProperties.SetAutomationId(import,"layout-control:import");
         profile.Children.Add(export);

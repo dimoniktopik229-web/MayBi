@@ -717,7 +717,7 @@ internal static class GeneralSettingsPreview
                 Screen(Wallpaper,true,true,"Ordinary desktop: the island is in place"),arrow,
                 Screen(HideSceneArt.Scene(kind??"FullscreenVideo"),!hidden,false,caption)}};
             // The wallpaper steps back, so the two screens are what is looked at.
-            return new CardScene(new Border{Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#8C0A0E14")},pair);
+            return new CardScene(new Border{Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#8C0A0E14")},pair){OwnCaption=true};
         }
 
         internal FrameworkElement ClosedMedia()=>Example(Desktop(Closed()),Detail(!HasMedia?"Nothing playing":draft.ClosedMediaContent=="None"?
