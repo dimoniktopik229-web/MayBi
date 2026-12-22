@@ -44,6 +44,7 @@ public sealed partial class Settings
     public List<Shortcut> MayDockPins {get;set;}=DockPinPolicy.Defaults();
     public bool MayStageEnabled {get;set;}=true;
     public bool MayStageIncludeMinimized {get;set;}=true;
+    public bool MayStageIncludeOpen {get;set;}=true;
     public bool MayStageHideActive {get;set;}=true;
     public string MayStageMonitor {get;set;}="";
     public string MayStageEdge {get;set;}="Right";

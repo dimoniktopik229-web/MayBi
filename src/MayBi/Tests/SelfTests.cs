@@ -177,6 +177,8 @@ internal static class SelfTests
         Test("Frame pacing preserves 60 Hz cadence on a 180 Hz callback stream",()=>{var p=new FramePacer();int accepted=0;for(int i=0;i<=180;i++)if(p.Accept(TimeSpan.FromSeconds(i/180d),60))accepted++;Assert(accepted is >=60 and <=62,$"Accepted {accepted}");});
         MediaExperienceTests.Run(Test);
         AutoTuckTests.Run((name,result)=>Test("Auto tuck: "+name,()=>Assert(result)));
+        StartSectionTests.Run((name,result)=>Test("Start sections: "+name,()=>Assert(result)));
+        MockupGapTests.Run((name,result)=>Test("Mockups: "+name,()=>Assert(result)));
         PageBehaviorTests.Run((name,result)=>Test("Page behaviour: "+name,()=>Assert(result)));
         NotificationCenterTests.Run((name,result)=>Test("Notification center: "+name,()=>Assert(result)));
         ExternalNotificationDismissTests.Run((name,result)=>Test("Notification dismiss: "+name,()=>Assert(result)));

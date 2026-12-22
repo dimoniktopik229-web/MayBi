@@ -127,7 +127,7 @@ internal sealed partial class CornerStartWindow
         if(StartContentVisual(recent,app.Settings,MayFinderAppearance.Live,!diagnostic||diagnosticIcons,recentExpanded,
             ()=>{recentExpanded=!recentExpanded;RenderEntries();},
             item=>Run(()=>ShortcutService.Open(new(){Name=item.Name,Target=item.Path}))) is {} visual)
-            entries.Children.Add(visual);
+            RecentTarget.Children.Add(visual);
     }
     private bool diagnosticIcons;
     // Layout checks need the real program icons that diagnostics otherwise skip.

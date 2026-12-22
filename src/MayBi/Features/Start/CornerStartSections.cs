@@ -1,0 +1,44 @@
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+
+namespace MayBi;
+
+internal sealed partial class CornerStartWindow
+{
+    private Panel? startListBody;
+    // Recent items get their own place only when they no longer follow the pinned apps.
+    private readonly StackPanel recentApart=new();
+    private Panel RecentTarget=>StartSections.Arrange(app.Settings.StartSectionOrder).RecentApart?recentApart:entries;
+
+    private void ArrangeSections()
+    {
+        if(startHeader==null||startSearch==null||startListBody==null||startList is not Grid list||startChips==null)return;
+        var plan=StartSections.Arrange(app.Settings.StartSectionOrder);
+        FrameworkElement? Element(string id)=>id switch
+        {"Greeting"=>startHeader,"Search"=>startSearch,"Pinned"=>entries,"Recent"=>recentApart,"Monitoring"=>finderStartWidgets,"Tools"=>startChips,_=>null};
+        foreach(var element in StartSections.Ids.Select(Element))
+            if(element?.Parent is Panel owner)owner.Children.Remove(element);
+        for(int row=0;row<plan.Top.Length;row++)
+        {var element=Element(plan.Top[row])!;Grid.SetRow(element,row);content.Children.Add(element);}
+        foreach(var id in plan.List)
+        {
+            if(Element(id) is not {} element)continue;
+            if(id=="Greeting")element.Margin=new(0,4,0,8);else if(id=="Search")element.Margin=new(0,0,0,8);
+            startListBody.Children.Add(element);
+        }
+        if(plan.ToolsFixed){Grid.SetRow(startChips,1);list.Children.Add(startChips);}
+        if(finderStartWidgets!=null)finderStartWidgets.Visibility=app.Settings.StartShowMonitoring?Visibility.Visible:Visibility.Collapsed;
+        ShowSearchBox();
+    }
+    // A hidden search box comes back as soon as the person types.
+    private void ShowSearchBox()
+    {if(startSearch!=null)startSearch.Visibility=app.Settings.StartShowSearch||search.Text.Length>0?Visibility.Visible:Visibility.Collapsed;}
+    private void RevealSearchOnTyping(KeyEventArgs e)
+    {
+        if(app.Settings.StartShowSearch||!opened||startSearch==null||startSearch.Visibility==Visibility.Visible||powerFlyout!=null)return;
+        if(Keyboard.Modifiers is not (ModifierKeys.None or ModifierKeys.Shift)||e.Key is not (>=Key.A and <=Key.Z or >=Key.D0 and <=Key.D9 or >=Key.NumPad0 and <=Key.NumPad9))return;
+        startSearch.Visibility=Visibility.Visible;startSearch.UpdateLayout();search.Focus();
+    }
+}
