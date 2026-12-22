@@ -61,6 +61,10 @@ internal static class ForcedHidePolicy
             chosen.Contains("TabVideo")&&browserPlaying;
     }
 
+    internal static List<string> CleanApps(List<string>? list)=>
+        (list??new()).Where(item=>!string.IsNullOrWhiteSpace(item)&&item.Length<=1024)
+            .Select(item=>item.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Take(40).ToList();
+
     internal static bool ListedApp(IReadOnlyCollection<string> list,string executable)
     {
         if(list.Count==0||executable.Length==0)return false;

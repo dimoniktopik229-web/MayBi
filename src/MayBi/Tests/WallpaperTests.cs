@@ -14,6 +14,17 @@ internal static class WallpaperTests
     {
         static void Assert(bool value,string reason){if(!value)throw new Exception(reason);}
         WorkshopSceneMediaTests.Run(test);WallpaperRenderTests.Run(test);WallpaperParallaxTests.Run(test);
+        test("Windows lock picture is rewritten only for a new wallpaper and lock state is read from Windows",()=>
+        {
+            var monitor=new WallpaperMonitor("DISPLAY1","Main",0,new System.Drawing.Rectangle(0,0,1920,1080),true);
+            var entry=new WallpaperEntry{Id="a",Path=@"C:\W\a.mp4",Kind="Video"};
+            var first=new LiveLockSurface(monitor,null,"Fill",entry,12.5);
+            Assert(LiveLockScreen.LockFrameKey(first)==LiveLockScreen.LockFrameKey(first with{PositionSeconds=40}),"A later frame of the same video counted as a new wallpaper.");
+            Assert(LiveLockScreen.LockFrameKey(first)!=LiveLockScreen.LockFrameKey(first with{Entry=new WallpaperEntry{Id="b",Path=@"C:\W\b.mp4",Kind="Video"}}),"A new wallpaper kept the old lock picture.");
+            Assert(LiveLockScreen.LockFrameKey(first)!=LiveLockScreen.LockFrameKey(first with{Placement="Fit"}),"A new placement kept the old lock picture.");
+            Assert(LiveLockScreen.LockFrameKey(first with{Entry=null})=="","A screen without a wallpaper produced a key.");
+            Assert(SessionLockState.Interpret(0)==true&&SessionLockState.Interpret(1)==false&&SessionLockState.Interpret(-1)==null,"Session lock flags were misread.");
+        });
         test("Wallpaper playlist takes favourites, skips unapproved web pages and never repeats in a row",()=>
         {
             var settings=new Settings();

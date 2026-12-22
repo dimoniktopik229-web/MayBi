@@ -82,7 +82,7 @@ internal sealed class LyricsView : Grid
         if(!attached)return;if(!ElementVisibility.InViewport(this)){tick.Stop();if(fixture==null)app.Lyrics.Release(this);return;}
         if(fixture!=null){Paint();return;}
         bool compatible=LyricTiming.CanUse(app.Media);
-        app.Lyrics.SetTextMode(app.Settings.LyricsTextMode);app.Lyrics.Acquire(this);_=app.Lyrics.Load(app.Media.Title,app.Media.Artist,app.Media.Timeline().duration,app.Settings.LyricsEnabled,compatible,app.Media.Selected?.SourceAppUserModelId);
+        app.Lyrics.UseSavedSource(app.Settings.LyricsSource);app.Lyrics.SetTextMode(app.Settings.LyricsTextMode);app.Lyrics.Acquire(this);_=app.Lyrics.Load(app.Media.Title,app.Media.Artist,app.Media.Timeline().duration,app.Settings.LyricsEnabled,compatible,app.Media.Selected?.SourceAppUserModelId);
         SyncClock(Paint(),compatible);
     }
     private bool Paint()
@@ -153,7 +153,7 @@ public sealed partial class OverlayWindow
     {
         if(!wanted){StopLyricsProbe();return;}
         if(!lyricsProbing){lyricsProbing=true;app.Lyrics.Acquire(lyricsProbe);app.Lyrics.Changed+=LyricsProbeChanged;}
-        app.Lyrics.SetTextMode(app.Settings.LyricsTextMode);_=app.Lyrics.Load(app.Media.Title,app.Media.Artist,app.Media.Timeline().duration,true,compatible,app.Media.Selected?.SourceAppUserModelId);
+        app.Lyrics.UseSavedSource(app.Settings.LyricsSource);app.Lyrics.SetTextMode(app.Settings.LyricsTextMode);_=app.Lyrics.Load(app.Media.Title,app.Media.Artist,app.Media.Timeline().duration,true,compatible,app.Media.Selected?.SourceAppUserModelId);
     }
     private void StopLyricsProbe(){if(!lyricsProbing)return;lyricsProbing=false;app.Lyrics.Changed-=LyricsProbeChanged;app.Lyrics.Release(lyricsProbe);}
     private void LyricsProbeChanged()

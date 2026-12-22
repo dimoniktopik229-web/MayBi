@@ -36,7 +36,7 @@ internal sealed partial class MayFinderWidgets
         internal readonly Dictionary<int,(Grid Row,MayFinderNetworkIcon Icon,TextBlock Name,TextBlock Up,TextBlock Down,ShareTrack Track)> Rows=new();
     }
     internal static (bool ShowPermission,string? StatusOverride) NetworkAccessPresentation(bool denied,bool helperActive,bool serviceInstalled=false)=>
-        (denied&&!helperActive&&!serviceInstalled,denied&&helperActive?"Ожидание доступных счётчиков TCP. Неизмеренные соединения показаны без скоростей; UDP, QUIC и IPv6 не учитываются.":null);
+        (denied&&!helperActive&&!serviceInstalled,denied&&helperActive?"Ожидание доступных счётчиков TCP. Неизмеренные соединения показаны без скоростей; UDP и QUIC не учитываются.":null);
 
     // Download is teal, upload is peach and a live connection is green, in every panel and in the capsule.
     internal static Brush NetworkTone(string tone)
@@ -196,8 +196,8 @@ internal sealed partial class MayFinderWidgets
         var automatic=counterAccess.AutomaticState;bool helperActive=counterAccess.Active;var presentation=NetworkAccessPresentation(network.AccessDenied,helperActive,automatic.ServiceInstalled);
         string footer=presentation.StatusOverride??NetworkTrafficFooter(network.Status,apps);
         // The everyday footer states what is counted; problems still say what is wrong.
-        Motion.Text(view.Status,diagnostics||footer.StartsWith("Текущий трафик")?Localization.Text("Counts TCP IPv4 · without UDP, QUIC and IPv6"):footer);
-        view.Status.ToolTip=network.Status+"\n"+Localization.Text("App traffic covers TCP IPv4 only. UDP, QUIC and IPv6 are excluded.")+" "+Localization.Text("New connections need a second sample.");
+        Motion.Text(view.Status,diagnostics||footer.StartsWith("Текущий трафик")?Localization.Text("Counts TCP · without UDP and QUIC"):footer);
+        view.Status.ToolTip=network.Status+"\n"+Localization.Text("App traffic covers TCP only. UDP and QUIC are excluded.")+" "+Localization.Text("New connections need a second sample.");
         view.Access.Visibility=presentation.ShowPermission?Visibility.Visible:Visibility.Collapsed;
         view.Access.IsEnabled=!diagnostics&&!counterAccess.Starting&&!counterAccess.Active&&!automatic.ServiceInstalled&&!automatic.Starting&&!NetworkServiceBusy;
         string accessStatus=!diagnostics&&!automatic.ServiceInstalled&&!helperActive&&(network.AccessDenied||counterAccess.Starting)?counterAccess.Status:"";
@@ -222,7 +222,7 @@ internal sealed partial class MayFinderWidgets
                 if(row.Row.Parent!=target){(row.Row.Parent as Panel)?.Children.Remove(row.Row);target.Children.Insert(Math.Min(position,target.Children.Count),row.Row);}
                 else if(target.Children.IndexOf(row.Row)!=position){target.Children.Remove(row.Row);target.Children.Insert(Math.Min(position,target.Children.Count),row.Row);}
                 Motion.Text(row.Name,item.Name);UI.Named(row.Row,item.Name);
-                string detail=item.Name+" · "+Localization.Format("TCP IPv4 · {0} connections",item.Connections)+
+                string detail=item.Name+" · "+Localization.Format("TCP · {0} connections",item.Connections)+
                     "\n↓ "+NetworkRate(item.Download)+" · ↑ "+NetworkRate(item.Upload);
                 if(item.Partial)detail+="\n"+Localization.Text("Partial data. Some connections have not been measured yet. Unknown rates are not treated as zero.");
                 row.Name.ToolTip=detail;row.Row.ToolTip=detail;row.Icon.Refresh(item.Pid);
@@ -310,8 +310,8 @@ internal sealed partial class MayFinderWidgets
     }
     internal static string NetworkTrafficFooter(string status,MayFinderNetworkApp[] rows)
     {
-        if(status!="Скорости TCP IPv4 · без UDP, QUIC и IPv6 · новые соединения ожидают второй замер")return status;
-        return rows.Length==0?"Нет активных соединений TCP IPv4.":rows.Any(row=>row.Upload.HasValue||row.Download.HasValue)?"Текущий трафик · TCP IPv4":"Ожидание второго замера TCP IPv4.";
+        if(status!="Скорости TCP · без UDP и QUIC · новые соединения ожидают второй замер")return status;
+        return rows.Length==0?"Нет активных соединений TCP.":rows.Any(row=>row.Upload.HasValue||row.Download.HasValue)?"Текущий трафик · TCP":"Ожидание второго замера TCP.";
     }
     internal static string NetworkServiceAction(NetworkCounterAutomaticState state)=>state.ServiceLaunchesOtherCopy?"Update MayBi service":state.ServiceInstalled?"Remove MayBi service":"Install MayBi service";
     private static string NetworkServiceSaveFailure(bool remove)=>remove?"The MayBi service was removed, but MayBi could not save its settings.":"The MayBi service was installed, but MayBi could not save its settings.";

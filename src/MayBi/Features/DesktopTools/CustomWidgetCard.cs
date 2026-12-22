@@ -304,12 +304,14 @@ internal sealed partial class CustomWidgetCard
 
     internal void ShowDetails(bool show) => Details.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
 
-    internal void UpdateValues(Func<string, string> text, Func<string, double?> amount, bool animate)
+    // include, when given, limits the work to the values whose source changed.
+    internal void UpdateValues(Func<string, string> text, Func<string, double?> amount, bool animate, Func<string, bool>? include = null)
     {
         foreach (var hero in heroes) hero(text);
         var tint = WidgetPresentation.Tint(definition.Tint, palette.Light);
         foreach (var (id, label) in values)
         {
+            if (include != null && !include(id)) continue;
             string nextText = text(id);
             if (label.Text != nextText) label.Text = nextText;
             if (!ReferenceEquals(label.Foreground, tint)) label.Foreground = tint;
