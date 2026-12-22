@@ -45,6 +45,11 @@ internal static class HotCornerPolicy
 
     // A corner counts only on the outside edge of the whole desktop: where two
     // displays touch, the pointer passes straight through.
+    // How often to look at the pointer: quickly while it moves or rests in a corner, slower once it has
+    // stood still for a while, and rarely while a fullscreen game or video pauses the corners anyway.
+    internal static TimeSpan PollInterval(bool movedOrInCorner,long stillMs,bool paused)=>
+        paused?TimeSpan.FromSeconds(1):movedOrInCorner||stillMs<2000?TimeSpan.FromMilliseconds(120):TimeSpan.FromMilliseconds(400);
+
     internal static HotCorner Detect(IReadOnlyList<Rectangle> screens,Point p,int size)
     {
         foreach(var r in screens)
@@ -68,8 +73,11 @@ internal sealed class HotCornerController:IDisposable
     private readonly App app;
     private readonly DispatcherTimer timer;
     private HotCorner current=HotCorner.None;
-    private long enteredAt;
+    private long enteredAt,stillSince;
     private bool fired,disposed;
+    private Point lastCursor=new(int.MinValue,int.MinValue);
+    // Display bounds are read once and again only when Windows reports a display change.
+    private Rectangle[]? screens;
 
     internal HotCornerController(App app)
     {
@@ -77,8 +85,13 @@ internal sealed class HotCornerController:IDisposable
         timer=new DispatcherTimer(DispatcherPriority.Background,app.Dispatcher){Interval=TimeSpan.FromMilliseconds(120)};
         timer.Tick+=(_,_)=>Tick();
         app.SettingsChanged+=Configure;
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=DisplaysChanged;
         Configure();
     }
+
+    private void DisplaysChanged(object? sender,EventArgs e)=>screens=null;
+
+    private void Pace(TimeSpan interval){if(timer.Interval!=interval)timer.Interval=interval;}
 
     private void Configure()
     {
@@ -90,7 +103,17 @@ internal sealed class HotCornerController:IDisposable
     private void Tick()
     {
         if(disposed||!app.Settings.HotCornersEnabled||!GetCursorPos(out var cursor))return;
-        var corner=HotCornerPolicy.Detect(Forms.Screen.AllScreens.Select(screen=>screen.Bounds).ToArray(),new Point(cursor.X,cursor.Y),Math.Clamp(app.Settings.HotCornerSize,2,40));
+        long now=Environment.TickCount64;
+        bool paused=app.Settings.HotCornersPauseInFullscreen&&app.GameForegroundPaused;
+        var point=new Point(cursor.X,cursor.Y);
+        bool moved=point!=lastCursor;
+        if(moved){lastCursor=point;stillSince=now;}
+        Pace(HotCornerPolicy.PollInterval(moved||current!=HotCorner.None,now-stillSince,paused));
+        if(paused){current=HotCorner.None;return;}
+        // A pointer standing still outside a corner cannot reach one: nothing more to work out.
+        if(!moved&&current==HotCorner.None)return;
+        screens??=Forms.Screen.AllScreens.Select(screen=>screen.Bounds).ToArray();
+        var corner=HotCornerPolicy.Detect(screens,point,Math.Clamp(app.Settings.HotCornerSize,2,40));
         if(corner!=current){current=corner;enteredAt=Environment.TickCount64;fired=false;return;}
         if(corner==HotCorner.None||fired||Environment.TickCount64-enteredAt<app.Settings.HotCornerDelayMs)return;
         // Dragging a window or selecting must never trigger an action.
@@ -134,7 +157,7 @@ internal sealed class HotCornerController:IDisposable
     public void Dispose()
     {
         if(disposed)return;
-        disposed=true;timer.Stop();app.SettingsChanged-=Configure;
+        disposed=true;timer.Stop();app.SettingsChanged-=Configure;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=DisplaysChanged;
     }
 
     [StructLayout(LayoutKind.Sequential)]private struct NativePoint{public int X,Y;}

@@ -138,6 +138,9 @@ internal sealed class TrayCaptureCache
     internal long RejectedAdmissions{get{lock(gate)return rejectedAdmissions;}}
     internal void Clear(){lock(gate)entries.Clear();}
     internal void Remove(MayFinderTrayBackend.IconIdentity identity){lock(gate)entries.Remove(identity.Key);}
+    // Whether any icon belongs to this window. Checked before the costly owner probe, so the
+    // destruction of the many windows that own no tray icon costs a dictionary walk and nothing else.
+    internal bool Tracks(IntPtr window){lock(gate)return entries.Values.Any(entry=>entry.Packet.Owner==window);}
     internal void RemoveWindow(IntPtr window)
     {lock(gate){foreach(string key in entries.Where(pair=>pair.Value.Packet.Owner==window).Select(pair=>pair.Key).ToArray())entries.Remove(key);}}
     internal int VerifyWindow(IntPtr window,TrayWindowObservation observation)
@@ -323,7 +326,8 @@ internal static class TrayCaptureHost
         private readonly TaskCompletionSource<bool> ready=new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly CancellationTokenSource lifetime=new();
         private MayBi.NativeTrayCapture.NativeTrayCaptureClient? transport;
-        private IntPtr control,explorer,hook;
+        private IntPtr control,explorer,hook,createHook;
+        private uint createScope=uint.MaxValue;
         private TrayOwnerStamp shellStamp;
         private long epoch,attemptedEpoch,retryAfter,attachedAt;
         private long adds,modifies,sets,deletes,rejected,records,invalidOwners,ringGaps,staleBatches,lastReport,taskbarEvents,lastRecordMs;
@@ -362,7 +366,10 @@ internal static class TrayCaptureHost
                 if(!registered){SetReason("Native tray observer could not be registered");return;}
                 control=CreateWindowEx(0x08000080,ControlClass,"MayBi notification observer",0x80000000,0,0,1,1,IntPtr.Zero,IntPtr.Zero,instance,IntPtr.Zero);
                 if(control==IntPtr.Zero){SetReason("Native tray observer could not be created");return;}
-                hook=SetWinEventHook(0x8000,0x8001,IntPtr.Zero,events,0,0,2);
+                // Destruction is watched everywhere (any app can own an icon); creation only matters for
+                // Explorer's taskbar, so that hook narrows to Explorer's process once it is known.
+                hook=SetWinEventHook(0x8001,0x8001,IntPtr.Zero,events,0,0,2);
+                ScopeCreateHook(0);
                 SetTimer(control,new UIntPtr(1),1000,IntPtr.Zero);
                 Synchronize();ImportHandoff();WriteReport();ready.TrySetResult(true);TrayCaptureHandoff.Warm();if(stopped)return;
                 while(GetMessage(out var message,IntPtr.Zero,0,0)>0){TranslateMessage(ref message);DispatchMessage(ref message);}
@@ -373,6 +380,7 @@ internal static class TrayCaptureHost
             {
                 ready.TrySetResult(false);
                 if(hook!=IntPtr.Zero)UnhookWinEvent(hook);
+                if(createHook!=IntPtr.Zero){UnhookWinEvent(createHook);createHook=IntPtr.Zero;}
                 bool couldSave=transport!=null;
                 if(stopped&&couldSave)WriteHandoff();
                 lock(stateGate)Detach("Observer stopped");
@@ -389,6 +397,8 @@ internal static class TrayCaptureHost
             if(evt==0x8001)
             {
                 Interlocked.Increment(ref destroyHints);
+                if(hwnd==explorer&&control!=IntPtr.Zero){PostMessage(control,Resync,IntPtr.Zero,IntPtr.Zero);return;}
+                if(!cache.Tracks(hwnd)){Interlocked.Increment(ref ignoredDestroyHints);return;}
                 var observation=ObserveWindow(hwnd);
                 int removed=cache.VerifyWindow(hwnd,observation);
                 if(removed>0){Interlocked.Add(ref confirmedOwnerInvalidations,removed);dirty=true;}
@@ -415,6 +425,20 @@ internal static class TrayCaptureHost
             dirty=true;
         }
         private void Synchronize()
+        {
+            SynchronizeCore();
+            ScopeCreateHook(shellStamp.Pid);
+        }
+        // pid 0 watches every process, used only until Explorer is found again.
+        private void ScopeCreateHook(uint pid)
+        {
+            if(stopped||(pid==createScope&&createHook!=IntPtr.Zero))return;
+            var next=SetWinEventHook(0x8000,0x8000,IntPtr.Zero,events,pid,0,2);
+            if(next==IntPtr.Zero)return;
+            if(createHook!=IntPtr.Zero)UnhookWinEvent(createHook);
+            createHook=next;createScope=pid;
+        }
+        private void SynchronizeCore()
         {
             var found=FindExplorer();
             lock(stateGate)
