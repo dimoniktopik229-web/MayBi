@@ -66,7 +66,7 @@ internal sealed class IslandSensors:Panel
         {
             double free=size.Width-line.Sum(child=>child.DesiredSize.Width),x=0;
             // Few tiles stay together instead of flying apart; following lines keep the same step.
-            double step=line.Count>1?Math.Min(lines.Count>1?Gap:34,Math.Max(Gap,free/(line.Count-1))):0;
+            double step=line.Count>1?Math.Min(lines.Count>1?Gap:line.Count>3?64:34,Math.Max(Gap,free/(line.Count-1))):0;
             foreach(var child in line){child.Arrange(new(x,y,child.DesiredSize.Width,SensorTile.Side));x+=child.DesiredSize.Width+step;}
             y+=SensorTile.Side+Gap;
         }
@@ -77,13 +77,15 @@ internal sealed class IslandSensors:Panel
 internal sealed class SensorTile:Border
 {
     internal const double Side=50,Wide=88;
+    // The empty part is nearly black, so the coloured level reads at a glance.
+    private static readonly Brush empty=Frozen(Color.FromArgb(0xD9,0x1F,0x21,0x23));
     internal string Id {get;}
     private readonly MonitorSensor sensor;private readonly Border fill;private readonly TextBlock? figure;private readonly SensorLine? line;
     internal SensorTile(string id,MonitorSensor sensor)
     {
         Id=id;this.sensor=sensor;bool figures=sensor.Show is "Clock" or "Amount" or "Speed",graph=sensor.Show=="Graph",wide=sensor.Show=="Speed";
         Width=wide?Wide:Side;Height=Side;CornerRadius=new(14);BorderThickness=new(1);
-        SetResourceReference(BackgroundProperty,"ControlFill");SetResourceReference(BorderBrushProperty,"ControlBorder");
+        Background=empty;SetResourceReference(BorderBrushProperty,"ControlBorder");
         var body=new Grid{Clip=new RectangleGeometry(new Rect(0,0,Width-2,Side-2),13,13)};
         var tint=Tint(sensor.Color);
         fill=new Border{Height=0,VerticalAlignment=VerticalAlignment.Bottom,Background=Frozen(Color.FromArgb(105,tint.R,tint.G,tint.B)),IsHitTestVisible=false};body.Children.Add(fill);
