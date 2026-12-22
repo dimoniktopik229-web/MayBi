@@ -67,6 +67,7 @@
   "LyricsEnabled": true,
   "LyricsAnimation": "Slide",
   "LyricsTextMode": "Original",
+  "LyricsSource": "Automatic",
   "LyricsOffset": 0,
   "LocalMediaRegistrationEnabled": false,
   "LocalMediaStartExpanded": false,

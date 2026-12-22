@@ -1,38 +1,52 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Lucene.Net.Analysis.Cjk;
+using Lucene.Net.Analysis.Ja;
+using Lucene.Net.Analysis.Ja.TokenAttributes;
+using Lucene.Net.Analysis.TokenAttributes;
 namespace MayBi;
 
 internal static class LyricsRomaji
 {
     internal static bool ContainsJapanese(string text)=>text.Any(c=>c is >= '\u3040' and <= '\u30ff' or >= '\u3400' and <= '\u9fff' or >= '\uff66' and <= '\uff9f');
+    // Runs on a pool thread inside MayBi, without starting another process for each song.
+    // The dictionary loads with the first Japanese line and only when Romaji is switched on.
     internal static async Task<string[]> Convert(string[] lines,CancellationToken token)
     {
         if(lines.Length>5000 || lines.Sum(s=>s.Length)>512*1024)throw new InvalidDataException("Lyrics are too large for Romaji conversion.");
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(TimeSpan.FromSeconds(25));
-        using var worker=new Process{StartInfo=new ProcessStartInfo(Environment.ProcessPath!,"--lyrics-romaji-worker")
-        {UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardInputEncoding=new UTF8Encoding(false),StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8}};
-        if(!worker.Start())throw new IOException("Could not start offline Romaji conversion.");
-        using var cancellation=deadline.Token.Register(()=>{try{if(!worker.HasExited)worker.Kill(true);}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}});
-        try
+        var stop=deadline.Token;
+        return await Task.Run(()=>
         {
-            await worker.StandardInput.WriteAsync(JsonSerializer.Serialize(lines).AsMemory(),deadline.Token);worker.StandardInput.Close();
-            // Read bounded chunks rather than accepting arbitrary worker output into memory.
-            var output=new StringBuilder();var buffer=new char[4096];int read;
-            while((read=await worker.StandardOutput.ReadAsync(buffer.AsMemory(),deadline.Token))>0){if(output.Length+read>2*1024*1024)throw new InvalidDataException("Romaji output is too large.");output.Append(buffer,0,read);}
-            await worker.WaitForExitAsync(deadline.Token);
-            if(worker.ExitCode!=0)throw new IOException("Offline Romaji conversion failed. Original lyrics are still available.");
-            var result=JsonSerializer.Deserialize<string[]>(output.ToString());
-            if(result==null || result.Length!=lines.Length || result.Any(s=>s==null))throw new InvalidDataException("Invalid Romaji output.");
+            var result=new string[lines.Length];
+            for(int i=0;i<lines.Length;i++){stop.ThrowIfCancellationRequested();result[i]=RomanizeLine(lines[i]);}
             return result;
+        },stop);
+    }
+    internal static string RomanizeLine(string line)
+    {
+        if(!ContainsJapanese(line))return line;
+        using var reader=new StringReader(line);
+        using var tokenizer=new JapaneseTokenizer(reader,null,false,JapaneseTokenizerMode.NORMAL);
+        using var width=new CJKWidthFilter(tokenizer);
+        using var stream=new JapaneseReadingFormFilter(width,true);
+        var term=stream.AddAttribute<ICharTermAttribute>();var offset=stream.AddAttribute<IOffsetAttribute>();var part=stream.AddAttribute<IPartOfSpeechAttribute>();
+        var result=new StringBuilder();int previous=0;stream.Reset();
+        while(stream.IncrementToken())
+        {
+            int start=offset.StartOffset,end=offset.EndOffset;if(start<previous || end>line.Length)continue;
+            string surface=line[start..end];string word=ContainsJapanese(surface)?term.ToString():surface;
+            if((part.GetPartOfSpeech()??"").StartsWith("助詞",StringComparison.Ordinal))word=surface switch{"は"=>"wa","へ"=>"e","を"=>"o",_=>word};
+            result.Append(line.AsSpan(previous,start-previous));
+            if(start==previous && result.Length>0 && word.Length>0 && char.IsLetterOrDigit(result[^1]) && char.IsLetterOrDigit(word[0]))result.Append(' ');
+            result.Append(word);previous=end;
         }
-        finally{try{if(!worker.HasExited)worker.Kill(true);}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}}
+        stream.End();result.Append(line.AsSpan(previous));return result.ToString();
     }
 }
 

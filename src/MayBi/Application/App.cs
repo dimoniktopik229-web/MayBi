@@ -122,7 +122,6 @@ public sealed partial class App : Application
         if(NetworkCounterWorker.TryHandle(args,out int networkWorkerExit)){Environment.ExitCode=networkWorkerExit;return;}
         if(MayFinderCompositionDiagnostics.RefuseUnauthorizedEntry(args))return;
         if(args.Length>0&&args[0]=="--start-uia-probe"){Environment.ExitCode=StartAccessibilityStress.Probe(args);return;}
-        if(args.Length==1 && args[0]=="--lyrics-romaji-worker"){LyricsRomajiWorker.Run();return;}
         if(args.Length==2 && args[0]=="--speech-worker"){AssistantSpeechWorker.Run(args[1]).GetAwaiter().GetResult();return;}
         if(Array.Exists(args,a=>a=="--widget-mcp")){AssistantWidgetBridge.RunStdio().GetAwaiter().GetResult();return;}
         var culture=System.Globalization.CultureInfo.GetCultureInfo("en-US");
@@ -506,7 +505,7 @@ public sealed partial class App : Application
         ConfigureLocalMediaRegistration();
         Media.Configure(Settings);Media.SetEnabled(MediaFeaturesWanted);Brightness.Start(!diagnosticMode && Settings.ReactiveFeedback && Settings.BrightnessFeedback);Audio.SpectrumEnabled=!GameForegroundPaused&&Settings.WaveformSource=="Spectrum";UI.ResourceBrush("Accent",ThemePalette.LiveAccentBrush(ThemeSurface.Island, Settings));ApplyAppearance();Motion.Configure(Settings);
         Productivity?.SetClipboardEnabled(Settings.ClipboardHistory);
-        Lyrics.SetTextMode(Settings.LyricsTextMode);
+        Lyrics.UseSavedSource(Settings.LyricsSource);Lyrics.SetTextMode(Settings.LyricsTextMode);
     }
     internal bool LocalMediaRegistrationFailed { get; private set; }
     private void SyncMayFilesOperationStyle()
