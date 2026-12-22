@@ -61,6 +61,7 @@ internal static class PrivacyDotPolicy
         return open?new(right-DotSize,Math.Max(0,closedHeight/2-DotSize/2)):new(right-DotSize*dots,Math.Max(0,(closedHeight-DotSize)/2));
     }
 
+    // Camera green as in the glow presets; the microphone is red, the usual sign of a recording.
     internal static Color ColorFor(bool camera)
-        =>FrameGlowPresets.ParseColor(FrameGlowPresets.Find(camera?"Mint":"Sunset").Colors[0])!.Value;
+        =>camera?FrameGlowPresets.ParseColor(FrameGlowPresets.Find("Mint").Colors[0])!.Value:Color.FromRgb(0xFF,0x4D,0x4F);
 }

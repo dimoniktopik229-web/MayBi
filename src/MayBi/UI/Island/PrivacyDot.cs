@@ -115,10 +115,19 @@ public sealed partial class OverlayWindow
         return result;
     }
 
+    // A slow breath, never fully dark, so the dot can be seen at any moment.
+    private void BlinkMicrophone(Border dot)
+    {
+        if(DiagnosticRun||app.DiagnosticMode||!Motion.Enabled||app.Settings.ReduceMotion||Accessibility.HighContrast)return;
+        var blink=new DoubleAnimation(1,.35,TimeSpan.FromSeconds(1)){AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}};
+        Timeline.SetDesiredFrameRate(blink,20);dot.BeginAnimation(OpacityProperty,blink);
+    }
+
     private void ShowDevices(DeviceUser[] users,bool immediate)
     {
         bool wasVisible=deviceUsers.Length!=0;
         deviceUsers=users;
+        foreach(UIElement dot in privacyDots.Children)dot.BeginAnimation(OpacityProperty,null);
         bool visible=users.Length!=0;
         privacyDots.IsHitTestVisible=visible;
         if(privacyDots.ToolTip is ToolTip old)old.IsOpen=false;
@@ -129,9 +138,10 @@ public sealed partial class OverlayWindow
             void Dot(bool camera)
             {
                 var ink=Accessibility.HighContrast?SystemColors.HighlightTextBrush:new SolidColorBrush(PrivacyDotPolicy.ColorFor(camera));
-                privacyDots.Children.Add(new Border{Width=8,Height=8,Margin=new(1),Background=ink,
+                var dot=new Border{Width=8,Height=8,Margin=new(1),Background=ink,
                     BorderBrush=Accessibility.HighContrast?SystemColors.HighlightBrush:MayFinderAppearance.Surface,
-                    BorderThickness=new(.8),CornerRadius=new(app.Settings.IslandStyle=="Graphite"?2:4)});
+                    BorderThickness=new(.8),CornerRadius=new(app.Settings.IslandStyle=="Graphite"?2:4)};
+                privacyDots.Children.Add(dot);if(!camera)BlinkMicrophone(dot);
             }
             if(users.Any(u=>u.Camera))Dot(true);
             if(users.Any(u=>u.Microphone))Dot(false);

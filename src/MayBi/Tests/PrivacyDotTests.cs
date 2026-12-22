@@ -47,10 +47,10 @@ internal static class PrivacyDotTests
             Assert(!DeviceProcesses.Alive(new(@"C:#Missing#maybi-no-such-app.exe",now,0,true)));
             Assert(!DeviceProcesses.Alive(new("MayBi.NoSuchPackage_1234567890abc",now,0,true)));
         });
-        test("Camera is green and microphone orange",()=>
+        test("Camera is green and microphone red",()=>
         {
-            var green=PrivacyDotPolicy.ColorFor(true);var orange=PrivacyDotPolicy.ColorFor(false);
-            Assert(green.G>green.R&&green.G>green.B&&orange.R>orange.G&&orange.G>orange.B);
+            var green=PrivacyDotPolicy.ColorFor(true);var red=PrivacyDotPolicy.ColorFor(false);
+            Assert(green.G>green.R&&green.G>green.B&&red.R>200&&red.G<100&&red.B<100);
         });
     }
 }
