@@ -23,7 +23,7 @@ internal sealed class FocusDimController:IDisposable
     private readonly List<FocusDimDisplay> displays=new();
     private readonly DispatcherTimer poll=new(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(400)};
     private readonly Native.WinEventDelegate windowEvent;
-    private IntPtr eventHook,target;
+    private IntPtr eventHook,target,rebuiltFor;
     private HwndSource? hotkeySource;
     private bool hotkeyRegistered,disposed,refreshQueued;
     private string hotkeyConfiguration="",hotkeyError="";
@@ -89,7 +89,7 @@ internal sealed class FocusDimController:IDisposable
     private void DisplaysChanged(object? sender,EventArgs e)=>app.Dispatcher.BeginInvoke(()=>
     {
         if(disposed)return;
-        Close();target=IntPtr.Zero;Refresh();
+        Close();target=IntPtr.Zero;rebuiltFor=IntPtr.Zero;Refresh();
     });
 
     private void Refresh()
@@ -161,6 +161,12 @@ internal sealed class FocusDimController:IDisposable
         byte alpha=FocusDimPolicy.Alpha(s.FocusDimStrength);
         var color=FocusDimPolicy.ShadeColor(s.FocusDimStyle,CursorController.Accent(s));
         IntPtr monitor=next==IntPtr.Zero?IntPtr.Zero:Native.MonitorFromWindow(next,2);
+        // A display that appeared without a display-change event (woken from sleep, plugged in late)
+        // has no shade yet: build the set again so the dim follows the window there.
+        if(monitor!=IntPtr.Zero&&!displays.Exists(display=>display.Monitor==monitor)&&!rebuiltFor.Equals(monitor))
+        {
+            rebuiltFor=monitor;Close();Build();
+        }
         bool topmost=next!=IntPtr.Zero&&Topmost(next);
         target=next;
         foreach(var display in displays)
@@ -315,11 +321,14 @@ internal sealed class FocusDimDisplay
     internal FocusDimDisplay(System.Drawing.Rectangle bounds,bool hideFromCapture)
     {
         this.bounds=bounds;
-        Monitor=FocusDimController.Native.MonitorFromPoint(new FocusDimController.Native.POINT{X=bounds.Left+bounds.Width/2,Y=bounds.Top+bounds.Height/2},2);
+        center=new FocusDimController.Native.POINT{X=bounds.Left+bounds.Width/2,Y=bounds.Top+bounds.Height/2};
         for(int i=0;i<2;i++)shades[i]=new FocusDimShade(bounds,hideFromCapture);
     }
 
-    internal IntPtr Monitor {get;}
+    private readonly FocusDimController.Native.POINT center;
+    // Asked each time: Windows can give a display a new handle (sleep, a driver reset) without telling MayBi.
+    // MONITOR_DEFAULTTONULL, so a display that is gone matches no window.
+    internal IntPtr Monitor=>FocusDimController.Native.MonitorFromPoint(center,0);
 
     internal bool Owns(IntPtr window)=>shades[0].Handle==window||shades[1].Handle==window;
 
