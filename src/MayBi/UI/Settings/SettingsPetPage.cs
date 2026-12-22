@@ -214,7 +214,8 @@ public sealed partial class SettingsWindow
         {
             Points=[new(96,0),new(204,0),new(300,310),new(0,310)],IsHitTestVisible=false,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,
-            Fill=new LinearGradientBrush(Color.FromArgb(54,255,214,170),Color.FromArgb(8,255,214,170),90)
+            Fill=new LinearGradientBrush(Color.FromArgb(54,255,214,170),Color.FromArgb(8,255,214,170),90),
+            Effect=new System.Windows.Media.Effects.BlurEffect{Radius=28}
         };
         Ellipse Disc(double bottom,Brush fill,Brush? edge)=>new()
         {
@@ -236,7 +237,7 @@ public sealed partial class SettingsWindow
             var ink=new SolidColorBrush(Color.FromRgb(58,32,22));
             var words=new StackPanel{Orientation=Orientation.Horizontal};
             words.Children.Add(new TextBlock{Text="\u2665",FontSize=13,Foreground=ink,Margin=new(0,0,8,0),VerticalAlignment=VerticalAlignment.Center});
-            words.Children.Add(UI.Text("Pet¦button",13,ink));
+            words.Children.Add(UI.Text(Localization.Text("Pet¦button"),13,ink));
             stroke.Content=words;stroke.Background=SettingsTheme.NeutralAccent;stroke.Padding=new(18,8,18,8);
             MayFinderAppearance.Preserve(stroke);
         }
