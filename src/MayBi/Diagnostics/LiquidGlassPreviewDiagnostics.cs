@@ -64,7 +64,7 @@ internal static class LiquidGlassPreviewDiagnostics
         var primary=System.Windows.Forms.Screen.PrimaryScreen!.Bounds;var monitor=new Rect(primary.X,primary.Y,primary.Width,primary.Height);
         double scale=VisualTreeHelper.GetDpi(overlay).DpiScaleX,width=monitor.Width/scale,height=monitor.Height/scale;
         BitmapSource Photo(string path){var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.DecodePixelWidth=1920;image.UriSource=new(path);image.EndInit();image.Freeze();return Fill(image,(int)monitor.Width,(int)monitor.Height);}
-        var settings=app.Settings;settings.MayFinderStyle="Glass";settings.LiquidGlass=true;settings.MayDockEdge="Bottom";settings.MayDockMagnify=false;settings.HideFullscreen=settings.HideMaximized=false;
+        var settings=app.Settings;settings.MayFinderStyle="Glass";settings.LiquidGlass=true;settings.MayDockEdge="Bottom";settings.MayDockMagnify=false;settings.MayDockIdleRail=true;settings.MayDockIdleOpacity=100;settings.HideFullscreen=settings.HideMaximized=false;
         app.ChangeSettings();
         app.Tools.PublishActivity("phone-transfer","Файл на телефон","downloads","62\u00a0%","Фото.zip",()=>{},()=>{},.62);
         using var manager=new MayDockCoordinator(app,true,true);var dock=new MayDockWindow(manager,app);
@@ -78,7 +78,7 @@ internal static class LiquidGlassPreviewDiagnostics
                 var playing=Photo(screens[i]);
                 foreach(bool now in new[]{false,true})
                 {
-                    LiquidGlass.Pin(desktop,now?playing:null,monitor);await Task.Delay(1200);
+                    LiquidGlass.Pin(desktop,now?playing:null,monitor);await Task.Delay(1200);dock.DiagnosticLook(true);dock.UpdateLayout();
                     var visual=new DrawingVisual();
                     using(var dc=visual.RenderOpen())
                     {
