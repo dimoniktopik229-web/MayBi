@@ -649,6 +649,7 @@
   "PetProfiles": {},
   "PetSparkFollowPointer": true,
   "PetSparkIdleMotion": true,
+  "PetSparkWalks": false,
   "PetSparkAccessories": true,
   "PetSparkAccessoryMode": "Auto",
   "PetSparkAccessory": "NewYear",

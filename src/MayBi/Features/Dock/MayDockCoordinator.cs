@@ -566,6 +566,17 @@ internal abstract class DockSurface:StableWindow
     internal Rect WorkPixels {get;private set;}=Rect.Empty;
     internal Rect ScreenPixels {get;private set;}=Rect.Empty;
     internal double Scale {get;private set;}=1;
+    // Physical pixels of the visible bar, without the transparent magnification
+    // reserve, for things that stand on it (Spark). Empty while hidden or sliding.
+    internal Rect VisibleBarPixels
+    {
+        get
+        {
+            if(!IsVisible||sliding||lastPixels.IsEmpty)return Rect.Empty;
+            var bar=SurfaceContour().Bounds;
+            return bar.IsEmpty?Rect.Empty:new(lastPixels.X+bar.X*Scale,lastPixels.Y+bar.Y*Scale,bar.Width*Scale,bar.Height*Scale);
+        }
+    }
     internal bool MenuOpen {get;set;}
     internal bool Dragging {get;set;}
     internal bool Pressing {get;set;}
