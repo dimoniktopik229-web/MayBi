@@ -161,7 +161,7 @@ UI.LocalizedName(volume,"Windows volume");volume.Margin=new(12,0,10,0);mute=Icon
                     var shortcuts=new WrapPanel();foreach(var shortcut in app.Settings.Shortcuts){var button=LaunchButton(shortcut);shortcuts.Children.Add(button);}card=UI.Card(Localization.Text("Quick launch"),UI.CaptionButton("Search commands  ·  Ctrl+K",()=>ShowCommands()),shortcuts);break;
                 case "tools":card=UI.Card(Localization.Text("Tools"),BuildToolsPage());break;
                 case "quick-access":card=UI.Card(null,BuildQuickAccessPage(false));break;
-                default:if(Settings.ToolNames.ContainsKey(widget.Id)){string toolId=widget.Id;card=UI.Card(Settings.ToolNames[toolId],UI.Button(Localization.Text("Open ")+Settings.ToolNames[toolId],()=>ShowTools(toolId)));}else continue;break;
+                default:if(Settings.ToolNames.ContainsKey(widget.Id)){string toolId=widget.Id;card=UI.Card(Localization.Text(Settings.ToolNames[toolId]),UI.Button(Localization.Text("Open ")+Localization.Text(Settings.ToolNames[toolId]),()=>ShowTools(toolId)));}else continue;break;
             }
             IslandPanelPresentation.SizeClassicCard(card,widget.Id,bodyWidth);
             widgets.Children.Add(card);

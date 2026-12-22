@@ -25,6 +25,8 @@ internal sealed class PhoneUploadSession : IDisposable
     private long acceptedBytes;
     internal int ReceivedCount { get; private set; }
     internal string LastName { get; private set; } = "";
+    // Files saved since the page last looked.
+    internal System.Collections.Concurrent.ConcurrentQueue<string> Arrivals { get; } = new();
     internal DateTimeOffset Expires { get; }
     private int ended;
     internal bool IsActive => Volatile.Read(ref disposed) == 0 && Volatile.Read(ref ended) == 0 && !stop.IsCancellationRequested && DateTimeOffset.UtcNow < Expires;
@@ -35,7 +37,7 @@ internal sealed class PhoneUploadSession : IDisposable
     internal static string CreateLandingPage(DateTimeOffset expires) => PhoneTransferPages.Upload(expires, MaximumFileBytes, MaximumSessionBytes, MaximumSessionFiles);
     internal PhoneUploadSession(string folder, TimeSpan duration, bool loopbackOnly = false)
     {
-        if (duration <= TimeSpan.Zero || duration > TimeSpan.FromMinutes(30)) throw new ArgumentOutOfRangeException(nameof(duration));
+        if (duration <= TimeSpan.Zero || duration > TimeSpan.FromMinutes(60)) throw new ArgumentOutOfRangeException(nameof(duration));
         this.folder = Path.GetFullPath(folder); Directory.CreateDirectory(this.folder);
         Expires = DateTimeOffset.UtcNow + duration;
         listener = new(loopbackOnly ? IPAddress.Loopback : IPAddress.Any, 0);
@@ -131,7 +133,7 @@ internal sealed class PhoneUploadSession : IDisposable
                 catch (IOException) when (File.Exists(destination) && suffix <= 1000)
                 { destination = Path.Combine(folder, Path.GetFileNameWithoutExtension(name) + " (" + suffix + ")" + Path.GetExtension(name)); }
             }
-            staging = null; acceptedBytes += length; ReceivedCount++; LastName = Path.GetFileName(destination); Changed?.Invoke();
+            staging = null; acceptedBytes += length; ReceivedCount++; LastName = Path.GetFileName(destination); Arrivals.Enqueue(destination); Changed?.Invoke();
             await Reply(stream, "201 Created", "Файл принят / File received: " + LastName, ct);
         }
         catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or ObjectDisposedException or ArgumentException) { }

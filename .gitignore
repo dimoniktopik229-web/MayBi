@@ -14,3 +14,6 @@ __pycache__/
 .playwright-cli/
 *_wpftmp.csproj
 /tools/native-tray-capture/proof-result.json
+
+# graphify code graph (built locally by tools/code-map/build.py)
+graphify-out/
