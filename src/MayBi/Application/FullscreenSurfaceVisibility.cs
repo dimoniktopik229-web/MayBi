@@ -130,8 +130,10 @@ internal sealed class FullscreenSurfaceVisibility:IDisposable
                 if(!snapshot.FullscreenRevealed&&window.IsMouseCaptureWithin)Mouse.Capture(null);
                 if(!painted.IsEmpty)bounds[window]=painted;
                 if(bounds.TryGetValue(window,out var rest)){scale??=Native.Scale(screen);zones.Add(FullscreenWakePolicy.Zone(rest,display,scale.Value));}
-                keep.Add(handle);SetCloaked(handle,!snapshot.FullscreenRevealed);
-                if(backdrops.TryGetValue(handle,out var backdrop)){keep.Add(backdrop);SetCloaked(backdrop,!snapshot.FullscreenRevealed);}
+                keep.Add(handle);
+                bool hidden=!snapshot.FullscreenRevealed&&!(snapshot.Forced&&window is OverlayWindow{PassingNotice:true});
+                SetCloaked(handle,hidden);
+                if(backdrops.TryGetValue(handle,out var backdrop)){keep.Add(backdrop);SetCloaked(backdrop,hidden);}
             }
             foreach(var window in bounds.Keys.Where(window=>!present.Contains(window)).ToArray())bounds.Remove(window);
             foreach(var handle in cloaked.Where(handle=>!keep.Contains(handle)).ToArray())SetCloaked(handle,false);

@@ -44,7 +44,7 @@ public sealed partial class OverlayWindow
 
     private bool SparkDeskAllowed=>app.Settings.PetCharacter=="Spark"&&app.Settings.PetSparkWalks&&!app.Settings.ReduceMotion&&!app.Settings.PetEditorReduceMotion&&Motion.Enabled&&!DiagnosticRun;
     private bool SparkDeskSafe=>IsVisible&&!app.WindowsSessionLocked&&!userHidden&&!environmentHidden&&!TuckRequested&&!dockEditing&&!app.GameForegroundPaused&&!app.Settings.VideoModeEnabled;
-    private bool SparkDeskCanStart=>SparkDeskAllowed&&SparkDeskSafe&&closedAssistant.IsVisible&&!expanded&&!peeking&&!assistantOpen&&!assistantPeeking&&!sparkWalkActive&&app.Assistant.State==AssistantState.Idle&&PetIdleInput.Seconds()>=3&&!SparkDeskFullscreenForeground();
+    private bool SparkDeskCanStart=>SparkDeskAllowed&&SparkDeskSafe&&closedAssistant.IsVisible&&!closedAssistant.Asleep&&!expanded&&!peeking&&!assistantOpen&&!assistantPeeking&&!sparkWalkActive&&app.Assistant.State==AssistantState.Idle&&PetIdleInput.Seconds()>=3&&!SparkDeskFullscreenForeground();
     private double SparkDeskScale=>VisualTreeHelper.GetDpi(this).DpiScaleX;
 
     private void InitializeSparkDesktop()
@@ -121,8 +121,8 @@ public sealed partial class OverlayWindow
             if(SparkDeskFullscreenForeground()){SparkDeskVanish();return;}
             sparkDeskScreen=Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle);
             SparkDeskShowDot(true);
-            // The person reached for the island: Spark goes back to her place.
-            if((assistantOpen||assistantPeeking||expanded)&&!(sparkDeskStep==SparkDeskStep.Hop&&sparkDeskHopHome)){SparkDeskBeginHop(home:true);return;}
+            // The person reached for the island, or it is her bedtime: Spark goes back to her place.
+            if((assistantOpen||assistantPeeking||expanded||closedAssistant.Asleep)&&!(sparkDeskStep==SparkDeskStep.Hop&&sparkDeskHopHome)){SparkDeskBeginHop(home:true);return;}
         }
         double seconds=(now-sparkDeskStepStarted)/1000d,scale=SparkDeskScale;
         if(sparkDeskStep==SparkDeskStep.Hop)SparkDeskHopFrame(seconds,scale);
