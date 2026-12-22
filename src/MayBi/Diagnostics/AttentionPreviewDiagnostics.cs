@@ -122,6 +122,18 @@ internal static class AttentionPreviewDiagnostics
             CaptureIsland(overlay,directory,"island-3-microphone-only");
             overlay.DiagnosticDevices([]);await Task.Delay(200);
             CaptureIsland(overlay,directory,"island-4-cleared");
+
+            // 6. Spark's screen: every example at the settings size and at the island's own size, then on the island.
+            var pictures=new StackPanel();
+            foreach(double size in new[]{118d,26d})
+            {
+                var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(12,30,12,12)};
+                foreach(var (id2,_) in SparkScreens.Examples){var picture=SparkScreens.Picture(id2,size,s);picture.Margin=new(18,0,18,0);row.Children.Add(picture);}
+                pictures.Children.Add(row);
+            }
+            CaptureElement(pictures,directory,"spark-0-examples");
+            foreach(var (id2,shown) in SparkScreens.Examples){overlay.DiagnosticSparkScreen(shown);CaptureIsland(overlay,directory,"spark-1-island-"+id2.ToLowerInvariant());}
+            overlay.DiagnosticSparkScreen(default);
         }
         finally
         {
