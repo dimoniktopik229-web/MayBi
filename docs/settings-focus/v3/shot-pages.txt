@@ -6,3 +6,4 @@ StartMenuAppearance
 StartPet
 Launch
 MayStage
+MayFinder

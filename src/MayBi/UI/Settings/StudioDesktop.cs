@@ -165,7 +165,7 @@ internal sealed partial class StudioDesktop : Grid
             return;
         }
         var dock=DockSurface??s;
-        if(dock.MayDockEnabled)PanelSettingPreviewScene.DrawDockOn(dockLayer,s,dock,ShowDockSize||SampleDock);
+        if(dock.MayDockEnabled&&!OwnElement)PanelSettingPreviewScene.DrawDockOn(dockLayer,s,dock,ShowDockSize||SampleDock);
         PaintIsland(s);
         PaintNotifications(s);
         PaintExtras(s);
@@ -194,6 +194,13 @@ internal sealed partial class StudioDesktop : Grid
         set{bare=value;extras.IsHitTestVisible=value;dockLayer.IsHitTestVisible=!value;if(card)IsHitTestVisible=value;}
     }
     private bool bare;
+    // The page's own element answers clicks; the island stays, the dock steps aside.
+    internal bool OwnElement
+    {
+        get=>ownElement;
+        set{ownElement=value;extras.IsHitTestVisible=value;dockLayer.IsHitTestVisible=!value;if(card)IsHitTestVisible=value;}
+    }
+    private bool ownElement;
     internal bool SampleDock;
     internal IMayDockSurfaceSettings? DockSurface;
 

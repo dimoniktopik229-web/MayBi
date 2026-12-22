@@ -250,16 +250,15 @@ internal static class IntegrationSettingsDiagnostics
         async Task CheckStartFinderPreviews()
         {
             window.OpenCategory("MayFinder");
-            ExpandSection("Left capsule");
-            await OpenDesktopPreview("MayFinderLeftSlot");
-            var finderChoice=Find<ComboBox>("Left capsule content");
-            object? originalSource=finderChoice.SelectedValue;
-            string originalLiveSource=app.Settings.MayFinderLeftSlot;
-            finderChoice.SelectedValue="Timer";
             await Settle();
+            string originalLiveSource=app.Settings.MayFinderLeftSlot;
+            int originalCount=app.Settings.CapsuleLeftOrder.Count;
+            string LeftText()=>string.Join(" ",Diagnostics.Descendants(Find<Border>("finder-stage:left")).OfType<TextBlock>().Select(text=>text.Text));
+            var timer=Find<Button>("finder-source:Timer");
+            Click(timer);await Settle();
+            if(!LeftText().Contains("04:59",StringComparison.Ordinal)){Click(timer);await Settle();}
             check("MayFinder left capsule renders a draft timer without changing the live preference",
-                app.Settings.MayFinderLeftSlot==originalLiveSource&&DesktopPreviewText("mayfinder").Contains("04:59"));
-            finderChoice.SelectedValue=originalSource;
+                app.Settings.MayFinderLeftSlot==originalLiveSource&&app.Settings.CapsuleLeftOrder.Count==originalCount&&LeftText().Contains("04:59",StringComparison.Ordinal));
             window.OpenCategory("StartMenu");
             ExpandSection("Start search");
             ExpandDisclosures(Find<ScrollViewer>("Settings form viewport"));

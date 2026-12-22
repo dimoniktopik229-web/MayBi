@@ -8,12 +8,11 @@ namespace MayBi;
 public sealed partial class SettingsWindow
 {
     // Installing or removing the MayBi service used to sit at the bottom of the Internet panel.
-    private void NetworkServiceSettings()
+    private StackPanel NetworkServicePanel()
     {
         var body=new StackPanel();
-        body.Children.Add(UI.Caption("The MayBi service counts each app's traffic in the Internet panel from Windows startup, so Windows does not ask for permission every time.",11,UI.Muted));
-        var status=UI.Caption("",11,UI.Muted);status.Margin=new(0,8,0,0);body.Children.Add(status);
-        var action=new Button{Margin=new(0,8,0,0),Padding=new(12,6,12,6),HorizontalAlignment=HorizontalAlignment.Left};Motion.Button(action);body.Children.Add(action);
+        var status=UI.Caption("",12.5,SettingsTheme.Bone);body.Children.Add(status);
+        var action=PagePill("MayBi service¦row",()=>{});action.Margin=new(0,8,0,0);action.HorizontalAlignment=HorizontalAlignment.Left;body.Children.Add(action);
         void Update()
         {
             if(app.FinderWidgets is not {} widgets)
@@ -37,6 +36,6 @@ public sealed partial class SettingsWindow
         var poll=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};poll.Tick+=(_,_)=>Update();
         body.Loaded+=(_,_)=>{Update();poll.Start();};body.Unloaded+=(_,_)=>poll.Stop();
         Update();
-        page.Children.Add(Section("Traffic counting by app",body));
+        return body;
     }
 }

@@ -24,7 +24,8 @@ public sealed partial class SettingsWindow
     {
         double height=CardDesktopHeight;
         var desk=CardDesktopScene(height,category=="MayDock"?820:1280);desk.Height=height;
-        desk.CapsuleIsland=category is "MayDock" or "MayStage" or "Wallpapers" or "DesktopTools";
+        desk.CapsuleIsland=category is "MayDock" or "Wallpapers" or "DesktopTools";
+        desk.OwnElement=category=="MayStage";
         desk.ShowDockSize=category=="MayDock";
         var surface=CardSurface(category,Draft,panelPreviewSettings);
         desk.DockSurface=surface;
@@ -36,8 +37,7 @@ public sealed partial class SettingsWindow
                 case "SmartWarnings":PanelSettingPreviewScene.DrawWarningsOn(layer,s,desk.IslandBounds);break;
                 case "Clipboard":PanelSettingPreviewScene.DrawClipboardOn(layer,s,desk.IslandBounds);break;
                 case "DesktopTools":PanelSettingPreviewScene.DrawNotesOn(layer,s);break;
-                case "ActivityCapsules":
-                case "MayFinder":PanelSettingPreviewScene.DrawFinderOn(layer,s,desk.IslandBounds);break;
+                case "ActivityCapsules":PanelSettingPreviewScene.DrawFinderOn(layer,s,desk.IslandBounds);break;
                 case "StartPet":PanelSettingPreviewScene.DrawStartOpenOn(layer,s);break;
                 case "Notifications":PanelSettingPreviewScene.DrawNotificationsOn(layer,s,desk.IslandBounds);break;
                 case WindowsIntegrationCategory:PanelSettingPreviewScene.DrawWindowsOn(layer,s,desk.IslandBounds);break;

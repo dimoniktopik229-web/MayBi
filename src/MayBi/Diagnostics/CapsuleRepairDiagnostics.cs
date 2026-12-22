@@ -96,7 +96,7 @@ internal static class CapsuleRepairDiagnostics
             Click("CapsuleLeftRemove:Battery");await Apply();
             Check("removing the current source selects a retained row without readding it",!s.CapsuleLeftOrder.Contains("Battery")&&s.CapsuleLeftOrder.Contains(s.MayFinderLeftSlot));
             app.ShowSettings("MayFinder");await Settle();
-            Control<ComboBox>("Left capsule content").SelectedValue="Quiet";await Apply();
+            Click("finder-source:Quiet");await Apply();
             Check("the original MayFinder picker uses the same editable selection",s.MayFinderLeftSlot=="Quiet"&&s.CapsuleLeftOrder.Contains("Quiet"));
             var wheelTarget=(FrameworkElement)((Border)finder.TrafficWindow.Content).Child;
             var previous=s.MayFinderLeftSlot;

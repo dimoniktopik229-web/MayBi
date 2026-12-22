@@ -27,7 +27,7 @@ internal static class SettingsDropdownDiagnostics
                 foreach(var target in new[]
                 {
                     (Category:"Application",Label:"How should MayBi start?",Control:"general-control:startupMode",File:"StartupMode"),
-                    (Category:"MayFinder",Label:"Left capsule content",Control:"Left capsule content",File:"MayFinder"),
+                    (Category:"MayFinder",Label:"Global interval",Control:"Global interval",File:"MayFinder"),
                     (Category:"Performance",Label:"Interface rendering",Control:"illustrated-control:render",File:"Performance"),
                     (Category:"Appearance",Label:"Island shape",Control:"illustrated-control:shape",File:"Appearance"),
                 })
