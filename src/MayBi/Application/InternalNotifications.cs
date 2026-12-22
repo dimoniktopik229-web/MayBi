@@ -124,4 +124,10 @@ internal sealed partial class InternalNotifications
     internal void Dismiss()=>DismissAt(DateTimeOffset.UtcNow);
     private void DismissAt(DateTimeOffset now){if(queue.Count>0){queue.RemoveAt(0);if(queue.Count>0)queue[0]=queue[0] with{At=now};Publish();}}
     internal void Clear(){queue.Clear();Publish();}
+    // Moves the first waiting alert that matches to the front.
+    internal void Promote(Func<InternalNotice,bool> wanted)
+    {
+        int index=queue.FindIndex(item=>wanted(item.Notice));if(index<=0)return;
+        var item=queue[index] with{At=DateTimeOffset.UtcNow};queue.RemoveAt(index);queue.Insert(0,item);Publish();
+    }
 }
