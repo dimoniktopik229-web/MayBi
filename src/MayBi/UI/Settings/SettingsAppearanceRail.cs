@@ -101,7 +101,7 @@ public sealed partial class SettingsWindow
         DockPanel.SetDock(appearancePreviewCollapse,Dock.Right);
         PaintAppearancePreviewCollapse();
         var studio=UI.CaptionButton("Open full-screen preview",OpenDesktopStudio);
-        studio.Content=PreviewToolGlyph("M4,9 V4 H9 M15,4 H20 V9 M20,15 V20 H15 M9,20 H4 V15");
+        studio.Content=PreviewToolGlyph("M11.8,3.2 H16.8 V8.2 M16.6,3.4 L11.2,8.8 M8.2,16.8 H3.2 V11.8 M3.4,16.6 L8.8,11.2");
         studio.ToolTip=Localization.Text("Open full-screen preview");
         studio.Padding=new(10,3,10,4);studio.MinHeight=28;studio.Tag=new CornerRadius(12);
         studio.VerticalAlignment=VerticalAlignment.Center;studio.Margin=new(8,0,0,0);
@@ -187,12 +187,16 @@ public sealed partial class SettingsWindow
         new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill,Opacity=.92};
     private static Brush PreviewCardRim=>Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#40FFFFFF");
 
-    internal static FrameworkElement PreviewToolGlyph(string data)=>new System.Windows.Shapes.Path
+    // Drawn on a 20 px grid; the second path is the filled part of the picture.
+    internal static FrameworkElement PreviewToolGlyph(string data,string? filled=null)
     {
-        Data=Geometry.Parse(data),Width=20,Height=20,Stretch=Stretch.Uniform,Stroke=Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White,StrokeThickness=1.7,
-        StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,
-        LayoutTransform=new ScaleTransform(.9,.9),IsHitTestVisible=false
-    };
+        var ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White;
+        var art=new Canvas{Width=20,Height=20,IsHitTestVisible=false,LayoutTransform=new ScaleTransform(.95,.95)};
+        if(filled!=null)art.Children.Add(new System.Windows.Shapes.Path{Data=Geometry.Parse(filled),Fill=ink});
+        art.Children.Add(new System.Windows.Shapes.Path{Data=Geometry.Parse(data),Stroke=ink,StrokeThickness=1.8,
+            StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round});
+        return art;
+    }
 
     private object? seamlessChild;
 

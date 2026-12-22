@@ -27,6 +27,7 @@ internal static partial class PanelSettingPreviewScene
         }
 
         internal void Add(string id,FrameworkElement? part){if(part!=null)parts[id]=part;}
+        internal FrameworkElement? Part(string id)=>parts.GetValueOrDefault(id);
         internal void Highlight(string? id){shown=id;Place();}
 
         private void Place()
@@ -91,7 +92,7 @@ internal static partial class PanelSettingPreviewScene
             // The shortcuts page shows only the pinned part.
             var recent=pins?null:CornerStartWindow.StartContentVisual(startExamples,s,palette);
             if(recent!=null){list.Children.Add(recent);stage.Add("recent",recent);}
-            if(!pins){var meters=StartMonitoringPreview(s);list.Children.Add(meters);stage.Add("monitoring",meters);}
+            if(!pins&&s.StartShowMonitoring){var meters=StartMonitoringPreview(s);list.Children.Add(meters);stage.Add("monitoring",meters);}
             if(s.StartShowTools&&!pins)
             {
                 var chips=new Grid{Margin=new(0,10,0,0)};CornerStartWindow.FillChips(chips,palette,null);
@@ -100,6 +101,8 @@ internal static partial class PanelSettingPreviewScene
         }
         body.Children.Add(list);
         CornerStartVisual.Layout(body,header.Header,search,rail,list);
+        if(!s.StartShowSearch&&!searching&&!pins)search.Visibility=Visibility.Collapsed;
+        if(!searching&&!pins)ArrangeStart(body,list,header.Header,search,stage,s.StartSectionOrder);
         root.Children.Add(body);
         root.Opacity=s.StartMenuEnabled||look||pins?1:.4;
 
@@ -147,6 +150,21 @@ internal static partial class PanelSettingPreviewScene
         return stage;
     }
 
+    // The person's own order of the parts, as in the real menu: what leads stays above the list, the rest follows in it.
+    private static void ArrangeStart(Grid body,StackPanel list,FrameworkElement header,FrameworkElement search,StartStage stage,string order)
+    {
+        var plan=StartSections.Arrange(order);
+        FrameworkElement? Element(string id)=>id switch{"Greeting"=>header,"Search"=>search,_=>stage.Part(id.ToLowerInvariant())};
+        for(int row=0;row<plan.Top.Length;row++)Grid.SetRow(Element(plan.Top[row])!,row);
+        list.Children.Clear();
+        foreach(string id in plan.ToolsFixed?[..plan.List,"Tools"]:plan.List)
+        {
+            if(Element(id) is not {} element)continue;
+            if(id is "Greeting" or "Search"){body.Children.Remove(element);element.Margin=new(0,6,0,8);}
+            list.Children.Add(element);
+        }
+    }
+
     // What one query finds: programs, files and the web, each only while its source is on.
     private static void StartResults(StackPanel list,Settings s,MayFinderAppearance.Palette palette,StartStage stage)
     {
@@ -166,10 +184,10 @@ internal static partial class PanelSettingPreviewScene
         {
             var line=UI.Text(text,size,ink);line.TextWrapping=TextWrapping.NoWrap;line.TextTrimming=TextTrimming.CharacterEllipsis;return line;
         }
-        Group("apps","Applications","grid",L("Plan Board"),L("Program¦result"));
+        Group("apps","Applications","grid",L("Plan Board"),L("Program¦result"),s.StartSearchApps);
         Group("files","Files","notes",L("Plan.pdf"),L("Documents"),s.StartSearchEverything);
         string browser=s.StartBrowsers.Find(item=>item.Path==s.StartSearchBrowser)?.Name??L("System default");
-        var web=Group("web","Internet","search",Localization.Format("Search {0} for “Plan”",L(s.StartSearchEngine)),"Ctrl + Enter · "+browser);
+        var web=Group("web","Internet","search",Localization.Format("Search {0} for “Plan”",L(s.StartSearchEngine)),"Ctrl + Enter · "+browser,s.StartSearchWeb);
         web.Children.Add(new Border{Child=Line(StartWebSearch.Url(s.StartSearchEngine,Localization.Text("Plan¦search")),10.5,palette.Muted),Margin=new(3,6,0,0)});
     }
 

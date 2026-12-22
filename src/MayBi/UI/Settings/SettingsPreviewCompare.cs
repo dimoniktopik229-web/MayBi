@@ -12,7 +12,7 @@ public sealed partial class SettingsWindow
     private Button CompareButton()
     {
         var button=UI.CaptionButton("Hold to compare with saved settings",()=>{});
-        button.Content=PreviewToolGlyph("M12,3 V21 M12,6 H5 V18 H12 M12,6 H19 V18 H12");
+        button.Content=PreviewToolGlyph("M10,3.4 H14.2 A2.4,2.4 0 0 1 16.6,5.8 V14.2 A2.4,2.4 0 0 1 14.2,16.6 H10 M10,1.4 V18.6","M10,3.4 H5.8 A2.4,2.4 0 0 0 3.4,5.8 V14.2 A2.4,2.4 0 0 0 5.8,16.6 H10 Z");
         button.ToolTip=Localization.Text("Hold to compare with saved settings");
         AutomationProperties.SetAutomationId(button,"preview-compare");
         void Compare(bool on)

@@ -387,7 +387,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             if(detailed)
             {
                 if(HasSampleMedia)page.Children.Add(Progress(42));
-                page.Children.Add(UI.Row(UI.Caption(HasSampleMedia?"1:18":"No active session",11,UI.Muted),UI.Caption(HasSampleMedia?"   3:04":"   Open →",11,UI.Muted)));
+                page.Children.Add(UI.Row(UI.Caption(HasSampleMedia?"1:18":"No active session",11,UI.Muted),UI.Caption(HasSampleMedia?"   3:04":"   "+Localization.Text("Open →"),11,UI.Muted)));
                 page.Children.Add(Volume());
             }
             LauncherPresentation.ApplyMediaTypography(title,null,settings.BoldMediaTitle&&HasSampleMedia);

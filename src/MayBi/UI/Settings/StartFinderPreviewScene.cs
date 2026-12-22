@@ -133,7 +133,7 @@ internal static partial class PanelSettingPreviewScene
             }
 
             var start=new Size(CornerStartVisual.FaceSize,CornerStartVisual.FaceSize);
-            if(settings.StartMenuAutoHide){Put(CardScene.Dashed(44,44,13),20,180);Named("Start",70,193,54);}
+            if(settings.StartMenuAutoHide){Put(CardScene.Dashed(44,44,13),20,180);Named("Start¦menu",70,193,54);}
             else
             {
                 double zoom=44/start.Width;

@@ -60,6 +60,20 @@ public sealed partial class SettingsWindow
     private UIElement[] StartSectionCards()
     {
         var s=Draft;
+        SortableRow Section(string id)
+        {
+            var (part,title,name,value,change)=id switch
+            {
+                "Greeting"=>("greeting","Greeting and date","Show greeting and date",s.StartShowGreeting,(Action<bool>)(v=>s.StartShowGreeting=v)),
+                "Search"=>("search","Search¦start","Show search in the menu",s.StartShowSearch,v=>s.StartShowSearch=v),
+                "Pinned"=>("pinned","Pinned apps¦row","Show pinned apps",s.StartShowPinned,v=>s.StartShowPinned=v),
+                "Recent"=>("recent","Recent¦start","Show menu content section",s.StartContentEnabled,v=>s.StartContentEnabled=v),
+                "Monitoring"=>("monitoring","Monitoring¦start","Show monitoring in the menu",s.StartShowMonitoring,v=>s.StartShowMonitoring=v),
+                _=>("tools","Tool row¦start","Show tool row",s.StartShowTools,v=>s.StartShowTools=v)
+            };
+            var grip=RowGrip(title);
+            return new(id,StartRow(part,CardRow(title,"",WithGrip(grip,GestureSwitch(name,value,change)))),grip);
+        }
         var included=StartChoice("Show apps in menu content",["Programs and files","Programs","Files"],s.StartRecommendedApps==s.StartRecommendedFiles?s.StartRecommendedApps?0:-1:s.StartRecommendedApps?1:2,index=>
         {
             s.StartRecommendedApps=index is 0 or 1;s.StartRecommendedFiles=index is 0 or 2;
@@ -71,11 +85,7 @@ public sealed partial class SettingsWindow
                 CardRow("Hide empty sections","A section without apps or files takes no space.",GestureSwitch("Hide empty sections",s.StartHideEmpty,v=>s.StartHideEmpty=v))));
         return
         [
-            PageCard("In the menu",
-                StartRow("greeting",CardRow("Greeting and date","",GestureSwitch("Show greeting and date",s.StartShowGreeting,v=>s.StartShowGreeting=v))),
-                StartRow("pinned",CardRow("Pinned apps¦row","",GestureSwitch("Show pinned apps",s.StartShowPinned,v=>s.StartShowPinned=v))),
-                StartRow("recent",CardRow("Recent¦start","",GestureSwitch("Show menu content section",s.StartContentEnabled,v=>s.StartContentEnabled=v))),
-                StartRow("tools",CardRow("Tool row¦start","",GestureSwitch("Show tool row",s.StartShowTools,v=>s.StartShowTools=v)))),
+            PageCard("In the menu",SortableRows("start-sections",StartSections.Parse(s.StartSectionOrder).Select(Section),ids=>s.StartSectionOrder=StartSections.Join(ids))),
             PageCard("What Recent shows",
                 StartRow("recent",CardRow("Content¦recent","Opened last or opened often.",
                     StartChoice("Menu content",["Recent¦start","Recommended¦start"],s.StartContentMode=="Recommended"?1:0,index=>s.StartContentMode=index==1?"Recommended":"Recent")),"Recent¦start"),
@@ -146,7 +156,9 @@ public sealed partial class SettingsWindow
         return
         [
             PageCard("Where to look",
-                StartRow("files",CardRow("Files¦start","Through Everything, which must be running.",GestureSwitch("Search files with Everything",s.StartSearchEverything,v=>s.StartSearchEverything=v)))),
+                StartRow("apps",CardRow("Programs¦start","",GestureSwitch("Search installed programs",s.StartSearchApps,v=>s.StartSearchApps=v))),
+                StartRow("files",CardRow("Files¦start","Through Everything, which must be running.",GestureSwitch("Search files with Everything",s.StartSearchEverything,v=>s.StartSearchEverything=v))),
+                StartRow("web",CardRow("The web¦start","Ctrl + Enter searches in the browser.",GestureSwitch("Search the web",s.StartSearchWeb,v=>s.StartSearchWeb=v)),"Internet¦start")),
             PageCard("Internet¦start",
                 StartRow("web",CardRow("Search engine¦start","",engine),"Internet¦start"),
                 StartRow("web",CardRow("Browser¦start","",browser),"Internet¦start")),
@@ -243,7 +255,7 @@ public sealed partial class SettingsWindow
     {
         string name=title??part switch
         {
-            "greeting"=>"Greeting and date","pinned"=>"Pinned apps¦row","recent"=>"Recent¦start","monitoring"=>"Monitoring¦start",
+            "greeting"=>"Greeting and date","search"=>"Search¦start","apps"=>"Programs¦start","pinned"=>"Pinned apps¦row","recent"=>"Recent¦start","monitoring"=>"Monitoring¦start",
             "tools"=>"Tool row¦start","files"=>"Files¦start",_=>"Internet¦start"
         };
         row.CornerRadius=new(10);

@@ -161,9 +161,12 @@ public sealed partial class SettingsWindow
                 return [LayoutCard("Fine-tune¦card",DialPair(vertical,inset),composer.Row("floatingTop")),line];
             }
             case "Move & resize":
+                var across=composer.Row("horizontal");
+                // On the notch preset the top offset steps aside, so the row above it closes the card.
+                if(s.Preset=="Mac"&&s.DockEdge!="Floating")DropLastLine(across);
                 return
                 [
-                    LayoutCard("By hand¦card",composer.Row("unlocked"),composer.Row("placement"),composer.Row("horizontal"),composer.Row("top")),
+                    LayoutCard("By hand¦card",composer.Row("unlocked"),composer.Row("placement"),across,composer.Row("top")),
                     LayoutCard("Layout¦card",composer.Row("profile"))
                 ];
             default:return null;

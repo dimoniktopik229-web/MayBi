@@ -15,7 +15,7 @@ public sealed partial class SettingsWindow
     private static bool UsesCardDesktop(string category)=>category is "MayDock" or "MayStage" or "MayFinder" or "StartMenu" or "StartPet" or "OrganizationTools"
         or "SmartWarnings" or "Clipboard" or "DesktopTools" or "ActivityCapsules" or "Wallpapers";
 
-    private double CardDesktopHeight=>appearanceRailScroll is {ActualHeight:>80} scroll?scroll.ActualHeight-2:CardSceneHeight;
+    private double CardDesktopHeight=>appearanceRailScroll is {ActualHeight:>80} scroll?scroll.ActualHeight:CardSceneHeight;
 
     internal static IMayDockSurfaceSettings CardSurface(string category,Settings draft,IMayDockSurfaceSettings? selected)
         =>category is "MayDock" or "MayStage" && draft.MayDockIndependentDisplays ? selected??draft : draft;

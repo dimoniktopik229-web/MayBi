@@ -97,7 +97,7 @@ public sealed partial class SettingsWindow
         editors["hoverWidth"]=GeometryRange(s.HoverWidth,300,760,"px",value=>s.HoverWidth=value,usual:usual.HoverWidth);
         editors["hoverHeight"]=GeometryRange(s.HoverHeight,184,440,"px",value=>s.HoverHeight=value,usual:usual.HoverHeight);
 
-        editors["display"]=GeometryChoice("display",s.DisplayMode,["Primary","Selected","Follow"],["Primary","Selected","Follow cursor"],value=>s.DisplayMode=value);
+        editors["display"]=GeometryChoice("display",s.DisplayMode,["Primary","Selected","Follow"],["Primary","Selected¦screen","Follow cursor¦screen"],value=>s.DisplayMode=value);
         var mode=(ComboBox)editors["display"].View;
         var screens=System.Windows.Forms.Screen.AllScreens;
         geometrySecondaryDisplay=()=>s.DisplayMode=="Selected"&&screens.Any(screen=>!screen.Primary&&screen.DeviceName==s.Monitor);

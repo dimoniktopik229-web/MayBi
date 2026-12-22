@@ -24,7 +24,7 @@ public sealed partial class SettingsWindow
     private void PaintAppearancePreviewCollapse()
     {
         string label=appearancePreviewCollapsed?"Show preview":"Collapse preview";
-        appearancePreviewCollapse.Content=PreviewToolGlyph(appearancePreviewCollapsed?"M6,5 L12,11 18,5 M6,12 L12,18 18,12":"M6,11 L12,5 18,11 M6,18 L12,12 18,18");
+        appearancePreviewCollapse.Content=PreviewToolGlyph(appearancePreviewCollapsed?"M3.4,16.6 H16.6 M10,3 V12.4 M5.8,8.4 L10,12.6 14.2,8.4":"M3.4,3.4 H16.6 M10,17 V7.6 M5.8,11.6 L10,7.4 14.2,11.6");
         UI.LocalizedName(appearancePreviewCollapse,label);
         appearancePreviewCollapse.ToolTip=Localization.Text(label);
         AutomationProperties.SetItemStatus(appearancePreviewCollapse,Localization.Text(appearancePreviewCollapsed?"Collapsed":"Expanded"));

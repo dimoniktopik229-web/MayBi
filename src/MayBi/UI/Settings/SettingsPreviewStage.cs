@@ -92,7 +92,7 @@ internal sealed class FittedScene : Viewbox
 public sealed partial class SettingsWindow
 {
     // The card body under its caption row; the card height itself is fixed by design.
-    private double CardSceneHeight=>appearanceRailScroll is {ActualHeight:>80} scroll?scroll.ActualHeight-2:Math.Max(140,requestedPreviewHeight-16);
+    private double CardSceneHeight=>appearanceRailScroll is {ActualHeight:>80} scroll?scroll.ActualHeight:Math.Max(140,requestedPreviewHeight-16);
 
     // Stages a desktop-rail scene that is much shorter than the card on the wallpaper;
     // full scenes that already paint a desktop are left as they are.
