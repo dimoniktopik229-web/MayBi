@@ -155,10 +155,12 @@ internal static partial class PanelSettingPreviewScene
 
     private static Border CornerTarget(Canvas canvas,string corner,Action<string> pick)
     {
-        const double width=132,height=92;
+        // Two targets share one side, so both must fit under the caption of a low preview.
+        const double width=132,top=74,bottom=20;
+        double height=Math.Clamp((canvas.Height-top-bottom-12)/2,34,92);
         var name=UI.Caption(corner switch{"BottomLeft"=>"Bottom left","TopRight"=>"Top right","TopLeft"=>"Top left",_=>"Bottom right"},14,Brushes.White);
         name.FontWeight=FontWeights.SemiBold;name.TextWrapping=TextWrapping.Wrap;name.TextAlignment=TextAlignment.Center;
-        name.HorizontalAlignment=HorizontalAlignment.Center;name.VerticalAlignment=VerticalAlignment.Center;name.MaxWidth=84;
+        name.HorizontalAlignment=HorizontalAlignment.Center;name.VerticalAlignment=VerticalAlignment.Center;name.MaxWidth=height<56?width-12:84;
         var frame=new Rectangle{RadiusX=18,RadiusY=18,Stroke=UI.Brush("#C8FFFFFF"),StrokeThickness=2,StrokeDashArray=[4,3],Fill=UI.Brush("#26101418")};
         var target=new Border{Width=width,Height=height,Background=Brushes.Transparent,Cursor=Cursors.Hand,Tag="MayFinderPreserve",
             Child=new Grid{Children={frame,name}}};
@@ -167,7 +169,7 @@ internal static partial class PanelSettingPreviewScene
         target.MouseLeave+=(_,_)=>frame.Fill=UI.Brush("#26101418");
         target.MouseLeftButtonUp+=(_,args)=>{args.Handled=true;pick(corner);};
         Canvas.SetLeft(target,CornerStartLayout.Left(corner)?26:canvas.Width-width-26);
-        Canvas.SetTop(target,CornerStartLayout.Top(corner)?82:canvas.Height-height-24);
+        Canvas.SetTop(target,CornerStartLayout.Top(corner)?top:canvas.Height-height-bottom);
         return target;
     }
 }

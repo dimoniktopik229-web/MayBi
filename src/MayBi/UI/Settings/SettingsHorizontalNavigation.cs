@@ -58,7 +58,7 @@ public sealed partial class SettingsWindow
     private static readonly (string Key,string Label,string[] Pages)[] SidebarGroups=
     [
         ("Island","Island and capsules",["Layout","Visibility","Controls",IslandPetCategory,"ActivityCapsules"]),
-        ("WindowsLook","Panels and windows",["StartMenu","MayDock","MayStage","MayFinder",StartMenuAppearanceCategory,StartPetCategory,"Launch"]),
+        ("WindowsLook","Panels and windows",["StartMenu",StartMenuAppearanceCategory,StartPetCategory,"Launch","MayDock","MayStage","MayFinder"]),
         ("Design","Appearance",["Appearance","Colors","Motion","Ambience","FrameGlow",SettingsWindowAppearanceCategory]),
         ("Desktop","Desktop",["Wallpapers","Sandbox","Effects","Cursors"]),
         ("Tools","Widgets & tools",["Content","WidgetBuilder","Weather","System","Clipboard","CaptureTools","DesktopTools","OrganizationTools"]),
