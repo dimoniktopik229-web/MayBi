@@ -15,7 +15,7 @@ internal static class ProgressPreviewDiagnostics
     internal static async Task Run(App app,OverlayWindow overlay,string directory,Action<string,bool> check)
     {
         app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);
-        app.Settings.Preset="Mac";app.Settings.Width=445;app.Settings.Height=41;app.Settings.HoverPeek=app.Settings.CompactLayout=true;app.Settings.TwoStageHover=false;app.ChangeSettings();
+        app.Settings.Preset="Mac";app.Settings.Width=445;app.Settings.Height=41;app.Settings.HoverPeek=app.Settings.CompactLayout=true;app.Settings.TwoStageHover=false;app.Settings.AmbientColorSource="Custom blend";app.Settings.AmbientCustomColor="#1C8296";app.Settings.AmbientSecondaryColor="#C89632";app.ChangeSettings();
         overlay.Show();await Task.Delay(600);
         var game=new ProgressOperation("steam:1",ProgressSource.Steam,"Cyberpunk 2077",.63,44_238_000_000,69_800_000_000,18_900_000,1350,"Downloading");
         var browser=new ProgressOperation("browser:a",ProgressSource.Browser,"setup.exe",.31,212_000_000,680_000_000,6_300_000,74,"Downloading",NotifyWhenDone:false);
