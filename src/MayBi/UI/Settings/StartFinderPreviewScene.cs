@@ -16,14 +16,14 @@ internal static partial class PanelSettingPreviewScene
 {
     private const string FixtureCpu="cpu";
     private static readonly Rect finderDesk=new(7,7,266,89);
-    private static readonly StartRecentItem[] startExamples=
+    private static StartRecentItem[] startExamples=>
     [
-        new("Plan.pdf",@"C:\MayBiSample\Plan.pdf","Recently opened",DateTime.UnixEpoch.AddMinutes(6)),
-        new("Browser",@"C:\MayBiSample\Browser.exe","Recently installed",DateTime.UnixEpoch.AddMinutes(5)),
-        new("Notes.txt",@"C:\MayBiSample\Notes.txt","Downloaded",DateTime.UnixEpoch.AddMinutes(4)),
-        new("Calendar",@"C:\MayBiSample\Calendar.exe","Recently installed",DateTime.UnixEpoch.AddMinutes(3)),
-        new("Budget.xlsx",@"C:\MayBiSample\Budget.xlsx","Recently opened",DateTime.UnixEpoch.AddMinutes(2)),
-        new("Archive.zip",@"C:\MayBiSample\Archive.zip","Downloaded",DateTime.UnixEpoch.AddMinutes(1)),
+        new(L("Plan.pdf"),@"C:\MayBiSample\Plan.pdf","Recently opened",DateTime.UnixEpoch.AddMinutes(6)),
+        new(L("Browser"),@"C:\MayBiSample\Browser.exe","Recently installed",DateTime.UnixEpoch.AddMinutes(5)),
+        new(L("Notes.txt"),@"C:\MayBiSample\Notes.txt","Downloaded",DateTime.UnixEpoch.AddMinutes(4)),
+        new(L("Calendar"),@"C:\MayBiSample\Calendar.exe","Recently installed",DateTime.UnixEpoch.AddMinutes(3)),
+        new(L("Budget.xlsx"),@"C:\MayBiSample\Budget.xlsx","Recently opened",DateTime.UnixEpoch.AddMinutes(2)),
+        new(L("Archive.zip"),@"C:\MayBiSample\Archive.zip","Downloaded",DateTime.UnixEpoch.AddMinutes(1)),
     ];
 
 
@@ -95,75 +95,59 @@ internal static partial class PanelSettingPreviewScene
         return DrawEdgePin(canvas,key,settings,value is true);
     }
 
-    private static string DrawFinderVisibility(Canvas canvas,string key,Settings settings)
+    // A window over the desktop: parts that leave with the island are dashed places, the rest stay as they are.
+    private static CardScene VisibilityScene(Settings settings)
     {
-        const string pinPrefix="MayFinderMonitoringAutoHide:";
-        string pinId=key.StartsWith(pinPrefix,StringComparison.Ordinal)?key[pinPrefix.Length..]:FixtureCpu;
-        bool start=key=="StartMenuAutoHide",left=key=="MayFinderLeftCapsuleAutoHide",right=key=="MayFinderControlsAutoHide";
-        bool automatic=key switch
-        {
-            "StartMenuAutoHide"=>settings.StartMenuAutoHide,
-            "MayFinderLeftCapsuleAutoHide"=>settings.MayFinderLeftCapsuleAutoHide,
-            "MayFinderControlsAutoHide"=>settings.MayFinderControlsAutoHide,
-            "MayFinderMonitoringAutoHide"=>settings.MayFinderMonitoringAutoHide,
-            _=>MayFinderMonitoringPlacement.AutoHide(settings,pinId)
-        };
-        System.Windows.Automation.AutomationProperties.SetAutomationId(canvas,"MayFinderSettingsVisibility");
-        var palette=MayFinderAppearance.For(settings);
-        Screen(new(7,8,129,72),false);
-        bool outcome=Screen(new(144,8,129,72),true);
-        Label(canvas,L("Desktop"),new(12,85),9,Ink);
-        Label(canvas,L("Covering window"),new(149,85),9,Ink);
-        return L(outcome?"Hide automatically":"Keep visible");
+        var sheet=new Canvas{IsHitTestVisible=false};
+        var scene=new CardScene(new Border{Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#590A0E14")},sheet){Background=Brushes.Transparent};
+        System.Windows.Automation.AutomationProperties.SetAutomationId(scene,"MayFinderSettingsVisibility");
+        scene.Stage.SizeChanged+=(_,_)=>Draw();
+        Draw();
+        return scene;
 
-        bool Screen(Rect screen,bool covered)
+        void Draw()
         {
-            const double zoom=.49;
-            var desktop=new Canvas{Width=screen.Width,Height=screen.Height,ClipToBounds=true};
-            System.Windows.Automation.AutomationProperties.SetAutomationId(desktop,covered?"MayFinderCoveredSample":"MayFinderVisibleSample");
-            At(canvas,desktop,screen.TopLeft);
-            FinderDesktop(desktop,new(0,0,screen.Width,screen.Height));
-            var work=new Rect(0,0,screen.Width/zoom,screen.Height/zoom);
-            if(covered)
+            sheet.Children.Clear();
+            double width=scene.Stage.ActualWidth>0?scene.Stage.ActualWidth:910,middle=Math.Min(530,width*.58),left=(width-middle)/2-10;
+            void Put(FrameworkElement part,double x,double y){Canvas.SetLeft(part,x);Canvas.SetTop(part,y);sheet.Children.Add(part);}
+            void Named(string text,double x,double y,double wide){var word=CardScene.Line(text,13);word.Width=wide;word.TextAlignment=TextAlignment.Center;Put(word,x,y);}
+            void Kept(double x,double y,double wide)=>Named("Stays¦hide",x,y,wide);
+
+            // The covering window.
+            bool plain=Accessibility.HighContrast;
+            var lines=new StackPanel{Margin=new(16,14,16,0)};
+            var lights=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,0,0,16)};
+            foreach(string color in new[]{"#FF6A5E","#F8BE3E","#3DC95A"})lights.Children.Add(new Ellipse{Width=9,Height=9,Fill=UI.Brush(color),Margin=new(0,0,6,0)});
+            lines.Children.Add(lights);
+            foreach(double part in new[]{.58,.8,.72,.46})
+                lines.Children.Add(new Border{Width=(middle-32)*part,Height=8,CornerRadius=new(4),Background=UI.Brush("#24FFFFFF"),HorizontalAlignment=HorizontalAlignment.Left,Margin=new(0,0,0,10)});
+            Put(new Border{Width=middle,Height=200,CornerRadius=new(14),Background=plain?SystemColors.WindowBrush:UI.Brush("#F41A1C21"),BorderBrush=UI.Brush("#2EFFFFFF"),BorderThickness=new(1),Child=lines},left,52);
+
+            if(settings.MayFinderControlsAutoHide||settings.MayFinderLeftCapsuleAutoHide)
             {
-                Box(desktop,new(1,1,screen.Width-2,screen.Height-2),WindowFill,Edge,4);
-                Segment(desktop,new(1,14),new(screen.Width-1,14),Edge,1);
-                for(int i=0;i<3;i++)Box(desktop,new(6+i*6,6,3,3),Edge,null,1);
+                Put(CardScene.Dashed(250,40,14),left+middle/2-125,-16);Named("MayFinder",left+middle/2-125,2,250);
             }
-            if(start)
+            else
             {
-                bool tuck=covered&&automatic&&settings.HideFullscreen;
-                if(!tuck)
-                {
-                    Size size=new(CornerStartVisual.FaceSize,CornerStartVisual.FaceSize);
-                    var at=CornerStartLayout.Position(work,1,size.Width,size.Height,settings.StartMenuCorner);
-                    PlaceFinderVisual(desktop,StartDrop(settings,size,0,0,false),new(at.X*zoom,at.Y*zoom),zoom);
-                }
-                return tuck;
+                var capsules=HideArt.FinderSheet();capsules.LayoutTransform=new ScaleTransform(1.25,1.25);Put(capsules,left+middle/2-135,0);
             }
-            if(left||right)
+
+            var start=new Size(CornerStartVisual.FaceSize,CornerStartVisual.FaceSize);
+            if(settings.StartMenuAutoHide){Put(CardScene.Dashed(44,44,13),20,180);Named("Start",70,193,54);}
+            else
             {
-                string source=MayFinderSlotSettings.ActiveSource(settings);
-                if(left&&source=="Hidden")return covered;
-                FrameworkElement capsule=left?FinderPreviewLeft(settings,work,source,palette):FinderPreviewRight(settings,work,palette);
-                var size=Measure(capsule,work.Size);
-                var bounds=new Rect(new((work.Width-size.Width)/2,0),size);
-                bool tuck=MayFinderHidePolicy.Hide(automatic,false,false,bounds,covered?work:Rect.Empty);
-                PlaceFinderVisual(desktop,capsule,new(bounds.X*zoom,MayFinderHidePolicy.Offset(size.Height,tuck)*zoom),zoom);
-                return tuck;
+                double zoom=44/start.Width;
+                PlaceFinderVisual(sheet,StartDrop(settings,start,0,0,false),new(20,180),zoom);Kept(68,193,72);
             }
-            var placement=MayFinderEdgePolicy.Layout(work,settings.StartMenuCorner,[pinId],id=>MayFinderMonitoringPlacement.Size(settings,id));
-            if(placement.Pins.Length==0)return false;
-            var pin=ExamplePin(settings,pinId);
-            var rest=placement.Pins[0].Bounds;rest.Offset(placement.Bounds.X,placement.Bounds.Y);
-            if(covered&&automatic)
+
+            double right=left+middle+16,room=width-right-12,plate=Math.Min(160,room);
+            if(settings.MayFinderMonitoringAutoHide){Put(CardScene.Dashed(plate,66,18),right+(room-plate)/2,86);Named("Monitoring",right,110,room);}
+            else
             {
-                var plan=MayFinderMonitoringHide.Plan(work,rest,1,rest.Size);
-                rest.Offset(plan.Offset.X,plan.Offset.Y);
-                if(plan.Mode==MonitoringPinHideMode.Fade)pin.Opacity=0;
+                double zoom=plate/160;
+                var meters=HideArt.MeterSheet();meters.LayoutTransform=new ScaleTransform(zoom,zoom);
+                Put(meters,right+(room-plate)/2-30*zoom,86-34*zoom);Kept(right,86+72*zoom,room);
             }
-            PlaceFinderVisual(desktop,pin,new(rest.X*zoom,rest.Y*zoom),zoom);
-            return covered&&automatic;
         }
     }
 
@@ -485,7 +469,7 @@ internal static partial class PanelSettingPreviewScene
         Draw(anchor,size,zoom,opened,playful);
         if(phone)
         {
-            var companion=StartCompanionPanel.PhonePreview("MayBi Sample Phone",MayFinderAppearance.For(settings),size.Height,settings);
+            var companion=StartCompanionPanel.PhonePreview(L("Phone¦sample"),MayFinderAppearance.For(settings),size.Height,settings);
             PlaceFinderVisual(canvas,companion,new(anchor.X+(startWidth+StartCompanionPanel.Gap)*zoom,anchor.Y),zoom);
             return Journey("MayBi Start","Phone Link")+" · "+L("Connected to this PC");
         }

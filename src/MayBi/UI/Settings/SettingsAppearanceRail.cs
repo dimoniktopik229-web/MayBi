@@ -88,7 +88,7 @@ public sealed partial class SettingsWindow
         var caption=new Border
         {
             CornerRadius=new(12),Padding=new(10,5,12,6),HorizontalAlignment=HorizontalAlignment.Left,
-            Background=new SolidColorBrush(Color.FromArgb(70,0,0,0)),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
+            Background=UI.Brush("#D815181D"),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
             Child=new StackPanel{Orientation=Orientation.Horizontal,Children={mark,spaced,appearancePreviewName,dot,appearancePreviewValue}}
         };
         MayFinderAppearance.Preserve(caption);
@@ -116,7 +116,7 @@ public sealed partial class SettingsWindow
             button.VerticalAlignment=VerticalAlignment.Center;
         }
         var tools=new Border{CornerRadius=new(15),Padding=new(3,1,3,1),VerticalAlignment=VerticalAlignment.Center,
-            Background=new SolidColorBrush(Color.FromArgb(96,0,0,0)),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
+            Background=UI.Brush("#D815181D"),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
             Child=new StackPanel{Orientation=Orientation.Horizontal,Children={compare,appearancePreviewCollapse,studio}}};
         MayFinderAppearance.Preserve(tools);
         DockPanel.SetDock(tools,Dock.Right);
@@ -133,7 +133,7 @@ public sealed partial class SettingsWindow
         // Scenes that are a whole desktop run under the floating caption; other previews start below it.
         appearancePreviewBody.LayoutUpdated+=(_,_)=>
         {
-            bool bleed=appearancePreviewBody.Child is StagedScene or GeometrySettingsPreview or CustomWidgetBuilderPreview
+            bool bleed=appearancePreviewBody.Child is StagedScene or CardScene or GeometrySettingsPreview or CustomWidgetBuilderPreview
                 ||appearancePreviewBody.Child is Border {Child:StudioDesktop}||appearancePreviewBody.Child is FrameworkElement {Tag:PanelSettingPreviewScene.CardBleed};
             var padding=bleed?new Thickness(0):new Thickness(0,46*Accessibility.TextScale,0,0);
             if(appearancePreviewBody.Padding!=padding)appearancePreviewBody.Padding=padding;
@@ -146,7 +146,7 @@ public sealed partial class SettingsWindow
         appearanceRailScroll=UI.Scroll(stack);
         // The scene is the card: no scrollbar line along its edge; taller previews still scroll with the wheel.
         appearanceRailScroll.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;
-        appearanceRailScroll.SizeChanged+=(_,_)=>{FitAppearanceThemePreview();RefreshSelectedSetting();RequestDesktopOverviewRefresh();};
+        appearanceRailScroll.SizeChanged+=(_,_)=>{if(appearancePreviewBody.Child is CardScene scene)scene.Height=CardSceneHeight;FitAppearanceThemePreview();RefreshSelectedSetting();RequestDesktopOverviewRefresh();};
         appearancePreviewNote.SizeChanged+=(_,e)=>{if(e.HeightChanged)FitAppearanceThemePreview();};
         UI.LocalizedName(appearanceRailScroll,"Preview content viewport");
         AutomationProperties.SetAutomationId(appearanceRailScroll,"preview-content-viewport");
@@ -300,7 +300,8 @@ public sealed partial class SettingsWindow
         previewShrink=showing&&previewCompact&&!appearancePreviewCollapsed&&(geometry||UsesDesktopPreviewRail(current))?topHeight-compact:0;
         topHeight-=previewShrink;
         double scale=Accessibility.TextScale;
-        geometryViewportLimit=Math.Clamp(topHeight-8,60,520);
+        // The card keeps 22 px of the row for its own margins.
+        geometryViewportLimit=Math.Clamp(topHeight-30,60,520);
         appearanceSceneHeightLimit=Math.Max(72,topHeight-137*scale);
         appearanceIsland?.SetSceneHeightLimit(appearanceSceneHeightLimit);
         ambienceGeometryViewportLimit=topHeight-130*scale;

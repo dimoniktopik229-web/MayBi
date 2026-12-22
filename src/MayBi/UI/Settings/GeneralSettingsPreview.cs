@@ -85,7 +85,8 @@ internal static class GeneralSettingsPreview
             "Audio behavior"=>sample.AudioBehavior(key,source),
             _=>throw new ArgumentOutOfRangeException(nameof(section))
         };
-        if(notes.Count>0)
+        if(notes.Count>0&&result is CardScene)result.ToolTip=string.Join(Environment.NewLine,notes.Select(Localization.Text));
+        else if(notes.Count>0)
         {
             var stack=new StackPanel();
             foreach(string note in notes)stack.Children.Add(PreviewDependencies.Notice(note));
@@ -517,6 +518,34 @@ internal static class GeneralSettingsPreview
             }),value);
         }
 
+        // The island on the edge it is docked to, enlarged for the card.
+        private FrameworkElement OnEdge(FrameworkElement visual,double scale,TranslateTransform? slide=null)
+        {
+            if(slide!=null)visual.RenderTransform=slide;
+            var spot=new Grid{Children={visual},LayoutTransform=new ScaleTransform(scale,scale),
+                HorizontalAlignment=Edge=="Left"?HorizontalAlignment.Left:Edge=="Right"?HorizontalAlignment.Right:HorizontalAlignment.Center,
+                VerticalAlignment=Edge=="Bottom"?VerticalAlignment.Bottom:Edge is "Left" or "Right"?VerticalAlignment.Center:VerticalAlignment.Top};
+            return spot;
+        }
+        private double ClosedScale=>Math.Min(1.6,460/Math.Max(1,draft.Width));
+        private void Slide(TranslateTransform move,double x,double y,int milliseconds=320)
+        {
+            if(!MotionAllowed){move.X=x;move.Y=y;return;}
+            var ease=new CubicEase{EasingMode=EasingMode.EaseInOut};
+            move.BeginAnimation(TranslateTransform.XProperty,new DoubleAnimation(x,TimeSpan.FromMilliseconds(milliseconds)){EasingFunction=ease});
+            move.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(y,TimeSpan.FromMilliseconds(milliseconds)){EasingFunction=ease});
+        }
+        private void Fade(UIElement element,double opacity)
+        {
+            if(MotionAllowed)element.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(opacity,TimeSpan.FromMilliseconds(220)));else element.Opacity=opacity;
+        }
+        // How far the closed island goes past its edge, leaving "keep" pixels in view.
+        private Vector Away(double keep)=>Edge switch
+        {
+            "Left"=>new(-Math.Max(0,draft.Width-keep),0),"Right"=>new(Math.Max(0,draft.Width-keep),0),
+            "Bottom"=>new(0,Math.Max(0,draft.Height-keep)),_=>new(0,-Math.Max(0,draft.Height-keep))
+        };
+
         internal FrameworkElement Hotkey(string action)
         {
             var (enabled,modifiers,key) = action switch
@@ -525,30 +554,46 @@ internal static class GeneralSettingsPreview
                 "Visibility"=>(draft.VisibilityHotkeyEnabled,draft.VisibilityHotkeyModifiers,draft.VisibilityHotkeyKey),
                 _=>(draft.HotkeyEnabled,draft.HotkeyModifiers,draft.HotkeyKey)
             };
-            var keys=new WrapPanel();
-            foreach(string part in modifiers.Split('+').Append(key))
-                keys.Children.Add(new Border{Background=SettingsTheme.Card,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(5),
-                    Padding=new(8,4,8,4),Margin=new(0,0,5,6),Child=UI.Text(part,12,Ink)});
-            bool conflict=HotkeyPolicy.ConflictTarget(draft,action)!=null;
+            bool plain=Accessibility.HighContrast,conflict=HotkeyPolicy.ConflictTarget(draft,action)!=null,works=enabled&&!conflict;
             string outcome=!enabled?"This shortcut is turned off.":conflict?"This combination is already assigned to another MayBi action.":action switch
             {
                 "Tuck"=>"First press tucks the island. The second returns to the automatic rules.",
                 "Visibility"=>"Hide the island completely or bring it back until the foreground app changes.",
                 _=>"Open or close the island panel."
             };
-            var host=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch,Content=Desktop(Closed())};
-            bool pressed=false;
-            var preview=Try("Simulate shortcut press",()=>{
-                pressed=!pressed;
-                host.Content=action switch
+            var keys=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
+            foreach(string part in modifiers.Split('+').Append(key))
+            {
+                if(keys.Children.Count>0){var plus=CardScene.Line("+",13);plus.VerticalAlignment=VerticalAlignment.Center;plus.Margin=new(9,0,9,3);plus.Opacity=.6;keys.Children.Add(plus);}
+                var cap=UI.Text(part,17,plain?SystemColors.WindowTextBrush:Brushes.White);cap.FontWeight=FontWeights.SemiBold;cap.HorizontalAlignment=HorizontalAlignment.Center;cap.VerticalAlignment=VerticalAlignment.Center;
+                keys.Children.Add(new Border{Child=cap,MinWidth=48,Height=44,Padding=new(15,0,15,2),CornerRadius=new(10),BorderThickness=new(1,1,1,3.5),
+                    BorderBrush=plain?SystemColors.WindowTextBrush:UI.Brush("#17181B"),Background=plain?SystemColors.WindowBrush:new LinearGradientBrush(Color.FromRgb(0x42,0x43,0x48),Color.FromRgb(0x2B,0x2C,0x30),90)});
+            }
+            var press=new TranslateTransform();keys.RenderTransform=press;
+            var line=CardScene.Line(outcome,13);line.Margin=new(20,16,20,0);line.TextWrapping=TextWrapping.Wrap;line.TextAlignment=TextAlignment.Center;
+            var middle=new StackPanel{Children={keys,line},VerticalAlignment=VerticalAlignment.Bottom,Margin=new(0,0,0,Edge=="Bottom"?86:34)};
+            if(!works)keys.Opacity=.5;
+            var move=new TranslateTransform();
+            bool panel=action is not ("Tuck" or "Visibility");
+            var closed=OnEdge(Closed(),ClosedScale,move);
+            var scene=new CardScene(middle,closed){Background=Brushes.Transparent};
+            if(!works)return scene;
+            if(action=="Tuck"&&draft.AlwaysTucked){var away=Away(draft.TuckEdge);move.X=away.X;move.Y=away.Y;}
+            FrameworkElement? opened=null;
+            // Pointing at the scene presses the keys; leaving it presses them again.
+            void Press(bool on)
+            {
+                Slide(press,0,on?3:0,110);
+                if(!panel){var away=on||action=="Tuck"&&draft.AlwaysTucked?Away(action=="Tuck"?draft.TuckEdge:0):default;Slide(move,away.X,away.Y);return;}
+                if(opened==null)
                 {
-                    "Visibility"=>Desktop(pressed?new Border{Height=draft.Height}:Closed()),
-                    "Tuck"=>TuckDesktop(pressed||draft.AlwaysTucked,false),
-                    _=>Desktop(pressed?Open(island.PanelPages.FirstOrDefault()):Closed())
-                };
-            });
-            preview.IsEnabled=enabled&&!conflict;
-            return Example(keys,host,Detail(outcome),preview);
+                    var visual=Open(island.PanelPages.FirstOrDefault(),verticalScroll:ScrollBarVisibility.Hidden);visual.IsHitTestVisible=false;
+                    opened=OnEdge(visual,Math.Min(1,228/Math.Max(1,visual.Height)));opened.Opacity=0;scene.Stage.Children.Add(opened);
+                }
+                Fade(opened,on?1:0);Fade(middle,on?0:1);Fade(closed,on?0:1);
+            }
+            scene.MouseEnter+=(_,_)=>Press(true);scene.MouseLeave+=(_,_)=>Press(false);
+            return scene;
         }
 
         internal FrameworkElement AutomaticActivity(string key)
@@ -561,7 +606,24 @@ internal static class GeneralSettingsPreview
             string outcome=!draft.SmartActivities?"Automatic previews are off.":browser&&draft.ExcludeBrowserMedia?"Browser sessions are excluded in Music & sound.":
                 browser&&!draft.BrowserMediaPreviews?"Browser media does not open the island automatically.":!available?"An enabled compact hover page is required.":
                 browser?"A new browser track can open the hover preview.":"New tracks and sessions ending soon can show a brief preview.";
-            return Example(Desktop(available?Peek(eventPage):Closed()),Detail(outcome));
+            var closed=OnEdge(Closed(),ClosedScale);
+            var scene=new CardScene(closed){Background=Brushes.Transparent,ToolTip=Localization.Text(outcome)};
+            if(!available)return scene;
+            var visual=Peek(eventPage,detailed:false);
+            var grow=new ScaleTransform(1,1);
+            var peek=OnEdge(visual,Math.Min(1.25,560/Math.Max(1,draft.HoverWidth)));
+            visual.RenderTransformOrigin=new(Edge=="Left"?0:Edge=="Right"?1:.5,Edge=="Bottom"?1:Edge is "Left" or "Right"?.5:0);visual.RenderTransform=grow;
+            closed.Opacity=0;scene.Stage.Children.Add(peek);
+            // Pointing at the scene plays the moment again: the closed island opens by itself.
+            scene.MouseEnter+=(_,_)=>
+            {
+                if(!MotionAllowed)return;
+                var ease=new CubicEase{EasingMode=EasingMode.EaseOut};
+                grow.BeginAnimation(ScaleTransform.ScaleXProperty,new DoubleAnimation(.55,1,TimeSpan.FromMilliseconds(420)){EasingFunction=ease});
+                grow.BeginAnimation(ScaleTransform.ScaleYProperty,new DoubleAnimation(.3,1,TimeSpan.FromMilliseconds(420)){EasingFunction=ease});
+                peek.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(260)));
+            };
+            return scene;
         }
 
         internal FrameworkElement Tucking(string key)
@@ -569,86 +631,51 @@ internal static class GeneralSettingsPreview
             if(key is "Forced hiding" or "Hide the dock, MayFinder and capsules")return ForcedPair();
             bool fullscreen=key=="Tuck above fullscreen apps",maximized=key=="Tuck above maximized apps";
             bool tucked=draft.AlwaysTucked||key=="Tucked edge height"||fullscreen&&draft.HideFullscreen||maximized&&draft.HideMaximized;
-            string windowCaption=fullscreen?"Fullscreen application":maximized?"Maximized application":"Foreground application";
-            var host=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch,Content=TuckDesktop(tucked,false,windowCaption)};
             string outcome=key switch
             {
                 _ when tucked=>Localization.Format("{0:0} px of the island remain at the edge",draft.TuckEdge),
                 _=>maximized?"The island remains visible above a maximized window.":fullscreen?"The island remains visible above a fullscreen window.":"The island follows automatic tucking rules."
             };
-            // The picture answers the pointer itself, so it gets the whole card.
-            host.ToolTip=outcome;
-            if(tucked)
-            {
-                host.MouseEnter+=(_,_)=>host.Content=Desktop(Peek());
-                host.MouseLeave+=(_,_)=>host.Content=TuckDesktop(true,false,windowCaption);
-            }
-            return host;
+            // The picture answers the pointer itself: the tucked island comes out whole, as it does on the desktop.
+            var move=new TranslateTransform();
+            var closed=OnEdge(Closed(),ClosedScale,move);
+            var scene=new CardScene(fullscreen?VideoPicture():DocumentPicture(maximized),closed){Background=Brushes.Transparent,ToolTip=Localization.Text(outcome)};
+            if(!tucked)return scene;
+            var away=Away(draft.TuckEdge);move.X=away.X;move.Y=away.Y;
+            var hint=CardScene.Chip("Point at it, and the island comes out");
+            hint.HorizontalAlignment=HorizontalAlignment.Center;hint.VerticalAlignment=VerticalAlignment.Bottom;hint.Margin=new(0,0,0,14);
+            scene.Stage.Children.Add(hint);
+            scene.MouseEnter+=(_,_)=>{Slide(move,0,0);Fade(hint,0);};
+            scene.MouseLeave+=(_,_)=>{Slide(move,away.X,away.Y);Fade(hint,1);};
+            return scene;
         }
 
-        private FrameworkElement TuckDesktop(bool tucked,bool masked,string windowCaption="Foreground application")
-        {
-            bool sideways=Edge is "Left" or "Right";
-            double distance=sideways?Math.Max(0,draft.Width-draft.TuckEdge):-AutoTuckPolicy.Offset(draft.Height,draft.TuckEdge);
-            var capsule=Closed();
-            if(tucked) capsule.RenderTransform=new TranslateTransform(Edge=="Left"?-distance:Edge=="Right"?distance:0,
-                sideways?0:Edge=="Bottom"?distance:-distance);
-            var screen=new Grid{Width=Math.Max(560,draft.Width+120),Height=Math.Max(190,draft.Height+80),ClipToBounds=true};
-            bool video=windowCaption=="Fullscreen application";
-            var window=video?VideoPicture(windowCaption):DocumentPicture(windowCaption);
-            // Ordinary windows leave the desktop visible around them; full-screen ones do not.
-            window.Margin=windowCaption=="Foreground application"?new Thickness(78,34,78,0):
-                windowCaption=="Maximized application"?new Thickness(0,0,0,0):new Thickness(0);
-            screen.Children.Add(window);
-            capsule.HorizontalAlignment=Edge=="Left"?HorizontalAlignment.Left:Edge=="Right"?HorizontalAlignment.Right:HorizontalAlignment.Center;
-            capsule.VerticalAlignment=Edge=="Bottom"?VerticalAlignment.Bottom:VerticalAlignment.Top;
-            if(!masked)screen.Children.Add(capsule);
-            return Desktop(screen);
-        }
-
-        // A bright document, so the island and the strip it leaves are easy to see.
-        private static Border DocumentPicture(string windowCaption)
+        // A bright document over the whole card, so the island and the strip it leaves are easy to see.
+        private static Grid DocumentPicture(bool maximized)
         {
             bool plain=Accessibility.HighContrast;
-            Brush paper=plain?SystemColors.WindowBrush:UI.Brush("#F6F5F2"),ink=plain?SystemColors.WindowTextBrush:UI.Brush("#24252A"),
-                line=plain?SystemColors.GrayTextBrush:UI.Brush("#D3D1CB");
-            var page=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,Width=300,Margin=new(0,34,0,0)};
-            var title=UI.Caption("Quarterly report",15,ink);
-            title.FontWeight=FontWeights.SemiBold;
-            page.Children.Add(title);
-            foreach(double width in new double[]{300,284,296,210,270,150})
-                page.Children.Add(new Border{Width=width,Height=7,CornerRadius=new(3.5),Background=line,
-                    HorizontalAlignment=HorizontalAlignment.Left,Margin=new(0,10,0,0)});
-            var name=UI.Caption(windowCaption,10,plain?ink:UI.Brush("#8A8880"));
-            name.HorizontalAlignment=HorizontalAlignment.Left;
-            name.VerticalAlignment=VerticalAlignment.Bottom;
-            name.Margin=new(12,0,0,8);
-            var content=new Grid{ClipToBounds=true};
-            content.Children.Add(page);
-            content.Children.Add(name);
-            return new Border{Background=paper,CornerRadius=new(8,8,0,0),Child=content};
+            Brush paper=plain?SystemColors.WindowBrush:Brushes.White,ink=plain?SystemColors.WindowTextBrush:UI.Brush("#24252A"),
+                line=plain?SystemColors.GrayTextBrush:UI.Brush("#CDD1DB");
+            var text=new StackPanel{Margin=new(36,20,36,0)};
+            var title=UI.Caption("Quarterly report",17,ink);
+            title.FontWeight=FontWeights.SemiBold;title.Margin=new(0,0,0,4);
+            text.Children.Add(title);
+            foreach(double width in new double[]{398,374,390,240,0,382,350,366})
+                text.Children.Add(new Border{Width=width,Height=8,CornerRadius=new(4),Background=line,HorizontalAlignment=HorizontalAlignment.Left,Margin=new(0,10,0,0)});
+            var content=new Grid{IsHitTestVisible=false,Background=plain?SystemColors.WindowBrush:new LinearGradientBrush(Color.FromRgb(0xD9,0xDC,0xE3),Color.FromRgb(0xEC,0xEE,0xF2),90)};
+            content.Children.Add(new Border{Width=470,Margin=new(0,maximized?56:46,0,0),Background=paper,Child=text,HorizontalAlignment=HorizontalAlignment.Center});
+            if(maximized)
+            {
+                // The title bar of a window that takes the whole screen.
+                var bar=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,Margin=new(18,0,0,14)};
+                foreach(string color in new[]{"#FF6A5E","#F8BE3E","#3DC95A"})bar.Children.Add(new System.Windows.Shapes.Ellipse{Width=11,Height=11,Fill=UI.Brush(color),Margin=new(0,0,7,0)});
+                content.Children.Add(bar);
+            }
+            return content;
         }
 
         // A playing film: sunset sky, hills and a play button.
-        private static Border VideoPicture(string windowCaption)
-        {
-            var art=new Canvas{Width=320,Height=180};
-            void Add(System.Windows.Shapes.Shape shape,double x=0,double y=0){Canvas.SetLeft(shape,x);Canvas.SetTop(shape,y);art.Children.Add(shape);}
-            Add(new System.Windows.Shapes.Ellipse{Width=54,Height=54,Fill=UI.Brush("#FFC9A0")},196,54);
-            Add(new System.Windows.Shapes.Path{Data=Geometry.Parse("M0,128 L62,78 L118,122 L168,90 L250,140 L320,104 L320,180 L0,180 Z"),Fill=UI.Brush("#6B2D66")});
-            Add(new System.Windows.Shapes.Path{Data=Geometry.Parse("M0,152 L86,116 L156,156 L226,128 L320,160 L320,180 L0,180 Z"),Fill=UI.Brush("#2C1438")});
-            Add(new System.Windows.Shapes.Ellipse{Width=42,Height=42,Fill=UI.Brush("#B3000000")},139,69);
-            Add(new System.Windows.Shapes.Path{Data=Geometry.Parse("M154,80 L172,90 L154,100 Z"),Fill=Brushes.White});
-            var content=new Grid{ClipToBounds=true};
-            content.Children.Add(new Viewbox{Child=art,Stretch=Stretch.UniformToFill});
-            var name=UI.Caption(windowCaption,10,Brushes.White);
-            name.HorizontalAlignment=HorizontalAlignment.Left;
-            name.VerticalAlignment=VerticalAlignment.Bottom;
-            name.Margin=new(12,0,0,8);
-            content.Children.Add(name);
-            var sky=new LinearGradientBrush(Color.FromRgb(0x3A,0x1C,0x5C),Color.FromRgb(0xE8,0x7A,0x5D),90);
-            return new Border{Background=sky,CornerRadius=new(8),Child=content};
-        }
+        private static Grid VideoPicture()=>new(){IsHitTestVisible=false,Children={new System.Windows.Shapes.Rectangle{Fill=HideSceneArt.Scene("FullscreenVideo")}}};
 
         // Forced hiding reads best as two screens: the ordinary desktop and what makes MayBi leave.
         private FrameworkElement ForcedPair()
@@ -660,7 +687,7 @@ internal static class GeneralSettingsPreview
             FrameworkElement Screen(Brush picture,bool island,bool dock,string text)
             {
                 var screen=new Grid{Width=290,Height=163};
-                screen.Children.Add(new Border{Background=picture,CornerRadius=new(8)});
+                screen.Children.Add(new System.Windows.Shapes.Rectangle{Fill=picture,RadiusX=8,RadiusY=8});
                 if(island)screen.Children.Add(new Viewbox{Width=132,Child=Closed(media:false),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top});
                 if(dock)
                 {
@@ -686,10 +713,11 @@ internal static class GeneralSettingsPreview
                 "Games"=>hidden?"Game: MayBi is hidden":"",
                 _=>hidden?"Full-screen video: MayBi is hidden":"Full-screen video: the island stays"
             };
-            var pair=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(12,8,12,4),Children={
+            var pair=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,18,0,0),Children={
                 Screen(Wallpaper,true,true,"Ordinary desktop: the island is in place"),arrow,
                 Screen(HideSceneArt.Scene(kind??"FullscreenVideo"),!hidden,false,caption)}};
-            return Desktop(pair);
+            // The wallpaper steps back, so the two screens are what is looked at.
+            return new CardScene(new Border{Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#8C0A0E14")},pair);
         }
 
         internal FrameworkElement ClosedMedia()=>Example(Desktop(Closed()),Detail(!HasMedia?"Nothing playing":draft.ClosedMediaContent=="None"?

@@ -522,6 +522,8 @@ public sealed partial class SettingsWindow
                 };
                 var divider=new Border{Height=1,Margin=new(RowTextInset,0,0,0),VerticalAlignment=VerticalAlignment.Bottom,Background=NeutralRowDivider(),IsHitTestVisible=false};
                 body.Margin=new(0,7+RowDensity/2,0,7+RowDensity/2);
+                // A page card already parts its rows with hairlines.
+                if(ReferenceEquals(parent.Tag,PageCardBody))divider.Visibility=Visibility.Collapsed;
                 rowFrame.Child=new Grid{Children={divider,body}};
                 rowFrame.SetBinding(UIElement.VisibilityProperty,new Binding(nameof(Visibility)){Source=anchor,Mode=BindingMode.OneWay});
                 OutlineOnHover(rowFrame);

@@ -50,7 +50,9 @@ internal static class HideArt
         return Frame(sheet);
     }
 
-    internal static Border Finder()
+    internal static Border Finder()=>Frame(FinderSheet());
+    // Two capsules at the top of a 220 × 132 sheet.
+    internal static Canvas FinderSheet()
     {
         var sheet=Sheet();
         void Capsule(double x)
@@ -64,10 +66,12 @@ internal static class HideArt
         Word(sheet,32,15,"↑",8,Ink("#FFAB7A"));Word(sheet,42,15,"318 KB/s¦art",8,ink);
         Word(sheet,132,9,"EN",8.6,ink);
         Glyph(sheet,149,10,10,Wifi,ink);Glyph(sheet,164,10,10,Speaker,ink);Glyph(sheet,179,10,10,Bell,ink);
-        return Frame(sheet);
+        return sheet;
     }
 
-    internal static Border Meters()
+    internal static Border Meters()=>Frame(MeterSheet());
+    // Three rings on a dark plate at 30,34 of a 220 × 132 sheet.
+    internal static Canvas MeterSheet()
     {
         var sheet=Sheet();
         Box(sheet,30,34,160,66,18,Ink("#F414161B"),Ink("#33FFFFFF"));
@@ -81,7 +85,7 @@ internal static class HideArt
             sheet.Children.Add(new Path{Data=arc,Stroke=Ink(color),StrokeThickness=3.6,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round});
             Word(sheet,cx-18,53,value.ToString(),9.5,Brushes.White,true,36);Word(sheet,cx-22,83,name,7,Ink("#C9CCD3"),false,44);
         }
-        return Frame(sheet);
+        return sheet;
     }
 
     private const string Wifi="F1 M 16.73 7.56 q .6 .62 1.11 1.35 a .75 .75 0 0 1 -1.23 .85 q -.43 -.62 -.94 -1.14 a 7.97 7.97 0 0 0 -12.2 1.14 .75 .75 0 1 1 -1.23 -.86 q .51 -.75 1.1 -1.34 c 3.7 -3.7 9.7 -3.7 13.39 0 m -2.14 1.9 c .47 .46 .88 1.04 1.2 1.64 a .75 .75 0 1 1 -1.34 .69 4.94 4.94 0 0 0 -8.82 -.02 .75 .75 0 0 1 -1.34 -.67 q .45 -.91 1.19 -1.65 a 6.44 6.44 0 0 1 9.11 0 m -1.64 2.38 q .56 .55 .87 1.28 a .75 .75 0 0 1 -1.37 .6 q -.2 -.47 -.56 -.82 a 2.63 2.63 0 0 0 -4.26 .81 .75 .75 0 1 1 -1.38 -.6 q .32 -.71 .86 -1.27 a 4.13 4.13 0 0 1 5.84 0 m -2.03 2.04 a 1.24 1.24 0 1 1 -1.76 1.76 1.24 1.24 0 0 1 1.76 -1.76";

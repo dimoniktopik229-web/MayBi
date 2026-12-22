@@ -306,7 +306,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             footer.ColumnDefinitions.Add(new());
             footer.ColumnDefinitions.Add(new(){Width=new(48)});
             footer.ColumnDefinitions.Add(new(){Width=new(detach?74:0)});
-            if(name)footer.Children.Add(UI.Text(IslandPanelPresentation.HoverName(selected),10,UI.Muted));
+            if(name)footer.Children.Add(UI.Text(Localization.Text(IslandPanelPresentation.HoverName(selected)),10,UI.Muted));
             var dots=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
             Grid.SetColumn(dots,1);
             footer.Children.Add(dots);
@@ -406,7 +406,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             else if(id=="shortcuts")heading.Children.Add(Shortcuts());
             else if(id=="notes")heading.Children.Add(UI.Input("Preview note draft",""));
             var open=IslandPanelPresentation.HoverButton("Open "+IslandPanelPresentation.HoverName(id),noCommand);
-            open.Content=Localization.Text("Open ")+IslandPanelPresentation.HoverName(id);
+            open.Content=Localization.Text("Open ")+Localization.Text(IslandPanelPresentation.HoverName(id));
             open.FontSize=10;
             open.Foreground=UI.Muted;
             open.HorizontalAlignment=HorizontalAlignment.Left;

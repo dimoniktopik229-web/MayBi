@@ -107,7 +107,7 @@ internal static partial class PanelSettingPreviewScene
         FrameworkElement? companion=null;
         if(phone)
         {
-            companion=StartCompanionPanel.PhonePreview("MayBi Sample Phone",palette,430,s);
+            companion=StartCompanionPanel.PhonePreview(L("Phone¦sample"),palette,430,s);
             companion.IsHitTestVisible=false;canvas.Children.Add(companion);
         }
         canvas.Children.Add(root);
@@ -165,8 +165,8 @@ internal static partial class PanelSettingPreviewScene
         {
             var line=UI.Text(text,size,ink);line.TextWrapping=TextWrapping.NoWrap;line.TextTrimming=TextTrimming.CharacterEllipsis;return line;
         }
-        Group("apps","Applications","grid","Plan Board",L("Program¦result"));
-        Group("files","Files","notes","Plan.pdf",L("Documents"),s.StartSearchEverything);
+        Group("apps","Applications","grid",L("Plan Board"),L("Program¦result"));
+        Group("files","Files","notes",L("Plan.pdf"),L("Documents"),s.StartSearchEverything);
         string browser=s.StartBrowsers.Find(item=>item.Path==s.StartSearchBrowser)?.Name??L("System default");
         var web=Group("web","Internet","search",Localization.Format("Search {0} for “Plan”",L(s.StartSearchEngine)),"Ctrl + Enter · "+browser);
         web.Children.Add(new Border{Child=Line(StartWebSearch.Url(s.StartSearchEngine,"Plan"),10.5,palette.Muted),Margin=new(3,6,0,0)});

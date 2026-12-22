@@ -35,6 +35,48 @@ internal sealed class StagedScene : Border
     };
 }
 
+// A picture made for the whole preview card: 240 units high and as wide as the card allows,
+// so the island can hang from the top edge and nothing is framed twice.
+internal sealed class CardScene : Grid
+{
+    internal const double DesignHeight=240;
+    internal Grid Stage { get; } = new(){Height=DesignHeight,Width=910};
+
+    internal CardScene(params UIElement[] parts)
+    {
+        Height=DesignHeight;ClipToBounds=true;
+        foreach(var part in parts)Stage.Children.Add(part);
+        Children.Add(new Viewbox{Child=Stage,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Center});
+        SizeChanged+=(_,_)=>{if(ActualHeight>1&&ActualWidth>1)Stage.Width=Math.Max(520,ActualWidth*DesignHeight/ActualHeight);};
+    }
+
+    // A short line on a dark chip, readable over any wallpaper.
+    internal static Border Chip(string text)
+    {
+        var words=UI.Caption(text,12.5,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White);
+        words.FontWeight=FontWeights.SemiBold;words.TextWrapping=TextWrapping.NoWrap;
+        var chip=new Border{Child=words,CornerRadius=new(11),Padding=new(12,6,12,7),IsHitTestVisible=false,
+            Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#D815181D"),BorderBrush=UI.Brush("#2EFFFFFF"),BorderThickness=new(.8)};
+        MayFinderAppearance.Preserve(chip);
+        return chip;
+    }
+
+    internal static TextBlock Line(string text,double size=13)
+    {
+        var words=UI.Caption(text,size,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White);
+        words.FontWeight=FontWeights.SemiBold;words.HorizontalAlignment=HorizontalAlignment.Center;words.IsHitTestVisible=false;
+        if(!Accessibility.HighContrast)words.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=7,ShadowDepth=1,Opacity=.75};
+        MayFinderAppearance.Preserve(words);
+        return words;
+    }
+
+    internal static System.Windows.Shapes.Rectangle Dashed(double width,double height,double radius)=>new()
+    {
+        Width=width,Height=height,RadiusX=radius,RadiusY=radius,Fill=UI.Brush("#26FFFFFF"),Stroke=Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#C8FFFFFF"),
+        StrokeThickness=1.2,StrokeDashArray=new([3.2,2.6]),IsHitTestVisible=false
+    };
+}
+
 // A scene taller than the card is scaled as a whole so nothing is cut off.
 internal sealed class FittedScene : Viewbox
 {
@@ -54,6 +96,7 @@ public sealed partial class SettingsWindow
     // full scenes that already paint a desktop are left as they are.
     private FrameworkElement StageForCard(FrameworkElement scene)
     {
+        if(scene is CardScene card){card.Height=CardSceneHeight;return card;}
         if(scene is StagedScene or FittedScene||!UsesDesktopPreviewRail(current)||appearanceRailScroll==null)return scene;
         // Until the card has been laid out there is no reliable width to judge by.
         double width=Math.Max(appearanceRailScroll.ActualWidth,appearanceRail?.ActualWidth??0)-2;

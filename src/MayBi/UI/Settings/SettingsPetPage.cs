@@ -26,12 +26,15 @@ public sealed partial class SettingsWindow
         var rowGroup=new Dictionary<string,string>(StringComparer.Ordinal);
         var navs=new Dictionary<string,Button>(StringComparer.Ordinal);
 
-        var orb=PetOrb(s,210);
+        var orb=PetOrb(s,236);
         var caption=UI.Text("",13,SettingsTheme.Bone);
         void Describe()
         {
             orb.ReduceMotion=s.ReduceMotion||s.PetEditorReduceMotion;
             orb.ApplyPetSettings();
+            if(petTab=="sleep"){caption.Text=Localization.Text(spark?"Spark is asleep":"The pet is asleep");return;}
+            if(petTab=="scenes"&&spark){caption.Text=Localization.Text("Scene: playing with a ball");return;}
+            if(petTab=="reactions"&&spark){caption.Text=Localization.Text("Reaction: glad to see you");return;}
             string name=Localization.Text(PetCharacters.Caption(s.PetCharacter));
             caption.Text=spark&&s.PetSparkAccessories&&orb.SparkAccessory is {Length:>0} worn&&worn!="None"
                 ?name+" · "+Localization.Text(SparkAccessories.Caption(worn)):name;
@@ -82,11 +85,11 @@ public sealed partial class SettingsWindow
         {
             var copy=s.CopyForPetPreview();
             copy.SelectPetCharacter(id);
-            var tile=PetTile(PetOrb(copy,76),PetCharacters.Caption(id),null,id==s.PetCharacter,()=>
+            var tile=PetTile(PetScene(CharacterTint(id),104,(PetOrb(copy,82),0,4)),PetCharacters.Caption(id),null,id==s.PetCharacter,()=>
             {
                 if(id==Draft.PetCharacter)return;
                 Draft.SelectPetCharacter(id);Save();QueueAppearanceRebuild();
-            });
+            },captionLeft:true);
             if(id==s.PetCharacter)Identify(tile,"character","character");
             who.Children.Add(tile);
         }
@@ -96,17 +99,12 @@ public sealed partial class SettingsWindow
         string[] moods=spark?["Calm","Happy","Curious"]:["Calm","Happy"];
         var character=new StackPanel();
         character.Children.Add(PageCard("Character¦pet tab",
-            CardBlock("Who lives in the island","",who),
+            CardBlock("Who lives in the island","Point at one and the character comes alive.",who),
             Row("Pet mood","Choose the expression your pet shows at rest.",Segments("character","mood","Pet mood",moods,moods,s.PetEditorMood,v=>s.PetEditorMood=v)),
             Row("Follow the cursor","Spark turns her head and looks toward the cursor.",Toggle("character","sparkPointer","Follow the cursor",s.PetSparkFollowPointer,v=>s.PetSparkFollowPointer=v),spark),
             Row("Idle animation","Spark moves gently while resting in the island.",Toggle("character","sparkIdle","Idle animation",s.PetSparkIdleMotion,v=>s.PetSparkIdleMotion=v),spark),
             Row("Pet body color","Choose a color for the character body.",color,!spark),
-            Row("Small hat","Adds a hat to the selected character.",Toggle("character","hat","Small hat",s.PetEditorHat,v=>s.PetEditorHat=v),!spark),
-            Row("Reduce pet motion","Limits movement in the character reactions.",Toggle("character","petReduced","Reduce pet motion",s.PetEditorReduceMotion,v=>s.PetEditorReduceMotion=v)),
-            Row("Reset this pet","Restore the selected pet’s default preferences.",Action("character","resetPet","Reset this pet","Restore",()=>
-            {
-                Draft.ResetCurrentPetPreferences();Save();QueueAppearanceRebuild();
-            }))));
+            Row("Small hat","Adds a hat to the selected character.",Toggle("character","hat","Small hat",s.PetEditorHat,v=>s.PetEditorHat=v),!spark)));
         groups["character"]=character;
 
         // ---- Accessories
@@ -134,6 +132,9 @@ public sealed partial class SettingsWindow
                     else SparkAccessories.SetAutoAllowed(Draft,id,!SparkAccessories.AutoAllowed(Draft,id));
                     Save();QueueAppearanceRebuild();
                 },captionLeft:true);
+                // Pointing at a tile lets Spark on the podium try it on.
+                tile.MouseEnter+=(_,_)=>{orb.PreviewSettings=copy;orb.ApplyPetSettings();caption.Text=Localization.Text("Spark")+" · "+Localization.Text(SparkAccessories.Caption(id));};
+                tile.MouseLeave+=(_,_)=>{orb.PreviewSettings=s;Describe();};
                 if(!on)((FrameworkElement)tile.Content).Opacity=.45;
                 AutomationProperties.SetItemStatus(tile,Localization.Text(on?"On":"Off"));
                 if(!rowGroup.ContainsKey(manual?"sparkAccessory":"sparkWardrobe"))Identify(tile,"accessories",manual?"sparkAccessory":"sparkWardrobe");
@@ -147,19 +148,22 @@ public sealed partial class SettingsWindow
         {
             bool dressed=s.PetSparkAccessories;
             var master=Toggle("accessories","sparkAccessories","Seasonal accessories",dressed,v=>{s.PetSparkAccessories=v;QueueAppearanceRebuild();});
-            accessories.Children.Add(PageCard("Accessories¦pet tab",
-                Row("Seasonal accessories","Spark dresses up for holidays, the weather and the season.",master),
+            Border Master()=>Row("Seasonal accessories","Spark dresses up for holidays, the weather and the season.",master);
+            if(!dressed)accessories.Children.Add(PageCard("Accessories¦pet tab",Master()));
+            else accessories.Children.Add(PageCard("Accessories¦pet tab",
                 Row("How Spark picks an accessory","By the date and the weather, or always the one you choose.",
                     Segments("accessories","sparkAccessoryMode","How Spark picks an accessory",["Auto","Manual"],["Automatically","My choice"],s.PetSparkAccessoryMode,
-                        v=>{s.PetSparkAccessoryMode=v;QueueAppearanceRebuild();}),dressed),
+                        v=>{s.PetSparkAccessoryMode=v;QueueAppearanceRebuild();})),
+                CardBlock(manual?"Spark’s accessory":"Accessories to use",
+                    manual?"Point at one and Spark tries it on. A click keeps it.":"Point at one and Spark tries it on. A click turns it on or off.",wear)));
+            if(dressed)accessories.Children.Add(RareSettings("Rare accessory settings",manual?"1 rare setting: turn the accessories off":"4 rare settings: whole groups at once and all accessories",PageCard(null,
+                Master(),
                 Row("Holidays","A New Year hat, a heart on 14 February, a flower on 8 March and a witch hat at Halloween.",
                     Toggle("accessories","sparkHolidays","Holidays",s.PetSparkAccessoryHolidays,v=>s.PetSparkAccessoryHolidays=v),dressed&&!manual),
                 Row("Weather","Snow, rain, frost and hot sun, from MayBi’s weather for your city.",
                     Toggle("accessories","sparkWeather","Weather",s.PetSparkAccessoryWeather,v=>s.PetSparkAccessoryWeather=v),dressed&&!manual),
                 Row("Seasons","A scarf in winter, a flower in spring, a straw hat in summer and a beret in autumn.",
-                    Toggle("accessories","sparkSeasons","Seasons",s.PetSparkAccessorySeasons,v=>s.PetSparkAccessorySeasons=v),dressed&&!manual)));
-            if(dressed)accessories.Children.Add(PageCard(null,CardBlock(manual?"Spark’s accessory":"Accessories to use",
-                manual?"Spark always wears this one.":"Turn off any accessory you don’t want Spark to put on by herself.",wear)));
+                    Toggle("accessories","sparkSeasons","Seasons",s.PetSparkAccessorySeasons,v=>s.PetSparkAccessorySeasons=v),dressed&&!manual))));
         }
         groups["accessories"]=accessories;
 
@@ -167,25 +171,69 @@ public sealed partial class SettingsWindow
         var reactions=new StackPanel();
         reactions.Children.Add(PageCard("Reactions¦pet tab",
             Row("Live pet reactions","Short reactions to everyday actions in MayBi.",Toggle("reactions","petLive","Live pet reactions",s.PetLiveReactions,v=>s.PetLiveReactions=v)),
+            Row("Reduce pet motion",spark?"Spark reacts more calmly.":"Limits movement in the character reactions.",Toggle("reactions","petReduced","Reduce pet motion",s.PetEditorReduceMotion,v=>s.PetEditorReduceMotion=v))));
+        reactions.Children.Add(RareSettings("Rare pet settings","2 rare settings: the timer capsule and a reset of this pet",PageCard(null,
             Row("Timer appearance","How the countdown capsule reveals beside the character.",
-                Segments("reactions","timerLook","Timer appearance",TimerLookIds,TimerLookLabels,s.PowerTimerAppearance,v=>s.PowerTimerAppearance=v))));
+                Segments("reactions","timerLook","Timer appearance",TimerLookIds,TimerLookLabels,s.PowerTimerAppearance,v=>s.PowerTimerAppearance=v)),
+            Row("Reset this pet","Restore the selected pet’s default preferences.",Action("reactions","resetPet","Reset this pet","Restore",()=>
+            {
+                Draft.ResetCurrentPetPreferences();Save();QueueAppearanceRebuild();
+            })))));
         groups["reactions"]=reactions;
 
         // ---- Scenes
-        var timing=new StackPanel();
-        Slide(timing,"scenes","petChance","Rare scene chance",s.PetReactionChance,0,100,v=>s.PetReactionChance=(int)v,"%");
-        Slide(timing,"scenes","petPause","Pause between rare scenes",s.PetReactionCooldownSeconds,10,600,v=>s.PetReactionCooldownSeconds=(int)v,"s",10);
+        var often=ArcDialCard("Rare scene chance",s.PetReactionChance,0,100,v=>s.PetReactionChance=(int)v,"%",1);
+        var pause=ArcDialCard("Pause between rare scenes",s.PetReactionCooldownSeconds,10,600,v=>s.PetReactionCooldownSeconds=(int)v,"s",10);
+        Identify(SettingTree(often).OfType<ArcDial>().Single(),"scenes","petChance");Identify(SettingTree(pause).OfType<ArcDial>().Single(),"scenes","petPause");
         var scenes=new StackPanel();
         scenes.Children.Add(PageCard("Scenes¦pet tab",
             Row("Rare pet scenes","Occasional scenes during eligible events.",Toggle("scenes","petRare","Rare pet scenes",s.PetRareReactions,v=>s.PetRareReactions=v)),
-            CardRow(timing),
-            Row("Preview pet animations","Try sample reactions and timer phases.",Action("scenes","petAnimations","Preview pet animations","Open animation player",OpenIslandPetStudio))));
+            CardRow(DialPair(often,pause)),
+            Row("Preview pet animations","Every reaction and timer phase in turn.",Action("scenes","petAnimations","Preview pet animations","Watch¦pet",OpenIslandPetStudio))));
         groups["scenes"]=scenes;
 
+        // ---- Sleep
+        TextBox Hour(string id,string name,string value,Action<string> change)
+        {
+            var field=UI.Input(name,value);
+            field.Width=84;field.MinHeight=34;field.HorizontalContentAlignment=HorizontalAlignment.Center;field.VerticalContentAlignment=VerticalAlignment.Center;field.FontWeight=FontWeights.SemiBold;
+            UI.LocalizedName(field,name);
+            void Commit()
+            {
+                if(LocalRulePolicy.Time(field.Text.Trim(),out var time)){value=time.ToString(@"hh\:mm",System.Globalization.CultureInfo.InvariantCulture);change(value);Save();}
+                field.Text=value;
+            }
+            field.LostKeyboardFocus+=(_,_)=>Commit();
+            field.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){Commit();e.Handled=true;}};
+            return Identify(field,"sleep",id);
+        }
+        TextBlock Between(string word){var text=UI.Caption(word,13,SettingsTheme.Quiet);text.VerticalAlignment=VerticalAlignment.Center;text.Margin=new(10,0,10,0);return text;}
+        var hours=new StackPanel{Orientation=Orientation.Horizontal,Children={Between("from¦hours"),
+            Hour("petSleepStart","Falls asleep at",s.PetSleepStart,v=>s.PetSleepStart=v),Between("to¦hours"),Hour("petSleepEnd","Wakes up at",s.PetSleepEnd,v=>s.PetSleepEnd=v)}};
+        var hoursRow=Row("Sleeping hours",spark?"Alerts and timers wake her for a second.":"Alerts and timers wake the pet for a second.",hours);
+        void HoursAvailable(){hoursRow.IsEnabled=s.PetSleepEnabled;hoursRow.Opacity=s.PetSleepEnabled?1:.45;}
+        HoursAvailable();
+        var sleep=new StackPanel();
+        sleep.Children.Add(PageCard("Sleep¦pet tab",
+            Row("Sleep at night",spark?"Spark closes her eyes and does not follow the cursor.":"The pet closes its eyes and does not follow the cursor.",
+                Toggle("sleep","petSleep","Sleep at night",s.PetSleepEnabled,v=>{s.PetSleepEnabled=v;HoursAvailable();})),
+            hoursRow));
+        groups["sleep"]=sleep;
+
         // ---- Fitting room
+        var dark=new Border{IsHitTestVisible=false,Background=new RadialGradientBrush(Color.FromRgb(38,60,128),Color.FromRgb(10,16,36)){GradientOrigin=new(.5,.3),Center=new(.5,.3),RadiusX=.8,RadiusY=.9}};
+        TextBlock Snore(double size,double x,double y)=>new(){Text="z",FontSize=size,FontWeight=FontWeights.Bold,Foreground=new SolidColorBrush(Color.FromRgb(196,212,255)),
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,RenderTransform=new TranslateTransform(x,y),IsHitTestVisible=false};
+        var snore=new Grid{IsHitTestVisible=false,Children={Snore(34,100,-112),Snore(26,122,-132),Snore(18,140,-148)}};
+        var glow=new GradientStop(Color.FromArgb(54,255,214,170),0);var glowEnd=new GradientStop(Color.FromArgb(8,255,214,170),1);
         void Show(string group)
         {
             petTab=group;
+            bool night=group=="sleep";
+            orb.Asleep=night;dark.Visibility=snore.Visibility=night?Visibility.Visible:Visibility.Collapsed;
+            glow.Color=night?Color.FromArgb(120,120,160,255):Color.FromArgb(54,255,214,170);glowEnd.Color=night?Color.FromArgb(10,120,160,255):Color.FromArgb(8,255,214,170);
+            Describe();
+            if(group=="reactions")orb.PlayPetCue(PetCue.Menu);else if(group=="scenes")orb.PlayPetCue(PetCue.IdlePlay);
             foreach(var pair in groups)pair.Value.Visibility=pair.Key==group?Visibility.Visible:Visibility.Collapsed;
             foreach(var pair in navs)MarkTile(pair.Value,pair.Key==group);
         }
@@ -202,19 +250,30 @@ public sealed partial class SettingsWindow
         TextBlock Heart(double size){var mark=new TextBlock{Text="\u2665",FontSize=size,Foreground=new SolidColorBrush(Color.FromRgb(255,214,224))};return mark;}
         var ball=new Ellipse{Width=20,Height=20,Fill=new RadialGradientBrush(Color.FromRgb(255,150,130),Color.FromRgb(214,64,58)){GradientOrigin=new(.35,.3)}};
         var left=new StackPanel();
-        left.Children.Add(Nav("character","Character¦pet tab",PetScene(Color.FromRgb(122,92,170),122,
-            (Still(Other("Cat"),42),-32,-22),(Still(Other("Ghost"),42),32,-22),(Still(Other("Spark"),84),0,14))));
-        left.Children.Add(Nav("accessories","Accessories¦pet tab",PetScene(Color.FromRgb(196,116,58),122,(Still(Wearing(s,"Witch"),96),0,6))));
+        left.Children.Add(Nav("character","Character¦pet tab",PetScene(Color.FromRgb(122,92,170),94,
+            (Still(Other("Cat"),38),-34,-16),(Still(Other("Ghost"),38),34,-16),(Still(Other("Spark"),72),0,10))));
+        left.Children.Add(Nav("accessories","Accessories¦pet tab",PetScene(Color.FromRgb(196,116,58),94,(Still(Wearing(s,"Witch"),82),0,4))));
+        left.Children.Add(Nav("reactions","Reactions¦pet tab",PetScene(Color.FromRgb(176,72,104),94,
+            (Still(s,72),0,10),(Heart(20),-34,-24),(Heart(16),32,-28),(Heart(12),38,-8))));
         var right=new StackPanel();
-        right.Children.Add(Nav("reactions","Reactions¦pet tab",PetScene(Color.FromRgb(176,72,104),122,
-            (Still(s,84),0,14),(Heart(22),-34,-34),(Heart(18),30,-38),(Heart(13),36,-14))));
-        right.Children.Add(Nav("scenes","Scenes¦pet tab",PetScene(Color.FromRgb(38,128,122),122,(Still(s,80),-12,14),(ball,34,-28))));
+        var dozing=Still(s,72);dozing.Asleep=true;
+        TextBlock Zed(double size){var z=Snore(size,0,0);return z;}
+        var moon=new Path{Data=Geometry.Parse("M9,0 A9,9 0 1 0 18,11 A7,7 0 0 1 9,0 Z"),Fill=new SolidColorBrush(Color.FromRgb(255,224,150))};
+        right.Children.Add(Nav("sleep","Sleep¦pet tab",PetScene(Color.FromRgb(58,84,168),94,(dozing,0,10),(moon,-36,-26),(Zed(15),30,-20),(Zed(11),39,-29))));
+        right.Children.Add(Nav("scenes","Scenes¦pet tab",PetScene(Color.FromRgb(38,128,122),94,(Still(s,70),-10,10),(ball,32,-20))));
+        var random=PetTile(PetScene(Color.FromRgb(104,102,96),94,(Die(),0,0)),"Random¦pet",null,false,()=>
+        {
+            Draft.RandomizePetLook(Random.Shared);petTab=Draft.PetCharacter=="Spark"?"accessories":"character";Save();QueueAppearanceRebuild();
+        });
+        UI.LocalizedName(random,"Random look");random.ToolTip=Localization.Text("Another look by chance");random.Margin=new(0,0,0,12);
+        AutomationProperties.SetAutomationId(random,"pet-random");
+        right.Children.Add(random);
 
         var light=new Polygon
         {
             Points=[new(96,0),new(204,0),new(300,310),new(0,310)],IsHitTestVisible=false,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,
-            Fill=new LinearGradientBrush(Color.FromArgb(54,255,214,170),Color.FromArgb(8,255,214,170),90),
+            Fill=new LinearGradientBrush(new GradientStopCollection{glow,glowEnd},90),
             Effect=new System.Windows.Media.Effects.BlurEffect{Radius=28}
         };
         Ellipse Disc(double bottom,Brush fill,Brush? edge)=>new()
@@ -241,8 +300,8 @@ public sealed partial class SettingsWindow
             stroke.Content=words;stroke.Background=SettingsTheme.NeutralAccent;stroke.Padding=new(18,8,18,8);
             MayFinderAppearance.Preserve(stroke);
         }
-        var stage=new Border{Height=348,CornerRadius=new(24),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=PetStudio.EmbeddedStageSurface(),
-            ClipToBounds=true,Child=new Grid{Children={light,side,rim,top,orb,chip,stroke}}};
+        var stage=new Border{Height=417,CornerRadius=new(24),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=PetStudio.EmbeddedStageSurface(),
+            ClipToBounds=true,Child=new Grid{Children={dark,light,side,rim,top,orb,snore,chip,stroke}}};
         AutomationProperties.SetAutomationId(stage,"pet-stage");
         MayFinderAppearance.Preserve(stage);
 
@@ -274,6 +333,28 @@ public sealed partial class SettingsWindow
         copy.SelectPetCharacter("Spark");
         copy.PetSparkAccessories=true;copy.PetSparkAccessoryMode="Manual";copy.PetSparkAccessory=accessory;
         return copy;
+    }
+
+    private static Color CharacterTint(string id)=>id switch
+    {
+        "Spark"=>Color.FromRgb(126,82,60),"Cat"=>Color.FromRgb(140,104,60),"Ghost"=>Color.FromRgb(100,80,156),_=>Color.FromRgb(62,96,148)
+    };
+
+    // A die with three visible sides, for the button that picks a look by chance.
+    private static FrameworkElement Die()
+    {
+        var sheet=new Canvas{Width=52,Height=58};
+        void Side(string path,string color)=>sheet.Children.Add(new Path{Data=Geometry.Parse(path),Fill=UI.Brush(color),Stroke=UI.Brush(color),StrokeThickness=2,StrokeLineJoin=PenLineJoin.Round});
+        void Pip(double x,double y,double skew,double w=6.4,double h=6.4)
+        {
+            var pip=new Ellipse{Width=w,Height=h,Fill=UI.Brush("#2A2724"),RenderTransformOrigin=new(.5,.5),RenderTransform=new SkewTransform(0,skew)};
+            Canvas.SetLeft(pip,x-w/2);Canvas.SetTop(pip,y-h/2);sheet.Children.Add(pip);
+        }
+        Side("M26,2 L50,14 L26,27 L2,14 Z","#FAF8F4");Side("M2,15 L25.6,28 L25.6,56 L2,43 Z","#D8D3CB");Side("M50,15 L26.4,28 L26.4,56 L50,43 Z","#B9B3AA");
+        Pip(26,14.4,0,8.5,4.8);
+        foreach(var (x,y) in new[]{(8d,24.5),(19.5,47.5)})Pip(x,y,28,5,6.4);
+        foreach(var (x,y) in new[]{(32.5,32.5),(38.2,35.6),(44,38.8)})Pip(x,y,-28,5,6.4);
+        return sheet;
     }
 
     private static Color AccessoryTint(string id)=>id switch

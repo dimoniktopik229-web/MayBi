@@ -64,10 +64,10 @@ public sealed partial class SettingsWindow
                 s.ForcedHidePass=ForcedHidePolicy.JoinPass(chosen);
             }));
         }
-        var name=UI.Caption("Forced hiding",12,UI.Muted);
+        var choice=new StackPanel{Tag=PageCardBody,Children={UI.Caption("Forced hiding",12,UI.Muted),mode}};
         return
         [
-            PageCard("When to hide",name,mode,what),
+            PageCard("When to hide",choice,what),
             PageCard("While MayBi is hidden",
                 Check("Hide the dock, MayFinder and capsules",s.ForcedHideSurfaces,v=>s.ForcedHideSurfaces=v),
                 CardBlock("Who gets through","These alerts arrive at once, the rest wait until you are back.",pass))

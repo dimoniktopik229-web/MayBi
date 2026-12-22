@@ -403,9 +403,10 @@ public sealed partial class SettingsWindow
     }
 
     // A card groups rows by meaning under a short heading in the accent colour; a hairline parts the rows.
+    private static readonly object PageCardBody=new();
     private static Border PageCard(string? title,params UIElement[] rows)
     {
-        var body=new StackPanel();
+        var body=new StackPanel{Tag=PageCardBody};
         if(title!=null)
         {
             var heading=UI.Text(Localization.Text(title).ToUpper(System.Globalization.CultureInfo.CurrentCulture),11,SettingsTheme.NeutralAccent);

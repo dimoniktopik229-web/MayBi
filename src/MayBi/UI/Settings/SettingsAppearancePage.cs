@@ -125,6 +125,9 @@ public sealed partial class SettingsWindow
             new("petRare","Rare pet scenes","Occasional scenes during eligible events.","star",Art:"tile-automatic-activity"),
             new("petChance","Rare scene chance","Chance at each eligible event after the cooldown.","dice",true,"tile-appearance-controls"),
             new("petPause","Pause between rare scenes","How long before another rare scene can appear.","hourglass",true,"tile-quiet-hours"),
+            new("petSleep","Sleep at night","Spark closes her eyes and does not follow the cursor.","moon",Art:"tile-quiet-hours"),
+            new("petSleepStart","Falls asleep at","Alerts and timers wake her for a second.","clock",Art:"tile-quiet-hours"),
+            new("petSleepEnd","Wakes up at","Alerts and timers wake her for a second.","clock",Art:"tile-quiet-hours"),
             new("timerLook","Timer appearance","How the countdown capsule reveals beside the character.","nav-focus",Art:"tile-stopwatch")
         ])
     ];

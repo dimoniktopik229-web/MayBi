@@ -70,7 +70,7 @@ public sealed partial class SettingsWindow
                     ("Thin strip","Opens when you point at it",MiniIsland(.5,shape:"Strip"))
                 },index=>s.GetIslandShape()==shapes[index],index=>{s.SetIslandShape(shapes[index]);Save();composer.Select("radius");},"layout-control:shape");
                 var shapeBlock=new Border{Child=new StackPanel{Children={shapeHead,shapeTiles}},Padding=new(2,10,0,2),Background=Brushes.Transparent};
-                var show=UI.CaptionButton("Show¦on screen",()=>app.ShowIslandOnScreen(s));
+                var show=PagePill("Show¦on screen",()=>app.ShowIslandOnScreen(s));
                 AutomationProperties.SetAutomationId(show,"layout-control:show");
 
                 var camera=LayoutTile("Camera","Green dot on the island",MiniIsland(.5,dot:PrivacyDotPolicy.ColorFor(true),wide:true),s.PrivacyDotEnabled,"layout-control:privacy");
@@ -118,6 +118,10 @@ public sealed partial class SettingsWindow
             {
                 var width=LayoutDial(composer,editors,"panelWidth","Manual width","Used when automatic size is off.",s.PanelWidth,300,960,"px",v=>s.PanelWidth=v);
                 var height=LayoutDial(composer,editors,"panelHeight","Manual height","Extra content scrolls inside.",s.PanelMaxHeight,240,1100,"px",v=>s.PanelMaxHeight=v);
+                // The manual numbers wait until automatic sizing is off; they stay editable meanwhile.
+                void Wait(){width.Opacity=height.Opacity=s.PanelAutoHeight?.5:1;}
+                Wait();
+                if(SettingTree(editors["auto"].View).OfType<CheckBox>().FirstOrDefault() is {} automatic){automatic.Checked+=(_,_)=>Wait();automatic.Unchecked+=(_,_)=>Wait();}
                 return
                 [
                     LayoutCard("Panel¦card",composer.Row("compact"),composer.Row("auto"),DialPair(width,height)),
@@ -130,11 +134,18 @@ public sealed partial class SettingsWindow
             case "Hover preview":
                 return [LayoutCard("Size on hover¦card",composer.Row("hoverWidth"),composer.Row("hoverHeight"))];
             case "Display":
+            {
+                // The chosen screen matters only in its own mode; picking one there switches to that mode.
+                var chosen=composer.Row("monitor");
+                void Use()=>chosen.Opacity=s.DisplayMode=="Selected"?1:.5;
+                Use();
+                if(editors["display"].View is ComboBox mode)mode.SelectionChanged+=(_,_)=>Use();
                 return
                 [
-                    LayoutCard("Which screen¦card",composer.Row("display"),composer.Row("monitor")),
+                    LayoutCard("Which screen¦card",composer.Row("display"),chosen),
                     LayoutCard("Moving¦card",composer.Row("slide"),composer.Row("slideDuration"))
                 ];
+            }
             case "Dock placement":
             {
                 var vertical=LayoutDial(composer,editors,"vertical","Along the edge","Higher or lower along the side.",s.DockVertical,0,100,"%",v=>s.DockVertical=v);
@@ -167,6 +178,7 @@ public sealed partial class SettingsWindow
         MayFinderAppearance.Preserve(heading);
         var body=new StackPanel{Children={heading}};
         foreach(var part in parts)body.Children.Add(part);
+        DropLastLine(parts.LastOrDefault(part=>part.Visibility==Visibility.Visible));
         var card=new Border{Child=body,CornerRadius=new(18),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=SettingsTheme.Card,Padding=new(16,12,16,12),Margin=new(0,8,0,8)};
         MayFinderAppearance.Preserve(card);
         return card;

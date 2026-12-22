@@ -31,6 +31,7 @@ internal static partial class PanelSettingPreviewScene
     {
         if(entry.Category=="MayFinder"&&entry.Key is "MayFinderMonitoringDirection" or "MayFinderMonitoringJoined")
             return MonitoringLayoutPreview.Create(shared);
+        if(entry.Section=="Floating widget visibility")return VisibilityScene(shared);
         var panel=new StackPanel();
         bool nativePanel=(entry.Category is "MayDock" or "MayStage")&&
             entry.Key is not ("MayDockFileDropEnabled" or "MayDockLibraryAutoRefresh" or "MayStageAppPreferences");
@@ -60,7 +61,6 @@ internal static partial class PanelSettingPreviewScene
         {
             _ when entry.Category=="MayFinder"=>DrawFinder(picture,entry.Key,shared,value),
             _ when entry.Category is "StartMenu" or "StartPet"=>DrawStart(picture,entry.Key,shared,value,source),
-            _ when entry.Section=="Floating widget visibility"=>DrawFinderVisibility(picture,entry.Key,shared),
             _ when entry.Category=="Notifications"=>DrawNotification(picture,entry,shared,value),
             "CaptureRecordingReserveMiB" or "CaptureRecordingWarningMinutes"=>DrawRecordingSpace(picture,entry.Key,shared),
             "MayDockIndependentDisplays" or "DisplayProfile" or "MayDockMonitor" or "MayStageMonitor"=>DrawDisplays(picture,entry,shared,surface,source),

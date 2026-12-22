@@ -252,9 +252,15 @@ public sealed partial class SettingsWindow
         choice.ItemContainerStyle=style;
     }
 
+    private static readonly object RowLine=new();
+    private static void DropLastLine(UIElement? row)
+    {
+        if(row is Border {Child:Grid body})foreach(var line in body.Children.OfType<Border>().Where(part=>ReferenceEquals(part.Tag,RowLine)))line.Visibility=Visibility.Collapsed;
+    }
+
     private Border RowFrame(UIElement content)
     {
-        var divider=new Border{Height=1,Margin=new(RowTextInset,0,0,0),VerticalAlignment=VerticalAlignment.Bottom,Background=NeutralRowDivider(),IsHitTestVisible=false};
+        var divider=new Border{Height=1,Margin=new(RowTextInset,0,0,0),VerticalAlignment=VerticalAlignment.Bottom,Background=NeutralRowDivider(),IsHitTestVisible=false,Tag=RowLine};
         MayFinderAppearance.Preserve(divider);
         var body=new Grid{MinHeight=64+RowDensity};
         var inner=new Border{Child=content,Padding=new(0,9+RowDensity/2,0,9+RowDensity/2),VerticalAlignment=VerticalAlignment.Center};

@@ -196,6 +196,7 @@ internal sealed class GeometrySettingsPreview : Grid
             monitorSecond=true;
         }
         else if(layoutContext&&MonitorScene)monitorSecond=secondaryDisplay;
+        if(changed)ArrangePreview();
         Render(showFollow||changed&&category=="Motion",showFollow?MonitorFollowPolicy.PointerDwellMs:0);
     }
 
@@ -233,9 +234,10 @@ internal sealed class GeometrySettingsPreview : Grid
         viewport.BorderThickness=new(overlay?0:1);
         // The island floats over one sharp wallpaper filling the card, instead of a framed close-up.
         ambient.Visibility=overlay?Visibility.Collapsed:Visibility.Visible;
-        view.Margin=overlay?EdgeScene?new(0,12,0,12):new(0,46*Accessibility.TextScale,0,0):new(0);
+        // The island hangs from the very top of the card, exactly as on a screen; whole screens keep a little air.
+        view.Margin=overlay&&(EdgeScene||MonitorScene)?new(0,12,0,12):new(0);
         viewport.Background=overlay?Wallpaper:Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#101215");
-        if(!MonitorScene)desktop.Background=overlay&&!Accessibility.HighContrast?null:Wallpaper;
+        desktop.Background=DesktopFill;
         RevealControls();
     }
 
@@ -302,6 +304,8 @@ internal sealed class GeometrySettingsPreview : Grid
         phases.Add(button);toolbar.Children.Add(button);
     }
 
+    // In the card an island or a pair of screens stands on the card's own wallpaper; only the edge scene is a screen itself.
+    private Brush? DesktopFill=>overlayCard&&!EdgeScene&&!Accessibility.HighContrast?null:MonitorScene?SettingsTheme.Card:Wallpaper;
     private bool MonitorScene=>selection is "display" or "monitor" or "slide" or "slideDuration";
     private bool ManualPanelExample=>selection is "panelWidth" or "panelHeight";
     private bool CloseUp=>!MonitorScene&&!CanMove&&!EdgeScene&&(magnified??true);
@@ -317,14 +321,14 @@ internal sealed class GeometrySettingsPreview : Grid
         {
             string name=edge=="Floating"?"Apart from the edge":edge;
             bool chosen=s.DockEdge==edge,side=edge is "Left" or "Right";
-            var word=SceneText(name+(edge=="Floating"?"":"¦edge"),20);word.TextAlignment=TextAlignment.Center;word.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=8,ShadowDepth=0,Opacity=.8};
+            var word=SceneText(name+(edge=="Floating"?"":"¦edge"),29);word.TextAlignment=edge switch{"Left"=>TextAlignment.Left,"Right"=>TextAlignment.Right,_=>TextAlignment.Center};word.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=8,ShadowDepth=0,Opacity=.8};
             var slot=UI.Button(L(name),()=>PickEdge?.Invoke(edge));
             slot.Template=EdgeSlotTemplate(chosen);slot.Width=width;slot.Height=height;slot.Cursor=Cursors.Hand;slot.Content=null;
             Id(slot,"layout-control:edge-"+edge);AutomationProperties.SetName(slot,L(name));AutomationProperties.SetItemStatus(slot,chosen?L("Selected"):"");
             At(edgeSlots,slot,x,y);
             word.Width=side?150:width;word.IsHitTestVisible=false;
             if(chosen&&!side)continue;
-            At(edgeSlots,word,edge switch{"Left"=>70,"Right"=>740,_=>x},edge switch{"Top"=>62,"Bottom"=>446,"Floating"=>256,_=>256});
+            At(edgeSlots,word,edge switch{"Left"=>78,"Right"=>732,_=>x},edge switch{"Top"=>62,"Bottom"=>436,_=>250});
         }
     }
     private static ControlTemplate EdgeSlotTemplate(bool chosen)
@@ -389,7 +393,7 @@ internal sealed class GeometrySettingsPreview : Grid
     {
         if(draft is not {} s)return;
         backdrop.Children.Clear();waves.Clear();content.Children.Clear();sceneScroll=null;
-        desktop.Background=MonitorScene?SettingsTheme.Card:overlayCard&&!EdgeScene&&!Accessibility.HighContrast?null:Wallpaper;
+        desktop.Background=DesktopFill;
         if(MonitorScene)DrawMonitors();else
         {
             // In the preview card the island sits on the card's own wallpaper: a tinted desktop there shows as a seam.
@@ -532,15 +536,19 @@ internal sealed class GeometrySettingsPreview : Grid
 
     private void DrawMonitors()
     {
+        if(overlayCard&&!Accessibility.HighContrast)At(backdrop,new Border{Width=4000,Height=1600,Background=UI.Brush("#730A0E14"),IsHitTestVisible=false},-1500,-500);
         foreach(int index in new[]{0,1})
         {
             double x=index==0?24:504;
-            var screen=new Border{Width=432,Height=270,CornerRadius=new(10),Background=Wallpaper,BorderBrush=SettingsTheme.Line,BorderThickness=new(3),ClipToBounds=true};At(backdrop,screen,x,92);
-            var name=SceneText(index==0?"Display 1 · example":"Display 2 · example",23,SettingsTheme.Bone);At(backdrop,name,x+12,380);
-            At(backdrop,new Border{Width=58,Height=30,Background=SettingsTheme.Line,CornerRadius=new(4)},x+187,362);
-            At(backdrop,new Border{Width=112,Height=7,Background=SettingsTheme.Line,CornerRadius=new(4)},x+160,391);
+            // A dark bezel around the wallpaper; the island itself is drawn over whichever screen hosts it.
+            At(backdrop,new Border{Width=448,Height=286,CornerRadius=new(16),Background=UI.Brush("#0B0C0E"),BorderBrush=UI.Brush("#33FFFFFF"),BorderThickness=new(1)},x-8,84);
+            At(backdrop,new System.Windows.Shapes.Rectangle{Width=432,Height=270,RadiusX=9,RadiusY=9,Fill=Wallpaper},x,92);
+            var name=SceneText(index==0?"Display 1 · primary":"Display 2¦screen",20);name.Width=448;name.TextAlignment=TextAlignment.Center;At(backdrop,name,x-8,378);
+            // Where the island would stand if the pointer moved to this screen.
+            if(draft is {} s&&s.DisplayMode=="Follow"&&ExampleEdge(s)=="Top")
+                At(backdrop,new System.Windows.Shapes.Rectangle{Width=Math.Min(420,s.Width*.45),Height=Math.Max(12,s.Height*.45),RadiusX=6,RadiusY=6,Fill=UI.Brush("#26FFFFFF"),
+                    Stroke=UI.Brush("#C8FFFFFF"),StrokeThickness=1.6,StrokeDashArray=new([3,2.4])},x+216-Math.Min(420,s.Width*.45)/2,94);
         }
-        var title=SceneText("Synthetic displays · no monitor settings are changed",22,SettingsTheme.Bone);title.Width=900;title.TextAlignment=TextAlignment.Center;At(backdrop,title,30,32);
     }
 
     private void DrawProfileContents()
@@ -587,10 +595,12 @@ internal sealed class GeometrySettingsPreview : Grid
         AutomationProperties.SetName(zoom,L(label));
         if(!close)
         {
+            // Two screens side by side need only the band they stand in.
+            bool band=MonitorScene&&overlayCard;
             camera.Width=ScreenWidth;
-            camera.Height=ScreenHeight;
+            camera.Height=band?350:ScreenHeight;
             Canvas.SetLeft(desktop,0);
-            Canvas.SetTop(desktop,0);
+            Canvas.SetTop(desktop,band?-72:0);
             return;
         }
         double scale=DesktopScale;
@@ -600,7 +610,7 @@ internal sealed class GeometrySettingsPreview : Grid
         if(closeUpExtent.Width<islandWidth+16||closeUpExtent.Height<islandHeight+16)
             closeUpExtent=new(
                 Math.Min(ScreenWidth,Math.Max(Math.Max(closeUpExtent.Width,islandWidth+44),320)),
-                Math.Min(ScreenHeight,Math.Max(Math.Max(closeUpExtent.Height,islandHeight+42),114)));
+                Math.Min(ScreenHeight,Math.Max(Math.Max(closeUpExtent.Height,islandHeight+42),140)));
         camera.Width=closeUpExtent.Width;
         camera.Height=closeUpExtent.Height;
         double left=Math.Clamp(targetRect.X*scale+(islandWidth-camera.Width)/2,0,ScreenWidth-camera.Width);

@@ -11,7 +11,7 @@ public sealed partial class SettingsWindow
     private void InteractionFeatureControls()
     {
         var s=Draft;
-        var edge=new StackPanel();AddSlider(edge,"Tucked edge height",s.TuckEdge,0,12,v=>s.TuckEdge=v," px");
+        var edge=new StackPanel{Tag=PageCardBody,Margin=new(2,0,0,0)};AddSlider(edge,"Tucked edge height",s.TuckEdge,0,12,v=>s.TuckEdge=v," px");
         page.Children.Add(Section("Automatic tucking",
             PageCard("Edge¦card",Check("Always tucked",s.AlwaysTucked,v=>s.AlwaysTucked=v),edge),
             PageCard("When it leaves¦card",Check("Tuck above maximized apps",s.HideMaximized,v=>s.HideMaximized=v),HiddenOverPrograms(),Check("Tuck above fullscreen apps",s.HideFullscreen,v=>s.HideFullscreen=v))));
