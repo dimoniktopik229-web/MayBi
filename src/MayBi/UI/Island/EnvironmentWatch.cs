@@ -18,7 +18,15 @@ public sealed partial class OverlayWindow
     private bool revealOverride;
     private VisibilityCoordinator? environmentVisibility;
     private bool gameSuppressed;
-    private bool fullscreenMasked;
+    private bool fullscreenMasked,forcedAway;
+    private bool ForcedAway=>environmentVisibility?.Current is {} now&&(now.Forced&&!now.FullscreenRevealed||now.ForcedTuck)&&
+        now.Monitor==Native.ChooseScreen(app.Settings).DeviceName;
+    // The alert at the front waits, unexpired, until forced hiding ends.
+    private bool NoticeHeld=>ForcedAway&&app.Notifications.Current is {} notice&&!ForcedHidePolicy.Passes(app.Settings,notice);
+    private void PromotePassingNotice()
+    {if(ForcedAway&&!noticeShowing)app.Notifications.Promote(notice=>ForcedHidePolicy.Passes(app.Settings,notice));}
+    // Lets the island, and nothing else, out of the mask while a passing alert is on it.
+    internal bool PassingNotice=>noticeShowing;
     private readonly PetWindowReactionTracker petWindowReactions = new();
     internal bool GameSuppressed=>gameSuppressed;
     internal void SetGameVisualPause(bool paused)
@@ -45,7 +53,14 @@ public sealed partial class OverlayWindow
             if(IsMouseCaptureWithin)System.Windows.Input.Mouse.Capture(null);
         }
         fullscreenMasked=masked;
-        bool suppress=snapshot.GameOn(screen);
+        bool suppress=snapshot.GameOn(screen)&&!snapshot.ForcedTuck;
+        bool away=ForcedAway;
+        if(forcedAway!=away)
+        {
+            forcedAway=away;
+            // Alerts that waited while MayBi was hidden arrive now.
+            if(!away)Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(RefreshNotice));
+        }
         if(gameSuppressed!=suppress)
         {
             gameSuppressed=suppress;

@@ -315,7 +315,7 @@ public sealed partial class App : Application
         void ConfigureExternal()=>ExternalNotifications?.Configure(Settings.ExternalNotifications && !diagnosticMode);
         SettingsChanged+=ConfigureExternal;ConfigureExternal();
         InitializeProgress();
-        Media.Changed+=()=>PublishUpdate(RuntimeChange.Media);
+        Media.Changed+=()=>{PublishUpdate(RuntimeChange.Media);if(Settings.ForcedHideMode=="Media")VisibilityCoordinator.For(this).Request();};
         TrackColors=new TrackColorDriver(this);
         Audio.Changed+=()=>{PrivateDiagnostics.SetServiceState(DiagnosticService.Audio,Audio.Available?DiagnosticServiceState.Ready:DiagnosticServiceState.Degraded);PublishUpdate(RuntimeChange.Audio);};
         Productivity.Changed+=()=>PublishUpdate(RuntimeChange.Productivity);Calendar.Changed+=()=>PublishUpdate(RuntimeChange.Calendar);
@@ -340,6 +340,7 @@ public sealed partial class App : Application
                 if(system || !GameForegroundPaused&&overlay.NeedsAdaptiveCpuSample)Usage=Native.SystemUsage();
                 if(system)changed|=RuntimeChange.System;
                 overlay.CheckEnvironment();
+                overlay.RefreshPetSleep();
             }
             if(counter%10==0){Productivity.DisplayThumbnails.TrimIdle();AssistantPreviewCache.TrimIdle(Assistant);}
             if(counter%30==0)AssistantOrb.RefreshSparkAccessories();
@@ -442,6 +443,8 @@ public sealed partial class App : Application
         PublishSettingsUpdate();
     }
     internal string SettingsApplyError {get;private set;}="Could not apply changes. Your draft is still available.";
+    // "Show on my screen" on the Position and size page; nothing is saved.
+    internal void ShowIslandOnScreen(Settings draft)=>IslandScreenPreview.Stand(draft,overlay);
     internal bool ApplySettingsDraft(SettingsDraft draft)
     {
         SettingsSaveSucceeded=false;

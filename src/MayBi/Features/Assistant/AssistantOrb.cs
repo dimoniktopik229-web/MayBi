@@ -88,6 +88,7 @@ internal sealed partial class AssistantOrb : FrameworkElement
         blinkTimer.Tick+=(_,_)=>
         {
             if(PreviewMode||Environment.TickCount64<petGestureUntil)return;
+            if(asleep&&state==AssistantState.Idle)return;
             Blink();blinkTimer.Interval=TimeSpan.FromSeconds(2.2+(++blinks%4)*.55);
             if(state==AssistantState.Idle && (countdownMood is null or PowerCountdownMood.Calm) && !hovered && Math.Abs(lookX)<.05 && blinks%2==0)
             {
@@ -97,6 +98,19 @@ internal sealed partial class AssistantOrb : FrameworkElement
                 Animate(lean,RotateTransform.AngleProperty,lean.Angle,blinks%4==0?3:-3,0,950,130);
             }
         };
+    }
+    private bool asleep;
+    // Night hours: eyes closed, no pointer following or glances. A reaction or a
+    // conversation wakes the pet for as long as it lasts.
+    internal bool Asleep
+    {
+        get=>asleep;
+        set
+        {
+            if(asleep==value)return;asleep=value;
+            if(value)ResetInteraction();else Move(expression,ScaleTransform.ScaleYProperty,EyeScale,220);
+            Refresh();
+        }
     }
     internal bool Live {get=>live;set{if(live==value)return;live=value;InvalidateVisual();}}
     internal bool Music
@@ -125,10 +139,11 @@ internal sealed partial class AssistantOrb : FrameworkElement
     internal bool StaticAvatar {get;init;}
     internal bool TrackPointerLocally {get;set;}=true;
     internal Point Gaze=>new(gaze.X,gaze.Y);
-    private double EyeScale=>(EffectiveCountdownMood!=null?CountdownEyeHeight:state==AssistantState.Listening?34:state==AssistantState.Thinking?25:state==AssistantState.Error?23:hovered?34:30)/30d;
+    private double EyeScale=>asleep&&state==AssistantState.Idle&&!hovered&&!pressed?.12:(EffectiveCountdownMood!=null?CountdownEyeHeight:state==AssistantState.Listening?34:state==AssistantState.Thinking?25:state==AssistantState.Error?23:hovered?34:30)/30d;
     internal void LookAt(double x,double y)
     {
         if(reduceMotion||!Motion.Enabled)return;
+        if(asleep&&state==AssistantState.Idle)x=y=0;
         if(character=="Spark"&&(PreviewSettings??(Application.Current as App)?.Settings)?.PetSparkFollowPointer==false)x=y=0;
         if(Environment.TickCount64<petGestureUntil&&!hovered&&!pressed)return;
         x=Math.Clamp(double.IsFinite(x)?x:0,-1,1);y=Math.Clamp(double.IsFinite(y)?y:0,-1,1);lookX=x;
