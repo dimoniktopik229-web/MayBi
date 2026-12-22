@@ -39,10 +39,10 @@ internal sealed class CustomWidgets : IDisposable
         if (wanted != subscribed)
         {
             subscribed = wanted;
-            if (wanted) { app.Updated += Update; app.Media.Changed += Update; visibility.Changed += VisibilityChanged;app.DesktopLibraryVisibilityChanged+=RefreshVisibility;app.Calendar.Changed+=Update;if(app.Weather!=null)app.Weather.Changed+=Update; if (app.FinderWidgets is {} widgets) widgets.Updated += Update; }
-            else { app.Updated -= Update; app.Media.Changed -= Update; visibility.Changed -= VisibilityChanged;app.DesktopLibraryVisibilityChanged-=RefreshVisibility;app.Calendar.Changed-=Update;if(app.Weather!=null)app.Weather.Changed-=Update;if (app.FinderWidgets is {} widgets) widgets.Updated -= Update; }
+            if (wanted) { app.Updated += RuntimeUpdated; app.Media.Changed += MediaChanged; visibility.Changed += VisibilityChanged;app.DesktopLibraryVisibilityChanged+=RefreshVisibility;app.Calendar.Changed+=CalendarChanged;if(app.Weather!=null)app.Weather.Changed+=WeatherChanged; if (app.FinderWidgets is {} widgets) widgets.Updated += MetricsChanged; }
+            else { app.Updated -= RuntimeUpdated; app.Media.Changed -= MediaChanged; visibility.Changed -= VisibilityChanged;app.DesktopLibraryVisibilityChanged-=RefreshVisibility;app.Calendar.Changed-=CalendarChanged;if(app.Weather!=null)app.Weather.Changed-=WeatherChanged;if (app.FinderWidgets is {} widgets) widgets.Updated -= MetricsChanged; }
         }
-        VisibilityChanged(visibility.Current); Update();
+        VisibilityChanged(visibility.Current); Update(WidgetFeed.All);
     }
     private void VisibilityChanged(VisibilitySnapshot state)
     {
@@ -56,12 +56,18 @@ internal sealed class CustomWidgets : IDisposable
             card => windows.TryGetValue(card.Id, out var window) && window.ContentVisible));
         app.Weather?.SetVisible(this,app.Settings.CustomIslandWidgets.Any(c=>c.Enabled&&c.Blocks.Contains("weather")&&windows.TryGetValue(c.Id,out var w)&&w.ContentVisible));
     }
-    private void Update() { foreach (var window in windows.Values) if (window.ContentVisible) window.UpdateValues(); }
+    // Each source wakes only the cards that show something from it, and only those values are worked out again.
+    private void RuntimeUpdated()=>Update(CustomWidgetFeeds.FromRuntime(app.CurrentUpdate));
+    private void MediaChanged()=>Update(WidgetFeed.Media);
+    private void CalendarChanged()=>Update(WidgetFeed.Calendar);
+    private void WeatherChanged()=>Update(WidgetFeed.Weather);
+    private void MetricsChanged()=>Update(WidgetFeed.System);
+    private void Update(WidgetFeed feed) { if (feed == WidgetFeed.None) return; foreach (var window in windows.Values) if (window.ContentVisible) window.UpdateValues(feed); }
     public void Dispose()
     {
         if (disposed) return; disposed = true;
-        app.SettingsChanged -= Reconcile; app.Updated -= Update; app.Media.Changed -= Update; visibility.Changed -= VisibilityChanged;app.DesktopLibraryVisibilityChanged-=RefreshVisibility;app.Calendar.Changed-=Update;if(app.Weather!=null){app.Weather.Changed-=Update;app.Weather.SetVisible(this,false);}
-        if (app.FinderWidgets is {} widgets) { widgets.Updated -= Update; widgets.RegisterCustomWidgetDemand(MayFinderEdgeDemand.None); }
+        app.SettingsChanged -= Reconcile; app.Updated -= RuntimeUpdated; app.Media.Changed -= MediaChanged; visibility.Changed -= VisibilityChanged;app.DesktopLibraryVisibilityChanged-=RefreshVisibility;app.Calendar.Changed-=CalendarChanged;if(app.Weather!=null){app.Weather.Changed-=WeatherChanged;app.Weather.SetVisible(this,false);}
+        if (app.FinderWidgets is {} widgets) { widgets.Updated -= MetricsChanged; widgets.RegisterCustomWidgetDemand(MayFinderEdgeDemand.None); }
         foreach (var window in windows.Values) window.Close(); windows.Clear();
     }
 }
@@ -209,9 +215,12 @@ internal sealed class CustomWidgetWindow : StableWindow
         WidgetMenuDismissal.Attach(app,surface,menu);
         surface.ContextMenu=menu;
     }
-    internal void UpdateValues()
+    internal void UpdateValues()=>UpdateValues(WidgetFeed.All);
+    internal void UpdateValues(WidgetFeed feed)
     {
-        view?.UpdateValues(id => DisplayValue(app, id), id => MetricValue(app, id), card.AnimateFill && Motion.Enabled && !Motion.SimplifyEffects);
+        if (feed != WidgetFeed.All && (feed & CustomWidgetFeeds.Of(card.Blocks)) == 0) return;
+        Func<string,bool>? include = feed == WidgetFeed.All ? null : id => (CustomWidgetFeeds.Of(id) & feed) != 0;
+        view?.UpdateValues(id => DisplayValue(app, id), id => MetricValue(app, id), card.AnimateFill && Motion.Enabled && !Motion.SimplifyEffects, include);
     }
     internal static double? MetricValue(App app,string id)
     {
@@ -280,5 +289,37 @@ internal sealed class CustomWidgetWindow : StableWindow
         bool hide = CustomWidgetVisibility.HiddenReason(card, library, external, covered, state.GameOn(screen)) != CustomWidgetHiddenReason.None;
         if (hide) { if (IsVisible) Hide(); }
         else { if (!IsVisible) { Show(); Place(); } }
+    }
+}
+
+[Flags]
+internal enum WidgetFeed{None=0,Clock=1,System=2,Countdown=4,Media=8,Productivity=16,Calendar=32,Weather=64,All=127}
+
+// Which updates a desktop widget value depends on. An unknown value listens to everything.
+internal static class CustomWidgetFeeds
+{
+    internal static WidgetFeed Of(string id)=>id switch
+    {
+        "clock" or "bigdate" or "date" or "uptime"=>WidgetFeed.Clock,
+        "cpu" or "ram" or "gpu" or "disk" or "disk-activity" or "network" or "upload" or "battery" or "brightness"=>WidgetFeed.System|WidgetFeed.Clock,
+        "focus"=>WidgetFeed.Countdown|WidgetFeed.Clock,
+        "music"=>WidgetFeed.Media,
+        "tasks"=>WidgetFeed.Productivity,
+        "event" or "calendar-count"=>WidgetFeed.Calendar|WidgetFeed.Clock,
+        "weather"=>WidgetFeed.Weather,
+        _=>WidgetFeed.All
+    };
+    internal static WidgetFeed Of(IEnumerable<string> ids){var feed=WidgetFeed.None;foreach(string id in ids)feed|=Of(id);return feed;}
+    internal static WidgetFeed FromRuntime(RuntimeChange change)
+    {
+        if((change&RuntimeChange.Settings)!=0)return WidgetFeed.All;
+        var feed=WidgetFeed.None;
+        if((change&RuntimeChange.Clock)!=0)feed|=WidgetFeed.Clock;
+        if((change&RuntimeChange.System)!=0)feed|=WidgetFeed.System;
+        if((change&RuntimeChange.Countdown)!=0)feed|=WidgetFeed.Countdown;
+        if((change&RuntimeChange.Media)!=0)feed|=WidgetFeed.Media;
+        if((change&RuntimeChange.Productivity)!=0)feed|=WidgetFeed.Productivity;
+        if((change&RuntimeChange.Calendar)!=0)feed|=WidgetFeed.Calendar;
+        return feed;
     }
 }
