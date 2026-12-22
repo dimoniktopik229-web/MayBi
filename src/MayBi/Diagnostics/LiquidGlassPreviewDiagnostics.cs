@@ -37,6 +37,10 @@ internal static class LiquidGlassPreviewDiagnostics
             check($"Lens preview at strength {strength} drawn in {started.ElapsedMilliseconds} ms",scene.PixelWidth==Width);
             Save(scene,Path.Combine(directory,$"lens-s{strength:000}.png"));
         }
+        Save(Scene(wallpaper,60,live:true),Path.Combine(directory,"lens-live-s060.png"));
+        var frame=System.Diagnostics.Stopwatch.StartNew();
+        for(int i=0;i<10;i++)LiquidGlass.LiveFrame(wallpaper,"Fill",1,Width,Height);
+        check($"Reading a frame of a live wallpaper takes {frame.ElapsedMilliseconds/10.0:0.0} ms",true);
         // How long the dock's lens takes on its own, the panel that is redrawn most.
         var timer=System.Diagnostics.Stopwatch.StartNew();
         for(int i=0;i<3;i++)LiquidGlass.PreviewBend(wallpaper,Panels[0].Area,Panels[0].Radius,.6);
@@ -46,7 +50,7 @@ internal static class LiquidGlassPreviewDiagnostics
         return Task.CompletedTask;
     }
 
-    private static BitmapSource Scene(BitmapSource wallpaper,int strength)
+    private static BitmapSource Scene(BitmapSource wallpaper,int strength,bool live=false)
     {
         var visual=new DrawingVisual();
         using(var dc=visual.RenderOpen())
@@ -55,7 +59,7 @@ internal static class LiquidGlassPreviewDiagnostics
             var veil=new LinearGradientBrush(Color.FromArgb(178,45,47,49),Color.FromArgb(166,26,28,30),45);veil.Freeze();
             foreach(var (_,area,radius,kind) in Panels)
             {
-                var bent=LiquidGlass.PreviewBend(wallpaper,area,radius,strength/100.0);
+                var bent=live?LiquidGlass.PreviewLiveBend(wallpaper,area,radius,strength/100.0):LiquidGlass.PreviewBend(wallpaper,area,radius,strength/100.0);
                 var contour=new RectangleGeometry(area,radius,radius);contour.Freeze();
                 dc.PushClip(contour);dc.DrawImage(bent,area);dc.Pop();
                 dc.PushOpacity(.22);dc.DrawGeometry(veil,null,contour);dc.Pop();

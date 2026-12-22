@@ -79,6 +79,16 @@ internal sealed class WallpaperController:IDisposable
         if(active?.Surface.SharedImage is not {} image)return null;
         return(image,active.Assignment.Placement);
     }
+    // What the glass lens shows instead of the Windows desktop picture: the running wallpaper of a display.
+    // A MayBi still picture is already the Windows wallpaper, so it is read from there.
+    internal LensWallpaper? LensPicture(System.Drawing.Rectangle bounds)
+    {
+        var active=videos.Values.FirstOrDefault(video=>video.Monitor.Bounds==bounds&&video.Surface.Alive);
+        if(active==null||active.Entry.Kind=="Image")return null;
+        string? cover=WallpaperLibraryService.HasCover(active.Entry)&&!WallpaperLibraryService.IsAnimatedCover(active.Entry.PreviewPath)?active.Entry.PreviewPath:null;
+        return new(active.Entry.Id+"|"+active.Assignment.Placement+"|"+active.Assignment.Brightness,active.Surface.Snapshot.Opened?active.Surface.SharedImage:null,
+            cover,active.Assignment.Placement,WallpaperRenderOptions.Brightness(active.Assignment.Brightness));
+    }
     internal string PlaybackStatus {get;private set;}="No MayBi video wallpapers are running.";
     internal string EnginePath=>settings.WallpaperEnginePath;
     internal WallpaperController(Settings settings,Action<Exception> log,IWallpaperDesktop? desktop=null,WallpaperEngineClient? engine=null,string? runtimeStatusPath=null,Action? persistSceneSettings=null)
