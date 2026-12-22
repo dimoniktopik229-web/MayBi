@@ -160,6 +160,7 @@ internal sealed partial class MayDockWindow:DockSurface
         surface.MouseEnter+=(_,e)=>{if(!Dragging&&!dragOver)UpdateMagnification(e.GetPosition(line));};
         surface.MouseMove+=(_,e)=>{if(!Dragging&&!dragOver)UpdateMagnification(e.GetPosition(line));};
         surface.MouseRightButtonUp+=(_,e)=>{if(!e.Handled){OpenDockMenu(surface);e.Handled=true;}};
+        QuickSettingsMenu.AltClick(this,()=>app.Settings.AltClickSettings,()=>{if(!coordinator.Fixture)coordinator.OpenSettings(this);});
         Configure();
         TrackColorDriver.EngagementChanged+=TrackColorsChanged;Closed+=(_,_)=>TrackColorDriver.EngagementChanged-=TrackColorsChanged;
     }

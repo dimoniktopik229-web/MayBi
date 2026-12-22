@@ -11089,5 +11089,21 @@
   "Along the edge": "По вертикали",
   "Higher or lower along the side.": "Выше или ниже вдоль края.",
   "From the edge": "Отступ от края",
-  "How far the island stands from the frame.": "Насколько остров отходит от рамки."
+  "How far the island stands from the frame.": "Насколько остров отходит от рамки.",
+  "All island settings…": "Все настройки острова…",
+  "All capsule settings…": "Все настройки капсул…",
+  "Tuck away to the edge": "Прятать к краю",
+  "Pet on the island": "Питомец",
+  "Hide left capsule near windows": "Прятать левую капсулу у окон",
+  "Hide right capsule near windows": "Прятать правую капсулу у окон",
+  "Smart": "Умно",
+  "On desktop": "На столе",
+  "At edge": "У края",
+  "Magnify icons": "Увеличивать значки",
+  "Move & size": "Двигать и менять размер",
+  "Right button and Alt": "Правая кнопка и Alt",
+  "Right-click menu": "Меню по правой кнопке",
+  "Right-click the island, an empty spot of the dock or a capsule for its main settings.": "Правая кнопка по острову, пустому месту дока или капсуле открывает главные настройки.",
+  "Alt + click opens settings": "Alt + клик открывает настройки",
+  "Alt + click on the island, the dock or a capsule opens its settings page.": "Alt + клик по острову, доку или капсуле открывает их страницу настроек."
 }

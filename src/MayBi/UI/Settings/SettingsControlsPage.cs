@@ -76,6 +76,9 @@ public sealed partial class SettingsWindow
             PageCard("Wheel and buttons",
                 CardBlock("What the mouse does over the island","Each action in full: what you do and what happens.",GestureGrid(wheel,middle)),
                 CardRow(step)),
+            PageCard("Right button and Alt",
+                CardRow("Right-click menu","Right-click the island, an empty spot of the dock or a capsule for its main settings.",new Border()),
+                CardRow("Alt + click opens settings","Alt + click on the island, the dock or a capsule opens its settings page.",GestureSwitch("Alt + click opens settings",s.AltClickSettings,v=>s.AltClickSettings=v))),
             PageCard("Try it¦card",CardBlock("Try a gesture","A gesture here changes nothing, it only shows what will happen.",GestureTester()))
         ];
     }

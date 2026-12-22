@@ -12,6 +12,18 @@ internal static class SettingsRowIcons
 {
     private static readonly Dictionary<string,string> Paths=new(System.StringComparer.Ordinal)
     {
+        ["Preset size"]="M3 9 H8 V15 H3 Z M10 7 H14 V17 H10 Z M16 4 H21 V20 H16 Z",
+        ["Width¦dial"]="M3 5 V19 M21 5 V19 M7 12 H17 M10 9 L7 12 L10 15 M14 9 L17 12 L14 15",
+        ["Height¦dial"]="M5 3 H19 M5 21 H19 M12 7 V17 M9 10 L12 7 L15 10 M9 14 L12 17 L15 14",
+        ["Where the island stands"]="M3 4 H21 V20 H3 Z M9 4 V6 Q9 9 12 9 Q15 9 15 6 V4",
+        ["A dot when you are seen or heard"]="M3 6 H21 V18 H3 Z M16 10 A2 2 0 1 1 15.99 10 M7 12 H11",
+        ["Where the clock stands"]="M12 3 A9 9 0 1 1 11.99 3 M12 7 V12 L16 14",
+        ["Manual width"]="M3 4 H21 V20 H3 Z M7 12 H17 M9 10 L7 12 L9 14 M15 10 L17 12 L15 14",
+        ["Manual height"]="M4 3 H20 V21 H4 Z M12 7 V17 M10 9 L12 7 L14 9 M10 15 L12 17 L14 15",
+        ["Along the edge"]="M4 3 V21 M9 9 H14 V15 H9 Z M19 4 V20 M17 6 L19 4 L21 6 M17 18 L19 20 L21 18",
+        ["From the edge"]="M3 3 V21 M13 8 H20 V16 H13 Z M5 12 H11 M7 10 L5 12 L7 14 M9 10 L11 12 L9 14",
+        ["Right-click menu"]="M4 3 L4 15 L7 12 L9 17 L11.5 16 L9.5 11 L13 11 Z M15 9 H21 V21 H15 Z M17 13 H19 M17 17 H19",
+        ["Alt + click opens settings"]="M8 8 L8 20 L11 17 L13 21 L15.5 20 L13.5 16 L17 16 Z M3 10 H5 M4 4 L6 6 M10 3 V5 M16 4 L14 6",
         ["Notification counts on icons"]="M12 5 H6 Q3 5 3 8 V18 Q3 21 6 21 H16 Q19 21 19 18 V14 M17 2 A5 5 0 1 0 17 12 A5 5 0 1 0 17 2 M16 6 L17 5 V9",
         ["Bounce when an app needs attention"]="M4 20 H20 M6 14 H18 V18 H6 Z M12 10 V3 M8 7 L12 3 L16 7",
         ["Camera and microphone indicator"]="M3 6 H15 V18 H3 Z M15 10 L21 7 V17 L15 14 M6 9 H8",

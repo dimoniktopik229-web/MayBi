@@ -58,7 +58,7 @@ internal static class MenuItemIcons
         (["monitor","мониторинг"],"widget-meter"),
         (["setting","параметр","настро"],"settings"),
         (["detail","propert","свойств","подробн"],"eye"),
-        (["open","открыть"],"arrow"),
+        (["open","открыть"],"external-link"),
         (["message","сообщ"],"chat"),
         (["category","sort","категор","сортир"],"sort-category"),
         (["usage","использ"],"activity"),

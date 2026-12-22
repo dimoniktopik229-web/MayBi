@@ -47,7 +47,7 @@ internal sealed partial class MayFinderWindow:IDisposable
   this.app=app;this.island=island;this.diagnostics=diagnostics;MayFinderGlass.Attach(traffic,18,()=>CapsuleContour(traffic));MayFinderGlass.Attach(tools,18,()=>CapsuleContour(tools));MayFinderGlass.Attach(flyout,22,PopupContour);peripheralBattery=new(app,diagnostics);panels=new(app,diagnostics,id=>ShowPanel(id),peripheralBattery,()=>lastExternal);Widgets=new(app,diagnostics,ShowPanel);InitializeEdgeMonitoring();
   Widgets.Updated+=RefreshWidgets;app.SettingsChanged+=Rebuild;app.DesktopLibraryVisibilityChanged+=LibraryVisibilityChanged;app.Updated+=RefreshRuntime;app.Notifications.Changed+=QueueNotificationHistoryRefresh;island.LocationChanged+=Position;island.SizeChanged+=Position;island.IsVisibleChanged+=IslandVisibilityChanged;
   leftDrag=new(app,traffic,"left",PositionPopup);rightDrag=new(app,tools,"right",PositionPopup);
-  leftDrag.Attach();rightDrag.Attach();
+  leftDrag.Attach();rightDrag.Attach();InitializeCapsuleQuickMenu();
   traffic.SizeChanged+=Position;tools.SizeChanged+=Position;
   foreach(var capsule in new[]{traffic,tools})capsule.SourceInitialized+=(_,_)=>{var h=new WindowInteropHelper(capsule).Handle;Native.SetWindowLong(h,-20,Native.GetWindowLong(h,-20)|0x08000080);};
   flyout.SizeChanged+=(_,_)=>PositionPopup();flyout.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape)HidePanel();};Rebuild();traffic.Show();if(!SlotVisible)traffic.Hide();UpdateRightCapsuleVisibility();Position(null,EventArgs.Empty);InitializeSmartHide();
