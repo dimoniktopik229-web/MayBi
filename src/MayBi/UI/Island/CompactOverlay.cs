@@ -118,8 +118,8 @@ public sealed partial class OverlayWindow
         scroll.Visibility=Visibility.Collapsed;compact.IsHitTestVisible=false;Motion.Fade(compact,0,80);
         PreparePeekDeck();
         peekPanel.Visibility=Visibility.Visible;peekPanel.IsHitTestVisible=true;Motion.Fade(peekPanel,1,160);
-        motion.Go(surface,IslandSurface.SurfaceWidthProperty,PeekSurfaceWidth,app.Settings.AnimationMs);
-        motion.Go(surface,IslandSurface.SurfaceHeightProperty,PeekTargetHeight,app.Settings.AnimationMs);motion.Go(surface,IslandSurface.GlassLiftProperty,1,app.Settings.AnimationMs);motion.OnComplete(()=>{});UpdatePeek();WakeLiveRendering();
+        motion.Go(surface,IslandSurface.SurfaceWidthProperty,PeekSurfaceWidth,OpenCloseSpeed.Open(app.Settings));
+        motion.Go(surface,IslandSurface.SurfaceHeightProperty,PeekTargetHeight,OpenCloseSpeed.Open(app.Settings));motion.Go(surface,IslandSurface.GlassLiftProperty,1,OpenCloseSpeed.Open(app.Settings));motion.OnComplete(()=>{});UpdatePeek();WakeLiveRendering();
     }
     private void UpdatePeek(bool refreshAmbient=true)
     {

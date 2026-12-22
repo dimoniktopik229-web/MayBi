@@ -10,6 +10,8 @@ public sealed partial class Settings
     public bool MayStageCompactStack {get;set;}
     public bool MayStageAutoSize {get;set;}=true;
     public List<string> MayStagePrivateApps {get;set;}=[];
+    // Programs whose windows never appear in the stage. Applies on every display.
+    public List<string> MayStageExcludedApps {get;set;}=[];
     public List<MayStageWindowGroup> MayStageGroups {get;set;}=[];
     // Look and arranging options apply on every display.
     public string MayStageCardStyle {get;set;}="Glass";
@@ -36,6 +38,9 @@ internal static class MayStagePolicy
     internal static string AppIdentity(DockWindow window)=>DockPinPolicy.Valid(window.Shortcut)?DockPinPolicy.Identity(window.Shortcut):"";
     internal static bool Private(Settings settings,DockWindow window)
         =>settings.MayStagePrivateApps.Contains(AppIdentity(window),StringComparer.OrdinalIgnoreCase);
+    internal static bool Shows(Settings settings,IMayDockSurfaceSettings surface,DockWindow window)
+        =>(window.Minimized?surface.MayStageIncludeMinimized:surface.MayStageIncludeOpen)&&
+          !settings.MayStageExcludedApps.Contains(AppIdentity(window),StringComparer.OrdinalIgnoreCase);
     internal static void SetPrivate(Settings settings,DockWindow window,bool value)
     {
         string id=AppIdentity(window);if(id.Length==0)return;
@@ -56,6 +61,7 @@ internal static class MayStagePolicy
         settings.MayStageArrange=Choice(settings.MayStageArrange,MayStageArrange.Modes);
         settings.MayStageArrangeGap=Math.Clamp(settings.MayStageArrangeGap,0,48);
         settings.MayStagePrivateApps=(settings.MayStagePrivateApps??[]).Where(ValidApp).Distinct(StringComparer.OrdinalIgnoreCase).Take(4096).ToList();
+        settings.MayStageExcludedApps=(settings.MayStageExcludedApps??[]).Where(ValidApp).Distinct(StringComparer.OrdinalIgnoreCase).Take(256).ToList();
         settings.MayStageGroups=(settings.MayStageGroups??[]).Where(g=>g!=null&&Guid.TryParseExact(g.Id,"N",out _)&&DockPersonalization.ValidName(g.Name))
             .DistinctBy(g=>g.Id,StringComparer.Ordinal).Take(64).ToList();
         foreach(var group in settings.MayStageGroups)
