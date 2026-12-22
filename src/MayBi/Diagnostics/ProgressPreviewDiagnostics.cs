@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
+using TextBlock=System.Windows.Controls.TextBlock;
 using System.Windows.Media.Imaging;
 
 namespace MayBi;
