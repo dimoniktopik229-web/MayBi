@@ -50,6 +50,8 @@ public sealed partial class SettingsWindow
     private string appearanceNavigationPage="media";
     private TimerAppearance nextAppearanceAuto=TimerAppearance.Liquid;
     private double requestedPreviewHeight=250;
+    // The open Start menu is tall: in a low preview it would be too small to read.
+    private const double StartPreviewHeight=390;
     private double requestedDesktopMenuPreviewHeight=425;
     private double appearanceSceneHeightLimit=double.PositiveInfinity;
     private double ambienceGeometryViewportLimit=150;
@@ -288,7 +290,7 @@ public sealed partial class SettingsWindow
         bool showing=UsesContextRail(current)&&HasPagePreview(current);
         bool geometry=UsesGeometryPage(current);
         var (min,max)=PreviewHeightLimits(workspace);
-        double requested=ComparingDesktopMenus?requestedDesktopMenuPreviewHeight:requestedPreviewHeight;
+        double requested=ComparingDesktopMenus?requestedDesktopMenuPreviewHeight:current is "StartMenu" or "StartMenuAppearance"?StartPreviewHeight:requestedPreviewHeight;
         double topHeight=showing?Math.Clamp(requested,min,max):0;
         if(topHeight<62)topHeight=0;
         // Collapsed: a thin strip with the caption and the expand pill; pinned above the settings either way.
