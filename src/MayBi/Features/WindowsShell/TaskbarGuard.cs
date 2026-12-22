@@ -50,7 +50,7 @@ internal static class TaskbarGuard
             DateTime? ended=null;
             while(true)
             {
-                bool alive=WaitForSingleObject(parent,ended==null?5000:1000)==Timeout;
+                bool alive=WaitForSingleObject(parent,ended==null?5000u:1000u)==Timeout;
                 if(!alive)ended??=DateTime.UtcNow;
                 switch(TaskbarGuardPolicy.Decide(alive,lease.Exists,!alive&&NewInstance(),ended is {} at?DateTime.UtcNow-at:TimeSpan.Zero))
                 {
