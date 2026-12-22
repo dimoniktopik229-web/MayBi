@@ -227,12 +227,15 @@ internal sealed class FrameGlowController:IDisposable
         var monitor=Monitor(handle,out double scale);
         if(monitor.IsEmpty)return;
         var parts=new List<(Window Window,Func<Geometry> Outline)>();
-        if(s.FrameGlowIsland)parts.Add((island,()=>island.VisibleContour));
+        // A lit top edge always goes around everything that hangs from it, so it never runs through a capsule,
+        // also one that appears later (the activity capsule). The switches choose the outlines when the edge is off.
+        bool around=s.FrameGlowEdge;
+        if(around||s.FrameGlowIsland)parts.Add((island,()=>island.VisibleContour));
         if(finder!=null)
         {
-            if(s.FrameGlowLeftCapsule)parts.Add((finder.TrafficWindow,()=>MayFinderWindow.FrameGlowContour(finder.TrafficWindow)));
-            if(s.FrameGlowRightCapsule)parts.Add((finder.ToolsWindow,()=>MayFinderWindow.FrameGlowContour(finder.ToolsWindow)));
-            if(s.FrameGlowActivities&&finder.Activities?.FrontWindow is Window front)
+            if(around||s.FrameGlowLeftCapsule)parts.Add((finder.TrafficWindow,()=>MayFinderWindow.FrameGlowContour(finder.TrafficWindow)));
+            if(around||s.FrameGlowRightCapsule)parts.Add((finder.ToolsWindow,()=>MayFinderWindow.FrameGlowContour(finder.ToolsWindow)));
+            if((around||s.FrameGlowActivities)&&finder.Activities?.FrontWindow is Window front)
                 parts.Add((front,()=>new RectangleGeometry(new Rect(0,0,Math.Max(1,front.ActualWidth),Math.Max(1,front.ActualHeight)),13,13)));
         }
         var key=new System.Text.StringBuilder();
@@ -270,7 +273,7 @@ internal sealed class FrameGlowController:IDisposable
         double spread=look.Spread*scale*1.15+6*scale;
         double bottom=Math.Min(monitor.Bottom,Math.Max(monitor.Top,region.Bounds.Bottom));
         double needed=bottom-monitor.Top+spread;
-        if(s.FrameGlowEdge)needed=Math.Max(needed,FrameGlowScene.RibbonHeight(look,scale));
+        needed=Math.Max(needed+FrameGlowScene.FieldHeight(look,scale)*.5,s.FrameGlowEdge?FrameGlowScene.FieldHeight(look,scale):0);
         double height=Math.Ceiling(Math.Clamp(needed,spread,monitor.Height));
         // Small changes reuse the window so an opening island doesn't resize it every frame.
         if(!area.IsEmpty&&area.Left==monitor.Left&&area.Top==monitor.Top&&area.Width==monitor.Width&&height<=area.Height&&height>area.Height-48*scale)height=area.Height;

@@ -70,7 +70,7 @@ internal static class FrameGlowPresets
 }
 
 // Everything the glow needs to draw, resolved from the settings, the accent and the music now playing.
-internal sealed record FrameGlowLook(FrameGlowPreset Preset,Color[] Colors,FrameGlowMotion Motion,double Spread,double Line,double Opacity,double Speed,double Music,bool Repeat)
+internal sealed record FrameGlowLook(FrameGlowPreset Preset,Color[] Colors,FrameGlowMotion Motion,double Spread,double Line,double Opacity,double Speed,double Music,bool Repeat,string Form="Aura")
 {
     internal static FrameGlowLook From(Settings s,Color accent,CoverPalette music=default,string? trying=null)
     {
@@ -84,7 +84,7 @@ internal sealed record FrameGlowLook(FrameGlowPreset Preset,Color[] Colors,Frame
             _=>own
         };
         bool repeat=preset.Rainbow&&ReferenceEquals(colors,own);
-        return new(preset,colors,preset.Motion,preset.Spread*s.FrameGlowSize/100.0,preset.Line*s.FrameGlowLine/100.0,s.FrameGlowBrightness/100.0,preset.Speed*s.FrameGlowSpeed/100.0,s.FrameGlowMusic?preset.Music:0,repeat);
+        return new(preset,colors,preset.Motion,preset.Spread*s.FrameGlowSize/100.0,preset.Line*s.FrameGlowLine/100.0,s.FrameGlowBrightness/100.0,preset.Speed*s.FrameGlowSpeed/100.0,s.FrameGlowMusic?preset.Music:0,repeat,s.FrameGlowForm);
     }
 }
 
@@ -157,11 +157,9 @@ internal static class FrameGlowShape
 }
 
 // The drawing itself. It is built once for a shape and then only its brushes and opacity change, so a frame is cheap.
-// Light is drawn as several wide strokes along the outline, clipped so that it only falls outside the shape.
+// The light is a field painted into a small bitmap, clipped so that it only falls outside the shape.
 internal sealed class FrameGlowScene
 {
-    // Many faint strokes, widest first, so the halo fades without visible steps.
-    private const int Steps=14;
     private readonly DrawingGroup root=new();
     private readonly DrawingGroup light=new();
     private readonly DrawingGroup comet=new();
@@ -169,9 +167,8 @@ internal sealed class FrameGlowScene
     private readonly LinearGradientBrush flow=new(){MappingMode=BrushMappingMode.Absolute};
     private readonly LinearGradientBrush core=new(){MappingMode=BrushMappingMode.Absolute};
     private readonly RadialGradientBrush spot=new(){MappingMode=BrushMappingMode.Absolute};
-    private readonly FrameGlowRibbon ribbon=new();
-    private bool silk;
-    private double drift,along=-1,swell;
+    private readonly FrameGlowField field=new();
+    private double drift,along=-1;
     private Color[] shown=[],wanted=[];
     private FrameGlowLook? look;
     private Rect area=Rect.Empty;
@@ -185,7 +182,8 @@ internal sealed class FrameGlowScene
     internal bool Blending=>shown.Length!=wanted.Length||!shown.SequenceEqual(wanted);
     internal double Strength {get;private set;}
 
-    // With a band the top edge is the silk ribbon and only the band's halo outlines are stroked.
+    // The light is a soft field from the edge and every outline (see FrameGlowField); Aura and Lights add a bright line along the outline on top.
+    // band only says that the top edge is lit; the region already holds it.
     internal void Build(Geometry region,Rect area,double scale,FrameGlowLook look,double cometY,FrameGlowBand? band=null)
     {
         this.area=area;this.scale=Math.Max(.5,scale);this.look=look;this.cometY=cometY;
@@ -197,48 +195,34 @@ internal sealed class FrameGlowScene
         period=Math.Max(620*this.scale,area.Width*.42);
         flow.StartPoint=core.StartPoint=new Point(area.Left,0);flow.EndPoint=core.EndPoint=new Point(area.Left+period,0);
         flow.SpreadMethod=core.SpreadMethod=look.Repeat?GradientSpreadMethod.Repeat:GradientSpreadMethod.Reflect;
-        silk=band!=null;
-        if(band!=null)
-        {
-            double height=Math.Min(area.Height,RibbonHeight(look,this.scale));
-            ribbon.Place(new Rect(area.Left,area.Top,area.Width,height),band,this.scale);
-        }
         SetColors(look.Colors,true);
-        if(band!=null)
+        field.Place(region,area,this.scale,look.Spread/26.0);
+        if(field.Source!=null)root.Children.Add(new ImageDrawing(field.Source,field.Area));
+        double line=look.Line,shine=look.Form switch{"Aura"=>1,"Lights"=>.35,_=>0};
+        if(line>0&&shine>0)
         {
-            PaintRibbon();
-            root.Children.Add(new ImageDrawing(ribbon.Source,ribbon.Area));
-            region=band.Halo;
+            var halo=new DrawingGroup{Opacity=.35*shine};halo.Children.Add(new GeometryDrawing(null,Stroke(core,Math.Max(1.5,4.2*line*this.scale)),region));
+            var edge=new DrawingGroup{Opacity=.95*shine};edge.Children.Add(new GeometryDrawing(null,Stroke(core,Math.Max(.8,1.7*line*this.scale)),region));
+            light.Children.Add(halo);light.Children.Add(edge);
         }
-        double spread=look.Spread*this.scale;
-        double laid=0;
-        for(int i=Steps;i>0;i--)
-        {
-            // Each layer only adds what the wider ones have not lit yet.
-            double mid=(i-.5)/Steps,target=.66*(1-mid)*(1-mid);
-            var layer=new DrawingGroup{Opacity=(target-laid)/(1-laid)};
-            layer.Children.Add(new GeometryDrawing(null,Stroke(flow,spread*2*i/Steps),region));
-            light.Children.Add(layer);
-            laid=target;
-        }
-        // Around the island and the capsules the halo stays soft: a bright outline would fight the ribbon.
-        if(look.Line>0&&!silk)light.Children.Add(new GeometryDrawing(null,Stroke(core,Math.Max(.8,2.2*look.Line*this.scale)),region));
         root.Children.Add(light);
         if(look.Motion==FrameGlowMotion.Comet)
         {
+            double spread=look.Spread*this.scale;
             spot.RadiusX=280*this.scale;spot.RadiusY=150*this.scale;
             comet.Children.Add(new GeometryDrawing(null,Stroke(spot,spread*1.6),region));
-            if(!silk)comet.Children.Add(new GeometryDrawing(null,Stroke(spot,Math.Max(1.2,3*Math.Max(.4,look.Line)*this.scale)),region));
             root.Children.Add(comet);
         }
         lastTime=double.NaN;
+        PaintField();
     }
 
-    internal static double RibbonHeight(FrameGlowLook look,double scale)=>look.Spread*scale*6.2;
+    // How tall the glow window is for a look: the light has faded out by its lower edge.
+    internal static double FieldHeight(FrameGlowLook look,double scale)=>FrameGlowField.Height(look.Form,look.Spread/26.0,scale);
 
-    private void PaintRibbon()
+    private void PaintField()
     {
-        if(silk&&look!=null)ribbon.Paint(shown,drift,swell,look.Line,along);
+        if(look!=null&&!field.Empty)field.Paint(look.Form,shown,drift,along);
     }
 
     private static Pen Stroke(Brush brush,double width)=>new(brush,Math.Max(.5,width)){LineJoin=PenLineJoin.Round,StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round};
@@ -299,9 +283,9 @@ internal sealed class FrameGlowScene
         };
         if(level is double music&&look.Music>0)strength*=1-look.Music*.4+look.Music*.75*Math.Clamp(music,0,1);
         bool moving=!still&&look.Motion!=FrameGlowMotion.Still;
-        // A standing ribbon rests in a pose with all three waves apart.
-        drift=moving?t*speed*(look.Motion==FrameGlowMotion.Breathe?.6:1.5):5;
-        swell=level??0;along=-1;
+        // A standing glow rests in a pose where its waves are apart.
+        drift=moving?t*speed*(look.Motion==FrameGlowMotion.Breathe?.6:1):5;
+        along=-1;
         if(!still&&look.Motion!=FrameGlowMotion.Still)shift.X=(t*speed*70*scale)%(period*2);
         else shift.X=0;
         if(look.Motion==FrameGlowMotion.Comet)
@@ -313,7 +297,7 @@ internal sealed class FrameGlowScene
         }
         Strength=Math.Clamp(strength,0,1.2);
         root.Opacity=Math.Clamp(look.Opacity*Strength,0,1);
-        PaintRibbon();
+        PaintField();
     }
 
     private static bool Close(Color a,Color b)=>Math.Abs(a.R-b.R)<3&&Math.Abs(a.G-b.G)<3&&Math.Abs(a.B-b.B)<3;
