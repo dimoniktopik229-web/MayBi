@@ -11,6 +11,8 @@ public sealed partial class Settings
     public bool FrameGlowEnabled {get;set;}
     // One of FrameGlowPresets.All.
     public string FrameGlowPreset {get;set;}="Aurora";
+    // How the light looks: Aura (a thin line with a soft halo), Silk (drifting veils), Dawn (soft rays from the edge), Lights (drifting pools).
+    public string FrameGlowForm {get;set;}="Aura";
     // "Preset" keeps the preset's own colors, "Accent" follows the MayBi accent (and "Colors from music"),
     // "Music" takes the colors of the album cover, "Custom" uses the two colors below.
     public string FrameGlowColorSource {get;set;}="Preset";
@@ -45,10 +47,12 @@ public sealed partial class Settings
 
     internal static readonly string[] FrameGlowColorSources=["Preset","Accent","Music","Custom"];
     internal static readonly int[] FrameGlowFrameRates=[30,60];
+    internal static readonly string[] FrameGlowForms=["Aura","Silk","Dawn","Lights"];
 
     internal void NormalizeFrameGlow()
     {
         if(!FrameGlowPresets.All.Any(preset=>preset.Id==FrameGlowPreset))FrameGlowPreset="Aurora";
+        if(Array.IndexOf(FrameGlowForms,FrameGlowForm)<0)FrameGlowForm="Aura";
         if(Array.IndexOf(FrameGlowColorSources,FrameGlowColorSource)<0)FrameGlowColorSource="Preset";
         FrameGlowColor1=FrameGlowPresets.ParseColor(FrameGlowColor1?.Trim())!=null?FrameGlowColor1!.Trim():"#7C5CFF";
         FrameGlowColor2=FrameGlowPresets.ParseColor(FrameGlowColor2?.Trim())!=null?FrameGlowColor2!.Trim():"#22D3EE";

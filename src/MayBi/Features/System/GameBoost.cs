@@ -7,6 +7,8 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.ServiceProcess;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
@@ -78,10 +80,36 @@ internal sealed class GameBoost:IDisposable
     // What the last session did or could not do, for the settings page.
     internal IReadOnlyList<string> Notes=>notes;
     private readonly List<string> notes=new();
+    // Stopping a Windows service can take up to ten seconds and clearing standby memory a few more.
+    // With background on, those steps run one after another on a worker so the screen never freezes;
+    // their results come back on the thread that made the GameBoost. Checks run them inline.
+    private readonly bool background;
+    private readonly SynchronizationContext? home;
+    private Task slow=Task.CompletedTask;
 
-    internal GameBoost(IGameBoostSystem system,Func<GameBoostJournal?> load,Action<GameBoostJournal?> save)
+    internal GameBoost(IGameBoostSystem system,Func<GameBoostJournal?> load,Action<GameBoostJournal?> save,bool background=false)
     {
-        this.system=system;this.load=load;this.save=save;
+        this.system=system;this.load=load;this.save=save;this.background=background;
+        home=background?SynchronizationContext.Current:null;
+    }
+
+    // Runs a slow Windows step after the ones queued before it, then reports back where the GameBoost lives.
+    private void Slow(Func<bool> work,Action<bool>? done=null)
+    {
+        bool Run(){try{return work();}catch(Exception ex) when(ex is not OutOfMemoryException){Trace.WriteLine(ex);return false;}}
+        if(!background){bool ok=Run();done?.Invoke(ok);return;}
+        slow=slow.ContinueWith(previous=>
+        {
+            bool ok=Run();
+            if(done==null)return;
+            if(home!=null)home.Post(state=>done(ok),null);else done(ok);
+        },CancellationToken.None,TaskContinuationOptions.None,TaskScheduler.Default);
+    }
+
+    // Waits for queued service steps, so services stopped for a game are started again before MayBi exits.
+    internal bool Settle(TimeSpan limit)
+    {
+        try{return slow.Wait(limit);}catch(AggregateException){return true;}
     }
 
     // A journal left by a session that never ended (crash, power cut) is played back first.
@@ -115,10 +143,18 @@ internal sealed class GameBoost:IDisposable
             journal.PowerScheme=scheme;Persist();
             if(!system.SetPowerScheme(HighPerformance)){journal.PowerScheme=null;Persist();notes.Add("This PC has no High performance power plan.");}
         }
-        if(s.GameBoostHighPriority&&gameProcess>0&&system.Priority(gameProcess,system.Started(gameProcess)) is {} priority&&priority<HighPriority)
+        if(s.GameBoostHighPriority&&gameProcess>0)
         {
-            journal.GameProcess=gameProcess;journal.GameStarted=system.Started(gameProcess);journal.GamePriority=priority;Persist();
-            system.SetPriority(gameProcess,journal.GameStarted,HighPriority);
+            // A game started as administrator (often one with anti-cheat) cannot be read or changed from a normal-rights MayBi.
+            if(system.Priority(gameProcess,system.Started(gameProcess)) is {} priority)
+            {
+                if(priority<HighPriority)
+                {
+                    journal.GameProcess=gameProcess;journal.GameStarted=system.Started(gameProcess);journal.GamePriority=priority;Persist();
+                    system.SetPriority(gameProcess,journal.GameStarted,HighPriority);
+                }
+            }
+            else if(!system.Elevated)notes.Add("The game runs as administrator, so its priority needs administrator rights too.");
         }
         if(s.GameBoostPauseIndexing)Stop("WSearch");
         if(s.GameBoostPauseUpdates)Stop("wuauserv");
@@ -132,7 +168,11 @@ internal sealed class GameBoost:IDisposable
             foreach(var (name,path) in system.RunningApps(s.GameBoostApps.Where(n=>GameBoostPolicy.MayClose(n,game))))
                 if(system.CloseApp(name)){journal.ClosedApps.Add(path);Persist();}
         }
-        if(s.GameBoostTrimStandby&&!system.TrimStandby())notes.Add("Clearing standby memory needs administrator rights.");
+        if(s.GameBoostTrimStandby)
+        {
+            if(!system.Elevated)notes.Add("Clearing standby memory needs administrator rights.");
+            else{var session=journal;Slow(system.TrimStandby,ok=>{if(!ok&&journal==session)notes.Add("Could not clear standby memory.");});}
+        }
         Persist();
     }
 
@@ -154,9 +194,17 @@ internal sealed class GameBoost:IDisposable
     private void Stop(string service)
     {
         if(!system.ServiceRunning(service))return;
-        if(!system.Elevated){notes.Add(service=="WSearch"?"Pausing search indexing needs administrator rights.":"Pausing Windows Update needs administrator rights.");return;}
-        journal!.StoppedServices.Add(service);Persist();
-        if(!system.StopService(service)){journal.StoppedServices.Remove(service);Persist();}
+        bool search=service=="WSearch";
+        if(!system.Elevated){notes.Add(search?"Pausing search indexing needs administrator rights.":"Pausing Windows Update needs administrator rights.");return;}
+        // Written down before the stop is asked for, so a crash mid-stop still starts the service again.
+        var session=journal!;
+        session.StoppedServices.Add(service);Persist();
+        Slow(()=>system.StopService(service),ok=>
+        {
+            if(ok||journal!=session)return;
+            session.StoppedServices.Remove(service);Persist();
+            notes.Add(search?"Could not pause search indexing.":"Could not pause Windows Update.");
+        });
     }
 
     // Everything goes back in reverse order; one failing step never stops the rest.
@@ -166,7 +214,8 @@ internal sealed class GameBoost:IDisposable
         void Try(Action step){try{step();}catch(Exception ex) when(ex is not OutOfMemoryException){Trace.WriteLine(ex);}}
         foreach(string path in Enumerable.Reverse(done.ClosedApps))Try(()=>system.OpenApp(path));
         if(done.OneDrivePath is {} oneDrive)Try(()=>system.OpenApp(oneDrive,"/background"));
-        foreach(string service in Enumerable.Reverse(done.StoppedServices))Try(()=>system.StartService(service));
+        // Starting waits behind any stop still in progress, so a short game never leaves a service off.
+        foreach(string service in Enumerable.Reverse(done.StoppedServices))Slow(()=>{system.StartService(service);return true;});
         if(done.GamePriority is {} priority)Try(()=>system.SetPriority(done.GameProcess,done.GameStarted,priority));
         if(done.PowerScheme is {} scheme)Try(()=>system.SetPowerScheme(scheme));
         if(done.Mouse is {} mouse)Try(()=>system.Mouse=mouse);
@@ -207,15 +256,32 @@ internal sealed class GameBoostRuntime:IDisposable
     {
         this.app=app;
         Boost=new GameBoost(new WindowsGameBoostSystem(),()=>app.Store.Load<GameBoostJournal>(JournalFile),
-            journal=>app.Store.Save(JournalFile,journal??new GameBoostJournal()));
+            journal=>app.Store.Save(JournalFile,journal??new GameBoostJournal()),background:true);
         Boost.Recover();
-        var visibility=VisibilityCoordinator.For(app);
-        visibility.Changed+=Changed;
+        visibility=VisibilityCoordinator.For(app);
         app.SettingsChanged+=SettingsChanged;
-        app.Exit+=(_,_)=>Dispose();
-        settle.Tick+=(_,_)=>{settle.Stop();if(pending is {} snapshot&&Playing(snapshot))Start(snapshot);};
-        leave.Tick+=(_,_)=>{leave.Stop();if(!Playing(VisibilityCoordinator.For(app).Current))End();};
+        app.Exit+=Exited;
+        settle.Tick+=Settled;
+        leave.Tick+=Left;
+        Watch();
     }
+
+    private readonly VisibilityCoordinator visibility;
+    private bool watching;
+
+    // The foreground is followed only while game mode is on; switched off, nothing stays subscribed.
+    private void Watch()
+    {
+        bool want=!disposed&&app.Settings.GameBoostEnabled;
+        if(want==watching)return;
+        watching=want;
+        if(want){visibility.Changed+=Changed;Changed(visibility.Current);}
+        else{visibility.Changed-=Changed;settle.Stop();pending=null;names.Clear();}
+    }
+
+    private void Exited(object? sender,System.Windows.ExitEventArgs e)=>Dispose();
+    private void Settled(object? sender,EventArgs e){settle.Stop();if(pending is {} snapshot&&Playing(snapshot))Start(snapshot);pending=null;}
+    private void Left(object? sender,EventArgs e){leave.Stop();if(!Playing(visibility.Current))End();}
 
     private const string JournalFile="game-boost-restore";
     internal bool HoldsMayBiStill=>Boost.Active&&app.Settings.GameBoostStopMayBiMotion;
@@ -260,7 +326,9 @@ internal sealed class GameBoostRuntime:IDisposable
 
     private void SettingsChanged()
     {
+        if(disposed)return;
         if(!app.Settings.GameBoostEnabled&&Boost.Active){leave.Stop();End();}
+        Watch();
     }
 
     private void End()
@@ -269,7 +337,7 @@ internal sealed class GameBoostRuntime:IDisposable
         int changes=Boost.Changes;
         var notes=Boost.Notes.ToList();
         Boost.Restore();
-        app.SetGameForegroundPaused(app.Settings.VideoModeEnabled||VisibilityCoordinator.For(app).Current.PauseBackgroundWork);
+        app.SetGameForegroundPaused(app.Settings.VideoModeEnabled||visibility.Current.PauseBackgroundWork);
         if(!was||Session is not {Ended:null} running)return;
         var ended=running with{Ended=DateTimeOffset.Now,Changes=changes,Notes=notes};
         Session=ended;
@@ -311,6 +379,7 @@ internal sealed class GameBoostRuntime:IDisposable
         "Game engine"=>"Runs on a game engine",
         "Fullscreen Direct3D"=>"Runs in exclusive fullscreen",
         "Game SDK"=>"Uses a game store library",
+        "Anti-cheat"=>"Protected by anti-cheat",
         "My games"=>"In your games list",
         _=>"Recognised as a game"
     };
@@ -344,7 +413,14 @@ internal sealed class GameBoostRuntime:IDisposable
     {
         if(disposed)return;disposed=true;
         settle.Stop();leave.Stop();
+        settle.Tick-=Settled;leave.Tick-=Left;
+        app.SettingsChanged-=SettingsChanged;app.Exit-=Exited;
+        if(watching){visibility.Changed-=Changed;watching=false;}
+        pending=null;names.Clear();
+        SessionChanged=null;
         Boost.Restore();
+        // Exit is the one moment worth a short wait: a paused service must be running again before MayBi is gone.
+        Boost.Settle(TimeSpan.FromSeconds(12));
     }
 }
 

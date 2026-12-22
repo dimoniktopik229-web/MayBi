@@ -45,6 +45,56 @@ function Remove-NabyExplorerLauncher([string]$LocalRoot) {
     }
 }
 
+function Restore-NabyWindowsLook([string]$LocalRoot) {
+    # MayBi gives back the Windows cursors and hidden taskbars when it exits. When it had to be
+    # stopped by force, its recovery records are still here, so the uninstaller puts both back.
+    $data = Join-Path ([IO.Path]::GetFullPath($LocalRoot)) 'MayBi'
+    $cursorBackup = Join-Path $data 'cursor-restore.json'
+    $taskbarLease = Join-Path $data 'windows-taskbar-recovery.json'
+    $needCursors = Test-Path -LiteralPath $cursorBackup -PathType Leaf
+    $needTaskbars = Test-Path -LiteralPath $taskbarLease -PathType Leaf
+    if (!$needCursors -and !$needTaskbars) { return }
+    if (-not ('NabyWindowsLook' -as [type])) {
+        Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class NabyWindowsLook {
+    [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, IntPtr value, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);
+    public static void ShowTaskbars() {
+        foreach (string name in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" }) {
+            IntPtr window = IntPtr.Zero;
+            while ((window = FindWindowEx(IntPtr.Zero, window, name, null)) != IntPtr.Zero) ShowWindow(window, 8);
+        }
+    }
+}
+"@
+    }
+    if ($needCursors) {
+        try {
+            # The scheme name is stored under an empty key, which ConvertFrom-Json cannot read in Windows PowerShell.
+            Add-Type -AssemblyName System.Web.Extensions
+            $saved = (New-Object System.Web.Script.Serialization.JavaScriptSerializer).DeserializeObject((Get-Content -LiteralPath $cursorBackup -Raw))
+            $key = 'HKCU:\Control Panel\Cursors'
+            foreach ($name in @($saved.Keys)) {
+                $value = $saved[$name]
+                $target = if ($name -eq '') { '(default)' } else { $name }
+                if ($null -eq $value) { Remove-ItemProperty -LiteralPath $key -Name $target -ErrorAction SilentlyContinue; continue }
+                if ($name -eq 'Scheme Source' -or $name -eq 'CursorBaseSize') { $number = 0; [void][int]::TryParse([string]$value, [ref]$number); Set-ItemProperty -LiteralPath $key -Name $target -Value $number -Type DWord }
+                elseif ($name -eq '') { Set-ItemProperty -LiteralPath $key -Name $target -Value ([string]$value) -Type String }
+                else { Set-ItemProperty -LiteralPath $key -Name $target -Value ([string]$value) -Type ExpandString }
+            }
+            [void][NabyWindowsLook]::SystemParametersInfo(0x57, 0, [IntPtr]::Zero, 3)
+            Remove-Item -LiteralPath $cursorBackup -Force
+            Remove-Item -LiteralPath (Join-Path $data 'cursor-applied.txt') -Force -ErrorAction SilentlyContinue
+        } catch { }
+    }
+    if ($needTaskbars) {
+        try { [NabyWindowsLook]::ShowTaskbars(); Remove-Item -LiteralPath $taskbarLease -Force } catch { }
+    }
+}
+
 function Assert-NabyOwnedPath([string]$Path,[string]$Root) {
     $full = [IO.Path]::GetFullPath($Path)
     $base = [IO.Path]::GetFullPath($Root).TrimEnd('\','/')
@@ -231,6 +281,7 @@ function Invoke-NabyUninstall {
             catch { if (-not $process.HasExited) { throw } }
         }
     }
+    Restore-NabyWindowsLook $local
     if ($appExists) {
         $removeSteam=Start-Process -FilePath $appExe -ArgumentList '--remove-steam-explorer-registration' -WindowStyle Hidden -Wait -PassThru
         if ($removeSteam.ExitCode -ne 0) { throw 'MayBi could not remove its Steam Explorer registration. Retry before uninstalling.' }

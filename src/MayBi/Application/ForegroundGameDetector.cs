@@ -13,8 +13,9 @@ namespace MayBi;
 // CoversScreen: the window fills its whole monitor (borderless or exclusive fullscreen).
 // ExclusiveFullscreen: Windows itself reports a Direct3D fullscreen app in front.
 // KnownToWindows: the executable is in the Xbox Game Bar list of games on this PC.
+// AntiCheat: an EasyAntiCheat or BattlEye folder sits next to the executable, which only games ship.
 internal sealed record ForegroundGameEvidence(string Executable,string Product,string Description,string WindowClass,string[] Modules,
-    bool CoversScreen=false,bool ExclusiveFullscreen=false,bool KnownToWindows=false);
+    bool CoversScreen=false,bool ExclusiveFullscreen=false,bool KnownToWindows=false,bool AntiCheat=false);
 
 internal static class ForegroundGamePolicy
 {
@@ -68,6 +69,9 @@ internal static class ForegroundGamePolicy
         // Minecraft Java runs in javaw with a GLFW or LWJGL window.
         if(name=="javaw"&&(evidence.WindowClass.StartsWith("GLFW",StringComparison.Ordinal)||evidence.WindowClass.Contains("LWJGL",StringComparison.Ordinal)))return "Minecraft";
         if(evidence.KnownToWindows)return "Xbox Game Bar list";
+        // Games with anti-cheat (and games run as administrator) refuse to show their modules,
+        // so the anti-cheat folder they install beside the executable stands in for them.
+        if(evidence.AntiCheat&&!name.Contains("crash")&&!name.Contains("report"))return library??"Anti-cheat";
         if(evidence.WindowClass.Equals("UnrealWindow",StringComparison.Ordinal)&&!name.Contains("crash"))return library??"Game engine";
         if(library!=null&&(name.EndsWith("-win64-shipping",StringComparison.Ordinal)||evidence.CoversScreen||evidence.ExclusiveFullscreen))return library;
         if(evidence.ExclusiveFullscreen)return "Fullscreen Direct3D";
@@ -138,6 +142,40 @@ internal sealed class ForegroundGameDetector:IDisposable
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]private static extern int GetClassName(IntPtr window,StringBuilder name,int length);
     [DllImport("kernel32.dll")]private static extern SafeProcessHandle OpenProcess(uint access,bool inherit,uint pid);
     [DllImport("kernel32.dll")]private static extern uint WaitForSingleObject(SafeProcessHandle process,uint milliseconds);
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]private static extern bool QueryFullProcessImageName(SafeProcessHandle process,int flags,StringBuilder path,ref int size);
+    [DllImport("kernel32.dll")]private static extern bool GetProcessTimes(SafeProcessHandle process,out long created,out long exited,out long kernel,out long user);
+    // PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE: Windows grants both even for games run as administrator
+    // or guarded by anti-cheat, where the full rights needed for the main module are refused.
+    private const uint Limited=0x1000|0x100000,Synchronize=0x100000;
+    private static string? ImagePath(SafeProcessHandle process)
+    {
+        var path=new StringBuilder(1024);int size=path.Capacity;
+        return QueryFullProcessImageName(process,0,path,ref size)&&size>0?path.ToString(0,size):null;
+    }
+    // Anti-cheat installs its own folder next to the game executable or one level up.
+    private static bool AntiCheatNear(string path)
+    {
+        try
+        {
+            string? folder=Path.GetDirectoryName(path);
+            for(int level=0;level<2&&!string.IsNullOrEmpty(folder);level++,folder=Path.GetDirectoryName(folder))
+                foreach(string name in AntiCheatFolders)if(Directory.Exists(Path.Combine(folder,name)))return true;
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException){}
+        return false;
+    }
+    private static readonly string[] AntiCheatFolders=["EasyAntiCheat","EasyAntiCheat_EOS","BattlEye"];
+    // When the process hides its modules, the libraries shipped beside the executable tell the same story.
+    internal static string[] ShippedModules(string path)
+    {
+        try
+        {
+            string? folder=Path.GetDirectoryName(path);
+            if(string.IsNullOrEmpty(folder)||!Directory.Exists(folder))return [];
+            return Directory.EnumerateFiles(folder,"*.dll").Take(600).Select(file=>Path.GetFileName(file)).ToArray();
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException){return [];}
+    }
     [DllImport("user32.dll")]private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]private static extern bool GetWindowRect(IntPtr window,out WindowRect rect);
     [DllImport("shell32.dll")]private static extern int SHQueryUserNotificationState(out int state);
@@ -192,13 +230,29 @@ internal sealed class ForegroundGameDetector:IDisposable
         long started=0;string? reason=null;SafeProcessHandle? identity=null;
         try
         {
-            identity=OpenProcess(0x100000,false,pid);if(identity.IsInvalid){identity.Dispose();identity=null;}
-            using var process=Process.GetProcessById((int)pid);started=process.StartTime.ToUniversalTime().Ticks;
-            var main=process.MainModule;string path=main?.FileName??"";var version=main?.FileVersionInfo;
+            identity=OpenProcess(Limited,false,pid);
+            if(identity.IsInvalid){identity.Dispose();identity=OpenProcess(Synchronize,false,pid);}
+            if(identity.IsInvalid){identity.Dispose();identity=null;}
+            using var process=Process.GetProcessById((int)pid);
+            try{started=process.StartTime.ToUniversalTime().Ticks;}
+            catch(System.ComponentModel.Win32Exception){if(identity!=null&&GetProcessTimes(identity,out long created,out _,out _,out _))started=DateTime.FromFileTimeUtc(created).Ticks;}
+            string path="";FileVersionInfo? version=null;bool hidden=false;
+            try{var main=process.MainModule;path=main?.FileName??"";version=main?.FileVersionInfo;}
+            catch(System.ComponentModel.Win32Exception){hidden=true;}
+            // Denied: the game runs as administrator or its anti-cheat guards it. The path still comes
+            // from the limited handle and the version from the file on disk.
+            if(path.Length==0&&identity!=null&&ImagePath(identity) is {} image){path=image;hidden=true;}
+            if(version==null&&path.Length>0)
+                try{version=FileVersionInfo.GetVersionInfo(path);}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException){}
             var cls=new StringBuilder(128);GetClassName(window,cls,cls.Capacity);
-            string[] ReadModules(){try{return process.Modules.Cast<ProcessModule>().Select(module=>module.ModuleName).ToArray();}catch(System.ComponentModel.Win32Exception){return [];}}
+            string[] ReadModules()
+            {
+                string[] loaded;
+                try{loaded=hidden?[]:process.Modules.Cast<ProcessModule>().Select(module=>module.ModuleName).ToArray();}catch(System.ComponentModel.Win32Exception){loaded=[];}
+                return loaded.Length>0?loaded:ShippedModules(path);
+            }
             reason=ForegroundGamePolicy.Reason(new(path,version?.ProductName??"",version?.FileDescription??"",cls.ToString(),[],
-                CoversScreen(window),ExclusiveFullscreen(window),GameBarGames.Contains(path)),ReadModules);
+                CoversScreen(window),ExclusiveFullscreen(window),GameBarGames.Contains(path),path.Length>0&&AntiCheatNear(path)),ReadModules);
         }
         catch(Exception error) when(error is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException or IOException or UnauthorizedAccessException){ }
         var handle=identity;bool game=reason!=null;

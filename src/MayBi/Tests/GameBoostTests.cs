@@ -20,14 +20,15 @@ internal static class GameBoostTests
         public string? ActivePowerScheme()=>Scheme;
         public bool SetPowerScheme(string scheme){Scheme=scheme;return true;}
         public bool ServiceRunning(string name)=>Running.Contains(name);
-        public bool StopService(string name)=>Running.Remove(name);
+        internal bool StopFails,PriorityHidden;
+        public bool StopService(string name)=>!StopFails&&Running.Remove(name);
         public void StartService(string name)=>Running.Add(name);
         public IReadOnlyList<(string Name,string Path)> RunningApps(IEnumerable<string> names)=>names.Where(Apps.Contains).Select(n=>(n,@"C:\Apps\"+n+".exe")).ToList();
         public bool CloseApp(string name)=>Apps.Remove(name);
         public void OpenApp(string path,string arguments="")=>Opened.Add(path+arguments);
         public string? OneDrive()=>null;
         public void StopOneDrive(string path){}
-        public int? Priority(int process,long started)=>GamePriority;
+        public int? Priority(int process,long started)=>PriorityHidden?null:GamePriority;
         public void SetPriority(int process,long started,int priority)=>GamePriority=priority;
         public long Started(int process)=>1;
         public bool TrimStandby()=>Elevated;
@@ -61,6 +62,18 @@ internal static class GameBoostTests
         plain.Begin(new Settings{GameBoostEnabled=true,GameBoostPauseIndexing=true,GameBoostTrimStandby=true},0);
         check("Game mode skips administrator items without rights and says so",limited.Running.Contains("WSearch")&&plain.Notes.Count==2);
         plain.Restore();
+        var stubborn=new FakeSystem{StopFails=true};
+        GameBoostJournal? kept=null;
+        var failing=new GameBoost(stubborn,()=>kept,j=>kept=j);
+        failing.Begin(new Settings{GameBoostEnabled=true,GameBoostPauseIndexing=true},0);
+        check("Game mode says when a service would not stop and does not count it",stubborn.Running.Contains("WSearch")&&failing.Notes.Contains("Could not pause search indexing.")&&kept is {} left&&!left.StoppedServices.Contains("WSearch"));
+        failing.Restore();
+        var guarded=new FakeSystem{Elevated=false,PriorityHidden=true};
+        var admin=new GameBoost(guarded,()=>null,_=>{});
+        admin.Begin(new Settings{GameBoostEnabled=true,GameBoostHighPriority=true},4242);
+        check("Game mode says why an administrator game keeps its priority",admin.Notes.Count==1&&admin.Notes[0].Contains("administrator")&&guarded.GamePriority==32);
+        admin.Restore();
+        check("Game mode explains anti-cheat recognition",GameBoostRuntime.Explain("Anti-cheat")=="Protected by anti-cheat");
         check("Game mode app list accepts names and paths",GameBoostPolicy.Parse("Discord.exe, \"C:\\Steam\\steam.exe\";;spotify").SequenceEqual(new[]{"Discord","steam","spotify"}));
         var rule=new Settings{GameBoostEnabled=true,GameBoostGames=["Witcher3"]};
         check("Listed games start game mode in a window; other fullscreen games follow the chosen scope",GameBoostPolicy.Starts(rule,false,"witcher3")&&GameBoostPolicy.Starts(rule,true,"other")&&!GameBoostPolicy.Starts(rule,false,"other"));

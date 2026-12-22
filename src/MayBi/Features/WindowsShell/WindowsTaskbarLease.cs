@@ -12,6 +12,8 @@ internal sealed class WindowsTaskbarLease(string directory) : ITaskbarLease
 {
     private readonly string path=Path.Combine(directory,"windows-taskbar-recovery.json");
     internal sealed record Entry(long Handle,uint ProcessId,long StartedTicks,string ClassName);
+    // The record exists only while MayBi owns hidden taskbars; it is deleted once they are shown again.
+    internal bool Exists=>File.Exists(path);
     public TaskbarWindow[] Load()
     {
         if(!File.Exists(path))return [];
