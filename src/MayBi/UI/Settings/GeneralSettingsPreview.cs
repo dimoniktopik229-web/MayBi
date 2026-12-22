@@ -572,7 +572,7 @@ internal static class GeneralSettingsPreview
             bool masked=cinema&&draft.VideoModeEnabled&&draft.VideoHideSurfaces;
             bool quiet=cinema&&draft.VideoModeEnabled&&draft.VideoQuietNotifications;
             string windowCaption=fullscreen||cinema?"Fullscreen application":maximized?"Maximized application":"Foreground application";
-            var host=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch,Content=TuckDesktop(tucked,masked,windowCaption)};
+            var host=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch,Content=cinema?CinemaPair(masked):TuckDesktop(tucked,masked,windowCaption)};
             string outcome=key switch
             {
                 "Quiet notifications during cinema mode"=>quiet?"Cinema mode suppresses notification delivery.":"This setting does not silence notifications in the current draft.",
@@ -601,16 +601,89 @@ internal static class GeneralSettingsPreview
             var capsule=Closed();
             if(tucked) capsule.RenderTransform=new TranslateTransform(Edge=="Left"?-distance:Edge=="Right"?distance:0,
                 sideways?0:Edge=="Bottom"?distance:-distance);
-            var screen=new Grid{Width=Math.Max(430,draft.Width),Height=Math.Max(144,draft.Height),ClipToBounds=true};
-            var windowTitle=Caption(windowCaption,13,Accessibility.HighContrast?Ink:Brushes.White);
-            windowTitle.VerticalAlignment=Edge=="Bottom"?VerticalAlignment.Top:VerticalAlignment.Bottom;
-            var window=new Border{Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#B51A2832"),CornerRadius=new(6),
-                Margin=new(12,12,12,12),Padding=new(10),Child=windowTitle};
+            var screen=new Grid{Width=Math.Max(560,draft.Width+120),Height=Math.Max(190,draft.Height+80),ClipToBounds=true};
+            bool video=windowCaption=="Fullscreen application";
+            var window=video?VideoPicture(windowCaption):DocumentPicture(windowCaption);
+            // Ordinary windows leave the desktop visible around them; full-screen ones do not.
+            window.Margin=windowCaption=="Foreground application"?new Thickness(78,34,78,0):
+                windowCaption=="Maximized application"?new Thickness(0,0,0,0):new Thickness(0);
             screen.Children.Add(window);
             capsule.HorizontalAlignment=Edge=="Left"?HorizontalAlignment.Left:Edge=="Right"?HorizontalAlignment.Right:HorizontalAlignment.Center;
             capsule.VerticalAlignment=Edge=="Bottom"?VerticalAlignment.Bottom:VerticalAlignment.Top;
             if(!masked)screen.Children.Add(capsule);
             return Desktop(screen);
+        }
+
+        // A bright document, so the island and the strip it leaves are easy to see.
+        private static Border DocumentPicture(string windowCaption)
+        {
+            bool plain=Accessibility.HighContrast;
+            Brush paper=plain?SystemColors.WindowBrush:UI.Brush("#F6F5F2"),ink=plain?SystemColors.WindowTextBrush:UI.Brush("#24252A"),
+                line=plain?SystemColors.GrayTextBrush:UI.Brush("#D3D1CB");
+            var page=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,Width=300,Margin=new(0,34,0,0)};
+            var title=UI.Caption("Quarterly report",15,ink);
+            title.FontWeight=FontWeights.SemiBold;
+            page.Children.Add(title);
+            foreach(double width in new double[]{300,284,296,210,270,150})
+                page.Children.Add(new Border{Width=width,Height=7,CornerRadius=new(3.5),Background=line,
+                    HorizontalAlignment=HorizontalAlignment.Left,Margin=new(0,10,0,0)});
+            var name=UI.Caption(windowCaption,10,plain?ink:UI.Brush("#8A8880"));
+            name.HorizontalAlignment=HorizontalAlignment.Left;
+            name.VerticalAlignment=VerticalAlignment.Bottom;
+            name.Margin=new(12,0,0,8);
+            var content=new Grid{ClipToBounds=true};
+            content.Children.Add(page);
+            content.Children.Add(name);
+            return new Border{Background=paper,CornerRadius=new(8,8,0,0),Child=content};
+        }
+
+        // A playing film: sunset sky, hills and a play button.
+        private static Border VideoPicture(string windowCaption)
+        {
+            var art=new Canvas{Width=320,Height=180};
+            void Add(System.Windows.Shapes.Shape shape,double x=0,double y=0){Canvas.SetLeft(shape,x);Canvas.SetTop(shape,y);art.Children.Add(shape);}
+            Add(new System.Windows.Shapes.Ellipse{Width=54,Height=54,Fill=UI.Brush("#FFC9A0")},196,54);
+            Add(new System.Windows.Shapes.Path{Data=Geometry.Parse("M0,128 L62,78 L118,122 L168,90 L250,140 L320,104 L320,180 L0,180 Z"),Fill=UI.Brush("#6B2D66")});
+            Add(new System.Windows.Shapes.Path{Data=Geometry.Parse("M0,152 L86,116 L156,156 L226,128 L320,160 L320,180 L0,180 Z"),Fill=UI.Brush("#2C1438")});
+            Add(new System.Windows.Shapes.Ellipse{Width=42,Height=42,Fill=UI.Brush("#B3000000")},139,69);
+            Add(new System.Windows.Shapes.Path{Data=Geometry.Parse("M154,80 L172,90 L154,100 Z"),Fill=Brushes.White});
+            var content=new Grid{ClipToBounds=true};
+            content.Children.Add(new Viewbox{Child=art,Stretch=Stretch.UniformToFill});
+            var name=UI.Caption(windowCaption,10,Brushes.White);
+            name.HorizontalAlignment=HorizontalAlignment.Left;
+            name.VerticalAlignment=VerticalAlignment.Bottom;
+            name.Margin=new(12,0,0,8);
+            content.Children.Add(name);
+            var sky=new LinearGradientBrush(Color.FromRgb(0x3A,0x1C,0x5C),Color.FromRgb(0xE8,0x7A,0x5D),90);
+            return new Border{Background=sky,CornerRadius=new(8),Child=content};
+        }
+
+        // Cinema mode reads best as two screens: an ordinary desktop and the film.
+        private FrameworkElement CinemaPair(bool masked)
+        {
+            FrameworkElement Screen(Border picture,bool island,string text)
+            {
+                var screen=new Grid{Width=250,Height=140,ClipToBounds=true};
+                screen.Children.Add(picture);
+                if(island)screen.Children.Add(new Border{Width=86,Height=16,CornerRadius=new(0,0,8,8),Background=UI.Brush("#101113"),
+                    HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top});
+                var label=UI.Caption(text,11,Brushes.White);
+                label.HorizontalAlignment=HorizontalAlignment.Center;
+                label.Margin=new(0,7,0,0);
+                var column=new StackPanel{Width=250};
+                column.Children.Add(new Border{BorderBrush=UI.Brush("#101113"),BorderThickness=new(4),CornerRadius=new(10),Child=screen});
+                column.Children.Add(label);
+                return column;
+            }
+            var pair=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(12,4,12,4)};
+            pair.Children.Add(Screen(DocumentPicture("Foreground application"),true,"Ordinary desktop: the island is in place"));
+            var arrow=UI.Caption("→",20,Brushes.White);
+            arrow.VerticalAlignment=VerticalAlignment.Center;
+            arrow.Margin=new(14,0,14,18);
+            pair.Children.Add(arrow);
+            pair.Children.Add(Screen(VideoPicture("Fullscreen application"),!masked,
+                masked?"Full-screen video: MayBi is hidden":"Full-screen video: the island stays"));
+            return Desktop(pair);
         }
 
         internal FrameworkElement ClosedMedia()=>Example(Desktop(Closed()),Detail(!HasMedia?"Nothing playing":draft.ClosedMediaContent=="None"?
