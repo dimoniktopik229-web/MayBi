@@ -13,7 +13,19 @@ public sealed partial class SettingsWindow
     {
         // A row of toggles only needs its own height, even when the previous row holds dials.
         var rows=new WrapPanel{Margin=new(0,3,-8,0)};
-        rows.SizeChanged+=(_,e)=>rows.ItemWidth=Math.Floor(e.NewSize.Width/(e.NewSize.Width<660*Accessibility.TextScale?1:2));
+        // Two cards to a row; a toggle left alone on the last row takes the whole row and stays low.
+        void Arrange(double width)
+        {
+            if(width<=0)return;
+            int columns=width<660*Accessibility.TextScale?1:2;
+            for(int index=0;index<rows.Children.Count;index++)
+            {
+                var child=(FrameworkElement)rows.Children[index];
+                bool wide=child.Tag is "wide" && index==rows.Children.Count-1 && index%columns==0;
+                child.Width=Math.Max(0,Math.Floor(width/(wide?1:columns))-child.Margin.Right);
+            }
+        }
+        rows.SizeChanged+=(_,e)=>{if(e.WidthChanged)Arrange(e.NewSize.Width);};
         var add=GeneralAction("Add pinned setting","Add",()=>{});
         add.Content=UI.Text("+ "+Localization.Text("Add"),13,SettingsTheme.NeutralAccent);
         add.Background=System.Windows.Media.Brushes.Transparent;add.BorderThickness=new(0);
@@ -98,7 +110,7 @@ public sealed partial class SettingsWindow
                         Background=HomeSurface(),BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(14),Padding=new(16,3,16,3),
                         Child=HomePinEditor(pin)
                     };
-                    body=new Grid{Children={editorCard,actions}};
+                    body=new Grid{Children={editorCard,actions},Tag="wide"};
                 }
                 // Reorder and unpin stay out of the way until the card is pointed at or tabbed into.
                 actions.Opacity=0;
@@ -108,6 +120,7 @@ public sealed partial class SettingsWindow
                 body.Margin=new(0,0,8,5);body.VerticalAlignment=VerticalAlignment.Top;
                 rows.Children.Add(body);
             }
+            Arrange(rows.ActualWidth);
             if(focus!=null)
             {
                 if(direction==0)

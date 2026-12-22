@@ -1,6 +1,1 @@
-# One settings page id per line (for example Layout). Empty means every page.
-Controls
-Visibility
 Home
-IslandPet
-Layout
