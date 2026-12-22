@@ -223,12 +223,15 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         {
             if(!compact)
             {
+                // A new text marks only itself; without this the row would answer with the size of the previous one.
+                row.InvalidateMeasure();Body.InvalidateMeasure();
                 Body.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));Body.InvalidateMeasure();
                 need=Math.Clamp(Math.Ceiling(Body.DesiredSize.Width/4)*4,JoinedWidth,JoinedMaximum);
             }
             ProgressLine.Width=joined?need-2*(SurfaceBorder.CapsuleShoulderPadding+10):CapsuleWidth-20;
             return need;
         }
+        private readonly StackPanel row=new(){VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right};
         private double need=JoinedWidth;
         private bool compact;
         private string kind="";
@@ -282,9 +285,9 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             wave.IsVisibleChanged+=(_,_)=>RunWave();
             progressFill.RenderTransform=progressScale;ProgressLine.Children.Add(progressTrack);ProgressLine.Children.Add(progressFill);
             Body.ColumnDefinitions.Add(new(){Width=new GridLength(16)});Body.ColumnDefinitions.Add(new());Body.Children.Add(new Grid());
-            var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right,RenderTransform=textOffset};value.HorizontalAlignment=HorizontalAlignment.Right;value.FontWeight=FontWeights.Medium;value.TextTrimming=TextTrimming.CharacterEllipsis;value.MaxWidth=61;
+            row.RenderTransform=textOffset;value.HorizontalAlignment=HorizontalAlignment.Right;value.FontWeight=FontWeights.Medium;value.TextTrimming=TextTrimming.CharacterEllipsis;value.MaxWidth=61;
             value.TextWrapping=TextWrapping.NoWrap;Typography.SetNumeralAlignment(value,FontNumeralAlignment.Tabular);
-            detail.TextTrimming=TextTrimming.CharacterEllipsis;detail.TextWrapping=TextWrapping.NoWrap;detail.MaxWidth=61;text.Children.Add(wave);text.Children.Add(value);text.Children.Add(detail);Grid.SetColumn(text,1);Body.Children.Add(text);
+            detail.TextTrimming=TextTrimming.CharacterEllipsis;detail.TextWrapping=TextWrapping.NoWrap;detail.MaxWidth=61;row.Children.Add(wave);row.Children.Add(value);row.Children.Add(detail);Grid.SetColumn(row,1);Body.Children.Add(row);
         }
         internal void Update(MayBiActivity activity,bool neighbor=false)
         {

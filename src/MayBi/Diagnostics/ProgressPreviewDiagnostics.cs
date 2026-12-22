@@ -74,6 +74,7 @@ internal static class ProgressPreviewDiagnostics
             string id="content-"+kind+":sample",before=ContentPlaces.Of(app.Settings,kind);
             ContentPlaces.Set(app.Settings,kind,ContentPlaces.Capsule);app.Tools.PublishActivity(id,title,icon,value,title,()=>{});await Task.Delay(300);
             check("The capsule shows "+kind,surface.FrontWindow.IsVisible);
+            check("The whole text of "+kind+" fits",!Diagnostics.Descendants((FrameworkElement)surface.FrontWindow.Content).OfType<TextBlock>().Any(text=>text.IsVisible&&text.Text==value&&Trimmed(text)));
             Save((FrameworkElement)surface.FrontWindow.Content,Path.Combine(directory,"place-capsule-"+kind+".png"));
             if(!ContentPlaces.DrawnByIsland(kind))
             {
@@ -84,6 +85,11 @@ internal static class ProgressPreviewDiagnostics
             app.Tools.RemoveActivity(id);ContentPlaces.Set(app.Settings,kind,before);
         }
         app.Tools.PublishActivity("event-countdown","Встреча","timer","04:59","Встреча",()=>{},()=>{});await Task.Delay(300);
+    }
+    private static bool Trimmed(TextBlock text)
+    {
+        var whole=new FormattedText(text.Text,System.Globalization.CultureInfo.CurrentUICulture,text.FlowDirection,new Typeface(text.FontFamily,text.FontStyle,text.FontWeight,text.FontStretch),text.FontSize,Brushes.White,VisualTreeHelper.GetDpi(text).PixelsPerDip);
+        return whole.Width>text.ActualWidth+1;
     }
     // The activity capsule beside the closed island, and the round one after it was moved away.
     private static async Task ActivityCapsule(App app,OverlayWindow overlay,string directory,Action<string,bool> check)
