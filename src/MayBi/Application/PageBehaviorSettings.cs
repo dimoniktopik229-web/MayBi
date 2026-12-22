@@ -29,8 +29,7 @@ public sealed partial class Settings
     {
         if(ForcedHideMode is not ("Off" or "Media" or "Fullscreen"))ForcedHideMode="Off";
         ForcedHideKinds=ForcedHidePolicy.JoinKinds(ForcedHidePolicy.ParseKinds(ForcedHideKinds));
-        HideOverApps=(HideOverApps??new()).Where(item=>!string.IsNullOrWhiteSpace(item)&&item.Length<=1024)
-            .Select(item=>item.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Take(40).ToList();
+        HideOverApps=ForcedHidePolicy.CleanApps(HideOverApps);
         ForcedHidePass=ForcedHidePolicy.JoinPass(ForcedHidePolicy.ParsePass(ForcedHidePass));
         ImportantPeople=(ImportantPeople??new()).Where(item=>!string.IsNullOrWhiteSpace(item))
             .Select(item=>item.Trim()).Where(item=>item.Length is >=2 and <=80).Distinct(StringComparer.OrdinalIgnoreCase).Take(40).ToList();

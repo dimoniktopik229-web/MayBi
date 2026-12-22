@@ -23,7 +23,7 @@ public sealed partial class OverlayWindow
         {
             var apps=new WrapPanel();foreach(var shortcut in app.Settings.Shortcuts.Take(4)){var target=shortcut;var b=PlainPeekButton("Launch "+target.Name,()=>ShortcutService.Open(target));b.Content=UI.Text(target.Name,11);b.Padding=new(7,3,7,3);apps.Children.Add(b);}page.Children.Add(apps);
         }
-        var open=PlainPeekButton("Open "+PeekName(id),OpenPeekPage);open.Content=Localization.Text("Open ")+PeekName(id);open.FontSize=10;open.Foreground=UI.Muted;open.HorizontalAlignment=HorizontalAlignment.Left;page.Children.Add(open);return page;
+        var open=PlainPeekButton("Open "+PeekName(id),OpenPeekPage);open.Content=Localization.Text("Open ")+Localization.Text(PeekName(id));open.FontSize=10;open.Foreground=UI.Muted;open.HorizontalAlignment=HorizontalAlignment.Left;page.Children.Add(open);return page;
     }
     private void UpdateExtraPeek()
     {
@@ -33,13 +33,13 @@ public sealed partial class OverlayWindow
         string text=peekId switch
         {
             "clock"=>DateTime.Now.ToString(app.Settings.Clock24Hour?"HH:mm":"h:mm tt"),
-            "volume"=>app.Audio.Available?$"{app.Audio.Volume*100:0}% · {(app.Audio.Muted?"Muted":"Output volume")}":"No output device",
-            "battery"=>System.Windows.Forms.SystemInformation.PowerStatus.BatteryChargeStatus.HasFlag(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery)?"Connected to power":$"{System.Windows.Forms.SystemInformation.PowerStatus.BatteryLifePercent*100:0}% battery",
-            "shortcuts"=>"Your favorite apps, one click away",
-            "power"=>"Open to choose a Windows power plan",
-            "awake"=>"Keep your computer awake while you work",
-            "links"=>"Remove tracking parameters from a link",
-            "voice"=>app.Assistant.VoiceConnected?"Voice session active":"A dedicated space to talk with May Ai",
+            "volume"=>app.Audio.Available?$"{app.Audio.Volume*100:0}% · {Localization.Text(app.Audio.Muted?"Muted":"Output volume")}":Localization.Text("No output device"),
+            "battery"=>System.Windows.Forms.SystemInformation.PowerStatus.BatteryChargeStatus.HasFlag(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery)?Localization.Text("Connected to power"):Localization.Format("{0}% battery",(System.Windows.Forms.SystemInformation.PowerStatus.BatteryLifePercent*100).ToString("0")),
+            "shortcuts"=>Localization.Text("Your favorite apps, one click away"),
+            "power"=>Localization.Text("Open to choose a Windows power plan"),
+            "awake"=>Localization.Text("Keep your computer awake while you work"),
+            "links"=>Localization.Text("Remove tracking parameters from a link"),
+            "voice"=>Localization.Text(app.Assistant.VoiceConnected?"Voice session active":"A dedicated space to talk with May Ai"),
             _=>""
         };
         Motion.Text(label,text);
