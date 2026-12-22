@@ -104,7 +104,8 @@ internal static class FrameGlowTests
             var keys=typeof(Settings).GetProperties().Where(property=>property.Name.StartsWith("FrameGlow")&&property.CanWrite).Select(property=>property.Name).ToArray();
             Assert(keys.Length==23,"property count");
             Assert(keys.All(key=>PreferenceReset.Categories["FrameGlow"].Contains(key)),"reset");
-            Assert(keys.All(key=>CustomizationProfile.CustomizationKeys.Contains(key)),"export");
+            // The program list is personal: it stays out of layout files (see PageFunctionTests).
+            Assert(keys.All(key=>CustomizationProfile.CustomizationKeys.Contains(key)!=(key==nameof(Settings.FrameGlowExcludedApps))),"export");
             Assert(SettingsWindow.AuditCategories.Single(c=>c.Id=="FrameGlow").Group=="Desktop","page");
         });
     }
