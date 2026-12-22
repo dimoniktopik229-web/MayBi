@@ -66,11 +66,10 @@ internal static class PremiumExperienceDiagnostics
             s.InteractionMotion="Off";app.ChangeSettings();slider.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,0){RoutedEvent=Mouse.MouseLeaveEvent});await Task.Delay(190);check("Interaction Off restores the neutral knob",Knob()==1);
             s.InteractionMotion="Subtle";s.ReduceMotion=true;app.ChangeSettings();
             Navigate("Ambience");await Task.Delay(60);
-            var ambientMotion=Diagnostics.LogicalDescendants(window).OfType<ComboBox>().Single(c=>UI.Identity(c)=="illustrated-control:motion");
-            Diagnostics.ExpandSettingsAncestors(ambientMotion);
-            check("Ambience exposes movement",ambientMotion.IsVisible&&ambientMotion.Items.Count==3);
-            check("Ambient example is rendered",Diagnostics.Descendants(window).OfType<AmbiencePreviewScene>().Any(c=>c.SurfaceCount>0&&c.ActualWidth>0&&c.ActualHeight>0));Capture(window,"settings-ambience");
-            Navigate("Motion");await Task.Delay(60);check("Motion exposes interaction feedback",Diagnostics.Descendants(window).OfType<ComboBox>().Any(c=>AutomationProperties.GetName(c)=="Interaction feedback"));
+            var ambientMotion=Diagnostics.Descendants(window).OfType<UniformGrid>().Single(c=>UI.Identity(c)=="Light movement");
+            check("Ambience exposes movement",ambientMotion.IsVisible&&ambientMotion.Children.OfType<Button>().Count()==3);
+            check("Ambient example is rendered",Diagnostics.Descendants(window).OfType<CardScene>().Any(c=>AutomationProperties.GetAutomationId(c)=="ambience-stage"&&c.ActualWidth>0&&c.ActualHeight>0));Capture(window,"settings-ambience");
+            Navigate("Motion");await Task.Delay(60);check("Motion exposes interaction feedback",Diagnostics.Descendants(window).OfType<UniformGrid>().Any(c=>UI.Identity(c)=="Interaction feedback"));
             Navigate("Notifications");await Task.Delay(60);Capture(window,"settings-notifications");
             var choices=Diagnostics.LogicalDescendants(window).OfType<ComboBox>().ToArray();
             var animation=choices.Single(c=>UI.Identity(c)=="illustrated-control:animation");

@@ -295,7 +295,6 @@ public sealed partial class SettingsWindow : StableWindow
         CaptureDisplayDraftEdits();
         if(current=="Layout")RefreshModeMenu();
         RequestAppearancePreview();
-        RequestAmbiencePreview();
         RequestGeometryPreview();
         previewRevision++;
         InvalidateExamples(System.Windows.Input.Keyboard.FocusedElement as DependencyObject??System.Windows.Input.Mouse.DirectlyOver as DependencyObject);
@@ -366,7 +365,6 @@ public sealed partial class SettingsWindow : StableWindow
         if(UsesDesktopPreviewRail(current))CloseSettingInspector();
         desktopPreviewKey=null;
         if(current is "Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory)ClearAppearancePreview();
-        if(current=="Ambience")ClearAmbiencePreview();
         if(UsesGeometryPage(current))ClearGeometryPreview();
         illustratedPreview=null;
         revealWidgetBuilderTarget=null;

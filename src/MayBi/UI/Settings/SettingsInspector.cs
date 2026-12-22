@@ -22,7 +22,7 @@ public sealed partial class SettingsWindow
     private double InspectorWidth {get;set;}
     // Dedicated appearance, geometry and wallpaper pages supply their own previews.
     private static bool UsesDesktopPreviewRail(string category)=>
-        category is not ("Home" or "Updates" or "Appearance" or IslandPetCategory or "Ambience" or "Layout" or "Colors" or "Controls");
+        category is not ("Home" or "Updates" or "Appearance" or IslandPetCategory or "Layout" or "Colors" or "Controls");
     // Gestures and shortcuts change what the island does, not its look, so this page has no preview (mockup v2-03).
     private static bool HasPagePreview(string category)=>category is not ("Controls" or IslandPetCategory);
 

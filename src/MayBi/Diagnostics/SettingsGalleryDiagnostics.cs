@@ -633,118 +633,35 @@ internal static class SettingsGalleryDiagnostics
         window.OpenCategory("AI");await Layout();
         check("Switching categories leaves the previous inspected row behind",inspected.GetValue(window)==null);
 
+        // The inner glow page: the preview is the real island, and every slider repaints it from the draft only.
         var nativeAmbient=AmbientValues(app.Settings);
-        draft.AmbientColorSource="Accent color";
-        window.OpenSettingsSearchResult(new("Direction","Ambience","Ambient geometry","ambience-row:direction",""));
-        await Layout();
-        var ambience=scene.Child as AmbiencePreviewScene;
-        check("Direct ambience route opens only the geometry tile and its direction scene",
-            ambience?.Selection=="direction"&&SettingsWindow.SettingTree(page).OfType<Expander>().Count(tile=>tile.IsExpanded)==1);
-        var previewScroll=Diagnostics.Descendants(window).OfType<ScrollViewer>().Single(view=>Id(view)=="preview-content-viewport");
-        bool PreviewModesInView()
-        {
-            var previewSwitches=Diagnostics.Descendants(ambience!).OfType<Button>().Where(button=>Id(button) is
-                "AmbiencePreviewClose" or "AmbiencePreviewHover" or "AmbiencePreviewOpen").ToArray();
-            return previewSwitches.Length==3&&previewSwitches.All(button=>button.TransformToAncestor(previewScroll)
-                .TransformBounds(new Rect(button.RenderSize)).Bottom<=previewScroll.ViewportHeight+1);
-        }
-        check("Geometry opens on the compact island with all three preview modes in view",
-            Diagnostics.Descendants(ambience!).Any(element=>Id(element)=="AmbiencePreviewNotch")&&PreviewModesInView());
-        check("All six geometry editors are visible on the detailed route, including balance with a single-color draft",
-            new[]{"strength","direction","balance","reach","softness","spread"}.All(key=>Diagnostics.Descendants(window)
-                .OfType<Button>().Any(button=>Id(button)=="ambience-row:"+key&&button.IsVisible)));
-        static (double Strength,string Direction,double Balance,double Height,double Softness,double Spread,string Source) AmbientValues(Settings settings)=>
-            (settings.AmbientStrength,settings.AmbientDirection,settings.AmbientBalance,settings.AmbientHeight,settings.AmbientSoftness,settings.AmbientSpread,settings.AmbientColorSource);
-        T Editor<T>(string id) where T:FrameworkElement=>Diagnostics.Descendants(window).OfType<T>().Single(element=>Id(element)==id);
+        draft.CoverAmbient=true;draft.AmbientScope="All widgets";draft.AmbientMotion="Still";draft.AmbientColorSource="Custom blend";
+        window.OpenCategory("Ambience");await Layout();
+        var glowScene=Diagnostics.Descendants(rail).OfType<CardScene>().Single(element=>Id(element)=="ambience-stage");
+        var glowSurface=Diagnostics.Descendants(glowScene).OfType<IslandSurface>().Single();
+        check("The glow page lights the real island in the shared preview card",glowScene.IsVisible&&glowSurface.ActualWidth>0&&
+            (Accessibility.HighContrast||glowSurface.AmbientVisible));
+        static (double Strength,double Balance,double Height,double Softness,double Spread) AmbientValues(Settings settings)=>
+            (settings.AmbientStrength,settings.AmbientBalance,settings.AmbientHeight,settings.AmbientSoftness,settings.AmbientSpread);
         byte[] Pixels()
         {
-            var surface=Diagnostics.Descendants(ambience!).OfType<IslandSurface>()
-                .FirstOrDefault(item=>Accessibility.HighContrast||item.AmbientVisible);
-            if(surface==null||surface.ActualWidth<1||surface.ActualHeight<1)return [];
-            int width=(int)Math.Ceiling(surface.ActualWidth),height=(int)Math.Ceiling(surface.ActualHeight);
+            int width=(int)Math.Ceiling(glowSurface.ActualWidth),height=(int)Math.Ceiling(glowSurface.ActualHeight);
+            if(width<1||height<1)return [];
             var bitmap=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
-            bitmap.Render(surface);
+            bitmap.Render(glowSurface);
             var pixels=new byte[width*height*4];
             bitmap.CopyPixels(pixels,width*4,0);
             return pixels;
         }
-        var direction=Editor<ComboBox>("illustrated-control:direction");
-        foreach(var (key,first,last) in new[]{("strength",30d,90d),("direction",0d,2d),("balance",15d,85d),
-            ("reach",30d,170d),("softness",10d,90d),("spread",28d,215d)})
+        foreach(var (key,first,last) in new[]{("strength",30d,90d),("softness",10d,90d),("spread",28d,215d),("reach",30d,170d),("balance",15d,85d)})
         {
-            Click(Editor<Button>("ambience-row:"+key));
-            void Change(double value)
-            {
-                if(key=="direction")direction.SelectedIndex=(int)value;
-                else Editor<Slider>("ambience-control:"+key).Value=value;
-            }
-            Change(first);await Layout();var before=Pixels();var earlierDraft=AmbientValues(draft);
-            Change(last);await Layout();var after=Pixels();
+            var slider=Diagnostics.LogicalDescendants(window).OfType<Slider>().Single(element=>Id(element)=="ambience-"+key);
+            slider.Value=first;await Layout();var before=Pixels();var earlierDraft=AmbientValues(draft);
+            slider.Value=last;await Layout();var after=Pixels();
             bool samePaint=before.SequenceEqual(after);
-            bool expectedPaint=Accessibility.HighContrast?samePaint:!samePaint;
-            check((Accessibility.HighContrast?"Ambience uses consistent system paint while staging the geometry draft: ":
-                "Ambience geometry changes the painted surface, draft only: ")+key,
-                ambience?.Selection==key&&before.Length>0&&after.Length>0&&expectedPaint&&
+            check("The glow slider repaints the island from the draft only: "+key,before.Length>0&&samePaint==Accessibility.HighContrast&&
                 earlierDraft!=AmbientValues(draft)&&nativeAmbient==AmbientValues(app.Settings));
         }
-        check("Temporary two-color preview does not switch the draft's source",draft.AmbientColorSource=="Accent color" && draft.AmbientBalance==.85);
-        if(!Accessibility.HighContrast)
-        {
-            var extremeSurface=Diagnostics.Descendants(ambience!).OfType<IslandSurface>().First(surface=>surface.AmbientVisible);
-            var pixels=Pixels();
-            int pixelWidth=(int)Math.Ceiling(extremeSurface.ActualWidth);
-            int row=(int)(extremeSurface.ActualHeight*.53);
-            Color ink=MayFinderAppearance.Light&&ThemeInk.Remap(Brushes.White,ThemeInk.Role.Ink) is SolidColorBrush lightInk
-                ?lightInk.Color:Colors.White;
-            double contrast=new[]{.12,.28,.50,.72,.86}.Min(position=>
-            {
-                int index=4*(row*pixelWidth+(int)(pixelWidth*position));
-                return ThemeInk.Contrast(ink,Color.FromRgb(pixels[index+2],pixels[index+1],pixels[index]));
-            });
-            check($"Geometry sample keeps the active theme's ink readable at the tested lighting extreme (contrast {contrast:0.00}:1)",contrast>=4.5);
-        }
-        else
-        {
-            var highContrastSurface=Diagnostics.Descendants(ambience!).OfType<IslandSurface>().First();
-            int paintWidth=(int)Math.Ceiling(highContrastSurface.ActualWidth);
-            var pixels=Pixels();
-            int index=4*(paintWidth*(int)(highContrastSurface.ActualHeight/2)+paintWidth/2);
-            var activeMode=Editor<Button>("AmbiencePreviewClose");
-            check("Geometry preview uses the system canvas and selected mode brushes in high contrast",
-                Color.FromRgb(pixels[index+2],pixels[index+1],pixels[index])==SystemColors.WindowColor&&
-                activeMode.Background is SolidColorBrush activeFill&&activeFill.Color==SystemColors.HighlightColor&&
-                activeMode.Foreground is SolidColorBrush activeInk&&activeInk.Color==SystemColors.HighlightTextColor&&
-                Editor<TextBlock>("AmbienceSceneStatus").Text==Localization.Text("High contrast is enabled."));
-        }
-        foreach(var width in new[]{1468d,900d,660d})
-        {
-            window.Width=width;window.Height=width==660?700:920;await Layout();
-            var editor=Editor<Border>("settings-editor");
-            Rect Relative(FrameworkElement element)=>element.TransformToAncestor(window).TransformBounds(new Rect(element.RenderSize));
-            bool sibling=Relative(rail).Right<=Relative(editor).Left+1;
-            bool modesVisible=PreviewModesInView();
-            check($"Ambience geometry stays selected beside its preview at {width:0} DIP",
-                ReferenceEquals(scene.Child,ambience)&&ambience?.Selection=="spread"&&sibling&&
-                SettingsWindow.SettingTree(page).OfType<Expander>().Count(tile=>tile.IsExpanded)==1&&modesVisible);
-            var geometryText=Diagnostics.Descendants(editor).OfType<TextBox>()
-                .Where(input=>UI.Identity(input)=="Enter exact value").ToArray();
-            check($"All five exact geometry values fit the editor at {width:0} DIP",
-                geometryText.Length==5&&geometryText.All(input=>input.ActualWidth>=45&&Relative(input).Right<=Relative(editor).Right-6));
-            if(Environment.GetCommandLineArgs().Contains("--settings-preview-routing-only")||Accessibility.HighContrast)
-                Save(window,window.ActualWidth,window.ActualHeight,Path.Combine(directory,$"native-ambience-geometry-{width:0}.png"));
-        }
-        Click(Editor<Button>("AmbiencePreviewHover"));await Layout();
-        Click(Editor<Button>("ambience-row:direction"));await Layout();
-        check("A chosen geometry mode survives switching settings",ambience?.GeometryPhase=="hover"&&ambience.Selection=="direction");
-        Click(Editor<Button>("AmbiencePreviewOpen"));await Layout();
-        check("Expanded geometry mode uses the actual preview scene",ambience?.GeometryPhase=="open"&&
-            Diagnostics.Descendants(ambience).OfType<IslandSurface>().Count(surface=>surface.AmbientVisible)==1);
-        var scroll=Diagnostics.Descendants(window).OfType<ScrollViewer>().Single(view=>Id(view)=="settings-editor-viewport");
-        var escape=new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(window),0,Key.Escape)
-            {RoutedEvent=Keyboard.PreviewKeyDownEvent};
-        scroll.RaiseEvent(escape);await Layout();
-        check("Escape returns from ambience geometry to its overview without switching category",
-            escape.Handled&&ReferenceEquals(scene.Child,ambience)&&ambience?.Selection=="enabled");
         typeof(SettingsWindow).GetMethod("DiscardSettingsDraft",flags)!.Invoke(window,null);
         window.Width=1000;window.Height=750;
     }

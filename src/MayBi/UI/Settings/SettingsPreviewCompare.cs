@@ -19,7 +19,7 @@ public sealed partial class SettingsWindow
         {
             if(comparingSaved==on)return;
             comparingSaved=on;
-            RequestAppearancePreview();RequestAmbiencePreview();RequestGeometryPreview();
+            RequestAppearancePreview();RequestGeometryPreview();
             previewRevision++;InvalidateExamples(null);RefreshPreview();RequestDesktopOverviewRefresh();RefreshSelectedSetting();
             if(workspaceSelection is {} open&&studioStages.TryGetValue(open.Section,out var studio))studio.Repaint?.Invoke();
             if(illustratedPreviewId is {} shown)illustratedPreview?.Invoke(shown,false);

@@ -802,6 +802,9 @@ internal static partial class PanelSettingPreviewScene
         double scale=previewScale??(canvas.Width>=700?.53:.87);
         bool left=s.MayStageEdge=="Left";
         var work=new Rect(display.Left,display.Top,display.Width,display.Height-24);
+        // On the page's desktop the caption and the preview buttons float over the top corners.
+        const double pageTop=58;
+        if(key==StagePageKey)work=new(work.Left,work.Top+pageTop,work.Width,work.Height-pageTop);
         double available=(fixedPreviewScale?445:work.Height)/scale-20,availableWidth=work.Width/scale-20;
         bool groupBy=key=="MayStageGroupByApp",compact=key=="MayStageCompactStack",paginate=key=="MayStageMaxCards";
         var look=StageLook.From(shared);
@@ -812,7 +815,7 @@ internal static partial class PanelSettingPreviewScene
         DockWindow[] catalog=key switch
         {
             StagePageKey=>new[]{PanelSampleWindow(1,1,L("Plan.pdf¦window")),PanelSampleWindow(2,0,L("Project files"),false,1100,750),PanelSampleWindow(3,2,L("Design notes")),
-                PanelSampleWindow(4,0,L("Reference files")),PanelSampleWindow(5,3,L("Downloads"),true)}
+                PanelSampleWindow(5,3,L("Downloads"),true)}
                 .Where(window=>window.Minimized?s.MayStageIncludeMinimized:s.MayStageIncludeOpen).ToArray(),
             "MayStagePreviewSize" or "MayStageLivePreviews" or "MayStageShowWindowTitle"=>[files],
             "MayStageOrder"=>shared.MayStageOrder=="Recent"?[other,notes,files]:[files,notes,other],
@@ -907,10 +910,10 @@ internal static partial class PanelSettingPreviewScene
         if(sampleWindow&&key==StagePageKey)
         {
             // The window in front stands in the free space beside the stage, under the island.
-            double free=work.Width-bounds.Width-8*factor,appWidth=free*.72,appHeight=work.Height-116;
+            double free=work.Width-bounds.Width-8*factor,appWidth=free*.72,appHeight=work.Height-116+pageTop;
             var desktopWindow=WorkWindow(1,L("Plan.pdf¦window"),appWidth,appHeight);
             AutomationProperties.SetAutomationId(desktopWindow,"MayStagePageWindow");
-            At(canvas,desktopWindow,new((left?bounds.Right:work.Left)+(free-appWidth)/2,work.Top+62));
+            At(canvas,desktopWindow,new((left?bounds.Right:work.Left)+(free-appWidth)/2,work.Top+62-pageTop));
         }
         if(sampleWindow&&key is "MayStageArrange" or "MayStageArrangeGap")
         {

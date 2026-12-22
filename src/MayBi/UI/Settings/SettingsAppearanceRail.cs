@@ -39,7 +39,7 @@ public sealed partial class SettingsWindow
     private readonly TextBlock appearancePreviewName=UI.Text("",11);
     private readonly TextBlock appearancePreviewValue=UI.Text("",12);
     private readonly TextBlock appearancePreviewNote=UI.Text("",11);
-    private static bool UsesContextRail(string category)=>category is "Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory or "Ambience" or "Controls" || UsesGeometryPage(category)||UsesDesktopPreviewRail(category);
+    private static bool UsesContextRail(string category)=>category is "Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory or "Controls" || UsesGeometryPage(category)||UsesDesktopPreviewRail(category);
     private Func<string>? activeAppearanceValue;
     private IslandSettingDemo? appearanceIsland;
     private AppearanceThemePreview? appearanceThemePreview;
@@ -57,7 +57,6 @@ public sealed partial class SettingsWindow
     private bool edgePreviewTall;
     private double requestedDesktopMenuPreviewHeight=425;
     private double appearanceSceneHeightLimit=double.PositiveInfinity;
-    private double ambienceGeometryViewportLimit=150;
 
     private bool ComparingDesktopMenus => current == WindowsIntegrationCategory && illustratedPreviewId == "desktopContextMenu";
 
@@ -179,7 +178,7 @@ public sealed partial class SettingsWindow
         MayFinderAppearance.Preserve(appearanceRail);
         Grid.SetRow(appearanceRail,1);
         workspace.Children.Add(appearanceRail);
-        Closed+=(_,_)=>{ClearAppearancePreview();ClearAmbiencePreview();ClearGeometryPreview();};
+        Closed+=(_,_)=>{ClearAppearancePreview();ClearGeometryPreview();};
     }
 
     // No dark frame around the preview: the card itself is the person's wallpaper with a thin light rim.
@@ -301,7 +300,7 @@ public sealed partial class SettingsWindow
         bool showing=UsesContextRail(current)&&HasPagePreview(current);
         bool geometry=UsesGeometryPage(current);
         var (min,max)=PreviewHeightLimits(workspace);
-        double requested=ComparingDesktopMenus?requestedDesktopMenuPreviewHeight:UsesOwnCards(current)?current=="Motion"?330:StartPreviewHeight
+        double requested=ComparingDesktopMenus?requestedDesktopMenuPreviewHeight:UsesOwnCards(current)?current is "Motion" or "Ambience"?330:StartPreviewHeight
             :geometry&&current=="Layout"&&GeometrySettingsPreview.Tall(illustratedPreviewId)?Math.Max(EdgePreviewHeight,requestedPreviewHeight):requestedPreviewHeight;
         double topHeight=showing?Math.Clamp(requested,min,max):0;
         if(topHeight<62)topHeight=0;
@@ -316,8 +315,6 @@ public sealed partial class SettingsWindow
         geometryViewportLimit=Math.Clamp(topHeight-30,60,520);
         appearanceSceneHeightLimit=Math.Max(72,topHeight-137*scale);
         appearanceIsland?.SetSceneHeightLimit(appearanceSceneHeightLimit);
-        ambienceGeometryViewportLimit=topHeight-130*scale;
-        ambienceScene?.SetGeometryViewport(ambienceGeometryViewportLimit);
         if(geometry)geometryPreview?.SetViewportLimit(geometryViewportLimit);
         EasePreviewRow(workspace.RowDefinitions[1],topHeight);
         if(appearanceRail==null)return;
@@ -339,7 +336,7 @@ public sealed partial class SettingsWindow
         appearanceRail.Margin=new(inset,6,inset,14);
         bool desktopRail=UsesDesktopPreviewRail(current);
         if(current is not ("Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory))
-            appearancePreviewNote.Visibility=geometry||desktopRail||current=="Ambience"?Visibility.Collapsed:Visibility.Visible;
+            appearancePreviewNote.Visibility=geometry||desktopRail?Visibility.Collapsed:Visibility.Visible;
         if(desktopRail&&appearanceRail.IsVisible&&appearancePreviewBody.Child==null)RefreshSelectedSetting();
     }
 

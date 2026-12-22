@@ -210,6 +210,7 @@ public sealed partial class SettingsWindow
         if(UsesStartStage(current)){ShowStartStage();return;}
         if(current=="MayFinder"){ShowFinderStage();return;}
         if(current=="Motion"){ShowMotionStage();return;}
+        if(current=="Ambience"){ShowAmbienceStage();return;}
         if(desktopOverviewScene!=null)
         {
             appearancePreviewName.Text=desktopOverviewTitle??categoryHeading.Text;
@@ -219,7 +220,7 @@ public sealed partial class SettingsWindow
         }
         if(UsesCardDesktop(current))
         {
-            appearancePreviewName.Text=desktopOverviewTitle=current=="MayDock"?Localization.Text("Icon size"):CategoryTitle(current);
+            appearancePreviewName.Text=desktopOverviewTitle=current=="MayDock"?Localization.Text("Icon size"):current=="MayStage"?Localization.Text("Live thumbnails¦preview"):CategoryTitle(current);
             appearancePreviewValue.Text="";
             appearancePreviewBody.Child=desktopOverviewScene=CardDesktop(current);
             return;

@@ -106,7 +106,7 @@ public sealed partial class SettingsWindow
         void Count()
         {
             var words=UI.Text(Localization.Format("Chosen: {0}",Chosen().Length),13,SettingsTheme.Bone);words.VerticalAlignment=VerticalAlignment.Center;
-            var arrow=Icons.Create("chevron-down",13,SettingsTheme.Quiet);arrow.Margin=new(34,1,0,0);
+            var arrow=Icons.Create("chevron",11,SettingsTheme.Quiet);arrow.Margin=new(34,1,0,0);
             button.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={words,arrow}};
         }
         foreach(string id in MayFinderRightIcons.Ids)

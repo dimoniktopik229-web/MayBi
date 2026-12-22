@@ -102,9 +102,16 @@ public sealed partial class SettingsWindow
             }
             Add("Reset this category",category,"",IllustratedControlId("resetPage"),"reset defaults сброс настройки");
         }
-        foreach(var group in AmbienceGroups)
-            foreach(var option in group.Options)
-                Add(option.Title,"Ambience",group.Section,"ambience-row:"+option.Id,option.Help+" ambient glow light свет подсветка");
+        foreach(var (title,section,terms) in new[]
+        {
+            ("Light color source","Ambient color","цвет обложка акцент свой"),("Album colors","Ambient color","один два цвета обложка"),
+            ("Custom light color","Ambient color","свой цвет"),("Second light color","Ambient color","второй цвет"),
+            ("Light brightness","Ambient geometry","яркость strength"),("Light softness","Ambient geometry","мягкость"),("Light spread","Ambient geometry","ширина width"),
+            ("Light movement","Ambient geometry","движение дышит плывёт breathe drift"),("Light coverage","Ambient coverage","вкладки tabs widgets"),
+            ("Ambient light","Ambient music","включить выключить on off"),("Light on the compact island","Ambient music","закрытый остров closed"),
+            ("Light direction","Ambient music","сторона снизу сверху side"),("Light reach","Ambient music","высота height"),("Two-color balance","Ambient music","баланс цветов"),
+            ("React to music","Ambient music","музыка реакция"),("Light sensitivity","Ambient music","чувствительность музыка")
+        })Add(title,"Ambience",section,title,terms+" ambient glow light свет подсветка свечение эмбиент");
         foreach(var group in LayoutGroups)
             foreach(var option in group.Options)
                 Add(option.Title,"Layout",group.Section,"layout-row:"+option.Id,option.Help);
@@ -325,7 +332,7 @@ public sealed partial class SettingsWindow
                 // Collapsed Expander content is logical before it is realized visually.
                 foreach(var expander in SettingTree((DependencyObject?)section??page).OfType<Expander>().Where(x=>SettingTree(x).Contains(target)))expander.IsExpanded=true;
                 string previewPrefix=item.Category.ToLowerInvariant()+"-row:";
-                if((item.Category=="Ambience"||UsesGeometryPage(item.Category))&&item.Control.StartsWith(previewPrefix,StringComparison.Ordinal))
+                if(UsesGeometryPage(item.Category)&&item.Control.StartsWith(previewPrefix,StringComparison.Ordinal))
                     illustratedPreview?.Invoke(item.Control[previewPrefix.Length..],true);
                 UpdateLayout();
                 if(item.Control.StartsWith("illustrated-control:",StringComparison.Ordinal)&&(!target.IsEnabled||!target.Focusable))
