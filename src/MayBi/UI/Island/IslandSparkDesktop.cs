@@ -239,15 +239,15 @@ public sealed partial class OverlayWindow
         if(sparkDesk==null||sparkDeskStartled)return;
         if(now>=sparkDeskNextBlink){sparkDesk.Spark.Blink();sparkDeskNextBlink=now+3000+sparkDeskRandom.Next(3000);}
         if(now-sparkDeskLastCheck<16&&Native.GetCursorPos(out var cursor))
-            sparkDesk.Spark.LookAt((cursor.X-sparkDeskFeet.X)/(600*scale),(cursor.Y-(sparkDeskFeet.Y-30*scale))/(400*scale));
+            sparkDesk.Spark.LookAt((cursor.X-sparkDeskFeet.X)/(600*scale),(cursor.Y-(sparkDeskFeet.Y-38*scale))/(400*scale));
     }
 
     // A cursor that lingers next to her makes her hop a little way along the edge.
     private bool SparkDeskShy(long now,double scale,double length)
     {
         if(!Native.GetCursorPos(out var cursor)){sparkDeskHoverSince=0;return false;}
-        var head=new Point(sparkDeskFeet.X,sparkDeskFeet.Y-30*scale);
-        bool near=(new Point(cursor.X,cursor.Y)-head).Length<46*scale;
+        var head=new Point(sparkDeskFeet.X,sparkDeskFeet.Y-38*scale);
+        bool near=(new Point(cursor.X,cursor.Y)-head).Length<56*scale;
         if(!near){sparkDeskHoverSince=0;return false;}
         if(sparkDeskHoverSince==0){sparkDeskHoverSince=now;return false;}
         if(now-sparkDeskHoverSince<350||length<160*scale)return false;

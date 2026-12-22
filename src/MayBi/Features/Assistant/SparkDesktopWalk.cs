@@ -25,7 +25,7 @@ internal readonly record struct SparkHopPose(double Travel,double Lift,double Sc
 internal static class SparkDesktopWalk
 {
     internal const double CrouchSeconds=.14,LandSeconds=.16;
-    internal const double WalkSpeedDip=70,SparkHeightDip=60;
+    internal const double WalkSpeedDip=70,SparkHeightDip=78;
     internal static readonly TimeSpan FirstOuting=TimeSpan.FromMinutes(4);
 
     // About every quarter of an hour, never on a fixed beat.

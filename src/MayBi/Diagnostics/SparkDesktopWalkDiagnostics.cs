@@ -49,16 +49,16 @@ internal static class SparkDesktopWalkDiagnostics
                 var seat=SparkDesktopWalk.WindowSeat(frame,work,1)!.Value;
                 var target=new Point(seat.Left+(seat.Right-seat.Left)*.85,frame.Top);
                 double flight=SparkDesktopWalk.FlightSeconds(head,target,1),height=SparkDesktopWalk.HopHeight(head,target,1);
-                for(double t=0;t<=.62;t+=.06)
+                for(double t=0;t<=.76;t+=.06)
                 {
                     var dot=SparkDesktopWalk.HopPoint(head,target,height,new(t,4*t*(1-t),1,1,false));
-                    Add(scene,new Ellipse{Width=3.4,Height=3.4,Fill=new SolidColorBrush(Amber),Opacity=.85},dot.X-1.7,dot.Y-28);
+                    Add(scene,new Ellipse{Width=3.4,Height=3.4,Fill=new SolidColorBrush(Amber),Opacity=.85},dot.X-1.7,dot.Y-36);
                 }
-                var pose=SparkDesktopWalk.Hop(SparkDesktopWalk.CrouchSeconds+flight*.62,flight);
+                var pose=SparkDesktopWalk.Hop(SparkDesktopWalk.CrouchSeconds+flight*.76,flight);
                 var feet=SparkDesktopWalk.HopPoint(head,target,height,pose);
                 var spark=Figure(scene,feet);double size=SparkDesktopWalk.EmergeScale(pose.Travel);
                 spark.Pose(pose.ScaleX*size,pose.ScaleY*size,0,(1-pose.Lift)*size);
-                Caption(scene,"фьють!",feet.X-120,feet.Y-74);
+                Caption(scene,"фьють!",feet.X-130,feet.Y-90);
                 var landing=SparkDesktopWalk.HopPoint(head,target,height,SparkDesktopWalk.Hop(SparkDesktopWalk.HopTotal(flight)+.01,flight));
                 check("Spark's hop from the island lands on the window's top edge",(landing-target).Length<.5&&feet.Y<Math.Max(head.Y,target.Y));
                 await Draw("spark-desktop-01-hop-out.png",scene);
@@ -71,7 +71,7 @@ internal static class SparkDesktopWalkDiagnostics
                 var seat=SparkDesktopWalk.WindowSeat(frame,work,1)!.Value;
                 var feet=new Point(seat.Left+(seat.Right-seat.Left)*.72,frame.Top);
                 var spark=Figure(scene,feet);spark.Pose(1,1,0,1);
-                Caption(scene,"сидит и смотрит",feet.X+34,feet.Y-74);
+                Caption(scene,"сидит и смотрит",feet.X+42,feet.Y-90);
                 check("Spark's seat keeps clear of the window's caption buttons",seat.Right<=frame.Right-160&&seat.Left>=frame.Left+40);
                 await Draw("spark-desktop-02-sit-window.png",scene,()=>spark.Spark.LookAt(-.7,-.3));
             }
@@ -89,10 +89,10 @@ internal static class SparkDesktopWalkDiagnostics
                 for(double t=.1;t<.9;t+=.08)
                 {
                     var dot=start+(feet-start)*t;
-                    Add(scene,new Ellipse{Width=3,Height=3,Fill=Brushes.White,Opacity=.25+.5*t},dot.X-1.5,dot.Y-30);
+                    Add(scene,new Ellipse{Width=3,Height=3,Fill=Brushes.White,Opacity=.25+.5*t},dot.X-1.5,dot.Y-38);
                 }
                 var spark=Figure(scene,feet);double lean=SparkDesktopWalk.Lean(feet.X-end.X,1);spark.Pose(1,1,lean,1);
-                Caption(scene,"пружинит и держится",feet.X+40,feet.Y-80);
+                Caption(scene,"пружинит и держится",feet.X+46,feet.Y-96);
                 check("A dragged window leaves Spark trailing behind and leaning back",feet.X<end.X&&lean<0);
                 await Draw("spark-desktop-03-drag-spring.png",scene,()=>spark.Spark.Press(true));
                 spark.Spark.Press(false);
@@ -106,7 +106,7 @@ internal static class SparkDesktopWalkDiagnostics
                 var feet=new Point(seat.Left+(seat.Right-seat.Left)*.46,bar.Top);
                 for(int i=1;i<=3;i++)Add(scene,new Ellipse{Width=4,Height=4,Fill=new SolidColorBrush(Amber),Opacity=.25*i},feet.X-30-14*(4-i),bar.Top-5);
                 var spark=Figure(scene,feet);spark.Pose(1,1,3,1);
-                Caption(scene,"гуляет по доку",feet.X+36,feet.Y-74);
+                Caption(scene,"гуляет по доку",feet.X+44,feet.Y-90);
                 check("Spark stands on the dock bar, not on its transparent margin",Math.Abs(feet.Y-bar.Top)<.5&&feet.X>bar.Left&&feet.X<bar.Right);
                 await Draw("spark-desktop-04-dock-walk.png",scene,()=>{spark.Spark.PlayPetCue(PetCue.IslandWalk);spark.Spark.SeekPetScene(.31);});
             }

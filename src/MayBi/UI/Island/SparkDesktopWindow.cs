@@ -13,13 +13,13 @@ namespace MayBi;
 // CI snapshots draw this same figure.
 internal sealed class SparkDesktopFigure:Canvas
 {
-    internal const double WidthDip=96,HeightDip=92,SparkDip=56,FeetX=48,FeetY=88;
+    internal const double WidthDip=120,HeightDip=118,SparkDip=72,FeetX=60,FeetY=112;
     internal readonly AssistantOrb Spark=new(){Character="Spark",Presentation=PetPresentation.FullCharacter,TrackPointerLocally=false,PreviewMode=true,Width=SparkDip,Height=SparkDip,IsHitTestVisible=false};
-    internal readonly Ellipse Body=new(){Width=40,Height=50,Fill=new SolidColorBrush(Color.FromArgb(1,0,0,0)),Cursor=Cursors.Hand};
+    internal readonly Ellipse Body=new(){Width=52,Height=64,Fill=new SolidColorBrush(Color.FromArgb(1,0,0,0)),Cursor=Cursors.Hand};
     private readonly ScaleTransform squash=new();
     private readonly RotateTransform tilt=new();
-    private readonly ScaleTransform shadowWidth=new(1,1,17,3.5);
-    private readonly Ellipse shadow=new(){Width=34,Height=7,IsHitTestVisible=false,Fill=new RadialGradientBrush(Color.FromArgb(80,0,0,0),Colors.Transparent)};
+    private readonly ScaleTransform shadowWidth=new(1,1,21,4.5);
+    private readonly Ellipse shadow=new(){Width=42,Height=9,IsHitTestVisible=false,Fill=new RadialGradientBrush(Color.FromArgb(80,0,0,0),Colors.Transparent)};
 
     internal SparkDesktopFigure()
     {
