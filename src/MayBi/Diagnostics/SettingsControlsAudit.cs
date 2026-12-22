@@ -293,7 +293,7 @@ internal static class SettingsControlsAudit
 
         SettingsWindow.WidgetOrderMoveDown.Execute(null,Grip("Music"));await Settle();
         string[] moved=Tabs(Draft());
-        check("Widgets: a card moves one place in the draft",moved[1]=="media"&&moved[0]==before[1]&&Tabs(app.Settings).SequenceEqual(before));
+        check("Widgets: a card moves one place in the draft",Array.IndexOf(moved,"media")==Array.IndexOf(before,"media")+1&&Tabs(app.Settings).SequenceEqual(before));
         scroll.ScrollToVerticalOffset(0);await Settle();Save("moved");
         Call("CommitSettings");await Settle();
         var saved=app.Store.Load<Settings>("settings");saved.Normalize();

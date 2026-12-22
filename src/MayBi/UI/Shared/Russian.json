@@ -2080,7 +2080,7 @@
   "Hover & swipe": "Наведение и жесты",
   "Hover delay": "Задержка при наведении",
   "Hover output volume": "Громкость вывода при наведении",
-  "Hover pages": "Ховер-страницы",
+  "Hover pages": "Страницы при наведении",
   "Hover preview": "Предварительный просмотр при наведении",
   "Hover previews always use the wheel to browse": "При предварительном просмотре при наведении всегда используется колесо для просмотра.",
   "Hover shows active widgets": "При наведении отображаются активные виджеты",
@@ -11895,5 +11895,7 @@
   "If this happens, do that": "Если случилось это, сделать то",
   "Colour, hat and mood": "Цвет, шапка и настроение",
   "Your own tile on the desktop": "Своя плитка на рабочем столе",
-  "Drag to reorder · Alt+arrows with keyboard": "Перетащите, чтобы поменять порядок · с клавиатуры Alt+стрелки"
+  "Drag to reorder · Alt+arrows with keyboard": "Перетащите, чтобы поменять порядок · с клавиатуры Alt+стрелки",
+  "Voice¦content": "Голос",
+  "Power¦content": "Питание"
 }

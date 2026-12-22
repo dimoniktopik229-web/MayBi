@@ -49,7 +49,7 @@ public sealed partial class SettingsWindow
         layout.Children.Add(card);layout.Children.Add(panel);root.Children.Add(layout);
         void Arrange()
         {
-            bool wide=layout.ActualWidth>=720*Accessibility.TextScale;
+            bool wide=layout.ActualWidth>=1000*Accessibility.TextScale;
             layout.ColumnDefinitions[0].Width=new GridLength(wide?1.2:1,GridUnitType.Star);
             layout.ColumnDefinitions[1].Width=wide?new GridLength(1,GridUnitType.Star):new GridLength(0);
             Grid.SetColumn(panel,wide?1:0);Grid.SetRow(panel,wide?0:1);

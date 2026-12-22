@@ -80,9 +80,9 @@ public sealed partial class SettingsWindow
 
     private static string TabTitle(string tab)=>tab switch
     {
-        "media"=>"Music","focus"=>"Timer","files"=>"Shelf¦content","access"=>"Launch",_=>Settings.ToolNames.GetValueOrDefault(tab)??tab switch
+        "media"=>"Music","focus"=>"Timer","files"=>"Shelf¦content","access"=>"Launch","voice"=>"Voice¦content","power"=>"Power¦content",_=>Settings.ToolNames.GetValueOrDefault(tab)??tab switch
         {
-            "stopwatch"=>"Stopwatch","voice"=>"May Ai voice","status"=>"Status","tools"=>"Tools",_=>"Quick access"
+            "stopwatch"=>"Stopwatch","status"=>"Status","tools"=>"Tools",_=>"Quick access"
         }
     };
 
@@ -168,11 +168,9 @@ public sealed partial class SettingsWindow
             island.LayoutTransform=new ScaleTransform(scale,scale);
             Canvas.SetLeft(island,(picture.ActualWidth-size.Width*scale)/2);
         }
-        picture.SizeChanged+=(_,_)=>
+        void Draw()
         {
-            picture.Clip=new RectangleGeometry(new Rect(0,0,picture.ActualWidth,height+14),13,13);
-            if(island!=null){Place();return;}
-            if(waiting)return;
+            if(waiting||picture.ActualWidth<=0)return;
             waiting=true;
             Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>
             {
@@ -181,6 +179,13 @@ public sealed partial class SettingsWindow
                 (island,size)=OpenTab(app,Draft,tab);
                 desk.Children.Add(island);Place();
             });
+        }
+        // The size can be known before the card is on the page, so both events may start the drawing.
+        picture.Loaded+=(_,_)=>{if(island==null)Draw();};
+        picture.SizeChanged+=(_,_)=>
+        {
+            picture.Clip=new RectangleGeometry(new Rect(0,0,picture.ActualWidth,height+14),13,13);
+            if(island!=null)Place();else Draw();
         };
         return picture;
     }
