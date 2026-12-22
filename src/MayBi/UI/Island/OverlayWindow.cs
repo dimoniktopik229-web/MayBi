@@ -268,6 +268,9 @@ UI.LocalizedName(volume,"Windows volume");volume.Margin=new(12,0,10,0);mute=Icon
         // Every automatic surface evaluates the same retained foreground sample.
         var ruleWindow=DiagnosticRun?foreground:shared?.RuleWindow??VisibilityPolicy.RuleWindow(foreground,lastExternalForeground,Native.ForegroundIsTransientShellOrOwn());
         bool hide=visibilityOverride==IntPtr.Zero && (shared?.Covers(Native.ChooseScreen(app.Settings),app.Settings.HideFullscreen,app.Settings.HideMaximized)??Native.ShouldHideOn(Native.ChooseScreen(app.Settings),ruleWindow,app.Settings.HideFullscreen,app.Settings.HideMaximized));
+        if(!hide&&visibilityOverride==IntPtr.Zero&&app.Settings.HideOverApps.Count>0&&ruleWindow!=IntPtr.Zero)
+            hide=ForcedHidePolicy.ListedApp(app.Settings.HideOverApps,WindowProcess.Executable(ruleWindow))&&
+                Forms.Screen.FromHandle(ruleWindow).DeviceName==Native.ChooseScreen(app.Settings).DeviceName;
         environmentHidden=hide;
         if(TuckRequested)
         {

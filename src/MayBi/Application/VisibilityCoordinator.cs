@@ -112,10 +112,20 @@ internal sealed class VisibilityCoordinator:IDisposable
         // existing maximized tuck preferences rather than the fullscreen mask.
         bool manual=app.Settings.VideoModeEnabled&&app.Settings.VideoHideSurfaces&&snapshot.Eligible;
         // No monitor lookup is needed on the normal captioned/disabled path.
+        bool forced=app.Settings.ForcedHideMode!="Off"&&snapshot.Eligible&&ForcedHidden(snapshot);
+        manual|=forced;
         var screen=manual||app.Settings.HideFullscreen&&snapshot.Eligible&&!snapshot.Captioned?Array.Find(Forms.Screen.AllScreens,item=>item.DeviceName==snapshot.Monitor):null;
         bool managed=screen!=null&&(manual||app.Settings.HideFullscreen&&!snapshot.Captioned&&(snapshot with{FullscreenRevealed=false}).Covers(screen,true,false));
         fullscreen.Prepare(managed?snapshot.Monitor:"",snapshot.RuleWindow);
         return snapshot with{FullscreenManaged=managed,FullscreenRevealed=managed&&fullscreen.Revealed};
+    }
+    private bool ForcedHidden(VisibilitySnapshot snapshot)
+    {
+        var screen=Array.Find(Forms.Screen.AllScreens,item=>item.DeviceName==snapshot.Monitor);
+        bool full=screen!=null&&!snapshot.Captioned&&(snapshot with{FullscreenRevealed=false}).Covers(screen,true,false);
+        bool media=app.Settings.ForcedHideMode=="Media";
+        return ForcedHidePolicy.Applies(app.Settings.ForcedHideMode,app.Settings.ForcedHideKinds,new(media?WindowProcess.Executable(snapshot.RuleWindow):"",
+            full,snapshot.Game,media&&app.Media?.Playing==true,media?app.Media?.SourceId??"":""));
     }
     private static Rect Convert(Native.Rect rect)=>rect.Right>rect.Left&&rect.Bottom>rect.Top?new(rect.Left,rect.Top,rect.Right-rect.Left,rect.Bottom-rect.Top):Rect.Empty;
     private void Publish(VisibilitySnapshot snapshot)

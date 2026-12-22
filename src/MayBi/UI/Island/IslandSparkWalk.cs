@@ -23,7 +23,7 @@ public sealed partial class OverlayWindow
     internal bool IslandSparkWalkActive=>sparkWalkActive;
     internal Rect IslandSparkWalkBounds=>sparkWalkActive?new Rect(Canvas.GetLeft(sparkWalker),Canvas.GetTop(sparkWalker),sparkWalkSize,sparkWalkSize):Rect.Empty;
     private bool SparkWalkEnvironmentSafe=>IsVisible&&!app.WindowsSessionLocked&&!userHidden&&!environmentHidden&&!TuckRequested&&!dockEditing&&!expanded&&!peeking&&!assistantOpen&&!assistantPeeking&&!noticeShowing&&!FeedbackVisible&&IdleContent&&observedPowerTimer?.Due==null&&ActiveCountdown()==null&&!ClosedVoiceActivity&&app.Assistant.State==AssistantState.Idle&&!NativePopupOpen&&compact.Opacity>=.99&&closedAssistant.IsVisible&&(!IsMouseOver||DiagnosticRun);
-    private bool CanPlayIslandSparkWalk=>!sparkWalkActive&&app.Settings.PetCharacter=="Spark"&&app.Settings.PetSparkIdleMotion&&app.Settings.PetLiveReactions&&app.Settings.PetRareReactions&&app.Settings.PetReactionChance>0&&!app.Settings.ReduceMotion&&!app.Settings.PetEditorReduceMotion&&Motion.Enabled&&SparkWalkEnvironmentSafe&&surface.SurfaceHeight>=32&&ClosedContentWidth>=160;
+    private bool CanPlayIslandSparkWalk=>!sparkWalkActive&&!closedAssistant.Asleep&&app.Settings.PetCharacter=="Spark"&&app.Settings.PetSparkIdleMotion&&app.Settings.PetLiveReactions&&app.Settings.PetRareReactions&&app.Settings.PetReactionChance>0&&!app.Settings.ReduceMotion&&!app.Settings.PetEditorReduceMotion&&Motion.Enabled&&SparkWalkEnvironmentSafe&&surface.SurfaceHeight>=32&&ClosedContentWidth>=160;
     private void InitializeIslandSparkWalk()
     {
         sparkWalkLayer.Children.Add(sparkWalkLight);sparkWalkLayer.Children.Add(sparkWalker);visuals.Children.Add(sparkWalkLayer);
