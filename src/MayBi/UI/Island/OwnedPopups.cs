@@ -50,7 +50,7 @@ internal static class OwnedPopupPolicy
 
 public sealed partial class OverlayWindow
 {
-    private bool NativePopupOpen=>sessions.IsDropDownOpen || audioMenu?.IsOpen==true || quickAccessHost?.SettingsMenuOpen==true || MinimalWidgets.MenuOpen(this) || LyricsSourcesControl.MenuOpen ||
+    private bool NativePopupOpen=>sessions.IsDropDownOpen || quickMenu?.IsOpen==true || audioMenu?.IsOpen==true || quickAccessHost?.SettingsMenuOpen==true || MinimalWidgets.MenuOpen(this) || LyricsSourcesControl.MenuOpen ||
         OwnedPopupPolicy.FocusInDropdown(Keyboard.FocusedElement as DependencyObject,this) || OwnedPopupPolicy.FocusInDropdown(Mouse.Captured as DependencyObject,this);
     private bool OwnedPopupOpen=>NativePopupOpen || OwnedPopupPolicy.CaptureOwnedBy(this);
 }

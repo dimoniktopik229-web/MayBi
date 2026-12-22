@@ -167,6 +167,18 @@ internal sealed partial class MayDockWindow
     {
         var menu=Look.Menu();
         menu.Items.Add(Look.Caption("MayDock"));
+        var quick=new QuickSettingsMenu(app,menu);
+        string? profile=(SurfaceSettings as MayDockDisplayProfile)?.MonitorId;
+        // With separate docks per display the rows edit this display's dock.
+        IMayDockSurfaceSettings Target(Settings s)=>profile==null?s
+            :s.MayDockDisplayProfiles.FirstOrDefault(p=>p.MonitorId.Equals(profile,StringComparison.OrdinalIgnoreCase)) as IMayDockSurfaceSettings??s;
+        quick.Stepper(Localization.Text("Icon size"),s=>Target(s).MayDockIconSize,(s,v)=>Target(s).MayDockIconSize=v,4,28,76);
+        quick.Choice(Localization.Text("Visibility"),[("Smart","Smart"),("Desktop","On desktop"),("Always","Always"),("Hover","At edge")],
+            s=>Target(s).MayDockVisibility,(s,v)=>Target(s).MayDockVisibility=v);
+        quick.Toggle(Localization.Text("Magnify icons"),s=>Target(s).MayDockMagnify,(s,v)=>Target(s).MayDockMagnify=v);
+        quick.Toggle(Localization.Text("Show running"),s=>Target(s).MayDockShowRunning,(s,v)=>Target(s).MayDockShowRunning=v);
+        quick.Footer();
+        menu.Items.Add(Look.Line());
         var add=Look.Sub("menu-plus",Localization.Text("Add to dock"));
         add.Items.Add(Look.Row("menu-library",Localization.Text("Add installed app"),()=>coordinator.PickApp(this,source:this)));
         add.Items.Add(Look.Row("menu-doc",Localization.Text("Add file or application"),()=>coordinator.PickFile(this,source:this)));
@@ -178,7 +190,6 @@ internal sealed partial class MayDockWindow
         menu.Items.Add(Look.Row("menu-group",Localization.Text("New application folder"),()=>coordinator.EditAppGroup(this,MayDockAppGroupKind.Folder)));
         menu.Items.Add(Look.Row("menu-library",Localization.Text("Application library"),()=>coordinator.OpenLibrary(this)));
         menu.Items.Add(Look.Line());
-        menu.Items.Add(Look.Toggle("menu-eye",Localization.Text("Show running"),SurfaceSettings.MayDockShowRunning,value=>{SurfaceSettings.MayDockShowRunning=value;app.ChangeSettings();}));
         menu.Items.Add(Look.Toggle("menu-layout",Localization.Text("Separate running"),SurfaceSettings.MayDockSeparateRunning,value=>{SurfaceSettings.MayDockSeparateRunning=value;app.ChangeSettings();}));
         menu.Items.Add(Look.Restyle(PanelOptionsMenu(),"menu-move",Localization.Text("MayDock placement")));
         menu.Items.Add(Look.Line());

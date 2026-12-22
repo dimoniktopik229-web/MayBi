@@ -97,7 +97,7 @@ internal sealed partial class MayFinderWindow
             if(!capsule.IsLoaded||capsule.Content is not FrameworkElement surface)continue;
             var bounds=ScreenBounds(capsule);if(bounds.IsEmpty)continue;
             var screen=System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)(bounds.X+bounds.Width/2),(int)bounds.Y));
-            bool engaged=snapshot.FullscreenRevealed&&snapshot.Monitor==screen.DeviceName||(diagnostics&&DiagnosticVisibilityEngaged.HasValue?DiagnosticVisibilityEngaged.Value:capsule.IsMouseOver||page.Length>0||panels.PairingInProgress);
+            bool engaged=snapshot.FullscreenRevealed&&snapshot.Monitor==screen.DeviceName||(diagnostics&&DiagnosticVisibilityEngaged.HasValue?DiagnosticVisibilityEngaged.Value:capsule.IsMouseOver||page.Length>0||quickMenu?.IsOpen==true||panels.PairingInProgress);
             bool automatic=capsule==traffic?app.Settings.MayFinderLeftCapsuleAutoHide:app.Settings.MayFinderControlsAutoHide;
             bool hidden=MayFinderHidePolicy.Hide(island.IsVisible&&automatic,engaged,snapshot.Covers(screen,app.Settings.HideFullscreen,app.Settings.HideMaximized),bounds,frame);
             ApplyCapsuleTuck(capsule,hidden);
