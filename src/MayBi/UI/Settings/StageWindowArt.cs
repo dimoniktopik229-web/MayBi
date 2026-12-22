@@ -15,6 +15,8 @@ internal static partial class PanelSettingPreviewScene
     // An ordinary dark window: title bar with the program's icon, then content that suits the program.
     private static FrameworkElement WorkWindow(int app,string title,double width,double height)
     {
+        // While the card is still being measured the window may get no room at all.
+        width=Math.Max(60,width);height=Math.Max(40,height);
         var body=new Canvas{ClipToBounds=true};
         void Line(double x,double y,double length,double thick=6,byte alpha=44)=>Box(body,new(x,y,Math.Max(1,length),thick),Paper(alpha),null,thick/2);
         double inner=height-34;
