@@ -51,6 +51,9 @@ internal sealed class WindowMotionController:IDisposable
 
     // Why windows don't move right now ("" while active): Off, Contrast, Motion, Game, Fullscreen or Battery.
     internal string PauseReason {get;private set;}="Off";
+    // Why the last dragged window was left alone ("" when it moved): Administrator.
+    internal string SkipReason {get;private set;}="";
+    private bool rightsNoticeShown;
     internal bool Animating=>engine!=null;
 
     internal void SettingsChanged()
@@ -110,6 +113,9 @@ internal sealed class WindowMotionController:IDisposable
         CancelDrag();
         PauseReason=Reason();
         if(PauseReason.Length>0||!Eligible(window)||!Native.GetWindowRect(window,out var rect))return;
+        // Windows does not let a normal-rights app move an administrator window. Say so once, instead of failing quietly.
+        if(WindowRights.BlockedForMayBi(window)){SkipReason="Administrator";ExplainRights();return;}
+        SkipReason="";
         dragged=window;dragStart=rect;
         double now=clock.Elapsed.TotalSeconds;
         samples.Clear();samples.Add((now,rect.Left,rect.Top));lastChange=dragBegan=now;
@@ -210,6 +216,14 @@ internal sealed class WindowMotionController:IDisposable
             return true;
         },IntPtr.Zero);
         return found;
+    }
+
+    private void ExplainRights()
+    {
+        if(rightsNoticeShown)return;
+        rightsNoticeShown=true;
+        app.PostNotice(new("smart-warning",Localization.Text("Soft windows can't move this window"),
+            Localization.Text("It runs as administrator and MayBi does not, so Windows keeps MayBi from moving it. Run MayBi as administrator to include such windows.")));
     }
 
     private static bool Shell(IntPtr window)

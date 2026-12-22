@@ -31,6 +31,11 @@ internal sealed class HardwareCaptureWorker(Func<int,HardwareReadDetail,Task<Mon
     // Measuring age from start also rejects a formerly stuck provider's old measurements.
     private const int FreshnessMilliseconds=5000;
     internal void ResetSampling(){lock(sync)generation++;}
+    private long lastCapture=long.MinValue/2;
+    // The island panel and the capsules share this worker. A panel that opens while the capsules are
+    // sampling keeps their baseline, so neither side drops to "no data" for a reading; after a pause
+    // (nobody sampled for a while, or the PC slept) the stale baseline is dropped as before.
+    internal void ResetSamplingIfIdle(long idleMilliseconds){lock(sync){if(now()-lastCapture>=idleMilliseconds)generation++;}}
     internal MonitorHardware Capture(HardwareReadDetail detail=HardwareReadDetail.Full)
     {
         Task<MonitorHardware> work;
@@ -42,7 +47,7 @@ internal sealed class HardwareCaptureWorker(Func<int,HardwareReadDetail,Task<Mon
                 var completed=TakeCompleted();
                 if(completed!=null&&(pendingDetail&detail)==detail)return completed;
             }
-            pendingGeneration=generation;startedAt=now();
+            pendingGeneration=generation;startedAt=lastCapture=now();
             pendingDetail=detail;pending=work=read(generation,detail);
         }
         try
@@ -73,7 +78,7 @@ internal static class HardwareMonitor
 {
     private static readonly Reader reader=new(Query,()=>Environment.TickCount64);
     private static readonly HardwareCaptureWorker worker=new((generation,detail)=>Task.Run(()=>reader.Read(generation,detail)),Unavailable,()=>Environment.TickCount64);
-    internal static void ResetSampling(){reader.RequestRetry();worker.ResetSampling();}
+    internal static void ResetSampling(){reader.RequestRetry();worker.ResetSamplingIfIdle(10000);}
     internal static MonitorHardware Unavailable(string reason)=>reader.Unavailable(reason);
     internal static MonitorHardware Capture(HardwareReadDetail detail=HardwareReadDetail.Full)=>worker.Capture(detail);
 
