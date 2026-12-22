@@ -420,7 +420,7 @@ public sealed partial class SettingsWindow : StableWindow
             sectionIndexHost.Child=null;sectionIndexHost.Visibility=Visibility.Collapsed;
             AttachPrecisePreviews([]);
         }
-        else if(name is "Controls"||UsesOwnCards(name))
+        else if(name is "Controls" or "Sounds"||UsesOwnCards(name))
         {
             // Cards of its own: nothing here is regrouped. Gestures have no preview; Start shows its rows on one menu.
             if(page.Children.OfType<Border>().Any(section=>section.Tag is string))

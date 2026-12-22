@@ -11,3 +11,4 @@ Motion
 Ambience
 Weather
 FrameGlow
+Sounds
