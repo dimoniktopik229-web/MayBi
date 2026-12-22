@@ -444,7 +444,7 @@ internal static partial class PanelSettingPreviewScene
         var selected=StartDisplay(settings,displays);
         var work=FinderMonitorArea(selected,true);
         var viewport=CornerStartVisual.Viewport(work,1,settings);
-        bool opened=key is "StartMenuPhonePanel" or "TryStart";
+        bool opened=key is "StartMenuPhonePanel" or "TryStart" or "StartMenuEnabled" or "StartMenuCorner";
         bool phone=key=="StartMenuPhonePanel"&&settings.StartMenuPhonePanel&&work.Width>=StartPreviewWidth(settings,viewport,true)+StartCompanionPanel.Gap+StartCompanionPanel.PanelWidth;
         bool playful=key=="StartMenuPlayful"&&settings.StartMenuPlayful;
         if(key=="StartMenuMonitor")
