@@ -10912,5 +10912,8 @@
   "At edge": "У края",
   "Magnify icons": "Увеличивать значки",
   "Move & size": "Двигать и менять размер",
+  "Retention: always · up to 300 events": "Хранить: всегда · до 300 событий",
+  "Could not read the list of downloads. Clear history to reset this file.": "Не удалось прочитать список загрузок. Очистите историю, чтобы начать его заново.",
+  "Could not save the list of downloads.": "Не удалось сохранить список загрузок.",
   "{0}% battery": "Заряд {0}%"
 }

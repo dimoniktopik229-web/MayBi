@@ -72,7 +72,10 @@ internal sealed class FloatingNotesService:IDisposable
             if(target.IsEmpty)return(null,FloatingNoteZoneStatus.Full);
             note.Position=FloatingNoteZonePlacement.Save(screen,target);
         }
-        Document.Items.Add(note);RequestSave();Configure();Changed?.Invoke();return(note,FloatingNoteZoneStatus.Ready);
+        Document.Items.Add(note);RequestSave();
+        // Notes are off on a new install; whoever adds one wants to see it.
+        if(!app.Settings.FloatingNoteEnabled){app.Settings.FloatingNoteEnabled=true;app.ChangeSettings();}
+        Configure();Changed?.Invoke();return(note,FloatingNoteZoneStatus.Ready);
     }
     internal FloatingNoteZonePlan PlanZoneArrangement()
         =>FloatingNoteZonePlacement.Plan(app.Settings.FloatingNoteZone,WorkspaceService.Screens(),Document.Items);

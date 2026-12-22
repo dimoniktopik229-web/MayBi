@@ -36,7 +36,7 @@ internal sealed partial class MayBiTools
             if (desktopTransfer != null) DesktopCancelTransfer();
             desktopPhonePackage = package;
             phonePackageName = "MayBi-" + DateTime.Now.ToString("yyyyMMdd-HHmm");
-            phonePackageExpiryMinutes = Math.Clamp(App.Settings.PhoneTransferExpiryMinutes, 1, 30);
+            phonePackageExpiryMinutes = Math.Clamp(App.Settings.PhoneTransferExpiryMinutes, 1, 60);
             phonePackageLimit = (package.TotalBytes < 256 * PhoneFilePackage.Mebibyte ? 256 : 512) * PhoneFilePackage.Mebibyte;
             desktopPhoneStatus = "";
             phoneReceiveSelected = false;
