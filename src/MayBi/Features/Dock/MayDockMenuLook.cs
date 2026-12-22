@@ -36,6 +36,7 @@ internal static class MayDockMenuLook
     private static ResourceDictionary? styles;
     private static ResourceDictionary Styles=>styles??=new ResourceDictionary{Source=new Uri("/MayBi;component/Features/Dock/MayDockMenu.xaml",UriKind.Relative)};
     private static Style Get(string key)=>(Style)Styles[key];
+    internal static Style BlockStyle=>Get("MayDockMenuBlock");
     internal static bool StylesLoad()
     {
         try{return Get("MayDockMenu")!=null&&Get("MayDockMenuItem")!=null&&Get("MayDockMenuSeparator")!=null&&Get("MayDockMenuCaption")!=null&&Get("MayDockMenuBlock")!=null;}
@@ -119,6 +120,9 @@ internal static class MayDockMenuLook
         ["menu-search"]="M4,11 A7,7 0 1 1 18,11 A7,7 0 1 1 4,11 Z M16,16 L21,21",
         ["menu-undo"]="M8,5 L4,9 L8,13 M4,9 H15 A5,5 0 0 1 15,19 H9",
         ["menu-trash"]="M4,7 L20,7 M10,4 L14,4 M6,7 L7,20 L17,20 L18,7 M10,11 L10,16 M14,11 L14,16",
+        ["menu-island"]="M7,6 H17 A3.5,3.5 0 0 1 17,13 H7 A3.5,3.5 0 0 1 7,6 Z M4,18 H20 M7,15.5 L4,18 7,20.5 M17,15.5 L20,18 17,20.5",
+        ["menu-dock"]="M5,11 H19 A2,2 0 0 1 21,13 V17 A2,2 0 0 1 19,19 H5 A2,2 0 0 1 3,17 V13 A2,2 0 0 1 5,11 Z M7,15 L7.01,15 M12,15 L12.01,15 M17,15 L17.01,15",
+        ["menu-capsule"]="M7,8 H17 A4,4 0 0 1 17,16 H7 A4,4 0 0 1 7,8 Z M8,12 L11,12 M15,12 L16,12",
         // Filled media glyphs.
         ["media-play"]="M8,5 L19,12 8,19 Z",
         ["media-pause"]="M7,5 H10.5 V19 H7 Z M13.5,5 H17 V19 H13.5 Z",

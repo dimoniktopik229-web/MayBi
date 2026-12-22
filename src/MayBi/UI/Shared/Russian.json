@@ -10890,5 +10890,11 @@
   "showing original lyrics": "показан оригинал",
   "Preparing Romaji…": "Готовлю ромадзи…",
   "Couldn't load lyrics. Check the connection and retry.": "Не удалось загрузить текст. Проверьте интернет и повторите.",
-  "Couldn't find lyrics for this song. Try another source.": "Не нашёл текст для этой песни. Попробуйте другой источник."
+  "Couldn't find lyrics for this song. Try another source.": "Не нашёл текст для этой песни. Попробуйте другой источник.",
+  "All island settings…": "Все настройки острова…",
+  "All capsule settings…": "Все настройки капсул…",
+  "Tuck away to the edge": "Прятать к краю",
+  "Pet on the island": "Питомец",
+  "Hide left capsule near windows": "Прятать левую капсулу у окон",
+  "Hide right capsule near windows": "Прятать правую капсулу у окон"
 }
