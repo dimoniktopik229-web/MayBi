@@ -1,0 +1,1394 @@
+# MayBi: указатель файлов (сгенерирован автоматически)
+
+Файл · строк · типы внутри (первые пять). Обновить: `python3 tools/codebase-index.py src docs/CODEBASE_INDEX.md`.
+
+## MayBi.ExplorerLauncher  (1 файлов, 52 строк)
+
+- `Program.cs` 52 · 
+
+## MayBi.NetworkCounters  (1 файлов, 26 строк)
+
+- `Program.cs` 26 · Program, NetworkCounterAccess
+
+## MayBi.StartupService  (4 файлов, 589 строк)
+
+- `Program.cs` 251 · MayBiStartupService, SessionChangeReason, StartupAttempt, SessionIdentity, StartupSessionPolicy
+- `ScheduledTask.cs` 179 · Variant
+- `ServiceEventLog.cs` 55 · EventKind, ServiceEventLog
+- `ServiceHost.cs` 104 · ServiceHost, Entry, Status
+
+## MayBi.WallpaperWeb  (2 файлов, 271 строк)
+
+- `LocalProjectPolicy.cs` 79 · LocalProjectPolicy
+- `WebWallpaperHost.cs` 192 · WebWallpaperHost
+
+## MayBi.WallpaperWeb/Probe  (1 файлов, 54 строк)
+
+- `Program.cs` 54 · Program
+
+## MayBi/Application  (105 файлов, 10778 строк)
+
+- `ActionHints.cs` 78 · ActionHint, ActionHints
+- `ActivityToolsSettings.cs` 44 · Settings
+- `App.TrayMenu.cs` 255 · App, TrayContextMenu, TrayMenuRenderer, struct
+- `App.cs` 670 · App
+- `AppActionHints.cs` 101 · App
+- `AppDesktopContextMenu.cs` 18 · App
+- `AppProgress.cs` 36 · App
+- `AppVolumeKeys.cs` 86 · App, AudioService
+- `AppearancePacks.cs` 84 · AppearancePack, Settings, AppearancePackPolicy
+- `AppearanceRuntime.cs` 27 · App
+- `AppearanceThemeSettings.cs` 53 · Settings, AppearanceTheme, IslandPalette
+- `AssistantApp.cs` 27 · App
+- `BundledFFmpeg.cs` 316 · BundledFFmpeg, Entry, Package, struct, VerifiedCache
+- `CrashReports.cs` 269 · CrashKind, CrashReports
+- `CursorSettings.cs` 24 · Settings
+- `CursorTrailSettings.cs` 49 · Settings
+- `CustomWidgetSettings.cs` 75 · CustomWidgetDefinition, CustomWidgetCatalog, Settings
+- `CustomizationProfile.cs` 35 · CustomizationProfile
+- `DesktopEffectsSettings.cs` 36 · Settings
+- `DesktopLibraryVisibility.cs` 12 · App
+- `DockAttentionSettings.cs` 12 · Settings
+- `DockClockSettings.cs` 20 · Settings
+- `ExplorerLaunch.cs` 80 · ExplorerLaunch
+- `ExplorerLauncherPayload.cs` 62 · ExplorerRoutingRegistration
+- `ExplorerShellCommand.cs` 111 · ExplorerShellCommand
+- `FactoryDefaults.cs` 18 · FactoryDefaults
+- `FeatureResources.cs` 10 · App
+- `FlexibleExperience.cs` 43 · Settings, struct
+- `FocusDimSettings.cs` 91 · Settings, FocusDimPolicy, FocusTargetKind
+- `ForegroundGameDetector.cs` 208 · ForegroundGameEvidence, ForegroundGamePolicy, GameBarGames, ForegroundGameProbeResult, ForegroundGameDetector
+- `FrameGlowSettings.cs` 62 · Settings
+- `FreshTempFile.cs` 16 · FreshTempFile
+- `FullscreenSurfaceVisibility.cs` 215 · FullscreenWakePolicy, FullscreenSurfaceVisibility, Surface
+- `FunctionIconSettings.cs` 31 · FunctionIconCatalog, Settings
+- `GameBoostSettings.cs` 81 · Settings, GameBoostPolicy
+- `GameForegroundRuntime.cs` 12 · App
+- `GlassTransparency.cs` 102 · Settings, GlassTransparency, Cached, Source
+- `HomePinRegistry.cs` 74 · Settings, HomePin, HomePinToggle, HomePinSlider, HomePinChoice
+- `InstallPaths.cs` 68 · InstallPaths
+- `InstallPrerequisites.cs` 68 · InstallPrerequisites
+- `Installer.cs` 220 · Installer
+- `InstallerWindow.cs` 334 · InstallerWindow, Page, State
+- `InternalNotifications.cs` 127 · InternalNotice, NoticeEntry, InternalNotifications, struct
+- `LanguageAccessibilitySettings.cs` 17 · Settings
+- `LiquidGlassSettings.cs` 32 · Settings
+- `LocalMediaAssociation.cs` 152 · LocalMediaAssociation
+- `LocalMediaRegistration.cs` 229 · LocalMediaRegistrationState, LocalMediaRegistration
+- `LocalMediaSettings.cs` 24 · Settings
+- `MayBiAutoUpdate.cs` 133 · MayBiAutoUpdate
+- `MayBiReleaseDownload.cs` 206 · MayBiReleaseDownload, InterruptedException, NotEnoughSpaceException, Problem
+- `MayBiReleaseFeed.cs` 107 · MayBiReleaseFeed
+- `MayBiReleaseIdentity.cs` 74 · MayBiInstaller, MayBiRelease, MayBiReleaseNotes, MayBiReleaseIdentity
+- `MayFinderAppearance.cs` 86 · Settings, MayFinderAppearance, Palette
+- `MayFinderCapsuleSizing.cs` 25 · Settings, MayFinderCapsuleSizing
+- `MediaUxSettings.cs` 33 · Settings
+- `ModeFeaturesSettings.cs` 146 · Settings, ModeSnapshot, ModeProfile, LocalAudioApp, LocalAudioProfile
+- `Models.cs` 298 · WidgetSetting, Shortcut, Settings, Countdown, SessionState
+- `MonitoringPerformanceSettings.cs` 98 · Settings, MonitoringStream, MonitoringPolicy, MonitoringSchedule, MonitoringWorkGate
+- `MonitoringPlacementSettings.cs` 47 · MonitoringWidgetAppearance, Settings
+- `Native.cs` 279 · Native, Rect, Point, DisplayMode, Memory
+- `NotificationHistoryStorage.cs` 88 · SavedNotice, InternalNotifications
+- `NotificationKindFilter.cs` 21 · NotificationKindFilter
+- `NotificationReminders.cs` 132 · Settings, InternalNotifications, ExternalRepeatPolicy
+- `OfficialUpdates.cs` 185 · OfficialRelease, UpdateState, OfficialUpdates
+- `OrganizationFeatureSettings.cs` 18 · Settings
+- `PetProfiles.cs` 82 · PetPreferenceProfile, Settings
+- `PreferenceReset.cs` 177 · PreferenceReset, HotkeyPolicy
+- `PremiumPreferences.cs` 57 · Settings, PremiumPreferences, NotificationPolicy
+- `PresetSchedule.cs` 55 · PresetScheduleRule, Settings, PresetSchedulePolicy
+- `PrivacyDotPolicy.cs` 46 · struct, DeviceUser, PrivacyDotPolicy
+- `PrivacyDotSettings.cs` 12 · Settings
+- `ProgressSettings.cs` 11 · Settings
+- `QuickAccessSettings.cs` 35 · QuickAccessEntry, QuickAccessCatalog, Settings
+- `RuntimePlatform.cs` 12 · RuntimePlatform
+- `RuntimeRecovery.cs` 206 · App, RecoveryChange, AssistantRuntime
+- `RuntimeUpdates.cs` 32 · RuntimeChange, MediaSampleGate, struct
+- `Services.cs` 448 · MediaSourceSelection, MediaService, AudioService, StartupService, ShortcutService
+- `SettingsBackdrop.cs` 40 · SettingsBackdrop, struct, PowerStatus
+- `SettingsBackupFile.cs` 62 · SettingsBackupFile
+- `SettingsPresetFile.cs` 358 · SettingsPresetFile, SharedWallpaper, SharedSetup
+- `SettingsPresets.cs` 111 · SettingsPreset, SettingsPresetLibrary, SettingsPresetPolicy
+- `SettingsProduction.cs` 7 · Settings
+- `SetupShareLink.cs` 170 · SetupShareLink, SetupLinkInbox
+- `StallWatch.cs` 36 · StallWatch
+- `StartupServiceAvailability.cs` 24 · StartupServiceState, StartupServiceAvailability, StartupServiceUnavailableException
+- `StartupServiceSetup.cs` 66 · StartupServiceSetup
+- `StartupTrace.cs` 28 · StartupTrace
+- `StartupTransition.cs` 31 · IStartupRegistration, StartupTransition
+- `StoreDocuments.cs` 349 · StoreDocumentState, StoreHealth, StoreDocumentException, Store
+- `StoreMigration.cs` 73 · Store
+- `ThemePalette.cs` 142 · ThemeSurface, Settings, ThemePalette
+- `ToolSearchPolicy.cs` 44 · ToolSearchPolicy
+- `TrackColorSettings.cs` 121 · Settings, TrackColorPolicy
+- `UiSoundSettings.cs` 30 · Settings
+- `UpdateHandoff.cs` 212 · UpdateSignature, FileInfo, TrustData, UpdateHandoffData, UpdateHandoff
+- `UpdateRecovery.cs` 187 · UpdateSnapshot, UpdateRecovery
+- `VisibilityCoordinator.cs` 146 · VisibilitySnapshot, VisibilityDecisionPump, struct, VisibilityCoordinator
+- `WallpaperRotationSettings.cs` 23 · Settings
+- `WallpaperSettings.cs` 137 · Settings, WallpaperLockProfile, WallpaperEntry, WallpaperAssignment, WallpaperPlacement
+- `WallpaperTint.cs` 124 · WallpaperTint
+- `WelcomeSetup.cs` 40 · WelcomeState, WelcomeSetup, App
+- `WindowMotionSettings.cs` 30 · Settings
+- `WindowPinSettings.cs` 14 · Settings
+- `WindowsMediaDefaults.cs` 105 · WindowsMediaDefaults, AssociationType, AssociationLevel, IApplicationAssociationRegistration, ShellExecuteInfo
+- `WindowsStartupRegistration.cs` 105 · WindowsStartupRegistration, Snapshot
+
+## MayBi/Diagnostics  (163 файлов, 24537 строк)
+
+- `ActivityCarouselDiagnostics.cs` 167 · ActivityCarouselDiagnostics
+- `AdaptiveIslandDiagnostics.cs` 90 · AdaptiveIslandDiagnostics
+- `AppearancePortDiagnostics.cs` 315 · AppearancePortDiagnostics
+- `AssistantCharacterDiagnostics.cs` 119 · AssistantCharacterDiagnostics
+- `AssistantDiagnostics.cs` 82 · AssistantDiagnostics, FixtureVoice
+- `AssistantIslandDiagnostics.cs` 192 · AssistantIslandDiagnostics, FixtureDesktop
+- `AssistantPresentationDiagnostics.cs` 291 · AssistantPresentationDiagnostics, WaitingChat, RemoteImages, PreviewKeys
+- `AssistantTransformDiagnostics.cs` 58 · AssistantTransformDiagnostics
+- `AttentionPreviewDiagnostics.cs` 187 · AttentionPreviewDiagnostics
+- `CapsuleGlassRecoveryDiagnostics.cs` 172 · CapsuleGlassRecoveryDiagnostics, BrightCheckerboard
+- `CapsuleRepairDiagnostics.cs` 169 · CapsuleRepairDiagnostics
+- `CaptureExpansionDiagnostics.cs` 552 · CaptureExpansionDiagnostics, NeverCalledTransport
+- `ClosedClockDiagnostics.cs` 65 · ClosedClockDiagnostics
+- `ClosedLyricsFallbackDiagnostics.cs` 57 · ClosedLyricsFallbackDiagnostics
+- `ClosedWaveformDiagnostics.cs` 72 · ClosedWaveformDiagnostics
+- `CompactEdgePinsDiagnostics.cs` 77 · CompactEdgePinsDiagnostics
+- `CompactWidgetStylesDiagnostics.cs` 95 · CompactWidgetStylesDiagnostics
+- `ContextMenuMaterialDiagnostics.cs` 159 · ContextMenuMaterialDiagnostics, Checker
+- `CornerStartCompositionFixture.cs` 13 · CornerStartWindow
+- `CornerStartDiagnostics.cs` 236 · CornerStartDiagnostics
+- `CountdownPanelDiagnostics.cs` 116 · CountdownPanelDiagnostics
+- `DesktopContextMenuDiagnostics.cs` 165 · DesktopContextMenuDiagnostics, WindowRect
+- `DesktopEffectsDiagnostics.cs` 72 · DesktopEffectsDiagnostics, POINT, RECT
+- `DesktopToolsDiagnostics.cs` 68 · DesktopToolsDiagnostics
+- `Diagnostics.cs` 1577 · Diagnostics
+- `DiskActivityRepairDiagnostics.cs` 49 · DiskActivityRepairDiagnostics
+- `DockAppGroupDiagnostics.cs` 89 · DockAppGroupDiagnostics
+- `DockOffscreenDiagnostics.cs` 66 · DockOffscreenDiagnostics
+- `DockPanelOptionsDiagnostics.cs` 61 · DockPanelOptionsDiagnostics
+- `DockProfilePreviewChecks.cs` 266 · DockProfilePreviewChecks
+- `ExpandedFeatureDiagnostics.cs` 154 · ExpandedFeatureDiagnostics
+- `ExplorerStyleFixture.cs` 52 · ExplorerStyleFixture
+- `FinderProfilePreviewChecks.cs` 140 · FinderProfilePreviewChecks
+- `GameModeDiagnostics.cs` 68 · GameModeDiagnostics
+- `GlassPreviewDiagnostics.cs` 128 · GlassPreviewDiagnostics
+- `HoverResponsivenessDiagnostics.cs` 75 · HoverResponsivenessDiagnostics
+- `InlineTimelineDiagnostics.cs` 202 · InlineTimelineDiagnostics
+- `IntegrationRegressionDiagnostics.cs` 70 · IntegrationRegressionDiagnostics
+- `IntegrationSettingsDiagnostics.cs` 432 · IntegrationSettingsDiagnostics
+- `InteractionDiagnostics.cs` 268 · InteractionDiagnostics, CountdownSnapshot
+- `InteractionHotfixDiagnostics.cs` 155 · InteractionHotfixDiagnostics
+- `IslandMaterialDiagnostics.cs` 135 · IslandMaterialDiagnostics, Checkerboard
+- `IslandPagesDiagnostics.cs` 80 · IslandPagesDiagnostics
+- `IslandSparkWalkDiagnostics.cs` 55 · IslandSparkWalkDiagnostics
+- `IslandWeatherDiagnostics.cs` 247 · IslandWeatherDiagnostics, Scene
+- `LibraryLiveInputDiagnostics.cs` 143 · LibraryLiveInputDiagnostics
+- `LibraryWallpaperMotionDiagnostics.cs` 205 · LibraryWallpaperMotionDiagnostics
+- `LiquidGlassPreviewDiagnostics.cs` 117 · LiquidGlassPreviewDiagnostics
+- `LyricsPopoverDiagnostics.cs` 76 · LyricsPopoverDiagnostics
+- `LyricsPowerDiagnostics.cs` 33 · LyricsPowerDiagnostics
+- `MayBiTools.Fixtures.cs` 19 · MayBiTools
+- `MayDockDiagnostics.cs` 485 · MayDockDiagnostics
+- `MayDockDisplayProfileDiagnostics.cs` 44 · MayDockDisplayProfileDiagnostics
+- `MayDockMenuDiagnostics.cs` 113 · MayDockMenuDiagnostics
+- `MayFinderCapsuleDiagnostics.cs` 40 · MayFinderCapsuleDiagnostics
+- `MayFinderCapsuleSizingDiagnostics.cs` 49 · MayFinderCapsuleSizingDiagnostics
+- `MayFinderCompositionDiagnostics.cs` 791 · MayFinderCompositionDiagnostics, Checkerboard, PhoneDocument, SceneResult
+- `MayFinderControlDiagnostics.cs` 181 · MayFinderControlDiagnostics
+- `MayFinderDiagnostics.cs` 50 · MayFinderDiagnostics
+- `MayFinderDiskDiagnostics.cs` 44 · MayFinderDiskDiagnostics
+- `MayFinderEdgeDiagnostics.cs` 133 · MayFinderEdgeDiagnostics
+- `MayFinderInteractionDiagnostics.cs` 73 · MayFinderInteractionDiagnostics
+- `MayFinderMonitoringPlacementDiagnostics.cs` 72 · MayFinderMonitoringPlacementDiagnostics
+- `MayFinderMultimonitorDiagnostics.cs` 219 · MayFinderMultimonitorDiagnostics
+- `MayFinderNotificationDiagnostics.cs` 91 · MayFinderNotificationDiagnostics
+- `MayFinderPinHideDiagnostics.cs` 87 · MayFinderPinHideDiagnostics
+- `MayFinderPlacementDiagnostics.cs` 81 · MayFinderPlacementDiagnostics
+- `MayFinderReadingCompositionDiagnostics.cs` 157 · MayFinderReadingCompositionDiagnostics, Checkerboard, Endpoint
+- `MayFinderReadingDiagnostics.cs` 104 · MayFinderReadingDiagnostics
+- `MayFinderReferenceDiagnostics.cs` 100 · MayFinderReferenceDiagnostics
+- `MayFinderRightCapsuleDiagnostics.cs` 51 · MayFinderRightCapsuleDiagnostics
+- `MayFinderTrayViewDiagnostics.cs` 139 · MayFinderTrayViewDiagnostics
+- `MayStageCollectionsDiagnostics.cs` 129 · MayStageCollectionsDiagnostics
+- `MayStageEdgeDiagnostics.cs` 148 · MayStageEdgeDiagnostics
+- `MayStageMenuDiagnostics.cs` 64 · MayStageMenuDiagnostics
+- `MayStageMonitorNativeDiagnostics.cs` 189 · MayStageMonitorNativeDiagnostics
+- `MediaExperienceDiagnostics.cs` 119 · MediaExperienceDiagnostics
+- `MediaFixture.cs` 81 · MediaFixture
+- `MediaFooterDiagnostics.cs` 132 · MediaFooterDiagnostics
+- `MediaWorkspaceDiagnostics.cs` 474 · MediaWorkspaceDiagnostics
+- `MiniWidgetSettingsDiagnostics.cs` 94 · MiniWidgetSettingsDiagnostics
+- `MinimalWidgetsDiagnostics.cs` 92 · MinimalWidgetsDiagnostics
+- `ModeFeaturesDiagnostics.cs` 33 · ModeFeaturesDiagnostics
+- `MonitoringPanelPreviewDiagnostics.cs` 76 · MonitoringPanelPreviewDiagnostics
+- `MonitoringPerformanceDiagnostics.cs` 44 · MonitoringPerformanceDiagnostics
+- `NativeDockDragDiagnostics.cs` 43 · NativeDockDragDiagnostics
+- `NativeSettingsAutomationFixture.cs` 334 · NativeSettingsAutomationFixture
+- `NativeWorkspaceAudioDiagnostics.cs` 176 · NativeWorkspaceAudioDiagnostics, Segment, AudioStats, Energy
+- `NewToolsDiagnostics.cs` 132 · NewToolsDiagnostics
+- `NotificationCenterDiagnostics.cs` 64 · NotificationCenterDiagnostics
+- `NotificationOpeningDiagnostics.cs` 84 · NotificationOpeningDiagnostics, Sample
+- `OrganizationFeatureDiagnostics.cs` 61 · OrganizationFeatureDiagnostics
+- `OverlayChecks.cs` 55 · OverlayWindow
+- `PanelMotionDiagnostics.cs` 171 · PanelMotionDiagnostics
+- `PanelNavigationDiagnostics.cs` 72 · PanelNavigationDiagnostics
+- `PerformanceChecks.cs` 103 · PerformanceChecks
+- `PerformanceDiagnostics.cs` 99 · PerformanceDiagnostics
+- `PetAnimationPreviewDiagnostics.cs` 256 · PetAnimationPreviewDiagnostics
+- `PetCharactersDiagnostics.cs` 173 · PetCharactersDiagnostics
+- `PhoneLinkLiveRouteDiagnostics.cs` 64 · PhoneLinkLiveRouteDiagnostics
+- `PowerCountdownDiagnostics.cs` 95 · PowerCountdownDiagnostics
+- `PremiumDiagnostics.cs` 154 · PremiumDiagnostics
+- `PremiumExperienceDiagnostics.cs` 113 · PremiumExperienceDiagnostics
+- `PrivateDiagnostics.cs` 100 · DiagnosticStage, DiagnosticCode, DiagnosticService, DiagnosticServiceState, PrivateDiagnostics
+- `ProductionUiDiagnostics.cs` 105 · ProductionUiDiagnostics
+- `ProfilePreviewDiagnostics.cs` 134 · ProfilePreviewDiagnostics
+- `ProgressPreviewDiagnostics.cs` 105 · ProgressPreviewDiagnostics
+- `QuickAccessDiagnostics.cs` 160 · QuickAccessDiagnostics
+- `QuickAccessInlineDiagnostics.cs` 179 · QuickAccessInlineDiagnostics
+- `QuickAccessOperationsDiagnostics.cs` 301 · QuickAccessOperationsDiagnostics
+- `QuickAccessPickerDiagnostics.cs` 67 · QuickAccessPickerDiagnostics
+- `QuickAccessSettingsDiagnostics.cs` 82 · QuickAccessSettingsDiagnostics
+- `QuickSetupDiagnostics.cs` 135 · QuickSetupDiagnostics
+- `QuietAmbientDiagnostics.cs` 43 · QuietAmbientDiagnostics
+- `ReactiveAmbientDiagnostics.cs` 117 · ReactiveAmbientDiagnostics
+- `RecentUxDiagnostics.cs` 88 · RecentUxDiagnostics
+- `RefinementDiagnostics.cs` 232 · RefinementDiagnostics
+- `RemainingPreviewDiagnostics.cs` 112 · RemainingPreviewDiagnostics
+- `RemovedActivitiesDiagnostics.cs` 44 · RemovedActivitiesDiagnostics
+- `RunDialogDiagnostics.cs` 87 · RunDialogDiagnostics
+- `RussianUiDiagnostics.cs` 45 · RussianUiDiagnostics
+- `SceneWallpaperDiagnostics.cs` 179 · SceneWallpaperDiagnostics
+- `ScrollLyricsDiagnostics.cs` 70 · ScrollLyricsDiagnostics
+- `SettingsControlsAudit.cs` 262 · SettingsControlsAudit
+- `SettingsDropdownDiagnostics.cs` 154 · SettingsDropdownDiagnostics
+- `SettingsEditorLayoutDiagnostics.cs` 114 · SettingsEditorLayoutDiagnostics
+- `SettingsGalleryDiagnostics.cs` 1027 · SettingsGalleryDiagnostics
+- `SettingsInputProbe.cs` 42 · SettingsInputProbe
+- `SettingsStyleAuditDiagnostics.cs` 272 · SettingsStyleAuditDiagnostics, CategoryCoverage
+- `SharedLibraryIconsDiagnostics.cs` 133 · SharedLibraryIconsDiagnostics
+- `ShellContentDiagnostics.cs` 120 · ShellContentDiagnostics
+- `ShowcaseDiagnostics.cs` 98 · ShowcaseDiagnostics
+- `SpeechStorageDiagnostics.cs` 55 · SpeechStorageDiagnostics
+- `StabilityDiagnostics.cs` 39 · StabilityDiagnostics
+- `Stage1Diagnostics.cs` 122 · Stage1Diagnostics, SettingsScope
+- `Stage2Diagnostics.cs` 69 · Stage2Diagnostics
+- `Stage3Diagnostics.cs` 105 · Stage3Diagnostics, ReleaseNetwork, Network
+- `Stage4Diagnostics.cs` 111 · Stage4Diagnostics
+- `Stage5Diagnostics.cs` 83 · Stage5Diagnostics
+- `Stage6Diagnostics.cs` 83 · Stage6Diagnostics
+- `StageDragPresentationDiagnostics.cs` 68 · StageDragPresentationDiagnostics
+- `StageRealPressDiagnostics.cs` 57 · StageRealPressDiagnostics
+- `StartAccessibilityStress.cs` 60 · StartAccessibilityStress, StressWindow
+- `StartExpeditionDiagnostics.cs` 178 · StartExpeditionDiagnostics
+- `StartIconDiagnostics.cs` 251 · StartIconDiagnostics
+- `StartKeyboardDiagnostics.cs` 69 · StartKeyboardDiagnostics
+- `StartPerformanceDiagnostics.cs` 39 · StartPerformanceDiagnostics
+- `StartPowerLayoutDiagnostics.cs` 53 · StartPowerLayoutDiagnostics
+- `StartVisualDiagnostics.cs` 780 · StartVisualDiagnostics, Info
+- `StatusTabDiagnostics.cs` 134 · StatusTabDiagnostics
+- `TimelinePerformanceDiagnostics.cs` 234 · TimelinePerformanceDiagnostics
+- `Tools240Diagnostics.cs` 55 · Tools240Diagnostics
+- `UxCompletionDiagnostics.cs` 63 · UxCompletionDiagnostics
+- `VisibilitySyncDiagnostics.cs` 137 · VisibilitySyncDiagnostics
+- `VisualPolishDiagnostics.cs` 80 · VisualPolishDiagnostics
+- `VoiceLayoutDiagnostics.cs` 174 · VoiceLayoutDiagnostics
+- `VolumeCompositionCapture.cs` 78 · VolumeCompositionCapture
+- `VolumeIndicatorDiagnostics.cs` 305 · VolumeIndicatorDiagnostics
+- `WallpaperDiagnostics.cs` 620 · WallpaperDiagnostics
+- `WaveMeterReport.cs` 50 · WaveMeterReport
+- `WebWallpaperDiagnostics.cs` 63 · WebWallpaperDiagnostics
+- `WelcomeDiagnostics.cs` 116 · WelcomeDiagnostics
+- `WindowFixture.cs` 20 · WindowFixture
+
+## MayBi/Features/Activities  (12 файлов, 1894 строк)
+
+- `BrowserDownloads.cs` 194 · BrowserDownloads, Stamp, Transfer
+- `ChromiumDownloadHistory.cs` 115 · ChromiumDownloadHistory, Download
+- `DownloadsLocation.cs` 22 · DownloadsLocation
+- `ExplorerFileOperations.cs` 245 · ExplorerFileOperations, Dialog, Sample, Tile
+- `FirefoxDownloadStore.cs` 49 · FirefoxDownloadStore
+- `ForegroundUsageHistory.cs` 71 · ForegroundUsageBucket, ForegroundUsageHistory
+- `LiveActivity.cs` 286 · ActivityVisual, OverlayWindow
+- `LocalActivityJournal.cs` 90 · LocalActivityEntry, LocalActivityDocument, LocalActivityJournal, LocalHistoryStorage
+- `MayBiUrlDownload.cs` 131 · UrlDownloadSnapshot, MayBiUrlDownload, DownloadLimitException
+- `ProgressActivities.cs` 354 · ProgressSource, ProgressOperationState, ProgressOperation, SpeedMeter, ProgressText
+- `SteamDownloads.cs` 264 · SteamManifest, SteamKeyValues, SteamTransferProgress, SteamSuspensions, SteamDownloads
+- `StopwatchState.cs` 73 · StopwatchState, StopwatchView
+
+## MayBi/Features/Assistant  (81 файлов, 8495 строк)
+
+- `AssistantAttachmentSummary.cs` 13 · AssistantAttachmentSummary
+- `AssistantAttachmentView.cs` 163 · AssistantAttachmentView
+- `AssistantAttachments.cs` 126 · AssistantAttachments
+- `AssistantBase64.cs` 26 · AssistantBase64
+- `AssistantChatPresentation.cs` 13 · AssistantChatPresentation
+- `AssistantClipboard.cs` 69 · AssistantView, AssistantClipboard
+- `AssistantControls.cs` 90 · AssistantControls
+- `AssistantConversation.cs` 120 · AssistantConversation
+- `AssistantCountdownReactions.cs` 56 · AssistantOrb
+- `AssistantDesktop.cs` 64 · AssistantScreenTarget, AssistantScreenFrame, IAssistantDesktopBackend, AssistantDesktop
+- `AssistantExperienceState.cs` 25 · AssistantRuntime
+- `AssistantHermesSetup.cs` 87 · AssistantProviderSettings
+- `AssistantIdleMotion.cs` 28 · AssistantIdleMotion
+- `AssistantInteractionSettings.cs` 64 · AssistantProviderSettings, WakeRecognizerChoice, AssistantRuntime
+- `AssistantKeys.cs` 69 · IAssistantKeys, AssistantMemoryKeys, AssistantKeys, Credential
+- `AssistantLocalVoice.cs` 225 · AssistantLocalVoiceOptions, LocalAssistantVoice, IgnoreDisposeStream
+- `AssistantLocalVoiceSettings.cs` 136 · AssistantProviderSettings
+- `AssistantManagedSpeech.cs` 157 · AssistantManagedSpeech, BasicLimits, IoCounters, JobLimits, KeepOpenStream
+- `AssistantMarkdown.cs` 72 · AssistantMarkdown
+- `AssistantMicrophones.cs` 142 · AssistantMicrophone, AssistantMicrophones, AssistantRuntime, AssistantProviderSettings, AssistantWakeInput
+- `AssistantModels.cs` 89 · AssistantState, AssistantProvider, AssistantOptions, AssistantWakeOptions, AssistantTool
+- `AssistantModernSpeech.cs` 54 · AssistantManagedSpeech
+- `AssistantOrb.Characters.cs` 79 · Settings, PetCharacters, PetPresentation, AssistantOrb
+- `AssistantOrb.DesktopScenes.cs` 46 · AssistantOrb
+- `AssistantOrb.Spark.cs` 243 · AssistantOrb
+- `AssistantOrb.SparkAccessories.cs` 81 · AssistantOrb, struct
+- `AssistantOrb.cs` 255 · AssistantOrb
+- `AssistantOwnSpeech.cs` 81 · AssistantOwnSpeech
+- `AssistantOwnSpeechSettings.cs` 107 · AssistantProviderSettings
+- `AssistantPetGestures.cs` 21 · AssistantOrb
+- `AssistantPreviewCache.cs` 195 · AssistantPreviewCache, Identity, Entry, Flight, AssistantPreviewGeometry
+- `AssistantPreviewImage.cs` 71 · AssistantPreviewImage
+- `AssistantProviderApi.cs` 80 · AssistantTransport
+- `AssistantProviderCatalog.cs` 34 · AssistantProviderCatalog
+- `AssistantProviderConnection.cs` 111 · AssistantProviderSettings
+- `AssistantProviderDraftGuard.cs` 27 · AssistantProviderSettings
+- `AssistantProviderImageCheck.cs` 42 · AssistantProviderSettings
+- `AssistantProviderPersistence.cs` 36 · AssistantProviderPersistence
+- `AssistantProviderSettings.cs` 136 · AssistantProviderSettings
+- `AssistantProvidersWindow.cs` 16 · AssistantProvidersWindow
+- `AssistantReadiness.cs` 66 · AssistantSetupState, AssistantSetupReadiness, AssistantRuntime, ConnectionCheck
+- `AssistantRecoveryControls.cs` 19 · AssistantRecoveryControls
+- `AssistantRuntime.cs` 236 · AssistantRuntime
+- `AssistantSetupOverview.cs` 96 · AssistantProviderSettings
+- `AssistantShareCapture.cs` 170 · AssistantShareCapture, IMemoryBufferByteAccess
+- `AssistantSpeechCatalog.cs` 110 · SpeechAsset, SpeechModelFile, SpeechAsrModel, SpeechTtsModel, SpeechHardware
+- `AssistantSpeechChecks.cs` 79 · AssistantProviderSettings, LocalAssistantVoice
+- `AssistantSpeechInstall.cs` 270 · AssistantSpeechInstall
+- `AssistantSpeechNative.cs` 99 · AssistantSpeechNative, Vits, Matcha, Kokoro, Kitten
+- `AssistantSpeechPlatform.cs` 12 · AssistantSpeechPlatform
+- `AssistantSpeechRecommendations.cs` 73 · SpeechPack, SpeechHardwareProfile, SpeechCatalog
+- `AssistantSpeechRemoval.cs` 108 · AssistantSpeechInstall
+- `AssistantSpeechRemovalRuntime.cs` 14 · AssistantRuntime
+- `AssistantSpeechSetup.cs` 118 · AssistantProviderSettings
+- `AssistantSpeechStorageSettings.cs` 78 · AssistantProviderSettings
+- `AssistantSpeechWorker.cs` 101 · AssistantSpeechWorker, Setup
+- `AssistantStreaming.cs` 113 · AssistantTransport
+- `AssistantTransport.cs` 437 · AssistantTransport
+- `AssistantTransportMedia.cs` 145 · AssistantTransport
+- `AssistantView.cs` 231 · AssistantView
+- `AssistantVoiceActivity.cs` 42 · AssistantVoiceActivity, AssistantVoiceActionFlow
+- `AssistantVoiceAudio.cs` 136 · AssistantVoiceAudio, MeteredPcm
+- `AssistantVoiceDuplex.cs` 59 · VoiceEchoGate, AssistantRuntime, AssistantProviderSettings
+- `AssistantVoiceOverlay.cs` 18 · OverlayWindow
+- `AssistantVoiceSession.cs` 604 · IAssistantVoiceSocket, IAssistantVoiceAudio, AssistantVoiceSession, Session, AssistantVoiceSocket
+- `AssistantVoiceTurn.cs` 180 · AssistantVoiceTiming, LocalAssistantVoice, VoiceChunk, VoiceSentences
+- `AssistantVoiceView.cs` 111 · AssistantVoiceView
+- `AssistantVoiceWorkspace.cs` 55 · AssistantProviderSettings
+- `AssistantWakeRuntime.cs` 91 · AssistantRuntime
+- `AssistantWakeWord.cs` 71 · AssistantWakeWord
+- `AssistantWidgetBridge.cs` 82 · AssistantWidgetBridge
+- `AssistantWidgetTools.cs` 70 · OverlayWindow, App, AssistantRuntime
+- `AssistantWindow.cs` 27 · AssistantWindow
+- `AssistantWindowChrome.cs` 57 · AssistantWindowChrome
+- `PetDeferredDownload.cs` 18 · PetDeferredDownload
+- `PetReactionPolicy.cs` 87 · Settings, PetCue, TimerAppearance, PetReactionPolicy, PetEventSampler
+- `PetSceneEngine.cs` 178 · PetRareScene, AssistantOrb
+- `PetWindowReactionTracker.cs` 31 · PetWindowReactionTracker
+- `SparkAccessories.cs` 111 · Settings, SparkAccessories
+- `SparkAccessoryArt.Sprites.cs` 238 · SparkAccessoryArt
+- `SparkAccessoryArt.cs` 105 · SparkSprite, SparkAccessoryLook, SparkAccessoryArt, SparkAccessoryIcon
+
+## MayBi/Features/Cursors  (5 файлов, 1275 строк)
+
+- `CursorArt.cs` 216 · CursorArt, Shape, Palette
+- `CursorScheme.cs` 141 · ICursorTarget, RegistryCursorTarget, MemoryCursorTarget, CursorScheme, CursorController
+- `CursorTrailController.cs` 317 · CursorTrailController, Native, POINT, RECT, CURSORINFO
+- `CursorTrailEngine.cs` 499 · CursorTrailEngine, Sample, Particle, Wave, struct
+- `CursorTrailPresets.cs` 102 · TrailKind, TrailShape, TrailClick, CursorTrailPreset, CursorTrailPresets
+
+## MayBi/Features/DesktopTools  (25 файлов, 4664 строк)
+
+- `CustomWidgetBrightness.cs` 80 · CustomWidgetCard
+- `CustomWidgetBuilderPlacement.cs` 569 · CustomWidgetBuilderPlacement, Display, DisplayChoice, MonitorMap, MonitorMapPeer
+- `CustomWidgetBuilderPreview.cs` 400 · CustomWidgetBuilderPreview, Workspace, AccessibleCard, CardPeer
+- `CustomWidgetCard.cs` 332 · CustomWidgetCard
+- `CustomWidgetTasks.cs` 50 · CustomWidgetCard
+- `CustomWidgets.cs` 284 · CustomWidgets, CustomWidgetHiddenReason, CustomWidgetVisibility, CustomWidgetWindow
+- `DesktopIconLayouts.cs` 186 · DesktopIconLayoutDocument, DesktopIconLayoutSnapshot, DesktopIconSavedPosition, DesktopIconItem, DesktopIconView
+- `DesktopToolsSettings.cs` 25 · Settings
+- `FloatingNoteZone.cs` 96 · FloatingNoteZonePreferences, FloatingNoteZoneStatus, FloatingNoteZoneMove, FloatingNoteZonePlan, FloatingNoteZonePlacement
+- `FloatingNoteZoneEditor.cs` 163 · FloatingNoteZoneEditor, Preview
+- `FloatingNotes.cs` 312 · NoteExpiryResult, FloatingNoteExpiry, FloatingNoteDocument, FloatingNoteData, FloatingNotesService
+- `MayBiTools.CustomWidgets.cs` 139 · MayBiTools
+- `MayBiTools.Desktop.cs` 475 · DesktopAppRefreshState, MayBiTools
+- `MayBiTools.DesktopExpansion.cs` 123 · MayBiTools
+- `MayBiTools.PhonePackage.cs` 139 · MayBiTools
+- `MusicDuckingService.cs` 139 · IDuckingAudio, CoreDuckingAudio, DuckingPolicy, State, MusicDuckingService
+- `PhoneFilePackage.cs` 88 · PhonePackageItem, PhonePackageSelection, PhoneFilePackage
+- `PhoneFileTransfer.cs` 149 · PhoneDownloadState, PhoneFileTransfer
+- `PhoneTransferPages.cs` 161 · PhoneTransferPages
+- `PhoneUploadSession.cs` 152 · PhoneUploadSession
+- `ShellDesktopIconLayout.cs` 124 · ShellDesktopIconLayout, Inventory, SyntheticDesktopIconLayout
+- `WidgetMenuDismissal.cs` 82 · WidgetMenuDismissal
+- `WidgetMenuVisuals.cs` 65 · WidgetMenuVisuals
+- `WidgetPresentation.cs` 114 · WidgetPresentation, WidgetVectorMeter, WidgetCompactFill
+- `WorkspaceService.cs` 217 · WorkspaceDocument, SavedWorkspace, WorkspaceApp, DesktopScreen, WorkspaceLayout
+
+## MayBi/Features/Dock  (85 файлов, 15605 строк)
+
+- `DockAppGroups.cs` 59 · MayDockAppGroupKind, MayDockAppGroup, Settings, DockAppGroupPolicy
+- `DockAttention.cs` 51 · DockSender, DockAttention
+- `DockDragGhost.cs` 113 · DockDragGhost, DockDragGeometry
+- `DockExternalDragPolicy.cs` 14 · DockExternalDragPolicy
+- `DockFileDropPolicy.cs` 44 · DockFileDropPolicy
+- `DockFiles.cs` 41 · DockFiles
+- `DockGenieAnimation.cs` 380 · Settings, struct, DockGenieSnapshotCache, MayDockCoordinator, DockGenieSnapshot
+- `DockGenieGeometry.cs` 92 · DockGenieGeometry
+- `DockGenieRenderer.cs` 211 · DockGenieRenderer, DockGeniePreview
+- `DockGroupingLayout.cs` 31 · DockGroupingLayout
+- `DockIconVisual.cs` 260 · DockIconVisual, PreparedArtwork, SharedArtwork, IdleLayer
+- `DockLayoutPolicy.cs` 34 · DockLayoutPolicy
+- `DockMineLayoutSnapshot.cs` 115 · MayDockLibraryLayoutSnapshot, DockMineLayoutPolicy, ScopedMetadata
+- `DockMonitorSession.cs` 49 · DockDisplaySnapshot, DockMonitorTarget, DockMonitorPlanner, DockRevealState, DockMonitorSession
+- `DockPanelOptions.cs` 110 · IMayDockSurfaceSettings, Settings, MayDockDisplayProfile, DockPanelOptions
+- `DockPersonalization.cs` 102 · Settings, DockPersonalization
+- `DockProcessTermination.cs` 42 · DockProcessTermination
+- `DockSelectedCustomization.cs` 132 · MayDockItemAppearance, MayDockDividerKind, MayStageAppPreference, Settings, MayDockSavedLayout
+- `DockSelectedCustomizationUi.cs` 194 · DockSelectedCustomizationUi
+- `DockUtilityArtwork.cs` 54 · DockUtilityArtwork
+- `DockWindowCatalog.cs` 399 · DockWindow, DockEntry, DockProjection, DockWindowCatalog, WindowActions
+- `HotCorners.cs` 146 · Settings, HotCorner, HotCornerPolicy, HotCornerController, NativePoint
+- `LibraryWidgetMetrics.cs` 109 · LibraryWidgetMetrics
+- `MayDockAppGroupCoordinator.cs` 61 · MayDockCoordinator
+- `MayDockAppGroupWindows.cs` 267 · DockAppGroupTheme, DockAppGroupArtwork, MayDockAppGroupContents, MayDockAppGroupEditor, MayDockAppGroupManager
+- `MayDockCategorization.cs` 111 · Settings, MayDockCategorization, Index
+- `MayDockCoordinator.cs` 711 · MayDockCoordinator, DockSurface
+- `MayDockDisplayProfiles.cs` 180 · IMayDockSurfaceSettings, Settings, MayDockDisplayProfile, MayDockDisplayProfilePolicy
+- `MayDockLibraryAdvanced.cs` 135 · Settings, MayDockLibraryPageSettings, MayDockSmartCollection, MayDockLibraryAdvanced
+- `MayDockLibraryAppInfo.cs` 125 · InstalledProgram, UninstallCommand, MayDockLibraryAppInfo
+- `MayDockLibraryCatalog.cs` 138 · MayDockLibraryCatalog, Group
+- `MayDockLibraryCategoryLook.cs` 112 · Settings, MayDockLibraryCategoryLook
+- `MayDockLibraryCoordinator.cs` 254 · MayDockCoordinator
+- `MayDockLibraryCustomization.cs` 97 · MayDockLibraryDecoration, MayDockLibraryCustomization, MayDockLibraryLayoutHistory, Snapshot
+- `MayDockLibraryExtras.cs` 257 · Settings, MayDockLibraryUsage, MayDockLibraryWidget, MayDockLibraryExtras
+- `MayDockLibraryGuideLayout.cs` 89 · MayDockLibraryGuideKind, struct, MayDockLibraryGuideLayout
+- `MayDockLibraryHotkey.cs` 90 · MayDockLibraryHotkey
+- `MayDockLibraryIcons.cs` 125 · MayDockLibraryIcons, MayDockLibraryArtworkCache
+- `MayDockLibraryImports.cs` 44 · MayDockLibraryImports
+- `MayDockLibraryMonitor.cs` 84 · MayDockLibraryMonitor
+- `MayDockLibraryNew.cs` 29 · Settings, MayDockLibraryNew
+- `MayDockLibraryPreferences.cs` 28 · Settings, MayDockLibraryPreferences
+- `MayDockLibrarySearch.cs` 125 · MayDockLibrarySearch
+- `MayDockLibrarySettings.cs` 593 · Settings, MayDockLibraryPosition, MayDockLibraryPageSettings, MayDockLibraryPolicy, struct
+- `MayDockLibraryThemes.cs` 39 · Settings, MayDockLibraryThemes, Theme
+- `MayDockLibraryUtilities.cs` 30 · MayDockLibraryUtilities
+- `MayDockLibraryWallpaper.cs` 191 · LibraryWallpaperSource, LibraryWallpaperRequest, LibraryWallpaperResult, LatestWallpaperWork, MayDockLibraryWallpaper
+- `MayDockLibraryWideSearch.cs` 106 · Settings, MayDockLibraryWideSearch, SettingsWindow
+- `MayDockLibraryWidgetPlacement.cs` 36 · MayDockWidgetDestination, struct
+- `MayDockLibraryWindow.ActionPreviews.cs` 222 · MayDockLibraryWindow
+- `MayDockLibraryWindow.Advanced.cs` 350 · MayDockLibraryWindow
+- `MayDockLibraryWindow.AdvancedDiagnostics.cs` 149 · MayDockLibraryWindow
+- `MayDockLibraryWindow.AppInfo.cs` 160 · MayDockLibraryWindow
+- `MayDockLibraryWindow.Backdrop.cs` 166 · MayDockLibraryWindow
+- `MayDockLibraryWindow.Badges.cs` 34 · MayDockLibraryWindow
+- `MayDockLibraryWindow.Batch.cs` 123 · MayDockLibraryWindow, LibraryBatchAlignment
+- `MayDockLibraryWindow.CategoryLook.cs` 85 · MayDockLibraryWindow
+- `MayDockLibraryWindow.Customization.cs` 297 · MayDockLibraryWindow
+- `MayDockLibraryWindow.Extras.cs` 582 · MayDockLibraryWindow
+- `MayDockLibraryWindow.ListView.cs` 163 · MayDockLibraryWindow
+- `MayDockLibraryWindow.Motion.cs` 178 · MayDockLibraryWindow
+- `MayDockLibraryWindow.Polish.cs` 133 · MayDockLibraryWindow
+- `MayDockLibraryWindow.SettingsPreview.cs` 229 · MayDockLibraryWindow, LibrarySettingsSample, SamplePeer
+- `MayDockLibraryWindow.WideSearch.cs` 131 · MayDockLibraryWindow
+- `MayDockLibraryWindow.WidgetPicker.cs` 349 · MayDockLibraryWindow
+- `MayDockLibraryWindow.cs` 1114 · MayDockLibraryWindow
+- `MayDockMenuLook.cs` 379 · MayDockMenuLook, Tone, Browser, MediaView
+- `MayDockMenuShadow.cs` 57 · MayDockMenuShadow
+- `MayDockPreviewWindow.cs` 213 · MayDockPreviewWindow, PreviewCard
+- `MayDockRegisteredApps.cs` 56 · MayDockRegisteredApps
+- `MayDockSettings.cs` 195 · Settings, DockPinPolicy, DockPlacement
+- `MayDockWindow.AppFolderPreview.cs` 70 · MayDockWindow
+- `MayDockWindow.ContextMenus.cs` 236 · MayDockWindow
+- `MayDockWindow.Options.cs` 86 · MayDockWindow, struct
+- `MayDockWindow.cs` 1121 · DockMaterial, MayDockWindow, DockTileButton, DockTile, DockMotionItem
+- `MayStageArrange.cs` 120 · struct, MayStageArrange, NativeRect
+- `MayStageSettings.cs` 112 · Settings, MayStageWindowGroup, MayStageGroupMember, StageWindowCollection, MayStagePolicy
+- `MayStageWindow.Arrange.cs` 60 · MayStageWindow
+- `MayStageWindow.Collections.cs` 231 · MayStageWindow
+- `MayStageWindow.Layout.cs` 122 · MayStageWindow, struct
+- `MayStageWindow.Menu.cs` 87 · MayStageWindow
+- `MayStageWindow.cs` 788 · NativeDockThumbnail, SizeNative, Properties, MayStageWindow, struct
+- `NativeDockDragGhost.cs` 181 · struct, NativeDockDragGhost, Dib, BitmapInfo, Blend
+- `NativeStageDragGhost.cs` 151 · NativeStageDragGhost, WindowClass, Message
+- `StageClickTrace.cs` 36 · StageClickTrace
+
+## MayBi/Features/Effects  (5 файлов, 1077 строк)
+
+- `DesktopEffectLayer.cs` 268 · DesktopEffectLayer, struct
+- `DesktopEffectPolicy.cs` 38 · DesktopEffectPolicy
+- `DesktopEffectsController.cs` 194 · DesktopEffectsController, DesktopEffectsWindow, Native, RECT
+- `WindowMotionController.cs` 353 · WindowMotionController, Native, RECT, MONITORINFO
+- `WindowMotionEngine.cs` 224 · WindowMotionChoice, WindowMotionStyles, struct, WindowMotionEngine
+
+## MayBi/Features/Focus  (1 файлов, 449 строк)
+
+- `FocusDimController.cs` 449 · FocusDimController, Native, POINT, RECT, MONITORINFO
+
+## MayBi/Features/FrameGlow  (3 файлов, 885 строк)
+
+- `FrameGlowController.cs` 449 · FrameGlowController, FrameGlowWindow, FrameGlowSurface, GlowNative, RECT
+- `FrameGlowLook.cs` 320 · FrameGlowMotion, FrameGlowPreset, FrameGlowPresets, FrameGlowLook, FrameGlowShape
+- `FrameGlowRibbon.cs` 116 · FrameGlowBand, FrameGlowRibbon
+
+## MayBi/Features/Interaction  (7 файлов, 913 строк)
+
+- `DetachedPreviewViews.cs` 251 · DetachedPreviewView
+- `DetachedPreviews.cs` 196 · DetachedPreviewState, DetachedPreviewGeometry, DetachedPreviewManager, DetachedPreviewWindow, NativePoint
+- `DragShelf.cs` 92 · OverlayWindow
+- `EnhancedInteraction.cs` 155 · MarqueeLabel, OverlayWindow
+- `HoverTools.cs` 46 · OverlayWindow
+- `InteractionFeatures.cs` 97 · CoverGesture, OverlayWindow, InteractionFeatureTests
+- `VisualShelf.cs` 76 · OverlayWindow
+
+## MayBi/Features/Launch  (6 файлов, 555 строк)
+
+- `AppCatalog.cs` 107 · InstalledApp, IAppCatalog, ShellWorker, WindowsAppCatalog
+- `AppIconCache.cs` 148 · AppIconCache, SizeNative, BitmapNative, BitmapInfo, IShellItemImageFactory
+- `AppPicker.cs` 57 · ShortcutIcon, AppPicker, AppPickerRow
+- `LauncherPresentation.cs` 60 · LauncherPresentation, OverlayWindow
+- `PackageAppIcon.cs` 117 · PackageAppIcon
+- `PanelNavigationPresentation.cs` 66 · PanelNavigationPresentation
+
+## MayBi/Features/MayFinder  (92 файлов, 11319 строк)
+
+- `BluetoothAudioConnection.cs` 131 · BluetoothAudioEndpoint, IBluetoothAudioApi, BluetoothAudioConnection, BluetoothAudioNative, KsProperty
+- `BluetoothClassicDisconnect.cs` 106 · struct, IBluetoothClassicApi, BluetoothClassicDisconnect, BluetoothClassicNative, FindParams
+- `CapsuleDrag.cs` 65 · CapsuleDrag
+- `DiskActivityText.cs` 12 · DiskActivityText
+- `MayFinder.SafeRemoval.cs` 206 · MayFinderWidgets
+- `MayFinderAccessibleTrayMenu.cs` 32 · TrayAccessibleMenuStage, TrayAccessibleMenuResult, MayFinderAccessibleTrayMenu, Identifier, NativeResult
+- `MayFinderAdapters.cs` 128 · MayFinderAdapter, MayFinderAdapterSnapshot, MayFinderAdapters, Topology, InterfaceRow
+- `MayFinderAudioConfiguration.cs` 58 · MayFinderAudioDetails, MayFinderAudioConfiguration
+- `MayFinderCapsulePlacement.cs` 76 · MayFinderCapsulePlacement
+- `MayFinderCapsuleVisual.cs` 180 · MayFinderCapsuleVisual, LeftReading
+- `MayFinderDesktop.cs` 61 · MayFinderDesktopState, MayFinderDesktop, IApi, ShellApi, IServiceProvider
+- `MayFinderDesktopIconLayoutsPanel.cs` 167 · MayFinderDesktopIconLayoutsPanel, IconMap
+- `MayFinderDevicePicker.cs` 197 · MayFinderDevicePicker, State
+- `MayFinderDiskActivity.cs` 85 · DiskActivitySample, MayFinderDiskActivity, Counters, FormattedValue, DiskActivityWarmup
+- `MayFinderDisplayColor.cs` 106 · MayFinderColorState, MayFinderDisplay, DisplayLuid, ConfigSource, ConfigTarget
+- `MayFinderDrivePins.cs` 37 · MayFinderDrivePins
+- `MayFinderDriveRemoval.cs` 99 · struct, RemovableDrive, DriveRemovalKind, IRemovableDriveBackend, MayFinderSafeRemoval
+- `MayFinderEdgeMonitoring.Drag.cs` 109 · MayFinderEdgeMonitoring
+- `MayFinderEdgeMonitoring.Hide.cs` 106 · MayFinderEdgeMonitoring, PinFade
+- `MayFinderEdgeMonitoring.MenuVisuals.cs` 83 · MayFinderEdgeMonitoring
+- `MayFinderEdgeMonitoring.Rail.cs` 101 · MayFinderEdgeMonitoring
+- `MayFinderEdgeMonitoring.Settings.cs` 156 · MayFinderEdgeMonitoring
+- `MayFinderEdgeMonitoring.cs` 362 · MayFinderEdgeMonitoring, Pin
+- `MayFinderEdgePolicy.cs` 135 · MayFinderEdgeDemand, MayFinderEdgeMetrics, MayFinderEdgePolicy
+- `MayFinderEdgeSettings.cs` 13 · Settings
+- `MayFinderFloatingPin.cs` 46 · MayFinderFloatingPin
+- `MayFinderGlass.cs` 324 · MayFinderGlass, State, struct, WindowPosition, NativePoint
+- `MayFinderMonitoringHide.cs` 31 · MonitoringPinHideMode, struct, MayFinderMonitoringHide
+- `MayFinderMonitoringPlacement.cs` 63 · MonitoringPinPosition, MayFinderMonitoringPlacement
+- `MayFinderNeighbourPane.cs` 56 · MayFinderNeighbourPane
+- `MayFinderNetwork.cs` 70 · MayFinderNetworkApp, MayFinderNetwork
+- `MayFinderNetworkIcon.cs` 105 · struct, NetworkProcessIconCache, MayFinderNetworkIcon, FileTime
+- `MayFinderPanels.PeripheralBattery.cs` 90 · MayFinderPanels
+- `MayFinderPanels.cs` 262 · MayFinderPanels
+- `MayFinderPanelsAudio.cs` 143 · MayFinderPanels, Endpoint
+- `MayFinderPanelsConnectivity.cs` 152 · MayFinderPanels
+- `MayFinderPanelsControls.cs` 69 · MayFinderPanels
+- `MayFinderPanelsDesktop.cs` 20 · MayFinderPanels
+- `MayFinderPanelsWindows.cs` 55 · MayFinderPanels
+- `MayFinderPopupMotion.cs` 33 · MayFinderPopupMotion
+- `MayFinderPopupPlacement.cs` 28 · MayFinderPopupPlacement
+- `MayFinderProjection.cs` 144 · MayFinderProjectionMode, MayFinderProjection, Configuration, IApi, Luid
+- `MayFinderRateText.cs` 20 · MayFinderRateText
+- `MayFinderSlotSettings.cs` 44 · Settings, MayFinderSlotSettings
+- `MayFinderSmartHide.cs` 134 · MayFinderHidePolicy, MayFinderWindow
+- `MayFinderSystem.Bluetooth.cs` 200 · MayFinderPairingRequest, MayFinderPairingResponse, MayFinderSystem
+- `MayFinderSystem.Wifi.cs` 173 · MayFinderRadio, MayFinderOperationResult, MayFinderSystem
+- `MayFinderSystem.cs` 34 · MayFinderConnection, MayFinderWireless, MayFinderBluetooth, MayFinderSystem
+- `MayFinderSystemBrightness.cs` 183 · MayFinderBrightnessResult, MayFinderSystem, BrightnessWriteQueue, Pending, BrightnessRange
+- `MayFinderSystemDisplay.cs` 152 · MayFinderDisplayMode, MayFinderDisplayMonitor, MayFinderDisplaySide, MayFinderDisplay, IModeApi
+- `MayFinderTrayActionLane.cs` 35 · MayFinderTrayActionLane
+- `MayFinderTrayBackend.cs` 376 · MayFinderTraySnapshot, MayFinderTrayItem, MayFinderTrayBackend, NativeAction, struct
+- `MayFinderTrayContext.cs` 32 · MayFinderTrayContext
+- `MayFinderTrayMenuSession.cs` 175 · MayFinderTrayMenuPlacement, MayFinderTrayPopupEvidence, MayFinderTrayMenuSession, struct, NativeRect
+- `MayFinderTrayShownPopup.cs` 70 · MayFinderTrayShownPopupPolicy, MayFinderTraySteamChildren, ProcessEntry
+- `MayFinderTrayView.cs` 263 · MayFinderTrayView
+- `MayFinderWidgets.Health.cs` 47 · MayFinderWidgets
+- `MayFinderWidgets.cs` 234 · MayFinderWidgets, UniformGridCompat
+- `MayFinderWidgetsCustom.cs` 12 · MayFinderWidgets
+- `MayFinderWidgetsDetail.cs` 239 · MayFinderWidgets, MetricDetailView, MetricDetailSection
+- `MayFinderWidgetsDetailParts.cs` 195 · MayFinderWidgets, RingParts, ProcessParts, RatesParts, ProcessIcon
+- `MayFinderWidgetsDiskActivity.cs` 56 · MayFinderWidgets
+- `MayFinderWidgetsEdgeMetrics.cs` 50 · MayFinderWidgets
+- `MayFinderWidgetsHub.cs` 82 · MayFinderWidgets, HubView
+- `MayFinderWidgetsLibrary.cs` 12 · MayFinderWidgets
+- `MayFinderWidgetsNetwork.cs` 470 · MayFinderWidgets, NetworkView, NetworkChart, ShareTrack
+- `MayFinderWidgetsStart.cs` 93 · MayFinderWidgets, StartWidgetsView
+- `MayFinderWindow.Activities.cs` 19 · MayFinderWindow
+- `MayFinderWindow.Edge.cs` 14 · MayFinderWindow
+- `MayFinderWindow.FrameGlow.cs` 11 · MayFinderWindow
+- `MayFinderWindow.LeftActions.cs` 86 · MayFinderLeftWheel, MayFinderWindow
+- `MayFinderWindow.RightCapsule.cs` 47 · MayFinderWindow
+- `MayFinderWindow.Slot.cs` 162 · MayFinderRuntimeRefreshPolicy, MayFinderWindow
+- `MayFinderWindow.cs` 339 · MayFinderWindow
+- `MayFinderWindowActions.cs` 93 · MayFinderWindowAction, MayFinderWindowTarget, MayFinderSnapState, MayFinderWindowActions, IApi
+- `MonitoringSampleCache.cs` 78 · MonitoringSampleCache, struct
+- `NetworkCounterAccess.cs` 182 · NetworkCounterBackgroundDemand, NetworkCounterAccess
+- `NetworkCounterProtection.cs` 73 · NetworkCounterConfiguration, struct, NetworkCounterProtection, NetworkCounterHandshake
+- `NetworkCounterScheduler.cs` 130 · NetworkCounterAutomaticState, NetworkCounterSetupResult, NetworkCounterScheduler
+- `NetworkCounterService.cs` 157 · NetworkCounterServiceState, NetworkCounterServiceDefinition, INetworkCounterServiceApi, NetworkCounterService, Handle
+- `NetworkCounterServiceClient.cs` 27 · NetworkCounterServiceClient
+- `NetworkCounterServiceHost.cs` 103 · NetworkCounterServiceHost, Entry, Status
+- `NetworkCounterSetup.cs` 168 · NetworkCounterSetup
+- `NetworkCounterWorker.cs` 197 · struct, NetworkCounterWorkerPolicy, NetworkCounterLease, NetworkCounterWorker, ParentWait
+- `PeripheralBatteryReminder.cs` 157 · PeripheralBatteryState, PeripheralBatteryPolicy, PeripheralBatteryRule, PeripheralBatteryDocument, PeripheralBatteryReminder
+- `TrayCaptureBroker.cs` 232 · TrayCaptureBroker, struct
+- `TrayCaptureHandoff.cs` 87 · TrayHandoffIcon, TrayHandoff, TrayCaptureHandoff, Blob
+- `TrayCaptureHost.cs` 778 · struct, TrayWindowState, TrayCaptureLifetime, TrayContextRejection, TrayContextAttempt
+- `TrayCaptureNativeLibrary.cs` 65 · TrayCaptureNativeLibrary
+- `TrayNativeInbox.cs` 45 · TrayNativeBatch, TrayNativeInbox
+- `TrayNativeRecordValidation.cs` 30 · TrayNativeRecordValidation
+- `WindowsRemovableDrives.cs` 156 · WindowsRemovableDrives, Partition, Disk
+
+## MayBi/Features/Media  (36 файлов, 3865 строк)
+
+- `AmbientAudio.cs` 153 · AmbientPolicy, AmbientEnvelope, AmbientAudioDriver, AmbientPresenter
+- `AudioCaptureDiagnostics.cs` 52 · AudioCaptureDiagnostics, AudioService
+- `AudioDevices.cs` 167 · AudioOutput, AudioOperation, AudioService, AudioOutputPolicy, PolicyConfigClient
+- `AudioEndpointNameReader.cs` 55 · AudioEndpointNameReader, struct
+- `AudioMixer.cs` 228 · MixerScope, MixerTarget, MixerItem, MixerSnapshot, MixerResult
+- `AudioNotifications.cs` 70 · AudioService, EndpointNotifications
+- `BrightnessService.cs` 42 · BrightnessService
+- `ClosedLyrics.cs` 179 · OverlayWindow
+- `ClosedMediaIcon.cs` 89 · OverlayWindow
+- `CoverPalette.cs` 41 · struct
+- `DisplayBrightness.cs` 129 · DisplayBrightness, PhysicalMonitor
+- `LyricsAutomatic.cs` 91 · struct, LyricsMetadata, LyricsService
+- `LyricsLanguage.cs` 33 · LyricsLanguage
+- `LyricsProviders.cs` 184 · LyricsProviders, LyricsService
+- `LyricsRomaji.cs` 77 · LyricsRomaji, LyricsService
+- `LyricsRomajiWorker.cs` 48 · LyricsRomajiWorker
+- `LyricsSearchWindow.cs` 62 · LyricsSearchWindow
+- `LyricsService.cs` 253 · LyricLine, LyricState, struct, LyricResult, LyricTiming
+- `LyricsSourcesControl.cs` 111 · LyricsSourcesControl
+- `LyricsView.cs` 183 · LyricsViewDemand, LyricsView, LyricsFiles, OverlayWindow
+- `MediaAudioMeter.cs` 135 · AudioService, MediaEndpoint
+- `MediaControls.cs` 127 · MediaSourceChoice, MediaControls
+- `MediaFooterOverlay.cs` 57 · OverlayWindow
+- `MediaLyricsLayout.cs` 58 · MediaLyricsLayout, OverlayWindow
+- `MediaPlaybackPolicy.cs` 90 · MediaTimelineState, MediaTimelinePolicy, MediaTimelineClock, MediaFollowPolicy
+- `MediaPreviewPolicy.cs` 23 · MediaPreviewPolicy
+- `MediaSourceIdentity.cs` 144 · MediaProcessIdentity, MediaWindowIdentity, MediaSourceIdentity, NativeSnapshot, ProcessEntry
+- `MixerAppIcon.cs` 33 · MixerAppIcon
+- `MixerOverlay.cs` 171 · OverlayWindow, ResponsiveMixerRow
+- `OutputSpectrum.cs` 231 · SpectrumTransform, OutputSpectrum, PublishedBands, Stream, AudioService
+- `PeakCache.cs` 35 · PeakCache
+- `SpectrumPresentation.cs` 16 · SpectrumPresentation
+- `TimedLyricsDocument.cs` 53 · TimedLyricsDocument
+- `TrackColors.cs` 170 · TrackColorDriver
+- `VolumeKeyHook.cs` 194 · VolumeKeyAction, VolumeKeyPolicy, VolumeKeyHook, PendingPress, KeyData
+- `YouTubeLyricsSource.cs` 81 · LyricsService
+
+## MayBi/Features/Notifications  (3 файлов, 397 строк)
+
+- `DownloadArchive.cs` 94 · struct, DownloadArchive
+- `ExternalNotificationDismiss.cs` 61 · ExternalNotificationIdentity, ExternalNotificationDismissResult, IExternalNotificationDismissSource, ExternalNotificationDismiss, WindowsSource
+- `ExternalNotifications.cs` 242 · ExternalToast, ExternalNotificationPolicy, ExternalNotificationSnapshot, ExternalNotificationWatcher, ExternalAppIcons
+
+## MayBi/Features/Productivity  (16 файлов, 2545 строк)
+
+- `CountdownAudio.cs` 56 · CountdownAudio
+- `CountdownView.cs` 190 · CountdownView
+- `NamedTimerActivities.cs` 45 · MayBiTools, TimerActivityActions
+- `NamedTimers.cs` 143 · NamedTimerState, SessionState, struct, NamedTimerSchedule, App
+- `NamedTimersView.cs` 146 · NamedTimersView, TimerRow
+- `PetCountdownLifecycle.cs` 26 · App
+- `PowerPlanView.cs` 82 · PowerPlan, PowerPlanView
+- `Productivity.cs` 568 · TaskItem, ShelfItem, ClipItem, struct, ProductivityData
+- `SmartClipboard.cs` 140 · SmartClipKind, SmartClip, struct, SmartClipboard
+- `SmartClipboardOverlay.cs` 410 · OverlayWindow
+- `TemporaryClipboard.cs` 105 · Settings, ProductivityService
+- `TimerUnlockReminders.cs` 73 · TimerReminderState, SessionState, TimerUnlockReminders, App
+- `UtilityOverlay.cs` 177 · OverlayWindow
+- `UtilityServices.cs` 163 · KeepAwakeService, CleanLink, CalendarEvent, CalendarService
+- `VisualClipboard.cs` 185 · ClipRow, OverlayWindow
+- `VisualTasks.cs` 36 · OverlayWindow
+
+## MayBi/Features/Sandbox  (1 файлов, 160 строк)
+
+- `SandboxDesign.cs` 160 · SandboxDesign, SandboxShape
+
+## MayBi/Features/Sounds  (2 файлов, 359 строк)
+
+- `UiSoundSynth.cs` 192 · UiSoundEvents, UiSoundPack, UiSoundPacks, UiSoundSynth, Wave
+- `UiSounds.cs` 167 · UiSounds, UiSoundPlayer, Clip
+
+## MayBi/Features/Start  (42 файлов, 5093 строк)
+
+- `CornerStartAppearance.cs` 258 · CornerStartWindow
+- `CornerStartBackground.cs` 59 · CornerStartWindow
+- `CornerStartCompanion.cs` 96 · CornerStartWindow
+- `CornerStartExpedition.cs` 317 · StartExpeditionWindow, StartExpeditionDrawing, CornerStartWindow
+- `CornerStartIcon.cs` 87 · CornerStartIcon
+- `CornerStartMenu.cs` 76 · CornerStartWindow
+- `CornerStartPin.cs` 39 · CornerStartWindow
+- `CornerStartResize.cs` 86 · CornerStartWindow
+- `CornerStartResultActions.cs` 221 · CornerStartWindow
+- `CornerStartSearch.cs` 207 · StartAppSearch, CornerStartWindow
+- `CornerStartSettings.cs` 94 · Settings, CornerStartLayout
+- `CornerStartSpark.cs` 216 · CornerStartSpark
+- `CornerStartVisual.cs` 195 · CornerStartVisual
+- `CornerStartWindow.cs` 317 · CornerStartWindow
+- `NativePhonePreview.cs` 26 · NativePhonePreview, NativeRect, Properties
+- `PhoneLinkCard.cs` 65 · PhoneLinkCard
+- `PhoneLinkPanel.cs` 65 · PhoneLinkBridge
+- `PhoneLinkState.cs` 102 · PhoneLinkState, PhoneLinkPresence
+- `PowerReactionSession.cs` 31 · PowerReactionPack, PowerReactionSession
+- `StartBackground.cs` 89 · StartBackground
+- `StartBackgroundPreview.cs` 59 · StartBackgroundPreview
+- `StartBackgroundSettings.cs` 24 · Settings
+- `StartBackgroundWindow.cs` 177 · StartBackgroundWindow
+- `StartCalculation.cs` 118 · struct, StartCalculation
+- `StartCompanionNotifications.cs` 152 · StartCompanionPanel
+- `StartCompanionPanel.cs` 511 · CompanionPage, StartCompanionPanel
+- `StartContentSettings.cs` 34 · Settings, StartContent
+- `StartExpeditionChoreography.cs` 151 · struct, StartExpeditionChoreography
+- `StartFilePath.cs` 16 · StartFilePath
+- `StartGlyphs.cs` 46 · StartGlyphs
+- `StartKeyHook.cs` 201 · StartKeyAction, StartKeyPolicy, StartKeyHook, KeyData, KeyboardInput
+- `StartLineIcons.cs` 90 · StartLineIcons, LineIcon
+- `StartMotion.cs` 16 · StartMotion
+- `StartPower.cs` 260 · StartPowerAction, StartPowerUnit, StartPowerDuration, StartPower, Luid
+- `StartPowerCapabilities.cs` 25 · struct
+- `StartPowerFlyout.cs` 100 · StartPowerFlyoutContour, StartPowerFlyout
+- `StartPowerQuick.cs` 77 · StartPowerView
+- `StartPowerUpdates.cs` 31 · StartPowerUpdates
+- `StartRecent.cs` 168 · StartRecentItem, StartRecent, CornerStartWindow
+- `StartSearchServices.cs` 69 · StartBrowser, StartWebSearch, EverythingResult, EverythingSearch
+- `StartUniversalSearch.cs` 66 · StartCommandAlias, StartMayBiCommand, StartSearchQuery, StartUniversalSearch
+- `WindowsStartShell.cs` 56 · WindowsStartShell, IServiceProvider, ILauncher
+
+## MayBi/Features/System  (6 файлов, 1182 строк)
+
+- `GameBoost.cs` 522 · GameBoostJournal, GameBoostRegistryValue, IGameBoostSystem, GameBoost, GameBoostSession
+- `GpuPerformanceCounters.cs` 82 · GpuPerformanceCounters, RawItem
+- `HardwareMonitor.cs` 196 · HardwareCpu, HardwareSensor, GpuEngine, HardwareGpu, MonitorHardware
+- `SystemMonitor.cs` 106 · MonitorNetwork, MonitorDrive, MonitorProcess, MonitorSnapshot, SystemMonitor
+- `SystemMonitorOverlay.cs` 206 · OverlayWindow
+- `SystemMonitorView.cs` 70 · OverlayWindow, CpuHistoryVisual
+
+## MayBi/Features/Tools  (70 файлов, 14394 строк)
+
+- `ActivityCapsuleSurface.cs` 373 · ActivityCapsuleSurface, TimerActivityButtons, CapsuleContent, CarouselCard
+- `AudioClipEditorView.cs` 196 · AudioClipEditorView, AudioWaveform
+- `CaptureFloatingWindows.cs` 1417 · ScreenSnapshot, PinnedSnapshotWindow, LocalMiniPlayerWindow, SizingEdge
+- `CaptureNativeBootstrap.cs` 143 · CaptureNativeBootstrap
+- `CaptureOcrService.cs` 56 · CaptureOcrLanguage, CaptureOcrService
+- `CaptureQr.cs` 211 · CaptureQr, CaptureQrWindow, CaptureQrResultWindow
+- `CaptureRegionPicker.cs` 96 · CaptureRegionPicker, RegionWindow, NativePoint
+- `CaptureToolsSettings.cs` 13 · Settings
+- `CaptureTranslationService.cs` 21 · CaptureTranslationService
+- `DailyPlan.cs` 137 · DailyPlanItem, DailyPlanDocument, MayBiTools
+- `LocalAudioMetadata.cs` 46 · struct
+- `LocalAudioQueue.cs` 57 · LocalAudioQueue
+- `LocalAudioQueuePanel.cs` 106 · LocalAudioQueuePanel
+- `LocalMediaComparison.cs` 245 · LocalMediaComparison
+- `LocalMediaDisclosure.cs` 372 · LocalMediaDisclosure
+- `LocalMediaMenu.cs` 59 · LocalMediaMenu
+- `LocalPhotoEdits.cs` 58 · struct, LocalPhotoEdits
+- `LocalPhotoViewerWindow.cs` 740 · LocalPhotoViewerWindow
+- `LocalVideoCasting.cs` 222 · LocalVideoCasting
+- `LocalVideoChrome.cs` 273 · LocalVideoChrome, GlassPanel
+- `LocalVideoEqualizer.cs` 133 · LocalVideoEqualizer, Options, Lease
+- `LocalVideoExport.cs` 72 · LocalVideoExport
+- `LocalVideoSubtitles.cs` 128 · LocalVideoSubtitles, Cue
+- `MayBiResourceBudget.cs` 102 · MayBiBudgetDocument, MayBiResourceBudget, MayBiTools
+- `MayBiTools.Activities.cs` 79 · MayBiTools, ActivityRows, Row
+- `MayBiTools.Capture.cs` 351 · MayBiTools
+- `MayBiTools.CaptureExpansion.cs` 181 · MayBiTools
+- `MayBiTools.Event.cs` 52 · MayBiEventState, EventCountdownText, MayBiTools
+- `MayBiTools.ForegroundUsage.cs` 71 · MayBiTools
+- `MayBiTools.LeftEditor.cs` 33 · MayBiTools
+- `MayBiTools.MicrophoneProbe.cs` 159 · MayBiTools
+- `MayBiTools.Modes.cs` 325 · MayBiTools
+- `MayBiTools.Organization.cs` 90 · MayBiTools
+- `MayBiTools.RecordingSpace.cs` 51 · MayBiTools
+- `MayBiTools.Screenshots.cs` 107 · MayBiTools
+- `MayBiTools.SecondaryLayout.cs` 84 · SecondaryToolGrid, MayBiTools
+- `MayBiTools.UrlDownloads.cs` 59 · MayBiTools
+- `MayBiTools.Warnings.cs` 107 · SmartWarningCooldown, SmartWarningOptions, SmartWarningScanState, SmartWarningNumberEdit, MayBiTools
+- `MayBiTools.cs` 325 · ActivityTimerControls, MayBiActivity, ToolPageState, ToolPageNavigation, ToolPageLease
+- `MediaClipEffects.cs` 131 · MediaClipEffectOptions, MediaClipEffects
+- `MediaClipEffectsWindow.cs` 210 · MediaClipEffectsWindow
+- `MediaLibraryCatalog.cs` 458 · MediaLibraryItem, MediaLibraryPlaylist, MediaLibraryCatalog, CatalogStorageException, CatalogDocument
+- `MediaTimelineExport.cs` 174 · MediaTimelineExport
+- `MediaTimelineProject.cs` 217 · MediaTimelineKind, MediaTimelineTransitionKind, MediaTimelineCrop, MediaTimelineTransition, MediaTimelineItem
+- `MediaTimelineRenderedExport.cs` 601 · MediaTimelineRenderedExport, PreviewRangeMetadata, Source, PreviewPart, struct
+- `MediaTimelineWindow.Chrome.cs` 73 · MediaTimelineWindow
+- `MediaTimelineWindow.Commands.cs` 268 · MediaTimelineWindow
+- `MediaTimelineWindow.Crop.cs` 227 · MediaTimelineWindow
+- `MediaTimelineWindow.Effects.cs` 195 · MediaTimelineWindow
+- `MediaTimelineWindow.Filmstrip.cs` 114 · MediaTimelineWindow
+- `MediaTimelineWindow.Layout.cs` 270 · MediaTimelineWindow
+- `MediaTimelineWindow.Playback.cs` 208 · MediaTimelineWindow
+- `MediaTimelineWindow.Project.cs` 148 · MediaTimelineWindow
+- `MediaTimelineWindow.RenderedPreview.cs` 399 · MediaTimelineWindow, PreviewJob, PreviewPart
+- `MediaTimelineWindow.Timeline.cs` 164 · MediaTimelineWindow
+- `MediaTimelineWindow.TrackTrim.cs` 262 · MediaTimelineWindow, TrackTrimTarget, TrackTrimGesture
+- `MediaTimelineWindow.cs` 230 · MediaTimelineWindow, Asset
+- `MediaTransitionExport.cs` 85 · MediaTransitionExport
+- `MediaTransitionWindow.cs` 96 · MediaTransitionWindow
+- `MediaWorkspaceArtwork.cs` 318 · MediaWorkspaceWindow
+- `MediaWorkspacePlayback.cs` 424 · MediaWorkspaceWindow
+- `MediaWorkspaceWindow.cs` 548 · MediaWorkspaceWindow, Section
+- `Mpeg4AudioTags.cs` 72 · Mpeg4AudioTags, struct
+- `RecordingBookmarks.cs` 34 · RecordingBookmark, RecordingBookmarks
+- `RecordingMicrophoneProbe.cs` 168 · struct, RecordingMicrophoneClip, IRecordingMicrophoneAudio, WasapiRecordingMicrophoneAudio, SyntheticRecordingMicrophoneAudio
+- `RecordingSpace.cs` 85 · struct, RecordingSpaceTracker, RecordingSpaceProbe
+- `ScreenRecordingService.cs` 221 · CaptureSource, CaptureRecordingOptions, CaptureRecordingResult, ScreenRecordingService, NativeRect
+- `ScreenshotEditor.cs` 488 · struct, ScreenshotImage, RectNative, ScreenshotEditorWindow, EditMode
+- `Settings.CaptureExpansion.cs` 28 · Settings
+- `WorldWorkingHours.cs` 128 · WorkingCity, WorldHoursDocument, WorldWorkingHours, MayBiTools
+
+## MayBi/Features/Wallpapers  (28 файлов, 5781 строк)
+
+- `DesktopParallaxWallpaper.cs` 177 · DesktopParallaxWallpaper, Native, POINT, RECT
+- `DesktopSceneWallpaper.cs` 257 · DesktopSceneWallpaper, DesktopSceneCover
+- `DesktopVideoWindow.cs` 172 · DesktopVideoWindow, Native, POINT, RECT
+- `DesktopWallpaperLayer.cs` 80 · DesktopWallpaperLayer, Native, POINT, RECT
+- `DesktopWebWallpaper.cs` 225 · DesktopWebWallpaper
+- `LiveLockScreen.cs` 287 · LiveLockPolicy, LiveLockSurface, LiveLockScreen, Native, LASTINPUTINFO
+- `LockScreenFeed.cs` 139 · LockScreenFeedMode, LockScreenFeed
+- `LockScreenHostStatus.cs` 34 · LockScreenHostStatus
+- `LockScreenInjector.cs` 286 · LockScreenInjector, Watched
+- `SteamWorkshopAcquisition.cs` 123 · SteamWorkshopAcquisition, Installation
+- `SteamWorkshopPublicCatalog.cs` 257 · SteamWorkshopPublicItem, SteamWorkshopSort, SteamWorkshopBrowseOptions, SteamWorkshopPublicCatalog, WorkshopArtworkCache
+- `WallpaperAppearance.cs` 59 · WallpaperAppearance
+- `WallpaperBusy.cs` 68 · WallpaperBusyPolicy, WallpaperLoadSampler
+- `WallpaperController.cs` 835 · WallpaperController, ActiveVideo, SceneSettings, PendingScene, SceneFailure
+- `WallpaperDesktop.cs` 178 · WallpaperMonitor, WallpaperCoverage, WallpaperVideoSnapshot, IVideoWallpaper, IWebWallpaperSurface
+- `WallpaperEngineClient.cs` 116 · WallpaperProperty, WallpaperEngineClient
+- `WallpaperInlinePreview.cs` 182 · WallpaperInlinePreview, WallpaperPreviewFrames
+- `WallpaperLibraryService.cs` 273 · WallpaperDiscovery, WallpaperLibraryService
+- `WallpaperLockFrameRecovery.cs` 115 · WallpaperLockFrameRecovery
+- `WallpaperLockScreen.cs` 264 · WallpaperLockScreenSourceKind, WallpaperLockScreenSource, LockScreenAppearance, WallpaperLockScreen
+- `WallpaperParallax.cs` 465 · ParallaxOptions, ParallaxDepthMap, ParallaxDepth, ParallaxMesh, struct
+- `WallpaperRenderOptions.cs` 39 · WallpaperRenderOptions
+- `WallpaperRotation.cs` 108 · WallpaperRotationPolicy, WallpaperRotation
+- `WallpaperRuntimeStatusWriter.cs` 60 · WallpaperRuntimeStatusWriter
+- `WallpaperSceneHost.cs` 197 · WallpaperSceneHost
+- `WorkshopSceneFrames.cs` 168 · WorkshopSceneFrames, RendererJob, BasicLimits, IoCounters, JobLimits
+- `WorkshopSceneMedia.cs` 430 · WorkshopSceneMediaItem, WorkshopSceneMedia, Entry, Candidate
+- `WorkshopSceneRenderer.cs` 187 · WorkshopSceneRenderRequest, WorkshopSceneRenderOutput, WorkshopSceneRenderer
+
+## MayBi/Features/Weather  (9 файлов, 1129 строк)
+
+- `WeatherArtwork.cs` 104 · WeatherArtwork
+- `WeatherAtmosphere.cs` 73 · WeatherAtmosphere
+- `WeatherPresentation.cs` 24 · WeatherPresentation
+- `WeatherRefresh.cs` 23 · App, WeatherLastInputInfo
+- `WeatherSchedule.cs` 52 · WeatherDemand, struct, WeatherSchedule
+- `WeatherService.cs` 182 · WeatherPlace, WeatherHour, WeatherSnapshot, WeatherService
+- `WeatherSummary.cs` 187 · WeatherSummary
+- `WeatherView.cs` 432 · WeatherView
+- `WeatherVisuals.cs` 52 · WeatherSky, WeatherTrend
+
+## MayBi/Features/WindowsShell  (38 файлов, 5810 строк)
+
+- `App.NativeRunDialog.cs` 20 · App
+- `App.NativeSettingsStyler.cs` 14 · App
+- `App.RunDialog.cs` 32 · App
+- `App.SteamExplorer.cs` 74 · App
+- `DesktopContextMenu.cs` 322 · DesktopContextMenu
+- `DesktopContextMenuCommands.cs` 96 · DesktopContextMenuCommands, PropertyKey, SortColumn
+- `DesktopContextMenuHost.cs` 293 · DesktopContextMenuHost, struct, MouseData, DesktopHit
+- `ExplorerRoutingRegistration.cs` 385 · ExplorerRoutingValue, IExplorerRoutingRegistry, ExplorerRoutingTransaction, ExplorerRoutingEntry, ExplorerRoutingJournal
+- `ExplorerStyleController.cs` 349 · ExplorerStyleController, Result, Session
+- `ExplorerStylePayload.cs` 109 · ExplorerStylePayload
+- `FileOperationPreviewSession.cs` 112 · Settings, FileOperationPreviewSession
+- `FileOperationStyleRegistration.cs` 65 · FileOperationStyleRegistration
+- `NativeRunDialogController.cs` 413 · NativeRunDialogController
+- `NativeRunDialogPayload.cs` 59 · NativeRunDialogPayload
+- `NativeRunDialogSettings.cs` 44 · Settings, struct
+- `NativeSettingsStylerController.cs` 369 · NativeSettingsStylerController, Attachment
+- `NativeSettingsStylerPayload.cs` 90 · NativeSettingsStylerPayload
+- `NativeSettingsStylerRegistry.cs` 56 · NativeSettingsStylerRegistry
+- `NativeSettingsStylerSettings.cs` 52 · Settings, NativeSettingsStylerThemes
+- `NativeShellMenuPreview.cs` 363 · NativeShellMenuPreview
+- `NativeTaskbarWindows.cs` 56 · NativeTaskbarWindows
+- `RunDialogCommand.cs` 105 · struct
+- `RunDialogHistory.cs` 58 · RunDialogHistory
+- `RunDialogWindow.cs` 303 · RunDialogWindow
+- `SteamExplorerArtwork.cs` 179 · SteamExplorerArtwork
+- `SteamExplorerIntegratedLibrary.cs` 295 · SteamExplorerLibrary, SteamGameWithStats, struct
+- `SteamExplorerIntegration.cs` 73 · SteamExplorerIntegration
+- `SteamExplorerLibrary.cs` 256 · SteamExplorerLibraryResult, SteamExplorerLibrary, SteamGame
+- `SteamExplorerRegistration.cs` 201 · SteamExplorerRegistrySetting, SteamExplorerRegistryJournal, SteamExplorerRegistryJson, SteamExplorerRegistration
+- `SteamExplorerSettings.cs` 61 · Settings, SteamExplorerOptions
+- `SteamExplorerStoreDirectory.cs` 55 · SteamExplorerStoreDirectory
+- `TaskbarVisibilitySession.cs` 102 · struct, ITaskbarLease, ITaskbarWindows, TaskbarVisibilitySession
+- `WindhawkCatalog.cs` 39 · WindhawkCatalogEntry, WindhawkCatalog
+- `WindowBorderController.cs` 310 · WindowBorderController
+- `WindowPins.cs` 178 · WindowPinPolicy, WindowPins, PinOutline
+- `WindowsShellController.cs` 149 · WindowsShellController
+- `WindowsShellSettings.cs` 36 · Settings, WindowsShellHotkeyPolicy
+- `WindowsTaskbarLease.cs` 37 · WindowsTaskbarLease, Entry
+
+## MayBi/Motion  (12 файлов, 2036 строк)
+
+- `CompositionGeometrySource.cs` 106 · CompositionGeometrySource, Point2, ICompositionGeometrySource2DInterop
+- `ControlFeedback.cs` 77 · ControlFeedback
+- `FramePerformance.cs` 62 · FramePacer, FrameTelemetry, OverlayWindow
+- `IslandAmbient.cs` 127 · IslandSurface, AmbientPaint
+- `IslandGeometry.cs` 152 · IslandGeometry, IslandSurface
+- `IslandSkins.cs` 144 · Settings, IslandSkins
+- `LiquidGlass.cs` 658 · LiquidGlass, Backdrop, Cached, struct, RECT
+- `Motion.cs` 174 · Motion, SurfaceMotion, Channel
+- `NativeBackdropRecovery.cs` 69 · NativeBackdropRecovery
+- `NativeSurfaceBackdrop.cs` 208 · NativeSurfaceBackdrop, Margins, QueueOptions, ICompositorDesktopInterop
+- `SurfaceMaterial.cs` 205 · SurfaceMaterial, SurfaceBorder
+- `VisibilityTransition.cs` 54 · VisibilityTransition, State
+
+## MayBi/Tests  (172 файлов, 19225 строк)
+
+- `ActionHintsTests.cs` 52 · ActionHintsTests
+- `ActivityToolsTests.cs` 240 · ActivityToolsTests
+- `AppearanceThemeTests.cs` 90 · AppearanceThemeTests
+- `AssistantCaptureTests.cs` 167 · AssistantCaptureTests
+- `AssistantCoreTests.cs` 83 · AssistantCoreTests, Transport, DesktopBackend
+- `AssistantProviderTests.cs` 214 · AssistantProviderTests, Fake, UnknownLengthContent
+- `AssistantSpeechRemovalTests.cs` 86 · AssistantSpeechRemovalTests
+- `AssistantVoiceTests.cs` 549 · AssistantVoiceTests, Socket, NoTransport, Audio
+- `AudioDeviceTests.cs` 159 · AudioDeviceTests
+- `AudioFeedbackTests.cs` 90 · AudioFeedbackTests
+- `AudioMixerTests.cs` 43 · AudioMixerTests
+- `BluetoothAudioConnectionTests.cs` 36 · BluetoothAudioConnectionTests, Fake
+- `BluetoothClassicDisconnectTests.cs` 47 · BluetoothClassicDisconnectTests, Fake
+- `BundledFFmpegTests.cs` 147 · BundledFFmpegTests
+- `CaptureExitTests.cs` 130 · CaptureExitTests, ModuleUninitializer
+- `CaptureExpansionTests.cs` 169 · CaptureExpansionTests
+- `CapturePrivacyTests.cs` 78 · CapturePrivacyTests
+- `CaptureSpaceTests.cs` 49 · CaptureSpaceTests
+- `CaptureToolsTests.cs` 102 · CaptureToolsTests, FailingOutput
+- `ClosedDockClockTests.cs` 56 · ClosedDockClockTests
+- `CompactWidgetStyleTests.cs` 116 · CompactWidgetStyleTests
+- `CompositionGeometryTests.cs` 47 · CompositionGeometryTests, Point2
+- `CornerStartTests.cs` 123 · CornerStartTests
+- `CursorTrailTests.cs` 100 · CursorTrailTests
+- `CustomWidgetBuilderPlacementTests.cs` 33 · CustomWidgetBuilderPlacementTests
+- `CustomWidgetTasksTests.cs` 27 · CustomWidgetTasksTests
+- `CustomWidgetTests.cs` 162 · CustomWidgetTests
+- `DesktopIconLayoutTests.cs` 78 · DesktopIconLayoutTests, RecordingBackend
+- `DesktopToolsTests.cs` 193 · DesktopToolsTests, FakeAudio
+- `DetachedPreviewTests.cs` 41 · DetachedPreviewTests
+- `DiskActivityTests.cs` 33 · DiskActivityTests
+- `DisplayBrightnessTests.cs` 29 · DisplayBrightnessTests
+- `DockAppGroupTests.cs` 69 · DockAppGroupTests
+- `DockAttentionTests.cs` 50 · DockAttentionTests
+- `DockGenieTests.cs` 91 · DockGenieTests
+- `DockLayoutTests.cs` 46 · DockLayoutTests
+- `DockPanelOptionsTests.cs` 54 · DockPanelOptionsTests
+- `DockPersonalizationTests.cs` 143 · DockPersonalizationTests
+- `DockQualityTests.cs` 211 · DockQualityTests
+- `ExternalNotificationDismissTests.cs` 43 · ExternalNotificationDismissTests, Source
+- `FloatingNoteZoneTests.cs` 34 · FloatingNoteZoneTests
+- `FocusDimTests.cs` 87 · FocusDimTests
+- `ForegroundGameTests.cs` 101 · ForegroundGameTests
+- `FrameGlowTests.cs` 101 · FrameGlowTests
+- `GameBoostTests.cs` 86 · GameBoostTests, FakeSystem
+- `HardwareMonitorTests.cs` 153 · HardwareMonitorTests
+- `HomePinnedSettingsTests.cs` 99 · HomePinnedSettingsTests
+- `InstallationInputTests.cs` 110 · InstallationInputTests
+- `InteractionHotfixTests.cs` 44 · InteractionHotfixTests
+- `IslandStyleTests.cs` 105 · IslandStyleTests
+- `LauncherTests.cs` 180 · FakeAppCatalog, LauncherTests
+- `LocalMediaEditTests.cs` 110 · LocalMediaEditTests
+- `LockScreenInjectorTests.cs` 27 · LockScreenInjectorTests
+- `LyricsAutomaticTests.cs` 142 · LyricsAutomaticTests, Fake
+- `LyricsProviderTests.cs` 100 · LyricsProviderTests, RedirectFake, Fake
+- `LyricsRomajiTests.cs` 44 · LyricsRomajiTests
+- `LyricsTrackStateTests.cs` 90 · LyricsTrackStateTests, Gated, Scripted
+- `MayBiForkTests.cs` 170 · MayBiForkTests, RejectNetwork, ReleaseNetwork, StalledNetwork, Silent
+- `MayBiUrlDownloadTests.cs` 55 · MayBiUrlDownloadTests
+- `MayDockCatalogTests.cs` 129 · MayDockCatalogTests
+- `MayDockCategorizationTests.cs` 36 · MayDockCategorizationTests
+- `MayDockDisplayProfileTests.cs` 152 · MayDockDisplayProfileTests
+- `MayDockLibraryAdvancedTests.cs` 76 · MayDockLibraryAdvancedTests
+- `MayDockLibraryBackdropTests.cs` 60 · MayDockLibraryBackdropTests
+- `MayDockLibraryCategoryLookTests.cs` 77 · MayDockLibraryCategoryLookTests
+- `MayDockLibraryCustomizationTests.cs` 104 · MayDockLibraryCustomizationTests
+- `MayDockLibraryEverydayTests.cs` 128 · MayDockLibraryEverydayTests
+- `MayDockLibraryExtrasTests.cs` 148 · MayDockLibraryExtrasTests
+- `MayDockLibraryGridTests.cs` 70 · MayDockLibraryGridTests
+- `MayDockLibraryGuideLayoutTests.cs` 41 · MayDockLibraryGuideLayoutTests
+- `MayDockLibrarySearchTests.cs` 50 · MayDockLibrarySearchTests
+- `MayDockLibraryTests.cs` 305 · MayDockLibraryTests
+- `MayDockLibraryWidgetPlacementTests.cs` 34 · MayDockLibraryWidgetPlacementTests
+- `MayDockTests.cs` 147 · MayDockTests
+- `MayFinderBrightnessTests.cs` 37 · MayFinderBrightnessTests
+- `MayFinderCapsuleSizingTests.cs` 59 · MayFinderCapsuleSizingTests
+- `MayFinderControlTests.cs` 15 · MayFinderControlTests
+- `MayFinderDisplayAudioTests.cs` 119 · MayFinderDisplayAudioTests, Driver
+- `MayFinderEdgeMonitoringTests.cs` 54 · MayFinderEdgeMonitoringTests
+- `MayFinderHideTests.cs` 38 · MayFinderHideTests
+- `MayFinderMonitoringPlacementTests.cs` 40 · MayFinderMonitoringPlacementTests
+- `MayFinderPinHideTests.cs` 26 · MayFinderPinHideTests
+- `MayFinderPopupPlacementTests.cs` 32 · MayFinderPopupPlacementTests
+- `MayFinderSafeRemovalTests.cs` 81 · MayFinderSafeRemovalTests, FakeBackend
+- `MayFinderTrayContextTests.cs` 62 · MayFinderTrayContextTests
+- `MayFinderTrayShownPopupTests.cs` 48 · MayFinderTrayShownPopupTests
+- `MayFinderWidgetSettingsTests.cs` 73 · MayFinderWidgetSettingsTests
+- `MayFinderWidgetTests.cs` 66 · MayFinderWidgetTests
+- `MayFinderWindowProjectionTests.cs` 143 · MayFinderWindowProjectionTests, ProjectionApi, WindowApi
+- `MayFinderWirelessTests.cs` 118 · MayFinderWirelessTests
+- `MayStageCollectionTests.cs` 67 · MayStageCollectionTests
+- `MayStageRefinementTests.cs` 272 · MayStageRefinementTests, WindowActions
+- `MayStageUpgradeTests.cs` 103 · MayStageUpgradeTests
+- `MediaExperienceTests.cs` 166 · MediaExperienceTests, Fake, SearchFake, Delayed
+- `MediaPlaybackTests.cs` 149 · MediaPlaybackTests
+- `MediaSourceIdentityTests.cs` 60 · MediaSourceIdentityTests
+- `MediaTimelineProjectTests.cs` 231 · MediaTimelineProjectTests
+- `MinimalWidgetTests.cs` 32 · MinimalWidgetTests
+- `MixerRowLayoutTests.cs` 44 · MixerRowLayoutTests
+- `ModeFeaturesTests.cs` 61 · ModeFeaturesTests
+- `MonitoringPerformanceTests.cs` 183 · MonitoringPerformanceTests
+- `MonitoringRailLayoutTests.cs` 41 · MonitoringRailLayoutTests
+- `NamedTimerTests.cs` 104 · NamedTimerTests
+- `NativeBackdropRecoveryTests.cs` 31 · NativeBackdropRecoveryTests
+- `NetworkCounterAutomaticTests.cs` 94 · NetworkCounterAutomaticTests, FakeTask, FakeFolder, FakeService
+- `NetworkCounterServiceTests.cs` 87 · NetworkCounterServiceTests, Fake, Counter
+- `NetworkCounterTests.cs` 74 · NetworkCounterTests, Fake
+- `NotificationCenterTests.cs` 112 · NotificationCenterTests
+- `NotificationDownloadTests.cs` 98 · NotificationDownloadTests
+- `NotificationReminderTests.cs` 59 · NotificationReminderTests
+- `OrganizationFeatureTests.cs` 80 · OrganizationFeatureTests
+- `PerformanceTests.cs` 202 · PerformanceTests
+- `PeripheralBatteryTests.cs` 44 · PeripheralBatteryTests
+- `PersistenceTests.cs` 132 · PersistenceTests
+- `PetCharactersTests.cs` 83 · PetCharactersTests
+- `PetWindowReactionTests.cs` 38 · PetWindowReactionTests
+- `PhonePackageTests.cs` 67 · PhonePackageTests
+- `PremiumExperienceTests.cs` 65 · PremiumExperienceTests, Handler
+- `PresetScheduleTests.cs` 77 · PresetScheduleTests
+- `PrivacyDotTests.cs` 27 · PrivacyDotTests
+- `ProductionFoundationTests.cs` 91 · ProductionFoundationTests
+- `ProductivityTests.cs` 271 · ProductivityTests
+- `ProgressActivityTests.cs` 312 · ProgressActivityTests
+- `QuickAccessSettingsTests.cs` 114 · QuickAccessSettingsTests
+- `ReactiveAmbientTests.cs` 81 · ReactiveAmbientTests
+- `RecordingMicrophoneProbeTests.cs` 64 · RecordingMicrophoneProbeTests
+- `ReliabilityTests.cs` 92 · ReliabilityTests
+- `RunDialogTests.cs` 79 · RunDialogTests
+- `RussianLocalizationTests.cs` 96 · RussianLocalizationTests
+- `SceneHostPayloadTests.cs` 138 · SceneHostPayloadTests, Fixture
+- `SelfTests.cs` 258 · SelfTests
+- `SettingsChromeHitTests.cs` 35 · SettingsChromeHitTests
+- `SettingsDraftTests.cs` 315 · SettingsDraftTests, UnavailableStartupRegistration
+- `SettingsOrganizationTests.cs` 233 · SettingsOrganizationTests
+- `SettingsPresetFileTests.cs` 227 · SettingsPresetFileTests
+- `SettingsPreviewRoutingTests.cs` 84 · SettingsPreviewRoutingTests
+- `SettingsStylerTests.cs` 70 · SettingsStylerTests
+- `SettingsUxTests.cs` 198 · SettingsUxTests
+- `SetupShareLinkTests.cs` 142 · SetupShareLinkTests
+- `ShellContentTests.cs` 62 · ShellContentTests, DesktopApi
+- `SmartClipboardTests.cs` 138 · SmartClipboardTests
+- `SparkAccessoriesTests.cs` 130 · SparkAccessoriesTests
+- `Stage5Tests.cs` 48 · Stage5Tests
+- `StartIntegrationTests.cs` 404 · StartIntegrationTests
+- `StartPowerLogicTests.cs` 65 · StartPowerLogicTests
+- `StartRecentTests.cs` 39 · StartRecentTests
+- `StartSectionsTests.cs` 40 · StartSectionsTests
+- `StartSparkChoreographyTests.cs` 34 · StartSparkChoreographyTests
+- `SteamExplorerLibraryTests.cs` 237 · SteamExplorerLibraryTests, MemoryRegistry
+- `SteamWorkshopPublicCatalogTests.cs` 114 · SteamWorkshopPublicCatalogTests
+- `SurfaceMaterialTests.cs` 213 · SurfaceMaterialTests
+- `SystemMonitorTests.cs` 47 · SystemMonitorTests
+- `ToolSettingsPreviewTests.cs` 138 · ToolSettingsPreviewTests
+- `TrackColorTests.cs` 47 · TrackColorTests
+- `TrayCaptureTests.cs` 171 · TrayCaptureTests
+- `TrayNativeTransportTests.cs` 132 · TrayNativeTransportTests
+- `UiSoundTests.cs` 92 · UiSoundTests
+- `UpdateTests.cs` 69 · UpdateTests, Fake
+- `UtilityServiceTests.cs` 151 · UtilityServiceTests
+- `UxCompletionTests.cs` 32 · UxCompletionTests
+- `VisibilitySyncTests.cs` 156 · VisibilitySyncTests
+- `WallpaperParallaxTests.cs` 157 · WallpaperParallaxTests
+- `WallpaperRenderTests.cs` 260 · WallpaperRenderTests
+- `WallpaperTests.cs` 664 · WallpaperTests, FakeDesktop, FakeWeb, FakeVideo, Fixture
+- `WaveformMotionTests.cs` 257 · WaveformMotionTests
+- `WeatherRefreshTests.cs` 166 · WeatherRefreshTests
+- `WindowMotionTests.cs` 158 · WindowMotionTests
+- `WindowPinTests.cs` 31 · WindowPinTests
+- `WindowsShellTests.cs` 162 · WindowsShellTests, FakeLease, FakeWindows
+- `WorkshopSceneMediaTests.cs` 186 · WorkshopSceneMediaTests, Fixture
+- `WorkshopSceneRendererTests.cs` 109 · WorkshopSceneRendererTests
+- `WpfOptimizationTests.cs` 51 · WpfOptimizationTests
+
+## MayBi/UI/Island  (55 файлов, 7255 строк)
+
+- `ActionHintWindow.cs` 261 · ActionHintWindow
+- `ActivitiesAnchor.cs` 8 · OverlayWindow
+- `AdaptiveIslandLayout.cs` 164 · AdaptiveIslandLayout, OverlayWindow
+- `AssistantIsland.cs` 161 · OverlayWindow
+- `AssistantLauncher.cs` 20 · OverlayWindow
+- `AssistantReplyNotice.cs` 146 · OverlayWindow
+- `AutoTuck.cs` 118 · AutoTuckPolicy, OverlayWindow, AutoTuckTests
+- `BackdropContrastSampler.cs` 103 · BackdropContrastSampler, OverlayWindow
+- `ClosedClockLayout.cs` 35 · ClosedClockSlot, ClosedClockLayout
+- `CompactOverlay.cs` 321 · OverlayWindow
+- `DisplayFollow.cs` 133 · MonitorFollowPolicy, OverlayWindow
+- `DockEditing.cs` 157 · struct, DockEditGrip, OverlayWindow
+- `EnvironmentWatch.cs` 94 · OverlayWindow
+- `ExtraHoverViews.cs` 110 · OverlayWindow, WeatherGlance
+- `FrameGlowAnchor.cs` 12 · OverlayWindow
+- `HoverPagePolicy.cs` 9 · HoverPagePolicy
+- `IdleDock.cs` 72 · OverlayWindow
+- `IslandActionHints.cs` 176 · OverlayWindow
+- `IslandAppearance.cs` 35 · OverlayWindow
+- `IslandControlStyles.cs` 36 · IslandControlStyles
+- `IslandCountdownPolicy.cs` 25 · IslandCountdownPolicy
+- `IslandInputPolicy.cs` 33 · IslandInputPolicy
+- `IslandMediaPresentation.cs` 31 · IslandMediaPresentation
+- `IslandMockupStyle.cs` 138 · IslandMockupStyle, OverlayWindow, struct
+- `IslandPages.cs` 86 · IslandPages
+- `IslandPanelPresentation.cs` 223 · IslandPanelPresentation
+- `IslandSparkWalk.cs` 104 · OverlayWindow, IslandSparkWalkMotion
+- `MediaTimelineView.cs` 68 · PeekSeekStrip, OverlayWindow
+- `ModeContrastMaterial.cs` 55 · ModeContrastMaterial, Cached
+- `NoticeAvatar.cs` 54 · NoticeAvatar
+- `NotificationBanner.cs` 152 · OverlayWindow
+- `NotificationCenter.cs` 162 · NotificationCenterText, StartCompanionPanel, IslandNoticeStyle, OverlayWindow
+- `NotificationOverlay.cs` 206 · OverlayWindow
+- `OverlayFeedback.cs` 102 · OverlayWindow
+- `OverlayMaterial.cs` 198 · OverlayWindow
+- `OverlaySettings.cs` 97 · struct, OverlayWindow, EditorState
+- `OverlayUpdatePolicy.cs` 26 · OverlayUpdatePolicy
+- `OverlayWindow.cs` 335 · OverlayWindow
+- `OwnedPopups.cs` 80 · OwnedPopupPolicy, OverlayWindow, OwnedPopupTests
+- `PanelNavigation.cs` 53 · OverlayWindow
+- `PeekCarousel.cs` 328 · OverlayWindow
+- `PeekInteractionPolicy.cs` 69 · PeekWheelAccumulator, VisibilityPolicy, PeekLayout, PeekInteractionTests
+- `PetLiveReactions.cs` 68 · OverlayWindow
+- `PowerCountdownDrop.cs` 156 · PowerDropPlacement, PowerCountdownDrop, OverlayWindow
+- `PowerCountdownMaterial.cs` 123 · PowerCountdownDrop
+- `PowerCountdownMotion.cs` 78 · PowerCountdownMood, PowerCountdownState, PowerCountdownDrop, PowerCountdownAnimation
+- `PowerTimerSkin.cs` 41 · PowerTimerSkin
+- `PrivacyDot.cs` 157 · OverlayWindow
+- `ProgressIsland.cs` 349 · OverlayWindow, TransferView, SmoothFill, ProgressRing
+- `QuickAccessView.cs` 474 · OverlayWindow, QuickAccessInlineHost, struct, QuickAccessScrollRestore, QuickAccessView
+- `RoadmapOverlay.cs` 163 · OverlayWindow
+- `TimerSceneMotion.cs` 49 · struct, TimerSceneMotion, PowerCountdownDrop
+- `VisualCalendar.cs` 186 · IslandPageLayout, OverlayWindow
+- `VolumeIndicatorVisual.cs` 414 · struct, VolumeIndicatorVisual
+- `VolumeIndicatorWindow.cs` 201 · VolumeIndicatorPlacement, VolumeIndicatorDisplays, VolumeIndicatorWindow
+
+## MayBi/UI/Settings  (181 файлов, 37737 строк)
+
+- `AmbiencePreviewScene.cs` 551 · AmbiencePreviewScene
+- `AppearanceThemePreview.cs` 216 · AppearanceThemePreview
+- `AssistantSettingsPreview.cs` 293 · AssistantSettingsPreview, Scene, Ctx
+- `CardDesktopParts.cs` 333 · PanelSettingPreviewScene
+- `CustomWidgetCreationWindow.cs` 296 · SettingsWindow, CustomWidgetCreationWindow, Choice
+- `DockPositionEditor.cs` 67 · DockPositionEditor
+- `GeneralSettingsPreview.cs` 824 · GeneralSettingsPreview, Sample
+- `GeometrySettingsArtwork.cs` 159 · GeometrySettingsArtwork
+- `GeometrySettingsPreview.cs` 703 · GeometrySettingsPreview
+- `IslandProfilePreview.cs` 584 · IslandProfilePreview
+- `IslandSettingDemo.cs` 538 · IslandSettingDemo, View, struct
+- `IslandSettingsPreviewDesktop.cs` 17 · IslandSettingsPreviewDesktop
+- `MediaIntegrationBetaNotice.cs` 17 · MediaIntegrationBetaNotice
+- `MonitoringLayoutPreview.cs` 53 · MonitoringLayoutPreview
+- `PanelSettingPreviewScene.cs` 1124 · PanelSettingPreviewScene, SampleApp, DockDraftItem, DockDraftContent, LibraryDraftTile
+- `PanelSettingPreviews.cs` 499 · PanelSettingPreview, PanelSettingPreviews, SettingsWindow
+- `PetAnimationPreview.cs` 382 · PetAnimationPreview, PetAnimationPreviewWindow
+- `PreviewDependencies.cs` 74 · Settings, PreviewDependencies
+- `PreviewSampleHost.cs` 25 · PreviewSampleHost, SamplePeer
+- `QuickSetupModulePreviews.cs` 104 · QuickSetupModulePreviews, PanelSettingPreviewScene
+- `SettingEffectOutcomes.cs` 331 · SettingEffectPreview
+- `SettingEffectPreview.cs` 371 · SettingEffectPreview, Sample
+- `SettingsAmbiencePage.cs` 281 · SettingsWindow
+- `SettingsAmbient.cs` 30 · SettingsWindow
+- `SettingsAppearanceContour.cs` 112 · AppearanceContourBorder
+- `SettingsAppearanceOptions.cs` 442 · AppearanceOptions, Option, OptionConverter, AppearanceOptionThumbnail
+- `SettingsAppearancePage.cs` 715 · SettingsWindow, AppearanceOption, AppearanceGroup, AppearanceEditor, AppearanceSavedPack
+- `SettingsAppearanceRail.cs` 626 · AppearancePreviewPaint, SettingsWindow
+- `SettingsAppearanceTheme.cs` 90 · SettingsWindow
+- `SettingsArcDial.cs` 255 · ArcDial, SettingsWindow
+- `SettingsBackup.cs` 64 · SettingsWindow
+- `SettingsBounds.cs` 73 · SettingsWindow
+- `SettingsCaptureTools.cs` 43 · SettingsWindow
+- `SettingsCardDesktop.cs` 64 · SettingsWindow
+- `SettingsCategories.cs` 97 · SettingsCategory, SettingsWindow
+- `SettingsChangeFeedback.cs` 89 · SettingsChangeFeedback
+- `SettingsChangesPill.cs` 36 · SettingsWindow
+- `SettingsChoiceMenu.cs` 53 · SettingsChoiceMenu
+- `SettingsChrome.cs` 54 · SettingsWindow
+- `SettingsColors.cs` 215 · SettingsWindow
+- `SettingsCompactReset.cs` 28 · SettingsWindow
+- `SettingsContentScale.cs` 82 · SettingsWindow
+- `SettingsContextMenuPreview.cs` 15 · SettingsWindow
+- `SettingsControlAppearance.cs` 61 · SettingsWindow
+- `SettingsControls.cs` 102 · SettingsWindow
+- `SettingsCursorTrail.cs` 280 · SettingsWindow, CursorTrailPreview
+- `SettingsCursors.cs` 164 · SettingsWindow
+- `SettingsCustomization.cs` 143 · SettingsWindow
+- `SettingsDesktopMenuLivePreview.cs` 82 · SettingsWindow
+- `SettingsDesktopStudio.cs` 399 · SettingsWindow, StudioSnapshot
+- `SettingsDesktopTools.cs` 35 · SettingsWindow
+- `SettingsDesktopWidgets.cs` 116 · SettingsWindow
+- `SettingsDiagnostics.cs` 103 · SettingsWindow
+- `SettingsDockClock.cs` 25 · SettingsWindow
+- `SettingsDockPlacement.cs` 17 · SettingsWindow
+- `SettingsDockTabs.cs` 79 · SettingsWindow
+- `SettingsDraft.cs` 171 · SettingsDraft
+- `SettingsEffects.cs` 147 · SettingsWindow
+- `SettingsEssentials.cs` 105 · SettingsWindow
+- `SettingsExternalNotifications.cs` 158 · SettingsWindow, NotificationAppList, NotificationAppListPeer
+- `SettingsFeatureResources.cs` 33 · SettingsWindow
+- `SettingsFeatureStatus.cs` 114 · SettingsWindow
+- `SettingsFileManagerLivePreview.cs` 92 · SettingsWindow
+- `SettingsFinderCapsuleSizing.cs` 29 · SettingsWindow
+- `SettingsFinderSlot.cs` 18 · SettingsWindow
+- `SettingsFocusDim.cs` 219 · SettingsWindow, FocusDimPreview
+- `SettingsFrameGlow.cs` 362 · SettingsWindow, FrameGlowPreview
+- `SettingsFunctionIcons.cs` 35 · SettingsWindow
+- `SettingsGameBoost.cs` 246 · SettingsWindow
+- `SettingsGeneral.cs` 423 · SettingsWindow, GeneralOption, GeneralGroup, GeneralSectionCard, GeneralRow
+- `SettingsGeneralGlyphs.cs` 82 · SettingsWindow
+- `SettingsGeneralPreviews.cs` 498 · SettingsWindow, GeneralPreviewSurface, PreviewPeer, GeneralPreviewGrid
+- `SettingsGeneralWindows.cs` 284 · SettingsWindow
+- `SettingsGeometryPages.cs` 204 · SettingsWindow
+- `SettingsHelp.cs` 113 · SettingsWindow
+- `SettingsHome.cs` 229 · SettingsWindow
+- `SettingsHomePinnedSettings.cs` 163 · SettingsWindow
+- `SettingsHorizontalNavigation.cs` 342 · SettingsWindow
+- `SettingsIllustratedGlyphs.cs` 64 · SettingsWindow
+- `SettingsIllustratedPages.cs` 268 · SettingsWindow
+- `SettingsIllustrations.cs` 711 · SettingsIllustrations, Artwork, Figure, Miniature
+- `SettingsInspector.cs` 191 · SettingsWindow, PreviewRequest
+- `SettingsInteractionFeatures.cs` 55 · SettingsWindow
+- `SettingsIslandCards.cs` 112 · SettingsWindow
+- `SettingsIslandStyle.cs` 95 · SettingsWindow
+- `SettingsLanguageAccessibility.cs` 41 · SettingsWindow
+- `SettingsLayout.cs` 161 · SettingsWindow, SettingsEditorRowPair
+- `SettingsLayoutPage.cs` 164 · SettingsWindow
+- `SettingsLibraryLook.cs` 137 · SettingsWindow
+- `SettingsMaterial.cs` 99 · SettingsWindow
+- `SettingsMayBiReleaseDownload.cs` 153 · SettingsWindow
+- `SettingsMayDock.Options.cs` 31 · SettingsWindow
+- `SettingsMayDock.cs` 370 · SettingsWindow
+- `SettingsMayDockGenie.cs` 69 · SettingsWindow
+- `SettingsMayStage.cs` 104 · SettingsWindow
+- `SettingsMediaExperience.cs` 36 · SettingsWindow
+- `SettingsMediaSources.cs` 24 · SettingsWindow
+- `SettingsModeFeatures.cs` 68 · SettingsWindow
+- `SettingsModeMenu.cs` 213 · SettingsWindow
+- `SettingsMonitoringPerformance.cs` 34 · SettingsWindow
+- `SettingsMonitoringPlacement.cs` 56 · SettingsWindow
+- `SettingsNativeFileOperation.cs` 237 · SettingsWindow
+- `SettingsNativeIntegrationLivePreviews.cs` 128 · SettingsWindow
+- `SettingsNativeRunDialog.cs` 156 · SettingsWindow
+- `SettingsNativeSettingsStyler.cs` 156 · SettingsWindow
+- `SettingsNetworkService.cs` 42 · SettingsWindow
+- `SettingsNewTools.cs` 7 · SettingsWindow
+- `SettingsNotificationCardScenes.cs` 76 · SettingsWindow
+- `SettingsNotificationCards.cs` 287 · SettingsWindow
+- `SettingsNotificationPreviews.cs` 755 · SettingsWindow, PreviewNotice, PreviewNoticeEntry, PreviewNoticeSurface, NoticeQuietTrack
+- `SettingsNotificationProgress.cs` 53 · SettingsWindow
+- `SettingsOrganization.cs` 251 · SettingsWindow
+- `SettingsOrganizationFeatures.cs` 26 · SettingsWindow
+- `SettingsPerformanceCards.cs` 217 · SettingsWindow
+- `SettingsPetAppearance.cs` 347 · SettingsWindow, PetStudio, StartPetPreviewWindow
+- `SettingsPinnedPreview.cs` 40 · SettingsWindow
+- `SettingsPresetSchedule.cs` 124 · SettingsWindow
+- `SettingsPresetShare.cs` 283 · SettingsWindow
+- `SettingsPresetThumbnails.cs` 74 · SettingsWindow
+- `SettingsPresetsGallery.cs` 181 · SettingsWindow
+- `SettingsPreviewCard.cs` 48 · SettingsWindow, SpacedCaption, PresenceConverter
+- `SettingsPreviewMotion.cs` 135 · SettingsWindow
+- `SettingsPreviewPicking.cs` 121 · SettingsWindow
+- `SettingsPreviewStage.cs` 71 · StagedScene, FittedScene, SettingsWindow
+- `SettingsPreviewVariants.cs` 134 · SettingsWindow
+- `SettingsQuickSetup.cs` 580 · DesktopSetupChoices, QuickSetupWindow, Step, struct, SettingsWindow
+- `SettingsReleaseHistory.cs` 86 · SettingsWindow
+- `SettingsReset.cs` 37 · SettingsWindow
+- `SettingsRowIcons.cs` 211 · SettingsRowIcons
+- `SettingsSandbox.cs` 190 · SettingsWindow
+- `SettingsScene.cs` 399 · SettingsScene, WidgetTile
+- `SettingsSearch.cs` 369 · SettingsSearchItem, SettingsWindow
+- `SettingsSectionArtwork.cs` 56 · SettingsWindow
+- `SettingsShell.cs` 38 · SettingsWindow
+- `SettingsShortcutPreview.cs` 61 · SettingsWindow
+- `SettingsSidebar.cs` 486 · SettingsWindow, SidebarGroup, SidebarEntry, struct
+- `SettingsSliderWheel.cs` 65 · SettingsSliderWheel
+- `SettingsSounds.cs` 201 · SettingsWindow
+- `SettingsStartAliases.cs` 62 · SettingsWindow
+- `SettingsStartContent.cs` 43 · SettingsWindow
+- `SettingsStartIconDesign.cs` 88 · SettingsWindow, StartIconChoiceArtwork
+- `SettingsStartMenu.cs` 128 · SettingsWindow
+- `SettingsStartMenuAppearance.cs` 161 · SettingsWindow
+- `SettingsStartSectionsPreview.cs` 57 · StartSectionsPreview
+- `SettingsStartup.cs` 53 · SettingsWindow
+- `SettingsSteamExplorerIntegration.cs` 294 · SettingsWindow
+- `SettingsSystemWindowBorders.cs` 38 · SettingsWindow
+- `SettingsTaskbarLivePreview.cs` 137 · SettingsWindow
+- `SettingsTheme.cs` 116 · SettingsTheme, AccentBrushes
+- `SettingsTileArt.cs` 187 · SettingsWindow
+- `SettingsTrackColors.cs` 364 · SettingsWindow, TrackSample
+- `SettingsUndo.cs` 44 · SettingsWindow
+- `SettingsWallpaperParallax.cs` 171 · SettingsWindow
+- `SettingsWallpaperPublicCatalog.cs` 596 · SettingsWindow
+- `SettingsWallpaperSceneRender.cs` 96 · SettingsWindow
+- `SettingsWallpapers.cs` 1540 · SettingsWindow, WallpaperEditorDraft, WallpaperFrameRequest
+- `SettingsWeatherPreview.cs` 26 · SettingsWindow
+- `SettingsWidgetBuilder.cs` 517 · SettingsWindow, WidgetTemplate
+- `SettingsWidgetOrder.cs` 164 · SettingsWindow
+- `SettingsWindow.cs` 635 · SettingsWindow
+- `SettingsWindowAppearance.cs` 178 · SettingsWindow, SettingsMaterialPreviewWindow
+- `SettingsWindowMotion.cs` 333 · SettingsWindow, WindowMotionPreview
+- `SettingsWindowsAppearance.cs` 43 · SettingsWindow
+- `SettingsWindowsControlLivePreviews.cs` 107 · SettingsWindow
+- `SettingsWindowsIntegration.cs` 80 · SettingsWindow
+- `SettingsWindowsIntegrationPreviews.cs` 201 · SettingsWindow
+- `SettingsWindowsShell.cs` 9 · SettingsWindow
+- `SettingsWorkspace.cs` 454 · SettingsWindow, WorkspaceTile, SettingsCross
+- `StartExpeditionPreview.cs` 92 · StartExpeditionPreview
+- `StartFinderPreviewScene.cs` 729 · PanelSettingPreviewScene
+- `StartFinderSettingPreviews.cs` 92 · PanelSettingPreviews
+- `StudioDesktop.cs` 462 · StudioDesktop
+- `StudioDesktopNotice.cs` 142 · StudioNotice, StudioDesktop
+- `ToolSettingsPreview.cs` 819 · ToolSettingsPreview
+- `WallpaperAuthorEditor.cs` 129 · SettingsWindow
+- `WallpaperCollectionGallery.cs` 695 · SettingsWindow, WallpaperCollectionGallery, ActiveConverter, CaptionConverter
+- `WallpaperDesktopPreview.cs` 247 · DesktopPreviewLayer, WallpaperDesktopPreview, ShellFileInfo
+- `WallpaperIslandOutline.cs` 32 · OverlayWindow
+- `WallpaperManagerPreview.cs` 353 · SettingsWindow, WallpaperManagerPreview
+- `WelcomeWindow.cs` 198 · WelcomeWindow
+- `WindhawkAuthorPreview.cs` 143 · WindhawkAuthorPreview, Surface, PreviewPeer
+
+## MayBi/UI/Shared  (19 файлов, 2163 строк)
+
+- `Accessibility.cs` 110 · Accessibility
+- `AdjacentContextMenu.cs` 97 · AdjacentContextMenu
+- `ColorPicker.cs` 110 · ColorPicker, ColorField
+- `ContextMenuMaterial.cs` 263 · ContextMenuMaterial, Palette, State
+- `DisplayThumbnail.cs` 33 · DisplayThumbnail
+- `ElementVisibility.cs` 25 · ElementVisibility
+- `Icons.cs` 190 · Icons
+- `IslandCaptionInk.cs` 20 · IslandCaptionInk
+- `Localization.cs` 92 · Localization, RussianCaptionPattern, OptionConverter
+- `LocalizationCatalog.cs` 497 · LocalizationCatalog
+- `MayFinderDisclosure.cs` 68 · MayFinderDisclosure
+- `MenuItemIcons.cs` 93 · MenuItemIcons
+- `MinimalWidgets.cs` 169 · MinimalWidgets, ProgressRing, TileFlow, ViewportThumbnails, Entry
+- `PreviewArtwork.cs` 46 · PreviewArtwork
+- `ScrollChrome.cs` 34 · ScrollChrome, State
+- `StableWindowPeers.cs` 24 · StableWindowPeer, StableWindow
+- `ThemeInk.cs` 192 · Tone, IInkAware, ThemeInk, Role
+- `ThumbnailCache.cs` 36 · ThumbnailCache, Entry
+- `UI.cs` 64 · UI
