@@ -20,22 +20,64 @@ namespace MayBi;
 // between the panel and the desktop, the panel keeps its usual glass so it never shows the wrong thing.
 internal static class LiquidGlass
 {
-    private sealed record Backdrop(string Key,byte[] Pixels,int Width,int Height,Rect Image,Rect Monitor,Color Fill,string Placement);
+    internal sealed record Backdrop(string Key,byte[] Pixels,int Width,int Height,Rect Image,Rect Monitor,Color Fill,string Placement);
 
     private static readonly Dictionary<string,Backdrop?> backdrops=new(StringComparer.Ordinal);
     private static readonly HashSet<string> loading=new(StringComparer.Ordinal);
     private static readonly List<WeakReference<UIElement>> surfaces=new();
     private static readonly ConditionalWeakTable<UIElement,Cached> cache=new();
-    private static readonly ConditionalWeakTable<Window,object> movers=new();
+    private static readonly ConditionalWeakTable<Window,List<WeakReference<UIElement>>> movers=new();
     private static DispatcherTimer? watch;
     private static bool hooked;
     private static int generation;
 
+    internal readonly record struct Lens(int Generation,Backdrop Backdrop,Rect Area,double Radius,int Strength);
+    internal readonly record struct Request(IntPtr Handle,Lens Lens,bool ProbeOnly);
+
+    // One in flight and one replaceable request per surface. Workers never receive a Visual.
+    internal sealed class Work(Dispatcher dispatcher,Func<IntPtr,Rect,bool> covered,Action<Request,bool,BitmapSource?> apply)
+    {
+        private Request? pending;
+        private bool running;
+        internal void Submit(Request request)
+        {
+            pending=request;
+            if(!running)Start(request);
+        }
+        private void Start(Request request)
+        {
+            running=true;
+            _=Task.Run(()=>
+            {
+                var lens=request.Lens;
+                bool blocked=true;BitmapSource? image=null;
+                try
+                {
+                    blocked=covered(request.Handle,lens.Area);
+                    if(!blocked&&!request.ProbeOnly)image=Bend(lens.Backdrop,lens.Area,lens.Radius,lens.Strength/100.0);
+                }
+                catch(Exception){/* A disappearing window or failed bitmap must not stop the next request. */}
+                if(dispatcher.HasShutdownStarted)return;
+                dispatcher.BeginInvoke(DispatcherPriority.Background,()=>
+                {
+                    running=false;
+                    if(pending is not {} latest)return;
+                    if(latest!=request){Start(latest);return;}
+                    pending=null;
+                    apply(request,blocked,image);
+                });
+            });
+        }
+    }
+
     private sealed class Cached
     {
-        internal string Key="";
+        internal Lens? Key;
+        internal Request? Wanted;
+        internal Work? Worker;
         internal BitmapSource? Image;
         internal bool Occluded;
+        internal bool Painted;
         internal Rect Local;
         internal bool Untransformed;
         internal long Changed;
@@ -59,14 +101,24 @@ internal static class LiquidGlass
         {
             surfaces.Add(new(surface));
             // A panel that moves shows a different part of the wallpaper.
-            if(Window.GetWindow(surface) is {} window&&!movers.TryGetValue(window,out _))
+            if(Window.GetWindow(surface) is {} window)
             {
-                movers.Add(window,new object());
-                window.LocationChanged+=(_,_)=>{foreach(var reference in surfaces.ToArray())if(reference.TryGetTarget(out var s)&&ReferenceEquals(Window.GetWindow(s),window))s.InvalidateVisual();};
+                var children=movers.GetOrCreateValue(window);
+                if(children.Count==0)window.LocationChanged+=Moved;
+                children.Add(new(surface));
             }
         }
         watch??=new DispatcherTimer(TimeSpan.FromMilliseconds(900),DispatcherPriority.Background,(_,_)=>Watch(),Dispatcher.CurrentDispatcher);
         if(!watch.IsEnabled)watch.Start();
+    }
+
+    private static void Moved(object? sender,EventArgs args)
+    {
+        if(sender is not Window window||!movers.TryGetValue(window,out var children))return;
+        children.RemoveAll(r=>!r.TryGetTarget(out var s)||Window.GetWindow(s)!=window);
+        if(children.Count==0)window.LocationChanged-=Moved;
+        foreach(var reference in children)
+            if(reference.TryGetTarget(out var s)&&s.IsVisible&&s.IsArrangeValid)s.InvalidateVisual();
     }
 
     private static void Hook()
@@ -118,8 +170,9 @@ internal static class LiquidGlass
             if(!cache.TryGetValue(surface,out var known))continue;
             var area=ScreenArea(element,known.Local,known.Untransformed);
             if(area is not {} rect)continue;
-            bool covered=Occluded(element,rect);
-            if(covered!=known.Occluded)surface.InvalidateVisual();
+            if(known.Wanted is not {} request||request.Lens.Area!=rect||request.Lens.Generation!=generation)
+            {if(known.Wanted!=null)surface.InvalidateVisual();continue;}
+            known.Worker?.Submit(request with{ProbeOnly=known.Key==request.Lens||request.ProbeOnly});
         }
     }
 
@@ -151,30 +204,65 @@ internal static class LiquidGlass
         var size=local.Size;
         var known=cache.GetOrCreateValue(surface);
         known.Local=local;known.Untransformed=untransformed;
-        bool covered=Occluded(surface,area);
-        known.Occluded=covered;
-        if(covered){Explain(surface,"another window lies under it");return null;}
+        if(PresentationSource.FromVisual(surface) is not HwndSource source)return null;
+        bool first=!known.Painted;known.Painted=true;
         var screen=Forms.Screen.FromRectangle(new System.Drawing.Rectangle((int)area.X,(int)area.Y,Math.Max(1,(int)area.Width),Math.Max(1,(int)area.Height)));
         var backdrop=For(screen);
-        if(backdrop==null){Explain(surface,"the wallpaper picture is not ready or cannot be read");return null;}
-        Explain(surface,"");
+        if(backdrop==null){Explain(surface,"the wallpaper picture is not ready or cannot be read");return known.Occluded?null:known.Image;}
         double pixelsPerDip=area.Width/Math.Max(1,size.Width);
         int strength=App.Current?.Settings?.LiquidGlassStrength??60;
-        string key=$"{generation}|{backdrop.Key}|{area.X:0}|{area.Y:0}|{area.Width:0}|{area.Height:0}|{radius:0.#}|{strength}";
-        if(known.Key==key&&known.Image!=null)return known.Image;
+        var key=new Lens(generation,backdrop,area,radius*pixelsPerDip,strength);
+        if(known.Worker==null)
+        {
+            var weak=new WeakReference<UIElement>(surface);
+            known.Worker=new(surface.Dispatcher,Occluded,(request,blocked,image)=>
+            {
+                if(request.Lens.Generation!=generation||!weak.TryGetTarget(out var target)||
+                    PresentationSource.FromVisual(target) is not HwndSource host||host.Handle!=request.Handle||
+                    ScreenArea(target,known.Local,known.Untransformed)!=request.Lens.Area)return;
+                bool changed=known.Occluded!=blocked;
+                known.Occluded=blocked;
+                if(image!=null){known.Key=request.Lens;known.Image=image;changed=true;}
+                if(changed)target.InvalidateVisual();
+            });
+            // A newly created surface can find a warm wallpaper. Preserve its very first paint.
+            // The island already exists before hover, including when it started covered.
+            if(first)
+            {
+                known.Occluded=Occluded(source.Handle,area);
+                if(!known.Occluded){known.Image=Bend(backdrop,area,key.Radius,strength/100.0);known.Key=key;}
+                known.Wanted=new(source.Handle,key,known.Key==key);
+            }
+        }
+        if(known.Wanted?.Lens!=key||known.Wanted?.Handle!=source.Handle)
+        {
         // While a panel grows or slides, the last picture is stretched and the new one is made once it rests.
         long now=Environment.TickCount64;
-        bool moving=known.Image!=null&&now-known.Changed<160&&known.Key.StartsWith($"{generation}|{backdrop.Key}|",StringComparison.Ordinal);
+        bool moving=known.Image!=null&&known.Key!=key&&now-known.Changed<160&&known.Key?.Generation==generation;
         known.Changed=now;
         if(moving)
         {
-            known.Settle??=new DispatcherTimer(TimeSpan.FromMilliseconds(180),DispatcherPriority.Background,(_,_)=>{known.Settle?.Stop();surface.InvalidateVisual();},surface.Dispatcher);
+            known.Settle??=SettleTimer(known,surface);
             known.Settle.Stop();known.Settle.Start();
-            return known.Image;
         }
-        known.Key=key;
-        known.Image=Bend(backdrop,area,radius*pixelsPerDip,strength/100.0);
-        return known.Image;
+        else known.Settle?.Stop();
+        var next=new Request(source.Handle,key,moving||known.Key==key);
+        known.Wanted=next;known.Worker.Submit(next);
+        }
+        Explain(surface,known.Occluded?"another window lies under it":"");
+        return known.Occluded?null:known.Image;
+    }
+
+    private static DispatcherTimer SettleTimer(Cached known,UIElement surface)
+    {
+        var weak=new WeakReference<UIElement>(surface);
+        return new(TimeSpan.FromMilliseconds(180),DispatcherPriority.Background,(_,_)=>
+        {
+            known.Settle?.Stop();
+            if(known.Wanted is not {} request||!weak.TryGetTarget(out var s)||!s.IsVisible)return;
+            var next=request with{ProbeOnly=false};
+            known.Wanted=next;known.Worker?.Submit(next);
+        },surface.Dispatcher);
     }
 
     internal static int Generation=>generation;
@@ -185,7 +273,7 @@ internal static class LiquidGlass
     {
         if(surface is not IslandSurface||reason==islandReason||islandNotes>=30)return;
         islandReason=reason;if(reason.Length==0)return;
-        islandNotes++;App.Current?.Store?.Note("Island glass is off: "+reason+".");
+        islandNotes++;if(App.Current?.Store is {} store)_=Task.Run(()=>store.Note("Island glass is off: "+reason+"."));
     }
 
     // Applied settings repaint every panel when a lens switch, the strength or the tint changed.
@@ -326,7 +414,7 @@ internal static class LiquidGlass
         return Math.Max(qx,qy)-radius;
     }
 
-    private static BitmapSource Bend(Backdrop b,Rect area,double radius,double strength)
+    internal static BitmapSource Bend(Backdrop b,Rect area,double radius,double strength)
     {
         // Work at up to 1400 × 420 pixels; WPF stretches the result smoothly over larger panels.
         double scale=Math.Min(1,Math.Min(1400/area.Width,420/area.Height));
@@ -488,10 +576,8 @@ internal static class LiquidGlass
     private static readonly Pen RimShade=Frozen(new(new SolidColorBrush(Color.FromArgb(50,0,0,0)),.6));
 
     // True when another program's window lies between this panel and the desktop.
-    private static bool Occluded(Visual surface,Rect area)
+    private static bool Occluded(IntPtr own,Rect area)
     {
-        if(PresentationSource.FromVisual(surface) is not HwndSource source)return true;
-        var own=source.Handle;
         var r=new RECT{Left=(int)area.Left,Top=(int)area.Top,Right=(int)area.Right,Bottom=(int)area.Bottom};
         uint self=(uint)Environment.ProcessId;
         var name=new StringBuilder(64);
