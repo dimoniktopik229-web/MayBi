@@ -201,8 +201,9 @@ internal sealed class FrameGlowScene
         double line=look.Line,shine=look.Form switch{"Aura"=>1,"Lights"=>.35,_=>0};
         if(line>0&&shine>0)
         {
-            var halo=new DrawingGroup{Opacity=.35*shine};halo.Children.Add(new GeometryDrawing(null,Stroke(core,Math.Max(1.5,4.2*line*this.scale)),region));
-            var edge=new DrawingGroup{Opacity=.95*shine};edge.Children.Add(new GeometryDrawing(null,Stroke(core,Math.Max(.8,1.7*line*this.scale)),region));
+            // Half of each stroke lies inside the shape and is clipped away.
+            var halo=new DrawingGroup{Opacity=.45*shine};halo.Children.Add(new GeometryDrawing(null,Stroke(core,Math.Max(3,6.5*line*this.scale)),region));
+            var edge=new DrawingGroup{Opacity=shine};edge.Children.Add(new GeometryDrawing(null,Stroke(core,Math.Max(1.6,2.8*line*this.scale)),region));
             light.Children.Add(halo);light.Children.Add(edge);
         }
         root.Children.Add(light);

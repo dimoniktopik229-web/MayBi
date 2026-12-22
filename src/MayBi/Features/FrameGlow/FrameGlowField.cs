@@ -159,8 +159,8 @@ internal sealed class FrameGlowField
                 }
                 else if(dawn)light=fall*mod[x]*(1-.55*shadow[x]*lift)+.35*b3[i]+.25*b16[i];
                 else if(lights)light=mod[x]*(.8*b7[i]+.55*b32[i]+.35*b64[i]);
-                else light=(.55*b7[i]+.45*b16[i]+.3*b64[i])*mod[x];
-                double alpha=Filled(1.6*light)*fade;
+                else light=(.45*b3[i]+.55*b7[i]+.45*b16[i]+.3*b64[i])*mod[x];
+                double alpha=Filled((silk||dawn||lights?1.6:1.9)*light)*fade;
                 if(alpha<=.002){pixels[at]=pixels[at+1]=pixels[at+2]=pixels[at+3]=0;continue;}
                 pixels[at]=(byte)Math.Min(255,bl*alpha);
                 pixels[at+1]=(byte)Math.Min(255,g*alpha);
