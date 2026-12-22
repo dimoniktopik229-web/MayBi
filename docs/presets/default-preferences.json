@@ -338,6 +338,7 @@
   "BoldHeadings": true,
   "WaveformIdleMotion": true,
   "VolumeFeedback": true,
+  "VolumeInIsland": true,
   "VolumeIndicatorStyle": "Seam",
   "ReplaceSystemVolumeKeys": false,
   "BrightnessFeedback": true,

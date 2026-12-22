@@ -78,7 +78,7 @@ internal static class ProgressText
     {
         if(operations.Count==0)return "";
         if(operations.Count==1)return operations[0].Fraction.HasValue
-            ?Localization.Format("{0} · {1}",Short(operations[0].Name),Percent(operations[0].Fraction)):Short(operations[0].Name);
+            ?Localization.Format("{0} · {1}",Percent(operations[0].Fraction),Short(operations[0].Name)):Short(operations[0].Name);
         int count=operations.Count;
         int form=Localization.Language!="ru"?2:count%100 is >=11 and <=14?2:(count%10) switch{1=>0,2 or 3 or 4=>1,_=>2};
         string[] captions=operations.All(o=>o.Source!=ProgressSource.Copy)?["{0} download","{0} downloads (few)","{0} downloads"]
@@ -100,6 +100,24 @@ internal static class ProgressText
             else if(!string.IsNullOrWhiteSpace(operation.EtaText))parts.Add(operation.EtaText!);
         }
         return string.Join(" · ",parts);
+    }
+    // The short line of a hover row: "248 of 400 MB · 20 seconds".
+    internal static string RowDetail(ProgressOperation operation)
+    {
+        var parts=new List<string>();
+        if(operation.Total is long total&&total>0)parts.Add(Localization.Format("{0} of {1}",BytesIn(operation.Done,total),Bytes(total)));
+        else if(operation.Done>0)parts.Add(Bytes(operation.Done));
+        if(operation.SecondsRemaining is double seconds&&seconds>0)parts.Add(TimeWords(seconds));
+        else if(!string.IsNullOrWhiteSpace(operation.EtaText))parts.Add(operation.EtaText!);
+        return string.Join(" · ",parts);
+    }
+    internal static string TimeWords(double seconds)
+    {
+        if(seconds>=3600)return Localization.Format("{0} h {1} min",(int)(seconds/3600),(int)(seconds%3600/60));
+        bool minutes=seconds>=60;int count=Math.Max(1,(int)Math.Ceiling(minutes?seconds/60:seconds));
+        int form=Localization.Language!="ru"?(count==1?0:3):count%100 is >=11 and <=14?2:(count%10) switch{1=>0,2 or 3 or 4=>1,_=>2};
+        string[] words=minutes?["{0} minute","{0} minutes (few)","{0} minutes (many)","{0} minutes"]:["{0} second","{0} seconds (few)","{0} seconds (many)","{0} seconds"];
+        return Localization.Format(words[form],count);
     }
     // Uses the unit of the total, so "41.2 of 65 GB" never mixes units.
     private static string BytesIn(long value,long total)

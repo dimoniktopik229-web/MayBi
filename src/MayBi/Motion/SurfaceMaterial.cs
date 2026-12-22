@@ -65,7 +65,17 @@ internal sealed class SurfaceBorder:Border
     internal const double CapsuleShoulderPadding=14;
     // The grip sits inside the body, clear of the curved edge that starts at the shoulder.
     internal const double CapsuleGripX=CapsuleShoulderPadding+6;
-    internal bool Capsule {get;init;}
+    private bool capsule;
+    internal bool Capsule
+    {
+        get=>capsule;
+        set
+        {
+            if(capsule==value)return;capsule=value;
+            if(!value&&Child!=null)Child.Clip=null;
+            clippedContour=null;ClipCapsuleChild();InvalidateVisual();
+        }
+    }
     internal bool? GlassOverride {get;init;}
     // Which liquid-glass switch this surface follows; Settings previews and inline tools follow none.
     // Activity capsules are drawn as rounded cards, so they name their switch themselves.

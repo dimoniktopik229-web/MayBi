@@ -270,7 +270,7 @@ internal static class ProgressActivityTests
         {
             var game=new ProgressOperation("s",ProgressSource.Steam,"Game",.634,43_000_000_000,68_000_000_000,18_900_000,1380,"Downloading");
             string closed=ProgressText.Closed(new[]{game});
-            Assert(closed=="Game · 63%",closed);
+            Assert(closed=="63% · Game",closed);
             string detail=ProgressText.Detail(game);
             Assert(detail.Contains(" of ")&&detail.Contains("GB")&&detail.Contains("min"),detail);
             var browser=new ProgressOperation("b",ProgressSource.Browser,"setup.exe",null,212_000_000,null,0,null);
@@ -282,6 +282,11 @@ internal static class ProgressActivityTests
                 Assert(Count(2)=="загрузки"&&Count(5)=="загрузок"&&Count(21)=="загрузка"&&Count(11)=="загрузок","Russian plural forms");
             }
             finally{Localization.Configure(new Settings{UiLanguage="en"});}
+            string row=ProgressText.RowDetail(game);Assert(row.Contains(" of ")&&row.EndsWith("23 minutes")&&!row.Contains("/s"),row);
+            Assert(ProgressText.TimeWords(20)=="20 seconds"&&ProgressText.TimeWords(1)=="1 second"&&ProgressText.TimeWords(3700)=="1 h 1 min");
+            Assert(TransferBadge.For(browser with{Name="Photo.ZIP"}).Icon=="archive"&&TransferBadge.For(game).Icon=="gamepad"&&TransferBadge.For(browser with{Name="no extension"}).Icon==browser.Icon);
+            var plain=new Settings();Assert(ReferenceEquals(ThemePalette.ProgressBrush(plain),ThemePalette.ProgressBlue),"The default progress line is not blue.");
+            ThemePalette.SetOwn(ThemeSurface.Island,plain,"#FF8800");Assert(ThemePalette.ProgressBrush(plain).Color.ToString()=="#FFFF8800","The progress line ignored the island accent.");
             Assert(ProgressText.Combined(new[]{game,browser}).Fraction==null);
             Assert(ProgressText.Combined(new[]{game,game with{Id="t",Done=0,Total=32_000_000_000}}).Fraction is double both&&Math.Abs(both-.43)<.001);
             Assert(ProgressText.Closed(Array.Empty<ProgressOperation>())=="");
