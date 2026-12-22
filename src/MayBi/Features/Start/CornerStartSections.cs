@@ -5,7 +5,7 @@ using System.Windows.Input;
 
 namespace MayBi;
 
-public sealed partial class CornerStartWindow
+internal sealed partial class CornerStartWindow
 {
     private Panel? startListBody;
     // Recent items get their own place only when they no longer follow the pinned apps.
