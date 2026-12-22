@@ -50,7 +50,6 @@ public sealed partial class OverlayWindow
     {
         if(deviceUsers.Length==0)return;
         bool open=expanded||peeking||assistantPeeking;
-        privacyDots.Orientation=open?Orientation.Vertical:Orientation.Horizontal;
         var place=PrivacyDotPolicy.Place(surface.ActualWidth,surface.SurfaceWidth,app.Settings.Height,surface.Notch,open,privacyDots.Children.Count);
         privacyPlace.X=place.X;privacyPlace.Y=place.Y;
     }

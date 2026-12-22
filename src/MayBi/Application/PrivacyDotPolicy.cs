@@ -52,13 +52,14 @@ internal static class PrivacyDotPolicy
         return processStarts==null||processStarts.Any(start=>start is not long created||created<=usageStart+ClockSlack);
     }
 
-    // The dots keep one place on the island in every state. Closed: side by side in the end
-    // padding, level with the clock. Open: one above the other in the empty side margin.
+    // The dots keep one place on the island in every state. They stand one above the
+    // other: closed in the end padding, centred on the row, so they never cover the pet next to
+    // it; open in the empty side margin.
     internal const double DotSize=10;
     internal static System.Windows.Point Place(double host,double surface,double closedHeight,bool notch,bool open,int dots)
     {
         double right=Math.Max(0,(host-surface)/2)+surface-(notch?16:6)-(open?8:3);
-        return open?new(right-DotSize,Math.Max(0,closedHeight/2-DotSize/2)):new(right-DotSize*dots,Math.Max(0,(closedHeight-DotSize)/2));
+        return open?new(right-DotSize,Math.Max(0,closedHeight/2-DotSize/2)):new(right-DotSize,Math.Max(0,(closedHeight-DotSize*dots)/2));
     }
 
     // Camera green as in the glow presets; the microphone is red, the usual sign of a recording.

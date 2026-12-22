@@ -35,7 +35,7 @@ internal static class PrivacyDotTests
             foreach(bool notch in new[]{true,false})
             {
                 var closed=PrivacyDotPolicy.Place(800,300,40,notch,false,2);double body=250+300-(notch?16:0);
-                Assert(closed.X>250&&closed.X+20<body&&closed.Y==15);
+                Assert(closed.X>250&&closed.X+10<body&&closed.X>=body-20&&closed.Y==10&&PrivacyDotPolicy.Place(800,300,40,notch,false,1).Y==15);
                 var open=PrivacyDotPolicy.Place(800,700,40,notch,true,2);
                 Assert(open.X+10<50+700-(notch?18:0)&&open.X>=50+700-36&&open.Y==15);
             }
