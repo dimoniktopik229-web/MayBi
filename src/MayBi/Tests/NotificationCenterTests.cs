@@ -30,6 +30,10 @@ internal static class NotificationCenterTests
         queue.Post(notch,new("downloads","Download ready","Downloads",new[]{"a.txt"}),false,_=>{},now.AddSeconds(20));
         queue.Post(notch,new("downloads","Download ready","Downloads",new[]{"b.txt"}),false,_=>{},now.AddSeconds(21));
         test("Download bursts merge into one center entry",queue.History[0].Notice.Files!.Length==2 && queue.History.Count(e=>e.Notice.Kind=="downloads")==1);
+        int published=0;Action count=()=>published++;queue.Changed+=count;
+        int unread=queue.Unread;var opened=queue.History.First(e=>!e.Read);
+        queue.MarkRead(opened);queue.MarkRead(opened);queue.Changed-=count;
+        test("Reading one notification updates the bell at once and only once",opened.Read && queue.Unread==unread-1 && published==1);
         queue.MarkAllRead();
         test("Mark all read clears the badge",queue.Unread==0);
         queue.Remove(queue.History[0]);
