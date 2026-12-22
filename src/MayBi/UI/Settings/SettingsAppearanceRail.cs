@@ -301,7 +301,7 @@ public sealed partial class SettingsWindow
         bool showing=UsesContextRail(current)&&HasPagePreview(current);
         bool geometry=UsesGeometryPage(current);
         var (min,max)=PreviewHeightLimits(workspace);
-        double requested=ComparingDesktopMenus?requestedDesktopMenuPreviewHeight:UsesOwnCards(current)?StartPreviewHeight
+        double requested=ComparingDesktopMenus?requestedDesktopMenuPreviewHeight:UsesOwnCards(current)?current=="Motion"?330:StartPreviewHeight
             :geometry&&current=="Layout"&&GeometrySettingsPreview.Tall(illustratedPreviewId)?Math.Max(EdgePreviewHeight,requestedPreviewHeight):requestedPreviewHeight;
         double topHeight=showing?Math.Clamp(requested,min,max):0;
         if(topHeight<62)topHeight=0;

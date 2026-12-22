@@ -385,7 +385,7 @@ public sealed partial class SettingsWindow : StableWindow
             case IslandPetCategory:PetPage();break;
             case SettingsWindowAppearanceCategory:SettingsWindowAppearancePage();break;
             case "Ambience":AmbiencePage();break;
-            case "Motion":MotionSettingsNative();break;
+            case "Motion":MotionSettingsPage();break;
             case "Layout":LayoutSettingsNative();break;
             case "Content":ContentSettings();break;
             case "ModeFeatures":ModeFeaturesSettings();break;

@@ -209,6 +209,7 @@ public sealed partial class SettingsWindow
         if(current==StartMenuAppearanceCategory){ShowStartLook();return;}
         if(UsesStartStage(current)){ShowStartStage();return;}
         if(current=="MayFinder"){ShowFinderStage();return;}
+        if(current=="Motion"){ShowMotionStage();return;}
         if(desktopOverviewScene!=null)
         {
             appearancePreviewName.Text=desktopOverviewTitle??categoryHeading.Text;

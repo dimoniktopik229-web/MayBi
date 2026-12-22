@@ -11,22 +11,6 @@ namespace MayBi;
 
 public sealed partial class SettingsWindow
 {
-    private static readonly AppearanceGroup[] MotionGroups=
-    [
-        new("Motion","Motion","Transitions and response to your actions.","art-motion-transitions",
-        [
-            new("duration","Animation duration","Transition time between island states. Set 0 ms for instant changes.","timer"),
-            new("feedback","Interaction feedback","Visual response to hovering and pressing the island.","activity"),
-            new("activity","Live activity","Moves the waveform, playback progress and focus breathing.","activity"),
-            new("reduce","Reduce motion","Stops continuous motion and skips animated transitions.","eye")
-        ]),
-        new("Animation performance","Smoothness & power","Choose a frame-rate profile and see rendering statistics.","art-motion-performance",
-        [
-            new("performance","Performance profile","Auto follows the display. Save power lowers the frame cap.","activity"),
-            new("stats","Render statistics","Animation follows the Windows compositor. Actual frame rates depend on the display and GPU load.","window")
-        ])
-    ];
-
     private GeometrySettingsPreview? geometryPreview;
     private AppearanceOption? activeGeometryOption;
     private Func<string>? activeGeometryValue;
@@ -36,25 +20,7 @@ public sealed partial class SettingsWindow
     private Action<string>? pickIslandEdge;
     private double geometryViewportLimit=double.PositiveInfinity;
 
-    private static bool UsesGeometryPage(string category)=>category is "Motion" or "Layout";
-
-    private void MotionSettingsNative()
-    {
-        Settings s=Draft;
-        if(frameStatus.Parent is Panel old)old.Children.Remove(frameStatus);
-        frameStatus.Text=Localization.Text(FrameTelemetry.Status);
-        var editors=new Dictionary<string,AppearanceEditor>(StringComparer.Ordinal)
-        {
-            ["duration"]=GeometryRange(s.AnimationMs,0,600,"ms",value=>s.AnimationMs=value,10),
-            ["feedback"]=GeometryChoice("feedback",s.InteractionMotion,["Off","Subtle","Expressive"],["Off","Subtle feedback","Expressive"],value=>s.InteractionMotion=value),
-            ["activity"]=GeometrySwitch(s.LiveActivity,value=>s.LiveActivity=value),
-            ["reduce"]=GeometrySwitch(s.ReduceMotion,value=>s.ReduceMotion=value),
-            ["performance"]=GeometryChoice("performance",s.Performance,["Auto","Hemat","Maksimal"],
-                ["Auto (recommended)","Save power","Smoother motion"],value=>s.Performance=value),
-            ["stats"]=new(frameStatus,()=>Localization.Text("Example"))
-        };
-        BuildGeometryPage(MotionGroups,editors);
-    }
+    private static bool UsesGeometryPage(string category)=>category=="Layout";
 
     private AppearanceEditor GeometrySwitch(bool value,Action<bool> stage)
     {
@@ -168,7 +134,7 @@ public sealed partial class SettingsWindow
                 if(option!=null)Select(option.Id);
             };
         }
-        page.Children.Add(CompactReset(()=>ResetPreferences(prefix=="layout"?"Layout":"Motion"),prefix+"-reset"));
+        page.Children.Add(CompactReset(()=>ResetPreferences("Layout"),prefix+"-reset"));
         RefreshVisibility();
         restoreWorkspacePreview=()=>Select(fallback);
         Select(initial!=null&&rows.ContainsKey(initial)?initial:fallback);

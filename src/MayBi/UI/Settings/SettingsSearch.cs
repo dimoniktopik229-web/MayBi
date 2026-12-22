@@ -105,10 +105,17 @@ public sealed partial class SettingsWindow
         foreach(var group in AmbienceGroups)
             foreach(var option in group.Options)
                 Add(option.Title,"Ambience",group.Section,"ambience-row:"+option.Id,option.Help+" ambient glow light свет подсветка");
-        foreach(var (id,groups) in new[]{("Motion",MotionGroups),("Layout",LayoutGroups)})
-            foreach(var group in groups)
-                foreach(var option in group.Options)
-                    Add(option.Title,id,group.Section,id.ToLowerInvariant()+"-row:"+option.Id,option.Help);
+        foreach(var group in LayoutGroups)
+            foreach(var option in group.Options)
+                Add(option.Title,"Layout",group.Section,"layout-row:"+option.Id,option.Help);
+        foreach(var (title,section,terms) in new[]
+        {
+            ("Animation duration","Motion","speed pace slow fast animation темп скорость раскрытие анимация быстро медленно"),
+            ("Opening speed","Motion","open island speed открытие остров скорость"),("Closing speed","Motion","close island speed закрытие остров скорость"),
+            ("Interaction feedback","Motion","press click button response нажатие отклик кнопка"),("Live activity","Motion","waveform live icons волна живые значки"),
+            ("Reduce motion","Motion","less motion calm меньше движений"),("Performance profile","Animation performance","fps frames battery smooth кадры плавность заряд"),
+            (MotionStatsName,"Motion","render statistics fps кадры статистика")
+        })Add(title,"Motion",section,title,terms);
         Add("Disk activity","StartMenu","Start monitoring","Show disk activity widget","disk activity read write load storage диск нагрузка чтение запись активность");
         Add("Open disk activity","StartMenu","Start monitoring","Open disk activity","disk monitor read write диск нагрузка мониторинг");
         foreach(var side in new[]{"Left","Right"})foreach(var dimension in new[]{"width","height"})Add(side+" capsule "+dimension,"MayFinder","Capsule sizes",side+" capsule "+dimension,"capsule size width height resize left right капсула размер ширина высота слева справа");

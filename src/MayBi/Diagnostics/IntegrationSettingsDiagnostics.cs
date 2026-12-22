@@ -178,11 +178,8 @@ internal static class IntegrationSettingsDiagnostics
                 ReferenceEquals(originalIsland,GeometryIsland())&&originalIsland.SurfaceWidth!=before&&app.Settings.Width==priorWidth);
             width.Value=priorWidth;
             window.OpenCategory("Motion");
-            ExpandSection("Motion");
-            Click(Find<Button>("motion-row:duration"));
             await Settle();
-            var motionRail=Find<Border>("motion-live-preview");
-            check("Motion includes an on-demand transition sample",motionRail.IsVisible&&Diagnostics.Descendants(motionRail).OfType<Button>().Any(item=>UI.Identity(item)=="GeometryPreviewReplay"));
+            check("Motion includes an on-demand transition sample",Find<Button>("motion-play").IsVisible);
             window.OpenCategory("Appearance");
             ExpandSection("Color & material");
             Click(Find<Button>("appearance-row:accent"));

@@ -1035,14 +1035,14 @@ internal static class Diagnostics
             await SettingsProbe("Motion",async ()=>
             {
                 settings.OpenCategory("Motion");
-                OpenSettingsSection("Animation performance");
-                var profile=SettingsControl<ComboBox>("illustrated-control:performance");
+                var profiles=SettingsControl<Button>("Save the battery¦frames");
+                var choices=LogicalDescendants((System.Windows.Controls.Primitives.UniformGrid)profiles.Parent).OfType<Button>().ToArray();
                 Check("Performance choices show localized labels with the saved Auto selection",
-                    profile.IsVisible && profile.Items.Cast<string>().SequenceEqual(
-                        new[]{"Auto (recommended)","Save power","Smoother motion"}.Select(Localization.Text)) && profile.SelectedIndex==0);
-                profile.SelectedIndex=1;
+                    profiles.IsVisible && choices.Select(AutomationProperties.GetName).SequenceEqual(
+                        new[]{"Auto¦frames","Save the battery¦frames","Smoother¦frames"}.Select(Localization.Text)) && choices[0].BorderThickness.Left==2);
+                profiles.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Check("Save power choice persists the existing profile ID after Apply",await ApplySettings(saved=>saved.Performance=="Hemat"));
-                SettingsControl<ComboBox>("illustrated-control:performance").SelectedIndex=0;
+                SettingsControl<Button>("Auto¦frames").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Check("Switching back restores the saved Auto profile",await ApplySettings(saved=>saved.Performance=="Auto"));
             });
 

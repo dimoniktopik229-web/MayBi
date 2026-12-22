@@ -358,7 +358,7 @@ public sealed partial class SettingsWindow
             Child=new DockPanel{Children={mark,clock,body}}};
     }
 
-    private Border MiniIsland(double place,string clock="Left",Color? dot=null,bool music=false,string? shape=null,bool wide=false,Border? below=null)
+    private Border MiniIsland(double place,string clock="Left",Color? dot=null,bool music=false,string? shape=null,bool wide=false,Border? below=null,bool still=false)
     {
         var s=PreferenceReset.CloneOf(Draft);
         s.ClosedClockPosition=clock;s.ShowDate=false;s.Width=wide?260:shape==null?214:228;s.Height=34;s.Radius=16;s.DockEdge="Top";
@@ -375,6 +375,16 @@ public sealed partial class SettingsWindow
         content.Clip=surface.Contour;
         foreach(var wave in waves)wave.Sample(.6,1d/30,0,false,false,false,1,sensitivity:1);
         var island=new Grid{Width=width,Height=height,LayoutTransform=new ScaleTransform(scale,scale),Children={surface,content}};
+        if(still)
+        {
+            foreach(var wave in waves)
+            {
+                // Nothing moves, so the wave lies down into a line.
+                wave.Opacity=0;
+                if(wave.Parent is Panel room)room.Children.Add(new System.Windows.Shapes.Rectangle{Width=wave.Width,Height=2.4,RadiusX=1.2,RadiusY=1.2,Fill=UI.Brush("#90FFFFFF"),
+                    HorizontalAlignment=wave.HorizontalAlignment,VerticalAlignment=VerticalAlignment.Center,Margin=wave.Margin});
+            }
+        }
         if(dot is {} color)
             island.Children.Add(new System.Windows.Shapes.Ellipse{Width=8,Height=8,Fill=new SolidColorBrush(color),
                 HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,app.Assistant.Options.IslandCharacter?66:26,0)});
