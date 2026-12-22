@@ -59,9 +59,11 @@ public sealed partial class SettingsWindow
         ])
     ];
 
+    private static readonly string[] IslandEdges=["Top","Bottom","Left","Right","Floating"];
     private void LayoutSettingsNative()
     {
         var s=Draft;
+        var usual=new Settings();
         var editors=new Dictionary<string,AppearanceEditor>(StringComparer.Ordinal);
         Action refresh=()=>{};
         void SyncPlacementFields()
@@ -77,8 +79,8 @@ public sealed partial class SettingsWindow
 
         editors["width"]=GeometryRange(s.Width,Settings.ClosedWidthMin,Settings.ClosedWidthMax,"px",value=>s.Width=value);
         editors["height"]=GeometryRange(s.Height,28,72,"px",value=>s.Height=value);
-        editors["radius"]=GeometryRange(s.Radius,0,40,"px",value=>s.Radius=value);
-        editors["horizontal"]=GeometryRange(s.Horizontal,0,100,"%",value=>s.Horizontal=value);
+        editors["radius"]=GeometryRange(s.Radius,0,40,"px",value=>s.Radius=value,usual:usual.Radius);
+        editors["horizontal"]=GeometryRange(s.Horizontal,0,100,"%",value=>s.Horizontal=value,usual:usual.Horizontal);
         editors["top"]=GeometryRange(s.Top,0,Math.Clamp(SystemParameters.WorkArea.Height-72,150,3000),"px",value=>{s.Top=value;SyncPlacementFields();});
         editors["privacy"]=GeometrySwitch(s.PrivacyDotEnabled,value=>{s.PrivacyDotEnabled=value;editors["privacyMic"].View.IsEnabled=value;});
         editors["privacyMic"]=GeometrySwitch(s.PrivacyDotMicrophone,value=>s.PrivacyDotMicrophone=value);
@@ -87,13 +89,13 @@ public sealed partial class SettingsWindow
 
         editors["compact"]=GeometrySwitch(s.CompactLayout,value=>s.CompactLayout=value);
         editors["auto"]=GeometrySwitch(s.PanelAutoHeight,value=>s.PanelAutoHeight=value);
-        editors["panelWidth"]=GeometryRange(s.PanelWidth,300,960,"px",value=>s.PanelWidth=value);
-        editors["panelHeight"]=GeometryRange(s.PanelMaxHeight,240,1100,"px",value=>s.PanelMaxHeight=value);
-        editors["padding"]=GeometryRange(s.PanelPadding,16,40,"px",value=>s.PanelPadding=value);
-        editors["scale"]=GeometryRange(s.PanelScale*100,85,125,"%",value=>s.PanelScale=value/100);
-        editors["gap"]=GeometryRange(s.SectionGap,8,28,"px",value=>s.SectionGap=value);
-        editors["hoverWidth"]=GeometryRange(s.HoverWidth,300,760,"px",value=>s.HoverWidth=value);
-        editors["hoverHeight"]=GeometryRange(s.HoverHeight,184,440,"px",value=>s.HoverHeight=value);
+        editors["panelWidth"]=GeometryRange(s.PanelWidth,300,960,"px",value=>s.PanelWidth=value,usual:usual.PanelWidth);
+        editors["panelHeight"]=GeometryRange(s.PanelMaxHeight,240,1100,"px",value=>s.PanelMaxHeight=value,usual:usual.PanelMaxHeight);
+        editors["padding"]=GeometryRange(s.PanelPadding,16,40,"px",value=>s.PanelPadding=value,usual:usual.PanelPadding);
+        editors["scale"]=GeometryRange(s.PanelScale*100,85,125,"%",value=>s.PanelScale=value/100,usual:usual.PanelScale*100);
+        editors["gap"]=GeometryRange(s.SectionGap,8,28,"px",value=>s.SectionGap=value,usual:usual.SectionGap);
+        editors["hoverWidth"]=GeometryRange(s.HoverWidth,300,760,"px",value=>s.HoverWidth=value,usual:usual.HoverWidth);
+        editors["hoverHeight"]=GeometryRange(s.HoverHeight,184,440,"px",value=>s.HoverHeight=value,usual:usual.HoverHeight);
 
         editors["display"]=GeometryChoice("display",s.DisplayMode,["Primary","Selected","Follow"],["Primary","Selected","Follow cursor"],value=>s.DisplayMode=value);
         var mode=(ComboBox)editors["display"].View;
@@ -124,9 +126,11 @@ public sealed partial class SettingsWindow
         monitorBody.Children.Add(unavailable);
         editors["monitor"]=new(monitorBody,()=>monitors.SelectedItem?.ToString()??"");
         editors["slide"]=GeometrySwitch(s.FollowMonitorAnimation,value=>s.FollowMonitorAnimation=value);
-        editors["slideDuration"]=GeometryRange(s.FollowMonitorDuration,180,700,"ms",value=>s.FollowMonitorDuration=value,10);
+        editors["slideDuration"]=GeometryRange(s.FollowMonitorDuration,180,700,"ms",value=>s.FollowMonitorDuration=value,10,usual.FollowMonitorDuration);
 
-        editors["edge"]=GeometryChoice("edge",s.DockEdge,["Top","Bottom","Left","Right","Floating"],["Top","Bottom","Left","Right","Floating"],value=>{s.DockEdge=value;refresh();});
+        editors["edge"]=GeometryChoice("edge",s.DockEdge,IslandEdges,IslandEdges,value=>{s.DockEdge=value;refresh();});
+        var edges=(ComboBox)editors["edge"].View;
+        pickIslandEdge=edge=>{edges.SelectedIndex=Array.IndexOf(IslandEdges,edge);illustratedPreview?.Invoke("edge",false);};
         editors["vertical"]=GeometryRange(s.DockVertical,0,100,"%",value=>s.DockVertical=value);
         editors["inset"]=GeometryRange(s.DockInset,0,200,"px",value=>s.DockInset=value);
         editors["floatingTop"]=GeometryRange(s.Top,0,3000,"px",value=>{s.Top=value;SyncPlacementFields();});

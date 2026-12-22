@@ -37,7 +37,6 @@ internal sealed class ArcDial:Slider
     internal string Label{get;set;}="";
     internal string Help{get;set;}="";
     internal Func<FrameworkElement>? Glyph{get;set;}
-    internal bool Pill{get;private set;}
     // A thin line with a round knob; the exact value stands in a field of its own beside it.
     internal bool Track{get;private set;}
     private double usual;
@@ -54,7 +53,7 @@ internal sealed class ArcDial:Slider
 
     internal void ShowDial()
     {
-        Pill=Track=false;
+        Track=false;
         Style=null;Template=null;Tag=null;
         Width=118;Height=108;
         Cursor=Cursors.Hand;
@@ -62,21 +61,13 @@ internal sealed class ArcDial:Slider
         InvalidateVisual();
     }
 
-    // The same number as an ordinary filled slider, for the settings that do not lead the page.
-    internal void ShowPill()
-    {
-        Pill=true;
-        ClearValue(TemplateProperty);ClearValue(WidthProperty);ClearValue(CursorProperty);ClearValue(FocusVisualStyleProperty);
-        Height=34;Margin=new(0);Tag="pill";
-        SetResourceReference(StyleProperty,typeof(Slider));
-    }
-
     // "Usual" is the standard value, marked by a small dot under the line.
     internal void ShowTrack(double usual)
     {
         ShowDial();
         Track=true;this.usual=usual;
-        Width=256;Height=36;
+        // The line takes the width its row gives it.
+        Width=double.NaN;MinWidth=120;Height=36;
         InvalidateVisual();
     }
 
@@ -97,21 +88,21 @@ internal sealed class ArcDial:Slider
         InvalidateVisual();
     }
 
-    protected override void OnMouseEnter(MouseEventArgs e){base.OnMouseEnter(e);if(Pill)return;Swell(dragging?1.25:1.12);}
-    protected override void OnMouseLeave(MouseEventArgs e){base.OnMouseLeave(e);if(!dragging&&!Pill)Swell(1);}
+    protected override void OnMouseEnter(MouseEventArgs e){base.OnMouseEnter(e);Swell(dragging?1.25:1.12);}
+    protected override void OnMouseLeave(MouseEventArgs e){base.OnMouseLeave(e);if(!dragging)Swell(1);}
     protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e){base.OnGotKeyboardFocus(e);InvalidateVisual();}
     protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e){base.OnLostKeyboardFocus(e);InvalidateVisual();}
 
     private void Swell(double to)
     {
-        if(Calm){SetValue(KnobScaleProperty,to);return;}
+        if(Calm){BeginAnimation(KnobScaleProperty,null);SetValue(KnobScaleProperty,to);return;}
         BeginAnimation(KnobScaleProperty,new DoubleAnimation(to,TimeSpan.FromMilliseconds(220)){EasingFunction=new BackEase{EasingMode=EasingMode.EaseOut,Amplitude=.55}});
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
-        if(Pill||!IsEnabled)return;
+        if(!IsEnabled)return;
         Focus();
         if(!CaptureMouse())return;
         dragging=true;DraggingChanged?.Invoke(true);
@@ -202,7 +193,7 @@ internal sealed class ArcDial:Slider
         dc.DrawRoundedRectangle(rest,null,new Rect(TrackEnd-3,y-3,length+6,6),3,3);
         Brush fill=contrast?SystemColors.HighlightBrush:new LinearGradientBrush(Color.FromRgb((byte)(accent.R*.76),(byte)(accent.G*.66),(byte)(accent.B*.6)),accent,0);
         if(IsEnabled)dc.DrawRoundedRectangle(fill,null,new Rect(TrackEnd-3,y-3,Math.Max(6,knob-TrackEnd+3),6),3,3);
-        dc.DrawEllipse(contrast?SystemColors.WindowTextBrush:SettingsTheme.Quiet,null,new Point(TrackEnd+length*Fraction(usual),ActualHeight-3.5),1.8,1.8);
+        if(!double.IsNaN(usual))dc.DrawEllipse(contrast?SystemColors.WindowTextBrush:SettingsTheme.Quiet,null,new Point(TrackEnd+length*Fraction(usual),ActualHeight-3.5),1.8,1.8);
         double swell=(KnobScale-1)*8;
         if(swell>.05||IsKeyboardFocused)dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(0x48,accent.R,accent.G,accent.B)),IsKeyboardFocused?new Pen(fill,1.5):null,new Point(knob,y),13,13);
         dc.DrawEllipse(contrast?SystemColors.WindowTextBrush:IsEnabled?Brushes.White:SettingsTheme.Quiet,new Pen(new SolidColorBrush(Color.FromArgb(0x38,0,0,0)),1),new Point(knob,y),9.5+swell*.4,9.5+swell*.4);
@@ -212,7 +203,6 @@ internal sealed class ArcDial:Slider
 
     protected override void OnRender(DrawingContext dc)
     {
-        if(Pill){base.OnRender(dc);return;}
         dc.DrawRectangle(Brushes.Transparent,null,new Rect(RenderSize));
         if(Track){RenderTrack(dc);return;}
         var (c,r)=Geometry();

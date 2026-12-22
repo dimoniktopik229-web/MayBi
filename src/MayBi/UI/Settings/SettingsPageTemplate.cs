@@ -265,24 +265,6 @@ public sealed partial class SettingsWindow
         return frame;
     }
 
-    // The first two numbers of a section become dials side by side, as on the MayDock page.
-    private void PairDials(FrameworkElement body)
-    {
-        foreach(var panel in SettingTree(body).OfType<StackPanel>().Prepend(body as StackPanel).OfType<StackPanel>()
-            .Where(panel=>panel.Orientation==Orientation.Vertical&&!InsideDisclosure(panel,body)).ToArray())
-        {
-            var rows=panel.Children.OfType<FrameworkElement>().ToArray();
-            for(int i=0;i+1<rows.Length;i++)
-            {
-                if(LoneNumber(rows[i]) is not {} first||LoneNumber(rows[i+1]) is not {} second)continue;
-                int at=panel.Children.IndexOf(rows[i]);
-                panel.Children.RemoveAt(at);panel.Children.RemoveAt(at);
-                panel.Children.Insert(at,DialPair(DialCard(rows[i],first),DialCard(rows[i+1],second)));
-                return;
-            }
-        }
-    }
-
     private static bool InsideDisclosure(DependencyObject element,DependencyObject root)
     {
         // The section body itself sits in its tab's disclosure; only folds inside the body count.
@@ -290,15 +272,6 @@ public sealed partial class SettingsWindow
         for(var node=LogicalTreeHelper.GetParent(element);node!=null&&!ReferenceEquals(node,root);node=LogicalTreeHelper.GetParent(node))
             if(node is Expander)return true;
         return false;
-    }
-
-    private static ArcDial? LoneNumber(FrameworkElement row)
-    {
-        if(row is not (Border or Grid))return null;
-        var parts=SettingTree(row).ToArray();
-        var numbers=parts.OfType<Slider>().ToArray();
-        if(numbers is not [ArcDial {Pill:true,TickFrequency:>=1} dial]||dial.Label.Length==0)return null;
-        return parts.Any(part=>part is ComboBox or CheckBox or ListBox or ColorPicker or PasswordBox)?null:dial;
     }
 
     private static Grid DialPair(params Border[] cards)
@@ -322,28 +295,6 @@ public sealed partial class SettingsWindow
         foreach(var card in cards){grid.Children.Add(card);card.IsVisibleChanged+=(_,_)=>Arrange();}
         Arrange();grid.SizeChanged+=(_,_)=>Arrange();
         return grid;
-    }
-
-    // Moves a row's own number field onto a dial card, so its value, handlers and automation id stay the same.
-    private Border DialCard(FrameworkElement row,ArcDial dial)
-    {
-        if(dial.Parent is Panel old)old.Children.Remove(dial);
-        var badge=RowBadge(dial.Label,dial.Glyph);
-        FrameworkElement text=DialText(badge,dial.Label,dial.Help);
-        // A row whose name is a button (it selects the preview) keeps that button.
-        if(SettingTree(row).OfType<Button>().FirstOrDefault(button=>button.Content is Grid) is {} selector)
-        {
-            if(selector.Parent is Panel owner)owner.Children.Remove(selector);
-            selector.Content=text;text=selector;
-        }
-        dial.ShowDial();
-        var layout=DialLayout(dial,text);
-        var card=row as Border??new Border();
-        if(!ReferenceEquals(card,row))card.SetBinding(VisibilityProperty,new Binding(nameof(Visibility)){Source=row});
-        card.Tag=null;card.MinHeight=0;
-        card.Child=layout;
-        StyleDialCard(card,dial);
-        return card;
     }
 
     private static StackPanel DialText(FrameworkElement badge,string label,string help)
@@ -420,23 +371,32 @@ public sealed partial class SettingsWindow
     }
     private static readonly DependencyProperty DialCardProperty=DependencyProperty.RegisterAttached("DialCard",typeof(bool),typeof(SettingsWindow),new PropertyMetadata(false));
 
-    // A filled pill with the exact value inside on the right; the name comes from the row or sits inside on the left.
-    private static (Grid View,ArcDial Slider,TextBox Number) PillNumber(string label,double value,double min,double max,string unit,double step)
+    // A thin line with a round knob and the exact value in a field of its own, as in the v3 mockups.
+    // "Usual" is the standard value: a dot under the line marks it.
+    private static (Grid View,ArcDial Slider,TextBox Number) TrackField(string label,double value,double min,double max,string unit,double step,double usual=double.NaN)
     {
-        var view=new Grid{Height=34*Math.Max(1,Accessibility.TextScale)};
-        view.ColumnDefinitions.Add(new());view.ColumnDefinitions.Add(new(){Width=GridLength.Auto});view.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        double scale=Math.Max(1,Accessibility.TextScale);
+        var view=new Grid{Height=36*scale};
+        view.ColumnDefinitions.Add(new());view.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         var slider=new ArcDial{Minimum=min,Maximum=max,Value=value,TickFrequency=step,IsSnapToTickEnabled=true,SmallChange=step,LargeChange=step*5,
-            Unit=Localization.Text(unit.Trim()),Label=label,Foreground=MayFinderAppearance.Ink};
-        slider.ShowPill();
-        Grid.SetColumnSpan(slider,3);view.Children.Add(slider);
+            Unit=Localization.Text(unit.Trim()),Label=label,VerticalAlignment=VerticalAlignment.Center};
+        slider.ShowTrack(usual);
+        view.Children.Add(slider);
         var number=UI.Input(label.Length>0?label+Localization.Text(" value"):"Enter exact value",NumberText(value));
-        number.Background=Brushes.Transparent;number.BorderThickness=new(0);number.Padding=new(6,4,2,4);number.Margin=new(0);
-        number.MinWidth=46;number.HorizontalContentAlignment=HorizontalAlignment.Right;number.VerticalAlignment=VerticalAlignment.Center;
-        number.ToolTip=Localization.Format("{0:0.##} to {1:0.##} {2}",min,max,unit.Trim());
-        Grid.SetColumn(number,1);Panel.SetZIndex(number,1);view.Children.Add(number);
-        var suffix=UI.Caption(unit.Trim(),11,SettingsTheme.Quiet);
-        suffix.Margin=new(2,0,14,0);suffix.VerticalAlignment=VerticalAlignment.Center;suffix.IsHitTestVisible=false;
-        Grid.SetColumn(suffix,2);Panel.SetZIndex(suffix,1);view.Children.Add(suffix);
+        number.Background=Brushes.Transparent;number.BorderThickness=new(0);number.Padding=new(0);number.Margin=new(0);number.MinWidth=30;number.MinHeight=0;
+        number.FontWeight=FontWeights.SemiBold;number.HorizontalContentAlignment=HorizontalAlignment.Right;number.VerticalAlignment=VerticalAlignment.Center;
+        number.ToolTip=Localization.Format("{0:0.##} to {1:0.##} {2}",min,max,Localization.Text(unit.Trim()));
+        var body=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Children={number}};
+        if(unit.Trim().Length>0)
+        {
+            var suffix=UI.Caption(unit.Trim(),11,SettingsTheme.Quiet);
+            suffix.Margin=new(4,0,0,0);suffix.VerticalAlignment=VerticalAlignment.Center;suffix.IsHitTestVisible=false;
+            body.Children.Add(suffix);
+        }
+        var field=new Border{MinWidth=84,Height=34*scale,Margin=new(8,0,0,0),Padding=new(8,0,10,0),CornerRadius=new(10),BorderThickness=new(1),
+            Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.Line,VerticalAlignment=VerticalAlignment.Center,Child=body};
+        MayFinderAppearance.Preserve(field);
+        Grid.SetColumn(field,1);view.Children.Add(field);
         return (view,slider,number);
     }
     private static string NumberText(double value)=>value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);

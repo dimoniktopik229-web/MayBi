@@ -491,14 +491,15 @@ public sealed partial class SettingsWindow : StableWindow
         if(content is FrameworkElement element && element.Parent is Expander previous)previous.Content=null;
         return new(){Header=Localization.Text("Advanced")+" · "+Localization.Text(title),Content=content,Foreground=Brushes.White,Margin=new(0,8,0,0)};
     }
+    private const double SliderRowWidth=340;
     private void AddSlider(StackPanel target,string label,double value,double min,double max,Action<double> change,string unit="",double step=1)
     {
-        // Name and help on the left, a filled pill with the exact value on the right (mockup v3-3).
+        // Name and help on the left, a thin line and a field with the exact value on the right.
         string help=SettingDescription(label);
-        var (pill,slider,number)=PillNumber(label,value,min,max,unit,step);
-        slider.Help=help;pill.Width=300;
+        var (track,slider,number)=TrackField(label,value,min,max,unit,step);
+        slider.Help=help;track.Width=SliderRowWidth;
         // The row keeps its colored icon like every other row on the page.
-        target.Children.Add(RowLayout(RowHeading(RowBadge(label),RowTitle(label),help),pill));
+        target.Children.Add(RowLayout(RowHeading(RowBadge(label),RowTitle(label),help),track));
         UI.LocalizedName(slider,label);slider.ValueChanged+=(_,_)=>{if(!number.IsKeyboardFocusWithin)number.Text=NumberText(slider.Value);change(slider.Value);ConfigurePreviewForSetting(label);if(label is "Panel width" or "Maximum panel height" or "Content inset" or "Content size" or "Section spacing")previewMode="Panel";else if(label.StartsWith("Preview"))previewMode="Hover";else if(label.StartsWith("Closed") || label=="Corner radius")previewMode="Closed";Save();};
         WireSettingPreview(slider,label);WireSettingPreview(number,label);
         void Commit(){if(double.TryParse(number.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out double n) && double.IsFinite(n))slider.Value=Math.Clamp(Math.Round(n/step)*step,min,max);else Accessibility.Announce(status,Localization.Format("Enter a number from {0} to {1} {2}.",min.ToString("0.##"),max.ToString("0.##"),unit));number.Text=NumberText(slider.Value);}

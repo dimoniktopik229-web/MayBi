@@ -70,25 +70,11 @@ public sealed partial class SettingsWindow
     // A thin line with a dot at the standard value and the exact number in a field beside it.
     private Grid TrackNumber(string label,string key,double value,double min,double max,double usual,string unit,Action<double> change,double step=1)
     {
-        var view=new Grid{Height=36*Math.Max(1,Accessibility.TextScale)};
-        view.ColumnDefinitions.Add(new(){Width=GridLength.Auto});view.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-        var slider=new ArcDial{Minimum=min,Maximum=max,Value=value,TickFrequency=step,IsSnapToTickEnabled=true,SmallChange=step,LargeChange=step*5,
-            Unit=Localization.Text(unit),Label=label,VerticalAlignment=VerticalAlignment.Center};
-        slider.ShowTrack(usual);
+        var (view,slider,number)=TrackField(label,value,min,max,unit,step,usual);
+        view.Width=SliderRowWidth;
         slider.SetValue(PrecisePreviewAttachedProperty,true);
         UI.LocalizedName(slider,label);AutomationProperties.SetAutomationId(slider,key);
-        string range=Localization.Format("{0:0.##} to {1:0.##} {2}",min,max,Localization.Text(unit));
-        AutomationProperties.SetHelpText(slider,range);
-        view.Children.Add(slider);
-        var number=UI.Input(label+Localization.Text(" value"),NumberText(value));
-        number.Background=Brushes.Transparent;number.BorderThickness=new(0);number.Padding=new(0);number.Margin=new(0);number.MinWidth=30;number.MinHeight=0;
-        number.FontWeight=FontWeights.SemiBold;number.HorizontalContentAlignment=HorizontalAlignment.Right;number.VerticalAlignment=VerticalAlignment.Center;number.ToolTip=range;
-        var suffix=UI.Caption(unit,11,SettingsTheme.Quiet);suffix.Margin=new(4,0,0,0);suffix.VerticalAlignment=VerticalAlignment.Center;suffix.IsHitTestVisible=false;
-        var field=new Border{MinWidth=84,Height=34*Math.Max(1,Accessibility.TextScale),Margin=new(8,0,0,0),Padding=new(8,0,10,0),CornerRadius=new(10),BorderThickness=new(1),
-            Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.Line,VerticalAlignment=VerticalAlignment.Center,
-            Child=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Children={number,suffix}}};
-        MayFinderAppearance.Preserve(field);
-        Grid.SetColumn(field,1);view.Children.Add(field);
+        AutomationProperties.SetHelpText(slider,number.ToolTip?.ToString()??"");
         slider.ValueChanged+=(_,_)=>
         {
             if(!number.IsKeyboardFocusWithin)number.Text=NumberText(slider.Value);

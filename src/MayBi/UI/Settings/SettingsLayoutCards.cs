@@ -61,8 +61,20 @@ public sealed partial class SettingsWindow
                     s.Horizontal=index*50;Save();syncPlacement();composer.Select("horizontal");
                 },"layout-control:spot");
 
-                var camera=LayoutTile("Camera","Green dot on the island",MiniIsland(.5,dot:PrivacyDotPolicy.ColorFor(true)),s.PrivacyDotEnabled,"layout-control:privacy");
-                var microphone=LayoutTile("Microphone","A second dot while the microphone listens",MiniIsland(.5,dot:PrivacyDotPolicy.ColorFor(false)),s.PrivacyDotEnabled&&s.PrivacyDotMicrophone,"layout-control:privacyMic");
+                string[] shapes=["Pill","Drop","Strip"];
+                var shapeHead=LayoutHeading("shapes","Shape of the island","How the island comes out of the screen edge.",composer,out _);
+                var shapeTiles=LayoutTiles(3,new (string,string?,FrameworkElement)[]
+                {
+                    ("Pill¦island","Hangs apart from the edge",MiniIsland(.5,shape:"Pill")),
+                    ("Drop from the edge","Flows smoothly out of the frame",MiniIsland(.5,shape:"Drop")),
+                    ("Thin strip","Opens when you point at it",MiniIsland(.5,shape:"Strip"))
+                },index=>s.GetIslandShape()==shapes[index],index=>{s.SetIslandShape(shapes[index]);Save();composer.Select("radius");},"layout-control:shape");
+                var shapeBlock=new Border{Child=new StackPanel{Children={shapeHead,shapeTiles}},Padding=new(2,10,0,2),Background=Brushes.Transparent};
+                var show=UI.CaptionButton("Show¦on screen",()=>app.ShowIslandOnScreen(s));
+                AutomationProperties.SetAutomationId(show,"layout-control:show");
+
+                var camera=LayoutTile("Camera","Green dot on the island",MiniIsland(.5,dot:PrivacyDotPolicy.ColorFor(true),wide:true),s.PrivacyDotEnabled,"layout-control:privacy");
+                var microphone=LayoutTile("Microphone","A second dot while the microphone listens",MiniIsland(.5,dot:PrivacyDotPolicy.ColorFor(false),wide:true),s.PrivacyDotEnabled&&s.PrivacyDotMicrophone,"layout-control:privacyMic");
                 microphone.IsEnabled=s.PrivacyDotEnabled;
                 camera.Click+=(_,_)=>
                 {
@@ -87,8 +99,8 @@ public sealed partial class SettingsWindow
                 var clockHead=LayoutHeading("clock","Where the clock stands","Automatic: the clock steps aside when music or a timer is on the island.",composer,out var clockSelector);
                 var clockTiles=LayoutTiles(4,new (string,string?,FrameworkElement)[]
                 {
-                    ("Auto¦clock",null,MiniIsland(.5,clock:1,music:true)),("Left",null,MiniIsland(.5,clock:0)),
-                    ("Center",null,MiniIsland(.5,clock:.5)),("Right",null,MiniIsland(.5,clock:1))
+                    ("Auto¦clock",null,MiniIsland(.5,"Automatic",music:true)),("Left",null,MiniIsland(.5,"Left")),
+                    ("Center",null,MiniIsland(.5,"Center")),("Right",null,MiniIsland(.5,"Right"))
                 },index=>s.ClosedClockPosition==clocks[index],index=>{s.ClosedClockPosition=clocks[index];Save();composer.Select("clock");},"layout-control:clock");
                 var clockBlock=new Border{Child=new StackPanel{Children={clockHead,clockTiles}},Padding=new(2,10,0,2),Background=Brushes.Transparent};
                 composer.Register("clock",clockBlock,clockSelector);
@@ -96,8 +108,9 @@ public sealed partial class SettingsWindow
 
                 return
                 [
-                    LayoutCard("Size¦card",CardRow("Preset size","One choice sets width, height and radius at once.",sizes),DialPair(width,height),radius),
-                    LayoutCard("Place¦card",CardBlock("Where the island stands","For an exact spot use the Move tab.",places)),
+                    LayoutCard("Size¦card",CardRow("Preset size","One choice sets width, height and radius at once.",sizes),DialPair(width,height),radius,shapeBlock),
+                    LayoutCard("Place¦card",CardBlock("Where the island stands","For an exact spot use the Move tab.",places),
+                        CardRow("Show on my screen","The island stands on your real screen for 3 seconds with this size.",show)),
                     LayoutCard("On the island¦card",dotsBlock,clockBlock)
                 ];
             }
@@ -108,7 +121,10 @@ public sealed partial class SettingsWindow
                 return
                 [
                     LayoutCard("Panel¦card",composer.Row("compact"),composer.Row("auto"),DialPair(width,height)),
-                    LayoutCard("Inside¦card",composer.Row("padding"),composer.Row("scale"),composer.Row("gap"))
+                    LayoutCard("Inside¦card",InsideTiles(
+                        InsideTile(composer,editors,"padding","Content inset","Inset¦inside","From the edge of the panel to its content.","px"),
+                        InsideTile(composer,editors,"scale","Content size","Size¦inside","Text and buttons inside the panel.","%"),
+                        InsideTile(composer,editors,"gap","Section spacing","Between blocks","Air between the parts of the panel.","px")))
                 ];
             }
             case "Hover preview":
@@ -123,7 +139,15 @@ public sealed partial class SettingsWindow
             {
                 var vertical=LayoutDial(composer,editors,"vertical","Along the edge","Higher or lower along the side.",s.DockVertical,0,100,"%",v=>s.DockVertical=v);
                 var inset=LayoutDial(composer,editors,"inset","From the edge","How far the island stands from the frame.",s.DockInset,0,200,"px",v=>s.DockInset=v);
-                return [LayoutCard("Screen edge¦card",composer.Row("edge")),LayoutCard("Fine-tune¦card",DialPair(vertical,inset),composer.Row("floatingTop"))];
+                // The edge itself is picked on the screen above; this line explains it and is what search finds.
+                var hint=UI.Caption("To move the island, press a place right on the screen above. At the top the island touches the frame, so there is nothing to adjust there.",12,SettingsTheme.Quiet);
+                hint.TextWrapping=TextWrapping.Wrap;
+                var pick=UI.Button(Localization.Text("Dock side"),()=>composer.Select("edge"));
+                pick.Background=Brushes.Transparent;pick.BorderThickness=new(0);pick.Padding=new(2,6,2,6);pick.Margin=new(0);pick.HorizontalContentAlignment=HorizontalAlignment.Left;pick.Content=hint;
+                AutomationProperties.SetAutomationId(pick,"layout-row:edge");
+                var line=new Border{Child=pick};
+                composer.Register("edge",line,pick);
+                return [LayoutCard("Fine-tune¦card",DialPair(vertical,inset),composer.Row("floatingTop")),line];
             }
             case "Move & resize":
                 return
@@ -203,27 +227,118 @@ public sealed partial class SettingsWindow
         return grid;
     }
 
-    // A small desktop with the closed island: where it stands (0 left, 1 right) and where its clock is.
-    private Border MiniIsland(double place,double clock=0,Color? dot=null,bool music=false)
+    // Three numbers of the open panel, each under a picture of what it changes.
+    private static Grid InsideTiles(params Border[] tiles)
     {
-        const double width=118,height=24;
-        var island=new Grid{Width=width,Height=height,Clip=IslandGeometry.Create(width,height,11,true),
-            Background=Accessibility.HighContrast?SystemColors.WindowTextBrush:IslandPalette.CustomColors(Draft)?IslandPalette.Fill(Draft,true):MayFinderAppearance.Island,
-            VerticalAlignment=VerticalAlignment.Top};
-        var ink=SettingEffectPreview.CapsuleInk(Draft,true);
-        var time=UI.Text("12:30",10,ink);time.FontWeight=FontWeights.SemiBold;time.VerticalAlignment=VerticalAlignment.Center;
-        time.HorizontalAlignment=clock<.3?HorizontalAlignment.Left:clock>.7?HorizontalAlignment.Right:HorizontalAlignment.Center;
-        time.Margin=new(16,0,16,0);
-        island.Children.Add(time);
-        if(music)
-            for(int i=0;i<4;i++)
-                island.Children.Add(new System.Windows.Shapes.Rectangle{Width=2.5,Height=new double[]{7,13,9,11}[i],Fill=SettingsTheme.NeutralAccent,
-                    HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,Margin=new(18+i*5,0,0,0)});
+        var grid=new Grid();
+        bool? wide=null;
+        void Arrange()
+        {
+            bool next=grid.ActualWidth<=0||grid.ActualWidth>=600*Accessibility.TextScale;
+            if(wide==next)return;
+            wide=next;grid.ColumnDefinitions.Clear();grid.RowDefinitions.Clear();
+            for(int i=0;i<tiles.Length;i++)
+            {
+                if(next)grid.ColumnDefinitions.Add(new());else grid.RowDefinitions.Add(new(){Height=GridLength.Auto});
+                Grid.SetColumn(tiles[i],next?i:0);Grid.SetRow(tiles[i],next?0:i);
+                tiles[i].Margin=next?new(i==0?0:5,0,i==tiles.Length-1?0:5,4):new(0,0,0,10);
+            }
+        }
+        foreach(var tile in tiles)grid.Children.Add(tile);
+        Arrange();grid.SizeChanged+=(_,_)=>Arrange();
+        return grid;
+    }
+
+    private Border InsideTile(GeometryComposer composer,Dictionary<string,AppearanceEditor> editors,string id,string name,string caption,string help,string unit)
+    {
+        // The number field of the row stays the editor; here it stands beside the caption and the line goes under the text.
+        var editor=(Grid)editors[id].View;
+        editor.Width=double.NaN;editor.HorizontalAlignment=HorizontalAlignment.Stretch;
+        var slider=SettingTree(editor).OfType<ArcDial>().Single();
+        slider.Label=name;UI.LocalizedName(slider,name);
+        AutomationProperties.SetAutomationId(slider,"layout-control:"+id);AutomationProperties.SetHelpText(slider,Localization.Text(help));
+        var art=new ContentControl{Focusable=false,IsHitTestVisible=false,HorizontalContentAlignment=HorizontalAlignment.Stretch};
+        void Paint()=>art.Content=InsideArt(id);
+        Paint();slider.ValueChanged+=(_,_)=>Paint();
+        var badge=RowBadge(name);badge.Margin=new(0,0,10,0);
+        var head=new DockPanel();DockPanel.SetDock(badge,Dock.Left);head.Children.Add(badge);head.Children.Add(RowTitle(caption));
+        var note=UI.Caption(help,12,SettingsTheme.Quiet);note.TextWrapping=TextWrapping.Wrap;note.Margin=new(0,7,0,0);
+        var selector=UI.Button(Localization.Text(name),()=>composer.Select(id));
+        selector.Background=Brushes.Transparent;selector.BorderThickness=new(0);selector.Padding=new(0);selector.Margin=new(0);selector.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+        selector.Content=new StackPanel{Children={head,note}};
+        AutomationProperties.SetAutomationId(selector,"layout-row:"+id);
+        editor.Margin=new(-8,6,0,0);
+        var text=new StackPanel{Margin=new(14,12,14,10),Children={selector,editor}};
+        var tile=new Border{CornerRadius=new(16),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=SettingsTheme.CardRaised,Child=new StackPanel{Children={art,text}}};
+        MayFinderAppearance.Preserve(tile);
+        slider.GotKeyboardFocus+=(_,_)=>composer.Select(id);
+        composer.Register(id,tile,selector);
+        return tile;
+    }
+
+    // What the number changes, drawn on a small open panel: the hatch is the space being set.
+    private Border InsideArt(string id)
+    {
+        var s=Draft;
+        var accent=SettingsTheme.NeutralAccent;
+        Brush hatch=new DrawingBrush(new GeometryDrawing(null,new Pen(accent,2.2),Geometry.Parse("M-2,10 L10,-2 M4,16 L16,4")))
+            {TileMode=TileMode.Tile,Viewport=new(0,0,8,8),ViewportUnits=BrushMappingMode.Absolute,Viewbox=new(0,0,12,12),ViewboxUnits=BrushMappingMode.Absolute};
+        hatch.Freeze();
+        const double width=176,height=98;
+        Brush ink=SettingEffectPreview.CapsuleInk(s,true);
+        TextBlock Word(string text,double size,double opacity=1){var word=UI.Text(Localization.Text(text),size,ink);word.FontWeight=FontWeights.SemiBold;word.Opacity=opacity;word.TextWrapping=TextWrapping.NoWrap;word.VerticalAlignment=VerticalAlignment.Center;return word;}
+        Border Cover(double size)=>new(){Width=size,Height=size,CornerRadius=new(size*.2),Background=new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill},VerticalAlignment=VerticalAlignment.Center};
+        FrameworkElement inside;
+        if(id=="padding")
+        {
+            double inset=4+(s.PanelPadding-16)/24*22;
+            var track=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Children={Cover(28),new Border{Width=8},Word("Quiet road",10.5)}};
+            inside=new Border{Background=hatch,Child=new Border{Margin=new(inset,inset*.55,inset,inset*.7),CornerRadius=new(8),BorderBrush=accent,BorderThickness=new(1.5),Background=IslandFill(s),Child=track}};
+        }
+        else if(id=="scale")
+        {
+            var frame=new Grid{Margin=new(8,0,8,0),VerticalAlignment=VerticalAlignment.Center,Children={
+                new System.Windows.Shapes.Rectangle{Stroke=accent,StrokeThickness=1.4,StrokeDashArray=new([3,2.4]),RadiusX=7,RadiusY=7},new Border{Padding=new(6,2,6,3),Child=Word("Aa",22*s.PanelScale)}}};
+            inside=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Children={Word("Aa",22*.72,.4),frame,Word("Aa",22*1.35,.4)}};
+        }
+        else
+        {
+            Border Block(params UIElement[] parts){var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(8,0,8,0)};foreach(var part in parts)row.Children.Add(part);return new(){Height=26,CornerRadius=new(7),Background=UI.Brush("#1FFFFFFF"),Child=row};}
+            inside=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new(16,0,16,0),Children={
+                Block(Cover(17),new Border{Width=7},Word("Quiet road",10)),new Border{Height=3+(s.SectionGap-8)/20*20,Background=hatch,Margin=new(0,2,0,2)},Block(Word("Timer",10))}};
+        }
+        var panel=new Grid{Width=width,Height=height,Clip=IslandGeometry.Create(width,height,16,true),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,
+            Background=IslandFill(s),Children={inside}};
+        return new Border{Child=panel,Height=116,ClipToBounds=true,CornerRadius=new(15,15,0,0),Background=PreviewCardWallpaper,IsHitTestVisible=false};
+    }
+    private static Brush IslandFill(Settings s)=>Accessibility.HighContrast?SystemColors.WindowBrush:IslandPalette.CustomColors(s)?IslandPalette.Fill(s,true):MayFinderAppearance.Island;
+
+    // A small desktop with the person's own closed island: its colors, pet and clock, only smaller.
+    // Place is where it stands along the top edge (0 left, 1 right).
+    private Border MiniIsland(double place,string clock="Left",Color? dot=null,bool music=false,string? shape=null,bool wide=false)
+    {
+        var s=PreferenceReset.CloneOf(Draft);
+        s.ClosedClockPosition=clock;s.ShowDate=false;s.Width=wide?260:shape==null?214:228;s.Height=34;s.Radius=16;s.DockEdge="Top";
+        s.ClosedMediaIcon="Artwork";s.ClosedMediaContent="Waveform";
+        if(shape!=null){s.AlwaysTucked=false;s.SetIslandShape(shape);}
+        else if(s.Preset!="Mac"){s.AlwaysTucked=false;s.SetIslandShape("Drop");}
+        double scale=wide?.92:shape==null?.62:.72,width=s.Width,height=s.Height;
+        var waves=new List<ActivityVisual>();
+        ActivityVisual Wave(double w,double h,bool slender){var wave=new ActivityVisual{Width=w,Height=h,WaveOnly=true,Slender=slender};waves.Add(wave);return wave;}
+        var surface=new IslandSurface{IsHitTestVisible=false,SharedMaterial=true,Width=width,Height=height};
+        IslandProfilePreview.ApplySurface(surface,s,true,"Top");
+        surface.BeginUpdate();surface.SurfaceWidth=width;surface.SurfaceHeight=height;surface.EndUpdate();surface.Refresh();
+        var content=new IslandProfilePreview(s,music,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter).Closed(width,height,s.PanelWidth,surface.Notch,Wave);
+        content.Clip=surface.Contour;
+        foreach(var wave in waves)wave.Sample(.6,1d/30,0,false,false,false,1,sensitivity:1);
+        var island=new Grid{Width=width,Height=height,LayoutTransform=new ScaleTransform(scale,scale),Children={surface,content}};
         if(dot is {} color)
-            island.Children.Add(new System.Windows.Shapes.Ellipse{Width=7,Height=7,Fill=new SolidColorBrush(color),
-                HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,20,0)});
+            island.Children.Add(new System.Windows.Shapes.Ellipse{Width=8,Height=8,Fill=new SolidColorBrush(color),
+                HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,app.Assistant.Options.IslandCharacter?66:26,0)});
         var desk=new Canvas{Children={island}};
-        desk.SizeChanged+=(_,e)=>Canvas.SetLeft(island,Math.Max(0,(e.NewSize.Width-width)*place));
-        return new Border{Child=desk,Height=72,ClipToBounds=true,CornerRadius=new(14),Background=PreviewCardWallpaper,IsHitTestVisible=false};
+        // The strip shows only its lower edge; the pill hangs a little below the frame.
+        Canvas.SetTop(island,shape=="Strip"?-height*scale+7:shape=="Pill"?9:0);
+        desk.SizeChanged+=(_,e)=>Canvas.SetLeft(island,Math.Max(0,(e.NewSize.Width-width*scale)*place));
+        return new Border{Child=desk,Height=wide?92:78,ClipToBounds=true,CornerRadius=new(14),Background=PreviewCardWallpaper,IsHitTestVisible=false};
     }
 }

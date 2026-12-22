@@ -33,6 +33,7 @@ public sealed partial class SettingsWindow
     private string? paintedGeometryId;
     private bool geometryPreviewScheduled,geometryRowActivated,syncingGeometryInputs;
     private Func<bool>? geometrySecondaryDisplay;
+    private Action<string>? pickIslandEdge;
     private double geometryViewportLimit=double.PositiveInfinity;
 
     private static bool UsesGeometryPage(string category)=>category is "Motion" or "Layout";
@@ -61,9 +62,9 @@ public sealed partial class SettingsWindow
         return new(input,()=>Localization.Text(input.IsChecked==true?"On":"Off"));
     }
 
-    private AppearanceEditor GeometryRange(double value,double min,double max,string unit,Action<double> stage,double step=1)
+    private AppearanceEditor GeometryRange(double value,double min,double max,string unit,Action<double> stage,double step=1,double usual=double.NaN)
     {
-        var editor=IllustratedSlider(value,min,max,unit,stage,step,()=>!syncingGeometryInputs);
+        var editor=IllustratedSlider(value,min,max,unit,stage,step,()=>!syncingGeometryInputs,usual:usual);
         var slider=SettingTree(editor).OfType<Slider>().Single();
         return new(editor,()=>slider.Value.ToString("0.#",Localization.DisplayCulture)+" "+Localization.Text(unit));
     }
@@ -186,7 +187,7 @@ public sealed partial class SettingsWindow
             if(!UsesGeometryPage(current)||activeGeometryOption==null||illustratedPreviewId==null)return;
             if(geometryPreview==null)
             {
-                geometryPreview=new GeometrySettingsPreview(current);
+                geometryPreview=new GeometrySettingsPreview(current){PickEdge=edge=>pickIslandEdge?.Invoke(edge)};
                 geometryPreview.SetViewportLimit(geometryViewportLimit);
                 appearancePreviewBody.Child=geometryPreview;
             }
@@ -211,6 +212,6 @@ public sealed partial class SettingsWindow
         activeGeometryValue=null;
         paintedGeometryId=null;
         geometryRowActivated=false;
-        geometrySecondaryDisplay=null;
+        geometrySecondaryDisplay=null;pickIslandEdge=null;
     }
 }

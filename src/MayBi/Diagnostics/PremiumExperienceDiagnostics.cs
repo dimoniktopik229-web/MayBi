@@ -58,12 +58,12 @@ internal static class PremiumExperienceDiagnostics
             void Navigate(string page)=>typeof(SettingsWindow).GetMethod("Navigate",flags)!.Invoke(window,new object[]{page});
             Navigate("Appearance");await Task.Delay(70);Capture(window,"settings-appearance");
 
-            var slider=Diagnostics.Descendants(window).OfType<Slider>().First(c=>c.IsVisible && c.IsLoaded);slider.ApplyTemplate();var thumb=((Track)slider.Template.FindName("PART_Track",slider)).Thumb;
-            s.ReduceMotion=false;s.InteractionMotion="Expressive";app.ChangeSettings();thumb.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,0){RoutedEvent=Mouse.MouseEnterEvent});await Task.Delay(190);
-            check("Sliders provide hover feedback without changing their value",!Motion.Enabled || thumb.RenderTransform is ScaleTransform {ScaleX:>1.1});
+            var slider=Diagnostics.Descendants(window).OfType<ArcDial>().First(c=>c.IsVisible && c.IsLoaded);double Knob()=>(double)slider.GetValue(ArcDial.KnobScaleProperty);
+            s.ReduceMotion=false;s.InteractionMotion="Expressive";app.ChangeSettings();slider.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,0){RoutedEvent=Mouse.MouseEnterEvent});await Task.Delay(190);
+            check("Sliders provide hover feedback without changing their value",!Motion.Enabled || Knob()>1.1);
             var toggle=Diagnostics.Descendants(window).OfType<CheckBox>().Single(c=>AutomationProperties.GetName(c)=="Bold media titles");toggle.IsChecked=!toggle.IsChecked;
             check("Checkboxes animate their selection feedback",!Motion.Enabled || (toggle.Template.FindName("Knob",toggle)??toggle.Template.FindName("Ring",toggle)) is FrameworkElement ring && ring.RenderTransform.HasAnimatedProperties);
-            s.InteractionMotion="Off";app.ChangeSettings();thumb.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,0){RoutedEvent=Mouse.MouseLeaveEvent});await Task.Delay(190);check("Interaction Off restores the neutral thumb",thumb.RenderTransform is ScaleTransform {ScaleX:1});
+            s.InteractionMotion="Off";app.ChangeSettings();slider.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,0){RoutedEvent=Mouse.MouseLeaveEvent});await Task.Delay(190);check("Interaction Off restores the neutral knob",Knob()==1);
             s.InteractionMotion="Subtle";s.ReduceMotion=true;app.ChangeSettings();
             Navigate("Ambience");await Task.Delay(60);
             var ambientMotion=Diagnostics.LogicalDescendants(window).OfType<ComboBox>().Single(c=>UI.Identity(c)=="illustrated-control:motion");

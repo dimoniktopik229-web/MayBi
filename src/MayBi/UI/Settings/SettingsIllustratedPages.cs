@@ -209,10 +209,10 @@ public sealed partial class SettingsWindow
     }
 
     private FrameworkElement IllustratedSlider(double value,double min,double max,string unit,Action<double> stage,double step=1,
-        Func<bool>? canStage=null,bool adaptive=false)
+        Func<bool>? canStage=null,bool adaptive=false,double usual=double.NaN)
     {
-        var (view,slider,input)=PillNumber("",value,min,max,unit,step);
-        if(!adaptive)view.Width=300;else view.MinWidth=280;
+        var (view,slider,input)=TrackField("",value,min,max,unit,step,usual);
+        if(!adaptive)view.Width=SliderRowWidth;else view.MinWidth=280;
         slider.ValueChanged+=(_,_) =>
         {
             if(!input.IsKeyboardFocusWithin)input.Text=NumberText(slider.Value);

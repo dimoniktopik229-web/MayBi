@@ -54,7 +54,6 @@ public sealed partial class SettingsWindow
             disclosure.Margin = new(0);
             disclosure.Template = SectionBodyTemplate();
             if (studioStages.ContainsKey((string)frame.Tag) && body is Panel studio) DressRows(studio);
-            PairDials(body);
             InsetLooseNotes(body);
             if (ownTabs)
             {
