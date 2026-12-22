@@ -18,6 +18,8 @@ internal static class SettingsDraftTests
         test("A wallpaper rotation while Settings are open survives Apply of unrelated edits",()=>
         {
             var live=new Settings{Width=228};
+            // Assignments only stay for wallpapers that are in the library.
+            foreach(string id in new[]{"sunrise","forest","ocean"})live.WallpaperLibrary.Add(new WallpaperEntry{Id=id,Name=id,Path=@"C:\Wallpapers\"+id+".jpg"});
             live.WallpaperAssignments.Add(new WallpaperAssignment{Monitor="DISPLAY1",EntryId="sunrise",Brightness=.8});
             live.Normalize();
             var draft=new SettingsDraft(live);
