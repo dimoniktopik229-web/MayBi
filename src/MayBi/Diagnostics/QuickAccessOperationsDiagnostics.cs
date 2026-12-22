@@ -55,7 +55,7 @@ internal static class QuickAccessOperationsDiagnostics
         await Probe("Recording controls",async()=>
         {
             await Open("tools-record");var context=Host().Navigation!;
-            var fps=Find<ComboBox>("Recording frame rate");fps.SelectedIndex=s.CaptureRecordingFps==60?0:1;int selected=s.CaptureRecordingFps;
+            var fps=Find<ComboBox>("Recording frame rate");fps.SelectedIndex=s.CaptureRecordingFps==60?1:2;int selected=s.CaptureRecordingFps;
             await Task.Delay(800);await Settle();
             check("Real inline FPS selection persists without closing the recording page",Host().CurrentRoute=="tools-record" && context.IsCurrent && app.Store.Load<Settings>("settings").CaptureRecordingFps==selected);
             Click(Button("Start recording"));await Settle();

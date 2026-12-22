@@ -52,7 +52,7 @@ internal static class IslandPanelPresentation
     {
         var detail=UI.Text("",id=="clock"?30:12,UI.Muted);
         detail.Margin=new(0,9,0,8);
-        return(new StackPanel{Children={UI.Heading(HoverName(id),13),detail}},detail);
+        return(new StackPanel{Children={UI.Heading(Localization.Text(HoverName(id)),13),detail}},detail);
     }
 
     internal static (Grid Page,TextBlock Time,TextBlock Detail,ProgressBar Progress) HoverCountdown(string id,bool detailed)

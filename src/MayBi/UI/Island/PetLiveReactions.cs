@@ -8,9 +8,9 @@ public sealed partial class OverlayWindow
     private readonly PetDeferredDownload petDownloadCue=new();
     private PetCue? pendingSparkTimerCue;
     private long pendingSparkTimerUntil;
-    private void InitializePetReactions(){app.PetReaction+=PetCueArrived;app.Updated+=PetClockTick;app.SettingsChanged+=PetSettingsChanged;PetSettingsChanged();PreviewMouseDown+=(_,_)=>InterruptPetReaction();PreviewKeyDown+=(_,_)=>InterruptPetReaction();}
+    private void InitializePetReactions(){InitializeSparkScreen();app.PetReaction+=PetCueArrived;app.Updated+=PetClockTick;app.SettingsChanged+=PetSettingsChanged;PetSettingsChanged();PreviewMouseDown+=(_,_)=>InterruptPetReaction();PreviewKeyDown+=(_,_)=>InterruptPetReaction();}
     internal void RefreshPetSleep()=>closedAssistant.Asleep=peekAssistant.Asleep=PetSleepPolicy.Asleep(app.Settings,DateTime.Now);
-    private void PetSettingsChanged(){RefreshPetSleep();closedAssistant.Character=peekAssistant.Character=app.Settings.PetCharacter;closedAssistant.ReduceMotion=peekAssistant.ReduceMotion=app.Settings.ReduceMotion;closedAssistant.ApplyPetSettings();peekAssistant.ApplyPetSettings();if(!app.Settings.PetLiveReactions||!app.Settings.PetRareReactions||app.Settings.PetReactionChance==0){petDownloadCue.Clear();InterruptPetReaction();}}
+    private void PetSettingsChanged(){RefreshPetSleep();RefreshSparkScreen();closedAssistant.Character=peekAssistant.Character=app.Settings.PetCharacter;closedAssistant.ReduceMotion=peekAssistant.ReduceMotion=app.Settings.ReduceMotion;closedAssistant.ApplyPetSettings();peekAssistant.ApplyPetSettings();if(!app.Settings.PetLiveReactions||!app.Settings.PetRareReactions||app.Settings.PetReactionChance==0){petDownloadCue.Clear();InterruptPetReaction();}}
     internal void InterruptPetReaction(){StopIslandSparkWalk();closedAssistant.StopCountdownGesture();peekAssistant.StopCountdownGesture();powerCountdown?.StopDecorativeMotion();}
     private void PetCueArrived(PetCue cue)
     {
@@ -47,6 +47,7 @@ public sealed partial class OverlayWindow
     private void PetClockTick()
     {
         if(DiagnosticRun||(app.CurrentUpdate&RuntimeChange.Clock)==0)return;
+        RefreshSparkScreen();
         if(pendingSparkTimerCue is PetCue pending &&
             (Environment.TickCount64>=pendingSparkTimerUntil||app.Settings.PetCharacter!="Spark"||!app.Settings.PetLiveReactions||!IsVisible||TryPetCue(pending)))
             pendingSparkTimerCue=null;
@@ -65,5 +66,5 @@ public sealed partial class OverlayWindow
         }
     }
 
-    private void CleanupPetReactions(){StopIslandSparkWalk();petDownloadCue.Clear();app.PetReaction-=PetCueArrived;app.Updated-=PetClockTick;app.SettingsChanged-=PetSettingsChanged;}
+    private void CleanupPetReactions(){CleanupSparkScreen();StopIslandSparkWalk();petDownloadCue.Clear();app.PetReaction-=PetCueArrived;app.Updated-=PetClockTick;app.SettingsChanged-=PetSettingsChanged;}
 }

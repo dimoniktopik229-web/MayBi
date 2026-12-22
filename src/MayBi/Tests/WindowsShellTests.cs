@@ -9,6 +9,57 @@ internal static class WindowsShellTests
     internal static void Run(Action<string,Action> test)
     {
         static void Assert(bool value){if(!value)throw new Exception("Assertion failed");}
+        test("Taskbar guard never shows taskbars while MayBi runs or restarts, only after it ended by force",()=>
+        {
+            var later=TaskbarGuardPolicy.Grace+TimeSpan.FromSeconds(1);
+            Assert(TaskbarGuardPolicy.Decide(true,true,false,TimeSpan.Zero)==TaskbarGuardStep.Wait);
+            Assert(TaskbarGuardPolicy.Decide(true,true,true,later)==TaskbarGuardStep.Wait);
+            // MayBi showed them again itself (normal exit, toggled off): the guard just leaves.
+            Assert(TaskbarGuardPolicy.Decide(true,false,false,TimeSpan.Zero)==TaskbarGuardStep.Leave);
+            Assert(TaskbarGuardPolicy.Decide(false,false,false,later)==TaskbarGuardStep.Leave);
+            // An update or a relaunch: the new MayBi takes the recovery record over.
+            Assert(TaskbarGuardPolicy.Decide(false,true,false,TimeSpan.FromSeconds(3))==TaskbarGuardStep.Wait);
+            Assert(TaskbarGuardPolicy.Decide(false,true,true,TimeSpan.FromSeconds(3))==TaskbarGuardStep.Leave);
+            Assert(TaskbarGuardPolicy.Decide(false,true,true,later)==TaskbarGuardStep.Leave);
+            // Ended by force and nothing started again: the taskbars come back.
+            Assert(TaskbarGuardPolicy.Decide(false,true,false,later)==TaskbarGuardStep.Restore);
+            Assert(!TaskbarGuard.TryRun(["--taskbar-guard","1"])&&!TaskbarGuard.TryRun([]));
+        });
+        test("GPU sensor is tried again after a failure, sooner at first and then less often",()=>
+        {
+            var retry=new SensorRetry(5000,600000);
+            Assert(retry.Ready(0));
+            retry.Failed(1000);
+            Assert(!retry.Ready(5999)&&retry.Ready(6000));
+            retry.Failed(6000);
+            Assert(!retry.Ready(15999)&&retry.Ready(16000));
+            for(int i=0;i<20;i++)retry.Failed(0);
+            Assert(retry.Ready(600000)&&!retry.Ready(599999));
+            retry.Succeeded();
+            Assert(retry.Ready(long.MinValue+1));
+        });
+        test("Windows cursors come back after MayBi cursors and MayBi applies them again on the next start",()=>
+        {
+            string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"maybi-cursor-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                var target=new MemoryCursorTarget();target.Values["Arrow"]=@"%SystemRoot%\cursors\aero_arrow.cur";target.Values[""]="Windows Default";
+                var scheme=new CursorScheme(folder,target);
+                var settings=new Settings{CursorStyle="Classic"};
+                var accent=System.Windows.Media.Colors.SteelBlue;
+                Assert(scheme.Sync(settings,accent)&&target.Values["Arrow"]!.StartsWith(folder,StringComparison.OrdinalIgnoreCase));
+                scheme.Restore();
+                Assert(target.Values["Arrow"]==@"%SystemRoot%\cursors\aero_arrow.cur"&&target.Values[""]=="Windows Default"&&!scheme.HasBackup&&scheme.Applied=="Windows");
+                Assert(scheme.Sync(settings,accent)&&target.Values["Arrow"]!.StartsWith(folder,StringComparison.OrdinalIgnoreCase));
+                scheme.Restore();
+            }
+            finally{try{System.IO.Directory.Delete(folder,true);}catch{}}
+        });
+        test("Soft windows leave windows of other processes alone only when Windows refuses access",()=>
+        {
+            Assert(!WindowRights.BlockedForMayBi(IntPtr.Zero));
+            Assert(!WindowRights.Denied((uint)Environment.ProcessId));
+        });
         test("System border settings apply to ordinary framed windows and opt in dialogs or tools", () =>
         {
             const uint caption=0x00C00000, frame=0x00040000, child=0x40000000, noActivate=0x08000000, tool=0x80;

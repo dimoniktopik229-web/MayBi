@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace MayBi;
@@ -11,6 +12,8 @@ public sealed partial class Settings
     public bool FrameGlowEnabled {get;set;}
     // One of FrameGlowPresets.All.
     public string FrameGlowPreset {get;set;}="Aurora";
+    // How the light looks: Aura (a thin line with a soft halo), Silk (drifting veils), Dawn (soft rays from the edge), Lights (drifting pools).
+    public string FrameGlowForm {get;set;}="Aura";
     // "Preset" keeps the preset's own colors, "Accent" follows the MayBi accent (and "Colors from music"),
     // "Music" takes the colors of the album cover, "Custom" uses the two colors below.
     public string FrameGlowColorSource {get;set;}="Preset";
@@ -38,6 +41,8 @@ public sealed partial class Settings
     public int FrameGlowFrameRate {get;set;}=30;
     public bool FrameGlowPauseGames {get;set;}=true;
     public bool FrameGlowPauseFullscreen {get;set;}=true;
+    // The glow is hidden while one of these programs is in front: a path or a file name such as "vlc.exe".
+    public List<string> FrameGlowExcludedApps {get;set;}=new();
     // On battery the glow stays but stops moving.
     public bool FrameGlowStillOnBattery {get;set;}=true;
     // Keeps the glow out of screenshots and screen recordings.
@@ -45,10 +50,12 @@ public sealed partial class Settings
 
     internal static readonly string[] FrameGlowColorSources=["Preset","Accent","Music","Custom"];
     internal static readonly int[] FrameGlowFrameRates=[30,60];
+    internal static readonly string[] FrameGlowForms=["Aura","Silk","Dawn","Lights"];
 
     internal void NormalizeFrameGlow()
     {
         if(!FrameGlowPresets.All.Any(preset=>preset.Id==FrameGlowPreset))FrameGlowPreset="Aurora";
+        if(Array.IndexOf(FrameGlowForms,FrameGlowForm)<0)FrameGlowForm="Aura";
         if(Array.IndexOf(FrameGlowColorSources,FrameGlowColorSource)<0)FrameGlowColorSource="Preset";
         FrameGlowColor1=FrameGlowPresets.ParseColor(FrameGlowColor1?.Trim())!=null?FrameGlowColor1!.Trim():"#7C5CFF";
         FrameGlowColor2=FrameGlowPresets.ParseColor(FrameGlowColor2?.Trim())!=null?FrameGlowColor2!.Trim():"#22D3EE";
@@ -58,5 +65,6 @@ public sealed partial class Settings
         FrameGlowLine=Math.Clamp(FrameGlowLine,0,200);
         FrameGlowSpeed=Math.Clamp(FrameGlowSpeed,25,300);
         FrameGlowFrameRate=FrameGlowFrameRate>=45?60:30;
+        FrameGlowExcludedApps=ForcedHidePolicy.CleanApps(FrameGlowExcludedApps);
     }
 }

@@ -41,12 +41,15 @@ public sealed partial class OverlayWindow
             return Math.Max(baseline,Math.Min(expandedWidth,measuredLyricWidth+chrome));
         }
     }
+    // One switch rules lyrics everywhere: while it is off the closed island neither shows nor downloads them.
+    internal static bool ClosedLyricsAllowed(Settings settings)=>settings.LyricsEnabled && settings.ClosedMediaContent=="Lyrics";
     private bool ClosedMediaActive=>app.Settings.ClosedMediaContent!="None" && WidgetOn("media") && app.Media.Available && app.Media.Playing;
-    private bool WantsClosedLyrics=>!closedLyricsDisposed && app.Settings.ClosedMediaContent=="Lyrics" && ClosedMediaActive &&
+    private bool WantsClosedLyrics=>!closedLyricsDisposed && ClosedLyricsAllowed(app.Settings) && ClosedMediaActive &&
         IsVisible && WindowState!=WindowState.Minimized && !userHidden && !IsTucked && !TuckRequested && !expanded && !peeking && !FeedbackVisible && app.Notifications.Current==null && !ClosedVoiceActivity && ActiveCountdown()==null && !ClosedProgressActive;
     private int ClosedLyricIndex=>ClosedVocal(out _);
     private int ClosedVocal(out LyricLine[] lines)
     {
+        if(!ClosedLyricsAllowed(app.Settings)){lines=Array.Empty<LyricLine>();return -1;}
         var result=app.Lyrics.Current(app.Media);lines=result.Lines;
         return result.State==LyricState.Found && LyricTiming.CanUse(app.Media)?LyricTiming.VocalIndex(lines,app.Media.Timeline().elapsed+app.Settings.LyricsOffset):-1;
     }
@@ -79,7 +82,7 @@ public sealed partial class OverlayWindow
             closedLyricTick.Stop();if(closedLyricAttached){closedLyricAttached=false;app.Lyrics.Changed-=PaintClosedLyrics;app.Lyrics.Release(closedLyricConsumer);}return;
         }
         if(!closedLyricAttached){closedLyricAttached=true;app.Lyrics.Acquire(closedLyricConsumer);app.Lyrics.Changed+=PaintClosedLyrics;}
-        app.Lyrics.SetTextMode(app.Settings.LyricsTextMode);_=app.Lyrics.Load(app.Media.Title,app.Media.Artist,app.Media.Timeline().duration,true,LyricTiming.CanUse(app.Media),app.Media.Selected?.SourceAppUserModelId);
+        app.Lyrics.UseSavedSource(app.Settings.LyricsSource);app.Lyrics.SetTextMode(app.Settings.LyricsTextMode);_=app.Lyrics.Load(app.Media.Title,app.Media.Artist,app.Media.Timeline().duration,true,LyricTiming.CanUse(app.Media),app.Media.Selected?.SourceAppUserModelId);
         PaintClosedLyrics();
     }
     private void PaintClosedLyrics()

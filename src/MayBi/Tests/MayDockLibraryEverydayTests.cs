@@ -35,6 +35,13 @@ internal static class MayDockLibraryEverydayTests
             var s=new Settings{HotCornerTopLeft="Bogus",HotCornerDelayMs=99999,HotCornerSize=0};HotCornerPolicy.Normalize(s);
             Assert(s.HotCornerTopLeft=="TaskView"&&s.HotCornerDelayMs==2000&&s.HotCornerSize==2,"Damaged corner settings were kept.");
         });
+        test("Hot corners look at the pointer less often when it stands still or a game pauses them",()=>
+        {
+            Assert(HotCornerPolicy.PollInterval(true,0,false)==TimeSpan.FromMilliseconds(120),"A moving pointer was polled slowly.");
+            Assert(HotCornerPolicy.PollInterval(false,1500,false)==TimeSpan.FromMilliseconds(120),"A pointer that just stopped was polled slowly.");
+            Assert(HotCornerPolicy.PollInterval(false,5000,false)==TimeSpan.FromMilliseconds(400),"A still pointer kept the fast poll.");
+            Assert(HotCornerPolicy.PollInterval(true,0,true)==TimeSpan.FromSeconds(1),"A paused corner kept the fast poll.");
+        });
         test("Settings backup round-trips a section and rejects foreign files",()=>
         {
             var source=new Settings{MayDockLibraryTheme="Neon",MayDockLibraryShadow=77,HotCornersEnabled=true};
