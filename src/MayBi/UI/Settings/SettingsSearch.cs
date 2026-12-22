@@ -235,6 +235,10 @@ public sealed partial class SettingsWindow
             {
                 settingsSearch.Focus();settingsSearch.SelectAll();e.Handled=true;
             }
+            else if(e.Key is >=Key.D1 and <=Key.D9 or >=Key.NumPad1 and <=Key.NumPad9 && Keyboard.Modifiers==ModifierKeys.Control && pageTabsHost.Content is SettingsTabStrip strip)
+            {
+                e.Handled=strip.Open(e.Key>=Key.NumPad1?e.Key-Key.NumPad0:e.Key-Key.D0);
+            }
             else if(e.Key==Key.Escape && IsCatalogueOpen)
             {
                 CloseSettingsNavigationOverlay();catalogueButton.Focus();e.Handled=true;
@@ -244,6 +248,11 @@ public sealed partial class SettingsWindow
                 settingsSearch.Clear();settingsSearch.Focus();e.Handled=true;
             }
         };
+    }
+    internal void FocusSearch()
+    {
+        if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input,()=>{settingsSearch?.Focus();settingsSearch?.SelectAll();});
     }
     private static bool Inside(DependencyObject source,DependencyObject ancestor)
     {for(var node=source;node!=null;node=node is Visual?VisualTreeHelper.GetParent(node):LogicalTreeHelper.GetParent(node))if(node==ancestor)return true;return false;}

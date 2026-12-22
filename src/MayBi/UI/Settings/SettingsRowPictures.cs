@@ -424,6 +424,24 @@ internal static class SettingsRowPictures
         ("M8 8 H16 V16 H8 Z M4 12 H8 M16 12 H20 M12 4 V8 M12 16 V20",["Selected controls"]),
         ("M7 18 Q3 18 3 14 Q3 10 7 10 Q8 5 13 5 Q18 5 18 10 Q22 10 22 14 Q22 18 18 18 Z",["Weather"]),
         ("M3 5 H21 V17 H3 Z M10 8 L15 11 L10 14 Z M8 20 H16",["Preview wallpaper"]),
+        // Controls page
+        ("M7 9 H13 Q16 9 16 12 V17 Q16 21 10 21 Q4 21 4 17 V12 Q4 9 7 9 Z M10 12 V15 M3 3 H21 V5 H3 Z M20 10 V18 M18 16 L20 18 L22 16",["What the mouse does over the island"]),
+        ("M3 9 H6 L11 5 V19 L6 15 H3 Z M17 8 V16 M14 12 H20",["Volume step"]),
+        ("M9 3 A2 2 0 0 1 13 3 V11 L18 12 Q20 13 19 16 L18 21 H10 L5 15 Q4 13 7 13 L9 14 Z M16 4 L18 2 M17 7 H20",["Try a gesture"]),
+        ("M3 3 H21 V9 H3 Z M12 12 V22 L15 19 L17 23 L18.5 22 L17 18.5 H20 Z",["Hovering"]),
+        ("M4 3 H20 V8 H4 Z M12 11 A6 6 0 1 1 11.99 11 Z M12 14 V17 H14.5",["Hover delay"]),
+        ("M3 3 H14 V6 H3 Z M3 9 H21 V13 H3 Z M17 16 A3.5 3.5 0 1 1 16.99 16 Z M3 16 H11 M3 20 H9",["Detail delay"]),
+        ("M3 6 H7 V18 H3 Z M17 6 H21 V18 H17 Z M9 12 H15 M13 10 L15 12 L13 14",["Swipe distance"]),
+        ("M4 3 H20 V8 H4 Z M12 21 V12 M8 15 L12 11 L16 15 M5 21 H19",["Shortcut that opens the island"]),
+        ("M3 5 H10 V12 H3 Z M14 5 H21 V12 H14 Z M8 15 H16 V21 H8 Z",["Shortcut keys"]),
+        ("M3 7 H15 V17 H3 Z M6 10 H7 M9 10 H10 M12 10 H12.5 M6 14 H12 M20 5 V13 M16.5 9 H23.5",["New shortcut"]),
+        ("M3 4 H21 V20 H3 Z M3 8 H21 M12 11 A3 3 0 1 1 11.99 11 Z M12 9.5 V10.5 M12 17.5 V18.5 M7.5 14 H8.5 M15.5 14 H16.5",["Open settings"]),
+        ("M3 3 H9 V8 H3 Z M12 5.5 H21 M3 10 H9 V15 H3 Z M12 12.5 H21 M3 17 H9 V22 H3 Z M12 19.5 H21",["All MayBi shortcuts"]),
+        ("M12 3 L22 20 H2 Z M12 9 V14 M12 17 V17.2",["Shortcut check"]),
+        ("M2 6 H8 V18 H2 Z M16 6 H22 V18 H16 Z M10 9 L14 9 M12.5 7 L14.5 9 L12.5 11 M14 15 H10 M11.5 13 L9.5 15 L11.5 17",["Panel switching"]),
+        ("M4 2 H20 V6 H4 Z M7 12 H13 L17 16 V22 H7 Z M12 11 V8 M10 9.5 L12 7.5 L14 9.5",["Dragging files to the island"]),
+        ("M3 3 H15 V12 H3 Z M10 14 H21 V21 H10 Z M17 5 H21 V10 M21 5 L17 9",["Separate windows"]),
+        ("M3 3 H16 V16 H3 Z M7 12 V7 L12 6 V11 M14 12 V21 L16.5 18.5 L18.5 22 L20 21 L18 17.5 H21 Z",["Gestures on the album cover"]),
     ];
 
     internal static readonly IReadOnlyDictionary<string,string> ByRow=Drawn.SelectMany(picture=>picture.Rows.Select(row=>(row,picture.Outline)))

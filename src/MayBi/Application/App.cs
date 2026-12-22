@@ -36,6 +36,7 @@ public sealed partial class App : Application
     internal MayDockCoordinator? DesktopDock {get;private set;}
     internal WindowsShellController? WindowsShell {get;private set;}
     internal MayDockLibraryHotkey? LibraryHotkey {get;private set;}
+    internal SettingsHotkey? OpenSettingsHotkey {get;private set;}
     internal HotCornerController? HotCorners {get;private set;}
     internal ExplorerStyleController? ExplorerStyle { get; private set; }
     private nint explorerStyleFixtureWindow;
@@ -281,6 +282,7 @@ public sealed partial class App : Application
             ExplorerStyle = new ExplorerStyleController(this, explorerStyleFixtureWindow);
         if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);GameBoost=new GameBoostRuntime(this);}
         if(!diagnosticMode)LibraryHotkey=new MayDockLibraryHotkey(this);
+        if(!diagnosticMode)OpenSettingsHotkey=new SettingsHotkey(this);
         if(!diagnosticMode)HotCorners=new HotCornerController(this);
         if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"),persistSceneSettings:()=>Store.Save("settings",Settings));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;
             LiveLock=new LiveLockScreen(Settings,Wallpapers,Store.Log);SettingsChanged+=LiveLock.SettingsChanged;
@@ -604,6 +606,7 @@ public sealed partial class App : Application
         _ = ExplorerStyle.RestoreAsync();
         return saved;
     }
+    internal void ShowSettingsSearch(){ShowSettings();settingsWindow?.FocusSearch();}
     internal void ShowSettings(string category){ShowSettings();settingsWindow?.OpenCategory(category);}
     internal void OpenSetupLink(string link){ShowSettings();settingsWindow?.OpenIncomingSetup(link);}
     public void ShowSettings()
@@ -630,6 +633,7 @@ public sealed partial class App : Application
         Safe(()=>{desktopContextMenu?.Dispose();desktopContextMenu=null;});
         Safe(()=>WindowsShell?.Dispose());
         Safe(()=>LibraryHotkey?.Dispose());
+        Safe(()=>OpenSettingsHotkey?.Dispose());
         Safe(()=>HotCorners?.Dispose());
         Safe(()=>ExplorerStyle?.Dispose());
         Safe(()=>PinnedWindows?.Dispose());

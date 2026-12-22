@@ -39,7 +39,7 @@ public sealed partial class SettingsWindow
     private readonly TextBlock appearancePreviewName=UI.Text("",11);
     private readonly TextBlock appearancePreviewValue=UI.Text("",12);
     private readonly TextBlock appearancePreviewNote=UI.Text("",11);
-    private static bool UsesContextRail(string category)=>category is "Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory or "Ambience" || UsesGeometryPage(category)||UsesDesktopPreviewRail(category);
+    private static bool UsesContextRail(string category)=>category is "Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory or "Ambience" or "Controls" || UsesGeometryPage(category)||UsesDesktopPreviewRail(category);
     private Func<string>? activeAppearanceValue;
     private IslandSettingDemo? appearanceIsland;
     private AppearanceThemePreview? appearanceThemePreview;
@@ -285,7 +285,7 @@ public sealed partial class SettingsWindow
 
     private void ArrangeAppearanceRail(Grid workspace,double inset)
     {
-        bool showing=UsesContextRail(current);
+        bool showing=UsesContextRail(current)&&HasPagePreview(current);
         bool geometry=UsesGeometryPage(current);
         var (min,max)=PreviewHeightLimits(workspace);
         double requested=ComparingDesktopMenus?requestedDesktopMenuPreviewHeight:requestedPreviewHeight;

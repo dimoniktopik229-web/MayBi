@@ -17,6 +17,7 @@ internal sealed class SettingsTabStrip:Border
 {
     private sealed record Tab(Button Button,string Label,Action Select){internal bool Hidden;}
     private readonly StackPanel line=new(){Orientation=Orientation.Horizontal};
+    private readonly TextBlock keys=UI.Text("",11,SettingsTheme.Quiet);
     private readonly List<Tab> tabs=new();
     private readonly Button more;
     private int selected=-1;
@@ -28,7 +29,8 @@ internal sealed class SettingsTabStrip:Border
         more=Create("More¦tabs","section-tabs-more",OpenMenu);
         more.Visibility=Visibility.Collapsed;
         line.Children.Add(more);
-        Child=line;
+        keys.HorizontalAlignment=HorizontalAlignment.Right;keys.TextWrapping=TextWrapping.NoWrap;keys.Margin=new(12,0,2,4);keys.IsHitTestVisible=false;
+        Child=new Grid{Children={line,keys}};
         SizeChanged+=(_,args)=>{if(args.WidthChanged)Fit();};
         Loaded+=(_,_)=>Fit();
     }
@@ -110,7 +112,19 @@ internal sealed class SettingsTabStrip:Border
         }
         foreach(var tab in tabs)tab.Button.Visibility=kept.Contains(tab)?Visibility.Visible:Visibility.Collapsed;
         more.Visibility=overflow?Visibility.Visible:Visibility.Collapsed;
+        // The keys that open a tab stand at the end of the line when there is room for them.
+        keys.Text=Localization.Format("Ctrl + 1…{0}",Math.Min(9,shown.Length));
+        keys.Visibility=shown.Length>1&&!overflow&&widths.Values.Sum()+Width(keys)+16<=ActualWidth?Visibility.Visible:Visibility.Collapsed;
         fitting=false;
+    }
+
+    // Ctrl+1 opens the first tab, Ctrl+2 the second, and so on.
+    internal bool Open(int number)
+    {
+        var shown=tabs.Where(tab=>!tab.Hidden).ToArray();
+        if(number<1||number>shown.Length)return false;
+        shown[number-1].Select();
+        return true;
     }
 
     private void OpenMenu()

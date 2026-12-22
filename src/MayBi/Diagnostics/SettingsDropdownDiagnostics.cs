@@ -32,8 +32,7 @@ internal static class SettingsDropdownDiagnostics
                     (Category:"StartMenu",Label:"MayBi Start corner",Control:"MayBi Start corner",File:"StartMenu"),
                     (Category:"Appearance",Label:"Island shape",Control:"illustrated-control:shape",File:"Appearance"),
                     (Category:"IslandPet",Label:"Pet character",Control:"illustrated-control:character",File:"PetCharacter"),
-                    (Category:"IslandPet",Label:"Pet mood",Control:"illustrated-control:mood",File:"PetMood"),
-                    (Category:"Controls",Label:"Hotkey key",Control:"Hotkey key",File:"Hotkey")
+                    (Category:"IslandPet",Label:"Pet mood",Control:"illustrated-control:mood",File:"PetMood")
                 })
                 {
                     window.OpenCategory(target.Category);await Task.Delay(60);

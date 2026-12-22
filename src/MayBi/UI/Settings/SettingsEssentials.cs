@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -47,8 +48,43 @@ public sealed partial class SettingsWindow
     {
         if(showAllSwitch!=null && showAllSwitch.IsChecked!=Draft.SettingsShowAll)
             showAllSwitch.IsChecked=Draft.SettingsShowAll;
+        if(detailSwitch!=null)detailSwitch.SelectedIndex=Draft.SettingsShowAll?1:0;
         RefreshModeMenu();
     }
+    // "Simple / All" stands in the header of every page (owner's decision of 22 December).
+    private ComboBox? detailSwitch;
+    private ComboBox DetailSwitch()
+    {
+        detailSwitch=new ComboBox{ItemsSource=new[]{"Simple¦detail","All¦detail"},SelectedIndex=Draft.SettingsShowAll?1:0,ItemTemplate=Localization.OptionTemplate,
+            Style=SettingsChoiceMenu.SegmentsStyle,VerticalAlignment=VerticalAlignment.Center,ToolTip=Localization.Text("Simple hides rare settings. Search finds them all.")};
+        UI.LocalizedName(detailSwitch,"Settings detail");
+        AutomationProperties.SetAutomationId(detailSwitch,"top-detail-switch");
+        detailSwitch.SelectionChanged+=(_,_)=>
+        {
+            if(detailSwitch.SelectedIndex<0||detailSwitch.SelectedIndex==1==Draft.SettingsShowAll)return;
+            SetShowAllSettings(detailSwitch.SelectedIndex==1);
+        };
+        return detailSwitch;
+    }
+
+    // The pin keeps this window over the others while the look of a game or a browser is being tuned.
+    private Button PinWindowButton()
+    {
+        var pin=Icons.Button("settings-pin","Keep this window on top",()=>{},false,34);
+        pin.Tag=new CornerRadius(17);pin.BorderThickness=new(.7);pin.Margin=new(12,0,8,0);
+        AutomationProperties.SetAutomationId(pin,"top-pin-window");
+        MayFinderAppearance.Preserve(pin);
+        void Paint()
+        {
+            pin.Background=Accessibility.HighContrast?(Topmost?SystemColors.HighlightBrush:SystemColors.WindowBrush):Topmost?SettingsTheme.SelectionSurface:UI.Brush("#14FFFFFF");
+            pin.BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:Topmost?SettingsTheme.NeutralAccent:SettingsTheme.Line;
+            AutomationProperties.SetItemStatus(pin,Localization.Text(Topmost?"Selected":"Not selected"));
+        }
+        pin.Click+=(_,_)=>{Topmost=!Topmost;Paint();};
+        Paint();
+        return pin;
+    }
+
     private void SetShowAllSettings(bool value)
     {
         revealAllSettings=false;

@@ -122,7 +122,7 @@ public sealed partial class SettingsWindow : StableWindow
         DockPanel.SetDock(categoryBadge,Dock.Left);titleRow.Children.Add(categoryBadge);
         categoryHeading.VerticalAlignment=VerticalAlignment.Center;titleRow.Children.Add(categoryHeading);
         var headerTools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-        headerTools.Children.Add(ModeBar());headerTools.Children.Add(featureSwitchHost);Grid.SetRow(headerTools,1);Grid.SetColumn(headerTools,1);pageHeader.Children.Add(headerTools);
+        headerTools.Children.Add(PinWindowButton());headerTools.Children.Add(DetailSwitch());headerTools.Children.Add(ModeBar());headerTools.Children.Add(featureSwitchHost);Grid.SetRow(headerTools,1);Grid.SetColumn(headerTools,1);pageHeader.Children.Add(headerTools);
         Grid.SetColumnSpan(pageHeader,2);workspace.Children.Add(pageHeader);
         var scroll=UI.Scroll(column);scroll.Padding=new(0,0,0,20);form.Children.Add(scroll);Grid.SetRow(scroll,1);settingsScroll=scroll;InitializePinnedAmbientPreview(form,scroll);
         scroll.ScrollChanged+=(_,e)=>{if(ReferenceEquals(e.Source,scroll)&&e.VerticalChange!=0)CompactPreviewOnScroll(scroll.VerticalOffset);};
@@ -402,12 +402,21 @@ public sealed partial class SettingsWindow : StableWindow
             case StartPetCategory:StartPetSettings();break;
             case StartMenuAppearanceCategory:StartMenuAppearanceSettings();break;
             case "Launch":LaunchSettings();break;
+            case "Controls" when name=="Controls":ControlsPage();break;
             case "Controls":Interactions();break;
             case "Audio":AudioSettings();break;
             case "System":SystemSettings();break;
             case "AI":AiSettings();break;
         }
-        if(name!="Updates" && !UsesIllustratedSettings(name))
+        if(name=="Controls")
+        {
+            // Cards of its own: nothing here is regrouped, and gestures have no preview to attach.
+            if(page.Children.OfType<Border>().Any(section=>section.Tag is string))
+                page.Children.Add(CompactReset(()=>ResetPreferences(current),"category-reset"));
+            sectionIndexHost.Child=null;sectionIndexHost.Visibility=Visibility.Collapsed;
+            AttachPrecisePreviews([]);
+        }
+        else if(name!="Updates" && !UsesIllustratedSettings(name))
         {
             FilterSettingsCategory(name);
             if(PreferenceReset.Categories.TryGetValue(current,out var resetKeys) && resetKeys.Length>0)

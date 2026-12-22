@@ -230,6 +230,19 @@ internal static class SettingsControlsAudit
                         check($"{name}: scroll stays at {next:0} (is {scroll.VerticalOffset:0})",Math.Abs(scroll.VerticalOffset-next)<2);
                     }
                 }
+                if(id=="Controls")
+                {
+                    // The states a tab does not show by itself: a combination used twice, recording, and the list of shortcuts.
+                    void Press(string identity)=>Diagnostics.Descendants(window).OfType<Button>().First(b=>b.IsVisible&&UI.Identity(b)==identity).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var draft=(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+                    string key=draft.HotkeyKey;draft.HotkeyKey=draft.VisibilityHotkeyKey;
+                    window.OpenCategory(id);await Task.Delay(300);Press("section-tab:Global hotkey");await Task.Delay(200);Press("Hotkey key");await Task.Delay(300);window.UpdateLayout();
+                    Shot(window,Path.Combine(directory,id+"-conflict.png"));
+                    draft.HotkeyKey=key;
+                    window.OpenCategory(id);await Task.Delay(300);Press("Open");await Task.Delay(300);window.UpdateLayout();
+                    Shot(window,Path.Combine(directory,id+"-shortcuts.png"));
+                    window.OpenCategory(id);await Task.Delay(100);
+                }
             }
         }
         finally{File.WriteAllLines(Path.Combine(directory,"rows-without-art.txt"),SettingsWindow.RowsWithoutArt.Order());window.Close();}

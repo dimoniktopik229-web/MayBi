@@ -11,8 +11,8 @@ public sealed partial class SettingsWindow
 
     private static SettingsSearchItem ShortcutSetting(string id)=>id switch
     {
-        "Visibility"=>new("Hide or show the island","Controls","Hide or show the island","Visibility hotkey key",""),
-        "Tuck"=>new("Manual tuck shortcut","Controls","Manual tuck shortcut","Tuck hotkey key",""),
+        "Visibility"=>new("Hide or show the island","Visibility","Hide or show the island","Visibility hotkey key",""),
+        "Tuck"=>new("Manual tuck shortcut","Visibility","Manual tuck shortcut","Tuck hotkey key",""),
         "WindowsTaskbar"=>WindowsIntegrationTarget("windowsTaskbarKey") with {Title=WindowsTaskbarSection},
         "Library"=>new("Library shortcut","MayDock","Application library","Library shortcut key",""),
         "FocusDim"=>new("Focus dimming shortcut","Content","Focus sessions","Focus dimming shortcut key",""),
