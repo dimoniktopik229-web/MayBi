@@ -326,18 +326,18 @@ internal sealed partial class MayFinderEdgeMonitoring:StableWindow,IDisposable
         }
     }
     private static string CapacityText(long value)=>MayFinderRateText.Capacity(value);
+    internal static string MetricShape(string id)=>id switch
+    {
+        "cpu"=>"M6,6 H18 V18 H6 Z M9,9 H15 V15 H9 Z M9,2 V6 M15,2 V6 M9,18 V22 M15,18 V22 M2,9 H6 M2,15 H6 M18,9 H22 M18,15 H22",
+        "ram"=>"M3,6 H21 V16 H3 Z M6,9 H10 V13 H6 Z M14,9 H18 V13 H14 Z M5,16 V20 M9,16 V20 M15,16 V20 M19,16 V20",
+        // A board, cooling fan, bracket and PCIe contacts: not a monitor glyph.
+        "gpu"=>"M3,5 H21 V17 H3 Z M1,3 V20 H4 M6,17 V20 M9,17 V20 M12,17 V20 M16,17 V20 M19,17 V20 M12,7 A4,4 0 1 1 11.99,7 M12,9 V13 M10,11 H14 M18,8 V14",
+        "disk-activity"=>"M2,12 H6 L9,5 L12,19 L15,8 L18,12 H22",
+        _=>"M4,4 H20 V20 H4 Z M4,15 H20 M15,17 H17 M7,17 H8 M7,7 H17"
+    };
     private static FrameworkElement MetricIcon(string id,Brush ink)
     {
-        string geometry=id switch
-        {
-            "cpu"=>"M6,6 H18 V18 H6 Z M9,9 H15 V15 H9 Z M9,2 V6 M15,2 V6 M9,18 V22 M15,18 V22 M2,9 H6 M2,15 H6 M18,9 H22 M18,15 H22",
-            "ram"=>"M3,6 H21 V16 H3 Z M6,9 H10 V13 H6 Z M14,9 H18 V13 H14 Z M5,16 V20 M9,16 V20 M15,16 V20 M19,16 V20",
-            // A board, cooling fan, bracket and PCIe contacts: not a monitor glyph.
-            "gpu"=>"M3,5 H21 V17 H3 Z M1,3 V20 H4 M6,17 V20 M9,17 V20 M12,17 V20 M16,17 V20 M19,17 V20 M12,7 A4,4 0 1 1 11.99,7 M12,9 V13 M10,11 H14 M18,8 V14",
-            "disk-activity"=>"M2,12 H6 L9,5 L12,19 L15,8 L18,12 H22",
-            _=>"M4,4 H20 V20 H4 Z M4,15 H20 M15,17 H17 M7,17 H8 M7,7 H17"
-        };
-        return new Path{Data=Geometry.Parse(geometry),Stroke=ink,StrokeThickness=1.5,StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,Width=19,Height=19,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false};
+        return new Path{Data=Geometry.Parse(MetricShape(id)),Stroke=ink,StrokeThickness=1.5,StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,Width=19,Height=19,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false};
     }
     private static readonly ControlTemplate ButtonTemplate=(ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
     <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Button">

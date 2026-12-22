@@ -148,6 +148,8 @@
   "MonitorNetwork": true,
   "MonitorStorage": true,
   "MonitorProcesses": true,
+  "MonitorSensors": {},
+  "MonitorSeconds": 3,
   "HoverViews": [
     {
       "Id": "media",

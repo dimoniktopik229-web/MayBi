@@ -180,6 +180,7 @@ internal static class SelfTests
         MockupGapTests.Run((name,result)=>Test("Mockups: "+name,()=>Assert(result)));
         PageBehaviorTests.Run((name,result)=>Test("Page behaviour: "+name,()=>Assert(result)));
         PageFunctionTests.Run((name,result)=>Test("Page functions: "+name,()=>Assert(result)));
+        MonitorSensorTests.Run((name,result)=>Test("Island sensors: "+name,()=>Assert(result)));
         NotificationCenterTests.Run((name,result)=>Test("Notification center: "+name,()=>Assert(result)));
         ExternalNotificationDismissTests.Run((name,result)=>Test("Notification dismiss: "+name,()=>Assert(result)));
         OwnedPopupTests.Run((name,result)=>Test("Island popups: "+name,()=>Assert(result)));
