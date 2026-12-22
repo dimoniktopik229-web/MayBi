@@ -489,7 +489,11 @@ public sealed partial class SettingsWindow
     private void UpdateAppearanceRowVisibility()=>layoutAppearanceRows?.Invoke();
 
     private static Border CreateContextCard(AppearanceGroup group,FrameworkElement body,out Expander disclosure)
-        =>SectionFrame(group.Section,group.Title,group.Help,body,out disclosure);
+        =>SectionFrame(group.Section,group.Section switch
+        {
+            // Mockups v3-01: one or two words on each tab of "Position and size".
+            "Open panel"=>"Open¦tab","Hover preview"=>"Hover¦tab","Display"=>"Screen¦tab","Dock placement"=>"Side¦tab","Move & resize"=>"Move¦tab",_=>group.Title
+        },group.Help,body,out disclosure);
 
     private Border CreateAppearanceRow(AppearanceOption option,FrameworkElement control,Action select)
     {

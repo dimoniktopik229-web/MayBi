@@ -115,6 +115,7 @@ public sealed partial class SettingsWindow
         foreach(var anchor in body.Children.OfType<FrameworkElement>().ToArray())
         {
             if(anchor is StackPanel nested){DressRows(nested);continue;}
+            if(anchor is CheckBox {Template:var look}&&ReferenceEquals(look,HideTileTemplate))continue;
             string? name=anchor is CheckBox check?check.GetValue(RowNameProperty) as string
                 :anchor is Grid or DockPanel?SettingTree(anchor).OfType<FrameworkElement>()
                     .Select(part=>part is ArcDial dial?dial.Label:part.GetValue(RowNameProperty) as string).FirstOrDefault(label=>label is {Length:>0}):null;

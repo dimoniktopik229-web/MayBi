@@ -1890,7 +1890,7 @@
   "Enable open / close hotkey": "Включить горячую клавишу открытия/закрытия.",
   "Enable panel lyrics or choose Live lyrics for the closed dock.": "Включите панель «тексты песен» или выберите «Живые тексты песен» для закрытой дока.",
   "Enable the music widget to show playback controls.": "Включите музыкальный виджет, чтобы отобразить элементы управления воспроизведением.",
-  "Enable tuck shortcut": "Включить ярлык складки",
+  "Enable tuck shortcut": "Сворачивать клавишами",
   "Enable visibility shortcut": "Включить сочетание для показа",
   "Enable wake word on this PC": "Включить слово пробуждения на этом компьютере.",
   "Enable widgets in Settings.": "Включите виджеты в настройках.",
@@ -2351,7 +2351,7 @@
   "Maksimal": "Максимал",
   "Manage startup, updates, local data and app preferences.": "Управление запуском, обновлениями, локальными данными и настройками приложений.",
   "Manual hide cannot become an automatic tuck": "Ручное скрытие не может стать автоматической подкладкой.",
-  "Manual tuck shortcut": "Сочетание для сворачивания к краю",
+  "Manual tuck shortcut": "Свернуть к краю",
   "Maximize Settings": "Максимизировать настройки",
   "Maximize or restore": "Развернуть или восстановить",
   "Maximum": "Максимум",
@@ -3349,8 +3349,8 @@
   "Tuck above fullscreen apps": "Скрывать над полноэкранными приложениями",
   "Tuck above maximized apps": "Скрывать над развёрнутыми окнами",
   "Tuck above maximized/fullscreen apps": "Спрятать над развернутыми/полноэкранными приложениями",
-  "Tuck hotkey key": "Горячая клавиша подкладки",
-  "Tuck hotkey modifiers": "Модификаторы горячих клавиш Tuck",
+  "Tuck hotkey key": "Клавиша",
+  "Tuck hotkey modifiers": "Модификаторы",
   "TuckEdge": "TuckEdge",
   "Tucked edge height": "Высота видимого края",
   "Tucked · {s.TuckEdge:0} DIP": "Заправленный · {s.TuckEdge:0} DIP",
@@ -11115,5 +11115,6 @@
   "Widgets¦tab": "Виджеты",
   "Screen¦tab": "Экран",
   "Side¦tab": "У края",
-  "Move¦tab": "Перемещение"
+  "Move¦tab": "Перемещение",
+  "Open¦tab": "Открытая панель"
 }

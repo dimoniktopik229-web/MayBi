@@ -296,6 +296,8 @@ public sealed partial class SettingsWindow
             {
                 string identity=UI.Identity(control);
                 if((bool)control.GetValue(PrecisePreviewAttachedProperty))continue;
+                // Picture tiles carry their own art.
+                if(control is CheckBox {Template:var look}&&ReferenceEquals(look,HideTileTemplate))continue;
                 var definition=options.GetValueOrDefault(identity)??PanelSettingPreviews.FindDrive(current,title,identity)
                     ??PanelSettingPreviews.FindMonitoringOverride(current,title,identity);
                 bool SupportsSource(FrameworkElement item)=>SettingEffectPreview.Supports(item)||item is Button&&
