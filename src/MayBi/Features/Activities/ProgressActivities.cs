@@ -168,6 +168,8 @@ internal sealed class ProgressActivities : IDisposable
     internal bool Any=>Operations.Count>0;
     internal event Action? Changed;
     internal event Action<ProgressOperation>? Completed;
+    // A browser finished this file. Raised on the reader's thread.
+    internal event Action<string>? FileArrived;
     internal ProgressActivities(Dispatcher dispatcher)=>this.dispatcher=dispatcher;
 
     internal static ProgressOperation[] Merge(IReadOnlyDictionary<ProgressSource,ProgressOperation[]> sources)
@@ -197,7 +199,7 @@ internal sealed class ProgressActivities : IDisposable
         }
         if(browserOn&&downloads.Length>0)
         {
-            var reader=browser=new BrowserDownloads(downloads,current.Browser.Set);
+            var reader=browser=new BrowserDownloads(downloads,current.Browser.Set,arrived:path=>{if(!token.IsCancellationRequested)FileArrived?.Invoke(path);});
             Start(ProgressSource.Browser,current.Browser,now=>(reader.Poll(now,items=>Publish(ProgressSource.Browser,items,true,token:token)),null),
                 ()=>reader.Active?(Eco?1500:500):Timeout.Infinite,token);
         }
