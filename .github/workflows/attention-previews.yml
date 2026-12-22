@@ -9,6 +9,8 @@ on:
       - 'src/MayBi/Features/WindowsShell/WindowBorderController.cs'
       - 'src/MayBi/UI/Island/PrivacyDot.cs'
       - 'src/MayBi/Application/PrivacyDotPolicy.cs'
+      - 'src/MayBi/Features/Assistant/SparkScreen.cs'
+      - 'src/MayBi/Features/Assistant/AssistantOrb.Spark.cs'
       - 'src/MayBi/Diagnostics/AttentionPreviewDiagnostics.cs'
       - '.github/workflows/attention-previews.yml'
   workflow_dispatch:

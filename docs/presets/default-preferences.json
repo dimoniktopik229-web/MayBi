@@ -679,6 +679,8 @@
   "MayFinderRightCapsuleHeight": 0,
   "PetCharacter": "Spark",
   "PetProfiles": {},
+  "PetEyesFollowEvents": true,
+  "PetScreenCounts": true,
   "PetSparkFollowPointer": true,
   "PetSparkIdleMotion": true,
   "PetSparkAccessories": true,

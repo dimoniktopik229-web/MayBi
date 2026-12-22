@@ -44,10 +44,14 @@ internal sealed partial class AssistantOrb
         bool timerUrgent=countdownMood is PowerCountdownMood.Panic or PowerCountdownMood.Burst;
         surprised|=timerUrgent;
         happy|=scene&&sceneCue==PetCue.TimerFinished;
+        // An event colors only a resting, awake face; talking and the last timer seconds keep theirs.
+        bool resting=state==AssistantState.Idle&&!sleeping&&!timerUrgent;
+        bool screenFace=resting&&!screen.ShowsCounts&&screen.Face!=SparkFace.Calm;
+        surprised|=screenFace&&screen.Face==SparkFace.Notice;happy|=screenFace&&screen.Face==SparkFace.Ready;
         bool curious=hovered||preferences?.PetEditorMood=="Curious";
         if(asleep&&sleeping)happy=false;
         bool focused=state is AssistantState.Thinking or AssistantState.Error||scene&&sceneCue is PetCue.CpuPeak or PetCue.Search or PetCue.Drag;
-        Brush ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:state==AssistantState.Error?errorEdge:sparkAmber;
+        Brush ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:state==AssistantState.Error?errorEdge:screenFace?SparkFaceInk(screen.Face):sparkAmber;
         dc.PushTransform(new ScaleTransform(size/100,size/100));
         dc.PushTransform(new TranslateTransform((ActualWidth-size)/2*100/size,(ActualHeight-size)/2*100/size));
         bool headOnly=Presentation==PetPresentation.IslandHead&&!(scene&&sceneCue==PetCue.IslandWalk);
@@ -96,7 +100,10 @@ internal sealed partial class AssistantOrb
         string[] glyph=scene?SparkFaceGlyph(sceneCue):[];
         double symbolOpacity=glyph.Length==0?0:Math.Clamp(Math.Min((p-.16)/.14,(.88-p)/.14),0,1);
         if(timerUrgent)symbolOpacity=0;
-        dc.PushOpacity(1-symbolOpacity);
+        // Counts and the warning sign take the eyes' place, but never cover a scene's own symbol.
+        bool screenPicture=resting&&glyph.Length==0&&(screen.ShowsCounts||screen.Face==SparkFace.Alarm);
+        if(screenPicture)DrawSparkScreen(dc,screen,size<SparkBadgeSize);
+        dc.PushOpacity(screenPicture?0:1-symbolOpacity);
         for(int i=0;i<2;i++)
         {
             double x=i==0?45:55,h=sleeping?1.1:puzzled?(i==0?6.4:2.4):happy?4:surprised?7.2:focused?3.5:curious?(i==0?6.4:4):5.6;
