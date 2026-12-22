@@ -4,20 +4,37 @@
 No LLM and no network: graphify parses the code, this script links the map text to it.
 Result: <repo>/graphify-out/graph.json (ignored by git).
 
-    python tools/code-map/build.py [--repo PATH] [--map PATH] [--graphify EXE]
+    python tools/code-map/build.py [--repo PATH] [--map PATH] [--graphify EXE] [--background]
+
+Only one build runs at a time, and it shares graphify's own lock, so `graphify update` waits too.
+A failed or interrupted build puts the previous graph back.
 """
 import argparse
 import collections
+import contextlib
+import errno
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
+    import msvcrt
 
 HERE = Path(__file__).resolve().parent
 CODE_EXT = (".cs", ".cpp", ".h", ".xaml", ".json", ".ps1", ".py", ".yml", ".csproj", ".ico", ".md")
 PREFIX = "mapx_"
+# Requests left by a build or a graphify hook that found the lock taken (names from graphify.watch).
+PENDING = (".pending_full", ".pending_changes", ".pending_incremental")
+SNAPSHOT = "previous"     # copy of graphify-out's files from before the last build
+BUILDING = ".map-build"   # exists while a build runs; left behind only if it was killed
 
 
 class Graph:
@@ -193,33 +210,181 @@ def add_notes(g, folder, rel):
                 g.edge(note, target, "note_about", f"{rel}/NOTES.md", i)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--repo", type=Path, default=HERE.parents[1])
-    parser.add_argument("--map", type=Path, default=HERE.parents[1] / "docs" / "code-map")
-    parser.add_argument("--graphify", default="graphify")
-    args = parser.parse_args()
-    repo, folder = args.repo.resolve(), args.map.resolve()
-    exe = shutil.which(args.graphify)
-    if not exe:
-        sys.exit("graphify not found. Install: uv tool install graphifyy==0.9.129")
-    subprocess.run([exe, "extract", str(repo), "--code-only"], check=True)
+@contextlib.contextmanager
+def rebuild_lock(out, wait):
+    """The lock of graphify.watch._rebuild_lock: same file, same byte. Yields False if it is taken."""
+    path = out / ".rebuild.lock"
+    while True:
+        handle = open(path, "a+", encoding="utf-8")
+        try:
+            if fcntl:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                # The previous owner deletes the file on release: make sure this is still the live one.
+                taken = not path.exists() or os.fstat(handle.fileno()).st_ino != path.stat().st_ino
+            else:
+                handle.seek(4096)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                taken = False
+        except OSError as error:
+            if error.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                handle.close()
+                raise
+            taken = True
+        if not taken:
+            break
+        handle.close()
+        if not wait:
+            yield False
+            return
+        time.sleep(0.2)
+    try:
+        handle.seek(0)
+        handle.truncate()
+        handle.write(f"{os.getpid()}\n")
+        handle.flush()
+        yield True
+    finally:
+        if fcntl:
+            path.unlink(missing_ok=True)
+            handle.close()
+        else:
+            handle.seek(4096)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            handle.close()
+            with contextlib.suppress(OSError):
+                path.unlink()
 
-    path = repo / "graphify-out" / "graph.json"
+
+def replace(source, target):
+    """os.replace, but Windows refuses while someone reads the target, so try for a few seconds."""
+    for attempt in range(20):
+        try:
+            return os.replace(source, target)
+        except PermissionError:
+            if attempt == 19:
+                raise
+            time.sleep(0.5)
+
+
+def state_files(folder):
+    """The graph and what graphify keeps next to it. The manifest must match the graph."""
+    skip = {".rebuild.lock", BUILDING, "build.log", *PENDING}
+    return [f for f in folder.iterdir() if f.is_file() and f.name not in skip]
+
+
+def save_snapshot(out):
+    fresh = out / (SNAPSHOT + ".new")
+    shutil.rmtree(fresh, ignore_errors=True)
+    fresh.mkdir()
+    for f in state_files(out):
+        shutil.copy2(f, fresh / f.name)
+    shutil.rmtree(out / SNAPSHOT, ignore_errors=True)
+    replace(fresh, out / SNAPSHOT)
+
+
+def restore_snapshot(out):
+    saved = out / SNAPSHOT
+    if not (saved / "graph.json").exists():
+        return False
+    names = {f.name for f in state_files(saved)}
+    for f in state_files(out):
+        if f.name not in names:
+            f.unlink()
+    for name in names:
+        shutil.copy2(saved / name, out / (name + ".tmp"))
+        replace(out / (name + ".tmp"), out / name)
+    return True
+
+
+def build(exe, repo, folder, out):
+    # Dedup can make a correct graph a few nodes smaller than the one a graphify hook wrote.
+    subprocess.run([exe, "extract", str(repo), "--code-only", "--allow-dedup-shrink"], check=True)
+
+    path = out / "graph.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     g = Graph(data)
     rel = folder.relative_to(repo).as_posix() if folder.is_relative_to(repo) else folder.as_posix()
     add_map(g, folder, rel)
     add_settings(g, repo)
     add_notes(g, folder, rel)
-    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-
     added = sum(n.get("_origin") == "map" for n in data["nodes"])
     links = sum(e.get("_origin") == "map" for e in data["links"])
+    if not added or not links:
+        raise RuntimeError("no map nodes or links were added")
+    draft = out / "graph.json.tmp"
+    draft.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    replace(draft, path)
+
     print(f"map: added {added} nodes and {links} links to {path}")
     if g.missing:
         print(f"map: {len(g.missing)} names from the map are not in this code, e.g. "
               + ", ".join(list(g.missing)[:8]))
+
+
+def safe_build(exe, repo, folder, out):
+    """Build under the lock. On failure or after a killed build, go back to the previous graph."""
+    marker = out / BUILDING
+    if marker.exists():
+        print("map: the last build was interrupted, "
+              + ("previous graph restored" if restore_snapshot(out) else "no previous graph to restore"))
+    save_snapshot(out)
+    marker.touch()
+    try:
+        build(exe, repo, folder, out)
+    except BaseException:
+        if restore_snapshot(out):
+            print("map: build failed, previous graph restored", file=sys.stderr)
+        marker.unlink()
+        raise
+    marker.unlink()
+
+
+def run_in_background(out):
+    """Start this script again without a window and return at once. Used by git hooks."""
+    command = [sys.executable, str(Path(__file__).resolve()),
+               *(a for a in sys.argv[1:] if a != "--background"), "--no-wait"]
+    with open(out / "build.log", "w", encoding="utf-8") as log:
+        options = dict(stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                       env={**os.environ, "PYTHONUTF8": "1", "PYTHONUNBUFFERED": "1"})
+        if os.name != "nt":
+            subprocess.Popen(command, start_new_session=True, **options)
+            return
+        flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+        try:
+            subprocess.Popen(command, creationflags=flags | subprocess.CREATE_BREAKAWAY_FROM_JOB, **options)
+        except OSError:
+            subprocess.Popen(command, creationflags=flags, **options)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--repo", type=Path, default=HERE.parents[1])
+    parser.add_argument("--map", type=Path, default=HERE.parents[1] / "docs" / "code-map")
+    parser.add_argument("--graphify", default="graphify")
+    parser.add_argument("--background", action="store_true", help="return at once, log to graphify-out/build.log")
+    parser.add_argument("--no-wait", action="store_true", help="if a build is running, let it repeat instead")
+    args = parser.parse_args()
+    repo, folder = args.repo.resolve(), args.map.resolve()
+    exe = shutil.which(args.graphify)
+    if not exe:
+        sys.exit("graphify not found. Install: uv tool install graphifyy==0.9.129")
+    out = repo / "graphify-out"
+    out.mkdir(exist_ok=True)
+    if args.background:
+        return run_in_background(out)
+
+    pending = [out / name for name in PENDING]
+    # Ask first, then try the lock: whoever holds it sees the request before or after releasing it.
+    pending[0].touch()
+    while any(p.exists() for p in pending):
+        with rebuild_lock(out, wait=not args.no_wait) as mine:
+            if not mine:
+                print("map: another build is running, it will run once more")
+                return
+            while any(p.exists() for p in pending):
+                for p in pending:
+                    p.unlink(missing_ok=True)
+                safe_build(exe, repo, folder, out)
 
 
 if __name__ == "__main__":
