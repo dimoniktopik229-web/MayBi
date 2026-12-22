@@ -121,7 +121,7 @@ public sealed partial class SettingsWindow
         string place=CategoryTitle(SidebarPlace(id));
         string path=id=="Home"?Localization.Text("Overview and quick access"):group.Key==null?place:Localization.Text(SidebarLabelKey(group.Label))+"  ›  "+place;
         ShowBreadcrumb(path);
-        var art=CatalogPicture(id=="Home"?"group-home":group.Key==null?"page-"+id:"group-"+SidebarGroupPicture(group.Key));
+        var art=id=="Home"?CatalogPicture("group-home"):CatalogPicture("tile-"+SidebarPlace(id))??CatalogPicture(group.Key==null?"page-"+id:"group-"+SidebarGroupPicture(group.Key));
         categoryBadge.Child=art==null?null:CatalogImage(art,30,30);
         categoryBadge.Visibility=art==null?Visibility.Collapsed:Visibility.Visible;
         if(ThemeTabs.Any(tab=>tab.Id==id))pageTabsHost.Content=ThemeTabStrip(id);

@@ -125,9 +125,10 @@ public sealed partial class SettingsWindow
             DockPanel.SetDock(ending,Dock.Right);
             line.Children.Add(ending);
         }
-        var art=CatalogPicture(picture);
-        // A page shows a small scene of itself, wider than an icon so it reads at a glance; a top row shows its badge.
-        bool scene=art!=null&&picture!.StartsWith("page-",StringComparison.Ordinal);
+        // Mockup v3: a page is a coloured tile with a white glyph; the small scene stays only where no tile is drawn.
+        var badge=picture!=null&&picture.StartsWith("page-",StringComparison.Ordinal)?CatalogPicture("tile-"+picture["page-".Length..]):null;
+        var art=badge??CatalogPicture(picture);
+        bool scene=badge==null&&art!=null&&picture!.StartsWith("page-",StringComparison.Ordinal);
         FrameworkElement glyph=art!=null?CatalogImage(art,scene?46:26,scene?30:26):NavigationGlyph(image,fallback,16);
         glyph.HorizontalAlignment=HorizontalAlignment.Center;
         var tile=new Border{Tag=SidebarTileTag,Width=scene?46:26,Height=scene?30:26,CornerRadius=new(scene?7:8),Background=art!=null?Brushes.Transparent:ink.Tile,Child=glyph,
