@@ -48,6 +48,29 @@ internal static class ClosedClockDiagnostics
             }
             Capture($"closed-clock-{position.ToLowerInvariant()}-{(music?"music":"idle")}-{width:0}");
         }
+        // The weather on the ordinary narrow island and on the wide one, for every clock position.
+        s.ClosedMediaContent="None";s.WeatherOnClosed=true;s.WeatherLatitude=38.56;s.WeatherLongitude=68.78;
+        typeof(WeatherService).GetProperty("Cached",flags)!.SetValue(app.Weather,new WeatherSnapshot{Key=WeatherService.Key(s),Updated=DateTimeOffset.UtcNow,Temperature=22,Code=2,Day=true});
+        foreach(double width in new[]{228d,400d})
+        foreach(string position in Settings.ClosedClockPositions)
+        {
+            s.Width=width;s.ClosedClockPosition=position;app.ChangeSettings();island.Collapse();
+            for(int i=0;i<3;i++){await Task.Delay(120);app.PublishUpdate(RuntimeChange.All);island.UpdateLayout();}
+            string name=position+"/"+width;var c=Bounds(clock);
+            check("The weather is on the closed island "+name,date.IsVisible);
+            if(date.IsVisible)
+            {
+                var d=Bounds(date);check("The weather keeps clear of the clock "+name,d.Right<=c.Left+.5 || d.Left>=c.Right-.5);
+                date.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));check($"The weather is not cut {name} ({date.DesiredSize.Width-date.Margin.Right:0.0} of {d.Width:0.0})",date.DesiredSize.Width-date.Margin.Right<=d.Width+.5);
+                var head=Field<Border>("assistantHeaderSpace");if(head.IsVisible)check("The weather keeps clear of the character "+name,d.Right<=Bounds(head).Left+.5);
+            }
+            Capture($"closed-weather-{position.ToLowerInvariant()}-{width:0}");
+            var sample=new IslandProfilePreview(s,false).Closed(width,s.Height,s.PanelWidth,true,(w,h,on)=>throw new InvalidOperationException());
+            sample.Measure(new(width,s.Height));sample.Arrange(new(0,0,width,s.Height));sample.UpdateLayout();
+            var bmp=new RenderTargetBitmap((int)width,(int)Math.Ceiling(s.Height),96,96,PixelFormats.Pbgra32);bmp.Render(sample);
+            var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bmp));using(var file=File.Create(Path.Combine(directory,$"closed-weather-settings-{position.ToLowerInvariant()}-{width:0}.png")))encoder.Save(file);
+        }
+        s.WeatherOnClosed=false;
         // Exercise the shared glass theme separately from the placement matrix above.
         // RenderTargetBitmap captures WPF content, not the separate native backdrop.
         s.MayFinderStyle="Glass";s.CollapsedSameColor=null;s.Width=400;s.ClosedClockPosition="Left";s.ClosedMediaContent="None";

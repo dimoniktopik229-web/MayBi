@@ -73,10 +73,12 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
         header.ColumnDefinitions.Add(new());
         for(int i=0;i<3;i++)header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         container.Children.Add(header);
+        double characterSpace=0;
         if(islandCharacter)
         {
             double size=IslandPanelPresentation.CharacterSize(height);
-            header.ColumnDefinitions.Add(new(){Width=new(size+9)});
+            characterSpace=size+9;
+            header.ColumnDefinitions.Add(new(){Width=new(characterSpace)});
             var orb=new AssistantOrb{PreviewSettings=settings,Character=settings.PetCharacter,PreviewMode=true,Width=size,Height=size,TrackPointerLocally=false,ReduceMotion=true,SparkHeadMagnification=AssistantOrb.IslandHeadMagnification};
             var character=IslandPanelPresentation.ClosedCharacter(orb,noCommand);
             character.Width=character.Height=character.MinHeight=size;
@@ -122,6 +124,23 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             }
             Grid.SetColumn(summary,1);
             header.Children.Add(summary);
+        }
+        else if(visibleClock&&settings.WeatherOnClosed)
+        {
+            string degrees=IslandPanelPresentation.ClosedDegrees(WeatherPresentation.FromCelsius(22,settings.WeatherUnits));
+            var room=ClosedClockLayout.Weather(slot,header.Width,clockWidth,characterSpace,ClosedClockLayout.WeatherWidth(degrees,Accessibility.TextScale));
+            if(room.Visible)
+            {
+                var caption=UI.Text("",11,UI.Muted);
+                caption.Background=backing;
+                caption.TextWrapping=TextWrapping.NoWrap;
+                caption.ClipToBounds=true;
+                IslandPanelPresentation.PlaceClosedWeather(caption,room,characterSpace);
+                IslandPanelPresentation.PaintClosedWeather(caption,2,true,degrees,
+                    Accessibility.HighContrast?SystemColors.WindowTextBrush:ThemeInk.LightAt(container)?ThemeInk.Remap(UI.Brush("#E5E8ED"),ThemeInk.Role.Ink):UI.Brush("#E5E8ED"));
+                Grid.SetColumnSpan(caption,header.ColumnDefinitions.Count);
+                header.Children.Add(caption);
+            }
         }
         else if(visibleClock&&settings.ShowDate&&ClosedClockLayout.Date(slot,header.Width,clockWidth) is {Visible:true} date)
         {
