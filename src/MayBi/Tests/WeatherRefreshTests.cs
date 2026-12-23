@@ -153,9 +153,11 @@ internal static class WeatherRefreshTests
         test("Weather is in use only where Feature usage shows it",()=>
         {
             var s=new Settings{WeatherLatitude=1,WeatherLongitude=2,HoverFollowsWidgets=false};s.Normalize();
+            s.PetScreenWeather=false;
             Assert(App.WeatherInUse(s),"Enabled weather widget");
             s.Widgets.Single(w=>w.Id=="weather").Enabled=false;Assert(App.WeatherInUse(s),"Enabled weather hover page");
             s.HoverPeek=false;Assert(!App.WeatherInUse(s),"Hover previews off");
+            s.PetScreenWeather=true;s.PetCharacter="Spark";Assert(App.WeatherInUse(s),"Weather on Spark's screen keeps its forecast current");s.PetScreenWeather=false;
             s.HoverPeek=true;s.HoverViews.Single(v=>v.Id=="weather").Enabled=false;Assert(!App.WeatherInUse(s),"Weather hidden everywhere");
             MayFinderSlotSettings.Select(s,"Weather");Assert(App.WeatherInUse(s),"Weather left capsule keeps its forecast current without a widget");
             s.MayFinderTrafficEnabled=false;Assert(!App.WeatherInUse(s),"Hidden left capsule does not refresh weather");
