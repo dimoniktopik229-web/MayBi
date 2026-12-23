@@ -226,7 +226,8 @@ internal sealed class ActivityCapsuleSurface:IDisposable
                 // A new text marks only itself; without this the row would answer with the size of the previous one.
                 row.InvalidateMeasure();Body.InvalidateMeasure();
                 Body.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));Body.InvalidateMeasure();
-                need=Math.Clamp(Math.Ceiling(Body.DesiredSize.Width/4)*4,JoinedWidth,JoinedMaximum);
+                // Two points of room: a rounded size a hair below the real one would cut the last letters.
+                need=Math.Clamp(Math.Ceiling((Body.DesiredSize.Width+2)/4)*4,JoinedWidth,JoinedMaximum);
             }
             ProgressLine.Width=joined?need-2*(SurfaceBorder.CapsuleShoulderPadding+10):CapsuleWidth-20;
             return need;

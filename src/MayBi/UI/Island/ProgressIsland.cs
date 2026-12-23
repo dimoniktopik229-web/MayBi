@@ -31,6 +31,7 @@ public sealed partial class OverlayWindow
     private Action? refreshProgressFormats;
     private readonly Dictionary<string,TransferView> progressViews=new(StringComparer.Ordinal);
     private readonly Dictionary<string,ProgressOperationState> progressStates=new(StringComparer.Ordinal);
+<<<<<<< HEAD
     // Copying and downloads that the person moved to the capsule, or hid, do not take the island.
     private IReadOnlyList<ProgressOperation> IslandTransfers=>ContentPlaces.Transfers(app.Settings,app.Progress?.Operations??Array.Empty<ProgressOperation>(),ContentPlaces.Island);
     // A recording, an event, the battery: anything sent to the island that it does not draw by itself.
@@ -46,6 +47,11 @@ public sealed partial class OverlayWindow
     internal bool ClosedRowActive=>ClosedProgressActive||ClosedContent!=null;
     internal bool ClosedProgressActive=>IslandTransfers.Count>0&&app.Notifications.Current==null&&!FeedbackVisible&&!ClosedVoiceActivity&&ActiveCountdown()==null;
     internal string ClosedProgressText=>ClosedTransferText(IslandTransfers);
+=======
+    internal bool ClosedProgressActive=>app.Progress?.Any==true&&app.Notifications.Current==null&&!FeedbackVisible&&!ClosedVoiceActivity&&ActiveCountdown()==null;
+    internal string ClosedProgressText=>ClosedTransferText(app.Progress?.Operations??Array.Empty<ProgressOperation>());
+    internal double ProgressStripValue=>progressFill.RenderTransform is ScaleTransform scale?scale.ScaleX:0;
+>>>>>>> claude/progress-bars-look
     internal bool ProgressStripVisible=>progressTrack.Visibility==Visibility.Visible;
     private bool ProgressPeekWanted=>IslandTransfers.Count>0;
     // While something is transferring (or has just ended), hovering shows the transfers alone.
@@ -347,8 +353,9 @@ public sealed partial class OverlayWindow
         internal void Set(double value)
         {
             if(value==target)return;
+            // The finished animation keeps holding its last value: a stopped one could leave the line drawn at the old place.
             double from=scale.ScaleX;target=value;scale.BeginAnimation(ScaleTransform.ScaleXProperty,null);scale.ScaleX=value;
-            if(Fill.IsVisible&&Motion.Enabled)scale.BeginAnimation(ScaleTransform.ScaleXProperty,new DoubleAnimation(from,value,TimeSpan.FromMilliseconds(450)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop});
+            if(Fill.IsVisible&&Motion.Enabled)scale.BeginAnimation(ScaleTransform.ScaleXProperty,new DoubleAnimation(from,value,TimeSpan.FromMilliseconds(450)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});
         }
     }
 
@@ -362,7 +369,7 @@ public sealed partial class OverlayWindow
         {
             InvalidateVisual();if(value==target)return;
             double from=(double)GetValue(ValueProperty);target=value;BeginAnimation(ValueProperty,null);SetValue(ValueProperty,value);
-            if(IsVisible&&Motion.Enabled)BeginAnimation(ValueProperty,new DoubleAnimation(from,value,TimeSpan.FromMilliseconds(450)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop});
+            if(IsVisible&&Motion.Enabled)BeginAnimation(ValueProperty,new DoubleAnimation(from,value,TimeSpan.FromMilliseconds(450)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});
         }
         protected override void OnRender(DrawingContext drawing)
         {

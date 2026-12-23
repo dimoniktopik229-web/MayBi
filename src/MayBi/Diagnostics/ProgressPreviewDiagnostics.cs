@@ -24,7 +24,7 @@ internal static class ProgressPreviewDiagnostics
         void Set(ProgressSource source,params ProgressOperation[] items)=>app.Progress!.Publish(source,items,false);
         async Task Hover(string file){overlay.PreviewActivity();await Task.Delay(1200);Save(overlay,Path.Combine(directory,file));overlay.Collapse();await Task.Delay(700);}
         Set(ProgressSource.Steam,game);await Task.Delay(700);
-        check("Closed island shows the transfer progress",overlay.ProgressStripVisible&&overlay.ClosedProgressText=="63\u00a0% · Cyberpunk 2077");
+        check("Closed island shows the transfer progress: "+overlay.ProgressStripVisible+", "+overlay.ClosedProgressText,overlay.ProgressStripVisible&&overlay.ClosedProgressText=="63\u00a0% · Cyberpunk 2077");
         Save(overlay,Path.Combine(directory,"island-closed.png"));
         overlay.PreviewActivity();await Task.Delay(1200);
         check("Hover shows only the transfers while they run",overlay.PeekPage=="progress"&&overlay.HoverDeckIds.Length==1);
@@ -37,11 +37,17 @@ internal static class ProgressPreviewDiagnostics
         await Hover("island-hover-states-tiles.png");
         app.Settings.ProgressTiles=false;await Hover("island-hover-states-list.png");
         Set(ProgressSource.Steam);Set(ProgressSource.Browser);Set(ProgressSource.Copy);await Task.Delay(500);
+        async Task Settled(double value,string name)
+        {
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            while(clock.ElapsedMilliseconds<1500&&(clock.ElapsedMilliseconds<600||Math.Abs(overlay.ProgressStripValue-value)>.005))await Task.Delay(50);
+            check(FormattableString.Invariant($"The line of the {name} reaches {value} in {clock.ElapsedMilliseconds} ms, now {overlay.ProgressStripValue:0.###}"),Math.Abs(overlay.ProgressStripValue-value)<=.005);
+        }
         overlay.DiagnosticFeedFeedback(false,62);await Task.Delay(600);
         check("Volume shows on the closed island itself",overlay.ProgressStripVisible&&(overlay.DiagnosticVolumeIndicators?.VisibleCount??0)<System.Windows.Forms.Screen.AllScreens.Length);
         Save(overlay,Path.Combine(directory,"island-volume.png"));
-        overlay.DiagnosticFeedFeedback(false,62,true);await Task.Delay(600);Save(overlay,Path.Combine(directory,"island-volume-muted.png"));
-        overlay.DiagnosticFeedFeedback(true,70);await Task.Delay(600);Save(overlay,Path.Combine(directory,"island-brightness.png"));await Task.Delay(2300);
+        overlay.DiagnosticFeedFeedback(false,62,true);await Settled(0,"muted sound");Save(overlay,Path.Combine(directory,"island-volume-muted.png"));
+        overlay.DiagnosticFeedFeedback(true,70);await Settled(.7,"brightness");Save(overlay,Path.Combine(directory,"island-brightness.png"));await Task.Delay(2300);
         await ActivityCapsule(app,overlay,directory,check);
         overlay.DiagnosticBanners=true;
         app.Notifications.Post(new Settings{ExternalNotifications=true},new("external","Анна","Скинь, пожалуйста, фото с выходных, хочу показать маме до вечера",null,"Telegram"),false,_=>{},DateTimeOffset.UtcNow);
