@@ -12,6 +12,38 @@ namespace MayBi;
 // Issue #3: renders the real closed dock for each clock position, idle and with music, at 400 and 600 px.
 internal static class ClosedClockDiagnostics
 {
+    // The opened player and the mini player on black, on the colours of the cover and on the cover itself.
+    private static async Task PlayerBackgrounds(App app,OverlayWindow island,Action<string> capture,Action<string,bool> check)
+    {
+        var s=app.Settings;s.CompactLayout=true;s.HoverPeek=true;foreach(var widget in s.Widgets)if(widget.Id=="media")widget.Enabled=true;
+        var artwork=typeof(MediaService).GetProperty(nameof(MediaService.Artwork))!;var before=artwork.GetValue(app.Media);
+        ImageSource Cover(string sky,string glow,string water)
+        {
+            var picture=new DrawingGroup();
+            using(var draw=picture.Open())
+            {
+                draw.DrawRectangle(new LinearGradientBrush(((SolidColorBrush)UI.Brush(sky)).Color,((SolidColorBrush)UI.Brush(glow)).Color,90),null,new Rect(0,0,80,44));
+                draw.DrawRectangle(new LinearGradientBrush(((SolidColorBrush)UI.Brush(glow)).Color,((SolidColorBrush)UI.Brush(water)).Color,90),null,new Rect(0,44,80,36));
+                draw.DrawRectangle(UI.Brush("#101418"),null,new Rect(0,41,80,5));
+            }
+            picture.Freeze();var image=new DrawingImage(picture);image.Freeze();return image;
+        }
+        var surface=(IslandSurface)typeof(OverlayWindow).GetField("surface",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(island)!;
+        foreach(var (name,cover) in new[]{("sunset",Cover("#0E86A8","#F0784A","#0B3E52")),("snow",Cover("#FFFFFF","#F4F6FA","#DCE6F0"))})
+        foreach(string look in new[]{"black","colors","cover"})
+        {
+            artwork.SetValue(app.Media,cover);s.AlbumAccent=look=="colors";s.AlbumCoverBackdrop=look=="cover";app.ChangeSettings();
+            island.Collapse();await Task.Delay(300);check("The closed island has no cover behind it: "+name+"/"+look,surface.AlbumCover==null);
+            island.PreviewActivity();await Task.Delay(900);app.PublishUpdate(RuntimeChange.All);await Task.Delay(300);
+            check("The mini player background follows the choice: "+name+"/"+look+" ("+island.PeekPage+")",island.PeekPage=="media"&&(surface.AlbumCover!=null)==(look=="cover"));
+            capture($"player-mini-{name}-{look}");
+            island.Reveal(false);island.SelectPage("media",false);await Task.Delay(900);app.PublishUpdate(RuntimeChange.All);await Task.Delay(300);
+            check("The opened player background follows the choice: "+name+"/"+look,island.ActivePage=="media"&&(surface.AlbumCover!=null)==(look=="cover"));
+            capture($"player-open-{name}-{look}");
+            island.SelectPage("focus",false);await Task.Delay(400);check("Other pages keep their background: "+name+"/"+look,surface.AlbumCover==null);
+        }
+        s.AlbumAccent=s.AlbumCoverBackdrop=false;artwork.SetValue(app.Media,before);app.ChangeSettings();island.Collapse();await Task.Delay(300);
+    }
     internal static async Task Run(App app,OverlayWindow island,string directory,Action<string,bool> check)
     {
         const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
@@ -71,6 +103,7 @@ internal static class ClosedClockDiagnostics
             var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bmp));using(var file=File.Create(Path.Combine(directory,$"closed-weather-settings-{position.ToLowerInvariant()}-{width:0}.png")))encoder.Save(file);
         }
         s.WeatherOnClosed=false;
+        await PlayerBackgrounds(app,island,Capture,check);
         // Exercise the shared glass theme separately from the placement matrix above.
         // RenderTargetBitmap captures WPF content, not the separate native backdrop.
         s.MayFinderStyle="Glass";s.CollapsedSameColor=null;s.Width=400;s.ClosedClockPosition="Left";s.ClosedMediaContent="None";

@@ -6,6 +6,7 @@ on:
     paths:
       - 'src/MayBi/UI/Island/ClosedClockLayout.cs'
       - 'src/MayBi/UI/Island/IdleDock.cs'
+      - 'src/MayBi/Motion/CoverBackdrop.cs'
       - 'src/MayBi/Diagnostics/ClosedClockDiagnostics.cs'
       - '.github/workflows/closed-clock-previews.yml'
 
@@ -46,7 +47,7 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'previews'
-          Get-ChildItem -Path $out -Filter 'closed-weather-*.png' -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+          Get-ChildItem -Path $out -Filter '*.png' -ErrorAction SilentlyContinue | Where-Object Name -match '^(closed-weather|player)-' | Sort-Object Name | ForEach-Object {
             $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
             Write-Output "PREVIEW-BEGIN $($_.Name)"
             for ($i = 0; $i -lt $text.Length; $i += 3000) { Write-Output ("PREVIEW|" + $text.Substring($i, [Math]::Min(3000, $text.Length - $i))) }
