@@ -93,7 +93,7 @@ public sealed partial class SettingsWindow
         string[] icons=["Waveform","Artwork","None"],contents=["Title","Waveform","Lyrics","None"];
         void SyncBoxes(){syncing=true;icon.SelectedIndex=Array.IndexOf(icons,s.ClosedMediaIcon);content.SelectedIndex=Array.IndexOf(contents,s.ClosedMediaContent);syncing=false;}
         var closed=StageTiles("Closed media looks",ClosedMusicLooks.Select(look=>(look.Title,look.Note,
-            (FrameworkElement)MusicPicture(136,.8,()=>{var sample=PreferenceReset.CloneOf(s);Choose(sample,look);return ClosedMusic(sample,out _);}),
+            (FrameworkElement)MusicPicture(136,.8,()=>{var sample=PreferenceReset.CloneOf(s);Choose(sample,look);if(look.Content=="None")sample.ShowDate=false;return ClosedMusic(sample,out _);}),
             (Func<bool>)(()=>Chosen(look)),(Action)(()=>{Choose(s,look);SyncBoxes();ShowMusicStage();}))).ToArray());
         closed.Columns=2;
         var closedTiles=closed.Children.OfType<Button>().ToArray();

@@ -316,6 +316,7 @@ public sealed partial class SettingsWindow
         }
         var stage=new Border{Height=417,CornerRadius=new(24),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=PetStudio.EmbeddedStageSurface(),
             ClipToBounds=true,Child=new Grid{Children={dark,light,side,rim,top,orb,snore,chip,stroke}}};
+        ((Grid)stage.Child).Children.Add(PetStageTools(stage,orb,s));
         AutomationProperties.SetAutomationId(stage,"pet-stage");
         MayFinderAppearance.Preserve(stage);
 
@@ -332,6 +333,41 @@ public sealed partial class SettingsWindow
 
         petReveal=id=>{if(rowGroup.TryGetValue(id,out var group))Show(group);};
         Show(groups.ContainsKey(petTab)?petTab:"character");
+    }
+
+    // Mockup v3-4: the same three preview buttons as on the other pages, in the corner of the pet's own stage.
+    private Border PetStageTools(Border stage,AssistantOrb orb,Settings draft)
+    {
+        Button Tool(string label,string glyph,string id,Action action,string? filled=null)
+        {
+            var button=UI.CaptionButton(label,action);button.Content=PreviewToolGlyph(glyph,filled);button.ToolTip=Localization.Text(label);
+            button.Background=UI.Brush("#14FFFFFF");button.BorderThickness=new(0);button.Padding=new(7,3,7,3);button.MinHeight=28;button.Tag=new CornerRadius(9);button.Margin=new(2,0,2,0);
+            AutomationProperties.SetAutomationId(button,id);
+            return button;
+        }
+        void Compare(bool saved){orb.PreviewSettings=saved?app.Settings:draft;orb.Character=(saved?app.Settings:draft).PetCharacter;orb.ApplyPetSettings();}
+        var compare=Tool("Hold to compare with saved settings","M10,3.4 H14.2 A2.4,2.4 0 0 1 16.6,5.8 V14.2 A2.4,2.4 0 0 1 14.2,16.6 H10 M10,1.4 V18.6","pet-compare",()=>{},
+            "M10,3.4 H5.8 A2.4,2.4 0 0 0 3.4,5.8 V14.2 A2.4,2.4 0 0 0 5.8,16.6 H10 Z");
+        compare.PreviewMouseLeftButtonDown+=(_,_)=>Compare(true);
+        compare.PreviewMouseLeftButtonUp+=(_,_)=>Compare(false);
+        compare.LostMouseCapture+=(_,_)=>Compare(false);
+        compare.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Space)Compare(true);};
+        compare.PreviewKeyUp+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Space)Compare(false);};
+        compare.LostKeyboardFocus+=(_,_)=>Compare(false);
+        double full=stage.Height;
+        var collapse=Tool("Collapse preview","M3.4,3.4 H16.6 M10,17 V7.6 M5.8,11.6 L10,7.4 14.2,11.6","pet-collapse",()=>{});
+        collapse.Click+=(_,_)=>
+        {
+            bool small=stage.Height<full;stage.Height=small?full:150;
+            string label=small?"Collapse preview":"Show preview";
+            UI.LocalizedName(collapse,label);collapse.ToolTip=Localization.Text(label);
+        };
+        var studio=Tool("Open full-screen preview","M11.8,3.2 H16.8 V8.2 M16.6,3.4 L11.2,8.8 M8.2,16.8 H3.2 V11.8 M3.4,16.6 L8.8,11.2","pet-full-screen",OpenDesktopStudio);
+        var tools=new Border{CornerRadius=new(13),Padding=new(3,4,3,4),Background=UI.Brush("#D815181D"),BorderThickness=new(.8),
+            BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new(10),
+            Child=new StackPanel{Orientation=Orientation.Horizontal,Children={compare,collapse,studio}}};
+        MayFinderAppearance.Preserve(tools);
+        return tools;
     }
 
     // The podium under a beam of light, shared by the fitting rooms.
