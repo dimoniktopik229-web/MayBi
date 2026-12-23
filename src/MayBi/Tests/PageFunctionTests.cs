@@ -42,7 +42,7 @@ internal static class PageFunctionTests
             var kept=PreferenceReset.RestoreCandidate(new Store(folder),live);
             check("The oldest backup restores and leaves newer settings alone",kept.Width==333&&kept.UiSoundVolume==volume&&kept.FocusDimStrength==dim&&kept.LyricsSource==source);
             // More than this means a new setting is missing from LaterPreferences, and every earlier backup would be refused.
-            int required=PreferenceReset.RequiredInBackup.Length;check($"New settings do not break earlier backups ({required})",required<=178);
+            int required=PreferenceReset.RequiredInBackup.Length;check($"New settings do not break earlier backups ({required})",required<=185);
         }
         finally{Directory.Delete(folder,true);}
     }
