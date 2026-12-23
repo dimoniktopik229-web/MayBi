@@ -6,3 +6,4 @@
 путей, ключей и данных владельца.
 
 - Наведение на остров открывает мини-плеер, и по решению владельца от 22 декабря 2026 он остаётся как есть (`CompactOverlay.cs`, `PeekCarousel.cs`). Строки карты и плана, где это названо багом, устарели.
+- Live scene properties: MayBi sets MAYBI_SCENE_LIVE; the companion answers "MayBi live: applied/reload N" on stderr. Engine side is tools/workshop-scene-live/patches/.

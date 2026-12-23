@@ -48,6 +48,49 @@ internal static class WorkshopSceneRendererTests
             }
             finally { Directory.Delete(folder, true); }
         });
+        test("A playing scene takes changed properties without restarting, and reopens only when asked to", () =>
+        {
+            static void Assert(bool value, string reason) { if (!value) throw new InvalidOperationException(reason); }
+            using var files = new WallpaperTests.Fixture();
+            string executable = files.File("MayBi.SceneHost.exe");
+            files.File("scene.pkg");
+            var entry = WallpaperLibraryService.Import(files.File("project.json",
+                "{\"type\":\"scene\",\"file\":\"scene.json\",\"general\":{\"properties\":{" +
+                "\"rain\":{\"type\":\"bool\",\"value\":true},\"speed\":{\"type\":\"slider\",\"value\":1,\"min\":0,\"max\":5}}}}"));
+            var desktop = new WallpaperTests.FakeDesktop();
+            var settings = new Settings { WallpaperLibrary = [entry] };
+            using var manager = new WallpaperController(settings, _ => { }, desktop);
+            var screen = new[] { desktop.Displays[0] };
+            manager.ApplyNativeScene(entry, screen, "Fit", executable, files.Directory);
+            manager.Tick();
+            var first = desktop.Scenes.Single().Surface;
+            first.LiveProperties = true;
+            manager.ApplySelectedProperties(entry, screen, new Dictionary<string, JsonElement> { ["rain"] = JsonSerializer.SerializeToElement(false) });
+            Assert(desktop.Scenes.Count == 1 && !first.Disposed && first.Updates.Single().Keys.Single() == "rain" &&
+                !settings.WallpaperAssignments.Single().Properties["rain"].GetBoolean(), "A live change restarted the scene or was not saved.");
+            manager.ApplySelectedProperties(entry, screen, new Dictionary<string, JsonElement> { ["speed"] = JsonSerializer.SerializeToElement(3) });
+            var changed = first.Updates.Last();
+            Assert(changed.Count == 2 && changed["rain"].GetBoolean() && changed["speed"].GetInt32() == 3,
+                "A property returned to the author's value was not sent to the renderer.");
+            first.Reload!();
+            Assert(desktop.Scenes.Count == 2, "A change the renderer could not show did not reopen the scene.");
+            first.Reload!();
+            Assert(desktop.Scenes.Count == 2, "An answer for a replaced scene reopened it again.");
+        });
+        test("Renderer answers are taken out of diagnostics and reload is reported once", () =>
+        {
+            static void Assert(bool value, string reason) { if (!value) throw new InvalidOperationException(reason); }
+            using var sent = new MemoryStream();
+            var channel = new WorkshopSceneFrames.LivePropertyChannel(new StreamWriter(sent) { AutoFlush = true });
+            int reloads = 0;
+            Assert(!channel.TrySend("{}", () => reloads++), "A change was sent to a renderer that never offered to take it.");
+            channel.SendFirstAsync("{}").GetAwaiter().GetResult();
+            Assert(channel.Read("warning: texture\nMayBi live: prop") == "warning: texture\n" && channel.Read("erties 1\r\n") == "",
+                "The renderer's greeting was not recognised across two reads.");
+            Assert(channel.TrySend("{\"a\":1}", () => reloads++) && channel.TrySend("{\"b\":2}", () => reloads++), "A change was refused.");
+            string rest = channel.Read("MayBi live: applied 1\nMayBi live: reload 2\nMayBi live: reload 2\nMayBi live: renderer failed\n");
+            Assert(reloads == 1 && rest == "MayBi live: renderer failed\n", "Answers were miscounted or an error line was hidden.");
+        });
         test("Workshop scene receipt rejects truncated frames and script errors", () =>
         {
             string folder = Path.Combine(Path.GetTempPath(), "MayBi-scene-test-" + Guid.NewGuid().ToString("N"));

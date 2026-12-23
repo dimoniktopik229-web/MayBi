@@ -555,14 +555,17 @@ internal sealed class WallpaperController:IDisposable
         if(native.Any(a=>a!=null))
         {
             if(native.Any(a=>a==null))throw new InvalidOperationException(Localization.Text("Apply this scene to the selected display first."));
-            var validated=WallpaperEngineClient.Validate(values,ReadProperties(entry));
+            var author=ReadProperties(entry);
+            var validated=WallpaperEngineClient.Validate(values,author);
+            bool reopened=false;
             foreach(var monitor in selected)
             {
                 var previous=native.First(a=>a!.Monitor==monitor.Id)!;
                 var replacement=CopyPreferences(previous);replacement.NativeSceneApproved=true;replacement.Properties=new(validated);
-                OpenVideo(entry,replacement,monitor,sceneSettings:new SceneSettings());
+                if(UpdateLiveScene(entry,previous,replacement,monitor,author))continue;
+                OpenVideo(entry,replacement,monitor,sceneSettings:new SceneSettings());reopened=true;
             }
-            Status=SceneStatus(entry,selected)??"Scene is loading in MayBi.";Tick();Changed?.Invoke();return;
+            Status=SceneStatus(entry,selected)??(reopened?"Scene is loading in MayBi.":"Wallpaper applied.");Tick();Changed?.Invoke();return;
         }
         bool web=entry.Kind=="Web";
         if(!web&&(entry.Kind!="Engine"||!EngineReady))throw new InvalidOperationException(Localization.Text("Start the installed Wallpaper Engine first."));
@@ -582,6 +585,33 @@ internal sealed class WallpaperController:IDisposable
             assignment.Properties=new(valid);Remember(assignment);
         }
         Status=web?"Web wallpaper settings applied.":"Wallpaper property request sent to Wallpaper Engine.";Changed?.Invoke();
+    }
+    // Hands the changed properties to a scene that is already playing, so it neither restarts its
+    // animation nor shows a still. A paused or not yet started scene is reopened as before.
+    private bool UpdateLiveScene(WallpaperEntry entry,WallpaperAssignment previous,WallpaperAssignment replacement,
+        WallpaperMonitor monitor,IReadOnlyList<WallpaperProperty> author)
+    {
+        if(pendingScenes.ContainsKey(monitor.Id)||sceneFailures.ContainsKey(monitor.Id)||!settings.WallpaperEnabled||
+            !videos.TryGetValue(monitor.Id,out var active)||active.Entry.Id!=entry.Id||active.PauseReason.Length>0||
+            !active.Surface.Alive||active.Surface is not ISceneWallpaperSurface surface)return false;
+        // A property that went back to the author's value has to be sent too.
+        var changed=new Dictionary<string,JsonElement>(StringComparer.Ordinal);
+        foreach(var property in author)
+        {
+            var before=previous.Properties.TryGetValue(property.Key,out var old)?old:property.Value;
+            var after=replacement.Properties.TryGetValue(property.Key,out var next)?next:property.Value;
+            if(before.GetRawText()!=after.GetRawText())changed[property.Key]=after.Clone();
+        }
+        if(changed.Count>0&&!surface.TryUpdateProperties(changed,()=>ReloadScene(monitor.Id,surface)))return false;
+        videos[monitor.Id]=active with{Assignment=replacement};
+        SaveAssignment(replacement);UpdateLockFeed();
+        return true;
+    }
+    private void ReloadScene(string monitor,IVideoWallpaper surface)
+    {
+        if(disposed||!videos.TryGetValue(monitor,out var active)||active.Surface!=surface)return;
+        try{OpenVideo(active.Entry,active.Assignment,active.Monitor);Status="Scene is loading in MayBi.";Tick();Changed?.Invoke();}
+        catch(Exception ex){Fail(ex);}
     }
     internal static IReadOnlyList<WallpaperProperty> ReadProperties(WallpaperEntry entry)=>
         Path.GetExtension(entry.Path).Equals(".json",StringComparison.OrdinalIgnoreCase)?WallpaperEngineClient.ReadProperties(entry.Path):Array.Empty<WallpaperProperty>();

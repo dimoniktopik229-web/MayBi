@@ -651,8 +651,12 @@ internal static class WallpaperTests
         public void SetProperties(IReadOnlyDictionary<string,JsonElement> properties)=>Properties=properties;
         public void Dispose()=>Disposed=true;
     }
-    internal sealed class FakeVideo:IVideoWallpaper
+    internal sealed class FakeVideo:ISceneWallpaperSurface
     {
+        // Scene surfaces only: whether the fake renderer takes live property changes.
+        internal bool LiveProperties;internal readonly List<IReadOnlyDictionary<string,JsonElement>> Updates=new();internal Action? Reload;
+        public bool TryUpdateProperties(IReadOnlyDictionary<string,JsonElement> changed,Action reload)
+        {if(!LiveProperties)return false;Updates.Add(changed);Reload=reload;return true;}
         public bool Alive{get;set;}=true;internal bool Paused,Disposed,Opened;internal string Placement="";internal double Volume;
         internal System.Windows.Media.ImageSource? Shared;
         public Exception? Failure{get;set;}
