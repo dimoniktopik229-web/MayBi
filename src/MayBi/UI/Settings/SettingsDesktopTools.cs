@@ -184,10 +184,13 @@ public sealed partial class SettingsWindow
             {
                 drawn=now;levels.Clear();stage.Children.Clear();
                 var pair=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,14,0,0),Children={Voice(),Mixer(s)}};
-                stage.Children.Add(pair);
+                Fit(pair);
             }
             foreach(var level in levels){level.BeginAnimation(FrameworkElement.WidthProperty,null);level.Width=Track*Quiet;((TextBlock)level.Tag).Text=(int)Math.Round(Quiet*100)+"%";}
         }
+
+        // A card taller than usual makes the scene narrower; both plates still have to fit.
+        private void Fit(FrameworkElement pair)=>stage.Children.Add(new Viewbox{Child=pair,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly});
 
         private double Quiet=>shown.MusicDuckingEnabled?shown.MusicDuckingPercent/100d:1;
 
@@ -203,7 +206,7 @@ public sealed partial class SettingsWindow
         {
             var plate=new Border{Child=child,Width=width,CornerRadius=new(16),Padding=new(16,13,16,14),Margin=new(13,0,13,0),BorderThickness=new(1),
                 Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#EB0E0F1A"),BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#24FFFFFF")};
-            MayFinderAppearance.Preserve(plate);
+            MayFinderAppearance.Preserve(plate);System.Windows.Documents.TextElement.SetFontFamily(plate,SettingsTheme.Body);
             return plate;
         }
 
@@ -287,7 +290,7 @@ public sealed partial class SettingsWindow
             var help=Words(Localization.Text(noNetwork?"Connect the computer and the phone to the same Wi-Fi.¦tools":"The phone and the computer are on the same Wi-Fi.¦tools"),12,false,true);help.Margin=new(0,5,0,14);help.TextWrapping=TextWrapping.Wrap;
             var card=Plate(new StackPanel{Children={title,help,new Border{CornerRadius=new(12),Background=UI.Brush("#17FFFFFF"),Padding=new(10,8,10,8),Child=file}}},386);
             card.Margin=new(0);card.VerticalAlignment=VerticalAlignment.Center;card.Padding=new(19,16,19,20);
-            stage.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,8,0,0),Children={sheet,card}});
+            Fit(new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,8,0,0),Children={sheet,card}});
         }
     }
 }

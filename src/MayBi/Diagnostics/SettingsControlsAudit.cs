@@ -477,6 +477,7 @@ internal static class SettingsControlsAudit
         Settings Draft()=>(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
         void Call(string method)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,null);
         T Named<T>(string name) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>UI.Identity(part)==name);
+        T ById<T>(string id) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)==id);
         void Tab(int index)=>Diagnostics.Descendants(window).OfType<SettingsTabStrip>().First(strip=>strip.IsVisible).Open(index+1);
         async Task Settle(){await Task.Delay(700);window.UpdateLayout();}
         void Save(string name)=>Shot(window,Path.Combine(directory,"DesktopTools-"+name+".png"));
@@ -485,7 +486,7 @@ internal static class SettingsControlsAudit
         Tab(0);await Settle();
         bool on=app.Settings.MusicDuckingEnabled;int level=app.Settings.MusicDuckingPercent,minutes=app.Settings.PhoneTransferExpiryMinutes;
         Named<CheckBox>("Enable microphone ducking").IsChecked=true;
-        Named<Slider>("Music volume during speech").Value=20;Named<Slider>("Smooth transition").Value=400;await Settle();
+        ById<Slider>("tools-duck-level").Value=20;ById<Slider>("tools-duck-time").Value=400;await Settle();
         check("Tools: the sliders change the draft alone",Draft() is {MusicDuckingEnabled:true,MusicDuckingPercent:20,MusicDuckingTransitionMs:400}&&app.Settings.MusicDuckingEnabled==on&&app.Settings.MusicDuckingPercent==level);
         check("Tools: the preview shows the chosen level",Diagnostics.Descendants(window).OfType<TextBlock>().Count(part=>part.IsVisible&&part.Text=="20%")==2);
         Save("ducking");
@@ -498,7 +499,7 @@ internal static class SettingsControlsAudit
         check("Tools: cancel returns both tabs",Draft().MusicDuckingEnabled==on&&Draft().MusicDuckingPercent==level&&Draft().PhoneTransferExpiryMinutes==minutes);
 
         Tab(0);await Settle();
-        Named<CheckBox>("Enable microphone ducking").IsChecked=!on;Named<Slider>("Music volume during speech").Value=40;
+        Named<CheckBox>("Enable microphone ducking").IsChecked=!on;ById<Slider>("tools-duck-level").Value=40;
         Call("CommitSettings");await Settle();
         var saved=app.Store.Load<Settings>("settings");saved.Normalize();
         check("Tools: apply saves the ducking",new[]{app.Settings,saved}.All(s=>s.MusicDuckingEnabled!=on&&s.MusicDuckingPercent==40));
