@@ -91,7 +91,29 @@ internal static class ProgressPreviewDiagnostics
             }
             app.Tools.RemoveActivity(id);ContentPlaces.Set(app.Settings,kind,before);
         }
+        await Recording(app,overlay,directory,check);
         app.Tools.PublishActivity("event-countdown","Встреча","timer","04:59","Встреча",()=>{},()=>{});await Task.Delay(300);
+    }
+    // A sample recording with every state of its controls. Nothing is captured.
+    private static async Task Recording(App app,OverlayWindow overlay,string directory,Action<string,bool> check)
+    {
+        string before=ContentPlaces.Of(app.Settings,"record");ContentPlaces.Set(app.Settings,"record",ContentPlaces.Island);double width=app.Settings.Width;
+        // Need() has just asked every part for its full width, tabular figures included.
+        static bool Whole(RecordingBar bar){bar.Need();return bar.Children.OfType<FrameworkElement>().All(part=>part.ActualWidth+part.Margin.Left+part.Margin.Right+1>=part.DesiredSize.Width);}
+        async Task Picture(string name,RecordingState state)
+        {
+            app.Tools.DiagnosticRecording(state);app.PublishUpdate(RuntimeChange.All);await Task.Delay(900);
+            var bar=overlay.RecordingControls;
+            check("The recording controls stand on the island: "+name,overlay.RecordingOnIsland&&bar is {IsVisible:true}&&bar.ActualWidth+1>=bar.Need()&&Whole(bar));
+            Save(overlay,Path.Combine(directory,"recording-"+name+".png"));
+        }
+        await Picture("running",new("00:42",false,"1080p · 30",true,true));
+        await Picture("paused",new("00:42",true,"1080p · 30",true,true));
+        await Picture("muted",new("1:04:42",false,"1440p · 60",false,false));
+        await Picture("no-sound",new("00:42",false,"720p · 24",null,null));
+        app.Settings.Width=228;app.ChangeSettings();await Picture("narrow",new("00:42",false,"1080p · 30",true,false));
+        app.Settings.Width=width;app.Tools.DiagnosticRecording(null);ContentPlaces.Set(app.Settings,"record",before);app.ChangeSettings();app.PublishUpdate(RuntimeChange.All);await Task.Delay(900);
+        check("The island is itself again after the recording",!overlay.RecordingOnIsland&&overlay.RecordingControls is {IsVisible:false}&&Math.Abs(overlay.PaintedWidth-width)<1);
     }
     private static bool Trimmed(TextBlock text)
     {
