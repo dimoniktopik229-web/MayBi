@@ -63,6 +63,17 @@ public sealed partial class SettingsWindow
         return button;
     }
 
+    // A button made elsewhere takes the look of the page's own pills.
+    private static void Pill(Button button,bool primary)
+    {
+        button.Padding=new(16,6,16,7);button.MinHeight=34;button.Tag=new CornerRadius(10);button.FontWeight=FontWeights.SemiBold;
+        button.BorderBrush=SettingsTheme.Line;button.BorderThickness=new(primary?0:1);
+        if(primary)button.SetResourceReference(Control.BackgroundProperty,"Accent");else button.Background=SettingsTheme.CardRaised;
+        var ink=primary?UI.Brush("#1B1613"):SettingsTheme.Bone;
+        button.Foreground=ink;if(button.Content is TextBlock text)text.Foreground=ink;
+        MayFinderAppearance.Preserve(button);
+    }
+
     private static StackPanel Side(params UIElement[] buttons)
     {
         var line=new StackPanel{Orientation=Orientation.Horizontal};
@@ -370,7 +381,7 @@ public sealed partial class SettingsWindow
                 :Localization.Format("MayBi checked its parts. Need attention: {0}.",problems);
         }
         var badge=new Border{Width=56,Height=56,CornerRadius=new(14),Background=UI.Brush("#C4703A"),Margin=new(0,0,18,0),VerticalAlignment=VerticalAlignment.Center};
-        var tool=Icons.Create("settings",26,Brushes.White);tool.HorizontalAlignment=HorizontalAlignment.Center;tool.VerticalAlignment=VerticalAlignment.Center;badge.Child=tool;
+        var tool=new System.Windows.Shapes.Path{Data=Geometry.Parse("F1 M13.5 2a4.5 4.5 0 0 0-4.42 5.36l-6.42 6.66a2.36 2.36 0 0 0 3.37 3.3l6.37-6.46a4.5 4.5 0 0 0 5.49-5.37.5.5 0 0 0-.84-.24L14.5 7.79 12.2 5.5l2.55-2.55a.5.5 0 0 0-.24-.84 5 5 0 0 0-1-.11"),Fill=Brushes.White,Width=28,Height=28,Stretch=Stretch.Uniform};tool.HorizontalAlignment=HorizontalAlignment.Center;tool.VerticalAlignment=VerticalAlignment.Center;badge.Child=tool;
         var question=UI.Heading(Localization.Text("Something wrong?"),20);question.FontWeight=FontWeights.SemiBold;
         var again=PagePill("Check again¦app",Check);
         var head=new DockPanel{Margin=new(0,0,0,16)};
@@ -388,6 +399,7 @@ public sealed partial class SettingsWindow
         var copy=Identified((Button)diagnostics["copy"],"copy","Copy diagnostics report");
         var export=Identified((Button)diagnostics["export"],"export","Export diagnostics report");
         refresh.Content=UI.Caption("Refresh¦action",12);copy.Content=UI.Caption("Copy¦action",12);export.Content=UI.Caption("Save the report to a file¦app",12);
+        Pill(refresh,false);Pill(copy,false);Pill(export,true);
         var buttons=new DockPanel{LastChildFill=false,Margin=new(0,10,0,0)};
         DockPanel.SetDock(export,Dock.Right);buttons.Children.Add(export);buttons.Children.Add(Side(refresh,copy));
         var journal=PageCard("Report to send¦app",CardBlock("What goes into the report","No files, passwords or keys. It is never sent by itself.",new StackPanel{Children={report,buttons}}));
@@ -396,6 +408,7 @@ public sealed partial class SettingsWindow
         var crashes=Identified((Button)diagnostics["crashes"],"crashes","Crash reports");
         var crashCopy=Identified((Button)diagnostics["crashCopy"],"crashCopy","Copy latest crash report");
         crashes.Content=UI.Caption("Open folder",12);crashCopy.Content=UI.Caption("Copy the latest¦app",12);
+        Pill(crashes,false);Pill(crashCopy,false);
         var recovery=UI.Caption(GeneralRecoveryHelp,12.5,SettingsTheme.Quiet);recovery.Visibility=Visibility.Collapsed;recovery.Margin=new(RowTextInset,8,0,0);
         var how=Identified(PagePill("How to do it¦app",()=>recovery.Visibility=recovery.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible),"recover","Storage recovery");
         var failures=PageCard("If something failed¦app",

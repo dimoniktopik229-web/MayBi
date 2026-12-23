@@ -1,3 +1,2 @@
 Application
-Updates
-WidgetBuilder
+Notifications
