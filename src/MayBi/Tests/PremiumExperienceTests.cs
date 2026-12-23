@@ -26,6 +26,15 @@ internal static class PremiumExperienceTests
             var s=new Settings{QuietHours=true,QuietStart=22,QuietEnd=7};Assert(NotificationPolicy.Quiet(s,At(22)) && NotificationPolicy.Quiet(s,At(0)) && NotificationPolicy.Quiet(s,At(6)) && !NotificationPolicy.Quiet(s,At(7)) && !NotificationPolicy.Quiet(s,At(21)));
             s.QuietStart=9;s.QuietEnd=17;Assert(NotificationPolicy.Quiet(s,At(9)) && !NotificationPolicy.Quiet(s,At(17)) && !NotificationPolicy.Quiet(s,At(22)));s.QuietStart=s.QuietEnd;Assert(!NotificationPolicy.Quiet(s,At(17)));
         });
+        test("Quiet hours and pauses know when they end",()=>
+        {
+            var day=new DateTime(2026,3,10);DateTimeOffset At(double hour)=>new(DateTime.SpecifyKind(day.AddHours(hour),DateTimeKind.Local));
+            var s=new Settings{QuietHours=true,QuietStart=22,QuietEnd=8};
+            Assert(NotificationPolicy.QuietUntil(s,At(23.5))==day.AddHours(32)&&NotificationPolicy.QuietUntil(s,At(3))==day.AddHours(8)&&NotificationPolicy.QuietUntil(s,At(8))==null&&NotificationPolicy.QuietUntil(s,At(12))==null);
+            s.NotificationsSnoozedUntil=At(12.25);Assert(NotificationPolicy.QuietUntil(s,At(12))==day.AddHours(12.25)&&NotificationPolicy.QuietUntil(s,At(13))==null);
+            s.NotificationsSnoozedUntil=At(23.75);Assert(NotificationPolicy.QuietUntil(s,At(23.5))==day.AddHours(32),"A short pause hides the end of the night.");
+            s.NotificationsSnoozedUntil=null;s.QuietHours=false;s.ModeQuietNotifications=true;Assert(NotificationPolicy.QuietUntil(s,At(12))==null);
+        });
         test("Snooze suppresses both routes and resumes without changing delivery preferences",()=>
         {
             var now=DateTimeOffset.UtcNow;var s=new Settings{NotificationDelivery="Both",NotificationsSnoozedUntil=now.AddMinutes(15)};var manager=new InternalNotifications();int windows=0;

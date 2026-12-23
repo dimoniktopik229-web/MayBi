@@ -197,7 +197,7 @@ internal static class IslandPanelPresentation
         }
     }
 
-    internal static void PlaceClosedClock(Grid header,TextBlock clock,ClosedClockSlot slot)
+    internal static void PlaceClosedClock(Grid header,FrameworkElement clock,ClosedClockSlot slot)
     {
         Grid.SetColumn(clock,ClosedClockLayout.Column(slot));
         Grid.SetColumnSpan(clock,slot==ClosedClockSlot.Center?header.ColumnDefinitions.Count:1);
@@ -224,6 +224,16 @@ internal static class IslandPanelPresentation
         caption.HorizontalAlignment=room.Leading?HorizontalAlignment.Left:HorizontalAlignment.Right;
         caption.TextAlignment=room.Leading?TextAlignment.Left:TextAlignment.Right;
         caption.Margin=new(0,0,room.Leading?0:character,0);
+    }
+
+    // Quiet hours on the closed island: a moon and the time when they end, in place of the clock.
+    internal static void PaintQuiet(StackPanel mark,DateTime until,Brush ink)
+    {
+        mark.Children.Clear();
+        var moon=Icons.Create("sleep",14,ink);moon.VerticalAlignment=VerticalAlignment.Center;moon.Margin=new(0,0,8,0);mark.Children.Add(moon);
+        var words=UI.Text(Localization.Format("Quiet until {0}",until.ToString("H:mm",System.Globalization.CultureInfo.InvariantCulture)),12.5,ink);
+        words.FontFamily=IslandMockupStyle.Font;words.FontWeight=FontWeights.Bold;words.TextWrapping=TextWrapping.NoWrap;words.VerticalAlignment=VerticalAlignment.Center;
+        TextOptions.SetTextFormattingMode(words,TextFormattingMode.Ideal);mark.Children.Add(words);
     }
 
     internal static void PaintClosedDate(TextBlock caption,DateTime day,Func<string,Brush> ink)
