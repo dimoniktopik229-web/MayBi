@@ -21,3 +21,4 @@
 - Возврат прежних настроек из `preference-backup.json`: новый ключ обязан попасть в `LaterPreferences` (`PreferenceReset.cs`), иначе копия, сделанная до обновления, отвергается целиком; за этим следит проверка в `PageFunctionTests.cs`.
 - Клавиша Win (`StartKeyHook.cs`): Windows молча снимает перехват, поэтому раз в 5 секунд он ставится заново, если ввод на ПК был, а перехват молчал (`NeedsRenewal`). Клавиши сочетаний берутся из `WindowsShellHotkeyPolicy.Keys` (без F12, её Windows держит для отладчиков).
 - После перезапуска MayBi возвращаются закреплённые окна и таймер выключения (`SessionState` в `WindowPins.cs` и `StartPower.cs`): окно узнаётся по номеру, процессу и времени его запуска, таймер действует только до перезагрузки ПК (`SavedPowerTimer.Boot`).
+- Порядок, стопка и средняя кнопка MayStage: у экрана свой выбор в `MayDockDisplayProfile` (null = общий); читать и писать только через `MayStagePolicy.Order/Stacks/MiddleClick` и `Set…` (`MayStageSettings.cs`).
