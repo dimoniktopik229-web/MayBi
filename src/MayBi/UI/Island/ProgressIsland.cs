@@ -319,16 +319,18 @@ public sealed partial class OverlayWindow
     // A bar fill that glides to each new value when motion is on.
     private sealed class SmoothFill
     {
+        // The animation runs on the border and is copied to the transform. An animation on the transform itself
+        // is played apart from the property, so a picture of the window could keep the old place of the line.
+        private static readonly DependencyProperty ShownProperty=DependencyProperty.RegisterAttached("ShownProgress",typeof(double),typeof(SmoothFill),
+            new PropertyMetadata(0d,(fill,change)=>((ScaleTransform)((Border)fill).RenderTransform).ScaleX=(double)change.NewValue));
         internal readonly Border Fill;
-        private readonly ScaleTransform scale=new(0,1);
         private double target=-1;
-        internal SmoothFill(Border fill){Fill=fill;fill.RenderTransform=scale;}
+        internal SmoothFill(Border fill){Fill=fill;fill.RenderTransform=new ScaleTransform(0,1);}
         internal void Set(double value)
         {
             if(value==target)return;
-            // The finished animation keeps holding its last value: a stopped one could leave the line drawn at the old place.
-            double from=scale.ScaleX;target=value;scale.BeginAnimation(ScaleTransform.ScaleXProperty,null);scale.ScaleX=value;
-            if(Fill.IsVisible&&Motion.Enabled)scale.BeginAnimation(ScaleTransform.ScaleXProperty,new DoubleAnimation(from,value,TimeSpan.FromMilliseconds(450)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});
+            double from=(double)Fill.GetValue(ShownProperty);target=value;Fill.BeginAnimation(ShownProperty,null);Fill.SetValue(ShownProperty,value);
+            if(Fill.IsVisible&&Motion.Enabled)Fill.BeginAnimation(ShownProperty,new DoubleAnimation(from,value,TimeSpan.FromMilliseconds(450)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});
         }
     }
 
