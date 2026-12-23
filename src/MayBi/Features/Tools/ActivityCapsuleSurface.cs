@@ -397,8 +397,8 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     {
         if(disposed)return;if(app.DiagnosticMode)DiagnosticRefreshCount++;
         observedVisibility=CanShow;if(observedVisibility!=true){HideWindows();return;}
-        var list=hub.ActivityRegistry.OrderedSnapshot(app.Settings);if(list.Length==0){HideWindows();return;}
-        var activity=list[FrontIndex(list)];
+        var list=hub.ActivityRegistry.OrderedSnapshot(app.Settings);if(list.Length==0){Leave();return;}
+        var activity=list[hub.ActivityRegistry.FrontIndex(list)];
         // Other tool producers may raise Changed without changing any activity.
         // Readiness, appearance and selection changes still repaint immediately.
         var appearance=(Accessibility.HighContrast,MayFinderAppearance.Ink,MayFinderAppearance.Muted);
@@ -414,9 +414,48 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             UI.Named(frontButton,frontCaption);AutomationProperties.SetHelpText(frontButton,frontDetail);
         }
         if(frontId!=activity.Id){frontId=activity.Id;AutomationProperties.SetAutomationId(frontButton,"ActivityCapsule:"+activity.Id);}
-        if(reel.IsVisible){if(!opening)RenderReel(0,list);}else if(!front.IsVisible&&!opening)front.Show();
+        if(reel.IsVisible){if(!opening)RenderReel(0,list);}else if(!front.IsVisible&&!opening){bool first=!present;present=true;if(first&&MotionWanted&&Beside)Veil(0);front.Show();if(first)Appear();}
     }
-    private int FrontIndex(MayBiActivity[] list){for(int i=0;i<list.Length;i++)if(list[i].Id==hub.ActivityRegistry.FrontId)return i;return 0;}
+    // The capsule moves only when the first activity starts and the last one ends. Opening the island or a game hides it at once.
+    private CapsuleStage? stage;
+    private bool present;
+    internal bool MotionActive=>stage?.Active==true;
+    private bool MotionWanted=>app.Settings.CapsuleAppear!="None"&&Motion.Enabled&&!Motion.SimplifyEffects&&!app.Settings.ReduceMotion&&!app.GameForegroundPaused&&!Accessibility.HighContrast;
+    private void Veil(double opacity){if(front.Opacity!=opacity){front.Opacity=opacity;MayFinderGlass.Opacity(front,opacity);}}
+    private void EndMotion(){stage?.Stop();front.BeginAnimation(UIElement.OpacityProperty,null);Veil(1);}
+    // Away from the island nothing can stretch or fall, so a moved capsule only fades.
+    private bool Beside=>form!=null&&!drag.Placed&&lastPlace is {} last&&Math.Abs(last.Island.Top-last.Work.Top)<3&&app.Settings.DockEdge=="Top";
+    private void Appear()
+    {
+        double from=stage is {Leaving:true}?CapsuleMotion.Turn(stage.View.Time):0;
+        if(!MotionWanted){EndMotion();return;}
+        if(!Beside)
+        {
+            EndMotion();
+            front.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(app.Settings.CapsuleAppearMs)){FillBehavior=FillBehavior.Stop});return;
+        }
+        front.UpdateLayout();var picture=CapsuleStage.Picture(((SurfaceBorder)frontCard).Child as FrameworkElement,front.Width,front.Height);
+        Play(false,from,picture,()=>Veil(1));
+    }
+    private void Leave()
+    {
+        if(stage is {Leaving:true})return;
+        bool was=present&&front.IsVisible&&!reel.IsVisible&&MotionWanted&&Beside;present=false;
+        if(!was){HideWindows();return;}
+        double from=stage is {Active:true} running?CapsuleMotion.Turn(running.View.Time):0;
+        var picture=CapsuleStage.Picture(((SurfaceBorder)frontCard).Child as FrameworkElement,front.Width,front.Height);
+        HideWindows();Play(true,from,picture,()=>{});
+    }
+    private void Play(bool leaving,double from,ImageSource? picture,Action done)
+    {
+        stage??=new(front.Owner);
+        var view=stage.View;view.Content=picture;view.Paint=app.Island?.CapsulePaint;view.PaintOpacity=frontCard.Opacity;view.Radius=view.Paint?.Radius??app.Settings.Radius;view.Light=((SurfaceBorder)frontCard).CapsuleLight;
+        FollowStage();stage.Play(app.Settings.CapsuleAppear,leaving,from,app.Settings.CapsuleAppearMs,done);
+    }
+    private void FollowStage()
+    {
+        if(stage!=null&&form!=null&&lastPlace is {} last)stage.Follow(last.Island,new Rect(front.Left,front.Top,front.Width,front.Height),form);
+    }
     internal void SetVisible(bool visible){if(allowed==visible)return;allowed=visible;Refresh();}
     private bool CanShow=>allowed&&positioned&&ownerVisible();
     internal void Place(Rect island,Rect work,bool visible)
@@ -440,6 +479,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         home=rest;
         var target=drag.Place(rest,work);
         if(front.Left!=target.X)front.Left=target.X;if(front.Top!=target.Y)front.Top=target.Y;
+        if(MotionActive){if(Beside)FollowStage();else EndMotion();}
         // Island motion moves the owned window without republishing its content.
         // Still re-evaluate readiness for a just-loaded or newly revealed owner.
         if(observedVisibility!=CanShow)Refresh();if(reel.IsVisible)PositionReel();
@@ -507,7 +547,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     private void RenderReel(int direction,MayBiActivity[]? snapshot=null)
     {
         var list=snapshot??hub.ActivityRegistry.OrderedSnapshot(app.Settings);if(list.Length<=hanging){CloseReel();return;}
-        int skip=hanging,current=FrontIndex(list);
+        int skip=hanging,current=hub.ActivityRegistry.FrontIndex(list);
         bool namedTimers=list.Any(activity=>activity.Timer!=null);
         int maximum=namedTimers?Math.Clamp(app.Session.NamedTimerVisibleRows,1,3):3;
         int availableRows=monitor.IsEmpty?maximum:Math.Max(1,(int)Math.Floor((monitor.Height+6)/Step));
@@ -567,7 +607,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         if(reelWidth==width)return;
         reelWidth=width;reel.Width=viewport.Width=reelTrack.Width=width;contourKey=null;if(reel.IsVisible){PositionReel();MayFinderGlass.QueueShape(reel);}
     }
-    private void HideWindows(){publishedSnapshot=null;CloseReel(false);if(front.IsVisible)front.Hide();}
+    private void HideWindows(){publishedSnapshot=null;EndMotion();CloseReel(false);if(front.IsVisible)front.Hide();}
     internal void Hide(){observedVisibility=null;HideWindows();}
-    public void Dispose(){if(disposed)return;CloseReel(false);disposed=true;hub.Changed-=Refresh;app.SettingsChanged-=RefreshAppearance;if(watchedIsland!=null)watchedIsland.PaintChanged-=IslandPaintChanged;front.Close();reel.Close();}
+    public void Dispose(){if(disposed)return;CloseReel(false);disposed=true;stage?.Dispose();hub.Changed-=Refresh;app.SettingsChanged-=RefreshAppearance;if(watchedIsland!=null)watchedIsland.PaintChanged-=IslandPaintChanged;front.Close();reel.Close();}
 }
