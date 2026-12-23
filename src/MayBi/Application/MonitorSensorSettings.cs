@@ -10,7 +10,7 @@ public sealed class MonitorSensor
     public bool On {get;set;}=true;
     // One of MonitorSensors.Shows(id); the first one is the default.
     public string Show {get;set;}="";
-    // #RRGGBB; empty is the calm teal of the monitoring tiles.
+    // #RRGGBB; empty is the color of the same tile on the desktop.
     public string Color {get;set;}="";
     // 0 = no warning. The unit is MonitorSensors.WarnUnit(id). The battery warns below the value.
     public double WarnAbove {get;set;}

@@ -6,7 +6,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using Path=System.Windows.Shapes.Path;
+using System.Windows.Media.Effects;
 
 namespace MayBi;
 
@@ -57,7 +57,7 @@ internal sealed class IslandSensors:Panel
         foreach(UIElement child in InternalChildren)child.Measure(new(double.PositiveInfinity,double.PositiveInfinity));
         var lines=Lines(available.Width);
         double widest=lines.Count==0?0:lines.Max(line=>line.Sum(child=>child.DesiredSize.Width)+Gap*(line.Count-1));
-        return new(double.IsFinite(available.Width)?available.Width:widest,lines.Count==0?0:lines.Count*(SensorTile.Side+Gap)-Gap);
+        return new(double.IsFinite(available.Width)?available.Width:widest,lines.Count==0?0:lines.Count*(SensorTile.Tall+Gap)-Gap);
     }
     protected override Size ArrangeOverride(Size size)
     {
@@ -67,52 +67,80 @@ internal sealed class IslandSensors:Panel
             double free=size.Width-line.Sum(child=>child.DesiredSize.Width),x=0;
             // Few tiles stay together instead of flying apart; following lines keep the same step.
             double step=line.Count>1?Math.Min(lines.Count>1?Gap:line.Count>3?64:34,Math.Max(Gap,free/(line.Count-1))):0;
-            foreach(var child in line){child.Arrange(new(x,y,child.DesiredSize.Width,SensorTile.Side));x+=child.DesiredSize.Width+step;}
-            y+=SensorTile.Side+Gap;
+            foreach(var child in line){child.Arrange(new(x,y,child.DesiredSize.Width,SensorTile.Tall));x+=child.DesiredSize.Width+step;}
+            y+=SensorTile.Tall+Gap;
         }
         return size;
     }
 }
 
-internal sealed class SensorTile:Border
+// The small desktop tile (MayFinderEdgeMonitoring.Tile.cs) on the island: a dark square, a level in the color of the
+// kind, a white glyph and the number below. Speed is a wide tile with both directions in the capsule's colors.
+internal sealed class SensorTile:StackPanel
 {
-    internal const double Side=50,Wide=88;
-    // The empty part is nearly black, so the coloured level reads at a glance.
-    private static readonly Brush empty=Frozen(Color.FromArgb(0xD9,0x1F,0x21,0x23));
+    internal const double Side=50,Wide=96,Tall=Side+CaptionRoom;
+    private const double CaptionRoom=20,Radius=Side*.27;
     internal string Id {get;}
-    private readonly MonitorSensor sensor;private readonly Border fill;private readonly TextBlock? figure;private readonly SensorLine? line;
+    private readonly MonitorSensor sensor;private readonly Border fill;private readonly TextBlock? caption,up,down;private readonly SensorLine? line;
     internal SensorTile(string id,MonitorSensor sensor)
     {
-        Id=id;this.sensor=sensor;bool figures=sensor.Show is "Clock" or "Amount" or "Speed",graph=sensor.Show=="Graph",wide=sensor.Show=="Speed";
-        Width=wide?Wide:Side;Height=Side;CornerRadius=new(14);BorderThickness=new(1);
-        Background=empty;SetResourceReference(BorderBrushProperty,"ControlBorder");
-        var body=new Grid{Clip=new RectangleGeometry(new Rect(0,0,Width-2,Side-2),13,13)};
-        var tint=Tint(sensor.Color);
-        fill=new Border{Height=0,VerticalAlignment=VerticalAlignment.Bottom,Background=Frozen(Color.FromArgb(105,tint.R,tint.G,tint.B)),IsHitTestVisible=false};body.Children.Add(fill);
-        if(graph){line=new SensorLine(tint){Margin=new(6,22,6,6)};body.Children.Add(line);}
-        if(!wide)
+        Id=id;this.sensor=sensor;bool graph=sensor.Show=="Graph",wide=sensor.Show=="Speed",contrast=Accessibility.HighContrast;
+        double width=wide?Wide:Side;Width=width;Height=Tall;
+        var tint=Tint(id,sensor.Color);
+        var paint=new LinearGradientBrush(Color.FromArgb(204,tint.R,tint.G,tint.B),Color.FromArgb(136,tint.R,tint.G,tint.B),90);paint.Freeze();
+        Brush ink=contrast?SystemColors.WindowTextBrush:Brushes.White;
+        var body=new Grid{Width=width,Height=Side,Clip=new RectangleGeometry(new Rect(0,0,width,Side),Radius,Radius)};
+        fill=new Border{Height=0,VerticalAlignment=VerticalAlignment.Bottom,Background=paint,IsHitTestVisible=false};body.Children.Add(fill);
+        if(graph){line=new SensorLine(tint){Margin=new(6,24,6,7)};body.Children.Add(line);}
+        if(wide)
         {
-            var icon=Glyph(id,figures||graph?16:21);
-            if(figures||graph){icon.VerticalAlignment=VerticalAlignment.Top;icon.Margin=new(0,8,0,0);}
-            body.Children.Add(icon);
+            var rates=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+            TextBlock Rate(bool upload)
+            {
+                var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,upload?0:3,0,0)};
+                var arrow=MayFinderWidgets.NetworkArrow(upload,upload?"up":"down",10);arrow.Margin=new(0,0,5,0);row.Children.Add(arrow);
+                var amount=Words("—",11,ink);row.Children.Add(amount);rates.Children.Add(row);return amount;
+            }
+            up=Rate(true);down=Rate(false);body.Children.Add(rates);
         }
-        if(figures)
+        else
         {
-            figure=UI.Text("—",wide?10:9);figure.SetResourceReference(TextBlock.ForegroundProperty,"ControlText");figure.TextWrapping=TextWrapping.NoWrap;figure.TextAlignment=TextAlignment.Center;
-            figure.HorizontalAlignment=HorizontalAlignment.Center;figure.VerticalAlignment=wide?VerticalAlignment.Center:VerticalAlignment.Bottom;figure.Margin=wide?new(0):new(0,0,0,7);
-            body.Children.Add(figure);
+            double size=graph?15:Side*.44;var glyph=MayFinderEdgeMonitoring.TileGlyph(id switch{"memory"=>"ram","storage"=>"disk",_=>id},ink);
+            glyph.Width=glyph.Height=size;
+            if(graph){glyph.VerticalAlignment=VerticalAlignment.Top;glyph.Margin=new(0,7,0,0);}
+            else if(!contrast)glyph.Effect=new DropShadowEffect{Color=Colors.Black,Opacity=.8,BlurRadius=3,ShadowDepth=1,Direction=270};
+            body.Children.Add(glyph);
         }
-        Child=body;Show(SensorReading.None,[]);
+        body.Children.Add(new Border{CornerRadius=new(Radius),BorderThickness=new(.8),IsHitTestVisible=false,BorderBrush=contrast?ink:UI.Brush("#2AFFFFFF")});
+        var surface=new Border{CornerRadius=new(Radius),Background=contrast?SystemColors.WindowBrush:UI.Brush("#101218"),Child=body};
+        // The island's theme leaves the tile and its white glyph alone.
+        MayFinderAppearance.Preserve(surface);Children.Add(surface);
+        caption=Words(wide?Localization.Text("Network"):"—",11,null);
+        Children.Add(new Viewbox{Child=caption,StretchDirection=StretchDirection.DownOnly,Width=width,Height=CaptionRoom-4,Margin=new(0,4,0,0),HorizontalAlignment=HorizontalAlignment.Center,IsHitTestVisible=false});
+        Show(SensorReading.None,[]);
+    }
+    private static TextBlock Words(string text,double size,Brush? ink)
+    {
+        var words=UI.Text(text,size,ink);words.FontFamily=IslandMockupStyle.Font;words.FontWeight=FontWeights.SemiBold;words.TextWrapping=TextWrapping.NoWrap;words.Margin=new(0);
+        if(ink==null)words.SetResourceReference(TextBlock.ForegroundProperty,"ControlText");
+        TextOptions.SetTextFormattingMode(words,TextFormattingMode.Ideal);TextOptions.SetTextRenderingMode(words,TextRenderingMode.Grayscale);
+        return words;
     }
     internal void Show(SensorReading reading,IReadOnlyCollection<double> history)
     {
         // A desktop PC has no battery and needs no tile for it.
         Visibility=Id=="battery"&&reading.Missing?Visibility.Collapsed:Visibility.Visible;
-        if(figure!=null)figure.Text=sensor.Show=="Speed"&&reading.Missing?"↑ —\n↓ —":reading.Text;
+        if(up!=null&&down!=null)
+        {
+            var rates=reading.Missing?[]:reading.Text.Split('\n');
+            up.Text=rates.FirstOrDefault(rate=>rate.StartsWith('↑'))?[1..].Trim()??"—";down.Text=rates.FirstOrDefault(rate=>rate.StartsWith('↓'))?[1..].Trim()??"—";
+        }
+        else caption!.Text=reading.Missing?"—":Id=="network"?MayFinderRateText.Format((reading.Value??0)*1048576):
+            sensor.Show is "Clock" or "Amount"||reading.Percent==null?reading.Text:FormattableString.Invariant($"{reading.Percent:0}\u00A0%");
         line?.Draw(history,Id=="network"?null:100);
         string text=Localization.Text(MonitorSensors.Title(Id))+" · "+(reading.Detail.Length>0?reading.Detail:Localization.Text("No data"));
         if(!Equals(ToolTip,text)){ToolTip=text;AutomationProperties.SetName(this,text);}
-        double height=line!=null?0:Math.Round((Side-2)*Math.Clamp(reading.Percent??0,0,100)/100),old=fill.Height;
+        double height=line!=null||up!=null?0:Math.Round(Side*Math.Clamp(reading.Percent??0,0,100)/100),old=fill.Height;
         if(Math.Abs((double)fill.GetAnimationBaseValue(HeightProperty)-height)<.01)return;
         fill.BeginAnimation(HeightProperty,null);fill.Height=height;
         if(Motion.Enabled&&IsVisible)fill.BeginAnimation(HeightProperty,new DoubleAnimation(old,height,TimeSpan.FromMilliseconds(450)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop});
@@ -131,22 +159,8 @@ internal sealed class SensorTile:Border
     }
     // For the settings page: the tile exactly as the island draws it.
     internal static SensorTile Preview(Settings settings,string id){var tile=new SensorTile(id,MonitorSensors.Get(settings,id));tile.ShowSample();return tile;}
-    internal static Color Tint(string color)=>Settings.ValidColor(color)&&UI.Brush(color) is SolidColorBrush own?own.Color:Color.FromRgb(0x6C,0xD0,0xE8);
-    private static Brush Frozen(Color color){var brush=new SolidColorBrush(color);brush.Freeze();return brush;}
-    private static FrameworkElement Glyph(string id,double size)
-    {
-        string? own=id switch
-        {
-            "processes"=>"M4,5 A1.5,1.5 0 1 1 3.99,5 M4,10.5 A1.5,1.5 0 1 1 3.99,10.5 M4,16 A1.5,1.5 0 1 1 3.99,16 M10,6.5 H21 M10,12 H21 M10,17.5 H21",
-            "battery"=>"M4,7 H17 A2,2 0 0 1 19,9 V15 A2,2 0 0 1 17,17 H4 A2,2 0 0 1 2,15 V9 A2,2 0 0 1 4,7 Z M22,10.5 V13.5",
-            "network"=>"M3,9.5 A13,13 0 0 1 21,9.5 M6,13 A8.6,8.6 0 0 1 18,13 M9,16.4 A4.3,4.3 0 0 1 15,16.4 M12,19.5 A.5,.5 0 1 1 11.99,19.5",
-            _=>null
-        };
-        string data=own??MayFinderEdgeMonitoring.MetricShape(id switch{"memory"=>"ram","storage"=>"disk",_=>id});
-        var icon=new Path{Data=Geometry.Parse(data),StrokeThickness=1.6,StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,Width=size,Height=size,Stretch=Stretch.Uniform,
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false};
-        icon.SetResourceReference(Path.StrokeProperty,"ControlText");return icon;
-    }
+    // Without a color of its own a sensor has the color of the same tile on the desktop.
+    internal static Color Tint(string id,string color)=>((SolidColorBrush)UI.Brush(Settings.ValidColor(color)?color:MiniWidgets.Color(id switch{"memory"=>"ram",_=>id}))).Color;
 }
 
 internal sealed class SensorLine:FrameworkElement

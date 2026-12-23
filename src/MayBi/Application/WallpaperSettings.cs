@@ -23,6 +23,13 @@ public sealed partial class Settings
     public bool WallpaperRestoreLockScreenFrame {get;set;}=true;
     public bool WallpaperPauseFullscreen {get;set;}=true;
     public bool WallpaperPauseMaximized {get;set;}=true;
+    // Games in a window too, and the Gaming mode. A profile from before this switch follows its full-screen one.
+    public bool WallpaperPauseGames {get=>wallpaperPauseGames??WallpaperPauseFullscreen;set=>wallpaperPauseGames=value;}
+    private bool? wallpaperPauseGames;
+    // Common volume of all wallpapers in percent, on top of each wallpaper's own.
+    public int WallpaperVolume {get;set;}=100;
+    // What wallpaper sound does while another program plays: Keep, Lower or Mute.
+    public string WallpaperOtherAudio {get;set;}="Keep";
     public bool WallpaperPauseBattery {get;set;}
     // Freeze live wallpapers while CPU or GPU use stays above this percentage; 0 turns it off.
     public int WallpaperPauseBusy {get;set;}
@@ -51,6 +58,9 @@ public sealed partial class Settings
         if(!WallpaperRenderOptions.FpsChoices.Contains(WallpaperFps))WallpaperFps=30;
         if(!WallpaperRenderOptions.ResolutionChoices.Contains(WallpaperSceneResolution))WallpaperSceneResolution="Display";
         if(WallpaperManagerHomeTab is not ("collection" or "workshop"))WallpaperManagerHomeTab="collection";
+        WallpaperPauseGames=WallpaperPauseGames;
+        WallpaperVolume=Math.Clamp(WallpaperVolume,0,100);
+        if(!WallpaperAudioPolicy.Modes.Contains(WallpaperOtherAudio))WallpaperOtherAudio="Keep";
         if(Array.IndexOf(WallpaperBusyChoices,WallpaperPauseBusy)<0)WallpaperPauseBusy=0;
         if(!ParallaxOptions.Styles.Contains(WallpaperParallaxStyle))WallpaperParallaxStyle="Depth";
         WallpaperParallaxStrength=Math.Clamp(WallpaperParallaxStrength,5,100);WallpaperParallaxSmoothness=Math.Clamp(WallpaperParallaxSmoothness,0,100);

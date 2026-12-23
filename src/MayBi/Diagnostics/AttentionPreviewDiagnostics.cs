@@ -143,7 +143,7 @@ internal static class AttentionPreviewDiagnostics
             var tiles=new WrapPanel{Width=520,Margin=new(12)};int tone=0;
             foreach(string sensorId in MonitorSensors.Ids)foreach(string show in MonitorSensors.Shows(sensorId))
             {
-                var look=new Settings();var sensor=MonitorSensors.Edit(look,sensorId);sensor.Show=show;sensor.Color=MonitorSensors.Colors[tone++%MonitorSensors.Colors.Length];
+                var look=new Settings();var sensor=MonitorSensors.Edit(look,sensorId);sensor.Show=show;if(show==MonitorSensors.Shows(sensorId)[^1])sensor.Color=MonitorSensors.Colors[tone++%MonitorSensors.Colors.Length];
                 var tile=SensorTile.Preview(look,sensorId);tile.Margin=new(6);tiles.Children.Add(tile);
             }
             CaptureElement(tiles,directory,"sensors-1-every-look");

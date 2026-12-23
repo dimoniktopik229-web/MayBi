@@ -112,5 +112,20 @@ internal static class NotificationCenterTests
         timed.Tick(now.AddSeconds(13),false,12);timed.Tick(now.AddSeconds(14),false,12);
         test("A queued alert gets a full lifetime even when its predecessor times out",timed.Count==1 && timed.Current!.Title=="Second");
         timed.Tick(now.AddSeconds(26),false,12);test("The successor expires after its own lifetime",timed.Count==0 && timed.History.Count==2);
+
+        var places=new Settings{NotificationDelivery="Notch",NoticePlaces=new(){["timer"]="Card",["update"]="Nowhere",["focus"]="Moon",["other"]="Card"}};places.Normalize();
+        test("Unknown places and kinds of alerts are dropped",places.NoticePlaces.Count==2 && NoticeLook.Place(places,new("timer","",""))==NoticeLook.Card && NoticeLook.Place(places,new("focus","",""))==NoticeLook.Island);
+        var silent=new InternalNotifications();silent.Post(places,new("updates","New version",""),false,_=>{},now);
+        test("An alert sent nowhere stays in the list without a popup",silent.Count==0 && silent.Unread==1);
+        test("Alert looks fall back to the first one",NoticeLook.Normalize("Neon")==NoticeLook.Glow && NoticeLook.Normalize("Line")==NoticeLook.Line);
+        var disk=new InternalNotice("smart-warning","Low","",Reason:"disk:C:\\");
+        test("A warning names its reason and what it is about",NoticeLook.Reason(disk)=="disk" && NoticeLook.Subject(disk)=="C:\\" && NoticeLook.For(disk).Icon=="drive" && NoticeLook.Subject(new("timer","","",Reason:"timer:"))=="");
+        InternalNotice App(string source)=>new("external","Anna","Hello",null,source,"id");
+        test("Only a messenger shows a person",NoticeLook.Messenger(App("Telegram Desktop")) && NoticeLook.Messenger(App("Microsoft Teams")) && !NoticeLook.Messenger(App("SignalRGB")) && !NoticeLook.Messenger(App("Online Shop")));
+        CalendarEvent Meeting(int minutes)=>new(){Id="meeting",Title="Meeting",Start=now.AddMinutes(minutes),End=now.AddMinutes(minutes+30)};
+        var reminders=new EventReminders();var day=new[]{Meeting(20)};
+        test("An event is announced once, fifteen minutes ahead",reminders.Due(day,now)==null && reminders.Due(day,now.AddMinutes(5))!=null && reminders.Due(day,now.AddMinutes(6))==null);
+        reminders.Later("meeting");
+        test("Remind me later repeats it closer to the start",reminders.Due(day,now.AddMinutes(10))==null && reminders.Due(day,now.AddMinutes(15))!=null && reminders.Due(day,now.AddMinutes(16))==null && reminders.Due(day,now.AddMinutes(25))==null);
     }
 }
