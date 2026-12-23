@@ -277,18 +277,20 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             if(joined==value)return;joined=value;
             double side=SurfaceBorder.CapsuleShoulderPadding;
             ProgressLine.Margin=new(0,0,0,value?3:2);
-            detail.Visibility=value?Visibility.Collapsed:Visibility.Visible;this.value.MaxWidth=value?JoinedMaximum-4*side-(kind=="lyrics"?0:25):61;
+            detail.Visibility=value?Visibility.Collapsed:Visibility.Visible;this.value.MaxWidth=value?JoinedMaximum-4*side-(kind=="lyrics"?0:25):66;
             this.value.FontWeight=value?FontWeights.SemiBold:FontWeights.Medium;
             textOffset.Y=!value&&ProgressLine.Visibility==Visibility.Visible?-3:0;icon="";Arrange();
         }
         internal CapsuleContent()
         {
             wave.IsVisibleChanged+=(_,_)=>RunWave();
+            // The same letters as on the island, also after the capsule was moved away.
+            TextElement.SetFontFamily(Body,IslandMockupStyle.Font);
             progressFill.RenderTransform=progressScale;ProgressLine.Children.Add(progressTrack);ProgressLine.Children.Add(progressFill);
             Body.ColumnDefinitions.Add(new(){Width=new GridLength(16)});Body.ColumnDefinitions.Add(new());Body.Children.Add(new Grid());
-            row.RenderTransform=textOffset;value.HorizontalAlignment=HorizontalAlignment.Right;value.FontWeight=FontWeights.Medium;value.TextTrimming=TextTrimming.CharacterEllipsis;value.MaxWidth=61;
+            row.RenderTransform=textOffset;value.HorizontalAlignment=HorizontalAlignment.Right;value.FontWeight=FontWeights.Medium;value.TextTrimming=TextTrimming.CharacterEllipsis;value.MaxWidth=66;
             value.TextWrapping=TextWrapping.NoWrap;Typography.SetNumeralAlignment(value,FontNumeralAlignment.Tabular);
-            detail.TextTrimming=TextTrimming.CharacterEllipsis;detail.TextWrapping=TextWrapping.NoWrap;detail.MaxWidth=61;row.Children.Add(wave);row.Children.Add(value);row.Children.Add(detail);Grid.SetColumn(row,1);Body.Children.Add(row);
+            detail.TextTrimming=TextTrimming.CharacterEllipsis;detail.TextWrapping=TextWrapping.NoWrap;detail.MaxWidth=66;row.Children.Add(wave);row.Children.Add(value);row.Children.Add(detail);Grid.SetColumn(row,1);Body.Children.Add(row);
         }
         internal void Update(MayBiActivity activity,bool neighbor=false)
         {
