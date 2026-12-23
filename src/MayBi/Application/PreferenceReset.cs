@@ -95,7 +95,7 @@ internal static class PreferenceReset
     private static string[] Keys(string? category)=>category==null?Categories.Values.SelectMany(v=>v).Concat(SharedDisplayPreferences).Where(key=>key!=nameof(Settings.ClipboardHistory)).Distinct().ToArray():Categories[category];
     // Added after preference backups were already in use. A backup made before that is still complete:
     // whatever it does not know keeps its present value.
-    private static readonly HashSet<string> LaterPreferences=("DeviceFeedback IslandVolumeLook CapsuleAppear CapsuleAppearMs CapsuleShape TimerLook CapsuleWheel CapsuleMove CapsuleSnap CapsuleGap AlbumCoverBackdrop PetScreenWeather PetScreenForecast PetScreenWeatherOften MayStageIncludeOpen MayStageExcludedApps OpenAnimationMs CloseAnimationMs WeatherOnClosed WeatherRainWarning "+
+    private static readonly HashSet<string> LaterPreferences=("DeviceFeedback VolumeInIsland ContentPlaces IslandVolumeLook CapsuleAppear CapsuleAppearMs CapsuleShape TimerLook CapsuleWheel CapsuleMove CapsuleSnap CapsuleGap AlbumCoverBackdrop PetScreenWeather PetScreenForecast PetScreenWeatherOften MayStageIncludeOpen MayStageExcludedApps OpenAnimationMs CloseAnimationMs WeatherOnClosed WeatherRainWarning "+
         "ForcedHideMode ForcedHideKinds HideOverApps ForcedHideSurfaces ForcedHidePass ImportantPeople PetSleepEnabled PetSleepStart PetSleepEnd MayFinderRightIcons "+
         "StartPetOutfit StartPetAccessory StartSectionOrder StartShowSearch StartShowMonitoring StartSearchApps StartSearchWeb "+
         "FrameGlowExcludedApps DesktopEffectPauseFullscreen DesktopEffectPauseMaximized "+
