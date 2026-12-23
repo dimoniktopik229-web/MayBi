@@ -1,0 +1,58 @@
+name: Settings controls audit
+
+# Changes every slider, switch and list in an isolated profile and follows each one through
+# draft, Cancel, Apply, the stored file and a reopened window; also opens every search result.
+on:
+  push:
+    branches: ['claude/settings-v3-match']
+    paths:
+      - 'docs/settings-focus/v3/audit-run.txt'
+      - '.github/workflows/settings-controls-audit.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: settings-controls-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['--audit-shard=1/4', '--audit-shard=2/4', '--audit-shard=3/4', '--audit-shard=4/4', '--settings-pages=Search']
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build without tests
+        shell: pwsh
+        run: ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Change every control
+        continue-on-error: true
+        timeout-minutes: 60
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'audit'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $arguments = @('--isolated-diagnostics', '--diagnostics', ('"' + $dir + '"'), '--settings-controls-audit', '${{ matrix.part }}')
+          $process = Start-Process -FilePath $exe.FullName -ArgumentList $arguments -PassThru
+          if (-not $process.WaitForExit(3400000)) { $process.Kill($true); Write-Warning 'The audit did not finish in time.' }
+          Write-Output "exit: $($process.ExitCode)"
+      - name: Print the results
+        if: always()
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'audit'
+          foreach ($name in 'controls.tsv', 'search.tsv', 'integration-report.txt') {
+            $file = Join-Path $dir $name
+            if (Test-Path $file) { Get-Content -LiteralPath $file -Encoding utf8 | ForEach-Object { Write-Output "$name|$_" } }
+          }

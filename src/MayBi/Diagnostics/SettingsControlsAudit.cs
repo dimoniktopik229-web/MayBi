@@ -14,20 +14,28 @@ using System.Windows.Media.Imaging;
 
 namespace MayBi;
 
-// Changes every slider, switch and list on the main pages of an isolated profile and follows each one
-// through draft, preview, Apply, the stored file and a rebuilt page. Writes controls.tsv and 1230x750 shots.
+// Changes every slider, switch and list on every page of an isolated profile and follows each one through
+// draft, Cancel, Apply, the stored file and a reopened window. "--settings-pages=A,B" limits the pages and
+// "Search" among them opens every search result. Writes controls.tsv, search.tsv and 1230x750 shots.
 internal static class SettingsControlsAudit
 {
     private const BindingFlags Hidden=BindingFlags.Instance|BindingFlags.NonPublic;
-    private static readonly string[] Pages=["MayDock","Appearance","Colors","Layout","Visibility","Controls","ActivityCapsules","Wallpapers","Application"];
-
     internal static async Task Run(App app,OverlayWindow island,string directory,Action<string,bool> check)
     {
         island.Hide();
         app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);
         app.Settings.ReduceMotion=true;app.Settings.SettingsShowAll=true;app.ChangeSettings();
         string pristine=JsonSerializer.Serialize(app.Settings);
-        var rows=new List<string>{"page\ttab\tkind\tname\tenabled\thit\tdraft\tapply\tpreview\tstored\treopened"};
+        var rows=new List<string>{"page\ttab\tkind\tname\tenabled\thit\tdraft\tapply\tpreview\tstored\treopened\tcancel\tnotInUndo"};
+        var undoKeys=(HashSet<string>)typeof(SettingsWindow).GetField("UndoKeys",BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null)!;
+        string[] pages=Environment.GetCommandLineArgs().FirstOrDefault(a=>a.StartsWith("--settings-pages=",StringComparison.Ordinal)) is {} asked
+            ?asked["--settings-pages=".Length..].Split(','):SettingsWindow.SidebarDestinations();
+        // "--audit-shard=1/3" takes every third page, so several machines can share the work.
+        if(Environment.GetCommandLineArgs().FirstOrDefault(a=>a.StartsWith("--audit-shard=",StringComparison.Ordinal)) is {} shard)
+        {
+            var part=shard["--audit-shard=".Length..].Split('/').Select(int.Parse).ToArray();
+            pages=pages.Where((_,i)=>i%part[1]==part[0]-1).ToArray();
+        }
 
         SettingsWindow Open()
         {
@@ -47,9 +55,9 @@ internal static class SettingsControlsAudit
         async Task Go(SettingsWindow w,string id,int tab)
         {
             w.OpenCategory(id);await Settle(w);
-            if(tab<0)return;
-            Diagnostics.Descendants(w).OfType<Button>().FirstOrDefault(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="maydock-tab-"+tab)
-                ?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var tabs=Tabs(w);
+            if(tab<0||tab>=tabs.Length)return;
+            tabs[tab].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await Settle(w);
         }
         static Expander[] Cards(SettingsWindow w)=>Diagnostics.Descendants((FrameworkElement)typeof(SettingsWindow).GetField("page",Hidden)!.GetValue(w)!)
@@ -67,17 +75,19 @@ internal static class SettingsControlsAudit
             }
             // A card may show its settings in a panel outside itself, so read the whole window.
             return Diagnostics.Descendants(w).OfType<FrameworkElement>()
-                .Where(c=>c is Slider or CheckBox or ComboBox&&c.IsVisible&&UI.Identity(c)!="Show all settings").ToArray();
+                .Where(c=>c is Slider or ToggleButton or ComboBox&&c.IsVisible&&UI.Identity(c)!="Show all settings").ToArray();
         }
 
         var window=Open();await Task.Delay(500);
         try
         {
-            foreach(string id in Pages)
+            foreach(string id in pages)
             {
-                Restore();await Go(window,id,id=="MayDock"?0:-1);
+                if(id=="Search")continue;
+                Restore();await Go(window,id,-1);
                 Shot(window,Path.Combine(directory,id+".png"));
-                for(int tab=id=="MayDock"?0:-1;tab<(id=="MayDock"?4:0);tab++)
+                int tabCount=Math.Max(1,Tabs(window).Length);
+                for(int tab=0;tab<tabCount;tab++)
                 {
                     Restore();await Go(window,id,tab);
                     if(tab>0)Shot(window,Path.Combine(directory,id+"-tab"+tab+".png"));
@@ -115,9 +125,20 @@ internal static class SettingsControlsAudit
                             bool canApply=apply.IsEnabled;
                             int delta=Difference(quiet,Preview(window));
                             string preview=delta>Math.Max(40,noise*2)?"changed":"same";
-                            string stored="",reopened="";
+                            string stored="",reopened="",cancel="";
+                            string outside=string.Join(",",keys.Where(k=>!undoKeys.Contains(k)));
                             if(canApply)
                             {
+                                // Cancel first: the draft must come back untouched, then the same change is made again.
+                                var discard=(Button)typeof(SettingsWindow).GetField("discardDraft",Hidden)!.GetValue(window)!;
+                                discard.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Settle(window);
+                                draft=(SettingsDraft)typeof(SettingsWindow).GetField("settingsDraft",Hidden)!.GetValue(window)!;
+                                var kept=Changed(before,Snapshot(draft.Working));
+                                cancel=kept.Length==0&&!apply.IsEnabled?"ok":"kept:"+string.Join(",",kept);
+                                await Go(window,id,tab);
+                                var fresh=(await Controls(window,card)).FirstOrDefault(c=>c.GetType()==control.GetType()&&(UI.Identity(c)??"")==name);
+                                if(fresh==null||!Change(fresh)){rows.Add($"{id}\t{tab}\t{kind}\t{name}\tTrue\t{hit}\t{string.Join(",",keys)}\t{canApply}\t{preview}\t\tgone after Cancel\t{cancel}\t{outside}");continue;}
+                                control=fresh;wanted=Value(control);await Task.Delay(260);window.UpdateLayout();
                                 var expected=Snapshot(draft.Working);
                                 apply.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Settle(window);
                                 var disk=Snapshot(app.Store.Load<Settings>("settings"));
@@ -128,7 +149,7 @@ internal static class SettingsControlsAudit
                                 var again=(await Controls(window,card)).FirstOrDefault(c=>c.GetType()==control.GetType()&&(UI.Identity(c)??"")==name);
                                 reopened=again==null?"hidden: "+WhyHidden(window,control.GetType(),name):Equals(Value(again),wanted)?"ok":$"was {wanted} now {Value(again)}";
                             }
-                            rows.Add($"{id}\t{tab}\t{kind}\t{name}\tTrue\t{hit}\t{string.Join(",",keys)}\t{canApply}\t{preview}\t{stored}\t{reopened}");
+                            rows.Add($"{id}\t{tab}\t{kind}\t{name}\tTrue\t{hit}\t{string.Join(",",keys)}\t{canApply}\t{preview}\t{stored}\t{reopened}\t{cancel}\t{outside}");
                         }
                         catch(Exception error){rows.Add($"{id}\t{tab}\t{kind}\t{name}\tERROR {error.GetType().Name}: {error.Message.ReplaceLineEndings(" ")}");}
                     }
@@ -138,8 +159,32 @@ internal static class SettingsControlsAudit
             }
         }
         finally{window.Close();Restore();File.WriteAllLines(Path.Combine(directory,"controls.tsv"),rows);}
+        if(pages.Contains("Search"))
+        {
+            Restore();
+            var searched=Open();
+            var results=new List<string>{"title\tcategory\tsection\tcontrol\tresult"};
+            try
+            {
+                foreach(var item in SettingsWindow.BuildSettingsSearchIndex())
+                {
+                    string result;
+                    try
+                    {
+                        searched.OpenSettingsSearchResult(item);await Task.Delay(250);searched.UpdateLayout();
+                        result=item.Control.Length==0?"page":Diagnostics.Descendants(searched).OfType<Control>().Any(c=>UI.Identity(c)==item.Control&&c.IsVisible)?"ok":"not shown";
+                    }
+                    catch(Exception error){result="ERROR "+error.GetType().Name+": "+error.Message.ReplaceLineEndings(" ");}
+                    results.Add($"{item.Title}\t{item.Category}\t{item.Section}\t{item.Control}\t{result}");
+                    File.WriteAllLines(Path.Combine(directory,"search.tsv"),results);
+                }
+                check($"Search results opened: {results.Count-1}",results.Count>1);
+            }
+            finally{searched.Close();Restore();}
+        }
         // How long one slider step keeps the window busy: a drag sends dozens of them.
         Restore();
+        if(!pages.Contains("MayDock")){check($"Settings controls audit wrote {rows.Count-1} rows",rows.Count>1||pages.Contains("Search"));return;}
         var timed=Open();
         try
         {
@@ -892,7 +937,14 @@ internal static class SettingsControlsAudit
 
     private static JsonObject Snapshot(Settings settings)=>(JsonObject)JsonSerializer.SerializeToNode(settings)!;
     private static string[] Changed(JsonObject before,JsonObject after)=>after.Where(p=>!JsonNode.DeepEquals(before[p.Key],p.Value)).Select(p=>p.Key).ToArray();
-    private static object? Value(FrameworkElement control)=>control switch{Slider s=>Math.Round(s.Value,2),CheckBox c=>c.IsChecked,ComboBox b=>b.SelectedIndex,_=>null};
+    // Page tabs are buttons whose automation id carries one of these beginnings.
+    private static Button[] Tabs(Window window)=>Diagnostics.Descendants(window).OfType<Button>().Where(b=>
+    {
+        string id=System.Windows.Automation.AutomationProperties.GetAutomationId(b)??"";
+        return b.IsVisible&&new[]{"maydock-tab-","section-tab:","window-tab-","ai-tab:","pet-tab:","cursor-tab:","music-tab:","notice-tab:","application-tab:"}.Any(start=>id.StartsWith(start,StringComparison.Ordinal));
+    }).ToArray();
+
+    private static object? Value(FrameworkElement control)=>control switch{Slider s=>Math.Round(s.Value,2),ToggleButton c=>c.IsChecked,ComboBox b=>b.SelectedIndex,_=>null};
 
     private static bool Change(FrameworkElement control)
     {
@@ -903,7 +955,8 @@ internal static class SettingsControlsAudit
                 double middle=s.Minimum+Math.Round((s.Maximum-s.Minimum)*.8/step)*step;
                 if(Math.Abs(middle-s.Value)<step)middle=s.Minimum+Math.Round((s.Maximum-s.Minimum)*.2/step)*step;
                 double old=s.Value;s.Value=Math.Clamp(middle,s.Minimum,s.Maximum);return s.Value!=old;
-            case CheckBox c:c.IsChecked=c.IsChecked!=true;return true;
+            case RadioButton{IsChecked:true}:return false;
+            case ToggleButton c:c.IsChecked=c.IsChecked!=true;return true;
             case ComboBox b when b.Items.Count>1:b.SelectedIndex=(b.SelectedIndex+1)%b.Items.Count;return true;
             default:return false;
         }
