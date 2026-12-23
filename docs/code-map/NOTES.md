@@ -18,3 +18,4 @@
 - Погода на экране Искры (`SparkScreen.cs`, ключи `PetScreenWeather`, `PetScreenForecast`, `PetScreenWeatherOften`): показывается в своей части полуминуты, чтобы не спорить со счётчиками уведомлений; ясной ночью картинки нет, глаза остаются.
 - Свойства сцены на лету: MayBi задаёт `MAYBI_SCENE_LIVE`, движок отвечает в stderr «MayBi live: applied/reload N»; часть движка лежит в `tools/workshop-scene-live/patches/`, до новой пре-версии движка сцена перезапускается, как раньше.
 - «Тихо до …» на закрытом острове (`IdleDock.cs`, `RefreshQuietMark`) встаёт на место часов, только пока остров свободен; время конца считает `NotificationPolicy.QuietUntil`. Ключ текста общий со страницей «Уведомления».
+- Возврат прежних настроек из `preference-backup.json`: новый ключ обязан попасть в `LaterPreferences` (`PreferenceReset.cs`), иначе копия, сделанная до обновления, отвергается целиком; за этим следит проверка в `PageFunctionTests.cs`.
