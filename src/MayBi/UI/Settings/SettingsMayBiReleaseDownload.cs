@@ -226,7 +226,9 @@ public sealed partial class SettingsWindow
                 UI.Text(Localization.Format("MayBi {0}",saved.Version),13.5,SettingsTheme.Bone),
                 UI.Caption(Localization.Format("Installed until {0}",saved.Created.ToLocalTime().ToString("d MMMM",Localization.DisplayCulture)),12,UI.Muted)
             }};
-            var line=new DockPanel();DockPanel.SetDock(back,Dock.Right);line.Children.Add(back);line.Children.Add(labels);
+            var clock=Icons.Create("clock",16,SettingsTheme.Bone);
+            var mark=new Border{Width=30,Height=30,CornerRadius=new(9),Background=SettingsTheme.IconSurface,Child=clock,Margin=new(0,0,12,0),VerticalAlignment=VerticalAlignment.Center};
+            var line=new DockPanel();DockPanel.SetDock(back,Dock.Right);line.Children.Add(back);DockPanel.SetDock(mark,Dock.Left);line.Children.Add(mark);line.Children.Add(labels);
             var frame=new Border{Child=line,Padding=new(16,10,12,10),CornerRadius=new(12),Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1)};
             MayFinderAppearance.Preserve(frame);
             content=frame;
