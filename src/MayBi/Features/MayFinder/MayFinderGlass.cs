@@ -18,6 +18,8 @@ internal static class MayFinderGlass
         internal string Status="Not initialized";
         internal double Radius;
         internal bool AllowNativeBackdrop=true;
+        // A surface that does not follow the panel theme names its own material.
+        internal string? Style;
         internal bool ScaleBackdropWithThemeOpacity=true;
         internal Func<Geometry>? Contour;
         internal HwndSource? Source;
@@ -130,7 +132,7 @@ internal static class MayFinderGlass
         if(!states.TryGetValue(window,out var state))return;
         IntPtr handle=new WindowInteropHelper(window).Handle;if(handle==IntPtr.Zero)return;
         Shape(window);
-        string style=App.Current.Settings.MayFinderStyle;bool glass=style=="Glass"&&!Motion.SimplifyEffects;
+        string style=state.Style??App.Current.Settings.MayFinderStyle;bool glass=style=="Glass"&&!Motion.SimplifyEffects;
         var conditions=SettingsBackdrop.ReadConditions() with{HighContrast=Accessibility.HighContrast};
         state.Backdrop?.Opacity(state.NativeOpacity);
         var key=(style,conditions,window.AllowsTransparency,Motion.SimplifyEffects);if(state.Applied==key||state.Failed==key)return;
@@ -192,6 +194,10 @@ internal static class MayFinderGlass
         bool crossing=(state.Blur<=0)!=(strength<=0);state.Blur=strength;
         state.Backdrop?.Opacity(state.NativeOpacity);
         if(crossing){state.Applied=null;state.Failed=null;state.Recovery?.Complete();Apply(window);}
+    }
+    internal static void Style(Window window,string? style)
+    {
+        if(states.TryGetValue(window,out var state))state.Style=style;
     }
     internal static void Radius(Window window,double radius)
     {
