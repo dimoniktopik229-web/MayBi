@@ -56,7 +56,7 @@ public sealed partial class SettingsWindow
                 _=>""
             };
             now.Visibility=now.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
-            foreach(var card in new[]{tuning,rest}){card.IsEnabled=s.DesktopEffect!="None";card.Opacity=card.IsEnabled?1:.45;}
+            foreach(var card in new[]{tuning,rest})DependRows(card,s.DesktopEffect!="None","","Effects","Effect","effect-Seasons","Choose an effect first¦need");
             effectsStage?.Show(s,EffectNow(s));
         }
         Button Tile(string kind,string label,string? note,FrameworkElement art)

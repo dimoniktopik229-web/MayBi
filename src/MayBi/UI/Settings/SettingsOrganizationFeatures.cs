@@ -32,7 +32,7 @@ public sealed partial class SettingsWindow
         void Rows()
         {
             void Light(Border row,bool on){row.IsEnabled=on;row.Opacity=on?1:.45;}
-            Light(actionsKept,s.LocalActivityHistory||s.LocalAppUsageHistory);Light(noticesKept,s.PersistNotificationHistory);
+            Depend(actionsKept,s.LocalActivityHistory||s.LocalAppUsageHistory,"Remember actions in MayBi¦history","OrganizationTools","Local activity history","Keep local activity history");Light(noticesKept,s.PersistNotificationHistory);
         }
         actionsKept=CardRow("Keep the actions¦history","",Retention("Activity history retention",s.LocalActivityRetentionDays,days=>s.LocalActivityRetentionDays=days));
         noticesKept=CardRow("Keep the notifications¦history","",Retention("Notification history retention",s.NotificationHistoryRetentionDays,days=>s.NotificationHistoryRetentionDays=days));

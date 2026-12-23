@@ -283,7 +283,7 @@ public sealed partial class SettingsWindow
             foreach(var row in new[]{every,shuffle,from})
             {
                 row.Visibility=parted?Visibility.Collapsed:Visibility.Visible;
-                row.IsEnabled=s.WallpaperRotate;row.Opacity=s.WallpaperRotate?1:.5;
+                DependRows(row,s.WallpaperRotate,"","Wallpapers","Change wallpapers automatically","","First choose how the wallpaper changes¦need");
             }
             day.Visibility=parted?Visibility.Visible:Visibility.Collapsed;
         }
@@ -396,7 +396,7 @@ public sealed partial class SettingsWindow
 
         var (motion,show)=WallpaperParallaxView(s,app.Settings);
         var follow=new List<Border>();
-        void Follow(){foreach(var row in follow){row.IsEnabled=s.WallpaperParallaxEnabled;row.Opacity=s.WallpaperParallaxEnabled?1:.5;}show();}
+        void Follow(){foreach(var row in follow)Depend(row,s.WallpaperParallaxEnabled,"Depth behind the pointer¦wallpaper","Wallpapers","Parallax wallpapers","Parallax for image wallpapers");show();}
         follow.Add(CardRow("Strength¦wallpaper","How far the picture moves.¦wallpaper",TrackNumber("Parallax strength","wallpaper-parallax-strength",s.WallpaperParallaxStrength,5,100,45," %",value=>{s.WallpaperParallaxStrength=(int)Math.Round(value);show();},5)));
         follow.Add(CardRow("Smoothness¦wallpaper","More: catches up with the mouse softer and later.¦wallpaper",TrackNumber("Parallax smoothness","wallpaper-parallax-smoothness",s.WallpaperParallaxSmoothness,0,100,60," %",value=>{s.WallpaperParallaxSmoothness=(int)Math.Round(value);show();},5)));
         follow.Add(CardRow("Towards the mouse¦wallpaper","Mouse to the right, picture to the left. Off, it moves with the mouse.¦wallpaper",GestureSwitch("Reverse parallax direction",s.WallpaperParallaxInvert,on=>{s.WallpaperParallaxInvert=on;show();})));

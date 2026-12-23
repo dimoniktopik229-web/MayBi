@@ -110,6 +110,7 @@ public sealed partial class SettingsWindow
     private void ShowPagePlace(string id)
     {
         pageTabsHost.Content=null;
+        PaintBackArrow();
         // The mockups keep the open page's group unfolded, with its sibling pages and their pictures.
         if(!SidebarFiltering)
         {

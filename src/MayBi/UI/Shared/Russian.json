@@ -12969,5 +12969,9 @@
   "It may not open every file.": "Может открывать не все файлы.",
   "Some pages can look different.": "Некоторые страницы могут выглядеть иначе.",
   "Switch all of this off¦app": "Выключить всё отсюда",
-  "If something broke after switching it on.": "Если после включения что-то сломалось."
+  "If something broke after switching it on.": "Если после включения что-то сломалось.",
+  "Turn on “{0}” first¦need": "Сначала включи «{0}»",
+  "Back to {0}¦need": "Назад: {0}",
+  "Choose an effect first¦need": "Сначала выбери эффект",
+  "First choose how the wallpaper changes¦need": "Сначала выбери, как менять обои"
 }

@@ -53,7 +53,7 @@ public sealed partial class SettingsWindow
     private Border DuckingCard()
     {
         var s=Draft;var rows=new List<Border>();
-        void Rows(){foreach(var row in rows){row.IsEnabled=s.MusicDuckingEnabled;row.Opacity=s.MusicDuckingEnabled?1:.45;}}
+        void Rows(){foreach(var row in rows)Depend(row,s.MusicDuckingEnabled,"Make the music quieter when you speak¦tools","DesktopTools","Microphone ducking","Enable microphone ducking");}
         void Shown(bool play){ShowDesktopToolsStage();if(play)desktopToolsStage?.Play();}
         rows.Add(CardRow("Music volume meanwhile¦tools","",TrackNumber("Music volume during speech","tools-duck-level",s.MusicDuckingPercent,0,100,25," %",value=>{s.MusicDuckingPercent=(int)value;Shown(false);})));
         rows.Add(CardRow("Smooth transition¦tools","",TrackNumber("Smooth transition","tools-duck-time",s.MusicDuckingTransitionMs,100,3000,350,"ms¦tools",value=>{s.MusicDuckingTransitionMs=(int)value;Shown(true);},50)));

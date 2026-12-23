@@ -100,7 +100,7 @@ public sealed partial class SettingsWindow
         return mark;
     }
 
-    private static Border TabSection(string section,params UIElement[] cards)
+    private static Border TabPart(string section,params UIElement[] cards)
     {
         var body=new StackPanel();
         foreach(var card in cards)body.Children.Add(card);
@@ -162,10 +162,10 @@ public sealed partial class SettingsWindow
 
         return new StackPanel{Children=
         {
-            TabSection("About MayBi",PageCard(null,new StackPanel{Children={about,depends}})),
-            TabSection("Language & accessibility",languageCard),
-            TabSection("Behavior",startup),
-            TabSection("Local storage",program)
+            TabPart("About MayBi",PageCard(null,new StackPanel{Children={about,depends}})),
+            TabPart("Language & accessibility",languageCard),
+            TabPart("Behavior",startup),
+            TabPart("Local storage",program)
         }};
     }
 
@@ -254,9 +254,9 @@ public sealed partial class SettingsWindow
 
         return new StackPanel{Children=
         {
-            TabSection("Transfer settings",PageCard("Save¦app",
+            TabPart("Transfer settings",PageCard("Save¦app",
                 CardBlock("Settings to a file","Notes, keys and history stay out of the file.",saving))),
-            TabSection("Reset preferences",
+            TabPart("Reset preferences",
                 PageCard("Restore¦app",
                     CardBlock("From a file in two steps","",RestoreSteps()),
                     CardRow("Last copy¦app",copyHelp,restore)),
@@ -402,7 +402,7 @@ public sealed partial class SettingsWindow
             CardRow("Crash reports",latest==null?"There have been none.":Localization.Format("The last one: {0}.",latest.LastWriteTime.ToString("d MMMM",Localization.DisplayCulture)),Side(crashes,crashCopy)),
             new StackPanel{Children={CardRow("Storage recovery","If settings are no longer saved.",how),recovery}});
 
-        return new StackPanel{Children={TabSection("Private diagnostics",health,journal,failures)}};
+        return new StackPanel{Children={TabPart("Private diagnostics",health,journal,failures)}};
     }
 
     // ---- Experiments
@@ -413,7 +413,7 @@ public sealed partial class SettingsWindow
         var styler=GestureSwitch("Theme of the Windows Settings app¦app",Draft.SettingsStylerEnabled,value=>Draft.SettingsStylerEnabled=value);
         var off=PagePill("Switch off¦action",()=>{media.IsChecked=false;styler.IsChecked=false;});
         AutomationProperties.SetAutomationId(off,"experiments-off");
-        return new StackPanel{Children={TabSection("Experiments",PageCard("Not finished yet¦app",
+        return new StackPanel{Children={TabPart("Experiments",PageCard("Not finished yet¦app",
             CardRow("Open photos, video and audio in MayBi","It may not open every file.",media),
             CardRow("Theme of the Windows Settings app¦app","Some pages can look different.",styler),
             CardRow("Switch all of this off¦app","If something broke after switching it on.",off)))}};

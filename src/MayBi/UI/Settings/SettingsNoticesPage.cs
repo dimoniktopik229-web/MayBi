@@ -456,7 +456,7 @@ public sealed partial class SettingsWindow
         band.Changed+=()=>{s.QuietStart=band.Start;s.QuietEnd=band.End;Hours();Save();ShowNoticeStage();};
         band.Margin=new(RowTextInset,12,0,2);
         var time=CardRow(new StackPanel{Children={RowHeading(RowBadge("Quiet hours time¦notices"),hours,"Drag the edges of the band.¦notices"),band}});
-        void Dress(){time.IsEnabled=s.QuietHours;time.Opacity=s.QuietHours?1:.45;}
+        void Dress()=>Depend(time,s.QuietHours,"Scheduled quiet hours","Notifications","Notifications","Scheduled quiet hours");
         Dress();
         var quiet=GestureSwitch("Scheduled quiet hours",s.QuietHours,on=>{s.QuietHours=on;Dress();ShowNoticeStage();});
         var others=StartChoice("External alerts during quiet hours",["Stay silent¦quiet","Are shown¦quiet"],s.ExternalNotificationQuietHours?1:0,index=>s.ExternalNotificationQuietHours=index==1);

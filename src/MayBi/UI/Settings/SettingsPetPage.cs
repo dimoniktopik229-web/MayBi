@@ -239,7 +239,7 @@ public sealed partial class SettingsWindow
         var hours=new StackPanel{Orientation=Orientation.Horizontal,Children={Between("from¦hours"),
             Hour("petSleepStart","Falls asleep at",s.PetSleepStart,v=>s.PetSleepStart=v),Between("to¦hours"),Hour("petSleepEnd","Wakes up at",s.PetSleepEnd,v=>s.PetSleepEnd=v)}};
         var hoursRow=Row("Sleeping hours",spark?"Alerts and timers wake her for a second.":"Alerts and timers wake the pet for a second.",hours);
-        void HoursAvailable(){hoursRow.IsEnabled=s.PetSleepEnabled;hoursRow.Opacity=s.PetSleepEnabled?1:.45;}
+        void HoursAvailable()=>Depend(hoursRow,s.PetSleepEnabled,"Sleep at night",IslandPetCategory,"Pet appearance","appearance-row:petSleep");
         HoursAvailable();
         var sleep=new StackPanel();
         sleep.Children.Add(PageCard("Sleep¦pet tab",

@@ -31,7 +31,13 @@ public sealed partial class SettingsWindow
 
         var options=new List<UIElement>();
         var presetTiles=new List<(Button Tile,string Id)>();
-        void Available(){foreach(var part in options){part.IsEnabled=s.CursorTrailEnabled;part.Opacity=s.CursorTrailEnabled?1:.45;}describe();}
+        void Available()
+        {
+            foreach(var part in options)
+                foreach(var row in SettingTree(part).Prepend(part).OfType<Border>().Where(found=>found.Padding.Top==10&&found.Padding.Bottom==10))
+                    Depend(row,s.CursorTrailEnabled,"Show a trail behind the pointer","Cursors","Cursor trail",nameof(Settings.CursorTrailEnabled));
+            describe();
+        }
 
         var presets=new System.Windows.Controls.Primitives.UniformGrid{Columns=5};UI.LocalizedName(presets,"Presets");
         foreach(var preset in CursorTrailPresets.All)

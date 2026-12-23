@@ -80,7 +80,7 @@ public sealed partial class SettingsWindow
         rows.Add(CardRow("Show the pointer and clicks¦capture","",GestureSwitch("Show pointer and clicks in the recording",s.CaptureRecordingPointer,on=>{s.CaptureRecordingPointer=on;Kept();})));
         var (keys,recorder)=KeyRecorder("Recording","Recording shortcut key",()=>s.CaptureHotkeyModifiers+"+"+s.CaptureHotkeyKey,(modifiers,key)=>{s.CaptureHotkeyModifiers=modifiers;s.CaptureHotkeyKey=key;Save();});
         var keysRow=CardRow("Start and stop keys¦capture","",keys);
-        void Keys(){keysRow.IsEnabled=s.CaptureHotkeyEnabled;keysRow.Opacity=s.CaptureHotkeyEnabled?1:.45;}
+        void Keys()=>Depend(keysRow,s.CaptureHotkeyEnabled,"Recording keys work¦capture","CaptureTools","Screen recording","Recording shortcut");
         Keys();
         rows.Add(keysRow);rows.Add(recorder);rows.Add(ShortcutPreview("Recording",true));
         if(chosen!=null&&(!CapturePresets.IsBuiltIn(chosen.Id)||s.CapturePresets.Any(preset=>preset.Id==chosen.Id)))
@@ -97,7 +97,9 @@ public sealed partial class SettingsWindow
         var voice=new List<Border>();Border level=null!;
         void Voice()
         {
-            foreach(var row in voice){bool on=s.CaptureRecordingMicrophone&&(row!=level||s.CaptureMicrophoneMode!="Auto");row.IsEnabled=on;row.Opacity=on?1:.45;}
+            foreach(var row in voice)Depend(row,s.CaptureRecordingMicrophone,"Microphone¦capture","CaptureTools","Recording sound","Record microphone");
+            // The level is set by hand only in the manual mode, which the row itself explains.
+            if(s.CaptureRecordingMicrophone){bool manual=s.CaptureMicrophoneMode!="Auto";level.IsEnabled=manual;level.Opacity=manual?1:.45;}
         }
         voice.Add(CardRow("Microphone volume¦capture","Auto keeps your voice even. Manual leaves the volume to you.",StartChoice("Microphone volume mode",["Auto¦capture","Manual¦capture"],s.CaptureMicrophoneMode=="Auto"?0:1,
             index=>{s.CaptureMicrophoneMode=index==0?"Auto":"Manual";Voice();})));

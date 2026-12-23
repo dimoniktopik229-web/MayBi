@@ -22,7 +22,8 @@ public sealed partial class SettingsWindow
         var followers=new List<FrameworkElement>();
         void ShowState()
         {
-            foreach(var item in followers){item.IsEnabled=s.UiSoundsEnabled;item.Opacity=s.UiSoundsEnabled?1:.45;}
+            foreach(var item in followers)
+                DependRows(item,s.UiSoundsEnabled,"Sounds of presses and events¦sound","Sounds","Sound pack",nameof(Settings.UiSoundsEnabled));
         }
         // Trying a sound plays it even while sounds are off, so a pack can be picked before turning them on.
         void Hear(string pack,string sound)=>UiSoundPlayer.Shared.Play(pack,sound,Math.Max(10,s.UiSoundVolume));

@@ -47,7 +47,7 @@ public sealed partial class SettingsWindow
         }
         void ShowState()
         {
-            foreach(var card in cards){card.IsEnabled=s.FrameGlowEnabled;card.Opacity=s.FrameGlowEnabled?1:.5;}
+            foreach(var card in cards)DependRows(card,s.FrameGlowEnabled,"Frame glow is on¦row","FrameGlow","Glow view","Light up the top edge");
         }
 
         var reason=UI.Caption(FrameGlowReason(),12,SettingsTheme.Quiet);

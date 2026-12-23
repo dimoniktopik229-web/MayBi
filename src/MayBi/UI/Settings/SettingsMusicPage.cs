@@ -219,7 +219,11 @@ public sealed partial class SettingsWindow
             {
                 state.Text=Localization.Text(LyricsFiles.Import(app,this));state.Visibility=Visibility.Visible;
             })),state);
-        void Rows(){foreach(var row in rows.Append(exact)){row.IsEnabled=s.LyricsEnabled;row.Opacity=s.LyricsEnabled?1:.45;}}
+        void Rows()
+        {
+            foreach(var row in rows.Concat(SettingTree(exact).OfType<Border>().Where(part=>part.Padding.Top==10&&part.Padding.Bottom==10)))
+                Depend(row,s.LyricsEnabled,"Show the words with the music¦lyrics","Audio","Lyrics","Show synced lyrics in the media panel");
+        }
         Rows();
         return new StackPanel{Children={TaggedCard("Lyrics",new Border{Child=new StackPanel{Children=
         {
@@ -254,11 +258,12 @@ public sealed partial class SettingsWindow
         }
 
         // The short hints of the island: a tile switches its hint on and off.
-        Button brightness=null!;CheckBox above=null!,hints=null!;bool syncing=false;
+        Button brightness=null!;CheckBox above=null!,hints=null!;bool syncing=false;Border aboveRow=null!;
         void Sync()
         {
             syncing=true;MarkTile(brightness,s.ReactiveFeedback&&s.BrightnessFeedback);
             above.IsChecked=s.ReactiveFeedback&&s.VolumeFeedback;hints.IsChecked=s.ReactiveFeedback;syncing=false;
+            Depend(aboveRow,s.ReplaceSystemVolumeKeys,"Use MayBi for standard volume keys","Audio","Audio behavior","general-control:volumeKeys");
         }
         brightness=PetTile(MusicPicture(134,.75,()=>BrightnessHint(s)),"Screen brightness¦music",null,false,()=>
         {
@@ -268,6 +273,7 @@ public sealed partial class SettingsWindow
         AutomationProperties.SetAutomationId(brightness,"music-hint:brightness");
         above=GestureSwitch("Volume indicator above windows",false,on=>{if(syncing)return;s.VolumeFeedback=on;if(on)s.ReactiveFeedback=true;Save();Sync();});
         hints=GestureSwitch("Feedback for volume & audio device changes",false,on=>{if(syncing)return;s.ReactiveFeedback=on;Save();Sync();});
+        aboveRow=CardRow("Volume above windows¦music","",above);
         Sync();
 
         string[] styles=["Seam","Glass","Ring","Vertical","Wave"],labels=["Light seam","Glass fill","Ring","Vertical","Wave"];
@@ -293,7 +299,7 @@ public sealed partial class SettingsWindow
                 CardRow("Move a little in quiet parts¦wave","",GestureSwitch("Gentle waveform motion during quiet playback",s.WaveformIdleMotion,on=>{s.WaveformIdleMotion=on;Save();})))),
             TaggedCard("Live feedback",PageCard("Hints in the island¦music",
                 CardBlock("What to show for a second¦music","Press a tile to turn it on or off.¦music",new UniformGrid{Columns=3,Children={brightness}}),
-                CardRow("Volume above windows¦music","",above))),
+                aboveRow)),
             TaggedCard("Volume mixer",PageCard("Sound of the computer¦music",
                 CardRow("Volume of programs¦music","Every program has a volume of its own.¦music",StartPill("Open volume mixer","Open",()=>app.OpenMixer())),
                 CardRow("Windows sound settings","",StartPill("Windows sound settings","Open",()=>ShortcutService.Open(new(){Target="ms-settings:sound"}))))),
