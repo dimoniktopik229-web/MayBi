@@ -397,7 +397,7 @@ public sealed partial class SettingsWindow : StableWindow
             case "Content":ContentPage();break;
             case "Clipboard":ClipboardPage();break;
             case "ModeFeatures":ModeFeaturesSettings();break;
-            case "WidgetBuilder":WidgetBuilderSettings();break;
+            case "WidgetBuilder":WidgetsPage();break;
             case "OrganizationTools":OrganizationFeaturesSettings();break;
             case "MayFinder":MayFinderSettings();break;
             case "MayDock":MayDockSettingsPage();break;

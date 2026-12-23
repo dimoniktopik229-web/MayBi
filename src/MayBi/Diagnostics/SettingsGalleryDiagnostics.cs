@@ -267,26 +267,22 @@ internal static class SettingsGalleryDiagnostics
         window.OpenCategory("WidgetBuilder");
         await Task.Delay(220);
         window.UpdateLayout();
-        var toggles=Diagnostics.LogicalDescendants(window).OfType<CheckBox>().ToArray();
-        var starters=toggles.Where(toggle=>UI.Identity(toggle).StartsWith("desktop-widget-starter:",StringComparison.Ordinal)).ToArray();
-        check("Desktop Widgets opens five rendered starter choices",starters.Length==5&&starters.Any(toggle=>toggle.IsVisible));
-        check("Desktop Widgets offers controls for CPU, memory, GPU, network and disk activity",
-            new[]{"cpu","ram","gpu","network","disk-activity"}.All(id=>toggles.Any(toggle=>UI.Identity(toggle)=="desktop-monitor:"+id)));
-        bool EditorVisible()=>Diagnostics.Descendants(window).OfType<Border>().Any(border=>UI.Identity(border)=="settings-editor"&&border.IsVisible);
-        check("The desktop widget overview reserves the full width for its preview and presets",!EditorVisible());
+        var tiles=SettingsWindow.SettingTree(window).OfType<Button>().ToArray();
+        var starters=tiles.Where(tile=>AutomationProperties.GetAutomationId(tile).StartsWith("desktop-widget-starter:",StringComparison.Ordinal)).ToArray();
+        check("Widgets offers every ready widget and an empty one",starters.Length==10&&starters.Any(tile=>tile.IsVisible));
+        check("Widgets offers a square for every kind of reading",
+            new[]{"cpu","ram","gpu","network","disk-activity","disk","battery","clock"}.All(id=>tiles.Any(tile=>AutomationProperties.GetAutomationId(tile)=="desktop-monitor:"+id)));
         Save(window,window.ActualWidth,window.ActualHeight,Path.Combine(directory,"desktop-widgets.png"));
-        var system=starters.SingleOrDefault(toggle=>UI.Identity(toggle)=="desktop-widget-starter:system");
+        var system=starters.SingleOrDefault(tile=>AutomationProperties.GetAutomationId(tile)=="desktop-widget-starter:system");
         if(system!=null)
         {
             var flags=BindingFlags.Instance|BindingFlags.NonPublic;
             var draft=(Settings)typeof(SettingsWindow).GetProperty("Draft",flags)!.GetValue(window)!;
             int before=app.Settings.CustomIslandWidgets.Count;
-            system.IsChecked=true;
             system.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             window.UpdateLayout();
-            check("Enabling a starter stages it for Apply",SettingsWindow.FindDesktopStarter(draft,"system")?.Enabled==true&&
+            check("Choosing a ready widget stages it for Apply",SettingsWindow.FindDesktopStarter(draft,"system")?.Enabled==true&&
                 app.Settings.CustomIslandWidgets.Count==before);
-            check("Selecting a starter opens its editor",EditorVisible());
             typeof(SettingsWindow).GetMethod("DiscardSettingsDraft",flags)!.Invoke(window,null);
         }
         window.Width=760;

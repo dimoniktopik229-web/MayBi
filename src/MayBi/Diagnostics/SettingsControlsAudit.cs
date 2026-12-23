@@ -260,6 +260,7 @@ internal static class SettingsControlsAudit
                 if(id=="Clipboard")await ClipboardScenario(app,window,directory,check);
                 if(id=="Effects")await EffectsScenario(app,window,directory,check);
                 if(id=="Cursors")await CursorsScenario(app,window,directory,check);
+                if(id=="WidgetBuilder")await WidgetsScenario(app,window,directory,check);
                 if(id=="CaptureTools")await CaptureScenario(app,window,directory,check);
                 if(id=="DesktopTools")await ToolsScenario(app,window,directory,check);
                 if(id=="OrganizationTools")await HistoryScenario(app,window,directory,check);
@@ -480,6 +481,58 @@ internal static class SettingsControlsAudit
         Call("DiscardSettingsDraft");await Settle();
         check("Cursors: cancel forgets the own file",Draft().CursorOwnFiles.Count==0&&Draft().CursorStyle==style);
         File.Delete(file);
+    }
+
+    // Page 19: squares, a widget made in three steps, a drag on the picture, notes, cancel, apply and undo.
+    private static async Task WidgetsScenario(App app,SettingsWindow window,string directory,Action<string,bool> check)
+    {
+        Settings Draft()=>(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+        void Call(string method,params object[] arguments)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,arguments);
+        static string Id(DependencyObject part)=>System.Windows.Automation.AutomationProperties.GetAutomationId(part);
+        T ById<T>(string id) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>Id(part)==id);
+        bool Shown(string id)=>Diagnostics.Descendants(window).OfType<Border>().Any(part=>Id(part)==id&&part.IsVisible);
+        void Click(string id)=>ById<Button>(id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
+        async Task Settle(){await Task.Delay(400);window.UpdateLayout();}
+        void Save(string name)=>Shot(window,Path.Combine(directory,"WidgetBuilder-"+name+".png"));
+
+        window.OpenCategory("WidgetBuilder");await Settle();
+        int before=app.Settings.CustomIslandWidgets.Count;
+        Draft().MiniWidgetLook="Tile";Draft().MiniWidgetValuesBelow=true;Draft().MayFinderMonitoringDirection="Horizontal";Draft().StartMenuCorner="BottomLeft";
+        foreach(string id in new[]{"cpu","ram","gpu","network","disk"})if(!Shown("widget-desk-mini:"+id))Click("desktop-monitor:"+id);
+        await Settle();
+        check("Widgets: chosen squares stand on the picture",new[]{"cpu","ram","gpu","network","disk"}.All(id=>Shown("widget-desk-mini:"+id)));
+        Click("desktop-widget-starter:system");await Settle();
+        check("Widgets: a ready widget opens on the look step and joins the draft only",Draft().CustomIslandWidgets.Count==before+1&&app.Settings.CustomIslandWidgets.Count==before&&Shown("widget-desk-widget:"+Draft().CustomIslandWidgets[^1].Id));
+        var made=Draft().CustomIslandWidgets[^1];made.Position=new(){Monitor=made.Position.Monitor,X=.72,Y=.2};
+        Click("widget-look:Glass");await Settle();
+        check("Widgets: the look step changes the background",made.Background=="Glass");
+        Save("squares");
+        scroll.ScrollToVerticalOffset(ById<Button>("widget-look:Glass").TransformToAncestor(scroll).Transform(new Point()).Y+scroll.VerticalOffset-220);await Settle();Save("look");
+        Click("widget-step:Next: where to put it");await Settle();Save("place");
+        Click("widget-step:Back");Click("widget-step:Back");await Settle();
+        Click("widget-builder-add-block:clock");await Settle();
+        check("Widgets: a block joins the widget",made.Blocks.Contains("clock"));Save("blocks");
+        var mark=Diagnostics.Descendants(window).OfType<Border>().First(part=>Id(part)=="widget-desk-widget:"+made.Id);
+        double x=made.Position.X;
+        mark.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,PresentationSource.FromVisual(window),0,System.Windows.Input.Key.Left){RoutedEvent=System.Windows.Input.Keyboard.KeyDownEvent});
+        await Settle();
+        check("Widgets: arrow keys move it on the picture",made.Position.X<x);
+        Click("widget-builder-create");Click("desktop-widget-starter:clock-glass");await Settle();
+        Draft().CustomIslandWidgets[^1].Position=new(){X=.04,Y=.25};
+        var notes=SettingsWindow.SettingTree(window).OfType<CheckBox>().First(part=>UI.Identity(part)=="Show floating notes");
+        notes.IsChecked=true;Click("note-look:Sheet");await Settle();
+        check("Widgets: the notes switch opens the choice of a look",Draft().FloatingNoteEnabled&&Draft().NoteLook=="Sheet");
+        scroll.ScrollToVerticalOffset(0);await Settle();Save("desk");
+        scroll.ScrollToVerticalOffset(ById<Button>("note-look:Sheet").TransformToAncestor(scroll).Transform(new Point()).Y+scroll.VerticalOffset-220);await Settle();Save("notes");
+        notes.IsChecked=false;
+        Call("CommitSettings");await Settle();
+        var saved=app.Store.Load<Settings>("settings");saved.Normalize();
+        check("Widgets: apply saves widgets, squares and the note look",new[]{app.Settings,saved}.All(s=>s.CustomIslandWidgets.Count==before+2&&s.CustomIslandWidgets[before].Background=="Glass"&&s.MayFinderEdgeCpuEnabled&&s.MiniWidgetLook=="Tile"&&s.NoteLook=="Sheet"));
+        Call("UndoSettings");Call("CommitSettings");await Settle();
+        check("Widgets: undo after apply returns everything",app.Settings.CustomIslandWidgets.Count==before&&app.Settings.NoteLook!="Sheet");
+        Click("desktop-widget-starter:day");await Settle();Call("DiscardSettingsDraft");await Settle();
+        check("Widgets: cancel forgets a new widget",Draft().CustomIslandWidgets.Count==before);
     }
 
     // Page 23: a ready set, a set of the user's own, the preview, discard, apply and undo.

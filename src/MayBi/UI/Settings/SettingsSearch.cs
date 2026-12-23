@@ -18,7 +18,7 @@ public sealed partial class SettingsWindow
     private SettingsSearchItem[] settingsSearchIndex=Array.Empty<SettingsSearchItem>();
     private static string[] CategorySections(string id)=>Category(id).Sections??(id switch
     {
-        "ActivityCapsules"=>new[]{"Activity capsules"},"SmartWarnings"=>new[]{"Smart warnings"},"CaptureTools"=>new[]{"Screen recording","Text from screen"},"DesktopTools"=>new[]{"Floating notes","Microphone ducking","File to phone"},
+        "ActivityCapsules"=>new[]{"Activity capsules"},"SmartWarnings"=>new[]{"Smart warnings"},"CaptureTools"=>new[]{"Screen recording","Text from screen"},"DesktopTools"=>new[]{"Microphone ducking","File to phone"},
         "MayFinder"=>new[]{"MayFinder appearance","Left capsule","Traffic counting by app","Capsule sizes","Edge monitoring","Monitoring placement","Refresh frequency"},
         "FrameGlow"=>new[]{"Glow view","Glow colors","What glows","Light","When to step aside"},
         "Wallpapers"=>new[]{"Library","Selected wallpaper","Performance and pause","Wallpaper Engine and Workshop"},
@@ -54,7 +54,8 @@ public sealed partial class SettingsWindow
         foreach(var item in new[]{("cpu","Pin CPU"),("ram","Pin RAM"),("gpu","Pin GPU"),("network","Pin network"),("disk-activity","Pin disk activity")})
             Add(item.Item2,"WidgetBuilder","Desktop monitoring widgets","desktop-monitor:"+item.Item1,"desktop monitoring виджет мониторинг рабочий стол");
         Add("Monitoring appearance and intervals","WidgetBuilder","Desktop monitoring widgets","desktop-monitor-settings","desktop widgets appearance intervals положение виджеты интервалы оформление");
-        Add("Create widget","WidgetBuilder","","widget-builder-create","template шаблон создать");
+        Add("Show floating notes","WidgetBuilder","Floating notes","Show floating notes","заметки на рабочем столе note");
+        Add("Create widget","WidgetBuilder","Desktop widget starters","widget-builder-create","template шаблон создать");
         Add("Arrange on screens","WidgetBuilder","Arrange on screens","widget-builder-placement-monitor","placement monitor координаты монитор экран");
         foreach(string title in new[]{"Widget name","Widget width","Widget tint","Meter style","Widget header icon","Show widget labels","Show metric fill",
             "Animate metric fill","Compact widget","Show widget","Automatically hide widget","Widget visibility","Widget click action"})

@@ -40,8 +40,6 @@ public sealed partial class SettingsWindow
             strip.Select(selected);
             ShowDesktopToolsStage();
         };
-        // The notes move to the page "Widgets" together with its mockup; until then they are kept here.
-        page.Children.Add(TaggedCard("Floating notes",new Border{Child=RareNotes()}));
         selectToolsTab(toolsTab);
     }
 
@@ -127,17 +125,6 @@ public sealed partial class SettingsWindow
         card.Unloaded+=(_,_)=>{if(app.Tools is {} tools)tools.PhoneShareChanged-=Refresh;};
         Refresh();
         return card;
-    }
-
-    private FrameworkElement RareNotes()
-    {
-        var s=Draft;
-        return RareSettings("Rare note settings","Rare settings: notes on the desktop",PageCard(null,
-            CardRow("Notes on the desktop¦tools","",GestureSwitch("Show floating notes",s.FloatingNoteEnabled,on=>s.FloatingNoteEnabled=on)),
-            CardRow("Hide them by themselves¦tools","A pinned note and the one you write in stay.",GestureSwitch("Auto-hide floating notes",s.FloatingNoteAutoHide,on=>s.FloatingNoteAutoHide=on)),
-            CardRow("Snap them to the grid¦tools","The same step as the widgets have.",GestureSwitch("Align notes to widget grid",s.FloatingNoteSnapToGrid,on=>s.FloatingNoteSnapToGrid=on)),
-            CardRow("Your notes¦tools","",StartPill("Open floating notes","Open¦tools",()=>app.Tools?.OpenPage("tools-note"))),
-            CardBlock("Where the notes stand¦tools","",FloatingNoteZoneEditor.Build(app,()=>app.Tools?.DesktopNotes,Draft,Save))));
     }
 
     // Reusable entry for the existing Visibility category.

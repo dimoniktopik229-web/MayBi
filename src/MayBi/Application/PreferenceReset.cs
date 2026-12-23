@@ -17,13 +17,13 @@ internal static class PreferenceReset
     internal static readonly Dictionary<string,string[]> Categories=new()
     {
         ["ModeFeatures"]="ModeQuietNotifications ActiveModeProfile ModeProfiles PreviousModeSnapshot LocalRulesEnabled LocalRulesPausedUntil LocalModeRules".Split(' '),
-        ["WidgetBuilder"]="CustomIslandWidgets".Split(' '),
+        ["WidgetBuilder"]="CustomIslandWidgets NoteLook FloatingNoteEnabled FloatingNoteAutoHide FloatingNoteSnapToGrid FloatingNoteZone".Split(' '),
         // History collection and retention are privacy/data controls, not resettable preferences.
         ["OrganizationTools"]=Array.Empty<string>(),
         ["ActivityCapsules"]="ActivityKindOrder ActivityEnabledKinds ActivityDoubleClick CapsuleAmbient CapsulePositions CapsuleLeftOrder CapsuleLeftClick CapsuleLeftDoubleClick CapsuleLeftWheel".Split(' '),
         ["SmartWarnings"]="SmartDiskWarnings SmartRamWarnings SmartHungWarnings SmartDiskFreeGb SmartRamPercent SmartHungSeconds SmartWarningCooldownMinutes".Split(' '),
         ["CaptureTools"]="CaptureRecordingFolder CaptureRecordingAutoSave CaptureRecording720p CaptureRecordingFps CaptureRecordingCountdown CaptureRecordingSystemAudio CaptureRecordingMicrophone CaptureOcrLanguage CaptureQuality CaptureBitrateMbps CaptureCodec CaptureSystemEndpoint CaptureMicrophoneEndpoint CaptureMaximumHeight CaptureRecordingReserveMiB CaptureRecordingWarningMinutes CaptureMicrophoneProbeSeconds CaptureEraseMicrophoneProbeOnClose CapturePreset CapturePresets CaptureSourceKind CaptureRecordingPointer CaptureHotkeyEnabled CaptureHotkeyModifiers CaptureHotkeyKey CaptureMicrophoneMode CaptureMicrophoneVolume".Split(' '),
-        ["DesktopTools"]="NoteLook FloatingNoteEnabled FloatingNoteAutoHide FloatingNoteSnapToGrid FloatingNoteZone MusicDuckingEnabled MusicDuckingPercent MusicDuckingTransitionMs MusicDuckingApps PhoneTransferExpiryMinutes".Split(' '),
+        ["DesktopTools"]="MusicDuckingEnabled MusicDuckingPercent MusicDuckingTransitionMs MusicDuckingApps PhoneTransferExpiryMinutes".Split(' '),
         ["Ambience"]="CoverAmbient ClosedAmbient AmbientStrength AmbientSpread AmbientMotion AmbientScope AmbientWidgets AmbientColorSource AmbientCustomColor AmbientSecondaryColor AmbientPalette AmbientDirection AmbientHeight AmbientBalance AmbientSoftness AmbientAudioResponse AmbientSensitivity".Split(' '),
         ["Wallpapers"]="WallpaperEnabled WallpaperLibrary WallpaperAssignments WallpaperProfiles WallpaperLockProfiles WallpaperRestoreLockScreenFrame WallpaperQuality WallpaperFps WallpaperSceneResolution WallpaperShowTypeBadges WallpaperRememberManagerTab WallpaperManagerHomeTab WallpaperRotate WallpaperRotateMinutes WallpaperRotateFavorites WallpaperRotateShuffle WallpaperRotatePauseGames WallpaperRotateMode WallpaperPlaylists WallpaperPlaylist WallpaperMorning WallpaperDay WallpaperEvening WallpaperNight WallpaperMorningHour WallpaperDayHour WallpaperEveningHour WallpaperNightHour WallpaperPauseGames WallpaperVolume WallpaperOtherAudio WallpaperPauseFullscreen WallpaperPauseMaximized WallpaperPauseBattery WallpaperPauseBusy WallpaperPauseLocked WallpaperPausePerMonitor WallpaperParallaxEnabled WallpaperParallaxStyle WallpaperParallaxStrength WallpaperParallaxSmoothness WallpaperParallaxInvert WallpaperParallaxPauseBattery WallpaperLiveLockEnabled WallpaperLiveLockIdleMinutes WallpaperLiveLockSyncFrame WallpaperLockModFeed WallpaperEnginePath WallpaperSceneHostPath WallpaperSceneAssetsPath".Split(' '),
         ["Effects"]="DesktopEffect DesktopEffectIntensity DesktopEffectSpeed DesktopEffectSize DesktopEffectWind DesktopEffectPauseCovered DesktopEffectPauseFullscreen DesktopEffectPauseMaximized DesktopEffectPauseBattery DesktopEffectPauseGames WindowMotionEnabled WindowMotionStyle WindowMotionStrength WindowMotionBounce WindowMotionEdgeBounce WindowMotionPauseGames WindowMotionPauseFullscreen WindowMotionPauseBattery".Split(' '),
@@ -60,7 +60,7 @@ internal static class PreferenceReset
         string Detail(string name)=>name switch
         {
             "ModeFeatures"=>"profiles and local automation rules",
-            "WidgetBuilder"=>"custom widget cards and placement",
+            "WidgetBuilder"=>"widgets, their places and the notes",
             "OrganizationTools"=>"local history collection and retention preferences",
             "Appearance"=>"dock shape, colors, contrast and text style",
             "IslandPet"=>"island pet appearance and reactions",
