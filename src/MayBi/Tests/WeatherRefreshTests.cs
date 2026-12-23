@@ -21,6 +21,11 @@ internal static class WeatherRefreshTests
     {
         void Assert(bool pass,string reason="Weather refresh invariant failed"){if(!pass)throw new Exception(reason);}
         var now=new DateTimeOffset(2026,11,14,12,0,0,TimeSpan.Zero);
+        test("Weather waits while the island is hidden by a full screen",()=>
+        {
+            Assert(App.WeatherPause(WeatherDemand.Background,true)==WeatherDemand.None&&App.WeatherPause(WeatherDemand.Background,false)==WeatherDemand.Background,"Background");
+            Assert(App.WeatherPause(WeatherDemand.Visible,true)==WeatherDemand.Visible,"An open forecast still loads");
+        });
         test("Weather schedule refreshes when stale, backs off after failures, retries on resume and stays off when unused",()=>
         {
             WeatherPlan Plan(WeatherDemand demand,double? ageMinutes,double attemptMinutesAgo=60,int failures=0,bool updating=false,bool away=false,bool nudged=false)=>new(demand,ageMinutes is {} age?now.AddMinutes(-age):null,now.AddMinutes(-attemptMinutesAgo),failures,updating,away,nudged);

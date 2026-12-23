@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
-using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
@@ -49,14 +48,14 @@ internal static class IslandMockupStyle
     private static string N(double value)=>value.ToString(System.Globalization.CultureInfo.InvariantCulture);
     private static string Bar(double thickness,string fill)=>$"<Border Height=\"{N(thickness)}\" CornerRadius=\"{N(thickness/2)}\" Background=\"{{DynamicResource {fill}}}\"/>";
 
-    internal static ControlTemplate Slider(double thickness,double knob,string fill)=>(ControlTemplate)XamlReader.Parse(
+    internal static ControlTemplate Slider(double thickness,double knob,string fill)=>XamlTemplates.Control(
         $"<ControlTemplate {Ns} TargetType=\"Slider\"><Grid Height=\"22\" Background=\"Transparent\">{Bar(thickness,"IslandTrack")}"+
         "<Track x:Name=\"PART_Track\" Minimum=\"{TemplateBinding Minimum}\" Maximum=\"{TemplateBinding Maximum}\" Value=\"{TemplateBinding Value}\">"+
         $"<Track.DecreaseRepeatButton><RepeatButton Command=\"Slider.DecreaseLarge\" Focusable=\"False\"><RepeatButton.Template><ControlTemplate>{Bar(thickness,fill)}</ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>"+
         $"<Track.Thumb><Thumb Width=\"{N(knob)}\" Height=\"{N(knob)}\"><Thumb.Template><ControlTemplate TargetType=\"Thumb\"><Ellipse Fill=\"White\"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>"+
         "<Track.IncreaseRepeatButton><RepeatButton Command=\"Slider.IncreaseLarge\" Focusable=\"False\" Opacity=\"0\"/></Track.IncreaseRepeatButton></Track></Grid></ControlTemplate>");
 
-    internal static ControlTemplate Progress(double thickness,double knob,string fill)=>(ControlTemplate)XamlReader.Parse(
+    internal static ControlTemplate Progress(double thickness,double knob,string fill)=>XamlTemplates.Control(
         $"<ControlTemplate {Ns} TargetType=\"ProgressBar\"><Grid Background=\"Transparent\"><Border x:Name=\"PART_Track\" Height=\"{N(thickness)}\" CornerRadius=\"{N(thickness/2)}\" Background=\"{{DynamicResource IslandTrack}}\"/>"+
         $"<Grid x:Name=\"PART_Indicator\" HorizontalAlignment=\"Left\">{Bar(thickness,fill)}<Canvas Width=\"0\" Height=\"0\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\">"+
         $"<Ellipse Width=\"{N(knob)}\" Height=\"{N(knob)}\" Fill=\"White\" Canvas.Left=\"{N(-knob/2)}\" Canvas.Top=\"{N(-knob/2)}\"/></Canvas></Grid></Grid></ControlTemplate>");

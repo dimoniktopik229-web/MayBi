@@ -238,6 +238,31 @@ internal static class WallpaperRenderTests
             Assert(ready.Disposed&&cancelled.Disposed&&!manager.HasVideos&&!settings.WallpaperEnabled&&saves==2,
                 "Stopping did not cancel pending activation or allowed it to persist afterwards.");
         });
+        test("Full screen means one thing everywhere: a bare window over the whole display",()=>
+        {
+            var display=new FullscreenForeground.Bounds{Left=0,Top=0,Right=1920,Bottom=1080};
+            var browser=new FullscreenForeground.Bounds{Left=-8,Top=-8,Right=1928,Bottom=1088};
+            Assert(FullscreenForeground.Covers("UnityWndClass",display,display,false),"A game over the display is full screen.");
+            Assert(!FullscreenForeground.Covers("Chrome_WidgetWin_1",browser,display,true),"A maximized window with a title bar is not.");
+            Assert(!FullscreenForeground.Covers("WorkerW",display,display,false)&&!FullscreenForeground.Covers("Shell_TrayWnd",display,display,false),"The desktop is not.");
+            Assert(!FullscreenForeground.Covers("Notepad",new(){Left=0,Top=0,Right=1920,Bottom=1040},display,false),"A window above the taskbar is not.");
+        });
+        test("A video wallpaper names the codec Windows is missing",()=>
+        {
+            static byte[] Box(string type,params byte[][] parts)
+            {
+                byte[] body=parts.SelectMany(part=>part).ToArray();int size=body.Length+8;
+                return new[]{(byte)(size>>24),(byte)(size>>16),(byte)(size>>8),(byte)size}.Concat(System.Text.Encoding.ASCII.GetBytes(type)).Concat(body).ToArray();
+            }
+            static byte[] Track(string format)=>Box("trak",Box("stsd",new byte[8],Box(format,new byte[20])));
+            static string? Name(byte[] file)=>VideoCodecHint.Extension(new MemoryStream(file))?.Name;
+            byte[] type=Box("ftyp",new byte[16]),picture=Box("mdat",new byte[5000]);
+            Assert(Name(type.Concat(picture).Concat(Box("moov",Track("mp4a"),Track("hvc1"))).ToArray())=="HEVC Video Extensions","H.265 at the end of the file was missed.");
+            Assert(Name(type.Concat(Box("moov",Track("av01"))).Concat(picture).ToArray())=="AV1 Video Extension","AV1 was missed.");
+            Assert(Name(type.Concat(Box("moov",Track("avc1"),Track("mp4a"))).Concat(picture).ToArray())==null,"H.264 needs nothing.");
+            byte[] web=new byte[]{0x1A,0x45,0xDF,0xA3}.Concat(new byte[60]).Concat(System.Text.Encoding.ASCII.GetBytes("V_VP9")).ToArray();
+            Assert(Name(web)=="VP9 Video Extensions"&&Name(new byte[5])==null&&Name(new byte[400])==null&&VideoCodecHint.Extension(@"Z:\missing.mp4")==null,"WebM or a damaged file was read wrong.");
+        });
         test("Wallpaper static corrections use a cached bounded image and preserve the original bytes",()=>
         {
             using var files=new WallpaperTests.Fixture();string source=Path.Combine(files.Directory,"white.png"),cache=Path.Combine(files.Directory,"cache");
