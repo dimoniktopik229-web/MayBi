@@ -1605,6 +1605,7 @@
   "Clipboard capture and voice listening have separate switches. Turning a widget off preserves your notes, files and timers. Hidden weather and system pages stop their work; audio capture is released when no visual needs it.": "Захват буфера обмена и прослушивание голоса имеют отдельные переключатели. При отключении виджета ваши заметки, файлы и таймеры сохраняются. Скрытые страницы погоды и системы прекращают свою работу; захват звука включается, когда визуальный элемент в нем не нуждается.",
   "Clipboard history": "История буфера обмена",
   "Clipboard history: ": "История буфера обмена: ",
+  "Dark square with color": "Тёмный квадратик с цветом",
   "Clock": "Часы",
   "Clock & date": "Часы и дата",
   "Close Settings": "Закрыть настройки",

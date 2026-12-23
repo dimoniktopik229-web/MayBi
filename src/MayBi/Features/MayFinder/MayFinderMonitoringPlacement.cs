@@ -14,10 +14,10 @@ public sealed class MonitoringPinPosition
 
 internal static class MayFinderMonitoringPlacement
 {
-    internal static bool ValidPinId(string? id)=>id is "cpu" or "ram" or "gpu" or "network" or "disk-activity" or "disk"||id is {Length:7}&&id.StartsWith("disk:",StringComparison.Ordinal)&&MayFinderDrivePins.Normalize(id[5..]) is string drive&&drive!="C:"&&id=="disk:"+drive;
+    internal static bool ValidPinId(string? id)=>id is "cpu" or "ram" or "gpu" or "network" or "disk-activity" or "disk" or "battery" or "clock"||id is {Length:7}&&id.StartsWith("disk:",StringComparison.Ordinal)&&MayFinderDrivePins.Normalize(id[5..]) is string drive&&drive!="C:"&&id=="disk:"+drive;
     internal static double NormalizeScale(double value)=>double.IsFinite(value)?Math.Clamp(value,.75,1.8):1;
-    internal static double Scale(Settings settings,string id)=>settings.MayFinderMonitoringScaleOverrides.TryGetValue(id,out double value)?NormalizeScale(value):1;
-    internal static Size Size(Settings settings,string id){double scale=Scale(settings,id);return new((id=="network"?MayFinderEdgePolicy.NetworkWidth:MayFinderEdgePolicy.Size)*scale,MayFinderEdgePolicy.Size*scale);}
+    internal static double Scale(Settings settings,string id)=>settings.MayFinderMonitoringScaleOverrides.TryGetValue(id,out double value)?NormalizeScale(value):MiniWidgets.Scale(settings.MiniWidgetSize);
+    internal static Size Size(Settings settings,string id){double scale=Scale(settings,id);return new((id=="network"&&!MiniWidgets.IsTile(settings,id)?MayFinderEdgePolicy.NetworkWidth:MayFinderEdgePolicy.Size)*scale,(MayFinderEdgePolicy.Size+(MiniWidgets.HasCaption(settings,id)?MiniWidgets.CaptionHeight:0))*scale);}
     internal static bool MoveEnabled(Settings settings,string id)=>settings.MayFinderMonitoringMoveOverrides.TryGetValue(id,out bool value)?value:settings.MayFinderMonitoringMoveEnabled;
     internal static bool SnapToGrid(Settings settings,string id)=>settings.MayFinderMonitoringSnapOverrides.TryGetValue(id,out bool value)?value:settings.MayFinderMonitoringSnapToGrid;
     internal static void ResetSize(Settings settings,string id)=>settings.MayFinderMonitoringScaleOverrides.Remove(id);

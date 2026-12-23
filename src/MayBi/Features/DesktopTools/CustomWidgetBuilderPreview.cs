@@ -143,7 +143,7 @@ internal sealed class CustomWidgetBuilderPreview : ContentControl
     {
         var palette = MayFinderAppearance.For(draft);
         view = new(spec, palette);
-        var surface = palette.Card(view.Body, 15);
+        var surface = spec.Background.Length > 0 ? WidgetLook.Surface(spec.Background, view.Body, spec.Tint) : palette.Card(view.Body, 15);
         surface.Width = Math.Clamp(spec.Width, 160, 340);
         surface.IsHitTestVisible = false;
         MayFinderAppearance.Preserve(surface);
@@ -313,6 +313,8 @@ internal sealed class CustomWidgetBuilderPreview : ContentControl
     private static string SampleValue(Settings settings, string id, bool alternate) => id switch
     {
         "clock" => SampleTime.ToString(settings.Clock24Hour ? "HH:mm" : "h:mm tt", Localization.DisplayCulture),
+        "clock-card" => CustomWidgetWindow.ClockCard(SampleTime, settings.Clock24Hour),
+        "weather-card" => (settings.WeatherUnits == "Fahrenheit" ? "72°" : "22°") + "\n" + CustomWidgetWindow.City(settings) + "\n2\n1",
         "date" => SampleTime.ToString("ddd, d MMM", Localization.DisplayCulture),
         "network" => "↓ " + CustomWidgetWindow.Rate(4.2 * 1048576),
         "upload" => "↑ " + CustomWidgetWindow.Rate(820 * 1024),
