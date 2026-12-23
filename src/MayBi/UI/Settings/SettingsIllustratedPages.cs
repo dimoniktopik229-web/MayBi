@@ -217,7 +217,7 @@ public sealed partial class SettingsWindow
         };
         void Commit()
         {
-            if(double.TryParse(input.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out double candidate) && double.IsFinite(candidate))
+            if(double.TryParse(input.Text.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out double candidate) && double.IsFinite(candidate))
                 slider.Value=Math.Clamp(Math.Round(candidate/step)*step,min,max);
             input.Text=NumberText(slider.Value);
         }

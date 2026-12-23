@@ -115,7 +115,9 @@ public sealed partial class SettingsWindow
 
         // ---- Files
         string Folder()=>string.IsNullOrWhiteSpace(s.CaptureRecordingFolder)?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),"MayBi"):s.CaptureRecordingFolder;
-        var folder=UI.Text(Folder(),12,SettingsTheme.Quiet);folder.Margin=new(0,3,0,0);folder.TextTrimming=TextTrimming.CharacterEllipsis;folder.ToolTip=Folder();
+        // The usual folder reads by its short name (mockup v3-23); the full path stays in the tip.
+        string Shown()=>string.IsNullOrWhiteSpace(s.CaptureRecordingFolder)?Localization.Text("Videos¦capture")+"\\MayBi":s.CaptureRecordingFolder;
+        var folder=UI.Text(Shown(),12,SettingsTheme.Quiet);folder.Margin=new(0,3,0,0);folder.TextTrimming=TextTrimming.CharacterEllipsis;folder.ToolTip=Folder();
         var choose=StartPill("Choose recording folder…","Choose¦capture",()=>
         {
             var dialog=new OpenFolderDialog{Title=Localization.Text("Choose recording folder"),InitialDirectory=Directory.Exists(Folder())?Folder():Environment.GetFolderPath(Environment.SpecialFolder.MyVideos)};

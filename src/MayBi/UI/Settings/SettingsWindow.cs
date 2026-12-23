@@ -516,7 +516,7 @@ public sealed partial class SettingsWindow : StableWindow
         target.Children.Add(RowLayout(RowHeading(RowBadge(label),RowTitle(label),help),track));
         UI.LocalizedName(slider,label);slider.ValueChanged+=(_,_)=>{if(!number.IsKeyboardFocusWithin)number.Text=NumberText(slider.Value);change(slider.Value);ConfigurePreviewForSetting(label);if(label is "Panel width" or "Maximum panel height" or "Content inset" or "Content size" or "Section spacing")previewMode="Panel";else if(label.StartsWith("Preview"))previewMode="Hover";else if(label.StartsWith("Closed") || label=="Corner radius")previewMode="Closed";Save();};
         WireSettingPreview(slider,label);WireSettingPreview(number,label);
-        void Commit(){if(double.TryParse(number.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out double n) && double.IsFinite(n))slider.Value=Math.Clamp(Math.Round(n/step)*step,min,max);else Accessibility.Announce(status,Localization.Format("Enter a number from {0} to {1} {2}.",min.ToString("0.##"),max.ToString("0.##"),unit));number.Text=NumberText(slider.Value);}
+        void Commit(){if(double.TryParse(number.Text.Replace(',','.'),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out double n) && double.IsFinite(n))slider.Value=Math.Clamp(Math.Round(n/step)*step,min,max);else Accessibility.Announce(status,Localization.Format("Enter a number from {0} to {1} {2}.",min.ToString("0.##"),max.ToString("0.##"),unit));number.Text=NumberText(slider.Value);}
         number.LostKeyboardFocus+=(_,_)=>Commit();number.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){Commit();e.Handled=true;}};
     }
     private CheckBox Check(string name,bool value,Action<bool> change)

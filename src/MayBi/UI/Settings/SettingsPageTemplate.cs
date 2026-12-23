@@ -404,5 +404,5 @@ public sealed partial class SettingsWindow
         Grid.SetColumn(field,1);view.Children.Add(field);
         return (view,slider,number);
     }
-    private static string NumberText(double value)=>value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);
+    private static string NumberText(double value)=>value.ToString("0.##",Localization.DisplayCulture);
 }
