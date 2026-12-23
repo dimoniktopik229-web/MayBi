@@ -630,7 +630,16 @@ public sealed partial class App : Application
     { PostNotice(new("failure",title,text)); }
     public void Quit()
     {QuitInterface();}
-    private void QuitInterface(){quitting=true;Shutdown();}
+    private bool savingBeforeQuit;
+    private async void QuitInterface()
+    {
+        quitting=true;
+        if(savingBeforeQuit)return;
+        // A running recording is saved first, while the windows still answer.
+        try{if(Tools?.FinishRecordingForExit() is {} saving){savingBeforeQuit=true;await saving;}}
+        catch(Exception ex){Store?.Log(ex);}
+        Shutdown();
+    }
     protected override void OnExit(ExitEventArgs e)
     {
         // Each step is isolated: one failing Dispose must not skip the tray

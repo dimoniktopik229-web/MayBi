@@ -17,7 +17,7 @@ internal sealed class PhoneUploadSession : IDisposable
     internal const long MaximumFileBytes = 64 * 1024 * 1024;
     private const long MaximumSessionBytes = 256 * 1024 * 1024;
     private const int MaximumSessionFiles = 20;
-    private readonly TcpListener listener;
+    private readonly HomeNetworkListener listener;
     private readonly CancellationTokenSource stop = new();
     private readonly string token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
     private readonly string folder;
@@ -32,7 +32,7 @@ internal sealed class PhoneUploadSession : IDisposable
     internal bool IsActive => Volatile.Read(ref disposed) == 0 && Volatile.Read(ref ended) == 0 && !stop.IsCancellationRequested && DateTimeOffset.UtcNow < Expires;
     internal int Port { get; }
     internal string LoopbackUrl => $"http://127.0.0.1:{Port}/{token}";
-    internal string[] Urls => PhoneFileTransfer.Addresses().Where(IsPrivateAddress).Select(ip => $"http://{ip}:{Port}/{token}").ToArray();
+    internal string[] Urls => listener.Addresses.Where(ip => !IPAddress.IsLoopback(IPAddress.Parse(ip))).Select(ip => $"http://{ip}:{Port}/{token}").ToArray();
     internal event Action? Changed;
     internal static string CreateLandingPage(DateTimeOffset expires) => PhoneTransferPages.Upload(expires, MaximumFileBytes, MaximumSessionBytes, MaximumSessionFiles);
     internal PhoneUploadSession(string folder, TimeSpan duration, bool loopbackOnly = false)
@@ -40,8 +40,7 @@ internal sealed class PhoneUploadSession : IDisposable
         if (duration <= TimeSpan.Zero || duration > TimeSpan.FromMinutes(60)) throw new ArgumentOutOfRangeException(nameof(duration));
         this.folder = Path.GetFullPath(folder); Directory.CreateDirectory(this.folder);
         Expires = DateTimeOffset.UtcNow + duration;
-        listener = new(loopbackOnly ? IPAddress.Loopback : IPAddress.Any, 0);
-        listener.Start(4); Port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener = HomeNetworkListener.Open(loopbackOnly); Port = listener.Port;
         stop.CancelAfter(duration); worker = Run();
     }
     internal static bool IsPrivateAddress(string ip) => IPAddress.TryParse(ip, out var address) && IsPrivate(address);
@@ -67,7 +66,7 @@ internal sealed class PhoneUploadSession : IDisposable
             // Sequential processing bounds file handles, disk use and request concurrency.
             while (!stop.IsCancellationRequested)
             {
-                using var client = await listener.AcceptTcpClientAsync(stop.Token);
+                using var client = await listener.Accept(stop.Token);
                 if (client.Client.RemoteEndPoint is not IPEndPoint peer || !IsPrivate(peer.Address)) continue;
                 try { await Handle(client); }
                 catch (Exception ex) when (ex is not OperationCanceledException) { /* One failed request must not end the receive session. */ }
