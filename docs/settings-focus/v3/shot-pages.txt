@@ -1,7 +1,3 @@
+Widgets
 Application
 Updates
-Sounds
-Notifications
-FrameGlow
-Effects
-Wallpapers

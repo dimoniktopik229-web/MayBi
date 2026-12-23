@@ -12973,5 +12973,20 @@
   "Turn on “{0}” first¦need": "Сначала включи «{0}»",
   "Back to {0}¦need": "Назад: {0}",
   "Choose an effect first¦need": "Сначала выбери эффект",
-  "First choose how the wallpaper changes¦need": "Сначала выбери, как менять обои"
+  "First choose how the wallpaper changes¦need": "Сначала выбери, как менять обои",
+  "Processor¦rows": "Процессор",
+  "Memory¦rows": "Память",
+  "Graphics card¦rows": "Видеокарта",
+  "Download¦rows": "Скачивание",
+  "Upload¦rows": "Отправка",
+  "Disk¦rows": "Диск",
+  "Battery¦rows": "Батарея",
+  "Weather¦rows": "Погода",
+  "Uptime¦rows": "Работает",
+  "Remove {0}¦rows": "Убрать: {0}",
+  "Move {0}¦rows": "Переместить: {0}",
+  "+ {0}¦rows": "+ {0}",
+  "A widget holds up to four rows.¦rows": "В виджете помещается до четырёх строк.",
+  "Rows of the “{0}” widget": "Строки виджета «{0}»",
+  "Drag to change the order. The cross removes, the plus adds.¦rows": "Перетащи, чтобы поменять местами. Крестик убирает, плюс добавляет."
 }

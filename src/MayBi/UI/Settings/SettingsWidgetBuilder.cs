@@ -53,6 +53,7 @@ public sealed partial class SettingsWindow
         var minis=new UniformGrid{Columns=8};
         var library=new UniformGrid{Columns=4};
         var editor=new ContentControl{Focusable=false};
+        var rows=new ContentControl{Focusable=false};
         WidgetDesk desk=null!;
         desk=new WidgetDesk(()=>{Save();Repaint();},widget=>Open(widget,builderStep));
         desk.Scene.Height=CardSceneHeight;
@@ -102,8 +103,20 @@ public sealed partial class SettingsWindow
             CardRow("Sensors, colors and how often they update","",Identified(StartPill("Monitoring appearance and intervals","Open",()=>Navigate("MayFinder")),"desktop-monitor-settings")))));
 
         // ---- Large widgets
+        void PaintRows()
+        {
+            var shown=selected!=null&&settings.CustomIslandWidgets.Contains(selected)?selected:settings.CustomIslandWidgets.FirstOrDefault();
+            rows.Visibility=shown==null?Visibility.Collapsed:Visibility.Visible;
+            rows.Content=shown==null?null:WidgetRows(settings,shown,focus=>
+            {
+                Save();PaintLibrary();PaintEditor();Repaint();
+                SettingTree(rows).OfType<Button>().FirstOrDefault(button=>AutomationProperties.GetAutomationId(button)==focus)?.Focus();
+            });
+            if(rows.Content is DependencyObject made)MayFinderAppearance.Apply((FrameworkElement)made);
+        }
         void PaintLibrary()
         {
+            PaintRows();
             library.Children.Clear();
             foreach(var item in settings.CustomIslandWidgets)
             {
@@ -119,7 +132,7 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetAutomationId(create,"widget-builder-create");
             library.Children.Add(create);
         }
-        page.Children.Add(TaggedCard("Desktop widget starters",PageCard("Large widgets",CardBlock("On the desktop¦widgets","Press a widget here or on the picture to change it.",library))));
+        page.Children.Add(TaggedCard("Desktop widget starters",PageCard("Large widgets",CardBlock("On the desktop¦widgets","Press a widget here or on the picture to change it.",library),rows)));
 
         page.Children.Add(TaggedCard("Floating notes",new Border{Child=NotesCards()}));
         page.Children.Add(TaggedCard("Widget editor",new Border{Child=editor}));
