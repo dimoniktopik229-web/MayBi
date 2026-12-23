@@ -48,8 +48,9 @@ internal static class WallpaperTests
         test("A wallpaper playlist plays its own list in order, forward and back",()=>
         {
             var settings=new Settings();
-            WallpaperEntry E(string id,string kind="Image")=>new(){Id=id,Name=id,Path="C:\\"+id,Kind=kind};
-            settings.WallpaperLibrary=[E("a"),E("b"),E("c"),E("scene","Engine")];settings.WallpaperLibrary[0].Favorite=true;
+            // Normalize reads the kind from the file name, so the names carry real endings.
+            WallpaperEntry E(string id,string file)=>new(){Id=id,Name=id,Path="C:\\"+file,Kind=WallpaperLibraryService.Kind(file)};
+            settings.WallpaperLibrary=[E("a","a.png"),E("b","b.png"),E("c","c.png"),E("scene","scene.json")];settings.WallpaperLibrary[0].Favorite=true;
             settings.WallpaperPlaylists=[new(){Id="evening",Name=" Вечер ",EntryIds=["c","scene","gone","a","c"]},new(){Id="empty"},null!];
             settings.WallpaperPlaylist="evening";settings.WallpaperNight="b";settings.WallpaperDay="gone";settings.WallpaperRotateMode="?";settings.WallpaperNightHour=40;settings.Normalize();
             Assert(settings.WallpaperPlaylists.Count==2&&settings.WallpaperPlaylists[0].Name=="Вечер"&&settings.WallpaperPlaylists[0].EntryIds.SequenceEqual(new[]{"c","scene","a"}),"Repeated or removed wallpapers stayed in a playlist.");
