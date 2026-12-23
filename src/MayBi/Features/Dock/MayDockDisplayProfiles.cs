@@ -116,8 +116,15 @@ public sealed partial class MayDockDisplayProfile:IMayDockSurfaceSettings
     public Dictionary<string,MayDockDividerKind> MayDockDividers {get;set;}=new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string,MayStageAppPreference> MayStageAppPreferences {get;set;}=new(StringComparer.OrdinalIgnoreCase);
 
+    // Null follows the shared choice, so a display behaves as before until it gets its own one.
+    public string? MayStageOrder {get;set;}
+    public bool? MayStageCompactStack {get;set;}
+    public string? MayStageMiddleClick {get;set;}
+
     internal void Normalize()
     {
+        if(MayStageOrder!=null)MayStageOrder=MayStagePolicy.Choice(MayStageOrder,MayStagePolicy.Orders);
+        if(MayStageMiddleClick!=null)MayStageMiddleClick=MayStagePolicy.Choice(MayStageMiddleClick,MayStagePolicy.MiddleClickActions);
         DisplayName=string.IsNullOrWhiteSpace(DisplayName)?MonitorId:new string(DisplayName.Where(c=>!char.IsControl(c)).Take(120).ToArray());
         MayDockDisplayProfilePolicy.Normalize(this);
     }
