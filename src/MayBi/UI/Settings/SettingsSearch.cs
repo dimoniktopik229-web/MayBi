@@ -410,7 +410,16 @@ public sealed partial class SettingsWindow
             // Rebuilt pages give some rows a short identity; their accessible name is still the setting's name.
             if(target==null && item.Control.Length>0)
                 target=inputs.FirstOrDefault(c=>AutomationProperties.GetName(c)==Localization.Text(item.Control));
-            if(target!=null)
+            // A group of picture tiles or a plain named row has no control of that name: its title is shown instead.
+            if(target==null&&item.Control.Length>0&&FindNamedSetting(item) is {} shown)
+            {
+                if(section!=null)ExpandSettingSection(item.Section);
+                UpdateLayout();
+                (SettingTree(shown).OfType<Control>().FirstOrDefault(c=>c.Focusable&&c.IsEnabled))?.Focus();
+                shown.BringIntoView();
+                SetSaveFeedback(Localization.Text("Opened · ")+Localization.Text(item.Title));
+            }
+            else if(target!=null)
             {
                 if(current=="MayDock")RevealDockTab(item.Section,target);
                 if(current=="Wallpapers")RevealWallpaperTab(item.Section,target);
@@ -437,6 +446,14 @@ public sealed partial class SettingsWindow
             }
             else if(section!=null){foreach(var parent in SettingTree(page).OfType<Expander>().Where(e=>SettingTree(e).Contains(section)))parent.IsExpanded=true;page.UpdateLayout();section.BringIntoView();ConfigurePreviewForSection(item.Section);RefreshPreview();}
         });
+    }
+
+    internal FrameworkElement? FindNamedSetting(SettingsSearchItem item)
+    {
+        string name=Localization.Text(item.Control),title=Localization.Text(item.Title);
+        var all=SettingTree(page).OfType<FrameworkElement>().Where(e=>e.IsVisible).ToArray();
+        return all.FirstOrDefault(e=>AutomationProperties.GetName(e)==name)
+            ??all.OfType<TextBlock>().FirstOrDefault(t=>t.Text==name||t.Text==title);
     }
 
     private static string? WindowsIntegrationOptionId(string control)

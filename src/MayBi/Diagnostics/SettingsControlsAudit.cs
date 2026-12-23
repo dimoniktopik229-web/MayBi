@@ -180,7 +180,7 @@ internal static class SettingsControlsAudit
                         searched.OpenSettingsSearchResult(item);await Task.Delay(250);searched.UpdateLayout();
                         var found=Diagnostics.Descendants(searched).OfType<Control>().Where(c=>UI.Identity(c)==item.Control||System.Windows.Automation.AutomationProperties.GetName(c)==Localization.Text(item.Control)).ToArray();
                         bool section=Diagnostics.Descendants(searched).OfType<Border>().Any(b=>b.Tag as string==item.Section&&b.IsVisible);
-                        result=item.Control.Length==0?"page":found.Any(c=>c.IsVisible)?"ok":(found.Length>0?"hidden":"missing")+(section?", section shown":", no section");
+                        result=item.Control.Length==0?"page":found.Any(c=>c.IsVisible)?"ok":searched.FindNamedSetting(item)!=null?"ok: shown by title":(found.Length>0?"hidden":"missing")+(section?", section shown":", no section");
                     }
                     catch(Exception error){result="ERROR "+error.GetType().Name+": "+error.Message.ReplaceLineEndings(" ");}
                     results.Add($"{item.Title}\t{item.Category}\t{item.Section}\t{item.Control}\t{result}");
