@@ -248,10 +248,16 @@ internal sealed class FloatingNoteWindow:StableWindow
         surface.Margin=new((rest.X-presentation.X)/screen.Scale,(rest.Y-presentation.Y)/screen.Scale,0,0);
         Width=presentation.Width/screen.Scale;Height=presentation.Height/screen.Scale;
         var handle=new WindowInteropHelper(this).EnsureHandle();Native.SetWindowPos(handle,new IntPtr(-1),(int)Math.Round(presentation.X),(int)Math.Round(presentation.Y),(int)Math.Round(presentation.Width),(int)Math.Round(presentation.Height),0x10);
-        pin.Content=data.Pinned?"●":"○";if(!moving){ApplyLook();MayFinderGlass.Apply(this);}MayFinderGlass.Shape(this);KeepPanelsAbove();
+        pin.Content=PinMark();if(!moving){ApplyLook();MayFinderGlass.Apply(this);}MayFinderGlass.Shape(this);KeepPanelsAbove();
     }
     internal void UpdateText()
     {if(editor.Text==data.Text)return;updating=true;int caret=editor.CaretIndex;editor.Text=data.Text;editor.CaretIndex=Math.Min(caret,editor.Text.Length);updating=false;ShowText();}
+    private object PinMark()
+    {
+        string mark=data.Pinned?"●":"○";if(app.Settings.NoteLook=="Classic")return mark;
+        // The button style keeps its own letters light, so a dark mark on a colored sheet carries its ink itself.
+        var text=UI.Text(mark,12,WidgetLook.NoteInk(app.Settings.NoteLook));text.Margin=new(0);return text;
+    }
     private bool OwnLook=>look!="Classic";
     private void ApplyLook()
     {

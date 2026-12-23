@@ -127,7 +127,7 @@ internal static class WidgetLook
     // Names short enough to stand before a level bar.
     internal static string Short(string id)=>id switch
     {
-        "cpu"=>Localization.Language=="ru"?"ЦП":"CPU","ram"=>Localization.Text("RAM"),"gpu"=>Localization.Language=="ru"?"ГП":"GPU","disk"=>"C:",
+        "uptime"=>Localization.Language=="ru"?"Работает":"Uptime","cpu"=>Localization.Language=="ru"?"ЦП":"CPU","ram"=>Localization.Text("RAM"),"gpu"=>Localization.Language=="ru"?"ГП":"GPU","disk"=>"C:",
         _=>Localization.Text(CustomWidgetCatalog.Blocks.First(block=>block.Id==id).Caption)
     };
 }
