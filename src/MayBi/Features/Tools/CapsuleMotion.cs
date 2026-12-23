@@ -82,9 +82,9 @@ internal static class CapsuleMotion
             if(left>wall+1)
             {
                 double open=Math.Clamp((left-wall)/Math.Max(1,2*s+gap),0,1),rise=Math.Min(1,open*1.25),top=height-height*rise;
-                double middle=(wall+left)/2,half=(left-wall)/2,round=Math.Min(r,8+6*rise),low=height-round,side=Math.Min(top+s,low),soft=Math.Min(top+s*.448,low);
-                // The island's side ends with the island's own corner as soon as the notch is tall enough for it.
-                double own=Math.Min(radius,height-s),corner=Math.Min(own,Math.Max(8,height*rise)),end=height-corner,wallSide=Math.Min(top+s,end),wallSoft=Math.Min(top+s*.448,end);
+                double middle=(wall+left)/2,half=(left-wall)/2,round=Math.Min(r,height*rise),low=height-round,side=Math.Min(top+s,low),soft=Math.Min(top+s*.448,low);
+                // Corners are never taller than the notch, so it opens as a smooth bay; a full notch has the island's own corner.
+                double own=Math.Min(radius,height-s),corner=Math.Min(own,height*rise),end=height-corner,wallSide=Math.Min(top+s,end),wallSoft=Math.Min(top+s*.448,end);
                 path.LineTo(new(left+round,height),false,true);
                 path.BezierTo(new(left+round*.448,height),new(left,low+round*.552),new(left,side),false,true);
                 path.BezierTo(new(left,soft),new(middle+half*.448,top),new(middle,top),false,true);
@@ -141,9 +141,9 @@ internal sealed class CapsuleMotionView:FrameworkElement
         dc.PushTransform(new MatrixTransform(Mirrored?-1:1,0,0,1,Edge.X,Edge.Y));
         if(pours)
         {
-            // The island paints itself; half a pixel of overlap hides the seam between the two windows. More would show
+            // The island paints itself; a fifth of a pixel of overlap hides the seam between the two windows. More would show
             // as a dark line on a translucent island.
-            double overlap=.5/VisualTreeHelper.GetDpi(this).DpiScaleX;
+            double overlap=.2/VisualTreeHelper.GetDpi(this).DpiScaleX;
             var island=IslandGeometry.Create(IslandWidth,Form.IslandHeight,Radius,true,-IslandWidth-overlap);
             var free=new CombinedGeometry(GeometryCombineMode.Exclude,new RectangleGeometry(new Rect(-IslandWidth-10,0,IslandWidth+10+Math.Max(0,x+width)+10,Form.IslandHeight+10)),island);free.Freeze();
             dc.PushClip(free);
