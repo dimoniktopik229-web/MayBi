@@ -1888,7 +1888,7 @@
   "Enable image replies only for compatible image models: Responses image generation, Gemini image models or Chat Completions endpoints with image output. Hermes uses its own configured image tools. Image links returned in chat can always be displayed.": "Включите ответы изображениями только для совместимых моделей изображений: создание изображений ответов, модели изображений Gemini или конечные точки завершения чата с выводом изображений. Hermes использует собственные настроенные инструменты обработки изображений. Ссылки на изображения, возвращенные в чате, всегда можно отобразить.",
   "Enable music": "Включить музыку",
   "Enable open / close hotkey": "Включить горячую клавишу открытия/закрытия.",
-  "Enable panel lyrics or choose Live lyrics for the closed dock.": "Включите панель «тексты песен» или выберите «Живые тексты песен» для закрытой дока.",
+  "Turn on synced lyrics: the panel and the closed island both use this switch.": "Включи текст песни: этот переключатель общий для панели и закрытого острова.",
   "Enable the music widget to show playback controls.": "Включите музыкальный виджет, чтобы отобразить элементы управления воспроизведением.",
   "Enable tuck shortcut": "Сворачивать клавишами",
   "Enable visibility shortcut": "Прятать клавишами",
@@ -12386,5 +12386,16 @@
   "While a file is downloading¦history": "Пока файл качается",
   "In these programs too¦frameglow": "Ещё и в этих программах",
   "Add a program the light hides in": "Добавить программу, где свет прячется",
-  "History size": "Место, которое занимает история"
+  "History size": "Место, которое занимает история",
+  "Eyes change color with events": "Глаза меняют цвет от событий",
+  "The color tells what happened. When something fails, a warning sign replaces the eyes.": "По цвету видно, что случилось. При сбое вместо глаз знак тревоги.",
+  "What Spark’s screen shows": "Что на экране Искры",
+  "An icon of what arrived and how many.": "Значок того, что пришло, и сколько.",
+  "Calm¦spark screen": "Спокойно",
+  "Notification¦spark screen": "Уведомление",
+  "Download ready¦spark screen": "Загрузка готова",
+  "Something is wrong¦spark screen": "Что-то не так",
+  "Three notifications¦spark screen": "Три уведомления",
+  "Notifications and a system alert¦spark screen": "Уведомления и системное",
+  "Two icons side by side": "Два значка рядом"
 }

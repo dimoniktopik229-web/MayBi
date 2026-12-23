@@ -825,6 +825,13 @@ internal static class SettingsGalleryDiagnostics
             live.IsChecked=!oldReactions;
             check("The pet page switch edits only the draft",draft.PetLiveReactions!=oldReactions&&app.Settings.PetLiveReactions==oldReactions);
             live.IsChecked=oldReactions;
+            foreach(var (id,read) in new (string,Func<Settings,bool>)[]{("petEyes",value=>value.PetEyesFollowEvents),("petCounts",value=>value.PetScreenCounts)})
+            {
+                var screen=Find<CheckBox>(page,"appearance-row:"+id);bool before=read(app.Settings);
+                screen.IsChecked=!before;
+                check("Spark's screen switch "+id+" edits only the draft",read(draft)!=before&&read(app.Settings)==before);
+                screen.IsChecked=before;
+            }
             Click(Find<Button>(page,"pet-tab:character"));
             await window.Dispatcher.InvokeAsync(window.UpdateLayout,System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             check("The fitting room shows the pet above its settings",Find<Border>(page,"pet-stage") is {IsVisible:true,ActualHeight:>0});

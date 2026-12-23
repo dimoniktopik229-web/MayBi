@@ -13,6 +13,7 @@ internal static class SettingsChangeFeedback
     private static readonly Dictionary<string,string> Labels=new()
     {
         [nameof(Settings.HomePinnedSettings)]="Pinned settings",
+        [nameof(Settings.PetEyesFollowEvents)]="Eyes change color with events",[nameof(Settings.PetScreenCounts)]="What Spark’s screen shows",
         [nameof(Settings.HoverPeek)]="Preview on hover",
         [nameof(Settings.TwoStageHover)]="Two-stage reveal",
         [nameof(Settings.HoverDelayMs)]="Hover delay",

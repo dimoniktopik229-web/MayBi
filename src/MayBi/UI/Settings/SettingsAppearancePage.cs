@@ -122,6 +122,8 @@ public sealed partial class SettingsWindow
             new("resetPet","Reset this pet","Restore the selected pet’s default preferences.","reset",true,"tile-app-reset"),
             new("petAnimations","Preview pet animations","Try sample reactions and timer phases.","nav-media",Art:"tile-motion-rendering"),
             new("petLive","Live pet reactions","Short reactions to everyday actions in MayBi.","heart",Art:"tile-activity-capsules"),
+            new("petEyes","Eyes change color with events","The color tells what happened. When something fails, a warning sign replaces the eyes.","visibility",Art:"pet-editor-mood"),
+            new("petCounts","What Spark’s screen shows","An icon of what arrived and how many.","bell",Art:"pet-editor-character"),
             new("petRare","Rare pet scenes","Occasional scenes during eligible events.","star",Art:"tile-automatic-activity"),
             new("petChance","Rare scene chance","Chance at each eligible event after the cooldown.","dice",true,"tile-appearance-controls"),
             new("petPause","Pause between rare scenes","How long before another rare scene can appear.","hourglass",true,"tile-quiet-hours"),
@@ -276,6 +278,8 @@ public sealed partial class SettingsWindow
             });
             ActionRow("petAnimations","Preview pet animations","Open animation player",OpenIslandPetStudio);
             Switch("petLive",s.PetLiveReactions,value=>s.PetLiveReactions=value);
+            Switch("petEyes",s.PetEyesFollowEvents,value=>s.PetEyesFollowEvents=value);
+            Switch("petCounts",s.PetScreenCounts,value=>s.PetScreenCounts=value);
             Switch("petRare",s.PetRareReactions,value=>s.PetRareReactions=value);
             Range("petChance",s.PetReactionChance,0,100,"%",value=>s.PetReactionChance=(int)value);
             Range("petPause",s.PetReactionCooldownSeconds,10,600,"s",value=>s.PetReactionCooldownSeconds=(int)value,10);
@@ -418,7 +422,7 @@ public sealed partial class SettingsWindow
         {
             "collapsedColor" or "collapsedOpacity"=>Draft.CollapsedSameColor==false,
             "useTheme"=>IslandPalette.CustomColors(Draft),
-            "sparkPointer" or "sparkIdle" or "sparkAccessories"=>Draft.PetCharacter=="Spark",
+            "sparkPointer" or "sparkIdle" or "sparkAccessories" or "petEyes" or "petCounts"=>Draft.PetCharacter=="Spark",
             "sparkAccessoryMode"=>Draft.PetCharacter=="Spark"&&Draft.PetSparkAccessories,
             "sparkAccessory"=>Draft.PetCharacter=="Spark"&&Draft.PetSparkAccessories&&Draft.PetSparkAccessoryMode=="Manual",
             "sparkHolidays" or "sparkWeather" or "sparkSeasons" or "sparkWardrobe"=>Draft.PetCharacter=="Spark"&&Draft.PetSparkAccessories&&Draft.PetSparkAccessoryMode!="Manual",

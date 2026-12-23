@@ -168,8 +168,36 @@ public sealed partial class SettingsWindow
         groups["accessories"]=accessories;
 
         // ---- Reactions
+        // Pictures of the small screen under their own switch: they fade while the switch is off.
+        Border Screens(string id,string name,string help,bool on,Action<bool> change,double height,double size,(string Id,Color Tint,string Title,string? Note)[] shown)
+        {
+            var line=new UniformGrid{Columns=shown.Length,Margin=new(RowTextInset,12,-8,-6),Opacity=on?1:.45};
+            var bare=s.CopyForPetPreview();bare.PetSparkAccessories=false;
+            foreach(var example in shown)
+            {
+                var screen=SparkScreens.Examples.First(item=>item.Id==example.Id).Screen;
+                var tile=PetPicture(PetScene(example.Tint,height,(SparkScreens.Picture(example.Id,size,bare),0,6)),example.Title,example.Note);
+                // Pointing at a picture shows the same screen on the podium.
+                tile.MouseEnter+=(_,_)=>orb.Screen=screen;
+                tile.MouseLeave+=(_,_)=>orb.Screen=default;
+                line.Children.Add(tile);
+            }
+            var toggle=Toggle("reactions",id,name,on,v=>{change(v);line.Opacity=v?1:.45;});
+            var row=CardRow(new StackPanel{Children={RowLayout(RowHeading(RowBadge(name),RowTitle(name),help),toggle),line}});
+            row.Visibility=spark?Visibility.Visible:Visibility.Collapsed;
+            return row;
+        }
         var reactions=new StackPanel();
         reactions.Children.Add(PageCard("Reactions¦pet tab",
+            Screens("petEyes","Eyes change color with events","The color tells what happened. When something fails, a warning sign replaces the eyes.",s.PetEyesFollowEvents,v=>s.PetEyesFollowEvents=v,86,84,
+            [
+                ("Calm",Color.FromRgb(92,66,44),"Calm¦spark screen",null),("Notice",Color.FromRgb(46,74,122),"Notification¦spark screen",null),
+                ("Ready",Color.FromRgb(38,92,62),"Download ready¦spark screen",null),("Alarm",Color.FromRgb(122,48,48),"Something is wrong¦spark screen",null)
+            ]),
+            Screens("petCounts","What Spark’s screen shows","An icon of what arrived and how many.",s.PetScreenCounts,v=>s.PetScreenCounts=v,110,112,
+            [
+                ("Counts",Color.FromRgb(84,66,126),"Three notifications¦spark screen",null),("CountsAndSystem",Color.FromRgb(116,68,62),"Notifications and a system alert¦spark screen","Two icons side by side")
+            ]),
             Row("Live pet reactions","Short reactions to everyday actions in MayBi.",Toggle("reactions","petLive","Live pet reactions",s.PetLiveReactions,v=>s.PetLiveReactions=v)),
             Row("Reduce pet motion",spark?"Spark reacts more calmly.":"Limits movement in the character reactions.",Toggle("reactions","petReduced","Reduce pet motion",s.PetEditorReduceMotion,v=>s.PetEditorReduceMotion=v))));
         reactions.Children.Add(RareSettings("Rare pet settings","2 rare settings: the timer capsule and a reset of this pet",PageCard(null,
@@ -286,7 +314,8 @@ public sealed partial class SettingsWindow
         var top=Disc(66,new LinearGradientBrush(Color.FromRgb(120,104,94),Color.FromRgb(74,66,62),90),new SolidColorBrush(Color.FromArgb(150,242,160,124)));
         if(Accessibility.HighContrast){light.Visibility=Visibility.Collapsed;}
         orb.VerticalAlignment=VerticalAlignment.Bottom;orb.HorizontalAlignment=HorizontalAlignment.Center;orb.Margin=new(0,0,0,80);
-        var chip=new Border{Child=caption,Background=SettingsTheme.FloatingSurface,CornerRadius=new(10),Padding=new(12,6,12,7),
+        var spot=new Ellipse{Width=6,Height=6,Fill=SettingsTheme.NeutralAccent,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,8,0)};
+        var chip=new Border{Child=new StackPanel{Orientation=Orientation.Horizontal,Children={spot,caption}},Background=SettingsTheme.FloatingSurface,CornerRadius=new(10),Padding=new(12,6,12,7),
             HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,Margin=new(14)};
         var stroke=PagePill("Pet¦button",()=>orb.PlayPetCue(PetCue.Menu));
         stroke.HorizontalAlignment=HorizontalAlignment.Center;stroke.VerticalAlignment=VerticalAlignment.Bottom;stroke.Margin=new(0,0,0,14);
@@ -405,6 +434,23 @@ public sealed partial class SettingsWindow
         MarkTile(button,chosen);
         MayFinderAppearance.Preserve(button);
         return button;
+    }
+
+    // The same tile without an action: it only shows what the setting does.
+    private static Border PetPicture(FrameworkElement art,string title,string? note)
+    {
+        var name=UI.Caption(title,13,SettingsTheme.Bone);
+        name.FontWeight=FontWeights.SemiBold;name.TextWrapping=TextWrapping.Wrap;name.Margin=new(10,8,6,note==null?9:0);
+        var body=new StackPanel{Children={art,name}};
+        if(note!=null)
+        {
+            var hint=UI.Caption(note,11,SettingsTheme.Quiet);
+            hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new(10,2,6,9);body.Children.Add(hint);
+        }
+        var tile=new Border{Child=body,CornerRadius=new(16),Padding=new(2),Margin=new(0,0,8,8),Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1)};
+        AutomationProperties.SetName(tile,Localization.Text(title));
+        MayFinderAppearance.Preserve(tile);
+        return tile;
     }
 
     private static void MarkTile(Button tile,bool chosen)

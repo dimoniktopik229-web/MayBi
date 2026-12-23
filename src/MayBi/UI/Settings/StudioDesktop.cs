@@ -17,7 +17,10 @@ internal sealed partial class StudioDesktop : Grid
 {
     internal const string IslandPart="island",DockPart="dock";
     private static readonly Brush Accent=UI.Brush("#9FD3FF");
-    private readonly double screenWidth=Math.Max(800,SystemParameters.PrimaryScreenWidth);
+    private double screenWidth=Math.Max(800,SystemParameters.PrimaryScreenWidth);
+    // A card scene that must stay whole on a low card: the screen gets wider instead of losing its lower part.
+    internal double MinimumHeight;
+    private readonly double baseWidth;
     private double screenHeight=Math.Max(450,SystemParameters.PrimaryScreenHeight);
     private readonly Canvas screen,dockLayer,chrome;
     // Page elements of a preview card (MayStage, MayFinder, Start) drawn over the desktop.
@@ -60,7 +63,7 @@ internal sealed partial class StudioDesktop : Grid
         if(card is {Width:>0,Height:>0} size)
         {
             this.card=true;
-            screenWidth=Math.Min(screenWidth,cardScreen);
+            screenWidth=baseWidth=Math.Min(screenWidth,cardScreen);
             selected="";
             screenHeight=CardHeight(screenWidth,size);
             IsHitTestVisible=false;
@@ -123,10 +126,11 @@ internal sealed partial class StudioDesktop : Grid
     private void Fit()
     {
         if(ActualWidth<1||ActualHeight<1)return;
-        double height=CardHeight(screenWidth,RenderSize);
-        if(Math.Abs(height-screenHeight)<2)return;
-        screenHeight=height;
-        foreach(var layer in new FrameworkElement[]{screen,dockLayer,extras,chrome,shade})layer.Height=height;
+        double width=baseWidth,height=CardHeight(width,RenderSize);
+        if(height<MinimumHeight){width*=MinimumHeight/height;height=MinimumHeight;}
+        if(Math.Abs(height-screenHeight)<2&&Math.Abs(width-screenWidth)<2)return;
+        screenWidth=width;screenHeight=height;
+        foreach(var layer in new FrameworkElement[]{screen,dockLayer,extras,chrome,shade}){layer.Width=width;layer.Height=height;}
         if(draft!=null)Paint(draft);
     }
 

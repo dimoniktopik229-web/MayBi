@@ -35,12 +35,12 @@ internal static class UiSoundPacks
 {
     internal static readonly UiSoundPack[] All=
     [
-        new("Soft","Soft","Quiet and round","#8FB8FF"),
-        new("Glass","Glass","Clear and bright","#7FE6FF"),
-        new("Wood","Wood","A short knock","#E0A46B"),
-        new("Bubble","Bubbles","Cheerful pops","#FF8AD8"),
-        new("Retro","Retro","Like in old games","#9DFF7A",.8),
-        new("Whisper","Whisper","Barely audible","#C9C2FF",.55)
+        new("Soft","Soft","Quiet and round","#F2A07C"),
+        new("Glass","Glass","Clear and bright","#7FD3EE"),
+        new("Wood","Wood","A short knock","#D09C5C"),
+        new("Bubble","Bubbles","Cheerful pops","#B48CFF"),
+        new("Retro","Retro","Like in old games","#4FE07A",.8),
+        new("Whisper","Whisper","Barely audible","#C9C9C9",.55)
     ];
     internal static UiSoundPack For(string? id)=>All.FirstOrDefault(pack=>pack.Id==id)??All[0];
 }

@@ -236,7 +236,7 @@ public sealed partial class SettingsWindow
             frames.Children.Clear();
             double speed=OpenCloseSpeed.Open(shown);
             // The buttons of the card keep the right corner, so the open island stands a little further in.
-            double[] centers=[width*.14,width*.42,width*.735];
+            double[] centers=[width*.13,width*.4,width*.7];
             for(int index=0;index<3;index++)
             {
                 double open=index/2d;var size=At(open);

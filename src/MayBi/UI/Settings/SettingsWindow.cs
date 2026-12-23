@@ -596,7 +596,7 @@ public sealed partial class SettingsWindow : StableWindow
         for(int i=0;i<ids.Length;i++)
         {
             int index=i;
-            var button=UI.CaptionButton(labels[i],()=>{s.ClosedMediaContent=ids[index];RefreshChoices();previewMode="Closed";previewContent="Music";Save();});
+            var button=UI.CaptionButton(labels[i],()=>{s.ClosedMediaContent=ids[index];if(ids[index]=="Lyrics")s.LyricsEnabled=true;RefreshChoices();previewMode="Closed";previewContent="Music";Save();});
             var text=UI.Caption(labels[i],12.5,SettingsTheme.Quiet);text.TextTrimming=TextTrimming.CharacterEllipsis;
             button.Content=text;button.HorizontalContentAlignment=HorizontalAlignment.Center;button.Padding=new(12,5,12,6);button.Margin=new(0,0,2,0);
             button.MinHeight=30;button.BorderThickness=new(0);button.Tag=new CornerRadius(15);

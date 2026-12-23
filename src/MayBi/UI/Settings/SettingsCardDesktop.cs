@@ -26,6 +26,7 @@ public sealed partial class SettingsWindow
         var desk=CardDesktopScene(height,category=="MayDock"?820:1280);desk.Height=height;
         desk.CapsuleIsland=category is "MayDock" or "Wallpapers" or "DesktopTools";
         desk.OwnElement=category=="MayStage";
+        if(category=="MayStage")desk.MinimumHeight=400;
         desk.ShowDockSize=category=="MayDock";
         var surface=CardSurface(category,Draft,panelPreviewSettings);
         desk.DockSurface=surface;
