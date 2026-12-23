@@ -175,6 +175,8 @@ internal static class SettingsControlsAudit
     {
         island.Hide();
         app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);app.Settings.ReduceMotion=true;app.Settings.SettingsShowAll=true;
+        // One large widget, so that the Widgets page has its rows to show (mockup mk34-19-rows).
+        if(app.Settings.CustomIslandWidgets.Count==0)app.Settings.CustomIslandWidgets=[new(){Name="Компьютер",Blocks=["cpu","ram","gpu"],Background="Dark"}];
         app.Settings.HomePinnedSettings=["dock.library-icon-size","appearance.island-opacity","island.hover-preview"];app.ChangeSettings();
         var window=new SettingsWindow(app){Width=1230,Height=750,ShowActivated=false,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.Manual,Left=-20000,Top=0};
         typeof(SettingsWindow).GetField("fittingBounds",Hidden)!.SetValue(window,true);
