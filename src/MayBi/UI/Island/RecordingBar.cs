@@ -26,6 +26,7 @@ internal sealed class RecordingBar:Grid
     {
         for(int column=0;column<8;column++)ColumnDefinitions.Add(new(){Width=column==3?new GridLength(1,GridUnitType.Star):GridLength.Auto});
         TextElement.SetFontFamily(this,IslandMockupStyle.Font);
+        TextOptions.SetTextFormattingMode(this,TextFormattingMode.Ideal);TextOptions.SetTextRenderingMode(this,TextRenderingMode.Grayscale);
         time.FontWeight=FontWeights.Bold;time.Margin=new(9,0,0,0);quality.Margin=new(10,0,10,0);
         foreach(var text in new[]{time,quality}){text.VerticalAlignment=VerticalAlignment.Center;text.TextWrapping=TextWrapping.NoWrap;text.IsHitTestVisible=false;Typography.SetNumeralAlignment(text,FontNumeralAlignment.Tabular);}
         sound=Small("RecordingSound",()=>toggleSound?.Invoke(false));microphone=Small("RecordingMicrophone",()=>toggleSound?.Invoke(true));pause=Small("RecordingPause",()=>togglePause?.Invoke());
