@@ -77,10 +77,44 @@ public sealed partial class SettingsWindow
                 CardBlock("What the mouse does over the island","Each action in full: what you do and what happens.",GestureGrid(wheel,middle)),
                 CardRow(step)),
             PageCard("Right button and Alt",
-                CardRow("Right-click menu","Right-click the island, an empty spot of the dock or a capsule for its main settings.",new Border()),
+                CardBlock("Right-click menu","The main settings of an element right on the screen, without the window.",QuickMenuPicture(s)),
                 CardRow("Alt + click opens settings","Alt + click on the island, the dock or a capsule opens its settings page.",GestureSwitch("Alt + click opens settings",s.AltClickSettings,v=>s.AltClickSettings=v))),
             PageCard("Try it¦card",CardBlock("Try a gesture","A gesture here changes nothing, it only shows what will happen.",GestureTester()))
         ];
+    }
+
+    // The island's right-click menu with the current values, and how a change in it is kept.
+    private static FrameworkElement QuickMenuPicture(Settings s)
+    {
+        TextBlock Words(string text,Brush ink,double size=13){var words=UI.Text(text,size,ink);words.TextWrapping=TextWrapping.NoWrap;words.VerticalAlignment=VerticalAlignment.Center;return words;}
+        DockPanel Line(string name,string value,bool pointed)
+        {
+            var label=Words(Localization.Text(name),SettingsTheme.Bone);label.FontWeight=FontWeights.SemiBold;
+            var state=Words(value,pointed?SettingsTheme.NeutralAccent:SettingsTheme.Quiet);DockPanel.SetDock(state,Dock.Right);
+            return new DockPanel{Margin=new(12,8,12,8),Children={state,label}};
+        }
+        string width=Math.Round(s.Width).ToString("0",System.Globalization.CultureInfo.CurrentCulture),wider=Math.Round(Math.Min(Settings.ClosedWidthMax,s.Width+20)).ToString("0",System.Globalization.CultureInfo.CurrentCulture);
+        var rows=new StackPanel{Children=
+        {
+            new Border{CornerRadius=new(10),Background=SettingsTheme.CardRaised,Child=Line("Width",Localization.Format("{0} px¦menu picture",width),true)},
+            Line("Clock",Localization.Text(s.ClosedClockPosition=="Automatic"?"Auto":s.ClosedClockPosition),false),
+            Line("Tuck away to the edge",Localization.Text(s.AlwaysTucked?"On":"Off"),false),
+            new Border{Height=1,Background=SettingsTheme.LineSoft,Margin=new(12,4,12,4)}
+        }};
+        var all=Words(Localization.Text("All island settings…"),SettingsTheme.Quiet);all.Margin=new(12,7,12,8);rows.Children.Add(all);
+        var menu=new Border{Width=300,CornerRadius=new(16),Padding=new(6),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#1B1B1A"),VerticalAlignment=VerticalAlignment.Top,Child=rows};
+        var where=UI.Caption("The MayBi menu opens with the right button on the island, the dock or a capsule.",13,SettingsTheme.Bone);where.TextWrapping=TextWrapping.Wrap;
+        var how=UI.Caption("A change is kept with one button:",12,SettingsTheme.Quiet);how.TextWrapping=TextWrapping.Wrap;how.Margin=new(0,10,0,8);
+        var changed=Words(Localization.Text("Width")+" "+width+" → "+wider,SettingsTheme.Bone);
+        var apply=Words(Localization.Text("Apply"),SettingsTheme.NeutralAccent);apply.FontWeight=FontWeights.SemiBold;apply.Margin=new(26,0,0,0);
+        var pill=new Border{CornerRadius=new(17),Padding=new(16,7,16,8),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=SettingsTheme.CardRaised,HorizontalAlignment=HorizontalAlignment.Left,
+            Child=new StackPanel{Orientation=Orientation.Horizontal,Children={changed,apply}}};
+        var side=new StackPanel{Margin=new(22,10,0,0),MaxWidth=330,HorizontalAlignment=HorizontalAlignment.Left,Children={where,how,pill}};
+        var picture=new Grid{IsHitTestVisible=false};
+        picture.ColumnDefinitions.Add(new(){Width=GridLength.Auto});picture.ColumnDefinitions.Add(new());
+        Grid.SetColumn(side,1);picture.Children.Add(menu);picture.Children.Add(side);
+        MayFinderAppearance.Preserve(picture);
+        return picture;
     }
 
     // ---- Hover

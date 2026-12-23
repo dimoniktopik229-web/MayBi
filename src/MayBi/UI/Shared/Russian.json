@@ -12397,5 +12397,9 @@
   "Something is wrong¦spark screen": "Что-то не так",
   "Three notifications¦spark screen": "Три уведомления",
   "Notifications and a system alert¦spark screen": "Уведомления и системное",
-  "Two icons side by side": "Два значка рядом"
+  "Two icons side by side": "Два значка рядом",
+  "The main settings of an element right on the screen, without the window.": "Главные настройки элемента прямо на экране, без окна.",
+  "{0} px¦menu picture": "{0} пкс",
+  "The MayBi menu opens with the right button on the island, the dock or a capsule.": "Меню MayBi появляется по правой кнопке на острове, доке и капсуле.",
+  "A change is kept with one button:": "Правка остаётся после кнопки:"
 }

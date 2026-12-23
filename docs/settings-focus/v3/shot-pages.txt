@@ -3,3 +3,4 @@ Motion
 MayStage
 Audio
 Sounds
+Controls
