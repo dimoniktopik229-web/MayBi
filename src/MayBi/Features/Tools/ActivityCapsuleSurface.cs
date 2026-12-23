@@ -17,6 +17,12 @@ namespace MayBi;
 internal sealed class ActivityCapsuleSurface:IDisposable
 {
     internal const double CapsuleWidth=96,CapsuleHeight=36,Step=42;
+    // Beside the island at the top edge the capsule takes its contour and height; four points of the two
+    // shoulders overlap, so together they read as one shape. A capsule the person moved away stays round.
+    private const double JoinedWidth=116,JoinedOverlap=4;
+    private bool joined;
+    private (Rect Island,Rect Work,bool Visible)? lastPlace;
+    internal bool Joined=>joined;
     private readonly App app;
     private readonly MayBiTools hub;
     private readonly Action<bool> reelState;
@@ -62,10 +68,10 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     {
         this.app=app;this.hub=hub;this.reelState=reelState;this.ownerVisible=ownerVisible??(()=>owner.IsVisible&&owner.IsLoaded);
         front=Shell(owner,"MayBi activity capsule",96,36);reel=Shell(owner,"MayBi activity carousel",96,120);
-        drag=new(app,front,"activity",()=>{if(reel.IsVisible)PositionReel();});drag.Attach();
-        MayFinderGlass.Attach(front,13,()=>frontContour);MayFinderGlass.Attach(reel,13,ReelContour);
+        drag=new(app,front,"activity",Moved,()=>joined?SurfaceBorder.CapsuleShoulderPadding+5:6);drag.Attach();
+        MayFinderGlass.Attach(front,13,()=>joined&&frontCard is SurfaceBorder hanging?hanging.Contour:frontContour);MayFinderGlass.Attach(reel,13,ReelContour);
         frontButton=UI.CaptionButton("Activity capsule",FrontClick);ConfigureButton(frontButton);frontButton.Content=frontContent.Body;
-        frontActions=new(frontButton,frontContent.ProgressLine);frontCard=RoundedCard(frontActions.Body);front.Content=frontCard;reelTrack.RenderTransform=slide;viewport.Children.Add(reelTrack);reel.Content=viewport;
+        frontActions=new(frontButton,frontContent.ProgressLine);frontCard=RoundedCard(frontActions.Body);front.Content=frontCard;((SurfaceBorder)frontCard).Beside=()=>app.Island?.CapsulePaint;reelTrack.RenderTransform=slide;viewport.Children.Add(reelTrack);reel.Content=viewport;
         slide.Changed+=(_,_)=>{contourKey=null;if(reel.IsVisible)MayFinderGlass.QueueShape(reel);};
         foreach(var window in new[]{front,reel})
         {
@@ -81,6 +87,35 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         };
         frontButton.PreviewMouseLeftButtonUp+=(_,_)=>{if(suppressFrontClick)front.Dispatcher.BeginInvoke(DispatcherPriority.Input,()=>suppressFrontClick=false);};
         hub.Changed+=Refresh;app.SettingsChanged+=RefreshAppearance;RefreshAppearance();
+    }
+    private void Moved()
+    {
+        if(drag.Active)Join(false,CapsuleHeight);
+        // A cancelled drag, or one that ended where it began, goes back to the island.
+        else if(!drag.Placed&&lastPlace is {} last)Place(last.Island,last.Work,last.Visible);
+        if(reel.IsVisible)PositionReel();
+    }
+    private void Join(bool value,double height)
+    {
+        double width=value?JoinedWidth:CapsuleWidth;
+        var card=(SurfaceBorder)frontCard;card.CornerRadius=new(value?app.Settings.Radius:13);
+        if(joined==value&&front.Width==width&&front.Height==height)return;
+        joined=value;front.Width=width;front.Height=height;card.Capsule=value;
+        frontContent.Join(value);frontActions.Join(value);
+        // The paint and the ink follow the island only while the capsule hangs beside it.
+        if(watchedIsland==null&&value&&app.Island?.CapsulePaint is {} island){watchedIsland=island;island.PaintChanged+=IslandPaintChanged;}
+        RefreshIslandInk();
+        card.InvalidateVisual();MayFinderGlass.QueueShape(front);
+    }
+    private IslandSurface? watchedIsland;
+    private void IslandPaintChanged(){if(disposed||!joined)return;RefreshIslandInk();frontCard.InvalidateVisual();}
+    private void RefreshIslandInk()
+    {
+        frontCard.Opacity=joined&&!Accessibility.HighContrast?app.Island?.CapsulePaintOpacity??1:1;
+        var ink=joined&&!Accessibility.HighContrast?app.Island?.CapsuleInk:null;
+        if(ReferenceEquals(ink,frontContent.IslandInk))return;
+        frontContent.IslandInk=ink;publishedSnapshot=null;
+        if(hub.ActivityRegistry.Front(app.Settings) is {} current)frontContent.Update(current);
     }
     // The timer actions are siblings of the main button. They never invoke its click or close the reel.
     private sealed class TimerActivityButtons
@@ -109,6 +144,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             Body.IsKeyboardFocusWithinChanged+=(_,_)=>ApplyVisibility();
         }
 
+        internal void Join(bool value)=>actions.Margin=new(0,0,value?SurfaceBorder.CapsuleShoulderPadding+4:4,0);
         internal void Update(MayBiActivity activity,bool enabled,string suffix="")
         {
             string previousTitle=toggle.ToolTip?.ToString()??"";
@@ -166,7 +202,19 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         private readonly TextBlock value=UI.Text("",13,MayFinderAppearance.Ink),detail=UI.Text("",9,MayFinderAppearance.Muted);
         private string icon="";
         private Brush? iconInk;
-        private bool highContrast;
+        private bool highContrast,joined;
+        internal Brush? IslandInk;
+        // Like the closed island: one centred row, the icon left, the value right and the line near the bottom.
+        internal void Join(bool value)
+        {
+            if(joined==value)return;joined=value;
+            double side=SurfaceBorder.CapsuleShoulderPadding;
+            Body.Margin=value?new(side+11,0,side+9,0):new(7,2,7,2);
+            ProgressLine.Width=value?JoinedWidth-2*(side+10):CapsuleWidth-20;ProgressLine.Margin=new(0,0,0,value?3:2);
+            detail.Visibility=value?Visibility.Collapsed:Visibility.Visible;this.value.MaxWidth=value?50:61;
+            this.value.FontWeight=value?FontWeights.SemiBold:FontWeights.Medium;
+            textOffset.Y=!value&&ProgressLine.Visibility==Visibility.Visible?-3:0;icon="";
+        }
         internal CapsuleContent()
         {
             progressFill.RenderTransform=progressScale;ProgressLine.Children.Add(progressTrack);ProgressLine.Children.Add(progressFill);
@@ -177,22 +225,24 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         }
         internal void Update(MayBiActivity activity,bool neighbor=false)
         {
-            var currentInk=MayFinderAppearance.Ink;var currentMuted=MayFinderAppearance.Muted;
+            var currentInk=IslandInk??MayFinderAppearance.Ink;var currentMuted=MayFinderAppearance.Muted;
             var settings=App.Current?.Settings;
             bool contrast=Accessibility.HighContrast,paused=activity.Timer is {Running:false};
             // A paused timer is amber; otherwise the capsules keep their own theme accent when one is set.
             var accent=contrast?currentInk:paused?pausedInk:
-                settings!=null&&!ThemePalette.UsesDefault(ThemeSurface.Capsules,settings)?ThemePalette.AccentBrush(ThemeSurface.Capsules,settings):currentInk;
+                settings!=null&&IslandInk==null&&!ThemePalette.UsesDefault(ThemeSurface.Capsules,settings)?ThemePalette.AccentBrush(ThemeSurface.Capsules,settings):currentInk;
             var glyph=FunctionIconCatalog.Activity(settings,activity.Id,activity.Icon);
-            if(icon!=glyph||iconInk!=accent||highContrast!=contrast){icon=glyph;iconInk=accent;highContrast=contrast;Body.Children.RemoveAt(0);var symbol=Icons.Create(icon,13,accent);symbol.VerticalAlignment=VerticalAlignment.Center;Body.Children.Insert(0,symbol);}
+            if(icon!=glyph||iconInk!=accent||highContrast!=contrast){icon=glyph;iconInk=accent;highContrast=contrast;Body.Children.RemoveAt(0);var symbol=Icons.Create(icon,joined?15:13,accent);symbol.VerticalAlignment=VerticalAlignment.Center;Body.Children.Insert(0,symbol);}
             if(value.Text!=activity.Value)value.Text=activity.Value;if(detail.Text!=activity.Detail)detail.Text=activity.Detail;
             double opacity=neighbor?.8:1;if(Body.Opacity!=opacity)Body.Opacity=ProgressLine.Opacity=opacity;
             if(value.Foreground!=currentInk)value.Foreground=currentInk;if(detail.Foreground!=currentMuted)detail.Foreground=currentMuted;
             double valueOpacity=paused?.85:1;if(value.Opacity!=valueOpacity)value.Opacity=valueOpacity;
             var visibility=activity.Progress.HasValue?Visibility.Visible:Visibility.Collapsed;
-            if(ProgressLine.Visibility!=visibility){ProgressLine.Visibility=visibility;textOffset.Y=visibility==Visibility.Visible?-3:0;}
+            if(ProgressLine.Visibility!=visibility){ProgressLine.Visibility=visibility;textOffset.Y=!joined&&visibility==Visibility.Visible?-3:0;}
             var track=contrast?currentMuted:trackInk;if(progressTrack.Fill!=track)progressTrack.Fill=track;
-            if(progressFill.Fill!=accent)progressFill.Fill=accent;
+            // The same line as on the island, unless the timer is paused.
+            Brush line=contrast||paused||settings==null?accent:ThemePalette.ProgressBrush(settings);
+            if(progressFill.Fill!=line)progressFill.Fill=line;
             double progress=activity.Progress.GetValueOrDefault();if(progressScale.ScaleX!=progress)progressScale.ScaleX=progress;
         }
     }
@@ -216,7 +266,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         if(animating&&(!Motion.Enabled||Motion.SimplifyEffects))StopSlide(reelRest);
         MayFinderGlass.Apply(front);MayFinderGlass.Apply(reel);frontCard.Background=MayFinderAppearance.Capsule;frontCard.BorderBrush=MayFinderAppearance.Line;
         foreach(var card in cards){card.Border.Background=MayFinderAppearance.Capsule;card.Border.BorderBrush=MayFinderAppearance.Line;}
-        ((SurfaceBorder)frontCard).SetCapsuleLight(app,true);
+        ((SurfaceBorder)frontCard).SetCapsuleLight(app,false);RefreshIslandInk();
         foreach(var card in cards)((SurfaceBorder)card.Border).SetCapsuleLight(app,false);
         RefreshCore(true);
     }
@@ -250,9 +300,16 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     internal void Place(Rect island,Rect work,bool visible)
     {
         if(disposed)return;
-        monitor=work;allowed=visible;var placement=PowerDropPlacement.Place(island,work,1);positioned=placement!=null;if(placement==null){observedVisibility=false;HideWindows();return;}
+        lastPlace=(island,work,visible);monitor=work;allowed=visible;
+        if(!drag.Active)
+        {
+            bool beside=app.Settings.Preset=="Mac"&&app.Settings.DockEdge=="Top"&&!drag.Placed&&Math.Abs(island.Top-work.Top)<3;
+            Join(beside,beside?island.Height:CapsuleHeight);
+        }
+        var placement=PowerDropPlacement.Place(island,work,1);positioned=placement!=null;if(placement==null){observedVisibility=false;HideWindows();return;}
         var bounds=placement.Value.Bounds;double top=bounds.Y+(bounds.Height-36)/2;
-        var target=drag.Place(new(bounds.X,top),work);
+        var rest=joined?new Point(placement.Value.Left?island.Left+JoinedOverlap-JoinedWidth:island.Right-JoinedOverlap,island.Top):new Point(bounds.X,top);
+        var target=drag.Place(rest,work);
         if(front.Left!=target.X)front.Left=target.X;if(front.Top!=target.Y)front.Top=target.Y;
         // Island motion moves the owned window without republishing its content.
         // Still re-evaluate readiness for a just-loaded or newly revealed owner.
@@ -260,9 +317,9 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     }
     private void PositionReel()
     {
-        if(monitor.IsEmpty)return;double left=Math.Clamp(front.Left,monitor.Left,Math.Max(monitor.Left,monitor.Right-96));if(reel.Left!=left)reel.Left=left;
+        if(monitor.IsEmpty)return;double left=Math.Clamp(front.Left+(front.Width-96)/2,monitor.Left,Math.Max(monitor.Left,monitor.Right-96));if(reel.Left!=left)reel.Left=left;
         // Unfold at the front capsule rather than drawing the selected activity twice.
-        double top=Math.Clamp(front.Top-selectedReelRow*Step,monitor.Top,Math.Max(monitor.Top,monitor.Bottom-reel.Height));if(reel.Top!=top)reel.Top=top;
+        double top=Math.Clamp(front.Top+(front.Height-36)/2-selectedReelRow*Step,monitor.Top,Math.Max(monitor.Top,monitor.Bottom-reel.Height));if(reel.Top!=top)reel.Top=top;
     }
     internal void ToggleReel(){if(reel.IsVisible)CloseReel();else OpenReel();}
     private void FrontClick()
@@ -369,5 +426,5 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     }
     private void HideWindows(){publishedSnapshot=null;CloseReel(false);if(front.IsVisible)front.Hide();}
     internal void Hide(){observedVisibility=null;HideWindows();}
-    public void Dispose(){if(disposed)return;CloseReel(false);disposed=true;hub.Changed-=Refresh;app.SettingsChanged-=RefreshAppearance;front.Close();reel.Close();}
+    public void Dispose(){if(disposed)return;CloseReel(false);disposed=true;hub.Changed-=Refresh;app.SettingsChanged-=RefreshAppearance;if(watchedIsland!=null)watchedIsland.PaintChanged-=IslandPaintChanged;front.Close();reel.Close();}
 }

@@ -182,7 +182,7 @@ public sealed partial class OverlayWindow
     internal bool WaveMediaEnabled=>WidgetOn("media");
     internal bool WaveClosedVisible=>closedTitleWave.IsVisible;
     internal double WaveMaximumHeight=>System.Linq.Enumerable.Range(0,25).Max(i=>closedTitleWave.WaveBarHeight(i,22));
-    private bool FeedbackVisible=>app.Settings.ReactiveFeedback && app.Settings.BrightnessFeedback && !expanded && !peeking && IsVisible && !TuckRequested && !userHidden && DateTimeOffset.UtcNow<feedbackUntil;
+    private bool FeedbackVisible=>app.Settings.ReactiveFeedback && (feedbackVolume?app.Settings.VolumeFeedback&&app.Settings.VolumeInIsland:app.Settings.BrightnessFeedback) && !expanded && !peeking && IsVisible && !TuckRequested && !userHidden && DateTimeOffset.UtcNow<feedbackUntil;
     private void InitializeLiveActivity()
     {
         root.MouseMove+=(_,_)=>{if(app.Settings.GlassStyle && (expanded || peeking))WakeLiveRendering();};

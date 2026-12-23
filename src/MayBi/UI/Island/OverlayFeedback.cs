@@ -2,7 +2,6 @@ using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace MayBi;
@@ -11,8 +10,11 @@ public sealed partial class OverlayWindow
 {
     private VolumeIndicatorDisplays? volumeIndicators;
     internal VolumeIndicatorDisplays? DiagnosticVolumeIndicators => DiagnosticRun ? volumeIndicators : null;
-    private readonly TextBlock feedbackIcon=new(){FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=15,Foreground=Brushes.White,Width=27,VerticalAlignment=VerticalAlignment.Center,Visibility=Visibility.Collapsed};
-    private readonly ProgressBar feedbackLevel=new(){Width=34,Height=3,Minimum=0,Maximum=1,Margin=new(7,0,0,0),VerticalAlignment=VerticalAlignment.Center,Visibility=Visibility.Collapsed,IsHitTestVisible=false};
+    // Volume and brightness on the closed island: icon on the left, percentage on the right and the same thin
+    // line a transfer uses (see UpdateProgressStrip).
+    private string feedbackGlyph="volume";
+    private double feedbackLevel;
+    private bool feedbackVolume;
     private readonly DispatcherTimer feedbackTick=new(){Interval=TimeSpan.FromMilliseconds(80)};
     private bool FeedbackAudioChanged()
     {
@@ -33,14 +35,19 @@ public sealed partial class OverlayWindow
     private void ShowBrightnessFeedback(double level)
     {
         if(!app.Settings.ReactiveFeedback || !app.Settings.BrightnessFeedback || expanded || peeking || !IsVisible || TuckRequested || userHidden)return;
-        feedbackText=Localization.Format("{0:0}%",Math.Clamp(level,0,1)*100);
-        feedbackIcon.Text=Localization.Text("\uE706");
-        feedbackIcon.ToolTip=Localization.Text("Brightness");
-        feedbackUntil=DateTimeOffset.UtcNow.AddSeconds(2);
-        double previous=feedbackLevel.Value;feedbackLevel.BeginAnimation(ProgressBar.ValueProperty,null);feedbackLevel.Value=level;
-        if(Motion.Enabled)feedbackLevel.BeginAnimation(ProgressBar.ValueProperty,new DoubleAnimation(previous,feedbackLevel.Value,TimeSpan.FromMilliseconds(170)){FillBehavior=FillBehavior.Stop});
-        feedbackTick.Start();RefreshFeedback();
+        ShowIslandFeedback("sun",level,false);
     }
+    private void ShowIslandFeedback(string glyph,double level,bool volume)
+    {
+        feedbackLevel=double.IsFinite(level)?Math.Clamp(level,0,1):0;feedbackGlyph=glyph;feedbackVolume=volume;
+        feedbackText=Localization.Format("{0:0}%",feedbackLevel*100);
+        feedbackUntil=DateTimeOffset.UtcNow.AddSeconds(2);
+        // The number and the line change together, not one update apart.
+        SetClosedSummary(feedbackText);feedbackTick.Start();RefreshFeedback();
+    }
+    // The closed island shows the volume itself when it is free and on screen; otherwise the chosen indicator does.
+    private bool VolumeFitsIsland=>app.Settings.VolumeInIsland && !expanded && !peeking && !noticeShowing && !assistantPeeking && !dockEditing &&
+        IsVisible && IsLoaded && !TuckRequested && !IsTucked && !fullscreenMasked;
     internal void ShowVolumeFeedback(double level, bool muted)
     {
         if (userHidden || !app.Settings.ReactiveFeedback || !app.Settings.VolumeFeedback) return;
@@ -52,7 +59,9 @@ public sealed partial class OverlayWindow
                 anchor = new Rect(surface.PointToScreen(contour.TopLeft), surface.PointToScreen(contour.BottomRight));
         }
         volumeIndicators ??= new VolumeIndicatorDisplays();
-        volumeIndicators.Show(app.Settings, double.IsFinite(level) ? level : 0, muted, anchor, CurrentVolumePalette());
+        bool inIsland = anchor != null && VolumeFitsIsland;
+        if (inIsland) ShowIslandFeedback(muted || level <= 0 ? "muted" : "volume", muted ? 0 : level, true);
+        volumeIndicators.Show(app.Settings, double.IsFinite(level) ? level : 0, muted, anchor, CurrentVolumePalette(), inIsland);
     }
     private void HideVolumeFeedback() => volumeIndicators?.Hide();
     private VolumeIndicatorPalette CurrentVolumePalette() => VolumeIndicatorPalette.For(app.Settings, surface.Fill);
@@ -71,10 +80,12 @@ public sealed partial class OverlayWindow
     }
     private void RefreshFeedback()
     {
-        bool visible=FeedbackVisible;feedbackIcon.Visibility=feedbackLevel.Visibility=visible?Visibility.Visible:Visibility.Collapsed;UpdateClosedMediaIcon();
+        bool visible=FeedbackVisible;UpdateClosedMediaIcon();
+        closedSummaryHost.HorizontalAlignment=visible?HorizontalAlignment.Right:HorizontalAlignment.Stretch;
         // At the minimum notch width, optional widgets would squeeze out the percentage.
-        summary.MinWidth=visible?40:0;RefreshCompactOptionalVisibility();
-        if(!visible){feedbackUntil=default;feedbackTick.Stop();}
+        summary.MinWidth=visible?40:0;summary.TextAlignment=visible?TextAlignment.Right:TextAlignment.Left;RefreshCompactOptionalVisibility();
+        if(!visible){feedbackUntil=default;feedbackTick.Stop();RefreshNoticeEdge();}
+        UpdateProgressStrip();
     }
     private void RefreshCompactOptionalVisibility()
     {

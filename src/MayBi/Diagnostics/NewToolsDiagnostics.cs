@@ -19,7 +19,7 @@ internal static class NewToolsDiagnostics
         var note=tools.SeedDiagnosticTools();
         foreach(var (id,title,icon,value) in new[]{("fixture-record","Synthetic recording","screen","00:18"),("fixture-event","Synthetic event","timer","04:59"),("fixture-power","Synthetic power countdown","timer","12:00"),("workspace-restore","Synthetic workspace restore","windows","68%")})tools.PublishActivity(id,title,icon,value,"Synthetic fixture",()=>{},()=>tools.RemoveActivity(id));
         await Task.Delay(100);var surface=finder.Activities??throw new InvalidOperationException("Shared activity surface unavailable.");
-        check("Shared activity uses a single native front capsule",surface.FrontWindow.IsVisible&&Math.Abs(surface.FrontWindow.Width-96)<.01&&Math.Abs(surface.FrontWindow.Height-36)<.01);
+        check("Shared activity uses a single native front capsule",surface.FrontWindow.IsVisible&&(surface.Joined?Math.Abs(surface.FrontWindow.Height-app.Settings.Height)<.01:Math.Abs(surface.FrontWindow.Width-96)<.01&&Math.Abs(surface.FrontWindow.Height-36)<.01));
         foreach(string style in new[]{"Glass","Dark"})
         {
             app.Settings.MayFinderStyle=style;app.ChangeSettings();surface.CloseReel();await Task.Delay(40);surface.FrontWindow.UpdateLayout();StartVisualDiagnostics.Save(surface.FrontWindow,Path.Combine(directory,"activity-front-"+style.ToLowerInvariant()+".png"));surface.OpenReel();await Task.Delay(80);surface.ReelWindow.UpdateLayout();
@@ -89,7 +89,7 @@ internal static class NewToolsDiagnostics
         {
             dc.DrawRectangle(UI.Brush("#536F79"),null,new Rect(0,0,total.Width,total.Height));
             void Draw(Visual visual,Rect viewbox,Rect bounds){bounds.Offset(-total.X,-total.Y);dc.DrawRectangle(new VisualBrush(visual){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=viewbox,Stretch=Stretch.Fill},null,bounds);}
-            Draw(island,crop,islandBounds);if(surface.FrontWindow.IsVisible)Draw(surface.FrontWindow,new Rect(0,0,96,36),front);Draw(surface.ReelWindow,new Rect(0,0,surface.ReelWindow.Width,surface.ReelWindow.Height),reel);
+            Draw(island,crop,islandBounds);if(surface.FrontWindow.IsVisible)Draw(surface.FrontWindow,new Rect(0,0,surface.FrontWindow.Width,surface.FrontWindow.Height),front);Draw(surface.ReelWindow,new Rect(0,0,surface.ReelWindow.Width,surface.ReelWindow.Height),reel);
         }
         var image=new RenderTargetBitmap((int)Math.Ceiling(total.Width),(int)Math.Ceiling(total.Height),96,96,PixelFormats.Pbgra32);image.Render(drawing);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(image));using(var file=File.Create(path))encoder.Save(file);
         File.WriteAllText(Path.ChangeExtension(path,"json"),System.Text.Json.JsonSerializer.Serialize(new{note="Owned WPF visuals at measured physical positions on a synthetic backdrop.",islandBounds,front,reel,visibleCards=surface.VisibleCardBounds},new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));
