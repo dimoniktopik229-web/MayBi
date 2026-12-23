@@ -19,7 +19,7 @@ public sealed partial class SessionState
     public int NamedTimerVisibleRows {get;set;}=3;
 }
 
-internal readonly record struct TimerCompletion(Guid Id,string Name,DateTimeOffset Deadline,bool PlaySound);
+internal readonly record struct TimerCompletion(Guid Id,string Name,DateTimeOffset Deadline,bool PlaySound,double Seconds=0);
 
 internal static class NamedTimerSchedule
 {
@@ -79,11 +79,11 @@ internal static class NamedTimerSchedule
         if(!state.Timer.Running&&state.NamedTimers.Count==0)return [];
         var due=new List<TimerCompletion>();
         if(state.Timer.Deadline is {} legacyDeadline&&state.Timer.Complete(now))
-            due.Add(new(Guid.Empty,"",legacyDeadline,true));
+            due.Add(new(Guid.Empty,"",legacyDeadline,true,state.Timer.DurationSeconds));
         state.NamedTimers.RemoveAll(timer=>
         {
             if(timer.Clock.Deadline is not {} deadline||!timer.Clock.Complete(now))return false;
-            due.Add(new(timer.Id,timer.Name,deadline,timer.PlaySound));
+            due.Add(new(timer.Id,timer.Name,deadline,timer.PlaySound,timer.Clock.DurationSeconds));
             return true;
         });
         return due.Count==0?[]:due.OrderBy(timer=>timer.Deadline).ToArray();
@@ -133,8 +133,8 @@ public sealed partial class App
         {
             Tools?.RecordLocalActivity("timer-finished");
             if(TimerUnlockReminders.TryDefer(Session,timer,timerLockedSince,Settings.NotifyTimer))continue;
-            PostNotice(timer.Name.Length==0?new("timer","Timer finished","Your timer has finished."):
-                new("timer","Timer finished",timer.Name));
+            string length=Localization.Format("Timer for {0}",ProgressText.TimeWords(timer.Seconds));
+            PostNotice(new("timer",Localization.Text("Time's up"),timer.Name.Length==0?length:timer.Name,Reason:"timer:"+timer.Name));
             playSound|=timer.PlaySound;
         }
         if(playSound&&Settings.NotifyTimer&&!NotificationPolicy.Quiet(Settings,now))CountdownAudio.Play(Settings);

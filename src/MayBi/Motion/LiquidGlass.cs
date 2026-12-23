@@ -16,9 +16,9 @@ namespace MayBi;
 
 // Liquid glass. The picture behind a panel stays sharp; near the rim it bends outward like the edge of a
 // thick lens, the colours split a little, and a bright line catches the light. WPF cannot read what other
-// windows draw, so the picture behind is the wallpaper, read from its file; when another window sits
+// windows draw, so the picture behind is the wallpaper, read from its file or from MayBi's own live wallpaper; when another window sits
 // between the panel and the desktop, the panel keeps its usual glass so it never shows the wrong thing.
-internal static class LiquidGlass
+internal static partial class LiquidGlass
 {
     private sealed record Backdrop(string Key,byte[] Pixels,int Width,int Height,Rect Image,Rect Monitor,Color Fill,string Placement);
 
@@ -78,7 +78,7 @@ internal static class LiquidGlass
             if(e.Category is not (Microsoft.Win32.UserPreferenceCategory.Desktop or Microsoft.Win32.UserPreferenceCategory.General))return;
             System.Windows.Application.Current?.Dispatcher.BeginInvoke(()=>{backdrops.Clear();generation++;Repaint();});
         };
-        Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=(_,_)=>System.Windows.Application.Current?.Dispatcher.BeginInvoke(()=>{backdrops.Clear();generation++;Repaint();});
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=(_,_)=>System.Windows.Application.Current?.Dispatcher.BeginInvoke(()=>{backdrops.Clear();ForgetLive();generation++;Repaint();});
     }
 
     // After a settings change: every panel that may draw the lens looks again, including ones not tracked yet.
@@ -112,15 +112,21 @@ internal static class LiquidGlass
     {
         surfaces.RemoveAll(r=>!r.TryGetTarget(out var s)||!s.IsVisible&&PresentationSource.FromVisual(s)==null);
         if(surfaces.Count==0){watch?.Stop();return;}
+        var open=new Dictionary<string,List<UIElement>>(StringComparer.Ordinal);
         foreach(var reference in surfaces.ToArray())
         {
             if(!reference.TryGetTarget(out var surface)||!surface.IsVisible||surface is not FrameworkElement element)continue;
             if(!cache.TryGetValue(surface,out var known))continue;
             var area=ScreenArea(element,known.Local,known.Untransformed);
             if(area is not {} rect)continue;
-            bool covered=Occluded(element,rect);
+            bool covered=pinnedDesktop==null&&Occluded(element,rect);
             if(covered!=known.Occluded)surface.InvalidateVisual();
+            if(covered||live.Count==0)continue;
+            string monitor=ScreenOf(rect).DeviceName;
+            if(!open.TryGetValue(monitor,out var panels))open[monitor]=panels=[];
+            panels.Add(surface);
         }
+        WatchLive(open);
     }
 
     // Where a part of the surface sits on screen. A surface that grows in with a scale animation is placed
@@ -142,6 +148,9 @@ internal static class LiquidGlass
         catch(InvalidOperationException){return null;}
     }
 
+    private static Forms.Screen ScreenOf(Rect area)=>
+        Forms.Screen.FromRectangle(new System.Drawing.Rectangle((int)area.X,(int)area.Y,Math.Max(1,(int)area.Width),Math.Max(1,(int)area.Height)));
+
     // The bent backdrop for one surface, or null when it should keep its usual glass.
     internal static BitmapSource? Render(UIElement surface,Rect local,double radius,bool untransformed=false)
     {
@@ -151,10 +160,10 @@ internal static class LiquidGlass
         var size=local.Size;
         var known=cache.GetOrCreateValue(surface);
         known.Local=local;known.Untransformed=untransformed;
-        bool covered=Occluded(surface,area);
+        bool covered=pinnedDesktop==null&&Occluded(surface,area);
         known.Occluded=covered;
         if(covered){Explain(surface,"another window lies under it ("+cover+")");return null;}
-        var screen=Forms.Screen.FromRectangle(new System.Drawing.Rectangle((int)area.X,(int)area.Y,Math.Max(1,(int)area.Width),Math.Max(1,(int)area.Height)));
+        var screen=ScreenOf(area);
         var backdrop=For(screen);
         if(backdrop==null){Explain(surface,"the wallpaper picture is not ready or cannot be read");return null;}
         Explain(surface,"");
@@ -239,6 +248,8 @@ internal static class LiquidGlass
 
     private static Backdrop? For(Forms.Screen screen)
     {
+        if(pinnedDesktop!=null)return pinnedLive??pinnedDesktop;
+        if(Live(screen,out var frame))return frame;
         string name=screen.DeviceName;
         if(backdrops.TryGetValue(name,out var ready))return ready;
         if(loading.Add(name))

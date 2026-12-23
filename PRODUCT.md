@@ -49,7 +49,7 @@ Name MayBi; parts include MayDock, MayBi Start, MayStage, MayFinder, the Spark m
 - Propose unclear design choices and wait for "ok": one sample page first, then roll out.
 - One place per setting, with the preview always in sight.
 - Reuse existing components before writing new ones.
-- Claude designs; Codex does plumbing and small repetitive visual tasks (`docs/codex-brief.md`).
+- Claude does all design and visual checks. Codex gets only non-visual routine, when the owner asks. This replaces the role split in `docs/codex-brief.md`.
 
 ## Accessibility & Inclusion
 

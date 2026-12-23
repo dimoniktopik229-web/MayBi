@@ -12,6 +12,7 @@ internal static class MayFinderMonitoringPlacementTests
         MayFinderWidgetSettingsTests.Run(test);
         MayFinderPinHideTests.Run(test);
         RecordingBarTests.Run(test);
+        WidgetLookTests.Run(test);
         var settings=new Settings();
         test("Monitoring placement starts with no moved pins and a separate disabled activity pin",!settings.MayFinderMonitoringMoveEnabled&&settings.MayFinderMonitoringPositions.Count==0&&!settings.MayFinderEdgeDiskActivityEnabled);
         foreach(double scale in new[]{1d,1.25,1.5,2d})

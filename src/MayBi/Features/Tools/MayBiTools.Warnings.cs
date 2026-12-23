@@ -68,8 +68,8 @@ internal sealed partial class MayBiTools
             var observed=await Task.Run(()=>
             {
                 var warnings=new List<(string Reason,string Title,string Detail)>();var hung=new List<int>();
-                if(disks)foreach(var drive in DriveInfo.GetDrives())try{if(drive.DriveType!=DriveType.Fixed||!drive.IsReady)continue;double gb=drive.AvailableFreeSpace/1073741824d;if(gb<diskThreshold)warnings.Add(("disk:"+drive.Name,Localization.Text("Low disk space: ")+drive.Name,Localization.Format("Free: {0} GB. Threshold: {1} GB.",gb.ToString("0.0"),diskThreshold.ToString("0.#"))));}catch(IOException){}catch(UnauthorizedAccessException){}
-                if(ram&&cached is {Total:>0,Available:{} available}&&cached.Total is {} total){double used=100d*(total-available)/total;if(used>=ramThreshold)warnings.Add(("ram","Memory almost full",Localization.Format("Memory usage: {0}%. Threshold: {1}%.",used.ToString("0"),ramThreshold)));}
+                if(disks)foreach(var drive in DriveInfo.GetDrives())try{if(drive.DriveType!=DriveType.Fixed||!drive.IsReady)continue;double gb=drive.AvailableFreeSpace/1073741824d;if(gb<diskThreshold)warnings.Add(("disk:"+drive.Name,Localization.Format("Low space on disk {0}",drive.Name.TrimEnd('\\')),Localization.Format("{0} left",ProgressText.Bytes(drive.AvailableFreeSpace))));}catch(IOException){}catch(UnauthorizedAccessException){}
+                if(ram&&cached is {Total:>0,Available:{} available}&&cached.Total is {} total){double used=100d*(total-available)/total;if(used>=ramThreshold)warnings.Add(("ram","Memory almost full",""));}
                 if(hungs)
                 {
                     // One pass over visible, unowned top-level windows instead of materializing every process.
@@ -80,11 +80,38 @@ internal sealed partial class MayBiTools
             });
             if(IsDisposed||App.GameForegroundPaused||!warningScan.IsCurrent(options))return;
             foreach(int id in hungSince.Keys.Except(observed.hung).ToArray())hungSince.Remove(id);
-            foreach(int id in observed.hung){if(!hungSince.TryGetValue(id,out var since)){hungSince[id]=now;continue;}if((now-since).TotalSeconds<hungSeconds)continue;try{using var process=Process.GetProcessById(id);observed.warnings.Add(("hung:"+id,"App not responding",Localization.Format("{0} has not responded for more than {1} seconds.",process.ProcessName,hungSeconds)));}catch(ArgumentException){}}
-            foreach(var item in observed.warnings)if(warningCooldown.Accept(item.Reason,now,TimeSpan.FromMinutes(options.CooldownMinutes)))InsideNotice("smart-warning",item.Title,item.Detail);
+            foreach(int id in observed.hung){if(!hungSince.TryGetValue(id,out var since)){hungSince[id]=now;continue;}if((now-since).TotalSeconds<hungSeconds)continue;try{using var process=Process.GetProcessById(id);observed.warnings.Add(("hung:"+id,Localization.Format("“{0}” is not responding",AppTitle(process)),Localization.Format("For {0} already",ProgressText.TimeWords(Math.Floor((now-since).TotalSeconds)))));}catch(ArgumentException){}}
+            foreach(var item in observed.warnings)
+            {
+                if(!warningCooldown.Accept(item.Reason,now,TimeSpan.FromMinutes(options.CooldownMinutes)))continue;
+                // The list of programs is read only when the warning is really shown.
+                string detail=item.Reason=="ram"?await Task.Run(LargestApp):item.Detail;
+                if(IsDisposed)return;
+                InsideNotice("smart-warning",item.Title,detail,item.Reason);
+            }
         }
         catch(Exception ex){if(!IsDisposed)App.Store.Log(ex);}
         finally{warningsBusy=false;}
+    }
+    private static string AppTitle(Process process)
+    {
+        try{if(process.MainModule?.FileVersionInfo.FileDescription is {} name&&!string.IsNullOrWhiteSpace(name))return name.Trim();}
+        catch(Exception ex) when(ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException or IOException){/* Protected programs keep their process name. */}
+        return process.ProcessName;
+    }
+    private static string LargestApp()
+    {
+        var groups=new Dictionary<string,(long Bytes,Process Sample)>(StringComparer.OrdinalIgnoreCase);var all=Process.GetProcesses();
+        try
+        {
+            foreach(var process in all)
+                try{long bytes=process.WorkingSet64;groups[process.ProcessName]=groups.TryGetValue(process.ProcessName,out var sum)?(sum.Bytes+bytes,sum.Sample):(bytes,process);}
+                catch(InvalidOperationException){}
+            if(groups.Count==0)return "";
+            var largest=groups.Values.MaxBy(group=>group.Bytes);
+            return Localization.Format("{0} takes the most: {1}",AppTitle(largest.Sample),ProgressText.Bytes(largest.Bytes));
+        }
+        finally{foreach(var process in all)process.Dispose();}
     }
     internal FrameworkElement WarningsPage(ToolPageNavigation? navigation=null,Settings? draft=null,Action? stage=null)
     {

@@ -55,7 +55,7 @@ internal static class ProgressPreviewDiagnostics
         Save(overlay,Path.Combine(directory,"notice-short.png"));
         var card=(System.Windows.Controls.Border?)typeof(OverlayWindow).GetField("noticeCard",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.GetValue(overlay);
         check("An arriving notice shows a short banner",card!=null&&overlay.NoticeBannerOpen);
-        card?.Child.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseEnterEvent});
+        card?.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseEnterEvent});
         await Task.Delay(900);Save(overlay,Path.Combine(directory,"notice-hover.png"));
         overlay.OpenNotice(true);await Task.Delay(900);Save(overlay,Path.Combine(directory,"notice-card.png"));
         overlay.Collapse();app.Notifications.Clear();overlay.DiagnosticBanners=false;app.Notifications.ClearHistory();
