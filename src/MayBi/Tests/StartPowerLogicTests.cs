@@ -56,6 +56,18 @@ internal static class StartPowerLogicTests
             timer.Tick(now.AddMinutes(1));
             Assert(timer.Due==null&&actions.SequenceEqual(new[]{StartPowerAction.Lock,StartPowerAction.Sleep}));
         });
+        test("A power timer continues after MayBi restarts, but not after the PC does",()=>
+        {
+            var now=new DateTimeOffset(2026,12,23,12,0,0,TimeSpan.Zero);var boot=now.AddHours(-3);var actions=new List<StartPowerAction>();
+            using var first=new StartPowerTimer(actions.Add,_=>{},_=>0);first.ScheduleDuration(StartPowerAction.Shutdown,TimeSpan.FromMinutes(30),now,automatic:false);
+            var saved=System.Text.Json.JsonSerializer.Deserialize<SessionState>(System.Text.Json.JsonSerializer.Serialize(new SessionState{PowerTimer=first.Saved(boot)}))!.PowerTimer;
+            using var second=new StartPowerTimer(actions.Add,_=>{},_=>0);
+            Assert(second.Resume(saved,now.AddMinutes(5),boot.AddSeconds(3),automatic:false)&&second.Due==now.AddMinutes(30)&&second.DurationSeconds==1800&&second.Action==StartPowerAction.Shutdown);
+            second.Tick(now.AddMinutes(30));Assert(actions.Count==1&&second.Saved(boot)==null);
+            Assert(!second.Resume(saved,now.AddMinutes(5),boot.AddMinutes(20),automatic:false)&&second.Due==null);
+            Assert(second.Resume(saved,now.AddMinutes(31),boot,automatic:false)&&second.Due==now.AddMinutes(32)&&actions.Count==1);
+            second.Cancel();Assert(!second.Resume(saved,now.AddHours(2),boot,automatic:false)&&!second.Resume(null,now,boot,automatic:false)&&!second.Resume(saved! with{Action="Explode"},now,boot,automatic:false));
+        });
     }
 
     private static void Assert(bool condition)

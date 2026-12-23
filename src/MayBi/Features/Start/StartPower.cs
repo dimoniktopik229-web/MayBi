@@ -52,6 +52,23 @@ internal static class StartPower
     [DllImport("advapi32.dll",SetLastError=true)]private static extern bool AdjustTokenPrivileges(IntPtr token,bool disable,ref TokenPrivileges state,uint length,IntPtr previous,IntPtr returned);
     [DllImport("powrprof.dll",SetLastError=true)][return:MarshalAs(UnmanagedType.U1)]private static extern bool SetSuspendState([MarshalAs(UnmanagedType.U1)]bool hibernate,[MarshalAs(UnmanagedType.U1)]bool force,[MarshalAs(UnmanagedType.U1)]bool disableWake);
 }
+public sealed partial class SessionState
+{
+    public SavedPowerTimer? PowerTimer {get;set;}
+}
+public sealed record SavedPowerTimer(string Action,DateTimeOffset Due,double Seconds,DateTimeOffset Boot)
+{
+    // A timer belongs to the run of Windows it was set in: after a restart of the PC it must not turn the PC off again.
+    internal static DateTimeOffset BootNow(DateTimeOffset now)=>now-TimeSpan.FromMilliseconds(Environment.TickCount64);
+    internal static readonly TimeSpan Grace=TimeSpan.FromMinutes(1),Late=TimeSpan.FromMinutes(10);
+    // How long is left, or nothing when the timer is out of date. One that ran out while MayBi restarted gets a last minute.
+    internal TimeSpan? Remaining(DateTimeOffset now,DateTimeOffset boot)
+    {
+        if((boot-Boot).Duration()>TimeSpan.FromMinutes(2)||!Enum.TryParse<StartPowerAction>(Action,out var action)||!Enum.IsDefined(action))return null;
+        var left=Due-now;if(left>TimeSpan.FromDays(1)||left<-Late)return null;
+        return left>Grace?left:Grace;
+    }
+}
 internal sealed class StartPowerTimer:IDisposable
 {
     private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(1)};
@@ -72,6 +89,13 @@ internal sealed class StartPowerTimer:IDisposable
     }
     internal void ScheduleDuration(StartPowerAction action,TimeSpan duration,DateTimeOffset now,bool automatic=true)
     {if(duration<TimeSpan.Zero||duration>TimeSpan.FromDays(1))throw new ArgumentOutOfRangeException(nameof(duration));Cancel();Action=action;DurationSeconds=duration.TotalSeconds;Reactions.Begin(duration,now,appearanceChoice?.Invoke()??"Auto",rareChance?.Invoke()??15);Due=now+duration;if(automatic)timer.Start();Changed?.Invoke();Tick(now);}
+    internal SavedPowerTimer? Saved(DateTimeOffset boot)=>Due is {} due?new(Action.ToString(),due,DurationSeconds,boot):null;
+    internal bool Resume(SavedPowerTimer? saved,DateTimeOffset now,DateTimeOffset boot,bool automatic=true)
+    {
+        if(saved?.Remaining(now,boot) is not {} left)return false;
+        ScheduleDuration(Enum.Parse<StartPowerAction>(saved.Action),left,now,automatic);
+        DurationSeconds=Math.Max(saved.Seconds,left.TotalSeconds);Changed?.Invoke();return true;
+    }
     internal void Tick(DateTimeOffset now){if(Due is not DateTimeOffset due||now<due){Changed?.Invoke();return;}var action=Action;Cancel();try{execute(action);}catch(Exception ex){error(ex);}}
     internal void RunNow(StartPowerAction action){try{execute(action);}catch(Exception ex){error(ex);}}
     internal void Cancel(){timer.Stop();Reactions.Clear();Due=null;Changed?.Invoke();}
