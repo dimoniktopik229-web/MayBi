@@ -11,7 +11,7 @@ internal static class MayDockLibraryEverydayTests
         static void Assert(bool ok,string message){if(!ok)throw new Exception(message);}
         test("Library view and shortcut preferences recover from damaged values",()=>
         {
-            var s=new Settings{MayDockLibraryView="Table",MayDockLibraryHotkeyModifiers="Win",MayDockLibraryHotkeyKey="7"};
+            var s=new Settings{MayDockLibraryView="Table",MayDockLibraryHotkeyModifiers="Win",MayDockLibraryHotkeyKey="F12"};
             MayDockLibraryPreferences.Normalize(s);
             Assert(s.MayDockLibraryView=="Grid"&&s.MayDockLibraryHotkeyModifiers=="Ctrl+Alt"&&s.MayDockLibraryHotkeyKey=="L","Damaged view or shortcut values survived.");
             s.MayDockLibraryView="List";MayDockLibraryPreferences.Normalize(s);Assert(s.MayDockLibraryView=="List","A valid list view was reset.");
