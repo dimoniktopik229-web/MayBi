@@ -57,6 +57,10 @@ internal static class ProgressPreviewDiagnostics
         }
         finally{panel.Close();}
         Capsules(app,directory);
+        // The dashed line around a recorded area, at the size of the approved mockup.
+        var recorded=new System.Windows.Controls.Border{Background=UI.Brush("#3F6F9F"),Padding=new(20),Child=new System.Windows.Controls.Grid{Width=535,Height=129,Children={RecordingFrame.Outline()}}};
+        recorded.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));recorded.Arrange(new Rect(recorded.DesiredSize));
+        Save(recorded,Path.Combine(directory,"recording-frame.png"));
     }
     // Every left capsule source and the right capsule, side by side on one picture.
     private static void Capsules(App app,string directory)

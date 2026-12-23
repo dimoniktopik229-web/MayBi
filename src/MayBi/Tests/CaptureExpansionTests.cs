@@ -47,6 +47,14 @@ internal static class CaptureExpansionTests
             var encoder = (ScreenRecorderLib.H264VideoEncoder)options.VideoEncoderOptions.Encoder;
             if (options.VideoEncoderOptions.Quality != 95 || options.VideoEncoderOptions.Bitrate != 12_000_000 || encoder.BitrateMode != ScreenRecorderLib.H264BitrateControlMode.CBR || encoder.EncoderProfile != ScreenRecorderLib.H264Profile.Main || options.OutputOptions.OutputFrameSize.Height != 1080 || options.AudioOptions.IsAudioEnabled == true) throw new Exception("Expanded recording options were ignored.");
         });
+        test("The dashed line appears only for a recorded area and stays outside of it", () =>
+        {
+            var area = new System.Drawing.Rectangle(-300, 40, 640, 360);
+            if (!RecordingFrame.Wanted(new("Area", null, IntPtr.Zero, area)) || RecordingFrame.Wanted(new("Display", "display", IntPtr.Zero, area)) || RecordingFrame.Wanted(new("Window", null, new IntPtr(5), area)))
+                throw new Exception("The line follows the wrong source.");
+            if (RecordingFrame.Place(area, 1) != new System.Drawing.Rectangle(-302, 38, 644, 364) || RecordingFrame.Place(area, 1.5) != new System.Drawing.Rectangle(-303, 37, 646, 366))
+                throw new Exception("The line covers the recorded area.");
+        });
         test("Workspace preview bounds stale and maximized geometry without screenshots", () =>
         {
             var r = MayBiTools.WorkspacePreviewBounds(new WorkspaceApp { X = -12, Y = 22, Width = 99, Height = .5 });
