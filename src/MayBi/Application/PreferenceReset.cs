@@ -20,7 +20,7 @@ internal static class PreferenceReset
         ["WidgetBuilder"]="CustomIslandWidgets".Split(' '),
         // History collection and retention are privacy/data controls, not resettable preferences.
         ["OrganizationTools"]=Array.Empty<string>(),
-        ["ActivityCapsules"]="ActivityKindOrder ActivityEnabledKinds ActivityDoubleClick CapsuleAmbient CapsulePositions CapsuleLeftOrder CapsuleLeftClick CapsuleLeftDoubleClick CapsuleLeftWheel".Split(' '),
+        ["ActivityCapsules"]="ContentPlaces ActivityKindOrder ActivityEnabledKinds ActivityDoubleClick CapsuleAmbient CapsuleShape TimerLook CapsuleAppear CapsuleAppearMs CapsuleWheel CapsuleMove CapsuleSnap CapsuleGap CapsulePositions CapsuleLeftOrder CapsuleLeftClick CapsuleLeftDoubleClick CapsuleLeftWheel".Split(' '),
         ["SmartWarnings"]="SmartDiskWarnings SmartRamWarnings SmartHungWarnings SmartDiskFreeGb SmartRamPercent SmartHungSeconds SmartWarningCooldownMinutes".Split(' '),
         ["CaptureTools"]="CaptureRecordingFolder CaptureRecordingAutoSave CaptureRecording720p CaptureRecordingFps CaptureRecordingCountdown CaptureRecordingSystemAudio CaptureRecordingMicrophone CaptureOcrLanguage CaptureQuality CaptureBitrateMbps CaptureCodec CaptureSystemEndpoint CaptureMicrophoneEndpoint CaptureMaximumHeight CaptureRecordingReserveMiB CaptureRecordingWarningMinutes CaptureMicrophoneProbeSeconds CaptureEraseMicrophoneProbeOnClose CapturePreset CapturePresets CaptureSourceKind CaptureRecordingPointer CaptureHotkeyEnabled CaptureHotkeyModifiers CaptureHotkeyKey CaptureMicrophoneMode CaptureMicrophoneVolume".Split(' '),
         ["DesktopTools"]="NoteLook FloatingNoteEnabled FloatingNoteAutoHide FloatingNoteSnapToGrid FloatingNoteZone MusicDuckingEnabled MusicDuckingPercent MusicDuckingTransitionMs MusicDuckingApps PhoneTransferExpiryMinutes".Split(' '),
@@ -95,7 +95,7 @@ internal static class PreferenceReset
     private static string[] Keys(string? category)=>category==null?Categories.Values.SelectMany(v=>v).Concat(SharedDisplayPreferences).Where(key=>key!=nameof(Settings.ClipboardHistory)).Distinct().ToArray():Categories[category];
     // Added after preference backups were already in use. A backup made before that is still complete:
     // whatever it does not know keeps its present value.
-    private static readonly HashSet<string> LaterPreferences=("DeviceFeedback IslandVolumeLook MayStageIncludeOpen MayStageExcludedApps OpenAnimationMs CloseAnimationMs WeatherOnClosed WeatherRainWarning "+
+    private static readonly HashSet<string> LaterPreferences=("DeviceFeedback IslandVolumeLook CapsuleAppear CapsuleAppearMs CapsuleShape TimerLook CapsuleWheel CapsuleMove CapsuleSnap CapsuleGap MayStageIncludeOpen MayStageExcludedApps OpenAnimationMs CloseAnimationMs WeatherOnClosed WeatherRainWarning "+
         "ForcedHideMode ForcedHideKinds HideOverApps ForcedHideSurfaces ForcedHidePass ImportantPeople PetSleepEnabled PetSleepStart PetSleepEnd MayFinderRightIcons "+
         "StartPetOutfit StartPetAccessory StartSectionOrder StartShowSearch StartShowMonitoring StartSearchApps StartSearchWeb "+
         "FrameGlowExcludedApps DesktopEffectPauseFullscreen DesktopEffectPauseMaximized "+

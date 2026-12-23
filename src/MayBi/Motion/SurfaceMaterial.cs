@@ -83,7 +83,7 @@ internal sealed class SurfaceBorder:Border
     // Activity capsules are drawn as rounded cards, so they name their switch themselves.
     internal string? Liquid {get;set;}
     private string? LiquidKind=>GlassOverride!=null||InlineTool?null:Liquid??(Capsule?"Capsules":"Finder");
-    private (double Width,double Height,double Radius,bool Capsule)? contourKey;
+    private (double Width,double Height,double Radius,double Bottom,bool Capsule)? contourKey;
     private Geometry contour=Geometry.Empty;
     private Geometry? clippedContour;
     private Point clippedOrigin;
@@ -92,14 +92,30 @@ internal sealed class SurfaceBorder:Border
     {
         get
         {
-            var key=(Math.Max(1,ActualWidth),Math.Max(1,ActualHeight),CornerRadius.TopLeft,Capsule);
+            var key=(Math.Max(1,ActualWidth),Math.Max(1,ActualHeight),CornerRadius.TopLeft,CornerRadius.BottomLeft,Capsule);
             if(contourKey!=key)
             {
-                contourKey=key;contour=Capsule?IslandGeometry.Create(key.Item1,key.Item2,key.Item3,true):new RectangleGeometry(new Rect(0,0,key.Item1,key.Item2),key.Item3,key.Item3);
-                if(!contour.IsFrozen)contour.Freeze();
+                contourKey=key;contour=Outline(key.Item1,key.Item2,CornerRadius,Capsule);
             }
             return contour;
         }
+    }
+    internal static Geometry Outline(double width,double height,CornerRadius corners,bool capsule)
+    {
+        Geometry outline=capsule?IslandGeometry.Create(width,height,corners.TopLeft,true):corners.TopLeft==0&&corners.BottomLeft>0?HangingTab(width,height,corners.BottomLeft):new RectangleGeometry(new Rect(0,0,width,height),corners.TopLeft,corners.TopLeft);
+        if(!outline.IsFrozen)outline.Freeze();return outline;
+    }
+    // Square at the screen edge above, round below.
+    private static Geometry HangingTab(double width,double height,double radius)
+    {
+        radius=Math.Min(radius,Math.Min(width,height)/2);var tab=new StreamGeometry();var corner=new Size(radius,radius);
+        using(var path=tab.Open())
+        {
+            path.BeginFigure(new(0,0),true,true);path.LineTo(new(width,0),true,false);path.LineTo(new(width,height-radius),true,false);
+            path.ArcTo(new(width-radius,height),corner,0,false,SweepDirection.Clockwise,true,false);path.LineTo(new(radius,height),true,false);
+            path.ArcTo(new(0,height-radius),corner,0,false,SweepDirection.Clockwise,true,false);
+        }
+        return tab;
     }
     private static readonly Point restGlint=new(.5,0);
     private RadialGradientBrush? glint;
@@ -149,6 +165,7 @@ internal sealed class SurfaceBorder:Border
         if(glint==null)return;glint.Center=restGlint;glint.GradientOrigin=restGlint;
     }
     private Brush? capsuleLight;
+    internal Brush? CapsuleLight=>capsuleLight;
     private bool grip;
     internal void SetCapsuleLight(App app,bool draggable)
     {
@@ -170,9 +187,9 @@ internal sealed class SurfaceBorder:Border
     {
         bool glass=GlassOverride??(!InlineTool&&!Motion.SimplifyEffects&&!Accessibility.HighContrast&&App.Current?.Settings?.MayFinderStyle=="Glass");
         bool liquid=LiquidKind is {} wanted&&LiquidGlass.Wanted(wanted);
-        if(!glass&&!liquid&&!Capsule&&!InsideStroke&&!grip&&capsuleLight==null){base.OnRender(dc);return;}
+        if(!glass&&!liquid&&!Capsule&&!InsideStroke&&!grip&&capsuleLight==null&&Beside?.Invoke()==null){base.OnRender(dc);return;}
         if(ActualWidth<=0 || ActualHeight<=0)return;
-        var contour=Contour;var island=Capsule?Beside?.Invoke():null;
+        var contour=Contour;var island=Beside?.Invoke();
         if(LiquidKind is {} kind&&LiquidGlass.Wanted(kind))
         {
             LiquidGlass.Track(this);

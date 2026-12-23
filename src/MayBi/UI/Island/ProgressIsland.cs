@@ -31,14 +31,27 @@ public sealed partial class OverlayWindow
     private Action? refreshProgressFormats;
     private readonly Dictionary<string,TransferView> progressViews=new(StringComparer.Ordinal);
     private readonly Dictionary<string,ProgressOperationState> progressStates=new(StringComparer.Ordinal);
-    internal bool ClosedProgressActive=>app.Progress?.Any==true&&app.Notifications.Current==null&&!FeedbackVisible&&!ClosedVoiceActivity&&ActiveCountdown()==null;
-    internal string ClosedProgressText=>ClosedTransferText(app.Progress?.Operations??Array.Empty<ProgressOperation>());
+    // Copying and downloads that the person moved to the capsule, or hid, do not take the island.
+    private IReadOnlyList<ProgressOperation> IslandTransfers=>ContentPlaces.Transfers(app.Settings,app.Progress?.Operations??Array.Empty<ProgressOperation>(),ContentPlaces.Island);
+    // A recording, an event, the battery: anything sent to the island that it does not draw by itself.
+    private MayBiActivity? ClosedContent
+    {
+        get
+        {
+            if(app.Tools?.ActivityRegistry is not {} registry||RecordingOnIsland||ClosedProgressActive||app.Notifications.Current!=null||FeedbackVisible||ClosedVoiceActivity||ActiveCountdown()!=null)return null;
+            return registry.OnIsland(app.Settings,false)??(ClosedMediaActive?null:registry.OnIsland(app.Settings,true));
+        }
+    }
+    private static string ClosedContentText(MayBiActivity content)=>ContentSymbol.HoldsValue(content.Icon)?"":content.Title.Length==0||content.Title==content.Value||ContentPlaces.Calm(MayBiActivityRegistry.Kind(content.Id))?content.Value:content.Value+" · "+content.Title;
+    internal bool ClosedRowActive=>RecordingOnIsland||ClosedProgressActive||ClosedContent!=null;
+    internal bool ClosedProgressActive=>!RecordingOnIsland&&IslandTransfers.Count>0&&app.Notifications.Current==null&&!FeedbackVisible&&!ClosedVoiceActivity&&ActiveCountdown()==null;
+    internal string ClosedProgressText=>ClosedTransferText(IslandTransfers);
     internal double ProgressStripValue=>progressFill.RenderTransform is ScaleTransform scale?scale.ScaleX:0;
     internal bool ProgressStripVisible=>progressTrack.Visibility==Visibility.Visible||feedbackMeter.Visibility==Visibility.Visible;
-    private bool ProgressPeekWanted=>app.Progress?.Any==true;
+    private bool ProgressPeekWanted=>IslandTransfers.Count>0;
     // While something is transferring (or has just ended), hovering shows the transfers alone.
     // A paused list, a file drag or an automatic preview keeps the normal deck.
-    private bool ProgressPeekOnly=>app.Progress?.Operations.Any(o=>!o.Paused)==true&&!fileDragActive&&!shelfDropBrowsing&&previewKind.Length==0;
+    private bool ProgressPeekOnly=>IslandTransfers.Any(o=>!o.Paused)&&!fileDragActive&&!shelfDropBrowsing&&previewKind.Length==0;
 
     private static string StateText(ProgressOperationState state)=>state switch
     {
@@ -106,15 +119,17 @@ public sealed partial class OverlayWindow
     private void UpdateProgressStrip()
     {
         if(progressIcon==null)return;
+        UpdateRecordingBar();
         bool closed=ClosedProgressActive&&!expanded&&!peeking&&!noticeShowing&&!IsTucked&&!userHidden;
-        var operations=app.Progress?.Operations??Array.Empty<ProgressOperation>();
+        var operations=IslandTransfers;
         var head=Headline(operations);
         // Volume or brightness takes the row for two seconds and uses the same icon place and line.
         bool feedback=FeedbackVisible&&!noticeShowing&&!IsTucked;closed|=feedback;
-        string icon=feedback?feedbackGlyph:head==null?"downloads":StateIcon(head);
+        var content=closed||expanded||peeking||noticeShowing||IsTucked||userHidden?null:ClosedContent;closed|=content!=null;
+        string icon=feedback?feedbackGlyph:content!=null?ContentSymbol.Glyph(app.Settings,content):head==null?"downloads":StateIcon(head);
         if(icon!=progressIconName&&progressIcon.Parent is Grid header)
         {
-            progressIconName=icon;int index=header.Children.IndexOf(progressIcon);var next=Icons.Create(icon,15);
+            progressIconName=icon;int index=header.Children.IndexOf(progressIcon);var next=content==null?Icons.Create(icon,15):ContentSymbol.Create(icon,15,ContentSymbol.Tint(MayBiActivityRegistry.Kind(content.Id),summary.Foreground),12);
             next.Margin=progressIcon.Margin;next.VerticalAlignment=VerticalAlignment.Center;next.IsHitTestVisible=false;next.Visibility=progressIcon.Visibility;
             header.Children.RemoveAt(index);header.Children.Insert(index,next);progressIcon=next;
         }
@@ -122,12 +137,15 @@ public sealed partial class OverlayWindow
         feedbackDevice.Visibility=device?Visibility.Visible:Visibility.Collapsed;feedbackDevice.Height=app.Settings.Height;
         string look=feedback&&!device?IslandFeedbackLook.For(app.Settings):IslandFeedbackLook.Line;
         if(look==IslandFeedbackLook.Line)feedbackMeter.Hide();
+        // The percentage of the volume stands on the right; any other text follows its icon.
+        closedSummaryHost.HorizontalAlignment=feedback?HorizontalAlignment.Right:HorizontalAlignment.Stretch;
         progressIcon.Visibility=closed&&!device?Visibility.Visible:Visibility.Collapsed;
-        if(closed&&Math.Abs(progressIcon.Margin.Left-activity.Margin.Left)>.5)progressIcon.Margin=new(activity.Margin.Left,0,8,0);
+        double lead=activity.Margin.Left+(content!=null&&activity.Margin.Left>0?8:0);
+        if(closed&&Math.Abs(progressIcon.Margin.Left-lead)>.5)progressIcon.Margin=new(lead,0,8,0);
         progressTrack.Visibility=closed&&!device&&look==IslandFeedbackLook.Line?Visibility.Visible:Visibility.Collapsed;
         if(device&&noticeEdge!=null)noticeEdge.Visibility=Visibility.Collapsed;
-        if(!closed||device||head==null&&!feedback)return;
-        progressTrack.Background=UI.Brush("#26FFFFFF");progressFill.Background=StateBrush(feedback?ProgressOperationState.Running:head!.State);
+        if(!closed||device||head==null&&!feedback&&content==null)return;
+        progressTrack.Background=UI.Brush("#26FFFFFF");progressFill.Background=StateBrush(feedback||content!=null?ProgressOperationState.Running:head!.State);
         // The Spark pet sits at the right edge and covers the full height, so the line stops before it.
         // On the left the line starts under the icon.
         double start=surface.Notch?15:20,inset=surface.Notch?24:20,reserve=assistantCharacterHost.Visibility==Visibility.Visible&&assistantCharacterButton!=null?assistantCharacterButton.Width+assistantCharacterButton.Margin.Right+6:inset;
@@ -145,6 +163,11 @@ public sealed partial class OverlayWindow
             if(noticeEdge!=null)noticeEdge.Visibility=Visibility.Collapsed;return;
         }
         if(feedback){progressBar?.Set(feedbackLevel);if(noticeEdge!=null)noticeEdge.Visibility=Visibility.Collapsed;return;}
+        if(content!=null)
+        {
+            if(content.Progress==null)progressTrack.Visibility=Visibility.Collapsed;
+            progressBar?.Set(content.Progress??0);if(noticeEdge!=null)noticeEdge.Visibility=Visibility.Collapsed;return;
+        }
         var running=operations.Where(o=>o.State==ProgressOperationState.Running).ToArray();
         var (fraction,_)=ProgressText.Combined(head!.State==ProgressOperationState.Running?running:new[]{head});
         // An unknown size has no line at all rather than a pretend one.
@@ -187,7 +210,7 @@ public sealed partial class OverlayWindow
     private void UpdateProgressPeek()
     {
         if(progressItems==null||progressScroll==null||progressHeader==null)return;
-        var all=app.Progress?.Operations??Array.Empty<ProgressOperation>();
+        var all=IslandTransfers;
         // What is moving comes first; paused rows wait below.
         var operations=all.OrderBy(o=>o.Paused).Take(12).ToArray();
         bool tiles=app.Settings.ProgressTiles&&all.Count>1;
@@ -196,7 +219,7 @@ public sealed partial class OverlayWindow
         progressScroll.HorizontalScrollBarVisibility=tiles?ScrollBarVisibility.Hidden:ScrollBarVisibility.Disabled;
         progressScroll.VerticalScrollBarVisibility=tiles?ScrollBarVisibility.Disabled:ScrollBarVisibility.Hidden;
         progressHeader.Visibility=all.Count>1?Visibility.Visible:Visibility.Collapsed;
-        progressCount!.Text=Localization.Format("In progress: {0}",all.Count);
+        int moving=all.Count(operation=>operation.State==ProgressOperationState.Running);progressCount!.Text=moving>0?Localization.Format("In progress: {0}",moving):"";
         refreshProgressFormats?.Invoke();
         foreach(var gone in progressViews.Keys.Where(id=>operations.All(o=>o.Id!=id)).ToArray()){progressItems.Children.Remove(progressViews[gone].Root);progressViews.Remove(gone);}
         for(int i=0;i<operations.Length;i++)
@@ -233,7 +256,7 @@ public sealed partial class OverlayWindow
         if(!peeking||noticeShowing||assistantPeeking||peekId!=ProgressPeekId)return;
         ApplyPeekGeometry();motion.Go(surface,IslandSurface.SurfaceHeightProperty,PeekTargetHeight,app.Settings.AnimationMs);
     }
-    private void OpenProgressOperation(ProgressOperation operation)
+    internal void OpenProgressOperation(ProgressOperation operation)
     {
         if(DiagnosticRun)return;
         try

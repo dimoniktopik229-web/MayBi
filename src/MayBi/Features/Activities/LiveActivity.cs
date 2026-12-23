@@ -228,7 +228,9 @@ public sealed partial class OverlayWindow
     }
     private Countdown? ActiveCountdown()=>ActiveCountdownAt(DateTimeOffset.UtcNow);
     private Countdown? ActiveCountdownAt(DateTimeOffset now)=>
-        IslandCountdownPolicy.Select(app.Session.Focus,WidgetOn("focus"),app.Session.Timer,WidgetOn("timer"),now);
+        IslandCountdownPolicy.Select(app.Session.Focus,IslandClock("focus"),app.Session.Timer,IslandClock("timer"),now);
+    // A timer that lives in the capsule, or nowhere, leaves the closed island to the clock.
+    private bool IslandClock(string id)=>WidgetOn(id) && ContentPlaces.TimerOnIsland(app.Settings);
     private bool PresentTimeline(System.Windows.Controls.Primitives.RangeBase control,double target)
         =>MediaTimelinePolicy.ShouldPresentProgress(control.Value,target,control.ActualWidth,positionScale);
     private void LiveFrame()

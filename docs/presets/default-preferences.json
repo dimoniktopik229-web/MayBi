@@ -716,12 +716,16 @@
   "PetSparkAccessoryWeather": true,
   "PetSparkAccessorySeasons": true,
   "PetSparkAccessoryAutoOff": "",
+  "ContentPlaces": {},
   "ActivityKindOrder": [
+    "downloads",
+    "timer",
     "record",
     "event",
+    "copy",
+    "transfer",
     "power",
-    "workspace",
-    "transfer"
+    "workspace"
   ],
   "ActivityEnabledKinds": [
     "record",
@@ -731,6 +735,14 @@
     "transfer"
   ],
   "CapsuleAmbient": false,
+  "CapsuleShape": "Island",
+  "TimerLook": "Ring",
+  "CapsuleAppear": "Out",
+  "CapsuleAppearMs": 320,
+  "CapsuleWheel": true,
+  "CapsuleMove": true,
+  "CapsuleSnap": true,
+  "CapsuleGap": 8,
   "CapsulePositions": {},
   "ActivityDoubleClick": "Open",
   "CapsuleLeftOrder": [
