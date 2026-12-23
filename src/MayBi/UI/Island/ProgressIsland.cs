@@ -326,8 +326,9 @@ public sealed partial class OverlayWindow
         internal void Set(double value)
         {
             if(value==target)return;
+            // The finished animation keeps holding its last value: a stopped one could leave the line drawn at the old place.
             double from=scale.ScaleX;target=value;scale.BeginAnimation(ScaleTransform.ScaleXProperty,null);scale.ScaleX=value;
-            if(Fill.IsVisible&&Motion.Enabled)scale.BeginAnimation(ScaleTransform.ScaleXProperty,new DoubleAnimation(from,value,TimeSpan.FromMilliseconds(450)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop});
+            if(Fill.IsVisible&&Motion.Enabled)scale.BeginAnimation(ScaleTransform.ScaleXProperty,new DoubleAnimation(from,value,TimeSpan.FromMilliseconds(450)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});
         }
     }
 
@@ -341,7 +342,7 @@ public sealed partial class OverlayWindow
         {
             InvalidateVisual();if(value==target)return;
             double from=(double)GetValue(ValueProperty);target=value;BeginAnimation(ValueProperty,null);SetValue(ValueProperty,value);
-            if(IsVisible&&Motion.Enabled)BeginAnimation(ValueProperty,new DoubleAnimation(from,value,TimeSpan.FromMilliseconds(450)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop});
+            if(IsVisible&&Motion.Enabled)BeginAnimation(ValueProperty,new DoubleAnimation(from,value,TimeSpan.FromMilliseconds(450)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});
         }
         protected override void OnRender(DrawingContext drawing)
         {

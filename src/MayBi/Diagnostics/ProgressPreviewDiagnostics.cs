@@ -23,7 +23,7 @@ internal static class ProgressPreviewDiagnostics
         void Set(ProgressSource source,params ProgressOperation[] items)=>app.Progress!.Publish(source,items,false);
         async Task Hover(string file){overlay.PreviewActivity();await Task.Delay(1200);Save(overlay,Path.Combine(directory,file));overlay.Collapse();await Task.Delay(700);}
         Set(ProgressSource.Steam,game);await Task.Delay(700);
-        check("Closed island shows the transfer progress",overlay.ProgressStripVisible&&overlay.ClosedProgressText=="63\u00a0% · Cyberpunk 2077");
+        check("Closed island shows the transfer progress: "+overlay.ProgressStripVisible+", "+overlay.ClosedProgressText,overlay.ProgressStripVisible&&overlay.ClosedProgressText=="63\u00a0% · Cyberpunk 2077");
         Save(overlay,Path.Combine(directory,"island-closed.png"));
         overlay.PreviewActivity();await Task.Delay(1200);
         check("Hover shows only the transfers while they run",overlay.PeekPage=="progress"&&overlay.HoverDeckIds.Length==1);

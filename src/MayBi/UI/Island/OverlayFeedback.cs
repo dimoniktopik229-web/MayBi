@@ -83,7 +83,7 @@ public sealed partial class OverlayWindow
         bool visible=FeedbackVisible;UpdateClosedMediaIcon();
         closedSummaryHost.HorizontalAlignment=visible?HorizontalAlignment.Right:HorizontalAlignment.Stretch;
         // At the minimum notch width, optional widgets would squeeze out the percentage.
-        summary.MinWidth=visible?40:0;RefreshCompactOptionalVisibility();
+        summary.MinWidth=visible?40:0;summary.TextAlignment=visible?TextAlignment.Right:TextAlignment.Left;RefreshCompactOptionalVisibility();
         if(!visible){feedbackUntil=default;feedbackTick.Stop();RefreshNoticeEdge();}
         UpdateProgressStrip();
     }
