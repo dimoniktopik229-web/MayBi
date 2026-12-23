@@ -129,7 +129,7 @@ internal sealed class WallpaperPageScenario:IDisposable
         Press(SettingsWindow.SettingTree(window).OfType<Button>().First(button=>button.IsVisible&&button.Content as string==Localization.Text("Put¦wallpaper")));await Settle(900);
         Safe("Put sends the picture to both screens",()=>desktop.Images.Count==applied+2&&desktop.Images.TakeLast(2).Select(image=>image.Monitor).Distinct().Count()==2);
         Safe("the lock screen follows its own tick",()=>locked.Count>=onLock);
-        library.SelectedItem=app.Settings.WallpaperLibrary[0];await Settle(700);Shot("scene");
+        library.SelectedItem=library.Items.OfType<WallpaperEntry>().First(entry=>entry.Id==app.Settings.WallpaperLibrary[0].Id);await Settle(900);Shot("scene");
         Safe("a scene shows its own settings at once",()=>Part<CheckBox>("wallpaper-author:snow").IsVisible);
 
         await Tab("workshop");await Settle(900);

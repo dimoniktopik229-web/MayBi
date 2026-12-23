@@ -98,7 +98,9 @@ public sealed partial class SettingsWindow
             var line=new DockPanel{Background=Brushes.Transparent};
             DockPanel.SetDock(arrow,Dock.Right);line.Children.Add(arrow);
             line.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Children={label,badge}});
-            var body=new UniformGrid{Columns=group.Columns,Margin=new(0,1,0,8)};
+            // Two even columns; a long name on the left takes a little from the right one instead of being cut.
+            var body=new Grid{Margin=new(0,1,0,8)};
+            for(int i=0;i<group.Columns;i++)body.ColumnDefinitions.Add(i<group.Columns-1?new(){Width=GridLength.Auto,MinWidth=88*Accessibility.TextScale}:new());
             var head=UI.CaptionButton(group.Title,()=>{group.Open=!group.Open;Paint();});
             head.Content=line;head.HorizontalContentAlignment=HorizontalAlignment.Stretch;head.Background=Brushes.Transparent;head.BorderThickness=new(0);
             head.Padding=new(0,8,0,7);head.MinHeight=0;head.Tag=new CornerRadius(6);MayFinderAppearance.Preserve(head);
@@ -115,6 +117,9 @@ public sealed partial class SettingsWindow
                 }
                 if(group.Usual.Contains(choice)){tick.IsChecked=true;group.Chosen.Add(choice);}
                 tick.Checked+=Change;tick.Unchecked+=Change;
+                Grid.SetColumn(tick,body.Children.Count%group.Columns);Grid.SetRow(tick,body.Children.Count/group.Columns);
+                if(Grid.GetColumn(tick)==0)body.RowDefinitions.Add(new(){Height=GridLength.Auto});
+                if(Grid.GetColumn(tick)==group.Columns-1)tick.Margin=new(0,3.5,0,3.5);else tick.Margin=new(0,3.5,8,3.5);
                 ticks.Add((group,choice,tick));body.Children.Add(tick);
             }
             paint.Add(()=>

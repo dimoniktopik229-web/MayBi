@@ -40,6 +40,8 @@ internal sealed class DesktopEffectLayer:FrameworkElement
     }
 
     internal bool IsRunning=>running;
+    // A picture of the effect: drawn once and never moved.
+    internal bool Still {get;init;}
     internal Look Current=>look;
     internal int ParticleCount {get;private set;}
 
@@ -86,7 +88,7 @@ internal sealed class DesktopEffectLayer:FrameworkElement
             using var dc=layer.Visual.RenderOpen();
             if(active)Draw(dc,layer.Depth,width,height);
         }
-        if(active&&Motion.Enabled)Start(width,height);
+        if(active&&Motion.Enabled&&!Still)Start(width,height);
     }
 
     private double Scale(double height)=>referenceHeight>0?height/referenceHeight:1;

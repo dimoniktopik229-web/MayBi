@@ -131,7 +131,7 @@ public sealed partial class SettingsWindow
         bool loadingEditor=false;
         var propertiesHost=new StackPanel();var propertyValues=new Dictionary<string,JsonElement>();IReadOnlyList<WallpaperProperty> properties=Array.Empty<WallpaperProperty>();
         Dictionary<string,JsonElement> clockOff=new();
-        var feedback=UI.Caption(manager.Status,12,UI.Muted);UI.LocalizedName(feedback,"Wallpaper status");Accessibility.Live(feedback);
+        var feedback=UI.Caption("",12,UI.Muted);UI.LocalizedName(feedback,"Wallpaper status");Accessibility.Live(feedback);
         var playbackState=UI.Caption(manager.PlaybackStatus,12,UI.Muted);UI.LocalizedName(playbackState,"Animated wallpaper playback status");Accessibility.Live(playbackState);
         var activationState=UI.Caption("",11,UI.Muted);UI.LocalizedName(activationState,"Wallpaper apply status");Accessibility.Live(activationState);
         var engineState=UI.Caption("",12,UI.Muted);
@@ -157,6 +157,7 @@ public sealed partial class SettingsWindow
         var showLockWidgets=new CheckBox{Content=Localization.Text("Show preview widgets"),Margin=new(0,0,0,6)};
         var showSignIn=new CheckBox{Content=Localization.Text("Preview sign-in screen"),Margin=new(0,0,0,6)};
         var showCurrentLock=new CheckBox{Content=Localization.Text("Preview current Windows background"),Margin=new(0,6,0,6)};
+        foreach(var option in new[]{showLockClock,showLockWidgets,showSignIn,showCurrentLock}){option.Content=null;option.Margin=new(0);}
         UI.LocalizedName(showLockClock,"Show preview clock");
         UI.LocalizedName(showLockWidgets,"Show preview widgets");
         UI.LocalizedName(showSignIn,"Preview sign-in screen");
@@ -178,9 +179,9 @@ public sealed partial class SettingsWindow
         bool desktopPreviewSuspended=false;
         var scenePreviewApprovals=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var previewSceneAction=UI.CaptionButton("Preview installed scene",()=>{});
+        previewSceneAction.Content="\u25B6  "+Localization.Text("Show the movement¦wallpaper");previewSceneAction.HorizontalAlignment=HorizontalAlignment.Left;previewSceneAction.Padding=new(12,5,14,6);previewSceneAction.MinHeight=0;
+        previewSceneAction.ToolTip=Localization.Text("Scene previews run the installed project's scripts in the MayBi renderer.");
         previewSceneAction.Visibility=Visibility.Collapsed;
-        var previewSceneNote=UI.Caption("Scene previews run the installed project's scripts in the MayBi renderer.",11,UI.Muted);
-        previewSceneNote.Visibility=Visibility.Collapsed;
         var sceneCoverNote=UI.Caption("",11,SettingsTheme.Quiet);
         Accessibility.Live(sceneCoverNote);
         WriteableBitmap? lockMotionFrame=null;
@@ -627,8 +628,8 @@ public sealed partial class SettingsWindow
             desktopSettings.Visibility=item!=null&&!lockTarget?Visibility.Visible:Visibility.Collapsed;
             target.IsEnabled=item!=null;
             detailTitle.Text=selectedTitle.Text;
-            detailKind.Text=native?Localization.Text("Scene · MayBi playback"):
-                nativeReady?Localization.Text("Scene · MayBi renderer available"):kindHint.Text;
+            detailKind.Text=item==null?kindHint.Text:Localization.Text(item.Kind switch{"Image"=>"Photo¦wallpaper","Video"=>"Video","Web"=>"Web¦wallpaper","Engine"=>"Scene",_=>item.Kind})+
+                (item.WorkshopId.Length>0?" · "+Localization.Text("from Steam¦wallpaper"):"");
             var source=loadingEditor?null:WallpaperLockScreen.Source(item,packagePath);
             var lockSource=lockTarget?source:null;
             bool sceneFrame=source?.Kind==WallpaperLockScreenSourceKind.SceneFrame;
@@ -637,7 +638,6 @@ public sealed partial class SettingsWindow
             bool sceneApproved=item!=null&&(scenePreviewApprovals.Contains(item.Path)||s.WallpaperAssignments.Any(a=>a.EntryId==item.Id&&a.NativeSceneApproved));
             bool canRenderScene=sceneApproved||wallpaperFrameOverride!=null;
             previewSceneAction.Visibility=sceneFrame&&nativeReady&&!sceneApproved&&(!lockTarget||!current)?Visibility.Visible:Visibility.Collapsed;
-            previewSceneNote.Visibility=previewSceneAction.Visibility;
             bool missingHost=scene&&!loadingEditor&&nativePath.Length==0&&wallpaperFrameOverride==null&&(!lockTarget||!current);
             sceneCoverNote.Text=Localization.Text(desktopPreview==null?"The exact scene preview requires the MayBi scene renderer.":
                 "This preview uses the scene cover. The exact image requires the MayBi scene renderer.");
@@ -1133,7 +1133,7 @@ public sealed partial class SettingsWindow
         add.Content="+  "+Localization.Text("Add¦wallpaper");add.Padding=new(18,0,20,1);add.Height=38*Math.Max(1,Accessibility.TextScale);add.VerticalAlignment=VerticalAlignment.Center;
         var libraryBar=WallpaperToolbar(gallery.SearchField,gallery.SortBox,add);
         // What a scene still needs before it can be shown; the lines follow the open tab.
-        var sceneHints=new StackPanel{Margin=new(0,8,0,0),Children={previewSceneAction,previewSceneNote,sceneCoverNote}};
+        var sceneHints=new StackPanel{Margin=new(0,8,0,0),Children={previewSceneAction,sceneCoverNote}};
         speedSettings.Children.Add(WallpaperSlider("Speed¦wallpaper",speedSlider,value=>value.ToString("0.0#",CultureInfo.CurrentCulture)+"×"));
         audioSettings.Children.Add(WallpaperSlider("Volume¦wallpaper",volume,value=>value.ToString("0",CultureInfo.CurrentCulture)+" %"));
         appearanceSettings.Children.Add(WallpaperSlider("Brightness",brightness,value=>value.ToString("0",CultureInfo.CurrentCulture)+" %"));
@@ -1146,13 +1146,20 @@ public sealed partial class SettingsWindow
         desktopSettings.Children.Add(UI.Caption("Desktop",12,SettingsTheme.Quiet));desktopSettings.Children.Add(screenTiles);
         desktopSettings.Children.Add(new Border{Margin=new(0,8,0,0),Child=UI.Caption("Lock screen",12,SettingsTheme.Quiet)});
         var lockTile=new Border{Margin=new(0,6,0,0)};
-        void RenderLockTile()=>lockTile.Child=WallpaperTarget(Localization.Text(lockToo?"Together with the desktop¦wallpaper":"Stays as it is¦wallpaper"),Localization.Text("Lock screen"),livePicture,
+        void RenderLockTile()
+        {
+            var tile=WallpaperTarget(Localization.Text(lockToo?"Together with the desktop¦wallpaper":"Stays as it is¦wallpaper"),Localization.Text("Lock screen"),livePicture,
             new(Math.Max(120,lockTile.ActualWidth>0?lockTile.ActualWidth-6:200),96),WallpaperClock(28,true),lockToo,()=>{lockToo=!lockToo;RenderLockTile();RefreshButtons();});
+            tile.Margin=new(0,0,0,4);lockTile.Child=tile;
+        }
         lockTile.SizeChanged+=(_,args)=>{if(args.WidthChanged)RenderLockTile();};RenderLockTile();
         desktopSettings.Children.Add(lockTile);
         put.Margin=new(0,12,0,0);put.Padding=new(12,9,12,10);put.HorizontalAlignment=HorizontalAlignment.Stretch;put.FontSize=14*Accessibility.TextScale;
         desktopSettings.Children.Add(put);
         activationState.Margin=new(0,8,0,0);playbackState.Margin=new(0,4,0,0);
+        // "Nothing is playing" is no news under a picture that stands still.
+        void ShowPlayback()=>playbackState.Visibility=manager.HasVideos?Visibility.Visible:Visibility.Collapsed;
+        ShowPlayback();
         desktopSettings.Children.Add(activationState);desktopSettings.Children.Add(playbackState);
         placementSection.Children.Add(UI.Caption("Image placement",12,UI.Muted));placementSection.Children.Add(placement);
         projectProperties.Children.Add(webHelp);projectProperties.Children.Add(nativeSetup);
@@ -1238,7 +1245,9 @@ public sealed partial class SettingsWindow
                 CardRow("MayBi’s own lock screen¦wallpaper","Full-screen, used while the wallpaper is not “As on the desktop”.¦wallpaper",GestureSwitch("Live lock screen",preferences.WallpaperLiveLockEnabled,on=>preferences.WallpaperLiveLockEnabled=on)),
                 CardRow("Show by itself¦wallpaper","After this time without the mouse and keyboard. Not over a film or a game.¦wallpaper",StartChoice("Show after inactivity",
                     idle.Select(minutes=>minutes==0?Localization.Text("Only by the button"):Localization.Format("{0} min",minutes)).ToArray(),Array.IndexOf(idle,preferences.WallpaperLiveLockIdleMinutes),index=>preferences.WallpaperLiveLockIdleMinutes=idle[index]))),
-            PageCard("Preview¦wallpaper",CardRow("How the picture fits¦wallpaper","",lockPlacement),CardRow(showLockClock),CardRow(showLockWidgets),CardRow(showSignIn),CardRow(showCurrentLock),lockAuthorArea)));
+            PageCard("Preview¦wallpaper",CardRow("How the picture fits¦wallpaper","",lockPlacement),
+                CardRow("Show the clock¦lock preview","",showLockClock),CardRow("Show widgets¦lock preview","",showLockWidgets),
+                CardRow("Show the sign-in screen¦lock preview","",showSignIn),CardRow("Show the Windows picture¦lock preview","The one set in Windows now.¦lock preview",showCurrentLock),lockAuthorArea)));
         var lockView=TaggedCard("Lock screen background",new Border{Child=new StackPanel{Children={lockStage,lockSettings}}});
         lockView.IsVisibleChanged+=(_,_)=>{if(!lockView.IsVisible)StopLockMotion();else RenderLockTiles();};
 
@@ -1262,7 +1271,7 @@ public sealed partial class SettingsWindow
         {
             int index=Math.Max(0,Array.FindIndex(WallpaperTabs,tab=>tab.Id==id));
             wallpaperManagerTab=WallpaperTabs[index].Id;
-            strip.Select(index);
+            strip.Select(index);feedback.Text="";
             bool locking=wallpaperManagerTab=="lock";
             var hints=locking?lockHints:sideHints;
             if(!ReferenceEquals(sceneHints.Parent,hints)){(sceneHints.Parent as Panel)?.Children.Remove(sceneHints);hints.Children.Add(sceneHints);}
@@ -1316,9 +1325,9 @@ public sealed partial class SettingsWindow
         void Changed()
         {
             if(!live)return;
-            feedback.Text=activationState.Text=Localization.Text(manager.Status);
+            activationState.Text=Localization.Text(manager.Status);
             MarkPlaces();
-            playbackState.Text=Localization.Text(manager.PlaybackStatus);
+            playbackState.Text=Localization.Text(manager.PlaybackStatus);ShowPlayback();
             RefreshButtons();
         }
         void StopMotionOnDeactivate(object? sender,EventArgs args)

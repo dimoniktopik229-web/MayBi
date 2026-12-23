@@ -17,7 +17,7 @@ internal static class IslandSamplePages
 
     internal static FrameworkElement? Page(string id,Settings settings,DateTime now)=>id switch
     {
-        "calendar"=>Inset(settings,Calendar(now)),"clips"=>Clipboard(now),"files"=>Files(),"notes"=>Notes(),"tasks"=>Tasks(),_=>null
+        "calendar"=>Inset(settings,Calendar(now)),"clips"=>Clipboard(settings,now),"files"=>Files(),"notes"=>Notes(),"tasks"=>Tasks(),_=>null
     };
 
     private static TextBlock Ink(TextBlock text){text.SetResourceReference(TextBlock.ForegroundProperty,"ControlText");return text;}
@@ -205,23 +205,47 @@ internal static class IslandSamplePages
         return new StackPanel{Children={IslandPages.Header(Localization.Text("Calendar"),now.ToString("D",Localization.DisplayCulture)),tools,card,meeting}};
     }
 
-    private static StackPanel Clipboard(DateTime now)
+    private static StackPanel Clipboard(Settings settings,DateTime now)
     {
+        if(!settings.ClipboardHistory)
+        {
+            var enable=UI.CaptionButton("Enable history",nothing,true);enable.HorizontalAlignment=HorizontalAlignment.Center;
+            return new StackPanel{Children={IslandPages.Header(Localization.Text("Smart clipboard"),null),
+                IslandPages.Empty("clipboard",Localization.Text("History is off. Enable it to save the text and images you copy next, only on this device.")),enable}};
+        }
+        bool pictures=settings.ClipboardKeepImages;int saved=pictures?4:3;
         var pause=IslandPages.Chip(new CheckBox(),Localization.Text("Pause"));pause.Margin=new(0);
-        var page=new StackPanel{Children={IslandPages.Header(Localization.Text("Smart clipboard"),Localization.Format("{0} saved",4),IslandPages.IconAction("clock","Start temporary clipboard",nothing),pause,MinimalWidgets.More("Clipboard actions"))}};
+        var page=new StackPanel{Children={IslandPages.Header(Localization.Text("Smart clipboard"),Localization.Format("{0} saved",saved)+" · "+Localization.Format("Pinned: {0}",1),IslandPages.IconAction("clock","Start temporary clipboard",nothing),pause,MinimalWidgets.More("Clipboard actions"))}};
         var search=UI.Input("Search clipboard","");search.Focusable=false;
         var field=IslandPages.Field(search,"search",Localization.Text("Search text or categories"));field.Margin=new(0,0,0,7);page.Children.Add(field);
         var chips=new WrapPanel{Margin=new(0,0,0,3)};
-        foreach(var (name,count) in new[]{("All",4),("Text",2),("Links",1),("Images",1)})chips.Children.Add(IslandPages.Chip(new RadioButton{IsChecked=name=="All"},Localization.Text(name)+"  "+count));
+        foreach(var (name,count) in new[]{("All",saved),("Pinned",1),("Text",1),("Links",1),("Images",pictures?1:0),("Colors",1)})
+            if(count>0)chips.Children.Add(IslandPages.Chip(new RadioButton{IsChecked=name=="All"},Localization.Text(name)+"  "+count));
         page.Children.Add(chips);
-        var today=UI.Caption("Today",10.5,UI.Muted);today.FontWeight=FontWeights.SemiBold;today.Margin=new(7,5,0,4);page.Children.Add(today);
-        foreach(var (icon,text,minutes) in new[]{("link","maybi.app/download",3),("file-text","Meeting moved to 15:30",12),("image","Screenshot 1280×720",25),("file-text","Shopping: milk, bread, coffee beans",48)})
+        void Heading(string name,double top){var line=UI.Caption(name,10.5,UI.Muted);line.FontWeight=FontWeights.SemiBold;line.Margin=new(7,top,0,4);page.Children.Add(line);}
+        void Row(FrameworkElement badge,TextBlock title,string meta,bool pinned)
         {
-            var glyph=Icons.Create(icon,14,UI.Muted);glyph.HorizontalAlignment=HorizontalAlignment.Center;glyph.VerticalAlignment=VerticalAlignment.Center;
-            var tile=new Border{Width=30,Height=30,CornerRadius=new(8),Margin=new(0,0,10,0),Child=glyph};tile.SetResourceReference(Border.BackgroundProperty,"ControlFill");
+            badge.Margin=new(0,0,10,0);
             var copy=Icons.Create("copy",13);copy.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(copy,Dock.Right);
-            var title=OneLine(Localization.Text(text),12);title.FontWeight=FontWeights.Medium;
-            page.Children.Add(new DockPanel{Margin=new(7,5,12,5),Children={tile,copy,new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={title,UI.Text(now.AddMinutes(-minutes).ToString("HH:mm"),10,UI.Muted)}}}});
+            var row=new DockPanel{Margin=new(7,5,12,5),Children={badge,copy}};
+            if(pinned){var pin=Icons.Create("settings-pin",13);pin.VerticalAlignment=VerticalAlignment.Center;pin.Margin=new(0,0,12,0);DockPanel.SetDock(pin,Dock.Right);row.Children.Add(pin);}
+            row.Children.Add(new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={title,UI.Text(meta,10,UI.Muted)}});
+            page.Children.Add(row);
+        }
+        string At(int minutes)=>now.AddMinutes(-minutes).ToString("HH:mm");
+        Heading("Pinned",5);
+        var letter=UI.Text("M",15,Brushes.White);letter.FontWeight=FontWeights.SemiBold;letter.HorizontalAlignment=HorizontalAlignment.Center;letter.VerticalAlignment=VerticalAlignment.Center;
+        Row(new Border{Width=36,Height=36,CornerRadius=new(18),Background=UI.Brush("#3E7B62"),Child=letter},OneLine("maybi.app/download",12),Localization.Text("Pinned item")+" · "+At(48),true);
+        Heading("Today",9);
+        var glyph=Icons.Create("file-text",15,UI.Muted);glyph.HorizontalAlignment=HorizontalAlignment.Center;glyph.VerticalAlignment=VerticalAlignment.Center;
+        var plain=new Border{Width=36,Height=36,CornerRadius=new(9),Child=glyph};plain.SetResourceReference(Border.BackgroundProperty,"ControlFill");
+        Row(plain,OneLine(Localization.Text("Meeting moved to 15:30"),12),At(3),false);
+        Row(new Border{Width=36,Height=36,CornerRadius=new(9),Background=UI.Brush("#F2A07C"),BorderThickness=new(1),BorderBrush=UI.Brush("#33FFFFFF")},OneLine("#F2A07C  ·  242, 160, 124",12),At(12),false);
+        if(pictures)
+        {
+            var bed=new Border{Height=84,CornerRadius=new(10),Margin=new(6,5,6,0),Child=new Image{Source=PreviewArtwork.Coast,Stretch=Stretch.Uniform,Margin=new(4)}};bed.SetResourceReference(Border.BackgroundProperty,"ControlFill");
+            page.Children.Add(bed);
+            var size=UI.Text("1280 × 720 · "+At(25),10,UI.Muted);size.Margin=new(8,5,0,5);page.Children.Add(size);
         }
         return page;
     }

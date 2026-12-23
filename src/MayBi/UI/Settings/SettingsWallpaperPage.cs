@@ -44,14 +44,18 @@ public sealed partial class SettingsWindow
     // Name, slider and value on one short line of the side panel.
     private static Grid WallpaperSlider(string label,Slider slider,Func<double,string> text)
     {
-        slider.Margin=new(0);slider.VerticalAlignment=VerticalAlignment.Center;
+        // The page's thin line with a round knob, over the slider the wallpaper controller listens to.
+        var track=new ArcDial{Minimum=slider.Minimum,Maximum=slider.Maximum,Value=slider.Value,TickFrequency=slider.TickFrequency,IsSnapToTickEnabled=slider.IsSnapToTickEnabled,
+            SmallChange=slider.SmallChange,LargeChange=slider.LargeChange,Label=label,VerticalAlignment=VerticalAlignment.Center};
+        track.ShowTrack(double.NaN);UI.LocalizedName(track,label);AutomationProperties.SetAutomationId(track,"wallpaper-side-"+label.Split('¦')[0].ToLowerInvariant());
+        track.ValueChanged+=(_,_)=>slider.Value=track.Value;slider.ValueChanged+=(_,_)=>track.Value=slider.Value;
         var row=new Grid{MinHeight=30*Accessibility.TextScale};
         row.ColumnDefinitions.Add(new(){Width=new GridLength(80*Accessibility.TextScale)});row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=new GridLength(48*Accessibility.TextScale)});
         var name=UI.Caption(label,12.5,SettingsTheme.Bone);name.VerticalAlignment=VerticalAlignment.Center;name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;
         var number=UI.Text(text(slider.Value),12.5,SettingsTheme.Bone);number.FontWeight=FontWeights.SemiBold;number.HorizontalAlignment=HorizontalAlignment.Right;number.VerticalAlignment=VerticalAlignment.Center;
         slider.ValueChanged+=(_,_)=>number.Text=text(slider.Value);
-        Grid.SetColumn(slider,1);Grid.SetColumn(number,2);
-        row.Children.Add(name);row.Children.Add(slider);row.Children.Add(number);
+        Grid.SetColumn(track,1);Grid.SetColumn(number,2);
+        row.Children.Add(name);row.Children.Add(track);row.Children.Add(number);
         return row;
     }
 

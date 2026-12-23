@@ -214,6 +214,8 @@ public sealed partial class SettingsWindow
         if(current=="Weather"){ShowWeatherStage();return;}
         if(current=="FrameGlow"){ShowFrameGlowStage();return;}
         if(current=="Content"){ShowContentStage();return;}
+        if(current=="Clipboard"){ShowClipboardStage();return;}
+        if(current=="Effects"){ShowEffectsStage();return;}
         if(desktopOverviewScene!=null)
         {
             appearancePreviewName.Text=desktopOverviewTitle??categoryHeading.Text;

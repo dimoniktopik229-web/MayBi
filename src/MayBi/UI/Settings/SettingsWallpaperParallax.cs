@@ -55,7 +55,7 @@ public sealed partial class SettingsWindow
         // Keep the picture inside the rounded corners and at the display's shape.
         stage.SizeChanged+=(_,args)=>
         {
-            if(args.WidthChanged){double height=Math.Clamp(args.NewSize.Width*9/16,170,420);if(Math.Abs(stage.Height-height)>.5)stage.Height=height;}
+            if(args.WidthChanged){double height=Math.Clamp(args.NewSize.Width*9/16,170,420);if(double.IsNaN(stage.Height)||Math.Abs(stage.Height-height)>.5)stage.Height=height;}
             stage.Clip=new RectangleGeometry(new Rect(args.NewSize),15,15);
         };
         stage.MouseMove+=(_,args)=>

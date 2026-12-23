@@ -154,6 +154,10 @@ public sealed partial class SettingsWindow
         Add("Speaker & volume","Audio","Volume mixer","","speaker volume suara mixer microphone output device spotify");
         Add("Volume indicator style","Audio","Live feedback","Volume indicator style","volume hud seam glass ring vertical wave громкость индикатор поверх окон шов стекло кольцо вертикаль волна");
         Add("Volume indicator above windows","Audio","Live feedback","Volume indicator above windows","volume hud popup громкость индикатор поверх окон");
+        Add("How much to remember¦clipboard","Clipboard","Clipboard history","How many clipboard items to keep","clipboard limit count сколько записей буфер помнить");
+        Add("Clear the history¦clipboard","Clipboard","Clipboard history","Clear clipboard history","clear erase очистить стереть историю буфера");
+        Add("Always at hand¦clipboard","Clipboard","Pinned clipboard items","","pinned clips закреплённые записи буфер");
+        Add("Passwords¦clipboard","Clipboard","Clipboard exclusions","Skip copied passwords","password exclude пароли программы исключения буфер");
         Add("Clipboard capture","Clipboard","Clipboard history","Save text & image history locally","clipboard history salin copy paste riwayat gambar capture");
         Add("Weather city","Weather","","Weather city search","cuaca kota city location lokasi weather");
         foreach(var (title,section,terms) in new[]

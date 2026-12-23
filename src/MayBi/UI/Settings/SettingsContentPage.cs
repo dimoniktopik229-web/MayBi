@@ -473,11 +473,11 @@ public sealed partial class SettingsWindow
         private string tab=QuickAccessCatalog.PageId;
         internal CardScene Scene {get;}
 
-        internal ContentStage(App app)
+        internal ContentStage(App app,string id="settings-content-preview")
         {
             this.app=app;
             Scene=new CardScene(desk){Background=Brushes.Transparent,OwnCaption=true};
-            AutomationProperties.SetAutomationId(Scene,"settings-content-preview");
+            AutomationProperties.SetAutomationId(Scene,id);
             Scene.Stage.SizeChanged+=(_,e)=>{if(e.WidthChanged)Draw();};
         }
 

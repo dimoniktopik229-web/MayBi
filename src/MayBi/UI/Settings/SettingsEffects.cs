@@ -1,109 +1,201 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Shapes;
 
 namespace MayBi;
 
+// The page "Effects" of mockup v3-16 (mk22-16-effects): what falls over the wallpaper, what MayBi picks by itself,
+// how it looks and when it rests; soft windows (mk27-16-admin) stand below with a preview of their own.
 public sealed partial class SettingsWindow
 {
-    private DesktopEffectLayer? effectsPreview;
+    private static readonly (string Kind,string Label,string Load)[] EffectChoices=
+    [
+        ("None","No effect",""),("Snow","Snow","Light¦load"),("Rain","Rain","Medium¦load"),("Sakura","Sakura","Medium¦load"),
+        ("Leaves","Leaves","Medium¦load"),("Fireflies","Fireflies","Light¦load"),("Stars","Stars","Light¦load"),("Fog","Fog","Heavy¦load")
+    ];
 
-    // The card is the wallpaper with the chosen effect falling over it; the panel beside it holds the choice,
-    // four sliders and the pause rules. Every change shows on the card at once and stays a draft until Apply.
-    private void EffectsSettings()
+    private EffectsStage? effectsStage;
+
+    private void EffectsPage()
     {
-        var s=Draft;
+        var s=Draft;effectsStage=null;windowMotionShown=false;
+        var tiles=new List<(Button Tile,string Kind)>();
+        var now=CardNote("");AutomationProperties.SetAutomationId(now,"effect-now");
+        var tuning=PageCard("How it looks¦effects",
+            EffectSlider("How many particles¦effects","Intensity",nameof(Settings.DesktopEffectIntensity),s.DesktopEffectIntensity,10,100,50,value=>s.DesktopEffectIntensity=value),
+            EffectSlider("Speed¦effects","Speed",nameof(Settings.DesktopEffectSpeed),s.DesktopEffectSpeed,25,200,100,value=>s.DesktopEffectSpeed=value),
+            EffectSlider("Size¦effects","Size",nameof(Settings.DesktopEffectSize),s.DesktopEffectSize,50,200,100,value=>s.DesktopEffectSize=value),
+            EffectSlider("Wind¦effects","Wind",nameof(Settings.DesktopEffectWind),s.DesktopEffectWind,-100,100,0,value=>s.DesktopEffectWind=value));
+        var pauses=new UniformGrid{Columns=2};UI.LocalizedName(pauses,"When the effect rests");
+        pauses.Children.Add(PauseTile("Pause the effect in full-screen programs","A program on the whole screen¦effects","A film, a game, a presentation¦effects",PausePicture("film"),s.DesktopEffectPauseFullscreen,on=>s.DesktopEffectPauseFullscreen=on));
+        pauses.Children.Add(PauseTile("Pause the effect during games and in Gaming mode","Games¦effects","And in Gaming mode¦effects",PausePicture("game"),s.DesktopEffectPauseGames,on=>s.DesktopEffectPauseGames=on));
+        pauses.Children.Add(PauseTile("Pause the effect on battery power","On battery¦effects","When the laptop is not charging¦effects",PausePicture("battery"),s.DesktopEffectPauseBattery,on=>s.DesktopEffectPauseBattery=on));
+        pauses.Children.Add(PauseTile("Pause the effect under a maximized window","A maximized window¦effects","The desktop is covered anyway¦effects",PausePicture("window"),s.DesktopEffectPauseMaximized,on=>s.DesktopEffectPauseMaximized=on));
+        var rest=PageCard("When to rest¦effects",CardBlock("Stop the effect¦effects","",pauses));
 
-        effectsPreview=new DesktopEffectLayer(DesktopEffectLayer.Look.From(s),1080);
-        var scene=new Grid();
-        scene.Children.Add(effectsPreview);
-        var empty=UI.Caption("Choose an effect to see it here.",12,Brushes.White);
-        empty.HorizontalAlignment=HorizontalAlignment.Center;empty.VerticalAlignment=VerticalAlignment.Center;
-        var emptyChip=new Border{Child=empty,CornerRadius=new(10),Padding=new(12,6,12,7),Background=new SolidColorBrush(Color.FromArgb(0x99,0,0,0)),
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        scene.Children.Add(emptyChip);
-        UI.LocalizedName(scene,"Effects preview");AutomationProperties.SetAutomationId(scene,"effects-preview");
-
-        var stage=CreateStudioStage("Effects",scene);
-        var controls=StudioSection("Effect",stage);AutomationProperties.SetAutomationId(controls,"effects-page");
-        var pause=StudioSection("Pause",stage);
-        var tuning=new StackPanel();
-        var nowLine=UI.Caption("",11,UI.Muted);nowLine.TextWrapping=TextWrapping.Wrap;nowLine.Margin=new(0,2,0,0);
-        AutomationProperties.SetAutomationId(nowLine,"effect-now");
         void Paint()
         {
-            var s=Draft;
-            bool on=s.DesktopEffect!="None";
-            // Seasons and weather show what they would draw today, and say so under the choice.
-            string kind=DesktopEffectPolicy.Resolve(s,DateTimeOffset.UtcNow,DateTime.Now,app.Weather?.Saved(s));
-            effectsPreview?.Configure(DesktopEffectLayer.Look.From(s) with {Kind=kind});
-            nowLine.Text=s.DesktopEffect switch
+            foreach(var (tile,kind) in tiles)
             {
-                "Seasons"=>Localization.Format("Now: {0}.",Localization.Text(EffectName(kind))),
-                "Weather" when WeatherService.Key(s).Length==0=>Localization.Format("Choose a city on the Weather page to follow it. Until then: {0}.",Localization.Text(EffectName(kind))),
-                "Weather" when kind=="None"=>Localization.Text("Nothing is falling outside right now."),
-                "Weather"=>Localization.Format("Now: {0}.",Localization.Text(EffectName(kind))),
+                MarkTile(tile,kind==s.DesktopEffect);
+                AutomationProperties.SetItemStatus(tile,kind==s.DesktopEffect?Localization.Text("Selected"):"");
+            }
+            string falls=EffectNow(s);
+            now.Text=s.DesktopEffect switch
+            {
+                "Seasons"=>Localization.Format("Now: {0}.",Localization.Text(EffectName(falls))),
+                "Weather" when WeatherService.Key(s).Length==0=>Localization.Format("Choose a city on the Weather page to follow it. Until then: {0}.",Localization.Text(EffectName(falls))),
+                "Weather" when falls=="None"=>Localization.Text("Nothing is falling outside right now."),
+                "Weather"=>Localization.Format("Now: {0}.",Localization.Text(EffectName(falls))),
                 _=>""
             };
-            nowLine.Visibility=nowLine.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
-            emptyChip.Visibility=on&&DesktopEffectLayer.Draws(kind)?Visibility.Collapsed:Visibility.Visible;
-            empty.Text=Localization.Text(on?"Nothing is falling outside right now.":"Choose an effect to see it here.");
-            stage.Value=on?Localization.Text(EffectName(kind)):"";
-            EnableRows(on,tuning,pause);
+            now.Visibility=now.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
+            foreach(var card in new[]{tuning,rest}){card.IsEnabled=s.DesktopEffect!="None";card.Opacity=card.IsEnabled?1:.45;}
+            effectsStage?.Show(s,EffectNow(s));
         }
-        stage.Repaint=Paint;
-        // One choice across two rows of chips: an effect of your own, or one MayBi picks for you.
-        var chips=new System.Collections.Generic.List<(Button Button,string Kind)>();
-        void PaintChips()
+        Button Tile(string kind,string label,string? note,FrameworkElement art)
         {
-            foreach(var (button,kind) in chips)
-            {
-                bool on=kind==s.DesktopEffect;
-                button.Background=on?(Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Line):Brushes.Transparent;
-                if(button.Content is TextBlock text)text.Foreground=on?(Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.Bone):SettingsTheme.Quiet;
-                AutomationProperties.SetItemStatus(button,on?Localization.Text("Selected"):"");
-            }
+            var tile=PetTile(art,label,note,false,()=>{s.DesktopEffect=kind;Paint();Save();},captionLeft:true);
+            AutomationProperties.SetAutomationId(tile,"effect-"+kind);
+            // The tile under the pointer plays on the preview; the choice itself waits for a click.
+            void Try(bool on){if(on)ShowSoftWindows(false);effectsStage?.Try(on?kind:null);}
+            tile.MouseEnter+=(_,_)=>Try(true);tile.MouseLeave+=(_,_)=>Try(false);
+            tile.GotKeyboardFocus+=(_,_)=>Try(true);tile.LostKeyboardFocus+=(_,_)=>Try(false);
+            tiles.Add((tile,kind));
+            return tile;
         }
-        WrapPanel ChipRow(string name,params (string Kind,string Label)[] items)
-        {
-            var row=new WrapPanel{Margin=new(0,0,0,6)};UI.LocalizedName(row,name);
-            foreach(var (kind,label) in items)
-            {
-                var button=UI.CaptionButton(label,()=>{s.DesktopEffect=kind;PaintChips();Paint();Save();});
-                var text=UI.Caption(label,12,SettingsTheme.Quiet);MayFinderAppearance.Preserve(text);
-                button.Content=text;button.Padding=new(12,4,12,5);button.MinHeight=28;button.Margin=new(0,0,6,6);button.Tag=new CornerRadius(14);
-                button.BorderThickness=new(.7);button.BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Line;
-                AutomationProperties.SetAutomationId(button,"effect-"+kind);MayFinderAppearance.Preserve(button);
-                chips.Add((button,kind));row.Children.Add(button);
-            }
-            return row;
-        }
-        controls.Children.Add(StudioRow("Effect",ChipRow("Effect",("None","No effect"),("Snow","Snow"),("Rain","Rain"),("Sakura","Sakura"),("Leaves","Leaves"),("Fireflies","Fireflies"),("Stars","Stars"),("Fog","Fog"))));
-        controls.Children.Add(StudioRow("Automatic effect",new StackPanel{Children={ChipRow("Automatic effect",("Seasons","By season"),("Weather","As outside")),nowLine}}));
-        PaintChips();
-        controls.Children.Add(tuning);
-        void Slider(string caption,string key,double value,double min,double max,Action<double> change,string unit)
-        {
-            AddSlider(tuning,caption,value,min,max,next=>{change(next);Paint();},unit,1);
-            AutomationProperties.SetAutomationId(SettingTree(tuning).OfType<System.Windows.Controls.Slider>().Last(),key);
-        }
-        Slider("Intensity",nameof(Settings.DesktopEffectIntensity),s.DesktopEffectIntensity,10,100,value=>s.DesktopEffectIntensity=(int)value,"%");
-        Slider("Speed",nameof(Settings.DesktopEffectSpeed),s.DesktopEffectSpeed,25,200,value=>s.DesktopEffectSpeed=(int)value,"%");
-        Slider("Size",nameof(Settings.DesktopEffectSize),s.DesktopEffectSize,50,200,value=>s.DesktopEffectSize=(int)value,"%");
-        Slider("Wind",nameof(Settings.DesktopEffectWind),s.DesktopEffectWind,-100,100,value=>s.DesktopEffectWind=(int)value,"%");
-        pause.Children.Add(Check("Pause while a window fills the screen",s.DesktopEffectPauseCovered,v=>s.DesktopEffectPauseCovered=v));
-        pause.Children.Add(Check("Pause on battery power",s.DesktopEffectPauseBattery,v=>s.DesktopEffectPauseBattery=v));
-        pause.Children.Add(Check("Pause during games and in Gaming mode",s.DesktopEffectPauseGames,v=>s.DesktopEffectPauseGames=v));
-        controls.Children.Add(StudioNote("Effects fall over the wallpaper and the desktop icons, under every window. Clicks go through them."));
-        WindowMotionSection();
+        var choices=new UniformGrid{Columns=4};UI.LocalizedName(choices,"Effect");
+        foreach(var (kind,label,load) in EffectChoices)choices.Children.Add(Tile(kind,label,null,EffectPicture(112,load,kind)));
+        var picks=new UniformGrid{Columns=2};UI.LocalizedName(picks,"Automatic effect");
+        picks.Children.Add(Tile("Seasons","By season","Snow in winter, sakura in spring, leaves in autumn",EffectPicture(112,"","Snow","Sakura","Fireflies","Leaves")));
+        string city=s.WeatherCity.Split(',')[0].Trim();
+        var outside=EffectPicture(112,"","Rain");
+        var place=CardScene.Chip(Localization.Format("{0}, rain¦effects",city.Length>0?city:Localization.Text("Your city¦effects")));
+        place.HorizontalAlignment=HorizontalAlignment.Center;place.VerticalAlignment=VerticalAlignment.Center;((Grid)outside.Child).Children.Add(place);
+        picks.Children.Add(Tile("Weather","As outside","By the weather in your city",outside));
+
+        page.Children.Add(TaggedCard("Effect",PageCard("Effect¦effects",CardBlock("What falls on the desktop¦effects","Point at a tile and the effect plays on the preview. The badge shows the load.",choices))));
+        page.Children.Add(TaggedCard("Automatic effect",PageCard("Let MayBi choose¦effects",CardBlock("Instead of your own choice¦effects","",picks),now)));
+        page.Children.Add(TaggedCard("Effect look",tuning));
+        page.Children.Add(TaggedCard("Pause",rest));
+        var soft=SoftWindowsCards(s);
+        foreach(var part in new[]{choices,(FrameworkElement)picks,tuning,rest})part.MouseEnter+=(_,_)=>ShowSoftWindows(false);
+        page.Children.Add(TaggedCard("Soft windows",soft));
         Paint();
+
+        Border EffectSlider(string title,string label,string key,int value,double min,double max,double usual,Action<int> change)
+            =>CardRow(title,"",TrackNumber(label,key,value,min,max,usual," %",number=>{change((int)Math.Round(number));effectsStage?.Show(s,EffectNow(s));}));
     }
+
+    // Seasons and weather show what they would draw today.
+    private string EffectNow(Settings s)=>DesktopEffectPolicy.Resolve(s,DateTimeOffset.UtcNow,DateTime.Now,app.Weather?.Saved(s));
 
     private static string EffectName(string kind)=>kind switch
     {
         "Snow"=>"snow","Rain"=>"rain","Sakura"=>"sakura","Leaves"=>"autumn leaves","Fireflies"=>"fireflies","Stars"=>"stars","Fog"=>"fog",_=>"no effect"
     };
+
+    // The same wallpaper on every tile with the real particles on it, standing still.
+    private static Border EffectPicture(double height,string load,params string[] kinds)
+    {
+        var scene=new Grid();
+        var strips=new UniformGrid{Rows=1};
+        foreach(string kind in kinds)
+        {
+            var strip=new Grid{ClipToBounds=true};
+            if(kind is "Fireflies" or "Stars")strip.Children.Add(new Border{Background=UI.Brush("#8C060B1C")});
+            if(DesktopEffectLayer.Draws(kind))strip.Children.Add(new DesktopEffectLayer(new(kind,kind=="Fog"?100:80,100,kinds.Length>1?110:130,kind=="Rain"?12:0),420){Still=true});
+            strips.Children.Add(strip);
+        }
+        scene.Children.Add(strips);
+        if(load.Length>0)
+        {
+            string color=load.StartsWith("Light",StringComparison.Ordinal)?"#5BE07F":load.StartsWith("Medium",StringComparison.Ordinal)?"#FFC04D":"#FF6B5E";
+            var words=UI.Caption(load,11,Brushes.White);words.FontWeight=FontWeights.SemiBold;words.VerticalAlignment=VerticalAlignment.Center;MayFinderAppearance.Preserve(words);
+            scene.Children.Add(new Border{CornerRadius=new(9),Padding=new(8,3,9,4),Margin=new(8,8,0,0),Background=UI.Brush("#C814161C"),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,
+                Child=new StackPanel{Orientation=Orientation.Horizontal,Children={new Ellipse{Width=7,Height=7,Fill=UI.Brush(color),Margin=new(0,1,6,0),VerticalAlignment=VerticalAlignment.Center},words}}});
+        }
+        var frame=new Border{Child=scene,Height=height,ClipToBounds=true,CornerRadius=new(16,16,0,0),Background=PreviewCardWallpaper,IsHitTestVisible=false};
+        frame.SizeChanged+=(_,_)=>scene.Clip=new RectangleGeometry(new Rect(0,0,frame.ActualWidth,height+16),16,16);
+        return frame;
+    }
+
+    // ---- Preview
+
+    private void ShowEffectsStage()
+    {
+        if(windowMotionShown&&windowMotionStage!=null)
+        {
+            windowMotionStage.Height=CardSceneHeight;
+            PublishEffectsScene(windowMotionStage,"Soft windows");
+            return;
+        }
+        effectsStage??=new();
+        effectsStage.Scene.Height=CardSceneHeight;
+        effectsStage.Show(Draft,EffectNow(Draft));
+        PublishEffectsScene(effectsStage.Scene,"Effects");
+    }
+
+    private void PublishEffectsScene(FrameworkElement scene,string title)
+    {
+        desktopOverviewScene=scene;appearancePreviewBody.Child=scene;
+        appearancePreviewName.Text=desktopOverviewTitle=Localization.Text(title);
+        appearancePreviewValue.Text="";
+    }
+
+    // The effect falls behind an ordinary window, exactly as on the desktop.
+    private sealed class EffectsStage
+    {
+        private readonly DesktopEffectLayer layer=new(new("None",50,100,100,0),1080);
+        private readonly TextBlock name=UI.Text("",12.5,Brushes.White),load=UI.Text("",12.5,UI.Brush("#B9BDC7"));
+        private readonly Border chip;
+        private Settings shown=new();
+        private string kind="None";
+        private string? tried;
+        internal CardScene Scene {get;}
+
+        internal EffectsStage()
+        {
+            name.FontWeight=FontWeights.SemiBold;name.Margin=new(0,0,8,0);
+            foreach(var words in new[]{name,load}){words.TextWrapping=TextWrapping.NoWrap;words.VerticalAlignment=VerticalAlignment.Center;MayFinderAppearance.Preserve(words);}
+            chip=new Border{CornerRadius=new(11),Padding=new(11,6,12,7),Margin=new(14,14,0,0),Background=UI.Brush("#D815181D"),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false,
+                Child=new StackPanel{Orientation=Orientation.Horizontal,Children={new Ellipse{Width=6,Height=6,Fill=SettingsTheme.NeutralAccent,Margin=new(0,1,8,0),VerticalAlignment=VerticalAlignment.Center},name,load}}};
+            UI.LocalizedName(layer,"Effects preview");
+            Scene=new CardScene(layer,ProgramWindow(),chip){Background=Brushes.Transparent,OwnCaption=true};
+            AutomationProperties.SetAutomationId(Scene,"effects-preview");
+        }
+
+        internal string Playing=>layer.Current.Kind;
+
+        internal void Show(Settings s,string kind){shown=s;this.kind=kind;Draw();}
+        internal void Try(string? kind){tried=kind;Draw();}
+
+        private void Draw()
+        {
+            string plays=tried is null or "Seasons" or "Weather"?tried=="Weather"?"Rain":tried=="Seasons"&&!DesktopEffectLayer.Draws(kind)?"Snow":kind:tried;
+            layer.Configure(DesktopEffectLayer.Look.From(shown) with {Kind=plays});
+            var choice=EffectChoices.FirstOrDefault(item=>item.Kind==plays);
+            name.Text=Localization.Text(choice.Label??"No effect");load.Text=string.IsNullOrEmpty(choice.Load)?"":Localization.Text(choice.Load);
+            name.Margin=new(0,0,load.Text.Length>0?8:0,0);
+        }
+
+        private static Border ProgramWindow()
+        {
+            var title=UI.Caption("Program window¦effects",11.5,UI.Brush("#E9EBF0"));title.FontWeight=FontWeights.SemiBold;title.VerticalAlignment=VerticalAlignment.Center;MayFinderAppearance.Preserve(title);
+            var buttons=new Path{Data=Geometry.Parse("M0,4 h8 M20,0 h8 v8 h-8 z M40,0 l8,8 M48,0 l-8,8"),Stroke=UI.Brush("#9BA0AC"),StrokeThickness=1,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,4,0)};
+            var head=new DockPanel{Height=28,LastChildFill=true};
+            var dot=new Ellipse{Width=9,Height=9,Fill=UI.Brush("#3D8BE8"),Margin=new(0,0,8,0),VerticalAlignment=VerticalAlignment.Center};
+            DockPanel.SetDock(dot,Dock.Left);DockPanel.SetDock(buttons,Dock.Right);head.Children.Add(dot);head.Children.Add(buttons);head.Children.Add(title);
+            var body=new StackPanel{Margin=new(0,4,0,0)};
+            foreach(double length in new[]{270d,330,300,210})body.Children.Add(new Border{Height=6,Width=length,CornerRadius=new(3),Background=UI.Brush("#2BFFFFFF"),HorizontalAlignment=HorizontalAlignment.Left,Margin=new(0,5,0,5)});
+            return new Border{Width=400,Height=138,CornerRadius=new(12),Background=UI.Brush("#FA1D2026"),BorderBrush=UI.Brush("#33FFFFFF"),BorderThickness=new(1),Padding=new(13,2,13,0),
+                HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new(0,0,0,28),IsHitTestVisible=false,Child=new StackPanel{Children={head,body}}};
+        }
+    }
 }

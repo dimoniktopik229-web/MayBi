@@ -257,6 +257,8 @@ internal static class SettingsControlsAudit
                     window.OpenCategory(id);await Task.Delay(100);
                 }
                 if(id=="Content")await ContentScenario(app,window,directory,check);
+                if(id=="Clipboard")await ClipboardScenario(app,window,directory,check);
+                if(id=="Effects")await EffectsScenario(app,window,directory,check);
             }
         }
         finally{File.WriteAllLines(Path.Combine(directory,"rows-without-art.txt"),SettingsWindow.RowsWithoutArt.Order());window.Close();}
@@ -321,6 +323,108 @@ internal static class SettingsControlsAudit
             if(next-scroll.VerticalOffset<16)break;
             scroll.ScrollToVerticalOffset(next);await Settle();Save("rare-s"+step);
         }
+    }
+
+    // Page 22: every setting through draft, cancel and apply; pins and clearing act on the real history of the test profile.
+    private static async Task ClipboardScenario(App app,SettingsWindow window,string directory,Action<string,bool> check)
+    {
+        var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
+        Settings Draft()=>(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+        void Call(string method)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,null);
+        T Named<T>(string name) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>UI.Identity(part)==name);
+        Button ById(string id)=>SettingsWindow.SettingTree(window).OfType<Button>().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)==id);
+        int Pins()=>SettingsWindow.SettingTree(window).OfType<Button>().Count(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part).StartsWith("clipboard-unpin:",StringComparison.Ordinal));
+        void Click(Button button)=>button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        async Task Settle(){await Task.Delay(700);window.UpdateLayout();}
+        void Save(string name)=>Shot(window,Path.Combine(directory,"Clipboard-"+name+".png"));
+
+        window.OpenCategory("Clipboard");await Settle();
+        bool history=app.Settings.ClipboardHistory;
+        Named<CheckBox>("Save text & image history locally").IsChecked=!history;await Settle();
+        check("Clipboard: the history switch changes the draft only",Draft().ClipboardHistory==!history&&app.Settings.ClipboardHistory==history);
+        Save(history?"off":"on");
+        Call("DiscardSettingsDraft");await Settle();
+        check("Clipboard: cancel returns the switch",Named<CheckBox>("Save text & image history locally").IsChecked==history);
+
+        if(!history)Named<CheckBox>("Save text & image history locally").IsChecked=true;
+        var count=Named<ComboBox>("How many clipboard items to keep");
+        count.SelectedIndex=2;Named<CheckBox>("Keep copied pictures").IsChecked=false;Named<CheckBox>("Skip copied passwords").IsChecked=false;
+        Draft().ClipboardExcludedApps.Add("keepass.exe");Call("Save");
+        Call("CommitSettings");await Settle();
+        var saved=app.Store.Load<Settings>("settings");saved.Normalize();
+        check("Clipboard: apply saves every choice",new[]{app.Settings,saved}.All(s=>s.ClipboardHistory&&s.ClipboardKeepCount==100&&!s.ClipboardKeepImages&&!s.ClipboardSkipPasswords&&s.ClipboardExcludedApps.SequenceEqual(["keepass.exe"])));
+
+        foreach(string text in new[]{"https://github.com/maybi","Meeting on Friday at 18:00, bring the documents","#F2A07C","One more line of text"})app.Productivity.IngestText(text);
+        foreach(var clip in app.Productivity.Clips.Skip(1).ToArray())app.Productivity.ToggleClipPin(clip.Id);
+        window.OpenCategory("Clipboard");await Settle();
+        check("Clipboard: pinned items stand on the page",Pins()==3);
+        Save("pinned");scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);await Settle();Save("pinned-end");
+        var pinnedCard=ById("clipboard-unpin:"+app.Productivity.Clips.First(clip=>clip.Pinned).Id);
+        Click(pinnedCard);await Settle();
+        check("Clipboard: the pin on a card lets the item go",Pins()==2&&app.Productivity.Clips.Count(clip=>clip.Pinned)==2);
+        Click(ById("clipboard-clear"));await Settle();
+        check("Clipboard: clearing asks first",app.Productivity.Clips.Count==4);
+        scroll.ScrollToVerticalOffset(0);await Settle();Save("ask");
+        Click(ById("clipboard-clear"));await Settle();
+        check("Clipboard: clearing keeps the pinned items",app.Productivity.Clips.Count==2&&app.Productivity.Clips.All(clip=>clip.Pinned)&&!ById("clipboard-clear").IsEnabled);
+
+        count=Named<ComboBox>("How many clipboard items to keep");count.SelectedIndex=4;await Settle();
+        check("Clipboard: an own number opens its row",SettingsWindow.SettingTree(window).OfType<FrameworkElement>().Any(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)=="clipboard-count"&&part.IsVisible));
+        Save("own");
+        foreach(var more in SettingsWindow.SettingTree(window).OfType<Expander>().Where(part=>UI.Identity(part)=="Rare clipboard settings"))more.IsExpanded=true;
+        await Settle();scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);await Settle();Save("rare");
+        Call("DiscardSettingsDraft");await Settle();
+    }
+
+    // Page 16: the pointer tries an effect, a click chooses it; pauses, sliders and soft windows go through draft, cancel and apply.
+    private static async Task EffectsScenario(App app,SettingsWindow window,string directory,Action<string,bool> check)
+    {
+        var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
+        Settings Draft()=>(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+        void Call(string method,params object[] arguments)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,arguments);
+        T ById<T>(string id) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)==id);
+        T Named<T>(string name) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>UI.Identity(part)==name);
+        void Click(Button button)=>button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        async Task Settle(){await Task.Delay(700);window.UpdateLayout();}
+        void Save(string name)=>Shot(window,Path.Combine(directory,"Effects-"+name+".png"));
+        string Playing()=>Diagnostics.Descendants(window).OfType<DesktopEffectLayer>().First(layer=>layer.IsVisible&&!layer.Still).Current.Kind;
+
+        window.OpenCategory("Effects");await Settle();
+        string before=app.Settings.DesktopEffect;
+        foreach(string kind in new[]{"Rain","Sakura","Leaves","Fireflies","Stars","Fog"})
+        {
+            ById<Button>("effect-"+kind).RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseEnterEvent});await Settle();
+            check("Effects: the pointer plays "+kind+" and chooses nothing",Playing()==kind&&Draft().DesktopEffect==before);
+            Save("try-"+kind.ToLowerInvariant());
+            ById<Button>("effect-"+kind).RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseLeaveEvent});
+        }
+        Click(ById<Button>("effect-Snow"));await Settle();
+        check("Effects: a click changes the draft and the preview",Draft().DesktopEffect=="Snow"&&app.Settings.DesktopEffect==before&&Playing()=="Snow");
+        Save("snow");
+        Call("DiscardSettingsDraft");await Settle();
+        check("Effects: cancel returns the choice",Draft().DesktopEffect==before);
+
+        Click(ById<Button>("effect-Snow"));
+        bool full=app.Settings.DesktopEffectPauseFullscreen,wide=app.Settings.DesktopEffectPauseMaximized;
+        Click(Named<Button>("Pause the effect under a maximized window"));
+        ById<Slider>(nameof(Settings.DesktopEffectWind)).Value=40;ById<Slider>(nameof(Settings.DesktopEffectSpeed)).Value=150;
+        Call("CommitSettings");await Settle();
+        var saved=app.Store.Load<Settings>("settings");saved.Normalize();
+        check("Effects: apply saves the effect, the sliders and one pause alone",new[]{app.Settings,saved}.All(s=>s.DesktopEffect=="Snow"&&s.DesktopEffectWind==40&&s.DesktopEffectSpeed==150&&s.DesktopEffectPauseMaximized!=wide&&s.DesktopEffectPauseFullscreen==full));
+        Call("UndoSettings");Call("CommitSettings");await Settle();
+        check("Effects: undo after apply returns everything",app.Settings.DesktopEffect==before&&app.Settings.DesktopEffectWind==0&&app.Settings.DesktopEffectPauseMaximized==wide);
+
+        window.OpenCategory("Effects");await Settle();
+        Click(ById<Button>("effect-Weather"));await Settle();
+        check("Effects: the weather says what it shows now",ById<TextBlock>("effect-now").IsVisible);
+        Named<CheckBox>("Soft windows when you drag them").IsChecked=true;await Settle();
+        check("Effects: soft windows bring their own preview",Diagnostics.Descendants(window).OfType<WindowMotionPreview>().Any(part=>part.IsVisible)&&Draft().WindowMotionEnabled&&!app.Settings.WindowMotionEnabled);
+        foreach(var more in SettingsWindow.SettingTree(window).OfType<Expander>().Where(part=>UI.Identity(part)=="Rare settings of soft windows"))more.IsExpanded=true;
+        Named<ComboBox>("Kind of motion").SelectedIndex=3;await Settle();
+        check("Effects: Throw opens the bounce switch",Draft().WindowMotionStyle=="Throw"&&Named<CheckBox>("Bounce off the screen edges").IsVisible);
+        scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);await Settle();Save("soft");
+        scroll.ScrollToVerticalOffset(scroll.VerticalOffset-scroll.ViewportHeight*.8);await Settle();Save("soft-up");
+        Call("DiscardSettingsDraft");await Settle();
     }
 
     // WM_GETMINMAXINFO: allow a window larger than the screen, so every shot has the size of the mockups.

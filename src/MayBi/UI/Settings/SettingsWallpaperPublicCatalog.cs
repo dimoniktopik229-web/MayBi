@@ -99,12 +99,12 @@ public sealed partial class SettingsWindow
         WallpaperArea(cards,"workshop-catalog-cards","Explore Steam Workshop");
         var status=UI.Caption("Reading public Workshop results…", 11, UI.Muted); Accessibility.Live(status);
         var selection=new Border{Margin=new(0,0,0,12),Padding=new(14),CornerRadius=new(18),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=SettingsTheme.Card};
-        var preview=new Image{Height=210,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Stretch};
+        var preview=new Image{MaxHeight=210,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Stretch};
         var previewLabel=UI.Caption("No Workshop preview is available.",11,UI.Muted);
         previewLabel.HorizontalAlignment=HorizontalAlignment.Center;previewLabel.VerticalAlignment=VerticalAlignment.Center;
         var previewHost=new Grid{ClipToBounds=true};
         previewHost.Children.Add(preview);previewHost.Children.Add(previewLabel);
-        var previewWell=new Border{Child=previewHost,Background=SettingsTheme.Card,CornerRadius=new(8),ClipToBounds=true};
+        var previewWell=new Border{Child=previewHost,Background=SettingsTheme.Card,CornerRadius=new(8),ClipToBounds=true,VerticalAlignment=VerticalAlignment.Top};
         WallpaperArea(previewWell,"workshop-selection-preview","Workshop wallpaper preview");
         var titleHeading=UI.Text("",16,SettingsTheme.Bone);
         titleHeading.FontWeight=FontWeights.SemiBold;titleHeading.TextWrapping=TextWrapping.Wrap;
@@ -299,13 +299,15 @@ public sealed partial class SettingsWindow
             previewLabel.Text=Localization.Text(item.Preview!=null?"Loading Workshop preview…":"No Workshop preview is available.");
             previewLabel.Visibility=Visibility.Visible;
             titleHeading.Text=item.Title;
+            // Steam names its tags in English; the ones offered as filters already have a name here.
+            string TagName(string tag)=>new[]{types,ages,genres,features}.SelectMany(group=>group.Choices).FirstOrDefault(choice=>choice.Id.Equals(tag,StringComparison.OrdinalIgnoreCase)) is {Label:{Length:>0} label}?Localization.Text(label):tag;
             var summary=new List<string>{Localization.Text(item.Type)};
             summary.Add(Localization.Text("Workshop item ID")+" "+item.Id);
             if(item.UpdatedAt is {} date)summary.Add(date.ToLocalTime().ToString("d",CultureInfo.CurrentCulture));
             if(item.Subscriptions is {} count)summary.Add(Localization.Text("Workshop subscribers")+" "+count.ToString("N0",CultureInfo.CurrentCulture));
             if(item.Favorites is {} favorites)summary.Add(Localization.Text("Workshop favorites")+" "+favorites.ToString("N0",CultureInfo.CurrentCulture));
             metadata.Text=string.Join(" · ",summary);
-            if(item.Tags.Length>0)metadata.Text+=Environment.NewLine+item.Tags;
+            if(item.Tags.Length>0)metadata.Text+=Environment.NewLine+string.Join(", ",item.Tags.Split(',',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries).Select(TagName));
             description.Text=item.Description;
             descriptionScroll.Visibility=item.Description.Length==0?Visibility.Collapsed:Visibility.Visible;
             descriptionScroll.ScrollToTop();

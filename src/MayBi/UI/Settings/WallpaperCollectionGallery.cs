@@ -249,19 +249,26 @@ public sealed partial class SettingsWindow
             shade.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Bottom);
             shade.SetValue(Border.PaddingProperty,new Thickness(11,26,9,9));
             shade.SetValue(Border.BackgroundProperty,contrast?SystemColors.WindowBrush:new LinearGradientBrush(Color.FromArgb(0,0,0,0),Color.FromArgb(214,0,0,0),90));
+            // The name has a line of its own; the pill stands beside the kind, so neither is cut.
             var foot=new FrameworkElementFactory(typeof(DockPanel));
             var place=Pill(SettingsTheme.NeutralAccent,new Thickness(8,0,0,0));
             place.SetValue(DockPanel.DockProperty,Dock.Right);place.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Bottom);
             place.SetBinding(UIElement.VisibilityProperty,new Binding{Converter=new PlaceConverter(this)});
+            var placeLine=new FrameworkElementFactory(typeof(StackPanel));placeLine.SetValue(StackPanel.OrientationProperty,Orientation.Horizontal);
+            var padlock=new FrameworkElementFactory(typeof(TextBlock));padlock.SetValue(TextBlock.FontFamilyProperty,Symbols);padlock.SetValue(TextBlock.TextProperty,"\uE72E");
+            padlock.SetValue(TextBlock.FontSizeProperty,9.5*Accessibility.TextScale);padlock.SetValue(TextBlock.ForegroundProperty,SettingsTheme.NeutralAccentInk);
+            padlock.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);padlock.SetValue(FrameworkElement.MarginProperty,new Thickness(0,1,4,0));
+            padlock.SetBinding(UIElement.VisibilityProperty,new Binding{Converter=new PlaceConverter(this),ConverterParameter="lock"});placeLine.AppendChild(padlock);
             var placeText=Label(10.5,SettingsTheme.NeutralAccentInk);placeText.SetValue(TextBlock.FontWeightProperty,FontWeights.SemiBold);
             placeText.SetBinding(TextBlock.TextProperty,new Binding{Converter=new PlaceConverter(this)});
-            place.AppendChild(placeText);foot.AppendChild(place);
+            placeLine.AppendChild(placeText);place.AppendChild(placeLine);foot.AppendChild(place);
+            place.SetBinding(FrameworkElement.ToolTipProperty,new Binding{Converter=new PlaceConverter(this),ConverterParameter="name"});
             var words=new FrameworkElementFactory(typeof(StackPanel));
             var title=Label(13,ink);title.SetValue(TextBlock.FontWeightProperty,FontWeights.SemiBold);
             title.SetBinding(TextBlock.TextProperty,new Binding(nameof(WallpaperEntry.Name)));words.AppendChild(title);
             var kind=Label(11,contrast?ink:UI.Brush("#D8FFFFFF"));kind.SetValue(FrameworkElement.MarginProperty,new Thickness(0,1,0,0));
-            kind.SetBinding(TextBlock.TextProperty,new Binding(nameof(WallpaperEntry.Kind)){Converter=CaptionConverter.Instance});words.AppendChild(kind);
-            foot.AppendChild(words);shade.AppendChild(foot);artwork.AppendChild(shade);
+            kind.SetBinding(TextBlock.TextProperty,new Binding(nameof(WallpaperEntry.Kind)){Converter=CaptionConverter.Instance});kind.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);foot.AppendChild(kind);
+            words.AppendChild(foot);shade.AppendChild(words);artwork.AppendChild(shade);
 
             var top=new FrameworkElementFactory(typeof(DockPanel));
             top.SetValue(DockPanel.LastChildFillProperty,false);
@@ -359,7 +366,11 @@ public sealed partial class SettingsWindow
         {
             public object Convert(object value,Type targetType,object parameter,CultureInfo culture)
             {
-                string text=value is WallpaperEntry entry?gallery.Place(entry) is {Length:>0} place?place:gallery.IsLock(entry)?Localization.Text("Lock screen"):"":"";
+                string place=value is WallpaperEntry shown?gallery.Place(shown):"";
+                bool locked=place.Length==0&&value is WallpaperEntry entry&&gallery.IsLock(entry);
+                if(parameter is "lock")return locked?Visibility.Visible:Visibility.Collapsed;
+                // The lock screen is told by a padlock and its clock, as on the screen itself.
+                string text=!locked?place:parameter is "name"?Localization.Text("Lock screen"):DateTime.Now.ToString("t",Localization.DisplayCulture);
                 return targetType==typeof(Visibility)?text.Length>0?Visibility.Visible:Visibility.Collapsed:text;
             }
             public object ConvertBack(object value,Type targetType,object parameter,CultureInfo culture)=>Binding.DoNothing;

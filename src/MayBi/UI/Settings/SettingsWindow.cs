@@ -123,6 +123,15 @@ public sealed partial class SettingsWindow : StableWindow
         categoryHeading.VerticalAlignment=VerticalAlignment.Center;titleRow.Children.Add(categoryHeading);
         var headerTools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         headerTools.Children.Add(PinWindowButton());headerTools.Children.Add(DetailSwitch());headerTools.Children.Add(ModeBar());headerTools.Children.Add(featureSwitchHost);Grid.SetRow(headerTools,1);Grid.SetColumn(headerTools,1);pageHeader.Children.Add(headerTools);
+        // A narrow window: the title keeps its line and the buttons move under it.
+        pageHeader.SizeChanged+=(_,args)=>
+        {
+            if(!args.WidthChanged)return;
+            bool line=pageHeader.ActualWidth-headerTools.DesiredSize.Width>=130*Accessibility.TextScale;
+            Grid.SetRow(titleRow,line?1:0);Grid.SetColumnSpan(titleRow,line?1:2);
+            Grid.SetColumn(headerTools,line?1:0);Grid.SetColumnSpan(headerTools,line?1:2);headerTools.Margin=line?new(0):new(0,10,0,0);
+            headerTools.HorizontalAlignment=line?HorizontalAlignment.Right:HorizontalAlignment.Left;
+        };
         Grid.SetColumnSpan(pageHeader,2);workspace.Children.Add(pageHeader);
         var scroll=UI.Scroll(column);scroll.Padding=new(0,0,0,20);form.Children.Add(scroll);Grid.SetRow(scroll,1);settingsScroll=scroll;InitializePinnedAmbientPreview(form,scroll);
         scroll.ScrollChanged+=(_,e)=>{if(ReferenceEquals(e.Source,scroll)&&e.VerticalChange!=0)CompactPreviewOnScroll(scroll.VerticalOffset);};
@@ -386,7 +395,7 @@ public sealed partial class SettingsWindow : StableWindow
             case "Motion":MotionSettingsPage();break;
             case "Layout":LayoutSettingsNative();break;
             case "Content":ContentPage();break;
-            case "Clipboard":ClipboardSettings();break;
+            case "Clipboard":ClipboardPage();break;
             case "ModeFeatures":ModeFeaturesSettings();break;
             case "WidgetBuilder":WidgetBuilderSettings();break;
             case "OrganizationTools":OrganizationFeaturesSettings();break;
@@ -400,7 +409,7 @@ public sealed partial class SettingsWindow : StableWindow
             case "Performance":PerformanceCards();break;
             case "Wallpapers":WallpapersSettings();break;
             case "Colors":ColorsSettings();break;
-            case "Effects":EffectsSettings();break;
+            case "Effects":EffectsPage();break;
             case "Cursors":CursorsSettings();break;
             case "Sounds":SoundsSettings();break;
             case "FrameGlow":FrameGlowSettings();break;
@@ -561,24 +570,6 @@ public sealed partial class SettingsWindow : StableWindow
         UpdateFrameStatus();page.Children.Add(Section("Global hotkey",Check("Enable open / close hotkey",s.HotkeyEnabled,v=>s.HotkeyEnabled=v),modifier,Choice("Hotkey key",keys,keys,s.HotkeyKey,v=>s.HotkeyKey=v),ShortcutPreview("Panel"),UI.Caption("Default: Ctrl+Alt+I. Use Ctrl+K for commands, Ctrl+Tab to switch tabs, and Esc to go back or close. Choose another hotkey if an app already uses it.",12,UI.Muted)));
         VisibilityControls();
 
-    }
-    private void ClipboardSettings()
-    {
-        var s=Draft;
-        var temporaryExample=UI.Text("",11,SettingsTheme.Quiet);
-        void TemporaryExample()=>temporaryExample.Text=Localization.Format("{0}:00 of temporary copies → removed from MayBi",ProductivityService.TemporaryMinutes(s.ClipboardTemporaryMinutes))
-            +(s.ClipboardTemporaryClearOnLock?"\n"+Localization.Text("Locking Windows ends the countdown immediately."):"");
-        var temporaryDuration=new ComboBox{ItemsSource=new[]{5,10,30}.Select(n=>Localization.Format("{0} min",n)).ToArray(),
-            SelectedIndex=Array.IndexOf(new[]{5,10,30},ProductivityService.TemporaryMinutes(s.ClipboardTemporaryMinutes))};
-        UI.LocalizedName(temporaryDuration,"Temporary clipboard duration");
-        temporaryDuration.SelectionChanged+=(_,_)=>{if(temporaryDuration.SelectedIndex<0)return;s.ClipboardTemporaryMinutes=new[]{5,10,30}[temporaryDuration.SelectedIndex];TemporaryExample();Save();};
-        TemporaryExample();
-        // A quiet example line under the switch, where row names start, not a boxed card (mockup v3-1).
-        temporaryExample.FontSize=12;temporaryExample.TextWrapping=TextWrapping.Wrap;
-        var temporaryCard=new Border{Child=temporaryExample,Margin=new(RowTextInset+2,6,0,4)};
-        page.Children.Add(Section("Clipboard history",Check("Save text & image history locally",s.ClipboardHistory,v=>s.ClipboardHistory=v),UI.Caption("Capture starts when enabled. Turning it off clears saved history and images. Pause and pin items in Tools → Clipboard.",12,UI.Muted),
-            temporaryDuration,Check("End temporary clipboard on Windows lock",s.ClipboardTemporaryClearOnLock,v=>{s.ClipboardTemporaryClearOnLock=v;TemporaryExample();}),temporaryCard,
-            UI.Caption("Start temporary mode from Clipboard. Protected clipboard formats are skipped. When it ends, Windows clipboard is cleared only if it still holds the last temporary copy.",11,UI.Muted)));
     }
     private void MediaAppearanceSettings()
     {

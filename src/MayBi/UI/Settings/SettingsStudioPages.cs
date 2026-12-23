@@ -27,7 +27,7 @@ public sealed partial class SettingsWindow
     private readonly Dictionary<string,StudioStage> studioStages=new(StringComparer.Ordinal);
     private static readonly DependencyProperty RowNameProperty=DependencyProperty.RegisterAttached("RowName",typeof(string),typeof(SettingsWindow),new PropertyMetadata(null));
 
-    private static bool UsesStudioPage(string category)=>category is "Effects" or "Cursors" or "Sandbox";
+    private static bool UsesStudioPage(string category)=>category is "Cursors" or "Sandbox";
 
     // "fitted" scenes have a size of their own and shrink with the card; the others fill it.
     private StudioStage CreateStudioStage(string title,FrameworkElement scene,bool fitted=false,Brush? background=null,params UIElement[] overlays)
