@@ -204,7 +204,7 @@ public sealed partial class OverlayWindow
         progressScroll.HorizontalScrollBarVisibility=tiles?ScrollBarVisibility.Hidden:ScrollBarVisibility.Disabled;
         progressScroll.VerticalScrollBarVisibility=tiles?ScrollBarVisibility.Disabled:ScrollBarVisibility.Hidden;
         progressHeader.Visibility=all.Count>1?Visibility.Visible:Visibility.Collapsed;
-        progressCount!.Text=Localization.Format("In progress: {0}",all.Count);
+        int moving=all.Count(operation=>operation.State==ProgressOperationState.Running);progressCount!.Text=moving>0?Localization.Format("In progress: {0}",moving):"";
         refreshProgressFormats?.Invoke();
         foreach(var gone in progressViews.Keys.Where(id=>operations.All(o=>o.Id!=id)).ToArray()){progressItems.Children.Remove(progressViews[gone].Root);progressViews.Remove(gone);}
         for(int i=0;i<operations.Length;i++)
