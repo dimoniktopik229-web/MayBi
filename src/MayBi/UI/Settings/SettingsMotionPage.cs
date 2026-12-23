@@ -189,7 +189,9 @@ public sealed partial class SettingsWindow
             var play=UI.CaptionButton("Play¦motion",()=>Play(shown,false,0));play.Content=words;play.Background=SettingsTheme.NeutralAccent;play.BorderThickness=new(0);play.Padding=new(16,6,18,7);play.Tag=new CornerRadius(10);
             play.HorizontalAlignment=HorizontalAlignment.Center;play.VerticalAlignment=VerticalAlignment.Bottom;play.Margin=new(0,0,0,12);
             AutomationProperties.SetAutomationId(play,"motion-play");MayFinderAppearance.Preserve(play);
-            Scene=new CardScene(frames,film,play){Background=Brushes.Transparent,OwnCaption=true};
+            // The card caption ("The island opens · 360 ms") has its own band above the islands.
+            frames.Margin=film.Margin=new(0,46*Accessibility.TextScale,0,0);
+            Scene=new CardScene(frames,film,play){Background=Brushes.Transparent};
             Scene.Stage.SizeChanged+=(_,e)=>{if(e.WidthChanged)Draw();};
             wait.Tick+=(_,_)=>{wait.Stop();Start();};
             Scene.Unloaded+=(_,_)=>Stop();

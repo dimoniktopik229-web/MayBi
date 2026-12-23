@@ -99,7 +99,7 @@ internal static partial class PanelSettingPreviewScene
     private static CardScene VisibilityScene(Settings settings)
     {
         var sheet=new Canvas{IsHitTestVisible=false};
-        var scene=new CardScene(new Border{Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#590A0E14")},sheet){Background=Brushes.Transparent};
+        var scene=new CardScene(new Border{Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#590A0E14")},sheet){Background=Brushes.Transparent,OwnCaption=true};
         System.Windows.Automation.AutomationProperties.SetAutomationId(scene,"MayFinderSettingsVisibility");
         scene.Stage.SizeChanged+=(_,_)=>Draw();
         Draw();
@@ -126,6 +126,7 @@ internal static partial class PanelSettingPreviewScene
             if(settings.MayFinderControlsAutoHide||settings.MayFinderLeftCapsuleAutoHide)
             {
                 Put(CardScene.Dashed(250,40,14),left+middle/2-125,-16);Named("MayFinder",left+middle/2-125,2,250);
+                if(settings.MayFinderLeftCapsuleAutoHide){Put(CardScene.Dashed(92,36,18),20,66);Named("Capsule¦hide",20,75,92);}
             }
             else
             {

@@ -5,6 +5,8 @@ public sealed partial class SettingsWindow
     private static readonly Dictionary<string,string> SettingDescriptions=new()
     {
         ["Row density"]="How much room each setting row takes.",
+        ["Rare scene chance"]="Chance at each eligible event after the cooldown.",
+        ["Pause between rare scenes"]="How long before another rare scene can appear.",
         ["Content scale"]="Fonts, icons and spacing inside this window.",
         ["Window transparency"]="How much of the desktop shows through this window after Apply.",
         ["Dock icon size"]="How big all icons on the dock are.",

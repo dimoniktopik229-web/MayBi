@@ -88,8 +88,21 @@ internal static partial class PanelSettingPreviewScene
 
     internal static Border FinderLook(Settings s,string style)
     {
+        // "Like Windows" takes the colour of the Windows theme, so on a light one the real capsule would repeat
+        // the white tile. Mockup v3-10 tells it apart as a plain panel with square corners.
+        if(style=="System")return FinderArt(92,WindowsLookArt(),.86);
         var copy=FinderSample(s);copy.MayFinderStyle=style;copy.MayFinderRightIcons=MayFinderRightIcons.Default;
         return FinderArt(92,FinderPreviewRight(copy,new(0,0,900,500),MayFinderAppearance.For(copy)),.86);
+    }
+
+    private static Border WindowsLookArt()
+    {
+        var ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White;
+        var words=UI.Text("EN",13,ink);words.FontWeight=FontWeights.SemiBold;words.VerticalAlignment=VerticalAlignment.Center;
+        var row=new StackPanel{Orientation=Orientation.Horizontal,Children={words}};
+        foreach(var icon in new[]{new System.Windows.Shapes.Path{Data=Geometry.Parse(HideArt.Wifi),Fill=ink,Width=15,Height=15,Stretch=Stretch.Uniform},(FrameworkElement)Icons.Create("volume",15,ink)}){icon.Margin=new(14,0,0,0);icon.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(icon);}
+        return new Border{Child=row,Padding=new(24,10,24,10),CornerRadius=new(0,0,4,4),BorderThickness=new(1),BorderBrush=UI.Brush("#2EFFFFFF"),
+            Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#F4202226")};
     }
 
     internal static Border FinderSource(Settings s,string source)

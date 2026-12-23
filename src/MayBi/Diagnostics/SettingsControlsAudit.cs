@@ -287,6 +287,8 @@ internal static class SettingsControlsAudit
                     string name=id+(tab==0?"":"-tab"+tab);
                     scroll.ScrollToVerticalOffset(0);await Task.Delay(150);window.UpdateLayout();
                     Shot(window,Path.Combine(directory,name+".png"));
+                    // The open player of these two had no cover on the first picture: a later one tells timing from a fault.
+                    if(tab==0&&id is "Audio" or "Motion"){await Task.Delay(2500);window.UpdateLayout();Shot(window,Path.Combine(directory,name+"-late.png"));}
                     for(int step=1;step<=6&&scroll.VerticalOffset<scroll.ScrollableHeight-16;step++)
                     {
                         double next=Math.Min(scroll.VerticalOffset+scroll.ViewportHeight*.85,scroll.ScrollableHeight);
