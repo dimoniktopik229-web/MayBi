@@ -55,7 +55,12 @@ internal static class SettingsBadgeArt
         ["wheel"]=("#CFABFF","#9073B8"),["color"]=("#FF88AB","#B85673"),["indigo"]=("#8C8CFF","#4A44C8")
     };
 
-    internal static string? HueOf(string identity)=>Named.TryGetValue(identity,out var own)?own.Hue:SettingsRowGlyphs.ByRow.TryGetValue(identity,out var row)?row.Hue:null;
+    // Rows whose picture stays but whose colour the mockups name (v3-3).
+    private static readonly Dictionary<string,string> Recolored=new(StringComparer.Ordinal)
+    {
+        ["Dragging files to the island"]="indicator",["Gestures on the album cover"]="background"
+    };
+    internal static string? HueOf(string identity)=>Recolored.TryGetValue(identity,out var colour)?colour:Named.TryGetValue(identity,out var own)?own.Hue:SettingsRowGlyphs.ByRow.TryGetValue(identity,out var row)?row.Hue:null;
 
     internal static Border Badge(string identity,string hue,string? outline,UIElement? fallback=null)
     {
