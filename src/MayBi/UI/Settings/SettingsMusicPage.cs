@@ -263,7 +263,7 @@ public sealed partial class SettingsWindow
         {
             syncing=true;MarkTile(brightness,s.ReactiveFeedback&&s.BrightnessFeedback);
             above.IsChecked=s.ReactiveFeedback&&s.VolumeFeedback;hints.IsChecked=s.ReactiveFeedback;syncing=false;
-            Depend(aboveRow,s.ReplaceSystemVolumeKeys,"Use MayBi for standard volume keys","Audio","Audio behavior","general-control:volumeKeys");
+            Depend(aboveRow,s.ReplaceSystemVolumeKeys,"Use MayBi for standard volume keys","Audio","Audio behavior","Use MayBi for standard volume keys");
         }
         brightness=PetTile(MusicPicture(134,.75,()=>BrightnessHint(s)),"Screen brightness¦music",null,false,()=>
         {

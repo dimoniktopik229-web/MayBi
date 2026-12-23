@@ -234,8 +234,8 @@ public sealed partial class SettingsWindow
                 UI.Text(Localization.Format("MayBi {0}",saved.Version),13.5,SettingsTheme.Bone),
                 UI.Caption(Localization.Format("Installed until {0}",saved.Created.ToLocalTime().ToString("d MMMM",Localization.DisplayCulture)),12,UI.Muted)
             }};
-            var clock=Icons.Create("clock",16,SettingsTheme.Bone);
-            var mark=new Border{Width=30,Height=30,CornerRadius=new(9),Background=SettingsTheme.IconSurface,Child=clock,Margin=new(0,0,12,0),VerticalAlignment=VerticalAlignment.Center};
+            var clock=new System.Windows.Shapes.Path{Data=Geometry.Parse("F1 M10 4a6 6 0 1 1-6 5.78.75.75 0 1 0-1.5-.06V10A7.5 7.5 0 1 0 5 4.41V3.25a.75.75 0 0 0-1.5 0v3c0 .41.34.75.75.75h3a.75.75 0 0 0 0-1.5H6.03A6 6 0 0 1 10 4m.5 2.25a.75.75 0 0 0-1.5 0v4c0 .41.34.75.75.75h3a.75.75 0 0 0 0-1.5H10.5z"),Fill=Brushes.White,Width=16,Height=16,Stretch=Stretch.Uniform};
+            var mark=new Border{Width=30,Height=30,CornerRadius=new(9),Background=UI.Brush("#5B6577"),Child=clock,Margin=new(0,0,12,0),VerticalAlignment=VerticalAlignment.Center};
             var line=new DockPanel();DockPanel.SetDock(back,Dock.Right);line.Children.Add(back);DockPanel.SetDock(mark,Dock.Left);line.Children.Add(mark);line.Children.Add(labels);
             var frame=new Border{Child=line,Padding=new(16,10,12,10),CornerRadius=new(12),Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1)};
             MayFinderAppearance.Preserve(frame);

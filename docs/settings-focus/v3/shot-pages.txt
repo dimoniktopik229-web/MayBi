@@ -1,4 +1,3 @@
 Application
 Updates
 WidgetBuilder
-FrameGlow

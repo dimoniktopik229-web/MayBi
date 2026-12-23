@@ -33,6 +33,7 @@ public sealed partial class SettingsWindow
             link.Content=words;link.Padding=new(0,2,6,2);link.Margin=new(0,2,0,0);link.MinHeight=0;link.MinWidth=0;
             link.Background=Brushes.Transparent;link.BorderThickness=new(0);link.HorizontalAlignment=HorizontalAlignment.Left;
             link.Resources[NeedLine]=NeedLine;
+            AutomationProperties.SetAutomationId(link,"need:"+control);
             MayFinderAppearance.Preserve(link);
             labels.Children.Add(link);
         }
@@ -59,10 +60,13 @@ public sealed partial class SettingsWindow
         foreach(var row in rows)Depend(row,met,switchName,category,section,control,sentence);
     }
 
+    private SettingsSearchItem? lastJump;
+
     private void JumpTo(string title,string category,string section,string control)
     {
         var item=ResolveWindowsIntegrationRoute(new(title,category,section,control,""));
         returnPlace=item.Category==current?null:(current,item.Category,"","");
+        lastJump=item;
         OpenSettingsSearchResult(item);
         PaintBackArrow();
         int revision=navigationRevision;

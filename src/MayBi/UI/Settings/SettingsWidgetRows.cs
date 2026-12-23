@@ -52,7 +52,7 @@ public sealed partial class SettingsWindow
             }
             // The handle also takes the keyboard: the up and down arrows move the row.
             var grip=BuilderIconButton("widget-grip","Drag to reorder blocks.",()=>{});
-            Bare(grip);grip.Cursor=Cursors.SizeNS;grip.Margin=new(0,0,10,0);
+            Bare(grip);grip.Cursor=Cursors.SizeNS;grip.Content=Icons.Create("widget-grip",19,SettingsTheme.Bone);grip.Margin=new(0,0,10,0);
             AutomationProperties.SetAutomationId(grip,"widget-row:"+id);
             AutomationProperties.SetName(grip,Localization.Format("Move {0}¦rows",name));
             grip.PreviewKeyDown+=(_,e)=>
@@ -70,7 +70,7 @@ public sealed partial class SettingsWindow
             DockPanel.SetDock(grip,Dock.Left);line.Children.Add(grip);
             var title=UI.Text(name,13.5,SettingsTheme.Bone);title.FontWeight=FontWeights.SemiBold;title.VerticalAlignment=VerticalAlignment.Center;
             line.Children.Add(title);
-            var box=new Border{Child=line,Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1),CornerRadius=new(12),
+            var box=new Border{Child=line,Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(12),
                 Padding=new(10,6,10,6),Margin=new(0,0,0,8),AllowDrop=true};
             box.DragOver+=(_,e)=>{e.Effects=e.Data.GetDataPresent(WidgetRowData)?DragDropEffects.Move:DragDropEffects.None;e.Handled=true;};
             box.Drop+=(_,e)=>{if(e.Data.GetData(WidgetRowData) is string from)Move(from,index);e.Handled=true;};

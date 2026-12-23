@@ -176,7 +176,7 @@ internal static class SettingsControlsAudit
         island.Hide();
         app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);app.Settings.ReduceMotion=true;app.Settings.SettingsShowAll=true;
         // One large widget, so that the Widgets page has its rows to show (mockup mk34-19-rows).
-        if(app.Settings.CustomIslandWidgets.Count==0)app.Settings.CustomIslandWidgets=[new(){Name="Компьютер",Blocks=["cpu","ram","gpu"],Background="Dark"}];
+        if(app.Settings.CustomIslandWidgets.Count==0)app.Settings.CustomIslandWidgets=[new(){Name="Компьютер",Blocks=["cpu","ram","gpu"],Background="Dark",MetricFill=true}];
         app.Settings.HomePinnedSettings=["dock.library-icon-size","appearance.island-opacity","island.hover-preview"];app.ChangeSettings();
         var window=new SettingsWindow(app){Width=1230,Height=750,ShowActivated=false,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.Manual,Left=-20000,Top=0};
         typeof(SettingsWindow).GetField("fittingBounds",Hidden)!.SetValue(window,true);
@@ -218,7 +218,7 @@ internal static class SettingsControlsAudit
                 }
                 string[] Tabs()=>Diagnostics.Descendants(window).OfType<Button>()
                     .Select(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)??"")
-                    .Where(a=>a.StartsWith("maydock-tab-")||a.StartsWith("section-tab:")||a.StartsWith("window-tab-")||a.StartsWith("ai-tab:")||a.StartsWith("pet-tab:")||a.StartsWith("cursor-tab:")||a.StartsWith("music-tab:")||a.StartsWith("notice-tab:")).ToArray();
+                    .Where(a=>a.StartsWith("maydock-tab-")||a.StartsWith("section-tab:")||a.StartsWith("window-tab-")||a.StartsWith("ai-tab:")||a.StartsWith("pet-tab:")||a.StartsWith("cursor-tab:")||a.StartsWith("music-tab:")||a.StartsWith("notice-tab:")||a.StartsWith("application-tab:")).ToArray();
                 var tabs=Tabs();
                 for(int tab=0;tab<Math.Max(1,tabs.Length);tab++)
                 {
@@ -265,7 +265,8 @@ internal static class SettingsControlsAudit
                 if(id=="Notifications")await NoticesScenario(app,window,directory,check);
                 if(id=="SmartWarnings")await WarningsScenario(app,window,directory,check);
                 if(id=="Cursors")await CursorsScenario(app,window,directory,check);
-                if(id=="WidgetBuilder")await WidgetsScenario(app,window,directory,check);
+                if(id=="WidgetBuilder"){await WidgetRowsScenario(app,window,check);await WidgetsScenario(app,window,directory,check);}
+                if(id=="Application")await NeedLinksScenario(window,check);
                 if(id=="CaptureTools")await CaptureScenario(app,window,directory,check);
                 if(id=="DesktopTools")await ToolsScenario(app,window,directory,check);
                 if(id=="OrganizationTools")await HistoryScenario(app,window,directory,check);
@@ -615,6 +616,61 @@ internal static class SettingsControlsAudit
     }
 
     // Page 19: squares, a widget made in three steps, a drag on the picture, notes, cancel, apply and undo.
+    // The rows of a large widget: a plus adds, the arrows and a drop move, the cross removes, cancel returns.
+    private static async Task WidgetRowsScenario(App app,SettingsWindow window,Action<string,bool> check)
+    {
+        Settings Draft()=>(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+        T ById<T>(string id) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)==id);
+        void Click(string id)=>ById<Button>(id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        async Task Settle(){await Task.Delay(300);window.UpdateLayout();}
+        window.OpenCategory("WidgetBuilder");await Settle();
+        string Blocks()=>string.Join(",",Draft().CustomIslandWidgets[0].Blocks);
+        string before=Blocks();
+        Click("widget-row-add:network");await Settle();
+        check($"Widget rows: a plus adds a row, four at most ({Blocks()})",Blocks()=="cpu,ram,gpu,network"&&!ById<Button>("widget-row-add:disk").IsEnabled);
+        var grip=ById<Button>("widget-row:network");
+        grip.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,PresentationSource.FromVisual(window),0,System.Windows.Input.Key.Up){RoutedEvent=System.Windows.Input.Keyboard.PreviewKeyDownEvent});
+        await Settle();
+        check($"Widget rows: the up arrow moves a row ({Blocks()})",Blocks()=="cpu,ram,network,gpu");
+        // A drop as Windows delivers it: the dragged row's id lands on another row.
+        var row=(Border)LogicalTreeHelper.GetParent(LogicalTreeHelper.GetParent(ById<Button>("widget-row:cpu")));
+        var drop=(DragEventArgs)Activator.CreateInstance(typeof(DragEventArgs),BindingFlags.Instance|BindingFlags.NonPublic,null,
+            [new DataObject("MayBi.WidgetRow","gpu"),DragDropKeyStates.None,DragDropEffects.Move,row,new Point()],null)!;
+        drop.RoutedEvent=DragDrop.DropEvent;row.RaiseEvent(drop);await Settle();
+        check($"Widget rows: a dropped row takes the place it was dropped on ({Blocks()})",Blocks()=="gpu,cpu,ram,network");
+        Click("widget-row-remove:gpu");await Settle();
+        check($"Widget rows: the cross removes a row ({Blocks()})",Blocks()=="cpu,ram,network"&&string.Join(",",app.Settings.CustomIslandWidgets[0].Blocks)==before);
+        typeof(SettingsWindow).GetMethod("DiscardSettingsDraft",Hidden)!.Invoke(window,null);await Settle();
+        check($"Widget rows: cancel returns them ({Blocks()})",Blocks()==before);
+    }
+
+    // Every grey setting's small line leads to its switch, and the back arrow returns.
+    private static async Task NeedLinksScenario(SettingsWindow window,Action<string,bool> check)
+    {
+        T Field<T>(string name)=>(T)typeof(SettingsWindow).GetField(name,Hidden)!.GetValue(window)!;
+        async Task Settle(){await Task.Delay(350);window.UpdateLayout();}
+        Button[] Links()=>SettingsWindow.SettingTree(window).OfType<Button>().Where(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part).StartsWith("need:",StringComparison.Ordinal)&&part.Visibility==Visibility.Visible).ToArray();
+        int followed=0;
+        foreach(string page in new[]{"Audio","Sounds","Notifications","FrameGlow","Effects","Wallpapers","CaptureTools","DesktopTools","Cursors","OrganizationTools","IslandPet"})
+        {
+            window.OpenCategory(page);await Settle();
+            foreach(string id in Links().Select(System.Windows.Automation.AutomationProperties.GetAutomationId).Distinct().ToArray())
+            {
+                window.OpenCategory(page);await Settle();
+                Links().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)==id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Settle();followed++;
+                var target=Field<SettingsSearchItem>("lastJump");
+                bool there=target.Control.Length==0||SettingsWindow.SettingTree(window).OfType<Control>().Any(part=>UI.Identity(part)==target.Control&&part.IsVisible);
+                check($"Need line on {page} leads to {target.Category} / {target.Control}",there&&Field<string>("current")==target.Category);
+                if(target.Category==page)continue;
+                Field<Button>("backArrow").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Settle();
+                check($"The back arrow returns to {page}",Field<string>("current")==page);
+            }
+        }
+        check($"Need lines followed: {followed}",followed>0);
+        window.OpenCategory("Home");await Settle();
+    }
+
     private static async Task WidgetsScenario(App app,SettingsWindow window,string directory,Action<string,bool> check)
     {
         Settings Draft()=>(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;

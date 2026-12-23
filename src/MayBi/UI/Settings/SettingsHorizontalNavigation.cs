@@ -123,7 +123,7 @@ public sealed partial class SettingsWindow
         string path=id=="Home"?Localization.Text("Overview and quick access"):group.Key==null?place:Localization.Text(SidebarLabelKey(group.Label))+"  ›  "+place;
         ShowBreadcrumb(path);
         var art=id=="Home"?CatalogPicture("group-home"):CatalogPicture("tile-"+SidebarPlace(id))??CatalogPicture(group.Key==null?"page-"+id:"group-"+SidebarGroupPicture(group.Key));
-        categoryBadge.Child=art==null?null:CatalogImage(art,30,30);
+        categoryBadge.Child=art==null?null:CatalogImage(art,40,40);
         categoryBadge.Visibility=art==null?Visibility.Collapsed:Visibility.Visible;
         if(ThemeTabs.Any(tab=>tab.Id==id))pageTabsHost.Content=ThemeTabStrip(id);
     }
