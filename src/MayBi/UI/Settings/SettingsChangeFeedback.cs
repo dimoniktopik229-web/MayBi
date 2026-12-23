@@ -109,17 +109,19 @@ internal static class SettingsChangeFeedback
         ["ProgressCopy"]="Copying and moving in Explorer",["SmartDiskWarnings"]="Low space¦warnings",["SmartRamWarnings"]="Memory is low¦warnings",["SmartHungWarnings"]="A program hung¦warnings",
         ["SmartDiskFreeGb"]="Free on the disk¦warnings",["SmartRamPercent"]="Memory in use¦warnings",["SmartHungSeconds"]="Does not respond¦warnings",["SmartWarningCooldownMinutes"]="Repeat no more often than¦warnings",
         ["SmartWarningsFollowQuiet"]="Stay silent in quiet hours¦warnings",
-        ["Performance"]="Animation performance",["AutoStart"]="Start with Windows",["SettingsShowAll"]="Show all settings"
+        ["Performance"]="Animation performance",["WallpaperPlaylists"]="Playlists¦wallpaper",["WallpaperPlaylist"]="Which wallpapers to use¦wallpaper",["AutoStart"]="Start with Windows",["SettingsShowAll"]="Show all settings"
     };
     internal static string Label(string key)=>Labels.GetValueOrDefault(key)??Regex.Replace(key,"(?<=[a-z0-9])([A-Z])"," $1");
     internal static string Describe(JsonElement before,Settings settings)=>Describe(before,JsonSerializer.SerializeToElement(settings));
     internal static string Describe(JsonElement before,JsonElement after)
     {
-        var changes=new List<string>();
+        var changes=new List<string>();int unnamed=0;
         foreach(var property in after.EnumerateObject())
         {
             if(before.TryGetProperty(property.Name,out var old) && old.GetRawText()==property.Value.GetRawText())continue;
             string label=Label(property.Name);
+            // A raw setting name in English is worse than nothing: it is only counted in "+N more".
+            if(Localization.DisplayCulture.TwoLetterISOLanguageName!="en"&&Localization.Text(label)==label){unnamed++;continue;}
             string value=property.Value.ValueKind switch
             {
                 JsonValueKind.True=>Localization.Text("On"),JsonValueKind.False=>Localization.Text("Off"),
@@ -130,6 +132,7 @@ internal static class SettingsChangeFeedback
             };
             changes.Add(value.Length>0?Localization.Text(label)+": "+value:Localization.Format("{0} updated",Localization.Text(label)));
         }
-        return changes.Count==0?Localization.Text("Saved on this device."):Localization.Text("Saved · ")+string.Join(" · ",changes.Take(3))+(changes.Count>3?Localization.Format(" · +{0} more",changes.Count-3):"");
+        int more=changes.Count-Math.Min(3,changes.Count)+unnamed;
+        return changes.Count==0?Localization.Text("Saved on this device."):Localization.Text("Saved · ")+string.Join(" · ",changes.Take(3))+(more>0?Localization.Format(" · +{0} more",more):"");
     }
 }

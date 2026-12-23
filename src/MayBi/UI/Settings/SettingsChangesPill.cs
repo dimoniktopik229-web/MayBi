@@ -65,6 +65,8 @@ public sealed partial class SettingsWindow
     {
         // The counter already says that something is changed, so only a result or a failure is written out.
         status.Visibility=saveIndicator.Visibility=saveFailed||(saveMessage&&!draftPending)?Visibility.Visible:Visibility.Collapsed;
+        // While changes wait, the capsule has its own Cancel; the older Undo would be a second one.
+        undoSettings.Visibility=!draftPending&&undoValues.Count>0?Visibility.Visible:Visibility.Collapsed;
         ArrangeChangesCapsule();
     }
 

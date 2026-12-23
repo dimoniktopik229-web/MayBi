@@ -20,10 +20,17 @@ public sealed partial class SettingsWindow
     {
         var s=Draft;
         var followers=new List<FrameworkElement>();
+        var switches=new List<(StackPanel Controls,CheckBox Toggle)>();
         void ShowState()
         {
             foreach(var item in followers)
-                DependRows(item,s.UiSoundsEnabled,"Sounds of presses and events¦sound","Sounds","Sound pack",nameof(Settings.UiSoundsEnabled));
+                Depend(item,s.UiSoundsEnabled,"Sounds of presses and events¦sound","Sounds","Sound pack",nameof(Settings.UiSoundsEnabled));
+            // Hearing a sound stays possible while sounds are off; only its switch waits.
+            foreach(var (controls,toggle) in switches)
+            {
+                controls.IsEnabled=true;controls.Opacity=1;
+                toggle.IsEnabled=s.UiSoundsEnabled;toggle.Opacity=s.UiSoundsEnabled?1:.45;
+            }
         }
         // Trying a sound plays it even while sounds are off, so a pack can be picked before turning them on.
         void Hear(string pack,string sound)=>UiSoundPlayer.Shared.Play(pack,sound,Math.Max(10,s.UiSoundVolume));
@@ -63,7 +70,7 @@ public sealed partial class SettingsWindow
         void SoundRow(string title,string help,string name,string sound,bool value,Action<bool> change)
         {
             var toggle=GestureSwitch(name,value,change);
-            AutomationProperties.SetAutomationId(toggle,UiSoundEvents.Setting(sound));followers.Add(toggle);
+            AutomationProperties.SetAutomationId(toggle,UiSoundEvents.Setting(sound));
             bool on=false;
             var play=PagePill("Hear it",()=>
             {
@@ -76,8 +83,10 @@ public sealed partial class SettingsWindow
             play.Margin=new(0,0,14,0);
             AutomationProperties.SetName(play,Localization.Text("Hear it")+": "+Localization.Text(title));
             AutomationProperties.SetAutomationId(play,"sound-play-"+sound);
+            var controls=new StackPanel{Orientation=Orientation.Horizontal,Children={play,toggle}};
             var row=new Border{CornerRadius=new(12),BorderThickness=new(1),BorderBrush=SettingsTheme.Line,Background=SettingsTheme.CardRaised,Padding=new(14,9,14,9),Margin=new(0,0,0,8),
-                Child=RowLayout(RowHeading(RowBadge(title),RowTitle(title),help),new StackPanel{Orientation=Orientation.Horizontal,Children={play,toggle}})};
+                Child=RowLayout(RowHeading(RowBadge(title),RowTitle(title),help),controls)};
+            followers.Add(row);switches.Add((controls,toggle));
             MayFinderAppearance.Preserve(row);
             list.Children.Add(row);
         }
@@ -90,7 +99,7 @@ public sealed partial class SettingsWindow
 
         var hours=CardRow("During quiet hours¦sound","",GestureSwitch("Stay quiet during quiet hours",s.UiSoundFollowQuiet,on=>s.UiSoundFollowQuiet=on));
         var games=CardRow("In games and Gaming mode¦sound","",GestureSwitch("Stay quiet during games and in Gaming mode",s.UiSoundPauseGames,on=>s.UiSoundPauseGames=on));
-        followers.Add(hours);followers.Add(games);
+        followers.Add(hours);followers.Add(games);followers.Add(loudness);
         var quiet=TaggedCard("When to stay quiet",PageCard("When to stay quiet",hours,games));
 
         foreach(var card in new[]{sounds,choose,which,quiet}){UiSounds.SetSilent(card,true);page.Children.Add(card);}

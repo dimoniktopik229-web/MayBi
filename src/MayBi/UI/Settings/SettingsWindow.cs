@@ -361,6 +361,8 @@ public sealed partial class SettingsWindow : StableWindow
     {
         RefreshSettingsContentScale();
         CloseSettingsNavigationOverlay();ClosePresets();
+        // A saved or discarded line belongs to the moment; on the next rebuild the footer is quiet again.
+        if(!saveFailed){saveMessage=false;UpdateSaveMessage();}
         Accessibility.Announce(status,Localization.Text(draftPending?"Unapplied changes":"No unapplied changes"));status.ToolTip=name=="AI"?Localization.Text("Connection fields use Save provider. Voice and wake word changes use their Save buttons."):null;previewHelp.Text=Localization.Text("The preview uses your draft settings.");
         bool same=name==current && page.Children.Count>0;previewDefaultPending|=!same;revealAllSettings=revealAllNext || DetailedCategories.Contains(name) || same && revealAllSettings;revealAllNext=false;double offset=settingsScroll.VerticalOffset;int revision=++navigationRevision;
         // Only a same-category rebuild restores the old controls. On a category
@@ -433,7 +435,11 @@ public sealed partial class SettingsWindow : StableWindow
         else if(name is "Controls" or "Sounds"||UsesOwnCards(name))
         {
             // Cards of its own: nothing here is regrouped. Gestures have no preview; Start shows its rows on one menu.
-            if(page.Children.OfType<Border>().Any(section=>section.Tag is string))
+            // Some pages nest their cards, and some put the reset line in by themselves.
+            var parts=SettingTree(page).ToArray();
+            if(parts.OfType<Border>().Any(section=>section.Tag is string)&&PreferenceReset.Categories.TryGetValue(name,out var keys)&&keys.Length>0
+                &&!parts.OfType<Button>().Any(button=>System.Windows.Automation.AutomationProperties.GetAutomationId(button) is "category-reset" or "StartBackgroundReset")
+                ||page.Children.OfType<Border>().Any(section=>section.Tag is string))
                 page.Children.Add(CompactReset(()=>ResetPreferences(current),name==StartMenuAppearanceCategory?"StartBackgroundReset":"category-reset"));
             sectionIndexHost.Child=null;sectionIndexHost.Visibility=Visibility.Collapsed;
             AttachPrecisePreviews([]);

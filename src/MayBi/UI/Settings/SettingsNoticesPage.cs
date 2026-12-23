@@ -430,17 +430,24 @@ public sealed partial class SettingsWindow
         CheckBox corner=null!;
         corner=GestureSwitch("Keep the Windows notification too¦notices",s.NotificationDelivery=="Both",on=>{if(syncingNoticePlaces)return;s.NotificationDelivery=on?"Both":"Notch";ShowNoticePlaces();});
         noticePlacesShown.Add(()=>corner.IsChecked=s.NotificationDelivery=="Both");
-        foreach(var part in new FrameworkElement[]{merge,text,rows})part.SetBinding(IsEnabledProperty,new Binding(nameof(CheckBox.IsChecked)){Source=enabled});
+        var textRow=CardRow("Show the text of the message¦notices","If off, only the name of the program is seen.¦notices",text);
+        var places=CardBlock("Every program has its place¦notices","List: it waits silently. Switch off: MayBi does not take it.¦notices",rows);
+        var mergeRow=CardRow("Merge the same ones¦notices","",merge);
+        void Follow()
+        {
+            foreach(var row in new FrameworkElement[]{textRow,places,mergeRow})
+                Depend(row,s.ExternalNotifications,"Notifications of other programs in MayBi¦notices","Notifications","Other apps","Notifications from other apps");
+        }
+        enabled.Checked+=(_,_)=>Follow();enabled.Unchecked+=(_,_)=>Follow();
+        Follow();
         return new StackPanel{Children={TaggedCard("Other apps",new Border{Child=new StackPanel{Children=
         {
             PageCard("Other programs¦notices",
                 CardRow("Notifications of other programs in MayBi¦notices","",enabled),
                 CardRow(RowLayout(accessHeading,StartPill("Windows notification access","Check¦notices",OpenAccess))),
-                CardRow("Show the text of the message¦notices","If off, only the name of the program is seen.¦notices",text),
+                textRow,
                 CardRow("Keep the Windows notification too¦notices","Alerts of MayBi also come to the corner of the screen.¦notices",corner)),
-            PageCard("Rules¦notices",
-                CardBlock("Every program has its place¦notices","List: it waits silently. Switch off: MayBi does not take it.¦notices",rows),
-                CardRow("Merge the same ones¦notices","",merge))
+            PageCard("Rules¦notices",places,mergeRow)
         }}})}};
     }
 
