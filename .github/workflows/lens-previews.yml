@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - 'src/MayBi/Motion/LiquidGlass.cs'
+      - 'src/MayBi/Motion/LiquidGlass.Live.cs'
       - 'src/MayBi/Diagnostics/LiquidGlassPreviewDiagnostics.cs'
       - '.github/workflows/lens-previews.yml'
 
