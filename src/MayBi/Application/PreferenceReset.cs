@@ -118,6 +118,8 @@ internal static class PreferenceReset
         "FrameGlowEnabled FrameGlowPreset FrameGlowForm FrameGlowColorSource FrameGlowColor1 FrameGlowColor2 FrameGlowEdge FrameGlowIsland FrameGlowLeftCapsule "+
         "FrameGlowRightCapsule FrameGlowActivities FrameGlowEdgeSpan FrameGlowBrightness FrameGlowSize FrameGlowLine FrameGlowSpeed FrameGlowMusic FrameGlowFrameRate "+
         "FrameGlowPauseGames FrameGlowPauseFullscreen FrameGlowStillOnBattery FrameGlowHideFromCapture VolumeInIsland ContentPlaces MonitorSensors MonitorSeconds "+
+        "StartHideEmpty StartMenuWidth StartMenuHeight StartMenuKeepOpen StartPhoneOpenApp StartPhoneWindowsSettings StartPowerConfirm StartShowGreeting StartShowPinned StartShowTools "+
+        "MayStageArrange MayStageArrangeGap MayStageCardStyle MayStageHighlightActive MayStageMiddleClick MayStageOrder MayStageTitlesOnHover HighlightPinnedWindows PinnedWindowColor "+
         "ClipboardKeepCount ClipboardKeepImages ClipboardSkipPasswords ClipboardExcludedApps").Split(' ').ToHashSet(StringComparer.Ordinal);
     internal static string[] ResettableKeys=>Keys(null);
     internal static string[] KeysFor(string? category)=>Keys(category);
