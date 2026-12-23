@@ -158,6 +158,8 @@ internal static class SparkAccessoriesTests
             var counted=SparkScreens.Count([new(new("external","a",""),at),new(new("smart-warning","b",""),at),new(new("updates","c",""),at){Read=true}]);
             Assert(counted==(1,1),"Unread notices and system alerts are mixed up");
         });
+        test("Weather on Spark's screen can be applied, cancelled, saved, shared, reset and restored",()=>SettingPathTests.Follow(
+            ("PetScreenWeather",false),("PetScreenForecast",false),("PetScreenWeatherOften","Rare")));
         test("Spark shows the weather now and then, never over counts, and without a sun at night",()=>
         {
             var settings=new Settings();var schedule=new SparkScreenSchedule();SparkWeather[] rain=[SparkWeather.Rain,SparkWeather.RainSoon];
