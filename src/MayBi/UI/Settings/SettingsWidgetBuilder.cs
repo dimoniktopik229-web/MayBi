@@ -54,6 +54,9 @@ public sealed partial class SettingsWindow
         var library=new UniformGrid{Columns=4};
         var editor=new ContentControl{Focusable=false};
         var rows=new ContentControl{Focusable=false};
+        // True after “New widget” was pressed; otherwise a widget of the list is always the one in view.
+        bool making=false;
+        CustomWidgetDefinition? InView()=>making?null:selected!=null?(settings.CustomIslandWidgets.Contains(selected)?selected:null):settings.CustomIslandWidgets.FirstOrDefault();
         WidgetDesk desk=null!;
         desk=new WidgetDesk(()=>{Save();Repaint();},widget=>Open(widget,builderStep));
         desk.Scene.Height=CardSceneHeight;
@@ -72,7 +75,7 @@ public sealed partial class SettingsWindow
         }
         void Open(CustomWidgetDefinition? widget,int step)
         {
-            selected=widget;builderSelection=widget?.Id;builderStep=widget==null?0:step;
+            if(widget!=null)making=false;selected=widget;builderSelection=widget?.Id;builderStep=widget==null?0:step;
             PaintLibrary();PaintEditor();Repaint();
         }
 
@@ -105,7 +108,7 @@ public sealed partial class SettingsWindow
         // ---- Large widgets
         void PaintRows()
         {
-            var shown=selected!=null&&settings.CustomIslandWidgets.Contains(selected)?selected:settings.CustomIslandWidgets.FirstOrDefault();
+            var shown=InView();
             rows.Visibility=shown==null?Visibility.Collapsed:Visibility.Visible;
             rows.Content=shown==null?null:WidgetRows(settings,shown,focus=>
             {
@@ -120,13 +123,13 @@ public sealed partial class SettingsWindow
             foreach(var item in settings.CustomIslandWidgets)
             {
                 var widget=item;
-                var tile=PetTile(WidgetPicture(settings,widget,104,widget.Enabled?1:.45),BuilderWidgetName(widget),"",ReferenceEquals(widget,selected),()=>Open(widget,1),captionLeft:true);
+                var tile=PetTile(WidgetPicture(settings,widget,104,widget.Enabled?1:.45),BuilderWidgetName(widget),"",ReferenceEquals(widget,InView()),()=>{making=false;Open(widget,1);},captionLeft:true);
                 ((TextBlock)((StackPanel)tile.Content).Children[2]).Text=widget.Enabled?Localization.Format("On screen {0}",ScreenNumber(settings,widget)):Localization.Text("Hidden¦widget");
                 AutomationProperties.SetAutomationId(tile,"widget-builder-select:"+widget.Id);
                 library.Children.Add(tile);
             }
             var plus=new TextBlock{Text="+",FontSize=34,FontWeight=FontWeights.Light,Foreground=SettingsTheme.NeutralAccent};
-            var create=PetTile(PetScene(Color.FromRgb(40,48,60),104,(plus,0,-4)),"New widget",settings.CustomIslandWidgets.Count<12?"3 steps¦widgets":"12 widgets is the most",selected==null||!settings.CustomIslandWidgets.Contains(selected),()=>Open(null,0),captionLeft:true);
+            var create=PetTile(PetScene(Color.FromRgb(40,48,60),104,(plus,0,-4)),"New widget",settings.CustomIslandWidgets.Count<12?"3 steps¦widgets":"12 widgets is the most",InView()==null,()=>{making=true;Open(null,0);},captionLeft:true);
             create.IsEnabled=settings.CustomIslandWidgets.Count<12;
             AutomationProperties.SetAutomationId(create,"widget-builder-create");
             library.Children.Add(create);
@@ -141,7 +144,7 @@ public sealed partial class SettingsWindow
         page.Children.Add(TaggedCard("Arrange on screens",PageCard("Arrangement¦widgets",
             CardRow("Screen¦widgets","Which screen the picture above shows.",StartChoice("Screen¦widgets",screens.Select(WidgetDesk.ScreenName).ToArray(),Math.Max(0,Array.FindIndex(screens,screen=>screen.Primary)),index=>{desk.Screen=screens[index].DeviceName;Repaint();})),
             CardRow("Snap to the grid¦widgets","",GestureSwitch("Snap monitoring pins to grid",settings.MayFinderMonitoringSnapToGrid,on=>{settings.MayFinderMonitoringSnapToGrid=on;Repaint();})),
-            CardRow("Reset my widgets","",StartPill("Reset custom widgets","Reset¦pill",()=>{settings.CustomIslandWidgets.Clear();Save();Open(null,0);})))));
+            CardRow("Reset my widgets","",StartPill("Reset custom widgets","Reset¦pill",()=>{settings.CustomIslandWidgets.Clear();Save();making=false;Open(null,0);})))));
         page.Children.Add(CompactReset(()=>ResetPreferences(current),"category-reset"));
 
         revealWidgetBuilderTarget=target=>
@@ -198,10 +201,10 @@ public sealed partial class SettingsWindow
                         selected=copy;Stage();Open(copy,0);
                     });
                     ((Button)foot.Children[^1]).IsEnabled=saved&&settings.CustomIslandWidgets.Count<12;
-                    Foot("Done¦widgets",()=>Open(null,0),true);
+                    Foot("Done¦widgets",()=>{making=false;Open(null,0);},true);
                 }
                 // The draft can always be undone, so nothing asks twice.
-                if(saved)Foot("Delete widget",()=>{settings.CustomIslandWidgets.Remove(item);selected=null;Save();Open(null,0);});
+                if(saved)Foot("Delete widget",()=>{settings.CustomIslandWidgets.Remove(item);selected=null;making=false;Save();Open(null,0);});
             }
             body.Children.Add(foot);
             bool known=item!=null&&settings.CustomIslandWidgets.Contains(item);

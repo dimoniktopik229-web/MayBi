@@ -183,12 +183,12 @@ public sealed partial class SettingsWindow
     }
 
     // The three ways to start, with their stars; the hidden choice keeps its identity for search and the service notes.
-    // Folder, list and computer case, as on mockup 32 (Fluent 20 px).
+    // Folder, list and an upright computer case, as on mockup 32 (Fluent 20 px).
     private static readonly string[] startupMarks=
     [
         "F1 M2 5.5A2.5 2.5 0 0 1 4.5 3h2.48c.47 0 .91.18 1.24.51L9.5 4.8 7.44 6.85a.5.5 0 0 1-.35.15H2zM2 8v6.5A2.5 2.5 0 0 0 4.5 17h11a2.5 2.5 0 0 0 2.5-2.5v-7A2.5 2.5 0 0 0 15.5 5h-4.8L8.16 7.56A1.5 1.5 0 0 1 7.09 8z",
         "F1 M3.25 6a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5M7 4.75c0-.41.34-.75.75-.75h9.5a.75.75 0 0 1 0 1.5h-9.5A.75.75 0 0 1 7 4.75M7.75 9a.75.75 0 0 0 0 1.5h9.5a.75.75 0 0 0 0-1.5zm0 5a.75.75 0 0 0 0 1.5h9.5a.75.75 0 0 0 0-1.5zM4.5 9.75a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0M3.25 16a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5",
-        "F1 M4 2a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h2.09a1.5 1.5 0 0 1 1.41-2H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h3a2 2 0 0 0-2-2zm3 3a2 2 0 0 0-2 2v6c0 1.1.9 2 2 2h2v2H7.5a.5.5 0 0 0 0 1h8a.5.5 0 0 0 0-1H14v-2h2a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm6 12h-3v-2h3z",
+        "F0 M6.5 2h7C14.33 2 15 2.67 15 3.5v13c0 .83-.67 1.5-1.5 1.5h-7C5.67 18 5 17.33 5 16.5v-13C5 2.67 5.67 2 6.5 2Z M7 4.5v1.2h6V4.5Z M7 7v1.2h6V7Z M10 13.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Z",
     ];
 
     private FrameworkElement StartupTiles(ComboBox choice)
@@ -426,7 +426,8 @@ public sealed partial class SettingsWindow
         {
             var text=UI.Text(line,12,SettingsTheme.Bone);text.FontFamily=new FontFamily("Consolas");text.Margin=new(0,2,0,2);said.Children.Add(text);
         }
-        var box=new Border{Child=said,Padding=new(14,10,14,10),CornerRadius=new(12),Background=SettingsTheme.IconSurface,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1)};
+        var box=new Border{Child=said,Padding=new(14,10,14,10),CornerRadius=new(12),Background=UI.Brush("#1A1A1B"),BorderBrush=SettingsTheme.Line,BorderThickness=new(1)};
+        MayFinderAppearance.Preserve(box);
         var more=UI.Caption("The saved and copied report is more detailed: technical facts in full.¦report",12,SettingsTheme.Quiet);more.Margin=new(0,8,0,0);
         var journal=PageCard("Report to send¦app",CardBlock("What goes into the report","No files, passwords or keys. It is never sent by itself.",new StackPanel{Children={box,more,report,buttons}}));
 

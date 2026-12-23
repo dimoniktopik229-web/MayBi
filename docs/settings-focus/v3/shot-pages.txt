@@ -1,4 +1,2 @@
 Application
-Updates
 WidgetBuilder
-Notifications
