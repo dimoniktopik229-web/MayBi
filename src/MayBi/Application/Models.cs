@@ -62,6 +62,8 @@ public sealed partial class Settings
     public bool ReactiveFeedback { get; set; } = true;
     public bool SmartActivities { get; set; } = true;
     public bool AlbumAccent { get; set; } = false;
+    // The blurred cover itself behind the opened player; it wins over AlbumAccent.
+    public bool AlbumCoverBackdrop { get; set; } = false;
     public bool TwoStageHover { get; set; } = false;
     public double PanelWidth { get; set; }=384;
     public double PanelMaxHeight { get; set; }=408;
