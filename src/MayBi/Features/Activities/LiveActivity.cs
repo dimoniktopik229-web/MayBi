@@ -95,6 +95,11 @@ internal sealed class ActivityVisual : FrameworkElement
         if(!renderPending && NeedsRender(ActualWidth,ActualHeight,VisualTreeHelper.GetDpi(this)))
         {renderPending=true;InvalidateVisual();}
     }
+    // A still picture of a playing wave: a few made-up beats, so the bars stand at different heights.
+    internal void Pose()
+    {
+        for(int beat=0;beat<24;beat++)Sample(.35+.45*Math.Abs(Math.Sin(beat*1.7)),1d/30,0,false,false,true,beat/30d,sensitivity:1);
+    }
     private int BarCount(double width)=>WaveOnly?Math.Min(25,Math.Max(5,(int)(width/3))):5;
     private double ArcAngle=>Math.Clamp(progress,0,.99999)*Math.PI*2;
     // Compare with the last actual drawing, not the previous sample: even very

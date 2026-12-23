@@ -373,7 +373,7 @@ public sealed partial class SettingsWindow
         surface.BeginUpdate();surface.SurfaceWidth=width;surface.SurfaceHeight=height;surface.EndUpdate();surface.Refresh();
         var content=new IslandProfilePreview(s,music,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter).Closed(width,height,s.PanelWidth,surface.Notch,Wave);
         content.Clip=surface.Contour;
-        foreach(var wave in waves)wave.Sample(.6,1d/30,0,false,false,false,1,sensitivity:1);
+        foreach(var wave in waves)wave.Pose();
         var island=new Grid{Width=width,Height=height,LayoutTransform=new ScaleTransform(scale,scale),Children={surface,content}};
         if(still)
         {

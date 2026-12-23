@@ -211,7 +211,7 @@ public sealed partial class SettingsWindow
         {
             var s=PreferenceReset.CloneOf(shown);
             s.ShowDate=false;s.DockEdge="Top";if(s.Preset!="Mac"){s.AlwaysTucked=false;s.SetIslandShape("Drop");}
-            ActivityVisual Wave(double width,double height,bool slender){var wave=new ActivityVisual{Width=width,Height=height,WaveOnly=true,Slender=slender};wave.Sample(.6,1d/30,0,false,false,false,1,sensitivity:1);return wave;}
+            ActivityVisual Wave(double width,double height,bool slender){var wave=new ActivityVisual{Width=width,Height=height,WaveOnly=true,Slender=slender};wave.Pose();return wave;}
             var face=new IslandSurface{IsHitTestVisible=false,SharedMaterial=true};
             IslandProfilePreview.ApplySurface(face,s,false,"Top");
             var closed=new IslandProfilePreview(s,false,assistant,character).Closed(s.Width,s.Height,s.PanelWidth,face.Notch,Wave);
