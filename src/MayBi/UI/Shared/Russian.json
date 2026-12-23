@@ -3223,7 +3223,7 @@
   "Stops continuous animation and removes animated transitions.": "Останавливает непрерывную анимацию и удаляет анимированные переходы.",
   "Storage     ": "Хранение     ",
   "Storage capacity": "Емкость хранилища",
-  "Storage recovery": "Восстановление хранилища",
+  "Storage recovery": "Восстановить хранилище",
   "Stream replies for faster speech": "Поток ответов для более быстрой речи",
   "Streaming preference": "Настройки потоковой передачи",
   "Streaming replies saved · ": "Ответы на потоковую передачу сохранены · ",
@@ -12992,5 +12992,11 @@
   "Checked today at {0}¦updates": "Проверено сегодня в {0}",
   "110%": "110 %",
   "125%": "125 %",
-  "150%": "150 %"
+  "150%": "150 %",
+  "MayBi {0} · Windows {1} · {2}¦report": "MayBi {0} · Windows {1} · {2}",
+  "MayBi service: installed¦report": "Служба MayBi: установлена",
+  "MayBi service: not installed¦report": "Служба MayBi: не установлена",
+  "No crashes¦report": "Сбоев не было",
+  "Last crash: {0}¦report": "Последний сбой: {0}",
+  "The saved and copied report is more detailed: technical facts in full.¦report": "В сохранённом и скопированном отчёте подробнее: все технические сведения."
 }

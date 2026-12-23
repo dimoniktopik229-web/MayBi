@@ -45,7 +45,13 @@ public sealed partial class SettingsWindow
             if(ReferenceEquals(part,link))continue;
             if(i==0)part.Opacity=met?1:.5;else part.Visibility=met?Visibility.Visible:Visibility.Collapsed;
         }
-        badge.Opacity=met?1:.4;
+        // The picture tile turns plain grey, not a faded version of its own colour.
+        if(badge is Border tile)
+        {
+            if(!tile.Resources.Contains(NeedLine))tile.Resources[NeedLine]=tile.Background;
+            tile.Background=met?(Brush?)tile.Resources[NeedLine]:UI.Brush("#6C6C72");
+        }
+        badge.Opacity=met?1:.55;
         if(heading.Parent is Panel holder)
             foreach(UIElement other in holder.Children)
                 if(!ReferenceEquals(other,heading)){other.IsEnabled=met;other.Opacity=met?1:.45;}
