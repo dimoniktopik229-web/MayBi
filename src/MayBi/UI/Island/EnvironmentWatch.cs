@@ -80,6 +80,7 @@ public sealed partial class OverlayWindow
                 Show();ConfigureDisplayFollow();ConfigureLiveActivity();Update();RefreshActivitiesVisibility();
             }
         }
+        SyncPrivacyWatch();
         if(!gameSuppressed)CheckEnvironment();
         if (!app.DiagnosticMode && !DiagnosticRun && petWindowReactions.Observe(snapshot, screen.DeviceName) is PetCue cue)
             app.PetEvent(cue);

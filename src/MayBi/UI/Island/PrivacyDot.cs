@@ -16,35 +16,59 @@ namespace MayBi;
 public sealed partial class OverlayWindow
 {
     private readonly DispatcherTimer privacyTimer=new(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(1500)};
-    private readonly StackPanel privacyDots=new(){VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right,
-        Margin=new(0,0,-11,0),Background=Brushes.Transparent,Opacity=0,IsHitTestVisible=false};
+    private readonly TranslateTransform privacyPlace=new();
+    private readonly StackPanel privacyDots=new(){VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Left,
+        Background=Brushes.Transparent,Opacity=0,IsHitTestVisible=false};
     private DeviceUser[] deviceUsers=[];
     private bool samplingDevices;
     private int privacyVersion;
 
-    private void InitializePrivacyDot(Grid header)
+    private void InitializePrivacyDot()
     {
-        // Use the existing end padding. No auto column or space is taken from the clock or title.
-        Grid.SetColumnSpan(privacyDots,header.ColumnDefinitions.Count);Panel.SetZIndex(privacyDots,200);
-        header.Children.Add(privacyDots);
+        // Above the closed row, the preview and the panel, so the dots never fade with one of them.
+        // They use the existing side padding; no space is taken from the clock, title or pages.
+        Panel.SetZIndex(privacyDots,200);privacyDots.RenderTransform=privacyPlace;
+        visuals.Children.Add(privacyDots);
+        surface.ContourChanged+=PlacePrivacyDots;
         ToolTipService.SetInitialShowDelay(privacyDots,100);
         ToolTipService.SetShowDuration(privacyDots,int.MaxValue);
         privacyDots.MouseEnter+=(_,_)=>hoverDelay.Stop();
-        compact.MouseMove+=(_,_)=>{if(privacyDots.IsMouseOver)hoverDelay.Stop();};
+        privacyDots.MouseMove+=(_,_)=>hoverDelay.Stop();
+        // On the closed island the dots are part of the row: a click still opens the panel.
+        privacyDots.MouseLeftButtonUp+=(_,e)=>
+        {
+            if(expanded||peeking||e.Handled)return;
+            e.Handled=true;compact.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent,compact));
+        };
         privacyTimer.Tick+=ReadDevices;
         Loaded+=(_,_)=>ConfigurePrivacy();
+        IsVisibleChanged+=(_,_)=>SyncPrivacyWatch();
         app.SettingsChanged+=ConfigurePrivacy;
         Closed+=(_,_)=>{app.SettingsChanged-=ConfigurePrivacy;privacyTimer.Stop();privacyVersion++;};
+    }
+
+    private void PlacePrivacyDots()
+    {
+        if(deviceUsers.Length==0)return;
+        bool open=expanded||peeking||assistantPeeking;
+        var place=PrivacyDotPolicy.Place(surface.ActualWidth,surface.SurfaceWidth,app.Settings.Height,surface.Notch,open,privacyDots.Children.Count);
+        privacyPlace.X=place.X;privacyPlace.Y=place.Y;
     }
 
     // Isolated previews only: shows sample devices without reading the registry.
     internal ToolTip? DiagnosticDevices(DeviceUser[] users){ShowDevices(users,true);return privacyDots.ToolTip as ToolTip;}
 
+    // Devices are read only while the dots can be seen: not while the island is hidden,
+    // tucked away or masked by a game or fullscreen video.
+    private bool PrivacyWatched=>IsLoaded&&!DiagnosticRun&&!app.DiagnosticMode&&app.Settings.PrivacyDotEnabled&&PrivacyDotPolicy.Watched(IsVisible,userHidden,gameSuppressed||fullscreenMasked,IsTucked);
+    private void SyncPrivacyWatch(){if(PrivacyWatched!=privacyTimer.IsEnabled)ConfigurePrivacy();}
+
     private void ConfigurePrivacy()
     {
         privacyVersion++;
         privacyTimer.Stop();
-        if(!IsLoaded||DiagnosticRun||app.DiagnosticMode||!app.Settings.PrivacyDotEnabled)
+        // Leaving also clears the dots, so the island never comes back with an old one.
+        if(!PrivacyWatched)
         {
             ShowDevices([],true);return;
         }
@@ -61,10 +85,12 @@ public sealed partial class OverlayWindow
         bool mic=app.Settings.PrivacyDotMicrophone;
         try
         {
-            var users=await Task.Run(()=>PrivacyDotPolicy.Active(DeviceSamples(mic),mic));
+            var users=await Task.Run(()=>PrivacyDotPolicy.Active(DeviceSamples(mic),mic,DeviceProcesses.Alive));
             if(version==privacyVersion&&!deviceUsers.SequenceEqual(users))ShowDevices(users,false);
         }
         finally{samplingDevices=false;}
+        // The island came back or a setting changed during this read: its result was dropped, read again now.
+        if(version!=privacyVersion)ReadDevices(null,EventArgs.Empty);
     }
 
     private static List<DeviceUsage> DeviceSamples(bool microphone)
@@ -97,10 +123,19 @@ public sealed partial class OverlayWindow
         return result;
     }
 
+    // A slow breath, never fully dark, so the dot can be seen at any moment.
+    private void BlinkMicrophone(Border dot)
+    {
+        if(DiagnosticRun||app.DiagnosticMode||!Motion.Enabled||app.Settings.ReduceMotion||Accessibility.HighContrast)return;
+        var blink=new DoubleAnimation(1,.35,TimeSpan.FromSeconds(1)){AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}};
+        Timeline.SetDesiredFrameRate(blink,20);dot.BeginAnimation(OpacityProperty,blink);
+    }
+
     private void ShowDevices(DeviceUser[] users,bool immediate)
     {
         bool wasVisible=deviceUsers.Length!=0;
         deviceUsers=users;
+        foreach(UIElement dot in privacyDots.Children)dot.BeginAnimation(OpacityProperty,null);
         bool visible=users.Length!=0;
         privacyDots.IsHitTestVisible=visible;
         if(privacyDots.ToolTip is ToolTip old)old.IsOpen=false;
@@ -111,12 +146,14 @@ public sealed partial class OverlayWindow
             void Dot(bool camera)
             {
                 var ink=Accessibility.HighContrast?SystemColors.HighlightTextBrush:new SolidColorBrush(PrivacyDotPolicy.ColorFor(camera));
-                privacyDots.Children.Add(new Border{Width=8,Height=8,Margin=new(1),Background=ink,
+                var dot=new Border{Width=8,Height=8,Margin=new(1),Background=ink,
                     BorderBrush=Accessibility.HighContrast?SystemColors.HighlightBrush:MayFinderAppearance.Surface,
-                    BorderThickness=new(.8),CornerRadius=new(app.Settings.IslandStyle=="Graphite"?2:4)});
+                    BorderThickness=new(.8),CornerRadius=new(app.Settings.IslandStyle=="Graphite"?2:4)};
+                privacyDots.Children.Add(dot);if(!camera)BlinkMicrophone(dot);
             }
             if(users.Any(u=>u.Camera))Dot(true);
             if(users.Any(u=>u.Microphone))Dot(false);
+            PlacePrivacyDots();
             var list=new StackPanel();
             var labels=new List<string>();
             foreach(var user in users)
