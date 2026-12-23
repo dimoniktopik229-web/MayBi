@@ -260,6 +260,33 @@ internal static class WallpaperTests
             manager.TogglePause();Assert(owner.Paused&&manager.LibraryBackdrop(desktop.Displays[0].Bounds)!=null,"Manual pause discarded the shared frame.");
             manager.Stop();Assert(manager.LibraryBackdrop(desktop.Displays[0].Bounds)==null&&owner.Disposed,"Stopping wallpaper left a borrowed live decoder.");
         });
+        test("The glass lens reads the playing wallpaper and leaves still pictures to Windows",()=>
+        {
+            using var files=new Fixture();var settings=new Settings();
+            var video=WallpaperLibraryService.Import(files.File("lens.mp4"));var image=WallpaperLibraryService.Import(files.File("lens.png"));
+            settings.WallpaperLibrary.Add(video);settings.WallpaperLibrary.Add(image);
+            var desktop=new FakeDesktop();using var manager=new WallpaperController(settings,_=>{},desktop);
+            var bounds=desktop.Displays[0].Bounds;
+            Assert(manager.LensPicture(bounds)==null,"A desktop without a MayBi wallpaper has a live lens.");
+            manager.Apply(video,new[]{desktop.Displays[0]},"Fit",0);var playing=desktop.Videos.Single();
+            var drawing=new System.Windows.Media.DrawingImage(new System.Windows.Media.GeometryDrawing());playing.Shared=drawing;
+            Assert(manager.LensPicture(bounds) is {Picture:null},"The lens used a video before its first frame.");
+            playing.Opened=true;
+            Assert(manager.LensPicture(bounds) is {} lens&&ReferenceEquals(lens.Picture,drawing)&&lens.Placement=="Fit","The lens did not follow the playing video.");
+            manager.Apply(image,new[]{desktop.Displays[0]},"Fill",0);
+            Assert(manager.LensPicture(bounds)==null,"The lens ignored the Windows picture.");
+        });
+        test("Live lens frames fill the display, average pixels and fade between frames",()=>
+        {
+            var red=System.Windows.Media.Imaging.BitmapSource.Create(1,1,96,96,System.Windows.Media.PixelFormats.Bgra32,null,new byte[]{0,0,200,255},4);
+            var (pixels,width,height)=LiquidGlass.LiveFrame(red,"Fill",1,320,160);
+            Assert(width==40&&height==20&&pixels[2]>=198&&pixels[^2]>=198&&pixels[0]==0,"A filled frame left part of the display empty.");
+            var (dim,_,_)=LiquidGlass.LiveFrame(red,"Fill",.5,320,160);Assert(Math.Abs(dim[2]-100)<=2,"The lens ignored the wallpaper brightness.");
+            var (fit,_,_)=LiquidGlass.LiveFrame(red,"Fit",1,320,160);Assert(fit[2]==0&&fit[(10*40+20)*4+2]>=198,"A fitted frame lost its black sides.");
+            Assert(LiquidGlass.Halve([0,0,0,255,40,40,40,255,80,80,80,255,120,120,120,255],1,1).SequenceEqual(new byte[]{60,60,60,255}),"Pixels were not averaged.");
+            Assert(LiquidGlass.Mix([0,100,200,255],[100,100,0,255]).SequenceEqual(new byte[]{50,100,100,255}),"Frames did not meet half way.");
+            Assert(LiquidGlass.Difference([10,10,10,255],[10,10,10,255])==0&&LiquidGlass.Difference([0,0,0,255],[30,30,30,255])==30,"The difference of two frames is wrong.");
+        });
         test("Wallpaper replacement, library removal and Explorer loss release video surfaces",()=>
         {
             using var files=new Fixture();var settings=new Settings();var video=WallpaperLibraryService.Import(files.File("video.mp4"));settings.WallpaperLibrary.Add(video);var image=WallpaperLibraryService.Import(files.File("image.png"));settings.WallpaperLibrary.Add(image);var desktop=new FakeDesktop();using var manager=new WallpaperController(settings,_=>{},desktop);

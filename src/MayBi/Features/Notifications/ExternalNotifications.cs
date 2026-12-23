@@ -151,6 +151,30 @@ internal static class ExternalAppIcons
     private static readonly HashSet<string> attemptedIds=new(StringComparer.OrdinalIgnoreCase),attemptedNotifications=new(StringComparer.OrdinalIgnoreCase);
     internal static ImageSource? Get(string? appId){if(string.IsNullOrEmpty(appId))return null;lock(cache)return cache.TryGetValue(appId,out var image)?image:null;}
     internal static bool FullBleed(string? appId){if(string.IsNullOrEmpty(appId))return false;lock(cache)return fullBleed.Contains(appId);}
+    private static readonly Dictionary<string,Color?> tints=new(StringComparer.OrdinalIgnoreCase);
+    // The main color of a logo, for the light on the alert. Grey logos have none.
+    internal static Color? Tint(string? appId)
+    {
+        if(Get(appId) is not BitmapSource logo)return null;
+        lock(cache)if(tints.TryGetValue(appId!,out var known))return known;
+        var color=MainColor(logo);lock(cache)tints[appId!]=color;return color;
+    }
+    internal static Color? MainColor(BitmapSource logo)
+    {
+        var converted=new FormatConvertedBitmap(logo,PixelFormats.Bgra32,null,0);
+        int width=converted.PixelWidth,height=converted.PixelHeight;var pixels=new byte[width*height*4];converted.CopyPixels(pixels,width*4,0);
+        double r=0,g=0,b=0,weight=0;
+        for(int i=0;i<pixels.Length;i+=4)
+        {
+            int high=Math.Max(pixels[i],Math.Max(pixels[i+1],pixels[i+2])),low=Math.Min(pixels[i],Math.Min(pixels[i+1],pixels[i+2]));
+            double w=(high-low)/255d*(pixels[i+3]/255d);if(w<.18)continue;
+            b+=pixels[i]*w;g+=pixels[i+1]*w;r+=pixels[i+2]*w;weight+=w;
+        }
+        if(weight<width*height*.02)return null;
+        // Dark logos are lifted, or their light would not be seen on the island.
+        double peak=Math.Max(r,Math.Max(g,b))/weight,lift=peak<200?200/Math.Max(1,peak):1;
+        return Color.FromRgb((byte)Math.Min(255,r/weight*lift),(byte)Math.Min(255,g/weight*lift),(byte)Math.Min(255,b/weight*lift));
+    }
     // Opaque corners mean the logo already has its own background plate.
     internal static bool OpaqueCorner(BitmapSource bitmap)
     {

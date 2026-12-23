@@ -300,7 +300,7 @@ public sealed partial class App : Application
         var releaseIdentity=MayBiReleaseIdentity.TryCreate(string.IsNullOrWhiteSpace(releaseRepository)?MayBiReleaseIdentity.DefaultRepository:releaseRepository);
         ReleaseFeed=new(releaseIdentity,OfficialUpdates.InstalledVersion,Path.Combine(Store.DirectoryPath,"maybi-release-check.txt"),
             diagnosticMode && releaseIdentity!=null && Array.Exists(e.Args,a=>a=="--stage3-only")?new Stage3Diagnostics.ReleaseNetwork(releaseIdentity):null);
-        ReleaseFeed.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),Localization.Format("MayBi {0} is available. See what's new in Updates.",release.Version))));
+        ReleaseFeed.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("A new MayBi is out"),Localization.Format("Version {0}, installs in a minute",release.Version.ToString(3)),Reason:"update:available")));
         ReleaseFeed.BackgroundReleaseChecked+=()=>{_=MayBiAutoUpdate.Background(this);};
         if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
         if(!diagnosticMode && !isolatedFixture && !assistantFixture)MayBiAutoUpdate.AfterStart(this);
@@ -366,9 +366,15 @@ public sealed partial class App : Application
         }
     }
     private void RefreshAssistantTray(){PrivateDiagnostics.SetServiceState(DiagnosticService.Assistant,!Assistant.Options.Enabled?DiagnosticServiceState.Disabled:Assistant.State==AssistantState.Error?DiagnosticServiceState.Failed:Assistant.Busy?DiagnosticServiceState.Busy:DiagnosticServiceState.Ready);if(tray!=null)tray.Text=Assistant.VoiceConnected?Localization.Text("MayBi · Voice microphone on"):Assistant.WakeListening?Localization.Text("MayBi · Wake microphone on"):Assistant.WakeArmed?Localization.Text("MayBi · Wake word preparing"):Localization.Text("MayBi");}
+    internal EventReminders EventReminders {get;}=new();
+    internal void StartFocusAgain()
+    {Session.Focus.Start(Settings.FocusMinutes*60,DateTimeOffset.UtcNow,"work");SaveSession();PublishUpdate(RuntimeChange.Countdown);}
     public void CheckCountdowns()
     {
         var now=DateTimeOffset.UtcNow;Productivity?.TickTemporaryClipboard(now);bool changed=CompleteTimers(now);
+        double worked=Session.Focus.DurationSeconds;
+        if(EventReminders.Due(Calendar.Events,now) is {} soon)
+            PostNotice(new("event",Localization.Format("{0} in {1}",soon.Title,ProgressText.TimeWords((soon.Start-now).TotalSeconds)),soon.Start.ToLocalTime().ToString(Settings.Clock24Hour?"HH:mm":"h:mm tt",Localization.DisplayCulture),null,"MayBi",Reason:"event:"+soon.Id));
         var focusDeadline=Session.Focus.Deadline;
         if(Session.Focus.Complete(now))
         {
@@ -378,7 +384,7 @@ public sealed partial class App : Application
             {
                 // The break starts at the actual work deadline, even across sleep, so a long sleep never starts a fresh break.
                 var end=focusDeadline!.Value.AddMinutes(Settings.BreakMinutes);
-                if(end>now) { Session.Focus.Start((end-now).TotalSeconds,now,"break",preserveRunId:true);Session.Focus.DurationSeconds=Settings.BreakMinutes*60; PostNotice(new("focus",Localization.Text("Focus complete"),Localization.Text("Time for a short break."))); }
+                if(end>now) { Session.Focus.Start((end-now).TotalSeconds,now,"break",preserveRunId:true);Session.Focus.DurationSeconds=Settings.BreakMinutes*60; PostNotice(new("focus",Localization.Text("You can rest"),Localization.Format("Focus {0}, now a break of {1}",ProgressText.TimeWords(worked),ProgressText.TimeWords((end-now).TotalSeconds)),Reason:"focus:break")); }
                 else { Session.Focus.Reset();PostNotice(new("focus",Localization.Text("Focus session complete"),Localization.Text("Your focus session and break have finished."))); }
             }
             else { Session.Focus.Reset();PostNotice(new("focus",Localization.Text("Break finished"),Localization.Text("Ready for your next focus session."))); }

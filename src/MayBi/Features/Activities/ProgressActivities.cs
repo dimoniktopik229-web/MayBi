@@ -101,6 +101,14 @@ internal static class ProgressText
         }
         return string.Join(" · ",parts);
     }
+    internal static string TimeWords(double seconds)
+    {
+        if(seconds>=3600)return Localization.Format("{0} h {1} min",(int)(seconds/3600),(int)(seconds%3600/60));
+        bool minutes=seconds>=60;int count=Math.Max(1,(int)Math.Ceiling(minutes?seconds/60:seconds));
+        int form=Localization.Language!="ru"?(count==1?0:3):count%100 is >=11 and <=14?2:(count%10) switch{1=>0,2 or 3 or 4=>1,_=>2};
+        string[] words=minutes?["{0} minute","{0} minutes (few)","{0} minutes (many)","{0} minutes"]:["{0} second","{0} seconds (few)","{0} seconds (many)","{0} seconds"];
+        return Localization.Format(words[form],count);
+    }
     // Uses the unit of the total, so "41.2 of 65 GB" never mixes units.
     private static string BytesIn(long value,long total)
     {
