@@ -28,7 +28,7 @@ internal sealed class WorkshopSceneFrames : IDisposable
         IReadOnlyDictionary<string, JsonElement>? properties = null, double? diagnosticEpochMilliseconds = null,
         bool liveProperties = false)
     {
-        if (!WallpaperRenderOptions.IsSupportedFrame(width,height) || fps is < 1 or > 60)
+        if (!WallpaperRenderOptions.IsSupportedFrame(width,height) || fps is < 1 or > 120)
             throw new ArgumentOutOfRangeException(nameof(width), "Unsupported scene frame size or rate.");
         string propertyJson = SerializeProperties(properties);
         // A live scene keeps stdin open for later changes, so it sends a first object even when empty.

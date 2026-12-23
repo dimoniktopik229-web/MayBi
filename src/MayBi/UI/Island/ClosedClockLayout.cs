@@ -32,4 +32,13 @@ internal static class ClosedClockLayout
         if(slot==ClosedClockSlot.Center){double room=Math.Max(0,(header-clock)/2-12);return (room>=70,true,room);}
         double centered=Math.Max(0,header-2*Math.Max(60,clock+10));return (centered>=80,false,centered);
     }
+    // The weather (sign and degrees) is short: it stands at the edge across from the clock, so an ordinary
+    // narrow island has room for it where the centered date does not fit. The character keeps its place at the right.
+    internal static (bool Visible,bool Leading,double MaxWidth) Weather(ClosedClockSlot slot,double header,double clock,double character,double needed)
+    {
+        double room=Math.Max(0,slot==ClosedClockSlot.Center?(header-clock)/2-12:header-character-clock-12);
+        return (room>=needed,slot!=ClosedClockSlot.Leading,room);
+    }
+    // An 18 px sign, two spaces and the degrees.
+    internal static double WeatherWidth(string degrees,double textScale)=>18+(8+degrees.Length*7.5)*textScale;
 }
