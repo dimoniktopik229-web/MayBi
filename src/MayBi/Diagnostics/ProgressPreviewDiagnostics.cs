@@ -98,11 +98,13 @@ internal static class ProgressPreviewDiagnostics
     private static async Task Recording(App app,OverlayWindow overlay,string directory,Action<string,bool> check)
     {
         string before=ContentPlaces.Of(app.Settings,"record");ContentPlaces.Set(app.Settings,"record",ContentPlaces.Island);double width=app.Settings.Width;
+        // Need() has just asked every part for its full width, tabular figures included.
+        static bool Whole(RecordingBar bar){bar.Need();return bar.Children.OfType<FrameworkElement>().All(part=>part.ActualWidth+part.Margin.Left+part.Margin.Right+1>=part.DesiredSize.Width);}
         async Task Picture(string name,RecordingState state)
         {
             app.Tools.DiagnosticRecording(state);app.PublishUpdate(RuntimeChange.All);await Task.Delay(900);
             var bar=overlay.RecordingControls;
-            check("The recording controls stand on the island: "+name,overlay.RecordingOnIsland&&bar is {IsVisible:true}&&bar.ActualWidth+1>=bar.Need()&&!Diagnostics.Descendants(bar).OfType<TextBlock>().Any(text=>text.IsVisible&&Trimmed(text)));
+            check("The recording controls stand on the island: "+name,overlay.RecordingOnIsland&&bar is {IsVisible:true}&&bar.ActualWidth+1>=bar.Need()&&Whole(bar));
             Save(overlay,Path.Combine(directory,"recording-"+name+".png"));
         }
         await Picture("running",new("00:42",false,"1080p · 30",true,true));
