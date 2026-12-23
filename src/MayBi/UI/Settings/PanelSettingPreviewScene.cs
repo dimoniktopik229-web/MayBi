@@ -836,7 +836,8 @@ internal static partial class PanelSettingPreviewScene
             MayStageWindow.PageHeight-MayStageWindow.CardGap);
         // On the page-limit row use a roomy desktop so the configured
         // limit, rather than the Stage height, determines the page count.
-        if(paginate)budget=2040;
+        // The page's own picture (mockup v3-9) keeps the chosen size and shrinks as a whole, so the thumbnails stay readable.
+        if(paginate||key==StagePageKey)budget=2040;
         double max=MayStagePolicy.AdaptiveSize(s.MayStagePreviewSize,budget,Math.Min(entries.Length,s.MayStageMaxCards),shared.MayStageAutoSize);
         double groupWidth=Math.Min(availableWidth,Math.Max(272,max*1.65+2*MayStageWindow.GroupPadding+MayStageWindow.GroupCardGap));
         double groupPreviewSize=Math.Max(1,Math.Min(max*.82,(groupWidth-2*MayStageWindow.GroupPadding-MayStageWindow.GroupCardGap)/2));
@@ -897,7 +898,7 @@ internal static partial class PanelSettingPreviewScene
         }
 
         host.Height=Math.Max(1,height);
-        double factor=paginate?Math.Min(scale,(work.Height-16)/host.Height):scale;
+        double factor=paginate||key==StagePageKey?Math.Min(scale,(work.Height-16)/host.Height):scale;
         host.RenderTransform=new ScaleTransform(factor,factor);
         var bounds=DockPlacement.Place(work,host.Width*factor,host.Height*factor,s.MayStageEdge,8*factor);
         if(sampleWindow&&(key=="MayStageEdge"||key=="MayStageEnabled"))

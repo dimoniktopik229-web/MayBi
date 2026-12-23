@@ -253,13 +253,13 @@ public sealed partial class SettingsWindow
         TextBlock Snore(double size,double x,double y)=>new(){Text="z",FontSize=size,FontWeight=FontWeights.Bold,Foreground=new SolidColorBrush(Color.FromRgb(196,212,255)),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,RenderTransform=new TranslateTransform(x,y),IsHitTestVisible=false};
         var snore=new Grid{IsHitTestVisible=false,Children={Snore(34,100,-112),Snore(26,122,-132),Snore(18,140,-148)}};
-        var glow=new GradientStop(Color.FromArgb(54,255,214,170),0);var glowEnd=new GradientStop(Color.FromArgb(8,255,214,170),1);
+        var glow=new GradientStop(Color.FromArgb(110,255,214,170),0);var glowEnd=new GradientStop(Color.FromArgb(14,255,214,170),1);
         void Show(string group)
         {
             petTab=group;
             bool night=group=="sleep";
             orb.Asleep=night;dark.Visibility=snore.Visibility=night?Visibility.Visible:Visibility.Collapsed;
-            glow.Color=night?Color.FromArgb(120,120,160,255):Color.FromArgb(54,255,214,170);glowEnd.Color=night?Color.FromArgb(10,120,160,255):Color.FromArgb(8,255,214,170);
+            glow.Color=night?Color.FromArgb(120,120,160,255):Color.FromArgb(110,255,214,170);glowEnd.Color=night?Color.FromArgb(10,120,160,255):Color.FromArgb(14,255,214,170);
             Describe();
             if(group=="reactions")orb.PlayPetCue(PetCue.Menu);else if(group=="scenes")orb.PlayPetCue(PetCue.IdlePlay);
             foreach(var pair in groups)pair.Value.Visibility=pair.Key==group?Visibility.Visible:Visibility.Collapsed;
@@ -349,9 +349,11 @@ public sealed partial class SettingsWindow
             Width=300,Height=42,Fill=fill,Stroke=edge,StrokeThickness=edge==null?0:1,IsHitTestVisible=false,
             VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,bottom)
         };
-        var side=Disc(52,new SolidColorBrush(Color.FromRgb(44,38,36)),null);
-        var rim=new Rectangle{Width=300,Height=14,Fill=side.Fill,IsHitTestVisible=false,VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,73)};
-        var top=Disc(66,new LinearGradientBrush(Color.FromRgb(120,104,94),Color.FromRgb(74,66,62),90),new SolidColorBrush(Color.FromArgb(150,242,160,124)));
+        // Mockup v3-4: a thick disc that throws its own shadow on the floor.
+        var side=Disc(44,new SolidColorBrush(Color.FromRgb(46,39,37)),null);
+        side.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=34,ShadowDepth=10,Direction=270,Opacity=.75,Color=Colors.Black};
+        var rim=new Rectangle{Width=300,Height=22,Fill=side.Fill,IsHitTestVisible=false,VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,65)};
+        var top=Disc(66,new LinearGradientBrush(Color.FromRgb(142,122,110),Color.FromRgb(82,72,68),90),new SolidColorBrush(Color.FromArgb(190,242,176,140)));
         if(Accessibility.HighContrast)light.Visibility=Visibility.Collapsed;
         return (light,side,rim,top);
     }

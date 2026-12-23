@@ -81,12 +81,12 @@ internal static class PetStudio
         bool light=MayFinderAppearance.Light;
         return new RadialGradientBrush
         {
-            GradientOrigin=new(.51,.48),Center=new(.51,.48),RadiusX=.72,RadiusY=.69,
+            GradientOrigin=new(.5,.34),Center=new(.5,.34),RadiusX=.68,RadiusY=.8,
             GradientStops=
             {
-                new((Color)ColorConverter.ConvertFromString(light?"#F5ECE1":"#3A302D"),0),
-                new((Color)ColorConverter.ConvertFromString(light?"#E5DED6":"#282527"),.6),
-                new((Color)ColorConverter.ConvertFromString(light?"#DAD6D3":"#212124"),1)
+                new((Color)ColorConverter.ConvertFromString(light?"#F5ECE1":"#6E5043"),0),
+                new((Color)ColorConverter.ConvertFromString(light?"#E5DED6":"#3A2D2A"),.58),
+                new((Color)ColorConverter.ConvertFromString(light?"#DAD6D3":"#1D1A1C"),1)
             }
         };
     }

@@ -148,7 +148,9 @@ public sealed partial class SettingsWindow
     {
         if(desktopOverviewScene==null)
         {
-            var desk=CardDesktopScene(CardDesktopHeight);
+            // Mockup v3-10: the caption and the preview buttons stand in a dark strip above the screen, clear of the capsules.
+            const double strip=52;
+            var desk=CardDesktopScene(CardDesktopHeight-strip);
             desk.OwnElement=true;
             desk.Decorate=(layer,s)=>
             {
@@ -156,7 +158,9 @@ public sealed partial class SettingsWindow
                 finderStage.Highlight(finderHighlight);
             };
             desk.Paint(Draft);
-            desktopOverviewScene=Framed(desk);
+            var frame=Framed(desk);
+            frame.Padding=new(0,strip,0,0);frame.Background=UI.Brush("#16171C");
+            desktopOverviewScene=frame;
         }
         appearancePreviewBody.Child=desktopOverviewScene;
         FinderCaption();

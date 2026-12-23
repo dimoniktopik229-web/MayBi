@@ -231,7 +231,7 @@ public sealed partial class SettingsWindow
                 ()=>{CursorSets.Shuffle();Choose(CursorSets.RandomStyle);})
         }};
 
-        var (light,side,rim,top)=Podium(new GradientStop(Color.FromArgb(54,255,214,170),0),new GradientStop(Color.FromArgb(8,255,214,170),1));
+        var (light,side,rim,top)=Podium(new GradientStop(Color.FromArgb(110,255,214,170),0),new GradientStop(Color.FromArgb(14,255,214,170),1));
         void Stand(FrameworkElement part,double x,double bottom)
         {
             part.HorizontalAlignment=HorizontalAlignment.Center;part.VerticalAlignment=VerticalAlignment.Bottom;part.Margin=new(0,0,0,bottom);part.RenderTransform=new TranslateTransform(x,0);

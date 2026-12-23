@@ -24,7 +24,7 @@ internal static partial class PanelSettingPreviewScene
         PlaceFinderVisual(canvas,visual,at,1);
     }
 
-    internal static void DrawStageOn(Canvas canvas,Settings shared,IMayDockSurfaceSettings surface,double scale=.75)
+    internal static void DrawStageOn(Canvas canvas,Settings shared,IMayDockSurfaceSettings surface,double scale=1)
     {
         DrawStage(canvas,StagePageKey,shared,surface,drawDesktop:false,previewScale:scale);
         foreach(var child in canvas.Children.OfType<FrameworkElement>())
