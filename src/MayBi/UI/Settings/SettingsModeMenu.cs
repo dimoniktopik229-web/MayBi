@@ -198,11 +198,12 @@ public sealed partial class SettingsWindow
         }
     }
 
-    private bool GamingMode=>Draft.EcoMode&&Draft.HideFullscreen;
+    private bool GamingMode=>Draft.EcoMode&&Draft.GameBoostEnabled&&Draft.HideFullscreen;
 
     private void SetGamingMode(bool gaming)
     {
-        if(gaming==GamingMode){paintModeBar?.Invoke();return;}
+        // "Normal" still has something to switch off when only part of the gaming set is on.
+        if(gaming?GamingMode:!Draft.EcoMode&&!Draft.GameBoostEnabled){paintModeBar?.Invoke();return;}
         Draft.EcoMode=gaming;Draft.GameBoostEnabled=gaming;
         if(gaming)Draft.HideFullscreen=true;
         Save();Navigate(current);
