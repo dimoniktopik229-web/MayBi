@@ -213,8 +213,8 @@ public sealed partial class SettingsWindow
         AutomationProperties.SetAutomationId(choice,"notice-place:"+kind);
         noticePlacesShown.Add(()=>{choice.SelectedIndex=Array.IndexOf(places,NoticePlaceOf(s,kind));Draw();});
         FrameworkElement foot;
-        if(narrow){choice.Margin=new(0,10,0,0);foot=new StackPanel{Children={name,choice}};}
-        else foot=RowLayout(name,choice,inset:0);
+        if(narrow){ShowSegments(choice);choice.Margin=new(0,10,0,0);choice.HorizontalAlignment=HorizontalAlignment.Left;foot=new StackPanel{Children={name,choice}};}
+        else foot=RowLayout(name,choice,inset:0,title:128);
         foot.Margin=new(14,10,14,12);
         var tile=new Border{CornerRadius=new(18),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=SettingsTheme.CardRaised,Padding=new(2),Margin=new(0,0,10,10),
             Child=new StackPanel{Children={frame,foot}}};
@@ -384,7 +384,7 @@ public sealed partial class SettingsWindow
                 });
                 AutomationProperties.SetName(choice,caption);AutomationProperties.SetAutomationId(choice,"notification-app:"+name);
                 var row=new Border{CornerRadius=new(10),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=SettingsTheme.CardRaised,Padding=new(14,7,10,7),Margin=new(0,0,0,8),MinHeight=50,
-                    Child=RowLayout(heading,choice,inset:42)};
+                    Child=RowLayout(heading,choice,inset:42,pills:true)};
                 MayFinderAppearance.Preserve(row);
                 rows.Children.Add(row);
             }
@@ -588,7 +588,7 @@ public sealed partial class SettingsWindow
         var row=new DockPanel{Margin=new(32,0,28,0),LastChildFill=false};
         void Add(FrameworkElement part,Dock side,Thickness margin){part.Margin=margin;part.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(part,side);row.Children.Add(part);}
         bool quiet=source.QuietHours;
-        if(quiet)Add(Icons.Create("moon",14,ink),Dock.Left,new(0,0,8,0));
+        if(quiet)Add(Icons.Create("sleep",14,ink),Dock.Left,new(0,0,8,0));
         var words=UI.Text(quiet?Localization.Format("Quiet until {0}¦island",QuietHour(source.QuietEnd)):DateTime.Now.ToString("t",Localization.DisplayCulture),12.5,ink);words.FontWeight=FontWeights.Bold;words.TextWrapping=TextWrapping.NoWrap;
         Add(words,Dock.Left,new(0));
         if(app.Assistant.Options.Enabled&&app.Assistant.Options.IslandCharacter)
@@ -611,7 +611,7 @@ public sealed partial class SettingsWindow
                 Color Tone(int value,byte alpha=255)=>Color.FromArgb(alpha,(byte)(value>>16),(byte)(value>>8),(byte)value);
                 var all=new Rect(0,0,910,240);
                 dc.PushClip(new RectangleGeometry(all));
-                dc.DrawRectangle(new LinearGradientBrush(new GradientStopCollection{new(Tone(0x040A26),0),new(Tone(0x0B2A6B),.55),new(Tone(0x1D57A8),1)},new Point(.1,0),new Point(.6,1)),null,all);
+                dc.DrawRectangle(new LinearGradientBrush(new GradientStopCollection{new(Tone(0x040A26),0),new(Tone(0x08184A),.55),new(Tone(0x123B80),1)},new Point(.1,0),new Point(.6,1)),null,all);
                 // The pale band of the galaxy crosses the sky.
                 dc.PushTransform(new RotateTransform(-16,455,120));
                 dc.DrawEllipse(new RadialGradientBrush(Tone(0x8FB8FF,70),Tone(0x8FB8FF,0)),null,new Point(520,130),520,72);
@@ -762,7 +762,7 @@ internal sealed class QuietBand:Grid
         {
             shade.Height=BandHeight;shade.Background=Accessibility.HighContrast?SystemColors.HighlightBrush:new SolidColorBrush(Color.FromArgb(0x9C,0x0A,0x0E,0x2A));canvas.Children.Add(shade);
         }
-        var moon=Icons.Create("moon",12,Accessibility.HighContrast?SystemColors.HighlightTextBrush:Brushes.White);moon.VerticalAlignment=VerticalAlignment.Center;moon.Margin=new(0,0,6,0);
+        var moon=Icons.Create("sleep",12,Accessibility.HighContrast?SystemColors.HighlightTextBrush:Brushes.White);moon.VerticalAlignment=VerticalAlignment.Center;moon.Margin=new(0,0,6,0);
         var word=UI.Text(Localization.Text("Quiet¦band"),12,Accessibility.HighContrast?SystemColors.HighlightTextBrush:Brushes.White);word.FontWeight=FontWeights.SemiBold;
         label=new(){Orientation=Orientation.Horizontal,Height=BandHeight,IsHitTestVisible=false,Children={moon,word}};
         word.VerticalAlignment=VerticalAlignment.Center;canvas.Children.Add(label);

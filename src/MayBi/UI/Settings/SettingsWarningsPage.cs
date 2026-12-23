@@ -43,7 +43,6 @@ public sealed partial class SettingsWindow
                 }},
                 CardRow("Stay silent in quiet hours¦warnings","The hours are set on the page “Notifications”.¦warnings",GestureSwitch("Stay silent in quiet hours¦warnings",s.SmartWarningsFollowQuiet,on=>s.SmartWarningsFollowQuiet=on)))
         }}}));
-        page.Children.Add(CompactReset(()=>ResetPreferences(current),"category-reset"));
         ShowNoticeStage();
     }
 }

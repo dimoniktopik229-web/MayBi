@@ -20,6 +20,7 @@ internal sealed class WidgetDesk
     private readonly Canvas lines=new(){IsHitTestVisible=false};
     private readonly Canvas things=new();
     private readonly TextBlock where=UI.Text("",12.5,Brushes.White);
+    private readonly Border chip;
     private readonly Action changed;
     private readonly Action<CustomWidgetDefinition> picked;
     private Settings settings=new();
@@ -33,7 +34,7 @@ internal sealed class WidgetDesk
         field.Children.Add(lines);field.Children.Add(things);
         var fit=new Viewbox{Child=field,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top};
         where.FontWeight=FontWeights.SemiBold;where.TextWrapping=TextWrapping.NoWrap;
-        var chip=new Border{Child=where,CornerRadius=new(11),Padding=new(12,6,12,7),Margin=new(10),IsHitTestVisible=false,
+        chip=new Border{Child=where,CornerRadius=new(11),Padding=new(12,6,12,7),Margin=new(10),IsHitTestVisible=false,
             HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,Background=UI.Brush("#D815181D"),BorderBrush=UI.Brush("#2EFFFFFF"),BorderThickness=new(.8)};
         MayFinderAppearance.Preserve(chip);MayFinderAppearance.Preserve(field);
         Scene=new CardScene(fit,chip){Background=Brushes.Transparent,OwnCaption=true};
@@ -134,6 +135,12 @@ internal sealed class WidgetDesk
         }
         foreach(var widget in s.CustomIslandWidgets.Where(item=>item.Enabled&&!ReferenceEquals(item,chosen)))Draw(widget,false);
         if(chosen is {Blocks.Count:>0})Draw(chosen,true);
+        // The name of the screen steps down when something stands in its corner.
+        chip.Measure(new(double.PositiveInfinity,double.PositiveInfinity));
+        double share=FieldHeight/CardScene.DesignHeight;
+        var corner=new Rect(0,0,chip.DesiredSize.Width*share,chip.DesiredSize.Height*share);
+        bool taken=things.Children.OfType<FrameworkElement>().Any(part=>corner.IntersectsWith(new(Canvas.GetLeft(part)+5,Canvas.GetTop(part)+5,part.Width-10,part.Height-10)));
+        chip.HorizontalAlignment=taken?HorizontalAlignment.Right:HorizontalAlignment.Left;chip.VerticalAlignment=taken?VerticalAlignment.Bottom:VerticalAlignment.Top;
 
         void Draw(CustomWidgetDefinition widget,bool mark)
         {

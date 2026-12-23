@@ -1,7 +1,4 @@
-Cursors
 WidgetBuilder
-Wallpapers
-DesktopTools
 Audio
 Notifications
 SmartWarnings

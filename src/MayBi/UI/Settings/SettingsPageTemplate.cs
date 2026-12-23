@@ -195,7 +195,7 @@ public sealed partial class SettingsWindow
     }
 
     // Name on the left, control on the right; the control moves under the name when there is no room.
-    private static Grid RowLayout(FrameworkElement heading,FrameworkElement? control,bool below=false,double inset=RowTextInset)
+    private static Grid RowLayout(FrameworkElement heading,FrameworkElement? control,bool below=false,double inset=RowTextInset,double title=170,bool pills=false)
     {
         var layout=new Grid();
         layout.ColumnDefinitions.Add(new());layout.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
@@ -206,7 +206,7 @@ public sealed partial class SettingsWindow
         double preferred=control.Width;
         if(control is ComboBox choice)
         {
-            if(SegmentWidth(choice) is {} segments){ShowSegments(choice);preferred=segments;}
+            if(SegmentWidth(choice,pills) is {} segments){ShowSegments(choice);preferred=segments;}
             else choice.Width=preferred=double.IsNaN(preferred)?230:preferred;
         }
         else if(double.IsNaN(preferred))
@@ -224,7 +224,7 @@ public sealed partial class SettingsWindow
         void Place()
         {
             double scale=Accessibility.TextScale;
-            bool fits=!below&&(layout.ActualWidth<=0||layout.ActualWidth>=(inset+170)*scale+Math.Min(preferred*scale,340*scale));
+            bool fits=!below&&(layout.ActualWidth<=0||layout.ActualWidth>=(inset+title)*scale+Math.Min(preferred*scale,340*scale));
             if(beside==fits)return;
             beside=fits;
             Grid.SetColumnSpan(heading,fits?1:2);

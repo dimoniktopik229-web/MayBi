@@ -398,6 +398,8 @@ public sealed partial class SettingsWindow
             if(section!=null)ExpandSettingSection(item.Section);
             var inputs=SettingTree((DependencyObject?)section??page).OfType<Control>();
             var target=inputs.FirstOrDefault(c=>item.Control.Length>0 && UI.Identity(c)==item.Control);
+            // Two cards may share one section name, so the rest of the page is looked through as well.
+            if(target==null&&item.Control.Length>0)target=SettingTree(page).OfType<Control>().FirstOrDefault(c=>UI.Identity(c)==item.Control);
             if(target==null && item.Control.Length>0 && item.Category is ("Notifications" or "Performance"))
                 target=inputs.FirstOrDefault(c=>AutomationProperties.GetName(c)==Localization.Text(item.Control));
             if(target!=null)
@@ -409,7 +411,7 @@ public sealed partial class SettingsWindow
                 if(item.Category is "Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory && item.Control.StartsWith("appearance-row:",StringComparison.Ordinal))SelectAppearanceRow(item.Control["appearance-row:".Length..]);
                 for(DependencyObject? node=target;node!=null;node=node is Visual?VisualTreeHelper.GetParent(node):LogicalTreeHelper.GetParent(node))if(node is Expander expander)expander.IsExpanded=true;
                 // Collapsed Expander content is logical before it is realized visually.
-                foreach(var expander in SettingTree((DependencyObject?)section??page).OfType<Expander>().Where(x=>SettingTree(x).Contains(target)))expander.IsExpanded=true;
+                foreach(var expander in SettingTree(page).OfType<Expander>().Where(x=>SettingTree(x).Contains(target)))expander.IsExpanded=true;
                 string previewPrefix=item.Category.ToLowerInvariant()+"-row:";
                 if(UsesGeometryPage(item.Category)&&item.Control.StartsWith(previewPrefix,StringComparison.Ordinal))
                     illustratedPreview?.Invoke(item.Control[previewPrefix.Length..],true);

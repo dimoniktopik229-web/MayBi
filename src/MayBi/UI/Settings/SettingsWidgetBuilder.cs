@@ -420,7 +420,8 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetAutomationId(tile,"note-look:"+id);tiles.Add((tile,id));looks.Children.Add(tile);
         }
         var look=CardBlock("Look of a note","The choice works when the notes are on.",looks);
-        void Available(){look.IsEnabled=s.FloatingNoteEnabled;look.Opacity=s.FloatingNoteEnabled?1:.45;}
+        var need=SettingTree(look).OfType<TextBlock>().First(part=>part.Text==Localization.Text("The choice works when the notes are on."));
+        void Available(){look.IsEnabled=s.FloatingNoteEnabled;look.Opacity=s.FloatingNoteEnabled?1:.45;need.Visibility=s.FloatingNoteEnabled?Visibility.Collapsed:Visibility.Visible;}
         Available();
         return new StackPanel{Children=
         {

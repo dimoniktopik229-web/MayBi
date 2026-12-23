@@ -332,7 +332,7 @@ public sealed partial class SettingsWindow
         var surface=new IslandSurface{IsHitTestVisible=false,SharedMaterial=true,Width=size.Width,Height=size.Height};
         IslandProfilePreview.ApplySurface(surface,s,closed,"Top");
         surface.BeginUpdate();surface.SurfaceWidth=size.Width;surface.SurfaceHeight=size.Height;surface.EndUpdate();surface.Refresh();
-        var content=fill(surface);content.Clip=surface.Contour;
+        var content=new Grid{Children={fill(surface)},Clip=surface.Contour};
         var island=new Grid{Width=size.Width,Height=size.Height,IsHitTestVisible=false,Children={surface,content}};
         if(!closed)surface.AlbumTint=IslandMockupStyle.ApplyColors(island.Resources,s.AlbumAccent?MusicCover.Primary:null);
         return (island,size);

@@ -108,10 +108,10 @@ public sealed partial class SettingsWindow
     }
 
     // Two to four short words, or five numbers, fit side by side; longer lists stay dropdowns.
-    private static double? SegmentWidth(ComboBox box)
+    private static double? SegmentWidth(ComboBox box,bool five=false)
     {
         var words=box.Items.OfType<object>().Select(item=>(item is ComboBoxItem own?own.Content:item) as string).ToArray();
-        if(words.Length is <2 or >5||words.Any(word=>word==null)||words.Length==5&&words.Any(word=>Localization.Text(word!).Length>4))return null;
+        if(words.Length is <2 or >5||words.Any(word=>word==null)||words.Length==5&&!five&&words.Any(word=>Localization.Text(word!).Length>4))return null;
         double width=words.Sum(word=>Localization.Text(word!).Length*7.2+30)+10;
         return width<=430?width:null;
     }
