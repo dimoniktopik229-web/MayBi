@@ -26,7 +26,7 @@ public sealed partial class OverlayWindow
         noticeEdge.Visibility=waiting && !expanded && !peeking && !ProgressStripVisible?Visibility.Visible:Visibility.Collapsed;
     }
     internal bool ManuallyHidden=>userHidden;
-    internal bool NotificationBusy=>NoticeHeld || expanded || peeking || FeedbackVisible || fileDragActive || PeekInteractionActive || PointerInside();
+    internal bool NotificationBusy=>NoticeHeld || expanded || peeking || FeedbackVisible || fileDragActive || PeekInteractionActive || NoticeWindowOpen || PointerInside();
     internal void RefreshNotice()
     {
         if(!IsLoaded)return;
@@ -43,6 +43,8 @@ public sealed partial class OverlayWindow
         // When the head is removed outside this card, its actions must not
         // continue operating on whatever notice follows it in the queue.
         if(noticeShowing && noticeRevision!=app.Notifications.CurrentRevision)Collapse();
+        if(NoticeWindowOpen && noticeWindow!.Revision!=app.Notifications.CurrentRevision)noticeWindow.Dismiss();
+        if(NoticeBannerOpen||NoticeWindowOpen)RefreshNoticeStack();
         QueueNoticeBanner();
         // Never replace controls under a pointer, keyboard editor, or active drag.
         app.PublishUpdate(RuntimeChange.Clock);
@@ -51,7 +53,7 @@ public sealed partial class OverlayWindow
     {
         noticeShowing=false;noticeRevision=0;bannerShowing=false;bannerTimer.Stop();surface.Reading=false;
         if(noticeCard!=null)visuals.Children.Remove(noticeCard);
-        noticeCard=null;noticeQueue=null;noticeRepeats=null;noticeNext=null;
+        noticeCard=null;banner=null;noticeStack.Children.Clear();noticeQueue=null;noticeRepeats=null;noticeNext=null;
     }
 
     private void AddNoticeRepeats(DockPanel header)
@@ -63,16 +65,16 @@ public sealed partial class OverlayWindow
         DockPanel.SetDock(noticeRepeats,Dock.Right);header.Children.Add(noticeRepeats);
     }
 
-    private void PresentNoticeCard(Border card,double width)
+    // Without a gap the card is the whole island: its light reaches the edges and the contour cuts it.
+    private void PresentNoticeCard(Border card,double width,double gap=8)
     {
-        const double gap=8;
-        card.Width=width-2*(gap+(surface.Notch?IslandMockupStyle.Shoulder:0));
+        card.Width=gap>0?width-2*(gap+(surface.Notch?IslandMockupStyle.Shoulder:0)):width;
         card.Margin=new(0,gap,0,gap);
         card.VerticalAlignment=VerticalAlignment.Top;
         card.HorizontalAlignment=HorizontalAlignment.Center;
         noticeCard=card;
         // No plate inside the island: a second, darker card with a grey rim read as a black box.
-        if(!Accessibility.HighContrast)card.Background=Brushes.Transparent;
+        if(gap>0&&!Accessibility.HighContrast)card.Background=Brushes.Transparent;
         surface.Reading=true;
         visuals.Children.Add(card);compact.IsHitTestVisible=false;compact.Opacity=0;Show();Dimensions();
         motion.Go(surface,IslandSurface.SurfaceWidthProperty,width,app.Settings.AnimationMs);

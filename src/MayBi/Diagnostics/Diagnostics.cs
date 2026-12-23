@@ -183,9 +183,10 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--mayfinder-composition-only")){await MayFinderCompositionDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--attention-preview-only")){await Task.Delay(800);await AttentionPreviewDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--widget-look-preview-only")){await Task.Delay(800);await WidgetLookPreviewDiagnostics.Run(app,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--notice-preview-only")){await Task.Delay(800);await NoticePreviewDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--glass-preview-only")){await GlassPreviewDiagnostics.Run(app.Settings,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--frame-glow-preview-only")){await FrameGlowPreviewDiagnostics.Run(app.Settings,directory,Check);return;}
-            if(Environment.GetCommandLineArgs().Contains("--liquid-glass-preview-only")){await LiquidGlassPreviewDiagnostics.Run(directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--liquid-glass-preview-only")){await LiquidGlassPreviewDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--monitoring-panels-preview-only")){await Task.Delay(800);await MonitoringPanelPreviewDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--mayfinder-only")){await MayFinderDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--phone-link-routes-live")){await PhoneLinkLiveRouteDiagnostics.Run(app,Check);return;}

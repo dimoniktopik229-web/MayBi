@@ -71,6 +71,8 @@
     <EmbeddedResource Include="..\..\licenses\LYRICS-LANGUAGE-LICENSE.txt" LogicalName="MayBi.LYRICS-LANGUAGE-LICENSE.txt" />
     <EmbeddedResource Include="Assets\lyrics-languages.profile.xml.gz" LogicalName="MayBi.LyricsLanguages" />
     <EmbeddedResource Include="Assets\maydock-categories.tsv.gz" LogicalName="MayBi.MayDockCategories" />
+    <EmbeddedResource Include="Assets\cursor-sets.zip" LogicalName="MayBi.CursorSets" />
+    <EmbeddedResource Include="..\..\licenses\CURSOR-SETS-LICENSES.txt" LogicalName="MayBi.CURSOR-SETS-LICENSES.txt" />
     <EmbeddedResource Include="..\..\licenses\FILES-SHELL-SELECTION-LICENSE.txt" LogicalName="MayBi.FILES-SHELL-SELECTION-LICENSE.txt" />
     <EmbeddedResource Include="..\..\licenses\WINGET-INDEX-LICENSE.txt" LogicalName="MayBi.WINGET-INDEX-LICENSE.txt" />
   </ItemGroup>
