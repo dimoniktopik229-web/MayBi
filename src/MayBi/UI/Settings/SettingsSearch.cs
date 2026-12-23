@@ -161,6 +161,7 @@ public sealed partial class SettingsWindow
         Add("Keep the actions¦history","OrganizationTools","Local activity history","Activity history retention","retention days хранить действия дней");
         Add("Remember notifications¦history","OrganizationTools","Saved notification history","Save notification history on this PC","notification history помнить уведомления");
         Add("Keep the notifications¦history","OrganizationTools","Saved notification history","Notification history retention","retention days хранить уведомления дней");
+        Add("In these programs too¦frameglow","FrameGlow","When to step aside","Add a program the light hides in","glow excluded programs подсветка программы исключения");
         Add("Make the music quieter when you speak¦tools","DesktopTools","Microphone ducking","Enable microphone ducking","ducking microphone приглушение музыка тише разговор микрофон");
         Add("Music volume meanwhile¦tools","DesktopTools","Microphone ducking","Music volume during speech","ducking volume громкость при разговоре");
         Add("Smooth transition¦tools","DesktopTools","Microphone ducking","Smooth transition","ducking fade плавный переход");

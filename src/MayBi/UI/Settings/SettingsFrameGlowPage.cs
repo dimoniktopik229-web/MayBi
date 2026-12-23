@@ -113,7 +113,9 @@ public sealed partial class SettingsWindow
         pauses.Children.Add(PauseTile("Hide during games and in Gaming mode","Games¦frameglow","The light hides",PausePicture("game"),s.FrameGlowPauseGames,on=>s.FrameGlowPauseGames=on));
         pauses.Children.Add(PauseTile("Stand still on battery power","On battery¦frameglow","The light stands still but stays on",PausePicture("battery"),s.FrameGlowStillOnBattery,on=>s.FrameGlowStillOnBattery=on));
         pauses.Children.Add(PauseTile("Hide the glow from screenshots and screen sharing","Screenshots and screen sharing¦frameglow","There will be no light on them",PausePicture("shot"),s.FrameGlowHideFromCapture,on=>s.FrameGlowHideFromCapture=on));
-        var aside=TaggedCard("When to step aside",PageCard("When not to disturb¦frameglow",CardBlock("Hide or stop the light¦frameglow","",pauses)));
+        var aside=TaggedCard("When to step aside",PageCard("When not to disturb¦frameglow",CardBlock("Hide or stop the light¦frameglow","",pauses),
+            CardBlock("In these programs too¦frameglow","",ProgramChips("Add a program the light hides in",s.FrameGlowExcludedApps,
+                shortcut=>shortcut.AppId!=null?null:WorkspaceService.MatchExecutable(shortcut.Target),program=>(ProgramTitle(program),new Shortcut{Name=ProgramTitle(program),Target=program})))));
         page.Children.Add(aside);cards.Add(aside);
         Paint();ShowState();
 
