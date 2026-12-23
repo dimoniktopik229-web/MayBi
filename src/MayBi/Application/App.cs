@@ -292,6 +292,7 @@ public sealed partial class App : Application
             FocusDim=new FocusDimController(this);SettingsChanged+=FocusDim.SettingsChanged;
             Sounds=new UiSounds(this);
             FrameGlow=new FrameGlowController(this,overlay!,MayFinder);SettingsChanged+=FrameGlow.SettingsChanged;
+            Wallpapers.GameScreen=WallpaperGameScreen;
             WallpaperRotation=new WallpaperRotation(this,Wallpapers);SettingsChanged+=WallpaperRotation.SettingsChanged;}
         Assistant.Changed+=RefreshAssistantTray;if(diagnosticPath==null)Assistant.StartBackgroundFeatures();
         Notifications.Changed+=()=>overlay.RefreshNotice();

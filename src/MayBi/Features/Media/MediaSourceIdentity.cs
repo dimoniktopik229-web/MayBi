@@ -22,6 +22,7 @@ internal sealed class MediaSourceIdentity
     {this.source=source;this.readProcess=readProcess;this.readWindows=readWindows;}
     internal static MediaSourceIdentity Create(string source)
     {var native=new NativeSnapshot();return new(source,native.ReadProcess,native.ReadWindows);}
+    internal static IReadOnlyDictionary<int,int> ProcessParents()=>NativeSnapshot.ReadParents();
     private MediaProcessIdentity? Process(int pid)
     {
         if(!processes.TryGetValue(pid,out var identity))processes[pid]=identity=readProcess(pid);
@@ -84,7 +85,7 @@ internal sealed class MediaSourceIdentity
                 if(!string.IsNullOrWhiteSpace(id))yield return new(window.Pid,id);
             }
         }
-        private static Dictionary<int,int> ReadParents()
+        internal static Dictionary<int,int> ReadParents()
         {
             var result=new Dictionary<int,int>();IntPtr snapshot=CreateToolhelp32Snapshot(2,0);
             if(snapshot==IntPtr.Zero || snapshot==new IntPtr(-1))return result;

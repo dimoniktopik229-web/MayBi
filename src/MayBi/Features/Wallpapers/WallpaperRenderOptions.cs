@@ -9,7 +9,7 @@ internal sealed record WallpaperRenderOptions(int Width,int Height,int Fps)
     internal const int MaxFrameSide=4096;
     internal const int MaxFramePixels=3840*2160;
     internal static readonly string[] QualityChoices={"Low","Balanced","High"};
-    internal static readonly int[] FpsChoices={15,30,60};
+    internal static readonly int[] FpsChoices={15,30,60,120};
     internal static readonly string[] ResolutionChoices={"Display","1080","720","Quality"};
     internal static bool IsSupportedFrame(int width,int height)=>
         width is >=1 and <=MaxFrameSide&&height is >=1 and <=MaxFrameSide&&(long)width*height<=MaxFramePixels;

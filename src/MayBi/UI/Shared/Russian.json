@@ -6049,6 +6049,7 @@
   "Scene · MayBi renderer available": "Сцена · доступно воспроизведение в MayBi",
   "Scene playback uses the MayBi renderer. Compatibility depends on the effects used by the scene.": "MayBi воспроизводит сцену своим проигрывателем. Совместимость зависит от эффектов сцены.",
   "Visual adjustments are available for images, videos and scenes playing in MayBi.": "Настройки изображения доступны для фото, видео и сцен, запущенных в MayBi.",
+  "Animated wallpapers are paused during the game.": "Живые обои на паузе, пока идёт игра.",
   "Playback speed is available for videos.": "Скорость воспроизведения настраивается для видео.",
   "Too many scene properties.": "Слишком много параметров сцены.",
   "Unsupported scene property value.": "Неподдерживаемое значение параметра сцены.",
