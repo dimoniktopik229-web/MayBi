@@ -13,7 +13,7 @@ using System.Windows.Threading;
 
 namespace MayBi;
 
-internal sealed class DesktopSceneWallpaper : IVideoWallpaper
+internal sealed class DesktopSceneWallpaper : ISceneWallpaperSurface
 {
     private readonly int framesPerSecond;
     private readonly IReadOnlyDictionary<string,JsonElement>? properties;
@@ -107,7 +107,7 @@ internal sealed class DesktopSceneWallpaper : IVideoWallpaper
         {
             if (disposed) return;
             using var renderer = new WorkshopSceneFrames(executable, source, assets,
-                frameRectangle.Width, frameRectangle.Height, framesPerSecond, properties);
+                frameRectangle.Width, frameRectangle.Height, framesPerSecond, properties, liveProperties: true);
             liveRenderer = renderer;
             var cancellation = lifetime.Token;
             await Task.Run(() => ReadFramesAsync(renderer, cancellation), cancellation);
@@ -197,6 +197,10 @@ internal sealed class DesktopSceneWallpaper : IVideoWallpaper
         layer.Hide();
         failed(error);
     }
+
+    public bool TryUpdateProperties(IReadOnlyDictionary<string,JsonElement> changed, Action reload) =>
+        !disposed && !faulted && displayedFrameNumber != 0 && liveRenderer is { } renderer &&
+        renderer.TryUpdateProperties(changed, () => dispatcher.BeginInvoke(() => { if (!disposed && !faulted) reload(); }));
 
     public void SetPaused(bool paused)
     {

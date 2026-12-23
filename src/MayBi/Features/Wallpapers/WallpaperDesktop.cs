@@ -25,6 +25,11 @@ internal interface IVideoWallpaper:IDisposable
     void ConfigureAppearance(double brightness,double blur,double speed=1){}
     void ConfigureParallax(ParallaxOptions options){}
 }
+internal interface ISceneWallpaperSurface:IVideoWallpaper
+{
+    // Changes scene properties while it keeps playing. False means the caller has to reopen the scene.
+    bool TryUpdateProperties(IReadOnlyDictionary<string,JsonElement> changed,Action reload);
+}
 internal interface IWebWallpaperSurface:IVideoWallpaper
 {
     void SetProperties(IReadOnlyDictionary<string,JsonElement> properties);
