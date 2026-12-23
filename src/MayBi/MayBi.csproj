@@ -63,6 +63,7 @@
     <EmbeddedResource Include="..\..\licenses\System.Speech-LICENSE.txt" LogicalName="MayBi.System.Speech-LICENSE.txt" />
     <EmbeddedResource Include="..\..\licenses\INTER-OFL.txt" LogicalName="MayBi.INTER-OFL.txt" />
     <EmbeddedResource Include="..\..\licenses\LUCIDE-LICENSE.txt" LogicalName="MayBi.LUCIDE-LICENSE.txt" />
+    <EmbeddedResource Include="..\..\licenses\FLUENT-ICONS-LICENSE.txt" LogicalName="MayBi.FLUENT-ICONS-LICENSE.txt" />
     <EmbeddedResource Include="..\..\licenses\MANROPE-OFL.txt" LogicalName="MayBi.MANROPE-OFL.txt" />
     <EmbeddedResource Include="..\..\licenses\DOTNET-LICENSE.txt" LogicalName="MayBi.DOTNET-LICENSE.txt" />
     <EmbeddedResource Include="..\..\licenses\DOTNET-ThirdPartyNotices.txt" LogicalName="MayBi.DOTNET-ThirdPartyNotices.txt" />

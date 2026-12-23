@@ -59,10 +59,12 @@ internal sealed partial class MayFinderEdgeMonitoring
             var option=(dragPin.Id,dragPin.Demand,MayFinderDrivePins.FromPanel("widget-"+dragPin.Id) is string drive?MayFinderDrivePins.Caption(drive):Options.First(item=>item.Id==dragPin.Id).Label);
             var preview=CreatePin(option,new Rect(new Point(),PinSize(dragPin.Id)));
             if(preview.Fill!=null&&dragPin.Fill!=null)preview.Fill.Height=dragPin.Fill.Height;
+            if(preview.Caption!=null&&dragPin.Caption!=null)preview.Caption.Text=dragPin.Caption.Text;
             if(preview.Upload!=null&&dragPin.Upload!=null)preview.Upload.Text=dragPin.Upload.Text;
             if(preview.Download!=null&&dragPin.Download!=null)preview.Download.Text=dragPin.Download.Text;
             var previewContour=new RectangleGeometry(new Rect(new Point(),PinSize(preview.Id)),12,12);previewContour.Freeze();
             dragGhost=new(preview.Wrapper,()=>previewContour){Opacity=.85};
+            if(preview.SplitMaterial)MayFinderGlass.SetMaterialContour(dragGhost,Geometry.Empty);
             dragPin.Wrapper.Opacity=.35;
         }
         dragScreen=screen;

@@ -13,7 +13,7 @@ internal sealed partial class MayFinderEdgeMonitoring
     private Rect railBackdropBounds=Rect.Empty;
     private Geometry railBackdropContour=Geometry.Empty,pinHitContour=Geometry.Empty;
     private Geometry[] retainedPinContours=[];
-    private bool railContourDirty;
+    private bool railContourDirty,railMaterialSplit;
 
     internal static Border JoinedRailSurface(Settings settings)
     {
@@ -66,7 +66,7 @@ internal sealed partial class MayFinderEdgeMonitoring
 
     private static void SetRailSurface(Pin pin,bool joined)
     {
-        if(pin.Button.Content is not Border surface)return;
+        if(pin.Tile||PinSurface(pin.Button) is not {} surface)return;
         if(joined){ClearJoinedPinSurface(pin.Button);return;}
         surface.Tag="MayFinderSurface";
         surface.Background=pin.SurfaceBackground;
@@ -81,7 +81,7 @@ internal sealed partial class MayFinderEdgeMonitoring
 
     private static void ClearJoinedPinSurface(Button button)
     {
-        if(button.Content is not Border surface)return;
+        if(PinSurface(button) is not {} surface)return;
         // Prevent the theme walker from repainting this intentionally clear
         // child as an independent glass card on Loaded.
         surface.Tag="MayFinderPreserve";

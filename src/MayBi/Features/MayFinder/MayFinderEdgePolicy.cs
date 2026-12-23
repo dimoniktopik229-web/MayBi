@@ -5,7 +5,7 @@ using System.Windows;
 namespace MayBi;
 
 [Flags]
-internal enum MayFinderEdgeDemand { None=0,Cpu=1,Ram=2,Gpu=4,Network=8,Disk=16,DiskActivity=32 }
+internal enum MayFinderEdgeDemand { None=0,Cpu=1,Ram=2,Gpu=4,Network=8,Disk=16,DiskActivity=32,Battery=64,Clock=128 }
 
 // Values are immutable copies of MayFinder's existing shared samples. Unknown
 // and invalid samples remain null; an unavailable measurement is never zero.
@@ -34,7 +34,11 @@ internal static class MayFinderEdgePolicy
         (settings.MayFinderEdgeGpuEnabled?MayFinderEdgeDemand.Gpu:0)|
         (settings.MayFinderEdgeNetworkEnabled?MayFinderEdgeDemand.Network:0)|
         (MayFinderDrivePins.Selected(settings).Length>0?MayFinderEdgeDemand.Disk:0)|
-        (settings.MayFinderEdgeDiskActivityEnabled?MayFinderEdgeDemand.DiskActivity:0);
+        (settings.MayFinderEdgeDiskActivityEnabled?MayFinderEdgeDemand.DiskActivity:0)|
+        (settings.MayFinderEdgeBatteryEnabled?MayFinderEdgeDemand.Battery:0)|
+        (settings.MayFinderEdgeClockEnabled?MayFinderEdgeDemand.Clock:0);
+    // Battery and clock are read from Windows on the spot and need none of the shared samplers.
+    internal const MayFinderEdgeDemand Unsampled=MayFinderEdgeDemand.Battery|MayFinderEdgeDemand.Clock;
     internal static bool NeedsSnapshot(MayFinderEdgeDemand demand)=>(demand&(MayFinderEdgeDemand.Cpu|MayFinderEdgeDemand.Ram|MayFinderEdgeDemand.Disk|MayFinderEdgeDemand.DiskActivity))!=0;
     internal static bool NeedsHardware(MayFinderEdgeDemand demand)=>(demand&MayFinderEdgeDemand.Gpu)!=0;
     internal static int Capacity(Rect work)=>work.IsEmpty||work.Width<Size+Inset*2?0:Math.Clamp((int)Math.Floor((work.Height-StartExtent-Inset*2+Gap)/(Size+Gap)),0,6);
