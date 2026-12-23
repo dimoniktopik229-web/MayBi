@@ -139,7 +139,7 @@ public sealed partial class SettingsWindow
         var text=UI.Text(caption,13.5);
         text.VerticalAlignment=VerticalAlignment.Center;
         // A long page name takes a second line instead of losing its end.
-        text.TextWrapping=scene?TextWrapping.Wrap:TextWrapping.NoWrap;text.LineHeight=17*Accessibility.TextScale;text.LineStackingStrategy=LineStackingStrategy.BlockLineHeight;text.TextTrimming=TextTrimming.CharacterEllipsis;
+        text.TextWrapping=TextWrapping.Wrap;text.LineHeight=17*Accessibility.TextScale;text.LineStackingStrategy=LineStackingStrategy.BlockLineHeight;text.TextTrimming=TextTrimming.CharacterEllipsis;
         text.SetBinding(TextBlock.ForegroundProperty,new Binding(nameof(Control.Foreground)){Source=button});
         text.SetBinding(TextBlock.FontWeightProperty,new Binding(nameof(Control.FontWeight)){Source=button});
         MayFinderAppearance.Preserve(text);

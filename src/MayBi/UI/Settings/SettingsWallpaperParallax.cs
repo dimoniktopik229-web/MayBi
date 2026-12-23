@@ -23,9 +23,9 @@ public sealed partial class SettingsWindow
 
     // A live 3D preview of the current picture beside the choices. The preview follows the pointer
     // over it and plays a short sweep after each change; nothing reaches the desktop until Apply.
-    private Border WallpaperParallaxCard(Settings preferences,Settings applied)
+    private (FrameworkElement View,Action Show) WallpaperParallaxView(Settings preferences,Settings applied)
     {
-        var layout=new Grid();AutomationProperties.SetAutomationId(layout,"wallpaper-parallax");
+        var layout=new Grid();
         layout.ColumnDefinitions.Add(new());layout.ColumnDefinitions.Add(new());
         layout.RowDefinitions.Add(new(){Height=GridLength.Auto});layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
 
@@ -83,10 +83,6 @@ public sealed partial class SettingsWindow
         layout.SizeChanged+=(_,args)=>{if(args.WidthChanged)Arrange();};Arrange();
 
         var tuning=new StackPanel();
-        void Heading(StackPanel target,string text)
-        {
-            var label=UI.Caption(text,13,SettingsTheme.Bone);label.FontWeight=FontWeights.SemiBold;label.Margin=new(0,14,0,6);target.Children.Add(label);
-        }
         void Show(bool demo)
         {
             bool on=preferences.WallpaperParallaxEnabled;
@@ -96,9 +92,6 @@ public sealed partial class SettingsWindow
             tuning.IsEnabled=on;tuning.Opacity=on?1:.5;
             if(demo&&on&&!preferences.ReduceMotion&&layout.IsVisible)driver.Demo();
         }
-        controls.Children.Add(Check("Parallax for image wallpapers",preferences.WallpaperParallaxEnabled,v=>{preferences.WallpaperParallaxEnabled=v;Show(true);}));
-
-        Heading(tuning,"Style");
         var tiles=new List<(Button Button,string Style,TextBlock Title,TextBlock Icon)>();
         void PaintTiles()
         {
@@ -128,20 +121,7 @@ public sealed partial class SettingsWindow
         }
         tuning.Children.Add(tileGrid);PaintTiles();
 
-        Heading(tuning,"Movement");
-        AddSlider(tuning,"Parallax strength",preferences.WallpaperParallaxStrength,5,100,value=>{preferences.WallpaperParallaxStrength=(int)value;Show(true);},"%",5);
-        AddSlider(tuning,"Parallax smoothness",preferences.WallpaperParallaxSmoothness,0,100,value=>{preferences.WallpaperParallaxSmoothness=(int)value;Show(true);},"%",5);
-        tuning.Children.Add(Check("Reverse parallax direction",preferences.WallpaperParallaxInvert,v=>{preferences.WallpaperParallaxInvert=v;Show(true);}));
-        Heading(tuning,"Pause");
-        tuning.Children.Add(Check("Pause parallax on battery power",preferences.WallpaperParallaxPauseBattery,v=>preferences.WallpaperParallaxPauseBattery=v));
         controls.Children.Add(tuning);
-        foreach(var text in new[]{
-            "Works with image wallpapers placed with Fill or Stretch. Videos and scenes keep their own motion.",
-            "Parallax follows the wallpaper pause rules and stays still while Reduce motion is on. It draws only while the pointer moves.",
-            "Changes stay in this draft until Apply."})
-        {
-            var note=UI.Caption(text,11,UI.Muted);note.Margin=new(0,8,0,0);controls.Children.Add(note);
-        }
 
         // The preview shows the picture on the desktop now, or the first image in the library, or a sample.
         string? path=PreviewPath();
@@ -164,8 +144,8 @@ public sealed partial class SettingsWindow
         Show(false);
         bool introduced=false;
         layout.IsVisibleChanged+=(_,_)=>{if(layout.IsVisible&&!introduced){introduced=true;Show(true);}};
-        var cardBorder=WallpaperCard("Parallax wallpapers",layout);
-        WallpaperArea(cardBorder,"wallpaper-area:parallax","Parallax wallpapers");
-        return cardBorder;
+        layout.Margin=new(0,8,0,10);
+        WallpaperArea(layout,"wallpaper-area:parallax","Parallax wallpapers");
+        return (layout,()=>Show(true));
     }
 }

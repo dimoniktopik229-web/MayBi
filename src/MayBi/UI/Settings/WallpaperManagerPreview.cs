@@ -17,7 +17,9 @@ public sealed partial class SettingsWindow
 {
     private sealed class WallpaperManagerPreview
     {
-        private const double FrameRadius = 10;
+        private readonly double frameRadius;
+        // The lock screen page fills the width like every other preview; the picture is cropped to fit.
+        internal bool Wide { get; init; }
         private static readonly Brush Glass = UI.Brush("#CA171F2B");
         private static readonly Brush GlassLine = UI.Brush("#49F2F7FF");
         private static readonly FontFamily ShellFont = new("Segoe UI Variable, Segoe UI");
@@ -45,8 +47,9 @@ public sealed partial class SettingsWindow
         internal double HeightLimit { get; set; } = 300;
 
         internal WallpaperManagerPreview(Image image, Border shade, TextBlock empty,
-            Func<WallpaperMonitor, CancellationToken, Task<DesktopPreviewLayer[]>>? desktopFixture = null)
+            Func<WallpaperMonitor, CancellationToken, Task<DesktopPreviewLayer[]>>? desktopFixture = null, double frameRadius = 10)
         {
+            this.frameRadius = frameRadius;
             wallpaper = image;
             this.desktopFixture = desktopFixture;
             AutomationProperties.SetAutomationId(screen, "wallpaper-preview:surface");
@@ -68,7 +71,7 @@ public sealed partial class SettingsWindow
             screen.Children.Add(shell);
             screen.Children.Add(new Border
             {
-                BorderBrush = GlassLine, BorderThickness = new(1), CornerRadius = new(FrameRadius), IsHitTestVisible = false
+                BorderBrush = GlassLine, BorderThickness = new(1), CornerRadius = new(frameRadius), IsHitTestVisible = false
             });
             chrome.Children.Add(locked);
 
@@ -109,8 +112,8 @@ public sealed partial class SettingsWindow
         internal void Arrange()
         {
             if (View.ActualWidth <= 0) return;
-            double width = Math.Min(View.ActualWidth, HeightLimit * ratio);
-            double height = width / ratio;
+            double width = Wide ? View.ActualWidth : Math.Min(View.ActualWidth, HeightLimit * ratio);
+            double height = Wide ? HeightLimit : width / ratio;
             if (centeredDisplayWidth > 0)
                 centerScale.ScaleX = centerScale.ScaleY = width / centeredDisplayWidth;
             if (Math.Abs(screen.Width - width) < .01 && Math.Abs(screen.Height - height) < .01) return;
@@ -123,7 +126,7 @@ public sealed partial class SettingsWindow
             clock.Margin = new(0, chrome.Height * .13, 0, 0);
             screen.Width = width;
             screen.Height = height;
-            screen.Clip = new RectangleGeometry(new Rect(0, 0, width, height), FrameRadius, FrameRadius);
+            screen.Clip = new RectangleGeometry(new Rect(0, 0, width, height), frameRadius, frameRadius);
             View.Height = height;
         }
 

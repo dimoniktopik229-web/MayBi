@@ -194,6 +194,13 @@ internal static class SettingsControlsAudit
             foreach(string id in wanted)
             {
                 if(id=="Icons"){IconSheet(directory);continue;}
+                if(id=="Wallpapers")
+                {
+                    using var wallpapers=new WallpaperPageScenario(app,window,directory);
+                    await wallpapers.Run(app,window,directory,check);
+                    window.OpenCategory("Home");await Task.Delay(100);
+                    continue;
+                }
                 window.OpenCategory(id);await Task.Delay(450);window.UpdateLayout();
                 if(id=="Home")
                 {
@@ -397,7 +404,7 @@ internal static class SettingsControlsAudit
         StartVisualDiagnostics.Save(wrap,Path.Combine(directory,"icons.png"),2);
     }
 
-    private static void Shot(Window window,string path)
+    internal static void Shot(Window window,string path)
     {
         var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(Render(window)));
         using var stream=File.Create(path);encoder.Save(stream);

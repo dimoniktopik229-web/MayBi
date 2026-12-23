@@ -19,6 +19,7 @@ internal sealed record SteamWorkshopPublicItem(string Id, string Title, string T
     public string CreatorId { get; init; } = "";
     public long? Subscriptions { get; init; }
     public long? Favorites { get; init; }
+    public long? FileSize { get; init; }
     public DateTimeOffset? UpdatedAt { get; init; }
 
     public string Display => Title + " · " + Localization.Text(Type) + " · " + Id;
@@ -27,13 +28,24 @@ internal sealed record SteamWorkshopPublicItem(string Id, string Title, string T
 internal enum SteamWorkshopSort { Relevance, Popular, Recent, MostSubscribed }
 
 internal sealed record SteamWorkshopBrowseOptions(string Query, string Type = "", int Page = 1,
-    SteamWorkshopSort Sort = SteamWorkshopSort.Relevance, string Genre = "", string Resolution = "", string Feature = "");
+    SteamWorkshopSort Sort = SteamWorkshopSort.Relevance, string Genre = "", string Resolution = "", string Feature = "")
+{
+    // Every tag here must be on the item.
+    public IReadOnlyList<string> Required { get; init; } = Array.Empty<string>();
+    // None of these may be. Steam joins required tags with "and", so "this or that" is written as "none of the others".
+    public IReadOnlyList<string> Excluded { get; init; } = Array.Empty<string>();
+    // How far back "popular" looks: days, -1 for all time, 0 for Steam's own choice.
+    public int Days { get; init; }
+    // Told how many items fit in all, when the page says so.
+    public Action<int>? Found { get; init; }
+}
 
 // Public read-only catalog. No Steam session, API key, credentials, subscriptions,
 // content downloads, HTML rendering or script execution. Browse markup supplies
 // candidates only; documented public metadata validates every displayed item.
 internal static class SteamWorkshopPublicCatalog
 {
+    internal const int PageSize = Limit;
     private const int Limit = 12, MaxResponse = 2 * 1024 * 1024;
 
     // Steam sends these exact names in the public Workshop filter metadata.
@@ -60,6 +72,15 @@ internal static class SteamWorkshopPublicCatalog
         "Media Integration", "User Shortcut", "Video Texture", "Asset Pack"
     });
 
+    internal static IReadOnlyList<string> Types { get; } = Array.AsReadOnly(new[] { "Scene", "Video", "Web", "Application" });
+    internal static IReadOnlyList<string> Ages { get; } = Array.AsReadOnly(new[] { "Everyone", "Questionable", "Mature" });
+
+    // Any of the chosen tags of one group: one tag is asked for directly, several mean "none of the rest".
+    internal static (string[] Required, string[] Excluded) AnyOf(IReadOnlyList<string> group, IReadOnlyCollection<string> chosen) =>
+        chosen.Count == 0 ? (Array.Empty<string>(), Array.Empty<string>()) :
+        chosen.Count == 1 ? (chosen.ToArray(), Array.Empty<string>()) :
+        (Array.Empty<string>(), group.Where(tag => !chosen.Contains(tag)).ToArray());
+
     private static readonly Regex DescriptionMarkup = new(
         @"</?[a-z][^<>\n]{0,512}>|\[/?(?:b|i|u|strike|spoiler|noparse|h[1-6]|url|img|code|quote|list|olist|\*|table|tr|th|td|hr|previewyoutube|workshopitem)(?:=[^\]\n]{0,512})?\]",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
@@ -80,7 +101,9 @@ internal static class SteamWorkshopPublicCatalog
         if (options.Query.Length > 256 || options.Page is < 1 or > 1000 ||
             options.Type is not ("" or "Scene" or "Video" or "Web" or "Application") ||
             !IsKnownFilter(options.Genre, Genres) || !IsKnownFilter(options.Resolution, Resolutions) ||
-            !IsKnownFilter(options.Feature, Features))
+            !IsKnownFilter(options.Feature, Features) ||
+            options.Days is not (0 or -1 or 7 or 30 or 365) ||
+            !options.Required.Concat(options.Excluded).All(IsKnownTag))
             throw new ArgumentException("Invalid Workshop browse options.");
 
         string query = options.Query.Trim();
@@ -93,11 +116,16 @@ internal static class SteamWorkshopPublicCatalog
             _ => throw new ArgumentException("Invalid Workshop sort order.")
         };
         string tags = string.Concat(new[] { options.Type, options.Genre, options.Resolution, options.Feature }
-            .Where(tag => tag.Length > 0).Select(tag => "&requiredtags%5B%5D=" + Uri.EscapeDataString(tag)));
+            .Where(tag => tag.Length > 0).Concat(options.Required).Distinct(StringComparer.Ordinal)
+            .Select(tag => "&requiredtags%5B%5D=" + Uri.EscapeDataString(tag))
+            .Concat(options.Excluded.Distinct(StringComparer.Ordinal).Select(tag => "&excludedtags%5B%5D=" + Uri.EscapeDataString(tag))));
         return new Uri("https://steamcommunity.com/workshop/browse/?appid=431960&section=readytouseitems&browsesort=" + sort +
             "&numperpage=12&p=" + options.Page.ToString(CultureInfo.InvariantCulture) +
-            "&searchtext=" + Uri.EscapeDataString(query) + tags);
+            "&searchtext=" + Uri.EscapeDataString(query) +
+            (sort == "trend" && options.Days != 0 ? "&days=" + options.Days.ToString(CultureInfo.InvariantCulture) : "") + tags);
     }
+
+    private static bool IsKnownTag(string tag) => new[] { Types, Ages, Genres, Resolutions, Features }.Any(group => group.Contains(tag, StringComparer.Ordinal));
 
     private static bool IsKnownFilter(string value, IReadOnlyList<string> possibleValues) =>
         value.Length == 0 || possibleValues.Contains(value, StringComparer.Ordinal);
@@ -121,6 +149,7 @@ internal static class SteamWorkshopPublicCatalog
             response.EnsureSuccessStatusCode();
             string html = Encoding.UTF8.GetString(await ReadBoundedAsync(response, MaxResponse, cancellation));
             ids = ParseBrowseIds(html);
+            if (ParseTotal(html) is { } total) options.Found?.Invoke(total);
             if (ids.Count == 0) return Array.Empty<SteamWorkshopPublicItem>();
         }
         if (ids.Count == 0) return Array.Empty<SteamWorkshopPublicItem>();
@@ -130,6 +159,24 @@ internal static class SteamWorkshopPublicCatalog
         using var metadata = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation);
         metadata.EnsureSuccessStatusCode();
         return ParseDetails(await ReadBoundedAsync(metadata, MaxResponse, cancellation), ids);
+    }
+
+    // The page carries its data as text with escaped quotes: \"total_count\":6111.
+    internal static int? ParseTotal(string html)
+    {
+        var match = Regex.Match(html, @"\\*""total_count\\*"":([0-9]{1,9})", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250));
+        return match.Success ? int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) : null;
+    }
+
+    // Tags that suit a screen: its exact size when Steam has it, otherwise the shape's own group or the nearest usual size.
+    internal static string[] ForScreen(int width, int height)
+    {
+        string size = width + " x " + height;
+        var exact = Resolutions.Where(name => name == size || name == "Ultrawide " + size || name == "Portrait " + size).ToArray();
+        if (exact.Length > 0) return exact;
+        if (height > width) return Resolutions.Where(name => name.StartsWith("Portrait", StringComparison.Ordinal)).ToArray();
+        if (width > height * 2) return Resolutions.Where(name => name.StartsWith("Ultrawide", StringComparison.Ordinal)).ToArray();
+        return new[] { width > 2560 ? "3840 x 2160" : width > 1920 ? "2560 x 1440" : "1920 x 1080" };
     }
 
     internal static IReadOnlyList<string> ParseBrowseIds(string html)
@@ -169,6 +216,7 @@ internal static class SteamWorkshopPublicCatalog
                 CreatorId = IsId(creator) ? creator : "",
                 Subscriptions = Count(item, "subscriptions"),
                 Favorites = Count(item, "favorited"),
+                FileSize = FileSize(item),
                 UpdatedAt = updated is > 0 and <= 253402300799 ? DateTimeOffset.FromUnixTimeSeconds(updated.Value) : null
             });
         }
@@ -198,6 +246,10 @@ internal static class SteamWorkshopPublicCatalog
     private static long? Count(JsonElement item, string key) =>
         item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Number &&
         value.TryGetInt64(out long number) && number >= 0 ? number : null;
+
+    // Steam sends the size as a number or as text, depending on the item.
+    private static long? FileSize(JsonElement item) => Count(item, "file_size") ??
+        (long.TryParse(Text(item, "file_size", 20), NumberStyles.None, CultureInfo.InvariantCulture, out long size) ? size : null);
 
     private static string ReadDescription(JsonElement item)
     {

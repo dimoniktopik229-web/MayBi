@@ -330,6 +330,7 @@ public sealed partial class SettingsWindow
             if(item.Category=="WidgetBuilder")revealWidgetBuilderTarget?.Invoke(item.Control);
             var section=SettingTree(page).OfType<Border>().FirstOrDefault(b=>b.Tag as string==item.Section);
             if(current=="MayDock")RevealDockTab(item.Section,null);
+            if(current=="Wallpapers")RevealWallpaperTab(item.Section,null);
             if(section!=null)ExpandSettingSection(item.Section);
             var inputs=SettingTree((DependencyObject?)section??page).OfType<Control>();
             var target=inputs.FirstOrDefault(c=>item.Control.Length>0 && UI.Identity(c)==item.Control);
@@ -338,6 +339,7 @@ public sealed partial class SettingsWindow
             if(target!=null)
             {
                 if(current=="MayDock")RevealDockTab(item.Section,target);
+                if(current=="Wallpapers")RevealWallpaperTab(item.Section,target);
                 if(item.Category=="AI")aiSettings?.RevealSetupTarget(target);
                 if(item.Category is "Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory && item.Control.StartsWith("appearance-row:",StringComparison.Ordinal))SelectAppearanceRow(item.Control["appearance-row:".Length..]);
                 for(DependencyObject? node=target;node!=null;node=node is Visual?VisualTreeHelper.GetParent(node):LogicalTreeHelper.GetParent(node))if(node is Expander expander)expander.IsExpanded=true;

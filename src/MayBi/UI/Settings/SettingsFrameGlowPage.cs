@@ -208,6 +208,17 @@ public sealed partial class SettingsWindow
             }};
             scene.Children.Add(cell);
         }
+        else if(kind=="window")
+        {
+            // A window over the whole desktop: its title line with the buttons, a side list and lines of text.
+            var ink=UI.Brush("#8A93A3");
+            scene.Children.Add(new Border{Background=UI.Brush("#F3F4F8")});
+            scene.Children.Add(new Border{Background=UI.Brush("#DDE1EA"),Width=20,HorizontalAlignment=HorizontalAlignment.Left,Margin=new(0,10,0,0)});
+            scene.Children.Add(new Path{Data=Geometry.Parse("M0,2.5 h5 M9,0 h5 v5 h-5 z M18,0 l5,5 M23,0 l-5,5"),Stroke=UI.Brush("#30343C"),StrokeThickness=1,
+                HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,3,5,0)});
+            for(int i=0;i<4;i++)scene.Children.Add(new Border{Height=2.6,Width=i%2==0?40:32,CornerRadius=new(1.3),Background=ink,Opacity=.7,
+                HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,Margin=new(29,18+i*7,0,0)});
+        }
         else
         {
             scene.Children.Add(new Border{Background=UI.Brush("#330A0F18")});
