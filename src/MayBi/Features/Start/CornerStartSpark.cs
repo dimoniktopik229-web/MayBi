@@ -216,6 +216,26 @@ internal sealed class CornerStartSpark : FrameworkElement
         drawing.Pop();
     }
 
+    // Spark's head alone, looking straight ahead: small places such as the dock have no room for the seat.
+    internal static Drawing Head()
+    {
+        bool highContrast = Accessibility.HighContrast;
+        var head = new DrawingGroup();
+        RenderOptions.SetBitmapScalingMode(head, BitmapScalingMode.HighQuality);
+        using (var drawing = head.Open())
+        {
+            drawing.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, 66, 66));
+            drawing.DrawImage(Faceplate, new Rect(0, 5.5, 66, 55));
+            if (highContrast)
+                drawing.DrawRoundedRectangle(null, new Pen(SystemColors.WindowTextBrush, 1.8), new Rect(1.5, 7.5, 63, 51), 8, 8);
+            drawing.DrawRoundedRectangle(highContrast ? SystemColors.WindowBrush : Screen, null, new Rect(13, 19.5, 40, 30), 5, 5);
+            Brush eyes = highContrast ? SystemColors.WindowTextBrush : Eyes;
+            drawing.DrawRoundedRectangle(eyes, null, new Rect(25, 32.5, 5, 6.5), 1.5, 1.5);
+            drawing.DrawRoundedRectangle(eyes, null, new Rect(36, 32.5, 5, 6.5), 1.5, 1.5);
+        }
+        return head;
+    }
+
     private static ImageSource LoadPart(string part)
     {
         var image = new BitmapImage();
