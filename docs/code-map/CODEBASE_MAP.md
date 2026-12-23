@@ -1182,6 +1182,7 @@ flowchart LR
 - Параллакс: `WallpaperParallaxEnabled=false`, `Style="Depth"`, `Strength=45`, `Smoothness=60`, `Invert=false`, `PauseBattery=true`.
 - Блокировка: `WallpaperLiveLockEnabled=false`, `WallpaperLiveLockIdleMinutes=5`, `WallpaperLiveLockSyncFrame=true`, `WallpaperLockModFeed=false`, `WallpaperRestoreLockScreenFrame=true`.
 - Ротация: `WallpaperRotate=false`, `WallpaperRotateMinutes=30`, `WallpaperRotateFavorites=true`, `WallpaperRotateShuffle=false`, `WallpaperRotatePauseGames=true`.
+- Смена по времени суток и плейлисты: `WallpaperRotateMode=Interval` (`DayParts`), `WallpaperPlaylists`, `WallpaperPlaylist`, `WallpaperMorning/Day/Evening/Night` и часы `…Hour` (`WallpaperRotation.cs`). Звук: `WallpaperVolume=100`, `WallpaperOtherAudio=Keep` (`WallpaperAudio.cs`). Игры: `WallpaperPauseGames`. Размер, теги, возраст: `WallpaperMetadata.Read`.
 - Данные: `WallpaperLibrary` (≤1000), `WallpaperAssignments`, `WallpaperProfiles`, `WallpaperLockProfiles`, пути `WallpaperEnginePath`, `WallpaperSceneHostPath`, `WallpaperSceneAssetsPath`.
 - UI: `UI/Settings/SettingsWallpapers.cs:50` `WallpapersSettings`; плейлист `:1406` `WallpaperPlaylistSettings`; экран блокировки `:1506` `LiveLockSettings`; параллакс `SettingsWallpaperParallax.cs`; каталог `SettingsWallpaperPublicCatalog.cs`; запись сцены `SettingsWallpaperSceneRender.cs`. Порог нагрузки и простой LiveLock сохраняются сразу (`Save()`), мимо «Применить».
 

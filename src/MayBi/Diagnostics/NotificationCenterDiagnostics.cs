@@ -43,7 +43,7 @@ internal static class NotificationCenterDiagnostics
             foreach(string character in PetCharacters.Ids)
             {
                 island.Collapse();app.Notifications.Clear();app.Settings.PetCharacter=character;
-                app.Notifications.Post(fixture,new("failure","Synthetic MayBi alert","Synthetic internal banner text"),false,_=>{},DateTimeOffset.UtcNow);
+                app.Notifications.Post(fixture,new("test","Synthetic MayBi alert","Synthetic internal banner text"),false,_=>{},DateTimeOffset.UtcNow);
                 await Task.Delay(350);
                 var petCard=typeof(OverlayWindow).GetField("noticeCard",BindingFlags.Instance|BindingFlags.NonPublic)?.GetValue(island) as Border;
                 var pet=petCard==null?null:Diagnostics.Descendants(petCard).OfType<AssistantOrb>().SingleOrDefault();
