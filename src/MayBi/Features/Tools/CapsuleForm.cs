@@ -73,7 +73,8 @@ internal sealed class CapsuleWater:FrameworkElement
     internal Func<Geometry>? Shape;
     internal Brush Paint{set{if(ReferenceEquals(paint,value))return;paint=value;InvalidateVisual();}}
     internal double Share{set{double next=Math.Round(Math.Clamp(value,0,1),3);if(share==next)return;share=next;InvalidateVisual();}}
-    internal CapsuleWater()=>IsHitTestVisible=false;
+    // It also fills the thin inset of the card, or a dark line would stay under the water.
+    internal CapsuleWater(){IsHitTestVisible=false;Margin=new(-1);}
     protected override void OnRender(DrawingContext dc)
     {
         double width=ActualWidth,height=ActualHeight;if(width<=0||height<=0)return;
