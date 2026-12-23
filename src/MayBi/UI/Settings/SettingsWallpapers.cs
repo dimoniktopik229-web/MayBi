@@ -628,7 +628,7 @@ public sealed partial class SettingsWindow
             desktopSettings.Visibility=item!=null&&!lockTarget?Visibility.Visible:Visibility.Collapsed;
             target.IsEnabled=item!=null;
             detailTitle.Text=selectedTitle.Text;
-            detailKind.Text=item==null?kindHint.Text:Localization.Text(item.Kind switch{"Image"=>"Photo¦wallpaper","Video"=>"Video","Web"=>"Web¦wallpaper","Engine"=>"Scene",_=>item.Kind})+
+            detailKind.Text=item==null?kindHint.Text:Localization.Text(item.Kind switch{"Image"=>"Photo¦wallpaper","Video"=>"Video","Web"=>"Web¦wallpaper","Engine"=>"Scene",_=>item.Kind})+(gallery.Facts(item) is {Width:>0} info?$" · {info.Width} × {info.Height}":"")+
                 (item.WorkshopId.Length>0?" · "+Localization.Text("from Steam¦wallpaper"):"");
             var source=loadingEditor?null:WallpaperLockScreen.Source(item,packagePath);
             var lockSource=lockTarget?source:null;
@@ -1252,6 +1252,11 @@ public sealed partial class SettingsWindow
         lockView.IsVisibleChanged+=(_,_)=>{if(!lockView.IsVisible)StopLockMotion();else RenderLockTiles();};
 
         // ---- The six tabs
+        gallery.FactsRead+=()=>
+        {
+            if(gallery.Selected is {} shown&&gallery.Facts(shown) is {Width:>0} info&&!detailKind.Text.Contains('×'))
+                detailKind.Text=Localization.Text(shown.Kind switch{"Image"=>"Photo¦wallpaper","Video"=>"Video","Web"=>"Web¦wallpaper","Engine"=>"Scene",_=>shown.Kind})+$" · {info.Width} × {info.Height}"+(shown.WorkshopId.Length>0?" · "+Localization.Text("from Steam¦wallpaper"):"");
+        };
         var rotation=WallpaperRotationTab(preferences,gallery,()=>{RefreshLibrary();Changed();});
         var pauses=WallpaperPauseTab(preferences,ClearCache);
         var options=WallpaperOptionsTab(preferences,gallery,ClearCache,()=>WallpaperCacheSize(cacheFolder),

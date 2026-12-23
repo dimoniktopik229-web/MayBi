@@ -39,6 +39,13 @@ public sealed partial class SettingsWindow
         private readonly WallpaperFilterGroup source=new("from","Where from¦wallpaper",2,("steam","From Steam¦wallpaper"),("maybi","From MayBi¦wallpaper"),("files","My files¦wallpaper"),("favorite","Favourites¦wallpaper"));
         private readonly WallpaperFilterGroup kinds=new("kind","Type¦wallpaper",2,("scene","Scene"),("video","Video"),("web","Web¦wallpaper"),("image","Photo¦wallpaper"));
         private readonly WallpaperFilterGroup places=new("place","Where it stands¦wallpaper",1,("desktop","On the desktop¦wallpaper"),("lock","On the lock screen¦wallpaper"));
+        private readonly WallpaperFilterGroup screens=new("screen","Screen¦wallpaper",1,("mine","Fits my screen¦workshop"),("tall","Vertical¦wallpaper"),("wide","Ultrawide¦wallpaper"));
+        private readonly WallpaperFilterGroup genres=new("genre","Category¦workshop",2,("Nature","Nature"),("Landscape","Landscapes¦workshop"),("Technology","Technology¦workshop"),("Anime","Anime"),
+            ("Game","Games¦workshop"),("Abstract","Abstract¦workshop"),("Vehicle","Cars¦workshop"),("Pixel art","Pixels¦workshop"));
+        private readonly WallpaperFilterGroup skills=new("skill","They can¦workshop",1,("sound","Move to music¦workshop"),("colors","Change colors and details¦workshop"));
+        private readonly WallpaperFilterGroup ages=new("age","Age¦workshop",1,("Everyone","For everyone¦workshop"),("Questionable","Questionable¦workshop"),("Mature","Adults only¦workshop")){Open=false};
+        // What the files say about themselves; read away from the window and filled in as it comes.
+        private Dictionary<string,WallpaperInfo> facts=new(StringComparer.Ordinal);
         private readonly Dictionary<string,(BitmapSource? Image,bool Animated)> thumbnails=new(StringComparer.OrdinalIgnoreCase);
         private readonly Queue<string> thumbnailOrder=new();
         private readonly Dictionary<Border,TextBlock> paintedPhotos=new();
@@ -68,7 +75,7 @@ public sealed partial class SettingsWindow
 
             WallpaperArea(search,"wallpaper-gallery:search","Search wallpapers");
             SearchField=WallpaperSearchField(search,"Search the library¦wallpaper");
-            Filters=new("wallpaper-gallery:filters","Filter wallpapers",source,kinds,places);
+            Filters=new("wallpaper-gallery:filters","Filter wallpapers",source,kinds,screens,genres,skills,places,ages);
             Filters.Changed+=()=>{if(!IsUpdating)RefreshVisibleEntries();};
             SortBox=new ComboBox{SelectedValuePath="Tag",Width=164*Accessibility.TextScale,VerticalAlignment=VerticalAlignment.Center};
             WallpaperArea(SortBox,"wallpaper-gallery:sort","Sort wallpapers");
@@ -120,6 +127,34 @@ public sealed partial class SettingsWindow
                 finally { IsUpdating=false; }
             }
             RefreshVisibleEntries();
+            _=ReadFacts(newEntries);
+        }
+
+        internal event Action? FactsRead;
+        internal WallpaperInfo? Facts(WallpaperEntry entry)=>facts.GetValueOrDefault(entry.Id);
+        private async System.Threading.Tasks.Task ReadFacts(IReadOnlyList<WallpaperEntry> list)
+        {
+            try
+            {
+                var read=await System.Threading.Tasks.Task.Run(()=>list.DistinctBy(entry=>entry.Id).ToDictionary(entry=>entry.Id,entry=>WallpaperMetadata.Read(entry,cancellation),StringComparer.Ordinal),cancellation);
+                if(cancellation.IsCancellationRequested||!ReferenceEquals(entries,list))return;
+                facts=read;RefreshVisibleEntries();FactsRead?.Invoke();
+            }
+            catch(OperationCanceledException){}
+        }
+
+        // "4K" is easier to compare than two numbers; an unusual size stays as it is.
+        internal static string SizeName(WallpaperInfo? info)
+        {
+            if(info is not {Width:>0,Height:>0})return "";
+            int side=Math.Max(info.Width,info.Height);
+            return side>=7680?"8K":side>=3840?"4K":side>=2560?"2K":side>=1920?"Full HD":info.Width+" × "+info.Height;
+        }
+        private static bool FitsScreen(WallpaperInfo info)
+        {
+            if(info.Width<=0||info.Height<=0)return false;
+            var screen=(System.Windows.Forms.Screen.PrimaryScreen??System.Windows.Forms.Screen.AllScreens[0]).Bounds;
+            return info.Width>=screen.Width*.95&&Math.Abs(info.Width/(double)info.Height/(screen.Width/(double)screen.Height)-1)<.06;
         }
 
         // Redraws the cards, for example after a wallpaper was put on a screen.
@@ -136,8 +171,15 @@ public sealed partial class SettingsWindow
 
         private bool Matches(WallpaperEntry entry)
             =>source.Any(entry.WorkshopId.Length>0?"steam":IsOwn(entry)?"maybi":"files",entry.Favorite?"favorite":null)&&
-                kinds.Any(KindId(entry))&&places.Any(Place(entry).Length>0?"desktop":null,IsLock(entry)?"lock":null)&&
+                kinds.Any(KindId(entry))&&Known(entry)&&places.Any(Place(entry).Length>0?"desktop":null,IsLock(entry)?"lock":null)&&
                 entry.Name.Contains(search.Text.Trim(),StringComparison.CurrentCultureIgnoreCase);
+
+        private bool Known(WallpaperEntry entry)
+        {
+            var info=Facts(entry)??new WallpaperInfo();
+            return screens.Any(FitsScreen(info)?"mine":null,info.Orientation=="Portrait"?"tall":null,info.Height>0&&info.Width/(double)info.Height>2.1?"wide":null)&&
+                genres.Any(info.Tags.ToArray())&&skills.Any(info.Sound?"sound":null,info.Colors?"colors":null)&&ages.Any(info.Rating);
+        }
 
         internal void Select(string id)=>library.SelectedItem=library.Items.OfType<WallpaperEntry>().FirstOrDefault(entry=>entry.Id==id)??library.SelectedItem;
 
@@ -267,7 +309,7 @@ public sealed partial class SettingsWindow
             var title=Label(13,ink);title.SetValue(TextBlock.FontWeightProperty,FontWeights.SemiBold);
             title.SetBinding(TextBlock.TextProperty,new Binding(nameof(WallpaperEntry.Name)));words.AppendChild(title);
             var kind=Label(11,contrast?ink:UI.Brush("#D8FFFFFF"));kind.SetValue(FrameworkElement.MarginProperty,new Thickness(0,1,0,0));
-            kind.SetBinding(TextBlock.TextProperty,new Binding(nameof(WallpaperEntry.Kind)){Converter=CaptionConverter.Instance});kind.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);foot.AppendChild(kind);
+            kind.SetBinding(TextBlock.TextProperty,new Binding{Converter=new CaptionConverter(this)});kind.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);foot.AppendChild(kind);
             words.AppendChild(foot);shade.AppendChild(words);artwork.AppendChild(shade);
 
             var top=new FrameworkElementFactory(typeof(DockPanel));
@@ -617,12 +659,12 @@ public sealed partial class SettingsWindow
             _=>""
         };
 
-        private sealed class CaptionConverter:IValueConverter
+        private sealed class CaptionConverter(WallpaperCollectionGallery gallery):IValueConverter
         {
-            internal static readonly CaptionConverter Instance=new();
             public object Convert(object value,Type targetType,object parameter,CultureInfo culture)
             {
-                string caption=value switch
+                if(value is not WallpaperEntry entry)return "";
+                string caption=entry.Kind switch
                 {
                     "Image"=>"Photo¦wallpaper",
                     "Video"=>"Video",
@@ -630,7 +672,8 @@ public sealed partial class SettingsWindow
                     "Web"=>"Web¦wallpaper",
                     _=>"Wallpaper"
                 };
-                return Localization.Text(caption);
+                string size=SizeName(gallery.Facts(entry));
+                return Localization.Text(caption)+(size.Length>0?" · "+size:"");
             }
 
             public object ConvertBack(object value,Type targetType,object parameter,CultureInfo culture)=>Binding.DoNothing;

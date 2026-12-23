@@ -157,6 +157,21 @@ internal sealed class WallpaperPageScenario:IDisposable
         Call("DiscardSettingsDraft");await Settle();
         Safe("cancel returns the old choice and keeps the tab",()=>Draft().WallpaperRotate==rotate&&Part<FrameworkElement>("wallpaper-view:rotation").IsVisible);
 
+        // Parts of the day and a playlist of one's own.
+        Button Mode(string label)=>SettingsWindow.SettingTree(Part<FrameworkElement>("wallpaper-view:rotation")).OfType<Button>().First(button=>AutomationProperties.GetName(button).StartsWith(Localization.Text(label),StringComparison.Ordinal));
+        string evening=app.Settings.WallpaperLibrary[3].Id;
+        Press(Mode("By the time of day¦wallpaper"));Press(Part<Button>("wallpaper-daypart:2"));await Settle(200);Press(Part<Button>("wallpaper-daypick:"+evening));await Settle(500);
+        Safe("a part of the day gets its own wallpaper",()=>Draft().WallpaperRotateMode=="DayParts"&&Draft().WallpaperEvening==evening&&app.Settings.WallpaperEvening.Length==0);
+        await Long("rotation-day");
+        Press(Mode("On a schedule¦wallpaper"));Press(Part<Button>("wallpaper-playlist-new"));await Settle(200);
+        foreach(var entry in app.Settings.WallpaperLibrary.Take(3)){Press(Part<Button>("wallpaper-playlist-pick:"+entry.Id));await Settle(150);}
+        Safe("a new playlist takes the ticked wallpapers",()=>Draft().WallpaperPlaylists.Count==1&&Draft().WallpaperPlaylists[0].EntryIds.Count==3&&Draft().WallpaperPlaylist==Draft().WallpaperPlaylists[0].Id);
+        await Long("rotation-lists");
+        Call("CommitSettings");await Settle(400);
+        Safe("apply saves the playlist",()=>app.Settings.WallpaperPlaylists.Count==1&&app.Settings.WallpaperRotate);
+        Call("UndoSettings");Call("CommitSettings");await Settle(400);
+        Safe("undo after apply takes the playlist away",()=>app.Settings.WallpaperPlaylists.Count==0&&app.Settings.WallpaperRotate==rotate);
+
         await Tab("pause");await Long("pause");
         await Tab("lock");await Settle(700);await Long("lock");
         Safe("own lock screen wallpapers offer the library",()=>SettingsWindow.SettingTree(window).OfType<Button>().Count(button=>AutomationProperties.GetAutomationId(button).StartsWith("wallpaper-lock:",StringComparison.Ordinal))==7);

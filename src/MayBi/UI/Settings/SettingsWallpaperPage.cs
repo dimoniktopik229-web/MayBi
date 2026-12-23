@@ -146,9 +146,20 @@ public sealed partial class SettingsWindow
             double w=args.NewSize.Width,h=args.NewSize.Height;
             right.Clip=new PathGeometry([new PathFigure(new(w*.6,0),[new LineSegment(new(w,0),false),new LineSegment(new(w,h),false),new LineSegment(new(w*.46,h),false)],true)]);
         };
+        var parts=new Border[4];
+        var strip=new UniformGrid{Columns=4};
+        string[] dayNames=["Morning¦wallpaper","Day¦wallpaper","Evening¦wallpaper","Night¦wallpaper"];
+        for(int i=0;i<4;i++)
+        {
+            parts[i]=Part(new(i==0?16:0,i==3?16:0,i==3?4:0,i==0?4:0));
+            var word=UI.Text(Localization.Text(dayNames[i]),10.5,Brushes.White);word.FontWeight=FontWeights.SemiBold;word.HorizontalAlignment=HorizontalAlignment.Center;word.VerticalAlignment=VerticalAlignment.Bottom;word.Margin=new(0,0,0,6);
+            word.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=5,ShadowDepth=1,Opacity=.8};MayFinderAppearance.Preserve(word);
+            strip.Children.Add(new Grid{Children={parts[i],word}});
+        }
         var when=StageTiles("Change wallpapers automatically",
             ("Do not change¦wallpaper","The chosen ones stay¦wallpaper",Frame(118,one),()=>!s.WallpaperRotate,()=>s.WallpaperRotate=false),
-            ("On a schedule¦wallpaper","After the time you set¦wallpaper",Frame(118,new Grid{Children={left,right}}),()=>s.WallpaperRotate,()=>s.WallpaperRotate=true));
+            ("On a schedule¦wallpaper","After the time you set¦wallpaper",Frame(118,new Grid{Children={left,right}}),()=>s.WallpaperRotate&&s.WallpaperRotateMode!="DayParts",()=>{s.WallpaperRotate=true;s.WallpaperRotateMode="Interval";}),
+            ("By the time of day¦wallpaper","Your own for morning, day, evening and night¦wallpaper",Frame(118,strip),()=>s.WallpaperRotate&&s.WallpaperRotateMode=="DayParts",()=>{s.WallpaperRotate=true;s.WallpaperRotateMode="DayParts";}));
 
         var labels=Settings.WallpaperRotateChoices.Select(minutes=>minutes<60?Localization.Format("{0} minutes¦wallpaper",minutes):minutes==60?Localization.Text("An hour¦wallpaper"):
             minutes<1440?Localization.Format("{0} h",minutes/60):Localization.Text("Once a day")).ToArray();
@@ -156,25 +167,125 @@ public sealed partial class SettingsWindow
             index=>s.WallpaperRotateMinutes=Settings.WallpaperRotateChoices[index]));
         var shuffle=CardRow("In random order¦wallpaper","",GestureSwitch("Random order",s.WallpaperRotateShuffle,on=>s.WallpaperRotateShuffle=on));
 
-        // The two lists MayBi can take wallpapers from today; the picture shows the first four of each.
-        var mosaics=new List<(Border[] Parts,Func<WallpaperEntry,bool> Fits)>();
-        FrameworkElement Mosaic(Func<WallpaperEntry,bool> fits)
+        List<WallpaperEntry> Library()=>app.Settings.WallpaperLibrary;
+        // Pictures of the library to choose from; a tick marks what is taken.
+        ScrollViewer Picker(string id,Func<WallpaperEntry,bool> taken,Action<WallpaperEntry> pick)
         {
-            var parts=new[]{Part(new(16,0,0,0)),Part(new(0,16,0,0)),Part(new(0)),Part(new(0))};
-            var grid=new UniformGrid{Columns=2};foreach(var part in parts)grid.Children.Add(part);
-            mosaics.Add((parts,fits));
+            var grid=new UniformGrid{Columns=6};
+            void Fill()
+            {
+                grid.Children.Clear();
+                foreach(var entry in Library().OrderByDescending(entry=>entry.Favorite).ThenByDescending(entry=>entry.AddedAt??DateTime.MinValue))
+                {
+                    bool on=taken(entry);
+                    var picture=new Border{Height=62,CornerRadius=new(14),Background=SettingsTheme.IconSurface};gallery.Paint(picture,entry);
+                    var face=new Grid{Children={picture}};
+                    if(on)face.Children.Add(new CheckDot(true){Width=18,Height=18,CornerRadius=new(9),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,5,5,0)});
+                    var tile=PetTile(new Border{Child=face},entry.Name.Length>0?entry.Name:"Wallpaper",null,on,()=>{pick(entry);Save();Fill();},captionLeft:true);
+                    var words=(TextBlock)((StackPanel)tile.Content).Children[1];words.FontSize=11;words.TextWrapping=TextWrapping.NoWrap;words.TextTrimming=TextTrimming.CharacterEllipsis;
+                    AutomationProperties.SetItemStatus(tile,Localization.Text(on?"Selected":""));AutomationProperties.SetAutomationId(tile,id+entry.Id);
+                    grid.Children.Add(tile);
+                }
+            }
+            Fill();
+            return new ScrollViewer{Content=grid,MaxHeight=230*Accessibility.TextScale,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new(0,8,0,0)};
+        }
+
+        // ---- Four parts of the day
+        var dayBody=new StackPanel();
+        int editing=0;
+        string PartEntry(int part)=>part switch{0=>s.WallpaperMorning,1=>s.WallpaperDay,2=>s.WallpaperEvening,_=>s.WallpaperNight};
+        void SetPart(int part,string id){switch(part){case 0:s.WallpaperMorning=id;break;case 1:s.WallpaperDay=id;break;case 2:s.WallpaperEvening=id;break;default:s.WallpaperNight=id;break;}}
+        int PartHour(int part)=>part switch{0=>s.WallpaperMorningHour,1=>s.WallpaperDayHour,2=>s.WallpaperEveningHour,_=>s.WallpaperNightHour};
+        void SetHour(int part,int hour){switch(part){case 0:s.WallpaperMorningHour=hour;break;case 1:s.WallpaperDayHour=hour;break;case 2:s.WallpaperEveningHour=hour;break;default:s.WallpaperNightHour=hour;break;}}
+        void PaintDay()
+        {
+            dayBody.Children.Clear();
+            var grid=new UniformGrid{Columns=4};
+            for(int i=0;i<4;i++)
+            {
+                int part=i;var entry=Library().FirstOrDefault(item=>item.Id==PartEntry(part));
+                var picture=new Border{Height=84,CornerRadius=new(14),Background=SettingsTheme.IconSurface};
+                if(entry!=null)gallery.Paint(picture,entry);
+                var tile=PetTile(picture,dayNames[part],entry?.Name is {Length:>0} name?name:"Stays as it is¦wallpaper",part==editing,()=>{editing=part;PaintDay();},captionLeft:true);
+                var note=(TextBlock)((StackPanel)tile.Content).Children[2];note.TextWrapping=TextWrapping.NoWrap;note.TextTrimming=TextTrimming.CharacterEllipsis;
+                AutomationProperties.SetAutomationId(tile,"wallpaper-daypart:"+part);
+                var hours=Enumerable.Range(0,24).Select(hour=>Localization.Format("From {0}¦wallpaper",new DateTime(2026,1,1,hour,0,0).ToString(app.Settings.Clock24Hour?"HH:mm":"h tt",Localization.DisplayCulture))).ToArray();
+                var start=StartChoice("Start hour¦wallpaper",hours,PartHour(part),index=>SetHour(part,index));start.Margin=new(0,0,8,0);start.HorizontalAlignment=HorizontalAlignment.Stretch;
+                AutomationProperties.SetAutomationId(start,"wallpaper-dayhour:"+part);
+                grid.Children.Add(new StackPanel{Children={tile,start}});
+            }
+            dayBody.Children.Add(grid);
+            var head=UI.Text(Localization.Format("What to put: {0}¦wallpaper",Localization.Text(dayNames[editing]).ToLower(CultureInfo.CurrentCulture)),12,SettingsTheme.Quiet);head.Margin=new(0,14,0,0);
+            dayBody.Children.Add(head);
+            dayBody.Children.Add(Picker("wallpaper-daypick:",entry=>entry.Id==PartEntry(editing),entry=>{SetPart(editing,PartEntry(editing)==entry.Id?"":entry.Id);Dispatcher.BeginInvoke(PaintDay);}));
+            MayFinderAppearance.Apply(dayBody);
+        }
+        var day=PageCard("Parts of the day¦wallpaper",CardBlock("Wallpapers for each part of the day¦wallpaper","Press a part, then a wallpaper under it. Press the same one again to leave the screen as it is.¦wallpaper",dayBody));
+
+        // ---- Playlists: the library, the favourites and the person's own lists
+        var listBody=new StackPanel();
+        var from=PageCard("Playlists¦wallpaper",CardBlock("Which wallpapers to use¦wallpaper","Press a playlist to choose it and tick what plays in it.¦wallpaper",listBody));
+        FrameworkElement Mosaic(IReadOnlyList<WallpaperEntry> some)
+        {
+            var grid=new UniformGrid{Columns=2};
+            for(int i=0;i<4;i++)
+            {
+                var part=Part(new(i==0?16:0,i==1?16:0,0,0));
+                if(some.Count==0)part.Background=Brushes.Transparent;else gallery.Paint(part,some[i%some.Count]);
+                grid.Children.Add(part);
+            }
             return Frame(84,grid);
         }
-        int all=app.Settings.WallpaperLibrary.Count,hearts=app.Settings.WallpaperLibrary.Count(entry=>entry.Favorite);
-        var lists=StageTiles("Wallpaper playlist",
-            ("The whole library¦wallpaper",Localization.Format("Wallpapers: {0}¦wallpaper",all),Mosaic(_=>true),()=>!s.WallpaperRotateFavorites,()=>s.WallpaperRotateFavorites=false),
-            ("Favourites¦wallpaper",Localization.Format("Wallpapers: {0}¦wallpaper",hearts),Mosaic(entry=>entry.Favorite),()=>s.WallpaperRotateFavorites,()=>s.WallpaperRotateFavorites=true));
-        lists.HorizontalAlignment=HorizontalAlignment.Left;lists.Width=332*Accessibility.TextScale;
-        var from=PageCard("Playlists¦wallpaper",CardBlock("Which wallpapers to use¦wallpaper",
-            hearts>0?"Mark favourites with the heart on a card.¦wallpaper":"No favourites yet: mark wallpapers with the heart on a card.¦wallpaper",lists));
+        void PaintLists()
+        {
+            listBody.Children.Clear();
+            var row=new WrapPanel();
+            void List(string id,string title,IReadOnlyList<WallpaperEntry> some,bool chosen,Action choose)
+            {
+                var tile=PetTile(Mosaic(some),title,Localization.Format("Wallpapers: {0}¦wallpaper",some.Count),chosen,()=>{choose();Save();PaintLists();},captionLeft:true);
+                tile.Width=158*Accessibility.TextScale;AutomationProperties.SetAutomationId(tile,"wallpaper-playlist:"+id);
+                AutomationProperties.SetItemStatus(tile,Localization.Text(chosen?"Selected":""));
+                row.Children.Add(tile);
+            }
+            bool own=s.WallpaperPlaylist.Length>0;
+            List("all","The whole library¦wallpaper",Library(),!own&&!s.WallpaperRotateFavorites,()=>{s.WallpaperPlaylist="";s.WallpaperRotateFavorites=false;});
+            List("favorites","Favourites¦wallpaper",Library().Where(entry=>entry.Favorite).ToArray(),!own&&s.WallpaperRotateFavorites,()=>{s.WallpaperPlaylist="";s.WallpaperRotateFavorites=true;});
+            foreach(var list in s.WallpaperPlaylists)
+                List(list.Id,list.Name.Length>0?list.Name:Localization.Text("Playlist¦wallpaper"),list.EntryIds.Select(id=>Library().FirstOrDefault(entry=>entry.Id==id)).OfType<WallpaperEntry>().ToArray(),
+                    s.WallpaperPlaylist==list.Id,()=>s.WallpaperPlaylist=list.Id);
+            var add=UI.CaptionButton("New playlist¦wallpaper",()=>
+            {
+                var made=new WallpaperPlaylist{Name=Localization.Format("Playlist {0}¦wallpaper",s.WallpaperPlaylists.Count+1)};
+                s.WallpaperPlaylists=[..s.WallpaperPlaylists,made];s.WallpaperPlaylist=made.Id;Save();PaintLists();
+            });
+            add.Background=Brushes.Transparent;add.BorderThickness=new(0);add.Padding=new(0);add.Margin=new(0,0,8,8);add.Width=150*Accessibility.TextScale;add.MinHeight=132;add.Tag=new CornerRadius(18);
+            add.HorizontalContentAlignment=HorizontalAlignment.Stretch;add.VerticalContentAlignment=VerticalAlignment.Stretch;add.Cursor=Cursors.Hand;MayFinderAppearance.Preserve(add);
+            add.IsEnabled=s.WallpaperPlaylists.Count<Settings.WallpaperPlaylistMaximum;AutomationProperties.SetAutomationId(add,"wallpaper-playlist-new");
+            var words=UI.Text("+  "+Localization.Text("New playlist¦wallpaper"),12.5,SettingsTheme.Bone);words.HorizontalAlignment=HorizontalAlignment.Center;words.VerticalAlignment=VerticalAlignment.Center;
+            add.Content=new Grid{Children={new Rectangle{RadiusX=17,RadiusY=17,Stroke=SettingsTheme.Line,StrokeThickness=1,StrokeDashArray=new([4,3])},words}};
+            row.Children.Add(add);listBody.Children.Add(row);
+            if(s.WallpaperPlaylists.FirstOrDefault(list=>list.Id==s.WallpaperPlaylist) is {} open)
+            {
+                var name=UI.Input("Playlist name¦wallpaper",open.Name);name.MaxLength=60;name.Width=240;
+                AutomationProperties.SetAutomationId(name,"wallpaper-playlist-name");
+                name.TextChanged+=(_,_)=>{open.Name=name.Text;Save();};name.LostKeyboardFocus+=(_,_)=>{if(name.IsVisible)Dispatcher.BeginInvoke(PaintLists);};
+                var remove=StartPill("Delete the playlist","Delete¦wallpaper",()=>{s.WallpaperPlaylists=s.WallpaperPlaylists.Where(list=>list.Id!=open.Id).ToList();s.WallpaperPlaylist="";Save();PaintLists();});
+                AutomationProperties.SetAutomationId(remove,"wallpaper-playlist-delete");remove.Margin=new(10,0,0,0);
+                listBody.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,10,0,0),Children={name,remove}});
+                listBody.Children.Add(Picker("wallpaper-playlist-pick:",entry=>open.EntryIds.Contains(entry.Id),entry=>{if(!open.EntryIds.Remove(entry.Id))open.EntryIds.Add(entry.Id);Dispatcher.BeginInvoke(PaintLists);}));
+            }
+            MayFinderAppearance.Apply(listBody);
+        }
         void Follow()
         {
-            foreach(var row in new[]{every,shuffle,from}){row.IsEnabled=s.WallpaperRotate;row.Opacity=s.WallpaperRotate?1:.5;}
+            bool parted=s.WallpaperRotate&&s.WallpaperRotateMode=="DayParts";
+            foreach(var row in new[]{every,shuffle,from})
+            {
+                row.Visibility=parted?Visibility.Collapsed:Visibility.Visible;
+                row.IsEnabled=s.WallpaperRotate;row.Opacity=s.WallpaperRotate?1:.5;
+            }
+            day.Visibility=parted?Visibility.Visible:Visibility.Collapsed;
         }
         foreach(var tile in when.Children.OfType<Button>())tile.Click+=(_,_)=>Follow();
         Follow();
@@ -187,10 +298,17 @@ public sealed partial class SettingsWindow
             Accessibility.Announce(status,Localization.Text(app.WallpaperRotation.Advance()?"Next wallpaper is on the screen.":"Add at least two wallpapers to the playlist."));
             changed();
         });
+        var back=StartPill("Previous wallpaper","Return¦wallpaper",()=>
+        {
+            status.Visibility=Visibility.Visible;
+            Accessibility.Announce(status,Localization.Text(app.WallpaperRotation?.Back()==true?"The previous wallpaper is on the screen.":"There is nothing to return to yet."));
+            changed();
+        });
+        back.Margin=new(0,0,8,0);
         var rare=RareSettings("Rare wallpaper change settings","Rare settings: games and changing by hand",PageCard(null,
             CardRow("Do not change during games¦wallpaper","",GestureSwitch("Keep the wallpaper during games",s.WallpaperRotatePauseGames,on=>s.WallpaperRotatePauseGames=on)),
-            CardRow("Change right now¦wallpaper","",next),status));
-        var view=new StackPanel{Children={TaggedCard("Wallpaper playlist",PageCard("When to change¦wallpaper",CardBlock("How wallpapers change¦wallpaper","",when),every,shuffle)),from,rare}};
+            CardRow("Change right now¦wallpaper","",new StackPanel{Orientation=Orientation.Horizontal,Children={back,next}}),status));
+        var view=new StackPanel{Children={TaggedCard("Wallpaper playlist",PageCard("When to change¦wallpaper",CardBlock("How wallpapers change¦wallpaper","",when),every,shuffle)),day,from,rare}};
         bool painted=false;
         view.IsVisibleChanged+=(_,_)=>
         {
@@ -200,11 +318,12 @@ public sealed partial class SettingsWindow
             var now=library.Where(entry=>app.Settings.WallpaperAssignments.Any(a=>a.EntryId==entry.Id)).Concat(library).DistinctBy(entry=>entry.Id).ToArray();
             if(now.Length>0){gallery.Paint(one,now[0]);gallery.Paint(left,now[0]);}
             if(now.Length>1)gallery.Paint(right,now[1]);
-            foreach(var (parts,fits) in mosaics)
+            for(int i=0;i<4;i++)
             {
-                var some=library.Where(fits).Take(4).ToArray();
-                for(int i=0;i<parts.Length;i++){if(some.Length==0)parts[i].Background=Brushes.Transparent;else gallery.Paint(parts[i],some[i%some.Length]);}
+                var some=library.FirstOrDefault(entry=>entry.Id==PartEntry(i))??(now.Length>0?now[i%now.Length]:null);
+                if(some!=null)gallery.Paint(parts[i],some);
             }
+            PaintDay();PaintLists();
         };
         return view;
     }
@@ -214,7 +333,8 @@ public sealed partial class SettingsWindow
     private FrameworkElement WallpaperPauseTab(Settings s,Func<string> clear)
     {
         var tiles=new UniformGrid{Columns=2};UI.LocalizedName(tiles,"Wallpaper pause rules");
-        tiles.Children.Add(PauseTile("Pause during fullscreen apps and games","A program on the whole screen¦wallpaper","A film, a game, a presentation¦wallpaper",PausePicture("film"),s.WallpaperPauseFullscreen,on=>s.WallpaperPauseFullscreen=on));
+        tiles.Children.Add(PauseTile("Pause during fullscreen apps","A program on the whole screen¦wallpaper","A film, a browser, a presentation¦wallpaper",PausePicture("film"),s.WallpaperPauseFullscreen,on=>s.WallpaperPauseFullscreen=on));
+        tiles.Children.Add(PauseTile("Pause during games","Games¦wallpaper","Any running game¦wallpaper",PausePicture("game"),s.WallpaperPauseGames,on=>s.WallpaperPauseGames=on));
         tiles.Children.Add(PauseTile("Pause on battery power","On battery¦wallpaper","When the laptop is not charging¦wallpaper",PausePicture("battery"),s.WallpaperPauseBattery,on=>s.WallpaperPauseBattery=on));
         tiles.Children.Add(PauseTile("Pause when a window is maximized","A maximized window¦wallpaper","The desktop is covered anyway¦wallpaper",PausePicture("window"),s.WallpaperPauseMaximized,on=>s.WallpaperPauseMaximized=on));
         var cleared=CardNote("");Accessibility.Live(cleared);cleared.Visibility=Visibility.Collapsed;
@@ -268,6 +388,12 @@ public sealed partial class SettingsWindow
         // The set's own size is a leftover of older profiles; it is offered only while it is in use.
         var quality=TaggedCard("Wallpaper quality and frame limit",PageCard("Quality¦wallpaper",setRow.Row,fpsRow.Row,sizeRow.Row));
 
+        string[] others=["Lower","Mute","Keep"];
+        var sound=TaggedCard("Wallpaper sound",PageCard("Sound¦wallpaper",
+            CardRow("Wallpaper volume¦wallpaper","",TrackNumber("Wallpaper volume","wallpaper-volume",s.WallpaperVolume,0,100,100," %",value=>s.WallpaperVolume=(int)Math.Round(value),5)),
+            CardRow("When something else plays¦wallpaper","Music, a video or a call.¦wallpaper",StartChoice("When something else plays",["Quieter¦wallpaper","Without sound¦wallpaper","Do not touch¦wallpaper"],
+                Math.Max(0,Array.IndexOf(others,s.WallpaperOtherAudio)),index=>s.WallpaperOtherAudio=others[index]))));
+
         var (motion,show)=WallpaperParallaxView(s,app.Settings);
         var follow=new List<Border>();
         void Follow(){foreach(var row in follow){row.IsEnabled=s.WallpaperParallaxEnabled;row.Opacity=s.WallpaperParallaxEnabled?1:.5;}show();}
@@ -303,6 +429,6 @@ public sealed partial class SettingsWindow
                 CardNote("Works for pictures placed with “Fill” or “Stretch”. Videos and scenes keep their own movement.¦wallpaper")),
             PageCard(null,CardRow("Find the screens again¦wallpaper","If a monitor was connected and is not in the list.¦wallpaper",StartPill("Refresh displays","Find¦wallpaper",refreshDisplays))));
         Follow();
-        return new StackPanel{Children={quality,mouse,files,rare}};
+        return new StackPanel{Children={quality,sound,mouse,files,rare}};
     }
 }
