@@ -45,6 +45,99 @@ internal static class WallpaperTests
             Assert(placement=="Fill"&&speed==1.5,"A video took a placement videos cannot use.");
             Assert(WallpaperRotationPolicy.Look(E("i","Image"),new WallpaperAssignment{Placement="Tile",Speed=1.5})==("Tile",1),"An image kept a video speed.");
         });
+        test("A wallpaper playlist plays its own list in order, forward and back",()=>
+        {
+            var settings=new Settings();
+            WallpaperEntry E(string id,string kind="Image")=>new(){Id=id,Name=id,Path="C:\\"+id,Kind=kind};
+            settings.WallpaperLibrary=[E("a"),E("b"),E("c"),E("scene","Engine")];settings.WallpaperLibrary[0].Favorite=true;
+            settings.WallpaperPlaylists=[new(){Id="evening",Name=" Вечер ",EntryIds=["c","scene","gone","a","c"]},new(){Id="empty"},null!];
+            settings.WallpaperPlaylist="evening";settings.WallpaperNight="b";settings.WallpaperDay="gone";settings.WallpaperRotateMode="?";settings.WallpaperNightHour=40;settings.Normalize();
+            Assert(settings.WallpaperPlaylists.Count==2&&settings.WallpaperPlaylists[0].Name=="Вечер"&&settings.WallpaperPlaylists[0].EntryIds.SequenceEqual(new[]{"c","scene","a"}),"Repeated or removed wallpapers stayed in a playlist.");
+            Assert(settings.WallpaperNight=="b"&&settings.WallpaperDay==""&&settings.WallpaperRotateMode=="Interval"&&settings.WallpaperNightHour==23,"Parts of the day were not repaired.");
+            string Ids(bool scene)=>string.Join(",",WallpaperRotationPolicy.Pool(settings,false,_=>true,_=>scene).Select(e=>e.Id));
+            Assert(Ids(false)=="c,a"&&Ids(true)=="c,scene,a","The playlist lost its order or a scene MayBi can play.");
+            var pool=WallpaperRotationPolicy.Pool(settings,false,_=>true);
+            var shown=new Stack<string>();shown.Push("c");shown.Push("b");
+            Assert(WallpaperRotationPolicy.Previous(pool,"a",shown)!.Id=="c"&&shown.Count==0,"Stepping back did not return to the wallpaper shown before.");
+            Assert(WallpaperRotationPolicy.Previous(pool,"c",shown)!.Id=="a","Stepping back from the first wallpaper did not wrap around.");
+            settings.WallpaperPlaylist="empty";Assert(Ids(true)=="","An empty playlist played the library.");
+            settings.WallpaperPlaylist="gone";settings.Normalize();Assert(settings.WallpaperPlaylist==""&&Ids(true)=="a","A removed playlist did not return to the library.");
+        });
+        test("Parts of the day change at their hours and go around midnight",()=>
+        {
+            var settings=new Settings{WallpaperMorning="m",WallpaperEvening="e",WallpaperNight="n"};
+            string At(int hour)=>WallpaperRotationPolicy.DayPart(settings,new DateTime(2026,1,1,hour,59,0)).Part;
+            Assert(At(5)=="Night"&&At(6)=="Morning"&&At(10)=="Morning"&&At(11)=="Day"&&At(18)=="Evening"&&At(22)=="Evening"&&At(23)=="Night"&&At(0)=="Night","A part of the day starts at the wrong hour.");
+            Assert(WallpaperRotationPolicy.DayPart(settings,new DateTime(2026,1,1,20,0,0)).EntryId=="e","The wrong wallpaper was chosen.");
+            settings.WallpaperNightHour=1;
+            Assert(At(0)=="Evening"&&At(1)=="Night"&&At(5)=="Night"&&At(6)=="Morning","A night that starts after midnight was misread.");
+        });
+        test("Games pause live wallpapers on their own switch, only on the game's screen when asked",()=>
+        {
+            using var files=new Fixture();var video=WallpaperLibraryService.Import(files.File("video.mp4"));
+            var settings=new Settings{WallpaperPauseFullscreen=false,WallpaperPauseMaximized=false,WallpaperPauseGames=true};settings.WallpaperLibrary.Add(video);
+            var desktop=new FakeDesktop();using var manager=new WallpaperController(settings,_=>{},desktop);
+            manager.Apply(video,desktop.Displays,"Fill",0);
+            Rectangle? game=null;manager.GameScreen=()=>game;
+            bool[] Paused(){manager.Tick();return desktop.Videos.Select(v=>v.Paused).ToArray();}
+            Assert(Paused().SequenceEqual(new[]{false,false}),"Wallpapers were paused without a game.");
+            game=desktop.Displays[1].Bounds;Assert(Paused().SequenceEqual(new[]{false,true}),"The game did not pause exactly its own screen.");
+            settings.WallpaperPausePerMonitor=false;Assert(Paused().SequenceEqual(new[]{true,true}),"One paused screen did not pause all.");
+            settings.WallpaperPausePerMonitor=true;game=Rectangle.Empty;Assert(Paused().SequenceEqual(new[]{true,true}),"The Gaming mode left a wallpaper moving.");
+            settings.WallpaperPauseGames=false;Assert(Paused().SequenceEqual(new[]{false,false}),"The switch did not let wallpapers move during games.");
+            var old=JsonSerializer.Deserialize<Settings>("{\"WallpaperPauseFullscreen\":false}")!;old.Normalize();
+            Assert(!old.WallpaperPauseGames,"An older profile that kept wallpapers moving in games now pauses them.");
+            old.WallpaperPauseFullscreen=true;Assert(!old.WallpaperPauseGames,"The two pauses are still one switch.");
+        });
+        test("Wallpaper sound follows the common volume and makes room for other programs",()=>
+        {
+            using var files=new Fixture();var video=WallpaperLibraryService.Import(files.File("video.mp4"));
+            var settings=new Settings{WallpaperPauseFullscreen=false,WallpaperPauseMaximized=false,WallpaperPauseGames=false,WallpaperVolume=50};settings.WallpaperLibrary.Add(video);
+            var desktop=new FakeDesktop();using var manager=new WallpaperController(settings,_=>{},desktop);
+            var now=new DateTime(2026,1,1,0,0,0,DateTimeKind.Utc);manager.Clock=()=>now;
+            manager.Apply(video,[desktop.Displays[0]],"Fill",.8);var surface=desktop.Videos.Single();surface.Opened=true;
+            bool Near(double value)=>Math.Abs(surface.Volume-value)<1e-6;
+            void Wait(int seconds){for(int i=0;i<seconds;i++){now=now.AddSeconds(1);manager.Tick();}}
+            Assert(Near(.4),"The common volume was not applied.");
+            desktop.Other=true;Wait(10);Assert(Near(.4),"Sound changed although nothing was asked for.");
+            settings.WallpaperOtherAudio="Lower";Wait(2);Assert(Near(.4),"A short sound already lowered the wallpaper.");
+            Wait(2);Assert(Near(.12),"The wallpaper did not get quieter.");
+            settings.WallpaperOtherAudio="Mute";Wait(1);Assert(Near(0),"The wallpaper was not silenced.");
+            desktop.Other=false;Wait(3);Assert(Near(0),"A pause between songs brought the sound back.");
+            Wait(4);Assert(Near(.4),"The sound did not come back.");
+            settings.WallpaperVolume=0;manager.SettingsChanged();Assert(Near(0),"The common volume at zero left sound on.");
+            var parents=new Dictionary<int,int>{[20]=10,[21]=20,[30]=10,[31]=30};
+            string Name(int pid)=>pid switch{10=>"MayBi",20 or 21 or 31=>"msedgewebview2",_=>"Teams"};
+            Assert(OtherAudioSampler.Own(10,10,parents,Name)&&OtherAudioSampler.Own(21,10,parents,Name),"The wallpaper's own sound counted as another program.");
+            Assert(!OtherAudioSampler.Own(30,10,parents,Name)&&!OtherAudioSampler.Own(31,10,parents,Name)&&!OtherAudioSampler.Own(99,10,parents,Name),"A program started from MayBi was not heard.");
+        });
+        test("The library reads size, orientation, tags, rating and abilities",()=>
+        {
+            using var files=new Fixture();
+            string project="{\"type\":\"scene\",\"file\":\"scene.json\",\"title\":\"City\",\"contentrating\":\"mature\",\"tags\":[\"Cyberpunk\",\"Cyberpunk\",5],\"general\":{\"supportsaudioprocessing\":true,\"properties\":{\"tint\":{\"type\":\"color\",\"value\":\"1 1 1\"}}}}";
+            var scene=WallpaperLibraryService.ReadProject(files.File("project.json",project));
+            files.File("scene.json","{\"general\":{\"orthogonalprojection\":{\"width\":1080,\"height\":1920}}}");
+            var info=WallpaperMetadata.Read(scene);
+            Assert(info is {Width:1080,Height:1920,Orientation:"Portrait",Category:"Cyberpunk",Rating:"Mature",Sound:true,Colors:true}&&info.Tags.Count==1&&info.Bytes>0,"A scene was described wrongly: "+info);
+            static byte[] Box(string type,params byte[][] parts)
+            {
+                var body=parts.SelectMany(part=>part).ToArray();var size=new byte[4];
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(size,body.Length+8);
+                return [..size,..System.Text.Encoding.ASCII.GetBytes(type),..body];
+            }
+            static byte[] Header(int width,int height,bool turned)
+            {
+                var data=new byte[84];
+                void Put(int at,int value)=>System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(at),value);
+                if(turned){Put(44,65536);Put(52,-65536);}else{Put(40,65536);Put(56,65536);}
+                Put(76,width<<16);Put(80,height<<16);return Box("tkhd",data);
+            }
+            byte[] Movie(bool turned)=>[..Box("ftyp",new byte[8]),..Box("mdat",new byte[100]),..Box("moov",Box("mvhd",new byte[100]),Box("trak",Header(0,0,false)),Box("trak",Header(3840,2160,turned)))];
+            Assert(WallpaperMetadata.VideoSize(new MemoryStream(Movie(false)))==(3840,2160)&&WallpaperMetadata.VideoSize(new MemoryStream(Movie(true)))==(2160,3840),"The video size was misread.");
+            Assert(WallpaperMetadata.VideoSize(new MemoryStream(new byte[5]))==(0,0)&&WallpaperMetadata.VideoSize(new MemoryStream(Movie(false)[..150]))==(0,0),"A damaged video got a size.");
+            var plain=WallpaperMetadata.Read(new WallpaperEntry{Kind="Video",Path=files.File("broken.mp4")});
+            Assert(plain is {Width:0,Orientation:"",Category:"",Rating:"",Sound:false,Colors:false}&&plain.Bytes>0,"A local file took the description of a neighbour.");
+        });
         test("Busy computers freeze live wallpapers only after sustained load and resume with margin",()=>
         {
             var policy=new WallpaperBusyPolicy();var t=new DateTime(2026,1,1,0,0,0,DateTimeKind.Utc);
@@ -626,6 +719,7 @@ internal static class WallpaperTests
         internal bool SceneInitiallyOpened=true;
         public bool OnBattery {get;set;}
         public double? CurrentLoad;public double? Load()=>CurrentLoad;
+        internal bool? Other;public bool? OtherAudio()=>Other;
         internal int? Visible;public IReadOnlyList<WallpaperMonitor> Monitors(){Calls.Add("monitors");return Visible is int n?Displays[..n]:Displays;}
         public void ApplyImage(string path,WallpaperMonitor monitor,string placement){Calls.Add("image:"+monitor.Id);Images.Add((path,monitor.Id,placement));}
         public IVideoWallpaper CreateVideo(string path,WallpaperMonitor monitor,string placement,double volume,Action<Exception> failed){Calls.Add("video:"+monitor.Id);var video=new FakeVideo{Placement=placement,Volume=volume};Videos.Add(video);return video;}
