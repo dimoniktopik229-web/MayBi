@@ -8,6 +8,10 @@
 #include <cstdio>
 #include <chrono>
 #include <thread>
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <string>
 #include <filesystem>
 #include <CLI11.hpp>
 #include <new>
@@ -33,6 +37,85 @@ template<> struct Impl<log::Log, LiveLogger> : ImplBase<LiveLogger> {
     void flush() const { this->self().flush(); }
 };
 }
+namespace {
+constexpr size_t kMaxPropertyLine = 48 * 1024;
+
+// stdin is read with ReadFile, not the CRT: the reader thread is still blocked in it when the
+// process exits, and it must not be holding a CRT stream lock at that point.
+bool ReadStdinLine(std::string& line) {
+    line.clear();
+    const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+    for (char c; ;) {
+        DWORD count = 0;
+        if (!ReadFile(input, &c, 1, &count, nullptr) || count == 0) return !line.empty();
+        if (c == '\n') return true;
+        if (line.size() >= kMaxPropertyLine) throw std::runtime_error("scene properties exceed 48 KiB");
+        line.push_back(c);
+    }
+}
+
+owe::NJson ParseProperties(const std::string& json) {
+    auto parsed = owe::ParseNJson(json);
+    if (parsed.is_err()) throw std::runtime_error("invalid scene property JSON");
+    auto properties = parsed.unwrap();
+    if (!properties.is_object() || properties.size() > 512)
+        throw std::runtime_error("scene properties must be a bounded object");
+    for (const auto& [key, value] : properties.items()) {
+        if (key.empty() || key.size() > 256 ||
+            !(value.is_boolean() || value.is_number() || value.is_string()) ||
+            (value.is_string() && value.get_ref<const std::string&>().size() > 16384))
+            throw std::runtime_error("unsupported scene property value");
+    }
+    return properties;
+}
+
+// Later lines of stdin are property changes: one object with only the changed keys.
+struct PropertyUpdates {
+    std::mutex lock;
+    std::deque<std::string> lines;
+};
+
+std::shared_ptr<PropertyUpdates> ReadUpdates() {
+    auto updates = std::make_shared<PropertyUpdates>();
+    std::thread([updates] {
+        try {
+            for (std::string line; ReadStdinLine(line);) {
+                std::lock_guard guard(updates->lock);
+                updates->lines.push_back(line);
+            }
+        } catch (const std::exception&) {
+            // An oversized line ends the channel; MayBi restarts the scene when it gets no answer.
+        }
+    }).detach();
+    return updates;
+}
+
+// Applies every queued change between two frames and answers each one on stderr, in order:
+// "applied N", or "reload N" when only a fresh load of the scene can show it.
+void ApplyUpdates(owe::OfflineSession& session, PropertyUpdates& updates, unsigned& number) {
+    std::deque<std::string> lines;
+    {
+        std::lock_guard guard(updates.lock);
+        lines.swap(updates.lines);
+    }
+    for (const auto& line : lines) {
+        ++number;
+        const char* answer = "applied";
+        try {
+            const auto properties = ParseProperties(line);
+            for (const auto& [key, value] : properties.items())
+                if (session.userPropertyNeedsReload(key)) answer = "reload";
+            if (std::string_view(answer) == "applied")
+                for (const auto& [key, value] : properties.items()) session.setUserProperty(key, value);
+        } catch (const std::exception&) {
+            answer = "reload";
+        }
+        fprintf(stderr, "MayBi live: %s %u\n", answer, number);
+        fflush(stderr);
+    }
+}
+}
+
 int main(int argc, char** argv) {
     try {
         LiveLogger logger;
@@ -80,21 +163,8 @@ int main(int argc, char** argv) {
             // This pipe accepts data only. Do not interpret paths, commands, HTML,
             // or script supplied by a property as host actions.
             std::string json;
-            for (int c; (c = fgetc(stdin)) != EOF && c != '\n';) {
-                if (json.size() >= 48 * 1024) throw std::runtime_error("scene properties exceed 48 KiB");
-                json.push_back(static_cast<char>(c));
-            }
-            auto parsed = owe::ParseNJson(json);
-            if (parsed.is_err()) throw std::runtime_error("invalid scene property JSON");
-            config.user_properties = parsed.unwrap();
-            if (!config.user_properties.is_object() || config.user_properties.size() > 512)
-                throw std::runtime_error("scene properties must be a bounded object");
-            for (const auto& [key, value] : config.user_properties.items()) {
-                if (key.empty() || key.size() > 256 ||
-                    !(value.is_boolean() || value.is_number() || value.is_string()) ||
-                    (value.is_string() && value.get_ref<const std::string&>().size() > 16384))
-                    throw std::runtime_error("unsupported scene property value");
-            }
+            ReadStdinLine(json);
+            config.user_properties = ParseProperties(json);
         }
         owe::RenderInitInfo info;
         info.width = static_cast<uint16_t>(width);
@@ -107,11 +177,21 @@ int main(int argc, char** argv) {
         owe::OfflineSession session;
         if (!session.init(std::move(config), std::move(info), options)) throw std::runtime_error(session.error());
         if (logger.errors.load()) throw std::runtime_error("renderer reported initialization errors");
+        // MayBi asks for live changes through the environment, so an older host simply ignores it
+        // and this host keeps its old behaviour when started by an older MayBi.
+        std::shared_ptr<PropertyUpdates> updates;
+        unsigned update_number = 0;
+        if (properties_stdin && GetEnvironmentVariableW(L"MAYBI_SCENE_LIVE", nullptr, 0) > 0) {
+            updates = ReadUpdates();
+            fprintf(stderr, "MayBi live: properties 1\n");
+            fflush(stderr);
+        }
         std::vector<uint8_t> bgra(uint64_t(width) * height * 4);
         const double dt = 1.0 / fps;
         auto deadline = std::chrono::steady_clock::now();
         const auto period = std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(dt));
         for (uint64_t n = 0;; ++n) {
+            if (updates) ApplyUpdates(session, *updates, update_number);
             if (!session.step(n, dt)) throw std::runtime_error(session.error());
             if (logger.errors.load() || !session.sourceScriptErrors().empty()) throw std::runtime_error("renderer or scene script reported errors");
             {
