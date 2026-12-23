@@ -132,6 +132,10 @@ public sealed partial class Settings
     public string VolumeIndicatorStyle { get; set; }="Seam";
     public bool ReplaceSystemVolumeKeys { get; set; }
     public bool BrightnessFeedback { get; set; }=true;
+    // The name of the new output device on the closed island, for example after connecting headphones.
+    public bool DeviceFeedback { get; set; }=true;
+    // Volume and brightness on the closed island: Line, Middle, Fill or Ticks.
+    public string IslandVolumeLook { get; set; }="Line";
     public List<string> RecentColors { get; set; }=new();
     public bool AutoCheckUpdates { get; set; }
     public bool AutoStart { get; set; }
@@ -186,6 +190,7 @@ public sealed partial class Settings
         if(WheelAction is not ("volume" or "pages" or "none"))WheelAction="volume";
         if(MiddleAction is not ("toggle" or "microphone" or "none"))MiddleAction="toggle";
         VolumeStep=Math.Clamp(VolumeStep,1,10);
+        IslandVolumeLook=IslandFeedbackLook.Normalize(IslandVolumeLook);
         VolumeIndicatorStyle=VolumeIndicatorVisual.NormalizeStyle(VolumeIndicatorStyle);
         if(HotkeyKey==null || HotkeyKey.Length!=1 || HotkeyKey[0]<'A' || HotkeyKey[0]>'Z')HotkeyKey="I";
         if(HotkeyModifiers is not ("Ctrl+Alt" or "Ctrl+Shift" or "Alt+Shift"))HotkeyModifiers="Ctrl+Alt";

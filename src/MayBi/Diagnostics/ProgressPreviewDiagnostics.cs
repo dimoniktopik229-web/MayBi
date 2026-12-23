@@ -48,6 +48,24 @@ internal static class ProgressPreviewDiagnostics
         Save(overlay,Path.Combine(directory,"island-volume.png"));
         overlay.DiagnosticFeedFeedback(false,62,true);await Settled(0,"muted sound");Save(overlay,Path.Combine(directory,"island-volume-muted.png"));
         overlay.DiagnosticFeedFeedback(true,70);await Settled(.7,"brightness");Save(overlay,Path.Combine(directory,"island-brightness.png"));await Task.Delay(2300);
+        foreach(string look in new[]{IslandFeedbackLook.Middle,IslandFeedbackLook.Fill,IslandFeedbackLook.Ticks})
+        {
+            app.Settings.IslandVolumeLook=look;
+            foreach(int level in new[]{62,100,0})
+            {
+                overlay.DiagnosticFeedFeedback(false,level,level==0);await Task.Delay(450);
+                check($"The volume look {look} is drawn at {level}",overlay.FeedbackMeter.IsVisible&&overlay.FeedbackMeter.Look==look&&Math.Abs(overlay.FeedbackMeter.Shown-level/100d)<.01);
+                Save(overlay,Path.Combine(directory,$"island-volume-{look.ToLowerInvariant()}-{level}.png"));
+            }
+            await Task.Delay(2300);check("The volume look "+look+" leaves nothing behind",!overlay.FeedbackMeter.IsVisible);
+        }
+        app.Settings.IslandVolumeLook=IslandFeedbackLook.Line;
+        overlay.ShowDeviceFeedback("headphones","Наушники (Realtek(R) Audio)");await Task.Delay(450);
+        check("A new output device shows its icon and name: "+overlay.FeedbackDeviceShown,overlay.FeedbackDeviceShown=="Наушники"&&!overlay.ProgressStripVisible);
+        Save(overlay,Path.Combine(directory,"island-device.png"));await Task.Delay(2300);
+        check("The device hint goes away",overlay.FeedbackDeviceShown=="");
+        app.Settings.DeviceFeedback=false;overlay.ShowDeviceFeedback("headphones","Наушники");await Task.Delay(200);
+        check("A switched off device hint does not appear",overlay.FeedbackDeviceShown=="");app.Settings.DeviceFeedback=true;
         await ActivityCapsule(app,overlay,directory,check);
         overlay.DiagnosticBanners=true;
         app.Notifications.Post(new Settings{ExternalNotifications=true},new("external","Анна","Скинь, пожалуйста, фото с выходных, хочу показать маме до вечера",null,"Telegram"),false,_=>{},DateTimeOffset.UtcNow);
