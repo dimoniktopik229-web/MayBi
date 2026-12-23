@@ -113,7 +113,7 @@ public sealed partial class SettingsWindow
             picture.SizeChanged+=(_,_)=>picture.Clip=new RectangleGeometry(new Rect(0,0,picture.ActualWidth,picture.ActualHeight+12),12,12);
             var name=UI.Caption(StartLookTitle(look),13,SettingsTheme.Bone);name.FontWeight=FontWeights.SemiBold;name.Margin=new(10,9,8,0);
             var note=UI.Caption(help,12,SettingsTheme.Quiet);note.TextWrapping=TextWrapping.Wrap;note.Margin=new(10,2,8,10);
-            var tile=new CheckBox{Content=new StackPanel{Children={picture,name,note}},IsChecked=StartLook(Draft)==look,Template=HideTileTemplate,
+            var tile=new CheckBox{Content=new StackPanel{Children={picture,name,note}},IsChecked=StartLook(Draft)==look,Template=PlainTileTemplate,
                 Margin=new(0,0,look=="Photo"?0:10,0),Cursor=System.Windows.Input.Cursors.Hand,HorizontalContentAlignment=HorizontalAlignment.Stretch};
             AutomationProperties.SetAutomationId(tile,"StartStyle."+look);AutomationProperties.SetName(tile,Localization.Text(StartLookTitle(look)));
             MayFinderAppearance.Preserve(tile);

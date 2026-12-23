@@ -12,9 +12,12 @@ namespace MayBi;
 // Picture tiles that are still check boxes: the outline and the brightness say whether it is chosen.
 public sealed partial class SettingsWindow
 {
-    private static readonly ControlTemplate HideTileTemplate=(ControlTemplate)XamlReader.Parse(
+    // Hiding tiles fade while off; picked-one-of tiles keep every picture equally bright.
+    private static readonly ControlTemplate HideTileTemplate=TileTemplate(".62"),PlainTileTemplate=TileTemplate("1");
+
+    private static ControlTemplate TileTemplate(string idle)=>(ControlTemplate)XamlReader.Parse(
         "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='CheckBox'>"+
-        "<Border x:Name='frame' CornerRadius='14' BorderThickness='2' Padding='2' BorderBrush='#28FFFFFF' Background='#0AFFFFFF' Opacity='0.62'>"+
+        "<Border x:Name='frame' CornerRadius='14' BorderThickness='2' Padding='2' BorderBrush='#28FFFFFF' Background='#0AFFFFFF' Opacity='"+idle+"'>"+
         "<ContentPresenter/></Border><ControlTemplate.Triggers>"+
         "<Trigger Property='IsChecked' Value='True'><Setter TargetName='frame' Property='BorderBrush' Value='#F2A07C'/><Setter TargetName='frame' Property='Opacity' Value='1'/></Trigger>"+
         "<Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='frame' Property='Background' Value='#24FFFFFF'/></Trigger>"+
@@ -51,7 +54,7 @@ public sealed partial class SettingsWindow
             Put(desk,right?118:20,top?34:54,42,5,2.5,Hue("#8D8C89"));
             Put(desk,right?118:20,top?46:66,30,5,2.5,Hue("#8D8C89"));
             var name=UI.Caption(titles[index],12,SettingsTheme.Bone);name.TextWrapping=TextWrapping.Wrap;name.Margin=new(8,8,6,8);
-            var tile=new CheckBox{Content=new StackPanel{Children={Scene(desk),name}},IsChecked=Draft.StartMenuCorner==id,Template=HideTileTemplate,
+            var tile=new CheckBox{Content=new StackPanel{Children={Scene(desk),name}},IsChecked=Draft.StartMenuCorner==id,Template=PlainTileTemplate,
                 Margin=new(0,0,8,0),Cursor=System.Windows.Input.Cursors.Hand,HorizontalContentAlignment=HorizontalAlignment.Stretch};
             System.Windows.Automation.AutomationProperties.SetAutomationId(tile,"StartCornerOption."+id);
             System.Windows.Automation.AutomationProperties.SetName(tile,Localization.Text(titles[index]));
