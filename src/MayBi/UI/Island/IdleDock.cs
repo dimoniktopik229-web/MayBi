@@ -39,14 +39,12 @@ public sealed partial class OverlayWindow
     private string closedWeatherShown="";
     private void PaintClosedWeather(WeatherSnapshot weather)
     {
-        string degrees=Math.Round(weather.Temperature).ToString("0",System.Globalization.CultureInfo.InvariantCulture)+"°";
+        string degrees=IslandPanelPresentation.ClosedDegrees(weather.Temperature);
         var ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:ThemeInk.LightAt(compact)?ThemeInk.Remap(UI.Brush("#E5E8ED"),ThemeInk.Role.Ink):UI.Brush("#E5E8ED");
         string key=weather.Code+"|"+weather.Day+"|"+degrees+"|"+ink+"|"+Accessibility.TextScale;
         if(key==closedWeatherShown&&idleDateDay==default)return;
-        closedWeatherShown=key;idleDateDay=default;idleDate.Inlines.Clear();idleDate.ToolTip=null;
-        var art=new WeatherArtwork{Width=18,Height=15,Code=weather.Code,Day=weather.Day,DecorativeMotion=false};
-        idleDate.Inlines.Add(new System.Windows.Documents.InlineUIContainer(art){BaselineAlignment=BaselineAlignment.Center});
-        idleDate.Inlines.Add(new System.Windows.Documents.Run("  "+degrees){FontSize=12*Accessibility.TextScale,FontWeight=FontWeights.SemiBold,Foreground=ink});
+        closedWeatherShown=key;idleDateDay=default;
+        IslandPanelPresentation.PaintClosedWeather(idleDate,weather.Code,weather.Day,degrees,ink);
     }
     private void RefreshIdleDock()
     {
@@ -64,11 +62,15 @@ public sealed partial class OverlayWindow
         if(idleClosed)summary.Visibility=Visibility.Collapsed;
         // Equal side clearance keeps the date on the dock's center, independent of the clock or character;
         // a centered clock takes the middle, so the date moves to the left edge.
-        var dateRoom=ClosedClockLayout.Date(clockSlot??ClosedClockSlot.Leading,ClosedContentWidth-compact.Padding.Left-compact.Padding.Right,compactClock.ActualWidth);
-        idleDate.MaxWidth=dateRoom.MaxWidth;idleDate.HorizontalAlignment=dateRoom.Leading?HorizontalAlignment.Left:HorizontalAlignment.Center;idleDate.TextAlignment=dateRoom.Leading?TextAlignment.Left:TextAlignment.Center;
+        // The weather takes the date's place while it is switched on, at the edge across from the clock.
         var weather=app.Settings.WeatherOnClosed?app.Weather?.Saved(app.Settings):null;
+        var side=clockSlot??ClosedClockSlot.Leading;
+        double headerWidth=ClosedContentWidth-compact.Padding.Left-compact.Padding.Right,character=assistantHeaderSpace.Visibility==Visibility.Visible && assistantHeaderSpace.Width>0?assistantHeaderSpace.Width:0;
+        var dateRoom=weather!=null?ClosedClockLayout.Weather(side,headerWidth,compactClock.ActualWidth,character,ClosedClockLayout.WeatherWidth(IslandPanelPresentation.ClosedDegrees(weather.Temperature),Accessibility.TextScale)):
+            ClosedClockLayout.Date(side,headerWidth,compactClock.ActualWidth);
+        if(weather!=null)IslandPanelPresentation.PlaceClosedWeather(idleDate,dateRoom,character);
+        else{idleDate.Margin=new(0);idleDate.MaxWidth=dateRoom.MaxWidth;idleDate.HorizontalAlignment=dateRoom.Leading?HorizontalAlignment.Left:HorizontalAlignment.Center;idleDate.TextAlignment=dateRoom.Leading?TextAlignment.Left:TextAlignment.Center;}
         idleDate.Visibility=idleClosed && (app.Settings.ShowDate || weather!=null) && compactClock.Visibility==Visibility.Visible && dateRoom.Visible?Visibility.Visible:Visibility.Collapsed;
-        // The weather takes the date's place while it is switched on.
         if(idleDate.Visibility==Visibility.Visible && weather!=null)PaintClosedWeather(weather);
         else if(idleDate.Visibility==Visibility.Visible && idleDateDay!=DateTime.Today)
         {

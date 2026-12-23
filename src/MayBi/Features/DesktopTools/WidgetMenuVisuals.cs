@@ -48,7 +48,7 @@ internal static class WidgetMenuVisuals
         {
             Name=source.Name,Blocks=new(source.Blocks),HeaderIcon=source.HeaderIcon,Width=source.Width,Compact=source.Compact,
             Style=source.Style,Tint=source.Tint,MetricFill=source.MetricFill,Presentation=source.Presentation,ShowLabels=source.ShowLabels,
-            ShowWhen=source.ShowWhen,ClickAction=source.ClickAction,AnimateFill=false
+            ShowWhen=source.ShowWhen,ClickAction=source.ClickAction,AnimateFill=false,Background=source.Background,TextColor=source.TextColor
         };
         switch(category)
         {
