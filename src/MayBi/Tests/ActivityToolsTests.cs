@@ -121,6 +121,11 @@ internal static class ActivityToolsTests
             Assert(ContentPlaces.Of(s,"music")==ContentPlaces.Capsule&&ContentPlaces.Of(s,"lyrics")==ContentPlaces.Island,"Lyrics on the island moved the music.");
             s=new Settings{ContentPlaces=new(){["unknown"]="Capsule",["battery"]="Sideways"}};s.Normalize();Assert(s.ContentPlaces.Count==0,"Invalid places survived.");
         });
+        test("Every island and capsule setting can be applied, cancelled, saved, shared, reset and restored",()=>SettingPathTests.Follow(
+            ("VolumeInIsland",false),("IslandVolumeLook","Ticks"),("DeviceFeedback",false),
+            ("CapsuleShape","Plate"),("TimerLook","Drop"),("CapsuleGap",14d),("CapsuleWheel",false),("CapsuleMove",false),("CapsuleSnap",false),
+            ("CapsuleAppear","Drop"),("CapsuleAppearMs",CapsuleMotion.LongestMs),
+            ("ContentPlaces",new System.Collections.Generic.Dictionary<string,string>{["battery"]="Capsule"})));
         test("The capsule and the island never show the same activity",()=>
         {
             var s=new Settings();s.Normalize();var registry=new MayBiActivityRegistry();
