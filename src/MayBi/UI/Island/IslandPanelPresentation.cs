@@ -231,7 +231,7 @@ internal static class IslandPanelPresentation
     {
         mark.Children.Clear();
         var moon=Icons.Create("sleep",14,ink);moon.VerticalAlignment=VerticalAlignment.Center;moon.Margin=new(0,0,8,0);mark.Children.Add(moon);
-        var words=UI.Text(Localization.Format("Quiet until {0}¦island",until.ToString("H:mm",System.Globalization.CultureInfo.InvariantCulture)),12.5,ink);
+        var words=UI.Text(Localization.Format("Quiet until {0}",until.ToString("H:mm",System.Globalization.CultureInfo.InvariantCulture)),12.5,ink);
         words.FontFamily=IslandMockupStyle.Font;words.FontWeight=FontWeights.Bold;words.TextWrapping=TextWrapping.NoWrap;words.VerticalAlignment=VerticalAlignment.Center;
         TextOptions.SetTextFormattingMode(words,TextFormattingMode.Ideal);mark.Children.Add(words);
     }
