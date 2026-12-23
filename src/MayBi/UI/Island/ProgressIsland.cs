@@ -38,13 +38,13 @@ public sealed partial class OverlayWindow
     {
         get
         {
-            if(app.Tools?.ActivityRegistry is not {} registry||ClosedProgressActive||app.Notifications.Current!=null||FeedbackVisible||ClosedVoiceActivity||ActiveCountdown()!=null)return null;
+            if(app.Tools?.ActivityRegistry is not {} registry||RecordingOnIsland||ClosedProgressActive||app.Notifications.Current!=null||FeedbackVisible||ClosedVoiceActivity||ActiveCountdown()!=null)return null;
             return registry.OnIsland(app.Settings,false)??(ClosedMediaActive?null:registry.OnIsland(app.Settings,true));
         }
     }
     private static string ClosedContentText(MayBiActivity content)=>ContentSymbol.HoldsValue(content.Icon)?"":content.Title.Length==0||content.Title==content.Value||ContentPlaces.Calm(MayBiActivityRegistry.Kind(content.Id))?content.Value:content.Value+" · "+content.Title;
-    internal bool ClosedRowActive=>ClosedProgressActive||ClosedContent!=null;
-    internal bool ClosedProgressActive=>IslandTransfers.Count>0&&app.Notifications.Current==null&&!FeedbackVisible&&!ClosedVoiceActivity&&ActiveCountdown()==null;
+    internal bool ClosedRowActive=>RecordingOnIsland||ClosedProgressActive||ClosedContent!=null;
+    internal bool ClosedProgressActive=>!RecordingOnIsland&&IslandTransfers.Count>0&&app.Notifications.Current==null&&!FeedbackVisible&&!ClosedVoiceActivity&&ActiveCountdown()==null;
     internal string ClosedProgressText=>ClosedTransferText(IslandTransfers);
     internal double ProgressStripValue=>progressFill.RenderTransform is ScaleTransform scale?scale.ScaleX:0;
     internal bool ProgressStripVisible=>progressTrack.Visibility==Visibility.Visible;
@@ -119,6 +119,7 @@ public sealed partial class OverlayWindow
     private void UpdateProgressStrip()
     {
         if(progressIcon==null)return;
+        UpdateRecordingBar();
         bool closed=ClosedProgressActive&&!expanded&&!peeking&&!noticeShowing&&!IsTucked&&!userHidden;
         var operations=IslandTransfers;
         var head=Headline(operations);

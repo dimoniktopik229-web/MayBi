@@ -10940,5 +10940,11 @@
   "In progress": "Идёт",
   "{0} new (one)": "{0} новое",
   "{0} new (many)": "{0} новых",
-  "Download": "Загрузка"
+  "Download": "Загрузка",
+  "Do not record computer sound": "Не записывать звук компьютера",
+  "Record computer sound": "Записывать звук компьютера",
+  "This recording has no computer sound": "Запись идёт без звука компьютера",
+  "Do not record the microphone": "Не записывать микрофон",
+  "Record the microphone": "Записывать микрофон",
+  "This recording has no microphone": "Запись идёт без микрофона"
 }
