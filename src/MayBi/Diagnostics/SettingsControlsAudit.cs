@@ -24,7 +24,9 @@ internal static class SettingsControlsAudit
     {
         island.Hide();
         app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);
-        app.Settings.ReduceMotion=true;app.Settings.SettingsShowAll=true;app.ChangeSettings();
+        app.Settings.ReduceMotion=true;app.Settings.SettingsShowAll=true;
+        // Without these two, loading the stored file runs the one-time upgrade and undoes a choice made here.
+        app.Settings.IslandRedesignApplied=app.Settings.ThemeMigrated=true;app.ChangeSettings();
         string pristine=JsonSerializer.Serialize(app.Settings);
         var rows=new List<string>{"page\ttab\tkind\tname\tenabled\thit\tdraft\tapply\tpreview\tstored\treopened\tcancel\tnotInUndo"};
         var undoKeys=(HashSet<string>)typeof(SettingsWindow).GetField("UndoKeys",BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null)!;
@@ -162,6 +164,10 @@ internal static class SettingsControlsAudit
         if(pages.Contains("Search"))
         {
             Restore();
+            // Some results lead to settings that exist only once their feature is on.
+            app.Settings.ClosedAmbient=app.Settings.LiquidGlass=true;
+            app.Settings.CustomIslandWidgets=[new(){Name="Компьютер",Blocks=["cpu","ram","gpu"],Background="Dark",MetricFill=true}];
+            app.ChangeSettings();
             var searched=Open();
             var results=new List<string>{"title\tcategory\tsection\tcontrol\tresult"};
             try
@@ -172,7 +178,9 @@ internal static class SettingsControlsAudit
                     try
                     {
                         searched.OpenSettingsSearchResult(item);await Task.Delay(250);searched.UpdateLayout();
-                        result=item.Control.Length==0?"page":Diagnostics.Descendants(searched).OfType<Control>().Any(c=>UI.Identity(c)==item.Control&&c.IsVisible)?"ok":"not shown";
+                        var found=Diagnostics.Descendants(searched).OfType<Control>().Where(c=>UI.Identity(c)==item.Control||System.Windows.Automation.AutomationProperties.GetName(c)==Localization.Text(item.Control)).ToArray();
+                        bool section=Diagnostics.Descendants(searched).OfType<Border>().Any(b=>b.Tag as string==item.Section&&b.IsVisible);
+                        result=item.Control.Length==0?"page":found.Any(c=>c.IsVisible)?"ok":(found.Length>0?"hidden":"missing")+(section?", section shown":", no section");
                     }
                     catch(Exception error){result="ERROR "+error.GetType().Name+": "+error.Message.ReplaceLineEndings(" ");}
                     results.Add($"{item.Title}\t{item.Category}\t{item.Section}\t{item.Control}\t{result}");
