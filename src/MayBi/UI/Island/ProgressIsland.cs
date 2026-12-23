@@ -319,13 +319,14 @@ public sealed partial class OverlayWindow
     // A bar fill that glides to each new value when motion is on.
     private sealed class SmoothFill
     {
-        // The animation runs on the border and is copied to the transform. An animation on the transform itself
-        // is played apart from the property, so a picture of the window could keep the old place of the line.
+        // Every step gets a new frozen transform. A change inside the same transform does not mark the border
+        // as changed, so a picture of the window kept the old place of the line.
         private static readonly DependencyProperty ShownProperty=DependencyProperty.RegisterAttached("ShownProgress",typeof(double),typeof(SmoothFill),
-            new PropertyMetadata(0d,(fill,change)=>((ScaleTransform)((Border)fill).RenderTransform).ScaleX=(double)change.NewValue));
+            new PropertyMetadata(0d,(fill,change)=>((Border)fill).RenderTransform=At((double)change.NewValue)));
         internal readonly Border Fill;
         private double target=-1;
-        internal SmoothFill(Border fill){Fill=fill;fill.RenderTransform=new ScaleTransform(0,1);}
+        internal SmoothFill(Border fill){Fill=fill;fill.RenderTransform=At(0);}
+        private static ScaleTransform At(double share){var scale=new ScaleTransform(share,1);scale.Freeze();return scale;}
         internal void Set(double value)
         {
             if(value==target)return;
