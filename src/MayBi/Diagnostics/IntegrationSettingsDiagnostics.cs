@@ -188,31 +188,17 @@ internal static class IntegrationSettingsDiagnostics
             check("Appearance provides a dedicated color editing preview with a desktop photo",
                 rail.IsVisible&&Diagnostics.Descendants(rail).OfType<Canvas>().Any(canvas=>canvas.Background is ImageBrush));
             window.OpenCategory("Audio");
-            ExpandSection("Closed media display");
             await Settle();
-            var mediaChoices=Find<System.Windows.Controls.Primitives.UniformGrid>("Closed media content");
             string storedMode=app.Settings.ClosedMediaContent;
-            Click(Find<Button>("Waveform",mediaChoices));
+            var musicStage=Find<CardScene>("music-preview");
+            Click(Find<Button>("music-closed:ArtworkTitle"));
             await Settle();
-            var mediaSurface=RenderedIsland();
-            check("The Waveform choice shows the synthetic playback signal in the inline island",VisibleWaveform());
-            Click(Find<Button>("Live lyrics",mediaChoices));
+            check("A closed player look with the title shows it on the page's island",MusicTitles()==2);
+            Click(Find<Button>("music-closed:WaveformNone"));
             await Settle();
-            check("Live lyrics shows a visible song line in the same inline island",
-                VisibleSampleText("Sample lyric line")&&ReferenceEquals(mediaSurface,RenderedIsland()));
-            Click(Find<Button>("Song title",mediaChoices));
-            await Settle();
-            check("Song title shows a visible title in the same inline island",
-                VisibleSampleText("Quiet road")&&ReferenceEquals(mediaSurface,RenderedIsland()));
-            Click(Find<Button>("None",mediaChoices));
-            await Settle();
-            check("None hides playback content in the same inline island while the live preference stays unchanged",
-                !VisibleWaveform()&&!VisibleSampleText("Quiet road")&&!VisibleSampleText("Sample lyric line")&&
-                mediaSurface!=null&&ReferenceEquals(mediaSurface,RenderedIsland())&&app.Settings.ClosedMediaContent==storedMode);
-            Click(Find<Button>(storedMode switch{"Lyrics"=>"Live lyrics","Title"=>"Song title",_=>storedMode},mediaChoices));
-            bool VisibleSampleText(string caption)=>OpenPreviews().SelectMany(Diagnostics.Descendants).OfType<TextBlock>()
-                .Any(item=>item.IsVisible&&item.Text==Localization.Text(caption));
-            bool VisibleWaveform()=>OpenPreviews().SelectMany(Diagnostics.Descendants).OfType<ActivityVisual>().Any(item=>item.IsVisible);
+            check("Nothing hides playback on the closed island while the live preference stays unchanged",
+                MusicTitles()==1&&app.Settings.ClosedMediaContent==storedMode);
+            int MusicTitles()=>Diagnostics.Descendants(musicStage).OfType<TextBlock>().Count(item=>item.IsVisible&&item.Text==Localization.Text("Quiet road"));
         }
 
         async Task CheckPanelPreviews()

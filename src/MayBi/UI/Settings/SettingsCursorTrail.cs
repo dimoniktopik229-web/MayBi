@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -21,9 +21,9 @@ public sealed partial class SettingsWindow
     {
         var accent=CursorController.Accent(s);
         var pointer=CursorPicture(s,"Arrow",64);
-        Border Scene(string id,double width,double height)
+        Border Scene(string id,double width,double height,bool clicks=false)
         {
-            var picture=new Image{Source=CursorTrailEngine.Snapshot(CursorTrailLook.From(s,accent,id),(int)width,(int)height),Width=width,Height=height,Stretch=Stretch.Uniform};
+            var picture=new Image{Source=CursorTrailEngine.Snapshot(CursorTrailLook.From(s,accent,id),(int)width,(int)height,clicks:clicks),Width=width,Height=height,Stretch=Stretch.Uniform};
             // The arrow stands where the drawn stroke ends.
             var tip=CursorImage(pointer,24);
             return PetScene(Color.FromRgb(58,62,84),height,(picture,0,0),(tip,width*.82-width/2+9,9));
@@ -37,7 +37,7 @@ public sealed partial class SettingsWindow
         foreach(var preset in CursorTrailPresets.All)
         {
             string id=preset.Id;
-            var tile=PetTile(Scene(id,130,92),preset.Title,null,id==s.CursorTrailPreset,()=>
+            var tile=PetTile(Scene(id,130,92,id=="ClicksOnly"),id=="Accent"?"The accent¦trail":preset.Title,null,id==s.CursorTrailPreset,()=>
             {
                 Draft.CursorTrailPreset=id;Save();foreach(var item in presetTiles)MarkTile(item.Tile,item.Id==id);describe();
             },captionLeft:true);

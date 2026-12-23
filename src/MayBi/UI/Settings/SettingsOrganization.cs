@@ -35,57 +35,12 @@ public sealed partial class SettingsWindow
             CompactSettingRows(section);
         AttachPrecisePreviews(sections);
         if(current=="MayDock"){ArrangeDockTabs(sections);return;}
-        if(current=="Audio")AddAudioSectionGroups(sections);
-        else
-        {
-            if(current=="Visibility")sections=GroupIslandHideShortcuts(sections);
-            foreach(var section in sections)AddSectionDisclosure(section,false);
-        }
+        if(current=="Visibility")sections=GroupIslandHideShortcuts(sections);
+        foreach(var section in sections)AddSectionDisclosure(section,false);
     }
 
     private static string SettingDisclosureKey(Expander expander)
         =>UI.Identity(expander) is {Length:>0} id?id:expander.Header?.ToString()??"";
-
-    private static readonly (string Title,string[] Sections)[] AudioGroups=
-    [
-        ("Music on the island",["Media sources","Closed media display","Lyrics"]),
-        ("Playback visualization",["Visualizer","Waveform source","Live signal"]),
-        ("Windows sound",["Volume mixer","Audio behavior","Live feedback","Header wheel"])
-    ];
-
-    private void AddAudioSectionGroups(Border[] sections)
-    {
-        foreach(var group in AudioGroups)
-        {
-            var members=sections.Where(section=>group.Sections.Contains((string)section.Tag)).ToArray();
-            if(members.Length==0)continue;
-            int position=page.Children.IndexOf(members[0]);
-            foreach(var member in members)
-            {
-                page.Children.Remove(member);
-                StyleAudioSubsection(member,ReferenceEquals(member,members[0]));
-            }
-            var card=Section(group.Title,members);
-            page.Children.Insert(position,card);
-            var preview=members.Select(member=>sectionDefaultPreview.GetValueOrDefault((string)member.Tag)).FirstOrDefault(show=>show!=null);
-            if(preview!=null)sectionDefaultPreview[group.Title]=preview;
-            AddSectionDisclosure(card,false);
-        }
-        foreach(var ungrouped in sections.Where(page.Children.Contains))AddSectionDisclosure(ungrouped,false);
-    }
-
-    private static void StyleAudioSubsection(Border subsection,bool first)
-    {
-        subsection.Padding=new(0);subsection.Margin=new(0);subsection.CornerRadius=new(0);
-        subsection.Background=Brushes.Transparent;subsection.BorderThickness=new(0);
-        if(subsection.Child is StackPanel {Children:[TextBlock title,..]} body)
-        {
-            body.Children.RemoveAt(0);
-            var heading=SectionTitle(title.Text);
-            if(first)heading.Margin=new(6,6,0,6);
-            body.Children.Insert(0,heading);
-        }
-    }
 
     private void AddSectionDisclosure(Border section,bool initiallyOpen)
     {

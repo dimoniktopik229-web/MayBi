@@ -420,7 +420,7 @@ public sealed partial class SettingsWindow : StableWindow
             case "Launch":LaunchSettings();break;
             case "Controls" when name=="Controls":ControlsPage();break;
             case "Controls":Interactions();break;
-            case "Audio":AudioSettings();break;
+            case "Audio":MusicPage();break;
             case "System":SystemSettings();break;
             case "AI":AiSettings();break;
         }
@@ -570,45 +570,6 @@ public sealed partial class SettingsWindow : StableWindow
         UpdateFrameStatus();page.Children.Add(Section("Global hotkey",Check("Enable open / close hotkey",s.HotkeyEnabled,v=>s.HotkeyEnabled=v),modifier,Choice("Hotkey key",keys,keys,s.HotkeyKey,v=>s.HotkeyKey=v),ShortcutPreview("Panel"),UI.Caption("Default: Ctrl+Alt+I. Use Ctrl+K for commands, Ctrl+Tab to switch tabs, and Esc to go back or close. Choose another hotkey if an app already uses it.",12,UI.Muted)));
         VisibilityControls();
 
-    }
-    private void MediaAppearanceSettings()
-    {
-        var s=Draft;
-        var mediaIcon=new ComboBox(){ItemTemplate=Localization.OptionTemplate};mediaIcon.Items.Add("Waveform");mediaIcon.Items.Add("Album artwork");mediaIcon.Items.Add("None");mediaIcon.SelectedIndex=s.ClosedMediaIcon=="None"?2:s.ClosedMediaIcon=="Artwork"?1:0;UI.LocalizedName(mediaIcon,"Closed media icon");mediaIcon.SelectionChanged+=(_,_)=>{s.ClosedMediaIcon=mediaIcon.SelectedIndex==2?"None":mediaIcon.SelectedIndex==1?"Artwork":"Waveform";previewMode="Closed";previewContent="Music";Save();};
-
-        // v3 row: the four modes sit in one segmented track on the right; the note under the name follows the choice.
-        var choices=new System.Windows.Controls.Primitives.UniformGrid{Rows=1,Columns=4};
-        string[] ids={"Waveform","Lyrics","Title","None"};string[] labels={"Waveform","Live lyrics","Song title","None"};
-        string[] hints={"Follow the music","One line, in sync","Keep it simple","Show idle or your timer"};
-        var buttons=new System.Collections.Generic.List<Button>();
-        var modeHint=UI.Caption("",12,SettingsTheme.Quiet);modeHint.Margin=new(0,3,0,0);
-        void RefreshChoices()
-        {
-            for(int i=0;i<buttons.Count;i++)
-            {
-                bool selected=s.ClosedMediaContent==ids[i];
-                buttons[i].SetResourceReference(Control.BackgroundProperty,selected?"SettingsChoiceSelected":"SettingsChoiceSurface");
-                if(buttons[i].Content is TextBlock label)label.Foreground=selected?SettingsTheme.Bone:SettingsTheme.Quiet;
-                AutomationProperties.SetItemStatus(buttons[i],selected?Localization.Text("Selected"):"");
-                if(selected)modeHint.Text=Localization.Text(hints[i]);
-            }
-        }
-        for(int i=0;i<ids.Length;i++)
-        {
-            int index=i;
-            var button=UI.CaptionButton(labels[i],()=>{s.ClosedMediaContent=ids[index];if(ids[index]=="Lyrics")s.LyricsEnabled=true;RefreshChoices();previewMode="Closed";previewContent="Music";Save();});
-            var text=UI.Caption(labels[i],12.5,SettingsTheme.Quiet);text.TextTrimming=TextTrimming.CharacterEllipsis;
-            button.Content=text;button.HorizontalContentAlignment=HorizontalAlignment.Center;button.Padding=new(12,5,12,6);button.Margin=new(0,0,2,0);
-            button.MinHeight=30;button.BorderThickness=new(0);button.Tag=new CornerRadius(15);
-            choices.Children.Add(button);buttons.Add(button);
-        }
-        RefreshChoices();UI.LocalizedName(choices,"Closed media content");
-        var track=new Border{Child=choices,CornerRadius=new(18),Padding=new(3,2,1,2),BorderThickness=new(1),VerticalAlignment=VerticalAlignment.Center};
-        track.SetResourceReference(Border.BackgroundProperty,"SettingsChoiceSurface");track.SetResourceReference(Border.BorderBrushProperty,"SettingsChoiceBorder");
-        var modeHeading=RowHeading(RowBadge("Closed media content"),RowTitle("Closed island shows"),"");
-        ((Panel)modeHeading.Children[1]).Children.Add(modeHint);
-        var modeRow=RowFrame(RowLayout(modeHeading,track));
-        page.Children.Add(Section("Closed media display",modeRow,UI.Caption("Live lyrics switches to a waveform when lyrics are unavailable or during marked instrumental breaks. Track details are sent to LRCLIB while visible. None shows idle or your timer without stopping music.",12,UI.Muted),UI.Caption("Media icon",12,UI.Muted),mediaIcon));
     }
     private void DisplaySettings()
     {

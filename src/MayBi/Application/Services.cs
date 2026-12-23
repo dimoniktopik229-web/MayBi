@@ -52,10 +52,11 @@ public sealed class MediaService : IDisposable
     public event Action? Changed;
     public List<GlobalSystemMediaTransportControlsSession> Sessions { get; private set; }=new();
     public GlobalSystemMediaTransportControlsSession? Selected=>selected;
-    public static string SessionName(GlobalSystemMediaTransportControlsSession session)
+    public static string SessionName(GlobalSystemMediaTransportControlsSession session)=>SourceName(session.SourceAppUserModelId);
+    internal static string SourceName(string id)
     {
-        try {return Windows.ApplicationModel.AppInfo.GetFromAppUserModelId(session.SourceAppUserModelId).DisplayInfo.DisplayName;}
-        catch {var id=session.SourceAppUserModelId;if(id.Contains("Chrome",StringComparison.OrdinalIgnoreCase))return "Google Chrome";return Path.GetFileNameWithoutExtension(id);}
+        try {return Windows.ApplicationModel.AppInfo.GetFromAppUserModelId(id).DisplayInfo.DisplayName;}
+        catch {if(id.Contains("Chrome",StringComparison.OrdinalIgnoreCase))return "Google Chrome";return Path.GetFileNameWithoutExtension(id);}
     }
     public string Title { get; private set; } =Localization.Text("Nothing playing");
     public string Artist { get; private set; }=Localization.Text("Play something in your favorite app");
@@ -74,12 +75,22 @@ public sealed class MediaService : IDisposable
     internal void Configure(Settings settings)
     {
         followPlayback=settings.MediaFollowsPlayback;browserPreviews=settings.BrowserMediaPreviews;
-        if(excludeBrowserMedia==settings.ExcludeBrowserMedia)return;
-        excludeBrowserMedia=settings.ExcludeBrowserMedia;
+        if(excludeBrowserMedia==settings.ExcludeBrowserMedia && hiddenApps.SetEquals(settings.HiddenMediaApps))return;
+        excludeBrowserMedia=settings.ExcludeBrowserMedia;hiddenApps=new(settings.HiddenMediaApps,StringComparer.Ordinal);
         if(!DiagnosticFixture)Reload();
     }
+    // Programs that played something since MayBi started. Settings lists them, the hidden ones included.
+    private readonly List<(string Id,string Name)> knownApps=[];
+    private HashSet<string> hiddenApps=new(StringComparer.Ordinal);
+    internal IReadOnlyList<(string Id,string Name)> KnownApps=>knownApps;
+    internal void Remember(string id,string name)
+    {
+        // Browsers share one switch of their own.
+        if(id.Length==0||MediaPreviewPolicy.IsBrowser(id)||MediaPreviewPolicy.IsBrowser(name)||MediaPreviewPolicy.OpaqueIdentity(id)||knownApps.Any(app=>app.Id==id))return;
+        knownApps.Add((id,name));
+    }
     private bool SessionAllowed(GlobalSystemMediaTransportControlsSession session)
-        =>MediaPreviewPolicy.AllowSession(excludeBrowserMedia,session.SourceAppUserModelId,excludeBrowserMedia?SessionName(session):null);
+        =>!hiddenApps.Contains(session.SourceAppUserModelId) && MediaPreviewPolicy.AllowSession(excludeBrowserMedia,session.SourceAppUserModelId,excludeBrowserMedia?SessionName(session):null);
     internal void SetEnabled(bool value)
     {
         // Deterministic diagnostic playback must not be overwritten by the user's
@@ -140,7 +151,10 @@ public sealed class MediaService : IDisposable
     private void Reload()
     {
         if(disposed || !enabled || manager==null) return;
-        Watch(manager.GetSessions().Where(SessionAllowed).ToList());
+        var present=manager.GetSessions();
+        foreach(var session in present)
+            if(!knownApps.Any(app=>app.Id==session.SourceAppUserModelId))Remember(session.SourceAppUserModelId,SessionName(session));
+        Watch(present.Where(SessionAllowed).ToList());
         ApplySelection(selected?.SourceAppUserModelId,ObservePlaying());
     }
     private void ApplySelection(string? previous=null,IReadOnlyList<string>? started=null)

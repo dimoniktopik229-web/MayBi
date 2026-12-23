@@ -16,6 +16,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
     private static readonly DateTime sampleTime=new(2026,11,30,12,30,0);
     private static readonly FontFamily islandFont=new("Segoe UI Variable Text, Segoe UI");
     private static readonly Action noCommand=()=>{};
+    internal bool PlayLyrics {get;init;}
     private readonly WidgetSetting[] widgets=IslandPanelPresentation.Widgets(settings).ToArray();
     internal string[] HoverPages=>HoverPagePolicy.Pages(settings);
     internal string[] PanelPages=>IslandPanelPresentation.Pages(widgets);
@@ -267,7 +268,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             }
             return panel;
         }
-        if(page=="media")return Enabled("media")?IslandSamplePages.Media(settings,Artwork,HasSampleMedia,bodyWidth):Media(bodyWidth,true,newWave);
+        if(page=="media")return Enabled("media")?IslandSamplePages.Media(settings,Artwork,HasSampleMedia,bodyWidth,PlayLyrics):Media(bodyWidth,true,newWave);
         if(page=="access")return Shortcuts();
         if(page=="tools")
         {

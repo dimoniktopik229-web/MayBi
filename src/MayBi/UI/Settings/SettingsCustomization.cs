@@ -43,15 +43,6 @@ public sealed partial class SettingsWindow
         var hover=new StackPanel();AddSlider(hover,"Preview width",s.HoverWidth,300,760,v=>s.HoverWidth=v,"px");AddSlider(hover,"Preview height",s.HoverHeight,184,440,v=>s.HoverHeight=v,"px");page.Children.Add(Section("Hover preview",hover));
         page.Children.Add(Section("Layout profile",new WrapPanel{Children={UI.CaptionButton("Export layout",ExportCustomization),UI.CaptionButton("Import layout",ImportCustomization)}},UI.Text(Localization.Text("Includes appearance, layout, widget order and gestures. Personal notes, shortcuts and startup settings are excluded."),11,UI.Muted)));
     }
-    private void AudioSettings()
-    {
-        MediaAppearanceSettings();MediaExperienceSettings();AudioFeedbackSettings();
-        page.Children.Add(Section("Volume mixer",UI.Text(Localization.Text("In the compact media panel, choose the speaker button for volume and mute. The mixer icon opens Apps or Outputs; the chevron opens devices and microphone controls. Choose the media source button to switch playing apps. Tab to a button and press Enter or Space; Esc closes its popover."),12,UI.Muted),UI.CaptionButton("Open volume mixer",()=>app.OpenMixer())));
-        var signal=new StackPanel();audioSignalWave=new ActivityVisual{WaveOnly=true,Width=96,Height=16,HorizontalAlignment=HorizontalAlignment.Left,Margin=new(0,4,0,12)};signal.Children.Add(audioSignalWave);audioSignalState=UI.Text(Localization.Text("Reading selected app…"),11,UI.Muted);signal.Children.Add(audioSignalState);
-        page.Children.Add(Section("Live signal",UI.Text(Localization.Text("Follows the selected app across its active outputs. Spectrum can include other sounds on those outputs. When no audio session matches, both Spectrum and Amplitude history use the default Windows output, including other apps."),11,UI.Muted),signal,UI.Text(Localization.Text("Spectrum shows 25 real frequency bands from low to high. If output capture is unavailable, the waveform uses measured amplitude history. Sensitivity changes the visible range without adding artificial beats."),11,UI.Muted)));
-        page.Children.Add(Section("Audio behavior",UI.Text(Localization.Text("Output selection changes the Windows default device. Microphone mute is available from the audio menu."),12,UI.Muted),LazyToolSettings("tools-audio-profiles"),UI.CaptionButton("Windows sound settings",()=>ShortcutService.Open(new(){Target="ms-settings:sound"}))));
-
-    }
     private void SystemSettings()
     {
         var s=Draft;page.Children.Add(Section("Monitor details",Check("Network transfer rates",s.MonitorNetwork,v=>s.MonitorNetwork=v),Check("Storage capacity",s.MonitorStorage,v=>s.MonitorStorage=v),Check("Processes by memory",s.MonitorProcesses,v=>s.MonitorProcesses=v),UI.Text(Localization.Text("Overview shows CPU, memory and uptime. Switch tabs for network, storage or processes. Sampling stops when Status is hidden."),11,UI.Muted)));

@@ -216,7 +216,7 @@ internal static class SettingsControlsAudit
                 }
                 string[] Tabs()=>Diagnostics.Descendants(window).OfType<Button>()
                     .Select(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)??"")
-                    .Where(a=>a.StartsWith("maydock-tab-")||a.StartsWith("section-tab:")||a.StartsWith("window-tab-")||a.StartsWith("ai-tab:")||a.StartsWith("pet-tab:")||a.StartsWith("cursor-tab:")).ToArray();
+                    .Where(a=>a.StartsWith("maydock-tab-")||a.StartsWith("section-tab:")||a.StartsWith("window-tab-")||a.StartsWith("ai-tab:")||a.StartsWith("pet-tab:")||a.StartsWith("cursor-tab:")||a.StartsWith("music-tab:")).ToArray();
                 var tabs=Tabs();
                 for(int tab=0;tab<Math.Max(1,tabs.Length);tab++)
                 {
@@ -259,6 +259,7 @@ internal static class SettingsControlsAudit
                 if(id=="Content")await ContentScenario(app,window,directory,check);
                 if(id=="Clipboard")await ClipboardScenario(app,window,directory,check);
                 if(id=="Effects")await EffectsScenario(app,window,directory,check);
+                if(id=="Audio")await MusicScenario(app,window,directory,check);
                 if(id=="Cursors")await CursorsScenario(app,window,directory,check);
                 if(id=="WidgetBuilder")await WidgetsScenario(app,window,directory,check);
                 if(id=="CaptureTools")await CaptureScenario(app,window,directory,check);
@@ -481,6 +482,51 @@ internal static class SettingsControlsAudit
         Call("DiscardSettingsDraft");await Settle();
         check("Cursors: cancel forgets the own file",Draft().CursorOwnFiles.Count==0&&Draft().CursorStyle==style);
         File.Delete(file);
+    }
+
+    // Page 26: looks of the player, the programs, lyrics, the wave and hints; pointing, cancel, apply and undo.
+    private static async Task MusicScenario(App app,SettingsWindow window,string directory,Action<string,bool> check)
+    {
+        Settings Draft()=>(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+        void Call(string method,params object[] arguments)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,arguments);
+        T ById<T>(string id) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)==id);
+        void Click(string id)=>ById<Button>(id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        void Point(string id,bool over)=>ById<Button>(id).RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=over?UIElement.MouseEnterEvent:UIElement.MouseLeaveEvent});
+        var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
+        async Task Settle(){await Task.Delay(400);window.UpdateLayout();}
+        void Save(string name)=>Shot(window,Path.Combine(directory,"Audio-"+name+".png"));
+
+        app.Media.Remember("Sample.Player_x!App","Music player");app.Media.Remember("Sample.Messenger_x!App","Messenger");app.Media.Remember("chrome.exe","Google Chrome");
+        window.OpenCategory("Audio");await Settle();Click("music-tab:0");
+        var (icon,content)=(app.Settings.ClosedMediaIcon,app.Settings.ClosedMediaContent);
+        Point("music-closed:ArtworkWaveform",true);await Settle();
+        check("Music: pointing at a look shows it and chooses nothing",Draft().ClosedMediaIcon==icon&&Draft().ClosedMediaContent==content);
+        Point("music-closed:ArtworkWaveform",false);
+        Click("music-closed:ArtworkWaveform");Click("music-player:cover");await Settle();
+        check("Music: tiles change the draft only",Draft() is {ClosedMediaIcon:"Artwork",ClosedMediaContent:"Waveform",AlbumAccent:true}&&app.Settings.ClosedMediaContent==content&&!app.Settings.AlbumAccent);
+        check("Music: the rare lists follow the tile",ById<ComboBox>("Closed media icon").SelectedIndex==1&&ById<ComboBox>("Closed media content").SelectedIndex==1);
+        Save("player");scroll.ScrollToEnd();await Settle();Save("player-open");
+        Call("DiscardSettingsDraft");await Settle();
+        check("Music: cancel returns the player",Draft().ClosedMediaContent==content&&!Draft().AlbumAccent);
+
+        Click("music-tab:1");await Settle();
+        check("Music: browsers share one row",app.Media.KnownApps.All(known=>known.Id!="chrome.exe"));
+        ById<CheckBox>("music-app:Sample.Messenger_x!App").IsChecked=false;await Settle();
+        check("Music: a program switched off joins the hidden ones",Draft().HiddenMediaApps.SequenceEqual(new[]{"Sample.Messenger_x!App"}));
+        Save("sources");
+        Click("music-tab:2");ById<CheckBox>("Show synced lyrics in the media panel").IsChecked=true;Click("music-lyrics:Karaoke");await Settle();
+        check("Music: the way the words move is chosen",Draft() is {LyricsEnabled:true,LyricsAnimation:"Karaoke"});Save("lyrics");
+        Click("music-tab:3");Click("music-wave:Envelope");await Settle();Save("wave");
+        bool hint=Draft().ReactiveFeedback&&Draft().BrightnessFeedback;Click("music-hint:brightness");
+        check("Music: the brightness tile is a switch",(Draft().ReactiveFeedback&&Draft().BrightnessFeedback)!=hint);
+        Call("CommitSettings");await Settle();
+        var saved=app.Store.Load<Settings>("settings");saved.Normalize();
+        check("Music: apply saves programs, lyrics and the wave",new[]{app.Settings,saved}.All(s=>s.HiddenMediaApps.Count==1&&s.LyricsAnimation=="Karaoke"&&s.WaveformSource=="Envelope"));
+        Call("UndoSettings");Call("CommitSettings");await Settle();
+        check("Music: undo after apply returns everything",app.Settings.HiddenMediaApps.Count==0&&app.Settings.WaveformSource=="Spectrum");
+        window.OpenSettingsSearchResult(new("Audio profiles","Audio","Audio behavior","Audio profiles",""));await Settle();
+        check("Music: search opens the wave tab and its rare settings",SettingsWindow.SettingTree(window).OfType<Expander>().First(part=>UI.Identity(part)=="Rare sound settings").IsExpanded&&ById<Button>("music-wave:Spectrum").IsVisible);
+        Save("rare");
     }
 
     // Page 19: squares, a widget made in three steps, a drag on the picture, notes, cancel, apply and undo.

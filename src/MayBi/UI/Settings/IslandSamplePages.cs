@@ -36,7 +36,7 @@ internal static class IslandSamplePages
 
     // ---- Music: the big cover player with the lyrics card beside it
 
-    internal static FrameworkElement Media(Settings settings,Brush cover,bool playing,double width)
+    internal static FrameworkElement Media(Settings settings,Brush cover,bool playing,double width,bool played=false)
     {
         double side=IslandPageLayout.Inset(settings);width=Math.Max(1,width-2*side);
         bool beside=width>=SideBySide;
@@ -75,13 +75,52 @@ internal static class IslandSamplePages
         layout.ColumnDefinitions.Add(new());layout.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         layout.RowDefinitions.Add(new(){Height=GridLength.Auto});layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
         footer.Margin=new(beside?6:0,0,0,0);layout.Children.Add(footer);
-        var card=Lyrics(settings.LyricsEnabled&&playing);
+        var card=Lyrics(settings.LyricsEnabled&&playing,settings.LyricsAnimation,played);
         card.Width=beside?262:double.NaN;card.Height=beside?276:220;card.Margin=beside?new(24,0,0,0):new(0,12,0,0);
         Grid.SetColumn(card,beside?1:0);Grid.SetRow(card,beside?0:1);layout.Children.Add(card);
         return layout;
     }
 
-    private static Border Lyrics(bool known)
+    // Three lines of a song the way LyricsView moves them; "played" shows the movement once from its start.
+    internal static Grid LyricLines(string style,bool played,double scale=1)
+    {
+        var lines=new Grid();
+        TextBlock Line(string text,double size,double opacity,VerticalAlignment place,FontWeight weight)
+        {
+            var line=UI.Caption(text,size*scale,Brushes.White);line.Opacity=opacity;line.VerticalAlignment=place;line.TextWrapping=TextWrapping.NoWrap;line.TextTrimming=TextTrimming.CharacterEllipsis;line.FontWeight=weight;
+            if(style=="Focus"&&place!=VerticalAlignment.Center)line.Effect=new System.Windows.Media.Effects.BlurEffect{Radius=3};
+            lines.Children.Add(line);return line;
+        }
+        const string now="Only the wind sings along¦sample lyrics";
+        Line("The road is quiet tonight¦sample lyrics",12,.4,VerticalAlignment.Top,FontWeights.Medium);
+        var current=Line(now,16,1,VerticalAlignment.Center,FontWeights.SemiBold);
+        Line("And the hills are far behind¦sample lyrics",12,.6,VerticalAlignment.Bottom,FontWeights.Medium);
+        bool moves=played&&Motion.Enabled;
+        if(style=="Karaoke")
+        {
+            current.Opacity=.45;
+            var sung=Line(now,16,1,VerticalAlignment.Center,FontWeights.SemiBold);
+            var sweep=new RectangleGeometry();sung.Clip=sweep;sung.HorizontalAlignment=HorizontalAlignment.Left;
+            sung.SetResourceReference(TextBlock.ForegroundProperty,"IslandSoft");
+            sung.SizeChanged+=(_,_)=>
+            {
+                var part=new Rect(0,0,sung.ActualWidth*.58,sung.ActualHeight);sweep.Rect=part;
+                if(moves)sweep.BeginAnimation(RectangleGeometry.RectProperty,new System.Windows.Media.Animation.RectAnimation(new Rect(0,0,0,sung.ActualHeight),new Rect(0,0,sung.ActualWidth,sung.ActualHeight),TimeSpan.FromSeconds(2.6)){FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop});
+            };
+        }
+        else if(moves&&style=="Slide")
+        {
+            var rise=new TranslateTransform(0,22*scale);lines.RenderTransform=rise;
+            Motion.To(rise,TranslateTransform.YProperty,0,520);
+        }
+        else if(moves)
+        {
+            current.Opacity=.35;Motion.Fade(current,1,520);
+        }
+        return lines;
+    }
+
+    private static Border Lyrics(bool known,string style,bool played)
     {
         var glyph=Icons.Create("lyrics",13,Brushes.White);glyph.Margin=new(0,0,7,0);
         var chevron=Icons.Create("chevron",8,UI.Muted);chevron.Margin=new(7,0,0,0);
@@ -91,13 +130,7 @@ internal static class IslandSamplePages
         var card=new DockPanel();DockPanel.SetDock(chip,Dock.Top);card.Children.Add(chip);
         if(known)
         {
-            var lines=new Grid{Margin=new(0,8,0,8)};
-            foreach(var (text,size,opacity,place) in new[]{("The road is quiet tonight¦sample lyrics",12d,.35,VerticalAlignment.Top),("Only the wind sings along¦sample lyrics",16d,1d,VerticalAlignment.Center),("And the hills are far behind¦sample lyrics",12d,.5,VerticalAlignment.Bottom)})
-            {
-                var line=UI.Caption(text,size,Brushes.White);line.Opacity=opacity;line.VerticalAlignment=place;line.TextWrapping=TextWrapping.Wrap;
-                if(opacity==1)line.FontWeight=FontWeights.SemiBold;
-                lines.Children.Add(line);
-            }
+            var lines=LyricLines(style,played);lines.Margin=new(0,8,0,8);
             card.Children.Add(lines);
         }
         else

@@ -122,7 +122,7 @@ public sealed partial class SettingsWindow
         var states=new UniformGrid{Columns=9,Margin=new(RowTextInset,12,0,2)};
         foreach(string role in CursorPreviewRoles)
         {
-            var name=UI.Caption(CursorRoleName(role),10.5,SettingsTheme.Bone);name.HorizontalAlignment=HorizontalAlignment.Center;name.TextTrimming=TextTrimming.CharacterEllipsis;name.Margin=new(2,8,2,0);
+            var name=UI.Caption(CursorRoleName(role),10,SettingsTheme.Bone);name.HorizontalAlignment=HorizontalAlignment.Center;name.TextTrimming=TextTrimming.CharacterEllipsis;name.TextWrapping=TextWrapping.WrapWithOverflow;name.Margin=new(0,8,0,0);
             var cell=new Border{Margin=new(0,0,8,0),Padding=new(2,12,2,9),CornerRadius=new(12),BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1),
                 Background=Accessibility.HighContrast?SystemColors.WindowBrush:new RadialGradientBrush(Color.FromRgb(58,62,78),Color.FromRgb(36,38,48)),
                 Child=new StackPanel{Children={CursorImage(CursorPicture(s,role,64),32),name}}};
@@ -178,7 +178,7 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetAutomationId(tile,"cursor-size-"+size);
             sizeTiles.Add((tile,size));sizes.Children.Add(tile);
         }
-        var precise=TrackNumber("Cursor size",nameof(Settings.CursorSize),s.CursorSize,Settings.MinCursorSize,Settings.MaxCursorSize,32,"px",v=>{s.CursorSize=(int)v;Sized();});
+        var precise=TrackNumber("Cursor size",nameof(Settings.CursorSize),s.CursorSize,Settings.MinCursorSize,Settings.MaxCursorSize,32,"px¦size",v=>{s.CursorSize=(int)v;Sized();});
         exact=SettingTree(precise).OfType<Slider>().First();
         groups["size"]=new StackPanel{Children={PageCard("Size and shadow¦cursors",
             CardBlock("How large the cursor is","A picture shows it in its real size.",sizes),

@@ -1216,8 +1216,9 @@ internal static class Diagnostics
             await SettingsProbe("Music and sound",()=>
             {
                 settings.OpenCategory("Audio");
-                var sound=OpenSettingsSection("Windows sound");
-                var mixer=SettingsControl<Button>("Open volume mixer",sound);
+                InvokeSettingsButton(SettingsControl<Button>("music-tab:3"));
+                settings.UpdateLayout();
+                var mixer=SettingsControl<Button>("Open volume mixer");
                 Check("Settings has a direct mixer action",mixer.IsEnabled && mixer.IsVisible);
                 Capture(settings,"settings-audio");
                 return Task.CompletedTask;

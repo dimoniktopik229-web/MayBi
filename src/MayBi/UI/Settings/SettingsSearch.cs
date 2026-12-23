@@ -26,7 +26,7 @@ public sealed partial class SettingsWindow
         "Layout"=>LayoutGroups.Select(group=>group.Section).ToArray(),
         "Content"=>new[]{"Enabled widgets & order","Quick access tiles","Function icons","Hover pages","Individual tools","Focus sessions","Focus dimming","Stopwatch","Feature usage"},
         "Controls"=>new[]{"Notch gestures","Hover & swipe","Global hotkey","Panel navigation","Drag to Island","Detachable previews","Closed cover gestures"},
-        "Audio"=>AudioGroups.SelectMany(group=>new[]{group.Title}.Concat(group.Sections)).ToArray(),
+        "Audio"=>MusicTabs.SelectMany(tab=>tab.Sections).ToArray(),
         "System"=>new[]{"Clock","Monitor details"},"Launch"=>new[]{"Launch display","Shortcuts"},"AI"=>new[]{"AI companion"},"Weather"=>new[]{"Weather","Weather places","Weather today"},
         "Application"=>GeneralGroups.Select(group=>group.Section).ToArray(),
         WindowsIntegrationCategory=>WindowsIntegrationGroups.Select(group=>group.Section).ToArray(),
@@ -42,9 +42,7 @@ public sealed partial class SettingsWindow
             items.Add(new(category.Title,category.Id,"","",category.Terms+" "+category.Description+" "+groupTerms+" "+SidebarGroupTerms(category.Id)));
             foreach(string section in CategorySections(category.Id))
             {
-                var related=category.Id=="Audio"?AudioGroups.FirstOrDefault(group=>group.Title==section).Sections:null;
-                items.Add(new(FriendlySection(section),category.Id,section,"",section+" "+category.Title+
-                    (related!=null?" "+string.Join(' ',related):"")));
+                items.Add(new(FriendlySection(section),category.Id,section,"",section+" "+category.Title));
             }
         }
         void Add(string title,string category,string section,string control,string terms)=>items.Add(new(title,category,section,control,terms));
@@ -152,6 +150,7 @@ public sealed partial class SettingsWindow
         Add("YouTube previews","Visibility","Automatic activity","Automatic browser media previews","youtube browser hover popup preview chrome ganggu");
         Add("Keyboard shortcut","Controls","Global hotkey","","keyboard hotkey shortcut tombol pintasan buka dock");
         Add("Lyrics","Audio","Lyrics","","lyrics lirik spotify karaoke lagu");
+        Add("Player background¦music","Audio","Open player","music-player:cover","фон плеера обложка цвета чёрный cover colors background");Add("Sound profiles¦music","Audio","Audio behavior","Audio profiles","профили звука громкость программ audio profiles");
         Add("Audio waveform","Audio","Visualizer","","waveform visualizer spectrum gelombang audio reaktif");
         Add("Speaker & volume","Audio","Volume mixer","","speaker volume suara mixer microphone output device spotify");
         Add("Volume indicator style","Audio","Live feedback","Volume indicator style","volume hud seam glass ring vertical wave громкость индикатор поверх окон шов стекло кольцо вертикаль волна");
@@ -362,6 +361,7 @@ public sealed partial class SettingsWindow
             if(current=="MayDock")RevealDockTab(item.Section,null);
             if(current=="Wallpapers")RevealWallpaperTab(item.Section,null);
             if(current=="DesktopTools")RevealToolsTab(item.Section);
+            if(current=="Audio")RevealMusicTab(item.Section);
             if(section!=null)ExpandSettingSection(item.Section);
             var inputs=SettingTree((DependencyObject?)section??page).OfType<Control>();
             var target=inputs.FirstOrDefault(c=>item.Control.Length>0 && UI.Identity(c)==item.Control);

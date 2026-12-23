@@ -219,6 +219,7 @@ public sealed partial class SettingsWindow
         if(current=="DesktopTools"){ShowDesktopToolsStage();return;}
         if(current=="OrganizationTools"){ShowHistoryStage();return;}
         if(current=="Effects"){ShowEffectsStage();return;}
+        if(current=="Audio"){ShowMusicStage();return;}
         if(desktopOverviewScene!=null)
         {
             appearancePreviewName.Text=desktopOverviewTitle??categoryHeading.Text;

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace MayBi;
 
@@ -6,6 +8,8 @@ public sealed partial class Settings
 {
     public bool MediaFollowsPlayback {get;set;}=true;
     public bool ExcludeBrowserMedia {get;set;}
+    // Programs whose music never reaches the island, by the identity Windows gives their media session.
+    public List<string> HiddenMediaApps {get;set;}=[];
     public bool BrowserMediaPreviews {get;set;}=true;
     public bool DockUnlocked {get;set;}
     public bool PanelAutoHeight {get;set;}=true;
@@ -32,5 +36,6 @@ public sealed partial class Settings
         LyricsOffset=double.IsFinite(LyricsOffset)?Math.Clamp(LyricsOffset,-10,10):0;
         CountdownSoundVolume=double.IsFinite(CountdownSoundVolume)?Math.Clamp(CountdownSoundVolume,0,1):.7;
         CountdownSoundFile??="";
+        HiddenMediaApps=(HiddenMediaApps??[]).Where(id=>!string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToList();
     }
 }

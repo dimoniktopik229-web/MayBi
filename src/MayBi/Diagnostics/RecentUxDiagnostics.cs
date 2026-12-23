@@ -44,7 +44,7 @@ internal static class RecentUxDiagnostics
             double original=app.Settings.Width;app.Settings.Width=original+24;Call(settings,"Save");await Task.Delay(500);
             var undo=Field<Button>(settings,"undoSettings");check("Undo offered after a saved layout edit",undo.Visibility==Visibility.Visible);undo.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(200);check("Undo restores live and persisted width",app.Settings.Width==original && app.Store.Load<Settings>("settings").Width==original);
             Diagnostics.NavigateSettings(settings,"Content");await Task.Delay(100);check("Feature usage is directly visible",Diagnostics.Descendants(settings).OfType<TextBlock>().Any(t=>t.Text=="Feature usage"));Capture(settings,"settings-widgets-current");
-            Diagnostics.NavigateSettings(settings,"Audio");await Task.Delay(100);check("Closed media has all four direct choices",new[]{"Waveform","Live lyrics","Song title","None"}.All(label=>Diagnostics.Descendants(settings).OfType<Button>().Any(b=>AutomationProperties.GetName(b)==label)));Capture(settings,"settings-music-current");
+            Diagnostics.NavigateSettings(settings,"Audio");await Task.Delay(100);check("Closed media has all four direct choices",Diagnostics.Descendants(settings).OfType<Button>().Count(b=>UI.Identity(b).StartsWith("music-closed:",StringComparison.Ordinal))==4);Capture(settings,"settings-music-current");
             Diagnostics.NavigateSettings(settings,"Application");
             Diagnostics.LogicalDescendants(settings).OfType<Expander>().Single(e=>UI.Identity(e)=="section:Local storage").IsExpanded=true;
             await Task.Delay(80);
