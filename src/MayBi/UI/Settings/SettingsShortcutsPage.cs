@@ -120,7 +120,7 @@ public sealed partial class SettingsWindow
     private static string ShortcutKind(Shortcut shortcut)
     {
         string target=shortcut.Target;
-        if(StartGlyphs.Kind(shortcut,"")=="settings")return "Windows";
+        if(StartGlyphs.Kind(shortcut,"")=="settings")return "Windows¦shortcut";
         if(target.StartsWith("http://",StringComparison.OrdinalIgnoreCase)||target.StartsWith("https://",StringComparison.OrdinalIgnoreCase))return "Link¦shortcut";
         return shortcut.AppId==null&&target.Contains('\\')&&!System.IO.Path.HasExtension(target)?"Folder":"Program¦result";
     }

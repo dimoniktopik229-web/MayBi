@@ -698,7 +698,8 @@ public sealed partial class SettingsWindow
                 if(place==NoticeLook.Nowhere)
                 {
                     Hang(closed.Island,closed.Size,1.2,width,0);bottom=closed.Size.Height*1.2;
-                    var note=CardScene.Chip(Localization.Text("Only in the list of notifications¦notices"));note.Measure(new(width,200));
+                    // A warning sent nowhere is not watched for at all; the other kinds still wait in the list.
+                    var note=CardScene.Chip(Localization.Text(kind is "disk" or "memory" or "hung"?"No warning¦warnings":"Only in the list of notifications¦notices"));note.Measure(new(width,200));
                     Put(desk,note,(width-note.DesiredSize.Width)/2,84);
                     bottom=Math.Max(bottom,150);
                 }
