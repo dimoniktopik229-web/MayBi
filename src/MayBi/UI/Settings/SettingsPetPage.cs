@@ -297,22 +297,7 @@ public sealed partial class SettingsWindow
         AutomationProperties.SetAutomationId(random,"pet-random");
         right.Children.Add(random);
 
-        var light=new Polygon
-        {
-            Points=[new(96,0),new(204,0),new(300,310),new(0,310)],IsHitTestVisible=false,
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,
-            Fill=new LinearGradientBrush(new GradientStopCollection{glow,glowEnd},90),
-            Effect=new System.Windows.Media.Effects.BlurEffect{Radius=28}
-        };
-        Ellipse Disc(double bottom,Brush fill,Brush? edge)=>new()
-        {
-            Width=300,Height=42,Fill=fill,Stroke=edge,StrokeThickness=edge==null?0:1,IsHitTestVisible=false,
-            VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,bottom)
-        };
-        var side=Disc(52,new SolidColorBrush(Color.FromRgb(44,38,36)),null);
-        var rim=new Rectangle{Width=300,Height=14,Fill=side.Fill,IsHitTestVisible=false,VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,73)};
-        var top=Disc(66,new LinearGradientBrush(Color.FromRgb(120,104,94),Color.FromRgb(74,66,62),90),new SolidColorBrush(Color.FromArgb(150,242,160,124)));
-        if(Accessibility.HighContrast){light.Visibility=Visibility.Collapsed;}
+        var (light,side,rim,top)=Podium(glow,glowEnd);
         orb.VerticalAlignment=VerticalAlignment.Bottom;orb.HorizontalAlignment=HorizontalAlignment.Center;orb.Margin=new(0,0,0,80);
         var spot=new Ellipse{Width=6,Height=6,Fill=SettingsTheme.NeutralAccent,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,8,0)};
         var chip=new Border{Child=new StackPanel{Orientation=Orientation.Horizontal,Children={spot,caption}},Background=SettingsTheme.FloatingSurface,CornerRadius=new(10),Padding=new(12,6,12,7),
@@ -347,6 +332,28 @@ public sealed partial class SettingsWindow
 
         petReveal=id=>{if(rowGroup.TryGetValue(id,out var group))Show(group);};
         Show(groups.ContainsKey(petTab)?petTab:"character");
+    }
+
+    // The podium under a beam of light, shared by the fitting rooms.
+    private static (Polygon Light,Ellipse Side,Rectangle Rim,Ellipse Top) Podium(GradientStop glow,GradientStop glowEnd)
+    {
+        var light=new Polygon
+        {
+            Points=[new(96,0),new(204,0),new(300,310),new(0,310)],IsHitTestVisible=false,
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,
+            Fill=new LinearGradientBrush(new GradientStopCollection{glow,glowEnd},90),
+            Effect=new System.Windows.Media.Effects.BlurEffect{Radius=28}
+        };
+        Ellipse Disc(double bottom,Brush fill,Brush? edge)=>new()
+        {
+            Width=300,Height=42,Fill=fill,Stroke=edge,StrokeThickness=edge==null?0:1,IsHitTestVisible=false,
+            VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,bottom)
+        };
+        var side=Disc(52,new SolidColorBrush(Color.FromRgb(44,38,36)),null);
+        var rim=new Rectangle{Width=300,Height=14,Fill=side.Fill,IsHitTestVisible=false,VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,73)};
+        var top=Disc(66,new LinearGradientBrush(Color.FromRgb(120,104,94),Color.FromRgb(74,66,62),90),new SolidColorBrush(Color.FromArgb(150,242,160,124)));
+        if(Accessibility.HighContrast)light.Visibility=Visibility.Collapsed;
+        return (light,side,rim,top);
     }
 
     private static AssistantOrb PetOrb(Settings source,double size)=>new()

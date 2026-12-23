@@ -140,6 +140,7 @@ public sealed partial class SettingsWindow
         Add("Feature usage","Content","Feature usage","Connect to music apps","resource ram essentials background disable features music download");
         Add("Dock screen edge","Layout","Dock placement","layout-row:edge","position posisi dock pindah kanan kiri atas bawah floating");
         Add("Precise dock position & center","Layout","Move & resize","layout-row:placement","center tengah pixel piksel presisi precise drag drop position posisi alignment");
+        Add("Cursor size","Cursors","","CursorSize","размер курсора указатель большой");Add("Show a trail behind the pointer","Cursors","","CursorTrailEnabled","шлейф след хвост курсор");Add("Use my cursors","Cursors","","Use my cursors","свой курсор файл cur ani png");Add("Trail smoothness","Cursors","","CursorTrailFrameRate","плавность следа курсор");
         Add("Smooth monitor follow","Layout","Display","layout-row:slide","monitor screen layar follow cursor kursor smooth animation slide");
         Add("Quick access tiles","Content","Quick access tiles","","quick access tools tiles recording ocr workspaces notes phone ducking быстрый доступ плитки запись текст рабочие пространства заметка телефон");
         Add("Drag & reorder widgets","Content","Enabled widgets & order","","drag drop urutan widget reorder susun");
@@ -369,6 +370,7 @@ public sealed partial class SettingsWindow
             {
                 if(current=="MayDock")RevealDockTab(item.Section,target);
                 if(current=="Wallpapers")RevealWallpaperTab(item.Section,target);
+                if(current=="Cursors")cursorReveal?.Invoke(target);
                 if(item.Category=="AI")aiSettings?.RevealSetupTarget(target);
                 if(item.Category is "Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory && item.Control.StartsWith("appearance-row:",StringComparison.Ordinal))SelectAppearanceRow(item.Control["appearance-row:".Length..]);
                 for(DependencyObject? node=target;node!=null;node=node is Visual?VisualTreeHelper.GetParent(node):LogicalTreeHelper.GetParent(node))if(node is Expander expander)expander.IsExpanded=true;

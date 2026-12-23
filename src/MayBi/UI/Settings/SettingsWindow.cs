@@ -410,7 +410,7 @@ public sealed partial class SettingsWindow : StableWindow
             case "Wallpapers":WallpapersSettings();break;
             case "Colors":ColorsSettings();break;
             case "Effects":EffectsPage();break;
-            case "Cursors":CursorsSettings();break;
+            case "Cursors":CursorsPage();break;
             case "Sounds":SoundsSettings();break;
             case "FrameGlow":FrameGlowSettings();break;
             case "Sandbox":SandboxSettings();break;

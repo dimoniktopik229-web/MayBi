@@ -216,7 +216,7 @@ internal static class SettingsControlsAudit
                 }
                 string[] Tabs()=>Diagnostics.Descendants(window).OfType<Button>()
                     .Select(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)??"")
-                    .Where(a=>a.StartsWith("maydock-tab-")||a.StartsWith("section-tab:")||a.StartsWith("window-tab-")||a.StartsWith("ai-tab:")||a.StartsWith("pet-tab:")).ToArray();
+                    .Where(a=>a.StartsWith("maydock-tab-")||a.StartsWith("section-tab:")||a.StartsWith("window-tab-")||a.StartsWith("ai-tab:")||a.StartsWith("pet-tab:")||a.StartsWith("cursor-tab:")).ToArray();
                 var tabs=Tabs();
                 for(int tab=0;tab<Math.Max(1,tabs.Length);tab++)
                 {
@@ -259,6 +259,7 @@ internal static class SettingsControlsAudit
                 if(id=="Content")await ContentScenario(app,window,directory,check);
                 if(id=="Clipboard")await ClipboardScenario(app,window,directory,check);
                 if(id=="Effects")await EffectsScenario(app,window,directory,check);
+                if(id=="Cursors")await CursorsScenario(app,window,directory,check);
                 if(id=="CaptureTools")await CaptureScenario(app,window,directory,check);
                 if(id=="DesktopTools")await ToolsScenario(app,window,directory,check);
                 if(id=="OrganizationTools")await HistoryScenario(app,window,directory,check);
@@ -429,6 +430,56 @@ internal static class SettingsControlsAudit
         scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);await Settle();Save("soft");
         scroll.ScrollToVerticalOffset(scroll.VerticalOffset-scroll.ViewportHeight*.8);await Settle();Save("soft-up");
         Call("DiscardSettingsDraft");await Settle();
+    }
+
+    // Page 17: a set, its size, a trail and a file of the user's own; the pointer shows without choosing.
+    private static async Task CursorsScenario(App app,SettingsWindow window,string directory,Action<string,bool> check)
+    {
+        Settings Draft()=>(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+        void Call(string method,params object[] arguments)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,arguments);
+        T ById<T>(string id) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)==id);
+        void Click(string id)=>ById<Button>(id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        void Point(string id,bool over)=>ById<Button>(id).RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=over?UIElement.MouseEnterEvent:UIElement.MouseLeaveEvent});
+        string Caption()=>ById<TextBlock>("cursor-caption").Text;
+        async Task Settle(){await Task.Delay(500);window.UpdateLayout();}
+        void Save(string name)=>Shot(window,Path.Combine(directory,"Cursors-"+name+".png"));
+
+        window.OpenCategory("Cursors");await Settle();
+        string style=app.Settings.CursorStyle,before=Caption();
+        Point("cursor-style-ComixRed",true);await Settle();
+        check("Cursors: pointing at a set shows it and chooses nothing",Caption()!=before&&Draft().CursorStyle==style&&ById<Button>("cursor-style-ComixRed").Cursor!=System.Windows.Input.Cursors.Hand);
+        Save("point");Point("cursor-style-ComixRed",false);
+        Click("cursor-style-BibataAmber");await Settle();
+        check("Cursors: a click changes the draft only",Draft().CursorStyle=="BibataAmber"&&app.Settings.CursorStyle==style);
+        Save("set");
+        Call("DiscardSettingsDraft");await Settle();
+        check("Cursors: cancel returns the set",Draft().CursorStyle==style);
+
+        Click("cursor-style-BibataAmber");await Settle();
+        Click("cursor-tab:size");Click("cursor-size-64");await Settle();
+        check("Cursors: a size tile moves the exact size",Draft().CursorSize==64&&ById<Slider>(nameof(Settings.CursorSize)).Value==64);
+        Save("size");
+        Click("cursor-tab:trail");ById<CheckBox>(nameof(Settings.CursorTrailEnabled)).IsChecked=true;await Settle();
+        Point("cursor-trail-preset-Fire",true);await Settle();
+        check("Cursors: pointing at a trail plays it and chooses nothing",ById<CursorTrailPreview>("cursor-trail-preview").IsVisible&&Draft().CursorTrailPreset!="Fire");
+        Save("trail-point");Point("cursor-trail-preset-Fire",false);
+        Click("cursor-trail-preset-Sparks");Click("cursor-trail-click-Burst");ById<Slider>(nameof(Settings.CursorTrailLength)).Value=150;await Settle();
+        Save("trail");
+        Call("CommitSettings");await Settle();
+        var saved=app.Store.Load<Settings>("settings");saved.Normalize();
+        check("Cursors: apply saves the set, the size and the trail",new[]{app.Settings,saved}.All(s=>s.CursorStyle=="BibataAmber"&&s.CursorSize==64&&s.CursorTrailEnabled&&s.CursorTrailPreset=="Sparks"&&s.CursorTrailClick=="Burst"&&s.CursorTrailLength==150));
+        Call("UndoSettings");Call("CommitSettings");await Settle();
+        check("Cursors: undo after apply returns everything",app.Settings.CursorStyle==style&&app.Settings.CursorSize!=64&&!app.Settings.CursorTrailEnabled);
+
+        string file=Path.Combine(directory,"own-cursor.cur");
+        File.WriteAllBytes(file,CursorSets.CursorFile("ComixGreen","Arrow",32,true).Data);
+        window.OpenCategory("Cursors");await Settle();Click("cursor-tab:own");
+        Call("SetOwnCursor","Arrow",file);await Settle();
+        check("Cursors: an own file becomes the chosen cursor",Draft().CursorStyle==CursorSets.OwnStyle&&Draft().CursorOwnFiles.ContainsKey("Arrow")&&app.Settings.CursorOwnFiles.Count==0);
+        Save("own");Click("cursor-tab:sets");await Settle();Save("own-sets");
+        Call("DiscardSettingsDraft");await Settle();
+        check("Cursors: cancel forgets the own file",Draft().CursorOwnFiles.Count==0&&Draft().CursorStyle==style);
+        File.Delete(file);
     }
 
     // Page 23: a ready set, a set of the user's own, the preview, discard, apply and undo.
