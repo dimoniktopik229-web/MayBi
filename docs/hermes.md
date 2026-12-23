@@ -4,7 +4,7 @@
 2. In May Ai chat, choose **Options → Connect Hermes**, or **Settings → May Ai → Hermes**. Paste the API address, normally `http://127.0.0.1:8642/v1/`, and that server's key. For shared profile routing, enter the profile name or paste its complete `/p/name/v1/` URL. Use that profile's own key.
 3. Choose **Check server**, select its advertised agent ID, then **Connect & use Hermes**. This checks address, authentication and model metadata without sending a chat or starting an agent task. An actual chat can still fail if Hermes' underlying model/tools are misconfigured.
 
-For a remote machine, use public HTTPS or a localhost port forward. The wizard does not install, launch or reconfigure Hermes. The key belongs to the Hermes API server, rather than the underlying LLM provider. Enable image input only if the agent's configured model supports it.
+For another PC at home, use its private address (http://192.168.x.x:8642/v1/) or its name. For a remote machine, use public HTTPS or a localhost port forward. The wizard does not install, launch or reconfigure Hermes. The key belongs to the Hermes API server, rather than the underlying LLM provider. Enable image input only if the agent's configured model supports it.
 
 The wizard stores the key in Windows Credential Manager and selects Hermes for chat. For speech, choose a local pack in **Options → Voice settings**. May Ai supplies chat/voice and chosen screen context; Hermes manages its own tools and permissions. May Ai's former Actions/Computer switches and per-action reviews are removed.
 

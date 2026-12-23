@@ -128,7 +128,7 @@ internal sealed partial class AssistantTransport
     {
         if(source.Length>8192 || !Uri.TryCreate(source,UriKind.Absolute,out var uri) || uri.UserInfo.Length>0 || uri.Fragment.Length>0)throw new InvalidOperationException("Invalid image address.");
         var clean=new UriBuilder(uri){Query="",Fragment=""};ValidateEndpoint(clean.Uri.AbsoluteUri);
-        if(IsLocalHost(uri.Host) && (!Uri.TryCreate(origin,UriKind.Absolute,out var allowed) || allowed.Scheme!=uri.Scheme || allowed.Host!=uri.Host || allowed.Port!=uri.Port))throw new InvalidOperationException("Local media must belong to the connected provider.");
+        if((IsLocalHost(uri.Host) || IsHomeHost(uri.IdnHost)) && (!Uri.TryCreate(origin,UriKind.Absolute,out var allowed) || allowed.Scheme!=uri.Scheme || allowed.Host!=uri.Host || allowed.Port!=uri.Port))throw new InvalidOperationException("Local media must belong to the connected provider.");
         return uri;
     }
     internal async Task<byte[]> DownloadMedia(AssistantAttachment file,AssistantProvider? provider,string? key,CancellationToken token)
