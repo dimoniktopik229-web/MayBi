@@ -33,6 +33,18 @@ internal static class WorkshopSceneMedia
         if(entries.Count==0)throw Invalid("The Workshop project has missing or incomplete files.");
     }
 
+    // The scene's own JSON, which holds the size of its canvas.
+    internal static byte[] SceneDescription(string package,CancellationToken cancellation=default)
+    {
+        using var input=Open(package);
+        var (entries,start)=ReadDirectory(input,cancellation);
+        var scene=entries.FirstOrDefault(entry=>entry.Name.Equals("scene.json",StringComparison.OrdinalIgnoreCase));
+        if(scene==null||scene.Length>16*1024*1024)throw Invalid("The Workshop project has missing or incomplete files.");
+        input.Position=start+scene.Offset;
+        var data=new byte[(int)scene.Length];input.ReadExactly(data);
+        return data;
+    }
+
     internal static IReadOnlyList<WorkshopSceneMediaItem> List(string package, CancellationToken cancellation = default)
     {
         cancellation.ThrowIfCancellationRequested();

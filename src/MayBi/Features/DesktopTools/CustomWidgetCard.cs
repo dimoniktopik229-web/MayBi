@@ -33,7 +33,16 @@ internal sealed partial class CustomWidgetCard
     {
         this.media = media; this.command = command;
         this.definition = definition;
+        // A card with its own background does not follow the panel theme.
+        bool look = definition.Background.Length > 0;
+        if (look) palette = WidgetLook.Palette;
         this.palette = palette;
+        if (look && WidgetPresentation.CustomStyle(definition.Style) == "Standard")
+        {
+            BuildLook(close, open, quick, drag);
+            return;
+        }
+        if (look) MayFinderAppearance.Preserve(Body);
         Body.Margin = definition.Compact ? new(8) : new(12);
         var header = new DockPanel { Margin = new(0, 0, 0, 7), LastChildFill = true };
         var hide = Button("Hide custom widget", close);
@@ -302,12 +311,17 @@ internal sealed partial class CustomWidgetCard
         content.SizeChanged+=(_,_)=>content.Clip=new System.Windows.Media.RectangleGeometry(new Rect(content.RenderSize),10,10);
     }
 
-    internal void ShowDetails(bool show) => Details.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+    internal void ShowDetails(bool show)
+    {
+        Details.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (closedTitle != null) closedTitle.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     // include, when given, limits the work to the values whose source changed.
     internal void UpdateValues(Func<string, string> text, Func<string, double?> amount, bool animate, Func<string, bool>? include = null)
     {
         foreach (var hero in heroes) hero(text);
+        foreach (var update in lookUpdates) update(text, amount, animate, include);
         var tint = WidgetPresentation.Tint(definition.Tint, palette.Light);
         foreach (var (id, label) in values)
         {

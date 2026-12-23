@@ -4,7 +4,8 @@ using System.Linq;
 namespace MayBi;
 public sealed class MonitoringWidgetAppearance
 {
-    public string Style {get;set;}="Standard";
+    // Empty: the common look, Settings.MiniWidgetLook.
+    public string Style {get;set;}="";
     public string FillColor {get;set;}="";
     public string Meter {get;set;}="Fill";
     public string Tint {get;set;}="Default";
@@ -33,7 +34,7 @@ public sealed partial class Settings
     public Dictionary<string,bool> MayFinderMonitoringSnapOverrides {get;set;}=new(StringComparer.Ordinal);
     private void NormalizeMonitoringPlacement()
     {
-        NormalizeCapsuleSizing();
+        NormalizeCapsuleSizing();NormalizeWidgetLooks();
         if(MayFinderMonitoringDirection is not ("Vertical" or "Horizontal"))MayFinderMonitoringDirection="Vertical";
         MayFinderMonitoringGridSize=Math.Clamp(MayFinderMonitoringGridSize,8,64);
         MayFinderMonitoringPositions??=new(StringComparer.Ordinal);
@@ -42,6 +43,6 @@ public sealed partial class Settings
         MayFinderMonitoringMoveOverrides=(MayFinderMonitoringMoveOverrides??new()).Where(p=>MayFinderMonitoringPlacement.ValidPinId(p.Key)).ToDictionary(p=>p.Key,p=>p.Value,StringComparer.Ordinal);
         MayFinderMonitoringSnapOverrides=(MayFinderMonitoringSnapOverrides??new()).Where(p=>MayFinderMonitoringPlacement.ValidPinId(p.Key)).ToDictionary(p=>p.Key,p=>p.Value,StringComparer.Ordinal);
         MayFinderMonitoringAppearance=(MayFinderMonitoringAppearance??new()).Where(p=>MayFinderMonitoringPlacement.ValidPinId(p.Key)&&p.Value!=null).ToDictionary(p=>p.Key,p=>p.Value,StringComparer.Ordinal);
-        foreach(var value in MayFinderMonitoringAppearance.Values){if(value.Style is not ("Standard" or "GlassFill" or "GlassIcon"))value.Style="Standard";if(!ValidColor(value.FillColor))value.FillColor="";value.Meter=WidgetPresentation.Meter(value.Meter);if(value.Tint!="Default"&&!CustomWidgetCatalog.Tints.Contains(value.Tint))value.Tint="Default";if(value.ShowWhen is not ("Always" or "Desktop" or "Hover"))value.ShowWhen="Always";}
+        foreach(var value in MayFinderMonitoringAppearance.Values){if(value.Style is not ("" or "Standard" or "GlassFill" or "GlassIcon" or "Tile"))value.Style="Standard";if(!ValidColor(value.FillColor))value.FillColor="";value.Meter=WidgetPresentation.Meter(value.Meter);if(value.Tint!="Default"&&!CustomWidgetCatalog.Tints.Contains(value.Tint))value.Tint="Default";if(value.ShowWhen is not ("Always" or "Desktop" or "Hover"))value.ShowWhen="Always";}
     }
 }
