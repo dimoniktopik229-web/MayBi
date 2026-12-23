@@ -133,6 +133,15 @@ internal static class AttentionPreviewDiagnostics
             }
             CaptureElement(pictures,directory,"spark-0-examples");
             foreach(var (id2,shown) in SparkScreens.Examples){overlay.DiagnosticSparkScreen(shown);CaptureIsland(overlay,directory,"spark-1-island-"+id2.ToLowerInvariant());}
+            var skies=new StackPanel();
+            foreach(double size in new[]{118d,26d})
+            {
+                var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(12,30,12,12)};
+                foreach(var weather in SparkWeathers.Examples){var picture=SparkWeathers.Picture(weather,size,s);picture.Margin=new(18,0,18,0);row.Children.Add(picture);}
+                skies.Children.Add(row);
+            }
+            CaptureElement(skies,directory,"spark-2-weather");
+            foreach(var weather in SparkWeathers.Examples){overlay.DiagnosticSparkScreen(new(SparkFace.Calm,Weather:weather));CaptureIsland(overlay,directory,"spark-3-island-"+weather.ToString().ToLowerInvariant());}
             overlay.DiagnosticSparkScreen(default);
 
             // 7. Sensor tiles on the open Status page: as they come, then every way to show them.
