@@ -340,7 +340,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             if((!worn||pictureOnly)&&ContentSymbol.HoldsValue(glyph))glyph="settings-cpu";
             // A circle keeps the ring for every look: without it nothing would show how much is left.
             if(look=="Ring"||look.Length>0&&pictureOnly)glyph=CapsuleRing.Glyph;
-            if(icon!=glyph||iconInk!=accent||highContrast!=contrast){icon=glyph;iconInk=accent;highContrast=contrast;Body.Children.RemoveAt(0);var symbol=ContentSymbol.Create(icon,joined?15:13,accent);symbol.VerticalAlignment=VerticalAlignment.Center;if(joined)symbol.HorizontalAlignment=HorizontalAlignment.Left;Body.Children.Insert(0,symbol);}
+            if(icon!=glyph||iconInk!=accent||highContrast!=contrast){icon=glyph;iconInk=accent;highContrast=contrast;Body.Children.RemoveAt(0);var symbol=ContentSymbol.Create(icon,worn?15:13,accent);symbol.VerticalAlignment=VerticalAlignment.Center;if(worn)symbol.HorizontalAlignment=HorizontalAlignment.Left;Body.Children.Insert(0,symbol);}
             Arrange();if(worn)value.MaxWidth=TextRoom;
             if(value.Text!=activity.Value)value.Text=activity.Value;if(detail.Text!=activity.Detail)detail.Text=activity.Detail;
             double opacity=neighbor?.8:1;if(Body.Opacity!=opacity)Body.Opacity=ProgressLine.Opacity=opacity;
