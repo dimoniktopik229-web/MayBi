@@ -32,7 +32,7 @@ internal static class PremiumExperienceTests
             var s=new Settings{QuietHours=true,QuietStart=22,QuietEnd=8};
             Assert(NotificationPolicy.QuietUntil(s,At(23.5))==day.AddHours(32)&&NotificationPolicy.QuietUntil(s,At(3))==day.AddHours(8)&&NotificationPolicy.QuietUntil(s,At(8))==null&&NotificationPolicy.QuietUntil(s,At(12))==null);
             s.NotificationsSnoozedUntil=At(12.25);Assert(NotificationPolicy.QuietUntil(s,At(12))==day.AddHours(12.25)&&NotificationPolicy.QuietUntil(s,At(13))==null);
-            s.NotificationsSnoozedUntil=At(23.75);Assert(NotificationPolicy.QuietUntil(s,At(23.5))==day.AddHours(32),"A short pause hides the end of the night.");
+            s.NotificationsSnoozedUntil=At(23.75);Assert(NotificationPolicy.QuietUntil(s,At(23.5))==day.AddHours(32));// A short pause does not hide the end of the night.
             s.NotificationsSnoozedUntil=null;s.QuietHours=false;s.ModeQuietNotifications=true;Assert(NotificationPolicy.QuietUntil(s,At(12))==null);
         });
         test("Snooze suppresses both routes and resumes without changing delivery preferences",()=>
