@@ -31,7 +31,6 @@ public sealed partial class OverlayWindow
     private Action? refreshProgressFormats;
     private readonly Dictionary<string,TransferView> progressViews=new(StringComparer.Ordinal);
     private readonly Dictionary<string,ProgressOperationState> progressStates=new(StringComparer.Ordinal);
-<<<<<<< HEAD
     // Copying and downloads that the person moved to the capsule, or hid, do not take the island.
     private IReadOnlyList<ProgressOperation> IslandTransfers=>ContentPlaces.Transfers(app.Settings,app.Progress?.Operations??Array.Empty<ProgressOperation>(),ContentPlaces.Island);
     // A recording, an event, the battery: anything sent to the island that it does not draw by itself.
@@ -47,11 +46,7 @@ public sealed partial class OverlayWindow
     internal bool ClosedRowActive=>ClosedProgressActive||ClosedContent!=null;
     internal bool ClosedProgressActive=>IslandTransfers.Count>0&&app.Notifications.Current==null&&!FeedbackVisible&&!ClosedVoiceActivity&&ActiveCountdown()==null;
     internal string ClosedProgressText=>ClosedTransferText(IslandTransfers);
-=======
-    internal bool ClosedProgressActive=>app.Progress?.Any==true&&app.Notifications.Current==null&&!FeedbackVisible&&!ClosedVoiceActivity&&ActiveCountdown()==null;
-    internal string ClosedProgressText=>ClosedTransferText(app.Progress?.Operations??Array.Empty<ProgressOperation>());
     internal double ProgressStripValue=>progressFill.RenderTransform is ScaleTransform scale?scale.ScaleX:0;
->>>>>>> claude/progress-bars-look
     internal bool ProgressStripVisible=>progressTrack.Visibility==Visibility.Visible;
     private bool ProgressPeekWanted=>IslandTransfers.Count>0;
     // While something is transferring (or has just ended), hovering shows the transfers alone.
