@@ -158,7 +158,7 @@ internal static class ActivityToolsTests
                 var outline=CapsuleMotion.Joined(x,102,41,18,-4);Assert(outline.Bounds.Right<=x+102.5&&Math.Abs(outline.Bounds.Height-41)<.5,"The stretched edge has a wrong size at "+x);
             }
             Assert(CapsuleMotion.Joined(-60,102,41,18,-4).FillContains(new System.Windows.Point(-20,30))&&!CapsuleMotion.Joined(-4,102,41,18,-4).FillContains(new System.Windows.Point(-2,30)),"The neck does not hold the capsule or never lets it go.");
-            Assert(CapsuleMotion.Neck(-10,3,35,8,41)!=null&&CapsuleMotion.Neck(8,3,35,8,41)==null,"The neck of a round capsule does not break.");
+            Assert(CapsuleMotion.Neck(-10,3,35,8,41,14) is {} neck&&!neck.FillContains(new System.Windows.Point(-CapsuleMotion.Shoulder(41)-1,36))&&CapsuleMotion.Neck(8,3,35,8,41,14)==null,"The neck of a round capsule does not break.");
         });
         test("Live observations preserve activity order within a kind and keep cycle neighbors stable",()=>
         {

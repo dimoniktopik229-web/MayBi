@@ -83,28 +83,32 @@ internal static class CapsuleMotion
             {
                 double open=Math.Clamp((left-wall)/Math.Max(1,2*s+gap),0,1),rise=Math.Min(1,open*1.25),top=height-height*rise;
                 double middle=(wall+left)/2,half=(left-wall)/2,round=Math.Min(r,8+6*rise),low=height-round,side=Math.Min(top+s,low),soft=Math.Min(top+s*.448,low);
+                // The island's side ends with the island's own corner as soon as the notch is tall enough for it.
+                double own=Math.Min(radius,height-s),corner=Math.Min(own,Math.Max(8,height*rise)),end=height-corner,wallSide=Math.Min(top+s,end),wallSoft=Math.Min(top+s*.448,end);
                 path.LineTo(new(left+round,height),false,true);
                 path.BezierTo(new(left+round*.448,height),new(left,low+round*.552),new(left,side),false,true);
                 path.BezierTo(new(left,soft),new(middle+half*.448,top),new(middle,top),false,true);
-                path.BezierTo(new(middle-half*.448,top),new(wall,soft),new(wall,side),false,true);
-                path.BezierTo(new(wall,low+round*.552),new(wall-round*.552,height),new(wall-round,height),false,true);
+                path.BezierTo(new(middle-half*.448,top),new(wall,wallSoft),new(wall,wallSide),false,true);
+                path.BezierTo(new(wall,end+corner*.552),new(wall-corner*.552,height),new(wall-corner,height),false,true);
             }
             path.LineTo(new(from,height),false,false);
         }
         shape.Freeze();return shape;
     }
     // The other shapes keep their own outline and are held by a neck that grows thinner until it breaks.
-    internal static Geometry? Neck(double x,double top,double height,double gap,double island)
+    internal static Geometry? Neck(double x,double top,double height,double gap,double island,double radius)
     {
         double wall=-Shoulder(island),open=(x-wall)/Math.Max(1,gap-wall),left=Math.Min(1,open*1.25);
         if(open<=0||left>=1)return null;
         double start=wall-2,end=x+height/2,middle=(start+end)/2,center=top+height/2,thick=height*(1-left);
-        double upper=top<=0?0:2*(center-thick/2)-top,lower=top<=0?2*thick-height:2*(center+thick/2)-(top+height);
+        // Below, the neck holds on to the straight part of the island's side, above its round corner.
+        double low=top+height,hold=Math.Min(low,island-Math.Min(radius,island-Shoulder(island)));
+        double upper=top<=0?0:2*(center-thick/2)-top,lower=2*(top<=0?thick:center+thick/2)-(hold+low)/2;
         var neck=new StreamGeometry{FillRule=FillRule.Nonzero};
         using(var path=neck.Open())
         {
             path.BeginFigure(new(start,top),true,true);path.QuadraticBezierTo(new(middle,upper),new(end,top),false,true);
-            path.LineTo(new(end,top+height),false,false);path.QuadraticBezierTo(new(middle,lower),new(start,top+height),false,true);
+            path.LineTo(new(end,low),false,false);path.QuadraticBezierTo(new(middle,lower),new(start,hold),false,true);
         }
         neck.Freeze();return neck;
     }
@@ -137,8 +141,10 @@ internal sealed class CapsuleMotionView:FrameworkElement
         dc.PushTransform(new MatrixTransform(Mirrored?-1:1,0,0,1,Edge.X,Edge.Y));
         if(pours)
         {
-            // The island paints itself; a hair of overlap hides the seam between the two windows.
-            var island=IslandGeometry.Create(IslandWidth,Form.IslandHeight,Radius,true,-IslandWidth-1.2);
+            // The island paints itself; half a pixel of overlap hides the seam between the two windows. More would show
+            // as a dark line on a translucent island.
+            double overlap=.5/VisualTreeHelper.GetDpi(this).DpiScaleX;
+            var island=IslandGeometry.Create(IslandWidth,Form.IslandHeight,Radius,true,-IslandWidth-overlap);
             var free=new CombinedGeometry(GeometryCombineMode.Exclude,new RectangleGeometry(new Rect(-IslandWidth-10,0,IslandWidth+10+Math.Max(0,x+width)+10,Form.IslandHeight+10)),island);free.Freeze();
             dc.PushClip(free);
         }
@@ -151,7 +157,7 @@ internal sealed class CapsuleMotionView:FrameworkElement
             bool grows=Kind=="Grow";double drawn=grows?Wide:width;
             var shape=SurfaceBorder.Outline(drawn,height,Form.Corners(Radius),Form.Contour);
             if(grows)dc.PushTransform(new ScaleTransform(pose.ScaleX,1));
-            if(pours&&CapsuleMotion.Neck(x,Form.Top,height,Gap,Form.IslandHeight) is {} neck)
+            if(pours&&CapsuleMotion.Neck(x,Form.Top,height,Gap,Form.IslandHeight,Radius) is {} neck)
             {
                 var moved=neck.Clone();moved.Transform=new TranslateTransform(-x,-Form.Top);
                 shape=Geometry.Combine(shape,moved,GeometryCombineMode.Union,null);shape.Freeze();
