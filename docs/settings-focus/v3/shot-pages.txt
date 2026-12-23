@@ -1,5 +1,1 @@
-DesktopTools
-OrganizationTools
 FrameGlow
-Effects
-Wallpapers

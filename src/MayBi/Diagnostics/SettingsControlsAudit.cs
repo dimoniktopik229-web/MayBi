@@ -262,6 +262,7 @@ internal static class SettingsControlsAudit
                 if(id=="CaptureTools")await CaptureScenario(app,window,directory,check);
                 if(id=="DesktopTools")await ToolsScenario(app,window,directory,check);
                 if(id=="OrganizationTools")await HistoryScenario(app,window,directory,check);
+                if(id=="FrameGlow")await FrameGlowScenario(app,window,directory,check);
             }
         }
         finally{File.WriteAllLines(Path.Combine(directory,"rows-without-art.txt"),SettingsWindow.RowsWithoutArt.Order());window.Close();}
@@ -507,6 +508,40 @@ internal static class SettingsControlsAudit
         check("Tools: undo after apply returns the ducking",app.Settings.MusicDuckingEnabled==on&&app.Settings.MusicDuckingPercent==level);
         foreach(var more in SettingsWindow.SettingTree(window).OfType<Expander>().Where(part=>UI.Identity(part)=="Rare note settings"))more.IsExpanded=true;
         await Settle();scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);await Settle();Save("rare");
+    }
+
+    // Page 13: the page with the light on, a program the light hides in, discard, apply and undo.
+    private static async Task FrameGlowScenario(App app,SettingsWindow window,string directory,Action<string,bool> check)
+    {
+        var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
+        Settings Draft()=>(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+        void Call(string method)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,null);
+        T Named<T>(string name) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>UI.Identity(part)==name);
+        T ById<T>(string id) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)==id);
+        async Task Settle(){await Task.Delay(700);window.UpdateLayout();}
+        void Save(string name)=>Shot(window,Path.Combine(directory,"FrameGlow-"+name+".png"));
+
+        window.OpenCategory("FrameGlow");await Settle();
+        bool on=app.Settings.FrameGlowEnabled;int brightness=app.Settings.FrameGlowBrightness;var programs=app.Settings.FrameGlowExcludedApps.ToArray();
+        Draft().FrameGlowExcludedApps.Add("obs64.exe");Call("Save");
+        window.OpenCategory("Motion");window.OpenCategory("FrameGlow");await Settle();
+        Named<CheckBox>("Light up the top edge").IsChecked=true;await Settle();
+        check("Frame glow: the switch changes the draft alone",Draft().FrameGlowEnabled&&app.Settings.FrameGlowEnabled==on);
+        check("Frame glow: a program added to the draft does not reach the settings",app.Settings.FrameGlowExcludedApps.SequenceEqual(programs));
+        Save("on");
+        for(int step=1;step<=6&&scroll.VerticalOffset<scroll.ScrollableHeight-16;step++)
+        {
+            scroll.ScrollToVerticalOffset(Math.Min(scroll.VerticalOffset+scroll.ViewportHeight*.85,scroll.ScrollableHeight));await Settle();Save("on-s"+step);
+        }
+        Call("DiscardSettingsDraft");await Settle();
+        check("Frame glow: cancel returns the switch and the programs",Draft().FrameGlowEnabled==on&&Draft().FrameGlowExcludedApps.SequenceEqual(programs));
+
+        ById<Slider>("frame-glow-brightness").Value=60;Draft().FrameGlowExcludedApps.Add("obs64.exe");Call("Save");
+        Call("CommitSettings");await Settle();
+        var saved=app.Store.Load<Settings>("settings");saved.Normalize();
+        check("Frame glow: apply saves the brightness and the programs",new[]{app.Settings,saved}.All(s=>s.FrameGlowBrightness==60&&s.FrameGlowExcludedApps.Contains("obs64.exe")));
+        Call("UndoSettings");Call("CommitSettings");await Settle();
+        check("Frame glow: undo after apply returns both",app.Settings.FrameGlowBrightness==brightness&&app.Settings.FrameGlowExcludedApps.SequenceEqual(programs));
     }
 
     // Page 25: the downloads, the size of the history, discard, apply, undo and the clear button that asks first.
