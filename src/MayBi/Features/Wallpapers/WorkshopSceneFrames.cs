@@ -20,15 +20,20 @@ internal sealed class WorkshopSceneFrames : IDisposable
     private readonly Stream output;
     private readonly Task<string> diagnostics;
     private readonly Task propertyDelivery;
+    private readonly LivePropertyChannel? live;
     private int disposed;
     internal int ProcessId => process.Id;
 
     internal WorkshopSceneFrames(string executable, string source, string assets, int width, int height, int fps,
-        IReadOnlyDictionary<string, JsonElement>? properties = null, double? diagnosticEpochMilliseconds = null)
+        IReadOnlyDictionary<string, JsonElement>? properties = null, double? diagnosticEpochMilliseconds = null,
+        bool liveProperties = false)
     {
         if (!WallpaperRenderOptions.IsSupportedFrame(width,height) || fps is < 1 or > 120)
             throw new ArgumentOutOfRangeException(nameof(width), "Unsupported scene frame size or rate.");
         string propertyJson = SerializeProperties(properties);
+        // A live scene keeps stdin open for later changes, so it sends a first object even when empty.
+        // An older renderer reads that line and ignores both the variable and anything after it.
+        if (liveProperties && propertyJson.Length == 0) propertyJson = "{}";
         var start = new ProcessStartInfo(Path.GetFullPath(executable))
         {
             WorkingDirectory = Path.GetDirectoryName(Path.GetFullPath(executable))!,
@@ -45,6 +50,7 @@ internal sealed class WorkshopSceneFrames : IDisposable
             "--fps", fps.ToString(CultureInfo.InvariantCulture) })
             start.ArgumentList.Add(part);
         if (propertyJson.Length > 0) start.ArgumentList.Add("--properties-stdin");
+        if (liveProperties) start.Environment["MAYBI_SCENE_LIVE"] = "1";
         if (diagnosticEpochMilliseconds is { } epoch)
         {
             if (!double.IsFinite(epoch) || epoch < 0 || epoch > 32503680000000)
@@ -54,8 +60,19 @@ internal sealed class WorkshopSceneFrames : IDisposable
         process = Process.Start(start) ?? throw new InvalidOperationException(Localization.Text("The MayBi scene renderer could not start."));
         RendererJob.Attach(process);
         output = process.StandardOutput.BaseStream;
-        diagnostics = ReadDiagnostics(process.StandardError);
-        propertyDelivery = propertyJson.Length == 0 ? Task.CompletedTask : DeliverPropertiesAsync(process.StandardInput, propertyJson);
+        if (liveProperties) live = new LivePropertyChannel(process.StandardInput);
+        diagnostics = ReadDiagnostics(process.StandardError, live);
+        propertyDelivery = live != null ? live.SendFirstAsync(propertyJson) :
+            propertyJson.Length == 0 ? Task.CompletedTask : DeliverPropertiesAsync(process.StandardInput, propertyJson);
+    }
+
+    // False when this renderer cannot change properties while it runs. "reload" is called, on any
+    // thread, if the renderer later answers that only a fresh load of the scene can show the change.
+    internal bool TryUpdateProperties(IReadOnlyDictionary<string, JsonElement> changed, Action reload)
+    {
+        if (live == null || Volatile.Read(ref disposed) != 0) return false;
+        string json = SerializeProperties(changed);
+        return json.Length == 0 || live.TrySend(json, reload);
     }
 
     internal static string SerializeProperties(IReadOnlyDictionary<string, JsonElement>? properties)
@@ -109,7 +126,81 @@ internal sealed class WorkshopSceneFrames : IDisposable
         }
     }
 
-    private static async Task<string> ReadDiagnostics(StreamReader error)
+    // The renderer says on stderr that it takes changes and then answers each one in order:
+    // "MayBi live: properties 1", "MayBi live: applied 1", "MayBi live: reload 2".
+    internal sealed class LivePropertyChannel(StreamWriter input)
+    {
+        private const string Prefix = "MayBi live: ";
+        private readonly object sync = new();
+        private readonly Dictionary<int, Action> waiting = new();
+        private readonly StringBuilder line = new();
+        private Task delivery = Task.CompletedTask;
+        private bool ready, closed;
+        private int sent;
+
+        internal Task SendFirstAsync(string json)
+        {
+            lock (sync) return delivery = WriteAsync(Task.CompletedTask, json);
+        }
+
+        internal bool TrySend(string json, Action reload)
+        {
+            lock (sync)
+            {
+                if (!ready || closed || delivery.IsFaulted) return false;
+                waiting[++sent] = reload;
+                delivery = WriteAsync(delivery, json);
+                return true;
+            }
+        }
+
+        private async Task WriteAsync(Task previous, string json)
+        {
+            await previous.ConfigureAwait(false);
+            await input.WriteLineAsync(json).ConfigureAwait(false);
+            await input.FlushAsync().ConfigureAwait(false);
+        }
+
+        // Takes the renderer's answers out of its diagnostics and returns what is left.
+        internal string Read(ReadOnlySpan<char> text)
+        {
+            var rest = new StringBuilder();
+            var reloads = new List<Action>();
+            lock (sync)
+            {
+                foreach (char c in text)
+                {
+                    line.Append(c);
+                    if (c != '\n' && line.Length < 4096) continue;
+                    string value = line.ToString();
+                    line.Clear();
+                    if (!Answer(value.TrimEnd('\r', '\n'), reloads)) rest.Append(value);
+                }
+            }
+            foreach (var reload in reloads) reload();
+            return rest.ToString();
+        }
+
+        // The last unfinished line, so a crash message without a newline is not lost.
+        internal string Finish()
+        {
+            lock (sync) { closed = true; string value = line.ToString(); line.Clear(); return value; }
+        }
+
+        private bool Answer(string value, List<Action> reloads)
+        {
+            if (!value.StartsWith(Prefix, StringComparison.Ordinal)) return false;
+            var parts = value[Prefix.Length..].Split(' ');
+            if (parts.Length != 2 || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int number))
+                return false;
+            if (parts[0] == "properties") { ready = number == 1; return true; }
+            if (parts[0] is not ("applied" or "reload")) return false;
+            if (waiting.Remove(number, out var reload) && parts[0] == "reload") reloads.Add(reload);
+            return true;
+        }
+    }
+
+    private static async Task<string> ReadDiagnostics(StreamReader error, LivePropertyChannel? live)
     {
         var tail = new StringBuilder(4096);
         var buffer = new char[1024];
@@ -117,11 +208,13 @@ internal sealed class WorkshopSceneFrames : IDisposable
         {
             while (await error.ReadAsync(buffer.AsMemory()).ConfigureAwait(false) is int count && count > 0)
             {
-                tail.Append(buffer, 0, count);
+                if (live == null) tail.Append(buffer, 0, count);
+                else tail.Append(live.Read(buffer.AsSpan(0, count)));
                 if (tail.Length > 4096) tail.Remove(0, tail.Length - 4096);
             }
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
+        if (live != null) tail.Append(live.Finish());
         return tail.ToString();
     }
 
