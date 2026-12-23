@@ -383,7 +383,7 @@ public sealed partial class SettingsWindow : StableWindow
         switch(SettingsRoot(name))
         {
             case "Home":SettingsHome();break;
-            case "Application":General();break;
+            case "Application":ApplicationPage();break;
             case "Updates":MayBiUpdatesPage();break;
             case WindowsIntegrationCategory:WindowsIntegrationSettings();break;
             case "Notifications":NoticesPage();break;

@@ -176,7 +176,7 @@ internal static class UpdateHandoff
                 if(!SameProcess(data,parent.Id,parent.StartTime.ToUniversalTime().Ticks,parent.MainModule?.FileName??""))throw new IOException("Update process identity changed.");
                 using(var ready=System.Threading.EventWaitHandle.OpenExisting("Local\\MayBi.UpdateReady."+data.ProcessId))ready.Set();
                 if(!parent.WaitForExit(120000))throw new IOException("MayBi did not quit. Installation cancelled.");
-                if(restore){snapshot=UpdateRecovery.Capture(data.InstalledPath,data.ProfileDirectory);installationStarted=true;UpdateRecovery.Restore(data.RestoreId,data.InstalledPath);Launch(data.InstalledPath,false);UpdateRecovery.Prune(snapshot);}
+                if(restore){snapshot=UpdateRecovery.Capture(data.InstalledPath,data.ProfileDirectory);installationStarted=true;UpdateRecovery.Restore(data.RestoreId,data.InstalledPath);UpdateRecovery.HoldAutoUpdate(data.ProfileDirectory);Launch(data.InstalledPath,false);UpdateRecovery.Prune(snapshot);}
                 else
                 {
                     string setup=Path.Combine(Folder,"MayBi-Setup.exe");

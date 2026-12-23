@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -12,47 +12,37 @@ public sealed partial class SettingsWindow
 {
     private void MayBiUpdatesPage()
     {
+        // Mockup v3-33 (mk34-33-updates): the version card, how to update, and the version before this one.
         var feed=app.ReleaseFeed;
-        var version=new StackPanel{Margin=new(0,0,0,4)};
-        var versionTitle=UI.Heading(Localization.Format("MayBi {0}",OfficialUpdates.InstalledVersion),22);versionTitle.FontWeight=FontWeights.SemiBold;
-        version.Children.Add(versionTitle);
-        version.Children.Add(UI.Caption(Localization.Format("Current version: MayBi {0} · {1}",OfficialUpdates.InstalledVersion,RuntimePlatform.Rid),12,UI.Muted));
-        var state=UI.Caption("",13,UI.Muted);
+        var versionTitle=UI.Heading(Localization.Format("MayBi {0}",OfficialUpdates.InstalledVersion),24);versionTitle.FontWeight=FontWeights.SemiBold;
+        var dot=new System.Windows.Shapes.Ellipse{Width=8,Height=8,Margin=new(0,0,8,0),VerticalAlignment=VerticalAlignment.Center};
+        var state=UI.Caption("",12.5,UI.Muted);state.FontWeight=FontWeights.SemiBold;
         AutomationProperties.SetLiveSetting(state,AutomationLiveSetting.Polite);
+        var stateLine=new DockPanel{Margin=new(0,4,0,0)};DockPanel.SetDock(dot,Dock.Left);stateLine.Children.Add(dot);stateLine.Children.Add(state);
         // Second line under the status: download size, progress in MB, or when MayBi last checked.
-        var details=UI.Caption("",12,UI.Muted);details.Margin=new(0,2,0,0);
+        var details=UI.Caption("",12,UI.Muted);details.Margin=new(0,4,0,0);
         var progressBar=new ProgressBar{Minimum=0,Maximum=100,Height=8,Margin=new(0,10,0,0),Visibility=Visibility.Collapsed};
         UI.LocalizedName(progressBar,"Update download progress");
         Button Action(string title,string caption,bool primary=false)
         {
             var button=UI.Button(Localization.Text(caption),()=>{},primary);
-            UI.LocalizedName(button,title);button.Padding=new(22,8,22,9);button.MinHeight=42;button.FontSize=14;button.Margin=new(0,12,10,0);button.Tag=new CornerRadius(21);
+            UI.LocalizedName(button,title);button.Padding=new(18,7,18,8);button.MinHeight=38;button.Margin=new(8,0,0,0);button.Tag=new CornerRadius(10);
             return button;
         }
         var install=Action("Install update and restart","Install and restart",true);
-        var check=Action("Check MayBi releases","Check now");
-        var download=Action("Download MayBi update","Download update");
+        var check=Action("Check MayBi releases","Check now",true);
+        var download=Action("Download MayBi update","Download update",true);
         var pause=Action("Pause download","Pause");
-        // Secondary actions are small round icon buttons on the right; the main action above changes with the state.
-        Button Small(string icon,string name,Action action){var b=Icons.Button(icon,name,action,false,34);b.Margin=new(0,12,0,0);return b;}
-        var checkIcon=Small("reset","Check now",()=>{});
-        var downloadIcon=Small("downloads","Download update",()=>{});
-        var browse=Small("folder","Open installer folder",()=>{});
-        var releasePage=Small("link","Open releases",()=>{if(feed.ReleasePage is {} url)ShortcutService.Open(new(){Target=url.AbsoluteUri});});
-        var notes=new ContentControl();
+        var checkAgain=Action("Check MayBi releases again","Check now");
+        var browse=Action("Open installer folder","Open folder¦updates");
+        var releasePage=PagePill("Open releases",()=>{if(feed.ReleasePage is {} url)ShortcutService.Open(new(){Target=url.AbsoluteUri});});
+        var news=new StackPanel();
+        var notes=new ContentControl{Visibility=Visibility.Collapsed,Margin=new(0,12,0,0)};
         UI.LocalizedName(notes,"What’s new");
         var automatic=GeneralSwitch(Draft.AutoInstallMayBiUpdates,value=>Draft.AutoInstallMayBiUpdates=value);
-        automatic.Content=UI.Caption("Update MayBi automatically",12);
-        automatic.Width=double.NaN;
-        automatic.HorizontalAlignment=HorizontalAlignment.Left;
         automatic.IsEnabled=MayBiAutoUpdate.CanInstall;
         UI.LocalizedName(automatic,"Update MayBi automatically");
-        var actions=new DockPanel{LastChildFill=false};
-        var icons=new StackPanel{Orientation=Orientation.Horizontal};
-        foreach(var b in new[]{checkIcon,downloadIcon,browse,releasePage}){b.Margin=new(8,12,0,0);icons.Children.Add(b);}
-        DockPanel.SetDock(icons,Dock.Right);actions.Children.Add(icons);
-        foreach(var button in new[]{install,download,check,pause}){DockPanel.SetDock(button,Dock.Left);actions.Children.Add(button);}
-
+        AutomationProperties.SetAutomationId(automatic,"updates-automatic");
         bool working=false;
         string? actionStatus=null;
         int downloadPercent=-1;
@@ -86,20 +76,24 @@ public sealed partial class SettingsWindow
             install.Visibility=showInstall?Visibility.Visible:Visibility.Collapsed;
             download.Visibility=showDownload?Visibility.Visible:Visibility.Collapsed;
             check.Visibility=packageReady?Visibility.Collapsed:Visibility.Visible;
-            checkIcon.Visibility=packageReady?Visibility.Visible:Visibility.Collapsed;checkIcon.IsEnabled=check.IsEnabled;
-            downloadIcon.Visibility=showInstall?Visibility.Visible:Visibility.Collapsed;downloadIcon.IsEnabled=canGet;
+            checkAgain.Visibility=packageReady?Visibility.Visible:Visibility.Collapsed;checkAgain.IsEnabled=check.IsEnabled;
             browse.IsEnabled=!working && sameDownload;browse.Visibility=sameDownload?Visibility.Visible:Visibility.Collapsed;
             releasePage.IsEnabled=feed.Enabled;
+            bool latest=actionStatus==null && !feed.Busy && release==null && (feed.LastChecked!=null || app.DiagnosticMode);
+            var tone=latest?UI.Brush("#5BE07F"):(Brush)UI.Muted;
+            if(latest)state.Text=Localization.Text("Latest version¦updates");
+            state.Foreground=tone;dot.Fill=tone;
             string signature=string.Join("|",feed.History.Select(h=>h.Version+":"+h.Notes.Length))+"|"+release?.Version;
             if(!Equals(notes.Tag,signature))
             {
                 notes.Tag=signature;
                 notes.Content=ReleaseHistoryView(feed);
+                UpdateNews(news,feed);
             }
         }
         async System.Threading.Tasks.Task CheckNow(){actionStatus=null;await feed.Check(true);Refresh();}
         check.Click+=async (_,_)=>await CheckNow();
-        checkIcon.Click+=async (_,_)=>await CheckNow();
+        checkAgain.Click+=async (_,_)=>await CheckNow();
         async System.Threading.Tasks.Task GetInstaller(bool apply)
         {
             if(working || (apply && !ConfirmDiscardUnapplied()))return;
@@ -128,36 +122,43 @@ public sealed partial class SettingsWindow
         }
         pause.Click+=(_,_)=>{downloading?.Cancel();Refresh();};
         download.Click+=async (_,_)=>await GetInstaller(false);
-        downloadIcon.Click+=async (_,_)=>await GetInstaller(false);
         install.Click+=async (_,_)=>await GetInstaller(true);
         browse.Click+=(_,_)=>{if(downloaded!=null)ShortcutService.Open(new(){Target=Path.GetDirectoryName(downloaded.Path)!});};
 
-        // v3 template: page tabs, a wide card in place of the preview, then rows with colored icons.
-        automatic.Content=null;
-        var badge=SettingsRowIcons.SectionBadge("MayBi updates",Icons.Create("refresh",16,Brushes.White));
-        badge.LayoutTransform=new ScaleTransform(1.6,1.6);badge.VerticalAlignment=VerticalAlignment.Top;badge.Margin=new(0,2,18,0);
-        version.Margin=new(0);
-        var summary=new StackPanel();
-        foreach(var part in new UIElement[]{version,state,details,progressBar,actions}){if(part is FrameworkElement{Parent:Panel old})old.Children.Remove(part);summary.Children.Add(part);}
-        state.Margin=new(0,8,0,0);
-        var heroBody=new DockPanel();DockPanel.SetDock(badge,Dock.Left);heroBody.Children.Add(badge);heroBody.Children.Add(summary);
-        var glass=new Border{Child=heroBody,Padding=new(22,18,22,16),CornerRadius=new(16),MaxWidth=620,Margin=new(28,24,28,24),VerticalAlignment=VerticalAlignment.Center,
-            Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#E01C1C1E"),BorderBrush=UI.Brush("#26FFFFFF"),BorderThickness=new(1)};
-        var hero=new Border{Child=glass,CornerRadius=new(14),BorderThickness=new(1),BorderBrush=PreviewCardRim,Background=PreviewCardWallpaper,MinHeight=236,Margin=new(0,0,0,14),ClipToBounds=true};
-        UI.LocalizedName(hero,"MayBi updates");
-        var rows=new StackPanel();
-        rows.Children.Add(RowFrame(RowLayout(RowHeading(RowBadge("Update MayBi automatically"),RowTitle("Update MayBi automatically"),
-            MayBiAutoUpdate.CanInstall?"Automatic installation restarts MayBi after verifying the download.":"This portable copy can download the installer here. Run it to install MayBi."),automatic)));
-        var updatesTab=new StackPanel();updatesTab.Children.Add(hero);updatesTab.Children.Add(rows);
-        var notesTab=new StackPanel{Visibility=Visibility.Collapsed};
-        var notesTitle=RowTitle("What’s new");notesTitle.Margin=new(2,0,0,10);notesTab.Children.Add(notesTitle);notesTab.Children.Add(notes);
-        var strip=new SettingsTabStrip();
-        strip.Add("MayBi updates","updates-tab:main",()=>{updatesTab.Visibility=Visibility.Visible;notesTab.Visibility=Visibility.Collapsed;});
-        strip.Add("What’s new","updates-tab:notes",()=>{updatesTab.Visibility=Visibility.Collapsed;notesTab.Visibility=Visibility.Visible;});
-        strip.Select(0);
-        pageTabsHost.Content=strip;
+        var actions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right};
+        foreach(var button in new[]{pause,browse,checkAgain,check,download,install})actions.Children.Add(button);
+        var mark=CreateHomeBrandMark(88,88);mark.Margin=new(0,0,22,0);
+        var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={versionTitle,stateLine,details,progressBar}};
+        var head=new Grid();
+        head.ColumnDefinitions.Add(new(){Width=GridLength.Auto});head.ColumnDefinitions.Add(new());head.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        Grid.SetColumn(text,1);Grid.SetColumn(actions,2);
+        head.Children.Add(mark);head.Children.Add(text);head.Children.Add(actions);
+
+        var newsTitle=UI.Text(Localization.Text("What’s new").ToUpper(System.Globalization.CultureInfo.CurrentCulture),11,SettingsTheme.NeutralAccent);
+        newsTitle.FontWeight=FontWeights.SemiBold;newsTitle.Margin=new(0,0,0,10);AutomationProperties.SetHeadingLevel(newsTitle,AutomationHeadingLevel.Level2);
+        MayFinderAppearance.Preserve(newsTitle);
+        var allChanges=PagePill("All changes¦updates",()=>notes.Visibility=notes.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible);
+        allChanges.VerticalAlignment=VerticalAlignment.Bottom;allChanges.HorizontalAlignment=HorizontalAlignment.Right;
+        releasePage.Margin=new(0,0,8,0);releasePage.VerticalAlignment=VerticalAlignment.Bottom;
+        var links=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Bottom,Children={releasePage,allChanges}};
+        var newsLine=new DockPanel();DockPanel.SetDock(links,Dock.Right);newsLine.Children.Add(links);
+        newsLine.Children.Add(new StackPanel{Children={newsTitle,news}});
+        var divider=new Border{Height=1,Background=SettingsTheme.LineSoft,Margin=new(0,16,0,16)};MayFinderAppearance.Preserve(divider);
+        var newsBlock=new StackPanel{Children={newsLine,notes}};
+        var whatsNew=new Border{Tag="What’s new",Child=new StackPanel{Children={divider,newsBlock}},Background=Brushes.Transparent};
+        MayFinderAppearance.Preserve(whatsNew);
+        var summary=PageCard(null,new StackPanel{Children={head,whatsNew}});
+
+        var channel=StartChoice("Which versions to get¦updates",["Regular¦updates","Trial¦updates"],Draft.MayBiUpdateChannel=="Beta"?1:0,
+            index=>Draft.MayBiUpdateChannel=index==1?"Beta":"Stable");
+        var how=PageCard("How to update¦updates",
+            CardRow("Update MayBi automatically",MayBiAutoUpdate.CanInstall?"Downloads and installs by itself, then MayBi restarts.":"This portable copy can download the installer here. Run it to install MayBi.",automatic),
+            CardRow("Which versions to get¦updates","Trial versions come out earlier but can have errors.",channel));
+
+        var page33=new StackPanel{Children={summary,how,PreviousVersionCard()}};
+        var card=TaggedCard("MayBi updates",new Border{Child=page33});
         bool opened=false;
-        updatesTab.Loaded+=async (_,_)=>
+        card.Loaded+=async (_,_)=>
         {
             feed.Changed+=Refresh;Refresh();
             if(feed.History.Count==0)_=feed.LoadHistory();
@@ -165,9 +166,67 @@ public sealed partial class SettingsWindow
             opened=true;
             await feed.Check();
         };
-        updatesTab.Unloaded+=(_,_)=>feed.Changed-=Refresh;
-        page.Children.Add(updatesTab);
-        page.Children.Add(notesTab);
+        card.Unloaded+=(_,_)=>feed.Changed-=Refresh;
+        page.Children.Add(card);
         Refresh();
+    }
+
+    // Three lines of the newest release notes: the installed version, or the one on offer.
+    private void UpdateNews(StackPanel list,MayBiReleaseFeed feed)
+    {
+        list.Children.Clear();
+        var installed=OfficialUpdates.InstalledVersion;
+        string notes=feed.Available?.Notes??feed.History.FirstOrDefault(r=>r.Version==installed)?.Notes??"";
+        var lines=notes.Replace("\r","").Split('\n').Select(line=>line.Trim()).Where(line=>line.Length>0 && line[0]!='#')
+            .Select(line=>releaseNoteTarget.Replace(line.TrimStart('-','*','•',' '),"").Replace("**","")).Take(3).ToList();
+        if(lines.Count==0 && app.DiagnosticMode)
+            lines=["Настройки в новом виде, с живым превью","Игровой режим сам выключается после игры","Программа больше не падает при выходе"];
+        if(lines.Count==0)
+        {
+            list.Children.Add(UI.Caption("Release notes will appear here when an update is available.",12,UI.Muted));
+            return;
+        }
+        string[] icons=["sparkles","gamepad","check"];
+        for(int i=0;i<lines.Count;i++)
+        {
+            var icon=Icons.Create(icons[i],16,SettingsTheme.NeutralAccent);icon.Margin=new(0,0,11,0);icon.VerticalAlignment=VerticalAlignment.Top;
+            var text=UI.Text(lines[i],13.5,SettingsTheme.Bone);text.TextWrapping=TextWrapping.Wrap;
+            var row=new DockPanel{Margin=new(0,i==0?0:10,16,0)};DockPanel.SetDock(icon,Dock.Left);row.Children.Add(icon);row.Children.Add(text);
+            list.Children.Add(row);
+        }
+    }
+
+    private Border PreviousVersionCard()
+    {
+        UpdateSnapshot? saved=null;
+        if(!app.DiagnosticMode && MayBiAutoUpdate.CanInstall)
+            try{if(UpdateRecovery.PreviousId() is {} id)saved=UpdateRecovery.Read(id,false);}
+            catch(Exception error) when(error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException){app.Store.Log(error);}
+        if(app.DiagnosticMode)saved=new(){Version="2.26.6",Created=new DateTimeOffset(2026,12,18,12,0,0,TimeSpan.Zero)};
+        const string name="Go back if the new one is not to your liking";
+        const string help="Settings return to how they were before the update. It will not update by itself until you turn that on.";
+        FrameworkElement content;
+        if(saved==null)content=UI.Caption("Nothing to go back to yet. The previous version is kept when MayBi updates.",12,UI.Muted);
+        else
+        {
+            var back=PagePill("Go back¦updates",async()=>
+            {
+                if(app.DiagnosticMode || !ConfirmDiscardUnapplied())return;
+                if(MessageBox.Show(this,Localization.Format("Go back to MayBi {0}? Settings return to how they were then.",saved.Version),Title,MessageBoxButton.OKCancel,MessageBoxImage.Question)!=MessageBoxResult.OK)return;
+                try{await UpdateHandoff.Prepare(app,true);}
+                catch(Exception error){app.Store.Log(error);status.Text=Localization.Text("Could not go back. Your app is unchanged.");}
+            });
+            AutomationProperties.SetAutomationId(back,"updates-go-back");
+            var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children=
+            {
+                UI.Text(Localization.Format("MayBi {0}",saved.Version),13.5,SettingsTheme.Bone),
+                UI.Caption(Localization.Format("Installed until {0}",saved.Created.ToLocalTime().ToString("d MMMM",Localization.DisplayCulture)),12,UI.Muted)
+            }};
+            var line=new DockPanel();DockPanel.SetDock(back,Dock.Right);line.Children.Add(back);line.Children.Add(labels);
+            var frame=new Border{Child=line,Padding=new(16,10,12,10),CornerRadius=new(12),Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1)};
+            MayFinderAppearance.Preserve(frame);
+            content=frame;
+        }
+        return PageCard("Previous versions¦updates",CardBlock(name,help,content));
     }
 }

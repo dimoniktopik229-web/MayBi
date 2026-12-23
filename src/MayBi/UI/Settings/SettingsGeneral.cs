@@ -136,57 +136,6 @@ public sealed partial class SettingsWindow
 
     private static readonly Dictionary<string,BitmapImage> GeneralArt = new(StringComparer.Ordinal);
 
-    private void General()
-    {
-        var supplements=new Dictionary<string,FrameworkElement>(StringComparer.Ordinal);
-        var controls=GeneralControls(CreateGeneralDiagnostics(),supplements)
-            .ToDictionary(item=>item.Key,item=>(FrameworkElement)item.Value);
-        BuildIllustratedSettings(GeneralGroups,controls,id=>BuildGeneralPreview(id,CategoryTitle(generalResetCategory)),supplements,
-            BuildGeneralAccessibilityOverview);
-    }
-
-    private Dictionary<string,Control> GeneralControls(IReadOnlyDictionary<string,Control> diagnostics,Dictionary<string,FrameworkElement> supplements)
-    {
-        var controls = new Dictionary<string,Control>(diagnostics);
-        AddGeneralAccessibilityControls(controls);
-        AddStartupControls(controls,supplements);
-        controls["setup"] = GeneralAction("Open setup guide","Open wizard",OpenQuickSetup);
-        controls["folder"] = GeneralAction("Open settings folder","Open folder",()=>ShortcutService.Open(new(){Target=app.Store.DirectoryPath}));
-        controls["quit"] = GeneralAction("Quit MayBi","Quit",()=>{if(ConfirmDiscardUnapplied()){draftPending=false;app.Quit();}});
-        controls["uninstall"] = GeneralAction("Uninstall MayBi…","Open uninstaller",()=>
-        {
-            if(!ConfirmDiscardUnapplied())return;
-            try{Installer.OpenUninstaller();}
-            catch(Exception ex){app.Notify(Localization.Text("Uninstall MayBi"),ex.Message);}
-        });
-
-        var categories = PreferenceReset.Categories.Where(pair=>pair.Value.Length>0).Select(pair=>pair.Key).ToArray();
-        var scope = new ComboBox
-        {
-            ItemsSource = categories.Select(CategoryTitle).ToArray(),
-            SelectedIndex = Array.IndexOf(categories,generalResetCategory)
-        };
-        scope.SelectionChanged+=(_,_) =>
-        {
-            if(scope.SelectedIndex>=0) generalResetCategory = categories[scope.SelectedIndex];
-        };
-        controls["scope"] = scope;
-        controls["resetSection"] = GeneralAction("Reset selected category","Prepare",()=>ResetPreferences(generalResetCategory));
-        controls["resetAll"] = GeneralAction("Reset all preferences","Prepare",()=>ResetPreferences(null));
-        controls["restore"] = GeneralAction("Restore last preference backup","Prepare",RestorePreferences);
-        controls["exportAll"] = GeneralAction("Save all settings to a file","Save",()=>ExportSettingsBackup(null));
-        controls["backupScope"] = BackupScopeBox();
-        controls["exportPart"] = GeneralAction("Save the selected section","Save",()=>ExportSettingsBackup(backupCategory));
-        controls["importFile"] = GeneralAction("Load settings from a file","Load",ImportSettingsBackup);
-        controls["all"] = GeneralSwitch(Draft.SettingsShowAll,value=>
-        {
-            revealAllSettings = false;
-            Draft.SettingsShowAll = value;
-            RefreshSettingsDetailSwitch();
-        });
-        return controls;
-    }
-
     private CheckBox GeneralSwitch(bool selected, Action<bool> change)
     {
         var check = new CheckBox { IsChecked = selected, Width = 46, MinHeight = 34, Margin = new(0) };

@@ -304,6 +304,14 @@ public sealed partial class App : Application
             diagnosticMode && releaseIdentity!=null && Array.Exists(e.Args,a=>a=="--stage3-only")?new Stage3Diagnostics.ReleaseNetwork(releaseIdentity):null);
         ReleaseFeed.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("A new MayBi is out"),Localization.Format("Version {0}, installs in a minute",release.Version.ToString(3)),Reason:"update:available")));
         ReleaseFeed.BackgroundReleaseChecked+=()=>{_=MayBiAutoUpdate.Background(this);};
+        ReleaseFeed.Trial=()=>Settings.MayBiUpdateChannel=="Beta";
+        string updateChannel=Settings.MayBiUpdateChannel;
+        SettingsChanged+=()=>
+        {
+            if(updateChannel==Settings.MayBiUpdateChannel)return;
+            updateChannel=Settings.MayBiUpdateChannel;
+            if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check(true);
+        };
         if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
         if(!diagnosticMode && !isolatedFixture && !assistantFixture)MayBiAutoUpdate.AfterStart(this);
         if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReportEarlierCrashes();

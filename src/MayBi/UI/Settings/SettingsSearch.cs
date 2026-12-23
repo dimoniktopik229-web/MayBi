@@ -206,8 +206,7 @@ public sealed partial class SettingsWindow
             if(group.Title!=group.Section) Add(group.Title,"Application",group.Section,"",group.Description);
             foreach(var option in group.Options)
             {
-                string target=option.Id is "report" or "recover" or "version" or "updates" or "about" or "compatibility"
-                    ?"general-preview:"+option.Id:GeneralControlId(option.Id);
+                string target=GeneralControlId(option.Id);
                 string terms=option.Id switch
                 {
                     "autostart"=>" startup autostart windows mulai otomatis login автозапуск запуск при входе",
@@ -217,6 +216,7 @@ public sealed partial class SettingsWindow
                 Add(option.Title,"Application",group.Section,target,option.Description+terms);
             }
         }
+        Add("Switch all of this off¦app","Application","Experiments","experiments-off","experiments эксперименты бета beta");
         foreach(var group in WindowsIntegrationGroups)
             foreach(var option in group.Options)
             {
@@ -274,6 +274,12 @@ public sealed partial class SettingsWindow
             ("Does not respond¦warnings",nameof(Settings.SmartHungSeconds),"hung seconds секунды"),("Repeat no more often than¦warnings",nameof(Settings.SmartWarningCooldownMinutes),"cooldown repeat повтор"),
             ("Stay silent in quiet hours¦warnings","Stay silent in quiet hours¦warnings","quiet hours тихие часы")
         })Add(title,"SmartWarnings","Smart warnings",control,"warnings предупреждения "+terms);
+        foreach(var (title,section,control,terms) in new[]
+        {
+            ("Update MayBi automatically","MayBi updates","updates-automatic","auto update автообновление"),
+            ("Which versions to get¦updates","MayBi updates","Which versions to get¦updates","beta trial channel пробные версии канал бета"),
+            ("Go back if the new one is not to your liking","MayBi updates","updates-go-back","rollback previous version откат прошлая версия вернуть")
+        })Add(title,"Updates",section,control,"update обновление "+terms);
         foreach(var item in MayBiTools.Entries)Add(item.Title,item.Id=="tools-warnings"?"SmartWarnings":item.Id=="tools-activities"?"ActivityCapsules":item.Id is "tools-record" or "tools-ocr"?"CaptureTools":"DesktopTools","",item.Title,"tools workspace record screen OCR note event phone ducking капсулы запись распознавание заметка событие телефон приглушение");
         foreach(var option in PanelSettingPreviews.All)
             if(option.Key!=nameof(Settings.StartMenuWinKey)&&
@@ -394,6 +400,7 @@ public sealed partial class SettingsWindow
             if(current=="Wallpapers")RevealWallpaperTab(item.Section,null);
             if(current=="DesktopTools")RevealToolsTab(item.Section);
             if(current=="Audio")RevealMusicTab(item.Section);
+            if(current=="Application")RevealApplicationTab(item.Section);
             if(current=="Notifications")RevealNoticeTab(item.Section);
             if(section!=null)ExpandSettingSection(item.Section);
             var inputs=SettingTree((DependencyObject?)section??page).OfType<Control>();

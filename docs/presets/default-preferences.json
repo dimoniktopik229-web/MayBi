@@ -506,6 +506,7 @@
   "QuietEnd": 7,
   "AutoDownloadUpdates": false,
   "AutoInstallMayBiUpdates": false,
+  "MayBiUpdateChannel": "Stable",
   "Monitor": "",
   "WeatherCity": "",
   "WeatherLatitude": null,

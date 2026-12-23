@@ -41,6 +41,11 @@ internal static class PrivateDiagnostics
         lock(Gate)Services[service]=state;
     }
 
+    internal static DiagnosticServiceState StateOf(DiagnosticService service)
+    {
+        lock(Gate)return Services.TryGetValue(service,out var state)?state:DiagnosticServiceState.Unknown;
+    }
+
     // Classification uses types only. In particular, do not inspect Message, StackTrace, Data or InnerException.
     internal static DiagnosticCode Classify(Exception ex)=>ex switch
     {

@@ -60,7 +60,7 @@ internal static class SettingsChangeFeedback
         ["MayStageLivePreviews"]="Enable live stage previews",["MayStageEdge"]="MayStage side",["MayStageEnabled"]="Enable MayStage",
         ["MayStageCardStyle"]="Stage card style",["MayStageHighlightActive"]="Highlight the window in front",["MayStageTitlesOnHover"]="Show titles on hover",
         ["MayStageOrder"]="Stage order",["MayStageArrange"]="Arrange opened windows",["MayStageArrangeGap"]="Space around windows",["MayStageMiddleClick"]="Middle click on a preview",
-        ["AutoDownloadUpdates"]="Automatic update downloads",["AutoInstallMayBiUpdates"]="Automatic MayBi updates",["Width"]="Closed dock width",
+        ["AutoDownloadUpdates"]="Automatic update downloads",["AutoInstallMayBiUpdates"]="Automatic MayBi updates",["MayBiUpdateChannel"]="Which versions to get¦updates",["Width"]="Closed dock width",
         ["Height"]="Closed dock height",["TuckEdge"]="Tucked edge height",["Widgets"]="Widgets & order",
         ["StatusTabEnabled"]="Show Status tab",
         ["MayFinderMonitoringDirection"]="Mini-widget direction",["MayFinderMonitoringJoined"]="Shared glass background",
