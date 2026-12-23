@@ -131,6 +131,12 @@ internal static class MayDockTests
             {
                 for(int i=0;i<20;i++)System.IO.File.WriteAllText(System.IO.Path.Combine(root,$"File{i:00}.txt"),"Synthetic");
                 var items=DockFiles.Folder(root).GetAwaiter().GetResult();Assert(items.Length==16&&items[0]==sub,"Folder stack returned an unbounded or wrongly ordered list.");
+                // More entries than the old limit of 256: the first names still come first, folders before files.
+                string big=System.IO.Path.Combine(root,"Big");System.IO.Directory.CreateDirectory(big);
+                for(int i=299;i>=0;i--)System.IO.File.WriteAllText(System.IO.Path.Combine(big,$"m{i:000}.txt"),"");
+                System.IO.Directory.CreateDirectory(System.IO.Path.Combine(big,"zz"));System.IO.File.WriteAllText(System.IO.Path.Combine(big,"zy.txt"),"");
+                var first=DockFiles.Folder(big).GetAwaiter().GetResult();Assert(first.Length==16&&System.IO.Path.GetFileName(first[0])=="zz"&&System.IO.Path.GetFileName(first[1])=="m000.txt"&&System.IO.Path.GetFileName(first[15])=="m014.txt","A big folder does not start with its first names.");
+                System.IO.Directory.Delete(big,true);
                 var png=System.IO.Path.Combine(root,"custom.png");var image=System.Windows.Media.Imaging.BitmapSource.Create(2,2,96,96,System.Windows.Media.PixelFormats.Bgra32,null,new byte[]{40,90,140,255,40,90,140,255,40,90,140,255,40,90,140,255},8);
                 var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(image));using(var stream=System.IO.File.Create(png))encoder.Save(stream);
                 var decoded=DockFiles.Icon(png).GetAwaiter().GetResult();Assert(decoded!=null&&decoded.IsFrozen,"Local custom icon did not decode.");
