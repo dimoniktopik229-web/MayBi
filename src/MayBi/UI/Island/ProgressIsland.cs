@@ -129,7 +129,7 @@ public sealed partial class OverlayWindow
         string icon=feedback?feedbackGlyph:content!=null?ContentSymbol.Glyph(app.Settings,content):head==null?"downloads":StateIcon(head);
         if(icon!=progressIconName&&progressIcon.Parent is Grid header)
         {
-            progressIconName=icon;int index=header.Children.IndexOf(progressIcon);var next=content==null?Icons.Create(icon,15):ContentSymbol.Create(icon,15,ContentSymbol.Tint(MayBiActivityRegistry.Kind(content.Id),summary.Foreground));
+            progressIconName=icon;int index=header.Children.IndexOf(progressIcon);var next=content==null?Icons.Create(icon,15):ContentSymbol.Create(icon,15,ContentSymbol.Tint(MayBiActivityRegistry.Kind(content.Id),summary.Foreground),12);
             next.Margin=progressIcon.Margin;next.VerticalAlignment=VerticalAlignment.Center;next.IsHitTestVisible=false;next.Visibility=progressIcon.Visibility;
             header.Children.RemoveAt(index);header.Children.Insert(index,next);progressIcon=next;
         }
