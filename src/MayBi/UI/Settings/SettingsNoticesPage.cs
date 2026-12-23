@@ -215,7 +215,7 @@ public sealed partial class SettingsWindow
         FrameworkElement foot;
         if(narrow){ShowSegments(choice);choice.Margin=new(0,10,0,0);choice.HorizontalAlignment=HorizontalAlignment.Left;foot=new StackPanel{Children={name,choice}};}
         else foot=RowLayout(name,choice,inset:0,title:128);
-        foot.Margin=new(14,10,14,12);
+        foot.Margin=new(narrow?14:12,10,narrow?14:6,12);
         var tile=new Border{CornerRadius=new(18),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=SettingsTheme.CardRaised,Padding=new(2),Margin=new(0,0,10,10),
             Child=new StackPanel{Children={frame,foot}}};
         MayFinderAppearance.Preserve(tile);
