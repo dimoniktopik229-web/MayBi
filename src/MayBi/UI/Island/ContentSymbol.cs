@@ -26,7 +26,7 @@ internal static class ContentSymbol
         if(Accessibility.HighContrast||ink is not SolidColorBrush solid||ThemeInk.Luminance(solid.Color)<.5)return ink;
         return kind switch{"power"=>power,"event"=>planned,"mic"=>microphone,_=>ink};
     }
-    internal static FrameworkElement Create(string glyph,double size,Brush ink)
+    internal static FrameworkElement Create(string glyph,double size,Brush ink,double numbers=13)
     {
         if(glyph=="record-dot")return new Border{Width=15,Height=15,CornerRadius=new(7.5),Background=UI.Brush("#33FF6B62"),Child=new Ellipse{Width=9,Height=9,Fill=UI.Brush("#FF6B62")}};
         string[] parts=glyph.Split(':');
@@ -39,16 +39,16 @@ internal static class ContentSymbol
             case "battery" when parts.Length==2:return Battery(Number(parts[1]),ink);
             case "load" when parts.Length==3:
                 var pair=new StackPanel{Orientation=Orientation.Horizontal};
-                pair.Children.Add(Ring(Number(parts[1]),ink));pair.Children.Add(Share(parts[1],ink,10));
-                pair.Children.Add(Ring(Number(parts[2]),ink));pair.Children.Add(Share(parts[2],ink,0));
+                pair.Children.Add(Ring(Number(parts[1]),ink));pair.Children.Add(Share(parts[1],ink,10,numbers));
+                pair.Children.Add(Ring(Number(parts[2]),ink));pair.Children.Add(Share(parts[2],ink,0,numbers));
                 return pair;
             default:return Icons.Create(glyph,size,ink);
         }
     }
     private static int Number(string text)=>int.TryParse(text,NumberStyles.Integer,CultureInfo.InvariantCulture,out int value)?value:0;
-    private static TextBlock Share(string value,Brush ink,double gap)
+    private static TextBlock Share(string value,Brush ink,double gap,double size)
     {
-        var text=UI.Text(Localization.Format("{0:0}%",Number(value)),13,ink);text.FontWeight=FontWeights.SemiBold;text.VerticalAlignment=VerticalAlignment.Center;text.Margin=new(6,0,gap,0);text.TextWrapping=TextWrapping.NoWrap;
+        var text=UI.Text(Localization.Format("{0:0}%",Number(value)),size,ink);text.FontWeight=FontWeights.SemiBold;text.VerticalAlignment=VerticalAlignment.Center;text.Margin=new(6,0,gap,0);text.TextWrapping=TextWrapping.NoWrap;
         TextOptions.SetTextFormattingMode(text,TextFormattingMode.Ideal);TextOptions.SetTextRenderingMode(text,TextRenderingMode.Grayscale);
         System.Windows.Documents.Typography.SetNumeralAlignment(text,FontNumeralAlignment.Tabular);return text;
     }
