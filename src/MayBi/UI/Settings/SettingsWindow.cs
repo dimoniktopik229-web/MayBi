@@ -524,6 +524,7 @@ public sealed partial class SettingsWindow : StableWindow
         // The switch itself shows On/Off; the label stays a plain name so rows scan quickly.
         var label=new StackPanel{VerticalAlignment=VerticalAlignment.Center};label.Children.Add(RowTitle(name));
         string help=SettingDescription(name);if(help.Length>0){var description=UI.Caption(help,12,SettingsTheme.Quiet);description.Margin=new(0,3,0,0);label.Children.Add(description);}
+        if(SettingSights.TryGetValue(name,out var sight)){var seen=UI.Caption(sight,12,SettingsTheme.NeutralAccent);seen.Margin=new(0,2,0,0);label.Children.Add(seen);}
         var check=new CheckBox{Content=label,IsChecked=value,Foreground=MayFinderAppearance.Ink};UI.LocalizedName(check,name);check.ToolTip=help.Length>0?Localization.Text(help):null;
         check.SetValue(RowNameProperty,name);
         WireSettingPreview(check,name);

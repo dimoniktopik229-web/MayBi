@@ -96,6 +96,12 @@ public sealed partial class SettingsWindow
             // Mockups v3-1 and v3-2: a row's name reads as a title beside its icon.
             if(label is TextBlock text){text.FontSize=14;text.FontWeight=FontWeights.SemiBold;text.Foreground=SettingsTheme.Bone;}
             parent.Children.RemoveAt(at);
+            // Mockup v3-2 explains this choice under its name.
+            if(UI.Identity(box)=="Forced hiding")
+            {
+                var help=UI.Caption(SettingDescription(UI.Identity(box)),12,SettingsTheme.Quiet);help.Margin=new(0,3,0,0);
+                label=new StackPanel{Children={label,help}};
+            }
             double width=UI.Identity(box) switch
             {
                 "MayBi Start display"=>320,

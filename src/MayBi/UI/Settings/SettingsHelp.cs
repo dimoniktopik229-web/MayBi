@@ -120,5 +120,13 @@ public sealed partial class SettingsWindow
         ["Visibility hotkey modifiers"]="First keys of the shortcut that hides or restores the entire island.",
         ["Visibility hotkey key"]="Letter to press with the modifier keys to hide or restore the island.",
     };
+    // Mockup v3-2: an orange line under a switch says what will be seen on the screen.
+    private static readonly Dictionary<string,string> SettingSights=new()
+    {
+        ["Always tucked"]="You will see: hover over the strip and the island comes out whole.¦sight",
+        ["Tuck above maximized apps"]="You will see: the island leaves while the window is maximized.¦sight",
+        ["Tuck above fullscreen apps"]="You will see: an edge stays over a game, hover over it.¦sight",
+        ["Preview new tracks & sessions ending soon"]="You will see: the island opens for a second and closes by itself.¦sight"
+    };
     internal static string SettingDescription(string name)=>name.EndsWith(" tool")?"Show "+name[..^5]+" in Tools and its enabled hover pages. Hiding keeps saved data.":SettingDescriptions.TryGetValue(name,out var help)?help:"";
 }
