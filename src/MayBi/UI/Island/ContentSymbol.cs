@@ -49,6 +49,7 @@ internal static class ContentSymbol
     private static TextBlock Share(string value,Brush ink,double gap)
     {
         var text=UI.Text(Localization.Format("{0:0}%",Number(value)),13,ink);text.FontWeight=FontWeights.SemiBold;text.VerticalAlignment=VerticalAlignment.Center;text.Margin=new(6,0,gap,0);text.TextWrapping=TextWrapping.NoWrap;
+        TextOptions.SetTextFormattingMode(text,TextFormattingMode.Ideal);TextOptions.SetTextRenderingMode(text,TextRenderingMode.Grayscale);
         System.Windows.Documents.Typography.SetNumeralAlignment(text,FontNumeralAlignment.Tabular);return text;
     }
     private static FrameworkElement Battery(int percent,Brush ink)
