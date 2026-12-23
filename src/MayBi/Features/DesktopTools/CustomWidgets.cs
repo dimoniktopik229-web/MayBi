@@ -22,7 +22,7 @@ internal sealed class CustomWidgets : IDisposable
     internal CustomWidgets(App app)
     {
         this.app = app; visibility = VisibilityCoordinator.For(app);
-        app.SettingsChanged += Reconcile;
+        app.SettingsChanged += Reconcile; WallpaperTint.Changed += TintChanged;
         Reconcile();
     }
     internal void Reconcile()
@@ -49,6 +49,7 @@ internal sealed class CustomWidgets : IDisposable
         foreach (var window in windows.Values) window.Evaluate(state);
         UpdateDemand();
     }
+    private void TintChanged(){if(app.Settings.CustomIslandWidgets.Any(card=>card.Enabled&&card.TextColor=="Wallpaper"))Reconcile();}
     private void RefreshVisibility()=>VisibilityChanged(visibility.Current);
     private void UpdateDemand()
     {
@@ -66,7 +67,7 @@ internal sealed class CustomWidgets : IDisposable
     public void Dispose()
     {
         if (disposed) return; disposed = true;
-        app.SettingsChanged -= Reconcile; app.Updated -= RuntimeUpdated; app.Media.Changed -= MediaChanged; visibility.Changed -= VisibilityChanged;app.DesktopLibraryVisibilityChanged-=RefreshVisibility;app.Calendar.Changed-=CalendarChanged;if(app.Weather!=null){app.Weather.Changed-=WeatherChanged;app.Weather.SetVisible(this,false);}
+        app.SettingsChanged -= Reconcile; WallpaperTint.Changed -= TintChanged; app.Updated -= RuntimeUpdated; app.Media.Changed -= MediaChanged; visibility.Changed -= VisibilityChanged;app.DesktopLibraryVisibilityChanged-=RefreshVisibility;app.Calendar.Changed-=CalendarChanged;if(app.Weather!=null){app.Weather.Changed-=WeatherChanged;app.Weather.SetVisible(this,false);}
         if (app.FinderWidgets is {} widgets) { widgets.Updated -= MetricsChanged; widgets.RegisterCustomWidgetDemand(MayFinderEdgeDemand.None); }
         foreach (var window in windows.Values) window.Close(); windows.Clear();
     }
@@ -122,7 +123,9 @@ internal sealed class CustomWidgetWindow : StableWindow
             configuredPosition = position;
             placed = false;
         }
-        string next = card.Name + "|" + card.Tint + "|" + card.Width + "|" + string.Join("|", card.Blocks)+$"|{card.HeaderIcon}|{card.MetricFill}|{card.AnimateFill}|{card.ClickAction}|{card.Compact}|{card.Style}|{card.Presentation}|{card.ShowWhen}|{card.ShowLabels}";
+        string next = card.Name + "|" + card.Tint + "|" + card.Width + "|" + string.Join("|", card.Blocks)+$"|{card.HeaderIcon}|{card.MetricFill}|{card.AnimateFill}|{card.ClickAction}|{card.Compact}|{card.Style}|{card.Presentation}|{card.ShowWhen}|{card.ShowLabels}|{card.Background}|{card.TextColor}";
+        bool look=card.Background.Length>0;
+        if(look)next+=$"|{Accessibility.HighContrast}|{Motion.SimplifyEffects}|{WidgetLook.Ink(card.TextColor)}";
         // Compact tiles preserve their palette subtree. Rebuild that subtree
         // when the effective system/app appearance changes, even if its data did not.
         if(WidgetPresentation.CustomStyle(card.Style)!="Standard")
@@ -131,9 +134,14 @@ internal sealed class CustomWidgetWindow : StableWindow
         {
             signature = next; Width = card.Width; Build(); placed = false;
         }
-        surface.Background = MayFinderAppearance.Surface;
-        surface.BorderBrush = MayFinderAppearance.Line;
-        if (view != null) MayFinderAppearance.Apply(view.Body);
+        if (look) WidgetLook.Paint(surface, card.Background, card.Tint);
+        else
+        {
+            WidgetLook.PaintTheme(surface, 15);
+            if (view != null) MayFinderAppearance.Apply(view.Body);
+        }
+        MayFinderGlass.Radius(this, look ? WidgetLook.Radius : 15);
+        MayFinderGlass.Style(this, look ? WidgetLook.Backdrop(card.Background) : null);
         MayFinderGlass.Apply(this); UpdateBodyVisibility(); UpdateValues();
         if (IsVisible && !placed && !dragging) Place();
     }
@@ -240,16 +248,22 @@ internal sealed class CustomWidgetWindow : StableWindow
             "music"=>app.Media.Title+"\n"+app.Media.Artist,
             "tasks"=>CustomWidgetCard.TaskLines(app.Productivity.Tasks),
             "brightness"=>app.DiagnosticMode?"60":DisplayBrightness.Value(),
+            "clock-card"=>ClockCard(DateTime.Now,app.Settings.Clock24Hour),"weather-card"=>WeatherCard(app),
             "date"=>DateTime.Today.ToString("ddd, d MMM"),"battery"=>Percent(Battery()),
             "uptime"=>Uptime(),"event"=>NextEvent(app),"calendar-count"=>app.Calendar.Events.Count(e=>e.End>DateTimeOffset.Now).ToString(),
             "weather"=>app.Weather?.Saved(app.Settings) is {} weather?$"{weather.Temperature:0}°":Localization.Text("No data"),_ => "—"
         };
     }
-    private static double? Battery()
+    internal static double? Battery()
     {
         var power=Forms.SystemInformation.PowerStatus;
         return power.BatteryChargeStatus.HasFlag(Forms.BatteryChargeStatus.NoSystemBattery)||power.BatteryChargeStatus==Forms.BatteryChargeStatus.Unknown?null:Math.Clamp(power.BatteryLifePercent*100d,0,100);
     }
+    // Lines for the cards with a background of their own: time and date; temperature, city, weather code and daylight.
+    internal static string ClockCard(DateTime now,bool clock24)=>now.ToString(clock24?"HH:mm":"h:mm",Localization.DisplayCulture)+"\n"+now.ToString("dddd, d MMMM",Localization.DisplayCulture);
+    private static string WeatherCard(App app)=>app.Weather?.Saved(app.Settings) is {} weather
+        ?$"{weather.Temperature:0}°\n{City(app.Settings)}\n{weather.Code}\n{(weather.Day?1:0)}":"—\n"+City(app.Settings)+"\n\n1";
+    internal static string City(Settings settings)=>settings.WeatherCity.Split(',')[0].Trim() is {Length:>0} city?city:Localization.Text("Weather");
     internal static string BigDate(DateTime now,bool clock24)=>now.ToString("dddd",Localization.DisplayCulture)+"\n"+
         now.ToString("d MMMM yyyy",Localization.DisplayCulture)+"\n"+now.ToString(clock24?"HH:mm":"h:mm tt",Localization.DisplayCulture);
     private static string Uptime()=>FormatUptime(TimeSpan.FromMilliseconds(Math.Max(0,Environment.TickCount64)));

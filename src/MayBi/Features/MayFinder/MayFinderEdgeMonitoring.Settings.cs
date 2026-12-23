@@ -52,7 +52,7 @@ internal sealed partial class MayFinderEdgeMonitoring
             choice.Click+=(_,_)=>{ClosePinMenu();app.Settings.MayFinderMonitoringScaleOverrides[pin.Id]=selectedScale;app.ChangeSettings();};sizeMenu.Items.Add(choice);
         }
         menu.Items.Add(sizeMenu);
-        var visual=MonitoringWidgetAppearance.Get(app.Settings,pin.Id);
+        var visual=MonitoringWidgetAppearance.Get(app.Settings,pin.Id);string style=MiniWidgets.Style(app.Settings,pin.Id);
         void Choices(string label,string glyph,string[] ids,string selected,Action<MonitoringWidgetAppearance,string> change,bool caption=true)
         {
             var sub=PinMenuEntry(label,glyph);
@@ -63,7 +63,7 @@ internal sealed partial class MayFinderEdgeMonitoring
                 FrameworkElement? sample=label switch
                 {
                     "Widget tint"=>PinMenuSwatch(PinMenuTint(id)),
-                    "Meter style"=>PinMenuTileSample(app.Settings,pin.Id,visual.Style,id),
+                    "Meter style"=>PinMenuTileSample(app.Settings,pin.Id,style,id),
                     _=>null
                 };
                 var choice=PinMenuEntry(caption?WidgetPresentation.ChoiceCaption(id):id,optionGlyph,sample);
@@ -72,25 +72,26 @@ internal sealed partial class MayFinderEdgeMonitoring
             }
             menu.Items.Add(sub);
         }
-        if(pin.Id!="network")
         {
             var styles=PinMenuEntry("Monitoring tile style","layers");
-            foreach(var (id,caption) in new[]{("Standard","Original"),("GlassFill","Glass with level"),("GlassIcon","Glass with icon")})
+            foreach(var (id,caption) in new[]{("Standard","Original"),("GlassFill","Glass with level"),("GlassIcon","Glass with icon"),("Tile","Dark square with color")})
             {
+                // Two glass looks draw one level, which the network tile has only as a dark square.
+                if(pin.Id=="network"&&id is "GlassFill" or "GlassIcon")continue;
                 var choice=PinMenuEntry(caption,id=="GlassIcon"?"settings-cpu":"widget-meter",PinMenuTileSample(app.Settings,pin.Id,id,visual.Meter));
-                choice.IsCheckable=true;choice.IsChecked=visual.Style==id;
+                choice.IsCheckable=true;choice.IsChecked=style==id;
                 choice.Click+=(_,_)=>{ClosePinMenu();MonitoringWidgetAppearance.Edit(app.Settings,pin.Id).Style=id;app.ChangeSettings();};
                 styles.Items.Add(choice);
             }
             menu.Items.Add(styles);
-            if(visual.Style=="Standard")Choices("Meter style","widget-meter",WidgetPresentation.Meters,visual.Meter,(appearance,id)=>appearance.Meter=id);
-            if(visual.Style=="GlassFill"||visual.Style=="Standard"&&visual.Meter=="Fill")
+            if(style=="Standard"&&pin.Id!="network")Choices("Meter style","widget-meter",WidgetPresentation.Meters,visual.Meter,(appearance,id)=>appearance.Meter=id);
+            if(style is "GlassFill" or "Tile"||style=="Standard"&&visual.Meter=="Fill"&&pin.Id!="network")
             {
                 Choices("Widget tint","widget-tint",["Default",..CustomWidgetCatalog.Tints],visual.Tint,(appearance,id)=>{appearance.Tint=id;appearance.FillColor="";},false);
                 Item("Custom widget fill color","widget-tint",()=>ShowPinFillColor(pin.Id,visual.FillColor),
                     PinMenuSwatch(Settings.ValidColor(visual.FillColor)?UI.Brush(visual.FillColor):PinMenuTint(visual.Tint)));
             }
-            if(visual.Style!="GlassIcon")Toggle("Show metric value","notes",visual.ShowValue,value=>MonitoringWidgetAppearance.Edit(app.Settings,pin.Id).ShowValue=value);
+            if(style is not ("GlassIcon" or "Tile")&&pin.Id!="network"&&!app.Settings.MiniWidgetValuesBelow)Toggle("Show metric value","notes",visual.ShowValue,value=>MonitoringWidgetAppearance.Edit(app.Settings,pin.Id).ShowValue=value);
         }
         Choices("Widget visibility","eye",["Always","Desktop","Hover"],visual.ShowWhen,(appearance,id)=>appearance.ShowWhen=id);
         Toggle("Allow moving this widget","widget-grip",MayFinderMonitoringPlacement.MoveEnabled(app.Settings,pin.Id),value=>app.Settings.MayFinderMonitoringMoveOverrides[pin.Id]=value);
@@ -122,7 +123,7 @@ internal sealed partial class MayFinderEdgeMonitoring
         var previewSettings=new Settings{MayFinderStyle=app.Settings.MayFinderStyle,GlassOpacity=app.Settings.GlassOpacity,
             GlassPalette=app.Settings.GlassPalette,GlassTintColor=app.Settings.GlassTintColor,GlassTintStrength=app.Settings.GlassTintStrength};
         var appearance=MonitoringWidgetAppearance.Edit(previewSettings,pinId);
-        appearance.Style=saved.Style;
+        appearance.Style=MiniWidgets.Style(app.Settings,pinId);
         appearance.Meter=saved.Meter;
         appearance.ShowValue=saved.ShowValue;
         var label=MayFinderMonitoringPlacement.IsCapacity(pinId)?MayFinderDrivePins.Caption(pinId=="disk"?"C:":pinId[5..])
