@@ -19,7 +19,7 @@ public sealed partial class OverlayWindow
         var rows=new StackPanel{IsHitTestVisible=false};
         if(operations.Count>1)
         {
-            var count=UI.Text(Localization.Format("In progress: {0}",operations.Count),10.5,UI.Muted);count.Margin=new(2,3,0,7);
+            var count=UI.Text(Localization.Format("In progress: {0}",operations.Count(item=>item.State!=ProgressOperationState.Completed)),10.5,UI.Muted);count.Margin=new(2,3,0,7);
             rows.Children.Add(count);
         }
         foreach(var operation in operations)

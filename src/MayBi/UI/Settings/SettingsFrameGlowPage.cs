@@ -303,7 +303,7 @@ public sealed partial class SettingsWindow
         private void Paint()
         {
             bool on=shown.FrameGlowEnabled||preset!=null||form!=null;
-            light.Configure(read(shown,preset,form),on&&shown.FrameGlowEdge,on&&shown.FrameGlowIsland,on&&shown.FrameGlowLeftCapsule,on&&shown.FrameGlowRightCapsule,on&&shown.FrameGlowActivities,shown.FrameGlowEdgeSpan/100d);
+            light.Configure(read(shown,preset,form),on&&shown.FrameGlowEdge,on&&shown.FrameGlowIsland,on&&shown.FrameGlowLeftCapsule,on&&shown.FrameGlowRightCapsule,on&&shown.FrameGlowActivities,shown.FrameGlowEdgeSpan/100d,shown.FrameGlowActivities);
         }
 
         // What stands inside the island and the capsules, over the shapes the glow flows around.
@@ -311,8 +311,8 @@ public sealed partial class SettingsWindow
         {
             double width=Scene.Stage.ActualWidth;if(width<100)return;
             words.Children.Clear();
-            double unit=FrameGlowPreview.Unit(width);
-            var (island,left,right,activity)=FrameGlowPreview.Places(width,unit);
+            double unit=FrameGlowPreview.Unit(width,shown.FrameGlowActivities);
+            var (island,left,right,activity)=FrameGlowPreview.Places(width,unit,shown.FrameGlowActivities);
             void Inside(Rect place,FrameworkElement body)
             {
                 body.HorizontalAlignment=HorizontalAlignment.Center;body.VerticalAlignment=VerticalAlignment.Center;
@@ -326,7 +326,7 @@ public sealed partial class SettingsWindow
             var icons=new StackPanel{Orientation=Orientation.Horizontal,Children={Text("EN")}};
             foreach(string name in new[]{"volume","bell"}){var icon=Icons.Create(name,12*unit,Brushes.White);icon.Margin=new(9*unit,0,0,0);icons.Children.Add(icon);}
             Inside(right,icons);
-            Inside(activity,Text("64 %"));
+            if(shown.FrameGlowActivities)Inside(activity,Text("64 %"));
         }
     }
 }

@@ -1,7 +1,5 @@
 DesktopTools
-CaptureTools
 OrganizationTools
 FrameGlow
-Clipboard
 Effects
 Wallpapers

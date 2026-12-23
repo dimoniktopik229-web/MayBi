@@ -28,7 +28,7 @@ public sealed partial class SettingsWindow
         var motion=new WindowMotionPreview(WindowMotionTuning.From(s));
         UI.LocalizedName(motion,"Soft windows preview");AutomationProperties.SetAutomationId(motion,"window-motion-preview");
         var hint=CardScene.Chip("Drag the little window and let go, or throw it.");
-        hint.HorizontalAlignment=HorizontalAlignment.Center;hint.VerticalAlignment=VerticalAlignment.Bottom;hint.Margin=new(0,0,0,12);
+        hint.HorizontalAlignment=HorizontalAlignment.Left;hint.VerticalAlignment=VerticalAlignment.Top;hint.Margin=new(12,10,0,0);
         windowMotionStage=new CardScene(motion,hint){Background=Brushes.Transparent,OwnCaption=true};
 
         Action preview=()=>{};

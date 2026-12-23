@@ -15,7 +15,7 @@ internal sealed class FrameGlowPreview:FrameworkElement
     private readonly FrameGlowScene scene=new();
     private readonly System.Diagnostics.Stopwatch clock=new();
     private FrameGlowLook? look;
-    private bool edge=true,island=true,left,right,activities,running,dirty=true;
+    private bool edge=true,island=true,left,right,activities,activityShown,running,dirty=true;
     private double span=1,lastFrame=-1;
     private Size built;
     private readonly List<Geometry> shapes=new();
@@ -29,26 +29,27 @@ internal sealed class FrameGlowPreview:FrameworkElement
 
     private static T Frozen<T>(T value) where T:Freezable{value.Freeze();return value;}
 
-    internal void Configure(FrameGlowLook look,bool edge,bool island,bool left,bool right,bool activities,double span)
+    internal void Configure(FrameGlowLook look,bool edge,bool island,bool left,bool right,bool activities,double span,bool activityShown)
     {
-        this.look=look;this.edge=edge;this.island=island;this.left=left;this.right=right;this.activities=activities;this.span=span;
+        this.look=look;this.edge=edge;this.island=island;this.left=left;this.right=right;this.activities=activities;this.span=span;this.activityShown=activityShown;
         dirty=true;InvalidateVisual();
     }
 
     // Everything fits a narrow card by getting smaller together.
-    internal static double Unit(double width)=>Math.Min(1.15,width/600);
+    // The right end stays clear of the preview's own buttons.
+    internal static double Unit(double width,bool activity)=>Math.Min(1.15,width/(activity?838:668));
 
     // The island and capsules as they hang from the top of a screen of the given width; the activity stands between the island and the right capsule.
-    internal static (Rect Island,Rect Left,Rect Right,Rect Activity) Places(double width,double unit)
+    internal static (Rect Island,Rect Left,Rect Right,Rect Activity) Places(double width,double unit,bool shown=true)
     {
         double island=190*unit,capsule=112*unit,activity=58*unit,gap=12*unit,center=width/2;
         double right=center+island/2+gap;
-        return (new(center-island/2,0,island,36*unit),new(center-island/2-gap-capsule,0,capsule,33*unit),new(right+activity+gap,0,capsule,33*unit),new(right,0,activity,33*unit));
+        return (new(center-island/2,0,island,36*unit),new(center-island/2-gap-capsule,0,capsule,33*unit),new(shown?right+activity+gap:right,0,capsule,33*unit),new(right,0,activity,33*unit));
     }
 
-    private static (Geometry Island,Geometry Left,Geometry Right,Geometry Activities) Layout(double width,double unit)
+    private static (Geometry Island,Geometry Left,Geometry Right,Geometry Activities) Layout(double width,double unit,bool shown=true)
     {
-        var (island,left,right,activity)=Places(width,unit);
+        var (island,left,right,activity)=Places(width,unit,shown);
         Geometry Hanging(Rect place,double radius)=>IslandGeometry.Create(place.Width,place.Height,radius*unit,true,place.X);
         return (Hanging(island,16),Hanging(left,15),Hanging(right,15),Hanging(activity,14));
     }
@@ -57,7 +58,7 @@ internal sealed class FrameGlowPreview:FrameworkElement
     {
         dirty=false;built=size;shapes.Clear();
         if(look==null||size.Width<20||size.Height<20){scene.Build(Geometry.Empty,Rect.Empty,1,look??FrameGlowLook.From(new Settings(),Colors.White),0);return;}
-        var (islandShape,leftShape,rightShape,activityShape)=Layout(size.Width,Unit(size.Width));
+        var (islandShape,leftShape,rightShape,activityShape)=Layout(size.Width,Unit(size.Width,activityShown),activityShown);
         if(island)shapes.Add(islandShape);
         if(left)shapes.Add(leftShape);
         if(right)shapes.Add(rightShape);
@@ -66,7 +67,7 @@ internal sealed class FrameGlowPreview:FrameworkElement
         var band=edge?FrameGlowShape.Band(new Rect(0,0,size.Width,size.Height),span,size.Width/2,1,island?islandShape.Bounds:Rect.Empty,shapes):null;
         scene.Build(region,new Rect(0,0,size.Width,size.Height),1,look,18,band);
         // Parts that don't glow are still drawn, so the picture stays a real screen.
-        shapes.Clear();shapes.Add(islandShape);shapes.Add(leftShape);shapes.Add(rightShape);shapes.Add(activityShape);
+        shapes.Clear();shapes.Add(islandShape);shapes.Add(leftShape);shapes.Add(rightShape);if(activityShown)shapes.Add(activityShape);
     }
 
     private void Start()
