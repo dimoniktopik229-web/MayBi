@@ -112,7 +112,6 @@ public sealed partial class SettingsWindow
                 Save();PaintLibrary();PaintEditor();Repaint();
                 SettingTree(rows).OfType<Button>().FirstOrDefault(button=>AutomationProperties.GetAutomationId(button)==focus)?.Focus();
             });
-            if(rows.Content is DependencyObject made)MayFinderAppearance.Apply((FrameworkElement)made);
         }
         void PaintLibrary()
         {

@@ -64,9 +64,9 @@ public sealed partial class SettingsWindow
                 :working && downloadPercent>=0 && size>0?Localization.Format("Downloaded {0} of {1} MB",Megabytes(size*downloadPercent/100),Megabytes(size))
                 :!working && sameDownload?Localization.Text("The installer is downloaded and verified.")
                 :!working && packageReady && size>0?Localization.Format("Download size: {0} MB",Megabytes(size))
-                :!working && release==null && !feed.Busy && feed.LastChecked is {} checkedAt?Localization.Format("Last checked at {0}",checkedAt.ToLocalTime().ToString("t",Localization.DisplayCulture))
+                :!working && release==null && !feed.Busy && feed.LastChecked is {} checkedAt?Localization.Format(checkedAt.ToLocalTime().Date==DateTime.Today?"Checked today at {0}¦updates":"Last checked at {0}",checkedAt.ToLocalTime().ToString("t",Localization.DisplayCulture))
                 // The settings shots have no real check to report.
-                :app.DiagnosticMode && release==null?Localization.Format("Last checked at {0}","12:00")
+                :app.DiagnosticMode && release==null?Localization.Format("Checked today at {0}¦updates","12:00")
                 :"";
             details.Text=detail;details.Visibility=detail.Length>0?Visibility.Visible:Visibility.Collapsed;
             pause.Visibility=working && downloading!=null && downloadPercent<100?Visibility.Visible:Visibility.Collapsed;
@@ -142,10 +142,11 @@ public sealed partial class SettingsWindow
         var allChanges=PagePill("All changes¦updates",()=>notes.Visibility=notes.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible);
         allChanges.VerticalAlignment=VerticalAlignment.Bottom;allChanges.HorizontalAlignment=HorizontalAlignment.Right;
         releasePage.Margin=new(0,0,8,0);releasePage.VerticalAlignment=VerticalAlignment.Bottom;
+        allChanges.Margin=new(0);allChanges.Height=releasePage.Height=34;
         var links=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Bottom,Children={releasePage,allChanges}};
         var newsLine=new DockPanel();DockPanel.SetDock(links,Dock.Right);newsLine.Children.Add(links);
         newsLine.Children.Add(new StackPanel{Children={newsTitle,news}});
-        var divider=new Border{Height=1,Background=SettingsTheme.LineSoft,Margin=new(0,16,0,16)};MayFinderAppearance.Preserve(divider);
+        var divider=new Border{Height=1,Background=SettingsTheme.LineSoft,Margin=new(0,20,0,22)};MayFinderAppearance.Preserve(divider);
         var newsBlock=new StackPanel{Children={newsLine,notes}};
         var whatsNew=new Border{Tag="What’s new",Child=new StackPanel{Children={divider,newsBlock}},Background=Brushes.Transparent};
         MayFinderAppearance.Preserve(whatsNew);
@@ -174,6 +175,14 @@ public sealed partial class SettingsWindow
     }
 
     // Three lines of the newest release notes: the installed version, or the one on offer.
+    // The filled marks of mockup 33: sparkle, game pad, wrench (Fluent 20 px).
+    private static readonly string[] newsMarks=
+    [
+        "F1 M7.4 12.8a1.04 1.04 0 0 0 1.59-.51l.45-1.37a2.3 2.3 0 0 1 1.47-1.48l1.4-.45A1.04 1.04 0 0 0 12.25 7l-1.37-.45A2.3 2.3 0 0 1 9.4 5.08L8.95 3.7a1 1 0 0 0-.82-.68 1.04 1.04 0 0 0-1.15.7l-.46 1.4a2.3 2.3 0 0 1-1.44 1.45L3.7 7a1.04 1.04 0 0 0 .02 1.97l1.37.45a2.3 2.3 0 0 1 1.48 1.48l.46 1.4q.1.3.38.5m6.14 4.05a.8.8 0 0 0 1.22-.4l.25-.76a1.1 1.1 0 0 1 .68-.68l.77-.25a.8.8 0 0 0-.02-1.52l-.77-.25a1.1 1.1 0 0 1-.68-.68l-.25-.77a.8.8 0 0 0-1.52.01l-.24.76a1.1 1.1 0 0 1-.67.68l-.77.25a.8.8 0 0 0 0 1.52l.77.25a1.1 1.1 0 0 1 .68.68l.25.77q.09.25.3.4",
+        "F1 M7.5 4a5.5 5.5 0 1 0 0 11h5a5.5 5.5 0 1 0 0-11zM6 7.5a.5.5 0 0 1 1 0V9h1.5a.5.5 0 0 1 0 1H7v1.5a.5.5 0 0 1-1 0V10H4.5a.5.5 0 0 1 0-1H6zm9 .5a1 1 0 1 1-2 0 1 1 0 0 1 2 0m-3 4a1 1 0 1 1 0-2 1 1 0 0 1 0 2",
+        "F1 M13.5 2a4.5 4.5 0 0 0-4.42 5.36l-6.42 6.66a2.36 2.36 0 0 0 3.37 3.3l6.37-6.46a4.5 4.5 0 0 0 5.49-5.37.5.5 0 0 0-.84-.24L14.5 7.79 12.2 5.5l2.55-2.55a.5.5 0 0 0-.24-.84 5 5 0 0 0-1-.11",
+    ];
+
     private void UpdateNews(StackPanel list,MayBiReleaseFeed feed)
     {
         list.Children.Clear();
@@ -190,10 +199,9 @@ public sealed partial class SettingsWindow
             list.Children.Add(UI.Caption("Release notes will appear here when an update is available.",12,UI.Muted));
             return;
         }
-        string[] icons=["sparkles","gamepad","check"];
         for(int i=0;i<lines.Count;i++)
         {
-            var icon=Icons.Create(icons[i],16,SettingsTheme.NeutralAccent);icon.Margin=new(0,0,11,0);icon.VerticalAlignment=VerticalAlignment.Top;
+            var icon=new System.Windows.Shapes.Path{Data=Geometry.Parse(newsMarks[i]),Fill=SettingsTheme.NeutralAccent,Width=16,Height=16,Stretch=Stretch.Uniform,Margin=new(0,1,11,0)};icon.VerticalAlignment=VerticalAlignment.Top;
             var text=UI.Text(lines[i],13.5,SettingsTheme.Bone);text.TextWrapping=TextWrapping.Wrap;
             var row=new DockPanel{Margin=new(0,i==0?0:10,16,0)};DockPanel.SetDock(icon,Dock.Left);row.Children.Add(icon);row.Children.Add(text);
             list.Children.Add(row);

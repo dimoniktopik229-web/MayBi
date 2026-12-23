@@ -36,8 +36,10 @@ public sealed partial class SettingsWindow
             int index=widget.Blocks.IndexOf(id);
             string name=WidgetRowName(id);
             var line=new DockPanel();
+            // The handle and the cross are bare marks, without a button plate.
+            static void Bare(Button button){button.Background=Brushes.Transparent;button.BorderThickness=new(0);MayFinderAppearance.Preserve(button);}
             var remove=BuilderIconButton("x","Remove",()=>{if(widget.Blocks.Count>1){widget.Blocks.Remove(id);changed("");}});
-            remove.IsEnabled=widget.Blocks.Count>1;remove.Margin=new(10,0,0,0);
+            Bare(remove);remove.IsEnabled=widget.Blocks.Count>1;remove.Margin=new(10,0,0,0);
             AutomationProperties.SetAutomationId(remove,"widget-row-remove:"+id);
             AutomationProperties.SetName(remove,Localization.Format("Remove {0}¦rows",name));
             DockPanel.SetDock(remove,Dock.Right);line.Children.Add(remove);
@@ -50,7 +52,7 @@ public sealed partial class SettingsWindow
             }
             // The handle also takes the keyboard: the up and down arrows move the row.
             var grip=BuilderIconButton("widget-grip","Drag to reorder blocks.",()=>{});
-            grip.Cursor=Cursors.SizeNS;grip.Margin=new(0,0,10,0);
+            Bare(grip);grip.Cursor=Cursors.SizeNS;grip.Margin=new(0,0,10,0);
             AutomationProperties.SetAutomationId(grip,"widget-row:"+id);
             AutomationProperties.SetName(grip,Localization.Format("Move {0}¦rows",name));
             grip.PreviewKeyDown+=(_,e)=>
@@ -78,7 +80,7 @@ public sealed partial class SettingsWindow
         foreach(string id in WidgetRowChips.Where(id=>!widget.Blocks.Contains(id)))
         {
             var add=PagePill(Localization.Format("+ {0}¦rows",WidgetRowName(id)),()=>{if(widget.Blocks.Count<4){widget.Blocks.Add(id);changed("widget-row:"+id);}});
-            add.IsEnabled=widget.Blocks.Count<4;add.Margin=new(0,0,8,8);
+            add.IsEnabled=widget.Blocks.Count<4;add.Margin=new(0,0,6,6);add.FontSize=12;add.Padding=new(9,4,9,4);add.MinHeight=0;add.MinWidth=0;
             AutomationProperties.SetAutomationId(add,"widget-row-add:"+id);
             chips.Children.Add(add);
         }

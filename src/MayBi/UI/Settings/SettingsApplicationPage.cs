@@ -117,14 +117,14 @@ public sealed partial class SettingsWindow
         AddStartupControls(controls,supplements);
 
         var mark=CreateHomeBrandMark(88,88);mark.Margin=new(0,0,22,0);
-        var name=UI.Heading("MayBi",24);name.FontWeight=FontWeights.SemiBold;
+        var name=UI.Heading("MayBi",24);name.FontWeight=FontWeights.SemiBold;name.Margin=new(0,0,0,6);
         var words=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={name,UI.Text(Localization.Format("Version {0} for Windows",OfficialUpdates.InstalledVersion),13,SettingsTheme.Quiet)}};
         var feed=app.ReleaseFeed;
         if(feed.Available==null&&(feed.LastChecked!=null||app.DiagnosticMode))
         {
             var dot=new System.Windows.Shapes.Ellipse{Width=8,Height=8,Fill=UI.Brush("#5BE07F"),Margin=new(0,0,8,0),VerticalAlignment=VerticalAlignment.Center};
             var latest=UI.Caption("Latest version¦updates",12.5,UI.Brush("#5BE07F"));latest.FontWeight=FontWeights.SemiBold;
-            words.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,4,0,0),Children={dot,latest}});
+            words.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,8,0,0),Children={dot,latest}});
         }
         var depends=new StackPanel{Margin=new(0,14,0,0),Visibility=Visibility.Collapsed};
         foreach(string line in new[]{"Media controls: available with a supported player.","Battery: shown when the device reports one.","Focus sessions: the timer leaves Windows Do Not Disturb unchanged."})
