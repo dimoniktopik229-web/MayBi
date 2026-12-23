@@ -19,7 +19,9 @@ public sealed partial class OverlayWindow
     internal NoticeCardWindow? DiagnosticNoticeWindow=>DiagnosticRun?noticeWindow:null;
     internal bool NoticeBannerOpen=>bannerShowing && noticeShowing;
     private bool NoticeWindowOpen=>noticeWindow?.IsVisible==true;
-    internal static double BannerSeconds(Settings s)=>Math.Clamp(s.NotificationSeconds,4,12);
+    internal static double BannerSeconds(Settings s)=>Math.Clamp(s.NotificationSeconds,4,30);
+    // Alerts that wait one after another are not announced on the one being shown.
+    private int NoticesWaiting=>app.Settings.NoticeQueue=="Queue"?0:Math.Max(0,app.Notifications.Count-1);
     private bool BannerBlocked=>userHidden || expanded || peeking || fileDragActive || dockEditing || PeekInteractionActive || FeedbackVisible || assistantOpen || commandOpen;
     private void QueueNoticeBanner()
     {
@@ -48,7 +50,7 @@ public sealed partial class OverlayWindow
     {
         bool hideText=notice.Kind=="external" && !app.Settings.ExternalNotificationText;
         var card=new NoticeCard(notice,app.Settings.NoticeLook,hideText,NoticeButtons(notice),side,()=>CloseBanner(true));
-        card.Waiting(app.Notifications.Count-1);card.Activated+=()=>ActivateBanner(notice);
+        card.Waiting(NoticesWaiting);card.Activated+=()=>ActivateBanner(notice);
         return card;
     }
     private void ShowNoticeWindow(InternalNotice notice)
@@ -61,7 +63,7 @@ public sealed partial class OverlayWindow
             LocationChanged+=(_,_)=>{if(NoticeWindowOpen)PlaceNoticeWindow();};
         }
         app.Notifications.MarkDisplayed();
-        noticeWindow.Present(CreateNoticeCard(notice,0),app.Notifications.CurrentRevision,BannerSeconds(app.Settings),app.Notifications.Count-1);
+        noticeWindow.Present(CreateNoticeCard(notice,0),app.Notifications.CurrentRevision,BannerSeconds(app.Settings),NoticesWaiting);
         PlaceNoticeWindow();
     }
     private void PlaceNoticeWindow()
@@ -74,7 +76,7 @@ public sealed partial class OverlayWindow
     // The next alerts show as edges under the island.
     private void RefreshNoticeStack()
     {
-        int waiting=Math.Max(0,app.Notifications.Count-1);
+        int waiting=NoticesWaiting;
         banner?.Waiting(waiting);
         if(NoticeWindowOpen)noticeWindow!.Waiting(waiting);
         if(noticeStack.Parent==null){root.Children.Insert(0,noticeStack);surface.ContourChanged+=PlaceNoticeStack;}

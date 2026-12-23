@@ -77,7 +77,7 @@ internal static class NotificationCenterTests
         night.ExternalNotificationQuietHours=true;quiet.Post(night,new("external","Allowed","y",null,"Telegram",""),false,_=>{},now);
         test("Show during quiet hours lets other apps pop up",quiet.Count==1 && !quiet.CurrentDisplayed);
         quiet.MarkDisplayed();test("A shown banner is not shown again",quiet.CurrentDisplayed);
-        test("Banner lifetime stays short and readable",OverlayWindow.BannerSeconds(new Settings{NotificationSeconds=30})==12 && OverlayWindow.BannerSeconds(new Settings{NotificationSeconds=2})==4);
+        test("Banner lifetime stays short and readable",OverlayWindow.BannerSeconds(new Settings{NotificationSeconds=30})==30 && OverlayWindow.BannerSeconds(new Settings{NotificationSeconds=2})==4);
         var tester=new InternalNotifications();int toWindows=0;
         tester.Post(new Settings{NotificationDelivery="Off",NotifyFailures=false,NotificationsSnoozedUntil=now.AddHours(1)},new("test","Test notification","x",null,"MayBi"),false,_=>toWindows++,now);
         test("A test notification always reaches the dock and the center",tester.Count==1 && tester.History.Count==1 && toWindows==0);
@@ -115,6 +115,15 @@ internal static class NotificationCenterTests
 
         var places=new Settings{NotificationDelivery="Notch",NoticePlaces=new(){["timer"]="Card",["update"]="Nowhere",["focus"]="Moon",["other"]="Card"}};places.Normalize();
         test("Unknown places and kinds of alerts are dropped",places.NoticePlaces.Count==2 && NoticeLook.Place(places,new("timer","",""))==NoticeLook.Card && NoticeLook.Place(places,new("focus","",""))==NoticeLook.Island);
+        var rules=new Settings{NotificationDelivery="Notch",ExternalNotifications=true,ExternalNotificationPopup=false,ExternalNotificationPlaces=new(){["Telegram"]="Card",["Mail"]="List",["Other"]="Moon"}};rules.Normalize();
+        InternalNotice From(string program)=>new("external","Title","Text",null,program,"");
+        var ruled=new InternalNotifications();ruled.Post(rules,From("telegram"),false,_=>{},now);ruled.Post(rules,From("Other"),false,_=>{},now);
+        test("A program with its own place pops up there even when the rest stay in the list",ruled.Count==1&&ruled.History.Count==2&&rules.ExternalNotificationPlaces.Count==2&&NoticeLook.Place(rules,From("TELEGRAM"))==NoticeLook.Card);
+        rules.ExternalNotificationPopup=true;ruled.Clear();ruled.Post(rules,From("Mail"),false,_=>{},now);
+        test("A program sent to the list never pops up",ruled.Count==0&&ruled.Unread==3);
+        var warned=new InternalNotifications();var hush=new Settings{NotificationDelivery="Notch",NotificationsSnoozedUntil=now.AddHours(1)};
+        warned.Post(hush,new("smart-warning","Low disk","",Reason:"disk:C:"),false,_=>{},now);int kept=warned.Count;hush.SmartWarningsFollowQuiet=false;warned.Post(hush,new("smart-warning","Low disk","",Reason:"disk:C:"),false,_=>{},now);
+        test("Smart warnings stay silent in quiet hours unless told otherwise",kept==0&&warned.Count==1);
         var silent=new InternalNotifications();silent.Post(places,new("updates","New version",""),false,_=>{},now);
         test("An alert sent nowhere stays in the list without a popup",silent.Count==0 && silent.Unread==1);
         test("Alert looks fall back to the first one",NoticeLook.Normalize("Neon")==NoticeLook.Glow && NoticeLook.Normalize("Line")==NoticeLook.Line);

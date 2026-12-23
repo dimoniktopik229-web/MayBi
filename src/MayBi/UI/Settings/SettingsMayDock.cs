@@ -117,7 +117,7 @@ public sealed partial class SettingsWindow
         actions.Children.Add(Check("Notification counts on icons",shared.DockNotificationBadges,v=>shared.DockNotificationBadges=v));
         if(!shared.ExternalNotifications||app.ExternalNotifications?.Status=="Blocked by Windows")
             actions.Children.Add(UI.CaptionButton(!shared.ExternalNotifications?"To show counts, turn on Notifications from other apps":"Allow notification access in Windows to show counts",
-                ()=>OpenSettingsSearchResult(new("Notifications from other apps","Notifications","Other apps",IllustratedControlId("external"),""))));
+                ()=>OpenSettingsSearchResult(new("Notifications from other apps","Notifications","Other apps","Notifications from other apps",""))));
         actions.Children.Add(Check("Bounce when an app needs attention",shared.DockAttentionBounce,v=>shared.DockAttentionBounce=v));
         actions.Children.Add(Check("Click active app to minimize",s.MayDockClickMinimize,v=>s.MayDockClickMinimize=v));
         actions.Children.Add(Check("Open folder stacks",s.MayDockFolderStacks,v=>s.MayDockFolderStacks=v));

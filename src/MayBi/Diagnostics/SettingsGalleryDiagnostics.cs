@@ -222,10 +222,10 @@ internal static class SettingsGalleryDiagnostics
             navigate.Invoke(window,new object[]{"Content"});window.UpdateLayout();
             check("Essentials: clipboard capture stays reachable from widgets",Sections().Contains("Clipboard history"));
             var open=typeof(SettingsWindow).GetMethod("OpenSettingsSearchResult",flags)!;
-            open.Invoke(window,new object[]{new SettingsSearchItem("Quiet hours","Notifications","Quiet hours and snooze","illustrated-control:quiet","quiet")});
+            open.Invoke(window,new object[]{new SettingsSearchItem("Quiet hours","Notifications","Quiet hours and snooze","Scheduled quiet hours","quiet")});
             await window.Dispatcher.InvokeAsync(window.UpdateLayout,System.Windows.Threading.DispatcherPriority.Loaded);
             check("Essentials: search opens a detailed section directly",Diagnostics.Descendants(settingsPage)
-                .OfType<Expander>().Any(expander=>UI.Identity(expander)=="section:Quiet hours and snooze"&&expander.IsExpanded&&expander.IsVisible));
+                .OfType<System.Windows.Controls.Primitives.Thumb>().Any(edge=>AutomationProperties.GetAutomationId(edge)=="quiet-start"&&edge.IsVisible));
             navigate.Invoke(window,new object[]{"Appearance"});window.UpdateLayout();
             check("Essentials: leaving a search result restores appearance groups",Sections().SequenceEqual(appearanceEssentials));
             var draft=(Settings)typeof(SettingsWindow).GetProperty("Draft",flags)!.GetValue(window)!;

@@ -82,7 +82,7 @@ public sealed partial class SettingsWindow
         Add("Highlight pinned windows","MayStage","Always on top","Highlight pinned windows","pin topmost поверх остальных закрепление рамка");
         Add("Use MayBi accent","MayStage","Always on top","Use MayBi accent","pin color цвет рамки закреплённых окон");
         Add("Global interval","MayFinder","Refresh frequency","Global interval","monitoring interval refresh polling CPU RAM GPU network disk частота интервал обновления процессор память сеть диск");
-        foreach(var (category,groups) in new[]{("Notifications",NotificationGroups),("Performance",PerformanceGroups)})
+        foreach(var (category,groups) in new[]{("Performance",PerformanceGroups)})
         {
             foreach(var group in groups)
             {
@@ -93,8 +93,6 @@ public sealed partial class SettingsWindow
                     {
                         "eco"=>" economy eco blur animation экономный размытие анимация",
                         "render"=>" compatibility rendering CPU GPU отрисовка совместимость процессор видеокарта",
-                        "quiet"=>" quiet hours mute silent senyap diam jadwal malam тихие часы",
-                        "external"=>" claude chatgpt telegram whatsapp discord windows toast уведомления других приложений",
                         _=>""
                     };
                     Add(option.Title,category,group.Section,IllustratedControlId(option.Id),option.Description+terms);
@@ -239,9 +237,43 @@ public sealed partial class SettingsWindow
         Add("Test microphone and speech","AI","AI companion","Speech checks","microphone not working test transcription asr tts play sample speaker voice");
         Add("Timer & focus duration","Content","Focus sessions","","focus timer pomodoro menit durasi break istirahat");
         Add("Dim the rest of the screen¦content","Content","Focus sessions","Dim automatically during focus sessions","dim dimming spotlight shade darken focus mode active window затемнение затемнить фокус режим фокуса активное окно тень");
-        Add("Notification sounds","Notifications","Completion sound","","notifikasi notif suara sound bunyi timer fokus");
-        Add("Notifications from other apps","Notifications","Other apps",IllustratedControlId("external"),"claude chatgpt telegram whatsapp discord windows toast notif aplikasi lain other apps");
-        Add("Quiet hours","Notifications","Quiet hours and snooze",IllustratedControlId("quiet"),"quiet hours mute silent senyap diam jadwal malam");
+        Add("Notification sounds","Notifications","Completion sound","Completion tone","notifikasi notif suara sound bunyi timer fokus звук перезвон колокольчик");
+        foreach(var (title,section,control,terms) in new[]
+        {
+            ("What a notification looks like¦notices","Notification presentation","notice-look:Glow","banner look glow calm line вид свет цвет строка"),
+            ("Several at once¦notices","Notification presentation","notice-queue:Stack","stack queue стопка очередь несколько"),
+            ("Notification animation","Notification presentation","notice-motion:Lift","motion lift fade scale движение"),
+            ("Notification display time","Notification presentation",nameof(Settings.NotificationSeconds),"seconds lifetime сколько висит секунд"),
+            ("Notification center","Notification presentation","Open notification center","list history inbox список"),
+            ("Test notification","Notification presentation","Send test notification","trial проба тест"),
+            ("Where to show¦notices","Notifications","notice-place:message","place island card nowhere остров карточка нигде"),
+            ("Timer finished","Notifications","notice-place:timer","timer countdown таймер"),("Focus finished","Notifications","notice-place:focus","focus фокус"),
+            ("Event soon¦notices","Notifications","notice-place:event","calendar календарь встреча"),("Downloads ready","Notifications","notice-place:download","download загрузка"),
+            ("Update available","Notifications","notice-place:update","update обновление"),("Important app failures","Notifications","notice-place:error","error failure ошибка"),
+            ("Rain soon¦notices","Notifications","notice-place:rain","weather rain дождь зонт"),
+            ("Notification delivery","Notifications","Notification delivery","windows island both off delivery куда приходят"),
+            ("Completion volume","Completion sound",nameof(Settings.CountdownSoundVolume),"volume громкость"),("Custom WAV file","Completion sound","Custom WAV file","wav свой звук"),
+            ("Listen to completion sound","Completion sound","Listen to completion sound","прослушать"),
+            ("Notifications from other apps","Other apps","Notifications from other apps","claude chatgpt telegram whatsapp discord windows toast notif aplikasi lain other apps уведомления других приложений"),
+            ("Windows notification access","Other apps","Windows notification access","permission access доступ разрешение"),
+            ("Message text in the banner","Other apps","Message text in the banner","privacy text hide скрыть текст"),
+            ("Every program has its place¦notices","Other apps","","apps mute block rules программы правила выключить"),
+            ("Merge identical external alerts","Other apps","Merge identical external alerts","merge склеивать одинаковые"),
+            ("Quiet hours","Quiet hours and snooze","Scheduled quiet hours","quiet hours mute silent senyap diam jadwal malam тихие часы"),
+            ("Quiet hours start","Quiet hours and snooze","quiet-start","начало"),("Quiet hours end","Quiet hours and snooze","quiet-end","конец"),
+            ("External alerts during quiet hours","Quiet hours and snooze","External alerts during quiet hours","другие программы молчат"),
+            ("Pause notifications","Quiet hours and snooze","Pause notifications","snooze do not disturb не беспокоить пауза"),
+            ("Steam downloads and updates","Progress on the island","Steam downloads and updates","steam progress"),("Browser downloads","Progress on the island","Browser downloads","browser progress"),
+            ("Copying and moving in Explorer","Progress on the island","Copying and moving in Explorer","copy progress")
+        })Add(title,"Notifications",section,control,"notifications notif alert уведомления "+terms);
+        Add("Reset this category","Notifications","","category-reset","reset defaults сброс настройки");
+        foreach(var (title,control,terms) in new[]
+        {
+            ("Low space¦warnings","notice-place:disk","disk space диск место"),("Memory is low¦warnings","notice-place:memory","ram memory память"),("A program hung¦warnings","notice-place:hung","hung frozen зависла не отвечает"),
+            ("Free on the disk¦warnings",nameof(Settings.SmartDiskFreeGb),"disk gb гб"),("Memory in use¦warnings",nameof(Settings.SmartRamPercent),"ram percent память"),
+            ("Does not respond¦warnings",nameof(Settings.SmartHungSeconds),"hung seconds секунды"),("Repeat no more often than¦warnings",nameof(Settings.SmartWarningCooldownMinutes),"cooldown repeat повтор"),
+            ("Stay silent in quiet hours¦warnings","Stay silent in quiet hours¦warnings","quiet hours тихие часы")
+        })Add(title,"SmartWarnings","Smart warnings",control,"warnings предупреждения "+terms);
         foreach(var item in MayBiTools.Entries)Add(item.Title,item.Id=="tools-warnings"?"SmartWarnings":item.Id=="tools-activities"?"ActivityCapsules":item.Id is "tools-record" or "tools-ocr"?"CaptureTools":"DesktopTools","",item.Title,"tools workspace record screen OCR note event phone ducking капсулы запись распознавание заметка событие телефон приглушение");
         foreach(var option in PanelSettingPreviews.All)
             if(option.Key!=nameof(Settings.StartMenuWinKey)&&
@@ -362,6 +394,7 @@ public sealed partial class SettingsWindow
             if(current=="Wallpapers")RevealWallpaperTab(item.Section,null);
             if(current=="DesktopTools")RevealToolsTab(item.Section);
             if(current=="Audio")RevealMusicTab(item.Section);
+            if(current=="Notifications")RevealNoticeTab(item.Section);
             if(section!=null)ExpandSettingSection(item.Section);
             var inputs=SettingTree((DependencyObject?)section??page).OfType<Control>();
             var target=inputs.FirstOrDefault(c=>item.Control.Length>0 && UI.Identity(c)==item.Control);

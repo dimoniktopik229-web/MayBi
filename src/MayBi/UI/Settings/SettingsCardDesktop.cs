@@ -10,10 +10,10 @@ namespace MayBi;
 public sealed partial class SettingsWindow
 {
     // Illustrated pages whose overview is the card desktop with the page's own element on it.
-    private static readonly System.Collections.Generic.HashSet<string> CardDesktopPages=["Application","Notifications",WindowsIntegrationCategory,"Performance"];
+    private static readonly System.Collections.Generic.HashSet<string> CardDesktopPages=["Application",WindowsIntegrationCategory,"Performance"];
 
     private static bool UsesCardDesktop(string category)=>category is "MayDock" or "MayStage" or "MayFinder" or "StartMenu" or "StartPet" or "OrganizationTools"
-        or "SmartWarnings" or "Clipboard" or "DesktopTools" or "ActivityCapsules" or "Wallpapers";
+        or "Clipboard" or "DesktopTools" or "ActivityCapsules" or "Wallpapers";
 
     private double CardDesktopHeight=>appearanceRailScroll is {ActualHeight:>80} scroll?scroll.ActualHeight:CardSceneHeight;
 
@@ -35,12 +35,10 @@ public sealed partial class SettingsWindow
             switch(category)
             {
                 case "MayStage":PanelSettingPreviewScene.DrawStageOn(layer,s,surface);break;
-                case "SmartWarnings":PanelSettingPreviewScene.DrawWarningsOn(layer,s,desk.IslandBounds);break;
                 case "Clipboard":PanelSettingPreviewScene.DrawClipboardOn(layer,s,desk.IslandBounds);break;
                 case "DesktopTools":PanelSettingPreviewScene.DrawNotesOn(layer,s);break;
                 case "ActivityCapsules":PanelSettingPreviewScene.DrawFinderOn(layer,s,desk.IslandBounds);break;
                 case "StartPet":PanelSettingPreviewScene.DrawStartOpenOn(layer,s);break;
-                case "Notifications":PanelSettingPreviewScene.DrawNotificationsOn(layer,s,desk.IslandBounds);break;
                 case WindowsIntegrationCategory:PanelSettingPreviewScene.DrawWindowsOn(layer,s,desk.IslandBounds);break;
                 case "Performance":PanelSettingPreviewScene.DrawEconomyOn(layer,s,desk.IslandBounds);break;
                 case "Application":PanelSettingPreviewScene.DrawAppOn(layer,s,desk.IslandBounds);break;

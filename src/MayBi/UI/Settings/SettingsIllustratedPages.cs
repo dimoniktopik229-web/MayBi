@@ -16,7 +16,7 @@ public sealed partial class SettingsWindow
 {
     private string? illustratedPreviewId;
     private Action<string,bool>? illustratedPreview;
-    private static bool UsesIllustratedSettings(string category)=>category is "Application" or "Colors" or "Sandbox" or WindowsIntegrationCategory or SettingsWindowAppearanceCategory or "Notifications" or "Performance" or "Appearance" or IslandPetCategory or "Ambience" or "WidgetBuilder" || UsesGeometryPage(category);
+    private static bool UsesIllustratedSettings(string category)=>category is "Application" or "Colors" or "Sandbox" or WindowsIntegrationCategory or SettingsWindowAppearanceCategory or "Performance" or "Appearance" or IslandPetCategory or "Ambience" or "WidgetBuilder" || UsesGeometryPage(category);
     private static string GeneralControlId(string id)=>"general-control:"+id;
     private static string IllustratedControlId(string id)=>"illustrated-control:"+id;
     private void ShowIllustratedPreview(string id)=>illustratedPreview?.Invoke(id,true);
@@ -61,14 +61,10 @@ public sealed partial class SettingsWindow
             if(wasComparingDesktopMenus!=ComparingDesktopMenus)refreshSettingsLayout?.Invoke();
             if(id==null)return;
             var row=rows[id];
-            // Notification rows open on the person's own desktop, the alert coming out of their island.
-            var desktopScene=rail&&category=="Notifications"?NotificationCardScene(id):null;
             if(rail)
             {
-                appearancePreviewBody.Child=desktopScene??StageForCard(id=="resetPage"?IllustratedResetSample(category):createSample(id));
-                // Over a desktop the caption stays short, so it does not cover the island.
-                appearancePreviewName.Text=desktopScene!=null&&groups.SelectMany(g=>g.Options).FirstOrDefault(o=>o.Id==id) is {} named
-                    ?Localization.Text(named.Title):AutomationProperties.GetName(row.Preview);
+                appearancePreviewBody.Child=StageForCard(id=="resetPage"?IllustratedResetSample(category):createSample(id));
+                appearancePreviewName.Text=AutomationProperties.GetName(row.Preview);
                 appearancePreviewValue.Text="";
                 row.Scene.Visibility=Visibility.Collapsed;
             }
@@ -187,11 +183,10 @@ public sealed partial class SettingsWindow
 
     private static FrameworkElement IllustratedResetSample(string category)
     {
-        bool notifications=category=="Notifications";
         return IllustratedScene("resetPage","reset","Category reset",
             GeneralTiles(3,
-                GeneralTile(notifications?"bell":"chip",notifications?"Notification preferences":"Two performance settings",
-                    notifications?"Delivery, quiet hours, sounds, filters and downloads":"Economy mode and WPF rendering"),
+                GeneralTile("chip","Two performance settings",
+                    "Economy mode and WPF rendering"),
                 GeneralTile("sliders","Draft","Standard values are staged"),
                 GeneralTile("backup","Apply changes","MayBi saves a backup before applying")));
     }

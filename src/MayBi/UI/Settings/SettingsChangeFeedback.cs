@@ -100,6 +100,15 @@ internal static class SettingsChangeFeedback
         ["WallpaperRotateMinutes"]="Change every¦wallpaper",["WallpaperRotatePauseGames"]="Do not change during games¦wallpaper",["WallpaperRotateShuffle"]="In random order¦wallpaper",
         ["WallpaperShowTypeBadges"]="The “live” mark on cards¦wallpaper",["WindowMotionPauseFullscreen"]="Keep windows still in full-screen apps",["WindowMotionPauseGames"]="Keep windows still during games",
         ["WindowMotionPauseBattery"]="Keep windows still on battery power",
+        ["ExternalNotifications"]="Notifications of other programs in MayBi¦notices",["ExternalNotificationPopup"]="Message¦notices",["ExternalNotificationText"]="Show the text of the message¦notices",["ExternalNotificationQuietHours"]="Other programs in quiet hours¦quiet",
+        ["ExternalNotificationMergeMinutes"]="Merge the same ones¦notices",["ExternalNotificationMuted"]="Every program has its place¦notices",["ExternalNotificationPlaces"]="Every program has its place¦notices",["CountdownSound"]="Sound of the timer and focus¦notices",
+        ["CountdownSoundVolume"]="Loudness of the timer and focus¦notices",["CountdownSoundFile"]="Own sound¦notices",["QuietStart"]="Quiet hours time¦notices",["QuietEnd"]="Quiet hours time¦notices",
+        ["NotificationsSnoozedUntil"]="Do not disturb¦quiet",["NotificationDelivery"]="Pop-ups of MayBi¦notices",["NotifyFocus"]="Focus finished¦notices",["NotifyDownloads"]="Download ready¦notices",
+        ["NotifyUpdates"]="MayBi update¦notices",["NotifyFailures"]="Error¦notices",["NotifyEvents"]="Calendar events¦notices",["NoticeLook"]="What a notification looks like¦notices",
+        ["NoticePlaces"]="Where to show¦notices",["NoticeQueue"]="Several at once¦notices",["ProgressSteam"]="Steam downloads and updates",["ProgressBrowser"]="Browser downloads",
+        ["ProgressCopy"]="Copying and moving in Explorer",["SmartDiskWarnings"]="Low space¦warnings",["SmartRamWarnings"]="Memory is low¦warnings",["SmartHungWarnings"]="A program hung¦warnings",
+        ["SmartDiskFreeGb"]="Free on the disk¦warnings",["SmartRamPercent"]="Memory in use¦warnings",["SmartHungSeconds"]="Does not respond¦warnings",["SmartWarningCooldownMinutes"]="Repeat no more often than¦warnings",
+        ["SmartWarningsFollowQuiet"]="Stay silent in quiet hours¦warnings",
         ["Performance"]="Animation performance",["AutoStart"]="Start with Windows",["SettingsShowAll"]="Show all settings"
     };
     internal static string Label(string key)=>Labels.GetValueOrDefault(key)??Regex.Replace(key,"(?<=[a-z0-9])([A-Z])"," $1");

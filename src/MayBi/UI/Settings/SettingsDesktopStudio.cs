@@ -79,8 +79,14 @@ public sealed partial class SettingsWindow
             PanelSettingPreviewScene.DrawStartOn(layer,s);
         };
         Decorate(draftScene);Decorate(appliedScene);
-        // A notification row opens with its alert at the true size on this screen.
-        if(current=="Notifications"&&illustratedPreviewId is {} noticeRow&&NotificationNotice(noticeRow,out _) is {} notice)draftScene.Notice=notice;
+        // The alert of the open tab stands at its true size on this screen.
+        if(current is "Notifications" or "SmartWarnings")
+        {
+            string kind=NoticeStageKind;var (notice,_)=NoticeSample(kind);bool external=notice.Kind=="external";
+            var route=InternalNotifications.Route(Draft.NotificationDelivery,false);
+            draftScene.Notice=new(external?notice.Source!.ToUpperInvariant():NotificationCenterText.Kind(notice).ToUpper(Localization.DisplayCulture),notice.Title,
+                external&&!Draft.ExternalNotificationText?Localization.Text("New notification"):notice.Detail,route.Notch&&NoticePlaceOf(Draft,kind)!=NoticeLook.Nowhere,route.Windows&&!external,Source:external?notice.Source:null);
+        }
         studioPanelBounds??=LoadStudioPanel();
         var undo=new System.Collections.Generic.List<StudioSnapshot>();
         var redo=new System.Collections.Generic.List<StudioSnapshot>();

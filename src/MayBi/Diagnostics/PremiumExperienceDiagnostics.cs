@@ -71,13 +71,9 @@ internal static class PremiumExperienceDiagnostics
             check("Ambient example is rendered",Diagnostics.Descendants(window).OfType<CardScene>().Any(c=>AutomationProperties.GetAutomationId(c)=="ambience-stage"&&c.ActualWidth>0&&c.ActualHeight>0));Capture(window,"settings-ambience");
             Navigate("Motion");await Task.Delay(60);check("Motion exposes interaction feedback",Diagnostics.Descendants(window).OfType<UniformGrid>().Any(c=>UI.Identity(c)=="Interaction feedback"));
             Navigate("Notifications");await Task.Delay(60);Capture(window,"settings-notifications");
-            var choices=Diagnostics.LogicalDescendants(window).OfType<ComboBox>().ToArray();
-            var animation=choices.Single(c=>UI.Identity(c)=="illustrated-control:animation");
-            var quietStart=choices.Single(c=>UI.Identity(c)=="illustrated-control:quietStart");
-            Diagnostics.ExpandSettingsAncestors(animation);
-            bool animationVisible=animation.IsVisible&&animation.Items.Count==3;
-            Diagnostics.ExpandSettingsAncestors(quietStart);
-            check("Notifications exposes presentation and quiet schedule",animationVisible&&quietStart.IsVisible&&quietStart.Items.Count==24);
+            var parts=SettingsWindow.SettingTree(window).OfType<FrameworkElement>().ToArray();
+            check("Notifications exposes presentation and quiet schedule",new[]{"Lift","Fade","Soft scale"}.All(id=>parts.Any(part=>AutomationProperties.GetAutomationId(part)=="notice-motion:"+id))
+                &&new[]{"quiet-start","quiet-end"}.All(id=>parts.Any(part=>AutomationProperties.GetAutomationId(part)==id)));
             Navigate("AI");await Task.Delay(60);
             var presets=Diagnostics.Descendants(window).OfType<ComboBox>().Single(c=>ReferenceEquals(c.ItemsSource,AssistantProviderCatalog.Presets));Diagnostics.Descendants(window).OfType<AssistantProviderSettings>().Single().RevealSetupTarget(presets);presets.SelectedItem="Hermes Agent";
             Diagnostics.Descendants(window).OfType<Button>().Single(b=>AutomationProperties.GetName(b)=="Add provider").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(60);

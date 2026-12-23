@@ -220,6 +220,7 @@ public sealed partial class SettingsWindow
         if(current=="OrganizationTools"){ShowHistoryStage();return;}
         if(current=="Effects"){ShowEffectsStage();return;}
         if(current=="Audio"){ShowMusicStage();return;}
+        if(current is "Notifications" or "SmartWarnings"){ShowNoticeStage();return;}
         if(desktopOverviewScene!=null)
         {
             appearancePreviewName.Text=desktopOverviewTitle??categoryHeading.Text;

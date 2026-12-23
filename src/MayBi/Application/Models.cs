@@ -33,6 +33,10 @@ public sealed partial class Settings
     // How an arriving alert looks (Glow, Calm, Line) and where each kind appears (Island, Card, Nowhere).
     public string NoticeLook {get;set;}="Glow";
     public Dictionary<string,string> NoticePlaces {get;set;}=new(StringComparer.Ordinal);
+    // Programs with a place of their own: Island, Card or List.
+    public Dictionary<string,string> ExternalNotificationPlaces {get;set;}=new(StringComparer.Ordinal);
+    // Several alerts at once: "Stack" shows that others wait, "Queue" brings them one after another.
+    public string NoticeQueue {get;set;}="Stack";
     // Alerts other apps show in Windows (Claude, Telegram, ...). Off until the person turns it on.
     public bool ExternalNotifications {get;set;}
     public bool ExternalNotificationPopup {get;set;}=true;
@@ -172,7 +176,8 @@ public sealed partial class Settings
         SettingsWindowTransparency=Math.Clamp(SettingsWindowTransparency,0,40);
         SettingsRowDensity=SettingsRowDensity is "Spacious" or "Compact"?SettingsRowDensity:"Normal";
         if(NotificationDelivery is not ("Notch" or "Windows" or "Both" or "Off"))NotificationDelivery="Notch";
-        NoticeLook=MayBi.NoticeLook.Normalize(NoticeLook);NoticePlaces=MayBi.NoticeLook.Places(NoticePlaces);
+        NoticeLook=MayBi.NoticeLook.Normalize(NoticeLook);NoticePlaces=MayBi.NoticeLook.Places(NoticePlaces);ExternalNotificationPlaces=MayBi.NoticeLook.AppPlaces(ExternalNotificationPlaces);
+        if(NoticeQueue!="Queue")NoticeQueue="Stack";
         ExternalNotificationMuted=(ExternalNotificationMuted??new()).Where(n=>!string.IsNullOrWhiteSpace(n)).Select(n=>n.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).TakeLast(1000).ToList();
         static double Clamp(double value,double min,double max,double fallback) => double.IsFinite(value) ? Math.Clamp(value,min,max) : fallback;
         TuckEdge=Clamp(TuckEdge,0,12,6);

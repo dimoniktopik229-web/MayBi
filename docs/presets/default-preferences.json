@@ -1087,5 +1087,9 @@
     "mpv",
     "PotPlayerMini64"
   ],
-  "GameBoostIslandNotice": true
+  "GameBoostIslandNotice": true,
+  "HiddenMediaApps": [],
+  "NoticeQueue": "Stack",
+  "ExternalNotificationPlaces": {},
+  "SmartWarningsFollowQuiet": true
 }

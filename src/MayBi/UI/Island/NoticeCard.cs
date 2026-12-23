@@ -25,7 +25,18 @@ internal static class NoticeLook
         "smart-warning"=>Reason(notice) switch{"disk"=>"disk","ram"=>"memory","hung"=>"hung",_=>""},
         _=>""
     };
-    internal static string Place(Settings settings,InternalNotice notice)=>settings.NoticePlaces.GetValueOrDefault(Kind(notice),Island);
+    // A program with a place of its own follows it; "List" means the alert waits in the notification center.
+    internal const string List="List";
+    internal static string Place(Settings settings,InternalNotice notice)=>
+        notice.Kind=="external"&&AppPlace(settings,notice.Source) is {} own?own==List?Nowhere:own:settings.NoticePlaces.GetValueOrDefault(Kind(notice),Island);
+    internal static string? AppPlace(Settings settings,string? app)=>app==null?null:
+        settings.ExternalNotificationPlaces.FirstOrDefault(pair=>string.Equals(pair.Key,app,StringComparison.OrdinalIgnoreCase)).Value;
+    internal static Dictionary<string,string> AppPlaces(Dictionary<string,string>? places)=>
+        (places??new()).Where(pair=>!string.IsNullOrWhiteSpace(pair.Key)&&pair.Value is Island or Card or List)
+            .GroupBy(pair=>pair.Key.Trim(),StringComparer.OrdinalIgnoreCase).TakeLast(1000).ToDictionary(group=>group.Key,group=>group.Last().Value,StringComparer.Ordinal);
+    // Mirrored alerts pop up when all of them may, or when this very program was given a place.
+    internal static bool PopsUp(Settings settings,InternalNotice notice)=>
+        AppPlace(settings,notice.Source) is {} own?own!=List:settings.ExternalNotificationPopup&&Place(settings,notice)!=Nowhere;
     internal static Dictionary<string,string> Places(Dictionary<string,string>? places)=>
         (places??new()).Where(pair=>Kinds.Contains(pair.Key)&&pair.Value is Island or Card or Nowhere).ToDictionary(pair=>pair.Key,pair=>pair.Value,StringComparer.Ordinal);
     // The settings page draws the same alert from an unsaved draft.

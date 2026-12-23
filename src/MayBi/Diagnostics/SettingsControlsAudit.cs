@@ -216,7 +216,7 @@ internal static class SettingsControlsAudit
                 }
                 string[] Tabs()=>Diagnostics.Descendants(window).OfType<Button>()
                     .Select(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)??"")
-                    .Where(a=>a.StartsWith("maydock-tab-")||a.StartsWith("section-tab:")||a.StartsWith("window-tab-")||a.StartsWith("ai-tab:")||a.StartsWith("pet-tab:")||a.StartsWith("cursor-tab:")||a.StartsWith("music-tab:")).ToArray();
+                    .Where(a=>a.StartsWith("maydock-tab-")||a.StartsWith("section-tab:")||a.StartsWith("window-tab-")||a.StartsWith("ai-tab:")||a.StartsWith("pet-tab:")||a.StartsWith("cursor-tab:")||a.StartsWith("music-tab:")||a.StartsWith("notice-tab:")).ToArray();
                 var tabs=Tabs();
                 for(int tab=0;tab<Math.Max(1,tabs.Length);tab++)
                 {
@@ -260,6 +260,8 @@ internal static class SettingsControlsAudit
                 if(id=="Clipboard")await ClipboardScenario(app,window,directory,check);
                 if(id=="Effects")await EffectsScenario(app,window,directory,check);
                 if(id=="Audio")await MusicScenario(app,window,directory,check);
+                if(id=="Notifications")await NoticesScenario(app,window,directory,check);
+                if(id=="SmartWarnings")await WarningsScenario(app,window,directory,check);
                 if(id=="Cursors")await CursorsScenario(app,window,directory,check);
                 if(id=="WidgetBuilder")await WidgetsScenario(app,window,directory,check);
                 if(id=="CaptureTools")await CaptureScenario(app,window,directory,check);
@@ -527,6 +529,87 @@ internal static class SettingsControlsAudit
         window.OpenSettingsSearchResult(new("Audio profiles","Audio","Audio behavior","Audio profiles",""));await Settle();
         check("Music: search opens the wave tab and its rare settings",SettingsWindow.SettingTree(window).OfType<Expander>().First(part=>UI.Identity(part)=="Rare sound settings").IsExpanded&&ById<Button>("music-wave:Spectrum").IsVisible);
         Save("rare");
+    }
+
+    // Page 28: looks, places, programs and quiet hours; cancel, apply and undo.
+    private static async Task NoticesScenario(App app,SettingsWindow window,string directory,Action<string,bool> check)
+    {
+        Settings Draft()=>(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+        void Call(string method,params object[] arguments)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,arguments);
+        T ById<T>(string id) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)==id);
+        void Click(string id)=>ById<Button>(id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        void Point(string id,bool over)=>ById<Button>(id).RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=over?UIElement.MouseEnterEvent:UIElement.MouseLeaveEvent});
+        CheckBox Switch(string name)=>SettingsWindow.SettingTree(window).OfType<CheckBox>().First(box=>UI.Identity(box)==name);
+        var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
+        async Task Settle(){await Task.Delay(500);window.UpdateLayout();}
+        void Save(string name)=>Shot(window,Path.Combine(directory,"Notifications-"+name+".png"));
+        Button Play()=>Diagnostics.Descendants(window).OfType<Button>().First(part=>part.IsVisible&&System.Windows.Automation.AutomationProperties.GetAutomationId(part)=="notice-play");
+
+        window.OpenCategory("Notifications");await Settle();Click("notice-tab:0");await Settle();
+        string look=app.Settings.NoticeLook;
+        Point("notice-look:Line",true);await Settle();Save("line-tried");
+        check("Notices: pointing at a look plays it and chooses nothing",Draft().NoticeLook==look);
+        Point("notice-look:Line",false);Point("notice-queue:Stack",true);await Settle();Save("stack-tried");Point("notice-queue:Stack",false);
+        Click("notice-look:Calm");Click("notice-queue:Queue");Click("notice-motion:Fade");await Settle();
+        check("Notices: tiles change the draft only",Draft() is {NoticeLook:"Calm",NoticeQueue:"Queue",NotificationAnimation:"Fade"}&&app.Settings.NoticeLook==look&&app.Settings.NoticeQueue=="Stack");
+        Play().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Settle();
+        Save("look");scroll.ScrollToEnd();await Settle();Save("look-end");
+        Call("DiscardSettingsDraft");await Settle();
+        check("Notices: cancel returns the look",Draft().NoticeLook==look&&Draft().NoticeQueue=="Stack");
+
+        Click("notice-tab:1");await Settle();
+        ById<ComboBox>("notice-place:focus").SelectedIndex=1;ById<ComboBox>("notice-place:update").SelectedIndex=2;await Settle();
+        check("Notices: every kind takes its own place",Draft().NoticePlaces is {Count:2} places&&places["focus"]=="Card"&&places["update"]=="Nowhere");
+        Save("places");scroll.ScrollToVerticalOffset(420);await Settle();Save("places-more");scroll.ScrollToEnd();await Settle();Save("places-end");
+        Switch("Timer finished").IsChecked=false;await Settle();
+        check("Notices: a kind switched off altogether shows nowhere",ById<ComboBox>("notice-place:timer").SelectedIndex==2);
+        ById<ComboBox>("notice-place:timer").SelectedIndex=0;await Settle();
+        check("Notices: choosing a place switches the kind on",Draft().NotifyTimer&&Switch("Timer finished").IsChecked==true);
+
+        Click("notice-tab:2");Switch("Notifications from other apps").IsChecked=true;await Settle();
+        ById<ComboBox>("notification-app:Sample mail").SelectedIndex=3;ById<ComboBox>("notification-app:Sample calendar").SelectedIndex=4;await Settle();
+        check("Notices: programs have rules of their own",Draft().ExternalNotificationPlaces["Sample mail"]=="List"&&Draft().ExternalNotificationMuted.Contains("Sample calendar"));
+        Save("programs");scroll.ScrollToEnd();await Settle();Save("programs-end");
+
+        Click("notice-tab:3");Switch("Scheduled quiet hours").IsChecked=true;await Settle();
+        var band=SettingsWindow.SettingTree(window).OfType<QuietBand>().First();(int from,int to)=(band.Start,band.End);
+        band.Move(true,from-1);band.Move(false,to+1);await Settle();
+        check("Notices: the edges of the band set the hours",Draft().QuietStart==from-1&&Draft().QuietEnd==to+1);
+        ById<ComboBox>("Pause notifications").SelectedIndex=2;await Settle();
+        check("Notices: the pause has its end",Draft().NotificationsSnoozedUntil is {} until&&until>DateTimeOffset.UtcNow.AddMinutes(28)&&until<DateTimeOffset.UtcNow.AddMinutes(31));
+        Save("quiet");
+        ById<ComboBox>("Pause notifications").SelectedIndex=0;
+        Call("CommitSettings");await Settle();
+        var saved=app.Store.Load<Settings>("settings");saved.Normalize();
+        check("Notices: apply saves places, rules and hours",new[]{app.Settings,saved}.All(s=>s.NoticePlaces.Count==2&&s.ExternalNotificationPlaces.Count==1&&s.ExternalNotificationMuted.Count==1&&s.QuietHours&&s.QuietStart==from-1));
+        Call("UndoSettings");Call("CommitSettings");await Settle();
+        check("Notices: undo after apply returns everything",app.Settings.NoticePlaces.Count==0&&app.Settings.ExternalNotificationPlaces.Count==0&&app.Settings.QuietStart==from);
+        window.OpenSettingsSearchResult(new("Notification delivery","Notifications","Notifications","Notification delivery",""));await Settle();
+        check("Notices: search opens the rare settings of its tab",SettingsWindow.SettingTree(window).OfType<Expander>().First(part=>UI.Identity(part)=="Rare notification delivery settings").IsExpanded&&ById<ComboBox>("notice-place:timer").IsVisible);
+        Save("rare");
+    }
+
+    // Page 29: the places of three warnings, their limits and quiet hours.
+    private static async Task WarningsScenario(App app,SettingsWindow window,string directory,Action<string,bool> check)
+    {
+        Settings Draft()=>(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+        void Call(string method,params object[] arguments)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,arguments);
+        T ById<T>(string id) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)==id);
+        async Task Settle(){await Task.Delay(500);window.UpdateLayout();}
+
+        window.OpenCategory("SmartWarnings");await Settle();
+        check("Warnings: a warning that is off stands nowhere",ById<ComboBox>("notice-place:disk").SelectedIndex==(app.Settings.SmartDiskWarnings?0:2));
+        ById<ComboBox>("notice-place:disk").SelectedIndex=0;ById<ComboBox>("notice-place:memory").SelectedIndex=1;ById<ComboBox>("notice-place:hung").SelectedIndex=0;await Settle();
+        check("Warnings: a place switches the warning on",Draft() is {SmartDiskWarnings:true,SmartRamWarnings:true,SmartHungWarnings:true}&&Draft().NoticePlaces.GetValueOrDefault("memory")=="Card");
+        var dial=ById<ArcDial>(nameof(Settings.SmartDiskFreeGb));dial.Value=dial.Maximum;await Settle();
+        check("Warnings: the scale opens larger values at its end",dial.Maximum==200&&Draft().SmartDiskFreeGb==100);
+        dial.Value=10;await Settle();Shot(window,Path.Combine(directory,"SmartWarnings-on.png"));
+        SettingsWindow.SettingTree(window).OfType<CheckBox>().First(box=>UI.Identity(box)=="Stay silent in quiet hours¦warnings").IsChecked=false;
+        Call("CommitSettings");await Settle();
+        var saved=app.Store.Load<Settings>("settings");saved.Normalize();
+        check("Warnings: apply saves places and quiet hours",new[]{app.Settings,saved}.All(s=>s.SmartDiskWarnings&&!s.SmartWarningsFollowQuiet&&s.NoticePlaces.GetValueOrDefault("memory")=="Card"));
+        Call("UndoSettings");Call("CommitSettings");await Settle();
+        check("Warnings: undo after apply returns everything",app.Settings.SmartWarningsFollowQuiet&&app.Settings.NoticePlaces.Count==0);
     }
 
     // Page 19: squares, a widget made in three steps, a drag on the picture, notes, cancel, apply and undo.

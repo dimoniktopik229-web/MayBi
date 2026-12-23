@@ -386,7 +386,7 @@ public sealed partial class SettingsWindow : StableWindow
             case "Application":General();break;
             case "Updates":MayBiUpdatesPage();break;
             case WindowsIntegrationCategory:WindowsIntegrationSettings();break;
-            case "Notifications":NotificationCards();break;
+            case "Notifications":NoticesPage();break;
             case "Weather":WeatherSettingsPage();break;
             case "Appearance":AppearancePage();break;
             case IslandPetCategory:PetPage();break;
@@ -404,7 +404,7 @@ public sealed partial class SettingsWindow : StableWindow
             case "MayStage":MayStageSettingsPage();break;
             case "CaptureTools":CaptureToolsPage();break;
             case "DesktopTools":DesktopToolsSettings();break;
-            case "SmartWarnings":SmartWarningsSettings();break;
+            case "SmartWarnings":WarningsPage();break;
             case "ActivityCapsules":ActivityCapsulesSettings();break;
             case "Performance":PerformanceCards();break;
             case "Wallpapers":WallpapersSettings();break;
