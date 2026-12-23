@@ -26,11 +26,17 @@ public sealed partial class OverlayWindow
             // Spark's walk fades the clock; the mark in its place fades with it.
             quietMark.SetBinding(OpacityProperty,new System.Windows.Data.Binding(nameof(Opacity)){Source=compactClock});
         }
-        if(quietMark.Parent is Grid row)IslandPanelPresentation.PlaceClosedClock(row,quietMark,ClosedClockLayout.Slot(app.Settings.ClosedClockPosition,true));
         quietMark.Background=compactClock.Background;
         var ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:ThemeInk.LightAt(compact)?ThemeInk.Remap(UI.Brush("#F2F3F5"),ThemeInk.Role.Ink):UI.Brush("#F2F3F5");
         string key=end.ToString("t")+"|"+ink+"|"+Accessibility.TextScale+"|"+Localization.DisplayCulture.Name;
         if(key!=quietShown){quietShown=key;IslandPanelPresentation.PaintQuiet(quietMark,end,ink);}
+        if(quietMark.Parent is not Grid row)return;
+        var slot=ClosedClockLayout.Slot(app.Settings.ClosedClockPosition,true);IslandPanelPresentation.PlaceClosedClock(row,quietMark,slot);
+        if(slot!=ClosedClockSlot.Center||assistantHeaderSpace.Visibility!=Visibility.Visible)return;
+        // On a narrow island the middle would run under the character, so the mark is centered in what is left beside it.
+        double free=ClosedContentWidth-compact.Padding.Left-compact.Padding.Right,character=assistantHeaderSpace.Width>0?assistantHeaderSpace.Width:0;
+        quietMark.Measure(new(double.PositiveInfinity,double.PositiveInfinity));
+        if((free+quietMark.DesiredSize.Width)/2>free-character)quietMark.Margin=new(0,0,character,0);
     }
     private bool idleClosed;
     private double lastClosedWidth=double.NaN;
