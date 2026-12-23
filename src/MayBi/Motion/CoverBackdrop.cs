@@ -11,8 +11,9 @@ namespace MayBi;
 internal static class CoverBackdrop
 {
     private const int Side=96;
-    // How much of the picture's own light stays, and the brightest the result may get (of 255).
-    internal const double Light=.55,Brightest=105;
+    // How much of the picture's own light stays, and the brightest the result may get (of 255):
+    // the grey name of the artist must stay readable even on a white cover.
+    internal const double Light=.55,Brightest=62;
     private static readonly ConditionalWeakTable<ImageSource,BitmapSource> prepared=new();
     internal static ImageSource? Of(ImageSource? cover)
     {

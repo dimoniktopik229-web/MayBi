@@ -60,11 +60,14 @@ internal sealed partial class IslandSurface : FrameworkElement
             InvalidateVisual();
         }
     }
+    private static readonly Brush coverShade=Frozen(new LinearGradientBrush(Color.FromArgb(0,0,0,0),Color.FromArgb(80,0,0,0),90));
     private void DrawCover(DrawingContext context,Rect area)
     {
         if(coverBackdrop==null||area.IsEmpty)return;
         double side=Math.Max(area.Width,area.Height);
-        context.PushOpacity(CoverLift);context.DrawImage(coverBackdrop,new Rect(area.X+(area.Width-side)/2,area.Y+(area.Height-side)/2,side,side));context.Pop();
+        context.PushOpacity(CoverLift);context.DrawImage(coverBackdrop,new Rect(area.X+(area.Width-side)/2,area.Y+(area.Height-side)/2,side,side));
+        // The small controls stand at the bottom, so it is a little darker there.
+        context.DrawRectangle(coverShade,null,area);context.Pop();
     }
     private static readonly Brush openedFill=Frozen(new SolidColorBrush(Color.FromArgb(242,20,21,25)));
     // An opened island is nearly solid so text and controls read as in the mockup.
