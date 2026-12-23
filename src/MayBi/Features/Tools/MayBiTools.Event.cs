@@ -47,6 +47,6 @@ internal sealed partial class MayBiTools
         void Refresh(){remaining.Text=EventCountdownText.Format(eventState.Countdown.Remaining(DateTimeOffset.UtcNow));pause.Content=Localization.Text(eventState.Countdown.Running?"Pause":"Resume");pause.IsEnabled=eventState.Countdown.Remaining(DateTimeOffset.UtcNow)>0;info.Text=Localization.Text(eventState.CompletionPending?"The event has arrived.":eventState.Countdown.Running?"The countdown is shown beside the pet.":"The countdown is stopped or paused.");}
         p.Loaded+=(_,_)=>{Changed-=Refresh;Changed+=Refresh;Refresh();};p.Unloaded+=(_,_)=>Changed-=Refresh;Refresh();return p;
     }
-    private void InsideNotice(string kind,string title,string detail)=>App.Notifications.Post(App.Settings,new(kind,kind=="event-complete"?title:Localization.Text(title),Localization.Text(detail),null,"MayBi"),false,_=>{},DateTimeOffset.UtcNow,insideOnly:true);
+    private void InsideNotice(string kind,string title,string detail,string? reason=null)=>App.Notifications.Post(App.Settings,new(kind,kind=="event-complete"?title:Localization.Text(title),Localization.Text(detail),null,"MayBi",Reason:reason),false,_=>{},DateTimeOffset.UtcNow,insideOnly:true);
     private void DisposeEventTools(){eventTick.Stop();if(eventState.Countdown.Running)SaveEvent();}
 }
