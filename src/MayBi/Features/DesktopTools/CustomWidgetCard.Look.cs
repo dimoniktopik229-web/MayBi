@@ -59,7 +59,7 @@ internal sealed partial class CustomWidgetCard
 
     private static TextBlock LookText(string text,double size,Brush ink,FontWeight weight)
     {
-        var line=UI.Text(text,size,ink);line.FontWeight=weight;line.Margin=new(0);line.TextWrapping=TextWrapping.NoWrap;line.TextTrimming=TextTrimming.CharacterEllipsis;
+        var line=UI.Text(text,size,ink);line.FontFamily=IslandMockupStyle.Font;line.FontWeight=weight;line.Margin=new(0);line.TextWrapping=TextWrapping.NoWrap;line.TextTrimming=TextTrimming.CharacterEllipsis;
         return line;
     }
 
@@ -91,10 +91,11 @@ internal sealed partial class CustomWidgetCard
             });
             return;
         }
-        var row=new Grid{Margin=new(0,3.5,0,3.5)};
-        row.ColumnDefinitions.Add(new(){Width=GridLength.Auto,SharedSizeGroup="name"});row.ColumnDefinitions.Add(new());
-        row.ColumnDefinitions.Add(new(){Width=GridLength.Auto,SharedSizeGroup="value"});
         bool meter=WidgetPresentation.IsMeter(id),shown=meter&&definition.MetricFill;
+        // Levels line up in shared columns. A row of words gives its value all the room it needs and shortens the name.
+        var row=new Grid{Margin=new(0,3.5,0,3.5)};
+        row.ColumnDefinitions.Add(shown?new(){Width=GridLength.Auto,SharedSizeGroup="name"}:new());row.ColumnDefinitions.Add(shown?new():new(){Width=GridLength.Auto});
+        row.ColumnDefinitions.Add(shown?new(){Width=GridLength.Auto,SharedSizeGroup="value"}:new(){Width=GridLength.Auto});
         var label=LookText(meter?WidgetLook.Short(id):Localization.Text(CustomWidgetCatalog.Blocks.First(block=>block.Id==id).Caption),11,ink,FontWeights.Bold);
         label.Margin=new(0,0,10,0);label.VerticalAlignment=VerticalAlignment.Center;label.Visibility=definition.ShowLabels?Visibility.Visible:Visibility.Collapsed;
         var value=LookText("—",11,ink,FontWeights.Bold);value.TextAlignment=TextAlignment.Right;value.VerticalAlignment=VerticalAlignment.Center;value.Margin=new(10,0,0,0);

@@ -64,6 +64,13 @@ internal static class WidgetLookTests
         var lines=CompactWidgetStyleTests.Descendants(clock).OfType<TextBlock>().Where(text=>text.Visibility==Visibility.Visible).ToArray();
         test("A clock shows the time and the day without its name",lines.Length==2&&lines[0].FontSize==40&&lines.All(line=>line.Text.Length>0&&line.Text!="Часы"));
 
+        var words=CustomWidgetBuilderPreview.Card(new Settings(),new CustomWidgetDefinition{Name="Сеть",Blocks=["network","upload","uptime"],Background="Dark"});Arrange(words,220);
+        test("Speeds and the uptime are never cut off",CompactWidgetStyleTests.Descendants(words).OfType<TextBlock>().Where(text=>AutomationProperties.GetAutomationId(text).StartsWith("custom-widget-value:",StringComparison.Ordinal)).All(text=>
+        {
+            var free=new TextBlock{Text=text.Text,FontSize=text.FontSize,FontFamily=text.FontFamily,FontWeight=text.FontWeight};free.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
+            return text.ActualWidth>=free.DesiredSize.Width-1;
+        }));
+
         var note=new TextBlock();WidgetLook.NoteText(note,"Покупки\r\nМолоко, хлеб","Sheet");
         test("A note shows its first line as the title",note.Inlines.OfType<Run>().Select(run=>run.Text).SequenceEqual(new[]{"Покупки","\nМолоко, хлеб"})&&note.Inlines.OfType<Run>().First().FontWeight==FontWeights.Bold);
     }

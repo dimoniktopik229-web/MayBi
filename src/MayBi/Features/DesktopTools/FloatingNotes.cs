@@ -262,10 +262,12 @@ internal sealed class FloatingNoteWindow:StableWindow
         if(!own)
         {
             WidgetLook.PaintTheme(surface,18);editor.Opacity=1;display.Visibility=Visibility.Collapsed;pin.Opacity=close.Opacity=1;header.Background=null;
-            editor.CaretBrush=null;MayFinderAppearance.Apply(body);return;
+            editor.CaretBrush=null;editor.ClearValue(Control.FontFamilyProperty);editor.ClearValue(Control.VerticalContentAlignmentProperty);MayFinderAppearance.Apply(body);return;
         }
         WidgetLook.Paint(surface,WidgetLook.NoteBackground(look));
         var ink=WidgetLook.NoteInk(look);editor.Foreground=editor.CaretBrush=ink;editor.Background=Brushes.Transparent;
+        // The text keeps its place and letters when a click turns it into the editor.
+        editor.FontFamily=IslandMockupStyle.Font;editor.VerticalContentAlignment=VerticalAlignment.Top;
         foreach(var button in new[]{pin,close}){button.Foreground=ink;button.Background=button.BorderBrush=Brushes.Transparent;}
         close.Content=Icons.Create("x",11,ink);display.Effect=WidgetLook.Halo(WidgetLook.NoteBackground(look));
         ShowText();

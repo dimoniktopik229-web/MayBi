@@ -41,7 +41,7 @@ internal sealed partial class MayFinderEdgeMonitoring
         // Several drives look the same, so every drive except C: carries its letter.
         if(id.Length>5&&MayFinderMonitoringPlacement.IsCapacity(id))
         {
-            var letter=UI.Text(id[5..6],8,ink);letter.FontWeight=FontWeights.Bold;letter.Margin=new(0,3,5,0);
+            var letter=UI.Text(id[5..6],8,ink);letter.FontFamily=IslandMockupStyle.Font;letter.FontWeight=FontWeights.Bold;letter.Margin=new(0,3,5,0);
             letter.HorizontalAlignment=HorizontalAlignment.Right;letter.VerticalAlignment=VerticalAlignment.Top;body.Children.Add(letter);
         }
         body.Children.Add(new Border{CornerRadius=new(TileRadius),BorderThickness=new((move?1.2:.8)/scale),IsHitTestVisible=false,
@@ -62,7 +62,7 @@ internal sealed partial class MayFinderEdgeMonitoring
         var surface=(FrameworkElement)button.Content;button.Content=null;
         bool contrast=Accessibility.HighContrast;
         var caption=UI.Text("—",10.5,contrast?SystemColors.WindowTextBrush:Brushes.White);
-        caption.FontWeight=FontWeights.Bold;caption.Margin=new(0);caption.TextWrapping=TextWrapping.NoWrap;
+        caption.FontFamily=IslandMockupStyle.Font;caption.FontWeight=FontWeights.Bold;caption.Margin=new(0);caption.TextWrapping=TextWrapping.NoWrap;
         if(!contrast)caption.Effect=new DropShadowEffect{Color=Colors.Black,Opacity=.95,BlurRadius=4,ShadowDepth=0};
         MayFinderAppearance.Preserve(caption);
         AutomationProperties.SetAutomationId(caption,"MonitoringCaption");

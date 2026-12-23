@@ -78,6 +78,9 @@ internal static class WidgetLookPreviewDiagnostics
             await Task.Delay(300);var note=service.Windows.First();note.UpdateLayout();
             check("The live note took the look "+look,note.Look==look&&note.IsVisible);
             StartVisualDiagnostics.Save(note,Path.Combine(directory,"live-note-"+look.ToLowerInvariant()+".png"),2);
+            note.Activate();note.FocusEditor();await Task.Delay(200);note.UpdateLayout();
+            StartVisualDiagnostics.Save(note,Path.Combine(directory,"live-note-"+look.ToLowerInvariant()+"-editing.png"),2);
+            System.Windows.Input.Keyboard.ClearFocus();await Task.Delay(100);
         }
         rail.Hide();
     }

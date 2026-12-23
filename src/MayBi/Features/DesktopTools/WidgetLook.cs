@@ -97,7 +97,7 @@ internal static class WidgetLook
     // The first line of a note is its title.
     internal static void NoteText(TextBlock target,string text,string look)
     {
-        var ink=NoteInk(look);target.Inlines.Clear();
+        var ink=NoteInk(look);target.FontFamily=IslandMockupStyle.Font;target.Inlines.Clear();
         string[] lines=(text??"").Replace("\r","").Split('\n',2);
         target.Inlines.Add(new Run(lines[0]){FontWeight=FontWeights.Bold,Foreground=ink});
         if(lines.Length>1)target.Inlines.Add(new Run("\n"+lines[1]){Foreground=ink});
