@@ -10,3 +10,4 @@
 - Движок сцен (`tools/workshop-scene-live/main.cpp`, `WorkshopSceneFrames.cs`) принимает только размер, частоту до 120 и свойства сцены: сглаживания, детализации, свечения, отражений, звука, музыки и мыши в нём нет, для них нужна новая версия движка.
 - Оконные игры и игровой режим ставят живые обои на паузу своим ключом `WallpaperPauseGames`; старый профиль берёт его значение из `WallpaperPauseFullscreen` (`WallpaperSettings.cs`).
 - Свойства сцены на лету: MayBi задаёт `MAYBI_SCENE_LIVE`, движок отвечает в stderr «MayBi live: applied/reload N»; часть движка лежит в `tools/workshop-scene-live/patches/`, до новой пре-версии движка сцена перезапускается, как раньше.
+- Установленные программы ищет один `SharedAppCatalog.Current` (библиотека, Пуск, окно выбора): старый список виден сразу, новый приходит следом. Значки читаются через `ShellWorker.Run(IconLane(путь), …)`: у каждого диска свой поток (`AppCatalog.cs`, `AppIconCache.cs`).
