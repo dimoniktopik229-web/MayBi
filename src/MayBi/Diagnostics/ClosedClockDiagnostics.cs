@@ -71,6 +71,29 @@ internal static class ClosedClockDiagnostics
             var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bmp));using(var file=File.Create(Path.Combine(directory,$"closed-weather-settings-{position.ToLowerInvariant()}-{width:0}.png")))encoder.Save(file);
         }
         s.WeatherOnClosed=false;
+        // Quiet hours: a moon and their end in the place of the clock, and the clock again when music plays or they are off.
+        var quiet=Field<StackPanel>("quietMark");int hour=DateTime.Now.Hour;string ends=(hour+9)%24+":00";
+        async Task Settle(){app.ChangeSettings();island.Collapse();for(int i=0;i<3;i++){await Task.Delay(120);app.PublishUpdate(RuntimeChange.All);island.UpdateLayout();}}
+        s.QuietHours=true;s.QuietStart=hour;s.QuietEnd=(hour+9)%24;
+        foreach(double width in new[]{228d,400d})
+        foreach(string position in Settings.ClosedClockPositions)
+        {
+            s.Width=width;s.ClosedClockPosition=position;await Settle();string name=position+"/"+width;
+            check("Quiet hours stand in the place of the clock "+name,quiet.IsVisible&&!clock.IsVisible&&!date.IsVisible);
+            check("Quiet hours name their end "+name,quiet.Children.Count==2&&((TextBlock)quiet.Children[1]).Text.EndsWith(ends,StringComparison.Ordinal));
+            if(quiet.IsVisible)
+            {
+                var q=Bounds(quiet);double full=((FrameworkElement)quiet.Children[0]).ActualWidth+8+((TextBlock)quiet.Children[1]).ActualWidth;
+                check($"Quiet hours are not cut {name} ({full:0.0} of {q.Width:0.0})",full<=q.Width+.5&&q.Left>=dockLeft(width)&&q.Right<=island.ActualWidth/2+width/2);
+                var head=Field<Border>("assistantHeaderSpace");if(head.IsVisible)check("Quiet hours keep clear of the character "+name,q.Right<=Bounds(head).Left+.5);
+            }
+            Capture($"closed-quiet-{position.ToLowerInvariant()}-{width:0}");
+        }
+        double dockLeft(double width)=>island.ActualWidth/2-width/2;
+        s.ClosedMediaContent="Waveform";await Settle();check("Music brings the clock back during quiet hours",clock.IsVisible&&!quiet.IsVisible);
+        s.ClosedMediaContent="None";s.QuietHours=false;await Settle();check("The clock returns when quiet hours are off",clock.IsVisible&&!quiet.IsVisible);
+        s.NotificationsSnoozedUntil=DateTimeOffset.Now.AddMinutes(15);await Settle();check("A pause also shows its end",quiet.IsVisible);
+        s.NotificationsSnoozedUntil=null;await Settle();check("The clock returns after the pause",clock.IsVisible&&!quiet.IsVisible);
         // Exercise the shared glass theme separately from the placement matrix above.
         // RenderTargetBitmap captures WPF content, not the separate native backdrop.
         s.MayFinderStyle="Glass";s.CollapsedSameColor=null;s.Width=400;s.ClosedClockPosition="Left";s.ClosedMediaContent="None";

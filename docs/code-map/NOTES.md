@@ -10,3 +10,4 @@
 - Движок сцен (`tools/workshop-scene-live/main.cpp`, `WorkshopSceneFrames.cs`) принимает только размер, частоту до 120 и свойства сцены: сглаживания, детализации, свечения, отражений, звука, музыки и мыши в нём нет, для них нужна новая версия движка.
 - Оконные игры и игровой режим ставят живые обои на паузу своим ключом `WallpaperPauseGames`; старый профиль берёт его значение из `WallpaperPauseFullscreen` (`WallpaperSettings.cs`).
 - Свойства сцены на лету: MayBi задаёт `MAYBI_SCENE_LIVE`, движок отвечает в stderr «MayBi live: applied/reload N»; часть движка лежит в `tools/workshop-scene-live/patches/`, до новой пре-версии движка сцена перезапускается, как раньше.
+- «Тихо до …» на закрытом острове (`IdleDock.cs`, `RefreshQuietMark`) встаёт на место часов, только пока остров свободен; время конца считает `NotificationPolicy.QuietUntil`. Ключ текста общий со страницей «Уведомления».

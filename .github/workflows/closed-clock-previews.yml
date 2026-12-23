@@ -46,7 +46,7 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'previews'
-          Get-ChildItem -Path $out -Filter 'closed-weather-*.png' -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+          Get-ChildItem -Path (Join-Path $out '*') -Include 'closed-weather-*.png','closed-quiet-*.png' -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
             $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
             Write-Output "PREVIEW-BEGIN $($_.Name)"
             for ($i = 0; $i -lt $text.Length; $i += 3000) { Write-Output ("PREVIEW|" + $text.Substring($i, [Math]::Min(3000, $text.Length - $i))) }

@@ -2733,6 +2733,7 @@
   "Quick note": "Краткое примечание",
   "Quick notes": "Быстрые заметки",
   "Quiet hours": "Тихие часы",
+  "Quiet until {0}¦island": "Тихо до {0}",
   "Quiet hours end": "Конец тихих часов",
   "Quiet hours silence May Ai notifications and completion sounds. A matching start and end disables the schedule. Windows notifications from other apps are unaffected.": "Тихие часы, тишина уведомлений May Ai и звуки завершения. Совпадение начала и конца отключает расписание. Уведомления Windows от других приложений не затрагиваются.",
   "Quiet hours start": "Начало тихих часов",
