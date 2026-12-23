@@ -40,6 +40,8 @@ jobs:
           Write-Output "exit: $($p.ExitCode)"
           Get-ChildItem -Path $out -ErrorAction SilentlyContinue | ForEach-Object { Write-Output $_.Name }
           Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 40
+          $failed = @(Select-String -Path (Join-Path $out 'integration-report.txt') -Pattern '^FAIL' -ErrorAction SilentlyContinue)
+          if ($failed.Count -gt 0) { $failed | ForEach-Object { Write-Output $_.Line }; exit 1 }
       # The same pictures as text in the log, for reviewers whose network can reach the log but not artifact storage.
       - name: Print previews into the log
         if: always()
