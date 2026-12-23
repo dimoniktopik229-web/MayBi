@@ -51,7 +51,7 @@ public sealed partial class SettingsWindow
         new("FrameGlow","Frame glow","Desktop","A soft light along the top edge of the screen that flows around the island and the capsules.","frame glow edge top border ambient light ambilight neon outline island capsule aurora подсветка рамки рамка верхний край свечение эмбиент амбилайт неон обводка островок капсулы сияние"),
         new("Sounds","Sounds","Desktop","Short sounds for clicks, switches, notifications and the dock. Each one can be turned off.","sound sounds audio click tap switch toggle notification dock volume pack interface feedback звук звуки щелчок клик нажатие переключатель уведомление док громкость набор интерфейс"),
         new("Sandbox","Sandbox","Desktop","Make your own wallpapers from gradients, photos and shapes, with an effect on top.","sandbox playground create wallpaper gradient shapes песочница создать свои обои градиент фигуры"),
-        new("AI","May Ai","Assistant","Connect an AI provider and manage companion preferences.","ai may ai naby hermes gemini live voice provider api key chat model token ии-помощник наби")
+        new("AI","May Ai","Assistant","Connect an AI provider and manage companion preferences.","ai may ai hermes gemini live voice provider api key chat model token ии-помощник")
     };
     internal static SettingsCategory[] AuditCategories=>SettingsCategories;
     internal static string[] AuditSections(string id)=>CategorySections(id);

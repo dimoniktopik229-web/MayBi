@@ -108,7 +108,7 @@ UI.LocalizedName(choices,"Voice processing location");
             string modelId=asrModel.Text.Trim();
             setupHelp.Text=asrProtocol.SelectedItem as string=="WhisperCpp"
                 ?Localization.Text("Install whisper.cpp and download the matching multilingual model. Run whisper-server with that model on port 8080. Choosing a model here does not change the model loaded by whisper.cpp. For the exportable Python option, change ASR server type to OpenAI-compatible and URL to http://127.0.0.1:8178/v1/.")
-                :Localization.Text("Save the ASR server template below. In your Python environment, run:\npython -m pip install faster-whisper fastapi python-multipart uvicorn\npython naby-local-asr.py --model ")+modelId+Localization.Text(" --device cpu --compute-type int8\nThe model downloads on first use. A compatible CUDA setup can use --device cuda --compute-type int8_float16. Restart the server when changing its model.");
+                :Localization.Text("Save the ASR server template below. In your Python environment, run:\npython -m pip install faster-whisper fastapi python-multipart uvicorn\npython maybi-local-asr.py --model ")+modelId+Localization.Text(" --device cpu --compute-type int8\nThe model downloads on first use. A compatible CUDA setup can use --device cuda --compute-type int8_float16. Restart the server when changing its model.");
             if(tts.SelectedIndex!=0)setupHelp.Text+=Localization.Text("\nStart your TTS server separately. It must provide /audio/speech with WAV output; a standalone model file or Piper executable is not a server.");
         }
         asrModel.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,new TextChangedEventHandler((_,_)=>SetupHelp()));asrProtocol.SelectionChanged+=(_,_)=>SetupHelp();tts.SelectionChanged+=(_,_)=>SetupHelp();SetupHelp();
@@ -157,7 +157,7 @@ UI.LocalizedName(choices,"Voice processing location");
     {
         try
         {
-            var dialog=new Microsoft.Win32.SaveFileDialog{Title=Localization.Text("Save optional local ASR server template"),FileName="naby-local-asr.py",Filter="Python file (*.py)|*.py",AddExtension=true,DefaultExt=".py"};
+            var dialog=new Microsoft.Win32.SaveFileDialog{Title=Localization.Text("Save optional local ASR server template"),FileName="maybi-local-asr.py",Filter="Python file (*.py)|*.py",AddExtension=true,DefaultExt=".py"};
             if(dialog.ShowDialog(Window.GetWindow(this))!=true)return;
             using var stream=typeof(App).Assembly.GetManifestResourceStream("MayBi.LocalAsrServer")??throw new IOException("The setup template is unavailable.");using var reader=new StreamReader(stream);File.WriteAllText(dialog.FileName,reader.ReadToEnd());
             speechStatus.Text=Localization.Text("Template saved. Follow the commands above using the filename you saved. It binds to 127.0.0.1 only; models download on first use.");

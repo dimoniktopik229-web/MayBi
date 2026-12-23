@@ -196,7 +196,7 @@ public sealed partial class SettingsWindow
         Add("Where weather shows","Weather","Weather places","Where weather shows","погода на закрытом острове панель дождь предупреждение closed island rain warning");
         Add("Refresh weather","Weather","Weather today","Refresh weather","погода обновить прогноз по часам forecast hourly");
         Add("Weather temperature units","Weather","","Weather temperature units","suhu temperature celsius fahrenheit derajat");
-        Add("AI connection & API key","AI","AI companion","Chat provider","may ai naby hermes gemini provider api key endpoint model voice chat");
+        Add("AI connection & API key","AI","AI companion","Chat provider","may ai hermes gemini provider api key endpoint model voice chat");
         Add("Choose a chat model","AI","AI companion","Chat model","discover models paste manual ai model");
         Add("Voice setup & local models","AI","AI companion","Speech connection","asr tts microphone voice speech local hardware install model");
         Add("Wake word · hands-free voice","AI","AI companion","Wake word settings","wake word hands free hey may ai microphone paused resume listening");
