@@ -34,7 +34,7 @@ internal static class QuickMenuDiagnostics
             foreach(var style in new[]{"Glass","Dark","Light"})
             {
                 s.MayFinderStyle=style;Accessibility.Configure(s);Motion.Configure(s);
-                foreach(var (name,menu) in new[]{("island",OverlayWindow.BuildQuickMenu(app)),("dock",dock.BuildDockMenu()),("capsules",MayFinderWindow.BuildCapsuleQuickMenu(app))})
+                foreach(var (name,menu) in new[]{("island",OverlayWindow.BuildQuickMenu(app)),("dock",dock.BuildDockMenu()),("capsules",MayFinderWindow.BuildCapsuleQuickMenu(app)),("capsule-activity",MayFinderWindow.BuildCapsuleQuickMenu(app,true))})
                 {
                     menu.PlacementTarget=anchor;menu.Placement=PlacementMode.Bottom;menu.IsOpen=true;
                     await Task.Delay(320);menu.UpdateLayout();

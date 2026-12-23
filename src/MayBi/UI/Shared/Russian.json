@@ -10993,5 +10993,14 @@
   "Own cursor": "Мой курсор",
   "Choose a .cur, .ani or .png file.": "Выберите файл .cur, .ani или .png.",
   "This cursor file is empty or larger than 8 MB.": "Файл курсора пустой или больше 8 МБ.",
-  "Windows cannot read this cursor file.": "Windows не может прочитать этот файл курсора."
+  "Windows cannot read this cursor file.": "Windows не может прочитать этот файл курсора.",
+  "Move with the mouse": "Перемещать мышью",
+  "Return to the island": "Вернуть к острову",
+  "Capsule settings": "Настройки капсул",
+  "Capsule shape": "Форма капсул",
+  "Timer look": "Вид таймера",
+  "Scroll capsules with the wheel": "Листать колесом мыши",
+  "Move capsules with the mouse": "Перемещать капсулы мышью",
+  "Stick back to the island": "Прилипать обратно",
+  "Distance from the island": "Расстояние от острова"
 }

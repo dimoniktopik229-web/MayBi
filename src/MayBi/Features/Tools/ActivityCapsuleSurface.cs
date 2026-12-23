@@ -19,8 +19,9 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     internal const double CapsuleWidth=96,CapsuleHeight=36,Step=42;
     // Beside the island at the top edge the capsule takes its contour and height; four points of the two
     // shoulders overlap, so together they read as one shape. A capsule the person moved away stays round.
-    private const double JoinedWidth=116,JoinedMaximum=180,JoinedOverlap=4;
-    private bool joined;
+    // "Joined" is that contour; every other form of CapsuleForm wears the same paint on its own geometry.
+    private CapsuleForm? form;
+    private bool joined=>form is {Contour:true};
     private (Rect Island,Rect Work,bool Visible)? lastPlace;
     internal bool Joined=>joined;
     private readonly App app;
@@ -34,12 +35,16 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     private readonly TimerActivityButtons frontActions;
     private readonly CapsuleContent frontContent=new();
     private readonly List<CarouselCard> cards=new();
+    private double reelWidth=CapsuleWidth;
+    // Beside the island the open list hangs under the capsule, which stays in its place.
+    private bool hangs;
+    private int hanging=>hangs?1:0;
     private readonly StackPanel reelTrack=new(){Width=96,VerticalAlignment=VerticalAlignment.Top};
     private readonly Canvas viewport=new(){Width=96,Height=120,ClipToBounds=true,Background=Brushes.Transparent};
     private readonly TranslateTransform slide=new();
     private readonly Geometry frontContour=Frozen(new RectangleGeometry(new Rect(0,0,96,36),13,13));
     private Geometry reelContour=Geometry.Empty;
-    private (int Cards,double Slide,double Height)? contourKey;
+    private (int Cards,double Slide,double Height,double Width)? contourKey;
     private OutsideClick? outside;
     private readonly DispatcherTimer frontClickDelay=new(){Interval=TimeSpan.FromMilliseconds(System.Windows.Forms.SystemInformation.DoubleClickTime)};
     private Rect monitor=Rect.Empty;
@@ -60,7 +65,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     internal Window FrontWindow=>front;
     internal Window ReelWindow=>reel;
     internal bool SlideActive=>animating;
-    internal Rect[] VisibleCardBounds=>cards.Select((_,index)=>new Rect(0,index*Step+slide.Y,96,36)).Where(bounds=>new Rect(0,0,96,viewport.Height).Contains(bounds)).ToArray();
+    internal Rect[] VisibleCardBounds=>cards.Select((_,index)=>new Rect(0,index*Step+slide.Y,reelWidth,36)).Where(bounds=>new Rect(0,0,reelWidth,viewport.Height).Contains(bounds)).ToArray();
     private static readonly ControlTemplate captionTemplate=ButtonTemplate();
     private static T Frozen<T>(T value) where T:Freezable{value.Freeze();return value;}
     private static StableWindow Shell(Window owner,string title,double width,double height)=>new(){Owner=owner,Title=title,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,ShowInTaskbar=false,ShowActivated=false,Topmost=true,Width=width,Height=height};
@@ -68,17 +73,22 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     {
         this.app=app;this.hub=hub;this.reelState=reelState;this.ownerVisible=ownerVisible??(()=>owner.IsVisible&&owner.IsLoaded);
         front=Shell(owner,"MayBi activity capsule",96,36);reel=Shell(owner,"MayBi activity carousel",96,120);
-        drag=new(app,front,"activity",Moved,()=>joined?SurfaceBorder.CapsuleShoulderPadding+5:6);drag.Attach();
-        MayFinderGlass.Attach(front,13,()=>joined&&frontCard is SurfaceBorder hanging?hanging.Contour:frontContour);MayFinderGlass.Attach(reel,13,ReelContour);
+        drag=new(app,front,"activity",Moved){Whole=true};drag.Attach();
+        MayFinderGlass.Attach(front,13,()=>form!=null&&frontCard is SurfaceBorder hanging?hanging.Contour:frontContour);MayFinderGlass.Attach(reel,13,ReelContour);
         frontButton=UI.CaptionButton("Activity capsule",FrontClick);ConfigureButton(frontButton);frontButton.Content=frontContent.Body;
-        frontActions=new(frontButton,frontContent.ProgressLine){Compact=frontContent.Compact};frontCard=RoundedCard(frontActions.Body);front.Content=frontCard;((SurfaceBorder)frontCard).Beside=()=>app.Island?.CapsulePaint;reelTrack.RenderTransform=slide;viewport.Children.Add(reelTrack);reel.Content=viewport;
+        frontActions=new(frontButton,frontContent.ProgressLine,frontContent.Water){Compact=frontContent.Compact};frontCard=RoundedCard(frontActions.Body);front.Content=frontCard;((SurfaceBorder)frontCard).Beside=()=>form!=null?app.Island?.CapsulePaint:null;frontContent.Water.Shape=()=>((SurfaceBorder)frontCard).Contour;reelTrack.RenderTransform=slide;viewport.Children.Add(reelTrack);reel.Content=viewport;
         slide.Changed+=(_,_)=>{contourKey=null;if(reel.IsVisible)MayFinderGlass.QueueShape(reel);};
         foreach(var window in new[]{front,reel})
         {
             window.SourceInitialized+=(_,_)=>{var handle=new WindowInteropHelper(window).Handle;Native.SetWindowLong(handle,-20,Native.GetWindowLong(handle,-20)|0x08000080);};
-            window.PreviewMouseWheel+=(_,e)=>{Wheel(e.Delta);e.Handled=true;};
+            window.PreviewMouseWheel+=(_,e)=>{if(app.Settings.CapsuleWheel)Wheel(e.Delta);e.Handled=true;};
             window.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){CloseReel();e.Handled=true;}else if(e.Key is Key.Up or Key.Down){Cycle(e.Key==Key.Up?-1:1);e.Handled=true;}};
         }
+        front.MouseRightButtonUp+=(_,e)=>
+        {
+            if(e.Handled||QuickSettingsMenu.OwnedByControl(e.OriginalSource,front))return;
+            CloseReel();QuickSettingsMenu.Show(MayFinderWindow.BuildCapsuleQuickMenu(app,true),frontCard);e.Handled=true;
+        };
         frontClickDelay.Tick+=(_,_)=>{frontClickDelay.Stop();if(CanShow)ToggleReel();};
         frontButton.PreviewMouseLeftButtonDown+=(_,e)=>
         {
@@ -90,38 +100,50 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     }
     private void Moved()
     {
-        if(drag.Active)Join(false,CapsuleHeight);
-        // A cancelled drag, or one that ended where it began, goes back to the island.
-        else if(!drag.Placed&&lastPlace is {} last)Place(last.Island,last.Work,last.Visible);
+        if(drag.Active)
+        {
+            CloseReel();
+            if(form!=null)Wear(CapsuleForm.Free(app.Settings.CapsuleShape,form.IslandHeight));
+        }
+        else
+        {
+            // Brought back near its own place, the capsule returns to the island.
+            if(app.Settings.CapsuleSnap&&drag.Placed&&home is {} rest&&Math.Abs(front.Left-rest.X)<CapsuleForm.SnapDistance&&Math.Abs(front.Top-rest.Y)<CapsuleForm.SnapDistance)drag.Return();
+            // So does a cancelled drag, or one that ended where it began.
+            if(lastPlace is {} last)Place(last.Island,last.Work,last.Visible);
+        }
         if(reel.IsVisible)PositionReel();
     }
-    private void Join(bool value,double height)
+    private Point? home;
+    private void Wear(CapsuleForm? next)
     {
-        double width=value?frontContent.JoinedNeed():CapsuleWidth;
-        var card=(SurfaceBorder)frontCard;card.CornerRadius=new(value?app.Settings.Radius:13);
-        if(joined==value&&front.Width==width&&front.Height==height)return;
-        joined=value;front.Width=width;front.Height=height;card.Capsule=value;
-        frontContent.Join(value);frontActions.Join(value);
-        // The paint and the ink follow the island only while the capsule hangs beside it.
-        if(watchedIsland==null&&value&&app.Island?.CapsulePaint is {} island){watchedIsland=island;island.PaintChanged+=IslandPaintChanged;}
+        bool changed=form!=next;form=next;
+        frontContent.Wear(next);frontActions.Wear(next);
+        double width=next==null?CapsuleWidth:frontContent.Need(),height=next?.Height??CapsuleHeight;
+        var card=(SurfaceBorder)frontCard;
+        if(!changed&&front.Width==width&&front.Height==height)return;
+        card.CornerRadius=next==null?new(13):next.Corners(app.Settings.Radius);
+        front.Width=width;front.Height=height;card.Capsule=joined;
+        // The paint and the ink follow the island only while the capsule wears them.
+        if(watchedIsland==null&&next!=null&&app.Island?.CapsulePaint is {} island){watchedIsland=island;island.PaintChanged+=IslandPaintChanged;}
         RefreshIslandInk();
         card.InvalidateVisual();MayFinderGlass.QueueShape(front);
     }
     // One width for every kind; only a longer text, such as a line of a song, stretches the capsule.
-    private void FitJoined()
+    private void FitForm()
     {
-        if(!joined)return;
-        double width=frontContent.JoinedNeed();if(front.Width==width)return;
+        if(form==null)return;
+        double width=frontContent.Need();if(front.Width==width)return;
         front.Width=width;frontCard.InvalidateVisual();MayFinderGlass.QueueShape(front);
         // On the left of the island the far edge moves, not the near one.
         if(lastPlace is {} last)Place(last.Island,last.Work,last.Visible);
     }
     private IslandSurface? watchedIsland;
-    private void IslandPaintChanged(){if(disposed||!joined)return;RefreshIslandInk();frontCard.InvalidateVisual();}
+    private void IslandPaintChanged(){if(disposed||form==null)return;RefreshIslandInk();frontCard.InvalidateVisual();}
     private void RefreshIslandInk()
     {
-        frontCard.Opacity=joined&&!Accessibility.HighContrast?app.Island?.CapsulePaintOpacity??1:1;
-        var ink=joined&&!Accessibility.HighContrast?app.Island?.CapsuleInk:null;
+        frontCard.Opacity=form!=null&&!Accessibility.HighContrast?app.Island?.CapsulePaintOpacity??1:1;
+        var ink=form!=null&&!Accessibility.HighContrast?app.Island?.CapsuleInk:null;
         if(ReferenceEquals(ink,frontContent.IslandInk))return;
         frontContent.IslandInk=ink;publishedSnapshot=null;
         if(hub.ActivityRegistry.Front(app.Settings) is {} current)frontContent.Update(current);
@@ -136,10 +158,10 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         private Action? cancelAction;
         private bool interactive;
 
-        internal TimerActivityButtons(Button anchor,UIElement progressLine)
+        internal TimerActivityButtons(Button anchor,UIElement progressLine,UIElement water)
         {
             this.anchor=anchor;
-            Body.Children.Add(anchor);Body.Children.Add(progressLine);
+            Body.Children.Add(water);Body.Children.Add(anchor);Body.Children.Add(progressLine);
             toggle=Icons.Button("pause",Localization.Text("Pause"),()=>timer?.Toggle(),false,20);
             cancel=Icons.Button("x",Localization.Text("Cancel"),()=>cancelAction?.Invoke(),false,20);
             foreach(var button in new[]{toggle,cancel})
@@ -154,9 +176,10 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         }
 
         internal Action<bool>? Compact;
-        private bool joined;
-        internal void Join(bool value){joined=value;actions.Margin=new(0,0,value?SurfaceBorder.CapsuleShoulderPadding+4:4,0);Compact?.Invoke(value&&actions.Visibility==Visibility.Visible);Clear();}
-        private void Clear()=>anchor.Margin=actions.Visibility==Visibility.Visible?new Thickness(0,0,joined?SurfaceBorder.CapsuleShoulderPadding+46:44,0):new Thickness(0);
+        private CapsuleForm? form;
+        private double Edge=>form==null?4:Math.Max(4,form.Side-10);
+        internal void Wear(CapsuleForm? next){if(form==next)return;form=next;actions.Margin=new(0,0,Edge,0);ApplyVisibility();Compact?.Invoke(next!=null&&actions.Visibility==Visibility.Visible);Clear();}
+        private void Clear()=>anchor.Margin=actions.Visibility==Visibility.Visible?new Thickness(0,0,Edge+(form==null?40:42),0):new Thickness(0);
         internal void Update(MayBiActivity activity,bool enabled,string suffix="")
         {
             string previousTitle=toggle.ToolTip?.ToString()??"";
@@ -177,11 +200,12 @@ internal sealed class ActivityCapsuleSurface:IDisposable
 
         private void ApplyVisibility()
         {
-            bool show=interactive&&(Body.IsMouseOver||Body.IsKeyboardFocusWithin);
+            // A circle has room for its picture only.
+            bool show=interactive&&form is not {PictureOnly:true}&&(Body.IsMouseOver||Body.IsKeyboardFocusWithin);
             var visible=show?Visibility.Visible:Visibility.Collapsed;
             if(actions.Visibility==visible)return;
             actions.Visibility=visible;
-            Clear();Compact?.Invoke(show&&joined);
+            Clear();Compact?.Invoke(show&&form!=null);
         }
     }
     private static ControlTemplate ButtonTemplate()
@@ -194,8 +218,8 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     private static Border RoundedCard(UIElement child){var card=MayFinderAppearance.Card(child,13,false);card.Background=MayFinderAppearance.Capsule;card.Tag="MayFinderPreserve";if(card is SurfaceBorder glass)glass.Liquid="Capsules";return card;}
     private Geometry ReelContour()
     {
-        var key=(cards.Count,slide.Y,viewport.Height);if(contourKey==key)return reelContour;
-        var group=new GeometryGroup();for(int i=0;i<cards.Count;i++)group.Children.Add(new RectangleGeometry(new Rect(0,i*Step+slide.Y,96,36),13,13));
+        var key=(cards.Count,slide.Y,viewport.Height,reelWidth);if(contourKey==key)return reelContour;double round=form!=null?CapsuleHeight/2:13;
+        var group=new GeometryGroup();for(int i=0;i<cards.Count;i++)group.Children.Add(new RectangleGeometry(new Rect(0,i*Step+slide.Y,reelWidth,36),round,round));
         contourKey=key;return reelContour=Frozen(group);
     }
     internal bool ContainsScreenPoint(Point physical)
@@ -214,26 +238,34 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         private readonly TextBlock value=UI.Text("",13,MayFinderAppearance.Ink),detail=UI.Text("",9,MayFinderAppearance.Muted);
         private string icon="";
         private Brush? iconInk;
-        private bool highContrast,joined;
+        private bool highContrast;
+        private CapsuleForm? form;
+        private bool worn=>form!=null;
+        private bool pictureOnly=>form is {PictureOnly:true};
+        // How a running timer is drawn; other kinds keep their icon and line.
+        private string look="";
+        internal readonly CapsuleWater Water=new(){Visibility=Visibility.Collapsed};
         internal Brush? IslandInk;
         private readonly ActivityVisual wave=new(){WaveOnly=true,Width=48,Height=16,HorizontalAlignment=HorizontalAlignment.Right,Visibility=Visibility.Collapsed};
         private DispatcherTimer? waveTick;
         // The capsules are equally wide; only a longer text, such as a line of a song, stretches one.
-        internal double JoinedNeed()
+        internal double Need()
         {
+            if(form==null){ProgressLine.Width=CapsuleWidth-20;return CapsuleWidth;}
+            if(form.PictureOnly)return form.Height;
             if(!compact)
             {
                 // A new text marks only itself; without this the row would answer with the size of the previous one.
                 row.InvalidateMeasure();Body.InvalidateMeasure();
                 Body.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));Body.InvalidateMeasure();
                 // Two points of room: a rounded size a hair below the real one would cut the last letters.
-                need=Math.Clamp(Math.Ceiling((Body.DesiredSize.Width+2)/4)*4,JoinedWidth,JoinedMaximum);
+                need=Math.Clamp(Math.Ceiling((Body.DesiredSize.Width+2)/4)*4,form.Minimum,form.Maximum);
             }
-            ProgressLine.Width=joined?need-2*(SurfaceBorder.CapsuleShoulderPadding+10):CapsuleWidth-20;
+            ProgressLine.Width=Math.Max(0,need-2*form.LineInset);
             return need;
         }
         private readonly StackPanel row=new(){VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right};
-        private double need=JoinedWidth;
+        private double need;
         private bool compact;
         private string kind="";
         // While the pointer shows the timer buttons, the time alone stays beside them.
@@ -243,18 +275,18 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         }
         private void Arrange()
         {
-            double side=SurfaceBorder.CapsuleShoulderPadding;
-            Body.Margin=!joined?new(7,2,7,2):compact?new(side+4,0,0,0):new(side+14,0,side+14,0);
-            Body.HorizontalAlignment=!joined?HorizontalAlignment.Stretch:compact?HorizontalAlignment.Left:HorizontalAlignment.Center;
-            bool held=joined&&ContentSymbol.HoldsValue(icon);
+            Body.Margin=form==null?new(7,2,7,2):pictureOnly?new(0):compact?new(Math.Max(8,form.Side-10),0,0,0):new(form.Side,0,form.Side,0);
+            Body.HorizontalAlignment=!worn?HorizontalAlignment.Stretch:compact?HorizontalAlignment.Left:HorizontalAlignment.Center;
+            bool held=worn&&!pictureOnly&&ContentSymbol.HoldsValue(icon);
             // A line of a song needs the whole capsule, so it goes without an icon.
-            var width=kind=="lyrics"||joined&&compact?new GridLength(0):held?GridLength.Auto:new GridLength(joined?25:16);
+            var width=pictureOnly?GridLength.Auto:kind=="lyrics"&&!pictureOnly||look is "Drop" or "Line" or "Time"||worn&&compact?new GridLength(0):held?GridLength.Auto:new GridLength(worn?25:16);
             if(Body.ColumnDefinitions[0].Width!=width)Body.ColumnDefinitions[0].Width=width;
             ShowWave(kind=="music",held);
         }
         private void ShowWave(bool shown,bool held)
         {
-            wave.Width=joined?36:48;wave.Visibility=shown?Visibility.Visible:Visibility.Collapsed;value.Visibility=shown||held?Visibility.Collapsed:Visibility.Visible;
+            row.Visibility=pictureOnly?Visibility.Collapsed:Visibility.Visible;
+            wave.Width=worn?36:48;wave.Visibility=shown?Visibility.Visible:Visibility.Collapsed;value.Visibility=shown||held?Visibility.Collapsed:Visibility.Visible;
         }
         private void RunWave()
         {
@@ -272,15 +304,15 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             waveTick.Start();
         }
         // Like the closed island: the icon and the value side by side in the middle, the line near the bottom.
-        internal void Join(bool value)
+        internal void Wear(CapsuleForm? next)
         {
-            if(joined==value)return;joined=value;
-            double side=SurfaceBorder.CapsuleShoulderPadding;
-            ProgressLine.Margin=new(0,0,0,value?3:2);
-            detail.Visibility=value?Visibility.Collapsed:Visibility.Visible;this.value.MaxWidth=value?JoinedMaximum-4*side-(kind=="lyrics"?0:25):66;
-            this.value.FontWeight=value?FontWeights.SemiBold:FontWeights.Medium;
-            textOffset.Y=!value&&ProgressLine.Visibility==Visibility.Visible?-3:0;icon="";Arrange();
+            if(form==next)return;form=next;
+            ProgressLine.Margin=new(0,0,0,next!=null?3:2);
+            detail.Visibility=next!=null?Visibility.Collapsed:Visibility.Visible;value.MaxWidth=TextRoom;
+            value.FontWeight=next!=null?FontWeights.SemiBold:FontWeights.Medium;
+            textOffset.Y=next==null&&ProgressLine.Visibility==Visibility.Visible?-3:0;icon="";Arrange();
         }
+        private double TextRoom=>form==null?66:form.Maximum-2*form.Side-(kind=="lyrics"?0:25);
         internal CapsuleContent()
         {
             wave.IsVisibleChanged+=(_,_)=>RunWave();
@@ -301,23 +333,39 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             var accent=contrast?currentInk:paused?pausedInk:
                 settings!=null&&IslandInk==null&&!ThemePalette.UsesDefault(ThemeSurface.Capsules,settings)?ThemePalette.AccentBrush(ThemeSurface.Capsules,settings):currentInk;
             kind=MayBiActivityRegistry.Kind(activity.Id);
+            look=worn&&activity.Timer!=null&&activity.Progress.HasValue?settings?.TimerLook??"Ring":"";
             if(ReferenceEquals(accent,currentInk))accent=ContentSymbol.Tint(kind,currentInk);
             var glyph=ContentSymbol.Glyph(settings,activity);
             // The round capsule is too narrow for two rings.
-            if(!joined&&ContentSymbol.HoldsValue(glyph))glyph="settings-cpu";
+            if((!worn||pictureOnly)&&ContentSymbol.HoldsValue(glyph))glyph="settings-cpu";
+            // A circle keeps the ring for every look: without it nothing would show how much is left.
+            if(look=="Ring"||look.Length>0&&pictureOnly)glyph=CapsuleRing.Glyph;
             if(icon!=glyph||iconInk!=accent||highContrast!=contrast){icon=glyph;iconInk=accent;highContrast=contrast;Body.Children.RemoveAt(0);var symbol=ContentSymbol.Create(icon,joined?15:13,accent);symbol.VerticalAlignment=VerticalAlignment.Center;if(joined)symbol.HorizontalAlignment=HorizontalAlignment.Left;Body.Children.Insert(0,symbol);}
-            Arrange();if(joined)value.MaxWidth=JoinedMaximum-4*SurfaceBorder.CapsuleShoulderPadding-(kind=="lyrics"?0:25);
+            Arrange();if(worn)value.MaxWidth=TextRoom;
             if(value.Text!=activity.Value)value.Text=activity.Value;if(detail.Text!=activity.Detail)detail.Text=activity.Detail;
             double opacity=neighbor?.8:1;if(Body.Opacity!=opacity)Body.Opacity=ProgressLine.Opacity=opacity;
             if(value.Foreground!=currentInk)value.Foreground=currentInk;if(detail.Foreground!=currentMuted)detail.Foreground=currentMuted;
             double valueOpacity=paused?.85:1;if(value.Opacity!=valueOpacity)value.Opacity=valueOpacity;
-            var visibility=activity.Progress.HasValue?Visibility.Visible:Visibility.Collapsed;
-            if(ProgressLine.Visibility!=visibility){ProgressLine.Visibility=visibility;textOffset.Y=!joined&&visibility==Visibility.Visible?-3:0;}
+            var visibility=activity.Progress.HasValue&&!pictureOnly&&(look.Length==0||look=="Line")?Visibility.Visible:Visibility.Collapsed;
+            if(ProgressLine.Visibility!=visibility){ProgressLine.Visibility=visibility;textOffset.Y=!worn&&visibility==Visibility.Visible?-3:0;}
             var track=contrast?currentMuted:trackInk;if(progressTrack.Fill!=track)progressTrack.Fill=track;
             // The same line as on the island, unless the timer is paused.
             Brush line=contrast||paused||settings==null?accent:ThemePalette.ProgressBrush(settings);
             if(progressFill.Fill!=line)progressFill.Fill=line;
-            double progress=activity.Progress.GetValueOrDefault();if(progressScale.ScaleX!=progress)progressScale.ScaleX=progress;
+            double progress=activity.Progress.GetValueOrDefault();if(look!="Line"&&progressScale.ScaleX!=progress)progressScale.ScaleX=progress;
+            ShowTimer(1-progress,contrast||paused?accent:line,paused||contrast);
+        }
+        // The approved looks of a running timer: a ring, water, a line that brightens to its end, or the time alone.
+        private void ShowTimer(double left,Brush paint,bool plain)
+        {
+            if(Body.Children[0] is CapsuleRing ring){ring.Paint=paint;ring.Share=left;}
+            var water=look=="Drop"&&!pictureOnly?Visibility.Visible:Visibility.Collapsed;if(Water.Visibility!=water)Water.Visibility=water;
+            if(water==Visibility.Visible){Water.Paint=paint;Water.Share=left;}
+            bool line=look=="Line";if(line&&progressScale.ScaleX!=left)progressScale.ScaleX=left;double height=line?3:2;
+            if(ProgressLine.Height!=height){ProgressLine.Height=height;progressTrack.RadiusX=progressTrack.RadiusY=progressFill.RadiusX=progressFill.RadiusY=height/2;}
+            if(line&&!plain&&paint is SolidColorBrush solid)progressFill.Fill=CapsuleTimerPaint.Line(solid.Color);
+            var glow=line&&!plain&&!Motion.SimplifyEffects?CapsuleTimerPaint.Glow:null;if(!ReferenceEquals(ProgressLine.Effect,glow))ProgressLine.Effect=glow;
+            double size=look=="Time"?15:13;if(value.FontSize!=size*Accessibility.TextScale)Accessibility.SetFontSize(value,size);
         }
     }
     private sealed class CarouselCard
@@ -331,7 +379,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         internal CarouselCard(Action<string> select)
         {
             Button=UI.CaptionButton("Activity capsule",()=>select(Id));ConfigureButton(Button);Button.Height=36;Button.Content=Content.Body;
-            TimerActions=new(Button,Content.ProgressLine);Border=RoundedCard(TimerActions.Body);Border.Width=96;Border.Height=36;Border.Margin=new(0,0,0,6);
+            TimerActions=new(Button,Content.ProgressLine,Content.Water);Border=RoundedCard(TimerActions.Body);Content.Water.Shape=()=>((SurfaceBorder)Border).Contour;Border.Width=96;Border.Height=36;Border.Margin=new(0,0,0,6);
         }
     }
     private void RefreshAppearance()
@@ -356,7 +404,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         var appearance=(Accessibility.HighContrast,MayFinderAppearance.Ink,MayFinderAppearance.Muted);
         if(!force&&ReferenceEquals(publishedSnapshot,list)&&publishedSelection==activity.Id&&publishedAppearance==appearance&&(front.IsVisible||reel.IsVisible))return;
         publishedSnapshot=list;publishedSelection=activity.Id;publishedAppearance=appearance;if(app.DiagnosticMode)DiagnosticContentUpdates++;
-        frontContent.Update(activity);FitJoined();
+        frontContent.Update(activity);FitForm();
         frontActions.Update(activity,true);
         string frontDescription=activity.Tooltip??activity.Detail;
         if(frontTitle!=activity.Title||frontValue!=activity.Value||frontCaption.Length==0||frontDetail!=frontDescription)
@@ -378,11 +426,18 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         if(!drag.Active)
         {
             bool beside=app.Settings.Preset=="Mac"&&app.Settings.DockEdge=="Top"&&!drag.Placed&&Math.Abs(island.Top-work.Top)<3;
-            Join(beside,beside?island.Height:CapsuleHeight);
+            if(hangs!=beside){CloseReel();hangs=beside;}
+            Wear(app.Settings.Preset!="Mac"?null:beside?CapsuleForm.Beside(app.Settings.CapsuleShape,island.Height):CapsuleForm.Free(app.Settings.CapsuleShape,island.Height));
         }
         var placement=PowerDropPlacement.Place(island,work,1);positioned=placement!=null;if(placement==null){observedVisibility=false;HideWindows();return;}
         var bounds=placement.Value.Bounds;double top=bounds.Y+(bounds.Height-36)/2;
-        var rest=joined?new Point(placement.Value.Left?island.Left+JoinedOverlap-frontContent.JoinedNeed():island.Right-JoinedOverlap,island.Top):new Point(bounds.X,top);
+        var rest=new Point(bounds.X,top);
+        if(app.Settings.Preset=="Mac"&&app.Settings.DockEdge=="Top"&&Math.Abs(island.Top-work.Top)<3)
+        {
+            var place=CapsuleForm.Beside(app.Settings.CapsuleShape,island.Height);double gap=place.Gap(app.Settings.CapsuleGap);
+            rest=new(placement.Value.Left?island.Left-gap-front.Width:island.Right+gap,island.Top+place.Top);
+        }
+        home=rest;
         var target=drag.Place(rest,work);
         if(front.Left!=target.X)front.Left=target.X;if(front.Top!=target.Y)front.Top=target.Y;
         // Island motion moves the owned window without republishing its content.
@@ -391,9 +446,9 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     }
     private void PositionReel()
     {
-        if(monitor.IsEmpty)return;double left=Math.Clamp(front.Left+(front.Width-96)/2,monitor.Left,Math.Max(monitor.Left,monitor.Right-96));if(reel.Left!=left)reel.Left=left;
+        if(monitor.IsEmpty)return;double left=Math.Clamp(front.Left+(front.Width-reelWidth)/2,monitor.Left,Math.Max(monitor.Left,monitor.Right-reelWidth));if(reel.Left!=left)reel.Left=left;
         // Unfold at the front capsule rather than drawing the selected activity twice.
-        double top=Math.Clamp(front.Top+(front.Height-36)/2-selectedReelRow*Step,monitor.Top,Math.Max(monitor.Top,monitor.Bottom-reel.Height));if(reel.Top!=top)reel.Top=top;
+        double top=Math.Clamp(hanging>0?front.Top+front.Height+Step-CapsuleHeight:front.Top+(front.Height-36)/2-selectedReelRow*Step,monitor.Top,Math.Max(monitor.Top,monitor.Bottom-reel.Height));if(reel.Top!=top)reel.Top=top;
     }
     internal void ToggleReel(){if(reel.IsVisible)CloseReel();else OpenReel();}
     private void FrontClick()
@@ -409,9 +464,9 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     }
     internal void OpenReel()
     {
-        if(disposed||reel.IsVisible||!CanShow)return;var list=hub.ActivityRegistry.OrderedSnapshot(app.Settings);if(list.Length==0)return;
+        if(disposed||reel.IsVisible||!CanShow)return;var list=hub.ActivityRegistry.OrderedSnapshot(app.Settings);if(list.Length<=hanging)return;
         frontClickDelay.Stop();
-        opening=true;reelState(true);RenderReel(0,list);PositionReel();reel.Show();front.Hide();MayFinderGlass.Apply(reel);
+        opening=true;reelState(true);RenderReel(0,list);PositionReel();reel.Show();if(hanging==0)front.Hide();MayFinderGlass.Apply(reel);
         outside=app.DiagnosticMode?null:new OutsideClick(reel,CloseReel,point=>MayFinderGlass.Contains(reel,point),additionalScreenArea:ContainsScreenPoint);opening=false;
         // Both windows are WS_EX_NOACTIVATE so opening the carousel never steals focus; only assistive technology (which needs a focus target) activates it.
         if(!app.DiagnosticMode&&System.Windows.Automation.Peers.AutomationPeer.ListenerExists(System.Windows.Automation.Peers.AutomationEvents.AutomationFocusChanged)){reel.Activate();cards.FirstOrDefault(card=>AutomationProperties.GetItemStatus(card.Button)==Localization.Text("Selected"))?.Button.Focus();}
@@ -451,17 +506,17 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     }
     private void RenderReel(int direction,MayBiActivity[]? snapshot=null)
     {
-        var list=snapshot??hub.ActivityRegistry.OrderedSnapshot(app.Settings);if(list.Length==0){CloseReel();return;}
-        int current=FrontIndex(list);
+        var list=snapshot??hub.ActivityRegistry.OrderedSnapshot(app.Settings);if(list.Length<=hanging){CloseReel();return;}
+        int skip=hanging,current=FrontIndex(list);
         bool namedTimers=list.Any(activity=>activity.Timer!=null);
         int maximum=namedTimers?Math.Clamp(app.Session.NamedTimerVisibleRows,1,3):3;
         int availableRows=monitor.IsEmpty?maximum:Math.Max(1,(int)Math.Floor((monitor.Height+6)/Step));
-        int visible=Math.Min(Math.Min(maximum,availableRows),list.Length);
+        int visible=Math.Max(1,Math.Min(Math.Min(maximum,availableRows),list.Length)-skip);
         bool circular=list.Length>=3||namedTimers&&list.Length>1;
         int count=circular?5:list.Length;
         bool structural=cards.Count!=count;
-        int row=visible==3?1:0;
-        double rest=circular?(row-2)*Step:0;
+        int row=skip==0&&visible==3?1:0;
+        double rest=(circular?(row-2)*Step:0)-skip*Step;
         bool changedRest=rest!=reelRest;
         reelRest=rest;selectedReelRow=row;
         bool orderChanged=renderedOrder.Length!=list.Length;
@@ -477,8 +532,8 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         for(int i=0;i<count;i++)
         {
             int offset=circular?i-2:i;var activity=list[(current+offset+list.Length*4)%list.Length];var card=cards[i];bool center=offset==0;
-            card.Content.Update(activity,!center);
-            bool shown=circular?offset>=-row&&offset<visible-row:i<visible;
+            card.Content.Wear(form==null?null:CapsuleForm.Row);card.Content.IslandInk=frontContent.IslandInk;card.Content.Update(activity,!center);
+            bool shown=circular?offset>=skip-row&&offset<visible+skip-row:i>=skip&&i<visible+skip;
             card.TimerActions.Update(activity,shown,":"+offset);
             bool changedCaption=card.Title!=activity.Title||card.Value!=activity.Value||card.Caption.Length==0;
             if(changedCaption){card.Title=activity.Title;card.Value=activity.Value;card.Caption=activity.Title+" · "+activity.Value;UI.Named(card.Button,card.Caption);}
@@ -489,6 +544,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             card.Button.Focusable=shown;
             if(card.Offset!=offset){card.Offset=offset;AutomationProperties.SetItemStatus(card.Button,Localization.Text(center?"Selected":"Not selected"));}
         }
+        FitReel();
         if(restoreFocus)cards.FirstOrDefault(card=>card.Offset==0)?.Button.Focus();
         if(direction!=0&&!orderChanged&&circular&&Motion.Enabled&&!Motion.SimplifyEffects)
         {
@@ -497,6 +553,19 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             slide.Y=rest;slide.BeginAnimation(TranslateTransform.YProperty,animation);
         }
         if(structural||direction!=0)MayFinderGlass.QueueShape(reel);
+    }
+    // Every row is as wide as the widest one, and wears the island like the capsule above.
+    private void FitReel()
+    {
+        double width=form==null?CapsuleWidth:Math.Max(CapsuleWidth,cards.Max(card=>card.Content.Need()));
+        foreach(var card in cards)
+        {
+            var surface=(SurfaceBorder)card.Border;surface.Beside??=()=>form!=null?app.Island?.CapsulePaint:null;
+            var corners=new CornerRadius(form==null?13:CapsuleHeight/2);if(surface.CornerRadius!=corners){surface.CornerRadius=corners;surface.InvalidateVisual();}
+            if(surface.Width!=width)surface.Width=width;
+        }
+        if(reelWidth==width)return;
+        reelWidth=width;reel.Width=viewport.Width=reelTrack.Width=width;contourKey=null;if(reel.IsVisible){PositionReel();MayFinderGlass.QueueShape(reel);}
     }
     private void HideWindows(){publishedSnapshot=null;CloseReel(false);if(front.IsVisible)front.Hide();}
     internal void Hide(){observedVisibility=null;HideWindows();}
