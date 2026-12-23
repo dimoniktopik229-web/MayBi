@@ -134,6 +134,19 @@ internal static class AttentionPreviewDiagnostics
             CaptureElement(pictures,directory,"spark-0-examples");
             foreach(var (id2,shown) in SparkScreens.Examples){overlay.DiagnosticSparkScreen(shown);CaptureIsland(overlay,directory,"spark-1-island-"+id2.ToLowerInvariant());}
             overlay.DiagnosticSparkScreen(default);
+
+            // 7. Sensor tiles on the open Status page: as they come, then every way to show them.
+            overlay.Reveal(false);await Task.Delay(900);
+            overlay.DiagnosticSensors();await Task.Delay(700);
+            CaptureIsland(overlay,directory,"sensors-0-status-page");
+            overlay.Collapse();await Task.Delay(700);
+            var tiles=new WrapPanel{Width=520,Margin=new(12)};int tone=0;
+            foreach(string sensorId in MonitorSensors.Ids)foreach(string show in MonitorSensors.Shows(sensorId))
+            {
+                var look=new Settings();var sensor=MonitorSensors.Edit(look,sensorId);sensor.Show=show;if(show==MonitorSensors.Shows(sensorId)[^1])sensor.Color=MonitorSensors.Colors[tone++%MonitorSensors.Colors.Length];
+                var tile=SensorTile.Preview(look,sensorId);tile.Margin=new(6);tiles.Children.Add(tile);
+            }
+            CaptureElement(tiles,directory,"sensors-1-every-look");
         }
         finally
         {
