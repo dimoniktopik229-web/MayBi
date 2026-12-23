@@ -1,0 +1,37 @@
+Application, folder, or URL
+Brightness
+Detail delay
+Dimming strength
+Fade duration
+File manager
+Focus session
+Forecast source
+Glass clock
+Hover delay
+Network and disks
+Now playing
+Pinned window border color
+Pinned window border colorblue
+Pinned window border colorgreen
+Pinned window border colorred
+Power and uptime
+Preview on hover
+Shortcuts
+Show Восстановить пространство
+Show Запись экрана
+Show Обмен с телефоном
+Show Обратный отсчёт питания
+Show Таймер события
+Stopwatch
+Swipe distance
+System monitor
+To-do
+Today at a glance
+Tucked edge height
+Update MayBi automatically
+Use essentials
+Use MayBi accent
+Volume step
+Weather city
+Weather temperature units
+Двойное нажатие
