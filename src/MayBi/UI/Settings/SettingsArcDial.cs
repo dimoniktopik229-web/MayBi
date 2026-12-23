@@ -49,6 +49,8 @@ internal sealed class ArcDial:Slider
         SnapsToDevicePixels=true;
         ShowDial();
         Loaded+=(_,_)=>ShownValue=Value;
+        // The filled part and the knob are drawn by hand, so they follow the switch above only when drawn again.
+        IsEnabledChanged+=(_,_)=>InvalidateVisual();
     }
 
     internal void ShowDial()
