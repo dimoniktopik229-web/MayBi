@@ -34,7 +34,7 @@ public sealed partial class OverlayWindow
     internal bool ClosedProgressActive=>app.Progress?.Any==true&&app.Notifications.Current==null&&!FeedbackVisible&&!ClosedVoiceActivity&&ActiveCountdown()==null;
     internal string ClosedProgressText=>ClosedTransferText(app.Progress?.Operations??Array.Empty<ProgressOperation>());
     internal double ProgressStripValue=>progressFill.RenderTransform is ScaleTransform scale?scale.ScaleX:0;
-    internal bool ProgressStripVisible=>progressTrack.Visibility==Visibility.Visible;
+    internal bool ProgressStripVisible=>progressTrack.Visibility==Visibility.Visible||feedbackMeter.Visibility==Visibility.Visible;
     private bool ProgressPeekWanted=>app.Progress?.Any==true;
     // While something is transferring (or has just ended), hovering shows the transfers alone.
     // A paused list, a file drag or an automatic preview keeps the normal deck.
@@ -69,7 +69,7 @@ public sealed partial class OverlayWindow
     {
         progressIcon=Icons.Create("downloads",15);progressIcon.Margin=new(0,0,8,0);progressIcon.VerticalAlignment=VerticalAlignment.Center;progressIcon.Visibility=Visibility.Collapsed;progressIcon.IsHitTestVisible=false;
         header.Children.Add(progressIcon);
-        progressTrack.Child=progressFill;visuals.Children.Add(progressTrack);progressBar=new(progressFill);
+        progressTrack.Child=progressFill;visuals.Children.Add(progressTrack);progressBar=new(progressFill);visuals.Children.Insert(0,feedbackMeter);visuals.Children.Add(feedbackDevice);
     }
     // Called on the UI thread whenever the list of transfers or their values change.
     internal void RefreshProgress()
@@ -118,10 +118,15 @@ public sealed partial class OverlayWindow
             next.Margin=progressIcon.Margin;next.VerticalAlignment=VerticalAlignment.Center;next.IsHitTestVisible=false;next.Visibility=progressIcon.Visibility;
             header.Children.RemoveAt(index);header.Children.Insert(index,next);progressIcon=next;
         }
-        progressIcon.Visibility=closed?Visibility.Visible:Visibility.Collapsed;
+        bool device=feedback&&feedbackKind==FeedbackKind.Device;
+        feedbackDevice.Visibility=device?Visibility.Visible:Visibility.Collapsed;feedbackDevice.Height=app.Settings.Height;
+        string look=feedback&&!device?IslandFeedbackLook.For(app.Settings):IslandFeedbackLook.Line;
+        if(look==IslandFeedbackLook.Line)feedbackMeter.Hide();
+        progressIcon.Visibility=closed&&!device?Visibility.Visible:Visibility.Collapsed;
         if(closed&&Math.Abs(progressIcon.Margin.Left-activity.Margin.Left)>.5)progressIcon.Margin=new(activity.Margin.Left,0,8,0);
-        progressTrack.Visibility=closed?Visibility.Visible:Visibility.Collapsed;
-        if(!closed||head==null&&!feedback)return;
+        progressTrack.Visibility=closed&&!device&&look==IslandFeedbackLook.Line?Visibility.Visible:Visibility.Collapsed;
+        if(device&&noticeEdge!=null)noticeEdge.Visibility=Visibility.Collapsed;
+        if(!closed||device||head==null&&!feedback)return;
         progressTrack.Background=UI.Brush("#26FFFFFF");progressFill.Background=StateBrush(feedback?ProgressOperationState.Running:head!.State);
         // The Spark pet sits at the right edge and covers the full height, so the line stops before it.
         // On the left the line starts under the icon.
@@ -129,6 +134,14 @@ public sealed partial class OverlayWindow
         reserve=Math.Max(inset,reserve);
         progressTrack.Width=Math.Max(24,ClosedContentWidth-start-reserve);progressFill.Width=progressTrack.Width;
         progressTrack.Margin=new(0,Math.Max(0,app.Settings.Height-5),reserve-start,0);
+        if(look!=IslandFeedbackLook.Line)
+        {
+            double height=app.Settings.Height;var contour=surface.Contour.Bounds;
+            double left=(visuals.ActualWidth-ClosedContentWidth)/2+start+IslandFeedbackMeter.IconGap;
+            var place=look==IslandFeedbackLook.Fill?contour:new Rect(left,0,Math.Max(24,ClosedContentWidth-start-IslandFeedbackMeter.IconGap-reserve-IslandFeedbackMeter.NumberPlace),height);
+            if(!place.IsEmpty)feedbackMeter.Show(look,place,ThemePalette.ProgressBrush(app.Settings).Color,feedbackLevel);
+            if(noticeEdge!=null)noticeEdge.Visibility=Visibility.Collapsed;return;
+        }
         if(feedback){progressBar?.Set(feedbackLevel);if(noticeEdge!=null)noticeEdge.Visibility=Visibility.Collapsed;return;}
         var running=operations.Where(o=>o.State==ProgressOperationState.Running).ToArray();
         var (fraction,_)=ProgressText.Combined(head!.State==ProgressOperationState.Running?running:new[]{head});

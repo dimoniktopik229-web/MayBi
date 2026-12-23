@@ -345,6 +345,8 @@
   "VolumeIndicatorStyle": "Seam",
   "ReplaceSystemVolumeKeys": false,
   "BrightnessFeedback": true,
+  "DeviceFeedback": true,
+  "IslandVolumeLook": "Line",
   "AutoCheckUpdates": false,
   "AutoStart": true,
   "StartupMode": "StartupFolder",
