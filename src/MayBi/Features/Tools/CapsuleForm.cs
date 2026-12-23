@@ -15,7 +15,7 @@ internal sealed record CapsuleForm(string Shape,double IslandHeight,double Top,d
     internal const double SnapDistance=34;
     // Room for the content without the sides: the usual one, and the most a line of a song may take.
     // In the shortest capsule the time and both timer buttons still fit side by side, and every kind is equally wide.
-    private const double Room=60,LongRoom=124,Shortest=102;
+    private const double Room=68,LongRoom=124,Shortest=102;
     internal bool Contour=>Shape=="Island";
     internal bool PictureOnly=>Shape=="Dot";
     internal double Minimum=>PictureOnly?Height:Math.Max(Shortest,Room+2*Side);

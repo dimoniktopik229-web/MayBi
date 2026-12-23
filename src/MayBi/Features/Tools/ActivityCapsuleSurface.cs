@@ -333,7 +333,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             var accent=contrast?currentInk:paused?pausedInk:
                 settings!=null&&IslandInk==null&&!ThemePalette.UsesDefault(ThemeSurface.Capsules,settings)?ThemePalette.AccentBrush(ThemeSurface.Capsules,settings):currentInk;
             kind=MayBiActivityRegistry.Kind(activity.Id);
-            look=worn&&activity.Timer!=null&&activity.Progress.HasValue?settings?.TimerLook??"Ring":"";
+            look=worn&&activity.Progress.HasValue&&(activity.Timer!=null||kind is "timer" or "event" or "power")?settings?.TimerLook??"Ring":"";
             if(ReferenceEquals(accent,currentInk))accent=ContentSymbol.Tint(kind,currentInk);
             var glyph=ContentSymbol.Glyph(settings,activity);
             // The round capsule is too narrow for two rings.

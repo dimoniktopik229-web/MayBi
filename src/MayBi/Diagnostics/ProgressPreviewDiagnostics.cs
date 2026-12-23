@@ -150,14 +150,20 @@ internal static class ProgressPreviewDiagnostics
                 check("The capsule shape "+shape+" has its own geometry",surface.FrontWindow.IsVisible&&Math.Abs(surface.FrontWindow.Height-want.Height)<.01&&Math.Abs(surface.FrontWindow.Top-overlay.Top-want.Top)<1.01&&surface.FrontWindow.Width>=want.Minimum-.01&&surface.FrontWindow.Width<=want.Maximum+.01&&surface.Joined==want.Contour);
                 double timer=surface.FrontWindow.Width;Pair("capsule-shape-"+shape.ToLowerInvariant()+"-timer.png");
                 app.Tools.CancelEvent();app.Tools.PublishActivity("phone-transfer","Файл на телефон","downloads","62\u00a0%","Фото.zip",()=>{},()=>{},.62);await Task.Delay(300);
-                check("Capsules of the shape "+shape+" are equally wide",Math.Abs(surface.FrontWindow.Width-timer)<=12);
+                check("Capsules of the shape "+shape+" are equally wide",Math.Abs(surface.FrontWindow.Width-timer)<=.01);
                 Pair("capsule-shape-"+shape.ToLowerInvariant()+"-file.png");
                 app.Settings.CapsulePositions["activity"]=[.75,.3];app.ChangeSettings();await Task.Delay(200);
                 Save((FrameworkElement)surface.FrontWindow.Content,Path.Combine(directory,"capsule-shape-"+shape.ToLowerInvariant()+"-moved.png"));
                 app.Settings.CapsulePositions.Clear();app.Tools.RemoveActivity("phone-transfer");
             }
             app.Settings.CapsuleShape="Island";
-            foreach(string look in CapsuleTimerPaint.Looks){app.Settings.TimerLook=look;await Timer();Pair("capsule-timer-"+look.ToLowerInvariant()+".png");app.Tools.CancelEvent();}
+            foreach(string look in CapsuleTimerPaint.Looks)
+            {
+                app.Settings.TimerLook=look;await Timer();
+                var parts=Diagnostics.Descendants(surface.FrontWindow).ToArray();
+                check("The timer look "+look+" is drawn",parts.OfType<CapsuleRing>().Any()==(look=="Ring")&&parts.OfType<CapsuleWater>().Any(water=>water.IsVisible)==(look=="Drop"));
+                Pair("capsule-timer-"+look.ToLowerInvariant()+".png");app.Tools.CancelEvent();
+            }
             app.Settings.TimerLook="Ring";
             app.Settings.CapsuleGap=30;await Timer();
             check("The distance from the island follows its setting",Math.Abs(surface.FrontWindow.Left-(overlay.Left+(overlay.ActualWidth+overlay.MayFinderAnchorWidth)/2)-CapsuleForm.Beside("Island",app.Settings.Height).Gap(30))<2);
