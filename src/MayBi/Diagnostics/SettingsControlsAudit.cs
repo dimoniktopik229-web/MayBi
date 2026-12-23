@@ -261,6 +261,7 @@ internal static class SettingsControlsAudit
                 if(id=="Effects")await EffectsScenario(app,window,directory,check);
                 if(id=="CaptureTools")await CaptureScenario(app,window,directory,check);
                 if(id=="DesktopTools")await ToolsScenario(app,window,directory,check);
+                if(id=="OrganizationTools")await HistoryScenario(app,window,directory,check);
             }
         }
         finally{File.WriteAllLines(Path.Combine(directory,"rows-without-art.txt"),SettingsWindow.RowsWithoutArt.Order());window.Close();}
@@ -504,6 +505,53 @@ internal static class SettingsControlsAudit
         Call("UndoSettings");Call("CommitSettings");await Settle();
         check("Tools: undo after apply returns the ducking",app.Settings.MusicDuckingEnabled==on&&app.Settings.MusicDuckingPercent==level);
         foreach(var more in SettingsWindow.SettingTree(window).OfType<Expander>().Where(part=>UI.Identity(part)=="Rare note settings"))more.IsExpanded=true;
+        await Settle();scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);await Settle();Save("rare");
+    }
+
+    // Page 25: the downloads, the size of the history, discard, apply, undo and the clear button that asks first.
+    private static async Task HistoryScenario(App app,SettingsWindow window,string directory,Action<string,bool> check)
+    {
+        var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
+        Settings Draft()=>(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+        void Call(string method)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,null);
+        T Named<T>(string name) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>UI.Identity(part)==name);
+        T ById<T>(string id) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)==id);
+        void Click(Button button)=>button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        async Task Settle(){await Task.Delay(700);window.UpdateLayout();}
+        void Save(string name)=>Shot(window,Path.Combine(directory,"OrganizationTools-"+name+".png"));
+
+        window.OpenCategory("OrganizationTools");await Settle();
+        check("History: no downloads says so",ById<StackPanel>("history-downloads").Children is [TextBlock]);
+        const long mb=1024*1024;
+        app.Tools.RecentDownloads.Add("Steam","Stardew Valley",(long)(1.8*1024*mb),"",DateTimeOffset.Now.AddDays(-2));
+        app.Tools.RecentDownloads.Add("Phone","holiday.jpg",(long)(4.2*mb),"C:\\MayBi-Fixtures\\holiday.jpg",DateTimeOffset.Now.AddDays(-1));
+        app.Tools.RecentDownloads.Add("Browser","Contract.pdf",(long)(2.4*mb),"C:\\MayBi-Fixtures\\Contract.pdf",DateTimeOffset.Now);
+        await Settle();
+        check("History: finished downloads appear by themselves",ById<StackPanel>("history-downloads").Children.Count==3);
+        ById<StackPanel>("history-downloads").BringIntoView();await Settle();Save("downloads");
+        check("History: the bar counts the list of downloads",ById<Grid>("history-space").ColumnDefinitions.Count>=1);
+
+        bool actions=app.Settings.LocalActivityHistory,notices=app.Settings.PersistNotificationHistory;int days=app.Settings.LocalActivityRetentionDays;
+        Named<CheckBox>("Keep local activity history").IsChecked=true;Named<CheckBox>("Save notification history on this PC").IsChecked=true;
+        Named<ComboBox>("Activity history retention").SelectedIndex=Named<ComboBox>("Activity history retention").Items.Count-1;await Settle();
+        check("History: the choices change the draft alone",Draft() is {LocalActivityHistory:true,PersistNotificationHistory:true,LocalActivityRetentionDays:0}&&app.Settings.LocalActivityHistory==actions&&app.Settings.LocalActivityRetentionDays==days);
+        check("History: the preview keeps the widgets of the draft",Draft().Widgets.Count(widget=>widget.Enabled)==app.Settings.Widgets.Count(widget=>widget.Enabled));
+        scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);await Settle();Save("choices");
+        Call("DiscardSettingsDraft");await Settle();
+        check("History: cancel returns the choices",Draft().LocalActivityHistory==actions&&Draft().PersistNotificationHistory==notices&&Draft().LocalActivityRetentionDays==days);
+        Named<CheckBox>("Keep local activity history").IsChecked=!actions;Named<ComboBox>("Notification history retention").SelectedIndex=1;
+        Call("CommitSettings");await Settle();
+        var saved=app.Store.Load<Settings>("settings");saved.Normalize();
+        check("History: apply saves the choices",new[]{app.Settings,saved}.All(s=>s.LocalActivityHistory!=actions&&s.NotificationHistoryRetentionDays==30));
+        Call("UndoSettings");Call("CommitSettings");await Settle();
+        check("History: undo after apply returns them",app.Settings.LocalActivityHistory==actions&&app.Settings.NotificationHistoryRetentionDays!=30);
+
+        Click(ById<Button>("history-clear"));await Settle();
+        check("History: clearing asks first",app.Tools.RecentDownloads.Items.Count==3);
+        scroll.ScrollToVerticalOffset(0);await Settle();Save("ask");
+        Click(ById<Button>("history-clear"));await Settle();
+        check("History: the second press clears it",app.Tools.RecentDownloads.Items.Count==0&&ById<StackPanel>("history-downloads").Children is [TextBlock]);
+        foreach(var more in SettingsWindow.SettingTree(window).OfType<Expander>().Where(part=>UI.Identity(part)=="Rare history settings"))more.IsExpanded=true;
         await Settle();scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);await Settle();Save("rare");
     }
 

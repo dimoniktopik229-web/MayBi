@@ -217,6 +217,7 @@ public sealed partial class SettingsWindow
         if(current=="Clipboard"){ShowClipboardStage();return;}
         if(current=="CaptureTools"){ShowCaptureStage();return;}
         if(current=="DesktopTools"){ShowDesktopToolsStage();return;}
+        if(current=="OrganizationTools"){ShowHistoryStage();return;}
         if(current=="Effects"){ShowEffectsStage();return;}
         if(desktopOverviewScene!=null)
         {

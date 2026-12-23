@@ -154,6 +154,13 @@ public sealed partial class SettingsWindow
         Add("Speaker & volume","Audio","Volume mixer","","speaker volume suara mixer microphone output device spotify");
         Add("Volume indicator style","Audio","Live feedback","Volume indicator style","volume hud seam glass ring vertical wave громкость индикатор поверх окон шов стекло кольцо вертикаль волна");
         Add("Volume indicator above windows","Audio","Live feedback","Volume indicator above windows","volume hud popup громкость индикатор поверх окон");
+        Add("Clear the whole history¦history","OrganizationTools","History size","Clear all history","clear history space очистить историю место сколько занимает");
+        Add("What was downloaded¦history","OrganizationTools","Recent downloads","","downloads browser steam phone последние загрузки скачано");
+        Add("Remember actions in MayBi¦history","OrganizationTools","Local activity history","Keep local activity history","activity journal помнить действия журнал");
+        Add("Count the time in programs¦history","OrganizationTools","Local activity history","Keep local app usage totals","usage time programs время в программах");
+        Add("Keep the actions¦history","OrganizationTools","Local activity history","Activity history retention","retention days хранить действия дней");
+        Add("Remember notifications¦history","OrganizationTools","Saved notification history","Save notification history on this PC","notification history помнить уведомления");
+        Add("Keep the notifications¦history","OrganizationTools","Saved notification history","Notification history retention","retention days хранить уведомления дней");
         Add("Make the music quieter when you speak¦tools","DesktopTools","Microphone ducking","Enable microphone ducking","ducking microphone приглушение музыка тише разговор микрофон");
         Add("Music volume meanwhile¦tools","DesktopTools","Microphone ducking","Music volume during speech","ducking volume громкость при разговоре");
         Add("Smooth transition¦tools","DesktopTools","Microphone ducking","Smooth transition","ducking fade плавный переход");
