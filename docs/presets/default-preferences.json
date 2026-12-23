@@ -577,6 +577,7 @@
   "CursorPalette": "Glass",
   "CursorSize": 32,
   "CursorShadow": true,
+  "CursorOwnFiles": {},
   "WindowMotionEnabled": false,
   "WindowMotionStyle": "Spring",
   "WindowMotionStrength": 100,
