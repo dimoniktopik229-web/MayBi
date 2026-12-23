@@ -178,15 +178,18 @@ internal static class SettingsControlsAudit
                     try
                     {
                         searched.OpenSettingsSearchResult(item);await Task.Delay(250);searched.UpdateLayout();
-                        var found=Diagnostics.Descendants(searched).OfType<Control>().Where(c=>UI.Identity(c)==item.Control||System.Windows.Automation.AutomationProperties.GetName(c)==Localization.Text(item.Control)).ToArray();
-                        bool section=Diagnostics.Descendants(searched).OfType<Border>().Any(b=>b.Tag as string==item.Section&&b.IsVisible);
-                        result=item.Control.Length==0?"page":found.Any(c=>c.IsVisible)?"ok":searched.FindNamedSetting(item)!=null?"ok: shown by title":(found.Length>0?"hidden":"missing")+(section?", section shown":", no section");
+                        // Every result must land on its own row; a whole page or section counts only when nothing narrower was asked for.
+                        bool section=item.Section.Length==0||Diagnostics.Descendants(searched).OfType<Border>().Any(b=>b.Tag as string==item.Section&&b.IsVisible);
+                        result=item.Control.StartsWith("open-tool:",StringComparison.Ordinal)?"opens the tool"
+                            :item.Control.Length==0?section?"page":"page without the section"
+                            :searched.SearchTarget?.IsVisible==true?"ok":section?"section only":"missing";
                     }
                     catch(Exception error){result="ERROR "+error.GetType().Name+": "+error.Message.ReplaceLineEndings(" ");}
                     results.Add($"{item.Title}\t{item.Category}\t{item.Section}\t{item.Control}\t{result}");
                     File.WriteAllLines(Path.Combine(directory,"search.tsv"),results);
                 }
-                check($"Search results opened: {results.Count-1}",results.Count>1);
+                var astray=results.Skip(1).Where(row=>row.Split('\t')[^1] is not ("ok" or "page" or "opens the tool")).Select(row=>row.Split('\t')[0]).ToArray();
+                check($"Search: {results.Count-1} results lead to their setting; astray: {string.Join(", ",astray)}",results.Count>1&&astray.Length==0);
             }
             finally{searched.Close();Restore();}
         }

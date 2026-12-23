@@ -280,7 +280,27 @@ public sealed partial class SettingsWindow
             ("Which versions to get¦updates","MayBi updates","Which versions to get¦updates","beta trial channel пробные версии канал бета"),
             ("Go back if the new one is not to your liking","MayBi updates","updates-go-back","rollback previous version откат прошлая версия вернуть")
         })Add(title,"Updates",section,control,"update обновление "+terms);
-        foreach(var item in MayBiTools.Entries)Add(item.Title,item.Id=="tools-warnings"?"SmartWarnings":item.Id=="tools-activities"?"ActivityCapsules":item.Id is "tools-record" or "tools-ocr"?"CaptureTools":"DesktopTools","",item.Title,"tools workspace record screen OCR note event phone ducking капсулы запись распознавание заметка событие телефон приглушение");
+        // Each tool leads to its settings; a tool without any opens itself.
+        foreach(var item in MayBiTools.Entries)
+        {
+            var (category,section,control)=item.Id switch
+            {
+                "tools-warnings"=>("SmartWarnings","",""),
+                "tools-activities"=>("ActivityCapsules","",""),
+                "tools-record"=>("CaptureTools","Screen recording",""),
+                "tools-ocr"=>("CaptureTools","Text from screen",""),
+                "tools-note"=>("WidgetBuilder","Floating notes","Show floating notes"),
+                "tools-phone"=>("DesktopTools","File to phone","Choose a file for the phone"),
+                "tools-ducking"=>("DesktopTools","Microphone ducking","Enable microphone ducking"),
+                "tools-history"=>("OrganizationTools","Local activity history",""),
+                "tools-video"=>("Visibility","Cinema mode",""),
+                "tools-contrast"=>("Appearance","Color & material","appearance-row:contrast"),
+                "tools-pet-editor"=>(IslandPetCategory,"",""),
+                "tools-profiles" or "tools-context" or "tools-audio-profiles" or "tools-rules"=>("ModeFeatures","Profiles and local rules",""),
+                _=>("DesktopTools","",OpenToolPrefix+item.Id)
+            };
+            Add(item.Title,category,section,control,"tools workspace record screen OCR note event phone ducking капсулы запись распознавание заметка событие телефон приглушение");
+        }
         foreach(var option in PanelSettingPreviews.All)
             if(option.Key!=nameof(Settings.StartMenuWinKey)&&
                 !items.Any(item=>item.Category==option.Category&&item.Title==option.Control&&item.Control==option.Control))
@@ -373,8 +393,28 @@ public sealed partial class SettingsWindow
         }
         ShowSettingsSearchOverlay();
     }
+    // The row the last search result landed on; the controls audit checks it for every result.
+    internal FrameworkElement? SearchTarget {get;private set;}
+
+    // A setting that exists only for some choices: search lands on the choice that brings it up.
+    private static readonly Dictionary<string,string> SearchFallbacks=new(StringComparer.Ordinal)
+    {
+        ["appearance-row:petColor"]="appearance-row:character",["appearance-row:hat"]="appearance-row:character",["appearance-row:sparkAccessory"]="appearance-row:sparkWardrobe",
+        ["Custom light color"]="Light color source",["Second light color"]="Light color source",
+        ["layout-row:top"]="layout-row:placement",["layout-row:floatingTop"]="layout-row:edge",["layout-row:privacyMic"]="layout-row:privacy"
+    };
+    private const string OpenToolPrefix="open-tool:";
+
     internal void OpenSettingsSearchResult(SettingsSearchItem item)
     {
+        SearchTarget=null;
+        // A tool without settings of its own opens itself.
+        if(item.Control.StartsWith(OpenToolPrefix,StringComparison.Ordinal))
+        {
+            settingsSearch?.Clear();
+            if(!app.DiagnosticMode)app.Tools.OpenPage(item.Control[OpenToolPrefix.Length..]);
+            return;
+        }
         item=ResolveWindowsIntegrationRoute(item);
         if(item.Category=="MayDock")item=item with {Control=item.Control switch
         {
@@ -409,12 +449,15 @@ public sealed partial class SettingsWindow
             if(target==null&&item.Control.Length>0)target=SettingTree(page).OfType<Control>().FirstOrDefault(c=>UI.Identity(c)==item.Control);
             // Rebuilt pages give some rows a short identity; their accessible name is still the setting's name.
             if(target==null && item.Control.Length>0)
-                target=inputs.FirstOrDefault(c=>AutomationProperties.GetName(c)==Localization.Text(item.Control));
+                target=inputs.FirstOrDefault(c=>AutomationProperties.GetName(c)==Localization.Text(item.Control))
+                    ??SettingTree(page).OfType<Control>().FirstOrDefault(c=>AutomationProperties.GetName(c)==Localization.Text(item.Control));
             // A group of picture tiles or a plain named row has no control of that name: its title is shown instead.
             if(target==null&&item.Control.Length>0&&FindNamedSetting(item) is {} shown)
             {
                 if(section!=null)ExpandSettingSection(item.Section);
+                ExpandAround(shown);
                 UpdateLayout();
+                SearchTarget=shown;
                 (SettingTree(shown).OfType<Control>().FirstOrDefault(c=>c.Focusable&&c.IsEnabled))?.Focus();
                 shown.BringIntoView();
                 SetSaveFeedback(Localization.Text("Opened · ")+Localization.Text(item.Title));
@@ -426,9 +469,8 @@ public sealed partial class SettingsWindow
                 if(current=="Cursors")cursorReveal?.Invoke(target);
                 if(item.Category=="AI")aiSettings?.RevealSetupTarget(target);
                 if(item.Category is "Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory && item.Control.StartsWith("appearance-row:",StringComparison.Ordinal))SelectAppearanceRow(item.Control["appearance-row:".Length..]);
-                for(DependencyObject? node=target;node!=null;node=node is Visual?VisualTreeHelper.GetParent(node):LogicalTreeHelper.GetParent(node))if(node is Expander expander)expander.IsExpanded=true;
-                // Collapsed Expander content is logical before it is realized visually.
-                foreach(var expander in SettingTree(page).OfType<Expander>().Where(x=>SettingTree(x).Contains(target)))expander.IsExpanded=true;
+                ExpandAround(target);
+                SearchTarget=target;
                 string previewPrefix=item.Category.ToLowerInvariant()+"-row:";
                 if(UsesGeometryPage(item.Category)&&item.Control.StartsWith(previewPrefix,StringComparison.Ordinal))
                     illustratedPreview?.Invoke(item.Control[previewPrefix.Length..],true);
@@ -445,14 +487,23 @@ public sealed partial class SettingsWindow
                     button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             }
             else if(section!=null){foreach(var parent in SettingTree(page).OfType<Expander>().Where(e=>SettingTree(e).Contains(section)))parent.IsExpanded=true;page.UpdateLayout();section.BringIntoView();ConfigurePreviewForSection(item.Section);RefreshPreview();}
+            UpdateLayout();
+            if(SearchTarget?.IsVisible!=true&&SearchFallbacks.TryGetValue(item.Control,out var instead))OpenSettingsSearchResult(item with{Control=instead});
         });
     }
 
-    internal FrameworkElement? FindNamedSetting(SettingsSearchItem item)
+    // Collapsed Expander content is logical before it is realized visually.
+    private void ExpandAround(DependencyObject target)
+    {
+        for(DependencyObject? node=target;node!=null;node=node is Visual?VisualTreeHelper.GetParent(node)??LogicalTreeHelper.GetParent(node):LogicalTreeHelper.GetParent(node))if(node is Expander expander)expander.IsExpanded=true;
+        foreach(var expander in SettingTree(page).OfType<Expander>().Where(x=>SettingTree(x).Contains(target)))expander.IsExpanded=true;
+    }
+
+    private FrameworkElement? FindNamedSetting(SettingsSearchItem item)
     {
         string name=Localization.Text(item.Control),title=Localization.Text(item.Title);
-        var all=SettingTree(page).OfType<FrameworkElement>().Where(e=>e.IsVisible).ToArray();
-        return all.FirstOrDefault(e=>AutomationProperties.GetName(e)==name)
+        var all=SettingTree(page).OfType<FrameworkElement>().Where(e=>e.Visibility==Visibility.Visible).ToArray();
+        return all.FirstOrDefault(e=>AutomationProperties.GetName(e)==name||AutomationProperties.GetName(e)==title)
             ??all.OfType<TextBlock>().FirstOrDefault(t=>t.Text==name||t.Text==title);
     }
 
