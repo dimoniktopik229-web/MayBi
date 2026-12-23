@@ -132,6 +132,8 @@ public sealed partial class OverlayWindow
         // On the left the line starts under the icon.
         double start=surface.Notch?15:20,inset=surface.Notch?24:20,reserve=assistantCharacterHost.Visibility==Visibility.Visible&&assistantCharacterButton!=null?assistantCharacterButton.Width+assistantCharacterButton.Margin.Right+6:inset;
         reserve=Math.Max(inset,reserve);
+        // The number ends where the line ends.
+        if(feedback)closedSummaryHost.Margin=new(0,0,Math.Max(0,reserve-compact.Padding.Right),0);
         progressTrack.Width=Math.Max(24,ClosedContentWidth-start-reserve);progressFill.Width=progressTrack.Width;
         progressTrack.Margin=new(0,Math.Max(0,app.Settings.Height-5),reserve-start,0);
         if(look!=IslandFeedbackLook.Line)

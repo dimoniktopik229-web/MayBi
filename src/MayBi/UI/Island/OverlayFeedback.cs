@@ -59,7 +59,7 @@ public sealed partial class OverlayWindow
         name=ShortDeviceName(name);if(name.Length==0)return;
         feedbackDevice.Children.Clear();
         var glyph=Icons.Create(icon,16);glyph.VerticalAlignment=VerticalAlignment.Center;glyph.Margin=new(0,0,9,0);feedbackDevice.Children.Add(glyph);
-        var label=UI.Text(name,13);label.FontFamily=IslandMockupStyle.Font;label.FontWeight=FontWeights.SemiBold;label.VerticalAlignment=VerticalAlignment.Center;
+        var label=UI.Text(name,12);label.FontFamily=IslandMockupStyle.Font;label.FontWeight=FontWeights.SemiBold;label.VerticalAlignment=VerticalAlignment.Center;
         label.TextWrapping=TextWrapping.NoWrap;label.TextTrimming=TextTrimming.CharacterEllipsis;label.MaxWidth=Math.Max(40,ClosedContentWidth-2*24-25);
         TextOptions.SetTextFormattingMode(label,TextFormattingMode.Ideal);feedbackDevice.Children.Add(label);
         feedbackKind=FeedbackKind.Device;feedbackGlyph=icon;feedbackLevel=0;feedbackText="";feedbackUntil=DateTimeOffset.UtcNow.AddSeconds(2);
@@ -120,7 +120,7 @@ public sealed partial class OverlayWindow
         closedSummaryHost.HorizontalAlignment=visible?HorizontalAlignment.Right:HorizontalAlignment.Stretch;
         // At the minimum notch width, optional widgets would squeeze out the percentage.
         summary.MinWidth=visible?40:0;summary.TextAlignment=visible?TextAlignment.Right:TextAlignment.Left;RefreshCompactOptionalVisibility();
-        if(!visible){feedbackUntil=default;feedbackTick.Stop();RefreshNoticeEdge();}
+        if(!visible){closedSummaryHost.Margin=new(0);feedbackUntil=default;feedbackTick.Stop();RefreshNoticeEdge();}
         UpdateProgressStrip();
     }
     private void RefreshCompactOptionalVisibility()
