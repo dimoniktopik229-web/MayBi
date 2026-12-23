@@ -29,7 +29,7 @@ public sealed partial class SettingsWindow
         UI.LocalizedName(motion,"Soft windows preview");AutomationProperties.SetAutomationId(motion,"window-motion-preview");
         var hint=CardScene.Chip("Drag the little window and let go, or throw it.");
         hint.HorizontalAlignment=HorizontalAlignment.Center;hint.VerticalAlignment=VerticalAlignment.Bottom;hint.Margin=new(0,0,0,12);
-        windowMotionStage=new Grid{ClipToBounds=true,Background=Brushes.Transparent,Children={motion,hint}};
+        windowMotionStage=new CardScene(motion,hint){Background=Brushes.Transparent,OwnCaption=true};
 
         Action preview=()=>{};
         Border edges=CardRow("Bounce off the screen edges¦motion","",GestureSwitch("Bounce off the screen edges",s.WindowMotionEdgeBounce,on=>{s.WindowMotionEdgeBounce=on;preview();}));

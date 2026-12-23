@@ -1,4 +1,5 @@
-Wallpapers
+DesktopTools
+CaptureTools
 Clipboard
 Effects
-Content
+Wallpapers

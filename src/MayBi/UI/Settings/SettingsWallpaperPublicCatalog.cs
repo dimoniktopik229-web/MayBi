@@ -304,8 +304,8 @@ public sealed partial class SettingsWindow
             var summary=new List<string>{Localization.Text(item.Type)};
             summary.Add(Localization.Text("Workshop item ID")+" "+item.Id);
             if(item.UpdatedAt is {} date)summary.Add(date.ToLocalTime().ToString("d",CultureInfo.CurrentCulture));
-            if(item.Subscriptions is {} count)summary.Add(Localization.Text("Workshop subscribers")+" "+count.ToString("N0",CultureInfo.CurrentCulture));
-            if(item.Favorites is {} favorites)summary.Add(Localization.Text("Workshop favorites")+" "+favorites.ToString("N0",CultureInfo.CurrentCulture));
+            if(item.Subscriptions is {} count)summary.Add(Localization.Text("Workshop subscribers")+" "+count.ToString("N0",Localization.DisplayCulture));
+            if(item.Favorites is {} favorites)summary.Add(Localization.Text("Workshop favorites")+" "+favorites.ToString("N0",Localization.DisplayCulture));
             metadata.Text=string.Join(" · ",summary);
             if(item.Tags.Length>0)metadata.Text+=Environment.NewLine+string.Join(", ",item.Tags.Split(',',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries).Select(TagName));
             description.Text=item.Description;
@@ -466,7 +466,7 @@ public sealed partial class SettingsWindow
                     selection.Visibility=Visibility.Collapsed;preview.Source=null;
                 }
                 failedRequest=null;currentPage=page;
-                found.Text=total is {} count?Localization.Format("Found: {0}¦workshop",count.ToString("N0",CultureInfo.CurrentCulture)):"";
+                found.Text=total is {} count?Localization.Format("Found: {0}¦workshop",count.ToString("N0",Localization.DisplayCulture)):"";
                 more.Visibility=page<1000&&items.Count==SteamWorkshopPublicCatalog.PageSize?Visibility.Visible:Visibility.Collapsed;
                 var shown=items.Where(item=>!cardStates.ContainsKey(item.Id)&&(!only.Chosen.Contains("missing")||!InLibrary(item))).ToArray();
                 Accessibility.Announce(status,cards.Children.Count+shown.Length>0?"":

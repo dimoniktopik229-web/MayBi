@@ -215,6 +215,8 @@ public sealed partial class SettingsWindow
         if(current=="FrameGlow"){ShowFrameGlowStage();return;}
         if(current=="Content"){ShowContentStage();return;}
         if(current=="Clipboard"){ShowClipboardStage();return;}
+        if(current=="CaptureTools"){ShowCaptureStage();return;}
+        if(current=="DesktopTools"){ShowDesktopToolsStage();return;}
         if(current=="Effects"){ShowEffectsStage();return;}
         if(desktopOverviewScene!=null)
         {

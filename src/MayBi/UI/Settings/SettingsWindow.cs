@@ -129,7 +129,7 @@ public sealed partial class SettingsWindow : StableWindow
             if(!args.WidthChanged)return;
             bool line=pageHeader.ActualWidth-headerTools.DesiredSize.Width>=130*Accessibility.TextScale;
             Grid.SetRow(titleRow,line?1:0);Grid.SetColumnSpan(titleRow,line?1:2);
-            Grid.SetColumn(headerTools,line?1:0);Grid.SetColumnSpan(headerTools,line?1:2);headerTools.Margin=line?new(0):new(0,10,0,0);
+            Grid.SetColumn(headerTools,line?1:0);Grid.SetColumnSpan(headerTools,line?1:2);headerTools.Margin=line?new(0):new(-12,10,0,0);
             headerTools.HorizontalAlignment=line?HorizontalAlignment.Right:HorizontalAlignment.Left;
         };
         Grid.SetColumnSpan(pageHeader,2);workspace.Children.Add(pageHeader);
@@ -368,7 +368,7 @@ public sealed partial class SettingsWindow : StableWindow
         var expanded=same?SettingTree(page).OfType<Expander>().Where(e=>e.IsExpanded).Select(SettingDisclosureKey).ToHashSet():null;
         string focused=same && System.Windows.Input.Keyboard.FocusedElement is DependencyObject oldFocus?UI.Identity(oldFocus):"";
         string? desktopPreview=same?desktopPreviewKey:null;
-        dockTabs=[];selectDockTab=null;wallpaperDisplayPicker=null;selectWallpaperTab=null;
+        dockTabs=[];selectDockTab=null;wallpaperDisplayPicker=null;selectWallpaperTab=null;selectToolsTab=null;
         ClearWorkspaceTiles();
         if(!same)illustratedPreviewId=null;
         if(UsesDesktopPreviewRail(current))CloseSettingInspector();
@@ -402,7 +402,7 @@ public sealed partial class SettingsWindow : StableWindow
             case "MayFinder":MayFinderSettings();break;
             case "MayDock":MayDockSettingsPage();break;
             case "MayStage":MayStageSettingsPage();break;
-            case "CaptureTools":CaptureToolsSettings();break;
+            case "CaptureTools":CaptureToolsPage();break;
             case "DesktopTools":DesktopToolsSettings();break;
             case "SmartWarnings":SmartWarningsSettings();break;
             case "ActivityCapsules":ActivityCapsulesSettings();break;

@@ -259,6 +259,8 @@ internal static class SettingsControlsAudit
                 if(id=="Content")await ContentScenario(app,window,directory,check);
                 if(id=="Clipboard")await ClipboardScenario(app,window,directory,check);
                 if(id=="Effects")await EffectsScenario(app,window,directory,check);
+                if(id=="CaptureTools")await CaptureScenario(app,window,directory,check);
+                if(id=="DesktopTools")await ToolsScenario(app,window,directory,check);
             }
         }
         finally{File.WriteAllLines(Path.Combine(directory,"rows-without-art.txt"),SettingsWindow.RowsWithoutArt.Order());window.Close();}
@@ -358,7 +360,7 @@ internal static class SettingsControlsAudit
         foreach(var clip in app.Productivity.Clips.Skip(1).ToArray())app.Productivity.ToggleClipPin(clip.Id);
         window.OpenCategory("Clipboard");await Settle();
         check("Clipboard: pinned items stand on the page",Pins()==3);
-        Save("pinned");scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);await Settle();Save("pinned-end");
+        ById("clipboard-unpin:"+app.Productivity.Clips.First(clip=>clip.Pinned).Id).BringIntoView();await Settle();Save("pinned");scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);await Settle();Save("pinned-end");
         var pinnedCard=ById("clipboard-unpin:"+app.Productivity.Clips.First(clip=>clip.Pinned).Id);
         Click(pinnedCard);await Settle();
         check("Clipboard: the pin on a card lets the item go",Pins()==2&&app.Productivity.Clips.Count(clip=>clip.Pinned)==2);
@@ -425,6 +427,84 @@ internal static class SettingsControlsAudit
         scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);await Settle();Save("soft");
         scroll.ScrollToVerticalOffset(scroll.VerticalOffset-scroll.ViewportHeight*.8);await Settle();Save("soft-up");
         Call("DiscardSettingsDraft");await Settle();
+    }
+
+    // Page 23: a ready set, a set of the user's own, the preview, discard, apply and undo.
+    private static async Task CaptureScenario(App app,SettingsWindow window,string directory,Action<string,bool> check)
+    {
+        var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
+        Settings Draft()=>(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+        void Call(string method)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,null);
+        Button Set(string id)=>SettingsWindow.SettingTree(window).OfType<Button>().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)==id);
+        T Named<T>(string name) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>UI.Identity(part)==name);
+        void Click(Button button)=>button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        async Task Settle(){await Task.Delay(700);window.UpdateLayout();}
+        void Save(string name)=>Shot(window,Path.Combine(directory,"CaptureTools-"+name+".png"));
+
+        window.OpenCategory("CaptureTools");await Settle();
+        string before=app.Settings.CapturePreset;int fps=app.Settings.CaptureRecordingFps;
+        Click(Set("capture-set:Call"));await Settle();
+        check("Capture: a ready set fills the rows below",Draft() is {CapturePreset:"Call",CaptureSourceKind:"Area",CaptureRecordingFps:30,CaptureQuality:60,CaptureRecordingMicrophone:true}&&
+            Named<ComboBox>("Recording source").SelectedIndex==2&&Named<CheckBox>("Record microphone").IsChecked==true&&app.Settings.CapturePreset==before);
+        Save("call");
+        for(int i=1;i<=3;i++){scroll.ScrollToVerticalOffset(scroll.ViewportHeight*.85*i);await Settle();Save("call-s"+i);}
+        scroll.ScrollToVerticalOffset(0);
+        Named<ComboBox>("Recording source").SelectedIndex=1;await Settle();Save("window");
+        Named<ComboBox>("Recording frame rate").SelectedIndex=2;
+        check("Capture: the chosen set remembers a change",CapturePresets.Selected(Draft()) is {Fps:60,Source:"Window"});
+        Call("DiscardSettingsDraft");await Settle();
+        check("Capture: cancel returns the set",Draft().CapturePreset==before&&Draft().CaptureRecordingFps==fps&&Draft().CapturePresets.Count==app.Settings.CapturePresets.Count);
+
+        Click(Set("capture-set:Game"));await Settle();
+        Click(Set("capture-set-add"));await Settle();
+        string own=Draft().CapturePreset;
+        check("Capture: an own set starts from the chosen one",!CapturePresets.IsBuiltIn(own)&&CapturePresets.Selected(Draft()) is {Fps:60,Height:1080});
+        Save("own");
+        Call("CommitSettings");await Settle();
+        var saved=app.Store.Load<Settings>("settings");saved.Normalize();
+        check("Capture: apply saves the own set",new[]{app.Settings,saved}.All(s=>s.CapturePreset==own&&s.CapturePresets.Any(preset=>preset.Id==own)));
+        Call("UndoSettings");Call("CommitSettings");await Settle();
+        check("Capture: undo after apply returns the old recording",app.Settings.CapturePreset==before&&app.Settings.CaptureRecordingFps==fps&&app.Settings.CapturePresets.All(preset=>preset.Id!=own));
+        foreach(var more in SettingsWindow.SettingTree(window).OfType<Expander>().Where(part=>UI.Identity(part)=="Rare recording settings"))more.IsExpanded=true;
+        await Settle();scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);await Settle();Save("rare");
+    }
+
+    // Page 24: both tabs, the preview, discard, apply and undo. Sharing itself needs a live network and stays off here.
+    private static async Task ToolsScenario(App app,SettingsWindow window,string directory,Action<string,bool> check)
+    {
+        var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
+        Settings Draft()=>(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+        void Call(string method)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,null);
+        T Named<T>(string name) where T:FrameworkElement=>SettingsWindow.SettingTree(window).OfType<T>().First(part=>UI.Identity(part)==name);
+        void Tab(int index)=>Diagnostics.Descendants(window).OfType<SettingsTabStrip>().First(strip=>strip.IsVisible).Open(index+1);
+        async Task Settle(){await Task.Delay(700);window.UpdateLayout();}
+        void Save(string name)=>Shot(window,Path.Combine(directory,"DesktopTools-"+name+".png"));
+
+        window.OpenCategory("DesktopTools");await Settle();
+        Tab(0);await Settle();
+        bool on=app.Settings.MusicDuckingEnabled;int level=app.Settings.MusicDuckingPercent,minutes=app.Settings.PhoneTransferExpiryMinutes;
+        Named<CheckBox>("Enable microphone ducking").IsChecked=true;
+        Named<Slider>("Music volume during speech").Value=20;Named<Slider>("Smooth transition").Value=400;await Settle();
+        check("Tools: the sliders change the draft alone",Draft() is {MusicDuckingEnabled:true,MusicDuckingPercent:20,MusicDuckingTransitionMs:400}&&app.Settings.MusicDuckingEnabled==on&&app.Settings.MusicDuckingPercent==level);
+        check("Tools: the preview shows the chosen level",Diagnostics.Descendants(window).OfType<TextBlock>().Count(part=>part.IsVisible&&part.Text=="20%")==2);
+        Save("ducking");
+        Tab(1);await Settle();
+        check("Tools: the second tab holds the file for the phone",Named<Button>("Choose a file for the phone").IsVisible&&!Named<CheckBox>("Enable microphone ducking").IsVisible);
+        var times=Named<ComboBox>("Receiver link lifetime");times.SelectedIndex=times.Items.Count-1;await Settle();
+        check("Tools: the link can live for an hour",Draft().PhoneTransferExpiryMinutes==60);
+        Save("phone");
+        Call("DiscardSettingsDraft");await Settle();
+        check("Tools: cancel returns both tabs",Draft().MusicDuckingEnabled==on&&Draft().MusicDuckingPercent==level&&Draft().PhoneTransferExpiryMinutes==minutes);
+
+        Tab(0);await Settle();
+        Named<CheckBox>("Enable microphone ducking").IsChecked=!on;Named<Slider>("Music volume during speech").Value=40;
+        Call("CommitSettings");await Settle();
+        var saved=app.Store.Load<Settings>("settings");saved.Normalize();
+        check("Tools: apply saves the ducking",new[]{app.Settings,saved}.All(s=>s.MusicDuckingEnabled!=on&&s.MusicDuckingPercent==40));
+        Call("UndoSettings");Call("CommitSettings");await Settle();
+        check("Tools: undo after apply returns the ducking",app.Settings.MusicDuckingEnabled==on&&app.Settings.MusicDuckingPercent==level);
+        foreach(var more in SettingsWindow.SettingTree(window).OfType<Expander>().Where(part=>UI.Identity(part)=="Rare note settings"))more.IsExpanded=true;
+        await Settle();scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);await Settle();Save("rare");
     }
 
     // WM_GETMINMAXINFO: allow a window larger than the screen, so every shot has the size of the mockups.

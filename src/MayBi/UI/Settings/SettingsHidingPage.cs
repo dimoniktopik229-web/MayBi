@@ -83,7 +83,7 @@ public sealed partial class SettingsWindow
             shortcut=>shortcut.AppId!=null?null:WorkspaceService.MatchExecutable(shortcut.Target),program=>(ProgramTitle(program),new Shortcut{Name=ProgramTitle(program),Target=program})));
     }
 
-    private StackPanel ProgramChips(string name,List<string> programs,Func<Shortcut,string?> identify,Func<string,(string Title,Shortcut Icon)> describe)
+    private StackPanel ProgramChips(string name,List<string> programs,Func<Shortcut,string?> identify,Func<string,(string Title,Shortcut Icon)> describe,Action? changed=null)
     {
         var chips=new WrapPanel();
         void Fill()
@@ -102,7 +102,7 @@ public sealed partial class SettingsWindow
                     own.AvailabilityChanged+=known=>plate.Visibility=known?Visibility.Collapsed:Visibility.Visible;
                     icon.Children.Add(own);
                 }
-                var cross=UI.CaptionButton("×",()=>{programs.Remove(program);Save();Fill();});
+                var cross=UI.CaptionButton("×",()=>{programs.Remove(program);Save();Fill();changed?.Invoke();});
                 cross.Background=Brushes.Transparent;cross.BorderThickness=new(0);cross.Padding=new(7,0,7,2);cross.Margin=new(4,0,0,0);cross.MinHeight=28;cross.MinWidth=28;cross.Foreground=SettingsTheme.Quiet;cross.FontSize=15;cross.Cursor=Cursors.Hand;
                 string remove=Localization.Format("Remove {0} from the list",title);
                 AutomationProperties.SetName(cross,remove);cross.ToolTip=remove;
@@ -120,14 +120,14 @@ public sealed partial class SettingsWindow
                     string? program=identify(shortcut);
                     if(program==null){ShowProgramNote();return;}
                     if(programs.Any(item=>string.Equals(item,program,StringComparison.OrdinalIgnoreCase)))return;
-                    programs.Add(program);Save();Fill();
+                    programs.Add(program);Save();Fill();changed?.Invoke();
                 }).Show();
             });
-            add.Content=UI.Text("+ "+Localization.Text("Add¦program"),13,SettingsTheme.NeutralAccent);
+            add.Content=UI.Text("+  "+Localization.Text("Add¦program"),13,SettingsTheme.Bone);
             add.Background=Brushes.Transparent;add.BorderThickness=new(0);add.Padding=new(14,4,14,5);add.MinHeight=34;add.Cursor=Cursors.Hand;add.Tag=new CornerRadius(10);
             MayFinderAppearance.Preserve(add);
             UI.LocalizedName(add,name);
-            var frame=new Grid{Margin=new(0,0,0,8),Children={new Rectangle{Stroke=SettingsTheme.NeutralAccent,StrokeThickness=1,StrokeDashArray=new([3,2.5]),RadiusX=10,RadiusY=10,IsHitTestVisible=false},add}};
+            var frame=new Grid{Margin=new(0,0,0,8),Children={new Rectangle{Stroke=SettingsTheme.Quiet,StrokeThickness=1,StrokeDashArray=new([3,2.5]),RadiusX=10,RadiusY=10,IsHitTestVisible=false},add}};
             chips.Children.Add(frame);
         }
         var note=UI.Caption("This app cannot be tracked. Choose an ordinary Windows program.",12,SettingsTheme.NeutralAccent);

@@ -77,6 +77,8 @@ public sealed partial class SettingsWindow
         string city=s.WeatherCity.Split(',')[0].Trim();
         var outside=EffectPicture(112,"","Rain");
         var place=CardScene.Chip(Localization.Format("{0}, rain¦effects",city.Length>0?city:Localization.Text("Your city¦effects")));
+        var sky=new WeatherArtwork{Code=61,DecorativeMotion=false,Width=20,Height=20,Margin=new(-3,0,7,0),IsHitTestVisible=false};
+        var words=(UIElement)place.Child;place.Child=null;place.Child=new StackPanel{Orientation=Orientation.Horizontal,Children={sky,words}};
         place.HorizontalAlignment=HorizontalAlignment.Center;place.VerticalAlignment=VerticalAlignment.Center;((Grid)outside.Child).Children.Add(place);
         picks.Children.Add(Tile("Weather","As outside","By the weather in your city",outside));
 
@@ -185,7 +187,7 @@ public sealed partial class SettingsWindow
             name.Margin=new(0,0,load.Text.Length>0?8:0,0);
         }
 
-        private static Border ProgramWindow()
+        internal static Border ProgramWindow()
         {
             var title=UI.Caption("Program window¦effects",11.5,UI.Brush("#E9EBF0"));title.FontWeight=FontWeights.SemiBold;title.VerticalAlignment=VerticalAlignment.Center;MayFinderAppearance.Preserve(title);
             var buttons=new Path{Data=Geometry.Parse("M0,4 h8 M20,0 h8 v8 h-8 z M40,0 l8,8 M48,0 l-8,8"),Stroke=UI.Brush("#9BA0AC"),StrokeThickness=1,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,4,0)};

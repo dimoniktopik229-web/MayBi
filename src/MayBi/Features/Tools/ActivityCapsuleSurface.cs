@@ -144,6 +144,13 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     private static void ConfigureButton(Button button)
     {button.Margin=new(0);button.Padding=new(0);button.MinHeight=0;button.Background=Brushes.Transparent;button.Tag=new CornerRadius(13);button.Template=captionTemplate;button.HorizontalContentAlignment=HorizontalAlignment.Stretch;}
     private static Border RoundedCard(UIElement child){var card=MayFinderAppearance.Card(child,13,false);card.Background=MayFinderAppearance.Capsule;card.Tag="MayFinderPreserve";if(card is SurfaceBorder glass)glass.Liquid="Capsules";return card;}
+    // One capsule as it looks on the desktop, for the settings previews.
+    internal static Border Sample(MayBiActivity activity)
+    {
+        var content=new CapsuleContent();content.Update(activity);
+        var card=RoundedCard(content.Body);card.Width=CapsuleWidth;card.Height=CapsuleHeight;card.IsHitTestVisible=false;card.BorderBrush=MayFinderAppearance.Line;
+        return card;
+    }
     private Geometry ReelContour()
     {
         var key=(cards.Count,slide.Y,viewport.Height);if(contourKey==key)return reelContour;

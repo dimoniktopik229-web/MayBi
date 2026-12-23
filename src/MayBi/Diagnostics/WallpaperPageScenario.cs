@@ -109,6 +109,8 @@ internal sealed class WallpaperPageScenario:IDisposable
         window.OpenCategory("Wallpapers");await Settle(1200);
         Safe("six tabs, one open",()=>tabs.All(id=>Part<FrameworkElement>("wallpaper-view:"+id).IsVisible==(id=="collection")));
         var library=Part<ListBox>("Wallpaper library");
+        // Putting a wallpaper moves it to the front of the library, so the scene is remembered by its id.
+        string scene=app.Settings.WallpaperLibrary[0].Id;
         await Long("library");
         Safe("the library shows every wallpaper",()=>library.Items.Count==12);
 
@@ -129,7 +131,7 @@ internal sealed class WallpaperPageScenario:IDisposable
         Press(SettingsWindow.SettingTree(window).OfType<Button>().First(button=>button.IsVisible&&button.Content as string==Localization.Text("Put¦wallpaper")));await Settle(900);
         Safe("Put sends the picture to both screens",()=>desktop.Images.Count==applied+2&&desktop.Images.TakeLast(2).Select(image=>image.Monitor).Distinct().Count()==2);
         Safe("the lock screen follows its own tick",()=>locked.Count>=onLock);
-        library.SelectedItem=library.Items.OfType<WallpaperEntry>().First(entry=>entry.Id==app.Settings.WallpaperLibrary[0].Id);await Settle(900);Shot("scene");
+        library.SelectedItem=library.Items.OfType<WallpaperEntry>().First(entry=>entry.Id==scene);await Settle(900);Shot("scene");
         Safe("a scene shows its own settings at once",()=>Part<CheckBox>("wallpaper-author:snow").IsVisible);
 
         await Tab("workshop");await Settle(900);
