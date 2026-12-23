@@ -28,7 +28,7 @@ public sealed partial class SettingsWindow
         "Controls"=>new[]{"Notch gestures","Hover & swipe","Global hotkey","Panel navigation","Drag to Island","Detachable previews","Closed cover gestures"},
         "Audio"=>MusicTabs.SelectMany(tab=>tab.Sections).ToArray(),
         "System"=>new[]{"Clock","Monitor details"},"Launch"=>new[]{"Launch display","Shortcuts"},"AI"=>new[]{"AI companion"},"Weather"=>new[]{"Weather","Weather places","Weather today"},
-        "Application"=>GeneralGroups.Select(group=>group.Section).ToArray(),
+        "Application"=>GeneralGroups.Select(group=>group.Section).Append("Experiments").ToArray(),
         WindowsIntegrationCategory=>WindowsIntegrationGroups.Select(group=>group.Section).ToArray(),
         _=>Array.Empty<string>()
     });

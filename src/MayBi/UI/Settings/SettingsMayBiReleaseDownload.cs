@@ -65,6 +65,8 @@ public sealed partial class SettingsWindow
                 :!working && sameDownload?Localization.Text("The installer is downloaded and verified.")
                 :!working && packageReady && size>0?Localization.Format("Download size: {0} MB",Megabytes(size))
                 :!working && release==null && !feed.Busy && feed.LastChecked is {} checkedAt?Localization.Format("Last checked at {0}",checkedAt.ToLocalTime().ToString("t",Localization.DisplayCulture))
+                // The settings shots have no real check to report.
+                :app.DiagnosticMode && release==null?Localization.Format("Last checked at {0}","12:00")
                 :"";
             details.Text=detail;details.Visibility=detail.Length>0?Visibility.Visible:Visibility.Collapsed;
             pause.Visibility=working && downloading!=null && downloadPercent<100?Visibility.Visible:Visibility.Collapsed;
@@ -178,7 +180,9 @@ public sealed partial class SettingsWindow
         var installed=OfficialUpdates.InstalledVersion;
         string notes=feed.Available?.Notes??feed.History.FirstOrDefault(r=>r.Version==installed)?.Notes??"";
         var lines=notes.Replace("\r","").Split('\n').Select(line=>line.Trim()).Where(line=>line.Length>0 && line[0]!='#')
-            .Select(line=>releaseNoteTarget.Replace(line.TrimStart('-','*','•',' '),"").Replace("**","")).Take(3).ToList();
+            .Select(line=>releaseNoteTarget.Replace(line.TrimStart('-','*','•',' '),"").Replace("**",""))
+            // GitHub ends generated notes with a bare link to the list of commits; that is not news.
+            .Where(line=>!line.StartsWith("Full Changelog",StringComparison.OrdinalIgnoreCase)&&!line.StartsWith("http",StringComparison.OrdinalIgnoreCase)).Take(3).ToList();
         if(lines.Count==0 && app.DiagnosticMode)
             lines=["Настройки в новом виде, с живым превью","Игровой режим сам выключается после игры","Программа больше не падает при выходе"];
         if(lines.Count==0)
