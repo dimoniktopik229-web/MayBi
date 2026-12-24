@@ -69,6 +69,11 @@ internal static class NotificationCenterTests
         IEnumerable<uint> FailedSnapshot(){yield return 8;throw new InvalidOperationException("Synthetic enumeration failure");}
         bool failedSnapshotRejected=false;try{snapshot.Observe(FailedSnapshot());}catch(InvalidOperationException){failedSnapshotRejected=true;}
         test("A failed notification snapshot does not forget known IDs or consume unseen IDs",failedSnapshotRejected&&snapshot.Observe(new uint[]{5,6,7,8,8}).SequenceEqual(new uint[]{8,8})&&snapshot.Observe(new uint[]{5,6,7,8}).Count==0);
+        var retry=new ExternalNotificationRetry();bool firstLogged=retry.Failed("a",now);var firstDelay=retry.Delay;int repeats=0;
+        for(int i=1;i<=20;i++)if(retry.Failed("a",now.AddMinutes(i)))repeats++;
+        test("A refused notification read is logged once and retried less often, up to a minute",firstLogged&&repeats==0&&firstDelay==TimeSpan.FromSeconds(3)&&retry.Delay==TimeSpan.FromMinutes(1));
+        test("Another error, or the same one an hour later, is logged again",retry.Failed("b",now.AddMinutes(21))&&!retry.Failed("b",now.AddMinutes(22))&&retry.Failed("b",now.AddMinutes(82)));
+        retry.Succeeded();test("A successful read returns to the normal pace",retry.Delay==TimeSpan.FromMilliseconds(1500));
         var payloads=new ExternalNotificationSnapshot<(uint Id,string Title)>(item=>item.Id);
         test("Unchanged notification IDs stay suppressed, while reappearing IDs deliver the current payload",payloads.Observe(new[]{(1u,"Initial")}).Count==0&&payloads.Observe(new[]{(1u,"Edited")}).Count==0&&payloads.Observe(Array.Empty<(uint,string)>()).Count==0&&payloads.Observe(new[]{(1u,"Reposted")}).SequenceEqual(new[]{(1u,"Reposted")}));
         var night=new Settings{NotificationDelivery="Notch",ExternalNotifications=true,NotificationsSnoozedUntil=now.AddHours(1)};var quiet=new InternalNotifications();
