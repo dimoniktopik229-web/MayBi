@@ -1,0 +1,61 @@
+name: Lock clock previews
+
+# Draws the clocks of MayBi's own lock screen to PNG files for design review and runs their entrance.
+on:
+  pull_request:
+    paths:
+      - 'src/MayBi/Features/Wallpapers/LiveLock*'
+      - 'src/MayBi/Diagnostics/LiveLockPreviewDiagnostics.cs'
+      - '.github/workflows/lock-clock-previews.yml'
+
+concurrency:
+  group: lock-clock-previews-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  previews:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build without tests
+        shell: pwsh
+        run: ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Draw the lock clocks
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'previews'
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--live-lock-preview-only') -PassThru
+          if (-not $p.WaitForExit(600000)) { Stop-Process -Id $p.Id -Force }
+          Write-Output "exit: $($p.ExitCode)"
+          Get-ChildItem -Path $out -ErrorAction SilentlyContinue | ForEach-Object { Write-Output $_.Name }
+          Get-Content (Join-Path $out 'checks-progress.txt') -OutVariable report -ErrorAction SilentlyContinue
+          if (-not $report -or ($report -match '^FAIL')) { throw 'A lock clock check failed.' }
+      # The same pictures as text in the log, for reviewers whose network can reach the log but not artifact storage.
+      - name: Print previews into the log
+        if: always()
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'previews'
+          Get-ChildItem -Path $out -Filter 'lock-*.png' -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+            $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+            Write-Output "PREVIEW-BEGIN $($_.Name)"
+            for ($i = 0; $i -lt $text.Length; $i += 3000) { Write-Output ("PREVIEW|" + $text.Substring($i, [Math]::Min(3000, $text.Length - $i))) }
+            Write-Output "PREVIEW-END $($_.Name)"
+          }
+      - name: Upload previews
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: lock-clock-previews
+          path: ${{ runner.temp }}/previews/
+          retention-days: 14
