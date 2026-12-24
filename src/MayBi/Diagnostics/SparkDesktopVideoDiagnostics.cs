@@ -29,8 +29,8 @@ internal static class SparkDesktopVideoDiagnostics
         var s=app.Settings;
         s.SelectPetCharacter("Spark");
         s.PetSparkWalks=true;s.PetSparkIdleMotion=true;s.PetSleepEnabled=false;s.ReduceMotion=false;s.PetEditorReduceMotion=false;
-        s.MayDockEnabled=true;s.MayDockVisibility="Always";s.MayDockEdge="Bottom";
-        app.Notifications.Clear();app.ChangeSettings();
+        s.MayDockEnabled=true;s.MayDockVisibility="Always";s.MayDockEdge="Bottom";s.MayStageEnabled=false;
+        app.Notifications.Clear();app.ChangeSettings();Motion.Configure(s);
         island.Show();island.Collapse();
         await Task.Delay(600);
 
@@ -75,6 +75,7 @@ internal static class SparkDesktopVideoDiagnostics
             Say("Раз в 15 минут, когда ты не печатаешь, Искра выпрыгивает из островка и садится на верх активного окна.");
             bool out1=island.DiagnosticSparkDesktopOuting([new(SparkPerchKind.Window,.4,.7,7.5,2.5),new(SparkPerchKind.Dock,.25,.7,2.5,2.5)],dock);
             check("The first recorded outing starts",out1);
+            Note("gates: "+island.DiagnosticSparkDesktopGates);
             await WaitFor(()=>island.SparkDesktopPhase=="rest:window",4000);
             await Task.Delay(1800);
             Say("Пока она гуляет, в островке горит тёплая точка на её месте.");

@@ -47,6 +47,8 @@ public sealed partial class OverlayWindow
     internal string SparkDesktopPhase=>sparkDeskStep==SparkDeskStep.Home?"home":sparkDeskStep==SparkDeskStep.Hop?(sparkDeskHopHome?"hop:home":"hop:"+sparkDeskPerch.ToString().ToLowerInvariant()):
         (sparkDeskStep==SparkDeskStep.Walk?"walk:":"rest:")+sparkDeskPerch.ToString().ToLowerInvariant()+(sparkDeskStartled?":startled":"");
     internal Point? DiagnosticSparkDesktopHome=>SparkDeskHome();
+    internal string DiagnosticSparkDesktopGates=>$"spark={app.Settings.PetCharacter=="Spark"} walks={app.Settings.PetSparkWalks} reduce={app.Settings.ReduceMotion}/{app.Settings.PetEditorReduceMotion} motion={Motion.Enabled} (system animation {SystemParameters.ClientAreaAnimation}, simplify {Motion.SimplifyEffects}) "+
+        $"visible={IsVisible} locked={app.WindowsSessionLocked} hidden={userHidden}/{environmentHidden} tuck={TuckRequested} dockEdit={dockEditing} gamePause={app.GameForegroundPaused} video={app.Settings.VideoModeEnabled} fullscreen={SparkDeskFullscreenForeground()} head={closedAssistant.IsVisible}";
     internal bool DiagnosticSparkDesktopWouldStart=>SparkDeskAllowed&&SparkDeskSafe&&!SparkDeskFullscreenForeground();
     internal bool DiagnosticSparkDesktopOuting(IReadOnlyList<SparkVisit> plan,MayDockCoordinator? dock)
     {
