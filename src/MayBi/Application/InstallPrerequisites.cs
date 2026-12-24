@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography.X509Certificates;
+using System.Threading;
 using Microsoft.Win32;
 namespace MayBi;
 // MayBi itself is self-contained (.NET is bundled). Native components and the web wallpaper host need the
@@ -25,17 +26,19 @@ internal static class InstallPrerequisites
         }
         return false;
     }
+    // One limit for everything Ensure downloads and installs: during an update MayBi is closed until setup ends.
+    internal static readonly TimeSpan Limit=TimeSpan.FromMinutes(10);
     // Returns a short warning when something could not be installed; the app install itself is never blocked by it.
     internal static string? Ensure()
     {
-        string? warning=null;
-        try{if(!VcRuntimeInstalled())Run("https://aka.ms/vs/17/release/vc_redist."+Architecture+".exe","vc_redist."+Architecture+".exe",new[]{"/install","/quiet","/norestart"});}
+        string? warning=null;using var limit=new CancellationTokenSource(Limit);var clock=Stopwatch.StartNew();
+        try{if(!VcRuntimeInstalled())Run("https://aka.ms/vs/17/release/vc_redist."+Architecture+".exe","vc_redist."+Architecture+".exe",new[]{"/install","/quiet","/norestart"},clock,limit.Token);}
         catch(Exception ex){warning="Visual C++ runtime: "+ex.Message;Log(ex);}
-        try{if(!WebView2Installed())Run("https://go.microsoft.com/fwlink/p/?LinkId=2124703","MicrosoftEdgeWebview2Setup.exe",new[]{"/silent","/install"});}
+        try{if(!WebView2Installed())Run("https://go.microsoft.com/fwlink/p/?LinkId=2124703","MicrosoftEdgeWebview2Setup.exe",new[]{"/silent","/install"},clock,limit.Token);}
         catch(Exception ex){warning=(warning==null?"":warning+" ")+"WebView2 runtime: "+ex.Message;Log(ex);}
         return warning;
     }
-    private static void Run(string url,string fileName,string[] arguments)
+    private static void Run(string url,string fileName,string[] arguments,Stopwatch clock,CancellationToken token)
     {
         string folder=Path.Combine(Path.GetTempPath(),"MayBi-prerequisites-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
@@ -43,12 +46,12 @@ internal static class InstallPrerequisites
         {
             string file=Path.Combine(folder,fileName);
             using(var http=new HttpClient{Timeout=TimeSpan.FromMinutes(5)})
-            using(var response=http.GetAsync(url,HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult())
+            using(var response=http.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,token).GetAwaiter().GetResult())
             {
                 response.EnsureSuccessStatusCode();
-                using var input=response.Content.ReadAsStreamAsync().GetAwaiter().GetResult();
+                using var input=response.Content.ReadAsStreamAsync(token).GetAwaiter().GetResult();
                 using var output=File.Create(file);
-                input.CopyTo(output);
+                input.CopyToAsync(output,token).GetAwaiter().GetResult();
             }
             // Only a validly signed Microsoft installer is ever started.
             UpdateSignature.VerifyIfPresent(file,true);
@@ -58,7 +61,7 @@ internal static class InstallPrerequisites
             if(!InstallPaths.IsAdministrator)start.Verb="runas";
             foreach(string argument in arguments)start.ArgumentList.Add(argument);
             using var process=Process.Start(start)??throw new IOException("Could not start the installer.");
-            if(!process.WaitForExit(600000))throw new IOException("The installer did not finish in time.");
+            if(!process.WaitForExit(clock.Elapsed<Limit?Limit-clock.Elapsed:TimeSpan.Zero))throw new IOException("The installer did not finish in time.");
             // 3010 = installed, restart suggested; 1638 = a newer version is already present.
             if(process.ExitCode is not (0 or 3010 or 1638))throw new IOException("Installer exit code "+process.ExitCode+".");
         }

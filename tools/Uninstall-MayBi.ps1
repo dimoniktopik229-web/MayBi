@@ -306,6 +306,8 @@ function Invoke-MayBiUninstall {
     # The protected service uses a separate administrator-approved removal script.
     # Remove this user's consent so it cannot start an uninstalled MayBi.
     Remove-ItemProperty -LiteralPath 'HKCU:\Software\MayBi\Startup' -Name Enabled -ErrorAction SilentlyContinue
+    # The service keeps the last lock screen choice, so an explicit "off" is needed, not a missing value.
+    if (Test-Path -LiteralPath 'HKCU:\Software\MayBi\LockScreen') { Set-ItemProperty -LiteralPath 'HKCU:\Software\MayBi\LockScreen' -Name Enabled -Value 0 -Type DWord -ErrorAction SilentlyContinue }
     Remove-ItemProperty -LiteralPath 'HKCU:\Software\MayBi\WindowsIntegration' -Name FileOperationStyleEnabled -ErrorAction SilentlyContinue
     # The Settings styler keeps only the chosen theme here. MayBi.exe has already exited, so nothing re-applies it.
     Remove-Item -LiteralPath 'HKCU:\Software\MayBi\WindowsIntegration\SettingsStyler' -Recurse -Force -ErrorAction SilentlyContinue
