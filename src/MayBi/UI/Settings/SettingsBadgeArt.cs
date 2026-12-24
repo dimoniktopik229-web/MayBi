@@ -112,6 +112,13 @@ internal static class SettingsBadgeArt
             double opacity=1;int at=kind.IndexOf('@');
             if(at>=0){opacity=double.Parse(kind[(at+1)..],CultureInfo.InvariantCulture);kind=kind[..at];}
             var shape=Geometry.Parse(layer[(gap+1)..]);
+            // "m" marks a picture drawn by the mockup on its 24-unit grid.
+            if(kind[0]=='m')
+            {
+                shape=shape.Clone();
+                shape.Transform=new MatrixTransform(Tile*.7/24,0,0,Tile*.7/24,Tile*.15,Tile*.15);
+                kind=kind[1..];
+            }
             if(kind[0]=='g')
             {
                 shape=shape.Clone();
