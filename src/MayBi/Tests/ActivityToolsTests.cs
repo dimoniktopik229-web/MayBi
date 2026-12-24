@@ -107,6 +107,30 @@ internal static class ActivityToolsTests
         {
             var s=new Settings{ActivityKindOrder=["invalid","event","event"],ActivityEnabledKinds=["record","invalid"],SmartDiskFreeGb=double.NaN,SmartRamPercent=1000,SmartHungSeconds=-5,SmartWarningCooldownMinutes=0};s.Normalize();Assert(s.ActivityKindOrder.Count==5&&s.ActivityKindOrder.Distinct().Count()==5&&s.ActivityKindOrder[0]=="event","Activity order was not repaired deterministically.");Assert(s.ActivityEnabledKinds.SequenceEqual(new[]{"record"}),"An unavailable or disabled activity was silently enabled.");Assert(s.SmartDiskFreeGb==10&&s.SmartRamPercent==99&&s.SmartHungSeconds==5&&s.SmartWarningCooldownMinutes==1,"Malformed warning thresholds escaped safe limits.");
         });
+        test("Every kind of content has exactly one place and agrees with the older switches",()=>
+        {
+            var s=new Settings();s.Normalize();
+            foreach(string kind in ContentPlaces.Kinds)foreach(string place in new[]{ContentPlaces.Capsule,ContentPlaces.Island,ContentPlaces.Nowhere})
+            {
+                ContentPlaces.Set(s,kind,place);s.Normalize();
+                Assert(ContentPlaces.Of(s,kind)==place,kind+" did not move to "+place+".");
+            }
+            Assert(!s.WeatherOnClosed&&!s.PrivacyDotEnabled&&s.ClosedMediaContent=="None"&&s.ActivityEnabledKinds.Count==0,"An older switch was left on.");
+            s.WeatherOnClosed=true;Assert(ContentPlaces.Of(s,"weather")==ContentPlaces.Island,"The older weather switch was ignored.");
+            ContentPlaces.Set(s,"music",ContentPlaces.Capsule);ContentPlaces.Set(s,"lyrics",ContentPlaces.Island);
+            Assert(ContentPlaces.Of(s,"music")==ContentPlaces.Capsule&&ContentPlaces.Of(s,"lyrics")==ContentPlaces.Island,"Lyrics on the island moved the music.");
+            s=new Settings{ContentPlaces=new(){["unknown"]="Capsule",["battery"]="Sideways"}};s.Normalize();Assert(s.ContentPlaces.Count==0,"Invalid places survived.");
+        });
+        test("The capsule and the island never show the same activity",()=>
+        {
+            var s=new Settings();s.Normalize();var registry=new MayBiActivityRegistry();
+            registry.Publish("record-screen","Recording","screen","00:12","",()=>{},null,null);registry.Publish("content-battery","Battery","battery","54 %","",()=>{},null,null);
+            Assert(registry.OrderedSnapshot(s).Length==1&&registry.OnIsland(s,false)==null&&registry.OnIsland(s,true)==null,"The defaults changed.");
+            ContentPlaces.Set(s,"record",ContentPlaces.Island);ContentPlaces.Set(s,"battery",ContentPlaces.Capsule);
+            Assert(registry.OrderedSnapshot(s).Single().Id=="content-battery"&&registry.OnIsland(s,false)?.Id=="record-screen","A moved activity stayed behind.");
+            ContentPlaces.Set(s,"record",ContentPlaces.Nowhere);ContentPlaces.Set(s,"battery",ContentPlaces.Island);
+            Assert(registry.OrderedSnapshot(s).Length==0&&registry.OnIsland(s,false)==null&&registry.OnIsland(s,true)?.Id=="content-battery","A hidden activity is still shown.");
+        });
         test("Live observations preserve activity order within a kind and keep cycle neighbors stable",()=>
         {
             var s=new Settings();s.Normalize();var registry=new MayBiActivityRegistry();

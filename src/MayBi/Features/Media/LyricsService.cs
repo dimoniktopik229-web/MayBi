@@ -96,7 +96,7 @@ internal sealed partial class LyricsService : IDisposable
     internal LyricResult Current(string title,string artist,double duration)=>
         Result.State==LyricState.Off || Result.Key==TrackKey(title,artist,duration)?Result:LyricResult.Off;
     internal LyricsService(HttpMessageHandler? handler=null,IAssistantKeys? providerKeys=null)
-    {lyricKeys=providerKeys??new AssistantKeys();client=new(handler??new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(8),MaxResponseContentBufferSize=2*1024*1024};client.DefaultRequestHeaders.UserAgent.ParseAdd("MayBi/"+(typeof(App).Assembly.GetName().Version?.ToString(3)??"2")+" (+https://github.com/BillyNabil/nabyscape)");}
+    {lyricKeys=providerKeys??new AssistantKeys();client=new(handler??new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(8),MaxResponseContentBufferSize=2*1024*1024};client.DefaultRequestHeaders.UserAgent.ParseAdd("MayBi/"+(typeof(App).Assembly.GetName().Version?.ToString(3)??"2"));}
     internal async Task Load(string title,string artist,double duration,bool enabled,bool compatible,string? mediaSource=null)
     {
         if(disposed)return;

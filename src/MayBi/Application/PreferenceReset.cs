@@ -20,7 +20,7 @@ internal static class PreferenceReset
         ["WidgetBuilder"]="CustomIslandWidgets".Split(' '),
         // History collection and retention are privacy/data controls, not resettable preferences.
         ["OrganizationTools"]=Array.Empty<string>(),
-        ["ActivityCapsules"]="ActivityKindOrder ActivityEnabledKinds ActivityDoubleClick CapsuleAmbient CapsulePositions CapsuleLeftOrder CapsuleLeftClick CapsuleLeftDoubleClick CapsuleLeftWheel".Split(' '),
+        ["ActivityCapsules"]="ContentPlaces ActivityKindOrder ActivityEnabledKinds ActivityDoubleClick CapsuleAmbient CapsulePositions CapsuleLeftOrder CapsuleLeftClick CapsuleLeftDoubleClick CapsuleLeftWheel".Split(' '),
         ["SmartWarnings"]="SmartDiskWarnings SmartRamWarnings SmartHungWarnings SmartDiskFreeGb SmartRamPercent SmartHungSeconds SmartWarningCooldownMinutes".Split(' '),
         ["CaptureTools"]="CaptureRecordingFolder CaptureRecordingAutoSave CaptureRecording720p CaptureRecordingFps CaptureRecordingCountdown CaptureRecordingSystemAudio CaptureRecordingMicrophone CaptureOcrLanguage CaptureQuality CaptureBitrateMbps CaptureCodec CaptureSystemEndpoint CaptureMicrophoneEndpoint CaptureMaximumHeight CaptureRecordingReserveMiB CaptureRecordingWarningMinutes CaptureMicrophoneProbeSeconds CaptureEraseMicrophoneProbeOnClose CapturePreset CapturePresets CaptureSourceKind CaptureRecordingPointer CaptureHotkeyEnabled CaptureHotkeyModifiers CaptureHotkeyKey CaptureMicrophoneMode CaptureMicrophoneVolume".Split(' '),
         ["DesktopTools"]="NoteLook FloatingNoteEnabled FloatingNoteAutoHide FloatingNoteSnapToGrid FloatingNoteZone MusicDuckingEnabled MusicDuckingPercent MusicDuckingTransitionMs MusicDuckingApps PhoneTransferExpiryMinutes".Split(' '),
