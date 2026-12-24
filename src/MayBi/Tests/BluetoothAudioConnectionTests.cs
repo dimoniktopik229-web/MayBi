@@ -31,6 +31,15 @@ internal static class BluetoothAudioConnectionTests
         try{BluetoothAudioConnection.Execute(id,true,false,cancellation.Token,cancelled,()=>{}).GetAwaiter().GetResult();}catch(OperationCanceledException){threw=true;}
         test("Bluetooth audio cancellation after enumeration prevents all driver writes",threw&&cancelled.Writes==0);
         test("Bluetooth physical grouping merges Classic and LE only with the same nonempty container",MayFinderSystem.BluetoothGroup(id,"classic")==MayFinderSystem.BluetoothGroup(id,"le")&&MayFinderSystem.BluetoothGroup(Guid.Empty,"a")!=MayFinderSystem.BluetoothGroup(Guid.Empty,"b")&&MayFinderSystem.BluetoothGroup(id,"a")!=MayFinderSystem.BluetoothGroup(Guid.NewGuid(),"a"));
+        try
+        {
+            Localization.Configure(new Settings{UiLanguage="en"});
+            var english=BluetoothAudioConnection.Execute(Guid.Empty,true,false,CancellationToken.None,new Fake(id),()=>{}).GetAwaiter().GetResult().Message;
+            Localization.Configure(new Settings{UiLanguage="ru"});
+            var russian=BluetoothAudioConnection.Execute(Guid.Empty,true,false,CancellationToken.None,new Fake(id),()=>{}).GetAwaiter().GetResult().Message;
+            test("Bluetooth audio messages follow the interface language",english=="The selected audio device could not be identified."&&russian=="Не удалось определить выбранное аудиоустройство.");
+        }
+        finally{Localization.Configure(new Settings());}
         test("Bluetooth audio SDK property layout and container parsing are exact",BluetoothAudioNative.LayoutValid&&BluetoothAudioConnection.Container(id)==id&&BluetoothAudioConnection.Container(id.ToString())==id&&BluetoothAudioConnection.Container("Buds4 Pro")==Guid.Empty);
     }
 }
