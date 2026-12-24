@@ -13,7 +13,7 @@ internal static class WallpaperTests
     internal static void Run(Action<string,Action> test)
     {
         static void Assert(bool value,string reason){if(!value)throw new Exception(reason);}
-        WorkshopSceneMediaTests.Run(test);WallpaperRenderTests.Run(test);WallpaperParallaxTests.Run(test);
+        WorkshopSceneMediaTests.Run(test);WallpaperRenderTests.Run(test);WallpaperParallaxTests.Run(test);WallpaperLinkTests.Run(test);
         test("Windows lock picture is rewritten only for a new wallpaper and lock state is read from Windows",()=>
         {
             var monitor=new WallpaperMonitor("DISPLAY1","Main",0,new System.Drawing.Rectangle(0,0,1920,1080),true);
@@ -821,6 +821,9 @@ internal static class WallpaperTests
         public IVideoWallpaper CreateVideo(string path,WallpaperMonitor monitor,string placement,double volume,Action<Exception> failed){Calls.Add("video:"+monitor.Id);var video=new FakeVideo{Placement=placement,Volume=volume};Videos.Add(video);return video;}
         public IWebWallpaperSurface CreateWeb(string directory,string entry,string data,WallpaperMonitor monitor,double volume,IReadOnlyDictionary<string,JsonElement> properties,Action<Exception> failed)
         {var web=new FakeWeb{Entry=entry,Properties=properties};Web.Add(web);return web;}
+        internal bool Network=true;public bool Online()=>Network;
+        public IWebWallpaperSurface CreateLink(Uri link,string data,WallpaperMonitor monitor,string placement,double volume,Action<Exception> failed)
+        {var web=new FakeWeb{Entry=link.AbsoluteUri,Volume=volume,Failed=failed};Web.Add(web);return web;}
         public IVideoWallpaper CreateScene(string executable,string source,string assets,WallpaperMonitor monitor,string placement,Action<Exception> failed)
         {var surface=new FakeVideo{Placement=placement,Opened=SceneInitiallyOpened};Scenes.Add((executable,source,assets,surface));return surface;}
         public IVideoWallpaper CreateScene(string executable,string source,string assets,WallpaperMonitor monitor,string placement,Action<Exception> failed,WallpaperRenderOptions options,IReadOnlyDictionary<string,JsonElement>? properties=null)
@@ -834,9 +837,11 @@ internal static class WallpaperTests
     {
         internal string Entry="";
         internal IReadOnlyDictionary<string,JsonElement> Properties=new Dictionary<string,JsonElement>();
-        internal bool Paused,Disposed;
+        internal bool Paused,Disposed,Opened;internal double Volume,Brightness=1,Blur;internal Action<Exception>? Failed;
         public bool Alive=>!Disposed;
-        public void Configure(string placement,double volume){}
+        public bool IsOpened=>Opened;
+        public void Configure(string placement,double volume)=>Volume=volume;
+        public void ConfigureAppearance(double brightness,double blur,double speed=1){Brightness=brightness;Blur=blur;}
         public void SetPaused(bool paused)=>Paused=paused;
         public void SetProperties(IReadOnlyDictionary<string,JsonElement> properties)=>Properties=properties;
         public void Dispose()=>Disposed=true;
