@@ -130,7 +130,7 @@ internal static class Native
 
 internal sealed class OutsideClick : IDisposable
 {
-    private const int MouseMove = 0x0200, LeftDown = 0x0201, RightDown = 0x0204;
+    internal const int MouseMove = 0x0200, LeftDown = 0x0201, LeftUp = 0x0202, RightDown = 0x0204;
     private readonly Window window;
     private readonly Dispatcher dispatcher;
     private readonly Action close;
@@ -267,7 +267,7 @@ internal sealed class OutsideClick : IDisposable
             if (code < 0) return Native.CallNextHookEx(hook, code, message, data);
             int kind = message.ToInt32();
             var targets = Volatile.Read(ref observers);
-            if (targets != null && kind is MouseMove or LeftDown or RightDown)
+            if (targets != null && kind is MouseMove or LeftDown or LeftUp or RightDown)
             {
                 // Windows waits for this callback. Copy the coordinates before
                 // returning and leave all hit testing and dismissal to WPF.

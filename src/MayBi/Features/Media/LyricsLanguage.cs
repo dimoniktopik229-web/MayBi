@@ -18,7 +18,11 @@ internal static class LyricsLanguage
         var sample=new StringBuilder();
         foreach(string line in LyricTiming.Parse(lrc).Select(l=>l.Text).Where(t=>t.Length>0 && !t.StartsWith('[') && !t.StartsWith('(')).Distinct().Take(80))
         {sample.AppendLine(line);if(sample.Length>=4000)break;}
-        string text=sample.ToString();if(text.Length>4000)text=text[..4000];
+        return Identify(sample.ToString());
+    }
+    internal static string Identify(string text)
+    {
+        if(text.Length>4000)text=text[..4000];
         int letters=text.Count(char.IsLetter);if(letters==0)return "und";
         int kana=text.Count(c=>c is >= '\u3040' and <= '\u30ff' or >= '\uff66' and <= '\uff9f');
         int hangul=text.Count(c=>c is >= '\uac00' and <= '\ud7af' or >= '\u1100' and <= '\u11ff');
