@@ -183,7 +183,8 @@ internal sealed partial class MayFinderWindow:IDisposable
   if(diagnostics||disposed)return false;
   app.WindowsShell?.Restore();
   bool shown=new NativeTaskbarWindows().Capture().Any(window=>window.Visible);
-  app.Notify(Localization.Text("System tray"),Localization.Text(shown?"Open the icon menu in Windows notification area. Hidden icons are under its arrow.":"Windows taskbar could not be shown. Use your taskbar recovery shortcut."));
+  if(shown)app.Inform(Localization.Text("System tray"),Localization.Text("Open the icon menu in Windows notification area. Hidden icons are under its arrow."));
+  else app.Notify(Localization.Text("System tray"),Localization.Text("Windows taskbar could not be shown. Use your taskbar recovery shortcut."));
   return shown;
  }
  private static string Family(string id)=>id.StartsWith("widget",StringComparison.Ordinal)?"widgets":id is "wifi" or "bluetooth" or "display" or "microphone" or "sound" or "focus" or "windows" or "mirror" or "desktop"?"control":id;

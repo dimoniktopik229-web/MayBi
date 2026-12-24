@@ -105,6 +105,7 @@ internal static class VolumeIndicatorDiagnostics
                 ColorDocument(false);
             }
             settings.ReactiveFeedback = settings.VolumeFeedback = settings.BrightnessFeedback = true;
+            settings.VolumeInIsland = false;
             settings.ReduceMotion = true;
             settings.HideMaximized = settings.HideFullscreen = settings.AlwaysTucked = false;
             app.ChangeSettings();

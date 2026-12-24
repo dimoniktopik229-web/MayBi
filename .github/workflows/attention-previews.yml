@@ -12,6 +12,8 @@ on:
       - 'src/MayBi/Features/Assistant/SparkScreen.cs'
       - 'src/MayBi/Features/Assistant/AssistantOrb.Spark.cs'
       - 'src/MayBi/Diagnostics/AttentionPreviewDiagnostics.cs'
+      - 'src/MayBi/UI/Island/IslandSensors.cs'
+      - 'src/MayBi/Features/System/SensorFeed.cs'
       - '.github/workflows/attention-previews.yml'
   workflow_dispatch:
 

@@ -10,7 +10,7 @@ internal readonly record struct OverlaySettingsState(int Content,int Reflow,int 
 {
     internal static OverlaySettingsState Capture(Settings s)
     {
-        var content=new HashCode();content.Add(s.CompactLayout);content.Add(s.CategoryStyle);content.Add(s.PanelNavigationStyle);content.Add(s.LaunchStyle);content.Add(s.LiveActivity);content.Add(s.MonitorNetwork);content.Add(s.MonitorStorage);content.Add(s.MonitorProcesses);content.Add(s.MayFinderStyle);content.Add(IslandPalette.CustomColors(s));
+        var content=new HashCode();content.Add(s.CompactLayout);content.Add(s.CategoryStyle);content.Add(s.PanelNavigationStyle);content.Add(s.LaunchStyle);content.Add(s.LiveActivity);content.Add(s.MonitorNetwork);content.Add(s.MonitorStorage);content.Add(s.MonitorProcesses);foreach(string id in MonitorSensors.Ids){var sensor=MonitorSensors.Get(s,id);content.Add(sensor.On);content.Add(sensor.Show);content.Add(sensor.Color);}content.Add(s.MayFinderStyle);content.Add(IslandPalette.CustomColors(s));
         content.Add(s.CompactLayout&&s.StatusTabEnabled);
         foreach(var widget in s.Widgets){content.Add(widget.Id);content.Add(widget.Enabled);}foreach(var tool in s.Tools){content.Add(tool.Id);content.Add(tool.Enabled);}foreach(var shortcut in s.Shortcuts){content.Add(shortcut.Name);content.Add(shortcut.Target);content.Add(shortcut.AppId);}
         foreach(var tile in s.QuickAccessTiles){content.Add(tile.Id);content.Add(tile.Enabled);}

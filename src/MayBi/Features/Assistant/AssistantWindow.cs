@@ -8,11 +8,12 @@ namespace MayBi;
 // Compatibility host. The island and this window share the same runtime and UI.
 internal sealed class AssistantWindow : StableWindow
 {
+    internal AssistantView Chat {get;}
     internal AssistantWindow(App app)
     {
         Title=Localization.Text("MayBi · Companion");
         AssistantWindowChrome.Place(this,app.Settings,720,740);
-        var view=new AssistantView(app);
+        var view=Chat=new AssistantView(app);
         var outer=new ScrollViewer{Content=view,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         Content=AssistantWindowChrome.Frame(this,"MayBi · AI companion",outer);
         AddHandler(Keyboard.KeyDownEvent,new KeyEventHandler((_,e)=>

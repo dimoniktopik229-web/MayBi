@@ -18,6 +18,7 @@ internal static class FloatingNoteZoneTests
         var first=FloatingNoteZonePlacement.FindSlot(bounds,external.Scale,settings.FloatingNoteZone.Gap,[]);
         var second=FloatingNoteZonePlacement.FindSlot(bounds,external.Scale,settings.FloatingNoteZone.Gap,[first]);
         check("Floating note zone uses the negative-origin working area and scales gaps with display DPI",first.Left<0&&bounds.Contains(first)&&bounds.Contains(second)&&second.Left-first.Right>=30&&Math.Abs(first.Width-420)<.01);
+        check("Note pointer positions survive the hand-over between threads on every side of the main display",new[]{(0,0),(-1920,-1),(3840,-1200),(-1,2159)}.All(p=>FloatingNotesService.Unpack(FloatingNotesService.Pack(new(){X=p.Item1,Y=p.Item2}))==new Point(p.Item1,p.Item2)));
         var obstacle=new Rect(bounds.Left+20,bounds.Top,420,315);
         var free=FloatingNoteZonePlacement.FindSlot(bounds,external.Scale,20,[obstacle]);
         check("New notes search around an existing manually placed note without moving it",!free.IsEmpty&&free.Left>=obstacle.Right+30&&bounds.Contains(free));

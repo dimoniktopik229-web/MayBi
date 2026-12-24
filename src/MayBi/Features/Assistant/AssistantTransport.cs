@@ -45,11 +45,10 @@ internal sealed partial class AssistantTransport : IAssistantTransport, IDisposa
         ConnectCallback = async (context, token) =>
         {
             string host = context.DnsEndPoint.Host;
-            bool local = IsLocalHost(host);
             var addresses = await Dns.GetHostAddressesAsync(host, token).ConfigureAwait(false);
             foreach (var address in addresses)
             {
-                if (local ? !IPAddress.IsLoopback(address) : !IsPublicAddress(address)) continue;
+                if (!MayConnect(host, address)) continue;
                 var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
                 try
                 {
@@ -67,18 +66,37 @@ internal sealed partial class AssistantTransport : IAssistantTransport, IDisposa
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length > 2048 || !Uri.TryCreate(value, UriKind.Absolute, out var uri)
             || uri.UserInfo.Length != 0 || uri.Fragment.Length != 0 || uri.Query.Length != 0
-            || (uri.Scheme != "https" && !(uri.Scheme == "http" && IsLocalHost(uri.Host)))
+            || (uri.Scheme != "https" && !(uri.Scheme == "http" && (IsLocalHost(uri.Host) || IsHomeHost(uri.IdnHost))))
             || uri.Host.Length == 0 || uri.Host.EndsWith('.') || uri.Host.Contains('%'))
-            throw new InvalidOperationException("Use a public HTTPS provider base URL or localhost HTTP URL without credentials, query, or fragment.");
+            throw new InvalidOperationException("Use a public HTTPS address, or an HTTP address on this PC or in your home network, without credentials, query or fragment.");
         string host = uri.IdnHost.Trim('[', ']');
-        if (!IsLocalHost(host) && (IPAddress.TryParse(host, out var ip) ? !IsPublicAddress(ip)
-            : uri.HostNameType != UriHostNameType.Dns || !host.Contains('.') || host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
-              || host.EndsWith(".internal", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidOperationException("The provider destination must be public or localhost.");
+        if (!IsLocalHost(host) && !IsHomeHost(host) && (IPAddress.TryParse(host, out var ip) ? !IsPublicAddress(ip)
+            : uri.HostNameType != UriHostNameType.Dns || host.EndsWith(".internal", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("The address must be public, on this PC or in your home network.");
         return new Uri(uri.AbsoluteUri.TrimEnd('/') + "/", UriKind.Absolute);
     }
 
-    private static bool IsLocalHost(string host) => host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+    // A provider on another PC at home (Ollama, LM Studio): a private IPv4 address, the PC's own name or name.local.
+    // Such a name may only lead to a private address and a public name only to a public one, so neither can be
+    // turned into the other by a DNS answer.
+    internal static bool IsHomeHost(string host)
+    {
+        if (IPAddress.TryParse(host.Trim('[', ']'), out var ip)) return IsHomeAddress(ip);
+        return host.Length > 0 && !IsLocalHost(host) && Uri.CheckHostName(host) == UriHostNameType.Dns
+            && (!host.Contains('.') || host.EndsWith(".local", StringComparison.OrdinalIgnoreCase));
+    }
+
+    internal static bool IsHomeAddress(IPAddress address)
+    {
+        if (address.AddressFamily != AddressFamily.InterNetwork) return false;
+        byte[] b = address.GetAddressBytes();
+        return b[0] == 10 || b[0] == 172 && b[1] is >= 16 and <= 31 || b[0] == 192 && b[1] == 168;
+    }
+
+    internal static bool MayConnect(string host, IPAddress address) => IsLocalHost(host) ? IPAddress.IsLoopback(address)
+        : IsHomeHost(host) ? IsHomeAddress(address) : IsPublicAddress(address);
+
+    internal static bool IsLocalHost(string host) => host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
         || IPAddress.TryParse(host.Trim('[', ']'), out var ip) && IPAddress.IsLoopback(ip);
 
     internal static bool IsPublicAddress(IPAddress address)

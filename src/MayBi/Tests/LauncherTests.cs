@@ -17,6 +17,16 @@ internal sealed class FakeAppCatalog:IAppCatalog
     public Task<IReadOnlyList<InstalledApp>> DiscoverAsync(CancellationToken token)
     {token.ThrowIfCancellationRequested();return Task.FromResult(WindowsAppCatalog.Normalize(apps));}
 }
+// Counts the reads and lets a test decide when each of them ends.
+internal sealed class CountingAppCatalog:IAppCatalog
+{
+    internal readonly List<TaskCompletionSource<IReadOnlyList<InstalledApp>>> Reads=[];
+    public Task<IReadOnlyList<InstalledApp>> DiscoverAsync(CancellationToken token)
+    {
+        lock(Reads){var read=new TaskCompletionSource<IReadOnlyList<InstalledApp>>(TaskCreationOptions.RunContinuationsAsynchronously);Reads.Add(read);return read.Task;}
+    }
+    internal bool Reached(int count)=>SpinWait.SpinUntil(()=>{lock(Reads)return Reads.Count>=count;},5000);
+}
 internal static class LauncherTests
 {
     internal static void Run(Action<string,Action> test)
@@ -51,6 +61,44 @@ internal static class LauncherTests
             foreach(string path in new[]{"https://example.com/index.html","file://server/share/app.exe",@"\\server\share\app.lnk",Path.ChangeExtension(missing,".url"),missing})
                 Check(AppIconCache.GetAsync(new Shortcut{Name="Rejected",Target=path}).GetAwaiter().GetResult()==null);
             Check(!File.Exists(missing));
+        });
+        test("The library, Start and the picker share one read and get the known list at once",()=>
+        {
+            long now=0;var source=new CountingAppCatalog();var catalog=new SharedAppCatalog(source,()=>Interlocked.Read(ref now));
+            InstalledApp[] first=[new("Mail","C:\\Apps\\Mail.exe")],second=[new("Mail","C:\\Apps\\Mail.exe"),new("Notes","C:\\Apps\\Notes.exe")];
+            Check(catalog.Known==null);
+            using var gone=new CancellationTokenSource();
+            var start=catalog.FreshAsync(gone.Token);var library=catalog.DiscoverAsync(default);var picker=catalog.FreshAsync(default);
+            Check(source.Reached(1));gone.Cancel();bool cancelled=false;
+            try{start.GetAwaiter().GetResult();}catch(OperationCanceledException){cancelled=true;}
+            source.Reads[0].SetResult(first);
+            Check(cancelled&&library.GetAwaiter().GetResult().Count==1&&picker.GetAwaiter().GetResult().Count==1&&source.Reads.Count==1);
+            Check(SpinWait.SpinUntil(()=>catalog.Known!=null&&catalog.FreshAsync(default).IsCompletedSuccessfully,5000)&&source.Reads.Count==1);
+            // Half an hour later the old list is still there while the new read runs.
+            Interlocked.Exchange(ref now,30*60*1000);
+            var later=catalog.FreshAsync(default);
+            Check(source.Reached(2)&&!later.IsCompleted&&catalog.Known!.Count==1);
+            // A change that comes while an older read runs is read once more afterwards.
+            Interlocked.Add(ref now,SharedAppCatalog.JoinMs);var changed=catalog.DiscoverAsync(default);
+            Check(source.Reads.Count==2);source.Reads[1].SetResult(first);
+            Check(later.GetAwaiter().GetResult().Count==1&&source.Reached(3));source.Reads[2].SetResult(second);
+            Check(changed.GetAwaiter().GetResult().Count==2&&SpinWait.SpinUntil(()=>catalog.Known!.Count==2,5000));
+            // A failed read keeps the last good list.
+            Interlocked.Add(ref now,SharedAppCatalog.FreshMs);var broken=catalog.FreshAsync(default);
+            Check(source.Reached(4));source.Reads[3].SetException(new IOException("busy"));bool failed=false;
+            try{broken.GetAwaiter().GetResult();}catch(IOException){failed=true;}
+            Check(failed&&catalog.Known!.Count==2);
+        });
+        test("A disk that does not answer holds back only its own icons",()=>
+        {
+            Check(ShellWorker.IconLane(@"d:\Apps\a.exe")==ShellWorker.IconLane(@"D:\b.lnk")&&ShellWorker.IconLane(@"C:\a.exe")!=ShellWorker.IconLane(@"D:\a.exe"));
+            Check(ShellWorker.IconLane("shell:AppsFolder\\Vendor.Mail_abc!App")=="icons"&&ShellWorker.IconLane("")=="icons");
+            using var answer=new ManualResetEventSlim();
+            var slow=ShellWorker.Run("test slow disk",()=>answer.Wait(20000));
+            var waiting=ShellWorker.Run("test slow disk",()=>1);
+            Check(ShellWorker.Run(ShellWorker.IconLane(@"C:\a.exe"),()=>2).Wait(5000)&&ShellWorker.Run(()=>3).Wait(5000)&&!slow.IsCompleted&&!waiting.IsCompleted);
+            answer.Set();Check(slow.GetAwaiter().GetResult()&&waiting.GetAwaiter().GetResult()==1);
+            Check(!DockPinPolicy.IsFolder(new Shortcut{Name="Program",Target=@"C:\Windows\explorer.exe"})&&DockPinPolicy.IsFolder(new Shortcut{Name="Windows",Target=Environment.GetFolderPath(Environment.SpecialFolder.Windows)}));
         });
         test("Installed catalog deduplicates identities and excludes invalid apps without launches",()=>
         {

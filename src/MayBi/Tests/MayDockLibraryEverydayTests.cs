@@ -11,7 +11,7 @@ internal static class MayDockLibraryEverydayTests
         static void Assert(bool ok,string message){if(!ok)throw new Exception(message);}
         test("Library view and shortcut preferences recover from damaged values",()=>
         {
-            var s=new Settings{MayDockLibraryView="Table",MayDockLibraryHotkeyModifiers="Win",MayDockLibraryHotkeyKey="7"};
+            var s=new Settings{MayDockLibraryView="Table",MayDockLibraryHotkeyModifiers="Win",MayDockLibraryHotkeyKey="F12"};
             MayDockLibraryPreferences.Normalize(s);
             Assert(s.MayDockLibraryView=="Grid"&&s.MayDockLibraryHotkeyModifiers=="Ctrl+Alt"&&s.MayDockLibraryHotkeyKey=="L","Damaged view or shortcut values survived.");
             s.MayDockLibraryView="List";MayDockLibraryPreferences.Normalize(s);Assert(s.MayDockLibraryView=="List","A valid list view was reset.");
@@ -41,6 +41,20 @@ internal static class MayDockLibraryEverydayTests
             Assert(HotCornerPolicy.PollInterval(false,1500,false)==TimeSpan.FromMilliseconds(120),"A pointer that just stopped was polled slowly.");
             Assert(HotCornerPolicy.PollInterval(false,5000,false)==TimeSpan.FromMilliseconds(400),"A still pointer kept the fast poll.");
             Assert(HotCornerPolicy.PollInterval(true,0,true)==TimeSpan.FromSeconds(1),"A paused corner kept the fast poll.");
+        });
+        test("The library shortcut takes letters, digits and F-keys, and refuses the rest",()=>
+        {
+            foreach(string key in WindowsShellHotkeyPolicy.Keys){var s=new Settings{MayDockLibraryHotkeyKey=key};s.Normalize();Assert(s.MayDockLibraryHotkeyKey==key,"The key was refused: "+key);}
+            foreach(string? key in new string?[]{"F12","F0","f5","","AB","!",null}){var s=new Settings{MayDockLibraryHotkeyKey=key!};s.Normalize();Assert(s.MayDockLibraryHotkeyKey=="L","A wrong key was kept: "+key);}
+            Assert(WindowsShellHotkeyPolicy.KeyCode("L")==0x4C&&WindowsShellHotkeyPolicy.KeyCode("7")==0x37&&WindowsShellHotkeyPolicy.KeyCode("F1")==0x70&&WindowsShellHotkeyPolicy.KeyCode("F11")==0x7A,"A key has a wrong code.");
+        });
+        test("A silent Win key hook is renewed only when it may be lost",()=>
+        {
+            Assert(StartKeyHook.NeedsRenewal(false,true,false,1),"A hook Windows dropped stays dead.");
+            Assert(!StartKeyHook.NeedsRenewal(true,true,false,1),"A working hook is replaced.");
+            Assert(!StartKeyHook.NeedsRenewal(false,false,false,1),"An unused PC is woken.");
+            Assert(!StartKeyHook.NeedsRenewal(false,true,true,60),"The hook is replaced while Win is held.");
+            Assert(StartKeyHook.NeedsRenewal(true,true,false,60),"The hook is never renewed.");
         });
         test("Settings backup round-trips a section and rejects foreign files",()=>
         {

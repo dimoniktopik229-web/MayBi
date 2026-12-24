@@ -288,7 +288,7 @@ internal sealed partial class MayBiTools
     private void UpdateCaptureState()
     {
         bool active = captureRecorder?.IsRecording == true; bool paused = captureRecorder?.IsPaused == true;
-        string elapsed = captureRecorder?.Elapsed.ToString(@"hh\:mm\:ss") ?? "00:00:00";
+        string elapsed = RecordingClock(captureRecorder?.Elapsed ?? default);
         captureUiChanged?.Invoke();
         if(active&&!captureStopping)
         {
@@ -297,6 +297,7 @@ internal sealed partial class MayBiTools
             PublishActivity("record",Localization.Text("Screen recording"),"screen",elapsed,summary,()=>OpenPage("tools-record"),
                 async()=>await StopRecording(refreshPage:false),tooltip:details);
         }
+        App.Island?.RecordingChanged();
     }
     private FrameworkElement OcrPage(ToolPageNavigation? navigation = null)
     {

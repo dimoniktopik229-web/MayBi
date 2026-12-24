@@ -42,7 +42,7 @@ internal sealed class MayDockLibraryHotkey : IDisposable
             // A message-only window is enough for WM_HOTKEY and never shows.
             source??=new HwndSource(new HwndSourceParameters("MayBi.LibraryShortcut"){ParentWindow=new IntPtr(-3),Width=0,Height=0});
             source.AddHook(Message);
-            registered=RegisterHotKey(source.Handle,HotkeyId,WindowsShellHotkeyPolicy.Modifiers(s.MayDockLibraryHotkeyModifiers)|0x4000,(uint)s.MayDockLibraryHotkeyKey[0]);
+            registered=RegisterHotKey(source.Handle,HotkeyId,WindowsShellHotkeyPolicy.Modifiers(s.MayDockLibraryHotkeyModifiers)|0x4000,WindowsShellHotkeyPolicy.KeyCode(s.MayDockLibraryHotkeyKey));
             if(!registered)error="Library shortcut is in use by another app. Choose another combination.";
         }
         catch(Exception ex){registered=false;error="Library shortcut could not be registered.";app.Store.Log(ex);}
@@ -63,7 +63,7 @@ internal sealed class MayDockLibraryHotkey : IDisposable
         try
         {
             if(!app.Settings.MayDockLibraryEnabled||app.DesktopDock==null)
-            {app.Notify(Localization.Text("Application library is off"),Localization.Text("Turn on the application library in MayDock settings."));return;}
+            {app.Inform(Localization.Text("Application library is off"),Localization.Text("Turn on the application library in MayDock settings."));return;}
             app.DesktopDock.OpenLibrary();
         }
         catch(Exception ex){app.Store.Log(ex);}

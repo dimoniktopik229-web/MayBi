@@ -36,6 +36,12 @@ internal sealed class UpdateHandoffData
 internal static class UpdateHandoff
 {
     internal sealed class RecoveryBlockedException(string message):IOException(message);
+    // MayBi photo, video and library windows run from the same MayBi.exe, so setup cannot replace it while one is open.
+    internal sealed class MediaWindowsOpenException():IOException(Text){internal const string Text="Close the MayBi photo, video and media library windows, then try again.";}
+    // Setup may download missing Windows components first (InstallPrerequisites.Limit) and then copies hundreds of MB.
+    internal static readonly TimeSpan SetupLimit=InstallPrerequisites.Limit+TimeSpan.FromMinutes(5);
+    // MayBi's own companions leave within seconds of MayBi; the taskbar guard may need up to ten.
+    private static readonly TimeSpan CompanionGrace=TimeSpan.FromSeconds(11);
     private static int preparing;
     internal static bool Enabled=>true;
     internal sealed record StagedSetup(string Path,string Hash,Version Version);
@@ -50,6 +56,7 @@ internal static class UpdateHandoff
         {
             string installed=Environment.ProcessPath!;
             OfficialUpdates.RequireAutomaticInstallPath(installed);
+            if(LocalMediaRegistration.WindowOpen(installed))throw new MediaWindowsOpenException();
             string profile=UpdateRecovery.ProfileDirectory(app.Store.DirectoryPath);
             string? restoreId=restore?UpdateRecovery.PreviousId():null;
             if(restore)
@@ -106,9 +113,13 @@ internal static class UpdateHandoff
         start.ArgumentList.Add("--silent");
         start.ArgumentList.Add("--install-dir");start.ArgumentList.Add(Installer.InstallDirectory);
         using var installer=Process.Start(start)??throw new IOException("Could not start setup.");
+        Await(installer,SetupLimit);
+    }
+    internal static void Await(Process installer,TimeSpan limit)
+    {
         try
         {
-            if(!installer.WaitForExit(120000))throw new IOException("Setup timed out. Recovery files are preserved.");
+            if(!installer.WaitForExit(limit))throw new IOException("Setup timed out. Recovery files are preserved.");
             if(installer.ExitCode!=0)throw new IOException("Setup failed with exit code "+installer.ExitCode+".");
         }
         catch
@@ -152,10 +163,53 @@ internal static class UpdateHandoff
         }
         throw new IOException("The updated app did not complete startup. Restoring the saved version.");
     }
+    // After MayBi has quit: its companions get a moment to leave, and what is still running from this copy
+    // (the Hermes bridge has no window and never leaves by itself) is closed so that setup can replace the file.
+    private static void ClearInstalledCopy(string installed)
+    {
+        for(var clock=Stopwatch.StartNew();;System.Threading.Thread.Sleep(250))
+        {
+            if(LocalMediaRegistration.WindowOpen(installed))throw new MediaWindowsOpenException();
+            if(TaskbarGuard.NewInstance())throw new IOException("MayBi was opened again. Installation cancelled.");
+            if(CloseCompanions(installed,clock.Elapsed>=CompanionGrace))return;
+        }
+    }
+    // True when nothing else runs from this file any more, or everything that did was told to stop.
+    internal static bool CloseCompanions(string installed,bool stop)
+    {
+        bool clear=true;using var self=Process.GetCurrentProcess();
+        foreach(var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(installed)))
+            using(process)
+                try
+                {
+                    if(process.Id==self.Id || process.SessionId!=self.SessionId || !string.Equals(process.MainModule?.FileName,installed,StringComparison.OrdinalIgnoreCase))continue;
+                    if(!stop){clear=false;continue;}
+                    process.Kill();process.WaitForExit(5000);
+                }
+                // Already gone, or not ours to stop: setup reports a file that is still in use.
+                catch(Exception error) when(error is InvalidOperationException or System.ComponentModel.Win32Exception){}
+        return clear;
+    }
+    // However an update ends, MayBi is opened again. Files are restored only when setup really changed MayBi.exe:
+    // a declined Windows prompt leaves nothing to restore, and restoring would ask for approval once more.
+    // While setup may still be running (settled=false) only the launch is safe: setup refuses to replace a running MayBi.
+    internal static void ComeBack(bool settled,Func<bool> changed,Action restore,Action launch,Action discard,Action<Exception> log)
+    {
+        void Try(Action step){try{step();}catch(Exception error){if(error is RecoveryBlockedException)settled=false;log(error);}}
+        if(settled)Try(()=>{if(changed())restore();});
+        Try(launch);
+        if(settled)Try(()=>{if(!changed())discard();});
+    }
+    // A full disk is a likely reason for a failed update: the log must not stop MayBi from opening again.
+    private static void Log(Exception error)
+    {
+        try{Directory.CreateDirectory(Folder);File.AppendAllText(Path.Combine(Folder,"update-error.log"),DateTimeOffset.UtcNow+" "+error+Environment.NewLine);}
+        catch(Exception failure) when(failure is IOException or UnauthorizedAccessException){}
+    }
     internal static int Run()
     {
         if(!Enabled)return 1;
-        string? snapshot=null;bool installationStarted=false;UpdateHandoffData? data=null;
+        string? snapshot=null,previous=null;UpdateHandoffData? data=null;
         try
         {
             if(!string.Equals(Environment.ProcessPath,Path.Combine(Folder,"MayBi-UpdateHelper.exe"),StringComparison.OrdinalIgnoreCase))throw new IOException("Invalid updater helper location.");
@@ -176,7 +230,9 @@ internal static class UpdateHandoff
                 if(!SameProcess(data,parent.Id,parent.StartTime.ToUniversalTime().Ticks,parent.MainModule?.FileName??""))throw new IOException("Update process identity changed.");
                 using(var ready=System.Threading.EventWaitHandle.OpenExisting("Local\\MayBi.UpdateReady."+data.ProcessId))ready.Set();
                 if(!parent.WaitForExit(120000))throw new IOException("MayBi did not quit. Installation cancelled.");
-                if(restore){snapshot=UpdateRecovery.Capture(data.InstalledPath,data.ProfileDirectory);installationStarted=true;UpdateRecovery.Restore(data.RestoreId,data.InstalledPath);Launch(data.InstalledPath,false);UpdateRecovery.Prune(snapshot);}
+                ClearInstalledCopy(data.InstalledPath);
+                previous=UpdateRecovery.PreviousId();
+                if(restore){snapshot=UpdateRecovery.Capture(data.InstalledPath,data.ProfileDirectory);UpdateRecovery.Restore(data.RestoreId,data.InstalledPath);Launch(data.InstalledPath,false);UpdateRecovery.Prune(snapshot);}
                 else
                 {
                     string setup=Path.Combine(Folder,"MayBi-Setup.exe");
@@ -184,7 +240,6 @@ internal static class UpdateHandoff
                     using var pinned=OfficialUpdates.Pin(setup);
                     OfficialUpdates.VerifyStream(pinned,data.Hash);OfficialUpdates.InspectSetup(setup,version!);
                     snapshot=UpdateRecovery.Capture(data.InstalledPath,data.ProfileDirectory);
-                    installationStarted=true;
                     RunInstaller(setup);
                     OfficialUpdates.VerifyFile(data.InstalledPath,data.Hash);Launch(data.InstalledPath,true);UpdateRecovery.Prune(snapshot);
                 }
@@ -193,19 +248,19 @@ internal static class UpdateHandoff
         }
         catch(Exception ex)
         {
-            Directory.CreateDirectory(Folder);File.AppendAllText(Path.Combine(Folder,"update-error.log"),DateTimeOffset.UtcNow+" "+ex+Environment.NewLine);
+            // handoff.json stays: the reopened MayBi reads from it that the update did not finish, then cleans up.
+            Log(ex);
             try
             {
-                if(ex is RecoveryBlockedException)return 1;
-                if(data!=null && snapshot!=null && installationStarted){UpdateRecovery.Restore(snapshot,data.InstalledPath);Launch(data.InstalledPath,false);}
-                else if(data!=null && OfficialUpdates.IsAutomaticInstallPath(data.InstalledPath))
-                {
-                    // Launch only after the original, verified parent has actually exited.
-                    bool exited;try{using var parent=Process.GetProcessById(data.ProcessId);exited=parent.StartTime.ToUniversalTime().Ticks!=data.StartedUtcTicks || parent.HasExited;}catch(ArgumentException){exited=true;}
-                    if(exited)Launch(data.InstalledPath,false);
-                }
+                if(data==null || !OfficialUpdates.IsAutomaticInstallPath(data.InstalledPath))return 1;
+                // Launch only after the original, verified parent has actually exited.
+                bool exited;try{using var parent=Process.GetProcessById(data.ProcessId);exited=parent.StartTime.ToUniversalTime().Ticks!=data.StartedUtcTicks || parent.HasExited;}catch(ArgumentException){exited=true;}
+                if(!exited)return 1;
+                string installed=data.InstalledPath;
+                ComeBack(ex is not RecoveryBlockedException,()=>snapshot!=null && UpdateRecovery.Changed(snapshot,installed),()=>UpdateRecovery.Restore(snapshot!,installed),
+                    ()=>Launch(installed,false),()=>{if(snapshot!=null)UpdateRecovery.Discard(snapshot,previous);},Log);
             }
-            catch(Exception recovery){File.AppendAllText(Path.Combine(Folder,"update-error.log"),DateTimeOffset.UtcNow+" Recovery: "+recovery+Environment.NewLine);}
+            catch(Exception recovery){Log(recovery);}
             return 1;
         }
     }

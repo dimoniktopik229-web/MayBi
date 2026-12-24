@@ -560,11 +560,12 @@ internal static partial class PanelSettingPreviewScene
         var firstApp=content.Items.FirstOrDefault(item=>item.App!=null);
         var firstFolder=content.Items.FirstOrDefault(item=>item.App is {} app&&LooksLikeFolder(app));
         MayDockWindow.DockMotionItem? anchorItem=null,folderItem=null;
+        var (leading,trailing)=DockGroupingLayout.UtilityEdges(content.Items.Select(item=>item.Id).ToArray());
         for(int index=0;index<content.Items.Length;index++)
         {
             var item=content.Items[index];
             bool hasDivider=s.MayDockDividers.TryGetValue(item.Id,out var kind);
-            if(hasDivider||index==content.Separator)
+            if(hasDivider||index==content.Separator||index==leading||index==trailing)
             {
                 var separator=MayDockWindow.CreateDockSeparator(s,horizontal,iconSize,hasDivider?kind:null);
                 Add(new(separator,null,0,s.MayDockEdge),true);
@@ -591,7 +592,7 @@ internal static partial class PanelSettingPreviewScene
         double physicalAxis=screen==null?(horizontal?1440:900):(horizontal?bounds.Width:bounds.Height)/Native.Scale(screen);
         double available=Math.Max(1,physicalAxis-20)*s.MayDockZonePercent/100d;
         double length=Math.Min(restLength+2*reserve,available);
-        double cross=restCross+12+Math.Ceiling(iconSize*maximum);
+        double cross=restCross+MayDockWindow.HopRoom+4+Math.Ceiling(iconSize*maximum);
         // Compute the rail from the configured monitor budget before fitting the whole
         // surface in the settings scene. The preview's own height is not a monitor.
         double fitHeight=fixedPreviewScale?345:work.Height;

@@ -4,7 +4,7 @@
 2. In May Ai chat, choose **Options → Connect Hermes**, or **Settings → May Ai → Hermes**. Paste the API address, normally `http://127.0.0.1:8642/v1/`, and that server's key. For shared profile routing, enter the profile name or paste its complete `/p/name/v1/` URL. Use that profile's own key.
 3. Choose **Check server**, select its advertised agent ID, then **Connect & use Hermes**. This checks address, authentication and model metadata without sending a chat or starting an agent task. An actual chat can still fail if Hermes' underlying model/tools are misconfigured.
 
-For a remote machine, use public HTTPS or a localhost port forward. The wizard does not install, launch or reconfigure Hermes. The key belongs to the Hermes API server, rather than the underlying LLM provider. Enable image input only if the agent's configured model supports it.
+For another PC at home, use its private address (http://192.168.x.x:8642/v1/) or its name. Plain HTTP is not encrypted: anyone on that network can read the key, the messages and shared pictures, so use it only on a network you trust. For a remote machine, use public HTTPS or a localhost port forward. The wizard does not install, launch or reconfigure Hermes. The key belongs to the Hermes API server, rather than the underlying LLM provider. Enable image input only if the agent's configured model supports it.
 
 The wizard stores the key in Windows Credential Manager and selects Hermes for chat. For speech, choose a local pack in **Options → Voice settings**. May Ai supplies chat/voice and chosen screen context; Hermes manages its own tools and permissions. May Ai's former Actions/Computer switches and per-action reviews are removed.
 
@@ -18,12 +18,12 @@ For image replies, configure an image-generation or image-search tool in Hermes 
 
 ## Widget page navigation over MCP
 
-NabyScape 2.17 adds a local MCP connector so Hermes can navigate the running island without restoring the old Computer or Actions features.
+MayBi 2.17 adds a local MCP connector so Hermes can navigate the running island without restoring the old Computer or Actions features.
 
-1. In NabyScape, enable AI and **Widget navigation · AI tools** under May Ai → Advanced settings.
+1. In MayBi, enable AI and **Widget navigation · AI tools** under May Ai → Advanced settings.
 2. Expand **Connect Hermes & other MCP clients**. Choose **Copy Hermes setup** for Windows Hermes, or **Copy WSL setup** for Hermes in WSL on the same PC. WSL requires Windows executable interop.
-3. Merge the copied `nabyscape` server entry under `mcp_servers` in your existing Hermes `config.yaml`. Preserve other MCP servers. The command points to the installed NabyScape executable with `--widget-mcp`; it is not the chat API address.
-4. Restart Hermes or reload its MCP tools. Keep NabyScape running on the same Windows account. Ask Hermes to list NabyScape widget pages, then open Weather or the next page.
+3. Merge the copied `maybi` server entry under `mcp_servers` in your existing Hermes `config.yaml`. Preserve other MCP servers. The command points to the installed MayBi executable with `--widget-mcp`; it is not the chat API address.
+4. Restart Hermes or reload its MCP tools. Keep MayBi running on the same Windows account. Ask Hermes to list MayBi widget pages, then open Weather or the next page.
 
 The connector exposes `naby_list_widget_pages` and `naby_navigate_widget`. The latter accepts a page ID, `next`, or `previous`. It only changes the selected widget page. It never returns widget contents or provides arbitrary app/computer actions. Turning off AI or widget navigation makes these tools unavailable. A stopped app returns an actionable tool error; the connector does not auto-launch it. Refresh/reconnect the MCP server after changing enabled widget pages or the navigation setting.
 

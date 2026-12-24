@@ -21,6 +21,21 @@ internal static class SettingsOrganizationTests
             s.CapsulePositions.Clear();
             Assert(CapsuleDrag.Resolve(s,"left",anchor,work,1800,1000)==anchor);
         });
+        test("Activity capsule settings normalize and every shape has sound geometry",()=>
+        {
+            var s=new Settings{CapsuleShape="?",TimerLook="?",CapsuleGap=double.NaN};s.Normalize();
+            Assert(s.CapsuleShape=="Island"&&s.TimerLook=="Ring"&&s.CapsuleGap==8);
+            s.CapsuleGap=400;s.Normalize();Assert(s.CapsuleGap==40);
+            foreach(string shape in CapsuleForm.Shapes)
+                foreach(double island in new[]{26d,41,72})
+                    foreach(var form in new[]{CapsuleForm.Beside(shape,island),CapsuleForm.Free(shape,island)})
+                    {
+                        var corners=form.Corners(18);
+                        Assert(form.Top>=0&&form.Top+form.Height<=island+.01&&form.Minimum<=form.Maximum&&corners.BottomLeft<=form.Height/2+18);
+                    }
+            Assert(CapsuleForm.Beside("Island",41).Contour&&!CapsuleForm.Free("Island",41).Contour);
+            Assert(CapsuleForm.Free("Tab",41).Shape=="Pill"&&CapsuleForm.Free("Plate",41).Shape=="Plate");
+        });
         test("Sidebar routes every settings category exactly once",()=>
         {
             var ids=SettingsWindow.SidebarDestinations();

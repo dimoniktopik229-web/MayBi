@@ -33,6 +33,15 @@ internal sealed class ScreenRecordingService : IDisposable
     private TaskCompletionSource<CaptureRecordingResult>? completion;
     private readonly Stopwatch clock = new();
     private CaptureAudioSource? microphone;
+    private LoopbackAudioSource? computerSound;
+    private readonly object levels = new();
+    private float microphoneLevel = 1, computerLevel = 1;
+    private bool microphoneOff, computerOff;
+    // Null when the video was started without this track; it cannot be added on the way.
+    internal bool? SoundOn => computerSound == null ? null : !computerOff;
+    internal bool? MicrophoneOn => microphone == null ? null : !microphoneOff;
+    // The real size and rate of the running video, also after the compatibility retry.
+    internal string Quality { get; private set; } = "";
     private MicrophoneListener? voice;
     private int disposed;
     internal TimeSpan Elapsed => clock.Elapsed;
@@ -87,7 +96,12 @@ internal sealed class ScreenRecordingService : IDisposable
                     throw new InvalidOperationException("Native capture tracing requires an owned isolated diagnostic window.");
                 settings.LogOptions = new LogOptions { IsLogEnabled = true, LogFilePath = Path.GetFullPath(nativeLogPath), LogSeverityLevel = LogLevel.Info };
             }
-            microphone = settings.AudioOptions.AudioSources.OfType<CaptureAudioSource>().FirstOrDefault();
+            lock (levels)
+            {
+                microphone = settings.AudioOptions.AudioSources.OfType<CaptureAudioSource>().FirstOrDefault(); computerSound = settings.AudioOptions.AudioSources.OfType<LoopbackAudioSource>().FirstOrDefault();
+                microphoneLevel = microphone?.Volume ?? 1; computerLevel = computerSound?.Volume ?? 1; microphoneOff = computerOff = false;
+            }
+            Quality = FormattableString.Invariant($"{settings.OutputOptions.OutputFrameSize.Height:0}p · {CapturePresets.Rate(options.Fps)}");
             var current = Recorder.CreateRecorder(settings); recorder = current;
             current.OnStatusChanged += (_, e) => { if (e.Status == RecorderStatus.Recording) started.TrySetResult(); };
             current.OnRecordingComplete += (_, e) => { clock.Stop(); IsRecording = false; done.TrySetResult(new(path, null)); started.TrySetException(new InvalidOperationException("Recording ended before it started.")); };
@@ -178,10 +192,26 @@ internal sealed class ScreenRecordingService : IDisposable
         {
             float next = gain.Next(peak);
             if (Math.Abs(next - applied) < .04f || microphone is not { } source || recorder is not { } current || !IsRecording) return;
-            applied = source.Volume = next;
-            try { current.GetDynamicOptionsBuilder().SetUpdatedAudioSource(source).Apply(); }
-            catch (Exception error) when (error is ObjectDisposedException or InvalidOperationException) { /* The recording is ending. */ }
+            lock (levels)
+            {
+                applied = microphoneLevel = next; if (microphoneOff) return;
+                source.Volume = next;
+                try { current.GetDynamicOptionsBuilder().SetUpdatedAudioSource(source).Apply(); }
+                catch (Exception error) when (error is ObjectDisposedException or InvalidOperationException) { /* The recording is ending. */ }
+            }
         }, _ => { });
+    }
+    // The track stays in the video and only falls silent, so it can come back at any moment.
+    internal void SetSound(bool voiceTrack, bool on)
+    {
+        lock (levels)
+        {
+            AudioSourceBase? source = voiceTrack ? microphone : computerSound;
+            if (source == null || recorder is not { } current || !IsRecording) return;
+            source.Volume = on ? voiceTrack ? microphoneLevel : computerLevel : 0;
+            current.GetDynamicOptionsBuilder().SetUpdatedAudioSource(source).Apply();
+            if (voiceTrack) microphoneOff = !on; else computerOff = !on;
+        }
     }
     internal async Task TogglePause()
     {
@@ -218,7 +248,7 @@ internal sealed class ScreenRecordingService : IDisposable
     }
     private async Task Release()
     {
-        voice?.Dispose(); voice = null; microphone = null;
+        voice?.Dispose(); voice = null; lock (levels) { microphone = null; computerSound = null; }
         var old = recorder; recorder = null;
         var stream=output;output=null;
         await ReleaseResources(()=>old==null?Task.CompletedTask:Task.Run(() => { try { old.Stop(); } finally { old.Dispose(); } }),stream,()=>{IsRecording=IsPaused=false;clock.Stop();});
