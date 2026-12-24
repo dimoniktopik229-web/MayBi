@@ -230,7 +230,12 @@ internal sealed class StartPowerView:Border,IDisposable
         void Lower(bool on)
         {
             foreach(var button in tiles.Values)
-                if(button.Content is StackPanel {Orientation:Orientation.Vertical} face){button.Height=on?68:98;((FrameworkElement)face.Children[1]).Margin=new(0,on?3:9,0,0);}
+                if(button.Content is StackPanel {Orientation:Orientation.Vertical} face)
+                {
+                    button.Height=on?68:98;((FrameworkElement)face.Children[1]).Margin=new(0,on?3:9,0,0);
+                    // WPF tells the parents only at the next layout, until then Measure answers with the old height.
+                    for(DependencyObject? part=button;part is UIElement element&&part!=this;part=VisualTreeHelper.GetParent(part)??LogicalTreeHelper.GetParent(part))element.InvalidateMeasure();
+                }
         }
     }
     internal static FrameworkElement ActionGlyph(StartPowerAction action,Button button)
