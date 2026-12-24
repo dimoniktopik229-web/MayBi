@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
+using MayBi.WallpaperWeb;
 
 namespace MayBi;
 
@@ -15,7 +16,9 @@ internal static partial class WallpaperLibraryService
 {
     private const long MetadataLimit=2*1024*1024;
     private static readonly string[] ProjectTypes={"scene","web","video","image"};
-    internal static string Kind(string path)=>System.IO.Path.GetExtension(path).ToLowerInvariant() switch
+    // Whether the wallpaper can be opened: its file is there, or it is a web address.
+    internal static bool Available(string path)=>WallpaperLink.IsLink(path)||File.Exists(path);
+    internal static string Kind(string path)=>WallpaperLink.IsLink(path)?LinkPolicy.Parse(path)!=null?"Web":"Unsupported":System.IO.Path.GetExtension(path).ToLowerInvariant() switch
     {
         ".jpg" or ".jpeg" or ".png" or ".bmp"=>"Image",
         ".mp4" or ".wmv" or ".m4v" or ".avi"=>"Video",

@@ -53,6 +53,17 @@ internal static class MayStagePolicy
     internal static readonly string[] Orders=["Opened","Recent"];
     internal static readonly string[] MiddleClickActions=["None","Close","Minimize"];
     internal static string Choice(string? value,string[] allowed)=>allowed.FirstOrDefault(a=>a.Equals(value,StringComparison.OrdinalIgnoreCase))??allowed[0];
+    // Order, stacks and the middle button belong to one display once it has its own choice.
+    // The settings page writes through the Set methods with the display it shows.
+    internal static string Order(Settings settings,IMayDockSurfaceSettings surface)=>(surface as MayDockDisplayProfile)?.MayStageOrder??settings.MayStageOrder;
+    internal static bool Stacks(Settings settings,IMayDockSurfaceSettings surface)=>(surface as MayDockDisplayProfile)?.MayStageCompactStack??settings.MayStageCompactStack;
+    internal static string MiddleClick(Settings settings,IMayDockSurfaceSettings surface)=>(surface as MayDockDisplayProfile)?.MayStageMiddleClick??settings.MayStageMiddleClick;
+    internal static void SetOrder(Settings settings,IMayDockSurfaceSettings surface,string value)
+    {if(surface is MayDockDisplayProfile profile)profile.MayStageOrder=value;else settings.MayStageOrder=value;}
+    internal static void SetStacks(Settings settings,IMayDockSurfaceSettings surface,bool value)
+    {if(surface is MayDockDisplayProfile profile)profile.MayStageCompactStack=value;else settings.MayStageCompactStack=value;}
+    internal static void SetMiddleClick(Settings settings,IMayDockSurfaceSettings surface,string value)
+    {if(surface is MayDockDisplayProfile profile)profile.MayStageMiddleClick=value;else settings.MayStageMiddleClick=value;}
     internal static void Normalize(Settings settings)
     {
         settings.MayStageCardStyle=Choice(settings.MayStageCardStyle,CardStyles);

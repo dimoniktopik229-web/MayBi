@@ -21,6 +21,17 @@ internal static class DockGroupingLayout
         for(int i=1;i<ordered.Count;i++)if(right.Contains(ordered[i])&&!right.Contains(ordered[i-1]))return i;
         return -1;
     }
+    // Where the MayBi buttons at the start end and those at the end begin.
+    // -1 when there are none, or no apps between them.
+    internal static (int Leading,int Trailing) UtilityEdges(IReadOnlyList<string> ordered)
+    {
+        static bool Utility(string id)=>id.StartsWith("utility:",StringComparison.OrdinalIgnoreCase);
+        int first=0,last=ordered.Count;
+        while(first<ordered.Count&&Utility(ordered[first]))first++;
+        if(first==ordered.Count)return (-1,-1);
+        while(last>0&&Utility(ordered[last-1]))last--;
+        return (first>0?first:-1,last<ordered.Count?last:-1);
+    }
     internal static bool DropPinsRunning(IReadOnlyList<string> ordered,IEnumerable<string> running,bool separated,string id,int slot)
     {
         if(!separated)return false;

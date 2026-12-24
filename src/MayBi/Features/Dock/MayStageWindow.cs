@@ -337,9 +337,9 @@ internal sealed partial class MayStageWindow:DockSurface
     {
         // Privacy/material changes must not leave an older live drag surface.
         CancelNativePress();
-        if(!app.Settings.MayStageCompactStack){collectionHover?.Stop();pendingCollection="";expandedCollections.Clear();}
+        if(!MayStagePolicy.Stacks(app.Settings,SurfaceSettings)){collectionHover?.Stop();pendingCollection="";expandedCollections.Clear();}
         look=StageLook.From(app.Settings);
-        if(app.Settings.MayStageOrder!="Recent")recentUse.Clear();
+        if(MayStagePolicy.Order(app.Settings,SurfaceSettings)!="Recent")recentUse.Clear();
         total.Foreground=MayFinderAppearance.Muted;
         MayFinderAppearance.Apply(pageBar);pageBar.Background=CardMaterial;pageBar.BorderBrush=CardEdge;
         activeBadge.Background=CardMaterial;activeBadge.BorderBrush=ActiveOutline;
@@ -358,7 +358,7 @@ internal sealed partial class MayStageWindow:DockSurface
         var chosen=current.Where(w=>MayStagePolicy.Shows(app.Settings,s,w)&&(targetMonitor.Length==0||w.Monitor.Equals(targetMonitor,StringComparison.OrdinalIgnoreCase))).ToArray();
         var map=chosen.ToDictionary(w=>w.Handle);var stable=entries.Where(w=>map.ContainsKey(w.Handle)).Select(w=>map[w.Handle]).ToList();
         foreach(var item in chosen)if(!stable.Any(x=>x.Handle==item.Handle))stable.Add(item);
-        if(app.Settings.MayStageOrder=="Recent")
+        if(MayStagePolicy.Order(app.Settings,SurfaceSettings)=="Recent")
         {
             // Most recently used windows come first, the way Stage Manager
             // keeps the previous app within reach. Pinned and priority rules still lead.

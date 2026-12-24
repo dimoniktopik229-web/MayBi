@@ -35,7 +35,9 @@ internal static class DockFiles
         if(!Path.IsPathFullyQualified(path)||path.StartsWith(@"\\",StringComparison.Ordinal)||!Directory.Exists(path))return Array.Empty<string>();
         // The popup is a compact, bounded view. It never walks recursively
         // or indexes the user's storage. Explorer remains the full browser.
-        return Directory.EnumerateFileSystemEntries(path).Take(256)
-            .OrderBy(p=>Directory.Exists(p)?0:1).ThenBy(p=>Path.GetFileName(p),StringComparer.CurrentCultureIgnoreCase).Take(16).ToArray();
+        // Every entry takes part in the order, or a big folder would show whatever the disk lists first.
+        // The listing already says what is a folder, so no entry is asked again.
+        return new DirectoryInfo(path).EnumerateFileSystemInfos()
+            .OrderBy(entry=>(entry.Attributes&FileAttributes.Directory)!=0?0:1).ThenBy(entry=>entry.Name,StringComparer.CurrentCultureIgnoreCase).Take(16).Select(entry=>entry.FullName).ToArray();
     });
 }

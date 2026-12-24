@@ -170,7 +170,7 @@ internal sealed partial class CornerStartWindow
             else
             {
                 if(choices.Count>=32&&!choices.ContainsKey(entry.Name))
-                {app.Notify(Localization.Text("Clear a preferred version before saving another."),"");return;}
+                {app.Inform(Localization.Text("Clear a preferred version before saving another."),"");return;}
                 choices[entry.Name]=entry.Identity;
             }
             menu.IsOpen=false;app.ChangeSettings();if(opened)RenderEntries();
@@ -191,7 +191,7 @@ internal sealed partial class CornerStartWindow
                 string destination=Path.Combine(picker.FolderName,Path.GetFileName(path));
                 if(MessageBox.Show(Localization.Format("Copy this file?\n\nFrom: {0}\nTo: {1}",path,destination),Localization.Text("Copy file to folder…"),MessageBoxButton.OKCancel,MessageBoxImage.Question,MessageBoxResult.Cancel)!=MessageBoxResult.OK)return;
                 await System.Threading.Tasks.Task.Run(()=>File.Copy(path,destination,overwrite:false));
-                app.Notify(Localization.Text("File copied"),destination);
+                app.Inform(Localization.Text("File copied"),destination);
             }
             catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or System.ComponentModel.Win32Exception)
             {app.Store.Log(ex);app.Notify(Localization.Text("Could not copy file"),ex.Message);}

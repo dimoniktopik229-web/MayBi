@@ -197,7 +197,7 @@ internal static class IslandPanelPresentation
         }
     }
 
-    internal static void PlaceClosedClock(Grid header,TextBlock clock,ClosedClockSlot slot)
+    internal static void PlaceClosedClock(Grid header,FrameworkElement clock,ClosedClockSlot slot)
     {
         Grid.SetColumn(clock,ClosedClockLayout.Column(slot));
         Grid.SetColumnSpan(clock,slot==ClosedClockSlot.Center?header.ColumnDefinitions.Count:1);
@@ -224,6 +224,18 @@ internal static class IslandPanelPresentation
         caption.HorizontalAlignment=room.Leading?HorizontalAlignment.Left:HorizontalAlignment.Right;
         caption.TextAlignment=room.Leading?TextAlignment.Left:TextAlignment.Right;
         caption.Margin=new(0,0,room.Leading?0:character,0);
+    }
+
+    // Quiet hours on the closed island: a moon and the time when they end, in place of the clock.
+    internal static void PaintQuiet(StackPanel mark,DateTime until,Brush ink,bool clock24)
+    {
+        mark.Children.Clear();
+        // The filled Fluent moon of the mockup; the shared "sleep" icon is an outline.
+        var shape=new System.Windows.Shapes.Path{Fill=ink,Data=Geometry.Parse("M16.36 14a7.98 7.98 0 0 1-13.48.54.6.6 0 0 1 .29-.9c3-1.08 4.61-2.33 5.55-4.11.98-1.88 1.24-3.94.55-6.76a.6.6 0 0 1 .61-.73A7.98 7.98 0 0 1 16.36 14")};
+        var moon=new Viewbox{Width=15,Height=15,IsHitTestVisible=false,Child=new Canvas{Width=20,Height=20,Children={shape}}};moon.VerticalAlignment=VerticalAlignment.Center;moon.Margin=new(0,0,8,0);mark.Children.Add(moon);
+        var words=UI.Text(Localization.Format("Quiet until {0}",until.ToString(clock24?"H:mm":"h:mm tt",System.Globalization.CultureInfo.InvariantCulture)),12.5,ink);
+        words.FontFamily=IslandMockupStyle.Font;words.FontWeight=FontWeights.Bold;words.TextWrapping=TextWrapping.NoWrap;words.VerticalAlignment=VerticalAlignment.Center;
+        TextOptions.SetTextFormattingMode(words,TextFormattingMode.Ideal);mark.Children.Add(words);
     }
 
     internal static void PaintClosedDate(TextBlock caption,DateTime day,Func<string,Brush> ink)

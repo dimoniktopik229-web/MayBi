@@ -9,13 +9,22 @@ internal static class SessionLockState
     // WTSINFOEXW: Level, then WTSINFOEX_LEVEL1_W { SessionId, SessionState, SessionFlags, ... }.
     private const int FlagsOffset=12,Locked=0,Unlocked=1;
 
-    internal static bool? Read()
+    // WTSINFOW: eight numbers, three names (32, 17 and 21 letters), then the times of connecting, disconnecting, last input and sign-in.
+    private const int LogonOffset=200;
+
+    internal static bool? Read()=>Query(25,FlagsOffset+4,buffer=>Interpret(Marshal.ReadInt32(buffer,FlagsOffset)));
+
+    // When the user signed in. It stays the same until the next sign-in, also with the lock screen, sleep and a changed clock.
+    internal static DateTimeOffset? LogonTime()=>Query<DateTimeOffset>(24,LogonOffset+8,buffer=>
+        Marshal.ReadInt64(buffer,LogonOffset) is > 0 and var time?DateTimeOffset.FromFileTime(time).ToUniversalTime():null);
+
+    private static T? Query<T>(int what,int size,Func<IntPtr,T?> read) where T:struct
     {
         IntPtr buffer=IntPtr.Zero;
         try
         {
-            if(!WTSQuerySessionInformation(IntPtr.Zero,-1,25,out buffer,out int bytes)||buffer==IntPtr.Zero||bytes<FlagsOffset+4)return null;
-            return Interpret(Marshal.ReadInt32(buffer,FlagsOffset));
+            if(!WTSQuerySessionInformation(IntPtr.Zero,-1,what,out buffer,out int bytes)||buffer==IntPtr.Zero||bytes<size)return null;
+            return read(buffer);
         }
         catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException){return null;}
         finally{if(buffer!=IntPtr.Zero)WTSFreeMemory(buffer);}

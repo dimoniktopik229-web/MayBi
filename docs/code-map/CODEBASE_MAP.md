@@ -68,7 +68,7 @@
 | `Tests/` | Логические тесты, запускаются через `--self-test` |
 | `Assets/` | Иконки, шрифты Manrope/Inter, картинки Spark, превью для настроек |
 
-- **Корень репозитория:** `build.ps1` (сборка и тесты), `AGENTS.md` (правила для агентов: без окон ошибок, только `--self-test`/`--isolated-diagnostics`), `PRODUCT.md` и `DESIGN.md` (продукт и дизайн), `docs/` (макеты v3 в `docs/settings-focus`, пресеты `docs/presets`, проверки и выпуски), `native/LockScreenMod` (мод экрана блокировки), `tools/` (скрипты и нативные помощники), `website/` (сайт), `supabase/` (одна миграция документов).
+- **Корень репозитория:** `build.ps1` (сборка и тесты), `AGENTS.md` (правила для агентов: без окон ошибок, только `--self-test`/`--isolated-diagnostics`), `PRODUCT.md` и `DESIGN.md` (продукт и дизайн), `docs/` (макеты v3 в `docs/settings-focus`, пресеты `docs/presets`), `native/LockScreenMod` (мод экрана блокировки), `tools/` (скрипты и нативные помощники), `supabase/` (одна миграция документов).
 
 ### Данные пользователя ✔
 Папка `%LOCALAPPDATA%\MayBi`. Главное:
@@ -1183,6 +1183,7 @@ flowchart LR
 - Блокировка: `WallpaperLiveLockEnabled=false`, `WallpaperLiveLockIdleMinutes=5`, `WallpaperLiveLockSyncFrame=true`, `WallpaperLockModFeed=false`, `WallpaperRestoreLockScreenFrame=true`.
 - Ротация: `WallpaperRotate=false`, `WallpaperRotateMinutes=30`, `WallpaperRotateFavorites=true`, `WallpaperRotateShuffle=false`, `WallpaperRotatePauseGames=true`.
 - Смена по времени суток и плейлисты: `WallpaperRotateMode=Interval` (`DayParts`), `WallpaperPlaylists`, `WallpaperPlaylist`, `WallpaperMorning/Day/Evening/Night` и часы `…Hour` (`WallpaperRotation.cs`). Звук: `WallpaperVolume=100`, `WallpaperOtherAudio=Keep` (`WallpaperAudio.cs`). Игры: `WallpaperPauseGames`. Размер, теги, возраст: `WallpaperMetadata.Read`.
+- Недавние: `WallpaperRecent` (≤24, `WallpaperRecent.cs`), `WallpaperController.Recent/PutBack/ClearRecent`. По ссылке: `PreviewLink/AddLink` (`WallpaperLink.cs`, `LinkPolicy.cs`). Настройки одних обоев на ходу: `Adjust`.
 - Данные: `WallpaperLibrary` (≤1000), `WallpaperAssignments`, `WallpaperProfiles`, `WallpaperLockProfiles`, пути `WallpaperEnginePath`, `WallpaperSceneHostPath`, `WallpaperSceneAssetsPath`.
 - UI: `UI/Settings/SettingsWallpapers.cs:50` `WallpapersSettings`; плейлист `:1406` `WallpaperPlaylistSettings`; экран блокировки `:1506` `LiveLockSettings`; параллакс `SettingsWallpaperParallax.cs`; каталог `SettingsWallpaperPublicCatalog.cs`; запись сцены `SettingsWallpaperSceneRender.cs`. Порог нагрузки и простой LiveLock сохраняются сразу (`Save()`), мимо «Применить».
 
@@ -1619,7 +1620,7 @@ flowchart LR
 - ✔ Мост виджетов создаётся при включении, но при выключении ИИ не закрывается (`AssistantWakeRuntime.cs:25`). Вызовы при этом отклоняются в `ExecuteWidgetTool`.
 - ✔ User-Agent загрузчика речи зашит как `MayBi/2.20.0` (`AssistantSpeechInstall.cs:30`), а версия приложения 2.26.7.
 - ✔ В инструменте `tools-pet-editor` поле цвета тела создаётся, но не добавляется на страницу (`MayBiTools.Modes.cs:293`).
-- ≈ `docs/assistant.md`, `hermes.md`, `local-voice.md` всё ещё говорят «NabyScape».
+- ≈ `docs/local-voice.md` и сохраняемый шаблон сервера речи ещё называют файл `naby-local-asr.py`.
 
 [↑ к таблице частей](#parts)
 
@@ -1731,7 +1732,7 @@ flowchart LR
 **Баги, TODO и риски:**
 - ✔ В облаке Linux не собирается. Проверка идёт только в CI на `windows-latest`, и сборка занимает до 20 мин.
 - ✔ Пре-релизы и теги `test-*` обновлятор не видит (`MayBiReleaseIdentity.cs:30`). Тестовую сборку можно поставить только вручную.
-- ✔ `docs/RELEASING.md` устарел: там ещё NabyScape, BillyNabil и другие имена файлов. Актуальный документ — `docs/maybi-releases.md`.
+- ✔ Порядок выпуска описан в `docs/maybi-releases.md`.
 - ✔ Сжатие single-file выключено (`EnableCompressionInSingleFile=false`), поэтому установщик большой.
 - ✔ Правило проекта: в `test` вливается по одному PR, после зелёной сборки и снимков рядом с макетом.
 
@@ -2316,5 +2317,5 @@ flowchart LR
     - User-Agent загрузчика речи зашит как старая версия.
     [mp16](#mp16)
 17. **Курсоры** остаются в реестре после выхода и удаления MayBi. Деинсталлятор их не возвращает. [mp12](#mp12)
-18. **Устаревшие документы:** `docs/RELEASING.md`, `docs/assistant.md`, `hermes.md`, `local-voice.md` (там ещё NabyScape).
+18. **Старые имена:** инструменты `naby_*` для Hermes/MCP и файл `naby-local-asr.py`.
 19. **Поправка к прошлой версии карты:** `PaxKey` и `MusixmatchKey` в `LyricsProviders.cs` — не ключи API, а имена ячеек в хранилище, куда пользователь вводит свой ключ.

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Windows.Threading;
 
@@ -10,13 +9,13 @@ namespace MayBi;
 internal static class WallpaperRotationPolicy
 {
     // Images and videos play in MayBi on their own. Web wallpapers run their page's scripts, so they join
-    // only after the user has put them on a screen once. Scenes need Wallpaper Engine running, or, where the
+    // only after the user has put them on a screen once; a link was opened by the user when it was added. Scenes need Wallpaper Engine running, or, where the
     // user picked the scene for a playlist or a part of the day, MayBi's own scene player (sceneReady).
     internal static bool Playable(Settings settings,WallpaperEntry entry,bool engineReady,Func<string,bool>? exists=null,Func<WallpaperEntry,bool>? sceneReady=null)
     {
         bool WebApproved()=>settings.WallpaperAssignments.Concat(settings.WallpaperProfiles).Any(a=>a.EntryId==entry.Id&&a.NativeWebApproved);
-        bool kind=entry.Kind is "Image" or "Video"||entry.Kind=="Web"&&WebApproved()||entry.Kind=="Engine"&&(engineReady||sceneReady?.Invoke(entry)==true);
-        return kind&&(exists??File.Exists)(entry.Path);
+        bool kind=entry.Kind is "Image" or "Video"||entry.Kind=="Web"&&(WallpaperLink.IsLink(entry)||WebApproved())||entry.Kind=="Engine"&&(engineReady||sceneReady?.Invoke(entry)==true);
+        return kind&&(exists??WallpaperLibraryService.Available)(entry.Path);
     }
 
     internal static IReadOnlyList<WallpaperEntry> Pool(Settings settings,bool engineReady,Func<string,bool>? exists=null,Func<WallpaperEntry,bool>? sceneReady=null)
@@ -173,12 +172,14 @@ internal sealed class WallpaperRotation:IDisposable
             if(next==null)continue;
             var (placement,speed)=WallpaperRotationPolicy.Look(next,current);
             bool tuned=next.Kind is "Image" or "Video";
+            // Sites and scenes keep their own settings instead of the ones of the wallpaper before them.
+            var own=tuned?current:manager.FindPreferences(next,new[]{monitor});
             try
             {
                 if(next.Kind=="Engine"&&!manager.EngineReady)
                     manager.ApplyNativeScene(next,new[]{monitor},placement=="Tile"||placement=="Span"?"Fill":placement,settings.WallpaperSceneHostPath,settings.WallpaperSceneAssetsPath,
-                        current?.Volume??0,properties:manager.FindPreferences(next,new[]{monitor})?.Properties);
-                else manager.Apply(next,new[]{monitor},placement,current?.Volume??0,null,tuned?current?.Brightness??1:1,tuned?current?.Blur??0:0,speed);
+                        own?.Volume??0,own?.Brightness??1,own?.Blur??0,own?.Properties);
+                else manager.Apply(next,new[]{monitor},placement,own?.Volume??current?.Volume??0,null,next.Kind=="Engine"?1:own?.Brightness??1,next.Kind=="Engine"?0:own?.Blur??0,speed);
                 changed=true;
             }
             catch(Exception ex){app.Store.Log(ex);}

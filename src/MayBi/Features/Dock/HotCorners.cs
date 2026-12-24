@@ -30,6 +30,8 @@ internal static class HotCornerPolicy
         ("None","Nothing"),("Library","Application library"),("ShowDesktop","Show desktop"),("TaskView","Task view"),
         ("Notifications","Notification center"),("QuickSettings","Quick settings"),("Lock","Lock the computer"),
     ];
+    // Shift, Ctrl, Alt, left and right Win.
+    internal static readonly int[] HeldKeys=[0x10,0x11,0x12,0x5B,0x5C];
     internal static void Normalize(Settings s)
     {
         s.HotCornerTopLeft=Valid(s.HotCornerTopLeft,"TaskView");s.HotCornerTopRight=Valid(s.HotCornerTopRight,"Library");
@@ -118,6 +120,8 @@ internal sealed class HotCornerController:IDisposable
         if(corner==HotCorner.None||fired||Environment.TickCount64-enteredAt<app.Settings.HotCornerDelayMs)return;
         // Dragging a window or selecting must never trigger an action.
         if((GetAsyncKeyState(0x01)&0x8000)!=0||(GetAsyncKeyState(0x02)&0x8000)!=0)return;
+        // A held Win, Ctrl, Alt or Shift would join the corner's own keys. The corner acts once they are let go.
+        if(HotCornerPolicy.HeldKeys.Any(key=>(GetAsyncKeyState(key)&0x8000)!=0))return;
         if(app.Settings.HotCornersPauseInFullscreen&&Busy())return;
         string action=HotCornerPolicy.Action(app.Settings,corner);
         if(action=="None")return;
@@ -150,9 +154,12 @@ internal sealed class HotCornerController:IDisposable
     // Win + key through the keyboard stream, the same as pressing it.
     private static void Chord(byte key)
     {
-        keybd_event(0x5B,0,0,UIntPtr.Zero);keybd_event(key,0,0,UIntPtr.Zero);
-        keybd_event(key,0,2,UIntPtr.Zero);keybd_event(0x5B,0,2,UIntPtr.Zero);
+        // One call keeps the four events together: a key pressed at the same moment cannot land between them.
+        var events=new[]{Key(0x5B,false),Key(key,false),Key(key,true),Key(0x5B,true)};
+        SendInput((uint)events.Length,events,Marshal.SizeOf<Input>());
     }
+
+    private static Input Key(byte key,bool up)=>new(){Type=1,Data=new Union{Keyboard=new(){Key=key,Flags=(up?2u:0u)|(key==0x5B?1u:0u)}}};
 
     public void Dispose()
     {
@@ -163,7 +170,11 @@ internal sealed class HotCornerController:IDisposable
     [StructLayout(LayoutKind.Sequential)]private struct NativePoint{public int X,Y;}
     [DllImport("user32.dll")]private static extern bool GetCursorPos(out NativePoint point);
     [DllImport("user32.dll")]private static extern short GetAsyncKeyState(int key);
-    [DllImport("user32.dll")]private static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
+    [StructLayout(LayoutKind.Sequential)]private struct KeyboardInput{public ushort Key,Scan;public uint Flags,Time;public UIntPtr Extra;}
+    [StructLayout(LayoutKind.Sequential)]private struct MouseInput{public int X,Y;public uint Data,Flags,Time;public UIntPtr Extra;}
+    [StructLayout(LayoutKind.Explicit)]private struct Union{[FieldOffset(0)]public KeyboardInput Keyboard;[FieldOffset(0)]public MouseInput Mouse;}
+    [StructLayout(LayoutKind.Sequential)]private struct Input{public uint Type;public Union Data;}
+    [DllImport("user32.dll",SetLastError=true)]private static extern uint SendInput(uint count,Input[] inputs,int size);
     [DllImport("user32.dll")]private static extern bool LockWorkStation();
     [DllImport("shell32.dll")]private static extern int SHQueryUserNotificationState(out int state);
 }
