@@ -124,11 +124,16 @@ internal static class Icons
         ["error-circle"]="M12,3 A9,9 0 1 0 12.01,3 Z M12,7.5 V13 M12,16.2 V16.6",
         ["rain"]="M7,15 A4,4 0 0 1 7.4,7 A5.5,5.5 0 0 1 17.8,8.3 A3.4,3.4 0 0 1 17.5,15 Z M8.5,18 L7.5,21 M12.5,18 L11.5,21 M16.5,18 L15.5,21",
         ["file-text"]="M14,2 H6 Q4,2 4,4 V20 Q4,22 6,22 H18 Q20,22 20,20 V8 Z M14,2 V8 H20 M8,13 H16 M8,17 H14",
+        ["headphones"]="M4,14 V12 Q4,4 12,4 Q20,4 20,12 V14 M4,13 H6 Q8,13 8,15 V18 Q8,20 6,20 Q4,20 4,18 Z M20,13 H18 Q16,13 16,15 V18 Q16,20 18,20 Q20,20 20,18 Z",
+        ["network-speed"]="M3,17 L8,10 L12,14 L16,6 L21,12",
+        ["archive"]="M3,4 H21 V8 H3 Z M5,8 V18 Q5,20 7,20 H17 Q19,20 19,18 V8 M10,12 H14",
+        ["film"]="M5,4 H19 Q21,4 21,6 V18 Q21,20 19,20 H5 Q3,20 3,18 V6 Q3,4 5,4 Z M10,9 L15,12 10,15 Z",
         ["image"]="M5,3 H19 Q21,3 21,5 V19 Q21,21 19,21 H5 Q3,21 3,19 V5 Q3,3 5,3 Z M3,16 L9,10 16,17 M14,15 L17,12 21,16 M14,7 A1,1 0 1 1 13.99,7",
         ["link"]="M10,13 Q13,16 16,13 L20,9 Q23,6 20,3 Q17,0 14,3 L12,5 M14,11 Q11,8 8,11 L4,15 Q1,18 4,21 Q7,24 10,21 L12,19",
         ["x"]="M6,6 L18,18 M18,6 L6,18",
         ["minus"]="M5,12 H19",
         ["volume"]="M3,9 H7 L12,5 V19 L7,15 H3 Z M16,8 Q20,12 16,16 M19,5 Q25,12 19,19",
+        ["headphones"]="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3",
         ["muted"]="M3,9 H7 L12,5 V19 L7,15 H3 Z M17,9 L23,15 M23,9 L17,15",
         ["calendar"]="M8,2 V6 M16,2 V6 M3,10 H21 M5,4 H19 Q21,4 21,6 V20 Q21,22 19,22 H5 Q3,22 3,20 V6 Q3,4 5,4 Z",
         ["nav-design"]="M12,3 A9,9 0 1 0 12,21 Q15,21 14,18 Q12,14 17,14 Q22,14 21,10 Q20,3 12,3 Z M7,11 h1 M10,7 h1 M15,7 h1 M17,10 h1",
@@ -173,6 +178,7 @@ internal static class Icons
     };
     private static readonly System.Collections.Generic.Dictionary<string,Geometry> geometries=new();
     private static Geometry IconGeometry(string data){lock(geometries){if(geometries.TryGetValue(data,out var geometry))return geometry;geometry=Geometry.Parse(data);geometry.Freeze();geometries.Add(data,geometry);return geometry;}}
+    internal static bool Has(string name)=>Paths.ContainsKey(name)||NavigationPaths.ContainsKey(name);
     public static FrameworkElement Create(string name,double size=20,Brush? color=null)
     {
         if(Accessibility.HighContrast)color=SystemColors.WindowTextBrush;

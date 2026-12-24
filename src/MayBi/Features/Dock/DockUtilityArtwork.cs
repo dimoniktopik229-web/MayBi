@@ -37,9 +37,8 @@ internal static class DockUtilityArtwork
                 Shape("M13,5 L13,3 Q16,2 19,3 L19,5 M12,15 L13,24 M20,15 L19,24",null,ink,1.25);
                 break;
             case "utility:start":
-                Shape("M16,2 A14,14 0 1 1 15.99,2",shade,null);
-                Shape("M9,11 Q11,8 13,11 L15,17 Q14,20 11,19 Z M18,8 Q20,7 22,10 L24,16 Q23,19 20,18 Z",silver,null);
-                Shape("M7,6 Q16,1 25,7",null,ink,.55);break;
+                // Spark, the same face as on the island.
+                group.Children.Clear();group.Children.Add(CornerStartSpark.Head());break;
             case "utility:add":
                 Shape("M16,3 A13,13 0 1 1 15.99,3",shade,null);
                 Shape("M16,9 L16,23 M9,16 L23,16",null,silver,3);break;
