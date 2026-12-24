@@ -37,7 +37,9 @@ public sealed class MediaService : IDisposable
     private bool disposed;
     private int generation,managerGeneration;
     private bool enabled=true,managerInitializing;
-    private string artworkKey="";
+    private string trackKey="";
+    private MediaCover? cover;
+    private readonly LateCoverCheck lateCover=new();
     private long timelineStamp;
     private (double elapsed,double duration) timelineSample;
     private readonly MediaTimelineClock timelineClock=new();
@@ -185,34 +187,44 @@ public sealed class MediaService : IDisposable
         var version=++generation; var session=selected;
         try
         {
-            if(session==null) { artworkKey="";timelineStamp=0;timelineSample=(0,0);Title =Localization.Text("Nothing playing");Artist=SourceDisabled?Localization.Text("Media source is set to None"):Localization.Text("Play something in your favorite app");Playing=false;Artwork=null;CanToggle=CanNext=CanPrevious=CanSeek=false;Changed?.Invoke();return; }
+            if(session==null) { trackKey="";cover=null;lateCover.Stop();timelineStamp=0;timelineSample=(0,0);Title =Localization.Text("Nothing playing");Artist=SourceDisabled?Localization.Text("Media source is set to None"):Localization.Text("Play something in your favorite app");Playing=false;Artwork=null;CanToggle=CanNext=CanPrevious=CanSeek=false;Changed?.Invoke();return; }
             var p=await session.TryGetMediaPropertiesAsync();
             if(disposed || version!=generation)return;
             if(p==null){Playing=false;CanToggle=CanNext=CanPrevious=CanSeek=false;Changed?.Invoke();return;}
             string key=session.SourceAppUserModelId+"\n"+p.Title+"\n"+p.Artist+"\n"+p.AlbumTitle;
-            ImageSource? artwork=key==artworkKey?Artwork:null;
-            if(p.Thumbnail!=null && artwork==null)
+            bool newTrack=key!=trackKey;MediaCover? next=null;
+            if(p.Thumbnail!=null)
             {
                 try
                 {
                     using var stream=await p.Thumbnail.OpenReadAsync();
                     if(stream.Size>0 && stream.Size<=10*1024*1024)
                     {
-                        using var managed=stream.AsStreamForRead();
-                        var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=160;
-                        bitmap.StreamSource=managed;bitmap.EndInit();artwork=DisplayThumbnail.Detach(bitmap);
+                        using var managed=stream.AsStreamForRead();using var data=new MemoryStream();await managed.CopyToAsync(data);
+                        if(disposed || version!=generation)return;
+                        next=MediaCover.Read(data,cover);
                     }
+                    else if(!newTrack)next=cover;
                 }
-                catch(Exception ex) when(ex is System.Runtime.InteropServices.COMException or IOException or NotSupportedException or ArgumentException) { /* Artwork is optional; playback metadata and commands remain usable. */ }
+                catch(Exception ex) when(ex is System.Runtime.InteropServices.COMException or IOException or NotSupportedException or FormatException or ArgumentException)
+                { /* Artwork is optional; playback metadata and commands remain usable. */ if(!newTrack)next=cover; }
             }
             if(disposed || version!=generation) return;
             Title=string.IsNullOrWhiteSpace(p.Title) ? Localization.Text("Untitled media") : p.Title;
             Artist=string.IsNullOrWhiteSpace(p.Artist) ? session.SourceAppUserModelId : p.Artist;
             ReadPlayback(session);
-            if(artworkKey!=key){timelineClock.Reset();timelineStamp=0;}
-            artworkKey=key;Artwork=artwork;Changed?.Invoke();
+            if(newTrack){timelineClock.Reset();timelineStamp=0;}
+            lateCover.Observe(newTrack,cover,next);
+            trackKey=key;cover=next;Artwork=next?.Image;Changed?.Invoke();
+            if(lateCover.Wait is int wait)_=RecheckCover(version,wait);
         }
         catch(Exception ex) { if(disposed || version!=generation)return;log(ex);Artist="Media session unavailable";CanToggle=CanNext=CanPrevious=CanSeek=false;Changed?.Invoke(); }
+    }
+    private async Task RecheckCover(int version,int wait)
+    {
+        await Task.Delay(wait);
+        if(disposed || version!=generation)return;
+        lateCover.Spend();await Refresh();
     }
     public async Task Command(string command)
     {

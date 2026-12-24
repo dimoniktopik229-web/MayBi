@@ -4708,8 +4708,8 @@
   "No audio device": "Нет аудиоустройства",
   "No installed apps match your search.": "Нет установленных приложений, соответствующих вашему запросу.",
   "No installed apps were found. You can add a shortcut manually in Settings.": "Установленные приложения не найдены. Вы можете добавить ярлык вручную в настройках.",
-  "No matching English, Japanese or Korean lyrics. Try another source or LRC.": "Нет подходящих текстов на английском, японском или корейском языке. Попробуйте другой источник или LRC.",
   "No matching Windows speech recognizer is installed. Install a speech language in Windows Settings → Time & language → Speech, then choose Refresh recognizers.": "Не установлен соответствующий распознаватель речи Windows. Установите язык речи в «Настройки Windows» → «Время и язык» → «Речь», затем выберите «Обновить распознаватели».",
+  "No matching lyrics. Try another source or LRC.": "Подходящего текста нет. Попробуйте другой источник или LRC.",
   "No microphone": "Нет микрофона",
   "No previous version has been saved by the updater yet.": "Программа обновления еще не сохранила предыдущую версию.",
   "No previous version is available.": "Предыдущая версия недоступна.",
@@ -11035,5 +11035,17 @@
   "The site is not answering. MayBi will try again.": "Сайт не отвечает. MayBi попробует ещё раз.",
   "This address downloads a file instead of showing a page.": "По этому адресу скачивается файл, а не открывается страница.",
   "The site is not answering. Check the address and the internet connection.": "Сайт не отвечает. Проверьте адрес и интернет.",
-  "This video cannot be played.": "Это видео не воспроизводится."
+  "This video cannot be played.": "Это видео не воспроизводится.",
+  "Diagnostics: connecting devices is disabled": "Диагностика: подключение устройств отключено",
+  "The selected audio device could not be identified.": "Не удалось определить выбранное аудиоустройство.",
+  "Windows has not registered the audio device yet. Search again.": "Аудиоустройство ещё не зарегистрировано в Windows. Повтори поиск.",
+  "The headphones are already connected": "Наушники уже подключены",
+  "The headphones are already disconnected": "Наушники уже отключены",
+  "The headphone driver does not support this action.": "Драйвер наушников не поддерживает это действие.",
+  "The headphones are connected": "Наушники подключены",
+  "The headphones are disconnected. Pairing is kept.": "Наушники отключены. Сопряжение сохранено.",
+  "The connection request was sent, but the headphones did not answer. Check that they are on and in range.": "Запрос подключения отправлен, но наушники не ответили. Проверь, что они включены и доступны.",
+  "The disconnect request was sent, but the driver still reports a connection.": "Запрос отключения отправлен, но драйвер ещё сообщает о подключении.",
+  "The driver did not run the request ({0}). Pairing is kept.": "Драйвер не выполнил запрос ({0}). Сопряжение сохранено.",
+  "Turn on synced lyrics: the panel and the closed island both use this switch.": "Включи текст песни: этот переключатель общий для панели и закрытого острова."
 }
