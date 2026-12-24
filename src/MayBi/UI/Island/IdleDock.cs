@@ -28,8 +28,8 @@ public sealed partial class OverlayWindow
         }
         quietMark.Background=compactClock.Background;
         var ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:ThemeInk.LightAt(compact)?ThemeInk.Remap(UI.Brush("#F2F3F5"),ThemeInk.Role.Ink):UI.Brush("#F2F3F5");
-        string key=end.ToString("t")+"|"+ink+"|"+Accessibility.TextScale+"|"+Localization.DisplayCulture.Name;
-        if(key!=quietShown){quietShown=key;IslandPanelPresentation.PaintQuiet(quietMark,end,ink);}
+        string key=end.ToString("t")+"|"+app.Settings.Clock24Hour+"|"+ink+"|"+Accessibility.TextScale+"|"+Localization.DisplayCulture.Name;
+        if(key!=quietShown){quietShown=key;IslandPanelPresentation.PaintQuiet(quietMark,end,ink,app.Settings.Clock24Hour);}
         if(quietMark.Parent is not Grid row)return;
         var slot=ClosedClockLayout.Slot(app.Settings.ClosedClockPosition,true);IslandPanelPresentation.PlaceClosedClock(row,quietMark,slot);
         if(slot!=ClosedClockSlot.Center||assistantHeaderSpace.Visibility!=Visibility.Visible)return;
