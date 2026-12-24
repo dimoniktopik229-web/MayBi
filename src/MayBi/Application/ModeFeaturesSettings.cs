@@ -32,7 +32,7 @@ public sealed partial class Settings
         ManualContrastOpacity=double.IsFinite(ManualContrastOpacity)?Math.Clamp(ManualContrastOpacity,.2,1):.75;
         if(!ValidPetBodyColor(PetBodyColor))PetBodyColor="#23262D";
         if(PetEditorMood is not ("Calm" or "Happy")&&!(PetCharacter=="Spark"&&PetEditorMood=="Curious"))PetEditorMood="Calm";
-        ModeProfiles=(ModeProfiles??new()).Where(p=>p!=null&&ModeProfile.Ids.Contains(p.Id)).DistinctBy(p=>p.Id).Take(3).ToList();
+        ModeProfiles=(ModeProfiles??new()).Where(p=>p!=null&&ModeProfile.Ids.Contains(p.Id)).DistinctBy(p=>p.Id).Take(ModeProfile.Ids.Length).ToList();
         foreach(var p in ModeProfile.Defaults())if(!ModeProfiles.Any(x=>x.Id==p.Id))ModeProfiles.Add(p);
         foreach(var p in ModeProfiles){p.Values??=new();p.Values.Normalize();}
         PreviousModeSnapshot?.Normalize();
@@ -68,8 +68,8 @@ public sealed class ModeProfile
 {
     public string Id {get;set;}="Work";
     public ModeSnapshot Values {get;set;}=new();
-    internal static readonly string[] Ids=["Work","Game","Rest"];
-    internal static List<ModeProfile> Defaults()=>new(){new(){Id="Work",Values=new(){AmbientMotion="Still",Quiet=false}},new(){Id="Game",Values=new(){AmbientMotion="Still",Quiet=true,ReduceMotion=true,Performance="Hemat"}},new(){Id="Rest",Values=new(){AmbientMotion="Breathe",Quiet=true,ReduceMotion=false}}};
+    internal static readonly string[] Ids=["Normal","Work","Game","Rest"];
+    internal static List<ModeProfile> Defaults()=>new(){new(){Id="Normal"},new(){Id="Work",Values=new(){AmbientMotion="Still",Quiet=false}},new(){Id="Game",Values=new(){AmbientMotion="Still",Quiet=true,ReduceMotion=true,Performance="Hemat"}},new(){Id="Rest",Values=new(){AmbientMotion="Breathe",Quiet=true,ReduceMotion=false}}};
 }
 public sealed class LocalAudioApp
 {

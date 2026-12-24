@@ -11,7 +11,7 @@ internal static class ModeFeaturesTests
     internal static void Run(Action<string,bool> check)
     {
         var s=new Settings();s.NormalizeModeFeatures();
-        check("Adaptive contrast defaults to Auto while local actions remain opt-in",s.AdaptiveContrast=="Auto"&&!s.ContextSuggestionsEnabled&&!s.LocalRulesEnabled&&!s.VideoModeEnabled&&s.ModeProfiles.Count==3);
+        check("Adaptive contrast defaults to Auto while local actions remain opt-in",s.AdaptiveContrast=="Auto"&&!s.ContextSuggestionsEnabled&&!s.LocalRulesEnabled&&!s.VideoModeEnabled&&s.ModeProfiles.Count==4);
         var snapshot=ModeSnapshot.Capture(s);double width=s.Width,top=s.Top;string target=s.Shortcuts[0].Target;
         s.ModeProfiles.Single(p=>p.Id=="Game").Values.Apply(s);
         check("Game profile changes the declared behavior without changing geometry or shortcuts",s.ReduceMotion&&s.ModeQuietNotifications&&s.AmbientMotion=="Still"&&s.Performance=="Hemat"&&s.Width==width&&s.Top==top&&s.Shortcuts[0].Target==target);

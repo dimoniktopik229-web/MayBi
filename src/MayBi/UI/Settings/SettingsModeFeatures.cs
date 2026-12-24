@@ -5,11 +5,6 @@ using System.Windows.Controls;
 namespace MayBi;
 public sealed partial class SettingsWindow
 {
-    private void ModeFeaturesSettings()
-    {
-        page.Children.Add(Section("Profiles and local rules",ToolSettingsHost(
-            MayBiTools.ModeFeatureEntries.Where(e=>e.Id is "tools-profiles" or "tools-rules").ToArray())));
-    }
     // Feature-specific settings live beside their primary controls. Avoid
     // creating tool pages (and their live subscriptions) until explicitly opened.
     private Expander LazyToolSettings(string route)

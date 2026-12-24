@@ -830,6 +830,17 @@
   "CaptureMaximumHeight": 0,
   "ModeProfiles": [
     {
+      "Id": "Normal",
+      "Values": {
+        "ReduceMotion": false,
+        "Quiet": false,
+        "HideFullscreen": true,
+        "ClockSeconds": false,
+        "AmbientMotion": "Drift",
+        "Performance": "Auto"
+      }
+    },
+    {
       "Id": "Work",
       "Values": {
         "ReduceMotion": false,
