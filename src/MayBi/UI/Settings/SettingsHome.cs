@@ -14,22 +14,30 @@ public sealed partial class SettingsWindow
     private static readonly Lazy<BitmapImage> homeBrand=new(()=>HomeBitmap("maybi-mark.png"));
     // Small marks use a copy shrunk ahead of time; scaling the large picture down forty times on the fly leaves jagged edges.
     private static readonly Lazy<BitmapImage> homeBrandSmall=new(()=>HomeBitmap("maybi-mark-128.png"));
-    // Pages opened since MayBi started, newest first.
-    private static readonly System.Collections.Generic.List<string> recentPages=new();
+    // Pages opened last, newest first; kept in the data folder so they survive a restart.
+    private System.Collections.Generic.List<string>? recentPages;
+    private System.Collections.Generic.List<string> RecentPages=>recentPages??=
+        app.Store.Load<System.Collections.Generic.List<string>>("recent-pages").Where(IsRecentPage).Distinct().Take(4).ToList();
+    private static bool IsRecentPage(string id)=>id!="Home"&&SidebarDestinations().Contains(id)&&SidebarPlace(id)==id;
     private Action? homeHeroPaint;
 
-    private static void RememberPage(string id)
+    private void RememberPage(string id)
     {
-        if(id=="Home"||!SidebarDestinations().Contains(id))return;
-        recentPages.Remove(id);recentPages.Insert(0,id);
-        if(recentPages.Count>4)recentPages.RemoveAt(4);
+        id=SidebarPlace(id);
+        if(!IsRecentPage(id))return;
+        var pages=RecentPages;
+        if(pages.Count>0&&pages[0]==id)return;
+        pages.Remove(id);pages.Insert(0,id);
+        if(pages.Count>4)pages.RemoveAt(4);
+        try{app.Store.Save("recent-pages",pages);}
+        catch(Exception ex) when(ex is System.IO.IOException or UnauthorizedAccessException){app.Store.Log(ex);}
     }
 
     private void SettingsHome()
     {
         page.Children.Add(HomeHero());
         page.Children.Add(HomePinnedSettingsCard());
-        if(recentPages.Count>0)
+        if(RecentPages.Count>0)
         {
             page.Children.Add(HomeSectionHeading("Recent pages"));
             page.Children.Add(HomeRecentPages());
@@ -41,8 +49,8 @@ public sealed partial class SettingsWindow
 
     private static TextBlock HomeSectionHeading(string text)
     {
-        var heading=UI.Caption(text,14,SettingsTheme.Bone);
-        heading.FontFamily=SettingsTheme.Display;heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(2,0,0,3);
+        var heading=UI.Caption(text,17,SettingsTheme.Bone);
+        heading.FontFamily=SettingsTheme.Display;heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(2,22,0,10);
         AutomationProperties.SetHeadingLevel(heading,AutomationHeadingLevel.Level2);
         return heading;
     }
@@ -52,28 +60,30 @@ public sealed partial class SettingsWindow
         var button=UI.CaptionButton(name,()=>NavigateFromSettingsNavigation(category));
         AutomationProperties.SetAutomationId(button,identity);
         UI.Named(button,name);
-        button.Content=content;button.Tag=new CornerRadius(12);button.Margin=new(0,0,8,5);button.Padding=new(6,5,6,5);
-        button.Background=HomeSurface();button.BorderBrush=SettingsTheme.Line;button.BorderThickness=new(1);
+        button.Content=content;button.Tag=new CornerRadius(16);button.Margin=new(0,0,8,8);button.Padding=new(9,11,6,11);
+        button.Background=HomeSurface();button.BorderBrush=SettingsTheme.LineSoft;button.BorderThickness=new(1);
         button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         return button;
     }
 
     private UniformGrid HomeRecentPages()
     {
-        var grid=new UniformGrid{Columns=4,Margin=new(0,0,-8,2)};
+        var grid=new UniformGrid{Columns=4,Margin=new(0,0,-8,-8)};
         UI.LocalizedName(grid,"Recent pages");
-        foreach(var id in recentPages)
+        foreach(var id in RecentPages)
         {
             var line=new DockPanel();
-            if(CatalogPicture("page-"+id) is {} art)
+            if(CatalogPicture("page-"+(id=="Appearance"?"Colors":id)) is {} art)
             {
-                var image=CatalogImage(art,58,37);image.Margin=new(0,0,11,0);
-                DockPanel.SetDock(image,Dock.Left);line.Children.Add(image);
+                var picture=new Border{Width=52,Height=36,CornerRadius=new(8),Margin=new(0,0,9,0),VerticalAlignment=VerticalAlignment.Center,
+                    Background=new ImageBrush(art){Stretch=Stretch.UniformToFill}};
+                DockPanel.SetDock(picture,Dock.Left);line.Children.Add(picture);
             }
             var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-            var title=UI.Caption(CategoryTitle(id),12.5,SettingsTheme.Bone);title.FontWeight=FontWeights.SemiBold;
-            labels.Children.Add(title);
-            labels.Children.Add(UI.Caption(Localization.Text(SidebarGroupLabel(id)??Category(id).Group),11,SettingsTheme.Quiet));
+            var title=UI.Caption(CategoryTitle(id),13,SettingsTheme.Bone);title.FontWeight=FontWeights.SemiBold;
+            var group=UI.Caption(Localization.Text(SidebarGroupLabel(id)??Category(id).Group),12,SettingsTheme.Quiet);group.Margin=new(0,3,0,0);
+            title.TextTrimming=group.TextTrimming=TextTrimming.CharacterEllipsis;
+            labels.Children.Add(title);labels.Children.Add(group);
             line.Children.Add(labels);
             grid.Children.Add(HomeTile("home-recent:"+id,CategoryTitle(id),line,id));
         }
@@ -83,20 +93,22 @@ public sealed partial class SettingsWindow
 
     private UniformGrid HomeAllSections()
     {
-        var grid=new UniformGrid{Columns=SidebarGroups.Length,Margin=new(0,0,-8,8)};
+        var grid=new UniformGrid{Columns=SidebarGroups.Length,Margin=new(0,0,-8,4)};
         UI.LocalizedName(grid,"All sections");
         foreach(var (key,label,pages) in SidebarGroups)
         {
             var content=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};
-            var glyph=CatalogPicture("group-"+SidebarGroupPicture(key)) is {} art?CatalogImage(art,30,30):NavigationGlyph(SidebarGroupIcon(key).Image,SidebarGroupIcon(key).Fallback,24);
+            var glyph=CatalogPicture("group-"+SidebarGroupPicture(key)) is {} art?CatalogImage(art,32,32):NavigationGlyph(SidebarGroupIcon(key).Image,SidebarGroupIcon(key).Fallback,24);
             glyph.HorizontalAlignment=HorizontalAlignment.Center;
             content.Children.Add(glyph);
             // Mockup v3-8: one short word under each section badge.
             string shortLabel=key switch{"Island"=>"Island¦tile","WindowsLook"=>"Panels","Tools"=>"Widgets","Sound"=>"Sound",_=>SidebarLabelKey(label)};
-            var title=UI.Caption(shortLabel,11.5,SettingsTheme.Bone);
-            title.TextAlignment=TextAlignment.Center;title.TextWrapping=TextWrapping.Wrap;title.Margin=new(0,5,0,0);
+            var title=UI.Caption(shortLabel,12,SettingsTheme.Bone);
+            title.TextAlignment=TextAlignment.Center;title.TextWrapping=TextWrapping.Wrap;title.Margin=new(0,8,0,0);
             content.Children.Add(title);
-            grid.Children.Add(HomeTile("home-section:"+key,Localization.Text(SidebarLabelKey(label)),content,pages[0]));
+            var tile=HomeTile("home-section:"+key,Localization.Text(SidebarLabelKey(label)),content,pages[0]);
+            tile.Padding=new(2,13,2,11);
+            grid.Children.Add(tile);
         }
         grid.SizeChanged+=(_,e)=>grid.Columns=Math.Clamp((int)(e.NewSize.Width/(88*Accessibility.TextScale)),3,SidebarGroups.Length);
         return grid;
@@ -104,19 +116,6 @@ public sealed partial class SettingsWindow
 
     // The v3 mockups write titles and captions in normal case.
     internal static string SpacedTitle(string text)=>text??"";
-
-    private static StackPanel HomeTileLabels(string title,string explanation,double size)
-    {
-        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        var heading=UI.Text(title,size,SettingsTheme.Bone);
-        heading.FontFamily=SettingsTheme.Display;
-        heading.FontWeight=FontWeights.Bold;
-        labels.Children.Add(heading);
-        var description=UI.Caption(explanation,12,SettingsTheme.Quiet);
-        description.Margin=new(0,4,0,0);
-        labels.Children.Add(description);
-        return labels;
-    }
 
     private TextBlock HomeLabel(string text)
     {
@@ -153,73 +152,80 @@ public sealed partial class SettingsWindow
         return new StackPanel{Children={heading,value,UI.Caption(calendar?"Coffee at 9:40":"Cloudy¦preview",12,ink)}};
     }
 
-    // The first screen is the person's own desktop drawn from the draft, with the current look summed up on it.
+    // The first screen: the person's own desktop drawn from the draft, and the current look summed up under it.
     private Border HomeHero()
     {
         bool contrast=Accessibility.HighContrast;
-        var scene=new Grid{Height=Math.Round(168*Accessibility.TextScale)};
+        var scene=new Grid{Height=Math.Round(252*Accessibility.TextScale),ClipToBounds=true};
         var picture=new Border();scene.Children.Add(picture);
         scene.Children.Add(DesktopPreviewLabel("Your desktop"));
-        var summary=new StackPanel();
-        var title=UI.Caption("Your MayBi right now",15,contrast?SystemColors.WindowTextBrush:Brushes.White);
-        title.FontFamily=SettingsTheme.Display;title.FontWeight=FontWeights.Bold;
-        summary.Children.Add(title);
-        var chips=new ContentControl{Focusable=false,Margin=new(0,5,0,0),Content=HomeChips()};
-        summary.Children.Add(chips);
-        var setup=UI.CaptionButton("Run quick setup",OpenQuickSetup,true);
-        setup.Content=Localization.Text("Quick setup");
-        UI.Named(setup,(string)setup.Content);
-        setup.HorizontalAlignment=HorizontalAlignment.Left;setup.Margin=new(0,6,0,0);
-        setup.Padding=new(12,5,12,5);setup.MinHeight=30;setup.Tag=new CornerRadius(15);setup.FontWeight=FontWeights.SemiBold;
-        summary.Children.Add(setup);
-        var glass=new Border
-        {
-            Child=summary,CornerRadius=new(20),Padding=new(16,8,16,8),Margin=new(16,44*Accessibility.TextScale,0,0),
-            HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,
-            Background=contrast?SystemColors.WindowBrush:UI.Brush("#C0181A1F"),
-            BorderBrush=contrast?SystemColors.WindowTextBrush:UI.Brush("#33FFFFFF"),BorderThickness=new(1)
-        };
-        scene.Children.Add(glass);
-        // The mockup's sample desktop: what is playing beside the island and the weather at the right.
-        Border Sample(UIElement child,double radius,Thickness padding)=>new()
-        {
-            Child=child,CornerRadius=new(radius),Padding=padding,IsHitTestVisible=false,VerticalAlignment=VerticalAlignment.Top,
-            Background=contrast?SystemColors.WindowBrush:UI.Brush("#C0181A1F"),
-            BorderBrush=contrast?SystemColors.WindowTextBrush:UI.Brush("#33FFFFFF"),BorderThickness=new(1)
-        };
         var ink=contrast?SystemColors.WindowTextBrush:Brushes.White;
-        var playing=Sample(PreviewMusic(ink,false),16,new(8,4,14,4));
-        playing.HorizontalAlignment=HorizontalAlignment.Left;
-        var weather=Sample(PreviewTile(ink),21,new(16,13,16,13));
-        weather.Width=150*Accessibility.TextScale;
-        weather.HorizontalAlignment=HorizontalAlignment.Right;weather.Margin=new(0,48*Accessibility.TextScale,20,0);
-        if(!contrast)playing.Background=weather.Background=GlassTransparency.Apply(SurfaceMaterial.Glass,Draft,.32);
+        // What is playing beside the island and the weather at the right.
+        Border Sample(UIElement child,double radius,Thickness padding,Brush fill)=>new()
+        {
+            Child=child,CornerRadius=new(radius),Padding=padding,IsHitTestVisible=false,
+            HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,
+            Background=contrast?SystemColors.WindowBrush:fill,
+            BorderBrush=contrast?SystemColors.WindowTextBrush:UI.Brush("#24FFFFFF"),BorderThickness=new(1)
+        };
+        var playing=Sample(PreviewMusic(ink,false),17,new(7,5,14,5),UI.Brush("#F20B0B0C"));
+        var weather=Sample(HomeWeather(ink),18,new(16,11,16,12),UI.Brush("#80181A1F"));
+        weather.MinWidth=138*Accessibility.TextScale;
+        weather.HorizontalAlignment=HorizontalAlignment.Right;weather.Margin=new(0,62,16,0);
+        if(!contrast)weather.Background=GlassTransparency.Apply(SurfaceMaterial.Glass,Draft,.32);
         MayFinderAppearance.Preserve(playing);MayFinderAppearance.Preserve(weather);
+        playing.Visibility=weather.Visibility=Visibility.Collapsed;
         scene.Children.Add(playing);scene.Children.Add(weather);
-        var card=new Border{Child=scene,CornerRadius=new(18),Margin=new(0,0,0,8),BorderThickness=new(1),
-            BorderBrush=contrast?SystemColors.WindowTextBrush:UI.Brush("#33FFFFFF"),
-            Background=contrast?SystemColors.WindowBrush:new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill}};
-        MayFinderAppearance.Preserve(card);MayFinderAppearance.Preserve(glass);
+
+        var strip=new DockPanel{Margin=new(20,13,18,13)};
+        var setup=PrimaryPill("Quick setup",OpenQuickSetup);
+        setup.VerticalAlignment=VerticalAlignment.Center;
+        DockPanel.SetDock(setup,Dock.Right);strip.Children.Add(setup);
+        var title=UI.Caption("Your MayBi right now",15.5,SettingsTheme.Bone);
+        title.FontFamily=SettingsTheme.Display;title.FontWeight=FontWeights.SemiBold;
+        title.VerticalAlignment=VerticalAlignment.Center;title.Margin=new(0,0,22,0);
+        var chips=new ContentControl{Focusable=false,Content=HomeChips()};
+        strip.Children.Add(new WrapPanel{Children={title,chips}});
+
+        var body=new StackPanel{Children={scene,strip}};
+        var card=new Border{Child=body,CornerRadius=new(24),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=HomeSurface()};
+        body.SizeChanged+=(_,e)=>body.Clip=new RectangleGeometry(new Rect(e.NewSize),23,23);
+        MayFinderAppearance.Preserve(card);
         UI.LocalizedName(card,"Welcome");
 
         StudioDesktop? desk=null;
-        homeHeroPaint=()=>{desk?.Paint(Draft);chips.Content=HomeChips();};
+        // The samples keep clear of the real island, wherever the person put it.
+        void Place()
+        {
+            if(desk==null)return;
+            var island=desk.IslandBounds;
+            double width=scene.ActualWidth,left=island.Right+12;
+            weather.Visibility=width>=600*Accessibility.TextScale?Visibility.Visible:Visibility.Collapsed;
+            playing.Visibility=!island.IsEmpty&&left+180*Accessibility.TextScale<width?Visibility.Visible:Visibility.Collapsed;
+            if(playing.Visibility==Visibility.Visible)playing.Margin=new(left,Math.Max(3,island.Top+3),0,0);
+        }
+        homeHeroPaint=()=>{desk?.Paint(Draft);chips.Content=HomeChips();Place();};
         scene.SizeChanged+=(_,e)=>
         {
             if(!e.WidthChanged||e.NewSize.Width<300)return;
-            scene.Clip=new RectangleGeometry(new Rect(e.NewSize),17,17);
-            // Narrow windows keep only the summary card and the desktop itself.
-            playing.Visibility=weather.Visibility=e.NewSize.Width>=800*Accessibility.TextScale?Visibility.Visible:Visibility.Collapsed;
-            // The desktop is centred a little to the right, so its dock stays clear of the summary card.
-            double shift=e.NewSize.Width>=720?150:0;
-            picture.HorizontalAlignment=HorizontalAlignment.Left;picture.Width=e.NewSize.Width+shift;
-            playing.Margin=new((e.NewSize.Width+shift)/2+90,9,0,0);
-            if(contrast)return;
-            desk=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(e.NewSize.Width+shift,e.NewSize.Height))
-                {CapsuleIsland=true,SampleDock=true};
+            // Real size: the scene is a slice of the desktop as wide as the card.
+            desk=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,e.NewSize,e.NewSize.Width)
+                {SampleDock=true};
             desk.Paint(Draft);picture.Child=desk;
+            Place();
         };
         return card;
+    }
+
+    // The saved forecast of the chosen city; a sample until there is one.
+    private StackPanel HomeWeather(Brush ink)
+    {
+        var data=app.Weather.Saved(Draft);
+        var city=UI.Text(data!=null&&Draft.WeatherCity.Length>0?Draft.WeatherCity:Localization.Text("Dushanbe"),12.5,ink);
+        city.FontWeight=FontWeights.Medium;
+        var value=UI.Text(data!=null?data.Temperature.ToString("0",Localization.DisplayCulture)+"°":"22°",32,ink);
+        value.FontWeight=FontWeights.SemiBold;value.Margin=new(0,1,0,1);
+        return new StackPanel{Children={city,value,UI.Caption(data!=null?WeatherService.Condition(data.Code):Localization.Text("Cloudy¦preview"),12.5,ink)}};
     }
 
     // Theme, accent and island shape in one glance; each opens the page that changes it.
@@ -228,42 +234,33 @@ public sealed partial class SettingsWindow
         var s=Draft;
         int index=Array.IndexOf(AppearanceTheme.Choices,s.MayFinderStyle);
         var row=new WrapPanel();
-        Button Chip(string label,string value,Brush? dot=null)
+        void Chip(string label,string value,Brush? dot=null)
         {
             var line=new StackPanel{Orientation=Orientation.Horizontal};
-            if(dot!=null)line.Children.Add(new System.Windows.Shapes.Ellipse{Width=12,Height=12,Fill=dot,Margin=new(0,0,6,0),VerticalAlignment=VerticalAlignment.Center});
-            var text=UI.Caption(value,12.5,Brushes.White);text.FontWeight=FontWeights.SemiBold;
+            if(dot!=null)line.Children.Add(new System.Windows.Shapes.Ellipse{Width=12,Height=12,Fill=dot,Margin=new(0,0,7,0),VerticalAlignment=VerticalAlignment.Center});
+            var text=UI.Caption(value,14,SettingsTheme.Bone);text.FontWeight=FontWeights.SemiBold;
             line.Children.Add(text);
-            var content=new StackPanel{Children={UI.Caption(Localization.Text(label),11,UI.Brush("#B4B8C0")),line}};
+            var caption=UI.Caption(Localization.Text(label),12,SettingsTheme.Quiet);caption.Margin=new(0,0,0,3);
             var chip=UI.CaptionButton(label,()=>Navigate("Appearance"));
-            chip.Content=content;chip.Padding=new(0,2,8,2);chip.Margin=new(0,0,14,0);chip.Tag=new CornerRadius(8);
+            chip.Content=new StackPanel{Children={caption,line}};chip.Padding=new(21,2,21,2);chip.Margin=new(0);chip.Tag=new CornerRadius(8);
             chip.Background=Brushes.Transparent;chip.BorderThickness=new(0);chip.HorizontalContentAlignment=HorizontalAlignment.Left;
             MayFinderAppearance.Preserve(chip);
             AutomationProperties.SetName(chip,Localization.Text(label)+": "+value);
             AutomationProperties.SetAutomationId(chip,"home-chip:Appearance:"+label);
-            return chip;
+            var divider=new Border{BorderThickness=new(1,0,0,0),BorderBrush=SettingsTheme.LineSoft,Child=chip};
+            MayFinderAppearance.Preserve(divider);
+            row.Children.Add(divider);
         }
-        row.Children.Add(Chip("Theme",Localization.Text(index>=0?AppearanceTheme.Labels[index]:s.MayFinderStyle)));
+        Chip("Theme",Localization.Text(index>=0?AppearanceTheme.Labels[index]:s.MayFinderStyle));
         // Until an accent is picked the window itself is peach, so say that rather than the stored default.
         bool peach=ThemePalette.UsesDefault(ThemeSurface.Settings,s);
-        row.Children.Add(Chip("Accent",peach?Localization.Text("Peach"):ThemePalette.Hex(ThemeSurface.Settings,s),
-            Accessibility.HighContrast?SystemColors.HighlightBrush:peach?SettingsTheme.NeutralAccent:ThemePalette.AccentBrush(ThemeSurface.Settings,s)));
-        row.Children.Add(Chip("Island shape",Localization.Text(s.Preset=="Mac"?"Notch":"Pill")));
+        Chip("Accent",peach?Localization.Text("Peach"):ThemePalette.Hex(ThemeSurface.Settings,s),
+            Accessibility.HighContrast?SystemColors.HighlightBrush:peach?SettingsTheme.NeutralAccent:ThemePalette.AccentBrush(ThemeSurface.Settings,s));
+        Chip("Island shape",Localization.Text(s.Preset=="Mac"?"Notch":"Pill"));
         return row;
     }
 
-    private static Brush HomeSurface()
-    {
-        if(Accessibility.HighContrast)return SystemColors.WindowBrush;
-        var fill=new LinearGradientBrush
-        {
-            StartPoint=new(0,0),EndPoint=new(1,1)
-        };
-        fill.GradientStops.Add(new((Color)ColorConverter.ConvertFromString(MayFinderAppearance.Light?"#EDF1F4":"#4A76777A"),0));
-        fill.GradientStops.Add(new((Color)ColorConverter.ConvertFromString(MayFinderAppearance.Light?"#E1E7EA":"#300E1011"),1));
-        fill.Freeze();
-        return fill;
-    }
+    private static Brush HomeSurface()=>SettingsTheme.Card;
 
     private static Brush HomeAccentInk()=>SettingsTheme.Bone;
 

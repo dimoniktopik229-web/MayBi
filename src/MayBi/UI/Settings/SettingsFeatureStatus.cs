@@ -84,19 +84,7 @@ public sealed partial class SettingsWindow
         Row("Weather",()=>WeatherService.Key(app.Settings).Length==0?("Needs a city","Choose your city to see the forecast.","Choose city"):
             app.Weather.Cached?.Key==WeatherService.Key(app.Settings)?("Forecast saved","Open Weather to view the forecast and its update time.","Open weather"):
             ("Needs a forecast","Your city is selected. Open Weather to load its forecast.","Open weather"),()=>Navigate("Weather"));
-        var header=new Grid{HorizontalAlignment=HorizontalAlignment.Center};
-        header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-        header.ColumnDefinitions.Add(new());
-        var illustration=HomeImage(HomeBitmap("status.png"));
-        illustration.Width=40;
-        illustration.Height=36;
-        illustration.Margin=new(0,0,10,0);
-        header.Children.Add(illustration);
-        var labels=HomeTileLabels(Localization.Text("Feature status"),"Review music, chat, voice, timed lyrics and weather.",14);
-        // A quiet row under the sections, not a banner (mockup v3-8).
-        foreach(var label in labels.Children.OfType<TextBlock>()){label.TextAlignment=TextAlignment.Left;label.HorizontalAlignment=HorizontalAlignment.Left;}
-        Grid.SetColumn(labels,1);
-        header.Children.Add(labels);
+        var header=RowHeading(RowBadge("Feature status"),RowTitle("Feature status"),Localization.Text("Review music, chat, voice, timed lyrics and weather."));
         var expander=new Expander
         {
             Header=header,Content=group,
@@ -107,8 +95,8 @@ public sealed partial class SettingsWindow
         AutomationProperties.SetAutomationId(expander,"section:Your setup");
         page.Children.Add(new Border
         {
-            Tag="Your setup",Background=HomeSurface(),BorderThickness=new(1),BorderBrush=SettingsTheme.Line,
-            CornerRadius=new(13),Child=expander
+            Tag="Your setup",Background=HomeSurface(),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,
+            CornerRadius=new(16),Child=expander,Margin=new(0,12,0,0)
         });
     }
 }

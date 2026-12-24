@@ -33,6 +33,7 @@ internal static class SettingsBadgeArt
         ["transparency"]="f@.6 M7.4,7.6 H13.8 V14 H7.4 Z M13.8,14 H20 V20.2 H13.8 Z M7.4,20.2 H13.8 V26.6 H7.4 Z M13.8,26.6 H20 V33 H13.8 Z|f M20,7.6 H33 V33 H20 Z",
         ["density"]="s3.4 M8.6,9.4 H31.6 M8.6,23.4 H31.6|s3.4@.6 M8.6,16.4 H31.6 M8.6,30.4 H31.6",
         ["wheel"]="s1.9 M20,6.6 A7.4,7.4 0 0 1 27.4,14 V27 A7.4,7.4 0 0 1 12.6,27 V14 A7.4,7.4 0 0 1 20,6.6 Z|s3 M20,12 V16.6",
+        ["pulse"]="s2.8 M7,21 H13.5 L17.5,10 L23,30 L27,21 H33",
         ["colors"]="f M20.2,20.4 V34.6 A14.2,14.2 0 0 1 7.9,13.3 Z|f@.7 M20.2,20.4 L7.9,13.3 A14.2,14.2 0 0 1 32.5,13.3 Z|f@.35 M20.2,20.4 L32.5,13.3 A14.2,14.2 0 0 1 20.2,34.6 Z"
     };
 
@@ -43,7 +44,7 @@ internal static class SettingsBadgeArt
         ["Dock icon labels"]=("label","label"),["Magnify icons on hover"]=("magnify","magnify"),["Running indicator shape"]=("indicator","indicator"),
         ["Dock background material"]=("background","background"),["Show live window previews on hover"]=("preview","preview"),
         ["Content scale"]=("scale","scale"),["Window transparency"]=("transparency","transparency"),["Row density"]=("density","density"),
-        ["Zoom with Ctrl and mouse wheel"]=("wheel","wheel"),["Dock icon color"]=("colors","color")
+        ["Zoom with Ctrl and mouse wheel"]=("wheel","wheel"),["Dock icon color"]=("colors","color"),["Feature status"]=("pulse","indicator")
     };
 
     // Sampled from the mockup's tiles.

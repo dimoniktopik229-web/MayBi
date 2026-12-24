@@ -265,9 +265,9 @@ internal static class SettingsControlsAudit
                 if(id=="Home")
                 {
                     var sections=Diagnostics.Descendants(scroll).OfType<UniformGrid>().Single(grid=>UI.Identity(grid)=="All sections");
-                    double bottom=sections.TranslatePoint(new Point(0,sections.ActualHeight),scroll).Y;
-                    check($"Home at 1230x750 shows all sections above the fold ({bottom:0} of {scroll.ViewportHeight:0})",
-                        sections.IsVisible&&sections.Columns==sections.Children.Count&&scroll.VerticalOffset==0&&bottom<=scroll.ViewportHeight+1);
+                    // Mockup mk52: the preview is tall, the sections follow below it in one row.
+                    check($"Home at 1230x750 shows all sections in one row ({sections.Columns} of {sections.Children.Count})",
+                        sections.IsVisible&&sections.Columns==sections.Children.Count&&scroll.VerticalOffset==0);
                 }
                 foreach(var section in SettingsWindow.SettingTree(window).OfType<Border>().Where(b=>b.Tag is string&&b.IsVisible&&SettingsWindow.SettingTree(b).Any(x=>x is Slider or CheckBox or ComboBox or Button)))
                 {

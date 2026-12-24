@@ -12,7 +12,7 @@ public sealed partial class SettingsWindow
     private Border HomePinnedSettingsCard()
     {
         // A row of toggles only needs its own height, even when the previous row holds dials.
-        var rows=new WrapPanel{Margin=new(0,3,-8,0)};
+        var rows=new WrapPanel{Margin=new(0,0,-10,-10)};
         // Two cards to a row; a toggle left alone on the last row takes the whole row and stays low.
         void Arrange(double width)
         {
@@ -36,9 +36,9 @@ public sealed partial class SettingsWindow
 
         var heading=HomeSectionHeading("Pinned");
         heading.Margin=new(2,0,10,0);
-        var hint=UI.Caption("Changes apply right here",12,SettingsTheme.Quiet);
+        var hint=UI.Caption("Changes apply right here",13,SettingsTheme.Quiet);
         hint.VerticalAlignment=VerticalAlignment.Center;
-        var header=new DockPanel();
+        var header=new DockPanel{Margin=new(0,22,0,10)};
         DockPanel.SetDock(add,Dock.Right);
         add.Margin=new(12,0,0,0);
         header.Children.Add(add);
@@ -50,7 +50,6 @@ public sealed partial class SettingsWindow
 
         var card=new Border
         {
-            Margin=new(0,-4,0,0),
             Child=new StackPanel{Children={header,empty,rows}}
         };
         UI.LocalizedName(card,"Pinned settings");
@@ -96,7 +95,7 @@ public sealed partial class SettingsWindow
                 if(pin is HomePinSlider slider)
                 {
                     // The same dial as on its own page; the caption row keeps room for the pin buttons.
-                    var dialCard=ArcDialCard(slider.Title,slider.Get(Draft),slider.Min,slider.Max,value=>{slider.Set(Draft,value);homeHeroPaint?.Invoke();},slider.Unit,slider.Step);
+                    var dialCard=ArcDialCard(slider.Title,slider.Get(Draft),slider.Min,slider.Max,value=>{slider.Set(Draft,value);homeHeroPaint?.Invoke();},slider.Unit,slider.Step,Localization.Text(HomePinPlace(pin)));
                     AutomationProperties.SetAutomationId(SettingTree(dialCard).OfType<ArcDial>().Single(),"home-pins:edit:"+pin.Id);
                     actions.Margin=new(0,4,6,0);
                     // Mockup v3-8: the same full-size dial card as on its own page, however many pins there are.
@@ -107,7 +106,7 @@ public sealed partial class SettingsWindow
                     actions.Margin=new(0,2,6,0);
                     var editorCard=new Border
                     {
-                        Background=HomeSurface(),BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(14),Padding=new(16,3,16,3),
+                        Background=HomeSurface(),BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1),CornerRadius=new(16),Padding=new(16,7,16,7),
                         Child=HomePinEditor(pin)
                     };
                     body=new Grid{Children={editorCard,actions},Tag="wide"};
@@ -117,7 +116,7 @@ public sealed partial class SettingsWindow
                 var card=body;
                 void Reveal()=>actions.Opacity=card.IsMouseOver||actions.IsKeyboardFocusWithin?1:0;
                 card.MouseEnter+=(_,_)=>Reveal();card.MouseLeave+=(_,_)=>Reveal();actions.IsKeyboardFocusWithinChanged+=(_,_)=>Reveal();
-                body.Margin=new(0,0,8,5);body.VerticalAlignment=VerticalAlignment.Top;
+                body.Margin=new(0,0,10,10);body.VerticalAlignment=VerticalAlignment.Top;
                 rows.Children.Add(body);
             }
             Arrange(rows.ActualWidth);
@@ -132,6 +131,17 @@ public sealed partial class SettingsWindow
 
         UpdateRows(null,0);
         return card;
+    }
+
+    // The sidebar group a pinned value belongs to, shown under its name.
+    private static string HomePinPlace(HomePin pin)
+    {
+        string page=pin.Id=="appearance.island-opacity"?"Layout":pin.Area switch
+        {
+            "Island" or "Capsules"=>"Layout","MayBi Start" or "MayDock and Library"=>"MayDock",
+            "Notifications"=>"Notifications",_=>"Appearance"
+        };
+        return SidebarGroupLabel(page)!;
     }
 
     private void OpenHomePinsMenu(Button add,Action<string?,int> updateRows)
