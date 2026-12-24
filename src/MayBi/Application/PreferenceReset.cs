@@ -101,6 +101,25 @@ internal static class PreferenceReset
         "FrameGlowExcludedApps DesktopEffectPauseFullscreen DesktopEffectPauseMaximized "+
         "MiniWidgetLook MiniWidgetValuesBelow MiniWidgetSize MayFinderEdgeBatteryEnabled MayFinderEdgeClockEnabled NoteLook "+
         "WallpaperRotateMode WallpaperPlaylists WallpaperPlaylist WallpaperMorning WallpaperDay WallpaperEvening WallpaperNight WallpaperMorningHour WallpaperDayHour WallpaperEveningHour WallpaperNightHour WallpaperPauseGames WallpaperVolume WallpaperOtherAudio WallpaperRecent "+
+        "DesktopEffect DesktopEffectIntensity DesktopEffectSpeed DesktopEffectSize DesktopEffectWind DesktopEffectPauseCovered DesktopEffectPauseBattery DesktopEffectPauseGames "+
+        "WindowMotionEnabled WindowMotionStyle WindowMotionStrength WindowMotionBounce WindowMotionEdgeBounce WindowMotionPauseGames WindowMotionPauseFullscreen "+
+        "WindowMotionPauseBattery CursorStyle CursorPalette CursorSize CursorShadow CursorTrailEnabled CursorTrailPreset CursorTrailColor CursorTrailLength CursorTrailSize "+
+        "CursorTrailOpacity CursorTrailDensity CursorTrailClick CursorTrailFrameRate CursorTrailPauseGames CursorTrailPauseFullscreen CursorTrailPauseBattery "+
+        "CursorTrailHideFromCapture UiSoundsEnabled UiSoundPack UiSoundVolume UiSoundClick UiSoundToggle UiSoundNotification UiSoundDockLaunch UiSoundDockSwitch UiSoundFollowQuiet "+
+        "UiSoundPauseGames GameBoostEnabled GameBoostWindowsGameMode GameBoostNoBackgroundRecording GameBoostHighPerformancePower GameBoostDoNotDisturb GameBoostHighPriority "+
+        "GameBoostStopMayBiMotion GameBoostNoTransparency GameBoostNoPointerPrecision GameBoostPauseOneDrive GameBoostPauseIndexing GameBoostPauseUpdates GameBoostTrimStandby "+
+        "GameBoostCloseApps GameBoostApps GameBoostGames GameBoostScope GameBoostNever GameBoostIslandNotice NotifyEvents NoticeLook NoticePlaces ProgressSteam ProgressBrowser "+
+        "ProgressCopy ProgressTiles PetEyesFollowEvents PetScreenCounts PetSparkAccessories PetSparkAccessoryMode PetSparkAccessory PetSparkAccessoryHolidays "+
+        "PetSparkAccessoryWeather PetSparkAccessorySeasons PetSparkAccessoryAutoOff StartMenuIconStyle ContextMenuStyle IslandStyle LiquidGlass LiquidGlassDock LiquidGlassIsland "+
+        "LiquidGlassCapsules LiquidGlassFinder LiquidGlassStrength LiquidGlassTint TrackColorsEnabled TrackColorParts TrackColorStrength TrackColorSource TrackColorStyle "+
+        "TrackColorSpeed TrackColorKeepWhenPaused PrivacyDotEnabled PrivacyDotMicrophone FocusDimEnabled FocusDimWithTimer FocusDimStrength FocusDimStyle FocusDimFadeMs "+
+        "FocusDimAllDisplays FocusDimPauseGames FocusDimPauseFullscreen FocusDimHideFromCapture FocusDimHotkeyEnabled FocusDimHotkeyModifiers FocusDimHotkeyKey AltClickSettings "+
+        "LyricsSource DockNotificationBadges DockAttentionBounce MayDockGenieAnimationEnabled MayDockGenieAnimationStyle MayDockGenieAnimationDurationMs MayDockGenieAnimateRestore "+
+        "FrameGlowEnabled FrameGlowPreset FrameGlowForm FrameGlowColorSource FrameGlowColor1 FrameGlowColor2 FrameGlowEdge FrameGlowIsland FrameGlowLeftCapsule "+
+        "FrameGlowRightCapsule FrameGlowActivities FrameGlowEdgeSpan FrameGlowBrightness FrameGlowSize FrameGlowLine FrameGlowSpeed FrameGlowMusic FrameGlowFrameRate "+
+        "FrameGlowPauseGames FrameGlowPauseFullscreen FrameGlowStillOnBattery FrameGlowHideFromCapture VolumeInIsland ContentPlaces MonitorSensors MonitorSeconds "+
+        "StartHideEmpty StartMenuWidth StartMenuHeight StartMenuKeepOpen StartPhoneOpenApp StartPhoneWindowsSettings StartPowerConfirm StartShowGreeting StartShowPinned StartShowTools "+
+        "MayStageArrange MayStageArrangeGap MayStageCardStyle MayStageHighlightActive MayStageMiddleClick MayStageOrder MayStageTitlesOnHover HighlightPinnedWindows PinnedWindowColor "+
         "ClipboardKeepCount ClipboardKeepImages ClipboardSkipPasswords ClipboardExcludedApps SelectedTextEnabled").Split(' ').ToHashSet(StringComparer.Ordinal);
     internal static string[] ResettableKeys=>Keys(null);
     internal static string[] KeysFor(string? category)=>Keys(category);
@@ -135,6 +154,11 @@ internal static class PreferenceReset
     {
         Commit(store,target,RestoreCandidate(store,target));
     }
+    // A new setting goes into LaterPreferences, or backups made before it stop restoring.
+    internal static string[] RequiredInBackup=>Keys(null).Where(key=>!NeverRequired(key)&&!LaterPreferences.Contains(key)).ToArray();
+    private static bool NeverRequired(string key)=>key==nameof(Settings.SettingsContentScale) || // Older backups predate content scaling.
+        key is "MayFinderRightCapsuleEnabled" or "PetCharacter" or "MayFinderLeftCapsuleWidth" or "MayFinderLeftCapsuleHeight" or "MayFinderRightCapsuleWidth" or "MayFinderRightCapsuleHeight" || key is "MayFinderMonitoringMoveEnabled" or "MayFinderMonitoringSnapToGrid" or "MayFinderMonitoringGridSize" or "MayFinderMonitoringPositions" or "MayFinderEdgeDiskActivityEnabled" || key is "MayFinderControlsAutoHide" or "MayFinderLeftCapsuleAutoHide" or "StartMenuAutoHide" or "MayFinderMonitoringAutoHide" or "MayFinderMonitoringAutoHideOverrides" || key is "MayFinderLeftSlot" or "MayFinderEdgeDriveIds" or "MayFinderDiskActivityEnabled" || Categories["Wallpapers"].Contains(key) || key is "StartContentMode" or "StartContentEnabled" or "StartRecommendedRows" or "StartRecommendedApps" or "StartRecommendedFiles" || MonitoringPolicy.Keys.Contains(key) || PremiumPreferences.Keys.Contains(key) || key is "DisplayMode" or "SettingsMaterial" || Categories["Application"].Contains(key) || Categories["ActivityCapsules"].Contains(key) || Categories["SmartWarnings"].Contains(key) || Categories["CaptureTools"].Contains(key) || Categories["DesktopTools"].Contains(key) ||
+        ExpandedModePreferences.Contains(key) || Categories["WidgetBuilder"].Contains(key) || StartBackgroundPreferences.Contains(key);
     internal static Settings RestoreCandidate(Store store,Settings target)
     {
         string file=Path.Combine(store.DirectoryPath,"preference-backup.json");
@@ -142,10 +166,7 @@ internal static class PreferenceReset
         if(json.RootElement.ValueKind!=JsonValueKind.Object || !json.RootElement.TryGetProperty(nameof(Settings.Width),out _))throw new InvalidDataException("The preference backup is invalid.");
         foreach(string key in Keys(null))
         {
-            if(key==nameof(Settings.SettingsContentScale))continue; // Older backups predate content scaling.
-            if(key is "MayFinderRightCapsuleEnabled" or "PetCharacter" or "MayFinderLeftCapsuleWidth" or "MayFinderLeftCapsuleHeight" or "MayFinderRightCapsuleWidth" or "MayFinderRightCapsuleHeight" || key is "MayFinderMonitoringMoveEnabled" or "MayFinderMonitoringSnapToGrid" or "MayFinderMonitoringGridSize" or "MayFinderMonitoringPositions" or "MayFinderEdgeDiskActivityEnabled" || key is "MayFinderControlsAutoHide" or "MayFinderLeftCapsuleAutoHide" or "StartMenuAutoHide" or "MayFinderMonitoringAutoHide" or "MayFinderMonitoringAutoHideOverrides" || key is "MayFinderLeftSlot" or "MayFinderEdgeDriveIds" or "MayFinderDiskActivityEnabled" || Categories["Wallpapers"].Contains(key) || key is "StartContentMode" or "StartContentEnabled" or "StartRecommendedRows" or "StartRecommendedApps" or "StartRecommendedFiles" || MonitoringPolicy.Keys.Contains(key) || PremiumPreferences.Keys.Contains(key) || key is "DisplayMode" or "SettingsMaterial" || Categories["Application"].Contains(key) || Categories["ActivityCapsules"].Contains(key) || Categories["SmartWarnings"].Contains(key) || Categories["CaptureTools"].Contains(key) || Categories["DesktopTools"].Contains(key))continue;
-            if(LaterPreferences.Contains(key)&&!json.RootElement.TryGetProperty(key,out _))continue;
-            if(ExpandedModePreferences.Contains(key)||Categories["WidgetBuilder"].Contains(key)||StartBackgroundPreferences.Contains(key))continue;
+            if(NeverRequired(key) || LaterPreferences.Contains(key)&&!json.RootElement.TryGetProperty(key,out _))continue;
             bool nullable=Nullable.GetUnderlyingType(typeof(Settings).GetProperty(key)!.PropertyType)!=null;
             if(!json.RootElement.TryGetProperty(key,out var value) || value.ValueKind==JsonValueKind.Null && !nullable)
                 throw new InvalidDataException("The preference backup is incomplete: "+key);
@@ -153,7 +174,9 @@ internal static class PreferenceReset
         var restored=json.RootElement.Deserialize<Settings>()??throw new InvalidDataException("The preference backup is empty.");
         ThemePalette.Migrate(restored);
         var candidate=Clone(target);
-        foreach(string key in Keys(null))if(json.RootElement.TryGetProperty(key,out _) || (!LaterPreferences.Contains(key) && !ExpandedModePreferences.Contains(key) && !Categories["WidgetBuilder"].Contains(key) && !StartBackgroundPreferences.Contains(key) && !("CaptureQuality CaptureBitrateMbps CaptureCodec CaptureSystemEndpoint CaptureMicrophoneEndpoint CaptureMaximumHeight CaptureRecordingReserveMiB CaptureRecordingWarningMinutes CaptureMicrophoneProbeSeconds CaptureEraseMicrophoneProbeOnClose CapturePreset CapturePresets CaptureSourceKind CaptureRecordingPointer CaptureHotkeyEnabled CaptureHotkeyModifiers CaptureHotkeyKey CaptureMicrophoneMode CaptureMicrophoneVolume".Split(' ').Contains(key))))Copy(restored,candidate,key);
+        // A setting the backup doesn't know keeps its present value. Only the
+        // window material differs: a backup without it is from the time of the solid window.
+        foreach(string key in Keys(null))if(key==nameof(Settings.SettingsMaterial)||json.RootElement.TryGetProperty(key,out _))Copy(restored,candidate,key);
         candidate.SurfaceAccents=restored.SurfaceAccents;candidate.ThemeMigrated=restored.ThemeMigrated;
         candidate.Normalize();return candidate;
     }
