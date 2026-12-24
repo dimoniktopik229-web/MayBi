@@ -67,6 +67,25 @@ internal static class MayDockLibraryEverydayTests
             bool rejected=false;try{SettingsBackupFile.ImportCandidate("{\"hello\":1}",new Settings(),out _);}catch(System.IO.InvalidDataException){rejected=true;}
             Assert(rejected,"A foreign file was accepted as a backup.");
         });
+        test("A loaded settings copy cannot choose the programs MayBi starts",()=>
+        {
+            var foreign=new Settings{WallpaperEnginePath=@"C:\other\wallpaper64.exe",WallpaperSceneHostPath=@"C:\other\host.exe",StartEverythingPath=@"C:\other\Everything.exe",WeatherCity="Paris"};
+            var mine=new Settings{WallpaperEnginePath=@"D:\mine\wallpaper64.exe",WallpaperSceneHostPath=@"D:\mine\host.exe"};
+            var loaded=SettingsBackupFile.ImportCandidate(SettingsBackupFile.Export(foreign,null),mine,out _);
+            Assert(loaded.WeatherCity=="Paris"&&loaded.WallpaperEnginePath==mine.WallpaperEnginePath&&loaded.WallpaperSceneHostPath==mine.WallpaperSceneHostPath&&loaded.StartEverythingPath!=foreign.StartEverythingPath,"A settings copy replaced a program path.");
+        });
+        test("A lost Everything path is found again on this PC",()=>
+        {
+            string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"MayBi-everything-"+Guid.NewGuid().ToString("N"));System.IO.Directory.CreateDirectory(folder);
+            try
+            {
+                string exe=System.IO.Path.Combine(folder,"Everything.exe"),other=System.IO.Path.Combine(folder,"other.exe");System.IO.File.WriteAllText(exe,"");System.IO.File.WriteAllText(other,"");
+                Assert(EverythingLocator.Resolve("",new[]{null,other,exe})==exe,"Everything was not found.");
+                Assert(EverythingLocator.Resolve(other,new[]{exe})==other,"A working chosen path was replaced.");
+                Assert(EverythingLocator.Resolve("gone",Array.Empty<string>())=="gone","A path was lost when nothing was found.");
+            }
+            finally{System.IO.Directory.Delete(folder,true);}
+        });
         test("Library shortcut takes part in MayBi shortcut conflict checks",()=>
         {
             var s=new Settings();
