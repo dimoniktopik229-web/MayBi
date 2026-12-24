@@ -251,7 +251,7 @@ internal sealed partial class MayBiTools
                 captureRecorder.Dispose();
             }
             captureRecorder = new ScreenRecordingService();
-            await captureRecorder.Start(source, options, path, token);captureBookmarks.Clear();BeginRecordingSpace(path);
+            await captureRecorder.Start(source, options, path, token);captureBookmarks.Clear();BeginRecordingSpace(captureRecorder.WritingPath);
             captureBusy = false; captureStatus = captureRecorder.UsedCompatibilityMode ? "Recording · compatibility mode: 720p, 30 fps, software encoding" : "Recording";
             captureTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; captureTimer.Tick -= CaptureTick; captureTimer.Tick += CaptureTick; captureTimer.Start();
             UpdateCaptureState(); _ = SampleRecordingSpace(); _ = ObserveRecording(captureRecorder);
