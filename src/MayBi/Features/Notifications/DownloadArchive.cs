@@ -18,8 +18,9 @@ internal static class DownloadArchive
         return Inspect(source,file,archive);
     }
 
-    internal static string ExtractCopy(string source,string parent,DownloadArchivePreview expected)
+    internal static string ExtractCopy(string source,string parent,DownloadArchivePreview expected,Action<string,string>? writeStream=null)
     {
+        writeStream??=File.WriteAllText;
         string destination=Destination(source,parent);
         if(File.Exists(destination)||Directory.Exists(destination))throw new IOException(Localization.Text("A folder with this name already exists."));
         using var file=File.Open(source,FileMode.Open,FileAccess.Read,FileShare.Read);
@@ -30,6 +31,7 @@ internal static class DownloadArchive
         try
         {
             string? mark=InternetMark(source);
+            if(mark!=null&&!KeepsMarks(stage,mark,writeStream))mark=null;
             var buffer=new byte[65536];
             foreach(var entry in archive.Entries)
             {
@@ -48,7 +50,7 @@ internal static class DownloadArchive
                     }
                     if(written!=entry.Length)throw new InvalidDataException(Localization.Text("A ZIP entry has an invalid size."));
                 }
-                if(mark!=null)File.WriteAllText(path+":Zone.Identifier",mark);
+                if(mark!=null)writeStream(path+":Zone.Identifier",mark);
             }
             Directory.Move(stage,destination);
             return destination;
@@ -70,6 +72,17 @@ internal static class DownloadArchive
             return length==0?null:new string(bytes,0,length);
         }
         catch(Exception error)when(error is IOException or UnauthorizedAccessException or NotSupportedException){return null;}
+    }
+
+    // FAT32 and exFAT flash drives have no streams, so the mark cannot go there. Asked once, on a file of
+    // our own: a disk that takes it here must take it on every extracted file.
+    private static bool KeepsMarks(string folder,string mark,Action<string,string> writeStream)
+    {
+        string probe=Path.Combine(folder,".maybi-mark-probe");
+        File.WriteAllBytes(probe,Array.Empty<byte>());
+        try{writeStream(probe+":Zone.Identifier",mark);return true;}
+        catch(Exception error)when(error is IOException or NotSupportedException){return false;}
+        finally{File.Delete(probe);}
     }
 
     internal static string Destination(string source,string parent)=>Path.Combine(parent,Path.GetFileNameWithoutExtension(source));

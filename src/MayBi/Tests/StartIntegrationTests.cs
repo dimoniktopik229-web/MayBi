@@ -397,6 +397,10 @@ internal static class StartIntegrationTests
                 File.WriteAllText(source+":Zone.Identifier",mark);
                 string dest=DownloadArchive.ExtractCopy(source,root,DownloadArchive.Preview(source));
                 Assert(File.ReadAllText(Path.Combine(dest,"setup.exe")+":Zone.Identifier")==mark&&File.ReadAllText(Path.Combine(dest,"docs","readme.txt")+":Zone.Identifier")==mark,"Extracted files lost the internet mark.");
+                // A FAT32 or exFAT flash drive refuses every such stream; the files must still come out.
+                string flash=Path.Combine(root,"flash");Directory.CreateDirectory(flash);int refused=0;
+                dest=DownloadArchive.ExtractCopy(source,flash,DownloadArchive.Preview(source),(_,_)=>{refused++;throw new IOException("No streams on this disk.");});
+                Assert(refused==1&&File.ReadAllText(Path.Combine(dest,"docs","readme.txt"))=="MayBi test"&&Directory.GetFiles(dest,"*",SearchOption.AllDirectories).Length==2,"A disk without streams broke extraction.");
             }
             finally{Directory.Delete(root,true);}
         });
