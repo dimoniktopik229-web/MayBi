@@ -516,7 +516,7 @@ public sealed partial class App : Application
         ConfigureLocalMediaRegistration();
         Media.Configure(Settings);Media.SetEnabled(MediaFeaturesWanted);Brightness.Start(!diagnosticMode && Settings.ReactiveFeedback && Settings.BrightnessFeedback);Audio.SpectrumEnabled=!GameForegroundPaused&&Settings.WaveformSource=="Spectrum";UI.ResourceBrush("Accent",ThemePalette.LiveAccentBrush(ThemeSurface.Island, Settings));ApplyAppearance();Motion.Configure(Settings);
         Productivity?.ApplyClipboardSettings(Settings);Productivity?.SetClipboardEnabled(Settings.ClipboardHistory);
-        Lyrics.UseSavedSource(Settings.LyricsSource);Lyrics.SetTextMode(Settings.LyricsTextMode);
+        Lyrics.UseSavedSource(Settings.LyricsSource);Lyrics.SetTextMode(Settings.LyricsTextMode);Lyrics.PreferWordTiming(Settings.LyricsAnimation=="Karaoke");
     }
     internal bool LocalMediaRegistrationFailed { get; private set; }
     private void SyncMayFilesOperationStyle()

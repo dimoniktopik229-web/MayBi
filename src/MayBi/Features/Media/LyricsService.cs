@@ -12,13 +12,20 @@ using System.Threading.Tasks;
 
 namespace MayBi;
 
-internal sealed record LyricLine(double At,string Text);
+internal sealed record LyricLine(double At,string Text)
+{
+    // Word and syllable times, when the source has them; empty for a line that only knows its start.
+    internal LyricCue[] Cues {get;init;}=[];
+}
 internal enum LyricState { Off, Searching, None, Found, Failed }
 internal readonly record struct LyricKey(string Source,string Title,string Artist,double Duration);
 internal sealed record LyricResult(LyricLine[] Lines,string Status,string Plain="")
 {
     internal static readonly LyricResult Off=new([],"Lyrics are off."){State=LyricState.Off};
     internal LyricKey Key {get;init;}
+    // Found by the automatic search, so it may be searched again; a file or a chosen result may not.
+    internal bool Automatic {get;init;}
+    internal bool WordTimed=>Lines.Any(line=>line.Cues.Length>0);
     internal LyricState State {get;init;}=Lines.Length>0 || Plain.Length>0?LyricState.Found:LyricState.None;
 }
 internal static class LyricTiming
@@ -33,12 +40,18 @@ internal static class LyricTiming
         foreach(string raw in source.Split('\n').Take(5000))
         {
             if(result.Count>=10000)break;
-            var matches=stamps.Matches(raw);if(matches.Count==0)continue;string text=stamps.Replace(raw,"").Trim();if(text.Length>500)text=text[..500];
+            var matches=stamps.Matches(raw);if(matches.Count==0)continue;
+            var (text,cues)=LyricCue.Parse(stamps.Replace(raw,"").Trim(),offset);
             foreach(Match time in matches)
             {
                 int seconds=int.Parse(time.Groups[2].Value,CultureInfo.InvariantCulture);if(seconds>=60)continue;
                 string fraction=time.Groups[3].Value;double at=int.Parse(time.Groups[1].Value,CultureInfo.InvariantCulture)*60+seconds+(fraction.Length==0?0:int.Parse(fraction,CultureInfo.InvariantCulture)/Math.Pow(10,fraction.Length))+offset;
-                if(at>=0 && at<=86400)result.Add(new(at,text));
+                if(at>=0 && at<=86400)
+                {
+                    // Repeated verse tags share text, but absolute word times describe one occurrence.
+                    result.Add(new(at,text){Cues=matches.Count==1?cues:Array.Empty<LyricCue>()});
+                    if(result.Count>=10000)break;
+                }
             }
         }
         return result.OrderBy(line=>line.At).DistinctBy(line=>(line.At,line.Text)).ToArray();
@@ -122,7 +135,7 @@ internal sealed partial class LyricsService : IDisposable
             if(selectedSource=="Automatic")
             {
                 var match=await FindAutomatic(title,artist==mediaSource?"":artist,duration,request.Token);
-                if(Active())Remember(next,match==null?new([],noMatch):new(LyricTiming.Parse(match.Value.Choice.Lrc),"Synced lyrics · "+match.Value.Source+" · Automatic"));
+                if(Active())Remember(next,match==null?new([],noMatch):new(LyricTiming.Parse(match.Value.Choice.Lrc),"Synced lyrics · "+match.Value.Source+" · Automatic"){Automatic=true});
                 return;
             }
             if(string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(artist))throw new InvalidDataException("Track details are unavailable.");
@@ -243,6 +256,15 @@ internal sealed partial class LyricsService : IDisposable
     {
         if(string.IsNullOrWhiteSpace(text) || text.Length>100000)throw new InvalidDataException("Plain lyrics are empty or too large.");
         CancelPending();Remember(TrackKey(title,artist,duration),new([],origin,text));
+    }
+    private bool preferWords;
+    // Karaoke fills word by word, so it looks for a text with word times; the other styles take the first match.
+    internal void PreferWordTiming(bool value)
+    {
+        if(preferWords==value)return;
+        preferWords=value;if(!value)return;
+        foreach(var key in cache.Where(entry=>entry.Value.Automatic && !entry.Value.WordTimed).Select(entry=>entry.Key).ToArray())cache.Remove(key);
+        if(originalResult.Automatic && !originalResult.WordTimed || originalResult.State==LyricState.Searching)Cancel();
     }
     internal void Retry(){var key=Result.Key with{Source=SelectedSource};cache.Remove(key);missed.Remove(key);Cancel();}
     private void CancelPending(){var request=pending;pending=null;request?.Cancel();}

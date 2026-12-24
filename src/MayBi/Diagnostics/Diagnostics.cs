@@ -152,6 +152,7 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--workspace-audio-only")){await NativeWorkspaceAudioDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--quick-access-only")){await QuickAccessDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--closed-clock-only")){await ClosedClockDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--karaoke-preview-only")){await KaraokeDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--volume-indicators-only")){await VolumeIndicatorDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--desktop-context-menu-only")){await DesktopContextMenuDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--desktop-effects-only")){await DesktopEffectsDiagnostics.Run(app,directory,Check);return;}
