@@ -8,20 +8,15 @@ using System.Windows.Media.Imaging;
 
 namespace MayBi;
 
-// Legacy mode retains authored pixels. Shared app mode separates its neutral
-// carrier from the logo and only rounds the corners of opaque square artwork.
+// Legacy mode retains authored pixels. Tiles put the logo on a rounded plate in its own colour
+// (DockTileLook); the shared mode uses the same tiles in the dock and in the library.
 internal static class DockIconVisual
 {
-    private sealed record PreparedArtwork(BitmapSource Image,bool Opaque,bool NearSquare);
-    private sealed record SharedArtwork(PreparedArtwork Artwork,BitmapSource Display);
+    private sealed record PreparedArtwork(BitmapSource Image,double Cover);
+    private sealed record SharedArtwork(DockTileLook.Look Look,BitmapSource Display);
     private static readonly ConditionalWeakTable<BitmapSource,Lazy<PreparedArtwork>> prepared=new();
     private static readonly ConditionalWeakTable<BitmapSource,Lazy<BitmapSource>> smoothed=new();
     private static readonly ConditionalWeakTable<Border,SharedArtwork> sharedArtwork=new();
-    private static readonly Brush sharedMaterial=CreateSharedMaterial();
-    private static Brush CreateSharedMaterial()
-    {
-        var brush=new SolidColorBrush(Color.FromArgb(240,39,42,45));brush.Freeze();return brush;
-    }
     internal static bool SharedAppEligible(Shortcut item,bool hasCustomArtwork,MayDockItemAppearance appearance)
     {
         if(Accessibility.HighContrast||hasCustomArtwork||appearance.Accent.Length>0||appearance.Background.Length>0||appearance.BackgroundOpacity!=100)return false;
@@ -45,13 +40,16 @@ internal static class DockIconVisual
         RenderOptions.SetEdgeMode(frame,EdgeMode.Unspecified);
         return frame;
     }
-    internal static void SetImage(Border frame,BitmapSource source,double size,bool rounded,bool shared=false)
+    internal static void SetImage(Border frame,BitmapSource source,double size,bool rounded,bool shared=false,bool tile=false,DockTileKind kind=DockTileKind.App)
     {
-        idleLayers.Remove(frame);sharedArtwork.Remove(frame);
+        idleLayers.Remove(frame);sharedArtwork.Remove(frame);grayTiles.Remove(frame);
         var artwork=PrepareArtwork(source);var art=artwork.Image;var display=Smooth(art);
-        if(shared&&!Accessibility.HighContrast)
+        if((shared||tile)&&!Accessibility.HighContrast)
         {
-            var state=new SharedArtwork(artwork,display);sharedArtwork.Add(frame,state);SetSharedImage(frame,state,size);return;
+            var look=DockTileLook.For(art,artwork.Cover,kind);
+            var state=new SharedArtwork(look,look.Logo is {} logo?Smooth(logo):display);SetSharedImage(frame,state,size);
+            if(shared)sharedArtwork.Add(frame,state);else grayTiles.Add(frame,()=>Tile(state,size,true));
+            return;
         }
         double inner=size;
         var image=new Image{Source=display,Width=inner,Height=inner,Stretch=Stretch.Uniform,
@@ -64,22 +62,29 @@ internal static class DockIconVisual
     }
     private static void SetSharedImage(Border frame,SharedArtwork state,double size)
     {
-        bool square=state.Artwork.Opaque&&state.Artwork.NearSquare;
-        double carrier=size*240/256,radius=size*51/256;
-        double extent=size*(square?240:state.Artwork.Opaque?212:186)/256;
-        var source=state.Artwork.Image;double scale=extent/Math.Max(source.PixelWidth,source.PixelHeight);
-        var image=new Image{Source=state.Display,Width=source.PixelWidth*scale,Height=source.PixelHeight*scale,Stretch=Stretch.Uniform,
+        frame.Clip=null;frame.CornerRadius=new(size*DockTileLook.Radius);frame.Background=Brushes.Transparent;frame.BorderThickness=new(0);frame.Child=Tile(state,size,false);
+    }
+    private static Grid Tile(SharedArtwork state,double size,bool gray)
+    {
+        var source=state.Display;double scale=size*state.Look.Share/Math.Max(source.PixelWidth,source.PixelHeight);
+        var image=new Image{Source=gray?Monochrome(source):source,Width=source.PixelWidth*scale,Height=source.PixelHeight*scale,Stretch=Stretch.Uniform,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false,
             SnapsToDevicePixels=false,UseLayoutRounding=true};
         RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);
-        if(square)image.Clip=new RectangleGeometry(new Rect(0,0,image.Width,image.Height),radius,radius);
-        var layers=new Grid{Width=size,Height=size,IsHitTestVisible=false};
-        if(!square)layers.Children.Add(new Border{Width=carrier,Height=carrier,CornerRadius=new(radius),Background=sharedMaterial,
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false});
-        layers.Children.Add(image);
-        frame.Clip=null;frame.CornerRadius=new(radius);frame.Background=Brushes.Transparent;frame.BorderThickness=new(0);frame.Child=layers;
+        if(state.Look.Share>=1)image.Clip=new RectangleGeometry(new Rect(0,0,image.Width,image.Height),size*DockTileLook.Radius,size*DockTileLook.Radius);
+        return DockTileLook.Build(size,DockTileLook.Fill(state.Look,gray),image);
     }
-    private sealed class IdleLayer {internal required Image Normal;internal required Image Gray;internal bool Idle;}
+    // The tile of an item whose own colours were not changed by hand; those keep the plain artwork.
+    internal static bool Tiled(bool rounded,MayDockItemAppearance appearance)=>rounded&&!Accessibility.HighContrast&&appearance.Accent.Length==0&&appearance.Background.Length==0&&appearance.BackgroundOpacity==100;
+    internal static void SetUtility(Border frame,string id,double size,bool tile)
+    {
+        idleLayers.Remove(frame);grayTiles.Remove(frame);
+        if(!tile){frame.Child=DockUtilityArtwork.Create(id,size);return;}
+        frame.Child=DockTileLook.Utility(id,size);grayTiles.Add(frame,()=>DockTileLook.Utility(id,size,gray:true));
+    }
+    // Draws the same tile without colour, for the idle dock.
+    private static readonly ConditionalWeakTable<Border,Func<FrameworkElement>> grayTiles=new();
+    private sealed class IdleLayer {internal required FrameworkElement Normal;internal required FrameworkElement Gray;internal bool Idle;}
     private static readonly ConditionalWeakTable<Border,IdleLayer> idleLayers=new();
     private static readonly ConditionalWeakTable<BitmapSource,BitmapSource> monochrome=new();
     internal static BitmapSource Monochrome(BitmapSource bitmap)
@@ -97,9 +102,16 @@ internal static class DockIconVisual
         if(IsShared(frame))idle=false;
         if(!idleLayers.TryGetValue(frame,out var layer))
         {
-            if(!idle||frame.Child is not Image normal||normal.Source is not BitmapSource bitmap)return;
-            frame.Child=null;var gray=new Image{Source=Monochrome(bitmap),Width=normal.Width,Height=normal.Height,Stretch=normal.Stretch,IsHitTestVisible=false,Opacity=0};
-            RenderOptions.SetBitmapScalingMode(gray,BitmapScalingMode.HighQuality);
+            if(!idle||frame.Child is not FrameworkElement normal)return;
+            FrameworkElement gray;
+            if(grayTiles.TryGetValue(frame,out var create))gray=create();
+            else if(normal is Image{Source:BitmapSource bitmap} image)
+            {
+                gray=new Image{Source=Monochrome(bitmap),Width=image.Width,Height=image.Height,Stretch=image.Stretch,IsHitTestVisible=false};
+                RenderOptions.SetBitmapScalingMode(gray,BitmapScalingMode.HighQuality);
+            }
+            else return;
+            frame.Child=null;gray.Opacity=0;
             var layers=new Grid{IsHitTestVisible=false};layers.Children.Add(normal);layers.Children.Add(gray);frame.Child=layers;
             // Opaque/transparent pixels keep their own alpha, rather than
             // drawing two independently translucent glyphs over each other.
@@ -187,7 +199,7 @@ internal static class DockIconVisual
     {
         try
         {
-            int w=source.PixelWidth,h=source.PixelHeight;if(w<1||h<1||w>2048||h>2048)return new(source,false,false);
+            int w=source.PixelWidth,h=source.PixelHeight;if(w<1||h<1||w>2048||h>2048)return new(source,1);
             var input=source.Format==PixelFormats.Bgra32?source:new FormatConvertedBitmap(source,PixelFormats.Bgra32,null,0);
             int stride=checked(w*4);var pixels=new byte[checked(stride*h)];input.CopyPixels(pixels,stride,0);
             Int32Rect Bounds()
@@ -197,7 +209,7 @@ internal static class DockIconVisual
                 {l=Math.Min(l,x);t=Math.Min(t,y);r=Math.Max(r,x);b=Math.Max(b,y);}
                 return r>=l&&b>=t?new Int32Rect(l,t,r-l+1,b-t+1):Int32Rect.Empty;
             }
-            var bounds=Bounds();if(bounds.IsEmpty)return new(source,false,false);
+            var bounds=Bounds();if(bounds.IsEmpty)return new(source,1);
             bool stripped=false;
             if(AppIconCache.IsShellFallback(source)&&TryIsolatedFrame(pixels,stride,bounds,out var interior))
             {
@@ -205,15 +217,12 @@ internal static class DockIconVisual
                 // carrier correction. Package, HICON and custom art is authored.
                 for(int y=bounds.Y;y<bounds.Y+bounds.Height;y++)for(int x=bounds.X;x<bounds.X+bounds.Width;x++)
                     if(x<interior.X||x>=interior.X+interior.Width||y<interior.Y||y>=interior.Y+interior.Height)Array.Clear(pixels,y*stride+x*4,4);
-                bounds=Bounds();stripped=true;if(bounds.IsEmpty)return new(source,false,false);
+                bounds=Bounds();stripped=true;if(bounds.IsEmpty)return new(source,1);
             }
             // Classify the original before cropping or adding the antialias
             // gutter. A solid glyph on transparent padding is still a logo.
             // This uses the same pixels as cleanup, once per frozen source.
-            int translucent=0;
-            for(int i=3;i<pixels.Length;i+=4)if(pixels[i]<250)translucent++;
-            bool opaque=translucent<w*(double)h*.005;
-            bool nearSquare=Math.Abs(bounds.Width-bounds.Height)<Math.Max(bounds.Width,bounds.Height)*.12;
+            double cover=Math.Max(bounds.Width,bounds.Height)/(double)Math.Max(w,h);
             // Keep even faint antialias pixels and a one-pixel transparent
             // gutter. Never guess that an authored white border is Shell chrome.
             int left=Math.Max(0,bounds.X-1),top=Math.Max(0,bounds.Y-1);
@@ -222,10 +231,10 @@ internal static class DockIconVisual
             BitmapSource result=source;
             if(stripped){result=BitmapSource.Create(w,h,96,96,PixelFormats.Bgra32,null,pixels,stride);result.Freeze();}
             if(bounds.X!=0||bounds.Y!=0||bounds.Width!=w||bounds.Height!=h)
-            {var crop=new CroppedBitmap(result,bounds);crop.Freeze();return new(crop,opaque,nearSquare);}
-            return new(result,opaque,nearSquare);
+            {var crop=new CroppedBitmap(result,bounds);crop.Freeze();return new(crop,cover);}
+            return new(result,cover);
         }
-        catch{return new(source,false,false);}
+        catch{return new(source,1);}
     }
     private static bool TryIsolatedFrame(byte[] pixels,int stride,Int32Rect box,out Int32Rect inner)
     {

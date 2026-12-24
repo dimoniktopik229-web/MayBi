@@ -61,6 +61,7 @@ internal static class DockAppGroupArtwork
     internal static Border AppIcon(App app,Shortcut item,double size,IMayDockSurfaceSettings? surface=null)
     {
         var icon=DockIconVisual.Create(size,true,"nav-launch",MayFinderAppearance.Ink);bool pending=false,ready=false;
+        bool tile=DockIconVisual.Tiled((surface??app.Settings).MayDockIconStyle!="Original",DockAppearancePolicy.Get(surface??app.Settings,DockPinPolicy.Identity(item)));
         icon.Loaded+=async(_,_)=>
         {
             if(pending||ready)return;pending=true;
@@ -69,7 +70,7 @@ internal static class DockAppGroupArtwork
                 string id=DockPinPolicy.Identity(item);var custom=DockPersonalization.Icon(surface??app.Settings,id);
                 var source=custom==null?await MayDockLibraryIcons.GetAsync(item,256):await DockFiles.Icon(custom,256);
                 source??=custom==null?null:await MayDockLibraryIcons.GetAsync(item,256);
-                if(source!=null&&icon.IsLoaded){DockIconVisual.SetImage(icon,source,size,true);ready=true;}
+                if(source!=null&&icon.IsLoaded){DockIconVisual.SetImage(icon,source,size,true,tile:tile,kind:DockTileLook.Kind(item));ready=true;}
             }
             catch(Exception ex){app.Store.Log(ex);}
             finally{pending=false;}
@@ -85,7 +86,7 @@ internal static class DockAppGroupArtwork
         frame.Loaded+=async(_,_)=>
         {
             if(pending||ready||DockPersonalization.Icon(surface??app.Settings,id) is not {} path)return;pending=true;
-            try{if(await DockFiles.Icon(path,256) is {} source&&frame.IsLoaded){DockIconVisual.SetImage(frame,source,size,true);DockAppearancePolicy.ApplyArtwork(frame,appearance,DockPlacement.Horizontal((surface??app.Settings).MayDockEdge));ready=true;}}
+            try{if(await DockFiles.Icon(path,256) is {} source&&frame.IsLoaded){DockIconVisual.SetImage(frame,source,size,true,tile:DockIconVisual.Tiled(preferences.MayDockIconStyle!="Original",appearance));DockAppearancePolicy.ApplyArtwork(frame,appearance,DockPlacement.Horizontal((surface??app.Settings).MayDockEdge));ready=true;}}
             catch(Exception ex){app.Store.Log(ex);}finally{pending=false;}
         };
         return frame;

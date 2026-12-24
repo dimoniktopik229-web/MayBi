@@ -32,9 +32,40 @@ internal static class DockMaterial
         byte last=(byte)Math.Round(first-Math.Min(12,(255-first)/3d));
         var brush=new LinearGradientBrush(Color.FromArgb(first,45,47,49),Color.FromArgb(last,26,28,30),45);brush.Freeze();surfaces[opacity]=brush;return GlassTransparency.Apply(brush,draft);
     }
-    internal static Brush RailOutline(Settings? draft=null)=>Accessibility.HighContrast?SystemColors.WindowTextBrush:GlassTransparency.Apply(UI.Brush("#50C5C9CB"),draft);
+    private static readonly Dictionary<int,Brush> rails=new();
+    private static bool Glass(Settings? draft)=>!Accessibility.HighContrast&&(draft==null?MayFinderAppearance.EffectiveStyle:MayFinderAppearance.ResolveStyle(draft.MayFinderStyle,ThemeInk.SystemLight))=="Glass"
+        &&!(draft==null?Motion.SimplifyEffects:MonitoringPolicy.SimplifyEffects(draft));
+    // Light glass of the mockup dk-look: a white sheen over the blurred wallpaper. The opacity slider puts
+    // graphite behind it: a breath at the usual 86 %, solid at 100 %.
+    internal static Brush Rail(int opacity,Settings? draft=null)
+    {
+        if(!Glass(draft))return ForOpacity(opacity,draft);
+        opacity=Math.Clamp(opacity,65,100);
+        if(!rails.TryGetValue(opacity,out var found))
+        {
+            double shade=opacity<=86?.12*(opacity-65)/21:.12+.88*(opacity-86)/14;
+            Color Stop(double white)
+            {
+                double alpha=white+shade*(1-white);if(alpha<=0)return Color.FromArgb(0,255,255,255);
+                byte Channel(double dark)=>(byte)Math.Round((255*white+dark*shade*(1-white))/alpha);
+                return Color.FromArgb((byte)Math.Round(255*alpha),Channel(34),Channel(36),Channel(38));
+            }
+            var brush=new LinearGradientBrush{StartPoint=new(0,0),EndPoint=new(0,1)};
+            brush.GradientStops.Add(new(Stop(.18),0));brush.GradientStops.Add(new(Stop(.08),.45));brush.GradientStops.Add(new(Stop(.11),1));
+            brush.Freeze();rails[opacity]=found=brush;
+        }
+        return GlassTransparency.Apply(found,draft);
+    }
+    private static readonly Brush railEdge=CreateRailEdge();
+    private static Brush CreateRailEdge()
+    {
+        var brush=new LinearGradientBrush{StartPoint=new(0,0),EndPoint=new(0,1)};
+        foreach(var (alpha,at) in new[]{(0x78,0d),(0x30,.12),(0x24,1d)})brush.GradientStops.Add(new(Color.FromArgb((byte)alpha,255,255,255),at));
+        brush.Freeze();return brush;
+    }
+    internal static Brush RailOutline(Settings? draft=null)=>Accessibility.HighContrast?SystemColors.WindowTextBrush:Glass(draft)?railEdge:GlassTransparency.Apply(UI.Brush("#50C5C9CB"),draft);
     internal static Brush Surface=>ForOpacity(86);
-    internal const double BackdropBlur=.55;
+    internal const double BackdropBlur=1;
     internal static double RailDepth(double itemDepth)=>Math.Max(16,itemDepth+6);
 }
 
@@ -192,10 +223,10 @@ internal sealed partial class MayDockWindow:DockSurface
         rail.Stroke=DockMaterial.RailOutline();
         if(liquid?.Active==true)
         {
-            var tint=DockMaterial.ForOpacity(s.MayDockOpacity).Clone();tint.Opacity=LiquidGlass.Tint;tint.Freeze();
+            var tint=DockMaterial.Rail(s.MayDockOpacity).Clone();tint.Opacity=LiquidGlass.Tint;tint.Freeze();
             rail.Fill=tint;
         }
-        else rail.Fill=DockMaterial.ForOpacity(s.MayDockOpacity);
+        else rail.Fill=DockMaterial.Rail(s.MayDockOpacity);
     }
     internal void Configure()
     {
@@ -455,19 +486,21 @@ internal sealed partial class MayDockWindow:DockSurface
     }
     private static string ItemId(DockEntry entry)=>DockPinPolicy.Valid(entry.Shortcut)?DockPinPolicy.Identity(entry.Shortcut):entry.Id;
     private string ItemName(string id,string fallback)=>DockPersonalization.Name(SurfaceSettings,id,Localization.Text(fallback));
+    // On tiles the MayBi buttons are as large as the apps; plain artwork stays a little smaller.
+    internal static double UtilitySize(IMayDockSurfaceSettings s)=>s.MayDockIconSize*(s.MayDockIconStyle=="Original"?.82:1)*s.MayDockUtilitySizePercent/100d;
     private FrameworkElement Utility(string id,string glyph,string caption,Action clicked)
     {
-        double size=iconSize*.82*SurfaceSettings.MayDockUtilitySizePercent/100d;
+        bool rounded=SurfaceSettings.MayDockIconStyle!="Original";double size=UtilitySize(SurfaceSettings);
         var button=CreateButton(ItemName(id,caption),size+5,size+6);
-        bool rounded=SurfaceSettings.MayDockIconStyle!="Original";var icon=DockIconVisual.Create(size,rounded,glyph,MayFinderAppearance.Ink);
-        icon.Child=DockUtilityArtwork.Create(id,size);
+        var icon=DockIconVisual.Create(size,rounded,glyph,MayFinderAppearance.Ink);bool tiled=DockIconVisual.Tiled(rounded,DockAppearancePolicy.Get(SurfaceSettings,id));
+        DockIconVisual.SetUtility(icon,id,size,tiled);
         button.Tag=id;
         idleArtwork[button]=icon;var iconHost=new Grid{Width=size,Height=size};iconHost.Children.Add(icon);button.Content=iconHost;DockAppearancePolicy.ApplyArtwork(icon,DockAppearancePolicy.Get(SurfaceSettings,id),horizontal);bool suppressed=false;
         button.Click+=(_,_)=>{if(!suppressed)clicked();suppressed=false;};SetTooltip(button,ItemName(id,caption));RegisterMotion(button,iconHost,size);
         WireDrag(button,id,icon,()=>suppressed=true,()=>suppressed=false);
         button.PreviewMouseRightButtonUp+=(_,e)=>{UtilityMenu(button,id,caption,clicked);e.Handled=true;};
         bool artworkReady=false,artworkPending=false;
-        button.Loaded+=async(_,_)=>{if(artworkReady||artworkPending)return;artworkPending=true;try{if(DockPersonalization.Icon(SurfaceSettings,id) is {} custom&&await DockFiles.Icon(custom,256) is {} image&&button.IsLoaded){DockIconVisual.SetImage(icon,image,size,rounded);DockAppearancePolicy.ApplyArtwork(icon,DockAppearancePolicy.Get(SurfaceSettings,id),horizontal);DockIconVisual.SetIdle(icon,iconsIdle,0);artworkReady=true;}}catch{}finally{artworkPending=false;}};
+        button.Loaded+=async(_,_)=>{if(artworkReady||artworkPending)return;artworkPending=true;try{if(DockPersonalization.Icon(SurfaceSettings,id) is {} custom&&await DockFiles.Icon(custom,256) is {} image&&button.IsLoaded){DockIconVisual.SetImage(icon,image,size,rounded,tile:tiled);DockAppearancePolicy.ApplyArtwork(icon,DockAppearancePolicy.Get(SurfaceSettings,id),horizontal);DockIconVisual.SetIdle(icon,iconsIdle,0);artworkReady=true;}}catch{}finally{artworkPending=false;}};
         return button;
     }
     private static string GroupSignature(MayDockAppGroup group)=>group.Name+"#"+group.Kind+"#"+string.Join(";",group.Items.Select(a=>DockPinPolicy.Identity(a)+"#"+a.Name));
@@ -1110,12 +1143,12 @@ internal sealed partial class MayDockWindow:DockSurface
             {
                 BitmapSource? source=null;if(DockPersonalization.Icon(settings,id) is {} custom)source=await DockFiles.Icon(custom,256);
                 bool customArtwork=source!=null;
-                if(source==null&&appearance.FolderStyle!="Mosaic"&&await System.Threading.Tasks.Task.Run(()=>DockPinPolicy.IsFolder(entry.Shortcut))){DockAppearancePolicy.FolderArtwork(frame,appearance.FolderStyle,size);DockAppearancePolicy.ApplyArtwork(frame,appearance,horizontal);artworkReady=true;return;}
+                if(source==null&&appearance.FolderStyle!="Mosaic"&&await System.Threading.Tasks.Task.Run(()=>DockPinPolicy.IsFolder(entry.Shortcut))){DockAppearancePolicy.FolderArtwork(frame,appearance.FolderStyle,size,DockIconVisual.Tiled(rounded,appearance));DockAppearancePolicy.ApplyArtwork(frame,appearance,horizontal);artworkReady=true;return;}
                 source??=await MayDockLibraryIcons.GetAsync(entry.Shortcut,256,entry.Pinned?null:entry.Windows.FirstOrDefault()?.Path);
                 if(source!=null&&Root.IsLoaded)
                 {
                     bool shared=owner.app.Settings.MayDockSharedAppIcons&&DockIconVisual.SharedAppEligible(entry.Shortcut,customArtwork,appearance);
-                    DockIconVisual.SetImage(frame,source,size,rounded,shared);DockAppearancePolicy.ApplyArtwork(frame,appearance,horizontal);DockIconVisual.SetIdle(frame,owner.iconsIdle,0);artworkReady=true;
+                    DockIconVisual.SetImage(frame,source,size,rounded,shared,DockIconVisual.Tiled(rounded,appearance),DockTileLook.Kind(entry.Shortcut));DockAppearancePolicy.ApplyArtwork(frame,appearance,horizontal);DockIconVisual.SetIdle(frame,owner.iconsIdle,0);artworkReady=true;
                 }
             }catch{}finally{artworkPending=false;}};
         }

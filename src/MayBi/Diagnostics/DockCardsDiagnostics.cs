@@ -98,6 +98,51 @@ internal static class DockCardsDiagnostics
             }
         }
         finally{fixture.Close();}
+        await Look(app,directory,folder,coordinator,check);
+    }
+    // The approved mockup dk-look: drawn stand-ins shaped like the usual logos, and the real icons this PC has.
+    private static async Task Look(App app,string directory,string folder,MayDockCoordinator coordinator,Action<string,bool> check)
+    {
+        var s=app.Settings;s.MayDockAppGroups=[];s.MayDockShowRunning=false;s.MayDockIconSize=64;s.MayDockIdleRail=true;s.MayDockMagnify=false;
+        var shapes=new[]{"Диск разных цветов","Синий диск","Discord","Диск с переходом","Синий знак","Белый знак"};
+        var apps=shapes.Select((name,i)=>new Shortcut{Name=name,Target=$@"C:\Fixture\Logo{i}.exe"}).ToList();
+        for(int i=0;i<apps.Count;i++)s.MayDockCustomIcons[DockPinPolicy.Identity(apps[i])]=DockPersonalization.SaveIcon(directory,Logo(i));
+        string files=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),windows=Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        apps.Insert(0,new(){Name="Проводник",Target=Path.Combine(windows,"explorer.exe")});
+        foreach(var (name,path) in new[]{("Chrome",Path.Combine(files,@"Google\Chrome\Application\chrome.exe")),("Firefox",Path.Combine(files,@"Mozilla Firefox\firefox.exe")),("Edge",Path.Combine(files+" (x86)",@"Microsoft\Edge\Application\msedge.exe")),("Блокнот",Path.Combine(windows,@"System32\notepad.exe"))})
+            if(File.Exists(path))apps.Add(new(){Name=name,Target=path});
+        s.MayDockPins=apps;var wallpaper=new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill};wallpaper.Freeze();
+        foreach(string style in new[]{"Glass","Dark","Light"})foreach(string icons in style=="Glass"?new[]{"Rounded","Original"}:new[]{"Rounded"})
+        {
+            s.MayFinderStyle=style;s.MayDockIconStyle=icons;Accessibility.Configure(s);Motion.Configure(s);app.ChangeSettings();await Task.Delay(1500);
+            var dock=coordinator.Dock!;dock.DiagnosticLook(true);dock.UpdateLayout();
+            string name=style.ToLowerInvariant()+"-look"+(icons=="Original"?"-original":"");
+            StartVisualDiagnostics.Save((FrameworkElement)dock.Content,Path.Combine(folder,name+".png"),scale:2,backdrop:wallpaper);
+            var widths=Diagnostics.Descendants(dock).OfType<Button>().Select(b=>Diagnostics.Descendants(b).OfType<Border>().FirstOrDefault(x=>Math.Abs(x.CornerRadius.TopLeft-x.Width*DockTileLook.Radius)<.01)?.Width??0).Where(x=>x>0).ToArray();
+            check(name+": "+(icons=="Rounded"?"every tile has one size":"plain icons keep their sizes"),widths.Length>=8&&(widths.Max()-widths.Min()<.01)==(icons=="Rounded"));
+        }
+        s.MayDockIconStyle="Rounded";app.ChangeSettings();
+    }
+    private static BitmapSource Logo(int index)
+    {
+        var visual=new DrawingVisual();
+        using(var d=visual.RenderOpen())
+        {
+            var whole=new Rect(0,0,256,256);
+            Brush Fade(string a,string b,double angle)=>new LinearGradientBrush(((SolidColorBrush)UI.Brush(a)).Color,((SolidColorBrush)UI.Brush(b)).Color,angle);
+            if(index==0)
+            {
+                d.PushClip(new EllipseGeometry(whole));
+                d.DrawRectangle(UI.Brush("#EA4335"),null,new Rect(0,0,256,110));d.DrawRectangle(UI.Brush("#34A853"),null,new Rect(0,110,128,146));d.DrawRectangle(UI.Brush("#FBBC05"),null,new Rect(128,110,128,146));
+                d.Pop();d.DrawEllipse(UI.Brush("#4285F4"),new Pen(Brushes.White,12),new Point(128,128),52,52);
+            }
+            else if(index==1){d.DrawEllipse(Fade("#37BBFE","#1C93E3",90),null,new Point(128,128),128,128);d.DrawGeometry(Brushes.White,null,Geometry.Parse("M52,126 L196,66 170,192 124,160 100,184 96,146 Z"));}
+            else if(index==2){d.DrawRoundedRectangle(UI.Brush("#5865F2"),null,whole,58,58);d.DrawRoundedRectangle(Brushes.White,null,new Rect(60,78,136,100),40,40);d.DrawEllipse(UI.Brush("#5865F2"),null,new Point(104,130),14,16);d.DrawEllipse(UI.Brush("#5865F2"),null,new Point(152,130),14,16);}
+            else if(index==3){d.DrawEllipse(Fade("#111D2E","#1387B8",60),null,new Point(128,128),128,128);d.DrawEllipse(null,new Pen(Brushes.White,16),new Point(164,98),34,34);d.DrawLine(new Pen(Brushes.White,26),new Point(20,140),new Point(100,170));}
+            else if(index==4)d.DrawGeometry(Fade("#2BA4F2","#0065A9",90),null,Geometry.Parse("M190,0 L256,32 256,224 190,256 76,150 26,190 0,176 0,80 26,66 76,106 Z M190,76 L122,128 190,180 Z"));
+            else d.DrawEllipse(null,new Pen(Brushes.White,34),new Point(128,128),104,104);
+        }
+        var image=new RenderTargetBitmap(256,256,96,96,PixelFormats.Pbgra32);image.Render(visual);image.Freeze();return image;
     }
     // Plain coloured tiles: no third-party logos in the test pictures.
     private static BitmapSource Icon(int index)

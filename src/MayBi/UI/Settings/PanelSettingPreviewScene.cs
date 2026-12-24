@@ -496,15 +496,16 @@ internal static partial class PanelSettingPreviewScene
             visual.Root.Focusable=false;
             var appearance=DockAppearancePolicy.Get(s,item.Id);
             bool folderStyle=LooksLikeFolder(shortcut)&&appearance.FolderStyle!="Mosaic";
-            if(folderStyle)DockAppearancePolicy.FolderArtwork(visual.Artwork,appearance.FolderStyle,size);
+            bool tiled=DockIconVisual.Tiled(s.MayDockIconStyle!="Original",appearance);
+            if(folderStyle)DockAppearancePolicy.FolderArtwork(visual.Artwork,appearance.FolderStyle,size,tiled);
             DockAppearancePolicy.ApplyArtwork(visual.Artwork,appearance,horizontal);
             var custom=DockPersonalization.Icon(s,item.Id);
             bool unified=shared.MayDockSharedAppIcons&&DockIconVisual.SharedAppEligible(shortcut,custom!=null,appearance);
-            if(item.Running)DockIconVisual.SetImage(visual.Artwork,PanelSampleIcon(3),size,s.MayDockIconStyle!="Original",shared:unified);
+            if(item.Running)DockIconVisual.SetImage(visual.Artwork,PanelSampleIcon(3),size,s.MayDockIconStyle!="Original",shared:unified,tile:tiled);
             else BindPreviewArtwork(visual.Root,shared,folderStyle?null:shortcut,custom,(source,replaced)=>
             {
                 bool useShared=shared.MayDockSharedAppIcons&&DockIconVisual.SharedAppEligible(shortcut,replaced,appearance);
-                DockIconVisual.SetImage(visual.Artwork,source,size,s.MayDockIconStyle!="Original",shared:useShared);
+                DockIconVisual.SetImage(visual.Artwork,source,size,s.MayDockIconStyle!="Original",shared:useShared,tile:tiled,kind:DockTileLook.Kind(shortcut));
                 DockAppearancePolicy.ApplyArtwork(visual.Artwork,appearance,horizontal);
                 DockIconVisual.SetIdle(visual.Artwork,idle&&s.MayDockIdleMonochrome&&!Accessibility.HighContrast,0);
             });
@@ -515,7 +516,7 @@ internal static partial class PanelSettingPreviewScene
         MayDockWindow.DockMotionItem OtherTile(DockDraftItem item)
         {
             bool group=item.Group!=null;
-            double size=group?iconSize*s.MayDockPinnedSizePercent/100d:iconSize*.82*s.MayDockUtilitySizePercent/100d;
+            double size=group?iconSize*s.MayDockPinnedSizePercent/100d:MayDockWindow.UtilitySize(s);
             string caption=DockPersonalization.Name(s,item.Id,item.Group?.Name??L(item.UtilityCaption??""));
             var button=MayDockWindow.CreateTileButton(caption,group?size+(horizontal?4:10):size+5,
                 group?size+(horizontal?10:4)+(s.MayDockShowNames?15:0):size+6,horizontal,s.MayDockSpacing);
@@ -525,12 +526,12 @@ internal static partial class PanelSettingPreviewScene
             else
             {
                 var artwork=DockIconVisual.Create(size,s.MayDockIconStyle!="Original","nav-tools",MayFinderAppearance.Ink);
-                artwork.Child=DockUtilityArtwork.Create(item.Id,size);glyph.Children.Add(artwork);
-                var appearance=DockAppearancePolicy.Get(s,item.Id);
+                var appearance=DockAppearancePolicy.Get(s,item.Id);bool tiled=DockIconVisual.Tiled(s.MayDockIconStyle!="Original",appearance);
+                DockIconVisual.SetUtility(artwork,item.Id,size,tiled);glyph.Children.Add(artwork);
                 DockAppearancePolicy.ApplyArtwork(artwork,appearance,horizontal);
                 BindPreviewArtwork(button,shared,null,DockPersonalization.Icon(s,item.Id),(source,_)=>
                 {
-                    DockIconVisual.SetImage(artwork,source,size,s.MayDockIconStyle!="Original");
+                    DockIconVisual.SetImage(artwork,source,size,s.MayDockIconStyle!="Original",tile:tiled);
                     DockAppearancePolicy.ApplyArtwork(artwork,appearance,horizontal);
                     DockIconVisual.SetIdle(artwork,idle&&s.MayDockIdleMonochrome&&!Accessibility.HighContrast,0);
                 });
@@ -607,7 +608,7 @@ internal static partial class PanelSettingPreviewScene
 
         var railSlots=panelItems.Select(pair=>new MayDockWindow.RailSlot(pair.Item.Center,pair.Item.Length,pair.Divider)).ToArray();
         var rail=new Path{Data=MayDockWindow.CreateRailGeometry(s,horizontal,railLength,railCross,contentStart-railAxis,railSlots),
-            Fill=DockMaterial.ForOpacity(s.MayDockOpacity,shared),Stroke=DockMaterial.RailOutline(shared),StrokeThickness=.65,
+            Fill=DockMaterial.Rail(s.MayDockOpacity,shared),Stroke=DockMaterial.RailOutline(shared),StrokeThickness=.65,
             Stretch=Stretch.None,Width=horizontal?railLength:railCross,Height=horizontal?railCross:railLength,
             Opacity=idle&&!Accessibility.HighContrast?(s.MayDockIdleRail?.52:0):1};
         var railTransform=new ScaleTransform(1,1);
