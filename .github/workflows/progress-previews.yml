@@ -9,6 +9,8 @@ on:
       - 'src/MayBi/UI/Island/TransferBadge.cs'
       - 'src/MayBi/Features/Tools/ActivityCapsuleSurface.cs'
       - 'src/MayBi/Diagnostics/ProgressPreviewDiagnostics.cs'
+      - 'src/MayBi/Application/StartSplash.cs'
+      - 'src/MayBi/Diagnostics/StartSplashDiagnostics.cs'
       - '.github/workflows/progress-previews.yml'
   workflow_dispatch:
 
@@ -43,6 +45,17 @@ jobs:
           Write-Output "exit: $($p.ExitCode)"
           Get-ChildItem -Path $out -ErrorAction SilentlyContinue | ForEach-Object { Write-Output $_.Name }
           Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 40
+      - name: Draw the card of the start
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'previews'
+          $own = Join-Path $env:RUNNER_TEMP 'splash'
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $own + '"'),'--start-splash-only') -PassThru
+          if (-not $p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force }
+          Write-Output "exit: $($p.ExitCode)"
+          Get-Content (Join-Path $own 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 40
+          Copy-Item -Path (Join-Path $own '*.png') -Destination $out -ErrorAction SilentlyContinue
       # The same pictures as text in the log, for reviewers whose network can reach the log but not artifact storage.
       - name: Print previews into the log
         if: always()

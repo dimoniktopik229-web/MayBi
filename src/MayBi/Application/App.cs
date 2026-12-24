@@ -252,6 +252,7 @@ public sealed partial class App : Application
         UI.ResourceBrush("Accent",ThemePalette.LiveAccentBrush(ThemeSurface.Island, Settings));ApplyAppearance();
         if(!diagnosticMode)MonitoringPolicy.ApplyStartup(Settings);
         Motion.Configure(Settings);
+        var splash=StartSplash.Show(e.Args,Store.Log);
         if (!diagnosticMode && WindowBorderController.IsSupported) WindowBorders = new(this);
         if(!diagnosticMode)PinnedWindows=new(this);
         InitializeNativeRunDialog();
@@ -369,6 +370,7 @@ public sealed partial class App : Application
         {
             bool offerWelcome=false;
             try{offerWelcome=WelcomeSetup.ShouldOffer(Store,existingProfile);}catch(Exception ex){Store.Log(ex);}
+            splash?.Ready(offerWelcome||Array.Exists(e.Args,a=>a=="--settings"));
             if(offerWelcome)ShowWelcome();
             else if(Array.Exists(e.Args,a=>a=="--settings"))ShowSettings();
         }
