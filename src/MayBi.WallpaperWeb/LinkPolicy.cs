@@ -63,8 +63,8 @@ public static partial class LinkPolicy
     private static bool SameSite(string a,string b)=>a.Equals(b,StringComparison.OrdinalIgnoreCase)||
         a.EndsWith("."+b,StringComparison.OrdinalIgnoreCase)||b.EndsWith("."+a,StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Failures that pass by themselves once the network or the site is back.</summary>
-    public static bool Temporary(string reason)=>reason is "Timeout" or "ServerUnreachable" or "ConnectionAborted" or "ConnectionReset" or "Disconnected" or
+    /// <summary>Failures that pass by themselves once the network or the site is back. Chromium calls a refused connection "Unknown".</summary>
+    public static bool Temporary(string reason)=>reason is "Unknown" or "Timeout" or "ServerUnreachable" or "ConnectionAborted" or "ConnectionReset" or "Disconnected" or
         "CannotConnect" or "HostNameNotResolved" or "HTTP 408" or "HTTP 429"||reason.StartsWith("HTTP 5",StringComparison.Ordinal);
 
     [GeneratedRegex(@"\A[A-Za-z0-9_-]{11}\z",RegexOptions.CultureInvariant)]private static partial Regex VideoId();

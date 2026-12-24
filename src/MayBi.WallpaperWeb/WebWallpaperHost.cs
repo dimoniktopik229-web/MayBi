@@ -287,7 +287,8 @@ public sealed class WebWallpaperHost:IDisposable
         if(json.Length>262144)throw new ArgumentException("Properties exceed 256 KiB.",nameof(json));
         using var doc=JsonDocument.Parse(json,new JsonDocumentOptions{MaxDepth=32});
         if(doc.RootElement.ValueKind!=JsonValueKind.Object)throw new ArgumentException("Properties must be a JSON object.",nameof(json));
-        return OnDispatcher(()=>view.CoreWebView2.ExecuteScriptAsync("globalThis.__maybiWallpaperControl.properties(JSON.parse("+JsonSerializer.Serialize(doc.RootElement.GetRawText())+"))"));
+        string script="globalThis.__maybiWallpaperControl.properties(JSON.parse("+JsonSerializer.Serialize(doc.RootElement.GetRawText())+"))";
+        return OnDispatcher(()=>view.CoreWebView2.ExecuteScriptAsync(script));
     }
     public void Resize(int width,int height)
     {

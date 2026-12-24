@@ -94,7 +94,7 @@ internal static class LinkWallpaperDiagnostics
         (page,failed)=await Open("http://localhost:"+closed+"/");
         using(page)check("Link wallpaper waits for a site that does not answer: "+(failed() as WallpaperLinkException)?.Reason,failed() is WallpaperLinkException{Temporary:true});
         (page,failed)=await Open(site.Address+"broken.webm");
-        using(page)check("Link wallpaper refuses a damaged video: "+(failed() as WallpaperLinkException)?.Reason,failed() is WallpaperLinkException{Reason:"Video"});
+        using(page)check("Link wallpaper refuses a damaged video: "+(failed()?.ToString()??"opened "+page.Ready),failed() is WallpaperLinkException{Reason:"Video"});
         (page,failed)=await Open(site.Address+"sea.webm");
         using(page)
         {
