@@ -283,6 +283,12 @@ function Invoke-NabyUninstall {
     }
     Restore-NabyWindowsLook $local
     if ($appExists) {
+        # The MayBi service runs as SYSTEM from Program Files; Windows asks permission to remove it.
+        # Declining it must not stop the uninstall, so the person is told the service stayed.
+        $removeService=Start-Process -FilePath $appExe -ArgumentList '--remove-service' -WindowStyle Hidden -Wait -PassThru
+        if ($removeService.ExitCode -ne 0 -and -not $Quiet) {
+            [Windows.Forms.MessageBox]::Show("The MayBi service was not removed. To remove it, install MayBi again, choose 'Remove MayBi service' in Settings, then uninstall.",'MayBi') | Out-Null
+        }
         $removeSteam=Start-Process -FilePath $appExe -ArgumentList '--remove-steam-explorer-registration' -WindowStyle Hidden -Wait -PassThru
         if ($removeSteam.ExitCode -ne 0) { throw 'MayBi could not remove its Steam Explorer registration. Retry before uninstalling.' }
         $removeMedia=Start-Process -FilePath $appExe -ArgumentList '--remove-media-registration' -WindowStyle Hidden -Wait -PassThru
