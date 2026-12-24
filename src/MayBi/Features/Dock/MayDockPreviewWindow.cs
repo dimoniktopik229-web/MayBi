@@ -163,7 +163,7 @@ internal sealed class MayDockPreviewWindow:StableWindow,IDisposable
         icon.Children.Add(sampleIcon==null?Icons.Create("screen",15,MayFinderAppearance.Ink):
             new Image{Source=sampleIcon,Width=icon.Width,Height=icon.Height});
         double width=Math.Max(NarrowPicture,picture.Width)+(CardPadding+Ring)*2,height=CardPadding*2+HeaderHeight+HeaderGap+tallest+Ring*2;
-        var title=UI.Text("",12,MayFinderAppearance.Ink);title.FontFamily=IslandMockupStyle.Font;title.FontWeight=FontWeights.SemiBold;title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
+        var title=UI.Text("",12,MayFinderAppearance.Ink);title.FontFamily=MayDockMenuLook.CardFont;title.FontWeight=FontWeights.SemiBold;title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
         // The cross takes its room only on the card under the pointer.
         var close=new Border{Width=20,Height=20,CornerRadius=new(10),Background=Accessibility.HighContrast?SystemColors.WindowBrush:MayFinderAppearance.Tile,Margin=new(6,0,0,0),VerticalAlignment=VerticalAlignment.Center,
             Visibility=Visibility.Collapsed,Cursor=Cursors.Hand,Child=Icons.Create("x",10,MayFinderAppearance.Ink)};
