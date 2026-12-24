@@ -333,6 +333,7 @@ internal static class SettingsControlsAudit
                 {
                     // The open language list lives in its own popup, so it gets its own picture (mockup mk53-lang).
                     window.OpenCategory(id);await Task.Delay(300);window.UpdateLayout();
+                    if(tabs.Length>1){Diagnostics.Descendants(window).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)==tabs[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(300);window.UpdateLayout();}
                     var language=Diagnostics.Descendants(window).OfType<ComboBox>().First(box=>System.Windows.Automation.AutomationProperties.GetAutomationId(box)=="language");
                     language.IsDropDownOpen=true;await Task.Delay(400);
                     var list=(FrameworkElement)((System.Windows.Controls.Primitives.Popup)language.Template.FindName("PART_Popup",language)).Child;
@@ -437,7 +438,7 @@ internal static class SettingsControlsAudit
         if(!history)Named<CheckBox>("Save text & image history locally").IsChecked=true;
         var count=Named<ComboBox>("How many clipboard items to keep");
         count.SelectedIndex=2;Named<CheckBox>("Keep copied pictures").IsChecked=false;Named<CheckBox>("Skip copied passwords").IsChecked=false;
-        Draft().ClipboardExcludedApps.Add("keepass.exe");Call("Save");
+        Draft().ClipboardExcludedApps.Clear();Draft().ClipboardExcludedApps.Add("keepass.exe");Call("Save");
         Call("CommitSettings");await Settle();
         var saved=app.Store.Load<Settings>("settings");saved.Normalize();
         check("Clipboard: apply saves every choice",new[]{app.Settings,saved}.All(s=>s.ClipboardHistory&&s.ClipboardKeepCount==100&&!s.ClipboardKeepImages&&!s.ClipboardSkipPasswords&&s.ClipboardExcludedApps.SequenceEqual(["keepass.exe"])));
