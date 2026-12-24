@@ -42,6 +42,10 @@ internal interface IWallpaperDesktop
     IVideoWallpaper CreateVideo(string path,WallpaperMonitor monitor,string placement,double volume,Action<Exception> failed);
     IWebWallpaperSurface CreateWeb(string directory,string file,string data,WallpaperMonitor monitor,double volume,
         IReadOnlyDictionary<string,JsonElement> properties,Action<Exception> failed)=>throw new NotSupportedException();
+    // A site or a video from the internet.
+    IWebWallpaperSurface CreateLink(Uri link,string data,WallpaperMonitor monitor,string placement,double volume,Action<Exception> failed)=>throw new NotSupportedException();
+    // False only when Windows is sure that there is no network.
+    bool Online()=>true;
     IVideoWallpaper CreateScene(string executable,string source,string assets,WallpaperMonitor monitor,string placement,Action<Exception> failed)=>throw new NotSupportedException();
     IVideoWallpaper CreateScene(string executable,string source,string assets,WallpaperMonitor monitor,string placement,Action<Exception> failed,WallpaperRenderOptions options,IReadOnlyDictionary<string,JsonElement>? properties=null)=>CreateScene(executable,source,assets,monitor,placement,failed);
     IVideoWallpaper CreateParallax(string path,WallpaperMonitor monitor,string placement,ParallaxOptions options,Action<Exception> failed)=>throw new NotSupportedException();
@@ -102,6 +106,8 @@ internal sealed class WallpaperDesktop:IWallpaperDesktop
     public IVideoWallpaper CreateParallax(string path,WallpaperMonitor monitor,string placement,ParallaxOptions options,Action<Exception> failed)=>new DesktopParallaxWallpaper(path,monitor,placement,options,failed);
     public IWebWallpaperSurface CreateWeb(string directory,string file,string data,WallpaperMonitor monitor,double volume,
         IReadOnlyDictionary<string,JsonElement> properties,Action<Exception> failed)=>new DesktopWebWallpaper(directory,file,data,monitor,volume,properties,failed);
+    public IWebWallpaperSurface CreateLink(Uri link,string data,WallpaperMonitor monitor,string placement,double volume,Action<Exception> failed)=>new DesktopWebWallpaper(link,data,monitor,placement,volume,failed);
+    public bool Online()=>System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable();
     public IVideoWallpaper CreateScene(string executable,string source,string assets,WallpaperMonitor monitor,string placement,Action<Exception> failed)=>new DesktopSceneWallpaper(executable,source,assets,monitor,placement,failed);
     public IVideoWallpaper CreateScene(string executable,string source,string assets,WallpaperMonitor monitor,string placement,Action<Exception> failed,WallpaperRenderOptions options,IReadOnlyDictionary<string,JsonElement>? properties=null)=>new DesktopSceneWallpaper(executable,source,assets,monitor,placement,failed,options,properties);
     public bool Covered(WallpaperMonitor monitor,bool fullscreen,bool maximized)=>Coverage(monitor,fullscreen,maximized).Covered;

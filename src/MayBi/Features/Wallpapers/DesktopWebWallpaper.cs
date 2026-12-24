@@ -25,8 +25,12 @@ internal sealed class DesktopWebWallpaper:IWebWallpaperSurface
     private readonly NamedPipeServerStream pipe;
     private Process? child;
     private bool disposed,ready,paused,faulted;
-    private double volume;
-    private string properties;
+    private double volume,brightness=1,blur;
+    private string placement="Fill",properties;
+    // The internet address of a site or a video; null for a project folder.
+    private readonly Uri? link;
+    private readonly TaskCompletionSource opened=new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private TaskCompletionSource<string>? captured;
     internal bool Ready=>ready;
     internal long ServedResources {get;private set;}
     internal int Acknowledgements {get;private set;}
@@ -37,9 +41,14 @@ internal sealed class DesktopWebWallpaper:IWebWallpaperSurface
 
     internal DesktopWebWallpaper(string projectDirectory,string entryFile,string dataDirectory,WallpaperMonitor monitor,double volume,IReadOnlyDictionary<string,JsonElement> properties,Action<Exception> failed)
         :this(projectDirectory,entryFile,dataDirectory,monitor,volume,properties,failed,IntPtr.Zero){}
-    private DesktopWebWallpaper(string projectDirectory,string entryFile,string dataDirectory,WallpaperMonitor monitor,double volume,IReadOnlyDictionary<string,JsonElement> properties,Action<Exception> failed,IntPtr syntheticParent)
+    internal DesktopWebWallpaper(Uri link,string dataDirectory,WallpaperMonitor monitor,string placement,double volume,Action<Exception> failed,IntPtr parent=default)
+        :this("","",dataDirectory,monitor,volume,new Dictionary<string,JsonElement>(),failed,parent,link){this.placement=placement;}
+    // A page in MayBi's own window outside the screens, to show how a link will look.
+    internal static DesktopWebWallpaper CreatePreview(Uri link,string dataDirectory,WallpaperMonitor monitor,IntPtr parent,Action<Exception> failed)=>
+        parent!=IntPtr.Zero?new(link,dataDirectory,monitor,"Fill",0,failed,parent):throw new ArgumentException("A preview needs its own window.",nameof(parent));
+    private DesktopWebWallpaper(string projectDirectory,string entryFile,string dataDirectory,WallpaperMonitor monitor,double volume,IReadOnlyDictionary<string,JsonElement> properties,Action<Exception> failed,IntPtr syntheticParent,Uri? link=null)
     {
-        this.failed=failed;this.volume=Math.Clamp(volume,0,1);this.properties=EncodeProperties(properties);
+        this.link=link;this.failed=failed;this.volume=Math.Clamp(volume,0,1);this.properties=EncodeProperties(properties);
         if(Encoding.UTF8.GetByteCount(this.properties)>MessageLimit/2)throw new InvalidDataException("Wallpaper properties are too large.");
         layer=new DesktopWallpaperLayer(monitor,syntheticParent);
         string name="MayBi.Wallpaper."+Guid.NewGuid().ToString("N");
@@ -65,11 +74,11 @@ internal sealed class DesktopWebWallpaper:IWebWallpaperSurface
             using var startup=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);startup.CancelAfter(TimeSpan.FromSeconds(45));
             await pipe.WaitForConnectionAsync(startup.Token);
             if(!GetNamedPipeClientProcessId(pipe.SafePipeHandle,out uint pid)||pid!=(uint)child.Id)throw new InvalidDataException("Unexpected web wallpaper helper.");
-            await Send(new{type="init",handle=layer.Handle.ToInt64(),projectDirectory,entryFile,dataDirectory},startup.Token);
+            await Send(new{type="init",handle=layer.Handle.ToInt64(),projectDirectory,entryFile,dataDirectory,link=link?.AbsoluteUri},startup.Token);
             using var reader=new StreamReader(pipe,new UTF8Encoding(false,true),false,4096,true);
             using(var response=await Read(reader,startup.Token))
             {
-                if(response.RootElement.GetProperty("type").GetString()!="ready")throw new InvalidOperationException(response.RootElement.TryGetProperty("message",out var error)?error.GetString():"Web wallpaper failed to initialize.");
+                if(response.RootElement.GetProperty("type").GetString()!="ready")throw WallpaperLinkException.From(response.RootElement.TryGetProperty("message",out var error)?error.GetString():"Web wallpaper failed to initialize.");
                 ServedResources=response.RootElement.GetProperty("servedResources").GetInt64();
             }
             if(disposed)return;
@@ -78,10 +87,11 @@ internal sealed class DesktopWebWallpaper:IWebWallpaperSurface
             // writes followed by reads can deadlock with small native pipe buffers.
             Task responses=ReadResponses(reader);
             ready=true;
+            if(link!=null||brightness!=1||blur!=0)await Send(Look(),startup.Token);
             await Send(new{type="pause",value=paused},startup.Token);
             await Send(new{type="volume",value=volume},startup.Token);
             await Send(new{type="properties",value=properties},startup.Token);
-            layer.Show();
+            layer.Show();opened.TrySetResult();
             await responses;
         }
         catch(OperationCanceledException) when(disposed){}
@@ -93,7 +103,8 @@ internal sealed class DesktopWebWallpaper:IWebWallpaperSurface
         {
             using var response=await Read(reader,lifetime.Token);
             if(response.RootElement.GetProperty("type").GetString()=="ack")Acknowledgements++;
-            if(response.RootElement.GetProperty("type").GetString()=="error")throw new InvalidOperationException(response.RootElement.GetProperty("message").GetString());
+            if(response.RootElement.GetProperty("type").GetString()=="error")throw WallpaperLinkException.From(response.RootElement.GetProperty("message").GetString());
+            if(response.RootElement.GetProperty("type").GetString()=="captured")captured?.TrySetResult(response.RootElement.GetProperty("title").GetString()??"");
         }
     }
     private void Fail(Exception error)
@@ -103,8 +114,25 @@ internal sealed class DesktopWebWallpaper:IWebWallpaperSurface
     }
     public void Configure(string placement,double value)
     {
+        if(this.placement!=placement){this.placement=placement;if(link!=null)Queue(Look());}
         value=Math.Clamp(value,0,1);if(volume==value)return;
         volume=value;Queue(new{type="volume",value});
+    }
+    public void ConfigureAppearance(double newBrightness,double newBlur,double speed=1)
+    {
+        newBrightness=WallpaperRenderOptions.Brightness(newBrightness);newBlur=WallpaperRenderOptions.Blur(newBlur);
+        if(brightness==newBrightness&&blur==newBlur)return;
+        brightness=newBrightness;blur=newBlur;Queue(Look());
+    }
+    private object Look()=>new{type="look",brightness,blur,placement};
+    // Completes once the page is on its surface.
+    internal Task Opened=>opened.Task;
+    // Saves the page's picture and returns its title.
+    internal async Task<string> CaptureAsync(string file,CancellationToken cancellation)
+    {
+        captured=new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await Send(new{type="capture",value=file},cancellation);
+        return await captured.Task.WaitAsync(TimeSpan.FromSeconds(15),cancellation);
     }
     public void SetPaused(bool value){if(paused==value)return;paused=value;Queue(new{type="pause",value});}
     public void SetProperties(IReadOnlyDictionary<string,JsonElement> values)
@@ -192,7 +220,9 @@ internal sealed class DesktopWebWallpaper:IWebWallpaperSurface
             handle=new IntPtr(data.GetProperty("handle").GetInt64());
             if(!DesktopWallpaperLayer.OwnedBy(handle,parentPid)||parent.HasExited)return 2;
             var size=DesktopWallpaperLayer.ClientSize(handle);
-            renderer=await WebWallpaperHost.StartAsync(handle,data.GetProperty("projectDirectory").GetString()!,data.GetProperty("entryFile").GetString()!,data.GetProperty("dataDirectory").GetString()!,size.Width,size.Height,startup.Token);
+            renderer=data.TryGetProperty("link",out var address)&&address.ValueKind==JsonValueKind.String
+                ?await WebWallpaperHost.StartLinkAsync(handle,LinkPolicy.Parse(address.GetString())??throw new InvalidDataException("Invalid address."),data.GetProperty("dataDirectory").GetString()!,size.Width,size.Height,startup.Token)
+                :await WebWallpaperHost.StartAsync(handle,data.GetProperty("projectDirectory").GetString()!,data.GetProperty("entryFile").GetString()!,data.GetProperty("dataDirectory").GetString()!,size.Width,size.Height,startup.Token);
             renderer.Error+=message=>{_=ReportFailure(message);};
             async Task ReportFailure(string message){try{await Reply(new{type="error",message=message.Length>4096?message[..4096]:message});}catch{}finally{renderer?.Dispose();renderer=null;lifetime.Cancel();pipe.Dispose();}}
             await Reply(new{type="ready",servedResources=renderer.ServedResources});
@@ -205,6 +235,8 @@ internal sealed class DesktopWebWallpaper:IWebWallpaperSurface
                 {
                     case "pause":await renderer.SetPausedAsync(value.GetProperty("value").GetBoolean()).WaitAsync(TimeSpan.FromSeconds(10),lifetime.Token);break;
                     case "volume":double volume=value.GetProperty("value").GetDouble();if(!double.IsFinite(volume)||volume<0||volume>1)throw new InvalidDataException();await renderer.SetVolumeAsync(volume).WaitAsync(TimeSpan.FromSeconds(10),lifetime.Token);break;
+                    case "look":await renderer.SetLookAsync(value.GetProperty("brightness").GetDouble(),value.GetProperty("blur").GetDouble(),value.GetProperty("placement").GetString()!).WaitAsync(TimeSpan.FromSeconds(10),lifetime.Token);break;
+                    case "capture":await renderer.CaptureAsync(value.GetProperty("value").GetString()!).WaitAsync(TimeSpan.FromSeconds(10),lifetime.Token);await Reply(new{type="captured",title=renderer.Title});continue;
                     case "properties":await renderer.ApplyPropertiesAsync(value.GetProperty("value").GetString()!).WaitAsync(TimeSpan.FromSeconds(10),lifetime.Token);break;
                     case "resize":var bounds=DesktopWallpaperLayer.ClientSize(handle);renderer.Resize(bounds.Width,bounds.Height);break;
                     case "shutdown":return 0;

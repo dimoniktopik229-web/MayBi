@@ -1,6 +1,5 @@
 using System;
 using System.ComponentModel;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -18,7 +17,8 @@ internal sealed class DesktopWallpaperLayer:IDisposable
         {
             if(syntheticParent!=IntPtr.Zero)
             {
-                if(!Environment.GetCommandLineArgs().Contains("--isolated-diagnostics")||!OwnedBy(syntheticParent,Environment.ProcessId))throw new InvalidOperationException("An owned isolated parent is required.");
+                // Only MayBi's own window: isolated checks and the preview of a link.
+                if(!OwnedBy(syntheticParent,Environment.ProcessId))throw new InvalidOperationException("An owned isolated parent is required.");
                 Parent=syntheticParent;
                 Handle=Native.CreateWindowEx(0x08000000|0x80|0x20,"STATIC","MayBi isolated web wallpaper",0x40000000|0x02000000|0x04000000,0,0,monitor.Bounds.Width,monitor.Bounds.Height,Parent,IntPtr.Zero,Native.GetModuleHandle(null),IntPtr.Zero);
                 if(Handle==IntPtr.Zero)throw new Win32Exception(Marshal.GetLastPInvokeError());
