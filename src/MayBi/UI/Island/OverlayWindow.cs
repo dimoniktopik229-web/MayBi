@@ -300,12 +300,12 @@ UI.LocalizedName(volume,"Windows volume");volume.Margin=new(12,0,10,0);mute=Icon
         if(OverlayUpdatePolicy.Power(change)||mediaChanged)ConfigurePerformance();
         // UpdateAlbumTint already refreshes ambient motion.
         if(mediaChanged)UpdateAlbumTint();else UpdateAmbientMotion();
-        if(audioChanged)UpdateAudioFeedback();
+        if(audioChanged)UpdateAudioFeedback();if(clockChanged)RefreshIdleDock();
         bool On(string id)=>app.Settings.Widgets.Any(w=>w.Id==id && w.Enabled);
         var countdown=IslandCountdownPolicy.Select(app.Session.Focus,IslandClock("focus"),app.Session.Timer,IslandClock("timer"),now);bool feedbackVisible=FeedbackVisible;
         SyncAssistantVisibility();UpdateClosedMediaIcon();if(mediaChanged)RefreshAssistantVisuals();
         if(clockChanged){Motion.Text(compactClock,now.ToString(app.Settings.Clock24Hour?"HH:mm":"h:mm tt"));UpdateRoadmapStatus(now);}
-        SetClosedSummary(feedbackVisible?feedbackText:app.Notifications.Current is InternalNotice notice?"● "+notice.Title:countdown!=null?IslandCountdownPolicy.ClosedSummary(countdown,countdown==app.Session.Focus,now):ClosedProgressActive?ClosedProgressText:ClosedContent is {} content?ClosedContentText(content):ClosedVoiceActivity?ClosedVoiceLabel:ClosedMediaActive?ClosedMediaText:"");
+        SetClosedSummary(feedbackVisible?feedbackText:app.Notifications.Current is InternalNotice notice?"● "+notice.Title:RecordingOnIsland?"":countdown!=null?IslandCountdownPolicy.ClosedSummary(countdown,countdown==app.Session.Focus,now):ClosedProgressActive?ClosedProgressText:ClosedContent is {} content?ClosedContentText(content):ClosedVoiceActivity?ClosedVoiceLabel:ClosedMediaActive?ClosedMediaText:"");
         if(!liveRendering && !AudioVisualDemand){var session=ActiveCountdown();activity.Sample(0,1,session?.Progress(now)??0,session!=null,session==app.Session.Focus,false,0);}
         UpdateProgressStrip();WakeLiveRendering();ApplyTitleTypography(!feedbackVisible && countdown==null && On("media") && app.Media.Available);
         if(peeking && OverlayUpdatePolicy.Peek(change,peekId))UpdatePeek(false);

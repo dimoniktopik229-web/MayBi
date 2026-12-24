@@ -100,7 +100,7 @@ internal sealed class FocusDimController:IDisposable
         if(s.FocusDimEnabled||s.FocusDimWithTimer)poll.Start();else poll.Stop();
         if(!FocusDimPolicy.Wanted(s,app.Session.Focus,snoozedRun,DateTimeOffset.UtcNow)){Stop("Off");return;}
         bool game=app.GameForegroundPaused||app.GameBoost?.Boost.Active==true;
-        string reason=FocusDimPolicy.PauseReason(s,game,s.FocusDimPauseFullscreen&&FullscreenForeground());
+        string reason=FocusDimPolicy.PauseReason(s,game,s.FocusDimPauseFullscreen&&CoveredByFullscreen());
         // Paused for a game or fullscreen: a window event still wakes the dim at once, so the poll can slow down.
         if(reason.Length>0){Pace(TimeSpan.FromSeconds(2));Stop(reason);return;}
         Pace(TimeSpan.FromMilliseconds(400));
@@ -219,19 +219,9 @@ internal sealed class FocusDimController:IDisposable
     }
 
     // A window that covers its whole display (a game, a video, a presentation), but not the desktop or the taskbar.
-    private static bool FullscreenForeground()
-    {
-        IntPtr window=Native.GetForegroundWindow();
-        if(window==IntPtr.Zero||!Native.GetWindowRect(window,out var rect))return false;
-        if(FocusDimPolicy.Classify(ClassName(window))!=FocusTargetKind.Window)return false;
-        Native.GetWindowThreadProcessId(window,out uint process);
-        if(process==(uint)Environment.ProcessId)return false;
-        IntPtr monitor=Native.MonitorFromWindow(window,2);
-        var info=new Native.MONITORINFO{Size=Marshal.SizeOf<Native.MONITORINFO>()};
-        if(!Native.GetMonitorInfo(monitor,ref info))return false;
-        var screen=info.Monitor;
-        return rect.Left<=screen.Left&&rect.Top<=screen.Top&&rect.Right>=screen.Right&&rect.Bottom>=screen.Bottom;
-    }
+    // The shell parts that dimming holds on to (Start, search) are no full screen either.
+    private static bool CoveredByFullscreen()=>FullscreenForeground.Now()&&
+        FocusDimPolicy.Classify(ClassName(Native.GetForegroundWindow()))==FocusTargetKind.Window;
 
     private void ConfigureHotkey()
     {
@@ -284,8 +274,6 @@ internal sealed class FocusDimController:IDisposable
     {
         internal delegate void WinEventDelegate(IntPtr hook,uint type,IntPtr window,int objectId,int childId,uint thread,uint time);
         [StructLayout(LayoutKind.Sequential)]internal struct POINT{internal int X,Y;}
-        [StructLayout(LayoutKind.Sequential)]internal struct RECT{internal int Left,Top,Right,Bottom;}
-        [StructLayout(LayoutKind.Sequential)]internal struct MONITORINFO{internal int Size;internal RECT Monitor;internal RECT Work;internal int Flags;}
         [DllImport("user32.dll")]internal static extern IntPtr SetWinEventHook(uint min,uint max,IntPtr module,WinEventDelegate callback,uint process,uint thread,uint flags);
         [DllImport("user32.dll")]internal static extern bool UnhookWinEvent(IntPtr hook);
         [DllImport("user32.dll")]internal static extern IntPtr GetForegroundWindow();
@@ -293,12 +281,10 @@ internal sealed class FocusDimController:IDisposable
         [DllImport("user32.dll")]internal static extern bool IsWindow(IntPtr window);
         [DllImport("user32.dll")]internal static extern bool IsWindowVisible(IntPtr window);
         [DllImport("user32.dll")]internal static extern bool IsIconic(IntPtr window);
-        [DllImport("user32.dll")]internal static extern bool GetWindowRect(IntPtr window,out RECT rectangle);
         [DllImport("user32.dll",CharSet=CharSet.Unicode)]internal static extern int GetClassName(IntPtr window,StringBuilder name,int length);
         [DllImport("user32.dll")]internal static extern uint GetWindowThreadProcessId(IntPtr window,out uint process);
         [DllImport("user32.dll")]internal static extern IntPtr MonitorFromWindow(IntPtr window,uint flags);
         [DllImport("user32.dll")]internal static extern IntPtr MonitorFromPoint(POINT point,uint flags);
-        [DllImport("user32.dll")]internal static extern bool GetMonitorInfo(IntPtr monitor,ref MONITORINFO info);
         [DllImport("user32.dll")]internal static extern int GetWindowLong(IntPtr window,int index);
         [DllImport("user32.dll")]internal static extern int SetWindowLong(IntPtr window,int index,int value);
         [DllImport("user32.dll")]internal static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);

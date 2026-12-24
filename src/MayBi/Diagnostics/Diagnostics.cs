@@ -204,6 +204,7 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--stage-edges-only")){await MayStageEdgeDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--context-menu-material-only")){await ContextMenuMaterialDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--dock-menu-only")){await MayDockMenuDiagnostics.Run(app,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--dock-cards-only")){await DockCardsDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--quick-menu-only")){await QuickMenuDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--corner-start-only")){await CornerStartDiagnostics.Run(app,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--russian-ui-only")){await RussianUiDiagnostics.Run(app,directory,Check);return;}
@@ -291,6 +292,7 @@ internal static class Diagnostics
 
             if(Environment.GetCommandLineArgs().Contains("--wallpaper-only")){await WallpaperDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--web-wallpaper-only")){await WebWallpaperDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--link-wallpaper-only")){await LinkWallpaperDiagnostics.Run(overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--scene-wallpaper-only")){await SceneWallpaperDiagnostics.Run(overlay,directory,Check);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--shell-content-only")){await ShellContentDiagnostics.Run(app,directory,Check);return;}

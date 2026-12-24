@@ -23,6 +23,6 @@ internal static class MayDockLibraryPreferences
         MayDockLibraryThemes.Normalize(s);HotCornerPolicy.Normalize(s);MayDockLibraryCategoryLook.Normalize(s);
         if(!Views.Contains(s.MayDockLibraryView))s.MayDockLibraryView="Grid";
         if(s.MayDockLibraryHotkeyModifiers is not ("Ctrl+Alt" or "Ctrl+Shift" or "Alt+Shift"))s.MayDockLibraryHotkeyModifiers="Ctrl+Alt";
-        if(s.MayDockLibraryHotkeyKey is not {Length:1}||s.MayDockLibraryHotkeyKey[0]<'A'||s.MayDockLibraryHotkeyKey[0]>'Z')s.MayDockLibraryHotkeyKey="L";
+        if(!WindowsShellHotkeyPolicy.Keys.Contains(s.MayDockLibraryHotkeyKey))s.MayDockLibraryHotkeyKey="L";
     }
 }

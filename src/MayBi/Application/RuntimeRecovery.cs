@@ -88,7 +88,7 @@ public sealed partial class App
                     RecoveryStatus=reason+". Start voice, resume wake listening or retry your request when ready.";
                     PrivateDiagnostics.Record(DiagnosticStage.Recovery,DiagnosticCode.Cancelled);
                     PrivateDiagnostics.SetServiceState(DiagnosticService.Recovery,DiagnosticServiceState.Degraded);
-                    Notify(Localization.Text("Session paused"),RecoveryStatus);
+                    Inform(Localization.Text("Session paused"),RecoveryStatus);
                 }
             }
             if((change & (RecoveryChange.Resume|RecoveryChange.Online|RecoveryChange.Audio|RecoveryChange.Display))!=0)

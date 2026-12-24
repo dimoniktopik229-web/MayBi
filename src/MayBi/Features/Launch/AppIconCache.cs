@@ -29,15 +29,15 @@ internal static class AppIconCache
         string path=shortcut.AppId is null?target:"shell:AppsFolder\\"+shortcut.AppId;
         if(shortcut.AppId!=null && !WindowsAppCatalog.ValidAppId(shortcut.AppId) || shortcut.AppId==null && !LocalPath(path))return Task.FromResult<BitmapSource?>(null);
         pixels=Math.Clamp(pixels,16,256);string key=path+"|"+pixels;
-        return Cached(key,()=>Extract(path,pixels));
+        return Cached(key,()=>Read(path,pixels));
     }
     internal static Task<BitmapSource?> PackagedAsync(string appId,string executable,int pixels)
     {
         if(!WindowsAppCatalog.ValidAppId(appId)||!LocalPath(executable))return Task.FromResult<BitmapSource?>(null);
         pixels=Math.Clamp(pixels,16,256);
-        return Cached("package:"+appId+"|"+executable+"|"+pixels,()=>PackageAppIcon.Read(appId,pixels,executable));
+        return Cached("package:"+appId+"|"+executable+"|"+pixels,()=>ShellWorker.Run(ShellWorker.IconLane(executable),()=>PackageAppIcon.Read(appId,pixels,executable)));
     }
-    private static Task<BitmapSource?> Cached(string key,Func<BitmapSource?> extract)
+    private static Task<BitmapSource?> Cached(string key,Func<Task<BitmapSource?>> extract)
     {
         lock(cache)
         {
@@ -49,15 +49,32 @@ internal static class AppIconCache
                 cache.Remove(key);created.Remove(key);
             }
             while(cache.Count>=256&&order.Count>0){string old=order.Dequeue();cache.Remove(old);created.Remove(old);}
-            var task=ShellWorker.Run(extract);cache[key]=task;created[key]=now;order.Enqueue(key);return task;
+            var task=extract();cache[key]=task;created[key]=now;order.Enqueue(key);return task;
         }
     }
-    internal static Task<BitmapSource?> Thumbnail(string path,int pixels,bool thumbnailOnly=false)=>!LocalPath(path)?Task.FromResult<BitmapSource?>(null):ShellWorker.Run(()=>Extract(path,Math.Clamp(pixels,64,768),true,thumbnailOnly));
+    internal static Task<BitmapSource?> Thumbnail(string path,int pixels,bool thumbnailOnly=false)=>!LocalPath(path)?Task.FromResult<BitmapSource?>(null):Read(path,Math.Clamp(pixels,64,768),true,thumbnailOnly);
     // Notification senders can use desktop AUMIDs without a package separator.
     // Resolve only a single shell identity; never execute or parse a command.
-    internal static Task<BitmapSource?> NotificationIcon(string appId)=>!NotificationIdentity(appId)?Task.FromResult<BitmapSource?>(null):ShellWorker.Run(()=>Extract("shell:AppsFolder\\"+appId,96));
+    internal static Task<BitmapSource?> NotificationIcon(string appId)=>!NotificationIdentity(appId)?Task.FromResult<BitmapSource?>(null):Read("shell:AppsFolder\\"+appId,96);
     internal static bool NotificationIdentity(string? appId)=>!string.IsNullOrWhiteSpace(appId)&&appId.Length<=256&&appId.All(c=>char.IsLetterOrDigit(c)||c is '.' or '_' or '-' or '!' or ' ');
-    internal static Task<BitmapSource?> NotificationFileIcon(string path)=>!LocalPath(path)?Task.FromResult<BitmapSource?>(null):ShellWorker.Run(()=>Extract(path,96));
+    internal static Task<BitmapSource?> NotificationFileIcon(string path)=>!LocalPath(path)?Task.FromResult<BitmapSource?>(null):Read(path,96);
+    // A shortcut is read on its own disk, the icon it points to on that one's
+    // disk: a shortcut on the desktop to a program on a sleeping disk must not
+    // hold back the icons of all other programs.
+    private static async Task<BitmapSource?> Read(string path,int pixels,bool thumbnail=false,bool thumbnailOnly=false)
+    {
+        try
+        {
+            if(Path.GetExtension(path).Equals(".lnk",StringComparison.OrdinalIgnoreCase)&&LocalPath(path))
+            {
+                var link=await ShellWorker.Run(ShellWorker.IconLane(path),()=>LocalLink(path)).ConfigureAwait(false);
+                if(!thumbnail&&link.Icon is {} resource&&await ShellWorker.Run(ShellWorker.IconLane(resource),()=>ResourceIcon(resource,link.Index,pixels)).ConfigureAwait(false) is {} custom)return custom;
+                path=link.Target;
+            }
+            return await ShellWorker.Run(ShellWorker.IconLane(path),()=>Extract(path,pixels,thumbnail,thumbnailOnly)).ConfigureAwait(false);
+        }
+        catch{return null;}
+    }
     private static BitmapSource? Extract(string path,int pixels=32,bool thumbnail=false,bool thumbnailOnly=false)
     {
         IShellItemImageFactory? factory=null;IntPtr bitmap=IntPtr.Zero;
@@ -68,12 +85,6 @@ internal static class AppIconCache
             if(!path.StartsWith("shell:AppsFolder\\",StringComparison.Ordinal))
             {
                 if(Path.GetExtension(path).Equals(".url",StringComparison.OrdinalIgnoreCase))return null;
-                if(Path.GetExtension(path).Equals(".lnk",StringComparison.OrdinalIgnoreCase))
-                {
-                    var link=LocalLink(path);
-                    if(!thumbnail&&link.Icon is {} resource&&ResourceIcon(resource,link.Index,pixels) is {} custom)return custom;
-                    path=link.Target;
-                }
                 if(!LocalPath(path))return null;
                 // Ask the original resource for the requested HICON before the
                 // Shell's cached HBITMAP path. This retains the icon mask and

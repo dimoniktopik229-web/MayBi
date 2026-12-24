@@ -60,6 +60,13 @@ public sealed partial class ProductivityService
         if(TemporaryClipboardEndsAt.HasValue&&sequence!=0&&sequence==GetClipboardSequenceNumber())temporaryClipboardSequence=sequence;
     }
 
+    // Another part of MayBi borrowed the clipboard and gave the same content back under a new number.
+    internal void ClipboardReturned(uint before,uint after)
+    {
+        if(SameTemporaryClipboard(before,temporaryClipboardSequence))temporaryClipboardSequence=after;
+        if(SameTemporaryClipboard(before,pendingClearSequence))pendingClearSequence=after;
+    }
+
     private void TryClearTemporaryWindowsClipboard(DateTimeOffset now)
     {
         if(pendingClearSequence==0)return;

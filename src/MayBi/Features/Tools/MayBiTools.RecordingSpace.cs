@@ -20,8 +20,22 @@ internal sealed partial class MayBiTools
         recordingSpaceWarned=false;
         nextRecordingSpaceProbe=0;
     }
+    private RecordingFrame? recordingFrame;
+    private void ShowRecordingFrame(CaptureSource source)
+    {
+        HideRecordingFrame();
+        if(App.DiagnosticMode||!RecordingFrame.Wanted(source))return;
+        try{recordingFrame=new(source.Bounds);recordingFrame.Show();}
+        catch(Exception error){App.Store.Log(error);HideRecordingFrame();}
+    }
+    private void HideRecordingFrame()
+    {
+        var frame=recordingFrame;recordingFrame=null;
+        try{frame?.Close();}catch(InvalidOperationException){ /* Already closing with the app. */ }
+    }
     private void EndRecordingSpace()
     {
+        HideRecordingFrame();
         recordingSpace=null;
         recordingSpacePath="";
         recordingSpaceStatus=default;
