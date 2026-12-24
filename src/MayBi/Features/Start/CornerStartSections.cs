@@ -10,11 +10,13 @@ internal sealed partial class CornerStartWindow
     private Panel? startListBody;
     // Recent items get their own place only when they no longer follow the pinned apps.
     private readonly StackPanel recentApart=new();
-    private Panel RecentTarget=>StartSections.Arrange(app.Settings.StartSectionOrder).RecentApart?recentApart:entries;
+    private Panel RecentTarget=>FromDock||StartSections.Arrange(app.Settings.StartSectionOrder).RecentApart?recentApart:entries;
 
     private void ArrangeSections()
     {
         if(startHeader==null||startSearch==null||startListBody==null||startList is not Grid list||startChips==null)return;
+        if(FromDock){ArrangeDock(list);return;}
+        if(dockPair?.Parent is Panel pairOwner){dockPair.Children.Clear();pairOwner.Children.Remove(dockPair);startHeader.ClearValue(FrameworkElement.HorizontalAlignmentProperty);startHeader.ClearValue(FrameworkElement.VerticalAlignmentProperty);if(dropFace!=null)dropFace.Visibility=app.Settings.StartShowGreeting?Visibility.Visible:Visibility.Hidden;if(finderStartWidgets!=null)Grid.SetColumn(finderStartWidgets,0);}
         var plan=StartSections.Arrange(app.Settings.StartSectionOrder);
         FrameworkElement? Element(string id)=>id switch
         {"Greeting"=>startHeader,"Search"=>startSearch,"Pinned"=>entries,"Recent"=>recentApart,"Monitoring"=>finderStartWidgets,"Tools"=>startChips,_=>null};

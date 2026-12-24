@@ -114,7 +114,7 @@ internal sealed partial class CornerStartWindow
         if(pinned.Length+apps.Length>0)Heading("Programs");
         foreach(var saved in pinned)
         {
-            var row=SearchResult(saved.Name,Localization.Text("Application"),StartCards.AppTile(saved,38,!diagnostic||diagnosticIcons,palette),()=>ShortcutService.Open(saved),
+            var row=SearchResult(saved.Name,Localization.Text("Application"),StartCards.AppTile(saved,SearchTile,!diagnostic||diagnosticIcons,palette),()=>ShortcutService.Open(saved),
                 "pinned:"+saved.AppId+"|"+saved.Target+"|"+saved.Name);
             row.DataContext=saved;entries.Children.Add(row);
         }
@@ -127,7 +127,7 @@ internal sealed partial class CornerStartWindow
             bool isPreferred=showVariant&&StartAppSearch.IsPreferred(appEntry,preferred);
             string detail=showVariant?StartAppSearch.VariantDetail(appEntry):Localization.Text("Application");
             if(isPreferred)detail=Localization.Format("Preferred · {0}",detail);
-            var row=SearchResult(appEntry.Name,detail,StartCards.AppTile(shortcut,38,!diagnostic||diagnosticIcons,palette),()=>ShortcutService.Open(shortcut),"app:"+appEntry.Identity);
+            var row=SearchResult(appEntry.Name,detail,StartCards.AppTile(shortcut,SearchTile,!diagnostic||diagnosticIcons,palette),()=>ShortcutService.Open(shortcut),"app:"+appEntry.Identity);
             if(showVariant)
             {
                 System.Windows.Automation.AutomationProperties.SetName(row,appEntry.Name+" · "+detail);
@@ -143,7 +143,7 @@ internal sealed partial class CornerStartWindow
         foreach(var item in settings)
         {
             var result=item;
-            entries.Children.Add(SearchResult(Localization.Text(item.Title),SettingsWindow.SearchResultPath(item).Replace("  /  "," › "),StartCards.Tile("settings",SettingTile,38),
+            entries.Children.Add(SearchResult(Localization.Text(item.Title),SettingsWindow.SearchResultPath(item).Replace("  /  "," › "),StartCards.Tile("settings",SettingTile,SearchTile),
                 ()=>{app.ShowSettings(result.Category);app.ActiveSettingsWindow?.OpenSettingsSearchResult(result);},"settings:"+item.Title));SearchExtraCount++;
         }
         var commands=StartUniversalSearch.Actions(matcher,tools.Select(tool=>tool.Name));
@@ -166,13 +166,14 @@ internal sealed partial class CornerStartWindow
         if(app.Settings.StartSearchWeb)
         {
             Heading("Internet");Action openWeb=()=>StartWebSearch.Open(app.Settings,query);
-            var web=SearchResult(query,Localization.Format("Search in {0}",app.Settings.StartSearchEngine),StartCards.Tile("search",WebTile,38),openWeb,"web");
+            var web=SearchResult(query,Localization.Format("Search in {0}",app.Settings.StartSearchEngine),StartCards.Tile("search",WebTile,SearchTile),openWeb,"web");
             web.ToolTip=Localization.Text("Ctrl+Enter searches the web in your selected browser.");web.Margin=new(0,0,0,10);entries.Children.Add(web);
         }
         empty.Visibility=Visibility.Collapsed;SelectSearchRow();
     }
     private static readonly System.Windows.Media.Brush SettingTile=StartCards.Gradient("#F79A63","#E0663A"),ToolFill=StartCards.Gradient("#AE8BFF","#7B55E0"),WebTile=StartCards.Gradient("#4AA3FF","#1F6FD6");
-    private static FrameworkElement ToolTile(string icon)=>StartCards.Tile(icon,ToolFill,38);
+    private double SearchTile=>FromDock?44:38;
+    private FrameworkElement ToolTile(string icon)=>StartCards.Tile(icon,ToolFill,SearchTile);
     private void RegisterSearchResult(Button button,Action action,string identity,bool primary=true)
     {
         searchRows.Add((identity,button));

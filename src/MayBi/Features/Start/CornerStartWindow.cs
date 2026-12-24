@@ -112,12 +112,17 @@ internal sealed partial class CornerStartWindow:StableWindow
     internal void Open(bool activate=true)
     {
         if(disposed || !app.Settings.StartMenuEnabled || !IsVisible)return;
-        if(opened)return;StopExpedition();EnsureContent();app.InterruptPetReaction();opened=true;if(!diagnostic&&app.Settings.StartSearchApps)SharedAppCatalog.Current.Warm();app.PetEvent(PetCue.Menu);
+        if(opened)return;StopExpedition();EnsureContent();
+        // The dock may have moved or grown since the last time.
+        bool dock=FromDock;if(dock){MeasureViewport();Paint();}
+        app.InterruptPetReaction();opened=true;if(!diagnostic&&app.Settings.StartSearchApps)SharedAppCatalog.Current.Warm();app.PetEvent(PetCue.Menu);
         previousWindow=activate?Native.GetForegroundWindow():IntPtr.Zero;
         RefreshGreeting();if(search.Text.Length>0)search.Clear();content.Visibility=Visibility.Visible;trigger.IsHitTestVisible=spark!=null;trigger.Focusable=false;UpdateSparkPose();phonePresence?.SetInteractive(true);SyncCompanion();QueueRecent();
         outside?.Dispose();outside=diagnostic?null:new OutsideClick(this,()=>{if(!startPinned&&!backgroundEditorActive&&startBackgroundMenu?.IsOpen!=true)Collapse(false);},p=>contour.FillContains(p),additionalScreenArea:AdditionalArea);
         if(activate)Activate();
-        content.CacheMode=Motion.Enabled?new BitmapCache():null;Animate(HoverProperty,0,100);Animate(ProgressProperty,1,360,completed:()=>{ReleaseContentMotionCache();if(opened && activate && powerFlyout==null)search.Focus();});
+        if(dock){app.DesktopDock?.RefreshAfterAction();RaiseDockParts();}
+        // The parts move inside the growing pane, so there the picture cannot be kept.
+        content.CacheMode=Motion.Enabled&&!dock?new BitmapCache():null;Animate(HoverProperty,0,100);Animate(ProgressProperty,1,dock?StartDockLayout.OpenMs:360,dock?new QuarticEase{EasingMode=EasingMode.EaseOut}:null,completed:()=>{ReleaseContentMotionCache();if(opened && activate && powerFlyout==null)search.Focus();});
     }
     internal void Collapse()=>Collapse(true);
     private void Collapse(bool restoreFocus)
@@ -129,8 +134,9 @@ internal sealed partial class CornerStartWindow:StableWindow
         // Only return focus when our own menu still owns it, never after the person switched apps.
         if(restoreFocus && hwnd!=IntPtr.Zero && (Native.GetForegroundWindow()==hwnd || phone?.IsActive==true) && previousWindow!=IntPtr.Zero && Native.IsWindowVisible(previousWindow))SetForegroundWindow(previousWindow);
         previousWindow=IntPtr.Zero;
+        if(FromDock)app.DesktopDock?.RefreshAfterAction();
     }
-    private void Animate(DependencyProperty property,double value,double milliseconds,Action? completed=null)
+    private void Animate(DependencyProperty property,double value,double milliseconds,EasingFunctionBase? ease=null,Action? completed=null)
     {
         if(animations.TryGetValue(property,out var active)&&active.Destination==value)return;
         double current=(double)GetValue(property);int generation=++animationGeneration;animations[property]=(value,generation);
@@ -139,7 +145,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         // followed by the beginning of the same animation.
         SetValue(property,current);BeginAnimation(property,null);
         if(!Motion.Enabled || Math.Abs(current-value)<.001){SetValue(property,value);animations.Remove(property);completed?.Invoke();return;}
-        var animation=new DoubleAnimation(current,value,TimeSpan.FromMilliseconds(milliseconds)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.HoldEnd};
+        var animation=new DoubleAnimation(current,value,TimeSpan.FromMilliseconds(milliseconds)){EasingFunction=ease??new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.HoldEnd};
         StartMotion.Pace(animation);
         animation.Completed+=(_,_)=>
         {
@@ -165,7 +171,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     }
     private void RefreshTrigger()
     {
-        bool useSpark=app.Settings.StartMenuIconStyle==CornerStartIcon.SparkStyle;
+        bool useSpark=!FromDock&&app.Settings.StartMenuIconStyle==CornerStartIcon.SparkStyle;
         var icon=CornerStartIcon.Create(app.Settings,useSpark?CornerStartIcon.SparkSize:34,MayFinderAppearance.Ink);
         spark=icon as CornerStartSpark;
         sparkHovered=trigger.IsMouseOver&&spark!=null;
@@ -194,6 +200,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     private void Paint()
     {
         if(disposed)return;if(diagnostic)PaintCount++;double p=Progress,h=(double)GetValue(HoverProperty);
+        if(FromDock){PaintDock(p);return;}
         string corner=app.Settings.StartMenuCorner;
         bool left=CornerStartLayout.Left(corner),top=CornerStartLayout.Top(corner);
         var paintedContour=CornerStartVisual.Contour(new(viewportWidth,viewportHeight),p,h,corner);
@@ -239,7 +246,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     internal void ApplySettings()
     {
         if(disposed)return;StopExpedition();app.Settings.NormalizeStartMenu();DropSearchHints();ArrangeSections();if(!app.Settings.StartMenuEnabled)Collapse(false);ApplyContentCorner();CornerStartVisual.Color(skin,MayFinderAppearance.Live);MayFinderAppearance.Apply(content);StartLineIcons.Apply(content,MayFinderAppearance.Live);if(startHeader!=null)CornerStartVisual.DressHeader(startHeader,greeting,mood,MayFinderAppearance.Live);RefreshPinButton();phone?.Invalidate();if(dropFace!=null)dropFace.Visibility=app.Settings.StartShowGreeting?System.Windows.Visibility.Visible:System.Windows.Visibility.Hidden;if(opened)RenderEntries();if(startSearch is System.Windows.Controls.Border box){CornerStartVisual.DressSearch(box,search,MayFinderAppearance.Live);}MayFinderGlass.Blur(this,app.Settings.StartBackdropBlur);MayFinderGlass.Apply(this);
-        RefreshTrigger();
+        RefreshTrigger();DressPlace();
         if(dropFace?.Content is DependencyObject headerEyes)ApplyEyeColor(headerEyes);
         MeasureViewport();
         Paint();ConfigureStartKeys();phonePresence?.Configure(app.Settings.StartMenuEnabled && app.Settings.StartMenuPhonePanel);SyncCompanion();
@@ -248,6 +255,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     }
     private void MeasureViewport()
     {
+        if(FromDock){MeasureDock();return;}
         screen=Forms.Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==app.Settings.StartMenuMonitor)??Forms.Screen.PrimaryScreen??Forms.Screen.AllScreens[0];
         double scale=Native.Scale(screen);var bounds=screen.WorkingArea;
         var size=CornerStartVisual.Viewport(new(bounds.X,bounds.Y,bounds.Width,bounds.Height),scale,app.Settings);

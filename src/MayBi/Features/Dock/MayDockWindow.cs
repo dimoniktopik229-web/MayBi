@@ -88,6 +88,18 @@ internal sealed partial class MayDockWindow:DockSurface
     internal string[] DiagnosticVisibleOrder()=>coordinator.Fixture?visibleOrder.ToArray():[];
     internal FrameworkElement? DiagnosticTileRoot(string id)=>coordinator.Fixture&&tiles.TryGetValue(id,out var tile)?tile.Root:null;
     internal bool DiagnosticHasReflow=>coordinator.Fixture&&motionItems.Any(m=>Math.Abs(m.ReflowOffset)>.25);
+    // Where the dock will stand once it is out, also while it is still hidden.
+    internal StartDockAnchor? StartAnchor()
+    {
+        if(DesiredPixels.IsEmpty||rail.ActualWidth<=0||Content is not Visual root)return null;
+        Rect Pixels(FrameworkElement element)
+        {
+            if(!element.IsDescendantOf(root))return Rect.Empty;
+            var r=element.TransformToAncestor(root).TransformBounds(new Rect(element.RenderSize));
+            return new(DesiredPixels.X+r.X*Scale,DesiredPixels.Y+r.Y*Scale,r.Width*Scale,r.Height*Scale);
+        }
+        return new(Pixels(rail),utilityItems.TryGetValue("utility:start",out var icon)?Pixels(icon):Rect.Empty,SurfaceSettings.MayDockEdge,Monitor);
+    }
     internal Rect DiagnosticTooltipAnchor(Button button)
     {
         if(!coordinator.Fixture)throw new InvalidOperationException();

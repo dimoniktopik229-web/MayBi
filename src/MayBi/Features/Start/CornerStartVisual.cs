@@ -15,7 +15,7 @@ internal static class CornerStartVisual
     // The open pane floats this far from the screen edges; the rail takes RailWidth of it.
     internal const double PaneGap=14,RailWidth=54,Side=20;
     // The width left for a card's contents.
-    internal static double CardWidth(double viewportWidth)=>Math.Max(64,viewportWidth-RailWidth-2*Side-2*StartCards.Inset);
+    internal static double CardWidth(double viewportWidth,double side=Side)=>Math.Max(64,viewportWidth-RailWidth-2*side-2*StartCards.Inset);
     internal const double BackdropBlur=.35;
     internal static readonly Thickness ContentMargin=new(0);
     private static readonly Brush graphite=Freeze(new LinearGradientBrush(new GradientStopCollection
@@ -179,15 +179,15 @@ internal static class CornerStartVisual
         }
     }
 
-    internal static void Layout(Grid body,FrameworkElement header,FrameworkElement search,FrameworkElement rail,FrameworkElement list)
+    internal static void Layout(Grid body,FrameworkElement header,FrameworkElement search,FrameworkElement rail,FrameworkElement list,double side=Side)
     {
         StartCards.TextElementFont(body);
         if(body.ColumnDefinitions.Count==0){body.ColumnDefinitions.Add(new(){Width=new(RailWidth)});body.ColumnDefinitions.Add(new());}
         for(int i=0;i<4;i++)body.RowDefinitions[i].Height=i==3?new GridLength(1,GridUnitType.Star):GridLength.Auto;
-        Grid.SetColumn(header,1);Grid.SetRow(header,0);header.Margin=new(Side,Side,Side,0);
-        Grid.SetColumn(search,1);Grid.SetRow(search,1);search.Margin=new(Side,14,Side,0);
+        Grid.SetColumn(header,1);Grid.SetRow(header,0);header.Margin=new(side,side,side,0);
+        Grid.SetColumn(search,1);Grid.SetRow(search,1);search.Margin=new(side,14,side,0);
         Grid.SetColumn(rail,0);Grid.SetRow(rail,0);Grid.SetRowSpan(rail,4);rail.Margin=new(0);
-        Grid.SetColumn(list,1);Grid.SetRow(list,3);list.Margin=new(Side,0,Side,18);
+        Grid.SetColumn(list,1);Grid.SetRow(list,3);list.Margin=new(side,0,side,18);
     }
 
     internal static double ToolWidth(double available)=>Math.Floor(available/(available>=300?3:available>=180?2:1));

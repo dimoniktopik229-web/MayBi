@@ -30,10 +30,10 @@ internal sealed partial class CornerStartWindow
         double before=changed&&startSearch.IsVisible&&startSearch.IsDescendantOf(content)?startSearch.TranslatePoint(new(),content).Y-searchSlide.Y:double.NaN;
         startHeader.Visibility=startFooter.Visibility=on?Visibility.Collapsed:Visibility.Visible;
         content.ColumnDefinitions[0].Width=new(on?0:CornerStartVisual.RailWidth);
-        bool fixedSearch=ReferenceEquals(startSearch.Parent,content);
+        bool fixedSearch=!FromDock&&ReferenceEquals(startSearch.Parent,content);if(FromDock)PlaceDockSearch();
         if(fixedSearch)startSearch.Margin=on?new(CornerStartVisual.Side):new(CornerStartVisual.Side,Grid.GetRow(startSearch)==0?CornerStartVisual.Side:14,CornerStartVisual.Side,0);
         if(on&&fixedSearch)startSearch.Margin=new(CornerStartVisual.Side,CornerStartVisual.Side,CornerStartVisual.Side,0);
-        list.Margin=new(CornerStartVisual.Side,0,CornerStartVisual.Side,on?0:18);
+        list.Margin=new(Side,0,Side,on?0:18);
         if(startPhoto!=null)startPhoto.Margin=StartPhotoMargin;
         startSearch.RenderTransform=searchSlide;
         if(!changed||double.IsNaN(before)||!Motion.Enabled||!opened){searchSlide.BeginAnimation(TranslateTransform.YProperty,null);searchSlide.Y=0;return;}
@@ -55,7 +55,7 @@ internal sealed partial class CornerStartWindow
         }
         Hint("choose","↑","↓");Hint("open it","Enter");if(app.Settings.StartSearchWeb)Hint("search the web","Ctrl","Enter");Hint("close it","Esc");
         ((FrameworkElement)line.Children[^1]).Margin=new(1,0,0,0);
-        var bar=new Border{Height=48,Margin=new(-CornerStartVisual.Side,10,-CornerStartVisual.Side,0),Padding=new(16,0,16,0),
+        var bar=new Border{Height=48,Margin=new(-Side,10,-Side,0),Padding=new(16,0,16,0),
             Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush(palette.Light?"#121B2430":"#38000000"),
             Child=new Viewbox{Child=line,StretchDirection=StretchDirection.DownOnly,Stretch=Stretch.Uniform}};
         StartCards.TextElementFont(bar);MayFinderAppearance.Preserve(bar);return bar;
@@ -108,17 +108,17 @@ internal sealed partial class CornerStartWindow
 
     private Button SearchResult(string name,string detail,FrameworkElement tile,Action action,string identity,bool primary=true,Action? press=null)
     {
-        var button=SearchResultVisual(name,detail,tile,press??(()=>Run(action)),renderedQuery,MayFinderAppearance.Live,out var key);
+        var button=SearchResultVisual(name,detail,tile,press??(()=>Run(action)),renderedQuery,MayFinderAppearance.Live,out var key,FromDock);
         searchKeys[button]=key;RegisterSearchResult(button,action,identity,primary);return button;
     }
-    internal static Button SearchResultVisual(string name,string detail,FrameworkElement tile,Action press,string query,MayFinderAppearance.Palette palette,out FrameworkElement key)
+    internal static Button SearchResultVisual(string name,string detail,FrameworkElement tile,Action press,string query,MayFinderAppearance.Palette palette,out FrameworkElement key,bool large=false)
     {
         var row=new DockPanel();tile.Margin=new(0,0,14,0);tile.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(tile);
         key=StartCards.Key("Enter",palette);key.Margin=new(12,0,0,0);key.Visibility=Visibility.Collapsed;DockPanel.SetDock(key,Dock.Right);row.Children.Add(key);
         row.Children.Add(new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={
-            Highlighted(name,query,15.5,palette.Ink,StartCards.Accent()),
-            StartCards.Text(detail,12.5,StartCards.Muted(palette),FontWeights.Normal)}});
-        var button=StartCards.Plain(name,press,row,16);button.Height=56;button.Padding=new(12,0,12,0);button.ToolTip=detail;button.FocusVisualStyle=null;
+            Highlighted(name,query,large?18:15.5,palette.Ink,StartCards.Accent()),
+            StartCards.Text(detail,large?14.5:12.5,StartCards.Muted(palette),FontWeights.Normal)}});
+        var button=StartCards.Plain(name,press,row,16);button.Height=large?66:56;button.Padding=new(12,0,12,0);button.ToolTip=detail;button.FocusVisualStyle=null;
         System.Windows.Automation.AutomationProperties.SetHelpText(button,detail);StartCards.TextElementFont(button);MayFinderAppearance.Preserve(button);return button;
     }
 

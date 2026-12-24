@@ -55,7 +55,7 @@ internal sealed partial class CornerStartWindow
         {
             string name=Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
             var shortcut=new Shortcut{Name=name.Length>0?name:path,Target=path};
-            var row=SearchResult(shortcut.Name,ShortPlace(path),SearchFileTile(path,38,!diagnostic||diagnosticIcons,MayFinderAppearance.Live),()=>ShortcutService.Open(shortcut),"file:"+path);
+            var row=SearchResult(shortcut.Name,ShortPlace(path),SearchFileTile(path,SearchTile,!diagnostic||diagnosticIcons,MayFinderAppearance.Live),()=>ShortcutService.Open(shortcut),"file:"+path);
             row.ToolTip=path;
             var selector=new CheckBox{IsChecked=selectedSearchPaths.Contains(path),VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,4,0)};
             System.Windows.Automation.AutomationProperties.SetName(selector,Localization.Format("Select {0}",shortcut.Name));

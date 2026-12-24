@@ -37,7 +37,7 @@ internal sealed partial class CornerStartWindow
         // The corner trigger is always available, but the four sections, tool
         // buttons and nested widgets aren't needed until somebody opens Start.
         BuildContent();ContentBuilt=true;EnsureResizeGrips();RefreshPinButton();
-        if(dropFace!=null)dropFace.Visibility=app.Settings.StartShowGreeting?Visibility.Visible:Visibility.Hidden;ApplyContentCorner();MayFinderAppearance.Apply(content);ApplyEyeColor(dropFace);RefreshStartBackground();
+        if(dropFace!=null)dropFace.Visibility=app.Settings.StartShowGreeting?Visibility.Visible:Visibility.Hidden;ApplyContentCorner();DressPlace();ColorHeaderButtons();MayFinderAppearance.Apply(content);ApplyEyeColor(dropFace);RefreshStartBackground();
         RefreshActions();
     }
     private void BuildContent()
@@ -97,7 +97,7 @@ internal sealed partial class CornerStartWindow
         // rather than sending brand, greeting and mood through an effect bitmap.
         if(startBrand!=null)startBrand.Effect=null;
         greeting.Effect=null;mood.Effect=null;
-        CornerStartVisual.Layout(content,startHeader,startSearch,startFooter,startList);startDock.FlowDirection=FlowDirection.LeftToRight;
+        CornerStartVisual.Layout(content,startHeader,startSearch,startFooter,startList,Side);startDock.FlowDirection=FlowDirection.LeftToRight;
         ArrangeSections();
     }
     private void RefreshGreeting()
@@ -147,7 +147,7 @@ internal sealed partial class CornerStartWindow
         var matches=searchable.Where(a=>query.Length==0 || matcher.Match(a.Name) || (!a.User && matcher.Match(Localization.Text(a.Name)))).ToArray();
         visibleEntryCount=matches.Length;
         if(query.Length>0){RenderSearch();return;}
-        double available=CornerStartVisual.CardWidth(viewportWidth);
+        double available=CornerStartVisual.CardWidth(viewportWidth,Side);
                 bool home=!showPinnedHome;
         foreach(bool user in new[]{true,false})
         {
@@ -161,22 +161,22 @@ internal sealed partial class CornerStartWindow
             var title=user?"Pinned":"MayBi tools";
             group.Children.Add(StartCards.Heading(title,user?"All apps":null,()=>Run(()=>app.DesktopDock?.OpenLibrary()),palette));
             if(groupEntries.Length==0){var pin=UI.CaptionButton("Pin your first app",()=>Run(()=>app.ShowSettings("Launch")));pin.Background=StartCards.Chip(palette);pin.Margin=new(0);group.Children.Add(pin);}
-            int columns=user?PinnedColumns(viewportWidth):Math.Max(1,(int)Math.Round(available/CornerStartVisual.ToolWidth(available)));
+            int columns=user?Columns:Math.Max(1,(int)Math.Round(available/CornerStartVisual.ToolWidth(available)));
             Panel items=user?new UniformGrid{Columns=columns,Margin=new(-4,-4,-4,-6)}:new UniformGrid{Columns=columns,Margin=new(-3)};
             // Two or three rows on home; the star on the rail lists every pin.
             // Pins in a folder share one tile.
             var folders=user?ShortcutFolders.Group(groupEntries.Where(a=>a.Saved!=null).Select(a=>a.Saved!)):null;
             if(folders!=null)groupEntries=groupEntries.Where(a=>folders.Any(t=>ReferenceEquals(t.Items[0],a.Saved))).ToArray();
-            var shown=home?groupEntries.Take(columns*PinnedRows(viewportHeight)).ToArray():groupEntries;
+            var shown=home?groupEntries.Take(columns*Rows).ToArray():groupEntries;
             foreach(var entry in shown)
             {
                 if(folders?.FirstOrDefault(t=>ReferenceEquals(t.Items[0],entry.Saved)) is {IsFolder:true} folder)
                 {
-                    items.Children.Add(FolderTile(folder,palette,true));continue;
+                    items.Children.Add(FolderTile(folder,palette,true,PinSize));continue;
                 }
                 string caption=entry.User?entry.Name:Localization.Text(entry.Name);
                 var button=UI.Button(caption,()=>Run(entry.Open));button.ToolTip=caption;
-                if(user){PinnedTile(button,StartCards.AppTile(entry.Saved!,PinnedSize,true,palette),caption,palette);button.DataContext=entry.Saved;}
+                if(user){PinnedTile(button,StartCards.AppTile(entry.Saved!,PinSize,true,palette),caption,palette);button.DataContext=entry.Saved;}
                 else
                 {
                     button.Margin=new(3);var name=UI.Text(caption,12,palette.Ink);
@@ -187,6 +187,7 @@ internal sealed partial class CornerStartWindow
             group.Children.Add(items);entries.Children.Add(StartCards.Card(group,palette));
         }
         if(home)RenderRecent();
+        BalanceDockPair();
         RenderChips(true);
         empty.Visibility=visibleEntryCount==0?Visibility.Visible:Visibility.Collapsed;SearchExtraCount=0;MayFinderAppearance.Apply(entries);if(startDock!=null)CornerStartVisual.SelectRail(startDock,showPinnedHome,MayFinderAppearance.Live,app.Settings);RestoreSearchFocus(focused);
 
@@ -194,10 +195,13 @@ internal sealed partial class CornerStartWindow
         {
             RenderChips(false);AddCalculation(query);AddCommandAlias(query);
             AppendSearchResults(matcher,matches.Where(a=>a.Saved!=null).Select(a=>a.Saved!).ToArray(),matches.Where(a=>!a.User).Select(a=>(a.Name,a.Icon,a.Open)).ToArray());
-            MayFinderAppearance.Apply(entries);RestoreSearchFocus(focused);SelectSearchRow();
+            MayFinderAppearance.Apply(entries);RestoreSearchFocus(focused);SelectSearchRow();BalanceDockPair();
         }
     }
     internal const double PinnedSize=48;
+    private double PinSize=>FromDock?StartDockLayout.PinnedSize:PinnedSize;
+    private int Columns=>FromDock?StartDockLayout.PinnedColumns:PinnedColumns(viewportWidth);
+    private int Rows=>FromDock?1:PinnedRows(viewportHeight);
     private static void PinnedTile(Button button,FrameworkElement tile,string caption,MayFinderAppearance.Palette palette)
     {
         var lift=new TranslateTransform();tile.RenderTransform=lift;tile.HorizontalAlignment=HorizontalAlignment.Center;
@@ -220,12 +224,12 @@ internal sealed partial class CornerStartWindow
         group.Children.Add(items);return StartCards.Card(group,palette);
     }
     // Four small icons stand for the folder; a click lists what is inside.
-    private static Button FolderTile(ShortcutFolders.Tile folder,MayFinderAppearance.Palette palette,bool live)
+    private static Button FolderTile(ShortcutFolders.Tile folder,MayFinderAppearance.Palette palette,bool live,double size=PinnedSize)
     {
         var button=UI.Button(folder.Folder,()=>{});button.ToolTip=folder.Folder;
-        var small=new UniformGrid{Rows=2,Columns=2,Width=34,Height=34};
-        foreach(var item in folder.Items.Take(4))small.Children.Add(StartCards.AppTile(item,15,true,palette));
-        var host=new Grid{Width=PinnedSize,Height=PinnedSize};
+        var small=new UniformGrid{Rows=2,Columns=2,Width=size*.7,Height=size*.7};
+        foreach(var item in folder.Items.Take(4))small.Children.Add(StartCards.AppTile(item,size*.31,true,palette));
+        var host=new Grid{Width=size,Height=size};
         host.Children.Add(new Border{CornerRadius=new(13),Background=StartCards.Raised(palette),BorderBrush=StartCards.Line(palette),BorderThickness=new(1)});host.Children.Add(small);
         PinnedTile(button,host,folder.Folder,palette);
         if(live)button.Click+=(_,_)=>
