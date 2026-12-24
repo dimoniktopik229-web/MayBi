@@ -60,7 +60,7 @@ internal static class VisualPolishDiagnostics
         check("Visual updates preserve the Notes editor and selection",ReferenceEquals(original,Diagnostics.Descendants(island).OfType<TextBox>().Single(t=>AutomationProperties.GetName(t)=="Quick notes")) && note.SelectionStart==3 && note.SelectionLength==7);
         Capture(island,"notes-focused",true);Capture(island,"notes-focused-150",true,1.5);Capture(island,"notes-focused-200",true,2);
         app.Assistant.Conversation.Record("user","Help me keep this interface simple.");app.Assistant.Conversation.Record("assistant","Keep the familiar controls where they are. Refine the spacing, contrast and feedback so each interaction feels clear.");
-        island.OpenAssistant(false);await Task.Delay(80);Capture(island,"naby",true);island.CloseAssistant();
+        island.OpenAssistant(false);await Task.Delay(80);Capture(island,"may-ai",true);island.CloseAssistant();
         var window=new SettingsWindow(app){ShowActivated=false};window.Show();await Task.Delay(80);
         try
         {

@@ -279,8 +279,8 @@ internal static class AssistantSettingsPreview
     private static FrameworkElement Live(Ctx ctx)
     {
         var you=new StackPanel{Children={UI.Caption("You",10,ctx.Quiet),Wave(ctx,18,22,null,false,2)}};
-        var naby=new StackPanel{Children={UI.Caption("May Ai",10,ctx.Quiet),Wave(ctx,18,22,null,true,9)}};
-        var talk=Row(new Border{Child=you,Padding=new(10,6,10,6)},Arrow(ctx,"⇄"),new Border{Child=naby,Padding=new(10,6,10,6)});
+        var reply=new StackPanel{Children={UI.Caption("May Ai",10,ctx.Quiet),Wave(ctx,18,22,null,true,9)}};
+        var talk=Row(new Border{Child=you,Padding=new(10,6,10,6)},Arrow(ctx,"⇄"),new Border{Child=reply,Padding=new(10,6,10,6)});
         var link=Row(
             Node(ctx,Localization.Text("Live connection"),"wss://…/realtime","Realtime WebSocket URL","Voice protocol","Voice provider"),
             Arrow(ctx),
