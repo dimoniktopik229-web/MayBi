@@ -22,7 +22,7 @@ internal sealed partial class AssistantView : UserControl,IDisposable
     private readonly TextBlock status=UI.Caption("",11,UI.Muted);
     private readonly StackPanel messages=new();
     private readonly ScrollViewer transcript;
-    private readonly TextBox input=UI.Input("Message MayBi","");
+    private readonly TextBox input=UI.Input("Message May Ai","");
     private readonly Button send,share,stop,clear,attach;
     private readonly WrapPanel draftFiles=new(){Orientation=Orientation.Horizontal};
     private AssistantAttachment[] shownFiles=Array.Empty<AssistantAttachment>();
@@ -48,7 +48,7 @@ internal sealed partial class AssistantView : UserControl,IDisposable
     {
         this.app=app;ai=app.Assistant;this.island=island;
         string chatLanguage=AssistantChatPresentation.Language(Localization.Language,System.Globalization.CultureInfo.CurrentUICulture.Name);
-        UI.Named(input,chatLanguage=="uk"?"Повідомлення для May Ai":Localization.Text("Message MayBi"));
+        UI.Named(input,chatLanguage=="uk"?"Повідомлення для May Ai":Localization.Text("Message May Ai"));
         Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/MayBi;component/Features/Assistant/AssistantTheme.xaml",UriKind.Relative)});
         input.Style=(Style)FindResource("AssistantComposer");
         Foreground=Brushes.White;UseLayoutRounding=true;
