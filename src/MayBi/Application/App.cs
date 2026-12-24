@@ -36,6 +36,7 @@ public sealed partial class App : Application
     internal MayDockCoordinator? DesktopDock {get;private set;}
     internal WindowsShellController? WindowsShell {get;private set;}
     internal MayDockLibraryHotkey? LibraryHotkey {get;private set;}
+    internal RecordingHotkey? RecordingKeys {get;private set;}
     internal HotCornerController? HotCorners {get;private set;}
     internal ExplorerStyleController? ExplorerStyle { get; private set; }
     private nint explorerStyleFixtureWindow;
@@ -108,6 +109,7 @@ public sealed partial class App : Application
         if(SetupLinkInbox.TryHandle(args))return;
         if(CaptureExitTests.TryRunProbe(args))return;
         if(LocalMediaRegistration.TryHandle(args))return;
+        if(TaskbarGuard.TryRun(args))return;
         if(TryRemoveSteamExplorerRegistration(args))return;
         if(args.Length>0&&args[0]=="--wallpaper-web-host")
         {
@@ -121,7 +123,6 @@ public sealed partial class App : Application
         if(NetworkCounterWorker.TryHandle(args,out int networkWorkerExit)){Environment.ExitCode=networkWorkerExit;return;}
         if(MayFinderCompositionDiagnostics.RefuseUnauthorizedEntry(args))return;
         if(args.Length>0&&args[0]=="--start-uia-probe"){Environment.ExitCode=StartAccessibilityStress.Probe(args);return;}
-        if(args.Length==1 && args[0]=="--lyrics-romaji-worker"){LyricsRomajiWorker.Run();return;}
         if(args.Length==2 && args[0]=="--speech-worker"){AssistantSpeechWorker.Run(args[1]).GetAwaiter().GetResult();return;}
         if(Array.Exists(args,a=>a=="--widget-mcp")){AssistantWidgetBridge.RunStdio().GetAwaiter().GetResult();return;}
         var culture=System.Globalization.CultureInfo.GetCultureInfo("en-US");
@@ -256,7 +257,7 @@ public sealed partial class App : Application
         Session=diagnosticPath==null?Store.Load<SessionState>("session"):new SessionState();Session.Timer??=new();Session.Focus??=new();Session.Stopwatch??=new();Session.Stopwatch.Recover();NamedTimerSchedule.Normalize(Session);TimerUnlockReminders.Normalize(Session);
         DispatcherUnhandledException+=OnDispatcherException;
         PowerTimer=new(StartPower.Execute,ex=>{Store.Log(ex);Notify(Localization.Text("Power"),ex.Message);},appearanceChoice:()=>Settings.PowerTimerAppearance,rareChance:()=>Settings.PetRareReactions&&Settings.PetLiveReactions?Settings.PetReactionChance:0);
-        Audio=new(Store.Log){SpectrumEnabled=Settings.WaveformSource=="Spectrum"};Media=new(Store.Log);Productivity=new(Store,Store.Log,diagnosticPath==null);Productivity.SetClipboardEnabled(Settings.ClipboardHistory);
+        Audio=new(Store.Log){SpectrumEnabled=Settings.WaveformSource=="Spectrum"};Media=new(Store.Log);Productivity=new(Store,Store.Log,diagnosticPath==null);Productivity.ApplyClipboardSettings(Settings);Productivity.SetClipboardEnabled(Settings.ClipboardHistory);
         AmbientAudio=new(this);
         Weather=new(Store,isolatedFixture&&e.Args.Contains("--island-weather-only")?IslandWeatherDiagnostics.Fetch:null);
         Brightness=new();Brightness.Start(diagnosticPath==null && Settings.ReactiveFeedback && Settings.BrightnessFeedback);
@@ -280,7 +281,7 @@ public sealed partial class App : Application
         else if ((explorerStyleFixtureWindow = ExplorerStyleFixture.FindTarget(e.Args)) != 0)
             ExplorerStyle = new ExplorerStyleController(this, explorerStyleFixtureWindow);
         if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);GameBoost=new GameBoostRuntime(this);}
-        if(!diagnosticMode)LibraryHotkey=new MayDockLibraryHotkey(this);
+        if(!diagnosticMode){LibraryHotkey=new MayDockLibraryHotkey(this);RecordingKeys=new RecordingHotkey(this);}
         if(!diagnosticMode)HotCorners=new HotCornerController(this);
         if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"),persistSceneSettings:()=>Store.Save("settings",Settings));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;
             LiveLock=new LiveLockScreen(Settings,Wallpapers,Store.Log);SettingsChanged+=LiveLock.SettingsChanged;
@@ -291,6 +292,7 @@ public sealed partial class App : Application
             FocusDim=new FocusDimController(this);SettingsChanged+=FocusDim.SettingsChanged;
             Sounds=new UiSounds(this);
             FrameGlow=new FrameGlowController(this,overlay!,MayFinder);SettingsChanged+=FrameGlow.SettingsChanged;
+            Wallpapers.GameScreen=WallpaperGameScreen;
             WallpaperRotation=new WallpaperRotation(this,Wallpapers);SettingsChanged+=WallpaperRotation.SettingsChanged;}
         Assistant.Changed+=RefreshAssistantTray;if(diagnosticPath==null)Assistant.StartBackgroundFeatures();
         Notifications.Changed+=()=>overlay.RefreshNotice();
@@ -298,7 +300,7 @@ public sealed partial class App : Application
         var releaseIdentity=MayBiReleaseIdentity.TryCreate(string.IsNullOrWhiteSpace(releaseRepository)?MayBiReleaseIdentity.DefaultRepository:releaseRepository);
         ReleaseFeed=new(releaseIdentity,OfficialUpdates.InstalledVersion,Path.Combine(Store.DirectoryPath,"maybi-release-check.txt"),
             diagnosticMode && releaseIdentity!=null && Array.Exists(e.Args,a=>a=="--stage3-only")?new Stage3Diagnostics.ReleaseNetwork(releaseIdentity):null);
-        ReleaseFeed.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),Localization.Format("MayBi {0} is available. See what's new in Updates.",release.Version))));
+        ReleaseFeed.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("A new MayBi is out"),Localization.Format("Version {0}, installs in a minute",release.Version.ToString(3)),Reason:"update:available")));
         ReleaseFeed.BackgroundReleaseChecked+=()=>{_=MayBiAutoUpdate.Background(this);};
         if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
         if(!diagnosticMode && !isolatedFixture && !assistantFixture)MayBiAutoUpdate.AfterStart(this);
@@ -364,9 +366,15 @@ public sealed partial class App : Application
         }
     }
     private void RefreshAssistantTray(){PrivateDiagnostics.SetServiceState(DiagnosticService.Assistant,!Assistant.Options.Enabled?DiagnosticServiceState.Disabled:Assistant.State==AssistantState.Error?DiagnosticServiceState.Failed:Assistant.Busy?DiagnosticServiceState.Busy:DiagnosticServiceState.Ready);if(tray!=null)tray.Text=Assistant.VoiceConnected?Localization.Text("MayBi · Voice microphone on"):Assistant.WakeListening?Localization.Text("MayBi · Wake microphone on"):Assistant.WakeArmed?Localization.Text("MayBi · Wake word preparing"):Localization.Text("MayBi");}
+    internal EventReminders EventReminders {get;}=new();
+    internal void StartFocusAgain()
+    {Session.Focus.Start(Settings.FocusMinutes*60,DateTimeOffset.UtcNow,"work");SaveSession();PublishUpdate(RuntimeChange.Countdown);}
     public void CheckCountdowns()
     {
         var now=DateTimeOffset.UtcNow;Productivity?.TickTemporaryClipboard(now);bool changed=CompleteTimers(now);
+        double worked=Session.Focus.DurationSeconds;
+        if(EventReminders.Due(Calendar.Events,now) is {} soon)
+            PostNotice(new("event",Localization.Format("{0} in {1}",soon.Title,ProgressText.TimeWords((soon.Start-now).TotalSeconds)),soon.Start.ToLocalTime().ToString(Settings.Clock24Hour?"HH:mm":"h:mm tt",Localization.DisplayCulture),null,"MayBi",Reason:"event:"+soon.Id));
         var focusDeadline=Session.Focus.Deadline;
         if(Session.Focus.Complete(now))
         {
@@ -376,7 +384,7 @@ public sealed partial class App : Application
             {
                 // The break starts at the actual work deadline, even across sleep, so a long sleep never starts a fresh break.
                 var end=focusDeadline!.Value.AddMinutes(Settings.BreakMinutes);
-                if(end>now) { Session.Focus.Start((end-now).TotalSeconds,now,"break",preserveRunId:true);Session.Focus.DurationSeconds=Settings.BreakMinutes*60; PostNotice(new("focus",Localization.Text("Focus complete"),Localization.Text("Time for a short break."))); }
+                if(end>now) { Session.Focus.Start((end-now).TotalSeconds,now,"break",preserveRunId:true);Session.Focus.DurationSeconds=Settings.BreakMinutes*60; PostNotice(new("focus",Localization.Text("You can rest"),Localization.Format("Focus {0}, now a break of {1}",ProgressText.TimeWords(worked),ProgressText.TimeWords((end-now).TotalSeconds)),Reason:"focus:break")); }
                 else { Session.Focus.Reset();PostNotice(new("focus",Localization.Text("Focus session complete"),Localization.Text("Your focus session and break have finished."))); }
             }
             else { Session.Focus.Reset();PostNotice(new("focus",Localization.Text("Break finished"),Localization.Text("Ready for your next focus session."))); }
@@ -504,8 +512,8 @@ public sealed partial class App : Application
         ConfigureDesktopContextMenu();
         ConfigureLocalMediaRegistration();
         Media.Configure(Settings);Media.SetEnabled(MediaFeaturesWanted);Brightness.Start(!diagnosticMode && Settings.ReactiveFeedback && Settings.BrightnessFeedback);Audio.SpectrumEnabled=!GameForegroundPaused&&Settings.WaveformSource=="Spectrum";UI.ResourceBrush("Accent",ThemePalette.LiveAccentBrush(ThemeSurface.Island, Settings));ApplyAppearance();Motion.Configure(Settings);
-        Productivity?.SetClipboardEnabled(Settings.ClipboardHistory);
-        Lyrics.SetTextMode(Settings.LyricsTextMode);
+        Productivity?.ApplyClipboardSettings(Settings);Productivity?.SetClipboardEnabled(Settings.ClipboardHistory);
+        Lyrics.UseSavedSource(Settings.LyricsSource);Lyrics.SetTextMode(Settings.LyricsTextMode);
     }
     internal bool LocalMediaRegistrationFailed { get; private set; }
     private void SyncMayFilesOperationStyle()
@@ -632,7 +640,7 @@ public sealed partial class App : Application
         Safe(()=>{volumeKeys?.Dispose();volumeKeys=null;});
         Safe(()=>{desktopContextMenu?.Dispose();desktopContextMenu=null;});
         Safe(()=>WindowsShell?.Dispose());
-        Safe(()=>LibraryHotkey?.Dispose());
+        Safe(()=>LibraryHotkey?.Dispose());Safe(()=>RecordingKeys?.Dispose());
         Safe(()=>HotCorners?.Dispose());
         Safe(()=>ExplorerStyle?.Dispose());
         Safe(()=>PinnedWindows?.Dispose());

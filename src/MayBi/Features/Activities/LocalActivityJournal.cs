@@ -38,7 +38,7 @@ internal sealed class LocalActivityJournal(Store store)
     };
     internal void Configure(bool collect,int retention,DateTimeOffset now)
     {
-        bool first=!loaded;enabled=collect;days=Math.Clamp(retention,1,30);
+        bool first=!loaded;enabled=collect;days=Settings.Retention(retention);
         if(!loaded)
         {
             loaded=true;
@@ -55,7 +55,7 @@ internal sealed class LocalActivityJournal(Store store)
     }
     private void Prune(DateTimeOffset now)
     {
-        var keep=items.Where(e=>Caption(e.Kind)!=null&&e.At>=now.AddDays(-days)&&e.At<=now.AddMinutes(1)).OrderByDescending(e=>e.At).Take(Limit).ToArray();
+        var keep=items.Where(e=>Caption(e.Kind)!=null&&(days==0||e.At>=now.AddDays(-days))&&e.At<=now.AddMinutes(1)).OrderByDescending(e=>e.At).Take(Limit).ToArray();
         items.Clear();items.AddRange(keep);
     }
     internal void Record(string kind,DateTimeOffset now)
@@ -80,6 +80,17 @@ internal sealed class LocalActivityJournal(Store store)
 
 internal static class LocalHistoryStorage
 {
+    internal static void Write<T>(string path,T value)
+    {
+        string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try
+        {
+            if(File.Exists(path)&&(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new IOException();
+            using(var output=FreshTempFile.Open(temp)){JsonSerializer.Serialize(output,value);output.Flush(true);}
+            File.Move(temp,path,true);
+        }
+        catch{try{File.Delete(temp);}catch{}throw;}
+    }
     internal static T? Read<T>(string path,int limit)
     {
         if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new IOException();

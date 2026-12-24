@@ -108,7 +108,7 @@ internal static class SelfTests
         Test("App resources retain installer notices, theme and icon after source relocation",()=>
         {
             var assembly=typeof(App).Assembly;
-            foreach(string name in new[]{"LICENSE","INTER-OFL.txt","NAudio-LICENSE.txt","LUCIDE-LICENSE.txt","DOTNET-LICENSE.txt","DOTNET-ThirdPartyNotices.txt"})
+            foreach(string name in new[]{"LICENSE","INTER-OFL.txt","NAudio-LICENSE.txt","LUCIDE-LICENSE.txt","FLUENT-ICONS-LICENSE.txt","CURSOR-SETS-LICENSES.txt","DOTNET-LICENSE.txt","DOTNET-ThirdPartyNotices.txt"})
             {using var notice=assembly.GetManifestResourceStream("MayBi."+name);Assert(notice is {Length:>0},"Missing embedded notice: "+name);}
             using var packed=assembly.GetManifestResourceStream("MayBi.g.resources");Assert(packed!=null,"Missing WPF resource bundle");
             using var reader=new System.Resources.ResourceReader(packed!);
@@ -179,6 +179,7 @@ internal static class SelfTests
         StartSectionTests.Run((name,result)=>Test("Start sections: "+name,()=>Assert(result)));
         MockupGapTests.Run((name,result)=>Test("Mockups: "+name,()=>Assert(result)));
         PageBehaviorTests.Run((name,result)=>Test("Page behaviour: "+name,()=>Assert(result)));
+        PageFunctionTests.Run((name,result)=>Test("Page functions: "+name,()=>Assert(result)));
         NotificationCenterTests.Run((name,result)=>Test("Notification center: "+name,()=>Assert(result)));
         ExternalNotificationDismissTests.Run((name,result)=>Test("Notification dismiss: "+name,()=>Assert(result)));
         OwnedPopupTests.Run((name,result)=>Test("Island popups: "+name,()=>Assert(result)));

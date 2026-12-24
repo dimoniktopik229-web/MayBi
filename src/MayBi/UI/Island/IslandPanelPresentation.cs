@@ -52,7 +52,7 @@ internal static class IslandPanelPresentation
     {
         var detail=UI.Text("",id=="clock"?30:12,UI.Muted);
         detail.Margin=new(0,9,0,8);
-        return(new StackPanel{Children={UI.Heading(HoverName(id),13),detail}},detail);
+        return(new StackPanel{Children={UI.Heading(Localization.Text(HoverName(id)),13),detail}},detail);
     }
 
     internal static (Grid Page,TextBlock Time,TextBlock Detail,ProgressBar Progress) HoverCountdown(string id,bool detailed)
@@ -208,6 +208,22 @@ internal static class IslandPanelPresentation
             ClosedClockSlot.Center=>HorizontalAlignment.Center,
             _=>HorizontalAlignment.Stretch
         };
+    }
+
+    // The weather in place of the date; the island and its settings preview draw it here.
+    internal static string ClosedDegrees(double temperature)=>Math.Round(temperature).ToString("0",System.Globalization.CultureInfo.InvariantCulture)+"°";
+    internal static void PaintClosedWeather(TextBlock caption,int code,bool day,string degrees,Brush ink)
+    {
+        caption.Inlines.Clear();caption.ToolTip=null;
+        caption.Inlines.Add(new InlineUIContainer(new WeatherArtwork{Width=18,Height=15,Code=code,Day=day,DecorativeMotion=false}){BaselineAlignment=BaselineAlignment.Center});
+        caption.Inlines.Add(new Run("  "+degrees){FontSize=12*Accessibility.TextScale,FontWeight=FontWeights.SemiBold,Foreground=ink});
+    }
+    internal static void PlaceClosedWeather(TextBlock caption,(bool Visible,bool Leading,double MaxWidth) room,double character)
+    {
+        caption.MaxWidth=room.MaxWidth;
+        caption.HorizontalAlignment=room.Leading?HorizontalAlignment.Left:HorizontalAlignment.Right;
+        caption.TextAlignment=room.Leading?TextAlignment.Left:TextAlignment.Right;
+        caption.Margin=new(0,0,room.Leading?0:character,0);
     }
 
     internal static void PaintClosedDate(TextBlock caption,DateTime day,Func<string,Brush> ink)

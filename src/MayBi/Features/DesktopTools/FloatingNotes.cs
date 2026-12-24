@@ -72,7 +72,10 @@ internal sealed class FloatingNotesService:IDisposable
             if(target.IsEmpty)return(null,FloatingNoteZoneStatus.Full);
             note.Position=FloatingNoteZonePlacement.Save(screen,target);
         }
-        Document.Items.Add(note);RequestSave();Configure();Changed?.Invoke();return(note,FloatingNoteZoneStatus.Ready);
+        Document.Items.Add(note);RequestSave();
+        // Notes are off on a new install; whoever adds one wants to see it.
+        if(!app.Settings.FloatingNoteEnabled){app.Settings.FloatingNoteEnabled=true;app.ChangeSettings();}
+        Configure();Changed?.Invoke();return(note,FloatingNoteZoneStatus.Ready);
     }
     internal FloatingNoteZonePlan PlanZoneArrangement()
         =>FloatingNoteZonePlacement.Plan(app.Settings.FloatingNoteZone,WorkspaceService.Screens(),Document.Items);
@@ -192,7 +195,10 @@ internal sealed class FloatingNoteWindow:StableWindow
     }
     internal static readonly Size NoteSize=new(280,210);
     private readonly App app;private readonly FloatingNotesService service;private readonly FloatingNoteData data;
-    private readonly TextBox editor;private readonly Border surface;private readonly TranslateTransform translation=new();
+    private readonly TextBox editor;private readonly SurfaceBorder surface;
+    // The looks from WidgetLook.Notes show finished text with a bold first line; a click turns it into the editor.
+    private readonly TextBlock display=new(){FontSize=14,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,IsHitTestVisible=false};
+    private readonly Grid header;private readonly TextBlock caption;private readonly Button close;private string look="";private readonly TranslateTransform translation=new();
     private readonly Grid body=new();private readonly Button pin;
     private readonly DispatcherTimer hideDelay;
     private HwndSource? source;private Rect rest=Rect.Empty;private DesktopScreen? screen;private IReadOnlyList<DesktopScreen>? dragScreens;
@@ -202,6 +208,7 @@ internal sealed class FloatingNoteWindow:StableWindow
     internal bool NeedsPointer=>app.Settings.FloatingNoteAutoHide&&!data.Pinned&&(hidden||nearby);
     internal Rect RestBounds=>rest;
     internal string NoteId=>data.Id;
+    internal string Look=>look;
     internal double RevealOpacity=>surface.Opacity;
     internal void DiagnosticTuck(bool value)
     {if(!app.DiagnosticMode)throw new InvalidOperationException("Note fixtures require isolated diagnostics.");SetHidden(value);}
@@ -209,19 +216,20 @@ internal sealed class FloatingNoteWindow:StableWindow
     {
         this.app=app;this.service=service;this.data=data;Title=Localization.Text("Floating note");Width=NoteSize.Width;Height=NoteSize.Height;
         WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;AllowsTransparency=true;Background=Brushes.Transparent;ShowInTaskbar=false;Topmost=true;ShowActivated=false;
-        var content=new DockPanel{Margin=new(14)};
-        var header=new Grid{Margin=new(0,0,0,9),Focusable=true,Cursor=Cursors.SizeAll};header.ColumnDefinitions.Add(new());header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-        var caption=UI.Caption("Note",12,MayFinderAppearance.Muted);header.Children.Add(caption);
+        var content=new Grid{Margin=new(14)};content.RowDefinitions.Add(new(){Height=GridLength.Auto});content.RowDefinitions.Add(new());
+        header=new Grid{Margin=new(0,0,0,9),Focusable=true,Cursor=Cursors.SizeAll};header.ColumnDefinitions.Add(new());header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        caption=UI.Caption("Note",12,MayFinderAppearance.Muted);header.Children.Add(caption);
         pin=UI.CaptionButton("Keep note visible",()=>service.Pin(data,!data.Pinned));pin.Content=data.Pinned?"●":"○";pin.MinWidth=26;pin.MinHeight=24;pin.Padding=new(2);pin.Margin=new(0);Grid.SetColumn(pin,1);header.Children.Add(pin);
-        var close=UI.CaptionButton("Delete note",()=>service.Delete(data));close.Content=Icons.Create("x",11,MayFinderAppearance.Muted);close.MinWidth=26;close.MinHeight=24;close.Padding=new(2);close.Margin=new(0);Grid.SetColumn(close,2);header.Children.Add(close);
+        close=UI.CaptionButton("Delete note",()=>service.Delete(data));close.Content=Icons.Create("x",11,MayFinderAppearance.Muted);close.MinWidth=26;close.MinHeight=24;close.Padding=new(2);close.Margin=new(0);Grid.SetColumn(close,2);header.Children.Add(close);
         header.MouseLeftButtonDown+=StartDrag;header.MouseMove+=MoveDrag;header.MouseLeftButtonUp+=EndDrag;header.LostMouseCapture+=(_,_)=>FinishDrag();header.PreviewKeyDown+=MoveKey;
-        DockPanel.SetDock(header,Dock.Top);content.Children.Add(header);
-        editor=UI.Input("Note text",data.Text);editor.AcceptsReturn=true;editor.TextWrapping=TextWrapping.Wrap;editor.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;editor.BorderThickness=new(0);editor.Background=Brushes.Transparent;editor.Foreground=MayFinderAppearance.Ink;editor.FontSize=14;editor.Padding=new(0);editor.Margin=new(0);editor.TextChanged+=(_,_)=>{if(!updating)service.Update(data,editor.Text);};content.Children.Add(editor);
-        surface=MayFinderAppearance.Card(content,18);surface.RenderTransform=translation;surface.HorizontalAlignment=HorizontalAlignment.Left;surface.VerticalAlignment=VerticalAlignment.Top;body.Children.Add(surface);Content=body;
+        Panel.SetZIndex(header,1);content.Children.Add(header);
+        editor=UI.Input("Note text",data.Text);editor.AcceptsReturn=true;editor.TextWrapping=TextWrapping.Wrap;editor.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;editor.BorderThickness=new(0);editor.Background=Brushes.Transparent;editor.Foreground=MayFinderAppearance.Ink;editor.FontSize=14;editor.Padding=new(0);editor.Margin=new(0);editor.TextChanged+=(_,_)=>{if(!updating)service.Update(data,editor.Text);ShowText();};content.Children.Add(editor);content.Children.Add(display);
+        editor.IsKeyboardFocusWithinChanged+=(_,_)=>ShowText();
+        surface=(SurfaceBorder)MayFinderAppearance.Card(content,18);surface.RenderTransform=translation;surface.HorizontalAlignment=HorizontalAlignment.Left;surface.VerticalAlignment=VerticalAlignment.Top;body.Children.Add(surface);Content=body;
         MayFinderGlass.Attach(this,18,Contour);
         translation.Changed+=(_,_)=>MayFinderGlass.Shape(this);fade.Changed+=(_,_)=>{surface.Opacity=fade.Value;MayFinderGlass.Opacity(this,fade.Value);MayFinderGlass.Shape(this);};
         hideDelay=new(DispatcherPriority.Background,Dispatcher){Interval=TimeSpan.FromMilliseconds(650)};hideDelay.Tick+=(_,_)=>{hideDelay.Stop();suppressHide=false;service.Reevaluate();};
-        MouseEnter+=(_,_)=>{nearby=true;Reveal();};MouseLeave+=(_,_)=>{nearby=false;service.Reevaluate();};GotKeyboardFocus+=(_,_)=>Reveal();LostKeyboardFocus+=(_,_)=>Dispatcher.BeginInvoke(()=>service.Reevaluate());
+        MouseEnter+=(_,_)=>{nearby=true;Reveal();ShowText();};MouseLeave+=(_,_)=>{nearby=false;service.Reevaluate();ShowText();};GotKeyboardFocus+=(_,_)=>Reveal();LostKeyboardFocus+=(_,_)=>Dispatcher.BeginInvoke(()=>service.Reevaluate());
         SourceInitialized+=(_,_)=>{var handle=new WindowInteropHelper(this).Handle;Native.SetWindowLong(handle,-20,Native.GetWindowLong(handle,-20)|0x80);source=HwndSource.FromHwnd(handle);source?.AddHook(Message);};
         Closed+=(_,_)=>{hideDelay.Stop();source?.RemoveHook(Message);VisibilityTransition.Cancel(fade,NoteFade.ValueProperty);VisibilityTransition.Cancel(translation,TranslateTransform.XProperty);VisibilityTransition.Cancel(translation,TranslateTransform.YProperty);};
     }
@@ -240,10 +248,46 @@ internal sealed class FloatingNoteWindow:StableWindow
         surface.Margin=new((rest.X-presentation.X)/screen.Scale,(rest.Y-presentation.Y)/screen.Scale,0,0);
         Width=presentation.Width/screen.Scale;Height=presentation.Height/screen.Scale;
         var handle=new WindowInteropHelper(this).EnsureHandle();Native.SetWindowPos(handle,new IntPtr(-1),(int)Math.Round(presentation.X),(int)Math.Round(presentation.Y),(int)Math.Round(presentation.Width),(int)Math.Round(presentation.Height),0x10);
-        pin.Content=data.Pinned?"●":"○";if(!moving){MayFinderAppearance.Apply(body);MayFinderGlass.Apply(this);}MayFinderGlass.Shape(this);KeepPanelsAbove();
+        pin.Content=PinMark();if(!moving){ApplyLook();MayFinderGlass.Apply(this);}MayFinderGlass.Shape(this);KeepPanelsAbove();
     }
     internal void UpdateText()
-    {if(editor.Text==data.Text)return;updating=true;int caret=editor.CaretIndex;editor.Text=data.Text;editor.CaretIndex=Math.Min(caret,editor.Text.Length);updating=false;}
+    {if(editor.Text==data.Text)return;updating=true;int caret=editor.CaretIndex;editor.Text=data.Text;editor.CaretIndex=Math.Min(caret,editor.Text.Length);updating=false;ShowText();}
+    private object PinMark()
+    {
+        string mark=data.Pinned?"●":"○";if(app.Settings.NoteLook=="Classic")return mark;
+        // The button style keeps its own letters light, so a dark mark on a colored sheet carries its ink itself.
+        var text=UI.Text(mark,12,WidgetLook.NoteInk(app.Settings.NoteLook));text.Margin=new(0);return text;
+    }
+    private bool OwnLook=>look!="Classic";
+    private void ApplyLook()
+    {
+        look=app.Settings.NoteLook;bool own=OwnLook;
+        Grid.SetRow(editor,own?0:1);Grid.SetRow(display,0);Grid.SetRowSpan(editor,own?2:1);Grid.SetRowSpan(display,2);
+        header.VerticalAlignment=own?VerticalAlignment.Top:VerticalAlignment.Stretch;caption.Visibility=own?Visibility.Hidden:Visibility.Visible;
+        MayFinderGlass.Style(this,own?WidgetLook.Backdrop(WidgetLook.NoteBackground(look)):null);
+        if(!own)
+        {
+            WidgetLook.PaintTheme(surface,18);editor.Opacity=1;display.Visibility=Visibility.Collapsed;pin.Opacity=close.Opacity=1;header.Background=null;
+            editor.CaretBrush=null;editor.ClearValue(Control.FontFamilyProperty);editor.ClearValue(Control.VerticalContentAlignmentProperty);MayFinderAppearance.Apply(body);return;
+        }
+        WidgetLook.Paint(surface,WidgetLook.NoteBackground(look));
+        var ink=WidgetLook.NoteInk(look);editor.Foreground=editor.CaretBrush=ink;editor.Background=Brushes.Transparent;
+        // The text keeps its place and letters when a click turns it into the editor.
+        editor.FontFamily=IslandMockupStyle.Font;editor.VerticalContentAlignment=VerticalAlignment.Top;
+        foreach(var button in new[]{pin,close}){button.Foreground=ink;button.Background=button.BorderBrush=Brushes.Transparent;}
+        close.Content=Icons.Create("x",11,ink);display.Effect=WidgetLook.Halo(WidgetLook.NoteBackground(look));
+        ShowText();
+    }
+    private void ShowText()
+    {
+        if(look.Length==0||!OwnLook)return;
+        bool editing=editor.IsKeyboardFocusWithin,controls=IsMouseOver||editing||header.IsKeyboardFocusWithin;
+        editor.Opacity=editing?1:0;display.Visibility=editing?Visibility.Collapsed:Visibility.Visible;
+        close.Opacity=controls?1:0;pin.Opacity=controls||data.Pinned?1:0;
+        // The top line moves the note until the text is being edited; then it belongs to the text.
+        header.Background=editing?null:Brushes.Transparent;
+        if(!editing)WidgetLook.NoteText(display,data.Text.Length>0?data.Text:Localization.Text("Note"),look);
+    }
     internal void FocusEditor()=>editor.Focus();
     internal bool TrackPointer(Point point)
     {
@@ -294,7 +338,10 @@ internal sealed class FloatingNoteWindow:StableWindow
     private void MoveDrag(object sender,MouseEventArgs args)
     {if(!dragging||!Native.GetCursorPos(out var cursor))return;MoveTo(new(dragOrigin.X+cursor.X-dragCursor.X,dragOrigin.Y+cursor.Y-dragCursor.Y));}
     private void EndDrag(object sender,MouseButtonEventArgs args)
-    {if(!dragging)return;FinishDrag();((UIElement)sender).ReleaseMouseCapture();args.Handled=true;}
+    {
+        if(!dragging)return;bool moved=(rest.TopLeft-dragOrigin).Length>3;FinishDrag();((UIElement)sender).ReleaseMouseCapture();args.Handled=true;
+        if(!moved&&OwnLook)FocusEditor();
+    }
     private void FinishDrag(){if(!dragging)return;dragging=false;dragScreens=null;Place();service.RequestSave();service.Reevaluate();}
     private void MoveKey(object sender,KeyEventArgs args)
     {

@@ -136,6 +136,8 @@ internal static class Diagnostics
         {
 
             overlay.DiagnosticRun=true;app.Settings.SmartActivities=false;
+            // The older fixtures describe the theme-colored tiles; the dark squares have a preview of their own.
+            app.Settings.MiniWidgetLook="Classic";app.Settings.MiniWidgetValuesBelow=false;
             if(Environment.GetCommandLineArgs().Contains("--panel-navigation-only")){await PanelNavigationDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--expanded-features-only")){await ExpandedFeatureDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--capture-expansion-only")){var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,"--capture-expansion-video");await CaptureExpansionDiagnostics.Run(app,directory,at>=0&&at+1<args.Length?args[at+1]:null,Check);return;}
@@ -180,8 +182,11 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--mayfinder-island-material-only")){await MayFinderCompositionDiagnostics.VerifyIslandMaterial(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--mayfinder-composition-only")){await MayFinderCompositionDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--attention-preview-only")){await Task.Delay(800);await AttentionPreviewDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--widget-look-preview-only")){await Task.Delay(800);await WidgetLookPreviewDiagnostics.Run(app,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--notice-preview-only")){await Task.Delay(800);await NoticePreviewDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--glass-preview-only")){await GlassPreviewDiagnostics.Run(app.Settings,directory,Check);return;}
-            if(Environment.GetCommandLineArgs().Contains("--liquid-glass-preview-only")){await LiquidGlassPreviewDiagnostics.Run(directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--frame-glow-preview-only")){await FrameGlowPreviewDiagnostics.Run(app.Settings,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--liquid-glass-preview-only")){await LiquidGlassPreviewDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--monitoring-panels-preview-only")){await Task.Delay(800);await MonitoringPanelPreviewDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--mayfinder-only")){await MayFinderDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--phone-link-routes-live")){await PhoneLinkLiveRouteDiagnostics.Run(app,Check);return;}
@@ -280,6 +285,7 @@ internal static class Diagnostics
             if(diagnosticArguments.Contains("--run-dialog-only")){await RunDialogDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--start-expedition-only")){await StartExpeditionDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--island-spark-walk-only")){await IslandSparkWalkDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--spark-desktop-video")){await SparkDesktopVideoDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--pet-animation-preview-only")){await PetAnimationPreviewDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--power-drop-only")){await PowerCountdownDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--start-accessibility-stress")){await StartAccessibilityStress.Run(app,directory,Check);return;}

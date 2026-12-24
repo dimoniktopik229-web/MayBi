@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
@@ -25,7 +26,7 @@ internal static class LiquidGlassPreviewDiagnostics
         ("small",new(1500,820,180,40),20,"panel"),
     ];
 
-    internal static Task Run(string directory,Action<string,bool> check)
+    internal static async Task Run(App app,OverlayWindow overlay,string directory,Action<string,bool> check)
     {
         Directory.CreateDirectory(directory);
         var wallpaper=Wallpaper();
@@ -37,16 +38,74 @@ internal static class LiquidGlassPreviewDiagnostics
             check($"Lens preview at strength {strength} drawn in {started.ElapsedMilliseconds} ms",scene.PixelWidth==Width);
             Save(scene,Path.Combine(directory,$"lens-s{strength:000}.png"));
         }
+        Save(Scene(wallpaper,60,live:true),Path.Combine(directory,"lens-live-s060.png"));
+        var frame=System.Diagnostics.Stopwatch.StartNew();
+        for(int i=0;i<10;i++)LiquidGlass.LiveFrame(wallpaper,"Fill",1,Width,Height);
+        check($"Reading a frame of a live wallpaper takes {frame.ElapsedMilliseconds/10.0:0.0} ms",true);
         // How long the dock's lens takes on its own, the panel that is redrawn most.
         var timer=System.Diagnostics.Stopwatch.StartNew();
         for(int i=0;i<3;i++)LiquidGlass.PreviewBend(wallpaper,Panels[0].Area,Panels[0].Radius,.6);
         timer.Restart();
         for(int i=0;i<20;i++)LiquidGlass.PreviewBend(wallpaper,Panels[0].Area,Panels[0].Radius,.6);
         check($"Dock lens takes {timer.ElapsedMilliseconds/20.0:0.0} ms",true);
-        return Task.CompletedTask;
+        await RealPanels(app,overlay,directory,check);
     }
 
-    private static BitmapSource Scene(BitmapSource wallpaper,int strength)
+    // The app's own island, capsule and dock over a real photo, as a person sees them: before this change the glass
+    // showed the Windows picture hidden under the live wallpaper, now it shows the wallpaper itself.
+    private static async Task RealPanels(App app,OverlayWindow overlay,string directory,Action<string,bool> check)
+    {
+        string web=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"Web");
+        var photos=Directory.Exists(web)?Directory.GetFiles(web,"*.jpg",SearchOption.AllDirectories).OrderBy(path=>path,StringComparer.OrdinalIgnoreCase).ToArray():[];
+        foreach(string path in photos)check("Photo "+Path.GetRelativePath(web,path),true);
+        var screens=photos.Where(path=>path.Contains(@"\Screen\",StringComparison.OrdinalIgnoreCase)).ToArray();
+        string? hidden=photos.FirstOrDefault(path=>path.Contains(@"\Wallpaper\",StringComparison.OrdinalIgnoreCase));
+        if(screens.Length==0||hidden==null){check("Two photos for the picture of the real panels",false);return;}
+        var primary=System.Windows.Forms.Screen.PrimaryScreen!.Bounds;var monitor=new Rect(primary.X,primary.Y,primary.Width,primary.Height);
+        double scale=VisualTreeHelper.GetDpi(overlay).DpiScaleX,width=monitor.Width/scale,height=monitor.Height/scale;
+        BitmapSource Photo(string path){var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.DecodePixelWidth=1920;image.UriSource=new(path);image.EndInit();image.Freeze();return Fill(image,(int)monitor.Width,(int)monitor.Height);}
+        var settings=app.Settings;settings.MayFinderStyle="Glass";settings.LiquidGlass=true;settings.MayDockEdge="Bottom";settings.MayDockMagnify=false;settings.MayDockIdleRail=true;settings.MayDockIdleOpacity=100;settings.HideFullscreen=settings.HideMaximized=false;
+        app.ChangeSettings();
+        app.Tools.PublishActivity("phone-transfer","Файл на телефон","downloads","62\u00a0%","Фото.zip",()=>{},()=>{},.62);
+        using var manager=new MayDockCoordinator(app,true,true);var dock=new MayDockWindow(manager,app);
+        try
+        {
+            dock.SetEntries([new("a",new(){Name="Проводник",Target="explorer.exe"},true,[]),new("b",new(){Name="Блокнот",Target="notepad.exe"},true,[]),new("c",new(){Name="Калькулятор",Target="calc.exe"},true,[]),new("d",new(){Name="Параметры",Target="ms-settings:"},true,[])],IntPtr.Zero);
+            dock.SetVisible(true,true);dock.UpdateLayout();
+            var desktop=Photo(hidden);
+            for(int i=0;i<screens.Length;i++)
+            {
+                var playing=Photo(screens[i]);
+                foreach(bool now in new[]{false,true})
+                {
+                    LiquidGlass.Pin(desktop,now?playing:null,monitor);await Task.Delay(1200);dock.DiagnosticLook(true);dock.UpdateLayout();
+                    var visual=new DrawingVisual();
+                    using(var dc=visual.RenderOpen())
+                    {
+                        dc.DrawImage(playing,new Rect(0,0,width,height));
+                        foreach(var window in new Window?[]{dock,app.MayFinder?.Activities?.FrontWindow,overlay})
+                        {
+                            if(window is not {IsVisible:true,Content:Visual content})continue;
+                            var size=new Rect(0,0,window.ActualWidth,window.ActualHeight);
+                            dc.DrawRectangle(new VisualBrush(content){Stretch=Stretch.None,AlignmentX=AlignmentX.Left,AlignmentY=AlignmentY.Top,ViewboxUnits=BrushMappingMode.Absolute,Viewbox=size},null,new Rect(window.Left,window.Top,size.Width,size.Height));
+                        }
+                    }
+                    var image=new RenderTargetBitmap((int)(width*2),(int)(height*2),192,192,PixelFormats.Pbgra32);image.Render(visual);
+                    Save(image,Path.Combine(directory,$"lens-real-{i}-{(now?"after":"before")}.png"));
+                }
+            }
+            check("The dock is on the picture",dock.IsVisible);
+        }
+        finally{LiquidGlass.Pin(null,null,monitor);dock.DisposeSurface();app.Tools.RemoveActivity("phone-transfer");}
+    }
+    private static BitmapSource Fill(BitmapSource image,int width,int height)
+    {
+        double scale=Math.Max((double)width/image.PixelWidth,(double)height/image.PixelHeight),w=image.PixelWidth*scale,h=image.PixelHeight*scale;
+        var visual=new DrawingVisual();using(var dc=visual.RenderOpen())dc.DrawImage(image,new Rect((width-w)/2,(height-h)/2,w,h));
+        var result=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);result.Render(visual);result.Freeze();return result;
+    }
+
+    private static BitmapSource Scene(BitmapSource wallpaper,int strength,bool live=false)
     {
         var visual=new DrawingVisual();
         using(var dc=visual.RenderOpen())
@@ -55,7 +114,7 @@ internal static class LiquidGlassPreviewDiagnostics
             var veil=new LinearGradientBrush(Color.FromArgb(178,45,47,49),Color.FromArgb(166,26,28,30),45);veil.Freeze();
             foreach(var (_,area,radius,kind) in Panels)
             {
-                var bent=LiquidGlass.PreviewBend(wallpaper,area,radius,strength/100.0);
+                var bent=live?LiquidGlass.PreviewLiveBend(wallpaper,area,radius,strength/100.0):LiquidGlass.PreviewBend(wallpaper,area,radius,strength/100.0);
                 var contour=new RectangleGeometry(area,radius,radius);contour.Freeze();
                 dc.PushClip(contour);dc.DrawImage(bent,area);dc.Pop();
                 dc.PushOpacity(.22);dc.DrawGeometry(veil,null,contour);dc.Pop();

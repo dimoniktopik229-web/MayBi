@@ -50,7 +50,7 @@ internal static class SettingsPresetFile
         nameof(Settings.DesktopEffect), nameof(Settings.DesktopEffectIntensity), nameof(Settings.DesktopEffectSpeed),
         nameof(Settings.DesktopEffectSize), nameof(Settings.DesktopEffectWind),
         nameof(Settings.PetCharacter), nameof(Settings.PetBodyColor), nameof(Settings.PetEditorHat), nameof(Settings.PetEditorMood), nameof(Settings.PetSleepEnabled), nameof(Settings.PetSleepStart), nameof(Settings.PetSleepEnd),
-        nameof(Settings.PetEditorReduceMotion), nameof(Settings.PetSparkFollowPointer), nameof(Settings.PetSparkIdleMotion), nameof(Settings.PetSparkWalks),
+        nameof(Settings.PetEditorReduceMotion), nameof(Settings.PetSparkFollowPointer), nameof(Settings.PetEyesFollowEvents), nameof(Settings.PetScreenCounts), nameof(Settings.PetSparkIdleMotion), nameof(Settings.PetSparkWalks),
         nameof(Settings.PetSparkAccessories), nameof(Settings.PetSparkAccessoryMode), nameof(Settings.PetSparkAccessory),
         nameof(Settings.PetSparkAccessoryHolidays), nameof(Settings.PetSparkAccessoryWeather), nameof(Settings.PetSparkAccessorySeasons),
         nameof(Settings.PetSparkAccessoryAutoOff),

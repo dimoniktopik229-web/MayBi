@@ -54,7 +54,10 @@ internal sealed class WallpaperController:IDisposable
     private readonly Action? persistSceneSettings;
     private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(1)};
     private readonly WallpaperBusyPolicy busyPolicy=new();
+    private readonly WallpaperAudioPolicy audioPolicy=new();
     internal Func<DateTime> Clock {get;set;}=()=>DateTime.UtcNow;
+    // The screen a game is on, an empty rectangle for all screens (Gaming mode), or null without a game.
+    internal Func<System.Drawing.Rectangle?> GameScreen {get;set;}=()=>null;
     private readonly Dictionary<string,ActiveVideo> videos=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,PendingScene> pendingScenes=new(StringComparer.OrdinalIgnoreCase);
     private LockScreenFeed? lockFeed;
@@ -79,12 +82,29 @@ internal sealed class WallpaperController:IDisposable
         if(active?.Surface.SharedImage is not {} image)return null;
         return(image,active.Assignment.Placement);
     }
+    // What the glass lens shows instead of the Windows desktop picture: the running wallpaper of a display.
+    // A MayBi still picture is already the Windows wallpaper, so it is read from there.
+    internal LensWallpaper? LensPicture(System.Drawing.Rectangle bounds)
+    {
+        var active=videos.Values.FirstOrDefault(video=>video.Monitor.Bounds==bounds&&video.Surface.Alive);
+        if(active==null||active.Entry.Kind=="Image")return null;
+        string? cover=WallpaperLibraryService.HasCover(active.Entry)&&!WallpaperLibraryService.IsAnimatedCover(active.Entry.PreviewPath)?active.Entry.PreviewPath:null;
+        return new(active.Entry.Id+"|"+active.Assignment.Placement+"|"+active.Assignment.Brightness,active.Surface.Snapshot.Opened?active.Surface.SharedImage:null,
+            cover,active.Assignment.Placement,WallpaperRenderOptions.Brightness(active.Assignment.Brightness));
+    }
     internal string PlaybackStatus {get;private set;}="No MayBi video wallpapers are running.";
     internal string EnginePath=>settings.WallpaperEnginePath;
     internal WallpaperController(Settings settings,Action<Exception> log,IWallpaperDesktop? desktop=null,WallpaperEngineClient? engine=null,string? runtimeStatusPath=null,Action? persistSceneSettings=null)
     {this.settings=settings;this.log=log;this.desktop=desktop??new WallpaperDesktop();this.engine=engine??new WallpaperEngineClient();this.runtimeStatusPath=runtimeStatusPath;runtimeStatusWriter=runtimeStatusPath==null?null:new WallpaperRuntimeStatusWriter(runtimeStatusPath);this.persistSceneSettings=persistSceneSettings;settings.NormalizeWallpapers();wallpaperWasEnabled=settings.WallpaperEnabled;timer.Tick+=(_,_)=>Tick();PublishLockSwitch(settings.WallpaperLockModFeed);}
     internal IReadOnlyList<WallpaperMonitor> Monitors()=>monitors??=desktop.Monitors();
     internal bool EngineReady=>engine.IsReady(EnginePath);
+    // A scene MayBi can play itself, without Wallpaper Engine running.
+    internal bool SceneReady(WallpaperEntry entry)
+    {
+        if(entry.Kind!="Engine"||ResolveSceneHost().Length==0)return false;
+        try{return WallpaperLibraryService.PackagePath(entry).Length>0;}
+        catch(Exception ex) when(ex is IOException or InvalidDataException or JsonException or UnauthorizedAccessException){return false;}
+    }
     internal bool EngineInstalled=>engine.Available(EnginePath);
     internal string ResolveSceneHost(string? configuredPath=null)=>WallpaperSceneHost.Resolve(configuredPath??settings.WallpaperSceneHostPath,AppContext.BaseDirectory);
     internal string ResolveSceneAssets(string? configuredPath=null,string? enginePath=null)
@@ -386,11 +406,11 @@ internal sealed class WallpaperController:IDisposable
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MayBi");
             string key=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(directory.ToUpperInvariant()+"\n"+monitor.Id)));
             string relativeFile=Path.GetRelativePath(directory,file).Replace('\\','/');
-            surface=desktop.CreateWeb(directory,relativeFile,Path.Combine(root,"web-wallpaper-runtime",key),monitor,assignment.Volume,
+            surface=desktop.CreateWeb(directory,relativeFile,Path.Combine(root,"web-wallpaper-runtime",key),monitor,Loudness(assignment),
                 WebProperties(ReadProperties(entry),assignment.Properties),Failed);
         }
         else if(entry.Kind=="Image")surface=desktop.CreateParallax(AdjustedImage(entry,assignment),monitor,assignment.Placement,ParallaxOptions.From(settings),Failed);
-        else surface=desktop.CreateVideo(entry.Path,monitor,assignment.Placement,assignment.Volume,Failed);
+        else surface=desktop.CreateVideo(entry.Path,monitor,assignment.Placement,Loudness(assignment),Failed);
         try{ConfigureSurface(surface,assignment);}catch{surface.Dispose();throw;}
         Retire(monitor.Id,surface);videos[monitor.Id]=new(entry,assignment,monitor,surface){ProgressAt=Clock()};UpdateLockFeed();
     }
@@ -537,9 +557,19 @@ internal sealed class WallpaperController:IDisposable
         if(double.IsNaN(video.LastPosition)||snapshot.PositionSeconds!=video.LastPosition){video.LastPosition=snapshot.PositionSeconds;video.ProgressAt=now;return false;}
         return now-video.ProgressAt>=StallLimit;
     }
+    // The wallpaper's own volume, the common volume of all wallpapers, and room for other sound.
+    private double Loudness(WallpaperAssignment assignment)=>assignment.Volume*settings.WallpaperVolume/100d*audioPolicy.Factor;
+    private void MakeRoomForOtherSound()
+    {
+        string mode=settings.WallpaperOtherAudio;
+        // Other programs are listened to only while a wallpaper that makes sound is playing.
+        bool audible=mode!="Keep"&&settings.WallpaperVolume>0&&videos.Values.Any(video=>video.Assignment.Volume>0&&video.PauseReason.Length==0&&video.Surface.IsOpened);
+        if(!audioPolicy.Update(mode,audible?desktop.OtherAudio():null,audible,Clock()))return;
+        foreach(var video in videos.Values)video.Surface.Configure(video.Assignment.Placement,Loudness(video.Assignment));
+    }
     private void ConfigureSurface(IVideoWallpaper surface,WallpaperAssignment assignment)
     {
-        surface.Configure(assignment.Placement,assignment.Volume);
+        surface.Configure(assignment.Placement,Loudness(assignment));
         surface.ConfigureAppearance(assignment.Brightness,assignment.Blur,assignment.Speed);
         surface.ConfigureParallax(ParallaxOptions.From(settings));
     }
@@ -555,14 +585,17 @@ internal sealed class WallpaperController:IDisposable
         if(native.Any(a=>a!=null))
         {
             if(native.Any(a=>a==null))throw new InvalidOperationException(Localization.Text("Apply this scene to the selected display first."));
-            var validated=WallpaperEngineClient.Validate(values,ReadProperties(entry));
+            var author=ReadProperties(entry);
+            var validated=WallpaperEngineClient.Validate(values,author);
+            bool reopened=false;
             foreach(var monitor in selected)
             {
                 var previous=native.First(a=>a!.Monitor==monitor.Id)!;
                 var replacement=CopyPreferences(previous);replacement.NativeSceneApproved=true;replacement.Properties=new(validated);
-                OpenVideo(entry,replacement,monitor,sceneSettings:new SceneSettings());
+                if(UpdateLiveScene(entry,previous,replacement,monitor,author))continue;
+                OpenVideo(entry,replacement,monitor,sceneSettings:new SceneSettings());reopened=true;
             }
-            Status=SceneStatus(entry,selected)??"Scene is loading in MayBi.";Tick();Changed?.Invoke();return;
+            Status=SceneStatus(entry,selected)??(reopened?"Scene is loading in MayBi.":"Wallpaper applied.");Tick();Changed?.Invoke();return;
         }
         bool web=entry.Kind=="Web";
         if(!web&&(entry.Kind!="Engine"||!EngineReady))throw new InvalidOperationException(Localization.Text("Start the installed Wallpaper Engine first."));
@@ -582,6 +615,33 @@ internal sealed class WallpaperController:IDisposable
             assignment.Properties=new(valid);Remember(assignment);
         }
         Status=web?"Web wallpaper settings applied.":"Wallpaper property request sent to Wallpaper Engine.";Changed?.Invoke();
+    }
+    // Hands the changed properties to a scene that is already playing, so it neither restarts its
+    // animation nor shows a still. A paused or not yet started scene is reopened as before.
+    private bool UpdateLiveScene(WallpaperEntry entry,WallpaperAssignment previous,WallpaperAssignment replacement,
+        WallpaperMonitor monitor,IReadOnlyList<WallpaperProperty> author)
+    {
+        if(pendingScenes.ContainsKey(monitor.Id)||sceneFailures.ContainsKey(monitor.Id)||!settings.WallpaperEnabled||
+            !videos.TryGetValue(monitor.Id,out var active)||active.Entry.Id!=entry.Id||active.PauseReason.Length>0||
+            !active.Surface.Alive||active.Surface is not ISceneWallpaperSurface surface)return false;
+        // A property that went back to the author's value has to be sent too.
+        var changed=new Dictionary<string,JsonElement>(StringComparer.Ordinal);
+        foreach(var property in author)
+        {
+            var before=previous.Properties.TryGetValue(property.Key,out var old)?old:property.Value;
+            var after=replacement.Properties.TryGetValue(property.Key,out var next)?next:property.Value;
+            if(before.GetRawText()!=after.GetRawText())changed[property.Key]=after.Clone();
+        }
+        if(changed.Count>0&&!surface.TryUpdateProperties(changed,()=>ReloadScene(monitor.Id,surface)))return false;
+        videos[monitor.Id]=active with{Assignment=replacement};
+        SaveAssignment(replacement);UpdateLockFeed();
+        return true;
+    }
+    private void ReloadScene(string monitor,IVideoWallpaper surface)
+    {
+        if(disposed||!videos.TryGetValue(monitor,out var active)||active.Surface!=surface)return;
+        try{OpenVideo(active.Entry,active.Assignment,active.Monitor);Status="Scene is loading in MayBi.";Tick();Changed?.Invoke();}
+        catch(Exception ex){Fail(ex);}
     }
     internal static IReadOnlyList<WallpaperProperty> ReadProperties(WallpaperEntry entry)=>
         Path.GetExtension(entry.Path).Equals(".json",StringComparison.OrdinalIgnoreCase)?WallpaperEngineClient.ReadProperties(entry.Path):Array.Empty<WallpaperProperty>();
@@ -668,14 +728,16 @@ internal sealed class WallpaperController:IDisposable
                 .DistinctBy(monitor=>monitor.Id,StringComparer.OrdinalIgnoreCase).ToArray();
             // Under the lock screen the desktop is not visible anyway; windows behind it must not pause the frames the lock asks for.
             bool coverageOn=!suspended&&!presentationHold&&!lockDemand;
-            var covered=desktop.CoverageForDisplays(watched,coverageOn&&settings.WallpaperPauseFullscreen,coverageOn&&settings.WallpaperPauseMaximized);
+            var covered=Coverage(watched,coverageOn&&settings.WallpaperPauseFullscreen,coverageOn&&settings.WallpaperPauseMaximized);
             var shared=covered.Values.FirstOrDefault(x=>x.Covered);
+            var game=coverageOn&&settings.WallpaperPauseGames?GameScreen():null;
             bool promotedScene=false;
             void PauseForPolicy(ActiveVideo video,bool loading=false)
             {
                 var covering=settings.WallpaperPausePerMonitor?covered[video.Monitor.Id]:shared;
+                bool gameHere=game is {} screen&&(!settings.WallpaperPausePerMonitor||screen.IsEmpty||screen==video.Monitor.Bounds);
                 bool parallaxBattery=video.Entry.Kind=="Image"&&settings.WallpaperParallaxPauseBattery&&desktop.OnBattery;
-                video.PauseReason=manualPause?"Manual":systemSuspended?"SystemSuspended":disconnected?"SessionDisconnected":pauseForLock?"SessionLocked":battery||parallaxBattery?"Battery":video.Entry.Kind=="Image"&&settings.ReduceMotion?"ReduceMotion":covering?.Covered==true?covering.Reason:busy&&!loading&&!lockDemand?"Busy":"";
+                video.PauseReason=manualPause?"Manual":systemSuspended?"SystemSuspended":disconnected?"SessionDisconnected":pauseForLock?"SessionLocked":battery||parallaxBattery?"Battery":video.Entry.Kind=="Image"&&settings.ReduceMotion?"ReduceMotion":covering?.Covered==true?covering.Reason:gameHere?"Game":busy&&!loading&&!lockDemand?"Busy":"";
                 video.CoveringProcessId=covering?.Covered==true?covering.ProcessId:0;
                 if(!loading&&sceneFailures.ContainsKey(video.Monitor.Id))video.PauseReason="SceneFallback";
                 video.Surface.SetPaused(video.PauseReason.Length>0);
@@ -718,6 +780,7 @@ internal sealed class WallpaperController:IDisposable
                 try{Promote(scene);promotedScene=true;}
                 catch(Exception ex){ClosePendingScene(monitor);Fail(ex);}
             }
+            MakeRoomForOtherSound();
             UpdatePlaybackStatus(promotedScene);WriteRuntimeStatus();
             ConfigureMonitoring();
         }catch(Exception ex){Fail(ex);}
@@ -760,7 +823,7 @@ internal sealed class WallpaperController:IDisposable
     private void ConfigureMonitoring()
     {
         bool needed=NeedsTick&&!disposed;
-        if(needed){if(!timer.IsEnabled)timer.Start();if(!systemEvents){SystemEvents.DisplaySettingsChanged+=DisplaysChanged;SystemEvents.SessionSwitch+=SessionChanged;SystemEvents.PowerModeChanged+=PowerChanged;systemEvents=true;}}
+        if(needed){if(!timer.IsEnabled)timer.Start();if(!systemEvents){SystemEvents.DisplaySettingsChanged+=DisplaysChanged;SystemEvents.SessionSwitch+=SessionChanged;SystemEvents.PowerModeChanged+=PowerChanged;systemEvents=true;ReadSessionLock();}}
         else{timer.Stop();if(systemEvents){SystemEvents.DisplaySettingsChanged-=DisplaysChanged;SystemEvents.SessionSwitch-=SessionChanged;SystemEvents.PowerModeChanged-=PowerChanged;systemEvents=false;}UpdatePlaybackStatus();WriteRuntimeStatus();}
     }
     private void UpdatePlaybackStatus(bool scenePromoted=false)
@@ -774,6 +837,7 @@ internal sealed class WallpaperController:IDisposable
             value=videos.Values.All(v=>v.PauseReason.Length==0)?opened?"Animated wallpapers are playing in MayBi.":"Animated wallpapers are loading in MayBi.":
                 videos.Values.Any(v=>v.PauseReason.Length==0)?"Animated wallpapers are paused on covered displays.":"Animated wallpapers are paused in MayBi.";
         if(videos.Count>0&&videos.Values.All(v=>v.PauseReason=="Busy"))value="Animated wallpapers are paused while the computer is busy.";
+        if(videos.Count>0&&videos.Values.All(v=>v.PauseReason=="Game"))value="Animated wallpapers are paused during the game.";
         if(videos.Values.Any(v=>v.PauseReason=="SystemSuspended"))value="Animated wallpapers are paused while Windows sleeps.";
         else if(videos.Values.Any(v=>v.PauseReason=="SessionDisconnected"))value="Animated wallpapers are paused while the Windows session is disconnected.";
         bool loaded=(Status is "Video is loading. Windows codec support depends on the file." or "Web wallpaper is loading." or "Scene is loading in MayBi." or RestoringStatus)&&pendingScenes.Count==0&&recoveries.Count==0&&opened;
@@ -801,6 +865,14 @@ internal sealed class WallpaperController:IDisposable
     }
 
     private void DisplaysChanged(object? sender,EventArgs args)=>timer.Dispatcher.BeginInvoke(()=>{if(!disposed)try{RefreshDisplays();}catch(Exception ex){Fail(ex);}});
+    // Lock and unlock arrive only while MayBi listens. Whenever it starts listening again, Windows is asked
+    // for the real state, so a wallpaper started after an unlock it never heard of plays instead of
+    // staying paused as "locked" (and one started under the lock waits for the unlock).
+    private void ReadSessionLock()
+    {
+        if(desktop is not WallpaperDesktop)return;
+        if(SessionLockState.Read() is {} now)locked=now;
+    }
     internal void HandleSessionChange(SessionSwitchReason reason)
     {
         if(disposed)return;
@@ -831,5 +903,32 @@ internal sealed class WallpaperController:IDisposable
     private void ClosePendingScene(string monitor){if(pendingScenes.Remove(monitor,out var pending))pending.Video.Surface.Dispose();}
     private void CloseVideos(){foreach(var id in sceneFailures.Keys.ToArray())ClearSceneFailure(id);recoveries.Clear();recoveryHistory.Clear();foreach(var id in pendingScenes.Keys.ToArray())ClosePendingScene(id);foreach(var video in videos.Values)video.Surface.Dispose();videos.Clear();ReleaseRetired(all:true);UpdateLockFeed();ConfigureMonitoring();UpdatePlaybackStatus();WriteRuntimeStatus();}
     private void Fail(Exception ex){log(ex);Status=ex.Message;Changed?.Invoke();}
-    public void Dispose(){if(disposed)return;disposed=true;CloseVideos();CloseLockFeed();runtimeStatusWriter?.Complete();}
+    public void Dispose(){if(disposed)return;disposed=true;CloseVideos();CloseLockFeed();runtimeStatusWriter?.Complete();windowChanges?.Dispose();windowChanges=null;}
+
+    // Walking every window each second costs the most while a live wallpaper plays. The real desktop
+    // reuses the last answer while no window has appeared, moved, changed state or come to the front.
+    private WindowChangeSignal? windowChanges;
+    private bool windowChangesTried;
+    private IReadOnlyDictionary<string,WallpaperCoverage>? lastCoverage;
+    private long lastCoverageVersion=-1;
+    private string lastCoverageKey="";
+    private DateTime lastCoverageAt=DateTime.MinValue;
+    private IReadOnlyDictionary<string,WallpaperCoverage> Coverage(IReadOnlyList<WallpaperMonitor> monitors,bool fullscreen,bool maximized)
+    {
+        if(!fullscreen&&!maximized||monitors.Count==0)return desktop.CoverageForDisplays(monitors,fullscreen,maximized);
+        if(!windowChangesTried&&desktop is WallpaperDesktop)
+        {
+            windowChangesTried=true;
+            try{windowChanges=new WindowChangeSignal();if(!windowChanges.Live){windowChanges.Dispose();windowChanges=null;}}
+            catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException){windowChanges=null;}
+        }
+        string key=fullscreen+"|"+maximized+"|"+string.Join(";",monitors.Select(monitor=>monitor.Id+"@"+monitor.Bounds));
+        var now=DateTime.UtcNow;
+        if(lastCoverage!=null&&windowChanges is {} signal&&CoverageReuse.Allowed(signal.Live,signal.Version,lastCoverageVersion,key,lastCoverageKey,now,lastCoverageAt))
+            return lastCoverage;
+        long version=windowChanges?.Version??-1;
+        var result=desktop.CoverageForDisplays(monitors,fullscreen,maximized);
+        lastCoverage=result;lastCoverageVersion=version;lastCoverageKey=key;lastCoverageAt=now;
+        return result;
+    }
 }

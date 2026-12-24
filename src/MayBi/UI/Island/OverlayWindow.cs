@@ -61,7 +61,7 @@ public sealed partial class OverlayWindow : StableWindow
         compact=new Button{Content=header,Padding=new(14,0,14,0),Margin=new(0),Background=Brushes.Transparent,BorderThickness=new(0),HorizontalContentAlignment=HorizontalAlignment.Stretch,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top};
 UI.LocalizedName(compact,"Open or close island");compact.ToolTip=Localization.Text("Click to open · Esc to close");
         Motion.Button(compact);
-        compact.Click+=(_,_)=> {if(app.Notifications.Current!=null && !expanded){OpenNotice();return;}if(expanded)Collapse();else{LeaveAssistantPanel();Reveal();}};
+        compact.Click+=(_,_)=> {if(app.Notifications.Current!=null && !expanded && !NoticeWindowOpen){OpenNotice();return;}if(expanded)Collapse();else{LeaveAssistantPanel();Reveal();}};
         scroll=UI.Scroll(body);scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;scroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;scroll.VerticalAlignment=VerticalAlignment.Top;scroll.HorizontalAlignment=HorizontalAlignment.Center;scroll.Visibility=Visibility.Collapsed;scroll.Opacity=0;scroll.RenderTransform=bodySlide;
         root.RenderTransform=tuckSlide;root.MouseLeftButtonDown+=(_,e)=>{if(TuckRequested && !expanded && e.OriginalSource==surface){Reveal();e.Handled=true;}};root.Children.Add(surface);root.Children.Add(visuals);visuals.Children.Add(compact);visuals.Children.Add(scroll);dockHost.Children.Add(root);dockHost.Clip=dockBoundary;Content=dockHost;
         InitializeAssistantIsland(header);InitializeActionHints();InitializeProgressIsland(header);InitializePrivacyDot(header);Grid.SetColumnSpan(idleDate,header.ColumnDefinitions.Count);header.Children.Add(idleDate);idleDockReady=true;InitializeDockEditing();InitializeIslandSparkWalk();
@@ -161,7 +161,7 @@ UI.LocalizedName(volume,"Windows volume");volume.Margin=new(12,0,10,0);mute=Icon
                     var shortcuts=new WrapPanel();foreach(var shortcut in app.Settings.Shortcuts){var button=LaunchButton(shortcut);shortcuts.Children.Add(button);}card=UI.Card(Localization.Text("Quick launch"),UI.CaptionButton("Search commands  ·  Ctrl+K",()=>ShowCommands()),shortcuts);break;
                 case "tools":card=UI.Card(Localization.Text("Tools"),BuildToolsPage());break;
                 case "quick-access":card=UI.Card(null,BuildQuickAccessPage(false));break;
-                default:if(Settings.ToolNames.ContainsKey(widget.Id)){string toolId=widget.Id;card=UI.Card(Settings.ToolNames[toolId],UI.Button(Localization.Text("Open ")+Settings.ToolNames[toolId],()=>ShowTools(toolId)));}else continue;break;
+                default:if(Settings.ToolNames.ContainsKey(widget.Id)){string toolId=widget.Id;card=UI.Card(Localization.Text(Settings.ToolNames[toolId]),UI.Button(Localization.Text("Open ")+Localization.Text(Settings.ToolNames[toolId]),()=>ShowTools(toolId)));}else continue;break;
             }
             IslandPanelPresentation.SizeClassicCard(card,widget.Id,bodyWidth);
             widgets.Children.Add(card);
@@ -212,7 +212,7 @@ UI.LocalizedName(volume,"Windows volume");volume.Margin=new(12,0,10,0);mute=Icon
         Collapse();userHidden=!show;
         visibilityOverride=show?lastExternalForeground:IntPtr.Zero;revealOverride=false;
         environmentHidden=false;SetTucked(false);
-        app.Previews?.SetHidden(!show);if(!show){app.HideAssistant();HideVolumeFeedback();}if(show&&!gameSuppressed){Show();Position();}else Hide();
+        app.Previews?.SetHidden(!show);if(!show){app.HideAssistant();HideVolumeFeedback();noticeWindow?.Dismiss();}if(show&&!gameSuppressed){Show();Position();}else Hide();
     }
     private IntPtr visibilityOverride,lastExternalForeground;
     private IntPtr RememberExternalForeground()

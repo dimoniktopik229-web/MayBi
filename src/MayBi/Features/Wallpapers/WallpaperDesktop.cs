@@ -25,6 +25,11 @@ internal interface IVideoWallpaper:IDisposable
     void ConfigureAppearance(double brightness,double blur,double speed=1){}
     void ConfigureParallax(ParallaxOptions options){}
 }
+internal interface ISceneWallpaperSurface:IVideoWallpaper
+{
+    // Changes scene properties while it keeps playing. False means the caller has to reopen the scene.
+    bool TryUpdateProperties(IReadOnlyDictionary<string,JsonElement> changed,Action reload);
+}
 internal interface IWebWallpaperSurface:IVideoWallpaper
 {
     void SetProperties(IReadOnlyDictionary<string,JsonElement> properties);
@@ -47,12 +52,16 @@ internal interface IWallpaperDesktop
     bool OnBattery {get;}
     // Busiest of CPU and GPU, 0–100, or null while unknown. Read only when the busy pause is on.
     double? Load()=>null;
+    // Whether another program is playing sound, or null while unknown. Read only when the wallpaper should make room for it.
+    bool? OtherAudio()=>null;
 }
 
 internal sealed class WallpaperDesktop:IWallpaperDesktop
 {
     private readonly WallpaperLoadSampler load=new();
     public double? Load()=>load.Read();
+    private readonly OtherAudioSampler audio=new();
+    public bool? OtherAudio()=>audio.Read();
     public bool OnBattery=>System.Windows.SystemParameters.PowerLineStatus==System.Windows.PowerLineStatus.Offline;
     public IReadOnlyList<WallpaperMonitor> Monitors()
     {

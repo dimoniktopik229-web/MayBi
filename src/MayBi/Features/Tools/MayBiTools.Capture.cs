@@ -78,12 +78,14 @@ internal sealed partial class MayBiTools
         UI.LocalizedName(box, name); box.SelectionChanged += (_, _) => { if (box.SelectedIndex >= 0) change(box.SelectedIndex); }; return box;
     }
     private void CaptureSave() { App.ChangeSettings(); }
+    // For values that belong to a set: the chosen set remembers them too.
+    private void CaptureKeep() { CapturePresets.Keep(App.Settings); CaptureSave(); }
     private FrameworkElement RecordingPage(ToolPageNavigation? navigation = null)
     {
         bool compact = navigation != null;
         var p = new StackPanel(); var options = new StackPanel(); bool alive = true; int sourceRequest = 0;
         options.Children.Add(CaptureText("Recording source", 13));
-        var kind = CaptureChoice("Recording source", new[] { "Display", "Window", "Area" }, captureSource?.Window != IntPtr.Zero && captureSource != null ? 1 : captureSource?.Display == null && captureSource != null ? 2 : 0, _ => { });
+        var kind = CaptureChoice("Recording source", new[] { "Display", "Window", "Area" }, captureSource == null ? Math.Max(0, Array.IndexOf(CapturePresets.Sources, App.Settings.CaptureSourceKind)) : captureSource.Window != IntPtr.Zero ? 1 : captureSource?.Display == null && captureSource != null ? 2 : 0, _ => { });
         var available = new ComboBox { MinHeight = 32, Margin = new(0, 2, 0, 5) }; UI.LocalizedName(available, "Choose a display or window");
         var choose = CaptureButton("Select an area…", async () => await ChooseRecordingRegion(navigation));
         var sourceStatus = CaptureText("", 11, true);
@@ -108,7 +110,7 @@ internal sealed partial class MayBiTools
             finally { if (alive && request == sourceRequest) { available.IsEnabled = true; UpdateCaptureState(); } }
         }
         available.SelectionChanged += (_, _) => { if (available.SelectedItem is CaptureSource selected) captureSource = selected; UpdateCaptureState(); };
-        kind.SelectionChanged += async (_, _) => { captureSource = null; await Sources(); };
+        kind.SelectionChanged += async (_, _) => { captureSource = null; if (kind.SelectedIndex >= 0) App.Settings.CaptureSourceKind = CapturePresets.Sources[kind.SelectedIndex]; CaptureKeep(); await Sources(); };
         var refreshSources = CaptureButton("Refresh sources", async () => await Sources());
         if (compact)
         {
@@ -122,8 +124,8 @@ internal sealed partial class MayBiTools
         }
         var s = App.Settings;
         options.Children.Add(CaptureText("Quality", 13));
-        options.Children.Add(CaptureChoice("Recording resolution", new[] { "Source resolution", "720p · smaller file" }, s.CaptureRecording720p ? 1 : 0, n => { s.CaptureRecording720p = n == 1; CaptureSave(); }));
-        var frameRate = CaptureChoice("Recording frame rate", new[] { "30 fps", "60 fps" }, s.CaptureRecordingFps == 60 ? 1 : 0, n => { s.CaptureRecordingFps = n == 1 ? 60 : 30; CaptureSave(); });
+        options.Children.Add(CaptureChoice("Recording resolution", new[] { "Source resolution", "720p · smaller file" }, s.CaptureRecording720p ? 1 : 0, n => { s.CaptureRecording720p = n == 1; CaptureKeep(); }));
+        var frameRate = CaptureChoice("Recording frame rate", new[] { "24 fps", "30 fps", "60 fps" }, Array.IndexOf(CapturePresets.Rates, CapturePresets.Rate(s.CaptureRecordingFps)), n => { s.CaptureRecordingFps = CapturePresets.Rates[n]; CaptureKeep(); });
         var countdown = CaptureChoice("Recording countdown", new[] { "3 second countdown", "No countdown" }, s.CaptureRecordingCountdown == 0 ? 1 : 0, n => { s.CaptureRecordingCountdown = n == 1 ? 0 : 3; CaptureSave(); });
         if (compact)
         {
@@ -149,7 +151,7 @@ internal sealed partial class MayBiTools
         CheckBox Audio(string label, bool value, Action<bool> changed)
         {
             var box = new CheckBox { Content = Localization.Text(label), IsChecked = value, Margin = new(0, 4, 0, 6) }; UI.LocalizedName(box, label);
-            box.Click += (_, _) => { changed(box.IsChecked == true); CaptureSave(); }; return box;
+            box.Click += (_, _) => { changed(box.IsChecked == true); CaptureKeep(); }; return box;
         }
         options.Children.Add(PrimaryRow(compact, Audio("System sound", s.CaptureRecordingSystemAudio, v => s.CaptureRecordingSystemAudio = v),
             Audio("Microphone", s.CaptureRecordingMicrophone, v => s.CaptureRecordingMicrophone = v)));
@@ -215,7 +217,7 @@ internal sealed partial class MayBiTools
         }
         Navigate(navigation, "tools-record");
     }
-    private async Task StartRecording(ToolPageNavigation? navigation = null)
+    private async Task StartRecording(ToolPageNavigation? navigation = null, bool toFolder = false)
     {
         if (captureBusy || captureStopping || captureRecorder?.IsRecording == true || captureSource == null || MicrophoneProbeBusy) return;
         if (App.DiagnosticMode) { captureStatus = "Capture is disabled in visual diagnostics."; UpdateCaptureState(); return; }
@@ -223,7 +225,7 @@ internal sealed partial class MayBiTools
         string folder = string.IsNullOrWhiteSpace(s.CaptureRecordingFolder) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "MayBi") : s.CaptureRecordingFolder;
         try
         {
-            if (!s.CaptureRecordingAutoSave)
+            if (!s.CaptureRecordingAutoSave && !toFolder)
             {
                 using var suspension = navigation?.SuspendForPicker();
                 var dialog = new SaveFileDialog { Title = Localization.Text("Save screen recording"), Filter = "MP4|*.mp4", DefaultExt = ".mp4", FileName = "MayBi-" + DateTime.Now.ToString("yyyy-MM-dd-HHmmss") + ".mp4", InitialDirectory = Directory.Exists(folder) ? folder : Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), OverwritePrompt = true };
@@ -231,7 +233,7 @@ internal sealed partial class MayBiTools
             }
             else { Directory.CreateDirectory(folder); path = Path.Combine(folder, "MayBi-" + DateTime.Now.ToString("yyyy-MM-dd-HHmmss-fff") + ".mp4"); }
             s.NormalizeCaptureExpansion();
-            var source = captureSource; var options = new CaptureRecordingOptions(s.CaptureRecording720p, s.CaptureRecordingFps, s.CaptureRecordingSystemAudio, s.CaptureRecordingMicrophone, s.CaptureQuality, s.CaptureBitrateMbps, s.CaptureCodec, s.CaptureSystemEndpoint, s.CaptureMicrophoneEndpoint, s.CaptureMaximumHeight);
+            var source = captureSource; var options = new CaptureRecordingOptions(s.CaptureRecording720p, s.CaptureRecordingFps, s.CaptureRecordingSystemAudio, s.CaptureRecordingMicrophone, s.CaptureQuality, s.CaptureBitrateMbps, s.CaptureCodec, s.CaptureSystemEndpoint, s.CaptureMicrophoneEndpoint, s.CaptureMaximumHeight, s.CaptureRecordingPointer, s.CaptureMicrophoneMode == "Auto", s.CaptureMicrophoneVolume);
             captureBusy = true; captureCountdown?.Dispose(); captureCountdown = new(); var token = captureCountdown.Token; UpdateCaptureState();
             for (int n = s.CaptureRecordingCountdown == 0 ? 0 : 3; n > 0; n--)
             {

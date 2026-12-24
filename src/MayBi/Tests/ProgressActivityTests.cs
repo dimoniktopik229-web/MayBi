@@ -144,7 +144,8 @@ internal static class ProgressActivityTests
                         """,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero)==0,"The synthetic WAL fixture must be writable.");
                     File.WriteAllBytes(partial,new byte[55]);File.WriteAllBytes(failed,new byte[15]);File.WriteAllBytes(cancelled,new byte[12]);File.WriteAllBytes(unknown,new byte[12]);
                     int reads=0;
-                    using var source=new BrowserDownloads(folder.FullName,()=>{},()=>{reads++;return new[]{history};});
+                    var arrived=new System.Collections.Generic.List<string>();
+                    using var source=new BrowserDownloads(folder.FullName,()=>{},()=>{reads++;return new[]{history};},arrived:arrived.Add);
                     var now=DateTimeOffset.UtcNow;var first=source.Poll(now);
                     Assert(first.Single(o=>o.Path==partial) is {Done:55,Total:100,Fraction:.55});
                     Assert(first.Single(o=>o.Path==failed).State==ProgressOperationState.Failed);
@@ -154,6 +155,7 @@ internal static class ProgressActivityTests
                     Assert(source.Poll(now.AddMilliseconds(500)).Single(o=>o.Path==partial) is {Done:100,Fraction:1}&&reads==1,"History stays throttled and the file length is capped at the total.");
                     File.Move(partial,final);File.Delete(unknown);
                     Assert(source.Poll(now.AddSeconds(2)).Single() is {State:ProgressOperationState.Cancelled,Path:var dropped}&&dropped==unknown&&!source.Active&&reads==1);
+                    Assert(arrived.Count==1&&arrived[0]==final);
                 }
                 finally{CloseTestDatabase(db);}
             }

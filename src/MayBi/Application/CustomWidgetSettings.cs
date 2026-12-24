@@ -17,6 +17,10 @@ public sealed class CustomWidgetDefinition
     public string ClickAction { get; set; } = "";
     public bool Compact { get; set; }
     public string Style { get; set; } = "Standard";
+    // Empty: the card follows the panel theme as before. Otherwise one of WidgetLook.Backgrounds,
+    // and the text takes TextColor, one of WidgetLook.TextColors.
+    public string Background { get; set; } = "";
+    public string TextColor { get; set; } = "White";
     public bool Enabled { get; set; } = true;
     public bool AutoHide { get; set; } = true;
     public string Presentation { get; set; } = "Fill";
@@ -66,6 +70,8 @@ public sealed partial class Settings
             if(!CustomWidgetCatalog.Actions.Any(x=>x.Id==card.ClickAction))card.ClickAction="";
             if (!CustomWidgetCatalog.Tints.Contains(card.Tint)) card.Tint = "Neutral";
             card.Style=WidgetPresentation.CustomStyle(card.Style);
+            if(!WidgetLook.Backgrounds.Contains(card.Background))card.Background="";
+            if(!WidgetLook.TextColors.Contains(card.TextColor))card.TextColor="White";
             card.Presentation=WidgetPresentation.Meter(card.Presentation);card.ShowWhen=WidgetPresentation.DesktopMode(card.ShowWhen);
             card.Position ??= new(); card.Position.Monitor ??= "";
             card.Position.X = double.IsFinite(card.Position.X) ? Math.Clamp(card.Position.X, 0, 1) : .85;

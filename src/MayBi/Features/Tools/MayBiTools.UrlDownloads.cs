@@ -17,7 +17,7 @@ internal sealed partial class MayBiTools
             App.Progress?.UpdateMayBi(snapshot);
             if(snapshot.State=="completed"&&snapshot.Path is {} path)
             {
-                App.PetEvent(PetCue.Download);RecordLocalActivity("download-arrived");
+                App.PetEvent(PetCue.Download);RecordLocalActivity("download-arrived");AddDownload("MayBi",path);
                 App.PostNotice(new("downloads",Localization.Text("Download ready"),Localization.Text("MayBi download"),new[]{path}));
             }
         });

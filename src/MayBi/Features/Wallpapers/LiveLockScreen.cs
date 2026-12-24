@@ -100,7 +100,13 @@ internal sealed class LiveLockScreen:IDisposable
         if(windows.Count==0){wallpapers.PresentationHold=false;return;}
         windows[0].Activate();windows[0].Focus();Keyboard.Focus(windows[0]);
         ClockTick();clockTimer.Start();SettingsChanged();
-        if(settings.WallpaperLiveLockSyncFrame)SyncLockScreenFrame(surfaces.FirstOrDefault(s=>s.Monitor.Primary)??surfaces[0]);
+        if(settings.WallpaperLiveLockSyncFrame)
+        {
+            var primary=surfaces.FirstOrDefault(s=>s.Monitor.Primary)??surfaces[0];
+            // Windows keeps the last picture, so it is written again only when the wallpaper itself changed.
+            string key=LockFrameKey(primary);
+            if(key!=syncedFrame){syncedFrame=key;SyncLockScreenFrame(primary);}
+        }
         Changed?.Invoke();
     }
 
@@ -177,6 +183,9 @@ internal sealed class LiveLockScreen:IDisposable
         // MayBi's own topmost island can be raised later; keep the lock surface above it.
         foreach(var window in windows)Native.KeepOnTop(new WindowInteropHelper(window).Handle);
     }
+
+    private string syncedFrame="";
+    internal static string LockFrameKey(LiveLockSurface surface)=>surface.Entry is {} entry?entry.Id+"|"+entry.Path+"|"+surface.Placement+"|"+surface.Monitor.Id:"";
 
     private void SyncLockScreenFrame(LiveLockSurface surface)
     {

@@ -41,8 +41,22 @@ public sealed partial class OverlayWindow
     private readonly Ellipse sparkDeskDot=new(){Width=6,Height=6,IsHitTestVisible=false,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,
         Fill=new SolidColorBrush(Color.FromRgb(0xFF,0xC8,0x6F)),Effect=new DropShadowEffect{Color=Color.FromRgb(0xFF,0xC8,0x6F),BlurRadius=9,ShadowDepth=0,Opacity=.9}};
     internal bool SparkDesktopAway=>sparkDeskStep!=SparkDeskStep.Home;
+    // Diagnostics only: a recorded outing in isolated runs, with a fixture dock.
+    private bool sparkDeskDiagnostic;
+    private MayDockCoordinator? sparkDeskDockSource;
+    internal string SparkDesktopPhase=>sparkDeskStep==SparkDeskStep.Home?"home":sparkDeskStep==SparkDeskStep.Hop?(sparkDeskHopHome?"hop:home":"hop:"+sparkDeskPerch.ToString().ToLowerInvariant()):
+        (sparkDeskStep==SparkDeskStep.Walk?"walk:":"rest:")+sparkDeskPerch.ToString().ToLowerInvariant()+(sparkDeskStartled?":startled":"");
+    internal Point? DiagnosticSparkDesktopHome=>SparkDeskHome();
+    internal bool DiagnosticSparkDesktopWouldStart=>SparkDeskAllowed&&SparkDeskSafe&&!SparkDeskFullscreenForeground();
+    internal bool DiagnosticSparkDesktopOuting(IReadOnlyList<SparkVisit> plan,MayDockCoordinator? dock)
+    {
+        if(!DiagnosticRun)return false;
+        sparkDeskDiagnostic=true;sparkDeskDockSource=dock;
+        if(SparkDesktopAway||!DiagnosticSparkDesktopWouldStart)return false;
+        return SparkDeskGoOut(plan);
+    }
 
-    private bool SparkDeskAllowed=>app.Settings.PetCharacter=="Spark"&&app.Settings.PetSparkWalks&&!app.Settings.ReduceMotion&&!app.Settings.PetEditorReduceMotion&&Motion.Enabled&&!DiagnosticRun;
+    private bool SparkDeskAllowed=>app.Settings.PetCharacter=="Spark"&&app.Settings.PetSparkWalks&&!app.Settings.ReduceMotion&&!app.Settings.PetEditorReduceMotion&&Motion.Enabled&&(!DiagnosticRun||sparkDeskDiagnostic);
     private bool SparkDeskSafe=>IsVisible&&!app.WindowsSessionLocked&&!userHidden&&!environmentHidden&&!TuckRequested&&!dockEditing&&!app.GameForegroundPaused&&!app.Settings.VideoModeEnabled;
     private bool SparkDeskCanStart=>SparkDeskAllowed&&SparkDeskSafe&&closedAssistant.IsVisible&&!closedAssistant.Asleep&&!expanded&&!peeking&&!assistantOpen&&!assistantPeeking&&!sparkWalkActive&&app.Assistant.State==AssistantState.Idle&&PetIdleInput.Seconds()>=3&&!SparkDeskFullscreenForeground();
     private double SparkDeskScale=>VisualTreeHelper.GetDpi(this).DpiScaleX;
@@ -84,13 +98,13 @@ public sealed partial class OverlayWindow
         return true;
     }
 
-    private bool SparkDeskGoOut()
+    private bool SparkDeskGoOut(IReadOnlyList<SparkVisit>? plan=null)
     {
         sparkDeskScreen=Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle);
         var home=SparkDeskHome();if(home==null)return false;
         var window=SparkDeskPickWindow();
         bool dock=SparkDeskLine(SparkPerchKind.Dock,true)!=null;
-        sparkDeskVisits=SparkDesktopWalk.Plan(window!=IntPtr.Zero,dock,sparkDeskRandom);
+        sparkDeskVisits=plan??SparkDesktopWalk.Plan(window!=IntPtr.Zero,dock,sparkDeskRandom);
         if(sparkDeskVisits.Count==0)return false;
         sparkDeskWindow=window;sparkDeskWindowOk=window!=IntPtr.Zero;
         if(sparkDesk==null)
@@ -318,7 +332,7 @@ public sealed partial class OverlayWindow
         double scale=SparkDeskScale;var screen=sparkDeskScreen;if(screen==null)return null;
         if(kind==SparkPerchKind.Dock)
         {
-            var bar=app.DesktopDock?.Dock?.VisibleBarPixels??Rect.Empty;
+            var bar=(sparkDeskDockSource??app.DesktopDock)?.Dock?.VisibleBarPixels??Rect.Empty;
             var dock=SparkDesktopWalk.DockSeat(bar,ToRect(screen.Bounds),scale);
             return dock==null?null:(dock.Value.Left,dock.Value.Right,bar.Top);
         }

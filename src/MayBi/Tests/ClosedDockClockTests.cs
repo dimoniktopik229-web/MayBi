@@ -41,6 +41,19 @@ internal static class ClosedDockClockTests
             var centered=ClosedClockLayout.Date(ClosedClockSlot.Center,340,38);Assert(centered.Visible && centered.Leading && centered.MaxWidth==139 && centered.MaxWidth+12<=ClosedClockLayout.Left(ClosedClockSlot.Center,340,38)+.01,"Centered clock moves the date left without overlap");
             Assert(!ClosedClockLayout.Date(ClosedClockSlot.Center,168,40).Visible && !ClosedClockLayout.Date(ClosedClockSlot.Trailing,180,40).Visible,"Narrow docks hide the date instead of crowding the clock");
         });
+        test("The weather on the closed island fits an ordinary narrow island beside the clock and the character",()=>
+        {
+            double needed=ClosedClockLayout.WeatherWidth("22°",1);Assert(needed>44 && needed<56,"Sign and degrees are short");
+            // The ordinary 228 px notch: 196 px of content, 28 px of padding.
+            double header=ClosedClockLayout.ContentWidth(228,526,true)-28;
+            Assert(!ClosedClockLayout.Date(ClosedClockSlot.Leading,header,38).Visible,"The date still needs a wider island");
+            foreach(var slot in new[]{ClosedClockSlot.Leading,ClosedClockSlot.Trailing,ClosedClockSlot.Center})
+            {
+                var room=ClosedClockLayout.Weather(slot,header,38,35,needed);
+                Assert(room.Visible && room.MaxWidth>=needed && room.Leading==(slot!=ClosedClockSlot.Leading),"Weather across from the clock: "+slot);
+            }
+            Assert(!ClosedClockLayout.Weather(ClosedClockSlot.Leading,110,38,35,needed).Visible,"Too narrow: hidden, never over the clock");
+        });
         test("Closed width bounds let the default notch grow and Settings search finds notch width and clock position",()=>
         {
             foreach(var (input,expected) in new[]{(900d,600d),(100d,180d),(double.NaN,228d),(double.PositiveInfinity,228d),(450d,450d)})

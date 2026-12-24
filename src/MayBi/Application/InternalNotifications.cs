@@ -5,7 +5,8 @@ using System.Linq;
 namespace MayBi;
 
 // Source/AppId describe alerts mirrored from other Windows apps (Kind "external").
-internal sealed record InternalNotice(string Kind,string Title,string Detail,string[]? Files=null,string? Source=null,string? AppId=null,ExternalNotificationIdentity? ExternalIdentity=null);
+// Reason says what an alert is about ("disk:C:\\", "hung:1234"), so its look and buttons fit it.
+internal sealed record InternalNotice(string Kind,string Title,string Detail,string[]? Files=null,string? Source=null,string? AppId=null,ExternalNotificationIdentity? ExternalIdentity=null,string? Reason=null);
 // One row in the notification center. Disk history is separately opt-in.
 internal sealed class NoticeEntry(InternalNotice notice,DateTimeOffset at)
 {
@@ -41,7 +42,7 @@ internal sealed partial class InternalNotifications
     internal IReadOnlyList<NoticeEntry> History=>history;
     internal int Unread=>history.Count(e=>!e.Read&&e.SnoozedUntil==null);
     internal void MarkAllRead(){if(history.All(e=>e.Read))return;foreach(var entry in history)entry.Read=true;Publish();}
-    internal void MarkRead(NoticeEntry entry){entry.Read=true;SaveHistory();}
+    internal void MarkRead(NoticeEntry entry){if(entry.Read)return;entry.Read=true;Publish();}
     internal void Remove(NoticeEntry entry){if(history.Remove(entry)){RemovePending(entry,DateTimeOffset.UtcNow);Publish();}}
     internal void ClearHistory(){history.Clear();historyStorageBlocked=false;Publish();}
     private NoticeEntry Record(InternalNotice notice,DateTimeOffset now,bool read)
@@ -73,7 +74,7 @@ internal sealed partial class InternalNotifications
     }
     internal event Action? Changed;
     private void Publish(){SaveHistory();try{Changed?.Invoke();}catch{/* Never notify about notification-delivery failures. */}}
-    internal static bool Enabled(Settings s,string kind)=>kind switch{"test" or "smart-warning" or "event-complete"=>true,"external"=>s.ExternalNotifications,"timer"=>s.NotifyTimer,"focus"=>s.NotifyFocus,"downloads"=>s.NotifyDownloads,"updates"=>s.NotifyUpdates,"game"=>s.GameBoostIslandNotice,"weather"=>s.WeatherRainWarning,_=>s.NotifyFailures};
+    internal static bool Enabled(Settings s,string kind)=>kind switch{"test" or "smart-warning" or "event-complete"=>true,"external"=>s.ExternalNotifications,"timer"=>s.NotifyTimer,"focus"=>s.NotifyFocus,"event"=>s.NotifyEvents,"downloads"=>s.NotifyDownloads,"updates"=>s.NotifyUpdates,"game"=>s.GameBoostIslandNotice,"weather"=>s.WeatherRainWarning,_=>s.NotifyFailures};
     internal static (bool Notch,bool Windows) Route(string mode,bool hidden)=>mode switch{"Windows"=>(false,true),"Both"=>(!hidden,true),"Off"=>(false,false),_=>(!hidden,hidden)};
     internal void Post(Settings settings,InternalNotice notice,bool hidden,Action<InternalNotice> windows,DateTimeOffset now,bool insideOnly=false)
     {
@@ -94,6 +95,8 @@ internal sealed partial class InternalNotifications
         // Mirrored alerts already appeared in Windows: never send them back, and pop up only on request.
         if(notice.Kind=="external")route=(route.Notch && settings.ExternalNotificationPopup && !hidden,false);
         if(notice.Kind=="test")route=(!hidden,hidden);
+        // A kind sent nowhere only waits in the list.
+        if(NoticeLook.Place(settings,notice)==NoticeLook.Nowhere)route=(false,false);
         var entry=notice.Kind!="preview"?Record(notice,now,false):null;
         if(route.Windows)try{windows(notice);}catch{/* Do not recurse on delivery failures. */}
         if(!route.Notch){Publish();return;}

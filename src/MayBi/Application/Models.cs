@@ -29,6 +29,10 @@ public sealed partial class Settings
     public bool NotifyDownloads {get;set;}=true;
     public bool NotifyUpdates {get;set;}=true;
     public bool NotifyFailures {get;set;}=true;
+    public bool NotifyEvents {get;set;}=true;
+    // How an arriving alert looks (Glow, Calm, Line) and where each kind appears (Island, Card, Nowhere).
+    public string NoticeLook {get;set;}="Glow";
+    public Dictionary<string,string> NoticePlaces {get;set;}=new(StringComparer.Ordinal);
     // Alerts other apps show in Windows (Claude, Telegram, ...). Off until the person turns it on.
     public bool ExternalNotifications {get;set;}
     public bool ExternalNotificationPopup {get;set;}=true;
@@ -159,10 +163,11 @@ public sealed partial class Settings
         // Imported preferences cannot enable the upstream updater in this fork.
         AutoCheckUpdates=false;AutoDownloadUpdates=false;
         if(MayFinderStyle is not ("Glass" or "Dark" or "Light" or "System"))MayFinderStyle="Glass";
-        NormalizeActivityTools();NormalizeDesktopTools();NormalizePetCharacter();CaptureRecordingFps=CaptureRecordingFps==60?60:30;CaptureRecordingCountdown=CaptureRecordingCountdown==0?0:3;CaptureRecordingFolder??="";CaptureOcrLanguage=string.IsNullOrWhiteSpace(CaptureOcrLanguage)?"auto":CaptureOcrLanguage;NormalizeLanguageAccessibility();NormalizeStartMenu();NormalizeMonitoringPerformance();NormalizeGameBoost();NormalizeMonitoringPlacement();NormalizeWallpapers();NormalizeWallpaperRotation();NormalizeDesktopEffects();NormalizeCursors();NormalizeCursorTrail();NormalizeWindowMotion();NormalizeDockAttention();NormalizePrivacyDot();NormalizeWindowPin();NormalizeFocusDim();NormalizeFrameGlow();NormalizeLiquidGlass();NormalizeUiSounds();PetReactionChance=Math.Clamp(PetReactionChance,0,100);PetReactionCooldownSeconds=Math.Clamp(PetReactionCooldownSeconds,10,600);if(PowerTimerAppearance is not ("Auto" or "Liquid" or "Spring" or "Quiet"))PowerTimerAppearance="Auto";
+        NormalizeActivityTools();NormalizeDesktopTools();NormalizePetCharacter();CaptureRecordingFps=MayBi.CapturePresets.Rate(CaptureRecordingFps);CaptureRecordingCountdown=CaptureRecordingCountdown==0?0:3;CaptureRecordingFolder??="";CaptureOcrLanguage=string.IsNullOrWhiteSpace(CaptureOcrLanguage)?"auto":CaptureOcrLanguage;NormalizeLanguageAccessibility();NormalizeStartMenu();NormalizeMonitoringPerformance();NormalizeGameBoost();NormalizeMonitoringPlacement();NormalizeWallpapers();NormalizeWallpaperRotation();NormalizeDesktopEffects();NormalizeCursors();NormalizeCursorTrail();NormalizeWindowMotion();NormalizeDockAttention();NormalizePrivacyDot();NormalizeWindowPin();NormalizeFocusDim();NormalizeFrameGlow();NormalizeClipboard();NormalizeLiquidGlass();NormalizeUiSounds();PetReactionChance=Math.Clamp(PetReactionChance,0,100);PetReactionCooldownSeconds=Math.Clamp(PetReactionCooldownSeconds,10,600);if(PowerTimerAppearance is not ("Auto" or "Liquid" or "Spring" or "Quiet"))PowerTimerAppearance="Auto";
         if(Array.IndexOf(SettingsBackdrop.Choices,SettingsMaterial)<0)SettingsMaterial="";
         SettingsContentScale=Clamp(SettingsContentScale,MinSettingsContentScale,MaxSettingsContentScale,1);
         if(NotificationDelivery is not ("Notch" or "Windows" or "Both" or "Off"))NotificationDelivery="Notch";
+        NoticeLook=MayBi.NoticeLook.Normalize(NoticeLook);NoticePlaces=MayBi.NoticeLook.Places(NoticePlaces);
         ExternalNotificationMuted=(ExternalNotificationMuted??new()).Where(n=>!string.IsNullOrWhiteSpace(n)).Select(n=>n.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).TakeLast(1000).ToList();
         static double Clamp(double value,double min,double max,double fallback) => double.IsFinite(value) ? Math.Clamp(value,min,max) : fallback;
         TuckEdge=Clamp(TuckEdge,0,12,6);

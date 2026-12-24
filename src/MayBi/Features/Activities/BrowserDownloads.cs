@@ -13,6 +13,7 @@ internal sealed class BrowserDownloads : IDisposable
     private readonly string folder;
     private readonly Action wake;
     private readonly Func<IEnumerable<string>> histories,firefoxStores;
+    private readonly Action<string>? arrived;
     private readonly FileSystemWatcher? watcher;
     private readonly ConcurrentQueue<RenamedEventArgs> renames=new();
     private readonly Dictionary<string,Transfer> transfers=new(StringComparer.OrdinalIgnoreCase);
@@ -40,8 +41,9 @@ internal sealed class BrowserDownloads : IDisposable
         }
     }
 
-    internal BrowserDownloads(string folder,Action wake,Func<IEnumerable<string>>? histories=null,Func<IEnumerable<string>>? firefoxStores=null)
+    internal BrowserDownloads(string folder,Action wake,Func<IEnumerable<string>>? histories=null,Func<IEnumerable<string>>? firefoxStores=null,Action<string>? arrived=null)
     {
+        this.arrived=arrived;
         this.folder=folder;this.wake=wake;this.histories=histories??ChromiumDownloadHistory.ProfileHistories;this.firefoxStores=firefoxStores??FirefoxDownloadStore.ProfileStores;
         try
         {
@@ -87,7 +89,12 @@ internal sealed class BrowserDownloads : IDisposable
         var finals=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         while(renames.TryDequeue(out var renamed))
         {
-            if(!transfers.TryGetValue(renamed.OldFullPath,out var transfer))continue;
+            if(!transfers.TryGetValue(renamed.OldFullPath,out var transfer))
+            {
+                // A small file can start and finish between two polls.
+                if(Candidate(renamed.OldName??"")&&!Candidate(renamed.Name??"")&&DownloadsLocation.FinalName(renamed.FullPath)&&File.Exists(renamed.FullPath))Arrived(renamed.FullPath);
+                continue;
+            }
             if(Candidate(renamed.Name??""))
             {
                 if(renamed.FullPath.Equals(renamed.OldFullPath,StringComparison.OrdinalIgnoreCase)||!transfers.TryAdd(renamed.FullPath,transfer))continue;
@@ -103,6 +110,7 @@ internal sealed class BrowserDownloads : IDisposable
             var final=transfer.Target==null?null:FileStamp(transfer.Target);
             bool finished=finals.TryGetValue(path,out var renamedTo)&&File.Exists(renamedTo)||
                 final is {Length:>0}&&final!=transfer.Baseline;
+            if(finished)Arrived(renamedTo!=null&&File.Exists(renamedTo)?renamedTo:transfer.Target!);
             if(!finished&&transfer.Last is {} last)ended.Add(last with{State=ProgressOperationState.Cancelled});
         }
         foreach(string path in stopped.Keys.Where(p=>!files.ContainsKey(p)).ToArray())stopped.Remove(path);
@@ -152,6 +160,7 @@ internal sealed class BrowserDownloads : IDisposable
         return ended.Count==0?lastOperations:visible.Concat(ended).ToArray();
     }
 
+    private void Arrived(string path){try{arrived?.Invoke(path);}catch{/* The list of downloads never stops progress. */}}
     private void ReadHistory(string[] paths)
     {
         var matches=new Dictionary<string,ChromiumDownloadHistory.Download>(StringComparer.OrdinalIgnoreCase);

@@ -98,5 +98,41 @@ internal static class CaptureToolsTests
                 if(stream.CanWrite||!reset)throw new Exception("Completed release left the recording output or state alive.");
             }).GetAwaiter().GetResult();
         });
+        test("Recording sets copy their values, remember changes and return to the original",()=>
+        {
+            void Need(bool value,string what){if(!value)throw new Exception(what);}
+            var s=new Settings();s.Normalize();
+            Need(s.CapturePreset==""&&CapturePresets.All(s).Select(p=>p.Id).SequenceEqual(new[]{"Game","Call","Light"}),"ready sets");
+            Need(CapturePresets.Select(s,"Call")&&CapturePresets.Height(s)==1080&&s.CaptureRecordingFps==30&&s.CaptureRecordingMicrophone&&s.CaptureSourceKind=="Area","call");
+            Need(CapturePresets.Select(s,"Light")&&CapturePresets.Height(s)==720&&s.CaptureRecording720p&&!s.CaptureRecordingMicrophone&&!s.CaptureRecordingSystemAudio,"light");
+            s.CaptureRecordingFps=24;CapturePresets.Keep(s,"  Small  ");s.Normalize();
+            Need(s.CaptureRecordingFps==24&&CapturePresets.Selected(s) is {Name:"Small",Fps:24},"kept change");
+            CapturePresets.Select(s,"Game");CapturePresets.Select(s,"Light");Need(s.CaptureRecordingFps==24,"change survives a switch");
+            CapturePresets.Remove(s,"Light");Need(s.CapturePreset=="Light"&&s.CaptureRecordingFps==30&&s.CapturePresets.Count==0,"original values");
+            for(int i=0;i<CapturePresets.OwnLimit;i++)Need(CapturePresets.Add(s,"Set "+i)!=null,"own set");
+            Need(CapturePresets.Add(s)==null&&CapturePresets.Selected(s)?.Name=="Set 11","limit");
+            CapturePresets.Remove(s,s.CapturePreset);Need(s.CapturePreset==""&&CapturePresets.All(s).Length==14,"deleted own set");
+            var odd=new Settings{CapturePreset="gone",CapturePresets=[new(){Id="Game",Fps=500,Height=3,Quality=1,Source="Moon"},new(){Id="Game"},null!],CaptureSourceKind="?",CaptureHotkeyKey="7",CaptureMicrophoneMode="?",CaptureMicrophoneVolume=900};odd.Normalize();
+            Need(odd.CapturePreset==""&&odd.CapturePresets is [{Fps:30,Height:0,Quality:30,Source:"Display"}]&&odd.CaptureSourceKind=="Display"&&odd.CaptureHotkeyKey=="R"&&odd.CaptureMicrophoneMode=="Manual"&&odd.CaptureMicrophoneVolume==100,"damaged values");
+            Need(HotkeyPolicy.ConflictTarget(new Settings(),"Recording")==null,"free shortcut");
+        });
+        test("Recording passes the cursor, 24 frames and the microphone volume to the recorder",()=>
+        {
+            var source=new CaptureSource("Fixture","fixture-display",IntPtr.Zero,new System.Drawing.Rectangle(0,0,1920,1080));
+            var quiet=ScreenRecordingService.CreateOptions(source,new(false,24,false,true,Pointer:false,MicrophoneVolume:70),false);
+            var voice=quiet.AudioOptions.AudioSources.OfType<ScreenRecorderLib.CaptureAudioSource>().Single();
+            if(quiet.VideoEncoderOptions.Framerate!=24||quiet.MouseOptions.IsMousePointerEnabled!=false||quiet.MouseOptions.IsMouseClicksDetected!=false||Math.Abs(voice.Volume-.7f)>.001)throw new Exception("Recording choices were ignored.");
+            var auto=ScreenRecordingService.CreateOptions(source,new(false,30,false,true,MicrophoneAuto:true,MicrophoneVolume:10),false);
+            if(auto.MouseOptions.IsMouseClicksDetected!=true||auto.AudioOptions.AudioSources.OfType<ScreenRecorderLib.CaptureAudioSource>().Single().Volume!=1)throw new Exception("Automatic volume must start from the full level.");
+        });
+        test("Automatic microphone volume evens a voice and ignores silence",()=>
+        {
+            var gain=new MicrophoneGain();for(int i=0;i<20;i++)gain.Next(.001f);
+            if(gain.Value!=1)throw new Exception("Silence moved the volume.");
+            if(gain.Next(1)>.51f)throw new Exception("A loud voice was not turned down at once.");
+            for(int i=0;i<200;i++)gain.Next(.25f);
+            if(gain.Value is <1.8f or >2f)throw new Exception("A quiet voice was not raised.");
+            float before=gain.Value;gain.Next(float.NaN);if(gain.Value!=before)throw new Exception("A broken sample moved the volume.");
+        });
     }
 }
