@@ -125,7 +125,7 @@ internal sealed partial class MayBiTools : IDisposable
     internal bool IsDisposed {get;private set;}
     internal MayBiTools(App app)
     {
-        App=app;InitializeEventTools();InitializeWarningTools();InitializeCaptureTools();InitializeDesktopTools();
+        App=app;InitializeEventTools();InitializeWarningTools();InitializeSensors();InitializeCaptureTools();InitializeDesktopTools();
         App.PowerTimer.Changed+=PowerActivityChanged;PowerActivityChanged();
     }
     internal void InitializeExpandedFeatures()
