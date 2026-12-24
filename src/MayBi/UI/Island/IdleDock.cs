@@ -18,7 +18,7 @@ public sealed partial class OverlayWindow
         !(ClosedMediaActive) && !ClosedRowActive &&
         !(IslandClock("focus") && app.Session.Focus.Remaining(DateTimeOffset.UtcNow)>0) &&
         !(IslandClock("timer") && app.Session.Timer.Remaining(DateTimeOffset.UtcNow)>0);
-    private double ClosedSurfaceWidth=>ClosedLyricsWidth;
+    private double ClosedSurfaceWidth=>ClosedRecordingWidth;
     private double ClosedContentWidth=>ClosedClockLayout.ContentWidth(ClosedSurfaceWidth,expandedWidth,surface.Notch);
     private ClosedClockSlot? clockSlot;
     // Applies the Settings > Layout > Closed island clock position (see ClosedClockLayout for the rules).
