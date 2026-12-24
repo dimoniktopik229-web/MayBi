@@ -145,5 +145,29 @@ internal static class MediaPlaybackTests
             Assert(OverlayWindow.PeekGestureBlocked(child));
             Assert(!OverlayWindow.PeekGestureBlocked(new System.Windows.Controls.Border()));
         });
+        test("A cover is replaced when its bytes change and reused while they stay the same",()=>
+        {
+            static MemoryStream Picture(byte shade)
+            {
+                var pixels=new byte[8*8*4];Array.Fill(pixels,shade);var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(8,8,96,96,System.Windows.Media.PixelFormats.Bgra32,null,pixels,32)));
+                var stream=new MemoryStream();encoder.Save(stream);return stream;
+            }
+            var first=MediaCover.Read(Picture(80),null);
+            Assert(ReferenceEquals(first,MediaCover.Read(Picture(80),first)),"The same picture was decoded again.");
+            var second=MediaCover.Read(Picture(200),first);
+            Assert(!ReferenceEquals(first,second) && !ReferenceEquals(first.Image,second.Image),"A new picture kept the previous cover.");
+        });
+        test("A track that kept the previous cover is checked twice more, a track with its own cover never",()=>
+        {
+            var old=new MediaCover([1],new System.Windows.Media.DrawingImage());var fresh=new MediaCover([2],new System.Windows.Media.DrawingImage());var late=new LateCoverCheck();
+            late.Observe(true,old,fresh);Assert(late.Wait==null,"A fresh cover needs no second look.");
+            late.Observe(true,old,old);Assert(late.Wait==1200);
+            late.Observe(false,old,old);Assert(late.Wait==1200,"Another event must not use up a check.");
+            late.Spend();late.Observe(false,old,old);Assert(late.Wait==2500);
+            late.Spend();late.Observe(false,old,old);Assert(late.Wait==null,"The checks must end.");
+            late.Observe(true,old,null);Assert(late.Wait==1200,"A track without a picture may still get one.");
+            late.Observe(false,null,fresh);Assert(late.Wait==null,"The late picture ends the checks.");
+        });
     }
 }

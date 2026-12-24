@@ -735,7 +735,9 @@ internal sealed partial class MayDockWindow:DockSurface
         }
         double railOpacity=hot||Accessibility.HighContrast?1:SurfaceSettings.MayDockIdleRail||motionItems.Count==0 ? .52 : 0;
         double available=horizontal?Width:Height;
-        double stretch=railWidth>0?Math.Max(1,Math.Min(railWidth+sum,available)/railWidth):1;
+        // The panel grows with the gap for a new icon, so the outer icons stay on it.
+        double parted=motionItems.Count==0?0:Math.Max(0,motionItems[^1].ReflowOffset-motionItems[0].ReflowOffset);
+        double stretch=railWidth>0?Math.Max(1,Math.Min(railWidth+sum+parted,available)/railWidth):1;
         double railX=horizontal?stretch:1,railY=horizontal?1:stretch;
         if(railScale.ScaleX!=railX)railScale.ScaleX=railX;if(railScale.ScaleY!=railY)railScale.ScaleY=railY;
         double opacity=DockMotionMath.Sample(rail.Opacity,railOpacity,blend,.003);
