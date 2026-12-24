@@ -131,6 +131,20 @@ internal static class LyricsAutomaticTests
             service.Acquire(owner);await service.Load("Artist - Song [Official Video]","Artist - Topic",180,true,true);Assert(service.Result.Lines.Length==1 && fake.Requests.Count==calls);
             service.Retry();await service.Load("Artist - Song [Official Video]","Artist - Topic",180,true,true);Assert(fake.Requests.Count>calls);
         }).GetAwaiter().GetResult());
+        test("Karaoke waits for the source with word times, the other styles take the first text",()=>Task.Run(async()=>
+        {
+            var fake=new Fake(async(request,token)=>
+            {
+                if(request.RequestUri!.Host=="lrclib.net")return Json(Hits("Song","Artist"));
+                await Task.Delay(50,token);
+                return Json(request.RequestUri.Host=="lrc.red"?"<tt><p begin='1s' end='3s'><span begin='1s' end='2s'>Paper</span> <span begin='2s' end='3s'>moon</span></p></tt>":"{\"results\":[{\"track_name\":\"Song\",\"artist_name\":\"Artist\",\"duration\":180,\"lyricsUrl\":\"https://lrc.red/s/FIXTURE.ttml\"}]}");
+            });
+            using var service=new LyricsService(fake,new AssistantMemoryKeys());
+            await service.Load("Song","Artist",180,true,true);Assert(!service.Result.WordTimed && service.Result.Status.Contains("LRCLIB",StringComparison.Ordinal));
+            service.PreferWordTiming(true);await service.Load("Song","Artist",180,true,true);Assert(service.Result.WordTimed && service.Result.Lines[0].Text=="Paper moon");
+            service.PreferWordTiming(false);await service.Load("Song","Artist",180,true,true);Assert(service.Result.WordTimed);
+            service.Import("Song","Artist",180,"[00:01]My own file");service.PreferWordTiming(true);Assert(service.Result.Lines[0].Text=="My own file");
+        }).GetAwaiter().GetResult());
         test("Automatic metadata lookup respects consent and extracts missing artist only from explicit title structure",()=>Task.Run(async()=>
         {
             var fake=new Fake((request,token)=>Task.FromResult(Json(request.RequestUri!.Host=="lrclib.net"?Hits("Song","Artist"):"{\"results\":[]}")));
