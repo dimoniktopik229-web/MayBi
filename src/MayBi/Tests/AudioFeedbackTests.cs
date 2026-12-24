@@ -83,6 +83,7 @@ internal static class AudioFeedbackTests
         bool exception=policy.Process(0xAD,true,_=>throw new InvalidOperationException("fixture"));
         bool exceptionUp=policy.Process(0xAD,false,Accept);
         check("Volume key callback failure preserves the Windows fallback",!exception&&!exceptionUp);
+        check("A volume key hook that Windows dropped is renewed, a working or unused one is left alone",VolumeKeyHook.NeedsRenewal(false,true)&&!VolumeKeyHook.NeedsRenewal(true,true)&&!VolumeKeyHook.NeedsRenewal(false,false));
         VolumeKeyAction? received=null;bool mute=policy.Process(0xAD,true,action=>{received=action;return true;});
         bool muteUp=policy.Process(0xAD,false,Accept);
         check("Mute virtual key maps to the mute action",mute&&muteUp&&received==VolumeKeyAction.Mute);
