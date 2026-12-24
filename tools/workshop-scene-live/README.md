@@ -38,6 +38,8 @@ Live property changes also need the engine changes in
 `patches/0001-live-properties.patch` (`git apply -p1` in the source root, after
 the `scenehost-2.1.2-maybi.2` sources). The `scenehost-2.1.2-maybi.3` source archive already contains both patches.
 
+`patches/0002-particle-near-fade.patch` (apply after 0001, same way) fixes particles (rain, leaves, snow) that the engine simulated but never showed: `genericparticle.geom` multiplies alpha by `dot(clip, g_ParticleNearFadePlane)`, the uniform was never set, so alpha was always 0. It is not part of any published release yet.
+
 Build in the matching WPE Baker 2.1.2 full source archive. Extract into a path
 without spaces: FFmpeg's configure rejects whitespace. Follow upstream
 REBUILD.md for pinned project-local LLVM-MinGW22, CMake, Ninja, pkgconf, FFmpeg
