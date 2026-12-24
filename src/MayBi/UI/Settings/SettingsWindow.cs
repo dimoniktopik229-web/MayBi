@@ -90,7 +90,7 @@ public sealed partial class SettingsWindow : StableWindow
         settingsMark.Margin=new(0,0,9,0);
         brand.Children.Add(settingsMark);
         var brandName=UI.Text("MayBi",16,SettingsTheme.Bone);brandName.FontWeight=FontWeights.Bold;brandName.VerticalAlignment=VerticalAlignment.Center;brand.Children.Add(brandName);
-        var brandPlace=UI.Text(Localization.Text("Settings"),13,SettingsTheme.Quiet);brandPlace.Margin=new(7,1,0,0);brandPlace.VerticalAlignment=VerticalAlignment.Center;brand.Children.Add(brandPlace);top.Children.Add(brand);
+        var brandPlace=UI.Text(Localization.Text("Settings"),13,SettingsTheme.Bone);brandPlace.Margin=new(7,1,0,0);brandPlace.VerticalAlignment=VerticalAlignment.Center;brand.Children.Add(brandPlace);top.Children.Add(brand);
         var trail=new DockPanel{VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(trail,1);top.Children.Add(trail);
         var back=Icons.Button("back","Back to Home",BackFromHere,false,30);backArrow=back;back.Background=Brushes.Transparent;back.Margin=new(0,0,10,0);trail.Children.Add(back);
         breadcrumb.Foreground=SettingsTheme.Quiet;breadcrumb.VerticalAlignment=VerticalAlignment.Center;breadcrumb.TextTrimming=TextTrimming.CharacterEllipsis;breadcrumb.TextWrapping=TextWrapping.NoWrap;trail.Children.Add(breadcrumb);

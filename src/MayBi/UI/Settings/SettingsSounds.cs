@@ -98,8 +98,9 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetName(play,Localization.Text("Hear it")+": "+Localization.Text(title));
             AutomationProperties.SetAutomationId(play,"sound-play-"+sound);
             var controls=new StackPanel{Orientation=Orientation.Horizontal,Children={play,toggle}};
+            var heading=RowHeading(SoundBadge(title),RowTitle(title),help);heading.ColumnDefinitions[0].Width=new GridLength(51);
             var row=new Border{CornerRadius=new(14),BorderThickness=new(1),BorderBrush=SettingsTheme.Line,Background=SettingsTheme.CardRaised,Padding=new(14,10,14,10),Margin=new(0,0,0,8),
-                Child=RowLayout(RowHeading(SoundBadge(title),RowTitle(title),help),controls)};
+                Child=RowLayout(heading,controls)};
             followers.Add(row);switches.Add((controls,toggle));
             MayFinderAppearance.Preserve(row);
             list.Children.Add(row);

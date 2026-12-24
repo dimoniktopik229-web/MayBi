@@ -1,2 +1,6 @@
 Application
 Updates
+Clipboard
+DesktopTools
+Sounds
+SmartWarnings

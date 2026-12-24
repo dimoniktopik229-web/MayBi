@@ -143,7 +143,7 @@ internal sealed class SettingsTabStrip:Border
 // The shared page parts of the v3 mockups: section bodies, rows and dial cards. Every page builds from these.
 public sealed partial class SettingsWindow
 {
-    internal const double RowTextInset=44;
+    internal const double RowTextInset=46;
 
     // A section is a tab's body. The closed disclosure keeps its name for search, automation and checks.
     private static Border SectionFrame(string section,string title,string? help,FrameworkElement body,out Expander disclosure)
