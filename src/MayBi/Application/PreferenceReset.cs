@@ -174,8 +174,9 @@ internal static class PreferenceReset
         var restored=json.RootElement.Deserialize<Settings>()??throw new InvalidDataException("The preference backup is empty.");
         ThemePalette.Migrate(restored);
         var candidate=Clone(target);
-        // A setting the backup doesn't know keeps its present value.
-        foreach(string key in Keys(null))if(json.RootElement.TryGetProperty(key,out _))Copy(restored,candidate,key);
+        // A setting the backup doesn't know keeps its present value. Only the
+        // window material differs: a backup without it is from the time of the solid window.
+        foreach(string key in Keys(null))if(key==nameof(Settings.SettingsMaterial)||json.RootElement.TryGetProperty(key,out _))Copy(restored,candidate,key);
         candidate.SurfaceAccents=restored.SurfaceAccents;candidate.ThemeMigrated=restored.ThemeMigrated;
         candidate.Normalize();return candidate;
     }
