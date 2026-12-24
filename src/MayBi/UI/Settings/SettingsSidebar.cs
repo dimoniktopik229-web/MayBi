@@ -20,7 +20,7 @@ namespace MayBi;
 // high-contrast modes. The sidebar paints itself (it is preserved from the window repaint).
 public sealed partial class SettingsWindow
 {
-    private const string SidebarHoverTag="nav-hover",SidebarSelectionTag="nav-selection",SidebarTileTag="nav-tile";
+    private const string SidebarHoverTag="nav-hover",SidebarSelectionTag="nav-selection",SidebarTileTag="nav-tile",SidebarLineTag="nav-line";
 
     private sealed record SidebarGroup(string Key,StackPanel Block,Button Heading,Border Frame,StackPanel Rows,Border Guide,
         Border Tile,TextBlock Title,Border Badge,TextBlock Count,Path Arrow,RotateTransform Turn);
@@ -118,7 +118,7 @@ public sealed partial class SettingsWindow
             HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false,
             Background=Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.Bone,
             RenderTransformOrigin=new(.5,.5),RenderTransform=new ScaleTransform(1,0)};
-        var line=new DockPanel{Margin=new(9,5,10,5),LastChildFill=true};
+        var line=new DockPanel{Tag=SidebarLineTag,Margin=new(9,5,10,5),LastChildFill=true};
         if(ending!=null)
         {
             ending.VerticalAlignment=VerticalAlignment.Center;
@@ -136,7 +136,7 @@ public sealed partial class SettingsWindow
         if(scene)button.MinHeight=40;
         DockPanel.SetDock(tile,Dock.Left);
         line.Children.Add(tile);
-        var text=UI.Text(caption,13.5);
+        var text=UI.Text(caption,14);
         text.VerticalAlignment=VerticalAlignment.Center;
         // A long page name takes a second line instead of losing its end.
         text.TextWrapping=TextWrapping.Wrap;text.LineHeight=17*Accessibility.TextScale;text.LineStackingStrategy=LineStackingStrategy.BlockLineHeight;text.TextTrimming=TextTrimming.CharacterEllipsis;
@@ -172,10 +172,13 @@ public sealed partial class SettingsWindow
     {
         var ink=SidebarPalette();
         bool page=SidebarPart<Border>(button,SidebarTileTag) is {} scene&&scene.Width>scene.Height;
-        button.FontWeight=selected?FontWeights.SemiBold:page?FontWeights.Medium:FontWeights.Normal;
+        // Mockup kit: every row is Medium; a page inside a group is smaller and quieter until it is the open one.
+        button.FontWeight=selected?FontWeights.SemiBold:FontWeights.Medium;
+        bool inside=sidebarEntries.Any(entry=>entry.Row==button&&entry.Group!=null);
+        if(SidebarPart<DockPanel>(button,SidebarLineTag)?.Children.OfType<TextBlock>().FirstOrDefault() is {} words)words.FontSize=(inside?13.5:14)*Accessibility.TextScale;
         button.Foreground=Accessibility.HighContrast
             ? selected?SystemColors.HighlightTextBrush:SystemColors.WindowTextBrush
-            : selected||!page?SettingsTheme.Bone:SettingsTheme.Quiet;
+            : selected||!inside&&!page?SettingsTheme.Bone:SettingsTheme.Quiet;
         button.Background=Brushes.Transparent;
         button.BorderBrush=Brushes.Transparent;
         if(SidebarPart<Border>(button,SidebarHoverTag) is {} hover)hover.Background=ink.Hover;
@@ -253,7 +256,7 @@ public sealed partial class SettingsWindow
         FrameworkElement glyph=badgeArt!=null?CatalogImage(badgeArt,26,26):NavigationGlyph(image,fallback,16);
         glyph.HorizontalAlignment=HorizontalAlignment.Center;
         var tile=new Border{Width=26,Height=26,CornerRadius=new(8),Background=badgeArt!=null?Brushes.Transparent:ink.Tile,Child=glyph,Margin=new(0,0,10,0),VerticalAlignment=VerticalAlignment.Center};
-        var title=UI.Caption(label,13.5,SettingsTheme.Bone);
+        var title=UI.Caption(label,14,SettingsTheme.Bone);
         title.FontWeight=FontWeights.Medium;title.VerticalAlignment=VerticalAlignment.Center;
         title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
         var line=new DockPanel{Margin=new(9,5,4,5),LastChildFill=true};

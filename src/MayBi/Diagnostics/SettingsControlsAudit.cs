@@ -679,6 +679,9 @@ internal static class SettingsControlsAudit
 
         window.OpenCategory("SmartWarnings");await Settle();
         check("Warnings: a warning that is off stands nowhere",ById<ComboBox>("notice-place:disk").SelectedIndex==(app.Settings.SmartDiskWarnings?0:2));
+        // The examples stay even when every warning stands nowhere.
+        foreach(string kind in new[]{"disk","memory","hung"})ById<ComboBox>("notice-place:"+kind).SelectedIndex=2;
+        await Settle();Shot(window,Path.Combine(directory,"SmartWarnings-nowhere.png"));
         ById<ComboBox>("notice-place:disk").SelectedIndex=0;ById<ComboBox>("notice-place:memory").SelectedIndex=1;ById<ComboBox>("notice-place:hung").SelectedIndex=0;await Settle();
         check("Warnings: a place switches the warning on",Draft() is {SmartDiskWarnings:true,SmartRamWarnings:true,SmartHungWarnings:true}&&Draft().NoticePlaces.GetValueOrDefault("memory")=="Card");
         var dial=ById<ArcDial>(nameof(Settings.SmartDiskFreeGb));dial.Value=dial.Maximum;await Settle();

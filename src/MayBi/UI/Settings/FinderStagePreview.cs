@@ -192,7 +192,8 @@ internal static partial class PanelSettingPreviewScene
         var chip=new Border{Child=words,Background=SettingsTheme.NeutralAccent,CornerRadius=new(13),Padding=new(16,5,16,6),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         var art=FinderArt(116,plan,1);
         ((Grid)art.Child).Children.Insert(0,new Border{Background=UI.Brush("#8C0A0E14")});
-        // Only the picture waits: the badge on it stays bright, as in the mockup.((Grid)art.Child).Children.Add(chip);
+        // Only the picture waits: the badge on it stays bright, as in the mockup.
+        ((Grid)art.Child).Children.Add(chip);
         return art;
     }
 }

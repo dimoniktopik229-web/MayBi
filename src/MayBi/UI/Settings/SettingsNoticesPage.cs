@@ -521,7 +521,7 @@ public sealed partial class SettingsWindow
             "error"=>(Own("failure","The file did not load¦sample",Localization.Text("The internet went away¦sample")),Two("Hide","See details")),
             "rain"=>(Own("weather","Rain within an hour",Localization.Format("From {0}, take an umbrella","18:00")),[]),
             "disk"=>(Own("smart-warning",Localization.Format("Low space on disk {0}","C:"),Localization.Format("{0} left",ProgressText.Bytes(8d*1024*1024*1024)),"disk:C:\\"),Two("Later","Free up space")),
-            "memory"=>(Own("smart-warning","Memory almost full",Localization.Format("{0} takes the most: {1}",Localization.Text("the browser¦sample"),ProgressText.Bytes(6.4*1024*1024*1024)),"ram"),Two("Later","Take a look")),
+            "memory"=>(Own("smart-warning","Memory almost full",Localization.Format("{0} takes the most",Localization.Text("the browser¦sample")),"ram"),Two("Later","Take a look")),
             "hung"=>(Own("smart-warning",Localization.Format("“{0}” is not responding",Localization.Text("Notes¦sample")),Localization.Format("For {0} already",ProgressText.TimeWords(15)),"hung:0"),Two("Close","End this app")),
             _=>(new("external",Localization.Text("Anna¦sample"),Localization.Text("Let's meet at 18:00 by the entrance¦sample"),null,"Telegram","Sample.Chat"),Two("Reply","Mark as read",true))
         };

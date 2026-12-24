@@ -104,7 +104,8 @@ public sealed partial class SettingsWindow
         breadcrumb.FontWeight=FontWeights.Medium;
         int at=path.LastIndexOf('›');
         if(at<0){breadcrumb.Text=path;return;}
-        breadcrumb.Inlines.Add(new System.Windows.Documents.Run(path[..(at+1)]+"  "));
+        breadcrumb.Inlines.Add(new System.Windows.Documents.Run(path[..at].TrimEnd()+"   "));
+        breadcrumb.Inlines.Add(new System.Windows.Documents.Run("›   "){FontWeight=FontWeights.Normal});
         breadcrumb.Inlines.Add(new System.Windows.Documents.Run(path[(at+1)..].Trim()){FontWeight=FontWeights.SemiBold,Foreground=SettingsTheme.Bone});
     }
 

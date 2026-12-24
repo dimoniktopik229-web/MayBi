@@ -100,7 +100,7 @@ public sealed partial class SettingsWindow
         DockPanel.SetDock(lead,Dock.Left);line.Children.Add(lead);
         if(side!=null){DockPanel.SetDock(side,Dock.Right);line.Children.Add(side);}
         line.Children.Add(words);
-        var frame=new Border{Child=line,Padding=new(14,10,12,10),Margin=new(0,0,0,8),CornerRadius=new(12),Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1)};
+        var frame=new Border{Child=line,Padding=new(14,10,12,10),Margin=new(0,0,0,8),CornerRadius=new(12),Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.Line,BorderThickness=new(1)};
         MayFinderAppearance.Preserve(frame);
         return frame;
     }

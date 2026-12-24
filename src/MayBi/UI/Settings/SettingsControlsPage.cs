@@ -447,6 +447,10 @@ public sealed partial class SettingsWindow
             heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(2,2,0,6);
             AutomationProperties.SetName(heading,Localization.Text(title));AutomationProperties.SetHeadingLevel(heading,AutomationHeadingLevel.Level2);
             MayFinderAppearance.Preserve(heading);
+            // The mockups space these capitals out; WPF has no tracking, so each letter is nudged.
+            var spacing=new TextEffectCollection();
+            for(int letter=1;letter<heading.Text.Length;letter++)spacing.Add(new TextEffect(new TranslateTransform(letter*.7,0),null,null,letter,1));
+            heading.TextEffects=spacing;
             body.Children.Add(heading);
         }
         for(int i=0;i<rows.Length;i++)

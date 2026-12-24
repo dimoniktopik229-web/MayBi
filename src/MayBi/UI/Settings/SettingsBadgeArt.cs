@@ -14,7 +14,7 @@ namespace MayBi;
 // SettingsRowIcons or the glyph sets; Solid turns that outline into the same filled style.
 internal static class SettingsBadgeArt
 {
-    internal const double Size=28;
+    internal const double Size=32;
     private const double Tile=40;
 
     // "f" fills, "s<width>" strokes, "i" and "c<width>" do the same in the tile's own colour; "@" is the opacity. Coordinates follow the mockup's 40 px tile.
@@ -50,7 +50,7 @@ internal static class SettingsBadgeArt
     // Sampled from the mockup's tiles.
     internal static readonly IReadOnlyDictionary<string,(string Top,string Bottom)> Hues=new Dictionary<string,(string,string)>(StringComparer.Ordinal)
     {
-        ["size"]=("#73A3FF","#456CB8"),["gap"]=("#6ECFE0","#41909E"),["shape"]=("#FF9AA3","#B8656C"),["label"]=("#FFC665","#B8893A"),
+        ["size"]=("#73A3FF","#456CB8"),["gap"]=("#6ECFE0","#41909E"),["shape"]=("#F28887","#C05958"),["label"]=("#FFC665","#B8893A"),
         ["magnify"]=("#B991FF","#7F5EB8"),["indicator"]=("#7FD79A","#4F9765"),["background"]=("#77BDFF","#4882B8"),["preview"]=("#FFAB6E","#B87341"),
         ["more"]=("#A3A3AA","#6C6C72"),["scale"]=("#F4AB8C","#AE7359"),["transparency"]=("#88C6FF","#5689B8"),["density"]=("#9ACF88","#659056"),
         ["wheel"]=("#CFABFF","#9073B8"),["color"]=("#FF88AB","#B85673"),["indigo"]=("#8C8CFF","#4A44C8"),

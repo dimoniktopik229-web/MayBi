@@ -105,11 +105,11 @@ public sealed partial class SettingsWindow
                     icon.Children.Add(own);
                 }
                 var cross=UI.CaptionButton("×",()=>{programs.Remove(program);Save();Fill();changed?.Invoke();});
-                cross.Background=Brushes.Transparent;cross.BorderThickness=new(0);cross.Padding=new(7,0,7,2);cross.Margin=new(4,0,0,0);cross.MinHeight=28;cross.MinWidth=28;cross.Foreground=SettingsTheme.Quiet;cross.FontSize=15;cross.Cursor=Cursors.Hand;
+                cross.Background=Brushes.Transparent;cross.BorderThickness=new(0);cross.Padding=new(7,0,7,2);cross.Margin=new(4,0,0,0);cross.MinHeight=26;cross.Height=26;cross.MinWidth=28;cross.Foreground=SettingsTheme.Quiet;cross.FontSize=15;cross.Cursor=Cursors.Hand;
                 string remove=Localization.Format("Remove {0} from the list",title);
                 AutomationProperties.SetName(cross,remove);cross.ToolTip=remove;
                 var text=UI.Text(title,13,SettingsTheme.Bone);text.VerticalAlignment=VerticalAlignment.Center;text.TextTrimming=TextTrimming.CharacterEllipsis;text.MaxWidth=180;
-                var chip=new Border{CornerRadius=new(10),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=SettingsTheme.CardRaised,Padding=new(6,2,2,2),Margin=new(0,0,10,8),MinHeight=34,
+                var chip=new Border{CornerRadius=new(10),BorderThickness=new(1),BorderBrush=SettingsTheme.ButtonEdge,Background=SettingsTheme.CardRaised,Padding=new(6,2,2,2),Margin=new(0,0,8,8),Height=34,
                     Child=new StackPanel{Orientation=Orientation.Horizontal,Children={icon,text,cross}},ToolTip=program};
                 MayFinderAppearance.Preserve(chip);
                 chips.Children.Add(chip);
@@ -125,8 +125,8 @@ public sealed partial class SettingsWindow
                     programs.Add(program);Save();Fill();changed?.Invoke();
                 }).Show();
             });
-            add.Content=UI.Text("+  "+Localization.Text("Add¦program"),13,SettingsTheme.Bone);
-            add.Background=Brushes.Transparent;add.BorderThickness=new(0);add.Padding=new(14,4,14,5);add.MinHeight=34;add.Cursor=Cursors.Hand;add.Tag=new CornerRadius(10);
+            add.Content=UI.Text("+  "+Localization.Text("Add¦program"),13,SettingsTheme.Quiet);
+            add.Background=Brushes.Transparent;add.BorderThickness=new(0);add.Padding=new(14,4,14,5);add.MinHeight=34;add.Height=34;add.Cursor=Cursors.Hand;add.Tag=new CornerRadius(10);
             MayFinderAppearance.Preserve(add);
             UI.LocalizedName(add,name);
             var frame=new Grid{Margin=new(0,0,0,8),Children={new Rectangle{Stroke=SettingsTheme.Quiet,StrokeThickness=1,StrokeDashArray=new([3,2.5]),RadiusX=10,RadiusY=10,IsHitTestVisible=false},add}};

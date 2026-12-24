@@ -281,7 +281,7 @@ public sealed partial class SettingsWindow
             {
                 bool running=item.State==ProgressOperationState.Running;
                 var badge=RowBadge(DownloadKind(item.Source==ProgressSource.Steam?"Steam":"",item.Name));
-                badge.LayoutTransform=new ScaleTransform(26/SettingsBadgeArt.Size,26/SettingsBadgeArt.Size);badge.VerticalAlignment=VerticalAlignment.Center;badge.Margin=new(0,0,10,0);
+                badge.VerticalAlignment=VerticalAlignment.Center;badge.Margin=new(0,0,10,0);
                 var name=UI.Text(item.Name,11.5,Brushes.White);name.FontWeight=FontWeights.SemiBold;name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;
                 var facts=new List<string>();
                 if(running&&item.Total is long total&&total>0)
@@ -305,7 +305,7 @@ public sealed partial class SettingsWindow
                     end.Children.Add(share);end.Children.Add(ring);
                 }
                 else end.Children.Add(new Grid{Width=22,Height=22,Children={new Ellipse{Fill=UI.Brush("#385BE07F")},new System.Windows.Shapes.Path{Data=Geometry.Parse("M 6.5,11.5 9.5,14.5 15.5,8"),Stroke=UI.Brush("#5BE07F"),StrokeThickness=1.6,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round}}});
-                var row=new DockPanel{Height=36};DockPanel.SetDock(badge,Dock.Left);DockPanel.SetDock(end,Dock.Right);
+                var row=new DockPanel{Height=44};DockPanel.SetDock(badge,Dock.Left);DockPanel.SetDock(end,Dock.Right);
                 row.Children.Add(badge);row.Children.Add(end);row.Children.Add(new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={name,line}});
                 panel.Children.Add(row);
             }
@@ -327,7 +327,7 @@ public sealed partial class SettingsWindow
             double open=Math.Clamp(shown.HoverWidth,330,430);
             // The open island lists the files as mockup v3-25 does.
             var rows=DownloadsPanel(transfers);
-            rows.Width=open-36;rows.Measure(new(rows.Width,double.PositiveInfinity));
+            rows.Width=open-44-2*IslandMockupStyle.Shoulder;rows.Measure(new(rows.Width,double.PositiveInfinity));
             double height=Math.Ceiling(rows.DesiredSize.Height)+24;
             rows.HorizontalAlignment=HorizontalAlignment.Center;rows.VerticalAlignment=VerticalAlignment.Top;rows.Margin=new(0,12,0,0);
             var peek=OpenWeatherIsland(shown,new(open,height),rows);

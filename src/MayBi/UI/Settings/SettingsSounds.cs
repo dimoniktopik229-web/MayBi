@@ -78,6 +78,8 @@ public sealed partial class SettingsWindow
         var choose=PageCard("Pack¦sound",CardBlock("How it sounds¦sound","Point to hear it. Press to choose.",packs));
 
         var list=new StackPanel();
+        // These five tiles are a step larger in the mockup.
+        static FrameworkElement SoundBadge(string title){var badge=RowBadge(title);badge.LayoutTransform=new ScaleTransform(36/SettingsBadgeArt.Size,36/SettingsBadgeArt.Size);return badge;}
         void SoundRow(string title,string help,string name,string sound,bool value,Action<bool> change)
         {
             var toggle=GestureSwitch(name,value,change);
@@ -91,13 +93,13 @@ public sealed partial class SettingsWindow
             var glyph=Icons.Create("play",12,SettingsTheme.Bone);glyph.Margin=new(0,0,7,0);glyph.VerticalAlignment=VerticalAlignment.Center;
             var caption=UI.Caption("Hear it",13,SettingsTheme.Bone);caption.FontWeight=FontWeights.SemiBold;
             play.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={glyph,caption}};
-            play.Margin=new(0,0,14,0);
+            play.Margin=new(0);
             play.Padding=new(14,6,14,7);play.Tag=new CornerRadius(11);play.Background=SettingsTheme.ButtonFace;play.BorderBrush=SettingsTheme.ButtonEdge;
             AutomationProperties.SetName(play,Localization.Text("Hear it")+": "+Localization.Text(title));
             AutomationProperties.SetAutomationId(play,"sound-play-"+sound);
             var controls=new StackPanel{Orientation=Orientation.Horizontal,Children={play,toggle}};
             var row=new Border{CornerRadius=new(14),BorderThickness=new(1),BorderBrush=SettingsTheme.Line,Background=SettingsTheme.CardRaised,Padding=new(14,10,14,10),Margin=new(0,0,0,8),
-                Child=RowLayout(RowHeading(RowBadge(title),RowTitle(title),help),controls)};
+                Child=RowLayout(RowHeading(SoundBadge(title),RowTitle(title),help),controls)};
             followers.Add(row);switches.Add((controls,toggle));
             MayFinderAppearance.Preserve(row);
             list.Children.Add(row);
