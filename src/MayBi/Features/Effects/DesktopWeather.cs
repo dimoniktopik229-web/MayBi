@@ -31,7 +31,8 @@ internal sealed class DesktopWeather:ContainerVisual
     internal static bool Draws(DesktopEffectLayer.Look look)=>look.Style!="Classic"&&(look.Kind is "Snow" or "Rain");
     internal int ParticleCount {get;private set;}
 
-    internal DesktopWeather(){RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.Linear);}
+    // Every picture ends in clear pixels, so smoothing the sides of each one would only cost work.
+    internal DesktopWeather(){RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.Linear);RenderOptions.SetEdgeMode(this,EdgeMode.Aliased);}
 
     internal void Clear(){Stop();Children.Clear();drifts.Clear();swings.Clear();ParticleCount=0;}
 

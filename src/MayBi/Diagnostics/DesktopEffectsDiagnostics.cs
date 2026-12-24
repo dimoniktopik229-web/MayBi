@@ -38,17 +38,17 @@ internal static class DesktopEffectsDiagnostics
         check("Effect draws particles",windows.All(w=>w.Layer.ParticleCount>0));
         await Task.Delay(500);
         double running=await Measure(effects,6000);
-        settings.GameBoostEnabled=true;effects.Refresh();
+        Game(app,true);effects.Refresh();
         check("Gaming mode pauses every display",effects.PauseReason=="Game"&&windows.All(w=>!w.IsVisible&&!w.Running));
         double paused=await Measure(effects,4000);
-        settings.GameBoostEnabled=false;effects.Refresh();
+        Game(app,false);effects.Refresh();
         check("Leaving Gaming mode resumes",windows.All(w=>w.IsVisible&&w.Running)||!Motion.Enabled);
         foreach(var kind in new[]{"Rain","Sakura","Leaves","Fireflies","Stars","Fog"})
         {
             settings.DesktopEffect=kind;effects.SettingsChanged();await Task.Delay(400);
             check(kind+" draws particles",windows.All(w=>w.Layer.ParticleCount>0&&w.Layer.Current.Kind==kind));
         }
-        await Settle(effects,settings,check);
+        await Settle(app,effects,settings,check);
         await Load(effects,settings,directory,check);
         settings.DesktopEffect="Seasons";effects.SettingsChanged();await Task.Delay(400);
         check("By season draws the effect of the season",effects.Kind==DesktopEffectPolicy.Season(DateTime.Now,settings.WeatherLatitude)&&effects.Windows.All(w=>w.Layer.Current.Kind==effects.Kind));
@@ -58,9 +58,12 @@ internal static class DesktopEffectsDiagnostics
         check($"Effects stay light (running {running:0.0}% of all cores, paused {paused:0.0}%)",running<6);
     }
 
+    // What a game in front does; video mode keeps the app from taking it back at its next look around.
+    private static void Game(App app,bool on){app.Settings.VideoModeEnabled=on;app.SetGameForegroundPaused(on);}
+
     // A window of our own stands in for a program's window: snow gathers on it, falls when it moves, comes back,
     // and goes with the switch. Rain breaks on it instead.
-    private static async Task Settle(DesktopEffectsController effects,Settings settings,Action<string,bool> check)
+    private static async Task Settle(App app,DesktopEffectsController effects,Settings settings,Action<string,bool> check)
     {
         settings.DesktopEffect="Snow";settings.DesktopEffectSettle=false;effects.SettingsChanged();
         check("Nothing settles while the switch is off",effects.Settle==null);
@@ -89,9 +92,9 @@ internal static class DesktopEffectsDiagnostics
             check("New snow gathers where the window stands now",effects.Settle?.Falling==0&&Edge() is {} again&&again!=first&&again.Edge.Gathered<.5);
             settings.DesktopEffect="Rain";effects.SettingsChanged();await Task.Delay(900);
             check("Rain breaks on the window instead",Edge()!=null&&Edge()!.Edge.Gathered==1);
-            settings.GameBoostEnabled=true;effects.Refresh();
+            Game(app,true);effects.Refresh();
             check("Gaming mode clears what settled",effects.Settle==null);
-            settings.GameBoostEnabled=false;effects.Refresh();await Task.Delay(900);
+            Game(app,false);effects.Refresh();await Task.Delay(900);
             window.WindowState=System.Windows.WindowState.Minimized;await Task.Delay(900);
             check("A minimized window keeps nothing",effects.Settle!=null&&Edge()==null);
             settings.DesktopEffectSettle=false;effects.SettingsChanged();
@@ -103,16 +106,17 @@ internal static class DesktopEffectsDiagnostics
     // The same machine, the same seconds: how the finer looks compare with the classic one.
     private static async Task Load(DesktopEffectsController effects,Settings settings,string directory,Action<string,bool> check)
     {
-        var lines=new System.Collections.Generic.List<string>();
+        var lines=new System.Collections.Generic.List<string>();int usual=settings.DesktopEffectIntensity;
+        // "Few" tells what the window itself costs, apart from what falls in it.
         foreach(string kind in new[]{"Snow","Rain"})
-        foreach(string style in Settings.DesktopEffectParticleStyles)
+        foreach(var (style,intensity,settle) in Settings.DesktopEffectParticleStyles.Select(style=>(style,usual,false)).Append(("Soft",5,false)).Append(("Soft",usual,true)))
         {
-            settings.DesktopEffect=kind;settings.DesktopEffectParticleStyle=style;effects.SettingsChanged();await Task.Delay(800);
+            settings.DesktopEffect=kind;settings.DesktopEffectParticleStyle=style;settings.DesktopEffectIntensity=intensity;settings.DesktopEffectSettle=settle;effects.SettingsChanged();await Task.Delay(800);
             double load=await Measure(effects,5000);
-            string line=$"{kind} {style}: {load:0.00}% of all cores, {effects.Windows.Sum(w=>w.Layer.ParticleCount)} particles, renderer tier {System.Windows.Media.RenderCapability.Tier>>16}";
+            string line=$"{kind} {style}{(intensity<usual?" few":"")}{(settle?" with settling":"")}: {load:0.00}% of all cores, {effects.Windows.Sum(w=>w.Layer.ParticleCount)} particles, renderer tier {System.Windows.Media.RenderCapability.Tier>>16}";
             lines.Add(line);check("Measured "+line,effects.Windows.All(w=>w.Layer.IsRunning||!Motion.Enabled));
         }
-        settings.DesktopEffectParticleStyle="Soft";
+        settings.DesktopEffectParticleStyle="Soft";settings.DesktopEffectIntensity=usual;settings.DesktopEffectSettle=false;
         File.WriteAllLines(Path.Combine(directory,"desktop-effects-styles.txt"),lines);
     }
 
