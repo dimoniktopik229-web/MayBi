@@ -30,7 +30,8 @@ internal static class KaraokeDiagnostics
         }
         var words=new LyricResult(LyricTiming.Parse("[00:00]Город засыпает\n[00:01]<00:01>Огни<00:01.400> <00:03>города<00:03.500>\n[00:06]Светят до утра"),"Synced lyrics · sample");
         var pause=await At(words,1.6,"pause");var later=await At(words,2.8,"pause-later");
-        check("The fill waits on the first word during a pause",pause.Width>10 && Math.Abs(pause.Width-later.Width)<1);
+        // Only the invisible gap between the two words (about 5 px) may be crossed while nobody sings.
+        check($"The fill waits on the first word during a pause ({pause.Width:0.0}, {later.Width:0.0})",pause.Width>10 && later.Width>=pause.Width && later.Width-pause.Width<6);
         var second=await At(words,3.4,"second-word");check("The fill goes on with the second word",second.Width>later.Width+15);
         var wrapped=new LyricResult(LyricTiming.Parse("[00:00]<00:00>Огни большого города <00:02>горят над тихой рекой <00:04>до самого утра<00:06>\n[00:08]Светят"),"Synced lyrics · sample");
         var first=await At(wrapped,1,"wrapped-first-row");var next=await At(wrapped,4.6,"wrapped-second-row");
