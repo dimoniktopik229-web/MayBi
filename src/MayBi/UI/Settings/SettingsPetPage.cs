@@ -458,6 +458,7 @@ public sealed partial class SettingsWindow
     // A picture with its name under it. Only the chosen tiles carry the accent outline.
     private static Button PetTile(FrameworkElement art,string title,string? note,bool chosen,Action action,bool captionLeft=false)
     {
+        if(note?.Length==0)note=null;
         var body=new StackPanel();
         if(art is Border){art.HorizontalAlignment=HorizontalAlignment.Stretch;art.Margin=new(0,0,0,8);}
         else{art.HorizontalAlignment=HorizontalAlignment.Center;art.Margin=new(0,8,0,6);}

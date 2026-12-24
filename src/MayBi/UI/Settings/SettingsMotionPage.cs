@@ -17,11 +17,9 @@ public sealed partial class SettingsWindow
 {
     private const string MotionStatsName="Rare motion settings";
     private static readonly (double Speed,int Frames,string Title,string Note)[] MotionPaces=
-        [(480,5,"Calm¦pace","Smooth, no rush"),(360,4,"Normal¦pace","As intended¦pace"),(220,3,"Fast¦pace","Almost at once")];
+        [(480,5,"Calm¦pace","Smooth, no rush"),(420,4,"Normal¦pace","As intended¦pace"),(220,3,"Fast¦pace","Almost at once")];
     private MotionStage? motionStage;
 
-    // The closest of the three: a speed set by hand still belongs to one of them.
-    private static int MotionPace(double speed)=>speed<=0?-1:speed>=450?0:speed>=290?1:2;
 
     private void MotionSettingsPage()
     {
@@ -29,7 +27,7 @@ public sealed partial class SettingsWindow
         Slider? opening=null,closing=null;
         bool following=false;
         var pace=StageTiles("Animation duration",MotionPaces.Select((item,index)=>(item.Title,item.Note,(FrameworkElement)PaceArt(item.Speed,item.Frames),
-            (Func<bool>)(()=>s.OpenAnimationMs==0&&s.CloseAnimationMs==0&&MotionPace(s.AnimationMs)==index),
+            (Func<bool>)(()=>s.OpenAnimationMs==0&&s.CloseAnimationMs==0&&s.AnimationMs==item.Speed),
             (Action)(()=>
             {
                 s.AnimationMs=item.Speed;s.OpenAnimationMs=s.CloseAnimationMs=0;
@@ -41,12 +39,12 @@ public sealed partial class SettingsWindow
             }))).ToArray());
         FrameworkElement Speed(string label,string key,bool close)
         {
-            double usual=close?Math.Max(160,Math.Round(360*.78)):360;
+            double usual=close?Math.Max(160,Math.Round(420*.78)):420;
             var view=TrackNumber(label,key,Math.Round(close?OpenCloseSpeed.Close(s):OpenCloseSpeed.Open(s)),0,600,usual," ms",value=>
             {
                 if(following)return;
                 // The general speed switches all motion off at zero, so one direction alone never goes below a blink.
-                if(s.AnimationMs<=0)s.AnimationMs=360;
+                if(s.AnimationMs<=0)s.AnimationMs=420;
                 if(close)s.CloseAnimationMs=(int)Math.Max(1,value);else s.OpenAnimationMs=(int)Math.Max(1,value);
                 foreach(var tile in pace.Children.OfType<Button>())MarkTile(tile,false);
                 motionStage?.Play(s,close,350);
@@ -189,9 +187,10 @@ public sealed partial class SettingsWindow
             var play=UI.CaptionButton("Play¦motion",()=>Play(shown,false,0));play.Content=words;play.Background=SettingsTheme.NeutralAccent;play.BorderThickness=new(0);play.Padding=new(16,6,18,7);play.Tag=new CornerRadius(10);
             play.HorizontalAlignment=HorizontalAlignment.Center;play.VerticalAlignment=VerticalAlignment.Bottom;play.Margin=new(0,0,0,12);
             AutomationProperties.SetAutomationId(play,"motion-play");MayFinderAppearance.Preserve(play);
-            // The card caption ("The island opens · 360 ms") has its own band above the islands.
+            // The card caption ("The island opens · 420 ms") sits on a dark band; the islands hang from its lower edge.
+            var band=new Border{Height=46*Accessibility.TextScale,VerticalAlignment=VerticalAlignment.Top,Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#E60C0E12"),IsHitTestVisible=false};
             frames.Margin=film.Margin=new(0,46*Accessibility.TextScale,0,0);
-            Scene=new CardScene(frames,film,play){Background=Brushes.Transparent};
+            Scene=new CardScene(band,frames,film,play){Background=Brushes.Transparent};
             Scene.Stage.SizeChanged+=(_,e)=>{if(e.WidthChanged)Draw();};
             wait.Tick+=(_,_)=>{wait.Stop();Start();};
             Scene.Unloaded+=(_,_)=>Stop();
