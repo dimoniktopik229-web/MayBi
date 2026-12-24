@@ -30,7 +30,10 @@ internal sealed partial class CornerStartWindow:StableWindow
     private CornerStartSpark? spark;
     private bool sparkHovered;
     private double sparkLane;
-    private double WindowWidth=>viewportWidth+sparkLane;
+    // With Spark beside it the pane keeps its lane; otherwise a gap parts it from the screen edge.
+    private double Lane=>spark!=null&&sparkLane>0?sparkLane:CornerStartVisual.PaneGap;
+    private double WindowWidth=>viewportWidth+Lane;
+    private double WindowHeight=>viewportHeight+CornerStartVisual.PaneGap;
     private readonly Grid faceHost=new(){Width=CornerStartVisual.FaceSize,Height=CornerStartVisual.FaceSize,IsHitTestVisible=false};
     private readonly ScaleTransform eyelid=new(1,1),leftEyelid=new(1,1);
     private readonly RotateTransform faceTilt=new(-9);
@@ -67,7 +70,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         root.RenderTransform=visibilitySlide;visibilitySlide.Changed+=(_,_)=>RequestPaint();
         Title=Localization.Text("MayBi Start");WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;
         AllowsTransparency=true;Background=Brushes.Transparent;MayFinderGlass.Attach(this,0,()=>contour,scaleBackdropWithThemeOpacity:false);MayFinderGlass.Blur(this,app.Settings.StartBackdropBlur);ShowInTaskbar=false;ShowActivated=false;Topmost=true;
-        Width=viewportWidth;Height=viewportHeight;FontSize=13;FontFamily=new("Segoe UI Variable Text, Segoe UI");
+        Width=WindowWidth;Height=WindowHeight;FontSize=13;FontFamily=StartCards.Font;
         root.Children.Add(skin);Content=root;
         // A bare presenter avoids the standard button hover fill covering the drop's shape.
         trigger=UI.CaptionButton("Open MayBi Start",()=>{if(opened&&spark!=null)Collapse();else Open();});trigger.Template=Presenter();trigger.Background=Brushes.Transparent;
@@ -195,12 +198,13 @@ internal sealed partial class CornerStartWindow:StableWindow
         bool left=CornerStartLayout.Left(corner),top=CornerStartLayout.Top(corner);
         var paintedContour=CornerStartVisual.Contour(new(viewportWidth,viewportHeight),p,h,corner);
         Geometry inputShape=paintedContour;
-        skin.Data=paintedContour;
+        // Closed, the drop sits in the very corner; opening, the pane leaves the screen edges by the gap.
+        double gap=CornerStartVisual.PaneGap,down=gap*(top?p:1-p),across=spark!=null?left?Lane:0:gap*(left?p:1-p);
+        var pane=Offset(paintedContour,across,down);
+        skin.Data=pane;inputShape=pane;
         if(spark!=null)
         {
-            var pane=Offset(paintedContour,left?sparkLane:0,0);
-            skin.Data=pane;
-            var petBounds=new Rect(left?0:WindowWidth-SparkLaneWidth,top?0:viewportHeight-SparkLaneHeight,SparkLaneWidth,SparkLaneHeight);
+            var petBounds=new Rect(left?0:WindowWidth-SparkLaneWidth,top?0:WindowHeight-SparkLaneHeight,SparkLaneWidth,SparkLaneHeight);
             var combined=new GeometryGroup{FillRule=FillRule.Nonzero};
             combined.Children.Add(CornerStartSpark.HitContour(petBounds,left));
             if(p>0)combined.Children.Add(pane);
@@ -234,7 +238,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     }
     internal void ApplySettings()
     {
-        if(disposed)return;StopExpedition();app.Settings.NormalizeStartMenu();ArrangeSections();if(!app.Settings.StartMenuEnabled)Collapse(false);ApplyContentCorner();CornerStartVisual.Color(skin,MayFinderAppearance.Live);MayFinderAppearance.Apply(content);StartLineIcons.Apply(content,MayFinderAppearance.Live);RefreshPinButton();phone?.Invalidate();if(dropFace!=null)dropFace.Visibility=app.Settings.StartShowGreeting?System.Windows.Visibility.Visible:System.Windows.Visibility.Hidden;if(opened)RenderEntries();if(startSearch is System.Windows.Controls.Border box){box.Background=MayFinderAppearance.Tile;box.BorderBrush=MayFinderAppearance.Line;}MayFinderGlass.Blur(this,app.Settings.StartBackdropBlur);MayFinderGlass.Apply(this);
+        if(disposed)return;StopExpedition();app.Settings.NormalizeStartMenu();DropSearchHints();ArrangeSections();if(!app.Settings.StartMenuEnabled)Collapse(false);ApplyContentCorner();CornerStartVisual.Color(skin,MayFinderAppearance.Live);MayFinderAppearance.Apply(content);StartLineIcons.Apply(content,MayFinderAppearance.Live);if(startHeader!=null)CornerStartVisual.DressHeader(startHeader,greeting,mood,MayFinderAppearance.Live);RefreshPinButton();phone?.Invalidate();if(dropFace!=null)dropFace.Visibility=app.Settings.StartShowGreeting?System.Windows.Visibility.Visible:System.Windows.Visibility.Hidden;if(opened)RenderEntries();if(startSearch is System.Windows.Controls.Border box){CornerStartVisual.DressSearch(box,search,MayFinderAppearance.Live);}MayFinderGlass.Blur(this,app.Settings.StartBackdropBlur);MayFinderGlass.Apply(this);
         RefreshTrigger();
         if(dropFace?.Content is DependencyObject headerEyes)ApplyEyeColor(headerEyes);
         MeasureViewport();
@@ -249,13 +253,13 @@ internal sealed partial class CornerStartWindow:StableWindow
         var size=CornerStartVisual.Viewport(new(bounds.X,bounds.Y,bounds.Width,bounds.Height),scale,app.Settings);
         double availableWidth=Math.Max(160,bounds.Width/scale);
         sparkLane=spark==null?0:Math.Clamp(availableWidth-160,0,SparkLaneWidth);
-        viewportWidth=Math.Min(size.Width,availableWidth-sparkLane);viewportHeight=size.Height;
+        viewportWidth=Math.Min(size.Width,availableWidth-Lane);viewportHeight=Math.Min(size.Height,Math.Max(160,bounds.Height/scale)-CornerStartVisual.PaneGap);
         bool left=CornerStartLayout.Left(app.Settings.StartMenuCorner),top=CornerStartLayout.Top(app.Settings.StartMenuCorner);
-        content.Margin=new(left?sparkLane:0,0,left?0:sparkLane,0);
+        content.Margin=new(left?Lane:0,top?CornerStartVisual.PaneGap:0,left?0:Lane,top?0:CornerStartVisual.PaneGap);
         if(startPhoto!=null)startPhoto.Margin=StartPhotoMargin;
         trigger.HorizontalAlignment=spark==null?HorizontalAlignment.Stretch:left?HorizontalAlignment.Left:HorizontalAlignment.Right;
         trigger.VerticalAlignment=spark==null?VerticalAlignment.Stretch:top?VerticalAlignment.Top:VerticalAlignment.Bottom;
-        Width=WindowWidth;Height=viewportHeight;positionScale=scale;workArea=new(bounds.X,bounds.Y,bounds.Width,bounds.Height);
+        Width=WindowWidth;Height=WindowHeight;positionScale=scale;workArea=new(bounds.X,bounds.Y,bounds.Width,bounds.Height);
         phoneFits=availableWidth>=WindowWidth+StartCompanionPanel.PanelWidth+StartCompanionPanel.Gap;
     }
     private static void ApplyEyeColor(DependencyObject parent)

@@ -61,7 +61,7 @@ public sealed partial class Settings
 internal static class CornerStartLayout
 {
     // The rounding of the open Start window; panels attached to it use the same value.
-    internal const double OpenRadius=18;
+    internal const double OpenRadius=26;
     internal static readonly Size MinimumSize=new(480,480),MaximumSize=new(900,900);
     internal static readonly string[] Corners={"BottomRight","BottomLeft","TopRight","TopLeft"};
     internal static bool Left(string corner)=>corner.EndsWith("Left",StringComparison.Ordinal);
@@ -77,10 +77,12 @@ internal static class CornerStartLayout
         =>new(Left(corner)?workArea.Left:workArea.Right-Math.Ceiling(width*scale),Top(corner)?workArea.Top:workArea.Bottom-Math.Ceiling(height*scale));
     internal static Geometry Contour(Rect box,double progress,string corner)
     {
-        // The corner touching the two screen edges stays square. The opposite corner is the drop's belly.
-        double belly=50-(50-OpenRadius)*Math.Clamp(progress,0,1),shoulder=OpenRadius*Math.Clamp(progress,0,1);
+        // The closed drop fills the screen corner: that corner stays square until the pane leaves the edges.
+        // The opposite corner is the drop's belly.
+        progress=Math.Clamp(progress,0,1);
+        double belly=50-(50-OpenRadius)*progress,shoulder=OpenRadius*progress,attached=OpenRadius*Math.Max(0,(progress-.1)/.9);
         double tl=shoulder,tr=shoulder,br=shoulder,bl=shoulder;
-        switch(corner){case "TopLeft":tl=0;br=belly;break;case "TopRight":tr=0;bl=belly;break;case "BottomLeft":bl=0;tr=belly;break;default:br=0;tl=belly;break;}
+        switch(corner){case "TopLeft":tl=attached;br=belly;break;case "TopRight":tr=attached;bl=belly;break;case "BottomLeft":bl=attached;tr=belly;break;default:br=attached;tl=belly;break;}
         double limit=Math.Min(box.Width,box.Height)/2;
         tl=Math.Min(tl,limit);tr=Math.Min(tr,limit);br=Math.Min(br,limit);bl=Math.Min(bl,limit);
         double x=box.X,y=box.Y,r=box.Right,b=box.Bottom,k=.62;

@@ -100,15 +100,24 @@ internal sealed partial class CornerStartWindow
         fileQuery=query;fileResults=result.Paths;fileStatus=result.Status;
         if(fileResults.Length>0 || fileStatus.Length>0)RenderEntries();
     }
-    private void AppendSearchResults(StartSearchQuery matcher,IEnumerable<string> visibleToolTitles)
+    private void AppendSearchResults(StartSearchQuery matcher,Shortcut[] pinned,(string Name,string Icon,Action Open)[] tools)
     {
         string query=matcher.Text;
         SearchExtraCount=0;if(query.Length==0)return;
-        var preferred=app.Settings.StartPreferredAppVariants;
+        var palette=MayFinderAppearance.Live;var preferred=app.Settings.StartPreferredAppVariants;
         var apps=StartAppSearch.Match(app.Settings.StartSearchApps?installedApps:Array.Empty<InstalledApp>(),matcher,preferred);
+        // A pinned program is found once, not again as an installed one.
+        var pinnedIds=pinned.Select(DockPinPolicy.Identity).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        apps=apps.Where(found=>!pinnedIds.Contains(DockPinPolicy.Identity(found.ToShortcut()))).ToArray();
         var paths=app.Settings.StartSearchEverything && fileQuery==query?fileResults:Array.Empty<string>();
-        void Heading(string text){var label=UI.Caption(text,11,UI.Muted);label.Margin=new(0,8,0,9);entries.Children.Add(label);}
-        if(apps.Length>0)Heading("Applications");
+        void Heading(string text)=>entries.Children.Add(SearchHeading(text,palette));
+        if(pinned.Length+apps.Length>0)Heading("Programs");
+        foreach(var saved in pinned)
+        {
+            var row=SearchResult(saved.Name,Localization.Text("Application"),StartCards.AppTile(saved,38,!diagnostic||diagnosticIcons,palette),()=>ShortcutService.Open(saved),
+                "pinned:"+saved.AppId+"|"+saved.Target+"|"+saved.Name);
+            row.DataContext=saved;entries.Children.Add(row);
+        }
         var variants=apps.GroupBy(a=>a.Name,StringComparer.CurrentCultureIgnoreCase).Where(g=>g.Skip(1).Any())
             .Select(g=>g.Key).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
         foreach(var appEntry in apps)
@@ -118,7 +127,7 @@ internal sealed partial class CornerStartWindow
             bool isPreferred=showVariant&&StartAppSearch.IsPreferred(appEntry,preferred);
             string detail=showVariant?StartAppSearch.VariantDetail(appEntry):Localization.Text("Application");
             if(isPreferred)detail=Localization.Format("Preferred · {0}",detail);
-            var row=SearchRow(appEntry.Name,detail,shortcut,()=>ShortcutService.Open(shortcut),identity:"app:"+appEntry.Identity);
+            var row=SearchResult(appEntry.Name,detail,StartCards.AppTile(shortcut,38,!diagnostic||diagnosticIcons,palette),()=>ShortcutService.Open(shortcut),"app:"+appEntry.Identity);
             if(showVariant)
             {
                 System.Windows.Automation.AutomationProperties.SetName(row,appEntry.Name+" · "+detail);
@@ -127,51 +136,48 @@ internal sealed partial class CornerStartWindow
             }
             entries.Children.Add(row);SearchExtraCount++;
         }
-        if(paths.Length>0)Heading("Files · Everything");
+        if(paths.Length>0)Heading("Files");
         AppendFileSearchResults(paths);
         var settings=StartUniversalSearch.Settings(matcher);
-        if(settings.Length>0)Heading("Settings");
+        if(settings.Length>0)Heading("MayBi settings");
         foreach(var item in settings)
         {
-            var result=item;entries.Children.Add(SearchRow(Localization.Text(item.Title),Localization.Text("MayBi settings"),new(){Name=item.Title,Target="ms-settings:"},()=>{app.ShowSettings(result.Category);app.ActiveSettingsWindow?.OpenSettingsSearchResult(result);},identity:"settings:"+item.Title));SearchExtraCount++;
+            var result=item;
+            entries.Children.Add(SearchResult(Localization.Text(item.Title),SettingsWindow.SearchResultPath(item).Replace("  /  "," › "),StartCards.Tile("settings",SettingTile,38),
+                ()=>{app.ShowSettings(result.Category);app.ActiveSettingsWindow?.OpenSettingsSearchResult(result);},"settings:"+item.Title));SearchExtraCount++;
         }
-        var commands=StartUniversalSearch.Actions(matcher,visibleToolTitles);
-        if(commands.Length>0)Heading("MayBi actions");
+        var commands=StartUniversalSearch.Actions(matcher,tools.Select(tool=>tool.Name));
+        if(tools.Length+commands.Length>0)Heading("MayBi tools");
+        foreach(var tool in tools)
+            entries.Children.Add(SearchResult(Localization.Text(tool.Name),Localization.Text("Open MayBi tool"),ToolTile(tool.Name=="MayBi tools"?"grid":tool.Icon),tool.Open,"tool:"+tool.Name));
         foreach(var command in commands)
         {
-            var target=command;entries.Children.Add(SearchRow(Localization.Text(command.Title),Localization.Text("Open MayBi tool"),new(){Name=command.Title,Target="ms-settings:"},()=>{if(target.Id=="notifications")app.OpenNotifications();else app.OpenStartFeature(target.Id);},identity:"action:"+command.Id));SearchExtraCount++;
+            var target=command;
+            string icon=MayBiTools.Entries.FirstOrDefault(tool=>tool.Id==command.Id).Icon??command.Id switch{"files"=>"folder","timer" or "focus"=>"timer","notifications"=>"remind",_=>"grid"};
+            entries.Children.Add(SearchResult(Localization.Text(command.Title),Localization.Text("Open MayBi tool"),ToolTile(icon),()=>{if(target.Id=="notifications")app.OpenNotifications();else app.OpenStartFeature(target.Id);},"action:"+command.Id));SearchExtraCount++;
         }
+        TextBlock Note(string text){var note=StartCards.Text(text,13,StartCards.Muted(palette),FontWeights.Normal);note.TextWrapping=TextWrapping.Wrap;note.Margin=new(12,12,12,4);MayFinderAppearance.Preserve(note);entries.Children.Add(note);return note;}
         if(app.Settings.StartSearchEverything && fileQuery==query && fileStatus.Length>0)
         {
-            var status=UI.Caption(fileStatus,11,UI.Muted);status.Margin=new(0,10,0,7);entries.Children.Add(status);
-            Action connect=()=>app.ShowSettings("StartMenu");var setup=UI.CaptionButton("Connect Everything",()=>Run(connect));setup.FontSize=11;entries.Children.Add(setup);RegisterSearchResult(setup,connect,"everything",primary:false);
+            Note(fileStatus);
+            Action connect=()=>app.ShowSettings("StartMenu");var setup=UI.CaptionButton("Connect Everything",()=>Run(connect));setup.Margin=new(12,4,12,4);entries.Children.Add(setup);RegisterSearchResult(setup,connect,"everything",primary:false);
         }
-        if(!app.Settings.StartSearchEverything){var unavailable=UI.Caption("File search needs Everything. Apps, settings and MayBi actions remain available.",11,UI.Muted);unavailable.Margin=new(0,8,0,5);entries.Children.Add(unavailable);}
-        Heading("Search the web");
-        Action openWeb=()=>StartWebSearch.Open(app.Settings,query);
-        var web=UI.Button(Localization.Format("Search in {0}",app.Settings.StartSearchEngine)+" · "+query,()=>Run(openWeb));
-        web.HorizontalContentAlignment=HorizontalAlignment.Left;web.Margin=new(0,0,0,8);web.ToolTip=Localization.Text("Ctrl+Enter searches the web in your selected browser.");if(app.Settings.StartSearchWeb){entries.Children.Add(web);RegisterSearchResult(web,openWeb,"web");}
-        empty.Visibility=Visibility.Collapsed;
+        if(!app.Settings.StartSearchEverything)Note(Localization.Text("File search needs Everything. Apps, settings and MayBi actions remain available."));
+        if(app.Settings.StartSearchWeb)
+        {
+            Heading("Internet");Action openWeb=()=>StartWebSearch.Open(app.Settings,query);
+            var web=SearchResult(query,Localization.Format("Search in {0}",app.Settings.StartSearchEngine),StartCards.Tile("search",WebTile,38),openWeb,"web");
+            web.ToolTip=Localization.Text("Ctrl+Enter searches the web in your selected browser.");web.Margin=new(0,0,0,10);entries.Children.Add(web);
+        }
+        empty.Visibility=Visibility.Collapsed;SelectSearchRow();
     }
-    private Button SearchRow(string name,string detail,Shortcut shortcut,Action action,bool minimal=false,string? identity=null)
-    {
-        var button=SearchRowVisual(name,detail,shortcut,()=>Run(action),minimal,true,MayFinderAppearance.Live);
-        if(identity!=null)RegisterSearchResult(button,action,identity);MayFinderAppearance.Apply(button);return button;
-    }
-    private static Button SearchRowVisual(string name,string detail,Shortcut shortcut,Action action,bool minimal,bool shellIcons,MayFinderAppearance.Palette palette)
-    {
-        var button=UI.Button(name,action);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Margin=new(0,0,0,5);button.Padding=new(10,9,10,9);button.ToolTip=detail;
-        if(minimal){button.Background=System.Windows.Media.Brushes.Transparent;button.Padding=new(6,3,6,3);button.Margin=new(0,0,0,2);button.MinHeight=32;button.Tag=new CornerRadius(10);button.ToolTip=name+"\n"+detail;}
-        var row=new DockPanel();var iconHost=new Grid{Width=minimal?22:28,Height=minimal?22:28,Margin=new(0,0,10,0)};var fallback=StartGlyphs.Create(StartGlyphs.Kind(shortcut,"arrow"),minimal?20:24);iconHost.Children.Add(fallback);
-        if(shellIcons&&!StartGlyphs.Custom(shortcut)){var icon=new ShortcutIcon(shortcut){Width=minimal?20:28,Height=minimal?20:28,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};icon.AvailabilityChanged+=loaded=>fallback.Visibility=loaded?Visibility.Collapsed:Visibility.Visible;iconHost.Children.Add(icon);}row.Children.Add(iconHost);
-        var labels=new Grid();if(!minimal){labels.RowDefinitions.Add(new(){Height=GridLength.Auto});labels.RowDefinitions.Add(new(){Height=GridLength.Auto});}else{labels.ColumnDefinitions.Add(new());labels.ColumnDefinitions.Add(new(){Width=GridLength.Auto});}var title=UI.Text(name,12,palette.Ink);title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;labels.Children.Add(title);
-        var subtitle=UI.Text(detail,10,palette.Muted);subtitle.TextWrapping=TextWrapping.NoWrap;subtitle.TextTrimming=TextTrimming.CharacterEllipsis;if(minimal){Grid.SetColumn(subtitle,1);subtitle.Margin=new(10,0,0,0);subtitle.VerticalAlignment=VerticalAlignment.Center;}else Grid.SetRow(subtitle,1);labels.Children.Add(subtitle);row.Children.Add(labels);button.Content=row;
-        return button;
-    }
+    private static readonly System.Windows.Media.Brush SettingTile=StartCards.Gradient("#F79A63","#E0663A"),ToolFill=StartCards.Gradient("#AE8BFF","#7B55E0"),WebTile=StartCards.Gradient("#4AA3FF","#1F6FD6");
+    private static FrameworkElement ToolTile(string icon)=>StartCards.Tile(icon,ToolFill,38);
     private void RegisterSearchResult(Button button,Action action,string identity,bool primary=true)
     {
         searchRows.Add((identity,button));
-        if(primary)firstSearchAction??=action;
+        if(primary&&firstSearchAction==null){firstSearchAction=action;firstSearchButton=button;}
+        button.IsKeyboardFocusedChanged+=(_,_)=>SelectSearchRow();
         button.PreviewKeyDown+=SearchResultKey;
     }
     private string? BeginSearchRender(string query)
@@ -179,7 +185,7 @@ internal sealed partial class CornerStartWindow
         if(searchPathMenu is {IsOpen:true} menu)menu.IsOpen=false;
         string? focused=query==renderedQuery && opened?searchRows.FirstOrDefault(row=>row.Button.IsKeyboardFocusWithin).Identity:null;
         if(query!=renderedQuery){searchScroll?.ScrollToTop();selectedSearchPaths.Clear();searchBatchStatus="";}
-        renderedQuery=query;searchRows.Clear();firstSearchAction=null;return focused;
+        renderedQuery=query;searchRows.Clear();searchKeys.Clear();firstSearchAction=null;firstSearchButton=null;SetSearchMode(query.Length>0);return focused;
     }
     private void RestoreSearchFocus(string? identity)
     {

@@ -64,8 +64,8 @@ internal sealed partial class CornerStartWindow
         if(columns!=PinnedColumns(viewportWidth)||rows!=PinnedRows(viewportHeight))RenderEntries();
     }
 
-    internal static int PinnedColumns(double viewportWidth)=>Math.Clamp((int)(Math.Max(64,viewportWidth-87)/66),3,10);
-    internal static int PinnedRows(double viewportHeight)=>viewportHeight>=640?3:2;
+    internal static int PinnedColumns(double viewportWidth)=>Math.Clamp((int)(CornerStartVisual.CardWidth(viewportWidth)/72),3,10);
+    internal static int PinnedRows(double viewportHeight)=>viewportHeight>=700?3:2;
 
     private void PlaceResizeGrips(bool show)
     {
@@ -77,8 +77,8 @@ internal sealed partial class CornerStartWindow
             grip.Width=width;grip.Height=height;grip.HorizontalAlignment=x;grip.VerticalAlignment=y;grip.Cursor=cursor;grip.Margin=margin;
             grip.Visibility=show||resizing?Visibility.Visible:Visibility.Collapsed;
         }
-        Place(sideGrip,6,double.NaN,across,VerticalAlignment.Stretch,Cursors.SizeWE,new(0,24,0,24));
-        Place(edgeGrip,double.NaN,6,HorizontalAlignment.Stretch,down,Cursors.SizeNS,new(left?sparkLane+24:24,0,left?24:sparkLane+24,0));
+        Place(sideGrip,6,double.NaN,across,VerticalAlignment.Stretch,Cursors.SizeWE,new(0,24+content.Margin.Top,0,24+content.Margin.Bottom));
+        Place(edgeGrip,double.NaN,6,HorizontalAlignment.Stretch,down,Cursors.SizeNS,new(left?Lane+24:24,0,left?24:Lane+24,0));
         Place(cornerGrip,22,22,across,down,left==top?Cursors.SizeNWSE:Cursors.SizeNESW,new(0));
         // Turn the corner mark to face the corner it sits in.
         cornerGrip.RenderTransformOrigin=new(.5,.5);cornerGrip.RenderTransform=new ScaleTransform(left?-1:1,top?-1:1);

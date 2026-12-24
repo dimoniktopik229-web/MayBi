@@ -10,8 +10,12 @@ namespace MayBi;
 
 internal static class CornerStartVisual
 {
-    internal static readonly Size MaximumViewport=new(580,520);
+    internal static readonly Size MaximumViewport=new(560,612);
     internal const double FaceSize=60;
+    // The open pane floats this far from the screen edges; the rail takes RailWidth of it.
+    internal const double PaneGap=14,RailWidth=54,Side=20;
+    // The width left for a card's contents.
+    internal static double CardWidth(double viewportWidth)=>Math.Max(64,viewportWidth-RailWidth-2*Side-2*StartCards.Inset);
     internal const double BackdropBlur=.35;
     internal static readonly Thickness ContentMargin=new(0);
     private static readonly Brush graphite=Freeze(new LinearGradientBrush(new GradientStopCollection
@@ -90,52 +94,76 @@ internal static class CornerStartVisual
     internal static (Grid Header,TextBlock Brand,Button Face) Header(TextBlock greeting,TextBlock mood,
         RotateTransform tilt,ScaleTransform eyelid,MayFinderAppearance.Palette palette,Action thought,Action<string>? action=null,Action<Button>? powerAnchor=null,Action<Button>? pinAnchor=null)
     {
-        var header=new Grid{Margin=new(0,12,0,12)};
+        var header=new Grid();
         var bar=new DockPanel{LastChildFill=true};
-        var buttons=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Top};DockPanel.SetDock(buttons,Dock.Right);bar.Children.Add(buttons);
+        var buttons=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,-2,-6,0)};DockPanel.SetDock(buttons,Dock.Right);bar.Children.Add(buttons);
         foreach(var item in new[]{("pin","Pin Start"),("settings","Settings"),("power","Power"),("close","Collapse Start")})
         {
-            var button=StartLineIcons.Button(item.Item1,item.Item2,()=>action?.Invoke(item.Item1),palette);buttons.Children.Add(button);
+            var button=StartLineIcons.Button(item.Item1,item.Item2,()=>action?.Invoke(item.Item1),palette,30);
+            button.Content=StartLineIcons.Create(item.Item1,18,StartCards.Muted(palette));button.Margin=new(2,0,2,0);button.Tag=new CornerRadius(9);buttons.Children.Add(button);
+            // A click elsewhere closes Start, so the cross is needed only while it is kept open.
+            if(item.Item1=="close")button.Visibility=Visibility.Collapsed;
             if(item.Item1=="power")powerAnchor?.Invoke(button);if(item.Item1=="pin")pinAnchor?.Invoke(button);
         }
         // The greeting itself is the face: pressing it asks the drop for a thought.
-        greeting.FontWeight=FontWeights.SemiBold;greeting.Margin=new(0);greeting.FontSize=21;greeting.Foreground=palette.Ink;
-        mood.FontSize=11.5;mood.Margin=new(0,1,0,0);mood.Foreground=palette.Muted;mood.MaxWidth=300;mood.MaxHeight=34*Accessibility.TextScale;Accessibility.Live(mood);
+        greeting.FontWeight=FontWeights.Bold;greeting.Margin=new(0);greeting.FontSize=24;greeting.Foreground=palette.Ink;
+        mood.FontSize=14;mood.Margin=new(0,3,0,0);mood.Foreground=StartCards.Muted(palette);mood.MaxWidth=320;mood.MaxHeight=38*Accessibility.TextScale;Accessibility.Live(mood);
         var words=new StackPanel{RenderTransform=tilt,Children={greeting,mood}};
         var face=StartLineIcons.Button("brand","Talk to the drop",thought,palette,28);
         face.Content=words;face.Width=face.Height=double.NaN;face.MinWidth=face.MinHeight=0;face.Padding=new(0);face.Margin=new(0);
         face.Background=Brushes.Transparent;face.BorderThickness=new(0);face.HorizontalAlignment=HorizontalAlignment.Left;face.HorizontalContentAlignment=HorizontalAlignment.Left;
-        bar.Children.Add(face);header.Children.Add(bar);
+        bar.Children.Add(face);header.Children.Add(bar);MayFinderAppearance.Preserve(header);
         return(header,greeting,face);
+    }
+
+    internal static void DressHeader(FrameworkElement header,TextBlock greeting,TextBlock mood,MayFinderAppearance.Palette palette)
+    {
+        greeting.Foreground=palette.Ink;mood.Foreground=StartCards.Muted(palette);
+        Visit(header);
+        void Visit(DependencyObject item)
+        {
+            if(item is Border {Tag:"StartLineIcon"} icon)icon.Background=StartCards.Muted(palette);
+            foreach(var child in LogicalTreeHelper.GetChildren(item))if(child is DependencyObject next)Visit(next);
+        }
     }
 
     internal static (Border Surface,TextBlock Placeholder) Search(TextBox search,MayFinderAppearance.Palette palette)
     {
-        var row=new DockPanel();var glyph=StartLineIcons.Create("search",18,palette.Muted);glyph.Margin=new(0,0,10,0);row.Children.Add(glyph);
+        var row=new DockPanel{VerticalAlignment=VerticalAlignment.Center};var glyph=StartLineIcons.Create("search",19,palette.Ink);glyph.Margin=new(0,0,11,0);glyph.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(glyph);
         var field=new Grid();field.Children.Add(search);
-        var placeholder=UI.Caption("Find apps, files and the web…",12.5,palette.Muted);placeholder.IsHitTestVisible=false;placeholder.VerticalAlignment=VerticalAlignment.Center;
+        var placeholder=StartCards.Text(Localization.Text("Apps, files, the web"),16,StartCards.Muted(palette),FontWeights.Normal);placeholder.IsHitTestVisible=false;placeholder.Margin=new(2,0,0,0);
         field.Children.Add(placeholder);row.Children.Add(field);
-        search.FocusVisualStyle=null;search.BorderThickness=new(0);search.Background=Brushes.Transparent;
-        search.Margin=new(0);search.Padding=new(0,11,0,11);search.MinWidth=0;search.Foreground=palette.Ink;
-        return(new Border
+        search.FocusVisualStyle=null;search.BorderThickness=new(0);search.Background=Brushes.Transparent;search.FontSize=16;
+        search.VerticalContentAlignment=VerticalAlignment.Center;search.VerticalAlignment=VerticalAlignment.Center;
+        search.Margin=new(0);search.Padding=new(0,4,0,4);search.MinWidth=search.MinHeight=0;search.Foreground=palette.Ink;
+        var pill=new Border{Child=row,Height=46,CornerRadius=new(23),Padding=new(18,0,18,0),BorderThickness=new(1.5)};
+        StartCards.TextElementFont(pill);DressSearch(pill,search,palette);return(pill,placeholder);
+    }
+    // The pill carries the one accent outline of Start; the shared theme pass would repaint it.
+    internal static void DressSearch(Border pill,TextBox search,MayFinderAppearance.Palette palette)
+    {
+        pill.Background=StartCards.Chip(palette);pill.BorderBrush=StartCards.Accent();pill.BorderThickness=new(Accessibility.HighContrast?2:1.5);
+        search.CaretBrush=StartCards.Accent();search.Foreground=palette.Ink;MayFinderAppearance.Preserve(pill);
+        foreach(var text in Texts(pill))text.Foreground=StartCards.Muted(palette);
+        static IEnumerable<TextBlock> Texts(DependencyObject parent)
         {
-            Child=row,Background=palette.Tile,BorderBrush=palette.Line,
-            BorderThickness=new(.7),CornerRadius=new(21),Padding=new(15,0,15,0),Margin=new(0,0,0,8)
-        },placeholder);
+            foreach(var child in LogicalTreeHelper.GetChildren(parent))
+                if(child is TextBlock text)yield return text;
+                else if(child is DependencyObject next and not TextBox)foreach(var inner in Texts(next))yield return inner;
+        }
     }
 
     internal static (Grid Surface,UniformGrid Dock,Button Power) Footer(MayFinderAppearance.Palette palette,Action<string>? action,Settings settings)
     {
-        var footer=new Grid{Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush(palette.Light?"#16FFFFFF":"#2617191A")};
-        footer.Children.Add(new Border{BorderBrush=palette.Line,BorderThickness=new(0,0,.7,0),IsHitTestVisible=false});
-        var dock=new UniformGrid{Columns=1,Rows=8,Margin=new(6,55,6,10),VerticalAlignment=VerticalAlignment.Top};footer.Children.Add(dock);
+        var footer=new Grid{Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush(palette.Light?"#0D1B2430":"#2B000000")};MayFinderAppearance.Preserve(footer);
+        var dock=new UniformGrid{Columns=1,Rows=7,Margin=new(9,18,9,10),VerticalAlignment=VerticalAlignment.Top};footer.Children.Add(dock);
         Add("home","Start home");Add("grid","Library");Add("folder","Documents");Add("recent","Recent");
-        Add("star","Pinned apps");Add("windows","MayBi panels");Add("download","Downloads");
+        Add("star","Pinned apps");Add("download","Downloads");
         var trash=Add("trash","Recycle Bin");SelectRail(dock,false,palette,settings);return(footer,dock,trash);
         Button Add(string icon,string label)
         {
             var button=StartLineIcons.Button(icon,label,()=>action?.Invoke(icon),palette,36);
-            button.Margin=new(0,0,0,5);button.Tag=new CornerRadius(10);button.HorizontalAlignment=HorizontalAlignment.Center;dock.Children.Add(button);return button;
+            button.Margin=new(0,0,0,8);button.Tag=new CornerRadius(12);button.HorizontalAlignment=HorizontalAlignment.Center;dock.Children.Add(button);return button;
         }
     }
 
@@ -145,24 +173,21 @@ internal static class CornerStartVisual
         {
             if(child is not Button button)continue;
             bool selected=UI.Identity(button)==(favorites?"Pinned apps":"Start home");
-            button.Background=selected?(Accessibility.HighContrast?SystemColors.HighlightBrush:palette.Light?
-                new LinearGradientBrush(UI.Brush("#DCE1E6").Color,UI.Brush("#CCD3DB").Color,90):
-                new LinearGradientBrush(UI.Brush("#3DFFFFFF").Color,UI.Brush("#20FFFFFF").Color,90)):Brushes.Transparent;
-            button.BorderThickness=selected?new Thickness(.7):new Thickness(0);
-            button.BorderBrush=selected&&!Accessibility.HighContrast&&(!ThemePalette.UsesDefault(ThemeSurface.Start,settings)||ThemePalette.FollowsMusic(ThemeSurface.Start,settings))
-                ?ThemePalette.LiveAccentBrush(ThemeSurface.Start,settings):palette.Line;
-            if(button.Content is Border {Tag:"StartLineIcon"} icon)icon.Background=selected&&Accessibility.HighContrast?SystemColors.HighlightTextBrush:palette.Ink;
+            button.Background=selected?Accessibility.HighContrast?SystemColors.HighlightBrush:StartCards.Raised(palette):Brushes.Transparent;
+            button.BorderThickness=new(0);
+            if(button.Content is Border {Tag:"StartLineIcon"} icon)icon.Background=!selected?StartCards.Muted(palette):Accessibility.HighContrast?SystemColors.HighlightTextBrush:StartCards.Accent(settings);
         }
     }
 
     internal static void Layout(Grid body,FrameworkElement header,FrameworkElement search,FrameworkElement rail,FrameworkElement list)
     {
-        if(body.ColumnDefinitions.Count==0){body.ColumnDefinitions.Add(new(){Width=new(51)});body.ColumnDefinitions.Add(new());}
+        StartCards.TextElementFont(body);
+        if(body.ColumnDefinitions.Count==0){body.ColumnDefinitions.Add(new(){Width=new(RailWidth)});body.ColumnDefinitions.Add(new());}
         for(int i=0;i<4;i++)body.RowDefinitions[i].Height=i==3?new GridLength(1,GridUnitType.Star):GridLength.Auto;
-        Grid.SetColumn(header,1);Grid.SetRow(header,0);header.Margin=new(18,12,12,12);
-        Grid.SetColumn(search,1);Grid.SetRow(search,1);search.Margin=new(18,0,18,6);
+        Grid.SetColumn(header,1);Grid.SetRow(header,0);header.Margin=new(Side,Side,Side,0);
+        Grid.SetColumn(search,1);Grid.SetRow(search,1);search.Margin=new(Side,14,Side,0);
         Grid.SetColumn(rail,0);Grid.SetRow(rail,0);Grid.SetRowSpan(rail,4);rail.Margin=new(0);
-        Grid.SetColumn(list,1);Grid.SetRow(list,3);list.Margin=new(18,0,18,14);
+        Grid.SetColumn(list,1);Grid.SetRow(list,3);list.Margin=new(Side,0,Side,18);
     }
 
     internal static double ToolWidth(double available)=>Math.Floor(available/(available>=300?3:available>=180?2:1));

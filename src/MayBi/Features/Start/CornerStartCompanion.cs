@@ -72,15 +72,15 @@ internal sealed partial class CornerStartWindow
         positioning=true;
         try
         {
-            var point=CornerStartLayout.Position(workArea,positionScale,WindowWidth,viewportHeight,app.Settings.StartMenuCorner);
+            var point=CornerStartLayout.Position(workArea,positionScale,WindowWidth,WindowHeight,app.Settings.StartMenuCorner);
             double reserve=phoneFits?(StartCompanionPanel.PanelWidth+StartCompanionPanel.Gap)*positionScale*CompanionReveal:0;
             if(CornerStartLayout.Left(app.Settings.StartMenuCorner)==false)point.X-=reserve*Progress;
-            var target=new Rect(Math.Round(point.X),(int)point.Y,Math.Ceiling(WindowWidth*positionScale),Math.Ceiling(viewportHeight*positionScale));
+            var target=new Rect(Math.Round(point.X),(int)point.Y,Math.Ceiling(WindowWidth*positionScale),Math.Ceiling(WindowHeight*positionScale));
             if(target!=lastStartBounds){Native.SetWindowPos(hwnd,new IntPtr(-1),(int)target.X,(int)target.Y,(int)target.Width,(int)target.Height,0x10);lastStartBounds=target;}
             if(phoneFits && Progress>.65 && CompanionReveal>.02 && IsVisible)
             {
                 EnsureCompanion();
-                phone!.Place((int)Math.Round(point.X+Math.Ceiling(WindowWidth*positionScale)+StartCompanionPanel.Gap*positionScale),(int)point.Y,positionScale,viewportHeight,Math.Min((Progress-.65)/.35,CompanionReveal));
+                phone!.Place((int)Math.Round(point.X+Math.Ceiling(WindowWidth*positionScale)+StartCompanionPanel.Gap*positionScale),(int)(point.Y+content.Margin.Top*positionScale),positionScale,viewportHeight,Math.Min((Progress-.65)/.35,CompanionReveal));
             }
             else phone?.Hide();
         }

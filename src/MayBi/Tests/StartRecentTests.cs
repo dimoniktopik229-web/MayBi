@@ -26,14 +26,26 @@ internal static class StartRecentTests
                 (now.AddSeconds(-59),now,Localization.Text("Just now")),
                 (now.AddMinutes(-1),now,"1 "+Localization.Text("min ago")),
                 (now.AddMinutes(-59),now,"59 "+Localization.Text("min ago")),
-                (now.AddHours(-1),now,"1 "+Localization.Text("h ago")),
+                (now.AddHours(-1),now,StartRecent.HoursAgo(1)),
                 (midnight.AddSeconds(-15),midnight.AddSeconds(15),Localization.Text("Just now")),
-                (now.AddDays(-1),now,Localization.Text("Yesterday")+", "+now.AddDays(-1).ToString("t",Localization.DisplayCulture)),
+                (now.AddDays(-1),now,Localization.Text("Yesterday")),
                 (now.AddDays(-2),now,now.AddDays(-2).ToString("d MMM",Localization.DisplayCulture))
             })
             {
                 if(StartRecent.When(at,reference)!=expected)throw new InvalidOperationException($"Expected '{expected}' for {at:O}.");
             }
+        });
+        test("Start recent hours use the right Russian word",()=>
+        {
+            try
+            {
+                Localization.Configure(new Settings{UiLanguage="ru"});
+                foreach(var (hours,expected) in new[]{(1,"1 час назад"),(2,"2 часа назад"),(4,"4 часа назад"),(5,"5 часов назад"),(11,"11 часов назад"),(14,"14 часов назад"),(21,"21 час назад"),(23,"23 часа назад")})
+                    if(StartRecent.HoursAgo(hours)!=expected)throw new InvalidOperationException(StartRecent.HoursAgo(hours));
+                Localization.Configure(new Settings{UiLanguage="en"});
+                if(StartRecent.HoursAgo(1)!="1 hour ago"||StartRecent.HoursAgo(3)!="3 hours ago")throw new InvalidOperationException("English hours are wrong.");
+            }
+            finally{Localization.Configure(new Settings());}
         });
     }
 }

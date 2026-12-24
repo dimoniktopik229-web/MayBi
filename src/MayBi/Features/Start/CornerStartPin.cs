@@ -23,14 +23,11 @@ internal sealed partial class CornerStartWindow
         else{skin.Stroke=CornerStartVisual.Line(MayFinderAppearance.Live);skin.StrokeThickness=1;}
         var button=pinStartButton;
         if(startHeader==null||button==null)return;
-        // Upright and filled while pinned; tilted outline otherwise.
-        button.Content=new System.Windows.Shapes.Path
-        {
-            Data=Geometry.Parse("M9,3 H17 M10,3 L10,9 7,12 V14 H19 V12 L16,9 V3 Z M13,14 V22"),Width=16,Height=18,Stretch=Stretch.Uniform,
-            Stroke=startPinned?accent:MayFinderAppearance.Ink,Fill=startPinned?accent:Brushes.Transparent,StrokeThickness=1.6,
-            StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,
-            RenderTransformOrigin=new(.5,.5),RenderTransform=new RotateTransform(startPinned?0:45)
-        };
+        // Upright and in the accent colour while pinned; tilted otherwise.
+        var pin=StartLineIcons.Fixed("pin",18,startPinned?accent:StartCards.Muted(MayFinderAppearance.Live));
+        pin.RenderTransformOrigin=new(.5,.5);pin.RenderTransform=new RotateTransform(startPinned?-45:0);button.Content=pin;
+        if(LogicalTreeHelper.GetParent(button) is Panel row)foreach(var other in row.Children)
+            if(other is Button cross&&UI.Identity(cross)=="Collapse Start")cross.Visibility=startPinned?Visibility.Visible:Visibility.Collapsed;
         button.ToolTip=Localization.Text(startPinned?"Pinned. Click to unpin":"Pin Start");
         var tint=Color.FromArgb(70,accent.Color.R,accent.Color.G,accent.Color.B);
         button.Background=startPinned?new SolidColorBrush(tint):Brushes.Transparent;

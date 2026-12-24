@@ -9,13 +9,13 @@ namespace MayBi;
 
 internal static class StartPowerFlyoutContour
 {
-    internal static Geometry Create(Rect box,Point anchor,bool above)
+    internal static Geometry Create(Rect box,Point anchor,bool above,bool pointer=true)
     {
-        double radius=Math.Min(22,Math.Min(box.Width,box.Height)/2);
+        double radius=Math.Min(pointer?22:CornerStartLayout.OpenRadius,Math.Min(box.Width,box.Height)/2);
         double half=Math.Min(18,Math.Max(0,(box.Width-2*radius)/2));
         // Not Math.Clamp: in a narrow box both limits are the same point and rounding can put them in the wrong order.
         double center=Math.Min(Math.Max(anchor.X,box.Left+radius+half),box.Right-radius-half);
-        bool tail=half>0&&(above?anchor.Y>box.Bottom:anchor.Y<box.Top);
+        bool tail=pointer&&half>0&&(above?anchor.Y>box.Bottom:anchor.Y<box.Top);
         double left=center-half,right=center+half,k=radius*.5522847498;
         var contour=new StreamGeometry();using(var c=contour.Open())
         {
@@ -78,10 +78,8 @@ internal sealed class StartPowerFlyout:Grid,IDisposable
     {
         double p=(double)GetValue(RevealProperty);var start=new Rect(anchor.X-18,anchor.Y-18,36,36);
         var box=new Rect(start.X+(bounds.X-start.X)*p,start.Y+(bounds.Y-start.Y)*p,start.Width+(bounds.Width-start.Width)*p,start.Height+(bounds.Height-start.Height)*p);
-        // One perimeter gives the lens one fill and one outer highlight. The
-        // tail joins a flat edge with continuous tangents instead of touching
-        // a second stroked figure at a rounded corner.
-        var geometry=StartPowerFlyoutContour.Create(box,anchor,above);Clip=geometry;skin.Data=geometry;if(p<.999)view.Opacity=0;view.IsHitTestVisible=p>.999;view.IsEnabled=p>.999&&!closing;shift.Y=(above?6:-6)*(1-p);
+        // One perimeter gives the card one fill and one outer highlight. It grows out of the power button.
+        var geometry=StartPowerFlyoutContour.Create(box,anchor,above,pointer:false);Clip=geometry;skin.Data=geometry;if(p<.999)view.Opacity=0;view.IsHitTestVisible=p>.999;view.IsEnabled=p>.999&&!closing;shift.Y=(above?6:-6)*(1-p);
     }
     internal void Open()=>Animate(1,300,()=>
     {

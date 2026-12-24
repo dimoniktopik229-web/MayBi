@@ -25,11 +25,11 @@ internal sealed partial class CornerStartWindow
         foreach(var id in plan.List)
         {
             if(Element(id) is not {} element)continue;
-            if(id=="Greeting")element.Margin=new(0,4,0,8);else if(id=="Search")element.Margin=new(0,0,0,8);
+            if(id=="Greeting")element.Margin=new(0,20,0,0);else if(id=="Search")element.Margin=new(0,14,0,0);
             startListBody.Children.Add(element);
         }
         if(plan.ToolsFixed){Grid.SetRow(startChips,1);list.Children.Add(startChips);}
-        if(finderStartWidgets!=null)finderStartWidgets.Visibility=app.Settings.StartShowMonitoring?Visibility.Visible:Visibility.Collapsed;
+        if(finderStartWidgets!=null)finderStartWidgets.Visibility=!searchMode&&app.Settings.StartShowMonitoring?Visibility.Visible:Visibility.Collapsed;
         ShowSearchBox();
     }
     // A hidden search box comes back as soon as the person types.
