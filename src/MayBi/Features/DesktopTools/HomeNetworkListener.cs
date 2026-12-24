@@ -9,8 +9,8 @@ using System.Threading.Tasks;
 
 namespace MayBi;
 
-// One port on chosen addresses of this PC. A phone transfer listens only where its link points: on the home
-// network, never on a VPN, a mobile modem or any other adapter with a public address.
+// One port on chosen addresses of this PC. A phone transfer listens only where its link points: on the
+// private addresses of Wi-Fi and cable (PhoneFileTransfer.HomeAdapter), not on tunnels, modems or public addresses.
 internal sealed class HomeNetworkListener
 {
     private readonly List<TcpListener> listeners=[];

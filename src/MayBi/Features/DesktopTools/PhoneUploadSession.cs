@@ -80,7 +80,8 @@ internal sealed class PhoneUploadSession : IDisposable
     private async Task Handle(TcpClient client)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(30)); var ct = timeout.Token;
+        // Browsers open spare connections and send nothing on them; such a one must not hold up the next request.
+        timeout.CancelAfter(TimeSpan.FromSeconds(3)); var ct = timeout.Token;
         string? staging = null;
         try
         {
@@ -92,6 +93,7 @@ internal sealed class PhoneUploadSession : IDisposable
                 if (n >= 4 && bytes[n - 4] == 13 && bytes[n - 3] == 10 && bytes[n - 2] == 13 && bytes[n - 1] == 10) { ended = true; break; }
             }
             if (!ended) { await Reply(stream, "431 Request Header Fields Too Large", "Header too large.", ct); return; }
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
             string[] lines = Encoding.ASCII.GetString(bytes.ToArray()).Split("\r\n"); string[] first = lines[0].Split(' ');
             if (first.Length != 3 || first[1].Length != token.Length + 1 || first[1][0] != '/' || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(first[1][1..]), Encoding.ASCII.GetBytes(token)))
             { await Reply(stream, "404 Not Found", "Link unavailable.", ct); return; }

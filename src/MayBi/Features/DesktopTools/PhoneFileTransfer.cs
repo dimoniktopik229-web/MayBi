@@ -49,10 +49,20 @@ internal sealed class PhoneFileTransfer:IDisposable
         try{listener=HomeNetworkListener.Open(loopbackOnly);}catch{file.Dispose();stop.Dispose();throw;}
         Port=listener.Port;stop.CancelAfter(expiry);loop=Accept();
     }
+    // A VPN has a private address too, so the address alone can't tell it from the home network. Wi-Fi counts always,
+    // also as a hotspot of this PC; a cable needs a router behind it, which virtual network cards don't have.
+    // A VPN that looks like a cable with a router of its own is not recognized.
+    internal static bool HomeAdapter(NetworkInterfaceType type,bool gateway)=>type==NetworkInterfaceType.Wireless80211||
+        gateway&&type is NetworkInterfaceType.Ethernet or NetworkInterfaceType.GigabitEthernet or NetworkInterfaceType.Ethernet3Megabit or NetworkInterfaceType.FastEthernetT or NetworkInterfaceType.FastEthernetFx;
+    private static bool HasGateway(NetworkInterface card)=>card.GetIPProperties().GatewayAddresses.Any(g=>g.Address.AddressFamily==AddressFamily.InterNetwork&&!g.Address.Equals(IPAddress.Any));
     internal static string[] Addresses()
     {
-        try{return NetworkInterface.GetAllNetworkInterfaces().Where(n=>n.OperationalStatus==OperationalStatus.Up&&n.NetworkInterfaceType!=NetworkInterfaceType.Loopback&&n.NetworkInterfaceType!=NetworkInterfaceType.Tunnel)
-            .SelectMany(n=>n.GetIPProperties().UnicastAddresses).Where(a=>a.Address.AddressFamily==AddressFamily.InterNetwork&&!IPAddress.IsLoopback(a.Address)&&!a.Address.ToString().StartsWith("169.254.",StringComparison.Ordinal)).Select(a=>a.Address.ToString()).Distinct().ToArray();}
+        try
+        {
+            return NetworkInterface.GetAllNetworkInterfaces().Where(n=>n.OperationalStatus==OperationalStatus.Up&&HomeAdapter(n.NetworkInterfaceType,HasGateway(n)))
+                .SelectMany(n=>n.GetIPProperties().UnicastAddresses).Where(a=>a.Address.AddressFamily==AddressFamily.InterNetwork&&!IPAddress.IsLoopback(a.Address)&&!a.Address.ToString().StartsWith("169.254.",StringComparison.Ordinal))
+                .Select(a=>a.Address.ToString()).Distinct().ToArray();
+        }
         catch{return [];}
     }
     private async Task Accept()

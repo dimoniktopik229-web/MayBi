@@ -65,6 +65,13 @@ internal static class CaptureExpansionTests
             if (!service.FinishBeforeExit(new TaskCompletionSource().Task, TimeSpan.FromMilliseconds(50)).Wait(5000)) throw new Exception("A stuck recorder held the exit.");
             service.Dispose();
         });
+        test("Phone transfer uses Wi-Fi and a cable with a router, not a VPN", () =>
+        {
+            var wifi = System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211; var cable = System.Net.NetworkInformation.NetworkInterfaceType.Ethernet;
+            if (!PhoneFileTransfer.HomeAdapter(wifi, true) || !PhoneFileTransfer.HomeAdapter(wifi, false) || !PhoneFileTransfer.HomeAdapter(cable, true)) throw new Exception("A home connection was left out.");
+            // Hyper-V and most VPN cards look like a cable without a router; WireGuard reports type 53.
+            if (PhoneFileTransfer.HomeAdapter(cable, false) || PhoneFileTransfer.HomeAdapter(System.Net.NetworkInformation.NetworkInterfaceType.Ppp, true) || PhoneFileTransfer.HomeAdapter((System.Net.NetworkInformation.NetworkInterfaceType)53, true)) throw new Exception("A VPN counts as home.");
+        });
         test("Phone transfer listens only on the addresses it was given", () => Task.Run(async () =>
         {
             var first = System.Net.IPAddress.Loopback; var second = System.Net.IPAddress.Parse("127.0.0.2"); var third = System.Net.IPAddress.Parse("127.0.0.3");
