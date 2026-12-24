@@ -22,7 +22,7 @@ internal sealed partial class MayDockWindow
     {
         const double cell=62,icon=40;
         string id=DockAppGroupPolicy.Identity(group);
-        var menu=MayDockMenuLook.Menu();var members=DockAppGroupPolicy.Members(app.Settings,group);
+        var menu=MayDockMenuLook.CardMenu();var members=DockAppGroupPolicy.Members(app.Settings,group);
         void Then(Action action){menu.IsOpen=false;action();}
         var card=new StackPanel{Margin=new(14,5,14,6)};
         var head=new DockPanel{Margin=new(6,0,0,9)};
@@ -67,7 +67,7 @@ internal sealed partial class MayDockWindow
     }
     internal ContextMenu BuildBinCard(Func<Task<RecycleBin.Contents>> read,Func<Task<bool>> empty)
     {
-        var menu=MayDockMenuLook.Menu();
+        var menu=MayDockMenuLook.CardMenu();
         var card=new StackPanel{Margin=new(16,8,16,8)};
         var head=new DockPanel();
         var picture=new ContentControl{Width=46,Height=46,Focusable=false,Margin=new(0,0,13,0),Content=DockUtilityArtwork.Create("utility:recycle",46)};DockPanel.SetDock(picture,System.Windows.Controls.Dock.Left);head.Children.Add(picture);
