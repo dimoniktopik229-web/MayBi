@@ -79,7 +79,7 @@ public sealed partial class OverlayWindow
     private void RefreshCompactOptionalVisibility()
     {
         RefreshAssistantCharacter();bool feedback=FeedbackVisible;
-        compactClock.Visibility=!feedback && System.Linq.Enumerable.Any(app.Settings.Widgets,w=>w.Id=="clock" && w.Enabled)?Visibility.Visible:Visibility.Collapsed;
+        compactClock.Visibility=ClockWanted&&quietMark.Visibility!=Visibility.Visible?Visibility.Visible:Visibility.Collapsed;
         awakeMark.Visibility=!feedback && app.Awake?.Active==true?Visibility.Visible:Visibility.Collapsed;
         RefreshIdleDock();
     }
