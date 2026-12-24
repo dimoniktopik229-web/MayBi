@@ -48,6 +48,16 @@ public sealed partial class Settings
     public bool WallpaperLiveLockEnabled {get;set;}
     public int WallpaperLiveLockIdleMinutes {get;set;}=5;
     public bool WallpaperLiveLockSyncFrame {get;set;}=true;
+    // The clock on MayBi's lock screen: "Classic" (semibold with a shadow), "Center" (thin and large), "Side" or
+    // "Capsule" (music and its buttons under the clock). What stands beside it does not touch "Classic", except the date.
+    public string WallpaperLiveLockClock {get;set;}="Center";
+    public bool WallpaperLiveLockDate {get;set;}=true;
+    public bool WallpaperLiveLockWeather {get;set;}=true;
+    public bool WallpaperLiveLockMusic {get;set;}
+    public bool WallpaperLiveLockEvent {get;set;}
+    // "Press any key": "Fade" (leaves after three seconds), "Always" or "Hide".
+    public string WallpaperLiveLockHint {get;set;}="Fade";
+    internal static readonly string[] LiveLockClocks=["Classic","Center","Side","Capsule"],LiveLockHints=["Fade","Always","Hide"];
     // Feed the current wallpaper to MayBi's Windhawk lock screen mod (native/LockScreenMod). Off by default.
     public bool WallpaperLockModFeed {get;set;}
     public string WallpaperEnginePath {get;set;}="";
@@ -66,6 +76,8 @@ public sealed partial class Settings
         if(Array.IndexOf(WallpaperBusyChoices,WallpaperPauseBusy)<0)WallpaperPauseBusy=0;
         if(!ParallaxOptions.Styles.Contains(WallpaperParallaxStyle))WallpaperParallaxStyle="Depth";
         WallpaperParallaxStrength=Math.Clamp(WallpaperParallaxStrength,5,100);WallpaperParallaxSmoothness=Math.Clamp(WallpaperParallaxSmoothness,0,100);
+        if(!LiveLockClocks.Contains(WallpaperLiveLockClock))WallpaperLiveLockClock="Center";
+        if(!LiveLockHints.Contains(WallpaperLiveLockHint))WallpaperLiveLockHint="Fade";
         WallpaperLiveLockIdleMinutes=LiveLockPolicy.NormalizeIdleMinutes(WallpaperLiveLockIdleMinutes);
         WallpaperEnginePath??="";WallpaperSceneHostPath??="";WallpaperSceneAssetsPath??="";
         WallpaperLibrary=(WallpaperLibrary??new()).Where(x=>x!=null&&!string.IsNullOrWhiteSpace(x.Path)).DistinctBy(x=>x.Path,StringComparer.OrdinalIgnoreCase).Take(1000).ToList();

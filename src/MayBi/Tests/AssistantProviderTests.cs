@@ -52,11 +52,21 @@ internal static class AssistantProviderTests
             }
             Reject<ArgumentException>(() => AssistantProviderCatalog.Create("unrecognized"));
         });
-        test("Assistant endpoints block cleartext remote private IP credentials query and fragments", () =>
+        test("Assistant endpoints allow this PC and the home network, block cleartext remote credentials query and fragments", () =>
         {
-            foreach (string url in new[] { "", "http://provider.example/v1", "https://a:b@provider.example/v1", "https://provider.example/#fragment", "https://provider.example/?key=secret", "https://192.168.1.1", "https://169.254.169.254", "https://10.0.0.1", "https://[fc00::1]", "https://[::ffff:192.168.1.1]", "https://app.local", "https://app.internal", "https://localhost.evil/../#x", "https://provider.example./" })
+            foreach (string url in new[] { "", "http://provider.example/v1", "https://a:b@provider.example/v1", "https://provider.example/#fragment", "https://provider.example/?key=secret", "https://169.254.169.254", "http://169.254.169.254", "http://100.64.0.1", "http://172.32.0.1", "http://8.8.8.8", "https://[fc00::1]", "https://[::ffff:192.168.1.1]", "https://app.internal", "http://pc.localhost", "https://localhost.evil/../#x", "https://provider.example./" })
                 Reject<InvalidOperationException>(() => AssistantTransport.ValidateEndpoint(url));
             foreach (string url in new[] { "https://provider.example/v1", "http://localhost:11434/v1", "http://127.0.0.1:1234/v1", "http://[::1]:1234/v1" }) Assert(AssistantTransport.ValidateEndpoint(url).IsAbsoluteUri);
+            foreach (string url in new[] { "http://192.168.1.20:11434/v1", "http://10.0.0.5:1234/v1", "http://172.16.4.2/v1", "http://gaming-pc:11434/v1", "http://studio.local:1234/v1", "https://studio.local/v1" }) Assert(AssistantTransport.ValidateEndpoint(url).IsAbsoluteUri);
+            var home = IPAddress.Parse("192.168.1.20"); var open = IPAddress.Parse("8.8.8.8");
+            // A home name leads only into the home network, a public name never does.
+            Assert(AssistantTransport.MayConnect("gaming-pc", home) && !AssistantTransport.MayConnect("gaming-pc", open) && !AssistantTransport.MayConnect("gaming-pc", IPAddress.Loopback));
+            Assert(AssistantTransport.MayConnect("provider.example", open) && !AssistantTransport.MayConnect("provider.example", home) && !AssistantTransport.MayConnect("provider.example", IPAddress.Loopback));
+            Assert(AssistantTransport.MayConnect("localhost", IPAddress.Loopback) && !AssistantTransport.MayConnect("localhost", home));
+            // A picture in a reply must not reach the router or another device at home.
+            Reject<InvalidOperationException>(() => AssistantTransport.MediaUri("http://192.168.1.1/admin", "https://provider.example/v1/"));
+            Reject<InvalidOperationException>(() => AssistantTransport.MediaUri("http://192.168.1.1/admin", "http://192.168.1.20:11434/v1/"));
+            Assert(AssistantTransport.MediaUri("http://192.168.1.20:11434/image.png", "http://192.168.1.20:11434/v1/").Port == 11434);
             Assert(AssistantTransport.IsPublicAddress(IPAddress.Parse("8.8.8.8")) && !AssistantTransport.IsPublicAddress(IPAddress.Parse("100.64.0.1")));
         });
         foreach (string protocol in Protocols)

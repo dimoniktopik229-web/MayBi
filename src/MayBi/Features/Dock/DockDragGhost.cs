@@ -27,7 +27,20 @@ internal static class DockDragGhost
     }
     // Render only the authored icon; native presentation is independent of
     // WPF's OLE event loop and reads the actual pointer at display frequency.
-    internal static DragDropEffects Run(FrameworkElement source,DataObject payload,DragDropEffects effects,FrameworkElement? artwork=null,Action? started=null)
+    // A dock icon in the hand is a tenth larger, raised and casts a shadow
+    // (approved mockup dk-drag).
+    private static void Lift(BitmapSource icon,ref byte[] pixels,ref int pw,ref int ph,ref double w,ref double h,ref Point grip)
+    {
+        const double grow=1.1,room=20,raise=6,limit=512;
+        double iw=w*grow,ih=h*grow,fw=iw+room*2,fh=ih+room*2,density=Math.Min(pw/w,limit/Math.Max(fw,fh));
+        int nw=(int)Math.Ceiling(fw*density),nh=(int)Math.Ceiling(fh*density);
+        var visual=new DrawingVisual{Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=12,ShadowDepth=8,Direction=270,Opacity=.5,Color=Colors.Black}};
+        using(var context=visual.RenderOpen())context.DrawImage(icon,new Rect(room,room,iw,ih));
+        var lifted=new RenderTargetBitmap(nw,nh,nw*96/fw,nh*96/fh,PixelFormats.Pbgra32);lifted.Render(visual);lifted.Freeze();
+        pixels=new byte[nw*nh*4];lifted.CopyPixels(pixels,nw*4,0);pw=nw;ph=nh;
+        grip=new((room+grip.X*iw)/fw,(room+raise+grip.Y*ih)/fh);w=fw;h=fh;
+    }
+    internal static DragDropEffects Run(FrameworkElement source,DataObject payload,DragDropEffects effects,FrameworkElement? artwork=null,Action? started=null,bool lift=false)
     {
         NativeDockDragGhost? ghost=null;FrameworkElement? hiddenArtwork=null;double originalOpacity=1;
         try
@@ -51,6 +64,7 @@ internal static class DockDragGhost
                 var bitmap=new RenderTargetBitmap(pw,ph,pw*96/w,ph*96/h,PixelFormats.Pbgra32);bitmap.Render(element);bitmap.Freeze();
                 var pixels=new byte[pw*ph*4];bitmap.CopyPixels(pixels,pw*4,0);
                 w=Math.Abs(opposite.X-origin.X)/dpi.DpiScaleX;h=Math.Abs(opposite.Y-origin.Y)/dpi.DpiScaleY;
+                if(lift)Lift(bitmap,ref pixels,ref pw,ref ph,ref w,ref h,ref grip);
                 ghost=NativeDockDragGhost.Start(pixels,pw,ph,w,h,grip,screens,initial);
                 if(ghost!=null)
                 {
@@ -64,6 +78,45 @@ internal static class DockDragGhost
         void Cleanup(){ghost?.Dispose();ghost=null;if(hiddenArtwork!=null){hiddenArtwork.SetCurrentValue(UIElement.OpacityProperty,originalOpacity);hiddenArtwork=null;}}
         try{started?.Invoke();return DragDrop.DoDragDrop(source,payload,effects);}
         finally{Cleanup();}
+    }
+}
+
+// Where the icons stand while one of them, or a new one, is held over the dock.
+internal static class DockDragReflow
+{
+    // The slot for an icon taken from place `from`: the place under the pointer.
+    internal static int Slot((double Center,double Length)[] slots,int from,double axis)
+    {
+        int place=Array.FindIndex(slots,s=>axis<s.Center+s.Length/2);if(place<0)place=slots.Length-1;
+        return place>from?place+1:place;
+    }
+    // Offsets from the resting places. `items` are all elements of the line,
+    // dividers included (Icon false); `slot` counts icons only. `from` -1: a new item.
+    internal static double[] Offsets((double Length,bool Icon)[] items,int from,int slot,double gap)
+    {
+        var offsets=new double[items.Length];
+        if(from<0)
+        {
+            int icons=0;
+            for(int i=0;i<items.Length;i++)
+            {
+                // A divider moves with the icon that follows it.
+                offsets[i]=icons<slot?-gap/2:gap/2;
+                if(items[i].Icon)icons++;
+            }
+            return offsets;
+        }
+        int own=0;for(int i=0;i<from;i++)if(items[i].Icon)own++;
+        if(slot==own||slot==own+1)return offsets;
+        double length=items[from].Length;int count=0;
+        for(int i=0;i<items.Length;i++)
+        {
+            int index=count;if(items[i].Icon)count++;
+            if(i==from)continue;
+            if(slot<=own){if(i<from&&index>=slot&&(items[i].Icon||index>slot))offsets[i]=length;}
+            else if(i>from&&index<slot)offsets[i]=-length;
+        }
+        return offsets;
     }
 }
 

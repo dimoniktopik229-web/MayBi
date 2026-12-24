@@ -72,7 +72,7 @@ internal sealed class WallpaperInlinePreview : IDisposable
             present(new DrawingImage(drawing));player.Play();
         };
         player.MediaEnded+=(_,_)=>{if(video==player){player.Position=TimeSpan.Zero;player.Play();}};
-        player.MediaFailed+=(_,e)=>{if(video==player){Stop();failed(e.ErrorException??new InvalidDataException("Windows could not decode this video."));}};
+        player.MediaFailed+=(_,e)=>{if(video==player){Stop();failed(VideoCodecHint.Failure(path,e.ErrorException));}};
         try{player.Open(new Uri(Path.GetFullPath(path)));player.Play();}catch{Stop();throw;}
     }
 
