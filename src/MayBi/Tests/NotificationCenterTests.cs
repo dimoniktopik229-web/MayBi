@@ -69,6 +69,11 @@ internal static class NotificationCenterTests
         IEnumerable<uint> FailedSnapshot(){yield return 8;throw new InvalidOperationException("Synthetic enumeration failure");}
         bool failedSnapshotRejected=false;try{snapshot.Observe(FailedSnapshot());}catch(InvalidOperationException){failedSnapshotRejected=true;}
         test("A failed notification snapshot does not forget known IDs or consume unseen IDs",failedSnapshotRejected&&snapshot.Observe(new uint[]{5,6,7,8,8}).SequenceEqual(new uint[]{8,8})&&snapshot.Observe(new uint[]{5,6,7,8}).Count==0);
+        var retry=new ExternalNotificationRetry();bool firstLogged=retry.Failed("a",now);var firstDelay=retry.Delay;int repeats=0;
+        for(int i=1;i<=20;i++)if(retry.Failed("a",now.AddMinutes(i)))repeats++;
+        test("A refused notification read is logged once and retried less often, up to a minute",firstLogged&&repeats==0&&firstDelay==TimeSpan.FromSeconds(3)&&retry.Delay==TimeSpan.FromMinutes(1));
+        test("Another error, or the same one an hour later, is logged again",retry.Failed("b",now.AddMinutes(21))&&!retry.Failed("b",now.AddMinutes(22))&&retry.Failed("b",now.AddMinutes(82)));
+        retry.Succeeded();test("A successful read returns to the normal pace",retry.Delay==TimeSpan.FromMilliseconds(1500));
         var payloads=new ExternalNotificationSnapshot<(uint Id,string Title)>(item=>item.Id);
         test("Unchanged notification IDs stay suppressed, while reappearing IDs deliver the current payload",payloads.Observe(new[]{(1u,"Initial")}).Count==0&&payloads.Observe(new[]{(1u,"Edited")}).Count==0&&payloads.Observe(Array.Empty<(uint,string)>()).Count==0&&payloads.Observe(new[]{(1u,"Reposted")}).SequenceEqual(new[]{(1u,"Reposted")}));
         var night=new Settings{NotificationDelivery="Notch",ExternalNotifications=true,NotificationsSnoozedUntil=now.AddHours(1)};var quiet=new InternalNotifications();
@@ -131,6 +136,14 @@ internal static class NotificationCenterTests
         test("A warning names its reason and what it is about",NoticeLook.Reason(disk)=="disk" && NoticeLook.Subject(disk)=="C:\\" && NoticeLook.For(disk).Icon=="drive" && NoticeLook.Subject(new("timer","","",Reason:"timer:"))=="");
         InternalNotice App(string source)=>new("external","Anna","Hello",null,source,"id");
         test("Only a messenger shows a person",NoticeLook.Messenger(App("Telegram Desktop")) && NoticeLook.Messenger(App("Microsoft Teams")) && !NoticeLook.Messenger(App("SignalRGB")) && !NoticeLook.Messenger(App("Online Shop")));
+        var spoken=new InternalNotifications();InternalNotice copied=new("failure","File copied","x",Reason:InternalNotifications.PlainMessage),broken=new("failure","Could not copy file","x");
+        spoken.Post(new Settings{NotifyFailures=false},broken,false,_=>{},now);spoken.Post(new Settings{NotifyFailures=false},copied,false,_=>{},now);
+        test("Turning failure alerts off keeps ordinary messages",spoken.Count==1&&spoken.History.Count==1&&spoken.Current==copied);
+        spoken.Clear();var noErrors=new Settings{NoticePlaces=new(){["error"]="Nowhere"}};spoken.Post(noErrors,broken,false,_=>{},now);spoken.Post(noErrors,copied,false,_=>{},now);
+        test("Failures sent nowhere wait in the list while ordinary messages still appear",spoken.Count==1&&spoken.Current==copied&&spoken.History.Count==3);
+        spoken.Clear();spoken.Post(new Settings{NotificationDelivery="Off"},copied,false,_=>{},now);
+        test("Alerts turned off altogether silence ordinary messages too",spoken.Count==0);
+        test("Ordinary messages keep the look they had",NoticeLook.For(copied)==NoticeLook.For(broken));
         CalendarEvent Meeting(int minutes)=>new(){Id="meeting",Title="Meeting",Start=now.AddMinutes(minutes),End=now.AddMinutes(minutes+30)};
         var reminders=new EventReminders();var day=new[]{Meeting(20)};
         test("An event is announced once, fifteen minutes ahead",reminders.Due(day,now)==null && reminders.Due(day,now.AddMinutes(5))!=null && reminders.Due(day,now.AddMinutes(6))==null);

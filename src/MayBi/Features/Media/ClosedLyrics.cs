@@ -45,7 +45,7 @@ public sealed partial class OverlayWindow
     internal static bool ClosedLyricsAllowed(Settings settings)=>settings.LyricsEnabled && settings.ClosedMediaContent=="Lyrics";
     private bool ClosedMediaActive=>app.Settings.ClosedMediaContent!="None" && WidgetOn("media") && app.Media.Available && app.Media.Playing;
     private bool WantsClosedLyrics=>!closedLyricsDisposed && ClosedLyricsAllowed(app.Settings) && ClosedMediaActive &&
-        IsVisible && WindowState!=WindowState.Minimized && !userHidden && !IsTucked && !TuckRequested && !expanded && !peeking && !FeedbackVisible && app.Notifications.Current==null && !ClosedVoiceActivity && ActiveCountdown()==null && !ClosedProgressActive;
+        IsVisible && WindowState!=WindowState.Minimized && !userHidden && !IsTucked && !TuckRequested && !expanded && !peeking && !FeedbackVisible && app.Notifications.Current==null && !ClosedVoiceActivity && ActiveCountdown()==null && !ClosedRowActive;
     private int ClosedLyricIndex=>ClosedVocal(out _);
     private int ClosedVocal(out LyricLine[] lines)
     {
@@ -68,6 +68,8 @@ public sealed partial class OverlayWindow
     {
         closedSummaryHost.Child=null;lyricLayers.Children.Add(previousLyric);lyricLayers.Children.Add(summary);closedSummaryHost.Child=lyricLayers;
         previousLyric.RenderTransform=previousLyricMove;
+        // The clock and the date share the row with this text, so all of them keep the true shapes of the letters.
+        foreach(var text in new[]{compactClock,idleDate}){TextOptions.SetTextFormattingMode(text,TextFormattingMode.Ideal);TextOptions.SetTextRenderingMode(text,TextRenderingMode.Grayscale);}
         TextOptions.SetTextFormattingMode(summary,TextFormattingMode.Ideal);TextOptions.SetTextRenderingMode(summary,TextRenderingMode.Grayscale);
         TextOptions.SetTextFormattingMode(previousLyric,TextFormattingMode.Ideal);TextOptions.SetTextRenderingMode(previousLyric,TextRenderingMode.Grayscale);
         closedSummaryHost.SizeChanged+=(_,_)=>{RefreshLyricMarquee();if(WantsClosedLyrics)PaintClosedLyrics();};

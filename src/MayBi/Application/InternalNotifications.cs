@@ -36,6 +36,8 @@ internal sealed partial class InternalNotifications
     private readonly List<PendingNotice> queue=new();
     private long nextRevision;
     private DateTimeOffset lastDownloadAt;
+    // An ordinary message of MayBi itself, such as "File copied": turning failures off or sending them nowhere must not hide it.
+    internal const string PlainMessage="message";
     internal const int HistoryLimit=50;
     private readonly List<NoticeEntry> history=new();
     // Newest first. Includes alerts delivered only to Windows, muted by quiet hours or already dismissed.
@@ -80,7 +82,8 @@ internal sealed partial class InternalNotifications
     internal static (bool Notch,bool Windows) Route(string mode,bool hidden)=>mode switch{"Windows"=>(false,true),"Both"=>(!hidden,true),"Off"=>(false,false),_=>(!hidden,hidden)};
     internal void Post(Settings settings,InternalNotice notice,bool hidden,Action<InternalNotice> windows,DateTimeOffset now,bool insideOnly=false)
     {
-        if(!Enabled(settings,notice.Kind))return;
+        bool plain=notice.Reason==PlainMessage;
+        if(!plain&&!Enabled(settings,notice.Kind))return;
         if(notice.Kind=="external"&&RecordExternalRepeat(settings,notice,now))return;
         // A test the person asked for always shows, even in quiet hours.
         if(NotificationPolicy.Quiet(settings,now) && notice.Kind!="test" && !SpeaksInQuietHours(settings,notice.Kind)){if(notice.Kind!="preview"){Record(notice,now,false);Publish();}return;}
@@ -97,7 +100,7 @@ internal sealed partial class InternalNotifications
         if(notice.Kind=="external")route=(route.Notch && NoticeLook.PopsUp(settings,notice) && !hidden,false);
         if(notice.Kind=="test")route=(!hidden,hidden);
         // A kind sent nowhere only waits in the list.
-        if(NoticeLook.Place(settings,notice)==NoticeLook.Nowhere)route=(false,false);
+        if(!plain&&NoticeLook.Place(settings,notice)==NoticeLook.Nowhere)route=(false,false);
         var entry=notice.Kind!="preview"?Record(notice,now,false):null;
         if(route.Windows)try{windows(notice);}catch{/* Do not recurse on delivery failures. */}
         if(!route.Notch){Publish();return;}

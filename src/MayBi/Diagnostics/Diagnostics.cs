@@ -291,6 +291,7 @@ internal static class Diagnostics
 
             if(Environment.GetCommandLineArgs().Contains("--wallpaper-only")){await WallpaperDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--web-wallpaper-only")){await WebWallpaperDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--link-wallpaper-only")){await LinkWallpaperDiagnostics.Run(overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--scene-wallpaper-only")){await SceneWallpaperDiagnostics.Run(overlay,directory,Check);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--shell-content-only")){await ShellContentDiagnostics.Run(app,directory,Check);return;}
@@ -1342,7 +1343,8 @@ internal static class Diagnostics
                 && !overlay.MonitorPolling && !overlay.MonitorBusy);
             app.Settings.CompactLayout=true;app.ChangeSettings();overlay.Collapse();
 
-            double feedbackWidth=app.Settings.Width;bool feedbackClockFormat=app.Settings.Clock24Hour;
+            // These checks are about the separate volume indicator, so the island leaves the volume to it.
+            app.Settings.VolumeInIsland=false;double feedbackWidth=app.Settings.Width;bool feedbackClockFormat=app.Settings.Clock24Hour;
 
             app.Settings.Width=180;app.Settings.Clock24Hour=false;app.ChangeSettings();await Task.Delay(100);
 

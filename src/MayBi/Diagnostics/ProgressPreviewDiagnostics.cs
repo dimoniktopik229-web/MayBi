@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
+using TextBlock=System.Windows.Controls.TextBlock;
 using System.Windows.Media.Imaging;
 
 namespace MayBi;
@@ -15,7 +16,7 @@ internal static class ProgressPreviewDiagnostics
     internal static async Task Run(App app,OverlayWindow overlay,string directory,Action<string,bool> check)
     {
         app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);
-        app.Settings.Preset="Mac";app.Settings.Width=445;app.Settings.Height=41;app.Settings.HoverPeek=app.Settings.CompactLayout=true;app.Settings.TwoStageHover=false;app.ChangeSettings();
+        app.Settings.Preset="Mac";app.Settings.Width=445;app.Settings.Height=41;app.Settings.HoverPeek=app.Settings.CompactLayout=true;app.Settings.TwoStageHover=false;app.Settings.AmbientColorSource="Custom blend";app.Settings.AmbientCustomColor="#1C8296";app.Settings.AmbientSecondaryColor="#C89632";app.ChangeSettings();
         overlay.Show();await Task.Delay(600);
         var game=new ProgressOperation("steam:1",ProgressSource.Steam,"Cyberpunk 2077",.63,44_238_000_000,69_800_000_000,18_900_000,1350,"Downloading");
         var browser=new ProgressOperation("browser:a",ProgressSource.Browser,"setup.exe",.31,212_000_000,680_000_000,6_300_000,74,"Downloading",NotifyWhenDone:false);
@@ -23,7 +24,7 @@ internal static class ProgressPreviewDiagnostics
         void Set(ProgressSource source,params ProgressOperation[] items)=>app.Progress!.Publish(source,items,false);
         async Task Hover(string file){overlay.PreviewActivity();await Task.Delay(1200);Save(overlay,Path.Combine(directory,file));overlay.Collapse();await Task.Delay(700);}
         Set(ProgressSource.Steam,game);await Task.Delay(700);
-        check("Closed island shows the transfer progress",overlay.ProgressStripVisible&&overlay.ClosedProgressText=="Cyberpunk 2077 · 63%");
+        check("Closed island shows the transfer progress: "+overlay.ProgressStripVisible+", "+overlay.ClosedProgressText,overlay.ProgressStripVisible&&overlay.ClosedProgressText.Replace('\u00a0',' ')=="63 % · Cyberpunk 2077");
         Save(overlay,Path.Combine(directory,"island-closed.png"));
         overlay.PreviewActivity();await Task.Delay(1200);
         check("Hover shows only the transfers while they run",overlay.PeekPage=="progress"&&overlay.HoverDeckIds.Length==1);
@@ -36,6 +37,18 @@ internal static class ProgressPreviewDiagnostics
         await Hover("island-hover-states-tiles.png");
         app.Settings.ProgressTiles=false;await Hover("island-hover-states-list.png");
         Set(ProgressSource.Steam);Set(ProgressSource.Browser);Set(ProgressSource.Copy);await Task.Delay(500);
+        async Task Settled(double value,string name)
+        {
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            while(clock.ElapsedMilliseconds<1500&&(clock.ElapsedMilliseconds<600||Math.Abs(overlay.ProgressStripValue-value)>.005))await Task.Delay(50);
+            check(FormattableString.Invariant($"The line of the {name} reaches {value} in {clock.ElapsedMilliseconds} ms, now {overlay.ProgressStripValue:0.###}"),Math.Abs(overlay.ProgressStripValue-value)<=.005);
+        }
+        overlay.DiagnosticFeedFeedback(false,62);await Task.Delay(600);
+        check("Volume shows on the closed island itself",overlay.ProgressStripVisible&&(overlay.DiagnosticVolumeIndicators?.VisibleCount??0)<System.Windows.Forms.Screen.AllScreens.Length);
+        Save(overlay,Path.Combine(directory,"island-volume.png"));
+        overlay.DiagnosticFeedFeedback(false,62,true);await Settled(0,"muted sound");Save(overlay,Path.Combine(directory,"island-volume-muted.png"));
+        overlay.DiagnosticFeedFeedback(true,70);await Settled(.7,"brightness");Save(overlay,Path.Combine(directory,"island-brightness.png"));await Task.Delay(2300);
+        await ActivityCapsule(app,overlay,directory,check);
         overlay.DiagnosticBanners=true;
         app.Notifications.Post(new Settings{ExternalNotifications=true},new("external","Анна","Скинь, пожалуйста, фото с выходных, хочу показать маме до вечера",null,"Telegram"),false,_=>{},DateTimeOffset.UtcNow);
         overlay.RefreshNotice();await Task.Delay(1200);
@@ -57,6 +70,65 @@ internal static class ProgressPreviewDiagnostics
         }
         finally{panel.Close();}
         Capsules(app,directory);
+    }
+    // The same content in the capsule and then on the island.
+    private static async Task Places(App app,OverlayWindow overlay,string directory,Action<string,bool> check,ActivityCapsuleSurface surface)
+    {
+        app.Tools.RemoveActivity("event-countdown");
+        foreach(var (kind,icon,value,title) in new[]{("record","screen","00:18","Запись экрана"),("battery","battery:54","54\u00a0%","Батарея"),("headphones","headphones","80\u00a0%","Наушники"),("network","network-speed","3,4\u00a0МБ/с","Скорость сети"),("load","load:34:62","34\u00a0·\u00a062\u00a0%","Процессор и память"),("messages","chat","3\u00a0новых","Новые сообщения"),("lyrics","lyrics","Свет маяка вдали","Текст песни"),("weather","weather:2:1","22°","Погода"),("task","check","Отчёт","Ближайшая задача"),("mic","mic","Включён","Микрофон")})
+        {
+            // The suffix keeps the live readers of this kind away from the sample.
+            string id="content-"+kind+":sample",before=ContentPlaces.Of(app.Settings,kind);
+            ContentPlaces.Set(app.Settings,kind,ContentPlaces.Capsule);app.Tools.PublishActivity(id,title,icon,value,title,()=>{});await Task.Delay(300);
+            check("The capsule shows "+kind,surface.FrontWindow.IsVisible);
+            check("The whole text of "+kind+" fits",!Diagnostics.Descendants((FrameworkElement)surface.FrontWindow.Content).OfType<TextBlock>().Any(text=>text.IsVisible&&text.Text==value&&Trimmed(text)));
+            Save((FrameworkElement)surface.FrontWindow.Content,Path.Combine(directory,"place-capsule-"+kind+".png"));
+            if(!ContentPlaces.DrawnByIsland(kind))
+            {
+                ContentPlaces.Set(app.Settings,kind,ContentPlaces.Island);app.Tools.RaiseChanged();app.PublishUpdate(RuntimeChange.All);await Task.Delay(500);
+                check("The island shows "+kind+" and the capsule leaves",overlay.ClosedRowActive&&!surface.FrontWindow.IsVisible);
+                Save(overlay,Path.Combine(directory,"place-island-"+kind+".png"));
+            }
+            app.Tools.RemoveActivity(id);ContentPlaces.Set(app.Settings,kind,before);
+        }
+        app.Tools.PublishActivity("event-countdown","Встреча","timer","04:59","Встреча",()=>{},()=>{});await Task.Delay(300);
+    }
+    private static bool Trimmed(TextBlock text)
+    {
+        var whole=new FormattedText(text.Text,System.Globalization.CultureInfo.CurrentUICulture,text.FlowDirection,new Typeface(text.FontFamily,text.FontStyle,text.FontWeight,text.FontStretch),text.FontSize,Brushes.White,VisualTreeHelper.GetDpi(text).PixelsPerDip);
+        return whole.Width>text.ActualWidth+1;
+    }
+    // The activity capsule beside the closed island, and the round one after it was moved away.
+    private static async Task ActivityCapsule(App app,OverlayWindow overlay,string directory,Action<string,bool> check)
+    {
+        if(app.MayFinder?.Activities is not {} surface){check("The activity capsule is available",false);return;}
+        app.Tools.PublishActivity("phone-transfer","Файл на телефон","downloads","62\u00a0%","Фото.zip",()=>{},()=>{},.62);
+        app.ChangeSettings();await Task.Delay(700);
+        check("The capsule beside the island takes its contour and height",surface.Joined&&surface.FrontWindow.IsVisible&&Math.Abs(surface.FrontWindow.Height-app.Settings.Height)<.01);
+        Pair("capsule-joined.png");
+        app.Tools.RemoveActivity("phone-transfer");app.Tools.PublishActivity("event-countdown","Встреча","timer","04:59","Встреча",()=>{},()=>{});await Task.Delay(300);Pair("capsule-joined-timer.png");
+        await Places(app,overlay,directory,check,surface);
+        app.Settings.CapsulePositions["activity"]=[.75,.02];app.ChangeSettings();await Task.Delay(400);
+        check("A moved capsule is round again",!surface.Joined&&Math.Abs(surface.FrontWindow.Height-ActivityCapsuleSurface.CapsuleHeight)<.01);
+        Save((FrameworkElement)surface.FrontWindow.Content,Path.Combine(directory,"capsule-moved.png"));
+        app.Settings.CapsulePositions.Clear();app.Tools.RemoveActivity("event-countdown");app.ChangeSettings();await Task.Delay(300);
+        void Pair(string file)
+        {
+            var front=surface.FrontWindow;overlay.UpdateLayout();front.UpdateLayout();
+            double height=app.Settings.Height+14,left=overlay.Left+(overlay.ActualWidth-overlay.MayFinderAnchorWidth)/2-20,width=front.Left+front.ActualWidth+20-left;
+            var visual=new DrawingVisual();
+            using(var drawing=visual.RenderOpen())
+            {
+                drawing.DrawRectangle(UI.Brush("#6E93BE"),null,new Rect(0,0,width,height));
+                foreach(Window window in new Window[]{overlay,front})
+                {
+                    double x=window.Left-left,y=window.Top-overlay.Top;
+                    drawing.DrawRectangle(new VisualBrush((Visual)window.Content){Stretch=Stretch.None,AlignmentX=AlignmentX.Left,AlignmentY=AlignmentY.Top,ViewboxUnits=BrushMappingMode.Absolute,Viewbox=new Rect(0,0,window.ActualWidth,window.ActualHeight)},null,new Rect(x,y,window.ActualWidth,window.ActualHeight));
+                }
+            }
+            var bitmap=new RenderTargetBitmap((int)(width*2),(int)(height*2),192,192,PixelFormats.Pbgra32);bitmap.Render(visual);
+            var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));using var output=File.Create(Path.Combine(directory,file));encoder.Save(output);
+        }
     }
     // Every left capsule source and the right capsule, side by side on one picture.
     private static void Capsules(App app,string directory)

@@ -134,6 +134,8 @@ public sealed partial class Settings
     public bool BoldHeadings { get; set; }=true;
     public bool WaveformIdleMotion { get; set; }=true;
     public bool VolumeFeedback { get; set; }=true;
+    // Volume appears in the closed island itself; the styles below are for when the island is busy or off.
+    public bool VolumeInIsland { get; set; }=true;
     public string VolumeIndicatorStyle { get; set; }="Seam";
     public bool ReplaceSystemVolumeKeys { get; set; }
     public bool BrightnessFeedback { get; set; }=true;

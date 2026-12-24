@@ -6,11 +6,13 @@ using System.Windows.Media;
 namespace MayBi;
 
 // Store fractions of the available travel, so a saved position survives DPI and monitor changes.
-internal sealed class CapsuleDrag(App app,Window window,string key,Action move)
+internal sealed class CapsuleDrag(App app,Window window,string key,Action move,Func<double>? grip=null)
 {
     private Rect work;
     private Point start,pointer;
     private bool active;
+    internal bool Active=>active;
+    internal bool Placed=>app.Settings.CapsulePositions.ContainsKey(key);
     private double Width=>Math.Max(0,work.Width-window.ActualWidth);
     private double Height=>Math.Max(0,work.Height-window.ActualHeight);
     internal Point Place(Point fallback,Rect area)
@@ -27,7 +29,7 @@ internal sealed class CapsuleDrag(App app,Window window,string key,Action move)
     private bool Grip(MouseEventArgs e)
     {
         var point=e.GetPosition(window);
-        return Math.Abs(point.X-(key=="activity"?6:SurfaceBorder.CapsuleGripX))<=5 && Math.Abs(point.Y-window.ActualHeight/2)<=9;
+        return Math.Abs(point.X-(grip?.Invoke()??SurfaceBorder.CapsuleGripX))<=5 && Math.Abs(point.Y-window.ActualHeight/2)<=9;
     }
     internal void Attach()
     {

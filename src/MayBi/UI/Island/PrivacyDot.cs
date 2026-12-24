@@ -44,7 +44,7 @@ public sealed partial class OverlayWindow
     {
         privacyVersion++;
         privacyTimer.Stop();
-        if(!IsLoaded||DiagnosticRun||app.DiagnosticMode||!app.Settings.PrivacyDotEnabled)
+        if(!IsLoaded||DiagnosticRun||app.DiagnosticMode||!ContentPlaces.Uses(app.Settings,"mic"))
         {
             ShowDevices([],true);return;
         }
@@ -101,6 +101,9 @@ public sealed partial class OverlayWindow
     {
         bool wasVisible=deviceUsers.Length!=0;
         deviceUsers=users;
+        // Sent to the capsule, the same devices appear there and the dots stay away.
+        bool capsule=ContentPlaces.Of(app.Settings,"mic")==ContentPlaces.Capsule;
+        app.Tools?.DevicesInUse(capsule?users:[]);if(capsule)users=[];
         bool visible=users.Length!=0;
         privacyDots.IsHitTestVisible=visible;
         if(privacyDots.ToolTip is ToolTip old)old.IsOpen=false;

@@ -37,8 +37,9 @@ public sealed partial class Settings
             ActivityKindOrder=ActivityKindOrder.Select(kind=>kind=="download"?"workspace":kind).ToList();
             if(ActivityEnabledKinds?.Contains("download")==true&&!ActivityEnabledKinds.Contains("workspace"))ActivityEnabledKinds.Add("workspace");
         }
-        ActivityKindOrder=(ActivityKindOrder??[]).Where(kinds.Contains).Distinct().ToList();foreach(var kind in kinds)if(!ActivityKindOrder.Contains(kind))ActivityKindOrder.Add(kind);
+        ActivityKindOrder=(ActivityKindOrder??[]).Where(MayBi.ContentPlaces.Kinds.Contains).Distinct().ToList();foreach(var kind in kinds)if(!ActivityKindOrder.Contains(kind))ActivityKindOrder.Add(kind);
         ActivityEnabledKinds=(ActivityEnabledKinds??[]).Where(kinds.Contains).Distinct().ToList();
+        MayBi.ContentPlaces.Normalize(this);
         if(ActivityDoubleClick is not ("Open" or "Next" or "None"))ActivityDoubleClick="Open";
         SmartDiskFreeGb=double.IsFinite(SmartDiskFreeGb)?Math.Clamp(SmartDiskFreeGb,1,1000):10;SmartRamPercent=Math.Clamp(SmartRamPercent,30,99);SmartHungSeconds=Math.Clamp(SmartHungSeconds,5,300);SmartWarningCooldownMinutes=Math.Clamp(SmartWarningCooldownMinutes,1,1440);
     }

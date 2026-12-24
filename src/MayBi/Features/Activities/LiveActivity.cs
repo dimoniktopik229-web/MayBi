@@ -187,7 +187,7 @@ public sealed partial class OverlayWindow
     internal bool WaveMediaEnabled=>WidgetOn("media");
     internal bool WaveClosedVisible=>closedTitleWave.IsVisible;
     internal double WaveMaximumHeight=>System.Linq.Enumerable.Range(0,25).Max(i=>closedTitleWave.WaveBarHeight(i,22));
-    private bool FeedbackVisible=>app.Settings.ReactiveFeedback && app.Settings.BrightnessFeedback && !expanded && !peeking && IsVisible && !TuckRequested && !userHidden && DateTimeOffset.UtcNow<feedbackUntil;
+    private bool FeedbackVisible=>app.Settings.ReactiveFeedback && (feedbackVolume?app.Settings.VolumeFeedback&&app.Settings.VolumeInIsland:app.Settings.BrightnessFeedback) && !expanded && !peeking && IsVisible && !TuckRequested && !userHidden && DateTimeOffset.UtcNow<feedbackUntil;
     private void InitializeLiveActivity()
     {
         root.MouseMove+=(_,_)=>{if(app.Settings.GlassStyle && (expanded || peeking))WakeLiveRendering();};
@@ -233,7 +233,9 @@ public sealed partial class OverlayWindow
     }
     private Countdown? ActiveCountdown()=>ActiveCountdownAt(DateTimeOffset.UtcNow);
     private Countdown? ActiveCountdownAt(DateTimeOffset now)=>
-        IslandCountdownPolicy.Select(app.Session.Focus,WidgetOn("focus"),app.Session.Timer,WidgetOn("timer"),now);
+        IslandCountdownPolicy.Select(app.Session.Focus,IslandClock("focus"),app.Session.Timer,IslandClock("timer"),now);
+    // A timer that lives in the capsule, or nowhere, leaves the closed island to the clock.
+    private bool IslandClock(string id)=>WidgetOn(id) && ContentPlaces.TimerOnIsland(app.Settings);
     private bool PresentTimeline(System.Windows.Controls.Primitives.RangeBase control,double target)
         =>MediaTimelinePolicy.ShouldPresentProgress(control.Value,target,control.ActualWidth,positionScale);
     private void LiveFrame()

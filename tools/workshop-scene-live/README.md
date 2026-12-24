@@ -22,10 +22,21 @@ then close it. The object contains the original author keys and primitive values
 through the engine's SessionConfig.user_properties before loading the scene.
 The host validates keys and ranges against project.json. Both sides enforce a
 48 KiB limit and reject structured values; the helper accepts at most 512 keys.
-Changing a value restarts the scene. No command, path or script is executed as
+When the host starts the companion with the environment variable
+`MAYBI_SCENE_LIVE=1`, stdin stays open and later lines change properties of the
+running scene (one object with only the changed keys). The companion announces
+this with `MayBi live: properties 1` on stderr and answers every line in order:
+`MayBi live: applied N`, or `MayBi live: reload N` when the property is only
+read while loading (texture variants, visibility of a parent of a linked layer)
+and the host has to restart the scene. Without the variable, or with an older
+companion, changing a value restarts the scene. No command, path or script is executed as
 a host action. Shortcut launchers and custom file/texture properties are not
 connected. This does not imply complete Wallpaper Engine scene compatibility;
 renderer or scene script errors still fail playback explicitly.
+
+Live property changes also need the engine changes in
+`patches/0001-live-properties.patch` (`git apply -p1` in the source root, after
+the `scenehost-2.1.2-maybi.2` sources). The `scenehost-2.1.2-maybi.3` source archive already contains both patches.
 
 Build in the matching WPE Baker 2.1.2 full source archive. Extract into a path
 without spaces: FFmpeg's configure rejects whitespace. Follow upstream
