@@ -10,6 +10,13 @@ using System.Windows.Threading;
 
 namespace MayBi;
 
+public sealed partial class SessionState
+{
+    public List<SavedWindowPin> WindowPins {get;set;}=new();
+}
+// A window keeps its handle, process number and process start time while it lives, also when MayBi restarts.
+public sealed record SavedWindowPin(long Handle,uint Pid,long Created);
+
 internal sealed class WindowPinPolicy
 {
     private readonly HashSet<DockWindowIdentity> owned=[];
@@ -84,6 +91,7 @@ internal sealed class WindowPins:IDisposable
             }
             pins.Add(id);timer.Start();Refresh();
         }
+        Remember();
         app.DesktopDock?.RefreshPins();
     }
 
@@ -95,7 +103,13 @@ internal sealed class WindowPins:IDisposable
         foreach(var id in pins.Snapshot())
         {
             nint h=id.Handle;
-            if(!Valid(id)||!Top(h)){Release(id,false);app.DesktopDock?.RefreshPins();continue;}
+            bool alive=Valid(id);
+            if(!alive||!Top(h))
+            {
+                Release(id,false);Remember();app.DesktopDock?.RefreshPins();
+                if(alive)app.Notify(Localization.Text("The window is no longer on top"),Localization.Format("{0} turned this off itself.",Title(h)));
+                continue;
+            }
             if(!highlight){ClearHighlight(id,true);continue;}
             if(app.WindowBorders is {} borders)borders.PinColor(id,WindowPinPolicy.ColorRef(color));
             else
@@ -104,6 +118,26 @@ internal sealed class WindowPins:IDisposable
                 outline.Follow(h,color);
             }
         }
+    }
+    private static string Title(nint h){var text=new System.Text.StringBuilder(80);GetWindowText(h,text,text.Capacity);return text.Length>0?text.ToString():Localization.Text("The app");}
+    // Kept in the session file, so pins come back after MayBi restarts. Closing MayBi itself does not forget them.
+    private void Remember()
+    {
+        app.Session.WindowPins=pins.Snapshot().Select(id=>new SavedWindowPin(id.Handle,id.Pid,DockProcessTermination.Capture(id.Pid))).ToList();
+        app.SaveSession();
+    }
+    internal void Restore()
+    {
+        var saved=app.Session.WindowPins??[];if(saved.Count==0)return;
+        foreach(var pin in saved)
+        {
+            var id=new DockWindowIdentity((nint)pin.Handle,pin.Pid);
+            if(pin.Created==0||DockWindowCatalog.Identity(id.Handle)!=id||DockProcessTermination.Capture(id.Pid)!=pin.Created||!WindowPinPolicy.Allowed(Elevated(id.Pid)))continue;
+            if(!SetProp(id.Handle,Tag,owner))continue;
+            if(Native.SetWindowPos(id.Handle,-1,0,0,0,0,0x0013))pins.Add(id);else RemoveProp(id.Handle,Tag);
+        }
+        Remember();if(pins.Empty)return;
+        timer.Start();Refresh();app.DesktopDock?.RefreshPins();
     }
     private void ClearHighlight(DockWindowIdentity id,bool valid)
     {
@@ -140,6 +174,7 @@ internal sealed class WindowPins:IDisposable
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(nint handle);
     [DllImport("advapi32.dll")] private static extern bool OpenProcessToken(nint process,uint access,out nint token);
     [DllImport("advapi32.dll")] private static extern bool GetTokenInformation(nint token,int kind,out int value,int size,out int length);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetWindowText(nint h,System.Text.StringBuilder text,int count);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern nint GetProp(nint h,string key);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern bool SetProp(nint h,string key,nint value);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern nint RemoveProp(nint h,string key);

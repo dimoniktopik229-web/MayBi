@@ -152,6 +152,8 @@
   "MonitorNetwork": true,
   "MonitorStorage": true,
   "MonitorProcesses": true,
+  "MonitorSensors": {},
+  "MonitorSeconds": 3,
   "HoverViews": [
     {
       "Id": "media",
@@ -342,9 +344,12 @@
   "BoldHeadings": true,
   "WaveformIdleMotion": true,
   "VolumeFeedback": true,
+  "VolumeInIsland": true,
   "VolumeIndicatorStyle": "Seam",
   "ReplaceSystemVolumeKeys": false,
   "BrightnessFeedback": true,
+  "DeviceFeedback": true,
+  "IslandVolumeLook": "Line",
   "AutoCheckUpdates": false,
   "AutoStart": true,
   "StartupMode": "StartupFolder",
@@ -714,12 +719,16 @@
   "PetSparkAccessoryWeather": true,
   "PetSparkAccessorySeasons": true,
   "PetSparkAccessoryAutoOff": "",
+  "ContentPlaces": {},
   "ActivityKindOrder": [
+    "downloads",
+    "timer",
     "record",
     "event",
+    "copy",
+    "transfer",
     "power",
-    "workspace",
-    "transfer"
+    "workspace"
   ],
   "ActivityEnabledKinds": [
     "record",
@@ -729,6 +738,14 @@
     "transfer"
   ],
   "CapsuleAmbient": false,
+  "CapsuleShape": "Island",
+  "TimerLook": "Ring",
+  "CapsuleAppear": "Out",
+  "CapsuleAppearMs": 320,
+  "CapsuleWheel": true,
+  "CapsuleMove": true,
+  "CapsuleSnap": true,
+  "CapsuleGap": 8,
   "CapsulePositions": {},
   "ActivityDoubleClick": "Open",
   "CapsuleLeftOrder": [

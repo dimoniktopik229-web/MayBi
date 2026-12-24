@@ -124,8 +124,24 @@ internal sealed partial class IslandSurface : FrameworkElement
         if(contourKey!=key){contourKey=key;Contour=IslandGeometry.Create(key.SurfaceWidth,key.SurfaceHeight,key.Radius,key.Notch,key.Item5);ContourChanged?.Invoke();}
         InvalidateVisual();
     }
+    // Raised only when the look itself changes, never for size or pointer light.
+    internal event Action? PaintChanged;
+    private (Brush Fill,string Skin,Brush Accent,Brush? Album,bool Glass,double Strength)? paintKey;
+    // The same body as the closed island on another shape, for a capsule beside it. The music glow stays on the island.
+    internal void PaintBeside(DrawingContext context,Geometry shape,Rect bounds)
+    {
+        if(Accessibility.HighContrast){context.DrawGeometry(SystemColors.WindowBrush,new Pen(SystemColors.WindowTextBrush,1),shape);return;}
+        if(skin!=IslandSkins.Classic){IslandSkins.Paint(context,skin,shape,bounds,true,0,skinAccent);return;}
+        context.DrawGeometry(Fill,null,shape);
+        if(!GlassStyle||Motion.SimplifyEffects)return;
+        context.PushClip(shape);context.PushOpacity(.45*GlassStrength);
+        if(!SharedMaterial)context.DrawGeometry(material,null,shape);
+        context.Pop();context.Pop();
+    }
     protected override void OnRender(DrawingContext context)
     {
+        var painted=(Fill,skin,skinAccent,albumBrush,GlassStyle,GlassStrength);
+        if(paintKey!=painted){paintKey=painted;if(PaintChanged!=null)Dispatcher.BeginInvoke(()=>PaintChanged?.Invoke());}
         if(Accessibility.HighContrast)
         {
             // The dock text uses WindowText; keep its painted material opaque and paired.
