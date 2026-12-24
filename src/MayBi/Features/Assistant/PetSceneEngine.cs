@@ -28,7 +28,7 @@ internal sealed partial class AssistantOrb
         double t=p<peak?(p-begin)/(peak-begin):(end-p)/(end-peak);
         return t*t*(3-2*t);
     }
-    private void StartPetScene(PetCue? cue,PowerCountdownMood? phase,PetRareScene? rare,int duration)
+    internal void StartPetScene(PetCue? cue,PowerCountdownMood? phase,PetRareScene? rare,int duration)
     {
         sparkPoke=false;
         StopCountdownGesture();StopIdle();sceneCue=cue;scenePhase=phase;rareScene=rare;
@@ -125,6 +125,8 @@ internal sealed partial class AssistantOrb
         }
         if(StaticDesktopScene||reduceMotion||!Motion.Enabled){x=y=angle=0;sx=sy=1;}
         countdownShift.X=x;lift.Y=y;squash.ScaleX=sx;squash.ScaleY=sy;lean.Angle=angle;
+        // The scenes are drawn for large eyes. On Spark's small screen the same look goes no further than following the pointer.
+        if(character=="Spark"){gx=Math.Clamp(gx/13,-1,1)*SparkGazeX;gy=Math.Clamp(gy/13,-1,1)*SparkGazeY;}
         gaze.X=gx;gaze.Y=gy;expression.ScaleY=eye;leftLid.ScaleY=ll;rightLid.ScaleY=rl;
         InvalidateVisual();SceneChanged?.Invoke(p);
     }
