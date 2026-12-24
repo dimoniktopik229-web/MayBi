@@ -48,6 +48,9 @@ jobs:
           [Win.Spi]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3)
           # SPI_SETDRAGFULLWINDOWS: windows move with their contents while dragged, as on a normal PC.
           [Win.Spi]::SystemParametersInfo(0x0025, 1, [IntPtr]::Zero, 3)
+          # The build image can leave a "System Properties" notice about the paging file on screen.
+          Add-Type -Namespace Win -Name Wnd -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);'
+          for ($i = 0; $i -lt 5; $i++) { $h = [Win.Wnd]::FindWindow($null, 'System Properties'); if ($h -eq [IntPtr]::Zero) { break }; [Win.Wnd]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null; Start-Sleep -Milliseconds 300 }
       - name: Install FFmpeg
         shell: pwsh
         run: choco install ffmpeg -y --no-progress

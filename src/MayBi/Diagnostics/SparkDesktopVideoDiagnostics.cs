@@ -124,7 +124,7 @@ internal static class SparkDesktopVideoDiagnostics
             check("The second recorded outing starts",out2);
             await WaitFor(()=>island.SparkDesktopPhase=="rest:window",4000);
             await Task.Delay(2200);
-            Say("…нажатие на тёплую точку в островке зовёт её домой.");
+            Say("…нажатие на тёплую точку в островке зовёт её домой. Пока её нет, наведение на точку не открывает помощника.");
             await Task.Delay(1200);
             var head=island.DiagnosticSparkDesktopHead;
             Note($"head {head}");
