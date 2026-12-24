@@ -46,7 +46,7 @@ internal static class SettingsPresetFile
         nameof(Settings.AmbientSoftness), nameof(Settings.AmbientAudioResponse), nameof(Settings.AmbientSensitivity),
         nameof(Settings.InteractionMotion), nameof(Settings.AnimationMs), nameof(Settings.ReduceMotion),
         nameof(Settings.FollowMonitorAnimation), nameof(Settings.FollowMonitorDuration),
-        nameof(Settings.WaveformIdleMotion), nameof(Settings.LyricsAnimation), nameof(Settings.VolumeIndicatorStyle),
+        nameof(Settings.WaveformIdleMotion), nameof(Settings.LyricsAnimation), nameof(Settings.VolumeIndicatorStyle), nameof(Settings.IslandVolumeLook),
         nameof(Settings.DesktopEffect), nameof(Settings.DesktopEffectIntensity), nameof(Settings.DesktopEffectSpeed),
         nameof(Settings.DesktopEffectSize), nameof(Settings.DesktopEffectWind),
         nameof(Settings.PetCharacter), nameof(Settings.PetBodyColor), nameof(Settings.PetEditorHat), nameof(Settings.PetEditorMood), nameof(Settings.PetSleepEnabled), nameof(Settings.PetSleepStart), nameof(Settings.PetSleepEnd),

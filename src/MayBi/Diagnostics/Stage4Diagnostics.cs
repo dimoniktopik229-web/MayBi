@@ -24,7 +24,7 @@ internal static class Stage4Diagnostics
             return new[]{bounds.TopLeft,bounds.TopRight,bounds.BottomLeft,bounds.BottomRight,new Point(bounds.Left-12,bounds.Top+20),new Point(bounds.Right+12,bounds.Top+20),new Point(bounds.Left+bounds.Width/2,bounds.Top-12),new Point(bounds.Left+bounds.Width/2,bounds.Bottom+12)}.All(p=>contour.FillContains(p));
         }
         string folder=Path.Combine(directory,"download-fixture");Directory.CreateDirectory(folder);string one=Path.Combine(folder,"Quarterly report with a deliberately long completion filename to verify narrow card trimming.txt"),two=Path.Combine(folder,"Reference notes.txt");File.WriteAllText(one,"fixture");File.WriteAllText(two,"fixture");
-        var settings=app.Settings;settings.NotificationDelivery="Notch";settings.SmartActivities=false;app.Notifications.Clear();island.Collapse();app.ChangeSettings();
+        var settings=app.Settings;settings.NotificationDelivery="Notch";settings.SmartActivities=false;settings.VolumeInIsland=false;app.Notifications.Clear();island.Collapse();app.ChangeSettings();
         var handle=new WindowInteropHelper(island).Handle;
         var before=Native.GetForegroundWindow();
         app.PostNotice(new("downloads","2 downloads ready","Transfer complete · originals stay in place",new[]{one,two}));await Task.Delay(150);

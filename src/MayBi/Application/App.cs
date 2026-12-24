@@ -21,6 +21,7 @@ public sealed partial class App : Application
     private SettingsWindow? settingsWindow;
     internal SettingsWindow? ActiveSettingsWindow=>settingsWindow;
     private OverlayWindow? overlay;
+    internal OverlayWindow? Island=>overlay;
     private CornerStartWindow? startMenu;
     internal WallpaperController? Wallpapers {get;private set;}
     internal DesktopEffectsController? DesktopEffects {get;private set;}
@@ -335,13 +336,13 @@ public sealed partial class App : Application
         {
             if(counter%60==0 && !diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
             ActionHintsTick(counter);
-            CheckCountdowns();Notifications.Heartbeat(Settings,DateTimeOffset.UtcNow,notificationBusy);
+            CheckCountdowns();Tools?.RefreshContent(DateTimeOffset.UtcNow);Notifications.Heartbeat(Settings,DateTimeOffset.UtcNow,notificationBusy);
             try{Awake.Tick(DateTimeOffset.UtcNow);}catch(Exception ex){Store.Log(ex);Notify(Localization.Text("Could not update keep awake"),ex.Message);}
             var changed=RuntimeChange.Clock;
             if(Session.Timer.Running || Session.Focus.Running || Session.Stopwatch.Running || Session.NamedTimers.Exists(timer=>timer.Clock.Running))changed|=RuntimeChange.Countdown;
             if(++counter%2==0)
             {
-                if(!GameForegroundPaused)Audio.Poll();Audio.TrimIdleMedia();bool system=!GameForegroundPaused&&(overlay.SystemSummaryVisible || Previews.AnyVisible("system") || settingsWindow?.NeedsSystemSample==true);
+                if(!GameForegroundPaused)Audio.Poll();Audio.TrimIdleMedia();bool system=!GameForegroundPaused&&(overlay.SystemSummaryVisible || Previews.AnyVisible("system") || settingsWindow?.NeedsSystemSample==true||Tools?.WantsUsage==true);
                 if(system || !GameForegroundPaused&&overlay.NeedsAdaptiveCpuSample)Usage=Native.SystemUsage();
                 if(system)changed|=RuntimeChange.System;
                 overlay.CheckEnvironment();
@@ -558,7 +559,7 @@ public sealed partial class App : Application
     private void PublishSettingsUpdate()
     {
         if(Settings.NotificationDelivery is "Off" or "Windows" || NotificationPolicy.Quiet(Settings,DateTimeOffset.UtcNow))Notifications.Clear();
-        Previews?.ApplySettings();AssistantOrb.ApplyLivePetSettings(Settings);SettingsChanged?.Invoke();WeatherTick(true);PublishUpdate(RuntimeChange.Settings);
+        Previews?.ApplySettings();AssistantOrb.ApplyLivePetSettings(Settings);SettingsChanged?.Invoke();WeatherTick(true);Tools?.RefreshContent(DateTimeOffset.UtcNow);PublishUpdate(RuntimeChange.Settings);
     }
     internal bool OpenExplorer(string? path = null) => ExplorerLaunch.TryStart(path);
     internal bool CanEnableExplorerReplacement => !diagnosticMode &&
