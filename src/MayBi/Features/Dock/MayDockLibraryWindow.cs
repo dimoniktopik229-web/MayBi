@@ -1088,14 +1088,14 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         button.Content=icon!=null?Icons.Create(icon,18,Ink):new TextBlock{Text=content,Foreground=Ink,FontSize=20,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         button.Width=size;button.Height=size;button.Margin=new(5,0,0,0);button.Background=Fill;button.BorderBrush=Line;button.BorderThickness=new(1);button.ToolTip=alreadyLocalized?caption:Localization.Text(caption);button.Click+=(_,_)=>action();return button;
     }
-    private static Button ButtonFrame(string caption,bool localized)
+    internal static Button ButtonFrame(string caption,bool localized)
     {
         var button=new Button{Background=Brushes.Transparent,BorderThickness=new(1),BorderBrush=Brushes.Transparent,Padding=new(0),Foreground=Ink,Cursor=Cursors.Hand,HorizontalContentAlignment=HorizontalAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center,Focusable=true};
         if(localized)UI.Named(button,caption);else UI.LocalizedName(button,caption);
         var frame=new FrameworkElementFactory(typeof(Border));frame.SetValue(Border.CornerRadiusProperty,new CornerRadius(13));
         foreach(var pair in new[]{(Border.BackgroundProperty,"Background"),(Border.BorderBrushProperty,"BorderBrush"),(Border.BorderThicknessProperty,"BorderThickness")})
             frame.SetBinding(pair.Item1,new System.Windows.Data.Binding(pair.Item2){RelativeSource=new(System.Windows.Data.RelativeSourceMode.TemplatedParent)});
-        var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Center);presenter.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);frame.AppendChild(presenter);
+        var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetBinding(FrameworkElement.HorizontalAlignmentProperty,new System.Windows.Data.Binding(nameof(HorizontalContentAlignment)){RelativeSource=new(System.Windows.Data.RelativeSourceMode.TemplatedParent)});presenter.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);frame.AppendChild(presenter);
         var template=new ControlTemplate(typeof(Button)){VisualTree=frame};
         foreach(var property in new[]{IsMouseOverProperty,IsKeyboardFocusedProperty})
         {

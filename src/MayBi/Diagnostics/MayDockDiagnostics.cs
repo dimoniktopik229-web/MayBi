@@ -16,9 +16,49 @@ internal static class MayDockDiagnostics
 {
     internal static Window? StageInputPrompt {get;private set;}
 
+    private static async Task CheckListLabels(App app,string directory,Action<string,bool> check)
+    {
+        var settings=app.Settings;
+        settings.MayDockEnabled=settings.MayDockLibraryEnabled=true;
+        settings.MayDockLibraryInitialized=settings.MayDockLibraryPersonalInitialized=true;
+        settings.MayDockLibraryMode="All";
+        settings.MayDockLibraryView="List";
+        settings.MayDockLibraryCatalog=Enumerable.Range(1,45).Select(i=>new Shortcut
+        {Name=$"Synthetic application {i:00}",Target=$@"C:\Fixture\Labels{i:00}.lnk"}).ToList();
+        foreach(var item in settings.MayDockLibraryCatalog)
+            settings.MayDockCategoryOverrides[MayDockLibraryPolicy.Id(item)]="Utilities";
+        app.ChangeSettings();
+        using var manager=new MayDockCoordinator(app,true);
+        manager.OpenLibrary();
+        var library=manager.Library??throw new InvalidOperationException("Synthetic library did not open.");
+        await Task.Delay(350);
+        library.UpdateLayout();
+        var label=Diagnostics.Descendants(library).OfType<TextBlock>().FirstOrDefault(t=>
+            t.IsVisible&&t.FontSize==12&&t.Text==Localization.Text("Utilities")&&
+            Ancestor<ScrollContentPresenter>(t)!=null);
+        var viewport=label==null?null:Ancestor<ScrollContentPresenter>(label);
+        var scrollbar=viewport==null?null:Ancestor<ScrollViewer>(viewport);
+        check("List category is readable to the left of a visible scrollbar",label!=null&&viewport!=null&&
+            scrollbar?.ComputedVerticalScrollBarVisibility==Visibility.Visible&&
+            label.TransformToAncestor(viewport).TransformBounds(new Rect(label.RenderSize)).Right<=viewport.ActualWidth);
+        StartVisualDiagnostics.Save(library,Path.Combine(directory,"maydock-library-labels.png"));
+
+        static T? Ancestor<T>(DependencyObject child) where T:DependencyObject
+        {
+            for(var p=VisualTreeHelper.GetParent(child);p!=null;p=VisualTreeHelper.GetParent(p))
+                if(p is T result)return result;
+            return null;
+        }
+    }
+
     internal static async Task Run(App app,string directory,Action<string,bool> check)
     {
         if(!app.DiagnosticMode||!Environment.GetCommandLineArgs().Contains("--isolated-diagnostics"))throw new InvalidOperationException("Dock fixtures require isolated diagnostics.");
+        if(Environment.GetCommandLineArgs().Contains("--library-labels-only"))
+        {
+            await CheckListLabels(app,directory,check);
+            return;
+        }
         if(Environment.GetCommandLineArgs().Contains("--dock-utility-artwork-only"))
         {
             await CheckUtilityArtwork(app,directory,check);

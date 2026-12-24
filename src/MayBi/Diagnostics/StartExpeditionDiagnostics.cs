@@ -36,7 +36,7 @@ internal static class StartExpeditionDiagnostics
         try
         {
             menu.Show();
-            foreach (string corner in new[] { "TopLeft", "BottomRight" })
+            foreach (string corner in CornerStartLayout.Corners)
             {
                 app.Settings.StartMenuCorner = corner;
                 menu.ApplySettings();
@@ -48,7 +48,7 @@ internal static class StartExpeditionDiagnostics
                 Rect first = new(stage.Left+w*(left?.18:.44),stage.Top+h*(top?.18:.38),w*.38,h*.39);
                 Rect second = new(stage.Left+w*(left?.49:.17),stage.Top+h*(top?.29:.18),w*.30,h*.50);
 
-                int count = left ? StartExpeditionChoreography.LongCount+StartExpeditionChoreography.ShortCount : 1;
+                int count = StartExpeditionChoreography.LongCount+StartExpeditionChoreography.ShortCount;
                 for (int scene = count-1; scene>=0; scene--)
                     await SampleRoute(menu,directory,corner,stage,first,second,scene,check);
                 menu.Open(false);
