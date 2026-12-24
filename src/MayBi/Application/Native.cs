@@ -201,7 +201,8 @@ internal sealed class OutsideClick : IDisposable
             MouseInput.Shared.Remove(Receive);
     }
 
-    private sealed class MouseInput
+    // One mouse observer for the whole app, on its own thread: Windows waits for it on every movement.
+    internal sealed class MouseInput
     {
         internal static readonly MouseInput Shared = new();
         private readonly object sync = new();
@@ -270,7 +271,7 @@ internal sealed class OutsideClick : IDisposable
             {
                 // Windows waits for this callback. Copy the coordinates before
                 // returning and leave all hit testing and dismissal to WPF.
-                try { targets(kind, kind == MouseMove ? default : Marshal.PtrToStructure<Native.Point>(data)); }
+                try { targets(kind, Marshal.PtrToStructure<Native.Point>(data)); }
                 catch (Exception) { /* An observer failure must leave Windows input available. */ }
             }
             return Native.CallNextHookEx(hook, code, message, data);
