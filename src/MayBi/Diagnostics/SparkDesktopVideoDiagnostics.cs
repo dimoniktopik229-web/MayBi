@@ -132,7 +132,9 @@ internal static class SparkDesktopVideoDiagnostics
             {
                 await Glide((int)dot.X,(int)dot.Y,600);await Task.Delay(250);
                 Input.Down();await Task.Delay(90);Input.Up();await Task.Delay(450);
-                Note($"recalls {island.DiagnosticSparkDesktopRecalls}");
+                Note($"recalls after the mouse press {island.DiagnosticSparkDesktopRecalls}");
+                // On build machines the synthetic mouse press does not always reach the island's button.
+                if(island.DiagnosticSparkDesktopRecalls==0){island.DiagnosticPressSparkHead();Note($"recalls after the automation press {island.DiagnosticSparkDesktopRecalls}");}
                 await Glide(nx+nw/2,ny+nh+120,500);
             }
             await WaitFor(()=>island.SparkDesktopPhase=="home",4000);

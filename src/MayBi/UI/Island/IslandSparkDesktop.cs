@@ -48,6 +48,12 @@ public sealed partial class OverlayWindow
         (sparkDeskStep==SparkDeskStep.Walk?"walk:":"rest:")+sparkDeskPerch.ToString().ToLowerInvariant()+(sparkDeskStartled?":startled":"");
     internal Point? DiagnosticSparkDesktopHead=>closedAssistant.IsVisible&&closedAssistant.ActualWidth>0?closedAssistant.PointToScreen(new Point(closedAssistant.ActualWidth/2,closedAssistant.ActualHeight/2)):null;
     internal int DiagnosticSparkDesktopRecalls {get;private set;}
+    // Presses the island head through UI Automation, the same Click a mouse press raises.
+    internal void DiagnosticPressSparkHead()
+    {
+        if(!DiagnosticRun||assistantCharacterButton==null)return;
+        (new System.Windows.Automation.Peers.ButtonAutomationPeer(assistantCharacterButton).GetPattern(System.Windows.Automation.Peers.PatternInterface.Invoke) as System.Windows.Automation.Provider.IInvokeProvider)?.Invoke();
+    }
     internal string DiagnosticSparkDesktopGates=>$"spark={app.Settings.PetCharacter=="Spark"} walks={app.Settings.PetSparkWalks} reduce={app.Settings.ReduceMotion}/{app.Settings.PetEditorReduceMotion} motion={Motion.Enabled} (system animation {SystemParameters.ClientAreaAnimation}, simplify {Motion.SimplifyEffects}) "+
         $"visible={IsVisible} locked={app.WindowsSessionLocked} hidden={userHidden}/{environmentHidden} tuck={TuckRequested} dockEdit={dockEditing} gamePause={app.GameForegroundPaused} video={app.Settings.VideoModeEnabled} fullscreen={SparkDeskFullscreenForeground()} head={closedAssistant.IsVisible}";
     internal bool DiagnosticSparkDesktopWouldStart=>SparkDeskAllowed&&SparkDeskSafe&&!SparkDeskFullscreenForeground();
