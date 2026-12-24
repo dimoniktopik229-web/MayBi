@@ -56,6 +56,10 @@ internal static class SettingsBackupFile
             property.SetValue(candidate,value);applied++;
         }
         if(applied==0)throw new InvalidDataException("The backup file has no MayBi preferences.");
+        // MayBi starts these programs, so a file from someone else must not choose them.
+        candidate.WallpaperEnginePath=target.WallpaperEnginePath;
+        candidate.WallpaperSceneHostPath=target.WallpaperSceneHostPath;
+        candidate.StartEverythingPath=EverythingLocator.Resolve(target.StartEverythingPath);
         candidate.Normalize();
         return candidate;
     }
