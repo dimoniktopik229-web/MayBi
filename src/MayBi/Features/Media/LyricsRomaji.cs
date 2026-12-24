@@ -80,7 +80,7 @@ internal sealed partial class LyricsService
             string[] source=original.Lines.Select(l=>l.Text).Concat(new[]{original.Plain}).ToArray();
             string[] converted=await Romanize(source,operation.Token);
             if(disposed || operation.IsCancellationRequested || revision!=textRevision)return;
-            var lines=original.Lines.Select((l,i)=>new LyricLine(l.At,converted[i])).ToArray();
+            var lines=original.Lines.Select((l,i)=>converted[i]==l.Text?l:new LyricLine(l.At,converted[i])).ToArray();
             var result=original with{Lines=lines,Status="Romaji · "+original.Status,Plain=converted[^1]};
             if(romanized.Count>=4)romanized.Remove(romanized.Keys.First());romanized[original]=result;Result=result;Changed?.Invoke();
         }
