@@ -29,27 +29,47 @@ internal static class DownloadArchive
         Directory.CreateDirectory(stage);
         try
         {
+            string? mark=InternetMark(source);
             var buffer=new byte[65536];
             foreach(var entry in archive.Entries)
             {
                 string path=Path.Combine(stage,Relative(entry));
                 if(IsDirectory(entry)){Directory.CreateDirectory(path);continue;}
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                using var output=File.Open(path,FileMode.CreateNew,FileAccess.Write,FileShare.None);
-                using var input=entry.Open();
-                long written=0;
-                for(int read;(read=input.Read(buffer,0,buffer.Length))!=0;)
+                using(var output=File.Open(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                using(var input=entry.Open())
                 {
-                    written+=read;
-                    if(written>entry.Length)throw new InvalidDataException(Localization.Text("A ZIP entry has an invalid size."));
-                    output.Write(buffer,0,read);
+                    long written=0;
+                    for(int read;(read=input.Read(buffer,0,buffer.Length))!=0;)
+                    {
+                        written+=read;
+                        if(written>entry.Length)throw new InvalidDataException(Localization.Text("A ZIP entry has an invalid size."));
+                        output.Write(buffer,0,read);
+                    }
+                    if(written!=entry.Length)throw new InvalidDataException(Localization.Text("A ZIP entry has an invalid size."));
                 }
-                if(written!=entry.Length)throw new InvalidDataException(Localization.Text("A ZIP entry has an invalid size."));
+                if(mark!=null)File.WriteAllText(path+":Zone.Identifier",mark);
             }
             Directory.Move(stage,destination);
             return destination;
         }
         finally{if(Directory.Exists(stage))Directory.Delete(stage,true);}
+    }
+
+    // Windows marks a downloaded file with this hidden stream and warns before running it. Extracted
+    // files must keep the ZIP's mark, as Explorer does. Null when the ZIP has none or the disk has no streams.
+    private static string? InternetMark(string source)
+    {
+        if(!OperatingSystem.IsWindows())return null;
+        try
+        {
+            using var stream=File.OpenRead(source+":Zone.Identifier");
+            var bytes=new char[4096];
+            using var reader=new StreamReader(stream);
+            int length=reader.ReadBlock(bytes,0,bytes.Length);
+            return length==0?null:new string(bytes,0,length);
+        }
+        catch(Exception error)when(error is IOException or UnauthorizedAccessException or NotSupportedException){return null;}
     }
 
     internal static string Destination(string source,string parent)=>Path.Combine(parent,Path.GetFileNameWithoutExtension(source));
