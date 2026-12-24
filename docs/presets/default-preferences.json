@@ -1043,6 +1043,7 @@
   "HotCornerDelayMs": 400,
   "HotCornerSize": 6,
   "HotCornersPauseInFullscreen": true,
+  "SelectedTextEnabled": false,
   "MayDockLibraryNewLabels": true,
   "MayDockLibraryView": "Grid",
   "MayDockLibraryHotkeyEnabled": true,
