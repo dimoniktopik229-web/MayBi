@@ -28,14 +28,21 @@ public sealed partial class OverlayWindow
         }
         quietMark.Background=compactClock.Background;
         var ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:ThemeInk.LightAt(compact)?ThemeInk.Remap(UI.Brush("#F2F3F5"),ThemeInk.Role.Ink):UI.Brush("#F2F3F5");
-        string key=end.ToString("t")+"|"+app.Settings.Clock24Hour+"|"+ink+"|"+Accessibility.TextScale+"|"+Localization.DisplayCulture.Name;
+        double free=ClosedContentWidth-compact.Padding.Left-compact.Padding.Right,character=assistantHeaderSpace.Visibility==Visibility.Visible&&assistantHeaderSpace.Width>0?assistantHeaderSpace.Width:0;
+        string key=free+"|"+character+"|"+end.ToString("t")+"|"+app.Settings.Clock24Hour+"|"+ink+"|"+Accessibility.TextScale+"|"+Localization.DisplayCulture.Name;
         if(key!=quietShown){quietShown=key;IslandPanelPresentation.PaintQuiet(quietMark,end,ink,app.Settings.Clock24Hour);}
         if(quietMark.Parent is not Grid row)return;
         var slot=ClosedClockLayout.Slot(app.Settings.ClosedClockPosition,true);IslandPanelPresentation.PlaceClosedClock(row,quietMark,slot);
         if(slot!=ClosedClockSlot.Center||assistantHeaderSpace.Visibility!=Visibility.Visible)return;
         // On a narrow island the middle would run under the character, so the mark is centered in what is left beside it.
-        double free=ClosedContentWidth-compact.Padding.Left-compact.Padding.Right,character=assistantHeaderSpace.Width>0?assistantHeaderSpace.Width:0;
         quietMark.Measure(new(double.PositiveInfinity,double.PositiveInfinity));
+        // "Quiet until 20:00" is a touch longer than the room beside the character: the words give way, not the character.
+        double over=quietMark.DesiredSize.Width-(free-character);
+        if(over>0&&quietMark.Children.Count==2&&quietMark.Children[1] is TextBlock words&&words.DesiredSize.Width>0)
+        {
+            words.FontSize*=Math.Max(.75,(words.DesiredSize.Width-over-1)/words.DesiredSize.Width);
+            quietMark.Measure(new(double.PositiveInfinity,double.PositiveInfinity));
+        }
         if((free+quietMark.DesiredSize.Width)/2>free-character)quietMark.Margin=new(0,0,character,0);
     }
     private bool idleClosed;

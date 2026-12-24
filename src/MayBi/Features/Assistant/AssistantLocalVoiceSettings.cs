@@ -99,7 +99,7 @@ UI.LocalizedName(choices,"Voice processing location");p.Children.Add(choices);
                 }
                 else if(Type.GetTypeFromProgID("SAPI.SpVoice")==null)throw new IOException("Install a Windows speech voice, or choose a local TTS service.");
                 speechStatus.Text=Localization.Text("Speech services are reachable. No microphone or speech synthesis was started. Save voice setup, return to Voice mode and choose Start conversation.");
-                app.Notify(Localization.Text("May Ai local voice"),Localization.Text("Speech services are reachable. Models and inference still depend on your server setup."));
+                app.Inform(Localization.Text("May Ai local voice"),Localization.Text("Speech services are reachable. Models and inference still depend on your server setup."));
             }
             catch(Exception ex){speechStatus.Text=Localization.Text("Local speech connection failed: ")+(ex is HttpRequestException?"Start the local server and check its port.":ex.Message);app.Notify(Localization.Text("May Ai local voice"),speechStatus.Text);}
         }));
