@@ -73,7 +73,7 @@ public sealed partial class SettingsWindow
                 }
                 else OpenAiVoiceSettings();
             });
-        Row("Lyrics",()=>!app.Settings.LyricsEnabled && app.Settings.ClosedMediaContent!="Lyrics"?("Off","Enable panel lyrics or choose Live lyrics for the closed dock.","Choose lyrics"):
+        Row("Lyrics",()=>!app.Settings.LyricsEnabled?("Off","Turn on synced lyrics: the panel and the closed island both use this switch.","Choose lyrics"):
             !app.Media.Available?("Waiting for music","Play a song to look up timed lyrics.","Music settings"):
             !LyricTiming.CanUse(app.Media)?("Unavailable","This player has not provided enough track details or playback timing.","Music settings"):
             app.Lyrics.Result.Lines.Length>0?("Ready","Timed lyrics are available for the selected track.","Lyrics settings"):

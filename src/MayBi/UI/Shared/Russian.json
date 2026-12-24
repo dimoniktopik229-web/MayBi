@@ -11014,5 +11014,17 @@
   "The site is not answering. MayBi will try again.": "Сайт не отвечает. MayBi попробует ещё раз.",
   "This address downloads a file instead of showing a page.": "По этому адресу скачивается файл, а не открывается страница.",
   "The site is not answering. Check the address and the internet connection.": "Сайт не отвечает. Проверьте адрес и интернет.",
-  "This video cannot be played.": "Это видео не воспроизводится."
+  "This video cannot be played.": "Это видео не воспроизводится.",
+  "Diagnostics: connecting devices is disabled": "Диагностика: подключение устройств отключено",
+  "The selected audio device could not be identified.": "Не удалось определить выбранное аудиоустройство.",
+  "Windows has not registered the audio device yet. Search again.": "Аудиоустройство ещё не зарегистрировано в Windows. Повтори поиск.",
+  "The headphones are already connected": "Наушники уже подключены",
+  "The headphones are already disconnected": "Наушники уже отключены",
+  "The headphone driver does not support this action.": "Драйвер наушников не поддерживает это действие.",
+  "The headphones are connected": "Наушники подключены",
+  "The headphones are disconnected. Pairing is kept.": "Наушники отключены. Сопряжение сохранено.",
+  "The connection request was sent, but the headphones did not answer. Check that they are on and in range.": "Запрос подключения отправлен, но наушники не ответили. Проверь, что они включены и доступны.",
+  "The disconnect request was sent, but the driver still reports a connection.": "Запрос отключения отправлен, но драйвер ещё сообщает о подключении.",
+  "The driver did not run the request ({0}). Pairing is kept.": "Драйвер не выполнил запрос ({0}). Сопряжение сохранено.",
+  "Turn on synced lyrics: the panel and the closed island both use this switch.": "Включи текст песни: этот переключатель общий для панели и закрытого острова."
 }
