@@ -79,7 +79,7 @@ internal sealed partial class MayDockWindow
         private readonly ContentControl host=new(){Focusable=false,IsHitTestVisible=false};
         private readonly Canvas canvas=new();
         private readonly Grid capsule=new(){Height=NameHeight,IsHitTestVisible=false};
-        private readonly TextBlock label=new(){FontSize=12,FontWeight=FontWeights.SemiBold,FontFamily=new("Segoe UI Variable Text, Segoe UI"),TextTrimming=TextTrimming.CharacterEllipsis,
+        private readonly TextBlock label=new(){FontSize=12,FontWeight=FontWeights.SemiBold,FontFamily=IslandMockupStyle.Font,TextTrimming=TextTrimming.CharacterEllipsis,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,0,1)};
         private readonly TranslateTransform rise=new();
         private Func<double> target=()=>double.NaN;

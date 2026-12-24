@@ -93,8 +93,8 @@ internal static class DockCardsDiagnostics
                 preview.Present(new DockEntry("synthetic",windows[0].Shortcut,false,windows),new Rect(0,0,1600,900),new Rect(400,820,800,72),new Rect(750,820,54,54),"Bottom",1,false);
                 preview.DiagnosticMedia(new(){Title="Обзор камеры",Playing=true});preview.DiagnosticHover(1);
                 var panel=(FrameworkElement)preview.Content;preview.Content=null;panel.HorizontalAlignment=HorizontalAlignment.Left;panel.VerticalAlignment=VerticalAlignment.Top;panel.Width=preview.Width;panel.Height=preview.Height;
-                panel.Margin=new(10);grid.Children.Add(panel);await Task.Delay(500);panel.UpdateLayout();
-                Save(panel,prefix+"windows");grid.Children.Remove(panel);
+                var room=new Border{Padding=new(20),Child=panel,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top};grid.Children.Add(room);await Task.Delay(500);panel.UpdateLayout();
+                Save(room,prefix+"windows");grid.Children.Remove(room);room.Child=null;
             }
         }
         finally{fixture.Close();}
