@@ -26,12 +26,20 @@ internal static class LyricsLanguage
         int letters=text.Count(char.IsLetter);if(letters==0)return "und";
         int kana=text.Count(c=>c is >= '\u3040' and <= '\u30ff' or >= '\uff66' and <= '\uff9f');
         int hangul=text.Count(c=>c is >= '\uac00' and <= '\ud7af' or >= '\u1100' and <= '\u11ff');
-        int other=text.Count(c=>char.IsLetter(c) && !(c is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '\u00c0' and <= '\u024f' or >= '\u1e00' and <= '\u1eff' or >= '\u3040' and <= '\u30ff' or >= '\u3400' and <= '\u9fff' or >= '\u1100' and <= '\u11ff' or >= '\uac00' and <= '\ud7af' or >= '\uff66' and <= '\uff9f'));
-        if((double)other/letters>.15)return "und";
+        if((double)text.Count(OtherScript)/letters>.15)return "und";
         if(kana>=2 && (double)kana/letters>=.12)return "jpn";
         if(hangul>=2 && (double)hangul/letters>=.12)return "kor";
         var model=identifier.Value;
         lock(model)return model.Identify(text).FirstOrDefault()?.Item1.Iso639_3??"und";
     }
-    internal static bool Allowed(string lrc)=>Detect(lrc) is "eng" or "jpn" or "kor";
+    // Cyrillic, Arabic, Greek and the like: neither Latin nor Chinese, Japanese or Korean.
+    private static bool OtherScript(char c)=>char.IsLetter(c) && !(c is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '\u00c0' and <= '\u024f' or >= '\u1e00' and <= '\u1eff' or >= '\u3040' and <= '\u30ff' or >= '\u3400' and <= '\u9fff' or >= '\u1100' and <= '\u11ff' or >= '\uac00' and <= '\ud7af' or >= '\uff66' and <= '\uff9f');
+    // Every language is accepted. This only picks between texts for one song: catalogues also hold
+    // translations under the same title, so a text in the song's own script goes before the rest.
+    internal static bool Fits(string lrc,LyricsQuery query)
+    {
+        if((query.Title+query.Artist).Count(OtherScript)<2)return Detect(lrc) is "eng" or "jpn" or "kor";
+        string text=string.Concat(LyricTiming.Parse(lrc).Select(l=>l.Text));int letters=text.Count(char.IsLetter);
+        return letters>0 && (double)text.Count(OtherScript)/letters>.15;
+    }
 }

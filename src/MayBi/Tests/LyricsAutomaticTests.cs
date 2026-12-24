@@ -25,22 +25,25 @@ internal static class LyricsAutomaticTests
     }
     internal static void Run(Action<string,Action> test)
     {
-        test("Automatic language filtering accepts English, Japanese and Korean and rejects the Spanish regression",()=>
+        test("Lyrics in any language are found and the song's own script goes before a translation",()=>
         {
             const string spanish="[00:01]Es que, intentando olvidarlas, rememoras todo\n[00:05]Y le doy vueltas, y vueltas, y vueltas y no\n[00:10]Siento que el tiempo se ha parado y espero";
-            Assert(LyricsLanguage.Detect(spanish)=="spa" && !LyricsLanguage.Allowed(spanish));
-            Assert(LyricsLanguage.Allowed("[00:01]The little paper moon is waiting by the window."));
+            Assert(LyricsLanguage.Detect(spanish)=="spa");
             Assert(LyricsLanguage.Detect("[00:01]君の声が聞こえる\n[00:04]今日はいい天気です")=="jpn");
             Assert(LyricsLanguage.Detect("[00:01]오늘도 너의 목소리를 듣고 있어요")=="kor");
-            Assert(!LyricsLanguage.Allowed("[00:01]Je marche dans la rue et je regarde les lumières de la ville."));
-            Assert(!LyricsLanguage.Allowed("[00:01]Я смотрю на огни города вечером") && !LyricsLanguage.Allowed("[00:01]أنا أنظر إلى أضواء المدينة"));
+            const string russian="[00:01]Я смотрю на огни города вечером",english="[00:01]The little paper moon is waiting by the window.";
+            foreach(string lrc in new[]{spanish,russian,"[00:01]Je marche dans la rue et je regarde les lumières de la ville.","[00:01]أنا أنظر إلى أضواء المدينة"})
+            {var only=new LyricChoice("Song","Artist","",180,lrc);Assert(LyricsMetadata.Best(new[]{only},new("Song","Artist"),180)==only);}
+            var original=new LyricChoice("Огни города","Группа","",180,russian);var translated=original with{Lrc=english};
+            Assert(LyricsMetadata.Best(new[]{translated,original},new("Огни города","Группа"),180)==original);
+            Assert(LyricsMetadata.Best(new[]{translated},new("Огни города","Группа"),180)==translated);
         });
         test("Identical song metadata cannot make a Spanish translation win over Japanese lyrics",()=>
         {
             var spanish=new LyricChoice("Nanairo Symphony - TV Size","COALAMODE.","",92,"[00:01]Es que, intentando olvidarlas, rememoras todo\n[00:05]Y le doy vueltas, y vueltas, y vueltas y no\n[00:10]Siento que el tiempo se ha parado y espero");
             var japanese=spanish with{Lrc="[00:01]君の声が聞こえる\n[00:05]今日はいい天気です"};
-            Assert(LyricsMetadata.Best(new[]{spanish,japanese},new("Nanairo Symphony - TV Size","COALAMODE."),92,true)==japanese);
-            Assert(LyricsMetadata.Best(new[]{spanish},new("Nanairo Symphony - TV Size","COALAMODE."),92,true)==null);
+            Assert(LyricsMetadata.Best(new[]{spanish,japanese},new("Nanairo Symphony - TV Size","COALAMODE."),92)==japanese);
+            Assert(LyricsMetadata.Best(new[]{spanish},new("Nanairo Symphony - TV Size","COALAMODE."),92)==spanish);
         });
         test("A fast Spanish response cannot cancel the matching Japanese source",()=>Task.Run(async()=>
         {
@@ -57,7 +60,7 @@ internal static class LyricsAutomaticTests
         {
             var fake=new Fake((request,token)=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden)));
             using var service=new LyricsService(fake,new AssistantMemoryKeys());await service.Load("Song","Artist",180,true,true);
-            Assert(service.Result.Lines.Length==0 && service.Result.Status.Contains("English, Japanese or Korean",StringComparison.Ordinal));
+            Assert(service.Result.Lines.Length==0 && service.Result.Status.StartsWith("No matching lyrics",StringComparison.Ordinal));
         }).GetAwaiter().GetResult());
         test("A track without lyrics says so at once when the panel opens again, and Retry still searches",()=>Task.Run(async()=>
         {
@@ -91,7 +94,16 @@ internal static class LyricsAutomaticTests
             var choices=new[]{Choice("Song","Other",180),Choice("Song (Live)","Artist",180),Choice("Song","Artist",210),Choice("Song","Artist",184),Choice("Song","Artist",180)};
             Assert(LyricsMetadata.Best(choices,new("Song","Artist"),180)==choices[4]);
             Assert(LyricsMetadata.Best(choices.Take(3),new("Song","Artist"),180)==null);
+            var prefixed=Choice("ROSALÍA - DESPECHÁ","ROSALÍA",159);var query=new LyricsQuery("Despecha","Rosalia");
+            Assert(LyricsMetadata.Best(new[]{prefixed},query,159)==prefixed);
+            Assert(LyricsMetadata.Best(new[]{Choice(prefixed.Title,"Other",159),Choice("ROSALÍA - DESPECHÁ (Live)","ROSALÍA",159)},query,159)==null);
         });
+        test("Automatic finds a Russian song when the other source has nothing",()=>Task.Run(async()=>
+        {
+            var fake=new Fake((request,token)=>Task.FromResult(Json(request.RequestUri!.Host=="lrclib.net"?JsonSerializer.Serialize(new[]{new{trackName="Song",artistName="Artist",duration=180,syncedLyrics="[00:01]Я смотрю на огни города вечером"}}):"{\"results\":[]}")));
+            using var service=new LyricsService(fake,new AssistantMemoryKeys());await service.Load("Song","Artist",180,true,true);
+            Assert(service.Result.Lines.Single().Text=="Я смотрю на огни города вечером" && fake.Requests.Count==2);
+        }).GetAwaiter().GetResult());
         test("Automatic races bounded public sources, falls back after failures and cancels the loser",()=>Task.Run(async()=>
         {
             var cancelled=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
