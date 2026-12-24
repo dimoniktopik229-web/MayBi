@@ -32,8 +32,6 @@ internal sealed partial class CornerStartWindow
 {
     private readonly CancellationTokenSource searchLifetime=new();
     private CancellationTokenSource? searchRequest;
-    private Task<IReadOnlyList<InstalledApp>>? catalogTask;
-    private long catalogStamp;
     private IReadOnlyList<InstalledApp> installedApps=Array.Empty<InstalledApp>();
     private string[] fileResults=Array.Empty<string>();
     private string fileQuery="",fileStatus="";
@@ -79,16 +77,20 @@ internal sealed partial class CornerStartWindow
     private async Task LoadAppResults(string query,CancellationToken token)
     {
         if(diagnostic)return;
-        // Installed apps change (installs/uninstalls), so a finished catalogue is refreshed once it is a few minutes old.
-        if(catalogTask is {IsCompleted:true} && Environment.TickCount64-catalogStamp>5*60*1000)catalogTask=null;
-        if(catalogTask==null)catalogStamp=Environment.TickCount64;
-        var pending=catalogTask??=new WindowsAppCatalog().DiscoverAsync(searchLifetime.Token);
+        // The programs known from before answer at once, however old they are. Installs and uninstalls
+        // since then arrive with the background read, and only a real difference draws the rows again.
+        var catalog=SharedAppCatalog.Current;
+        Show(catalog.Known);
         IReadOnlyList<InstalledApp> found;
-        try{found=await pending.WaitAsync(token);}
+        try{found=await catalog.FreshAsync(token);}
         catch(OperationCanceledException){throw;}
-        catch{if(ReferenceEquals(catalogTask,pending))catalogTask=null;return;}
-        if(!CurrentSearch(query,token) || ReferenceEquals(installedApps,found))return;
-        installedApps=found;RenderEntries();
+        catch(Exception ex){if(!disposed)app.Store.Log(ex);return;}
+        Show(found);
+        void Show(IReadOnlyList<InstalledApp>? apps)
+        {
+            if(apps==null || !CurrentSearch(query,token) || SharedAppCatalog.Same(installedApps,apps))return;
+            installedApps=apps;RenderEntries();
+        }
     }
     private async Task LoadFileResults(string query,CancellationToken token)
     {

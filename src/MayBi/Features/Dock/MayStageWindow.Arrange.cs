@@ -39,7 +39,7 @@ internal sealed partial class MayStageWindow
     internal bool CaptureMiddleDown(IntPtr position)
     {
         middleTarget=default;
-        string action=MayStagePolicy.Choice(app.Settings.MayStageMiddleClick,MayStagePolicy.MiddleClickActions);
+        string action=MayStagePolicy.Choice(MayStagePolicy.MiddleClick(app.Settings,SurfaceSettings),MayStagePolicy.MiddleClickActions);
         if(action=="None"||CardAt(position) is not {IsChip:false} card)return false;
         if(visual.TryGetValue(card.Window.Handle,out var visualCard)&&visualCard.Dimensions.Stack)return false;
         middleTarget=new(card.Window.Handle,card.Window.Pid);
@@ -50,7 +50,7 @@ internal sealed partial class MayStageWindow
         var target=middleTarget;middleTarget=default;
         if(target.Handle==IntPtr.Zero)return false;
         if(CardAt(position) is not {IsChip:false} card||!target.Matches(card.Window))return true;
-        string action=MayStagePolicy.Choice(app.Settings.MayStageMiddleClick,MayStagePolicy.MiddleClickActions);
+        string action=MayStagePolicy.Choice(MayStagePolicy.MiddleClick(app.Settings,SurfaceSettings),MayStagePolicy.MiddleClickActions);
         if(coordinator.Fixture){DiagnosticMiddleAction=action;return true;}
         if(action=="Close")coordinator.CloseWindow(card.Window);
         else if(action=="Minimize"&&!card.Window.Minimized)coordinator.Minimize(card.Window);

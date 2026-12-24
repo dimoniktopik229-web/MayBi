@@ -879,6 +879,11 @@ internal static class WallpaperTests
         internal string Directory{get;}=Path.Combine(Path.GetTempPath(),"MayBi-wallpaper-tests-"+Guid.NewGuid().ToString("N"));
         internal Fixture()=>System.IO.Directory.CreateDirectory(Directory);
         internal string File(string name,string content="synthetic wallpaper test content"){string path=Path.Combine(Directory,name);System.IO.File.WriteAllText(path,content);return path;}
-        public void Dispose(){string path=Path.GetFullPath(Directory);if(!path.StartsWith(Path.GetFullPath(Path.GetTempPath())+"MayBi-wallpaper-tests-",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Unexpected test directory.");System.IO.Directory.Delete(path,true);}
+        public void Dispose(){string path=Path.GetFullPath(Directory);if(!path.StartsWith(Path.GetFullPath(Path.GetTempPath())+"MayBi-wallpaper-tests-",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Unexpected test directory.");
+            // A closed wallpaper controller still finishes writing its last status in the background.
+            for(int attempt=0;;attempt++)
+                try{System.IO.Directory.Delete(path,true);return;}
+                catch(Exception ex) when(attempt<40&&(ex is IOException or UnauthorizedAccessException)){System.Threading.Thread.Sleep(50);}
+        }
     }
 }
