@@ -8,8 +8,8 @@ using System.Windows.Media.Imaging;
 namespace MayBi;
 
 // The two finer looks of snow and rain, "Soft" and "Depth" (approved mockup mk45-snow). The numbers below are
-// the mockup's own, per 1000 x 600 units, and hold at the default sliders. Every flake and drop is one small
-// picture on a retained drawing; the compositor moves whole layers, so nothing is redrawn per frame.
+// the mockup's own, per 1000 x 600 units, and hold at the default sliders. Small flakes and all drops
+// come many to a picture (one picture each costs far more to draw), the near ones one by one; the compositor moves whole layers, so nothing is redrawn per frame.
 internal sealed class DesktopWeather:ContainerVisual
 {
     // Loops: how many of these 8-second loops a flake needs to cross the screen (small, far flakes are slower). Radius and Sway in units.
@@ -76,14 +76,28 @@ internal sealed class DesktopWeather:ContainerVisual
             var sway=new TranslateTransform();swings.Add(new(sway,layer.Sway,g%2==0?Loop:Loop/2,(g/2)/4.0+index*.07));
             visuals[g]=new DrawingVisual{Transform=sway};contexts[g]=visuals[g].RenderOpen();fall.Children.Add(visuals[g]);
         }
-        var flake=Flake(layer.Alpha,2.2*radius,layer.Blurred);
         var random=new Random(HashCode.Combine(5,index,(int)width,(int)height));
-        int count=Amount(layer.Count*share);ParticleCount+=count;
-        for(int i=0;i<count;i++)
+        int count=Amount(layer.Count*share);ParticleCount+=count;int side=Math.Sign(sideways);
+        double Half(Random any)=>2.2*radius*(.7+any.NextDouble()*.6);
+        if(radius<3&&!layer.Blurred)
         {
-            double x=random.NextDouble()*width,y=random.NextDouble()*height,half=2.2*radius*(.7+random.NextDouble()*.6);
-            foreach(var at in Copies(x,y,width,height,Math.Sign(sideways),reach+layer.Sway,reach))
-                contexts[i%Groups].DrawImage(flake,new Rect(at.X-half,at.Y-half,half*2,half*2));
+            // The farthest flakes sway a few units, so a whole sheet may sway as one. Those in the middle
+            // lie on two sheets with different beats.
+            int sheets=layer.Radius<1.5?1:2,placed=0;
+            for(int sheet=0;sheet<sheets;sheet++)
+                Sheet(random,count/(double)sheets,width,height,side,reach,reach,layer.Sway,sheet*.5,
+                    (canvas,any,x,y)=>canvas.Flake(x,y,Half(any),layer.Alpha),
+                    (picture,place)=>contexts[placed++*3%Groups].DrawImage(picture,place));
+        }
+        else
+        {
+            var flake=Flake(layer.Alpha,2.2*radius,layer.Blurred);
+            for(int i=0;i<count;i++)
+            {
+                double x=random.NextDouble()*width,y=random.NextDouble()*height,half=Half(random);
+                foreach(var at in Copies(x,y,width,height,side,reach+layer.Sway,reach))
+                    contexts[i%Groups].DrawImage(flake,new Rect(at.X-half,at.Y-half,half*2,half*2));
+            }
         }
         foreach(var context in contexts)context.Close();
     }
@@ -93,22 +107,80 @@ internal sealed class DesktopWeather:ContainerVisual
         double period=Loop/layer.Passes/speed,slope=wind*.3-layer.Slope,length=layer.Length*size,thick=layer.Width*size;
         var fall=Falling(period,width,height,slope*height);
         var visual=new DrawingVisual();fall.Children.Add(visual);
-        var streak=Streak(layer.Alpha,length,thick,out double pad);
-        double angle=Math.Atan(slope)*180/Math.PI,stretch=Math.Sqrt(1+slope*slope);
         var random=new Random(HashCode.Combine(11,index,(int)width,(int)height));
         // The mockup spreads its drops a little past the picture on the right and above.
         int count=Amount(layer.Count*share/(1.15*(1+length/height)));ParticleCount+=count;
         using var dc=visual.RenderOpen();
-        for(int i=0;i<count;i++)
+        double longest=length*1.25;
+        Sheet(random,count,width,height,Math.Sign(slope),longest*Math.Abs(slope)/2+thick+1,longest/2+thick+1,0,0,
+            (canvas,any,x,y)=>canvas.Drop(x,y,length*(.75+any.NextDouble()*.5),slope,thick,layer.Alpha),
+            (picture,place)=>dc.DrawImage(picture,place));
+    }
+
+    // Spreads many particles over the screen as a few pictures side by side: each covers one cell and carries its
+    // share of them, with room around for those at its rim. Six different pictures are enough not to see a pattern.
+    private static void Sheet(Random random,double count,double width,double height,int side,double padX,double padY,double sway,double shift,
+        Action<Canvas,Random,double,double> paint,Action<BitmapSource,Rect> draw)
+    {
+        int columns=Math.Max(1,(int)Math.Round(width/Cell)),rows=Math.Max(1,(int)Math.Round(height/Cell));
+        double cellWidth=width/columns,cellHeight=height/rows,each=count/(columns*rows);
+        var pictures=new BitmapSource[Math.Min(6,columns*rows)];
+        for(int i=0;i<pictures.Length;i++)
         {
-            double x=random.NextDouble()*width,y=random.NextDouble()*height,scale=.75+random.NextDouble()*.5;
-            foreach(var at in Copies(x,y,width,height,Math.Sign(slope),length*1.25*Math.Abs(slope)+thick,length*1.25+thick))
+            var canvas=new Canvas(cellWidth+2*padX,cellHeight+2*padY);
+            // The shares add up: 2.3 a cell is two in most and three in the others.
+            int own=(int)Math.Floor(each*(i+1))-(int)Math.Floor(each*i);
+            for(int n=0;n<own;n++)paint(canvas,random,padX+random.NextDouble()*cellWidth,padY+random.NextDouble()*cellHeight);
+            pictures[i]=canvas.Picture();
+        }
+        double halfWidth=cellWidth/2+padX,halfHeight=cellHeight/2+padY;
+        for(int row=0,at=0;row<rows;row++)for(int column=0;column<columns;column++,at++)
+        {
+            var picture=pictures[at<pictures.Length?at:random.Next(pictures.Length)];
+            foreach(var middle in Copies((column+.5+shift)*cellWidth,(row+.5+shift)*cellHeight,width,height,side,halfWidth+sway,halfHeight))
+                draw(picture,new Rect(middle.X-halfWidth,middle.Y-halfHeight,halfWidth*2,halfHeight*2));
+        }
+    }
+    private const double Cell=240;
+
+    // Pixels for one sheet, twice as fine as it is shown.
+    private sealed class Canvas(double width,double height)
+    {
+        private readonly int columns=(int)Math.Ceiling(width*2),rows=(int)Math.Ceiling(height*2);
+        private readonly double scaleX=Math.Ceiling(width*2)/width,scaleY=Math.Ceiling(height*2)/height;
+        private byte[] data=new byte[(int)Math.Ceiling(width*2)*(int)Math.Ceiling(height*2)*4];
+
+        internal void Flake(double x,double y,double half,double alpha)=>Paint(x-half,y-half,x+half,y+half,(px,py)=>
+            (Colors.White,alpha*Along(SoftRim,Math.Sqrt((px-x)*(px-x)+(py-y)*(py-y))/half)));
+
+        // A drop leaning along its path, its middle at x, y: a clear tail above, brightest at the round lower end.
+        internal void Drop(double x,double y,double length,double slope,double thick,double alpha)
+        {
+            double lean=slope*length,full=length*length+lean*lean,startX=x-lean/2,startY=y-length/2,edge=thick/2+1;
+            Paint(Math.Min(startX,startX+lean)-edge,startY-edge,Math.Max(startX,startX+lean)+edge,startY+length+edge,(px,py)=>
             {
-                var place=Matrix.Identity;place.Scale(1,scale*stretch);place.Rotate(-angle);place.Translate(at.X,at.Y);
-                dc.PushTransform(new MatrixTransform(place));
-                dc.DrawImage(streak,new Rect(-thick/2-pad,-thick/2-pad,thick+2*pad,length+thick+2*pad));
-                dc.Pop();
+                double along=Math.Clamp(((px-startX)*lean+(py-startY)*length)/full,0,1);
+                double dx=px-startX-lean*along,dy=py-startY-length*along,cover=Math.Clamp((thick/2-Math.Sqrt(dx*dx+dy*dy))*2+.5,0,1);
+                var (color,strength)=Streak(along);
+                return(color,alpha*strength*cover);
+            });
+        }
+
+        private void Paint(double left,double top,double right,double bottom,Func<double,double,(Color Color,double Alpha)> pixel)
+        {
+            int fromX=Math.Max(0,(int)(left*scaleX)),toX=Math.Min(columns-1,(int)(right*scaleX)),fromY=Math.Max(0,(int)(top*scaleY)),toY=Math.Min(rows-1,(int)(bottom*scaleY));
+            for(int row=fromY;row<=toY;row++)for(int column=fromX;column<=toX;column++)
+            {
+                var (color,alpha)=pixel((column+.5)/scaleX,(row+.5)/scaleY);if(alpha<=0)continue;
+                int at=(row*columns+column)*4;double rest=1-alpha;
+                data[at]=(byte)Math.Round(color.B*alpha+data[at]*rest);data[at+1]=(byte)Math.Round(color.G*alpha+data[at+1]*rest);
+                data[at+2]=(byte)Math.Round(color.R*alpha+data[at+2]*rest);data[at+3]=(byte)Math.Round(255*alpha+data[at+3]*rest);
             }
+        }
+
+        internal BitmapSource Picture()
+        {
+            var picture=BitmapSource.Create(columns,rows,96,96,PixelFormats.Pbgra32,null,data,columns*4);picture.Freeze();data=[];return picture;
         }
     }
 
@@ -181,21 +253,13 @@ internal sealed class DesktopWeather:ContainerVisual
         });
     }
 
-    // A drop, standing: a clear tail above, brightest at the round lower end. Twice as fine as it is shown.
-    private static BitmapSource Streak(double alpha,double length,double thick,out double pad)
+    // Color and strength of a drop from its tail to its head.
+    private static (Color Color,double Strength) Streak(double along)
     {
-        pad=1;double outer=thick/2+pad;
-        int width=Math.Max(3,(int)Math.Ceiling(outer*4)),height=Math.Clamp((int)Math.Ceiling((length+outer*2)*2),4,1200);
-        double scaleX=outer*2/width,scaleY=(length+outer*2)/height;
         Color tail=Color.FromRgb(215,228,250),body=Color.FromRgb(220,232,252),head=Color.FromRgb(240,246,255);
-        return Picture(width,height,(px,py)=>
-        {
-            double x=px*scaleX-outer,y=py*scaleY-outer,along=Math.Clamp(y/length,0,1);
-            double off=Math.Sqrt(x*x+Math.Pow(y-Math.Clamp(y,0,length),2)),cover=Math.Clamp((thick/2-off)*2+.5,0,1);
-            var (from,to,mix,strength)=along<.75?(tail,body,along/.75,.7*along/.75):(body,head,(along-.75)/.25,.7+.3*(along-.75)/.25);
-            byte Mix(byte a,byte b)=>(byte)Math.Round(a+(b-a)*mix);
-            return (Color.FromRgb(Mix(from.R,to.R),Mix(from.G,to.G),Mix(from.B,to.B)),alpha*strength*cover);
-        });
+        var (from,to,mix,strength)=along<.75?(tail,body,along/.75,.7*along/.75):(body,head,(along-.75)/.25,.7+.3*(along-.75)/.25);
+        byte Mix(byte a,byte b)=>(byte)Math.Round(a+(b-a)*mix);
+        return(Color.FromRgb(Mix(from.R,to.R),Mix(from.G,to.G),Mix(from.B,to.B)),strength);
     }
 
     private static double Along((double At,double Alpha)[] stops,double at)

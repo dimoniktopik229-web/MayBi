@@ -10,6 +10,41 @@ public sealed partial class OverlayWindow
     private readonly bool idleDockReady;
     private readonly TextBlock idleDate=new(){FontSize=11,FontWeight=FontWeights.Medium,Foreground=UI.Muted,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.NoWrap,ClipToBounds=true,Visibility=Visibility.Collapsed};
     private DateTime idleDateDay;
+    // "Quiet until 8:00" stands in the place of the clock while nothing else is on the closed island.
+    private readonly StackPanel quietMark=new(){Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false,Visibility=Visibility.Collapsed};
+    private string quietShown="";
+    private bool ClockWanted=>!FeedbackVisible && !RecordingOnIsland && System.Linq.Enumerable.Any(app.Settings.Widgets,w=>w.Id=="clock" && w.Enabled);
+    private void RefreshQuietMark()
+    {
+        var until=idleClosed && ClockWanted && app.Settings.NotificationDelivery!="Off"?NotificationPolicy.QuietUntil(app.Settings,DateTimeOffset.Now):null;
+        quietMark.Visibility=until!=null?Visibility.Visible:Visibility.Collapsed;
+        compactClock.Visibility=ClockWanted && until==null?Visibility.Visible:Visibility.Collapsed;
+        if(until is not {} end)return;
+        if(quietMark.Parent==null && compactClock.Parent is Grid header)
+        {
+            header.Children.Add(quietMark);
+            // Spark's walk fades the clock; the mark in its place fades with it.
+            quietMark.SetBinding(OpacityProperty,new System.Windows.Data.Binding(nameof(Opacity)){Source=compactClock});
+        }
+        quietMark.Background=compactClock.Background;
+        var ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:ThemeInk.LightAt(compact)?ThemeInk.Remap(UI.Brush("#F2F3F5"),ThemeInk.Role.Ink):UI.Brush("#F2F3F5");
+        double free=ClosedContentWidth-compact.Padding.Left-compact.Padding.Right,character=assistantHeaderSpace.Visibility==Visibility.Visible&&assistantHeaderSpace.Width>0?assistantHeaderSpace.Width:0;
+        string key=free+"|"+character+"|"+end.ToString("t")+"|"+app.Settings.Clock24Hour+"|"+ink+"|"+Accessibility.TextScale+"|"+Localization.DisplayCulture.Name;
+        if(key!=quietShown){quietShown=key;IslandPanelPresentation.PaintQuiet(quietMark,end,ink,app.Settings.Clock24Hour);}
+        if(quietMark.Parent is not Grid row)return;
+        var slot=ClosedClockLayout.Slot(app.Settings.ClosedClockPosition,true);IslandPanelPresentation.PlaceClosedClock(row,quietMark,slot);
+        if(slot!=ClosedClockSlot.Center||assistantHeaderSpace.Visibility!=Visibility.Visible)return;
+        // On a narrow island the middle would run under the character, so the mark is centered in what is left beside it.
+        quietMark.Measure(new(double.PositiveInfinity,double.PositiveInfinity));
+        // "Quiet until 20:00" is a touch longer than the room beside the character: the words give way, not the character.
+        double over=quietMark.DesiredSize.Width-(free-character);
+        if(over>0&&quietMark.Children.Count==2&&quietMark.Children[1] is TextBlock words&&words.DesiredSize.Width>0)
+        {
+            words.FontSize*=Math.Max(.75,(words.DesiredSize.Width-over-1)/words.DesiredSize.Width);
+            quietMark.Measure(new(double.PositiveInfinity,double.PositiveInfinity));
+        }
+        if((free+quietMark.DesiredSize.Width)/2>free-character)quietMark.Margin=new(0,0,character,0);
+    }
     private bool idleClosed;
     private double lastClosedWidth=double.NaN;
     private bool? idleLayoutState;
@@ -60,7 +95,7 @@ public sealed partial class OverlayWindow
             else summary.Visibility=closedTitleWave.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
             UpdateAmbientMotion();
         }
-        PlaceClosedClock();
+        RefreshQuietMark();PlaceClosedClock();
         if(idleClosed)summary.Visibility=Visibility.Collapsed;
         // Equal side clearance keeps the date on the dock's center, independent of the clock or character;
         // a centered clock takes the middle, so the date moves to the left edge.

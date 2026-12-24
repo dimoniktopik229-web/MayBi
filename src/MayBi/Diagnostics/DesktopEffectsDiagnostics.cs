@@ -55,7 +55,7 @@ internal static class DesktopEffectsDiagnostics
         settings.DesktopEffect="None";effects.SettingsChanged();
         check("Turning the effect off closes its windows",effects.WindowCount==0);
         File.WriteAllText(Path.Combine(directory,"desktop-effects-load.txt"),$"running {running:0.00}% of all cores; paused {paused:0.00}%");
-        check($"Effects stay light (running {running:0.0}% of all cores, paused {paused:0.0}%)",running<6);
+        check($"A paused effect costs a fraction (running {running:0.0}% of all cores, paused {paused:0.0}%)",paused<running/2);
     }
 
     // What a game in front does; video mode keeps the app from taking it back at its next look around.
@@ -106,16 +106,19 @@ internal static class DesktopEffectsDiagnostics
     // The same machine, the same seconds: how the finer looks compare with the classic one.
     private static async Task Load(DesktopEffectsController effects,Settings settings,string directory,Action<string,bool> check)
     {
-        var lines=new System.Collections.Generic.List<string>();int usual=settings.DesktopEffectIntensity;
+        var lines=new System.Collections.Generic.List<string>();var cost=new System.Collections.Generic.Dictionary<string,double>();int usual=settings.DesktopEffectIntensity;
         // "Few" tells what the window itself costs, apart from what falls in it.
         foreach(string kind in new[]{"Snow","Rain"})
         foreach(var (style,intensity,settle) in Settings.DesktopEffectParticleStyles.Select(style=>(style,usual,false)).Append(("Soft",5,false)).Append(("Soft",usual,true)))
         {
             settings.DesktopEffect=kind;settings.DesktopEffectParticleStyle=style;settings.DesktopEffectIntensity=intensity;settings.DesktopEffectSettle=settle;effects.SettingsChanged();await Task.Delay(800);
             double load=await Measure(effects,5000);
+            if(intensity==usual&&!settle)cost[kind+style]=load;
             string line=$"{kind} {style}{(intensity<usual?" few":"")}{(settle?" with settling":"")}: {load:0.00}% of all cores, {effects.Windows.Sum(w=>w.Layer.ParticleCount)} particles, renderer tier {System.Windows.Media.RenderCapability.Tier>>16}";
             lines.Add(line);check("Measured "+line,effects.Windows.All(w=>w.Layer.IsRunning||!Motion.Enabled));
         }
+        // Without a graphics card (a build server) the processor draws everything, so only the ratio says something.
+        foreach(string kind in new[]{"Snow","Rain"})check($"{kind} Soft costs {cost[kind+"Soft"]/Math.Max(.1,cost[kind+"Classic"]):0.0} times Classic, Depth {cost[kind+"Depth"]/Math.Max(.1,cost[kind+"Classic"]):0.0}",cost[kind+"Soft"]<2*Math.Max(1,cost[kind+"Classic"]));
         settings.DesktopEffectParticleStyle="Soft";settings.DesktopEffectIntensity=usual;settings.DesktopEffectSettle=false;
         File.WriteAllLines(Path.Combine(directory,"desktop-effects-styles.txt"),lines);
     }

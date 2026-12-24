@@ -13,6 +13,13 @@ internal static class ProgressActivityTests
     internal static void Run(Action<string,Action> test)
     {
         void Assert(bool pass,string reason="Progress fixture failed."){if(!pass)throw new Exception(reason);}
+        test("Island volume looks and the short name of an output device",()=>
+        {
+            var settings=new Settings{IslandVolumeLook="Unknown"};settings.Normalize();Assert(settings.IslandVolumeLook=="Line"&&settings.DeviceFeedback);
+            Assert(IslandFeedbackMeter.Ticks(300)==24,"The approved picture has 24 steps, now "+IslandFeedbackMeter.Ticks(300)+".");
+            Assert(IslandFeedbackMeter.LitTicks(.62,24)==15&&IslandFeedbackMeter.LitTicks(0,24)==0&&IslandFeedbackMeter.LitTicks(.01,24)==1&&IslandFeedbackMeter.LitTicks(1,24)==24);
+            Assert(OverlayWindow.ShortDeviceName("Наушники (Realtek(R) Audio)")=="Наушники"&&OverlayWindow.ShortDeviceName(" WH-1000XM4 ")=="WH-1000XM4"&&OverlayWindow.ShortDeviceName(null)=="");
+        });
         test("Steam app manifest parser reads state, name and byte counters",()=>
         {
             const string acf="""

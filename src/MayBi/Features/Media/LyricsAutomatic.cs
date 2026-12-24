@@ -37,13 +37,17 @@ internal static class LyricsMetadata
         foreach(char c in value.Normalize(NormalizationForm.FormD))if(char.IsLetterOrDigit(c) && CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark)result.Append(char.ToLowerInvariant(c));
         return result.ToString();
     }
-    internal static LyricChoice? Best(IEnumerable<LyricChoice> choices,LyricsQuery query,double duration,bool checkLanguage=false)
+    internal static LyricChoice? Best(IEnumerable<LyricChoice> choices,LyricsQuery query,double duration)
     {
-        return choices.Where(c=>Key(CleanTitle(c.Title))==Key(query.Title) && Key(CleanArtist(c.Artist))==Key(query.Artist))
+        string title=Key(query.Title),artist=Key(query.Artist);
+        // A catalogue can repeat the artist inside its title. The artist field must match on its own,
+        // so a misleading prefix cannot stand in for it.
+        var found=choices.Where(c=>Key(CleanArtist(c.Artist))==artist && Queries(c.Title,c.Artist).Any(q=>Key(q.Title)==title && Key(q.Artist)==artist))
             .Where(c=>c.Duration<=0 || duration<=0 || Math.Abs(c.Duration-duration)<=Math.Clamp(duration*.04,5,12))
             .Where(c=>LyricTiming.Parse(c.Lrc).Length>0)
             .OrderBy(c=>c.Duration>0 && duration>0?Math.Abs(c.Duration-duration):double.MaxValue)
-            .FirstOrDefault(c=>!checkLanguage || LyricsLanguage.Allowed(c.Lrc));
+            .ToArray();
+        return found.FirstOrDefault(c=>LyricsLanguage.Fits(c.Lrc,query))??found.FirstOrDefault();
     }
 }
 
@@ -54,7 +58,7 @@ internal sealed partial class LyricsService
         var queries=LyricsMetadata.Queries(title,artist);if(queries.Length==0)return null;
         using var total=CancellationTokenSource.CreateLinkedTokenSource(token);total.CancelAfter(TimeSpan.FromSeconds(8));
         Exception? failure=null;
-        async Task<(LyricChoice? Choice,string Source,Exception? Error)> Attempt(string source,CancellationToken race)
+        async Task<(LyricChoice? Choice,string Source,bool Fits,Exception? Error)> Attempt(string source,CancellationToken race)
         {
             using var attempt=CancellationTokenSource.CreateLinkedTokenSource(race);attempt.CancelAfter(TimeSpan.FromMilliseconds(3500));
             try
@@ -62,26 +66,32 @@ internal sealed partial class LyricsService
                 foreach(var query in queries)
                 {
                     var choices=source=="LRCLIB"?await Search(query.Title,query.Artist,attempt.Token):source=="BiniLyrics"?await SearchBini(query.Title,query.Artist,attempt.Token,2):await FetchProvider(source,query.Title,query.Artist,duration,attempt.Token);
-                    var selected=await Task.Run(()=>LyricsMetadata.Best(choices,query,duration,true),attempt.Token);
-                    if(selected!=null)return (selected,source,null);
+                    var selected=await Task.Run(()=>LyricsMetadata.Best(choices,query,duration),attempt.Token);
+                    if(selected!=null)return (selected,source,LyricsLanguage.Fits(selected.Lrc,query),null);
                 }
             }
             catch(HttpRequestException ex) when(ex.StatusCode==System.Net.HttpStatusCode.NotFound){}
             catch(Exception ex) when(ex is OperationCanceledException or HttpRequestException or System.IO.IOException or System.IO.InvalidDataException or System.Text.Json.JsonException or System.Xml.XmlException or FormatException or InvalidOperationException or RegexMatchTimeoutException)
-            {return (null,source,ex);}
-            return (null,source,null);
+            {return (null,source,false,ex);}
+            return (null,source,false,null);
         }
         foreach(var sources in new[]{new[]{"LRCLIB","BiniLyrics"},new[]{"BetterLyrics","LyricsPlus"}})
         {
             token.ThrowIfCancellationRequested();if(total.IsCancellationRequested)break;
             using var race=CancellationTokenSource.CreateLinkedTokenSource(total.Token);
-            var tasks=sources.Select(s=>Attempt(s,race.Token)).ToList();
+            var tasks=sources.Select(s=>Attempt(s,race.Token)).ToList();(LyricChoice,string)? other=null;
             while(tasks.Count>0)
             {
                 var completed=await Task.WhenAny(tasks);tasks.Remove(completed);var result=await completed;
-                if(result.Choice!=null){race.Cancel();return (result.Choice,result.Source);}
+                if(result.Choice!=null)
+                {
+                    if(result.Fits){race.Cancel();return (result.Choice,result.Source);}
+                    // It may be a translation: the source searched beside it still gets its say.
+                    other??=(result.Choice,result.Source);
+                }
                 failure??=result.Error;
             }
+            token.ThrowIfCancellationRequested();if(other!=null)return other;
         }
         total.Token.ThrowIfCancellationRequested();
         // A match wins even if another source failed. Only a complete miss is cacheable.
