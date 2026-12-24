@@ -70,6 +70,14 @@ internal static class MediaFixture
             await app.Media.Command("previous");await Task.Delay(450);await app.Media.Refresh();
             check("Previous returns to the original playlist item",app.Media.Title=="MayBi diagnostic 1");
             if(verifyArtwork!=null)await verifyArtwork();
+            // The picture alone changes, as in a player that sends the new cover after the title.
+            var before=app.Media.Artwork;string replacement=Path.Combine(directory,"fixture-late-cover.png");
+            using(var dc=visual.RenderOpen())dc.DrawRectangle(UI.Brush("#0A84FF"),null,new System.Windows.Rect(0,0,48,48));
+            bitmap.Clear();bitmap.Render(visual);png=new();png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));using(var stream=File.Create(replacement))png.Save(stream);
+            var display=list.CurrentItem.GetDisplayProperties();display.Thumbnail=Windows.Storage.Streams.RandomAccessStreamReference.CreateFromFile(await Windows.Storage.StorageFile.GetFileFromPathAsync(replacement));
+            list.CurrentItem.ApplyDisplayProperties(display);
+            for(int wait=0;wait<20 && ReferenceEquals(before,app.Media.Artwork);wait++)await Task.Delay(150);
+            check("A cover that arrives after the title replaces the previous one",app.Media.Title=="MayBi diagnostic 1" && app.Media.Artwork!=null && !ReferenceEquals(before,app.Media.Artwork));
             if(original!=null)
             {app.Media.Select(original);await app.Media.Refresh();check("Session selector switches back to the prior media app",app.Media.Selected?.SourceAppUserModelId==original.SourceAppUserModelId);}
             player.Pause();player.Source=null;

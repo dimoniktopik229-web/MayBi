@@ -21,25 +21,25 @@ internal static class BluetoothAudioConnection
     internal static bool Matches(Guid selected,Guid candidate)=>selected!=Guid.Empty&&selected==candidate;
     internal static async Task<MayFinderOperationResult> Execute(Guid container,bool connect,bool diagnostics,CancellationToken cancellation,IBluetoothAudioApi api,Action writing,Func<Task>? pause=null)
     {
-        if(diagnostics)return new(false,"Диагностика: подключение устройств отключено");
-        if(container==Guid.Empty)return new(false,"Не удалось определить выбранное аудиоустройство.",true);
+        if(diagnostics)return new(false,Localization.Text("Diagnostics: connecting devices is disabled"));
+        if(container==Guid.Empty)return new(false,Localization.Text("The selected audio device could not be identified."),true);
         cancellation.ThrowIfCancellationRequested();
         var endpoints=api.Read(container).Where(value=>Matches(container,value.Container)).ToArray();
-        if(endpoints.Length==0)return new(false,"Аудиоустройство ещё не зарегистрировано в Windows. Повтори поиск.",true);
-        if(endpoints.Any(value=>value.Connected)==connect)return new(true,connect?"Наушники уже подключены":"Наушники уже отключены");
+        if(endpoints.Length==0)return new(false,Localization.Text("Windows has not registered the audio device yet. Search again."),true);
+        if(endpoints.Any(value=>value.Connected)==connect)return new(true,connect?Localization.Text("The headphones are already connected"):Localization.Text("The headphones are already disconnected"));
         var targets=endpoints.Where(value=>connect?value.CanConnect:value.CanDisconnect).DistinctBy(value=>value.Filter,StringComparer.OrdinalIgnoreCase).ToArray();
-        if(targets.Length==0)return new(false,"Драйвер наушников не поддерживает это действие.",true);
+        if(targets.Length==0)return new(false,Localization.Text("The headphone driver does not support this action."),true);
         int last=0;bool requested=false;
         foreach(var target in targets)
         {cancellation.ThrowIfCancellationRequested();writing();last=api.Request(target,connect);requested|=last>=0;}
-        if(!requested)return new(false,"Драйвер не выполнил запрос ("+last.ToString("X8")+"). Сопряжение сохранено.");
+        if(!requested)return new(false,Localization.Format("The driver did not run the request ({0}). Pairing is kept.",last.ToString("X8")));
         for(int attempt=0;attempt<24;attempt++)
         {
             cancellation.ThrowIfCancellationRequested();
-            if(api.Connected(container)==connect)return new(true,connect?"Наушники подключены":"Наушники отключены. Сопряжение сохранено.");
+            if(api.Connected(container)==connect)return new(true,connect?Localization.Text("The headphones are connected"):Localization.Text("The headphones are disconnected. Pairing is kept."));
             if(pause!=null)await pause();else await Task.Delay(250,cancellation);
         }
-        return new(false,connect?"Запрос подключения отправлен, но наушники не ответили. Проверь, что они включены и доступны.":"Запрос отключения отправлен, но драйвер ещё сообщает о подключении.");
+        return new(false,connect?Localization.Text("The connection request was sent, but the headphones did not answer. Check that they are on and in range."):Localization.Text("The disconnect request was sent, but the driver still reports a connection."));
     }
 }
 
