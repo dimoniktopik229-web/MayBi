@@ -137,6 +137,17 @@ internal static class LocalMediaRegistration
     private static string MediaDataDirectory() => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MayBi");
 
+    // Every media window holds this name while it is open, so an update knows about it without touching the window.
+    private static string WindowName(string executable) => "Local\\MayBi.MediaWindow." +
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(executable).ToUpperInvariant())))[..32];
+    internal static IDisposable HoldWindow(string executable) => new System.Threading.Mutex(false, WindowName(executable));
+    internal static bool WindowOpen(string executable)
+    {
+        if (!System.Threading.Mutex.TryOpenExisting(WindowName(executable), out var mark)) return false;
+        mark.Dispose();
+        return true;
+    }
+
     internal static bool TryHandle(string[] args)
     {
         if (args is ["--remove-media-registration"])
@@ -174,6 +185,7 @@ internal static class LocalMediaRegistration
                 Environment.ExitCode = ForwardDisabledMedia(path, executable) ? 0 : 1;
                 return true;
             }
+            using var mark = isolated || Environment.ProcessPath is not string owner ? null : HoldWindow(owner);
             settings.Normalize(); Localization.Configure(settings); Accessibility.Configure(settings);
             var application = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
             application.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MayBi;component/Theme.xaml", UriKind.Relative) });
