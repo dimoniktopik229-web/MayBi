@@ -68,7 +68,8 @@ internal static class LiveLockPreviewDiagnostics
 
         // The screen itself: it opens over the displays, tells the time and closes.
         var live=new Settings{WallpaperLiveLockSyncFrame=false,WallpaperLiveLockClock="Capsule"};int asked=0;
-        using var screen=new LiveLockScreen(live,app.Wallpapers,app.Store.Log,()=>{asked++;return now;});
+        using var wallpapers=new WallpaperController(live,app.Store.Log,new WallpaperTests.FakeDesktop());
+        using var screen=new LiveLockScreen(live,wallpapers,app.Store.Log,()=>{asked++;return now;});
         screen.Show();await Task.Delay(1500);
         check("The lock screen opens with the chosen clock",screen.Active&&asked>0&&screen.Faces.Any(face=>face.PlayerShown));
         screen.Close();check("and closes",!screen.Active);

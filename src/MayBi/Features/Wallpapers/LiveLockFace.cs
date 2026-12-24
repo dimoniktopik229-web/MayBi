@@ -76,7 +76,7 @@ internal sealed class LiveLockFace:Grid
 
     private static TextBlock Text(TextBlock text,double size,FontWeight weight,double opacity=1)
     {
-        text.FontFamily=SettingsTheme.Display;text.FontSize=size;text.FontWeight=weight;text.Foreground=Brushes.White;text.Opacity=opacity;
+        text.FontFamily=SettingsTheme.Display;text.FontSize=size;text.FontWeight=weight;text.Foreground=Brushes.White;System.Windows.Documents.Typography.SetNumeralAlignment(text,FontNumeralAlignment.Tabular);text.Opacity=opacity;
         text.TextTrimming=TextTrimming.CharacterEllipsis;return text;
     }
 
@@ -152,10 +152,12 @@ internal sealed class LiveLockFace:Grid
         if(time!=shownTime)
         {
             shownTime=time;digits.Children.Clear();
+            // WPF sets a line on its bottom; the mockup centers the digits in it.
+            var lower=new TranslateTransform(0,18);lower.Freeze();
             foreach(char letter in time)
             {
                 // The one is narrow but takes a wide place, so what follows it moves closer.
-                var one=new TextBlock{Text=letter.ToString(),FontFamily=Thin,FontSize=176,Foreground=Brushes.White,LineHeight=176,LineStackingStrategy=LineStackingStrategy.BlockLineHeight,Margin=new(0,0,letter=='1'?-20:-4,0)};
+                var one=new TextBlock{Text=letter.ToString(),FontFamily=Thin,FontSize=176,Foreground=Brushes.White,LineHeight=176,LineStackingStrategy=LineStackingStrategy.BlockLineHeight,RenderTransform=lower,Margin=new(0,0,letter=='1'?-20:-4,0)};
                 digits.Children.Add(one);
             }
             AutomationProperties.SetName(digits,time);
