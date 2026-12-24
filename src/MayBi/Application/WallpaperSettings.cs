@@ -20,6 +20,8 @@ public sealed partial class Settings
     public List<WallpaperAssignment> WallpaperAssignments {get;set;}=new();
     public List<WallpaperAssignment> WallpaperProfiles {get;set;}=new();
     public List<WallpaperLockProfile> WallpaperLockProfiles {get;set;}=new();
+    // The wallpapers that were on the screens last, newest first.
+    public List<WallpaperRecent> WallpaperRecent {get;set;}=new();
     public bool WallpaperRestoreLockScreenFrame {get;set;}=true;
     public bool WallpaperPauseFullscreen {get;set;}=true;
     public bool WallpaperPauseMaximized {get;set;}=true;
@@ -84,6 +86,7 @@ public sealed partial class Settings
         var libraryIds=WallpaperLibrary.Select(entry=>entry.Id).ToHashSet(StringComparer.Ordinal);
         WallpaperLockProfiles=(WallpaperLockProfiles??new()).Where(profile=>profile!=null&&libraryIds.Contains(profile.EntryId))
             .DistinctBy(profile=>profile.EntryId).ToList();
+        WallpaperRecent=(WallpaperRecent??new()).Where(item=>item!=null&&libraryIds.Contains(item.EntryId)).DistinctBy(item=>item.EntryId).Take(WallpaperRecentPolicy.Maximum).ToList();
         foreach(var profile in WallpaperLockProfiles)
         {
             if(profile.Placement is not ("Fill" or "Fit" or "Stretch"))profile.Placement="Fill";
@@ -103,6 +106,13 @@ public sealed partial class Settings
     }
 }
 
+public sealed class WallpaperRecent
+{
+    public string EntryId {get;set;}="";
+    // When it was last on a screen, in UTC.
+    public DateTime At {get;set;}
+}
+
 public sealed class WallpaperLockProfile
 {
     public string EntryId {get;set;}="";
@@ -117,6 +127,7 @@ public sealed class WallpaperEntry
 {
     public string Id {get;set;}=Guid.NewGuid().ToString("N");
     public string Name {get;set;}="";
+    // A file, or the web address of a wallpaper added from a link.
     public string Path {get;set;}="";
     public string Kind {get;set;}="Image";
     public string PreviewPath {get;set;}="";

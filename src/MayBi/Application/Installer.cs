@@ -88,7 +88,9 @@ internal static class Installer
         else InstallBundledSceneHost(target);
         if(!string.Equals(source,executable,StringComparison.OrdinalIgnoreCase))
         {
-            File.Copy(source,executable+".new",true);File.Move(executable+".new",executable,true);
+            try{File.Copy(source,executable+".new",true);File.Move(executable+".new",executable,true);}
+            // Hundreds of MB: a copy that could not replace MayBi.exe is not left behind.
+            catch{try{File.Delete(executable+".new");}catch(IOException){}catch(UnauthorizedAccessException){}throw;}
         }
         ExplorerRoutingRegistration.MaintainAfterInstall(Path.Combine(previous,"MayBi.exe"),executable);
         RemoveRetiredHostFiles(target,source);
