@@ -62,6 +62,23 @@ internal static class CaptureToolsTests
                     throw new Exception("Startup encoding changed the selected capture source.");
             }
         });
+        test("A recording takes the chosen name only after it has run",()=>
+        {
+            string root=Path.Combine(Path.GetTempPath(),"MayBi-recording-name-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+            try
+            {
+                string path=Path.Combine(root,"video.mp4");File.WriteAllText(path,"old");
+                string Written(string content){string written=ScreenRecordingService.UnfinishedPath(path);File.WriteAllText(written,content);return written;}
+                void Need(bool value,string what){if(!value)throw new Exception(what);}
+                string failedStart=Written("partial");
+                Need(ScreenRecordingService.KeepRecording(failedStart,path,false,false)==null&&!File.Exists(failedStart)&&File.ReadAllText(path)=="old","A failed start touched the old video.");
+                string broken=Written("broken");
+                Need(ScreenRecordingService.KeepRecording(broken,path,true,false)==broken&&File.ReadAllText(path)=="old"&&File.ReadAllText(broken)=="broken","A broken recording replaced the old video.");
+                string good=Written("new");
+                Need(ScreenRecordingService.KeepRecording(good,path,true,true)==null&&!File.Exists(good)&&File.ReadAllText(path)=="new","The finished video did not get its name.");
+            }
+            finally{Directory.Delete(root,true);}
+        });
         test("Recording cleanup closes the owned output even when native release fails",()=>
         {
             var stream=new MemoryStream();bool reset=false;int releases=0;bool failed=false;

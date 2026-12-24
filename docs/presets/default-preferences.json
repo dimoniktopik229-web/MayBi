@@ -736,6 +736,12 @@
     "transfer"
   ],
   "CapsuleAmbient": false,
+  "CapsuleShape": "Island",
+  "TimerLook": "Ring",
+  "CapsuleWheel": true,
+  "CapsuleMove": true,
+  "CapsuleSnap": true,
+  "CapsuleGap": 8,
   "CapsulePositions": {},
   "ActivityDoubleClick": "Open",
   "CapsuleLeftOrder": [

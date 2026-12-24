@@ -42,6 +42,11 @@ internal static class NetworkCounterServiceTests
         test("Network service standalone client is a read only no-op when the verified service runs",noopExit==0&&requests==1);
         NetworkCounterServiceClient.TryHandle(new[]{NetworkCounterServiceClient.Switch},out int failedExit,InspectClient,()=>System.Threading.Tasks.Task.FromResult(new NetworkCounterSetupResult(false,"synthetic cancellation")));
         test("Network service standalone client reports denied or cancelled setup as failure",failedExit==3);
+        int removals=0;System.Threading.Tasks.Task<NetworkCounterSetupResult> RemoveService(bool success){removals++;return System.Threading.Tasks.Task.FromResult(new NetworkCounterSetupResult(success,"synthetic"));}
+        test("Uninstall removes the MayBi service only when it is installed and reports a refusal",
+            NetworkCounterSetup.RemoveForUninstall(()=>false,()=>RemoveService(true)).GetAwaiter().GetResult()==0&&removals==0&&
+            NetworkCounterSetup.RemoveForUninstall(()=>true,()=>RemoveService(true)).GetAwaiter().GetResult()==0&&removals==1&&
+            NetworkCounterSetup.RemoveForUninstall(()=>true,()=>RemoveService(false)).GetAwaiter().GetResult()==1&&removals==2);
         test("Network service accepts only its exact isolated SCM role",NetworkCounterServiceHost.ArgumentsValid(new[]{"--service"})&&!NetworkCounterServiceHost.ArgumentsValid(new[]{"--service","--network-counter-setup"})&&!NetworkCounterServiceHost.ArgumentsValid(new[]{"--service-invalid"})&&NetworkCounterSetup.TryHandle(new[]{"--service"},out int rejected)&&rejected==2);
         var definition=new NetworkCounterServiceDefinition(0x10,2,1,NetworkCounterService.Command,"LocalSystem","MayBi",NetworkCounterService.Security);
         test("Network service requires automatic own process LocalSystem and the fixed protected AOT role",NetworkCounterService.DefinitionValid(definition)&&!NetworkCounterService.DefinitionValid(definition with{Command="C:\\Users\\example\\MayBi.exe --service"})&&!NetworkCounterService.DefinitionValid(definition with{Start=3})&&!NetworkCounterService.DefinitionValid(definition with{Type=0x110})&&!NetworkCounterService.DefinitionValid(definition with{Account="LocalService"}));

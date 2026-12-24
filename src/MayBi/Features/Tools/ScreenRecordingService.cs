@@ -29,10 +29,23 @@ internal sealed class ScreenRecordingService : IDisposable
     private Recorder? recorder;
     private FileStream? output;
     private string outputPath = "";
+    // The video is written beside the chosen file and takes its name only once a recording has run,
+    // so a start that fails or is cancelled leaves an existing video as it was.
+    internal string WritingPath { get; private set; } = "";
+    private bool recorded;
     private string? finalizeError;
     private TaskCompletionSource<CaptureRecordingResult>? completion;
     private readonly Stopwatch clock = new();
     private CaptureAudioSource? microphone;
+    private LoopbackAudioSource? computerSound;
+    private readonly object levels = new();
+    private float microphoneLevel = 1, computerLevel = 1;
+    private bool microphoneOff, computerOff;
+    // Null when the video was started without this track; it cannot be added on the way.
+    internal bool? SoundOn => computerSound == null ? null : !computerOff;
+    internal bool? MicrophoneOn => microphone == null ? null : !microphoneOff;
+    // The real size and rate of the running video, also after the compatibility retry.
+    internal string Quality { get; private set; } = "";
     private MicrophoneListener? voice;
     private int disposed;
     internal TimeSpan Elapsed => clock.Elapsed;
@@ -65,6 +78,7 @@ internal sealed class ScreenRecordingService : IDisposable
                 UsedCompatibilityMode = true;
                 await Begin(source, options with { Limit720p = true, Fps = 30 }, path, false, token);
             }
+            recorded = true;
             IsRecording = true; IsPaused = false; clock.Start();
             if (options.Microphone && options.MicrophoneAuto) FollowVoice(options.MicrophoneEndpoint);
         }
@@ -86,7 +100,12 @@ internal sealed class ScreenRecordingService : IDisposable
                     throw new InvalidOperationException("Native capture tracing requires an owned isolated diagnostic window.");
                 settings.LogOptions = new LogOptions { IsLogEnabled = true, LogFilePath = Path.GetFullPath(nativeLogPath), LogSeverityLevel = LogLevel.Info };
             }
-            microphone = settings.AudioOptions.AudioSources.OfType<CaptureAudioSource>().FirstOrDefault();
+            lock (levels)
+            {
+                microphone = settings.AudioOptions.AudioSources.OfType<CaptureAudioSource>().FirstOrDefault(); computerSound = settings.AudioOptions.AudioSources.OfType<LoopbackAudioSource>().FirstOrDefault();
+                microphoneLevel = microphone?.Volume ?? 1; computerLevel = computerSound?.Volume ?? 1; microphoneOff = computerOff = false;
+            }
+            Quality = FormattableString.Invariant($"{settings.OutputOptions.OutputFrameSize.Height:0}p · {CapturePresets.Rate(options.Fps)}");
             var current = Recorder.CreateRecorder(settings); recorder = current;
             current.OnStatusChanged += (_, e) => { if (e.Status == RecorderStatus.Recording) started.TrySetResult(); };
             current.OnRecordingComplete += (_, e) => { clock.Stop(); IsRecording = false; done.TrySetResult(new(path, null)); started.TrySetException(new InvalidOperationException("Recording ended before it started.")); };
@@ -94,8 +113,9 @@ internal sealed class ScreenRecordingService : IDisposable
             // The library's filename overload fails on existing files without
             // checking SHCreateStreamOnFileEx's HRESULT. Own a checked stream so
             // both Save dialog overwrite and a compatibility retry are reliable.
-            outputPath = path; finalizeError = null;
-            output = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read);
+            outputPath = path; finalizeError = null; recorded = false;
+            WritingPath = UnfinishedPath(path);
+            output = new FileStream(WritingPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read);
             current.Record(output);
         }, token);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(20), token);
@@ -175,10 +195,26 @@ internal sealed class ScreenRecordingService : IDisposable
         {
             float next = gain.Next(peak);
             if (Math.Abs(next - applied) < .04f || microphone is not { } source || recorder is not { } current || !IsRecording) return;
-            applied = source.Volume = next;
-            try { current.GetDynamicOptionsBuilder().SetUpdatedAudioSource(source).Apply(); }
-            catch (Exception error) when (error is ObjectDisposedException or InvalidOperationException) { /* The recording is ending. */ }
+            lock (levels)
+            {
+                applied = microphoneLevel = next; if (microphoneOff) return;
+                source.Volume = next;
+                try { current.GetDynamicOptionsBuilder().SetUpdatedAudioSource(source).Apply(); }
+                catch (Exception error) when (error is ObjectDisposedException or InvalidOperationException) { /* The recording is ending. */ }
+            }
         }, _ => { });
+    }
+    // The track stays in the video and only falls silent, so it can come back at any moment.
+    internal void SetSound(bool voiceTrack, bool on)
+    {
+        lock (levels)
+        {
+            AudioSourceBase? source = voiceTrack ? microphone : computerSound;
+            if (source == null || recorder is not { } current || !IsRecording) return;
+            source.Volume = on ? voiceTrack ? microphoneLevel : computerLevel : 0;
+            current.GetDynamicOptionsBuilder().SetUpdatedAudioSource(source).Apply();
+            if (voiceTrack) microphoneOff = !on; else computerOff = !on;
+        }
     }
     internal async Task TogglePause()
     {
@@ -192,6 +228,7 @@ internal sealed class ScreenRecordingService : IDisposable
     }
     internal async Task<CaptureRecordingResult> Stop()
     {
+        CaptureRecordingResult result;
         await commands.WaitAsync(); try
         {
             // Stop is also used after a terminal callback and may be repeated.
@@ -209,16 +246,44 @@ internal sealed class ScreenRecordingService : IDisposable
             var completed = Finished;
             if (await Task.WhenAny(completed, Task.Delay(TimeSpan.FromMinutes(2))) != completed)
                 return new(outputPath, finalizeError = "The video could not be finalized. Try recording again.");
-            return await completed;
+            result = await completed;
         }
         finally { try { await Release(); } finally { commands.Release(); } }
+        // Release names the file, which can fail after the recorder itself succeeded.
+        return finalizeError != null ? new(outputPath, finalizeError) : result;
     }
     private async Task Release()
     {
-        voice?.Dispose(); voice = null; microphone = null;
+        voice?.Dispose(); voice = null; lock (levels) { microphone = null; computerSound = null; }
         var old = recorder; recorder = null;
         var stream=output;output=null;
-        await ReleaseResources(()=>old==null?Task.CompletedTask:Task.Run(() => { try { old.Stop(); } finally { old.Dispose(); } }),stream,()=>{IsRecording=IsPaused=false;clock.Stop();});
+        try { await ReleaseResources(()=>old==null?Task.CompletedTask:Task.Run(() => { try { old.Stop(); } finally { old.Dispose(); } }),stream,()=>{IsRecording=IsPaused=false;clock.Stop();}); }
+        finally
+        {
+            if (stream != null)
+            {
+                bool saved = finalizeError == null && completion?.Task is { IsCompletedSuccessfully: true } done && done.Result.Error == null;
+                string? kept = KeepRecording(WritingPath, outputPath, recorded, saved);
+                if (kept != null && saved) finalizeError = Localization.Text("The video could not take the chosen name. It is saved here:") + " " + kept;
+            }
+        }
+    }
+    internal static string UnfinishedPath(string path) => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!,
+        Path.GetFileNameWithoutExtension(path) + ".unfinished-" + Guid.NewGuid().ToString("N")[..8] + ".mp4");
+    // Returns where the video still lies when it did not get the chosen name, otherwise null.
+    // A broken recording never replaces a video that was already there.
+    internal static string? KeepRecording(string written, string path, bool recorded, bool saved)
+    {
+        try
+        {
+            var file = new FileInfo(written);
+            if (!file.Exists) return null;
+            if (!recorded || file.Length == 0) { file.Delete(); return null; }
+            if (!saved && File.Exists(path)) return written;
+            File.Move(written, path, true);
+            return null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return File.Exists(written) ? written : null; }
     }
     // Native failure must never leave a video locked or an activity running.
     internal static async Task ReleaseResources(Func<Task> releaseRecorder,Stream? stream,Action reset)

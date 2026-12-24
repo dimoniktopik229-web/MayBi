@@ -11,6 +11,15 @@ public sealed partial class Settings
     public string CapsuleLeftDoubleClick {get;set;}="None";
     public string CapsuleLeftWheel {get;set;}="None";
     public bool CapsuleAmbient {get;set;}
+    // One of CapsuleForm.Shapes: the outline of the activity capsules. Colour and style always come from the island.
+    public string CapsuleShape {get;set;}="Island";
+    // One of CapsuleTimerPaint.Looks.
+    public string TimerLook {get;set;}="Ring";
+    public bool CapsuleWheel {get;set;}=true;
+    public bool CapsuleMove {get;set;}=true;
+    // A moved capsule brought back near the island takes its place again.
+    public bool CapsuleSnap {get;set;}=true;
+    public double CapsuleGap {get;set;}=8;
     public Dictionary<string,double[]> CapsulePositions {get;set;}=new();
     public string ActivityDoubleClick {get;set;}="Open";
     public bool SmartDiskWarnings {get;set;}
@@ -23,6 +32,9 @@ public sealed partial class Settings
     public bool SmartWarningsFollowQuiet {get;set;}=true;
     internal void NormalizeActivityTools()
     {
+        if(!CapsuleForm.Shapes.Contains(CapsuleShape))CapsuleShape="Island";
+        if(!CapsuleTimerPaint.Looks.Contains(TimerLook))TimerLook="Ring";
+        CapsuleGap=double.IsFinite(CapsuleGap)?Math.Clamp(Math.Round(CapsuleGap),0,40):8;
         CapsulePositions??=new();
         foreach(var (key,point) in CapsulePositions.ToArray())
             if(key is not ("left" or "right" or "activity") || point is not {Length:2} || point.Any(x=>!double.IsFinite(x)||x<0||x>1))
