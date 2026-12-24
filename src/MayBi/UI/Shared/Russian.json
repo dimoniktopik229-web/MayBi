@@ -13181,5 +13181,21 @@
   "Time¦rule": "Время",
   "Power¦rule": "Питание",
   "What to do": "Что сделать",
-  "Repeat no more often than": "Повторять не чаще"
+  "Repeat no more often than": "Повторять не чаще",
+  "Clear recent wallpapers": "Очистить недавние",
+  "Clear¦recent": "Очистить",
+  "All wallpapers": "Все обои",
+  "Site or video address": "Адрес сайта или видео",
+  "The page updates over the internet. It does not get the mouse or the keys.": "Страница обновляется через интернет. Мышь и клавиши она не получает.",
+  "Add to the library": "Добавить в библиотеку",
+  "Wallpaper by link": "Обои по ссылке",
+  "Opening the page…": "Открываю страницу…",
+  "The video works as a wallpaper": "Видео работает как обои",
+  "The site works as a wallpaper": "Сайт работает как обои",
+  "Wallpaper blur": "Размытие обоев",
+  "Blur¦wallpaper": "Размытие",
+  "Video · from a link": "Видео · из ссылки",
+  "Site · from a link": "Сайт · из ссылки",
+  "A link¦wallpaper": "Ссылка",
+  "A site or a video¦wallpaper": "Сайт или видео"
 }

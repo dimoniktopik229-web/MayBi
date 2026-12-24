@@ -100,8 +100,8 @@ public sealed partial class SettingsWindow
         var volume=new Slider{Minimum=0,Maximum=100,TickFrequency=1,IsSnapToTickEnabled=true,Value=0,Margin=new(0,4,0,8)};UI.LocalizedName(volume,"Wallpaper volume");
         var brightness=new Slider{Minimum=30,Maximum=100,Value=100,TickFrequency=1,IsSnapToTickEnabled=true,Margin=new(0,4,0,8)};
         UI.LocalizedName(brightness,"Wallpaper brightness");
-        var blur=new CheckBox{Content=Localization.Text("Subtle wallpaper blur"),Margin=new(0,2,0,8)};
-        UI.LocalizedName(blur,"Subtle wallpaper blur");
+        var blur=new Slider{Minimum=0,Maximum=100,Value=0,TickFrequency=1,IsSnapToTickEnabled=true,Margin=new(0,4,0,8)};
+        UI.LocalizedName(blur,"Wallpaper blur");
         var speed=new ComboBox{Margin=new(0,4,0,8),SelectedValuePath="Tag"};
         UI.LocalizedName(speed,"Wallpaper video playback speed");
         foreach(double rate in new[]{.5,.75,1,1.25,1.5})
@@ -256,7 +256,7 @@ public sealed partial class SettingsWindow
         }
         LockScreenAppearance LockAppearance()=>new(lockPlacement.SelectedItem as string??"Fill",lockBrightness.Value/100,lockBlur.Value);
         double Speed()=>speed.SelectedValue is double rate?rate:1d;
-        double Blur()=>blur.IsChecked==true?4d:0d;
+        double Blur()=>Math.Round(blur.Value)*12/100;
         void UpdateAppearancePreview()
         {
             bool lockTarget=LockTarget();
@@ -296,8 +296,20 @@ public sealed partial class SettingsWindow
             RememberWallpaperDraft();
         }
         placement.SelectionChanged+=(_,_)=>EditAppearance();
+        void LiveLook(double? light=null,double? soft=null,double? loud=null,double? pace=null)
+        {
+            if(loadingEditor||Selected() is not {} playing||playing.Kind=="Image")return;
+            var on=SelectedMonitors();
+            if(!on.Any(m=>s.WallpaperAssignments.Any(a=>a.Monitor==m.Id&&a.EntryId==playing.Id)))return;
+            try{manager.Adjust(playing,on,light,soft,loud,pace);app.ChangeSettings();}
+            catch(Exception ex){Report(ex);}
+        }
+        brightness.ValueChanged+=(_,_)=>LiveLook(light:brightness.Value/100);
+        blur.ValueChanged+=(_,_)=>LiveLook(soft:Blur());
+        volume.ValueChanged+=(_,_)=>LiveLook(loud:volume.Value/100);
+        speed.SelectionChanged+=(_,_)=>LiveLook(pace:Speed());
         brightness.ValueChanged+=(_,_)=>EditAppearance();
-        blur.Checked+=(_,_)=>EditAppearance();blur.Unchecked+=(_,_)=>EditAppearance();
+        blur.ValueChanged+=(_,_)=>EditAppearance();
         volume.ValueChanged+=(_,_)=>RememberWallpaperDraft();
         speed.SelectionChanged+=(_,_)=>{speedSlider.Value=Speed();desktopMotion.SetSpeed(Speed());RememberWallpaperDraft();};
         target.SelectionChanged+=(_,_)=>{RenderAuthorFields();RefreshButtons();};
@@ -628,7 +640,7 @@ public sealed partial class SettingsWindow
             desktopSettings.Visibility=item!=null&&!lockTarget?Visibility.Visible:Visibility.Collapsed;
             target.IsEnabled=item!=null;
             detailTitle.Text=selectedTitle.Text;
-            detailKind.Text=item==null?kindHint.Text:Localization.Text(item.Kind switch{"Image"=>"Photo¦wallpaper","Video"=>"Video","Web"=>"Web¦wallpaper","Engine"=>"Scene",_=>item.Kind})+(gallery.Facts(item) is {Width:>0} info?$" · {info.Width} × {info.Height}":"")+
+            detailKind.Text=item==null?kindHint.Text:WallpaperLink.IsLink(item)?Localization.Text(WallpaperLink.IsVideo(item)?"Video · from a link":"Site · from a link"):Localization.Text(item.Kind switch{"Image"=>"Photo¦wallpaper","Video"=>"Video","Web"=>"Web¦wallpaper","Engine"=>"Scene",_=>item.Kind})+(gallery.Facts(item) is {Width:>0} info?$" · {info.Width} × {info.Height}":"")+
                 (item.WorkshopId.Length>0?" · "+Localization.Text("from Steam¦wallpaper"):"");
             var source=loadingEditor?null:WallpaperLockScreen.Source(item,packagePath);
             var lockSource=lockTarget?source:null;
@@ -669,12 +681,12 @@ public sealed partial class SettingsWindow
                 WallpaperLockScreenSourceKind.Image or WallpaperLockScreenSourceKind.GifFrame=>"Windows will use a still cover from this project.",
                 _=>"Add an image, a video or a project with a cover to set the lock screen background."
             });
-            apply.IsEnabled=!loadingEditor&&item!=null&&monitors.Length>0&&File.Exists(item.Path)&&(!scene||manager.EngineReady);
+            apply.IsEnabled=!loadingEditor&&item!=null&&monitors.Length>0&&WallpaperLibraryService.Available(item.Path)&&(!scene||manager.EngineReady);
             apply.Content=Localization.Text(scene?"Apply with Wallpaper Engine":"Apply wallpaper");
             pause.IsEnabled=animated&&manager.HasVideos||scene&&!native&&manager.EngineReady;
             remove.IsEnabled=item!=null;
             placementSection.Visibility=item?.Kind is "Image" or "Video"||scene?Visibility.Visible:Visibility.Collapsed;
-            appearanceSettings.Visibility=item?.Kind is "Image" or "Video"||nativeReady?Visibility.Visible:Visibility.Collapsed;
+            appearanceSettings.Visibility=item?.Kind is "Image" or "Video" or "Web"||nativeReady?Visibility.Visible:Visibility.Collapsed;
             audioSettings.Visibility=video||web?Visibility.Visible:Visibility.Collapsed;
             speedSettings.Visibility=video?Visibility.Visible:Visibility.Collapsed;
             projectProperties.Visibility=scene||web?Visibility.Visible:Visibility.Collapsed;stop.IsEnabled=manager.HasVideos;
@@ -800,7 +812,7 @@ public sealed partial class SettingsWindow
                 if(placement.SelectedIndex<0)placement.SelectedItem="Fill";
                 volume.Value=(cached?.Volume??applied?.Volume??0)*100;
                 brightness.Value=(cached?.Brightness??applied?.Brightness??1)*100;
-                blur.IsChecked=(cached?.Blur??applied?.Blur??0)>0;
+                blur.Value=(cached?.Blur??applied?.Blur??0)*100/12;
                 speed.SelectedValue=cached?.Speed??applied?.Speed??1d;
                 try
                 {
@@ -870,7 +882,7 @@ public sealed partial class SettingsWindow
             if(Selected() is not WallpaperEntry selected)return;
             try
             {
-                bool useAppearance=selected.Kind is "Image" or "Video";
+                bool useAppearance=selected.Kind is "Image" or "Video" or "Web";
                 var author=selected.Kind=="Web"||propertyValues.Count>0?propertyValues:null;
                 manager.Apply(selected,SelectedMonitors(),placement.SelectedItem as string??"Fill",volume.Value/100,author,
                     brightness:useAppearance?brightness.Value/100:1,blur:useAppearance?Blur():0,speed:Speed());
@@ -1137,6 +1149,7 @@ public sealed partial class SettingsWindow
         speedSettings.Children.Add(WallpaperSlider("Speed¦wallpaper",speedSlider,value=>value.ToString("0.0#",CultureInfo.CurrentCulture)+"×"));
         audioSettings.Children.Add(WallpaperSlider("Volume¦wallpaper",volume,value=>value.ToString("0",CultureInfo.CurrentCulture)+" %"));
         appearanceSettings.Children.Add(WallpaperSlider("Brightness",brightness,value=>value.ToString("0",CultureInfo.CurrentCulture)+" %"));
+        appearanceSettings.Children.Add(WallpaperSlider("Blur¦wallpaper",blur,value=>value.ToString("0",CultureInfo.CurrentCulture)+" %"));
         propertiesDisclosure.Content=propertiesHost;
         authorArea.Children.Add(propertiesDisclosure);
         desktopSettings.Children.Add(WallpaperCaps("Settings of this wallpaper¦wallpaper"));
@@ -1167,7 +1180,7 @@ public sealed partial class SettingsWindow
         projectProperties.Children.Add(sceneAssets);projectProperties.Children.Add(importAsset);projectProperties.Children.Add(sceneRenderer);
         var extras=new WrapPanel{Margin=new(0,8,0,0)};
         foreach(var button in new[]{apply,applyProperties,pause,stop,remove})extras.Children.Add(button);
-        var more=RareSettings("More actions","More for this wallpaper¦wallpaper",placementSection,blur,extras,projectProperties);
+        var more=RareSettings("More actions","More for this wallpaper¦wallpaper",placementSection,extras,projectProperties);
         WallpaperArea(more,"wallpaper-more-actions","More actions");
         detailTitle.FontSize=15*Accessibility.TextScale;detailTitle.FontWeight=FontWeights.SemiBold;detailTitle.TextWrapping=TextWrapping.Wrap;detailKind.TextWrapping=TextWrapping.Wrap;detailKind.Margin=new(0,2,0,0);
         var sideHints=new StackPanel();
@@ -1178,7 +1191,8 @@ public sealed partial class SettingsWindow
         void FitLibrary()=>library.MaxHeight=Math.Max(560*Accessibility.TextScale,Math.Max(side.ActualHeight,gallery.Filters.View.ActualHeight));
         side.SizeChanged+=(_,_)=>FitLibrary();
         WallpaperArea(gallery.Root,"wallpaper-area:library","Wallpaper library collection");
-        var collection=new StackPanel{Children={libraryBar,TaggedCard("Library",new Border{Child=columns})}};
+        var recent=WallpaperRecentStrip(gallery,manager,()=>SelectedMonitors() is {Length:>0} ticked?ticked:availableMonitors,Report,RefreshButtons);
+        var collection=new StackPanel{Children={libraryBar,recent.View,TaggedCard("Library",new Border{Child=columns})}};
 
         // ---- Workshop
         var workshop=new StackPanel{Children={WallpaperPublicCatalogControls(workshopInput,ImportWorkshopDownload,cancellation.Token,manager),
@@ -1254,7 +1268,7 @@ public sealed partial class SettingsWindow
         // ---- The six tabs
         gallery.FactsRead+=()=>
         {
-            if(gallery.Selected is {} shown&&gallery.Facts(shown) is {Width:>0} info&&!detailKind.Text.Contains('×'))
+            if(gallery.Selected is {} shown&&!WallpaperLink.IsLink(shown)&&gallery.Facts(shown) is {Width:>0} info&&!detailKind.Text.Contains('×'))
                 detailKind.Text=Localization.Text(shown.Kind switch{"Image"=>"Photo¦wallpaper","Video"=>"Video","Web"=>"Web¦wallpaper","Engine"=>"Scene",_=>shown.Kind})+$" · {info.Width} × {info.Height}"+(shown.WorkshopId.Length>0?" · "+Localization.Text("from Steam¦wallpaper"):"");
         };
         var rotation=WallpaperRotationTab(preferences,gallery,()=>{RefreshLibrary();Changed();});
@@ -1293,6 +1307,7 @@ public sealed partial class SettingsWindow
         {
             GlassRow("image","Pictures and videos¦wallpaper","From this computer¦wallpaper",()=>Press(import),close),
             GlassRow("folder","A project folder¦wallpaper","Wallpaper Engine¦folder",()=>Press(addProject),close),
+            GlassRow("link","A link¦wallpaper","A site or a video¦wallpaper",()=>OpenWallpaperLink(manager,entry=>{app.ChangeSettings();RefreshLibrary(entry.Id);},Report),close),
             GlassRow("downloads","Find in the Workshop¦wallpaper","Thousands of live wallpapers¦wallpaper",()=>SelectView("workshop"),close),
             GlassRow("sparkles","Make your own¦wallpaper","Colors, a photo, shapes¦wallpaper",()=>Navigate("Sandbox"),close)
         });
