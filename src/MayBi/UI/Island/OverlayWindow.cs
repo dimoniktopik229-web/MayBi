@@ -300,7 +300,7 @@ UI.LocalizedName(volume,"Windows volume");volume.Margin=new(12,0,10,0);mute=Icon
         if(OverlayUpdatePolicy.Power(change)||mediaChanged)ConfigurePerformance();
         // UpdateAlbumTint already refreshes ambient motion.
         if(mediaChanged)UpdateAlbumTint();else UpdateAmbientMotion();
-        if(audioChanged)UpdateAudioFeedback();
+        if(audioChanged)UpdateAudioFeedback();if(clockChanged)RefreshIdleDock();
         bool On(string id)=>app.Settings.Widgets.Any(w=>w.Id==id && w.Enabled);
         var countdown=IslandCountdownPolicy.Select(app.Session.Focus,On("focus"),app.Session.Timer,On("timer"),now);bool feedbackVisible=FeedbackVisible;
         SyncAssistantVisibility();UpdateClosedMediaIcon();if(mediaChanged)RefreshAssistantVisuals();
