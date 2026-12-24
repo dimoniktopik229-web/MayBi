@@ -240,6 +240,11 @@ internal static class WallpaperTests
             Assert(!LiveLockPolicy.ShouldStart(true,5,idle,false,false,false,true),"The live lock screen covered a full-screen app.");
             Assert(!LiveLockPolicy.PointerMovedEnough(new(100,100),new(108,110))&&LiveLockPolicy.PointerMovedEnough(new(100,100),new(130,100)),"Pointer jitter handling is wrong.");
             Assert(!LiveLockPolicy.MayUncover(false,false)&&!LiveLockPolicy.MayUncover(false,null)&&LiveLockPolicy.MayUncover(false,true),"A display change uncovered the desktop without locking Windows.");
+            int asked=0,waits=0;bool AskLock(){asked++;return true;}
+            Assert(LiveLockPolicy.LockBeforeExit(AskLock,()=>waits>=3,_=>waits++)&&asked==1&&waits==3,"MayBi closed its lock screen before Windows was locked.");
+            Assert(LiveLockPolicy.LockBeforeExit(AskLock,()=>true,_=>waits++)&&asked==1&&waits==3,"An already locked Windows was locked again.");
+            Assert(!LiveLockPolicy.LockBeforeExit(()=>false,()=>false,_=>waits++)&&waits==3,"MayBi waited although Windows refused to lock.");
+            waits=0;Assert(!LiveLockPolicy.LockBeforeExit(AskLock,()=>null,_=>waits++)&&waits==60,"Quitting could hang when Windows never locks.");
             Assert(LiveLockPolicy.MayUncover(true,false),"A person was trapped behind the screen when Windows cannot lock.");
             var settings=new Settings{WallpaperLiveLockIdleMinutes=-3};settings.NormalizeWallpapers();Assert(settings.WallpaperLiveLockIdleMinutes==0,"Negative idle minutes were kept.");
             settings.WallpaperLiveLockIdleMinutes=100000;settings.NormalizeWallpapers();Assert(settings.WallpaperLiveLockIdleMinutes==LiveLockPolicy.MaximumIdleMinutes,"Idle minutes were not capped.");

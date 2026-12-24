@@ -35,6 +35,14 @@ internal static class LiveLockPolicy
     // The desktop may show again only when Windows is really locked, or when a person ended the screen
     // and Windows refuses to lock. A display change alone never uncovers it.
     internal static bool MayUncover(bool personLeft,bool? windowsLocked)=>personLeft||windowsLocked==true;
+    // MayBi is about to close: asks Windows to lock and waits up to three seconds until it really did.
+    internal static bool LockBeforeExit(Func<bool> lockWindows,Func<bool?> windowsLocked,Action<TimeSpan> pause)
+    {
+        if(windowsLocked()==true)return true;
+        if(!lockWindows())return false;
+        for(int i=0;i<60;i++){if(windowsLocked()==true)return true;pause(TimeSpan.FromMilliseconds(50));}
+        return windowsLocked()==true;
+    }
 }
 
 internal sealed record LiveLockSurface(WallpaperMonitor Monitor,ImageSource? Live,string Placement,WallpaperEntry? Entry,double PositionSeconds);
@@ -233,6 +241,15 @@ internal sealed class LiveLockScreen:IDisposable
         if(!locked){LockFailed();return;}
         lockFallback=new DispatcherTimer{Interval=TimeSpan.FromSeconds(3)};
         lockFallback.Tick+=(_,_)=>LockFailed();lockFallback.Start();
+    }
+    // Quit, an update or a crash takes this screen away with MayBi, so Windows has to be locked first.
+    // The curtain stays up while this waits; a crashing process has no time to wait.
+    internal void LockForExit(bool crashed=false)
+    {
+        if(!Active)return;
+        if(crashed){Native.LockWorkStation();return;}
+        if(!LiveLockPolicy.LockBeforeExit(Native.LockWorkStation,SessionLockState.Read,Thread.Sleep))
+            log(new InvalidOperationException("Windows did not lock before MayBi closed its live lock screen."));
     }
     // Windows refused to lock or did not report it in time.
     private void LockFailed()

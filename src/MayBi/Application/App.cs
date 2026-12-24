@@ -157,7 +157,8 @@ public sealed partial class App : Application
     private void OnFatalException(object? sender,UnhandledExceptionEventArgs args)
     {
         // Runs on the failing thread right before the process dies: give the
-        // user back their Windows taskbars and keep a record, nothing else.
+        // user back their Windows taskbars, never an open desktop, and keep a record, nothing else.
+        try{LiveLock?.LockForExit(crashed:true);}catch{}
         try{WindowsShell?.EmergencyRestore();}catch{}
         try{if(args.ExceptionObject is Exception error)Store?.Log(error);}catch{}
         // Write the report before anything else can fail: the next start tells the user it exists.
@@ -634,7 +635,8 @@ public sealed partial class App : Application
     { PostNotice(new("failure",title,text)); }
     public void Quit()
     {QuitInterface();}
-    private void QuitInterface(){quitting=true;Shutdown();}
+    // Shutdown closes every window before OnExit, so the live lock screen hands over to Windows here.
+    private void QuitInterface(){quitting=true;try{LiveLock?.LockForExit();}catch(Exception ex){Store?.Log(ex);}Shutdown();}
     protected override void OnExit(ExitEventArgs e)
     {
         // Each step is isolated: one failing Dispose must not skip the tray
