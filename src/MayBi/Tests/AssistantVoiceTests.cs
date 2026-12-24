@@ -89,8 +89,9 @@ internal static class AssistantVoiceTests
         void RunAsync(string name, Func<Task> action) => test(name, () => action().GetAwaiter().GetResult());
         test("Voice endpoints reject remote WS credentials private IP and API key queries", () =>
         {
-            foreach (string endpoint in new[] { "http://provider.example", "ws://provider.example/", "wss://u:p@provider.example/", "wss://192.168.1.2/", "wss://provider.example/?key=secret", "wss://provider.example/#secret", "wss://provider.example/?model=other", "wss://provider.example/?model=configured-model&key=secret" })
+            foreach (string endpoint in new[] { "http://provider.example", "ws://provider.example/", "wss://u:p@provider.example/", "wss://169.254.1.2/", "wss://provider.example/?key=secret", "wss://provider.example/#secret", "wss://provider.example/?model=other", "wss://provider.example/?model=configured-model&key=secret" })
                 Reject<InvalidOperationException>(() => AssistantVoiceSession.ValidateEndpoint(endpoint, "configured-model", false));
+            Assert(AssistantVoiceSession.ValidateEndpoint("ws://192.168.1.2:1234/realtime", "configured-model", false).Port == 1234);
             Assert(AssistantVoiceSession.ValidateEndpoint("ws://127.0.0.1:1234/realtime", "configured-model", false).Query == "?model=configured-model");
             Assert(AssistantVoiceSession.ValidateEndpoint("wss://provider.example/realtime?model=configured-model", "configured-model", false).AbsolutePath == "/realtime");
             Assert(AssistantVoiceSession.Protocols.SequenceEqual(new[] { "OpenAIRealtime", "GeminiLive" }));

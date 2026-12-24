@@ -22,7 +22,7 @@ internal sealed partial class AssistantView : UserControl,IDisposable
     private readonly TextBlock status=UI.Caption("",11,UI.Muted);
     private readonly StackPanel messages=new();
     private readonly ScrollViewer transcript;
-    private readonly TextBox input=UI.Input("Message MayBi","");
+    private readonly TextBox input=UI.Input("Message May Ai","");
     private readonly Button send,share,stop,clear,attach;
     private readonly WrapPanel draftFiles=new(){Orientation=Orientation.Horizontal};
     private AssistantAttachment[] shownFiles=Array.Empty<AssistantAttachment>();
@@ -48,7 +48,7 @@ internal sealed partial class AssistantView : UserControl,IDisposable
     {
         this.app=app;ai=app.Assistant;this.island=island;
         string chatLanguage=AssistantChatPresentation.Language(Localization.Language,System.Globalization.CultureInfo.CurrentUICulture.Name);
-        UI.Named(input,chatLanguage=="uk"?"Повідомлення для Мейбі":Localization.Text("Message MayBi"));
+        UI.Named(input,chatLanguage=="uk"?"Повідомлення для May Ai":Localization.Text("Message May Ai"));
         Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/MayBi;component/Features/Assistant/AssistantTheme.xaml",UriKind.Relative)});
         input.Style=(Style)FindResource("AssistantComposer");
         Foreground=Brushes.White;UseLayoutRounding=true;
@@ -73,7 +73,7 @@ internal sealed partial class AssistantView : UserControl,IDisposable
         PreviewDrop+=(_,e)=>{if(e.Data.GetData(DataFormats.FileDrop) is string[] paths){e.Handled=true;_=ai.AttachFiles(paths);}};
         send=IconAction("Send","send",()=>_=Send(),true);share=IconAction("Share a window or display","screen",()=>_=ToggleScreen());attach=IconAction("Attach files","paperclip",PickFiles);attach.ToolTip=Localization.Text("Attach images, videos, PDFs and documents · or drop files / paste an image");
         send.VerticalAlignment=VerticalAlignment.Center;input.BorderThickness=new(0);input.Background=Brushes.Transparent;
-        var editorHost=new Grid();editorHost.Children.Add(input);var hint=UI.Text(chatLanguage=="uk"?"Повідомлення для Мейбі…":Localization.Text("Message MayBi…"),13,UI.Muted);hint.Margin=new(1,7,0,0);hint.VerticalAlignment=VerticalAlignment.Top;hint.IsHitTestVisible=false;editorHost.Children.Add(hint);input.TextChanged+=(_,_)=>hint.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
+        var editorHost=new Grid();editorHost.Children.Add(input);var hint=UI.Text(chatLanguage=="uk"?"Повідомлення для May Ai…":Localization.Text("Message May Ai…"),13,UI.Muted);hint.Margin=new(1,7,0,0);hint.VerticalAlignment=VerticalAlignment.Top;hint.IsHitTestVisible=false;editorHost.Children.Add(hint);input.TextChanged+=(_,_)=>hint.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
         var composer=new Grid();for(int i=0;i<3;i++)composer.RowDefinitions.Add(new(){Height=GridLength.Auto});composer.ColumnDefinitions.Add(new());composer.ColumnDefinitions.Add(new(){Width=GridLength.Auto});Grid.SetColumnSpan(editorHost,2);Grid.SetRow(editorHost,1);composer.Children.Add(editorHost);
         var attachments=new ScrollViewer{Content=draftFiles,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,MaxHeight=106};Grid.SetColumnSpan(attachments,2);composer.Children.Add(attachments);
         var bar=new DockPanel{Margin=new(0,3,0,0)};DockPanel.SetDock(send,Dock.Right);bar.Children.Add(send);var tools=new StackPanel{Orientation=Orientation.Horizontal};tools.Children.Add(attach);tools.Children.Add(share);bar.Children.Add(tools);Grid.SetRow(bar,2);Grid.SetColumnSpan(bar,2);composer.Children.Add(bar);
@@ -165,7 +165,7 @@ internal sealed partial class AssistantView : UserControl,IDisposable
     }
     private void PickFiles()
     {
-        var dialog=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text("Attach files to MayBi"),Multiselect=true,CheckFileExists=true,Filter="Supported attachments|*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.tif;*.tiff;*.webp;*.pdf;*.mp4;*.webm;*.mov;*.mkv;*.avi;*.mp3;*.wav;*.m4a;*.ogg;*.flac;*.docx;*.pptx;*.xlsx;*.odt;*.txt;*.md;*.csv;*.tsv;*.json;*.xml;*.py;*.cs;*.js;*.ts;*.log|All files|*.*"};
+        var dialog=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text("Attach files to May Ai"),Multiselect=true,CheckFileExists=true,Filter="Supported attachments|*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.tif;*.tiff;*.webp;*.pdf;*.mp4;*.webm;*.mov;*.mkv;*.avi;*.mp3;*.wav;*.m4a;*.ogg;*.flac;*.docx;*.pptx;*.xlsx;*.odt;*.txt;*.md;*.csv;*.tsv;*.json;*.xml;*.py;*.cs;*.js;*.ts;*.log|All files|*.*"};
         if(dialog.ShowDialog(Window.GetWindow(this))==true)_=ai.AttachFiles(dialog.FileNames);
     }
     private void RefreshSendState()
