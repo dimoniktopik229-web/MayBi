@@ -29,7 +29,7 @@ function Read-PeMachine([IO.Stream]$Stream) {
     } finally { $reader.Dispose() }
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$manifest=if ($ValidateWinGet) { Get-Content -LiteralPath (Join-Path $root 'winget/BillyNabil.MayBi.installer.yaml') -Raw } else { '' }
+$manifest=if ($ValidateWinGet) { Get-Content -LiteralPath (Join-Path $root 'winget/MayBi.MayBi.installer.yaml') -Raw } else { '' }
 foreach($architecture in @('x64','arm64')) {
     $rid="win-$architecture"
     $machine=if($architecture -eq 'arm64'){0xAA64}else{0x8664}
