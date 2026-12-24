@@ -132,6 +132,7 @@ internal sealed class HotCornerController:IDisposable
     // Fullscreen games, video and presentations: leave the corners alone.
     private static bool Busy()
     {
+        if(FullscreenForeground.Now())return true;
         try{return SHQueryUserNotificationState(out int state)==0&&state is 2 or 3 or 4;}
         catch(Exception){return false;}
     }

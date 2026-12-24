@@ -6101,6 +6101,7 @@
   "Wallpaper scene FPS": "Частота кадров сцен обоев",
   "Wallpaper status": "Состояние обоев",
   "Wallpaper volume": "Громкость обоев",
+  "Windows can’t show this video ({0}). Install “{1}” from Microsoft Store and start the wallpaper again.": "Windows не может показать это видео ({0}). Установите «{1}» из Microsoft Store и включите обои снова.",
   "Windows could not decode this video.": "Windows не удалось декодировать это видео.",
   "Windows image placement applies to all displays. Each display can use its own image. Video supports Fill, Fit, Stretch and Center; Tile and Span are image-only.": "Размещение изображений в Windows общее для всех мониторов; сами изображения могут отличаться. Видео поддерживает заполнение, вписывание, растяжение и центрирование. Замостить и растянуть на все мониторы можно только изображение.",
   "Shared schedule · visible widgets only": "Общий опрос · только видимые виджеты",

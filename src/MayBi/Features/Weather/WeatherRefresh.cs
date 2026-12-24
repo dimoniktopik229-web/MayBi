@@ -13,6 +13,7 @@ public sealed partial class App
     internal static bool WeatherInUse(Settings s)=>WeatherService.Key(s).Length>0 &&
         (s.ToolEnabled("weather") || s.HoverPeek && HoverPagePolicy.Pages(s).Contains("weather") || MayFinderSlotSettings.ActiveSource(s)=="Weather" || s.DesktopEffect=="Weather" || s.WeatherOnClosed || ContentPlaces.Uses(s,"weather") || s.WeatherRainWarning || s.PetScreenWeather && s.PetCharacter=="Spark");
     internal WeatherDemand WeatherNeed=>Weather.AnyVisible?WeatherDemand.Visible:WeatherInUse(Settings) && overlay?.UserHidden!=true?WeatherDemand.Background:WeatherDemand.None;
+    internal static WeatherDemand WeatherPause(WeatherDemand need,bool hidden)=>hidden&&need==WeatherDemand.Background?WeatherDemand.None:need;
     private static bool WeatherUserAway(){var info=new WeatherLastInputInfo{Size=(uint)Marshal.SizeOf<WeatherLastInputInfo>()};return GetWeatherLastInputInfo(ref info) && unchecked((uint)Environment.TickCount-info.Time)>30u*60*1000;}
     private string warnedRain="";
     private void WarnAboutRain(DateTimeOffset now)
@@ -27,6 +28,8 @@ public sealed partial class App
     {
         if(diagnosticMode || Weather==null || quitting)return;var now=DateTimeOffset.UtcNow;
         if(!immediate && now>=weatherCheckedAt && now-weatherCheckedAt<TimeSpan.FromSeconds(15))return;weatherCheckedAt=now;
-        try{Weather.Tick(Settings,WeatherNeed,now,WeatherUserAway(),NetworkInterface.GetIsNetworkAvailable);WarnAboutRain(now);}catch(Exception ex){Store.Log(ex);}
+        // Nobody sees the island over a game or a film: no download until it is back, then an old forecast refreshes at once.
+        var need=WeatherPause(WeatherNeed,overlay?.HiddenByFullscreen==true);
+        try{Weather.Tick(Settings,need,now,WeatherUserAway(),NetworkInterface.GetIsNetworkAvailable);WarnAboutRain(now);}catch(Exception ex){Store.Log(ex);}
     }
 }

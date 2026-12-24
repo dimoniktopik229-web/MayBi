@@ -7,7 +7,6 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Interop;
-using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
 
@@ -34,7 +33,7 @@ internal static class MayFinderDevicePicker
         var text=new FrameworkElementFactory(typeof(TextBlock));text.SetBinding(TextBlock.TextProperty,display.Length==0?new Binding():new Binding(display));
         text.SetValue(TextBlock.TextWrappingProperty,TextWrapping.Wrap);text.SetValue(TextBlock.FontSizeProperty,12d);text.SetValue(TextBlock.LineHeightProperty,17d);
         picker.ItemTemplate=new DataTemplate{VisualTree=text};
-        picker.ItemContainerStyle=(Style)XamlReader.Parse("""
+        picker.ItemContainerStyle=XamlTemplates.Style("""
         <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="ComboBoxItem">
           <Setter Property="Foreground" Value="{DynamicResource MayFinderPickerInk}"/>
           <Setter Property="Padding" Value="9,8"/><Setter Property="MinHeight" Value="35"/>
@@ -53,7 +52,7 @@ internal static class MayFinderDevicePicker
           </ControlTemplate></Setter.Value></Setter>
         </Style>
         """);
-        picker.Template=(ControlTemplate)XamlReader.Parse("""
+        picker.Template=XamlTemplates.Control("""
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="ComboBox">
           <Grid>
             <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}" ClickMode="Press">

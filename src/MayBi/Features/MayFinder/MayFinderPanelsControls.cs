@@ -39,7 +39,7 @@ internal sealed partial class MayFinderPanels
         UI.Named(toggle,caption);toggle.Resources["MayFinderSwitchOff"]=Accessibility.HighContrast?SystemColors.ControlBrush:MayFinderAppearance.Tile;
         toggle.Resources["MayFinderSwitchOn"]=Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush("#2479EE");
         toggle.Resources["MayFinderSwitchKnobOff"]=Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White;toggle.Resources["MayFinderSwitchKnobOn"]=Accessibility.HighContrast?SystemColors.HighlightTextBrush:Brushes.White;toggle.Resources["MayFinderSwitchLine"]=MayFinderAppearance.Line;
-        toggle.Template=(ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
+        toggle.Template=XamlTemplates.Control("""
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="CheckBox">
           <Border x:Name="Track" Width="34" Height="20" CornerRadius="10" Background="{DynamicResource MayFinderSwitchOff}" BorderBrush="{DynamicResource MayFinderSwitchLine}" BorderThickness="0.7">
             <Border x:Name="Knob" Width="14" Height="14" CornerRadius="7" Background="{DynamicResource MayFinderSwitchKnobOff}" HorizontalAlignment="Left" Margin="2,0,0,0"/>

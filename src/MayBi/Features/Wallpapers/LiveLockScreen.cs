@@ -85,7 +85,7 @@ internal sealed class LiveLockScreen:IDisposable
     {
         try
         {
-            if(!LiveLockPolicy.ShouldStart(settings.WallpaperLiveLockEnabled,settings.WallpaperLiveLockIdleMinutes,Native.IdleTime(),Active||leaving,sessionLocked,Native.DisplayRequired(),Native.FullscreenForeground()))return;
+            if(!LiveLockPolicy.ShouldStart(settings.WallpaperLiveLockEnabled,settings.WallpaperLiveLockIdleMinutes,Native.IdleTime(),Active||leaving,sessionLocked,Native.DisplayRequired(),FullscreenForeground.Now()))return;
             Show();
         }
         catch(Exception ex){log(ex);}
@@ -296,14 +296,9 @@ internal sealed class LiveLockScreen:IDisposable
     private static class Native
     {
         [StructLayout(LayoutKind.Sequential)]private struct LASTINPUTINFO{public uint cbSize;public uint dwTime;}
-        [StructLayout(LayoutKind.Sequential)]private struct RECT{public int Left,Top,Right,Bottom;}
         [DllImport("user32.dll")]private static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
         [DllImport("user32.dll",SetLastError=true)][return:MarshalAs(UnmanagedType.Bool)]internal static extern bool LockWorkStation();
         [DllImport("user32.dll")]private static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
-        [DllImport("user32.dll")]private static extern IntPtr GetForegroundWindow();
-        [DllImport("user32.dll")]private static extern bool GetWindowRect(IntPtr window,out RECT rect);
-        [DllImport("user32.dll",CharSet=CharSet.Unicode)]private static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int length);
-        [DllImport("user32.dll")]private static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
         [DllImport("powrprof.dll")]private static extern uint CallNtPowerInformation(int level,IntPtr input,uint inputLength,out uint output,uint outputLength);
         private static readonly IntPtr Topmost=new(-1);
         private const uint NoMove=0x2,NoSize=0x1,NoActivate=0x10,ShowWindow=0x40;
@@ -320,16 +315,6 @@ internal sealed class LiveLockScreen:IDisposable
         {
             try{return CallNtPowerInformation(16,IntPtr.Zero,0,out uint state,sizeof(uint))==0&&(state&0x2)!=0;}
             catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException){return false;}
-        }
-        internal static bool FullscreenForeground()
-        {
-            IntPtr window=GetForegroundWindow();if(window==IntPtr.Zero)return false;
-            GetWindowThreadProcessId(window,out uint pid);if(pid==(uint)Environment.ProcessId)return false;
-            var name=new System.Text.StringBuilder(64);GetClassName(window,name,name.Capacity);
-            if(name.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")return false;
-            if(!GetWindowRect(window,out var rect))return false;
-            var screen=System.Windows.Forms.Screen.FromHandle(window).Bounds;
-            return rect.Left<=screen.Left&&rect.Top<=screen.Top&&rect.Right>=screen.Right&&rect.Bottom>=screen.Bottom;
         }
         internal static void Cover(IntPtr window,System.Drawing.Rectangle bounds)=>SetWindowPos(window,Topmost,bounds.Left,bounds.Top,bounds.Width,bounds.Height,ShowWindow);
         internal static void Spread(IntPtr window)
