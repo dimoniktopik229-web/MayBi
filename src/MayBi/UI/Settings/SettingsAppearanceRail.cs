@@ -223,7 +223,8 @@ public sealed partial class SettingsWindow
             }
             if(node is Border box&&box is not StagedScene&&Shown(box) is {Width:>0} shown&&shown.Width<cardWidth-12)
             {
-                bool wallpaper=box.Background is ImageBrush {ImageSource:var art}&&ReferenceEquals(art,PreviewArtwork.Coast);
+                // An album cover is painted with the same picture, but it is square: it stays.
+                bool wallpaper=box.Background is ImageBrush {ImageSource:var art}&&ReferenceEquals(art,PreviewArtwork.Coast)&&Math.Abs(shown.Width-shown.Height)>4;
                 bool desktopOutline=box.BorderThickness.Left>0&&shown.Width>cardWidth*.55&&shown.Height>90
                     &&box.Background is null or ImageBrush or SolidColorBrush {Color.A:<80};
                 if(wallpaper||desktopOutline){box.Background=null;box.BorderThickness=new(0);}
