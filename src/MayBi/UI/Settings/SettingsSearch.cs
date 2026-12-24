@@ -233,6 +233,7 @@ public sealed partial class SettingsWindow
                 };
                 Add(option.Title,WindowsIntegrationCategory,group.Section,GeneralControlId(option.Id),option.Description+terms);
             }
+        Add("Beauty or speed","Performance","Interface effects","Beauty or speed","beauty speed performance красота скорость производительность");
         Add("Image input & support test","AI","AI companion","Image input","image input vision send pictures photo support test");
         Add("Test microphone and speech","AI","AI companion","Speech checks","microphone not working test transcription asr tts play sample speaker voice");
         Add("Timer & focus duration","Content","Focus sessions","","focus timer pomodoro menit durasi break istirahat");
@@ -463,6 +464,7 @@ public sealed partial class SettingsWindow
             if(current=="DesktopTools")RevealToolsTab(item.Section);
             if(current=="Audio")RevealMusicTab(item.Section);
             if(current=="Application")RevealApplicationTab(item.Section);
+            if(current=="Performance")RevealPerformanceTab(item.Section);
             if(current=="Notifications")RevealNoticeTab(item.Section);
             if(section!=null)ExpandSettingSection(item.Section);
             var inputs=SettingTree((DependencyObject?)section??page).OfType<Control>();

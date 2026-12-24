@@ -190,10 +190,7 @@ internal static class SettingsStyleAuditDiagnostics
         check("Dock pinned items has its own editor, semantic action and native preview",add.Content is Panel&&DockPreview());
         StartVisualDiagnostics.Save(window,Path.Combine(directory,"settings-dock-pinned.png"));
         window.OpenCategory("Performance");await Settle(window);
-        var rendering=Visible<Expander>(window).Single(item=>UI.Identity(item)=="section:Advanced rendering");
-        rendering.IsExpanded=true;await Settle(window);
-        check("Advanced rendering opens its comparison preview",Diagnostics.Descendants((Border)PreviewBody.GetValue(window)!)
-            .OfType<FrameworkElement>().Any(element=>AutomationProperties.GetAutomationId(element)=="illustrated-scene:render"));
+        check("Performance keeps its rendering choice on the first tab",Visible<ComboBox>(window).Any(element=>AutomationProperties.GetAutomationId(element)=="illustrated-control:render"));
     }
 
     private static async Task InspectControls(SettingsWindow window, DependencyObject root, CategoryCoverage result)

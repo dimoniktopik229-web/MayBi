@@ -10,7 +10,7 @@ namespace MayBi;
 public sealed partial class SettingsWindow
 {
     // Illustrated pages whose overview is the card desktop with the page's own element on it.
-    private static readonly System.Collections.Generic.HashSet<string> CardDesktopPages=["Application",WindowsIntegrationCategory,"Performance"];
+    private static readonly System.Collections.Generic.HashSet<string> CardDesktopPages=["Application",WindowsIntegrationCategory];
 
     private static bool UsesCardDesktop(string category)=>category is "MayDock" or "MayStage" or "MayFinder" or "StartMenu" or "StartPet" or "OrganizationTools"
         or "Clipboard" or "DesktopTools" or "ActivityCapsules" or "Wallpapers";
