@@ -38,13 +38,13 @@ public sealed partial class OverlayWindow
     {
         get
         {
-            if(app.Tools?.ActivityRegistry is not {} registry||ClosedProgressActive||app.Notifications.Current!=null||FeedbackVisible||ClosedVoiceActivity||ActiveCountdown()!=null)return null;
+            if(app.Tools?.ActivityRegistry is not {} registry||RecordingOnIsland||ClosedProgressActive||app.Notifications.Current!=null||FeedbackVisible||ClosedVoiceActivity||ActiveCountdown()!=null)return null;
             return registry.OnIsland(app.Settings,false)??(ClosedMediaActive?null:registry.OnIsland(app.Settings,true));
         }
     }
     private static string ClosedContentText(MayBiActivity content)=>ContentSymbol.HoldsValue(content.Icon)?"":content.Title.Length==0||content.Title==content.Value||ContentPlaces.Calm(MayBiActivityRegistry.Kind(content.Id))?content.Value:content.Value+" · "+content.Title;
-    internal bool ClosedRowActive=>ClosedProgressActive||ClosedContent!=null;
-    internal bool ClosedProgressActive=>IslandTransfers.Count>0&&app.Notifications.Current==null&&!FeedbackVisible&&!ClosedVoiceActivity&&ActiveCountdown()==null;
+    internal bool ClosedRowActive=>RecordingOnIsland||ClosedProgressActive||ClosedContent!=null;
+    internal bool ClosedProgressActive=>!RecordingOnIsland&&IslandTransfers.Count>0&&app.Notifications.Current==null&&!FeedbackVisible&&!ClosedVoiceActivity&&ActiveCountdown()==null;
     internal string ClosedProgressText=>ClosedTransferText(IslandTransfers);
     internal double ProgressStripValue=>progressFill.RenderTransform is ScaleTransform scale?scale.ScaleX:0;
     internal bool ProgressStripVisible=>progressTrack.Visibility==Visibility.Visible;
@@ -119,6 +119,7 @@ public sealed partial class OverlayWindow
     private void UpdateProgressStrip()
     {
         if(progressIcon==null)return;
+        UpdateRecordingBar();
         bool closed=ClosedProgressActive&&!expanded&&!peeking&&!noticeShowing&&!IsTucked&&!userHidden;
         var operations=IslandTransfers;
         var head=Headline(operations);
@@ -203,7 +204,7 @@ public sealed partial class OverlayWindow
         progressScroll.HorizontalScrollBarVisibility=tiles?ScrollBarVisibility.Hidden:ScrollBarVisibility.Disabled;
         progressScroll.VerticalScrollBarVisibility=tiles?ScrollBarVisibility.Disabled:ScrollBarVisibility.Hidden;
         progressHeader.Visibility=all.Count>1?Visibility.Visible:Visibility.Collapsed;
-        progressCount!.Text=Localization.Format("In progress: {0}",all.Count);
+        int moving=all.Count(operation=>operation.State==ProgressOperationState.Running);progressCount!.Text=moving>0?Localization.Format("In progress: {0}",moving):"";
         refreshProgressFormats?.Invoke();
         foreach(var gone in progressViews.Keys.Where(id=>operations.All(o=>o.Id!=id)).ToArray()){progressItems.Children.Remove(progressViews[gone].Root);progressViews.Remove(gone);}
         for(int i=0;i<operations.Length;i++)

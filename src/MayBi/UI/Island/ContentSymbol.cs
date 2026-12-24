@@ -28,6 +28,7 @@ internal static class ContentSymbol
     }
     internal static FrameworkElement Create(string glyph,double size,Brush ink,double numbers=13)
     {
+        if(glyph==CapsuleRing.Glyph)return new CapsuleRing();
         if(glyph=="record-dot")return new Border{Width=15,Height=15,CornerRadius=new(7.5),Background=UI.Brush("#33FF6B62"),Child=new Ellipse{Width=9,Height=9,Fill=UI.Brush("#FF6B62")}};
         string[] parts=glyph.Split(':');
         switch(parts[0])

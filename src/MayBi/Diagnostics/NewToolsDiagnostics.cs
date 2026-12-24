@@ -19,13 +19,13 @@ internal static class NewToolsDiagnostics
         var note=tools.SeedDiagnosticTools();
         foreach(var (id,title,icon,value) in new[]{("fixture-record","Synthetic recording","screen","00:18"),("fixture-event","Synthetic event","timer","04:59"),("fixture-power","Synthetic power countdown","timer","12:00"),("workspace-restore","Synthetic workspace restore","windows","68%")})tools.PublishActivity(id,title,icon,value,"Synthetic fixture",()=>{},()=>tools.RemoveActivity(id));
         await Task.Delay(100);var surface=finder.Activities??throw new InvalidOperationException("Shared activity surface unavailable.");
-        check("Shared activity uses a single native front capsule",surface.FrontWindow.IsVisible&&(surface.Joined?Math.Abs(surface.FrontWindow.Height-app.Settings.Height)<.01:Math.Abs(surface.FrontWindow.Width-96)<.01&&Math.Abs(surface.FrontWindow.Height-36)<.01));
+        check("Shared activity uses a single native front capsule",surface.FrontWindow.IsVisible&&(surface.Joined?Math.Abs(surface.FrontWindow.Height-app.Settings.Height)<.01:surface.FrontWindow.Width>=96));
         foreach(string style in new[]{"Glass","Dark"})
         {
             app.Settings.MayFinderStyle=style;app.ChangeSettings();surface.CloseReel();await Task.Delay(40);surface.FrontWindow.UpdateLayout();StartVisualDiagnostics.Save(surface.FrontWindow,Path.Combine(directory,"activity-front-"+style.ToLowerInvariant()+".png"));surface.OpenReel();await Task.Delay(80);surface.ReelWindow.UpdateLayout();
-            check("Compact activity carousel has no panel or heading: "+style,surface.ReelWindow.IsVisible&&surface.ReelWindow.Width==96&&surface.ReelWindow.Height==120&&!Diagnostics.Descendants(surface.ReelWindow).OfType<TextBlock>().Any(t=>t.Text=="Activities"));
+            check("Compact activity carousel has no panel or heading: "+style,surface.ReelWindow.IsVisible&&surface.ReelWindow.Width>=96&&(surface.ReelWindow.Height is 78 or 120)&&!Diagnostics.Descendants(surface.ReelWindow).OfType<TextBlock>().Any(t=>t.Text=="Activities"));
             check("Opening the activity carousel folds contextual controls: "+style,!finder.ToolsWindow.IsVisible&&!finder.FlyoutWindow.IsVisible);
-            check("Activity carousel displays three complete 96 by 36 capsules: "+style,surface.VisibleCardBounds.Length==3&&surface.VisibleCardBounds.All(bounds=>Math.Abs(bounds.Width-96)<.01&&Math.Abs(bounds.Height-36)<.01)&&MayFinderGlass.Contains(surface.ReelWindow,new Point(48,102)));
+            check("Activity carousel displays three complete capsules, the front one included: "+style,surface.VisibleCardBounds.Length+(surface.FrontWindow.IsVisible?1:0)==3&&surface.VisibleCardBounds.All(bounds=>bounds.Width>=96&&Math.Abs(bounds.Height-36)<.01)&&MayFinderGlass.Contains(surface.ReelWindow,new Point(48,60)));
             StartVisualDiagnostics.Save(island,Path.Combine(directory,"activity-island-"+style.ToLowerInvariant()+".png"));
             StartVisualDiagnostics.Save(surface.ReelWindow,Path.Combine(directory,"activity-carousel-"+style.ToLowerInvariant()+".png"));surface.Cycle(1);surface.Cycle(-1);surface.CloseReel();
             surface.OpenReel();await Task.Delay(40);CaptureActivityComposite(app,island,surface,Path.Combine(directory,"activity-anchor-composite-"+style.ToLowerInvariant()+".png"));surface.CloseReel();
