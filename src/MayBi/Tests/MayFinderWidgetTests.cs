@@ -7,7 +7,7 @@ internal static class MayFinderWidgetTests
 {
     internal static void Run(Action<string,bool> test)
     {
-        test("Audio endpoint icons use documented form factors with a generic missing-property fallback",MayFinderPanels.EndpointIcon(9)=="screen"&&MayFinderPanels.EndpointIcon(3)=="headphones"&&MayFinderPanels.EndpointIcon(5)=="headphones"&&MayFinderPanels.EndpointIcon(4)=="mic"&&MayFinderPanels.EndpointIcon(1)=="volume"&&MayFinderPanels.EndpointIcon(null)=="volume"&&MayFinderPanels.EndpointIcon(10)=="volume"&&MayFinderPanels.EndpointIcon(null,true)=="mic");
+        test("Audio endpoint icons use documented form factors with a generic missing-property fallback",MayFinderPanels.EndpointIcon(9)=="screen"&&MayFinderPanels.EndpointIcon(3)=="headphones"&&MayFinderPanels.EndpointIcon(5)=="headphones"&&MayFinderPanels.EndpointIcon(4)=="mic"&&MayFinderPanels.EndpointIcon(1)=="volume"&&MayFinderPanels.EndpointIcon(null)=="volume"&&MayFinderPanels.EndpointIcon(10)=="volume"&&MayFinderPanels.EndpointIcon(null,true)=="mic"&&new int?[]{1,3,4,5,9,null}.All(form=>Icons.Has(MayFinderPanels.EndpointIcon(form))));
         NetworkCounterTests.Run(test);
         MayFinderWirelessTests.Run(test);
         var pendingTcp=MayFinderWidgets.NetworkAccessPresentation(true,true);var needsTcp=MayFinderWidgets.NetworkAccessPresentation(true,false);
