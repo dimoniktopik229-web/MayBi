@@ -142,7 +142,7 @@ public sealed partial class SettingsWindow
         catch(Exception error){app.Store.Log(error);}
         languages.SelectedItem=languages.Items.Cast<CaptureOcrLanguage>().FirstOrDefault(language=>language.Tag==s.CaptureOcrLanguage)??languages.Items[0];
         languages.SelectionChanged+=(_,_)=>{if(languages.SelectedItem is CaptureOcrLanguage language){s.CaptureOcrLanguage=language.Tag;Save();}};
-        body.Children.Add(RareSettings("Rare recording settings","Rare settings: text language, keys",PageCard(null,
+        body.Children.Add(RareSettings("Rare recording settings","2 rare settings: text language, keys",PageCard(null,
             CardRow("Text language¦capture","From the languages installed in Windows.",languages),
             CardRow("Recording keys work¦capture","",GestureSwitch("Recording shortcut",s.CaptureHotkeyEnabled,on=>{s.CaptureHotkeyEnabled=on;Keys();})))));
     }

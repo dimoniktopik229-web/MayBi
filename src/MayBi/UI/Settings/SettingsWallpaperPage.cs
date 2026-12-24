@@ -305,7 +305,7 @@ public sealed partial class SettingsWindow
             changed();
         });
         back.Margin=new(0,0,8,0);
-        var rare=RareSettings("Rare wallpaper change settings","Rare settings: games and changing by hand",PageCard(null,
+        var rare=RareSettings("Rare wallpaper change settings","2 rare settings: games and changing by hand",PageCard(null,
             CardRow("Do not change during games¦wallpaper","",GestureSwitch("Keep the wallpaper during games",s.WallpaperRotatePauseGames,on=>s.WallpaperRotatePauseGames=on)),
             CardRow("Change right now¦wallpaper","",new StackPanel{Orientation=Orientation.Horizontal,Children={back,next}}),status));
         var view=new StackPanel{Children={TaggedCard("Wallpaper playlist",PageCard("When to change¦wallpaper",CardBlock("How wallpapers change¦wallpaper","",when),every,shuffle)),day,from,rare}};
@@ -344,7 +344,7 @@ public sealed partial class SettingsWindow
             CardRow("When Windows is locked¦wallpaper","",GestureSwitch("Pause when Windows is locked",s.WallpaperPauseLocked,on=>s.WallpaperPauseLocked=on)),
             CardRow("Only on the covered screen¦wallpaper","The other monitor keeps moving.¦wallpaper",GestureSwitch("Pause only the covered display",s.WallpaperPausePerMonitor,on=>s.WallpaperPausePerMonitor=on)),
             CardRow("Clear the wallpaper cache¦wallpaper","",StartPill("Clear wallpaper cache","Clear¦wallpaper",()=>{cleared.Visibility=Visibility.Visible;Accessibility.Announce(cleared,clear());})),cleared);
-        var busy=RareSettings("Rare wallpaper pause settings","Rare settings: when the computer is busy",PageCard(null,
+        var busy=RareSettings("Rare wallpaper pause settings","1 rare setting: when the computer is busy",PageCard(null,
             CardRow("When the computer is busy¦wallpaper","The pause ends as soon as the load drops.¦wallpaper",StartChoice("Pause when the computer is busy",
                 Settings.WallpaperBusyChoices.Select(percent=>percent==0?Localization.Text("Never"):Localization.Format("CPU or GPU above {0}%",percent)).ToArray(),
                 Math.Max(0,Array.IndexOf(Settings.WallpaperBusyChoices,s.WallpaperPauseBusy)),index=>s.WallpaperPauseBusy=Settings.WallpaperBusyChoices[index]))));
@@ -424,7 +424,7 @@ public sealed partial class SettingsWindow
                 s.WallpaperRememberManagerTab=index==0;
                 if(index>0)s.WallpaperManagerHomeTab=index==2?"workshop":"collection";
             }))));
-        var rare=RareSettings("Rare wallpaper settings","Rare settings: kind of depth, battery, screens",
+        var rare=RareSettings("Rare wallpaper settings","3 rare settings: kind of depth, battery, screens",
             PageCard("Kind of depth¦wallpaper",motion,CardRow("Stand still on battery¦wallpaper","",GestureSwitch("Pause parallax on battery power",s.WallpaperParallaxPauseBattery,on=>s.WallpaperParallaxPauseBattery=on)),
                 CardNote("Works for pictures placed with “Fill” or “Stretch”. Videos and scenes keep their own movement.¦wallpaper")),
             PageCard(null,CardRow("Find the screens again¦wallpaper","If a monitor was connected and is not in the list.¦wallpaper",StartPill("Refresh displays","Find¦wallpaper",refreshDisplays))));

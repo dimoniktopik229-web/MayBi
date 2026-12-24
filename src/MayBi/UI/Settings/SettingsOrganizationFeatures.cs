@@ -49,7 +49,7 @@ public sealed partial class SettingsWindow
         if(app.Notifications.PersistenceError.Length>0)notices.Add(CardNote(app.Notifications.PersistenceError));
         page.Children.Add(TaggedCard("Saved notification history",PageCard("Notifications¦history",notices.ToArray())));
         Rows();
-        page.Children.Add(RareSettings("Rare history settings","Rare settings: clear one by one, download manager, PC status",PageCard(null,
+        page.Children.Add(RareSettings("Rare history settings","5 rare settings: clear one by one, download manager, PC status",PageCard(null,
             CardRow("Erase only the actions¦history","",StartPill("Clear local activity history","Clear¦history",()=>{app.Tools?.LocalJournal.Clear();measure();Accessibility.Announce(status,Localization.Text("History cleared"));})),
             CardRow("Erase only the notifications¦history","",StartPill("Clear MayBi notification history","Clear¦history",()=>{app.Notifications.ClearHistory();measure();Accessibility.Announce(status,Localization.Text("History cleared"));})),
             CardRow("All notifications¦history","",StartPill("Open notifications","Open¦history",app.OpenNotifications)),

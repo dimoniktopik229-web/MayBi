@@ -60,7 +60,7 @@ public sealed partial class SettingsWindow
                 "Game"=>"Paused now: a game is running.","Fullscreen"=>"Paused now: an app fills the screen.","Battery"=>"Paused now: running on battery.",
                 "Motion"=>"Paused now: animations are turned off in Windows.","Contrast"=>"Paused now: high contrast is on.",_=>"Paused now."
             }));
-        var rare=RareSettings("Rare settings of soft windows","Rare settings: kind of motion, strength, when windows keep still",
+        var rare=RareSettings("Rare settings of soft windows","6 rare settings: kind of motion, strength, when windows keep still",
             PageCard(null,CardRow("Kind of motion¦motion","",kinds),about,edges,
                 CardRow("Strength¦motion","",TrackNumber("Motion strength",nameof(Settings.WindowMotionStrength),s.WindowMotionStrength,25,200,100," %",value=>{s.WindowMotionStrength=(int)value;Preview();},5)),
                 CardRow("Springiness¦motion","",TrackNumber("Springiness",nameof(Settings.WindowMotionBounce),s.WindowMotionBounce,0,100,50," %",value=>{s.WindowMotionBounce=(int)value;Preview();},5)),

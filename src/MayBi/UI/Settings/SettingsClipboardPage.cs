@@ -45,7 +45,7 @@ public sealed partial class SettingsWindow
             CardBlock("From these programs¦clipboard","",ProgramChips("Add a program whose copies are not kept",s.ClipboardExcludedApps,
                 shortcut=>shortcut.AppId!=null?null:WorkspaceService.MatchExecutable(shortcut.Target),program=>(ProgramTitle(program),new Shortcut{Name=ProgramTitle(program),Target=program}))))));
         int[] minutes=[5,10,30];
-        page.Children.Add(RareSettings("Rare clipboard settings","Rare settings: temporary clipboard",PageCard("Temporary clipboard",
+        page.Children.Add(RareSettings("Rare clipboard settings","2 rare settings: temporary clipboard",PageCard("Temporary clipboard",
             CardRow("How long it lasts¦clipboard","Copies made in this mode are removed from MayBi afterwards.",StartChoice("Temporary clipboard duration",minutes.Select(n=>Localization.Format("{0} min",n)).ToArray(),
                 Array.IndexOf(minutes,ProductivityService.TemporaryMinutes(s.ClipboardTemporaryMinutes)),index=>s.ClipboardTemporaryMinutes=minutes[index])),
             CardRow("End when Windows is locked¦clipboard","",GestureSwitch("End temporary clipboard on Windows lock",s.ClipboardTemporaryClearOnLock,value=>s.ClipboardTemporaryClearOnLock=value)))));

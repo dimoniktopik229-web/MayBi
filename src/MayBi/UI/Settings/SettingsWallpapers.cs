@@ -1196,7 +1196,7 @@ public sealed partial class SettingsWindow
 
         // ---- Workshop
         var workshop=new StackPanel{Children={WallpaperPublicCatalogControls(workshopInput,ImportWorkshopDownload,cancellation.Token,manager),
-            RareSettings("Workshop downloads and import","Rare settings: add by a link or from a folder",PageCard(null,engineBody))}};
+            RareSettings("Workshop downloads and import","2 rare settings: add by a link or from a folder",PageCard(null,engineBody))}};
 
         // ---- Lock screen
         var lockChip=new Border{Child=new StackPanel{Orientation=Orientation.Horizontal,Children={
@@ -1254,7 +1254,7 @@ public sealed partial class SettingsWindow
         var idle=new[]{0,1,2,3,5,10,15,20,30,45,60}.Append(preferences.WallpaperLiveLockIdleMinutes).Distinct().Order().ToArray();
         lockAuthorArea.Children.Add(hideSceneClock);
         lockSettings.Children.Add(lockHints);lockSettings.Children.Add(lockWhat);lockSettings.Children.Add(lockLive);lockSettings.Children.Add(lockPicture);
-        lockSettings.Children.Add(RareSettings("Rare lock screen settings","Rare settings: MayBi’s own lock screen, what the preview shows",
+        lockSettings.Children.Add(RareSettings("Rare lock screen settings","7 rare settings: MayBi’s own lock screen, what the preview shows",
             PageCard("Own lock screen¦wallpaper",
                 CardRow("MayBi’s own lock screen¦wallpaper","Full-screen, used while the wallpaper is not “As on the desktop”.¦wallpaper",GestureSwitch("Live lock screen",preferences.WallpaperLiveLockEnabled,on=>preferences.WallpaperLiveLockEnabled=on)),
                 CardRow("Show by itself¦wallpaper","After this time without the mouse and keyboard. Not over a film or a game.¦wallpaper",StartChoice("Show after inactivity",

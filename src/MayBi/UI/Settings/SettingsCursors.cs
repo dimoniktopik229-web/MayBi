@@ -143,7 +143,7 @@ public sealed partial class SettingsWindow
         {
             PageCard("Sets¦cursors",CardBlock("16 sets and your own","Point at a set and the real pointer turns into it. The sets are open and free.",gallery)),
             PageCard("The whole chosen set¦cursors",CardRow(new StackPanel{Children={RowHeading(RowBadge("Every state of the cursor"),RowTitle(Localization.Format("{0}: every state",CursorTitle(s))),"What Windows shows at different moments."),states}})),
-            RareSettings("Shapes drawn by MayBi","Shapes drawn by MayBi: 7 shapes and 13 colors",PageCard(null,CardBlock("Shape¦cursors","Drawn by MayBi, any of them in any color.",shapes),colors))
+            RareSettings("Shapes drawn by MayBi","2 rare settings: the shape drawn by MayBi and its color",PageCard(null,CardBlock("Shape¦cursors","Drawn by MayBi, any of them in any color.",shapes),colors))
         }};
 
         // ---- Own files: any state may have its own picture, the rest stay as in Windows
