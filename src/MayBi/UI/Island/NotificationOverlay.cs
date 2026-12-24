@@ -193,7 +193,7 @@ public sealed partial class OverlayWindow
             string summary=Localization.Format("Extract {0}\nFiles: {1} · {2:0.0} MiB\nTo a new folder: {3}",Path.GetFileName(path),archive.Entries,archive.UnpackedBytes/1048576d,destination);
             if(MessageBox.Show(summary,Localization.Text("Extract ZIP…"),MessageBoxButton.OKCancel,MessageBoxImage.Question,MessageBoxResult.Cancel)!=MessageBoxResult.OK)return;
             string output=await System.Threading.Tasks.Task.Run(()=>DownloadArchive.ExtractCopy(path,parent,archive));
-            app.Notify(Localization.Text("ZIP extracted"),output);
+            app.Inform(Localization.Text("ZIP extracted"),output);
         }
         catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.ComponentModel.Win32Exception)
         {app.Store.Log(ex);app.Notify(Localization.Text("Could not extract ZIP"),ex.Message);}
