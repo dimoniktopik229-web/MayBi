@@ -15,6 +15,8 @@ internal static class LiveLockPreviewDiagnostics
     internal static async Task Run(App app,string directory,Action<string,bool> check)
     {
         Directory.CreateDirectory(directory);
+        // The mockup is in Russian.
+        app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);
         var art=new DrawingImage(new GeometryDrawing(new LinearGradientBrush(Colors.SteelBlue,Colors.Coral,90),null,new RectangleGeometry(new Rect(0,0,66,66))));art.Freeze();
         var song=new LiveLockMusic("Северный ветер","Тихий океан",art,true,.38);
         var now=new LiveLockReadings(new DateTime(2026,12,24,12,30,0),"snow","\u22121°, к вечеру снег","18:00 Созвон с командой",song);

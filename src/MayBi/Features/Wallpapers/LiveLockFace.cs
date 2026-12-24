@@ -130,7 +130,7 @@ internal sealed class LiveLockFace:Grid
         var keys=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         Button Key(Path glyph,double size,string name,string action)
         {
-            var button=new Button{Content=Icon(glyph,size),Background=Brushes.Transparent,BorderThickness=new(0),Padding=new(6.5,10,6.5,10),Focusable=false,Cursor=Cursors.Hand,
+            var button=new Button{Content=Icon(glyph,size),Background=Brushes.Transparent,BorderThickness=new(0),Margin=new(0),MinWidth=0,MinHeight=0,Padding=new(6.5,10,6.5,10),Focusable=false,Cursor=Cursors.Hand,
                 Template=(ControlTemplate)System.Windows.Markup.XamlReader.Parse("<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'><Border Background='{TemplateBinding Background}' Padding='{TemplateBinding Padding}'><ContentPresenter/></Border></ControlTemplate>")};
             AutomationProperties.SetName(button,Localization.Text(name));button.Click+=(_,_)=>command?.Invoke(action);return button;
         }
