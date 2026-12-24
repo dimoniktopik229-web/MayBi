@@ -49,6 +49,14 @@ internal static class ThemePalette
     internal static SolidColorBrush LiveAccentBrush(ThemeSurface surface, Settings? settings = null) =>
         TrackColorDriver.Brush(surface, settings) ?? AccentBrush(surface, settings);
 
+    // Every progress line of the island and its capsules: one soft blue until the person picks an accent
+    // for the island or turns on "Colors from music".
+    internal static readonly SolidColorBrush ProgressBlue = FrozenBrush(Color.FromRgb(0x7F, 0xC4, 0xFF));
+    internal static SolidColorBrush ProgressBrush(Settings settings) =>
+        TrackColorDriver.Brush(ThemeSurface.Island, settings) ??
+        (UsesDefault(ThemeSurface.Island, settings) ? ProgressBlue : AccentBrush(ThemeSurface.Island, settings));
+    private static SolidColorBrush FrozenBrush(Color color) { var brush = new SolidColorBrush(color); brush.Freeze(); return brush; }
+
     internal static bool FollowsMusic(ThemeSurface surface, Settings? settings = null) =>
         TrackColorDriver.Brush(surface, settings) != null;
 

@@ -35,6 +35,7 @@ public sealed partial class Settings
 
     private void NormalizePetProfiles()
     {
+        if(System.Array.IndexOf(SparkWeathers.Often,PetScreenWeatherOften)<0)PetScreenWeatherOften="Sometimes";
         var profiles=new Dictionary<string,PetPreferenceProfile>(StringComparer.Ordinal);
         if(PetProfiles!=null)
             foreach(var id in PetCharacters.Ids)
@@ -61,7 +62,7 @@ public sealed partial class Settings
     internal void ResetCurrentPetPreferences()
     {
         SetPetPreferences(new());
-        if(PetCharacter=="Spark"){PetSparkFollowPointer=PetSparkIdleMotion=PetEyesFollowEvents=PetScreenCounts=true;ResetSparkAccessories();}
+        if(PetCharacter=="Spark"){PetSparkFollowPointer=PetSparkIdleMotion=PetEyesFollowEvents=PetScreenCounts=PetScreenWeather=PetScreenForecast=true;PetScreenWeatherOften="Sometimes";ResetSparkAccessories();}
     }
 
     internal Settings CopyForPetPreview()
