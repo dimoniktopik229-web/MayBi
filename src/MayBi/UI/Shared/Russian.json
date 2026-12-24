@@ -6601,6 +6601,7 @@
   "Translation provider": "Провайдер перевода",
   "Translation target language": "Язык перевода",
   "Translated text": "Переведённый текст",
+  "The model returned no translation.": "Модель не вернула перевод.",
   "Configure a text provider in assistant settings first.": "Сначала настройте текстового провайдера в настройках помощника.",
   "Translation is optional. No text is sent automatically.": "Перевод необязателен. Текст не отправляется автоматически.",
   "Translate": "Перевести",

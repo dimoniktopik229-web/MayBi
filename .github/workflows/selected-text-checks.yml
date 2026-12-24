@@ -1,0 +1,34 @@
+name: Selected text checks
+
+# Reads and replaces selected text in real windows and in Edge, and checks that the clipboard comes back.
+on:
+  pull_request:
+    paths:
+      - 'src/MayBi/Features/SelectedText/**'
+      - 'tools/SelectedTextTests/**'
+      - '.github/workflows/selected-text-checks.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: selected-text-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Check real programs
+        shell: pwsh
+        run: |
+          dotnet run --project tools/SelectedTextTests/SelectedTextTests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'A selected text check failed.' }
