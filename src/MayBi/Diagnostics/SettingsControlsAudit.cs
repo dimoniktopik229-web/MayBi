@@ -334,7 +334,7 @@ internal static class SettingsControlsAudit
                     // The open language list lives in its own popup, so it gets its own picture (mockup mk53-lang).
                     window.OpenCategory(id);await Task.Delay(300);window.UpdateLayout();
                     if(tabs.Length>1){Diagnostics.Descendants(window).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)==tabs[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(300);window.UpdateLayout();}
-                    var language=Diagnostics.Descendants(window).OfType<ComboBox>().First(box=>System.Windows.Automation.AutomationProperties.GetAutomationId(box)=="language");
+                    var language=Diagnostics.Descendants(window).OfType<ComboBox>().First(box=>System.Windows.Automation.AutomationProperties.GetAutomationId(box)=="general-control:language");
                     language.IsDropDownOpen=true;await Task.Delay(400);
                     var list=(FrameworkElement)((System.Windows.Controls.Primitives.Popup)language.Template.FindName("PART_Popup",language)).Child;
                     var picture=new RenderTargetBitmap((int)list.ActualWidth,(int)list.ActualHeight,96,96,PixelFormats.Pbgra32);picture.Render(list);
