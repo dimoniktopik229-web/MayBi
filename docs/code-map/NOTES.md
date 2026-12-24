@@ -11,3 +11,5 @@
 - Оконные игры и игровой режим ставят живые обои на паузу своим ключом `WallpaperPauseGames`; старый профиль берёт его значение из `WallpaperPauseFullscreen` (`WallpaperSettings.cs`).
 - Свойства сцены на лету: MayBi задаёт `MAYBI_SCENE_LIVE`, движок отвечает в stderr «MayBi live: applied/reload N»; часть движка лежит в `tools/workshop-scene-live/patches/`, до новой пре-версии движка сцена перезапускается, как раньше.
 - Порядок, стопка и средняя кнопка MayStage: у экрана свой выбор в `MayDockDisplayProfile` (null = общий); читать и писать только через `MayStagePolicy.Order/Stacks/MiddleClick` и `Set…` (`MayStageSettings.cs`).
+- Клавиша Win (`StartKeyHook.cs`): Windows молча снимает перехват, поэтому раз в 5 секунд он ставится заново, если ввод на ПК был, а перехват молчал (`NeedsRenewal`). Клавиши сочетаний берутся из `WindowsShellHotkeyPolicy.Keys` (без F12, её Windows держит для отладчиков).
+- «Тихо до …» на закрытом острове (`IdleDock.cs`, `RefreshQuietMark`) встаёт на место часов, только пока остров свободен; время конца считает `NotificationPolicy.QuietUntil`. Ключ текста общий со страницей «Уведомления».

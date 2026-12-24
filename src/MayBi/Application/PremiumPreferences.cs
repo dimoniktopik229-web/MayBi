@@ -46,6 +46,16 @@ internal static class PremiumPreferences
 
 internal static class NotificationPolicy
 {
+    // When the silence ends by itself: the end of the quiet hours or of a pause, whichever comes later.
+    // Null while nothing is quiet or a mode (a game, a film) keeps it quiet without a known end.
+    internal static DateTime? QuietUntil(Settings s,DateTimeOffset now)
+    {
+        var local=now.ToLocalTime().DateTime;DateTime? end=null;
+        if(s.QuietHours&&s.QuietStart!=s.QuietEnd&&(s.QuietStart<s.QuietEnd?local.Hour>=s.QuietStart&&local.Hour<s.QuietEnd:local.Hour>=s.QuietStart||local.Hour<s.QuietEnd))
+            end=local.Date.AddDays(local.Hour<s.QuietEnd?0:1).AddHours(s.QuietEnd);
+        if(s.NotificationsSnoozedUntil is {} pause&&pause>now&&(end==null||pause.ToLocalTime().DateTime>end))end=pause.ToLocalTime().DateTime;
+        return end;
+    }
     internal static bool Quiet(Settings s,DateTimeOffset now)
     {
         if(s.ModeQuietNotifications||s.VideoModeEnabled&&s.VideoQuietNotifications)return true;
