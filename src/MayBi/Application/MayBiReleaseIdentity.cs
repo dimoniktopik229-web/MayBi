@@ -20,7 +20,7 @@ internal sealed record MayBiReleaseIdentity(string Repository)
     internal Uri LatestPage=>new("https://github.com/"+Repository+"/releases/latest");
     internal static MayBiReleaseIdentity? TryCreate(string? repository)
     {
-        if(repository==null || !Regex.IsMatch(repository,@"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$") || repository.Equals("BillyNabil/nabyscape",StringComparison.OrdinalIgnoreCase))return null;
+        if(repository==null || !Regex.IsMatch(repository,@"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"))return null;
         return new(repository);
     }
     internal MayBiRelease? Parse(string json,Version installed)

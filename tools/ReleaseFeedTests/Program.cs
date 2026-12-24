@@ -2,12 +2,12 @@ using MayBi;
 using System.Text.Json;
 static void Assert(bool value) { if(!value) throw new Exception("Release feed assertion failed"); }
 Assert(MayBiReleaseIdentity.TryCreate("someone/MayBi")?.Endpoint.AbsoluteUri=="https://api.github.com/repos/someone/MayBi/releases/latest");
-foreach(var invalid in new[]{"", "BillyNabil/nabyscape", "BILLYNABIL/NABYSCAPE", "https://github.com/a/b", "../MayBi", "a/b/c", "a/b?x"}) Assert(MayBiReleaseIdentity.TryCreate(invalid)==null);
+foreach(var invalid in new[]{"", "https://github.com/a/b", "../MayBi", "a/b/c", "a/b?x"}) Assert(MayBiReleaseIdentity.TryCreate(invalid)==null);
 var feed=MayBiReleaseIdentity.TryCreate("someone/MayBi")!;
 string Release(string url="https://github.com/someone/MayBi/releases/tag/v3.0.0",bool prerelease=false,bool draft=false,string tag="v3.0.0")=>JsonSerializer.Serialize(new {tag_name=tag,html_url=url,prerelease,draft});
 Assert(feed.Parse(Release(),new(2,0,0))?.Version==new Version(3,0,0));
 Assert(feed.Parse(Release(),new(3,0,0))==null);
-foreach(var json in new[]{Release("https://github.com/BillyNabil/nabyscape/releases/tag/v3.0.0"),Release("https://github.com/someone/MayBi/releases/tag/v3.0.0?x"),Release(prerelease:true),Release(draft:true),Release(tag:"v3.0.0-beta")}) {
+foreach(var json in new[]{Release("https://github.com/other/MayBi/releases/tag/v3.0.0"),Release("https://github.com/someone/MayBi/releases/tag/v3.0.0?x"),Release(prerelease:true),Release(draft:true),Release(tag:"v3.0.0-beta")}) {
 try {feed.Parse(json,new(2,0,0));throw new Exception("Untrusted release accepted");}catch(System.IO.InvalidDataException){}
 }
 Console.WriteLine("PASS release identity, upstream rejection, stable version comparison and release-page validation");
@@ -25,7 +25,7 @@ try {
 var goodHash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(new byte[]{1,2,3,4}));
 string WithAsset(string url="https://github.com/someone/MayBi/releases/download/v3.0.0/MayBi-win-x64-Setup.exe",string? digest=null,string name="MayBi-win-x64-Setup.exe",long size=4)=>JsonSerializer.Serialize(new {tag_name="v3.0.0",html_url="https://github.com/someone/MayBi/releases/tag/v3.0.0",draft=false,prerelease=false,assets=new[]{new {name,browser_download_url=url,size,digest=digest??"sha256:"+goodHash}}});
 Assert(feed.Parse(WithAsset(),new(2,0,0))?.Installer?.Size==4);
-foreach(var json in new[]{WithAsset(url:"https://github.com/BillyNabil/nabyscape/releases/download/v3.0.0/MayBi-win-x64-Setup.exe"),WithAsset(digest:"sha256:bad"),WithAsset(name:"MayBi-win-arm64-Setup.exe"),WithAsset(size:1024L*1024*1024+1)}) Assert(feed.Parse(json,new(2,0,0))?.Installer==null);
+foreach(var json in new[]{WithAsset(url:"https://github.com/other/MayBi/releases/download/v3.0.0/MayBi-win-x64-Setup.exe"),WithAsset(digest:"sha256:bad"),WithAsset(name:"MayBi-win-arm64-Setup.exe"),WithAsset(size:1024L*1024*1024+1)}) Assert(feed.Parse(json,new(2,0,0))?.Installer==null);
 Console.WriteLine("PASS installer exact asset identity, SHA256 digest and size bounds");
 string folder=Path.Combine(Path.GetTempPath(),"MayBi-download-test-"+Guid.NewGuid());
 try {
@@ -44,7 +44,7 @@ string rejectedFolder=Path.Combine(Path.GetTempPath(),"MayBi-download-reject-"+G
 try {
  var release=feed.Parse(WithAsset(),new(2,0,0))!;
  try {await MayBiReleaseDownload.Download(feed,release,rejectedFolder,(_,_)=>{},(_,_)=>{},new RedirectInstallerTransport("https://evil.example/setup.exe"));throw new InvalidOperationException("Untrusted redirect accepted");}catch(InvalidOperationException){throw;}catch(System.IO.InvalidDataException){}
- var forged=release with {Installer=new(new Uri("https://github.com/BillyNabil/nabyscape/releases/download/v3.0.0/MayBi-win-x64-Setup.exe"),4,goodHash)};
+ var forged=release with {Installer=new(new Uri("https://github.com/other/MayBi/releases/download/v3.0.0/MayBi-win-x64-Setup.exe"),4,goodHash)};
  var network=new InstallerTransport(new byte[]{1,2,3,4});
  try {await MayBiReleaseDownload.Download(feed,forged,rejectedFolder,(_,_)=>{},(_,_)=>{},network);throw new InvalidOperationException("Forged identity accepted");}catch(InvalidOperationException){throw;}catch(System.IO.InvalidDataException){}
  Assert(network.Calls==0);
