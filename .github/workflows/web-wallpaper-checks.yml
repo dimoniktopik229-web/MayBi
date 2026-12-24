@@ -45,7 +45,7 @@ jobs:
             Write-Output "$mode exit: $($p.ExitCode)"
             $report = @(Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue)
             $report
-            Get-Content (Join-Path $out 'link-live-notes.txt') -ErrorAction SilentlyContinue
+            Get-Content (Join-Path $out 'link-live-notes.txt'), (Join-Path $out 'web-wallpaper-ipc-evidence.json') -ErrorAction SilentlyContinue
             if ($report.Count -eq 0 -or ($report -match '^FAIL')) { $failed = $true }
           }
           if ($failed) { throw 'A web wallpaper check failed.' }

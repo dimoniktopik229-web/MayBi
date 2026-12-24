@@ -95,6 +95,8 @@ internal sealed class DesktopWebWallpaper:IWebWallpaperSurface
             await responses;
         }
         catch(OperationCanceledException) when(disposed){}
+        // A busy computer, for example right after signing in: a site is simply tried again.
+        catch(OperationCanceledException) when(link!=null&&!ready){Fail(new WallpaperLinkException("Timeout"));}
         catch(Exception ex){Fail(ex);}
     }
     private async Task ReadResponses(StreamReader reader)

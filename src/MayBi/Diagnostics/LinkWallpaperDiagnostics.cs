@@ -30,17 +30,19 @@ internal static class LinkWallpaperDiagnostics
             for(var until=DateTime.UtcNow.AddMilliseconds(milliseconds);DateTime.UtcNow<until;await Task.Delay(50))if(done())return true;
             return done();
         }
+        Func<Exception?>? problem=null;
         async Task<(DesktopWebWallpaper Page,Func<Exception?> Failure)> Open(string address)
         {
             Exception? failure=null;
             var page=DesktopWebWallpaper.CreatePreview(WallpaperLink.Parse(address),profile,monitor,parent.Handle,error=>failure=error);
-            await Until(()=>page.Ready||failure!=null,50000);
+            await Until(()=>page.Ready||failure!=null,50000);problem=()=>failure;
             return(page,()=>failure);
         }
         async Task<Color[]> Picture(DesktopWebWallpaper page,string name)
         {
             string file=Path.Combine(directory,name+".jpg");
-            await page.CaptureAsync(file,default);
+            try{await page.CaptureAsync(file,default);}
+            catch(Exception error){check("Link picture "+name+": "+error.Message+" "+problem?.Invoke(),false);return[default,default];}
             using var stream=File.OpenRead(file);
             var bitmap=new FormatConvertedBitmap(BitmapDecoder.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad).Frames[0],PixelFormats.Bgra32,null,0);
             // The middle and the top edge.
@@ -62,7 +64,7 @@ internal static class LinkWallpaperDiagnostics
                 check("Link wallpaper shows the page's own colour "+colors[0],Near(colors[0],64,128,192));
                 await Task.Delay(1500);
                 check("Link wallpaper keeps the page away from this computer",site.Count("/secret")==0);
-                check("Link wallpaper opens no extra windows and stays on its site",site.Count("/popup")==0&&site.Count("/left")==0);
+                check("Link wallpaper opens no extra windows and reads no files",site.Count("/popup")==0&&site.Count("/file")==0);
                 page.ConfigureAppearance(.5,0);await Task.Delay(500);
                 colors=await Picture(page,"link-2-dimmed");
                 check("Link wallpaper brightness darkens the page "+colors[0],Near(colors[0],32,64,96));
@@ -76,8 +78,8 @@ internal static class LinkWallpaperDiagnostics
                 check($"Link wallpaper pause stops the page's timers ({pausedBeats}, embedded {pausedInner})",pausedBeats<=1&&pausedInner<=1);
                 colors=await Picture(page,"link-4-paused");
                 check("Link wallpaper keeps its picture while paused "+colors[0],Near(colors[0],32,64,96));
-                page.SetPaused(false);beats=site.Count("/beat");inner=site.Count("/inner");
-                check("Link wallpaper goes on after the pause",await Until(()=>site.Count("/beat")>beats+5&&site.Count("/inner")>inner+5));
+                await Task.Delay(4000);page.SetPaused(false);await Task.Delay(500);beats=site.Count("/beat");inner=site.Count("/inner");
+                check("Link wallpaper goes on after the pause and stays on its site",await Until(()=>site.Count("/beat")>beats+5&&site.Count("/inner")>inner+5));
                 int loads=site.Count("/page");site.Reload=true;await Until(()=>site.Count("/page")>loads);site.Reload=false;await Task.Delay(1500);
                 colors=await Picture(page,"link-5-reloaded");
                 check("Link wallpaper keeps its look when the page reloads itself "+colors[0],Near(colors[0],32,64,96));
@@ -91,6 +93,8 @@ internal static class LinkWallpaperDiagnostics
         int closed;using(var free=new TcpListener(IPAddress.Loopback,0)){free.Start();closed=((IPEndPoint)free.LocalEndpoint).Port;free.Stop();}
         (page,failed)=await Open("http://localhost:"+closed+"/");
         using(page)check("Link wallpaper waits for a site that does not answer: "+(failed() as WallpaperLinkException)?.Reason,failed() is WallpaperLinkException{Temporary:true});
+        (page,failed)=await Open(site.Address+"broken.webm");
+        using(page)check("Link wallpaper refuses a damaged video: "+(failed() as WallpaperLinkException)?.Reason,failed() is WallpaperLinkException{Reason:"Video"});
         (page,failed)=await Open(site.Address+"sea.webm");
         using(page)
         {
@@ -151,6 +155,7 @@ internal static class LinkWallpaperDiagnostics
                     "/beat"=>("text/plain",Encoding.UTF8.GetBytes(Reload?"reload":"ok")),
                     "/inner"=>("text/plain",Encoding.UTF8.GetBytes("ok")),
                     "/sea.webm"=>("video/webm",Convert.FromBase64String(GreenVideo)),
+                    "/broken.webm"=>("video/webm",new byte[5000]),
                     _=>("",Array.Empty<byte>())
                 };
                 string status=type.Length==0?"404 Not Found":Down&&path=="/page"?"503 Service Unavailable":"200 OK";
@@ -169,7 +174,9 @@ internal static class LinkWallpaperDiagnostics
             fetch('http://127.0.0.1:PORT/secret',{mode:'no-cors'}).catch(()=>{});
             try{new WebSocket('ws://127.0.0.1:PORT/secret');}catch{}
             const image=new Image();image.src='http://127.0.0.1:PORT/secret';
-            setTimeout(()=>{window.open('/popup');alert('stop');location.href='http://127.0.0.1:PORT/left';},300);
+            fetch('file:///C:/Windows/win.ini').then(()=>fetch('/file')).catch(()=>{});
+            setTimeout(()=>{window.open('/popup');alert('stop');},300);
+            setTimeout(()=>{location.href='https://other.example/';},7000);
             </script>
             """;
     }

@@ -35,7 +35,7 @@ internal static class WallpaperLinkTests
             foreach(string host in new[]{"localhost","127.*.*.*","192.168.*.*","10.*.*.*","172.16.*.*","172.31.*.*","::1"})Assert(rules.Contains("MAP "+host+" ~NOTFOUND"),"A page can reach "+host);
             Assert(!rules.Contains("172.32.")&&LinkPolicy.ResolverRules(new("http://192.168.1.5:8123/")).StartsWith("EXCLUDE 192.168.1.5, ",StringComparison.Ordinal),"The user's own address was closed.");
             var here=new Uri("https://a.example/live");
-            Assert(LinkPolicy.MayNavigate("https://b.example/",null)&&LinkPolicy.MayNavigate("https://a.example/live?2",here)&&!LinkPolicy.MayNavigate("https://b.example/",here)&&!LinkPolicy.MayNavigate("file:///C:/",null)&&!LinkPolicy.MayNavigate("about:blank",here),"A page may leave its site.");
+            Assert(LinkPolicy.MayNavigate("https://b.example/",null)&&LinkPolicy.MayNavigate("https://a.example/live?2",here)&&LinkPolicy.MayNavigate("https://www.a.example/",here)&&!LinkPolicy.MayNavigate("https://b.example/",here)&&!LinkPolicy.MayNavigate("https://nota.example/",here)&&!LinkPolicy.MayNavigate("file:///C:/",null)&&!LinkPolicy.MayNavigate("about:blank",here),"A page may leave its site.");
             Assert(LinkPolicy.Temporary("Disconnected")&&LinkPolicy.Temporary("HTTP 503")&&!LinkPolicy.Temporary("HTTP 404")&&!LinkPolicy.Temporary("CertificateIsInvalid"),"Lasting and passing failures were mixed up.");
         });
         test("A link becomes a library wallpaper with the usual pauses, sound and recovery",()=>
@@ -64,7 +64,8 @@ internal static class WallpaperLinkTests
         {
             using var files=new WallpaperTests.Fixture();
             var settings=new Settings{WallpaperPauseFullscreen=false,WallpaperPauseMaximized=false,WallpaperPauseGames=false};
-            var entry=Link("https://clouds.example/live");settings.WallpaperLibrary.Add(entry);
+            string picture=Path.Combine(files.Directory,"site.png");File.WriteAllBytes(picture,Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
+            var entry=Link("https://clouds.example/live",picture);settings.WallpaperLibrary.Add(entry);
             var desktop=new WallpaperTests.FakeDesktop();var logged=new List<Exception>();
             using var manager=new WallpaperController(settings,logged.Add,desktop,runtimeStatusPath:Path.Combine(files.Directory,"wallpaper-runtime.json"));
             var now=new DateTime(2026,1,1,0,0,0,DateTimeKind.Utc);manager.Clock=()=>now;
@@ -79,7 +80,10 @@ internal static class WallpaperLinkTests
                 Wait(WallpaperController.SiteDelays[^1]);Assert(desktop.Web.Count==i+2,"The site was not tried again.");
             }
             Assert(logged.Count==1,"Every try was written to the log.");
+            Assert(desktop.Covers.Count==1,"The site's picture was not shown once while waiting: "+desktop.Covers.Count);
             Lose("Timeout");desktop.Network=false;int tries=desktop.Web.Count;
+            desktop.Displays[0]=desktop.Displays[0] with{Bounds=new(0,0,1280,720)};manager.RefreshDisplays();
+            Assert(desktop.Covers.Count==2&&manager.Recovering,"The picture did not follow the new screen size.");
             for(int i=0;i<20;i++)Wait(TimeSpan.FromMinutes(1));
             Assert(desktop.Web.Count==tries,"A browser was started without any network.");
             desktop.Network=true;Wait(TimeSpan.FromMinutes(1));Assert(desktop.Web.Count==tries+1,"The site did not come back with the network.");
@@ -129,6 +133,8 @@ internal static class WallpaperLinkTests
             Assert(Strip()=="*Site,b,a"&&desktop.Web.Last() is {Volume:.3,Brightness:.8,Blur:2},"The site came back without its look: "+Strip());
             manager.PutBack(a,left);Assert(desktop.Videos.Last() is {Placement:"Fit",Volume:.5,Brightness:.6,Speed:1.25}&&settings.WallpaperRecent.Count==3,"The video came back without its look or twice.");
             manager.Apply(b,[desktop.Displays[1]],"Fill",0);Assert(Strip()=="*a,*b,Site","Two displays are not both current: "+Strip());
+            File.Delete(a.Path);bool lost=false;try{manager.PutBack(a,left);}catch(FileNotFoundException){lost=true;}
+            Assert(lost&&!desktop.Videos.Last(v=>v.Placement=="Fit").Disposed&&Strip()=="*a,*b,Site","A deleted file took the present wallpaper away.");
             manager.ClearRecent();Assert(Strip()=="*a,*b","Clearing kept old wallpapers or lost the ones on the screens: "+Strip());
             manager.Stop();Assert(Strip()=="a,b","A stopped video still counts as shown.");
             manager.Remove(b);Assert(Strip()=="a","A removed wallpaper stayed in the strip.");

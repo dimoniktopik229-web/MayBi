@@ -46,7 +46,7 @@ internal sealed class WallpaperController:IDisposable
     private readonly Dictionary<string,List<DateTime>> recoveryHistory=new(StringComparer.OrdinalIgnoreCase);
     private readonly List<Retiring> retiring=new();
     // Linked sites that do not answer: how often they were tried, and their picture shown meanwhile.
-    private readonly Dictionary<string,(int Attempts,IDisposable? Cover)> waitingSites=new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string,(int Attempts,IDisposable? Cover,WallpaperMonitor Monitor)> waitingSites=new(StringComparer.OrdinalIgnoreCase);
     internal static readonly TimeSpan[] SiteDelays={TimeSpan.FromSeconds(10),TimeSpan.FromSeconds(30),TimeSpan.FromMinutes(1),TimeSpan.FromMinutes(2),TimeSpan.FromMinutes(5)};
     internal const string WaitingSiteStatus="The site is not answering. MayBi will try again.";
     // Displays with a saved live wallpaper that are switched off or unplugged. The wallpaper opens
@@ -574,17 +574,17 @@ internal sealed class WallpaperController:IDisposable
     {
         var saved=settings.WallpaperAssignments.FirstOrDefault(a=>a.Monitor.Equals(monitor.Id,StringComparison.OrdinalIgnoreCase)&&a.EntryId==entry.Id);
         if(saved==null||!settings.WallpaperEnabled)return false;
-        var (attempts,cover)=waitingSites.GetValueOrDefault(monitor.Id);
-        if(attempts==0)
-        {
-            log(error);
-            if(WallpaperLibraryService.HasCover(entry))
-                try{cover=desktop.ShowCover(entry.PreviewPath,monitor,saved.Placement);}catch(Exception ex){log(ex);}
-        }
-        waitingSites[monitor.Id]=(attempts+1,cover);
+        var (attempts,cover,_)=waitingSites.GetValueOrDefault(monitor.Id);
+        if(attempts==0){log(error);cover=SitePicture(entry,saved,monitor);}
+        waitingSites[monitor.Id]=(attempts+1,cover,monitor);
         recoveries[monitor.Id]=new(entry,saved,Clock()+SiteDelays[Math.Min(attempts,SiteDelays.Length-1)]);
         Status=WaitingSiteStatus;ConfigureMonitoring();UpdatePlaybackStatus();WriteRuntimeStatus();Changed?.Invoke();
         return true;
+    }
+    private IDisposable? SitePicture(WallpaperEntry entry,WallpaperAssignment assignment,WallpaperMonitor monitor)
+    {
+        if(!WallpaperLibraryService.HasCover(entry))return null;
+        try{return desktop.ShowCover(entry.PreviewPath,monitor,assignment.Placement);}catch(Exception ex){log(ex);return null;}
     }
     private void SiteAnswered(string monitor){if(waitingSites.Remove(monitor,out var site))site.Cover?.Dispose();}
     private void RunRecoveries()
@@ -837,7 +837,16 @@ internal sealed class WallpaperController:IDisposable
             if(replacement==pair.Value.Monitor||alreadyPending.Contains(pair.Key)||sceneFailures.ContainsKey(pair.Key))continue;
             try{OpenVideo(pair.Value.Entry,pair.Value.Assignment,replacement);}catch(Exception ex){Fail(ex);}
         }
-        foreach(var id in waitingSites.Keys.Where(id=>!current.Any(m=>m.Id==id)).ToArray())SiteAnswered(id);
+        foreach(var (id,site) in waitingSites.ToArray())
+        {
+            var replacement=current.FirstOrDefault(m=>m.Id==id);
+            if(replacement==null)SiteAnswered(id);
+            else if(replacement!=site.Monitor&&recoveries.TryGetValue(id,out var waiting))
+            {
+                // The display changed its size or place, and the picture has to follow.
+                site.Cover?.Dispose();waitingSites[id]=(site.Attempts,SitePicture(waiting.Entry,waiting.Assignment,replacement),replacement);
+            }
+        }
         OpenReturned(current);
     }
     internal void Tick()

@@ -21,7 +21,8 @@ public sealed class WebWallpaperHost:IDisposable
     private readonly Dispatcher dispatcher;
     // Pages embedded in a linked page, such as a video player.
     private readonly List<CoreWebView2Frame> frames=new();
-    private bool disposed,opened,paused;
+    // Settled: the page has had its chance to send the visitor on, for example to its language version.
+    private bool disposed,opened,settled,paused;
     private double volume,brightness=1,blur;
     private string placement="Fill";
     private string? sessionDirectory;
@@ -126,7 +127,12 @@ public sealed class WebWallpaperHost:IDisposable
         core.LaunchingExternalUriScheme+=(_,e)=>e.Cancel=true;
         core.ServerCertificateErrorDetected+=(_,e)=>e.Action=CoreWebView2ServerCertificateErrorAction.Cancel;
         core.BasicAuthenticationRequested+=(_,e)=>e.Cancel=true;
-        core.ProcessFailed+=(_,e)=>Error?.Invoke("Web wallpaper process failed: "+e.ProcessFailedKind);
+        // The browser replaces its graphics, sound and network helpers by itself; the page goes on.
+        core.ProcessFailed+=(_,e)=>
+        {
+            if(e.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
+                Error?.Invoke("Web wallpaper process failed: "+e.ProcessFailedKind);
+        };
         // All injected code is fixed application code; JSON properties are values,
         // never interpolated as executable JavaScript or given host capabilities.
         await core.AddScriptToExecuteOnDocumentCreatedAsync(ControlScript);
@@ -141,7 +147,7 @@ public sealed class WebWallpaperHost:IDisposable
     private bool SameDocument(LocalProjectPolicy policy,string uri)=>Uri.TryCreate(uri,UriKind.Absolute,out var candidate)&&policy.IsLocalUri(uri)&&candidate.GetLeftPart(UriPartial.Path)==entry.GetLeftPart(UriPartial.Path)&&candidate.Query==entry.Query;
     private void PrepareLink(CoreWebView2 core)
     {
-        core.NavigationStarting+=(_,e)=>{if(!LinkPolicy.MayNavigate(e.Uri,opened&&!e.IsRedirected?new Uri(core.Source):null))e.Cancel=true;};
+        core.NavigationStarting+=(_,e)=>{if(!LinkPolicy.MayNavigate(e.Uri,settled&&!e.IsRedirected?new Uri(core.Source):null))e.Cancel=true;};
         core.FrameCreated+=(_,e)=>Track(e.Frame);
         // A page that reloads itself starts without the pause, sound and look chosen for it.
         core.DOMContentLoaded+=(_,_)=>{if(opened)_=Quietly(()=>core.ExecuteScriptAsync(StateScript(true)));};
@@ -172,10 +178,23 @@ public sealed class WebWallpaperHost:IDisposable
         {
             core.Navigate(LinkPolicy.YouTubeId(entry)==null?entry.AbsoluteUri:LocalProjectPolicy.Origin+"/player");
             await loaded.Task.WaitAsync(TimeSpan.FromSeconds(25),cancellationToken);opened=true;
+            if(!await PlayableAsync(core,cancellationToken))throw new IOException(LinkPolicy.FailurePrefix+"Video");
         }
         catch(TimeoutException){throw new IOException(LinkPolicy.FailurePrefix+"Timeout");}
         finally{core.NavigationCompleted-=Complete;core.DOMContentLoaded-=Parsed;core.DownloadStarting-=Download;}
         await EverywhereAsync(StateScript);
+        _=Task.Delay(5000,CancellationToken.None).ContinueWith(_=>settled=true,TaskScheduler.FromCurrentSynchronizationContext());
+    }
+    // A damaged or unknown video file opens as an empty black page and says so only in its player.
+    private static async Task<bool> PlayableAsync(CoreWebView2 core,CancellationToken cancellationToken)
+    {
+        for(int i=0;i<40;i++)
+        {
+            string state=await core.ExecuteScriptAsync("document.contentType.startsWith('video/')?(v=>!v||v.error?'broken':v.readyState>1?'ready':'loading')(document.querySelector('video')):'page'");
+            if(state!="\"loading\"")return state!="\"broken\"";
+            await Task.Delay(250,cancellationToken);
+        }
+        return true;
     }
     // The page moved on or stopped its own loading; what it shows stays.
     private static bool Interrupted(CoreWebView2WebErrorStatus status)=>status is CoreWebView2WebErrorStatus.OperationCanceled or CoreWebView2WebErrorStatus.ConnectionAborted;

@@ -19,7 +19,7 @@ internal static class WallpaperLink
 
 // A linked page did not open or stopped answering.
 internal sealed class WallpaperLinkException(string reason):IOException(Localization.Text(LinkPolicy.Temporary(reason)?"The site is not answering. Check the address and the internet connection.":
-    reason=="Download"?"This address downloads a file instead of showing a page.":"The site did not open. Check the address."))
+    reason switch{"Download"=>"This address downloads a file instead of showing a page.","Video"=>"This video cannot be played.",_=>"The site did not open. Check the address."}))
 {
     // Chromium's reason, without the address: it goes to the log.
     internal string Reason=>reason;

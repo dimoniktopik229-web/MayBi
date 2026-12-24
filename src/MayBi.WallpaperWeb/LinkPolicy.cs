@@ -56,10 +56,12 @@ public static partial class LinkPolicy
         return string.Join(", ",LocalHosts.Select(host=>"MAP "+host+" ~NOTFOUND").Prepend("EXCLUDE "+own));
     }
 
-    /// <summary>The page may reload itself or move within its own site; only the first load may be sent to another one.</summary>
+    /// <summary>The page may reload itself or move within its own site; only while it opens may it be sent to another one.</summary>
     public static bool MayNavigate(string address,Uri? current)=>
         Uri.TryCreate(address,UriKind.Absolute,out var target)&&target.Scheme is "https" or "http"&&
-        (current==null||target.Host.Equals(current.Host,StringComparison.OrdinalIgnoreCase));
+        (current==null||SameSite(target.Host,current.Host));
+    private static bool SameSite(string a,string b)=>a.Equals(b,StringComparison.OrdinalIgnoreCase)||
+        a.EndsWith("."+b,StringComparison.OrdinalIgnoreCase)||b.EndsWith("."+a,StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Failures that pass by themselves once the network or the site is back.</summary>
     public static bool Temporary(string reason)=>reason is "Timeout" or "ServerUnreachable" or "ConnectionAborted" or "ConnectionReset" or "Disconnected" or
