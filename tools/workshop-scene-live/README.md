@@ -36,7 +36,7 @@ renderer or scene script errors still fail playback explicitly.
 
 Live property changes also need the engine changes in
 `patches/0001-live-properties.patch` (`git apply -p1` in the source root, after
-the `scenehost-2.1.2-maybi.2` sources).
+the `scenehost-2.1.2-maybi.2` sources). The `scenehost-2.1.2-maybi.3` source archive already contains both patches.
 
 Build in the matching WPE Baker 2.1.2 full source archive. Extract into a path
 without spaces: FFmpeg's configure rejects whitespace. Follow upstream
