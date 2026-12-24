@@ -164,6 +164,11 @@ internal static class MayDockMenuLook
         var menu=new ContextMenu();ContextMenuMaterial.SetDock(menu,true);menu.Style=Get("MayDockMenu");
         if(width!=Width)menu.Width=width+MayDockMenuShadow.Space.Left+MayDockMenuShadow.Space.Right;return menu;
     }
+    // A card is one block: the row scroll bar would take its right edge, and its words use the font of the mockups.
+    internal static ContextMenu CardMenu()
+    {
+        var menu=Menu();ScrollViewer.SetVerticalScrollBarVisibility(menu,ScrollBarVisibility.Disabled);menu.FontFamily=IslandMockupStyle.Font;return menu;
+    }
     private static TextBlock Label(string text)=>new(){Text=text,TextTrimming=TextTrimming.CharacterEllipsis};
     private static void Dock(MenuItem item){ContextMenuMaterial.SetDock(item,true);item.Style=Get("MayDockMenuItem");}
     internal static MenuItem Row(string glyph,string text,Action? action=null,string iconBrush="DockMenuInk2",bool danger=false)
