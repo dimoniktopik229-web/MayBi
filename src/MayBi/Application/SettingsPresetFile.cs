@@ -38,7 +38,7 @@ internal static class SettingsPresetFile
         nameof(Settings.AlwaysTucked), nameof(Settings.ForcedHideMode), nameof(Settings.ForcedHideKinds), nameof(Settings.ForcedHideSurfaces), nameof(Settings.ForcedHidePass), nameof(Settings.TuckEdge), nameof(Settings.ClosedClockPosition),
         nameof(Settings.Clock24Hour), nameof(Settings.ClockSeconds), nameof(Settings.ShowDate),
         nameof(Settings.ClosedMediaIcon), nameof(Settings.ClosedMediaContent), nameof(Settings.BoldMediaTitle), nameof(Settings.BoldHeadings),
-        nameof(Settings.AlbumAccent), nameof(Settings.CoverAmbient), nameof(Settings.ClosedAmbient),
+        nameof(Settings.AlbumAccent), nameof(Settings.AlbumCoverBackdrop), nameof(Settings.CoverAmbient), nameof(Settings.ClosedAmbient),
         nameof(Settings.TrackColorsEnabled), nameof(Settings.TrackColorParts), nameof(Settings.TrackColorStrength), nameof(Settings.TrackColorSource), nameof(Settings.TrackColorStyle), nameof(Settings.TrackColorSpeed), nameof(Settings.TrackColorKeepWhenPaused),
         nameof(Settings.AmbientStrength), nameof(Settings.AmbientSpread), nameof(Settings.AmbientMotion), nameof(Settings.AmbientScope),
         nameof(Settings.AmbientWidgets), nameof(Settings.AmbientColorSource), nameof(Settings.AmbientCustomColor), nameof(Settings.AmbientSecondaryColor),
