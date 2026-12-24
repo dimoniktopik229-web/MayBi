@@ -46,6 +46,24 @@ internal sealed class ExternalNotificationSnapshot<T>(Func<T,uint> identity)
     }
 }
 
+// While Windows refuses to hand over notifications: ask less and less often, and write the
+// same error once an hour instead of on every attempt.
+internal sealed class ExternalNotificationRetry
+{
+    private int failures;
+    private string logged="";
+    private DateTimeOffset loggedAt;
+    internal TimeSpan Delay=>TimeSpan.FromMilliseconds(Math.Min(60000,1500*Math.Pow(2,Math.Min(failures,6))));
+    internal void Succeeded()=>failures=0;
+    // True when this error is worth a line in the log.
+    internal bool Failed(string error,DateTimeOffset now)
+    {
+        failures=Math.Min(failures+1,6);
+        if(error==logged&&now-loggedAt<TimeSpan.FromHours(1))return false;
+        logged=error;loggedAt=now;return true;
+    }
+}
+
 // Unpackaged apps can read Action Center but cannot subscribe to its change event
 // (0x80070490), so the watcher compares snapshots on a short timer while enabled.
 internal sealed class ExternalNotificationWatcher : IDisposable
@@ -53,6 +71,7 @@ internal sealed class ExternalNotificationWatcher : IDisposable
     private readonly DispatcherTimer timer=new(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(1500)};
     private readonly Action<Exception> log;
     private readonly ExternalNotificationSnapshot<UserNotification> seen=new(n=>n.Id);
+    private readonly ExternalNotificationRetry retry=new();
     private bool polling;
     private int idle;
     private void Pace(bool quiet){idle=quiet?Math.Min(idle+1,1000):0;var next=TimeSpan.FromMilliseconds(idle<20?1500:3000);if(timer.Interval!=next)timer.Interval=next;}
@@ -82,7 +101,7 @@ internal sealed class ExternalNotificationWatcher : IDisposable
     internal void Configure(bool enabled)
     {
         if(enabled==timer.IsEnabled)return;
-        seen.Reset();Pace(false);
+        seen.Reset();retry.Succeeded();Pace(false);
         if(enabled){timer.Start();_=Poll();}
         else{PublishCenter([]);timer.Stop();SetStatus("Off");}
     }
@@ -102,7 +121,7 @@ internal sealed class ExternalNotificationWatcher : IDisposable
             var list=await UserNotificationListener.Current.GetNotificationsAsync(NotificationKinds.Toast);
             if(!timer.IsEnabled)return;
             PublishCenter(list.Select(Sender).OfType<DockSender>().OrderBy(s=>s.Identity.Id).ToArray());
-            var fresh=seen.Observe(list);SetStatus("On");
+            var fresh=seen.Observe(list);SetStatus("On");retry.Succeeded();
             Pace(fresh.Count==0);
             if(fresh.Count==0)return;
             foreach(var item in fresh.OrderBy(n=>n.CreationTime))
@@ -112,7 +131,12 @@ internal sealed class ExternalNotificationWatcher : IDisposable
                 Arrived?.Invoke(toast);
             }
         }
-        catch(Exception ex){PublishCenter([]);SetStatus("Unavailable");log(ex);}
+        catch(Exception ex)
+        {
+            PublishCenter([]);SetStatus("Unavailable");
+            if(retry.Failed(ex.GetType().FullName+"|"+ex.HResult,DateTimeOffset.UtcNow))log(ex);
+            timer.Interval=retry.Delay;
+        }
         finally{polling=false;}
     }
     internal static ExternalToast? Read(UserNotification item)

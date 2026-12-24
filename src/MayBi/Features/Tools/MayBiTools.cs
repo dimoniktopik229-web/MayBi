@@ -51,9 +51,10 @@ internal sealed class MayBiActivityRegistry
     private long sequence;
     private MayBiActivity[]? ordered;
     private string[] cachedKinds=[],cachedEnabled=[];
+    private Dictionary<string,string> cachedPlaces=new();
     private bool manuallySelected;
     internal string FrontId {get;private set;}="";
-    internal static string Kind(string id)=>NamedTimerSchedule.IsTimer(id)?"timer":id.Contains("record",StringComparison.OrdinalIgnoreCase)?"record":id.Contains("power",StringComparison.OrdinalIgnoreCase)?"power":id.Contains("event",StringComparison.OrdinalIgnoreCase)?"event":id.Contains("phone",StringComparison.OrdinalIgnoreCase)||id.Contains("transfer",StringComparison.OrdinalIgnoreCase)?"transfer":id=="workspace-restore"?"workspace":"";
+    internal static string Kind(string id)=>id.StartsWith(ContentPlaces.Prefix,StringComparison.Ordinal)?id[ContentPlaces.Prefix.Length..].Split(':')[0]:NamedTimerSchedule.IsTimer(id)?"timer":id.Contains("record",StringComparison.OrdinalIgnoreCase)?"record":id.Contains("power",StringComparison.OrdinalIgnoreCase)?"power":id.Contains("event",StringComparison.OrdinalIgnoreCase)?"event":id.Contains("phone",StringComparison.OrdinalIgnoreCase)||id.Contains("transfer",StringComparison.OrdinalIgnoreCase)?"transfer":id=="workspace-restore"?"workspace":"";
     internal bool Publish(string id,string title,string icon,string value,string detail,Action open,Action? cancel,double? progress,ActivityTimerControls? timer=null,string? tooltip=null)
     {
         if(string.IsNullOrWhiteSpace(id)||id.Length>100)throw new ArgumentException("Activity ID is empty or too long.",nameof(id));
@@ -61,7 +62,8 @@ internal sealed class MayBiActivityRegistry
         var observation=new MayBiActivity(id,title??"",icon??"timer",value??"",detail??"",open,cancel,progress.HasValue&&double.IsFinite(progress.Value)?Math.Clamp(progress.Value,0,1):null,added?++sequence:previous!.Sequence,timer,tooltip);
         bool changed=observation!=previous;
         if(changed){entries[id]=observation;ordered=null;}
-        if(timer==null&&(added||FrontId.Length==0)&&!entries.Values.Any(activity=>activity.Timer!=null))
+        // Weather or battery never push a running recording aside: they wait for their turn in the chosen order.
+        if(timer==null&&!id.StartsWith(ContentPlaces.Prefix,StringComparison.Ordinal)&&(added||FrontId.Length==0)&&!entries.Values.Any(activity=>activity.Timer!=null))
         {FrontId=id;manuallySelected=false;}
         return changed;
     }
@@ -77,10 +79,28 @@ internal sealed class MayBiActivityRegistry
     internal MayBiActivity[] OrderedSnapshot(Settings s)
     {
         bool kindsChanged=!Matches(cachedKinds,s.ActivityKindOrder),enabledChanged=!Matches(cachedEnabled,s.ActivityEnabledKinds);
-        if(ordered!=null&&!kindsChanged&&!enabledChanged)return ordered;
+        bool placesChanged=cachedPlaces.Count!=s.ContentPlaces.Count||s.ContentPlaces.Any(place=>cachedPlaces.GetValueOrDefault(place.Key)!=place.Value);
+        if(ordered!=null&&!kindsChanged&&!enabledChanged&&!placesChanged)return ordered;
+        if(placesChanged)cachedPlaces=new(s.ContentPlaces);
         if(kindsChanged)cachedKinds=s.ActivityKindOrder.ToArray();if(enabledChanged)cachedEnabled=s.ActivityEnabledKinds.ToArray();
-        return ordered=entries.Values.Where(a=>a.Timer!=null||Kind(a.Id) is {Length:>0} kind&&s.ActivityEnabledKinds.Contains(kind))
-            .OrderBy(a=>a.Timer!=null?-1:s.ActivityKindOrder.IndexOf(Kind(a.Id))).ThenBy(a=>a.Timer?.Deadline??DateTimeOffset.MaxValue).ThenBy(a=>a.Sequence).ToArray();
+        return ordered=entries.Values.Where(a=>InCapsule(a,s))
+            .OrderBy(a=>a.Timer!=null?-1:Rank(a,s)).ThenBy(a=>a.Timer?.Deadline??DateTimeOffset.MaxValue).ThenBy(a=>a.Sequence).ToArray();
+    }
+    private static int Rank(MayBiActivity activity,Settings s){int index=s.ActivityKindOrder.IndexOf(Kind(activity.Id));return index<0?int.MaxValue:index;}
+    private static bool InCapsule(MayBiActivity activity,Settings s)=>NamedTimerSchedule.IsTimer(activity.Id)||activity.Timer!=null&&Kind(activity.Id)!="timer"
+        ?ContentPlaces.NamedTimersInCapsule(s):Kind(activity.Id) is {Length:>0} kind&&ContentPlaces.Of(s,kind)==ContentPlaces.Capsule;
+    // What the closed island shows of these, when the person sent the kind there. Calm kinds give way to music.
+    internal MayBiActivity? OnIsland(Settings s,bool calm)
+    {
+        MayBiActivity? best=null;
+        foreach(var activity in entries.Values)
+        {
+            string kind=Kind(activity.Id);
+            bool here=NamedTimerSchedule.IsTimer(activity.Id)?!calm&&!ContentPlaces.NamedTimersInCapsule(s)&&ContentPlaces.TimerOnIsland(s):
+                kind.Length>0&&!ContentPlaces.DrawnByIsland(kind)&&ContentPlaces.Calm(kind)==calm&&ContentPlaces.Of(s,kind)==ContentPlaces.Island;
+            if(here&&(best==null||(Rank(activity,s),activity.Sequence).CompareTo((Rank(best,s),best.Sequence))<0))best=activity;
+        }
+        return best;
     }
     // Preserve independent snapshots for callers that need an array of their own.
     internal MayBiActivity[] Ordered(Settings s)=>(MayBiActivity[])OrderedSnapshot(s).Clone();
@@ -321,5 +341,5 @@ internal sealed partial class MayBiTools : IDisposable
     private static TextBlock ToolText(string text,double size=12,bool muted=false)=>new(){Text=Localization.Text(text),FontSize=size,TextWrapping=TextWrapping.Wrap,Foreground=muted?MayFinderAppearance.Muted:MayFinderAppearance.Ink,Margin=new(0,3,0,5)};
     private static Button ToolButton(string text,Action action,bool authored=true){var button=authored?UI.CaptionButton(text,action):UI.Button(text,action);button.Background=MayFinderAppearance.Tile;button.Foreground=MayFinderAppearance.Ink;button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Margin=new(0,3,0,3);button.Padding=new(10,8,10,8);button.Tag=new CornerRadius(11);return button;}
     private static Border ToolCard(UIElement child)=>new(){Background=MayFinderAppearance.Tile,CornerRadius=new(14),Padding=new(11),Margin=new(0,4,0,7),Tag="ToolGroup",Child=child};
-    public void Dispose(){if(IsDisposed)return;IsDisposed=true;App.PowerTimer.Changed-=PowerActivityChanged;DisposeCustomWidgets();DisposeCaptureExpansion();DisposeModeFeatures();DisposeOrganizationFeatures();DisposeCaptureTools();DisposeDesktopTools();DisposeEventTools();DisposeWarningTools();Changed=null;}
+    public void Dispose(){if(IsDisposed)return;IsDisposed=true;App.PowerTimer.Changed-=PowerActivityChanged;DisposeContent();DisposeCustomWidgets();DisposeCaptureExpansion();DisposeModeFeatures();DisposeOrganizationFeatures();DisposeCaptureTools();DisposeDesktopTools();DisposeEventTools();DisposeWarningTools();Changed=null;}
 }
