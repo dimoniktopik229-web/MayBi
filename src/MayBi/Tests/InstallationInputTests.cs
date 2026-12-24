@@ -28,7 +28,7 @@ internal static class InstallationInputTests
                 var existing=store.Load<Settings>("settings");Check(!existing.LyricsEnabled && existing.NotificationDelivery=="Off");
             }
             finally{foreach(string file in Directory.GetFiles(root))File.Delete(file);Directory.Delete(root);}
-            Check(Installer.Uninstaller.Contains("Get-NabyDataRoots") && Installer.Uninstaller.Contains("Remove-NabySavedKeys") && Installer.Uninstaller.Contains("Also remove my data and downloaded ASR / TTS models"));
+            Check(Installer.Uninstaller.Contains("Get-MayBiDataRoots") && Installer.Uninstaller.Contains("Remove-MayBiSavedKeys") && Installer.Uninstaller.Contains("Also remove my data and downloaded ASR / TTS models"));
         });
         test("Selected wake microphone stream satisfies the real Windows Speech adapter without hardware",()=>
         {
