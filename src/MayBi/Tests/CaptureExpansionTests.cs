@@ -47,6 +47,50 @@ internal static class CaptureExpansionTests
             var encoder = (ScreenRecorderLib.H264VideoEncoder)options.VideoEncoderOptions.Encoder;
             if (options.VideoEncoderOptions.Quality != 95 || options.VideoEncoderOptions.Bitrate != 12_000_000 || encoder.BitrateMode != ScreenRecorderLib.H264BitrateControlMode.CBR || encoder.EncoderProfile != ScreenRecorderLib.H264Profile.Main || options.OutputOptions.OutputFrameSize.Height != 1080 || options.AudioOptions.IsAudioEnabled == true) throw new Exception("Expanded recording options were ignored.");
         });
+        test("Recording countdown keeps its seconds and H.265 reaches the encoder", () =>
+        {
+            foreach (var (stored, expected) in new[] { (0, 0), (3, 3), (5, 5), (10, 10), (-4, 0), (600, 10) })
+            {
+                var s = new Settings { CaptureRecordingCountdown = stored, CaptureCodec = "H265" }; s.Normalize();
+                if (s.CaptureRecordingCountdown != expected || s.CaptureCodec != "H265") throw new Exception("The countdown or the codec was replaced.");
+            }
+            var source = new CaptureSource("Fixture", "fixture-display", IntPtr.Zero, new System.Drawing.Rectangle(0, 0, 1920, 1080));
+            var encoder = ScreenRecordingService.CreateOptions(source, new(false, 30, false, false, 95, 12, "H265"), true).VideoEncoderOptions.Encoder;
+            if (encoder is not ScreenRecorderLib.H265VideoEncoder { BitrateMode: ScreenRecorderLib.H265BitrateControlMode.CBR }) throw new Exception("H.265 did not reach the recorder.");
+        });
+        test("Quitting waits for a recording to be saved and gives up at the deadline", () =>
+        {
+            var service = new ScreenRecordingService(); var saved = service.FinishBeforeExit(Task.CompletedTask, TimeSpan.FromSeconds(30));
+            if (!saved.Wait(5000)) throw new Exception("A saved recording still held the exit.");
+            if (!service.FinishBeforeExit(new TaskCompletionSource().Task, TimeSpan.FromMilliseconds(50)).Wait(5000)) throw new Exception("A stuck recorder held the exit.");
+            service.Dispose();
+        });
+        test("Phone transfer uses Wi-Fi and a cable with a router, not a VPN", () =>
+        {
+            var wifi = System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211; var cable = System.Net.NetworkInformation.NetworkInterfaceType.Ethernet;
+            if (!PhoneFileTransfer.HomeAdapter(wifi, true) || !PhoneFileTransfer.HomeAdapter(wifi, false) || !PhoneFileTransfer.HomeAdapter(cable, true)) throw new Exception("A home connection was left out.");
+            // Hyper-V and most VPN cards look like a cable without a router; WireGuard reports type 53.
+            if (PhoneFileTransfer.HomeAdapter(cable, false) || PhoneFileTransfer.HomeAdapter(System.Net.NetworkInformation.NetworkInterfaceType.Ppp, true) || PhoneFileTransfer.HomeAdapter((System.Net.NetworkInformation.NetworkInterfaceType)53, true)) throw new Exception("A VPN counts as home.");
+        });
+        test("Phone transfer listens only on the addresses it was given", () => Task.Run(async () =>
+        {
+            var first = System.Net.IPAddress.Loopback; var second = System.Net.IPAddress.Parse("127.0.0.2"); var third = System.Net.IPAddress.Parse("127.0.0.3");
+            var listener = new HomeNetworkListener(new[] { first, second });
+            if (!listener.Addresses.SequenceEqual(new[] { "127.0.0.1", "127.0.0.2" })) throw new Exception("An address is missing.");
+            foreach (var address in new[] { first, second })
+            {
+                using var client = new System.Net.Sockets.TcpClient(); await client.ConnectAsync(address, listener.Port);
+                using var accepted = await listener.Accept(default).WaitAsync(TimeSpan.FromSeconds(5));
+            }
+            async Task<bool> Reachable(System.Net.IPAddress address)
+            {
+                using var client = new System.Net.Sockets.TcpClient();
+                try { await client.ConnectAsync(address, listener.Port); return true; } catch (System.Net.Sockets.SocketException) { return false; }
+            }
+            if (await Reachable(third)) throw new Exception("The transfer answers on another address.");
+            listener.Stop();
+            if (await Reachable(first)) throw new Exception("The transfer stayed open.");
+        }).GetAwaiter().GetResult());
         test("Workspace preview bounds stale and maximized geometry without screenshots", () =>
         {
             var r = MayBiTools.WorkspacePreviewBounds(new WorkspaceApp { X = -12, Y = 22, Width = 99, Height = .5 });
