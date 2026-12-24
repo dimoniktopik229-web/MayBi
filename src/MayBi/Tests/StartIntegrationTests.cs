@@ -385,6 +385,25 @@ internal static class StartIntegrationTests
             }
             finally{Directory.Delete(root,true);}
         });
+        test("Files extracted from a downloaded ZIP keep its internet mark",()=>
+        {
+            string root=Path.Combine(Path.GetTempPath(),"MayBi-zip-mark-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+            try
+            {
+                string source=Path.Combine(root,"downloaded.zip"),mark="[ZoneTransfer]\r\nZoneId=3\r\n";
+                using(var file=new FileStream(source,FileMode.CreateNew))
+                using(var zip=new System.IO.Compression.ZipArchive(file,System.IO.Compression.ZipArchiveMode.Create))
+                    foreach(string name in new[]{"setup.exe","docs/readme.txt"}){using var entry=new StreamWriter(zip.CreateEntry(name).Open());entry.Write("MayBi test");}
+                File.WriteAllText(source+":Zone.Identifier",mark);
+                string dest=DownloadArchive.ExtractCopy(source,root,DownloadArchive.Preview(source));
+                Assert(File.ReadAllText(Path.Combine(dest,"setup.exe")+":Zone.Identifier")==mark&&File.ReadAllText(Path.Combine(dest,"docs","readme.txt")+":Zone.Identifier")==mark,"Extracted files lost the internet mark.");
+                // A FAT32 or exFAT flash drive refuses every such stream; the files must still come out.
+                string flash=Path.Combine(root,"flash");Directory.CreateDirectory(flash);int refused=0;
+                dest=DownloadArchive.ExtractCopy(source,flash,DownloadArchive.Preview(source),(_,_)=>{refused++;throw new IOException("No streams on this disk.");});
+                Assert(refused==1&&File.ReadAllText(Path.Combine(dest,"docs","readme.txt"))=="MayBi test"&&Directory.GetFiles(dest,"*",SearchOption.AllDirectories).Length==2,"A disk without streams broke extraction.");
+            }
+            finally{Directory.Delete(root,true);}
+        });
         test("Start web search keeps the query in one encoded browser argument",()=>
         {
             string root=Path.Combine(Path.GetTempPath(),"MayBi-browser-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);string exe=Path.Combine(root,"browser.exe");File.WriteAllText(exe,"");
