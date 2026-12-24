@@ -38,6 +38,8 @@ internal static class SettingsTheme
     internal static Brush Void=>Themed("#20201F","#F6F3EE",.008,SystemColors.WindowBrush);
     internal static Brush Sidebar=>Themed("#191918","#EDE9E2",.005,SystemColors.WindowBrush);
     internal static Brush Card=>Themed("#272726","#FFFDFA",.012,SystemColors.WindowBrush);
+    internal static Brush ButtonFace=>Themed("#383734","#FFFFFF",.06,SystemColors.WindowBrush);
+    internal static Brush ButtonEdge=>Themed("#45443F","#D2CBC0",.08,SystemColors.WindowTextBrush);
     internal static Brush CardRaised=>Themed("#2E2E2D","#FFFFFF",.02,SystemColors.WindowBrush);
     // Menus and search results overlay real page text and therefore require full paint coverage.
     internal static Brush FloatingSurface=>Themed("#282827","#FFFDFA",.025,SystemColors.WindowBrush);

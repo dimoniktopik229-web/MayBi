@@ -16,6 +16,17 @@ public sealed partial class SettingsWindow
 {
     private const int SoundTileBars=26;
 
+    // Each pack is drawn with the shape mockup v3-27 gives it, so all six read apart at a glance.
+    private static double SoundShape(string pack,double f)=>pack switch
+    {
+        "Glass"=>Math.Pow(1-f,1.6),
+        "Wood"=>Math.Pow(1-f,4)+.05,
+        "Bubble"=>Math.Abs(Math.Sin(f*9))*Math.Pow(1-f,.7),
+        "Retro"=>((int)(f*8)%2==0?1:.35)*(1-f*.6),
+        "Whisper"=>.22*Math.Sin(Math.PI*f)+.04,
+        _=>Math.Pow(Math.Sin(Math.PI*f),1.5)
+    };
+
     private void SoundsSettings()
     {
         var s=Draft;
@@ -81,10 +92,11 @@ public sealed partial class SettingsWindow
             var caption=UI.Caption("Hear it",13,SettingsTheme.Bone);caption.FontWeight=FontWeights.SemiBold;
             play.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={glyph,caption}};
             play.Margin=new(0,0,14,0);
+            play.Padding=new(14,6,14,7);play.Tag=new CornerRadius(11);play.Background=SettingsTheme.ButtonFace;play.BorderBrush=SettingsTheme.ButtonEdge;
             AutomationProperties.SetName(play,Localization.Text("Hear it")+": "+Localization.Text(title));
             AutomationProperties.SetAutomationId(play,"sound-play-"+sound);
             var controls=new StackPanel{Orientation=Orientation.Horizontal,Children={play,toggle}};
-            var row=new Border{CornerRadius=new(12),BorderThickness=new(1),BorderBrush=SettingsTheme.Line,Background=SettingsTheme.CardRaised,Padding=new(14,9,14,9),Margin=new(0,0,0,8),
+            var row=new Border{CornerRadius=new(14),BorderThickness=new(1),BorderBrush=SettingsTheme.Line,Background=SettingsTheme.CardRaised,Padding=new(14,10,14,10),Margin=new(0,0,0,8),
                 Child=RowLayout(RowHeading(RowBadge(title),RowTitle(title),help),controls)};
             followers.Add(row);switches.Add((controls,toggle));
             MayFinderAppearance.Preserve(row);
@@ -112,10 +124,10 @@ public sealed partial class SettingsWindow
         var color=(ColorConverter.ConvertFromString(pack.Color) as Color?)??Colors.White;
         var fill=new SolidColorBrush(color);fill.Freeze();
         var bars=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        foreach(double peak in UiSoundSynth.Outline(UiSoundSynth.Render(pack.Id,UiSoundEvents.Notification),SoundTileBars))
-            bars.Children.Add(new Rectangle{Width=4,Height=4+60*Math.Clamp(peak,0,1),RadiusX=2,RadiusY=2,Margin=new(1.5,0,1.5,0),Fill=fill,VerticalAlignment=VerticalAlignment.Center});
-        var glow=new RadialGradientBrush(Color.FromArgb(0x42,color.R,color.G,color.B),Color.FromArgb(0,color.R,color.G,color.B)){RadiusX=.5,RadiusY=.75};glow.Freeze();
-        return new Border{Height=112,CornerRadius=new(14,14,0,0),Background=UI.Brush("#13141A"),IsHitTestVisible=false,
+        for(int i=0;i<SoundTileBars;i++)
+            bars.Children.Add(new Rectangle{Width=4,Height=Math.Max(4,64*SoundShape(pack.Id,(double)i/SoundTileBars)),RadiusX=2,RadiusY=2,Margin=new(1.5,0,1.5,0),Fill=fill,VerticalAlignment=VerticalAlignment.Center});
+        var glow=new RadialGradientBrush(Color.FromArgb(0x30,color.R,color.G,color.B),Color.FromArgb(0,color.R,color.G,color.B)){Center=new(.5,.4),GradientOrigin=new(.5,.4),RadiusX=.55,RadiusY=.8};glow.Freeze();
+        return new Border{Height=112,CornerRadius=new(14,14,0,0),Background=UI.Brush("#14161C"),IsHitTestVisible=false,
             Child=new Border{CornerRadius=new(14,14,0,0),Background=glow,Child=new Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,Margin=new(12,0,12,0),Child=bars}}};
     }
 }

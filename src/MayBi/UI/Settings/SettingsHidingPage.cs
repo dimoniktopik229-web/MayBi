@@ -93,8 +93,10 @@ public sealed partial class SettingsWindow
             {
                 string program=entry;var (title,shown)=describe(program);
                 var icon=new Grid{Width=22,Height=22,Margin=new(0,0,8,0)};
-                var letter=UI.Text(title[..Math.Min(2,title.Length)],10,SettingsTheme.Bone);letter.FontWeight=FontWeights.Bold;letter.HorizontalAlignment=HorizontalAlignment.Center;letter.VerticalAlignment=VerticalAlignment.Center;
-                var plate=new Border{CornerRadius=new(7),Background=SettingsTheme.Void,Child=letter};
+                var letter=UI.Text(title[..Math.Min(2,title.Length)],10,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White);letter.FontWeight=FontWeights.Bold;letter.HorizontalAlignment=HorizontalAlignment.Center;letter.VerticalAlignment=VerticalAlignment.Center;
+                // A program without an icon of its own keeps one colour, so the chips read apart as in the mockup.
+                string[] colors=["#C24B4B","#2B7FD0","#7A4BD0","#1F9D57","#B7791F","#2B8FA4"];
+                var plate=new Border{CornerRadius=new(7),Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush(colors[title.Sum(character=>(int)character)%colors.Length]),Child=letter};
                 icon.Children.Add(plate);
                 if((shown.AppId!=null||System.IO.Path.IsPathFullyQualified(shown.Target))&&!app.DiagnosticMode)
                 {

@@ -107,8 +107,69 @@ internal static partial class PanelSettingPreviewScene
 
     internal static Border FinderSource(Settings s,string source)
     {
-        var copy=FinderSample(s);
-        return FinderArt(92,FinderPreviewLeft(copy,new(0,0,900,500),source,MayFinderAppearance.For(copy)),1);
+        var copy=FinderSample(s);var palette=MayFinderAppearance.For(copy);
+        // Mockup v3-10 draws what each of the six everyday choices holds; the rarer ones show their real capsule.
+        return FinderArt(92,FinderSourceArt(source,palette)??FinderPreviewLeft(copy,new(0,0,900,500),source,palette),1);
+    }
+
+    private static FrameworkElement? FinderSourceArt(string source,MayFinderAppearance.Palette palette)
+    {
+        bool contrast=Accessibility.HighContrast;
+        var ink=palette.Ink;
+        Brush Hue(string color)=>contrast?SystemColors.WindowTextBrush:UI.Brush(color);
+        TextBlock Words(string text){var words=UI.Text(text,11.5,ink);words.FontWeight=FontWeights.SemiBold;words.VerticalAlignment=VerticalAlignment.Center;words.TextWrapping=TextWrapping.NoWrap;return words;}
+        var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        void Add(FrameworkElement part){part.VerticalAlignment=VerticalAlignment.Center;if(row.Children.Count>0)part.Margin=new(8,0,0,0);row.Children.Add(part);}
+        switch(source)
+        {
+            case "Network":
+                StackPanel Line(string arrow,string color,string speed)
+                {
+                    var mark=Words(arrow);mark.Foreground=Hue(color);mark.Margin=new(0,0,4,0);
+                    return new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Children={mark,Words(L(speed))}};
+                }
+                Add(new StackPanel{Children={Line("↓","#6AD1E3","646 KB/s¦art"),Line("↑","#FFAB7A","318 KB/s¦art")}});
+                break;
+            case "Volume":
+                Add(Icons.Create("volume",16,ink));
+                Add(new Grid{Width=40,Height=5,Children=
+                {
+                    new Border{CornerRadius=new(3),Background=ink,Opacity=.2},
+                    new Border{Width=26,CornerRadius=new(3),Background=ink,HorizontalAlignment=HorizontalAlignment.Left}
+                }});
+                Add(Words("65"));
+                break;
+            case "Media":
+                Add(new Border{Width=24,Height=24,CornerRadius=new(6),Background=new LinearGradientBrush(Color.FromRgb(255,122,138),Color.FromRgb(122,91,214),45)});
+                var wave=new StackPanel{Orientation=Orientation.Horizontal,Height=22};
+                foreach(double height in new double[]{8,16,11,20,12,7})
+                    wave.Children.Add(new Rectangle{Width=3,Height=height,RadiusX=2,RadiusY=2,Margin=new(0,0,3,0),Fill=contrast?SystemColors.WindowTextBrush:SettingsTheme.NeutralAccent,VerticalAlignment=VerticalAlignment.Center});
+                Add(wave);
+                break;
+            case "Timer":
+                Add(new Grid{Width=22,Height=22,Children=
+                {
+                    new Ellipse{Width=21,Height=21,Stroke=ink,StrokeThickness=3,Opacity=.2},
+                    new System.Windows.Shapes.Path{Data=Geometry.Parse("M 11,2 A 9,9 0 1 1 2.4,13.7"),Stroke=contrast?SystemColors.WindowTextBrush:SettingsTheme.NeutralAccent,StrokeThickness=3,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round}
+                }});
+                Add(Words("04:12"));
+                break;
+            case "Weather":
+                var sun=new Ellipse{Width=18,Height=18,Fill=Hue("#FFC665")};
+                if(!contrast)sun.Effect=new DropShadowEffect{Color=Color.FromRgb(255,198,101),BlurRadius=8,ShadowDepth=0,Opacity=.6};
+                Add(sun);Add(Words("22°"));
+                break;
+            case "Battery":
+                Add(new Border{Width=28,Height=14,CornerRadius=new(4),BorderBrush=ink,BorderThickness=new(1.5),Padding=new(1.5),
+                    Child=new Border{Width=17,CornerRadius=new(2),Background=Hue("#5BE07F"),HorizontalAlignment=HorizontalAlignment.Left}});
+                Add(Words("74 %"));
+                break;
+            default:return null;
+        }
+        var plate=new Border{Width=104,Height=44,CornerRadius=new(0,0,16,16),Background=palette.Capsule,Child=row};
+        if(!contrast)plate.Effect=new DropShadowEffect{BlurRadius=16,ShadowDepth=8,Direction=270,Opacity=.45};
+        System.Windows.Documents.TextElement.SetFontFamily(plate,IslandMockupStyle.Font);
+        return plate;
     }
 
     internal static Border FinderOurs(Settings s)
@@ -130,7 +191,8 @@ internal static partial class PanelSettingPreviewScene
         var words=UI.Text(L("In progress¦finder"),12.5,UI.Brush("#33190D"));words.FontWeight=FontWeights.SemiBold;
         var chip=new Border{Child=words,Background=SettingsTheme.NeutralAccent,CornerRadius=new(13),Padding=new(16,5,16,6),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         var art=FinderArt(116,plan,1);
-        ((Grid)art.Child).Children.Insert(0,new Border{Background=UI.Brush("#8C0A0E14")});((Grid)art.Child).Children.Add(chip);
+        ((Grid)art.Child).Children.Insert(0,new Border{Background=UI.Brush("#8C0A0E14")});
+        // Only the picture waits: the badge on it stays bright, as in the mockup.((Grid)art.Child).Children.Add(chip);
         return art;
     }
 }

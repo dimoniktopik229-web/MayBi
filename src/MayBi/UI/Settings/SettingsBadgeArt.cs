@@ -53,7 +53,9 @@ internal static class SettingsBadgeArt
         ["size"]=("#73A3FF","#456CB8"),["gap"]=("#6ECFE0","#41909E"),["shape"]=("#FF9AA3","#B8656C"),["label"]=("#FFC665","#B8893A"),
         ["magnify"]=("#B991FF","#7F5EB8"),["indicator"]=("#7FD79A","#4F9765"),["background"]=("#77BDFF","#4882B8"),["preview"]=("#FFAB6E","#B87341"),
         ["more"]=("#A3A3AA","#6C6C72"),["scale"]=("#F4AB8C","#AE7359"),["transparency"]=("#88C6FF","#5689B8"),["density"]=("#9ACF88","#659056"),
-        ["wheel"]=("#CFABFF","#9073B8"),["color"]=("#FF88AB","#B85673"),["indigo"]=("#8C8CFF","#4A44C8")
+        ["wheel"]=("#CFABFF","#9073B8"),["color"]=("#FF88AB","#B85673"),["indigo"]=("#8C8CFF","#4A44C8"),
+        // The flat tiles of the five sounds of v3-27.
+        ["snd-blue"]=("#5A7BFF","#5A7BFF"),["snd-green"]=("#1F9D57","#1F9D57"),["snd-orange"]=("#D98A2B","#D98A2B"),["snd-purple"]=("#8A4FD0","#8A4FD0"),["snd-teal"]=("#2B9FB4","#2B9FB4")
     };
 
     // Rows whose picture stays but whose colour the mockups name (v3-3).

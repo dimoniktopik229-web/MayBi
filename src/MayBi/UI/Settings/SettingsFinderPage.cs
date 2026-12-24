@@ -61,7 +61,7 @@ public sealed partial class SettingsWindow
         var grid=new UniformGrid{Columns=2};
         grid.Children.Add(PetTile(PanelSettingPreviewScene.FinderOurs(s),"Ours¦finder","Capsules at the sides of the island",true,()=>{},captionLeft:true));
         var next=PetTile(PanelSettingPreviewScene.FinderNext(),"Second style¦finder","Still being made",false,()=>{},captionLeft:true);
-        next.IsEnabled=false;next.Opacity=.75;grid.Children.Add(next);
+        next.IsHitTestVisible=false;next.Focusable=false;grid.Children.Add(next);
         return grid;
     }
 

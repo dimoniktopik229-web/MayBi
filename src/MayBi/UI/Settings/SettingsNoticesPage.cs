@@ -189,6 +189,9 @@ public sealed partial class SettingsWindow
         try{foreach(var show in noticePlacesShown)show();}finally{syncingNoticePlaces=false;}
     }
 
+    // A warning keeps its example on the island even when it is switched off, so it can be judged before turning it on.
+    private static bool Warning(string kind)=>kind is "disk" or "memory" or "hung";
+
     // A kind of alert: its picture in the chosen place, its name and the choice of the place.
     private Border NoticePlaceTile(string kind,string title,bool narrow)
     {
@@ -198,7 +201,7 @@ public sealed partial class SettingsWindow
         string? drawn=null;
         void Draw()
         {
-            string place=NoticePlaceOf(s,kind);if(place==drawn)return;drawn=place;
+            string place=NoticePlaceOf(s,kind);if(place==NoticeLook.Nowhere&&Warning(kind))place=NoticeLook.Island;if(place==drawn)return;drawn=place;
             frame.Child=place==NoticeLook.Nowhere
                 ?MusicPicture(116,narrow?.62:.46,()=>{var made=ClosedWeatherIsland(s,false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter);return (made.Island,made.Size);})
                 :MusicPicture(116,narrow?.94:.82,()=>{var sample=PreferenceReset.CloneOf(s);sample.ExternalNotificationText=true;var made=NoticeInPlace(sample,kind,place,0);return (made.Island,made.Size);});
@@ -689,6 +692,7 @@ public sealed partial class SettingsWindow
                 return;
             }
             string place=NoticePlaceOf(shown,kind);
+            if(place==NoticeLook.Nowhere&&Warning(kind))place=NoticeLook.Island;
             const double room=CardScene.DesignHeight-54;
             int waiting=kind=="message"&&shown.NoticeQueue=="Stack"&&window.current=="Notifications"&&window.noticeTab==0&&played?2:0;
             double bottom;
@@ -698,8 +702,7 @@ public sealed partial class SettingsWindow
                 if(place==NoticeLook.Nowhere)
                 {
                     Hang(closed.Island,closed.Size,1.2,width,0);bottom=closed.Size.Height*1.2;
-                    // A warning sent nowhere is not watched for at all; the other kinds still wait in the list.
-                    var note=CardScene.Chip(Localization.Text(kind is "disk" or "memory" or "hung"?"No warning¦warnings":"Only in the list of notifications¦notices"));note.Measure(new(width,200));
+                    var note=CardScene.Chip(Localization.Text("Only in the list of notifications¦notices"));note.Measure(new(width,200));
                     Put(desk,note,(width-note.DesiredSize.Width)/2,84);
                     bottom=Math.Max(bottom,150);
                 }
