@@ -29,7 +29,7 @@ internal static class MayDockMenuLook
     internal static readonly string[] ResourceKeys=
     {
         "DockMenuFill","DockMenuShadowColor","DockMenuBorder","DockMenuHighlight","DockMenuGlow","DockMenuInk","DockMenuInk2","DockMenuMuted",
-        "DockMenuHover","DockMenuHoverInk","DockMenuLine","DockMenuDanger","DockMenuCard","DockMenuCardLine"
+        "DockMenuHover","DockMenuHoverInk","DockMenuLine","DockMenuDanger","DockMenuDangerFill","DockMenuDangerLine","DockMenuCard","DockMenuCardLine"
     };
 
     // ---------- styles ----------
@@ -58,7 +58,7 @@ internal static class MayDockMenuLook
         if(Accessibility.HighContrast)
         {
             fill=SystemColors.WindowBrush;border=SystemColors.WindowTextBrush;ink=SystemColors.WindowTextBrush;hover=SystemColors.HighlightBrush;line=SystemColors.WindowTextBrush;accent=SystemColors.HighlightBrush;
-            r["DockMenuInk2"]=ink;r["DockMenuMuted"]=SystemColors.GrayTextBrush;r["DockMenuHoverInk"]=SystemColors.HighlightTextBrush;r["DockMenuDanger"]=ink;
+            r["DockMenuInk2"]=ink;r["DockMenuMuted"]=SystemColors.GrayTextBrush;r["DockMenuHoverInk"]=SystemColors.HighlightTextBrush;r["DockMenuDanger"]=ink;r["DockMenuDangerFill"]=fill;r["DockMenuDangerLine"]=line;
             r["DockMenuCard"]=fill;r["DockMenuCardLine"]=line;r["DockMenuHighlight"]=Brushes.Transparent;r["DockMenuGlow"]=Brushes.Transparent;
             r["DockMenuShadowColor"]=Colors.Transparent;
         }
@@ -72,7 +72,7 @@ internal static class MayDockMenuLook
             fill=B(fillColor);border=B(C(t.Border));ink=B(C(t.Ink));hover=B(C(t.Hover));line=B(C(t.Line));
             var highlight=C(t.Highlight);
             var glow=new LinearGradientBrush(Color.FromArgb((byte)(highlight.A*.35),highlight.R,highlight.G,highlight.B),Color.FromArgb(0,highlight.R,highlight.G,highlight.B),90);glow.Freeze();
-            r["DockMenuInk2"]=B(C(t.Ink2));r["DockMenuMuted"]=B(C(t.Muted));r["DockMenuHoverInk"]=ink;r["DockMenuDanger"]=B(C(t.Danger));
+            r["DockMenuInk2"]=B(C(t.Ink2));r["DockMenuMuted"]=B(C(t.Muted));r["DockMenuHoverInk"]=ink;r["DockMenuDanger"]=B(C(t.Danger));r["DockMenuDangerFill"]=B(C("#2EE5484D"));r["DockMenuDangerLine"]=B(C("#80E5484D"));
             r["DockMenuCard"]=B(C(t.Card));r["DockMenuCardLine"]=B(C(t.CardLine));r["DockMenuHighlight"]=B(highlight);r["DockMenuGlow"]=glow;
             // Mockup A: black, 43% under glass and 51% under the solid themes.
             r["DockMenuShadowColor"]=Color.FromArgb(glass?(byte)110:(byte)130,0,0,0);
@@ -125,6 +125,7 @@ internal static class MayDockMenuLook
         ["menu-dock"]="M5,11 H19 A2,2 0 0 1 21,13 V17 A2,2 0 0 1 19,19 H5 A2,2 0 0 1 3,17 V13 A2,2 0 0 1 5,11 Z M7,15 L7.01,15 M12,15 L12.01,15 M17,15 L17.01,15",
         ["menu-capsule"]="M7,8 H17 A4,4 0 0 1 17,16 H7 A4,4 0 0 1 7,8 Z M8,12 L11,12 M15,12 L16,12",
         // Filled media glyphs.
+        ["menu-sound"]="M4,9.5 V14.5 H7.5 L12,18.5 V5.5 L7.5,9.5 Z M16,9 Q18,12 16,15 M18.8,6.5 Q22.8,12 18.8,17.5",
         ["media-play"]="M8,5 L19,12 8,19 Z",
         ["media-pause"]="M7,5 H10.5 V19 H7 Z M13.5,5 H17 V19 H13.5 Z",
         ["media-next"]="M5,6 L14,12 5,18 Z M16,6 H18.5 V18 H16 Z",
@@ -229,7 +230,49 @@ internal static class MayDockMenuLook
         for(int i=menu.Items.Count-1;i>0;i--)if(menu.Items[i] is Separator&&menu.Items[i-1] is Separator)menu.Items.RemoveAt(i);
     }
 
+    // ---------- cards inside the menu surface (approved mockups dk-group, dk-trash) ----------
+    // A pressable tile: hover light, mouse, Enter and Space. The menu keeps
+    // its own mouse capture, so the press is taken here and goes no further.
+    internal static Border Tile(FrameworkElement content,string name,Action press,double radius=10,string rest="")
+    {
+        var tile=new Border{CornerRadius=new CornerRadius(radius),Child=content,Cursor=Cursors.Hand,Focusable=true,FocusVisualStyle=null};
+        void Fill(bool lit){if(lit)tile.SetResourceReference(Border.BackgroundProperty,rest==""?"DockMenuHover":"DockMenuCardLine");else if(rest!="")tile.SetResourceReference(Border.BackgroundProperty,rest);else tile.Background=Brushes.Transparent;}
+        void Light()=>Fill(tile.IsEnabled&&(tile.IsMouseOver||tile.IsKeyboardFocused));
+        Fill(false);UI.Named(tile,name);
+        tile.MouseEnter+=(_,_)=>Light();tile.MouseLeave+=(_,_)=>Light();tile.GotKeyboardFocus+=(_,_)=>Light();tile.LostKeyboardFocus+=(_,_)=>Light();
+        tile.IsEnabledChanged+=(_,_)=>{tile.Opacity=tile.IsEnabled?1:.4;Light();};
+        tile.MouseLeftButtonDown+=(_,e)=>e.Handled=true;
+        tile.MouseLeftButtonUp+=(_,e)=>{e.Handled=true;if(tile.IsEnabled)press();};
+        tile.KeyDown+=(_,e)=>{if(e.Key is Key.Enter or Key.Space&&tile.IsEnabled){e.Handled=true;press();}};
+        return tile;
+    }
+    internal static Border TextButton(string text,Action press,bool danger=false)
+    {
+        var label=new TextBlock{Text=text,FontSize=12.5,FontWeight=FontWeights.SemiBold,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,12,1),TextTrimming=TextTrimming.CharacterEllipsis};
+        label.SetResourceReference(TextBlock.ForegroundProperty,danger?"DockMenuDanger":"DockMenuInk");
+        var button=Tile(label,text,press,rest:"DockMenuCard");button.Height=34;button.BorderThickness=new Thickness(.8);
+        button.SetResourceReference(Border.BorderBrushProperty,danger?"DockMenuDangerLine":"DockMenuCardLine");
+        if(danger)
+        {
+            // Red stays red under the pointer.
+            void Red()=>button.SetResourceReference(Border.BackgroundProperty,"DockMenuDangerFill");
+            Red();button.MouseEnter+=(_,_)=>Red();button.MouseLeave+=(_,_)=>Red();button.GotKeyboardFocus+=(_,_)=>Red();button.LostKeyboardFocus+=(_,_)=>Red();button.IsEnabledChanged+=(_,_)=>Red();
+        }
+        return button;
+    }
+    internal static MenuItem Block(FrameworkElement content)
+    {
+        var item=new MenuItem{Style=Get("MayDockMenuBlock"),Header=content};ContextMenuMaterial.SetDock(item,true);return item;
+    }
+
     // ---------- words ----------
+    internal static string BinSummary(long bytes,long count)
+    {
+        if(count<=0)return Localization.Text("Empty");
+        string files=Localization.Language!="ru"?count==1?Localization.Text("1 file"):Localization.Format("{0} files",count)
+            :Localization.Format(Plural((int)(count%100)) switch{0=>"{0} file (one)",1=>"{0} files (few)",_=>"{0} files"},count);
+        return ProgressText.Bytes(bytes)+", "+files;
+    }
     internal static string WindowCount(int count)
     {
         if(Localization.Language!="ru")return count==1?Localization.Text("1 window"):Localization.Format("{0} windows",count);
