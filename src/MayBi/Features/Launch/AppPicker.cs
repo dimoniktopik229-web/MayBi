@@ -29,7 +29,7 @@ internal sealed class AppPicker:StableWindow
     private bool closed,loading=true,failed;
     internal AppPicker(Window owner,Action<Shortcut> add,IAppCatalog? catalog=null)
     {
-        this.catalog=catalog??new WindowsAppCatalog();Owner=owner;Title=Localization.Text("Add installed app");Width=480;Height=570;MinWidth=320;MinHeight=340;WindowStartupLocation=WindowStartupLocation.CenterOwner;Background=UI.Brush("#161618");Foreground=Brushes.White;
+        this.catalog=catalog??SharedAppCatalog.Current;Owner=owner;Title=Localization.Text("Add installed app");Width=480;Height=570;MinWidth=320;MinHeight=340;WindowStartupLocation=WindowStartupLocation.CenterOwner;Background=UI.Brush("#161618");Foreground=Brushes.White;
         var panel=new DockPanel{Margin=new(20)};Content=panel;
         var title=UI.Text(Localization.Text("Installed apps"),20);title.Margin=new(0,0,0,14);DockPanel.SetDock(title,Dock.Top);panel.Children.Add(title);
         search.Margin=new(0,0,0,12);DockPanel.SetDock(search,Dock.Top);panel.Children.Add(search);
@@ -41,7 +41,15 @@ UI.LocalizedName(list,"Installed applications");ScrollViewer.SetCanContentScroll
         search.TextChanged+=(_,_)=>Filter();search.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Down && list.Items.Count>0){list.SelectedIndex=0;list.Focus();e.Handled=true;}};
         list.MouseDoubleClick+=(_,_)=>Accept();list.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Enter){Accept();e.Handled=true;}};
         PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape)Close();};
-        Closed+=(_,_)=>{closed=true;cancellation.Cancel();};Loaded+=async(_,_)=>{search.Focus();try{apps=await this.catalog.DiscoverAsync(cancellation.Token);loading=false;if(!closed)Filter();}catch(OperationCanceledException){}catch{loading=false;failed=true;if(!closed)state.Text=Localization.Text("Installed apps could not be loaded. Close and try again, or add a shortcut manually.");}};
+        Closed+=(_,_)=>{closed=true;cancellation.Cancel();};Loaded+=async(_,_)=>{search.Focus();try{var ready=(this.catalog as SharedAppCatalog)?.Known;if(ready!=null)Show(ready);Show(await(this.catalog is SharedAppCatalog shared?shared.FreshAsync(cancellation.Token):this.catalog.DiscoverAsync(cancellation.Token)));}catch(OperationCanceledException){}catch{if(!loading)return;loading=false;failed=true;if(!closed)state.Text=Localization.Text("Installed apps could not be loaded. Close and try again, or add a shortcut manually.");}};
+        void Show(IReadOnlyList<InstalledApp> found)
+        {
+            if(closed||!loading&&SharedAppCatalog.Same(apps,found))return;
+            string? chosen=(list.SelectedItem as InstalledApp)?.Identity;
+            apps=found;loading=false;Filter();
+            // A program chosen while the list was read again stays chosen.
+            if(chosen!=null&&list.Items.OfType<InstalledApp>().FirstOrDefault(a=>a.Identity.Equals(chosen,StringComparison.OrdinalIgnoreCase)) is {} same)list.SelectedItem=same;
+        }
         void Accept(){if(list.SelectedItem is InstalledApp selected){add(selected.ToShortcut());Close();}}
     }
     internal static InstalledApp[] Search(IEnumerable<InstalledApp> source,string query)=>source.Where(a=>a.Name.Contains(query.Trim(),StringComparison.CurrentCultureIgnoreCase)).ToArray();

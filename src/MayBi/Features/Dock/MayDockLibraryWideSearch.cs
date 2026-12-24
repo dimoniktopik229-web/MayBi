@@ -25,6 +25,7 @@ internal static class MayDockLibraryWideSearch
     private static readonly TimeSpan Fresh=TimeSpan.FromMinutes(5);
     private static readonly string[] SkippedFolders=["node_modules",".git","bin","obj","__pycache__","AppData"];
     private static Task<string[]>? files;
+    private static string[]? knownFiles;
     private static DateTime filesRead;
     private static IReadOnlyList<SettingsSearchItem>? settingsIndex;
 
@@ -42,9 +43,11 @@ internal static class MayDockLibraryWideSearch
 
     internal static Task<string[]> Files()
     {
+        if(files is {IsCompletedSuccessfully:true})knownFiles=files.Result;
         if(files==null||files.IsFaulted||files.IsCompleted&&DateTime.UtcNow-filesRead>Fresh)
         {filesRead=DateTime.UtcNow;files=Task.Run(()=>ReadFiles(Roots(),CancellationToken.None));}
-        return files;
+        // After a pause the list from before answers at once; the next letter already uses the new one.
+        return knownFiles!=null&&!files.IsCompleted?Task.FromResult(knownFiles):files;
     }
 
     internal static string[] ReadFiles(IEnumerable<string> roots,CancellationToken token)

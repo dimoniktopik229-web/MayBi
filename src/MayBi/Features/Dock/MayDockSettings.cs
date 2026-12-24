@@ -101,7 +101,10 @@ internal static class DockPinPolicy
     internal static bool IsFolder(Shortcut shortcut)
     {
         if(shortcut.AppId!=null)return false;
-        var path=Environment.ExpandEnvironmentVariables(shortcut.Target);return Path.IsPathFullyQualified(path)&&!path.StartsWith(@"\\",StringComparison.Ordinal)&&Directory.Exists(path);
+        var path=Environment.ExpandEnvironmentVariables(shortcut.Target);
+        // The kinds of file a program pin has: no need to wake up a sleeping disk for the answer.
+        if(Path.GetExtension(path).ToLowerInvariant() is ".exe" or ".lnk" or ".url")return false;
+        return Path.IsPathFullyQualified(path)&&!path.StartsWith(@"\\",StringComparison.Ordinal)&&Directory.Exists(path);
     }
     internal static string? MatchKey(Shortcut shortcut)
     {
