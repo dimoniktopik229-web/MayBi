@@ -259,7 +259,7 @@ public sealed partial class App : Application
         PowerTimer=new(StartPower.Execute,ex=>{Store.Log(ex);Notify(Localization.Text("Power"),ex.Message);},appearanceChoice:()=>Settings.PowerTimerAppearance,rareChance:()=>Settings.PetRareReactions&&Settings.PetLiveReactions?Settings.PetReactionChance:0);
         if(!diagnosticMode)
         {
-            PowerTimer.Resume(Session.PowerTimer,DateTimeOffset.UtcNow,SavedPowerTimer.BootNow(DateTimeOffset.UtcNow));RememberPowerTimer();
+            PowerTimer.Resume(Session.PowerTimer,DateTimeOffset.UtcNow,SessionLockState.LogonTime());RememberPowerTimer();
             PowerTimer.Changed+=RememberPowerTimer;
         }
         Audio=new(Store.Log){SpectrumEnabled=Settings.WaveformSource=="Spectrum"};Media=new(Store.Log);Productivity=new(Store,Store.Log,diagnosticPath==null);Productivity.ApplyClipboardSettings(Settings);Productivity.SetClipboardEnabled(Settings.ClipboardHistory);
@@ -403,7 +403,7 @@ public sealed partial class App : Application
     private void RememberPowerTimer()
     {
         if(quitting||PowerTimer.Due==Session.PowerTimer?.Due)return;
-        Session.PowerTimer=PowerTimer.Saved(SavedPowerTimer.BootNow(DateTimeOffset.UtcNow));PersistSessionData();
+        Session.PowerTimer=PowerTimer.Saved(SessionLockState.LogonTime());PersistSessionData();
     }
     private bool PersistSessionData()
     {
