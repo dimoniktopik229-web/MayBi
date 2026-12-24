@@ -27,13 +27,16 @@ internal static class StartDockLayout
     internal const double Radius=32,Gap=12,Edge=8,Side=22,Travel=16,Shrink=.5,PinnedSize=54,OpenMs=460,PartMs=400,PartDelay=140,PartStep=35,PartRise=14;
     internal const int PinnedColumns=6;
 
+    // The approved pane holds two readings; every further one makes it a row taller.
+    internal const double ReadingRow=43;
+    internal static double Extra(Settings settings)=>settings.StartShowMonitoring?ReadingRow*Math.Max(0,MayFinderWidgets.StartReadings(settings)-2):0;
     internal static string Normalize(string? place)=>place=="Dock"?"Dock":"Corner";
     // Without the dock there is nothing to grow from, so the corner takes over.
     internal static bool Active(Settings settings)=>settings.StartPlace=="Dock"&&settings.MayDockEnabled;
 
     // Pane and Window share the DIP coordinates of the work area; Origin is the point the pane grows from.
     internal readonly record struct Frame(Rect Pane,Rect Window,Point Origin);
-    internal static Frame Place(Rect work,double scale,StartDockAnchor? anchor,string edge)
+    internal static Frame Place(Rect work,double scale,StartDockAnchor? anchor,string edge,double extra=0)
     {
         Rect Dips(Rect r)=>new((r.X-work.X)/scale,(r.Y-work.Y)/scale,r.Width/scale,r.Height/scale);
         double areaWidth=work.Width/scale,areaHeight=work.Height/scale;
@@ -46,7 +49,7 @@ internal static class StartDockLayout
         var icon=anchor is {Icon.IsEmpty:false} placed?Dips(placed.Icon):rail;
         double freeWidth=across?areaWidth-2*Edge:(edge=="Left"?areaWidth-rail.Right:rail.Left)-Gap-Edge;
         double freeHeight=!across?areaHeight-2*Edge:(edge=="Top"?areaHeight-rail.Bottom:rail.Top)-Gap-Edge;
-        double w=Math.Min(Size.Width,Math.Max(160,freeWidth)),h=Math.Min(Size.Height,Math.Max(160,freeHeight));
+        double w=Math.Min(Size.Width,Math.Max(160,freeWidth)),h=Math.Min(Size.Height+extra,Math.Max(160,freeHeight));
         double x=Math.Clamp(rail.X+rail.Width/2-w/2,Edge,Math.Max(Edge,areaWidth-Edge-w)),y=Math.Clamp(rail.Y+rail.Height/2-h/2,Edge,Math.Max(Edge,areaHeight-Edge-h));
         var center=new Point(icon.X+icon.Width/2,icon.Y+icon.Height/2);
         switch(edge)
@@ -102,7 +105,7 @@ internal sealed partial class CornerStartWindow
         screen=Forms.Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==anchor?.Monitor)??wanted;
         dockEdge=anchor?.Edge??app.Settings.MayDockEdge;dockIconPixels=anchor?.Icon??Rect.Empty;
         var bounds=screen.WorkingArea;double scale=Native.Scale(screen);workArea=new(bounds.X,bounds.Y,bounds.Width,bounds.Height);positionScale=scale;
-        dockFrame=StartDockLayout.Place(workArea,scale,anchor,dockEdge);
+        dockFrame=StartDockLayout.Place(workArea,scale,anchor,dockEdge,StartDockLayout.Extra(app.Settings));
         viewportWidth=dockFrame.Pane.Width;viewportHeight=dockFrame.Pane.Height;
         content.Margin=new(dockFrame.Pane.X-dockFrame.Window.X,dockFrame.Pane.Y-dockFrame.Window.Y,dockFrame.Window.Right-dockFrame.Pane.Right,dockFrame.Window.Bottom-dockFrame.Pane.Bottom);
         if(startPhoto!=null)startPhoto.Margin=StartPhotoMargin;

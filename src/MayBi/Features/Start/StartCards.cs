@@ -13,7 +13,9 @@ namespace MayBi;
 internal static class StartCards
 {
     internal const double Radius=18,Gap=12,Inset=16;
-    internal static FontFamily Font=>IslandMockupStyle.Font;
+    // The scroll bar lives in the side padding of the pane, so cards are as wide as the search box.
+    internal const double ScrollGutter=14;
+    internal static FontFamily Font=>MayDockMenuLook.CardFont;
 
     internal static SolidColorBrush Accent(Settings? settings=null)=>Accessibility.HighContrast?SystemColors.HighlightBrush:ThemePalette.LiveAccentBrush(ThemeSurface.Start,settings);
     internal static Brush OnAccent(Settings? settings=null)=>Accessibility.HighContrast?SystemColors.HighlightTextBrush:UI.ContrastText(Accent(settings).Color.ToString());

@@ -59,7 +59,7 @@ internal sealed partial class CornerStartWindow
         search.MaxLength=512;search.PreviewKeyDown+=SearchKey;
         search.TextChanged+=(_,_)=>{placeholder.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;ShowSearchBox();if(search.Text.Trim()!=renderedQuery){QueueSearch();RenderEntries();}};
 
-        var list=new Grid();var listBody=new StackPanel();startListBody=listBody;listBody.Children.Add(entries);finderStartWidgets=app.FinderWidgets?.BuildStartWidgets();if(finderStartWidgets!=null)listBody.Children.Add(finderStartWidgets);var scroll=UI.Scroll(listBody);searchScroll=scroll;scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;scroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;list.Children.Add(scroll);
+        var list=new Grid();var listBody=new StackPanel();startListBody=listBody;listBody.Children.Add(entries);finderStartWidgets=app.FinderWidgets?.BuildStartWidgets();if(finderStartWidgets!=null)listBody.Children.Add(finderStartWidgets);var scroll=UI.Scroll(listBody);scroll.Margin=new(0,0,-StartCards.ScrollGutter,0);searchScroll=scroll;scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;scroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;list.Children.Add(scroll);
         empty.Text=Localization.Text("No matches. Try another name.");empty.HorizontalAlignment=HorizontalAlignment.Center;empty.VerticalAlignment=VerticalAlignment.Center;list.Children.Add(empty);Grid.SetRow(list,3);content.Children.Add(list);
         startList=list;
         // The everyday tools stay in reach under the scrolling list.

@@ -12,6 +12,8 @@ internal sealed partial class MayFinderWidgets
 {
     private static readonly string[] StartWidgetKeys=["cpu","ram","gpu","network","disk-activity"];
 
+    internal static int StartReadings(Settings settings)=>StartWidgetKeys.Count(key=>Enabled(settings,key));
+
     // Sampling must not detach the clickable readings. Keep the controls and their
     // flyout anchors alive, refreshing only the displayed numbers and bars.
     internal sealed class StartWidgetsView
@@ -26,8 +28,8 @@ internal sealed partial class MayFinderWidgets
             if(keys.Length==0)return;
             var body=new StackPanel();body.Children.Add(StartCards.Heading("Monitoring",null,null,palette));
             var grid=new UniformGrid{Columns=2,Margin=new(-11,-6,-11,-6)};
-            // Beside the recent files the card is narrow: one or two readings stand under each other.
-            if(keys.Length<=2)grid.SizeChanged+=(_,args)=>{int columns=args.NewSize.Width<NarrowWidth||keys.Length==1?1:2;if(grid.Columns!=columns)grid.Columns=columns;};
+            // Beside the recent files the card is narrow: the readings stand under each other.
+            grid.SizeChanged+=(_,args)=>{int columns=args.NewSize.Width<NarrowWidth||keys.Length==1?1:2;if(grid.Columns!=columns)grid.Columns=columns;};
             foreach(string key in keys)
             {
                 var line=new DockPanel();var value=StartCards.Text("",14,palette.Ink,FontWeights.Bold);value.Margin=new(8,0,0,0);
