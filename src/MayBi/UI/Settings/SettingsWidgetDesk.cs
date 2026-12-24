@@ -34,7 +34,9 @@ internal sealed class WidgetDesk
         field.Children.Add(lines);field.Children.Add(things);
         var fit=new Viewbox{Child=field,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top};
         where.FontWeight=FontWeights.SemiBold;where.TextWrapping=TextWrapping.NoWrap;
-        chip=new Border{Child=where,CornerRadius=new(11),Padding=new(12,6,12,7),Margin=new(10),IsHitTestVisible=false,
+        var dot=new System.Windows.Shapes.Ellipse{Width=6,Height=6,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,7,0)};
+        dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,"Accent");where.FontSize=12;
+        chip=new Border{Child=new StackPanel{Orientation=Orientation.Horizontal,Children={dot,where}},CornerRadius=new(11),Padding=new(12,6,12,7),Margin=new(10),IsHitTestVisible=false,
             HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,Background=UI.Brush("#D815181D"),BorderBrush=UI.Brush("#2EFFFFFF"),BorderThickness=new(.8)};
         MayFinderAppearance.Preserve(chip);MayFinderAppearance.Preserve(field);
         Scene=new CardScene(fit,chip){Background=Brushes.Transparent,OwnCaption=true};

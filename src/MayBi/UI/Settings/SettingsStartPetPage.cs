@@ -46,7 +46,7 @@ public sealed partial class SettingsWindow
             UI.LocalizedName(characters,"Start icon");
             characters.Children.Add(Tile("StartCharacter.Island",PetScene(Color.FromRgb(92,70,148),118,(PetOrb(same,96),0,4)),
                 "As on the island","Spark in the same hat",spark&&island,()=>Dress("Island")));
-            characters.Children.Add(Tile("StartCharacter.Own",PetScene(Color.FromRgb(150,92,48),118,(PetOrb(StartDressed(s),96),0,4)),
+            characters.Children.Add(Tile("StartCharacter.Own",PetScene(Color.FromRgb(150,92,48),118,(PetOrb(spark&&!island?StartDressed(s):StartSample(s),96),0,4)),
                 "Spark in her own way","Her own outfit for Start",spark&&!island,()=>Dress("Own")));
             characters.Children.Add(Tile("StartIconOption.Concept10",PetScene(Color.FromRgb(78,82,98),118,(StartIconArt("Concept10",58),0,0)),
                 "MayBi icon","Without a character",style=="Concept10",()=>s.StartMenuIconStyle="Concept10"));
@@ -89,6 +89,10 @@ public sealed partial class SettingsWindow
         plain.SelectPetCharacter("Spark");plain.PetSparkAccessories=false;
         return plain;
     }
+
+    // While "her own" is not chosen, its tile shows what a different hat looks like (mockup 12-07).
+    private static Settings StartSample(Settings source)
+        =>Wearing(source,source.StartPetOutfit=="Own"&&source.StartPetAccessory.Length>0?SparkAccessories.Normalize(source.StartPetAccessory):"Witch");
 
     private static FrameworkElement StartIconArt(string style,double size)
     {
