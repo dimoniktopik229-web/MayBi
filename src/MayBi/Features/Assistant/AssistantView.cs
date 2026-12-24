@@ -97,6 +97,12 @@ internal sealed partial class AssistantView : UserControl,IDisposable
         focusRequested=true;
         if(IsLoaded && IsVisible)Dispatcher.BeginInvoke(()=>{if(focusRequested && IsLoaded && IsVisible){input.Focus();focusRequested=false;}});
     }
+    // Adds a text to the message being written and never replaces it.
+    internal void Compose(string text)
+    {
+        input.Text=string.IsNullOrWhiteSpace(input.Text)?text:input.Text.TrimEnd()+"\n\n"+text;
+        input.CaretIndex=input.Text.Length;input.ScrollToEnd();FocusComposer();
+    }
     private void OnLoaded(object sender,RoutedEventArgs e)
     {
         if(disposed || subscribed || !IsVisible)return;

@@ -63,7 +63,7 @@ internal static class TaskbarGuard
     }
 
     // A MayBi started again holds the single-instance mutex and takes the recovery record over itself.
-    private static bool NewInstance()
+    internal static bool NewInstance()
     {
         if(!Mutex.TryOpenExisting(InstanceMutex,out var mutex))return false;
         mutex.Dispose();return true;

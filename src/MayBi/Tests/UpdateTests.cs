@@ -51,6 +51,63 @@ internal static class UpdateTests
             try{UpdateHandoff.Complete(()=>false,()=>throw new Exception("Must not verify"),()=>throw new Exception("Must not install"));throw new Exception("Timeout accepted");}catch(IOException){}
             try{UpdateHandoff.Complete(()=>true,()=>{},()=>7);throw new Exception("Failure accepted");}catch(IOException ex){Assert(ex.Message.Contains("7"));}
         });
+        test("MayBi opens again after every failed update and restores files only when setup changed them",()=>
+        {
+            string Outcome(bool settled,bool changedBefore,Exception? restoreError=null,Exception? launchError=null)
+            {
+                string log="";bool changed=changedBefore;
+                UpdateHandoff.ComeBack(settled,()=>changed,()=>{log+="restore ";if(restoreError!=null)throw restoreError;changed=false;},
+                    ()=>{log+="launch ";if(launchError!=null)throw launchError;},()=>log+="discard ",_=>log+="logged ");
+                return log.Trim();
+            }
+            Assert(Outcome(true,false)=="launch discard");                                                  // Windows prompt declined
+            Assert(Outcome(true,true)=="restore launch discard");                                           // the new version did not start
+            Assert(Outcome(true,true,new System.ComponentModel.Win32Exception(1223))=="restore logged launch"); // second prompt declined
+            Assert(Outcome(false,true)=="launch");                                                          // setup is still running
+            Assert(Outcome(true,true,new UpdateHandoff.RecoveryBlockedException("busy"))=="restore logged launch");
+            Assert(Outcome(true,false,null,new IOException("launch"))=="launch logged discard");
+        });
+        test("Update waits for setup, reports its exit code and stops it only after the limit",()=>
+        {
+            static System.Diagnostics.Process Cmd(string arguments)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe",arguments){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true})!;
+            using(var done=Cmd("/d /c exit 0"))UpdateHandoff.Await(done,TimeSpan.FromSeconds(30));
+            using(var failed=Cmd("/d /c exit 7"))try{UpdateHandoff.Await(failed,TimeSpan.FromSeconds(30));throw new Exception("Failure accepted");}catch(IOException error){Assert(error.Message.Contains("7"));}
+            using(var stuck=Cmd("/d")){try{UpdateHandoff.Await(stuck,TimeSpan.FromMilliseconds(300));throw new Exception("Timeout accepted");}catch(IOException error){Assert(error is not UpdateHandoff.RecoveryBlockedException);}Assert(stuck.HasExited);}
+            Assert(UpdateHandoff.SetupLimit>InstallPrerequisites.Limit);
+        });
+        Fixture("Update closes only what still runs from the installed copy, after its grace time",store=>
+        {
+            string copy=Path.Combine(store.DirectoryPath,"MayBiCompanionFixture.exe");Directory.CreateDirectory(store.DirectoryPath);
+            File.Copy(Path.Combine(Environment.SystemDirectory,"cmd.exe"),copy);
+            using var companion=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(copy,"/d"){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true})!;
+            try
+            {
+                Assert(!UpdateHandoff.CloseCompanions(copy,false) && !companion.HasExited);
+                Assert(UpdateHandoff.CloseCompanions(Path.Combine(store.DirectoryPath,"other","MayBiCompanionFixture.exe"),true) && !companion.HasExited);
+                Assert(UpdateHandoff.CloseCompanions(copy,true) && companion.WaitForExit(5000) && UpdateHandoff.CloseCompanions(copy,false));
+            }
+            finally{if(!companion.HasExited){companion.Kill();companion.WaitForExit(5000);}}
+        });
+        test("Update sees an open MayBi media window of the same copy only",()=>
+        {
+            string copy=Path.Combine(Path.GetTempPath(),"MayBi-"+Guid.NewGuid().ToString("N"),"MayBi.exe");Assert(!LocalMediaRegistration.WindowOpen(copy));
+            using(LocalMediaRegistration.HoldWindow(copy))Assert(LocalMediaRegistration.WindowOpen(copy.ToUpperInvariant()) && !LocalMediaRegistration.WindowOpen(copy+".other"));
+            Assert(!LocalMediaRegistration.WindowOpen(copy));
+        });
+        test("Automatic update waits while nobody can answer the Windows prompt",()=>
+        {
+            var away=MayBiAutoUpdate.AwayAfter;
+            Assert(MayBiAutoUpdate.CanStart(false,true,TimeSpan.Zero) && !MayBiAutoUpdate.CanStart(false,true,away));
+            Assert(MayBiAutoUpdate.CanStart(false,false,TimeSpan.FromDays(2)) && !MayBiAutoUpdate.CanStart(true,false,TimeSpan.Zero));
+        });
+        Fixture("An unfinished update is recognised from its handoff and an installed one is not",store=>
+        {
+            Directory.CreateDirectory(store.DirectoryPath);string handoff=Path.Combine(store.DirectoryPath,"handoff.json");var installed=new Version(2,26,7);
+            Assert(MayBiAutoUpdate.Unfinished(handoff,installed)==null);
+            foreach(var (version,missed) in new[]{("2.26.8",true),("2.26.7",false),("",false)})
+            {File.WriteAllText(handoff,JsonSerializer.Serialize(new UpdateHandoffData{Version=version}));Assert(MayBiAutoUpdate.Unfinished(handoff,installed)==(missed?new Version(2,26,8):null));}
+            File.WriteAllText(handoff,"{");Assert(MayBiAutoUpdate.Unfinished(handoff,installed)==null);
+        });
         test("Updates inspect actual published x64 file version and reject mismatch without executing it",()=>
         {OfficialUpdates.InspectSetup(Environment.ProcessPath!,OfficialUpdates.InstalledVersion);Reject(()=>OfficialUpdates.InspectSetup(Environment.ProcessPath!,new Version(99,0,0)));});
         test("Update duplicate install handoff is excluded until completion",()=>
