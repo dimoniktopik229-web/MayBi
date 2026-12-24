@@ -13,9 +13,18 @@ internal static class NetworkCounterSetup
 {
     internal const string SetupSwitch="--network-counter-setup",RemoveSwitch="--network-counter-remove",Resource="MayBi.NetworkCounterWorker",LockScreenResource="MayBi.LockScreen.Native";
     internal static bool Supported=>RuntimeInformation.OSArchitecture==Architecture.X64&&Assembly.GetExecutingAssembly().GetManifestResourceInfo(Resource)!=null;
+    // Run by the uninstaller: the setup role only accepts MayBi itself as its parent.
+    internal const string UninstallSwitch="--remove-service";
+    internal static async Task<int> RemoveForUninstall(Func<bool> installed,Func<Task<NetworkCounterSetupResult>> remove)
+        =>!installed()||(await remove().ConfigureAwait(false)).Success?0:1;
     internal static bool TryHandle(string[] args,out int result)
     {
-        result=2;bool role=Array.Exists(args,value=>value.StartsWith(SetupSwitch,StringComparison.OrdinalIgnoreCase)||value.StartsWith(RemoveSwitch,StringComparison.OrdinalIgnoreCase)||value.StartsWith(NetworkCounterProtection.ProtectedSwitch,StringComparison.OrdinalIgnoreCase)||value.StartsWith(NetworkCounterServiceHost.Switch,StringComparison.OrdinalIgnoreCase));
+        result=2;
+        if(args is [UninstallSwitch])
+        {
+            result=RemoveForUninstall(()=>NetworkCounterService.Inspect().Installed||NetworkCounterScheduler.Inspect(),()=>Request(true)).GetAwaiter().GetResult();
+            return true;
+        }bool role=Array.Exists(args,value=>value.StartsWith(SetupSwitch,StringComparison.OrdinalIgnoreCase)||value.StartsWith(RemoveSwitch,StringComparison.OrdinalIgnoreCase)||value.StartsWith(NetworkCounterProtection.ProtectedSwitch,StringComparison.OrdinalIgnoreCase)||value.StartsWith(NetworkCounterServiceHost.Switch,StringComparison.OrdinalIgnoreCase));
         if(!role)return false;
         if(args.Length!=4||args[0] is not (SetupSwitch or RemoveSwitch)||!NetworkCounterWorker.TryParse(args,args[0],out var parent)||!NetworkCounterWorker.TrustedSetupParent(parent,out string client,out string sid))return true;
         try{if(args[0]==SetupSwitch){if(!Supported){result=3;return true;}Install(client,sid);}else Remove(sid);result=0;}
