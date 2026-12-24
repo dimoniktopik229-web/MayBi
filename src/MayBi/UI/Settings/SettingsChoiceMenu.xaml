@@ -98,9 +98,8 @@
                                 <ControlTemplate TargetType="ToggleButton">
                                     <Border x:Name="TriggerFrame" Tag="MayFinderPreserve" Background="{DynamicResource SettingsChoiceSurface}"
                                             BorderBrush="{DynamicResource SettingsChoiceBorder}" BorderThickness="1" CornerRadius="10">
-                                        <!-- The chevron sits on its own small plate, like the sidebar's group headers. -->
-                                        <Border x:Name="ChevronPlate" Tag="MayFinderPreserve" Width="22" Height="22" CornerRadius="7"
-                                                Background="{DynamicResource SettingsRowHover}" HorizontalAlignment="Right"
+                                        <Border x:Name="ChevronPlate" Tag="MayFinderPreserve" Width="22" Height="22"
+                                                Background="Transparent" HorizontalAlignment="Right"
                                                 VerticalAlignment="Center" Margin="0,0,6,0">
                                             <Path x:Name="Chevron" Data="M1,1 L5,5 9,1" Width="9" Height="5"
                                                   Stroke="{DynamicResource SettingsChoiceText}" Opacity="0.75" StrokeThickness="1.3"
@@ -116,7 +115,6 @@
                                         </Trigger>
                                         <Trigger Property="IsChecked" Value="True">
                                             <Setter TargetName="TriggerFrame" Property="BorderBrush" Value="{DynamicResource SettingsChoiceOutline}"/>
-                                            <Setter TargetName="ChevronPlate" Property="Background" Value="{DynamicResource SettingsChoiceSelected}"/>
                                             <Setter TargetName="Chevron" Property="Data" Value="M1,5 L5,1 9,5"/>
                                             <Setter TargetName="Chevron" Property="Opacity" Value="1"/>
                                         </Trigger>
@@ -168,12 +166,13 @@
         <Setter Property="ItemContainerStyle">
             <Setter.Value>
                 <Style TargetType="ComboBoxItem">
-                    <Setter Property="Foreground" Value="{DynamicResource ControlText}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource SettingsSegmentText}"/>
+                    <Setter Property="FontWeight" Value="Medium"/>
                     <Setter Property="Cursor" Value="Hand"/>
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="ComboBoxItem">
-                                <Border x:Name="Pill" Tag="MayFinderPreserve" CornerRadius="14" Padding="13,6" Margin="1,0"
+                                <Border x:Name="Pill" Tag="MayFinderPreserve" CornerRadius="10" Padding="13,5" Margin="1,0"
                                         Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
                                     <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Border>
@@ -182,7 +181,8 @@
                                         <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                                     </Trigger>
                                     <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource SelectionFill}"/>
+                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource SettingsSegmentSelected}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource SettingsChoiceText}"/>
                                         <Setter Property="FontWeight" Value="SemiBold"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
@@ -195,8 +195,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBox">
-                    <Border Tag="MayFinderPreserve" CornerRadius="17" Padding="2" BorderThickness="1"
-                            Background="{DynamicResource ControlFill}" BorderBrush="{DynamicResource ControlBorder}">
+                    <Border Tag="MayFinderPreserve" CornerRadius="12" Padding="2,3" BorderThickness="1" MinHeight="36"
+                            Background="{DynamicResource SettingsSegmentSurface}" BorderBrush="{DynamicResource SettingsSegmentBorder}">
                         <WrapPanel IsItemsHost="True"/>
                     </Border>
                     <ControlTemplate.Triggers>

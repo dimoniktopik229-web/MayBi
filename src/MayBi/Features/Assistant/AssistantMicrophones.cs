@@ -76,7 +76,8 @@ internal sealed partial class AssistantProviderSettings
             try{ai.SaveMicrophone(selected.Id);feedback.Text=Localization.Text("Saved · ")+selected.Name;Feedback(feedback.Text);}
             catch(Exception ex){Refresh();feedback.Text=ex.Message;Feedback(feedback.Text,true);}
         };
-        if(embeddedLook)return MicrophoneCard(input,feedback,Refresh);
+        // The cards take the list and the message over; each may stand in one place only.
+        if(embeddedLook){body.Children.Clear();return MicrophoneCard(input,feedback,Refresh);}
         var actions=new WrapPanel();actions.Children.Add(AssistantWindow.Pill("Test microphone",()=>{selectVoicePage?.Invoke("Audio");testSelectedMicrophone?.Invoke();}));
         actions.Children.Add(AssistantWindow.Pill("Refresh inputs",Refresh));body.Children.Add(actions);body.Children.Add(feedback);body.Children.Add(BargeInSettings());Refresh();
         body.IsVisibleChanged+=(_,_)=>{if(body.IsVisible)Refresh();};return body;

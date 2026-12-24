@@ -101,6 +101,7 @@ public sealed partial class SettingsWindow
     private void ShowBreadcrumb(string path)
     {
         breadcrumb.Inlines.Clear();
+        breadcrumb.FontWeight=FontWeights.Medium;
         int at=path.LastIndexOf('›');
         if(at<0){breadcrumb.Text=path;return;}
         breadcrumb.Inlines.Add(new System.Windows.Documents.Run(path[..(at+1)]+"  "));

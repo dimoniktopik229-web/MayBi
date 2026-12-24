@@ -62,7 +62,7 @@ internal static class Icons
         ["settings-keyboard"]="M3 6h18v12H3zm4 4h.01m5 0h.01m5 0h.01M8 14h8",
         ["settings-wheel"]="M6 10V8a6 6 0 0 1 12 0v8a6 6 0 0 1-12 0zm6-6v5",
         ["settings-middleClick"]="M6 10V8a6 6 0 0 1 12 0v8a6 6 0 0 1-12 0zm5-5h2v5h-2z",
-        ["settings-pin"]="M9 3h6m-5 0v6l-3 3v2h10v-2l-3-3V3m-2 11v7",
+        ["settings-pin"]="M14 3.5 20.5 10l-1.6.6-3.4 3.4-.5 4.5-2 1.5-8-8 1.5-2 4.5-.5 3.4-3.4ZM9 15l-5.5 5.5",
         ["settings-capture"]="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5m3-11a3 3 0 1 0 0 6 3 3 0 1 0 0-6Z",
         ["settings-ocr"]="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5m0-11h6m-3 0v6",
         ["settings-phone"]="M7 3h10v18H7zm3 3h4m-2 12h.01",

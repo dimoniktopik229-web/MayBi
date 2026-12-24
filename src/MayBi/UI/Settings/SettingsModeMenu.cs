@@ -31,7 +31,7 @@ public sealed partial class SettingsWindow
         var preset=UI.CaptionButton("Presets",()=>{});
         var presetIcon=Icons.Create("layers",15,SettingsTheme.Bone);
         presetIcon.HorizontalAlignment=HorizontalAlignment.Center;presetIcon.VerticalAlignment=VerticalAlignment.Center;
-        preset.Content=presetIcon;preset.Width=34;preset.Height=34;preset.MinHeight=34;preset.Padding=new(0);preset.Tag=new CornerRadius(17);
+        preset.Content=presetIcon;preset.Width=34;preset.Height=34;preset.MinHeight=34;preset.Padding=new(0);preset.Tag=new CornerRadius(12);
         preset.BorderThickness=new(.7);preset.BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Line;
         preset.Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#14FFFFFF");
         preset.Cursor=System.Windows.Input.Cursors.Hand;
@@ -55,7 +55,7 @@ public sealed partial class SettingsWindow
         var chevron=new TextBlock{Text="\u2304",FontSize=11,Margin=new(7,-5,0,0),Foreground=SettingsTheme.Quiet,VerticalAlignment=VerticalAlignment.Center};
         var button=UI.CaptionButton(name,()=>{});
         button.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={icon,caption,chevron}};
-        button.Padding=new(11,6,10,6);button.MinHeight=34;button.Tag=new CornerRadius(17);
+        button.Padding=new(11,6,10,6);button.MinHeight=34;button.Tag=new CornerRadius(12);
         button.BorderThickness=new(.7);button.BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Line;
         button.Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#14FFFFFF");
         button.Cursor=System.Windows.Input.Cursors.Hand;

@@ -35,15 +35,19 @@ internal static class SettingsChoiceMenu
     {
         bool contrast = Accessibility.HighContrast;
         bool light = MayFinderAppearance.Light;
-        resources["SettingsChoiceSurface"] = contrast ? SystemColors.WindowBrush : UI.Brush(light ? "#F8F6F2" : "#202022");
-        resources["SettingsChoiceBorder"] = contrast ? SystemColors.WindowTextBrush : UI.Brush(light ? "#BCB6AE" : "#555152");
+        resources["SettingsChoiceSurface"] = contrast ? SystemColors.WindowBrush : UI.Brush(light ? "#F8F6F2" : "#31302E");
+        resources["SettingsChoiceBorder"] = contrast ? SystemColors.WindowTextBrush : UI.Brush(light ? "#BCB6AE" : "#403F3B");
         resources["SettingsChoiceText"] = contrast ? SystemColors.WindowTextBrush : UI.Brush(light ? "#272522" : "#F1EEE8");
-        resources["SettingsChoiceSelected"] = contrast ? SystemColors.HighlightBrush : UI.Brush(light ? "#E9E4DD" : "#353335");
-        resources["SettingsChoiceHover"] = contrast ? SystemColors.HighlightBrush : UI.Brush(light ? "#F0EBE4" : "#2C2B2D");
+        resources["SettingsChoiceSelected"] = contrast ? SystemColors.HighlightBrush : UI.Brush(light ? "#E9E4DD" : "#403D39");
+        resources["SettingsChoiceHover"] = contrast ? SystemColors.HighlightBrush : UI.Brush(light ? "#F0EBE4" : "#3A3936");
         resources["SettingsChoiceActiveText"] = contrast ? SystemColors.HighlightTextBrush : resources["SettingsChoiceText"];
         resources["SettingsChoiceOutline"] = contrast ? SystemColors.WindowTextBrush : UI.Brush(light ? "#756D63" : "#B8B1A9");
         resources["SettingsChoiceMark"] = contrast ? SystemColors.HighlightTextBrush : UI.Brush(light ? "#69615A" : "#DAD4CC");
         resources["SettingsChoiceMarkInk"] = contrast ? SystemColors.HighlightBrush : UI.Brush(light ? "#FFFFFF" : "#242223");
+        resources["SettingsSegmentSurface"] = contrast ? SystemColors.WindowBrush : UI.Brush(light ? "#EFEBE5" : "#1D1D1B");
+        resources["SettingsSegmentBorder"] = contrast ? SystemColors.WindowTextBrush : UI.Brush(light ? "#DDD7CE" : "#363532");
+        resources["SettingsSegmentSelected"] = contrast ? SystemColors.HighlightBrush : UI.Brush(light ? "#FFFFFF" : "#403D39");
+        resources["SettingsSegmentText"] = contrast ? SystemColors.WindowTextBrush : UI.Brush(light ? "#6B665F" : "#BCB9B2");
         // Switch rows, slider knobs and chevron plates. High contrast keeps hover plates clear so
         // row text never sits on the highlight color; lines use the window text color instead.
         resources["SettingsRowHover"] = contrast ? Brushes.Transparent : UI.Brush(light ? "#0B000000" : "#10FFFFFF");

@@ -71,7 +71,7 @@ public sealed partial class SettingsWindow
     private Button PinWindowButton()
     {
         var pin=Icons.Button("settings-pin","Keep this window on top",()=>{},false,34);
-        pin.Tag=new CornerRadius(17);pin.BorderThickness=new(.7);pin.Margin=new(12,0,8,0);
+        pin.Tag=new CornerRadius(12);pin.BorderThickness=new(.7);pin.Margin=new(12,0,8,0);
         AutomationProperties.SetAutomationId(pin,"top-pin-window");
         MayFinderAppearance.Preserve(pin);
         void Paint()

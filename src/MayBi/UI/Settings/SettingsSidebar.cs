@@ -172,7 +172,7 @@ public sealed partial class SettingsWindow
     {
         var ink=SidebarPalette();
         bool page=SidebarPart<Border>(button,SidebarTileTag) is {} scene&&scene.Width>scene.Height;
-        button.FontWeight=selected?FontWeights.SemiBold:FontWeights.Normal;
+        button.FontWeight=selected?FontWeights.SemiBold:page?FontWeights.Medium:FontWeights.Normal;
         button.Foreground=Accessibility.HighContrast
             ? selected?SystemColors.HighlightTextBrush:SystemColors.WindowTextBrush
             : selected||!page?SettingsTheme.Bone:SettingsTheme.Quiet;

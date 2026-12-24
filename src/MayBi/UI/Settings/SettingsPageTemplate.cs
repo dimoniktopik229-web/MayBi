@@ -77,7 +77,7 @@ internal sealed class SettingsTabStrip:Border
         var button=tabs[i].Button;
         button.BorderBrush=active?SettingsTheme.NeutralAccent:Brushes.Transparent;
         button.Foreground=active?SettingsTheme.Bone:SettingsTheme.Quiet;
-        button.FontWeight=active?FontWeights.Medium:FontWeights.Normal;
+        button.FontWeight=active?FontWeights.SemiBold:FontWeights.Medium;
         AutomationProperties.SetItemStatus(button,active?Localization.Text("Selected"):"");
     }
 
@@ -320,7 +320,7 @@ public sealed partial class SettingsWindow
         {
             var button=UI.CaptionButton(direction<0?"Decrease":"Increase",()=>dial.Value=Math.Clamp(dial.Value+direction*step,dial.Minimum,dial.Maximum));
             button.Content=new TextBlock{Text=glyph,FontSize=16,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,-2,0,0)};
-            button.Width=30;button.Height=30;button.MinHeight=30;button.Padding=new(0);button.Tag=new CornerRadius(15);
+            button.Width=30;button.Height=30;button.MinHeight=30;button.Padding=new(0);button.Tag=new CornerRadius(10);
             button.BorderThickness=new(.7);button.BorderBrush=SettingsTheme.Line;button.Background=UI.Brush(MayFinderAppearance.Light?"#0A000000":"#12FFFFFF");
             button.VerticalAlignment=VerticalAlignment.Center;button.Focusable=false;button.Cursor=Cursors.Hand;
             button.SetValue(PrecisePreviewAttachedProperty,true);

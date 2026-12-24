@@ -35,7 +35,7 @@ public sealed partial class SettingsWindow : StableWindow
     private Action? refreshSettingsLayout;
     private readonly System.Collections.Generic.List<SettingsScene> settingExamples=new();
     private string current="Home";
-    private readonly TextBlock categoryHeading=UI.Caption("",25),categoryDescription=UI.Caption("",13,UI.Muted);
+    private readonly TextBlock categoryHeading=UI.Caption("",26),categoryDescription=UI.Caption("",13,UI.Muted);
     private readonly TextBlock previewHelp=UI.Caption("",11,UI.Muted);
 
     private AssistantProviderSettings? aiSettings;
@@ -117,7 +117,7 @@ public sealed partial class SettingsWindow : StableWindow
         categoryHeading.Focusable=true;
         KeyboardNavigation.SetIsTabStop(categoryHeading,false);
         AutomationProperties.SetHeadingLevel(categoryHeading,AutomationHeadingLevel.Level1);
-        categoryHeading.FontFamily=SettingsTheme.Display;categoryHeading.FontWeight=FontWeights.SemiBold;categoryHeading.Foreground=SettingsTheme.Bone;
+        categoryHeading.FontFamily=SettingsTheme.Display;categoryHeading.FontWeight=FontWeights.Bold;categoryHeading.Foreground=SettingsTheme.Bone;
         var titleRow=new DockPanel{VerticalAlignment=VerticalAlignment.Center};Grid.SetRow(titleRow,1);pageHeader.Children.Add(titleRow);
         DockPanel.SetDock(categoryBadge,Dock.Left);titleRow.Children.Add(categoryBadge);
         categoryHeading.VerticalAlignment=VerticalAlignment.Center;titleRow.Children.Add(categoryHeading);
