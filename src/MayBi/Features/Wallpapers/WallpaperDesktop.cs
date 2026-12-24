@@ -54,6 +54,8 @@ internal interface IWallpaperDesktop
     double? Load()=>null;
     // Whether another program is playing sound, or null while unknown. Read only when the wallpaper should make room for it.
     bool? OtherAudio()=>null;
+    // The person's lock screen choice, read by the MayBi service (LockScreenInjector).
+    void SetLockScreenSwitch(bool enabled){}
 }
 
 internal sealed class WallpaperDesktop:IWallpaperDesktop
@@ -62,6 +64,11 @@ internal sealed class WallpaperDesktop:IWallpaperDesktop
     public double? Load()=>load.Read();
     private readonly OtherAudioSampler audio=new();
     public bool? OtherAudio()=>audio.Read();
+    public void SetLockScreenSwitch(bool enabled)
+    {
+        using var key=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(LockScreenInjector.UserKey);
+        key.SetValue("Enabled",enabled?1:0,Microsoft.Win32.RegistryValueKind.DWord);
+    }
     public bool OnBattery=>System.Windows.SystemParameters.PowerLineStatus==System.Windows.PowerLineStatus.Offline;
     public IReadOnlyList<WallpaperMonitor> Monitors()
     {

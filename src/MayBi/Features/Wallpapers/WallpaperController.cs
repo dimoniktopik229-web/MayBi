@@ -45,6 +45,12 @@ internal sealed class WallpaperController:IDisposable
     private readonly Dictionary<string,Recovery> recoveries=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,List<DateTime>> recoveryHistory=new(StringComparer.OrdinalIgnoreCase);
     private readonly List<Retiring> retiring=new();
+    // Displays with a saved live wallpaper that are switched off or unplugged. The wallpaper opens
+    // again when the display returns, so MayBi keeps listening even with nothing left to play.
+    private readonly HashSet<string> away=new(StringComparer.OrdinalIgnoreCase);
+    // Windows can announce a display change before its own display list is ready.
+    private DateTime? displayCheckAt;
+    private int displayChecks;
     private readonly Settings settings;
     private readonly Action<Exception> log;
     private readonly IWallpaperDesktop desktop;
@@ -72,7 +78,7 @@ internal sealed class WallpaperController:IDisposable
     internal bool HasVideos=>videos.Count>0||pendingScenes.Count>0||sceneFailures.Values.Any(f=>f.Cover!=null);
     internal bool Recovering=>recoveries.Count>0||sceneFailures.Values.Any(f=>f.RetryAt!=null);
     // Recoveries and hand-offs still need the one-second tick after the last live surface is gone.
-    private bool NeedsTick=>videos.Count>0||pendingScenes.Count>0||Recovering||retiring.Count>0;
+    private bool NeedsTick=>videos.Count>0||pendingScenes.Count>0||Recovering||retiring.Count>0||displayCheckAt!=null;
     // Library shares the existing decoder, sound and pause policy. No file is
     // reopened, no native snapshot lookup is needed and closing Library cannot
     // pause, close or seek the desktop wallpaper.
@@ -174,15 +180,42 @@ internal sealed class WallpaperController:IDisposable
         // Static Windows wallpaper already persists. WE controls require explicit Apply;
         // MayBi only resumes its own previously approved video assignments at startup.
         if(!settings.WallpaperEnabled){WriteRuntimeStatus();return;}
-        foreach(var assignment in settings.WallpaperAssignments.ToArray())
-        {
-            var entry=settings.WallpaperLibrary.FirstOrDefault(e=>e.Id==assignment.EntryId);
-            if(entry!=null&&ParallaxWanted(entry,assignment)&&File.Exists(entry.Path)){var screen=Monitors().FirstOrDefault(m=>m.Id==assignment.Monitor);if(screen!=null)OpenParallax(entry,assignment,screen);continue;}
-            if(entry==null||!ManagedWallpaper(entry,assignment)||entry.Kind=="Web"&&!assignment.NativeWebApproved)continue;
-            try{var monitor=Monitors().FirstOrDefault(m=>m.Id==assignment.Monitor);if(monitor!=null)OpenVideo(entry,assignment,monitor);}catch(Exception ex){Fail(ex);}
-        }
+        foreach(var assignment in settings.WallpaperAssignments)if(Resumable(assignment)!=null)away.Add(assignment.Monitor);
+        try{OpenReturned(Monitors());}catch(Exception ex){Fail(ex);}
+        if(away.Count>0)CheckDisplaysSoon();
         ConfigureMonitoring();
         Tick();
+    }
+    // The wallpaper MayBi may open for this display without asking again, or null.
+    private WallpaperEntry? Resumable(WallpaperAssignment assignment)
+    {
+        var entry=settings.WallpaperLibrary.FirstOrDefault(e=>e.Id==assignment.EntryId);
+        if(entry==null)return null;
+        if(entry.Kind=="Image")return ParallaxWanted(entry,assignment)&&File.Exists(entry.Path)?entry:null;
+        return ManagedWallpaper(entry,assignment)&&(entry.Kind!="Web"||assignment.NativeWebApproved)?entry:null;
+    }
+    private void OpenReturned(IReadOnlyList<WallpaperMonitor> current)
+    {
+        if(!settings.WallpaperEnabled){away.Clear();return;}
+        foreach(var assignment in settings.WallpaperAssignments.ToArray())
+        {
+            string id=assignment.Monitor;
+            if(Resumable(assignment) is not {} entry){away.Remove(id);continue;}
+            var monitor=current.FirstOrDefault(m=>m.Id==id);
+            if(monitor==null){away.Add(id);continue;}
+            if(!away.Remove(id)||videos.ContainsKey(id)||pendingScenes.ContainsKey(id)||sceneFailures.ContainsKey(id))continue;
+            if(entry.Kind=="Image")OpenParallax(entry,assignment,monitor);
+            else try{OpenVideo(entry,assignment,monitor);}catch(Exception ex){Fail(ex);}
+        }
+    }
+    private void CheckDisplaysSoon(){displayChecks=0;displayCheckAt=Clock()+RecoveryDelays[0];ConfigureMonitoring();}
+    // Looks once after every change, then a few more times with growing pauses while a display is missing.
+    private void CheckDisplays()
+    {
+        if(displayCheckAt is not {} at||at>Clock()||systemSuspended||sessionDisconnected)return;
+        displayCheckAt=null;bool failed=false;
+        try{SyncDisplays();}catch(Exception ex){log(ex);failed=true;}
+        if((failed||away.Count>0)&&++displayChecks<RecoveryDelays.Length)displayCheckAt=Clock()+RecoveryDelays[displayChecks];
     }
     // While MayBi's own live lock screen covers the displays, that full-screen
     // window must not count as an app covering (and pausing) the wallpaper.
@@ -195,6 +228,8 @@ internal sealed class WallpaperController:IDisposable
     // (no second decoder or renderer), or the assigned entry for a still fallback.
     internal IReadOnlyList<LiveLockSurface> LiveLockSurfaces()
     {
+        // Without a live wallpaper nobody hears about display changes: a display missed here would stay uncovered.
+        monitors=null;
         var result=new List<LiveLockSurface>();
         foreach(var monitor in Monitors())
         {
@@ -215,7 +250,8 @@ internal sealed class WallpaperController:IDisposable
     {
         try
         {
-            PublishLockSwitch(!disposed&&settings.WallpaperLockModFeed);
+            // Closing MayBi is not turning the feature off: the service keeps the person's own choice.
+            if(!disposed)PublishLockSwitch(settings.WallpaperLockModFeed);
             if(disposed||!settings.WallpaperLockModFeed){CloseLockFeed();return;}
             lockFeed??=new LockScreenFeed();
             var primary=videos.Values.FirstOrDefault(v=>v.Monitor.Primary&&v.Surface.Alive)??videos.Values.FirstOrDefault(v=>v.Surface.Alive);
@@ -233,11 +269,7 @@ internal sealed class WallpaperController:IDisposable
     private void PublishLockSwitch(bool enabled)
     {
         int value=enabled?1:0;if(lockSwitch==value)return;
-        try
-        {
-            using var key=Registry.CurrentUser.CreateSubKey(@"Software\MayBi\LockScreen");
-            key.SetValue("Enabled",value,RegistryValueKind.DWord);lockSwitch=value;
-        }
+        try{desktop.SetLockScreenSwitch(enabled);lockSwitch=value;}
         catch(Exception ex) when(ex is UnauthorizedAccessException or IOException or System.Security.SecurityException){log(ex);}
     }
     private static string LockIdentity(ActiveVideo video)
@@ -538,7 +570,8 @@ internal sealed class WallpaperController:IDisposable
             recoveries.Remove(id);
             if(videos.ContainsKey(id)||pendingScenes.ContainsKey(id)||!settings.WallpaperEnabled)continue;
             var monitor=Monitors().FirstOrDefault(m=>m.Id.Equals(id,StringComparison.OrdinalIgnoreCase));
-            if(monitor==null||!File.Exists(recovery.Entry.Path))continue;
+            if(monitor==null){away.Add(id);CheckDisplaysSoon();continue;}
+            if(!File.Exists(recovery.Entry.Path))continue;
             try{OpenVideo(recovery.Entry,recovery.Assignment,monitor,recovery:true);if(recovery.Entry.Kind!="Image"&&!sceneFailures.ContainsKey(id)){Status=RestoringStatus;Changed?.Invoke();}}
             catch(Exception ex)
             {
@@ -684,9 +717,13 @@ internal sealed class WallpaperController:IDisposable
         settings.WallpaperAssignments.RemoveAll(a=>a.EntryId==entry.Id);
         settings.WallpaperProfiles.RemoveAll(a=>a.EntryId==entry.Id);
         settings.WallpaperLockProfiles.RemoveAll(a=>a.EntryId==entry.Id);
-        settings.WallpaperLibrary.RemoveAll(e=>e.Id==entry.Id);ConfigureMonitoring();Status="Removed from the library. Original files were kept.";Changed?.Invoke();
+        settings.WallpaperLibrary.RemoveAll(e=>e.Id==entry.Id);away.RemoveWhere(id=>!settings.WallpaperAssignments.Any(a=>a.Monitor.Equals(id,StringComparison.OrdinalIgnoreCase)));ConfigureMonitoring();Status="Removed from the library. Original files were kept.";Changed?.Invoke();
     }
     internal void RefreshDisplays()
+    {
+        SyncDisplays();ConfigureMonitoring();Tick();Changed?.Invoke();
+    }
+    private void SyncDisplays()
     {
         monitors=null;var current=Monitors();
         foreach(var id in sceneFailures.Keys.Where(id=>!current.Any(m=>m.Id==id)).ToArray())ClearSceneFailure(id);
@@ -706,7 +743,7 @@ internal sealed class WallpaperController:IDisposable
             if(replacement==pair.Value.Monitor||alreadyPending.Contains(pair.Key)||sceneFailures.ContainsKey(pair.Key))continue;
             try{OpenVideo(pair.Value.Entry,pair.Value.Assignment,replacement);}catch(Exception ex){Fail(ex);}
         }
-        ConfigureMonitoring();Tick();Changed?.Invoke();
+        OpenReturned(current);
     }
     internal void Tick()
     {
@@ -714,6 +751,7 @@ internal sealed class WallpaperController:IDisposable
         try
         {
             ReleaseRetired();
+            CheckDisplays();
             RetryScenes();
             RunRecoveries();
             bool battery=settings.WallpaperPauseBattery&&desktop.OnBattery;
@@ -822,9 +860,10 @@ internal sealed class WallpaperController:IDisposable
     }
     private void ConfigureMonitoring()
     {
-        bool needed=NeedsTick&&!disposed;
-        if(needed){if(!timer.IsEnabled)timer.Start();if(!systemEvents){SystemEvents.DisplaySettingsChanged+=DisplaysChanged;SystemEvents.SessionSwitch+=SessionChanged;SystemEvents.PowerModeChanged+=PowerChanged;systemEvents=true;ReadSessionLock();}}
-        else{timer.Stop();if(systemEvents){SystemEvents.DisplaySettingsChanged-=DisplaysChanged;SystemEvents.SessionSwitch-=SessionChanged;SystemEvents.PowerModeChanged-=PowerChanged;systemEvents=false;}UpdatePlaybackStatus();WriteRuntimeStatus();}
+        bool needed=(NeedsTick||away.Count>0)&&!disposed;
+        if(needed){if(NeedsTick&&!timer.IsEnabled)timer.Start();if(!systemEvents){SystemEvents.DisplaySettingsChanged+=DisplaysChanged;SystemEvents.SessionSwitch+=SessionChanged;SystemEvents.PowerModeChanged+=PowerChanged;systemEvents=true;ReadSessionLock();}}
+        else if(systemEvents){SystemEvents.DisplaySettingsChanged-=DisplaysChanged;SystemEvents.SessionSwitch-=SessionChanged;SystemEvents.PowerModeChanged-=PowerChanged;systemEvents=false;}
+        if(disposed||!NeedsTick){timer.Stop();UpdatePlaybackStatus();WriteRuntimeStatus();}
     }
     private void UpdatePlaybackStatus(bool scenePromoted=false)
     {
@@ -864,7 +903,7 @@ internal sealed class WallpaperController:IDisposable
         runtimeStatusWriter.Enqueue(snapshot);
     }
 
-    private void DisplaysChanged(object? sender,EventArgs args)=>timer.Dispatcher.BeginInvoke(()=>{if(!disposed)try{RefreshDisplays();}catch(Exception ex){Fail(ex);}});
+    private void DisplaysChanged(object? sender,EventArgs args)=>timer.Dispatcher.BeginInvoke(()=>{if(!disposed)try{CheckDisplaysSoon();RefreshDisplays();}catch(Exception ex){Fail(ex);}});
     // Lock and unlock arrive only while MayBi listens. Whenever it starts listening again, Windows is asked
     // for the real state, so a wallpaper started after an unlock it never heard of plays instead of
     // staying paused as "locked" (and one started under the lock waits for the unlock).
@@ -892,7 +931,7 @@ internal sealed class WallpaperController:IDisposable
     {
         if(disposed)return;
         if(mode==PowerModes.Suspend)systemSuspended=true;
-        else if(mode==PowerModes.Resume)systemSuspended=false;
+        else if(mode==PowerModes.Resume){systemSuspended=false;if(away.Count>0)CheckDisplaysSoon();}
         // StatusChange immediately rechecks AC/battery without resetting the
         // independent suspend, lock, connection or manual pause states.
         Tick();
@@ -901,7 +940,7 @@ internal sealed class WallpaperController:IDisposable
     private void SessionChanged(object sender,SessionSwitchEventArgs args)=>timer.Dispatcher.BeginInvoke(()=>HandleSessionChange(args.Reason));
     private void CloseVideo(string monitor){if(videos.Remove(monitor,out var video))video.Surface.Dispose();}
     private void ClosePendingScene(string monitor){if(pendingScenes.Remove(monitor,out var pending))pending.Video.Surface.Dispose();}
-    private void CloseVideos(){foreach(var id in sceneFailures.Keys.ToArray())ClearSceneFailure(id);recoveries.Clear();recoveryHistory.Clear();foreach(var id in pendingScenes.Keys.ToArray())ClosePendingScene(id);foreach(var video in videos.Values)video.Surface.Dispose();videos.Clear();ReleaseRetired(all:true);UpdateLockFeed();ConfigureMonitoring();UpdatePlaybackStatus();WriteRuntimeStatus();}
+    private void CloseVideos(){foreach(var id in sceneFailures.Keys.ToArray())ClearSceneFailure(id);away.Clear();displayCheckAt=null;recoveries.Clear();recoveryHistory.Clear();foreach(var id in pendingScenes.Keys.ToArray())ClosePendingScene(id);foreach(var video in videos.Values)video.Surface.Dispose();videos.Clear();ReleaseRetired(all:true);UpdateLockFeed();ConfigureMonitoring();UpdatePlaybackStatus();WriteRuntimeStatus();}
     private void Fail(Exception ex){log(ex);Status=ex.Message;Changed?.Invoke();}
     public void Dispose(){if(disposed)return;disposed=true;CloseVideos();CloseLockFeed();runtimeStatusWriter?.Complete();windowChanges?.Dispose();windowChanges=null;}
 
