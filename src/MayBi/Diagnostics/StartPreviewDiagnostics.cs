@@ -44,7 +44,7 @@ internal static class StartPreviewDiagnostics
                     check(name+"Start is open",menu.IsOpen&&menu.RevealProgress>.99);
                     Save((FrameworkElement)menu.Content,name+"home");
                     var readings=Diagnostics.Descendants(menu).OfType<TextBlock>().FirstOrDefault(t=>t.Text==Localization.Text("Monitoring"));
-                    var files=Diagnostics.Descendants(menu).OfType<TextBlock>().FirstOrDefault(t=>t.Text==Localization.Text("Recent"));
+                    var files=Diagnostics.Descendants(menu).OfType<TextBlock>().FirstOrDefault(t=>t.Text==Localization.Text("Recently used"));
                     if(readings!=null&&files!=null)
                     {
                         Point a=files.TranslatePoint(new(),menu),b=readings.TranslatePoint(new(),menu);

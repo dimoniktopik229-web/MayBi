@@ -44,6 +44,10 @@ internal static class StartPlaceTests
         {
             var small=StartDockLayout.Place(new(0,0,700,420),1,new(new(100,350,500,62),new(108,354,54,54),"Bottom","fixture"),"Bottom");
             Assert(small.Pane.Left>=8&&small.Pane.Right<=692&&small.Pane.Top>=7.99&&small.Pane.Bottom<=338.01,"Start left a small screen: "+small.Pane);
+            var tall=StartDockLayout.Place(new(0,0,1920,1040),1,null,"Bottom",86);var plain=StartDockLayout.Place(new(0,0,1920,1040),1,null,"Bottom");
+            Assert(tall.Pane.Height==StartDockLayout.Size.Height+86&&tall.Pane.Bottom==plain.Pane.Bottom,"More readings must make Start taller, away from the dock.");
+            var two=new Settings{MayFinderGpuEnabled=false,MayFinderNetworkEnabled=false};
+            Assert(StartDockLayout.Extra(two)==0&&StartDockLayout.Extra(new Settings())==2*StartDockLayout.ReadingRow,"The pane does not follow the number of readings.");
             var alone=StartDockLayout.Place(new(0,0,1920,1040),1,null,"Bottom");
             Assert(Math.Abs(alone.Pane.X+alone.Pane.Width/2-960)<.01&&alone.Pane.Bottom<1040,"Without a dock on screen Start has no place.");
         });

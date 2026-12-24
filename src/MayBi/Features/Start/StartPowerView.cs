@@ -50,7 +50,7 @@ internal sealed class StartPowerView:Border,IDisposable
         close.Width=close.Height=30;close.HorizontalContentAlignment=HorizontalAlignment.Center;close.Background=StartCards.Raised(palette);UI.LocalizedName(close,"Close");
         DockPanel.SetDock(close,Dock.Right);header.Children.Add(close);header.Children.Add(StartCards.Text(Localization.Text("Power"),20,palette.Ink,FontWeights.Bold));layout.Children.Add(header);
 
-        var body=new StackPanel();var scroll=OptionsScroll=UI.Scroll(body);scroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;Grid.SetRow(scroll,1);layout.Children.Add(scroll);
+        var body=new StackPanel();var scroll=OptionsScroll=UI.Scroll(body);scroll.Margin=new(0,0,-StartCards.ScrollGutter,0);scroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;Grid.SetRow(scroll,1);layout.Children.Add(scroll);
         var grid=new UniformGrid{Columns=3,Margin=new(-4.5,0,-4.5,0)};
         foreach(var action in new[]{StartPowerAction.Shutdown,StartPowerAction.Restart,StartPowerAction.Sleep,StartPowerAction.Lock,StartPowerAction.SignOut,StartPowerAction.Hibernate})grid.Children.Add(Tile(action));
         body.Children.Add(grid);

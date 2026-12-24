@@ -22,7 +22,7 @@ internal sealed partial class StartCompanionPanel
     private Button? readAll;
     private bool searchShown;
 
-    protected override void OnSourceInitialized(EventArgs e){base.OnSourceInitialized(e);if(NotificationsOnly)FontFamily=StartCards.Font;}
+    protected override void OnSourceInitialized(EventArgs e){base.OnSourceInitialized(e);if(NotificationsOnly)FontFamily=IslandMockupStyle.Font;}
 
     private static string GroupName(NoticeEntry entry)=>entry.SnoozedUntil!=null?Localization.Text("Deferred notifications")
         :entry.Notice.Kind=="downloads"?Localization.Text("Downloads"):InternalNotifications.SourceName(entry.Notice);
