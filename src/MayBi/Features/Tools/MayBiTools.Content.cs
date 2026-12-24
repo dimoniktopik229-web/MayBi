@@ -97,7 +97,7 @@ internal sealed partial class MayBiTools
         var running=operations.Where(operation=>operation.State==ProgressOperationState.Running).ToArray();
         var (fraction,_)=ProgressText.Combined(running.Length>0?running:operations[..1]);
         string value=running.Length>0?fraction is {} done?ProgressText.Percent(done):Localization.Text("In progress"):Localization.Text(operations[0].State switch{ProgressOperationState.Paused=>"Paused",ProgressOperationState.Failed=>"Interrupted",ProgressOperationState.Cancelled=>"Cancelled",_=>"Done"});
-        PutContent(kind,Localization.Text(title),icon,value,operations.Length==1?operations[0].Name:Localization.Format("In progress: {0}",operations.Length),
+        PutContent(kind,Localization.Text(title),icon,value,operations.Length==1?operations[0].Name:running.Length>0?Localization.Format("In progress: {0}",running.Length):Localization.Text(title),
             ()=>{if(App.Progress?.Operations.FirstOrDefault(operation=>ContentPlaces.KindOf(operation)==kind) is {} first)App.Island?.OpenProgressOperation(first);},fraction);
     }
     private void RefreshLyricContent()
