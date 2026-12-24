@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>MayBi</RootNamespace>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/MayBi/Features/SelectedText/SelectedTextReader.cs" Link="SelectedTextReader.cs" />
+    <Compile Include="../../src/MayBi/Features/SelectedText/SelectedTextReplacement.cs" Link="SelectedTextReplacement.cs" />
+    <Compile Include="../../src/MayBi/Features/SelectedText/ClipboardLoan.cs" Link="ClipboardLoan.cs" />
+  </ItemGroup>
+</Project>
