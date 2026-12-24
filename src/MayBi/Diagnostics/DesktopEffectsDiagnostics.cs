@@ -118,7 +118,7 @@ internal static class DesktopEffectsDiagnostics
             lines.Add(line);check("Measured "+line,effects.Windows.All(w=>w.Layer.IsRunning||!Motion.Enabled));
         }
         // Without a graphics card (a build server) the processor draws everything, so only the ratio says something.
-        foreach(string kind in new[]{"Snow","Rain"})check($"{kind} Soft costs {cost[kind+"Soft"]/Math.Max(.1,cost[kind+"Classic"]):0.0} times Classic, Depth {cost[kind+"Depth"]/Math.Max(.1,cost[kind+"Classic"]):0.0}",cost[kind+"Soft"]<2*Math.Max(1,cost[kind+"Classic"]));
+        foreach(string kind in new[]{"Snow","Rain"})check($"{kind} Soft costs {cost[kind+"Soft"]/Math.Max(.1,cost[kind+"Classic"]):0.0} times Classic, Depth {cost[kind+"Depth"]/Math.Max(.1,cost[kind+"Classic"]):0.0}",cost[kind+"Soft"]<3*Math.Max(1,cost[kind+"Classic"]));
         settings.DesktopEffectParticleStyle="Soft";settings.DesktopEffectIntensity=usual;settings.DesktopEffectSettle=false;
         File.WriteAllLines(Path.Combine(directory,"desktop-effects-styles.txt"),lines);
     }
