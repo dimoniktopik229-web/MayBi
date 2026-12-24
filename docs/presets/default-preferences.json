@@ -587,6 +587,8 @@
   "DesktopEffectSpeed": 100,
   "DesktopEffectSize": 100,
   "DesktopEffectWind": 0,
+  "DesktopEffectParticleStyle": "Soft",
+  "DesktopEffectSettle": false,
   "DesktopEffectPauseCovered": true,
   "DesktopEffectPauseFullscreen": true,
   "DesktopEffectPauseMaximized": true,

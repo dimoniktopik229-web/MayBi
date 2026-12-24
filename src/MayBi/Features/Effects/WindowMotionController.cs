@@ -176,7 +176,7 @@ internal sealed class WindowMotionController:IDisposable
         // A window that fills its display (a borderless game, a video) stays put.
         if(frameRect.Width>=monitorRect.Width-2&&frameRect.Height>=monitorRect.Height-2)return;
         var tuning=WindowMotionTuning.From(app.Settings);
-        var neighbours=tuning.Style=="Magnet"?Neighbours(window,monitorRect):null;
+        var neighbours=tuning.Style=="Magnet"?DesktopWindows(window,monitorRect).ConvertAll(found=>found.Frame):null;
         var motion=WindowMotionEngine.Start(tuning,new WindowMotionDrop(frameRect,velocity,travel,ToRect(info.Work),neighbours,scale));
         if(motion==null)return;
         moving=window;engine=motion;
@@ -195,10 +195,10 @@ internal sealed class WindowMotionController:IDisposable
         return fallback;
     }
 
-    // Visible, normal windows on the same display, for Magnet.
-    private static List<Rect> Neighbours(IntPtr except,Rect display)
+    // Visible, normal windows on a display with the frame you see, front to back: for Magnet and settled snow.
+    internal static List<(IntPtr Window,Rect Frame)> DesktopWindows(IntPtr except,Rect display)
     {
-        var found=new List<Rect>();
+        var found=new List<(IntPtr Window,Rect Frame)>();
         Native.EnumWindows((window,_)=>
         {
             if(found.Count>=48)return false;
@@ -212,7 +212,7 @@ internal sealed class WindowMotionController:IDisposable
             var frame=ToRect(VisibleFrame(window,outer));
             if(frame.Width<80||frame.Height<60||!frame.IntersectsWith(display))return true;
             if(frame.Width>=display.Width-2&&frame.Height>=display.Height-2)return true;
-            found.Add(frame);
+            found.Add((window,frame));
             return true;
         },IntPtr.Zero);
         return found;

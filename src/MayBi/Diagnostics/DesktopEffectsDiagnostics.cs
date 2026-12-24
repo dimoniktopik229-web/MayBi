@@ -47,12 +47,79 @@ internal static class DesktopEffectsDiagnostics
             settings.DesktopEffect=kind;effects.SettingsChanged();await Task.Delay(400);
             check(kind+" draws particles",windows.All(w=>w.Layer.ParticleCount>0&&w.Layer.Current.Kind==kind));
         }
+        await Settle(effects,settings,check);
+        await Load(effects,settings,directory,check);
         settings.DesktopEffect="Seasons";effects.SettingsChanged();await Task.Delay(400);
         check("By season draws the effect of the season",effects.Kind==DesktopEffectPolicy.Season(DateTime.Now,settings.WeatherLatitude)&&effects.Windows.All(w=>w.Layer.Current.Kind==effects.Kind));
         settings.DesktopEffect="None";effects.SettingsChanged();
         check("Turning the effect off closes its windows",effects.WindowCount==0);
         File.WriteAllText(Path.Combine(directory,"desktop-effects-load.txt"),$"running {running:0.00}% of all cores; paused {paused:0.00}%");
         check($"Effects stay light (running {running:0.0}% of all cores, paused {paused:0.0}%)",running<6);
+    }
+
+    // A window of our own stands in for a program's window: snow gathers on it, falls when it moves, comes back,
+    // and goes with the switch. Rain breaks on it instead.
+    private static async Task Settle(DesktopEffectsController effects,Settings settings,Action<string,bool> check)
+    {
+        settings.DesktopEffect="Snow";settings.DesktopEffectSettle=false;effects.SettingsChanged();
+        check("Nothing settles while the switch is off",effects.Settle==null);
+        var window=new System.Windows.Window{Title="Settle check",ShowActivated=false,Width=420,Height=220,Left=120,Top=160};
+        try
+        {
+            window.Show();settings.DesktopEffectSettle=true;effects.SettingsChanged();
+            var handle=new System.Windows.Interop.WindowInteropHelper(window).Handle;
+            SettledEdgeWindow? Edge()=>effects.Settle?.Edges.FirstOrDefault(edge=>edge.Target.Window==handle);
+            await Task.Delay(1500);
+            var first=Edge();
+            check("Snow gathers on a window",first!=null&&first.Edge.Gathered is >0 and <.5);
+            check("The snow stands right above its window",first!=null&&Below(first.Handle)==handle);
+            if(first!=null)
+            {
+                int extended=GetWindowLong(first.Handle,-20);
+                check("Settled snow is click-through, never activated and not topmost",(extended&0x20)!=0&&(extended&0x08000000)!=0&&(extended&0x80)!=0&&(extended&0x8)==0);
+                GetWindowRect(first.Handle,out var rect);
+                check("The snow's window matches the edge",Math.Abs(rect.Left+(rect.Right-rect.Left)/2.0-(first.Target.Frame.X+first.Target.Frame.Width/2))<=2&&rect.Top<first.Target.Frame.Y&&rect.Bottom>first.Target.Frame.Y);
+            }
+            await Task.Delay(5500);
+            check("The snow is full after about six seconds",Edge()?.Edge.Gathered>.98);
+            window.Left+=60;await Task.Delay(550);
+            check("Moving the window drops its snow",effects.Settle?.Falling==1&&Edge()!=first);
+            await Task.Delay(2200);
+            check("New snow gathers where the window stands now",effects.Settle?.Falling==0&&Edge() is {} again&&again!=first&&again.Edge.Gathered<.5);
+            settings.DesktopEffect="Rain";effects.SettingsChanged();await Task.Delay(900);
+            check("Rain breaks on the window instead",Edge()!=null&&Edge()!.Edge.Gathered==1);
+            settings.GameBoostEnabled=true;effects.Refresh();
+            check("Gaming mode clears what settled",effects.Settle==null);
+            settings.GameBoostEnabled=false;effects.Refresh();await Task.Delay(900);
+            window.WindowState=System.Windows.WindowState.Minimized;await Task.Delay(900);
+            check("A minimized window keeps nothing",effects.Settle!=null&&Edge()==null);
+            settings.DesktopEffectSettle=false;effects.SettingsChanged();
+            check("Turning the switch off clears everything",effects.Settle==null);
+        }
+        finally{window.Close();settings.DesktopEffectSettle=false;}
+    }
+
+    // The same machine, the same seconds: how the finer looks compare with the classic one.
+    private static async Task Load(DesktopEffectsController effects,Settings settings,string directory,Action<string,bool> check)
+    {
+        var lines=new System.Collections.Generic.List<string>();
+        foreach(string kind in new[]{"Snow","Rain"})
+        foreach(string style in Settings.DesktopEffectParticleStyles)
+        {
+            settings.DesktopEffect=kind;settings.DesktopEffectParticleStyle=style;effects.SettingsChanged();await Task.Delay(800);
+            double load=await Measure(effects,5000);
+            string line=$"{kind} {style}: {load:0.00}% of all cores, {effects.Windows.Sum(w=>w.Layer.ParticleCount)} particles, renderer tier {System.Windows.Media.RenderCapability.Tier>>16}";
+            lines.Add(line);check("Measured "+line,effects.Windows.All(w=>w.Layer.IsRunning||!Motion.Enabled));
+        }
+        settings.DesktopEffectParticleStyle="Soft";
+        File.WriteAllLines(Path.Combine(directory,"desktop-effects-styles.txt"),lines);
+    }
+
+    // The next visible window under this one.
+    private static IntPtr Below(IntPtr window)
+    {
+        do window=GetWindow(window,2);while(window!=IntPtr.Zero&&!IsWindowVisible(window));
+        return window;
     }
 
     private static async Task<double> Measure(DesktopEffectsController effects,int ms)
@@ -66,6 +133,8 @@ internal static class DesktopEffectsDiagnostics
 
     [StructLayout(LayoutKind.Sequential)]private struct POINT{public int X,Y;}
     [StructLayout(LayoutKind.Sequential)]private struct RECT{public int Left,Top,Right,Bottom;}
+    [DllImport("user32.dll")]private static extern IntPtr GetWindow(IntPtr window,uint command);
+    [DllImport("user32.dll")]private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")]private static extern int GetWindowLong(IntPtr window,int index);
     [DllImport("user32.dll")]private static extern bool GetWindowRect(IntPtr window,out RECT rect);
     [DllImport("user32.dll")]private static extern IntPtr WindowFromPoint(POINT point);

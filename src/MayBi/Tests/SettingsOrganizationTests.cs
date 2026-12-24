@@ -88,6 +88,15 @@ internal static class SettingsOrganizationTests
             var fresh=new Settings();Assert(fresh.DesktopEffect=="None");
             var odd=new Settings{DesktopEffect="Fireworks",DesktopEffectIntensity=900,DesktopEffectSpeed=1,DesktopEffectSize=-4,DesktopEffectWind=-300};odd.Normalize();
             Assert(odd.DesktopEffect=="None"&&odd.DesktopEffectIntensity==100&&odd.DesktopEffectSpeed==25&&odd.DesktopEffectSize==50&&odd.DesktopEffectWind==-100);
+            Assert(fresh.DesktopEffectParticleStyle=="Soft"&&!fresh.DesktopEffectSettle);
+            var strange=new Settings{DesktopEffectParticleStyle="Cartoon"};strange.Normalize();Assert(strange.DesktopEffectParticleStyle=="Soft");
+            var deep=new Settings{DesktopEffectParticleStyle="Depth",DesktopEffectSettle=true};var copy=new Settings();
+            CustomizationProfile.Import(CustomizationProfile.Export(deep),copy);Assert(copy.DesktopEffectParticleStyle=="Depth"&&copy.DesktopEffectSettle);
+            var reset=PreferenceReset.ResetCandidate(deep,"Effects");Assert(reset.DesktopEffectParticleStyle=="Soft"&&!reset.DesktopEffectSettle);
+            var undo=SettingsWindow.ChangedUndoValues(JsonSerializer.SerializeToElement(new Settings()),JsonSerializer.SerializeToElement(deep));
+            Assert(undo.ContainsKey(nameof(Settings.DesktopEffectParticleStyle))&&undo.ContainsKey(nameof(Settings.DesktopEffectSettle)));
+            // Only snow and rain have the finer looks, and "Classic" keeps the old ones.
+            Assert(DesktopWeather.Draws(new("Snow",50,100,100,0,"Soft"))&&DesktopWeather.Draws(new("Rain",50,100,100,0,"Depth"))&&!DesktopWeather.Draws(new("Snow",50,100,100,0))&&!DesktopWeather.Draws(new("Fog",50,100,100,0,"Soft")));
             var live=new Settings{DesktopEffect="Sakura",DesktopEffectWind=40};
             Assert(PreferenceReset.ResetCandidate(live,"Effects").DesktopEffect=="None");
             var profile=new Settings();CustomizationProfile.Import(CustomizationProfile.Export(live),profile);Assert(profile.DesktopEffect=="Sakura"&&profile.DesktopEffectWind==40);
