@@ -9,6 +9,27 @@ internal static class StartIntegrationTests
     internal static void Run(Action<string,Action> test)
     {
         static void Assert(bool value,string reason){if(!value)throw new Exception(reason);}
+        test("Spark keeps the eyes on the small screen in every pet scene",()=>
+        {
+            var spark=new AssistantOrb{Width=64,Height=64,PreviewSettings=new Settings(),Character="Spark",PreviewMode=true};
+            var cat=new AssistantOrb{Width=64,Height=64,PreviewSettings=new Settings(),Character="Cat",PreviewMode=true};
+            double farthest=0;
+            void Watch(PetCue? cue,PowerCountdownMood? mood,PetRareScene? rare)
+            {
+                spark.StartPetScene(cue,mood,rare,1000);cat.StartPetScene(cue,mood,rare,1000);
+                for(int step=0;step<=40;step++)
+                {
+                    spark.SeekPetScene(step/40d);cat.SeekPetScene(step/40d);farthest=Math.Max(farthest,Math.Abs(cat.Gaze.X));
+                    Assert(Math.Abs(spark.Gaze.X)<=AssistantOrb.SparkGazeX+.001&&Math.Abs(spark.Gaze.Y)<=AssistantOrb.SparkGazeY+.001,
+                        $"Spark looks past the screen in {cue}{mood}{rare} at {step/40d:0.00}: {spark.Gaze}");
+                    Assert(Math.Sign(spark.Gaze.X)==Math.Sign(cat.Gaze.X),$"Spark looks the other way in {cue}{mood}{rare}.");
+                }
+            }
+            foreach(var cue in Enum.GetValues<PetCue>())Watch(cue,null,null);
+            foreach(var mood in Enum.GetValues<PowerCountdownMood>())Watch(null,mood,null);
+            foreach(var rare in Enum.GetValues<PetRareScene>())Watch(null,null,rare);
+            Assert(farthest>6,"The other pets lost their wide look: "+farthest);
+        });
         test("Native pet refresh reaches unloaded views and keeps draft previews isolated",()=>
         {
             var live=new AssistantOrb{Width=64,Height=64,Character="Orb",ReduceMotion=true};

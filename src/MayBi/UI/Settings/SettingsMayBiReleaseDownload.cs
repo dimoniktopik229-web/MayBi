@@ -125,7 +125,7 @@ public sealed partial class SettingsWindow
             catch(Exception error)
             {
                 if(error is not OperationCanceledException)app.Store.Log(error);
-                actionStatus=installing?"The update could not be installed. Your app is unchanged.":MayBiReleaseDownload.Describe(error);
+                actionStatus=error is UpdateHandoff.MediaWindowsOpenException?UpdateHandoff.MediaWindowsOpenException.Text:installing?"The update could not be installed. Your app is unchanged.":MayBiReleaseDownload.Describe(error);
             }
             finally{working=false;downloading=null;downloadPercent=-1;progressBar.Visibility=Visibility.Collapsed;Refresh();}
         }

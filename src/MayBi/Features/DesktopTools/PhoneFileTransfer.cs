@@ -14,11 +14,11 @@ namespace MayBi;
 
 internal enum PhoneDownloadState { Waiting, Sending, Completed, Interrupted }
 
-// No URL ACL, elevation or firewall changes: TcpListener owns one ephemeral port
+// No URL ACL, elevation or firewall changes: the listener owns one ephemeral port on the home network
 // only after the user clicks Share. A random capability grants access to one open file.
 internal sealed class PhoneFileTransfer:IDisposable
 {
-    private readonly TcpListener listener;
+    private readonly HomeNetworkListener listener;
     private readonly CancellationTokenSource stop=new();
     private readonly string token=Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
     private readonly FileStream file;
@@ -37,7 +37,7 @@ internal sealed class PhoneFileTransfer:IDisposable
     internal DateTimeOffset Expires {get;}
     internal int Port {get;}
     internal string LoopbackUrl=>$"http://127.0.0.1:{Port}/{token}";
-    internal string[] ReceiverUrls=>Addresses().Where(PhoneUploadSession.IsPrivateAddress).Select(ip=>$"http://{ip}:{Port}/{token}").ToArray();
+    internal string[] ReceiverUrls=>listener.Addresses.Where(ip=>!IPAddress.IsLoopback(IPAddress.Parse(ip))).Select(ip=>$"http://{ip}:{Port}/{token}").ToArray();
     internal event Action? Changed;
     internal PhoneFileTransfer(string path,TimeSpan expiry,bool loopbackOnly=false)
         : this(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,65536,FileOptions.Asynchronous|FileOptions.SequentialScan),Path.GetFileName(path),expiry,loopbackOnly)
@@ -46,14 +46,23 @@ internal sealed class PhoneFileTransfer:IDisposable
     {
         file=source;
         Name=name;Length=file.Length;Expires=DateTimeOffset.UtcNow+expiry;
-        listener=new(loopbackOnly?IPAddress.Loopback:IPAddress.Any,0);
-        try{listener.Start(4);Port=((IPEndPoint)listener.LocalEndpoint).Port;stop.CancelAfter(expiry);loop=Accept();}
-        catch{file.Dispose();listener.Stop();stop.Dispose();throw;}
+        try{listener=HomeNetworkListener.Open(loopbackOnly);}catch{file.Dispose();stop.Dispose();throw;}
+        Port=listener.Port;stop.CancelAfter(expiry);loop=Accept();
     }
+    // A VPN has a private address too, so the address alone can't tell it from the home network. Wi-Fi counts always,
+    // also as a hotspot of this PC; a cable needs a router behind it, which virtual network cards don't have.
+    // A VPN that looks like a cable with a router of its own is not recognized.
+    internal static bool HomeAdapter(NetworkInterfaceType type,bool gateway)=>type==NetworkInterfaceType.Wireless80211||
+        gateway&&type is NetworkInterfaceType.Ethernet or NetworkInterfaceType.GigabitEthernet or NetworkInterfaceType.Ethernet3Megabit or NetworkInterfaceType.FastEthernetT or NetworkInterfaceType.FastEthernetFx;
+    private static bool HasGateway(NetworkInterface card)=>card.GetIPProperties().GatewayAddresses.Any(g=>g.Address.AddressFamily==AddressFamily.InterNetwork&&!g.Address.Equals(IPAddress.Any));
     internal static string[] Addresses()
     {
-        try{return NetworkInterface.GetAllNetworkInterfaces().Where(n=>n.OperationalStatus==OperationalStatus.Up&&n.NetworkInterfaceType!=NetworkInterfaceType.Loopback&&n.NetworkInterfaceType!=NetworkInterfaceType.Tunnel)
-            .SelectMany(n=>n.GetIPProperties().UnicastAddresses).Where(a=>a.Address.AddressFamily==AddressFamily.InterNetwork&&!IPAddress.IsLoopback(a.Address)&&!a.Address.ToString().StartsWith("169.254.",StringComparison.Ordinal)).Select(a=>a.Address.ToString()).Distinct().ToArray();}
+        try
+        {
+            return NetworkInterface.GetAllNetworkInterfaces().Where(n=>n.OperationalStatus==OperationalStatus.Up&&HomeAdapter(n.NetworkInterfaceType,HasGateway(n)))
+                .SelectMany(n=>n.GetIPProperties().UnicastAddresses).Where(a=>a.Address.AddressFamily==AddressFamily.InterNetwork&&!IPAddress.IsLoopback(a.Address)&&!a.Address.ToString().StartsWith("169.254.",StringComparison.Ordinal))
+                .Select(a=>a.Address.ToString()).Distinct().ToArray();
+        }
         catch{return [];}
     }
     private async Task Accept()
@@ -62,7 +71,7 @@ internal sealed class PhoneFileTransfer:IDisposable
         {
             while(!stop.IsCancellationRequested)
             {
-                var client=await listener.AcceptTcpClientAsync(stop.Token);
+                var client=await listener.Accept(stop.Token);
                 if(client.Client.RemoteEndPoint is not IPEndPoint peer||!PhoneUploadSession.IsPrivateAddress(peer.Address.ToString())){client.Dispose();continue;}
                 lock(gate)
                 {

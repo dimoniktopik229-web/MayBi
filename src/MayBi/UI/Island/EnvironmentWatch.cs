@@ -29,6 +29,7 @@ public sealed partial class OverlayWindow
     internal bool PassingNotice=>noticeShowing;
     private readonly PetWindowReactionTracker petWindowReactions = new();
     internal bool GameSuppressed=>gameSuppressed;
+    internal bool HiddenByFullscreen=>gameSuppressed||fullscreenMasked;
     internal void SetGameVisualPause(bool paused)
     {if(paused){StopLiveRendering();liveTick.Stop();}else ConfigureLiveActivity();}
     internal bool? DiagnosticVisibilityEngaged {get;set;}

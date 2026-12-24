@@ -70,9 +70,10 @@ internal sealed class ScreenRecordingService : IDisposable
             catch (Exception) when (!token.IsCancellationRequested)
             {
                 await Release();
+                // H.265 often has no software encoder in Windows, so the retry always writes H.264.
                 // Retrying changes only encoding parameters, never the selected area or audio consent.
                 UsedCompatibilityMode = true;
-                await Begin(source, options with { Limit720p = true, Fps = 30 }, path, false, token);
+                await Begin(source, options with { Limit720p = true, Fps = 30, Codec = options.Codec == "H265" ? "H264" : options.Codec }, path, false, token);
             }
             IsRecording = true; IsPaused = false; clock.Start();
             if (options.Microphone && options.MicrophoneAuto) FollowVoice(options.MicrophoneEndpoint);
@@ -163,7 +164,9 @@ internal sealed class ScreenRecordingService : IDisposable
             OutputOptions = new OutputOptions { RecorderMode = RecorderMode.Video, OutputFrameSize = new ScreenSize(dimensions.Width, dimensions.Height), Stretch = StretchMode.Uniform },
             VideoEncoderOptions = new VideoEncoderOptions
             {
-                Encoder = new H264VideoEncoder { EncoderProfile = options.Codec == "H264Main" ? H264Profile.Main : H264Profile.High, BitrateMode = options.BitrateMbps > 0 ? H264BitrateControlMode.CBR : H264BitrateControlMode.Quality },
+                Encoder = options.Codec == "H265"
+                    ? new H265VideoEncoder { EncoderProfile = H265Profile.Main, BitrateMode = options.BitrateMbps > 0 ? H265BitrateControlMode.CBR : H265BitrateControlMode.Quality }
+                    : new H264VideoEncoder { EncoderProfile = options.Codec == "H264Main" ? H264Profile.Main : H264Profile.High, BitrateMode = options.BitrateMbps > 0 ? H264BitrateControlMode.CBR : H264BitrateControlMode.Quality },
                 Framerate = CapturePresets.Rate(options.Fps), Quality = Math.Clamp(options.Quality, 30, 100), Bitrate = options.BitrateMbps > 0 ? Math.Clamp(options.BitrateMbps, 1, 50) * 1_000_000 : 4_000_000, IsHardwareEncodingEnabled = hardware,
                 // The native component waits for source frames before starting
                 // the shared audio/video clock, so fixed FPS has no black pre-roll.
@@ -255,6 +258,12 @@ internal sealed class ScreenRecordingService : IDisposable
     {
         try { await releaseRecorder(); }
         finally { try { if(stream!=null)await stream.DisposeAsync(); } finally { reset(); } }
+    }
+    // Quitting MayBi finishes the file while the interface still answers. After the deadline the process
+    // goes on closing instead of waiting a second time in Dispose.
+    internal async Task FinishBeforeExit(Task saving, TimeSpan deadline)
+    {
+        if (await Task.WhenAny(saving, Task.Delay(deadline)) != saving) Interlocked.Exchange(ref disposed, 1);
     }
     public void Dispose()
     {

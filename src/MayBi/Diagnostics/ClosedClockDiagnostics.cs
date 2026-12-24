@@ -104,9 +104,9 @@ internal static class ClosedClockDiagnostics
         }
         s.WeatherOnClosed=false;
         // Quiet hours: a moon and their end in the place of the clock, and the clock again when music plays or they are off.
-        var quiet=Field<StackPanel>("quietMark");int hour=DateTime.Now.Hour;string ends=(hour+9)%24+":00";
+        var quiet=Field<StackPanel>("quietMark");int hour=DateTime.Now.Hour,end=hour is >=1 and <14?20:10;string ends=end+":00";
         async Task Settle(){app.ChangeSettings();island.Collapse();for(int i=0;i<3;i++){await Task.Delay(120);app.PublishUpdate(RuntimeChange.All);island.UpdateLayout();}}
-        s.QuietHours=true;s.QuietStart=hour;s.QuietEnd=(hour+9)%24;
+        s.QuietHours=true;s.QuietStart=hour;s.QuietEnd=end;
         foreach(double width in new[]{228d,400d})
         foreach(string position in Settings.ClosedClockPositions)
         {

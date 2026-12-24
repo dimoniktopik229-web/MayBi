@@ -1,3 +1,4 @@
+using System;
 namespace MayBi;
 
 public sealed partial class Settings
@@ -10,4 +11,6 @@ public sealed partial class Settings
     public bool CaptureRecordingSystemAudio { get; set; }
     public bool CaptureRecordingMicrophone { get; set; }
     public string CaptureOcrLanguage { get; set; } = "auto";
+    // Seconds before a recording starts, 0 for at once.
+    internal static int CountdownSeconds(int value) => Math.Clamp(value, 0, 10);
 }

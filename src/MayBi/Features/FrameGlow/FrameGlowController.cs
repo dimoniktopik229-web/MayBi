@@ -73,16 +73,25 @@ internal sealed class FrameGlowController:IDisposable
         {
             island.LocationChanged+=Moved;island.SizeChanged+=Moved;island.IsVisibleChanged+=Moved;
             island.FrameGlowContourChanged+=Changed;island.FrameGlowTuckChanged+=Moved;
-            foreach(var capsule in Capsules()){capsule.LocationChanged+=Moved;capsule.SizeChanged+=Moved;capsule.IsVisibleChanged+=Moved;}
+            FollowCapsules();
             app.Updated+=Updated;
         }
         else
         {
             island.LocationChanged-=Moved;island.SizeChanged-=Moved;island.IsVisibleChanged-=Moved;
             island.FrameGlowContourChanged-=Changed;island.FrameGlowTuckChanged-=Moved;
-            foreach(var capsule in Capsules()){capsule.LocationChanged-=Moved;capsule.SizeChanged-=Moved;capsule.IsVisibleChanged-=Moved;}
+            foreach(var capsule in followed){capsule.LocationChanged-=Moved;capsule.SizeChanged-=Moved;capsule.IsVisibleChanged-=Moved;}
+            followed.Clear();
             app.Updated-=Updated;
         }
+    }
+
+    // The activity capsule is made with the first activity, often long after the glow started: every rebuild
+    // looks for windows that aren't followed yet, so the light goes around a new capsule at once.
+    private readonly HashSet<Window> followed=new();
+    private void FollowCapsules()
+    {
+        foreach(var capsule in Capsules())if(followed.Add(capsule)){capsule.LocationChanged+=Moved;capsule.SizeChanged+=Moved;capsule.IsVisibleChanged+=Moved;}
     }
 
     private IEnumerable<Window> Capsules()
@@ -129,7 +138,7 @@ internal sealed class FrameGlowController:IDisposable
         string reason=!s.FrameGlowEnabled?"Off":
             Accessibility.HighContrast?"Contrast":
             s.FrameGlowPauseGames&&(app.GameForegroundPaused||app.GameBoost?.Boost.Active==true||island.GameSuppressed)?"Game":
-            s.FrameGlowPauseFullscreen&&FullscreenForeground()?"Fullscreen":
+            s.FrameGlowPauseFullscreen&&FullscreenForeground.Now()?"Fullscreen":
             s.FrameGlowExcludedApps.Count>0&&ForcedHidePolicy.ListedApp(s.FrameGlowExcludedApps,WindowProcess.Executable(GlowNative.GetForegroundWindow()))?"App":
             !island.FrameGlowVisible?"Hidden":
             !s.FrameGlowEdge&&!s.FrameGlowIsland&&!s.FrameGlowLeftCapsule&&!s.FrameGlowRightCapsule&&!s.FrameGlowActivities?"Empty":"";
@@ -222,6 +231,7 @@ internal sealed class FrameGlowController:IDisposable
     private void Rebuild()
     {
         dirty=false;
+        if(listening)FollowCapsules();
         IntPtr handle=IslandHandle;
         if(handle==IntPtr.Zero||!island.FrameGlowVisible){window?.Show(false);return;}
         var s=app.Settings;
@@ -316,23 +326,6 @@ internal sealed class FrameGlowController:IDisposable
         if(disposed||PauseReason.Length>0||rendering)return;
         dirty=true;
         QueueDraw();
-    }
-
-    // A window that covers its whole display (a game, a video, a presentation), but not the desktop or the taskbar.
-    private static bool FullscreenForeground()
-    {
-        IntPtr window=GlowNative.GetForegroundWindow();
-        if(window==IntPtr.Zero||!GlowNative.GetWindowRect(window,out var rect))return false;
-        var name=new System.Text.StringBuilder(64);GlowNative.GetClassName(window,name,64);
-        string type=name.ToString();
-        if(type is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")return false;
-        GlowNative.GetWindowThreadProcessId(window,out uint process);
-        if(process==(uint)Environment.ProcessId)return false;
-        IntPtr monitor=GlowNative.MonitorFromWindow(window,2);
-        var info=new GlowNative.MONITORINFO{Size=Marshal.SizeOf<GlowNative.MONITORINFO>()};
-        if(!GlowNative.GetMonitorInfo(monitor,ref info))return false;
-        var screen=info.Monitor;
-        return rect.Left<=screen.Left&&rect.Top<=screen.Top&&rect.Right>=screen.Right&&rect.Bottom>=screen.Bottom;
     }
 
     private void Close()
@@ -444,8 +437,6 @@ internal static class GlowNative
     [System.Runtime.InteropServices.DllImport("shcore.dll")]internal static extern int GetDpiForMonitor(IntPtr monitor,int type,out uint x,out uint y);
     [System.Runtime.InteropServices.DllImport("user32.dll")]internal static extern IntPtr GetForegroundWindow();
     [System.Runtime.InteropServices.DllImport("user32.dll")]internal static extern bool GetWindowRect(IntPtr window,out RECT rectangle);
-    [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]internal static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int length);
-    [System.Runtime.InteropServices.DllImport("user32.dll")]internal static extern uint GetWindowThreadProcessId(IntPtr window,out uint process);
     [System.Runtime.InteropServices.DllImport("user32.dll")]internal static extern int GetWindowLong(IntPtr window,int index);
     [System.Runtime.InteropServices.DllImport("user32.dll")]internal static extern int SetWindowLong(IntPtr window,int index,int value);
     [System.Runtime.InteropServices.DllImport("user32.dll")]internal static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
