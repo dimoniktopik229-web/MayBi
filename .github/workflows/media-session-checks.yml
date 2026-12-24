@@ -1,0 +1,45 @@
+name: Media session checks
+
+# Publishes a silent player to Windows and checks how MayBi reads its title, buttons and cover.
+on:
+  pull_request:
+    paths:
+      - 'src/MayBi/Application/Services.cs'
+      - 'src/MayBi/Features/Media/MediaCover.cs'
+      - 'src/MayBi/Diagnostics/MediaFixture.cs'
+      - '.github/workflows/media-session-checks.yml'
+
+concurrency:
+  group: media-session-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build without tests
+        shell: pwsh
+        run: ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Check the media session
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'media'
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--media-session-only') -PassThru
+          if (-not $p.WaitForExit(600000)) { Stop-Process -Id $p.Id -Force }
+          Write-Output "exit: $($p.ExitCode)"
+          $report = @(Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue)
+          $report | Select-Object -Last 40
+          # The runner has no sound device, so the silent player never really starts: play, pause and seek can't be judged here.
+          $failed = @($report -match '^FAIL' -notmatch 'play/pause|Seek changes')
+          if (-not ($report -match '^PASS  A cover that arrives after the title') -or $failed) { throw 'The media session checks failed.' }
