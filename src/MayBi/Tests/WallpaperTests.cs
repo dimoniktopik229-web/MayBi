@@ -239,6 +239,8 @@ internal static class WallpaperTests
             Assert(!LiveLockPolicy.ShouldStart(true,5,idle,false,false,true,false),"The live lock screen interrupted a video that keeps the display on.");
             Assert(!LiveLockPolicy.ShouldStart(true,5,idle,false,false,false,true),"The live lock screen covered a full-screen app.");
             Assert(!LiveLockPolicy.PointerMovedEnough(new(100,100),new(108,110))&&LiveLockPolicy.PointerMovedEnough(new(100,100),new(130,100)),"Pointer jitter handling is wrong.");
+            Assert(!LiveLockPolicy.MayUncover(false,false)&&!LiveLockPolicy.MayUncover(false,null)&&LiveLockPolicy.MayUncover(false,true),"A display change uncovered the desktop without locking Windows.");
+            Assert(LiveLockPolicy.MayUncover(true,false),"A person was trapped behind the screen when Windows cannot lock.");
             var settings=new Settings{WallpaperLiveLockIdleMinutes=-3};settings.NormalizeWallpapers();Assert(settings.WallpaperLiveLockIdleMinutes==0,"Negative idle minutes were kept.");
             settings.WallpaperLiveLockIdleMinutes=100000;settings.NormalizeWallpapers();Assert(settings.WallpaperLiveLockIdleMinutes==LiveLockPolicy.MaximumIdleMinutes,"Idle minutes were not capped.");
             Assert(!new Settings().WallpaperLiveLockEnabled&&new Settings().WallpaperLiveLockSyncFrame,"Live lock screen defaults changed.");
@@ -329,6 +331,66 @@ internal static class WallpaperTests
             var failing=desktop.Videos.Last();failing.Alive=false;manager.Tick();manager.Remove(video);
             now+=TimeSpan.FromMinutes(1);manager.Tick();
             Assert(!manager.Recovering&&desktop.Videos.Last()==failing,"A wallpaper removed from the library came back.");
+        });
+        test("A live wallpaper returns with its display, even when it was the last one playing",()=>
+        {
+            using var files=new Fixture();string executable=files.File("MayBi.SceneHost.exe");files.File("scene.pkg");
+            var video=WallpaperLibraryService.Import(files.File("return.mp4"));
+            var scene=WallpaperLibraryService.Import(files.File("project.json","{\"type\":\"scene\",\"file\":\"scene.json\"}"));
+            var settings=new Settings{WallpaperLibrary=new(){video,scene}};
+            var desktop=new FakeDesktop();var now=new DateTime(2026,12,12,0,0,0,DateTimeKind.Utc);
+            using(var manager=new WallpaperController(settings,_=>{},desktop){Clock=()=>now})
+            {
+                manager.Apply(video,new[]{desktop.Displays[0]},"Fit",.4);
+                manager.ApplyNativeScene(scene,new[]{desktop.Displays[1]},"Fill",executable,"");
+                // Only the second display goes away and comes back: the first one keeps playing untouched.
+                desktop.Visible=1;manager.RefreshDisplays();
+                Assert(desktop.Scenes.Single().Surface.Disposed&&!desktop.Videos.Single().Disposed,"A display that left kept its scene or took another wallpaper with it.");
+                desktop.Visible=null;manager.RefreshDisplays();
+                Assert(desktop.Scenes.Count==2&&!desktop.Scenes.Last().Surface.Disposed&&desktop.Videos.Count==1,"The scene did not return with its display.");
+                // Every display goes away, and the first one returns with another resolution.
+                desktop.Visible=0;manager.RefreshDisplays();
+                Assert(!manager.HasVideos&&desktop.Videos.All(v=>v.Disposed)&&desktop.Scenes.All(s=>s.Surface.Disposed),"A wallpaper kept playing without a display.");
+                manager.TogglePause();
+                desktop.Displays[0]=desktop.Displays[0] with{Bounds=new Rectangle(0,0,1280,720)};desktop.Visible=1;manager.RefreshDisplays();
+                Assert(desktop.Videos.Count==2&&desktop.Videos.Last().Volume==.4&&desktop.Videos.Last().Placement=="Fit"&&desktop.Videos.Last().Paused&&desktop.Scenes.Count==2,"The last wallpaper did not return with its look and pause.");
+                manager.TogglePause();
+                manager.Stop();desktop.Visible=null;manager.RefreshDisplays();
+                Assert(desktop.Videos.Count==2&&desktop.Scenes.Count==2,"A stopped wallpaper came back with its display.");
+            }
+            // The PC starts with the display off, and Windows lists it a little after it is switched on.
+            settings.WallpaperEnabled=true;settings.WallpaperAssignments.RemoveAll(a=>a.EntryId==scene.Id);
+            var late=new FakeDesktop{Visible=0};
+            using var started=new WallpaperController(settings,_=>{},late){Clock=()=>now};
+            started.Start();Assert(late.Videos.Count==0,"A wallpaper opened without its display.");
+            started.HandlePowerModeChange(Microsoft.Win32.PowerModes.Suspend);late.Visible=1;now+=TimeSpan.FromMinutes(5);started.Tick();
+            Assert(late.Videos.Count==0,"A wallpaper opened while Windows was asleep.");
+            started.HandlePowerModeChange(Microsoft.Win32.PowerModes.Resume);now+=WallpaperController.RecoveryDelays[0];started.Tick();
+            Assert(late.Videos.Count==1&&started.HasVideos,"A display that Windows listed late stayed without its wallpaper.");
+            // Explorer restarts while the display is missing from the list: the recovery is not lost.
+            late.Videos.Last().Alive=false;started.Tick();late.Visible=0;
+            now+=WallpaperController.RecoveryDelays[0];started.Tick();Assert(!started.HasVideos,"Recovery opened a wallpaper without its display.");
+            late.Visible=1;now+=WallpaperController.RecoveryDelays[0];started.Tick();
+            Assert(late.Videos.Count==2&&started.HasVideos,"Recovery was dropped while the display was missing.");
+            // A display that never returns is not asked about forever.
+            late.Visible=0;started.RefreshDisplays();started.HandlePowerModeChange(Microsoft.Win32.PowerModes.Resume);
+            int before=late.Calls.Count;
+            for(int i=0;i<20;i++){now+=TimeSpan.FromMinutes(2);started.Tick();}
+            Assert(late.Calls.Count==before+WallpaperController.RecoveryDelays.Length,"The missing display was not looked for again.");
+            int calls=late.Calls.Count;for(int i=0;i<20;i++){now+=TimeSpan.FromMinutes(2);started.Tick();}
+            Assert(late.Calls.Count==calls,"MayBi kept asking Windows about a missing display.");
+        });
+        test("Closing MayBi keeps the lock screen choice; only the switch turns it off",()=>
+        {
+            using var files=new Fixture();var video=WallpaperLibraryService.Import(files.File("lock.mp4"));
+            var settings=new Settings{WallpaperLibrary=new(){video},WallpaperLockModFeed=true};var desktop=new FakeDesktop();
+            using(var manager=new WallpaperController(settings,_=>{},desktop))manager.Apply(video,new[]{desktop.Displays[0]},"Fill",0);
+            Assert(desktop.LockSwitch.SequenceEqual(new[]{true}),"Closing MayBi turned the lock screen wallpaper off.");
+            using var next=new WallpaperController(settings,_=>{},desktop);
+            Assert(desktop.LockSwitch.All(on=>on),"A new start looked like turning the lock screen off and on.");
+            settings.WallpaperLockModFeed=false;next.SettingsChanged();
+            Assert(!desktop.LockSwitch.Last(),"The switch did not turn the lock screen wallpaper off.");
+            Assert(Installer.Uninstaller.Contains(@"HKCU:\Software\MayBi\LockScreen' -Name Enabled -Value 0"),"Uninstalling leaves the lock screen wallpaper on.");
         });
         test("A frozen video wallpaper is reopened under its last picture",()=>
         {
@@ -748,6 +810,7 @@ internal static class WallpaperTests
         public bool OnBattery {get;set;}
         public double? CurrentLoad;public double? Load()=>CurrentLoad;
         internal bool? Other;public bool? OtherAudio()=>Other;
+        internal readonly List<bool> LockSwitch=new();public void SetLockScreenSwitch(bool enabled)=>LockSwitch.Add(enabled);
         internal int? Visible;public IReadOnlyList<WallpaperMonitor> Monitors(){Calls.Add("monitors");return Visible is int n?Displays[..n]:Displays;}
         public void ApplyImage(string path,WallpaperMonitor monitor,string placement){Calls.Add("image:"+monitor.Id);Images.Add((path,monitor.Id,placement));}
         public IVideoWallpaper CreateVideo(string path,WallpaperMonitor monitor,string placement,double volume,Action<Exception> failed){Calls.Add("video:"+monitor.Id);var video=new FakeVideo{Placement=placement,Volume=volume};Videos.Add(video);return video;}
