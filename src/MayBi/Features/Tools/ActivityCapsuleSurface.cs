@@ -87,7 +87,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         front.MouseRightButtonUp+=(_,e)=>
         {
             if(e.Handled||QuickSettingsMenu.OwnedByControl(e.OriginalSource,front))return;
-            CloseReel();QuickSettingsMenu.Show(MayFinderWindow.BuildCapsuleQuickMenu(app,true),frontCard);e.Handled=true;
+            CloseReel();QuickSettingsMenu.Show(MayFinderWindow.BuildCapsuleQuickMenu(app,"activity"),frontCard);e.Handled=true;
         };
         frontClickDelay.Tick+=(_,_)=>{frontClickDelay.Stop();if(CanShow)ToggleReel();};
         frontButton.PreviewMouseLeftButtonDown+=(_,e)=>
