@@ -21,6 +21,7 @@ public sealed partial class App : Application
     private SettingsWindow? settingsWindow;
     internal SettingsWindow? ActiveSettingsWindow=>settingsWindow;
     private OverlayWindow? overlay;
+    internal OverlayWindow? Island=>overlay;
     private CornerStartWindow? startMenu;
     internal WallpaperController? Wallpapers {get;private set;}
     internal DesktopEffectsController? DesktopEffects {get;private set;}

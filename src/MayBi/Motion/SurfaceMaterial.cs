@@ -65,7 +65,19 @@ internal sealed class SurfaceBorder:Border
     internal const double CapsuleShoulderPadding=14;
     // The grip sits inside the body, clear of the curved edge that starts at the shoulder.
     internal const double CapsuleGripX=CapsuleShoulderPadding+6;
-    internal bool Capsule {get;init;}
+    private bool capsule;
+    internal bool Capsule
+    {
+        get=>capsule;
+        set
+        {
+            if(capsule==value)return;capsule=value;
+            if(!value&&Child!=null)Child.Clip=null;
+            clippedContour=null;ClipCapsuleChild();InvalidateVisual();
+        }
+    }
+    // The closed island this capsule hangs beside: while set, the capsule wears its paint instead of its own.
+    internal Func<IslandSurface?>? Beside {get;set;}
     internal bool? GlassOverride {get;init;}
     // Which liquid-glass switch this surface follows; Settings previews and inline tools follow none.
     // Activity capsules are drawn as rounded cards, so they name their switch themselves.
@@ -160,7 +172,7 @@ internal sealed class SurfaceBorder:Border
         bool liquid=LiquidKind is {} wanted&&LiquidGlass.Wanted(wanted);
         if(!glass&&!liquid&&!Capsule&&!InsideStroke&&!grip&&capsuleLight==null){base.OnRender(dc);return;}
         if(ActualWidth<=0 || ActualHeight<=0)return;
-        var contour=Contour;
+        var contour=Contour;var island=Capsule?Beside?.Invoke():null;
         if(LiquidKind is {} kind&&LiquidGlass.Wanted(kind))
         {
             LiquidGlass.Track(this);
@@ -169,7 +181,7 @@ internal sealed class SurfaceBorder:Border
                 // Liquid glass: the sharp, bent wallpaper, a light veil of the usual tint for contrast, then the rim.
                 var bounds=new Rect(0,0,ActualWidth,ActualHeight);
                 dc.PushClip(contour);dc.DrawImage(bent,bounds);dc.Pop();
-                dc.PushOpacity(LiquidGlass.Tint);dc.DrawGeometry(Background,null,contour);dc.Pop();
+                dc.PushOpacity(LiquidGlass.Tint);dc.DrawGeometry(island?.Fill??Background,null,contour);dc.Pop();
                 if(capsuleLight!=null)dc.DrawGeometry(capsuleLight,null,contour);
                 // Capsules hang from the screen edge: no bright rim along the top, so they merge with the bezel.
                 if(Capsule)dc.PushClip(new RectangleGeometry(new Rect(0,2,bounds.Width,Math.Max(0,bounds.Height-2))));
@@ -177,6 +189,12 @@ internal sealed class SurfaceBorder:Border
                 if(Capsule)dc.Pop();
                 return;
             }
+        }
+        if(island!=null)
+        {
+            island.PaintBeside(dc,contour,new Rect(0,0,ActualWidth,ActualHeight));
+            if(capsuleLight!=null)dc.DrawGeometry(capsuleLight,null,contour);
+            return;
         }
         // BorderThickness still reserves the original child inset. Glass paints
         // one continuous surface and one inset edge, without Border's extra rim.
