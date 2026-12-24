@@ -174,7 +174,8 @@ internal static class PreferenceReset
         var restored=json.RootElement.Deserialize<Settings>()??throw new InvalidDataException("The preference backup is empty.");
         ThemePalette.Migrate(restored);
         var candidate=Clone(target);
-        foreach(string key in Keys(null))if(json.RootElement.TryGetProperty(key,out _) || (!LaterPreferences.Contains(key) && !ExpandedModePreferences.Contains(key) && !Categories["WidgetBuilder"].Contains(key) && !StartBackgroundPreferences.Contains(key) && !("CaptureQuality CaptureBitrateMbps CaptureCodec CaptureSystemEndpoint CaptureMicrophoneEndpoint CaptureMaximumHeight CaptureRecordingReserveMiB CaptureRecordingWarningMinutes CaptureMicrophoneProbeSeconds CaptureEraseMicrophoneProbeOnClose CapturePreset CapturePresets CaptureSourceKind CaptureRecordingPointer CaptureHotkeyEnabled CaptureHotkeyModifiers CaptureHotkeyKey CaptureMicrophoneMode CaptureMicrophoneVolume".Split(' ').Contains(key))))Copy(restored,candidate,key);
+        // A setting the backup doesn't know keeps its present value.
+        foreach(string key in Keys(null))if(json.RootElement.TryGetProperty(key,out _))Copy(restored,candidate,key);
         candidate.SurfaceAccents=restored.SurfaceAccents;candidate.ThemeMigrated=restored.ThemeMigrated;
         candidate.Normalize();return candidate;
     }
