@@ -62,6 +62,8 @@ public sealed partial class Settings
     public bool ReactiveFeedback { get; set; } = true;
     public bool SmartActivities { get; set; } = true;
     public bool AlbumAccent { get; set; } = false;
+    // The blurred cover itself behind the opened player; it wins over AlbumAccent.
+    public bool AlbumCoverBackdrop { get; set; } = false;
     public bool TwoStageHover { get; set; } = false;
     public double PanelWidth { get; set; }=384;
     public double PanelMaxHeight { get; set; }=408;
@@ -127,9 +129,15 @@ public sealed partial class Settings
     public bool BoldHeadings { get; set; }=true;
     public bool WaveformIdleMotion { get; set; }=true;
     public bool VolumeFeedback { get; set; }=true;
+    // Volume appears in the closed island itself; the styles below are for when the island is busy or off.
+    public bool VolumeInIsland { get; set; }=true;
     public string VolumeIndicatorStyle { get; set; }="Seam";
     public bool ReplaceSystemVolumeKeys { get; set; }
     public bool BrightnessFeedback { get; set; }=true;
+    // The name of the new output device on the closed island, for example after connecting headphones.
+    public bool DeviceFeedback { get; set; }=true;
+    // Volume and brightness on the closed island: Line, Middle, Fill or Ticks.
+    public string IslandVolumeLook { get; set; }="Line";
     public List<string> RecentColors { get; set; }=new();
     public bool AutoCheckUpdates { get; set; }
     public bool AutoStart { get; set; }
@@ -163,7 +171,7 @@ public sealed partial class Settings
         // Imported preferences cannot enable the upstream updater in this fork.
         AutoCheckUpdates=false;AutoDownloadUpdates=false;
         if(MayFinderStyle is not ("Glass" or "Dark" or "Light" or "System"))MayFinderStyle="Glass";
-        NormalizeActivityTools();NormalizeDesktopTools();NormalizePetCharacter();CaptureRecordingFps=MayBi.CapturePresets.Rate(CaptureRecordingFps);CaptureRecordingCountdown=CaptureRecordingCountdown==0?0:3;CaptureRecordingFolder??="";CaptureOcrLanguage=string.IsNullOrWhiteSpace(CaptureOcrLanguage)?"auto":CaptureOcrLanguage;NormalizeLanguageAccessibility();NormalizeStartMenu();NormalizeMonitoringPerformance();NormalizeGameBoost();NormalizeMonitoringPlacement();NormalizeWallpapers();NormalizeWallpaperRotation();NormalizeDesktopEffects();NormalizeCursors();NormalizeCursorTrail();NormalizeWindowMotion();NormalizeDockAttention();NormalizePrivacyDot();NormalizeWindowPin();NormalizeFocusDim();NormalizeFrameGlow();NormalizeClipboard();NormalizeLiquidGlass();NormalizeUiSounds();PetReactionChance=Math.Clamp(PetReactionChance,0,100);PetReactionCooldownSeconds=Math.Clamp(PetReactionCooldownSeconds,10,600);if(PowerTimerAppearance is not ("Auto" or "Liquid" or "Spring" or "Quiet"))PowerTimerAppearance="Auto";
+        NormalizeActivityTools();NormalizeDesktopTools();NormalizePetCharacter();CaptureRecordingFps=MayBi.CapturePresets.Rate(CaptureRecordingFps);CaptureRecordingCountdown=CaptureRecordingCountdown==0?0:3;CaptureRecordingFolder??="";CaptureOcrLanguage=string.IsNullOrWhiteSpace(CaptureOcrLanguage)?"auto":CaptureOcrLanguage;NormalizeLanguageAccessibility();NormalizeStartMenu();NormalizeMonitoringPerformance();NormalizeGameBoost();NormalizeMonitoringPlacement();NormalizeWallpapers();NormalizeWallpaperRotation();NormalizeDesktopEffects();NormalizeCursors();NormalizeCursorTrail();NormalizeWindowMotion();NormalizeDockAttention();NormalizePrivacyDot();NormalizeMonitorSensors();NormalizeWindowPin();NormalizeFocusDim();NormalizeFrameGlow();NormalizeClipboard();NormalizeLiquidGlass();NormalizeUiSounds();PetReactionChance=Math.Clamp(PetReactionChance,0,100);PetReactionCooldownSeconds=Math.Clamp(PetReactionCooldownSeconds,10,600);if(PowerTimerAppearance is not ("Auto" or "Liquid" or "Spring" or "Quiet"))PowerTimerAppearance="Auto";
         if(Array.IndexOf(SettingsBackdrop.Choices,SettingsMaterial)<0)SettingsMaterial="";
         SettingsContentScale=Clamp(SettingsContentScale,MinSettingsContentScale,MaxSettingsContentScale,1);
         if(NotificationDelivery is not ("Notch" or "Windows" or "Both" or "Off"))NotificationDelivery="Notch";
@@ -184,6 +192,7 @@ public sealed partial class Settings
         if(WheelAction is not ("volume" or "pages" or "none"))WheelAction="volume";
         if(MiddleAction is not ("toggle" or "microphone" or "none"))MiddleAction="toggle";
         VolumeStep=Math.Clamp(VolumeStep,1,10);
+        IslandVolumeLook=IslandFeedbackLook.Normalize(IslandVolumeLook);
         VolumeIndicatorStyle=VolumeIndicatorVisual.NormalizeStyle(VolumeIndicatorStyle);
         if(HotkeyKey==null || HotkeyKey.Length!=1 || HotkeyKey[0]<'A' || HotkeyKey[0]>'Z')HotkeyKey="I";
         if(HotkeyModifiers is not ("Ctrl+Alt" or "Ctrl+Shift" or "Alt+Shift"))HotkeyModifiers="Ctrl+Alt";

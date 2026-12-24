@@ -101,7 +101,7 @@ internal sealed partial class AssistantOrb
         double symbolOpacity=glyph.Length==0?0:Math.Clamp(Math.Min((p-.16)/.14,(.88-p)/.14),0,1);
         if(timerUrgent)symbolOpacity=0;
         // Counts and the warning sign take the eyes' place, but never cover a scene's own symbol.
-        bool screenPicture=resting&&glyph.Length==0&&(screen.ShowsCounts||screen.Face==SparkFace.Alarm);
+        bool screenPicture=resting&&glyph.Length==0&&(screen.ShowsCounts||screen.Face==SparkFace.Alarm||screen.Weather!=SparkWeather.None);
         if(screenPicture)DrawSparkScreen(dc,screen,size<SparkBadgeSize);
         dc.PushOpacity(screenPicture?0:1-symbolOpacity);
         for(int i=0;i<2;i++)

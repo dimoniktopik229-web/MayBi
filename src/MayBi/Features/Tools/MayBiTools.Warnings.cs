@@ -125,7 +125,7 @@ internal sealed partial class MayBiTools
         p.Children.Add(Number("Warning cooldown, minutes",()=>s.SmartWarningCooldownMinutes,1,1440,v=>s.SmartWarningCooldownMinutes=(int)v));
         p.Children.Add(ToolText("Checks run every 15 seconds without expensive UI polling. Repeated reasons stay quiet until the cooldown ends.",10,true));return p;
     }
-    private void DisposeWarningTools(){warningTick.Stop();App.SettingsChanged-=ConfigureWarnings;}
+    private void DisposeWarningTools(){warningTick.Stop();App.SettingsChanged-=ConfigureWarnings;Sensors.Dispose();}
     [DllImport("user32.dll")]private static extern bool IsHungAppWindow(IntPtr window);
     private delegate bool WarningEnumProc(IntPtr window,IntPtr state);
     [DllImport("user32.dll")]private static extern bool EnumWindows(WarningEnumProc callback,IntPtr state);
