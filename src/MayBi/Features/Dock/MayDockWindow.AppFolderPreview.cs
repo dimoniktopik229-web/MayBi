@@ -11,7 +11,7 @@ internal sealed partial class MayDockWindow
     private void SetAppGroupTooltip(Button button,MayDockAppGroup group,string caption)
     {
         string summary=caption+" · "+Localization.Text(group.Kind==MayDockAppGroupKind.Folder?"Application folder":"Launch set")+" · "+group.Items.Count;
-        SetTooltip(button,summary);
+        SetTooltip(button,caption);
         if(group.Kind!=MayDockAppGroupKind.Folder)return;
         var tooltip=new ToolTip
         {
@@ -23,10 +23,11 @@ internal sealed partial class MayDockWindow
         SetFolderTooltipDelay(button);
         button.ToolTipOpening+=(_,args)=>
         {
-            if(Dragging||dragOver||openMenu?.IsOpen==true||manualPreview&&windowPreview?.IsVisible==true){args.Handled=true;return;}
+            // Without the picture of the folder the name capsule is enough.
+            if(!SurfaceSettings.MayDockFolderHoverPreview||Dragging||dragOver||openMenu?.IsOpen==true||manualPreview&&windowPreview?.IsVisible==true){args.Handled=true;return;}
             if(SurfaceSettings.MayDockFolderHoverPreview&&windowPreview?.IsVisible==true)ClosePreview();
         };
-        tooltip.Opened+=(_,_)=>tooltip.Content=SurfaceSettings.MayDockFolderHoverPreview?AppFolderPreview(group,caption,summary):summary;
+        tooltip.Opened+=(_,_)=>{HideName(false);tooltip.Content=SurfaceSettings.MayDockFolderHoverPreview?AppFolderPreview(group,caption,summary):summary;};
         tooltip.Closed+=(_,_)=>{if(!tooltip.IsOpen)tooltip.Content=summary;};
         button.PreviewMouseDown+=(_,_)=>tooltip.IsOpen=false;
     }

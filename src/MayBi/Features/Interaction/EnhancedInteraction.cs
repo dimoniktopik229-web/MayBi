@@ -138,10 +138,15 @@ public sealed partial class OverlayWindow
         bool quiet=IsTucked || !expanded && !peeking;
         RefreshIslandAppearance();surface.Fill=IslandMaterialFill;surface.SharedMaterial=true;surface.GlassStyle=!quiet && s.GlassStyle && !Motion.SimplifyEffects;
         if(quiet)surface.AlbumTint=Colors.Transparent;
+        surface.AlbumCover=!quiet && PlayerCoverWanted?app.Media.Artwork:null;
         bool moving=app.Media.Playing && s.LiveActivity && !IsTucked && !userHidden && IsVisible && WindowState!=WindowState.Minimized;
         surface.SetAmbient(AmbientPolicy.ColorsFor(s,app.AmbientAudio.CoverColors),allowed?s.AmbientStrength:0,s.AmbientSpread,s.AmbientMotion,moving,AmbientLook.From(s),ModeContrastMaterial.ProtectAmbient(s,expanded,Accessibility.HighContrast,Motion.SimplifyEffects));
         app.AmbientAudio.Set(surface,allowed && moving);RefreshIslandMaterialOpacity();
     }
+    // Only behind the player itself, and only under light text: on a light island the dark cover would hide it.
+    private bool PlayerCoverWanted=>app.Settings.AlbumCoverBackdrop && app.Media.Available && !Accessibility.HighContrast && openAppearanceTone!=Tone.Light &&
+        !noticeShowing && !assistantOpen && !assistantPeeking && !commandOpen &&
+        (expanded?app.Settings.CompactLayout && (activePage is "media" or "mixer"):peeking && peekId=="media");
     private void UpdateAlbumTint()
     {
         if(!ReferenceEquals(tintedArtwork,app.Media.Artwork))
@@ -149,7 +154,7 @@ public sealed partial class OverlayWindow
             tintedArtwork=app.Media.Artwork;
             coverPalette=app.AmbientAudio.CoverColors;
         }
-        surface.AlbumTint=IslandMockupStyle.ApplyColors(app.Settings.AlbumAccent?coverPalette.Primary:null);
+        surface.AlbumTint=IslandMockupStyle.ApplyColors(app.Settings.AlbumAccent && !app.Settings.AlbumCoverBackdrop?coverPalette.Primary:null);
         UpdateAmbientMotion();
     }
 }

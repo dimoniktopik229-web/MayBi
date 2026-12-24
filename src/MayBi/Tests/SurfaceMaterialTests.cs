@@ -17,6 +17,16 @@ internal static class SurfaceMaterialTests
             Assert(!MayFinderCompositionDiagnostics.CanRunVisibleFixture(new[]{"--allow-visible-composition-fixture"}),"A visible fixture was enabled outside isolation.");
             Assert(MayFinderCompositionDiagnostics.CanRunVisibleFixture(new[]{"--isolated-diagnostics","--allow-visible-composition-fixture"}),"Explicit isolated fixture consent was not accepted.");
         });
+        test("The cover behind the player stays dark enough for white text and keeps an even colour",()=>
+        {
+            foreach(byte level in new byte[]{0,90,255})
+            {
+                var pixels=new byte[96*96*4];Array.Fill(pixels,level);
+                pixels=CoverBackdrop.Average(CoverBackdrop.Average(pixels,4,96*4),96*4,4);CoverBackdrop.Darken(pixels);
+                double wanted=Math.Min(level*CoverBackdrop.Light,CoverBackdrop.Brightest);
+                for(int i=0;i<pixels.Length;i++)if(i%4!=3&&Math.Abs(pixels[i]-wanted)>1)throw new InvalidOperationException($"Cover level {level} became {pixels[i]} instead of {wanted}.");
+            }
+        });
         test("Shared island material reaches the actual retained renderer with glass enabled or disabled",()=>
         {
             foreach(bool glass in new[]{false,true})

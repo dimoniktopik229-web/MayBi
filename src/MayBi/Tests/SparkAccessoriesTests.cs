@@ -132,6 +132,13 @@ internal static class SparkAccessoriesTests
                     Assert(!pictures[i].SequenceEqual(pictures[j]),"Two screens look the same: "+SparkScreens.Examples[i].Id+" / "+SparkScreens.Examples[j].Id);
                 foreach(var many in new SparkScreen[]{new(SparkFace.Calm,12),new(SparkFace.Calm,400),new(SparkFace.Calm,40,30),new(SparkFace.Calm,0,2)})
                     Assert(!Render(many,size,presentation).SequenceEqual(pictures[0]),"A large count is not drawn");
+                var sky=SparkWeathers.Examples.Select(weather=>Render(new(SparkFace.Calm,Weather:weather),size,presentation)).ToArray();
+                for(int i=0;i<sky.Length;i++)
+                {
+                    Assert(!sky[i].SequenceEqual(pictures[0]),"This weather is not drawn: "+SparkWeathers.Examples[i]);
+                    for(int j=i+1;j<sky.Length;j++)Assert(!sky[i].SequenceEqual(sky[j]),"Two kinds of weather look the same: "+SparkWeathers.Examples[i]+" / "+SparkWeathers.Examples[j]);
+                }
+                Assert(!Render(new(SparkFace.Calm,Weather:SparkWeather.Rain,Frame:1),size,presentation).SequenceEqual(sky[2]),"The drops do not fall");
                 Assert(Render(new(SparkFace.Alarm,2,1),size,presentation,true).SequenceEqual(Render(default,size,presentation,true)),"A sleeping Spark shows the counts");
             }
         });
@@ -150,6 +157,22 @@ internal static class SparkAccessoriesTests
             var at=DateTimeOffset.UtcNow;
             var counted=SparkScreens.Count([new(new("external","a",""),at),new(new("smart-warning","b",""),at),new(new("updates","c",""),at){Read=true}]);
             Assert(counted==(1,1),"Unread notices and system alerts are mixed up");
+        });
+        test("Weather on Spark's screen can be applied, cancelled, saved, shared, reset and restored",()=>SettingPathTests.Follow(
+            ("PetScreenWeather",false),("PetScreenForecast",false),("PetScreenWeatherOften","Rare")));
+        test("Spark shows the weather now and then, never over counts, and without a sun at night",()=>
+        {
+            var settings=new Settings();var schedule=new SparkScreenSchedule();SparkWeather[] rain=[SparkWeather.Rain,SparkWeather.RainSoon];
+            Assert(schedule.WeatherAt(5000,settings,rain,false)==default,"Weather takes the part of the half minute that belongs to the counts");
+            Assert(schedule.WeatherAt(15000,settings,rain,false).Weather==SparkWeather.Rain&&schedule.WeatherAt(15500,settings,rain,false).Frame==3,"The weather does not appear or does not move");
+            Assert(schedule.WeatherAt(18500,settings,rain,false).Weather==SparkWeather.RainSoon&&schedule.WeatherAt(18900,settings,rain,true).Frame==0,"The forecast does not follow or moves with motion off");
+            Assert(schedule.WeatherAt(22000,settings,rain,false)==default&&schedule.WeatherAt(45000,settings,rain,false)==default,"The eyes do not come back");
+            settings.PetScreenWeatherOften="Rare";Assert(schedule.WeatherAt(15000+300000,settings,rain,false)==default,"Rare weather comes too soon");
+            settings.PetScreenWeatherOften="Sometimes";Assert(schedule.WeatherAt(15000+300000,settings,rain,false).Weather==SparkWeather.Rain,"The weather never returns");
+            settings.PetScreenWeather=false;Assert(schedule.WeatherAt(15000+300100,settings,rain,false)==default,"Weather stays after it is turned off");
+            WeatherSnapshot Sky(int code,bool day=true)=>new(){Code=code,Day=day};
+            Assert(SparkWeathers.Now(Sky(0))==SparkWeather.Sun&&SparkWeathers.Now(Sky(0,false))==SparkWeather.None&&SparkWeathers.Now(Sky(3))==SparkWeather.Cloud&&SparkWeathers.Now(Sky(45))==SparkWeather.Cloud&&
+                SparkWeathers.Now(Sky(61))==SparkWeather.Rain&&SparkWeathers.Now(Sky(82))==SparkWeather.Rain&&SparkWeathers.Now(Sky(75))==SparkWeather.Snow&&SparkWeathers.Now(Sky(86))==SparkWeather.Snow&&SparkWeathers.Now(Sky(96))==SparkWeather.Storm,"A weather code has the wrong picture");
         });
         test("Accessory menu pictures are drawn for every accessory",()=>
         {

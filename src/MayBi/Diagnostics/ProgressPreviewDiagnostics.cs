@@ -48,6 +48,24 @@ internal static class ProgressPreviewDiagnostics
         Save(overlay,Path.Combine(directory,"island-volume.png"));
         overlay.DiagnosticFeedFeedback(false,62,true);await Settled(0,"muted sound");Save(overlay,Path.Combine(directory,"island-volume-muted.png"));
         overlay.DiagnosticFeedFeedback(true,70);await Settled(.7,"brightness");Save(overlay,Path.Combine(directory,"island-brightness.png"));await Task.Delay(2300);
+        foreach(string look in new[]{IslandFeedbackLook.Middle,IslandFeedbackLook.Fill,IslandFeedbackLook.Ticks})
+        {
+            app.Settings.IslandVolumeLook=look;
+            foreach(int level in new[]{62,100,0})
+            {
+                overlay.DiagnosticFeedFeedback(false,level,level==0);await Task.Delay(450);
+                check($"The volume look {look} is drawn at {level}",overlay.FeedbackMeter.IsVisible&&overlay.FeedbackMeter.Look==look&&Math.Abs(overlay.FeedbackMeter.Shown-level/100d)<.01);
+                Save(overlay,Path.Combine(directory,$"island-volume-{look.ToLowerInvariant()}-{level}.png"));
+            }
+            await Task.Delay(2300);check("The volume look "+look+" leaves nothing behind",!overlay.FeedbackMeter.IsVisible);
+        }
+        app.Settings.IslandVolumeLook=IslandFeedbackLook.Line;
+        overlay.ShowDeviceFeedback("headphones","Наушники (Realtek(R) Audio)");await Task.Delay(450);
+        check("A new output device shows its icon and name: "+overlay.FeedbackDeviceShown,overlay.FeedbackDeviceShown=="Наушники"&&!overlay.ProgressStripVisible);
+        Save(overlay,Path.Combine(directory,"island-device.png"));await Task.Delay(2300);
+        check("The device hint goes away",overlay.FeedbackDeviceShown=="");
+        app.Settings.DeviceFeedback=false;overlay.ShowDeviceFeedback("headphones","Наушники");await Task.Delay(200);
+        check("A switched off device hint does not appear",overlay.FeedbackDeviceShown=="");app.Settings.DeviceFeedback=true;
         await ActivityCapsule(app,overlay,directory,check);
         overlay.DiagnosticBanners=true;
         app.Notifications.Post(new Settings{ExternalNotifications=true},new("external","Анна","Скинь, пожалуйста, фото с выходных, хочу показать маме до вечера",null,"Telegram"),false,_=>{},DateTimeOffset.UtcNow);
@@ -70,6 +88,10 @@ internal static class ProgressPreviewDiagnostics
         }
         finally{panel.Close();}
         Capsules(app,directory);
+        // The dashed line around a recorded area, at the size of the approved mockup.
+        var recorded=new System.Windows.Controls.Border{Background=UI.Brush("#3F6F9F"),Padding=new(20),Child=new System.Windows.Controls.Grid{Width=535,Height=129,Children={RecordingFrame.Outline()}}};
+        recorded.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));recorded.Arrange(new Rect(recorded.DesiredSize));
+        Save(recorded,Path.Combine(directory,"recording-frame.png"));
     }
     // The same content in the capsule and then on the island.
     private static async Task Places(App app,OverlayWindow overlay,string directory,Action<string,bool> check,ActivityCapsuleSurface surface)
@@ -165,6 +187,23 @@ internal static class ProgressPreviewDiagnostics
                 Pair("capsule-timer-"+look.ToLowerInvariant()+".png");app.Tools.CancelEvent();
             }
             app.Settings.TimerLook="Ring";
+            await Timer();
+            var island=new Rect(overlay.Left+(overlay.ActualWidth-overlay.MayFinderAnchorWidth)/2,overlay.Top,overlay.MayFinderAnchorWidth,app.Settings.Height);
+            foreach(string shape in CapsuleForm.Shapes)
+            {
+                app.Settings.CapsuleShape=shape;app.ChangeSettings();await Task.Delay(200);
+                foreach(string kind in shape=="Island"?CapsuleMotion.Kinds.Take(7):CapsuleMotion.Kinds.Take(2))Moments(shape,kind,island);
+            }
+            app.Settings.CapsuleShape="Island";app.Tools.CancelEvent();app.ChangeSettings();await Task.Delay(500);
+            bool reduced=app.Settings.ReduceMotion;app.Settings.ReduceMotion=false;app.Settings.CapsuleAppearMs=600;Motion.Configure(app.Settings);
+            if(Motion.Enabled&&!Motion.SimplifyEffects)
+            {
+                await Timer();check("The capsule moves out when its first activity starts",surface.MotionActive&&surface.FrontWindow.IsVisible);
+                await Task.Delay(900);check("After the movement only the capsule itself stays",!surface.MotionActive&&surface.FrontWindow.Opacity==1);
+                app.Tools.CancelEvent();app.ChangeSettings();check("The capsule goes back when the last activity ends",surface.MotionActive&&!surface.FrontWindow.IsVisible);
+                await Task.Delay(900);check("Nothing stays after the capsule left",!surface.MotionActive&&!surface.FrontWindow.IsVisible);
+            }
+            app.Settings.ReduceMotion=reduced;app.Settings.CapsuleAppearMs=CapsuleMotion.DefaultMs;Motion.Configure(app.Settings);app.ChangeSettings();
             app.Settings.CapsuleGap=30;await Timer();
             check("The distance from the island follows its setting",Math.Abs(surface.FrontWindow.Left-(overlay.Left+(overlay.ActualWidth+overlay.MayFinderAnchorWidth)/2)-CapsuleForm.Beside("Island",app.Settings.Height).Gap(30))<2);
             app.Settings.CapsuleGap=8;
@@ -175,6 +214,30 @@ internal static class ProgressPreviewDiagnostics
             Pair("capsule-list.png");surface.CloseReel();
             foreach(string id in new[]{"phone-transfer","workspace-restore"})app.Tools.RemoveActivity(id);
             app.Tools.CancelEvent();app.ChangeSettings();await Task.Delay(300);
+        }
+        // One picture with the moments of an entrance, on the real island and with the real capsule's text.
+        void Moments(string shape,string kind,Rect island)
+        {
+            overlay.UpdateLayout();var front=surface.FrontWindow;front.UpdateLayout();var card=(SurfaceBorder)front.Content;
+            var place=new Rect(front.Left,front.Top,front.Width,front.Height);
+            double[] times=[0,.12,.25,.4,.55,.75,1];double row=app.Settings.Height+22,width=island.Width+place.Width*1.9+60;
+            var visual=new DrawingVisual();
+            using(var drawing=visual.RenderOpen())
+            {
+                drawing.DrawRectangle(UI.Brush("#6E93BE"),null,new Rect(0,0,width,row*times.Length));
+                for(int i=0;i<times.Length;i++)
+                {
+                    drawing.PushTransform(new TranslateTransform(20,i*row));drawing.PushClip(new RectangleGeometry(new Rect(-20,0,width,row-4)));
+                    drawing.DrawRectangle(new VisualBrush((Visual)overlay.Content){Stretch=Stretch.None,AlignmentX=AlignmentX.Left,AlignmentY=AlignmentY.Top,ViewboxUnits=BrushMappingMode.Absolute,Viewbox=new Rect(island.Left-overlay.Left,0,island.Width,row)},null,new Rect(0,0,island.Width,row));
+                    var view=new CapsuleMotionView{Kind=kind,Time=times[i],Paint=overlay.CapsulePaint,PaintOpacity=card.Opacity,Radius=overlay.CapsulePaint.Radius,Form=CapsuleForm.Beside(shape,app.Settings.Height),Wide=place.Width,IslandWidth=island.Width,Gap=place.Left-island.Right,
+                        Edge=new(60,0),Content=CapsuleStage.Picture(card.Child as FrameworkElement,place.Width,place.Height)};
+                    double stage=60+place.Width*1.9;view.Measure(new(stage,row));view.Arrange(new Rect(0,0,stage,row));view.UpdateLayout();
+                    var frame=new RenderTargetBitmap((int)(stage*2),(int)(row*2),192,192,PixelFormats.Pbgra32);frame.Render(view);
+                    drawing.DrawImage(frame,new Rect(island.Width-60,0,stage,row));drawing.Pop();drawing.Pop();
+                }
+            }
+            var picture=new RenderTargetBitmap((int)(width*2),(int)(row*times.Length*2),192,192,PixelFormats.Pbgra32);picture.Render(visual);
+            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(picture));using var file=File.Create(Path.Combine(directory,$"capsule-motion-{shape.ToLowerInvariant()}-{kind.ToLowerInvariant()}.png"));png.Save(file);
         }
         void Pair(string file)
         {

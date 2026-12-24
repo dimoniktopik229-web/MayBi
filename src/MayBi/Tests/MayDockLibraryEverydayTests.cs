@@ -11,7 +11,7 @@ internal static class MayDockLibraryEverydayTests
         static void Assert(bool ok,string message){if(!ok)throw new Exception(message);}
         test("Library view and shortcut preferences recover from damaged values",()=>
         {
-            var s=new Settings{MayDockLibraryView="Table",MayDockLibraryHotkeyModifiers="Win",MayDockLibraryHotkeyKey="7"};
+            var s=new Settings{MayDockLibraryView="Table",MayDockLibraryHotkeyModifiers="Win",MayDockLibraryHotkeyKey="F12"};
             MayDockLibraryPreferences.Normalize(s);
             Assert(s.MayDockLibraryView=="Grid"&&s.MayDockLibraryHotkeyModifiers=="Ctrl+Alt"&&s.MayDockLibraryHotkeyKey=="L","Damaged view or shortcut values survived.");
             s.MayDockLibraryView="List";MayDockLibraryPreferences.Normalize(s);Assert(s.MayDockLibraryView=="List","A valid list view was reset.");
@@ -42,6 +42,20 @@ internal static class MayDockLibraryEverydayTests
             Assert(HotCornerPolicy.PollInterval(false,5000,false)==TimeSpan.FromMilliseconds(400),"A still pointer kept the fast poll.");
             Assert(HotCornerPolicy.PollInterval(true,0,true)==TimeSpan.FromSeconds(1),"A paused corner kept the fast poll.");
         });
+        test("The library shortcut takes letters, digits and F-keys, and refuses the rest",()=>
+        {
+            foreach(string key in WindowsShellHotkeyPolicy.Keys){var s=new Settings{MayDockLibraryHotkeyKey=key};s.Normalize();Assert(s.MayDockLibraryHotkeyKey==key,"The key was refused: "+key);}
+            foreach(string? key in new string?[]{"F12","F0","f5","","AB","!",null}){var s=new Settings{MayDockLibraryHotkeyKey=key!};s.Normalize();Assert(s.MayDockLibraryHotkeyKey=="L","A wrong key was kept: "+key);}
+            Assert(WindowsShellHotkeyPolicy.KeyCode("L")==0x4C&&WindowsShellHotkeyPolicy.KeyCode("7")==0x37&&WindowsShellHotkeyPolicy.KeyCode("F1")==0x70&&WindowsShellHotkeyPolicy.KeyCode("F11")==0x7A,"A key has a wrong code.");
+        });
+        test("A silent Win key hook is renewed only when it may be lost",()=>
+        {
+            Assert(StartKeyHook.NeedsRenewal(false,true,false,1),"A hook Windows dropped stays dead.");
+            Assert(!StartKeyHook.NeedsRenewal(true,true,false,1),"A working hook is replaced.");
+            Assert(!StartKeyHook.NeedsRenewal(false,false,false,1),"An unused PC is woken.");
+            Assert(!StartKeyHook.NeedsRenewal(false,true,true,60),"The hook is replaced while Win is held.");
+            Assert(StartKeyHook.NeedsRenewal(true,true,false,60),"The hook is never renewed.");
+        });
         test("Settings backup round-trips a section and rejects foreign files",()=>
         {
             var source=new Settings{MayDockLibraryTheme="Neon",MayDockLibraryShadow=77,HotCornersEnabled=true};
@@ -52,6 +66,25 @@ internal static class MayDockLibraryEverydayTests
             Assert(partial.MayDockLibraryShadow==77&&partial.WeatherCity=="Paris","A partial backup touched another section or lost its own.");
             bool rejected=false;try{SettingsBackupFile.ImportCandidate("{\"hello\":1}",new Settings(),out _);}catch(System.IO.InvalidDataException){rejected=true;}
             Assert(rejected,"A foreign file was accepted as a backup.");
+        });
+        test("A loaded settings copy cannot choose the programs MayBi starts",()=>
+        {
+            var foreign=new Settings{WallpaperEnginePath=@"C:\other\wallpaper64.exe",WallpaperSceneHostPath=@"C:\other\host.exe",StartEverythingPath=@"C:\other\Everything.exe",WeatherCity="Paris"};
+            var mine=new Settings{WallpaperEnginePath=@"D:\mine\wallpaper64.exe",WallpaperSceneHostPath=@"D:\mine\host.exe"};
+            var loaded=SettingsBackupFile.ImportCandidate(SettingsBackupFile.Export(foreign,null),mine,out _);
+            Assert(loaded.WeatherCity=="Paris"&&loaded.WallpaperEnginePath==mine.WallpaperEnginePath&&loaded.WallpaperSceneHostPath==mine.WallpaperSceneHostPath&&loaded.StartEverythingPath!=foreign.StartEverythingPath,"A settings copy replaced a program path.");
+        });
+        test("A lost Everything path is found again on this PC",()=>
+        {
+            string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"MayBi-everything-"+Guid.NewGuid().ToString("N"));System.IO.Directory.CreateDirectory(folder);
+            try
+            {
+                string exe=System.IO.Path.Combine(folder,"Everything.exe"),other=System.IO.Path.Combine(folder,"other.exe");System.IO.File.WriteAllText(exe,"");System.IO.File.WriteAllText(other,"");
+                Assert(EverythingLocator.Resolve("",new[]{null,other,exe})==exe,"Everything was not found.");
+                Assert(EverythingLocator.Resolve(other,new[]{exe})==other,"A working chosen path was replaced.");
+                Assert(EverythingLocator.Resolve("gone",Array.Empty<string>())=="gone","A path was lost when nothing was found.");
+            }
+            finally{System.IO.Directory.Delete(folder,true);}
         });
         test("Library shortcut takes part in MayBi shortcut conflict checks",()=>
         {
