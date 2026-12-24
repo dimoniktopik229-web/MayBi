@@ -82,6 +82,43 @@ internal sealed partial class AssistantProviderSettings
             }
             catch(Exception ex){result.Text=Localization.Text("Could not save Hermes connection: ")+ex.Message;Feedback(result.Text,true);}
         };
-        p.Unloaded+=(_,_)=>{pending?.Cancel();secret.Clear();};hermesSetup=new Expander{Header=Localization.Text("Connect Hermes · guided setup"),Content=p,Margin=new(0,12,0,10)};return hermesSetup;
+        if(!embeddedLook){p.Unloaded+=(_,_)=>{pending?.Cancel();secret.Clear();};return hermesSetup=new Expander{Header=Localization.Text("Connect Hermes · guided setup"),Content=p,Margin=new(0,12,0,10)};}
+        // Mockup 30: four numbered steps in one card, the rest below. The controls and handlers are the ones above.
+        p.Children.Clear();buttons.Children.Clear();
+        foreach(var box in new FrameworkElement[]{address,profile,secret,agent}){box.Margin=new(0);box.MinHeight=36;}
+        address.Width=250;profile.Width=130;secret.Width=300;agent.Width=230;images.Content=null;images.Margin=new(0);images.VerticalAlignment=VerticalAlignment.Center;UI.LocalizedName(images,"Allow window and screen pictures");
+        check.Margin=connect.Margin=new(0);result.Margin=new(2,6,0,0);result.FontSize=12;result.TextWrapping=TextWrapping.Wrap;
+        var marks=new (Border Circle,TextBlock Number)[4];
+        Border Step(int index,string title,string help,params FrameworkElement[] controls)
+        {
+            var number=UI.Text((index+1).ToString(),12,SettingsTheme.Bone);number.FontWeight=FontWeights.SemiBold;number.HorizontalAlignment=HorizontalAlignment.Center;number.VerticalAlignment=VerticalAlignment.Center;
+            var circle=new Border{Width=28,Height=28,CornerRadius=new(14),Child=number,Background=SettingsTheme.LineSoft,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center};
+            marks[index]=(circle,number);
+            var heading=SettingsWindow.RowHeading(circle,SettingsWindow.RowTitle(title),help);
+            return SettingsWindow.CardRow(SettingsWindow.RowLayout(heading,Line(controls)));
+        }
+        var steps=SettingsWindow.PageCard("Connect step by step",
+            Step(0,"Hermes address","The profile can be left empty.",address,profile),
+            Step(1,"Key","API_SERVER_KEY from your Hermes.",secret),
+            Step(2,"Check the server","No tasks are sent to the agent.",check),
+            Step(3,"Choose an agent","It will answer in chat.",agent,connect),
+            result);
+        var more=SettingsWindow.PageCard("More¦options",
+            Row("Allow window and screen pictures","Only the ones you share yourself.","background","screen",images),
+            Row("Setup on the Hermes side","A ready template and a guide.","size","settings",
+                Action("Copy template",()=>Clipboard.SetText("API_SERVER_ENABLED=true\nAPI_SERVER_KEY=<your-own-long-random-key>\n\n# Start or restart after saving the profile .env:\nhermes gateway")),
+                Action("Guide",()=>Process.Start(new ProcessStartInfo("https://hermes-agent.nousresearch.com/docs/user-guide/features/api-server/"){UseShellExecute=true}))));
+        void Mark()
+        {
+            bool[] done={address.Text.Trim().Length>0,secret.Password.Length>0||ai.Options.Providers.Any(v=>v.Backend=="Hermes"),agent.ItemsSource!=null,ai.Provider?.Backend=="Hermes"};
+            for(int i=0;i<4;i++)
+            {
+                marks[i].Number.Text=done[i]?"✓":(i+1).ToString();marks[i].Number.Foreground=done[i]?Good:SettingsTheme.Bone;
+            }
+        }
+        address.TextChanged+=(_,_)=>Mark();secret.PasswordChanged+=(_,_)=>Mark();System.ComponentModel.DependencyPropertyDescriptor.FromProperty(ItemsControl.ItemsSourceProperty,typeof(ComboBox)).AddValueChanged(agent,(_,_)=>Mark());
+        var layout=new StackPanel{Children={steps,more}};layout.IsVisibleChanged+=(_,_)=>Mark();Mark();
+        layout.Unloaded+=(_,_)=>{pending?.Cancel();secret.Clear();};
+        hermesSetup=new Expander{Content=layout};UI.LocalizedName(hermesSetup,"Connect Hermes");WithoutHeader(hermesSetup);return hermesSetup;
     }
 }

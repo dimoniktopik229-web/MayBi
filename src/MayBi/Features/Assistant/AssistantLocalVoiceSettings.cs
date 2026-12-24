@@ -150,8 +150,23 @@ UI.LocalizedName(choices,"Voice processing location");
         var streaming=new CheckBox{Content=Localization.Text("Stream replies for faster speech"),IsChecked=options.StreamReplies,Margin=new(0,6,0,8)};
         streaming.ToolTip=Localization.Text("Uses streamed text when your chat endpoint supports it. Saving ends the current voice session.");
         var tuning=new StackPanel();tuning.Children.Add(streaming);tuning.Children.Add(AssistantWindow.Pill("Save streaming",()=>{try{ai.SaveVoiceStreaming(streaming.IsChecked==true);Feedback("Streaming replies saved · "+(streaming.IsChecked==true?"On":"Off")+".");}catch(Exception ex){speechStatus.Text=ex.Message;}}));
+        if(embeddedLook){voiceSetup=VoiceCard(p,realtimeHelp,tuning);return voiceSetup;}
         p.Children.Add(new Expander{Header=Localization.Text("Streaming preference"),Content=tuning,Margin=new(0,12,0,8)});
         voiceSetup=p;return p;
+    }
+    // The same controls as above, laid out as the rows of the settings card.
+    private FrameworkElement VoiceCard(StackPanel body,StackPanel online,StackPanel tuning)
+    {
+        body.Children.Remove(online);
+        foreach(var label in online.Children.OfType<FrameworkElement>().ToArray())if(ReferenceEquals(label,voiceProvider))online.Children.Remove(label);
+        voiceProvider.Margin=new(0);voiceProvider.Width=240;voiceProvider.MinHeight=36;
+        tuning.Visibility=Visibility.Collapsed;tuning.Margin=new(SettingsWindow.RowTextInset,0,0,8);
+        return SettingsWindow.PageCard("Voice",
+            new StackPanel{Children={body}},
+            Row("Voice provider","For voice over the internet. May be paid.","background","speaker",voiceProvider,Action("Set up¦assistant",()=>{SelectSetupSection("Chat");connectionEditor.IsExpanded=true;})),
+            Row("Voice models","Download or remove them on this PC.","indigo","drive",Action("Open¦assistant",()=>openVoicePage?.Invoke("Models"))),
+            new StackPanel{Children={Row("Streaming","How soon the answer starts.","preview","activity",Action("Set up¦assistant",()=>tuning.Visibility=tuning.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible)),tuning}},
+            Row("Test the sound","Says a short phrase.","magnify","play",Action("Listen",()=>{openVoicePage?.Invoke("Audio");playSpeechSample?.Invoke();})));
     }
     private void SaveLocalServer()
     {

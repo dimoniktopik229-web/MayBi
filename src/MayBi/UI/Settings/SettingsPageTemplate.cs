@@ -162,7 +162,7 @@ public sealed partial class SettingsWindow
         return disclosure;
     }
 
-    private static TextBlock RowTitle(string title)
+    internal static TextBlock RowTitle(string title)
     {
         var text=UI.Caption(title,14,SettingsTheme.Bone);
         text.FontWeight=FontWeights.SemiBold;text.TextWrapping=TextWrapping.Wrap;text.VerticalAlignment=VerticalAlignment.Center;
@@ -182,7 +182,7 @@ public sealed partial class SettingsWindow
     }
 
     // Badge, name and a short explanation: the left half of every row.
-    private static Grid RowHeading(FrameworkElement badge,FrameworkElement title,string help)
+    internal static Grid RowHeading(FrameworkElement badge,FrameworkElement title,string help)
     {
         var heading=new Grid{VerticalAlignment=VerticalAlignment.Center};
         heading.ColumnDefinitions.Add(new(){Width=new GridLength(RowTextInset)});heading.ColumnDefinitions.Add(new());
@@ -195,7 +195,7 @@ public sealed partial class SettingsWindow
     }
 
     // Name on the left, control on the right; the control moves under the name when there is no room.
-    private static Grid RowLayout(FrameworkElement heading,FrameworkElement? control,bool below=false,double inset=RowTextInset,double title=170,bool pills=false)
+    internal static Grid RowLayout(FrameworkElement heading,FrameworkElement? control,bool below=false,double inset=RowTextInset,double title=170,bool pills=false)
     {
         var layout=new Grid();
         layout.ColumnDefinitions.Add(new());layout.ColumnDefinitions.Add(new(){Width=GridLength.Auto});

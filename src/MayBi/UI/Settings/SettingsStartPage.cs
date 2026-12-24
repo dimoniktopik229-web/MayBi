@@ -232,7 +232,7 @@ public sealed partial class SettingsWindow
     }
 
     // Rare settings stay one line high until they are asked for; search opens them by itself.
-    private static FrameworkElement RareSettings(string name,string caption,params UIElement[] cards)
+    internal static FrameworkElement RareSettings(string name,string caption,params UIElement[] cards)
     {
         var body=new StackPanel();
         foreach(var card in cards)body.Children.Add(card);

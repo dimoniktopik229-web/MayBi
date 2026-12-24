@@ -438,7 +438,7 @@ public sealed partial class SettingsWindow
 
     // A card groups rows by meaning under a short heading in the accent colour; a hairline parts the rows.
     private static readonly object PageCardBody=new();
-    private static Border PageCard(string? title,params UIElement[] rows)
+    internal static Border PageCard(string? title,params UIElement[] rows)
     {
         var body=new StackPanel{Tag=PageCardBody};
         if(title!=null)
@@ -466,7 +466,7 @@ public sealed partial class SettingsWindow
         return card;
     }
 
-    private static Border CardRow(UIElement content)=>new(){Child=content,Padding=new(2,10,0,10),Background=Brushes.Transparent};
+    internal static Border CardRow(UIElement content)=>new(){Child=content,Padding=new(2,10,0,10),Background=Brushes.Transparent};
 
     private static Border CardRow(string name,string help,FrameworkElement control,bool badge=true)
     {
