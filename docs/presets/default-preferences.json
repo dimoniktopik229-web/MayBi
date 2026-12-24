@@ -717,11 +717,14 @@
   "PetSparkAccessoryAutoOff": "",
   "ContentPlaces": {},
   "ActivityKindOrder": [
+    "downloads",
+    "timer",
     "record",
     "event",
+    "copy",
+    "transfer",
     "power",
-    "workspace",
-    "transfer"
+    "workspace"
   ],
   "ActivityEnabledKinds": [
     "record",
@@ -733,6 +736,8 @@
   "CapsuleAmbient": false,
   "CapsuleShape": "Island",
   "TimerLook": "Ring",
+  "CapsuleAppear": "Out",
+  "CapsuleAppearMs": 320,
   "CapsuleWheel": true,
   "CapsuleMove": true,
   "CapsuleSnap": true,
