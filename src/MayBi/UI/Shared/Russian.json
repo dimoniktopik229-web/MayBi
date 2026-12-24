@@ -6050,7 +6050,6 @@
   "Scene · MayBi playback": "Сцена · воспроизведение в MayBi",
   "Scene · MayBi renderer available": "Сцена · доступно воспроизведение в MayBi",
   "Scene playback uses the MayBi renderer. Compatibility depends on the effects used by the scene.": "MayBi воспроизводит сцену своим проигрывателем. Совместимость зависит от эффектов сцены.",
-  "Visual adjustments are available for images, videos and scenes playing in MayBi.": "Настройки изображения доступны для фото, видео и сцен, запущенных в MayBi.",
   "Animated wallpapers are paused during the game.": "Живые обои на паузе, пока идёт игра.",
   "Playback speed is available for videos.": "Скорость воспроизведения настраивается для видео.",
   "Too many scene properties.": "Слишком много параметров сцены.",
@@ -11025,5 +11024,17 @@
   "Empty bin": "Очистить",
   "Delete everything for good?": "Удалить всё без возможности вернуть?",
   "Emptying…": "Очищаю…",
-  "Windows could not delete some files.": "Windows не смогла удалить часть файлов."
+  "Windows could not delete some files.": "Windows не смогла удалить часть файлов.",
+  "Visual adjustments are available for images, videos, sites and scenes playing in MayBi.": "Настройки изображения доступны для фото, видео, сайтов и сцен, запущенных в MayBi.",
+  "The model returned no translation.": "Модель не вернула перевод.",
+  "The update did not finish": "Обновление не завершилось",
+  "MayBi {0} was not installed. Open Updates to try again.": "MayBi {0} не установлен. Откройте «Обновления», чтобы попробовать снова.",
+  "Close the MayBi photo, video and media library windows, then try again.": "Закройте окна MayBi с фото, видео и медиатекой, затем попробуйте снова.",
+  "Recent wallpapers": "Недавние обои",
+  "Enter the address of a site or a video, for example site.com/page.": "Введите адрес сайта или видео, например site.com/page.",
+  "The site did not open. Check the address.": "Сайт не открылся. Проверьте адрес.",
+  "The site is not answering. MayBi will try again.": "Сайт не отвечает. MayBi попробует ещё раз.",
+  "This address downloads a file instead of showing a page.": "По этому адресу скачивается файл, а не открывается страница.",
+  "The site is not answering. Check the address and the internet connection.": "Сайт не отвечает. Проверьте адрес и интернет.",
+  "This video cannot be played.": "Это видео не воспроизводится."
 }

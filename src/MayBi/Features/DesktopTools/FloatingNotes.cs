@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -41,7 +41,7 @@ internal sealed class FloatingNotesService:IDisposable
     private readonly Dictionary<string,FloatingNoteWindow> windows=[];
     private readonly DispatcherTimer save;
     private readonly DispatcherTimer expiry;
-    private IntPtr hook;private Native.HookProc? hookProc;private bool disposed;private Point pendingPointer;private bool pointerQueued;
+    private bool observing,disposed;private long pendingPointer;private int pointerQueued;
     internal const int MaxNotes=100;
     internal FloatingNoteDocument Document {get;}
     internal event Action? Changed;
@@ -145,26 +145,23 @@ internal sealed class FloatingNotesService:IDisposable
     private void VisibilityChanged(VisibilitySnapshot snapshot)
     {foreach(var window in windows.Values)if(window.IsVisible)window.Evaluate(snapshot);UpdateObserver();}
     internal void Reevaluate(){VisibilityChanged(visibility.Current);}
-    private IntPtr Observe(int code,IntPtr message,IntPtr data)
+    // Runs on the shared mouse thread: remember the latest place and leave the rest to the UI.
+    private void Observe(int message,Native.Point position)
     {
-        try
-        {
-            if(code>=0&&(int)message==0x200)
-            {
-                var p=Marshal.PtrToStructure<Native.Point>(data);pendingPointer=new(p.X,p.Y);
-                if(!pointerQueued){pointerQueued=true;app.Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(ProcessPointer));}
-            }
-        }
-        catch(Exception ex){try{store.Log(ex);}catch{}}
-        return Native.CallNextHookEx(hook,code,message,data);
+        if(message!=0x200)return;
+        Volatile.Write(ref pendingPointer,Pack(position));
+        if(Interlocked.Exchange(ref pointerQueued,1)==0)app.Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(ProcessPointer));
     }
+    // Both coordinates in one value, so the UI never reads half of an old position.
+    internal static long Pack(Native.Point position)=>(long)position.X<<32|(uint)position.Y;
+    internal static Point Unpack(long packed)=>new((int)(packed>>32),(int)packed);
     private void ProcessPointer()
     {
-        pointerQueued=false;if(disposed)return;
+        Interlocked.Exchange(ref pointerQueued,0);if(disposed)return;
         try
         {
-            bool changed=false;
-            foreach(var window in windows.Values)if(window.IsVisible)changed|=window.TrackPointer(pendingPointer);
+            bool changed=false;var pointer=Unpack(Volatile.Read(ref pendingPointer));
+            foreach(var window in windows.Values)if(window.IsVisible)changed|=window.TrackPointer(pointer);
             if(changed)Reevaluate();
         }
         catch(Exception ex){store.Log(ex);}
@@ -172,14 +169,14 @@ internal sealed class FloatingNotesService:IDisposable
     private void UpdateObserver()
     {
         bool needed=!diagnostics&&!disposed&&windows.Values.Any(w=>w.IsVisible&&w.NeedsPointer);
-        if(!needed){if(hook!=IntPtr.Zero)Native.UnhookWindowsHookEx(hook);hook=IntPtr.Zero;return;}
-        if(hook==IntPtr.Zero){hookProc??=Observe;hook=Native.SetWindowsHookEx(14,hookProc,Native.GetModuleHandle(null),0);}
+        if(needed==observing)return;observing=needed;
+        if(needed)OutsideClick.MouseInput.Shared.Add(Observe);else OutsideClick.MouseInput.Shared.Remove(Observe);
     }
     internal IReadOnlyList<FloatingNoteWindow> Windows=>windows.Values.ToArray();
     public void Dispose()
     {
         if(disposed)return;disposed=true;if(save.IsEnabled)SaveTick(null,EventArgs.Empty);save.Stop();expiry.Stop();
-        if(hook!=IntPtr.Zero)Native.UnhookWindowsHookEx(hook);hook=IntPtr.Zero;GC.KeepAlive(hookProc);
+        UpdateObserver();
         visibility.Changed-=VisibilityChanged;app.SettingsChanged-=Configure;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=DisplayChanged;
         foreach(var window in windows.Values)window.Close();windows.Clear();
     }

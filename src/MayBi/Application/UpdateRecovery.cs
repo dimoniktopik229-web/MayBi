@@ -126,6 +126,25 @@ internal static class UpdateRecovery
         try{string? id=PreviousId();if(id==null)return "No previous version has been saved by the updater yet.";var s=Read(id,false);return "Previous version: "+s.Version+" · saved "+s.Created.ToLocalTime().ToString("g");}
         catch(Exception){return "The saved recovery copy is unavailable or could not be verified.";}
     }
+    // False while the installed MayBi.exe is still the one this snapshot was taken from.
+    internal static bool Changed(string id,string installed)=>!File.Exists(installed) || Hash(installed)!=Read(id,false).Hash;
+    // An update that changed nothing leaves no copy behind, and "previous version" points where it did before.
+    internal static void Discard(string id,string? previous)
+    {
+        if(PreviousId()==id)
+        {
+            if(previous==null)File.Delete(Pointer);
+            else{string temp=Pointer+"."+id+".tmp";File.WriteAllText(temp,JsonSerializer.Serialize(previous));File.Move(temp,Pointer,true);}
+        }
+        Remove(id);
+    }
+    // No recursive deletes: remove only this updater's fixed, verified snapshot files.
+    private static void Remove(string id)
+    {
+        string directory=DirectoryFor(id);var old=Read(id);
+        foreach(string name in old.Profiles.Keys)File.Delete(Path.Combine(directory,name));
+        File.Delete(Path.Combine(directory,"MayBi-Previous.exe"));File.Delete(Path.Combine(directory,"snapshot.json"));Directory.Delete(directory,false);
+    }
     internal static void Restore(string id,string installed)
     {
         if(!UpdateHandoff.Enabled)throw new IOException(OfficialUpdates.DisabledMessage);
@@ -171,16 +190,11 @@ internal static class UpdateRecovery
     }
     internal static void Prune(string keep)
     {
-        // No recursive deletes: remove only this updater's fixed, verified snapshot files.
         if(!Directory.Exists(Root))return;
         foreach(string directory in Directory.EnumerateDirectories(Root))
         {
             string id=Path.GetFileName(directory);if(id==keep || !ValidId(id))continue;
-            try
-            {
-                var old=Read(id);foreach(string name in old.Profiles.Keys)File.Delete(Path.Combine(directory,name));
-                File.Delete(Path.Combine(directory,"MayBi-Previous.exe"));File.Delete(Path.Combine(directory,"snapshot.json"));Directory.Delete(directory,false);
-            }
+            try{Remove(id);}
             catch(Exception){ /* A backup that cannot be verified is preserved for manual inspection. */ }
         }
     }

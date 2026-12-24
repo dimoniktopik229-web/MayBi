@@ -292,6 +292,7 @@ internal static class Diagnostics
 
             if(Environment.GetCommandLineArgs().Contains("--wallpaper-only")){await WallpaperDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--web-wallpaper-only")){await WebWallpaperDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--link-wallpaper-only")){await LinkWallpaperDiagnostics.Run(overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--scene-wallpaper-only")){await SceneWallpaperDiagnostics.Run(overlay,directory,Check);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--shell-content-only")){await ShellContentDiagnostics.Run(app,directory,Check);return;}
