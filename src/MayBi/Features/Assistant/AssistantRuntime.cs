@@ -155,7 +155,7 @@ internal sealed partial class AssistantRuntime : IDisposable
         if(!Options.Enabled){Status="Enable AI companion in provider settings.";Notify();return false;}
         if(draftFiles.Count>0 && VoiceConnected){Status="End the voice conversation before sending chat attachments.";state=AssistantState.Error;Notify();return false;}
         var files=draftFiles.ToArray();if(string.IsNullOrWhiteSpace(text) && files.Length>0)text="Please review the attached files.";
-        sending=true;SuspendWake("Wake listening paused while MayBi replies.");voiceActivity.Thinking();state=AssistantState.Thinking;Status="Thinking…";Notify();
+        sending=true;SuspendWake("Wake listening paused while May Ai replies.");voiceActivity.Thinking();state=AssistantState.Thinking;Status="Thinking…";Notify();
         try
         {
             if(voice?.Connected==true){var activeVoice=voice;await activeVoice.SendText(text,sendToken);sendToken.ThrowIfCancellationRequested();if(activeVoice is not LocalAssistantVoice)Conversation.Record("user",text);return true;}
