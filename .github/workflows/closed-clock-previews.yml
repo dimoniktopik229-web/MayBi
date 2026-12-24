@@ -41,13 +41,15 @@ jobs:
           Write-Output "exit: $($p.ExitCode)"
           Get-ChildItem -Path $out -ErrorAction SilentlyContinue | ForEach-Object { Write-Output $_.Name }
           Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 40
+          $failed = @(Select-String -Path (Join-Path $out 'integration-report.txt') -Pattern '^FAIL' -ErrorAction SilentlyContinue)
+          if ($failed.Count -gt 0) { $failed | ForEach-Object { Write-Output $_.Line }; exit 1 }
       # The same pictures as text in the log, for reviewers whose network can reach the log but not artifact storage.
       - name: Print previews into the log
         if: always()
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'previews'
-          Get-ChildItem -Path $out -Filter '*.png' -ErrorAction SilentlyContinue | Where-Object Name -match '^(closed-weather|player)-' | Sort-Object Name | ForEach-Object {
+          Get-ChildItem -Path $out -Filter '*.png' -ErrorAction SilentlyContinue | Where-Object Name -match '^(closed-weather|closed-quiet|player)-' | Sort-Object Name | ForEach-Object {
             $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
             Write-Output "PREVIEW-BEGIN $($_.Name)"
             for ($i = 0; $i -lt $text.Length; $i += 3000) { Write-Output ("PREVIEW|" + $text.Substring($i, [Math]::Min(3000, $text.Length - $i))) }
