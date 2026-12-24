@@ -217,11 +217,12 @@ internal sealed class SelectedTextService : IDisposable
         catch (ExternalException) { return false; }
     }
 
-    // Searches with the engine and the browser chosen for Start. false: the browser did not open.
+    // Searches with the engine and the browser chosen for Start. false: the browser did not open. The error is not
+    // logged, because it quotes the address and with it the selected text.
     internal bool FindOnWeb(SelectedText selection)
     {
         try { StartWebSearch.Open(app.Settings, SearchQuery(selection.Text)); Dismiss(); return true; }
-        catch (Exception error) when (error is System.ComponentModel.Win32Exception or System.IO.IOException or InvalidOperationException) { app.Store.Log(error); return false; }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or System.IO.IOException or InvalidOperationException) { return false; }
     }
 
     internal static string SearchQuery(string text)
