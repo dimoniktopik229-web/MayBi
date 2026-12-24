@@ -22,6 +22,7 @@ internal static class DesktopEffectsDiagnostics
         await Task.Delay(1500);
         int screens=System.Windows.Forms.Screen.AllScreens.Length;
         check("One effect window per display",effects.WindowCount==screens);
+        check("Windows animations are on for this check",Motion.Enabled);
         var windows=effects.Windows.ToArray();
         check("Effect windows are shown and animating",windows.All(w=>w.IsVisible&&w.Running&&w.Layer.IsRunning||!Motion.Enabled));
         foreach(var window in windows)

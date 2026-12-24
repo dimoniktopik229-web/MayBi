@@ -33,6 +33,9 @@ jobs:
       - name: Draw and run the effects
         shell: pwsh
         run: |
+          # Windows Server starts with animations off, and MayBi then rightly shows no effects: turn them on for this run.
+          Add-Type -Namespace Win -Name Ui -MemberDefinition '[DllImport("user32.dll", SetLastError = true)] public static extern bool SystemParametersInfo(uint action, uint parameter, IntPtr value, uint flags);'
+          foreach ($action in 0x103F, 0x1043) { if (-not [Win.Ui]::SystemParametersInfo($action, 0, [IntPtr]1, 0)) { throw "Animations could not be turned on ($action)." } }
           $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
           $out = Join-Path $env:RUNNER_TEMP 'previews'
           $failed = $false
