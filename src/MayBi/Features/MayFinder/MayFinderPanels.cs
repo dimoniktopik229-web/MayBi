@@ -121,7 +121,7 @@ internal sealed partial class MayFinderPanels : IDisposable
     {
         var slider=Slider(value,write);UI.Named(slider,caption??Localization.Text("Level"));slider.Height=21;slider.Margin=new Thickness(0);slider.VerticalAlignment=VerticalAlignment.Center;
         slider.Resources["MayFinderLevelTrack"]=Accessibility.HighContrast?SystemColors.ControlBrush:UI.Brush("#4098A8B5");slider.Resources["MayFinderLevelFill"]=Accessibility.HighContrast?SystemColors.HighlightBrush:MayFinderAppearance.Ink;slider.Resources["MayFinderLevelThumb"]=Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White;
-        slider.Template=(ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
+        slider.Template=XamlTemplates.Control("""
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Slider">
           <Grid Height="21" Background="Transparent">
             <Border Height="19" CornerRadius="9.5" Background="{DynamicResource MayFinderLevelTrack}" VerticalAlignment="Center"/>

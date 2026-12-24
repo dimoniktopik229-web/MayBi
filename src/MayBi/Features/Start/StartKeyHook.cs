@@ -50,6 +50,10 @@ internal sealed class StartKeyHook:IDisposable
     // The low bit indicates suspension; the remaining bits identify the
     // gesture generation. Every pause/resume invalidates a queued action.
     private int mode,policyMode=-1,disposed;
+    // Set by the hook itself: proof that Windows still calls it.
+    private bool heard;
+    private uint lastInput;
+    private const int CheckSeconds=5,TicksUntilRenewal=60;
     private static readonly UIntPtr Tag=new(0x4D425354);
     internal bool Active=>Volatile.Read(ref hook)!=IntPtr.Zero&&Volatile.Read(ref disposed)==0&&(Volatile.Read(ref mode)&1)==0;
     internal bool Installed=>Volatile.Read(ref hook)!=IntPtr.Zero;
@@ -83,16 +87,17 @@ internal sealed class StartKeyHook:IDisposable
             if(Volatile.Read(ref disposed)!=0)return;
             Reconcile();
             // Windows silently removes a low-level hook that once answered too
-            // slowly, and installation can fail at logon. Retry a missing hook
-            // and periodically re-arm the installed one while Win is not held.
+            // slowly, and installation can fail at logon. Retry a missing hook,
+            // and renew one that stayed silent while the person used the PC.
             int ticks=0;
-            var keeper=new DispatcherTimer(TimeSpan.FromSeconds(30),DispatcherPriority.Background,(_,_)=>
+            var keeper=new DispatcherTimer(TimeSpan.FromSeconds(CheckSeconds),DispatcherPriority.Background,(_,_)=>
             {
                 try
                 {
                     if(Volatile.Read(ref disposed)!=0||(Volatile.Read(ref mode)&1)!=0)return;
-                    if(++ticks%10==0&&!policy.Tracking)RemoveHook();
-                    Reconcile();
+                    uint input=LastInput();bool used=input!=lastInput;lastInput=input;
+                    if(NeedsRenewal(heard,used,policy.Tracking,++ticks))RemoveHook();
+                    heard=false;Reconcile();
                 }
                 catch{}
             },loop);
@@ -102,6 +107,9 @@ internal sealed class StartKeyHook:IDisposable
         catch { /* If installation fails, leave Windows input untouched. */ }
         finally{RemoveHook();Volatile.Write(ref inputDispatcher,null);}
     }
+    // Mouse use alone also renews the hook: it is cheap, and the next press of Win must find a live one.
+    internal static bool NeedsRenewal(bool heard,bool used,bool tracking,int ticks)=>!tracking&&(used&&!heard||ticks%TicksUntilRenewal==0);
+    private static uint LastInput(){var info=new LastInputInfo{Size=(uint)Marshal.SizeOf<LastInputInfo>()};return GetLastInputInfo(ref info)?info.Time:0;}
     private void Reconcile()
     {
         int current=Volatile.Read(ref mode);
@@ -117,6 +125,7 @@ internal sealed class StartKeyHook:IDisposable
     }
     private IntPtr Handle(int code,IntPtr message,IntPtr pointer)
     {
+        heard=true;
         try
         {
             int current=Volatile.Read(ref mode);
@@ -195,6 +204,8 @@ internal sealed class StartKeyHook:IDisposable
     [StructLayout(LayoutKind.Sequential)]private struct MouseInput{public int X,Y;public uint Data,Flags,Time;public UIntPtr Extra;}
     [StructLayout(LayoutKind.Explicit)]private struct Union{[FieldOffset(0)]public KeyboardInput Keyboard;[FieldOffset(0)]public MouseInput Mouse;}
     [StructLayout(LayoutKind.Sequential)]private struct Input{public uint Type;public Union Data;}
+    [StructLayout(LayoutKind.Sequential)]private struct LastInputInfo{public uint Size,Time;}
+    [DllImport("user32.dll")]private static extern bool GetLastInputInfo(ref LastInputInfo info);
     [DllImport("user32.dll")]private static extern uint MapVirtualKey(uint code,uint type);
     [DllImport("user32.dll")]private static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll",SetLastError=true)]private static extern uint SendInput(uint count,Input[] inputs,int size);

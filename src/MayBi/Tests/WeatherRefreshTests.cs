@@ -21,6 +21,11 @@ internal static class WeatherRefreshTests
     {
         void Assert(bool pass,string reason="Weather refresh invariant failed"){if(!pass)throw new Exception(reason);}
         var now=new DateTimeOffset(2026,11,14,12,0,0,TimeSpan.Zero);
+        test("Weather waits while the island is hidden by a full screen",()=>
+        {
+            Assert(App.WeatherPause(WeatherDemand.Background,true)==WeatherDemand.None&&App.WeatherPause(WeatherDemand.Background,false)==WeatherDemand.Background,"Background");
+            Assert(App.WeatherPause(WeatherDemand.Visible,true)==WeatherDemand.Visible,"An open forecast still loads");
+        });
         test("Weather schedule refreshes when stale, backs off after failures, retries on resume and stays off when unused",()=>
         {
             WeatherPlan Plan(WeatherDemand demand,double? ageMinutes,double attemptMinutesAgo=60,int failures=0,bool updating=false,bool away=false,bool nudged=false)=>new(demand,ageMinutes is {} age?now.AddMinutes(-age):null,now.AddMinutes(-attemptMinutesAgo),failures,updating,away,nudged);
@@ -153,9 +158,11 @@ internal static class WeatherRefreshTests
         test("Weather is in use only where Feature usage shows it",()=>
         {
             var s=new Settings{WeatherLatitude=1,WeatherLongitude=2,HoverFollowsWidgets=false};s.Normalize();
+            s.PetScreenWeather=false;
             Assert(App.WeatherInUse(s),"Enabled weather widget");
             s.Widgets.Single(w=>w.Id=="weather").Enabled=false;Assert(App.WeatherInUse(s),"Enabled weather hover page");
             s.HoverPeek=false;Assert(!App.WeatherInUse(s),"Hover previews off");
+            s.PetScreenWeather=true;s.PetCharacter="Spark";Assert(App.WeatherInUse(s),"Weather on Spark's screen keeps its forecast current");s.PetScreenWeather=false;
             s.HoverPeek=true;s.HoverViews.Single(v=>v.Id=="weather").Enabled=false;Assert(!App.WeatherInUse(s),"Weather hidden everywhere");
             MayFinderSlotSettings.Select(s,"Weather");Assert(App.WeatherInUse(s),"Weather left capsule keeps its forecast current without a widget");
             s.MayFinderTrafficEnabled=false;Assert(!App.WeatherInUse(s),"Hidden left capsule does not refresh weather");

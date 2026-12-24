@@ -42,7 +42,7 @@ internal static class AssistantCoreTests
             string Language(string configured,string windows)=>(string)language.Invoke(null,new object[]{configured,windows})!;
             string Name(string value)=>(string)name.Invoke(null,new object[]{value})!;
             bool Reply(bool success,bool voice,bool sameTurn,bool visible,bool reduced)=>(bool)reply.Invoke(null,new object[]{success,voice,sameTurn,visible,reduced})!;
-            Assert(Language("en","uk-UA")=="uk" && Language("en","en-US")=="en" && Language("ru","uk-UA")=="ru" && Language("es","uk-UA")=="es" && Language("id","uk-UA")=="id" && Name("en")=="MayBi" && Name("ru")=="Мейби" && Name("uk")=="Мейбі" && Reply(true,false,true,true,false) && !Reply(false,false,true,true,false) && !Reply(true,true,true,true,false) && !Reply(true,false,false,true,false) && !Reply(true,false,true,false,false) && !Reply(true,false,true,true,true));
+            Assert(Language("en","uk-UA")=="uk" && Language("en","en-US")=="en" && Language("ru","uk-UA")=="ru" && Language("es","uk-UA")=="es" && Language("id","uk-UA")=="id" && new[]{"en","ru","uk","es"}.All(value=>Name(value)=="May Ai") && Reply(true,false,true,true,false) && !Reply(false,false,true,true,false) && !Reply(true,true,true,true,false) && !Reply(true,false,false,true,false) && !Reply(true,false,true,false,false) && !Reply(true,false,true,true,true));
         });
         test("Assistant complete tool turn preserves protocol metadata, IDs and fresh screen",()=>Task.Run(async()=>
         {

@@ -45,6 +45,7 @@ internal sealed partial class MayBiTools
             }
         }
     }
+    private static readonly string[] ActivityToolKinds=["record","event","power","workspace","transfer"];
     internal static string ActivityKindCaption(string kind)=>Localization.Text(kind switch{"record"=>"Screen recording","event"=>"Event countdown","power"=>"Power countdown","transfer"=>"Phone transfer","workspace"=>"Restore workspace",_=>"Activity capsule"});
     internal FrameworkElement ActivityPage(ToolPageNavigation? navigation=null,Settings? draft=null,Action? stage=null,Action? refresh=null)
     {
@@ -60,7 +61,7 @@ internal sealed partial class MayBiTools
         p.Children.Add(ToolButton("Reset capsule positions",()=>{settings.CapsulePositions.Clear();Save();}));
         p.Children.Add(LeftCapsuleEditor(navigation,settings,stage,RefreshEditor));p.Children.Add(ToolText("Activity capsule on the right",14));p.Children.Add(ToolText("The right capsule appears during an event countdown, power countdown, recording, workspace restore or file transfer. It hides when there are no active items.",11,true));p.Children.Add(ToolText("One capsule beside the pet. Click for a compact vertical carousel; scroll up or down to change the front capsule.",11,true));
         p.Children.Add(ToolButton("Set up an event countdown",()=>Navigate(navigation,"tools-event")));
-        foreach(var kind in settings.ActivityKindOrder.ToArray())
+        foreach(var kind in settings.ActivityKindOrder.Where(ActivityToolKinds.Contains).ToArray())
         {
             var row=new DockPanel{Margin=new(0,5,0,5)};var actions=new StackPanel{Orientation=Orientation.Horizontal};DockPanel.SetDock(actions,Dock.Right);row.Children.Add(actions);
             foreach(int delta in new[]{-1,1}){int direction=delta;var move=ToolButton(delta<0?"↑":"↓",()=>{var order=settings.ActivityKindOrder;int i=order.IndexOf(kind),next=i+direction;if(next<0||next>=order.Count)return;(order[i],order[next])=(order[next],order[i]);Save();RefreshEditor();});move.Width=32;move.MinHeight=28;move.Padding=new(3);UI.Named(move,(delta<0?"Raise priority: ":"Lower priority: ")+ActivityKindCaption(kind));actions.Children.Add(move);}

@@ -29,6 +29,23 @@ internal static class MayDockDisplayProfileTests
             Assert(b.MayDockItemOrder.SequenceEqual(new[]{id})&&s.MayDockItemOrder.SequenceEqual(new[]{id})&&b.MayDockCustomNames[id]=="Shared initial name"&&b.MayDockCustomIcons.Count==1&&b.MayDockHiddenUtilities.Count==0,"Profile customizations leaked across screens.");
             Assert(b.MayDockEdge=="Bottom"&&b.MayStageEnabled&&b.MayDockFileDropEnabled,"Independent placement or enabled state leaked across screens.");
         });
+        test("MayStage order, stacks and middle button follow the shared choice until a display has its own",()=>
+        {
+            var s=new Settings{MayDockIndependentDisplays=true,MayStageOrder="Recent",MayStageCompactStack=true,MayStageMiddleClick="Close"};
+            var a=MayDockDisplayProfilePolicy.GetOrCreate(s,"a","A");var b=MayDockDisplayProfilePolicy.GetOrCreate(s,"b","B");
+            bool Has(IMayDockSurfaceSettings surface,string order,bool stacks,string middle)=>MayStagePolicy.Order(s,surface)==order&&MayStagePolicy.Stacks(s,surface)==stacks&&MayStagePolicy.MiddleClick(s,surface)==middle;
+            Assert(Has(a,"Recent",true,"Close")&&Has(b,"Recent",true,"Close"),"A saved display lost the choice made before.");
+            MayStagePolicy.SetOrder(s,a,"Opened");MayStagePolicy.SetStacks(s,a,false);MayStagePolicy.SetMiddleClick(s,a,"Minimize");
+            Assert(Has(a,"Opened",false,"Minimize")&&Has(b,"Recent",true,"Close")&&Has(s,"Recent",true,"Close"),"One display changed the others.");
+            var restored=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(s))!;restored.Normalize();
+            var ra=restored.MayDockDisplayProfiles.Single(p=>p.MonitorId=="a");
+            Assert(ra.MayStageOrder=="Opened"&&ra.MayStageCompactStack==false&&ra.MayStageMiddleClick=="Minimize"&&restored.MayDockDisplayProfiles.Single(p=>p.MonitorId=="b").MayStageOrder==null,"The choice of a display was not saved.");
+            a.MayStageOrder="random";a.MayStageMiddleClick="explode";s.Normalize();
+            Assert(Has(a,"Opened",false,"None"),"Unknown choices were kept.");
+            a.MayStageOrder="Recent";var reset=PreferenceReset.ResetCandidate(s,"MayStage").MayDockDisplayProfiles.Single(p=>p.MonitorId=="a");
+            Assert(reset.MayStageOrder==null&&reset.MayStageCompactStack==null&&reset.MayStageMiddleClick==null,"Reset kept the choice of a display.");
+            MayStagePolicy.SetOrder(s,s,"Opened");Assert(s.MayStageOrder=="Opened"&&Has(b,"Opened",true,"Close"),"The shared choice no longer reaches the displays.");
+        });
         test("MayDock disconnected display profiles survive normalization and reconnect without replacement",()=>
         {
             var s=new Settings{MayDockIndependentDisplays=true};var a=MayDockDisplayProfilePolicy.GetOrCreate(s,"a","A");var disconnected=MayDockDisplayProfilePolicy.GetOrCreate(s,"b","B");

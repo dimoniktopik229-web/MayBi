@@ -123,7 +123,7 @@ internal sealed class GameBoost:IDisposable
     {
         if(journal!=null)return;
         notes.Clear();
-        journal=new GameBoostJournal();
+        journal=new GameBoostJournal();stayedOpen=new();
         Persist();
         if(s.GameBoostWindowsGameMode)Set(GameBarKey,"AutoGameModeEnabled",1);
         if(s.GameBoostNoBackgroundRecording){Set(GameConfigKey,"GameDVR_Enabled",0);Set(CaptureKey,"AppCaptureEnabled",0);}
@@ -166,7 +166,17 @@ internal sealed class GameBoost:IDisposable
         {
             string? game=gameProcess>0?GameName(gameProcess):null;
             foreach(var (name,path) in system.RunningApps(s.GameBoostApps.Where(n=>GameBoostPolicy.MayClose(n,game))))
-                if(system.CloseApp(name)){journal.ClosedApps.Add(path);Persist();}
+            {
+                // An app with unsaved work asks its own question and stays open: it is not closed, and a second copy must not start later.
+                var session=journal;var open=stayedOpen;
+                session.ClosedApps.Add(path);Persist();
+                Slow(()=>{if(system.CloseApp(name))return true;open[path]=true;return false;},ok=>
+                {
+                    if(ok||journal!=session)return;
+                    session.ClosedApps.Remove(path);Persist();
+                    if(!notes.Contains(StillOpen))notes.Add(StillOpen);
+                });
+            }
         }
         if(s.GameBoostTrimStandby)
         {
@@ -177,6 +187,9 @@ internal sealed class GameBoost:IDisposable
     }
 
     internal const int HighPriority=128;
+    internal const string StillOpen="An app asks about unsaved work, so it stays open.";
+    // Apps of this session that did not close, known before the report reaches the interface.
+    private System.Collections.Concurrent.ConcurrentDictionary<string,bool> stayedOpen=new();
 
     private static string? GameName(int process)
     {
@@ -212,7 +225,9 @@ internal sealed class GameBoost:IDisposable
     {
         if(journal is not {} done)return;
         void Try(Action step){try{step();}catch(Exception ex) when(ex is not OutOfMemoryException){Trace.WriteLine(ex);}}
-        foreach(string path in Enumerable.Reverse(done.ClosedApps))Try(()=>system.OpenApp(path));
+        // Opening waits behind a close still in progress.
+        var open=stayedOpen;
+        foreach(string path in Enumerable.Reverse(done.ClosedApps).ToArray())Slow(()=>{if(!open.ContainsKey(path))system.OpenApp(path);return true;});
         if(done.OneDrivePath is {} oneDrive)Try(()=>system.OpenApp(oneDrive,"/background"));
         // Starting waits behind any stop still in progress, so a short game never leaves a service off.
         foreach(string service in Enumerable.Reverse(done.StoppedServices))Slow(()=>{system.StartService(service);return true;});
@@ -489,16 +504,24 @@ internal sealed class WindowsGameBoostSystem:IGameBoostSystem
     }
 
     // Closing asks the app to close its window, as the user would; nothing is killed.
+    // True only when the window is really gone: closed, or hidden to the tray.
     public bool CloseApp(string name)
     {
-        bool closed=false;
+        const int CloseWaitMs=5000;
+        bool closed=false,asking=false;
         foreach(var process in Process.GetProcessesByName(name))
             using(process)
             {
-                try{if(process.MainWindowHandle!=IntPtr.Zero)closed|=process.CloseMainWindow();}
-                catch(InvalidOperationException){}
+                try
+                {
+                    if(process.MainWindowHandle==IntPtr.Zero||!process.CloseMainWindow())continue;
+                    bool gone=process.WaitForExit(CloseWaitMs);
+                    if(!gone){process.Refresh();gone=process.MainWindowHandle==IntPtr.Zero;}
+                    if(gone)closed=true;else asking=true;
+                }
+                catch(Exception ex) when(ex is InvalidOperationException or Win32Exception){}
             }
-        return closed;
+        return closed&&!asking;
     }
 
     public void OpenApp(string path,string arguments="")

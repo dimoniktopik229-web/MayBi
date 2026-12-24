@@ -21,8 +21,15 @@ internal sealed partial class AssistantRuntime
     {
         backgroundReady=true;EnsureWidgetBridge();Changed-=EnsureWidgetBridge;Changed+=EnsureWidgetBridge;wakeWanted=Options.Enabled && Options.WakeWord.Enabled;Notify();
     }
-    // The widget pipe is only served while the assistant is enabled; enabling it later creates it.
-    private void EnsureWidgetBridge(){if(backgroundReady&&!disposed&&widgetBridge==null&&Options.Enabled)widgetBridge=new(BridgeRequest);}
+    // The widget pipe is only served while the assistant is enabled: enabling creates it, switching the
+    // assistant off closes it, so nothing of May Ai keeps running in the background.
+    private void EnsureWidgetBridge()
+    {
+        if(disposed)return;
+        if(!Options.Enabled){var closing=widgetBridge;widgetBridge=null;closing?.Dispose();}
+        else if(backgroundReady&&widgetBridge==null)widgetBridge=new(BridgeRequest);
+    }
+    internal bool WidgetBridgeOpen=>widgetBridge!=null;
     private async Task<JsonElement> BridgeRequest(JsonElement request,CancellationToken token)
     {
         if(!app.Dispatcher.CheckAccess())return await app.Dispatcher.InvokeAsync(()=>BridgeRequest(request,token),System.Windows.Threading.DispatcherPriority.Normal,token).Task.Unwrap();

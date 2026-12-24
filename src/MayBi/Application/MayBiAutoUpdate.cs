@@ -1,5 +1,8 @@
 using System;
+using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 namespace MayBi;
@@ -72,6 +75,8 @@ internal static class MayBiAutoUpdate
             // Restarting in the middle of a game or with unsaved settings would interrupt the person.
             // The verified installer stays ready; the next hourly check tries again.
             if(app.GameForegroundPaused || app.ActiveSettingsWindow?.HasUnappliedChanges==true)return;
+            string installed=Environment.ProcessPath!;
+            if(!await Task.Run(()=>CanStart(LocalMediaRegistration.WindowOpen(installed),InstallPaths.NeedsElevation(Installer.InstallDirectory),IdleTime())))return;
             if(!Mark(AttemptPath(app),setup.Version))return;   // without the marker a failing installer could loop
             await await app.Dispatcher.InvokeAsync(()=>UpdateHandoff.Prepare(app,false,setup));
         }
@@ -88,6 +93,37 @@ internal static class MayBiAutoUpdate
         }
         finally{Interlocked.Exchange(ref busy,0);}
     }
+    // An open MayBi media window blocks setup, and the Windows approval prompt needs somebody to answer it.
+    internal static readonly TimeSpan AwayAfter=TimeSpan.FromMinutes(5);
+    internal static bool CanStart(bool mediaWindowOpen,bool needsApproval,TimeSpan idle)=>!mediaWindowOpen && (!needsApproval || idle<AwayAfter);
+    [StructLayout(LayoutKind.Sequential)]private struct LastInput{internal uint Size,Time;}
+    [DllImport("user32.dll")]private static extern bool GetLastInputInfo(ref LastInput input);
+    private static TimeSpan IdleTime()
+    {
+        var input=new LastInput{Size=(uint)Marshal.SizeOf<LastInput>()};
+        return GetLastInputInfo(ref input)?TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount-input.Time)):TimeSpan.Zero;
+    }
+    // The version an interrupted update was going to install, if its handoff is still there.
+    internal static Version? Unfinished(string handoff,Version installed)
+    {
+        try{return File.Exists(handoff) && Version.TryParse(JsonSerializer.Deserialize<UpdateHandoffData>(File.ReadAllText(handoff))?.Version,out var version) && version>installed?version:null;}
+        catch(Exception error) when(error is IOException or UnauthorizedAccessException or JsonException){return null;}
+    }
+    // The helper, its copies of setup and of the old app, and the handoff are needed only while an update runs.
+    private static async Task CleanHandoff()
+    {
+        static bool HelperRunning(){var found=Process.GetProcessesByName("MayBi-UpdateHelper");foreach(var process in found)process.Dispose();return found.Length>0;}
+        // The helper that opened this MayBi is still finishing.
+        for(int i=0;i<60 && HelperRunning();i++)await Task.Delay(TimeSpan.FromSeconds(5));
+        if(!UpdateHandoff.TryBegin())return;   // a new update is being prepared from the same folder
+        try
+        {
+            if(HelperRunning())return;
+            foreach(string name in new[]{"handoff.json","MayBi-Setup.exe","MayBi-UpdateHelper.exe"})
+                try{File.Delete(Path.Combine(UpdateHandoff.Folder,name));}catch(Exception error) when(error is IOException or UnauthorizedAccessException){}
+        }
+        finally{UpdateHandoff.End();}
+    }
     // At startup: say once that MayBi was updated, and remove installers that are no longer needed.
     internal static void AfterStart(App app)
     {
@@ -100,16 +136,19 @@ internal static class MayBiAutoUpdate
             File.WriteAllText(path,installed.ToString(3));
         }
         catch(Exception error) when(error is IOException or UnauthorizedAccessException){}
+        if(Unfinished(Path.Combine(UpdateHandoff.Folder,"handoff.json"),installed) is {} missed)
+        {
+            // Also after an attempt by hand: the prompt that was just declined must not come back within the hour.
+            Mark(AttemptPath(app),missed);
+            app.PostNotice(new("updates",Localization.Text("The update did not finish"),Localization.Format("MayBi {0} was not installed. Open Updates to try again.",missed.ToString(3))));
+        }
         string downloads=DownloadFolder(app);
-        _=Task.Run(()=>
+        _=Task.Run(async()=>
         {
             try
             {
                 MayBiReleaseDownload.Prune(downloads,installed);
-                // The helper's copies of setup and of the old app are only needed while an update runs.
-                if(!File.Exists(Path.Combine(UpdateHandoff.Folder,"handoff.json")))
-                    foreach(string name in new[]{"MayBi-Setup.exe","MayBi-UpdateHelper.exe"})
-                        try{File.Delete(Path.Combine(UpdateHandoff.Folder,name));}catch(Exception error) when(error is IOException or UnauthorizedAccessException){}
+                await CleanHandoff();
             }
             catch(Exception error){app.Store.Log(error);}
         });

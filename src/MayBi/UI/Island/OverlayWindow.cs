@@ -54,8 +54,8 @@ public sealed partial class OverlayWindow : StableWindow
         FontFamily=IslandMockupStyle.Font;FontSize=13;IslandControlStyles.Apply(this);UseLayoutRounding=false;SnapsToDevicePixels=false;
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
         var header=new Grid();header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});header.ColumnDefinitions.Add(new());header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-        activity.Margin=new(0,0,9,0);header.Children.Add(activity);closedCover.Child=WrapArtwork(closedCoverImage);header.Children.Add(closedCover);header.Children.Add(feedbackIcon);
-        header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});Grid.SetColumn(feedbackLevel,3);header.Children.Add(feedbackLevel);
+        activity.Margin=new(0,0,9,0);header.Children.Add(activity);closedCover.Child=WrapArtwork(closedCoverImage);header.Children.Add(closedCover);
+        header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         summary.TextWrapping=TextWrapping.NoWrap;summary.TextTrimming=TextTrimming.CharacterEllipsis;summary.FontWeight=FontWeights.Medium;
         closedSummaryHost.Child=summary;Grid.SetColumn(closedSummaryHost,1);header.Children.Add(closedSummaryHost);Grid.SetColumn(closedTitleWave,1);header.Children.Add(closedTitleWave);Grid.SetColumn(awakeMark,2);awakeMark.Margin=new(8,0,0,0);awakeMark.ToolTip=Localization.Text("Keep awake is active");UI.LocalizedName(awakeMark,"Keep awake is active");awakeMark.Visibility=Visibility.Collapsed;header.Children.Add(awakeMark);Grid.SetColumn(compactClock,4);compactClock.Margin=new(12,0,0,0);compactClock.FontWeight=FontWeights.SemiBold;header.Children.Add(compactClock);
         compact=new Button{Content=header,Padding=new(14,0,14,0),Margin=new(0),Background=Brushes.Transparent,BorderThickness=new(0),HorizontalContentAlignment=HorizontalAlignment.Stretch,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top};
@@ -300,12 +300,12 @@ UI.LocalizedName(volume,"Windows volume");volume.Margin=new(12,0,10,0);mute=Icon
         if(OverlayUpdatePolicy.Power(change)||mediaChanged)ConfigurePerformance();
         // UpdateAlbumTint already refreshes ambient motion.
         if(mediaChanged)UpdateAlbumTint();else UpdateAmbientMotion();
-        if(audioChanged)UpdateAudioFeedback();
+        if(audioChanged)UpdateAudioFeedback();if(clockChanged)RefreshIdleDock();
         bool On(string id)=>app.Settings.Widgets.Any(w=>w.Id==id && w.Enabled);
-        var countdown=IslandCountdownPolicy.Select(app.Session.Focus,On("focus"),app.Session.Timer,On("timer"),now);bool feedbackVisible=FeedbackVisible;
+        var countdown=IslandCountdownPolicy.Select(app.Session.Focus,IslandClock("focus"),app.Session.Timer,IslandClock("timer"),now);bool feedbackVisible=FeedbackVisible;
         SyncAssistantVisibility();UpdateClosedMediaIcon();if(mediaChanged)RefreshAssistantVisuals();
         if(clockChanged){Motion.Text(compactClock,now.ToString(app.Settings.Clock24Hour?"HH:mm":"h:mm tt"));UpdateRoadmapStatus(now);}
-        SetClosedSummary(feedbackVisible?feedbackText:app.Notifications.Current is InternalNotice notice?"● "+notice.Title:countdown!=null?IslandCountdownPolicy.ClosedSummary(countdown,countdown==app.Session.Focus,now):ClosedProgressActive?ClosedProgressText:ClosedVoiceActivity?ClosedVoiceLabel:ClosedMediaActive?ClosedMediaText:"");
+        SetClosedSummary(feedbackVisible?feedbackText:app.Notifications.Current is InternalNotice notice?"● "+notice.Title:RecordingOnIsland?"":countdown!=null?IslandCountdownPolicy.ClosedSummary(countdown,countdown==app.Session.Focus,now):ClosedProgressActive?ClosedProgressText:ClosedContent is {} content?ClosedContentText(content):ClosedVoiceActivity?ClosedVoiceLabel:ClosedMediaActive?ClosedMediaText:"");
         if(!liveRendering && !AudioVisualDemand){var session=ActiveCountdown();activity.Sample(0,1,session?.Progress(now)??0,session!=null,session==app.Session.Focus,false,0);}
         UpdateProgressStrip();WakeLiveRendering();ApplyTitleTypography(!feedbackVisible && countdown==null && On("media") && app.Media.Available);
         if(peeking && OverlayUpdatePolicy.Peek(change,peekId))UpdatePeek(false);

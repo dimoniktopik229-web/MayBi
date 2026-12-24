@@ -43,7 +43,7 @@ internal sealed class VolumeIndicatorDisplays : IDisposable
 
     internal VolumeIndicatorDisplays() => dismiss.Tick += (_, _) => Hide();
 
-    internal void Show(Settings settings, double volume, bool muted, Rect? actualAnchor, VolumeIndicatorPalette palette)
+    internal void Show(Settings settings, double volume, bool muted, Rect? actualAnchor, VolumeIndicatorPalette palette, bool islandShows = false)
     {
         if (disposed) return;
         Style = VolumeIndicatorVisual.NormalizeStyle(settings.VolumeIndicatorStyle);
@@ -62,6 +62,12 @@ internal sealed class VolumeIndicatorDisplays : IDisposable
         Size size = VolumeIndicatorVisual.SizeFor(Style);
         foreach (var screen in screens)
         {
+            // The island on this display already shows the level itself.
+            if (islandShows && screen.DeviceName == actualDisplay)
+            {
+                if (windows.TryGetValue(screen.DeviceName, out var covered)) covered.Hide();
+                continue;
+            }
             var bounds = settings.DockEdge == "Top" ? screen.Bounds : screen.WorkingArea;
             var display = new Rect(bounds.Left, bounds.Top, bounds.Width, bounds.Height);
             double scale = Native.Scale(screen);

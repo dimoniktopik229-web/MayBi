@@ -235,7 +235,7 @@ internal sealed partial class MayBiTools
             s.NormalizeCaptureExpansion();
             var source = captureSource; var options = new CaptureRecordingOptions(s.CaptureRecording720p, s.CaptureRecordingFps, s.CaptureRecordingSystemAudio, s.CaptureRecordingMicrophone, s.CaptureQuality, s.CaptureBitrateMbps, s.CaptureCodec, s.CaptureSystemEndpoint, s.CaptureMicrophoneEndpoint, s.CaptureMaximumHeight, s.CaptureRecordingPointer, s.CaptureMicrophoneMode == "Auto", s.CaptureMicrophoneVolume);
             captureBusy = true; captureCountdown?.Dispose(); captureCountdown = new(); var token = captureCountdown.Token; UpdateCaptureState();
-            for (int n = s.CaptureRecordingCountdown == 0 ? 0 : 3; n > 0; n--)
+            for (int n = Settings.CountdownSeconds(s.CaptureRecordingCountdown); n > 0; n--)
             {
                 captureStatus = Localization.Text("Starting in") + " " + n; UpdateCaptureState();
                 PublishActivity("record", Localization.Text("Screen recording"), "screen", n.ToString(), Localization.Text("Countdown"), () => OpenPage("tools-record"), () => captureCountdown?.Cancel());
@@ -269,6 +269,13 @@ internal sealed partial class MayBiTools
         await StopRecording(refreshPage: false);
     }
     private void CaptureTick(object? sender, EventArgs e){UpdateCaptureState();_ = SampleRecordingSpace();}
+    // Null when nothing is being recorded and MayBi can close at once.
+    internal Task? FinishRecordingForExit()
+    {
+        captureCountdown?.Cancel();
+        if (captureRecorder is not { } recorder || !recorder.IsRecording && !captureStopping) return null;
+        return recorder.FinishBeforeExit(captureStopping ? recorder.Stop() : StopRecording(refreshPage: false), TimeSpan.FromSeconds(35));
+    }
     private async Task StopRecording(ToolPageNavigation? navigation = null, bool refreshPage = true)
     {
         if (captureBusy) { captureCountdown?.Cancel(); return; }
@@ -281,7 +288,7 @@ internal sealed partial class MayBiTools
     private void UpdateCaptureState()
     {
         bool active = captureRecorder?.IsRecording == true; bool paused = captureRecorder?.IsPaused == true;
-        string elapsed = captureRecorder?.Elapsed.ToString(@"hh\:mm\:ss") ?? "00:00:00";
+        string elapsed = RecordingClock(captureRecorder?.Elapsed ?? default);
         captureUiChanged?.Invoke();
         if(active&&!captureStopping)
         {
@@ -290,6 +297,7 @@ internal sealed partial class MayBiTools
             PublishActivity("record",Localization.Text("Screen recording"),"screen",elapsed,summary,()=>OpenPage("tools-record"),
                 async()=>await StopRecording(refreshPage:false),tooltip:details);
         }
+        App.Island?.RecordingChanged();
     }
     private FrameworkElement OcrPage(ToolPageNavigation? navigation = null)
     {

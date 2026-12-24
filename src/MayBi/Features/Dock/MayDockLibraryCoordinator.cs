@@ -115,7 +115,7 @@ internal sealed partial class MayDockCoordinator
         var token=lifetime.Token;
         try
         {
-            var found=await new WindowsAppCatalog().DiscoverAsync(token);
+            var found=await SharedAppCatalog.Current.DiscoverAsync(token);
             token.ThrowIfCancellationRequested();
             var registered=await Task.Run(()=>MayDockRegisteredApps.Read(token),token);
             var keys=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);

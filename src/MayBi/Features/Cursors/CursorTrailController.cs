@@ -76,7 +76,7 @@ internal sealed class CursorTrailController:IDisposable
             Accessibility.HighContrast?"Contrast":
             !Motion.Enabled?"Motion":
             settings.CursorTrailPauseGames&&(app.GameForegroundPaused||app.GameBoost?.Boost.Active==true)?"Game":
-            settings.CursorTrailPauseFullscreen&&FullscreenForeground()?"Fullscreen":
+            settings.CursorTrailPauseFullscreen&&FullscreenForeground.Now()?"Fullscreen":
             settings.CursorTrailPauseBattery&&SystemParameters.PowerLineStatus==PowerLineStatus.Offline?"Battery":"";
         if(reason.Length>0){Stop(reason);return;}
         PauseReason="";
@@ -164,23 +164,6 @@ internal sealed class CursorTrailController:IDisposable
         return scale;
     }
 
-    // A window that covers its whole display (a game, a video, a presentation), but not the desktop or the taskbar.
-    private bool FullscreenForeground()
-    {
-        IntPtr window=Native.GetForegroundWindow();
-        if(window==IntPtr.Zero||!Native.GetWindowRect(window,out var rect))return false;
-        var name=new System.Text.StringBuilder(64);Native.GetClassName(window,name,64);
-        string type=name.ToString();
-        if(type is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")return false;
-        Native.GetWindowThreadProcessId(window,out uint process);
-        if(process==(uint)Environment.ProcessId)return false;
-        IntPtr monitor=Native.MonitorFromWindow(window,2);
-        var info=new Native.MONITORINFO{Size=Marshal.SizeOf<Native.MONITORINFO>()};
-        if(!Native.GetMonitorInfo(monitor,ref info))return false;
-        var screen=info.Monitor;
-        return rect.Left<=screen.Left&&rect.Top<=screen.Top&&rect.Right>=screen.Right&&rect.Bottom>=screen.Bottom;
-    }
-
     private void Close()
     {
         StopRendering();idle.Stop();
@@ -198,20 +181,12 @@ internal sealed class CursorTrailController:IDisposable
     internal static class Native
     {
         [StructLayout(LayoutKind.Sequential)]internal struct POINT{internal int X,Y;}
-        [StructLayout(LayoutKind.Sequential)]internal struct RECT{internal int Left,Top,Right,Bottom;}
         [StructLayout(LayoutKind.Sequential)]internal struct CURSORINFO{internal int Size;internal int Flags;internal IntPtr Cursor;internal POINT Position;}
-        [StructLayout(LayoutKind.Sequential)]internal struct MONITORINFO{internal int Size;internal RECT Monitor;internal RECT Work;internal int Flags;}
         [DllImport("user32.dll")]internal static extern bool GetCursorInfo(ref CURSORINFO info);
         [DllImport("user32.dll")]internal static extern short GetAsyncKeyState(int key);
         [DllImport("user32.dll")]internal static extern int GetSystemMetrics(int index);
         [DllImport("user32.dll")]internal static extern IntPtr MonitorFromPoint(POINT point,uint flags);
-        [DllImport("user32.dll")]internal static extern IntPtr MonitorFromWindow(IntPtr window,uint flags);
-        [DllImport("user32.dll")]internal static extern bool GetMonitorInfo(IntPtr monitor,ref MONITORINFO info);
         [DllImport("shcore.dll")]internal static extern int GetDpiForMonitor(IntPtr monitor,int type,out uint x,out uint y);
-        [DllImport("user32.dll")]internal static extern IntPtr GetForegroundWindow();
-        [DllImport("user32.dll")]internal static extern bool GetWindowRect(IntPtr window,out RECT rectangle);
-        [DllImport("user32.dll",CharSet=CharSet.Unicode)]internal static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int length);
-        [DllImport("user32.dll")]internal static extern uint GetWindowThreadProcessId(IntPtr window,out uint process);
         [DllImport("user32.dll")]internal static extern int GetWindowLong(IntPtr window,int index);
         [DllImport("user32.dll")]internal static extern int SetWindowLong(IntPtr window,int index,int value);
         [DllImport("user32.dll")]internal static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);

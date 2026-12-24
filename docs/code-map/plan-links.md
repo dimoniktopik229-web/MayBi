@@ -199,7 +199,7 @@
 - **Стр. 24** Рабочие инструменты: заметки с сеткой, уровень микрофона при приглушении (`SettingsDesktopTools.cs`, `Features/DesktopTools/FloatingNotes.cs`, `MusicDuckingService.cs`).
 - **Стр. 29** Умные предупреждения (+mp10).
 - **К7.24** Запись в GIF — улучшаем нынешнюю запись (`ScreenRecordingService.cs` + встроенный FFmpeg `Application/BundledFFmpeg.cs`).
-- **К7.30** Действия с выделенным текстом (+mp16: перевод через провайдера May Ai, как у OCR `CaptureTranslationService.cs`).
+- **К7.30** Действия с выделенным текстом (функции готовы: `SelectedTextService.cs`; +mp16: перевод через провайдера May Ai, как у OCR `CaptureTranslationService.cs`).
 - **И41** Быстрый просмотр по Пробелу. **Уже есть** просмотрщики `LocalPhotoViewerWindow.cs`, `LocalVideo*`.
 - **Круг 9 (проверка):** **К9.10** подписи ярлыков стола (≈ `Features/DesktopTools/DesktopIconLayouts.cs`), **К9.11** буфер обмена карточками (`VisualClipboard.cs`), **К9.15** умные предупреждения карточкой (`MayBiTools.Warnings.cs`), **К9.16** панель записи (`MayBiTools.Capture.cs`).
 - **Стр. 15** Редактор обоев (+mp11).
