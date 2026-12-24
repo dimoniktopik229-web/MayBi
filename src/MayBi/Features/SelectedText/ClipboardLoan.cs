@@ -20,9 +20,9 @@ internal sealed class ClipboardLoan
     private readonly IntPtr owner;
     private readonly List<(uint Format, byte[] Bytes)> saved;
 
-    // Clipboard numbers before the loan, during it and after the return.
+    // Clipboard numbers before the loan and after the return.
     internal uint Before { get; }
-    internal uint Sequence { get; private set; }
+    internal uint After { get; private set; }
 
     private ClipboardLoan(IntPtr owner, List<(uint, byte[])> saved, uint before) { this.owner = owner; this.saved = saved; Before = before; }
 
@@ -38,7 +38,6 @@ internal sealed class ClipboardLoan
             if (!EmptyClipboard()) return null;
             bool placed = Put(UnicodeText, Encoding.Unicode.GetBytes(WindowsLines(text) + "\0"));
             if (placed) MarkPrivate(); else { EmptyClipboard(); loan.PutBack(); }
-            loan.Sequence = GetClipboardSequenceNumber();
             return placed ? loan : null;
         }
         finally { CloseClipboard(); }
@@ -50,13 +49,14 @@ internal sealed class ClipboardLoan
         if (!Open(owner)) return false;
         try
         {
-            if (GetClipboardSequenceNumber() != Sequence || !EmptyClipboard()) return false;
+            // Whoever copies next becomes the owner. The number cannot tell: Windows also raises it when the clipboard closes.
+            if (GetClipboardOwner() != owner || !EmptyClipboard()) return false;
             PutBack();
             if (saved.Count > 0) MarkPrivate();
-            Sequence = GetClipboardSequenceNumber();
-            return true;
         }
         finally { CloseClipboard(); }
+        After = GetClipboardSequenceNumber();
+        return true;
     }
 
     internal static string WindowsLines(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n').Replace("\n", "\r\n");
@@ -136,6 +136,7 @@ internal sealed class ClipboardLoan
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool EmptyClipboard();
     [DllImport("user32.dll")] private static extern uint EnumClipboardFormats(uint format);
     [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
+    [DllImport("user32.dll")] private static extern IntPtr GetClipboardOwner();
     [DllImport("user32.dll")] private static extern IntPtr GetClipboardData(uint format);
     [DllImport("user32.dll")] private static extern IntPtr SetClipboardData(uint format, IntPtr memory);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern uint RegisterClipboardFormat(string name);

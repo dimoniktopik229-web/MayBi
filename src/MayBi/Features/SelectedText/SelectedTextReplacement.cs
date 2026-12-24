@@ -49,7 +49,7 @@ internal static class SelectedTextReplacement
             if (taken) Thread.Sleep(200);
             return taken ? SelectedTextReplaceStatus.Done : SelectedTextReplaceStatus.Failed;
         }
-        finally { if (loan.Return()) clipboardReturned?.Invoke(loan.Before, loan.Sequence); }
+        finally { if (loan.Return()) clipboardReturned?.Invoke(loan.Before, loan.After); }
     }
 
     // Double-clicking a word in Word also selects the space after it; a translation comes without it.

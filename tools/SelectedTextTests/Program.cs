@@ -57,6 +57,14 @@ internal static class Program
             var status = OnWorker(() => SelectedTextReplacement.Replace(selection, "no", handle));
             Check(status == SelectedTextReplaceStatus.ClipboardBusy && number == GetClipboardSequenceNumber(), "replace: " + status);
         }));
+        Clean("Clipboard: something copied during the loan stays", () =>
+        {
+            Clipboard.SetText("old");
+            var loan = OnWorker(() => ClipboardLoan.Take(handle, "loan"));
+            Check(loan != null && Clipboard.GetText() == "loan", "the loan was not placed");
+            Clipboard.SetText("newer");
+            Check(!OnWorker(loan!.Return) && Clipboard.GetText() == "newer", "a newer copy was lost");
+        });
         Clean("Read-only text box: text without replacing", () => InTarget("readonly", (window, _) =>
         {
             var selection = Ready(window);
