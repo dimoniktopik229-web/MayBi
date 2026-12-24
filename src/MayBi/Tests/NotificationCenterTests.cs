@@ -127,6 +127,14 @@ internal static class NotificationCenterTests
         test("A warning names its reason and what it is about",NoticeLook.Reason(disk)=="disk" && NoticeLook.Subject(disk)=="C:\\" && NoticeLook.For(disk).Icon=="drive" && NoticeLook.Subject(new("timer","","",Reason:"timer:"))=="");
         InternalNotice App(string source)=>new("external","Anna","Hello",null,source,"id");
         test("Only a messenger shows a person",NoticeLook.Messenger(App("Telegram Desktop")) && NoticeLook.Messenger(App("Microsoft Teams")) && !NoticeLook.Messenger(App("SignalRGB")) && !NoticeLook.Messenger(App("Online Shop")));
+        var spoken=new InternalNotifications();InternalNotice copied=new("failure","File copied","x",Reason:InternalNotifications.PlainMessage),broken=new("failure","Could not copy file","x");
+        spoken.Post(new Settings{NotifyFailures=false},broken,false,_=>{},now);spoken.Post(new Settings{NotifyFailures=false},copied,false,_=>{},now);
+        test("Turning failure alerts off keeps ordinary messages",spoken.Count==1&&spoken.History.Count==1&&spoken.Current==copied);
+        spoken.Clear();var noErrors=new Settings{NoticePlaces=new(){["error"]="Nowhere"}};spoken.Post(noErrors,broken,false,_=>{},now);spoken.Post(noErrors,copied,false,_=>{},now);
+        test("Failures sent nowhere wait in the list while ordinary messages still appear",spoken.Count==1&&spoken.Current==copied&&spoken.History.Count==3);
+        spoken.Clear();spoken.Post(new Settings{NotificationDelivery="Off"},copied,false,_=>{},now);
+        test("Alerts turned off altogether silence ordinary messages too",spoken.Count==0);
+        test("Ordinary messages keep the look they had",NoticeLook.For(copied)==NoticeLook.For(broken));
         CalendarEvent Meeting(int minutes)=>new(){Id="meeting",Title="Meeting",Start=now.AddMinutes(minutes),End=now.AddMinutes(minutes+30)};
         var reminders=new EventReminders();var day=new[]{Meeting(20)};
         test("An event is announced once, fifteen minutes ahead",reminders.Due(day,now)==null && reminders.Due(day,now.AddMinutes(5))!=null && reminders.Due(day,now.AddMinutes(6))==null);

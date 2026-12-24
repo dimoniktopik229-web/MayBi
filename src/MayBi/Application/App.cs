@@ -349,7 +349,7 @@ public sealed partial class App : Application
         };
         tick.Start();CheckCountdowns();WaveMeterReport.Start(this,overlay,diagnosticMode,e.Args);
         if(Store.Warning!=null) Notify(Localization.Text("Settings recovered"),Store.Warning);
-        if(!Array.Exists(e.Args,a=>a=="--background")) Notify(Localization.Text("MayBi is ready"), Localization.Text("Click the island for your widgets. Right-click the tray icon for settings."));
+        if(!Array.Exists(e.Args,a=>a=="--background")) Inform(Localization.Text("MayBi is ready"), Localization.Text("Click the island for your widgets. Right-click the tray icon for settings."));
         InitializeRuntimeRecovery();
         if(diagnosticIndex<0 && !mediaFixture && !e.Args.Contains("--isolated-diagnostics")) StartPresetSchedule();
         PrivateDiagnostics.SetServiceState(DiagnosticService.Application,DiagnosticServiceState.Ready);
@@ -627,6 +627,9 @@ public sealed partial class App : Application
         // A setup link someone opened: show what it holds; nothing changes until the person chooses.
         if(!diagnosticMode && SetupLinkInbox.Take() is {} setupLink)settingsWindow.OpenIncomingSetup(setupLink);
     }
+    // Notify tells about something that did not work and follows the switch for failures.
+    // Inform is for everything else MayBi has to say; it looks the same and that switch leaves it alone.
+    internal void Inform(string title,string text)=>PostNotice(new("failure",title,text,Reason:InternalNotifications.PlainMessage));
     public void Notify(string title,string text)
     { PostNotice(new("failure",title,text)); }
     public void Quit()

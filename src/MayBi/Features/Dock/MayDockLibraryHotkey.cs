@@ -63,7 +63,7 @@ internal sealed class MayDockLibraryHotkey : IDisposable
         try
         {
             if(!app.Settings.MayDockLibraryEnabled||app.DesktopDock==null)
-            {app.Notify(Localization.Text("Application library is off"),Localization.Text("Turn on the application library in MayDock settings."));return;}
+            {app.Inform(Localization.Text("Application library is off"),Localization.Text("Turn on the application library in MayDock settings."));return;}
             app.DesktopDock.OpenLibrary();
         }
         catch(Exception ex){app.Store.Log(ex);}
