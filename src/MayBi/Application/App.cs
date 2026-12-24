@@ -21,6 +21,7 @@ public sealed partial class App : Application
     private SettingsWindow? settingsWindow;
     internal SettingsWindow? ActiveSettingsWindow=>settingsWindow;
     private OverlayWindow? overlay;
+    internal OverlayWindow? Island=>overlay;
     private CornerStartWindow? startMenu;
     internal WallpaperController? Wallpapers {get;private set;}
     internal DesktopEffectsController? DesktopEffects {get;private set;}
@@ -257,6 +258,11 @@ public sealed partial class App : Application
         Session=diagnosticPath==null?Store.Load<SessionState>("session"):new SessionState();Session.Timer??=new();Session.Focus??=new();Session.Stopwatch??=new();Session.Stopwatch.Recover();NamedTimerSchedule.Normalize(Session);TimerUnlockReminders.Normalize(Session);
         DispatcherUnhandledException+=OnDispatcherException;
         PowerTimer=new(StartPower.Execute,ex=>{Store.Log(ex);Notify(Localization.Text("Power"),ex.Message);},appearanceChoice:()=>Settings.PowerTimerAppearance,rareChance:()=>Settings.PetRareReactions&&Settings.PetLiveReactions?Settings.PetReactionChance:0);
+        if(!diagnosticMode)
+        {
+            PowerTimer.Resume(Session.PowerTimer,DateTimeOffset.UtcNow,SessionLockState.LogonTime());RememberPowerTimer();
+            PowerTimer.Changed+=RememberPowerTimer;
+        }
         Audio=new(Store.Log){SpectrumEnabled=Settings.WaveformSource=="Spectrum"};Media=new(Store.Log);Productivity=new(Store,Store.Log,diagnosticPath==null);Productivity.ApplyClipboardSettings(Settings);Productivity.SetClipboardEnabled(Settings.ClipboardHistory);
         AmbientAudio=new(this);
         Weather=new(Store,isolatedFixture&&e.Args.Contains("--island-weather-only")?IslandWeatherDiagnostics.Fetch:null);
@@ -280,7 +286,7 @@ public sealed partial class App : Application
         if (!diagnosticMode) ExplorerStyle = new ExplorerStyleController(this);
         else if ((explorerStyleFixtureWindow = ExplorerStyleFixture.FindTarget(e.Args)) != 0)
             ExplorerStyle = new ExplorerStyleController(this, explorerStyleFixtureWindow);
-        if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);GameBoost=new GameBoostRuntime(this);}
+        if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);PinnedWindows?.Restore();GameBoost=new GameBoostRuntime(this);}
         if(!diagnosticMode){LibraryHotkey=new MayDockLibraryHotkey(this);RecordingKeys=new RecordingHotkey(this);}
         if(!diagnosticMode)HotCorners=new HotCornerController(this);
         if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"),persistSceneSettings:()=>Store.Save("settings",Settings));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;
@@ -330,13 +336,13 @@ public sealed partial class App : Application
         {
             if(counter%60==0 && !diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
             ActionHintsTick(counter);
-            CheckCountdowns();Notifications.Heartbeat(Settings,DateTimeOffset.UtcNow,notificationBusy);
+            CheckCountdowns();Tools?.RefreshContent(DateTimeOffset.UtcNow);Notifications.Heartbeat(Settings,DateTimeOffset.UtcNow,notificationBusy);
             try{Awake.Tick(DateTimeOffset.UtcNow);}catch(Exception ex){Store.Log(ex);Notify(Localization.Text("Could not update keep awake"),ex.Message);}
             var changed=RuntimeChange.Clock;
             if(Session.Timer.Running || Session.Focus.Running || Session.Stopwatch.Running || Session.NamedTimers.Exists(timer=>timer.Clock.Running))changed|=RuntimeChange.Countdown;
             if(++counter%2==0)
             {
-                if(!GameForegroundPaused)Audio.Poll();Audio.TrimIdleMedia();bool system=!GameForegroundPaused&&(overlay.SystemSummaryVisible || Previews.AnyVisible("system") || settingsWindow?.NeedsSystemSample==true);
+                if(!GameForegroundPaused)Audio.Poll();Audio.TrimIdleMedia();bool system=!GameForegroundPaused&&(overlay.SystemSummaryVisible || Previews.AnyVisible("system") || settingsWindow?.NeedsSystemSample==true||Tools?.WantsUsage==true);
                 if(system || !GameForegroundPaused&&overlay.NeedsAdaptiveCpuSample)Usage=Native.SystemUsage();
                 if(system)changed|=RuntimeChange.System;
                 overlay.CheckEnvironment();
@@ -394,6 +400,12 @@ public sealed partial class App : Application
         else Tools?.RefreshNamedTimerActivities(now);
     }
     internal void OpenMixer()=>overlay?.OpenMixer();
+    // The timer reports every second; only a new or a cancelled one is written.
+    private void RememberPowerTimer()
+    {
+        if(quitting||PowerTimer.Due==Session.PowerTimer?.Due)return;
+        Session.PowerTimer=PowerTimer.Saved(SessionLockState.LogonTime());PersistSessionData();
+    }
     private bool PersistSessionData()
     {
         try{Session.Stopwatch.Checkpoint();Store.Save("session",Session);return true;}
@@ -547,7 +559,7 @@ public sealed partial class App : Application
     private void PublishSettingsUpdate()
     {
         if(Settings.NotificationDelivery is "Off" or "Windows" || NotificationPolicy.Quiet(Settings,DateTimeOffset.UtcNow))Notifications.Clear();
-        Previews?.ApplySettings();AssistantOrb.ApplyLivePetSettings(Settings);SettingsChanged?.Invoke();WeatherTick(true);PublishUpdate(RuntimeChange.Settings);
+        Previews?.ApplySettings();AssistantOrb.ApplyLivePetSettings(Settings);SettingsChanged?.Invoke();WeatherTick(true);Tools?.RefreshContent(DateTimeOffset.UtcNow);PublishUpdate(RuntimeChange.Settings);
     }
     internal bool OpenExplorer(string? path = null) => ExplorerLaunch.TryStart(path);
     internal bool CanEnableExplorerReplacement => !diagnosticMode &&
