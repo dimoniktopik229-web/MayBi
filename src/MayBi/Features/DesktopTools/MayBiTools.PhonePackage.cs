@@ -23,7 +23,7 @@ internal sealed partial class MayBiTools
     {
         if (desktopTransfer?.IsActive == true || desktopPackageBuild != null)
         {
-            App.Notify(Localization.Text("Phone transfer"), Localization.Text("Finish or cancel the current transfer first."));
+            App.Inform(Localization.Text("Phone transfer"), Localization.Text("Finish or cancel the current transfer first."));
             OpenPage("tools-phone");
             return;
         }

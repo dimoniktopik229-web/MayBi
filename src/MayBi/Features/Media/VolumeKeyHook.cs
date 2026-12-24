@@ -50,6 +50,9 @@ internal sealed class VolumeKeyHook:IDisposable
     private Dispatcher? inputDispatcher;
     private IntPtr hook;
     private int disposed,pending;
+    // Set by the hook itself: proof that Windows still calls it. Both belong to the input thread.
+    private bool heard;
+    private uint lastInput;
     private static readonly UIntPtr FallbackTag=new(0x4D42564B);
     internal static readonly UIntPtr DiagnosticTag=new(0x4D425654);
     internal bool Installed=>Volatile.Read(ref hook)!=IntPtr.Zero&&Volatile.Read(ref disposed)==0;
@@ -73,20 +76,44 @@ internal sealed class VolumeKeyHook:IDisposable
         try
         {
             if(Volatile.Read(ref disposed)!=0)return;
-            Volatile.Write(ref hook,Native.SetWindowsHookEx(13,callback,Native.GetModuleHandle(null),0));
-            if(hook!=IntPtr.Zero&&Volatile.Read(ref disposed)==0)Dispatcher.Run();
+            Install();
+            // Windows silently removes a low-level hook that once answered too
+            // slowly, and installation can fail at logon. Retry a missing hook,
+            // and renew one that stayed silent while the person used the PC.
+            var keeper=new DispatcherTimer(TimeSpan.FromSeconds(5),DispatcherPriority.Background,(_,_)=>
+            {
+                if(Volatile.Read(ref disposed)!=0)return;
+                uint input=LastInput();bool used=input!=lastInput;lastInput=input;
+                if(NeedsRenewal(heard,used))Remove();
+                heard=false;Install();
+            },loop);
+            keeper.Start();
+            Dispatcher.Run();
         }
         catch { /* Installation failure leaves the original Windows route. */ }
         finally
         {
-            var installed=Interlocked.Exchange(ref hook,IntPtr.Zero);
-            if(installed!=IntPtr.Zero)Native.UnhookWindowsHookEx(installed);
+            Remove();
             Volatile.Write(ref inputDispatcher,null);GC.KeepAlive(callback);
         }
     }
+    // Mouse use alone also renews the hook: it is cheap, and the next key press must find a live one.
+    // A held key repeats, so the hook hears it and is never replaced in the middle of a press.
+    internal static bool NeedsRenewal(bool heard,bool used)=>used&&!heard;
+    private void Install()
+    {
+        if(hook==IntPtr.Zero)Volatile.Write(ref hook,Native.SetWindowsHookEx(13,callback,Native.GetModuleHandle(null),0));
+    }
+    private void Remove()
+    {
+        var installed=Interlocked.Exchange(ref hook,IntPtr.Zero);
+        if(installed!=IntPtr.Zero)Native.UnhookWindowsHookEx(installed);
+    }
+    private static uint LastInput(){var info=new LastInputInfo{Size=(uint)Marshal.SizeOf<LastInputInfo>()};return GetLastInputInfo(ref info)?info.Time:0;}
 
     private IntPtr Handle(int code,IntPtr message,IntPtr pointer)
     {
+        heard=true;
         try
         {
             if(code>=0&&Volatile.Read(ref disposed)==0&&message.ToInt32() is 0x100 or 0x101 or 0x104 or 0x105)
@@ -190,5 +217,7 @@ internal sealed class VolumeKeyHook:IDisposable
     [StructLayout(LayoutKind.Sequential)]private struct MouseInput{public int X,Y;public uint Data,Flags,Time;public UIntPtr Extra;}
     [StructLayout(LayoutKind.Explicit)]private struct Union{[FieldOffset(0)]public KeyboardInput Keyboard;[FieldOffset(0)]public MouseInput Mouse;}
     [StructLayout(LayoutKind.Sequential)]private struct Input{public uint Type;public Union Data;}
+    [StructLayout(LayoutKind.Sequential)]private struct LastInputInfo{public uint Size,Time;}
+    [DllImport("user32.dll")]private static extern bool GetLastInputInfo(ref LastInputInfo info);
     [DllImport("user32.dll",SetLastError=true)]private static extern uint SendInput(uint count,Input[] inputs,int size);
 }
