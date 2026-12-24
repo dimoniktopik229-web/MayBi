@@ -10,7 +10,7 @@ web
 
 > MayBi is **not** a web app. It is a Windows desktop app in C# / WPF (.NET 10), with UI built in code (almost no XAML).
 > `web` is set only because impeccable has no desktop value. For `src/MayBi`, ignore HTML/CSS, breakpoints, `live` mode
-> and the detector, and translate advice into WPF. The `website/` folder is a real web surface with its own `website/DESIGN.md`.
+> and the detector, and translate advice into WPF.
 
 ## Stack
 
@@ -42,7 +42,7 @@ Mode for impeccable: **Operate** (app UI). Scanability and consistency outrank e
 
 ## Brand Commitments
 
-Name MayBi; parts include MayDock, MayBi Start, MayStage, MayFinder, the Spark mascot and the Naby assistant.
+Name MayBi; parts include MayDock, MayBi Start, MayStage, MayFinder, the Spark mascot and the May Ai assistant.
 
 ## Product Principles
 

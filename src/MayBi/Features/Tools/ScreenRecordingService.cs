@@ -33,6 +33,15 @@ internal sealed class ScreenRecordingService : IDisposable
     private TaskCompletionSource<CaptureRecordingResult>? completion;
     private readonly Stopwatch clock = new();
     private CaptureAudioSource? microphone;
+    private LoopbackAudioSource? computerSound;
+    private readonly object levels = new();
+    private float microphoneLevel = 1, computerLevel = 1;
+    private bool microphoneOff, computerOff;
+    // Null when the video was started without this track; it cannot be added on the way.
+    internal bool? SoundOn => computerSound == null ? null : !computerOff;
+    internal bool? MicrophoneOn => microphone == null ? null : !microphoneOff;
+    // The real size and rate of the running video, also after the compatibility retry.
+    internal string Quality { get; private set; } = "";
     private MicrophoneListener? voice;
     private int disposed;
     internal TimeSpan Elapsed => clock.Elapsed;
@@ -61,9 +70,10 @@ internal sealed class ScreenRecordingService : IDisposable
             catch (Exception) when (!token.IsCancellationRequested)
             {
                 await Release();
+                // H.265 often has no software encoder in Windows, so the retry always writes H.264.
                 // Retrying changes only encoding parameters, never the selected area or audio consent.
                 UsedCompatibilityMode = true;
-                await Begin(source, options with { Limit720p = true, Fps = 30 }, path, false, token);
+                await Begin(source, options with { Limit720p = true, Fps = 30, Codec = options.Codec == "H265" ? "H264" : options.Codec }, path, false, token);
             }
             IsRecording = true; IsPaused = false; clock.Start();
             if (options.Microphone && options.MicrophoneAuto) FollowVoice(options.MicrophoneEndpoint);
@@ -86,7 +96,12 @@ internal sealed class ScreenRecordingService : IDisposable
                     throw new InvalidOperationException("Native capture tracing requires an owned isolated diagnostic window.");
                 settings.LogOptions = new LogOptions { IsLogEnabled = true, LogFilePath = Path.GetFullPath(nativeLogPath), LogSeverityLevel = LogLevel.Info };
             }
-            microphone = settings.AudioOptions.AudioSources.OfType<CaptureAudioSource>().FirstOrDefault();
+            lock (levels)
+            {
+                microphone = settings.AudioOptions.AudioSources.OfType<CaptureAudioSource>().FirstOrDefault(); computerSound = settings.AudioOptions.AudioSources.OfType<LoopbackAudioSource>().FirstOrDefault();
+                microphoneLevel = microphone?.Volume ?? 1; computerLevel = computerSound?.Volume ?? 1; microphoneOff = computerOff = false;
+            }
+            Quality = FormattableString.Invariant($"{settings.OutputOptions.OutputFrameSize.Height:0}p · {CapturePresets.Rate(options.Fps)}");
             var current = Recorder.CreateRecorder(settings); recorder = current;
             current.OnStatusChanged += (_, e) => { if (e.Status == RecorderStatus.Recording) started.TrySetResult(); };
             current.OnRecordingComplete += (_, e) => { clock.Stop(); IsRecording = false; done.TrySetResult(new(path, null)); started.TrySetException(new InvalidOperationException("Recording ended before it started.")); };
@@ -149,7 +164,9 @@ internal sealed class ScreenRecordingService : IDisposable
             OutputOptions = new OutputOptions { RecorderMode = RecorderMode.Video, OutputFrameSize = new ScreenSize(dimensions.Width, dimensions.Height), Stretch = StretchMode.Uniform },
             VideoEncoderOptions = new VideoEncoderOptions
             {
-                Encoder = new H264VideoEncoder { EncoderProfile = options.Codec == "H264Main" ? H264Profile.Main : H264Profile.High, BitrateMode = options.BitrateMbps > 0 ? H264BitrateControlMode.CBR : H264BitrateControlMode.Quality },
+                Encoder = options.Codec == "H265"
+                    ? new H265VideoEncoder { EncoderProfile = H265Profile.Main, BitrateMode = options.BitrateMbps > 0 ? H265BitrateControlMode.CBR : H265BitrateControlMode.Quality }
+                    : new H264VideoEncoder { EncoderProfile = options.Codec == "H264Main" ? H264Profile.Main : H264Profile.High, BitrateMode = options.BitrateMbps > 0 ? H264BitrateControlMode.CBR : H264BitrateControlMode.Quality },
                 Framerate = CapturePresets.Rate(options.Fps), Quality = Math.Clamp(options.Quality, 30, 100), Bitrate = options.BitrateMbps > 0 ? Math.Clamp(options.BitrateMbps, 1, 50) * 1_000_000 : 4_000_000, IsHardwareEncodingEnabled = hardware,
                 // The native component waits for source frames before starting
                 // the shared audio/video clock, so fixed FPS has no black pre-roll.
@@ -175,10 +192,26 @@ internal sealed class ScreenRecordingService : IDisposable
         {
             float next = gain.Next(peak);
             if (Math.Abs(next - applied) < .04f || microphone is not { } source || recorder is not { } current || !IsRecording) return;
-            applied = source.Volume = next;
-            try { current.GetDynamicOptionsBuilder().SetUpdatedAudioSource(source).Apply(); }
-            catch (Exception error) when (error is ObjectDisposedException or InvalidOperationException) { /* The recording is ending. */ }
+            lock (levels)
+            {
+                applied = microphoneLevel = next; if (microphoneOff) return;
+                source.Volume = next;
+                try { current.GetDynamicOptionsBuilder().SetUpdatedAudioSource(source).Apply(); }
+                catch (Exception error) when (error is ObjectDisposedException or InvalidOperationException) { /* The recording is ending. */ }
+            }
         }, _ => { });
+    }
+    // The track stays in the video and only falls silent, so it can come back at any moment.
+    internal void SetSound(bool voiceTrack, bool on)
+    {
+        lock (levels)
+        {
+            AudioSourceBase? source = voiceTrack ? microphone : computerSound;
+            if (source == null || recorder is not { } current || !IsRecording) return;
+            source.Volume = on ? voiceTrack ? microphoneLevel : computerLevel : 0;
+            current.GetDynamicOptionsBuilder().SetUpdatedAudioSource(source).Apply();
+            if (voiceTrack) microphoneOff = !on; else computerOff = !on;
+        }
     }
     internal async Task TogglePause()
     {
@@ -215,7 +248,7 @@ internal sealed class ScreenRecordingService : IDisposable
     }
     private async Task Release()
     {
-        voice?.Dispose(); voice = null; microphone = null;
+        voice?.Dispose(); voice = null; lock (levels) { microphone = null; computerSound = null; }
         var old = recorder; recorder = null;
         var stream=output;output=null;
         await ReleaseResources(()=>old==null?Task.CompletedTask:Task.Run(() => { try { old.Stop(); } finally { old.Dispose(); } }),stream,()=>{IsRecording=IsPaused=false;clock.Stop();});
@@ -225,6 +258,12 @@ internal sealed class ScreenRecordingService : IDisposable
     {
         try { await releaseRecorder(); }
         finally { try { if(stream!=null)await stream.DisposeAsync(); } finally { reset(); } }
+    }
+    // Quitting MayBi finishes the file while the interface still answers. After the deadline the process
+    // goes on closing instead of waiting a second time in Dispose.
+    internal async Task FinishBeforeExit(Task saving, TimeSpan deadline)
+    {
+        if (await Task.WhenAny(saving, Task.Delay(deadline)) != saving) Interlocked.Exchange(ref disposed, 1);
     }
     public void Dispose()
     {

@@ -21,6 +21,7 @@ public sealed partial class App : Application
     private SettingsWindow? settingsWindow;
     internal SettingsWindow? ActiveSettingsWindow=>settingsWindow;
     private OverlayWindow? overlay;
+    internal OverlayWindow? Island=>overlay;
     private CornerStartWindow? startMenu;
     internal WallpaperController? Wallpapers {get;private set;}
     internal DesktopEffectsController? DesktopEffects {get;private set;}
@@ -38,6 +39,7 @@ public sealed partial class App : Application
     internal MayDockLibraryHotkey? LibraryHotkey {get;private set;}
     internal RecordingHotkey? RecordingKeys {get;private set;}
     internal HotCornerController? HotCorners {get;private set;}
+    internal SelectedTextService? SelectedText {get;private set;}
     internal ExplorerStyleController? ExplorerStyle { get; private set; }
     private nint explorerStyleFixtureWindow;
     internal bool CanUseExplorerStyle => !diagnosticMode || explorerStyleFixtureWindow != 0;
@@ -156,7 +158,8 @@ public sealed partial class App : Application
     private void OnFatalException(object? sender,UnhandledExceptionEventArgs args)
     {
         // Runs on the failing thread right before the process dies: give the
-        // user back their Windows taskbars and keep a record, nothing else.
+        // user back their Windows taskbars, never an open desktop, and keep a record, nothing else.
+        try{LiveLock?.LockForExit(crashed:true);}catch{}
         try{WindowsShell?.EmergencyRestore();}catch{}
         try{if(args.ExceptionObject is Exception error)Store?.Log(error);}catch{}
         // Write the report before anything else can fail: the next start tells the user it exists.
@@ -257,6 +260,11 @@ public sealed partial class App : Application
         Session=diagnosticPath==null?Store.Load<SessionState>("session"):new SessionState();Session.Timer??=new();Session.Focus??=new();Session.Stopwatch??=new();Session.Stopwatch.Recover();NamedTimerSchedule.Normalize(Session);TimerUnlockReminders.Normalize(Session);
         DispatcherUnhandledException+=OnDispatcherException;
         PowerTimer=new(StartPower.Execute,ex=>{Store.Log(ex);Notify(Localization.Text("Power"),ex.Message);},appearanceChoice:()=>Settings.PowerTimerAppearance,rareChance:()=>Settings.PetRareReactions&&Settings.PetLiveReactions?Settings.PetReactionChance:0);
+        if(!diagnosticMode)
+        {
+            PowerTimer.Resume(Session.PowerTimer,DateTimeOffset.UtcNow,SessionLockState.LogonTime());RememberPowerTimer();
+            PowerTimer.Changed+=RememberPowerTimer;
+        }
         Audio=new(Store.Log){SpectrumEnabled=Settings.WaveformSource=="Spectrum"};Media=new(Store.Log);Productivity=new(Store,Store.Log,diagnosticPath==null);Productivity.ApplyClipboardSettings(Settings);Productivity.SetClipboardEnabled(Settings.ClipboardHistory);
         AmbientAudio=new(this);
         Weather=new(Store,isolatedFixture&&e.Args.Contains("--island-weather-only")?IslandWeatherDiagnostics.Fetch:null);
@@ -280,9 +288,9 @@ public sealed partial class App : Application
         if (!diagnosticMode) ExplorerStyle = new ExplorerStyleController(this);
         else if ((explorerStyleFixtureWindow = ExplorerStyleFixture.FindTarget(e.Args)) != 0)
             ExplorerStyle = new ExplorerStyleController(this, explorerStyleFixtureWindow);
-        if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);GameBoost=new GameBoostRuntime(this);}
+        if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);PinnedWindows?.Restore();GameBoost=new GameBoostRuntime(this);}
         if(!diagnosticMode){LibraryHotkey=new MayDockLibraryHotkey(this);RecordingKeys=new RecordingHotkey(this);}
-        if(!diagnosticMode)HotCorners=new HotCornerController(this);
+        if(!diagnosticMode){HotCorners=new HotCornerController(this);SelectedText=new SelectedTextService(this);}
         if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"),persistSceneSettings:()=>Store.Save("settings",Settings));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;
             LiveLock=new LiveLockScreen(Settings,Wallpapers,Store.Log);SettingsChanged+=LiveLock.SettingsChanged;
             DesktopEffects=new DesktopEffectsController(this);SettingsChanged+=DesktopEffects.SettingsChanged;
@@ -330,13 +338,13 @@ public sealed partial class App : Application
         {
             if(counter%60==0 && !diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
             ActionHintsTick(counter);
-            CheckCountdowns();Notifications.Heartbeat(Settings,DateTimeOffset.UtcNow,notificationBusy);
+            CheckCountdowns();Tools?.RefreshContent(DateTimeOffset.UtcNow);Notifications.Heartbeat(Settings,DateTimeOffset.UtcNow,notificationBusy);
             try{Awake.Tick(DateTimeOffset.UtcNow);}catch(Exception ex){Store.Log(ex);Notify(Localization.Text("Could not update keep awake"),ex.Message);}
             var changed=RuntimeChange.Clock;
             if(Session.Timer.Running || Session.Focus.Running || Session.Stopwatch.Running || Session.NamedTimers.Exists(timer=>timer.Clock.Running))changed|=RuntimeChange.Countdown;
             if(++counter%2==0)
             {
-                if(!GameForegroundPaused)Audio.Poll();Audio.TrimIdleMedia();bool system=!GameForegroundPaused&&(overlay.SystemSummaryVisible || Previews.AnyVisible("system") || settingsWindow?.NeedsSystemSample==true);
+                if(!GameForegroundPaused)Audio.Poll();Audio.TrimIdleMedia();bool system=!GameForegroundPaused&&(overlay.SystemSummaryVisible || Previews.AnyVisible("system") || settingsWindow?.NeedsSystemSample==true||Tools?.WantsUsage==true);
                 if(system || !GameForegroundPaused&&overlay.NeedsAdaptiveCpuSample)Usage=Native.SystemUsage();
                 if(system)changed|=RuntimeChange.System;
                 overlay.CheckEnvironment();
@@ -348,7 +356,7 @@ public sealed partial class App : Application
         };
         tick.Start();CheckCountdowns();WaveMeterReport.Start(this,overlay,diagnosticMode,e.Args);
         if(Store.Warning!=null) Notify(Localization.Text("Settings recovered"),Store.Warning);
-        if(!Array.Exists(e.Args,a=>a=="--background")) Notify(Localization.Text("MayBi is ready"), Localization.Text("Click the island for your widgets. Right-click the tray icon for settings."));
+        if(!Array.Exists(e.Args,a=>a=="--background")) Inform(Localization.Text("MayBi is ready"), Localization.Text("Click the island for your widgets. Right-click the tray icon for settings."));
         InitializeRuntimeRecovery();
         if(diagnosticIndex<0 && !mediaFixture && !e.Args.Contains("--isolated-diagnostics")) StartPresetSchedule();
         PrivateDiagnostics.SetServiceState(DiagnosticService.Application,DiagnosticServiceState.Ready);
@@ -394,6 +402,12 @@ public sealed partial class App : Application
         else Tools?.RefreshNamedTimerActivities(now);
     }
     internal void OpenMixer()=>overlay?.OpenMixer();
+    // The timer reports every second; only a new or a cancelled one is written.
+    private void RememberPowerTimer()
+    {
+        if(quitting||PowerTimer.Due==Session.PowerTimer?.Due)return;
+        Session.PowerTimer=PowerTimer.Saved(SessionLockState.LogonTime());PersistSessionData();
+    }
     private bool PersistSessionData()
     {
         try{Session.Stopwatch.Checkpoint();Store.Save("session",Session);return true;}
@@ -547,7 +561,7 @@ public sealed partial class App : Application
     private void PublishSettingsUpdate()
     {
         if(Settings.NotificationDelivery is "Off" or "Windows" || NotificationPolicy.Quiet(Settings,DateTimeOffset.UtcNow))Notifications.Clear();
-        Previews?.ApplySettings();AssistantOrb.ApplyLivePetSettings(Settings);SettingsChanged?.Invoke();WeatherTick(true);PublishUpdate(RuntimeChange.Settings);
+        Previews?.ApplySettings();AssistantOrb.ApplyLivePetSettings(Settings);SettingsChanged?.Invoke();WeatherTick(true);Tools?.RefreshContent(DateTimeOffset.UtcNow);PublishUpdate(RuntimeChange.Settings);
     }
     internal bool OpenExplorer(string? path = null) => ExplorerLaunch.TryStart(path);
     internal bool CanEnableExplorerReplacement => !diagnosticMode &&
@@ -626,11 +640,25 @@ public sealed partial class App : Application
         // A setup link someone opened: show what it holds; nothing changes until the person chooses.
         if(!diagnosticMode && SetupLinkInbox.Take() is {} setupLink)settingsWindow.OpenIncomingSetup(setupLink);
     }
+    // Notify tells about something that did not work and follows the switch for failures.
+    // Inform is for everything else MayBi has to say; it looks the same and that switch leaves it alone.
+    internal void Inform(string title,string text)=>PostNotice(new("failure",title,text,Reason:InternalNotifications.PlainMessage));
     public void Notify(string title,string text)
     { PostNotice(new("failure",title,text)); }
     public void Quit()
     {QuitInterface();}
-    private void QuitInterface(){quitting=true;Shutdown();}
+    private bool savingBeforeQuit;
+    private async void QuitInterface()
+    {
+        quitting=true;
+        if(savingBeforeQuit)return;
+        // A running recording is saved first, while the windows still answer.
+        try{if(Tools?.FinishRecordingForExit() is {} saving){savingBeforeQuit=true;await saving;}}
+        catch(Exception ex){Store?.Log(ex);}
+        // Shutdown closes every window before OnExit, so the live lock screen hands over to Windows here.
+        try{LiveLock?.LockForExit();}catch(Exception ex){Store?.Log(ex);}
+        Shutdown();
+    }
     protected override void OnExit(ExitEventArgs e)
     {
         // Each step is isolated: one failing Dispose must not skip the tray
@@ -641,7 +669,7 @@ public sealed partial class App : Application
         Safe(()=>{desktopContextMenu?.Dispose();desktopContextMenu=null;});
         Safe(()=>WindowsShell?.Dispose());
         Safe(()=>LibraryHotkey?.Dispose());Safe(()=>RecordingKeys?.Dispose());
-        Safe(()=>HotCorners?.Dispose());
+        Safe(()=>HotCorners?.Dispose());Safe(()=>SelectedText?.Dispose());
         Safe(()=>ExplorerStyle?.Dispose());
         Safe(()=>PinnedWindows?.Dispose());
         Safe(()=>WindowBorders?.Dispose());

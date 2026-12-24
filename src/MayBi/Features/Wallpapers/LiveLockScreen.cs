@@ -32,6 +32,17 @@ internal static class LiveLockPolicy
         enabled&&idleMinutes>0&&!active&&!sessionLocked&&!displayRequired&&!fullscreenForeground&&idle>=TimeSpan.FromMinutes(idleMinutes);
     // Small pointer jitter (a desk bump, a high-DPI mouse) must not end the screen.
     internal static bool PointerMovedEnough(Point start,Point now)=>Math.Abs(now.X-start.X)+Math.Abs(now.Y-start.Y)>=24;
+    // The desktop may show again only when Windows is really locked, or when a person ended the screen
+    // and Windows refuses to lock. A display change alone never uncovers it.
+    internal static bool MayUncover(bool personLeft,bool? windowsLocked)=>personLeft||windowsLocked==true;
+    // MayBi is about to close: asks Windows to lock and waits up to three seconds until it really did.
+    internal static bool LockBeforeExit(Func<bool> lockWindows,Func<bool?> windowsLocked,Action<TimeSpan> pause)
+    {
+        if(windowsLocked()==true)return true;
+        if(!lockWindows())return false;
+        for(int i=0;i<60;i++){if(windowsLocked()==true)return true;pause(TimeSpan.FromMilliseconds(50));}
+        return windowsLocked()==true;
+    }
 }
 
 internal sealed record LiveLockSurface(WallpaperMonitor Monitor,ImageSource? Live,string Placement,WallpaperEntry? Entry,double PositionSeconds);
@@ -49,7 +60,7 @@ internal sealed class LiveLockScreen:IDisposable
     private DispatcherTimer? lockFallback;
     private DateTime shownAt;
     private Point? pointerStart;
-    private bool disposed,sessionLocked,leaving,systemEvents;
+    private bool disposed,sessionLocked,leaving,personLeft,spread,systemEvents;
     internal bool Active=>windows.Count>0;
     internal event Action? Changed;
 
@@ -182,6 +193,7 @@ internal sealed class LiveLockScreen:IDisposable
         foreach(var clock in clocks){clock.Time.Text=time;clock.Date.Text=date;}
         // MayBi's own topmost island can be raised later; keep the lock surface above it.
         foreach(var window in windows)Native.KeepOnTop(new WindowInteropHelper(window).Handle);
+        if(spread)Spread();
     }
 
     private string syncedFrame="";
@@ -215,24 +227,46 @@ internal sealed class LiveLockScreen:IDisposable
     // then removes the presentation once Windows reports the lock.
     private void Leave()
     {
-        if(leaving||!Active)return;
+        if(leaving&&personLeft||!Active)return;
         // The click or key that opened this screen must not immediately close it.
         if(DateTime.UtcNow-shownAt<TimeSpan.FromMilliseconds(400))return;
-        leaving=true;
+        Lock(byPerson:true);
+    }
+    private void Lock(bool byPerson)
+    {
+        leaving=true;personLeft=byPerson;
         bool locked=false;
         try{locked=Native.LockWorkStation();}catch(Exception ex){log(ex);}
-        if(!locked){Close();return;}
-        lockFallback?.Stop();
+        lockFallback?.Stop();lockFallback=null;
+        if(!locked){LockFailed();return;}
         lockFallback=new DispatcherTimer{Interval=TimeSpan.FromSeconds(3)};
-        lockFallback.Tick+=(_,_)=>Close();lockFallback.Start();
+        lockFallback.Tick+=(_,_)=>LockFailed();lockFallback.Start();
     }
+    // Quit, an update or a crash takes this screen away with MayBi, so Windows has to be locked first.
+    // The curtain stays up while this waits; a crashing process has no time to wait.
+    internal void LockForExit(bool crashed=false)
+    {
+        if(!Active)return;
+        if(crashed){Native.LockWorkStation();return;}
+        if(!LiveLockPolicy.LockBeforeExit(Native.LockWorkStation,SessionLockState.Read,Thread.Sleep))
+            log(new InvalidOperationException("Windows did not lock before MayBi closed its live lock screen."));
+    }
+    // Windows refused to lock or did not report it in time.
+    private void LockFailed()
+    {
+        if(LiveLockPolicy.MayUncover(personLeft,SessionLockState.Read())){Close();return;}
+        lockFallback?.Stop();lockFallback=null;leaving=false;
+        log(new InvalidOperationException("Windows did not lock after a display change. The live lock screen stays up."));
+    }
+    // One window over all displays: they can be moved, resized or new since the screen opened.
+    private void Spread()=>Native.Spread(new WindowInteropHelper(windows[0]).Handle);
 
     internal void Close()
     {
         lockFallback?.Stop();lockFallback=null;
         clockTimer.Stop();
         foreach(var window in windows.ToArray())try{window.Close();}catch(Exception ex){log(ex);}
-        windows.Clear();clocks.Clear();leaving=false;
+        windows.Clear();clocks.Clear();leaving=personLeft=spread=false;
         if(!disposed)wallpapers.PresentationHold=false;
         SettingsChanged();Changed?.Invoke();
     }
@@ -242,7 +276,14 @@ internal sealed class LiveLockScreen:IDisposable
         if(args.Reason==SessionSwitchReason.SessionLock){sessionLocked=true;if(Active)Close();}
         else if(args.Reason==SessionSwitchReason.SessionUnlock)sessionLocked=false;
     });
-    private void DisplaysChanged(object? sender,EventArgs args)=>idleTimer.Dispatcher.BeginInvoke(()=>{if(Active&&!leaving)Close();});
+    private void DisplaysChanged(object? sender,EventArgs args)=>idleTimer.Dispatcher.BeginInvoke(()=>
+    {
+        if(!Active)return;
+        // Windows moves the pointer itself when displays change; that is not a person waking the PC.
+        shownAt=DateTime.UtcNow;pointerStart=null;
+        spread=true;Spread();
+        if(!leaving)Lock(byPerson:false);
+    });
 
     public void Dispose()
     {
@@ -276,6 +317,11 @@ internal sealed class LiveLockScreen:IDisposable
             catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException){return false;}
         }
         internal static void Cover(IntPtr window,System.Drawing.Rectangle bounds)=>SetWindowPos(window,Topmost,bounds.Left,bounds.Top,bounds.Width,bounds.Height,ShowWindow);
+        internal static void Spread(IntPtr window)
+        {
+            var all=System.Windows.Forms.SystemInformation.VirtualScreen;
+            if(window!=IntPtr.Zero)SetWindowPos(window,Topmost,all.Left,all.Top,all.Width,all.Height,ShowWindow|NoActivate);
+        }
         internal static void KeepOnTop(IntPtr window){if(window!=IntPtr.Zero)SetWindowPos(window,Topmost,0,0,0,0,NoMove|NoSize|NoActivate);}
     }
 }

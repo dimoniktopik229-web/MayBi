@@ -24,11 +24,15 @@ public sealed partial class AudioService
         endpointNames.Refresh(DefaultOutputId,microphoneId,force);
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string,string> endpointIcons=new(StringComparer.Ordinal);
+    internal string OutputIcon=>endpointIcons.TryGetValue(DefaultOutputId,out var icon)?icon:"volume";
     private static string ReadEndpointName(string id)
     {
         // The worker owns and releases its Core Audio objects. Only endpoint IDs and values cross threads.
         using var devices=new MMDeviceEnumerator();
         using var device=devices.GetDevice(id);
+        int? form=null;try{form=Convert.ToInt32(device.Properties[PropertyKeys.PKEY_AudioEndpoint_FormFactor].Value);}catch{}
+        endpointIcons[id]=MayFinderPanels.EndpointIcon(form);
         return device.FriendlyName;
     }
 

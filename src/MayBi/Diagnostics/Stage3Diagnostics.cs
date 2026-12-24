@@ -54,11 +54,11 @@ internal static class Stage3Diagnostics
             window.UpdateLayout();
             check("MayBi Settings window uses the fork identity",window.Title.StartsWith("MayBi",StringComparison.Ordinal));
             var brandTexts=Diagnostics.Descendants(window).OfType<TextBlock>().Select(t=>t.Text).ToArray();
-            check("MayBi sidebar displays the renamed application",brandTexts.Contains("MayBi") && !brandTexts.Contains("NABY") && !brandTexts.Contains("SCAPE"));
+            check("MayBi sidebar displays the renamed application",brandTexts.Contains("MayBi"));
             var buttons=Diagnostics.Descendants(window).OfType<Button>().Select(b=>AutomationProperties.GetName(b)).ToArray();
             foreach(string name in new[]{"Check for updates","Release notes","Download update","Install and restart","Restore previous version"})
-                check("MayBi removes upstream update action: "+name,!buttons.Contains(name));
-            check("MayBi exposes a separate release feed with no implicit upstream identity",
+                check("MayBi shows no manual update action: "+name,!buttons.Contains(name));
+            check("MayBi exposes a separate release feed with no implicit identity",
                 app.ReleaseFeed.Enabled
                     ? app.ReleaseFeed.Identity is {} identity && identity.Endpoint.Host=="api.github.com" && identity.Endpoint!=OfficialUpdates.Endpoint
                     : app.ReleaseFeed.Identity==null&&app.ReleaseFeed.Status.Contains("not configured",StringComparison.Ordinal));

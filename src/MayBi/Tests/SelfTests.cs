@@ -39,7 +39,7 @@ internal static class SelfTests
         GameBoostTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         SettingsPresetFileTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         SetupShareLinkTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
-        PresetScheduleTests.Run(Test);CursorTrailTests.Run(Test);UiSoundTests.Run(Test);FrameGlowTests.Run(Test);DockAttentionTests.Run(Test);PrivacyDotTests.Run(Test);WindowPinTests.Run(Test);FocusDimTests.Run(Test);WindowMotionTests.Run(Test);
+        PresetScheduleTests.Run(Test);CursorTrailTests.Run(Test);UiSoundTests.Run(Test);FrameGlowTests.Run(Test);DockAttentionTests.Run(Test);PrivacyDotTests.Run(Test);WindowPinTests.Run(Test);FocusDimTests.Run(Test);SelectedTextTests.Run(Test);WindowMotionTests.Run(Test);
         CaptureToolsTests.Run(Test);
         LocalMediaEditTests.Run(Test); MediaTimelineProjectTests.Run(Test); BundledFFmpegTests.Run(Test); SceneHostPayloadTests.Run(Test);
         CaptureExpansionTests.Run(Test);CaptureExitTests.Run(Test);CustomWidgetTests.Run(Test);OrganizationFeatureTests.Run(Test);
@@ -75,6 +75,7 @@ internal static class SelfTests
         DockLayoutTests.Run(Test);
         DockPersonalizationTests.Run(Test);
         DockQualityTests.Run(Test);
+        DockCardsTests.Run(Test);
         MayDockCategorizationTests.Run(Test);
         WindowsShellTests.Run(Test);
         RunDialogTests.Run(Test);
@@ -180,6 +181,7 @@ internal static class SelfTests
         MockupGapTests.Run((name,result)=>Test("Mockups: "+name,()=>Assert(result)));
         PageBehaviorTests.Run((name,result)=>Test("Page behaviour: "+name,()=>Assert(result)));
         PageFunctionTests.Run((name,result)=>Test("Page functions: "+name,()=>Assert(result)));
+        MonitorSensorTests.Run((name,result)=>Test("Island sensors: "+name,()=>Assert(result)));
         NotificationCenterTests.Run((name,result)=>Test("Notification center: "+name,()=>Assert(result)));
         ExternalNotificationDismissTests.Run((name,result)=>Test("Notification dismiss: "+name,()=>Assert(result)));
         OwnedPopupTests.Run((name,result)=>Test("Island popups: "+name,()=>Assert(result)));
