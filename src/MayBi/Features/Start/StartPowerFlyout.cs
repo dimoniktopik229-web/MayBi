@@ -56,22 +56,24 @@ internal sealed class StartPowerFlyout:Grid,IDisposable
     internal StartPowerView PowerView=>view;
     private readonly Point anchor;
     private Rect bounds;
-    private readonly double maxHeight;
+    private readonly double hostHeight;
+    internal const double Edge=16;
+    internal static double Top(double anchor,bool above,double height,double host)=>above?Math.Max(Edge,anchor-10-height):Math.Max(Edge,Math.Min(anchor+10,host-Edge-height));
     private readonly bool above;
     private readonly Path skin=new(){Fill=MayFinderAppearance.Surface,Stroke=MayFinderAppearance.Line,StrokeThickness=.8};
     // Shares the Start HWND backdrop; the flyout itself is a retained clipped shape.
     internal string GlassStatus=>denseFallback?"Dense retained readability fallback: graphics acceleration is unavailable.":MayFinderGlass.Status(Window.GetWindow(this)??throw new InvalidOperationException("Flyout has no host."));
     private readonly TranslateTransform shift=new();
     private static readonly DependencyProperty RevealProperty=DependencyProperty.Register("Reveal",typeof(double),typeof(StartPowerFlyout),new PropertyMetadata(0d,(d,_)=>((StartPowerFlyout)d).Paint()));
-    internal StartPowerFlyout(StartPowerView view,Point anchor,Rect bounds,bool above=true,bool denseFallback=false,Action? disposedAction=null,double maxHeight=double.PositiveInfinity)
+    internal StartPowerFlyout(StartPowerView view,Point anchor,Rect bounds,bool above=true,bool denseFallback=false,Action? disposedAction=null,double hostHeight=double.PositiveInfinity)
     {
-        this.view=view;this.anchor=anchor;this.bounds=bounds;this.above=above;this.denseFallback=denseFallback;this.disposedAction=disposedAction;this.maxHeight=maxHeight;if(denseFallback)skin.Fill=GlassTransparency.Apply(denseMaterial,minimumAlpha:.65);
+        this.view=view;this.anchor=anchor;this.bounds=bounds;this.above=above;this.denseFallback=denseFallback;this.disposedAction=disposedAction;this.hostHeight=hostHeight;if(denseFallback)skin.Fill=GlassTransparency.Apply(denseMaterial,minimumAlpha:.65);
         Children.Add(skin);view.Width=bounds.Width;view.Height=bounds.Height;view.HorizontalAlignment=HorizontalAlignment.Left;view.VerticalAlignment=VerticalAlignment.Top;view.Margin=new(bounds.Left,bounds.Top,0,0);view.RenderTransform=shift;Children.Add(view);view.ContentChanged+=Reflow;Paint();
     }
     private void Reflow()
     {
         if(disposed||closing||reflowing)return;reflowing=true;
-        try{double height=Math.Clamp(view.NaturalHeight(bounds.Width),1,maxHeight);bounds=new(bounds.Left,above?anchor.Y-10-height:anchor.Y+10,bounds.Width,height);view.Height=height;view.Margin=new(bounds.Left,bounds.Top,0,0);Paint();}
+        try{double height=Math.Clamp(view.NaturalHeight(bounds.Width),1,Math.Max(1,hostHeight-2*Edge));bounds=new(bounds.Left,Top(anchor.Y,above,height,hostHeight),bounds.Width,height);view.Height=height;view.Margin=new(bounds.Left,bounds.Top,0,0);Paint();}
         finally{reflowing=false;}
     }
     private void Paint()

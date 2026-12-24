@@ -147,12 +147,13 @@ internal sealed partial class CornerStartWindow
         var anchor=powerButton.TranslatePoint(new Point(powerButton.ActualWidth/2,above?0:powerButton.ActualHeight),root);
         var view=new StartPowerView(powerTimer,powerTimer.Due!=null?powerTimer.Action:StartPowerAction.Shutdown,()=>HidePower(),diagnostic?new StartPowerCapabilities(true,true,true,true):null,app.Settings.StartPowerConfirm,showTimer);
         double width=Math.Min(StartPowerWindow.PowerWidth,viewportWidth-32);
-        double available=above?anchor.Y-26:WindowHeight-anchor.Y-26;double height=Math.Max(1,Math.Min(view.NaturalHeight(width),available));
+        // A long view (updates waiting, own time) moves over the header before its choices have to scroll.
+        double available=Math.Max(1,WindowHeight-2*StartPowerFlyout.Edge);view.Room=available;double height=Math.Max(1,Math.Min(view.NaturalHeight(width),available));
         double inset=content.Margin.Left;
         double x=Math.Clamp(left?anchor.X-18:anchor.X-width+18,inset+16,inset+Math.Max(16,viewportWidth-width-16));
-        var bounds=new Rect(x,above?anchor.Y-10-height:anchor.Y+10,width,height);
+        var bounds=new Rect(x,StartPowerFlyout.Top(anchor.Y,above,height,WindowHeight),width,height);
         bool blurred=PreparePowerReadability();
-        powerFlyout=new StartPowerFlyout(view,anchor,bounds,above,denseFallback:app.Settings.MayFinderStyle=="Glass"&&!Accessibility.HighContrast&&!blurred,disposedAction:RestorePowerReadability,maxHeight:Math.Max(1,available));root.Children.Add(powerFlyout);powerFlyout.Open();view.Focus();
+        powerFlyout=new StartPowerFlyout(view,anchor,bounds,above,denseFallback:app.Settings.MayFinderStyle=="Glass"&&!Accessibility.HighContrast&&!blurred,disposedAction:RestorePowerReadability,hostHeight:WindowHeight);root.Children.Add(powerFlyout);powerFlyout.Open();view.Focus();
     }
     internal void HidePower(bool immediate=false)
     {
