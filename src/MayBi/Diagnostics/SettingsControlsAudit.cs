@@ -235,6 +235,11 @@ internal static class SettingsControlsAudit
         app.Settings.UiLanguage="ru";Localization.Configure(app.Settings);app.Settings.ReduceMotion=true;app.Settings.SettingsShowAll=true;
         // One large widget, so that the Widgets page has its rows to show (mockup mk34-19-rows).
         if(app.Settings.CustomIslandWidgets.Count==0)app.Settings.CustomIslandWidgets=[new(){Name="Компьютер",Blocks=["cpu","ram","gpu"],Background="Dark",MetricFill=true}];
+        // Pages 22, 24, 25, 27 and 29 are compared with their functions switched on, as the mockups draw them.
+        app.Settings.ClipboardHistory=true;if(app.Settings.ClipboardExcludedApps.Count==0)app.Settings.ClipboardExcludedApps.AddRange(["KeePass.exe","Bank.exe"]);
+        app.Settings.MusicDuckingEnabled=true;if(app.Settings.MusicDuckingApps.Count==0)app.Settings.MusicDuckingApps.AddRange(["Player.exe","Browser.exe"]);
+        app.Settings.LocalActivityHistory=app.Settings.PersistNotificationHistory=true;app.Settings.UiSoundsEnabled=true;
+        app.Settings.SmartDiskWarnings=app.Settings.SmartRamWarnings=app.Settings.SmartHungWarnings=true;
         app.Settings.HomePinnedSettings=["dock.library-icon-size","appearance.island-opacity","island.hover-preview"];app.ChangeSettings();
         var window=new SettingsWindow(app){Width=1230,Height=750,ShowActivated=false,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.Manual,Left=-20000,Top=0};
         typeof(SettingsWindow).GetField("fittingBounds",Hidden)!.SetValue(window,true);
@@ -324,6 +329,19 @@ internal static class SettingsControlsAudit
                 if(id=="SmartWarnings")await WarningsScenario(app,window,directory,check);
                 if(id=="Cursors")await CursorsScenario(app,window,directory,check);
                 if(id=="WidgetBuilder"){await WidgetRowsScenario(app,window,check);await WidgetsScenario(app,window,directory,check);}
+                if(id=="Application")
+                {
+                    // The open language list lives in its own popup, so it gets its own picture (mockup mk53-lang).
+                    window.OpenCategory(id);await Task.Delay(300);window.UpdateLayout();
+                    var language=Diagnostics.Descendants(window).OfType<ComboBox>().First(box=>System.Windows.Automation.AutomationProperties.GetAutomationId(box)=="language");
+                    language.IsDropDownOpen=true;await Task.Delay(400);
+                    var list=(FrameworkElement)((System.Windows.Controls.Primitives.Popup)language.Template.FindName("PART_Popup",language)).Child;
+                    var picture=new RenderTargetBitmap((int)list.ActualWidth,(int)list.ActualHeight,96,96,PixelFormats.Pbgra32);picture.Render(list);
+                    var file=new PngBitmapEncoder();file.Frames.Add(BitmapFrame.Create(picture));
+                    using(var stream=File.Create(Path.Combine(directory,"Application-language-list.png")))file.Save(stream);
+                    check($"The language stays a dropdown with its four languages ({language.Items.Count})",language.Style!=SettingsChoiceMenu.SegmentsStyle&&language.Items.Count==4);
+                    language.IsDropDownOpen=false;
+                }
                 if(id=="Application")await NeedLinksScenario(window,check);
                 if(id=="CaptureTools")await CaptureScenario(app,window,directory,check);
                 if(id=="DesktopTools")await ToolsScenario(app,window,directory,check);

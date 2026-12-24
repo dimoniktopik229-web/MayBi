@@ -270,6 +270,49 @@ public sealed partial class SettingsWindow
             transfers=list.ToArray();Draw();
         }
 
+        private static StackPanel DownloadsPanel(ProgressOperation[] transfers)
+        {
+            var head=new DockPanel{Margin=new(0,0,0,6)};
+            var all=UI.Text(Localization.Text("All history¦history"),11,Brushes.White);all.Opacity=.62;DockPanel.SetDock(all,Dock.Right);
+            var title=UI.Text(Localization.Text("Downloads¦history"),12,Brushes.White);title.FontWeight=FontWeights.SemiBold;
+            head.Children.Add(all);head.Children.Add(title);
+            var panel=new StackPanel{Children={head}};
+            foreach(var item in transfers)
+            {
+                bool running=item.State==ProgressOperationState.Running;
+                var badge=RowBadge(DownloadKind(item.Source==ProgressSource.Steam?"Steam":"",item.Name));
+                badge.LayoutTransform=new ScaleTransform(26/SettingsBadgeArt.Size,26/SettingsBadgeArt.Size);badge.VerticalAlignment=VerticalAlignment.Center;badge.Margin=new(0,0,10,0);
+                var name=UI.Text(item.Name,11.5,Brushes.White);name.FontWeight=FontWeights.SemiBold;name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;
+                var facts=new List<string>();
+                if(running&&item.Total is long total&&total>0)
+                {
+                    facts.Add(Localization.Format("{0} of {1}",ProgressText.BytesIn(item.Done,total),ProgressText.Bytes(total)));
+                    if(item.SecondsRemaining is double left)facts.Add(ProgressText.TimeWords(left));
+                }
+                else
+                {
+                    if(item.Done>0)facts.Add(ProgressText.Bytes(item.Done));
+                    // The two made-up files carry the times of the mockup.
+                    if(item.Id=="sample-pdf")facts.Add(new DateTime(2000,1,1,11,2,0).ToString("HH:mm"));
+                    else if(item.Id=="sample-jpg")facts.Add(Localization.Text("yesterday¦history"));
+                }
+                var line=UI.Text(string.Join(" · ",facts),10,Brushes.White);line.Opacity=.62;line.TextWrapping=TextWrapping.NoWrap;line.TextTrimming=TextTrimming.CharacterEllipsis;
+                var end=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Margin=new(10,0,0,0)};
+                if(running)
+                {
+                    var share=UI.Text(ProgressText.Percent(item.Fraction),11.5,Brushes.White);share.FontWeight=FontWeights.SemiBold;share.VerticalAlignment=VerticalAlignment.Center;share.Margin=new(0,0,10,0);
+                    var (ring,set)=OverlayWindow.TransferRing(UI.Brush("#5AA5FF"),22);set(item.Fraction??0);
+                    end.Children.Add(share);end.Children.Add(ring);
+                }
+                else end.Children.Add(new Grid{Width=22,Height=22,Children={new Ellipse{Fill=UI.Brush("#385BE07F")},new System.Windows.Shapes.Path{Data=Geometry.Parse("M 6.5,11.5 9.5,14.5 15.5,8"),Stroke=UI.Brush("#5BE07F"),StrokeThickness=1.6,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round}}});
+                var row=new DockPanel{Height=36};DockPanel.SetDock(badge,Dock.Left);DockPanel.SetDock(end,Dock.Right);
+                row.Children.Add(badge);row.Children.Add(end);row.Children.Add(new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={name,line}});
+                panel.Children.Add(row);
+            }
+            System.Windows.Documents.TextElement.SetFontFamily(panel,IslandMockupStyle.Font);
+            return panel;
+        }
+
         private void Draw()
         {
             double width=Scene.Stage.ActualWidth;if(width<100||transfers.Length==0)return;
@@ -282,12 +325,22 @@ public sealed partial class SettingsWindow
             closed.Children.Add(OverlayWindow.ClosedTransferSample(transfers.Where(item=>item.State==ProgressOperationState.Running).ToArray(),shown,size,notch,assistant&&character?IslandPanelPresentation.CharacterSize(size.Height)+20:0));
 
             double open=Math.Clamp(shown.HoverWidth,330,430);
-            var rows=OverlayWindow.TransferSample(transfers,shown);
-            var safe=PeekLayout.SafeBounds(open,shown.HoverHeight,shown.Radius,notch);
-            rows.Width=safe.Width;rows.Measure(new(safe.Width,double.PositiveInfinity));
-            double height=Math.Max(120,rows.DesiredSize.Height+(shown.HoverHeight-safe.Height)+4);
-            rows.HorizontalAlignment=HorizontalAlignment.Left;rows.VerticalAlignment=VerticalAlignment.Top;rows.Margin=new(safe.Left,safe.Top,0,0);
+            // The open island lists the files as mockup v3-25 does.
+            var rows=DownloadsPanel(transfers);
+            rows.Width=open-36;rows.Measure(new(rows.Width,double.PositiveInfinity));
+            double height=Math.Ceiling(rows.DesiredSize.Height)+24;
+            rows.HorizontalAlignment=HorizontalAlignment.Center;rows.VerticalAlignment=VerticalAlignment.Top;rows.Margin=new(0,12,0,0);
             var peek=OpenWeatherIsland(shown,new(open,height),rows);
+            if(!Accessibility.HighContrast)
+            {
+                // The colour of the cover glows from the lower edge, inside the contour of the island.
+                var surface=peek.Children.OfType<IslandSurface>().First();
+                var light=new RadialGradientBrush{Center=new(.3,1.1),GradientOrigin=new(.3,1.1),RadiusX=.75,RadiusY=.7};
+                light.GradientStops.Add(new(Color.FromArgb(0x73,0x2F,0xB5,0xD0),0));light.GradientStops.Add(new(Color.FromArgb(0x33,0xD9,0x9A,0x2B),.6));light.GradientStops.Add(new(Color.FromArgb(0,0xD9,0x9A,0x2B),1));light.Freeze();
+                var glow=new Border{Background=light,Clip=surface.Contour};
+                surface.ContourChanged+=()=>glow.Clip=surface.Contour;
+                peek.Children.Insert(1,glow);
+            }
             double scale=Math.Min(1,(CardScene.DesignHeight-14)/height);
             if(scale<1)peek.LayoutTransform=new ScaleTransform(scale,scale);
 

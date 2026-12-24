@@ -13,8 +13,17 @@ public sealed partial class SettingsWindow
         var language = new ComboBox
         {
             ItemsSource = new[] { "Русский", "English", "Español", "Bahasa Indonesia" },
-            SelectedIndex = Array.IndexOf(codes,settings.UiLanguage)
+            SelectedIndex = Array.IndexOf(codes,settings.UiLanguage),
+            Tag=DropdownChoice,Width=236,FontSize=13
         };
+        // Mockup mk53-lang: an accent frame while open and a plain accent tick beside the chosen language.
+        if(!Accessibility.HighContrast)
+        {
+            language.Resources["SettingsChoiceOutline"]=SettingsTheme.NeutralAccent;
+            language.Resources["SettingsChoiceSelected"]=UI.Brush(MayFinderAppearance.Light?"#E9E4DD":"#45423E");
+            language.Resources["SettingsChoiceMark"]=System.Windows.Media.Brushes.Transparent;
+            language.Resources["SettingsChoiceMarkInk"]=SettingsTheme.NeutralAccent;
+        }
         language.SelectionChanged+=(_,_) =>
         {
             if(language.SelectedIndex<0) return;

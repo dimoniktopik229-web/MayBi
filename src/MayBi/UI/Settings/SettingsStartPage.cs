@@ -238,17 +238,27 @@ public sealed partial class SettingsWindow
         foreach(var card in cards)body.Children.Add(card);
         var more=new Expander{Content=body,Visibility=Visibility.Collapsed,Template=SectionBodyTemplate(),Margin=new(0)};
         UI.LocalizedName(more,name);
-        var line=UI.CaptionButton(name,()=>more.IsExpanded=!more.IsExpanded);
-        line.Background=Brushes.Transparent;line.BorderThickness=new(0);line.Padding=new(2,8,8,8);line.HorizontalAlignment=HorizontalAlignment.Left;line.Foreground=SettingsTheme.Quiet;
+        // Mockup v3 (mk53-rare): a card of its own that says how many settings wait and which.
+        var line=PagePill(name,()=>more.IsExpanded=!more.IsExpanded);
+        line.Background=SettingsTheme.ButtonFace;line.BorderBrush=SettingsTheme.ButtonEdge;
+        UI.LocalizedName(line,name);
+        string[] said=Localization.Text(caption).Split(':',2);
+        string count=said[0].Length>0?char.ToLower(said[0][0],Localization.DisplayCulture)+said[0][1..]:"";
+        string which=said.Length>1?said[1].Trim():"";
+        if(which.Length>0)which=char.ToUpper(which[0],Localization.DisplayCulture)+which[1..]+".";
         void Show()
         {
             more.Visibility=more.IsExpanded?Visibility.Visible:Visibility.Collapsed;
-            line.Content=Localization.Text(caption)+" · "+Localization.Text(more.IsExpanded?"Hide¦rare":"Show¦rare");
+            var words=UI.Text(Localization.Text(more.IsExpanded?"Hide¦rare":"Show¦rare"),13,SettingsTheme.Bone);words.FontWeight=FontWeights.SemiBold;words.VerticalAlignment=VerticalAlignment.Center;
+            var arrow=Icons.Create("chevron",10,SettingsTheme.Bone);arrow.Margin=new(8,1,0,0);arrow.VerticalAlignment=VerticalAlignment.Center;
+            if(more.IsExpanded){arrow.RenderTransformOrigin=new(.5,.5);arrow.RenderTransform=new RotateTransform(180);}
+            line.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={words,arrow}};
         }
         more.Expanded+=(_,args)=>{if(ReferenceEquals(args.OriginalSource,more))Show();};
         more.Collapsed+=(_,args)=>{if(ReferenceEquals(args.OriginalSource,more))Show();};
         Show();
-        return new StackPanel{Children={line,more}};
+        var rareCard=PageCard(null,CardRow(RowLayout(RowHeading(RowBadge("Rare settings¦rare"),RowTitle(Localization.Format("More {0}¦rare",count)),which),line)));
+        return new StackPanel{Children={rareCard,more}};
     }
 
     private Border StartRow(string part,Border row,string? title=null)
