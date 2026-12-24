@@ -34,6 +34,9 @@ jobs:
         run: |
           $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
           $out = Join-Path $env:RUNNER_TEMP 'previews'
+          # The runner's Windows has animations off, and without them icons never step aside.
+          Add-Type -Namespace Win -Name Spi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, System.IntPtr value, uint update);'
+          Write-Output "animations on: $([Win.Spi]::SystemParametersInfo(0x1043, 0, [System.IntPtr]1, 0))"
           $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--dock-cards-only') -PassThru
           if (-not $p.WaitForExit(600000)) { Stop-Process -Id $p.Id -Force }
           Write-Output "exit: $($p.ExitCode)"
