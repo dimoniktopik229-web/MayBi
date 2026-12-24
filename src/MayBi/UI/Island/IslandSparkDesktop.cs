@@ -46,7 +46,8 @@ public sealed partial class OverlayWindow
     private MayDockCoordinator? sparkDeskDockSource;
     internal string SparkDesktopPhase=>sparkDeskStep==SparkDeskStep.Home?"home":sparkDeskStep==SparkDeskStep.Hop?(sparkDeskHopHome?"hop:home":"hop:"+sparkDeskPerch.ToString().ToLowerInvariant()):
         (sparkDeskStep==SparkDeskStep.Walk?"walk:":"rest:")+sparkDeskPerch.ToString().ToLowerInvariant()+(sparkDeskStartled?":startled":"");
-    internal Point? DiagnosticSparkDesktopHome=>SparkDeskHome();
+    internal Point? DiagnosticSparkDesktopHead=>closedAssistant.IsVisible&&closedAssistant.ActualWidth>0?closedAssistant.PointToScreen(new Point(closedAssistant.ActualWidth/2,closedAssistant.ActualHeight/2)):null;
+    internal int DiagnosticSparkDesktopRecalls {get;private set;}
     internal string DiagnosticSparkDesktopGates=>$"spark={app.Settings.PetCharacter=="Spark"} walks={app.Settings.PetSparkWalks} reduce={app.Settings.ReduceMotion}/{app.Settings.PetEditorReduceMotion} motion={Motion.Enabled} (system animation {SystemParameters.ClientAreaAnimation}, simplify {Motion.SimplifyEffects}) "+
         $"visible={IsVisible} locked={app.WindowsSessionLocked} hidden={userHidden}/{environmentHidden} tuck={TuckRequested} dockEdit={dockEditing} gamePause={app.GameForegroundPaused} video={app.Settings.VideoModeEnabled} fullscreen={SparkDeskFullscreenForeground()} head={closedAssistant.IsVisible}";
     internal bool DiagnosticSparkDesktopWouldStart=>SparkDeskAllowed&&SparkDeskSafe&&!SparkDeskFullscreenForeground();
@@ -95,6 +96,7 @@ public sealed partial class OverlayWindow
     // Clicking the island head while Spark is away calls her home.
     private bool SparkDeskRecall()
     {
+        DiagnosticSparkDesktopRecalls++;
         if(!SparkDesktopAway)return false;
         if(!(sparkDeskStep==SparkDeskStep.Hop&&sparkDeskHopHome))SparkDeskBeginHop(home:true);
         return true;

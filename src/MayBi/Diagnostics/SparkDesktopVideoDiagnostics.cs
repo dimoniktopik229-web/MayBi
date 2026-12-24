@@ -51,7 +51,17 @@ internal static class SparkDesktopVideoDiagnostics
         void Say(string text){caption.Text=text;Note("caption: "+text);}
 
         Process? notepad=null;MayDockCoordinator? dock=null;
-        bool watching=true;
+        bool watching=true,phaseCaptions=false;
+        var captions=new System.Collections.Generic.Dictionary<string,string>
+        {
+            ["hop:window"]="Раз в 15 минут, когда ты не печатаешь, Искра выпрыгивает из островка на верх активного окна.",
+            ["rest:window"]="Сидит на верхнем крае окна. В островке на её месте горит тёплая точка.",
+            ["rest:window:startled"]="Окно тащат: Искра держится за край, отстаёт и пружинит.",
+            ["walk:window"]="Немного ходит по краю окна.",
+            ["hop:dock"]="Перепрыгивает на док…",
+            ["rest:dock"]="…и гуляет по нему.",
+            ["hop:home"]="Прыжком возвращается в островок.",
+        };
         // Every phase change goes into the timeline, so the video can be checked against it.
         async Task Watch()
         {
@@ -59,7 +69,11 @@ internal static class SparkDesktopVideoDiagnostics
             while(watching)
             {
                 string phase=island.SparkDesktopPhase;
-                if(phase!=last){Note("phase "+phase);last=phase;}
+                if(phase!=last)
+                {
+                    Note("phase "+phase);last=phase;
+                    if(phaseCaptions&&captions.TryGetValue(phase,out var words))Say(words);
+                }
                 await Task.Delay(30);
             }
         }
@@ -86,27 +100,20 @@ internal static class SparkDesktopVideoDiagnostics
             Note($"dock bar {dock.Dock?.VisibleBarPixels}");
 
             // 1. Out of the island onto the window, a drag, then the dock and home.
-            Say("Раз в 15 минут, когда ты не печатаешь, Искра выпрыгивает из островка и садится на верх активного окна.");
-            bool out1=island.DiagnosticSparkDesktopOuting([new(SparkPerchKind.Window,.4,.7,7.5,2.5),new(SparkPerchKind.Dock,.25,.7,2.5,2.5)],dock);
+            // Captions follow her phases here, so the words always match the picture.
+            Say("Раз в 15 минут, когда ты не печатаешь, Искра выпрыгивает из островка…");
+            phaseCaptions=true;
+            bool out1=island.DiagnosticSparkDesktopOuting([new(SparkPerchKind.Window,.4,.7,10,2.5),new(SparkPerchKind.Dock,.25,.7,2.5,2.5)],dock);
             check("The first recorded outing starts",out1);
             Note("gates: "+island.DiagnosticSparkDesktopGates);
             await WaitFor(()=>island.SparkDesktopPhase=="rest:window",4000);
-            await Task.Delay(1800);
-            Say("Пока она гуляет, в островке горит тёплая точка на её месте.");
-            await Task.Delay(2600);
-            Say("Если тащить окно, Искра держится за край, отстаёт и пружинит.");
-            await Task.Delay(600);
+            await Task.Delay(2800);
             await Drag(window,nx+90,ny+14,(int)(work.Width*.16),-(int)(work.Height*.06),1400);
-            await Task.Delay(900);
+            await Task.Delay(1000);
             await Drag(window,nx+90+(int)(work.Width*.16),ny+14-(int)(work.Height*.06),-(int)(work.Width*.12),(int)(work.Height*.03),900);
             check("Dragging the window startles Spark and she stays on it",island.SparkDesktopPhase.StartsWith("rest:window")||island.SparkDesktopPhase.StartsWith("walk:window"));
-            await WaitFor(()=>island.SparkDesktopPhase.StartsWith("walk:window"),9000);
-            Say("Потом она немного ходит по краю окна.");
-            await WaitFor(()=>island.SparkDesktopPhase=="hop:dock",9000);
-            Say("Перепрыгивает на док и гуляет по нему.");
-            await WaitFor(()=>island.SparkDesktopPhase=="hop:home",14000);
-            Say("И прыжком возвращается в островок.");
-            await WaitFor(()=>island.SparkDesktopPhase=="home",4000);
+            await WaitFor(()=>island.SparkDesktopPhase=="home",40000);
+            phaseCaptions=false;
             check("The first outing ends at home",island.SparkDesktopPhase=="home");
             await Task.Delay(1500);
 
@@ -119,9 +126,15 @@ internal static class SparkDesktopVideoDiagnostics
             await Task.Delay(2200);
             Say("…нажатие на тёплую точку в островке зовёт её домой.");
             await Task.Delay(1200);
-            var head=island.DiagnosticSparkDesktopHome;
+            var head=island.DiagnosticSparkDesktopHead;
             Note($"head {head}");
-            if(head is Point dot){await Glide((int)dot.X,(int)dot.Y,600);Input.Click();await Task.Delay(150);Input.Move(nx+nw/2,ny+nh+120);}
+            if(head is Point dot)
+            {
+                await Glide((int)dot.X,(int)dot.Y,600);await Task.Delay(250);
+                Input.Down();await Task.Delay(90);Input.Up();await Task.Delay(450);
+                Note($"recalls {island.DiagnosticSparkDesktopRecalls}");
+                await Glide(nx+nw/2,ny+nh+120,500);
+            }
             await WaitFor(()=>island.SparkDesktopPhase=="home",4000);
             check("A click on the island head calls Spark home",island.SparkDesktopPhase=="home");
             await Task.Delay(1200);island.Collapse();await Task.Delay(1200);
