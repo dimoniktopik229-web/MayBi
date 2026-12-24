@@ -26,16 +26,16 @@ internal static class MayBiForkTests
             Directory.CreateDirectory(root);
             try{action(root);}finally{Directory.Delete(root,true);}
         });
-        Fixture("MayBi default profile never imports or changes NabyScape and LumaIsland",root=>
+        Fixture("MayBi default profile never imports or changes other applications' data",root=>
         {
-            foreach(string name in new[]{"NabyScape","LumaIsland"})
+            foreach(string name in new[]{"OtherApp","LumaIsland"})
             {Directory.CreateDirectory(Path.Combine(root,name));File.WriteAllText(Path.Combine(root,name,"settings.json"),"{\"Width\":301}");}
             var store=new Store(null,root);
             Assert(store.DirectoryPath==Path.Combine(root,"MayBi") && store.Warning==null);
             var settings=store.Load<Settings>("settings");Assert(settings.Width==400);
             settings.Width=333;store.Save("settings",settings);
             Assert(new Store(null,root).Load<Settings>("settings").Width==333);
-            foreach(string name in new[]{"NabyScape","LumaIsland"})
+            foreach(string name in new[]{"OtherApp","LumaIsland"})
                 Assert(File.ReadAllText(Path.Combine(root,name,"settings.json"))=="{\"Width\":301}" && Directory.GetFiles(Path.Combine(root,name)).Length==1);
         });
         Fixture("MayBi blocks automatic manual and download update requests without network or staging files",root=>
@@ -123,7 +123,7 @@ internal static class MayBiForkTests
         {
             Assert(typeof(App).Assembly.GetName().Name=="MayBi");
             Assert(InstallPaths.RegistryKey.EndsWith("\\MayBi") && Path.GetFileName(InstallPaths.Default)=="MayBi");
-            Assert(!Installer.Uninstaller.Contains("LumaIsland") && !Installer.Uninstaller.Contains("NabyScape") && Installer.Uninstaller.Contains("MayBi/Assistant/"));
+            Assert(!Installer.Uninstaller.Contains("LumaIsland") && !Installer.Uninstaller.Contains("OtherApp") && Installer.Uninstaller.Contains("MayBi/Assistant/"));
         });
     }
 

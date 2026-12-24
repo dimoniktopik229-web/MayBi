@@ -18,8 +18,8 @@ internal sealed class OfficialUpdates : IDisposable
 {
     internal static bool Enabled=>false;
     internal const string DisabledMessage="Updates are disabled in MayBi. Install new MayBi builds manually.";
-    internal const string Repository="https://github.com/BillyNabil/nabyscape";
-    internal static readonly Uri Endpoint=new("https://api.github.com/repos/BillyNabil/nabyscape/releases/latest");
+    internal const string Repository="https://github.com/dimoniktopik229-web/MayBi";
+    internal static readonly Uri Endpoint=new("https://api.github.com/repos/dimoniktopik229-web/MayBi/releases/latest");
     internal static Version InstalledVersion=>new(typeof(App).Assembly.GetName().Version!.ToString(3));
     private readonly HttpClient http;
     private readonly Store store;

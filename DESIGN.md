@@ -29,7 +29,7 @@ rounded:
 
 # Design System: MayBi
 
-Applies to the app (`src/MayBi`, WPF). The website follows `website/DESIGN.md`. The code is the source of truth:
+Applies to the app (`src/MayBi`, WPF). The code is the source of truth:
 `UI/Settings/SettingsTheme.cs`, `Application/MayFinderAppearance.cs`, `Motion/SurfaceMaterial.cs`,
 `Application/ThemePalette.cs`. Never hard-code a new palette; use these brushes.
 

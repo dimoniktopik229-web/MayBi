@@ -19,7 +19,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     internal const double CapsuleWidth=96,CapsuleHeight=36,Step=42;
     // Beside the island at the top edge the capsule takes its contour and height; four points of the two
     // shoulders overlap, so together they read as one shape. A capsule the person moved away stays round.
-    private const double JoinedWidth=116,JoinedOverlap=4;
+    private const double JoinedWidth=116,JoinedMaximum=180,JoinedOverlap=4;
     private bool joined;
     private (Rect Island,Rect Work,bool Visible)? lastPlace;
     internal bool Joined=>joined;
@@ -71,7 +71,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         drag=new(app,front,"activity",Moved,()=>joined?SurfaceBorder.CapsuleShoulderPadding+5:6);drag.Attach();
         MayFinderGlass.Attach(front,13,()=>joined&&frontCard is SurfaceBorder hanging?hanging.Contour:frontContour);MayFinderGlass.Attach(reel,13,ReelContour);
         frontButton=UI.CaptionButton("Activity capsule",FrontClick);ConfigureButton(frontButton);frontButton.Content=frontContent.Body;
-        frontActions=new(frontButton,frontContent.ProgressLine);frontCard=RoundedCard(frontActions.Body);front.Content=frontCard;((SurfaceBorder)frontCard).Beside=()=>app.Island?.CapsulePaint;reelTrack.RenderTransform=slide;viewport.Children.Add(reelTrack);reel.Content=viewport;
+        frontActions=new(frontButton,frontContent.ProgressLine){Compact=frontContent.Compact};frontCard=RoundedCard(frontActions.Body);front.Content=frontCard;((SurfaceBorder)frontCard).Beside=()=>app.Island?.CapsulePaint;reelTrack.RenderTransform=slide;viewport.Children.Add(reelTrack);reel.Content=viewport;
         slide.Changed+=(_,_)=>{contourKey=null;if(reel.IsVisible)MayFinderGlass.QueueShape(reel);};
         foreach(var window in new[]{front,reel})
         {
@@ -97,7 +97,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     }
     private void Join(bool value,double height)
     {
-        double width=value?JoinedWidth:CapsuleWidth;
+        double width=value?frontContent.JoinedNeed():CapsuleWidth;
         var card=(SurfaceBorder)frontCard;card.CornerRadius=new(value?app.Settings.Radius:13);
         if(joined==value&&front.Width==width&&front.Height==height)return;
         joined=value;front.Width=width;front.Height=height;card.Capsule=value;
@@ -106,6 +106,15 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         if(watchedIsland==null&&value&&app.Island?.CapsulePaint is {} island){watchedIsland=island;island.PaintChanged+=IslandPaintChanged;}
         RefreshIslandInk();
         card.InvalidateVisual();MayFinderGlass.QueueShape(front);
+    }
+    // One width for every kind; only a longer text, such as a line of a song, stretches the capsule.
+    private void FitJoined()
+    {
+        if(!joined)return;
+        double width=frontContent.JoinedNeed();if(front.Width==width)return;
+        front.Width=width;frontCard.InvalidateVisual();MayFinderGlass.QueueShape(front);
+        // On the left of the island the far edge moves, not the near one.
+        if(lastPlace is {} last)Place(last.Island,last.Work,last.Visible);
     }
     private IslandSurface? watchedIsland;
     private void IslandPaintChanged(){if(disposed||!joined)return;RefreshIslandInk();frontCard.InvalidateVisual();}
@@ -144,7 +153,10 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             Body.IsKeyboardFocusWithinChanged+=(_,_)=>ApplyVisibility();
         }
 
-        internal void Join(bool value)=>actions.Margin=new(0,0,value?SurfaceBorder.CapsuleShoulderPadding+4:4,0);
+        internal Action<bool>? Compact;
+        private bool joined;
+        internal void Join(bool value){joined=value;actions.Margin=new(0,0,value?SurfaceBorder.CapsuleShoulderPadding+4:4,0);Compact?.Invoke(value&&actions.Visibility==Visibility.Visible);Clear();}
+        private void Clear()=>anchor.Margin=actions.Visibility==Visibility.Visible?new Thickness(0,0,joined?SurfaceBorder.CapsuleShoulderPadding+46:44,0):new Thickness(0);
         internal void Update(MayBiActivity activity,bool enabled,string suffix="")
         {
             string previousTitle=toggle.ToolTip?.ToString()??"";
@@ -169,7 +181,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             var visible=show?Visibility.Visible:Visibility.Collapsed;
             if(actions.Visibility==visible)return;
             actions.Visibility=visible;
-            anchor.Margin=show?new Thickness(0,0,44,0):new Thickness(0);
+            Clear();Compact?.Invoke(show&&joined);
         }
     }
     private static ControlTemplate ButtonTemplate()
@@ -204,24 +216,81 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         private Brush? iconInk;
         private bool highContrast,joined;
         internal Brush? IslandInk;
-        // Like the closed island: one centred row, the icon left, the value right and the line near the bottom.
+        private readonly ActivityVisual wave=new(){WaveOnly=true,Width=48,Height=16,HorizontalAlignment=HorizontalAlignment.Right,Visibility=Visibility.Collapsed};
+        private DispatcherTimer? waveTick;
+        // The capsules are equally wide; only a longer text, such as a line of a song, stretches one.
+        internal double JoinedNeed()
+        {
+            if(!compact)
+            {
+                // A new text marks only itself; without this the row would answer with the size of the previous one.
+                row.InvalidateMeasure();Body.InvalidateMeasure();
+                Body.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));Body.InvalidateMeasure();
+                // Two points of room: a rounded size a hair below the real one would cut the last letters.
+                need=Math.Clamp(Math.Ceiling((Body.DesiredSize.Width+2)/4)*4,JoinedWidth,JoinedMaximum);
+            }
+            ProgressLine.Width=joined?need-2*(SurfaceBorder.CapsuleShoulderPadding+10):CapsuleWidth-20;
+            return need;
+        }
+        private readonly StackPanel row=new(){VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right};
+        private double need=JoinedWidth;
+        private bool compact;
+        private string kind="";
+        // While the pointer shows the timer buttons, the time alone stays beside them.
+        internal void Compact(bool value)
+        {
+            if(compact==value)return;compact=value;Arrange();
+        }
+        private void Arrange()
+        {
+            double side=SurfaceBorder.CapsuleShoulderPadding;
+            Body.Margin=!joined?new(7,2,7,2):compact?new(side+4,0,0,0):new(side+14,0,side+14,0);
+            Body.HorizontalAlignment=!joined?HorizontalAlignment.Stretch:compact?HorizontalAlignment.Left:HorizontalAlignment.Center;
+            bool held=joined&&ContentSymbol.HoldsValue(icon);
+            // A line of a song needs the whole capsule, so it goes without an icon.
+            var width=kind=="lyrics"||joined&&compact?new GridLength(0):held?GridLength.Auto:new GridLength(joined?25:16);
+            if(Body.ColumnDefinitions[0].Width!=width)Body.ColumnDefinitions[0].Width=width;
+            ShowWave(kind=="music",held);
+        }
+        private void ShowWave(bool shown,bool held)
+        {
+            wave.Width=joined?36:48;wave.Visibility=shown?Visibility.Visible:Visibility.Collapsed;value.Visibility=shown||held?Visibility.Collapsed:Visibility.Visible;
+        }
+        private void RunWave()
+        {
+            waveTick?.Stop();waveTick=null;if(!wave.IsVisible)return;
+            // The real level of what is playing; it stops with the capsule and while animations are off.
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            waveTick=new DispatcherTimer(TimeSpan.FromMilliseconds(33),DispatcherPriority.Render,(_,_)=>
+            {
+                if(App.Current is not {} app)return;
+                double dt=clock.Elapsed.TotalSeconds;clock.Restart();
+                bool move=app.Media.Playing&&Motion.Enabled&&!app.GameForegroundPaused;
+                double peak=move?app.Audio.MediaPeak(app.Media.Selected?.SourceAppUserModelId):0;
+                wave.Sample(peak,dt,0,false,false,move&&!app.Audio.MediaMeterMuted,Environment.TickCount64/1000d,spectrum:app.Audio.MediaSpectrum,sensitivity:app.Settings.WaveformSensitivity);
+            },wave.Dispatcher);
+            waveTick.Start();
+        }
+        // Like the closed island: the icon and the value side by side in the middle, the line near the bottom.
         internal void Join(bool value)
         {
             if(joined==value)return;joined=value;
             double side=SurfaceBorder.CapsuleShoulderPadding;
-            Body.Margin=value?new(side+11,0,side+9,0):new(7,2,7,2);
-            ProgressLine.Width=value?JoinedWidth-2*(side+10):CapsuleWidth-20;ProgressLine.Margin=new(0,0,0,value?3:2);
-            detail.Visibility=value?Visibility.Collapsed:Visibility.Visible;this.value.MaxWidth=value?50:61;
+            ProgressLine.Margin=new(0,0,0,value?3:2);
+            detail.Visibility=value?Visibility.Collapsed:Visibility.Visible;this.value.MaxWidth=value?JoinedMaximum-4*side-(kind=="lyrics"?0:25):66;
             this.value.FontWeight=value?FontWeights.SemiBold:FontWeights.Medium;
-            textOffset.Y=!value&&ProgressLine.Visibility==Visibility.Visible?-3:0;icon="";
+            textOffset.Y=!value&&ProgressLine.Visibility==Visibility.Visible?-3:0;icon="";Arrange();
         }
         internal CapsuleContent()
         {
+            wave.IsVisibleChanged+=(_,_)=>RunWave();
+            // The same letters as on the island, also after the capsule was moved away.
+            TextElement.SetFontFamily(Body,IslandMockupStyle.Font);
             progressFill.RenderTransform=progressScale;ProgressLine.Children.Add(progressTrack);ProgressLine.Children.Add(progressFill);
             Body.ColumnDefinitions.Add(new(){Width=new GridLength(16)});Body.ColumnDefinitions.Add(new());Body.Children.Add(new Grid());
-            var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right,RenderTransform=textOffset};value.HorizontalAlignment=HorizontalAlignment.Right;value.FontWeight=FontWeights.Medium;value.TextTrimming=TextTrimming.CharacterEllipsis;value.MaxWidth=61;
+            row.RenderTransform=textOffset;value.HorizontalAlignment=HorizontalAlignment.Right;value.FontWeight=FontWeights.Medium;value.TextTrimming=TextTrimming.CharacterEllipsis;value.MaxWidth=66;
             value.TextWrapping=TextWrapping.NoWrap;Typography.SetNumeralAlignment(value,FontNumeralAlignment.Tabular);
-            detail.TextTrimming=TextTrimming.CharacterEllipsis;detail.TextWrapping=TextWrapping.NoWrap;detail.MaxWidth=61;text.Children.Add(value);text.Children.Add(detail);Grid.SetColumn(text,1);Body.Children.Add(text);
+            detail.TextTrimming=TextTrimming.CharacterEllipsis;detail.TextWrapping=TextWrapping.NoWrap;detail.MaxWidth=66;row.Children.Add(wave);row.Children.Add(value);row.Children.Add(detail);Grid.SetColumn(row,1);Body.Children.Add(row);
         }
         internal void Update(MayBiActivity activity,bool neighbor=false)
         {
@@ -231,8 +300,13 @@ internal sealed class ActivityCapsuleSurface:IDisposable
             // A paused timer is amber; otherwise the capsules keep their own theme accent when one is set.
             var accent=contrast?currentInk:paused?pausedInk:
                 settings!=null&&IslandInk==null&&!ThemePalette.UsesDefault(ThemeSurface.Capsules,settings)?ThemePalette.AccentBrush(ThemeSurface.Capsules,settings):currentInk;
-            var glyph=FunctionIconCatalog.Activity(settings,activity.Id,activity.Icon);
-            if(icon!=glyph||iconInk!=accent||highContrast!=contrast){icon=glyph;iconInk=accent;highContrast=contrast;Body.Children.RemoveAt(0);var symbol=Icons.Create(icon,joined?15:13,accent);symbol.VerticalAlignment=VerticalAlignment.Center;Body.Children.Insert(0,symbol);}
+            kind=MayBiActivityRegistry.Kind(activity.Id);
+            if(ReferenceEquals(accent,currentInk))accent=ContentSymbol.Tint(kind,currentInk);
+            var glyph=ContentSymbol.Glyph(settings,activity);
+            // The round capsule is too narrow for two rings.
+            if(!joined&&ContentSymbol.HoldsValue(glyph))glyph="settings-cpu";
+            if(icon!=glyph||iconInk!=accent||highContrast!=contrast){icon=glyph;iconInk=accent;highContrast=contrast;Body.Children.RemoveAt(0);var symbol=ContentSymbol.Create(icon,joined?15:13,accent);symbol.VerticalAlignment=VerticalAlignment.Center;if(joined)symbol.HorizontalAlignment=HorizontalAlignment.Left;Body.Children.Insert(0,symbol);}
+            Arrange();if(joined)value.MaxWidth=JoinedMaximum-4*SurfaceBorder.CapsuleShoulderPadding-(kind=="lyrics"?0:25);
             if(value.Text!=activity.Value)value.Text=activity.Value;if(detail.Text!=activity.Detail)detail.Text=activity.Detail;
             double opacity=neighbor?.8:1;if(Body.Opacity!=opacity)Body.Opacity=ProgressLine.Opacity=opacity;
             if(value.Foreground!=currentInk)value.Foreground=currentInk;if(detail.Foreground!=currentMuted)detail.Foreground=currentMuted;
@@ -282,7 +356,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         var appearance=(Accessibility.HighContrast,MayFinderAppearance.Ink,MayFinderAppearance.Muted);
         if(!force&&ReferenceEquals(publishedSnapshot,list)&&publishedSelection==activity.Id&&publishedAppearance==appearance&&(front.IsVisible||reel.IsVisible))return;
         publishedSnapshot=list;publishedSelection=activity.Id;publishedAppearance=appearance;if(app.DiagnosticMode)DiagnosticContentUpdates++;
-        frontContent.Update(activity);
+        frontContent.Update(activity);FitJoined();
         frontActions.Update(activity,true);
         string frontDescription=activity.Tooltip??activity.Detail;
         if(frontTitle!=activity.Title||frontValue!=activity.Value||frontCaption.Length==0||frontDetail!=frontDescription)
@@ -308,7 +382,7 @@ internal sealed class ActivityCapsuleSurface:IDisposable
         }
         var placement=PowerDropPlacement.Place(island,work,1);positioned=placement!=null;if(placement==null){observedVisibility=false;HideWindows();return;}
         var bounds=placement.Value.Bounds;double top=bounds.Y+(bounds.Height-36)/2;
-        var rest=joined?new Point(placement.Value.Left?island.Left+JoinedOverlap-JoinedWidth:island.Right-JoinedOverlap,island.Top):new Point(bounds.X,top);
+        var rest=joined?new Point(placement.Value.Left?island.Left+JoinedOverlap-frontContent.JoinedNeed():island.Right-JoinedOverlap,island.Top):new Point(bounds.X,top);
         var target=drag.Place(rest,work);
         if(front.Left!=target.X)front.Left=target.X;if(front.Top!=target.Y)front.Top=target.Y;
         // Island motion moves the owned window without republishing its content.

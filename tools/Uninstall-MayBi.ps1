@@ -1,7 +1,7 @@
 param([switch]$Quiet,[switch]$KeepData,[switch]$RemoveData)
 $ErrorActionPreference = 'Stop'
 
-function Get-NabyDataRoots([string]$LocalRoot, [string]$TempRoot) {
+function Get-MayBiDataRoots([string]$LocalRoot, [string]$TempRoot) {
     $local = [IO.Path]::GetFullPath($LocalRoot)
     $temp = [IO.Path]::GetFullPath($TempRoot)
     $roots = @('MayBi','MayBi-Updates') | ForEach-Object { Join-Path $local $_ }
@@ -20,7 +20,7 @@ function Get-NabyDataRoots([string]$LocalRoot, [string]$TempRoot) {
     return @($roots | ForEach-Object { [IO.Path]::GetFullPath($_) } | Select-Object -Unique)
 }
 
-function Get-NabyExplorerLauncher([string]$LocalRoot) {
+function Get-MayBiExplorerLauncher([string]$LocalRoot) {
     # A moved MayBi profile can be a junction. Inside it, both the dedicated
     # integration directory and its executable must be ordinary filesystem entries.
     $directory = Join-Path ([IO.Path]::GetFullPath($LocalRoot)) 'MayBi\ExplorerIntegration'
@@ -33,8 +33,8 @@ function Get-NabyExplorerLauncher([string]$LocalRoot) {
     }
 }
 
-function Remove-NabyExplorerLauncher([string]$LocalRoot) {
-    $launcher = Get-NabyExplorerLauncher $LocalRoot
+function Remove-MayBiExplorerLauncher([string]$LocalRoot) {
+    $launcher = Get-MayBiExplorerLauncher $LocalRoot
     if ($launcher) {
         $selection = Join-Path ([IO.Path]::GetDirectoryName($launcher)) 'MayBi.ExplorerSelection.exe'
         $companion = Get-Item -LiteralPath $selection -Force -ErrorAction SilentlyContinue
@@ -45,7 +45,7 @@ function Remove-NabyExplorerLauncher([string]$LocalRoot) {
     }
 }
 
-function Restore-NabyWindowsLook([string]$LocalRoot) {
+function Restore-MayBiWindowsLook([string]$LocalRoot) {
     # MayBi gives back the Windows cursors and hidden taskbars when it exits. When it had to be
     # stopped by force, its recovery records are still here, so the uninstaller puts both back.
     $data = Join-Path ([IO.Path]::GetFullPath($LocalRoot)) 'MayBi'
@@ -54,11 +54,11 @@ function Restore-NabyWindowsLook([string]$LocalRoot) {
     $needCursors = Test-Path -LiteralPath $cursorBackup -PathType Leaf
     $needTaskbars = Test-Path -LiteralPath $taskbarLease -PathType Leaf
     if (!$needCursors -and !$needTaskbars) { return }
-    if (-not ('NabyWindowsLook' -as [type])) {
+    if (-not ('MayBiWindowsLook' -as [type])) {
         Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
-public static class NabyWindowsLook {
+public static class MayBiWindowsLook {
     [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, IntPtr value, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);
@@ -85,17 +85,17 @@ public static class NabyWindowsLook {
                 elseif ($name -eq '') { Set-ItemProperty -LiteralPath $key -Name $target -Value ([string]$value) -Type String }
                 else { Set-ItemProperty -LiteralPath $key -Name $target -Value ([string]$value) -Type ExpandString }
             }
-            [void][NabyWindowsLook]::SystemParametersInfo(0x57, 0, [IntPtr]::Zero, 3)
+            [void][MayBiWindowsLook]::SystemParametersInfo(0x57, 0, [IntPtr]::Zero, 3)
             Remove-Item -LiteralPath $cursorBackup -Force
             Remove-Item -LiteralPath (Join-Path $data 'cursor-applied.txt') -Force -ErrorAction SilentlyContinue
         } catch { }
     }
     if ($needTaskbars) {
-        try { [NabyWindowsLook]::ShowTaskbars(); Remove-Item -LiteralPath $taskbarLease -Force } catch { }
+        try { [MayBiWindowsLook]::ShowTaskbars(); Remove-Item -LiteralPath $taskbarLease -Force } catch { }
     }
 }
 
-function Assert-NabyOwnedPath([string]$Path,[string]$Root) {
+function Assert-MayBiOwnedPath([string]$Path,[string]$Root) {
     $full = [IO.Path]::GetFullPath($Path)
     $base = [IO.Path]::GetFullPath($Root).TrimEnd('\','/')
     if ($base -eq [IO.Path]::GetPathRoot($base).TrimEnd('\','/') -or
@@ -115,21 +115,21 @@ function Assert-NabyOwnedPath([string]$Path,[string]$Root) {
     return $full
 }
 
-function New-NabyRemovalPlan([string[]]$Roots) {
+function New-MayBiRemovalPlan([string[]]$Roots) {
     $files = New-Object 'Collections.Generic.List[object]'
     $directories = New-Object 'Collections.Generic.List[object]'
     foreach ($root in $Roots) {
-        $full = Assert-NabyOwnedPath $root $root
+        $full = Assert-MayBiOwnedPath $root $root
         if (-not (Test-Path -LiteralPath $full)) { continue }
         if (-not (Test-Path -LiteralPath $full -PathType Container)) { throw "Expected an application folder: $full" }
         $pending = New-Object 'Collections.Generic.Stack[string]'
         $pending.Push($full)
         while ($pending.Count -gt 0) {
             $folder = $pending.Pop()
-            $null = Assert-NabyOwnedPath $folder $full
+            $null = Assert-MayBiOwnedPath $folder $full
             $directories.Add([pscustomobject]@{Path=$folder;Root=$full})
             foreach ($entry in Get-ChildItem -LiteralPath $folder -Force) {
-                $path = Assert-NabyOwnedPath $entry.FullName $full
+                $path = Assert-MayBiOwnedPath $entry.FullName $full
                 if ($entry.PSIsContainer) { $pending.Push($path) }
                 else { $files.Add([pscustomobject]@{Path=$path;Root=$full}) }
             }
@@ -138,27 +138,27 @@ function New-NabyRemovalPlan([string[]]$Roots) {
     return [pscustomobject]@{Files=$files.ToArray();Directories=@($directories.ToArray() | Sort-Object { $_.Path.Length } -Descending)}
 }
 
-function Remove-NabyPlannedData($Plan) {
+function Remove-MayBiPlannedData($Plan) {
     # Preflight the entire plan before the first mutation, then check each item again.
-    foreach ($entry in @($Plan.Files)+@($Plan.Directories)) { $null = Assert-NabyOwnedPath $entry.Path $entry.Root }
+    foreach ($entry in @($Plan.Files)+@($Plan.Directories)) { $null = Assert-MayBiOwnedPath $entry.Path $entry.Root }
     foreach ($entry in $Plan.Files) {
-        $path = Assert-NabyOwnedPath $entry.Path $entry.Root
+        $path = Assert-MayBiOwnedPath $entry.Path $entry.Root
         if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
     }
     foreach ($entry in $Plan.Directories) {
-        $path = Assert-NabyOwnedPath $entry.Path $entry.Root
+        $path = Assert-MayBiOwnedPath $entry.Path $entry.Root
         # A concurrent writer is an error; never recursively delete an unplanned item.
         if (Test-Path -LiteralPath $path -PathType Container) { [IO.Directory]::Delete($path,$false) }
     }
 }
 
-function Remove-NabySceneHost([string]$InstallRoot) {
+function Remove-MayBiSceneHost([string]$InstallRoot) {
     $directory = Join-Path $InstallRoot 'SceneHost'
     $manifest = Join-Path $directory '.maybi-scene-host'
     if (!(Test-Path -LiteralPath $manifest -PathType Leaf)) { return }
-    $null = Assert-NabyOwnedPath $manifest $directory
+    $null = Assert-MayBiOwnedPath $manifest $directory
     $files = @(Get-Content -LiteralPath $manifest -Encoding UTF8 | Where-Object { $_ } | ForEach-Object {
-        Assert-NabyOwnedPath (Join-Path $directory $_) $directory
+        Assert-MayBiOwnedPath (Join-Path $directory $_) $directory
     })
     $folders = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($path in $files) {
@@ -170,16 +170,16 @@ function Remove-NabySceneHost([string]$InstallRoot) {
         }
     }
     foreach ($path in $files + $manifest) {
-        $null = Assert-NabyOwnedPath $path $directory
+        $null = Assert-MayBiOwnedPath $path $directory
         if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
     }
     foreach ($folder in @($folders | Sort-Object Length -Descending) + $directory) {
-        $null = Assert-NabyOwnedPath $folder $directory
+        $null = Assert-MayBiOwnedPath $folder $directory
         if ((Test-Path -LiteralPath $folder -PathType Container) -and !(Get-ChildItem -LiteralPath $folder -Force)) { [IO.Directory]::Delete($folder) }
     }
 }
 
-function Remove-NabySavedKeys {
+function Remove-MayBiSavedKeys {
     if (-not ('MayBiUninstallCredentials' -as [type])) {
         Add-Type -TypeDefinition @'
 using System;
@@ -216,7 +216,7 @@ public static class MayBiUninstallCredentials {
     [MayBiUninstallCredentials]::Remove()
 }
 
-function New-NabyUninstallDialog([bool]$RemoveAll) {
+function New-MayBiUninstallDialog([bool]$RemoveAll) {
     Add-Type -AssemblyName System.Windows.Forms
     [Windows.Forms.Application]::EnableVisualStyles()
     $form = New-Object Windows.Forms.Form
@@ -233,32 +233,32 @@ function New-NabyUninstallDialog([bool]$RemoveAll) {
     return $form
 }
 
-function Invoke-NabyUninstall {
+function Invoke-MayBiUninstall {
     if ($KeepData -and $RemoveData) { throw 'Choose either KeepData or RemoveData.' }
     $removeAll = [bool]$RemoveData
     $islandTarget = [IO.Path]::GetFullPath($PSScriptRoot)
     $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MayBi'
     $registered = (Get-ItemProperty -LiteralPath $uninstallKey -Name InstallLocation -ErrorAction Stop).InstallLocation
     if ($islandTarget -ne [IO.Path]::GetFullPath($registered)) { throw 'Invalid uninstaller location.' }
-    $null = Assert-NabyOwnedPath $islandTarget $islandTarget
+    $null = Assert-MayBiOwnedPath $islandTarget $islandTarget
     if (-not $Quiet) {
-        $form=New-NabyUninstallDialog $removeAll
+        $form=New-MayBiUninstallDialog $removeAll
         try { if ($form.ShowDialog() -ne 'OK') { return };$removeAll=$form.Tag.Checked } finally { $form.Dispose() }
     }
     $local=[Environment]::GetFolderPath('LocalApplicationData')
     $roots=@()
     if ($removeAll) {
-        $roots=Get-NabyDataRoots $local ([IO.Path]::GetTempPath())
+        $roots=Get-MayBiDataRoots $local ([IO.Path]::GetTempPath())
         # A linked profile is outside the scope of removal, even if its files
         # otherwise look like MayBi data.
-        foreach ($root in $roots) { $null=Assert-NabyOwnedPath $root $root }
+        foreach ($root in $roots) { $null=Assert-MayBiOwnedPath $root $root }
     }
     $appExe=Join-Path $islandTarget 'MayBi.exe'
     $routingKey='HKCU:\Software\MayBi\ExplorerRouting'
     $hasExplorerBackup=(Test-Path -LiteralPath $routingKey) -and
         $null -ne (Get-ItemProperty -LiteralPath $routingKey -ErrorAction Stop).Transaction
     $appExists=Test-Path -LiteralPath $appExe -PathType Leaf
-    $restoreExecutable=Get-NabyExplorerLauncher $local
+    $restoreExecutable=Get-MayBiExplorerLauncher $local
     if (!$restoreExecutable -and $appExists) { $restoreExecutable=$appExe }
     if (!$restoreExecutable -and $hasExplorerBackup) {
         throw 'MayBi.exe is missing and File Explorer recovery data is present. Reinstall MayBi into this folder, then retry uninstalling to restore the previous Explorer registration safely.'
@@ -281,7 +281,7 @@ function Invoke-NabyUninstall {
             catch { if (-not $process.HasExited) { throw } }
         }
     }
-    Restore-NabyWindowsLook $local
+    Restore-MayBiWindowsLook $local
     if ($appExists) {
         $removeSteam=Start-Process -FilePath $appExe -ArgumentList '--remove-steam-explorer-registration' -WindowStyle Hidden -Wait -PassThru
         if ($removeSteam.ExitCode -ne 0) { throw 'MayBi could not remove its Steam Explorer registration. Retry before uninstalling.' }
@@ -289,11 +289,11 @@ function Invoke-NabyUninstall {
         if ($removeMedia.ExitCode -ne 0) { throw 'MayBi could not remove its media registration. Retry before uninstalling.' }
     }
     if ($removeAll) {
-        $plan=New-NabyRemovalPlan $roots
-        Remove-NabySavedKeys
-        Remove-NabyPlannedData $plan
+        $plan=New-MayBiRemovalPlan $roots
+        Remove-MayBiSavedKeys
+        Remove-MayBiPlannedData $plan
     }
-    else { Remove-NabyExplorerLauncher $local }
+    else { Remove-MayBiExplorerLauncher $local }
     $startupKey='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
     foreach ($name in @('MayBi')) {
         $value=(Get-ItemProperty -LiteralPath $startupKey -Name $name -ErrorAction SilentlyContinue).$name
@@ -336,9 +336,9 @@ function Invoke-NabyUninstall {
             finally { [Runtime.InteropServices.Marshal]::FinalReleaseComObject($link) | Out-Null }
         }
     } finally { [Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) | Out-Null }
-    Remove-NabySceneHost $islandTarget
+    Remove-MayBiSceneHost $islandTarget
     foreach ($name in @('MayBi.exe','MayBi.UI.exe','MayBi.Core.exe','MayBi.ico','Uninstall.ps1','LICENSE','START-SHELL-APACHE-LICENSE.txt','EVERYTHING-ES-LICENSE.txt','LUCIDE-LICENSE.txt','FLUENT-ICONS-LICENSE.txt','CURSOR-SETS-LICENSES.txt','MANROPE-OFL.txt','INTER-OFL.txt','NAudio-LICENSE.txt','System.Speech-LICENSE.txt','DOTNET-LICENSE.txt','DOTNET-ThirdPartyNotices.txt','ROMAJI-ThirdPartyNotices.txt','LYRICS-LANGUAGE-LICENSE.txt','WINGET-INDEX-LICENSE.txt','FILES-SHELL-SELECTION-LICENSE.txt','ScreenRecorderLib-LICENSE.txt','QRCoder-LICENSE.txt','ZXing.Net-LICENSE.txt','WEBVIEW2-LICENSE.txt','WEBVIEW2-NOTICE.txt','STEAM-GAMES-IN-EXPLORER-LICENSE.txt','MACOS-MINIMIZE-ANIMATION-LICENSE.txt','FILE-OPERATION-STYLER-GPL-3.0.txt','MayBi.FileOperationPreview-1.5.0-source.zip','WINDOWS-11-SETTINGS-STYLER-GPL-3.0.txt','MayBi.NativeSettingsStyler-1.2.1-source.zip','NATIVE-ThirdPartyNotices.txt','FFmpeg-NOTICE.txt','RUST-Library-COPYRIGHT.html','SceneHost-install-error.txt')) {
-        $path=Assert-NabyOwnedPath (Join-Path $islandTarget $name) $islandTarget
+        $path=Assert-MayBiOwnedPath (Join-Path $islandTarget $name) $islandTarget
         if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
     }
     if ((Test-Path -LiteralPath $islandTarget -PathType Container) -and -not (Get-ChildItem -LiteralPath $islandTarget -Force | Select-Object -First 1)) { [IO.Directory]::Delete($islandTarget,$false) }
@@ -348,7 +348,7 @@ function Invoke-NabyUninstall {
 
 # Dot-source only exposes helpers for isolated fixture tests; no Registry or credential changes.
 if ($MyInvocation.InvocationName -eq '.') { return }
-try { Invoke-NabyUninstall }
+try { Invoke-MayBiUninstall }
 catch {
     if (-not $Quiet) { Add-Type -AssemblyName System.Windows.Forms;[Windows.Forms.MessageBox]::Show(('Uninstall could not finish. '+$_.Exception.Message),'MayBi') | Out-Null }
     else { [Console]::Error.WriteLine($_.Exception.Message) }

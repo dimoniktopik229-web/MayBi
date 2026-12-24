@@ -19,7 +19,7 @@
     <Product>MayBi</Product>
     <Company>MayBi</Company>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/BillyNabil/nabyscape</RepositoryUrl>
+    <RepositoryUrl>https://github.com/dimoniktopik229-web/MayBi</RepositoryUrl>
     <!-- WPF owns DPI awareness; WinForms is used only for Screen and NotifyIcon. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <StartupObject>MayBi.App</StartupObject>  </PropertyGroup>
@@ -37,7 +37,6 @@
     <PackageReference Include="Lucene.Net.Analysis.Kuromoji" Version="4.8.0-beta00018" />
     <PackageReference Include="NTextCat" Version="0.3.65" />
     <Resource Include="Assets\island.ico" />
-    <Resource Include="Assets\naby-chrome.png" />
     <Resource Include="Assets\Spark\*.png" />
     <Resource Include="Assets\VisualPreviews\*.png;Assets\VisualPreviews\coast.jpg" />
     <Resource Include="Assets\SettingsIllustrations\*.jpg" />
