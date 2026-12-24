@@ -164,10 +164,12 @@ internal static class MayDockMenuLook
         var menu=new ContextMenu();ContextMenuMaterial.SetDock(menu,true);menu.Style=Get("MayDockMenu");
         if(width!=Width)menu.Width=width+MayDockMenuShadow.Space.Left+MayDockMenuShadow.Space.Right;return menu;
     }
-    // A card is one block: the row scroll bar would take its right edge, and its words use the font of the mockups.
+    // The approved dock, Start and window mockups are set in Manrope; the island, its capsules and notices in Inter.
+    internal static readonly System.Windows.Media.FontFamily CardFont=new(new Uri("pack://application:,,,/"),"./Assets/Fonts/#Manrope, Segoe UI Variable Display, Segoe UI");
+    // A card is one block: only a hidden scroll bar gives its gutter back to the card.
     internal static ContextMenu CardMenu()
     {
-        var menu=Menu();ScrollViewer.SetVerticalScrollBarVisibility(menu,ScrollBarVisibility.Disabled);menu.FontFamily=IslandMockupStyle.Font;return menu;
+        var menu=Menu();ScrollViewer.SetVerticalScrollBarVisibility(menu,ScrollBarVisibility.Hidden);menu.FontFamily=CardFont;return menu;
     }
     private static TextBlock Label(string text)=>new(){Text=text,TextTrimming=TextTrimming.CharacterEllipsis};
     private static void Dock(MenuItem item){ContextMenuMaterial.SetDock(item,true);item.Style=Get("MayDockMenuItem");}
