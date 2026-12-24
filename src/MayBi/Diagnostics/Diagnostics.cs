@@ -205,6 +205,7 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--context-menu-material-only")){await ContextMenuMaterialDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--dock-menu-only")){await MayDockMenuDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--quick-menu-only")){await QuickMenuDiagnostics.Run(app,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--spark-desktop-only")){await SparkDesktopWalkDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--corner-start-only")){await CornerStartDiagnostics.Run(app,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--russian-ui-only")){await RussianUiDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--lyrics-language-live-only")){await LyricsPopoverDiagnostics.RunLanguageLive(app,directory);return;}
@@ -284,6 +285,7 @@ internal static class Diagnostics
             if(diagnosticArguments.Contains("--run-dialog-only")){await RunDialogDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--start-expedition-only")){await StartExpeditionDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--island-spark-walk-only")){await IslandSparkWalkDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--spark-desktop-video")){await SparkDesktopVideoDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--pet-animation-preview-only")){await PetAnimationPreviewDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--power-drop-only")){await PowerCountdownDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--start-accessibility-stress")){await StartAccessibilityStress.Run(app,directory,Check);return;}

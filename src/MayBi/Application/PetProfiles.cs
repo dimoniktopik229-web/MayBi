@@ -61,7 +61,7 @@ public sealed partial class Settings
     internal void ResetCurrentPetPreferences()
     {
         SetPetPreferences(new());
-        if(PetCharacter=="Spark"){PetSparkFollowPointer=PetSparkIdleMotion=PetEyesFollowEvents=PetScreenCounts=true;ResetSparkAccessories();}
+        if(PetCharacter=="Spark"){PetSparkFollowPointer=PetSparkIdleMotion=PetEyesFollowEvents=PetScreenCounts=true;PetSparkWalks=false;ResetSparkAccessories();}
     }
 
     internal Settings CopyForPetPreview()

@@ -1,0 +1,108 @@
+name: Spark desktop video
+
+# Records the real app on the runner's desktop: Spark hops out of the island,
+# sits on a Notepad window, holds on while it is dragged, walks on the dock,
+# is called home by a click and hides for a fullscreen window. For design review.
+on:
+  pull_request:
+    paths:
+      - 'src/MayBi/UI/Island/IslandSparkDesktop.cs'
+      - 'src/MayBi/UI/Island/SparkDesktopWindow.cs'
+      - 'src/MayBi/Features/Assistant/SparkDesktopWalk.cs'
+      - 'src/MayBi/Diagnostics/SparkDesktopVideoDiagnostics.cs'
+      - '.github/workflows/spark-desktop-video.yml'
+
+concurrency:
+  group: spark-desktop-video-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  video:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build without tests
+        shell: pwsh
+        run: ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Use a full HD desktop
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+      - name: Turn on window animations and clear the desktop
+        shell: pwsh
+        run: |
+          Add-Type -Namespace Win -Name Spi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, IntPtr value, uint flags);'
+          # SPI_SETCLIENTAREAANIMATION: MayBi follows the Windows animation setting, which is off on build machines.
+          [Win.Spi]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3)
+          # SPI_SETDRAGFULLWINDOWS: windows move with their contents while dragged, as on a normal PC.
+          [Win.Spi]::SystemParametersInfo(0x0025, 1, [IntPtr]::Zero, 3)
+          # The build image can leave a "System Properties" notice about the paging file on screen.
+          Add-Type -Namespace Win -Name Wnd -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);'
+          for ($i = 0; $i -lt 5; $i++) { $h = [Win.Wnd]::FindWindow($null, 'System Properties'); if ($h -eq [IntPtr]::Zero) { break }; [Win.Wnd]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null; Start-Sleep -Milliseconds 300 }
+      - name: Install FFmpeg
+        shell: pwsh
+        run: choco install ffmpeg -y --no-progress
+      - name: Record Spark on the desktop
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'video'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $ffmpeg = (Get-Command ffmpeg).Source
+          $raw = Join-Path $out 'raw.mkv'
+          $recStart = (Get-Date).ToUniversalTime()
+          $rec = Start-Process -WindowStyle Hidden -FilePath $ffmpeg -ArgumentList @('-y','-f','gdigrab','-framerate','30','-draw_mouse','1','-i','desktop','-c:v','libx264','-preset','ultrafast','-crf','18','-pix_fmt','yuv420p',('"' + $raw + '"')) -PassThru -RedirectStandardError (Join-Path $out 'ffmpeg-record.txt')
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          Start-Sleep -Seconds 2
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--spark-desktop-video') -PassThru
+          if (-not $p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force }
+          Write-Output "exit: $($p.ExitCode)"
+          Start-Sleep -Seconds 2
+          Stop-Process -Id $rec.Id -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          $span = Get-Content (Join-Path $out 'spark-desktop-video-span.txt') -ErrorAction SilentlyContinue
+          $cut = @()
+          if ($span.Count -ge 2) {
+            $from = ([datetime]::Parse($span[0], $null, 'RoundtripKind') - $recStart).TotalSeconds - 1
+            $to = ([datetime]::Parse($span[1], $null, 'RoundtripKind') - $recStart).TotalSeconds + 0.5
+            $cut = @('-ss', [Math]::Max(0, $from).ToString('0.00', [Globalization.CultureInfo]::InvariantCulture), '-to', $to.ToString('0.00', [Globalization.CultureInfo]::InvariantCulture))
+            Write-Output "cut: $($cut -join ' ')"
+          }
+          & $ffmpeg -y -loglevel error @cut -i $raw -c:v libx264 -preset slow -crf 27 -pix_fmt yuv420p -movflags +faststart -an (Join-Path $out 'spark-walks.mp4')
+          Get-ChildItem -Path $out | ForEach-Object { Write-Output "$($_.Name) $($_.Length)" }
+          Get-Content (Join-Path $out 'spark-desktop-video-timeline.txt') -ErrorAction SilentlyContinue
+          Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 40
+          Get-Content (Join-Path $out 'ffmpeg-record.txt') -ErrorAction SilentlyContinue | Select-Object -Last 8
+      # The same video as text in the log, for reviewers whose network can reach the log but not artifact storage.
+      - name: Print the video into the log
+        if: always()
+        shell: pwsh
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'video/spark-walks.mp4'
+          if (Test-Path $file) {
+            $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file))
+            Write-Output "PREVIEW-BEGIN spark-walks.mp4"
+            for ($i = 0; $i -lt $text.Length; $i += 3000) { Write-Output ("PREVIEW|" + $text.Substring($i, [Math]::Min(3000, $text.Length - $i))) }
+            Write-Output "PREVIEW-END spark-walks.mp4"
+          }
+      - name: Upload the video
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: spark-desktop-video
+          path: |
+            ${{ runner.temp }}/video/spark-walks.mp4
+            ${{ runner.temp }}/video/*.txt
+          retention-days: 14
