@@ -169,6 +169,8 @@ internal static class SettingsControlsAudit
             app.Settings.CustomIslandWidgets=[new(){Name="Компьютер",Blocks=["cpu","ram","gpu"],Background="Dark",MetricFill=true}];
             app.ChangeSettings();
             var searched=Open();
+            // Without a wallpaper engine the Wallpapers page is one line of text, with nothing to land on.
+            using var walls=new WallpaperPageScenario(app,searched,directory);
             var results=new List<string>{"title\tcategory\tsection\tcontrol\tresult"};
             try
             {
@@ -179,7 +181,7 @@ internal static class SettingsControlsAudit
                     {
                         searched.OpenSettingsSearchResult(item);await Task.Delay(250);searched.UpdateLayout();
                         // Every result must land on its own row; a whole page or section counts only when nothing narrower was asked for.
-                        bool section=item.Section.Length==0||Diagnostics.Descendants(searched).OfType<Border>().Any(b=>b.Tag as string==item.Section&&b.IsVisible);
+                        bool section=item.Section.Length==0||searched.SearchTarget?.IsVisible==true||Diagnostics.Descendants(searched).OfType<Border>().Any(b=>b.Tag as string==item.Section&&b.IsVisible);
                         result=item.Control.StartsWith("open-tool:",StringComparison.Ordinal)?"opens the tool"
                             :item.Control.Length==0?section?"page":"page without the section"
                             :searched.SearchTarget?.IsVisible==true?"ok":section?"section only":"missing";

@@ -401,7 +401,15 @@ public sealed partial class SettingsWindow
     {
         ["appearance-row:petColor"]="appearance-row:character",["appearance-row:hat"]="appearance-row:character",["appearance-row:sparkAccessory"]="appearance-row:sparkWardrobe",
         ["Custom light color"]="Light color source",["Second light color"]="Light color source",
-        ["layout-row:top"]="layout-row:placement",["layout-row:floatingTop"]="layout-row:edge",["layout-row:privacyMic"]="layout-row:privacy"
+        ["layout-row:top"]="layout-row:placement",["layout-row:floatingTop"]="layout-row:edge",["layout-row:privacyMic"]="layout-row:privacy",
+        ["Left capsule height"]="Right capsule height",["Default left capsule size"]="Right capsule height",["Default right capsule size"]="Right capsule height",
+        ["Configure automatic hiding"]="Reset monitoring positions",["Automatically hide the left capsule"]="Automatically hide MayFinder controls",
+        ["Display to configure"]="Independent panels on every display",["Show titles on hover"]="Show window titles in stage",
+        ["Chat model"]="Chat provider",["Image input"]="Chat provider",["Speech connection"]="Installed speech models",["Custom WAV file"]="Completion tone",
+        ["general-control:backupScope"]="general-control:exportAll",["general-control:exportPart"]="general-control:exportAll",
+        ["general-control:report"]="general-control:refresh",["general-control:about"]="general-control:compatibility",
+        // Nothing to press while no program has a rule of its own: the card itself is the place.
+        ["Reset all MayStage app rules"]=""
     };
     private const string OpenToolPrefix="open-tool:";
 
@@ -416,6 +424,15 @@ public sealed partial class SettingsWindow
             return;
         }
         item=ResolveWindowsIntegrationRoute(item);
+        // Sections that the new pages lay out under other names.
+        if(item.Control.Length==0)item=(item.Category,item.Section) switch
+        {
+            (IslandPetCategory,"Pet appearance")=>item with{Control="appearance-row:character"},
+            ("Content","Individual tools")=>item with{Section="Enabled widgets & order"},
+            ("ActivityCapsules","Activity capsules")=>item with{Section="General"},
+            ("MayStage","Independent displays")=>item with{Control="Independent panels on every display"},
+            _=>item
+        };
         if(item.Category=="MayDock")item=item with {Control=item.Control switch
         {
             "Separate running applications" or "Show running applications" or "MayDockSeparateRunning" or "MayDockShowRunning"=>"Running applications",
@@ -434,6 +451,11 @@ public sealed partial class SettingsWindow
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded,()=>
         {
             if(revision!=navigationRevision||current!=item.Category)return;
+            // "Simple / All" stands in the header, not on a page.
+            if(item.Section=="Settings detail level"&&detailSwitch!=null)
+            {
+                SearchTarget=detailSwitch;detailSwitch.Focus();SetSaveFeedback(Localization.Text("Opened · ")+Localization.Text(item.Title));return;
+            }
             if(item.Category=="WidgetBuilder")revealWidgetBuilderTarget?.Invoke(item.Control);
             var section=SettingTree(page).OfType<Border>().FirstOrDefault(b=>b.Tag as string==item.Section);
             if(current=="MayDock")RevealDockTab(item.Section,null);
@@ -486,9 +508,16 @@ public sealed partial class SettingsWindow
                     && illustratedPreviewId!=item.Control[generalPreviewPrefix.Length..])
                     button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             }
-            else if(section!=null){foreach(var parent in SettingTree(page).OfType<Expander>().Where(e=>SettingTree(e).Contains(section)))parent.IsExpanded=true;page.UpdateLayout();section.BringIntoView();ConfigurePreviewForSection(item.Section);RefreshPreview();}
+            else if(section!=null){foreach(var parent in SettingTree(page).OfType<Expander>().Where(e=>SettingTree(e).Contains(section)))parent.IsExpanded=true;page.UpdateLayout();section.BringIntoView();ConfigurePreviewForSection(item.Section);RefreshPreview();if(item.Control.Length==0)SearchTarget=section;}
             UpdateLayout();
-            if(SearchTarget?.IsVisible!=true&&SearchFallbacks.TryGetValue(item.Control,out var instead))OpenSettingsSearchResult(item with{Control=instead});
+            if(SearchTarget?.IsVisible==true||item.Control.Length==0)return;
+            // The control is kept hidden behind picture tiles or plain rows: what carries its name is shown.
+            if(FindNamedSetting(item) is {IsVisible:true} named){ExpandAround(named);SearchTarget=named;named.BringIntoView();}
+            else if(SearchFallbacks.TryGetValue(item.Control,out var instead))
+            {
+                if(instead.Length>0)OpenSettingsSearchResult(item with{Control=instead});
+                else if(section!=null){SearchTarget=section;section.BringIntoView();}
+            }
         });
     }
 
@@ -503,6 +532,8 @@ public sealed partial class SettingsWindow
     {
         string name=Localization.Text(item.Control),title=Localization.Text(item.Title);
         var all=SettingTree(page).OfType<FrameworkElement>().Where(e=>e.Visibility==Visibility.Visible).ToArray();
+        // One that is on screen wins over a namesake waiting on another tab.
+        all=all.OrderByDescending(e=>e.IsVisible).ToArray();
         return all.FirstOrDefault(e=>AutomationProperties.GetName(e)==name||AutomationProperties.GetName(e)==title)
             ??all.OfType<TextBlock>().FirstOrDefault(t=>t.Text==name||t.Text==title);
     }
