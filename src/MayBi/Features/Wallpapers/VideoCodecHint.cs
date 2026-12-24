@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace MayBi;
@@ -10,8 +11,8 @@ internal static class VideoCodecHint
 {
     private const int Limit=4*1024*1024;
 
-    internal static Exception Failure(string path,Exception? error)=>
-        Extension(path) is {} missing?new InvalidOperationException(Localization.Format("Windows can’t show this video ({0}). Install “{1}” from Microsoft Store and start the wallpaper again.",missing.Codec,missing.Name),error)
+    internal static Exception Failure(string path,Exception? error,Func<string,bool>? installed=null)=>
+        Extension(path) is {} missing&&!(installed??Installed)(missing.Codec)?new InvalidOperationException(Localization.Format("Windows can’t show this video ({0}). Install “{1}” from Microsoft Store and start the wallpaper again.",missing.Codec,missing.Name),error)
         :error??new InvalidOperationException(Localization.Text("Windows could not decode this video."));
 
     // The Microsoft Store extension this video needs, or null when Windows has the codec from the start or the file is unknown.
@@ -60,6 +61,24 @@ internal static class VideoCodecHint
         return null;
     }
     private static readonly (string,string)? Hevc=("H.265","HEVC Video Extensions"),Av1=("AV1","AV1 Video Extension"),Vp9=("VP9","VP9 Video Extensions");
+    // Whether Windows has a decoder for it. When Windows doesn't say, it counts as missing: the file did not play.
+    private static bool Installed(string codec)
+    {
+        // The format names of Media Foundation: HEVC, AV01, VP90.
+        var format=new MediaType{Major=Format(0x73646976),Sub=Format(codec switch{"H.265"=>0x43564548u,"AV1"=>0x31305641u,_=>0x30395056u})};
+        IntPtr found=IntPtr.Zero;
+        try
+        {
+            if(MFTEnumEx(new("d6c02d4b-6833-45b4-971a-05a4b04bab91"),0x3F,ref format,IntPtr.Zero,out found,out int count)<0)return false;
+            for(int i=0;i<count;i++)Marshal.Release(Marshal.ReadIntPtr(found,i*IntPtr.Size));
+            return count>0;
+        }
+        catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException){return false;}
+        finally{Marshal.FreeCoTaskMem(found);}
+    }
+    private static Guid Format(uint code)=>new(code,0,0x10,0x80,0,0,0xAA,0,0x38,0x9B,0x71);
+    [StructLayout(LayoutKind.Sequential)]private struct MediaType{internal Guid Major,Sub;}
+    [DllImport("mfplat.dll")]private static extern int MFTEnumEx(Guid category,uint flags,ref MediaType input,IntPtr output,out IntPtr activates,out int count);
     private static bool Has(ReadOnlySpan<byte> text,string value)=>text.IndexOf(Encoding.ASCII.GetBytes(value))>=0;
     private static long Number(byte[] data,int at)=>(long)data[at]<<24|(long)data[at+1]<<16|(long)data[at+2]<<8|data[at+3];
     private static byte[] Read(Stream file,long at,int count)

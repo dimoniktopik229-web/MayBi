@@ -23,7 +23,9 @@ internal static class FullscreenForeground
         return Covers(name.ToString(),rect,info.Monitor,titled&&IsZoomed(window));
     }
     internal static bool Covers(string type,Bounds window,Bounds display,bool maximizedWithTitle)=>!maximizedWithTitle&&
-        type is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")&&
+        type is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or
+            // Task View, Alt+Tab, Start and search also cover the display. Store apps stand in ApplicationFrameWindow.
+            "XamlExplorerHostIslandWindow" or "MultitaskingViewFrame" or "TaskSwitcherWnd" or "ForegroundStaging" or "Windows.UI.Core.CoreWindow")&&
         window.Left<=display.Left&&window.Top<=display.Top&&window.Right>=display.Right&&window.Bottom>=display.Bottom;
 
     [StructLayout(LayoutKind.Sequential)]internal struct Bounds{internal int Left,Top,Right,Bottom;}

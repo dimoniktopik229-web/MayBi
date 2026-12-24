@@ -245,6 +245,7 @@ internal static class WallpaperRenderTests
             Assert(FullscreenForeground.Covers("UnityWndClass",display,display,false),"A game over the display is full screen.");
             Assert(!FullscreenForeground.Covers("Chrome_WidgetWin_1",browser,display,true),"A maximized window with a title bar is not.");
             Assert(!FullscreenForeground.Covers("WorkerW",display,display,false)&&!FullscreenForeground.Covers("Shell_TrayWnd",display,display,false),"The desktop is not.");
+            Assert(!FullscreenForeground.Covers("XamlExplorerHostIslandWindow",display,display,false)&&FullscreenForeground.Covers("ApplicationFrameWindow",display,display,false),"Task View is not, a store app is.");
             Assert(!FullscreenForeground.Covers("Notepad",new(){Left=0,Top=0,Right=1920,Bottom=1040},display,false),"A window above the taskbar is not.");
         });
         test("A video wallpaper names the codec Windows is missing",()=>
@@ -262,6 +263,14 @@ internal static class WallpaperRenderTests
             Assert(Name(type.Concat(Box("moov",Track("avc1"),Track("mp4a"))).Concat(picture).ToArray())==null,"H.264 needs nothing.");
             byte[] web=new byte[]{0x1A,0x45,0xDF,0xA3}.Concat(new byte[60]).Concat(System.Text.Encoding.ASCII.GetBytes("V_VP9")).ToArray();
             Assert(Name(web)=="VP9 Video Extensions"&&Name(new byte[5])==null&&Name(new byte[400])==null&&VideoCodecHint.Extension(@"Z:\missing.mp4")==null,"WebM or a damaged file was read wrong.");
+            // With the codec in place the real error stays, whatever it is.
+            var broken=new InvalidOperationException("broken");string clip=Path.GetTempFileName();
+            try
+            {
+                File.WriteAllBytes(clip,web);
+                Assert(ReferenceEquals(VideoCodecHint.Failure(clip,broken,_=>true),broken)&&VideoCodecHint.Failure(clip,broken,_=>false).InnerException==broken,"An installed codec was suggested again.");
+            }
+            finally{File.Delete(clip);}
         });
         test("Wallpaper static corrections use a cached bounded image and preserve the original bytes",()=>
         {
