@@ -123,7 +123,7 @@ public sealed partial class SettingsWindow
             foreach(var item in settings.CustomIslandWidgets)
             {
                 var widget=item;
-                var tile=PetTile(WidgetPicture(settings,widget,104,widget.Enabled?1:.45),BuilderWidgetName(widget),"",ReferenceEquals(widget,InView()),()=>{making=false;Open(widget,1);},captionLeft:true);
+                var tile=PetTile(WidgetPicture(settings,widget,104,widget.Enabled?1:.45),BuilderWidgetName(widget)," ",ReferenceEquals(widget,InView()),()=>{making=false;Open(widget,1);},captionLeft:true);
                 ((TextBlock)((StackPanel)tile.Content).Children[2]).Text=widget.Enabled?Localization.Format("On screen {0}",ScreenNumber(settings,widget)):Localization.Text("Hidden¦widget");
                 AutomationProperties.SetAutomationId(tile,"widget-builder-select:"+widget.Id);
                 library.Children.Add(tile);
