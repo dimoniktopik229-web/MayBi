@@ -138,6 +138,7 @@ internal static class PreferenceReset
             {
                 var defaultProfile=new MayDockDisplayProfile();
                 foreach(var property in properties)property.SetValue(profile,property.GetValue(defaultProfile));
+                if(category is null or "MayStage"){profile.MayStageOrder=null;profile.MayStageCompactStack=null;profile.MayStageMiddleClick=null;}
             }
         }
         candidate.Normalize();

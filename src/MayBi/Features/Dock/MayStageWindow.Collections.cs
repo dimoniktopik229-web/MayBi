@@ -43,7 +43,7 @@ internal sealed partial class MayStageWindow
             {expandedCollections.Add(pendingCollection);Rebuild();}
             else if(!IsMouseOver&&expandedCollections.Count>0){expandedCollections.Clear();Rebuild();}
         };
-        MouseLeave+=(_,_)=>{if(app.Settings.MayStageCompactStack){pendingCollection="";collectionHover.Stop();collectionHover.Start();}};
+        MouseLeave+=(_,_)=>{if(MayStagePolicy.Stacks(app.Settings,SurfaceSettings)){pendingCollection="";collectionHover.Stop();collectionHover.Start();}};
     }
     private DockWindow[] PresentCollections(DockWindow[] windows)
     {
@@ -57,7 +57,7 @@ internal sealed partial class MayStageWindow
         }
         return result.ToArray();
     }
-    private bool IsCollapsed(StageWindowCollection group)=>app.Settings.MayStageCompactStack&&group.Windows.Length>1&&!expandedCollections.Contains(group.Id);
+    private bool IsCollapsed(StageWindowCollection group)=>MayStagePolicy.Stacks(app.Settings,SurfaceSettings)&&group.Windows.Length>1&&!expandedCollections.Contains(group.Id);
     private bool Collapsed(DockWindow window)=>collections.TryGetValue(window.Handle,out var group)&&IsCollapsed(group);
     private StageWindowCollection? VisibleCollection(DockWindow window)
         =>collections.TryGetValue(window.Handle,out var group)&&(group.Manual||group.Windows.Length>1)&&!IsCollapsed(group)?group:null;
@@ -75,7 +75,7 @@ internal sealed partial class MayStageWindow
     }
     private void HoverCollection(DockWindow window)
     {
-        if(!app.Settings.MayStageCompactStack||!Collapsed(window)||collectionHover==null||Dragging||Pressing)return;
+        if(!MayStagePolicy.Stacks(app.Settings,SurfaceSettings)||!Collapsed(window)||collectionHover==null||Dragging||Pressing)return;
         pendingCollection=collections[window.Handle].Id;collectionHover.Stop();collectionHover.Start();
     }
     private static Point ClientPoint(IntPtr position)
@@ -203,7 +203,7 @@ internal sealed partial class MayStageWindow
         }
         if(collections.TryGetValue(window.Handle,out var collection)&&(collection.Manual||collection.Windows.Length>1))
         {
-            if(app.Settings.MayStageCompactStack&&collection.Windows.Length>1)
+            if(MayStagePolicy.Stacks(app.Settings,SurfaceSettings)&&collection.Windows.Length>1)
                 Item(Collapsed(window)?"Expand Stage group":"Collapse Stage group",()=>
                 {if(!expandedCollections.Remove(collection.Id))expandedCollections.Add(collection.Id);Rebuild();});
             if(collection.Manual&&app.Settings.MayStageGroups.FirstOrDefault(g=>g.Id==collection.Id) is {} group)
