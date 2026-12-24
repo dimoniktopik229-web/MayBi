@@ -51,6 +51,20 @@ internal static class SparkDesktopVideoDiagnostics
         void Say(string text){caption.Text=text;Note("caption: "+text);}
 
         Process? notepad=null;MayDockCoordinator? dock=null;
+        bool watching=true;
+        // Every phase change goes into the timeline, so the video can be checked against it.
+        async Task Watch()
+        {
+            string last="";
+            while(watching)
+            {
+                string phase=island.SparkDesktopPhase;
+                if(phase!=last){Note("phase "+phase);last=phase;}
+                await Task.Delay(30);
+            }
+        }
+        var watcher=Watch();
+        var started=DateTime.UtcNow;
         try
         {
             captionWindow.Show();
@@ -107,10 +121,10 @@ internal static class SparkDesktopVideoDiagnostics
             await Task.Delay(1200);
             var head=island.DiagnosticSparkDesktopHome;
             Note($"head {head}");
-            if(head is Point dot){await Glide((int)dot.X,(int)dot.Y,700);Input.Click();}
+            if(head is Point dot){await Glide((int)dot.X,(int)dot.Y,600);Input.Click();await Task.Delay(150);Input.Move(nx+nw/2,ny+nh+120);}
             await WaitFor(()=>island.SparkDesktopPhase=="home",4000);
             check("A click on the island head calls Spark home",island.SparkDesktopPhase=="home");
-            await Task.Delay(1800);
+            await Task.Delay(1200);island.Collapse();await Task.Delay(1200);
 
             // 3. Fullscreen: she leaves at once and does not come out.
             Input.Move(nx+nw/2,ny+nh/2);await Activate(window,nx+nw/2,ny+nh/2);
@@ -134,9 +148,12 @@ internal static class SparkDesktopVideoDiagnostics
             Native.SetWindowPos(window,IntPtr.Zero,nx,ny,nw,nh,0x0020|0x0040);
             Say("Окно снова обычное. Конец записи.");
             await Task.Delay(3000);
+            // The recording is cut to this span.
+            File.WriteAllLines(Path.Combine(directory,"spark-desktop-video-span.txt"),[started.ToString("o"),DateTime.UtcNow.ToString("o")]);
         }
         finally
         {
+            watching=false;await watcher;
             Note("phase at end: "+island.SparkDesktopPhase);
             captionWindow.Close();dock?.Dispose();
             try{if(notepad is {HasExited:false})notepad.Kill();}catch{}

@@ -369,7 +369,12 @@ public sealed partial class OverlayWindow
     {
         var point=new Native.Point{X=(int)Math.Round(sparkDeskFeet.X),Y=(int)Math.Round(sparkDeskFeet.Y+12*scale)};
         var under=SparkDeskNative.WindowFromPoint(point);
-        return under!=IntPtr.Zero&&SparkDeskNative.GetAncestor(under,2)!=sparkDeskWindow;
+        if(under==IntPtr.Zero)return false;
+        var root=SparkDeskNative.GetAncestor(under,2);
+        if(root==sparkDeskWindow)return false;
+        // MayBi's own overlays (window glow, focus dim, soft windows) are not other windows.
+        SparkDeskNative.GetWindowThreadProcessId(root,out uint process);
+        return process!=Environment.ProcessId;
     }
 
     // Games and videos: a window with no caption covering its whole display.
@@ -390,5 +395,6 @@ public sealed partial class OverlayWindow
         [DllImport("user32.dll")]internal static extern bool IsZoomed(IntPtr window);
         [DllImport("user32.dll")]internal static extern IntPtr WindowFromPoint(Native.Point point);
         [DllImport("user32.dll")]internal static extern IntPtr GetAncestor(IntPtr window,uint flags);
+        [DllImport("user32.dll")]internal static extern uint GetWindowThreadProcessId(IntPtr window,out uint process);
     }
 }
