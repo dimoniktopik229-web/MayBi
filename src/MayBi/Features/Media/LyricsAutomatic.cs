@@ -57,8 +57,8 @@ internal sealed partial class LyricsService
     {
         var queries=LyricsMetadata.Queries(title,artist);if(queries.Length==0)return null;
         using var total=CancellationTokenSource.CreateLinkedTokenSource(token);total.CancelAfter(TimeSpan.FromSeconds(8));
-        Exception? failure=null;
-        async Task<(LyricChoice? Choice,string Source,bool Fits,Exception? Error)> Attempt(string source,CancellationToken race)
+        Exception? failure=null;bool words=preferWords;
+        async Task<(LyricChoice? Choice,string Source,int Rank,Exception? Error)> Attempt(string source,CancellationToken race)
         {
             using var attempt=CancellationTokenSource.CreateLinkedTokenSource(race);attempt.CancelAfter(TimeSpan.FromMilliseconds(3500));
             try
@@ -67,27 +67,27 @@ internal sealed partial class LyricsService
                 {
                     var choices=source=="LRCLIB"?await Search(query.Title,query.Artist,attempt.Token):source=="BiniLyrics"?await SearchBini(query.Title,query.Artist,attempt.Token,2):await FetchProvider(source,query.Title,query.Artist,duration,attempt.Token);
                     var selected=await Task.Run(()=>LyricsMetadata.Best(choices,query,duration),attempt.Token);
-                    if(selected!=null)return (selected,source,LyricsLanguage.Fits(selected.Lrc,query),null);
+                    if(selected!=null)return (selected,source,(LyricsLanguage.Fits(selected.Lrc,query)?2:0)+(!words || LyricTiming.Parse(selected.Lrc).Any(l=>l.Cues.Length>0)?1:0),null);
                 }
             }
             catch(HttpRequestException ex) when(ex.StatusCode==System.Net.HttpStatusCode.NotFound){}
             catch(Exception ex) when(ex is OperationCanceledException or HttpRequestException or System.IO.IOException or System.IO.InvalidDataException or System.Text.Json.JsonException or System.Xml.XmlException or FormatException or InvalidOperationException or RegexMatchTimeoutException)
-            {return (null,source,false,ex);}
-            return (null,source,false,null);
+            {return (null,source,0,ex);}
+            return (null,source,0,null);
         }
         foreach(var sources in new[]{new[]{"LRCLIB","BiniLyrics"},new[]{"BetterLyrics","LyricsPlus"}})
         {
             token.ThrowIfCancellationRequested();if(total.IsCancellationRequested)break;
             using var race=CancellationTokenSource.CreateLinkedTokenSource(total.Token);
-            var tasks=sources.Select(s=>Attempt(s,race.Token)).ToList();(LyricChoice,string)? other=null;
+            var tasks=sources.Select(s=>Attempt(s,race.Token)).ToList();(LyricChoice,string)? other=null;int rank=-1;
             while(tasks.Count>0)
             {
                 var completed=await Task.WhenAny(tasks);tasks.Remove(completed);var result=await completed;
                 if(result.Choice!=null)
                 {
-                    if(result.Fits){race.Cancel();return (result.Choice,result.Source);}
-                    // It may be a translation: the source searched beside it still gets its say.
-                    other??=(result.Choice,result.Source);
+                    if(result.Rank==3){race.Cancel();return (result.Choice,result.Source);}
+                    // It may be a translation, or lack the word times karaoke wants: the source searched beside it still gets its say.
+                    if(result.Rank>rank){rank=result.Rank;other=(result.Choice,result.Source);}
                 }
                 failure??=result.Error;
             }

@@ -215,12 +215,28 @@ internal sealed class StartPowerView:Border,IDisposable
             :Localization.Text(selected==StartPowerAction.Lock?"Programs keep running":"Open programs stay as they are");
     }
 
+    // The height Start can give. Only when even that is too little do the six large buttons get lower.
+    internal double Room {get;set;}=double.PositiveInfinity;
     internal double NaturalHeight(double width)
     {
-        // Measure the content, not this positioned Border: its Margin includes
-        // the flyout's screen offset and Height already contains the viewport cap.
-        Child.Measure(new Size(Math.Max(1,width-Padding.Left-Padding.Right),double.PositiveInfinity));
-        double height=Child.DesiredSize.Height+Padding.Top+Padding.Bottom;InvalidateMeasure();return height;
+        Lower(false);double height=Measure();if(height>Room){Lower(true);height=Measure();}InvalidateMeasure();return height;
+        double Measure()
+        {
+            // Measure the content, not this positioned Border: its Margin includes
+            // the flyout's screen offset and Height already contains the viewport cap.
+            Child.Measure(new Size(Math.Max(1,width-Padding.Left-Padding.Right),double.PositiveInfinity));
+            return Child.DesiredSize.Height+Padding.Top+Padding.Bottom;
+        }
+        void Lower(bool on)
+        {
+            foreach(var button in tiles.Values)
+                if(button.Content is StackPanel {Orientation:Orientation.Vertical} face)
+                {
+                    button.Height=on?68:98;((FrameworkElement)face.Children[1]).Margin=new(0,on?3:9,0,0);
+                    // WPF tells the parents only at the next layout, until then Measure answers with the old height.
+                    for(DependencyObject? part=button;part is UIElement element&&part!=this;part=VisualTreeHelper.GetParent(part)??LogicalTreeHelper.GetParent(part))element.InvalidateMeasure();
+                }
+        }
     }
     internal static FrameworkElement ActionGlyph(StartPowerAction action,Button button)
     {
