@@ -135,6 +135,7 @@ internal static class Icons
         ["x"]="M6,6 L18,18 M18,6 L6,18",
         ["minus"]="M5,12 H19",
         ["volume"]="M3,9 H7 L12,5 V19 L7,15 H3 Z M16,8 Q20,12 16,16 M19,5 Q25,12 19,19",
+        ["headphones"]="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3",
         ["muted"]="M3,9 H7 L12,5 V19 L7,15 H3 Z M17,9 L23,15 M23,9 L17,15",
         ["calendar"]="M8,2 V6 M16,2 V6 M3,10 H21 M5,4 H19 Q21,4 21,6 V20 Q21,22 19,22 H5 Q3,22 3,20 V6 Q3,4 5,4 Z",
         ["nav-design"]="M12,3 A9,9 0 1 0 12,21 Q15,21 14,18 Q12,14 17,14 Q22,14 21,10 Q20,3 12,3 Z M7,11 h1 M10,7 h1 M15,7 h1 M17,10 h1",
@@ -179,6 +180,7 @@ internal static class Icons
     };
     private static readonly System.Collections.Generic.Dictionary<string,Geometry> geometries=new();
     private static Geometry IconGeometry(string data){lock(geometries){if(geometries.TryGetValue(data,out var geometry))return geometry;geometry=Geometry.Parse(data);geometry.Freeze();geometries.Add(data,geometry);return geometry;}}
+    internal static bool Has(string name)=>Paths.ContainsKey(name)||NavigationPaths.ContainsKey(name);
     public static FrameworkElement Create(string name,double size=20,Brush? color=null)
     {
         if(Accessibility.HighContrast)color=SystemColors.WindowTextBrush;

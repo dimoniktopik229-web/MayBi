@@ -70,7 +70,7 @@ internal sealed partial class MayDockWindow
             if(count==1&&!explorer)menu.Items.Add(Look.Row("menu-window",Localization.Text("Go to window"),()=>coordinator.SelectWindow(windows[0],genie:genie)));
             menu.Items.Add(count==1
                 ?Look.Row("menu-minimize",Localization.Text("Minimize window"),()=>coordinator.Minimize(windows[0],genie))
-                :Look.Row("menu-minimize-all",Localization.Text("Minimize all windows"),()=>{foreach(var window in windows)coordinator.Minimize(window,genie);}));
+                :Look.Row("menu-minimize-all",Localization.Text("Minimize all windows"),()=>coordinator.MinimizeAll(windows,genie)));
             if(count==1)menu.Items.Add(Look.Restyle(WindowPins.Item(app,windows[0]),"menu-pin",Localization.Text("Always on top")));
             else
             {

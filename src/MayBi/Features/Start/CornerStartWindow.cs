@@ -109,7 +109,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     internal void Open(bool activate=true)
     {
         if(disposed || !app.Settings.StartMenuEnabled || !IsVisible)return;
-        if(opened)return;StopExpedition();EnsureContent();app.InterruptPetReaction();opened=true;app.PetEvent(PetCue.Menu);
+        if(opened)return;StopExpedition();EnsureContent();app.InterruptPetReaction();opened=true;if(!diagnostic&&app.Settings.StartSearchApps)SharedAppCatalog.Current.Warm();app.PetEvent(PetCue.Menu);
         previousWindow=activate?Native.GetForegroundWindow():IntPtr.Zero;
         RefreshGreeting();if(search.Text.Length>0)search.Clear();content.Visibility=Visibility.Visible;trigger.IsHitTestVisible=spark!=null;trigger.Focusable=false;UpdateSparkPose();phonePresence?.SetInteractive(true);SyncCompanion();QueueRecent();
         outside?.Dispose();outside=diagnostic?null:new OutsideClick(this,()=>{if(!startPinned&&!backgroundEditorActive&&startBackgroundMenu?.IsOpen!=true)Collapse(false);},p=>contour.FillContains(p),additionalScreenArea:AdditionalArea);

@@ -187,7 +187,7 @@ public sealed partial class OverlayWindow
     internal bool WaveMediaEnabled=>WidgetOn("media");
     internal bool WaveClosedVisible=>closedTitleWave.IsVisible;
     internal double WaveMaximumHeight=>System.Linq.Enumerable.Range(0,25).Max(i=>closedTitleWave.WaveBarHeight(i,22));
-    private bool FeedbackVisible=>app.Settings.ReactiveFeedback && (feedbackVolume?app.Settings.VolumeFeedback&&app.Settings.VolumeInIsland:app.Settings.BrightnessFeedback) && !expanded && !peeking && IsVisible && !TuckRequested && !userHidden && DateTimeOffset.UtcNow<feedbackUntil;
+    private bool FeedbackVisible=>app.Settings.ReactiveFeedback && (feedbackKind switch{FeedbackKind.Volume=>app.Settings.VolumeFeedback&&app.Settings.VolumeInIsland,FeedbackKind.Device=>app.Settings.DeviceFeedback,_=>app.Settings.BrightnessFeedback}) && !expanded && !peeking && IsVisible && !TuckRequested && !userHidden && DateTimeOffset.UtcNow<feedbackUntil;
     private void InitializeLiveActivity()
     {
         root.MouseMove+=(_,_)=>{if(app.Settings.GlassStyle && (expanded || peeking))WakeLiveRendering();};
@@ -279,8 +279,9 @@ public sealed partial class OverlayWindow
     {
         var audio=app.Audio;
         if(!audio.Available && !force)return;
-        bool show=force || audioSeen && (audio.Device!=lastDevice || audio.Muted!=lastMuted || Math.Abs(audio.Volume-lastVolume)>.005);
+        bool seen=audioSeen,volumeChanged=audio.Muted!=lastMuted || Math.Abs(audio.Volume-lastVolume)>.005,deviceChanged=audio.Device!=lastDevice;
         audioSeen=true;lastVolume=audio.Volume;lastMuted=audio.Muted;lastDevice=audio.Device;
+        bool show=OutputFeedback(seen && volumeChanged,seen && deviceChanged) || force;
         if(show)ShowVolumeFeedback(audio.Volume,audio.Muted);
     }
     internal bool DiagnosticPointerPresent {get;set;}

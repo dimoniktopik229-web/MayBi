@@ -125,6 +125,7 @@
   "ReactiveFeedback": true,
   "SmartActivities": true,
   "AlbumAccent": false,
+  "AlbumCoverBackdrop": false,
   "TrackColorsEnabled": false,
   "TrackColorParts": [
     "Island",
@@ -155,6 +156,8 @@
   "MonitorNetwork": true,
   "MonitorStorage": true,
   "MonitorProcesses": true,
+  "MonitorSensors": {},
+  "MonitorSeconds": 3,
   "HoverViews": [
     {
       "Id": "media",
@@ -349,6 +352,8 @@
   "VolumeIndicatorStyle": "Seam",
   "ReplaceSystemVolumeKeys": false,
   "BrightnessFeedback": true,
+  "DeviceFeedback": true,
+  "IslandVolumeLook": "Line",
   "AutoCheckUpdates": false,
   "AutoStart": true,
   "StartupMode": "StartupFolder",
@@ -711,6 +716,9 @@
   "PetProfiles": {},
   "PetEyesFollowEvents": true,
   "PetScreenCounts": true,
+  "PetScreenWeather": true,
+  "PetScreenForecast": true,
+  "PetScreenWeatherOften": "Sometimes",
   "PetSparkFollowPointer": true,
   "PetSparkIdleMotion": true,
   "PetSparkAccessories": true,
@@ -722,11 +730,14 @@
   "PetSparkAccessoryAutoOff": "",
   "ContentPlaces": {},
   "ActivityKindOrder": [
+    "downloads",
+    "timer",
     "record",
     "event",
+    "copy",
+    "transfer",
     "power",
-    "workspace",
-    "transfer"
+    "workspace"
   ],
   "ActivityEnabledKinds": [
     "record",
@@ -738,6 +749,8 @@
   "CapsuleAmbient": false,
   "CapsuleShape": "Island",
   "TimerLook": "Ring",
+  "CapsuleAppear": "Out",
+  "CapsuleAppearMs": 320,
   "CapsuleWheel": true,
   "CapsuleMove": true,
   "CapsuleSnap": true,

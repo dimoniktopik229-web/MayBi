@@ -2,9 +2,31 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 namespace MayBi;
+internal static class ActivityOrder
+{
+    // The rows of the settings page; the other kinds keep their places behind them.
+    internal static readonly string[] Shown=["downloads","timer","record","event","copy","transfer"];
+    internal static readonly string[] Default=[..Shown,"power","workspace"];
+    private static readonly string[] before=["record","event","power","workspace","transfer"];
+    internal static void Complete(List<string> order)
+    {
+        // An order nobody touched becomes the new one. In a chosen order timers stay first, as they always were.
+        if(order.SequenceEqual(before)){order.Clear();order.AddRange(Default);return;}
+        if(!order.Contains("timer"))order.Insert(0,"timer");
+        foreach(var kind in Default)if(!order.Contains(kind))order.Add(kind);
+    }
+    internal static string[] Rows(Settings settings)=>settings.ActivityKindOrder.Where(Shown.Contains).ToArray();
+    // Puts a row at a new place among the shown ones.
+    internal static void Move(Settings settings,string kind,int place)
+    {
+        var rows=Rows(settings).ToList();if(!rows.Remove(kind))return;
+        rows.Insert(Math.Clamp(place,0,rows.Count),kind);int next=0;
+        for(int i=0;i<settings.ActivityKindOrder.Count;i++)if(Shown.Contains(settings.ActivityKindOrder[i]))settings.ActivityKindOrder[i]=rows[next++];
+    }
+}
 public sealed partial class Settings
 {
-    public List<string> ActivityKindOrder {get;set;}=["record","event","power","workspace","transfer"];
+    public List<string> ActivityKindOrder {get;set;}=ActivityOrder.Default.ToList();
     public List<string> ActivityEnabledKinds {get;set;}=["record","event","power","workspace","transfer"];
     public List<string> CapsuleLeftOrder {get;set;}=["Network","Volume"];
     public string CapsuleLeftClick {get;set;}="Open";
@@ -15,6 +37,9 @@ public sealed partial class Settings
     public string CapsuleShape {get;set;}="Island";
     // One of CapsuleTimerPaint.Looks.
     public string TimerLook {get;set;}="Ring";
+    // One of CapsuleMotion.Kinds, and how long it takes. The capsule leaves the same way.
+    public string CapsuleAppear {get;set;}="Out";
+    public int CapsuleAppearMs {get;set;}=CapsuleMotion.DefaultMs;
     public bool CapsuleWheel {get;set;}=true;
     public bool CapsuleMove {get;set;}=true;
     // A moved capsule brought back near the island takes its place again.
@@ -34,6 +59,8 @@ public sealed partial class Settings
     {
         if(!CapsuleForm.Shapes.Contains(CapsuleShape))CapsuleShape="Island";
         if(!CapsuleTimerPaint.Looks.Contains(TimerLook))TimerLook="Ring";
+        if(!CapsuleMotion.Kinds.Contains(CapsuleAppear))CapsuleAppear="Out";
+        CapsuleAppearMs=Math.Clamp(CapsuleAppearMs,CapsuleMotion.ShortestMs,CapsuleMotion.LongestMs);
         CapsuleGap=double.IsFinite(CapsuleGap)?Math.Clamp(Math.Round(CapsuleGap),0,40):8;
         CapsulePositions??=new();
         foreach(var (key,point) in CapsulePositions.ToArray())
@@ -49,7 +76,7 @@ public sealed partial class Settings
             ActivityKindOrder=ActivityKindOrder.Select(kind=>kind=="download"?"workspace":kind).ToList();
             if(ActivityEnabledKinds?.Contains("download")==true&&!ActivityEnabledKinds.Contains("workspace"))ActivityEnabledKinds.Add("workspace");
         }
-        ActivityKindOrder=(ActivityKindOrder??[]).Where(MayBi.ContentPlaces.Kinds.Contains).Distinct().ToList();foreach(var kind in kinds)if(!ActivityKindOrder.Contains(kind))ActivityKindOrder.Add(kind);
+        ActivityKindOrder=(ActivityKindOrder??[]).Where(MayBi.ContentPlaces.Kinds.Contains).Distinct().ToList();ActivityOrder.Complete(ActivityKindOrder);
         ActivityEnabledKinds=(ActivityEnabledKinds??[]).Where(kinds.Contains).Distinct().ToList();
         MayBi.ContentPlaces.Normalize(this);
         if(ActivityDoubleClick is not ("Open" or "Next" or "None"))ActivityDoubleClick="Open";

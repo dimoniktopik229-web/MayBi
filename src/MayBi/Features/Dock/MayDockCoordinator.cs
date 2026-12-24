@@ -458,6 +458,12 @@ internal sealed partial class MayDockCoordinator:IDisposable
         catch(Exception ex){if(!disposed&&!fixture){app.Store.Log(ex);app.Notify(Localization.Text("Could not activate window"),window.Title);}}
         finally{if(!disposed)RefreshAfterAction();}
     }
+    // One animation shows at a time and a newer action cancels an unfinished one, so only the last window
+    // is animated. The others go down at once instead of being left open.
+    internal void MinimizeAll(System.Collections.Generic.IReadOnlyList<DockWindow> windows,DockGenieAnchor? genie=null)
+    {
+        for(int i=0;i<windows.Count;i++)Minimize(windows[i],i==windows.Count-1?genie:null);
+    }
     internal void Minimize(DockWindow window,DockGenieAnchor? genie=null)
     {
         int sequence=++windowActionSequence;StopDockGenie();

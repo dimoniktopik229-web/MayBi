@@ -261,6 +261,11 @@ public sealed partial class App : Application
         Session=diagnosticPath==null?Store.Load<SessionState>("session"):new SessionState();Session.Timer??=new();Session.Focus??=new();Session.Stopwatch??=new();Session.Stopwatch.Recover();NamedTimerSchedule.Normalize(Session);TimerUnlockReminders.Normalize(Session);
         DispatcherUnhandledException+=OnDispatcherException;
         PowerTimer=new(StartPower.Execute,ex=>{Store.Log(ex);Notify(Localization.Text("Power"),ex.Message);},appearanceChoice:()=>Settings.PowerTimerAppearance,rareChance:()=>Settings.PetRareReactions&&Settings.PetLiveReactions?Settings.PetReactionChance:0);
+        if(!diagnosticMode)
+        {
+            PowerTimer.Resume(Session.PowerTimer,DateTimeOffset.UtcNow,SessionLockState.LogonTime());RememberPowerTimer();
+            PowerTimer.Changed+=RememberPowerTimer;
+        }
         Audio=new(Store.Log){SpectrumEnabled=Settings.WaveformSource=="Spectrum"};Media=new(Store.Log);Productivity=new(Store,Store.Log,diagnosticPath==null);Productivity.ApplyClipboardSettings(Settings);Productivity.SetClipboardEnabled(Settings.ClipboardHistory);
         AmbientAudio=new(this);
         Weather=new(Store,isolatedFixture&&e.Args.Contains("--island-weather-only")?IslandWeatherDiagnostics.Fetch:null);
@@ -284,7 +289,7 @@ public sealed partial class App : Application
         if (!diagnosticMode) ExplorerStyle = new ExplorerStyleController(this);
         else if ((explorerStyleFixtureWindow = ExplorerStyleFixture.FindTarget(e.Args)) != 0)
             ExplorerStyle = new ExplorerStyleController(this, explorerStyleFixtureWindow);
-        if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);GameBoost=new GameBoostRuntime(this);}
+        if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);PinnedWindows?.Restore();GameBoost=new GameBoostRuntime(this);}
         if(!diagnosticMode){LibraryHotkey=new MayDockLibraryHotkey(this);RecordingKeys=new RecordingHotkey(this);}
         if(!diagnosticMode){OpenSettingsHotkey=new SettingsHotkey(this);HotCorners=new HotCornerController(this);SelectedText=new SelectedTextService(this);}
         if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"),persistSceneSettings:()=>Store.Save("settings",Settings));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;
@@ -406,6 +411,12 @@ public sealed partial class App : Application
         else Tools?.RefreshNamedTimerActivities(now);
     }
     internal void OpenMixer()=>overlay?.OpenMixer();
+    // The timer reports every second; only a new or a cancelled one is written.
+    private void RememberPowerTimer()
+    {
+        if(quitting||PowerTimer.Due==Session.PowerTimer?.Due)return;
+        Session.PowerTimer=PowerTimer.Saved(SessionLockState.LogonTime());PersistSessionData();
+    }
     private bool PersistSessionData()
     {
         try{Session.Stopwatch.Checkpoint();Store.Save("session",Session);return true;}

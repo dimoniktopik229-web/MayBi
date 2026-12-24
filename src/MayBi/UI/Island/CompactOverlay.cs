@@ -283,6 +283,12 @@ public sealed partial class OverlayWindow
                 }
                 if(block!=null){if(panel.Children.Count>1)block.Margin=new(0,8,0,0);panel.Children.Add(block);}
             }
+            // The sensor tiles belong right under the clock.
+            if(IslandSensors.Any(app.Settings)&&app.Tools is {} tools)
+            {
+                islandSensors=new(tools.Sensors,app.Settings){Margin=new(0,10,0,0)};
+                panel.Children.Insert(Math.Min(PanelWidgets.Any(w=>w.Id=="clock")?2:1,panel.Children.Count),islandSensors);
+            }
             return panel;
         }
         var launch=new StackPanel();launch.Children.Add(IslandPages.Header(Localization.Text("Launch"),Localization.Text("Open apps, folders, and links.")));

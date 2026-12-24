@@ -95,11 +95,15 @@ internal sealed class SurfaceBorder:Border
             var key=(Math.Max(1,ActualWidth),Math.Max(1,ActualHeight),CornerRadius.TopLeft,CornerRadius.BottomLeft,Capsule);
             if(contourKey!=key)
             {
-                contourKey=key;contour=Capsule?IslandGeometry.Create(key.Item1,key.Item2,key.Item3,true):key.Item3==0&&key.Item4>0?HangingTab(key.Item1,key.Item2,key.Item4):new RectangleGeometry(new Rect(0,0,key.Item1,key.Item2),key.Item3,key.Item3);
-                if(!contour.IsFrozen)contour.Freeze();
+                contourKey=key;contour=Outline(key.Item1,key.Item2,CornerRadius,Capsule);
             }
             return contour;
         }
+    }
+    internal static Geometry Outline(double width,double height,CornerRadius corners,bool capsule)
+    {
+        Geometry outline=capsule?IslandGeometry.Create(width,height,corners.TopLeft,true):corners.TopLeft==0&&corners.BottomLeft>0?HangingTab(width,height,corners.BottomLeft):new RectangleGeometry(new Rect(0,0,width,height),corners.TopLeft,corners.TopLeft);
+        if(!outline.IsFrozen)outline.Freeze();return outline;
     }
     // Square at the screen edge above, round below.
     private static Geometry HangingTab(double width,double height,double radius)
@@ -161,6 +165,7 @@ internal sealed class SurfaceBorder:Border
         if(glint==null)return;glint.Center=restGlint;glint.GradientOrigin=restGlint;
     }
     private Brush? capsuleLight;
+    internal Brush? CapsuleLight=>capsuleLight;
     private bool grip;
     internal void SetCapsuleLight(App app,bool draggable)
     {

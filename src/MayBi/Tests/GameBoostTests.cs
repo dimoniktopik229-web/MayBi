@@ -24,7 +24,8 @@ internal static class GameBoostTests
         public bool StopService(string name)=>!StopFails&&Running.Remove(name);
         public void StartService(string name)=>Running.Add(name);
         public IReadOnlyList<(string Name,string Path)> RunningApps(IEnumerable<string> names)=>names.Where(Apps.Contains).Select(n=>(n,@"C:\Apps\"+n+".exe")).ToList();
-        public bool CloseApp(string name)=>Apps.Remove(name);
+        internal bool Unsaved;
+        public bool CloseApp(string name)=>!Unsaved&&Apps.Remove(name);
         public void OpenApp(string path,string arguments="")=>Opened.Add(path+arguments);
         public string? OneDrive()=>null;
         public void StopOneDrive(string path){}
@@ -68,6 +69,12 @@ internal static class GameBoostTests
         failing.Begin(new Settings{GameBoostEnabled=true,GameBoostPauseIndexing=true},0);
         check("Game mode says when a service would not stop and does not count it",stubborn.Running.Contains("WSearch")&&failing.Notes.Contains("Could not pause search indexing.")&&kept is {} left&&!left.StoppedServices.Contains("WSearch"));
         failing.Restore();
+        var asking=new FakeSystem{Unsaved=true};GameBoostJournal? written=null;
+        var polite=new GameBoost(asking,()=>written,j=>written=j);
+        polite.Begin(new Settings{GameBoostEnabled=true,GameBoostCloseApps=true,GameBoostApps=["Discord"]},0);
+        check("Game mode does not count an app that asks about unsaved work as closed",polite.Notes.Contains(GameBoost.StillOpen)&&written is {} open&&open.ClosedApps.Count==0);
+        polite.Restore();
+        check("Game mode does not start a second copy of an app that stayed open",asking.Opened.Count==0&&asking.Apps.Contains("Discord"));
         var guarded=new FakeSystem{Elevated=false,PriorityHidden=true};
         var admin=new GameBoost(guarded,()=>null,_=>{});
         admin.Begin(new Settings{GameBoostEnabled=true,GameBoostHighPriority=true},4242);

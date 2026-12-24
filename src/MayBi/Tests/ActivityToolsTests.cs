@@ -66,7 +66,7 @@ internal static class ActivityToolsTests
             var s=JsonSerializer.Deserialize<Settings>(saved)!;s.Normalize();
             Assert(!s.ActivityKindOrder.Contains("download")&&!s.ActivityEnabledKinds.Contains("download"),"A retired activity category is still configurable.");
             Assert(s.CapsuleLeftOrder.SequenceEqual(new[]{"Media","Volume"})&&MayFinderSlotSettings.ActiveSource(s)=="Media","Legacy left selection did not fall back to a remaining source.");
-            Assert(!s.ProgressBrowser&&s.ActivityKindOrder[0]=="event","An unrelated preference or priority was changed.");
+            Assert(!s.ProgressBrowser&&s.ActivityKindOrder.IndexOf("event")<s.ActivityKindOrder.IndexOf("record")&&s.ActivityKindOrder[0]=="timer","An unrelated preference or priority was changed.");
             var registry=new MayBiActivityRegistry();
             foreach(var id in new[]{"download-arrival","maybi-url-download","workspace-restore","phone-transfer","event-countdown","power-countdown","record"})
                 registry.Publish(id,id,"timer","1","",()=>{},null,null);
@@ -105,7 +105,7 @@ internal static class ActivityToolsTests
         });
         test("Tools activity preferences normalize invalid imports and preserve enabled availability",()=>
         {
-            var s=new Settings{ActivityKindOrder=["invalid","event","event"],ActivityEnabledKinds=["record","invalid"],SmartDiskFreeGb=double.NaN,SmartRamPercent=1000,SmartHungSeconds=-5,SmartWarningCooldownMinutes=0};s.Normalize();Assert(s.ActivityKindOrder.Count==5&&s.ActivityKindOrder.Distinct().Count()==5&&s.ActivityKindOrder[0]=="event","Activity order was not repaired deterministically.");Assert(s.ActivityEnabledKinds.SequenceEqual(new[]{"record"}),"An unavailable or disabled activity was silently enabled.");Assert(s.SmartDiskFreeGb==10&&s.SmartRamPercent==99&&s.SmartHungSeconds==5&&s.SmartWarningCooldownMinutes==1,"Malformed warning thresholds escaped safe limits.");
+            var s=new Settings{ActivityKindOrder=["invalid","event","event"],ActivityEnabledKinds=["record","invalid"],SmartDiskFreeGb=double.NaN,SmartRamPercent=1000,SmartHungSeconds=-5,SmartWarningCooldownMinutes=0};s.Normalize();Assert(s.ActivityKindOrder.Count==ActivityOrder.Default.Length&&s.ActivityKindOrder.Distinct().Count()==ActivityOrder.Default.Length&&s.ActivityKindOrder[1]=="event","Activity order was not repaired deterministically.");Assert(s.ActivityEnabledKinds.SequenceEqual(new[]{"record"}),"An unavailable or disabled activity was silently enabled.");Assert(s.SmartDiskFreeGb==10&&s.SmartRamPercent==99&&s.SmartHungSeconds==5&&s.SmartWarningCooldownMinutes==1,"Malformed warning thresholds escaped safe limits.");
         });
         test("Every kind of content has exactly one place and agrees with the older switches",()=>
         {
@@ -121,6 +121,11 @@ internal static class ActivityToolsTests
             Assert(ContentPlaces.Of(s,"music")==ContentPlaces.Capsule&&ContentPlaces.Of(s,"lyrics")==ContentPlaces.Island,"Lyrics on the island moved the music.");
             s=new Settings{ContentPlaces=new(){["unknown"]="Capsule",["battery"]="Sideways"}};s.Normalize();Assert(s.ContentPlaces.Count==0,"Invalid places survived.");
         });
+        test("Every island and capsule setting can be applied, cancelled, saved, shared, reset and restored",()=>SettingPathTests.Follow(
+            ("VolumeInIsland",false),("IslandVolumeLook","Ticks"),("DeviceFeedback",false),
+            ("CapsuleShape","Plate"),("TimerLook","Drop"),("CapsuleGap",14d),("CapsuleWheel",false),("CapsuleMove",false),("CapsuleSnap",false),
+            ("CapsuleAppear","Drop"),("CapsuleAppearMs",CapsuleMotion.LongestMs),
+            ("ContentPlaces",new System.Collections.Generic.Dictionary<string,string>{["battery"]="Capsule"})));
         test("The capsule and the island never show the same activity",()=>
         {
             var s=new Settings();s.Normalize();var registry=new MayBiActivityRegistry();
@@ -130,6 +135,35 @@ internal static class ActivityToolsTests
             Assert(registry.OrderedSnapshot(s).Single().Id=="content-battery"&&registry.OnIsland(s,false)?.Id=="record-screen","A moved activity stayed behind.");
             ContentPlaces.Set(s,"record",ContentPlaces.Nowhere);ContentPlaces.Set(s,"battery",ContentPlaces.Island);
             Assert(registry.OrderedSnapshot(s).Length==0&&registry.OnIsland(s,false)==null&&registry.OnIsland(s,true)?.Id=="content-battery","A hidden activity is still shown.");
+        });
+        test("The chosen order decides which capsule stands at the island",()=>
+        {
+            var old=new Settings{ActivityKindOrder=["record","event","power","workspace","transfer"]};old.Normalize();Assert(old.ActivityKindOrder.SequenceEqual(ActivityOrder.Default),"An untouched order was not updated.");
+            var s=new Settings();s.Normalize();ContentPlaces.Set(s,"downloads",ContentPlaces.Capsule);var registry=new MayBiActivityRegistry();Action none=()=>{};string tea=NamedTimerSchedule.ActivityId(Guid.NewGuid());
+            registry.Publish("record-screen","Recording","screen","00:12","",none,null,null);
+            registry.Publish(tea,"Tea","timer","12:00","",none,none,0,new(DateTimeOffset.UtcNow.AddMinutes(12),true,none));registry.SelectNextTimer(s);
+            Assert(registry.Front(s)?.Id==tea,"The timer is second in the order and the recording third.");
+            registry.Publish("content-downloads","Downloads","downloads","62 %","",none,null,.62);Assert(registry.Front(s)?.Id=="content-downloads","Downloads are first in the order.");
+            ActivityOrder.Move(s,"record",0);Assert(ActivityOrder.Rows(s)[0]=="record"&&s.ActivityKindOrder.Count==ActivityOrder.Default.Length&&s.ActivityKindOrder[^1]=="workspace","The row did not move alone.");
+            Assert(registry.Front(s)?.Id=="record-screen","A new order did not reach the island.");
+            registry.Cycle(s,1);Assert(registry.Front(s)?.Id=="content-downloads","The wheel no longer turns to the next capsule.");
+            registry.Publish("event-countdown","Meeting","timer","15","",none,null,null);Assert(registry.Front(s)?.Id=="content-downloads","A new activity pushed aside the one the person chose.");
+        });
+        test("Every capsule entrance starts away, ends at rest and turns back without a jump",()=>
+        {
+            foreach(string kind in CapsuleMotion.Kinds)
+            {
+                var end=CapsuleMotion.Pose(kind,1,false);Assert(end==new CapsulePose(0,0,1,1,1,1),"The capsule does not come to rest: "+kind);
+                Assert(CapsuleMotion.Pose(kind,0,true)==(kind=="None"?end with{Opacity=0,Content=0}:end),"Leaving does not start at rest: "+kind);
+                if(kind!="None"){var start=CapsuleMotion.Pose(kind,0,false);Assert(start.Shift<=-.9||start.Drop<=-1||start.Opacity<=0||start.ScaleX<=0,"The capsule is already there at the start: "+kind);}
+            }
+            foreach(double time in new[]{.1,.4,.9})Assert(Math.Abs(CapsuleMotion.Pose("Out",time,false).Shift-CapsuleMotion.Pose("Out",CapsuleMotion.Turn(time),true).Shift)<.001,"Turning back jumps.");
+            foreach(double x in new[]{-100d,-60,-20,-8,-4})
+            {
+                var outline=CapsuleMotion.Joined(x,102,41,18,-4);Assert(outline.Bounds.Right<=x+102.5&&Math.Abs(outline.Bounds.Height-41)<.5,"The stretched edge has a wrong size at "+x);
+            }
+            Assert(CapsuleMotion.Joined(-60,102,41,18,-4).FillContains(new System.Windows.Point(-20,30))&&!CapsuleMotion.Joined(-4,102,41,18,-4).FillContains(new System.Windows.Point(-2,30)),"The neck does not hold the capsule or never lets it go.");
+            Assert(CapsuleMotion.Neck(-10,3,35,8,41,14) is {} neck&&!neck.FillContains(new System.Windows.Point(-CapsuleMotion.Shoulder(41)-1,36))&&CapsuleMotion.Neck(8,3,35,8,41,14)==null,"The neck of a round capsule does not break.");
         });
         test("Live observations preserve activity order within a kind and keep cycle neighbors stable",()=>
         {

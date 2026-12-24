@@ -1046,7 +1046,7 @@ internal sealed partial class MayDockWindow:DockSurface
             {
                 BitmapSource? source=null;if(DockPersonalization.Icon(settings,id) is {} custom)source=await DockFiles.Icon(custom,256);
                 bool customArtwork=source!=null;
-                if(source==null&&appearance.FolderStyle!="Mosaic"&&DockPinPolicy.IsFolder(entry.Shortcut)){DockAppearancePolicy.FolderArtwork(frame,appearance.FolderStyle,size);DockAppearancePolicy.ApplyArtwork(frame,appearance,horizontal);artworkReady=true;return;}
+                if(source==null&&appearance.FolderStyle!="Mosaic"&&await System.Threading.Tasks.Task.Run(()=>DockPinPolicy.IsFolder(entry.Shortcut))){DockAppearancePolicy.FolderArtwork(frame,appearance.FolderStyle,size);DockAppearancePolicy.ApplyArtwork(frame,appearance,horizontal);artworkReady=true;return;}
                 source??=await MayDockLibraryIcons.GetAsync(entry.Shortcut,256,entry.Pinned?null:entry.Windows.FirstOrDefault()?.Path);
                 if(source!=null&&Root.IsLoaded)
                 {

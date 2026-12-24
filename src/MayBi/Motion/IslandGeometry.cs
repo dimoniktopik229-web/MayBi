@@ -44,6 +44,31 @@ internal sealed partial class IslandSurface : FrameworkElement
     private Brush? albumBrush;
     private Color albumTint;
     public Color AlbumTint {get=>albumTint;set{if(albumTint==value)return;albumTint=value;albumBrush=new RadialGradientBrush(value,Color.FromArgb(0,value.R,value.G,value.B)){Center=new(.1,.1),GradientOrigin=new(.1,.1),RadiusX=1,RadiusY=1};albumBrush.Freeze();InvalidateVisual();}}
+    // The softened cover behind the opened player. It takes the place of the cover tint and of the ambient light.
+    public static readonly DependencyProperty CoverLiftProperty=DependencyProperty.Register(nameof(CoverLift),typeof(double),typeof(IslandSurface),new FrameworkPropertyMetadata(1d,FrameworkPropertyMetadataOptions.AffectsRender));
+    public double CoverLift {get=>(double)GetValue(CoverLiftProperty);set=>SetValue(CoverLiftProperty,value);}
+    private ImageSource? albumCover,coverBackdrop;
+    internal ImageSource? AlbumCover
+    {
+        get=>albumCover;
+        set
+        {
+            if(ReferenceEquals(albumCover,value))return;
+            bool appears=coverBackdrop==null;albumCover=value;coverBackdrop=CoverBackdrop.Of(value);
+            BeginAnimation(CoverLiftProperty,null);
+            if(appears&&coverBackdrop!=null&&Motion.Enabled&&IsVisible)BeginAnimation(CoverLiftProperty,new System.Windows.Media.Animation.DoubleAnimation(0,1,TimeSpan.FromMilliseconds(220)){FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop});
+            InvalidateVisual();
+        }
+    }
+    private static readonly Brush coverShade=Frozen(new LinearGradientBrush(Color.FromArgb(0,0,0,0),Color.FromArgb(80,0,0,0),90));
+    private void DrawCover(DrawingContext context,Rect area)
+    {
+        if(coverBackdrop==null||area.IsEmpty)return;
+        double side=Math.Max(area.Width,area.Height);
+        context.PushOpacity(CoverLift);context.DrawImage(coverBackdrop,new Rect(area.X+(area.Width-side)/2,area.Y+(area.Height-side)/2,side,side));
+        // The small controls stand at the bottom, so it is a little darker there.
+        context.DrawRectangle(coverShade,null,area);context.Pop();
+    }
     private static readonly Brush openedFill=Frozen(new SolidColorBrush(Color.FromArgb(242,20,21,25)));
     // An opened island is nearly solid so text and controls read as in the mockup.
     private Brush Body=>SurfaceHeight>=180 && !MayFinderAppearance.Light?openedFill:Fill;
@@ -128,8 +153,9 @@ internal sealed partial class IslandSurface : FrameworkElement
             var bounds=new Rect(Math.Max(0,(ActualWidth-SurfaceWidth)/2),0,SurfaceWidth,SurfaceHeight);
             IslandSkins.Paint(context,skin,Contour,bounds,Notch,GlassLift,skinAccent);
             context.PushClip(Contour);
-            if(albumBrush!=null && !Motion.SimplifyEffects)context.DrawRectangle(albumBrush,null,bounds);
-            DrawAmbient(context);context.Pop();
+            if(coverBackdrop!=null)DrawCover(context,bounds);
+            else{if(albumBrush!=null && !Motion.SimplifyEffects)context.DrawRectangle(albumBrush,null,bounds);DrawAmbient(context);}
+            context.Pop();
             return;
         }
         if(Liquid is {} kind&&LiquidGlass.Wanted(kind)&&!Contour.Bounds.IsEmpty)
@@ -141,9 +167,10 @@ internal sealed partial class IslandSurface : FrameworkElement
                 // Liquid glass: the sharp, bent wallpaper, a light veil of the island colour, the ambient light, then the rim.
                 context.PushClip(Contour);context.DrawImage(bent,area);
                 bool opened=Reading||SurfaceHeight>=180;context.PushOpacity(opened?Math.Max(LiquidGlass.Tint,.92):LiquidGlass.Tint);context.DrawGeometry(Body,null,Contour);
-                if(albumBrush!=null&&!Motion.SimplifyEffects)context.DrawRectangle(albumBrush,null,area);
+                if(albumBrush!=null&&coverBackdrop==null&&!Motion.SimplifyEffects)context.DrawRectangle(albumBrush,null,area);
                 context.Pop();
-                DrawAmbient(context);context.Pop();
+                if(coverBackdrop!=null)DrawCover(context,area);else DrawAmbient(context);
+                context.Pop();
                 // An island joined to the screen edge has no outline at all.
                 if(!Notch)LiquidGlass.DrawRim(context,Contour,area);
                 return;
@@ -151,17 +178,19 @@ internal sealed partial class IslandSurface : FrameworkElement
         }
         context.DrawGeometry(Body,null,Contour);
         context.PushClip(Contour);
+        DrawCover(context,new Rect(Math.Max(0,(ActualWidth-SurfaceWidth)/2),0,SurfaceWidth,SurfaceHeight));
         // Cover colours (off by default) tint the plain island too, not only the glass one.
-        if(!GlassStyle && albumBrush!=null && !Motion.SimplifyEffects)context.DrawRectangle(albumBrush,null,new Rect(Math.Max(0,(ActualWidth-SurfaceWidth)/2),0,SurfaceWidth,SurfaceHeight));
+        if(!GlassStyle && albumBrush!=null && coverBackdrop==null && !Motion.SimplifyEffects)context.DrawRectangle(albumBrush,null,new Rect(Math.Max(0,(ActualWidth-SurfaceWidth)/2),0,SurfaceWidth,SurfaceHeight));
         if(GlassStyle && !Motion.SimplifyEffects){context.PushOpacity((.45+.55*GlassLift)*GlassStrength);
-        if(!SharedMaterial)context.DrawGeometry(material,null,Contour);
+        if(!SharedMaterial && coverBackdrop==null)context.DrawGeometry(material,null,Contour);
         var rect=new Rect(Math.Max(0,(ActualWidth-SurfaceWidth)/2),0,SurfaceWidth,SurfaceHeight);
-        if(albumBrush!=null)context.DrawRectangle(albumBrush,null,rect);
+        if(albumBrush!=null && coverBackdrop==null)context.DrawRectangle(albumBrush,null,rect);
         context.DrawRectangle(reflection,null,rect);
         // An island joined to the screen edge has no outline and no light line.
         if(!Notch){if(SharedMaterial)SurfaceMaterial.Edge(context,Contour);else context.DrawGeometry(null,edge,Contour);}
         context.Pop();}
-        DrawAmbient(context);context.Pop();
+        if(coverBackdrop==null)DrawAmbient(context);
+        context.Pop();
     }
     protected override HitTestResult? HitTestCore(PointHitTestParameters parameters)
         =>Contour.FillContains(parameters.HitPoint)?new PointHitTestResult(this,parameters.HitPoint):null;
