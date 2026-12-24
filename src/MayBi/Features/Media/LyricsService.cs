@@ -114,7 +114,7 @@ internal sealed partial class LyricsService : IDisposable
         }
         var request=new CancellationTokenSource();pending=request;
         bool Active()=>ReferenceEquals(pending,request) && !request.IsCancellationRequested && !disposed;
-        const string noMatch="No matching English, Japanese or Korean lyrics. Try another source or LRC.";
+        const string noMatch="No matching lyrics. Try another source or LRC.";
         try
         {
             Set(new([],"Finding synced lyrics…"){Key=next,State=LyricState.Searching});
