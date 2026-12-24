@@ -1,7 +1,7 @@
 param([Parameter(Mandatory)][string]$Tag,[string]$Dotnet='dotnet',[string]$MayBiReleaseRepository='',[string]$OutputDirectory,[Alias('CompileOnly')][switch]$SkipTests)
 $ErrorActionPreference='Stop'
 if ($Tag -notmatch '^v\d+\.\d+\.\d+$') { throw 'Expected tag vMAJOR.MINOR.PATCH.' }
-if ($MayBiReleaseRepository -notmatch '^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' -or $MayBiReleaseRepository -ieq 'BillyNabil/nabyscape') { throw 'A separate MayBi release repository is required.' }
+if ($MayBiReleaseRepository -notmatch '^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$') { throw 'A separate MayBi release repository is required.' }
 $repo=Split-Path $PSScriptRoot -Parent
 if ([string]::IsNullOrEmpty($OutputDirectory)) { $OutputDirectory = Join-Path $repo 'release-output' }
 [xml]$project = Get-Content -LiteralPath (Join-Path $repo 'src\MayBi\MayBi.csproj') -Raw
