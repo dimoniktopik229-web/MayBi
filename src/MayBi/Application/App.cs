@@ -244,7 +244,7 @@ public sealed partial class App : Application
         // The independent observer can be attaching while normal app
         // settings and services load; do not delay it until UI construction.
         var trayReady=TrayCaptureHost.StartReady(diagnosticMode);
-        Store=new(diagnosticPath==null ? null : Path.Combine(diagnosticPath,"test-profile"));bool existingProfile=File.Exists(Path.Combine(Store.DirectoryPath,"settings.json"));Settings=diagnosticPath==null?Store.Load<Settings>("settings"):new Settings();Settings.Normalize();int languageAt=Array.IndexOf(e.Args,"--language");if(languageAt>=0 && languageAt+1<e.Args.Length && new[]{"ru","en","es","id"}.Contains(e.Args[languageAt+1])){Settings.UiLanguage=e.Args[languageAt+1];Store.Save("settings",Settings);}Localization.Configure(Settings);if(!diagnosticMode)StartupService.Reconcile(Settings);
+        Store=new(diagnosticPath==null ? null : Path.Combine(diagnosticPath,"test-profile"));bool existingProfile=File.Exists(Path.Combine(Store.DirectoryPath,"settings.json"));Settings=diagnosticPath==null?Store.Load<Settings>("settings"):new Settings();Settings.Normalize();if(diagnosticPath==null)Settings.StartEverythingPath=EverythingLocator.Resolve(Settings.StartEverythingPath);int languageAt=Array.IndexOf(e.Args,"--language");if(languageAt>=0 && languageAt+1<e.Args.Length && new[]{"ru","en","es","id"}.Contains(e.Args[languageAt+1])){Settings.UiLanguage=e.Args[languageAt+1];Store.Save("settings",Settings);}Localization.Configure(Settings);if(!diagnosticMode)StartupService.Reconcile(Settings);
         if (CanEnableExplorerReplacement && Environment.ProcessPath is string currentExecutable)
             Settings.ExplorerReplacementEnabled = ExplorerRoutingRegistration.ResolveSavedPreference(
                 currentExecutable, Settings.ExplorerReplacementEnabled);
@@ -293,7 +293,7 @@ public sealed partial class App : Application
         if(!diagnosticMode){LibraryHotkey=new MayDockLibraryHotkey(this);RecordingKeys=new RecordingHotkey(this);}
         if(!diagnosticMode){OpenSettingsHotkey=new SettingsHotkey(this);HotCorners=new HotCornerController(this);SelectedText=new SelectedTextService(this);}
         if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"),persistSceneSettings:()=>Store.Save("settings",Settings));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;
-            LiveLock=new LiveLockScreen(Settings,Wallpapers,Store.Log);SettingsChanged+=LiveLock.SettingsChanged;
+            LiveLock=new LiveLockScreen(Settings,Wallpapers,Store.Log,LockReadings,command=>_=Media.Command(command));SettingsChanged+=LiveLock.SettingsChanged;
             DesktopEffects=new DesktopEffectsController(this);SettingsChanged+=DesktopEffects.SettingsChanged;
             Cursors=new CursorController(this);SettingsChanged+=Cursors.SettingsChanged;
             CursorTrail=new CursorTrailController(this);SettingsChanged+=CursorTrail.SettingsChanged;
@@ -536,7 +536,7 @@ public sealed partial class App : Application
         ConfigureLocalMediaRegistration();
         Media.Configure(Settings);Media.SetEnabled(MediaFeaturesWanted);Brightness.Start(!diagnosticMode && Settings.ReactiveFeedback && Settings.BrightnessFeedback);Audio.SpectrumEnabled=!GameForegroundPaused&&Settings.WaveformSource=="Spectrum";UI.ResourceBrush("Accent",ThemePalette.LiveAccentBrush(ThemeSurface.Island, Settings));ApplyAppearance();Motion.Configure(Settings);
         Productivity?.ApplyClipboardSettings(Settings);Productivity?.SetClipboardEnabled(Settings.ClipboardHistory);
-        Lyrics.UseSavedSource(Settings.LyricsSource);Lyrics.SetTextMode(Settings.LyricsTextMode);
+        Lyrics.UseSavedSource(Settings.LyricsSource);Lyrics.SetTextMode(Settings.LyricsTextMode);Lyrics.PreferWordTiming(Settings.LyricsAnimation=="Karaoke");
     }
     internal bool LocalMediaRegistrationFailed { get; private set; }
     private void SyncMayFilesOperationStyle()
@@ -655,10 +655,34 @@ public sealed partial class App : Application
     internal void Inform(string title,string text)=>PostNotice(new("failure",title,text,Reason:InternalNotifications.PlainMessage));
     public void Notify(string title,string text)
     { PostNotice(new("failure",title,text)); }
+    // What the lock screen may show beside its clock; nothing is read that is switched off.
+    private LiveLockReadings LockReadings()
+    {
+        var now=DateTimeOffset.Now;var s=Settings;
+        var (icon,weather)=s.WallpaperLiveLockWeather?LiveLockText.Weather(Weather?.Saved(s),now):("","");
+        string next=s.WallpaperLiveLockEvent?LiveLockText.Event(Calendar.Events,now,s.Clock24Hour):"";
+        LiveLockMusic? music=null;
+        if((s.WallpaperLiveLockMusic||s.WallpaperLiveLockClock=="Capsule")&&Media.Available)
+        {
+            var (elapsed,duration)=Media.Timeline();
+            music=new(Media.Title,Media.Artist,Media.Artwork,Media.Playing,duration>0?elapsed/duration:0);
+        }
+        return new(now.LocalDateTime,icon,weather,next,music);
+    }
     public void Quit()
     {QuitInterface();}
-    // Shutdown closes every window before OnExit, so the live lock screen hands over to Windows here.
-    private void QuitInterface(){quitting=true;try{LiveLock?.LockForExit();}catch(Exception ex){Store?.Log(ex);}Shutdown();}
+    private bool savingBeforeQuit;
+    private async void QuitInterface()
+    {
+        quitting=true;
+        if(savingBeforeQuit)return;
+        // A running recording is saved first, while the windows still answer.
+        try{if(Tools?.FinishRecordingForExit() is {} saving){savingBeforeQuit=true;await saving;}}
+        catch(Exception ex){Store?.Log(ex);}
+        // Shutdown closes every window before OnExit, so the live lock screen hands over to Windows here.
+        try{LiveLock?.LockForExit();}catch(Exception ex){Store?.Log(ex);}
+        Shutdown();
+    }
     protected override void OnExit(ExitEventArgs e)
     {
         // Each step is isolated: one failing Dispose must not skip the tray

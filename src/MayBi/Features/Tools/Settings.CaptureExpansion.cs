@@ -36,7 +36,7 @@ public sealed partial class Settings
         CaptureMicrophoneVolume = Math.Clamp(CaptureMicrophoneVolume, 0, 100);
         CaptureQuality = Math.Clamp(CaptureQuality, 30, 100);
         CaptureBitrateMbps = Math.Clamp(CaptureBitrateMbps, 0, 50);
-        if (CaptureCodec is not ("H264" or "H264Main")) CaptureCodec = "H264";
+        if (CaptureCodec is not ("H264" or "H264Main" or "H265")) CaptureCodec = "H264";
         CaptureSystemEndpoint ??= ""; CaptureMicrophoneEndpoint ??= "";
         if (CaptureMaximumHeight is not (0 or 1080 or 1440 or 2160)) CaptureMaximumHeight = 0;
         CaptureRecordingReserveMiB=Math.Clamp(CaptureRecordingReserveMiB,128,4096);

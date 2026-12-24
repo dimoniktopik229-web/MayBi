@@ -90,14 +90,26 @@ internal static class DockAppGroupArtwork
         };
         return frame;
     }
+    private static readonly Brush FolderGlass=CreateFolderGlass();
+    private static Brush CreateFolderGlass()
+    {
+        var brush=new LinearGradientBrush(Color.FromArgb(0x4D,255,255,255),Color.FromArgb(0x24,255,255,255),90);brush.Freeze();return brush;
+    }
     internal static Border CreateVisual(Settings settings,IMayDockSurfaceSettings surface,MayDockAppGroup group,double size,Func<Shortcut,double,FrameworkElement> iconFor)
     {
         var frame=DockIconVisual.Create(size,true,group.Kind==MayDockAppGroupKind.Folder?"folder":"nav-launch",MayFinderAppearance.Ink);
         var grid=new Grid{Width=size,Height=size};
-        for(int i=0;i<2;i++){grid.RowDefinitions.Add(new());grid.ColumnDefinitions.Add(new());}
+        // Four small icons on a light glass tile (approved mockup dk-group).
+        double mini=size*26/76,gap=size*7/76;
+        grid.Width=grid.Height=mini*2+gap;grid.HorizontalAlignment=HorizontalAlignment.Center;grid.VerticalAlignment=VerticalAlignment.Center;
+        for(int i=0;i<3;i++)
+        {
+            var length=new GridLength(i==1?gap:mini);
+            grid.RowDefinitions.Add(new(){Height=length});grid.ColumnDefinitions.Add(new(){Width=length});
+        }
         var members=DockAppGroupPolicy.Members(settings,group).Take(4).ToArray();
-        for(int i=0;i<members.Length;i++){var icon=iconFor(members[i],size*.43);Grid.SetRow(icon,i/2);Grid.SetColumn(icon,i%2);grid.Children.Add(icon);}
-        if(members.Length>0){frame.Background=MayFinderAppearance.Tile;frame.Child=grid;}
+        for(int i=0;i<members.Length;i++){var icon=iconFor(members[i],mini);Grid.SetRow(icon,i/2*2);Grid.SetColumn(icon,i%2*2);grid.Children.Add(icon);}
+        if(members.Length>0){frame.Background=Accessibility.HighContrast||MayFinderAppearance.Light?MayFinderAppearance.Tile:FolderGlass;frame.Child=grid;}
         string id=DockAppGroupPolicy.Identity(group);var appearance=DockAppearancePolicy.Get(surface,id);
         if(group.Kind==MayDockAppGroupKind.Folder&&appearance.FolderStyle!="Mosaic")DockAppearancePolicy.FolderArtwork(frame,appearance.FolderStyle,size);
         DockAppearancePolicy.ApplyArtwork(frame,appearance,DockPlacement.Horizontal((surface).MayDockEdge));

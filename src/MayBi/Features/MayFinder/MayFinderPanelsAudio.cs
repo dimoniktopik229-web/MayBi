@@ -124,7 +124,7 @@ internal sealed partial class MayFinderPanels
     {
         var meter=new ProgressBar{Minimum=0,Maximum=100,Height=7,Margin=new(0,6,0,6)};var meterStatus=Text("Проверка уровня не запущена",10,true);
         meter.Resources["MayFinderMeterTrack"]=Accessibility.HighContrast?SystemColors.ControlBrush:MayFinderAppearance.Tile;meter.Resources["MayFinderMeterFill"]=MayFinderAppearance.Ink;
-        meter.Template=(ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
+        meter.Template=XamlTemplates.Control("""
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="ProgressBar">
           <Border x:Name="PART_Track" Height="6" CornerRadius="3" Background="{DynamicResource MayFinderMeterTrack}"><Border x:Name="PART_Indicator" Height="6" CornerRadius="3" HorizontalAlignment="Left" Background="{DynamicResource MayFinderMeterFill}"/></Border>
         </ControlTemplate>

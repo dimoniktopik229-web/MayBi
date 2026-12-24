@@ -152,6 +152,7 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--workspace-audio-only")){await NativeWorkspaceAudioDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--quick-access-only")){await QuickAccessDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--closed-clock-only")){await ClosedClockDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--karaoke-preview-only")){await KaraokeDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--volume-indicators-only")){await VolumeIndicatorDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--desktop-context-menu-only")){await DesktopContextMenuDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--desktop-effects-only")){await DesktopEffectsDiagnostics.Run(app,directory,Check);return;}
@@ -185,6 +186,7 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--widget-look-preview-only")){await Task.Delay(800);await WidgetLookPreviewDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--notice-preview-only")){await Task.Delay(800);await NoticePreviewDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--glass-preview-only")){await GlassPreviewDiagnostics.Run(app.Settings,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--live-lock-preview-only")){await LiveLockPreviewDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--frame-glow-preview-only")){await FrameGlowPreviewDiagnostics.Run(app.Settings,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--liquid-glass-preview-only")){await LiquidGlassPreviewDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--monitoring-panels-preview-only")){await Task.Delay(800);await MonitoringPanelPreviewDiagnostics.Run(app,directory,Check);return;}
@@ -204,6 +206,7 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--stage-edges-only")){await MayStageEdgeDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--context-menu-material-only")){await ContextMenuMaterialDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--dock-menu-only")){await MayDockMenuDiagnostics.Run(app,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--dock-cards-only")){await DockCardsDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--quick-menu-only")){await QuickMenuDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--corner-start-only")){await CornerStartDiagnostics.Run(app,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--russian-ui-only")){await RussianUiDiagnostics.Run(app,directory,Check);return;}

@@ -57,13 +57,15 @@ internal sealed class DesktopVideoWindow:IVideoWallpaper
         media.MediaOpened+=(_,_)=>
         {
             if(disposed)return;
+            // Without the codec Windows can still open the file, with sound and no picture.
+            if(!media.HasVideo&&VideoCodecHint.Extension(path)!=null){media.Close();failed(VideoCodecHint.Failure(path,null));return;}
             opened=true;video.Rect=new(0,0,Math.Max(1,media.NaturalVideoWidth),Math.Max(1,media.NaturalVideoHeight));if(paused)media.Pause();else media.Play();
             // The host stays hidden until the decoder has a picture, so the previous wallpaper
             // (kept frozen by the controller) is replaced without a black flash.
             if(Native.IsWindow(handle))Native.ShowWindow(handle,4); // SW_SHOWNOACTIVATE
         };
         media.MediaEnded+=(_,_)=>{if(disposed)return;media.Position=TimeSpan.Zero;if(!paused)media.Play();};
-        media.MediaFailed+=(_,args)=>{if(disposed)return;media.Close();failed(args.ErrorException??new InvalidOperationException(Localization.Text("Windows could not decode this video.")));};
+        media.MediaFailed+=(_,args)=>{if(disposed)return;media.Close();failed(VideoCodecHint.Failure(path,args.ErrorException));};
         try
         {
             if(syntheticParent==IntPtr.Zero)Attach();else{parent=syntheticParent;CreateHost(IntPtr.Zero,true);}Configure(placement,volume);root.Child=presenter;

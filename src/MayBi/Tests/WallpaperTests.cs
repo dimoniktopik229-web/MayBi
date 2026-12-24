@@ -248,6 +248,16 @@ internal static class WallpaperTests
             Assert(LiveLockPolicy.MayUncover(true,false),"A person was trapped behind the screen when Windows cannot lock.");
             var settings=new Settings{WallpaperLiveLockIdleMinutes=-3};settings.NormalizeWallpapers();Assert(settings.WallpaperLiveLockIdleMinutes==0,"Negative idle minutes were kept.");
             settings.WallpaperLiveLockIdleMinutes=100000;settings.NormalizeWallpapers();Assert(settings.WallpaperLiveLockIdleMinutes==LiveLockPolicy.MaximumIdleMinutes,"Idle minutes were not capped.");
+            var clock=new Settings{WallpaperLiveLockClock="Neon",WallpaperLiveLockHint="?"};clock.NormalizeWallpapers();
+            Assert(clock.WallpaperLiveLockClock=="Center"&&clock.WallpaperLiveLockHint=="Fade","An unknown lock clock was kept.");
+            var at=new DateTimeOffset(2026,12,24,12,30,0,TimeSpan.Zero);
+            WeatherSnapshot Cold(int later)=>new(){Temperature=-1,Code=3,Day=true,Updated=at,Hours=[new(){Stamp="2026-12-24T18:00",Code=later}]};
+            var snow=LiveLockText.Weather(Cold(73),at);var same=LiveLockText.Weather(Cold(3),at);
+            Assert(snow.Icon=="snow"&&snow.Text.StartsWith("\u22121°, ")&&same.Icon=="cloud"&&same.Text!=snow.Text,"The lock screen weather line is wrong.");
+            Assert(LiveLockText.Weather(Cold(73),at.AddHours(7)).Text==""&&LiveLockText.Weather(null,at).Text=="","Old weather was shown on the lock screen.");
+            var today=new DateTimeOffset(DateTime.Today.AddHours(9));
+            CalendarEvent Meeting(double hours,string title)=>new(){Title=title,Start=today.AddHours(hours),End=today.AddHours(hours+1)};
+            Assert(LiveLockText.Event([Meeting(9,"Later"),Meeting(-1,"Past"),Meeting(3,"Next"),Meeting(24,"Tomorrow")],today,true)=="12:00 Next"&&LiveLockText.Event([Meeting(24,"Tomorrow")],today,true)=="","The lock screen chose the wrong event.");
             Assert(!new Settings().WallpaperLiveLockEnabled&&new Settings().WallpaperLiveLockSyncFrame,"Live lock screen defaults changed.");
         });
         test("Library borrows one wallpaper drawing without opening a decoder or changing playback",()=>

@@ -93,7 +93,7 @@ internal static class MediaExperienceDiagnostics
         var provider=new AssistantProvider{Name="Local fixture",Model="fixture"};app.Assistant.Options.Providers.Clear();app.Assistant.Options.Providers.Add(provider);app.Assistant.Options.SelectedProvider=provider.Id;app.Assistant.Options.Enabled=true;app.Assistant.SaveOptions();app.Assistant.Conversation.Record("user","Help me plan a calmer workspace.");app.Assistant.Conversation.Record("assistant","Start with the tools you use most. Keep your notes close, and give the rest a little room.");
         foreach(double width in new[]{300d,526d})
         {
-            s.PanelWidth=width;s.PanelMaxHeight=460;app.ChangeSettings();island.OpenAssistant(false);await Task.Delay(180);Capture("maybi-chat-"+width);var input=Entry("Message MayBi");input.Text="A message draft";input.Select(2,5);ThemePalette.SetLegacyAccent(s,"#FFFFFF");app.ChangeSettings();await Task.Delay(80);check("AI composer remains usable with preserved draft at "+width+" DIP",Entry("Message MayBi").Text=="A message draft" && input.SelectionStart==2 && input.SelectionLength==5);
+            s.PanelWidth=width;s.PanelMaxHeight=460;app.ChangeSettings();island.OpenAssistant(false);await Task.Delay(180);Capture("maybi-chat-"+width);var input=Entry("Message May Ai");input.Text="A message draft";input.Select(2,5);ThemePalette.SetLegacyAccent(s,"#FFFFFF");app.ChangeSettings();await Task.Delay(80);check("AI composer remains usable with preserved draft at "+width+" DIP",Entry("Message May Ai").Text=="A message draft" && input.SelectionStart==2 && input.SelectionLength==5);
         }
         island.CloseAssistant();
         var window=new SettingsWindow(app){ShowActivated=false};window.Show();await Task.Delay(160);

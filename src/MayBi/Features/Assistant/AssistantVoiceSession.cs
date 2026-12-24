@@ -569,10 +569,9 @@ internal sealed class AssistantVoiceSocket : IAssistantVoiceSocket
             ConnectTimeout = TimeSpan.FromSeconds(15), MaxResponseHeadersLength = 32, ConnectCallback = async (context, token) =>
             {
                 string host = context.DnsEndPoint.Host;
-                bool local = host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || IPAddress.TryParse(host.Trim('[', ']'), out var ip) && IPAddress.IsLoopback(ip);
                 foreach (var address in await Dns.GetHostAddressesAsync(host, token).ConfigureAwait(false))
                 {
-                    if (local ? !IPAddress.IsLoopback(address) : !AssistantTransport.IsPublicAddress(address)) continue;
+                    if (!AssistantTransport.MayConnect(host, address)) continue;
                     var tcp = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
                     try { await tcp.ConnectAsync(new IPEndPoint(address, context.DnsEndPoint.Port), token).ConfigureAwait(false); return new NetworkStream(tcp, true); }
                     catch (OperationCanceledException) { tcp.Dispose(); throw; } catch (SocketException) { tcp.Dispose(); }

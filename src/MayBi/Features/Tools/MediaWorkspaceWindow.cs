@@ -453,17 +453,21 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
     private void PickMedia()
     {
         var dialog = new OpenFileDialog { Filter = Localization.Text("Audio and video") + "|" + MediaFilter, Multiselect = true, CheckFileExists = true };
-        if (dialog.ShowDialog(this) == true) ImportMedia(dialog.FileNames);
+        // The Windows picker itself can fail, for example on a disconnected network drive.
+        try { if (dialog.ShowDialog(this) != true) return; }
+        catch (Exception error) { (Application.Current as App)?.Store?.Log(error); status.Text = Localization.Text("The folder could not be opened."); return; }
+        ImportMedia(dialog.FileNames);
     }
 
     private async void PickFolder()
     {
-        var dialog = new OpenFolderDialog { Title = Localization.Text("Add folder…") };
-        if (dialog.ShowDialog(this) != true) return;
-        status.Text = Localization.Text("Scanning media folder…");
+        // async void: whatever leaves this method would end MayBi, so every failure becomes a line in the window.
         int imported = 0;
         try
         {
+            var dialog = new OpenFolderDialog { Title = Localization.Text("Add folder…") };
+            if (dialog.ShowDialog(this) != true) return;
+            status.Text = Localization.Text("Scanning media folder…");
             await foreach (var unused in catalog.ScanFolder(dialog.FolderName, lifetime.Token))
             {
                 ++imported;
@@ -473,6 +477,7 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
         }
         catch (OperationCanceledException) { }
         catch (Exception error) when (StorageError(error)) { if (!closed) ShowStorageError(); }
+        catch (Exception error) { (Application.Current as App)?.Store?.Log(error); if (!closed) status.Text = Localization.Text("The folder could not be opened."); }
     }
 
     private void ImportMedia(IEnumerable<string> paths)

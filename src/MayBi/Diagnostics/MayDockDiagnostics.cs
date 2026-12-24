@@ -72,7 +72,7 @@ internal static class MayDockDiagnostics
                 var bounds=dock.DesiredPixels;var anchor=new Rect(bounds.X+bounds.Width/2-25,bounds.Y,50,50);
                 preview.Present(entry,new Rect(screen.WorkingArea.X,screen.WorkingArea.Y,screen.WorkingArea.Width,screen.WorkingArea.Height),bounds,anchor,"Bottom",Native.Scale(screen));
                 await Task.Delay(280);DwmFlush();await Task.Delay(80);
-                check("Dock preview shows two independently shaped native thumbnails without the enclosing card",preview.VisibleCardCount==2&&preview.ThumbnailCount==2&&preview.DiagnosticTransparentGap());
+                check("Dock preview shows two native thumbnails on one shared glass panel",preview.VisibleCardCount==2&&preview.ThumbnailCount==2&&preview.DiagnosticSharedPanel());
                 int live=0;
                 for(int n=0;n<2;n++)
                 {

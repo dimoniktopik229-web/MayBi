@@ -139,6 +139,7 @@ internal sealed partial class AssistantOrb : FrameworkElement
     internal bool StaticAvatar {get;init;}
     internal bool TrackPointerLocally {get;set;}=true;
     internal Point Gaze=>new(gaze.X,gaze.Y);
+    internal const double SparkGazeX=2.6,SparkGazeY=1.8;
     private double EyeScale=>asleep&&state==AssistantState.Idle&&!hovered&&!pressed?.12:(EffectiveCountdownMood!=null?CountdownEyeHeight:state==AssistantState.Listening?34:state==AssistantState.Thinking?25:state==AssistantState.Error?23:hovered?34:30)/30d;
     internal void LookAt(double x,double y)
     {
@@ -149,7 +150,7 @@ internal sealed partial class AssistantOrb : FrameworkElement
         x=Math.Clamp(double.IsFinite(x)?x:0,-1,1);y=Math.Clamp(double.IsFinite(y)?y:0,-1,1);lookX=x;
         if(x==requestedX && y==requestedY)return;requestedX=x;requestedY=y;
         // Spark's eyes live on a small screen: a shorter travel keeps them inside it.
-        bool screenEyes=character=="Spark";Move(gaze,TranslateTransform.XProperty,x*(screenEyes?2.6:6),120);Move(gaze,TranslateTransform.YProperty,y*(screenEyes?1.8:4),120);Move(lean,RotateTransform.AngleProperty,x*5,180);
+        bool screenEyes=character=="Spark";Move(gaze,TranslateTransform.XProperty,x*(screenEyes?SparkGazeX:6),120);Move(gaze,TranslateTransform.YProperty,y*(screenEyes?SparkGazeY:4),120);Move(lean,RotateTransform.AngleProperty,x*5,180);
     }
     internal void SetHover(bool value)
     {
