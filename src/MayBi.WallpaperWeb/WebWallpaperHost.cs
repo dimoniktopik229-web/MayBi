@@ -29,7 +29,6 @@ public sealed class WebWallpaperHost:IDisposable
     public event Action<string>? Error;
     public IntPtr Handle=>source.Handle;
     public string RuntimeVersion=>view.CoreWebView2.Environment.BrowserVersionString;
-    public string Title=>view.CoreWebView2.DocumentTitle;
     public long ServedResources{get;private set;}
     public long BlockedResources{get;private set;}
     private WebWallpaperHost(IntPtr parentHwnd,LocalProjectPolicy? project,Uri entryUri,int width,int height)
@@ -190,7 +189,7 @@ public sealed class WebWallpaperHost:IDisposable
     {
         for(int i=0;i<40;i++)
         {
-            string state=await core.ExecuteScriptAsync("document.contentType.startsWith('video/')?(v=>!v||v.error?'broken':v.readyState>1?'ready':'loading')(document.querySelector('video')):'page'");
+            string state=await core.ExecuteScriptAsync("document.contentType.startsWith('video/')?(v=>!v||v.error||v.networkState===3?'broken':v.readyState>1?'ready':'loading')(document.querySelector('video')):'page'");
             if(state!="\"loading\"")return state!="\"broken\"";
             await Task.Delay(250,cancellationToken);
         }
@@ -275,6 +274,19 @@ public sealed class WebWallpaperHost:IDisposable
             brightness=Math.Clamp(newBrightness,0,1);blur=Math.Clamp(newBlur,0,100);placement=newPlacement;
             await ChangeAsync(LookScript);
         });
+    }
+    /// <summary>The page's name; for YouTube the name of the video, which only its player knows.</summary>
+    public async Task<string> TitleAsync()
+    {
+        string title=view.CoreWebView2.DocumentTitle;
+        if(policy==null&&LinkPolicy.YouTubeId(entry)!=null)
+        {
+            title="YouTube";
+            if(frames.FirstOrDefault() is {} player)
+                await Quietly(async()=>{if(JsonSerializer.Deserialize<string?>(await player.ExecuteScriptAsync("document.title")) is {Length:>0} name)title=name;});
+            if(title.EndsWith(" - YouTube",StringComparison.Ordinal))title=title[..^10];
+        }
+        return title;
     }
     /// <summary>Saves what the page shows now as a JPEG.</summary>
     public Task CaptureAsync(string file)=>OnDispatcher(async()=>

@@ -238,7 +238,7 @@ internal sealed class DesktopWebWallpaper:IWebWallpaperSurface
                     case "pause":await renderer.SetPausedAsync(value.GetProperty("value").GetBoolean()).WaitAsync(TimeSpan.FromSeconds(10),lifetime.Token);break;
                     case "volume":double volume=value.GetProperty("value").GetDouble();if(!double.IsFinite(volume)||volume<0||volume>1)throw new InvalidDataException();await renderer.SetVolumeAsync(volume).WaitAsync(TimeSpan.FromSeconds(10),lifetime.Token);break;
                     case "look":await renderer.SetLookAsync(value.GetProperty("brightness").GetDouble(),value.GetProperty("blur").GetDouble(),value.GetProperty("placement").GetString()!).WaitAsync(TimeSpan.FromSeconds(10),lifetime.Token);break;
-                    case "capture":await renderer.CaptureAsync(value.GetProperty("value").GetString()!).WaitAsync(TimeSpan.FromSeconds(10),lifetime.Token);await Reply(new{type="captured",title=renderer.Title});continue;
+                    case "capture":await renderer.CaptureAsync(value.GetProperty("value").GetString()!).WaitAsync(TimeSpan.FromSeconds(10),lifetime.Token);await Reply(new{type="captured",title=await renderer.TitleAsync()});continue;
                     case "properties":await renderer.ApplyPropertiesAsync(value.GetProperty("value").GetString()!).WaitAsync(TimeSpan.FromSeconds(10),lifetime.Token);break;
                     case "resize":var bounds=DesktopWallpaperLayer.ClientSize(handle);renderer.Resize(bounds.Width,bounds.Height);break;
                     case "shutdown":return 0;
