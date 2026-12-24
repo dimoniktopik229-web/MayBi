@@ -78,7 +78,7 @@ internal sealed partial class AssistantProviderSettings
                     catch{ai.Options.Providers.Remove(candidate);ai.Options.SelectedProvider=previous;ai.Keys.Remove(candidate.Id);throw;}
                     ai.SelectProvider(candidate.Id);
                 }
-                ai.Options.Enabled=true;app.Store.Save("assistant",ai.Options);secret.Clear();Reload(candidate.Id);RefreshEnabled();Feedback("Hermes connection saved · selected for chat.");result.Text=Localization.Text("Hermes selected for chat. Return to May Ai to start. For spoken replies, choose a local speech pack in Voice setup.");app.Notify(Localization.Text("Hermes connected"),Localization.Text("Your agent is selected for May Ai chat."));
+                ai.Options.Enabled=true;app.Store.Save("assistant",ai.Options);secret.Clear();Reload(candidate.Id);RefreshEnabled();Feedback("Hermes connection saved · selected for chat.");result.Text=Localization.Text("Hermes selected for chat. Return to May Ai to start. For spoken replies, choose a local speech pack in Voice setup.");app.Inform(Localization.Text("Hermes connected"),Localization.Text("Your agent is selected for May Ai chat."));
             }
             catch(Exception ex){result.Text=Localization.Text("Could not save Hermes connection: ")+ex.Message;Feedback(result.Text,true);}
         };

@@ -44,6 +44,14 @@ internal sealed partial class MayFinderSystem
             .Where(endpoint=>remembered.Contains(endpoint.Id)));
     }
 
+    // The lowest charge among connected headphones and speakers, or null while none reports one.
+    internal static async Task<int?> HeadphonesBattery(CancellationToken cancellation)
+    {
+        var paired=await PairedBluetooth(bluetoothProperties,cancellation);
+        return paired.Classic.Concat(paired.Le).Where(info=>BluetoothEndpointConnected(info)&&info.Properties.TryGetValue("System.Devices.Aep.Bluetooth.Cod.Major",out var major)&&BluetoothKind(major)=="Audio")
+            .Select(BluetoothEndpointBattery).Min();
+    }
+
     internal async Task<MayFinderBluetooth[]> Bluetooth(bool includeNearby=false,CancellationToken cancellation=default)
     {
         if(Diagnostics)
