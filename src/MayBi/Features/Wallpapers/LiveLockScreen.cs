@@ -55,18 +55,21 @@ internal sealed class LiveLockScreen:IDisposable
     private readonly DispatcherTimer idleTimer=new(){Interval=TimeSpan.FromSeconds(5)};
     private readonly DispatcherTimer clockTimer=new(){Interval=TimeSpan.FromSeconds(1)};
     private readonly List<Window> windows=new();
-    private readonly List<(TextBlock Time,TextBlock Date)> clocks=new();
+    private readonly List<LiveLockFace> faces=new();
+    private readonly Func<LiveLockReadings> readings;
+    private readonly Action<string>? command;
     private CancellationTokenSource? frameSync;
     private DispatcherTimer? lockFallback;
     private DateTime shownAt;
     private Point? pointerStart;
     private bool disposed,sessionLocked,leaving,personLeft,spread,systemEvents;
     internal bool Active=>windows.Count>0;
+    internal IReadOnlyList<LiveLockFace> Faces=>faces;
     internal event Action? Changed;
 
-    internal LiveLockScreen(Settings settings,WallpaperController wallpapers,Action<Exception> log)
+    internal LiveLockScreen(Settings settings,WallpaperController wallpapers,Action<Exception> log,Func<LiveLockReadings>? readings=null,Action<string>? command=null)
     {
-        this.settings=settings;this.wallpapers=wallpapers;this.log=log;
+        this.settings=settings;this.wallpapers=wallpapers;this.log=log;this.readings=readings??(()=>new(DateTime.Now));this.command=command;
         idleTimer.Tick+=(_,_)=>IdleTick();clockTimer.Tick+=(_,_)=>ClockTick();
         SettingsChanged();
     }
@@ -126,19 +129,8 @@ internal sealed class LiveLockScreen:IDisposable
         var root=new Grid{Background=Brushes.Black,Opacity=0,ClipToBounds=true};
         var source=surface.Live??StillImage(surface.Entry);
         if(source!=null)root.Children.Add(new Image{Source=source,Stretch=surface.Placement switch{"Fit"=>Stretch.Uniform,"Stretch"=>Stretch.Fill,"Center"=>Stretch.None,_=>Stretch.UniformToFill},IsHitTestVisible=false});
-        // A soft top shade keeps white text readable on bright wallpapers.
-        root.Children.Add(new Border{IsHitTestVisible=false,Background=new LinearGradientBrush(Color.FromArgb(110,0,0,0),Color.FromArgb(0,0,0,0),90)});
-        var shadow=new DropShadowEffect{BlurRadius=18,ShadowDepth=0,Opacity=.45,Color=Colors.Black};
-        var time=new TextBlock{FontSize=128,FontWeight=FontWeights.SemiBold,Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center,Effect=shadow};
-        time.FontFamily=new FontFamily("Segoe UI Variable Display, Segoe UI");
-        var date=new TextBlock{FontSize=24,FontWeight=FontWeights.Medium,Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,0),Effect=shadow};
-        date.FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI");
-        var clock=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,surface.Monitor.Primary?96:120,0,0),IsHitTestVisible=false};
-        clock.Children.Add(date);clock.Children.Add(time);
-        var hint=new TextBlock{Text=Localization.Text("Press any key or click to unlock"),FontSize=14,Foreground=new SolidColorBrush(Color.FromArgb(200,255,255,255)),
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new(0,0,0,56),Effect=shadow,IsHitTestVisible=false};
-        root.Children.Add(clock);if(surface.Monitor.Primary)root.Children.Add(hint);
-        clocks.Add((time,date));
+        var face=new LiveLockFace(settings,surface.Monitor.Primary,command);
+        root.Children.Add(face);faces.Add(face);
 
         var window=new Window
         {
@@ -149,8 +141,9 @@ internal sealed class LiveLockScreen:IDisposable
         var bounds=surface.Monitor.Bounds;
         window.SourceInitialized+=(_,_)=>Native.Cover(new WindowInteropHelper(window).Handle,bounds);
         window.PreviewKeyDown+=(_,e)=>{e.Handled=true;Leave();};
-        window.PreviewMouseDown+=(_,e)=>{e.Handled=true;Leave();};
-        window.PreviewTouchDown+=(_,e)=>{e.Handled=true;Leave();};
+        // Only the music buttons take a click; anywhere else it still means "let me in".
+        window.PreviewMouseDown+=(_,e)=>{if(face.OverPlayer(e.GetPosition(face)))return;e.Handled=true;Leave();};
+        window.PreviewTouchDown+=(_,e)=>{if(face.OverPlayer(e.GetTouchPoint(face).Position))return;e.Handled=true;Leave();};
         window.PreviewMouseWheel+=(_,e)=>{e.Handled=true;Leave();};
         window.PreviewMouseMove+=(_,e)=>
         {
@@ -159,12 +152,15 @@ internal sealed class LiveLockScreen:IDisposable
             var point=window.PointToScreen(e.GetPosition(window));
             if(DateTime.UtcNow-shownAt<TimeSpan.FromMilliseconds(600)){pointerStart=point;return;}
             pointerStart??=point;
-            if(LiveLockPolicy.PointerMovedEnough(pointerStart.Value,point))Leave();
+            if(!LiveLockPolicy.PointerMovedEnough(pointerStart.Value,point))return;
+            // With music buttons on the screen the pointer has to be free to reach them.
+            if(face.PlayerShown)window.Cursor=Cursors.Arrow;else Leave();
         };
         window.Closed+=(_,_)=>windows.Remove(window);
         window.Show();
-        var fade=new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(settings.ReduceMotion?1:450)){EasingFunction=new QuadraticEase()};
+        var fade=new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(600)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}};
         root.BeginAnimation(UIElement.OpacityProperty,fade);
+        face.Appear();
         return window;
     }
 
@@ -187,10 +183,9 @@ internal sealed class LiveLockScreen:IDisposable
     private void ClockTick()
     {
         if(!Active){clockTimer.Stop();return;}
-        var now=DateTime.Now;var culture=Localization.DisplayCulture;
-        string time=now.ToString(settings.Clock24Hour?"HH:mm":"h:mm",culture);
-        string date=culture.TextInfo.ToTitleCase(now.ToString("dddd, d MMMM",culture));
-        foreach(var clock in clocks){clock.Time.Text=time;clock.Date.Text=date;}
+        LiveLockReadings now;
+        try{now=readings();}catch(Exception ex){log(ex);now=new(DateTime.Now);}
+        foreach(var face in faces)face.Update(now);
         // MayBi's own topmost island can be raised later; keep the lock surface above it.
         foreach(var window in windows)Native.KeepOnTop(new WindowInteropHelper(window).Handle);
         if(spread)Spread();
@@ -266,7 +261,7 @@ internal sealed class LiveLockScreen:IDisposable
         lockFallback?.Stop();lockFallback=null;
         clockTimer.Stop();
         foreach(var window in windows.ToArray())try{window.Close();}catch(Exception ex){log(ex);}
-        windows.Clear();clocks.Clear();leaving=personLeft=spread=false;
+        windows.Clear();faces.Clear();leaving=personLeft=spread=false;
         if(!disposed)wallpapers.PresentationHold=false;
         SettingsChanged();Changed?.Invoke();
     }

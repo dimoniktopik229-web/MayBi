@@ -10999,5 +10999,10 @@
   "The site is not answering. MayBi will try again.": "Сайт не отвечает. MayBi попробует ещё раз.",
   "This address downloads a file instead of showing a page.": "По этому адресу скачивается файл, а не открывается страница.",
   "The site is not answering. Check the address and the internet connection.": "Сайт не отвечает. Проверьте адрес и интернет.",
-  "This video cannot be played.": "Это видео не воспроизводится."
+  "This video cannot be played.": "Это видео не воспроизводится.",
+  "Press any key": "Нажми любую клавишу",
+  "{0} by morning": "к утру {0}",
+  "{0} in the afternoon": "днём {0}",
+  "{0} by evening": "к вечеру {0}",
+  "{0} at night": "ночью {0}"
 }
