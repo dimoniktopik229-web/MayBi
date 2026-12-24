@@ -3,6 +3,10 @@ using System.Windows.Media;
 namespace MayBi;
 public sealed partial class OverlayWindow
 {
+    // A capsule hanging beside the closed island borrows its paint and its text colour.
+    internal IslandSurface CapsulePaint=>surface;
+    internal System.Windows.Media.Brush CapsuleInk=>ThemeInk.LightAt(compact)?ThemeInk.Remap(UI.Brush("#F2F3F5"),ThemeInk.Role.Ink):UI.Brush("#F2F3F5");
+    internal double CapsulePaintOpacity=>Opacity*surface.Opacity;
     private bool ClosedAppearance=>IsTucked||!expanded&&!peeking;
     private Tone? openAppearanceTone,closedAppearanceTone;
     private Brush? closedTextBacking;

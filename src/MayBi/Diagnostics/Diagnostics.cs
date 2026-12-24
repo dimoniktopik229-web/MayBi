@@ -1348,7 +1348,8 @@ internal static class Diagnostics
                 && !overlay.MonitorPolling && !overlay.MonitorBusy);
             app.Settings.CompactLayout=true;app.ChangeSettings();overlay.Collapse();
 
-            double feedbackWidth=app.Settings.Width;bool feedbackClockFormat=app.Settings.Clock24Hour;
+            // These checks are about the separate volume indicator, so the island leaves the volume to it.
+            app.Settings.VolumeInIsland=false;double feedbackWidth=app.Settings.Width;bool feedbackClockFormat=app.Settings.Clock24Hour;
 
             app.Settings.Width=180;app.Settings.Clock24Hour=false;app.ChangeSettings();await Task.Delay(100);
 
