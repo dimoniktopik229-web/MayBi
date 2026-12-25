@@ -33,7 +33,7 @@ public sealed partial class SettingsWindow
 
         page.Children.Add(TaggedCard("Stage look",PageCard("Card look¦card",
             CardBlock("Style¦stage","",StageTiles("Stage card style",new[]{("Glass","Glass cards","The desktop shows through"),("Soft","Soft cards","A shadow without a border"),("Framed","Framed cards¦stage","A crisp edge")}
-                .Select(style=>(style.Item2,style.Item3,(FrameworkElement)PanelSettingPreviewScene.StageCardStyle(surface,shared,style.Item1),
+                .Select(style=>(style.Item2,style.Item3,(FrameworkElement)PanelSettingPreviewScene.StageCardStyle(style.Item1),
                     (Func<bool>)(()=>shared.MayStageCardStyle==style.Item1),(Action)(()=>shared.MayStageCardStyle=style.Item1))).ToArray())))));
 
         page.Children.Add(PageCard("Never show these programs¦card",

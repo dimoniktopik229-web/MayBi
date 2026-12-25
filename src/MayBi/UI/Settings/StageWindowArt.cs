@@ -91,6 +91,15 @@ internal static partial class PanelSettingPreviewScene
         return StageArt((StageThumbnail(surface,StageLook.From(shared)with{TitlesOnHover=false},3,L("Downloads"),88),38,14),(way,0,0),(bar,150,80));
     }
 
-    internal static Border StageCardStyle(IMayDockSurfaceSettings surface,Settings shared,string style)
-        =>StageArt((StageThumbnail(surface,new StageLook(style,true,false),1,L("Plan.pdf¦window"),116),92,8));
+    // Mockup mk14-09: one plain card per style, so that glass, shadow and frame are told apart at a glance.
+    internal static Border StageCardStyle(string style)
+    {
+        var card=new Border{Width=100,Height=60,CornerRadius=new(8),
+            Background=style=="Glass"?Paper(58):UI.Brush(style=="Soft"?"#2A2D38":"#1F2127"),
+            BorderBrush=style=="Framed"?Paper(196):Paper(110),BorderThickness=new(style=="Framed"?3:style=="Glass"?1:0)};
+        if(style=="Soft")card.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=22,ShadowDepth=7,Direction=270,Opacity=.6,Color=Colors.Black};
+        var art=StageArt((card,100,26));
+        art.Background=new RadialGradientBrush((Color)ColorConverter.ConvertFromString("#4A4E66"),(Color)ColorConverter.ConvertFromString("#1C1E27")){RadiusX=.7,RadiusY=1,Center=new(.5,.3),GradientOrigin=new(.5,.3)};
+        return art;
+    }
 }
