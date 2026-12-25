@@ -124,8 +124,9 @@ internal static class Native
     }
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd,System.Text.StringBuilder text,int max);
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,ref int value,int size);
-    internal static void DarkTitleBar(Window window)
-    {var handle=new WindowInteropHelper(window).Handle;int dark=1;DwmSetWindowAttribute(handle,20,ref dark,sizeof(int));}
+    internal static void DarkTitleBar(Window window)=>TitleBar(window,true);
+    internal static void TitleBar(Window window,bool dark)
+    {var handle=new WindowInteropHelper(window).Handle;if(handle==IntPtr.Zero)return;int value=dark?1:0;DwmSetWindowAttribute(handle,20,ref value,sizeof(int));}
 }
 
 internal sealed class OutsideClick : IDisposable

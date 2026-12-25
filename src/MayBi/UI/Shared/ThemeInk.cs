@@ -91,6 +91,21 @@ internal static class ThemeInk
             if(node is Popup {Child:{} popup})pending.Push(popup);
         }
     }
+    // For a window of its own that was drawn dark: it takes the chosen theme, and changes with it while it is open.
+    // "painted" is content coloured by MayFinderAppearance.Apply, which has to be painted again. "tone" is for a window
+    // with a colour the person chose. Call the returned action after such a colour changes.
+    internal static Action Follow(Window window,FrameworkElement? painted=null,Func<Tone>? tone=null)
+    {
+        void Paint()
+        {
+            if(painted!=null)MayFinderAppearance.Apply(painted);
+            var now=tone?.Invoke()??(MayFinderAppearance.Light?Tone.Light:Tone.Dark);
+            if(!Accessibility.HighContrast){SetTone(window,now);Refresh(window);}
+            Native.TitleBar(window,now!=Tone.Light);
+        }
+        Paint();window.SourceInitialized+=(_,_)=>Native.TitleBar(window,GetTone(window)!=Tone.Light);
+        Changed+=Paint;window.Closed+=(_,_)=>Changed-=Paint;return Paint;
+    }
     // Call after code changes a brush on an already loaded element.
     internal static void Reapply(FrameworkElement element)=>Apply(element);
     internal static bool LightAt(DependencyObject d)=>!Accessibility.HighContrast && GetTone(d) switch{Tone.Light=>true,Tone.Auto=>false,_=>false};

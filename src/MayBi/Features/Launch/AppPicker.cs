@@ -41,7 +41,7 @@ UI.LocalizedName(list,"Installed applications");ScrollViewer.SetCanContentScroll
         search.TextChanged+=(_,_)=>Filter();search.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Down && list.Items.Count>0){list.SelectedIndex=0;list.Focus();e.Handled=true;}};
         list.MouseDoubleClick+=(_,_)=>Accept();list.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Enter){Accept();e.Handled=true;}};
         PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape)Close();};
-        Closed+=(_,_)=>{closed=true;cancellation.Cancel();};Loaded+=async(_,_)=>{search.Focus();try{var ready=(this.catalog as SharedAppCatalog)?.Known;if(ready!=null)Show(ready);Show(await(this.catalog is SharedAppCatalog shared?shared.FreshAsync(cancellation.Token):this.catalog.DiscoverAsync(cancellation.Token)));}catch(OperationCanceledException){}catch{if(!loading)return;loading=false;failed=true;if(!closed)state.Text=Localization.Text("Installed apps could not be loaded. Close and try again, or add a shortcut manually.");}};
+        ThemeInk.Follow(this);Closed+=(_,_)=>{closed=true;cancellation.Cancel();};Loaded+=async(_,_)=>{search.Focus();try{var ready=(this.catalog as SharedAppCatalog)?.Known;if(ready!=null)Show(ready);Show(await(this.catalog is SharedAppCatalog shared?shared.FreshAsync(cancellation.Token):this.catalog.DiscoverAsync(cancellation.Token)));}catch(OperationCanceledException){}catch{if(!loading)return;loading=false;failed=true;if(!closed)state.Text=Localization.Text("Installed apps could not be loaded. Close and try again, or add a shortcut manually.");}};
         void Show(IReadOnlyList<InstalledApp> found)
         {
             if(closed||!loading&&SharedAppCatalog.Same(apps,found))return;
@@ -53,7 +53,7 @@ UI.LocalizedName(list,"Installed applications");ScrollViewer.SetCanContentScroll
         void Accept(){if(list.SelectedItem is InstalledApp selected){add(selected.ToShortcut());Close();}}
     }
     internal static InstalledApp[] Search(IEnumerable<InstalledApp> source,string query)=>source.Where(a=>a.Name.Contains(query.Trim(),StringComparison.CurrentCultureIgnoreCase)).ToArray();
-    private void Filter(){if(loading || failed)return;var filtered=Search(apps,search.Text);list.ItemsSource=filtered;state.Text=filtered.Length==0?(apps.Count==0?"No installed apps were found. You can add a shortcut manually in Settings.":"No installed apps match your search."):filtered.Length+Localization.Text(" applications");if(filtered.Length>0)list.SelectedIndex=0;}
+    private void Filter(){if(loading || failed)return;var filtered=Search(apps,search.Text);list.ItemsSource=filtered;state.Text=filtered.Length==0?Localization.Text(apps.Count==0?"No installed apps were found. You can add a shortcut manually in Settings.":"No installed apps match your search."):filtered.Length+Localization.Text(" applications");if(filtered.Length>0)list.SelectedIndex=0;}
 }
 public sealed class AppPickerRow:StackPanel
 {

@@ -51,7 +51,7 @@ internal sealed class WelcomeWindow : StableWindow
         var skip=UI.CaptionButton("Skip setup",Skip);footer.Children.Add(skip);
         back=UI.CaptionButton("Back",()=>{step--;Render();});next=UI.CaptionButton("Next",()=>{if(step<3){step++;Render();}else Finish(purpose=="AI");},true);
         footer.Children.Add(back);footer.Children.Add(next);Grid.SetRow(footer,1);layout.Children.Add(footer);
-        Content=layout;Render();
+        Content=layout;ThemeInk.Follow(this);Render();
     }
 
     private void Render()

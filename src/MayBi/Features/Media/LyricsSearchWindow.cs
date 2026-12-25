@@ -57,6 +57,6 @@ internal sealed class LyricsSearchWindow : StableWindow
             finally{if(!lifetime.IsCancellationRequested){search!.IsEnabled=true;foreach(var row in panel.Children){if(row is RadioButton radio)radio.IsEnabled=true;}}}
         });
         panel.Children.Add(search);panel.Children.Add(status);panel.Children.Add(results);
-        Closed+=(_,_)=>{lifetime.Cancel();lifetime.Dispose();};
+        ThemeInk.Follow(this);Closed+=(_,_)=>{lifetime.Cancel();lifetime.Dispose();};
     }
 }
