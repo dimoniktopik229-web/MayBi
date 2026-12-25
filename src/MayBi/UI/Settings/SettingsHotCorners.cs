@@ -14,6 +14,18 @@ public sealed partial class SettingsWindow
 {
     private string hotCornerMonitor="";
 
+    private static Border CornerLight(HorizontalAlignment across,VerticalAlignment down)
+    {
+        var centre=new Point(across==HorizontalAlignment.Left?0:1,down==VerticalAlignment.Top?0:down==VerticalAlignment.Bottom?1:.5);
+        var accent=SettingsTheme.NeutralAccent is SolidColorBrush solid?solid.Color:Color.FromRgb(0xF2,0xA0,0x7B);
+        var fade=new RadialGradientBrush{Center=centre,GradientOrigin=centre,RadiusX=1,RadiusY=down==VerticalAlignment.Center?.5:1};
+        fade.GradientStops.Add(new(Color.FromArgb(230,accent.R,accent.G,accent.B),0));
+        fade.GradientStops.Add(new(Color.FromArgb(70,accent.R,accent.G,accent.B),.55));
+        fade.GradientStops.Add(new(Color.FromArgb(0,accent.R,accent.G,accent.B),1));
+        return new Border{Width=down==VerticalAlignment.Center?70:110,Height=down==VerticalAlignment.Center?150:110,
+            HorizontalAlignment=across,VerticalAlignment=down,Background=fade,IsHitTestVisible=false};
+    }
+
     private Border HotCornersCard(Settings shared)
     {
         var rows=new StackPanel();
@@ -23,16 +35,26 @@ public sealed partial class SettingsWindow
             var monitors=System.Windows.Forms.Screen.AllScreens;
             if(monitors.All(m=>m.DeviceName!=hotCornerMonitor))hotCornerMonitor=(monitors.FirstOrDefault(m=>m.Primary)??monitors[0]).DeviceName;
             bool own=shared.HotCornersPerMonitor&&monitors.Length>1;
-            var stage=new Grid{Height=300};
+            // The picture keeps the shape of a screen.
+            var stage=new Grid{Height=520};
+            stage.SizeChanged+=(_,e)=>
+            {
+                if(!e.WidthChanged)return;
+                stage.Height=Math.Round(e.NewSize.Width/1.6);
+                stage.Clip=new RectangleGeometry(new Rect(0,0,e.NewSize.Width,stage.Height),16,16);
+            };
             foreach(var (corner,caption,across,down) in new[]{
                 (HotCorner.TopLeft,"Top left corner",HorizontalAlignment.Left,VerticalAlignment.Top),(HotCorner.TopRight,"Top right corner",HorizontalAlignment.Right,VerticalAlignment.Top),
                 (HotCorner.LeftMiddle,"Middle of the left edge",HorizontalAlignment.Left,VerticalAlignment.Center),(HotCorner.RightMiddle,"Middle of the right edge",HorizontalAlignment.Right,VerticalAlignment.Center),
                 (HotCorner.BottomLeft,"Bottom left corner",HorizontalAlignment.Left,VerticalAlignment.Bottom),(HotCorner.BottomRight,"Bottom right corner",HorizontalAlignment.Right,VerticalAlignment.Bottom)})
             {
                 var pick=HotCornerPick(shared,corner,caption,own?hotCornerMonitor:null,Fill);
-                pick.HorizontalAlignment=across;pick.VerticalAlignment=down;pick.Margin=new(16);stage.Children.Add(pick);
+                pick.HorizontalAlignment=across;pick.VerticalAlignment=down;pick.Margin=new(16);
+                // A corner that does something is lit.
+                if(System.Windows.Automation.AutomationProperties.GetItemStatus(pick)!=Localization.Text("Switched off"))stage.Children.Insert(0,CornerLight(across,down));
+                stage.Children.Add(pick);
             }
-            var screen=new Border{Child=stage,CornerRadius=new(16),Background=PreviewCardWallpaper,Margin=new(2,4,2,8)};
+            var screen=new Border{Child=stage,CornerRadius=new(16),Background=PreviewCardWallpaper,Margin=new(33,4,33,8)};
             MayFinderAppearance.Preserve(screen);
             var below=new StackPanel();
             if(own)

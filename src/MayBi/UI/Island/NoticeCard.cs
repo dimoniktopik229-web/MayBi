@@ -46,6 +46,8 @@ internal static class NoticeLook
     // Null icon: the alert is shown by a face (a sender, an app or the MayBi pet).
     internal static (Color Tint,string? Icon) For(InternalNotice notice)=>notice.Kind switch
     {
+        // The settings sample is a chat program, and those are blue.
+        "external" when notice.AppId=="Sample.Chat"=>(blue,null),
         "external"=>(ExternalAppIcons.Tint(notice.AppId)??(Color)ColorConverter.ConvertFromString(NoticeAvatar.Color(notice.Source??"App")),null),
         "timer"=>(orange,"timer"),
         "focus"=>(green,"target"),
@@ -228,12 +230,24 @@ internal sealed class NoticeCard
         catch(Exception error) when(error is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException or System.Runtime.InteropServices.COMException){/* A plain tile stays. */}
         return tile;
     }
+    // The approved alerts draw the timer, the meeting and the error as solid signs.
+    private static FrameworkElement? Filled(string icon,double size,Brush ink)
+    {
+        string? data=icon switch
+        {
+            "timer"=>"F0 M10,1.5 H14 V3.5 H10 Z M12,4.5 A8.5,8.5 0 1 1 11.99,4.5 Z M11.1,8 V13.6 H12.9 V8 Z",
+            "calendar"=>"F0 M7,2 H9 V4 H15 V2 H17 V4 H18 A3,3 0 0 1 21,7 V19 A3,3 0 0 1 18,22 H6 A3,3 0 0 1 3,19 V7 A3,3 0 0 1 6,4 H7 Z M5,9.5 V19 A1,1 0 0 0 6,20 H18 A1,1 0 0 0 19,19 V9.5 Z M7,12 H9 V14 H7 Z M11,12 H13 V14 H11 Z M15,12 H17 V14 H15 Z M7,16 H9 V18 H7 Z M11,16 H13 V18 H11 Z",
+            "error-circle"=>"F0 M12,2 A10,10 0 1 1 11.99,2 Z M11,6.5 V13.5 H13 V6.5 Z M11,15.5 V17.5 H13 V15.5 Z",
+            _=>null
+        };
+        return data==null?null:new System.Windows.Shapes.Path{Data=Geometry.Parse(data),Fill=ink,Width=size,Height=size,Stretch=Stretch.Uniform};
+    }
     private static FrameworkElement Face(InternalNotice notice,Color tint,string? icon,double size)
     {
         if(notice.Kind=="gif")return Thumbnail(notice.Files?.FirstOrDefault());
         if(icon!=null)
         {
-            var sign=Icons.Create(icon,size*.5,new SolidColorBrush(tint));sign.HorizontalAlignment=HorizontalAlignment.Center;sign.VerticalAlignment=VerticalAlignment.Center;
+            var sign=Filled(icon,size*.5,new SolidColorBrush(tint))??Icons.Create(icon,size*.5,new SolidColorBrush(tint));sign.HorizontalAlignment=HorizontalAlignment.Center;sign.VerticalAlignment=VerticalAlignment.Center;
             return new Border{Width=size,Height=size,CornerRadius=new(Math.Round(size*.36)),Background=Accessibility.HighContrast?Brushes.Transparent:NoticeLook.Shade(tint,.22),Child=sign};
         }
         if(!NoticeLook.Messenger(notice))return NoticeAvatar.Create(notice,size);
