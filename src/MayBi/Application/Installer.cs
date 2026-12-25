@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -19,7 +20,7 @@ internal static class Installer
         bool silent=args.Contains("--silent");
         if(silent)
         {
-            try {string target=InstallPaths.FromArguments(args,InstallDirectory);Install(target,StartupArgument(args),SceneHostPackage(args));if(args.Contains("--launch"))Launch(target);}
+            try {string target=InstallPaths.FromArguments(args,InstallDirectory);Install(target,StartupArgument(args),SceneHostPackage(args),InstallPrerequisites.FromArguments(args),InstallSteps.Reporter(args));if(args.Contains("--launch"))Launch(target);}
             catch(Exception ex) {File.WriteAllText(Path.Combine(Path.GetDirectoryName(Environment.ProcessPath)!,"install-error.txt"),ex.ToString());Environment.ExitCode=1;}
             return;
         }
@@ -33,16 +34,21 @@ internal static class Installer
         return index>=0 && index+1<args.Length && bool.TryParse(args[index+1],out bool value)?value:null;
     }
     // Writing under Program Files needs administrator rights. The elevated copy only installs; the app is opened afterwards by this normal-rights process.
-    internal static void InstallElevated(string target,bool startWithWindows,string? sceneHostPackage)
+    internal static void InstallElevated(string target,bool startWithWindows,string? sceneHostPackage,IReadOnlyCollection<string>? components=null,Action<int>? step=null)
     {
         var start=new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=true,Verb="runas"};
         start.ArgumentList.Add("--silent");start.ArgumentList.Add("--install-dir");start.ArgumentList.Add(target);
         start.ArgumentList.Add("--start-with-windows");start.ArgumentList.Add(startWithWindows.ToString());
         if(sceneHostPackage!=null){start.ArgumentList.Add("--scene-host-dir");start.ArgumentList.Add(sceneHostPackage);}
+        if(components?.Count>0){start.ArgumentList.Add(InstallPrerequisites.Argument);start.ArgumentList.Add(string.Join(',',components));}
+        using var steps=step==null?null:new InstallSteps(step);
+        if(steps!=null){start.ArgumentList.Add(InstallSteps.Argument);start.ArgumentList.Add(steps.Id);}
         try
         {
             using var elevated=Process.Start(start)??throw new IOException("Could not start the administrator installer.");
-            elevated.WaitForExit();
+            // Windows answers only after the person pressed Yes.
+            step?.Invoke(components?.Count>0?1:2);
+            while(!elevated.WaitForExit(150))steps?.Read();
             if(elevated.ExitCode!=0)throw new IOException("Installation was not completed. Check install-error.txt next to the installer, or choose a folder you can write to.");
         }
         catch(System.ComponentModel.Win32Exception ex) when(ex.NativeErrorCode==1223){throw new IOException("Administrator approval is needed to install in this folder. Approve the Windows prompt, or choose another folder.");}
@@ -63,12 +69,13 @@ internal static class Installer
         if(language!=null){start.ArgumentList.Add("--language");start.ArgumentList.Add(language);}
         Process.Start(start)?.Dispose();
     }
-    internal static void Install(string? directory=null,bool? startWithWindows=null,string? sceneHostPackage=null)
+    internal static void Install(string? directory=null,bool? startWithWindows=null,string? sceneHostPackage=null,IReadOnlyCollection<string>? components=null,Action<int>? step=null)
     {
         ValidateArchitecture(Environment.ProcessPath??throw new IOException("Installer executable is unavailable."));
         string previous=InstallDirectory;string target=InstallPaths.Validate(directory??previous);
-        // An elevated install (Program Files, or an update approved with UAC) also adds missing runtimes.
-        if(InstallPaths.IsAdministrator)InstallPrerequisites.Ensure();
+        // Nothing is downloaded that was not chosen in setup; an update never asks and therefore never downloads.
+        if(components?.Count>0){step?.Invoke(1);InstallPrerequisites.Ensure(components);}
+        InstallPrerequisites.LogMissing();step?.Invoke(2);
         TrayCaptureBroker.StopForUpdate();
         foreach(string processName in new[]{"MayBi"})
         foreach(var process in Process.GetProcessesByName(processName))
@@ -110,6 +117,7 @@ internal static class Installer
                 sourceArchive.CopyTo(output);
             }
         }
+        step?.Invoke(3);
         object? shell=null,shortcut=null;
         try
         {

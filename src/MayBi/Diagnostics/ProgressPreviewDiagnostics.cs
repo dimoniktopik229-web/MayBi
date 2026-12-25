@@ -76,6 +76,7 @@ internal static class ProgressPreviewDiagnostics
         card?.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseEnterEvent});
         await Task.Delay(900);Save(overlay,Path.Combine(directory,"notice-hover.png"));
         overlay.OpenNotice(true);await Task.Delay(900);Save(overlay,Path.Combine(directory,"notice-card.png"));
+        await GifNotice(app,overlay,directory,check);
         overlay.Collapse();app.Notifications.Clear();overlay.DiagnosticBanners=false;app.Notifications.ClearHistory();
         var now=DateTimeOffset.UtcNow;var allow=new Settings{ExternalNotifications=true,NotificationDelivery="Off"};
         app.Notifications.Post(allow,new("external","Анна","Скинь, пожалуйста, фото с выходных",null,"Telegram"),false,_=>{},now.AddMinutes(-12));
@@ -88,6 +89,10 @@ internal static class ProgressPreviewDiagnostics
         }
         finally{panel.Close();}
         Capsules(app,directory);
+        // The dashed line around a recorded area, at the size of the approved mockup.
+        var recorded=new System.Windows.Controls.Border{Background=UI.Brush("#3F6F9F"),Padding=new(20),Child=new System.Windows.Controls.Grid{Width=535,Height=129,Children={RecordingFrame.Outline()}}};
+        recorded.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));recorded.Arrange(new Rect(recorded.DesiredSize));
+        Save(recorded,Path.Combine(directory,"recording-frame.png"));
     }
     // The same content in the capsule and then on the island.
     private static async Task Places(App app,OverlayWindow overlay,string directory,Action<string,bool> check,ActivityCapsuleSurface surface)
@@ -112,6 +117,29 @@ internal static class ProgressPreviewDiagnostics
         await Recording(app,overlay,directory,check);
         app.Tools.PublishActivity("event-countdown","Встреча","timer","04:59","Встреча",()=>{},()=>{});await Task.Delay(300);
     }
+    // "GIF copied" with the thumbnail of a drawn GIF, and the bar under a chosen area.
+    private static async Task GifNotice(App app,OverlayWindow overlay,string directory,Action<string,bool> check)
+    {
+        overlay.Collapse();app.Notifications.Clear();await Task.Delay(500);
+        string file=Path.Combine(directory,"sample.gif");const int width=320,height=196;var pixels=new byte[width*height*4];
+        for(int y=0;y<height;y++)for(int x=0;x<width;x++){int at=(y*width+x)*4;pixels[at]=(byte)(60+y/2);pixels[at+1]=(byte)(90+x/6);pixels[at+2]=(byte)(200-y/2);pixels[at+3]=255;}
+        try
+        {
+            using(var stream=File.Create(file))using(var gif=new GifWriter(stream,width,height))gif.Add(pixels,7);
+            app.Notifications.Post(new Settings(),MayBiTools.GifNotice(file,true),false,_=>{},DateTimeOffset.UtcNow);overlay.RefreshNotice();await Task.Delay(1200);
+            var root=(System.Windows.Controls.Border?)typeof(OverlayWindow).GetField("noticeCard",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.GetValue(overlay);
+            check("The finished GIF is announced with one button",root!=null&&overlay.NoticeBannerOpen&&Diagnostics.Descendants(root).OfType<System.Windows.Controls.Button>().Count(button=>button.IsVisible)==1);
+            check("The words about the GIF are whole",root!=null&&!Diagnostics.Descendants(root).OfType<TextBlock>().Any(text=>text.IsVisible&&Trimmed(text)));
+            Save(overlay,Path.Combine(directory,"notice-gif.png"));
+        }
+        finally{overlay.Collapse();app.Notifications.Clear();File.Delete(file);}
+        foreach(string format in new[]{"Gif","Mp4"})
+        {
+            var bar=new RecordingAreaBar(new(){CaptureFormat=format},()=>{},()=>{},()=>{});bar.Show(1400,392);bar.Margin=new(30);
+            var ground=new System.Windows.Controls.Border{Background=UI.Brush("#5A463C"),Child=bar};
+            ground.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));ground.Arrange(new Rect(ground.DesiredSize));Save(ground,Path.Combine(directory,"recording-area-"+format.ToLowerInvariant()+".png"));
+        }
+    }
     // A sample recording with every state of its controls. Nothing is captured.
     private static async Task Recording(App app,OverlayWindow overlay,string directory,Action<string,bool> check)
     {
@@ -129,6 +157,7 @@ internal static class ProgressPreviewDiagnostics
         await Picture("paused",new("00:42",true,"1080p · 30",true,true));
         await Picture("muted",new("1:04:42",false,"1440p · 60",false,false));
         await Picture("no-sound",new("00:42",false,"720p · 24",null,null));
+        await Picture("gif",new("00:08",false,MayBiTools.GifQuality(15),null,null,true));
         app.Settings.Width=228;app.ChangeSettings();await Picture("narrow",new("00:42",false,"1080p · 30",true,false));
         app.Settings.Width=width;app.Tools.DiagnosticRecording(null);ContentPlaces.Set(app.Settings,"record",before);app.ChangeSettings();app.PublishUpdate(RuntimeChange.All);await Task.Delay(900);
         check("The island is itself again after the recording",!overlay.RecordingOnIsland&&overlay.RecordingControls is {IsVisible:false}&&Math.Abs(overlay.PaintedWidth-width)<1);

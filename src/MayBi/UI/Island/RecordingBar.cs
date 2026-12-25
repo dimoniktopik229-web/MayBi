@@ -8,8 +8,8 @@ using System.Windows.Shapes;
 
 namespace MayBi;
 
-// What a running recording tells the island. Sound and Microphone are null when the video has no such track.
-internal sealed record RecordingState(string Time,bool Paused,string Quality,bool? Sound,bool? Microphone);
+// What a running recording tells the island. Sound and Microphone are null when the video has no such track; a silent one (a GIF) shows no buttons for them.
+internal sealed record RecordingState(string Time,bool Paused,string Quality,bool? Sound,bool? Microphone,bool Silent=false);
 
 // The recording on the closed island: time and quality on the left, sound, microphone, pause and stop on the right.
 // Without actions it is a still picture for a settings page.
@@ -66,6 +66,7 @@ internal sealed class RecordingBar:Grid
             dot.Effect=state.Paused||Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{Color=Color.FromRgb(255,77,77),BlurRadius=9,ShadowDepth=0};
             pause.Content=Icons.Create(state.Paused?"play":"pause",11,ink);Say(pause,state.Paused?"Resume":"Pause");
         }
+        sound.Visibility=microphone.Visibility=state.Silent?Visibility.Collapsed:Visibility.Visible;
         if(before==null||before.Sound!=state.Sound)Track(sound,state.Sound,false);
         if(before==null||before.Microphone!=state.Microphone)Track(microphone,state.Microphone,true);
     }
@@ -80,7 +81,7 @@ internal sealed class RecordingBar:Grid
     }
     private static void Say(Button button,string text){string words=Localization.Text(text);button.ToolTip=words;AutomationProperties.SetName(button,words);}
     // A solid speaker and microphone, as on the mockup; a switched off one is crossed out.
-    private static FrameworkElement Glyph(bool mic,bool on,Brush ink)
+    internal static FrameworkElement Glyph(bool mic,bool on,Brush ink)
     {
         var canvas=new Canvas{Width=24,Height=24};
         void Draw(string data,bool solid)=>canvas.Children.Add(new Path{Data=Geometry.Parse(data),Fill=solid?ink:null,Stroke=ink,StrokeThickness=1.8,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round});

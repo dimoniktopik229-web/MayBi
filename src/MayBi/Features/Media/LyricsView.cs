@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
@@ -21,7 +22,9 @@ internal sealed class LyricsView : Grid
     private readonly Settings settings;
     private readonly TextBlock previous=UI.Text(Localization.Text(""),11,UI.Muted),current=UI.Text(Localization.Text(""),18),next=UI.Text(Localization.Text(""),12,UI.Muted),credit=UI.Text(Localization.Text(""),9,UI.Muted),highlight=UI.Text(Localization.Text(""),18);
     private readonly Grid line=new(){MinHeight=42,ClipToBounds=true};
-    private readonly RectangleGeometry sweep=new();
+    private readonly Run activeText=new();
+    // Rows already sung stay lit in full while the sweep moves along the row being sung.
+    private readonly RectangleGeometry sweep=new(),sungRows=new();
     private readonly DispatcherTimer tick=new(){Interval=TimeSpan.FromMilliseconds(100)};
     private readonly Button retry;
     private int index=int.MinValue;
@@ -47,7 +50,8 @@ internal sealed class LyricsView : Grid
         for(int i=0;i<4;i++)RowDefinitions.Add(new(){Height=i==1?new GridLength(1,GridUnitType.Star):GridLength.Auto});
         previous.TextTrimming=next.TextTrimming=TextTrimming.CharacterEllipsis;previous.TextWrapping=next.TextWrapping=TextWrapping.NoWrap;previous.Opacity=.4;next.Opacity=.6;previous.Margin=new(0,0,0,5);next.Margin=new(0,5,0,8);
         foreach(var text in new[]{current,highlight}){text.FontWeight=FontWeights.SemiBold;text.VerticalAlignment=VerticalAlignment.Center;text.MaxHeight=52;text.TextTrimming=TextTrimming.CharacterEllipsis;}
-        highlight.IsHitTestVisible=false;highlight.Clip=sweep;line.Children.Add(current);line.Children.Add(highlight);
+        highlight.IsHitTestVisible=false;highlight.Inlines.Add(activeText);
+        var mask=new GeometryGroup{FillRule=FillRule.Nonzero};mask.Children.Add(sungRows);mask.Children.Add(sweep);highlight.Clip=mask;line.Children.Add(current);line.Children.Add(highlight);
         Children.Add(previous);SetRow(line,1);var lineScroll=new ScrollViewer{Content=line,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};SetRow(lineScroll,1);Children.Add(lineScroll);SetRow(next,2);Children.Add(next);
         var footer=new StackPanel();
         retry=UI.CaptionButton("Retry lyrics",()=>{app.Lyrics.Retry();Refresh();});
@@ -97,7 +101,7 @@ internal sealed class LyricsView : Grid
         if(retry.Visibility!=retryVisibility)retry.Visibility=retryVisibility;
         if(change)
         {
-            previous.Text=now>0?lines[now-1].Text:"";current.MaxHeight=lines.Length==0 && result.Plain.Length>0?double.PositiveInfinity:52;current.Text=highlight.Text=result.Plain.Length>0?result.Plain:now>=0?lines[now].Text:lines.Length>0?Localization.Text("♪"):Localization.Text("No lyrics yet");next.Text=now+1<lines.Length?lines[now+1].Text:"";
+            previous.Text=now>0?lines[now-1].Text:"";current.MaxHeight=lines.Length==0 && result.Plain.Length>0?double.PositiveInfinity:52;current.Text=activeText.Text=result.Plain.Length>0?result.Plain:now>=0?lines[now].Text:lines.Length>0?Localization.Text("♪"):Localization.Text("No lyrics yet");next.Text=now+1<lines.Length?lines[now+1].Text:"";
             current.Foreground=style=="Karaoke"?UI.Muted:Brushes.White;highlight.Visibility=style=="Karaoke" && now>=0?Visibility.Visible:Visibility.Collapsed;
             if(Motion.Enabled && !settings.ReduceMotion)
             {
@@ -110,18 +114,38 @@ internal sealed class LyricsView : Grid
         if(style=="Karaoke" && now>=0)
         {
             double end=now+1<lines.Length?lines[now+1].At:fixture?.Duration??position.duration;double progress=Math.Clamp((at-lines[now].At)/Math.Max(.1,end-lines[now].At),0,1);
-            // LRC supplies line timing. This is a line sweep, not fabricated word timestamps.
             bool animate=Motion.Enabled && !settings.ReduceMotion;
-            var target=new Rect(0,0,Math.Max(0,line.ActualWidth*(!animate?1:progress)),Math.Max(0,line.ActualHeight));
+            var target=new Rect(0,0,Math.Max(0,line.ActualWidth*(!animate?1:progress)),Math.Max(0,line.ActualHeight));var sung=Rect.Empty;
+            // A source with word times fills word by word. Without them the line fills evenly; word times are never made up.
+            if(animate && lines[now].Cues.Length>0 && highlight.IsVisible)
+            {
+                if(!highlight.IsArrangeValid)highlight.UpdateLayout();
+                if(WordClip(highlight,activeText,LyricCue.CharacterAt(lines[now],at,end)) is {} word)(target,sung)=word;
+            }
+            sungRows.Rect=sung;
             if(!change && sweepTarget==target && sweepMotion==animate)return true;
             var before=sweep.Rect;sweepTarget=target;sweepMotion=animate;
             sweep.BeginAnimation(RectangleGeometry.RectProperty,null);sweep.Rect=target;
-            if(!change && animate && target.Width>before.Width && target.Width-before.Width<line.ActualWidth*.2)
+            if(!change && animate && target.Y==before.Y && target.Width>before.Width && target.Width-before.Width<line.ActualWidth*.2)
             {
                 var animation=new RectAnimation(before,target,TimeSpan.FromMilliseconds(100)){FillBehavior=FillBehavior.Stop};Timeline.SetDesiredFrameRate(animation,Motion.FrameLimit);sweep.BeginAnimation(RectangleGeometry.RectProperty,animation);
             }
         }
         return true;
+    }
+    // The lit part of the row being sung and the rows above it, in the coordinates of the text block.
+    // WPF measures the characters itself, so proportional letters, kerning and wrapping are right.
+    internal static (Rect Row,Rect Sung)? WordClip(TextBlock block,Run run,double offset)
+    {
+        if(run.Text.Length==0)return null;
+        int at=Math.Clamp((int)offset,0,run.Text.Length-1);
+        var left=run.ContentStart.GetPositionAtOffset(at,LogicalDirection.Forward);var right=run.ContentStart.GetPositionAtOffset(at+1,LogicalDirection.Backward);
+        if(left==null || right==null || !left.HasValidLayout || !right.HasValidLayout)return null;
+        Rect start=left.GetCharacterRect(LogicalDirection.Forward),end=right.GetCharacterRect(LogicalDirection.Backward);
+        if(start.IsEmpty || end.IsEmpty)return null;
+        double width=block.ActualWidth,top=Math.Max(0,start.Top),x=Math.Clamp(start.Left+(end.Left-start.Left)*Math.Clamp(offset-at,0,1),0,width);
+        // Right-to-left scripts fill from the right edge.
+        return (end.Left<start.Left?new Rect(x,top,width-x,start.Height):new Rect(0,top,x,start.Height),new Rect(0,0,width,top));
     }
 }
 
