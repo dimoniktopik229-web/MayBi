@@ -209,7 +209,11 @@ public sealed partial class SettingsWindow
     private FrameworkElement RuleEditor(LocalModeRule rule)
     {
         var s=Draft;
-        Border Line(string name,FrameworkElement control)=>CardRow(RowLayout(RowHeading(new Border(),UI.Caption(name,13,SettingsTheme.Bone),""),control));
+        Border Line(string name,FrameworkElement control)
+        {
+            var label=UI.Caption(name,13,SettingsTheme.Bone);label.VerticalAlignment=VerticalAlignment.Center;
+            var row=CardRow(RowLayout(label,control,inset:0));row.Padding=new(2,5,0,5);return row;
+        }
 
         var name=UI.Input("Rule name",rule.Name);name.MaxLength=60;name.MinWidth=200;
         name.LostKeyboardFocus+=(_,_)=>{if(name.Text==rule.Name)return;rule.Name=name.Text;Save();};

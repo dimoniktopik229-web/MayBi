@@ -85,7 +85,7 @@ internal sealed partial class AssistantProviderSettings
         if(!embeddedLook){p.Unloaded+=(_,_)=>{pending?.Cancel();secret.Clear();};return hermesSetup=new Expander{Header=Localization.Text("Connect Hermes · guided setup"),Content=p,Margin=new(0,12,0,10)};}
         // Mockup 30: four numbered steps in one card, the rest below. The controls and handlers are the ones above.
         p.Children.Clear();buttons.Children.Clear();
-        foreach(var box in new FrameworkElement[]{address,profile,secret,agent}){box.Margin=new(0);box.MinHeight=36;}
+        foreach(var box in new FrameworkElement[]{address,profile,secret,agent}){box.Margin=new(0);box.MinHeight=36;box.Height=36;box.VerticalAlignment=VerticalAlignment.Center;}
         address.Width=250;profile.Width=130;secret.Width=300;agent.Width=230;images.Content=null;images.Margin=new(0);images.VerticalAlignment=VerticalAlignment.Center;UI.LocalizedName(images,"Allow window and screen pictures");
         SettingsWindow.Pill(check,false);check.Margin=connect.Margin=new(0);result.Margin=new(2,6,0,0);result.FontSize=12;result.TextWrapping=TextWrapping.Wrap;
         var marks=new (Border Circle,TextBlock Number)[4];
@@ -95,7 +95,8 @@ internal sealed partial class AssistantProviderSettings
             var circle=new Border{Width=28,Height=28,CornerRadius=new(14),Child=number,Background=SettingsTheme.LineSoft,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center};
             marks[index]=(circle,number);
             var heading=SettingsWindow.RowHeading(circle,SettingsWindow.RowTitle(title),help);
-            return SettingsWindow.CardRow(SettingsWindow.RowLayout(heading,Line(controls)));
+            var row=SettingsWindow.CardRow(SettingsWindow.RowLayout(heading,Line(controls)));
+            return new Border{CornerRadius=new(12),Padding=new(14,0,14,0),Margin=new(0,0,0,6),Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1),Child=row};
         }
         // An empty box says what goes into it.
         static Grid Hinted(TextBox box,string hint)
@@ -105,12 +106,14 @@ internal sealed partial class AssistantProviderSettings
             box.TextChanged+=(_,_)=>Show();Show();
             return new Grid{Children={box,words}};
         }
-        var steps=SettingsWindow.PageCard("Connect step by step",
+        var numbered=new StackPanel{Children=
+        {
             Step(0,"Hermes address","The profile can be left empty.",address,Hinted(profile,"Profile¦hermes")),
             Step(1,"Key","API_SERVER_KEY from your Hermes.",secret),
             Step(2,"Check the server","No tasks are sent to the agent.",check),
-            Step(3,"Choose an agent","It will answer in chat.",agent,connect),
-            result);
+            Step(3,"Choose an agent","It will answer in chat.",agent,connect)
+        }};
+        var steps=SettingsWindow.PageCard("Connect step by step",numbered,result);
         var more=SettingsWindow.PageCard("More¦options",
             Row("Allow window and screen pictures","Only the ones you share yourself.","background","screen",images),
             Row("Setup on the Hermes side","A ready template and a guide.","size","settings",

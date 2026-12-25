@@ -143,7 +143,7 @@ internal sealed partial class AssistantProviderSettings
             Follow();cards.Children.Clear();
             foreach(var provider in ai.Options.Providers)cards.Children.Add(ConnectionCard(provider));
             connectionStatus.Visibility=ai.Options.Providers.Count==0?Visibility.Collapsed:Visibility.Visible;
-            if(ai.Options.Providers.Count==0)cards.Children.Add(UI.Caption("No connections yet. Add one below.",12,SettingsTheme.Quiet));
+            if(ai.Options.Providers.Count==0){var none=UI.Caption("No connections yet. Add one below.",12,SettingsTheme.Quiet);none.Margin=new(2,0,0,8);cards.Children.Add(none);}
         };
     }
     private Border ConnectionCard(AssistantProvider provider)
@@ -221,8 +221,11 @@ internal sealed partial class AssistantProviderSettings
             Row("Connect other programs","Hermes and programs that support MCP.","preview","link",Action("Copy setup",()=>CopyMcpSetup(false)),Action("Save file…",SaveMcpSetup)),
             SettingsWindow.RareSettings("More connection options","More connection options",McpHelp())));
         instructions.AcceptsReturn=true;instructions.TextWrapping=TextWrapping.Wrap;instructions.MinHeight=72;instructions.MaxHeight=200;instructions.MaxLength=8000;
-        instructions.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;SettingsWindow.KeepPlain(instructions);instructions.Text=ai.Options.Instructions;
-        instructions.LostKeyboardFocus+=(_,_)=>{if(instructions.Text!=ai.Options.Instructions){ai.Options.Instructions=instructions.Text;SaveConfiguration("Assistant instructions");}};
+        instructions.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;SettingsWindow.KeepPlain(instructions);
+        // The built-in instruction is shown in the interface language; it is saved only after the user edits it.
+        string shown=ai.Options.Instructions==new AssistantOptions().Instructions?Localization.Text(ai.Options.Instructions):ai.Options.Instructions;
+        instructions.Text=shown;
+        instructions.LostKeyboardFocus+=(_,_)=>{if(instructions.Text!=shown&&instructions.Text!=ai.Options.Instructions){ai.Options.Instructions=instructions.Text;SaveConfiguration("Assistant instructions");}};
         page.Children.Add(SettingsWindow.PageCard("Instructions",Block("How to answer","May Ai keeps this in mind in every conversation. Saved when you leave the box.","preview","notes",instructions)));
         refreshToggles=()=>{enabled.IsChecked=ai.Options.Enabled;character.IsChecked=ai.Options.IslandCharacter;widgets.IsChecked=ai.Options.WidgetNavigation;};
     }

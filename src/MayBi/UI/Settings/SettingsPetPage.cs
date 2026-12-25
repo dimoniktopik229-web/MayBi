@@ -189,6 +189,7 @@ public sealed partial class SettingsWindow
         }
         var reactions=new StackPanel();
         reactions.Children.Add(PageCard("Reactions¦pet tab",
+        [
             Screens("petEyes","Eyes change color with events","The color tells what happened. When something fails, a warning sign replaces the eyes.",s.PetEyesFollowEvents,v=>s.PetEyesFollowEvents=v,86,84,
             [
                 ("Calm",Color.FromRgb(92,66,44),"Calm¦spark screen",null),("Notice",Color.FromRgb(46,74,122),"Notification¦spark screen",null),
@@ -198,9 +199,10 @@ public sealed partial class SettingsWindow
             [
                 ("Counts",Color.FromRgb(84,66,126),"Three notifications¦spark screen",null),("CountsAndSystem",Color.FromRgb(116,68,62),"Notifications and a system alert¦spark screen","Two icons side by side")
             ]),
+            ..(spark?SparkWeatherRows(s,orb,caption,Describe,Toggle,Segments,Row):[]),
             Row("Live pet reactions","Short reactions to everyday actions in MayBi.",Toggle("reactions","petLive","Live pet reactions",s.PetLiveReactions,v=>s.PetLiveReactions=v)),
-            Row("Reduce pet motion",spark?"Spark reacts more calmly.":"Limits movement in the character reactions.",Toggle("reactions","petReduced","Reduce pet motion",s.PetEditorReduceMotion,v=>s.PetEditorReduceMotion=v))));
-        if(spark)reactions.Children.Add(PageCard(null,SparkWeatherRows(s,orb,caption,Describe,Toggle,Segments,Row)));
+            Row("Reduce pet motion",spark?"Spark reacts more calmly.":"Limits movement in the character reactions.",Toggle("reactions","petReduced","Reduce pet motion",s.PetEditorReduceMotion,v=>s.PetEditorReduceMotion=v))
+        ]));
         reactions.Children.Add(RareSettings("Rare pet settings","2 rare settings: the timer capsule and a reset of this pet",PageCard(null,
             Row("Timer appearance","How the countdown capsule reveals beside the character.",
                 Segments("reactions","timerLook","Timer appearance",TimerLookIds,TimerLookLabels,s.PowerTimerAppearance,v=>s.PowerTimerAppearance=v)),
