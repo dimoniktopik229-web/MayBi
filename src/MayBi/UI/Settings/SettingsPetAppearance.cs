@@ -301,7 +301,7 @@ internal sealed class StartPetPreviewWindow:StableWindow
         viewport.Child=new Viewbox{Child=character,Margin=new(8),MaxWidth=220,MaxHeight=220};
     }
 
-    private int ExpeditionDuration=>StartExpeditionChoreography.DurationMilliseconds(expeditionScenes.SelectedIndex);
+    private int ExpeditionDuration=>expeditionScenes.SelectedIndex==2?(int)(expedition.RimDuration*1000):StartExpeditionChoreography.DurationMilliseconds(expeditionScenes.SelectedIndex);
 
     private void SetExpeditionPosition(double progress)
     {

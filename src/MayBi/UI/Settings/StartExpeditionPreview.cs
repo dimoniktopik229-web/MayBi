@@ -20,6 +20,9 @@ internal sealed class StartExpeditionPreview:Viewbox
     private readonly CornerStartSpark seated=new(CornerStartIcon.SparkSize);
     private readonly Point home,floor,visit,survey,firstGrip,secondGrip;
     private readonly double direction;
+    private readonly bool upper;
+    internal double RimDuration=>SparkRimSequence.Duration(upper);
+    private StartSparkRimSurface? rimChase;
 
     internal StartExpeditionPreview(string corner)
     {
@@ -29,6 +32,7 @@ internal sealed class StartExpeditionPreview:Viewbox
         stage.Background=PetStudio.StageSurface();
         bool left=CornerStartLayout.Left(corner),top=CornerStartLayout.Top(corner);
         direction=left?1:-1;
+        upper=top;
         home=new(left?72:WidthDip-72,top?64:HeightDip-64);
         floor=home+new Vector(direction*96,top?118:-64);
         visit=new(left?242:WidthDip-242,top?180:HeightDip-157);
@@ -74,6 +78,23 @@ internal sealed class StartExpeditionPreview:Viewbox
 
     internal Point ShowFrame(int scene,double progress)
     {
+        if(scene==2)
+        {
+            if(rimChase==null)
+            {
+                rimChase=new(){Width=WidthDip,Height=HeightDip,Enlarged=true};
+                stage.Children.Add(rimChase);
+            }
+            foreach(UIElement child in stage.Children)child.Visibility=child==rimChase?Visibility.Visible:Visibility.Collapsed;
+            rimChase.ShowFrame(RimDuration*progress,direction<0,upper);
+            var bounds=StartSparkRimBounds.Fit(WidthDip,HeightDip);
+            var pose=SparkRimSequence.At(bounds,progress*RimDuration,direction<0,upper).Pose;
+            return new Point(pose.X*WidthDip/bounds.W,HeightDip-pose.Jump*HeightDip/bounds.H);
+        }
+        if(rimChase!=null)
+        {
+            foreach(UIElement child in stage.Children)child.Visibility=child==rimChase?Visibility.Collapsed:Visibility.Visible;
+        }
         var sample=StartExpeditionChoreography.Sample(scene,progress,home,floor,visit,survey,1);
         Canvas.SetLeft(spark,sample.Center.X-48);
         Canvas.SetTop(spark,sample.Center.Y-48);
