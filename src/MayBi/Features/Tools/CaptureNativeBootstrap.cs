@@ -108,8 +108,8 @@ internal static class CaptureNativeBootstrap
         return loaded;
     }
 
-    // Puts the component into the first place that takes it. The data folder can refuse new files, for example when
-    // another program started MayBi and Windows redirects that program's writes; the temporary folder then serves.
+    // Puts the component into the first place that takes it. A data folder moved to another drive by a junction can
+    // accept the new folder and then refuse the file in it; the temporary folder then serves.
     internal static string Extract(IReadOnlyList<string> files, byte[] bytes, byte[] checksum)
     {
         Exception? refused = null;
