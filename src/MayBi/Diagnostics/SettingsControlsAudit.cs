@@ -303,6 +303,25 @@ internal static class SettingsControlsAudit
                         Shot(window,Path.Combine(directory,name+"-s"+step+".png"));
                         check($"{name}: scroll stays at {next:0} (is {scroll.VerticalOffset:0})",Math.Abs(scroll.VerticalOffset-next)<2);
                     }
+                    // The rare settings card of the page or tab, opened and read to its end.
+                    var rare=SettingsWindow.SettingTree(window).OfType<Expander>()
+                        .Where(part=>(UI.Identity(part)??"").StartsWith("Rare",StringComparison.Ordinal)&&part.Parent is FrameworkElement{IsVisible:true}).ToArray();
+                    if(rare.Length>0)
+                    {
+                        foreach(var more in rare)more.IsExpanded=true;
+                        await Task.Delay(400);window.UpdateLayout();
+                        check($"INFO {name}: rare card {string.Join(", ",rare.Select(UI.Identity))}",true);
+                        double top=scroll.VerticalOffset+rare[0].TransformToAncestor(scroll).Transform(new Point()).Y-90;
+                        for(int step=0;step<=8;step++)
+                        {
+                            double next=Math.Clamp(top+step*scroll.ViewportHeight*.85,0,scroll.ScrollableHeight);
+                            scroll.ScrollToVerticalOffset(next);await Task.Delay(220);window.UpdateLayout();
+                            Shot(window,Path.Combine(directory,name+"-rare-s"+step+".png"));
+                            if(next>=scroll.ScrollableHeight-1)break;
+                        }
+                        foreach(var more in rare)more.IsExpanded=false;
+                        scroll.ScrollToVerticalOffset(0);await Task.Delay(150);
+                    }
                 }
                 if(id=="Controls")
                 {
