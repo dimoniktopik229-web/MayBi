@@ -22,67 +22,6 @@ internal static class NotificationCenterText
     internal static string Icon(string kind)=>kind switch{"timer"=>"timer","focus"=>"focus","downloads"=>"folder","updates"=>"refresh","game"=>"gamepad","weather"=>"weather",_=>"bell"};
 }
 
-// Keep the existing history window, disclosure automation and filter state. Scope
-// these styles to the dedicated notification page, including newly filtered rows.
-internal sealed partial class StartCompanionPanel
-{
-    protected override void OnSourceInitialized(EventArgs e)
-    {
-        base.OnSourceInitialized(e);
-        if(!NotificationsOnly)return;
-        FontFamily=IslandMockupStyle.Font;
-        IslandControlStyles.Apply(pageHost);
-        var cards=new Style(typeof(Expander),TryFindResource(typeof(Expander)) as Style);
-        cards.Setters.Add(new EventSetter(LoadedEvent,new RoutedEventHandler(StyleNoticeEntry)));
-        // Marking a notification read changes the original heading's weight.
-        cards.Setters.Add(new EventSetter(Expander.ExpandedEvent,new RoutedEventHandler(StyleNoticeTitle)));
-        pageHost.Resources[typeof(Expander)]=cards;
-        var buttons=new Style(typeof(Button),(Style)pageHost.Resources[typeof(Button)]);
-        buttons.Setters.Add(new Setter(FontWeightProperty,FontWeights.Medium));
-        buttons.Setters.Add(new EventSetter(LoadedEvent,new RoutedEventHandler(StyleHistoryButton)));
-        pageHost.Resources[typeof(Button)]=buttons;
-    }
-
-    private static void StyleHistoryButton(object sender,RoutedEventArgs e)
-    {
-        if(sender is not Button button || button.Tag is not CornerRadius)return;
-        // UI.Button supplies a local radius that takes precedence over the island style.
-        button.Tag=new CornerRadius((double.IsNaN(button.Height)?button.MinHeight:button.Height)/2);
-        if(button.Content is string && button.MinHeight>=32)
-        {
-            button.Padding=new(11,5,11,5);
-            button.SetResourceReference(BackgroundProperty,"ControlBorder");
-            button.SetResourceReference(ForegroundProperty,"ControlText");
-        }
-    }
-
-    private static void StyleNoticeTitle(object sender,RoutedEventArgs e)
-    {
-        if(sender is Expander { Header: StackPanel header } && header.Children.OfType<TextBlock>().FirstOrDefault() is {} heading)
-        {
-            heading.FontWeight=FontWeights.SemiBold;
-            Accessibility.SetFontSize(heading,14);
-        }
-    }
-
-    private static void StyleNoticeEntry(object sender,RoutedEventArgs e)
-    {
-        if(sender is not Expander { Header: StackPanel header } entry)return;
-        foreach(string part in new[]{"Card","Hover","Outline"})
-            if(entry.Template.FindName(part,entry) is Border face)face.CornerRadius=new(20);
-        header.Margin=new(4,3,0,3);
-        if(entry.Content is StackPanel details)details.Margin=new(4,0,4,4);
-        StyleNoticeTitle(sender,e);
-        foreach(var source in header.Children.OfType<DockPanel>())
-        {
-            foreach(var label in source.Children.OfType<TextBlock>())label.FontWeight=FontWeights.Medium;
-            foreach(var image in source.Children.OfType<Image>())
-                image.Clip=new EllipseGeometry(new Rect(0,0,image.Width,image.Height));
-            foreach(var avatar in source.Children.OfType<Grid>())IslandNoticeStyle.TintAvatar(avatar,true);
-        }
-    }
-}
-
 internal static class IslandNoticeStyle
 {
     internal static Border Card(UIElement? child,Thickness padding)

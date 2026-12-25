@@ -21,7 +21,7 @@ internal sealed partial class CornerStartWindow
     internal bool StartPinned=>startPinned;
     internal ContextMenu? BackgroundMenu=>startBackgroundMenu;
     internal FrameworkElement? BackgroundVisual=>startPhoto;
-    private Thickness StartPhotoMargin=>new(51+content.Margin.Left,0,content.Margin.Right,0);
+    private Thickness StartPhotoMargin=>new((searchMode?0:CornerStartVisual.RailWidth)+content.Margin.Left,content.Margin.Top,content.Margin.Right,content.Margin.Bottom);
     private void BuildStartBackgroundMenu()
     {
         content.Background=Brushes.Transparent;

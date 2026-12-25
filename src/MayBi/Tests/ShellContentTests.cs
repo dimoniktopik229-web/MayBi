@@ -32,7 +32,7 @@ internal static class ShellContentTests
         });
         test("Shell content Recent shows the four newest and expands local entries",()=>
         {
-            var settings=new Settings();Assert(StartContent.Visible(fixture,settings).Length==6&&StartContent.Visible(fixture,settings,true).Length==8);
+            var settings=new Settings();Assert(StartContent.Visible(fixture,settings).Length==4&&StartContent.Visible(fixture,settings,true).Length==8);
         });
         test("Shell desktop diagnostics never call the injected Shell API",()=>
         {
