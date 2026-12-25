@@ -566,6 +566,8 @@ public sealed partial class SettingsWindow
         }
         surface.ContourChanged+=()=>card.Root.Clip=surface.Contour;
         Fit(size.Height);card.Root.Clip=surface.Contour;
+        // The first pass over a new page repaints dark panels; the edges of the stack are made again after it.
+        stack.Loaded+=(_,_)=>stack.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,()=>{stack.Children.Clear();Fit(island.Height);});
         card.Root.SizeChanged+=(_,e)=>{if(e.HeightChanged&&Math.Abs(e.NewSize.Height-island.Height)>1)Fit(Math.Ceiling(e.NewSize.Height));};
         return (island,new(size.Width,size.Height+(waiting>0?20:0)),surface,card.Root);
     }

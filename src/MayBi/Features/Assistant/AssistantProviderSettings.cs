@@ -119,7 +119,7 @@ Label(providerLibrary,"Saved connection to edit",list);chatPage.Children.Add(new
                     &&LogicalTreeHelper.GetParent(nested) is StackPanel{Orientation:Orientation.Vertical} holder&&LogicalTreeHelper.GetParent(holder) is not (Grid or DockPanel or WrapPanel)
                     &&!(holder.Children.IndexOf(nested)>0&&holder.Children[holder.Children.IndexOf(nested)-1] is TextBlock{FontSize:>=15}))
                 {nested.Margin=new(46,Math.Max(nested.Margin.Top,4),0,Math.Max(nested.Margin.Bottom,8));nested.FontSize=12;nested.MaxWidth=640;nested.HorizontalAlignment=HorizontalAlignment.Left;nested.TextWrapping=TextWrapping.Wrap;continue;}
-                if(child is TextBlock{FontSize:>=16.5} heading){heading.FontSize=15;heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(2,Math.Max(heading.Margin.Top,14),0,4);continue;}
+                if(child is TextBlock{FontSize:>=16.5} heading&&!ReferenceEquals(heading.Tag,OwnScale)){heading.FontSize=15;heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(2,Math.Max(heading.Margin.Top,14),0,4);continue;}
                 if(child is Button{HorizontalAlignment:HorizontalAlignment.Stretch} action&&LogicalTreeHelper.GetParent(action) is StackPanel{Orientation:Orientation.Vertical})
                 {
                     action.HorizontalAlignment=HorizontalAlignment.Left;
