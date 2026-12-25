@@ -54,6 +54,8 @@ internal sealed class ColorPicker : StackPanel
         var palette=new WrapPanel();foreach(string value in presets)palette.Children.Add(Swatch(name,value));Children.Add(palette);
         recent.Margin=new(0,5,0,0);Children.Add(recent);SetRecent(name,colors);var initialHsv=ToHsv(color);field.Hue=initialHsv.hue;field.Saturation=initialHsv.saturation;field.Value=initialHsv.value;Sync();
     }
+    // A ready colour picked outside the picker counts as chosen here.
+    internal void Choose(string value){Set((Color)ColorConverter.ConvertFromString(value));Commit();}
     private Button Swatch(string name,string value)
     {
         var button=UI.Button(name+Localization.Text(" ")+value,()=>{Set((Color)ColorConverter.ConvertFromString(value));Commit();});button.Content=null;button.Width=26;button.Height=26;button.MinHeight=26;button.Margin=new(0,0,7,5);button.Padding=new(0);button.Tag=new CornerRadius(13);button.Background=UI.Brush(value);button.BorderThickness=new(1);button.SetResourceReference(Control.BorderBrushProperty,"ControlBorder");button.ToolTip=value;return button;

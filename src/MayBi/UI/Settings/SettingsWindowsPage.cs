@@ -181,17 +181,16 @@ public sealed partial class SettingsWindow
             WindowsRestoreCard("Restore the Windows apps","Files open in the previous programs again.","media",()=>Draft.LocalMediaRegistrationEnabled=false)
         }};
         var rewind=(ComboBox)item("mediaRewind");var forward=(ComboBox)item("mediaForward");
-        var colors=supplements["mediaMenuColors"];colors.Margin=new(RowTextInset,0,0,4);
-        var player=new StackPanel{Children=
-        {
-            PageCard("MayBi player¦win",
+        var colors=MediaMenuColorRows((StackPanel)supplements["mediaMenuColors"]);
+        ShowSegments(rewind);ShowSegments(forward);
+        var tools=PageCard("MayBi player¦win",
                 CardRow("Show media tools on open","Or with the arrow at the top and Ctrl + T.",item("mediaExpanded")),
                 CardRow("Keep player windows on top","",item("mediaPinned")),
                 CardRow("Play video and audio automatically","",item("mediaAutoPlay")),
                 CardRow(RowLayout(RowHeading(RowBadge("Rewind step"),RowTitle("Rewind step"),"The button or the Left key."),rewind,pills:true)),
-                CardRow(RowLayout(RowHeading(RowBadge("Fast-forward step"),RowTitle("Fast-forward step"),"The button or the Right key."),forward,pills:true))),
-            PageCard("Player menu colours¦win",colors)
-        }};
+                CardRow(RowLayout(RowHeading(RowBadge("Fast-forward step"),RowTitle("Fast-forward step"),"The button or the Right key."),forward,pills:true)));
+        MarkUnfinished(tools);
+        var player=new StackPanel{Children={tools,PageCard("Player menu colours¦win",colors)}};
         var which=StartChoice("What opens them or the player¦win",[Localization.Text("What opens them¦win"),Localization.Text("MayBi player¦win")],
             windowsPlayerView?1:0,index=>selectWindowsMediaView?.Invoke(index==1));
         which.HorizontalAlignment=HorizontalAlignment.Left;which.Margin=new(0,8,0,0);
@@ -205,6 +204,51 @@ public sealed partial class SettingsWindow
         };
         selectWindowsMediaView(windowsPlayerView);
         return WindowsView("Windows media defaults",which,open,player);
+    }
+
+    // Mockup mk35-31: the player is still being built, and its card says so beside the name.
+    private static void MarkUnfinished(Border card)
+    {
+        if(card.Child is not StackPanel body||body.Children[0] is not TextBlock heading)return;
+        body.Children.RemoveAt(0);
+        var words=UI.Caption("In progress¦finder",11.5,UI.Brush("#33190D"));words.FontWeight=FontWeights.SemiBold;
+        var chip=new Border{Child=words,Background=SettingsTheme.NeutralAccent,CornerRadius=new(10),Padding=new(9,1,9,2),Margin=new(14,0,0,4),VerticalAlignment=VerticalAlignment.Center};
+        MayFinderAppearance.Preserve(chip);
+        heading.VerticalAlignment=VerticalAlignment.Center;
+        body.Children.Insert(0,new StackPanel{Orientation=Orientation.Horizontal,Children={heading,chip}});
+    }
+
+    // Three ready colours and «Own», which opens the full picker under the row.
+    private StackPanel MediaMenuColorRows(StackPanel colors)
+    {
+        var pickers=colors.Children.OfType<ColorPicker>().ToArray();colors.Children.Clear();colors.Margin=new(0);
+        var names=new[]{"Menu background","Menu selection"};
+        var ready=new[]{new[]{"#242527","#1C292D","#F3F0EB"},new[]{"#40464B","#3F5F63","#DED8CF"}};
+        var values=new Func<string>[]{()=>Draft.LocalMediaMenuColor,()=>Draft.LocalMediaMenuSelection};
+        for(int i=0;i<pickers.Length;i++)
+        {
+            var picker=pickers[i];var value=values[i];string name=names[i];
+            picker.Visibility=Visibility.Collapsed;picker.Margin=new(RowTextInset+2,0,0,8);
+            var dots=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+            var rings=new List<(Border ring,string color)>();
+            void Mark(){foreach(var (ring,color) in rings)ring.BorderBrush=color.Equals(value(),StringComparison.OrdinalIgnoreCase)?SettingsTheme.NeutralAccent:Brushes.Transparent;}
+            foreach(string color in ready[i])
+            {
+                var dot=new System.Windows.Shapes.Ellipse{Width=30,Height=30,Fill=UI.Brush(color),Stroke=UI.Brush("#33FFFFFF"),StrokeThickness=1};
+                var ring=new Border{Child=dot,CornerRadius=new(19),BorderThickness=new(2),Padding=new(2),Margin=new(0,0,6,0)};
+                var button=UI.Button(name+" "+color,()=>{picker.Choose(color);Mark();});
+                button.Content=ring;button.Padding=new(0);button.MinHeight=38;button.Background=Brushes.Transparent;button.BorderThickness=new(0);
+                MayFinderAppearance.Preserve(dot);
+                rings.Add((ring,color));dots.Children.Add(button);
+            }
+            var own=PagePill("Own colour",()=>picker.Visibility=picker.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible);
+            own.Content=Localization.Text("Own¦wallpaper");own.Margin=new(10,0,0,0);UI.LocalizedName(own,name+" color picker");
+            dots.Children.Add(own);
+            picker.PreviewValueChanged+=Mark;Mark();
+            colors.Children.Add(CardRow(RowLayout(RowHeading(RowBadge(name),RowTitle(name),""),dots)));
+            colors.Children.Add(picker);
+        }
+        return colors;
     }
 
     private StackPanel WindowsExplorerTab(Func<string,Control> item,Func<string,Button> act,Dictionary<string,FrameworkElement> supplements)

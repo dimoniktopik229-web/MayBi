@@ -53,15 +53,17 @@ public sealed partial class SettingsWindow
         supplements["mediaMenuColors"]=menuColors;
         ComboBox SeekStep(int seconds,Action<int> changed)
         {
+            seconds=Settings.NormalizeMediaSeek(seconds);
+            var steps=Settings.MediaSeekSteps.Where(step=>step is 5 or 10 or 15 or 30||step==seconds).ToArray();
             var box=new ComboBox
             {
-                ItemsSource=Settings.MediaSeekSteps.Select(step=>Localization.Format("{0} s",step)).ToArray(),
-                SelectedIndex=Array.IndexOf(Settings.MediaSeekSteps,Settings.NormalizeMediaSeek(seconds))
+                ItemsSource=steps.Select(step=>Localization.Format("{0} s",step)).ToArray(),
+                SelectedIndex=Array.IndexOf(steps,seconds)
             };
             box.SelectionChanged+=(_,_) =>
             {
                 if (box.SelectedIndex<0) return;
-                changed(Settings.MediaSeekSteps[box.SelectedIndex]);
+                changed(steps[box.SelectedIndex]);
                 Save();
             };
             return box;
