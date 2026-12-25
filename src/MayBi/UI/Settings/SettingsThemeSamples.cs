@@ -19,6 +19,8 @@ public sealed partial class SettingsWindow
     // brightness and what is playing, all in the glass and colours of the draft.
     private FrameworkElement ThemeDesk(Settings s,bool light)
     {
+        // On "From music" the desk wears the colours of the chosen cover.
+        if(activeAppearanceOption?.Id is "trackColors" or "album")s=WithSongColors(s);
         var desk=new Grid{Width=960,Height=240,ClipToBounds=true};
         if(!Accessibility.HighContrast)
         {

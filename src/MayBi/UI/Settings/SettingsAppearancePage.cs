@@ -471,7 +471,9 @@ public sealed partial class SettingsWindow
                 var editor=editors[option.Id];
                 var frame=CreateAppearanceRow(option,editor.View,()=>Show(option.Id,false));
                 rows.Add(option.Id,(frame,option,editor));
-                if(current!="Appearance"){body.Children.Add(frame);continue;}
+                // "From music" draws its own cards (mockup mk64-5), with its heading inside them.
+                if(option.Id=="trackColors")appearanceRows[option.Id].Visibility=Visibility.Collapsed;
+                if(current!="Appearance"||group.Section=="Colors from music"){body.Children.Add(frame);continue;}
                 string? title=ThemeCardTitle(option.Id);
                 if(title!=null||runs.Count==0)runs.Add((title,[]));
                 runs[^1].Rows.Add(frame);
