@@ -309,8 +309,12 @@ public sealed partial class SettingsWindow
             bool gif=shown.CaptureFormat=="Gif";
             facts.Text=(gif?"GIF · ":"")+CaptureSummary(CapturePresets.Height(shown),gif?shown.CaptureGifFps:shown.CaptureRecordingFps,!gif&&shown.CaptureRecordingMicrophone);
             desk.Children.Clear();
-            var (island,size)=ClosedWeatherIsland(shown,false,assistant,character);
-            double left=(width-size.Width)/2;
+            // The island carries the recording bar itself, as the real one does while the screen is recorded.
+            var bar=RecordingBar.Preview(new("00:42",false,CapturePresets.Height(shown)+"p",shown.CaptureRecordingSystemAudio,shown.CaptureRecordingMicrophone));
+            double barWidth=bar.Need()+26;
+            var island=new Border{Child=bar,Width=barWidth,Padding=new(14,7,10,8),CornerRadius=new(0,0,20,20),Background=UI.Brush("#F20B0C10"),IsHitTestVisible=false};
+            MayFinderAppearance.Preserve(island);
+            double left=(width-barWidth)/2;
             Rect area;
             if(shown.CaptureSourceKind=="Display")area=new(7,7,width-14,height-14);
             else
@@ -328,8 +332,6 @@ public sealed partial class SettingsWindow
             Put(desk,CardScene.Dashed(area.Width,area.Height,shown.CaptureSourceKind=="Display"?18:12),area.X,area.Y);
             ((Shape)desk.Children[^1]).Fill=Brushes.Transparent;((Shape)desk.Children[^1]).StrokeThickness=1.6;
             Put(desk,island,left,0);
-            var capsule=ActivityCapsuleSurface.Sample(new("record",Localization.Text("Screen recording"),"screen","00:00:42",Localization.Text("Recording¦capsule"),()=>{},null,null,0));
-            Put(desk,capsule,left+size.Width+10,4);
             if(!shown.CaptureRecordingPointer)return;
             double x=area.X+area.Width*.62,y=area.Y+area.Height*.56;
             Put(desk,new Ellipse{Width=30,Height=30,Fill=UI.Brush("#5CF3A07A"),Stroke=UI.Brush("#F3A07A"),StrokeThickness=1.5,IsHitTestVisible=false},x-15,y-15);

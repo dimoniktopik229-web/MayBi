@@ -111,16 +111,17 @@ public sealed partial class SettingsWindow
             s.ClosedMediaContent=contents[index];if(contents[index]=="Lyrics")s.LyricsEnabled=true;Changed();
         });
 
-        (string Title,bool Cover)[] looks=[("Black¦player",false),("Colors of the cover¦player",true)];
-        var open=StageTiles("Open player background",looks.Select(look=>(look.Title,(string?)null,
-            (FrameworkElement)MusicPicture(136,.78,()=>{var sample=PreferenceReset.CloneOf(s);sample.AlbumAccent=look.Cover;return HoverMusic(sample);}),
-            (Func<bool>)(()=>s.AlbumAccent==look.Cover),(Action)(()=>{s.AlbumAccent=look.Cover;ShowMusicStage();}))).ToArray());
+        (string Id,string Title,string? Note,bool Colors,bool Cover)[] looks=[("black","Black¦player",null,false,false),("cover","Colors of the cover¦player",null,true,false),("picture","The cover itself¦player","Blurred and darkened",false,true)];
+        void Put(Settings target,(string Id,string Title,string? Note,bool Colors,bool Cover) look){target.AlbumCoverBackdrop=look.Cover;if(!look.Cover)target.AlbumAccent=look.Colors;}
+        var open=StageTiles("Open player background",looks.Select(look=>(look.Title,look.Note,
+            (FrameworkElement)MusicPicture(136,.78,()=>{var sample=PreferenceReset.CloneOf(s);Put(sample,look);return HoverMusic(sample);}),
+            (Func<bool>)(()=>s.AlbumCoverBackdrop==look.Cover&&(look.Cover||s.AlbumAccent==look.Colors)),(Action)(()=>{Put(s,look);ShowMusicStage();}))).ToArray());
         var openTiles=open.Children.OfType<Button>().ToArray();
         for(int i=0;i<openTiles.Length;i++)
         {
-            bool cover=looks[i].Cover;
-            AutomationProperties.SetAutomationId(openTiles[i],"music-player:"+(cover?"cover":"black"));
-            TryMusic(openTiles[i],tried=>tried.AlbumAccent=cover);
+            var look=looks[i];
+            AutomationProperties.SetAutomationId(openTiles[i],"music-player:"+look.Id);
+            TryMusic(openTiles[i],tried=>Put(tried,look));
         }
 
         return new StackPanel{Children=
@@ -258,10 +259,11 @@ public sealed partial class SettingsWindow
         }
 
         // The short hints of the island: a tile switches its hint on and off.
-        Button brightness=null!;CheckBox above=null!,hints=null!;bool syncing=false;Border aboveRow=null!;
+        Button brightness=null!,volume=null!,device=null!;CheckBox above=null!,hints=null!;bool syncing=false;Border aboveRow=null!;
         void Sync()
         {
             syncing=true;MarkTile(brightness,s.ReactiveFeedback&&s.BrightnessFeedback);
+            MarkTile(volume,s.ReactiveFeedback&&s.VolumeFeedback&&s.VolumeInIsland);MarkTile(device,s.ReactiveFeedback&&s.DeviceFeedback);
             above.IsChecked=s.ReactiveFeedback&&s.VolumeFeedback;hints.IsChecked=s.ReactiveFeedback;syncing=false;
             Depend(aboveRow,s.ReplaceSystemVolumeKeys,"Use MayBi for standard volume keys","Audio","Audio behavior","Use MayBi for standard volume keys");
         }
@@ -271,6 +273,18 @@ public sealed partial class SettingsWindow
             s.BrightnessFeedback=on;if(on)s.ReactiveFeedback=true;Save();Sync();
         },captionLeft:true);
         AutomationProperties.SetAutomationId(brightness,"music-hint:brightness");
+        volume=PetTile(MusicPicture(134,.75,()=>FeedbackHint(s,"volume","62 %",62)),"Volume¦hint",null,false,()=>
+        {
+            bool on=!(s.ReactiveFeedback&&s.VolumeFeedback&&s.VolumeInIsland);
+            s.VolumeInIsland=on;if(on)s.VolumeFeedback=s.ReactiveFeedback=true;Save();Sync();
+        },captionLeft:true);
+        AutomationProperties.SetAutomationId(volume,"music-hint:volume");
+        device=PetTile(MusicPicture(134,.75,()=>FeedbackHint(s,"headphones",Localization.Text("Headphones¦hint"),null)),"Headphones change¦hint",null,false,()=>
+        {
+            bool on=!(s.ReactiveFeedback&&s.DeviceFeedback);
+            s.DeviceFeedback=on;if(on)s.ReactiveFeedback=true;Save();Sync();
+        },captionLeft:true);
+        AutomationProperties.SetAutomationId(device,"music-hint:device");
         above=GestureSwitch("Volume indicator above windows",false,on=>{if(syncing)return;s.VolumeFeedback=on;if(on)s.ReactiveFeedback=true;Save();Sync();});
         hints=GestureSwitch("Feedback for volume & audio device changes",false,on=>{if(syncing)return;s.ReactiveFeedback=on;Save();Sync();});
         aboveRow=CardRow("Volume above windows¦music","",above);
@@ -298,7 +312,7 @@ public sealed partial class SettingsWindow
                 CardRow("Sensitivity¦wave","Higher when the music is quiet.¦wave",TrackNumber("Visualizer sensitivity",nameof(Settings.WaveformSensitivity),s.WaveformSensitivity,.5,3,1.35,"×",value=>{s.WaveformSensitivity=value;ShowMusicStage();},.05)),
                 CardRow("Move a little in quiet parts¦wave","",GestureSwitch("Gentle waveform motion during quiet playback",s.WaveformIdleMotion,on=>{s.WaveformIdleMotion=on;Save();})))),
             TaggedCard("Live feedback",PageCard("Hints in the island¦music",
-                CardBlock("What to show for a second¦music","Press a tile to turn it on or off.¦music",new UniformGrid{Columns=3,Children={brightness}}),
+                CardBlock("What to show for a second¦music","Press a tile to turn it on or off.¦music",new UniformGrid{Columns=3,Children={volume,brightness,device}}),
                 aboveRow)),
             TaggedCard("Volume mixer",PageCard("Sound of the computer¦music",
                 CardRow("Volume of programs¦music","Every program has a volume of its own.¦music",StartPill("Open volume mixer","Open",()=>app.OpenMixer())),
@@ -340,7 +354,12 @@ public sealed partial class SettingsWindow
         surface.BeginUpdate();surface.SurfaceWidth=size.Width;surface.SurfaceHeight=size.Height;surface.EndUpdate();surface.Refresh();
         var content=new Grid{Children={fill(surface)},Clip=surface.Contour};
         var island=new Grid{Width=size.Width,Height=size.Height,IsHitTestVisible=false,Children={surface,content}};
-        if(!closed)surface.AlbumTint=IslandMockupStyle.ApplyColors(island.Resources,s.AlbumAccent?MusicCover.Primary:null);
+        if(!closed)
+        {
+            // The cover itself behind the player replaces the colours taken from it, as on the real island.
+            if(s.AlbumCoverBackdrop)surface.AlbumCover=PreviewArtwork.Coast;
+            surface.AlbumTint=IslandMockupStyle.ApplyColors(island.Resources,s.AlbumAccent&&!s.AlbumCoverBackdrop?MusicCover.Primary:null);
+        }
         return (island,size);
     }
 
@@ -365,17 +384,23 @@ public sealed partial class SettingsWindow
     }
 
     // The same short hint the closed island gives when the brightness keys are pressed.
-    private (Grid Island,Size Size) BrightnessHint(Settings source)
+    private (Grid Island,Size Size) BrightnessHint(Settings source)=>FeedbackHint(source,"sun","80 %",80);
+
+    // Icon, words and, for a level, the line along the bottom in the island's accent.
+    private (Grid Island,Size Size) FeedbackHint(Settings source,string glyph,string words,double? level)
     {
         var s=MusicSettings(source);
         return MusicIsland(s,new(200,Math.Clamp(s.Height,34,40)),true,surface=>
         {
             var ink=SettingEffectPreview.CapsuleInk(s,true);
-            var sun=Icons.Create("sun",15,ink);var level=UI.Text("80 %",12,ink);level.FontWeight=FontWeights.SemiBold;
-            DockPanel.SetDock(sun,Dock.Left);DockPanel.SetDock(level,Dock.Right);
-            foreach(var part in new FrameworkElement[]{sun,level})part.VerticalAlignment=VerticalAlignment.Center;
-            var bar=new ProgressBar{Maximum=100,Value=80,Height=3,Foreground=ink,Margin=new(10,0,10,0),VerticalAlignment=VerticalAlignment.Center};
-            return new DockPanel{Margin=new(34,0,34,0),Children={sun,level,bar}};
+            var icon=Icons.Create(glyph,15,ink);var label=UI.Text(words,12,ink);label.FontWeight=FontWeights.SemiBold;
+            foreach(var part in new FrameworkElement[]{icon,label})part.VerticalAlignment=VerticalAlignment.Center;
+            var line=new DockPanel{Margin=new(34,0,34,0),LastChildFill=level!=null};
+            DockPanel.SetDock(icon,Dock.Left);line.Children.Add(icon);
+            if(level==null){label.Margin=new(8,0,0,0);line.HorizontalAlignment=HorizontalAlignment.Center;line.Children.Add(label);return line;}
+            DockPanel.SetDock(label,Dock.Right);line.Children.Add(label);line.Children.Add(new Border());
+            var bar=new ProgressBar{Maximum=100,Value=level.Value,Height=3,Foreground=ThemePalette.AccentBrush(ThemeSurface.Island,s),Margin=new(34,0,34,3),VerticalAlignment=VerticalAlignment.Bottom};
+            return new Grid{Children={line,bar}};
         });
     }
 
