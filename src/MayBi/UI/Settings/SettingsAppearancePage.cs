@@ -18,6 +18,7 @@ public sealed partial class SettingsWindow
     private static readonly string[] AppearanceNavLabels = ["Dots","Dashes","Icons only","Icons + labels"];
     private static readonly string[] GlassPalettes = ["Neutral","Original","Warm","Custom","Wallpaper"];
     private static readonly string[] GlassPaletteLabels = ["Neutral glass","Original cool glass","Warm glass","Custom glass tint","Glass tinted by wallpaper"];
+    private static readonly string[] GlassPaletteShort = ["Neutral¦glass","Cool¦glass","Warm¦glass","From wallpaper¦glass","Own tint¦glass"];
     private static readonly string[] TimerLookIds = ["Auto","Liquid","Spring","Quiet"];
     private static readonly string[] TimerLookLabels = ["Auto","Liquid glass","Soft spring","Quiet appearance"];
     private static readonly Dictionary<string,BitmapImage> AppearanceArt = new(StringComparer.Ordinal);
@@ -46,10 +47,7 @@ public sealed partial class SettingsWindow
             new("palette","Glass color palette","Choose a tint for MayBi glass surfaces.","palette"),
             new("tint","Custom glass tint","Picking a color switches to the custom palette.","droplet"),
             new("lens","Glass lens effect","The wallpaper behind the glass stays sharp and bends at the edges like a thick lens, with a thin colour fringe and a bright rim.","diamond"),
-            new("lensDock","Lens effect on MayDock","Use the lens under the dock.","layers"),
-            new("lensIsland","Lens effect on the island","Use the lens on the island at the top of the screen.","island"),
-            new("lensCapsules","Lens effect on capsules","Use the lens on the MayFinder capsules and activity capsules.","link"),
-            new("lensPanels","Lens effect on panels and widgets","Use the lens on MayFinder panels and desktop widgets.","maximize"),
+            new("lensPlaces","Where the lens shows","Choose the parts of MayBi that get the lens.","layers"),
             new("lensStrength","Lens strength","How far the edges bend the picture behind the glass.","sliders"),
             new("lensTint","Tint over the lens","How much of the usual glass color lies over the lens to keep text easy to read.","droplet")
         ]),
@@ -187,24 +185,42 @@ public sealed partial class SettingsWindow
 
         void AddAppearanceEditors()
         {
-            Choice("style",s.MayFinderStyle,AppearanceTheme.Choices,AppearanceTheme.Labels,value=>s.MayFinderStyle=value);
+            var styleTiles=new StackPanel();
+            void PaintStyles()
+            {
+                styleTiles.Children.Clear();
+                styleTiles.Children.Add(LayoutTiles(4,[..AppearanceTheme.Labels.Select((label,at)=>(label,(string?)null,(FrameworkElement)ThemeSample(s,AppearanceTheme.Choices[at])))],
+                    at=>s.MayFinderStyle==AppearanceTheme.Choices[at],at=>{s.MayFinderStyle=AppearanceTheme.Choices[at];Save();RequestAppearancePreview();},"appearance-style"));
+            }
+            PaintStyles();
+            Add("style",styleTiles,()=>Localization.Text(AppearanceTheme.Labels[Math.Max(0,Array.IndexOf(AppearanceTheme.Choices,s.MayFinderStyle))]));
             Range("glassOpacity",s.GlassOpacity*100,20,100,"%",value=>s.GlassOpacity=value/100);
-            var palette=Choice("palette",s.GlassPalette,GlassPalettes,GlassPaletteLabels,value=>s.GlassPalette=value);
+            var paletteTiles=new StackPanel();
+            void PaintPalettes()
+            {
+                paletteTiles.Children.Clear();
+                paletteTiles.Children.Add(LayoutTiles(5,[..GlassPaletteShort.Select((label,at)=>(label,(string?)null,(FrameworkElement)PaletteSample(s,GlassPalettes[at])))],
+                    at=>s.GlassPalette==GlassPalettes[at],at=>{s.GlassPalette=GlassPalettes[at];Save();RequestAppearancePreview();},"appearance-palette"));
+            }
+            PaintPalettes();
+            Add("palette",paletteTiles,()=>Localization.Text(GlassPaletteLabels[Math.Max(0,Array.IndexOf(GlassPalettes,s.GlassPalette))]));
             ColorChoice("tint","Custom glass tint",s.GlassTintColor,["#909090","#FFFFFF","#1D1D1D","#B6A699","#8195B8"],value=>
             {
                 s.GlassTintColor=value;
                 s.GlassPalette="Custom";
-                // The palette is another row. Updating it must not steal the preview.
-                palette.SelectedIndex=3;
-                AppearanceOptions.Refresh(palette);
+                // The palette tiles are another row. Repainting them must not steal the preview.
+                PaintPalettes();
             });
             Range("tintStrength",s.GlassTintStrength*100,0,100,"%",value=>s.GlassTintStrength=value/100);
             void Lens(Action change){change();RequestAppearancePreview();}
             Switch("lens",s.LiquidGlass,value=>Lens(()=>{s.LiquidGlass=value;UpdateAppearanceRowVisibility();}));
-            Switch("lensDock",s.LiquidGlassDock,value=>Lens(()=>s.LiquidGlassDock=value));
-            Switch("lensIsland",s.LiquidGlassIsland,value=>Lens(()=>s.LiquidGlassIsland=value));
-            Switch("lensCapsules",s.LiquidGlassCapsules,value=>Lens(()=>s.LiquidGlassCapsules=value));
-            Switch("lensPanels",s.LiquidGlassFinder,value=>Lens(()=>s.LiquidGlassFinder=value));
+            (string Name,Func<bool> On,Action<bool> Set)[] lensPlaces=
+            [
+                ("MayDock",()=>s.LiquidGlassDock,v=>s.LiquidGlassDock=v),("Island",()=>s.LiquidGlassIsland,v=>s.LiquidGlassIsland=v),
+                ("Capsules",()=>s.LiquidGlassCapsules,v=>s.LiquidGlassCapsules=v),("Panels and widgets",()=>s.LiquidGlassFinder,v=>s.LiquidGlassFinder=v)
+            ];
+            Add("lensPlaces",LayoutTiles(4,[..lensPlaces.Select((place,at)=>(place.Name,(string?)null,(FrameworkElement)LensSample(s,at)))],
+                at=>lensPlaces[at].On(),at=>Lens(()=>{lensPlaces[at].Set(!lensPlaces[at].On());Save();}),"appearance-lens"));
             Range("lensStrength",s.LiquidGlassStrength,10,100,"%",value=>Lens(()=>s.LiquidGlassStrength=(int)Math.Round(value)),5);
             Range("lensTint",s.LiquidGlassTint,0,60,"%",value=>Lens(()=>s.LiquidGlassTint=(int)Math.Round(value)),2);
             var surfaceRows=new StackPanel();
@@ -418,7 +434,7 @@ public sealed partial class SettingsWindow
             "sparkAccessory"=>Draft.PetCharacter=="Spark"&&Draft.PetSparkAccessories&&Draft.PetSparkAccessoryMode=="Manual",
             "sparkHolidays" or "sparkWeather" or "sparkSeasons" or "sparkWardrobe"=>Draft.PetCharacter=="Spark"&&Draft.PetSparkAccessories&&Draft.PetSparkAccessoryMode!="Manual",
             "petColor" or "hat"=>Draft.PetCharacter!="Spark",
-            "lensDock" or "lensIsland" or "lensCapsules" or "lensPanels" or "lensStrength" or "lensTint"=>Draft.LiquidGlass,
+            "lensPlaces" or "lensStrength" or "lensTint"=>Draft.LiquidGlass,
             _=>true
         });
         layoutAppearanceRows=()=>
@@ -506,7 +522,7 @@ public sealed partial class SettingsWindow
         bool fullWidth=false)
     {
         // A card with rows of its own keeps their names and takes the whole width.
-        bool composite=option.Id is "surfaces" or "trackColors";
+        bool composite=option.Id is "surfaces" or "trackColors" or "style" or "palette" or "lensPlaces";
         string title=option.Id=="islandColor"&&!IslandPalette.SameColor(Draft)?"Expanded island color":option.Title;
         FrameworkElement Glyph()=>AppearanceGlyph(option.Icon,16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White);
         selector=UI.Button(Localization.Text(option.Title),select);
