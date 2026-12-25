@@ -32,6 +32,16 @@ internal sealed partial class MayDockWindow
         railSegmentCount=body.Children.Count;
         rail.Data=body;
     }
+    // Where the glass of the dock can be seen right now, in screen pixels: one piece, or several when it is
+    // split. Nothing while the dock is away, slides or shows icons without a rail.
+    internal System.Collections.Generic.List<(Rect Pixels,double Radius)> RailPieces()
+    {
+        var pieces=new System.Collections.Generic.List<(Rect,double)>();
+        if(!IsVisible||Sliding||rail.Opacity<.3||rail.Data is not GeometryGroup body||PresentationSource.FromVisual(rail)==null)return pieces;
+        foreach(var child in body.Children)
+            if(child is RectangleGeometry piece)pieces.Add((new Rect(rail.PointToScreen(piece.Rect.TopLeft),rail.PointToScreen(piece.Rect.BottomRight)),piece.RadiusX));
+        return pieces;
+    }
     internal readonly record struct RailSlot(double Center,double Length,bool Divider);
 
     internal static GeometryGroup CreateRailGeometry(IMayDockSurfaceSettings settings,bool horizontal,double length,double cross,
