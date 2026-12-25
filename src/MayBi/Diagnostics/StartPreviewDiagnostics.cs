@@ -77,7 +77,7 @@ internal static class StartPreviewDiagnostics
                 foreach(string place in StartDockLayout.Places)
                 {
                     s.StartPlace=place;app.ChangeSettings();var menu=new CornerStartWindow(app,true);menu.SetRecentFixture(recent);menu.SetSearchFixture([]);
-                    try{menu.Show();await Task.Delay(200);menu.Open(false);await Task.Delay(1200);menu.UpdateLayout();Save((FrameworkElement)menu.Content,prefix+place.ToLowerInvariant()+"-names-two");}
+                    try{menu.Show();await Task.Delay(200);menu.Open(false);await Task.Delay(1200);menu.UpdateLayout();Save((FrameworkElement)menu.Content,prefix+place.ToLowerInvariant()+"-names-two");check(prefix+place.ToLowerInvariant()+"-two lines leave every home card whole",menu.HomeOverflow<1);}
                     finally{menu.DisposeMenu();}
                 }
                 s.StartNameLines="One";app.ChangeSettings();
