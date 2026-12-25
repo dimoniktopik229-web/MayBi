@@ -55,7 +55,7 @@ internal static class PanelNavigationPresentation
             content.Children.Add(Icons.Create(GetGlyph(page),16,foreground));
             if(mode=="IconsLabels")
             {
-                var text=UI.Text(label,10.5,foreground);text.Margin=new Thickness(6,0,0,0);text.TextWrapping=TextWrapping.NoWrap;
+                var text=UI.Text(label,11,foreground);text.Margin=new Thickness(6,0,0,0);text.TextWrapping=TextWrapping.NoWrap;
                 content.Children.Add(text);
             }
             button.Content=content;

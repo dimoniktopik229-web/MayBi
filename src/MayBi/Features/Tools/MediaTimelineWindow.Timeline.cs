@@ -86,7 +86,7 @@ internal sealed partial class MediaTimelineWindow
                 {
                     var badge = ActionButton("Edit clip effects", () => { Select(item.Id); OpenEffects(); });
                     badge.Content = item.Crop != null ? (item.Effects != null ? "FX · " : "") + Localization.Text("Crop") : "FX";
-                    badge.FontSize = 9; badge.MinHeight = 17; badge.Height = 17;
+                    badge.FontSize = 11; badge.MinHeight = 19; badge.Height = 19;
                     badge.Padding = new Thickness(4, 0, 4, 0); badge.Margin = new Thickness(12, 4, 12, 0);
                     badge.HorizontalAlignment = HorizontalAlignment.Right; badge.VerticalAlignment = VerticalAlignment.Top;
                     badge.ToolTip = Localization.Text("Effects and crop are saved with this clip.");

@@ -165,7 +165,7 @@ internal sealed partial class MayFinderWindow:IDisposable
    var tag=UI.Text(code,12,MayFinderAppearance.Ink);tag.FontWeight=FontWeights.Medium;row.Children.Add(tag);var caption=UI.Text(name,12,MayFinderAppearance.Ink);caption.TextWrapping=TextWrapping.NoWrap;caption.TextTrimming=TextTrimming.CharacterEllipsis;Grid.SetColumn(caption,1);row.Children.Add(caption);
    if(active){var mark=new System.Windows.Shapes.Path{Data=Geometry.Parse("M1,5 L5,9 L13,1"),Stroke=MayFinderAppearance.Ink,StrokeThickness=1.5,Width=13,Height=10,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(mark,2);row.Children.Add(mark);}button.Content=row;System.Windows.Automation.AutomationProperties.SetItemStatus(button,Localization.Text(active?"Selected":"Not selected"));list.Children.Add(button);
   }
-  var hint=UI.Caption("Win + Space · keyboard language",10,MayFinderAppearance.Muted);hint.Margin=new(3,9,0,1);stack.Children.Add(hint);return stack;
+  var hint=UI.Caption("Win + Space · keyboard language",11,MayFinderAppearance.Muted);hint.Margin=new(3,9,0,1);stack.Children.Add(hint);return stack;
  }
  internal static string LayoutName(int id)
  {

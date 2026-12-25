@@ -27,7 +27,7 @@ internal sealed partial class AssistantProviderSettings
         var profileRows=new System.Collections.Generic.List<(SpeechHardwareProfile Profile,TextBlock Text,Button Button)>();
         foreach(var profile in SpeechCatalog.Profiles)
         {
-            var body=new StackPanel();body.Children.Add(UI.Text(profile.Name,12));var text=UI.Text(Localization.Text(""),10,UI.Muted);text.Margin=new(0,4,0,6);body.Children.Add(text);
+            var body=new StackPanel();body.Children.Add(UI.Text(profile.Name,12));var text=UI.Text(Localization.Text(""),11,UI.Muted);text.Margin=new(0,4,0,6);body.Children.Add(text);
             var choose=AssistantWindow.Pill("Use this profile",()=>{});body.Children.Add(choose);profileRows.Add((profile,text,choose));
             profileBody.Children.Add(new Border{Child=body,Padding=new(12),Margin=new(0,4,0,4),CornerRadius=new(10),Background=UI.Brush("#22262D")});
         }
@@ -41,19 +41,19 @@ internal sealed partial class AssistantProviderSettings
         var modelButtons=new System.Collections.Generic.Dictionary<string,Button>();
         foreach(var model in SpeechCatalog.Asr)
         {
-            var entry=new StackPanel();entry.Children.Add(UI.Text(model.Name,12));var text=UI.Text(Localization.Text(""),10,UI.Muted);text.Margin=new(0,4,0,6);entry.Children.Add(text);descriptions[model.Id]=text;
+            var entry=new StackPanel();entry.Children.Add(UI.Text(model.Name,12));var text=UI.Text(Localization.Text(""),11,UI.Muted);text.Margin=new(0,4,0,6);entry.Children.Add(text);descriptions[model.Id]=text;
             var choose=AssistantWindow.Pill("Choose model",()=>asr.SelectedItem=model);modelButtons[model.Id]=choose;entry.Children.Add(choose);catalogueBody.Children.Add(new Border{Child=entry,Padding=new(10),Margin=new(0,3,0,3),CornerRadius=new(8),Background=UI.Brush("#22262D")});
         }
         catalogueBody.Children.Add(UI.Text(Localization.Text("Speaking models"),13));
         foreach(var voice in SpeechCatalog.Tts)
         {
             catalogueBody.Children.Add(AssistantWindow.Pill(voice.Name,()=>{if(voice.Supports(Language()))tts.SelectedItem=voice;}));
-            catalogueBody.Children.Add(UI.Text(SpeechCatalog.VoiceDetails(voice),10,UI.Muted));
+            catalogueBody.Children.Add(UI.Text(SpeechCatalog.VoiceDetails(voice),11,UI.Muted));
         }
         extras.Children.Add(catalogue);
         var links=new WrapPanel();links.Children.Add(AssistantWindow.Pill("Model details",()=>Process.Start(new ProcessStartInfo(asr.SelectedItem is SpeechAsrModel a?SpeechCatalog.ModelLink(a):"https://github.com/ggml-org/whisper.cpp"){UseShellExecute=true})));
         var license=AssistantWindow.Pill("Voice details & license",()=>{if(tts.SelectedItem is SpeechTtsModel m && m.Id!="windows")Process.Start(new ProcessStartInfo(SpeechCatalog.VoiceLink(m)){UseShellExecute=true});});links.Children.Add(license);links.Children.Add(AssistantWindow.Pill("Open speech folder",service.OpenFolder));extras.Children.Add(links);
-        extras.Children.Add(UI.Text(Localization.Text("Suggestions are memory budgets, not measured speed or a quality ranking. Other apps and local chat share RAM/VRAM. New compatible pack versions arrive through May Ai updates. Native TTS uses CPU to leave VRAM available for ASR. AMD/Intel GPUs use the CPU path. AI replies still use your selected chat provider or Hermes."),10,UI.Muted));
+        extras.Children.Add(UI.Text(Localization.Text("Suggestions are memory budgets, not measured speed or a quality ranking. Other apps and local chat share RAM/VRAM. New compatible pack versions arrive through May Ai updates. Native TTS uses CPU to leave VRAM available for ASR. AMD/Intel GPUs use the CPU path. AI replies still use your selected chat provider or Hermes."),11,UI.Muted));
         p.Children.Add(new Expander{Header=Localization.Text("Model details & alternatives"),Content=extras,Margin=new(0,14,0,10)});
         bool scanning=false,subscribed=false,firstScan=true,refreshQueued=false;string? savedMessage=null;
         string Language()=>codes[Math.Max(0,language.SelectedIndex)];string Preference()=>priority.SelectedItem as string??"Balanced";

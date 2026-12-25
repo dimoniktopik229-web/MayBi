@@ -65,7 +65,7 @@ internal sealed partial class MayFinderPanels : IDisposable
     {
         var b=Button("",action);UI.Named(b,title);b.HorizontalContentAlignment=HorizontalAlignment.Stretch;b.Padding=new Thickness(6);b.Background=Brushes.Transparent;
         var row=new StackPanel{Orientation=vertical?Orientation.Vertical:Orientation.Horizontal};var symbol=Symbol(icon,vertical?21:17);symbol.Margin=new Thickness(vertical?0:2,2,vertical?0:9,vertical?5:0);symbol.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(symbol);
-        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var titleBlock=Text(title,vertical?10:12);titleBlock.Margin=new Thickness(0,1,0,1);if(vertical)titleBlock.TextAlignment=TextAlignment.Center;labels.Children.Add(titleBlock);if(detail!=null){var secondary=Text(detail,10,true);secondary.Margin=new Thickness(0,2,0,0);labels.Children.Add(secondary);}row.Children.Add(labels);b.Content=row;return b;
+        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var titleBlock=Text(title,vertical?10:12);titleBlock.Margin=new Thickness(0,1,0,1);if(vertical)titleBlock.TextAlignment=TextAlignment.Center;labels.Children.Add(titleBlock);if(detail!=null){var secondary=Text(detail,11,true);secondary.Margin=new Thickness(0,2,0,0);labels.Children.Add(secondary);}row.Children.Add(labels);b.Content=row;return b;
     }
     private static Button SystemLink(string title,Action action)=>IconRow("chevron-right",title,null,action);
     private static Button ControlTile(string icon,string title,string? detail,Action action,double size=12)
@@ -74,11 +74,11 @@ internal sealed partial class MayFinderPanels : IDisposable
         var row=new Grid();row.ColumnDefinitions.Add(new(){Width=new GridLength(27)});row.ColumnDefinitions.Add(new(){Width=new GridLength(8)});row.ColumnDefinitions.Add(new());
         var disc=new Border{Width=27,Height=27,CornerRadius=new(13.5),Background=Accessibility.HighContrast?SystemColors.ControlBrush:UI.Brush("#50626E74"),VerticalAlignment=VerticalAlignment.Center,Child=Symbol(icon,15)};MayFinderAppearance.Preserve(disc);row.Children.Add(disc);
         var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(labels,2);var name=Text(title,size);name.Margin=new Thickness(0);name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;labels.Children.Add(name);
-        if(detail!=null){var secondary=Text(detail,10,true);secondary.Margin=new Thickness(0,2,0,0);secondary.TextWrapping=TextWrapping.NoWrap;secondary.TextTrimming=TextTrimming.CharacterEllipsis;labels.Children.Add(secondary);}row.Children.Add(labels);button.Content=row;return button;
+        if(detail!=null){var secondary=Text(detail,11,true);secondary.Margin=new Thickness(0,2,0,0);secondary.TextWrapping=TextWrapping.NoWrap;secondary.TextTrimming=TextTrimming.CharacterEllipsis;labels.Children.Add(secondary);}row.Children.Add(labels);button.Content=row;return button;
     }
     private void Control(Panel p)
     {
-        var controlStatus=Text("",10,true);
+        var controlStatus=Text("",11,true);
         var top=new Grid();top.ColumnDefinitions.Add(new ColumnDefinition());top.ColumnDefinitions.Add(new ColumnDefinition());
         var connections=new Grid{MinHeight=115};connections.RowDefinitions.Add(new());connections.RowDefinitions.Add(new());var wifi=ControlTile("wifi","Wi-Fi",Localization.Text("Checking…"),()=>navigate("wifi"));var bluetooth=ControlTile("bluetooth","Bluetooth",Localization.Text("Checking…"),()=>navigate("bluetooth"));Grid.SetRow(bluetooth,1);connections.Children.Add(wifi);connections.Children.Add(bluetooth);
         void RadioTile(Button tile,string icon,MayFinderRadio state)
@@ -112,7 +112,7 @@ internal sealed partial class MayFinderPanels : IDisposable
             var card=Card(body);card.CornerRadius=new(17);card.Margin=new Thickness(0,8,0,0);p.Children.Add(card);return row;
         }
         var brightnessRow=LevelCard(Localization.Text("Display"),()=>navigate("display"),false,out var brightnessOutput);
-        Run(()=>system.ReadBrightness(),result=>{if(result.Supported&&result.Value is double value)brightnessRow.Children.Add(ControlSlider(value,v=>Run(()=>system.SetBrightness(v,result.Display),ok=>{if(!ok)controlStatus.Text=Localization.Text("Could not change the monitor brightness.");},controlStatus),brightnessOutput,Localization.Text("Screen brightness")));else brightnessRow.Children.Add(Text(Localization.Text(result.Status),10,true));},controlStatus);
+        Run(()=>system.ReadBrightness(),result=>{if(result.Supported&&result.Value is double value)brightnessRow.Children.Add(ControlSlider(value,v=>Run(()=>system.SetBrightness(v,result.Display),ok=>{if(!ok)controlStatus.Text=Localization.Text("Could not change the monitor brightness.");},controlStatus),brightnessOutput,Localization.Text("Screen brightness")));else brightnessRow.Children.Add(Text(Localization.Text(result.Status),11,true));},controlStatus);
         var soundRow=LevelCard(Localization.Text("Sound"),()=>navigate("sound"),true,out var soundOutput);
         Run(()=>Task.Run(()=>{if(system.Diagnostics)return .65;using var e=new MMDeviceEnumerator();using var d=e.GetDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia);return (double)d.AudioEndpointVolume.MasterVolumeLevelScalar;}),level=>soundRow.Children.Add(ControlSlider(level*100,v=>{if(system.Diagnostics)return;try{using var e=new MMDeviceEnumerator();using var d=e.GetDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia);system.Write(()=>d.AudioEndpointVolume.MasterVolumeLevelScalar=(float)(v/100));}catch(Exception ex){controlStatus.Text=ex.Message;}},soundOutput,Localization.Text("Master volume"))),controlStatus);
         p.Children.Add(controlStatus);

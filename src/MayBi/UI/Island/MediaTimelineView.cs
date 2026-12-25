@@ -17,7 +17,7 @@ public sealed partial class OverlayWindow
     private readonly TextBlock timelineNotice=UI.Caption("This player doesn't share its position",11,UI.Muted);
     private readonly PeekSeekStrip peekSeek=new(){Background=Brushes.Transparent,Cursor=Cursors.Hand,IsHitTestVisible=false};
     private bool peekSeeking;
-    private readonly TextBlock peekTimelineNotice=UI.Caption("Position unavailable",10,UI.Muted);
+    private readonly TextBlock peekTimelineNotice=UI.Caption("Position unavailable",11,UI.Muted);
     private readonly ProgressBar readOnlyTimeline=new(){Minimum=0,Maximum=1,Height=3,Margin=new(0,10,0,10),Background=UI.Brush("#34363D"),Foreground=Brushes.White,BorderThickness=new(0),Visibility=Visibility.Collapsed};
     private void InitializeMediaTimeline()
     {

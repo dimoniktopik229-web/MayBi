@@ -267,7 +267,7 @@ public sealed partial class OverlayWindow
         foreach(var id in SmartClipboard.Sections)
         {
             var members=clips.Where(c=>SmartClipboard.Section(c,today)==id).ToArray();if(members.Length==0)continue;
-            var heading=UI.Text(Localization.Text(SmartClipboard.SectionTitle(id)),10.5,UI.Muted);heading.FontWeight=FontWeights.SemiBold;heading.Tag="clip-section";heading.Margin=new(7,sections.Count==0?0:9,0,4);
+            var heading=UI.Text(Localization.Text(SmartClipboard.SectionTitle(id)),11,UI.Muted);heading.FontWeight=FontWeights.SemiBold;heading.Tag="clip-section";heading.Margin=new(7,sections.Count==0?0:9,0,4);
             content.Children.Add(heading);var rows=new List<ClipRow>();
             foreach(var item in members){var row=ClipboardTile(item,clipboardThumbnails);rows.Add(row);clipboardRows.Add(row);content.Children.Add(row.Tile);}
             sections.Add((heading,rows));
@@ -327,14 +327,14 @@ public sealed partial class OverlayWindow
         var details=new StackPanel();var section=IslandPages.Tile(details);section.Tag="clip-detail";section.Margin=new(0,2,0,8);UI.LocalizedName(section,"Clipboard selection actions");
         var head=new DockPanel{Margin=new(0,0,0,2)};
         var close=Icons.Button("x","Close clipboard selection",()=>{clipboardFocusOverride=selected.Id;selectedClipId=null;RefreshTools();ResizeToolPanel();},false,24);close.Background=Brushes.Transparent;close.Margin=new(0);close.Padding=new(4);close.Content=Icons.Create("x",12,UI.Muted);DockPanel.SetDock(close,Dock.Right);head.Children.Add(close);
-        head.Children.Add(UI.Text(Localization.Text(detail.Kind.ToString())+" · "+selected.Timestamp.ToLocalTime().ToString("g",Localization.DisplayCulture),10,UI.Muted));
+        head.Children.Add(UI.Text(Localization.Text(detail.Kind.ToString())+" · "+selected.Timestamp.ToLocalTime().ToString("g",Localization.DisplayCulture),11,UI.Muted));
         details.Children.Add(head);
         if(temporary)details.Children.Add(UI.Caption("Temporary item · kept in memory",11,UI.Muted));
         void Preview(string title,string text)
         {
             var preview=UI.Input(title,text);preview.IsReadOnly=true;preview.AcceptsReturn=true;preview.TextWrapping=TextWrapping.Wrap;preview.MaxHeight=110;preview.MinHeight=38;preview.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;preview.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;preview.Margin=new(0,6,0,3);preview.FontSize=12;details.Children.Add(preview);
         }
-        void Note(string text){var line=UI.Text(text,10.5,UI.Muted);line.Margin=new(1,3,0,0);details.Children.Add(line);}
+        void Note(string text){var line=UI.Text(text,11,UI.Muted);line.Margin=new(1,3,0,0);details.Children.Add(line);}
         switch(detail.Kind)
         {
             case SmartClipKind.Image:
@@ -359,7 +359,7 @@ public sealed partial class OverlayWindow
         var variants=SmartClipboard.Variants(selected);
         if(variants.Count>0)
         {
-            var label=UI.Text(Localization.Text("Copy as"),10.5,UI.Muted);label.Margin=new(1,9,0,5);details.Children.Add(label);
+            var label=UI.Text(Localization.Text("Copy as"),11,UI.Muted);label.Margin=new(1,9,0,5);details.Children.Add(label);
             var forms=new WrapPanel();details.Children.Add(forms);
             foreach(var variant in variants)
             {
