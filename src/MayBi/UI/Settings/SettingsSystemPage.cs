@@ -219,7 +219,7 @@ public sealed partial class SettingsWindow
         var body=new Grid{Width=width,Height=height,Clip=surface.Contour,Children={panel}};
         var whole=new Grid{Width=width,Height=height,Children={surface,body}};
         // The whole open island, made smaller when the card is lower than it.
-        return new Viewbox{Child=whole,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,MaxHeight=CardScene.DesignHeight,
+        return new Viewbox{Child=whole,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,MaxHeight=CardScene.DesignHeight-22,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false};
     }
 

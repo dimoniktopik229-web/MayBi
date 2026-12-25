@@ -309,7 +309,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
         Foreground=UI.Muted,FontSize=11,Margin=margin,Visibility=settings.ShowDate?Visibility.Visible:Visibility.Collapsed
     };
 
-    private static TextBlock BatterySample()=>UI.Text("78% · "+Localization.Text("Battery"));
+    private static TextBlock BatterySample()=>UI.Text("80% · "+Localization.Text("Battery"));
 
     internal FrameworkElement Hover(double width,double height,bool notch,bool detailed,string? selected,Action<string>? choose,Func<double,double,bool,ActivityVisual> newWave)
     {

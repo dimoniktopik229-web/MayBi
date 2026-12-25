@@ -56,6 +56,7 @@ public sealed partial class SettingsWindow
                 dockTabs[i].Visibility=selected==i?Visibility.Visible:Visibility.Collapsed;
             }
             strip.Select(selected);
+            if(desktopOverviewScene is StudioDesktop desk&&desk.ShowDockSize!=(selected==0)){desk.ShowDockSize=selected==0;desk.Paint(Draft);}
             foreach(var section in sections)
             {
                 int index=DockSectionTab((string)section.Tag);

@@ -27,7 +27,8 @@ public sealed partial class SettingsWindow
         desk.CapsuleIsland=category is "MayDock" or "Wallpapers" or "DesktopTools";
         desk.OwnElement=category=="MayStage";
         if(category=="MayStage")desk.MinimumHeight=400;
-        desk.ShowDockSize=category=="MayDock";
+        // The icon size is outlined only on the tab that sets it.
+        desk.ShowDockSize=category=="MayDock"&&dockTab==0;
         var surface=CardSurface(category,Draft,panelPreviewSettings);
         desk.DockSurface=surface;
         desk.Decorate=(layer,s)=>
