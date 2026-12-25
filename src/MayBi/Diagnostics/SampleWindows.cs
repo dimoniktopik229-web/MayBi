@@ -60,6 +60,14 @@ internal static class SampleWindows
         var page=new DockPanel();DockPanel.SetDock(bar,System.Windows.Controls.Dock.Top);DockPanel.SetDock(address,System.Windows.Controls.Dock.Top);page.Children.Add(bar);page.Children.Add(address);page.Children.Add(photos);
         return Rounded(title,width,height,page,Brushes.White);
     }
+    internal static Window Chat(double width,double height)
+    {
+        var talk=new StackPanel{Margin=new(20,16,20,0)};
+        foreach(var (text,mine) in new[]{("Увидимся в 7?",false),("Да, давай у озера",true),("Возьму камеру",false),("Отлично!",true)})
+            talk.Children.Add(new Border{Child=UI.Text(text,24,Brushes.White),Background=UI.Brush(mine?"#2B5278":"#1D2A38"),CornerRadius=new(20),Padding=new(20,13,20,13),Margin=new(0,0,0,14),HorizontalAlignment=mine?HorizontalAlignment.Right:HorizontalAlignment.Left});
+        var name=UI.Text("Аня",25,Brushes.White);name.Margin=new(24,20,0,18);var page=new DockPanel();var top=new Border{Child=name,Background=UI.Brush("#17212B")};DockPanel.SetDock(top,System.Windows.Controls.Dock.Top);page.Children.Add(top);page.Children.Add(talk);
+        return Rounded("Аня",width,height,page,UI.Brush("#0E1621"));
+    }
     internal static Window Rounded(string title,double width,double height,UIElement content,Brush back)
     {
         const double radius=12;

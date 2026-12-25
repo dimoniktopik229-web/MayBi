@@ -32,12 +32,13 @@ internal static class AttentionPreviewDiagnostics
         s.ExternalNotifications=true;s.DockNotificationBadges=true;s.DockAttentionBounce=true;
         var screen=System.Windows.Forms.Screen.PrimaryScreen??System.Windows.Forms.Screen.AllScreens[0];
         VisibilityCoordinator.For(app).DiagnosticPublish(new VisibilitySnapshot(1,Environment.TickCount64,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero,Rect.Empty,Rect.Empty,screen.DeviceName,false,false));
+        await StagePictures(app,screen,directory,check);
         using var manager=new MayDockCoordinator(app,true);
         var sources=new List<Window>();var entries=new List<DockWindow>();
         WindowPins? pins=null;
         try
         {
-            foreach(var (name,color,path,left) in new[]{("Studio","#244D68",@"C:\Fixture\Studio.exe",80),("Browser","#435A42",@"C:\Fixture\Browser.exe",420),("Browser","#3A5240",@"C:\Fixture\Browser.exe",470),("Editor","#655170",@"C:\Fixture\Editor.exe",760)})
+            foreach(var (name,color,path,left) in new[]{("Studio","#244D68",@"C:\Fixture\Studio.exe",80),("Browser","#435A42",@"C:\Fixture\Browser.exe",420),("Browser","#3A5240",@"C:\Fixture\Browser.exe",470),("Editor","#655170",@"C:\Fixture\Editor.exe",760),("Browser","#6B5A3A",@"C:\Fixture\Browser.exe",520)})
             {
                 var content=new StackPanel{Margin=new(22)};content.Children.Add(UI.Text(name+" synthetic window",18,Brushes.White));
                 var window=new Window{Title=name+" synthetic window",Width=300,Height=220,Left=screen.WorkingArea.Left+left,Top=screen.WorkingArea.Top+120,WindowStartupLocation=WindowStartupLocation.Manual,
@@ -48,6 +49,13 @@ internal static class AttentionPreviewDiagnostics
             manager.SetFixture(entries.ToArray());await Task.Delay(450);
             var dock=manager.Dock!;var stage=manager.Stage!;
             Capture(dock,directory,"dock-0-before-counts");
+            // The stack of one app's windows, on both edges, as it looks on the screen (the compositor draws the pictures).
+            foreach(string edge in new[]{"Left","Right"})
+            {
+                s.MayStageEdge=edge;stage.Configure();await Task.Delay(500);
+                CaptureScreen(new WindowInteropHelper(stage).Handle,directory,"stage-0-stack-"+edge.ToLowerInvariant());
+                check("A stack shows a picture of each window behind the front one ("+edge+")",stage.DiagnosticStackPictures==2&&stage.DiagnosticCornersFilled);
+            }
 
             // 1. Counts: 3 for a single window, 120 for an app with two windows (shows 99+ beside the window count).
             var now=DateTimeOffset.UtcNow;uint id=1;
@@ -167,6 +175,39 @@ internal static class AttentionPreviewDiagnostics
             typeof(App).GetProperty(nameof(App.PinnedWindows),BindingFlags.Instance|BindingFlags.NonPublic)!.GetSetMethod(true)!.Invoke(app,[null]);
             foreach(var window in sources)window.Close();
         }
+    }
+
+    // The Stage of the approved mockup: three windows of one app in a stack, a chat and a photo, on both edges.
+    private static async Task StagePictures(App app,System.Windows.Forms.Screen screen,string directory,Action<string,bool> check)
+    {
+        var s=app.Settings;var size=s.MayStagePreviewSize;s.MayStagePreviewSize=223;s.MayDockEnabled=false;app.ChangeSettings();
+        var windows=new List<Window>();var entries=new List<DockWindow>();string system=Environment.GetFolderPath(Environment.SpecialFolder.System);
+        const string chrome=@"C:\Program Files\Google\Chrome\Application\chrome.exe";
+        try
+        {
+            var wall=SampleWindows.Backdrop();windows.Add(wall);wall.Show();
+            void Add(Window window,string name,string path,double x)
+            {
+                windows.Add(window);window.Left=screen.WorkingArea.Left+x;window.Top=screen.WorkingArea.Top+60;window.Show();
+                entries.Add(new(new WindowInteropHelper(window).Handle,(uint)Environment.ProcessId,path,name,window.Title,screen.DeviceName,false,SourceWidth:(int)window.Width,SourceHeight:(int)window.Height));
+            }
+            Add(SampleWindows.Browser("Фото природы",620,400,4,2,0),"Chrome",chrome,340);
+            Add(SampleWindows.Browser("Куда поехать",620,400,2,1,8),"Chrome",chrome,340);
+            Add(SampleWindows.Browser("Обзор камеры",620,400,3,2,4),"Chrome",chrome,340);
+            Add(SampleWindows.Chat(620,400),"Блокнот",Path.Combine(system,"notepad.exe"),340);
+            Add(SampleWindows.Rounded("Поле",620,400,new Image{Source=SampleWindows.Photo(2,1240,800),Stretch=Stretch.Fill},Brushes.Black),"Paint",Path.Combine(system,"mspaint.exe"),340);
+            var front=SampleWindows.Browser("Фото с озера",640,460,4,3,0);windows.Add(front);front.Left=screen.WorkingArea.Left+340;front.Top=screen.WorkingArea.Top+60;front.Show();
+            using var manager=new MayDockCoordinator(app,true);
+            foreach(string edge in new[]{"Left","Right"})
+            {
+                front.Left=screen.WorkingArea.Left+(edge=="Left"?340:30);s.MayStageEdge=edge;manager.SetFixture(entries.ToArray());manager.Stage!.Configure();
+                for(int i=0;i<30&&!(manager.Stage.DiagnosticStackPictures==2&&manager.Stage.DiagnosticCornersFilled);i++)await Task.Delay(100);
+                await Task.Delay(500);
+                check("Stage mockup: stills behind and in the corners ("+edge+")",manager.Stage.DiagnosticStackPictures==2&&manager.Stage.DiagnosticCornersFilled);
+                CaptureScreen(new WindowInteropHelper(wall).Handle,directory,"stage-mockup-"+edge.ToLowerInvariant(),0);
+            }
+        }
+        finally{foreach(var window in windows)window.Close();s.MayStagePreviewSize=size;s.MayDockEnabled=true;app.ChangeSettings();}
     }
 
     // The pin on a rounded window over a wallpaper, as in the mockup: closed, open under the pointer, and in the title bar

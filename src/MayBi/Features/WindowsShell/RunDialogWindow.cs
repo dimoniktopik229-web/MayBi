@@ -4,189 +4,327 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
 using Microsoft.Win32;
 
 namespace MayBi;
 
+// Approved mockup wn-run: dark glass, one large field, rows with a coloured tile and the matched letters in the accent.
 internal sealed class RunDialogWindow : StableWindow
 {
+    internal const double PaneWidth = 648, Radius = 26, RowHeight = 49.5;
+    private const int VisibleRows = 5;
     private readonly RunDialogHistory history;
-    private readonly Func<string, Task<string?>> launch;
+    private readonly Func<string, bool, Task<string?>> launch;
+    private readonly bool live;
+    private readonly MayFinderAppearance.Palette palette = MayFinderAppearance.Live;
+    private readonly SolidColorBrush accent = StartCards.Accent();
     private readonly TextBox command;
     private readonly TextBlock hint, status, suggestionsTitle;
     private readonly Button run, browse, recent, clear;
     private readonly ListBox suggestions;
-    private readonly Border suggestionsPanel;
-    private bool showHistory, suggestionsDismissed, launching, closed;
+    private readonly FrameworkElement suggestionsPanel;
+    private readonly RunSuggestions.Catalog? sampleCatalog;
+    private RunSuggestions.Catalog? Names => sampleCatalog ?? RunSuggestions.Loaded;
+    private bool showHistory, suggestionsDismissed, launching, closed, chosen;
+    private int pathRequest;
+    private (string Input, RunSuggestion[] Items) paths = ("", []);
 
-    internal RunDialogWindow(RunDialogHistory history, Func<string, Task<string?>> launch, bool allowBrowse)
+    internal RunDialogWindow(RunDialogHistory history, Func<string, bool, Task<string?>> launch, bool live, RunSuggestions.Catalog? sampleCatalog = null)
     {
+        this.sampleCatalog = sampleCatalog;
         this.history = history;
         this.launch = launch;
-        Title = Localization.Text("MayBi Run");
+        this.live = live;
+        Title = Localization.Text("Run");
         AutomationProperties.SetAutomationId(this, "run-dialog-window");
         ShowInTaskbar = false;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         SizeToContent = SizeToContent.Height;
-        Width = 560;
+        Width = PaneWidth;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
         UseLayoutRounding = true;
         SnapsToDevicePixels = true;
-        FontFamily = SettingsTheme.Body;
-        Foreground = SettingsTheme.Bone;
-        Resources = SettingsTheme.ChromeResources();
+        FontFamily = StartCards.Font;
+        Foreground = palette.Ink;
         ThemeInk.SetTone(this, Tone.Fixed);
+        MayFinderGlass.Attach(this, Radius, scaleBackdropWithThemeOpacity: false);
+        MayFinderGlass.Blur(this, .8);
 
-        var surface = new Border
-        {
-            Margin = new Thickness(15), Padding = new Thickness(15, 11, 15, 13),
-            Background = SettingsTheme.FloatingSurface, BorderBrush = SettingsTheme.Line,
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(19)
-        };
-        if (!Motion.SimplifyEffects && !Accessibility.HighContrast)
-            surface.Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 3, Opacity = .34 };
         var body = new StackPanel();
-        surface.Child = body;
-        Content = surface;
+        var pane = new Border
+        {
+            Child = body, CornerRadius = new(Radius), BorderThickness = new(1), ClipToBounds = false,
+            Background = CornerStartVisual.Surface(palette), BorderBrush = CornerStartVisual.Line(palette)
+        };
+        MayFinderAppearance.Preserve(pane);
+        Content = pane;
 
-        var header = new DockPanel { Margin = new Thickness(2, 0, 0, 9) };
+        var header = new DockPanel { Margin = new(22, 16, 17, 12), Background = Brushes.Transparent };
+        header.MouseLeftButtonDown += (_, e) => { if (e.LeftButton == MouseButtonState.Pressed) DragMove(); };
         var controls = new StackPanel { Orientation = Orientation.Horizontal };
         DockPanel.SetDock(controls, Dock.Right);
         header.Children.Add(controls);
-        browse = ToolButton("folder", "Browse…", "run-dialog-browse", Browse);
-        browse.IsEnabled = allowBrowse;
-        recent = ToolButton("clock", "Recent commands", "run-dialog-history", ToggleHistory);
+        browse = Tool("folder-open", "Browse…", "run-dialog-browse", Browse);
+        browse.IsEnabled = live;
+        recent = Tool("history", "Recent commands", "run-dialog-history", ToggleHistory);
         controls.Children.Add(browse);
         controls.Children.Add(recent);
-        controls.Children.Add(ToolButton("x", "Close", "run-dialog-close", Close));
-        var title = UI.Heading(Title, 16, SettingsTheme.Bone);
-        title.FontWeight = FontWeights.SemiBold;
-        title.FontFamily = SettingsTheme.Display;
+        controls.Children.Add(Tool("close", "Close", "run-dialog-close", Close));
+        var title = StartCards.Text(Title, 18.5, palette.Ink, FontWeights.Bold);
+        title.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
-        title.MouseLeftButtonDown += (_, e) => { if (e.LeftButton == MouseButtonState.Pressed) DragMove(); };
         header.Children.Add(title);
         body.Children.Add(header);
 
-        var bar = new Grid();
-        bar.ColumnDefinitions.Add(new ColumnDefinition());
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var field = new Grid();
+        var bar = new DockPanel { Margin = new(17, 0, 17, 0), Height = Math.Max(45, 45 * Accessibility.TextScale) };
+        run = UI.Button("Run", () => Run(false));
+        run.Content = StartCards.Text(Localization.Text("Run it"), 15.5, StartCards.OnAccent(), FontWeights.Bold);
+        run.Background = accent;
+        run.BorderThickness = new(0);
+        run.Tag = new CornerRadius(bar.Height / 2);
+        run.MinWidth = 116;
+        run.Padding = new(20, 0, 20, 0);
+        run.Margin = new(9, 0, 0, 0);
+        AutomationProperties.SetAutomationId(run, "run-dialog-run");
+        DockPanel.SetDock(run, Dock.Right);
+        bar.Children.Add(run);
+        var line = new DockPanel();
+        var console = StartLineIcons.Fixed("console", 17, palette.Ink);
+        console.Margin = new(18, 0, 10, 0);
+        console.VerticalAlignment = VerticalAlignment.Center;
+        console.IsHitTestVisible = false;
+        line.Children.Add(console);
+        var field = new Grid { Margin = new(0, 0, 14, 0) };
         command = new TextBox
         {
-            MaxLength = RunDialogCommand.MaxLength,
-            MinHeight = 43, Padding = new Thickness(39, 8, 12, 8),
-            VerticalContentAlignment = VerticalAlignment.Center,
-            FontFamily = SettingsTheme.Mono, FontSize = 13 * Accessibility.TextScale
+            MaxLength = RunDialogCommand.MaxLength, Background = Brushes.Transparent, BorderThickness = new(0), Padding = new(0),
+            FocusVisualStyle = null, VerticalContentAlignment = VerticalAlignment.Center, FontFamily = StartCards.Font, FontWeight = FontWeights.Medium,
+            FontSize = 16 * Accessibility.TextScale, Foreground = palette.Ink, CaretBrush = StartCards.AccentInk(palette), SelectionBrush = accent, SelectionOpacity = .35
         };
         UI.LocalizedName(command, "Command, path, or link");
         AutomationProperties.SetAutomationId(command, "run-dialog-command");
         field.Children.Add(command);
-        var console = Icons.Create("settings-keyboard", 15, SettingsTheme.Quiet);
-        console.Margin = new Thickness(14, 0, 0, 0);
-        console.HorizontalAlignment = HorizontalAlignment.Left;
-        console.VerticalAlignment = VerticalAlignment.Center;
-        console.IsHitTestVisible = false;
-        field.Children.Add(console);
-        hint = UI.Caption("Command, path, or link", 13, SettingsTheme.Quiet);
-        hint.Margin = new Thickness(40, 0, 13, 0);
+        hint = StartCards.Text(Localization.Text("Program, folder, document or web address"), 15, StartCards.Muted(palette), FontWeights.Normal);
         hint.IsHitTestVisible = false;
-        hint.TextWrapping = TextWrapping.NoWrap;
-        hint.TextTrimming = TextTrimming.CharacterEllipsis;
+        hint.VerticalAlignment = VerticalAlignment.Center;
+        hint.Margin = new(4, 0, 0, 0);
         field.Children.Add(hint);
-        bar.Children.Add(field);
-        run = UI.CaptionButton("Run", Run, primary: true);
-        run.SetResourceReference(ForegroundProperty, "AccentText");
-        run.MinWidth = 78;
-        run.Padding = new Thickness(12, 6, 12, 6);
-        run.Margin = new Thickness(7, 0, 0, 0);
-        AutomationProperties.SetAutomationId(run, "run-dialog-run");
-        Grid.SetColumn(run, 1);
-        bar.Children.Add(run);
+        line.Children.Add(field);
+        var pill = new Border
+        {
+            Child = line, CornerRadius = new(bar.Height / 2), Background = StartCards.Chip(palette), BorderBrush = accent,
+            BorderThickness = new(Accessibility.HighContrast ? 2 : 1.5), Cursor = Cursors.IBeam
+        };
+        pill.MouseLeftButtonDown += (_, _) => command.Focus();
+        bar.Children.Add(pill);
         body.Children.Add(bar);
 
-        var suggestionContent = new StackPanel();
-        var suggestionHeader = new DockPanel { Margin = new Thickness(5, 0, 0, 4) };
-        suggestionsTitle = UI.Caption("Suggestions", 12, SettingsTheme.Quiet);
-        clear = UI.CaptionButton("Clear command history", ClearHistory);
-        clear.FontSize = 11 * Accessibility.TextScale;
-        clear.Padding = new Thickness(7, 4, 7, 4);
+        var list = new StackPanel { Margin = new(17, 11, 17, 0) };
+        var listHeader = new DockPanel { Margin = new(11, 0, 3, 2), Height = 24 * Accessibility.TextScale };
+        suggestionsTitle = StartCards.Text("", 13, StartCards.Muted(palette), FontWeights.SemiBold);
+        suggestionsTitle.VerticalAlignment = VerticalAlignment.Center;
+        clear = StartCards.Plain("Clear command history", ClearHistory, StartCards.Text(Localization.Text("Clear history"), 13, StartCards.Muted(palette)), 8);
+        clear.Padding = new(8, 2, 8, 2);
         AutomationProperties.SetAutomationId(clear, "run-dialog-clear-history");
         DockPanel.SetDock(clear, Dock.Right);
-        suggestionHeader.Children.Add(clear);
-        suggestionHeader.Children.Add(suggestionsTitle);
-        suggestionContent.Children.Add(suggestionHeader);
+        listHeader.Children.Add(clear);
+        listHeader.Children.Add(suggestionsTitle);
+        list.Children.Add(listHeader);
         suggestions = new ListBox
         {
-            Background = Brushes.Transparent, Foreground = SettingsTheme.Bone, BorderThickness = new Thickness(0),
-            FontFamily = SettingsTheme.Mono, FontSize = 12 * Accessibility.TextScale, MinHeight = 26, MaxHeight = 172
+            Background = Brushes.Transparent, BorderThickness = new(0), Padding = new(0), Foreground = palette.Ink,
+            MaxHeight = VisibleRows * RowHeight * Accessibility.TextScale + 2, ItemContainerStyle = RowStyle(), FocusVisualStyle = null
         };
-        suggestions.ItemContainerStyle = SuggestionStyle();
         ScrollViewer.SetHorizontalScrollBarVisibility(suggestions, ScrollBarVisibility.Disabled);
         AutomationProperties.SetAutomationId(suggestions, "run-dialog-suggestions");
+        AutomationProperties.SetName(suggestions, Localization.Text("Suggestions"));
+        suggestions.SelectionChanged += (_, e) =>
+        {
+            foreach (var item in e.RemovedItems.OfType<ListBoxItem>()) Badge(item, false);
+            foreach (var item in e.AddedItems.OfType<ListBoxItem>()) Badge(item, true);
+        };
         suggestions.PreviewMouseLeftButtonUp += (_, e) =>
         {
-            if (e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(suggestions, source) is ListBoxItem { Content: string value })
-                ChooseSuggestion(value);
+            if (e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(suggestions, source) is ListBoxItem { Tag: RunSuggestion picked })
+                Choose(picked.Text);
         };
-        suggestionContent.Children.Add(suggestions);
-        suggestionsPanel = new Border
-        {
-            Child = suggestionContent, Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(7),
-            Background = SettingsTheme.Card, BorderBrush = SettingsTheme.LineSoft, BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12)
-        };
-        body.Children.Add(suggestionsPanel);
-        status = UI.Text("", 12, SettingsTheme.Bone);
-        status.Margin = new Thickness(3, 8, 3, 0);
+        list.Children.Add(suggestions);
+        suggestionsPanel = list;
+        body.Children.Add(list);
+
+        status = StartCards.Text("", 13, palette.Ink);
+        status.TextWrapping = TextWrapping.Wrap;
+        status.Margin = new(28, 12, 28, 0);
         status.Visibility = Visibility.Collapsed;
         AutomationProperties.SetAutomationId(status, "run-dialog-status");
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         body.Children.Add(status);
+        body.Children.Add(Footer());
 
         command.TextChanged += (_, _) =>
         {
-            showHistory = false;
-            suggestionsDismissed = false;
+            showHistory = suggestionsDismissed = chosen = false;
             SetStatus(null);
-            RefreshSuggestions();
+            Refresh();
         };
         PreviewKeyDown += HandleKeyboard;
         ContentRendered += (_, _) => FocusCommand();
         Closed += (_, _) => closed = true;
-        RefreshSuggestions();
+        // Like the Windows dialog, the last command waits in the field, selected: typing replaces it, Enter repeats it.
+        if (history.Entries.Count > 0) { command.Text = history.Entries[0].Text; suggestionsDismissed = true; command.SelectAll(); }
+        Refresh();
+        if (live) LoadCatalog();
     }
 
-    private static Style SuggestionStyle()
+    private Button Tool(string icon, string caption, string automationId, Action action)
     {
+        var button = UI.CaptionButton(caption, action);
+        button.Content = StartLineIcons.Fixed(icon, 14, palette.Ink);
+        button.ToolTip = Localization.Text(caption);
+        button.Width = button.Height = 30;
+        button.MinWidth = button.MinHeight = 0;
+        button.Padding = new(0);
+        button.Margin = new(7.5, 0, 0, 0);
+        button.Tag = new CornerRadius(10);
+        button.Background = StartCards.Raised(palette);
+        button.BorderThickness = new(0);
+        AutomationProperties.SetAutomationId(button, automationId);
+        return button;
+    }
+
+    private Border Footer()
+    {
+        var row = new DockPanel { Margin = new(22, 0, 22, 0), LastChildFill = false, VerticalAlignment = VerticalAlignment.Center };
+        var groups = new[] { (new[] { "↑", "↓" }, "choose"), (["Enter"], "start it"), (["Ctrl", "Shift", "Enter"], "as administrator"), (["Esc"], "close it") };
+        var line = new Grid();
+        foreach (var (keys, caption) in groups)
+        {
+            var group = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (string key in keys) { var cap = Key(key); cap.Margin = new(0, 0, 6, 0); group.Children.Add(cap); }
+            var label = StartCards.Text(Localization.Text(caption), 13, StartCards.Muted(palette), FontWeights.Normal);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            group.Children.Add(label);
+            line.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+            Grid.SetColumn(group, line.ColumnDefinitions.Count - 1);
+            line.Children.Add(group);
+            if (caption != "close it") line.ColumnDefinitions.Add(new());
+        }
+        // Long translations or large text must never push a key out of the window.
+        var fit = new Viewbox { Child = line, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
+        line.Width = PaneWidth - 46;
+        return new Border
+        {
+            Child = fit, Height = 48 * Math.Min(1.3, Accessibility.TextScale), Margin = new(0, 16, 0, 0), Padding = new(22, 0, 22, 0),
+            CornerRadius = new(0, 0, Radius - 1, Radius - 1),
+            Background = Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush(palette.Light ? "#0D1B2430" : "#2B000000")
+        };
+    }
+
+    private Border Key(string text)
+    {
+        FrameworkElement face = text is "↑" or "↓" ? StartLineIcons.Fixed(text == "↑" ? "up" : "down", 11, palette.Ink) : StartCards.Text(text, 12, palette.Ink, FontWeights.Bold);
+        face.HorizontalAlignment = HorizontalAlignment.Center;
+        face.VerticalAlignment = VerticalAlignment.Center;
+        return new Border { Child = face, MinWidth = 24, Height = 22 * Accessibility.TextScale, Padding = new(7, 0, 7, 0), CornerRadius = new(7), Background = StartCards.Raised(palette), VerticalAlignment = VerticalAlignment.Center };
+    }
+
+    private Style RowStyle()
+    {
+        var plate = new FrameworkElementFactory(typeof(Border), "Plate");
+        plate.SetValue(Border.CornerRadiusProperty, new CornerRadius(14));
+        plate.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+        plate.SetValue(Border.BorderBrushProperty, Brushes.Transparent);
+        plate.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+        plate.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+        var template = new ControlTemplate(typeof(ListBoxItem)) { VisualTree = plate };
+        var hover = new Trigger { Property = IsMouseOverProperty, Value = true };
+        hover.Setters.Add(new Setter(Border.BackgroundProperty, StartCards.Fill(palette), "Plate"));
+        var selected = new Trigger { Property = ListBoxItem.IsSelectedProperty, Value = true };
+        selected.Setters.Add(new Setter(Border.BackgroundProperty, StartCards.Raised(palette), "Plate"));
+        selected.Setters.Add(new Setter(Border.BorderBrushProperty, StartCards.Line(palette), "Plate"));
+        template.Triggers.Add(hover);
+        template.Triggers.Add(selected);
         var style = new Style(typeof(ListBoxItem));
-        style.Setters.Add(new Setter(PaddingProperty, new Thickness(7, 4, 7, 4)));
-        style.Setters.Add(new Setter(ForegroundProperty, SettingsTheme.Bone));
-        style.Setters.Add(new Setter(HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
+        style.Setters.Add(new Setter(TemplateProperty, template));
+        style.Setters.Add(new Setter(FocusVisualStyleProperty, null));
+        style.Setters.Add(new Setter(HeightProperty, RowHeight * Accessibility.TextScale));
         return style;
     }
 
-    private static Button ToolButton(string icon, string caption, string automationId, Action action)
+    private ListBoxItem Row(RunSuggestion item, string query)
     {
-        var button = UI.CaptionButton(caption, action);
-        button.Content = Icons.Create(icon, 15, SettingsTheme.Bone);
-        button.ToolTip = Localization.Text(caption);
-        button.Width = 32;
-        button.Height = 30;
-        button.Padding = new Thickness(4);
-        button.Margin = new Thickness(3, 0, 0, 0);
-        AutomationProperties.SetAutomationId(button, automationId);
-        return button;
+        var row = new DockPanel { Margin = new(10, 0, 10, 0) };
+        var tile = Tile(item);
+        tile.Margin = new(0, 0, 13, 0);
+        row.Children.Add(tile);
+        var badge = Key("Enter");
+        badge.Visibility = Visibility.Hidden;
+        DockPanel.SetDock(badge, Dock.Right);
+        badge.Margin = new(10, 0, 0, 0);
+        row.Children.Add(badge);
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        bool named = RunSuggestions.Match(item.Title, query) >= 0;
+        words.Children.Add(Line(item.Title, named ? query : "", 15, palette.Ink));
+        var detail = Line(item.Detail, named ? "" : query, 12.5, StartCards.Muted(palette));
+        detail.Margin = new(0, 1, 0, 0);
+        words.Children.Add(detail);
+        row.Children.Add(words);
+        var result = new ListBoxItem { Content = row, Tag = item, Cursor = Cursors.Hand };
+        AutomationProperties.SetName(result, item.Title + ", " + item.Detail);
+        return result;
+    }
+
+    private TextBlock Line(string text, string query, double size, Brush ink)
+    {
+        var line = StartCards.Text(text, size, ink);
+        int at = RunSuggestions.Match(text, query);
+        if (at < 0) return line;
+        line.Text = "";
+        line.Inlines.Add(new Run(text[..at]));
+        line.Inlines.Add(new Run(text.Substring(at, query.Length)) { Foreground = Accessibility.HighContrast ? ink : StartCards.AccentInk(MayFinderAppearance.Live), FontWeight = FontWeights.Bold });
+        line.Inlines.Add(new Run(text[(at + query.Length)..]));
+        return line;
+    }
+
+    private static Border Tile(RunSuggestion item)
+    {
+        if (item.Kind == RunKind.File && StartCards.FileKind(item.Text.Trim('"')) is { } kind) return StartCards.Tile(kind.Icon, UI.Brush(kind.Fill), 34, .5);
+        var (icon, from, to) = item.Kind switch
+        {
+            RunKind.Notepad => ("notepad", "#59A9F8", "#2C7BE3"),
+            RunKind.Console => ("console", "#6F7A8C", "#414A5A"),
+            RunKind.Folder => ("folder", "#F8BC48", "#DF9A1C"),
+            RunKind.Link => ("globe", "#8F7DF2", "#6551DC"),
+            RunKind.Settings => ("settings", "#98A0AE", "#666E7D"),
+            RunKind.File => ("document", "#7FA7C9", "#4F7CA3"),
+            _ => ("app", "#5CCB9B", "#33A578")
+        };
+        return StartCards.Tile(icon, StartCards.Gradient(from, to), 34, .5);
+    }
+
+    private static void Badge(ListBoxItem item, bool visible)
+    {
+        if (item.Content is DockPanel { Children: { Count: > 1 } parts }) parts[1].Visibility = visible ? Visibility.Visible : Visibility.Hidden;
+    }
+
+    private async void LoadCatalog()
+    {
+        await RunSuggestions.Load();
+        if (!closed && !launching && !chosen && command.Text.Length > 0 && !suggestionsDismissed) Refresh();
     }
 
     internal void FocusCommand()
     {
         Activate();
+        var handle = new WindowInteropHelper(this).Handle;
+        if (live && handle != IntPtr.Zero && Native.GetForegroundWindow() != handle) RunKeyHook.BringForward(handle);
         command.Focus();
     }
 
@@ -199,24 +337,45 @@ internal sealed class RunDialogWindow : StableWindow
                 System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
     }
 
-    private void RefreshSuggestions()
+    private void Refresh()
     {
-        hint.Visibility = command.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        recent.IsEnabled = history.Commands.Count != 0 && !launching;
-        run.IsEnabled = RunDialogCommand.ValidText(command.Text) && !launching;
-        string[] available = showHistory ? history.Commands.ToArray() : command.Text.Length == 0 || suggestionsDismissed
-            ? [] : RunDialogCommand.Suggestions(command.Text, history.Commands);
-        suggestions.ItemsSource = available;
+        string text = command.Text;
+        hint.Visibility = text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        recent.IsEnabled = history.Entries.Count != 0 && !launching;
+        run.IsEnabled = RunDialogCommand.ValidText(text) && !launching;
+        bool path = !showHistory && !suggestionsDismissed && RunDialogCommand.PathLike(text.Trim().TrimStart('"'));
+        if (path && live && paths.Input != text) ReadPaths(text);
+        RunSuggestion[] available = showHistory ? RunSuggestions.Recent(history.Entries, DateTime.Now, Names).ToArray()
+            : text.Length == 0 || suggestionsDismissed ? []
+            : RunSuggestions.Find(text, history.Entries, DateTime.Now, Names);
+        if (path && paths.Input == text)
+            available = available.Concat(paths.Items).Where(item => item.Text != text).DistinctBy(item => item.Text, StringComparer.OrdinalIgnoreCase).Take(RunSuggestions.Limit).ToArray();
+        string query = showHistory ? "" : text.Trim().TrimStart('"');
+        suggestions.Items.Clear();
+        foreach (var item in available) suggestions.Items.Add(Row(item, query));
+        // Enter starts the marked row, so a row is marked only while the typed letters are not a command by themselves.
+        if (available.Length > 0 && !showHistory && !RunSuggestions.Complete(text, history.Commands, Names)) suggestions.SelectedIndex = 0;
         suggestionsTitle.Text = Localization.Text(showHistory ? "Recent commands" : "Suggestions");
-        clear.Visibility = showHistory ? Visibility.Visible : Visibility.Collapsed;
+        clear.Visibility = history.Entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         suggestionsPanel.Visibility = available.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void ReadPaths(string text)
+    {
+        int request = ++pathRequest;
+        await Task.Delay(90);
+        if (closed || request != pathRequest) return;
+        var found = await Task.Run(() => RunSuggestions.Paths(text));
+        if (closed || request != pathRequest || command.Text != text || chosen) return;
+        paths = (text, found);
+        Refresh();
     }
 
     private void ToggleHistory()
     {
         showHistory = !showHistory;
         suggestionsDismissed = !showHistory;
-        RefreshSuggestions();
+        Refresh();
         FocusCommand();
     }
 
@@ -224,64 +383,66 @@ internal sealed class RunDialogWindow : StableWindow
     {
         if (!history.Update(null)) SetStatus("Could not clear saved command history.");
         showHistory = false;
-        RefreshSuggestions();
+        Refresh();
         FocusCommand();
     }
 
-    private void ChooseSuggestion(string value)
+    private void Choose(string value)
     {
         command.Text = value;
         showHistory = false;
-        suggestionsDismissed = true;
-        RefreshSuggestions();
+        suggestionsDismissed = chosen = true;
+        Refresh();
         command.CaretIndex = value.Length;
         FocusCommand();
     }
 
     private void HandleKeyboard(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape) { e.Handled = true; Close(); return; }
+        if (e.Key == System.Windows.Input.Key.Escape) { e.Handled = true; Close(); return; }
         if (launching || !command.IsKeyboardFocusWithin && !suggestions.IsKeyboardFocusWithin) return;
-        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None)
+        var picked = (suggestions.SelectedItem as ListBoxItem)?.Tag as RunSuggestion;
+        if (e.Key == System.Windows.Input.Key.Enter && Keyboard.Modifiers is ModifierKeys.None or (ModifierKeys.Control | ModifierKeys.Shift))
         {
             e.Handled = true;
-            if (suggestions.SelectedItem is string value) ChooseSuggestion(value);
-            else Run();
+            Run(Keyboard.Modifiers != ModifierKeys.None);
         }
-        else if (command.IsKeyboardFocusWithin && e.Key is Key.Up or Key.Down && Keyboard.Modifiers == ModifierKeys.None)
+        else if (e.Key == System.Windows.Input.Key.Tab && Keyboard.Modifiers == ModifierKeys.None && picked != null && command.IsKeyboardFocusWithin)
         {
-            if (suggestionsPanel.Visibility != Visibility.Visible && history.Commands.Count != 0) ToggleHistory();
+            e.Handled = true;
+            command.Text = picked.Text;
+            command.CaretIndex = picked.Text.Length;
+        }
+        else if (command.IsKeyboardFocusWithin && e.Key is System.Windows.Input.Key.Up or System.Windows.Input.Key.Down && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            if (suggestionsPanel.Visibility != Visibility.Visible && history.Entries.Count != 0) ToggleHistory();
             if (suggestions.Items.Count == 0) return;
             int selected = suggestions.SelectedIndex;
-            suggestions.SelectedIndex = e.Key == Key.Down ? Math.Min(selected + 1, suggestions.Items.Count - 1) : Math.Max(selected - 1, -1);
+            suggestions.SelectedIndex = e.Key == System.Windows.Input.Key.Down ? Math.Min(selected + 1, suggestions.Items.Count - 1) : Math.Max(selected - 1, -1);
             if (suggestions.SelectedItem is { } item) suggestions.ScrollIntoView(item);
-            e.Handled = true;
         }
     }
 
     private void Browse()
     {
         var picker = new OpenFileDialog { Title = Localization.Text("Browse…"), Filter = Localization.Text("All files") + "|*.*" };
-        if (picker.ShowDialog(this) == true) ChooseSuggestion("\"" + picker.FileName + "\"");
+        if (picker.ShowDialog(this) == true) Choose("\"" + picker.FileName + "\"");
     }
 
-    private async void Run()
+    private async void Run(bool administrator)
     {
         if (launching) return;
-        string text = command.Text.Trim();
+        string text = (suggestions.SelectedItem as ListBoxItem)?.Tag is RunSuggestion picked ? picked.Text : command.Text.Trim();
         if (!RunDialogCommand.ValidText(text)) { SetStatus("Enter a command, path, or link."); return; }
         launching = true;
         command.IsReadOnly = true;
-        bool canBrowse = browse.IsEnabled;
-        browse.IsEnabled = false;
-        suggestions.IsEnabled = false;
-        clear.IsEnabled = false;
+        browse.IsEnabled = recent.IsEnabled = run.IsEnabled = suggestions.IsEnabled = clear.IsEnabled = false;
         SetStatus(null);
-        RefreshSuggestions();
 
         string? error;
         // async void: an exception here would leave the window read-only and stuck.
-        try { error = await launch(text); }
+        try { error = await launch(text, administrator); }
         catch (Exception ex) { error = ex.Message; }
         if (error == null)
         {
@@ -293,10 +454,9 @@ internal sealed class RunDialogWindow : StableWindow
 
         launching = false;
         command.IsReadOnly = false;
-        browse.IsEnabled = canBrowse;
-        suggestions.IsEnabled = true;
-        clear.IsEnabled = true;
-        RefreshSuggestions();
+        browse.IsEnabled = live;
+        suggestions.IsEnabled = clear.IsEnabled = true;
+        Refresh();
         SetStatus(error);
         FocusCommand();
     }

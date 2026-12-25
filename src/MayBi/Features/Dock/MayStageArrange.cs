@@ -11,14 +11,11 @@ internal readonly record struct StageLook(string Style,bool HighlightActive,bool
     internal static StageLook Default=>new("Glass",true,false);
     internal static StageLook From(Settings? settings)=>settings==null?Default:
         new(MayStagePolicy.Choice(settings.MayStageCardStyle,MayStagePolicy.CardStyles),settings.MayStageHighlightActive,settings.MayStageTitlesOnHover&&!settings.MayStageShowWindowTitle);
-    internal double Radius=>Style switch{"Soft"=>10,"Framed"=>7,_=>5};
+    internal double Radius=>Style switch{"Soft"=>16,"Framed"=>8,_=>12};
     internal double BadgeRadius=>Style=="Soft"?12:9;
     internal double TitleRadius=>Style=="Soft"?9:7;
     internal bool AlwaysOutline=>Style=="Framed";
     internal double OutlineThickness=>Style=="Framed"?1.5:2;
-    // DWM paints a plain rectangle above WPF. Keep its corners inside the
-    // rounded frame: a corner needs about 0.3 × radius plus a pixel of rounding.
-    internal double ThumbnailInset=>Radius<=5?2:Math.Ceiling(Radius*.3)+1;
 }
 
 // Places a window that was opened from MayStage so it does not sit under the
@@ -107,6 +104,16 @@ internal static class MayStageArrange
             return SetWindowPos(window,IntPtr.Zero,x,y,width,height,flags);
         }
         catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException){return false;}
+    }
+
+    // Gives a window exactly this visible frame; Windows counts invisible resize borders in as well.
+    internal static bool MoveTo(IntPtr window,Rect target)
+    {
+        if(!IsWindow(window)||!GetWindowRect(window,out var outer))return false;
+        if(DwmGetWindowAttribute(window,9,out var frame,Marshal.SizeOf<NativeRect>())!=0)frame=outer;
+        int left=frame.Left-outer.Left,top=frame.Top-outer.Top;
+        return SetWindowPos(window,IntPtr.Zero,(int)Math.Round(target.X)-left,(int)Math.Round(target.Y)-top,
+            (int)Math.Round(target.Width)+left+outer.Right-frame.Right,(int)Math.Round(target.Height)+top+outer.Bottom-frame.Bottom,0x0004|0x0010|0x0200);
     }
 
     [StructLayout(LayoutKind.Sequential)]private struct NativeRect{public int Left,Top,Right,Bottom;}
