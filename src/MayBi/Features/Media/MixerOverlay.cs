@@ -135,7 +135,7 @@ public sealed partial class OverlayWindow
         var label=UI.Text(item.Name,12);label.TextWrapping=TextWrapping.NoWrap;label.TextTrimming=TextTrimming.CharacterEllipsis;label.ToolTip=accessible;UI.Named(label,accessible);header.Children.Add(label);
         if(item.Target.Scope==MixerScope.Apps)
         {
-            var output=UI.Text(item.OutputName,10,UI.Muted);output.TextTrimming=TextTrimming.CharacterEllipsis;output.TextWrapping=TextWrapping.NoWrap;output.ToolTip=item.OutputName;header.Children.Add(output);
+            var output=UI.Text(item.OutputName,11,UI.Muted);output.TextTrimming=TextTrimming.CharacterEllipsis;output.TextWrapping=TextWrapping.NoWrap;output.ToolTip=item.OutputName;header.Children.Add(output);
         }
         FrameworkElement icon=item.Target.Scope==MixerScope.Apps?new MixerAppIcon(item):Icons.Create("volume",20,UI.Muted);
         icon.Width=20;icon.Height=20;icon.VerticalAlignment=VerticalAlignment.Center;icon.Margin=new(0,0,8,0);

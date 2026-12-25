@@ -42,7 +42,7 @@ internal sealed class WeatherView : UserControl
     internal event Action? ContentSizeChanged;
     private readonly StackPanel page=new(),location=new(),results=new();
     private readonly Border hourCard;
-    private readonly TextBlock city=UI.Text(Localization.Text(""),11,UI.Muted),status=UI.Text(Localization.Text(""),10,UI.Muted);
+    private readonly TextBlock city=UI.Text(Localization.Text(""),11,UI.Muted),status=UI.Text(Localization.Text(""),11,UI.Muted);
     private readonly TextBox search=UI.Input("Weather city search", "", "Search for your city");
     private readonly Button find,retry;
     private CancellationTokenSource? lifetime,searchRequest;

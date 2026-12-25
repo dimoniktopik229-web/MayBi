@@ -66,7 +66,7 @@ internal sealed class StartBackgroundWindow:StableWindow
         var choose=Command("Choose image…","photos",PickImage);choose.Margin=new(12,0,0,0);DockPanel.SetDock(choose,Dock.Right);imageRow.Children.Add(choose);
         imageName.TextWrapping=TextWrapping.NoWrap;imageName.TextTrimming=TextTrimming.CharacterEllipsis;
         AutomationProperties.SetAutomationId(imageName,"StartBackgroundImageName");
-        imageRow.Children.Add(new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={imageName,UI.Caption("PNG / JPEG · up to 20 MB",10,MayFinderAppearance.Muted)}});panel.Children.Add(imageRow);
+        imageRow.Children.Add(new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={imageName,UI.Caption("PNG / JPEG · up to 20 MB",11,MayFinderAppearance.Muted)}});panel.Children.Add(imageRow);
         var controls=new UniformGrid{Columns=2};
         saturation=AddSlider("Saturation (%)",0,200,draft.Working.StartBackgroundSaturation,"%",value=>draft.Working.StartBackgroundSaturation=value);
         dim=AddSlider("Dim background (%)",0,85,draft.Working.StartBackgroundDim,"%",value=>draft.Working.StartBackgroundDim=value);

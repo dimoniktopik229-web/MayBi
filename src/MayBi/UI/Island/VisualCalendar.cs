@@ -99,7 +99,7 @@ public sealed partial class OverlayWindow
         foreach(var day in MinimalWidgets.Week(calendarDay))
         {
             bool active=day==calendarDay;
-            var name=UI.Text(day.ToString("ddd",Localization.DisplayCulture),10.5);
+            var name=UI.Text(day.ToString("ddd",Localization.DisplayCulture),11);
             name.FontWeight=FontWeights.Medium;
             if(!active && !Accessibility.HighContrast)name.Opacity=.72;
             var number=UI.Text(day.Day.ToString(Localization.DisplayCulture),17);

@@ -46,7 +46,7 @@ UI.LocalizedName(border,"Lyrics source popover");popup.Child=border;popup.Placem
     {
         var button=UI.Button(name,click);button.Margin=new(0,1,0,1);button.Padding=new(7,6,7,6);button.Background=selected?UI.Brush("#303238"):Brushes.Transparent;button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         var row=new DockPanel();var check=UI.Text(selected?Localization.Text("✓"):"",13);check.Width=20;DockPanel.SetDock(check,Dock.Right);row.Children.Add(check);
-        var labels=new StackPanel();labels.Children.Add(UI.Text(name,12));if(detail.Length>0)labels.Children.Add(UI.Text(detail,10,UI.Muted));row.Children.Add(labels);button.Content=row;menu.Children.Add(button);return button;
+        var labels=new StackPanel();labels.Children.Add(UI.Text(name,12));if(detail.Length>0)labels.Children.Add(UI.Text(detail,11,UI.Muted));row.Children.Add(labels);button.Content=row;menu.Children.Add(button);return button;
     }
     private void Select(string source)
     {

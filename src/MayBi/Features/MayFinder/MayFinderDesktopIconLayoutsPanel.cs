@@ -24,7 +24,7 @@ internal static class MayFinderDesktopIconLayoutsPanel
         var confirmation=new WrapPanel();panel.Children.Add(confirmation);
         var apply=Button("Apply icon positions",confirmation);var confirmDelete=Button("Confirm removal",confirmation);var cancel=Button("Cancel",confirmation);
         var status=UI.Text("",11,MayFinderAppearance.Muted);status.TextWrapping=TextWrapping.Wrap;panel.Children.Add(status);
-        var mapLabel=UI.Caption("Current positions · planned positions",10,MayFinderAppearance.Muted);mapLabel.Visibility=Visibility.Collapsed;panel.Children.Add(mapLabel);
+        var mapLabel=UI.Caption("Current positions · planned positions",11,MayFinderAppearance.Muted);mapLabel.Visibility=Visibility.Collapsed;panel.Children.Add(mapLabel);
         var map=new IconMap{Height=94,Visibility=Visibility.Collapsed};UI.LocalizedName(map,"Icon layout preview");panel.Children.Add(map);
         var rows=new ListBox{MaxHeight=145,Visibility=Visibility.Collapsed};UI.LocalizedName(rows,"Desktop icon placement results");panel.Children.Add(rows);
 
