@@ -90,7 +90,7 @@ internal sealed partial class NativeRunDialogController : IDisposable
     private void OnSettingsChanged()
     {
         bool wasEnabled = enabled;
-        enabled = app.Settings.NativeRunDialogEnabled;
+        enabled = app.Settings.NativeRunDialogEnabled && app.Settings.RunDialogKind != "MayBi";
         var appearance = NativeRunDialogAppearance.From(app.Settings);
         bool appearanceChanged = savedAppearance != appearance;
         if (appearanceChanged) lastAppearance = null;

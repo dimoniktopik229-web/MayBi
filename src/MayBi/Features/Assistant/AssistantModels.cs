@@ -34,6 +34,10 @@ internal sealed class AssistantOptions
     public string MicrophoneId {get;set;}="";
     public AssistantWakeOptions WakeWord {get;set;}=new();
     public bool WidgetNavigation {get;set;}=true;
+    // Conversations are kept as text on this PC (AssistantHistory).
+    public bool KeepConversations {get;set;}=true;
+    // May Ai may fill the settings draft; the person applies it.
+    public bool MayChangeSettings {get;set;}
     // Live microphone interruption is opt-in for headphone use.
     public bool VoiceBargeIn {get;set;}
     public bool Enabled {get;set;}=true;

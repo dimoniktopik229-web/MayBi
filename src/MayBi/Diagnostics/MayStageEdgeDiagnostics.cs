@@ -49,8 +49,9 @@ internal static class MayStageEdgeDiagnostics
             await Task.Delay(420);
             var stageHandle=new WindowInteropHelper(stage).Handle;
             var row=stage.DiagnosticCardRoot(sourceHandle)??throw new InvalidOperationException("Missing synthetic Stage card.");
-            var title=Diagnostics.Descendants(row).OfType<Border>().Single(border=>border.Child is TextBlock label&&label.Text==source.Title);
-            var origin=title.PointToScreen(new Point());
+            var title=Diagnostics.Descendants(row).OfType<Border>().Single(border=>border.Child is Grid&&Diagnostics.Descendants(border).OfType<TextBlock>().Any(label=>label.Text==source.Title));
+            var name=Diagnostics.Descendants(title).OfType<TextBlock>().First(label=>label.Text==source.Title);
+            var origin=name.PointToScreen(new Point());
             int x=(int)Math.Round(origin.X),y=(int)Math.Round(origin.Y);
             // Use physical coordinates obtained from the title, including at
             // non-integer scaling, to cover every sampled pixel behind Stage.
@@ -64,13 +65,14 @@ internal static class MayStageEdgeDiagnostics
             var center=stage.DiagnosticThumbnailPoint(sourceHandle);
             check("Native thumbnail still renders actual source pixels",center is {} sourcePoint&&
                 ReadPixel(new(){X=(int)sourcePoint.X,Y=(int)sourcePoint.Y}).Color==0xAB8D38);
-            var backdrop=ReadPixel(new(){X=x-2,Y=y-2}).Color;
-            var interior=ReadPixel(new(){X=x+9,Y=y+5}).Color;
-            var corner=(from dy in Enumerable.Range(0,8) from dx in Enumerable.Range(0,8)
-                        select ReadPixel(new(){X=x+dx,Y=y+dy}).Color).ToArray();
-            check("A rounded Stage title blends its edge into the exact synthetic backdrop",
-                backdrop==0x736D46&&interior!=null&&corner.Any(color=>color is {} pixel
-                    &&(pixel>>16&0xff)>(interior.Value>>16&0xff)+8&&(pixel>>16&0xff)<(backdrop.Value>>16&0xff)-8));
+            var backdrop=ReadPixel(new(){X=x-2,Y=y-30}).Color;
+            int across=(int)Math.Round(name.ActualWidth*scale),down=(int)Math.Round(name.ActualHeight*scale);
+            var written=(from dy in Enumerable.Range(0,down/2) from dx in Enumerable.Range(0,Math.Min(across,120)/2)
+                        select ReadPixel(new(){X=x+dx*2,Y=y+dy*2}).Color).ToArray();
+            // White letters and their soft shadow, and between them the wallpaper itself: no plate behind the name.
+            check("The name under a Stage card stands on the backdrop itself without a plate",
+                written.Any(color=>color is {} pixel&&(pixel&0xff)>0xE0&&(pixel>>8&0xff)>0xE0)&&
+                ReadPixel(new(){X=x+(int)Math.Round(title.PointToScreen(new Point(title.ActualWidth,0)).X)-x-3,Y=y+down/2}).Color==0x736D46);
             if(Environment.GetCommandLineArgs().Contains("--stage-edge-uia"))
             {
                 File.WriteAllText(Path.Combine(directory,"uia-windows.json"),

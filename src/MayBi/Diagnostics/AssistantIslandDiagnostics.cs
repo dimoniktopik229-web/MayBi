@@ -26,6 +26,33 @@ internal static class AssistantIslandDiagnostics
         public AssistantScreenFrame Capture(AssistantScreenTarget target){Captures++;throw new InvalidOperationException("Island fixture cannot capture a display.");}
         public void Execute(AssistantScreenFrame frame,JsonElement action,CancellationToken token){Inputs++;throw new InvalidOperationException("Island fixture cannot send native input.");}
     }
+    // Only the history and the settings draft: Run covers the whole island.
+    internal static async Task RunHistory(App app,OverlayWindow island,string directory,Action<string,bool> check)
+    {
+        var ai=app.Assistant;
+        T Field<T>(object target,string name)=>(T)target.GetType().GetField(name,BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(target)!;
+        island.Show();island.Collapse();await Task.Delay(350);island.OpenAssistant(false);await Task.Delay(300);
+        var view=island;
+        // Kept conversations and changes to the settings draft, through the same calls as the settings card and the chat.
+        ai.Clear();ai.History.Clear();ai.Conversation.Record("user","Обои под осенний вечер");ai.Conversation.Record("assistant","Попробуйте тёплые цвета.");ai.Clear();
+        var keptRow=ai.History.List("тёплые").Single();
+        check("A cleared chat stays in the history",ai.Conversation.Messages.Count==0 && keptRow is {Title:"Обои под осенний вечер",Count:2,Voice:false});
+        bool openedAgain=ai.OpenConversation(keptRow.Id);await Task.Delay(500);
+        check("A kept conversation opens in the chat with its messages",openedAgain && island.AssistantOpen && ai.Conversation.Messages.Count==2 && Diagnostics.Descendants(view).OfType<TextBlock>().Any(t=>t.Text=="Обои под осенний вечер"));Shot(island,directory,"island-ai-history-opened");
+        ai.Conversation.Record("user","А теперь зимний");check("An opened conversation continues in its own row",ai.History.List().Single() is {Count:3});
+        ai.SetKeepConversations(false);ai.Conversation.Record("user","Не сохранять");check("Nothing new is kept when keeping is off, and the old text stays",ai.History.List().Single().Count==3);ai.SetKeepConversations(true);
+        ai.History.Delete(keptRow.Id);check("A deleted conversation cannot be opened",!ai.History.Any && !ai.OpenConversation(keptRow.Id));ai.Clear();
+        bool aiEnabled=ai.Options.Enabled;ai.Options.Enabled=true;
+        check("Settings tools are off until allowed",ai.SettingsTools().Count==0);ai.SetMayChangeSettings(true);
+        check("Allowed settings tools stay inside May Ai and never reach other programs",ai.SettingsTools().Count==2 && ai.WidgetTools().All(t=>!t.Name.StartsWith("maybi_")));
+        double liveWidth=app.Settings.Width,askedWidth=liveWidth>300?240:360;string answer=app.ChangeSettingForAssistant("Width",System.Text.Json.JsonSerializer.SerializeToElement(askedWidth));await Task.Delay(300);
+        var settings=app.Windows.OfType<SettingsWindow>().Single();
+        check("May Ai changes only the draft and leaves applying to the person",answer.Contains("\"applied\":false") && settings.AssistantDraft.Width==askedWidth && app.Settings.Width==liveWidth && Field<bool>(settings,"draftPending") && Field<Button>(settings,"applyDraft").IsEnabled);
+        check("A setting outside the list is refused",app.ChangeSettingForAssistant("StartEverythingPath",System.Text.Json.JsonSerializer.SerializeToElement("x")).Contains("\"ok\":false") && !settings.AssistantDraft.StartEverythingPath.Equals("x"));
+        settings.UpdateLayout();var draftShot=new RenderTargetBitmap((int)settings.ActualWidth,(int)settings.ActualHeight,96,96,PixelFormats.Pbgra32);draftShot.Render(settings);
+        var draftPng=new PngBitmapEncoder();draftPng.Frames.Add(BitmapFrame.Create(draftShot));using(var draftFile=File.Create(Path.Combine(directory,"settings-ai-draft.png")))draftPng.Save(draftFile);
+        ai.SetMayChangeSettings(false);ai.Options.Enabled=aiEnabled;settings.Close();
+    }
     internal static async Task Run(App app,OverlayWindow island,string directory,Action<string,bool> check)
     {
         var ai=app.Assistant;ai.Options.Enabled=false;var s=app.Settings;s.Width=327;s.Height=36;s.PanelWidth=526;s.PanelMaxHeight=417;s.HoverWidth=447;s.HoverHeight=207;s.PanelScale=1.04;s.HideMaximized=s.HideFullscreen=false;app.ChangeSettings();
@@ -182,11 +209,12 @@ internal static class AssistantIslandDiagnostics
         check($"First-run AI settings hide empty connection fields until a provider is added (providers={ai.Options.Providers.Count}, visibility={emptyConnection.Visibility}, enabled={emptyProvider.IsEnabled})",emptyConnection.Visibility==Visibility.Collapsed && !emptyProvider.IsEnabled);
         settings.Close();
         File.WriteAllText(Path.Combine(directory,"capture-notes.txt"),"Actual WPF island render with synthetic conversation. No provider API, credential vault, microphone/speaker, desktop capture or native input used. A shared runtime drives closed character, hover greeting and inline chat. No separate Companion window is created by the tested entry point.");
-        void Capture(string name)
-        {
-            island.UpdateLayout();var full=new RenderTargetBitmap((int)Math.Ceiling(island.ActualWidth),(int)Math.Ceiling(island.ActualHeight),96,96,PixelFormats.Pbgra32);full.Render(island);
-            int width=Math.Min(full.PixelWidth,(int)Math.Ceiling(island.PaintedWidth)),height=Math.Min(full.PixelHeight,(int)Math.Ceiling(island.PaintedHeight));var crop=new CroppedBitmap(full,new Int32Rect(Math.Max(0,(full.PixelWidth-width)/2),0,width,height));
-            var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(crop));using var file=File.Create(Path.Combine(directory,name+".png"));encoder.Save(file);
-        }
+        void Capture(string name)=>Shot(island,directory,name);
+    }
+    private static void Shot(OverlayWindow island,string directory,string name)
+    {
+        island.UpdateLayout();var full=new RenderTargetBitmap((int)Math.Ceiling(island.ActualWidth),(int)Math.Ceiling(island.ActualHeight),96,96,PixelFormats.Pbgra32);full.Render(island);
+        int width=Math.Min(full.PixelWidth,(int)Math.Ceiling(island.PaintedWidth)),height=Math.Min(full.PixelHeight,(int)Math.Ceiling(island.PaintedHeight));var crop=new CroppedBitmap(full,new Int32Rect(Math.Max(0,(full.PixelWidth-width)/2),0,width,height));
+        var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(crop));using var file=File.Create(Path.Combine(directory,name+".png"));encoder.Save(file);
     }
 }

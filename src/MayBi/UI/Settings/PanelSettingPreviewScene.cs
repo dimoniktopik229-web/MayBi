@@ -814,8 +814,8 @@ internal static partial class PanelSettingPreviewScene
             var window=entry.Window;
             bool pinnedTitle=s.MayStageShowWindowTitle||beside||collapsed;
             var layout=MayStageWindow.CardLayout.Create(beside?groupPreviewSize:max,left,window.SourceWidth,window.SourceHeight,
-                beside?budget-MayStageWindow.GroupPadding-MayStageWindow.GroupHeaderHeight:budget,pinnedTitle||look.TitlesOnHover);
-            return layout with{Stack=collapsed,GroupFrame=beside,TitleOnHover=!pinnedTitle&&look.TitlesOnHover,TitleWidth=beside?Math.Min(112,(groupWidth-2*MayStageWindow.GroupPadding-MayStageWindow.GroupCardGap)/2):128};
+                beside?budget-MayStageWindow.GroupPadding-MayStageWindow.GroupHeaderHeight:budget,true);
+            return layout with{Stack=collapsed,StackCount=entry.Group.Windows.Length,GroupFrame=beside,TitleOnHover=!pinnedTitle&&look.TitlesOnHover,TitleWidth=beside?Math.Min(112,(groupWidth-2*MayStageWindow.GroupPadding-MayStageWindow.GroupCardGap)/2):128};
         }).ToArray();
         var rows=MayStageWindow.StageRows(dimensions,windowGroups,groupWidth,s.MayStageMaxCards);
         var starts=MayStageWindow.PaginateRows(rows,budget,s.MayStageMaxCards);
@@ -830,7 +830,7 @@ internal static partial class PanelSettingPreviewScene
         {
             var (window,group)=entries[i];
             var dimensionsForCard=dimensions[i];
-            var sample=dimensionsForCard.Stack?window with{Title=$"{group.Name} · {group.Windows.Length}"}:window;
+            var sample=dimensionsForCard.Stack?window with{Title=group.Name}:window;
             int iconIndex=Math.Clamp((int)sample.Pid-1,0,panelApps.Length-1);
             var card=new MayStageWindow.StageCard(s,sample,dimensionsForCard,PanelSampleBody(iconIndex,window.Title),PanelSampleIcon(iconIndex),look);
             card.Root.Focusable=false;

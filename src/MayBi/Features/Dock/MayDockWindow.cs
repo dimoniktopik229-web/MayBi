@@ -1159,6 +1159,7 @@ internal sealed partial class MayDockWindow:DockSurface
             if(owner==null)return;
             owner.motionItems.Add(MotionItem);
             Root.Click+=(_,_)=>{if(!suppressClick)owner.Activate(this);suppressClick=false;};
+            owner.WireLook(Root,()=>Entry.Shortcut);
             Root.MouseEnter+=(_,_)=>owner.SchedulePreview(this);Root.MouseLeave+=(_,_)=>owner.LeavePreview(this);
             Root.PreviewMouseRightButtonUp+=(_,e)=>{owner.WindowMenu(Root,Entry);e.Handled=true;};
             if(DockPinPolicy.Valid(entry.Shortcut))owner.WireDrag(Root,id,frame,()=>suppressClick=true,()=>suppressClick=false);

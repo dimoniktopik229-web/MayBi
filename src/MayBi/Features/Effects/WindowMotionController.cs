@@ -129,6 +129,7 @@ internal sealed class WindowMotionController:IDisposable
         var start=dragStart;
         dragged=IntPtr.Zero;
         if(!Native.GetWindowRect(window,out var end))return;
+        if(app.Zones?.Took(window)==true)return;
         // A resize, a snap or a maximize changes the size: those keep Windows' own result.
         if(end.Right-end.Left!=start.Right-start.Left||end.Bottom-end.Top!=start.Bottom-start.Top)return;
         if(Native.IsZoomed(window)||Native.IsIconic(window))return;

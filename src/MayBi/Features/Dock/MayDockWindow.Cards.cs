@@ -51,7 +51,7 @@ internal sealed partial class MayDockWindow
                 var label=new TextBlock{Text=name,FontSize=11,Margin=new(0,5,0,0),TextAlignment=TextAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};
                 label.SetResourceReference(TextBlock.ForegroundProperty,"DockMenuInk");stack.Children.Add(label);
                 var tile=MayDockMenuLook.Tile(stack,name,()=>Then(()=>coordinator.Open(member)));tile.ToolTip=name;
-                grid.Children.Add(tile);
+                WireLook(tile,()=>member,members,()=>menu.IsOpen=false);grid.Children.Add(tile);
             }
             // Five rows, then the card scrolls.
             card.Children.Add(members.Count<=20?grid:new ScrollViewer{Content=grid,MaxHeight=400,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
