@@ -91,7 +91,8 @@ public sealed partial class SettingsWindow
         bool refreshingMonitors=false;
         // The screens ticked in "Where to put"; the header's list shows the same choice.
         var pickedMonitors=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var screenTiles=new WrapPanel{Margin=new(0,6,0,0)};
+        var screenTiles=new Canvas{Margin=new(0,5,0,5)};
+        var screenBox=new Border{Margin=new(0,6,0,0),CornerRadius=new(12),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=SettingsTheme.CardRaised,Child=screenTiles};
         ComboBox lockMode=null!;CheckBox restoreLock=null!;var ownTiles=new UniformGrid{Columns=4};
         var put=WallpaperAccentButton(UI.CaptionButton("Put¦wallpaper",()=>{},true));
         bool lockToo=preferences.WallpaperLockModFeed||s.WallpaperAssignments.Any(a=>a.EntryId==s.WallpaperLockProfiles.LastOrDefault()?.EntryId);
@@ -179,7 +180,7 @@ public sealed partial class SettingsWindow
         bool desktopPreviewSuspended=false;
         var scenePreviewApprovals=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var previewSceneAction=UI.CaptionButton("Preview installed scene",()=>{});
-        previewSceneAction.Content="\u25B6  "+Localization.Text("Show the movement¦wallpaper");previewSceneAction.HorizontalAlignment=HorizontalAlignment.Left;previewSceneAction.Padding=new(12,5,14,6);previewSceneAction.MinHeight=0;
+        previewSceneAction.Content="\u25B6  "+Localization.Text("Show the movement¦wallpaper");previewSceneAction.HorizontalAlignment=HorizontalAlignment.Left;previewSceneAction.Padding=new(0,5,10,6);previewSceneAction.MinHeight=0;
         previewSceneAction.ToolTip=Localization.Text("Scene previews run the installed project's scripts in the MayBi renderer.");
         previewSceneAction.Visibility=Visibility.Collapsed;
         var sceneCoverNote=UI.Caption("",11,SettingsTheme.Quiet);
@@ -585,16 +586,28 @@ public sealed partial class SettingsWindow
             FollowPicker();
         }
         bool PlayNative()=>Selected()?.Kind=="Engine"&&playScene.IsEnabled;
+        // Mockup mk60-screens: the screens stand as they stand on the desk, with their own shape and turn.
         void RenderScreens()
         {
             screenTiles.Children.Clear();
-            foreach(var monitor in availableMonitors)
+            var places=WallpaperScreenPlaces(availableMonitors.Select(m=>m.Bounds).ToList(),screenTiles.ActualWidth>0?screenTiles.ActualWidth:260);
+            screenTiles.Height=places.Count>0?places.Max(p=>p.Bottom)+10:60;
+            for(int i=0;i<places.Count;i++)
             {
-                double ratio=monitor.Bounds is {Width:>0,Height:>0}?monitor.Bounds.Width/(double)monitor.Bounds.Height:16d/9;
-                double width=Math.Clamp(ratio>=1?74*ratio:88*ratio,44,ratio>2?200:132),height=ratio>=1?width/ratio:88;
-                screenTiles.Children.Add(WallpaperTarget(Localization.Format("Display {0}",monitor.Index+1),monitor.Name,livePicture,new(width,height),null,pickedMonitors.Contains(monitor.Id),()=>PickMonitor(monitor.Id)));
+                var monitor=availableMonitors[i];
+                var tile=WallpaperScreenTile(monitor,livePicture,places[i].Size,pickedMonitors.Contains(monitor.Id),()=>PickMonitor(monitor.Id));
+                Canvas.SetLeft(tile,places[i].X);Canvas.SetTop(tile,places[i].Y);screenTiles.Children.Add(tile);
             }
         }
+        screenTiles.SizeChanged+=(_,args)=>{if(args.WidthChanged)RenderScreens();};
+        // A screen plugged in, unplugged or turned shows at once.
+        void DisplaysChanged(object? sender,EventArgs args)=>Dispatcher.BeginInvoke(()=>
+        {
+            if(!live)return;
+            try{manager.RefreshDisplays();RefreshMonitors();}catch(Exception ex){Report(ex);}
+        });
+        screenTiles.Loaded+=(_,_)=>{Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=DisplaysChanged;Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=DisplaysChanged;};
+        screenTiles.Unloaded+=(_,_)=>Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=DisplaysChanged;
         void PickMonitor(string id)
         {
             if(!pickedMonitors.Remove(id))pickedMonitors.Add(id);
@@ -761,7 +774,7 @@ public sealed partial class SettingsWindow
             propertiesDisclosure.IsExpanded=properties.Count<=6;
             foreach(var group in properties.GroupBy(p=>p.Group))
             {
-                var content=new StackPanel();
+                var content=WallpaperAuthorPanel();
                 foreach(var property in group)
                 {
                     JsonElement value=values.TryGetValue(property.Key,out var saved)?saved:property.Value;
@@ -1158,7 +1171,7 @@ public sealed partial class SettingsWindow
         desktopSettings.Children.Add(speedSettings);desktopSettings.Children.Add(audioSettings);desktopSettings.Children.Add(appearanceSettings);
         desktopSettings.Children.Add(authorArea);
         desktopSettings.Children.Add(WallpaperCaps("Where to put¦wallpaper"));
-        desktopSettings.Children.Add(UI.Caption("Desktop",12,SettingsTheme.Quiet));desktopSettings.Children.Add(screenTiles);
+        desktopSettings.Children.Add(UI.Caption("Desktop",12,SettingsTheme.Quiet));desktopSettings.Children.Add(screenBox);
         desktopSettings.Children.Add(new Border{Margin=new(0,8,0,0),Child=UI.Caption("Lock screen",12,SettingsTheme.Quiet)});
         var lockTile=new Border{Margin=new(0,6,0,0)};
         void RenderLockTile()
@@ -1182,7 +1195,7 @@ public sealed partial class SettingsWindow
         projectProperties.Children.Add(sceneAssets);projectProperties.Children.Add(importAsset);projectProperties.Children.Add(sceneRenderer);
         var extras=new WrapPanel{Margin=new(0,8,0,0)};
         foreach(var button in new[]{apply,applyProperties,pause,stop,remove})extras.Children.Add(button);
-        var more=RareSettings("More actions","More for this wallpaper¦wallpaper",placementSection,extras,projectProperties);
+        var more=WallpaperMoreLine(placementSection,extras,projectProperties);
         WallpaperArea(more,"wallpaper-more-actions","More actions");
         detailTitle.FontSize=15*Accessibility.TextScale;detailTitle.FontWeight=FontWeights.SemiBold;detailTitle.TextWrapping=TextWrapping.Wrap;detailKind.TextWrapping=TextWrapping.Wrap;detailKind.Margin=new(0,2,0,0);
         var sideHints=new StackPanel();

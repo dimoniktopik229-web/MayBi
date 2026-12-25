@@ -98,6 +98,63 @@ public sealed partial class SettingsWindow
         return tile;
     }
 
+    // Where each screen is drawn: the desk's own layout, shrunk to the box and centred, with a little air between neighbours.
+    internal static List<Rect> WallpaperScreenPlaces(IReadOnlyList<System.Drawing.Rectangle> screens,double width)
+    {
+        var real=screens.Select(b=>b is {Width:>0,Height:>0}?b:new System.Drawing.Rectangle(0,0,1920,1080)).ToList();
+        if(real.Count==0)return new();
+        double left=real.Min(b=>b.Left),top=real.Min(b=>b.Top),right=real.Max(b=>b.Right),bottom=real.Max(b=>b.Bottom);
+        double scale=Math.Min(Math.Min((width-20)/(right-left),150/(bottom-top)),215d/real.Max(b=>b.Width));
+        double offset=(width-(right-left)*scale)/2;
+        return real.Select(b=>new Rect(offset+(b.Left-left)*scale+2,5+(b.Top-top)*scale+2,Math.Max(20,b.Width*scale-4),Math.Max(20,b.Height*scale-4))).ToList();
+    }
+
+    // One screen of the scheme: the wallpaper, its number and the tick.
+    private static Button WallpaperScreenTile(WallpaperMonitor monitor,Brush picture,Size size,bool chosen,Action toggle)
+    {
+        var face=new Grid{Width=Math.Max(1,size.Width-4),Height=Math.Max(1,size.Height-4)};
+        face.Children.Add(new Border{CornerRadius=new(6),Background=picture});
+        face.Children.Add(new Border{CornerRadius=new(6),Background=new LinearGradientBrush(Color.FromArgb(0,0,0,0),Color.FromArgb(190,0,0,0),new Point(0,.45),new Point(0,1))});
+        if(!chosen)face.Children.Add(new Border{CornerRadius=new(6),Background=UI.Brush("#73101010")});
+        var label=new TextBlock{Text=(monitor.Index+1).ToString(CultureInfo.CurrentCulture)+(monitor.Primary?" "+Localization.Text("main¦screen"):""),Foreground=Brushes.White,
+            FontSize=11*Accessibility.TextScale,FontWeight=FontWeights.SemiBold,Margin=new(6,0,4,4),VerticalAlignment=VerticalAlignment.Bottom,TextTrimming=TextTrimming.CharacterEllipsis};
+        MayFinderAppearance.Preserve(label);face.Children.Add(label);
+        face.Children.Add(new CheckDot(chosen){Width=17,Height=17,CornerRadius=new(8.5),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,4,4,0)});
+        var frame=new Border{Child=face,CornerRadius=new(8),BorderThickness=new(2),BorderBrush=chosen?SettingsTheme.NeutralAccent:SettingsTheme.Line};
+        MayFinderAppearance.Preserve(frame);
+        var tile=UI.CaptionButton(Localization.Format("Display {0}",monitor.Index+1),toggle);
+        tile.Content=frame;tile.Padding=new(0);tile.Margin=new(0);tile.Width=size.Width;tile.Height=size.Height;tile.MinWidth=tile.MinHeight=0;
+        tile.Background=Brushes.Transparent;tile.BorderThickness=new(0);tile.Cursor=Cursors.Hand;tile.Tag=new CornerRadius(8);tile.ToolTip=monitor.Name;
+        MayFinderAppearance.Preserve(tile);
+        AutomationProperties.SetItemStatus(tile,Localization.Text(chosen?"On":"Off"));
+        return tile;
+    }
+
+    // "More for this wallpaper" in one line (mockup mk60-panel).
+    private static FrameworkElement WallpaperMoreLine(params UIElement[] parts)
+    {
+        var body=new StackPanel();
+        foreach(var part in parts)body.Children.Add(part);
+        var more=new Expander{Content=body,Visibility=Visibility.Collapsed,Template=SectionBodyTemplate(),Margin=new(0,6,0,0)};
+        UI.LocalizedName(more,"More actions");
+        var icon=new System.Windows.Shapes.Path{Data=Geometry.Parse("M9.95 14a2.5 2.5 0 0 0-4.9 0H2.5a.5.5 0 0 0 0 1h2.55a2.5 2.5 0 0 0 4.9 0h7.55a.5.5 0 0 0 0-1zm5-9a2.5 2.5 0 0 0-4.9 0H2.5a.5.5 0 0 0 0 1h7.55a2.5 2.5 0 0 0 4.9 0h2.55a.5.5 0 0 0 0-1z"),Fill=SettingsTheme.Quiet,Width=15,Height=15,Stretch=Stretch.Uniform,Margin=new(0,0,10,0),VerticalAlignment=VerticalAlignment.Center};
+        var arrow=Icons.Create("chevron",10,SettingsTheme.Bone);arrow.VerticalAlignment=VerticalAlignment.Center;arrow.RenderTransformOrigin=new(.5,.5);
+        var words=UI.Text(Localization.Text("More for this wallpaper¦wallpaper"),13,SettingsTheme.Bone);words.FontWeight=FontWeights.SemiBold;words.VerticalAlignment=VerticalAlignment.Center;words.TextWrapping=TextWrapping.Wrap;
+        var row=new DockPanel();DockPanel.SetDock(icon,Dock.Left);DockPanel.SetDock(arrow,Dock.Right);row.Children.Add(icon);row.Children.Add(arrow);row.Children.Add(words);
+        var line=UI.CaptionButton("More actions",()=>more.IsExpanded=!more.IsExpanded);
+        line.Content=row;line.HorizontalAlignment=HorizontalAlignment.Stretch;line.HorizontalContentAlignment=HorizontalAlignment.Stretch;line.Margin=new(0,8,0,0);line.Padding=new(11,9,13,10);
+        line.Background=SettingsTheme.CardRaised;line.BorderBrush=SettingsTheme.LineSoft;line.BorderThickness=new(1);line.Tag=new CornerRadius(10);
+        UI.LocalizedName(line,"More actions");
+        void Show()
+        {
+            more.Visibility=more.IsExpanded?Visibility.Visible:Visibility.Collapsed;
+            arrow.RenderTransform=new RotateTransform(more.IsExpanded?180:0);
+        }
+        more.Expanded+=(_,args)=>{if(ReferenceEquals(args.OriginalSource,more))Show();};
+        more.Collapsed+=(_,args)=>{if(ReferenceEquals(args.OriginalSource,more))Show();};
+        return new StackPanel{Children={line,more}};
+    }
+
     // The lock screen's clock over a picture of any size.
     private static StackPanel WallpaperClock(double size,bool date)
     {
