@@ -134,11 +134,11 @@ public sealed partial class SettingsWindow
     private Border VolumeIslandPicture()
     {
         var s=MusicSettings(Draft);
-        var (island,_)=MusicIsland(s,new(300,36),true,surface=>
+        var (island,_)=MusicIsland(s,new(340,36),true,surface=>
         {
             var ink=SettingEffectPreview.CapsuleInk(s,true);
             var meter=new IslandFeedbackMeter();
-            double start=18,reserve=14;
+            double start=22,reserve=28;
             meter.Show(s.IslandVolumeLook,s.IslandVolumeLook==IslandFeedbackLook.Fill?new Rect(0,0,surface.Width,surface.Height)
                 :new Rect(start+IslandFeedbackMeter.IconGap,0,surface.Width-start-IslandFeedbackMeter.IconGap-reserve-IslandFeedbackMeter.NumberPlace,surface.Height),
                 ((SolidColorBrush)SettingsTheme.NeutralAccent).Color,.62);
@@ -147,8 +147,10 @@ public sealed partial class SettingsWindow
             return new Grid{Width=surface.Width,Height=surface.Height,Children={meter,icon,number}};
         });
         island.VerticalAlignment=VerticalAlignment.Top;island.HorizontalAlignment=HorizontalAlignment.Center;
-        var picture=new Border{Height=110,CornerRadius=new(14),ClipToBounds=true,IsHitTestVisible=false,
-            Background=new LinearGradientBrush(Color.FromRgb(0x4A,0x6A,0x8C),Color.FromRgb(0x1F,0x2A,0x3A),90),Child=island};
+        island.LayoutTransform=new ScaleTransform(1.2,1.2);
+        // Our own drawn mountain, the same picture as the installer's.
+        var picture=new Border{Height=150,CornerRadius=new(14),IsHitTestVisible=false,Child=island,
+            Background=new ImageBrush(new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/Art/maybi-mountain.jpg"))){Stretch=Stretch.UniformToFill}};
         AutomationProperties.SetName(picture,Localization.Text("Indicator look"));
         MayFinderAppearance.Preserve(picture);
         return picture;

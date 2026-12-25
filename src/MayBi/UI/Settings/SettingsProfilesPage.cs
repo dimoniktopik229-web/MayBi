@@ -41,12 +41,12 @@ public sealed partial class SettingsWindow
         Border Row(string name,string help,FrameworkElement control)=>CardRow(name,help,control,true);
 
         var changes=PageCard(Localization.Format("What \u201c{0}\u201d changes",Localization.Text(ProfileName(profileShown))),
-            Row("Reduce motion","",Switch("Reduce motion",values.ReduceMotion,on=>values.ReduceMotion=on)),
+            Row("Reduce motion¦profile","",Switch("Reduce motion",values.ReduceMotion,on=>values.ReduceMotion=on)),
             Row("Quiet notifications","",Switch("Quiet notifications",values.Quiet,on=>values.Quiet=on)),
             Row("Hide when a window is full screen","",Switch("Hide when a window is full screen",values.HideFullscreen,on=>values.HideFullscreen=on)),
             Row("Clock seconds","",Switch("Clock seconds",values.ClockSeconds,on=>values.ClockSeconds=on)),
             Row("Ambient motion","",Choice("Ambient motion",["Still","Breathe","Drift"],["None¦glow","Breathing¦glow","Smooth¦glow"],values.AmbientMotion,value=>values.AmbientMotion=value)),
-            Row("Performance","",Choice("Performance",["Auto","Hemat","Maksimal"],["Auto","Power saving","Maximum"],values.Performance,value=>values.Performance=value)),
+            Row("Performance¦profile","",Choice("Performance",["Auto","Hemat","Maksimal"],["Auto","Power saving","Maximum"],values.Performance,value=>values.Performance=value)),
             Row("Take what is set now","Writes the current settings into this profile.",PagePill("Write¦profile",()=>{profile.Values=ModeSnapshot.Capture(Draft);Save();Navigate(current);})),
             Row("Return to how it was before the profile","",ProfileReturnButton()));
 

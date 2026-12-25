@@ -86,7 +86,7 @@ internal sealed partial class AssistantProviderSettings
             var caption=UI.Caption(new[]{"Model","Voice","Link¦assistant"}[i],12,SettingsTheme.Quiet);
             var value=UI.Text("",14,SettingsTheme.Bone);value.FontWeight=FontWeights.SemiBold;value.Margin=new(0,3,0,4);value.TextTrimming=TextTrimming.CharacterEllipsis;
             var state=new ContentControl{Focusable=false};fact[i]=(value,state);
-            caption.HorizontalAlignment=value.HorizontalAlignment=state.HorizontalAlignment=HorizontalAlignment.Left;caption.TextAlignment=value.TextAlignment=TextAlignment.Left;
+            caption.Tag=OwnScale;caption.HorizontalAlignment=value.HorizontalAlignment=state.HorizontalAlignment=HorizontalAlignment.Left;caption.TextAlignment=value.TextAlignment=TextAlignment.Left;
             facts.Children.Add(new Border{BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(i==0?0:1,0,0,0),Padding=new(i==0?0:16,0,12,0),Child=new StackPanel{Children={caption,value,state}}});
         }
         overview.Children.Add(SettingsWindow.PageCard(null,new StackPanel{Margin=new(2,6,2,6),Children={head,facts}}));
