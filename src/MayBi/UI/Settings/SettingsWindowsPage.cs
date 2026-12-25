@@ -121,7 +121,7 @@ public sealed partial class SettingsWindow
 
     private StackPanel WindowsVolumeTab(Func<string,Control> item,Dictionary<string,FrameworkElement> supplements)
     {
-        var picture=VolumeControlLivePreview(Draft,true);picture.Margin=new(RowTextInset,0,0,8);
+        var picture=VolumeIslandPicture();picture.Margin=new(RowTextInset,0,0,8);
         var style=(Button)supplements["volumeKeys"];style.Content=UI.Caption("Open¦action",13);Pill(style,false);
         return WindowsView("Windows volume keys",
             PageCard("Volume keys¦win",
@@ -129,6 +129,30 @@ public sealed partial class SettingsWindow
                 picture,
                 CardRow("Indicator look","On the “Music and sound” page.",style)),
             WindowsRestoreCard("Restore the volume window","The keys show the Windows volume again.","volume",()=>Draft.ReplaceSystemVolumeKeys=false));
+    }
+
+    // Mockup mk35-31: the island as it looks while a volume key is pressed, with the look chosen on the sound page.
+    private Border VolumeIslandPicture()
+    {
+        var s=MusicSettings(Draft);
+        var (island,_)=MusicIsland(s,new(300,36),true,surface=>
+        {
+            var ink=SettingEffectPreview.CapsuleInk(s,true);
+            var meter=new IslandFeedbackMeter();
+            double start=18,reserve=14;
+            meter.Show(s.IslandVolumeLook,s.IslandVolumeLook==IslandFeedbackLook.Fill?new Rect(0,0,surface.Width,surface.Height)
+                :new Rect(start+IslandFeedbackMeter.IconGap,0,surface.Width-start-IslandFeedbackMeter.IconGap-reserve-IslandFeedbackMeter.NumberPlace,surface.Height),
+                ((SolidColorBrush)SettingsTheme.NeutralAccent).Color,.62);
+            var icon=Icons.Create("speaker",16,ink);icon.HorizontalAlignment=HorizontalAlignment.Left;icon.VerticalAlignment=VerticalAlignment.Center;icon.Margin=new(start,0,0,0);
+            var number=UI.Text("62 %",12.5,ink);number.FontWeight=FontWeights.Bold;number.HorizontalAlignment=HorizontalAlignment.Right;number.VerticalAlignment=VerticalAlignment.Center;number.Margin=new(0,0,reserve,0);
+            return new Grid{Width=surface.Width,Height=surface.Height,Children={meter,icon,number}};
+        });
+        island.VerticalAlignment=VerticalAlignment.Top;island.HorizontalAlignment=HorizontalAlignment.Center;
+        var picture=new Border{Height=110,CornerRadius=new(14),ClipToBounds=true,IsHitTestVisible=false,
+            Background=new LinearGradientBrush(Color.FromRgb(0x4A,0x6A,0x8C),Color.FromRgb(0x1F,0x2A,0x3A),90),Child=island};
+        AutomationProperties.SetName(picture,Localization.Text("Indicator look"));
+        MayFinderAppearance.Preserve(picture);
+        return picture;
     }
 
     private StackPanel WindowsMediaTab(Func<string,Control> item,Func<string,Button> act,Dictionary<string,FrameworkElement> supplements)
