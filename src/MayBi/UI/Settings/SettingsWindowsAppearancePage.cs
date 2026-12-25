@@ -305,7 +305,9 @@ public sealed partial class SettingsWindow
         {
             list.Children.Add(Line("#101014","cmd"));list.Children.Add(Line("#3FB0C0","regedit"));list.Children.Add(Line("#2F80D8","powershell"));
             scene.Children.Add(new Border{Child=list,Padding=new(5),CornerRadius=new(10),Background=UI.Brush("#E01A1C22"),Margin=new(0,0,0,8)});
-            var bar=RunSpecimen("classic");bar.Height=34;bar.Margin=new(0);scene.Children.Add(bar);
+            // The bar alone: its own wallpaper would lie on this picture as a second one.
+            var whole=RunSpecimen("classic");var bar=(Border)whole.Child;whole.Child=null;bar.Margin=new(0);scene.Children.Add(bar);
+            scene.Width=280;
         }
         var picture=new Border{Child=scene,Height=150,CornerRadius=new(14),ClipToBounds=true,IsHitTestVisible=false,Background=PreviewCardWallpaper};
         MayFinderAppearance.Preserve(picture);

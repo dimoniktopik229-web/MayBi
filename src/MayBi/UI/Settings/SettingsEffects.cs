@@ -133,7 +133,8 @@ public sealed partial class SettingsWindow
             var scene=new Grid{ClipToBounds=true,Margin=new(0,0,0,kind=="Snow"?2:0),
                 Background=new ImageBrush(new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/Art/maybi-mountain.jpg"))){Stretch=Stretch.UniformToFill}};
             scene.Children.Add(new DesktopEffectLayer(new(kind,90,100,130,kind=="Rain"?12:0,style),420){Still=true});
-            var chip=CardScene.Chip(Localization.Text(label));chip.HorizontalAlignment=HorizontalAlignment.Left;chip.VerticalAlignment=VerticalAlignment.Top;chip.Margin=new(10,10,0,0);
+            var chip=new Border{Child=UI.Text(Localization.Text(label),10.5,Brushes.White),CornerRadius=new(8),Padding=new(8,2,8,3),Background=UI.Brush("#8C101218"),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,Margin=new(8,8,0,0),LayoutTransform=Transform.Identity};
+            ((TextBlock)chip.Child).Margin=new(0);
             scene.Children.Add(chip);both.Children.Add(scene);
         }
         var picture=new Border{Child=both,CornerRadius=new(14),IsHitTestVisible=false};
