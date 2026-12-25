@@ -380,6 +380,13 @@ internal static class SettingsControlsAudit
                             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                         await Task.Delay(300);
                     }
+                    // The screen with the corners stands on the dock's "Contents" tab.
+                    if(id=="MayDock")
+                    {
+                        Diagnostics.Descendants(window).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="maydock-tab-1")
+                            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        await Task.Delay(300);
+                    }
                     for(int step=0;step<=20;step++)
                     {
                         scroll.ScrollToVerticalOffset(Math.Min(step*scroll.ViewportHeight*.85,scroll.ScrollableHeight));await Task.Delay(220);window.UpdateLayout();
