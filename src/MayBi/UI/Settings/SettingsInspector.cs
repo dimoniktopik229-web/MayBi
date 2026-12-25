@@ -25,7 +25,7 @@ public sealed partial class SettingsWindow
         category is not ("Home" or "Updates" or "Performance" or "ModeFeatures" or "Appearance" or IslandPetCategory or "Layout" or "Colors" or "Controls" or "Sounds");
     // Gestures and shortcuts change what the island does, not its look, so this page has no preview (mockup v2-03).
     // Wallpapers show the picture itself on every tab (mockup mk28-14).
-    private static bool HasPagePreview(string category)=>category is not ("Controls" or "Sounds" or "Wallpapers" or "Cursors" or "Application" or "Updates" or "Performance" or "ModeFeatures" or IslandPetCategory);
+    private static bool HasPagePreview(string category)=>category is not ("Controls" or "Sounds" or "Wallpapers" or "Cursors" or "Application" or "Updates" or "Performance" or "ModeFeatures" or "AI" or IslandPetCategory);
 
     private void InitializeSettingInspector(Grid workspace)
     {

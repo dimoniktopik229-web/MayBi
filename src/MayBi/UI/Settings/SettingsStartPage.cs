@@ -231,6 +231,11 @@ public sealed partial class SettingsWindow
         return frame;
     }
 
+    // A caption that already begins with "more" is not given the word twice.
+    private static string MoreTitle(string count)
+        =>count.StartsWith("ещё ",StringComparison.OrdinalIgnoreCase)||count.StartsWith("more ",StringComparison.OrdinalIgnoreCase)
+            ?char.ToUpper(count[0],Localization.DisplayCulture)+count[1..]:Localization.Format("More {0}¦rare",count);
+
     // Rare settings stay one line high until they are asked for; search opens them by itself.
     internal static FrameworkElement RareSettings(string name,string caption,params UIElement[] cards)
     {
@@ -257,7 +262,7 @@ public sealed partial class SettingsWindow
         more.Expanded+=(_,args)=>{if(ReferenceEquals(args.OriginalSource,more))Show();};
         more.Collapsed+=(_,args)=>{if(ReferenceEquals(args.OriginalSource,more))Show();};
         Show();
-        var rareCard=PageCard(null,CardRow(RowLayout(RowHeading(RowBadge("Rare settings¦rare"),RowTitle(Localization.Format("More {0}¦rare",count)),which),line)));
+        var rareCard=PageCard(null,CardRow(RowLayout(RowHeading(RowBadge("Rare settings¦rare"),RowTitle(MoreTitle(count)),which),line)));
         return new StackPanel{Children={rareCard,more}};
     }
 

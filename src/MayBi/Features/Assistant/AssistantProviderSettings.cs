@@ -69,6 +69,8 @@ Label(providerLibrary,"Saved connection to edit",list);chatPage.Children.Add(new
         var prompt=new StackPanel();Label(prompt,"Assistant instructions",instructions);instructions.AcceptsReturn=true;instructions.TextWrapping=TextWrapping.Wrap;instructions.Height=92;instructions.MaxLength=8000;instructions.Text=ai.Options.Instructions;prompt.Children.Add(AssistantWindow.Pill("Save instructions",()=>{ai.Options.Instructions=instructions.Text;SaveConfiguration("Assistant instructions");}));advancedPage.Children.Add(new Expander{Header=Localization.Text("Assistant instructions"),Content=prompt,Margin=new(0,14,0,8)});
         }
         status.Margin=new(0,12,0,0);page.Children.Add(status);
+        // In Settings the cards say what to do; the line appears only when there is something to report.
+        if(embeddedLook)status.SetBinding(VisibilityProperty,new System.Windows.Data.Binding(nameof(TextBlock.Text)){Source=status,Converter=new HideStartHint()});
         if(!embedded)page.Children.Add(UI.Text(Localization.Text("You choose when to use the microphone or share your screen. Hermes manages its own tools and permissions."),11,UI.Muted));
         Content=page;
         Reload();RefreshEnabled();SelectSetupSection("Overview");InitializeDraftFeedback();RefreshDraftFeedback();
@@ -196,4 +198,11 @@ Label(providerLibrary,"Saved connection to edit",list);chatPage.Children.Add(new
     private async void RemoveProvider()
     {if(!await ConfirmProviderChanges())return;try{if(Selected is not { } selected)return;ai.ForgetConnectionCheck(selected.Id);ai.Keys.Remove(selected.Id);ai.Options.Providers.Remove(selected);if(ai.Options.SelectedProvider==selected.Id)ai.Options.SelectedProvider=ai.Options.Providers.FirstOrDefault()?.Id??"";if(ai.Options.SelectedVoiceProvider==selected.Id)ai.Options.SelectedVoiceProvider="";SaveConfiguration();Reload();}catch(Exception ex){Feedback("Not saved · "+ex.Message,true);}}
     private bool SaveConfiguration(string preference="AI preferences"){try{ai.SaveOptions();Feedback(preference+" saved · companion "+(ai.Options.Enabled?"On":"Off")+".");return true;}catch(Exception){Feedback("Not saved · could not save AI preferences. Check the local settings folder.",true);return false;}}
+}
+
+internal sealed class HideStartHint:System.Windows.Data.IValueConverter
+{
+    public object Convert(object value,System.Type type,object parameter,System.Globalization.CultureInfo culture)
+        =>value is string {Length:>0} text&&text!=Localization.Text("Choose a preset and Add provider to get started.")?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
+    public object ConvertBack(object value,System.Type type,object parameter,System.Globalization.CultureInfo culture)=>System.Windows.Data.Binding.DoNothing;
 }

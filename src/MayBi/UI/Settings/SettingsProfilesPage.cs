@@ -74,7 +74,6 @@ public sealed partial class SettingsWindow
 
         page.Children.Add(TabPart("Profiles and local rules",
             PageCard("Profiles",tiles),changes,PageCard("Turn on by itself",rules.ToArray())));
-        page.Children.Add(CompactReset(()=>ResetPreferences(current),"category-reset"));
     }
 
     private static bool SameMode(ModeSnapshot a,ModeSnapshot b)
@@ -97,7 +96,7 @@ public sealed partial class SettingsWindow
     private FrameworkElement ProfileTile(ModeProfile profile,bool on,bool shown)
     {
         var v=profile.Values;
-        var (icon,color)=profile.Id switch{"Work"=>("briefcase","#4A90E2"),"Game"=>("gamepad","#D0484C"),"Rest"=>("moon","#8B4FD6"),_=>("screen","#2A9D8F")};
+        var (icon,color)=profile.Id switch{"Work"=>("F1 M18 14a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-3.36c.73.83 1.8 1.36 3 1.36h4v.5c0 .28.22.5.5.5h1a.5.5 0 0 0 .5-.5V12h4c1.2 0 2.27-.53 3-1.36zM11.25 2c.97 0 1.75.78 1.75 1.75V5h2a3 3 0 1 1 0 6h-4v-.5a.5.5 0 0 0-.5-.5h-1a.5.5 0 0 0-.5.5v.5H5a3 3 0 0 1 0-6h2V3.75C7 2.78 7.78 2 8.75 2zm-2.5 1a.75.75 0 0 0-.75.75V5h4V3.75a.75.75 0 0 0-.75-.75z","#4A90E2"),"Game"=>("F1 M7.5 4a5.5 5.5 0 1 0 0 11h5a5.5 5.5 0 1 0 0-11zM6 7.5a.5.5 0 0 1 1 0V9h1.5a.5.5 0 0 1 0 1H7v1.5a.5.5 0 0 1-1 0V10H4.5a.5.5 0 0 1 0-1H6zm9 .5a1 1 0 1 1-2 0 1 1 0 0 1 2 0m-3 4a1 1 0 1 1 0-2 1 1 0 0 1 0 2","#D0484C"),"Rest"=>("F1 M16.36 14a7.98 7.98 0 0 1-13.48.54.6.6 0 0 1 .29-.9c3-1.08 4.61-2.33 5.55-4.11.98-1.88 1.24-3.94.55-6.76a.6.6 0 0 1 .61-.73A7.98 7.98 0 0 1 16.36 14","#8B4FD6"),_=>("F1 M3.5 2C2.67 2 2 2.67 2 3.5v10c0 .83.67 1.5 1.5 1.5H7v2H5.5a.5.5 0 0 0 0 1h9a.5.5 0 0 0 0-1H13v-2h3.5c.83 0 1.5-.67 1.5-1.5v-10c0-.83-.67-1.5-1.5-1.5zM12 15v2H8v-2z","#2A9D8F")};
         string notices=v.Quiet?"Quiet notifications":"Usual notifications";
         string glow=v.AmbientMotion switch{"Still"=>"The glow does not move","Breathe"=>"Breathing glow",_=>"Smooth glow"};
         string speed=v.Performance switch{"Hemat"=>"Power saving","Maksimal"=>"Maximum beauty",_=>"Speed: auto"};
@@ -107,14 +106,20 @@ public sealed partial class SettingsWindow
             "Game"=>[v.HideFullscreen?"Hides on full screen":"Stays on full screen",v.ReduceMotion?"Fewer animations":"Usual animations",speed],
             _=>[notices,glow,speed]
         };
-        var mark=Icons.Create(icon,18,Brushes.White);
+        var mark=FilledMark(icon,20,Brushes.White);
         var head=new StackPanel{Orientation=Orientation.Horizontal,Children=
         {
             new Border{Width=36,Height=36,CornerRadius=new(10),Background=UI.Brush(color),Child=mark},
             new TextBlock{Text=Localization.Text(ProfileName(profile.Id)),FontSize=15,FontWeight=FontWeights.Bold,Foreground=SettingsTheme.Bone,VerticalAlignment=VerticalAlignment.Center,Margin=new(10,0,0,0)}
         }};
         var body=new StackPanel{Children={head}};
-        foreach(string fact in facts){var line=UI.Caption(fact,12,SettingsTheme.Quiet);line.TextWrapping=TextWrapping.Wrap;line.Margin=new(0,body.Children.Count==1?10:4,0,0);body.Children.Add(line);}
+        foreach(string fact in facts)
+        {
+            var words=UI.Caption(fact,12,SettingsTheme.Quiet);words.TextWrapping=TextWrapping.Wrap;
+            var small=FilledMark(FactMark(fact),13,SettingsTheme.Quiet);small.Margin=new(0,1,7,0);small.VerticalAlignment=VerticalAlignment.Top;
+            var line=new DockPanel{Margin=new(0,body.Children.Count==1?10:4,0,0)};DockPanel.SetDock(small,Dock.Left);line.Children.Add(small);line.Children.Add(words);
+            body.Children.Add(line);
+        }
 
         var foot=new Grid{Height=34,Margin=new(0,12,0,0)};
         if(on)
@@ -151,6 +156,17 @@ public sealed partial class SettingsWindow
         System.Windows.Automation.AutomationProperties.SetAutomationId(tile,"profile-tile:"+profile.Id);
         return tile;
     }
+
+    private static string FactMark(string fact)=>fact switch
+    {
+        "Quiet notifications"=>"F1 M4 7.57q.06-1.24.58-2.28L2.15 2.85a.5.5 0 1 1 .7-.7l15 15a.5.5 0 0 1-.7.7L14.3 15H3.75a.75.75 0 0 1-.74-.76v-.12l.04-.12L4 11.4V7.57m13 6.68q0 .27-.16.46L5.79 3.66A6 6 0 0 1 9.99 2a5.9 5.9 0 0 1 6 5.36v.22l.01.22v3.6l.95 2.6.03.08.01.09zM12.45 16a2.5 2.5 0 0 1-4.9 0z",
+        "Usual notifications"=>"F1 M12.45 16a2.5 2.5 0 0 1-4.9 0zM10 2a5.9 5.9 0 0 1 5.98 5.36l.02.22v3.82l.95 2.6.03.08.01.09v.08c0 .32-.19.6-.51.71l-.12.03-.11.01H3.75a.75.75 0 0 1-.74-.76v-.12l.04-.12L4 11.4V7.57A5.9 5.9 0 0 1 10 2",
+        "Seconds on the clock" or "Clock without seconds"=>"F1 M10 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16m-.5 3a.5.5 0 0 0-.5.5v5.09a.5.5 0 0 0 .5.41h3.09a.5.5 0 0 0-.09-1H10V5.41A.5.5 0 0 0 9.5 5",
+        "Hides on full screen" or "Stays on full screen"=>"F1 M3 5.25C3 4.01 4 3 5.25 3h1.87a.75.75 0 1 1 0 1.5H5.25a.75.75 0 0 0-.75.75v1.87a.75.75 0 1 1-1.5 0zm9.13-1.5c0-.41.34-.75.75-.75h1.87C15.99 3 17 4 17 5.25v1.87a.75.75 0 0 1-1.5 0V5.25a.75.75 0 0 0-.75-.75h-1.87a.75.75 0 0 1-.75-.75m-8.38 8.38c.41 0 .75.34.75.75v1.87c0 .41.34.75.75.75h1.87a.75.75 0 0 1 0 1.5H5.25C4.01 17 3 16 3 14.75v-1.87c0-.41.34-.75.75-.75m12.5 0c.41 0 .75.34.75.75v1.87c0 1.24-1 2.25-2.25 2.25h-1.87a.75.75 0 0 1 0-1.5h1.87c.41 0 .75-.34.75-.75v-1.87c0-.41.34-.75.75-.75",
+        "Fewer animations" or "Usual animations"=>"F1 M2 10a8 8 0 1 1 16 0 8 8 0 0 1-16 0m6-2.17v4.34c0 .57.63.94 1.13.65l4.12-2.39a.5.5 0 0 0 0-.86L9.13 7.18A.75.75 0 0 0 8 7.83",
+        "Power saving" or "Maximum beauty" or "Speed: auto"=>"F1 M10 2a8 8 0 0 1 5.52 13.8.75.75 0 0 1-1.04-1.1 6.5 6.5 0 0 0 1.94-3.7h-1.17a.75.75 0 0 1 0-1.5h1.23a6.5 6.5 0 0 0-5.73-5.96v1.27c0 .4-.36.69-.75.69-.4 0-.75-.3-.75-.69V3.54A6.5 6.5 0 0 0 5.97 4.9l.8.82a.75.75 0 0 1-1.05 1.06l-.81-.82A6.5 6.5 0 0 0 3.52 9.5h1.3a.75.75 0 0 1 0 1.5H3.58c.2 1.34.82 2.54 1.71 3.48l.23.23.05.05a.75.75 0 0 1-1.09 1.03A8 8 0 0 1 10 2m3.2 4.1a.5.5 0 0 1 .74.64l-.01.01-.02.04-.08.14a195 195 0 0 1-2.1 3.64l-.37.6q-.15.24-.3.39a1.5 1.5 0 0 1-2.12-2.12c.12-.12.46-.4.86-.72a153 153 0 0 1 3.23-2.5q.08-.05.12-.09l.04-.02",
+        _=>"F1 M7.4 12.8a1.04 1.04 0 0 0 1.59-.51l.45-1.37a2.3 2.3 0 0 1 1.47-1.48l1.4-.45A1.04 1.04 0 0 0 12.25 7l-1.37-.45A2.3 2.3 0 0 1 9.4 5.08L8.95 3.7a1 1 0 0 0-.82-.68 1.04 1.04 0 0 0-1.15.7l-.46 1.4a2.3 2.3 0 0 1-1.44 1.45L3.7 7a1.04 1.04 0 0 0 .02 1.97l1.37.45a2.3 2.3 0 0 1 1.48 1.48l.46 1.4q.1.3.38.5m6.14 4.05a.8.8 0 0 0 1.22-.4l.25-.76a1.1 1.1 0 0 1 .68-.68l.77-.25a.8.8 0 0 0-.02-1.52l-.77-.25a1.1 1.1 0 0 1-.68-.68l-.25-.77a.8.8 0 0 0-1.52.01l-.24.76a1.1 1.1 0 0 1-.67.68l-.77.25a.8.8 0 0 0 0 1.52l.77.25a1.1 1.1 0 0 1 .68.68l.25.77q.09.25.3.4"
+    };
 
     private static ControlTemplate BareButtonTemplate()
     {

@@ -46,7 +46,7 @@ internal sealed partial class AssistantProviderSettings
     }
     private static Button Action(string english,Action action,bool primary=false)
     {
-        var button=AssistantWindow.Pill(english,action,primary);button.Margin=new(0);return button;
+        var button=AssistantWindow.Pill(english,action,primary);SettingsWindow.Pill(button,primary);button.Margin=new(0);return button;
     }
     private static CheckBox Toggle(string english,bool value,Action<bool> changed)
     {
@@ -139,6 +139,7 @@ internal sealed partial class AssistantProviderSettings
         {
             Follow();cards.Children.Clear();
             foreach(var provider in ai.Options.Providers)cards.Children.Add(ConnectionCard(provider));
+            connectionStatus.Visibility=ai.Options.Providers.Count==0?Visibility.Collapsed:Visibility.Visible;
             if(ai.Options.Providers.Count==0)cards.Children.Add(UI.Caption("No connections yet. Add one below.",12,SettingsTheme.Quiet));
         };
     }

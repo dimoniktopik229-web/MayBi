@@ -66,7 +66,7 @@ public sealed partial class SettingsWindow
     }
 
     // A button made elsewhere takes the look of the page's own pills.
-    private static void Pill(Button button,bool primary)
+    internal static void Pill(Button button,bool primary)
     {
         button.Padding=new(16,6,16,7);button.MinHeight=34;button.Tag=new CornerRadius(10);button.FontWeight=FontWeights.SemiBold;
         button.BorderBrush=SettingsTheme.Line;button.BorderThickness=new(primary?0:1);
