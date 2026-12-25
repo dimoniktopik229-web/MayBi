@@ -18,7 +18,11 @@ internal sealed record CaptureSource(string Title, string? Display, IntPtr Windo
 }
 internal sealed record CaptureRecordingOptions(bool Limit720p, int Fps, bool SystemAudio, bool Microphone,
     int Quality = 85, int BitrateMbps = 0, string Codec = "H264", string SystemEndpoint = "", string MicrophoneEndpoint = "", int MaximumHeight = 0,
-    bool Pointer = true, bool MicrophoneAuto = false, int MicrophoneVolume = 100);
+    bool Pointer = true, bool MicrophoneAuto = false, int MicrophoneVolume = 100, int GifRate = 0)
+{
+    // A GIF has no sound, keeps to 720 lines and takes its frames from the video that is written beside it.
+    internal CaptureRecordingOptions Ready() => GifRate <= 0 ? this : this with { Limit720p = true, Fps = GifRate <= 10 ? 24 : 30, SystemAudio = false, Microphone = false, Codec = "H264" };
+}
 internal sealed record CaptureRecordingResult(string Path, string? Error);
 
 // Native Media Foundation owns capture, composition and encoding on its worker threads.
@@ -29,6 +33,8 @@ internal sealed class ScreenRecordingService : IDisposable
     private Recorder? recorder;
     private FileStream? output;
     private string outputPath = "";
+    private GifRecording? gif;
+    internal bool IsGif => gif != null;
     // The video is written beside the chosen file and takes its name only once a recording has run,
     // so a start that fails or is cancelled leaves an existing video as it was.
     internal string WritingPath { get; private set; } = "";
@@ -69,6 +75,7 @@ internal sealed class ScreenRecordingService : IDisposable
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed)!=0,this);
             if (recorder != null) throw new InvalidOperationException("A recording is already running.");
+            options = options.Ready();
             UsedCompatibilityMode = false; clock.Reset();
             try { await Begin(source, options, path, true, token); }
             catch (Exception) when (!token.IsCancellationRequested)
@@ -106,9 +113,15 @@ internal sealed class ScreenRecordingService : IDisposable
                 microphone = settings.AudioOptions.AudioSources.OfType<CaptureAudioSource>().FirstOrDefault(); computerSound = settings.AudioOptions.AudioSources.OfType<LoopbackAudioSource>().FirstOrDefault();
                 microphoneLevel = microphone?.Volume ?? 1; computerLevel = computerSound?.Volume ?? 1; microphoneOff = computerOff = false;
             }
-            Quality = FormattableString.Invariant($"{settings.OutputOptions.OutputFrameSize.Height:0}p · {CapturePresets.Rate(options.Fps)}");
+            Quality = options.GifRate > 0 ? MayBiTools.GifQuality(options.GifRate) : FormattableString.Invariant($"{settings.OutputOptions.OutputFrameSize.Height:0}p · {CapturePresets.Rate(options.Fps)}");
+            if (options.GifRate > 0)
+            {
+                settings.OutputOptions.IsVideoFramePreviewEnabled = true; settings.OutputOptions.VideoFramePreviewSize = settings.OutputOptions.OutputFrameSize;
+                gif = new GifRecording(Path.ChangeExtension(UnfinishedPath(path), ".gif"), options.GifRate);
+            }
             var current = Recorder.CreateRecorder(settings); recorder = current;
             current.OnStatusChanged += (_, e) => { if (e.Status == RecorderStatus.Recording) started.TrySetResult(); };
+            if (gif is { } writer) current.OnFrameRecorded += (_, e) => { if (e.BitmapData is { } frame && IsRecording && !IsPaused) writer.Add(frame.Data, frame.Stride, frame.Width, frame.Height, clock.Elapsed); };
             current.OnRecordingComplete += (_, e) => { clock.Stop(); IsRecording = false; done.TrySetResult(new(path, null)); started.TrySetException(new InvalidOperationException("Recording ended before it started.")); };
             current.OnRecordingFailed += (_, e) => { clock.Stop(); IsRecording = false; done.TrySetResult(new(path, e.Error)); started.TrySetException(new InvalidOperationException(e.Error)); };
             // The library's filename overload fails on existing files without
@@ -266,11 +279,34 @@ internal sealed class ScreenRecordingService : IDisposable
             if (stream != null)
             {
                 bool saved = finalizeError == null && completion?.Task is { IsCompletedSuccessfully: true } done && done.Result.Error == null;
-                string? kept = KeepRecording(WritingPath, outputPath, recorded, saved);
+                string written = WritingPath, target = outputPath;
+                if (gif is { } picture)
+                {
+                    gif = null;
+                    bool whole = await FinishGif(picture, clock.Elapsed);
+                    // The video is only the source of the GIF. It stays when the GIF did not work out.
+                    if (whole) { DeleteQuietly(WritingPath); written = picture.WritingPath; }
+                    else
+                    {
+                        DeleteQuietly(picture.WritingPath);
+                        target = Path.ChangeExtension(outputPath, ".mp4");
+                        finalizeError ??= Localization.Text("The GIF could not be made, the video is in the recordings folder.");
+                    }
+                }
+                // A name nobody chose must not replace a video that is already there.
+                string? kept = KeepRecording(written, target, recorded, saved && target == outputPath);
                 if (kept != null && saved) finalizeError = Localization.Text("The video could not take the chosen name. It is saved here:") + " " + kept;
             }
+            else if (gif is { } unused) { gif = null; await FinishGif(unused, default); DeleteQuietly(unused.WritingPath); }
         }
     }
+    private static async Task<bool> FinishGif(GifRecording picture, TimeSpan end)
+    {
+        try { return await picture.Finish(end); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException) { return false; }
+        finally { picture.Dispose(); }
+    }
+    private static void DeleteQuietly(string path) { try { File.Delete(path); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { /* An unfinished file is left behind. */ } }
     internal static string UnfinishedPath(string path) => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!,
         Path.GetFileNameWithoutExtension(path) + ".unfinished-" + Guid.NewGuid().ToString("N")[..8] + ".mp4");
     // Returns where the video still lies when it did not get the chosen name, otherwise null.
