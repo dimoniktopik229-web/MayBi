@@ -64,6 +64,6 @@ internal sealed partial class MayFinderPanels
     private static Button InlineAction(string icon,string caption,Action action)
     {
         var button=UI.Button(caption,action);button.Background=Brushes.Transparent;button.Margin=new(0);button.Padding=new(3);button.MinHeight=24;button.HorizontalContentAlignment=HorizontalAlignment.Left;
-        var row=new StackPanel{Orientation=Orientation.Horizontal};var symbol=Symbol(icon,13);symbol.Margin=new(0,0,6,0);row.Children.Add(symbol);var text=Text(caption,10);text.Margin=new(0);text.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(text);button.Content=row;return button;
+        var row=new StackPanel{Orientation=Orientation.Horizontal};var symbol=Symbol(icon,13);symbol.Margin=new(0,0,6,0);row.Children.Add(symbol);var text=Text(caption,11);text.Margin=new(0);text.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(text);button.Content=row;return button;
     }
 }

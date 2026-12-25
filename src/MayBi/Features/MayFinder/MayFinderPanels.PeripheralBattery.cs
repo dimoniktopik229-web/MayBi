@@ -50,7 +50,7 @@ internal sealed partial class MayFinderPanels
         var example = Text("", 11, true);
         fields.Children.Add(example);
         body.Children.Add(fields);
-        var status = Text("", 10, true);
+        var status = Text("", 11, true);
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         var save = BorderedAction("check", Localization.Text("Save battery reminder"), () =>
         {

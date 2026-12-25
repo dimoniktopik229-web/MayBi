@@ -38,8 +38,26 @@ internal static partial class LiquidGlass
         internal bool Occluded;
         internal Rect Local;
         internal bool Untransformed;
-        internal long Changed;
+        internal readonly LensTurns Turns=new();
         internal DispatcherTimer? Settle;
+    }
+
+    internal enum LensTurn{Now,Start,Wait}
+
+    // Whose turn it is to bend. The first picture of a panel is made at once, so it never opens without its glass.
+    // After that one picture at a time is made beside the interface thread, and not more often than the eye needs.
+    internal sealed class LensTurns
+    {
+        internal const int Pause=33;
+        private long started=long.MinValue/2;
+        internal bool Working {get;private set;}
+        internal LensTurn Next(bool picture,bool still,long now)
+        {
+            if(!picture||still)return LensTurn.Now;
+            if(Working||now-started<Pause)return LensTurn.Wait;
+            Working=true;started=now;return LensTurn.Start;
+        }
+        internal void Done()=>Working=false;
     }
 
     internal static bool Wanted(string surface)
@@ -171,19 +189,34 @@ internal static partial class LiquidGlass
         int strength=App.Current?.Settings?.LiquidGlassStrength??60;
         string key=$"{generation}|{backdrop.Key}|{area.X:0}|{area.Y:0}|{area.Width:0}|{area.Height:0}|{radius:0.#}|{strength}";
         if(known.Key==key&&known.Image!=null)return known.Image;
-        // While a panel grows or slides, the last picture is stretched and the new one is made once it rests.
-        long now=Environment.TickCount64;
-        bool moving=known.Image!=null&&now-known.Changed<160&&known.Key.StartsWith($"{generation}|{backdrop.Key}|",StringComparison.Ordinal);
-        known.Changed=now;
-        if(moving)
+        double corner=radius*pixelsPerDip,bend=strength/100.0;
+        switch(known.Turns.Next(known.Image!=null,pinnedDesktop!=null,Environment.TickCount64))
         {
-            known.Settle??=new DispatcherTimer(TimeSpan.FromMilliseconds(180),DispatcherPriority.Background,(_,_)=>{known.Settle?.Stop();surface.InvalidateVisual();},surface.Dispatcher);
-            known.Settle.Stop();known.Settle.Start();
-            return known.Image;
+            case LensTurn.Now:
+                known.Image=Bend(backdrop,area,corner,bend);known.Key=key;
+                break;
+            case LensTurn.Start:
+                // The last picture stays until the new one is ready; the repaint then asks for the place the panel is at by that time.
+                Follow(surface,known,backdrop,area,corner,bend,key);
+                break;
+            case LensTurn.Wait when !known.Turns.Working:
+                known.Settle??=new DispatcherTimer(TimeSpan.FromMilliseconds(LensTurns.Pause),DispatcherPriority.Render,(_,_)=>{known.Settle?.Stop();surface.InvalidateVisual();},surface.Dispatcher);
+                known.Settle.Stop();known.Settle.Start();
+                break;
         }
-        known.Key=key;
-        known.Image=Bend(backdrop,area,radius*pixelsPerDip,strength/100.0);
         return known.Image;
+    }
+
+    private static async void Follow(UIElement surface,Cached known,Backdrop backdrop,Rect area,double corner,double bend,string key)
+    {
+        try
+        {
+            var made=await Task.Run(()=>Bend(backdrop,area,corner,bend));
+            known.Image=made;known.Key=key;
+        }
+        catch(Exception ex){known.Key=key;App.Current?.Store?.Log(ex);}
+        finally{known.Turns.Done();}
+        surface.InvalidateVisual();
     }
 
     internal static int Generation=>generation;

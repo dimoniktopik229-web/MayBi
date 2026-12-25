@@ -18,7 +18,7 @@ internal sealed partial class MayFinderPanels
         Button? button=null;button=Button("",()=>click(button!));UI.Named(button,name);button.Background=selected?MayFinderAppearance.Tile:Brushes.Transparent;button.Padding=new(8,7,8,7);button.Margin=new(0,1,0,2);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         var row=new Grid();row.ColumnDefinitions.Add(new(){Width=new GridLength(20)});row.ColumnDefinitions.Add(new(){Width=new GridLength(9)});row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=new GridLength(17)});
         row.Children.Add(Symbol(icon,17));var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var title=Text(name,12);title.Margin=new(0);title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;title.FontWeight=FontWeights.Medium;labels.Children.Add(title);
-        if(detail.Length>0){var subtitle=Text(detail,10,true);subtitle.Margin=new(0,3,0,0);subtitle.TextWrapping=TextWrapping.NoWrap;subtitle.TextTrimming=TextTrimming.CharacterEllipsis;labels.Children.Add(subtitle);}Grid.SetColumn(labels,2);row.Children.Add(labels);var arrow=Symbol(selected?"check":"chevron-right",13);Grid.SetColumn(arrow,3);row.Children.Add(arrow);button.Content=row;button.ToolTip=name+(detail.Length>0?"\n"+detail:"");return button;
+        if(detail.Length>0){var subtitle=Text(detail,11,true);subtitle.Margin=new(0,3,0,0);subtitle.TextWrapping=TextWrapping.NoWrap;subtitle.TextTrimming=TextTrimming.CharacterEllipsis;labels.Children.Add(subtitle);}Grid.SetColumn(labels,2);row.Children.Add(labels);var arrow=Symbol(selected?"check":"chevron-right",13);Grid.SetColumn(arrow,3);row.Children.Add(arrow);button.Content=row;button.ToolTip=name+(detail.Length>0?"\n"+detail:"");return button;
     }
     private static (Grid View,TextBox Input) SearchField(string caption)
     {
@@ -41,7 +41,7 @@ internal sealed partial class MayFinderPanels
     }
     private void Wifi(Panel p)
     {
-        var overview=new StackPanel();var networksPage=new StackPanel();var wired=new StackPanel();var current=new StackPanel();var list=new StackPanel();var status=Text("",10,true);MayFinderWireless[] items=[];bool scanned=false,radioEnabled=false;
+        var overview=new StackPanel();var networksPage=new StackPanel();var wired=new StackPanel();var current=new StackPanel();var list=new StackPanel();var status=Text("",11,true);MayFinderWireless[] items=[];bool scanned=false,radioEnabled=false;
         var toolbar=new Grid{Margin=new(0,0,0,5)};toolbar.ColumnDefinitions.Add(new());toolbar.ColumnDefinitions.Add(new(){Width=GridLength.Auto});var search=SearchField("Find network");toolbar.Children.Add(search.View);
         Button? refresh=null;refresh=Icons.Button("reset","Refresh networks",()=>Refresh(),false,30);refresh.Margin=new(5,0,0,0);refresh.Background=Brushes.Transparent;refresh.Content=Symbol("reset",15);Grid.SetColumn(refresh,1);toolbar.Children.Add(refresh);
         Action<bool>? select=null;
@@ -56,7 +56,7 @@ internal sealed partial class MayFinderPanels
             current.Children.Clear();var connected=items.FirstOrDefault(item=>item.Connected);
             if(connected==null){current.Children.Add(Text(radioEnabled?"Wi-Fi не подключён":"Wi-Fi выключен",11,true));return;}
             var card=new StackPanel();card.Children.Add(DeviceRow("wifi",connected.Name,"Подключено"+(connected.Band.Length>0?" · "+connected.Band:""),true,anchor=>WifiDetails(anchor,connected,Refresh)));
-            var signal=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(5,3,4,3)};signal.Children.Add(Symbol("wifi",12));var strength=Text(connected.Bars>=4?"Сильный сигнал":connected.Bars>=2?"Средний сигнал":"Слабый сигнал",10,true);strength.Margin=new(5,0,8,0);signal.Children.Add(strength);signal.Children.Add(Symbol("lock",12));var security=Text(connected.Security,10,true);security.Margin=new(5,0,0,0);signal.Children.Add(security);card.Children.Add(signal);
+            var signal=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(5,3,4,3)};signal.Children.Add(Symbol("wifi",12));var strength=Text(connected.Bars>=4?"Сильный сигнал":connected.Bars>=2?"Средний сигнал":"Слабый сигнал",11,true);strength.Margin=new(5,0,8,0);signal.Children.Add(strength);signal.Children.Add(Symbol("lock",12));var security=Text(connected.Security,11,true);security.Margin=new(5,0,0,0);signal.Children.Add(security);card.Children.Add(signal);
             var details=InlineAction("info","Детали сети",()=>{});details.Click+=(_,_)=>WifiDetails(details,connected,Refresh);card.Children.Add(details);current.Children.Add(Card(card));
         }
         void Refresh()
@@ -71,7 +71,7 @@ internal sealed partial class MayFinderPanels
         {
             wired.Children.Clear();foreach(var connection in connections.Where(value=>value.Kind!="Wi-Fi"))
             {
-                var body=new StackPanel();var heading=new Grid{Margin=new(1,1,1,5)};heading.ColumnDefinitions.Add(new(){Width=new GridLength(21)});heading.ColumnDefinitions.Add(new());heading.Children.Add(Symbol("ethernet",15));var labels=new StackPanel();var name=Text(connection.Name,12);name.FontWeight=FontWeights.SemiBold;name.Margin=new(0);labels.Children.Add(name);var state=Text("Подключён",10,true);state.Margin=new(0,3,0,0);labels.Children.Add(state);Grid.SetColumn(labels,1);heading.Children.Add(labels);body.Children.Add(heading);
+                var body=new StackPanel();var heading=new Grid{Margin=new(1,1,1,5)};heading.ColumnDefinitions.Add(new(){Width=new GridLength(21)});heading.ColumnDefinitions.Add(new());heading.Children.Add(Symbol("ethernet",15));var labels=new StackPanel();var name=Text(connection.Name,12);name.FontWeight=FontWeights.SemiBold;name.Margin=new(0);labels.Children.Add(name);var state=Text("Подключён",11,true);state.Margin=new(0,3,0,0);labels.Children.Add(state);Grid.SetColumn(labels,1);heading.Children.Add(labels);body.Children.Add(heading);
                 var ip=new Grid();ip.ColumnDefinitions.Add(new());ip.ColumnDefinitions.Add(new(){Width=GridLength.Auto});var address=Text(connection.Address,11,true);address.FontFamily=new FontFamily("Consolas");address.Margin=new(3,0,0,0);address.VerticalAlignment=VerticalAlignment.Center;ip.Children.Add(address);
                 var copy=InlineAction("copy","Копировать IP",()=>{if(system.Diagnostics){status.Text="Диагностика: копирование отключено";return;}try{system.Write(()=>Clipboard.SetText(connection.Address));status.Text="IP-адрес скопирован";}catch(Exception error){status.Text=error.Message;}});Grid.SetColumn(copy,1);ip.Children.Add(copy);body.Children.Add(ip);wired.Children.Add(Card(body));
             }
@@ -96,11 +96,11 @@ internal sealed partial class MayFinderPanels
             catch(OperationCanceledException){}catch(Exception){if(!cancellation.IsCancellationRequested&&!pane.IsClosed)status.Text=Localization.Text("Could not change the Wi-Fi connection.");}
             finally{password?.Clear();if(!cancellation.IsCancellationRequested&&!pane.IsClosed)action.IsEnabled=true;}
         };
-        body.Children.Add(action);if(!item.Connected&&!item.CanConnect)body.Children.Add(Text("Для этой сети нужен профиль проверки подлинности Windows.",10,true));body.Children.Add(status);OpenNeighbour(anchor,item.Name,body);
+        body.Children.Add(action);if(!item.Connected&&!item.CanConnect)body.Children.Add(Text("Для этой сети нужен профиль проверки подлинности Windows.",11,true));body.Children.Add(status);OpenNeighbour(anchor,item.Name,body);
     }
     private void Bluetooth(Panel p)
     {
-        var overview=new StackPanel();var devicesPage=new StackPanel();var overviewList=new StackPanel();var saved=new StackPanel();var nearby=new StackPanel();var status=Text("",10,true);var count=Text("",10,true);bool looking=false,radioEnabled=false,readDevices=false,loading=false;
+        var overview=new StackPanel();var devicesPage=new StackPanel();var overviewList=new StackPanel();var saved=new StackPanel();var nearby=new StackPanel();var status=Text("",11,true);var count=Text("",11,true);bool looking=false,radioEnabled=false,readDevices=false,loading=false;
         void Detail(FrameworkElement anchor,MayFinderBluetooth item)
         {
             var body=new StackPanel();var stateText=Text(item.State,12);body.Children.Add(stateText);var resultText=Text("",11,true);bool stillPresent=true;

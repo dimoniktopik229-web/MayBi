@@ -8,11 +8,11 @@ using System.Windows.Media.Imaging;
 
 namespace MayBi;
 
-// Renders every monitoring panel and the left capsule to PNG files from an isolated profile,
+// Renders every capsule panel and the left capsule to PNG files from an isolated profile,
 // so a design can be compared with its mockup: --diagnostics <dir> --isolated-diagnostics --monitoring-panels-preview-only
 internal static class MonitoringPanelPreviewDiagnostics
 {
-    internal static readonly string[] Panels=["widgets","widget-network","widget-ram","widget-cpu","widget-gpu","widget-disk-activity","widget-disk","tools-pc-health"];
+    internal static readonly string[] Panels=["widgets","widget-network","widget-ram","widget-cpu","widget-gpu","widget-disk-activity","widget-disk","tools-pc-health","control","sound","microphone","wifi","bluetooth","display","focus","windows","desktop","language"];
     internal static async Task Run(App app,string directory,Action<string,bool> check)
     {
         if(!Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--isolated-diagnostics"))throw new InvalidOperationException("Monitoring previews require an isolated synthetic profile.");

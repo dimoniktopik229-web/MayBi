@@ -28,7 +28,7 @@ public sealed partial class OverlayWindow
     private Button? peekPlay;
     private Border? peekCover;
     private readonly Slider seekSlider=new(){Minimum=0,Maximum=1,TickFrequency=.001,SmallChange=.01,LargeChange=.05,IsMoveToPointEnabled=true,Height=24,Margin=new(0)};
-    private readonly TextBlock elapsed=UI.Caption("0:00",10,UI.Muted),duration=UI.Caption("0:00",10,UI.Muted);
+    private readonly TextBlock elapsed=UI.Caption("0:00",11,UI.Muted),duration=UI.Caption("0:00",11,UI.Muted);
     private readonly DispatcherTimer hoverDelay=new(){Interval=TimeSpan.FromMilliseconds(180)},leaveDelay=new(){Interval=TimeSpan.FromMilliseconds(300)},seekDelay=new(){Interval=TimeSpan.FromMilliseconds(140)};
     // Keep enough transparent host space for every contour state, including
     // pages that grow beyond the saved manual panel height.
@@ -298,7 +298,7 @@ public sealed partial class OverlayWindow
         var searchRow=new Grid();searchRow.ColumnDefinitions.Add(new(){Width=GridLength.Auto});searchRow.ColumnDefinitions.Add(new());searchRow.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         var searchIcon=Icons.Create("search",15,UI.Muted);searchIcon.Margin=new(0,0,8,0);searchRow.Children.Add(searchIcon);
         var searchLabel=UI.Caption("Search commands",12);searchLabel.SetResourceReference(TextBlock.ForegroundProperty,"ControlText");Grid.SetColumn(searchLabel,1);searchRow.Children.Add(searchLabel);
-        var keys=UI.Caption("Ctrl+K",10,UI.Muted);keys.Margin=new(8,0,0,0);Grid.SetColumn(keys,2);searchRow.Children.Add(keys);search.Content=searchRow;launch.Children.Add(search);
+        var keys=UI.Caption("Ctrl+K",11,UI.Muted);keys.Margin=new(8,0,0,0);Grid.SetColumn(keys,2);searchRow.Children.Add(keys);search.Content=searchRow;launch.Children.Add(search);
         var shortcuts=new WrapPanel();KeyboardNavigation.SetDirectionalNavigation(shortcuts,KeyboardNavigationMode.Cycle);launch.Children.Add(shortcuts);
         foreach(var shortcut in app.Settings.Shortcuts)
         {

@@ -12,11 +12,11 @@ internal sealed class AssistantVoiceView : UserControl
     private readonly App app;
     private readonly AssistantRuntime ai;
     private readonly AssistantOrb orb=new(){Width=140,Height=140};
-    private readonly TextBlock phase=UI.Caption("Ready to talk",12,UI.Muted),caption=UI.Caption("Speak naturally. May Ai will reply.",17),heard=UI.Caption("",11,UI.Muted),error=UI.Caption("",10,UI.Muted);
+    private readonly TextBlock phase=UI.Caption("Ready to talk",12,UI.Muted),caption=UI.Caption("Speak naturally. May Ai will reply.",17),heard=UI.Caption("",11,UI.Muted),error=UI.Caption("",11,UI.Muted);
     private readonly Ellipse halo=new(){Width=172,Height=172,Stroke=UI.Brush("#849FBE"),StrokeThickness=1.2,Opacity=.18,IsHitTestVisible=false};
     private readonly ScaleTransform pulse=new(1,1);
     private readonly TextBlock connection;
-    private readonly TextBlock privacy=UI.Caption("Your microphone stays off until you start.",10,UI.Muted);
+    private readonly TextBlock privacy=UI.Caption("Your microphone stays off until you start.",11,UI.Muted);
     private readonly Button primary;
     private readonly Grid layout=new(),details=new(),stage=new(){Margin=new(0,8,0,6)};
     private readonly StackPanel controls=new();

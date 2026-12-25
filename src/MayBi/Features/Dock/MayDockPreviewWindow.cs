@@ -155,7 +155,7 @@ internal sealed class MayDockPreviewWindow:StableWindow,IDisposable
     {
         var fallback=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
         fallback.Children.Add(Icons.Create("screen",23,MayFinderAppearance.Muted));
-        var unavailable=UI.Caption("Preview unavailable",10,MayFinderAppearance.Muted);unavailable.Margin=new(0,5,0,0);fallback.Children.Add(unavailable);
+        var unavailable=UI.Caption("Preview unavailable",11,MayFinderAppearance.Muted);unavailable.Margin=new(0,5,0,0);fallback.Children.Add(unavailable);
         // Live pictures come from Windows with square corners, so the ring stays outside of them.
         var preview=new Border{Width=picture.Width,Height=picture.Height,Background=PreviewMaterial,Child=sampleBody??fallback,ClipToBounds=true};
         var outline=new Border{Width=picture.Width+Ring*2,Height=picture.Height+Ring*2,Padding=new(Ring),CornerRadius=new(Ring+1),Background=Brushes.Transparent,Child=preview,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
@@ -208,7 +208,7 @@ internal sealed class MayDockPreviewWindow:StableWindow,IDisposable
         button.Loaded+=async(_,_)=>{try{var image=await AppIconCache.GetAsync(window.Shortcut,64);if(image!=null&&button.IsLoaded){icon.Children.Clear();icon.Children.Add(new Image{Source=image,Width=icon.Width,Height=icon.Height});}}catch{}};
         if(coordinator.Headless)
         {
-            var mock=new StackPanel{Margin=new(10)};mock.Children.Add(UI.Caption("Synthetic preview",10,MayFinderAppearance.Ink));
+            var mock=new StackPanel{Margin=new(10)};mock.Children.Add(UI.Caption("Synthetic preview",11,MayFinderAppearance.Ink));
             foreach(double fraction in new[]{.6,.85,.45})mock.Children.Add(new Border{Height=6,Width=picture.Width*fraction,HorizontalAlignment=HorizontalAlignment.Left,Background=MayFinderAppearance.Muted,CornerRadius=new(3),Margin=new(0,9,0,0)});
             preview.Child=mock;
         }

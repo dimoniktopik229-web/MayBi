@@ -27,7 +27,7 @@ internal static class IslandPages
     {
         var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
         var heading=UI.Heading(title,15);heading.FontWeight=FontWeights.SemiBold;heading.TextWrapping=TextWrapping.NoWrap;heading.TextTrimming=TextTrimming.CharacterEllipsis;text.Children.Add(heading);
-        if(!string.IsNullOrEmpty(detail)){var line=UI.Text(detail,10.5,UI.Muted);line.Margin=new(0,1,0,0);text.Children.Add(line);}
+        if(!string.IsNullOrEmpty(detail)){var line=UI.Text(detail,11,UI.Muted);line.Margin=new(0,1,0,0);text.Children.Add(line);}
         var row=new Grid{MinHeight=32,Margin=new(0,0,0,10)};row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         row.Children.Add(text);
         if(actions.Length>0)

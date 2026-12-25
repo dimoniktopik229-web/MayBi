@@ -16,10 +16,10 @@ internal sealed partial class MayFinderPanels
     internal void SetAudioPickerFixture(string[]? names){if(!system.Diagnostics)throw new InvalidOperationException("Audio picker fixtures require isolated diagnostics.");audioPickerFixture=names;}
     private void Audio(Panel root,bool microphone)
     {
-        var overview=new StackPanel();var outputs=new StackPanel();var applications=new StackPanel();var status=Text("Загрузка устройств…",10,true);
+        var overview=new StackPanel();var outputs=new StackPanel();var applications=new StackPanel();var status=Text("Загрузка устройств…",11,true);
         if(microphone)LocalTabs(root,"Устройства",overview,outputs);else SegmentedTabs(root,("Обзор",overview,null),("Приложения",applications,null),("Выходы",outputs,null));
         var master=new StackPanel();var balance=new StackPanel();var meter=new StackPanel();overview.Children.Add(master);
-        var picker=MayFinderDevicePicker.Create(microphone?"Input device":"Output device");picker.Margin=new(0,3,0,8);overview.Children.Add(Text(microphone?"Устройство ввода":"Выход по умолчанию",10,true));overview.Children.Add(picker);
+        var picker=MayFinderDevicePicker.Create(microphone?"Input device":"Output device");picker.Margin=new(0,3,0,8);overview.Children.Add(Text(microphone?"Устройство ввода":"Выход по умолчанию",11,true));overview.Children.Add(picker);
         var details=new StackPanel();overview.Children.Add(balance);overview.Children.Add(details);overview.Children.Add(meter);root.Children.Add(status);Endpoint[] endpoints=[];bool initializing=true;int selectedRequest=0;
         Endpoint[] Read()
         {
@@ -72,14 +72,14 @@ internal sealed partial class MayFinderPanels
             if(microphone)meter.Children.Add(BorderedAction("check","Использовать по умолчанию",()=>Default(endpoint)));
             if(endpoint.Balance is double initial)
             {
-                var body=new StackPanel();var heading=new Grid();heading.ColumnDefinitions.Add(new());heading.ColumnDefinitions.Add(new(){Width=GridLength.Auto});heading.Children.Add(Text("Баланс · слева / справа",11));var percent=Text("",10,true);Grid.SetColumn(percent,1);heading.Children.Add(percent);body.Children.Add(heading);
+                var body=new StackPanel();var heading=new Grid();heading.ColumnDefinitions.Add(new());heading.ColumnDefinitions.Add(new(){Width=GridLength.Auto});heading.Children.Add(Text("Баланс · слева / справа",11));var percent=Text("",11,true);Grid.SetColumn(percent,1);heading.Children.Add(percent);body.Children.Add(heading);
                 Slider? slider=null;
                 void WriteBalance(double position)
                 {
                     if(Write(endpoint,device=>{var channels=device.AudioEndpointVolume.Channels;if(channels.Count<2)throw new InvalidOperationException("Устройство больше не предоставляет два канала.");var levels=MayFinderAudioConfiguration.BalanceLevels(Math.Max(channels[0].VolumeLevelScalar,channels[1].VolumeLevelScalar),position);channels[0].VolumeLevelScalar=levels.Left;channels[1].VolumeLevelScalar=levels.Right;})){endpoint=endpoint with{Balance=position};Remember(endpoint);}
                     else if(slider!=null)slider.Value=endpoint.Balance??50;
                 }
-                slider=ControlSlider(initial,WriteBalance,percent);UI.Named(slider,"Баланс левого и правого каналов");body.Children.Add(slider);var labels=new Grid();labels.ColumnDefinitions.Add(new());labels.ColumnDefinitions.Add(new(){Width=GridLength.Auto});labels.ColumnDefinitions.Add(new());labels.Children.Add(Text("Л",10,true));var center=UI.CaptionButton("Center",()=>{slider.Value=50;WriteBalance(50);});center.Content=Localization.Text("Center");center.Background=Brushes.Transparent;center.Margin=new(0);center.Padding=new(3);center.MinHeight=20;Grid.SetColumn(center,1);labels.Children.Add(center);var right=Text("П",10,true);right.HorizontalAlignment=HorizontalAlignment.Right;Grid.SetColumn(right,2);labels.Children.Add(right);body.Children.Add(labels);balance.Children.Add(Card(body));
+                slider=ControlSlider(initial,WriteBalance,percent);UI.Named(slider,"Баланс левого и правого каналов");body.Children.Add(slider);var labels=new Grid();labels.ColumnDefinitions.Add(new());labels.ColumnDefinitions.Add(new(){Width=GridLength.Auto});labels.ColumnDefinitions.Add(new());labels.Children.Add(Text("Л",11,true));var center=UI.CaptionButton("Center",()=>{slider.Value=50;WriteBalance(50);});center.Content=Localization.Text("Center");center.Background=Brushes.Transparent;center.Margin=new(0);center.Padding=new(3);center.MinHeight=20;Grid.SetColumn(center,1);labels.Children.Add(center);var right=Text("П",11,true);right.HorizontalAlignment=HorizontalAlignment.Right;Grid.SetColumn(right,2);labels.Children.Add(right);body.Children.Add(labels);balance.Children.Add(Card(body));
             }
             else balance.Children.Add(Text(endpoint.Channels==1?"Один канал · баланс недоступен":"Устройство не предоставляет регулировку баланса",11,true));
             details.Children.Add(Text("Чтение формата устройства…",11,true));
@@ -107,7 +107,7 @@ internal sealed partial class MayFinderPanels
             last=snapshot;rows.Children.Clear();foreach(var item in snapshot.Apps)
             {
                 var body=new StackPanel();var heading=new Grid();heading.ColumnDefinitions.Add(new());heading.ColumnDefinitions.Add(new(){Width=GridLength.Auto});heading.ColumnDefinitions.Add(new(){Width=new GridLength(27)});
-                var name=Text(item.Name=="System sounds"?Localization.Text("System sounds"):item.Name,11);name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;heading.Children.Add(name);var value=Text("",10,true);Grid.SetColumn(value,1);heading.Children.Add(value);bool muted=item.Muted;
+                var name=Text(item.Name=="System sounds"?Localization.Text("System sounds"):item.Name,11);name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;heading.Children.Add(name);var value=Text("",11,true);Grid.SetColumn(value,1);heading.Children.Add(value);bool muted=item.Muted;
                 var mute=UI.CaptionButton("Mute",()=>{});mute.Width=25;mute.Height=25;mute.MinHeight=0;mute.Padding=new(5);mute.Margin=new(2,0,0,0);mute.Background=Brushes.Transparent;mute.Content=Symbol(muted?"muted":"volume",14);Grid.SetColumn(mute,2);heading.Children.Add(mute);
                 mute.Click+=(_,_)=>{if(system.Diagnostics){status.Text="Диагностика: изменения отключены";return;}string? error=null;system.Write(()=>error=new AudioMixer().Set(item.Target,null,!muted));status.Text=error??"Звук приложения изменён";if(error==null){muted=!muted;mute.Content=Symbol(muted?"muted":"volume",14);}};body.Children.Add(heading);
                 var slider=ControlSlider(item.Volume*100,level=>{if(system.Diagnostics){status.Text="Диагностика: изменения отключены";return;}string? error=null;system.Write(()=>error=new AudioMixer().Set(item.Target,level/100,null));status.Text=error??"Громкость приложения изменена";},value);UI.Named(slider,"Громкость приложения · "+item.Name);body.Children.Add(slider);rows.Children.Add(Card(body));
@@ -122,7 +122,7 @@ internal sealed partial class MayFinderPanels
     }
     private void MicrophoneMeter(Panel panel,Endpoint endpoint,TextBlock status)
     {
-        var meter=new ProgressBar{Minimum=0,Maximum=100,Height=7,Margin=new(0,6,0,6)};var meterStatus=Text("Проверка уровня не запущена",10,true);
+        var meter=new ProgressBar{Minimum=0,Maximum=100,Height=7,Margin=new(0,6,0,6)};var meterStatus=Text("Проверка уровня не запущена",11,true);
         meter.Resources["MayFinderMeterTrack"]=Accessibility.HighContrast?SystemColors.ControlBrush:MayFinderAppearance.Tile;meter.Resources["MayFinderMeterFill"]=MayFinderAppearance.Ink;
         meter.Template=XamlTemplates.Control("""
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="ProgressBar">

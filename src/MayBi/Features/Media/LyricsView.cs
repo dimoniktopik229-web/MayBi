@@ -20,7 +20,7 @@ internal sealed class LyricsView : Grid
     internal static string StatusText(string status)=>string.Join(" · ",status.Split(" · ").Select(Localization.Text));
     private readonly App app;
     private readonly Settings settings;
-    private readonly TextBlock previous=UI.Text(Localization.Text(""),11,UI.Muted),current=UI.Text(Localization.Text(""),18),next=UI.Text(Localization.Text(""),12,UI.Muted),credit=UI.Text(Localization.Text(""),9,UI.Muted),highlight=UI.Text(Localization.Text(""),18);
+    private readonly TextBlock previous=UI.Text(Localization.Text(""),11,UI.Muted),current=UI.Text(Localization.Text(""),18),next=UI.Text(Localization.Text(""),12,UI.Muted),credit=UI.Text(Localization.Text(""),11,UI.Muted),highlight=UI.Text(Localization.Text(""),18);
     private readonly Grid line=new(){MinHeight=42,ClipToBounds=true};
     private readonly Run activeText=new();
     // Rows already sung stay lit in full while the sweep moves along the row being sung.
