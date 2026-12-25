@@ -22,7 +22,7 @@ internal sealed partial class AssistantProviderSettings
     private static FrameworkElement Tile(string identity,string hue,string glyph)
     {
         var icon=Icons.Create(glyph,16,Brushes.White);
-        var tile=SettingsBadgeArt.Badge(identity,hue,SettingsBadgeArt.OutlineOf(icon),icon);
+        var tile=SettingsBadgeArt.Badge(identity,SettingsRowGlyphs.ByRow.TryGetValue(identity,out var drawn)?drawn.Hue:hue,SettingsBadgeArt.OutlineOf(icon),icon);
         tile.VerticalAlignment=VerticalAlignment.Center;tile.HorizontalAlignment=HorizontalAlignment.Left;
         return tile;
     }

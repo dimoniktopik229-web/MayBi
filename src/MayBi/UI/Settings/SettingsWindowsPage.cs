@@ -102,8 +102,7 @@ public sealed partial class SettingsWindow
             CardRow("Allow hiding","Hidden after Apply, once the shortcut that brings it back works.",item("windowsTaskbars")),
             CardRow(RowLayout(recovery,keys,pills:true)),
             CardRow("Hide or show now","",toggle),
-            CardRow("Keep clear of Windows taskbar","MayDock stands above it while it is visible.",item("dockTaskbar")),
-            supplements["windowsTaskbarKey"]
+            CardRow("Keep clear of Windows taskbar","MayDock stands above it while it is visible.",item("dockTaskbar"))
         };
         if(supplements.TryGetValue("dockTaskbar",out var dock)){dock.Margin=new(RowTextInset+2,0,0,6);rows.Add(dock);}
         var hide=PageCard("Hide the Windows taskbar¦win",rows.ToArray());
@@ -200,9 +199,10 @@ public sealed partial class SettingsWindow
     private StackPanel WindowsExplorerTab(Func<string,Control> item,Func<string,Button> act,Dictionary<string,FrameworkElement> supplements)
     {
         var details=supplements["explorerReplacement"];details.Margin=new(RowTextInset,0,0,0);
+        var back=act("explorerReplacementRestore");back.Content=UI.Caption("Restore¦win",13);
         return WindowsView("Windows File Explorer",PageCard("Windows File Explorer",
             CardRow("Use the selected file manager in Windows","Open folders, drives and Win+E with the selected file manager.",item("explorerReplacement")),
             details,
-            CardRow("Restore Windows File Explorer","Return folder opening and Win+E to their previous Windows handlers.",act("explorerReplacementRestore"))));
+            CardRow("Restore Windows File Explorer","Return folder opening and Win+E to their previous Windows handlers.",back)));
     }
 }

@@ -55,14 +55,15 @@ internal static class SettingsBadgeArt
         ["more"]=("#A3A3AA","#6C6C72"),["scale"]=("#F4AB8C","#AE7359"),["transparency"]=("#88C6FF","#5689B8"),["density"]=("#9ACF88","#659056"),
         ["wheel"]=("#CFABFF","#9073B8"),["color"]=("#FF88AB","#B85673"),["indigo"]=("#8C8CFF","#4A44C8"),
         // The flat tiles of the five sounds of v3-27.
+        ["mk-blue"]=("#79A8FF","#3F68C4"),["mk-teal"]=("#6AD4DE","#2F8C99"),["mk-pink"]=("#FF97AE","#C0506F"),["mk-amber"]=("#FFCB6B","#C48A2C"),["mk-violet"]=("#BE9BFF","#7A56BE"),["mk-green"]=("#80DC9C","#3F9A5C"),["mk-orange"]=("#FFAE74","#C46E34"),["mk-red"]=("#FF8F86","#BF4C47"),["mk-sky"]=("#84C8FF","#3E80BE"),["mk-indigo"]=("#8C8CFF","#4A44C8"),["mk-grey"]=("#A9A9B0","#66666E"),
         ["snd-blue"]=("#5A7BFF","#5A7BFF"),["snd-green"]=("#1F9D57","#1F9D57"),["snd-orange"]=("#D98A2B","#D98A2B"),["snd-purple"]=("#8A4FD0","#8A4FD0"),["snd-teal"]=("#2B9FB4","#2B9FB4")
     };
 
     // Rows whose picture stays but whose colour the mockups name (v3-3).
     private static readonly Dictionary<string,string> Recolored=new(StringComparer.Ordinal)
     {
-        ["Dragging files to the island"]="indicator",["Gestures on the album cover"]="background",["Allow hiding"]="size",["Shortcut to bring it back"]="magnify",["Hide or show now"]="background",["Keep clear of Windows taskbar"]="indicator",["Restore Windows taskbars"]="more",["Restore the menu and Start"]="more",["Restore the volume window"]="more",["Restore the Windows apps"]="more",["Restore the Windows look"]="more",["Use the selected file manager in Windows"]="size",["Restore Windows File Explorer"]="more",
-        ["Economy mode"]="indicator",["Interface rendering"]="more"
+        ["Dragging files to the island"]="indicator",["Gestures on the album cover"]="background",["Restore Windows taskbars"]="more",["Restore the menu and Start"]="more",["Restore the volume window"]="more",["Restore the Windows apps"]="more",["Restore the Windows look"]="more",["Use the selected file manager in Windows"]="size",["Restore Windows File Explorer"]="more",
+        
     };
     internal static string? HueOf(string identity)=>Recolored.TryGetValue(identity,out var colour)?colour:Named.TryGetValue(identity,out var own)?own.Hue:SettingsRowGlyphs.ByRow.TryGetValue(identity,out var row)?row.Hue:null;
 
