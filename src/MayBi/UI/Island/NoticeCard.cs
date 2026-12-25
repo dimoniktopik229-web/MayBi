@@ -102,21 +102,24 @@ internal sealed class NoticeCard
     private readonly TextBlock time,moreText;
     private readonly Button close;
     private readonly bool line;
+    // A picture and one button on the same row, as "GIF copied" on mockup mk42-gif.
+    private readonly bool picture;
+    internal const double PictureBody=392;
     private bool open;
     internal Border Root {get;}
-    internal double Width=>line?LineBody:Body;
+    internal double Width=>picture?PictureBody:line?LineBody:Body;
     internal event Action? Activated;
 
     internal NoticeCard(InternalNotice notice,string look,bool hideText,IReadOnlyList<NoticeButton> buttons,double side,Action dismiss)
     {
         var (tint,icon)=NoticeLook.For(notice);var (headline,detail)=NoticeLook.Words(notice);
         if(hideText)detail=Localization.Text("New notification");
-        line=look==NoticeLook.Line;
-        var row=new Grid{MinHeight=line?LineFace:44};
+        picture=notice.Kind=="gif";line=!picture&&look==NoticeLook.Line;
+        var row=new Grid{MinHeight=line?LineFace:picture?30:44};
         row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-        var face=Face(notice,tint,icon,line?LineFace:FaceSize);face.Margin=new(0,0,line?9:12,0);face.VerticalAlignment=line?VerticalAlignment.Center:VerticalAlignment.Top;row.Children.Add(face);
-        var title=IslandNoticeStyle.Text(headline,line?13:14.5);title.TextWrapping=TextWrapping.NoWrap;
-        body=IslandNoticeStyle.Text(detail,line?13:12.5,true);body.FontWeight=FontWeights.Normal;
+        var face=Face(notice,tint,icon,line?LineFace:FaceSize);face.Margin=new(0,0,line?9:12,0);face.VerticalAlignment=line||picture?VerticalAlignment.Center:VerticalAlignment.Top;row.Children.Add(face);
+        var title=IslandNoticeStyle.Text(headline,line||picture?13:14.5);title.TextWrapping=TextWrapping.NoWrap;
+        body=IslandNoticeStyle.Text(detail,line?13:picture?11.5:12.5,true);body.FontWeight=FontWeights.Normal;
         body.LineHeight=17*Accessibility.TextScale;body.Visibility=detail.Length>0?Visibility.Visible:Visibility.Collapsed;
         if(line)
         {
@@ -137,8 +140,19 @@ internal sealed class NoticeCard
         if(!line)corner.Children.Add(time);corner.Children.Add(more);corner.Children.Add(close);
         foreach(FrameworkElement part in corner.Children)part.HorizontalAlignment=HorizontalAlignment.Right;
         Grid.SetColumn(corner,2);row.Children.Add(corner);
-        var content=new StackPanel{Margin=new(side+(line?9:14),line?7:14,side+(line?12:16),line?7:14)};content.Children.Add(row);
-        if(buttons.Count>0)
+        if(picture)
+        {
+            corner.VerticalAlignment=VerticalAlignment.Center;corner.Children.Remove(time);
+            row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+            foreach(var action in buttons)
+            {
+                var button=ActionButton(action,tint);button.Height=30;button.MinHeight=0;button.Tag=new CornerRadius(15);button.Padding=new(14,0,14,0);button.Margin=new(10,0,0,0);button.FontSize=12;button.VerticalAlignment=VerticalAlignment.Center;
+                if(!Accessibility.HighContrast)button.Background=UI.Brush("#24FFFFFF");
+                Grid.SetColumn(button,3);row.Children.Add(button);
+            }
+        }
+        var content=new StackPanel{Margin=new(side+(line?9:14),line?7:picture?9:14,side+(line?12:picture?14:16),line?7:picture?9:14)};content.Children.Add(row);
+        if(buttons.Count>0&&!picture)
         {
             var actions=new Grid{Margin=new(0,line?10:14,0,line?3:0)};
             for(int i=0;i<buttons.Count;i++)
@@ -150,7 +164,7 @@ internal sealed class NoticeCard
             content.Children.Add(actions);
             if(line){actions.Visibility=Visibility.Collapsed;unfold=actions;}
         }
-        Root=new Border{Child=content,Cursor=Cursors.Hand,Background=look==NoticeLook.Glow&&!Accessibility.HighContrast?NoticeLook.Light(tint):Brushes.Transparent};
+        Root=new Border{Child=content,Cursor=Cursors.Hand,Background=look==NoticeLook.Glow&&!picture&&!Accessibility.HighContrast?NoticeLook.Light(tint):Brushes.Transparent};
         AutomationProperties.SetName(Root,NotificationCenterText.Kind(notice)+": "+headline);
         Root.MouseLeftButtonUp+=(_,e)=>{if(e.OriginalSource is DependencyObject source&&Inside<Button>(source))return;e.Handled=true;Activated?.Invoke();};
         Root.MouseEnter+=(_,_)=>Unfold(true);Root.MouseLeave+=(_,_)=>Unfold(false);
@@ -187,8 +201,25 @@ internal sealed class NoticeCard
         return button;
     }
 
+    // The first picture of the file, 47 by 29 as on the mockup.
+    private static FrameworkElement Thumbnail(string? path)
+    {
+        var tile=new Border{Width=47,Height=29,CornerRadius=new(8),Background=UI.Brush("#1FFFFFFF")};
+        try
+        {
+            if(path!=null&&File.Exists(path))
+            {
+                using var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
+                var image=new System.Windows.Media.Imaging.BitmapImage();image.BeginInit();image.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;image.DecodePixelHeight=87;image.StreamSource=file;image.EndInit();image.Freeze();
+                tile.Background=new ImageBrush(image){Stretch=Stretch.UniformToFill};
+            }
+        }
+        catch(Exception error) when(error is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException or System.Runtime.InteropServices.COMException){/* A plain tile stays. */}
+        return tile;
+    }
     private static FrameworkElement Face(InternalNotice notice,Color tint,string? icon,double size)
     {
+        if(notice.Kind=="gif")return Thumbnail(notice.Files?.FirstOrDefault());
         if(icon!=null)
         {
             var sign=Icons.Create(icon,size*.5,new SolidColorBrush(tint));sign.HorizontalAlignment=HorizontalAlignment.Center;sign.VerticalAlignment=VerticalAlignment.Center;

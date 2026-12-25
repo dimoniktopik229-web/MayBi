@@ -113,6 +113,7 @@ public sealed partial class OverlayWindow
                 return[new("Remind me later",()=>{if(!app.Notifications.SnoozeCurrent(revision,15,DateTimeOffset.UtcNow))CloseBanner(true);},false),Do("Done",true)];
             case "downloads" when notice.Files is {Length:>0} files&&System.IO.File.Exists(files[0]):
                 return[Do("Show in folder",false,()=>RevealNoticeFile(files[0])),Do("Open",true,()=>OpenNoticeFile(files[0]))];
+            case "gif" when notice.Files is {Length:>0} files:return[Do("Folder",false,()=>RevealNoticeFile(files[0]))];
             case "updates":
                 void Updates()=>app.ShowSettings("Updates");
                 if(subject=="available")return[Do("What's new",false,Updates),Do("Install update",true,Updates)];

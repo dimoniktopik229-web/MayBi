@@ -7,6 +7,9 @@ public sealed partial class Settings
     public int CaptureQuality { get; set; } = 85;
     public int CaptureBitrateMbps { get; set; } // Zero uses quality-based variable bitrate.
     public string CaptureCodec { get; set; } = "H264";
+    // What a recording becomes: "Mp4" or "Gif". A GIF has its own rate: 10, 15 or 24.
+    public string CaptureFormat { get; set; } = "Mp4";
+    public int CaptureGifFps { get; set; } = 15;
     public string CaptureSystemEndpoint { get; set; } = "";
     public string CaptureMicrophoneEndpoint { get; set; } = "";
     public int CaptureMaximumHeight { get; set; } // Zero preserves selected source resolution.
@@ -37,6 +40,8 @@ public sealed partial class Settings
         CaptureQuality = Math.Clamp(CaptureQuality, 30, 100);
         CaptureBitrateMbps = Math.Clamp(CaptureBitrateMbps, 0, 50);
         if (CaptureCodec is not ("H264" or "H264Main" or "H265")) CaptureCodec = "H264";
+        if (CaptureFormat != "Gif") CaptureFormat = "Mp4";
+        CaptureGifFps = MayBi.CapturePresets.GifRate(CaptureGifFps);
         CaptureSystemEndpoint ??= ""; CaptureMicrophoneEndpoint ??= "";
         if (CaptureMaximumHeight is not (0 or 1080 or 1440 or 2160)) CaptureMaximumHeight = 0;
         CaptureRecordingReserveMiB=Math.Clamp(CaptureRecordingReserveMiB,128,4096);

@@ -8,7 +8,7 @@ internal sealed partial class MayBiTools
 {
     private RecordingState? recordingSample;
     internal RecordingState? RecordingNow=>recordingSample??(captureRecorder is {IsRecording:true} recorder&&!captureStopping
-        ?new(RecordingClock(recorder.Elapsed),recorder.IsPaused,recorder.Quality,recorder.SoundOn,recorder.MicrophoneOn):null);
+        ?new(RecordingClock(recorder.Elapsed),recorder.IsPaused,recorder.Quality,recorder.SoundOn,recorder.MicrophoneOn,recorder.IsGif):null);
     // Hours appear only when there are some.
     internal static string RecordingClock(TimeSpan elapsed)=>elapsed.ToString(elapsed.TotalHours>=1?@"h\:mm\:ss":@"mm\:ss",CultureInfo.InvariantCulture);
     // Isolated previews only: a recording that was never started.
