@@ -191,8 +191,13 @@ public sealed partial class SettingsWindow
         var enabled=RuleSwitch(rule);
         var edit=PagePill("Edit rule",()=>{ruleShown=rule.Id;Navigate(current);});edit.Content=Localization.Text("Change¦rule");edit.Margin=new(0,0,10,0);
         var controls=new StackPanel{Orientation=Orientation.Horizontal,Children={edit,enabled}};
-        return CardRow(RowLayout(RowHeading(new Border(),RowTitle(rule.Name),RuleSummary(rule)),controls));
+        // Mockup mk35-34-bit: a small picture tells a day rule from an evening one; each closed rule is a card of its own.
+        var line=CardRow(RowLayout(RowHeading(RuleBadge(rule),RowTitle(rule.Name),RuleSummary(rule)),controls));
+        return new Border{CornerRadius=new(12),Padding=new(14,0,14,0),Margin=new(0,0,0,6),Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1),Child=line};
     }
+
+    private static FrameworkElement RuleBadge(LocalModeRule rule)
+        =>RowBadge(TimeSpan.TryParse(rule.StartTime,CultureInfo.InvariantCulture,out var start)&&start.Hours>=17?"Evening rule¦profiles":"Day rule¦profiles");
 
     private CheckBox RuleSwitch(LocalModeRule rule)
     {
@@ -210,7 +215,8 @@ public sealed partial class SettingsWindow
         name.LostKeyboardFocus+=(_,_)=>{if(name.Text==rule.Name)return;rule.Name=name.Text;Save();};
         var delete=PagePill("Delete rule",()=>{Draft.LocalModeRules.Remove(rule);ruleShown="";Save();Navigate(current);});
         delete.Content=Localization.Text("Delete");delete.Margin=new(0,0,10,0);
-        var top=CardRow(RowLayout(name,new StackPanel{Orientation=Orientation.Horizontal,Children={delete,RuleSwitch(rule)}}));
+        var head=new DockPanel();var badge=RuleBadge(rule);badge.Margin=new(0,0,12,0);DockPanel.SetDock(badge,Dock.Left);head.Children.Add(badge);head.Children.Add(name);
+        var top=CardRow(RowLayout(head,new StackPanel{Orientation=Orientation.Horizontal,Children={delete,RuleSwitch(rule)}}));
 
         // Program in front: any, the chosen one, or another file from the disk.
         bool chosen=rule.ForegroundPath.Length>0;
@@ -246,7 +252,7 @@ public sealed partial class SettingsWindow
 
         string[] actions=["Profile","Audio","VideoOn","VideoOff"];
         var action=new ComboBox{ItemsSource=new[]{"Turn on a profile","Apply audio profile","Cinema mode on","Cinema mode off"}.Select(Localization.Text).ToArray(),SelectedIndex=Array.IndexOf(actions,rule.Action),MinWidth=170};
-        UI.LocalizedName(action,"Rule action");
+        UI.LocalizedName(action,"Rule action");action.Margin=new(0);action.Height=34;
         action.SelectionChanged+=(_,_)=>
         {
             if(action.SelectedIndex<0)return;
@@ -259,7 +265,7 @@ public sealed partial class SettingsWindow
             bool sound=rule.Action=="Audio";
             var ids=sound?s.LocalAudioProfiles.Select(item=>item.Id).ToArray():ModeProfile.Ids;
             var labels=sound?s.LocalAudioProfiles.Select(item=>item.Name).ToArray():ModeProfile.Ids.Select(id=>Localization.Text(ProfileName(id))).ToArray();
-            var target=new ComboBox{ItemsSource=labels,SelectedIndex=Array.IndexOf(ids,rule.Target),MinWidth=150,Margin=new(8,0,0,0)};
+            var target=new ComboBox{ItemsSource=labels,SelectedIndex=Array.IndexOf(ids,rule.Target),MinWidth=150,Height=34,Margin=new(8,0,0,0)};
             UI.LocalizedName(target,sound?"Audio profile":"Profile");
             target.SelectionChanged+=(_,_)=>{if(target.SelectedIndex<0)return;rule.Target=ids[target.SelectedIndex];Save();};
             doing.Children.Add(target);

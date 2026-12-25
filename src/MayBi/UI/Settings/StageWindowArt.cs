@@ -74,11 +74,14 @@ internal static partial class PanelSettingPreviewScene
         return new Border{Child=scene,Height=112,ClipToBounds=true,CornerRadius=new(12,12,0,0),Background=PanelPreviewBackdrop,IsHitTestVisible=false};
     }
 
+    // A whole card drawn smaller, so that its badge and title shrink with it and nothing is cut off.
+    private static FrameworkElement Small(FrameworkElement card)=>new Viewbox{Width=66,Height=45,Child=card};
+
     internal static Border StageOpenWindows(IMayDockSurfaceSettings surface,Settings shared)
     {
         var look=StageLook.From(shared)with{TitlesOnHover=false};
-        return StageArt((StageThumbnail(surface,look,0,L("Project files"),58),34,8),(StageThumbnail(surface,look,2,L("Design notes"),58),34,58),
-            (WorkWindow(1,L("Plan.pdf¦window"),162,92),108,10));
+        return StageArt((Small(StageThumbnail(surface,look,0,L("Project files"),116)),36,9),(Small(StageThumbnail(surface,look,2,L("Design notes"),116)),36,58),
+            (new Viewbox{Width=160,Height=92,Child=WorkWindow(1,L("Plan.pdf¦window"),300,172)},114,10));
     }
 
     internal static Border StageMinimizedWindow(IMayDockSurfaceSettings surface,Settings shared)

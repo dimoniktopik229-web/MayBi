@@ -31,7 +31,7 @@ internal sealed partial class AssistantProviderSettings
         var agent=new ComboBox{IsEditable=true,IsTextSearchEnabled=true,Text=saved?.Model??"hermes-agent"};Label(p,"3 · Check the server and choose its advertised agent",agent);
         var images=new CheckBox{Content=UI.Text(Localization.Text("Allow the window/display images I choose to share"),11),IsChecked=saved?.Vision==true,Margin=new(0,12,0,8)};p.Children.Add(images);
         p.Children.Add(UI.Text(Localization.Text("Image understanding depends on the model configured in Hermes. The agent/model list is not a list of all underlying LLMs; change the agent’s LLM in Hermes."),10,UI.Muted));
-        var result=UI.Text(Localization.Text("Not connected yet. Check server reads metadata only; it does not start an agent task."),11,UI.Muted);result.Margin=new(0,8,0,8);p.Children.Add(result);
+        var result=UI.Text(embeddedLook?"":Localization.Text("Not connected yet. Check server reads metadata only; it does not start an agent task."),11,UI.Muted);result.Margin=new(0,8,0,8);p.Children.Add(result);if(embeddedLook)QuietWhenEmpty(result);
         var buttons=new WrapPanel();var check=AssistantWindow.Pill("Check server",()=>{});var connect=AssistantWindow.Pill("Connect & use Hermes",()=>{},true);buttons.Children.Add(check);buttons.Children.Add(connect);p.Children.Add(buttons);
         CancellationTokenSource? pending=null;
         string BaseUrl()

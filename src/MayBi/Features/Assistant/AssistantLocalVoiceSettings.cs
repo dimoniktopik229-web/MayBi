@@ -154,7 +154,7 @@ UI.LocalizedName(choices,"Voice processing location");
             saveVoice.Visibility=mode.SelectedIndex==1||embeddedLook&&mode.SelectedIndex==0&&!saved.Enabled?Visibility.Collapsed:Visibility.Visible;
         }
         mode.SelectionChanged+=(_,_)=>SaveVisibility();saveVoice.Click+=(_,_)=>SaveVisibility();SaveVisibility();
-        speechStatus.Margin=new(0,8,0,10);p.Children.Add(speechStatus);
+        speechStatus.Margin=new(0,8,0,10);p.Children.Add(speechStatus);if(embeddedLook)QuietWhenEmpty(speechStatus);
         var streaming=new CheckBox{Content=Localization.Text("Stream replies for faster speech"),IsChecked=options.StreamReplies,Margin=new(0,6,0,8)};
         streaming.ToolTip=Localization.Text("Uses streamed text when your chat endpoint supports it. Saving ends the current voice session.");
         var tuning=new StackPanel();tuning.Children.Add(streaming);tuning.Children.Add(AssistantWindow.Pill("Save streaming",()=>{try{ai.SaveVoiceStreaming(streaming.IsChecked==true);Feedback("Streaming replies saved · "+(streaming.IsChecked==true?"On":"Off")+".");}catch(Exception ex){speechStatus.Text=ex.Message;}}));
@@ -175,6 +175,13 @@ UI.LocalizedName(choices,"Voice processing location");
             Row("Voice models","Download or remove them on this PC.","indigo","drive",Action("Open¦assistant",()=>openVoicePage?.Invoke("Models"))),
             new StackPanel{Children={Row("Streaming","How soon the answer starts.","preview","activity",Action("Set up¦assistant",()=>tuning.Visibility=tuning.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible)),tuning}},
             Row("Test the sound","Says a short phrase.","magnify","play",Action("Listen",()=>{openVoicePage?.Invoke("Audio");playSpeechSample?.Invoke();})));
+    }
+    // A status line with nothing to say takes no room.
+    private static void QuietWhenEmpty(TextBlock text)
+    {
+        var style=new Style(typeof(TextBlock),text.Style);
+        var empty=new Trigger{Property=TextBlock.TextProperty,Value=""};empty.Setters.Add(new Setter(VisibilityProperty,Visibility.Collapsed));
+        style.Triggers.Add(empty);text.Style=style;
     }
     private void SaveLocalServer()
     {

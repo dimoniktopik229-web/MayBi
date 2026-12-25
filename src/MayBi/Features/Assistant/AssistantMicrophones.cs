@@ -66,6 +66,8 @@ internal sealed partial class AssistantProviderSettings
             {
                 input.ItemsSource=AssistantMicrophones.List();input.SelectedItem=input.Items.Cast<AssistantMicrophone>().FirstOrDefault(d=>d.Id==ai.Options.MicrophoneId);
                 feedback.Text=input.SelectedItem==null?Localization.Text("Saved microphone unavailable. Reconnect it or choose an input."):Localization.Text("Selected: ")+input.SelectedItem+Localization.Text(" · used for voice, wake word and audio tests.");
+                // In settings the chosen device is already in the list above: the note stays only for a problem.
+                feedback.Visibility=embeddedLook&&input.SelectedItem!=null?Visibility.Collapsed:Visibility.Visible;
             }
             catch(Exception){feedback.Text=Localization.Text("Could not list microphones. Check Windows sound settings, then refresh.");}
             finally{loading=false;}
