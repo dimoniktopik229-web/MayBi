@@ -153,7 +153,7 @@ public sealed partial class SettingsWindow
             if(kind is "Fireflies" or "Stars")strip.Children.Add(new Border{Background=UI.Brush("#8C060B1C")});
             // A still tile is too small to catch the drifting clouds, so the haze itself is laid over it (mockup v3-16).
             if(kind=="Fog")strip.Children.Add(new Border{Background=new LinearGradientBrush(new GradientStopCollection{new(Color.FromArgb(40,220,228,236),0),new(Color.FromArgb(170,224,231,238),.72),new(Color.FromArgb(120,224,231,238),1)},90)});
-            if(DesktopEffectLayer.Draws(kind))strip.Children.Add(new DesktopEffectLayer(new(kind,kind=="Fog"?100:80,100,kinds.Length>1?110:130,kind=="Rain"?12:0),420){Still=true});
+            if(DesktopEffectLayer.Draws(kind))strip.Children.Add(new DesktopEffectLayer(new(kind,kind=="Fog"?100:150,100,kinds.Length>1?110:130,kind=="Rain"?12:0),420){Still=true});
             strips.Children.Add(strip);
         }
         scene.Children.Add(strips);
@@ -205,7 +205,7 @@ public sealed partial class SettingsWindow
 
         internal EffectsStage()
         {
-            name.FontWeight=FontWeights.SemiBold;name.Margin=new(0,0,8,0);
+            name.FontWeight=FontWeights.SemiBold;name.Margin=new(0,0,8,0);name.FontSize=load.FontSize=12;name.FontFamily=load.FontFamily=SettingsTheme.Body;
             foreach(var words in new[]{name,load}){words.TextWrapping=TextWrapping.NoWrap;words.VerticalAlignment=VerticalAlignment.Center;MayFinderAppearance.Preserve(words);}
             chip=new Border{CornerRadius=new(11),Padding=new(11,6,12,7),Margin=new(14,14,0,0),Background=UI.Brush("#D815181D"),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false,
                 Child=new StackPanel{Orientation=Orientation.Horizontal,Children={new Ellipse{Width=6,Height=6,Fill=SettingsTheme.NeutralAccent,Margin=new(0,1,8,0),VerticalAlignment=VerticalAlignment.Center},name,load}}};

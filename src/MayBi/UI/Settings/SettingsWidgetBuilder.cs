@@ -213,7 +213,7 @@ public sealed partial class SettingsWindow
             body.Margin=new(RowTextInset,10,0,0);
             if(((StackPanel)card.Child).Children[0] is TextBlock heading)
             {
-                var beta=new Border{Child=UI.Text(Localization.Text("Beta¦widgets"),10,SettingsTheme.NeutralAccentInk),Background=SettingsTheme.NeutralAccent,CornerRadius=new(8),Padding=new(8,1,8,2),Margin=new(8,0,0,4),VerticalAlignment=VerticalAlignment.Center};
+                var beta=new Border{Child=UI.Text(Localization.Text("Beta¦widgets"),10,SettingsTheme.NeutralAccentInk),Background=SettingsTheme.NeutralAccent,CornerRadius=new(8),Padding=new(8,1,8,2),Margin=new(8+heading.Text.Length*.7,0,0,4),VerticalAlignment=VerticalAlignment.Center};
                 MayFinderAppearance.Preserve(beta);
                 var panel=(StackPanel)card.Child;panel.Children.RemoveAt(0);
                 panel.Children.Insert(0,new StackPanel{Orientation=Orientation.Horizontal,Children={heading,beta}});

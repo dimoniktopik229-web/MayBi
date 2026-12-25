@@ -19,7 +19,7 @@ internal sealed class WidgetDesk
     private readonly Canvas field=new(){Height=FieldHeight,Background=Brushes.Transparent};
     private readonly Canvas lines=new(){IsHitTestVisible=false};
     private readonly Canvas things=new();
-    private readonly TextBlock where=UI.Text("",12.5,Brushes.White);
+    private readonly TextBlock where=UI.Text("",13,Brushes.White);
     private readonly Border chip;
     private readonly Action changed;
     private readonly Action<CustomWidgetDefinition> picked;
@@ -96,7 +96,7 @@ internal sealed class WidgetDesk
 
     internal void Paint(Settings s,CustomWidgetDefinition? chosen)
     {
-        settings=s;selected=chosen;
+        settings=s;selected=chosen;where.FontFamily=SettingsTheme.Body;
         double width=field.Width;
         if(!double.IsFinite(width)||width<200)return;
         var screen=Shown;
