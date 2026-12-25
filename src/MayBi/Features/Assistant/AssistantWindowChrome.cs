@@ -26,9 +26,10 @@ internal static class AssistantWindowChrome
         var label=UI.Text(title,12);label.FontWeight=FontWeights.SemiBold;label.Margin=new(15,0,0,0);bar.Children.Add(label);frame.Children.Add(bar);Grid.SetRow(content,1);frame.Children.Add(content);
         window.StateChanged+=(_,_)=>frame.Margin=window.WindowState==WindowState.Maximized?new Thickness(7):new Thickness(0);
         window.SourceInitialized+=(_,_)=>
-        {var handle=new WindowInteropHelper(window).Handle;int dark=1,rounded=2;DwmSetWindowAttribute(handle,20,ref dark,4);DwmSetWindowAttribute(handle,33,ref rounded,4);SetWindowDisplayAffinity(handle,0x11);};
+        {var handle=new WindowInteropHelper(window).Handle;int dark=1,rounded=2;DwmSetWindowAttribute(handle,20,ref dark,4);DwmSetWindowAttribute(handle,33,ref rounded,4);HideFromCapture(window);};
         return frame;
     }
+    internal static void HideFromCapture(Window window)=>SetWindowDisplayAffinity(new WindowInteropHelper(window).Handle,0x11);
     internal static void Place(Window window,Settings settings,double desiredWidth,double desiredHeight)
     {
         var screen=Native.ChooseScreen(settings);double scale=Native.Scale(screen);var bounds=screen.WorkingArea;

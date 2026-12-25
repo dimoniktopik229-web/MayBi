@@ -37,6 +37,8 @@
   "StartShowMonitoring": true,
   "StartSearchApps": true,
   "StartSearchWeb": true,
+    "StartPlace": "Corner",
+  "StartNameLines": "One",
     "StartPetOutfit": "None",
     "StartPetAccessory": "NewYear",
     "MayStageIncludeOpen": true,

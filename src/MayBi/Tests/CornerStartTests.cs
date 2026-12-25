@@ -79,21 +79,20 @@ internal static class CornerStartTests
             Assert(Enumerable.Range(0,48*48).Any(index=>pixels[index*4+3]>0)&&pixels[3]==0,
                 "The Spark launcher is blank or has an opaque rectangular background.");
         });
-        test("Corner Start monitoring retains clickable tiles through changing measurements",()=>
+        test("Corner Start monitoring retains clickable readings through changing measurements",()=>
         {
             var panel=new StackPanel();string? opened=null;FrameworkElement? anchor=null;
             var view=new MayFinderWidgets.StartWidgetsView(panel,new[]{"cpu","ram","network","disk-activity"},true,(id,source)=>{opened=id;anchor=source;});
-            var grid=(UniformGrid)panel.Children[2];var cpu=(Button)grid.Children[0];var ram=(Button)grid.Children[1];
-            var ramBody=(StackPanel)((Border)ram.Content).Child;var detail=(TextBlock)ramBody.Children[2];
+            var card=panel.Children[0];var cpu=view["cpu"];
             view.Update(key=>key=="cpu"?"5%":"Unavailable",_=>null);
-            Assert(detail.Visibility==Visibility.Collapsed,"Unknown RAM total should not occupy layout.");
-            view.Update(key=>key=="cpu"?"95%":"8 GB",key=>key=="ram"?"of 16 GB":"Synthetic detail");
-            Assert(ReferenceEquals(panel.Children[2],grid)&&ReferenceEquals(grid.Children[0],cpu)&&ReferenceEquals(grid.Children[1],ram),"A measurement replaced a clickable tile.");
-            Assert(((TextBlock)((StackPanel)((Border)cpu.Content).Child).Children[1]).Text=="95%"&&detail.Text=="of 16 GB"&&detail.Visibility==Visibility.Visible,"Retained readings did not update.");
+            Assert(view.Percent("cpu")==5&&view.Percent("ram")==0,"An unavailable reading must leave an empty bar.");
+            view.Update(key=>key=="cpu"?"95%":"62%",key=>key=="ram"?"10 / 16 GB":null);
+            Assert(ReferenceEquals(panel.Children[0],card)&&ReferenceEquals(view["cpu"],cpu)&&panel.Children.Count==1,"A measurement replaced a clickable reading.");
+            Assert(view.Reading("cpu")=="95%"&&view.Percent("cpu")==95&&view.Percent("ram")==62&&view.Percent("network")==null&&Equals(view["ram"].ToolTip,"10 / 16 GB"),"Retained readings did not update.");
             cpu.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(opened=="widget-cpu"&&ReferenceEquals(anchor,cpu),"Retained navigation anchor or target changed.");
             view.Update(_=>"Unavailable",_=>null);
-            Assert(detail.Visibility==Visibility.Collapsed,"A missing RAM total kept its previous detail.");
+            Assert(view["ram"].ToolTip==null&&view.Percent("ram")==0,"A missing RAM total kept its previous detail.");
         });
         test("Corner Start geometry stays attached and transparent outside the drop",()=>
         {
@@ -103,7 +102,9 @@ internal static class CornerStartTests
                 var frame=CornerStartLayout.Frame(354,480,p,0,corner);var g=CornerStartLayout.Contour(frame,p,corner);
                 Assert(g.Bounds.Left>=-.01 && g.Bounds.Top>=-.01 && g.Bounds.Right<=354.01 && g.Bounds.Bottom<=480.01,"Contour escaped its window.");
                 var anchor=new Point(CornerStartLayout.Left(corner)?1:353,CornerStartLayout.Top(corner)?1:479);
-                Assert(g.FillContains(anchor),"Attached corner detached during morph.");
+                // Closed, the drop fills the screen corner; open, all four corners of the floating pane are round.
+                if(p<=.1)Assert(g.FillContains(anchor),"The closed drop left the screen corner.");
+                if(p==1)foreach(var tip in new[]{new Point(1,1),new Point(353,1),new Point(1,479),new Point(353,479)})Assert(!g.FillContains(tip),"The open pane has a square corner.");
                 if(p==0)Assert(!g.FillContains(new Point(177,240)),"Collapsed window blocks the desktop.");
                 Assert(Math.Abs((CornerStartLayout.Left(corner)?frame.Left:frame.Right)-(CornerStartLayout.Left(corner)?0:354))<.01,"Horizontal attachment drifted.");
             }

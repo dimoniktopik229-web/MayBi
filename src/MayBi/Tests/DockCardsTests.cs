@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace MayBi;
 
@@ -69,6 +71,28 @@ internal static class DockCardsTests
                 Assert(MayDockMenuLook.BinSummary(0,0)=="Пусто","An empty bin is not named.");
             }
             finally{Localization.Configure(new Settings{UiLanguage=old});}
+        });
+        test("Dock tiles take their colour from the logo",()=>
+        {
+            BitmapSource Art(Func<int,int,uint> pixel)
+            {
+                const int n=64;var bytes=new byte[n*n*4];
+                for(int y=0;y<n;y++)for(int x=0;x<n;x++)BitConverter.GetBytes(pixel(x,y)).CopyTo(bytes,(y*n+x)*4);
+                var image=BitmapSource.Create(n,n,96,96,PixelFormats.Bgra32,null,bytes,n*4);image.Freeze();return image;
+            }
+            bool Disc(int x,int y,double r)=>Math.Pow(x-31.5,2)+Math.Pow(y-31.5,2)<=r*r;
+            DockTileLook.Look Of(Func<int,int,uint> pixel,DockTileKind kind=DockTileKind.App)=>DockTileLook.For(Art(pixel),1,kind);
+            var plate=Of((x,y)=>!Disc(x,y,32)?0:Disc(x,y,14)?0xFFFFFFFF:0xFF2AA5F0);
+            Assert(plate.Share==1&&plate.Top==Color.FromRgb(0x2A,0xA5,0xF0)&&plate.Bottom==plate.Top,"A one-colour disc does not melt into its tile: "+plate);
+            var many=Of((x,y)=>!Disc(x,y,32)?0:y<28?0xFFEA4335:x<32?0xFF34A853:0xFFFBBC05);
+            Assert(many.Share<1&&many.Top==Colors.White,"A many-coloured disc has no white tile: "+many);
+            var blue=Of((x,y)=>x+y is >50 and <76?0xFF1E80D0:0);
+            Assert(blue.Share<1&&blue.Top.R<70&&blue.Bottom.R<50,"A blue sign has no dark tile: "+blue);
+            var white=Of((x,y)=>x+y is >50 and <76?0xFFFFFFFF:0);var black=Of((x,y)=>x+y is >50 and <76?0xFF101010:0);
+            Assert(white.Top.R<70&&black.Top==Colors.White,"A light or a dark sign is lost on its tile.");
+            var face=Of((x,y)=>Disc(x,y,16)?0xFFFFFFFF:0xFF5865F2,DockTileKind.Discord);
+            Assert(face.Top==Colors.White&&face.Logo is {PixelWidth:>28 and <38},"Discord's face is not on a white tile: "+face);
+            Assert(DockTileLook.Kind(new(){Name="Discord",Target=@"C:\Apps\Update.exe"})==DockTileKind.Discord&&DockTileLook.Kind(new(){Name="Files",Target=@"D:\Photos"})==DockTileKind.Folder&&DockTileLook.Kind(new(){Name="Game",Target=@"D:\Games\game.exe"})==DockTileKind.App,"The kind of an item is wrong.");
         });
     }
 }

@@ -90,7 +90,7 @@ internal static class PetCharactersDiagnostics
                 {
                     liveWindow.Show();await Task.Delay(80);
                     app.Settings.SelectPetCharacter("Cat");app.ChangeSettings();await Task.Delay(40);
-                    var native=Diagnostics.Descendants(surfaces).OfType<AssistantOrb>().ToArray();
+                    var native=Diagnostics.Descendants(surfaces).OfType<AssistantOrb>().Where(orb=>orb.Presentation==PetPresentation.IslandHead).ToArray();
                     check("Open chat and voice follow the applied pet",native.Length==2&&native.All(orb=>orb.Character=="Cat"));
                     surfaces.Children.Remove(voice);app.Settings.SelectPetCharacter("Spark");app.ChangeSettings();surfaces.Children.Add(voice);await Task.Delay(40);
                     check("Reattached voice and existing chat share Spark head",native.All(orb=>orb.Character=="Spark"&&orb.Presentation==PetPresentation.IslandHead));
