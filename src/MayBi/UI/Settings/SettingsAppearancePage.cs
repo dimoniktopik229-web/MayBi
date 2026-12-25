@@ -362,6 +362,8 @@ public sealed partial class SettingsWindow
         var packPanel=new StackPanel();
         choice.MaxWidth=320;choice.HorizontalAlignment=HorizontalAlignment.Left;
         packPanel.Children.Add(choice);
+        // The thumbnails are the choice; the list and its button stay only as their model.
+        choice.Visibility=apply.Visibility=Visibility.Collapsed;
         var actions=new WrapPanel{Margin=new(0,5,0,0),Children={apply,remove}};
         remove.Margin=new(5,0,0,0);
         packPanel.Children.Add(actions);
@@ -378,9 +380,8 @@ public sealed partial class SettingsWindow
                 BorderThickness=new(0),Tag=new CornerRadius(12),HorizontalContentAlignment=HorizontalAlignment.Left,Cursor=System.Windows.Input.Cursors.Hand};
             System.Windows.Automation.AutomationProperties.SetName(thumb,entry.Caption);
             System.Windows.Automation.AutomationProperties.SetAutomationId(thumb,"appearance-pack-thumb:"+index);
-            thumb.ToolTip=Localization.Text("Double-click to apply");
-            thumb.Click+=(_,_)=>choice.SelectedIndex=index;
-            thumb.MouseDoubleClick+=(_,e)=>{choice.SelectedIndex=index;AppearancePackPolicy.Apply(s,entry.Pack);Save();Navigate(current);e.Handled=true;};
+            thumb.ToolTip=entry.Caption;
+            thumb.Click+=(_,_)=>{choice.SelectedIndex=index;AppearancePackPolicy.Apply(s,entry.Pack);Save();Navigate(current);};
             frames.Add(frame);gallery.Children.Add(thumb);
         }
         Mark();packPanel.Children.Add(gallery);
@@ -410,13 +411,21 @@ public sealed partial class SettingsWindow
             else{pack.Id=s.AppearancePacks[previous].Id;s.AppearancePacks[previous]=pack;}
             Save();Navigate(current);SetSaveFeedback("Appearance pack saved in the draft.");
         });
+        Outlined(save);
         editors["savePack"]=new(new StackPanel{Children={name,save,report}});
         var restore=GeneralAction("Restore previous appearance","Restore",()=>
         {
             if(AppearancePackPolicy.Restore(s)){Save();Navigate(current);}
         });
         restore.IsEnabled=s.PreviousAppearance!=null;
+        Outlined(restore);
         editors["restorePack"]=new(restore);
+    }
+
+    private static void Outlined(FrameworkElement action)
+    {
+        if(action is not Control button)return;
+        button.Background=SettingsTheme.ButtonFace;button.BorderBrush=SettingsTheme.ButtonEdge;button.BorderThickness=new(1);
     }
 
     private void BuildAppearanceRows(AppearanceGroup[] groups,Dictionary<string,AppearanceEditor> editors)
@@ -472,7 +481,7 @@ public sealed partial class SettingsWindow
                 var frame=CreateAppearanceRow(option,editor.View,()=>Show(option.Id,false));
                 rows.Add(option.Id,(frame,option,editor));
                 // "From music" draws its own cards (mockup mk64-5), with its heading inside them.
-                if(option.Id=="trackColors")appearanceRows[option.Id].Visibility=Visibility.Collapsed;
+                if(option.Id is "trackColors" or "style" or "surfaces" or "pack")appearanceRows[option.Id].Visibility=Visibility.Collapsed;
                 if(current!="Appearance"||group.Section=="Colors from music"){body.Children.Add(frame);continue;}
                 string? title=ThemeCardTitle(option.Id);
                 if(title!=null||runs.Count==0)runs.Add((title,[]));

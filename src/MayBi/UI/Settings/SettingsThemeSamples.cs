@@ -1,5 +1,6 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 
 namespace MayBi;
@@ -43,20 +44,25 @@ public sealed partial class SettingsWindow
         // The real closed island at the edge with what is playing in a capsule beside it.
         var island=CapsuleIsland(s,false);
         double left=(960-island.Size.Width)/2;
-        var playing=CapsuleBody(s,"music");
-        var form=CapsuleForm.Beside(s.CapsuleShape,island.Size.Height);
-        foreach(var (body,x,y) in new (FrameworkElement,double,double)[]{(island.Island,left,0),(playing.Body,left+island.Size.Width+form.Gap(s.CapsuleGap),form.Top)})
+        foreach(var (body,x,y) in new (FrameworkElement,double,double)[]{(island.Island,left,0)})
         {
             body.HorizontalAlignment=HorizontalAlignment.Left;body.VerticalAlignment=VerticalAlignment.Top;
             body.Margin=new(x,y,0,0);desk.Children.Add(body);
         }
+        // What is playing, on one line in a capsule beside the island: cover, words and the wave.
+        var line1=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+        line1.Children.Add(new Border{Width=22,Height=22,CornerRadius=new(6),Margin=new(0,0,8,0),Background=new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill}});
+        line1.Children.Add(UI.Text(Localization.Text("Now playing"),12,look.Ink));
+        var wave=new ActivityVisual{Width=26,Height=16,WaveOnly=true,Slender=true,Margin=new(8,0,0,0)};wave.Pose();
+        line1.Children.Add(wave);
+        Part(line1,left+island.Size.Width+8,3,176,34,17);
         var forecast=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
         forecast.Children.Add(SampleWords(PreviewCity(s),14,look.Ink));
         forecast.Children.Add(SampleWords(Localization.Text("Today"),11,look.Ink));
         forecast.Children.Add(new WeatherArtwork{Code=2,Width=54,Height=44,DecorativeMotion=false,Margin=new(0,2,0,0)});
         forecast.Children.Add(SampleWords("21°",26,look.Ink));
         forecast.Children.Add(SampleWords(Localization.Text("Cloudy¦preview"),11,look.Ink));
-        Part(forecast,32,54,150,160,24);
+        Part(forecast,32,66,150,162,24);
 
         var sound=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
         sound.Children.Add(UI.Text(Localization.Text("Sound and brightness"),14,look.Ink));
@@ -65,11 +71,24 @@ public sealed partial class SettingsWindow
             var line=new DockPanel{Margin=new(0,12,0,0)};
             var icon=Icons.Create(glyph,16,look.Ink);icon.Margin=new(0,0,10,0);
             DockPanel.SetDock(icon,Dock.Left);line.Children.Add(icon);
-            line.Children.Add(new ProgressBar{Maximum=1,Value=value,Height=6,BorderThickness=new(0),VerticalAlignment=VerticalAlignment.Center,
+            var track=new Grid{VerticalAlignment=VerticalAlignment.Center,Height=12};
+            track.Children.Add(new ProgressBar{Maximum=1,Value=value,Height=6,BorderThickness=new(0),VerticalAlignment=VerticalAlignment.Center,
                 Foreground=Accent(surface),Background=look.Tile});
+            track.Children.Add(new System.Windows.Shapes.Ellipse{Width=12,Height=12,Fill=Brushes.White,HorizontalAlignment=HorizontalAlignment.Left,Margin=new(value*158-6,0,0,0)});
+            line.Children.Add(track);
             sound.Children.Add(line);
         }
-        Part(sound,694,58,234,108,22);
+        var pills=new UniformGrid{Columns=2,Margin=new(0,12,-6,0)};
+        foreach(var (glyph,name,on) in new[]{("network","Network",true),("sleep","Night",false)})
+        {
+            var words=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
+            var ink=on?Accent(ThemeSurface.Settings):look.Ink;
+            words.Children.Add(Icons.Create(glyph,14,ink));
+            var caption=UI.Text(Localization.Text(name),12,ink);caption.Margin=new(6,0,0,0);words.Children.Add(caption);
+            pills.Children.Add(new Border{Child=words,Height=28,CornerRadius=new(14),Padding=new(0,5,0,0),Margin=new(0,0,6,0),Background=look.Tile});
+        }
+        sound.Children.Add(pills);
+        Part(sound,694,54,234,150,22);
         return new Viewbox{Child=desk,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Center};
     }
 
