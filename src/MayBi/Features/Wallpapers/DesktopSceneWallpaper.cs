@@ -28,6 +28,8 @@ internal sealed class DesktopSceneWallpaper : ISceneWallpaperSurface
     private readonly object frameSync = new();
     private readonly Int32Rect frameRectangle;
     private readonly int stride;
+    private readonly SceneInput input;
+    private volatile Stretch stretch;
     private WorkshopSceneFrames? liveRenderer;
     private TaskCompletionSource? resume;
     private byte[] queuedFrame = [], displayFrame = [];
@@ -88,6 +90,8 @@ internal sealed class DesktopSceneWallpaper : ISceneWallpaperSurface
             });
             child.CompositionTarget.BackgroundColor = Colors.Black;
             child.RootVisual = root;
+            double scale = child.CompositionTarget.TransformToDevice.M11;
+            input = new(() => ScenePointer.Read(monitor.Bounds, stretch, new(width, height), scale), ScenePointer.OnEmptyDesktop, SceneSound.Listen);
         }
         catch
         {
@@ -110,7 +114,11 @@ internal sealed class DesktopSceneWallpaper : ISceneWallpaperSurface
                 frameRectangle.Width, frameRectangle.Height, framesPerSecond, properties, liveProperties: true);
             liveRenderer = renderer;
             var cancellation = lifetime.Token;
-            await Task.Run(() => ReadFramesAsync(renderer, cancellation), cancellation);
+            await Task.Run(async () =>
+            {
+                try { await ReadFramesAsync(renderer, cancellation).ConfigureAwait(false); }
+                finally { input.Dispose(); }
+            }, cancellation);
         }
         catch (OperationCanceledException) when (disposed || faulted) { }
         catch (Exception error) { ReportFailure(error); }
@@ -130,7 +138,12 @@ internal sealed class DesktopSceneWallpaper : ISceneWallpaperSurface
             {
                 Task? resumeTask;
                 lock (frameSync) resumeTask = resume?.Task;
-                if (resumeTask != null) await resumeTask.WaitAsync(cancellation).ConfigureAwait(false);
+                if (resumeTask != null)
+                {
+                    input.Hold();
+                    await resumeTask.WaitAsync(cancellation).ConfigureAwait(false);
+                }
+                input.Pump(renderer.Live);
             }
             await renderer.ReadAsync(incoming, timeout, cancellation).ConfigureAwait(false);
             cancellation.ThrowIfCancellationRequested();
@@ -202,6 +215,9 @@ internal sealed class DesktopSceneWallpaper : ISceneWallpaperSurface
         !disposed && !faulted && displayedFrameNumber != 0 && liveRenderer is { } renderer &&
         renderer.TryUpdateProperties(changed, () => dispatcher.BeginInvoke(() => { if (!disposed && !faulted) reload(); }));
 
+    public void React(SceneReactions reactions) => input.React(reactions);
+    public void SetSong(SceneSong? song) => input.SetSong(song);
+
     public void SetPaused(bool paused)
     {
         if (disposed || faulted) return;
@@ -213,7 +229,7 @@ internal sealed class DesktopSceneWallpaper : ISceneWallpaperSurface
     }
 
     public void Configure(string placement, double volume) =>
-        image.Stretch = placement switch { "Fit" => Stretch.Uniform, "Stretch" => Stretch.Fill,
+        image.Stretch = stretch = placement switch { "Fit" => Stretch.Uniform, "Stretch" => Stretch.Fill,
             "Center" => Stretch.None, _ => Stretch.UniformToFill };
 
     public void ConfigureAppearance(double brightness,double blur,double speed=1)=>WallpaperAppearance.Configure(image,brightness,blur);

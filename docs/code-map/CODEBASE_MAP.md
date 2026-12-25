@@ -1179,6 +1179,7 @@ flowchart LR
 
 **Настройки** (`Application/WallpaperSettings.cs`, `WallpaperRotationSettings.cs`):
 - `WallpaperEnabled=false`, `WallpaperQuality="Balanced"`, `WallpaperFps=30`, `WallpaperSceneResolution="Display"`, `WallpaperPauseFullscreen=true`, `WallpaperPauseMaximized=true`, `WallpaperPauseBattery=false`, `WallpaperPauseBusy=0` (0/70/85/95), `WallpaperPauseLocked=true`, `WallpaperPausePerMonitor=true`.
+- Сцены движка (`SceneInput.cs`, `SceneSound.cs`): `WallpaperSceneMusic=true` (звук, песня, обложка), `WallpaperSceneMouse=true` (указатель и нажатия по пустому столу).
 - Параллакс: `WallpaperParallaxEnabled=false`, `Style="Depth"`, `Strength=45`, `Smoothness=60`, `Invert=false`, `PauseBattery=true`.
 - Блокировка: `WallpaperLiveLockEnabled=false`, `WallpaperLiveLockIdleMinutes=5`, `WallpaperLiveLockSyncFrame=true`, `WallpaperLockModFeed=false`, `WallpaperRestoreLockScreenFrame=true`.
 - Ротация: `WallpaperRotate=false`, `WallpaperRotateMinutes=30`, `WallpaperRotateFavorites=true`, `WallpaperRotateShuffle=false`, `WallpaperRotatePauseGames=true`.

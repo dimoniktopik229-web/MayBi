@@ -862,6 +862,8 @@ internal static class WallpaperTests
         internal bool LiveProperties;internal readonly List<IReadOnlyDictionary<string,JsonElement>> Updates=new();internal Action? Reload;
         public bool TryUpdateProperties(IReadOnlyDictionary<string,JsonElement> changed,Action reload)
         {if(!LiveProperties)return false;Updates.Add(changed);Reload=reload;return true;}
+        internal SceneReactions Reactions;internal SceneSong? Song;
+        public void React(SceneReactions reactions)=>Reactions=reactions;public void SetSong(SceneSong? song)=>Song=song;
         public bool Alive{get;set;}=true;internal bool Paused,Disposed,Opened;internal string Placement="";internal double Volume;
         internal System.Windows.Media.ImageSource? Shared;
         public Exception? Failure{get;set;}

@@ -228,6 +228,9 @@ internal sealed class DesktopContextMenuHost : IDisposable
         return null;
     }
 
+    // Whether nothing but the desktop itself is there: no window, taskbar or icon.
+    internal static bool IsBlankDesktop(int x,int y)=>FindTarget(new(x,y)) is { } hit && IsBlankDesktopPoint(hit);
+
     private static bool IsBlankDesktopPoint(DesktopHit hit)
     {
         if (!hit.ListView) return true;
