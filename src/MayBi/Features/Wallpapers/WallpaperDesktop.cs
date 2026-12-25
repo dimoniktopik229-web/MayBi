@@ -29,6 +29,8 @@ internal interface ISceneWallpaperSurface:IVideoWallpaper
 {
     // Changes scene properties while it keeps playing. False means the caller has to reopen the scene.
     bool TryUpdateProperties(IReadOnlyDictionary<string,JsonElement> changed,Action reload);
+    void React(SceneReactions reactions){}
+    void SetSong(SceneSong? song){}
 }
 internal interface IWebWallpaperSurface:IVideoWallpaper
 {

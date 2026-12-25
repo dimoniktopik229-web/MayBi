@@ -309,7 +309,7 @@ public sealed partial class App : Application
             FocusDim=new FocusDimController(this);SettingsChanged+=FocusDim.SettingsChanged;
             Sounds=new UiSounds(this);
             FrameGlow=new FrameGlowController(this,overlay!,MayFinder);SettingsChanged+=FrameGlow.SettingsChanged;
-            Wallpapers.GameScreen=WallpaperGameScreen;
+            Wallpapers.GameScreen=WallpaperGameScreen;SceneSound.Report=Store.Log;
             WallpaperRotation=new WallpaperRotation(this,Wallpapers);SettingsChanged+=WallpaperRotation.SettingsChanged;}
         Assistant.Changed+=RefreshAssistantTray;if(diagnosticPath==null)Assistant.StartBackgroundFeatures();
         Notifications.Changed+=()=>overlay.RefreshNotice();
@@ -340,7 +340,7 @@ public sealed partial class App : Application
         void ConfigureExternal()=>ExternalNotifications?.Configure(Settings.ExternalNotifications && !diagnosticMode);
         SettingsChanged+=ConfigureExternal;ConfigureExternal();
         InitializeProgress();
-        Media.Changed+=()=>{PublishUpdate(RuntimeChange.Media);if(Settings.ForcedHideMode=="Media")VisibilityCoordinator.For(this).Request();};
+        Media.Changed+=()=>{PublishUpdate(RuntimeChange.Media);Wallpapers?.SetSong(Media.Song);if(Settings.ForcedHideMode=="Media")VisibilityCoordinator.For(this).Request();};
         TrackColors=new TrackColorDriver(this);
         Audio.Changed+=()=>{PrivateDiagnostics.SetServiceState(DiagnosticService.Audio,Audio.Available?DiagnosticServiceState.Ready:DiagnosticServiceState.Degraded);PublishUpdate(RuntimeChange.Audio);};
         Productivity.Changed+=()=>PublishUpdate(RuntimeChange.Productivity);Calendar.Changed+=()=>PublishUpdate(RuntimeChange.Calendar);

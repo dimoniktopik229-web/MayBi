@@ -208,6 +208,18 @@ internal sealed class WallpaperPageScenario:IDisposable
         Safe("apply saves the set",()=>app.Settings.WallpaperFps==15&&app.Store.Load<Settings>("settings").WallpaperFps==15);
         Call("UndoSettings");Call("CommitSettings");await Settle();
         Safe("undo after apply returns the old frames",()=>app.Settings.WallpaperFps==fps);
+        CheckBox Reaction(string name)=>SettingsWindow.SettingTree(window).OfType<CheckBox>().First(part=>UI.Identity(part)==name);
+        foreach(var (name,read) in new (string,Func<Settings,bool>)[]{("Move wallpapers with music",s=>s.WallpaperSceneMusic),("Clicks on wallpapers",s=>s.WallpaperSceneMouse)})
+        {
+            Reaction(name).IsChecked=false;await Settle(300);
+            Safe(name+" changes the draft only",()=>!read(Draft())&&read(app.Settings));
+            Call("DiscardSettingsDraft");await Settle();
+            Safe(name+" comes back after cancel",()=>Reaction(name).IsChecked==true);
+            Reaction(name).IsChecked=false;await Settle(300);Call("CommitSettings");await Settle();
+            Safe(name+" is saved by apply",()=>!read(app.Settings)&&!read(app.Store.Load<Settings>("settings")));
+            Call("UndoSettings");Call("CommitSettings");await Settle();
+            Safe(name+" comes back after undo",()=>read(app.Settings));
+        }
         foreach(var rare in SettingsWindow.SettingTree(Part<FrameworkElement>("wallpaper-view:settings")).OfType<Expander>())rare.IsExpanded=true;
         await Settle();scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);await Settle(300);Shot("settings-rare");
         await Tab("lock");

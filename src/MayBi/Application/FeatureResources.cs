@@ -7,5 +7,6 @@ public partial class App
          Settings.CustomIslandWidgets.Any(w=>w.Enabled && w.Blocks.Contains("music")) ||
          Settings.WallpaperLiveLockEnabled && Settings.WallpaperLiveLockClock!="Classic" && (Settings.WallpaperLiveLockMusic || Settings.WallpaperLiveLockClock=="Capsule") ||
          Settings.TrackColorsEnabled ||
+         Settings.WallpaperEnabled && Settings.WallpaperSceneMusic && Settings.WallpaperAssignments.Any(a=>a.NativeSceneApproved) ||
          Settings.FrameGlowEnabled && (Settings.FrameGlowMusic || Settings.FrameGlowColorSource=="Music"));
 }

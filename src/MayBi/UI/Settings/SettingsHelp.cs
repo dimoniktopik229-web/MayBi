@@ -22,6 +22,8 @@ public sealed partial class SettingsWindow
         ["Parallax strength"]="How far the picture moves when the pointer reaches the edge of the display.",
         ["Parallax smoothness"]="How softly the picture catches up with the pointer.",
         ["Reverse parallax direction"]="Move the picture with the pointer instead of away from it.",
+        ["Move wallpapers with music"]="Wallpapers that listen move with the sound of the computer.",
+        ["Clicks on wallpapers"]="Scenes that react to the mouse also get your clicks on the desktop.",
         ["Pause parallax on battery power"]="Keep the picture still while the laptop runs on battery.",
         ["Ambient intensity"]="Set the brightest the light can be. Music can make it pulse below this level.",
         ["Ambient sensitivity"]="Amplifies the visual response to measured media audio without changing playback volume. 100% uses the original level.",

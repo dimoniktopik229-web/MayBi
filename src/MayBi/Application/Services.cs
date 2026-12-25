@@ -38,6 +38,7 @@ public sealed class MediaService : IDisposable
     private int generation,managerGeneration;
     private bool enabled=true,managerInitializing;
     private string trackKey="";
+    private (string Title,string Artist,string Album,string AlbumArtist) track;
     private MediaCover? cover;
     private readonly LateCoverCheck lateCover=new();
     private long timelineStamp;
@@ -64,6 +65,8 @@ public sealed class MediaService : IDisposable
     public string Artist { get; private set; }=Localization.Text("Play something in your favorite app");
     public ImageSource? Artwork { get; private set; }
     public bool Playing { get; private set; }
+    // The track in the player's own words, for scene wallpapers; null when nothing is there.
+    internal SceneSong? Song=>!Available || trackKey.Length==0?null:new(Playing,track.Title,track.Artist,track.Album,track.AlbumArtist,Artwork as BitmapSource);
     internal string SourceId=>selected?.SourceAppUserModelId??"";
     internal bool DiagnosticFixture {get;set;}
     internal void DiagnosticPlayback(bool playing){if(!DiagnosticFixture)throw new InvalidOperationException();Playing=playing;Title=Localization.Text("Performance fixture");Artist="Deterministic local signal";CanToggle=CanSeek=true;Changed?.Invoke();}
@@ -229,6 +232,7 @@ public sealed class MediaService : IDisposable
             ReadPlayback(session);
             if(newTrack){timelineClock.Reset();timelineStamp=0;}
             lateCover.Observe(newTrack,cover,next);
+            track=(p.Title??"",p.Artist??"",p.AlbumTitle??"",p.AlbumArtist??"");
             trackKey=key;cover=next;Artwork=next?.Image;Changed?.Invoke();
             if(lateCover.Wait is int wait)_=RecheckCover(version,wait);
         }

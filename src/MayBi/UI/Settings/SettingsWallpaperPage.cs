@@ -449,7 +449,8 @@ public sealed partial class SettingsWindow
         var sound=TaggedCard("Wallpaper sound",PageCard("Sound¦wallpaper",
             CardRow("Wallpaper volume¦wallpaper","",TrackNumber("Wallpaper volume","wallpaper-volume",s.WallpaperVolume,0,100,100," %",value=>s.WallpaperVolume=(int)Math.Round(value),5)),
             CardRow("When something else plays¦wallpaper","Music, a video or a call.¦wallpaper",StartChoice("When something else plays",["Quieter¦wallpaper","Without sound¦wallpaper","Do not touch¦wallpaper"],
-                Math.Max(0,Array.IndexOf(others,s.WallpaperOtherAudio)),index=>s.WallpaperOtherAudio=others[index]))));
+                Math.Max(0,Array.IndexOf(others,s.WallpaperOtherAudio)),index=>s.WallpaperOtherAudio=others[index])),
+            CardRow("Move to the music¦wallpaper","For wallpapers that can do it.¦wallpaper",GestureSwitch("Move wallpapers with music",s.WallpaperSceneMusic,on=>s.WallpaperSceneMusic=on))));
 
         var (motion,show)=WallpaperParallaxView(s,app.Settings);
         var follow=new List<Border>();
@@ -458,7 +459,7 @@ public sealed partial class SettingsWindow
         follow.Add(CardRow("Smoothness¦wallpaper","More: catches up with the mouse softer and later.¦wallpaper",TrackNumber("Parallax smoothness","wallpaper-parallax-smoothness",s.WallpaperParallaxSmoothness,0,100,60," %",value=>{s.WallpaperParallaxSmoothness=(int)Math.Round(value);show();},5)));
         follow.Add(CardRow("Towards the mouse¦wallpaper","Mouse to the right, picture to the left. Off, it moves with the mouse.¦wallpaper",GestureSwitch("Reverse parallax direction",s.WallpaperParallaxInvert,on=>{s.WallpaperParallaxInvert=on;show();})));
         var mouse=TaggedCard("Parallax wallpapers",PageCard("Mouse¦wallpaper",new UIElement[]
-            {CardRow("Depth behind the pointer¦wallpaper","The picture shifts a little after the mouse.¦wallpaper",GestureSwitch("Parallax for image wallpapers",s.WallpaperParallaxEnabled,on=>{s.WallpaperParallaxEnabled=on;Follow();}))}.Concat(follow).ToArray()));
+            {CardRow("Depth behind the pointer¦wallpaper","The picture shifts a little after the mouse.¦wallpaper",GestureSwitch("Parallax for image wallpapers",s.WallpaperParallaxEnabled,on=>{s.WallpaperParallaxEnabled=on;Follow();}))}.Concat(follow).Append(CardRow("Clicks on the wallpaper¦wallpaper","For scenes that react to the mouse.¦wallpaper",GestureSwitch("Clicks on wallpapers",s.WallpaperSceneMouse,on=>s.WallpaperSceneMouse=on))).ToArray()));
 
         string EngineNote()=>engine() is {Length:>0} path?Localization.Text("Found by itself.¦wallpaper")+" "+path:Localization.Text("Not found. Choose wallpaper64.exe to run scenes with it.¦wallpaper");
         var engineHelp=UI.Text(EngineNote(),12,SettingsTheme.Quiet);

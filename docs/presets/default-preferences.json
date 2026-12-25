@@ -681,6 +681,8 @@
   "FrameGlowHideFromCapture": false,
   "WallpaperPauseLocked": true,
   "WallpaperPausePerMonitor": true,
+  "WallpaperSceneMusic": true,
+  "WallpaperSceneMouse": true,
   "WallpaperParallaxEnabled": false,
   "WallpaperParallaxStyle": "Depth",
   "WallpaperParallaxStrength": 45,

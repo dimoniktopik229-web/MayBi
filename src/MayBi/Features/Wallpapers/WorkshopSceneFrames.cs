@@ -23,6 +23,7 @@ internal sealed class WorkshopSceneFrames : IDisposable
     private readonly LivePropertyChannel? live;
     private int disposed;
     internal int ProcessId => process.Id;
+    internal LivePropertyChannel? Live => live;
 
     internal WorkshopSceneFrames(string executable, string source, string assets, int width, int height, int fps,
         IReadOnlyDictionary<string, JsonElement>? properties = null, double? diagnosticEpochMilliseconds = null,
@@ -128,6 +129,7 @@ internal sealed class WorkshopSceneFrames : IDisposable
 
     // The renderer says on stderr that it takes changes and then answers each one in order:
     // "MayBi live: properties 1", "MayBi live: applied 1", "MayBi live: reload 2".
+    // A newer one also says "mouse 1", "media 1", and "audio 1" while its scene looks at the sound.
     internal sealed class LivePropertyChannel(StreamWriter input)
     {
         private const string Prefix = "MayBi live: ";
@@ -136,7 +138,11 @@ internal sealed class WorkshopSceneFrames : IDisposable
         private readonly StringBuilder line = new();
         private Task delivery = Task.CompletedTask;
         private bool ready, closed;
-        private int sent;
+        private int sent, inputs;
+        private volatile bool mouse, media, sound;
+        internal bool TakesMouse => mouse;
+        internal bool TakesMedia => media;
+        internal bool WantsSound => sound;
 
         internal Task SendFirstAsync(string json)
         {
@@ -152,6 +158,28 @@ internal sealed class WorkshopSceneFrames : IDisposable
                 delivery = WriteAsync(delivery, json);
                 return true;
             }
+        }
+
+        // The pointer, the song and the sound. They get no answer. A renderer that is behind gets the
+        // newest values with a later frame, except for what must arrive always, such as a click.
+        internal bool TrySendInput(string text, bool always = false)
+        {
+            lock (sync)
+            {
+                if (!ready || closed || delivery.IsFaulted || !always && inputs >= 4) return false;
+                inputs++;
+                delivery = WriteInputAsync(delivery, text);
+                // A renderer that stops while it is told something is reported by its frame pipe.
+                _ = delivery.ContinueWith(static task => _ = task.Exception, CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+                return true;
+            }
+        }
+
+        private async Task WriteInputAsync(Task previous, string text)
+        {
+            try { await WriteAsync(previous, text).ConfigureAwait(false); }
+            finally { lock (sync) inputs--; }
         }
 
         private async Task WriteAsync(Task previous, string json)
@@ -194,6 +222,9 @@ internal sealed class WorkshopSceneFrames : IDisposable
             if (parts.Length != 2 || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int number))
                 return false;
             if (parts[0] == "properties") { ready = number == 1; return true; }
+            if (parts[0] == "mouse") { mouse = number == 1; return true; }
+            if (parts[0] == "media") { media = number == 1; return true; }
+            if (parts[0] == "audio") { sound = number == 1; return true; }
             if (parts[0] is not ("applied" or "reload")) return false;
             if (waiting.Remove(number, out var reload) && parts[0] == "reload") reloads.Add(reload);
             return true;
