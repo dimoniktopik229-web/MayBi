@@ -85,6 +85,10 @@ internal static class DockCardsDiagnostics
                 await Card(prefix+"bin-empty",bin,async()=>{Press(bin,Localization.Text("Empty bin"));await Task.Delay(60);bin.UpdateLayout();Press(bin,Localization.Text("Delete all"));await Task.Delay(120);});
                 check(style+": the second press empties the bin once",emptied==1);
 
+                // The mockup is drawn with the peach accent, which the menus and this card take from the settings.
+                string? accent=s.UiAccent;s.UiAccent="#F4A582";app.ChangeSettings();
+                await RestoreCard(style,folder,check);s.UiAccent=accent;app.ChangeSettings();
+
                 string explorer=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
                 using var headless=new MayDockCoordinator(app,fixture:true,headless:true);
                 using var preview=new MayDockPreviewWindow(headless,()=>{});
@@ -99,6 +103,27 @@ internal static class DockCardsDiagnostics
         }
         finally{fixture.Close();}
         await Look(app,directory,folder,coordinator,check);
+    }
+    // The question before the Windows taskbars come back (mockup mk61-restore): its picture, both answers and the keys.
+    private static async Task RestoreCard(string style,string folder,Action<string,bool> check)
+    {
+        int restored=0;
+        async Task<RestoreTaskbarsCard> Open(){var card=new RestoreTaskbarsCard(()=>restored++,clear:style=="Glass");card.Show();await Task.Delay(300);card.UpdateLayout();return card;}
+        static Button Find(Window card,string name)=>Diagnostics.Descendants(card).OfType<Button>().Single(b=>UI.Identity(b)==name);
+        static void Click(Button button)=>button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        var card=await Open();
+        // The blurred desktop that Windows draws behind the real card.
+        var lake=new Image{Source=AssistantLookDiagnostics.Lake(1200,675),Width=1200,Height=675,Stretch=Stretch.Fill,Effect=new System.Windows.Media.Effects.BlurEffect{Radius=60}};
+        lake.Measure(new Size(1200,675));lake.Arrange(new Rect(0,0,1200,675));
+        var soft=new RenderTargetBitmap(1200,675,96,96,PixelFormats.Pbgra32);soft.Render(lake);soft.Freeze();
+        var behind=new ImageBrush(soft){Viewbox=new Rect(.36,.38,.27,.21),Stretch=Stretch.UniformToFill};behind.Freeze();
+        StartVisualDiagnostics.Save(card,Path.Combine(folder,style.ToLowerInvariant()+"-restore.png"),scale:2,backdrop:behind);
+        check(style+": the restore question stands on Cancel",ReferenceEquals(System.Windows.Input.FocusManager.GetFocusedElement(card),Find(card,"Cancel"))&&Find(card,"Cancel").IsCancel);
+        var label=Diagnostics.Descendants(card).OfType<TextBlock>().ToArray();
+        check(style+$": the restore question fits its card ({card.ActualWidth:0}x{card.ActualHeight:0})",label.All(t=>t.ActualWidth>0)&&card.ActualHeight is >130 and <150);
+        Click(Find(card,"Cancel"));await Task.Delay(60);check(style+": Cancel leaves the taskbars hidden",!card.IsVisible&&restored==0);
+        card=await Open();card.Close();await Task.Delay(60);check(style+": closing the question leaves the taskbars hidden",restored==0);
+        card=await Open();Click(Find(card,"Bring back"));await Task.Delay(60);check(style+": Bring back restores the taskbars once",!card.IsVisible&&restored==1);
     }
     // The approved mockup dk-look: drawn stand-ins shaped like the usual logos, and the real icons this PC has.
     private static async Task Look(App app,string directory,string folder,MayDockCoordinator coordinator,Action<string,bool> check)

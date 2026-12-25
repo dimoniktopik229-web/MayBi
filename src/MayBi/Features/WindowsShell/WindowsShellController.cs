@@ -114,15 +114,7 @@ internal sealed class WindowsShellController : IDisposable
     internal void AskAndRestore(System.Windows.Window? owner=null)
     {
         if(disposed || app.DiagnosticMode)return;
-        if(RestoreNeedsAnswer(session.Hidden,session.OwnedCount))
-        {
-            string text=Localization.Text("Show the Windows taskbars again? MayBi will stop hiding them until you hide them again or restart MayBi."),title=Localization.Text("Restore Windows taskbars");
-            var answer=owner==null
-                ?System.Windows.MessageBox.Show(text,title,System.Windows.MessageBoxButton.YesNo,System.Windows.MessageBoxImage.Question,System.Windows.MessageBoxResult.No)
-                :System.Windows.MessageBox.Show(owner,text,title,System.Windows.MessageBoxButton.YesNo,System.Windows.MessageBoxImage.Question,System.Windows.MessageBoxResult.No);
-            if(answer!=System.Windows.MessageBoxResult.Yes)return;
-        }
-        Restore();
+        if(RestoreNeedsAnswer(session.Hidden,session.OwnedCount))RestoreTaskbarsCard.Ask(Restore,owner);else Restore();
     }
     internal static bool RestoreNeedsAnswer(bool hidden,int owned)=>hidden&&owned>0;
     /// <summary>Last-chance restore from a crash handler on any thread. Never throws.</summary>
