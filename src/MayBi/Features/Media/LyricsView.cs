@@ -102,7 +102,7 @@ internal sealed class LyricsView : Grid
         if(change)
         {
             previous.Text=now>0?lines[now-1].Text:"";current.MaxHeight=lines.Length==0 && result.Plain.Length>0?double.PositiveInfinity:52;current.Text=activeText.Text=result.Plain.Length>0?result.Plain:now>=0?lines[now].Text:lines.Length>0?Localization.Text("♪"):Localization.Text("No lyrics yet");next.Text=now+1<lines.Length?lines[now+1].Text:"";
-            current.Foreground=style=="Karaoke"?UI.Muted:Brushes.White;highlight.Visibility=style=="Karaoke" && now>=0?Visibility.Visible:Visibility.Collapsed;
+            current.Foreground=style=="Karaoke"?UI.Muted:Brushes.White;ThemeInk.Reapply(current);highlight.Visibility=style=="Karaoke" && now>=0?Visibility.Visible:Visibility.Collapsed;
             if(Motion.Enabled && !settings.ReduceMotion)
             {
                 if(style=="Slide"){var move=new TranslateTransform(0,10);line.RenderTransform=move;Motion.To(move,TranslateTransform.YProperty,0,260);Motion.Fade(line,1,200);}

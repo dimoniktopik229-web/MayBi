@@ -51,21 +51,21 @@ internal sealed class WelcomeWindow : StableWindow
         var skip=UI.CaptionButton("Skip setup",Skip);footer.Children.Add(skip);
         back=UI.CaptionButton("Back",()=>{step--;Render();});next=UI.CaptionButton("Next",()=>{if(step<3){step++;Render();}else Finish(purpose=="AI");},true);
         footer.Children.Add(back);footer.Children.Add(next);Grid.SetRow(footer,1);layout.Children.Add(footer);
-        Content=layout;Render();
+        Content=layout;ThemeInk.Follow(this);Render();
     }
 
     private void Render()
     {
         body.Children.Clear();progress.Text=Localization.Format("GET STARTED  /  {0} OF 4", step+1);body.Children.Add(progress);
         back.Visibility=step==0?Visibility.Collapsed:Visibility.Visible;
-        next.Content=step==3?(purpose=="AI"?"Continue to AI setup":"Finish setup"):Localization.Text("Next");
+        next.Content=Localization.Text(step==3?(purpose=="AI"?"Continue to AI setup":"Finish setup"):"Next");
         body.Children.Add(UI.Text(step==0?Localization.Text("What brings you here?"):step==1?Localization.Text("Make it yours."):step==2?Localization.Text("Windows integration"):Localization.Text("Your dock is ready."),28));
         if(step==0)
         {
             body.Children.Add(UI.Text(Localization.Text("Choose a starting point. You can change every choice later."),13,UI.Muted));
             foreach(var choice in new[]{("Music","Playback, volume, clock and weather"),("Productivity","Focus, timer, notes, tasks and calendar"),("AI","May Ai voice, clock and notes · connect your provider next"),("Custom","Recommended MayBi setup · keep the complete default experience")})
             {
-                var content=new StackPanel();content.Children.Add(UI.Text((choice.Item1=="Custom"?"Recommended":choice.Item1)+(purpose==choice.Item1?" · Selected":""),16));var hint=UI.Text(choice.Item2,12,UI.Muted);hint.Margin=new(0,5,0,0);content.Children.Add(hint);
+                var content=new StackPanel();content.Children.Add(UI.Text(Localization.Text(choice.Item1=="Custom"?"Recommended":choice.Item1)+(purpose==choice.Item1?" · "+Localization.Text("Selected"):""),16));var hint=UI.Text(Localization.Text(choice.Item2),12,UI.Muted);hint.Margin=new(0,5,0,0);content.Children.Add(hint);
                 var button=UI.CaptionButton(choice.Item1,()=>{purpose=choice.Item1;ChoosePurpose();Render();});button.Content=content;button.Padding=new(16);button.Margin=new(0,10,0,0);button.HorizontalContentAlignment=HorizontalAlignment.Left;button.Background=UI.Brush(purpose==choice.Item1?app.Settings.SelectionFill:app.Settings.ControlFill);body.Children.Add(button);
             }
             body.Children.Add(UI.Text(Localization.Text("Choose a purpose to change widgets, or keep Recommended to use the complete default setup. Microphone listening starts only when you choose it."),12,UI.Muted));
@@ -77,13 +77,13 @@ internal sealed class WelcomeWindow : StableWindow
             body.Children.Add(UI.Text(Localization.Text("Dock position"),16));var edges=new WrapPanel();
             foreach(string side in new[]{"Top","Bottom","Left","Right"})
             {
-                var option=new RadioButton{Content=side,GroupName="Dock position",IsChecked=edge==side,Margin=new(0,10,16,14),Padding=new(6)};
+                var option=new RadioButton{Content=Localization.Text(side),GroupName="Dock position",IsChecked=edge==side,Margin=new(0,10,16,14),Padding=new(6)};
                 UI.Named(option,"Dock position: "+side);option.Checked+=(_,_)=>{edge=side;edgeChanged=true;};edges.Children.Add(option);
             }
             body.Children.Add(edges);body.Children.Add(UI.Text(Localization.Text("Your widgets"),16));
             foreach(var choice in app.Settings.Widgets.Where(w=>purpose=="Custom" || widgets[w.Id]))
             {
-                var id=choice.Id;var toggle=new CheckBox{Content=Settings.Names.GetValueOrDefault(id)??id,IsChecked=widgets[id],Margin=new(0,12,0,3),Padding=new(6)};
+                var id=choice.Id;var toggle=new CheckBox{Content=Localization.Text(Settings.Names.GetValueOrDefault(id)??id),IsChecked=widgets[id],Margin=new(0,12,0,3),Padding=new(6)};
                 UI.Named(toggle,"Enable "+id);toggle.Click+=(_,_)=>{widgets[id]=toggle.IsChecked==true;changedWidgets.Add(id);};body.Children.Add(toggle);
             }
             body.Children.Add(UI.Text(Localization.Text("All widgets remain available in Settings. Weather asks for a city; AI asks for a connection."),12,UI.Muted));

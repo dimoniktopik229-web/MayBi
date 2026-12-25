@@ -482,7 +482,7 @@ internal sealed class ScreenshotEditorWindow : StableWindow
             e.Handled = true;
         };
         Content = root;
-        MayFinderAppearance.Apply(root);
+        ThemeInk.Follow(this, root);
         Closed += (_, _) => { closed = true; image.Source = preview.Source = null; Content = null; };
     }
 }

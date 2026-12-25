@@ -22,7 +22,7 @@ internal sealed class LyricsSearchWindow : StableWindow
         string[] sources={"LRCLIB","BiniLyrics","Custom LRCLIB-compatible API"};
         for(int i=0;i<sources.Length;i++)
         {
-            int selected=i;var labels=new StackPanel();labels.Children.Add(UI.Text(sources[i],14));labels.Children.Add(UI.Text(i==selectedSource && current is {State:LyricState.Found,Lines.Length:>0}?Localization.Text("Current provider"):i==2?Localization.Text("Enter your server URL"):Localization.Text("Tap to fetch"),11,UI.Muted));
+            int selected=i;var labels=new StackPanel();labels.Children.Add(UI.Text(i==2?Localization.Text("LRCLIB-compatible server"):sources[i],14));labels.Children.Add(UI.Text(i==selectedSource && current is {State:LyricState.Found,Lines.Length:>0}?Localization.Text("Current provider"):i==2?Localization.Text("Enter your server URL"):Localization.Text("Tap to fetch"),11,UI.Muted));
             var row=new RadioButton{Content=labels,GroupName="LyricsProviders",IsChecked=i==selectedSource,Padding=new(12),Margin=new(0,8,0,0),HorizontalContentAlignment=HorizontalAlignment.Stretch};UI.Named(row,"Fetch lyrics from "+sources[i]);
             row.Click+=(_,_)=>{selectedSource=selected;endpoint.Visibility=selected==2?Visibility.Visible:Visibility.Collapsed;if(selected!=2)search?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));};panel.Children.Add(row);
         }
@@ -57,6 +57,6 @@ internal sealed class LyricsSearchWindow : StableWindow
             finally{if(!lifetime.IsCancellationRequested){search!.IsEnabled=true;foreach(var row in panel.Children){if(row is RadioButton radio)radio.IsEnabled=true;}}}
         });
         panel.Children.Add(search);panel.Children.Add(status);panel.Children.Add(results);
-        Closed+=(_,_)=>{lifetime.Cancel();lifetime.Dispose();};
+        ThemeInk.Follow(this);Closed+=(_,_)=>{lifetime.Cancel();lifetime.Dispose();};
     }
 }

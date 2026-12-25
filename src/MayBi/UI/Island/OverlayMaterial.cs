@@ -42,7 +42,7 @@ public sealed partial class OverlayWindow
         islandMaterialRecovery=new NativeBackdropRecovery(Dispatcher,()=>{islandMaterialPolicy=null;islandMaterialFailedPolicy=null;RefreshIslandMaterial();});
         surface.ContourChanged+=IslandContourChanged;
         surface.Loaded+=IslandSurfaceLoaded;surface.Unloaded+=IslandSurfaceUnloaded;
-        TrackColorDriver.EngagementChanged+=RefreshIslandSkin;
+        TrackColorDriver.EngagementChanged+=RefreshIslandSkin;TrackColorDriver.AccentChanged+=IslandAccentChanged;
         tuckSlide.Changed+=RenderIslandMaterial;
         dockBoundary.Changed+=RenderIslandMaterial;
         islandOpacityDescriptor.AddValueChanged(this,RenderIslandMaterial);
@@ -186,7 +186,7 @@ public sealed partial class OverlayWindow
         if(islandMaterialDisposed)return;islandMaterialDisposed=true;
         CleanupModeContrast();
         surface.ContourChanged-=IslandContourChanged;tuckSlide.Changed-=RenderIslandMaterial;dockBoundary.Changed-=RenderIslandMaterial;
-        surface.Loaded-=IslandSurfaceLoaded;surface.Unloaded-=IslandSurfaceUnloaded;TrackColorDriver.EngagementChanged-=RefreshIslandSkin;
+        surface.Loaded-=IslandSurfaceLoaded;surface.Unloaded-=IslandSurfaceUnloaded;TrackColorDriver.EngagementChanged-=RefreshIslandSkin;TrackColorDriver.AccentChanged-=IslandAccentChanged;
         islandOpacityDescriptor.RemoveValueChanged(this,RenderIslandMaterial);
         LocationChanged-=RenderIslandMaterial;SizeChanged-=RenderIslandMaterial;SourceInitialized-=IslandMaterialInitialized;
         IsVisibleChanged-=IslandMaterialVisibilityChanged;DpiChanged-=IslandMaterialDpiChanged;Closed-=IslandMaterialClosed;

@@ -53,7 +53,7 @@ public sealed partial class OverlayWindow
     private static Button ClipPill(string icon,string english,Action action,bool primary=false,Brush? tint=null,string? shown=null)
     {
         var button=UI.Button(Localization.Text(english),action,primary);UI.LocalizedName(button,english);
-        var ink=primary?(Accessibility.HighContrast?SystemColors.HighlightTextBrush:Brushes.Black):tint;
+        var ink=primary?(Accessibility.HighContrast?SystemColors.HighlightTextBrush:ThemeInk.OnAccent):tint;
         var content=new StackPanel{Orientation=Orientation.Horizontal};
         if(icon.Length>0){var glyph=Icons.Create(icon,13,ink??UI.Muted);glyph.Margin=new(0,0,6,0);glyph.VerticalAlignment=VerticalAlignment.Center;content.Children.Add(glyph);}
         var label=UI.Text(shown??Localization.Text(english),11,ink);label.TextWrapping=TextWrapping.NoWrap;content.Children.Add(label);

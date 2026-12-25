@@ -27,7 +27,10 @@ internal sealed class AssistantLook
         bool contrast=Accessibility.HighContrast;
         Ink=contrast?SystemColors.WindowTextBrush:Brushes.White;Muted=contrast?SystemColors.WindowTextBrush:UI.Brush("#B4B7BE");
         Chip=contrast?SystemColors.WindowBrush:UI.Brush("#17FFFFFF");Raised=contrast?SystemColors.WindowBrush:UI.Brush("#1CFFFFFF");Line=contrast?SystemColors.WindowTextBrush:UI.Brush("#12FFFFFF");Tint=UI.Brush("#17181C");
-        Accent=Dots=contrast?SystemColors.HighlightBrush:ThemePalette.LiveAccentBrush(ThemeSurface.Island);OnAccent=contrast?SystemColors.HighlightTextBrush:UI.ContrastText(Accent.Color.ToString());
+        Accent=Dots=contrast?SystemColors.HighlightBrush:ThemePalette.LiveAccentBrush(ThemeSurface.Island);
+        // White words on white glass: a pale accent becomes a soft grey there, its dark text stays.
+        if(!contrast && App.Current?.Settings is {} settings && IslandPalette.OpenTone(settings)==Tone.Light && ThemeInk.Luminance(Accent.Color)>.7){Accent=UI.Brush("#DDE0E6");Dots=UI.Brush("#5B616B");}
+        OnAccent=contrast?SystemColors.HighlightTextBrush:UI.ContrastText(Accent.Color.ToString());
     }
 
     // Which model answers and where it runs.
@@ -45,7 +48,7 @@ internal sealed class AssistantLook
         var button=UI.Button("",action);UI.LocalizedName(button,name);button.ToolTip=Localization.Text(name);
         button.Width=button.Height=size;button.MinWidth=button.MinHeight=0;button.Padding=new(0);button.Margin=new(7,0,0,0);button.BorderThickness=new(0);button.Tag=new CornerRadius(size/2);
         button.HorizontalContentAlignment=HorizontalAlignment.Center;button.VerticalContentAlignment=VerticalAlignment.Center;button.Background=Raised;button.Foreground=Ink;
-        button.Content=StartLineIcons.Fixed(icon,Math.Round(size*.48),Ink);return button;
+        button.Content=StartLineIcons.Ink(icon,Math.Round(size*.48),Ink);return button;
     }
     // A row of the empty chat: a coloured tile and what it does.
     internal Button Way(string name,string icon,string from,string to,Action action)
@@ -91,7 +94,7 @@ internal sealed class AssistantLook
     }
     internal Button Copy(Action action)
     {
-        var icon=StartLineIcons.Fixed("ai-copy",13,Muted);var words=UI.Text(Localization.Text("Copy"),12,Muted);words.Margin=new(6,0,0,0);words.VerticalAlignment=VerticalAlignment.Center;
+        var icon=StartLineIcons.Ink("ai-copy",13,Muted);var words=UI.Text(Localization.Text("Copy"),12,Muted);words.Margin=new(6,0,0,0);words.VerticalAlignment=VerticalAlignment.Center;
         var button=StartCards.Plain("Copy message",action,new StackPanel{Orientation=Orientation.Horizontal,Children={icon,words}},7);UI.LocalizedName(button,"Copy message");
         button.HorizontalAlignment=HorizontalAlignment.Left;button.Padding=new(5,2,7,2);button.Margin=new(-5,8,0,-3);return button;
     }

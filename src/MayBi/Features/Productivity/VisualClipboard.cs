@@ -35,6 +35,7 @@ public sealed partial class OverlayWindow
             if(marks.Any(m=>from>=m.Start&&to<=m.Start+m.Length)){run.Background=ClipHighlight;run.Foreground=Brushes.White;}
             block.Inlines.Add(run);
         }
+        ThemeInk.Reapply(block);
     }
 
     // One compact row: what it is on the left, the text and its time, quick actions on the right.

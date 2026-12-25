@@ -13,8 +13,9 @@ internal static class IslandPages
     // Only the factory colours become glass: colours a person picked stay as they are.
     internal static void ApplyGlass(FrameworkElement scope,Settings settings)
     {
+        bool light=ThemeInk.LightAt(scope);
         void Set(string key,bool factory,string glass)
-        {if(factory && !Accessibility.HighContrast)scope.Resources[key]=UI.Brush(glass);else scope.Resources.Remove(key);}
+        {if(factory && !Accessibility.HighContrast)scope.Resources[key]=light?ThemeInk.Remap(UI.Brush(glass),key=="ControlText"?ThemeInk.Role.Ink:ThemeInk.Role.Surface):UI.Brush(glass);else scope.Resources.Remove(key);}
         bool fill=Same(settings.ControlFill,"#16171B");
         Set("ControlFill",fill,"#12FFFFFF");
         Set("ControlText",fill,"#F2F3F5");
