@@ -87,21 +87,28 @@ public sealed partial class SettingsWindow
         var modifiers=(ComboBox)item("windowsTaskbarModifiers");
         var key=(ComboBox)item("windowsTaskbarKey");
         key.MinWidth=72;key.MinHeight=34;
+        // Mockup mk35-31: the three pairs as buttons, the letter in a list. A letter is a key, never translated.
+        ShowSegments(modifiers);
+        foreach(var letter in key.Items.OfType<ComboBoxItem>())letter.Content=(string)letter.Tag+"\u200B";
         var keys=Side(modifiers,key);
-        var status=supplements["windowsTaskbars"];status.Margin=new(RowTextInset+2,0,0,6);
+        var status=supplements["windowsTaskbars"];status.Margin=new(0,3,0,0);
+        var recovery=RowHeading(RowBadge("Shortcut to bring it back"),RowTitle("Shortcut to bring it back"),"");
+        ((StackPanel)recovery.Children[1]).Children.Add(status);
+        var toggle=act("windowsTaskbarToggle");
+        toggle.Content=UI.Caption(app.WindowsShell?.Hidden==true?"Show¦taskbar":"Hide¦taskbar",13);
+        var restoreBars=act("windowsTaskbarRestore");restoreBars.Content=UI.Caption("Restore¦win",13);
         var rows=new List<UIElement>
         {
             CardRow("Allow hiding","Hidden after Apply, once the shortcut that brings it back works.",item("windowsTaskbars")),
-            status,
-            CardRow(RowLayout(RowHeading(RowBadge("Shortcut to bring it back"),RowTitle("Shortcut to bring it back"),"Returns the hidden taskbar."),keys,pills:true)),
-            CardRow("Hide or show now","",act("windowsTaskbarToggle")),
+            CardRow(RowLayout(recovery,keys,pills:true)),
+            CardRow("Hide or show now","",toggle),
             CardRow("Keep clear of Windows taskbar","MayDock stands above it while it is visible.",item("dockTaskbar")),
             supplements["windowsTaskbarKey"]
         };
         if(supplements.TryGetValue("dockTaskbar",out var dock)){dock.Margin=new(RowTextInset+2,0,0,6);rows.Add(dock);}
         var hide=PageCard("Hide the Windows taskbar¦win",rows.ToArray());
         var restore=PageCard("Restore as in Windows¦win",
-            CardRow("Restore Windows taskbars","Also in the MayBi menu by the clock.",act("windowsTaskbarRestore")));
+            CardRow("Restore Windows taskbars","It asks first. Also in the MayBi menu by the clock.",restoreBars));
         return WindowsView(WindowsTaskbarSection,hide,restore);
     }
 
@@ -127,12 +134,16 @@ public sealed partial class SettingsWindow
     private StackPanel WindowsMediaTab(Func<string,Control> item,Func<string,Button> act,Dictionary<string,FrameworkElement> supplements)
     {
         var status=supplements["mediaRegistration"];status.Margin=new(RowTextInset+2,0,0,6);
+        var defaults=act("mediaDefaults");defaults.Content=UI.Caption("Windows settings¦win",13);
+        var offer=CardRow("Offer MayBi for photo, video and audio files","Still a beta, better left off. After Apply, Windows settings open.",item("mediaRegistration"));
+        // Mockup mk35-31: the warning is red.
+        if(SettingTree(offer).OfType<TextBlock>().FirstOrDefault(text=>text.FontSize==12) is {} warning)warning.Foreground=UI.Brush("#F87171");
         var open=new StackPanel{Children=
         {
             PageCard("What opens them¦win",
-                CardRow("Offer MayBi for photo, video and audio files","Still a beta, better left off. After Apply, Windows settings open.",item("mediaRegistration")),
+                offer,
                 status,
-                CardRow("Default apps for media","",act("mediaDefaults"))),
+                CardRow("Default apps for media","",defaults)),
             WindowsRestoreCard("Restore the Windows apps","Files open in the previous programs again.","media",()=>Draft.LocalMediaRegistrationEnabled=false)
         }};
         var rewind=(ComboBox)item("mediaRewind");var forward=(ComboBox)item("mediaForward");

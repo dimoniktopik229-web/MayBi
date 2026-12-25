@@ -24,7 +24,7 @@ public sealed partial class SettingsWindow
 
         var genieSwitch=(CheckBox)Item("macos-minimize-animation");
         var genie=DockGenieOptions.From(Draft);
-        var style=StartChoice("Genie animation style",[Localization.Text("Classic"),Localization.Text("Modern")],genie.Modern?1:0,
+        var style=StartChoice("Genie animation style",[Localization.Text("Classic¦window look"),Localization.Text("Modern")],genie.Modern?1:0,
             index=>Draft.MayDockGenieAnimationStyle=index==1?"modern":"classic");
         AutomationProperties.SetAutomationId(style,"maydock-genie-style");
         var duration=IllustratedSlider(genie.DurationMs,DockGenieOptions.MinimumMs,DockGenieOptions.MaximumMs,"ms",
@@ -40,7 +40,7 @@ public sealed partial class SettingsWindow
         }};
         cards.Add(PageCard("Minimising windows¦win",
             CardRow("Genie minimise","The window pours into its icon in MayDock.",genieSwitch),genieRows));
-        void GenieNeed()=>DependRows(genieRows,genieSwitch.IsChecked==true,"Genie minimise",WindowsIntegrationCategory,"Windows appearance mods",GeneralControlId("macos-minimize-animation"));
+        void GenieNeed()=>DependRows(genieRows,genieSwitch.IsChecked==true,"Genie minimise",WindowsIntegrationCategory,"Windows appearance mods",GeneralControlId("macos-minimize-animation"),"Turn on Genie first¦need");
         genieSwitch.Checked+=(_,_)=>GenieNeed();genieSwitch.Unchecked+=(_,_)=>GenieNeed();GenieNeed();
 
         // Frames: the switch, the two looks drawn side by side, and the rare choice for dialogs.
@@ -128,7 +128,7 @@ public sealed partial class SettingsWindow
         foreach(var (key,label) in RunDialogLayoutChoices)
         {
             string value=key;
-            var tile=PetTile(RunSpecimen(value),label,null,Draft.NativeRunDialogLayout==value,()=>
+            var tile=PetTile(RunSpecimen(value),value=="classic"?"Classic¦window look":label,null,Draft.NativeRunDialogLayout==value,()=>
             {
                 Draft.NativeRunDialogLayout=value;app.UpdateNativeRunDialogPreview(Draft);Save();
                 foreach(var (other,button) in tiles)MarkTile(button,other==value);
