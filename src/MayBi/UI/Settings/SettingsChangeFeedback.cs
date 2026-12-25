@@ -17,7 +17,7 @@ internal static class SettingsChangeFeedback
         [nameof(Settings.TwoStageHover)]="Two-stage reveal",
         [nameof(Settings.HoverDelayMs)]="Hover delay",
         [nameof(Settings.HideMaximized)]="Tuck above maximized apps",
-        [nameof(Settings.StartPlace)]="Where Start opens",
+        [nameof(Settings.StartPlace)]="Where Start opens",[nameof(Settings.StartNameLines)]="Long names",
         [nameof(Settings.StartShowGreeting)]="Show greeting and date",
         [nameof(Settings.StartShowPinned)]="Show pinned apps",
         [nameof(Settings.StartBackgroundDim)]="Dim background (%)",

@@ -279,7 +279,7 @@ public sealed partial class App : Application
         using(var stream=GetResourceStream(new Uri("pack://application:,,,/Assets/island.ico")).Stream)
             trayIcon=new System.Drawing.Icon(stream,traySize.Width,traySize.Height);
         tray=new Forms.NotifyIcon{Text="MayBi",Icon=trayIcon,Visible=diagnosticPath==null};
-        tray.ContextMenuStrip=CreateTrayMenu();tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(ShowSettings);
+        WireTrayMenu(tray);tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(ShowSettings);
         overlay=new OverlayWindow(this);MainWindow=overlay;StartupTrace.Attach(overlay,e.Args,Store.Log);overlay.Show();Previews=new(this,overlay.OpenFeaturePage);
         ConfigureVolumeKeys();
         ConfigureDesktopContextMenu();
@@ -713,10 +713,7 @@ public sealed partial class App : Application
         {
             if(tray==null)return;
             tray.Visible=false;
-            var menu=tray.ContextMenuStrip;
-            tray.ContextMenuStrip=null;
             tray.Dispose();
-            menu?.Dispose();
         });
         Safe(()=>{trayIcon?.Dispose();trayIcon=null;});
         Safe(()=>{openWait?.Unregister(null);exitWait?.Unregister(null);});Safe(()=>{openEvent?.Dispose();exitEvent?.Dispose();});Safe(()=>mutex?.Dispose());

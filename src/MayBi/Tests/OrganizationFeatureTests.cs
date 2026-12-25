@@ -66,6 +66,15 @@ internal static class OrganizationFeatureTests
             var restored=new RecentDownloads(store);Assert(restored.Items.Count==RecentDownloads.Limit&&restored.Items[0].Name=="Game 59"&&restored.Items[0].Source=="Steam");
             restored.Clear();Assert(new RecentDownloads(store).Items.Count==0&&File.Exists(file));
         }));
+        test("Organization: the island lists the last downloads once and says when they came",()=>
+        {
+            var now=new DateTime(2026,12,24,18,0,0);
+            RecentDownload Item(string name,DateTime at,long bytes=2_516_582,string path="")=>new(){Name=name,Source="Browser",Bytes=bytes,At=new(at),Path=path};
+            var current=new ProgressOperation("b",ProgressSource.Browser,"Report.zip",1,1,1,0,null,Path:@"C:\Synthetic\Report.zip",State:ProgressOperationState.Completed);
+            var earlier=OverlayWindow.EarlierDownloads(current,[Item("report.ZIP",now),Item("Other",now,1,@"c:\synthetic\report.zip"),Item("A",now),Item("B",now),Item("C",now)]);
+            Assert(earlier.Select(item=>item.Name).SequenceEqual(new[]{"A","B"}));
+            Assert(OverlayWindow.ArrivedLine(Item("A",now.AddHours(-7)),now).StartsWith(ProgressText.Bytes(2_516_582)+" · ")&&OverlayWindow.ArrivedLine(Item("A",now.AddDays(-1),0),now)==Localization.Text("Yesterday").ToLower(Localization.DisplayCulture));
+        });
         test("Organization: notification query combines source and message without changing stored text",()=>
         {
             var rows=new[]{new NoticeEntry(new("external","Итог","Обновление готово",Source:"Example"),DateTimeOffset.UtcNow),new NoticeEntry(new("timer","Timer","Finished"),DateTimeOffset.UtcNow)};

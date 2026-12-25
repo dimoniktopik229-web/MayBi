@@ -11076,6 +11076,12 @@
   "Saving GIF…": "Сохраняю GIF…",
   "A GIF has no sound": "В GIF нет звука",
   "The GIF could not be made, the video is in the recordings folder.": "GIF не получился, видео лежит в папке записей.",
+  "Show the island": "Показать остров",
+  "The island": "Остров",
+  "Forced hiding": "Принудительное скрытие",
+  "Hide or show": "Скрыть или показать",
+  "Tuck away": "Подвернуть",
+  "Place and size": "Место и размер",
   "Press any key": "Нажми любую клавишу",
   "{0} by morning": "к утру {0}",
   "{0} in the afternoon": "днём {0}",
@@ -11120,5 +11126,7 @@
   "MayBi files": "Файлы MayBi",
   "Shortcut and start with Windows": "Ярлык и запуск вместе с Windows",
   "Could not add: {0}. The rest of MayBi works.": "Не удалось добавить: {0}. Остальное в MayBi работает.",
-  "Another copy of MayBi is running. It closes when you open the new one.": "Другая копия MayBi запущена. Она закроется, когда откроешь новую."
+  "Another copy of MayBi is running. It closes when you open the new one.": "Другая копия MayBi запущена. Она закроется, когда откроешь новую.",
+  "Long names": "Длинные названия",
+  "All history": "Вся история"
 }

@@ -44,6 +44,18 @@ internal static class StartPreviewDiagnostics
                     check(name+"Start is open",menu.IsOpen&&menu.RevealProgress>.99);
                     Save((FrameworkElement)menu.Content,name+"home");
                     check(name+"every home card is shown whole",menu.HomeOverflow<1);
+                    if(style=="Glass")
+                    {
+                        // The approved picture of long names: whole under the pointer, or in two lines.
+                        foreach(string app2 in new[]{"Калькулятор","Диспетчер задач"})
+                        {
+                            var pin=Diagnostics.Descendants(menu).OfType<Button>().First(b=>UI.Identity(b)==app2);var pinned=Diagnostics.Descendants(pin).OfType<StartPinnedName>().Single();
+                            bool cut=pinned.Cut;pinned.Show(pin,true);await Task.Delay(250);
+                            check(name+app2+" opens only when it does not fit",pinned.Open==cut&&Math.Abs(pinned.Shown-(cut?0:1))<.01);
+                            if(app2=="Диспетчер задач")Save((FrameworkElement)menu.Content,name+"name-open");
+                            pinned.Show(pin,false);await Task.Delay(250);check(name+app2+" closes again",!pinned.Open&&pinned.Shown>.99);
+                        }
+                    }
                     var readings=Diagnostics.Descendants(menu).OfType<TextBlock>().FirstOrDefault(t=>t.Text==Localization.Text("Monitoring"));
                     var files=Diagnostics.Descendants(menu).OfType<TextBlock>().FirstOrDefault(t=>t.Text==Localization.Text("Recently used"));
                     if(readings!=null&&files!=null)
@@ -58,6 +70,17 @@ internal static class StartPreviewDiagnostics
                     Save((FrameworkElement)menu.Content,name+"power");
                 }
                 finally{menu.DisposeMenu();}
+            }
+            if(style=="Glass")
+            {
+                s.StartNameLines="Two";
+                foreach(string place in StartDockLayout.Places)
+                {
+                    s.StartPlace=place;app.ChangeSettings();var menu=new CornerStartWindow(app,true);menu.SetRecentFixture(recent);menu.SetSearchFixture([]);
+                    try{menu.Show();await Task.Delay(200);menu.Open(false);await Task.Delay(1200);menu.UpdateLayout();Save((FrameworkElement)menu.Content,prefix+place.ToLowerInvariant()+"-names-two");}
+                    finally{menu.DisposeMenu();}
+                }
+                s.StartNameLines="One";app.ChangeSettings();
             }
             app.Notifications.Clear();app.Notifications.ClearHistory();
             var time=DateTimeOffset.UtcNow;var allow=new Settings{ExternalNotifications=true,NotificationDelivery="Off"};
