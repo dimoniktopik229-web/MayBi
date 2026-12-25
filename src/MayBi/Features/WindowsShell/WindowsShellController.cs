@@ -110,6 +110,13 @@ internal sealed class WindowsShellController : IDisposable
         if(disposed || app.DiagnosticMode)return;
         error="";TryRestore();Changed?.Invoke();
     }
+    // For the buttons a person presses by hand. Panels that are already on the screen come back without a question.
+    internal void AskAndRestore(System.Windows.Window? owner=null)
+    {
+        if(disposed || app.DiagnosticMode)return;
+        if(RestoreNeedsAnswer(session.Hidden,session.OwnedCount))RestoreTaskbarsCard.Ask(Restore,owner);else Restore();
+    }
+    internal static bool RestoreNeedsAnswer(bool hidden,int owned)=>hidden&&owned>0;
     /// <summary>Last-chance restore from a crash handler on any thread. Never throws.</summary>
     internal void EmergencyRestore()
     {
