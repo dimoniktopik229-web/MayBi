@@ -74,6 +74,9 @@ jobs:
       - name: Draw Spark, its shadow and the way between poses
         shell: pwsh
         run: |
+          # The runner's Windows has animations off, and without them Spark stands still.
+          Add-Type -Namespace Win -Name Spi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, System.IntPtr value, uint update);'
+          Write-Output "animations on: $([Win.Spi]::SystemParametersInfo(0x1043, 0, [System.IntPtr]1, 0))"
           $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
           $out = Join-Path $env:RUNNER_TEMP 'previews/spark'
           $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--spark-look-only') -PassThru
@@ -88,7 +91,7 @@ jobs:
           $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--pet-characters-only') -PassThru
           if (-not $p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force }
           Write-Output "exit: $($p.ExitCode)"
-          Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 40
+          Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Where-Object { $_ -notlike 'PASS*' }
       # The same pictures as text in the log, for reviewers whose network can reach the log but not artifact storage.
       - name: Print previews into the log
         if: always()
