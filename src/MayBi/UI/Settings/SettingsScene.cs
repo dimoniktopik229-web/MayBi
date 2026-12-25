@@ -228,6 +228,14 @@ internal sealed class SettingsScene : FrameworkElement
                 Text("Always on top",114,50,13,true);
                 Note(Localization.Text("Highlight pinned windows"));break;
             }
+            case "Hot corners":
+            {
+                dc.DrawRoundedRectangle(SettingsTheme.Card,null,new Rect(100,22,220,128),10,10);
+                // The six places of the screen; the ones with an action are lit.
+                foreach(var (action,x,y) in new[]{(s.HotCornerTopLeft,100d,22d),(s.HotCornerTopRight,320d,22d),(s.HotCornerBottomLeft,100d,150d),(s.HotCornerBottomRight,320d,150d),(s.HotCornerLeft,100d,86d),(s.HotCornerRight,320d,86d)})
+                    dc.DrawEllipse(s.HotCornersEnabled&&action is {Length:>0} and not "None"?UI.Brush("#EFA27E"):UI.Brush("#55FFFFFF"),null,new Point(x,y),7,7);
+                Note(Localization.Text("Run actions in screen corners"));break;
+            }
             case "Stage look":
             {
                 double radius=s.MayStageCardStyle switch{"Soft"=>11,"Framed"=>7,_=>5};
