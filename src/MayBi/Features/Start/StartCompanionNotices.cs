@@ -52,7 +52,7 @@ internal sealed partial class StartCompanionPanel
         StartCards.TextElementFont(container);MayFinderAppearance.Preserve(container);page.Children.Add(container);
         page.Background=Brushes.Transparent;page.ContextMenu=NoticeMenu(history.Length>0);
 
-        var list=new StackPanel();var scroll=UI.Scroll(list);notificationListScroll=scroll;UI.LocalizedName(scroll,"Notification list");Grid.SetRow(scroll,1);container.Children.Add(scroll);
+        var list=new StackPanel();var scroll=UI.Scroll(list);scroll.Margin=new(0,0,-StartCards.ScrollGutter,0);notificationListScroll=scroll;UI.LocalizedName(scroll,"Notification list");Grid.SetRow(scroll,1);container.Children.Add(scroll);
         if(searchShown||notificationSearchText.Length>0)
         {
             var input=UI.Input("Search notifications",notificationSearchText);notificationSearchField=input;input.MaxLength=200;

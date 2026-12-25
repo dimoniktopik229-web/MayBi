@@ -49,9 +49,10 @@ internal static class CornerStartVisual
     ];
 
     // MaximumViewport is the standard size; a dragged size replaces it.
+    // It holds one row of readings; further rows make it taller, so the card is never cut.
     internal static Size Preferred(Settings s)=>new(
         s.StartMenuWidth>0?s.StartMenuWidth:MaximumViewport.Width,
-        s.StartMenuHeight>0?s.StartMenuHeight:MaximumViewport.Height);
+        s.StartMenuHeight>0?s.StartMenuHeight:MaximumViewport.Height+CornerStartLayout.Extra(s));
     internal static Size Viewport(Rect workArea,double scale,Settings? settings=null)
     {
         var want=settings==null?MaximumViewport:Preferred(settings);

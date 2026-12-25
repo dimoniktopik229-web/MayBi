@@ -53,6 +53,9 @@ internal static class StartPlaceTests
             Assert(tall.Pane.Height==StartDockLayout.Size.Height+86&&tall.Pane.Bottom==plain.Pane.Bottom,"More readings must make Start taller, away from the dock.");
             var two=new Settings{MayFinderGpuEnabled=false,MayFinderNetworkEnabled=false};
             Assert(StartDockLayout.Extra(two)==0&&StartDockLayout.Extra(new Settings())==2*StartDockLayout.ReadingRow,"The pane does not follow the number of readings.");
+            Assert(CornerStartLayout.Extra(two)==0&&CornerStartVisual.Preferred(two)==CornerStartVisual.MaximumViewport,"Two readings must keep the approved corner size.");
+            Assert(CornerStartVisual.Preferred(new Settings()).Height>=CornerStartVisual.MaximumViewport.Height+StartDockLayout.ReadingRow,"A second row of readings must make the corner pane taller.");
+            Assert(CornerStartVisual.Preferred(new Settings{StartMenuHeight=520}).Height==520,"A dragged height must stay as it is.");
             var alone=StartDockLayout.Place(new(0,0,1920,1040),1,null,"Bottom");
             Assert(Math.Abs(alone.Pane.X+alone.Pane.Width/2-960)<.01&&alone.Pane.Bottom<1040,"Without a dock on screen Start has no place.");
         });
