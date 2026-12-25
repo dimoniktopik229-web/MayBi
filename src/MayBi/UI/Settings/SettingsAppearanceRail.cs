@@ -126,6 +126,9 @@ public sealed partial class SettingsWindow
         ThemeInk.SetTone(header,Tone.Fixed);
         Grid.SetRow(header,1);Panel.SetZIndex(header,10);
         appearanceRailLayout.Children.Add(header);
+        var sample=PreviewWallpaperSwitch();
+        Grid.SetRow(sample,1);Panel.SetZIndex(sample,10);
+        appearanceRailLayout.Children.Add(sample);
         appearancePreviewNote.Foreground=SettingsTheme.Quiet;
         appearancePreviewNote.Margin=new(16,6,16,12);
         // The note sits on the wallpaper under the scene: a dark chip keeps it readable.
@@ -143,6 +146,9 @@ public sealed partial class SettingsWindow
             // Collapsed to a strip, the caption is all there is to read.
             var captionShown=named&&!appearancePreviewCollapsed?Visibility.Collapsed:Visibility.Visible;
             if(caption.Visibility!=captionShown)caption.Visibility=captionShown;
+            var switched=current=="Layout"&&appearancePreviewBody.Child is GeometrySettingsPreview{TakesWallpaper:true}&&!appearancePreviewCollapsed?Visibility.Visible:Visibility.Collapsed;
+            if(sample.Visibility!=switched)sample.Visibility=switched;
+            if(appearancePreviewBody.Child is GeometrySettingsPreview drawn)drawn.LightWallpaper=previewLightWallpaper;
             if(!ReferenceEquals(appearancePreviewBody.Child,seamlessChild))
             {
                 seamlessChild=appearancePreviewBody.Child;
@@ -179,6 +185,43 @@ public sealed partial class SettingsWindow
         Grid.SetRow(appearanceRail,1);
         workspace.Children.Add(appearanceRail);
         Closed+=(_,_)=>{ClearAppearancePreview();ClearGeometryPreview();};
+    }
+
+    private bool previewLightWallpaper;
+    private Border PreviewWallpaperSwitch()
+    {
+        var line=new StackPanel{Orientation=Orientation.Horizontal};
+        var buttons=new System.Collections.Generic.List<(Button Button,bool Light)>();
+        void Paint()
+        {
+            foreach(var (button,light) in buttons)
+            {
+                button.Background=light==previewLightWallpaper?UI.Brush("#2EFFFFFF"):Brushes.Transparent;
+                AutomationProperties.SetItemStatus(button,light==previewLightWallpaper?Localization.Text("Selected for live preview"):"");
+            }
+        }
+        foreach(var (light,caption,glyph) in new[]{(false,"Dark¦wallpaper","moon"),(true,"Light¦wallpaper","sun")})
+        {
+            var words=UI.Text(Localization.Text(caption),12,Brushes.White);words.FontWeight=FontWeights.SemiBold;words.VerticalAlignment=VerticalAlignment.Center;words.Margin=new(7,0,0,0);
+            var button=UI.CaptionButton(caption,()=>{});
+            UI.LocalizedName(button,light?"Light wallpaper example":"Dark wallpaper example");
+            AutomationProperties.SetAutomationId(button,light?"preview-wallpaper-light":"preview-wallpaper-dark");
+            button.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={Icons.Create(glyph,14,Brushes.White),words}};
+            button.Padding=new(12,5,12,5);button.MinHeight=0;button.BorderThickness=new(0);button.Tag=new CornerRadius(10);
+            button.Click+=(_,_)=>
+            {
+                previewLightWallpaper=light;
+                if(appearancePreviewBody.Child is GeometrySettingsPreview shown)shown.LightWallpaper=light;
+                Paint();
+            };
+            buttons.Add((button,light));line.Children.Add(button);
+        }
+        var box=new Border{Child=line,Padding=new(3),CornerRadius=new(13),Background=UI.Brush("#D815181D"),BorderThickness=new(.8),
+            BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new(0,0,10,10),
+            Visibility=Visibility.Collapsed};
+        ThemeInk.SetTone(box,Tone.Fixed);
+        MayFinderAppearance.Preserve(box);
+        Paint();return box;
     }
 
     // No dark frame around the preview: the card itself is the person's wallpaper with a thin light rim.

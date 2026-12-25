@@ -182,7 +182,8 @@ internal sealed class GeometrySettingsPreview : Grid
                 "panelWidth" or "panelHeight" or "padding" or "scale" or "gap" or "compact" or "auto"=>"open",
                 _=>"closed"
             };
-            if(selection=="clock")sampleActivity=false;
+            // The open and hovered island show the sample song, the closed one the clock (mockup v3 page 1).
+            sampleActivity=phase!="closed";
         }
         else if(changed&&category=="Motion"&&selection=="activity"){phase="open";sampleActivity=true;panelPage="media";}
 
@@ -259,7 +260,19 @@ internal sealed class GeometrySettingsPreview : Grid
         if(draft!=null){currentRect=targetRect;monitorPosition=targetMonitor;PaintGeometry();PaintWave(0);}
     }
 
-    private static Brush Wallpaper=>Accessibility.HighContrast?SystemColors.WindowBrush:new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill};
+    private Brush Wallpaper=>Accessibility.HighContrast?SystemColors.WindowBrush:lightWallpaper?Washed():new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill};
+
+    // "Dark / Light" on the preview (mockup v3 page 1): the same picture washed almost white, to check how
+    // the island reads on a light wallpaper. No setting changes.
+    private bool lightWallpaper;
+    internal bool LightWallpaper{get=>lightWallpaper;set{if(lightWallpaper==value)return;lightWallpaper=value;viewport.Background=overlayCard?Wallpaper:viewport.Background;desktop.Background=DesktopFill;}}
+    internal bool TakesWallpaper=>!MonitorScene&&!EdgeScene;
+    private static Brush Washed()
+    {
+        var picture=PreviewArtwork.Coast;var frame=new Rect(0,0,picture.Width,picture.Height);
+        return new DrawingBrush(new DrawingGroup{Children={new ImageDrawing(picture,frame),
+            new GeometryDrawing(new SolidColorBrush(Color.FromArgb(150,255,255,255)),null,new RectangleGeometry(frame))}}){Stretch=Stretch.UniformToFill};
+    }
     private static Brush Ink=>Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White;
     private static string L(string value)=>Localization.Text(value);
     private static void Id(DependencyObject element,string id)=>AutomationProperties.SetAutomationId(element,id);
@@ -531,6 +544,15 @@ internal sealed class GeometrySettingsPreview : Grid
             At(content,sceneScroll,s.PanelPadding,IslandPanelPresentation.Top(s.CompactLayout));
         }
         if(selection=="unlocked")DrawHandles(width,height);
+        else if(category=="Layout"&&phase=="closed"&&selection is "width" or "height")
+        {
+            // Changing the size shows the island's frame and its size under it (mockup v3 page 1).
+            DrawHandles(width,height,false);
+            var words=UI.Text(Localization.Format("{0} × {1} px",Math.Round(width),Math.Round(height)),13,Brushes.White);words.FontWeight=FontWeights.SemiBold;
+            var chip=new Border{Child=words,Background=UI.Brush("#E6202226"),CornerRadius=new(9),Padding=new(12,6,12,6)};
+            chip.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
+            At(handles,chip,(width-chip.DesiredSize.Width)/2,height+20);
+        }
         if(CanMove)
         {
             At(content,DockEditGrip.Create(true),width/2-21,1);
@@ -540,12 +562,14 @@ internal sealed class GeometrySettingsPreview : Grid
     }
 
     // What the switch brings to the real island: a frame with a grip on top and one at each lower corner.
-    private void DrawHandles(double width,double height)
+    private void DrawHandles(double width,double height,bool guide=true)
     {
         var frame=new System.Windows.Shapes.Rectangle{Width=width,Height=height,Stroke=SettingsTheme.NeutralAccent,StrokeThickness=1.4,IsHitTestVisible=false};
         var middle=new System.Windows.Shapes.Line{X1=width/2,X2=width/2,Y1=height,Y2=height+420,Stroke=SettingsTheme.NeutralAccent,StrokeThickness=1.2,StrokeDashArray=new([4,3]),IsHitTestVisible=false};
-        At(handles,middle,0,0);At(handles,frame,0,0);
-        Grip(24,8,width/2-12,-1);Grip(9,9,-4.5,height-4.5);Grip(9,9,width-4.5,height-4.5);
+        if(guide)At(handles,middle,0,0);At(handles,frame,0,0);
+        if(guide){Grip(24,8,width/2-12,-1);Grip(9,9,-4.5,height-4.5);Grip(9,9,width-4.5,height-4.5);}
+        // For a size change the grips stand on the edges that move: both sides and the bottom.
+        else{Grip(8,24,-4,height/2-12);Grip(8,24,width-4,height/2-12);Grip(28,8,width/2-14,height-4);}
         void Grip(double w,double h,double x,double y)=>At(handles,new Border{Width=w,Height=h,CornerRadius=new(3),Background=Brushes.White,BorderBrush=SettingsTheme.NeutralAccent,BorderThickness=new(1.4),IsHitTestVisible=false},x,y);
     }
 

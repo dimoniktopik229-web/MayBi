@@ -55,7 +55,7 @@ public sealed partial class SettingsWindow
 
                 var places=LayoutTiles(3,new (string,string?,FrameworkElement)[]
                 {
-                    ("Left",null,MiniIsland(.02)),("Center",null,MiniIsland(.5)),("Right",null,MiniIsland(.98))
+                    ("Left",null,MiniIsland(.02,dock:true)),("Center",null,MiniIsland(.5,dock:true)),("Right",null,MiniIsland(.98,dock:true))
                 },index=>Math.Abs(s.Horizontal-index*50)<.5,index=>
                 {
                     s.Horizontal=index*50;Save();syncPlacement();composer.Select("horizontal");
@@ -74,7 +74,7 @@ public sealed partial class SettingsWindow
                 AutomationProperties.SetAutomationId(show,"layout-control:show");
 
                 var camera=LayoutTile("Camera","Green dot on the island",MiniIsland(.5,dot:PrivacyDotPolicy.ColorFor(true),wide:true,below:CallCard()),s.PrivacyDotEnabled,"layout-control:privacy");
-                var microphone=LayoutTile("Microphone","Red, blinks while recording",MiniIsland(.5,dot:PrivacyDotPolicy.ColorFor(false),wide:true,below:RecordCard()),s.PrivacyDotEnabled&&s.PrivacyDotMicrophone,"layout-control:privacyMic");
+                var microphone=LayoutTile("Microphone","Orange, blinks while recording",MiniIsland(.5,dot:PrivacyDotPolicy.ColorFor(false),wide:true,below:RecordCard()),s.PrivacyDotEnabled&&s.PrivacyDotMicrophone,"layout-control:privacyMic");
                 microphone.IsEnabled=s.PrivacyDotEnabled;
                 camera.Click+=(_,_)=>
                 {
@@ -308,7 +308,7 @@ public sealed partial class SettingsWindow
         {
             double inset=4+(s.PanelPadding-16)/24*22;
             var track=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Children={Cover(28),new Border{Width=8},Word("Quiet road",10.5)}};
-            inside=new Border{Background=hatch,Child=new Border{Margin=new(inset,inset*.55,inset,inset*.7),CornerRadius=new(8),BorderBrush=accent,BorderThickness=new(1.5),Background=IslandFill(s),Child=track}};
+            inside=new Border{Background=hatch,Child=new Border{Margin=new(inset+12,inset*.55,inset+12,inset*.7),CornerRadius=new(8),BorderBrush=accent,BorderThickness=new(1.5),Background=IslandFill(s),Child=track}};
         }
         else if(id=="scale")
         {
@@ -319,8 +319,15 @@ public sealed partial class SettingsWindow
         else
         {
             Border Block(params UIElement[] parts){var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(8,0,8,0)};foreach(var part in parts)row.Children.Add(part);return new(){Height=26,CornerRadius=new(7),Background=UI.Brush("#1FFFFFFF"),Child=row};}
-            inside=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new(16,0,16,0),Children={
-                Block(Cover(17),new Border{Width=7},Word("Quiet road",10)),new Border{Height=3+(s.SectionGap-8)/20*20,Background=hatch,Margin=new(0,2,0,2)},Block(Word("Timer",10))}};
+            inside=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new(28,0,28,0),Children={
+                Block(Cover(17),new Border{Width=7},Word("Quiet road",10)),new Border{Height=3+(s.SectionGap-8)/20*20,Background=hatch,Margin=new(0,2,0,2)},Timed()}};
+            Border Timed()
+            {
+                var row=Block(Word("Timer",10));
+                var time=Word("04:12",10);time.Foreground=accent;time.HorizontalAlignment=HorizontalAlignment.Right;time.Margin=new(0,0,9,0);
+                row.Child=new Grid{Children={(UIElement)row.Child,time}};
+                return row;
+            }
         }
         var panel=new Grid{Width=width,Height=height,Clip=IslandGeometry.Create(width,height,16,true),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,
             Background=IslandFill(s),Children={inside}};
@@ -358,7 +365,7 @@ public sealed partial class SettingsWindow
             Child=new DockPanel{Children={mark,clock,body}}};
     }
 
-    private Border MiniIsland(double place,string clock="Left",Color? dot=null,bool music=false,string? shape=null,bool wide=false,Border? below=null)
+    private Border MiniIsland(double place,string clock="Left",Color? dot=null,bool music=false,string? shape=null,bool wide=false,Border? below=null,bool dock=false)
     {
         var s=PreferenceReset.CloneOf(Draft);
         s.ClosedClockPosition=clock;s.ShowDate=false;s.Width=wide?260:shape==null?214:228;s.Height=34;s.Radius=16;s.DockEdge="Top";
@@ -382,6 +389,16 @@ public sealed partial class SettingsWindow
         // The strip shows only its lower edge; the pill hangs a little below the frame.
         Canvas.SetTop(island,shape=="Strip"?-height*scale+7:shape=="Pill"?9:0);
         desk.SizeChanged+=(_,e)=>Canvas.SetLeft(island,Math.Max(0,(e.NewSize.Width-width*scale)*place));
+        if(dock)
+        {
+            // A small dock at the bottom shows that the tile is the whole screen (mockup v3 page 1).
+            var icons=new StackPanel{Orientation=Orientation.Horizontal};
+            foreach(string tint in new[]{"#5AA8FF","#79D88B","#F4C04E","#F28AA0","#B18CF2"})
+                icons.Children.Add(new Border{Width=8,Height=8,CornerRadius=new(2),Margin=new(2,0,2,0),Background=UI.Brush(tint)});
+            var bar=new Border{Width=72,Height=16,CornerRadius=new(6),Background=UI.Brush("#52FFFFFF"),Padding=new(6,4,6,4),Child=icons};
+            desk.Children.Add(bar);Canvas.SetTop(bar,57);
+            desk.SizeChanged+=(_,e)=>Canvas.SetLeft(bar,Math.Max(0,(e.NewSize.Width-bar.Width)/2));
+        }
         if(below!=null)
         {
             desk.Children.Add(below);Canvas.SetTop(below,46);
