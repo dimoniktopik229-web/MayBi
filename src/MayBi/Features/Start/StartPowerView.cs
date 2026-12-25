@@ -244,7 +244,7 @@ internal sealed class StartPowerView:Border,IDisposable
         var glyph=StartLineIcons.Fixed(icon,18,MayFinderAppearance.Ink);
         if(action is not (StartPowerAction.UpdateShutdown or StartPowerAction.UpdateRestart))return glyph;
         var host=new Grid{Width=18,Height=18};host.Children.Add(glyph);
-        var dot=new System.Windows.Shapes.Ellipse{Width=5,Height=5,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false};
+        var dot=new System.Windows.Shapes.Ellipse{Width=5,Height=5,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,-1,-1,0),IsHitTestVisible=false};
         dot.SetBinding(System.Windows.Shapes.Shape.FillProperty,new System.Windows.Data.Binding("Foreground"){Source=button});host.Children.Add(dot);return host;
     }
     public void Dispose(){if(disposed)return;disposed=true;availabilityTimer.Stop();timer.Changed-=Refresh;ContentChanged=null;}
