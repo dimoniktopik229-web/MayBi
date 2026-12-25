@@ -432,7 +432,7 @@ public sealed partial class SettingsWindow
             appearancePreviewBody.Child=AppearanceSettingsMaterial(Draft);
             return;
         }
-        bool themeScene=id is "looks" or "wallpaperSample" or "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent" or "pack" or "savePack" or "restorePack" or "resetPage";
+        bool themeScene=id is "looks" or "wallpaperSample" or "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent" or "pack" or "savePack" or "restorePack" or "resetPage" or "surfaces" or "trackColors";
         bool changed=currentAppearanceScene!=id;
         if(changed)
         {
@@ -449,7 +449,7 @@ public sealed partial class SettingsWindow
         appearancePreviewNote.Visibility=Visibility.Visible;
         if(themeScene)
         {
-            bool themeEditor=id is "looks" or "wallpaperSample" or "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent";
+            bool themeEditor=id is "looks" or "wallpaperSample" or "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent" or "pack" or "savePack" or "restorePack" or "surfaces" or "trackColors";
             if(themeEditor)appearancePreviewNote.Visibility=Visibility.Collapsed;
             if(id is "glassOpacity" or "palette" or "tint" or "tintStrength" && Draft.MayFinderStyle!="Glass")
             {
@@ -473,7 +473,7 @@ public sealed partial class SettingsWindow
             return;
         }
         appearanceThemePreview=null;
-        if(id.StartsWith("lens",StringComparison.Ordinal))
+        if(id.StartsWith("lens",StringComparison.Ordinal))// the switch, the places and the two numbers
         {
             // The real wallpaper with the usual glass beside the lens, so the difference is visible before switching on.
             if(appearanceLens==null)
@@ -486,7 +486,7 @@ public sealed partial class SettingsWindow
             return;
         }
         appearanceLens=null;
-        if(id is "shape" or "same" or "islandColor" or "collapsedColor" or "collapsedOpacity" or "useTheme" or "accent" or "opacity" or "blackGlass" or "album" or "glassStrength")
+        if(id is "islandStyle" or "shape" or "same" or "islandColor" or "collapsedColor" or "collapsedOpacity" or "useTheme" or "accent" or "opacity" or "blackGlass" or "album" or "glassStrength")
         {
             if(appearanceIsland==null)
             {
