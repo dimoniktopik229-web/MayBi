@@ -19,10 +19,10 @@ public sealed partial class SettingsWindow
     // brightness and what is playing, all in the glass and colours of the draft.
     private FrameworkElement ThemeDesk(Settings s,bool light)
     {
-        var desk=new Grid{Width=960,Height=360,ClipToBounds=true};
+        var desk=new Grid{Width=960,Height=240,ClipToBounds=true};
         if(!Accessibility.HighContrast)
         {
-            var wall=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(960,360))
+            var wall=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(960,240))
                 {CapsuleIsland=true,SampleDock=true,LightWallpaper=light};
             wall.Paint(s);desk.Children.Add(wall);
         }
@@ -39,26 +39,27 @@ public sealed partial class SettingsWindow
             desk.Children.Add(part);
         }
         var forecast=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        forecast.Children.Add(SampleWords(Localization.Text("Dushanbe"),17,look.Ink));
-        forecast.Children.Add(SampleWords(Localization.Text("Today"),12,look.Ink));
-        forecast.Children.Add(new WeatherArtwork{Code=2,Width=84,Height=70,DecorativeMotion=false,Margin=new(0,8,0,0)});
-        forecast.Children.Add(SampleWords("21°",34,look.Ink));
-        forecast.Children.Add(SampleWords(Localization.Text("Cloudy¦preview"),13,look.Ink));
-        Part(forecast,32,62,184,236,28);
+        forecast.Children.Add(SampleWords(Localization.Text("Dushanbe"),14,look.Ink));
+        forecast.Children.Add(SampleWords(Localization.Text("Today"),11,look.Ink));
+        forecast.Children.Add(new WeatherArtwork{Code=2,Width=54,Height=44,DecorativeMotion=false,Margin=new(0,2,0,0)});
+        forecast.Children.Add(SampleWords("21°",26,look.Ink));
+        forecast.Children.Add(SampleWords(Localization.Text("Cloudy¦preview"),11,look.Ink));
+        Part(forecast,32,54,150,160,24);
 
         var sound=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
         sound.Children.Add(UI.Text(Localization.Text("Sound and brightness"),14,look.Ink));
         foreach(var (glyph,value,surface) in new[]{("volume",.62,ThemeSurface.Island),("sun",.45,ThemeSurface.Settings)})
         {
-            var line=new DockPanel{Margin=new(0,14,0,0)};
+            var line=new DockPanel{Margin=new(0,12,0,0)};
             var icon=Icons.Create(glyph,16,look.Ink);icon.Margin=new(0,0,10,0);
             DockPanel.SetDock(icon,Dock.Left);line.Children.Add(icon);
             line.Children.Add(new ProgressBar{Maximum=1,Value=value,Height=6,BorderThickness=new(0),VerticalAlignment=VerticalAlignment.Center,
                 Foreground=Accent(surface),Background=look.Tile});
             sound.Children.Add(line);
         }
-        Part(sound,694,62,234,128,24);
-        Part(PreviewMusic(Accent(ThemeSurface.Capsules),true),694,206,234,56,28);
+        Part(sound,694,58,234,108,22);
+        // Beside the island, clear of the wallpaper switch at the bottom right.
+        Part(PreviewMusic(Accent(ThemeSurface.Capsules),true),594,6,170,44,22);
         return new Viewbox{Child=desk,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Center};
     }
 
