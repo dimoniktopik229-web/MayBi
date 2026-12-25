@@ -423,6 +423,7 @@ public sealed partial class SettingsWindow
     {
         var rows=new Dictionary<string,(Border Frame,AppearanceOption Option,AppearanceEditor Editor)>(StringComparer.Ordinal);
         var disclosures=new List<Expander>();
+        var themeCards=new List<(Border Box,List<UIElement> Rows)>();
         var initial=illustratedPreviewId;
         bool settingUp=true;
         bool Available(AppearanceOption option) => (ShowAllSettings||!option.Detailed) && (option.Id switch
@@ -441,6 +442,8 @@ public sealed partial class SettingsWindow
         {
             foreach(var row in rows.Values)
                 row.Frame.Visibility=Available(row.Option)?Visibility.Visible:Visibility.Collapsed;
+            foreach(var (box,members) in themeCards)
+                box.Visibility=members.Any(member=>member.Visibility==Visibility.Visible)?Visibility.Visible:Visibility.Collapsed;
         };
         void Show(string id,bool reveal)
         {
@@ -462,13 +465,25 @@ public sealed partial class SettingsWindow
         {
             var body=new StackPanel{Margin=new(10,3,10,8)};
             if(group.Section=="Pet appearance")SettingsTheme.UseNeutralControls(body.Resources);
+            var runs=new List<(string? Title,List<UIElement> Rows)>();
             foreach(var option in group.Options)
             {
                 var editor=editors[option.Id];
                 var frame=CreateAppearanceRow(option,editor.View,()=>Show(option.Id,false));
                 rows.Add(option.Id,(frame,option,editor));
-                body.Children.Add(frame);
+                if(current!="Appearance"){body.Children.Add(frame);continue;}
+                string? title=ThemeCardTitle(option.Id);
+                if(title!=null||runs.Count==0)runs.Add((title,[]));
+                runs[^1].Rows.Add(frame);
             }
+            // Mockup mk64: the rows of each tab stand on cards with a short heading.
+            foreach(var (title,members) in runs)
+            {
+                var box=PageCard(title,[..members]);
+                themeCards.Add((box,members));
+                body.Children.Add(box);
+            }
+            if(current=="Appearance")body.Margin=new(0,3,0,8);
             var card=CreateContextCard(group,body,out var disclosure);
             disclosures.Add(disclosure);
             page.Children.Add(card);
@@ -493,6 +508,18 @@ public sealed partial class SettingsWindow
         if(initial!=null&&rows.ContainsKey(initial)&&Available(rows[initial].Option))Show(initial,false);
         else Show(defaultOption,false);
     }
+
+    // The first row of each card of "Theme & colors".
+    private static string? ThemeCardTitle(string id)=>id switch
+    {
+        "pack"=>"Ready-made looks¦card","style"=>"Theme¦card",
+        "uiAccent"=>"Common color¦card","surfaces"=>"One by one¦card",
+        "glassOpacity"=>"Color and density¦card","lens"=>"Lens¦card",
+        "islandStyle"=>"Design¦card","same"=>"Own color¦card","opacity"=>"Opacity and glare¦card",
+        "controlFill"=>"Buttons and fields¦card","contextMenuStyle"=>"Right-click menu¦card",
+        "panelDots"=>"Switching panels¦card","boldMedia"=>"Text¦card",
+        _=>null
+    };
 
     private bool restoringAppearanceDisclosures;
     private void SelectAppearanceRow(string id)
