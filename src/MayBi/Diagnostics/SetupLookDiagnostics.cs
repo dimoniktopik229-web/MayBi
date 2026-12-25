@@ -26,19 +26,26 @@ internal static class SetupLookDiagnostics
                     check("Setup "+name+": \""+UI.Identity(button)+"\" is inside the window",pane.TransformToAncestor(window).TransformBounds(new Rect(pane.RenderSize)).Contains(button.TransformToAncestor(window).TransformBounds(new Rect(button.RenderSize))));
                 foreach(var row in Diagnostics.Descendants(window).OfType<CheckBox>().Where(row=>row.IsVisible))
                 {bool on=row.IsChecked==true;row.IsChecked=!on;string component=InstallPrerequisites.All.FirstOrDefault(item=>InstallPrerequisites.Name(item)==UI.Identity(row))??"";check("Setup "+name+": the switch \""+UI.Identity(row)+"\" changes the choice",component.Length>0?state.Chosen.Contains(component)!=on:state.Startup!=on);row.IsChecked=on;}
-                await Task.Delay(60);StartVisualDiagnostics.Save(window,Path.Combine(directory,"setup-"+name+".png"),2,back);
+                await Task.Delay(60);StartVisualDiagnostics.Save(window,Path.Combine(directory,"setup-"+(Localization.Language=="en"?"":Localization.Language+"-")+name+".png"),2,back);
             }
             finally{window.Close();}
         }
         InstallerWindow.State Missing(params string[] names){var state=new InstallerWindow.State{Page=InstallerWindow.Page.Missing,Missing=names};state.Chosen.UnionWith(names);return state;}
-        await Picture("1-choose",new(){Startup=true});
-        await Picture("1-error",new(){Startup=true,Error=Localization.Text("Installation failed: ")+Localization.Text("Administrator approval is needed to install in this folder. Approve the Windows prompt, or choose another folder.")});
-        await Picture("2-missing",Missing(InstallPrerequisites.All));
-        await Picture("2-missing-one",Missing(InstallPrerequisites.Everything));
-        await Picture("3-permission",new(){Page=InstallerWindow.Page.Permission});
-        for(int step=1;step<=3;step++)await Picture("4-step-"+step,new(){Page=InstallerWindow.Page.Installing,Step=step});
-        await Picture("5-done",new(){Page=InstallerWindow.Page.Done,OtherCopy=false});
-        await Picture("5-done-notes",new(){Page=InstallerWindow.Page.Done,OtherCopy=true,Failed=[InstallPrerequisites.WebView2]});
+        // Russian is longer than English, so every page is taken in both.
+        string before=Localization.Language;
+        foreach(string language in new[]{"en","ru"})
+        {
+            Localization.Configure(new Settings{UiLanguage=language});
+            await Picture("1-choose",new(){Startup=true});
+            await Picture("1-error",new(){Startup=true,Error=Localization.Text("Installation failed: ")+Localization.Text("Administrator approval is needed to install in this folder. Approve the Windows prompt, or choose another folder.")});
+            await Picture("2-missing",Missing(InstallPrerequisites.All));
+            await Picture("2-missing-one",Missing(InstallPrerequisites.Everything));
+            await Picture("3-permission",new(){Page=InstallerWindow.Page.Permission});
+            for(int step=1;step<=3;step++)await Picture("4-step-"+step,new(){Page=InstallerWindow.Page.Installing,Step=step});
+            await Picture("5-done",new(){Page=InstallerWindow.Page.Done,OtherCopy=false});
+            await Picture("5-done-notes",new(){Page=InstallerWindow.Page.Done,OtherCopy=true,Failed=[InstallPrerequisites.WebView2]});
+        }
+        Localization.Configure(new Settings{UiLanguage=before});
 
         // On the build machine only: the real download, signature and quiet setup.
         if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true"||!InstallPaths.IsAdministrator)return;
