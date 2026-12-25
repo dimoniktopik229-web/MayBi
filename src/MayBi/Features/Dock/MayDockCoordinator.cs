@@ -572,6 +572,7 @@ internal abstract class DockSurface:StableWindow
     internal Rect WorkPixels {get;private set;}=Rect.Empty;
     internal Rect ScreenPixels {get;private set;}=Rect.Empty;
     internal double Scale {get;private set;}=1;
+    internal bool Sliding=>sliding;
     internal bool MenuOpen {get;set;}
     internal bool Dragging {get;set;}
     internal bool Pressing {get;set;}

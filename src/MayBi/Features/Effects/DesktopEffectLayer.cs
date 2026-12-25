@@ -11,13 +11,15 @@ namespace MayBi;
 // Nothing is redrawn per frame and the animations ask for 30 frames a second.
 internal sealed class DesktopEffectLayer:FrameworkElement
 {
-    internal readonly record struct Look(string Kind,int Intensity,int Speed,int Size,int Wind)
+    internal readonly record struct Look(string Kind,int Intensity,int Speed,int Size,int Wind,string Style="Classic")
     {
-        internal static Look From(Settings settings)=>new(settings.DesktopEffect,settings.DesktopEffectIntensity,settings.DesktopEffectSpeed,settings.DesktopEffectSize,settings.DesktopEffectWind);
+        internal static Look From(Settings settings)=>new(settings.DesktopEffect,settings.DesktopEffectIntensity,settings.DesktopEffectSpeed,settings.DesktopEffectSize,settings.DesktopEffectWind,settings.DesktopEffectParticleStyle);
     }
 
     private static readonly double[] Depths={.55,.78,1};
     private readonly List<(DrawingVisual Visual,TranslateTransform Fall,TranslateTransform Sway,double Depth)> layers=new();
+    // The finer looks of snow and rain; the three layers above stay empty while it draws.
+    private readonly DesktopWeather weather=new();
     private Look look;
     private bool running;
     // The preview card is a small desktop: particles keep their size relative to a 1080-line screen.
@@ -33,6 +35,7 @@ internal sealed class DesktopEffectLayer:FrameworkElement
             var visual=new DrawingVisual{Transform=new TransformGroup{Children={sway,fall}}};
             layers.Add((visual,fall,sway,depth));AddVisualChild(visual);
         }
+        AddVisualChild(weather);
         SizeChanged+=(_,_)=>Rebuild();
         IsVisibleChanged+=(_,_)=>Rebuild();
         Unloaded+=(_,_)=>Stop();
@@ -55,8 +58,8 @@ internal sealed class DesktopEffectLayer:FrameworkElement
     internal void Pause(){Stop();}
     internal void Resume(){Rebuild();}
 
-    protected override int VisualChildrenCount=>layers.Count;
-    protected override Visual GetVisualChild(int index)=>layers[index].Visual;
+    protected override int VisualChildrenCount=>layers.Count+1;
+    protected override Visual GetVisualChild(int index)=>index<layers.Count?layers[index].Visual:weather;
 
     private readonly List<Brush> pulses=new();
 
@@ -68,7 +71,7 @@ internal sealed class DesktopEffectLayer:FrameworkElement
             sway.BeginAnimation(TranslateTransform.XProperty,null);sway.BeginAnimation(TranslateTransform.YProperty,null);fall.X=fall.Y=sway.X=sway.Y=0;
         }
         foreach(var brush in pulses)brush.BeginAnimation(Brush.OpacityProperty,null);
-        pulses.Clear();
+        pulses.Clear();weather.Stop();
         running=false;
     }
 
@@ -83,12 +86,15 @@ internal sealed class DesktopEffectLayer:FrameworkElement
         Stop();ParticleCount=0;
         double width=ActualWidth,height=ActualHeight;
         bool active=IsLoaded&&IsVisible&&width>0&&height>0&&Draws(look.Kind)&&!Accessibility.HighContrast;
+        bool fine=!Still&&DesktopWeather.Draws(look);
+        if(active&&fine){weather.Build(look,width,height);ParticleCount=weather.ParticleCount;}else weather.Clear();
         foreach(var layer in layers)
         {
             using var dc=layer.Visual.RenderOpen();
-            if(active)Draw(dc,layer.Depth,width,height);
+            if(active&&!fine)Draw(dc,layer.Depth,width,height);
         }
-        if(active&&Motion.Enabled&&!Still)Start(width,height);
+        if(!active||!Motion.Enabled||Still)return;
+        if(fine){weather.Start();running=true;}else Start(width,height);
     }
 
     private double Scale(double height)=>referenceHeight>0?height/referenceHeight:1;
