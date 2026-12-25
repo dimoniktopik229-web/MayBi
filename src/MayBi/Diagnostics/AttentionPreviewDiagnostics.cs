@@ -87,14 +87,15 @@ internal static class AttentionPreviewDiagnostics
             check("The menu item of a pinned window is checked",again.IsChecked);
             Capture(dock,directory,"dock-6-pinned-badge");
             Capture(stage,directory,"stage-6-pinned-badge");
-            await PinPictures(directory,check);
-            var marks=new StackPanel{Orientation=Orientation.Horizontal,Background=UI.Brush("#4B454D"),Width=360,Height=70};
+            var marks=new StackPanel{Orientation=Orientation.Horizontal,Background=UI.Brush("#4B454D"),Width=460,Height=100};
             foreach(bool open in new[]{false,true}){var mark=new WindowPinMark();mark.Paint(System.Windows.Media.Color.FromRgb(0xF2,0xA0,0x7C));mark.SetOpen(open);marks.Children.Add(mark);}
             CaptureElement(marks,directory,"window-6-pin-closed-open");
             pins.Dispose();await Task.Delay(300);
             check("Ending the pin returns the window to normal order",(Native.GetWindowLong(target.Handle,-20)&8)==0);
             manager.RefreshPins();await Task.Delay(300);
             Capture(dock,directory,"dock-7-unpinned");
+            // Now that no other window is on top.
+            await PinPictures(directory,check);
 
             // 4b. Desktop toast identities: the shell names the program behind a Start menu shortcut.
             var probes=new List<string>{"Microsoft.Windows.Explorer","MSEdge","Chrome"};
@@ -187,7 +188,7 @@ internal static class AttentionPreviewDiagnostics
             check("The pin rests closed over the corner",await At(frame.Left+200,frame.Bottom+60,"window-6-pin-closed",false));
             check("The close button under the pin does not open it",await At(frame.Right-23,frame.Top+6,"window-6-pin-at-close",false));
             check("The pin opens under the pointer",await At(frame.Right-34,frame.Top-14,"window-6-pin-open",true));
-            window.Top=area.Top;await Task.Delay(200);
+            window.Top=area.Top;window.Left=area.Right-510;await Task.Delay(200);Native.GetWindowRect(handle,out frame);
             check("A window at the top keeps the pin in its title bar",await At(frame.Left+200,frame.Bottom+60,"window-6-pin-title-bar",false));
         }
         finally{SetCursorPos(before.X,before.Y);badge.Close();window.Close();wall.Close();}
