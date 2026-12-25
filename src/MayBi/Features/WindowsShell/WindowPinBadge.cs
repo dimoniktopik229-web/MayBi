@@ -12,24 +12,26 @@ namespace MayBi;
 // "On top of all" under the pointer; a click there unpins the window.
 internal sealed class WindowPinMark:Grid
 {
-    internal const double Side=34,Shade=12;
+    internal const double Side=42,Shade=17;
+    // In a title bar there is less room than over a corner.
+    internal const double Inside=32/Side;
     private static readonly Geometry pin=Geometry.Parse("M13.33 2.62a2 2 0 0 0-3.2.52L8.38 6.6a1.5 1.5 0 0 1-.78.72L4 8.75a1 1 0 0 0-.33 1.64l2.61 2.6L3 16.3v.7h.7L7 13.72l2.61 2.6a1 1 0 0 0 1.64-.33l1.43-3.59q.22-.53.72-.78l3.46-1.73a2 2 0 0 0 .52-3.2z");
     private readonly Border pill=new(){Height=Side,Width=Side,CornerRadius=new(Side/2),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,
         Background=UI.Brush("#F2221E1C"),BorderBrush=UI.Brush("#26FFFFFF"),BorderThickness=new(1),
-        Effect=new DropShadowEffect{Color=Colors.Black,Opacity=.4,BlurRadius=11,ShadowDepth=3,Direction=270}};
-    private readonly Border disc=new(){Width=26,Height=26,CornerRadius=new(13),HorizontalAlignment=HorizontalAlignment.Right,Margin=new(0,0,3,0)};
+        Effect=new DropShadowEffect{Color=Colors.Black,Opacity=.4,BlurRadius=14,ShadowDepth=5,Direction=270}};
+    private readonly Border disc=new(){Width=32,Height=32,CornerRadius=new(16),HorizontalAlignment=HorizontalAlignment.Right,Margin=new(0,0,4,0)};
     private readonly System.Windows.Shapes.Path glyph=new(){Data=pin,Width=20,Height=20,Stretch=Stretch.None};
-    private readonly TextBlock label=new(){FontFamily=MayDockMenuLook.CardFont,FontSize=13,FontWeight=FontWeights.Bold,Foreground=Brushes.White,Opacity=0,
-        VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right,Margin=new(0,0,38,0),TextWrapping=TextWrapping.NoWrap};
+    private readonly TextBlock label=new(){FontFamily=MayDockMenuLook.CardFont,FontSize=16,FontWeight=FontWeights.Bold,Foreground=Brushes.White,Opacity=0,
+        VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.NoWrap};
     internal double OpenWidth{get;}
     internal bool Open{get;private set;}
     internal WindowPinMark()
     {
         label.Text=Localization.Text("On top of all");label.Measure(new(double.PositiveInfinity,double.PositiveInfinity));
-        OpenWidth=Math.Ceiling(label.DesiredSize.Width+13);
-        disc.Child=new Viewbox{Width=14,Height=14,Child=glyph,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        OpenWidth=Math.Ceiling(label.DesiredSize.Width+Side+20);
+        disc.Child=new Viewbox{Width=17,Height=17,Child=glyph,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         // The words are laid out at their full width, so the opening pill uncovers them instead of squeezing them.
-        var words=new Canvas{ClipToBounds=true,Margin=new(0,0,Side-2,0)};Canvas.SetRight(label,6);Canvas.SetTop(label,Math.Round((Side-2-label.DesiredSize.Height)/2));label.Margin=default;words.Children.Add(label);
+        var words=new Canvas{ClipToBounds=true,Margin=new(0,0,Side-2,0)};Canvas.SetRight(label,7);Canvas.SetTop(label,Math.Round((Side-2-label.DesiredSize.Height)/2));words.Children.Add(label);
         var inside=new Grid();inside.Children.Add(words);inside.Children.Add(disc);pill.Child=inside;
         Margin=new(Shade);Width=OpenWidth;Height=Side;HorizontalAlignment=HorizontalAlignment.Right;VerticalAlignment=VerticalAlignment.Top;Children.Add(pill);
         Cursor=System.Windows.Input.Cursors.Hand;
@@ -40,6 +42,9 @@ internal sealed class WindowPinMark:Grid
         disc.Background=new SolidColorBrush(color);
         glyph.Fill=.299*color.R+.587*color.G+.114*color.B>130?UI.Brush("#2B160C"):Brushes.White;
     }
+    private static readonly Transform smaller=Smaller();
+    private static Transform Smaller(){var scale=new ScaleTransform(Inside,Inside);scale.Freeze();return scale;}
+    internal void Fit(bool inside){var wanted=inside?smaller:Transform.Identity;if(!ReferenceEquals(LayoutTransform,wanted))LayoutTransform=wanted;}
     internal void SetOpen(bool open)
     {
         if(Open==open)return;Open=open;
@@ -68,13 +73,20 @@ internal sealed class WindowPinBadge:Window
         mark.MouseLeftButtonUp+=(_,e)=>{e.Handled=true;if(pressed){pressed=false;unpin();}};
     }
 
-    // Where the round pin goes, in pixels: over the corner as in the mockup; when there is no room above the window
-    // (maximized or at the top of the screen), inside the title bar, left of its buttons.
-    internal static (int Right,int Top) Place(Native.Rect frame,int workTop,double scale)
+    // Where the round pin goes, in pixels: over the corner as in the mockup, 13 from the side and 10 deep into the window;
+    // when there is no room above the window (maximized or at the top of the screen), inside the title bar, left of its buttons.
+    internal static (int Right,int Top,bool Inside) Place(Native.Rect frame,int workTop,double scale)
     {
-        int above=frame.Top-(int)Math.Round((WindowPinMark.Side-2)*scale);
-        return above>=workTop?(frame.Right-(int)Math.Round(10*scale),above):(frame.Right-(int)Math.Round(150*scale),Math.Max(frame.Top,workTop));
+        int above=frame.Top-(int)Math.Round((WindowPinMark.Side-10)*scale);
+        return above>=workTop?(frame.Right-(int)Math.Round(13*scale),above,false):(frame.Right-(int)Math.Round(150*scale),Math.Max(frame.Top,workTop),true);
     }
+    // The closed pin opens from its part above the window only: the part over the title bar belongs to the window's buttons.
+    internal static bool Under(int x,int y,int right,int top,int frameTop,bool inside,bool open,double openWidth,double scale)
+    {
+        double size=scale*(inside?WindowPinMark.Inside:1),side=WindowPinMark.Side*size;
+        return x>=right-(open?openWidth*size:side)&&x<right&&y>=top&&y<(open||inside?top+side:frameTop);
+    }
+    internal bool Opened=>mark.Open;
     internal static bool Covers(Native.Rect frame,System.Drawing.Rectangle screen)=>
         frame.Left<=screen.Left&&frame.Top<=screen.Top&&frame.Right>=screen.Right&&frame.Bottom>=screen.Bottom;
 
@@ -85,7 +97,7 @@ internal sealed class WindowPinBadge:Window
             DwmGetWindowAttribute(target,9,out Native.Rect frame,Marshal.SizeOf<Native.Rect>())!=0&&!Native.GetWindowRect(target,out frame)||Covers(frame,screen.Bounds))
         {if(IsVisible){Hide();mark.SetOpen(false);Through(true);}return;}
         mark.Paint(color);if(!IsVisible)Show();
-        double scale=Native.Scale(screen);var (right,top)=Place(frame,screen.WorkingArea.Top,scale);
+        double scale=Native.Scale(screen);var (right,top,inside)=Place(frame,screen.WorkingArea.Top,scale);mark.Fit(inside);
         int shade=(int)Math.Round(WindowPinMark.Shade*scale),width=(int)Math.Ceiling(Width*scale),height=(int)Math.Ceiling(Height*scale);
         // Just above its own window: whatever covers that window covers the pin too.
         nint before=GetWindow(target,3);bool ordered=before==hwnd;
@@ -93,8 +105,7 @@ internal sealed class WindowPinBadge:Window
         // The closed pin lets every click through, so the pointer is asked for instead of waiting for its messages.
         // Only the open one, with its words read, takes the click that unpins.
         if(!GetCursorPos(out var at))return;
-        double reach=(mark.Open?mark.OpenWidth:WindowPinMark.Side)*scale;
-        mark.SetOpen(at.X>=right-reach&&at.X<right&&at.Y>=top&&at.Y<top+WindowPinMark.Side*scale);Through(!mark.Open);
+        mark.SetOpen(Under(at.X,at.Y,right,top,frame.Top,inside,mark.Open,mark.OpenWidth,scale));Through(!mark.Open);
     }
     private void Through(bool on)
     {

@@ -87,7 +87,7 @@ internal static class AttentionPreviewDiagnostics
             check("The menu item of a pinned window is checked",again.IsChecked);
             Capture(dock,directory,"dock-6-pinned-badge");
             Capture(stage,directory,"stage-6-pinned-badge");
-            CaptureScreen(target.Handle,directory,"window-6-pinned-mark");
+            await PinPictures(directory,check);
             var marks=new StackPanel{Orientation=Orientation.Horizontal,Background=UI.Brush("#4B454D"),Width=360,Height=70};
             foreach(bool open in new[]{false,true}){var mark=new WindowPinMark();mark.Paint(System.Windows.Media.Color.FromRgb(0xF2,0xA0,0x7C));mark.SetOpen(open);marks.Children.Add(mark);}
             CaptureElement(marks,directory,"window-6-pin-closed-open");
@@ -168,6 +168,34 @@ internal static class AttentionPreviewDiagnostics
         }
     }
 
+    // The pin on a rounded window over a wallpaper, as in the mockup: closed, open under the pointer, and in the title bar
+    // of a window without room above it.
+    private static async Task PinPictures(string directory,Action<string,bool> check)
+    {
+        var area=System.Windows.Forms.Screen.PrimaryScreen!.WorkingArea;
+        var wall=SampleWindows.Backdrop();var window=SampleWindows.Browser("Фото природы",490,286,4,2,0);var badge=new WindowPinBadge(()=>{});
+        var color=System.Windows.Media.Color.FromRgb(0xF2,0xA0,0x7C);GetCursorPos(out var before);
+        try
+        {
+            wall.Show();window.Left=area.Left+90;window.Top=area.Top+150;window.Show();var handle=new WindowInteropHelper(window).Handle;
+            async Task<bool> At(int x,int y,string name,bool open)
+            {
+                SetCursorPos(x,y);for(int i=0;i<8;i++){badge.Follow(handle,color,false);await Task.Delay(100);}
+                CaptureScreen(handle,directory,name,70);return badge.Opened==open;
+            }
+            Native.GetWindowRect(handle,out var frame);
+            check("The pin rests closed over the corner",await At(frame.Left+200,frame.Bottom+60,"window-6-pin-closed",false));
+            check("The close button under the pin does not open it",await At(frame.Right-23,frame.Top+6,"window-6-pin-at-close",false));
+            check("The pin opens under the pointer",await At(frame.Right-34,frame.Top-14,"window-6-pin-open",true));
+            window.Top=area.Top;await Task.Delay(200);
+            check("A window at the top keeps the pin in its title bar",await At(frame.Left+200,frame.Bottom+60,"window-6-pin-title-bar",false));
+        }
+        finally{SetCursorPos(before.X,before.Y);badge.Close();window.Close();wall.Close();}
+    }
+    [StructLayout(LayoutKind.Sequential)]private struct Spot{public int X,Y;}
+    [DllImport("user32.dll")]private static extern bool GetCursorPos(out Spot point);
+    [DllImport("user32.dll")]private static extern bool SetCursorPos(int x,int y);
+
     // Each surface sits on a neutral backdrop at 2x so badges and dots can be judged.
     private static void Capture(Window window,string directory,string name)
     {
@@ -206,10 +234,10 @@ internal static class AttentionPreviewDiagnostics
         Save(visual,width+64,height+40,96,directory,name);
     }
     // The outline is its own window behind the target, so only the screen shows both together.
-    private static void CaptureScreen(IntPtr target,string directory,string name)
+    private static void CaptureScreen(IntPtr target,string directory,string name,int pad=24)
     {
         if(!Native.GetWindowRect(target,out var r))return;
-        int pad=24,left=r.Left-pad,top=r.Top-pad,width=r.Right-r.Left+2*pad,height=r.Bottom-r.Top+2*pad;
+        int left=Math.Max(0,r.Left-pad),top=Math.Max(0,r.Top-pad),width=r.Right-r.Left+2*pad,height=r.Bottom-r.Top+2*pad;
         using var bitmap=new System.Drawing.Bitmap(width,height);
         using(var graphics=System.Drawing.Graphics.FromImage(bitmap))graphics.CopyFromScreen(left,top,0,0,new System.Drawing.Size(width,height));
         bitmap.Save(Path.Combine(directory,name+".png"),System.Drawing.Imaging.ImageFormat.Png);
