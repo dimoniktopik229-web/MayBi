@@ -208,6 +208,7 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--context-menu-material-only")){await ContextMenuMaterialDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--dock-menu-only")){await MayDockMenuDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--dock-cards-only")){await DockCardsDiagnostics.Run(app,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--start-previews-only")){await StartPreviewDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--quick-menu-only")){await QuickMenuDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--corner-start-only")){await CornerStartDiagnostics.Run(app,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--russian-ui-only")){await RussianUiDiagnostics.Run(app,directory,Check);return;}

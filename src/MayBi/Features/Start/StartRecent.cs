@@ -78,6 +78,13 @@ internal static class StartRecent
         }
     }
 
+    // One, few and many hours are three different words in Russian.
+    internal static string HoursAgo(int hours)
+    {
+        if(Localization.Language!="ru")return Localization.Format(hours==1?"{0} hour ago":"{0} hours ago",hours);
+        int tail=hours%100 is >=11 and <=14?0:hours%10;
+        return Localization.Format(tail==1?"{0} hour ago":tail is >=2 and <=4?"{0} hours ago (few)":"{0} hours ago",hours);
+    }
     // The same wording Start uses next to an item.
     internal static string When(DateTime at,DateTime now)
     {
@@ -85,8 +92,8 @@ internal static class StartRecent
         if(at.Date==now.Date&&at.TimeOfDay==TimeSpan.Zero)return Localization.Text("Today");
         if(age<TimeSpan.FromMinutes(1)&&age>-TimeSpan.FromMinutes(1))return Localization.Text("Just now");
         if(age>TimeSpan.Zero&&age<TimeSpan.FromHours(1))return (int)age.TotalMinutes+" "+Localization.Text("min ago");
-        if(at.Date==now.Date&&age>TimeSpan.Zero)return (int)age.TotalHours+" "+Localization.Text("h ago");
-        if(at.Date==now.Date.AddDays(-1))return Localization.Text("Yesterday")+", "+at.ToString("t",Localization.DisplayCulture);
+        if(at.Date==now.Date&&age>TimeSpan.Zero)return HoursAgo((int)age.TotalHours);
+        if(at.Date==now.Date.AddDays(-1))return Localization.Text("Yesterday");
         return at.ToString("d MMM",Localization.DisplayCulture);
     }
 }
@@ -139,30 +146,24 @@ internal sealed partial class CornerStartWindow
         var visible=StartContent.Visible(items,settings,expanded);
         if(!StartContent.ShowRecent(settings,visible.Length))return null;
         bool recommended=settings.StartContentMode=="Recommended";
-        var group=new System.Windows.Controls.StackPanel{Margin=new(0,0,0,4)};
-        group.Children.Add(SectionHeader("Recent items",recommended?null:expanded?"Show less":"History",toggle,palette));
-        var grid=new System.Windows.Controls.Grid();System.Windows.Automation.AutomationProperties.SetAutomationId(grid,"StartRecommendations");grid.ColumnDefinitions.Add(new());grid.ColumnDefinitions.Add(new());
+        var group=new System.Windows.Controls.StackPanel();
+        group.Children.Add(StartCards.Heading("Recently used",recommended?null:expanded?"Show less":"History",toggle,palette));
+        var grid=new System.Windows.Controls.Grid{Margin=new(-6,-5,-6,-5)};System.Windows.Automation.AutomationProperties.SetAutomationId(grid,"StartRecommendations");grid.ColumnDefinitions.Add(new());grid.ColumnDefinitions.Add(new());
         for(int i=0;i<visible.Length;i++)
         {
             if(i%2==0)grid.RowDefinitions.Add(new(){Height=System.Windows.GridLength.Auto});
             var item=visible[i];var shortcut=new Shortcut{Name=item.Name,Target=item.Path};
             // Start shows only the time for files and says when an app is new.
             string note=item.Kind=="Recently installed"?Localization.Text(item.Kind):StartRecent.When(item.At,DateTime.Now);
-            var button=UI.Button(item.Name,()=>open?.Invoke(item));button.ToolTip=item.Name+"\n"+note;button.MinWidth=0;button.MinHeight=38;button.Padding=new(9,3,8,3);button.Margin=new(0,0,i%2==0?6:0,6);
-            button.Background=CornerStartVisual.RecentTile(palette,settings);button.BorderBrush=palette.Line;button.BorderThickness=new(.5);button.Tag=new System.Windows.CornerRadius(12);
-            button.HorizontalContentAlignment=System.Windows.HorizontalAlignment.Stretch;
-            var row=new System.Windows.Controls.Grid();row.ColumnDefinitions.Add(new(){Width=new System.Windows.GridLength(28)});row.ColumnDefinitions.Add(new());
-            var iconHost=new System.Windows.Controls.Grid{Width=20,Height=20,HorizontalAlignment=System.Windows.HorizontalAlignment.Left,VerticalAlignment=System.Windows.VerticalAlignment.Center};
-            var fallback=StartLineIcons.Create(item.Kind=="Downloaded"?"download":item.Kind=="Recently installed"?"grid":"notes",18,ThemePalette.LiveAccentBrush(ThemeSurface.Start,settings));iconHost.Children.Add(fallback);
-            if(shellIcons){var icon=new ShortcutIcon(shortcut){Width=20,Height=20};icon.AvailabilityChanged+=loaded=>fallback.Visibility=loaded?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;iconHost.Children.Add(icon);}
-            row.Children.Add(iconHost);var labels=new System.Windows.Controls.StackPanel{VerticalAlignment=System.Windows.VerticalAlignment.Center};System.Windows.Controls.Grid.SetColumn(labels,1);
-            var name=UI.Text(item.Name,11.5,palette.Ink);name.TextWrapping=System.Windows.TextWrapping.NoWrap;name.TextTrimming=System.Windows.TextTrimming.CharacterEllipsis;labels.Children.Add(name);
-            var detail=UI.Caption(note,10,palette.Muted);detail.TextWrapping=System.Windows.TextWrapping.NoWrap;detail.TextTrimming=System.Windows.TextTrimming.CharacterEllipsis;detail.Text=note;labels.Children.Add(detail);
-            row.Children.Add(labels);button.Content=row;
+            var row=new System.Windows.Controls.DockPanel();var tile=StartCards.ItemTile(shortcut,36,shellIcons,palette,item.Kind=="Downloaded"?"download":item.Kind=="Recently installed"?"grid":"document");
+            tile.Margin=new(0,0,11,0);row.Children.Add(tile);
+            row.Children.Add(new System.Windows.Controls.StackPanel{VerticalAlignment=System.Windows.VerticalAlignment.Center,
+                Children={StartCards.Text(item.Name,14,palette.Ink,System.Windows.FontWeights.Bold),StartCards.Text(note,13,StartCards.Muted(palette),System.Windows.FontWeights.Normal)}});
+            var button=StartCards.Plain(item.Name,()=>open?.Invoke(item),row);button.ToolTip=item.Name+"\n"+note;button.Padding=new(6,5,6,5);button.Margin=new(0,i<2?0:4,0,0);
             System.Windows.Controls.Grid.SetRow(button,i/2);System.Windows.Controls.Grid.SetColumn(button,i%2);grid.Children.Add(button);
         }
-        group.Children.Add(grid);
-        if(visible.Length==0){var text=UI.Caption("Recent files and new apps will appear here.",11,palette.Muted);text.Margin=new(0,2,0,10);group.Children.Add(text);}
-        return group;
+        if(visible.Length>0)group.Children.Add(grid);
+        else{var text=StartCards.Text(Localization.Text("Recent files and new apps will appear here."),13,StartCards.Muted(palette),System.Windows.FontWeights.Normal);text.TextWrapping=System.Windows.TextWrapping.Wrap;group.Children.Add(text);}
+        return StartCards.Card(group,palette);
     }
 }

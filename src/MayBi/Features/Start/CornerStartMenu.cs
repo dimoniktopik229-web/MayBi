@@ -48,6 +48,7 @@ internal sealed partial class CornerStartWindow
         menu.Items.Add(colors);
 
         menu.Items.Add(Toggle("Keep Start open",()=>s.StartMenuKeepOpen,v=>s.StartMenuKeepOpen=v));
+        if(app.FinderWidgets!=null)menu.Items.Add(Item("Choose monitoring","recent",()=>app.FinderWidgets.Configure(content)));
         menu.Items.Add(Item("Manage pinned apps","grid",()=>Run(()=>app.ShowSettings("Launch"))));
         var size=Item("Reset Start size",null,()=>{s.StartMenuWidth=s.StartMenuHeight=0;ApplyQuickSetting();});menu.Items.Add(size);
 
