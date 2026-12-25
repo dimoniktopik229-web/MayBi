@@ -128,7 +128,8 @@ internal sealed class FrameGlowPreview:FrameworkElement
         var region=FrameGlowShape.Build(screen,edge,span,size.Width/2,unit,lit);
         var band=edge?FrameGlowShape.Band(screen,span,size.Width/2,unit,parts.Contains("Island")?island.Bounds:Rect.Empty,lit):null;
         scene.Build(region,screen,unit,look,18*unit,band);
-        scene.Animate(1.7,null,false);
+        // A comet caught in a still picture stands at the island, where it is brightest.
+        scene.Animate(1.7,null,look.Motion==FrameGlowMotion.Comet);
         var visual=new DrawingVisual();
         using(var dc=visual.RenderOpen())
         {
@@ -136,6 +137,12 @@ internal sealed class FrameGlowPreview:FrameworkElement
             dc.PushClip(new RectangleGeometry(screen));
             dc.DrawDrawing(scene.Drawing);
             foreach(var shape in new[]{island,left,right,activity})dc.DrawGeometry(Glass,null,shape);
+            // The activity's own light: a soft ring and a bright edge around the small pill.
+            if(whole&&!activity.IsEmpty())
+            {
+                dc.DrawGeometry(null,new Pen(new SolidColorBrush(Color.FromArgb(46,255,255,255)),7),activity);
+                dc.DrawGeometry(null,new Pen(new SolidColorBrush(Color.FromArgb(170,255,255,255)),1.2),activity);
+            }
             var time=new FormattedText("12:30",System.Globalization.CultureInfo.InvariantCulture,FlowDirection.LeftToRight,new Typeface(new FontFamily("Segoe UI"),FontStyles.Normal,FontWeights.SemiBold,FontStretches.Normal),12.5*Math.Max(unit,.8),Brushes.White,Scale);
             dc.DrawText(time,new Point(size.Width/2-time.Width/2,(whole?size.Height*.17:18*unit)-time.Height/2));
             if(whole&&parts.Contains("Activities"))

@@ -87,8 +87,9 @@ internal sealed class WeatherArtwork : FrameworkElement
         }
         else if(!Day && Code<=2)
         {
-            var moon=Geometry.Combine(new EllipseGeometry(new Point(79,35),23,23),new EllipseGeometry(new Point(89,26),22,22),GeometryCombineMode.Exclude,null);dc.DrawGeometry(sky,null,moon);
-            foreach(var p in new[]{new Point(34,20),new Point(111,58),new Point(40,50)}){dc.DrawLine(new Pen(sky,1),new(p.X-2,p.Y),new(p.X+2,p.Y));dc.DrawLine(new Pen(sky,1),new(p.X,p.Y-2),new(p.X,p.Y+2));}
+            // As large as the clouds of the other hours, in the middle of its place.
+            var moon=Geometry.Combine(new EllipseGeometry(new Point(64,57),38,38),new EllipseGeometry(new Point(82,42),34,34),GeometryCombineMode.Exclude,null);dc.DrawGeometry(sky,null,moon);
+            foreach(var p in new[]{new Point(18,24),new Point(114,70),new Point(108,14)}){dc.DrawLine(new Pen(sky,1),new(p.X-2,p.Y),new(p.X+2,p.Y));dc.DrawLine(new Pen(sky,1),new(p.X,p.Y-2),new(p.X,p.Y+2));}
         }
         if(cloud)
         {
