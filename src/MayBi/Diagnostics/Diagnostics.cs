@@ -278,6 +278,7 @@ internal static class Diagnostics
 
             if(Environment.GetCommandLineArgs().Contains("--interaction-hotfix-only")){await InteractionHotfixDiagnostics.Run(app,overlay,directory,Check);return;}
 
+            if(Environment.GetCommandLineArgs().Contains("--setup-look-only")){await SetupLookDiagnostics.Run(directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--showcase")){await ShowcaseDiagnostics.Run(app,overlay,directory);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--island-pages-only")){await Task.Delay(500);await IslandPagesDiagnostics.Run(app,overlay,directory,Check);return;}
