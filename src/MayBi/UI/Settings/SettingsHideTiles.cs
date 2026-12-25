@@ -13,11 +13,11 @@ namespace MayBi;
 public sealed partial class SettingsWindow
 {
     // Hiding tiles fade while off; picked-one-of tiles keep every picture equally bright.
-    private static readonly ControlTemplate HideTileTemplate=TileTemplate(".62"),PlainTileTemplate=TileTemplate("1");
+    private static readonly ControlTemplate HideTileTemplate=TileTemplate(".62"),PlainTileTemplate=TileTemplate("1","#12FFFFFF");
 
-    private static ControlTemplate TileTemplate(string idle)=>(ControlTemplate)XamlReader.Parse(
+    private static ControlTemplate TileTemplate(string idle,string line="#28FFFFFF")=>(ControlTemplate)XamlReader.Parse(
         "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='CheckBox'>"+
-        "<Border x:Name='frame' CornerRadius='14' BorderThickness='2' Padding='2' BorderBrush='#28FFFFFF' Background='#0AFFFFFF' Opacity='"+idle+"'>"+
+        "<Border x:Name='frame' CornerRadius='14' BorderThickness='2' Padding='2' BorderBrush='"+line+"' Background='#0AFFFFFF' Opacity='"+idle+"'>"+
         "<ContentPresenter/></Border><ControlTemplate.Triggers>"+
         "<Trigger Property='IsChecked' Value='True'><Setter TargetName='frame' Property='BorderBrush' Value='#F2A07C'/><Setter TargetName='frame' Property='Opacity' Value='1'/></Trigger>"+
         "<Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='frame' Property='Background' Value='#24FFFFFF'/></Trigger>"+
@@ -50,7 +50,7 @@ public sealed partial class SettingsWindow
             bool right=id.EndsWith("Right",StringComparison.Ordinal),top=id.StartsWith("Top",StringComparison.Ordinal);
             var menu=StartMenuSketch(70,10);menu.HorizontalAlignment=right?HorizontalAlignment.Right:HorizontalAlignment.Left;menu.VerticalAlignment=top?VerticalAlignment.Top:VerticalAlignment.Bottom;menu.Margin=new(8);
             var desk=new Border{Child=menu,Height=96,CornerRadius=new(12),Background=PreviewCardWallpaper,IsHitTestVisible=false};
-            var name=UI.Caption(titles[index],12,SettingsTheme.Bone);name.TextWrapping=TextWrapping.Wrap;name.Margin=new(8,8,6,8);
+            var name=UI.Caption(titles[index],13,SettingsTheme.Bone);name.FontWeight=FontWeights.SemiBold;name.TextWrapping=TextWrapping.Wrap;name.Margin=new(8,8,6,8);
             var tile=new CheckBox{Content=new StackPanel{Children={desk,name}},IsChecked=Draft.StartMenuCorner==id,Template=PlainTileTemplate,
                 Margin=new(0,0,8,0),Cursor=System.Windows.Input.Cursors.Hand,HorizontalContentAlignment=HorizontalAlignment.Stretch};
             System.Windows.Automation.AutomationProperties.SetAutomationId(tile,"StartCornerOption."+id);
