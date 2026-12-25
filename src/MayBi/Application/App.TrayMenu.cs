@@ -78,7 +78,7 @@ public sealed partial class App
         Add(tools, "tray-rail", "MayDock settings", () => ShowSettings("MayDock"));
         Add(tools, "tray-bell", "Send test notification", SendTestNotification);
         Add(tools, "tray-lock", "Live lock screen", () => LiveLock?.Show());
-        Add(tools, "tray-screen", "Restore Windows taskbars", () => WindowsShell?.Restore());
+        Add(tools, "tray-screen", "Restore Windows taskbars", () => WindowsShell?.AskAndRestore());
 
         menu.Items.Add(TrayMenuLook.Line());
         menu.Items.Add(TrayMenuLook.Row("power", "Quit", Quit, danger: true));
