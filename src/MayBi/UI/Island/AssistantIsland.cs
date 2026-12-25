@@ -96,7 +96,7 @@ public sealed partial class OverlayWindow
         RefreshAssistantCharacter();RefreshAssistantVisuals();UpdateClosedMediaIcon();
         if(!AssistantCharacterAvailable && assistantPeeking)CloseAssistant();
         assistantGreeting.Text=app.Assistant.State switch{AssistantState.Listening=>Localization.Text("I'm listening."),AssistantState.Thinking=>Localization.Text("Let me think…"),AssistantState.Speaking=>Localization.Text("Let's talk."),AssistantState.Approval=>Localization.Text("Your call."),AssistantState.Connecting=>Localization.Text("Connecting…"),AssistantState.Error=>Localization.Text("Let's check that."),_=>Localization.Text("Hey, I'm here.")};
-        assistantCaption.Text=!app.Assistant.Options.Enabled?Localization.Text("Set up your companion in Settings → AI."):app.Assistant.WakeListening?app.Assistant.WakeStatus:app.Assistant.State==AssistantState.Idle?Localization.Text("Chat or talk, right from your island."):app.Assistant.Status;
+        assistantCaption.Text=!app.Assistant.Options.Enabled?Localization.Text("Set up your companion in Settings → AI."):app.Assistant.WakeListening?Localization.Text(app.Assistant.WakeStatus):app.Assistant.State==AssistantState.Idle?Localization.Text("Chat or talk, right from your island."):app.Assistant.Status;
         assistantTalk.Content=app.Assistant.VoiceConnected?Localization.Text("End voice"):Localization.Text("Talk");assistantTalk.IsEnabled=!app.Assistant.Busy;
         var reply=LatestAssistantReply();
         bool fresh=reply!=null && !ReferenceEquals(reply,assistantLastReply);assistantLastReply=reply;
@@ -116,7 +116,7 @@ public sealed partial class OverlayWindow
     {
         if(assistantCharacterButton==null)return;
         bool enabled=AssistantCharacterAvailable;
-        assistantCharacterButton.ToolTip=app.Assistant.VoiceConnected?Localization.Text("Microphone on · click for voice controls"):app.Assistant.WakeListening?app.Assistant.WakeStatus:app.Assistant.Desktop.Sharing?Localization.Text("Screen sharing on · click for controls"):Localization.Text("AI companion · hover to meet · click to chat");
+        assistantCharacterButton.ToolTip=app.Assistant.VoiceConnected?Localization.Text("Microphone on · click for voice controls"):app.Assistant.WakeListening?Localization.Text(app.Assistant.WakeStatus):app.Assistant.Desktop.Sharing?Localization.Text("Screen sharing on · click for controls"):Localization.Text("AI companion · hover to meet · click to chat");
         double size=IslandPanelPresentation.CharacterSize(app.Settings.Height);assistantCharacterButton.MinHeight=size;assistantCharacterButton.Width=assistantCharacterButton.Height=size;closedAssistant.Width=closedAssistant.Height=size;
         assistantHeaderSpace.Width=size+9;assistantHeaderSpace.Visibility=enabled && !FeedbackVisible?Visibility.Visible:Visibility.Collapsed;
         assistantCharacterHost.Width=ClosedContentWidth;assistantCharacterHost.Height=app.Settings.Height;PositionActionBadge();

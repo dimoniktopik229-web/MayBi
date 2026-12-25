@@ -66,7 +66,7 @@ Label(providerLibrary,"Saved connection to edit",list);chatPage.Children.Add(new
     }
     internal void ClearSecrets(){key.Clear();hermesPassword?.Clear();}
     private static void Label(Panel page,string title,UIElement control)
-    {var label=UI.Text(title,13,UI.Muted);label.Margin=new(0,12,0,5);page.Children.Add(label);if(control is Control c){c.MinHeight=40;if(System.Windows.Automation.AutomationProperties.GetName(c).Length==0)UI.Named(c,title);}page.Children.Add(control);}
+    {var label=UI.Text(Localization.Text(title),13,UI.Muted);label.Margin=new(0,12,0,5);page.Children.Add(label);if(control is Control c){c.MinHeight=40;if(System.Windows.Automation.AutomationProperties.GetName(c).Length==0)UI.LocalizedName(c,title);}page.Children.Add(control);}
     private AssistantProvider? editorProvider;
     private AssistantProvider? Selected=>editorProvider;
     private void RefreshEnabled(){RefreshSetupOverview();enable.Content=ai.Options.Enabled?Localization.Text("AI companion on"):Localization.Text("Enable AI companion");if(speechEnable!=null)speechEnable.Content=enable.Content;}
