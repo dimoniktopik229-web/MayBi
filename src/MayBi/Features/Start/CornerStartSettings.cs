@@ -63,12 +63,14 @@ internal static class CornerStartLayout
     // The rounding of the open Start window; panels attached to it use the same value.
     internal const double OpenRadius=26;
     internal static readonly Size MinimumSize=new(480,480),MaximumSize=new(900,900);
+    // The standard height leaves this much free under one row of readings.
+    private const double Spare=7;
     // Two readings stand in a row. The network reading has two lines and sets the height of all rows.
     internal static double Extra(Settings settings)
     {
         if(!settings.StartShowMonitoring)return 0;
         int rows=(MayFinderWidgets.StartReadings(settings)+1)/2;
-        return rows<2?0:rows*StartDockLayout.ReadingRow+(MayFinderWidgets.StartReadings(settings,"network")?rows*5:0)-StartDockLayout.ReadingRow;
+        return rows<2?0:rows*StartDockLayout.ReadingRow+(MayFinderWidgets.StartReadings(settings,"network")?rows*5:0)-StartDockLayout.ReadingRow-Spare;
     }
     internal static readonly string[] Corners={"BottomRight","BottomLeft","TopRight","TopLeft"};
     internal static bool Left(string corner)=>corner.EndsWith("Left",StringComparison.Ordinal);
