@@ -6,6 +6,7 @@ on:
     paths:
       - 'src/MayBi/Features/Dock/**'
       - 'src/MayBi/Features/WindowsShell/RestoreTaskbarsCard.cs'
+      - 'src/MayBi/UI/Shared/GlassTip.cs'
       - 'src/MayBi/Diagnostics/DockCardsDiagnostics.cs'
       - '.github/workflows/dock-card-previews.yml'
   # Also by hand, to look at the combined build.
