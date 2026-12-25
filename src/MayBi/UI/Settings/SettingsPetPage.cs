@@ -200,6 +200,7 @@ public sealed partial class SettingsWindow
             ]),
             Row("Live pet reactions","Short reactions to everyday actions in MayBi.",Toggle("reactions","petLive","Live pet reactions",s.PetLiveReactions,v=>s.PetLiveReactions=v)),
             Row("Reduce pet motion",spark?"Spark reacts more calmly.":"Limits movement in the character reactions.",Toggle("reactions","petReduced","Reduce pet motion",s.PetEditorReduceMotion,v=>s.PetEditorReduceMotion=v))));
+        if(spark)reactions.Children.Add(PageCard(null,SparkWeatherRows(s,orb,caption,Describe,Toggle,Segments,Row)));
         reactions.Children.Add(RareSettings("Rare pet settings","2 rare settings: the timer capsule and a reset of this pet",PageCard(null,
             Row("Timer appearance","How the countdown capsule reveals beside the character.",
                 Segments("reactions","timerLook","Timer appearance",TimerLookIds,TimerLookLabels,s.PowerTimerAppearance,v=>s.PowerTimerAppearance=v)),
@@ -333,6 +334,47 @@ public sealed partial class SettingsWindow
 
         petReveal=id=>{if(rowGroup.TryGetValue(id,out var group))Show(group);};
         Show(groups.ContainsKey(petTab)?petTab:"character");
+    }
+
+    // Mockup v3-4 (weather): the switch with six pictures of the screen under it, then what and how often.
+    private UIElement[] SparkWeatherRows(Settings s,AssistantOrb orb,TextBlock caption,Action describe,
+        Func<string,string,string,bool,Action<bool>,CheckBox> toggle,Func<string,string,string,string[],string[],string,Action<string>,ComboBox> segments,Func<string,string,FrameworkElement,bool,Border> row)
+    {
+        var line=new UniformGrid{Columns=3,Margin=new(RowTextInset,12,-8,-6),Opacity=s.PetScreenWeather?1:.45};
+        var bare=s.CopyForPetPreview();bare.PetSparkAccessories=false;
+        (SparkWeather Weather,Color Tint,string Title,string Note)[] shown=
+        [
+            (SparkWeather.Sun,Color.FromRgb(62,110,170),"Sun¦spark weather","Clear sky¦spark weather"),
+            (SparkWeather.Cloud,Color.FromRgb(88,100,118),"Cloudy¦spark weather","Sun behind a cloud"),
+            (SparkWeather.Rain,Color.FromRgb(45,68,98),"Rain¦spark weather","Drops fall"),
+            (SparkWeather.Snow,Color.FromRgb(104,120,146),"Snow¦spark weather","Snowflakes fly"),
+            (SparkWeather.Storm,Color.FromRgb(68,58,98),"Thunderstorm¦spark weather","Lightning blinks"),
+            (SparkWeather.RainSoon,Color.FromRgb(96,68,54),"Rain soon¦spark weather","The arrow means a forecast")
+        ];
+        foreach(var example in shown)
+        {
+            var tile=PetPicture(PetScene(example.Tint,110,(SparkWeathers.Picture(example.Weather,112,bare),0,6)),example.Title,example.Note);
+            tile.Margin=new(0,0,8,8);
+            tile.MouseEnter+=(_,_)=>{orb.Screen=new(SparkFace.Calm,Weather:example.Weather);caption.Text=Localization.Text("Spark")+" · "+Localization.Text(example.Title);};
+            tile.MouseLeave+=(_,_)=>{orb.Screen=default;describe();};
+            line.Children.Add(tile);
+        }
+        Border? what=null,often=null;
+        // Without a city there is no weather to draw: the line leads to where the city is chosen.
+        void Available(Border target,bool on)=>Depend(target,s.WeatherCity.Length>0&&on,
+            s.WeatherCity.Length>0?"Weather on Spark’s screen":"Weather city",s.WeatherCity.Length>0?IslandPetCategory:"Weather",
+            s.WeatherCity.Length>0?"Pet appearance":"",s.WeatherCity.Length>0?"appearance-row:petWeather":"Weather city search",
+            s.WeatherCity.Length>0?"Turn on “{0}” first¦need":"Choose your city first¦need");
+        const string name="Weather on Spark’s screen";
+        var master=toggle("reactions","petWeather",name,s.PetScreenWeather,v=>{s.PetScreenWeather=v;line.Opacity=v?1:.45;Available(what!,v);Available(often!,v);});
+        var first=CardRow(new StackPanel{Children={RowLayout(RowHeading(RowBadge(name),RowTitle(name),"Now and then the weather takes the place of her eyes for a few seconds."),master),line}});
+        what=row("What to show¦spark weather","",segments("reactions","petWeatherShow","What to show¦spark weather",["Now","Forecast"],["Now¦spark weather","Now and forecast"],
+            s.PetScreenForecast?"Forecast":"Now",v=>s.PetScreenForecast=v=="Forecast"),true);
+        often=row("How often¦spark weather","",segments("reactions","petWeatherOften","How often¦spark weather",SparkWeathers.Often,["Rare¦spark weather","Sometimes¦spark weather","Often¦spark weather"],
+            s.PetScreenWeatherOften,v=>s.PetScreenWeatherOften=v),true);
+        if(s.WeatherCity.Length==0)Depend(first,false,"Weather city","Weather","","Weather city search","Choose your city first¦need");
+        Available(what,s.PetScreenWeather);Available(often,s.PetScreenWeather);
+        return [first,what,often];
     }
 
     // Mockup v3-4: the same three preview buttons as on the other pages, in the corner of the pet's own stage.

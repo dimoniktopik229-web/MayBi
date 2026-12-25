@@ -124,6 +124,9 @@ public sealed partial class SettingsWindow
             new("petLive","Live pet reactions","Short reactions to everyday actions in MayBi.","heart",Art:"tile-activity-capsules"),
             new("petEyes","Eyes change color with events","The color tells what happened. When something fails, a warning sign replaces the eyes.","visibility",Art:"pet-editor-mood"),
             new("petCounts","What Spark’s screen shows","An icon of what arrived and how many.","bell",Art:"pet-editor-character"),
+            new("petWeather","Weather on Spark’s screen","Now and then the weather takes the place of her eyes for a few seconds.","droplet",Art:"tile-weather"),
+            new("petWeatherShow","What to show¦spark weather","The weather now, or also a warning that rain is coming.","clock",Art:"tile-weather"),
+            new("petWeatherOften","How often¦spark weather","How often the weather appears on the screen.","hourglass",Art:"tile-weather"),
             new("petRare","Rare pet scenes","Occasional scenes during eligible events.","star",Art:"tile-automatic-activity"),
             new("petChance","Rare scene chance","Chance at each eligible event after the cooldown.","dice",true,"tile-appearance-controls"),
             new("petPause","Pause between rare scenes","How long before another rare scene can appear.","hourglass",true,"tile-quiet-hours"),
@@ -280,6 +283,9 @@ public sealed partial class SettingsWindow
             Switch("petLive",s.PetLiveReactions,value=>s.PetLiveReactions=value);
             Switch("petEyes",s.PetEyesFollowEvents,value=>s.PetEyesFollowEvents=value);
             Switch("petCounts",s.PetScreenCounts,value=>s.PetScreenCounts=value);
+            Switch("petWeather",s.PetScreenWeather,value=>s.PetScreenWeather=value);
+            Choice("petWeatherShow",s.PetScreenForecast?"Forecast":"Now",["Now","Forecast"],["Now¦spark weather","Now and forecast"],value=>s.PetScreenForecast=value=="Forecast");
+            Choice("petWeatherOften",s.PetScreenWeatherOften,SparkWeathers.Often,["Rare¦spark weather","Sometimes¦spark weather","Often¦spark weather"],value=>s.PetScreenWeatherOften=value);
             Switch("petRare",s.PetRareReactions,value=>s.PetRareReactions=value);
             Range("petChance",s.PetReactionChance,0,100,"%",value=>s.PetReactionChance=(int)value);
             Range("petPause",s.PetReactionCooldownSeconds,10,600,"s",value=>s.PetReactionCooldownSeconds=(int)value,10);
@@ -422,7 +428,7 @@ public sealed partial class SettingsWindow
         {
             "collapsedColor" or "collapsedOpacity"=>Draft.CollapsedSameColor==false,
             "useTheme"=>IslandPalette.CustomColors(Draft),
-            "sparkPointer" or "sparkIdle" or "sparkAccessories" or "petEyes" or "petCounts"=>Draft.PetCharacter=="Spark",
+            "sparkPointer" or "sparkIdle" or "sparkAccessories" or "petEyes" or "petCounts" or "petWeather" or "petWeatherShow" or "petWeatherOften"=>Draft.PetCharacter=="Spark",
             "sparkAccessoryMode"=>Draft.PetCharacter=="Spark"&&Draft.PetSparkAccessories,
             "sparkAccessory"=>Draft.PetCharacter=="Spark"&&Draft.PetSparkAccessories&&Draft.PetSparkAccessoryMode=="Manual",
             "sparkHolidays" or "sparkWeather" or "sparkSeasons" or "sparkWardrobe"=>Draft.PetCharacter=="Spark"&&Draft.PetSparkAccessories&&Draft.PetSparkAccessoryMode!="Manual",
