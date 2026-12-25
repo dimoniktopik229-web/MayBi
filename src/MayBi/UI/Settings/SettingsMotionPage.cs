@@ -63,8 +63,8 @@ public sealed partial class SettingsWindow
                 .Select((item,index)=>(item.Item1,item.Item2,(FrameworkElement)PressArt(index),(Func<bool>)(()=>s.InteractionMotion==presses[index]),(Action)(()=>s.InteractionMotion=presses[index]))).ToArray()))),
             PageCard("Icons and movement¦card",
                 CardBlock("Live icons on the island","The wave of the music and the run of the timer.",StageTiles("Live activity",
-                    ("Moving¦live","The wave dances to the music",MiniIsland(.5,"Automatic",music:true,wide:true),()=>s.LiveActivity,()=>s.LiveActivity=true),
-                    ("Still¦live","Only the cover and a line",MiniIsland(.5,"Automatic",music:true,wide:true,still:true),()=>!s.LiveActivity,()=>s.LiveActivity=false))),
+                    ("Moving¦live","The wave dances to the music",LiveIslandArt(false),()=>s.LiveActivity,()=>s.LiveActivity=true),
+                    ("Still¦live","Only the cover and a line",LiveIslandArt(true),()=>!s.LiveActivity,()=>s.LiveActivity=false))),
                 CardRow("Less motion¦row","Without springs and flights.",GestureSwitch("Reduce motion",s.ReduceMotion,on=>s.ReduceMotion=on)))
         }}}));
         page.Children.Add(TaggedCard("Animation performance",PageCard("Smoothness¦card",CardBlock("How many frames to spend","",StageTiles("Performance profile",new[]
@@ -77,6 +77,20 @@ public sealed partial class SettingsWindow
     }
 
     // ---- Pictures
+
+    // Mockup mk14-11: the island alone, its cover on the left; on the right an orange wave, or a short line.
+    private static Border LiveIslandArt(bool still)
+    {
+        var cover=new Border{Width=26,Height=26,CornerRadius=new(7),Margin=new(13,0,0,0),HorizontalAlignment=HorizontalAlignment.Left,
+            Background=new LinearGradientBrush((Color)ColorConverter.ConvertFromString("#FF6FA8"),(Color)ColorConverter.ConvertFromString("#3FB8D8"),45)};
+        var side=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,15,0)};
+        if(still)side.Children.Add(new Border{Width=40,Height=3,CornerRadius=new(1.5),Background=UI.Brush("#66FFFFFF")});
+        else foreach(double bar in new[]{9d,15,11,23,16,21,12,17})side.Children.Add(new Border{Width=3,Height=bar,CornerRadius=new(1.5),Margin=new(1,0,1,0),Background=SettingsTheme.NeutralAccent,VerticalAlignment=VerticalAlignment.Center});
+        var island=new Border{Width=166,Height=42,CornerRadius=new(0,0,15,15),Background=UI.Brush("#0B0C10"),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,
+            Child=new Grid{Children={cover,side}}};
+        MayFinderAppearance.Preserve(island);
+        return new Border{Child=island,Height=112,ClipToBounds=true,CornerRadius=new(14),Background=PreviewCardWallpaper,IsHitTestVisible=false};
+    }
 
     private static Border MotionArt(Canvas body,double height,bool dim)
     {
