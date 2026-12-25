@@ -43,11 +43,15 @@ internal sealed class DuckingPolicy
     private readonly Dictionary<MixerTarget,State> states=[];
     private long lastVoice=long.MinValue;
     internal int HeldSessions=>states.Count;
+    // Listing every program that plays sound is the costly part. In silence, with nothing turned down, it is not needed.
+    internal bool NeedsSessions(double peak,long now)=>Speech(peak)||HeldSessions>0||Recent(now);
+    private static bool Speech(double peak)=>peak>=.015;
+    private bool Recent(long now)=>lastVoice!=long.MinValue&&now-lastVoice<800;
     internal static string AppKey(MixerItem app)=>app.ProcessPath??("name:"+app.Name);
     internal void Step(MixerSnapshot snapshot,double peak,long now,IReadOnlyCollection<string> selected,double duck,int transitionMs,int elapsedMs,Func<MixerTarget,double,string?> write)
     {
-        if(peak>=.015)lastVoice=now;
-        bool voice=lastVoice!=long.MinValue&&now-lastVoice<800;
+        if(Speech(peak))lastVoice=now;
+        bool voice=Recent(now);
         var present=snapshot.Apps.DistinctBy(a=>a.Target).ToDictionary(a=>a.Target,a=>a);
         foreach(var item in snapshot.Apps.DistinctBy(a=>a.Target))
         {
@@ -107,15 +111,16 @@ internal sealed class MusicDuckingService:IDisposable
             if(token.IsCancellationRequested)return;
             Status=enabled?"Listening for microphone activity":"Microphone ducking is off";Changed?.Invoke();
             if(!enabled)return;
-            using var audio=new CoreDuckingAudio();var policy=new DuckingPolicy();long last=Environment.TickCount64;
+            using var audio=new CoreDuckingAudio();var policy=new DuckingPolicy();long last=Environment.TickCount64;bool busy=false;
             try
             {
                 while(!token.IsCancellationRequested)
                 {
                     try
                     {
-                        long now=Environment.TickCount64;double peak=audio.CapturePeak();var snapshot=audio.Snapshot();
-                        policy.Step(snapshot,peak,now,apps,percent/100d,transition,(int)Math.Clamp(now-last,1,300),audio.Set);last=now;
+                        long now=Environment.TickCount64;double peak=audio.CapturePeak();busy=policy.NeedsSessions(peak,now);
+                        if(busy)policy.Step(audio.Snapshot(),peak,now,apps,percent/100d,transition,(int)Math.Clamp(now-last,1,300),audio.Set);
+                        last=now;
                         string status=peak>=.015?"Microphone active · selected music is quieter":"Listening for microphone activity";
                         if(Status!=status){Status=status;Changed?.Invoke();}
                     }
@@ -126,7 +131,7 @@ internal sealed class MusicDuckingService:IDisposable
                         if(first){try{PrivateDiagnostics.Record(DiagnosticStage.Application,PrivateDiagnostics.Classify(ex));}catch{}Status="Audio device unavailable";Changed?.Invoke();}
                         await Task.Delay(2000,token);last=Environment.TickCount64;continue;
                     }
-                    await Task.Delay(100,token);
+                    await Task.Delay(busy?100:200,token);
                 }
             }
             catch(OperationCanceledException){}

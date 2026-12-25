@@ -54,3 +54,4 @@
 - Window zones, mockup wn-zone: `WindowZones.cs`, Shift while dragging. `WindowZonePolicy` holds layouts as parts of the work area; `WindowMotionController` leaves a window alone when `WindowZoneController.Took` it.
 - Run window, mockup wn-run: `RunDialogWindow.cs`, `RunSuggestions.cs` (what is offered; names only, disk in the background), `RunKeyHook.cs` (Win + R while `RunDialogKind` is MayBi; tells `StartKeyHook.NoteChord`, otherwise a swallowed R would open Start).
 - Quick look, mockup wn-look: `QuickLook.cs`, `QuickLookWindow.cs`. Space is a system hot key only while the pointer moves over a file (`QuickLookKey`, let go after 3 s at rest), so typing with the mouse left on the dock keeps its spaces.
+- Focus taken by another program's small popup keeps the open island panel (`FocusTheftPolicy` in `OwnedPopups.cs`); clicks outside, app windows, full screen and Start still close it.
