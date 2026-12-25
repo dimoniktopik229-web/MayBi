@@ -186,6 +186,7 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--widget-look-preview-only")){await Task.Delay(800);await WidgetLookPreviewDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--notice-preview-only")){await Task.Delay(800);await NoticePreviewDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--glass-preview-only")){await GlassPreviewDiagnostics.Run(app.Settings,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--weather-preview-only")){await WeatherPreviewDiagnostics.Run(directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--live-lock-preview-only")){await LiveLockPreviewDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--frame-glow-preview-only")){await FrameGlowPreviewDiagnostics.Run(app.Settings,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--liquid-glass-preview-only")){await LiquidGlassPreviewDiagnostics.Run(app,overlay,directory,Check);return;}
@@ -278,6 +279,7 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--interaction-hotfix-only")){await InteractionHotfixDiagnostics.Run(app,overlay,directory,Check);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--start-splash-only")){StartSplashDiagnostics.Run(app,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--setup-look-only")){await SetupLookDiagnostics.Run(directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--showcase")){await ShowcaseDiagnostics.Run(app,overlay,directory);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--island-pages-only")){await Task.Delay(500);await IslandPagesDiagnostics.Run(app,overlay,directory,Check);return;}

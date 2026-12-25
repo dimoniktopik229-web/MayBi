@@ -12,6 +12,7 @@ public sealed class CapturePreset
     public string Source {get;set;}="Display"; // Display, Window or Area
     public int Height {get;set;}               // 0 keeps the size of the source; 1440, 1080 or 720
     public int Fps {get;set;}=30;
+    public string Format {get;set;}="Mp4";     // Mp4 or Gif
     public int Quality {get;set;}=85;
     public bool Pointer {get;set;}=true;
     public bool SystemAudio {get;set;}
@@ -28,10 +29,11 @@ internal static class CapturePresets
     [
         new(){Id="Game",Name=Localization.Text("Game"),Source="Display",Height=1080,Fps=60,Quality=85,SystemAudio=true},
         new(){Id="Call",Name=Localization.Text("Call"),Source="Area",Height=1080,Fps=30,Quality=60,SystemAudio=true,Microphone=true},
-        new(){Id="Light",Name=Localization.Text("Light file"),Source="Display",Height=720,Fps=30,Quality=60}
+        new(){Id="Light",Name=Localization.Text("Light file"),Source="Display",Height=720,Fps=30,Quality=60},
+        new(){Id="Gif",Name="GIF",Source="Area",Height=720,Fps=15,Format="Gif"}
     ];
-    internal static bool IsBuiltIn(string id)=>id is "Game" or "Call" or "Light";
-    // The three ready sets, with the user's own changes to them, and then the sets the user made.
+    internal static bool IsBuiltIn(string id)=>id is "Game" or "Call" or "Light" or "Gif";
+    // The ready sets, with the user's own changes to them, and then the sets the user made.
     internal static CapturePreset[] All(Settings s)
     {
         var saved=s.CapturePresets;
@@ -42,7 +44,7 @@ internal static class CapturePresets
     internal static bool Select(Settings s,string id)
     {
         if(All(s).FirstOrDefault(p=>p.Id==id) is not {} preset)return false;
-        s.CapturePreset=id;s.CaptureSourceKind=preset.Source;SetHeight(s,preset.Height);s.CaptureRecordingFps=preset.Fps;s.CaptureQuality=preset.Quality;
+        s.CapturePreset=id;s.CaptureSourceKind=preset.Source;SetHeight(s,preset.Height);s.CaptureFormat=preset.Format;if(preset.Format=="Gif")s.CaptureGifFps=preset.Fps;else s.CaptureRecordingFps=preset.Fps;s.CaptureQuality=preset.Quality;
         s.CaptureRecordingPointer=preset.Pointer;s.CaptureRecordingSystemAudio=preset.SystemAudio;s.CaptureRecordingMicrophone=preset.Microphone;
         return true;
     }
@@ -72,10 +74,11 @@ internal static class CapturePresets
     internal static int Height(Settings s)=>s.CaptureRecording720p?720:s.CaptureMaximumHeight;
     internal static void SetHeight(Settings s,int height){s.CaptureRecording720p=height==720;s.CaptureMaximumHeight=height==720?0:height;}
     internal static int Rate(int fps)=>Rates.Contains(fps)?fps:30;
+    internal static int GifRate(int fps)=>MayBiTools.GifRates.Contains(fps)?fps:15;
 
     private static CapturePreset Read(Settings s,string id,string name)=>new()
     {
-        Id=id,Name=name,Source=s.CaptureSourceKind,Height=Height(s),Fps=s.CaptureRecordingFps,Quality=s.CaptureQuality,
+        Id=id,Name=name,Source=s.CaptureSourceKind,Height=Height(s),Format=s.CaptureFormat,Fps=s.CaptureFormat=="Gif"?s.CaptureGifFps:s.CaptureRecordingFps,Quality=s.CaptureQuality,
         Pointer=s.CaptureRecordingPointer,SystemAudio=s.CaptureRecordingSystemAudio,Microphone=s.CaptureRecordingMicrophone
     };
     private static string Clean(string? name){name=(name??"").Trim();return name.Length>40?name[..40].Trim():name;}
@@ -88,7 +91,7 @@ internal static class CapturePresets
             p.Name=Clean(p.Name);if(p.Name.Length==0)p.Name=Localization.Text("My set");
             if(!Sources.Contains(p.Source))p.Source="Display";
             if(p.Height is not (0 or 720 or 1080 or 1440 or 2160))p.Height=0;
-            p.Fps=Rate(p.Fps);p.Quality=Math.Clamp(p.Quality,30,100);result.Add(p);
+            if(p.Format!="Gif")p.Format="Mp4";p.Fps=p.Format=="Gif"?GifRate(p.Fps):Rate(p.Fps);p.Quality=Math.Clamp(p.Quality,30,100);result.Add(p);
         }
         return result;
     }

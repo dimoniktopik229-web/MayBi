@@ -12,6 +12,12 @@ internal static class StartSplashTests
             Assert(StartSplash.Wanted([])&&StartSplash.Wanted(["--settings"]),"It is not shown after opening MayBi by hand.");
             Assert(!StartSplash.Wanted(["--background"])&&!StartSplash.Wanted(["--background","--update-started","token"])&&!StartSplash.Wanted(["--isolated-diagnostics","--diagnostics","folder"]),"A quiet start shows it.");
         });
+        test("Start card: the glass stays clear over a calm picture and thickens where the name would be lost",()=>
+        {
+            Assert(StartSplashPicture.Veil(.22,.4,false)==.22&&StartSplashPicture.Veil(.22,.7,true)==.22,"The lens is covered over an ordinary picture.");
+            Assert(StartSplashPicture.Veil(.22,1,false)>=.6&&StartSplashPicture.Veil(.22,0,true)>=.6,"The name is lost over a page of the same colour.");
+            Assert(StartSplashPicture.Veil(.6,1,false)<=.8,"The glass turns into a plate.");
+        });
         test("Start card: the line waits for MayBi, ends full, and the card always goes away",()=>
         {
             var clock=new StartSplashClock();for(int i=0;i<300;i++)clock.Advance(1/60d,false);

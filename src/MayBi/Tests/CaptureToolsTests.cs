@@ -119,16 +119,18 @@ internal static class CaptureToolsTests
         {
             void Need(bool value,string what){if(!value)throw new Exception(what);}
             var s=new Settings();s.Normalize();
-            Need(s.CapturePreset==""&&CapturePresets.All(s).Select(p=>p.Id).SequenceEqual(new[]{"Game","Call","Light"}),"ready sets");
+            Need(s.CapturePreset==""&&CapturePresets.All(s).Select(p=>p.Id).SequenceEqual(new[]{"Game","Call","Light","Gif"}),"ready sets");
             Need(CapturePresets.Select(s,"Call")&&CapturePresets.Height(s)==1080&&s.CaptureRecordingFps==30&&s.CaptureRecordingMicrophone&&s.CaptureSourceKind=="Area","call");
             Need(CapturePresets.Select(s,"Light")&&CapturePresets.Height(s)==720&&s.CaptureRecording720p&&!s.CaptureRecordingMicrophone&&!s.CaptureRecordingSystemAudio,"light");
+            s.CaptureRecordingFps=60;Need(CapturePresets.Select(s,"Gif")&&MayBiTools.Gif(s)&&s.CaptureGifFps==15&&s.CaptureRecordingFps==60&&CapturePresets.Height(s)==720,"gif");
+            Need(CapturePresets.Select(s,"Light")&&!MayBiTools.Gif(s)&&s.CaptureRecordingFps==30,"back to video");
             s.CaptureRecordingFps=24;CapturePresets.Keep(s,"  Small  ");s.Normalize();
             Need(s.CaptureRecordingFps==24&&CapturePresets.Selected(s) is {Name:"Small",Fps:24},"kept change");
             CapturePresets.Select(s,"Game");CapturePresets.Select(s,"Light");Need(s.CaptureRecordingFps==24,"change survives a switch");
             CapturePresets.Remove(s,"Light");Need(s.CapturePreset=="Light"&&s.CaptureRecordingFps==30&&s.CapturePresets.Count==0,"original values");
             for(int i=0;i<CapturePresets.OwnLimit;i++)Need(CapturePresets.Add(s,"Set "+i)!=null,"own set");
             Need(CapturePresets.Add(s)==null&&CapturePresets.Selected(s)?.Name=="Set 11","limit");
-            CapturePresets.Remove(s,s.CapturePreset);Need(s.CapturePreset==""&&CapturePresets.All(s).Length==14,"deleted own set");
+            CapturePresets.Remove(s,s.CapturePreset);Need(s.CapturePreset==""&&CapturePresets.All(s).Length==15,"deleted own set");
             var odd=new Settings{CapturePreset="gone",CapturePresets=[new(){Id="Game",Fps=500,Height=3,Quality=1,Source="Moon"},new(){Id="Game"},null!],CaptureSourceKind="?",CaptureHotkeyKey="7",CaptureMicrophoneMode="?",CaptureMicrophoneVolume=900};odd.Normalize();
             Need(odd.CapturePreset==""&&odd.CapturePresets is [{Fps:30,Height:0,Quality:30,Source:"Display"}]&&odd.CaptureSourceKind=="Display"&&odd.CaptureHotkeyKey=="R"&&odd.CaptureMicrophoneMode=="Manual"&&odd.CaptureMicrophoneVolume==100,"damaged values");
             Need(HotkeyPolicy.ConflictTarget(new Settings(),"Recording")==null,"free shortcut");
