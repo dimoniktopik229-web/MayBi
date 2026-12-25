@@ -183,6 +183,30 @@ internal sealed class RunDialogWindow : StableWindow
         if (live) LoadCatalog();
     }
 
+    // The real window with an example typed into it, as a picture for Settings.
+    internal static System.Windows.Media.Imaging.BitmapSource Sample()
+    {
+        var history = new RunDialogHistory(null);
+        history.Update(@"D:\Notes", DateTime.Now.AddDays(-1));
+        var window = new RunDialogWindow(history, (_, _) => Task.FromResult<string?>(null), live: false,
+            new(new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["notepad++.exe"] = "Notepad++" }, new System.Collections.Generic.HashSet<string>()));
+        window.command.Text = "note";
+        window.browse.IsEnabled = true;
+        var pane = (Border)window.Content;
+        window.Content = null;
+        window.Close();
+        var holder = new Border { Child = pane, Width = PaneWidth };
+        System.Windows.Documents.TextElement.SetFontFamily(holder, StartCards.Font);
+        System.Windows.Documents.TextElement.SetForeground(holder, window.palette.Ink);
+        holder.Measure(new Size(PaneWidth, double.PositiveInfinity));
+        holder.Arrange(new Rect(holder.DesiredSize));
+        holder.UpdateLayout();
+        var picture = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(PaneWidth * 2), Math.Max(1, (int)Math.Ceiling(holder.ActualHeight * 2)), 192, 192, PixelFormats.Pbgra32);
+        picture.Render(holder);
+        picture.Freeze();
+        return picture;
+    }
+
     private Button Tool(string icon, string caption, string automationId, Action action)
     {
         var button = UI.CaptionButton(caption, action);
