@@ -86,6 +86,9 @@ public sealed partial class SettingsWindow
         return
         [
             PageCard("In the menu",SortableRows("start-sections",StartSections.Parse(s.StartSectionOrder).Select(Section),ids=>s.StartSectionOrder=StartSections.Join(ids))),
+            // Mockup mk48-names.
+            PageCard("Shortcut captions¦card",CardRow("Long names","In one line the whole name shows under the pointer.",StartChoice("Long names",["One line¦names","Two lines¦names"],s.StartNameLines=="Two"?1:0,
+                index=>s.StartNameLines=index==1?"Two":"One"))),
             PageCard("What Recent shows",
                 StartRow("recent",CardRow("Content¦recent","Opened last or opened often.",
                     StartChoice("Menu content",["Recent¦start","Recommended¦start"],s.StartContentMode=="Recommended"?1:0,index=>s.StartContentMode=index==1?"Recommended":"Recent")),"Recent¦start"),
@@ -129,6 +132,8 @@ public sealed partial class SettingsWindow
         return
         [
             PageCard("Where it opens",
+                CardRow("Where Start opens","From the dock it opens in the middle; MayDock must be on.",StartChoice("Where Start opens",["In the corner¦startplace","From the dock¦startplace"],s.StartPlace=="Dock"?1:0,
+                    index=>s.StartPlace=index==1?"Dock":"Corner")),
                 CardBlock("Screen corner¦start","",StartCornerTiles()),
                 CardRow("Screen¦start","",monitor),
                 CardRow("Menu size","Drag the free edges of the open menu.",StartPill("Reset Start size","Reset",()=>{s.StartMenuWidth=s.StartMenuHeight=0;Save();})))

@@ -123,6 +123,8 @@ public sealed partial class SettingsWindow
             ("Reduce motion","Motion","less motion calm меньше движений"),("Performance profile","Animation performance","fps frames battery smooth кадры плавность заряд"),
             (MotionStatsName,"Motion","render statistics fps кадры статистика")
         })Add(title,"Motion",section,title,terms);
+        Add("Where Start opens","StartMenu","Where it opens","Where Start opens","corner dock center угол док центр пуск");
+        Add("Long names","StartMenu","In the menu","Long names","two lines captions подписи ярлыков две строки");
         Add("Disk activity","StartMenu","Start monitoring","Show disk activity widget","disk activity read write load storage диск нагрузка чтение запись активность");
         Add("Open disk activity","StartMenu","Start monitoring","Open disk activity","disk monitor read write диск нагрузка мониторинг");
         foreach(var side in new[]{"Left","Right"})foreach(var dimension in new[]{"width","height"})Add(side+" capsule "+dimension,"MayFinder","Capsule sizes",side+" capsule "+dimension,"capsule size width height resize left right капсула размер ширина высота слева справа");
