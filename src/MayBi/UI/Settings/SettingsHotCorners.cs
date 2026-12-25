@@ -51,13 +51,7 @@ public sealed partial class SettingsWindow
             below.Children.Add(CardRow("Corner size","",TrackNumber("Corner size","corner-size",shared.HotCornerSize,2,30,6," px",value=>shared.HotCornerSize=(int)value,1)));
             below.Children.Add(CardRow("Own corners on each monitor","",GestureSwitch("Own corners on each monitor",shared.HotCornersPerMonitor,on=>{shared.HotCornersPerMonitor=on;Dispatcher.BeginInvoke(new Action(Fill));})));
             below.Children.Add(CardRow("Keep away in full screen¦corners","Corners do nothing in games and video.",GestureSwitch("Pause in fullscreen apps and games",shared.HotCornersPauseInFullscreen,on=>shared.HotCornersPauseInFullscreen=on)));
-            // Thin lines between the rows, as a card draws them between its own.
-            for(int i=below.Children.Count-1;i>0;i--)
-            {
-                if(below.Children[i]==screen)continue;
-                var line=new Border{Height=1,Margin=new(RowTextInset+2,2,0,2),Background=SettingsTheme.LineSoft,IsHitTestVisible=false};
-                MayFinderAppearance.Preserve(line);below.Children.Insert(i,line);
-            }
+            RuleRows(below,screen);
             void Follow(){below.IsEnabled=shared.HotCornersEnabled;below.Opacity=shared.HotCornersEnabled?1:.5;}
             rows.Children.Add(CardRow("Hot corners","Move the mouse into a corner or the middle of an edge, and an action runs.",
                 GestureSwitch("Run actions in screen corners",shared.HotCornersEnabled,on=>{shared.HotCornersEnabled=on;Follow();})));
@@ -65,6 +59,17 @@ public sealed partial class SettingsWindow
         }
         Fill();
         return PageCard("Hot corners",rows);
+    }
+
+    // Thin lines between rows kept in a panel of their own, as a card draws them between its own.
+    private static void RuleRows(Panel rows,UIElement? bare=null)
+    {
+        for(int i=rows.Children.Count-1;i>0;i--)
+        {
+            if(rows.Children[i]==bare)continue;
+            var line=new Border{Height=1,Margin=new(RowTextInset+2,2,0,2),Background=SettingsTheme.LineSoft,IsHitTestVisible=false};
+            MayFinderAppearance.Preserve(line);rows.Children.Insert(i,line);
+        }
     }
 
     // One place: its action on a dark plate; the list is grouped as in the mockup.

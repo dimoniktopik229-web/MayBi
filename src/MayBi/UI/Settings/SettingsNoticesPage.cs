@@ -558,17 +558,17 @@ public sealed partial class SettingsWindow
         var island=NoticeScope(stack,surface,card.Root);
         island.Measure(new(double.PositiveInfinity,double.PositiveInfinity));card.Root.Measure(new(card.Root.Width,double.PositiveInfinity));
         var size=new Size(card.Root.Width,Math.Ceiling(card.Root.DesiredSize.Height));
+        // The edges of a stack hang below the island, inside its own bounds: outside them layout may cut them off.
+        double under=waiting>0?20:0;surface.VerticalAlignment=card.Root.VerticalAlignment=VerticalAlignment.Top;
         void Fit(double height)
         {
-            island.Width=surface.Width=size.Width;island.Height=surface.Height=height;
+            island.Width=surface.Width=size.Width;surface.Height=height;island.Height=height+under;
             surface.BeginUpdate();surface.SurfaceWidth=size.Width;surface.SurfaceHeight=height;surface.EndUpdate();surface.Refresh();
             NoticeStack.Fill(stack,waiting);NoticeStack.Place(stack,size.Width-2*side,height,side);
         }
         surface.ContourChanged+=()=>card.Root.Clip=surface.Contour;
         Fit(size.Height);card.Root.Clip=surface.Contour;
-        // The first pass over a new page repaints dark panels; the edges of the stack are made again after it.
-        stack.Loaded+=(_,_)=>stack.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,()=>{stack.Children.Clear();Fit(island.Height);});
-        card.Root.SizeChanged+=(_,e)=>{if(e.HeightChanged&&Math.Abs(e.NewSize.Height-island.Height)>1)Fit(Math.Ceiling(e.NewSize.Height));};
+        card.Root.SizeChanged+=(_,e)=>{if(e.HeightChanged&&Math.Abs(e.NewSize.Height-surface.Height)>1)Fit(Math.Ceiling(e.NewSize.Height));};
         return (island,new(size.Width,size.Height+(waiting>0?20:0)),surface,card.Root);
     }
 

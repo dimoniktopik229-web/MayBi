@@ -40,6 +40,7 @@ public sealed partial class SettingsWindow
             CardRow("Genie duration","",duration),
             CardRow("Genie on restore too","",restoreToo)
         }};
+        RuleRows(genieRows);
         cards.Add(PageCard("Minimising windows¦win",
             CardRow("Genie minimise","The window pours into its icon in MayDock.",genieSwitch),genieRows));
         void GenieNeed()=>DependRows(genieRows,genieSwitch.IsChecked==true,"Genie minimise",WindowsIntegrationCategory,"Windows appearance mods",GeneralControlId("macos-minimize-animation"),"Turn on Genie first¦need");
