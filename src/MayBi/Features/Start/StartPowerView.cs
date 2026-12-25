@@ -70,7 +70,7 @@ internal sealed class StartPowerView:Border,IDisposable
         var footer=new StackPanel{Margin=new(0,14,0,0)};Grid.SetRow(footer,2);layout.Children.Add(footer);
         run=StartCards.Plain("",Press,StartCards.Text("",16,Brushes.White,FontWeights.Bold),14);run.Height=46;run.HorizontalContentAlignment=HorizontalAlignment.Center;footer.Children.Add(run);
         note=StartCards.Text("",13,StartCards.Muted(palette),FontWeights.Normal);note.TextAlignment=TextAlignment.Center;note.TextWrapping=TextWrapping.Wrap;Accessibility.Live(note);
-        cancel=StartCards.Plain(Localization.Text("Cancel timer"),timer.Cancel,StartCards.Text(Localization.Text("Cancel timer"),13,StartCards.Accent(),FontWeights.Bold),8);cancel.Padding=new(8,3,8,3);cancel.Margin=new(6,-3,-8,-3);UI.LocalizedName(cancel,"Cancel timer");
+        cancel=StartCards.Plain(Localization.Text("Cancel timer"),timer.Cancel,StartCards.Text(Localization.Text("Cancel timer"),13,StartCards.AccentInk(MayFinderAppearance.Live),FontWeights.Bold),8);cancel.Padding=new(8,3,8,3);cancel.Margin=new(6,-3,-8,-3);UI.LocalizedName(cancel,"Cancel timer");
         footer.Children.Add(new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,11,0,0),Children={note,cancel}});
 
         if(timer.Due!=null&&!Undoing)
@@ -155,7 +155,7 @@ internal sealed class StartPowerView:Border,IDisposable
     {
         ownRow.ColumnDefinitions.Add(new(){Width=new(92)});ownRow.ColumnDefinitions.Add(new());
         amount.FontSize=16;amount.FontWeight=FontWeights.Bold;amount.TextAlignment=TextAlignment.Center;amount.Height=36;amount.MinHeight=0;amount.Padding=new(6,0,6,0);amount.Margin=new(0,0,8,0);amount.MaxLength=5;
-        amount.VerticalContentAlignment=VerticalAlignment.Center;amount.Foreground=palette.Ink;amount.CaretBrush=StartCards.Accent();amount.Background=StartCards.Chip(palette);amount.BorderBrush=StartCards.Line(palette);
+        amount.VerticalContentAlignment=VerticalAlignment.Center;amount.Foreground=palette.Ink;amount.CaretBrush=StartCards.AccentInk(MayFinderAppearance.Live);amount.Background=StartCards.Chip(palette);amount.BorderBrush=StartCards.Line(palette);
         amount.PreviewMouseWheel+=(_,e)=>{if(!amount.IsKeyboardFocused||!int.TryParse(amount.Text,out int value))return;amount.Text=Math.Clamp(value+Math.Sign(e.Delta),0,86400).ToString(CultureInfo.InvariantCulture);e.Handled=true;};
         ownRow.Children.Add(amount);
         var units=new UniformGrid{Columns=3,Margin=new(-4,0,-4,0)};Grid.SetColumn(units,1);ownRow.Children.Add(units);

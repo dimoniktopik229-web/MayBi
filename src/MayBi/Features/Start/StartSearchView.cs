@@ -116,7 +116,7 @@ internal sealed partial class CornerStartWindow
         var row=new DockPanel();tile.Margin=new(0,0,14,0);tile.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(tile);
         key=StartCards.Key("Enter",palette);key.Margin=new(12,0,0,0);key.Visibility=Visibility.Collapsed;DockPanel.SetDock(key,Dock.Right);row.Children.Add(key);
         row.Children.Add(new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={
-            Highlighted(name,query,large?18:15.5,palette.Ink,StartCards.Accent()),
+            Highlighted(name,query,large?18:15.5,palette.Ink,StartCards.AccentInk(palette)),
             StartCards.Text(detail,large?14.5:12.5,StartCards.Muted(palette),FontWeights.Normal)}});
         var button=StartCards.Plain(name,press,row,16);button.Height=large?66:56;button.Padding=new(12,0,12,0);button.ToolTip=detail;button.FocusVisualStyle=null;
         System.Windows.Automation.AutomationProperties.SetHelpText(button,detail);StartCards.TextElementFont(button);MayFinderAppearance.Preserve(button);return button;

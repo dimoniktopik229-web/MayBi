@@ -153,7 +153,7 @@ internal sealed partial class StartCompanionPanel
         var title=StartCards.Text(caption,14.5,palette.Ink,FontWeights.Bold);
         var text=StartCards.Text(message,14,StartCards.Muted(palette),FontWeights.Normal);text.Visibility=message.Length>0?Visibility.Visible:Visibility.Collapsed;
         var words=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={title,text}};
-        if(entry.SnoozedUntil is {} due)words.Children.Add(StartCards.Text(Localization.Format("Remind at {0}",due.LocalDateTime.ToString("g",Localization.DisplayCulture)),13,StartCards.Accent(),FontWeights.Normal));
+        if(entry.SnoozedUntil is {} due)words.Children.Add(StartCards.Text(Localization.Format("Remind at {0}",due.LocalDateTime.ToString("g",Localization.DisplayCulture)),13,StartCards.AccentInk(MayFinderAppearance.Live),FontWeights.Normal));
 
         var files=(notice.Files??Array.Empty<string>()).Where(System.IO.File.Exists).ToArray();
         var extra=new WrapPanel{Margin=new(0,8,0,0),Visibility=Visibility.Collapsed};
