@@ -130,7 +130,7 @@ public partial class App
     {
         var result=await AdminWindowAccess.RequestSetup();if(!result.Success)return result;
         for(int i=0;i<60&&AdminWindowAccess.State is AdminWindowState.Connecting;i++)await Task.Delay(250);
-        if(AdminWindowAccess.State==AdminWindowState.Working)PostNotice(new("rights",Localization.Text("MayBi has the rights"),Localization.Text("Administrator windows now move, minimize and pin like the others"),null,"MayBi"));
+        if(AdminWindowAccess.State==AdminWindowState.Working)PostNotice(new("rights",Localization.Text("MayBi has the rights"),Localization.Text("Administrator windows now work too"),null,"MayBi"));
         return result;
     }
 }

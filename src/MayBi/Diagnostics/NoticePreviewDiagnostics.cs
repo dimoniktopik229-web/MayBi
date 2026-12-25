@@ -37,7 +37,7 @@ internal static class NoticePreviewDiagnostics
             ("hung",Own("smart-warning",Localization.Format("“{0}” is not responding","Заметки"),Localization.Format("For {0} already",ProgressText.TimeWords(15)),"hung:0")),
             ("failure",Own("failure","Файл не загрузился","Пропал интернет")),
             ("rain",Own("weather","Rain within an hour",Localization.Format("From {0}, take an umbrella","18:00"))),
-            ("rights",Own("rights","MayBi has the rights","Administrator windows now move, minimize and pin like the others"))
+            ("rights",Own("rights","MayBi has the rights","Administrator windows now work too"))
         };
         try
         {
