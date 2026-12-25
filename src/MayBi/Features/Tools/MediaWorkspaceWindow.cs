@@ -16,7 +16,7 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
 {
     private enum Section { Home, Music, Videos, Queue, Playlists }
     private const string MediaFilter = "*.mp3;*.wav;*.m4a;*.aac;*.flac;*.ogg;*.opus;*.wma;*.mp4;*.m4v;*.wmv;*.avi;*.mkv;*.mov;*.webm";
-    private readonly Settings preferences;
+    private Settings preferences;
     private readonly MediaLibraryCatalog catalog;
     private readonly Dictionary<Section, Button> tabs = new();
     private readonly CancellationTokenSource lifetime = new();
@@ -41,14 +41,14 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
     private bool theater;
     private bool closed;
 
-    private static Brush BackgroundInk => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#171719");
-    private static Brush Surface => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#202023");
-    private static Brush Chip => Accessibility.HighContrast ? SystemColors.ControlBrush : UI.Brush("#2A2A2E");
-    private static Brush Edge => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#3C3C41");
-    private static Brush Ink => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#F3F3F4");
-    private static Brush Muted => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#B7B7BC");
-    private static Brush Accent => Accessibility.HighContrast ? SystemColors.HighlightBrush : SettingsTheme.Lime;
-    private static Brush AccentInk => Accessibility.HighContrast ? SystemColors.HighlightTextBrush : SettingsTheme.LimeInk;
+    private static Brush BackgroundInk => MediaPalette.Back;
+    private static Brush Surface => MediaPalette.Surface;
+    private static Brush Chip => MediaPalette.Chip;
+    private static Brush Edge => MediaPalette.Edge;
+    private static Brush Ink => MediaPalette.Ink;
+    private static Brush Muted => MediaPalette.Muted;
+    private static Brush Accent => MediaPalette.Accent;
+    private static Brush AccentInk => MediaPalette.AccentInk;
 
     internal MediaWorkspaceWindow(Settings preferences, string dataDirectory, string? initialPath = null)
     {
@@ -60,7 +60,7 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
         MinWidth = 760;
         MinHeight = 490;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        LocalMediaDisclosure.ApplyWindowChrome(this);
+        LocalMediaDisclosure.ApplyWindowChrome(this, themed: true);
         Background = BackgroundInk;
 
         var root = new DockPanel();
@@ -110,8 +110,11 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
             try { catalog.Refresh(); RenderLibrary(); }
             catch (Exception error) when (StorageError(error)) { ShowStorageError(); }
         };
+        void Repaint() { MediaPalette.Dress(playbackOptions); RenderLibrary(); }
+        MediaPalette.Changed += Repaint;
         Closed += (_, _) =>
         {
+            MediaPalette.Changed -= Repaint;
             closed = true;
             lifetime.Cancel();
             DisposePlayback();
@@ -135,6 +138,9 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
         UpdateStageLayout();
     }
 
+    // The settings were changed in MayBi while this window is open.
+    internal void UseSettings(Settings changed) => preferences = changed;
+
     private Border BuildTop()
     {
         var titleBar = new DockPanel { Height = 46, LastChildFill = true };
@@ -151,7 +157,7 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
             titleBar.Children.Add(button);
         }
         var brand = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(21, 0, 0, 0) };
-        brand.Children.Add(Icons.Create("settings-film", 18, Accent));
+        brand.Children.Add(Icons.Create("settings-film", 18, MediaPalette.AccentLine));
         var title = Label(Localization.Text("MayBi media library"), 14, Ink, true);
         title.Margin = new Thickness(9, 0, 0, 0);
         brand.Children.Add(title);
@@ -219,11 +225,12 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
         context.Children.Add(stageDetail);
         DockPanel.SetDock(context, Dock.Bottom);
         stack.Children.Add(context);
-        stage.Background = UI.Brush("#111113");
+        stage.Background = MediaPalette.Stage;
         stage.ClipToBounds = true;
         stage.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2 && playingPath != null) ToggleTheater(); };
         stagePicture.CornerRadius = new CornerRadius(10);
-        stagePicture.ClipToBounds = true;
+        // A rounded border does not cut its child by itself.
+        stage.SizeChanged += (_, _) => stage.Clip = new RectangleGeometry(new Rect(stage.RenderSize), 10, 10);
         stagePicture.Child = stage;
         stack.Children.Add(stagePicture);
         stageFrame.Child = stack;
@@ -404,7 +411,7 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
         var box = new Border { Padding = new Thickness(20, 24, 20, 24), Background = Surface,
             CornerRadius = new CornerRadius(12), BorderBrush = Edge, BorderThickness = new Thickness(1) };
         var content = new StackPanel();
-        content.Children.Add(Icons.Create("settings-film", 31, Accent));
+        content.Children.Add(Icons.Create("settings-film", 31, MediaPalette.AccentLine));
         var text = Label(Localization.Text(guidance), 14, Muted);
         text.TextWrapping = TextWrapping.Wrap;
         text.TextAlignment = TextAlignment.Center;

@@ -62,11 +62,6 @@ internal sealed partial class MediaTimelineWindow
     private static Border TimelineGlassFrame(UIElement child, Thickness? padding = null)
     {
         var frame = Frame(child, padding);
-        if (!Accessibility.HighContrast)
-        {
-            frame.Background = new LinearGradientBrush(Color.FromArgb(226, 39, 55, 64), Color.FromArgb(242, 22, 32, 40), 90);
-            frame.BorderBrush = UI.Brush("#657A8991");
-        }
         frame.CornerRadius = new CornerRadius(12);
         return frame;
     }

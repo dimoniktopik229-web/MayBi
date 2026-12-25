@@ -14,6 +14,7 @@ namespace MayBi;
 internal sealed partial class MediaWorkspaceWindow
 {
     private readonly DispatcherTimer playbackClock = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private readonly ContextMenu playbackOptions = new();
     private readonly TextBlock playerTitle = Label("", 13, Ink, true);
     private readonly TextBlock playerType = Label("", 10, Muted);
     private readonly TextBlock elapsed = Label("0:00", 11, Muted);
@@ -98,7 +99,7 @@ internal sealed partial class MediaWorkspaceWindow
         secondary.Children.Add(Command("Open in mini player", "pip", OpenMiniPlayer, iconOnly: true));
         var more = Command("Playback options", null, () => { }, iconOnly: true);
         more.Content = "···";
-        var options = new ContextMenu();
+        var options = playbackOptions;
         var speeds = new MenuItem { Header = Localization.Text("Playback speed") };
         foreach (double option in new[] { .5, .75, 1, 1.25, 1.5, 2 })
         {
@@ -109,6 +110,7 @@ internal sealed partial class MediaWorkspaceWindow
         options.Items.Add(speeds);
         options.Items.Add(MediaMenuItem("Stop", StopPlayback));
         options.Items.Add(MediaMenuItem("Video editor", () => OpenEditor(playingPath)));
+        MediaPalette.Dress(options);
         more.ContextMenu = options;
         more.Click += (_, _) => { options.PlacementTarget = more; options.Placement = PlacementMode.Top; options.IsOpen = true; };
         secondary.Children.Add(more);
@@ -139,8 +141,8 @@ internal sealed partial class MediaWorkspaceWindow
         {
             var icon = new Border
             {
-                Child = Icons.Create(audio ? "music" : "settings-film", 54, Accent),
-                Background = Chip, BorderBrush = Edge, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(20),
+                Child = Icons.Create(audio ? "music" : "settings-film", 54, MediaPalette.AccentOnDark),
+                Background = MediaPalette.StageTile, BorderBrush = MediaPalette.StageEdge, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(20),
                 Width = 108, Height = 108, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
             stage.Children.Add(icon);

@@ -229,16 +229,25 @@ internal static class LocalMediaRegistration
             SettingsChoiceMenu.Install(application.Resources);
             UI.ResourceBrush("Accent", ThemePalette.AccentBrush(ThemeSurface.Island, settings));
             UI.ResourceBrush("MenuAccent", Accessibility.HighContrast ? SystemColors.HighlightBrush : ThemePalette.AccentBrush(ThemeSurface.Menus, settings));
-            // These media windows use their own dark surfaces; respect saved control colors
+            // The viewer and the players use their own dark surfaces; respect saved control colors
             // without depending on App.Current (this role deliberately has a plain Application).
             UI.ResourceBrush("ControlFill", UI.Brush(settings.ControlFill));
             UI.ResourceBrush("ControlBorder", UI.Brush(settings.ControlBorder));
             UI.ResourceBrush("ControlText", UI.ContrastText(settings.ControlFill));
             Motion.Configure(settings);
+            MediaPalette.Use(settings);
             string dataDirectory = isolated ? Path.Combine(Path.GetTempPath(), "MayBi-media-" + Guid.NewGuid().ToString("N")) : MediaDataDirectory();
             Window window = workspace ? new MediaWorkspaceWindow(settings, dataDirectory, path) :
                 LocalPhotoViewerWindow.IsSupportedImage(path!)
                     ? new LocalPhotoViewerWindow(path!, settings) : new LocalMiniPlayerWindow(path!, settings);
+            // An open media window takes a new theme, accent and playback choice at once. The language waits for the next start.
+            using var changes = isolated || !Directory.Exists(Path.GetDirectoryName(Store.SettingsFile)) ? null :
+                MediaPalette.Watch(Store.SettingsFile, Store.TryLoadSettingsReadOnly, changed =>
+                {
+                    changed.Normalize(); Accessibility.Configure(changed); Motion.Configure(changed);
+                    UI.ResourceBrush("MenuAccent", Accessibility.HighContrast ? SystemColors.HighlightBrush : ThemePalette.AccentBrush(ThemeSurface.Menus, changed));
+                    (window as MediaWorkspaceWindow)?.UseSettings(changed); MediaPalette.Use(changed);
+                });
             Environment.ExitCode = application.Run(window);
         }
         catch (Exception error)

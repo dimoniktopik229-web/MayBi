@@ -51,7 +51,7 @@ internal sealed partial class MediaTimelineWindow
             var selected = item.Id == selectedId;
             Brush fill = Accessibility.HighContrast ? (selected ? SystemColors.HighlightBrush : SystemColors.WindowBrush)
                 : UI.Brush(item.Kind == MediaTimelineKind.Video ? "#3C5861" : item.Kind == MediaTimelineKind.Audio ? "#344D45" : "#554B62");
-            Brush text = Accessibility.HighContrast && selected ? SystemColors.HighlightTextBrush : Ink;
+            Brush text = !Accessibility.HighContrast ? MediaPalette.OnPicture : selected ? SystemColors.HighlightTextBrush : Ink;
             double width = Math.Max(12, Length(item) * pixelsPerSecond);
             var body = new Grid { ClipToBounds = true };
             if (item.Kind == MediaTimelineKind.Video)
@@ -66,7 +66,7 @@ internal sealed partial class MediaTimelineWindow
             var duration = UI.Text(TimeText(Length(item)), 10, text); duration.Opacity = .85; labels.Children.Add(duration); body.Children.Add(labels);
             var clip = new Border
             {
-                Child = body, Width = width, Height = 52, Background = fill, BorderBrush = selected ? Accent : Line,
+                Child = body, Width = width, Height = 52, Background = fill, BorderBrush = selected ? AccentLine : Line,
                 BorderThickness = new Thickness(selected ? 2 : 1), CornerRadius = new CornerRadius(5), Cursor = Cursors.Hand,
                 ToolTip = ItemTitle(item) + "\n" + TimeText(item.OffsetSeconds) + " — " + TimeText(item.OffsetSeconds + Length(item)), Tag = item.Id,
                 Focusable = true
@@ -106,7 +106,7 @@ internal sealed partial class MediaTimelineWindow
                 if (e.ClickCount == 2 || (item.Kind == MediaTimelineKind.Video &&
                     (playhead < item.OffsetSeconds || playhead >= item.OffsetSeconds + Length(item)))) Seek(item.OffsetSeconds);
                 foreach (var other in timeline.Children.OfType<Border>().Where(value => value.Tag is Guid))
-                { bool active = Equals(other.Tag, item.Id); other.BorderBrush = active ? Accent : Line; other.BorderThickness = new Thickness(active ? 2 : 1); }
+                { bool active = Equals(other.Tag, item.Id); other.BorderBrush = active ? AccentLine : Line; other.BorderThickness = new Thickness(active ? 2 : 1); }
                 dragStart = e.GetPosition(clip); bodyDragArmed = true; clip.Focus(); e.Handled = true;
             };
             clip.MouseMove += (_, e) =>
@@ -129,8 +129,8 @@ internal sealed partial class MediaTimelineWindow
         if (playheadVisual == null)
         {
             var marker = new Canvas { Width = 10, Height = 222 };
-            marker.Children.Add(new Line { X1 = 5, X2 = 5, Y1 = 22, Y2 = 222, Stroke = Accent, StrokeThickness = 2 });
-            marker.Children.Add(new Polygon { Points = new PointCollection { new(0, 16), new(10, 16), new(10, 22), new(5, 28), new(0, 22) }, Fill = Accent });
+            marker.Children.Add(new Line { X1 = 5, X2 = 5, Y1 = 22, Y2 = 222, Stroke = AccentLine, StrokeThickness = 2 });
+            marker.Children.Add(new Polygon { Points = new PointCollection { new(0, 16), new(10, 16), new(10, 22), new(5, 28), new(0, 22) }, Fill = AccentLine });
             playheadVisual = new Border { Child = marker, IsHitTestVisible = false, RenderTransform = playheadShift };
             System.Windows.Controls.Panel.SetZIndex(playheadVisual, 20);
         }

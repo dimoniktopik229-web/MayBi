@@ -28,7 +28,7 @@ internal sealed partial class MediaTimelineWindow : StableWindow
     private readonly TextBox binFilter = new();
     private readonly MediaElement video = new() { LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Manual, ScrubbingEnabled = true, Stretch = Stretch.Uniform };
     private readonly Image photo = new() { Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed };
-    private readonly Grid programCanvas = new() { Width = 1280, Height = 720, Background = Brushes.Black, ClipToBounds = true };
+    private readonly Grid programCanvas = new() { Width = 1280, Height = 720, Background = MediaPalette.Frame, ClipToBounds = true };
     private readonly Grid textOverlay = new() { IsHitTestVisible = false };
     private readonly TextBlock emptyPreview = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center };
     private readonly TextBlock status = new();
@@ -59,12 +59,13 @@ internal sealed partial class MediaTimelineWindow : StableWindow
     private CancellationTokenSource? exportCancellation;
     private string? lastExportPath;
     private string? imagePath;
-    private static Brush Surface => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#171719");
-    private static Brush Panel => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#222225");
-    private static Brush Ink => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#F3F3F4");
-    private static Brush Muted => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#B7B7BC");
-    private static Brush Accent => Accessibility.HighContrast ? SystemColors.HighlightBrush : SettingsTheme.Lime;
-    private static Brush Line => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#3C3C41");
+    private static Brush Surface => MediaPalette.Back;
+    private static Brush Panel => MediaPalette.Surface;
+    private static Brush Ink => MediaPalette.Ink;
+    private static Brush Muted => MediaPalette.Muted;
+    private static Brush Accent => MediaPalette.Accent;
+    private static Brush AccentLine => MediaPalette.AccentLine;
+    private static Brush Line => MediaPalette.Edge;
     private MediaTimelineItem? Selected => project.Items.FirstOrDefault(item => item.Id == selectedId);
     private Window? editorHost;
     private Action? returnToPlayer;
@@ -85,7 +86,9 @@ internal sealed partial class MediaTimelineWindow : StableWindow
         var view = (FrameworkElement)Content;
         Content = null;
         view.SetValue(System.Windows.Documents.TextElement.ForegroundProperty, Ink);
-        return new Border { Background = Surface, Child = view };
+        var place = new Border { Background = Surface, Child = view };
+        MediaPalette.Paint(place);
+        return place;
     }
 
     internal void DisposeHostedEditor()
@@ -112,7 +115,7 @@ internal sealed partial class MediaTimelineWindow : StableWindow
         Title = Localization.Text("MayBi timeline editor");
         Width = 1360; Height = 890; MinWidth = 960; MinHeight = 690;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        LocalMediaDisclosure.ApplyWindowChrome(this);
+        LocalMediaDisclosure.ApplyWindowChrome(this, themed: true);
         Background = Surface; Foreground = Ink;
         encoderCache = isolatedEncoderCache;
         var editorView = BuildLayout();
@@ -186,7 +189,7 @@ internal sealed partial class MediaTimelineWindow : StableWindow
     private void SetStatus(string message, bool error = false)
     {
         status.Text = Localization.Text(message);
-        status.Foreground = error && !Accessibility.HighContrast ? UI.Brush("#FFBDB5") : Muted;
+        status.Foreground = error ? MediaPalette.Error : Muted;
     }
 
     private static string TimeText(double seconds)
@@ -205,7 +208,7 @@ internal sealed partial class MediaTimelineWindow : StableWindow
     {
         var button = UI.CaptionButton(caption, action);
         button.Margin = new Thickness(0, 0, 6, 0); button.Padding = new Thickness(12, 8, 12, 8);
-        button.MinHeight = 34; button.Foreground = primary && !Accessibility.HighContrast ? SettingsTheme.LimeInk : Ink;
+        button.MinHeight = 34; button.Foreground = primary ? MediaPalette.AccentInk : Ink;
         button.Background = primary ? Accent : Panel;
         button.BorderBrush = Line; button.BorderThickness = new Thickness(1);
         return button;

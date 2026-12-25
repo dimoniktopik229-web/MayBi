@@ -33,18 +33,18 @@ internal sealed class MediaClipEffectsWindow : StableWindow
         this.source = Path.GetFullPath(source); this.start = start; this.end = end;
         Title = L("Clip effects"); Width = 650; Height = 760; MinWidth = 460; MinHeight = 460;
         WindowStartupLocation = WindowStartupLocation.CenterOwner; ShowInTaskbar = true;
-        LocalMediaDisclosure.ApplyWindowChrome(this);
-        var root = new DockPanel { Background = LocalMediaDisclosure.PanelFill, LastChildFill = true };
+        LocalMediaDisclosure.ApplyWindowChrome(this, themed: true);
+        var root = new DockPanel { Background = MediaPalette.Surface, LastChildFill = true };
         var header = new DockPanel { Margin = new Thickness(22, 15, 14, 10) };
         header.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 1 && e.OriginalSource is not System.Windows.Controls.Button) { try { DragMove(); } catch (InvalidOperationException) { } } };
         var close = Button("Close", Close); close.Width = 60; DockPanel.SetDock(close, Dock.Right); header.Children.Add(close);
         var names = new StackPanel(); names.Children.Add(Text("Clip effects", 22));
-        names.Children.Add(new TextBlock { Text = Path.GetFileName(source), Foreground = LocalMediaDisclosure.PanelMutedText,
+        names.Children.Add(new TextBlock { Text = Path.GetFileName(source), Foreground = MediaPalette.Muted,
             FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = source });
         header.Children.Add(names); DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
 
         var footer = new StackPanel { Margin = new Thickness(22, 12, 22, 18) };
-        status = new TextBlock { Foreground = LocalMediaDisclosure.PanelMutedText, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
+        status = new TextBlock { Foreground = MediaPalette.Muted, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
         UI.Named(status, L("Effect export status")); AutomationProperties.SetAutomationId(status, "MediaClipEffectStatus");
         footer.Children.Add(status);
         progress = new ProgressBar { Minimum = 0, Maximum = 100, Height = 5, Margin = new Thickness(0, 9, 0, 9), Visibility = Visibility.Collapsed };
@@ -59,10 +59,10 @@ internal sealed class MediaClipEffectsWindow : StableWindow
 
         settings = new StackPanel { Margin = new Thickness(22, 6, 22, 10) };
         var hint = Text("Effects are applied to a new copy. Preview renders the selected interval with these settings.", 12);
-        hint.TextWrapping = TextWrapping.Wrap; hint.Foreground = LocalMediaDisclosure.PanelMutedText; settings.Children.Add(hint);
+        hint.TextWrapping = TextWrapping.Wrap; hint.Foreground = MediaPalette.Muted; settings.Children.Add(hint);
         if (start.HasValue || end.HasValue)
-            settings.Children.Add(new TextBlock { Text = L("Selected interval") + ": " + (start ?? TimeSpan.Zero).ToString(@"hh\:mm\:ss\.fff") + " – " + (end?.ToString(@"hh\:mm\:ss\.fff") ?? "…"), Foreground = LocalMediaDisclosure.PanelMutedText, Margin = new Thickness(0, 6, 0, 4) });
-        encoderPath = new TextBlock { Text = L("Preparing video processing…"), Foreground = LocalMediaDisclosure.PanelMutedText, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 7, 0, 3) };
+            settings.Children.Add(new TextBlock { Text = L("Selected interval") + ": " + (start ?? TimeSpan.Zero).ToString(@"hh\:mm\:ss\.fff") + " – " + (end?.ToString(@"hh\:mm\:ss\.fff") ?? "…"), Foreground = MediaPalette.Muted, Margin = new Thickness(0, 6, 0, 4) });
+        encoderPath = new TextBlock { Text = L("Preparing video processing…"), Foreground = MediaPalette.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 7, 0, 3) };
         settings.Children.Add(encoderPath);
         Section("Frame and color");
         crop = Choice("Crop", ["Original", "16:9", "9:16", "1:1"]);
@@ -70,7 +70,7 @@ internal sealed class MediaClipEffectsWindow : StableWindow
         brightness = Adjustment("Brightness", -.5, .5, 0);
         contrast = Adjustment("Contrast", .5, 2, 1);
         saturation = Adjustment("Saturation", 0, 2, 1);
-        sharpen = new CheckBox { Content = L("Mild sharpening"), Foreground = LocalMediaDisclosure.PanelText, Margin = new Thickness(0, 9, 0, 8) };
+        sharpen = new CheckBox { Content = L("Mild sharpening"), Foreground = MediaPalette.Ink, Margin = new Thickness(0, 9, 0, 8) };
         UI.Named(sharpen, L("Mild sharpening")); AutomationProperties.SetAutomationId(sharpen, "MediaClipEffectSharpen"); settings.Children.Add(sharpen);
         Section("Timing and fades");
         speed = Choice("Playback speed", ["0.25×", "0.5×", "0.75×", "1×", "1.25×", "1.5×", "2×", "4×"]); speed.SelectedIndex = 3;
@@ -87,13 +87,13 @@ internal sealed class MediaClipEffectsWindow : StableWindow
     }
 
     private static string L(string key) => Localization.Text(key);
-    private static TextBlock Text(string key, double size) => new() { Text = L(key), FontSize = size, Foreground = LocalMediaDisclosure.PanelText,
+    private static TextBlock Text(string key, double size) => new() { Text = L(key), FontSize = size, Foreground = MediaPalette.Ink,
         TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 4) };
     private static Button Button(string key, Action action)
     {
         var button = new Button { Content = L(key), Padding = new Thickness(11, 7, 11, 7), Margin = new Thickness(0, 4, 7, 4),
-            Background = SystemParameters.HighContrast ? SystemColors.ControlBrush : UI.Brush("#2A2A2E"), Foreground = LocalMediaDisclosure.PanelText,
-            BorderBrush = LocalMediaDisclosure.Separator, MinHeight = 32 };
+            Background = MediaPalette.Chip, Foreground = MediaPalette.Ink,
+            BorderBrush = MediaPalette.Edge, MinHeight = 32 };
         UI.Named(button, L(key)); AutomationProperties.SetAutomationId(button, "MediaClipEffect:" + key);
         button.Click += (_, _) => action(); return button;
     }
@@ -106,7 +106,7 @@ internal sealed class MediaClipEffectsWindow : StableWindow
         var row = new Grid { Margin = new Thickness(0, 4, 0, 4) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) }); row.ColumnDefinitions.Add(new ColumnDefinition());
         var label = Text(key, 12); label.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(label);
-        var choice = new ComboBox { MinHeight = 30, SelectedIndex = 0, Foreground = SystemParameters.HighContrast ? SystemColors.ControlTextBrush : Brushes.Black };
+        var choice = new ComboBox { MinHeight = 30, SelectedIndex = 0, Foreground = MediaPalette.Ink };
         foreach (string id in choices) choice.Items.Add(new ComboBoxItem { Content = L(id), Tag = id });
         UI.Named(choice, L(key)); AutomationProperties.SetAutomationId(choice, "MediaClipEffect:" + key);
         Grid.SetColumn(choice, 1); row.Children.Add(choice); settings.Children.Add(row); return choice;
