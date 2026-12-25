@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace MayBi;
 
@@ -25,6 +26,30 @@ internal static class StartPreviewDiagnostics
             new("Заметки.txt",@"C:\Synthetic\Заметки.txt","Recently opened",now.Date),new("Отпуск.jpg",@"C:\Synthetic\Отпуск.jpg","Recently opened",now.AddDays(-1))];
         var backdrop=new LinearGradientBrush(Color.FromRgb(0x5B,0x6E,0x8C),Color.FromRgb(0xC9,0x8E,0x6A),new Point(0,0),new Point(1,1));backdrop.Freeze();
         void Save(FrameworkElement element,string name)=>StartVisualDiagnostics.Save(element,Path.Combine(folder,name+".png"),2,backdrop);
+        var corners=new Canvas{Width=1000,Height=560,Background=backdrop};
+        for(int row=0;row<2;row++)for(int step=0;step<4;step++)
+        {
+            var mark=new HotCornerMark(HotCorner.TopLeft,row==1,ThemePalette.LiveAccent(ThemeSurface.Dock));
+            mark.DiagnosticSet(row==1?1:new[]{.2,.6,1,1}[step],row==0&&step==3?1:0,row==1?new[]{0,.25,.5,.8}[step]:0);
+            var screen=new Border{Width=230,Height=250,Background=UI.Brush("#30000000"),Child=mark};mark.HorizontalAlignment=HorizontalAlignment.Left;mark.VerticalAlignment=VerticalAlignment.Top;
+            Canvas.SetLeft(screen,15+step*247);Canvas.SetTop(screen,15+row*275);corners.Children.Add(screen);
+        }
+        corners.Measure(new Size(1000,560));corners.Arrange(new Rect(0,0,1000,560));corners.UpdateLayout();
+        StartVisualDiagnostics.Save(corners,Path.Combine(folder,"corner-answers.png"),2);
+        // The drop: growing, ring half full, just fired, wave on its way; a corner, an edge, and a corner over a white page.
+        var lake=AssistantLookDiagnostics.Lake(2400,1350);var drops=new Canvas{Width=1000,Height=900,Background=UI.Brush("#1B1A18")};
+        for(int row=0;row<3;row++)for(int step=0;step<4;step++)
+        {
+            var corner=row==0?HotCorner.TopRight:row==1?HotCorner.LeftMiddle:HotCorner.TopLeft;var size=HotCornerDrop.Extent(corner);
+            BitmapSource page=new CroppedBitmap(lake,new Int32Rect(row==0?1900:300,row==0?500:260,(int)size.Width*2,(int)size.Height*2));
+            if(row==2){var white=new DrawingVisual();using(var draw=white.RenderOpen())draw.DrawRectangle(Brushes.White,null,new Rect(0,0,460,460));var sheet=new RenderTargetBitmap(460,460,96,96,PixelFormats.Pbgra32);sheet.Render(white);page=sheet;}
+            var mark=new HotCornerDrop(corner,row==0?"Note":row==1?"Media":"TaskView",Color.FromRgb(0xF2,0xA0,0x7C),2,page);
+            mark.DiagnosticAt(new[]{.24,.44,.92,1.25}[step],.8,step>1);
+            var screen=new Grid{Width=size.Width,Height=size.Height,Background=new ImageBrush(page)};screen.Children.Add(mark);
+            Canvas.SetLeft(screen,15+step*247);Canvas.SetTop(screen,15+(row==0?0:row==1?245:640));drops.Children.Add(screen);
+        }
+        drops.Measure(new Size(1000,900));drops.Arrange(new Rect(0,0,1000,900));drops.UpdateLayout();
+        StartVisualDiagnostics.Save(drops,Path.Combine(folder,"corner-drop.png"),2);
         foreach(string style in new[]{"Glass","Dark","Light"})
         {
             string prefix=style.ToLowerInvariant()+"-";s.MayFinderStyle=style;Accessibility.Configure(s);

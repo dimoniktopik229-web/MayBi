@@ -77,6 +77,7 @@ internal static class SelfTests
         DockQualityTests.Run(Test);
         DockCardsTests.Run(Test);
         StartPlaceTests.Run(Test);
+        HotCornerTests.Run(Test);
         MayDockCategorizationTests.Run(Test);
         WindowsShellTests.Run(Test);
         RunDialogTests.Run(Test);TrayMenuTests.Run(Test);
