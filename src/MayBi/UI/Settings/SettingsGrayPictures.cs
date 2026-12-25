@@ -22,6 +22,8 @@ public sealed partial class SettingsWindow
         }
     }
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FrameworkElement,FrameworkElement> Greyed=new();
+
     // Returns false when the area holds no picture tiles, so that the caller fades it as a whole.
     private bool GrayPictures(FrameworkElement area,bool met)
     {
@@ -31,22 +33,41 @@ public sealed partial class SettingsWindow
         if(arts.Count==0)return false;
         foreach(var art in arts)
         {
-            void Paint()
+            // Once per picture: it is painted again each time it comes into view, and its cover leaves the screen with it.
+            if(!Greyed.TryGetValue(art,out _))
             {
-                var layer=AdornerLayer.GetAdornerLayer(art);
-                foreach(var old in layer?.GetAdorners(art)?.OfType<GrayPicture>().ToArray()??[]){layer!.Remove(old);art.Opacity=1;}
-                if(layer==null||art.ActualWidth<1||art.ActualHeight<1)return;
-                if(!area.IsEnabled){layer.Add(new GrayPicture(art,Grayscale(art)));art.Opacity=0;}
+                Greyed.Add(art,area);
+                art.IsVisibleChanged+=(_,_)=>Repaint(art);
+                art.SizeChanged+=(_,_)=>Repaint(art);
             }
-            // After layout: the picture has its size then, and the caller has set the area's state.
-            art.Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,Paint);
-            if(!met&&!art.IsLoaded)
-            {
-                void Later(object sender,RoutedEventArgs e){art.Loaded-=Later;art.Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,Paint);}
-                art.Loaded+=Later;
-            }
+            else Greyed.AddOrUpdate(art,area);
+            Repaint(art);
         }
         return true;
+    }
+
+    private static void Repaint(FrameworkElement art)
+    {
+        // A tab that is switched off keeps its adorners on screen: take the cover away at once.
+        if(!art.IsVisible){Uncover(art);return;}
+        // After layout: the picture has its size then, and the caller has set the area's state.
+        art.Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>
+        {
+            Uncover(art);
+            var layer=AdornerLayer.GetAdornerLayer(art);
+            if(layer==null||!art.IsVisible||art.ActualWidth<1||art.ActualHeight<1||!Greyed.TryGetValue(art,out var area)||area.IsEnabled)return;
+            var cover=new GrayPicture(art,Grayscale(art));
+            layer.Add(cover);Covers.Add(art,Tuple.Create(layer,cover));art.Opacity=0;
+        });
+    }
+
+    // The layer is remembered with the cover: a picture that has left the window can no longer find it.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FrameworkElement,Tuple<AdornerLayer,GrayPicture>> Covers=new();
+
+    private static void Uncover(FrameworkElement art)
+    {
+        if(!Covers.TryGetValue(art,out var cover))return;
+        cover.Item1.Remove(cover.Item2);Covers.Remove(art);art.Opacity=1;
     }
 
     private static BitmapSource Grayscale(FrameworkElement art)
