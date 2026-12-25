@@ -124,15 +124,18 @@ internal static class RunDialogTests
         test("Win + R is kept only as an exact pair, with its repeats and its release", () =>
         {
             const int win = 0x5B, r = 0x52;
-            static bool Free(int _) => false;
+            // The keyboard while Win is held and nothing else.
+            static bool Free(int key) => key == 0x5B;
             var keys = new RunKeyPolicy();
             Check(keys.Process(r, true, Free, true) == RunKeyPolicy.Result.Pass && keys.Process(r, false, Free, true) == RunKeyPolicy.Result.Pass);
             Check(keys.Process(win, true, Free, true) == RunKeyPolicy.Result.Pass);
             Check(keys.Process(r, true, Free, true) == RunKeyPolicy.Result.Open && keys.Process(r, true, Free, true) == RunKeyPolicy.Result.Swallow);
             Check(keys.Process(win, false, Free, true) == RunKeyPolicy.Result.Pass && keys.Process(r, false, Free, true) == RunKeyPolicy.Result.Swallow && !keys.Tracking);
             keys.Process(win, true, Free, true);
-            Check(keys.Process(r, true, key => key == 0x10, true) == RunKeyPolicy.Result.Pass);
+            Check(keys.Process(r, true, key => key is 0x5B or 0x10, true) == RunKeyPolicy.Result.Pass);
             Check(keys.Process(r, true, Free, false) == RunKeyPolicy.Result.Pass);
+            // Win + L: the lock screen takes the release of Win. A later R is only a letter.
+            Check(keys.Process(r, true, _ => false, true) == RunKeyPolicy.Result.Pass && !keys.Tracking);
         });
         test("A Win combination kept by another MayBi hook never opens Start", () =>
         {
