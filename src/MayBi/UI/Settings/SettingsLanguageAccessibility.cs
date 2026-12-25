@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Windows;
 using System.Windows.Controls;
 
 namespace MayBi;
@@ -23,7 +24,26 @@ public sealed partial class SettingsWindow
             language.Resources["SettingsChoiceSelected"]=UI.Brush(MayFinderAppearance.Light?"#E9E4DD":"#45423E");
             language.Resources["SettingsChoiceMark"]=System.Windows.Media.Brushes.Transparent;
             language.Resources["SettingsChoiceMarkInk"]=SettingsTheme.NeutralAccent;
+            language.Resources["SettingsChoiceText"]=UI.Brush(MayFinderAppearance.Light?"#4A4743":"#DCD8D2");
+            language.Resources["SettingsChoiceActiveText"]=SettingsTheme.Bone;
+            // The frame inside the list is for the keyboard only; with the mouse the grey fill is enough.
+            language.Resources["SettingsChoiceItemOutline"]=System.Windows.Media.Brushes.Transparent;
+            language.PreviewKeyDown+=(_,_)=>language.Resources["SettingsChoiceItemOutline"]=SettingsTheme.NeutralAccent;
+            language.PreviewMouseDown+=(_,_)=>language.Resources["SettingsChoiceItemOutline"]=System.Windows.Media.Brushes.Transparent;
         }
+        language.Loaded+=(_,_)=>
+        {
+            if(language.ItemContainerStyle!=null||language.TryFindResource("SettingsChoiceMenuItem") is not Style plain)return;
+            var item=new Style(typeof(ComboBoxItem),plain);
+            item.Setters.Add(new Setter(Control.FontSizeProperty,14d));
+            item.Setters.Add(new Setter(Control.FontWeightProperty,FontWeights.Medium));
+            var chosen=new Trigger{Property=ComboBoxItem.IsSelectedProperty,Value=true};
+            chosen.Setters.Add(new Setter(Control.FontWeightProperty,FontWeights.SemiBold));
+            item.Triggers.Add(chosen);
+            language.ItemContainerStyle=item;
+        };
+        // Four names never scroll; without this the list keeps room for a bar on the right.
+        language.DropDownOpened+=(_,_)=>{if(language.Template.FindName("PopupScroll",language) is ScrollViewer scroll)scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Disabled;};
         language.SelectionChanged+=(_,_) =>
         {
             if(language.SelectedIndex<0) return;

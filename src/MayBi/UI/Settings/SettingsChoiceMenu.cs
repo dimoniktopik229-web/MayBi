@@ -42,6 +42,7 @@ internal static class SettingsChoiceMenu
         resources["SettingsChoiceHover"] = contrast ? SystemColors.HighlightBrush : UI.Brush(light ? "#F0EBE4" : "#3A3936");
         resources["SettingsChoiceActiveText"] = contrast ? SystemColors.HighlightTextBrush : resources["SettingsChoiceText"];
         resources["SettingsChoiceOutline"] = contrast ? SystemColors.WindowTextBrush : UI.Brush(light ? "#756D63" : "#B8B1A9");
+        resources["SettingsChoiceItemOutline"] = resources["SettingsChoiceOutline"];
         resources["SettingsChoiceMark"] = contrast ? SystemColors.HighlightTextBrush : UI.Brush(light ? "#69615A" : "#DAD4CC");
         resources["SettingsChoiceMarkInk"] = contrast ? SystemColors.HighlightBrush : UI.Brush(light ? "#FFFFFF" : "#242223");
         resources["SettingsSegmentSurface"] = contrast ? SystemColors.WindowBrush : UI.Brush(light ? "#EFEBE5" : "#1D1D1B");

@@ -39,7 +39,7 @@
                             <Setter Property="Foreground" Value="{DynamicResource SettingsChoiceActiveText}"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Item" Property="BorderBrush" Value="{DynamicResource SettingsChoiceOutline}"/>
+                            <Setter TargetName="Item" Property="BorderBrush" Value="{DynamicResource SettingsChoiceItemOutline}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Item" Property="Opacity" Value="0.5"/>

@@ -139,7 +139,7 @@ internal static class SettingsTheme
         resources["ControlBorder"]=Line;
         resources["ControlText"]=Bone;
         resources["SwitchKnob"]=UI.Brush(light?"#FFFFFF":"#D4D1CC");
-        resources["TrackFill"]=Paint(Tone("#454341","#D6D1CC",.12));
+        resources["TrackFill"]=Paint(Tone("#474641","#D6D1CC",0));
         resources["ProgressFill"]=NeutralAccent;
         resources["ProgressTrack"]=resources["TrackFill"];
         resources["SelectionFill"]=SelectionSurface;

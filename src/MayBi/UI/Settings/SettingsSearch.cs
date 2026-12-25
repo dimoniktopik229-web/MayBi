@@ -46,6 +46,8 @@ public sealed partial class SettingsWindow
             }
         }
         void Add(string title,string category,string section,string control,string terms)=>items.Add(new(title,category,section,control,terms));
+        foreach(var (title,terms) in new[]{("How the clock looks¦lock","lock screen clock часы блокировка вид"),("Next to the clock¦lock","lock date weather music event дата погода музыка событие часы"),("Key hint¦lock","press any key hint подсказка клавиша блокировка")})
+            Add(title,"Wallpapers","Selected wallpaper",title,terms);
         Add("Show Status tab","Content","Enabled widgets & order","Show Status tab","status tab clock battery вкладка статус часы батарея скрыть");
         foreach(string id in new[]{"system","day","focus","network","power"})
             Add(WidgetTemplates.Single(template=>template.Id==id).Name,"WidgetBuilder","Desktop widget starters","desktop-widget-starter:"+id,"desktop widgets шаблон виджет рабочий стол");

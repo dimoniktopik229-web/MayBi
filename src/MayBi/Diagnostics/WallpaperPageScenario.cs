@@ -178,6 +178,11 @@ internal sealed class WallpaperPageScenario:IDisposable
         scroll.ScrollToVerticalOffset(0);
         var tile=SettingsWindow.SettingTree(window).OfType<Button>().Last(button=>AutomationProperties.GetAutomationId(button).StartsWith("wallpaper-lock:",StringComparison.Ordinal));
         Press(tile);await Settle(900);Shot("lock-picked");
+        // Mockup mk45-clock: a pressed tile chooses the look, and the change is only staged.
+        var clock=Part<Button>("lock-clock:Side");clock.BringIntoView();await Settle(400);Shot("lock-clock");
+        Press(clock);await Settle(500);
+        Safe("a pressed tile chooses the lock clock",()=>((Settings)typeof(SettingsWindow).GetProperty("Draft",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(window)!).WallpaperLiveLockClock=="Side");
+        Press(Part<Button>("lock-clock:Capsule"));await Settle(500);Part<Button>("lock-clock:Capsule").BringIntoView();await Settle(400);Shot("lock-clock-capsule");
         onLock=locked.Count;
         Press(Part<Button>("Set lock screen background"));await Settle(900);
         Safe("the picked picture goes to the lock screen",()=>locked.Count==onLock+1);

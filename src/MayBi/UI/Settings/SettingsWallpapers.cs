@@ -1251,19 +1251,21 @@ public sealed partial class SettingsWindow
         windowsStatus.Margin=new(RowTextInset+2,2,0,4);
         var lockPicture=PageCard("Picture¦lock wallpaper",lockAppearanceControls,
             CardRow("Windows settings¦lock wallpaper","The clock and notifications on the lock screen.¦wallpaper",openWindows),windowsStatus);
+        var lockClock=LockClockCard(preferences,back=>{if(Selected() is {} shown)gallery.Paint(back,shown);},out var renderLockClock);
         var idle=new[]{0,1,2,3,5,10,15,20,30,45,60}.Append(preferences.WallpaperLiveLockIdleMinutes).Distinct().Order().ToArray();
         lockAuthorArea.Children.Add(hideSceneClock);
-        lockSettings.Children.Add(lockHints);lockSettings.Children.Add(lockWhat);lockSettings.Children.Add(lockLive);lockSettings.Children.Add(lockPicture);
+        lockSettings.Children.Add(lockHints);lockSettings.Children.Add(lockWhat);lockSettings.Children.Add(lockClock);lockSettings.Children.Add(lockLive);lockSettings.Children.Add(lockPicture);
         lockSettings.Children.Add(RareSettings("Rare lock screen settings","7 rare settings: MayBi’s own lock screen, what the preview shows",
             PageCard("Own lock screen¦wallpaper",
-                CardRow("MayBi’s own lock screen¦wallpaper","Full-screen, used while the wallpaper is not “As on the desktop”.¦wallpaper",GestureSwitch("Live lock screen",preferences.WallpaperLiveLockEnabled,on=>preferences.WallpaperLiveLockEnabled=on)),
+                CardRow("MayBi’s own lock screen¦wallpaper","Full-screen, used while the wallpaper is not “As on the desktop”.¦wallpaper",GestureSwitch("Live lock screen",preferences.WallpaperLiveLockEnabled,on=>{preferences.WallpaperLiveLockEnabled=on;OwnLockClock();})),
                 CardRow("Show by itself¦wallpaper","After this time without the mouse and keyboard. Not over a film or a game.¦wallpaper",StartChoice("Show after inactivity",
                     idle.Select(minutes=>minutes==0?Localization.Text("Only by the button"):Localization.Format("{0} min",minutes)).ToArray(),Array.IndexOf(idle,preferences.WallpaperLiveLockIdleMinutes),index=>preferences.WallpaperLiveLockIdleMinutes=idle[index]))),
             PageCard("Preview¦wallpaper",CardRow("How the picture fits¦wallpaper","",lockPlacement),
                 CardRow("Show the clock¦lock preview","",showLockClock),CardRow("Show widgets¦lock preview","",showLockWidgets),
                 CardRow("Show the sign-in screen¦lock preview","",showSignIn),CardRow("Show the Windows picture¦lock preview","The one set in Windows now.¦lock preview",showCurrentLock),lockAuthorArea)));
         var lockView=TaggedCard("Lock screen background",new Border{Child=new StackPanel{Children={lockStage,lockSettings}}});
-        lockView.IsVisibleChanged+=(_,_)=>{if(!lockView.IsVisible)StopLockMotion();else RenderLockTiles();};
+        lockView.IsVisibleChanged+=(_,_)=>{if(!lockView.IsVisible)StopLockMotion();else{RenderLockTiles();renderLockClock();OwnLockClock();}};
+        void OwnLockClock()=>DependRows(lockClock,preferences.WallpaperLiveLockEnabled,"Live lock screen","Wallpapers","Selected wallpaper","Live lock screen");
 
         // ---- The six tabs
         gallery.FactsRead+=()=>
