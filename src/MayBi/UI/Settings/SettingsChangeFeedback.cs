@@ -70,7 +70,7 @@ internal static class SettingsChangeFeedback
         ["CapturePreset"]="What the recording is for¦capture",["CapturePresets"]="Ready sets¦capture",["CaptureMaximumHeight"]="Resolution¦capture",
         ["CaptureRecording720p"]="Resolution¦capture",["CaptureMicrophoneMode"]="Microphone volume¦capture",["CaptureMicrophoneVolume"]="Level¦capture",
         ["CaptureQuality"]="Picture quality¦capture",["CaptureRecordingAutoSave"]="Save without asking¦capture",["CaptureRecordingCountdown"]="Countdown before recording¦capture",
-        ["CaptureRecordingFps"]="Frames per second¦capture",["CaptureRecordingMicrophone"]="Microphone¦capture",["CaptureRecordingPointer"]="Show the pointer and clicks¦capture",
+        ["CaptureRecordingFps"]="Frames per second¦capture",["CaptureFormat"]="Record into¦capture",["CaptureGifFps"]="Frames per second¦capture",["CaptureCodec"]="Compression¦capture",["CaptureRecordingMicrophone"]="Microphone¦capture",["CaptureRecordingPointer"]="Show the pointer and clicks¦capture",
         ["CaptureRecordingReserveMiB"]="Keep free on the disk¦capture",["CaptureRecordingSystemAudio"]="Computer sound¦capture",["CaptureRecordingWarningMinutes"]="Warn in advance¦capture",
         ["CaptureSourceKind"]="What to record¦capture",["ClipboardHistory"]="Remember what is copied¦clipboard",["ClipboardKeepCount"]="How much to remember¦clipboard",
         ["ClipboardKeepImages"]="Pictures too¦clipboard",["ClipboardSkipPasswords"]="Passwords¦clipboard",["ClipboardExcludedApps"]="From these programs¦clipboard",

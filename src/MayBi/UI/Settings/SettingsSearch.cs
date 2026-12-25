@@ -173,6 +173,8 @@ public sealed partial class SettingsWindow
         Add("What to record¦capture","CaptureTools","Screen recording","Recording source","screen window area экран окно область");
         Add("Resolution¦capture","CaptureTools","Screen recording","Recording resolution","1080p 720p 1440p разрешение записи");
         Add("Frames per second¦capture","CaptureTools","Screen recording","Recording frame rate","fps кадры записи");
+        Add("Record into¦capture","CaptureTools","Screen recording","Recording format","gif mp4 формат гифка видео");
+        Add("Compression¦capture","CaptureTools","Screen recording","Recording compression","h264 h265 hevc кодек сжатие");
         Add("Start and stop keys¦capture","CaptureTools","Screen recording","Recording shortcut key","hotkey shortcut клавиши записи");
         Add("Microphone volume¦capture","CaptureTools","Recording sound","Microphone volume mode","microphone volume level громкость микрофона уровень");
         Add("Which microphone¦capture","CaptureTools","Recording sound","Recording microphone","microphone device микрофон записи");

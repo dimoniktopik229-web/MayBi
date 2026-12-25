@@ -70,12 +70,19 @@ public sealed partial class SettingsWindow
         }
         rows.Add(CardRow("What to record¦capture","",StartChoice("Recording source",["Whole screen¦capture","Window¦capture","Area¦capture"],Math.Max(0,Array.IndexOf(CapturePresets.Sources,s.CaptureSourceKind)),
             index=>{s.CaptureSourceKind=CapturePresets.Sources[index];Kept();})));
+        bool gif=s.CaptureFormat=="Gif";
+        rows.Add(CardRow("Record into¦capture",gif?"A GIF goes straight to the clipboard and has no sound.":"",StartChoice("Recording format",["MP4 video¦capture","GIF"],gif?1:0,
+            index=>{s.CaptureFormat=index==1?"Gif":"Mp4";Kept();Dispatcher.BeginInvoke(DispatcherPriority.Input,()=>Again());})));
+        if(!gif)rows.Add(CardRow("Compression¦capture","H.265 takes less space. If the computer cannot, H.264 is recorded.",StartChoice("Recording compression",["H.264","H.265"],s.CaptureCodec=="H265"?1:0,
+            index=>s.CaptureCodec=index==1?"H265":"H264")));
         // The recorder's own page also offers 2160p; it is listed here only while it is in use.
         int[] heights=CapturePresets.Heights.Contains(CapturePresets.Height(s))?CapturePresets.Heights:[..CapturePresets.Heights,CapturePresets.Height(s)];
         rows.Add(CardRow("Resolution¦capture","",StartChoice("Recording resolution",heights.Select(CaptureHeight).ToArray(),Array.IndexOf(heights,CapturePresets.Height(s)),
             index=>{CapturePresets.SetHeight(s,heights[index]);Kept();})));
-        rows.Add(CardRow("Frames per second¦capture","",StartChoice("Recording frame rate",CapturePresets.Rates.Select(rate=>rate.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray(),
-            Array.IndexOf(CapturePresets.Rates,CapturePresets.Rate(s.CaptureRecordingFps)),index=>{s.CaptureRecordingFps=CapturePresets.Rates[index];Kept();})));
+        var rates=gif?MayBiTools.GifRates:CapturePresets.Rates;
+        rows.Add(CardRow("Frames per second¦capture","",StartChoice("Recording frame rate",rates.Select(rate=>rate.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray(),
+            Array.IndexOf(rates,gif?CapturePresets.GifRate(s.CaptureGifFps):CapturePresets.Rate(s.CaptureRecordingFps)),
+            index=>{if(gif)s.CaptureGifFps=rates[index];else s.CaptureRecordingFps=rates[index];Kept();})));
         rows.Add(CardRow("Picture quality¦capture","The higher, the bigger the file.",TrackNumber("Recording picture quality","capture-quality",s.CaptureQuality,30,100,85," %",value=>{s.CaptureQuality=(int)value;Kept();},5)));
         rows.Add(CardRow("Show the pointer and clicks¦capture","",GestureSwitch("Show pointer and clicks in the recording",s.CaptureRecordingPointer,on=>{s.CaptureRecordingPointer=on;Kept();})));
         var (keys,recorder)=KeyRecorder("Recording","Recording shortcut key",()=>s.CaptureHotkeyModifiers+"+"+s.CaptureHotkeyKey,(modifiers,key)=>{s.CaptureHotkeyModifiers=modifiers;s.CaptureHotkeyKey=key;Save();});
@@ -155,7 +162,7 @@ public sealed partial class SettingsWindow
 
     private static Button CaptureSetTile(CapturePreset preset,bool chosen,Action choose)
     {
-        var badge=RowBadge(preset.Id switch{"Game"=>"Set for a game¦capture","Call"=>"Set for a call¦capture","Light"=>"Set for a light file¦capture",_=>"Own set¦capture"});
+        var badge=RowBadge(preset.Id switch{"Game"=>"Set for a game¦capture","Call"=>"Set for a call¦capture","Light"=>"Set for a light file¦capture","Gif"=>"Set for a GIF¦capture",_=>"Own set¦capture"});
         badge.VerticalAlignment=VerticalAlignment.Center;badge.Margin=new(0,0,10,0);
         var name=UI.Text(preset.Name,13,SettingsTheme.Bone);name.FontWeight=FontWeights.SemiBold;name.TextWrapping=TextWrapping.Wrap;name.LineHeight=16;name.MaxHeight=33;
         var facts=UI.Text(CaptureSummary(preset.Height,preset.Fps,preset.Microphone),11,SettingsTheme.Quiet);facts.TextWrapping=TextWrapping.Wrap;facts.Margin=new(0,2,0,0);
@@ -266,7 +273,8 @@ public sealed partial class SettingsWindow
         private void Draw()
         {
             double width=Scene.Stage.ActualWidth,height=CardScene.DesignHeight;if(width<100)return;
-            facts.Text=CaptureSummary(CapturePresets.Height(shown),shown.CaptureRecordingFps,shown.CaptureRecordingMicrophone);
+            bool gif=shown.CaptureFormat=="Gif";
+            facts.Text=(gif?"GIF · ":"")+CaptureSummary(CapturePresets.Height(shown),gif?shown.CaptureGifFps:shown.CaptureRecordingFps,!gif&&shown.CaptureRecordingMicrophone);
             desk.Children.Clear();
             var (island,size)=ClosedWeatherIsland(shown,false,assistant,character);
             double left=(width-size.Width)/2;
