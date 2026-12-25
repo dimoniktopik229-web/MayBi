@@ -172,7 +172,7 @@ public sealed partial class SettingsWindow
         var stage=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={parts.View,sample}};
         if(translating)
         {
-            var way=look.Small(SelectedTextLanguage.Caption("en")+" → "+SelectedTextLanguage.Caption("ru"));
+            var way=look.Small(SelectedTextLanguage.Caption("English")+" → "+SelectedTextLanguage.Caption("Russian"));
             var words=UI.Text(Localization.Text("The water is so still at dawn¦sample"),14,look.Ink);words.FontWeight=FontWeights.Medium;words.Margin=new(0,3,0,0);
             var card=look.Surface(new StackPanel{Width=300,Children={way,words}},14,new(14,8,14,9));
             card.Margin=new(8,8,8,8);card.HorizontalAlignment=HorizontalAlignment.Center;stage.Children.Add(card);

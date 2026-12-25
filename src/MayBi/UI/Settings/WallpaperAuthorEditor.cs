@@ -74,7 +74,7 @@ public sealed partial class SettingsWindow
         void Fit()
         {
             if(panel.ActualWidth<=0)return;
-            foreach(var row in panel.Children.OfType<FrameworkElement>())row.Width=row.Tag is "half"?Math.Floor(panel.ActualWidth/2):panel.ActualWidth;
+            foreach(var row in panel.Children.OfType<FrameworkElement>())row.Width=row.Tag is double word&&word+40<=panel.ActualWidth/2?Math.Floor(panel.ActualWidth/2):panel.ActualWidth;
         }
         panel.SizeChanged+=(_,args)=>{if(args.WidthChanged)Fit();};panel.Loaded+=(_,_)=>Fit();
         return panel;
@@ -104,7 +104,10 @@ public sealed partial class SettingsWindow
                 words.MouseLeftButtonUp+=(_,_)=>check.IsChecked=check.IsChecked!=true;
                 var line=new DockPanel{Margin=new(0,0,8,0)};DockPanel.SetDock(check,Dock.Left);line.Children.Add(check);line.Children.Add(words);
                 row.Children.Add(line);
-                if(caption.Length<=26)row.Tag="half";
+                // Two to a line only while no word of it has to break.
+                var longest=new TextBlock{Text=caption.Split(' ').OrderByDescending(word=>word.Length).First(),FontSize=words.FontSize,FontFamily=words.FontFamily,FontWeight=words.FontWeight};
+                longest.Measure(new(double.PositiveInfinity,double.PositiveInfinity));
+                if(caption.Length<=26)row.Tag=longest.DesiredSize.Width;
                 break;
             case "slider":
                 var slider=new Slider{Minimum=property.Minimum,Maximum=property.Maximum,Margin=new(0,4,0,3)};
