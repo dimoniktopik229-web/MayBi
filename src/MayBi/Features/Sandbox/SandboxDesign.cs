@@ -43,7 +43,14 @@ internal sealed class SandboxDesign
     internal void Store(string path)
     {
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-        File.WriteAllText(path,JsonSerializer.Serialize(this));
+        // The finished file replaces the old one in one step: a stop in the middle leaves the last saved design.
+        string temp=path+".tmp-"+Guid.NewGuid().ToString("N");
+        try
+        {
+            using(var stream=FreshTempFile.Open(temp)){JsonSerializer.Serialize(stream,this);stream.Flush(true);}
+            File.Move(temp,path,true);
+        }
+        finally{try{if(File.Exists(temp))File.Delete(temp);}catch{/* A stale temp is harmless and is never loaded. */}}
     }
     internal static SandboxDesign Normalize(SandboxDesign design)
     {

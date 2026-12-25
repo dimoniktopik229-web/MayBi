@@ -27,6 +27,8 @@ internal sealed class DesktopContextMenuHost : IDisposable
     private ContextMenu? menu;
     private bool probing;
     private int pointerVersion, disposed;
+    private bool heard;
+    private ScreenPoint checkedAt;
     private static int previewSearchInProgress;
 
     internal DesktopContextMenuHost(App app)
@@ -50,7 +52,14 @@ internal sealed class DesktopContextMenuHost : IDisposable
             if(Native.GetCursorPos(out var initial)){pointer=new(initial.X,initial.Y);settle.Start();}
             hook=Native.SetWindowsHookEx(14,callback,Native.GetModuleHandle(null),0);
             if(hook==IntPtr.Zero)app.Store.Log(new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()));
-            if(hook!=IntPtr.Zero&&Volatile.Read(ref disposed)==0)Dispatcher.Run();
+            // Windows silently removes a low-level hook that once answered too slowly, and installation can fail
+            // at logon. The menu would then stay away until a restart, so a hook that missed the mouse is renewed.
+            checkedAt=pointer;
+            var keeper=new DispatcherTimer(DispatcherPriority.Background,dispatcher){Interval=TimeSpan.FromSeconds(15)};
+            keeper.Tick+=(_,_)=>Keep();
+            keeper.Start();
+            if(Volatile.Read(ref disposed)==0)Dispatcher.Run();
+            keeper.Stop();
         }
         catch(Exception error){app.Store.Log(error);}
         finally
@@ -62,8 +71,26 @@ internal sealed class DesktopContextMenuHost : IDisposable
         }
     }
 
+    private void Keep()
+    {
+        try
+        {
+            if(Volatile.Read(ref disposed)!=0||!Native.GetCursorPos(out var now))return;
+            var at=new ScreenPoint(now.X,now.Y);bool moved=at!=checkedAt;checkedAt=at;
+            if(!heard)owned=null; // The release never came to a removed hook.
+            bool renew=NeedsRenewal(hook!=IntPtr.Zero,heard,moved,owned!=null);heard=false;
+            if(!renew)return;
+            if(hook!=IntPtr.Zero)Native.UnhookWindowsHookEx(hook);
+            hook=Native.SetWindowsHookEx(14,callback,Native.GetModuleHandle(null),0);
+        }
+        catch{/* The next check tries again; Windows' own menu keeps working meanwhile. */}
+    }
+    // A press the menu has taken is always finished by the same hook.
+    internal static bool NeedsRenewal(bool installed,bool heard,bool moved,bool holdsPress)=>!holdsPress&&(!installed||moved&&!heard);
+
     private IntPtr Message(int code,IntPtr message,IntPtr data)
     {
+        heard=true;
         if(code<0||Volatile.Read(ref disposed)!=0)return Native.CallNextHookEx(hook,code,message,data);
         int kind=message.ToInt32();
         if(kind is not (MouseMove or RightDown or RightUp))return Native.CallNextHookEx(hook,code,message,data);

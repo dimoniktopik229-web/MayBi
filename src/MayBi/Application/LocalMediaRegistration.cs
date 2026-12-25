@@ -19,10 +19,16 @@ internal static class LocalMediaRegistration
     internal static void Sync(bool enabled, bool diagnosticMode)
     {
         if (diagnosticMode || DiagnosticInvocation || Environment.ProcessPath is not string executable ||
-            !OfficialUpdates.IsAutomaticInstallPath(executable)) return;
+            !CanOffer(executable)) return;
         if (applied == enabled) return;
 
         var association = UserAssociation(executable);
+        if (OtherOwner(association, executable) is string owner)
+        {
+            // Another working copy keeps its place; this one has nothing of its own to add or remove.
+            if (!enabled || !TakesOver(executable, owner)) return;
+            association.Repoint(owner);
+        }
         bool registered = association.HasCandidate();
         if (enabled)
         {
@@ -38,6 +44,35 @@ internal static class LocalMediaRegistration
         applied = enabled;
     }
 
+    // An installed copy can always be offered. A portable one only from a disk that stays in this PC,
+    // and never from the temporary folder, where Windows would soon point at a missing file.
+    private static bool CanOffer(string executable) =>
+        OfficialUpdates.IsAutomaticInstallPath(executable) || IsPortableHome(executable, FixedDrive, Path.GetTempPath());
+
+    internal static bool IsPortableHome(string executable, Func<string, bool> fixedDrive, string temporary)
+    {
+        if (!Path.IsPathFullyQualified(executable) || executable.StartsWith(@"\\", StringComparison.Ordinal) ||
+            !string.Equals(Path.GetFileName(executable), "MayBi.exe", StringComparison.OrdinalIgnoreCase)) return false;
+        string full = Path.GetFullPath(executable), temp = Path.TrimEndingDirectorySeparator(Path.GetFullPath(temporary)) + Path.DirectorySeparatorChar;
+        return !full.StartsWith(temp, StringComparison.OrdinalIgnoreCase) && fixedDrive(full);
+    }
+
+    private static bool FixedDrive(string path)
+    {
+        try { return Path.GetPathRoot(path) is { Length: > 0 } root && new DriveInfo(root).DriveType == DriveType.Fixed; }
+        catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    private static string? OtherOwner(LocalMediaAssociation association, string executable) =>
+        association.Owner() is string owner && !string.Equals(owner, executable, StringComparison.OrdinalIgnoreCase) ? owner : null;
+
+    private static bool TakesOver(string executable, string owner) => TakesOver(
+        OfficialUpdates.IsAutomaticInstallPath(executable), OfficialUpdates.IsAutomaticInstallPath(owner), File.Exists(owner));
+
+    // A copy that is gone gives its place to any other; the installed one comes before a portable one.
+    internal static bool TakesOver(bool installed, bool ownerInstalled, bool ownerExists) =>
+        !ownerExists || installed && !ownerInstalled;
+
     internal static void MaintainAfterInstall(string previousExecutable, string executable) =>
         UserAssociation(executable).Repoint(previousExecutable);
 
@@ -49,9 +84,11 @@ internal static class LocalMediaRegistration
         if (diagnosticMode || DiagnosticInvocation) return LocalMediaRegistrationState.Unavailable;
         try
         {
-            if (Environment.ProcessPath is not string executable || !OfficialUpdates.IsAutomaticInstallPath(executable))
+            if (Environment.ProcessPath is not string executable || !CanOffer(executable))
                 return LocalMediaRegistrationState.Unavailable;
             var association = UserAssociation(executable);
+            if (association.HasCandidate() && OtherOwner(association, executable) is string owner)
+                return TakesOver(executable, owner) ? LocalMediaRegistrationState.NotRegistered : LocalMediaRegistrationState.Registered;
             if (association.IsRegistered()) return LocalMediaRegistrationState.Registered;
             return association.HasCandidate() ? LocalMediaRegistrationState.Incomplete : LocalMediaRegistrationState.NotRegistered;
         }

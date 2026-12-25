@@ -62,21 +62,11 @@ internal sealed partial class MayFinderWidgets
 
     private static string CurrentLook=>MayFinderAppearance.EffectiveStyle+Accessibility.HighContrast;
 
-    private static void AlignNetworkScroll(object sender,RoutedEventArgs args)
-    {
-        // The shared template always reserves its scrollbar column. Put that column
-        // in the flyout's right inset so the cards line up with both header edges.
-        if(sender is StackPanel {Parent:ScrollViewer viewer} &&
-            viewer.Template?.FindName("ScrollGutter",viewer) is ColumnDefinition gutter && gutter.Width.IsAbsolute)
-            viewer.Margin=new(0,0,-gutter.Width.Value,0);
-    }
-
     private void RenderNetwork(StackPanel panel)
     {
         // Arrows and muted captions take their colours when built, so a theme change rebuilds the page.
         if(panel.Tag is not NetworkView view||view.Look!=CurrentLook)
         {
-            panel.Loaded-=AlignNetworkScroll;panel.Loaded+=AlignNetworkScroll;
             view=new();panel.Tag=view;panel.Children.Clear();
             var saved=view;
 

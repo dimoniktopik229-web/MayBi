@@ -1258,8 +1258,8 @@
   "A window filling the work area counts as maximized": "Окно, заполняющее рабочую зону, считается развернутым.",
   "AI character on island": "AI-персонаж на острове",
   "AI chat": "ИИ-чат",
-  "AI companion": "ИИ-помощник",
-  "Open AI companion": "Открыть ИИ-помощника",
+  "AI companion": "May Ai",
+  "Open AI companion": "Открыть May Ai",
   "AI companion on": "AI-компаньон включен",
   "AI companion · hover to meet · click to chat": "AI-компаньон · наведите курсор, чтобы встретиться · нажмите, чтобы пообщаться",
   "AI connection & API key": "AI-соединение и ключ API",
@@ -11254,5 +11254,6 @@
   "The translation did not work.": "Перевести не получилось.",
   "This text cannot be changed here.": "Этот текст здесь нельзя изменить.",
   "The program did not take the text. Copy the translation and paste it yourself.": "Программа не приняла текст. Скопируй перевод и вставь его вручную.",
-  "The model from May Ai translates. Only the selected text is sent to it.": "Переводит модель из May Ai. Ей уходит только выделенный текст."
+  "The model from May Ai translates. Only the selected text is sent to it.": "Переводит модель из May Ai. Ей уходит только выделенный текст.",
+  "Volume indicator": "Индикатор громкости"
 }

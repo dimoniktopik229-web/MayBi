@@ -155,7 +155,8 @@ internal static class TrayMenuLook
             icon.HorizontalAlignment = HorizontalAlignment.Center;
             var label = new TextBlock
             {
-                Text = name, FontSize = 11, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.WrapWithOverflow,
+                // Two words stand on two lines, as drawn, so all three captions look alike.
+                Text = name.Split(' ') is [var first, var second] ? first + "\n" + second : name, FontSize = 11, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.WrapWithOverflow,
                 LineHeight = 13.5, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, MaxHeight = 27, Margin = new Thickness(0, 7, 0, 0)
             };
             var face = new Border { CornerRadius = new CornerRadius(14), Child = new StackPanel { Margin = new Thickness(2, 10, 2, 0), Children = { icon, label } } };
