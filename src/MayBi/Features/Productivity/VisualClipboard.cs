@@ -89,7 +89,7 @@ public sealed partial class OverlayWindow
         string lines=stats.Lines>1?Localization.Format("Lines: {0}",stats.Lines)+" · ":"";
         var metaRow=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,1,0,0)};
         if(item.Pinned){var pinGlyph=Icons.Create("settings-pin",10,UI.Muted);pinGlyph.Margin=new(0,0,4,0);pinGlyph.VerticalAlignment=VerticalAlignment.Center;metaRow.Children.Add(pinGlyph);}
-        var meta=UI.Text((item.Pinned?Localization.Text("Pinned item")+" · ":"")+(temporary?Localization.Text("Temporary")+" · ":"")+(item.Category.Length>0?item.Category+" · ":"")+size+lines+timestamp,10,UI.Muted);meta.TextWrapping=TextWrapping.NoWrap;meta.TextTrimming=TextTrimming.CharacterEllipsis;metaRow.Children.Add(meta);words.Children.Add(metaRow);
+        var meta=UI.Text((item.Pinned?Localization.Text("Pinned item")+" · ":"")+(temporary?Localization.Text("Temporary")+" · ":"")+(item.Category.Length>0?item.Category+" · ":"")+size+lines+timestamp,11,UI.Muted);meta.TextWrapping=TextWrapping.NoWrap;meta.TextTrimming=TextTrimming.CharacterEllipsis;metaRow.Children.Add(meta);words.Children.Add(metaRow);
         void Details()
         {
             selectedClipId=selectedClipId==item.Id?null:item.Id;RefreshTools();ResizeToolPanel();

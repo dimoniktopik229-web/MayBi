@@ -274,7 +274,7 @@ public sealed partial class App : Application
         }
         Audio=new(Store.Log){SpectrumEnabled=Settings.WaveformSource=="Spectrum"};Media=new(Store.Log);Productivity=new(Store,Store.Log,diagnosticPath==null);Productivity.ApplyClipboardSettings(Settings);Productivity.SetClipboardEnabled(Settings.ClipboardHistory);
         AmbientAudio=new(this);
-        Weather=new(Store,isolatedFixture&&e.Args.Contains("--island-weather-only")?IslandWeatherDiagnostics.Fetch:null);
+        Weather=new(Store,isolatedFixture&&(e.Args.Contains("--island-weather-only")||e.Args.Contains("--caption-preview-only"))?IslandWeatherDiagnostics.Fetch:null);
         Brightness=new();Brightness.Start(diagnosticPath==null && Settings.ReactiveFeedback && Settings.BrightnessFeedback);
         Calendar=new(Store);Awake=new();
         Assistant=new(this,diagnosticPath!=null?new AssistantMemoryKeys():null);

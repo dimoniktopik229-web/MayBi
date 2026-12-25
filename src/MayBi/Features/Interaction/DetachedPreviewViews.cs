@@ -102,7 +102,7 @@ internal sealed class DetachedPreviewView : IDisposable
     private void BuildShelf()
     {
         Add(UI.Text(Localization.Text("Drop files here. Select files to open or drag out."),11,UI.Muted));
-        Add(UI.Caption("References to originals · up to 40 files. Removing an item keeps the original file.",10,UI.Muted));
+        Add(UI.Caption("References to originals · up to 40 files. Removing an item keeps the original file.",11,UI.Muted));
         shelf=new ListBox{SelectionMode=SelectionMode.Extended,MinHeight=110,MaxHeight=250,AllowDrop=true};shelf.SetResourceReference(Control.BackgroundProperty,"ControlFill");shelf.SetResourceReference(Control.BorderBrushProperty,"ControlBorder");UI.LocalizedName(shelf,"File shelf; use Control or Shift to select multiple files");Add(shelf);
         shelf.DragOver+=(_,e)=>{e.Effects=e.Data.GetDataPresent(DataFormats.FileDrop)?DragDropEffects.Copy:DragDropEffects.None;e.Handled=true;};
         shelf.Drop+=(_,e)=>{if(e.Data.GetData(DataFormats.FileDrop) is string[] paths)app.Productivity.AddFiles(paths);e.Handled=true;};
@@ -146,7 +146,7 @@ internal sealed class DetachedPreviewView : IDisposable
             var preview=new Grid{Width=38,Height=38,Margin=new(0,0,8,0)};preview.Children.Add(Icons.Create(Directory.Exists(file.Path)?"folder":"file-text",24,UI.Muted));
             var image=new Image{Width=38,Height=38,Stretch=Stretch.Uniform};preview.Children.Add(image);row.Children.Add(preview);_=LoadShelfPreview(file.Path,image);
             var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var name=UI.Text(file.Name,12,file.Exists?MayFinderAppearance.Ink:UI.Muted);name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;labels.Children.Add(name);
-            labels.Children.Add(UI.Text(file.Exists?Path.GetExtension(file.Path).TrimStart('.').ToUpperInvariant():Localization.Text("File not found"),10,UI.Muted));row.Children.Add(labels);
+            labels.Children.Add(UI.Text(file.Exists?Path.GetExtension(file.Path).TrimStart('.').ToUpperInvariant():Localization.Text("File not found"),11,UI.Muted));row.Children.Add(labels);
             var item=new ListBoxItem{Content=row,Tag=file,ToolTip=file.Path,HorizontalContentAlignment=HorizontalAlignment.Stretch};UI.Named(item,file.Name+(file.Exists?"":" "+Localization.Text("File not found")));shelf.Items.Add(item);item.IsSelected=selected.Contains(file.Path);
         }
         status!.Text=shelf.Items.Count==0?Localization.Text("Your shelf is empty."):Localization.Text("Drag copies references; Remove only removes the shelf entry.");
@@ -187,7 +187,7 @@ internal sealed class DetachedPreviewView : IDisposable
         var previous=Action("Previous month",()=>ChangeMonth(-1));previous.Content=Icons.Create("back",13);previous.Width=28;previous.Padding=new(0);previous.MinHeight=28;DockPanel.SetDock(previous,Dock.Left);heading.Children.Add(previous);var label=UI.Text(shownMonth.ToString("MMMM yyyy",Localization.DisplayCulture),13);label.HorizontalAlignment=HorizontalAlignment.Center;heading.Children.Add(label);miniMonth.Children.Add(heading);
         int offset=((int)shownMonth.DayOfWeek+6)%7;int weeks=(offset+DateTime.DaysInMonth(shownMonth.Year,shownMonth.Month)+6)/7;
         var days=new Grid();for(int c=0;c<7;c++)days.ColumnDefinitions.Add(new());for(int r=0;r<=weeks;r++)days.RowDefinitions.Add(new(){Height=new GridLength(r==0?20:27)});
-        for(int c=0;c<7;c++){var day=UI.Text(new[]{"M","T","W","T","F","S","S"}[c],10,UI.Muted);day.HorizontalAlignment=HorizontalAlignment.Center;Grid.SetColumn(day,c);days.Children.Add(day);}
+        for(int c=0;c<7;c++){var day=UI.Text(new[]{"M","T","W","T","F","S","S"}[c],11,UI.Muted);day.HorizontalAlignment=HorizontalAlignment.Center;Grid.SetColumn(day,c);days.Children.Add(day);}
         for(int d=1;d<=DateTime.DaysInMonth(shownMonth.Year,shownMonth.Month);d++)
         {
             var date=shownMonth.AddDays(d-1);var button=Action("Select date "+date.ToString("yyyy-MM-dd"),()=>calendar.SelectedDate=date);button.Content=d.ToString();button.Padding=new(0);button.Margin=new(2);button.MinHeight=23;button.FontSize=11;button.Background=calendar.SelectedDate?.Date==date?UI.Brush("#373B45"):Brushes.Transparent;button.BorderThickness=new(date==DateTime.Today?1:0);button.BorderBrush=UI.Muted;button.IsTabStop=calendar.SelectedDate?.Date==date || d==1 && (calendar.SelectedDate?.Year!=shownMonth.Year || calendar.SelectedDate?.Month!=shownMonth.Month);

@@ -19,7 +19,6 @@ internal sealed partial class MayFinderWidgets
     {
         if(panel.Tag is not HubView view)
         {
-            panel.Loaded-=AlignNetworkScroll;panel.Loaded+=AlignNetworkScroll;
             view=new();panel.Tag=view;panel.Children.Clear();
             var list=new StackPanel();
             for(int index=0;index<HubKeys.Length;index++)

@@ -10,7 +10,7 @@ public sealed partial class OverlayWindow
     private void BuildVisualTasks()
     {
         var p=app.Productivity;
-        var count=UI.Caption("",10.5,UI.Muted);
+        var count=UI.Caption("",11,UI.Muted);
         void Summary(){int done=p.Tasks.Count(t=>t.Done);count.Text=p.Tasks.Count==0?"":Localization.Format("{0} open",p.Tasks.Count-done);UI.Named(count,Localization.Format("{0} of {1} tasks completed",done,p.Tasks.Count));}
         Summary();var heading=IslandPages.Header(Localization.Text("Tasks"),null);((Panel)heading.Children[0]).Children.Add(count);toolsContent.Children.Add(heading);
         var list=new StackPanel();var viewport=UI.Scroll(list);viewport.Tag="panel-content-scroll";viewport.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;viewport.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;viewport.MaxHeight=Math.Clamp((app.Settings.PanelMaxHeight-180)/app.Settings.PanelScale,72,360);UI.LocalizedName(viewport,"Task list");toolsContent.Children.Add(viewport);

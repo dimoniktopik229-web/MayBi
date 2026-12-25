@@ -171,10 +171,6 @@ internal sealed partial class MayFinderWidgets
     }
     private void RenderMetricDetail(StackPanel panel,string key)
     {
-        if(key=="ram"&&panel.Tag is not MetricDetailView)
-        {
-            panel.Loaded-=AlignNetworkScroll;panel.Loaded+=AlignNetworkScroll;
-        }
         var details=BeginDetails(panel);var card=details.Section();
         if(key=="ram")
         {

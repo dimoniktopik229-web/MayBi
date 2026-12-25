@@ -13,7 +13,7 @@ internal sealed partial class AssistantProviderSettings
     private void BuildImageCheck(Panel panel)
     {
         var test=AssistantWindow.Pill("Test image support",()=>_=TestImageSupport());UI.LocalizedName(test,"Test image support");panel.Children.Add(test);panel.Children.Add(imageCheckStatus);
-        panel.Children.Add(UI.Text(Localization.Text("Sends a generated color sample to the saved provider. No personal image is sent. This may use provider credits; Hermes may run an agent task. Image replies are a separate capability."),10,UI.Muted));
+        panel.Children.Add(UI.Text(Localization.Text("Sends a generated color sample to the saved provider. No personal image is sent. This may use provider credits; Hermes may run an agent task. Image replies are a separate capability."),11,UI.Muted));
     }
     internal static string ImageTestData()
     {

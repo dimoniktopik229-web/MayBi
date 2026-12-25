@@ -22,7 +22,7 @@ internal sealed partial class AssistantProviderSettings
 UI.LocalizedName(expander,"Installed speech models");
         foreach(var model in SpeechCatalog.Asr)Add(model.Id,model.Name,false);
         foreach(var model in SpeechCatalog.Tts.Where(m=>m.Id!="windows"))Add(model.Id,model.Name,true);
-        body.Children.Add(UI.Text(Localization.Text("Windows voices are managed in Windows Settings. Model files you imported from another folder stay in their original location and are not deleted here."),10,UI.Muted));
+        body.Children.Add(UI.Text(Localization.Text("Windows voices are managed in Windows Settings. Model files you imported from another folder stay in their original location and are not deleted here."),11,UI.Muted));
         void Add(string id,string name,bool tts)
         {
             var row=new StackPanel();row.Children.Add(UI.Text((tts?"TTS · ":"ASR · ")+name,12));

@@ -50,7 +50,7 @@ public sealed partial class OverlayWindow
         foreach(var (id,label) in new[]{("overview","Overview"),("hardware","Hardware"),("network","Network"),("storage","Storage"),("processes","Processes")})
         {
             if(id=="network" && !app.Settings.MonitorNetwork || id=="storage" && !app.Settings.MonitorStorage || id=="processes" && !app.Settings.MonitorProcesses)continue;
-            var button=UI.Button(Localization.Text(label),()=>SelectMonitorTab(id));button.FontSize=10;button.Padding=new(7,5,7,5);button.MinHeight=28;button.Margin=new(0,0,3,3);UI.Named(button,"Monitor "+label);monitorTabs[id]=button;tabs.Children.Add(button);
+            var button=UI.Button(Localization.Text(label),()=>SelectMonitorTab(id));button.FontSize=11;button.Padding=new(7,5,7,5);button.MinHeight=28;button.Margin=new(0,0,3,3);UI.Named(button,"Monitor "+label);monitorTabs[id]=button;tabs.Children.Add(button);
         }
         panel.Children.Add(tabs);monitorDetailScroll=UI.Scroll(monitorRows);monitorDetailScroll.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;ScrollChrome.SetEnabled(monitorDetailScroll,false);monitorDetailScroll.Padding=new(0,0,2,0);UI.LocalizedName(monitorDetailScroll,"System details · scroll or use Page Down");
         Grid.SetRow(monitorDetailScroll,1);panel.Children.Add(monitorDetailScroll);SelectMonitorTab(monitorTabs.ContainsKey(monitorTab)?monitorTab:"overview");return panel;
@@ -120,7 +120,7 @@ public sealed partial class OverlayWindow
         double? cpu=SystemMonitor.Cpu(s,monitorPrevious);
         MonitorRow("CPU",cpu.HasValue?$"{cpu:0.#}%":"Sampling…",true);
         monitorHistory.SetValues(monitorCpuHistory,ThemePalette.AccentBrush(ThemeSurface.Island, app.Settings));AddMonitorElement(monitorHistory);
-        AddMonitorElement(UI.Text(Localization.Text("CPU · 60 second window · 2 second samples"),10,UI.Muted));
+        AddMonitorElement(UI.Text(Localization.Text("CPU · 60 second window · 2 second samples"),11,UI.Muted));
         if(s.Total is ulong total && s.Available is ulong available)
         {
             MonitorRow("Memory",SystemMonitor.Bytes(total-available)+" / "+SystemMonitor.Bytes(total),true);
@@ -154,10 +154,10 @@ public sealed partial class OverlayWindow
             MonitorSection("TOP PROCESSES · WORKING SET");
             foreach(var process in s.Processes)MonitorRow(process.Name+" · "+process.Id,SystemMonitor.Bytes(process.WorkingSet));
             if(s.Processes.Count==0)MonitorRow("Processes","Unavailable");
-            var note=UI.Text(Localization.Text("Working sets can share memory; they do not sum to total RAM usage."),10,UI.Muted);note.Margin=new(0,6,0,0);AddMonitorElement(note);
+            var note=UI.Text(Localization.Text("Working sets can share memory; they do not sum to total RAM usage."),11,UI.Muted);note.Margin=new(0,6,0,0);AddMonitorElement(note);
         }
         if(monitorTab=="hardware")RenderHardware(s.Hardware);
-        if(s.Errors.Length>0){var errors=UI.Text(string.Join(" · ",s.Errors),10,UI.Muted);errors.Margin=new(0,8,0,0);AddMonitorElement(errors);}
+        if(s.Errors.Length>0){var errors=UI.Text(string.Join(" · ",s.Errors),11,UI.Muted);errors.Margin=new(0,8,0,0);AddMonitorElement(errors);}
         CommitMonitorRender();ApplyHeadingTypography(monitorRows);
     }
 
@@ -187,10 +187,10 @@ public sealed partial class OverlayWindow
         }
         if(hardware.Sensors.Count>0){MonitorSection("TEMPERATURES & FANS");foreach(var sensor in hardware.Sensors)MonitorRow(sensor.Name,HardwareMonitor.SensorValue(sensor));}
         var technical=new StackPanel();
-        foreach(var gpu in hardware.Gpus){technical.Children.Add(UI.Text(Localization.Text("Counter: ")+gpu.Id,10,UI.Muted));technical.Children.Add(UI.Text(Localization.Text("Shared memory: ")+(gpu.Shared is ulong shared?SystemMonitor.Bytes(shared):"Unavailable"),11,UI.Muted));}
+        foreach(var gpu in hardware.Gpus){technical.Children.Add(UI.Text(Localization.Text("Counter: ")+gpu.Id,11,UI.Muted));technical.Children.Add(UI.Text(Localization.Text("Shared memory: ")+(gpu.Shared is ulong shared?SystemMonitor.Bytes(shared):"Unavailable"),11,UI.Muted));}
         technical.Children.Add(UI.Text(Localization.Text("Utilization uses the busiest GPU engine. Counter IDs do not identify the model above."),11,UI.Muted));
         technical.Children.Add(UI.Text(hardware.Sensors.Count>0?Localization.Text("Sensors: ")+string.Join(" / ",hardware.Sensors.Select(s=>s.Provider).Distinct()):Localization.Text("Temperature and fan sensors need an already running LibreHardwareMonitor or OpenHardwareMonitor WMI provider."),11,UI.Muted));
-        if(hardware.Status!=null)technical.Children.Add(UI.Text(hardware.Status,10,UI.Muted));
+        if(hardware.Status!=null)technical.Children.Add(UI.Text(hardware.Status,11,UI.Muted));
         if(monitorTechnical==null){monitorTechnical=new Expander{Header=Localization.Text("Sensor availability & technical details"),Foreground=UI.Muted,FontSize=11,Margin=new(0,14,0,0)};monitorTechnical.Expanded+=(_,_)=>hardwareDetailsOpen=true;monitorTechnical.Collapsed+=(_,_)=>hardwareDetailsOpen=false;}
         monitorTechnical.Content=technical;monitorTechnical.IsExpanded=hardwareDetailsOpen;AddMonitorElement(monitorTechnical);
     }

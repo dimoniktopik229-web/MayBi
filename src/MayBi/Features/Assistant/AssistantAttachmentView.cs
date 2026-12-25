@@ -16,7 +16,7 @@ internal sealed class AssistantAttachmentView : UserControl
     private readonly AssistantRuntime ai;
     private readonly AssistantAttachment file;
     private readonly AssistantPreviewImage preview=new(){Stretch=Stretch.Uniform,MaxHeight=240,HorizontalAlignment=HorizontalAlignment.Left};
-    private readonly TextBlock detail=UI.Text(Localization.Text(""),10,UI.Muted);
+    private readonly TextBlock detail=UI.Text(Localization.Text(""),11,UI.Muted);
     private readonly string previewSource;
     private CancellationTokenSource? loading;
     private readonly List<ScrollViewer> viewports=new();
