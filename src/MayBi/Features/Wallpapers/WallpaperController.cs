@@ -637,7 +637,18 @@ internal sealed class WallpaperController:IDisposable
         surface.Configure(assignment.Placement,Loudness(assignment));
         surface.ConfigureAppearance(assignment.Brightness,assignment.Blur,assignment.Speed);
         surface.ConfigureParallax(ParallaxOptions.From(settings));
+        if(surface is ISceneWallpaperSurface scene){scene.React(Reactions());scene.SetSong(song);}
     }
+    // Under the lock screen and during a game a scene that still plays hears and sees nothing.
+    private SceneReactions Reactions()=>new(settings.WallpaperSceneMouse,settings.WallpaperSceneMusic,locked||GameScreen()!=null);
+    private SceneSong? song;
+    internal void SetSong(SceneSong? value)
+    {
+        if(song==value)return;song=value;
+        foreach(var surface in SceneSurfaces())surface.SetSong(value);
+    }
+    private IEnumerable<ISceneWallpaperSurface> SceneSurfaces()=>videos.Values.Concat(pendingScenes.Values.Select(scene=>scene.Video))
+        .Where(video=>video.Assignment.NativeSceneApproved).Select(video=>video.Surface).OfType<ISceneWallpaperSurface>();
     internal void TogglePause(WallpaperEntry? entry=null)
     {
         if(entry?.Kind=="Engine"&&!settings.WallpaperAssignments.Any(a=>a.EntryId==entry.Id&&a.NativeSceneApproved)&&!pendingScenes.Values.Any(scene=>scene.Video.Entry.Id==entry.Id)&&!sceneFailures.Values.Any(f=>f.Entry.Id==entry.Id)){engine.Pause(EnginePath,!enginePaused);enginePaused=!enginePaused;Status=enginePaused?"All Wallpaper Engine wallpapers paused.":"All Wallpaper Engine wallpapers resumed.";}
@@ -923,6 +934,7 @@ internal sealed class WallpaperController:IDisposable
                 try{Promote(scene);promotedScene=true;}
                 catch(Exception ex){ClosePendingScene(monitor);Fail(ex);}
             }
+            var reactions=Reactions();foreach(var surface in SceneSurfaces())surface.React(reactions);
             MakeRoomForOtherSound();
             UpdatePlaybackStatus(promotedScene);WriteRuntimeStatus();
             ConfigureMonitoring();

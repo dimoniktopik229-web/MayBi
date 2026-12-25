@@ -37,6 +37,10 @@ public sealed partial class Settings
     public int WallpaperPauseBusy {get;set;}
     public bool WallpaperPauseLocked {get;set;}=true;
     public bool WallpaperPausePerMonitor {get;set;}=true;
+    // Scenes that MayBi plays itself may react to the music (its sound, title and cover), and to the pointer and
+    // clicks on the empty desktop. Turning the second off leaves the parallax of image wallpapers alone.
+    public bool WallpaperSceneMusic {get;set;}=true;
+    public bool WallpaperSceneMouse {get;set;}=true;
     // Parallax: image wallpapers follow the pointer in 3D. Off until the person turns it on.
     public bool WallpaperParallaxEnabled {get;set;}
     public string WallpaperParallaxStyle {get;set;}="Depth";
