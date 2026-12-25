@@ -142,7 +142,7 @@ public sealed partial class SettingsWindow
             meter.Show(s.IslandVolumeLook,s.IslandVolumeLook==IslandFeedbackLook.Fill?new Rect(0,0,surface.Width,surface.Height)
                 :new Rect(start+IslandFeedbackMeter.IconGap,0,surface.Width-start-IslandFeedbackMeter.IconGap-reserve-IslandFeedbackMeter.NumberPlace,surface.Height),
                 ((SolidColorBrush)SettingsTheme.NeutralAccent).Color,.62);
-            var icon=Icons.Create("speaker",16,ink);icon.HorizontalAlignment=HorizontalAlignment.Left;icon.VerticalAlignment=VerticalAlignment.Center;icon.Margin=new(start,0,0,0);
+            var icon=Icons.Create("volume",16,ink);icon.HorizontalAlignment=HorizontalAlignment.Left;icon.VerticalAlignment=VerticalAlignment.Center;icon.Margin=new(start,0,0,0);
             var number=UI.Text("62 %",12.5,ink);number.FontWeight=FontWeights.Bold;number.HorizontalAlignment=HorizontalAlignment.Right;number.VerticalAlignment=VerticalAlignment.Center;number.Margin=new(0,0,reserve,0);
             return new Grid{Width=surface.Width,Height=surface.Height,Children={meter,icon,number}};
         });
