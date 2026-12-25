@@ -11134,5 +11134,17 @@
   "Turn on voice mode": "Включить голосовой режим",
   "Write a message": "Напиши сообщение",
   "on this PC": "на этом ПК",
-  "on the home network": "в домашней сети"
+  "on the home network": "в домашней сети",
+  "Find": "Найти",
+  "Open setup": "Открыть настройку",
+  "Translation": "Перевод",
+  "Another program is using the clipboard. Try again.": "Буфер обмена занят другой программой. Попробуй ещё раз.",
+  "Replace in the text": "Заменить в тексте",
+  "Connect a model first": "Сначала подключи модель",
+  "The browser did not open.": "Браузер не открылся.",
+  "The text is too long to translate.": "Текст слишком длинный для перевода.",
+  "The translation did not work.": "Перевести не получилось.",
+  "This text cannot be changed here.": "Этот текст здесь нельзя изменить.",
+  "The program did not take the text. Copy the translation and paste it yourself.": "Программа не приняла текст. Скопируй перевод и вставь его вручную.",
+  "The model from May Ai translates. Only the selected text is sent to it.": "Переводит модель из May Ai. Ей уходит только выделенный текст."
 }
