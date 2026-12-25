@@ -40,6 +40,7 @@ public sealed partial class App : Application
     internal RecordingHotkey? RecordingKeys {get;private set;}
     internal HotCornerController? HotCorners {get;private set;}
     internal SelectedTextService? SelectedText {get;private set;}
+    private SelectedTextBar? selectedTextBar;
     internal ExplorerStyleController? ExplorerStyle { get; private set; }
     private nint explorerStyleFixtureWindow;
     internal bool CanUseExplorerStyle => !diagnosticMode || explorerStyleFixtureWindow != 0;
@@ -293,7 +294,7 @@ public sealed partial class App : Application
             ExplorerStyle = new ExplorerStyleController(this, explorerStyleFixtureWindow);
         if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);PinnedWindows?.Restore();GameBoost=new GameBoostRuntime(this);}
         if(!diagnosticMode){LibraryHotkey=new MayDockLibraryHotkey(this);RecordingKeys=new RecordingHotkey(this);}
-        if(!diagnosticMode){HotCorners=new HotCornerController(this);SelectedText=new SelectedTextService(this);}
+        if(!diagnosticMode){HotCorners=new HotCornerController(this);SelectedText=new SelectedTextService(this);selectedTextBar=new SelectedTextBar(this,SelectedText);}
         if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"),persistSceneSettings:()=>Store.Save("settings",Settings));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;
             LiveLock=new LiveLockScreen(Settings,Wallpapers,Store.Log,LockReadings,command=>_=Media.Command(command));SettingsChanged+=LiveLock.SettingsChanged;
             DesktopEffects=new DesktopEffectsController(this);SettingsChanged+=DesktopEffects.SettingsChanged;
@@ -686,7 +687,7 @@ public sealed partial class App : Application
         Safe(()=>{desktopContextMenu?.Dispose();desktopContextMenu=null;});
         Safe(()=>WindowsShell?.Dispose());
         Safe(()=>LibraryHotkey?.Dispose());Safe(()=>RecordingKeys?.Dispose());
-        Safe(()=>HotCorners?.Dispose());Safe(()=>SelectedText?.Dispose());
+        Safe(()=>HotCorners?.Dispose());Safe(()=>selectedTextBar?.Dispose());Safe(()=>SelectedText?.Dispose());
         Safe(()=>ExplorerStyle?.Dispose());
         Safe(()=>PinnedWindows?.Dispose());
         Safe(()=>WindowBorders?.Dispose());
