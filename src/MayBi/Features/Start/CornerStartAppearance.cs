@@ -201,7 +201,7 @@ internal sealed partial class CornerStartWindow
     internal const double PinnedSize=48;
     private double PinSize=>FromDock?StartDockLayout.PinnedSize:PinnedSize;
     private int Columns=>FromDock?StartDockLayout.PinnedColumns:PinnedColumns(viewportWidth);
-    private int Rows=>FromDock?1:PinnedRows(viewportHeight);
+    private int Rows=>FromDock?1:PinnedRows(viewportHeight-(app.Settings.StartMenuHeight>0?0:CornerStartLayout.Extra(app.Settings)));
     private static void PinnedTile(Button button,FrameworkElement tile,string caption,MayFinderAppearance.Palette palette)
     {
         var lift=new TranslateTransform();tile.RenderTransform=lift;tile.HorizontalAlignment=HorizontalAlignment.Center;

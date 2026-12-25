@@ -13,6 +13,7 @@ internal sealed partial class MayFinderWidgets
     private static readonly string[] StartWidgetKeys=["cpu","ram","gpu","network","disk-activity"];
 
     internal static int StartReadings(Settings settings)=>StartWidgetKeys.Count(key=>Enabled(settings,key));
+    internal static bool StartReadings(Settings settings,string key)=>Enabled(settings,key);
 
     // Sampling must not detach the clickable readings. Keep the controls and their
     // flyout anchors alive, refreshing only the displayed numbers and bars.

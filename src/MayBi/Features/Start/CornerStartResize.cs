@@ -57,11 +57,11 @@ internal sealed partial class CornerStartWindow
 
     internal void ResizeTo(double width,double height)
     {
+        int columns=Columns,rows=Rows;
         app.Settings.StartMenuWidth=Math.Round(Math.Clamp(width,CornerStartLayout.MinimumSize.Width,CornerStartLayout.MaximumSize.Width));
         app.Settings.StartMenuHeight=Math.Round(Math.Clamp(height,CornerStartLayout.MinimumSize.Height,CornerStartLayout.MaximumSize.Height));
-        int columns=PinnedColumns(viewportWidth),rows=PinnedRows(viewportHeight);
         MeasureViewport();Paint();PositionCompanion();
-        if(columns!=PinnedColumns(viewportWidth)||rows!=PinnedRows(viewportHeight))RenderEntries();
+        if(columns!=Columns||rows!=Rows)RenderEntries();
     }
 
     internal static int PinnedColumns(double viewportWidth)=>Math.Clamp((int)(CornerStartVisual.CardWidth(viewportWidth)/72),3,10);

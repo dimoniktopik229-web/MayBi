@@ -97,6 +97,7 @@ internal sealed partial class CornerStartWindow
     internal bool HoldsDock(string monitor)=>opened&&FromDock&&screen.DeviceName==monitor;
     internal bool OpenFromDock=>opened&&FromDock;
     internal StartDockLayout.Frame DockFrame=>dockFrame;
+    internal double HomeOverflow=>searchScroll?.ScrollableHeight??0;
 
     private void MeasureDock()
     {

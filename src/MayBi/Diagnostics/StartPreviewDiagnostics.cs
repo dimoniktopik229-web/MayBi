@@ -43,6 +43,7 @@ internal static class StartPreviewDiagnostics
                     await Task.Delay(1100);menu.UpdateLayout();
                     check(name+"Start is open",menu.IsOpen&&menu.RevealProgress>.99);
                     Save((FrameworkElement)menu.Content,name+"home");
+                    check(name+"every home card is shown whole",menu.HomeOverflow<1);
                     var readings=Diagnostics.Descendants(menu).OfType<TextBlock>().FirstOrDefault(t=>t.Text==Localization.Text("Monitoring"));
                     var files=Diagnostics.Descendants(menu).OfType<TextBlock>().FirstOrDefault(t=>t.Text==Localization.Text("Recently used"));
                     if(readings!=null&&files!=null)
