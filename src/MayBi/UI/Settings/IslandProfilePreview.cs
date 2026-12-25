@@ -256,6 +256,14 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
                 if(widget.Id=="clock")
                 {
                     panel.Children.Add(IslandPages.Tile(new StackPanel{Children={PanelClock(26),PanelDate(new(0,3,0,0))}}));
+                    // The row of sensor tiles the real island keeps under its clock.
+                    var sensors=new WrapPanel{Margin=new(0,8,0,0),HorizontalAlignment=HorizontalAlignment.Center};
+                    foreach(string id in MonitorSensors.Ids)
+                    {
+                        if(!MonitorSensors.Get(settings,id).On)continue;
+                        var tile=SensorTile.Preview(settings,id);tile.Margin=new(5,0,5,0);sensors.Children.Add(tile);
+                    }
+                    if(sensors.Children.Count>0)panel.Children.Add(sensors);
                 }
                 else if(widget.Id=="battery"){var battery=IslandPages.Tile(BatterySample());battery.Margin=new(0,8,0,0);panel.Children.Add(battery);}
             }

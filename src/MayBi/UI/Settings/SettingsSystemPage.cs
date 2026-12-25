@@ -186,6 +186,8 @@ public sealed partial class SettingsWindow
     {
         if(current!="System")return;
         var s=Draft;var now=DateTime.Now;
+        var real=new IslandProfilePreview(s,false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter);
+        if(real.PanelPages.Contains("status")){ShowStage(StatusIsland(s,real));return;}
         var time=new TextBlock{Text=now.ToString(s.Clock24Hour?(s.ClockSeconds?"HH:mm:ss":"HH:mm"):(s.ClockSeconds?"h:mm:ss tt":"h:mm tt"),Localization.DisplayCulture),FontSize=34,FontWeight=FontWeights.Bold,Foreground=Brushes.White};
         var content=new StackPanel{Children={time}};
         if(s.ShowDate)content.Children.Add(new TextBlock{Text=now.ToString("dddd, d MMMM",Localization.DisplayCulture),FontSize=12,Foreground=UI.Brush("#BCB9B2")});
@@ -198,6 +200,31 @@ public sealed partial class SettingsWindow
         content.Children.Add(tiles);
         var island=new Border{Child=content,Width=404,Padding=new(22,14,22,12),CornerRadius=new(0,0,28,28),Background=UI.Brush("#F20B0C10"),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false};
+        ShowStage(island);
+    }
+
+    private static FrameworkElement StatusIsland(Settings s,IslandProfilePreview real)
+    {
+        static ActivityVisual Wave(double width,double height,bool slender){var wave=new ActivityVisual{Width=width,Height=height,WaveOnly=true,Slender=slender};wave.Pose();return wave;}
+        double width=real.PanelWidth("status",936,true),frame=IslandPanelPresentation.Frame(s.CompactLayout);
+        var panel=real.Panel(width,"status",_=>{},Wave);
+        panel.Measure(new(panel.Width,double.PositiveInfinity));
+        double height=AdaptiveIslandLayout.Height(panel.DesiredSize.Height,frame,s.PanelScale,1084,s.Height);
+        panel.LayoutTransform=new ScaleTransform(s.PanelScale,s.PanelScale);
+        panel.Margin=new(0,IslandPanelPresentation.Top(s.CompactLayout),0,0);
+        panel.HorizontalAlignment=HorizontalAlignment.Center;panel.VerticalAlignment=VerticalAlignment.Top;
+        var surface=new IslandSurface{IsHitTestVisible=false,SharedMaterial=true,Width=width,Height=height};
+        IslandProfilePreview.ApplySurface(surface,s,false,"Top");
+        surface.BeginUpdate();surface.SurfaceWidth=width;surface.SurfaceHeight=height;surface.EndUpdate();surface.Refresh();
+        var body=new Grid{Width=width,Height=height,Clip=surface.Contour,Children={panel}};
+        var whole=new Grid{Width=width,Height=height,Children={surface,body}};
+        // The whole open island, made smaller when the card is lower than it.
+        return new Viewbox{Child=whole,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,MaxHeight=CardScene.DesignHeight,
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false};
+    }
+
+    private void ShowStage(FrameworkElement island)
+    {
         MayFinderAppearance.Preserve(island);
         systemStage=new CardScene(island){Height=CardSceneHeight};
         desktopOverviewScene=systemStage;
