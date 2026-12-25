@@ -128,8 +128,11 @@ internal static class DockCardsDiagnostics
             {
                 window.Show();await Task.Delay(400);Shot("before");
                 var tip=Tip(light?"Открыть в мини-плеере":"Микшер громкости");
-                tip.IsOpen=true;await Task.Delay(70);Shot("middle");await Task.Delay(500);Shot("open");
-                var root=Part<Grid>(tip,"TipRoot");var card=Part<Border>(tip,"TipCard");
+                tip.IsOpen=true;await Task.Delay(570);Shot("open");
+                var root=Part<Grid>(tip,"TipRoot");
+                // The moment 40 ms after opening, held still: the runner draws too slowly to catch it.
+                double part=new System.Windows.Media.Animation.CubicEase().Ease(40d/GlassTip.EnterMs);root.Opacity=part;root.RenderTransform=new TranslateTransform(0,GlassTip.Rise*(1-part));
+                await Task.Delay(150);Shot("middle");root.Opacity=1;root.RenderTransform=Transform.Identity;await Task.Delay(100);var card=Part<Border>(tip,"TipCard");
                 Point at=card.PointToScreen(new(0,0)),foot=target.PointToScreen(new(0,target.ActualHeight));
                 check($"{style}: the tooltip lies on glass ({card.ActualWidth:0}x{card.ActualHeight:0})",card.Background is ImageBrush&&card.ActualHeight is >32 and <37&&tip.FontSize==GlassTip.TextSize*Accessibility.TextScale);
                 check($"{style}: the shadow's room does not move the tooltip ({at.X-foot.X:0.#}, {at.Y-foot.Y:0.#})",Math.Abs(at.X-foot.X)<2&&Math.Abs(at.Y-foot.Y)<2);

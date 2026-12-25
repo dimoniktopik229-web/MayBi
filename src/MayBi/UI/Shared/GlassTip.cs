@@ -21,8 +21,10 @@ internal static class GlassTip
     internal const double Radius = 12, TextSize = 13, MaxText = 340;
     // Room around the card for its shadow; the tooltip is shifted back by it, so the card stands where the tooltip used to.
     private static readonly Thickness Room = new(18, 14, 18, 24);
-    private const double Lens = .6, Softness = 4.5, Rise = 4.5;
-    private const int EnterMs = 200, Pad = 16;
+    private const double Lens = .6, Softness = 4.5;
+    internal const double Rise = 4.5;
+    internal const int EnterMs = 200;
+    private const int Pad = 16;
     private static readonly ConditionalWeakTable<ToolTip, Offsets> dressed = new();
     private sealed record Offsets(double X, double Y);
     private static bool registered;
