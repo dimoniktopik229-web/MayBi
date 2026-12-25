@@ -17,6 +17,10 @@ public sealed partial class Settings
     public int DesktopEffectSize {get;set;}=100;
     // Sideways drift, -100 (to the left) … 100 (to the right).
     public int DesktopEffectWind {get;set;}
+    // How snow and rain look: "Classic" (dots and straight lines), "Soft" or "Depth" (haze and blurred flakes up close).
+    public string DesktopEffectParticleStyle {get;set;}="Soft";
+    // Snow gathers on the tops of windows and the dock; raindrops break on them.
+    public bool DesktopEffectSettle {get;set;}
     // The one switch older versions had for both pauses below. Setting it sets both, so an old settings
     // file, profile or page keeps working. It has to stay above them: the file is read from top to bottom.
     public bool DesktopEffectPauseCovered
@@ -34,8 +38,11 @@ public sealed partial class Settings
 
     internal static readonly string[] DesktopEffectKinds=["None","Snow","Rain","Sakura","Leaves","Fireflies","Stars","Fog","Seasons","Weather"];
 
+    internal static readonly string[] DesktopEffectParticleStyles=["Classic","Soft","Depth"];
+
     internal void NormalizeDesktopEffects()
     {
+        if(Array.IndexOf(DesktopEffectParticleStyles,DesktopEffectParticleStyle)<0)DesktopEffectParticleStyle="Soft";
         if(Array.IndexOf(DesktopEffectKinds,DesktopEffect)<0)DesktopEffect="None";
         DesktopEffectIntensity=Math.Clamp(DesktopEffectIntensity,10,100);
         DesktopEffectSpeed=Math.Clamp(DesktopEffectSpeed,25,200);

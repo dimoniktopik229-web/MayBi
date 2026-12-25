@@ -48,7 +48,7 @@ internal static class SettingsPresetFile
         nameof(Settings.FollowMonitorAnimation), nameof(Settings.FollowMonitorDuration),
         nameof(Settings.WaveformIdleMotion), nameof(Settings.LyricsAnimation), nameof(Settings.VolumeIndicatorStyle), nameof(Settings.IslandVolumeLook),
         nameof(Settings.DesktopEffect), nameof(Settings.DesktopEffectIntensity), nameof(Settings.DesktopEffectSpeed),
-        nameof(Settings.DesktopEffectSize), nameof(Settings.DesktopEffectWind),
+        nameof(Settings.DesktopEffectSize), nameof(Settings.DesktopEffectWind), nameof(Settings.DesktopEffectParticleStyle), nameof(Settings.DesktopEffectSettle),
         nameof(Settings.PetCharacter), nameof(Settings.PetBodyColor), nameof(Settings.PetEditorHat), nameof(Settings.PetEditorMood), nameof(Settings.PetSleepEnabled), nameof(Settings.PetSleepStart), nameof(Settings.PetSleepEnd),
         nameof(Settings.PetEditorReduceMotion), nameof(Settings.PetSparkFollowPointer), nameof(Settings.PetEyesFollowEvents), nameof(Settings.PetScreenCounts), nameof(Settings.PetScreenWeather), nameof(Settings.PetScreenForecast), nameof(Settings.PetScreenWeatherOften), nameof(Settings.PetSparkIdleMotion),
         nameof(Settings.PetSparkAccessories), nameof(Settings.PetSparkAccessoryMode), nameof(Settings.PetSparkAccessory),
