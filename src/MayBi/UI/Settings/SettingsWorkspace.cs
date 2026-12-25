@@ -216,6 +216,11 @@ public sealed partial class SettingsWindow
         if(current=="Clipboard"){ShowClipboardStage();return;}
         if(current=="System"){ShowSystemStage();return;}
         if(current=="ActivityCapsules"){ShowCapsuleStage();return;}
+        if(current=="Visibility")
+        {
+            if(openSections.GetValueOrDefault(current) is null or "Content places"){ShowCapsuleStage();return;}
+            if(ReferenceEquals(desktopOverviewScene,capsuleStage))desktopOverviewScene=null;
+        }
         if(current=="CaptureTools"){ShowCaptureStage();return;}
         if(current=="DesktopTools"){ShowDesktopToolsStage();return;}
         if(current=="OrganizationTools"){ShowHistoryStage();return;}

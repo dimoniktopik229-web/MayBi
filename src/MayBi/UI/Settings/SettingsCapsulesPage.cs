@@ -146,7 +146,8 @@ public sealed partial class SettingsWindow
         // The choices themselves live on "Show and hide" (mockup mk34-caps-jump): one row that leads there.
         var go=UI.Button(Localization.Text("Go¦jump"),()=>JumpTo("Content places","Visibility","Content places","content-timer"));
         AutomationProperties.SetAutomationId(go,"capsule-content-jump");
-        view.Children.Add(PageCard(null,CardRow("What to show in the island and what in a capsule","",go)));
+        go.Background=SettingsTheme.ButtonFace;go.BorderBrush=SettingsTheme.ButtonEdge;go.BorderThickness=new(1);go.Padding=new(16,7,16,7);
+        view.Children.Add(PageCard(null,CardRow("What to show in the island and what in a capsule","Chosen on \u201CShow and hide\u201D: the island, a capsule or nowhere.",go)));
 
         // Everything the mockup does not show: the left capsule and the event countdown.
         var more=new List<UIElement>();
@@ -246,6 +247,7 @@ public sealed partial class SettingsWindow
             ContentPlaces.Set(s,kind,places[index]);Paint();moved(kind);
         });
         AutomationProperties.SetAutomationId(choice,ContentPlaces.Prefix+kind);
+        ShowSegments(choice);// three buttons, not a list
         choice.HorizontalAlignment=HorizontalAlignment.Center;choice.Margin=new(6,0,6,8);
         var tile=new Border{CornerRadius=new(16),Margin=new(0,0,8,8),Background=SettingsTheme.CardRaised,BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,
             Child=new StackPanel{Children={picture,title,choice}}};
@@ -256,7 +258,7 @@ public sealed partial class SettingsWindow
 
     private void ShowCapsuleStage()
     {
-        if(current!="ActivityCapsules")return;
+        if(current is not ("ActivityCapsules" or "Visibility"))return;
         if(capsuleStage==null)
         {
             capsuleDesk=new Canvas{IsHitTestVisible=false};
@@ -266,7 +268,7 @@ public sealed partial class SettingsWindow
         }
         desktopOverviewScene=capsuleStage;
         appearancePreviewBody.Child=capsuleStage;
-        appearancePreviewName.Text=desktopOverviewTitle=Localization.Text("Activity capsules");
+        appearancePreviewName.Text=desktopOverviewTitle=Localization.Text(current=="Visibility"?"Content places":"Activity capsules");
         appearancePreviewValue.Text="";
         DrawCapsuleStage();
     }
@@ -277,7 +279,8 @@ public sealed partial class SettingsWindow
         double width=capsuleStage.Stage.ActualWidth;if(width<100)return;
         var s=Draft;
         desk.Children.Clear();
-        var island=CapsuleIsland(s,capsuleTab==3&&ContentPlaces.Of(s,"music")==ContentPlaces.Island);
+        int tab=current=="Visibility"?3:capsuleTab;
+        var island=CapsuleIsland(s,tab==3&&ContentPlaces.Of(s,"music")==ContentPlaces.Island);
         const double large=1.45;
         double left=(width-island.Size.Width*large)/2-60,edge=left+island.Size.Width*large;
         island.Island.LayoutTransform=new ScaleTransform(large,large);
@@ -288,13 +291,13 @@ public sealed partial class SettingsWindow
             body.LayoutTransform=new ScaleTransform(large,large);body.Opacity=opacity;Put(desk,body,x,y);
         }
         double beside=edge+form.Gap(s.CapsuleGap)*large;
-        if(capsuleTab==0)
+        if(tab==0)
         {
             var first=CapsuleBody(s,"timer");Stand(first.Body,beside,form.Top*large);
             var second=CapsuleBody(s,"downloads",CapsuleForm.Row);Stand(second.Body,beside,(island.Size.Height+6)*large,.92);
             var third=CapsuleBody(s,"event",CapsuleForm.Row);Stand(third.Body,beside,(island.Size.Height*2+8)*large,.6);
         }
-        else if(capsuleTab==1)
+        else if(tab==1)
         {
             // The chosen movement, played once each time it is chosen.
             var view=CapsuleView(s,s.CapsuleAppear,island.Size,edge/large,out var holder);
@@ -302,7 +305,7 @@ public sealed partial class SettingsWindow
             if(s.CapsuleAppear!="None")
                 view.BeginAnimation(CapsuleMotionView.TimeProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(s.CapsuleAppearMs)){BeginTime=TimeSpan.FromMilliseconds(350)});
         }
-        else if(capsuleTab==2)
+        else if(tab==2)
         {
             var empty=CapsuleBody(s,"timer");
             var outline=new System.Windows.Shapes.Path{Data=SurfaceBorder.Outline(empty.Width,form.Height,form.Corners(s.Radius),form.Contour),Stroke=Brushes.White,StrokeThickness=1.4,StrokeDashArray=new([4,3]),Opacity=.8};

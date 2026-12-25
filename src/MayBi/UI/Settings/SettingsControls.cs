@@ -18,9 +18,10 @@ public sealed partial class SettingsWindow
     private void VisibilityControls()
     {
         var s=Draft;
+        capsuleStage=null;capsuleDesk=null;
         // The first tab of "Show and hide" (mockup mk31-caps): the same cards as "What to show" of the capsules.
         // A tab is a tagged border whose first child is its heading (see AddSectionDisclosure).
-        var places=new Border{Tag="Content places",Child=new StackPanel{Children={UI.Text(Localization.Text("Content places"),1),ContentPlaceCards(_=>RefreshPreview())}},Background=Brushes.Transparent};
+        var places=new Border{Tag="Content places",Child=new StackPanel{Children={UI.Text(Localization.Text("Content places"),1),ContentPlaceCards(kind=>{capsuleMoved=kind;ShowCapsuleStage();})}},Background=Brushes.Transparent};
         MayFinderAppearance.Preserve(places);
         page.Children.Add(places);
         page.Children.Add(Section("Manual tuck shortcut",HideShortcutCard("Tuck to the edge¦card","Tuck","Enable tuck shortcut",s.TuckHotkeyEnabled,v=>s.TuckHotkeyEnabled=v,

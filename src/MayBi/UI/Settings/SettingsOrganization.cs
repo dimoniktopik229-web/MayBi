@@ -35,7 +35,12 @@ public sealed partial class SettingsWindow
             if(!Equals(section.Tag,"Content places"))CompactSettingRows(section);
         AttachPrecisePreviews(sections);
         if(current=="MayDock"){ArrangeDockTabs(sections);return;}
-        if(current=="Visibility")sections=GroupIslandHideShortcuts(sections);
+        if(current=="Visibility")
+        {
+            sections=GroupIslandHideShortcuts(sections);
+            // The island with its capsule and the note of where the last choice went.
+            sectionDefaultPreview["Content places"]=ShowCapsuleStage;
+        }
         foreach(var section in sections)AddSectionDisclosure(section,false);
     }
 

@@ -414,6 +414,7 @@ internal static class SettingsControlsAudit
                     }
                     Call("DiscardSettingsDraft");await Task.Delay(100);
                 }
+                if(id=="Visibility")await VisibilityScenario(window,directory);
                 if(id=="Content")await ContentScenario(app,window,directory,check);
                 if(id=="Clipboard")await ClipboardScenario(app,window,directory,check);
                 if(id=="Effects")await EffectsScenario(app,window,directory,check);
@@ -711,6 +712,24 @@ internal static class SettingsControlsAudit
         window.OpenSettingsSearchResult(new("Audio profiles","Audio","Audio behavior","Audio profiles",""));await Settle();
         check("Music: search opens the wave tab and its rare settings",SettingsWindow.SettingTree(window).OfType<Expander>().First(part=>UI.Identity(part)=="Rare sound settings").IsExpanded&&ById<Button>("music-wave:Spectrum").IsVisible);
         Save("rare");
+    }
+
+    // Page 2: the pictures of each tab with its switches on; the draft is thrown away afterwards.
+    private static async Task VisibilityScenario(SettingsWindow window,string directory)
+    {
+        async Task Settle(){await Task.Delay(500);window.UpdateLayout();}
+        window.OpenCategory("Visibility");await Settle();
+        foreach(string tab in new[]{"Automatic tucking","Cinema mode","Island hide shortcuts","Automatic activity"})
+        {
+            SettingsWindow.SettingTree(window).OfType<Button>().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)=="section-tab:"+tab)
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Settle();
+            foreach(var box in SettingsWindow.SettingTree(window).OfType<CheckBox>().Where(box=>box.IsVisible&&box.IsEnabled&&UI.Identity(box).Length>0).ToArray())box.IsChecked=true;
+            await Settle();
+            Shot(window,Path.Combine(directory,"Visibility-on-"+tab.Replace(' ','-')+".png"));
+            typeof(SettingsWindow).GetMethod("DiscardSettingsDraft",Hidden)!.Invoke(window,null);await Settle();
+            window.OpenCategory("Visibility");await Settle();
+        }
     }
 
     // Page 28: looks, places, programs and quiet hours; cancel, apply and undo.
