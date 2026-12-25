@@ -101,7 +101,7 @@ internal static class MayStageArrange
             int width=(int)Math.Round(target.Width+left+right),height=(int)Math.Round(target.Height+top+bottom);
             uint flags=0x0004|0x0010|0x0200; // NOZORDER | NOACTIVATE | NOOWNERZORDER
             if(!resizable)flags|=0x0001; // NOSIZE
-            return SetWindowPos(window,IntPtr.Zero,x,y,width,height,flags);
+            return SetWindowPos(window,IntPtr.Zero,x,y,width,height,flags)||(resizable?AdminWindowAccess.Place(window,x,y,width,height):AdminWindowAccess.Move(window,x,y));
         }
         catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException){return false;}
     }

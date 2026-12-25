@@ -230,12 +230,12 @@ internal static class DockWindowCatalog
         public bool Minimized(DockWindow window)=>Native.IsIconic(window.Handle);
         public DockWindowIdentity Foreground=>Identity(Native.GetForegroundWindow());
         public bool IsOwn(DockWindowIdentity window)=>window.Pid==Environment.ProcessId;
-        public bool Restore(DockWindow window)=>ShowWindowAsync(window.Handle,9);
+        public bool Restore(DockWindow window)=>ShowWindowAsync(window.Handle,9)||AdminWindowAccess.Restore(window.Handle);
         public bool Activate(DockWindow window)=>SetForegroundWindow(window.Handle);
-        public bool Minimize(DockWindow window)=>ShowWindowAsync(window.Handle,6);
+        public bool Minimize(DockWindow window)=>ShowWindowAsync(window.Handle,6)||AdminWindowAccess.Minimize(window.Handle);
         public Task Delay(int milliseconds)=>Task.Delay(milliseconds);
     }
-    internal static bool Minimize(DockWindow source)=>Valid(source)&&ShowWindowAsync(source.Handle,6);
+    internal static bool Minimize(DockWindow source)=>Valid(source)&&(ShowWindowAsync(source.Handle,6)||AdminWindowAccess.Minimize(source.Handle));
     internal static bool Close(DockWindow source)=>Valid(source)&&PostMessage(source.Handle,0x10,IntPtr.Zero,IntPtr.Zero);
     internal static bool Desktop(IntPtr hwnd)
     {

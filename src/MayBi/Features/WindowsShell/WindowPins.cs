@@ -19,7 +19,7 @@ public sealed record SavedWindowPin(long Handle,uint Pid,long Created);
 internal sealed class WindowPinPolicy
 {
     private readonly HashSet<DockWindowIdentity> owned=[];
-    internal static bool Allowed(bool? elevated)=>elevated==false;
+    internal static bool Allowed(bool? elevated,bool helper=false)=>elevated==false||helper;
     internal static Color ColorFor(Settings s,Color accent)=>FrameGlowPresets.ParseColor(s.PinnedWindowColor)??accent;
     internal bool Add(DockWindowIdentity id)=>owned.Add(id);
     internal bool Contains(DockWindowIdentity id)=>owned.Contains(id);
@@ -35,6 +35,10 @@ internal sealed class WindowPins:IDisposable
     private readonly WindowPinPolicy pins=new();
     private readonly DispatcherTimer timer=new(DispatcherPriority.Background);
     private readonly Dictionary<nint,WindowPinBadge> badges=[];
+    // Windows lets nobody mark an administrator window, so MayBi only remembers those itself.
+    private static readonly HashSet<DockWindowIdentity> administrator=[];
+    // Saved pins of administrator windows, until the helper is ready.
+    private List<SavedWindowPin> waiting=[];
     private readonly App app;
 
     internal WindowPins(App app)
@@ -42,11 +46,17 @@ internal sealed class WindowPins:IDisposable
         this.app=app;
         timer.Interval=TimeSpan.FromMilliseconds(100);windowMoved=OnWindowMoved;
         timer.Tick+=(_,_)=>Refresh();
-        app.SettingsChanged+=Refresh;
+        app.SettingsChanged+=Refresh;AdminWindowAccess.Changed+=HelperChanged;
     }
+    private void HelperChanged()
+    {
+        if(AdminWindowAccess.State==AdminWindowState.Working)app.Dispatcher.BeginInvoke(()=>{if(waiting.Count>0)Restore(waiting);});
+    }
+    // An administrator window that the helper can reach right now.
+    private static bool Helped(nint handle)=>WindowRights.BlockedForMayBi(handle)&&AdminWindowAccess.State==AdminWindowState.Working;
 
     private static DockWindowIdentity Id(DockWindow w)=>new(w.Handle,w.Pid);
-    private static bool Valid(DockWindowIdentity id)=>DockWindowCatalog.Identity(id.Handle)==id&&GetProp(id.Handle,Tag)==owner;
+    private static bool Valid(DockWindowIdentity id)=>DockWindowCatalog.Identity(id.Handle)==id&&(administrator.Contains(id)||GetProp(id.Handle,Tag)==owner);
     internal bool Pinned(DockWindow window)=>pins.Contains(Id(window))&&Valid(Id(window));
     private static bool Top(nint handle)=>(Native.GetWindowLong(handle,-20)&8)!=0;
 
@@ -64,7 +74,7 @@ internal sealed class WindowPins:IDisposable
         bool? elevated=service!=null?Elevated(window.Pid):null;
         bool external=!pinned&&service!=null&&Top(window.Handle);
         var item=new MenuItem{Header=named?window.Title:Localization.Text("Always on top"),
-            IsCheckable=true,IsChecked=pinned||external,IsEnabled=!external&&WindowPinPolicy.Allowed(elevated)};
+            IsCheckable=true,IsChecked=pinned||external,IsEnabled=!external&&WindowPinPolicy.Allowed(elevated,Helped(window.Handle))};
         if(!item.IsEnabled)
         {
             item.ToolTip=Localization.Text(elevated==true?"Windows running as administrator cannot be pinned.":
@@ -78,19 +88,38 @@ internal sealed class WindowPins:IDisposable
     private void Toggle(DockWindow window)
     {
         var id=Id(window);nint h=id.Handle;
-        if(!DockWindowCatalog.Valid(window)||!WindowPinPolicy.Allowed(Elevated(id.Pid)))return;
+        if(!DockWindowCatalog.Valid(window)||!WindowPinPolicy.Allowed(Elevated(id.Pid),Helped(h)))return;
         if(Pinned(window))Release(id,true);
         else
         {
-            if(Top(h)||!SetProp(h,Tag,owner))return;
-            if(!Native.SetWindowPos(h,-1,0,0,0,0,0x0013))
-            {
-                RemoveProp(h,Tag);return;
-            }
-            pins.Add(id);timer.Start();Refresh();
+            if(Top(h)||!Raise(id))return;
+            timer.Start();Refresh();
         }
         Remember();
         app.DesktopDock?.RefreshPins();
+    }
+
+    private bool Raise(DockWindowIdentity id)
+    {
+        if(Helped(id.Handle))
+        {
+            if(!AdminWindowAccess.Topmost(id.Handle,true))return false;
+            administrator.Add(id);justRaised[id]=Environment.TickCount64;
+        }
+        else
+        {
+            if(!SetProp(id.Handle,Tag,owner))return false;
+            if(!Native.SetWindowPos(id.Handle,-1,0,0,0,0,0x0013)){RemoveProp(id.Handle,Tag);return false;}
+        }
+        return pins.Add(id);
+    }
+    // The helper leaves the request to the window itself, so give it a moment before looking.
+    private readonly Dictionary<DockWindowIdentity,long> justRaised=[];
+    private bool Settling(DockWindowIdentity id)
+    {
+        if(!justRaised.TryGetValue(id,out long at))return false;
+        if(Environment.TickCount64-at<1500)return true;
+        justRaised.Remove(id);return false;
     }
 
     private void Refresh()
@@ -101,7 +130,7 @@ internal sealed class WindowPins:IDisposable
         {
             nint h=id.Handle;
             bool alive=Valid(id);
-            if(!alive||!Top(h))
+            if(!alive||!Top(h)&&!Settling(id))
             {
                 Release(id,false);Remember();app.DesktopDock?.RefreshPins();
                 if(alive)app.Notify(Localization.Text("The window is no longer on top"),Localization.Format("{0} turned this off itself.",Title(h)));
@@ -131,18 +160,22 @@ internal sealed class WindowPins:IDisposable
     // Kept in the session file, so pins come back after MayBi restarts. Closing MayBi itself does not forget them.
     private void Remember()
     {
-        app.Session.WindowPins=pins.Snapshot().Select(id=>new SavedWindowPin(id.Handle,id.Pid,DockProcessTermination.Capture(id.Pid))).ToList();
+        app.Session.WindowPins=pins.Snapshot().Select(id=>new SavedWindowPin(id.Handle,id.Pid,DockProcessTermination.Capture(id.Pid))).Concat(waiting).Distinct().ToList();
         app.SaveSession();
     }
     internal void Restore()
     {
-        var saved=app.Session.WindowPins??[];if(saved.Count==0)return;
+        var saved=app.Session.WindowPins??[];if(saved.Count>0)Restore(saved);
+    }
+    private void Restore(List<SavedWindowPin> saved)
+    {
+        waiting=[];
         foreach(var pin in saved)
         {
             var id=new DockWindowIdentity((nint)pin.Handle,pin.Pid);
-            if(pin.Created==0||DockWindowCatalog.Identity(id.Handle)!=id||DockProcessTermination.Capture(id.Pid)!=pin.Created||!WindowPinPolicy.Allowed(Elevated(id.Pid)))continue;
-            if(!SetProp(id.Handle,Tag,owner))continue;
-            if(Native.SetWindowPos(id.Handle,-1,0,0,0,0,0x0013))pins.Add(id);else RemoveProp(id.Handle,Tag);
+            if(pin.Created==0||DockWindowCatalog.Identity(id.Handle)!=id||DockProcessTermination.Capture(id.Pid)!=pin.Created)continue;
+            if(app.Settings.AdminWindowsEnabled&&WindowRights.BlockedForMayBi(id.Handle)&&!Helped(id.Handle)){waiting.Add(pin);continue;}
+            if(WindowPinPolicy.Allowed(Elevated(id.Pid),Helped(id.Handle)))Raise(id);
         }
         Remember();if(pins.Empty)return;
         timer.Start();Refresh();app.DesktopDock?.RefreshPins();
@@ -156,14 +189,15 @@ internal sealed class WindowPins:IDisposable
     private void Release(DockWindowIdentity id,bool lower)
     {
         bool valid=Valid(id);
-        if(valid&&lower&&!Native.SetWindowPos(id.Handle,-2,0,0,0,0,0x0013))return;
+        if(valid&&lower&&!Native.SetWindowPos(id.Handle,-2,0,0,0,0,0x0013)&&!AdminWindowAccess.Topmost(id.Handle,false))return;
         pins.Remove(id);RemoveBadge(id);
-        if(valid)RemoveProp(id.Handle,Tag);
+        justRaised.Remove(id);
+        if(!administrator.Remove(id)&&valid)RemoveProp(id.Handle,Tag);
         if(pins.Empty)timer.Stop();
     }
     public void Dispose()
     {
-        timer.Stop();app.SettingsChanged-=Refresh;
+        timer.Stop();app.SettingsChanged-=Refresh;AdminWindowAccess.Changed-=HelperChanged;
         foreach(var id in pins.Snapshot())Release(id,true);
     }
 

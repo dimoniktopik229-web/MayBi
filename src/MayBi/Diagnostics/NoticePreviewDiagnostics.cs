@@ -36,7 +36,8 @@ internal static class NoticePreviewDiagnostics
             ("memory",Own("smart-warning","Memory almost full",Localization.Format("{0} takes the most: {1}","Браузер",ProgressText.Bytes(6.4*1024*1024*1024)),"ram")),
             ("hung",Own("smart-warning",Localization.Format("“{0}” is not responding","Заметки"),Localization.Format("For {0} already",ProgressText.TimeWords(15)),"hung:0")),
             ("failure",Own("failure","Файл не загрузился","Пропал интернет")),
-            ("rain",Own("weather","Rain within an hour",Localization.Format("From {0}, take an umbrella","18:00")))
+            ("rain",Own("weather","Rain within an hour",Localization.Format("From {0}, take an umbrella","18:00"))),
+            ("rights",Own("rights","MayBi has the rights","Administrator windows now work too"))
         };
         try
         {
@@ -58,7 +59,7 @@ internal static class NoticePreviewDiagnostics
 
         async Task Both(string name,string look,InternalNotice[] notices,bool hover,List<(string,BitmapSource)> target)
         {
-            foreach(string place in new[]{NoticeLook.Island,NoticeLook.Card})
+            foreach(string place in notices[0].Kind=="rights"?[NoticeLook.Island]:new[]{NoticeLook.Island,NoticeLook.Card})
             {
                 foreach(string kind in NoticeLook.Kinds)s.NoticePlaces[kind]=place;
                 overlay.Collapse();app.Notifications.Clear();await Task.Delay(450);
@@ -70,7 +71,7 @@ internal static class NoticePreviewDiagnostics
                 check($"{name} appears {(card?"as its own card":"on the island")}",root!=null&&(card?window is {IsVisible:true}&&!overlay.NoticeBannerOpen:overlay.NoticeBannerOpen&&window is not {IsVisible:true}));
                 if(hover&&root!=null){root.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseEnterEvent});await Task.Delay(700);}
                 int buttons=root==null?0:Diagnostics.Descendants(root).OfType<Button>().Count(b=>b.IsVisible&&b.ActualHeight>=30);
-                check($"{name} {(card?"card":"island")} has the right number of buttons",buttons==(notices[0].Kind=="weather"||look==NoticeLook.Line&&!hover?0:2));
+                check($"{name} {(card?"card":"island")} has the right number of buttons",buttons==(notices[0].Kind is "weather" or "rights"||look==NoticeLook.Line&&!hover?0:2));
                 target.Add(($"{name} · {(card?"card":"island")}",Tile(overlay,card?window:null)));
                 app.Notifications.Clear();
             }

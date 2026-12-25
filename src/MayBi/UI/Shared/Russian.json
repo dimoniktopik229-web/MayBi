@@ -11206,6 +11206,8 @@
   "Shortcut and start with Windows": "Ярлык и запуск вместе с Windows",
   "Could not add: {0}. The rest of MayBi works.": "Не удалось добавить: {0}. Остальное в MayBi работает.",
   "Another copy of MayBi is running. It closes when you open the new one.": "Другая копия MayBi запущена. Она закроется, когда откроешь новую.",
+  "MayBi has the rights": "Права есть",
+  "Administrator windows now work too": "Теперь двигаются и окна администратора",
   "Long names": "Длинные названия",
   "All history": "Вся история",
   "Turn on voice mode": "Включить голосовой режим",

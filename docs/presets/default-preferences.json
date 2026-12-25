@@ -607,6 +607,7 @@
   "CursorSize": 32,
   "CursorShadow": true,
   "CursorOwnFiles": {},
+  "AdminWindowsEnabled": false,
   "WindowMotionEnabled": false,
   "WindowMotionStyle": "Spring",
   "WindowMotionStrength": 100,

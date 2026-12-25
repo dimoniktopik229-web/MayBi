@@ -114,7 +114,7 @@ internal sealed class WindowMotionController:IDisposable
         PauseReason=Reason();
         if(PauseReason.Length>0||!Eligible(window)||!Native.GetWindowRect(window,out var rect))return;
         // Windows does not let a normal-rights app move an administrator window. Say so once, instead of failing quietly.
-        if(WindowRights.BlockedForMayBi(window)){SkipReason="Administrator";ExplainRights();return;}
+        if(!AdminWindowAccess.Reaches(window)){SkipReason="Administrator";ExplainRights();return;}
         SkipReason="";
         dragged=window;dragStart=rect;
         double now=clock.Elapsed.TotalSeconds;
@@ -291,11 +291,13 @@ internal sealed class WindowMotionController:IDisposable
         if(x!=lastX||y!=lastY)
         {
             // Asynchronous: the window's own thread applies the move, so a slow app can't hold MayBi up.
-            if(!Native.SetWindowPos(moving,IntPtr.Zero,x,y,0,0,NoSize|NoZOrder|NoActivate|NoOwnerZOrder|AsyncWindowPos)){Stop();return;}
+            if(!Shift(moving,x,y)){Stop();return;}
             previousX=lastX;previousY=lastY;lastX=x;lastY=y;
         }
         if(engine.Done){engine=null;moving=IntPtr.Zero;}
     }
+
+    private static bool Shift(IntPtr window,int x,int y)=>Native.SetWindowPos(window,IntPtr.Zero,x,y,0,0,NoSize|NoZOrder|NoActivate|NoOwnerZOrder|AsyncWindowPos)||AdminWindowAccess.Move(window,x,y);
 
     // Puts a moving window straight where its motion would rest and stops.
     private void Settle()
@@ -305,7 +307,7 @@ internal sealed class WindowMotionController:IDisposable
         {
             engine.Finish();
             int x=baseX+(int)Math.Round(engine.Rest.X),y=baseY+(int)Math.Round(engine.Rest.Y);
-            if(x!=rect.Left||y!=rect.Top)Native.SetWindowPos(moving,IntPtr.Zero,x,y,0,0,NoSize|NoZOrder|NoActivate|NoOwnerZOrder|AsyncWindowPos);
+            if(x!=rect.Left||y!=rect.Top)Shift(moving,x,y);
         }
         Stop();
     }

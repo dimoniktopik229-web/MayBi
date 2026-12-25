@@ -259,7 +259,7 @@ public sealed partial class App : Application
         Motion.Configure(Settings);
         var splash=StartSplash.Show(e.Args,Store.Log);
         if (!diagnosticMode && WindowBorderController.IsSupported) WindowBorders = new(this);
-        if(!diagnosticMode)PinnedWindows=new(this);
+        if(!diagnosticMode){PinnedWindows=new(this);AdminWindowAccess.Configure(Settings.AdminWindowsEnabled);SettingsChanged+=()=>AdminWindowAccess.Configure(Settings.AdminWindowsEnabled);}
         InitializeNativeRunDialog();
         ConfigureRunKeys();SettingsChanged+=ConfigureRunKeys;
         InitializeNativeSettingsStyler();
@@ -695,7 +695,7 @@ public sealed partial class App : Application
         Safe(()=>HotCorners?.Dispose());Safe(()=>selectedTextBar?.Dispose());Safe(()=>SelectedText?.Dispose());
         Safe(()=>ExplorerStyle?.Dispose());
         Safe(()=>Zones?.Dispose());
-        Safe(()=>PinnedWindows?.Dispose());
+        Safe(()=>PinnedWindows?.Dispose());Safe(()=>AdminWindowAccess.Configure(false));
         Safe(()=>WindowBorders?.Dispose());
         Safe(()=>nativeRunDialog?.Dispose());
         Safe(()=>{SettingsChanged-=ConfigureRunKeys;runKeys?.Dispose();runKeys=null;});
