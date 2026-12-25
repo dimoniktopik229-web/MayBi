@@ -12,7 +12,7 @@ namespace MayBi;
 
 internal sealed record AssistantMicrophone(string Id,string Name,int Number)
 {
-    public override string ToString()=>Name;
+    public override string ToString()=>Id.Length==0?Localization.Text(Name):Name;
 }
 
 internal static class AssistantMicrophones

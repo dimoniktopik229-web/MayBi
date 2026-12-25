@@ -76,14 +76,17 @@ internal sealed partial class AssistantProviderSettings
         var fix=Action("Change key",()=>{SelectSetupSection("Chat");connectionEditor.IsExpanded=true;key.Focus();},true);
         var names=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new(16,0,16,0),Children={title,detail}};
         var head=new Grid();head.ColumnDefinitions.Add(new(){Width=GridLength.Auto});head.ColumnDefinitions.Add(new());head.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-        var buttons=Line(check,fix);Grid.SetColumn(names,1);Grid.SetColumn(buttons,2);head.Children.Add(face);head.Children.Add(names);head.Children.Add(buttons);
+        var buttons=Line(check,fix);Grid.SetColumn(names,1);Grid.SetColumn(buttons,2);// Mockup 30: the pet stands on a dark tile.
+        var stand=new Border{Width=72,Height=72,CornerRadius=new(16),Background=UI.Brush("#17181C"),Child=face,VerticalAlignment=VerticalAlignment.Center};
+        head.Children.Add(stand);head.Children.Add(names);head.Children.Add(buttons);
         var facts=new UniformGrid{Rows=1,Margin=new(0,18,0,0)};
         var fact=new (TextBlock Value,ContentControl State)[3];
         for(int i=0;i<3;i++)
         {
-            var caption=UI.Caption(new[]{"Model","Voice","Connection"}[i],12,SettingsTheme.Quiet);
+            var caption=UI.Caption(new[]{"Model","Voice","Link¦assistant"}[i],12,SettingsTheme.Quiet);
             var value=UI.Text("",14,SettingsTheme.Bone);value.FontWeight=FontWeights.SemiBold;value.Margin=new(0,3,0,4);value.TextTrimming=TextTrimming.CharacterEllipsis;
             var state=new ContentControl{Focusable=false};fact[i]=(value,state);
+            caption.HorizontalAlignment=value.HorizontalAlignment=state.HorizontalAlignment=HorizontalAlignment.Left;caption.TextAlignment=value.TextAlignment=TextAlignment.Left;
             facts.Children.Add(new Border{BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(i==0?0:1,0,0,0),Padding=new(i==0?0:16,0,12,0),Child=new StackPanel{Children={caption,value,state}}});
         }
         overview.Children.Add(SettingsWindow.PageCard(null,new StackPanel{Margin=new(2,6,2,6),Children={head,facts}}));

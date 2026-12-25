@@ -87,7 +87,7 @@ internal sealed partial class AssistantProviderSettings
         p.Children.Clear();buttons.Children.Clear();
         foreach(var box in new FrameworkElement[]{address,profile,secret,agent}){box.Margin=new(0);box.MinHeight=36;}
         address.Width=250;profile.Width=130;secret.Width=300;agent.Width=230;images.Content=null;images.Margin=new(0);images.VerticalAlignment=VerticalAlignment.Center;UI.LocalizedName(images,"Allow window and screen pictures");
-        check.Margin=connect.Margin=new(0);result.Margin=new(2,6,0,0);result.FontSize=12;result.TextWrapping=TextWrapping.Wrap;
+        SettingsWindow.Pill(check,false);check.Margin=connect.Margin=new(0);result.Margin=new(2,6,0,0);result.FontSize=12;result.TextWrapping=TextWrapping.Wrap;
         var marks=new (Border Circle,TextBlock Number)[4];
         Border Step(int index,string title,string help,params FrameworkElement[] controls)
         {
@@ -97,8 +97,16 @@ internal sealed partial class AssistantProviderSettings
             var heading=SettingsWindow.RowHeading(circle,SettingsWindow.RowTitle(title),help);
             return SettingsWindow.CardRow(SettingsWindow.RowLayout(heading,Line(controls)));
         }
+        // An empty box says what goes into it.
+        static Grid Hinted(TextBox box,string hint)
+        {
+            var words=UI.Caption(hint,12,SettingsTheme.Quiet);words.IsHitTestVisible=false;words.VerticalAlignment=VerticalAlignment.Center;words.Margin=new(12,0,0,0);
+            void Show()=>words.Visibility=box.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
+            box.TextChanged+=(_,_)=>Show();Show();
+            return new Grid{Children={box,words}};
+        }
         var steps=SettingsWindow.PageCard("Connect step by step",
-            Step(0,"Hermes address","The profile can be left empty.",address,profile),
+            Step(0,"Hermes address","The profile can be left empty.",address,Hinted(profile,"Profile¦hermes")),
             Step(1,"Key","API_SERVER_KEY from your Hermes.",secret),
             Step(2,"Check the server","No tasks are sent to the agent.",check),
             Step(3,"Choose an agent","It will answer in chat.",agent,connect),
