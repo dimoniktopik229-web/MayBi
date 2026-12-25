@@ -63,6 +63,7 @@ internal static class SelfTests
         SteamExplorerLibraryTests.Run(Test);
         LocalMediaPortableTests.Run(Test);
         ShellContentTests.Run(Test);
+        SlicedUpdateTests.Run(Test);
         MonitoringPerformanceTests.Run(Test);
         WpfOptimizationTests.Run(Test);
         RussianLocalizationTests.Run(Test);

@@ -1,8 +1,11 @@
+using System;
 using System.Windows;
+using System.Windows.Threading;
 namespace MayBi;
 public sealed partial class App
 {
     private bool appearanceInitialized,applyingAppearance;
+    private SlicedUpdate? appearanceUpdate;
     private void ApplyAppearance()
     {
         if(!appearanceInitialized){appearanceInitialized=true;ThemeInk.Register();ThemeInk.Changed+=AppearanceChanged;WallpaperTint.Changed+=WallpaperTintChanged;WallpaperTint.Refresh();}
@@ -22,6 +25,8 @@ public sealed partial class App
         UI.ApplyControlTheme(Settings);
         // A Windows mode change uses the same update path as a style selection,
         // without changing or saving the person's chosen System preference.
-        if(!applyingAppearance){AssistantOrb.ApplyLivePetSettings(Settings);SettingsChanged?.Invoke();PublishUpdate(RuntimeChange.Settings);}
+        // Dozens of windows listen, so they repaint in turns and the animations keep running.
+        if(!applyingAppearance){AssistantOrb.ApplyLivePetSettings(Settings);(appearanceUpdate??=new(()=>SettingsChanged?.GetInvocationList()??[],()=>PublishUpdate(RuntimeChange.Settings),
+            next=>Dispatcher.BeginInvoke(DispatcherPriority.Background,next),()=>Environment.TickCount64)).Start();}
     }
 }
