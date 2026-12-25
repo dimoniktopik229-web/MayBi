@@ -13,7 +13,7 @@ namespace MayBi;
 /// <summary>Asks before the Windows taskbars come back (approved mockup mk61-restore). Built like the card of the dock's bin.</summary>
 internal sealed class RestoreTaskbarsCard : StableWindow
 {
-    internal const double CardWidth = 324, Radius = 20;
+    internal const double CardWidth = 348, Radius = 20;
     private const double ButtonHeight = 35;
     private readonly Action accepted;
     private bool answered;
@@ -83,7 +83,7 @@ internal sealed class RestoreTaskbarsCard : StableWindow
         {
             Child = body, CornerRadius = new(Radius), BorderThickness = new(1),
             Background = contrast ? SystemColors.WindowBrush : see ? GlassTransparency.Apply(ClearGlass) : glass ? CornerStartVisual.Surface(palette) : UI.Brush(light ? "#FBFAF9" : "#0B0B0C"),
-            BorderBrush = contrast ? SystemColors.WindowTextBrush : light ? UI.Brush("#1A000000") : glass ? GlassRim : DarkRim
+            BorderBrush = contrast ? SystemColors.WindowTextBrush : light ? UI.Brush("#E2E1E0") : glass ? GlassRim : DarkRim
         };
         MayFinderAppearance.Preserve(pane);
         Content = pane;
@@ -157,7 +157,7 @@ internal sealed class RestoreTaskbarsCard : StableWindow
     private static readonly Brush Blue = Fall(("#5AA2FF", 0), ("#2F6FE0", 1)), TileEdge = UI.Brush("#59FFFFFF");
     // The mockup's glass: white at 18, 8 and 11 per cent over a picture darkened to 62 per cent.
     private static readonly Brush ClearGlass = Fall(("#7D5D5D5D", 0), ("#6E2F2F2F", .45), ("#723F3F3F", 1));
-    private static readonly Brush GlassRim = Fall(("#66FFFFFF", 0), ("#1FFFFFFF", .12), ("#1FFFFFFF", 1)), DarkRim = Fall(("#26FFFFFF", 0), ("#1FFFFFFF", .12), ("#1FFFFFFF", 1));
+    private static readonly Brush GlassRim = Fall(("#66FFFFFF", 0), ("#1FFFFFFF", .12), ("#1FFFFFFF", 1)), DarkRim = Fall(("#303031", 0), ("#282829", .12), ("#282829", 1));
     private static Brush Fall(params (string Color, double At)[] stops)
         => Frozen(new LinearGradientBrush(new GradientStopCollection(stops.Select(stop => new GradientStop((Color)ColorConverter.ConvertFromString(stop.Color), stop.At))), 90));
     private static Brush Frozen(Brush brush) { brush.Freeze(); return brush; }
