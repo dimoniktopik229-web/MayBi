@@ -66,7 +66,7 @@ public sealed partial class SettingsWindow : StableWindow
         Icon=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/island.ico"));
         Resources[typeof(CheckBox)]=FindResource("SettingsSwitch");
         // Mockup kit .tog: the settings window draws a larger switch than the island does.
-        Resources["SwitchWidth"]=46d;Resources["SwitchHeight"]=26d;Resources["SwitchKnobSize"]=20d;Resources["SwitchKnobPressed"]=23d;
+        Resources["SwitchWidth"]=46d;Resources["SwitchHeight"]=26d;Resources["SwitchKnobSize"]=20d;Resources["SwitchKnobPressed"]=23d;Resources["SwitchRadius"]=new CornerRadius(13);
         // Tile previews show the real tool page; it is inert here because its navigation is never current.
         ToolSettingsPreview.ToolPage=route=>
         {

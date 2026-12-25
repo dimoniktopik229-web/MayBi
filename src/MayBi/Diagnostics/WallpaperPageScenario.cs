@@ -39,7 +39,7 @@ internal sealed class WallpaperPageScenario:IDisposable
             {
                 Directory.CreateDirectory(own);File.Copy(cover,Path.Combine(own,"preview.png"),true);
                 File.WriteAllText(Path.Combine(own,"scene.pkg"),"Made-up scene.");
-                File.WriteAllText(Path.Combine(own,"project.json"),"{\"type\":\"scene\",\"file\":\"scene.json\",\"title\":\"Scene\",\"preview\":\"preview.png\",\"general\":{\"properties\":{\"snow\":{\"text\":\"Снег на картинке\",\"type\":\"bool\",\"value\":true,\"order\":1},\"music\":{\"text\":\"Реагировать на музыку\",\"type\":\"bool\",\"value\":false,\"order\":2}}}}");
+                File.WriteAllText(Path.Combine(own,"project.json"),"{\"type\":\"scene\",\"file\":\"scene.json\",\"title\":\"Scene\",\"preview\":\"preview.png\",\"general\":{\"properties\":{\"snow\":{\"text\":\"Снег на картинке\",\"type\":\"bool\",\"value\":true,\"order\":1},\"music\":{\"text\":\"Реагировать на музыку\",\"type\":\"bool\",\"value\":false,\"order\":2},\"rain\":{\"text\":\"Дождь\",\"type\":\"bool\",\"value\":false,\"order\":3},\"birds\":{\"text\":\"Птицы\",\"type\":\"bool\",\"value\":true,\"order\":4}}}}");
                 entry=WallpaperLibraryService.Import(Path.Combine(own,"project.json"));
                 entry.WorkshopId=(100+i).ToString();
             }
@@ -135,6 +135,7 @@ internal sealed class WallpaperPageScenario:IDisposable
         library.SelectedItem=library.Items.OfType<WallpaperEntry>().First(entry=>entry.Id==scene);await Settle(900);Shot("scene");
         check($"INFO scene: same list {same}, selected {(library.SelectedItem as WallpaperEntry)?.Name}",true);
         Safe("a scene shows its own settings at once",()=>Part<CheckBox>("wallpaper-author:snow").IsVisible);
+        Part<CheckBox>("wallpaper-author:snow").BringIntoView();await Settle(400);Shot("scene-author");
 
         await Tab("workshop");await Settle(900);
         var cards=Part<UniformGrid>("workshop-catalog-cards");

@@ -74,7 +74,7 @@ public sealed partial class SettingsWindow
         void Fit()
         {
             if(panel.ActualWidth<=0)return;
-            foreach(var row in panel.Children.OfType<FrameworkElement>())row.Width=row.Tag is double word&&word+64<=panel.ActualWidth/2?Math.Floor(panel.ActualWidth/2):panel.ActualWidth;
+            foreach(var row in panel.Children.OfType<FrameworkElement>())row.Width=row.Tag is "switch"?Math.Floor(panel.ActualWidth/2):panel.ActualWidth;
         }
         panel.SizeChanged+=(_,args)=>{if(args.WidthChanged)Fit();};panel.Loaded+=(_,_)=>Fit();
         return panel;
@@ -94,9 +94,9 @@ public sealed partial class SettingsWindow
         switch(property.Type)
         {
             case "bool":
-                // Mockup mk60-panel: a small switch with its words beside it, two to a line; long words take the whole line.
+                // Mockup mk60-panel: a small switch with its words beside it, two to a line; long words wrap under themselves.
                 var check=new CheckBox{IsChecked=value.ValueKind==JsonValueKind.True,MinHeight=0,Margin=new(-14,0,8,0),VerticalAlignment=VerticalAlignment.Center};
-                check.Resources["SwitchWidth"]=28d;check.Resources["SwitchHeight"]=16d;check.Resources["SwitchKnobSize"]=11d;check.Resources["SwitchKnobPressed"]=13d;
+                check.Resources["SwitchWidth"]=32d;check.Resources["SwitchHeight"]=18d;check.Resources["SwitchKnobSize"]=12d;check.Resources["SwitchKnobPressed"]=14d;check.Resources["SwitchRadius"]=new CornerRadius(9);
                 Name(check);
                 check.Checked+=(_,_)=>setValue(JsonSerializer.SerializeToElement(true));
                 check.Unchecked+=(_,_)=>setValue(JsonSerializer.SerializeToElement(false));
@@ -104,10 +104,7 @@ public sealed partial class SettingsWindow
                 words.MouseLeftButtonUp+=(_,_)=>check.IsChecked=check.IsChecked!=true;
                 var line=new DockPanel{Margin=new(0,0,8,0)};DockPanel.SetDock(check,Dock.Left);line.Children.Add(check);line.Children.Add(words);
                 row.Children.Add(line);
-                // Two to a line only while the words stand in one piece beside the switch.
-                var whole=new TextBlock{Text=words.Text,FontSize=words.FontSize,FontFamily=words.FontFamily,FontWeight=words.FontWeight};
-                whole.Measure(new(double.PositiveInfinity,double.PositiveInfinity));
-                row.Tag=whole.DesiredSize.Width;
+                row.Tag="switch";
                 break;
             case "slider":
                 var slider=new Slider{Minimum=property.Minimum,Maximum=property.Maximum,Margin=new(0,4,0,3)};

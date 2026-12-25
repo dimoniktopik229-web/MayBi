@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MayBi" xmlns:sys="clr-namespace:System;assembly=System.Runtime">
   <sys:Double x:Key="SwitchWidth">40</sys:Double><sys:Double x:Key="SwitchHeight">22</sys:Double><sys:Double x:Key="SwitchKnobSize">16</sys:Double><sys:Double x:Key="SwitchKnobPressed">19</sys:Double>
+  <!-- Half the track height: a larger radius on a small track draws an ellipse. --><CornerRadius x:Key="SwitchRadius">11</CornerRadius>
   <SolidColorBrush x:Key="Accent" Color="#FFFFFF"/>
   <SolidColorBrush x:Key="AccentText" Color="#111317"/><SolidColorBrush x:Key="CheckedFill" Color="#ECEDEF"/><SolidColorBrush x:Key="CheckedText" Color="#16171B"/>
   <SolidColorBrush x:Key="SwitchKnob" Color="#E6E7EB"/><SolidColorBrush x:Key="TrackFill" Color="#48484A"/>
@@ -124,7 +125,7 @@
       <Border x:Name="RowPlate" Tag="MayFinderPreserve" Margin="-8,0" CornerRadius="10" Background="{DynamicResource SettingsRowHover}" Opacity="0" IsHitTestVisible="False"/>
       <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <ContentPresenter VerticalAlignment="Center" Margin="0,0,14,0"/>
-        <Border x:Name="Track" Tag="MayFinderPreserve" Grid.Column="1" Width="{DynamicResource SwitchWidth}" Height="{DynamicResource SwitchHeight}" CornerRadius="13" Background="{DynamicResource TrackFill}" BorderBrush="{DynamicResource SettingsSwitchLine}" BorderThickness="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+        <Border x:Name="Track" Tag="MayFinderPreserve" Grid.Column="1" Width="{DynamicResource SwitchWidth}" Height="{DynamicResource SwitchHeight}" CornerRadius="{DynamicResource SwitchRadius}" Background="{DynamicResource TrackFill}" BorderBrush="{DynamicResource SettingsSwitchLine}" BorderThickness="1" HorizontalAlignment="Right" VerticalAlignment="Center">
           <Grid>
             <Border x:Name="Knob" Width="{DynamicResource SwitchKnobSize}" Height="{DynamicResource SwitchKnobSize}" CornerRadius="10" Background="{DynamicResource SwitchKnob}" BorderBrush="{DynamicResource SettingsKnobLine}" BorderThickness="0.5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,0">
               <Path x:Name="KnobTick" Data="M0,3 L2.6,5.6 7.4,0.6" Width="7" Height="5.5" Stretch="Uniform" Stroke="{DynamicResource CheckedFill}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Hidden"/>
