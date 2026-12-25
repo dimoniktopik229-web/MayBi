@@ -90,7 +90,7 @@ public sealed partial class SettingsWindow
                 remove.Content=Icons.Create("x",10,SettingsTheme.Quiet);
                 remove.Padding=new(4,0,2,0);remove.BorderThickness=new(0);remove.Background=Brushes.Transparent;remove.MinHeight=0;
                 AutomationProperties.SetName(remove,Localization.Text(removeLabel)+": "+name);
-                var chip=new Border{CornerRadius=new(12),Padding=new(10,3,4,4),Margin=new(0,0,6,6),Background=SettingsTheme.IconSurface,BorderBrush=SettingsTheme.Line,BorderThickness=new(.7),
+                var chip=new Border{CornerRadius=new(12),Padding=new(10,3,4,4),Margin=new(0,0,6,6),Background=Brushes.Transparent,BorderBrush=SettingsTheme.Line,BorderThickness=new(.7),
                     Child=new StackPanel{Orientation=Orientation.Horizontal,Children={UI.Caption(ProgramName(name),12,SettingsTheme.Bone),remove}},VerticalAlignment=VerticalAlignment.Center};
                 host.Children.Add(chip);
             }

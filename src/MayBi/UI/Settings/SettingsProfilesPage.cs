@@ -121,7 +121,7 @@ public sealed partial class SettingsWindow
             body.Children.Add(line);
         }
 
-        var foot=new Grid{Height=34,Margin=new(0,12,0,0)};
+        var foot=new Grid{MinHeight=34,Margin=new(0,12,0,0)};
         if(on)
         {
             var state=UI.Text("\u25CF "+Localization.Text("On¦profile"),12.5,UI.Brush("#4ADE80"));state.FontWeight=FontWeights.SemiBold;state.VerticalAlignment=VerticalAlignment.Center;
