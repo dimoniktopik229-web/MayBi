@@ -89,7 +89,7 @@ internal static class ContextMenuMaterial
         private bool IsOpen=>menu is ContextMenu context?context.IsOpen:((MenuItem)menu).IsSubmenuOpen;
         private Palette? CustomPalette=>menu.GetValue(PaletteProperty) as Palette;
         private bool Dock=>GetDock(menu);
-        private int CornerRadius=>Dock||GlassStyle?16:Radius;
+        private int CornerRadius=>Dock?(int)((menu.TryFindResource("DockMenuRounding") as double?)??16):GlassStyle?16:Radius;
         private bool GlassStyle=>!Accessibility.HighContrast&&(GetPreviewStyle(menu)??App.Current?.Settings?.ContextMenuStyle)=="Glass";
         private FrameworkElement? Surface=>menu is ContextMenu?menu:(menu.Template?.FindName("PART_Popup",menu) as Popup)?.Child as FrameworkElement;
         internal State(Control menu)

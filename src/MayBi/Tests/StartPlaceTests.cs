@@ -59,6 +59,15 @@ internal static class StartPlaceTests
             var alone=StartDockLayout.Place(new(0,0,1920,1040),1,null,"Bottom");
             Assert(Math.Abs(alone.Pane.X+alone.Pane.Width/2-960)<.01&&alone.Pane.Bottom<1040,"Without a dock on screen Start has no place.");
         });
+        test("Long names of pinned apps open in their place or take two lines",()=>
+        {
+            static double Wide(string text)=>text.Length*7;
+            Assert(StartPinnedName.Fold("Steam",Wide,70)==1&&StartPinnedName.Fold("Visual Studio Code",Wide,95)==2&&StartPinnedName.Fold("Калькулятор",Wide,70)>2,"The lines of a name are counted wrong.");
+            Assert(StartPinnedName.Place(200,100,400)==150&&StartPinnedName.Place(30,100,400)==0&&StartPinnedName.Place(380,100,400)==300,"An open name leaves its row.");
+            var s=new Settings{StartNameLines="Three"};s.Normalize();Assert(s.StartNameLines=="One"&&StartPinnedName.Extra(s)==0,"One line is not the default.");
+            s.StartNameLines="Two";Assert(StartPinnedName.Extra(s)==StartPinnedName.Line,"Two lines have no room over the dock.");
+            Assert(CornerStartVisual.Preferred(s).Height==CornerStartVisual.Preferred(new Settings()).Height+StartPinnedName.Line,"Two lines have no room in the corner.");
+        });
         test("Start search marks the found letters and shortens long places",()=>
         {
             string Marked(string text,string query)=>string.Concat(CornerStartWindow.Split(text,query).Select(p=>p.Found?"["+p.Text+"]":p.Text));
@@ -66,6 +75,6 @@ internal static class StartPlaceTests
             Assert(Marked("Chrome","xyz")=="Chrome"&&Marked("","a")=="","Marks appeared without a match.");
             Assert(CornerStartWindow.ShortPlace(@"C:\Users\Me\Pictures\Holiday\sea.jpg")=="Pictures › Holiday","The place is not short: "+CornerStartWindow.ShortPlace(@"C:\Users\Me\Pictures\Holiday\sea.jpg"));
         });
-        test("Start place travels with profiles and resets with Start",()=>SettingPathTests.Follow((nameof(Settings.StartPlace),"Dock")));
+        test("Start place travels with profiles and resets with Start",()=>SettingPathTests.Follow((nameof(Settings.StartPlace),"Dock"),(nameof(Settings.StartNameLines),"Two")));
     }
 }

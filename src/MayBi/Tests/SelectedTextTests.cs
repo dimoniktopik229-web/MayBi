@@ -25,6 +25,19 @@ internal static class SelectedTextTests
     internal static void Run(Action<string, Action> test)
     {
         static void Assert(bool value, string reason) { if (!value) throw new Exception(reason); }
+        test("Selected text: the buttons stand over the text, the translation under it, both on the same display", () =>
+        {
+            var screen = new Rectangle(-1920, 0, 1920, 1080); var bar = new Size(480, 46); var card = new Size(560, 130);
+            var first = new Rectangle(-1200, 400, 300, 20); var last = new Rectangle(-1400, 430, 80, 20);
+            var above = SelectedTextBar.Place(first, last, bar, false, screen, 12); var below = SelectedTextBar.Place(first, last, card, true, screen, 18);
+            Assert(above.Y + bar.Height == first.Top - 12 && above.X == first.Left + (first.Width - bar.Width) / 2, "The buttons are not over the first line.");
+            Assert(below.Y == last.Bottom + 18, "The translation is not under the last line.");
+            var top = new Rectangle(-1900, 10, 40, 20); var bottom = new Rectangle(-60, 1050, 50, 20);
+            Assert(SelectedTextBar.Place(top, top, bar, false, screen, 12).Y == top.Bottom + 12, "At the top of the display the buttons do not go under the text.");
+            Assert(SelectedTextBar.Place(bottom, bottom, card, true, screen, 18).Y == bottom.Top - 18 - card.Height, "At the bottom the translation does not go over the text.");
+            foreach (var line in new[] { first, top, bottom }) foreach (var size in new[] { bar, card }) foreach (bool under in new[] { false, true })
+                Assert(screen.Contains(new Rectangle(SelectedTextBar.Place(line, line, size, under, screen, 12), size)), "A pane left the display.");
+        });
         test("Selected text: off by default, resettable, and unknown to older backups", () =>
         {
             Assert(!new Settings().SelectedTextEnabled && !FactoryDefaults.Create().SelectedTextEnabled, "It reads other programs before the person turned it on.");

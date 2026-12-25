@@ -372,6 +372,8 @@ internal static class MayDockDiagnostics
             s.ReduceMotion=true;app.ChangeSettings();
             s.MayDockEdge="Left";app.ChangeSettings();await Task.Delay(150);
             check("Vertical dock reflows on a different edge without deleting pinned items",dock.DesiredPixels.Height>dock.DesiredPixels.Width&&dock.TileCount==6);
+            dock.UpdateLayout();var upright=dock.DiagnosticIconLine();
+            check($"Vertical dock keeps every icon on one line with more room at the edge ({upright.Spread:0.##}, {upright.Inner:0.#}, {upright.Outer:0.#})",upright.Spread<.6&&upright.Outer>upright.Inner);
             StartVisualDiagnostics.Save(dock,Path.Combine(directory,"maydock-vertical.png"));
             await DockPanelOptionsDiagnostics.Run(app,manager,directory,check);
             var settings=new SettingsWindow(app){ShowActivated=false};settings.Show();

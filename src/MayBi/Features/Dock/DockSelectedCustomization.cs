@@ -52,13 +52,14 @@ internal static class DockAppearancePolicy
         frame.HorizontalAlignment=horizontal?value.Alignment switch{"Leading"=>System.Windows.HorizontalAlignment.Left,"Trailing"=>System.Windows.HorizontalAlignment.Right,_=>System.Windows.HorizontalAlignment.Center}:System.Windows.HorizontalAlignment.Center;
         frame.VerticalAlignment=!horizontal?value.Alignment switch{"Leading"=>System.Windows.VerticalAlignment.Top,"Trailing"=>System.Windows.VerticalAlignment.Bottom,_=>System.Windows.VerticalAlignment.Center}:System.Windows.VerticalAlignment.Center;
     }
-    internal static void FolderArtwork(System.Windows.Controls.Border frame,string style,double size)
+    internal static void FolderArtwork(System.Windows.Controls.Border frame,string style,double size,bool tile=false)
     {
-        if(style=="Glyph"){frame.Child=Icons.Create("folder",size*.82,MayFinderAppearance.Ink);return;}
+        if(tile){frame.Background=DockTileLook.Plate;frame.Child=null;}double part=tile?.82:1;
+        if(style=="Glyph"){frame.Child=Icons.Create("folder",size*.82*part,MayFinderAppearance.Ink);return;}
         var grid=new System.Windows.Controls.Grid{Width=size,Height=size};
         for(int i=0;i<3;i++)
         {
-            var layer=Icons.Create("folder",size*.72,MayFinderAppearance.Ink);
+            var layer=Icons.Create("folder",size*.72*part,MayFinderAppearance.Ink);
             layer.HorizontalAlignment=System.Windows.HorizontalAlignment.Center;layer.VerticalAlignment=System.Windows.VerticalAlignment.Center;
             layer.RenderTransform=new TranslateTransform((i-1)*size*.12,(i-1)*size*.10);layer.Opacity=.60+i*.2;grid.Children.Add(layer);
         }

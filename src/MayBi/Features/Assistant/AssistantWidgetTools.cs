@@ -45,7 +45,7 @@ internal sealed partial class AssistantRuntime
             new AssistantTool("naby_navigate_widget","Open an enabled MayBi widget page, or move to the next/previous page. Only changes the visible page; never starts a timer, recording, playback, app or computer action.",JsonSerializer.SerializeToElement(new{type="object",properties=new{page=new{type="string",@enum=app.AssistantWidgetPageIds()}},required=new[]{"page"},additionalProperties=false}))};
     }
     private IReadOnlyList<AssistantTool> ChatWidgetTools(AssistantProvider provider)
-    {var tools=provider.Backend=="Hermes"?Array.Empty<AssistantTool>():WidgetTools();provider.Tools=tools.Count>0;return tools;}
+    {var tools=provider.Backend=="Hermes"?Array.Empty<AssistantTool>():WidgetTools().Concat(SettingsTools()).ToArray();provider.Tools=tools.Length>0;return tools;}
     internal async Task<string> ExecuteWidgetTool(AssistantCall call,CancellationToken token)
     {
         if(!app.Dispatcher.CheckAccess())return await app.Dispatcher.InvokeAsync(()=>ExecuteWidgetTool(call,token),System.Windows.Threading.DispatcherPriority.Normal,token).Task.Unwrap();
@@ -63,7 +63,7 @@ internal sealed partial class AssistantRuntime
     }
     private async Task RealtimeWidgetTool(IAssistantVoice session,AssistantCall call)
     {
-        try{if(!ReferenceEquals(voice,session))return;var token=session.CallToken(call.Id);string result=await ExecuteWidgetTool(call,token);if(!ReferenceEquals(voice,session))return;await session.SendToolResult(call,result,token);}
+        try{if(!ReferenceEquals(voice,session))return;var token=session.CallToken(call.Id);string result=await ExecuteChatTool(call,token);if(!ReferenceEquals(voice,session))return;await session.SendToolResult(call,result,token);}
         catch(OperationCanceledException){}
         catch(Exception){if(ReferenceEquals(voice,session)){Status="Widget navigation could not return its result. Check the visible page before retrying.";Notify();}}
     }

@@ -79,7 +79,7 @@ internal static class SelfTests
         StartPlaceTests.Run(Test);
         MayDockCategorizationTests.Run(Test);
         WindowsShellTests.Run(Test);
-        RunDialogTests.Run(Test);
+        RunDialogTests.Run(Test);TrayMenuTests.Run(Test);
         SettingsStylerTests.Run(Test);
         MayFinderHideTests.Run(Test);
         ForegroundGameTests.Run(Test);
@@ -121,7 +121,7 @@ internal static class SelfTests
         AssistantVoiceTests.Run(Test);
         AssistantSpeechRemovalTests.Run(Test);
         UxCompletionTests.Run(Test);
-        AssistantCoreTests.Run(Test);
+        AssistantCoreTests.Run(Test);AssistantHistoryTests.Run(Test);
         AssistantCaptureTests.Run(Test);
         Stage5Tests.Run((name,pass)=>Test("Stage5: "+name,()=>Assert(pass)));
         InteractionFeatureTests.Run((name,pass)=>Test(name,()=>Assert(pass)));

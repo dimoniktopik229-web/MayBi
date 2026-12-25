@@ -38,7 +38,7 @@ public sealed partial class Settings
     public bool StartPhoneWindowsSettings {get;set;}=true;
     internal void NormalizeStartMenu()
     {
-        NormalizeStartContent();StartPlace=StartDockLayout.Normalize(StartPlace);
+        NormalizeStartContent();StartPlace=StartDockLayout.Normalize(StartPlace);StartNameLines=StartPinnedName.Normalize(StartNameLines);
         StartSectionOrder=StartSections.Join(StartSections.Parse(StartSectionOrder));
         NormalizeStartBackground();
         StartMenuIconStyle=CornerStartIcon.Normalize(StartMenuIconStyle);
@@ -66,7 +66,8 @@ internal static class CornerStartLayout
     // The standard height leaves this much free under one row of readings.
     private const double Spare=7;
     // Two readings stand in a row. The network reading has two lines and sets the height of all rows.
-    internal static double Extra(Settings settings)
+    internal static double Extra(Settings settings)=>Readings(settings)+StartPinnedName.Extra(settings);
+    private static double Readings(Settings settings)
     {
         if(!settings.StartShowMonitoring)return 0;
         int rows=(MayFinderWidgets.StartReadings(settings)+1)/2;
