@@ -66,6 +66,7 @@ internal static class StartPlaceTests
             Assert(StartPinnedName.Place(200,100,400)==150&&StartPinnedName.Place(30,100,400)==0&&StartPinnedName.Place(380,100,400)==300,"An open name leaves its row.");
             var s=new Settings{StartNameLines="Three"};s.Normalize();Assert(s.StartNameLines=="One"&&StartPinnedName.Extra(s)==0,"One line is not the default.");
             s.StartNameLines="Two";Assert(StartPinnedName.Extra(s)==StartPinnedName.Line,"Two lines have no room over the dock.");
+            Assert(CornerStartVisual.Preferred(s).Height==CornerStartVisual.Preferred(new Settings()).Height+StartPinnedName.Line,"Two lines have no room in the corner.");
         });
         test("Start search marks the found letters and shortens long places",()=>
         {

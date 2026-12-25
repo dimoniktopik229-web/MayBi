@@ -23,7 +23,7 @@ internal sealed class StartPinnedName:Grid
     internal static readonly string[] Lines=["One","Two"];
     internal static string Normalize(string? lines)=>lines=="Two"?"Two":"One";
     internal static bool Two(Settings settings)=>settings.StartNameLines=="Two";
-    // Two lines make the row of the pane over the dock taller; the corner scrolls.
+    // Two lines make the row of pinned apps taller, and Start with it, so no card below is cut.
     internal static double Extra(Settings settings)=>Two(settings)&&settings.StartShowPinned?Line:0;
 
     private readonly TextBlock name,whole;
