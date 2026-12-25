@@ -1014,7 +1014,7 @@ internal static class Diagnostics
                 Capture(settings,"settings-appearance");
 
                 OpenSettingsSection("Color & material");
-                bool shapeFits=SettingsControlsFit(SettingsControl<ComboBox>("illustrated-control:islandStyle"));
+                bool shapeFits=SettingsControlsFit(SettingsControl<FrameworkElement>("illustrated-control:islandStyle"));
                 var blackGlass=SettingsControl<Button>("appearance-row:blackGlass");
                 string help=AutomationProperties.GetHelpText(blackGlass);
                 Check("Appearance switches have visible concrete explanations",
