@@ -77,10 +77,10 @@ internal sealed partial class StartCompanionPanel:StableWindow
         if(notificationsOnly&&readAll==null)
         {
             // The words sit where the close button was: the panel closes with a press beside it or Escape.
-            readAll=StartCards.Plain(Localization.Text("Mark all as read"),()=>{app.Notifications.MarkAllRead();RenderNotificationsPreservingView();},StartCards.Text(Localization.Text("Mark all as read"),14,StartCards.Accent(),FontWeights.SemiBold),10);
+            readAll=StartCards.Plain(Localization.Text("Mark all as read"),()=>{app.Notifications.MarkAllRead();RenderNotificationsPreservingView();},StartCards.Text(Localization.Text("Mark all as read"),14,StartCards.AccentInk(MayFinderAppearance.Live),FontWeights.SemiBold),10);
             readAll.Padding=new(8,4,8,4);readAll.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(readAll,1);heading.Children.Add(readAll);MayFinderAppearance.Preserve(readAll);
         }
-        if(readAll?.Content is TextBlock words){words.Text=Localization.Text("Mark all as read");words.Foreground=StartCards.Accent();}
+        if(readAll?.Content is TextBlock words){words.Text=Localization.Text("Mark all as read");words.Foreground=StartCards.AccentInk(MayFinderAppearance.Live);}
         heading.Visibility=phoneOnly?Visibility.Collapsed:Visibility.Visible;
         phoneHeader.Visibility=phoneOnly?Visibility.Visible:Visibility.Collapsed;
         Width=DesiredPanelWidth;

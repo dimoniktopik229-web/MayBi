@@ -9,6 +9,11 @@ internal static class StartPlaceTests
     internal static void Run(Action<string,Action> test)
     {
         static void Assert(bool ok,string reason){if(!ok)throw new Exception(reason);}
+        test("Accent words on the light look are dark enough to read, and a dark accent stays as it is",()=>
+        {
+            var lime=StartCards.Readable(System.Windows.Media.Color.FromRgb(0xC7,0xFF,0x91));Assert(lime.G<140&&lime.G>lime.R&&lime.R>lime.B,"Lime words are "+lime+".");
+            var blue=System.Windows.Media.Color.FromRgb(0x1F,0x3A,0x8A);Assert(StartCards.Readable(blue)==blue,"A dark accent was changed.");
+        });
         test("Start opens in the corner unless the dock is chosen and there",()=>
         {
             var s=new Settings();s.Normalize();Assert(s.StartPlace=="Corner"&&!StartDockLayout.Active(s),"The corner is not the default place.");

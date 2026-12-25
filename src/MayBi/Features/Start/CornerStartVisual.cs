@@ -143,7 +143,7 @@ internal static class CornerStartVisual
     internal static void DressSearch(Border pill,TextBox search,MayFinderAppearance.Palette palette)
     {
         pill.Background=StartCards.Chip(palette);pill.BorderBrush=StartCards.Accent();pill.BorderThickness=new(Accessibility.HighContrast?2:1.5);
-        search.CaretBrush=StartCards.Accent();search.Foreground=palette.Ink;MayFinderAppearance.Preserve(pill);
+        search.CaretBrush=StartCards.AccentInk(palette);search.Foreground=palette.Ink;MayFinderAppearance.Preserve(pill);
         foreach(var text in Texts(pill))text.Foreground=StartCards.Muted(palette);
         static IEnumerable<TextBlock> Texts(DependencyObject parent)
         {
@@ -175,7 +175,7 @@ internal static class CornerStartVisual
             bool selected=UI.Identity(button)==(favorites?"Pinned apps":"Start home");
             button.Background=selected?Accessibility.HighContrast?SystemColors.HighlightBrush:StartCards.Raised(palette):Brushes.Transparent;
             button.BorderThickness=new(0);
-            if(button.Content is Border {Tag:"StartLineIcon"} icon)icon.Background=!selected?StartCards.Muted(palette):Accessibility.HighContrast?SystemColors.HighlightTextBrush:StartCards.Accent(settings);
+            if(button.Content is Border {Tag:"StartLineIcon"} icon)icon.Background=!selected?StartCards.Muted(palette):Accessibility.HighContrast?SystemColors.HighlightTextBrush:StartCards.AccentInk(palette,settings);
         }
     }
 

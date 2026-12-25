@@ -18,6 +18,21 @@ internal static class StartCards
     internal static FontFamily Font=>MayDockMenuLook.CardFont;
 
     internal static SolidColorBrush Accent(Settings? settings=null)=>Accessibility.HighContrast?SystemColors.HighlightBrush:ThemePalette.LiveAccentBrush(ThemeSurface.Start,settings);
+    // Words and thin lines in the accent colour. On the light look a pale accent is taken darker until it can be read.
+    internal static SolidColorBrush AccentInk(MayFinderAppearance.Palette palette,Settings? settings=null)
+    {
+        var accent=Accent(settings);if(!palette.Light||Accessibility.HighContrast)return accent;
+        var ink=new SolidColorBrush(Readable(accent.Color));ink.Freeze();return ink;
+    }
+    internal static Color Readable(Color color)
+    {
+        static double Part(byte value){double part=value/255d;return part<=.04045?part/12.92:Math.Pow((part+.055)/1.055,2.4);}
+        static double Light(Color color)=>.2126*Part(color.R)+.7152*Part(color.G)+.0722*Part(color.B);
+        // 4.5 to 1 against the grey of a chosen row, about #E3E4E6.
+        double limit=(Light(Color.FromRgb(0xE3,0xE4,0xE6))+.05)/4.5-.05;
+        for(double part=1;part>0;part-=.02){var ink=Color.FromRgb((byte)(color.R*part),(byte)(color.G*part),(byte)(color.B*part));if(Light(ink)<=limit)return ink;}
+        return Colors.Black;
+    }
     internal static Brush OnAccent(Settings? settings=null)=>Accessibility.HighContrast?SystemColors.HighlightTextBrush:UI.ContrastText(Accent(settings).Color.ToString());
     internal static Brush Fill(MayFinderAppearance.Palette palette)=>Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush(palette.Light?"#0F1B2430":"#12FFFFFF");
     internal static Brush Raised(MayFinderAppearance.Palette palette)=>Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush(palette.Light?"#1A1B2430":"#24FFFFFF");
