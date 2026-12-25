@@ -41,6 +41,16 @@ internal static class SettingsOrganizationTests
             var ids=SettingsWindow.SidebarDestinations();
             Assert(ids.Order().SequenceEqual(SettingsWindow.AuditCategories.Select(c=>c.Id).Order()));
         });
+        test("A sandbox design replaces the saved one in a single step and leaves no scraps",()=>
+        {
+            string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"MayBiSandbox-"+Guid.NewGuid().ToString("N")),file=System.IO.Path.Combine(folder,"design.json");
+            try
+            {
+                new SandboxDesign{Angle=10}.Store(file);new SandboxDesign{Angle=20}.Store(file);
+                Assert(SandboxDesign.Load(file).Angle==20&&System.IO.Directory.GetFiles(folder).Length==1);
+            }
+            finally{System.IO.Directory.Delete(folder,true);}
+        });
         test("Sandbox designs clean up odd values and export a picture of the asked size",()=>
         {
             var odd=SandboxDesign.Normalize(new SandboxDesign{Background="Video",Colors=["#zzz"],Angle=900,Vignette=-5,Effect="Lava",Shapes=[new SandboxShape{Kind="Star"}]});

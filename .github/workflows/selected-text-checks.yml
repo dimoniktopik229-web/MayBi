@@ -7,6 +7,7 @@ on:
       - 'src/MayBi/Features/SelectedText/**'
       - 'tools/SelectedTextTests/**'
       - '.github/workflows/selected-text-checks.yml'
+  # Also by hand, to look at the combined build.
   workflow_dispatch:
 
 concurrency:

@@ -8,6 +8,8 @@ on:
       - 'src/MayBi/Diagnostics/WeatherPreviewDiagnostics.cs'
       - 'src/MayBi/Diagnostics/DesktopEffectsDiagnostics.cs'
       - '.github/workflows/weather-previews.yml'
+  # Also by hand, to look at the combined build.
+  workflow_dispatch:
 
 concurrency:
   group: weather-previews-${{ github.ref }}

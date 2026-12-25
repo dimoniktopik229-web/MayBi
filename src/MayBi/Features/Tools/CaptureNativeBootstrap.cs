@@ -99,28 +99,51 @@ internal static class CaptureNativeBootstrap
             int at = Array.IndexOf(arguments, "--diagnostics");
             root = at >= 0 && at + 1 < arguments.Length ? Path.GetFullPath(arguments[at + 1]) : Path.Combine(Path.GetTempPath(), "MayBi", "CaptureDiagnostics");
         }
-        string file = ComponentPath(root, digest, Path.GetTempPath());
+        string file = Extract(ComponentPaths(root, digest, Path.GetTempPath()), bytes, checksum);
         string folder = Path.GetDirectoryName(file)!;
-        Directory.CreateDirectory(folder);
-        if (!MatchesPayload(file, checksum))
-        {
-            string temporary = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".tmp");
-            try
-            {
-                File.WriteAllBytes(temporary, bytes);
-                File.Move(temporary, file, true);
-            }
-            catch (IOException) when (MatchesPayload(file, checksum))
-            {
-                // Another MayBi process published this same component first.
-            }
-            finally { if (File.Exists(temporary)) File.Delete(temporary); }
-        }
         var loaded = context.LoadFromAssemblyPath(file);
         // Other builds' extracted copies are obsolete; a copy in use by another running instance stays locked and is skipped.
         try { foreach (string stale in Directory.GetDirectories(Path.GetDirectoryName(folder)!)) if (!string.Equals(Path.GetFileName(stale), digest, StringComparison.OrdinalIgnoreCase)) { try { Directory.Delete(stale, true); } catch { } } }
         catch { }
         return loaded;
+    }
+
+    // Puts the component into the first place that takes it. A data folder moved to another drive by a junction can
+    // accept the new folder and then refuse the file in it; the temporary folder then serves.
+    internal static string Extract(IReadOnlyList<string> files, byte[] bytes, byte[] checksum)
+    {
+        Exception? refused = null;
+        foreach (string file in files)
+        {
+            try { Publish(file, bytes, checksum); return file; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { refused ??= error; }
+        }
+        throw new IOException("The screen recording component could not be saved.", refused);
+    }
+
+    private static void Publish(string file, byte[] bytes, byte[] checksum)
+    {
+        if (MatchesPayload(file, checksum)) return;
+        string folder = Path.GetDirectoryName(file)!;
+        Directory.CreateDirectory(folder);
+        string temporary = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            File.WriteAllBytes(temporary, bytes);
+            File.Move(temporary, file, true);
+        }
+        catch (IOException) when (MatchesPayload(file, checksum))
+        {
+            // Another MayBi process published this same component first.
+        }
+        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+
+    // Every place the component may live in, the preferred one first.
+    internal static string[] ComponentPaths(string root, string digest, string tempRoot)
+    {
+        string preferred = ComponentPath(root, digest, tempRoot), temporary = Path.Combine(tempRoot, "MayBiCapture", digest, FileName);
+        return temporary == preferred || temporary.Length > MaximumLoadPathLength ? [preferred] : [preferred, temporary];
     }
 
     internal static string ComponentPath(string root, string digest, string tempRoot)

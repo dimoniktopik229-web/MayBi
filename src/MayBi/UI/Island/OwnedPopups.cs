@@ -48,8 +48,39 @@ internal static class OwnedPopupPolicy
     }
 }
 
+// Another program's small popup (a messenger's note, an updater's question) can take the focus by itself.
+// That is not the person leaving the panel, so the panel stays; a click elsewhere still closes it.
+internal static class FocusTheftPolicy
+{
+    private const int Caption=0x00C00000,MinimizeBox=0x00020000,ToolWindow=0x80,NoActivate=0x08000000;
+    internal static bool Popup(int style,int extended,bool owned,double width,double height,double screenWidth,double screenHeight)=>
+        width>0&&height>0&&width*height<screenWidth*screenHeight/3&&
+        ((extended&(ToolWindow|NoActivate))!=0||owned||(style&Caption)!=Caption||(style&MinimizeBox)==0);
+
+    internal static bool Stolen()
+    {
+        // A mouse press, Alt, Win, Tab or Escape held right now means the person moved on.
+        foreach(int key in new[]{1,2,4,0x12,0x5B,0x5C,0x09,0x1B})if((GetAsyncKeyState(key)&0x8000)!=0)return false;
+        var window=Native.GetForegroundWindow();
+        if(window==IntPtr.Zero||!Native.IsExternalWindow(window)||ShellSurface(window)||!Native.GetWindowRect(window,out var rect))return false;
+        var screen=System.Windows.Forms.Screen.FromHandle(window).Bounds;
+        return Popup(Native.GetWindowLong(window,-16),Native.GetWindowLong(window,-20),GetWindow(window,4)!=IntPtr.Zero,
+            rect.Right-rect.Left,rect.Bottom-rect.Top,screen.Width,screen.Height);
+    }
+    // Start, search, Task View and notifications open only when the person asks for them, often after the key is released.
+    internal static bool ShellType(string type)=>type is "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow" or "MultitaskingViewFrame" or "TaskSwitcherWnd" or "ForegroundStaging";
+    private static bool ShellSurface(IntPtr window)
+    {
+        var name=new System.Text.StringBuilder(64);GetClassName(window,name,name.Capacity);return ShellType(name.ToString());
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)] private static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int count);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window,uint relation);
+}
+
 public sealed partial class OverlayWindow
 {
+    private void FocusLeft(){if(!FocusTheftPolicy.Stolen())DismissMediaOrCollapse();}
     private bool NativePopupOpen=>sessions.IsDropDownOpen || quickMenu?.IsOpen==true || audioMenu?.IsOpen==true || quickAccessHost?.SettingsMenuOpen==true || MinimalWidgets.MenuOpen(this) || LyricsSourcesControl.MenuOpen ||
         OwnedPopupPolicy.FocusInDropdown(Keyboard.FocusedElement as DependencyObject,this) || OwnedPopupPolicy.FocusInDropdown(Mouse.Captured as DependencyObject,this);
     private bool OwnedPopupOpen=>NativePopupOpen || OwnedPopupPolicy.CaptureOwnedBy(this);
@@ -68,6 +99,12 @@ internal static class OwnedPopupTests
         test("Popup content resolves to its placement owner",OwnedPopupPolicy.OwnedBy(popupChild,owner));
         var stray=new Border();var strayPopup=new Popup{Child=stray,PlacementTarget=other};
         test("Popup content placed on another window is not owned",!OwnedPopupPolicy.OwnedBy(stray,owner));
+        test("Another program's small popup does not close the panel",
+            FocusTheftPolicy.Popup(unchecked((int)0x80000000),0x88,false,360,120,2560,1440) && FocusTheftPolicy.Popup(0x00C80000,0,true,480,240,2560,1440) && FocusTheftPolicy.Popup(0x00C80000,0,false,480,240,2560,1440));
+        test("An app window, a full screen game and Start still close the panel",
+            !FocusTheftPolicy.Popup(0x00CF0000,0,false,800,600,2560,1440) && !FocusTheftPolicy.Popup(unchecked((int)0x80000000),8,false,2560,1440,2560,1440) && FocusTheftPolicy.ShellType("Windows.UI.Core.CoreWindow") && !FocusTheftPolicy.ShellType("Chrome_WidgetWin_1"));
+        test("The desktop menu renews its mouse hook only when it missed the mouse",
+            DesktopContextMenuHost.NeedsRenewal(true,false,true,false) && DesktopContextMenuHost.NeedsRenewal(false,false,false,false) && !DesktopContextMenuHost.NeedsRenewal(true,true,true,false) && !DesktopContextMenuHost.NeedsRenewal(true,false,false,false) && !DesktopContextMenuHost.NeedsRenewal(true,false,true,true));
         test("Unparented elements are not owned",!OwnedPopupPolicy.OwnedBy(new Border(),owner) && !OwnedPopupPolicy.OwnedBy(null,owner));
         var selectorItem=new ComboBoxItem{Content=new TextBlock{Text="Synthetic choice"}};
         box.Items.Add(selectorItem);
