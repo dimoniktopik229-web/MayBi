@@ -181,6 +181,25 @@ internal static class AssistantIslandDiagnostics
         var emptyConnection=Field<Expander>(providerEditor,"connectionEditor");var emptyProvider=Field<ComboBox>(providerEditor,"chatProvider");
         check($"First-run AI settings hide empty connection fields until a provider is added (providers={ai.Options.Providers.Count}, visibility={emptyConnection.Visibility}, enabled={emptyProvider.IsEnabled})",emptyConnection.Visibility==Visibility.Collapsed && !emptyProvider.IsEnabled);
         settings.Close();
+        // Kept conversations and changes to the settings draft, through the same calls as the settings card and the chat.
+        ai.Clear();ai.History.Clear();ai.Conversation.Record("user","Обои под осенний вечер");ai.Conversation.Record("assistant","Попробуйте тёплые цвета.");ai.Clear();
+        var keptRow=ai.History.List("тёплые").Single();
+        check("A cleared chat stays in the history",ai.Conversation.Messages.Count==0 && keptRow is {Title:"Обои под осенний вечер",Count:2,Voice:false});
+        bool openedAgain=ai.OpenConversation(keptRow.Id);await Task.Delay(500);
+        check("A kept conversation opens in the chat with its messages",openedAgain && island.AssistantOpen && ai.Conversation.Messages.Count==2 && Diagnostics.Descendants(view).OfType<TextBlock>().Any(t=>t.Text=="Обои под осенний вечер"));Capture("island-ai-history-opened");
+        ai.Conversation.Record("user","А теперь зимний");check("An opened conversation continues in its own row",ai.History.List().Single() is {Count:3});
+        ai.SetKeepConversations(false);ai.Conversation.Record("user","Не сохранять");check("Nothing new is kept when keeping is off, and the old text stays",ai.History.List().Single().Count==3);ai.SetKeepConversations(true);
+        ai.History.Delete(keptRow.Id);check("A deleted conversation cannot be opened",!ai.History.Any && !ai.OpenConversation(keptRow.Id));ai.Clear();
+        bool aiEnabled=ai.Options.Enabled;ai.Options.Enabled=true;
+        check("Settings tools are off until allowed",ai.SettingsTools().Count==0);ai.SetMayChangeSettings(true);
+        check("Allowed settings tools stay inside May Ai and never reach other programs",ai.SettingsTools().Count==2 && ai.WidgetTools().All(t=>!t.Name.StartsWith("maybi_")));
+        double liveWidth=app.Settings.Width,askedWidth=liveWidth>300?240:360;string answer=app.ChangeSettingForAssistant("Width",System.Text.Json.JsonSerializer.SerializeToElement(askedWidth));await Task.Delay(300);
+        settings=app.Windows.OfType<SettingsWindow>().Single();
+        check("May Ai changes only the draft and leaves applying to the person",answer.Contains("\"applied\":false") && settings.AssistantDraft.Width==askedWidth && app.Settings.Width==liveWidth && Field<bool>(settings,"draftPending") && Field<Button>(settings,"applyDraft").IsEnabled);
+        check("A setting outside the list is refused",app.ChangeSettingForAssistant("StartEverythingPath",System.Text.Json.JsonSerializer.SerializeToElement("x")).Contains("\"ok\":false") && !settings.AssistantDraft.StartEverythingPath.Equals("x"));
+        settings.UpdateLayout();var draftShot=new RenderTargetBitmap((int)settings.ActualWidth,(int)settings.ActualHeight,96,96,PixelFormats.Pbgra32);draftShot.Render(settings);
+        var draftPng=new PngBitmapEncoder();draftPng.Frames.Add(BitmapFrame.Create(draftShot));using(var draftFile=File.Create(Path.Combine(directory,"settings-ai-draft.png")))draftPng.Save(draftFile);
+        ai.SetMayChangeSettings(false);ai.Options.Enabled=aiEnabled;settings.Close();
         File.WriteAllText(Path.Combine(directory,"capture-notes.txt"),"Actual WPF island render with synthetic conversation. No provider API, credential vault, microphone/speaker, desktop capture or native input used. A shared runtime drives closed character, hover greeting and inline chat. No separate Companion window is created by the tested entry point.");
         void Capture(string name)
         {

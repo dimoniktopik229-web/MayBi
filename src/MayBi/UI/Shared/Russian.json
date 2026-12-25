@@ -11052,5 +11052,9 @@
   "The connection request was sent, but the headphones did not answer. Check that they are on and in range.": "Запрос подключения отправлен, но наушники не ответили. Проверь, что они включены и доступны.",
   "The disconnect request was sent, but the driver still reports a connection.": "Запрос отключения отправлен, но драйвер ещё сообщает о подключении.",
   "The driver did not run the request ({0}). Pairing is kept.": "Драйвер не выполнил запрос ({0}). Сопряжение сохранено.",
-  "Turn on synced lyrics: the panel and the closed island both use this switch.": "Включи текст песни: этот переключатель общий для панели и закрытого острова."
+  "Turn on synced lyrics: the panel and the closed island both use this switch.": "Включи текст песни: этот переключатель общий для панели и закрытого острова.",
+  "New conversation. The previous one is in the history.": "Новый разговор. Прежний остался в истории.",
+  "This conversation is no longer in the history.": "Этого разговора уже нет в истории.",
+  "Conversation opened from the history.": "Разговор открыт из истории.",
+  "May Ai changed the settings draft. Check it and press Apply.": "May Ai изменил черновик настроек. Проверьте и нажмите «Применить»."
 }
