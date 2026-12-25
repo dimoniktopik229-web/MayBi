@@ -358,14 +358,14 @@ public sealed partial class SettingsWindow
             Child=new DockPanel{Children={mark,clock,body}}};
     }
 
-    private Border MiniIsland(double place,string clock="Left",Color? dot=null,bool music=false,string? shape=null,Border? below=null)
+    private Border MiniIsland(double place,string clock="Left",Color? dot=null,bool music=false,string? shape=null,bool wide=false,Border? below=null)
     {
         var s=PreferenceReset.CloneOf(Draft);
-        s.ClosedClockPosition=clock;s.ShowDate=false;s.Width=shape==null?214:228;s.Height=34;s.Radius=16;s.DockEdge="Top";
+        s.ClosedClockPosition=clock;s.ShowDate=false;s.Width=wide?260:shape==null?214:228;s.Height=34;s.Radius=16;s.DockEdge="Top";
         s.ClosedMediaIcon="Artwork";s.ClosedMediaContent="Waveform";
         if(shape!=null){s.AlwaysTucked=false;s.SetIslandShape(shape);}
         else if(s.Preset!="Mac"){s.AlwaysTucked=false;s.SetIslandShape("Drop");}
-        double scale=shape==null?.62:.72,width=s.Width,height=s.Height;
+        double scale=wide?.92:shape==null?.62:.72,width=s.Width,height=s.Height;
         var waves=new List<ActivityVisual>();
         ActivityVisual Wave(double w,double h,bool slender){var wave=new ActivityVisual{Width=w,Height=h,WaveOnly=true,Slender=slender};waves.Add(wave);return wave;}
         var surface=new IslandSurface{IsHitTestVisible=false,SharedMaterial=true,Width=width,Height=height};
@@ -387,6 +387,6 @@ public sealed partial class SettingsWindow
             desk.Children.Add(below);Canvas.SetTop(below,46);
             desk.SizeChanged+=(_,e)=>Canvas.SetLeft(below,Math.Max(0,(e.NewSize.Width-below.Width)/2));
         }
-        return new Border{Child=desk,Height=78,ClipToBounds=true,CornerRadius=new(14),Background=PreviewCardWallpaper,IsHitTestVisible=false};
+        return new Border{Child=desk,Height=wide?96:78,ClipToBounds=true,CornerRadius=new(14),Background=PreviewCardWallpaper,IsHitTestVisible=false};
     }
 }
