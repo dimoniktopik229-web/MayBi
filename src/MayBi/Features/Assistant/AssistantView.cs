@@ -233,7 +233,7 @@ internal sealed partial class AssistantView : UserControl,IDisposable
                 if(!string.IsNullOrWhiteSpace(message.Text))
                 {
                     FrameworkElement words;
-                    if(mine){var said=UI.Text(message.Text,13.5,look.OnAccent);said.FontWeight=FontWeights.Medium;said.LineHeight=20*Accessibility.TextScale;if(picture)said.Margin=new(8,7,8,2);words=said;}
+                    if(mine){var said=UI.Text(message.Text,13.5,picture?look.Ink:look.OnAccent);said.FontWeight=FontWeights.Medium;said.LineHeight=20*Accessibility.TextScale;if(picture)said.Margin=new(8,7,8,2);words=said;}
                     else words=AssistantMarkdown.Render(message.Text,look);
                     body.Children.Add(words);
                 }

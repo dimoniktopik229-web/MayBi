@@ -15,18 +15,18 @@ namespace MayBi;
 internal sealed class AssistantLook
 {
     internal const double Bubble=17,Corner=5,Round=32,Side=15;
-    internal readonly Brush Ink,Muted,Chip,Raised,Line,OnAccent;
+    internal readonly Brush Ink,Muted,Chip,Raised,Line,OnAccent,Tint;
     internal readonly SolidColorBrush Accent,Dots;
     internal AssistantLook(bool island)
     {
         if(!island)
         {
-            var palette=MayFinderAppearance.Live;Ink=palette.Ink;Muted=StartCards.Muted(palette);Chip=StartCards.Chip(palette);Raised=StartCards.Raised(palette);Line=StartCards.Line(palette);
+            var palette=MayFinderAppearance.Live;Ink=palette.Ink;Muted=StartCards.Muted(palette);Chip=StartCards.Chip(palette);Raised=StartCards.Raised(palette);Line=StartCards.Line(palette);Tint=palette.Surface;
             Accent=StartCards.Accent();Dots=StartCards.AccentInk(palette);OnAccent=StartCards.OnAccent();return;
         }
         bool contrast=Accessibility.HighContrast;
         Ink=contrast?SystemColors.WindowTextBrush:Brushes.White;Muted=contrast?SystemColors.WindowTextBrush:UI.Brush("#B4B7BE");
-        Chip=contrast?SystemColors.WindowBrush:UI.Brush("#17FFFFFF");Raised=contrast?SystemColors.WindowBrush:UI.Brush("#1CFFFFFF");Line=contrast?SystemColors.WindowTextBrush:UI.Brush("#12FFFFFF");
+        Chip=contrast?SystemColors.WindowBrush:UI.Brush("#17FFFFFF");Raised=contrast?SystemColors.WindowBrush:UI.Brush("#1CFFFFFF");Line=contrast?SystemColors.WindowTextBrush:UI.Brush("#12FFFFFF");Tint=UI.Brush("#17181C");
         Accent=Dots=contrast?SystemColors.HighlightBrush:ThemePalette.LiveAccentBrush(ThemeSurface.Island);OnAccent=contrast?SystemColors.HighlightTextBrush:UI.ContrastText(Accent.Color.ToString());
     }
 
@@ -58,11 +58,13 @@ internal sealed class AssistantLook
     }
 
     // The person's words stand on the right in the accent, answers on the left beside the pet.
-    internal FrameworkElement Mine(UIElement content,bool picture)=>new Border
+    // A picture lies in a frame of the island's glass (owner, on the plan page), plain words stay in the accent.
+    internal FrameworkElement Mine(UIElement content,bool picture)
     {
-        Child=content,Background=Accent,CornerRadius=new(Bubble,Bubble,Corner,Bubble),Padding=picture?new(6):new(14.5,9,14.5,10),
-        HorizontalAlignment=HorizontalAlignment.Right,Margin=new(46,0,0,12),MaxWidth=picture?320:520
-    };
+        Border bubble=picture?new GlassBubble(Raised,Tint):new Border{Background=Accent};
+        bubble.Child=content;bubble.CornerRadius=new(Bubble,Bubble,Corner,Bubble);bubble.Padding=picture?new(6):new(14.5,9,14.5,10);
+        bubble.HorizontalAlignment=HorizontalAlignment.Right;bubble.Margin=new(46,0,0,12);bubble.MaxWidth=picture?320:520;return bubble;
+    }
     internal Grid Answer(UIElement content,double? width=null)
     {
         var row=new Grid{Margin=new(0,0,20,12),HorizontalAlignment=HorizontalAlignment.Left};row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});row.ColumnDefinitions.Add(new());

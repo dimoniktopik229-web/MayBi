@@ -73,7 +73,7 @@ internal sealed class AssistantAttachmentView : UserControl
         var menu=new ContextMenu();
         void Item(string text,Action action){var item=new MenuItem{Header=Localization.Text(text)};UI.LocalizedName(item,text);item.Click+=(_,_)=>action();menu.Items.Add(item);}
         Item("Open preview",()=>_=Enlarge());Item("Copy image",()=>_=Copy());Item("Save…",()=>_=Save());preview.ContextMenu=menu;
-        detail.Foreground=look.OnAccent;detail.Margin=new(8,5,8,0);detail.Visibility=Visibility.Collapsed;
+        detail.Foreground=look.Ink;detail.Margin=new(8,5,8,0);detail.Visibility=Visibility.Collapsed;
         return new StackPanel{Children={preview,detail}};
     }
     private void Say(string text){detail.Text=text;detail.Visibility=Visibility.Visible;}
