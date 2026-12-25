@@ -9193,7 +9193,7 @@
   "Live activity": "Живая активность",
   "Size, position and clock.": "Размер, положение и часы.",
   "Height of the closed island.": "Высота свёрнутого острова.",
-  "Rounds the island surface. The top notch stays attached to the screen edge.": "Насколько круглые углы у острова.",
+  "Rounds the island surface. The top notch stays attached to the screen edge.": "Скругляет нижние углы, верх остаётся у края.",
   "0% is left, 50% is centered and 100% is right.": "0% — слева, 50% — по центру, 100% — справа.",
   "The top notch stays attached to the edge. Other shapes can use a top offset.": "Верхний вырез закреплён у края. Для других форм можно задать отступ сверху.",
   "Size, content and spacing.": "Размер, содержимое и расстояния.",
