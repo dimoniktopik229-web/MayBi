@@ -7228,7 +7228,6 @@
   "Windows taskbar shortcut modifiers": "Модификаторы сочетания для панели задач",
   "Windows taskbar shortcut key": "Клавиша сочетания для панели задач",
   "Restore Windows taskbars": "Вернуть панели задач Windows",
-  "Show the Windows taskbars again? MayBi will stop hiding them until you hide them again or restart MayBi.": "Показать панели задач Windows снова? MayBi не будет их прятать, пока вы сами их не скроете или не перезапустите MayBi.",
   "Hide / show Windows taskbars": "Скрыть / показать панели задач Windows",
   "Windows shell changes are disabled in diagnostics.": "В диагностике изменение панелей Windows отключено.",
   "Original Windows taskbars": "Оригинальные панели задач Windows",

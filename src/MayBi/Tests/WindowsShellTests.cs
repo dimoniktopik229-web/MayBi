@@ -25,12 +25,6 @@ internal static class WindowsShellTests
             Assert(TaskbarGuardPolicy.Decide(false,true,false,later)==TaskbarGuardStep.Restore);
             Assert(!TaskbarGuard.TryRun(["--taskbar-guard","1"])&&!TaskbarGuard.TryRun([]));
         });
-        test("Bringing the taskbars back by hand asks only while MayBi keeps them hidden",()=>
-        {
-            Assert(WindowsShellController.RestoreNeedsAnswer(true,1)&&WindowsShellController.RestoreNeedsAnswer(true,3));
-            Assert(!WindowsShellController.RestoreNeedsAnswer(false,0)&&!WindowsShellController.RestoreNeedsAnswer(true,0));
-            Assert(!WindowsShellController.RestoreNeedsAnswer(false,2));
-        });
         test("GPU sensor is tried again after a failure, sooner at first and then less often",()=>
         {
             var retry=new SensorRetry(5000,600000);
