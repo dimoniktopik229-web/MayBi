@@ -197,6 +197,9 @@ internal sealed class RunDialogWindow : StableWindow
         window.Close();
         var holder = new Border { Child = pane, Width = PaneWidth };
         System.Windows.Documents.TextElement.SetFontFamily(holder, StartCards.Font);
+        // The picture is shown smaller than drawn: ideal metrics keep the small words whole.
+        TextOptions.SetTextFormattingMode(holder, TextFormattingMode.Ideal);
+        TextOptions.SetTextRenderingMode(holder, TextRenderingMode.Grayscale);
         System.Windows.Documents.TextElement.SetForeground(holder, window.palette.Ink);
         holder.Measure(new Size(PaneWidth, double.PositiveInfinity));
         holder.Arrange(new Rect(holder.DesiredSize));

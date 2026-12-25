@@ -87,6 +87,8 @@ internal sealed class WidgetDesk
             default:MayFinderDrivePins.Set(s,Drive(id),on);break;
         }
     }
+    // The approved picture draws the squares a little larger than life, so they can be read and dragged.
+    private const double MiniZoom=1.3;
     internal static FrameworkElement Mini(Settings s,string id,double percent)
     {
         string label=MayFinderMonitoringPlacement.IsCapacity(id)?MayFinderDrivePins.Caption(Drive(id)):id;
@@ -115,7 +117,7 @@ internal sealed class WidgetDesk
         double along=0,across=0,thick=0;
         foreach(var (id,title,percent) in Minis(s).Where(item=>Enabled(s,item.Id)))
         {
-            var size=MayFinderMonitoringPlacement.Size(s,id);
+            var size=MayFinderMonitoringPlacement.Size(s,id);size=new(size.Width*MiniZoom,size.Height*MiniZoom);
             Point at;
             if(s.MayFinderMonitoringPositions.TryGetValue(id,out var own)&&MayFinderMonitoringPlacement.Valid(own))
             {
@@ -133,7 +135,8 @@ internal sealed class WidgetDesk
                 at=new(right?width-x-size.Width:x,top?y+34:FieldHeight-y-size.Height);
             }
             string pin=id;
-            Place(Mini(s,id,percent),at,size,title,"widget-desk-mini:"+id,false,1,null,spot=>s.MayFinderMonitoringPositions[pin]=spot);
+            var mini=Mini(s,id,percent);mini.LayoutTransform=new ScaleTransform(MiniZoom,MiniZoom);
+            Place(mini,at,size,title,"widget-desk-mini:"+id,false,1,null,spot=>s.MayFinderMonitoringPositions[pin]=spot);
         }
         foreach(var widget in s.CustomIslandWidgets.Where(item=>item.Enabled&&!ReferenceEquals(item,chosen)))Draw(widget,false);
         if(chosen is {Blocks.Count:>0})Draw(chosen,true);

@@ -267,7 +267,9 @@ internal sealed partial class CornerStartWindow
             var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
             var icon=StartLineIcons.Create(glyph,17,palette.Ink);icon.Margin=new(0,0,8,0);icon.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(icon);
             row.Children.Add(StartCards.Text(Localization.Text(title),14,palette.Ink));
-            var button=StartCards.Plain(Localization.Text(title),()=>open?.Invoke(feature),row,19);
+            var button=StartCards.Plain(Localization.Text(title),()=>open?.Invoke(feature),
+                // In the smallest Start the words step down rather than lose their end.
+                new Viewbox{Child=row,StretchDirection=StretchDirection.DownOnly,Margin=new(6,0,6,0)},19);
             button.Height=38;button.HorizontalContentAlignment=HorizontalAlignment.Center;button.Margin=new(chips.Children.Count==0?0:9,0,0,0);
             button.Background=StartCards.Chip(palette);button.BorderBrush=StartCards.Line(palette);button.BorderThickness=new(Accessibility.HighContrast?1:0);MayFinderAppearance.Preserve(button);
             Grid.SetColumn(button,chips.Children.Count);chips.ColumnDefinitions.Add(new());chips.Children.Add(button);

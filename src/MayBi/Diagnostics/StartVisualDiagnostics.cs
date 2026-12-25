@@ -400,7 +400,7 @@ internal static class StartVisualDiagnostics
                     foreach(var (size,wide,tall) in new[]{("small",480d,480d),("large",900d,900d)})
                     {
                         menu.ResizeTo(wide,tall);await Task.Delay(300);
-                        phone.Place(80,80,VisualTreeHelper.GetDpi(menu).DpiScaleX,menu.Height,1);await Task.Delay(180);
+                        phone.Place(80,80,VisualTreeHelper.GetDpi(menu).DpiScaleX,menu.Height-CornerStartVisual.PaneGap,1);await Task.Delay(180);
                         menu.UpdateLayout();phone.UpdateLayout();SavePair(menu,phone,directory,"start-phone-size-"+size,1);
                     }
                     app.Settings.StartMenuWidth=app.Settings.StartMenuHeight=0;menu.ResizeTo(580,520);app.Settings.StartMenuWidth=app.Settings.StartMenuHeight=0;await Task.Delay(300);

@@ -196,12 +196,34 @@ public sealed partial class SettingsWindow
             Child=new StackPanel{Orientation=Orientation.Horizontal,Children={Glyph("\uE721",quiet,9),find}}});
         var body=new DockPanel();DockPanel.SetDock(menu,Dock.Left);body.Children.Add(menu);body.Children.Add(rows);
         var inside=new DockPanel();DockPanel.SetDock(top,Dock.Top);inside.Children.Add(top);inside.Children.Add(body);
-        byte alpha=(byte)(black?250:light?215:190);
+        byte alpha=(byte)(black?250:light?215:208);
         var glass=new Border{CornerRadius=new(9),BorderThickness=new(1),BorderBrush=UI.Brush("#3DFFFFFF"),Child=inside,
-            Background=new LinearGradientBrush(Shade(black?8:34,alpha),Shade(black?0:-14,alpha),55)};
-        var window=new Border{Margin=new(16),CornerRadius=new(9),Background=FrostedMountain(),Child=glass,
+            Background=new LinearGradientBrush(Shade(black?8:light?20:8,alpha),Shade(black?0:light?-14:-28,alpha),55)};
+        var shadow=new Border{Margin=new(16),CornerRadius=new(9),Background=Brushes.Black,
             Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=20,ShadowDepth=5,Opacity=.45,Color=Colors.Black}};
-        return new Border{Width=480,Height=330,CornerRadius=new(10),Background=MountainBackdrop(),Child=window};
+        var window=new Border{Margin=new(16),CornerRadius=new(9),Background=FrostedMountain(),Child=glass};
+        var sample=new Border{Width=480,Height=330,CornerRadius=new(10),Background=MountainBackdrop(),Child=new Grid{Children={shadow,window}}};
+        TextOptions.SetTextFormattingMode(sample,TextFormattingMode.Ideal);
+        return sample;
+    }
+
+    // The same window at the size of a mark in the list: the words become strokes.
+    private static FrameworkElement SettingsThemeThumb(string tint)
+    {
+        var color=(Color)ColorConverter.ConvertFromString(tint);
+        bool light=color.R*.3+color.G*.6+color.B*.1>150;
+        var picture=new Canvas{Width=40,Height=28};
+        void Stroke(double x,double y,double width,double height,string fill,double radius=1)
+        {
+            var mark=new System.Windows.Shapes.Rectangle{Width=width,Height=height,RadiusX=radius,RadiusY=radius,Fill=UI.Brush(fill)};
+            Canvas.SetLeft(mark,x);Canvas.SetTop(mark,y);picture.Children.Add(mark);
+        }
+        Stroke(3,3,4,4,"#8FB7D9",2);
+        for(int i=0;i<5;i++)Stroke(3,9+i*3.6,8,1.6,light?"#661F2023":"#80FFFFFF",.8);
+        Stroke(14,4,9,2.4,light?"#1F2023":"#F0F0F2",1);
+        for(int i=0;i<4;i++)Stroke(14,9+i*4.6,23,3.4,light?"#1F000000":"#24FFFFFF",1);
+        return new Border{Width=40,Height=28,CornerRadius=new(6),BorderThickness=new(1),BorderBrush=UI.Brush("#2EFFFFFF"),Margin=new(0,0,10,0),
+            Background=UI.Brush(tint),Child=picture};
     }
 
     private Border WindowsSettingsThemeCard(Control toggle)
@@ -224,10 +246,7 @@ public sealed partial class SettingsWindow
         {
             string id=theme.Id;
             var button=PagePill(theme.Title,()=>{StageSettingsStylerTheme(id);Save();Show(id);});
-            var small=SettingsThemeSample(Array.IndexOf(order,theme.Title) is >=0 and var tint?tints[tint]:"#3A3B42");
-            ((Border)((Border)small).Child).Effect=null;((Border)((Border)small).Child).Margin=new(34,30,34,30);
-            var thumb=new Border{Width=40,Height=28,CornerRadius=new(6),BorderThickness=new(1),BorderBrush=UI.Brush("#2EFFFFFF"),Margin=new(0,0,10,0),
-                Child=new Viewbox{Child=small,Stretch=Stretch.UniformToFill}};
+            var thumb=SettingsThemeThumb(Array.IndexOf(order,theme.Title) is >=0 and var tint?tints[tint]:"#3A3B42");
             MayFinderAppearance.Preserve(thumb);
             // The mark after the name keeps "Blue" from being translated.
             var name=UI.Caption("",12.5,SettingsTheme.Bone);name.Text=theme.Title.Replace("(","").Replace(")","")+"\u200B";name.VerticalAlignment=VerticalAlignment.Center;
@@ -322,7 +341,9 @@ public sealed partial class SettingsWindow
         {
             var shot=RunDialogWindow.Sample();
             var pane=new System.Windows.Shapes.Rectangle{Width=648,Height=shot.PixelHeight/2.0,RadiusX=RunDialogWindow.Radius,RadiusY=RunDialogWindow.Radius,Fill=FrostedMountain()};
-            scene=new Viewbox{Margin=new(14,10,14,10),Child=new Grid{Children={pane,new Image{Source=shot,Width=648}}}};
+            var face=new Image{Source=shot,Width=648};
+            RenderOptions.SetBitmapScalingMode(face,BitmapScalingMode.HighQuality);
+            scene=new Viewbox{Margin=new(14,10,14,10),Child=new Grid{Children={pane,face}}};
         }
         else
         {
@@ -347,9 +368,10 @@ public sealed partial class SettingsWindow
             var over=new Border{Child=list,Padding=new(0,5,0,5),CornerRadius=new(10),Background=UI.Brush("#E81C1D21"),Margin=new(6,0,6,6),BorderBrush=UI.Brush("#24FFFFFF"),BorderThickness=new(1)};
             // The bar alone: its own wallpaper would lie on this picture as a second one.
             var whole=RunSpecimen("classic");var bar=(Border)whole.Child;whole.Child=null;
-            scene=new Viewbox{Margin=new(10,8,10,8),Child=new StackPanel{Width=340,Children={over,bar}}};
+            scene=new Viewbox{Margin=new(10,8,10,8),Child=new StackPanel{Width=392,Children={over,bar}}};
         }
         var picture=new Border{Child=scene,Height=190,CornerRadius=new(14),ClipToBounds=true,IsHitTestVisible=false,Background=PreviewCardWallpaper};
+        TextOptions.SetTextFormattingMode(picture,TextFormattingMode.Ideal);
         MayFinderAppearance.Preserve(picture);
         return picture;
     }
@@ -370,7 +392,10 @@ public sealed partial class SettingsWindow
         else if(layout=="pill"){keys.Children.Add(Key("","\uE8B7","#3A3B42",8));keys.Children.Add(Key("","\uE751","#1874CC",8));}
         else{keys.Children.Add(Key("","\uE8B7","#2F3036",3));keys.Children.Add(Key("Run¦sample","\uE751","#3A3B42",3));keys.Children.Add(Key("","\uE713","#2F3036",3));}
         DockPanel.SetDock(keys,Dock.Right);line.Children.Add(keys);
-        var mark=new Border{Width=11,Height=9,CornerRadius=new(2),Background=UI.Brush("#2F86D8"),Margin=new(0,0,6,0),VerticalAlignment=VerticalAlignment.Center};
+        // Windows’ own Run icon, taken while running; the blue square stands where there is none.
+        FrameworkElement mark=AppIconCache.ResourceIcon(Path.Combine(Environment.SystemDirectory,"shell32.dll"),24,32) is {} icon
+            ?new Image{Source=icon,Width=12,Height=12,Margin=new(0,0,6,0),VerticalAlignment=VerticalAlignment.Center}
+            :new Border{Width=11,Height=9,CornerRadius=new(2),Background=UI.Brush("#2F86D8"),Margin=new(0,0,6,0),VerticalAlignment=VerticalAlignment.Center};
         DockPanel.SetDock(mark,Dock.Left);line.Children.Add(mark);
         line.Children.Add(new TextBlock{Text=Localization.Text("Command or path¦sample"),FontSize=8.5,Foreground=UI.Brush("#99FFFFFF"),TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center});
         var bar=new Border{Height=30,Margin=new(6,0,6,0),CornerRadius=new(layout=="pill"?15:7),Background=UI.Brush("#F01C1D21"),BorderBrush=UI.Brush("#24FFFFFF"),BorderThickness=new(1),Child=line,VerticalAlignment=VerticalAlignment.Center};
@@ -452,11 +477,12 @@ public sealed partial class SettingsWindow
             "light"=>(3,"30.0 MB / 833 MB","Items remaining: 3 (803 MB)","Speed: 11.3 MB/s · Time remaining: 1m 12s"),
             _=>(0,"18.1 MB / 7.83 GB","Items remaining: 943 (7.82 GB)","Speed: 9.54 MB/s · Time remaining: 14m")
         };
-        TextBlock Words(string text,double size,double opacity=1)=>new(){Text=text+"\u200B",FontSize=size,Foreground=UI.Brush(ink),Opacity=opacity,Margin=new(0,0,0,1),TextTrimming=TextTrimming.CharacterEllipsis};
+        TextBlock Words(string text,double size,double opacity=1)=>new(){Text=text+"\u200B",FontSize=size,Foreground=UI.Brush(ink),Opacity=opacity,Margin=new(0,0,0,2.5),TextTrimming=TextTrimming.CharacterEllipsis};
         TextBlock Glyph(string code)=>new(){Text=code,FontFamily=new("Segoe Fluent Icons, Segoe MDL2 Assets"),FontSize=7.5,Foreground=UI.Brush(ink),Margin=new(9,0,0,0),VerticalAlignment=VerticalAlignment.Center};
         var top=new DockPanel{Margin=new(8,4,8,0)};
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,Children={Glyph("\uE921"),Glyph("\uE922"),Glyph("\uE8BB")}};
-        DockPanel.SetDock(buttons,Dock.Right);top.Children.Add(buttons);top.Children.Add(Words(percent+"% complete",8,.85));
+        DockPanel.SetDock(buttons,Dock.Right);top.Children.Add(buttons);
+        var clock=Glyph("\uE823");clock.Margin=new(0,0,5,0);DockPanel.SetDock(clock,Dock.Left);top.Children.Add(clock);top.Children.Add(Words(percent+"% complete",8,.85));
         var from=new DockPanel();
         var stop=new StackPanel{Orientation=Orientation.Horizontal,Children={Glyph("\uE769"),Glyph("\uE711")}};
         DockPanel.SetDock(stop,Dock.Right);from.Children.Add(stop);
@@ -491,7 +517,7 @@ public sealed partial class SettingsWindow
             // The speed over time, across the whole window.
             var graph=new Grid{Height=28,Margin=new(10,5,10,0),Children=
             {
-                new System.Windows.Shapes.Path{Data=Geometry.Parse("M0,28 L0,12 16,9 34,14 52,8 74,12 96,7 118,13 142,9 168,15 194,8 220,11 250,6 250,28 Z"),Fill=UI.Brush(accent),Opacity=.35,Stretch=Stretch.Fill},
+                new System.Windows.Shapes.Path{Data=Geometry.Parse("M0,28 L0,3 10,2 20,4 30,5 40,9 48,14 54,12 60,16 70,13 76,18 84,15 92,12 100,17 108,15 118,19 126,16 134,21 142,18 150,23 158,17 166,22 176,25 190,26 210,26 218,25 228,14 236,6 250,7 250,28 Z"),Fill=UI.Brush(accent),Opacity=.35,Stretch=Stretch.Fill},
                 new TextBlock{Text="87.9 MB/s\u200B",FontSize=6,Foreground=UI.Brush(ink),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top}
             }};
             content.Children.Add(graph);
@@ -503,6 +529,7 @@ public sealed partial class SettingsWindow
         var details=Words(usual?"⌃ Fewer details":"⌄ More details",7,.75);details.VerticalAlignment=VerticalAlignment.Center;foot.Children.Add(details);
         content.Children.Add(foot);
         var card=new Border{Width=262,CornerRadius=new(8),Background=UI.Brush(window),Child=content};
+        TextOptions.SetTextFormattingMode(card,TextFormattingMode.Ideal);
         return new Border{Height=150,CornerRadius=new(14),Background=MountainBackdrop(),Child=new Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,Margin=new(8),Child=card}};
     }
 }

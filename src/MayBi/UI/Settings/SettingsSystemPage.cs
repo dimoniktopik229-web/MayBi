@@ -196,7 +196,7 @@ public sealed partial class SettingsWindow
             var tile=SensorTile.Preview(s,id);tile.Margin=new(6,0,6,0);tiles.Children.Add(tile);
         }
         content.Children.Add(tiles);
-        var island=new Border{Child=content,Width=396,Padding=new(22,14,22,12),CornerRadius=new(0,0,28,28),Background=UI.Brush("#F20B0C10"),
+        var island=new Border{Child=content,Width=404,Padding=new(22,14,22,12),CornerRadius=new(0,0,28,28),Background=UI.Brush("#F20B0C10"),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false};
         MayFinderAppearance.Preserve(island);
         systemStage=new CardScene(island){Height=CardSceneHeight};

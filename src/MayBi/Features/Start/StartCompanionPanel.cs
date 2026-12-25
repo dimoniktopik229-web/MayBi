@@ -310,7 +310,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
         var wallpaper=new Image{Source=PreviewArtwork.StartPhoneScreen,Stretch=Stretch.UniformToFill,IsHitTestVisible=false};
         RenderOptions.SetBitmapScalingMode(wallpaper,BitmapScalingMode.HighQuality);
         area.Children.Add(wallpaper);
-        var frame=new Grid{Width=135,Height=270,UseLayoutRounding=true,SnapsToDevicePixels=true};
+        var frame=new Grid{Width=118,Height=246,UseLayoutRounding=true,SnapsToDevicePixels=true};
         // Preserve the approved silhouette, but draw its transparent outside and
         // rounded housing at the destination DPI instead of scaling a PNG rim.
         var housing=new Border
@@ -330,7 +330,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
         hero.Content=frame;
         hero.ToolTip=Localization.Text("Open phone screen");
         // The phone takes the room between its name and the buttons, so it grows and shrinks with Start.
-        var deviceView=new Viewbox{Child=hero,Margin=new(0,8,0,8)};
+        var deviceView=new Viewbox{Child=hero,Margin=new(-6,8,-6,8)};
         if(resized!=null)deviceView.SizeChanged+=(_,_)=>resized();
         Grid.SetRow(deviceView,1);
         body.Children.Add(deviceView);
