@@ -79,6 +79,7 @@ public sealed partial class SettingsWindow
         Add("Left capsule","MayFinder","Left capsule","Left capsule content","network focus timer media reminder downloads clipboard quiet battery weather quick actions hidden слева сеть капсула фокус таймер погода буфер заряд");
         foreach(var widget in new[]{"CPU","RAM","GPU","network","disk activity"})Add("Show "+widget+" widget","StartMenu","Start monitoring","Show "+widget+" widget","start monitoring пуск мониторинг "+widget);
         Add("Edge monitoring","MayFinder","Edge monitoring","Pin CPU","pins edge мониторинг закрепить край диск сеть");
+        Add("Hot corners","MayDock","Hot corners","Run actions in screen corners","screen corners edges mouse горячие углы угол края мышь действие");
         Add("Notification counts on icons","MayDock","MayDock","Notification counts on icons","badge unread dock уведомления значки счётчик");
         Add("Bounce when an app needs attention","MayDock","MayDock","Bounce when an app needs attention","bounce flash dock подпрыгивание внимание");
         Add("Highlight pinned windows","MayStage","Always on top","Highlight pinned windows","pin topmost поверх остальных закрепление рамка");

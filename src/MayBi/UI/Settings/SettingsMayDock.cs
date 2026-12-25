@@ -289,28 +289,6 @@ public sealed partial class SettingsWindow
         SelectPanelOption(library,"Library shortcut key",Enumerable.Range('A',26).Select(letter=>((char)letter).ToString()).Select(value=>(value,value)).ToArray(),
             shared.MayDockLibraryHotkeyKey,value=>shared.MayDockLibraryHotkeyKey=value);
         library.Children.Add(ShortcutPreview("Library"));
-        LibraryGroup("Hot corners");
-        library.Children.Add(Check("Run actions in screen corners",shared.HotCornersEnabled,v=>{shared.HotCornersEnabled=v;OpenCategory("MayDock");}));
-        if(shared.HotCornersEnabled)
-        {
-            foreach(var (corner,caption) in new[]{(HotCorner.TopLeft,"Top left corner"),(HotCorner.TopRight,"Top right corner"),(HotCorner.BottomLeft,"Bottom left corner"),(HotCorner.BottomRight,"Bottom right corner"),(HotCorner.LeftMiddle,"Middle of the left edge"),(HotCorner.RightMiddle,"Middle of the right edge")})
-                SelectPanelOption(library,caption,HotCornerPolicy.Actions.Where(action=>action.Id is not ("Open" or "Keys")).ToArray(),HotCornerPolicy.Action(shared,corner),value=>
-                {
-                    switch(corner)
-                    {
-                        case HotCorner.TopLeft:shared.HotCornerTopLeft=value;break;
-                        case HotCorner.TopRight:shared.HotCornerTopRight=value;break;
-                        case HotCorner.BottomLeft:shared.HotCornerBottomLeft=value;break;
-                        case HotCorner.LeftMiddle:shared.HotCornerLeft=value;break;
-                        case HotCorner.RightMiddle:shared.HotCornerRight=value;break;
-                        default:shared.HotCornerBottomRight=value;break;
-                    }
-                });
-            AddSlider(library,"Corner hold time",shared.HotCornerDelayMs,0,1500,v=>shared.HotCornerDelayMs=(int)v," ms",50);
-            AddSlider(library,"Corner size",shared.HotCornerSize,2,30,v=>shared.HotCornerSize=(int)v," px",1);
-            library.Children.Add(Check("Pause in fullscreen apps and games",shared.HotCornersPauseInFullscreen,v=>shared.HotCornersPauseInFullscreen=v));
-            library.Children.Add(Note("Move the pointer into the corner and hold it there. Nothing runs while a mouse button is held."));
-        }
         var openLibrary=UI.CaptionButton("Open application library",()=>{if(!app.DiagnosticMode)app.DesktopDock?.OpenLibrary();});
         openLibrary.Content=UI.Caption("Open application library",12,SettingsTheme.Bone);
         openLibrary.Margin=new(5,10,5,4);
@@ -318,6 +296,7 @@ public sealed partial class SettingsWindow
         openLibrary.HorizontalContentAlignment=HorizontalAlignment.Left;
         library.Children.Add(openLibrary);
         page.Children.Add(Section("Application library",library));
+        page.Children.Add(TaggedCard("Hot corners",HotCornersCard(shared)));
 
         void LibraryGroup(string title)
         {

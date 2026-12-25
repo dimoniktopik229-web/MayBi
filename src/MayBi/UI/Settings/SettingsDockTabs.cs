@@ -16,7 +16,7 @@ public sealed partial class SettingsWindow
 
     private static int DockSectionTab(string section)=>section switch
     {
-        "Utility icons" or "Pinned items" or "Application library"=>1,
+        "Utility icons" or "Pinned items" or "Application library" or "Hot corners"=>1,
         "Independent displays" or WindowsTaskbarSection=>2,
         _=>-1
     };
