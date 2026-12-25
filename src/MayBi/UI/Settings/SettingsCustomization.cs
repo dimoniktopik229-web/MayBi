@@ -43,11 +43,6 @@ public sealed partial class SettingsWindow
         var hover=new StackPanel();AddSlider(hover,"Preview width",s.HoverWidth,300,760,v=>s.HoverWidth=v,"px");AddSlider(hover,"Preview height",s.HoverHeight,184,440,v=>s.HoverHeight=v,"px");page.Children.Add(Section("Hover preview",hover));
         page.Children.Add(Section("Layout profile",new WrapPanel{Children={UI.CaptionButton("Export layout",ExportCustomization),UI.CaptionButton("Import layout",ImportCustomization)}},UI.Text(Localization.Text("Includes appearance, layout, widget order and gestures. Personal notes, shortcuts and startup settings are excluded."),11,UI.Muted)));
     }
-    private void SystemSettings()
-    {
-        var s=Draft;page.Children.Add(Section("Monitor details",Check("Network transfer rates",s.MonitorNetwork,v=>s.MonitorNetwork=v),Check("Storage capacity",s.MonitorStorage,v=>s.MonitorStorage=v),Check("Processes by memory",s.MonitorProcesses,v=>s.MonitorProcesses=v),UI.Text(Localization.Text("Overview shows CPU, memory and uptime. Switch tabs for network, storage or processes. Sampling stops when Status is hidden."),11,UI.Muted)));
-        page.Children.Add(Section("Clock",Check("24-hour clock",s.Clock24Hour,v=>s.Clock24Hour=v),Check("Show seconds in Status",s.ClockSeconds,v=>s.ClockSeconds=v),Check("Show date",s.ShowDate,v=>s.ShowDate=v)));
-    }
     private void HoverControls()
     {
         var s=Draft;var timing=new StackPanel();AddSlider(timing,"Hover delay",s.HoverDelayMs,80,900,v=>s.HoverDelayMs=(int)v,"ms",10);AddSlider(timing,"Detail delay",s.HoverDetailDelayMs,200,1200,v=>s.HoverDetailDelayMs=(int)v,"ms",10);AddSlider(timing,"Swipe distance",s.SwipeDistance,24,100,v=>s.SwipeDistance=v,"px");page.Children.Add(Section("Hover & swipe",UI.Text(Localization.Text("Scroll anywhere on a preview to browse. Click to open its panel."),11,UI.Muted),Check("Preview on hover",s.HoverPeek,v=>s.HoverPeek=v),Check("Two-stage reveal",s.TwoStageHover,v=>s.TwoStageHover=v),Advanced("Hover timing",timing)));

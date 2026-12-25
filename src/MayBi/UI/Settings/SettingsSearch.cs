@@ -126,6 +126,8 @@ public sealed partial class SettingsWindow
         })Add(title,"Motion",section,title,terms);
         Add("Where Start opens","StartMenu","Start position","Where Start opens","corner dock center угол док центр пуск");
         Add("Long names","StartMenu","Start sections","Long names","two lines captions подписи ярлыков две строки");
+        Add("How to show the time","System","Clock","system-clock:time","clock seconds 12 24 часы секунды время дата");
+        Add("Sensors in the island","System","Monitor details","sensor-set:cpu","processor memory network disk battery датчики процессор память сеть диск батарея");
         Add("Zones while dragging","MayStage","Stage look","Zones while dragging","window zones snap shift зоны для окон прилипание");
         Add("How to split the screen","MayStage","Stage look","window-zones:Main","window zones layout columns halves зоны разметка колонки половины");
         Add("Disk activity","StartMenu","Start monitoring","Show disk activity widget","disk activity read write load storage диск нагрузка чтение запись активность");
