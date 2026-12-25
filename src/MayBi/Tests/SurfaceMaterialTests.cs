@@ -210,6 +210,17 @@ internal static class SurfaceMaterialTests
             }
             finally{App.Current.Settings.MayFinderStyle=saved;}
         });
+        Test("The lens is bent beside the interface thread, one picture at a time",()=>
+        {
+            var turns=new LiquidGlass.LensTurns();
+            Assert(turns.Next(false,false,1000)==LiquidGlass.LensTurn.Now,"A panel opened without its first bent picture.");
+            Assert(turns.Next(true,true,1000)==LiquidGlass.LensTurn.Now,"A still preview did not get its picture at once.");
+            Assert(turns.Next(true,false,1000)==LiquidGlass.LensTurn.Start&&turns.Working,"A moving panel did not start a new picture.");
+            Assert(turns.Next(true,false,5000)==LiquidGlass.LensTurn.Wait,"A second picture started before the first was ready.");
+            turns.Done();
+            Assert(turns.Next(true,false,1010)==LiquidGlass.LensTurn.Wait&&!turns.Working,"Pictures were made more often than needed.");
+            Assert(turns.Next(true,false,1000+LiquidGlass.LensTurns.Pause)==LiquidGlass.LensTurn.Start,"The lens stopped following the panel.");
+        });
         Test("Glass reflection follows accepted pointer events and returns to the reduced motion fallback",()=>
         {
             if(Accessibility.HighContrast||!SystemParameters.ClientAreaAnimation)return;
