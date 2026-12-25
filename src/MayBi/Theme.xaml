@@ -153,7 +153,7 @@
   <Style TargetType="ToolTip">
     <Setter Property="Foreground" Value="{DynamicResource ControlText}"/><Setter Property="Background" Value="{DynamicResource ControlFill}"/><Setter Property="BorderBrush" Value="{DynamicResource ControlBorder}"/>
     <Setter Property="FontSize" Value="11"/><Setter Property="Padding" Value="10,7"/><Setter Property="MaxWidth" Value="300"/><Setter Property="HasDropShadow" Value="False"/>
-    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToolTip"><Border CornerRadius="8" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}"><ContentPresenter><ContentPresenter.Resources><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style></ContentPresenter.Resources></ContentPresenter></Border></ControlTemplate></Setter.Value></Setter>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToolTip"><Grid x:Name="TipRoot"><Border x:Name="TipShade" Visibility="Collapsed" Margin="1" CornerRadius="11" Background="Black"/><Border x:Name="TipCard" CornerRadius="8" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}"><ContentPresenter><ContentPresenter.Resources><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style></ContentPresenter.Resources></ContentPresenter></Border></Grid></ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType="Expander"><Setter Property="local:ControlFeedback.Enabled" Value="True"/>
     <Setter Property="Foreground" Value="{DynamicResource ControlText}"/>
