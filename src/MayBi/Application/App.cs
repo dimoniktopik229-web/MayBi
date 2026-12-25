@@ -41,6 +41,7 @@ public sealed partial class App : Application
     internal RecordingHotkey? RecordingKeys {get;private set;}
     internal HotCornerController? HotCorners {get;private set;}
     internal SelectedTextService? SelectedText {get;private set;}
+    private SelectedTextBar? selectedTextBar;
     internal ExplorerStyleController? ExplorerStyle { get; private set; }
     private nint explorerStyleFixtureWindow;
     internal bool CanUseExplorerStyle => !diagnosticMode || explorerStyleFixtureWindow != 0;
@@ -53,6 +54,9 @@ public sealed partial class App : Application
     internal StartPowerTimer PowerTimer {get;private set;}=null!;
     internal void OpenPowerTimer(){OpenStartMenu();startMenu?.OpenPowerTimer();}
     internal void OpenStartMenu(){if(!Settings.StartMenuEnabled){Settings.StartMenuEnabled=true;ChangeSettings();}if(startMenu==null){startMenu=new CornerStartWindow(this,diagnosticMode);startMenu.Show();}startMenu.Open();}
+    // The Start icon of the dock closes the Start that stands over it.
+    internal void ToggleStartFromDock(){if(startMenu?.OpenFromDock==true)startMenu.Collapse();else OpenStartMenu();}
+    internal bool StartHoldsDock(string monitor)=>startMenu?.HoldsDock(monitor)==true;
     internal void OpenStartFeature(string id){if(id=="tools"||id.StartsWith("tools-",StringComparison.Ordinal))Tools?.OpenPage(id);else overlay?.OpenFeaturePage(id);}
     private bool quitting;
     internal InternalNotifications Notifications {get;}=new();
@@ -277,7 +281,7 @@ public sealed partial class App : Application
         using(var stream=GetResourceStream(new Uri("pack://application:,,,/Assets/island.ico")).Stream)
             trayIcon=new System.Drawing.Icon(stream,traySize.Width,traySize.Height);
         tray=new Forms.NotifyIcon{Text="MayBi",Icon=trayIcon,Visible=diagnosticPath==null};
-        tray.ContextMenuStrip=CreateTrayMenu();tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(ShowSettings);
+        WireTrayMenu(tray);tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(ShowSettings);
         overlay=new OverlayWindow(this);MainWindow=overlay;StartupTrace.Attach(overlay,e.Args,Store.Log);overlay.Show();Previews=new(this,overlay.OpenFeaturePage);
         ConfigureVolumeKeys();
         ConfigureDesktopContextMenu();
@@ -291,7 +295,7 @@ public sealed partial class App : Application
             ExplorerStyle = new ExplorerStyleController(this, explorerStyleFixtureWindow);
         if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);PinnedWindows?.Restore();GameBoost=new GameBoostRuntime(this);}
         if(!diagnosticMode){LibraryHotkey=new MayDockLibraryHotkey(this);RecordingKeys=new RecordingHotkey(this);}
-        if(!diagnosticMode){OpenSettingsHotkey=new SettingsHotkey(this);HotCorners=new HotCornerController(this);SelectedText=new SelectedTextService(this);}
+        if(!diagnosticMode){OpenSettingsHotkey=new SettingsHotkey(this);HotCorners=new HotCornerController(this);SelectedText=new SelectedTextService(this);selectedTextBar=new SelectedTextBar(this,SelectedText);}
         if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"),persistSceneSettings:()=>Store.Save("settings",Settings));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;
             LiveLock=new LiveLockScreen(Settings,Wallpapers,Store.Log,LockReadings,command=>_=Media.Command(command));SettingsChanged+=LiveLock.SettingsChanged;
             DesktopEffects=new DesktopEffectsController(this);SettingsChanged+=DesktopEffects.SettingsChanged;
@@ -693,7 +697,7 @@ public sealed partial class App : Application
         Safe(()=>{desktopContextMenu?.Dispose();desktopContextMenu=null;});
         Safe(()=>WindowsShell?.Dispose());
         Safe(()=>LibraryHotkey?.Dispose());Safe(()=>RecordingKeys?.Dispose());
-        Safe(()=>OpenSettingsHotkey?.Dispose());Safe(()=>HotCorners?.Dispose());Safe(()=>SelectedText?.Dispose());
+        Safe(()=>OpenSettingsHotkey?.Dispose());Safe(()=>HotCorners?.Dispose());Safe(()=>selectedTextBar?.Dispose());Safe(()=>SelectedText?.Dispose());
         Safe(()=>ExplorerStyle?.Dispose());
         Safe(()=>PinnedWindows?.Dispose());
         Safe(()=>WindowBorders?.Dispose());
@@ -720,10 +724,7 @@ public sealed partial class App : Application
         {
             if(tray==null)return;
             tray.Visible=false;
-            var menu=tray.ContextMenuStrip;
-            tray.ContextMenuStrip=null;
             tray.Dispose();
-            menu?.Dispose();
         });
         Safe(()=>{trayIcon?.Dispose();trayIcon=null;});
         Safe(()=>{openWait?.Unregister(null);exitWait?.Unregister(null);});Safe(()=>{openEvent?.Dispose();exitEvent?.Dispose();});Safe(()=>mutex?.Dispose());

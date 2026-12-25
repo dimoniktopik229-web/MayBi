@@ -86,6 +86,8 @@ internal static class SelectedTextReader
         if (string.IsNullOrWhiteSpace(text)) return null;
         if (text.Length > MaximumText) return new(SelectedTextStatus.TooLong);
         var (bounds, first, last) = Lines(ranges);
+        // A browser may know the words a moment before it knows where they are.
+        for (int wait = 0; bounds.IsEmpty && wait < 3; wait++) { System.Threading.Thread.Sleep(50); (bounds, first, last) = Lines(ranges); }
         return new(SelectedTextStatus.Ready,
             new SelectedText(text, bounds, first, last, ranges.Length == 1 && Editable(element, ranges[0]), window) { Source = pattern });
     }

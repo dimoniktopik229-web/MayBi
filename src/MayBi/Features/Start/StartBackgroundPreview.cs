@@ -42,14 +42,14 @@ internal static class StartBackgroundPreview
             root.Children.Add(new Image{Source=sample,Stretch=Stretch.Fill,Effect=blur,Opacity=Math.Clamp(settings.StartBackdropBlur,0,1)});
         }
         var skin=new Path{Data=shape};CornerStartVisual.Color(skin,palette,settings);root.Children.Add(skin);
-        var photo=StartBackground.Surface(settings,source);photo.Margin=new(51,42,0,0);photo.VerticalAlignment=VerticalAlignment.Top;root.Children.Add(photo);
+        var photo=StartBackground.Surface(settings,source);photo.Margin=new(CornerStartVisual.RailWidth,42,0,0);photo.VerticalAlignment=VerticalAlignment.Top;root.Children.Add(photo);
         var body=new Grid();for(int row=0;row<4;row++)body.RowDefinitions.Add(new(){Height=GridLength.Auto});
         var greeting=UI.Caption("Good afternoon.",23,palette.Ink);
         var mood=UI.Caption("Work tools, files and a quick way to continue.",11,palette.Muted);
         var (header,_,_face)=CornerStartVisual.Header(greeting,mood,new RotateTransform(),new ScaleTransform(1,1),palette,()=>{});
         var (search,_placeholder)=CornerStartVisual.Search(new TextBox{IsReadOnly=true,Focusable=false},palette);
         var (footer,_,_power)=CornerStartVisual.Footer(palette,null,settings);
-        var list=CornerStartVisual.ToolsPreview(size.Width-99,palette);
+        var list=CornerStartVisual.ToolsPreview(size.Width-CornerStartVisual.RailWidth-2*CornerStartVisual.Side,palette);
         body.Children.Add(header);body.Children.Add(search);body.Children.Add(footer);body.Children.Add(list);
         CornerStartVisual.Layout(body,header,search,footer,list);root.Children.Add(body);
         UI.LocalizedName(root,"Start appearance preview");MayFinderAppearance.Preserve(root);

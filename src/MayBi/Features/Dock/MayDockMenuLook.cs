@@ -171,6 +171,11 @@ internal static class MayDockMenuLook
     {
         var menu=Menu();ScrollViewer.SetVerticalScrollBarVisibility(menu,ScrollBarVisibility.Hidden);menu.FontFamily=CardFont;return menu;
     }
+    // The corners of a menu, and of a submenu when its row carries them.
+    internal static void Corners(ResourceDictionary resources,double radius)
+    {
+        resources["DockMenuRounding"]=radius;resources["DockMenuRadius"]=new CornerRadius(radius);resources["DockMenuTopRadius"]=new CornerRadius(radius,radius,0,0);
+    }
     private static TextBlock Label(string text)=>new(){Text=text,TextTrimming=TextTrimming.CharacterEllipsis};
     private static void Dock(MenuItem item){ContextMenuMaterial.SetDock(item,true);item.Style=Get("MayDockMenuItem");}
     internal static MenuItem Row(string glyph,string text,Action? action=null,string iconBrush="DockMenuInk2",bool danger=false)

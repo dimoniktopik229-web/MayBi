@@ -13,7 +13,10 @@ internal sealed class MayDockMenuShadow:FrameworkElement
     // Room around the menu surface for the shadow, in DIPs. MayDockMenu.xaml
     // repeats these numbers on MenuSurface and SubmenuSurface.
     internal static readonly Thickness Space=new(40,30,40,50);
-    internal const double Radius=16,Drop=10,Blur=18;
+    internal const double Drop=10,Blur=18;
+    public static readonly DependencyProperty RoundingProperty=DependencyProperty.Register(
+        nameof(Rounding),typeof(double),typeof(MayDockMenuShadow),new FrameworkPropertyMetadata(16d,FrameworkPropertyMetadataOptions.AffectsRender));
+    public double Rounding{get=>(double)GetValue(RoundingProperty);set=>SetValue(RoundingProperty,value);}
     public static readonly DependencyProperty ShadowColorProperty=DependencyProperty.Register(
         nameof(ShadowColor),typeof(Color),typeof(MayDockMenuShadow),new FrameworkPropertyMetadata(Colors.Transparent,FrameworkPropertyMetadataOptions.AffectsRender));
     public Color ShadowColor{get=>(Color)GetValue(ShadowColorProperty);set=>SetValue(ShadowColorProperty,value);}
@@ -26,7 +29,7 @@ internal sealed class MayDockMenuShadow:FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         var color=ShadowColor;if(color.A==0)return;
-        var s=Surface;double w=ActualWidth-s.Left-s.Right,h=ActualHeight-s.Top-s.Bottom;
+        double Radius=Rounding;var s=Surface;double w=ActualWidth-s.Left-s.Right,h=ActualHeight-s.Top-s.Bottom;
         if(w<=Radius*2||h<=Radius*2)return;
         var menu=new Rect(s.Left,s.Top,w,h);
         var hole=new RectangleGeometry(menu,Radius,Radius);hole.Freeze();

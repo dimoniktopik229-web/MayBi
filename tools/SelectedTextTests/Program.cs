@@ -150,6 +150,8 @@ internal static class Program
     {
         SelectedTextReading reading = new(SelectedTextStatus.NotProvided);
         Check(Until(15000, () => (reading = OnWorker(() => SelectedTextReader.Read(window, null))).Status == SelectedTextStatus.Ready), "reading: " + reading.Status);
+        // The words can come before the page is laid out; the checks themselves say whether a place is needed.
+        Until(3000, () => !reading.Selection!.Bounds.IsEmpty || (OnWorker(() => SelectedTextReader.Read(window, null)) is { Status: SelectedTextStatus.Ready } again && !(reading = again).Selection!.Bounds.IsEmpty));
         return reading.Selection!;
     }
 

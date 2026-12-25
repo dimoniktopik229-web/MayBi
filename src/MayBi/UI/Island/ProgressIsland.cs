@@ -196,7 +196,9 @@ public sealed partial class OverlayWindow
         progressScroll=UI.Scroll(progressItems);progressScroll.MaxHeight=ProgressListLimit;
         // Tiles scroll sideways with the ordinary wheel.
         progressScroll.PreviewMouseWheel+=(_,e)=>{if(!progressViewsTiles)return;progressScroll.ScrollToHorizontalOffset(progressScroll.HorizontalOffset-e.Delta/2d);e.Handled=true;};
-        progressPage.Children.Add(progressHeader);progressPage.Children.Add(progressScroll);
+        downloadsPanel=new(OpenProgressOperation,()=>{if(!DiagnosticRun)app.ShowSettings("OrganizationTools");},
+            path=>{if(!DiagnosticRun&&File.Exists(path))ExplorerLaunch.TryRevealConfiguredItem(path);}){Visibility=Visibility.Collapsed};
+        progressPage.Children.Add(downloadsPanel);progressPage.Children.Add(progressHeader);progressPage.Children.Add(progressScroll);
         progressViews.Clear();
         return progressPage;
     }
@@ -211,6 +213,13 @@ public sealed partial class OverlayWindow
     {
         if(progressItems==null||progressScroll==null||progressHeader==null)return;
         var all=IslandTransfers;
+        var single=SingleDownload(all);
+        downloadsPanel!.Visibility=single!=null?Visibility.Visible:Visibility.Collapsed;progressScroll.Visibility=single!=null?Visibility.Collapsed:Visibility.Visible;
+        if(single!=null)
+        {
+            progressHeader.Visibility=Visibility.Collapsed;
+            downloadsPanel.Show(single,EarlierDownloads(single,app.Tools?.RecentDownloads.Items??[]),StateBrush(single.State));return;
+        }
         // What is moving comes first; paused rows wait below.
         var operations=all.OrderBy(o=>o.Paused).Take(12).ToArray();
         bool tiles=app.Settings.ProgressTiles&&all.Count>1;
@@ -247,6 +256,11 @@ public sealed partial class OverlayWindow
         double full=app.Settings.HoverHeight;
         var safe=PeekLayout.SafeBounds(PeekSurfaceWidth,full,app.Settings.Radius,surface.Notch);
         // Measure the rows themselves: the scroll viewer has no size before it is first shown.
+        if(downloadsPanel is {Visibility:Visibility.Visible} downloads)
+        {
+            downloads.Measure(new Size(safe.Width,double.PositiveInfinity));
+            return Math.Clamp(downloads.DesiredSize.Height+(full-safe.Height)+4,76,Math.Max(full,230));
+        }
         progressItems!.Measure(new Size(safe.Width,double.PositiveInfinity));
         double content=Math.Min(ProgressListLimit,progressItems.DesiredSize.Height)+(progressHeader!.Visibility==Visibility.Visible?26:0);
         return Math.Clamp(content+(full-safe.Height)+4,76,Math.Max(full,230));
@@ -379,6 +393,7 @@ public sealed partial class OverlayWindow
         private static readonly DependencyProperty ValueProperty=DependencyProperty.Register("Value",typeof(double),typeof(ProgressRing),new FrameworkPropertyMetadata(0d,FrameworkPropertyMetadataOptions.AffectsRender));
         private double target=-1;
         internal Brush Brush {get;set;}=Brushes.White;
+        internal double Thickness {get;init;}=2.5;
         internal void Set(double value)
         {
             InvalidateVisual();if(value==target)return;
@@ -389,9 +404,9 @@ public sealed partial class OverlayWindow
         {
             double radius=Math.Min(ActualWidth,ActualHeight)/2-2;if(radius<=0)return;
             var center=new Point(ActualWidth/2,ActualHeight/2);
-            drawing.DrawEllipse(null,new Pen(UI.Brush("#24FFFFFF"),2.5),center,radius,radius);
+            drawing.DrawEllipse(null,new Pen(UI.Brush("#24FFFFFF"),Thickness),center,radius,radius);
             double value=Math.Clamp((double)GetValue(ValueProperty),0,1);if(value<=0)return;
-            var pen=new Pen(Brush,2.5){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round};
+            var pen=new Pen(Brush,Thickness){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round};
             if(value>=.999){drawing.DrawEllipse(null,pen,center,radius,radius);return;}
             double angle=value*Math.PI*2-Math.PI/2;
             var arc=new StreamGeometry();

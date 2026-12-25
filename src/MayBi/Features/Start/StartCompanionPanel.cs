@@ -46,7 +46,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
     private readonly bool synthetic;
     internal bool PhoneOnly=>phoneOnly && noticeTab.Visibility==Visibility.Collapsed;
     internal bool NotificationsOnly=>notificationsOnly && phoneTab.Visibility==Visibility.Collapsed && noticeTab.Visibility==Visibility.Collapsed && tabStrip.Visibility==Visibility.Collapsed;
-    internal double DesiredPanelWidth=>notificationsOnly?314:PanelWidth;
+    internal double DesiredPanelWidth=>notificationsOnly?NoticesWidth:PanelWidth;
     internal int NotificationRenderCount {get;private set;}
     private double notificationContentHeight=180,notificationMaximumHeight=536;
     internal event Action? NotificationSizeChanged;
@@ -70,11 +70,17 @@ internal sealed partial class StartCompanionPanel:StableWindow
     {
         Title=Localization.Text(phoneOnly?"Phone":"MayBi panels");
         title.Text=Localization.Text(notificationsOnly?"Notifications":"MayBi panels");
-        title.FontSize=notificationsOnly?13:11;
-        title.FontWeight=notificationsOnly?FontWeights.SemiBold:FontWeights.Normal;
+        title.FontSize=notificationsOnly?20:11;
+        title.FontWeight=notificationsOnly?FontWeights.Bold:FontWeights.Normal;
         title.Foreground=notificationsOnly?MayFinderAppearance.Ink:UI.Muted;
-        title.Margin=new(3,0,0,notificationsOnly?0:12);
-        headerClose.Visibility=notificationsOnly?Visibility.Visible:Visibility.Collapsed;
+        title.Margin=notificationsOnly?new(6,0,0,0):new(3,0,0,12);
+        if(notificationsOnly&&readAll==null)
+        {
+            // The words sit where the close button was: the panel closes with a press beside it or Escape.
+            readAll=StartCards.Plain(Localization.Text("Mark all as read"),()=>{app.Notifications.MarkAllRead();RenderNotificationsPreservingView();},StartCards.Text(Localization.Text("Mark all as read"),14,StartCards.AccentInk(MayFinderAppearance.Live),FontWeights.SemiBold),10);
+            readAll.Padding=new(8,4,8,4);readAll.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(readAll,1);heading.Children.Add(readAll);MayFinderAppearance.Preserve(readAll);
+        }
+        if(readAll?.Content is TextBlock words){words.Text=Localization.Text("Mark all as read");words.Foreground=StartCards.AccentInk(MayFinderAppearance.Live);}
         heading.Visibility=phoneOnly?Visibility.Collapsed:Visibility.Visible;
         phoneHeader.Visibility=phoneOnly?Visibility.Visible:Visibility.Collapsed;
         Width=DesiredPanelWidth;
@@ -375,57 +381,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
         }
         card.UseLayoutRounding=true;card.SnapsToDevicePixels=true;return card;
     }
-    private string notificationSearchText="",notificationSource="",notificationKind=NotificationKindFilter.All;
-    private void RenderNotifications()
-    {
-        app.Notifications.RefreshHistoryRetention();
-        int mergeMinutes=ExternalRepeatPolicy.Minutes(app.Settings.ExternalNotificationMergeMinutes);
-        var history=ExternalRepeatPolicy.DisplayHistory(app.Notifications.History,windowsNotices,mergeMinutes)
-            .OrderBy(e=>e.SnoozedUntil??DateTimeOffset.MaxValue).ThenByDescending(e=>e.At).Take(InternalNotifications.HistoryLimit).ToArray();
-        var container=new Grid();container.RowDefinitions.Add(new(){Height=GridLength.Auto});container.RowDefinitions.Add(new(){Height=GridLength.Auto});container.RowDefinitions.Add(new());
-        // Keep the two independent filters in a single compact toolbar.
-        var controls=new Grid{Margin=new(0,0,0,8)};
-        controls.ColumnDefinitions.Add(new());controls.ColumnDefinitions.Add(new(){Width=new GridLength(156)});
-        var searchHost=new Grid{Margin=new(0,0,6,0)};
-        var input=UI.Input("Search notifications",notificationSearchText);notificationSearchField=input;input.MaxLength=200;input.MinHeight=32;
-        searchHost.Children.Add(input);
-        var hint=UI.Caption("Search",11,MayFinderAppearance.Muted);hint.IsHitTestVisible=false;hint.Margin=new(10,0,8,0);hint.VerticalAlignment=VerticalAlignment.Center;searchHost.Children.Add(hint);
-        void RefreshHint()=>hint.Visibility=input.Text.Length==0&&!input.IsKeyboardFocusWithin?Visibility.Visible:Visibility.Collapsed;
-        input.GotKeyboardFocus+=(_,_)=>RefreshHint();input.LostKeyboardFocus+=(_,_)=>RefreshHint();RefreshHint();controls.Children.Add(searchHost);
-        var sources=history.Select(e=>InternalNotifications.SourceName(e.Notice)).Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(s=>s).ToArray();
-        int sourceIndex=notificationSource.Length==0?-1:Array.FindIndex(sources,s=>string.Equals(s,notificationSource,StringComparison.CurrentCultureIgnoreCase));
-        notificationSource=sourceIndex<0?"":sources[sourceIndex];
-        var filter=new ComboBox{MinHeight=32,Margin=new(0),VerticalContentAlignment=VerticalAlignment.Center};filter.Items.Add(Localization.Text("All sources"));foreach(string source in sources)filter.Items.Add(source);filter.SelectedIndex=sourceIndex+1;UI.LocalizedName(filter,"Notification source");filter.ToolTip=filter.SelectedItem;Grid.SetColumn(filter,1);controls.Children.Add(filter);container.Children.Add(controls);
-        var list=new StackPanel();var scroll=UI.Scroll(list);notificationListScroll=scroll;UI.LocalizedName(scroll,"Notification list");scroll.Padding=new(0,0,0,38);Grid.SetRow(scroll,2);container.Children.Add(scroll);page.Children.Add(container);
-        var chips=NotificationKindChips(history,()=>{Fill();ApplyCompanionTheme(true);});Grid.SetRow(chips,1);container.Children.Add(chips);
-        void Fill()
-        {
-            list.Children.Clear();var filtered=NotificationKindFilter.Apply(InternalNotifications.Filter(history,notificationSearchText,notificationSource),notificationKind).ToArray();
-            if(filtered.Length==0)
-            {
-                var empty=UI.Caption(history.Length==0?"All quiet for now.":"No matching notifications",12,UI.Muted);empty.Margin=new(0,14,0,14);list.Children.Add(empty);
-                if(history.Length==0&&!app.Settings.ExternalNotifications){var connect=UI.CaptionButton("Connect Windows notifications",()=>{app.Settings.ExternalNotifications=true;app.ChangeSettings();});connect.FontSize=11;list.Children.Add(connect);}
-            }
-            DateTime? lastDay=null;
-            foreach(var entry in filtered)
-            {
-                var day=entry.SnoozedUntil.HasValue?DateTime.MinValue:entry.At.LocalDateTime.Date;
-                if(day!=lastDay)
-                {
-                    var group=new Grid{Margin=new(1,lastDay==null?0:10,1,9)};group.ColumnDefinitions.Add(new());group.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-                    string dayName=day==DateTime.MinValue?Localization.Text("Deferred notifications"):day==DateTime.Today?Localization.Text("Today"):day==DateTime.Today.AddDays(-1)?Localization.Text("Yesterday"):day.ToString("d MMMM",Localization.DisplayCulture);group.Children.Add(UI.Text(dayName,11,MayFinderAppearance.Muted));
-                    if(lastDay==null&&history.Any(e=>!e.Read)){var read=UI.CaptionButton("Mark all as read",()=>{app.Notifications.MarkAllRead();RenderNotificationsPreservingView();});read.FontSize=10;read.Background=Brushes.Transparent;read.Margin=new(0);read.Padding=new(3,1,3,1);read.MinHeight=18;Grid.SetColumn(read,1);group.Children.Add(read);}list.Children.Add(group);lastDay=day;
-                }
-                list.Children.Add(NotificationDisclosure(entry));
-            }
-            scroll.ScrollToTop();Dispatcher.BeginInvoke(new Action(MeasureNotificationHeight));
-        }
-        input.TextChanged+=(_,_)=>{notificationSearchText=input.Text;RefreshHint();Fill();ApplyCompanionTheme(true);};filter.SelectionChanged+=(_,_)=>{notificationSource=filter.SelectedIndex<=0?"":sources[filter.SelectedIndex-1];filter.ToolTip=filter.SelectedItem;Fill();ApplyCompanionTheme(true);};Fill();
-        var settings=Icons.Button("settings","Notification settings",()=>app.ShowSettings("OrganizationTools"),false,26);settings.VerticalAlignment=VerticalAlignment.Bottom;settings.HorizontalAlignment=HorizontalAlignment.Right;page.Children.Add(settings);
-        if(notificationActionStatus.Length>0){var status=UI.Text(notificationActionStatus,10,MayFinderAppearance.Muted);status.VerticalAlignment=VerticalAlignment.Bottom;status.Margin=new(0,0,32,0);page.Children.Add(status);}
-        if(IsVisible){_=ReadWindowsNotifications();_=LoadHistoryIcons(history);}
-        if(notificationsOnly)renderedLocalHistory=app.Notifications.History.Select(entry=>(entry,entry.Notice,entry.At,entry.SnoozedUntil,entry.RepeatCount)).ToArray();
-    }
+    private string notificationSearchText="",notificationKind=NotificationKindFilter.All;
     private void ClearNotificationHistory()
     {
         notificationActionStatus="";

@@ -72,7 +72,8 @@ internal static class StartBackground
         surface.Children.Add(new Border{Background=new SolidColorBrush(Color.FromArgb((byte)(Math.Clamp(settings.StartBackgroundDim,0,85)*2.55),0,0,0))});
         surface.Children.Add(new Border{Background=new LinearGradientBrush(new GradientStopCollection{
             new(Color.FromArgb(220,palette.Light?(byte)238:(byte)30,palette.Light?(byte)241:(byte)32,palette.Light?(byte)244:(byte)33),0),
-            new(Color.FromArgb(135,palette.Light?(byte)238:(byte)30,palette.Light?(byte)241:(byte)32,palette.Light?(byte)244:(byte)33),.48),new(Colors.Transparent,1)},new Point(0,.5),new Point(1,.5))});
+            // Dark letters of the light look reach the right end too, so the picture stays pale there.
+            new(palette.Light?Color.FromArgb(200,238,241,244):Color.FromArgb(135,30,32,33),.48),new(palette.Light?Color.FromArgb(185,238,241,244):Colors.Transparent,1)},new Point(0,.5),new Point(1,.5))});
         if(fade)surface.OpacityMask=new LinearGradientBrush(new GradientStopCollection{new(Colors.Black,0),new(Colors.Black,.48),new(Colors.Transparent,1)},new Point(.5,0),new Point(.5,1));
         return surface;
     }
