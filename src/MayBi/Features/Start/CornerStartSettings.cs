@@ -38,7 +38,7 @@ public sealed partial class Settings
     public bool StartPhoneWindowsSettings {get;set;}=true;
     internal void NormalizeStartMenu()
     {
-        NormalizeStartContent();StartPlace=StartDockLayout.Normalize(StartPlace);
+        NormalizeStartContent();StartPlace=StartDockLayout.Normalize(StartPlace);StartNameLines=StartPinnedName.Normalize(StartNameLines);
         StartSectionOrder=StartSections.Join(StartSections.Parse(StartSectionOrder));
         NormalizeStartBackground();
         StartMenuIconStyle=CornerStartIcon.Normalize(StartMenuIconStyle);

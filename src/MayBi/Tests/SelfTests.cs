@@ -79,7 +79,7 @@ internal static class SelfTests
         StartPlaceTests.Run(Test);
         MayDockCategorizationTests.Run(Test);
         WindowsShellTests.Run(Test);
-        RunDialogTests.Run(Test);
+        RunDialogTests.Run(Test);TrayMenuTests.Run(Test);
         SettingsStylerTests.Run(Test);
         MayFinderHideTests.Run(Test);
         ForegroundGameTests.Run(Test);

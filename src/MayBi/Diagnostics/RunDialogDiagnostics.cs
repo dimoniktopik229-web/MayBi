@@ -78,10 +78,51 @@ internal static class RunDialogDiagnostics
         StartVisualDiagnostics.Save(window, Path.Combine(directory, "run-error.png"), 1);
         window.Close();
 
+        await TrayMenuPictures(app, directory, check);
+
         string profile = Path.Combine(directory, "run-history-profile");
         Directory.CreateDirectory(profile);
         var history = new RunDialogHistory(profile);
         check("MayBi Run round-trips local command history", history.Update(command) && new RunDialogHistory(profile).Commands.Contains(command));
         check("MayBi Run clears persisted history across reopen", history.Update(null) && new RunDialogHistory(profile).Commands.Count == 0);
+    }
+
+    // The approved picture: forced hiding is on and the island's submenu is open.
+    private static async Task TrayMenuPictures(App app, string directory, Action<string, bool> check)
+    {
+        var backdrop = new System.Windows.Media.LinearGradientBrush(System.Windows.Media.Color.FromRgb(0x5B, 0x6E, 0x8C), System.Windows.Media.Color.FromRgb(0xC9, 0x8E, 0x6A), 45);
+        string before = app.Settings.ForcedHideMode, style = app.Settings.MayFinderStyle;
+        foreach (string look in new[] { "Glass", "Dark", "Light" })
+        {
+            app.Settings.MayFinderStyle = look; app.Settings.ForcedHideMode = "Fullscreen"; app.ChangeSettings();
+            await Task.Delay(300);
+            var menu = app.BuildTrayMenu();
+            var stand = new Window { Width = 20, Height = 20, Left = 420, Top = 20, WindowStyle = WindowStyle.None, ShowInTaskbar = false, Content = new Border(), Background = backdrop };
+            stand.Show();
+            menu.PlacementTarget = (UIElement)stand.Content; menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; menu.IsOpen = true;
+            await Task.Delay(450);
+            var group = menu.Items.OfType<MenuItem>().First(item => item.HasItems);
+            group.IsSubmenuOpen = true;
+            await Task.Delay(450);
+            string prefix = Path.Combine(directory, "tray-menu-" + look.ToLowerInvariant());
+            var rows = Diagnostics.Descendants(menu).OfType<ScrollViewer>().First();
+            check($"Tray menu {look}: Quit is visible without scrolling ({rows.ViewportHeight:0.#} of {rows.ExtentHeight:0.#})", rows.ScrollableHeight == 0 && rows.ViewportHeight > 0);
+            StartVisualDiagnostics.Save(menu, prefix + ".png", 2, backdrop: backdrop);
+            if (look == "Glass")
+            {
+                if (group.Template.FindName("SubmenuSurface", group) is FrameworkElement submenu) StartVisualDiagnostics.Save(submenu, prefix + "-island.png", 2, backdrop: backdrop);
+                void Press(string text)
+                {
+                    var tile = Diagnostics.Descendants(menu).OfType<Border>().First(item => UI.Identity(item) == Localization.Text(text));
+                    tile.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
+                }
+                Press("Forced hiding");
+                check("The tray menu turns forced hiding off", app.Settings.ForcedHideMode == "Off" && menu.IsOpen);
+                Press("Forced hiding");
+                check("The tray menu brings back the same kind of forced hiding", app.Settings.ForcedHideMode == "Fullscreen");
+            }
+            menu.IsOpen = false; stand.Close();
+        }
+        app.Settings.MayFinderStyle = style; app.Settings.ForcedHideMode = before; app.ChangeSettings();
     }
 }

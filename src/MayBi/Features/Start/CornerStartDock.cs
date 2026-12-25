@@ -29,7 +29,7 @@ internal static class StartDockLayout
 
     // The approved pane holds two readings; every further one makes it a row taller.
     internal const double ReadingRow=43;
-    internal static double Extra(Settings settings)=>settings.StartShowMonitoring?ReadingRow*Math.Max(0,MayFinderWidgets.StartReadings(settings)-2):0;
+    internal static double Extra(Settings settings)=>StartPinnedName.Extra(settings)+(settings.StartShowMonitoring?ReadingRow*Math.Max(0,MayFinderWidgets.StartReadings(settings)-2):0);
     internal static string Normalize(string? place)=>place=="Dock"?"Dock":"Corner";
     // Without the dock there is nothing to grow from, so the corner takes over.
     internal static bool Active(Settings settings)=>settings.StartPlace=="Dock"&&settings.MayDockEnabled;

@@ -172,11 +172,11 @@ internal sealed partial class CornerStartWindow
             {
                 if(folders?.FirstOrDefault(t=>ReferenceEquals(t.Items[0],entry.Saved)) is {IsFolder:true} folder)
                 {
-                    items.Children.Add(FolderTile(folder,palette,true,PinSize));continue;
+                    items.Children.Add(FolderTile(folder,palette,app.Settings,true,PinSize));continue;
                 }
                 string caption=entry.User?entry.Name:Localization.Text(entry.Name);
                 var button=UI.Button(caption,()=>Run(entry.Open));button.ToolTip=caption;
-                if(user){PinnedTile(button,StartCards.AppTile(entry.Saved!,PinSize,true,palette),caption,palette);button.DataContext=entry.Saved;}
+                if(user){PinnedTile(button,StartCards.AppTile(entry.Saved!,PinSize,true,palette),caption,palette,app.Settings);button.DataContext=entry.Saved;}
                 else
                 {
                     button.Margin=new(3);var name=UI.Text(caption,12,palette.Ink);
@@ -202,11 +202,12 @@ internal sealed partial class CornerStartWindow
     private double PinSize=>FromDock?StartDockLayout.PinnedSize:PinnedSize;
     private int Columns=>FromDock?StartDockLayout.PinnedColumns:PinnedColumns(viewportWidth);
     private int Rows=>FromDock?1:PinnedRows(viewportHeight-(app.Settings.StartMenuHeight>0?0:CornerStartLayout.Extra(app.Settings)));
-    private static void PinnedTile(Button button,FrameworkElement tile,string caption,MayFinderAppearance.Palette palette)
+    private static void PinnedTile(Button button,FrameworkElement tile,string caption,MayFinderAppearance.Palette palette,Settings settings)
     {
         var lift=new TranslateTransform();tile.RenderTransform=lift;tile.HorizontalAlignment=HorizontalAlignment.Center;
         button.MouseEnter+=(_,_)=>Motion.To(lift,TranslateTransform.YProperty,-3,160);button.MouseLeave+=(_,_)=>Motion.To(lift,TranslateTransform.YProperty,0,180);
-        var name=StartCards.Text(caption,13,palette.Ink,FontWeights.Normal);name.TextAlignment=TextAlignment.Center;name.Margin=new(0,8,0,0);
+        // The name itself opens under the pointer, so no tip with its own background comes on top.
+        var name=new StartPinnedName(caption,settings,palette.Ink){Margin=new(0,8,0,0)};name.Attach(button);button.ToolTip=null;
         button.Content=new StackPanel{Children={tile,name}};button.Padding=new(0,4,0,6);button.Margin=new(0);button.MinWidth=button.MinHeight=0;button.Tag=new CornerRadius(14);
         button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
     }
@@ -218,20 +219,20 @@ internal sealed partial class CornerStartWindow
         int columns=PinnedColumns(available+87);var items=new UniformGrid{Columns=columns,Margin=new(-4,-4,-4,-6)};
         foreach(var tile in ShortcutFolders.Group(settings.Shortcuts).Take(columns*PinnedRows(CornerStartVisual.Preferred(settings).Height)))
         {
-            if(tile.IsFolder){items.Children.Add(FolderTile(tile,palette,false));continue;}
-            var button=UI.Button(tile.Items[0].Name,()=>{});PinnedTile(button,StartCards.AppTile(tile.Items[0],PinnedSize,true,palette),tile.Items[0].Name,palette);items.Children.Add(button);
+            if(tile.IsFolder){items.Children.Add(FolderTile(tile,palette,settings,false));continue;}
+            var button=UI.Button(tile.Items[0].Name,()=>{});PinnedTile(button,StartCards.AppTile(tile.Items[0],PinnedSize,true,palette),tile.Items[0].Name,palette,settings);items.Children.Add(button);
         }
         group.Children.Add(items);return StartCards.Card(group,palette);
     }
     // Four small icons stand for the folder; a click lists what is inside.
-    private static Button FolderTile(ShortcutFolders.Tile folder,MayFinderAppearance.Palette palette,bool live,double size=PinnedSize)
+    private static Button FolderTile(ShortcutFolders.Tile folder,MayFinderAppearance.Palette palette,Settings settings,bool live,double size=PinnedSize)
     {
-        var button=UI.Button(folder.Folder,()=>{});button.ToolTip=folder.Folder;
+        var button=UI.Button(folder.Folder,()=>{});
         var small=new UniformGrid{Rows=2,Columns=2,Width=size*.7,Height=size*.7};
         foreach(var item in folder.Items.Take(4))small.Children.Add(StartCards.AppTile(item,size*.31,true,palette));
         var host=new Grid{Width=size,Height=size};
         host.Children.Add(new Border{CornerRadius=new(13),Background=StartCards.Raised(palette),BorderBrush=StartCards.Line(palette),BorderThickness=new(1)});host.Children.Add(small);
-        PinnedTile(button,host,folder.Folder,palette);
+        PinnedTile(button,host,folder.Folder,palette,settings);
         if(live)button.Click+=(_,_)=>
         {
             var menu=new ContextMenu{PlacementTarget=button,Placement=PlacementMode.Bottom};

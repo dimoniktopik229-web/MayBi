@@ -29,6 +29,13 @@ internal static class ProgressPreviewDiagnostics
         overlay.PreviewActivity();await Task.Delay(1200);
         check("Hover shows only the transfers while they run",overlay.PeekPage=="progress"&&overlay.HoverDeckIds.Length==1);
         Save(overlay,Path.Combine(directory,"island-hover-one.png"));overlay.Collapse();await Task.Delay(700);
+        // The approved picture of page 25: one download with the files that arrived before it.
+        Set(ProgressSource.Steam);var history=app.Tools!.RecentDownloads;history.Clear();var day=DateTime.Today;
+        history.Add("Phone","Фото с отпуска.jpg",4_404_019,"",new(day.AddHours(-3)));history.Add("Browser","Договор.pdf",2_516_582,"",new(day.AddMinutes(1)));
+        var archive=new ProgressOperation("browser:z",ProgressSource.Browser,"Обои_закат.zip",.34,39_845_888,117_440_512,3_700_000,20,"Downloading",NotifyWhenDone:false);
+        Set(ProgressSource.Browser,archive);await Task.Delay(500);await Hover("island-hover-download.png");
+        Set(ProgressSource.Browser,archive with{State=ProgressOperationState.Completed,Fraction=1});await Task.Delay(300);await Hover("island-hover-download-done.png");
+        history.Clear();Set(ProgressSource.Browser);Set(ProgressSource.Steam,game);
         Set(ProgressSource.Browser,browser);Set(ProgressSource.Copy,copy);await Task.Delay(300);
         await Hover("island-hover-list.png");
         app.Settings.ProgressTiles=true;await Hover("island-hover-tiles.png");
