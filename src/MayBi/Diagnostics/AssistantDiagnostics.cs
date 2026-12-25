@@ -47,7 +47,7 @@ internal static class AssistantDiagnostics
         var input=Diagnostics.Descendants(window).OfType<TextBox>().Single(t=>UI.Identity(t)=="Message May Ai");input.Text="A draft stays while the app updates.";input.Select(2,7);
         app.ChangeSettings();await Task.Delay(50);
         check("Assistant settings refresh preserves composer and selection",input.Text=="A draft stays while the app updates." && input.SelectionStart==2 && input.SelectionLength==7);
-        var orb=Diagnostics.Descendants(window).OfType<AssistantOrb>().Single();
+        var orb=Diagnostics.Descendants(window).OfType<AssistantOrb>().First();
         check("Assistant idle orb has no render subscription",!orb.Rendering);orb.State=AssistantState.Thinking;check("Assistant active orb wakes on demand",orb.Rendering);orb.ReduceMotion=true;check("Assistant Reduce Motion detaches continuous rendering",!orb.Rendering);orb.State=AssistantState.Idle;orb.ReduceMotion=false;
         foreach(var size in new[]{(480d,690d),(360d,420d)})
         {

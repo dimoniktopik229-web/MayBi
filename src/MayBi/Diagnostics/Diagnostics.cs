@@ -289,6 +289,7 @@ internal static class Diagnostics
 
             if(Environment.GetCommandLineArgs().Contains("--start-perf-only")){await StartPerformanceDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--start-design-only")){await StartVisualDiagnostics.Run(app,directory,Check);return;}
+            if(diagnosticArguments.Contains("--assistant-look-only")){await AssistantLookDiagnostics.Run(app,directory,Check);return;}
             if(diagnosticArguments.Contains("--run-dialog-only")){await RunDialogDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--start-expedition-only")){await StartExpeditionDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--island-spark-walk-only")){await IslandSparkWalkDiagnostics.Run(app,overlay,directory,Check);return;}
