@@ -264,7 +264,7 @@ internal sealed class HotCornerController:IDisposable
         string provider=app.Settings.FileManagerProvider;
         try
         {
-            string? error=await System.Threading.Tasks.Task.Run(()=>RunDialogCommand.Launch(target.Contains(' ')&&!target.StartsWith('"')&&System.IO.File.Exists(target)?"\""+target+"\"":target,path=>ExplorerLaunch.TryStartProvider(provider,path)));
+            string? error=await System.Threading.Tasks.Task.Run(()=>RunDialogCommand.Launch(target.Contains(' ')&&!target.StartsWith('"')&&System.IO.File.Exists(target)?"\""+target+"\"":target,false,path=>ExplorerLaunch.TryStartProvider(provider,path)));
             if(error!=null&&!disposed)app.Notify(Localization.Text("Hot corners"),Localization.Text(error));
         }
         catch(Exception ex){app.Store.Log(ex);}

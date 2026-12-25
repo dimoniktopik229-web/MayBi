@@ -27,6 +27,7 @@ internal static class AppearanceThemeTests
             Assert(!ThemeInk.Resolve("Glass",true) && ThemeInk.Resolve("System",true) && !ThemeInk.Resolve("System",false));
         });
         test("The album cover backdrop can be applied, cancelled, saved, shared, reset and restored",()=>SettingPathTests.Follow(("AlbumCoverBackdrop",true)));
+        test("Window zones can be applied, cancelled, saved, shared, reset and restored",()=>SettingPathTests.Follow(("WindowZonesEnabled",false),("WindowZoneLayout","Quarters")));
         test("MayBi separate collapsed colors and opacity affect the surface only",()=>
         {
             var s=new Settings{CollapsedSameColor=false,Background="#182028",CollapsedBackground="#E3D2AF",CollapsedOpacity=.5,Opacity=.85};s.Normalize();

@@ -12,12 +12,6 @@ internal readonly record struct RunDialogCommand(string Target, string Arguments
     internal const int MaxLength = 8192;
     private static readonly char[] LineBreaks = ['\0', '\r', '\n'];
     private static readonly char[] Separators = [' ', '\t'];
-    private static readonly string[] WindowsCommands =
-    [
-        "calc.exe", "cmd.exe", "control.exe", "explorer.exe", "ms-settings:",
-        "notepad.exe", "powershell.exe", "taskmgr.exe", "winver.exe", "%TEMP%"
-    ];
-
     internal static bool ValidText(string? text) => text is { Length: > 0 and <= MaxLength } &&
         !string.IsNullOrWhiteSpace(text) && text.IndexOfAny(LineBreaks) < 0;
 
@@ -61,24 +55,16 @@ internal readonly record struct RunDialogCommand(string Target, string Arguments
         ValidText(target) && target.IndexOf('"') < 0 && arguments.IndexOfAny(LineBreaks) < 0
             ? new(target, arguments) : null;
 
-    private static bool PathLike(string target) => target.IndexOfAny(['\\', '/']) >= 0 || Path.IsPathRooted(target);
+    internal static bool PathLike(string target) => target.IndexOfAny(['\\', '/']) >= 0 || Path.IsPathRooted(target);
 
-    private static bool IsProtocol(string value)
+    internal static bool IsProtocol(string value)
     {
         if (value.StartsWith("::{", StringComparison.Ordinal)) return true;
         int colon = value.IndexOf(':');
         return colon > 1 && Uri.CheckSchemeName(value[..colon]);
     }
 
-    internal static string[] Suggestions(string input, IEnumerable<string> recent)
-    {
-        string query = input.TrimStart();
-        IEnumerable<string> candidates = query.Length == 0 ? recent : recent.Concat(WindowsCommands);
-        return candidates.Where(command => command.StartsWith(query, StringComparison.OrdinalIgnoreCase) && command != input)
-            .Distinct(StringComparer.Ordinal).Take(5).ToArray();
-    }
-
-    internal static string? Launch(string text, Func<string, bool> openFolder)
+    internal static string? Launch(string text, bool administrator, Func<string, bool> openFolder)
     {
         string workingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         try
@@ -89,15 +75,29 @@ internal readonly record struct RunDialogCommand(string Target, string Arguments
                 string target = Path.GetFullPath(command.Target, workingDirectory);
                 if (Directory.Exists(target)) return openFolder(target) ? null : "Windows could not open that command.";
             }
-            using var process = Process.Start(new ProcessStartInfo(command.Target, command.Arguments)
+            string address = command.Target.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? "https://" + command.Target : command.Target;
+            using var process = Process.Start(new ProcessStartInfo(address, command.Arguments)
             {
                 UseShellExecute = true,
-                WorkingDirectory = workingDirectory
+                WorkingDirectory = workingDirectory,
+                Verb = administrator && !IsProtocol(address) ? "runas" : ""
             });
             // A successful shell association can reuse an existing application.
             return null;
         }
-        catch (Exception error) when (error is Win32Exception or InvalidOperationException or ArgumentException or IOException or NotSupportedException)
+        catch (Win32Exception error)
+        {
+            string name = text.Trim();
+            return error.NativeErrorCode switch
+            {
+                // The person answered «No» to the Windows permission question.
+                1223 => "Windows did not get your permission. Nothing was started.",
+                2 or 3 => Localization.Format("Windows cannot find “{0}”. Check the name and try again.", name.Length > 60 ? name[..60] + "…" : name),
+                1155 when administrator => "This cannot be opened as administrator.",
+                _ => "Windows could not open that command."
+            };
+        }
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException or IOException or NotSupportedException)
         {
             return "Windows could not open that command.";
         }

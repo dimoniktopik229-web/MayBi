@@ -105,7 +105,6 @@ internal sealed class WindowBorderController : IDisposable
         if (eventType == DestroyEvent)
         {
             changedWindows.Remove(window);
-            pins.Remove(window);
             return;
         }
         // An exception must never escape a native WinEvent callback.
@@ -126,44 +125,8 @@ internal sealed class WindowBorderController : IDisposable
         foregroundHook = visibilityHook = 0;
     }
 
-    // Pin colour takes precedence over invisible borders. Keep the original DWM value
-    // separately so that changing the global border policy during a pin is reversible.
-    private readonly Dictionary<nint,(uint Pid,uint Original,uint Color)> pins=[];
-    internal void PinColor(DockWindowIdentity id,uint color)
-    {
-        var h=id.Handle;
-        if(DockWindowCatalog.Identity(h)!=id)return;
-        if(!pins.TryGetValue(h,out var old)||old.Pid!=id.Pid)
-        {
-            uint original=DefaultColor;
-            if(GetProp(h,AppliedMarker)!=marker&&DwmGetWindowAttribute(h,BorderColorAttribute,out int raw,sizeof(uint))==0)
-                original=unchecked((uint)raw);
-            old=(id.Pid,original,color);
-        }
-        else if(old.Color==color)return;
-        if(DwmSetWindowAttribute(h,BorderColorAttribute,in color,sizeof(uint))==0)
-            pins[h]=(id.Pid,old.Original,color);
-    }
-    internal void UnpinColor(DockWindowIdentity id,bool valid)
-    {
-        if(!pins.TryGetValue(id.Handle,out var pin)||pin.Pid!=id.Pid)return;
-        pins.Remove(id.Handle);
-        if(!valid||DockWindowCatalog.Identity(id.Handle)!=id)return;
-        uint original=pin.Original;
-        DwmSetWindowAttribute(id.Handle,BorderColorAttribute,in original,sizeof(uint));
-        if(IsActive)Apply(id.Handle);
-        else if(changedWindows.Remove(id.Handle))Restore(id.Handle,marker);
-    }
-    private bool HasPin(nint window)
-    {
-        if(!pins.TryGetValue(window,out var pin))return false;
-        if(DockWindowCatalog.Identity(window).Pid==pin.Pid)return true;
-        pins.Remove(window);return false;
-    }
-
     private void Apply(nint window)
     {
-        if(HasPin(window))return;
         if (window == 0 || window == previewHwnd || GetWindowThreadProcessId(window, out uint pid) == 0 || !IsCandidate(window, pid))
             return;
         nint currentMark = GetProp(window, AppliedMarker);
@@ -207,7 +170,6 @@ internal sealed class WindowBorderController : IDisposable
 
     private bool Restore(nint window, nint owner)
     {
-        if(HasPin(window))return false;
         if (owner == 0 || GetProp(window, AppliedMarker) != owner) return true;
         uint color = DefaultColor;
         if (DwmSetWindowAttribute(window, BorderColorAttribute, in color, sizeof(uint)) != 0) return false;

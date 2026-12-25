@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace MayBi;
@@ -7,6 +8,25 @@ public sealed partial class App
 {
     private RunDialogWindow? runDialog;
     private RunDialogHistory? runHistory;
+    private RunKeyHook? runKeys;
+    private bool runKeysPaused;
+
+    // Win + R belongs to MayBi only while its own window is chosen; the styled Windows dialog keeps the original route.
+    private void ConfigureRunKeys()
+    {
+        bool wanted = !DiagnosticMode && !quitting && Settings.NativeRunDialogEnabled && Settings.RunDialogKind == "MayBi";
+        if (!wanted) { runKeys?.Dispose(); runKeys = null; return; }
+        if (runKeys != null) return;
+        var visibility = VisibilityCoordinator.For(this);
+        visibility.Changed -= PauseRunKeys;
+        visibility.Changed += PauseRunKeys;
+        PauseRunKeys(visibility.Current);
+        runKeys = new RunKeyHook(Dispatcher, () => !Volatile.Read(ref runKeysPaused), OpenRunDialog);
+        _ = RunSuggestions.Load();
+    }
+
+    // In a game the keys stay with Windows, as they do for Start.
+    private void PauseRunKeys(VisibilitySnapshot snapshot) => Volatile.Write(ref runKeysPaused, StartKeyPolicy.SuspendFor(snapshot));
 
     internal void OpenRunDialog()
     {
@@ -22,9 +42,9 @@ public sealed partial class App
             : new RunDialogHistory(Store.DirectoryPath);
         string provider = Settings.FileManagerProvider;
         runDialog = new RunDialogWindow(runHistory, DiagnosticMode
-            ? _ => Task.FromResult<string?>(null)
-            : text => Task.Run(() => RunDialogCommand.Launch(text, path => ExplorerLaunch.TryStartProvider(provider, path))),
-            allowBrowse: !DiagnosticMode);
+            ? (_, _) => Task.FromResult<string?>(null)
+            : (text, administrator) => Task.Run(() => RunDialogCommand.Launch(text, administrator, path => ExplorerLaunch.TryStartProvider(provider, path))),
+            live: !DiagnosticMode);
         runDialog.Closed += (_, _) => runDialog = null;
         runDialog.Show();
         runDialog.FocusCommand();

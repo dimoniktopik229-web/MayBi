@@ -50,17 +50,24 @@ internal sealed partial class MayStageWindow
         var identities=entries.Select(w=>new DockWindowIdentity(w.Handle,w.Pid)).ToHashSet();
         foreach(var stale in liveGroups.Keys.Where(k=>!identities.Contains(k)).ToArray())liveGroups.Remove(stale);
         collections.Clear();var result=new List<DockWindow>();
-        foreach(var group in MayStagePolicy.Collections(app.Settings,windows,liveGroups))
+        foreach(var group in MayStagePolicy.Collections(app.Settings,windows,liveGroups,MayStagePolicy.Stacks(app.Settings,SurfaceSettings)))
         {
             foreach(var window in group.Windows)collections[window.Handle]=group;
             result.AddRange(IsCollapsed(group)?group.Windows.Take(1):group.Windows);
         }
         return result.ToArray();
     }
-    private bool IsCollapsed(StageWindowCollection group)=>MayStagePolicy.Stacks(app.Settings,SurfaceSettings)&&group.Windows.Length>1&&!expandedCollections.Contains(group.Id);
+    private bool IsCollapsed(StageWindowCollection group)=>MayStagePolicy.Stacks(app.Settings,SurfaceSettings)&&MayStagePolicy.OneApp(group)&&!expandedCollections.Contains(group.Id);
     private bool Collapsed(DockWindow window)=>collections.TryGetValue(window.Handle,out var group)&&IsCollapsed(group);
     private StageWindowCollection? VisibleCollection(DockWindow window)
         =>collections.TryGetValue(window.Handle,out var group)&&(group.Manual||group.Windows.Length>1)&&!IsCollapsed(group)?group:null;
+    // Under the picture: the app, or the window's own title where the person asked for titles or the frame already names the app.
+    private string CardName(DockWindow window)
+    {
+        if(collections.TryGetValue(window.Handle,out var group)&&IsCollapsed(group))return group.Name;
+        bool title=SurfaceSettings.MayStageShowWindowTitle||look.TitlesOnHover||VisibleCollection(window)!=null;
+        return title?CardCaption(window):window.Name;
+    }
     private string CardCaption(DockWindow window)
     {
         if(collections.TryGetValue(window.Handle,out var group)&&IsCollapsed(group))
@@ -203,7 +210,7 @@ internal sealed partial class MayStageWindow
         }
         if(collections.TryGetValue(window.Handle,out var collection)&&(collection.Manual||collection.Windows.Length>1))
         {
-            if(MayStagePolicy.Stacks(app.Settings,SurfaceSettings)&&collection.Windows.Length>1)
+            if(MayStagePolicy.Stacks(app.Settings,SurfaceSettings)&&MayStagePolicy.OneApp(collection))
                 Item(Collapsed(window)?"Expand Stage group":"Collapse Stage group",()=>
                 {if(!expandedCollections.Remove(collection.Id))expandedCollections.Add(collection.Id);Rebuild();});
             if(collection.Manual&&app.Settings.MayStageGroups.FirstOrDefault(g=>g.Id==collection.Id) is {} group)

@@ -53,7 +53,7 @@ public sealed partial class SettingsWindow
             shared.PinnedWindowColor=value?"Accent":selected;
             custom.Visibility=value?Visibility.Collapsed:Visibility.Visible;
         }));
-        ColorControl(custom,"Pinned window border color",selected,value=>
+        ColorControl(custom,"Color of the pin mark",selected,value=>
         {
             if(value.Length==9&&value[0]=='#')value="#"+value[3..];
             if(FrameGlowPresets.ParseColor(value)!=null)shared.PinnedWindowColor=selected=value;

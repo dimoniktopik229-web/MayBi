@@ -7,7 +7,7 @@ namespace MayBi;
 public sealed partial class Settings
 {
     public bool MayStageGroupByApp {get;set;}
-    public bool MayStageCompactStack {get;set;}
+    public bool MayStageCompactStack {get;set;}=true;
     public bool MayStageAutoSize {get;set;}=true;
     public List<string> MayStagePrivateApps {get;set;}=[];
     // Programs whose windows never appear in the stage. Applies on every display.
@@ -55,6 +55,9 @@ internal static class MayStagePolicy
     internal static string Choice(string? value,string[] allowed)=>allowed.FirstOrDefault(a=>a.Equals(value,StringComparison.OrdinalIgnoreCase))??allowed[0];
     // Order, stacks and the middle button belong to one display once it has its own choice.
     // The settings page writes through the Set methods with the display it shows.
+    // Only windows of one app lie in a stack; a group the person made of different apps stays open.
+    internal static bool OneApp(StageWindowCollection group)=>group.Windows.Length>1&&(!group.Manual||
+        AppIdentity(group.Windows[0]) is {Length:>0} first&&group.Windows.All(w=>AppIdentity(w).Equals(first,StringComparison.OrdinalIgnoreCase)));
     internal static string Order(Settings settings,IMayDockSurfaceSettings surface)=>(surface as MayDockDisplayProfile)?.MayStageOrder??settings.MayStageOrder;
     internal static bool Stacks(Settings settings,IMayDockSurfaceSettings surface)=>(surface as MayDockDisplayProfile)?.MayStageCompactStack??settings.MayStageCompactStack;
     internal static string MiddleClick(Settings settings,IMayDockSurfaceSettings surface)=>(surface as MayDockDisplayProfile)?.MayStageMiddleClick??settings.MayStageMiddleClick;
@@ -84,7 +87,7 @@ internal static class MayStagePolicy
     }
     // Remember exact live identities during caption changes. Saved app/caption
     // pairs only bind a newly opened HWND when that choice is unambiguous.
-    internal static StageWindowCollection[] Collections(Settings settings,IReadOnlyList<DockWindow> windows,Dictionary<DockWindowIdentity,string> live)
+    internal static StageWindowCollection[] Collections(Settings settings,IReadOnlyList<DockWindow> windows,Dictionary<DockWindowIdentity,string> live,bool stacks=false)
     {
         var assigned=new HashSet<DockWindowIdentity>();var groups=new List<StageWindowCollection>();
         foreach(var group in settings.MayStageGroups)
@@ -116,7 +119,7 @@ internal static class MayStagePolicy
         {
             var identity=new DockWindowIdentity(window.Handle,window.Pid);if(assigned.Contains(identity))continue;
             string app=AppIdentity(window);
-            var members=settings.MayStageGroupByApp&&app.Length>0?remaining.Where(w=>AppIdentity(w).Equals(app,StringComparison.OrdinalIgnoreCase)).ToArray():[window];
+            var members=(stacks||settings.MayStageGroupByApp)&&app.Length>0?remaining.Where(w=>AppIdentity(w).Equals(app,StringComparison.OrdinalIgnoreCase)).ToArray():[window];
             foreach(var member in members)assigned.Add(new(member.Handle,member.Pid));
             groups.Add(new(members.Length>1?"auto:"+app:$"single:{window.Pid}:{window.Handle}",window.Name,members,false));
         }

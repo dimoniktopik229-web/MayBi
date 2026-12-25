@@ -197,7 +197,7 @@ internal sealed class WorkspaceService
         p.Normal=r;p.Show=maximized?3:1;p.Flags=4; // WPF never waits for another process's UI thread.
         bool ok=SetWindowPlacement(hwnd,ref p);
         if(!maximized)ok=Native.SetWindowPos(hwnd,IntPtr.Zero,(int)pixels.X,(int)pixels.Y,(int)pixels.Width,(int)pixels.Height,0x4014)&&ok;
-        return ok;
+        return ok||AdminWindowAccess.Restore(hwnd)&&AdminWindowAccess.Place(hwnd,(int)pixels.X,(int)pixels.Y,(int)pixels.Width,(int)pixels.Height)&&(!maximized||AdminWindowAccess.Maximize(hwnd));
     }
     [StructLayout(LayoutKind.Sequential)] private struct Placement {public int Length,Flags,Show;public Native.Point Min,Max;public Native.Rect Normal;}
     [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] private struct DisplayDevice {public int Size;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)]public string Name;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=128)]public string Label;public uint Flags;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=128)]public string Id;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=128)]public string Key;}

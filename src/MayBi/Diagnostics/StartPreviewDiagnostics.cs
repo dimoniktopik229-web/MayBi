@@ -50,6 +50,10 @@ internal static class StartPreviewDiagnostics
         }
         drops.Measure(new Size(1000,900));drops.Arrange(new Rect(0,0,1000,900));drops.UpdateLayout();
         StartVisualDiagnostics.Save(drops,Path.Combine(folder,"corner-drop.png"),2);
+        var zones=new WindowZoneOverlay();zones.DiagnosticShow(new Settings(),new System.Drawing.Rectangle(0,0,1200,600),1);
+        var zoneBoard=zones.Board;zones.Content=null;var zonePicture=new Grid{Width=1200,Height=600,Background=new ImageBrush(AssistantLookDiagnostics.Lake(1200,675)){Stretch=Stretch.UniformToFill}};zonePicture.Children.Add(zoneBoard);
+        zonePicture.Measure(new Size(1200,600));zonePicture.Arrange(new Rect(0,0,1200,600));zonePicture.UpdateLayout();
+        StartVisualDiagnostics.Save(zonePicture,Path.Combine(folder,"window-zones.png"),2);zones.Close();
         foreach(string style in new[]{"Glass","Dark","Light"})
         {
             string prefix=style.ToLowerInvariant()+"-";s.MayFinderStyle=style;Accessibility.Configure(s);

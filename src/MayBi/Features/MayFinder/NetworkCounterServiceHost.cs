@@ -44,7 +44,7 @@ internal static class NetworkCounterServiceHost
         {
             Publish(2,0,5000);
             if(!Stop.IsSet)Publish(4,RunningControls,0);
-            StartLockScreenHost();
+            StartLockScreenHost();StartAdminWindows();
             RunLoop(new NetworkCounterNative(),milliseconds=>Stop.Wait(milliseconds),()=>Environment.TickCount64);
         }
         catch{error=1064;}
@@ -65,6 +65,18 @@ internal static class NetworkCounterServiceHost
             string sid=configuration.UserSid;
             var thread=new Thread(()=>{try{LockScreenInjector.Run(milliseconds=>Stop.Wait(milliseconds),sid);}catch{}}){IsBackground=true,Name="MayBi lock screen"};
             thread.Start();lockScreenThread=thread;
+        }
+        catch(Exception error)when(error is OutOfMemoryException or ThreadStateException){}
+    }
+    // The door for MayBi's window helper. Nothing starts until the installed MayBi itself asks.
+    // The thread may be waiting for that when the service stops; the helper ends with the service through its job.
+    private static void StartAdminWindows()
+    {
+        try
+        {
+            if(!NetworkCounterProtection.TryRead(out var configuration)||configuration==null)return;
+            var thread=new Thread(()=>{try{AdminWindowBroker.Run(milliseconds=>Stop.Wait(milliseconds),configuration);}catch{}}){IsBackground=true,Name="MayBi window helper"};
+            thread.Start();
         }
         catch(Exception error)when(error is OutOfMemoryException or ThreadStateException){}
     }
