@@ -189,7 +189,7 @@ public sealed partial class SettingsWindow
             void PaintStyles()
             {
                 styleTiles.Children.Clear();
-                styleTiles.Children.Add(LayoutTiles(4,[..AppearanceTheme.Labels.Select((label,at)=>(label,(string?)null,(FrameworkElement)ThemeSample(s,AppearanceTheme.Choices[at])))],
+                styleTiles.Children.Add(LayoutTiles(4,[..AppearanceTheme.Choices.Select((choice,at)=>(choice switch{"Dark"=>"Dark¦theme","Light"=>"Light¦theme","System"=>"Like Windows¦finder",_=>AppearanceTheme.Labels[at]},(string?)null,(FrameworkElement)ThemeSample(s,AppearanceTheme.Choices[at])))],
                     at=>s.MayFinderStyle==AppearanceTheme.Choices[at],at=>{s.MayFinderStyle=AppearanceTheme.Choices[at];Save();RequestAppearancePreview();},"appearance-style"));
             }
             PaintStyles();
