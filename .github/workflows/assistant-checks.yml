@@ -1,0 +1,65 @@
+name: May Ai checks
+
+# Runs May Ai in the island and its settings in real windows with made-up conversations, and draws them to PNG files.
+on:
+  pull_request:
+    paths:
+      - 'src/MayBi/Features/Assistant/AssistantConversation.cs'
+      - 'src/MayBi/Features/Assistant/AssistantHistory.cs'
+      - 'src/MayBi/Features/Assistant/AssistantRuntime.cs'
+      - 'src/MayBi/Features/Assistant/AssistantSettingsTool.cs'
+      - 'src/MayBi/Diagnostics/AssistantIslandDiagnostics.cs'
+      - '.github/workflows/assistant-checks.yml'
+
+concurrency:
+  group: assistant-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  previews:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build without tests
+        shell: pwsh
+        run: ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Run May Ai in the island
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'previews'
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--assistant-island-only') -PassThru
+          if (-not $p.WaitForExit(600000)) { Stop-Process -Id $p.Id -Force }
+          Write-Output "exit: $($p.ExitCode)"
+          Get-ChildItem -Path $out -ErrorAction SilentlyContinue | ForEach-Object { Write-Output $_.Name }
+          Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 40
+          $failed = @(Select-String -Path (Join-Path $out 'integration-report.txt') -Pattern '^FAIL' -ErrorAction SilentlyContinue)
+          if ($failed.Count -gt 0) { $failed | ForEach-Object { Write-Output $_.Line }; exit 1 }
+      # The same pictures as text in the log, for reviewers whose network can reach the log but not artifact storage.
+      - name: Print previews into the log
+        if: always()
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'previews'
+          Get-ChildItem -Path $out -Filter '*.png' -ErrorAction SilentlyContinue | Where-Object Name -match '^(island-ai-history|settings-ai-draft)' | Sort-Object Name | ForEach-Object {
+            $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+            Write-Output "PREVIEW-BEGIN $($_.Name)"
+            for ($i = 0; $i -lt $text.Length; $i += 3000) { Write-Output ("PREVIEW|" + $text.Substring($i, [Math]::Min(3000, $text.Length - $i))) }
+            Write-Output "PREVIEW-END $($_.Name)"
+          }
+      - name: Upload previews
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: assistant-checks
+          path: ${{ runner.temp }}/previews/
+          retention-days: 14
