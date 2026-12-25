@@ -1,6 +1,6 @@
 name: May Ai checks
 
-# Runs May Ai in the island and its settings in real windows with made-up conversations, and draws them to PNG files.
+# Runs the May Ai history and its changes to the settings draft in real windows with made-up conversations, and draws them to PNG files.
 on:
   pull_request:
     paths:
@@ -37,7 +37,7 @@ jobs:
         run: |
           $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
           $out = Join-Path $env:RUNNER_TEMP 'previews'
-          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--assistant-island-only') -PassThru
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--assistant-history-only') -PassThru
           if (-not $p.WaitForExit(600000)) { Stop-Process -Id $p.Id -Force }
           Write-Output "exit: $($p.ExitCode)"
           Get-ChildItem -Path $out -ErrorAction SilentlyContinue | ForEach-Object { Write-Output $_.Name }

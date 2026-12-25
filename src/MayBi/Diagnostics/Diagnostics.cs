@@ -269,6 +269,7 @@ internal static class Diagnostics
 
             if(Environment.GetCommandLineArgs().Contains("--assistant-character-only")){await AssistantCharacterDiagnostics.Run(app,overlay,directory,Check);return;}
 
+            if(Environment.GetCommandLineArgs().Contains("--assistant-history-only")){await AssistantIslandDiagnostics.RunHistory(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--assistant-island-only")){await AssistantIslandDiagnostics.Run(app,overlay,directory,Check);return;}
 
             if(Environment.GetCommandLineArgs().Contains("--interaction-classic-mixer-only")){await InteractionHotfixDiagnostics.RunClassicMixer(app,overlay,Check);return;}
