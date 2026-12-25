@@ -253,7 +253,7 @@ public sealed partial class App : Application
         if(!diagnosticMode)MonitoringPolicy.ApplyStartup(Settings);
         Motion.Configure(Settings);
         if (!diagnosticMode && WindowBorderController.IsSupported) WindowBorders = new(this);
-        if(!diagnosticMode)PinnedWindows=new(this);
+        if(!diagnosticMode){PinnedWindows=new(this);AdminWindowAccess.Configure(Settings.AdminWindowsEnabled);SettingsChanged+=()=>AdminWindowAccess.Configure(Settings.AdminWindowsEnabled);}
         InitializeNativeRunDialog();
         InitializeNativeSettingsStyler();
         InitializeSteamExplorer();
@@ -685,7 +685,7 @@ public sealed partial class App : Application
         Safe(()=>LibraryHotkey?.Dispose());Safe(()=>RecordingKeys?.Dispose());
         Safe(()=>HotCorners?.Dispose());Safe(()=>SelectedText?.Dispose());
         Safe(()=>ExplorerStyle?.Dispose());
-        Safe(()=>PinnedWindows?.Dispose());
+        Safe(()=>PinnedWindows?.Dispose());Safe(()=>AdminWindowAccess.Configure(false));
         Safe(()=>WindowBorders?.Dispose());
         Safe(()=>nativeRunDialog?.Dispose());
         Safe(()=>nativeSettingsStyler?.Dispose());

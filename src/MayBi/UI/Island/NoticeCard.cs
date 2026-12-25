@@ -44,6 +44,7 @@ internal static class NoticeLook
         "weather"=>(blue,"rain"),
         "game"=>(violet,"gamepad"),
         "smart-warning"=>Reason(notice) switch{"disk"=>(orange,"drive"),"ram"=>(violet,"chip"),"hung"=>(red,"hourglass"),_=>(orange,"warning-triangle")},
+        "rights"=>(green,"shield-check"),
         "failure"=>(red,"error-circle"),
         _=>(blue,null)
     };

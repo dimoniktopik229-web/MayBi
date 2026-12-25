@@ -11083,5 +11083,7 @@
   "MayBi files": "Файлы MayBi",
   "Shortcut and start with Windows": "Ярлык и запуск вместе с Windows",
   "Could not add: {0}. The rest of MayBi works.": "Не удалось добавить: {0}. Остальное в MayBi работает.",
-  "Another copy of MayBi is running. It closes when you open the new one.": "Другая копия MayBi запущена. Она закроется, когда откроешь новую."
+  "Another copy of MayBi is running. It closes when you open the new one.": "Другая копия MayBi запущена. Она закроется, когда откроешь новую.",
+  "MayBi has the rights": "Права есть",
+  "Administrator windows now move, minimize and pin like the others": "Окна администратора теперь двигаются, сворачиваются и закрепляются как остальные"
 }
