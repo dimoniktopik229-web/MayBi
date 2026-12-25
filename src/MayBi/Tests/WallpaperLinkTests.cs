@@ -34,6 +34,8 @@ internal static class WallpaperLinkTests
             string rules=LinkPolicy.ResolverRules(new("https://a.example/"));
             foreach(string host in new[]{"localhost","127.*.*.*","192.168.*.*","10.*.*.*","172.16.*.*","172.31.*.*","::1"})Assert(rules.Contains("MAP "+host+" ~NOTFOUND"),"A page can reach "+host);
             Assert(!rules.Contains("172.32.")&&LinkPolicy.ResolverRules(new("http://192.168.1.5:8123/")).StartsWith("EXCLUDE 192.168.1.5, ",StringComparison.Ordinal),"The user's own address was closed.");
+            // IPv6 home addresses are closed, while sites whose names start the same way stay open.
+            Assert(rules.Contains("MAP [fc* ~NOTFOUND")&&rules.Contains("MAP [fd* ~NOTFOUND")&&!rules.Contains("MAP fc")&&!rules.Contains("MAP fd"),"A site whose name starts with fc or fd is closed.");
             var here=new Uri("https://a.example/live");
             Assert(LinkPolicy.MayNavigate("https://b.example/",null)&&LinkPolicy.MayNavigate("https://a.example/live?2",here)&&LinkPolicy.MayNavigate("https://www.a.example/",here)&&!LinkPolicy.MayNavigate("https://b.example/",here)&&!LinkPolicy.MayNavigate("https://nota.example/",here)&&!LinkPolicy.MayNavigate("file:///C:/",null)&&!LinkPolicy.MayNavigate("about:blank",here),"A page may leave its site.");
             Assert(LinkPolicy.Temporary("Disconnected")&&LinkPolicy.Temporary("HTTP 503")&&!LinkPolicy.Temporary("HTTP 404")&&!LinkPolicy.Temporary("CertificateIsInvalid"),"Lasting and passing failures were mixed up.");
