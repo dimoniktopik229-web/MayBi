@@ -404,8 +404,9 @@ public sealed partial class SettingsWindow
                 bool have=InLibrary(item),busy=waiting.ContainsKey(item.Id);
                 WallpaperAccentButton(get,have?"✓ In the library¦workshop":busy?"Downloading…¦workshop":"Download¦workshop");
                 get.Tag=new CornerRadius(9);get.FontSize=12.5*Accessibility.TextScale;
-                get.IsEnabled=!have&&!busy;
-                if(have||busy){get.Background=SettingsTheme.CardRaised;get.Foreground=SettingsTheme.Quiet;}
+                // "In the library" is news rather than a dead button: it stays fully readable and cannot be pressed.
+                get.IsEnabled=!busy;get.IsHitTestVisible=get.Focusable=!have;
+                if(have||busy){get.Background=SettingsTheme.CardRaised;get.Foreground=have?SettingsTheme.Bone:SettingsTheme.Quiet;}
                 System.Windows.Automation.AutomationProperties.SetName(get,Localization.Text(have?"✓ In the library¦workshop":busy?"Downloading…¦workshop":"Download¦workshop")+": "+item.Title);
                 if(ReferenceEquals(selectedItem,item)){open.IsEnabled=!have&&!busy;import.IsEnabled=!copying&&!have;}
             }

@@ -938,7 +938,9 @@ public sealed partial class SettingsWindow
             {
                 var picture=new Border{CornerRadius=new(15,15,4,4),Background=SettingsTheme.IconSurface};
                 gallery.Paint(picture,entry);
-                var art=new Border{Height=74,Child=new Grid{Children={picture,WallpaperClock(17,false)}}};
+                // Mockup mk28-14: on the small lock tiles the clock stands near the top, clear of the sun.
+                var clock=WallpaperClock(17,false);clock.VerticalAlignment=VerticalAlignment.Top;clock.Margin=new(0,6,0,0);
+                var art=new Border{Height=74,Child=new Grid{Children={picture,clock}}};
                 var tile=PetTile(art,entry.Name.Length>0?entry.Name:"Wallpaper",null,entry==Selected()&&showCurrentLock.IsChecked!=true,()=>
                 {
                     lockMode.SelectedIndex=1;showCurrentLock.IsChecked=false;gallery.Select(entry.Id);

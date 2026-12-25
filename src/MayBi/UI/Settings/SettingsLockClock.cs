@@ -81,5 +81,5 @@ public sealed partial class SettingsWindow
     // The words the mockup shows beside the clock, for the tiles and the big preview.
     private static LiveLockReadings LockSample(DateTime now)=>new(now,"snow",Localization.Text("−1°, snow by evening¦lock sample"),
         "18:00 "+Localization.Text("Team call¦lock sample"),
-        new LiveLockMusic(Localization.Text("Northern wind¦lock sample"),Localization.Text("Quiet ocean¦lock sample"),null,true,.38));
+        new LiveLockMusic(Localization.Text("Northern wind¦lock sample"),Localization.Text("Quiet ocean¦lock sample"),PreviewArtwork.Coast,true,.38));
 }

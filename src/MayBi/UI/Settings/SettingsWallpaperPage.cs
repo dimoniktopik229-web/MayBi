@@ -205,7 +205,7 @@ public sealed partial class SettingsWindow
             for(int i=0;i<4;i++)
             {
                 int part=i;var entry=Library().FirstOrDefault(item=>item.Id==PartEntry(part));
-                var picture=new Border{Height=84,CornerRadius=new(14),Background=SettingsTheme.IconSurface};
+                var picture=new Border{Height=84,CornerRadius=new(14),Background=SettingsTheme.CardRaised};
                 if(entry!=null)gallery.Paint(picture,entry);
                 var tile=PetTile(picture,dayNames[part],entry?.Name is {Length:>0} name?name:"Stays as it is¦wallpaper",part==editing,()=>{editing=part;PaintDay();},captionLeft:true);
                 var note=(TextBlock)((StackPanel)tile.Content).Children[2];note.TextWrapping=TextWrapping.NoWrap;note.TextTrimming=TextTrimming.CharacterEllipsis;
