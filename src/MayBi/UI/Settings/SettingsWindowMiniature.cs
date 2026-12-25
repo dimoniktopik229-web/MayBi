@@ -50,7 +50,13 @@ public sealed partial class SettingsWindow
         var heading=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,16,0,14)};
         if(CatalogPicture("group-"+SidebarGroupPicture("WindowsLook")) is {} icon)heading.Children.Add(CatalogImage(icon,30,30));
         var title=UI.Caption("MayDock",23,ink);title.FontWeight=FontWeights.Bold;title.Margin=new(10,0,0,0);
-        heading.Children.Add(title);page.Children.Add(heading);
+        heading.Children.Add(title);
+        // The header of the pictured page: the monitor and the page's own switch (mockup v3-5).
+        var tools=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,Margin=heading.Margin};
+        tools.Children.Add(new Border{Child=UI.Caption("Primary",13,ink),Background=card,CornerRadius=new(10),Padding=new(12,6,12,6),Margin=new(0,0,12,0)});
+        tools.Children.Add(new Border{Width=40,Height=22,CornerRadius=new(11),Background=accent,VerticalAlignment=VerticalAlignment.Center,
+            Child=new System.Windows.Shapes.Ellipse{Width=16,Height=16,Fill=Brushes.White,HorizontalAlignment=HorizontalAlignment.Right,Margin=new(0,0,3,0)}});
+        page.Children.Add(new Grid{Children={heading,tools}});
         var tabs=new StackPanel{Orientation=Orientation.Horizontal};
         foreach(string label in new[]{"Panel appearance","Panel contents","Panel placement","Panel behavior"})
             tabs.Children.Add(new Border{Child=UI.Caption(label,13,label=="Panel appearance"?ink:quiet),Padding=new(0,0,0,8),
