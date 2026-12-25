@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using Microsoft.Win32;
@@ -100,11 +101,29 @@ internal static class ThemeInk
         {
             if(painted!=null)MayFinderAppearance.Apply(painted);
             var now=tone?.Invoke()??(MayFinderAppearance.Light?Tone.Light:Tone.Dark);
+            // A window painted by MayFinderAppearance has its own accent.
+            if(painted==null)ScopeAccent(window,now==Tone.Light);
             if(!Accessibility.HighContrast){SetTone(window,now);Refresh(window);}
             Native.TitleBar(window,now!=Tone.Light);
         }
         Paint();window.SourceInitialized+=(_,_)=>Native.TitleBar(window,GetTone(window)!=Tone.Light);
-        Changed+=Paint;window.Closed+=(_,_)=>Changed-=Paint;return Paint;
+        Changed+=Paint;TrackColorDriver.AccentChanged+=Paint;
+        window.Closed+=(_,_)=>{Changed-=Paint;TrackColorDriver.AccentChanged-=Paint;};return Paint;
+    }
+    // What is drawn on top of the accent: a button's text, the play mark. Black for the dark design; on a light
+    // surface it is the "AccentText" of the place it sits in, because a pale accent turns into ink there.
+    internal static readonly Brush OnAccent=Frozen(Colors.Black);
+    // A pale accent (white is the island's own) can't be seen on a light surface. There it becomes ink with white
+    // marks, by the same rule as in the settings and menus. "keep" gives a scope inside such a one the plain accent.
+    internal static void ScopeAccent(FrameworkElement scope,bool light,bool keep=false)
+    {
+        if(App.Current is not {} app || Accessibility.HighContrast){Clear();return;}
+        if(light && TrackColorDriver.TargetAccent(ThemeSurface.Island,app.Settings) is var c && (.2126*c.R+.7152*c.G+.0722*c.B)/255>.7)
+        {Put("Accent",UI.Brush("#1B1D22"));Put("AccentText",Brushes.White);}
+        else if(keep){Put("Accent",ThemePalette.LiveAccentBrush(ThemeSurface.Island,app.Settings));Put("AccentText",UI.Brush("#111317"));}
+        else Clear();
+        void Put(string key,Brush brush){if(!ReferenceEquals(scope.Resources[key],brush))scope.Resources[key]=brush;}
+        void Clear(){scope.Resources.Remove("Accent");scope.Resources.Remove("AccentText");}
     }
     // Call after code changes a brush on an already loaded element.
     internal static void Reapply(FrameworkElement element)=>Apply(element);
@@ -119,22 +138,31 @@ internal static class ThemeInk
         if(e.TemplatedParent!=null)return;
         switch(e)
         {
-            case TextBlock t:Map(t,TextBlock.ForegroundProperty,Role.Ink,light);Map(t,TextBlock.BackgroundProperty,Role.Surface,light);break;
+            case TextBlock t:Marks(t.Inlines,light);Map(t,TextBlock.ForegroundProperty,Role.Ink,light);Map(t,TextBlock.BackgroundProperty,Role.Surface,light);break;
             case Control c:Map(c,Control.ForegroundProperty,Role.Ink,light);Map(c,Control.BackgroundProperty,Role.Surface,light);Map(c,Control.BorderBrushProperty,Role.Surface,light);break;
             case Border b:Map(b,Border.BackgroundProperty,Role.Surface,light);Map(b,Border.BorderBrushProperty,Role.Surface,light);break;
             case Panel p:Map(p,Panel.BackgroundProperty,Role.Surface,light);break;
             case Shape s:Map(s,Shape.FillProperty,Role.Auto,light);Map(s,Shape.StrokeProperty,Role.Ink,light);break;
         }
     }
+    // Parts of a line with a colour of their own, such as the muted end of a link.
+    private static void Marks(InlineCollection inlines,bool light)
+    {
+        foreach(var inline in inlines)
+        {
+            if(inline is Run or Hyperlink)Map(inline,TextElement.ForegroundProperty,Role.Ink,light);
+            if(inline is Span span)Marks(span.Inlines,light);
+        }
+    }
     internal enum Role { Ink, Surface, Auto }
-    private static void Map(FrameworkElement e,DependencyProperty property,Role role,bool light)
+    private static void Map(DependencyObject e,DependencyProperty property,Role role,bool light)
     {
         var source=DependencyPropertyHelper.GetValueSource(e,property);
         if(source.BaseValueSource!=BaseValueSource.Local || source.IsExpression || source.IsAnimated)return;
         if(e.GetValue(property) is not Brush current)return;
         var state=e.GetValue(StateProperty) as Dictionary<DependencyProperty,(Brush Original,Brush Applied)>;
         Brush original=state!=null && state.TryGetValue(property,out var entry) && ReferenceEquals(entry.Applied,current)?entry.Original:current;
-        Brush target=light?Remap(original,role):original;
+        Brush target=!light?original:ReferenceEquals(original,OnAccent)?(e as FrameworkElement)?.TryFindResource("AccentText") as Brush??original:Remap(original,role);
         if(!ReferenceEquals(target,current))e.SetCurrentValue(property,target);
         if(ReferenceEquals(target,original)){state?.Remove(property);return;}
         if(state==null){state=new();e.SetValue(StateProperty,state);}

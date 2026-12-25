@@ -113,7 +113,12 @@ internal sealed class DetachedPreviewWindow : StableWindow
         var layers=new Grid();layers.Children.Add(lighting);layout.Margin=new(10);layers.Children.Add(layout);
         layers.SizeChanged+=(_,_)=>{lighting.SurfaceWidth=layers.ActualWidth;lighting.SurfaceHeight=layers.ActualHeight;};
         ambientPresenter=new(app,lighting,kind);
-        surface=new Border{CornerRadius=new(16),BorderThickness=new(1),Child=layers};surface.SetResourceReference(Border.BorderBrushProperty,"ControlBorder");Content=surface;repaint=ThemeInk.Follow(this,tone:SurfaceTone);ApplySettings();
+        surface=new Border{CornerRadius=new(16),BorderThickness=new(1),Child=layers};surface.SetResourceReference(Border.BorderBrushProperty,"ControlBorder");Content=surface;
+        // The dark glass layer belongs to the dark look only.
+        var paint=ThemeInk.Follow(this,tone:SurfaceTone);
+        void Lighting(){lighting.SharedMaterial=SurfaceTone()==Tone.Light;lighting.InvalidateVisual();}
+        ThemeInk.Changed+=Lighting;Closed+=(_,_)=>ThemeInk.Changed-=Lighting;
+        repaint=()=>{Lighting();paint();};ApplySettings();
         try{if(File.Exists(Path.Combine(app.Store.DirectoryPath,"detached-"+kind+".json"))){var stored=app.Store.Load<DetachedPreviewGeometry>("detached-"+kind);var rect=SafeRect(stored);Left=rect.Left;Top=rect.Top;Width=rect.Width;Height=rect.Height;restored=true;}}catch(Exception ex){app.Store.Log(ex);}
         saveGeometry.Tick+=(_,_)=>{ClampToMonitor();PersistGeometry();};LocationChanged+=(_,_)=>ScheduleSave();SizeChanged+=(_,_)=>ScheduleSave();
         IsVisibleChanged+=(_,_)=>{view.SetVisible(IsVisible && WindowState!=WindowState.Minimized);if(!IsVisible){view.Flush();PersistGeometry();}};

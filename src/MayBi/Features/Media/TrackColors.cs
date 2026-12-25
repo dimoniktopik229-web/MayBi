@@ -19,6 +19,8 @@ internal sealed class TrackColorDriver
 
     internal static TrackColorDriver? Current { get; private set; }
     internal static event Action? EngagementChanged;
+    // The island's accent goes to another colour; the brush itself is still on its way there.
+    internal static event Action? AccentChanged;
 
     private readonly App app;
     private readonly Dictionary<ThemeSurface, SolidColorBrush> brushes = new();
@@ -54,6 +56,10 @@ internal sealed class TrackColorDriver
         if (driver == null || settings != null && !ReferenceEquals(settings, driver.app.Settings)) return null;
         return driver.brushes.TryGetValue(surface, out var brush) && brush.CheckAccess() ? brush : null;
     }
+
+    // Where the accent is going, for what has to choose its own colour by it.
+    internal static Color TargetAccent(ThemeSurface surface, Settings? settings) =>
+        Current is { } driver && driver.requests.TryGetValue(surface, out var next) ? next.Target : ThemePalette.Accent(surface, settings);
 
     internal void Refresh()
     {
@@ -108,6 +114,7 @@ internal sealed class TrackColorDriver
     {
         if (requests.TryGetValue(surface, out var last) && last == (target, release)) return;
         requests[surface] = (target, release);
+        if (surface == ThemeSurface.Island) AccentChanged?.Invoke();
         int version = versions[surface] = versions.GetValueOrDefault(surface) + 1;
         if (duration <= 0 || brush.Color == target)
         {
@@ -149,6 +156,7 @@ internal sealed class TrackColorDriver
             resources["MenuAccent"] = ThemePalette.LiveAccentBrush(ThemeSurface.Menus, app.Settings);
         }
         EngagementChanged?.Invoke();
+        AccentChanged?.Invoke();
     }
 
     private void UpdateWallpaper(Color? color)

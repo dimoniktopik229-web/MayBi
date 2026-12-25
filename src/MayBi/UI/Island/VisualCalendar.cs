@@ -18,9 +18,13 @@ internal static class IslandPageLayout
     internal static void ApplyLightGlass(FrameworkElement page)
     {
         if(!ThemeInk.LightAt(page) || page.Parent is not FrameworkElement parent)return;
+        // The chosen day and hour stay a plain accent tile with dark text, as they were designed.
+        ThemeInk.ScopeAccent(page,false,keep:true);
         foreach(string key in new[]{"ControlFill","ControlBorder","SelectionFill"})
         {
             if(parent.TryFindResource(key) is not SolidColorBrush surface || surface.Color.A==255)continue;
+            // The island already gives light washes to a light body.
+            if(ThemeInk.Luminance(surface.Color)<.5)continue;
             page.Resources[key]=ThemeInk.Remap(surface,ThemeInk.Role.Surface);
             if(key=="ControlFill" && parent.TryFindResource("ControlText") is Brush text)
                 page.Resources["ControlText"]=ThemeInk.Remap(text,ThemeInk.Role.Ink);
