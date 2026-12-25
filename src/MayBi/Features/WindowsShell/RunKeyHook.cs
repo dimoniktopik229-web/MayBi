@@ -17,6 +17,8 @@ internal sealed class RunKeyPolicy
         if (key != 0x52) return Result.Pass;
         if (!down) { bool mine = owned; owned = false; return mine ? Result.Swallow : Result.Pass; }
         if (owned) return Result.Swallow;
+        // The release of Win is not seen on the lock screen (Win + L), so a remembered Win is checked against the keyboard.
+        if ((left || right) && !pressed(0x5B) && !pressed(0x5C)) left = right = false;
         if (!left && !right || !ready || pressed(0x10) || pressed(0x11) || pressed(0x12)) return Result.Pass;
         owned = true;
         return Result.Open;
