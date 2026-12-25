@@ -104,7 +104,7 @@ internal static class AssistantSettingsCatalog
         else if(setting.Max>0)
         {
             if(value.ValueKind==JsonValueKind.Number && value.TryGetDouble(out double number) && number>=setting.Min && number<=setting.Max)
-                next=type==typeof(int)?(int)Math.Round(number):number;
+                next=type==typeof(int)?(object)(int)Math.Round(number):number;
             else error=FormattableString.Invariant($"Use a number from {setting.Min} to {setting.Max}.");
         }
         else if(value.ValueKind is JsonValueKind.True or JsonValueKind.False)next=value.GetBoolean();
