@@ -469,6 +469,7 @@ public sealed partial class SettingsWindow
             };
             appearanceThemePreview.LightWallpaper=previewLightWallpaper;
             appearanceThemePreview.Refresh(source,appearanceSystemLight,appearanceDarkWallpaper);
+            appearanceThemePreview.ShowDesk(ThemeDesk(source,previewLightWallpaper));
             FitAppearanceThemePreview();
             return;
         }

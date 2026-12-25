@@ -15,6 +15,53 @@ public sealed partial class SettingsWindow
         return new Border{Child=desk,Height=84,CornerRadius=new(14),ClipToBounds=true,Background=PreviewCardWallpaper,IsHitTestVisible=false};
     }
 
+    // The mockup's desk: the person's own wallpaper, island and dock, the weather, sound with
+    // brightness and what is playing, all in the glass and colours of the draft.
+    private FrameworkElement ThemeDesk(Settings s,bool light)
+    {
+        var desk=new Grid{Width=960,Height=360,ClipToBounds=true};
+        if(!Accessibility.HighContrast)
+        {
+            var wall=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(960,360))
+                {CapsuleIsland=true,SampleDock=true,LightWallpaper=light};
+            wall.Paint(s);desk.Children.Add(wall);
+        }
+        var look=MayFinderAppearance.For(s);
+        Brush Accent(ThemeSurface surface)=>Accessibility.HighContrast||ThemePalette.UsesDefault(surface,s)
+            ?look.Ink:ThemePalette.AccentBrush(surface,s);
+        void Part(UIElement child,double x,double y,double width,double height,double radius)
+        {
+            var part=look.Card(child,radius);
+            part.Width=width;part.Height=height;part.Padding=new(14,8,14,8);
+            part.HorizontalAlignment=HorizontalAlignment.Left;part.VerticalAlignment=VerticalAlignment.Top;
+            part.Margin=new(x,y,0,0);
+            MayFinderAppearance.Preserve(part);
+            desk.Children.Add(part);
+        }
+        var forecast=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+        forecast.Children.Add(SampleWords(Localization.Text("Dushanbe"),17,look.Ink));
+        forecast.Children.Add(SampleWords(Localization.Text("Today"),12,look.Ink));
+        forecast.Children.Add(new WeatherArtwork{Code=2,Width=84,Height=70,DecorativeMotion=false,Margin=new(0,8,0,0)});
+        forecast.Children.Add(SampleWords("21°",34,look.Ink));
+        forecast.Children.Add(SampleWords(Localization.Text("Cloudy¦preview"),13,look.Ink));
+        Part(forecast,32,62,184,236,28);
+
+        var sound=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+        sound.Children.Add(UI.Text(Localization.Text("Sound and brightness"),14,look.Ink));
+        foreach(var (glyph,value,surface) in new[]{("volume",.62,ThemeSurface.Island),("sun",.45,ThemeSurface.Settings)})
+        {
+            var line=new DockPanel{Margin=new(0,14,0,0)};
+            var icon=Icons.Create(glyph,16,look.Ink);icon.Margin=new(0,0,10,0);
+            DockPanel.SetDock(icon,Dock.Left);line.Children.Add(icon);
+            line.Children.Add(new ProgressBar{Maximum=1,Value=value,Height=6,BorderThickness=new(0),VerticalAlignment=VerticalAlignment.Center,
+                Foreground=Accent(surface),Background=look.Tile});
+            sound.Children.Add(line);
+        }
+        Part(sound,694,62,234,128,24);
+        Part(PreviewMusic(Accent(ThemeSurface.Capsules),true),694,206,234,56,28);
+        return new Viewbox{Child=desk,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Center};
+    }
+
     // A clone with one choice changed; the draft stays as it is.
     private static MayFinderAppearance.Palette SampleLook(Settings draft,System.Action<Settings> change)
     {

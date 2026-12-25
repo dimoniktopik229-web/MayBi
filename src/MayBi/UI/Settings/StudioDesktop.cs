@@ -148,6 +148,12 @@ internal sealed partial class StudioDesktop : Grid
     }
     private string state="closed";
 
+    // "Light" on the theme preview: the wallpaper washed almost white, under the dock and the island.
+    internal bool LightWallpaper
+    {
+        set{if(!value)return;shade.Background=UI.Brush("#96FFFFFF");shade.Visibility=Visibility.Visible;}
+    }
+
     internal bool DarkWallpaper
     {
         set=>shade.Visibility=value?Visibility.Visible:Visibility.Collapsed;
