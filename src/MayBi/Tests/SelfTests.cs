@@ -39,7 +39,7 @@ internal static class SelfTests
         GameBoostTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         SettingsPresetFileTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         SetupShareLinkTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
-        PresetScheduleTests.Run(Test);CursorTrailTests.Run(Test);UiSoundTests.Run(Test);FrameGlowTests.Run(Test);DockAttentionTests.Run(Test);PrivacyDotTests.Run(Test);WindowPinTests.Run(Test);FocusDimTests.Run(Test);SelectedTextTests.Run(Test);SetupTests.Run(Test);WindowMotionTests.Run(Test);
+        PresetScheduleTests.Run(Test);CursorTrailTests.Run(Test);UiSoundTests.Run(Test);FrameGlowTests.Run(Test);DockAttentionTests.Run(Test);PrivacyDotTests.Run(Test);WindowPinTests.Run(Test);AdminWindowTests.Run(Test);FocusDimTests.Run(Test);SelectedTextTests.Run(Test);SetupTests.Run(Test);StartSplashTests.Run(Test);WindowMotionTests.Run(Test);
         CaptureToolsTests.Run(Test);
         LocalMediaEditTests.Run(Test); MediaTimelineProjectTests.Run(Test); BundledFFmpegTests.Run(Test); SceneHostPayloadTests.Run(Test);
         CaptureExpansionTests.Run(Test);CaptureExitTests.Run(Test);CustomWidgetTests.Run(Test);OrganizationFeatureTests.Run(Test);
@@ -77,9 +77,9 @@ internal static class SelfTests
         DockQualityTests.Run(Test);
         DockCardsTests.Run(Test);
         StartPlaceTests.Run(Test);
-        MayDockCategorizationTests.Run(Test);
+        MayDockCategorizationTests.Run(Test);WindowZoneTests.Run(Test);
         WindowsShellTests.Run(Test);
-        RunDialogTests.Run(Test);TrayMenuTests.Run(Test);
+        RunDialogTests.Run(Test);TrayMenuTests.Run(Test);QuickLookTests.Run(Test);
         SettingsStylerTests.Run(Test);
         MayFinderHideTests.Run(Test);
         ForegroundGameTests.Run(Test);

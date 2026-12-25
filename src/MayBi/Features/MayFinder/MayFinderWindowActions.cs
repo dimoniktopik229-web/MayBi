@@ -72,12 +72,13 @@ internal sealed class MayFinderWindowActions
             // whichever window happens to be foreground while MayFinder is open.
             var current=Capture(target.Handle);if(current==null||current.ProcessId!=target.ProcessId||current.ProcessStart!=target.ProcessStart)return false;
             uint command=action==MayFinderWindowAction.Maximize?0xF030u:0xF120u;
-            if(SendMessageTimeout(target.Handle,0x112,new UIntPtr(command),IntPtr.Zero,3,1000,out _)==IntPtr.Zero)return false;
+            if(SendMessageTimeout(target.Handle,0x112,new UIntPtr(command),IntPtr.Zero,3,1000,out _)==IntPtr.Zero&&
+                !(action==MayFinderWindowAction.Maximize?AdminWindowAccess.Maximize(target.Handle):AdminWindowAccess.Restore(target.Handle)))return false;
             if(action is MayFinderWindowAction.Maximize or MayFinderWindowAction.Restore)return true;
             var screen=System.Windows.Forms.Screen.FromHandle(target.Handle).WorkingArea;
             var half=Half(screen.Left,screen.Top,screen.Right,screen.Bottom,action==MayFinderWindowAction.Right);
             if(half.Width==0||half.Height==0)return false;
-            return SetWindowPos(target.Handle,IntPtr.Zero,half.X,half.Y,half.Width,half.Height,0x14);
+            return SetWindowPos(target.Handle,IntPtr.Zero,half.X,half.Y,half.Width,half.Height,0x14)||AdminWindowAccess.Place(target.Handle,half.X,half.Y,half.Width,half.Height);
         }
     }
     [DllImport("user32.dll",EntryPoint="SystemParametersInfoW",SetLastError=true)][return:MarshalAs(UnmanagedType.Bool)]private static extern bool SystemParametersInfoGet(uint action,uint parameter,out int value,uint flags);

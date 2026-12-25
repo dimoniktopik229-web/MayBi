@@ -6,6 +6,8 @@ namespace MayBi;
 public sealed partial class Settings
 {
     public bool NativeRunDialogEnabled { get; set; }
+    // Which window Win + R opens while the new Run is on: the restyled Windows one, or MayBi's own ("MayBi").
+    public string RunDialogKind { get; set; } = "Windows";
     public string NativeRunDialogLayout { get; set; } = "classic";
     public string NativeRunDialogTheme { get; set; } = "windows_blur";
     public string NativeRunDialogWidth { get; set; } = "default";
@@ -15,6 +17,7 @@ public sealed partial class Settings
     private void NormalizeNativeRunDialog()
     {
         var appearance = NativeRunDialogAppearance.From(this);
+        if (RunDialogKind != "MayBi") RunDialogKind = "Windows";
         NativeRunDialogLayout = appearance.Layout;
         NativeRunDialogTheme = appearance.Theme;
         NativeRunDialogWidth = appearance.Width;

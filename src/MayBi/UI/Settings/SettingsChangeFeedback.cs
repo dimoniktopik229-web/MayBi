@@ -89,7 +89,7 @@ internal static class SettingsChangeFeedback
         ["WaveformIdleMotion"]="Move a little in quiet parts¦wave",["LyricsEnabled"]="Show the words with the music¦lyrics",["LyricsAnimation"]="How the words move¦lyrics",
         ["LyricsTextMode"]="Japanese songs¦lyrics",["LyricsOffset"]="Shift the lyrics¦lyrics",["ReactiveFeedback"]="All hints about volume and devices¦music",
         ["VolumeFeedback"]="Volume above windows¦music",["VolumeIndicatorStyle"]="Look of the volume above windows¦music",["BrightnessFeedback"]="Screen brightness¦music",
-        ["FrameGlowExcludedApps"]="In these programs too¦frameglow",["HighlightPinnedWindows"]="Frame around pinned windows",["HoverFollowsWidgets"]="The same tabs on hover¦content",
+        ["FrameGlowExcludedApps"]="In these programs too¦frameglow",["HighlightPinnedWindows"]="Mark on pinned windows",["HoverFollowsWidgets"]="The same tabs on hover¦content",
         ["LiveActivity"]="Live activity · audio, progress & focus breathing",["LocalActivityHistory"]="Remember actions in MayBi¦history",["LocalActivityRetentionDays"]="Keep the actions¦history",
         ["LocalAppUsageHistory"]="Count the time in programs¦history",["MayFinderStyle"]="Look¦finder",["MusicDuckingApps"]="What gets quieter¦tools",
         ["MusicDuckingEnabled"]="Make the music quieter when you speak¦tools",["MusicDuckingPercent"]="Music volume meanwhile¦tools",["MusicDuckingTransitionMs"]="Smooth transition¦tools",

@@ -57,14 +57,13 @@ internal static class MayStageUpgradeTests
             var defaults=new Settings();
             Assert(defaults.MayStageArrange=="Off"&&defaults.MayStageMiddleClick=="None"&&defaults.MayStageOrder=="Opened"&&defaults.MayStageCardStyle=="Glass","New MayStage features must be off by default.");
         });
-        test("MayStage card styles keep the live preview corners inside the rounded frame",()=>
+        test("MayStage card styles leave room for the live picture between their rounded corners",()=>
         {
             foreach(string style in MayStagePolicy.CardStyles)
             {
                 var look=new StageLook(style,true,false);
-                // A rectangle inset by i clears a corner of radius r when i >= r·(1−1/√2).
-                Assert(look.ThumbnailInset>=look.Radius*(1-1/Math.Sqrt(2)),style+" lets a preview corner poke through.");
-                Assert(look.OutlineThickness<=look.ThumbnailInset+1,style+" outline would be hidden under the preview.");
+                var smallest=MayStageWindow.CardLayout.Create(72,true,1920,1080,650);
+                Assert(look.Radius>=8&&smallest.PreviewHeight>2*look.Radius&&smallest.PreviewWidth>2*look.Radius,style+" has no room for the picture between its corners.");
             }
             var settings=new Settings{MayStageTitlesOnHover=true,MayStageShowWindowTitle=true};
             Assert(!StageLook.From(settings).TitlesOnHover,"Hover titles must not apply while titles are always shown.");

@@ -115,7 +115,7 @@ public sealed partial class SettingsWindow
                 CardRow("Middle click¦stage","On a thumbnail.",StartChoice("Middle click on a preview",["Do nothing","Close window","Minimize window"],
                     Math.Max(0,Array.IndexOf(middle,shared.MayStageMiddleClick)),index=>shared.MayStageMiddleClick=middle[index]))),
             TaggedCard("Always on top",PageCard("Pinned on top¦card",
-                CardRow("Frame around pinned windows","Shows which windows stay above the others.",GestureSwitch("Highlight pinned windows",shared.HighlightPinnedWindows,value=>{shared.HighlightPinnedWindows=value;Pins();})),
+                CardRow("Mark on pinned windows","Shows which windows stay above the others.",GestureSwitch("Highlight pinned windows",shared.HighlightPinnedWindows,value=>{shared.HighlightPinnedWindows=value;Pins();})),
                 accent,color.Row)),
             TaggedCard("MayStage app rules",StageRules(surface)));
     }
@@ -124,13 +124,13 @@ public sealed partial class SettingsWindow
     {
         var initial=WindowPinPolicy.ColorFor(shared,ThemePalette.LiveAccent(ThemeSurface.Island,shared));
         string selected=$"#{initial.R:X2}{initial.G:X2}{initial.B:X2}";
-        var picker=new ColorPicker("Pinned window border color",selected,FrameGlowSwatches,shared.RecentColors,value=>
+        var picker=new ColorPicker("Color of the pin mark",selected,FrameGlowSwatches,shared.RecentColors,value=>
         {
             if(value.Length==9&&value[0]=='#')value="#"+value[3..];
             if(FrameGlowPresets.ParseColor(value)==null)return;
             shared.PinnedWindowColor=selected=value;Save();
         },_=>Save());
-        return (CardRow("Frame color¦pins","",picker),()=>selected);
+        return (CardRow("Mark color¦pins","",picker),()=>selected);
     }
 
     // Programs whose thumbnails were set up by a right click in the stage.

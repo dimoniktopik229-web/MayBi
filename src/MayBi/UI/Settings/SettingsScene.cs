@@ -222,9 +222,10 @@ internal sealed class SettingsScene : FrameworkElement
             case "Always on top":
             {
                 var pinColor=WindowPinPolicy.ColorFor(s,ThemePalette.LiveAccent(ThemeSurface.Island,s));
-                Brush stroke=Accessibility.HighContrast?SystemColors.HighlightBrush:new SolidColorBrush(pinColor);
-                dc.DrawRoundedRectangle(SettingsTheme.Card,s.HighlightPinnedWindows?new Pen(stroke,2):null,new Rect(95,12,230,82),8,8);
-                Text("Always on top",114,40,13,true);
+                Brush disc=Accessibility.HighContrast?SystemColors.HighlightBrush:new SolidColorBrush(pinColor);
+                dc.DrawRoundedRectangle(SettingsTheme.Card,null,new Rect(95,26,230,68),8,8);
+                if(s.HighlightPinnedWindows){dc.DrawEllipse(UI.Brush("#F2221E1C"),null,new Point(305,20),13,13);dc.DrawEllipse(disc,null,new Point(305,20),10,10);}
+                Text("Always on top",114,50,13,true);
                 Note(Localization.Text("Highlight pinned windows"));break;
             }
             case "Stage look":

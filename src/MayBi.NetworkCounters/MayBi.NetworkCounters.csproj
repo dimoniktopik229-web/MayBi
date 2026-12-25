@@ -11,5 +11,9 @@
     <Compile Include="../MayBi/Features/MayFinder/NetworkCounterProtection.cs" Link="NetworkCounterProtection.cs" />
     <Compile Include="../MayBi/Features/MayFinder/NetworkCounterServiceHost.cs" Link="NetworkCounterServiceHost.cs" />
     <Compile Include="../MayBi/Features/Wallpapers/LockScreenInjector.cs" Link="LockScreenInjector.cs" />
+    <Compile Include="../MayBi/Features/AdminWindows/AdminWindowProtocol.cs" Link="AdminWindowProtocol.cs" />
+    <Compile Include="../MayBi/Features/AdminWindows/AdminWindowCaller.cs" Link="AdminWindowCaller.cs" />
+    <Compile Include="../MayBi/Features/AdminWindows/AdminWindowBroker.cs" Link="AdminWindowBroker.cs" />
+    <Compile Include="../MayBi/Features/AdminWindows/AdminWindowHelper.cs" Link="AdminWindowHelper.cs" />
   </ItemGroup>
 </Project>

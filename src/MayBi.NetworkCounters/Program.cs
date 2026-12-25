@@ -10,10 +10,12 @@ internal static class Program
     private static int Main(string[] args)
     {
         bool service=NetworkCounterServiceHost.ArgumentsValid(args);
-        if(!service&&!NetworkCounterWorker.TryParse(args,NetworkCounterProtection.ProtectedSwitch,out _))return 2;
+        bool helper=AdminWindowHelper.TryParse(args,out uint caller,out long pipe);
+        if(!service&&!helper&&!NetworkCounterWorker.TryParse(args,NetworkCounterProtection.ProtectedSwitch,out _))return 2;
         if(!string.Equals(Path.GetFullPath(Environment.ProcessPath??""),Path.GetFullPath(NetworkCounterProtection.WorkerPath),StringComparison.OrdinalIgnoreCase)||
             !NetworkCounterProtection.TryRead(out var configuration)||configuration==null)return 2;
         if(service)return NetworkCounterServiceHost.Run();
+        if(helper)return AdminWindowHelper.Run(caller,pipe,configuration);
         if(!NetworkCounterWorker.TryParse(args,NetworkCounterProtection.ProtectedSwitch,out var request))return 2;
         return NetworkCounterWorker.Run(request,new(configuration.ClientPath,configuration.UserSid));
     }

@@ -103,6 +103,7 @@ public sealed partial class App : Application
     // Countdown completions route through the shared notification manager.
     internal void OpenVoice()=>overlay?.OpenFeaturePage("voice");
     internal WindowPins? PinnedWindows { get; private set; }
+    internal WindowZoneController? Zones { get; private set; }
     internal WindowBorderController? WindowBorders { get; private set; }
     public event Action? SettingsChanged;
     public event Action? Updated;
@@ -257,9 +258,11 @@ public sealed partial class App : Application
         UI.ResourceBrush("Accent",ThemePalette.LiveAccentBrush(ThemeSurface.Island, Settings));ApplyAppearance();
         if(!diagnosticMode)MonitoringPolicy.ApplyStartup(Settings);
         Motion.Configure(Settings);
+        var splash=StartSplash.Show(e.Args,Store.Log);
         if (!diagnosticMode && WindowBorderController.IsSupported) WindowBorders = new(this);
-        if(!diagnosticMode)PinnedWindows=new(this);
+        if(!diagnosticMode){PinnedWindows=new(this);AdminWindowAccess.Configure(Settings.AdminWindowsEnabled);SettingsChanged+=()=>AdminWindowAccess.Configure(Settings.AdminWindowsEnabled);}
         InitializeNativeRunDialog();
+        ConfigureRunKeys();SettingsChanged+=ConfigureRunKeys;
         InitializeNativeSettingsStyler();
         InitializeSteamExplorer();
         Session=diagnosticPath==null?Store.Load<SessionState>("session"):new SessionState();Session.Timer??=new();Session.Focus??=new();Session.Stopwatch??=new();Session.Stopwatch.Recover();NamedTimerSchedule.Normalize(Session);TimerUnlockReminders.Normalize(Session);
@@ -295,6 +298,7 @@ public sealed partial class App : Application
             ExplorerStyle = new ExplorerStyleController(this, explorerStyleFixtureWindow);
         if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);PinnedWindows?.Restore();GameBoost=new GameBoostRuntime(this);}
         if(!diagnosticMode){LibraryHotkey=new MayDockLibraryHotkey(this);RecordingKeys=new RecordingHotkey(this);}
+        if(!diagnosticMode)Zones=new WindowZoneController(this);
         if(!diagnosticMode){OpenSettingsHotkey=new SettingsHotkey(this);HotCorners=new HotCornerController(this);SelectedText=new SelectedTextService(this);selectedTextBar=new SelectedTextBar(this,SelectedText);}
         if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"),persistSceneSettings:()=>Store.Save("settings",Settings));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;
             LiveLock=new LiveLockScreen(Settings,Wallpapers,Store.Log,LockReadings,command=>_=Media.Command(command));SettingsChanged+=LiveLock.SettingsChanged;
@@ -382,6 +386,7 @@ public sealed partial class App : Application
         {
             bool offerWelcome=false;
             try{offerWelcome=WelcomeSetup.ShouldOffer(Store,existingProfile);}catch(Exception ex){Store.Log(ex);}
+            splash?.Ready(offerWelcome||Array.Exists(e.Args,a=>a=="--settings"));
             if(offerWelcome)ShowWelcome();
             else if(Array.Exists(e.Args,a=>a=="--settings"))ShowSettings();
         }
@@ -699,9 +704,11 @@ public sealed partial class App : Application
         Safe(()=>LibraryHotkey?.Dispose());Safe(()=>RecordingKeys?.Dispose());
         Safe(()=>OpenSettingsHotkey?.Dispose());Safe(()=>HotCorners?.Dispose());Safe(()=>selectedTextBar?.Dispose());Safe(()=>SelectedText?.Dispose());
         Safe(()=>ExplorerStyle?.Dispose());
-        Safe(()=>PinnedWindows?.Dispose());
+        Safe(()=>Zones?.Dispose());
+        Safe(()=>PinnedWindows?.Dispose());Safe(()=>AdminWindowAccess.Configure(false));
         Safe(()=>WindowBorders?.Dispose());
         Safe(()=>nativeRunDialog?.Dispose());
+        Safe(()=>{SettingsChanged-=ConfigureRunKeys;runKeys?.Dispose();runKeys=null;});
         Safe(()=>nativeSettingsStyler?.Dispose());
         Safe(()=>{if(LiveLock!=null){SettingsChanged-=LiveLock.SettingsChanged;LiveLock.Dispose();LiveLock=null;}});
         Safe(()=>{if(DesktopEffects!=null){SettingsChanged-=DesktopEffects.SettingsChanged;DesktopEffects.Dispose();DesktopEffects=null;}});
