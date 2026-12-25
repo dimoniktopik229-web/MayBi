@@ -78,9 +78,16 @@ internal sealed class StartSplashClock
 
 internal sealed record StartSplashLook(Color Top,Color Bottom,Color Line,Color Ink,Color Track,Brush Accent,FontFamily Font)
 {
+    // The mockup's peach until the owner of the PC picks an accent of their own.
+    internal static Brush Bar(Brush accent)
+    {
+        var bar=accent is SolidColorBrush solid&&solid.Color==((SolidColorBrush)UI.Brush(SettingsTheme.DefaultAccent)).Color?UI.Brush("#F2A07C").Clone():accent.CloneCurrentValue();
+        bar.Freeze();return bar;
+    }
+
     internal static StartSplashLook Live()
     {
-        var palette=MayFinderAppearance.Live;var accent=ThemePalette.LiveAccentBrush(ThemeSurface.Start,null).CloneCurrentValue();accent.Freeze();
+        var palette=MayFinderAppearance.Live;var accent=Bar(ThemePalette.LiveAccentBrush(ThemeSurface.Start,null));
         Color Of(string value)=>((SolidColorBrush)UI.Brush(value)).Color;
         // The mockup blurs what lies behind; without a blur the card is a little more solid.
         return palette.Light?new(Of("#F5FBFCFA"),Of("#FAEFF1EE"),Of("#1C000000"),Of("#1B1D1A"),Of("#1F000000"),accent,MayDockMenuLook.CardFont)
