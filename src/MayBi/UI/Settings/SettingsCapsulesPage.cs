@@ -78,8 +78,8 @@ public sealed partial class SettingsWindow
         string[] doubles=["Open","Next","None"];
         return new StackPanel{Children={TaggedCard("Activity capsules",new Border{Child=new StackPanel{Children=
         {
-            PageCard("Shape¦caps",CardBlock("Capsule shapes¦caps","Colour and style come from the island.¦caps",forms),
-                CardRow("Island style¦caps","",StartPill("Open island style","Island style¦caps",()=>Navigate("Appearance")))),
+            // Mockup mk31-caps: the way to the island style sits at the right of the heading row.
+            PageCard("Shape¦caps",CardRow("Capsule shapes¦caps","Colour and style come from the island.¦caps",StartPill("Open island style","Island style¦caps",()=>Navigate("Appearance"))),forms),
             PageCard("Timer¦caps",CardBlock("What the timer looks like¦caps","",looks)),
             PageCard("Several capsules¦caps",
                 CardRow("Scroll with the mouse wheel¦caps","The main one on top, the others under it.¦caps",GestureSwitch("Scroll capsules with the wheel",s.CapsuleWheel,on=>s.CapsuleWheel=on)),
@@ -281,8 +281,9 @@ public sealed partial class SettingsWindow
         desk.Children.Clear();
         int tab=current=="Visibility"?3:capsuleTab;
         var island=CapsuleIsland(s,tab==3&&ContentPlaces.Of(s,"music")==ContentPlaces.Island);
-        const double large=1.45;
-        double left=(width-island.Size.Width*large)/2-60,edge=left+island.Size.Width*large;
+        // Room on the right for the capsules and the preview buttons above them.
+        const double large=1.3;
+        double left=(width-island.Size.Width*large)/2-110,edge=left+island.Size.Width*large;
         island.Island.LayoutTransform=new ScaleTransform(large,large);
         Put(desk,island.Island,left,0);
         var form=CapsuleForm.Beside(s.CapsuleShape,island.Size.Height);
@@ -497,7 +498,7 @@ public sealed partial class SettingsWindow
         var island=CapsuleIsland(s,false);
         const double shown=44;
         var view=CapsuleView(s,kind,island.Size,shown,out var holder);
-        double still=kind switch{"Out"=>.45,"Drop"=>.6,"Fall"=>.5,"Side"=>.45,"Grow"=>.55,"Spring"=>.34,"Fade"=>.5,_=>1};
+        double still=kind switch{"Out"=>.45,"Drop"=>.6,"Fall"=>.5,"Side"=>.45,"Grow"=>.82,"Spring"=>.34,"Fade"=>.5,_=>1};
         view.Time=still;
         Canvas.SetLeft(island.Island,shown-island.Size.Width);holder.Children.Insert(0,island.Island);
         var picture=CapsuleFrame(holder,86,shown+s.CapsuleGap+view.Wide+10,false);

@@ -724,7 +724,10 @@ internal static class SettingsControlsAudit
             SettingsWindow.SettingTree(window).OfType<Button>().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)=="section-tab:"+tab)
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await Settle();
-            foreach(var box in SettingsWindow.SettingTree(window).OfType<CheckBox>().Where(box=>box.IsVisible&&box.IsEnabled&&UI.Identity(box).Length>0).ToArray())box.IsChecked=true;
+            // At the edge only the first switch is shown on; forced hiding shows its "video and games" choice.
+            var boxes=SettingsWindow.SettingTree(window).OfType<CheckBox>().Where(box=>box.IsVisible&&box.IsEnabled&&UI.Identity(box).Length>0).ToArray();
+            foreach(var box in tab=="Automatic tucking"?boxes.Take(1):boxes)box.IsChecked=true;
+            if(tab=="Cinema mode"&&SettingsWindow.SettingTree(window).OfType<ComboBox>().FirstOrDefault(box=>box.IsVisible&&box.Items.Count==3) is {} hiding)hiding.SelectedIndex=1;
             await Settle();
             Shot(window,Path.Combine(directory,"Visibility-on-"+tab.Replace(' ','-')+".png"));
             typeof(SettingsWindow).GetMethod("DiscardSettingsDraft",Hidden)!.Invoke(window,null);await Settle();
