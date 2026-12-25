@@ -65,7 +65,7 @@ UI.LocalizedName(choices,"Voice processing location");
             var tile=SettingsRowIcons.SectionBadge("Voice processing location",Icons.Create("mic",16,Brushes.White));tile.VerticalAlignment=VerticalAlignment.Center;
             var names=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
             var name=UI.Caption("Where to process voice",14,SettingsTheme.Bone);name.FontWeight=FontWeights.SemiBold;names.Children.Add(name);
-            sourceHint=UI.Caption("",12,SettingsTheme.Quiet);sourceHint.Margin=new(0,3,0,0);sourceHint.TextWrapping=TextWrapping.Wrap;names.Children.Add(sourceHint);
+            sourceHint=UI.Caption("",12,SettingsTheme.Quiet);sourceHint.Margin=new(0,3,0,0);sourceHint.TextWrapping=TextWrapping.Wrap;names.Children.Add(sourceHint);sourceHint.Visibility=Visibility.Collapsed;
             Grid.SetColumn(names,1);Grid.SetRow(trackFrame,1);Grid.SetColumnSpan(trackFrame,2);
             row.Children.Add(tile);row.Children.Add(names);row.Children.Add(trackFrame);
             p.Children.Add(row);
