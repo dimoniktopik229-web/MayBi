@@ -102,7 +102,9 @@ internal static class DesktopToolsTests
         var other=new MixerItem(new(MixerScope.Apps,"speakers","call"),"Call","Speakers",.7,false,"C:\\fixture\\call.exe");
         var quiet=new MixerItem(new(MixerScope.Apps,"speakers","quiet"),"Quiet","Speakers",.1,false,"C:\\fixture\\quiet.exe");
         var fake=new FakeAudio();fake.Apps.AddRange([music,other,quiet]);var policy=new DuckingPolicy();string[] selected=[music.ProcessPath!,quiet.ProcessPath!];
+        check("Silence does not list the programs that play sound",!policy.NeedsSessions(0,50)&&policy.NeedsSessions(.1,50));
         policy.Step(fake.Snapshot(),.1,100,selected,.2,400,100,fake.Set);
+        check("Ducking keeps watching while music is turned down",policy.NeedsSessions(0,5000));
         check("Ducking first transition is smooth and touches only selected session",fake.Writes.Count==1&&fake.Writes[0].Item1==music.Target&&Math.Abs(fake.Apps[0].Volume-.6)<.001&&fake.Apps[1].Volume==.7);
         for(int n=1;n<=4;n++)policy.Step(fake.Snapshot(),.1,100+n*100,selected,.2,400,100,fake.Set);
         check("Ducking lowers baseline 80 percent to absolute target 20 percent",Math.Abs(fake.Apps[0].Volume-.2)<.001);
