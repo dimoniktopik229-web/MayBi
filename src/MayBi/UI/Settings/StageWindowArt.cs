@@ -54,19 +54,6 @@ internal static partial class PanelSettingPreviewScene
 
     private static FrameworkElement Placed(FrameworkElement part,double x,double y){Canvas.SetLeft(part,x);Canvas.SetTop(part,y);return part;}
 
-    private static FrameworkElement WorkThumbnail(int app,string title,double width=440,double height=275)
-        =>new Viewbox{Stretch=Stretch.Fill,Child=WorkWindow(app,title,width,height),IsHitTestVisible=false};
-
-    // One thumbnail exactly as the stage draws it.
-    private static FrameworkElement StageThumbnail(IMayDockSurfaceSettings surface,StageLook look,int app,string title,double size,bool front=false)
-    {
-        var window=PanelSampleWindow(1,app,title);
-        var dimensions=MayStageWindow.CardLayout.Create(size,true,1280,800,size);
-        var card=new MayStageWindow.StageCard(surface,window,dimensions,WorkThumbnail(app,title),PanelSampleIcon(app),look);
-        card.Root.Focusable=false;card.Root.IsHitTestVisible=false;card.Update(window,front);
-        return card.Root;
-    }
-
     private static Border StageArt(params (FrameworkElement Part,double X,double Y)[] parts)
     {
         var scene=new Canvas{Width=300,Height=112,HorizontalAlignment=HorizontalAlignment.Center};
@@ -77,21 +64,40 @@ internal static partial class PanelSettingPreviewScene
     // A whole card drawn smaller, so that its badge and title shrink with it and nothing is cut off.
     private static FrameworkElement Small(FrameworkElement card)=>new Viewbox{Width=66,Height=45,Child=card};
 
-    internal static Border StageOpenWindows(IMayDockSurfaceSettings surface,Settings shared)
+    // Mockup mk14-09 draws a window as a quiet card: a colour dot, its name and a few lines.
+    private static readonly string[] SketchDots=["#2F80D8","#4D63D0","#D89A2B"];
+    private static FrameworkElement SketchWindow(int kind,string? title,double width,double height,bool outlined=false)
     {
-        var look=StageLook.From(shared)with{TitlesOnHover=false};
-        return StageArt((Small(StageThumbnail(surface,look,0,L("Project files"),116)),36,9),(Small(StageThumbnail(surface,look,2,L("Design notes"),116)),36,58),
-            (new Viewbox{Width=160,Height=92,Child=WorkWindow(1,L("Plan.pdf¦window"),300,172)},114,10));
+        width=Math.Max(40,width);height=Math.Max(28,height);
+        bool small=height<60;double bar=small?11:27,dot=small?4:8,line=small?3:6,inset=small?6:13;
+        var body=new Canvas{Width=width,Height=height,ClipToBounds=true,Clip=new RectangleGeometry(new(0,0,width,height),small?6:11,small?6:11)};
+        Box(body,new(0,0,width,bar),Paper(14),null,0);
+        Box(body,new(inset,(bar-dot)/2,dot,dot),UI.Brush(SketchDots[Math.Abs(kind)%SketchDots.Length]),null,dot/2);
+        if(title!=null)
+        {
+            var name=UI.Text(title,11.5,Paper(230));name.FontWeight=FontWeights.SemiBold;name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;
+            name.Width=Math.Max(1,width-inset*2-dot-7);
+            body.Children.Add(Placed(name,inset+dot+7,bar/2-8));
+        }
+        for(int row=0;row<3&&bar+line*(2+row*2.6)<height-line;row++)
+            Box(body,new(inset,bar+line*(1.4+row*2.6),Math.Max(1,(width-inset*2)*(row==0?.68:row==1?.96:.82)),line),Paper(44),null,line/2);
+        return new Border{Width=width,Height=height,CornerRadius=new(small?6:11),Background=UI.Brush("#1F2127"),IsHitTestVisible=false,
+            Child=new Grid{Children={body,new Border{CornerRadius=new(small?6:11),BorderBrush=outlined?SettingsTheme.NeutralAccent:Paper(38),BorderThickness=new(outlined?2:1)}}}};
     }
+
+    internal static Border StageOpenWindows(IMayDockSurfaceSettings surface,Settings shared)
+        =>StageArt((SketchWindow(0,null,54,35,true),52,13),(SketchWindow(1,null,54,35,true),52,54),
+            (SketchWindow(0,L("Browser¦stage"),134,82),122,13));
 
     internal static Border StageMinimizedWindow(IMayDockSurfaceSettings surface,Settings shared)
     {
         var icons=new StackPanel{Orientation=Orientation.Horizontal};
-        foreach(int app in new[]{1,2,3})icons.Children.Add(new Image{Width=18,Height=18,Source=PanelSampleIcon(app),Margin=new(4,0,4,0)});
-        var bar=new Border{Child=icons,Padding=new(6,5,6,5),CornerRadius=new(10),Background=UI.Brush("#E016181D"),BorderBrush=Paper(38),BorderThickness=new(1)};
-        var way=new Path{Data=Geometry.Parse("M196,84 C186,58 162,46 136,44 M143,38.5 L135.500,44 L142,50.500"),Stroke=SettingsTheme.NeutralAccent,StrokeThickness=2,
-            StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round};
-        return StageArt((StageThumbnail(surface,StageLook.From(shared)with{TitlesOnHover=false},3,L("Downloads"),88),38,14),(way,0,0),(bar,150,80));
+        foreach(string color in new[]{"#2F80D8","#D89A2B","#22A55A"})icons.Children.Add(new Border{Width=14,Height=14,CornerRadius=new(4),Background=UI.Brush(color),Margin=new(3,0,3,0)});
+        var bar=new Border{Child=icons,Padding=new(5,4,5,4),CornerRadius=new(9),Background=UI.Brush("#E016181D"),BorderBrush=Paper(38),BorderThickness=new(1)};
+        var way=new Path{Data=Geometry.Parse("M112,87 C98,84 86,72 85,56"),Stroke=SettingsTheme.NeutralAccent,StrokeThickness=1.6,StrokeDashArray=new(){2.5,2.2},
+            StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round};
+        var tip=new Path{Data=Geometry.Parse("M80.5,61 L85,55.500 L90,60.500"),Stroke=SettingsTheme.NeutralAccent,StrokeThickness=1.6,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round};
+        return StageArt((SketchWindow(2,null,60,40,true),57,13),(way,0,0),(tip,0,0),(bar,112,76));
     }
 
     // Mockup mk14-09: one plain card per style, so that glass, shadow and frame are told apart at a glance.

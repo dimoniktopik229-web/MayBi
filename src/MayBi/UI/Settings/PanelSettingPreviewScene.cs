@@ -867,7 +867,12 @@ internal static partial class PanelSettingPreviewScene
             var dimensionsForCard=dimensions[i];
             var sample=dimensionsForCard.Stack?window with{Title=$"{group.Name} · {group.Windows.Length}"}:window;
             int iconIndex=Math.Clamp((int)sample.Pid-1,0,panelApps.Length-1);
-            var card=new MayStageWindow.StageCard(s,sample,dimensionsForCard,key==StagePageKey?WorkThumbnail(iconIndex,window.Title,440,440*window.SourceHeight/Math.Max(1d,window.SourceWidth)):PanelSampleBody(iconIndex,window.Title),PanelSampleIcon(iconIndex),look);
+            // The page's own picture is drawn as the mockup has it: rounded sketches with a name, no program marks below.
+            FrameworkElement thumbnail=key==StagePageKey
+                ?new Viewbox{Stretch=Stretch.Uniform,IsHitTestVisible=false,Child=SketchWindow(i,L(i%3==0?"Browser¦stage":i%3==1?"Chat¦stage":"Notes¦stage"),134,134*window.SourceHeight/Math.Max(1d,window.SourceWidth),i==0&&shared.MayStageHighlightActive)}
+                :PanelSampleBody(iconIndex,window.Title);
+            var card=new MayStageWindow.StageCard(s,sample,dimensionsForCard,thumbnail,PanelSampleIcon(iconIndex),look);
+            if(key==StagePageKey)card.Bare();
             card.Root.Focusable=false;
             card.Update(sample,(key is "MayStageHideActive" or "MayStageHighlightActive" or "MayStageCardStyle")&&sample==files||key==StagePageKey&&shared.MayStageHighlightActive&&window.Handle==files.Handle);
             // The hover row shows a pointer resting on the second card.
@@ -913,7 +918,7 @@ internal static partial class PanelSettingPreviewScene
         {
             // The window in front stands in the free space beside the stage, under the island.
             double free=work.Width-bounds.Width-8*factor,appWidth=free*.72,appHeight=work.Height-116+pageTop;
-            var desktopWindow=WorkWindow(1,L("Plan.pdf¦window"),appWidth,appHeight);
+            var desktopWindow=SketchWindow(0,L("Browser — Plan.pdf¦window"),appWidth,appHeight);
             AutomationProperties.SetAutomationId(desktopWindow,"MayStagePageWindow");
             At(canvas,desktopWindow,new((left?bounds.Right:work.Left)+(free-appWidth)/2,work.Top+62-pageTop));
         }

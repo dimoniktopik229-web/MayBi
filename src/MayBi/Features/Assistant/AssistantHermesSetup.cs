@@ -125,8 +125,9 @@ internal sealed partial class AssistantProviderSettings
             bool[] done={address.Text.Trim().Length>0,secret.Password.Length>0||ai.Options.Providers.Any(v=>v.Backend=="Hermes"),agent.ItemsSource!=null,ai.Provider?.Backend=="Hermes"};
             for(int i=0;i<4;i++)
             {
-                marks[i].Number.Text=done[i]?"✓":(i+1).ToString();marks[i].Number.Foreground=done[i]?Good:SettingsTheme.Bone;
-                marks[i].Number.FontSize=done[i]?17:12;marks[i].Circle.Background=done[i]?UI.Brush("#334ADE80"):SettingsTheme.LineSoft;
+                // A drawn tick sits in the middle of the circle; the text one hangs below it.
+                marks[i].Circle.Child=done[i]?new System.Windows.Shapes.Path{Data=Geometry.Parse("M0,5 L4.5,9.5 L13,0"),Stroke=Good,StrokeThickness=2.4,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}:marks[i].Number;
+                marks[i].Circle.Background=done[i]?UI.Brush("#334ADE80"):SettingsTheme.LineSoft;
             }
         }
         address.TextChanged+=(_,_)=>Mark();secret.PasswordChanged+=(_,_)=>Mark();System.ComponentModel.DependencyPropertyDescriptor.FromProperty(ItemsControl.ItemsSourceProperty,typeof(ComboBox)).AddValueChanged(agent,(_,_)=>Mark());

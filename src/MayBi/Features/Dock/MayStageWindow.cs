@@ -594,7 +594,7 @@ internal sealed partial class MayStageWindow:DockSurface
         private readonly Grid mini,largeIcon;
         private readonly TextBlock unavailable;
         private readonly StackPanel? mockPreview;
-        private bool isActive,updated,highlighted;
+        private bool isActive,updated,highlighted,bare;
         private StageLook look;
         internal DockWindow Window {get;private set;}
         internal CardLayout Dimensions {get;private set;}
@@ -693,6 +693,8 @@ internal sealed partial class MayStageWindow:DockSurface
             updated=false;
             UpdateOutline(highlighted);
         }
+        // A drawing in Settings keeps only the thumbnail: no program mark, no name strip, no second outline.
+        internal void Bare(){bare=true;badge.Visibility=titleBackground.Visibility=previewOutline.Visibility=Visibility.Collapsed;Preview.Background=Brushes.Transparent;}
         private void ApplyLook()
         {
             Preview.CornerRadius=new(look.Radius);previewOutline.CornerRadius=new(look.Radius+1);
@@ -712,7 +714,7 @@ internal sealed partial class MayStageWindow:DockSurface
             this.highlighted=highlighted;
             badge.BorderBrush=isActive?ActiveOutline:highlighted?MayFinderAppearance.Ink:CardEdge;
             var ring=Ring(look,Dimensions.GroupFrame,isActive,highlighted);
-            previewOutline.Visibility=ring.Visible?Visibility.Visible:Visibility.Collapsed;
+            previewOutline.Visibility=ring.Visible&&!bare?Visibility.Visible:Visibility.Collapsed;
             previewOutline.BorderThickness=new(ring.Thickness);
             previewOutline.BorderBrush=ring.Accent?ActiveOutline:highlighted?MayFinderAppearance.Ink:PreviewOutlineMaterial;
             if(Dimensions.ShowTitle)titleBackground.Opacity=!Dimensions.TitleOnHover||highlighted||isActive&&look.HighlightActive?1:0;
