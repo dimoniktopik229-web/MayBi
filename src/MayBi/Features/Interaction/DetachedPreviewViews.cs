@@ -40,7 +40,7 @@ internal sealed class DetachedPreviewView : IDisposable
         this.app=app;this.kind=kind;this.openMain=openMain;
         Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         switch(kind){case "stopwatch":Add(new StopwatchView(app));break;case "media":BuildMusic();break;case "timer":case "focus":BuildClock();break;case "notes":BuildNotes();break;case "files":BuildShelf();break;case "calendar":BuildCalendar();break;case "system":BuildSystem();break;}
-        var open=UI.Button(Localization.Text("Open ")+Localization.Text(DetachedPreviewWindow.NameFor(kind)),openMain);open.Margin=new(0,12,0,0);panel.Children.Add(open);
+        var open=UI.Button(Localization.Text("Open "+DetachedPreviewWindow.NameFor(kind)),openMain);open.Margin=new(0,12,0,0);panel.Children.Add(open);
         noteSave.Tick+=(_,_)=>Flush();
     }
     internal void SetVisible(bool value)
@@ -187,7 +187,7 @@ internal sealed class DetachedPreviewView : IDisposable
         var previous=Action("Previous month",()=>ChangeMonth(-1));previous.Content=Icons.Create("back",13);previous.Width=28;previous.Padding=new(0);previous.MinHeight=28;DockPanel.SetDock(previous,Dock.Left);heading.Children.Add(previous);var label=UI.Text(shownMonth.ToString("MMMM yyyy",Localization.DisplayCulture),13);label.HorizontalAlignment=HorizontalAlignment.Center;heading.Children.Add(label);miniMonth.Children.Add(heading);
         int offset=((int)shownMonth.DayOfWeek+6)%7;int weeks=(offset+DateTime.DaysInMonth(shownMonth.Year,shownMonth.Month)+6)/7;
         var days=new Grid();for(int c=0;c<7;c++)days.ColumnDefinitions.Add(new());for(int r=0;r<=weeks;r++)days.RowDefinitions.Add(new(){Height=new GridLength(r==0?20:27)});
-        for(int c=0;c<7;c++){var day=UI.Text(Localization.DisplayCulture.DateTimeFormat.GetShortestDayName((DayOfWeek)((c+1)%7)),11,UI.Muted);day.HorizontalAlignment=HorizontalAlignment.Center;Grid.SetColumn(day,c);days.Children.Add(day);}
+        for(int c=0;c<7;c++){var day=UI.Text(Localization.DisplayCulture.DateTimeFormat.GetAbbreviatedDayName((DayOfWeek)((c+1)%7)),11,UI.Muted);day.HorizontalAlignment=HorizontalAlignment.Center;Grid.SetColumn(day,c);days.Children.Add(day);}
         for(int d=1;d<=DateTime.DaysInMonth(shownMonth.Year,shownMonth.Month);d++)
         {
             var date=shownMonth.AddDays(d-1);var button=Action("Select date "+date.ToString("yyyy-MM-dd"),()=>calendar.SelectedDate=date);button.Content=d.ToString();button.Padding=new(0);button.Margin=new(2);button.MinHeight=23;button.FontSize=11;button.Background=calendar.SelectedDate?.Date==date?UI.Brush("#373B45"):Brushes.Transparent;button.BorderThickness=new(date==DateTime.Today?1:0);button.BorderBrush=UI.Muted;button.IsTabStop=calendar.SelectedDate?.Date==date || d==1 && (calendar.SelectedDate?.Year!=shownMonth.Year || calendar.SelectedDate?.Month!=shownMonth.Month);
