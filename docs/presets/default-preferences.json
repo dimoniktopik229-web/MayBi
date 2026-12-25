@@ -865,18 +865,20 @@
         "ClockSeconds": false,
         "AmbientMotion": "Drift",
         "Performance": "Auto"
-      }
+      },
+      "Revision": 1
     },
     {
       "Id": "Work",
       "Values": {
         "ReduceMotion": false,
-        "Quiet": false,
+        "Quiet": true,
         "HideFullscreen": true,
-        "ClockSeconds": false,
+        "ClockSeconds": true,
         "AmbientMotion": "Still",
         "Performance": "Auto"
-      }
+      },
+      "Revision": 1
     },
     {
       "Id": "Game",
@@ -887,18 +889,20 @@
         "ClockSeconds": false,
         "AmbientMotion": "Still",
         "Performance": "Hemat"
-      }
+      },
+      "Revision": 1
     },
     {
       "Id": "Rest",
       "Values": {
         "ReduceMotion": false,
-        "Quiet": true,
+        "Quiet": false,
         "HideFullscreen": true,
         "ClockSeconds": false,
-        "AmbientMotion": "Breathe",
-        "Performance": "Auto"
-      }
+        "AmbientMotion": "Drift",
+        "Performance": "Maksimal"
+      },
+      "Revision": 1
     }
   ],
   "FunctionIcons": {},
