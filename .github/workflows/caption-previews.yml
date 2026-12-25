@@ -10,6 +10,9 @@ on:
       - 'src/MayBi/Features/Productivity/**'
       - 'src/MayBi/Features/Media/MixerOverlay.cs'
       - 'src/MayBi/Features/Weather/WeatherView.cs'
+      - 'src/MayBi/Features/Tools/Media*.cs'
+      - 'src/MayBi/Features/Tools/LocalMediaDisclosure.cs'
+      - 'src/MayBi/Diagnostics/MediaLookDiagnostics.cs'
       - '.github/workflows/caption-previews.yml'
 
 concurrency:
@@ -43,13 +46,23 @@ jobs:
           Write-Output "exit: $($p.ExitCode)"
           Get-ChildItem -Path $out -ErrorAction SilentlyContinue | ForEach-Object { Write-Output $_.Name }
           Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 160
+      - name: Draw the media library and the timeline in both themes
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'previews/media'
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--media-look-only') -PassThru
+          if (-not $p.WaitForExit(600000)) { Stop-Process -Id $p.Id -Force }
+          Write-Output "exit: $($p.ExitCode)"
+          Get-ChildItem -Path $out -ErrorAction SilentlyContinue | ForEach-Object { Write-Output $_.Name }
+          Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 160
       # The same pictures as text in the log, for reviewers whose network can reach the log but not artifact storage.
       - name: Print previews into the log
         if: always()
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'previews'
-          Get-ChildItem -Path $out -Filter *.png -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+          Get-ChildItem -Path $out -Recurse -Filter *.png -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
             $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
             Write-Output "PREVIEW-BEGIN $($_.Name)"
             for ($i = 0; $i -lt $text.Length; $i += 3000) { Write-Output ("PREVIEW|" + $text.Substring($i, [Math]::Min(3000, $text.Length - $i))) }

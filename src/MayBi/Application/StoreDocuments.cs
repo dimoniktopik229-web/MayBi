@@ -129,22 +129,25 @@ public sealed partial class Store
     }
 
     // Media-only launches read preferences without creating folders, backups or logs.
-    internal static Settings LoadSettingsReadOnly()
+    internal static Settings LoadSettingsReadOnly()=>TryLoadSettingsReadOnly()??FactoryDefaults.Create();
+    internal static string SettingsFile=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MayBi","settings.json");
+    // Null when the file can't be read right now, for example while MayBi is writing it.
+    internal static Settings? TryLoadSettingsReadOnly()
     {
         string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MayBi");
-        string file=Path.Combine(folder,"settings.json"),schema=Path.Combine(folder,"settings"+SchemaSidecarSuffix);
+        string file=SettingsFile,schema=Path.Combine(folder,"settings"+SchemaSidecarSuffix);
         try
         {
-            if(!Exists(file))return FactoryDefaults.Create();
+            if(!Exists(file))return null;
             var before=ReadSchema(schema);
             var bytes=ReadBounded(file);
             var after=ReadSchema(schema);
-            if(!JsonNode.DeepEquals(before.Metadata,after.Metadata))return FactoryDefaults.Create();
+            if(!JsonNode.DeepEquals(before.Metadata,after.Metadata))return null;
             var settings=DeserializePayload<Settings>(MigratePayload<Settings>(ParsePayload(bytes),before.Version));
             ThemePalette.Migrate(settings);
             return settings;
         }
-        catch(Exception ex) when(IsDocumentFailure(ex)){return FactoryDefaults.Create();}
+        catch(Exception ex) when(IsDocumentFailure(ex)){return null;}
     }
 
     private T LoadDocument<T>(string name) where T:new()

@@ -14,7 +14,7 @@ internal sealed class LocalVideoChrome
 {
     private static Brush Ink => LocalMediaDisclosure.PanelText;
     private static Brush Accent => Accessibility.HighContrast ? SystemColors.HighlightBrush : UI.Brush("#A5E2D7");
-    private static Brush Rule => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#667F8B98");
+    private static Brush Rule => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#668F8C86");
     private readonly Border header;
     private readonly Border footer;
     private readonly Grid commandRow;
@@ -204,7 +204,7 @@ internal sealed class LocalVideoChrome
     {
         slider.Height = 19;
         slider.Resources["Accent"] = Accent;
-        slider.Resources["TrackFill"] = Accessibility.HighContrast ? SystemColors.GrayTextBrush : UI.Brush("#8596A4B4");
+        slider.Resources["TrackFill"] = Accessibility.HighContrast ? SystemColors.GrayTextBrush : UI.Brush("#85A8A59E");
     }
 
 
@@ -220,7 +220,7 @@ internal sealed class LocalVideoChrome
     }
 
     internal static Brush GlassRim() => Accessibility.HighContrast ? SystemColors.WindowTextBrush : new LinearGradientBrush(
-        Color.FromArgb(142, 224, 238, 247), Color.FromArgb(55, 160, 188, 205), 90);
+        Color.FromArgb(142, 246, 243, 238), Color.FromArgb(55, 188, 185, 178), 90);
 
     internal sealed class GlassPanel
     {
@@ -245,7 +245,7 @@ internal sealed class LocalVideoChrome
                 glass.Children.Add(frost);
             }
             Brush tint = Accessibility.HighContrast ? SystemColors.WindowBrush : new LinearGradientBrush(
-                Color.FromArgb(173, 23, 33, 44), Color.FromArgb(206, 10, 16, 23), 90);
+                Color.FromArgb(173, 39, 39, 37), Color.FromArgb(206, 34, 34, 32), 90);
             glass.Children.Add(new Border { Background = tint, CornerRadius = rim });
             glass.SizeChanged += (_, e) => glass.Clip = new RectangleGeometry(new Rect(e.NewSize), radius, radius);
             var layers = new Grid();

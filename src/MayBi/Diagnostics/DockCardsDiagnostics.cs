@@ -103,6 +103,70 @@ internal static class DockCardsDiagnostics
         }
         finally{fixture.Close();}
         await Look(app,directory,folder,coordinator,check);
+        await Tips(app,folder,check);
+    }
+    // Tooltips on glass (mockup mk63-tip): a real tooltip over a picture, taken from the screen while it arrives and at rest.
+    private static async Task Tips(App app,string folder,Action<string,bool> check)
+    {
+        var s=app.Settings;
+        foreach(string style in new[]{"Dark","Light"})
+        {
+            bool light=style=="Light";s.MayFinderStyle=style;s.ReduceMotion=false;Accessibility.Configure(s);Motion.Configure(s);app.ChangeSettings();await Task.Delay(500);
+            var target=new Border{Width=36,Height=36,CornerRadius=new(9),Background=UI.Brush(light?"#EBE8E4":"#2A2D33"),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,Margin=new(70,40,0,0)};
+            var scene=new Grid{Background=new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill}};scene.Children.Add(target);
+            var window=new StableWindow{Title="MayBi synthetic tooltip fixture",Width=530,Height=220,Left=30,Top=30,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,ShowActivated=false,Topmost=true,Content=scene};
+            void Shot(string name)
+            {
+                Point corner=window.PointToScreen(new(0,0)),end=window.PointToScreen(new(window.ActualWidth,window.ActualHeight));
+                using var bitmap=new System.Drawing.Bitmap((int)(end.X-corner.X),(int)(end.Y-corner.Y));
+                using(var graphics=System.Drawing.Graphics.FromImage(bitmap))graphics.CopyFromScreen((int)corner.X,(int)corner.Y,0,0,bitmap.Size);
+                bitmap.Save(Path.Combine(folder,style.ToLowerInvariant()+"-tip-"+name+".png"));
+            }
+            ToolTip Tip(string text)=>new(){Content=text,PlacementTarget=target,Placement=PlacementMode.Bottom};
+            T Part<T>(ToolTip tip,string name) where T:FrameworkElement=>(T)tip.Template.FindName(name,tip);
+            try
+            {
+                window.Show();await Task.Delay(400);Shot("before");
+                var tip=Tip(light?"Открыть в мини-плеере":"Микшер громкости");
+                tip.IsOpen=true;await Task.Delay(570);Shot("open");
+                var root=Part<Grid>(tip,"TipRoot");
+                // The moment 40 ms after opening, held still: the runner draws too slowly to catch it.
+                double part=new System.Windows.Media.Animation.CubicEase().Ease(40d/GlassTip.EnterMs);root.Opacity=part;root.RenderTransform=new TranslateTransform(0,GlassTip.Rise*(1-part));
+                await Task.Delay(150);Shot("middle");root.Opacity=1;root.RenderTransform=Transform.Identity;await Task.Delay(100);var card=Part<Border>(tip,"TipCard");
+                Point at=card.PointToScreen(new(0,0)),foot=target.PointToScreen(new(0,target.ActualHeight));
+                check($"{style}: the tooltip lies on glass ({card.ActualWidth:0}x{card.ActualHeight:0})",card.Background is ImageBrush&&card.ActualHeight is >32 and <37&&tip.FontSize==GlassTip.TextSize*Accessibility.TextScale);
+                check($"{style}: the shadow's room does not move the tooltip ({at.X-foot.X:0.#}, {at.Y-foot.Y:0.#})",Math.Abs(at.X-foot.X)<2&&Math.Abs(at.Y-foot.Y)<2);
+                check(style+": the tooltip is fully visible at rest",root.Opacity==1&&root.RenderTransform.Value.IsIdentity);
+                tip.IsOpen=false;await Task.Delay(400);
+                tip.IsOpen=true;await Task.Delay(400);var again=card.PointToScreen(new(0,0));
+                check(style+": opened again it stands in the same place",(again-at).Length<1&&card.Background is ImageBrush);tip.IsOpen=false;await Task.Delay(300);
+                s.ReduceMotion=true;Motion.Configure(s);var still=Tip("Без движения");still.IsOpen=true;await Task.Delay(60);
+                check(style+": without motion the tooltip is there at once",Part<Grid>(still,"TipRoot") is {Opacity:1} quiet&&!quiet.HasAnimatedProperties);still.IsOpen=false;
+                var own=Tip("Папка");own.Background=MayFinderAppearance.Surface;own.IsOpen=true;await Task.Delay(120);
+                check(style+": a tooltip with its own background keeps it",ReferenceEquals(Part<Border>(own,"TipCard").Background,own.Background)&&own.HorizontalOffset==0);own.IsOpen=false;
+            }
+            finally{window.Close();}
+            Sheet(light,Path.Combine(folder,style.ToLowerInvariant()+"-tip-2x.png"));
+        }
+        check("Words on the glass stay readable over any picture",new[]{Colors.White,Colors.Black,Colors.Gray}.All(c=>GlassTip.Strength(c,true) is >=.56 and <.95&&GlassTip.Strength(c,false) is >=.38 and <.95)
+            &&GlassTip.Strength(Colors.Black,false)==.38&&GlassTip.Strength(Colors.White,true)==.56);
+    }
+    // The glass at the mockup's double size: the runner's own display has no such scale.
+    private static void Sheet(bool light,string file)
+    {
+        var picture=new RenderTargetBitmap(1060,440,96,96,PixelFormats.Pbgra32);var scene=new DrawingVisual();
+        var coast=new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill};
+        using(var d=scene.RenderOpen())d.DrawRectangle(coast,null,new Rect(0,0,1060,440));picture.Render(scene);picture.Freeze();
+        var words=new FormattedText(light?"Открыть в мини-плеере":"Микшер громкости",System.Globalization.CultureInfo.InvariantCulture,FlowDirection.LeftToRight,new Typeface(IslandMockupStyle.Font,FontStyles.Normal,FontWeights.Medium,FontStretches.Normal),26,GlassTip.Ink(light),1);
+        var card=new Rect(434,202,Math.Round(words.Width)+56,68);var drawn=new DrawingVisual();
+        using(var d=drawn.RenderOpen())
+        {
+            d.DrawImage(picture,new Rect(0,0,1060,440));
+            d.PushClip(new RectangleGeometry(card,24,24));d.DrawImage(GlassTip.Bend(picture,card,2,light),card);d.Pop();
+            d.DrawText(words,new Point(card.X+28,card.Y+(card.Height-words.Height)/2));
+        }
+        var image=new RenderTargetBitmap(1060,440,96,96,PixelFormats.Pbgra32);image.Render(drawn);
+        var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(image));using var stream=File.Create(file);png.Save(stream);
     }
     // The question before the Windows taskbars come back (mockup mk61-restore): its picture, both answers and the keys.
     private static async Task RestoreCard(string style,string folder,Action<string,bool> check)

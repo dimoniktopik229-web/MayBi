@@ -74,7 +74,7 @@ internal sealed class LocalPhotoViewerWindow : StableWindow
             Padding = new(16,10,16,14), Child = controls, BorderThickness=new(0,1,0,0),
             BorderBrush=LocalMediaDisclosure.Separator,
             Background=Accessibility.HighContrast?SystemColors.WindowBrush:new LinearGradientBrush(
-                Color.FromRgb(36,46,50),Color.FromRgb(24,30,33),90)
+                Color.FromRgb(45,44,42),Color.FromRgb(31,31,30),90)
         };
         disclosure = new LocalMediaDisclosure(this,root,shell,preferences?.LocalMediaStartExpanded??false,210,showHandle:false,enableTools:true);
         LocalMediaDisclosure.AddPanelHeader(controls,Localization.Text("Photo editor"),"Close media tools",()=>disclosure.SetExpanded(false));

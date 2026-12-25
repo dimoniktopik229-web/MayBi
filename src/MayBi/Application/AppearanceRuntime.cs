@@ -8,7 +8,7 @@ public sealed partial class App
     private SlicedUpdate? appearanceUpdate;
     private void ApplyAppearance()
     {
-        if(!appearanceInitialized){appearanceInitialized=true;ThemeInk.Register();ThemeInk.Changed+=AppearanceChanged;WallpaperTint.Changed+=WallpaperTintChanged;WallpaperTint.Refresh();}
+        if(!appearanceInitialized){appearanceInitialized=true;ThemeInk.Register();GlassTip.Register();ThemeInk.Changed+=AppearanceChanged;WallpaperTint.Changed+=WallpaperTintChanged;WallpaperTint.Refresh();}
         applyingAppearance=true;
         try{ThemeInk.Configure(Settings);}finally{applyingAppearance=false;}
         UI.ResourceBrush("MenuAccent",Accessibility.HighContrast?SystemColors.HighlightBrush:ThemePalette.LiveAccentBrush(ThemeSurface.Menus,Settings));

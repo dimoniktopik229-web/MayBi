@@ -230,7 +230,7 @@ internal static class ThemeInk
     // Same rule as UI.ContrastText: surfaces above it carry dark ink.
     internal static bool IsLightSurface(Color c)=>c.R*.2126+c.G*.7152+c.B*.0722>150;
     internal static bool IsLightSurface(string hex)=>Settings.ValidColor(hex) && IsLightSurface(((SolidColorBrush)UI.Brush(hex)).Color);
-    private static (double H,double S,double L) ToHsl(Color c)
+    internal static (double H,double S,double L) ToHsl(Color c)
     {
         double r=c.R/255d,g=c.G/255d,b=c.B/255d,max=Math.Max(r,Math.Max(g,b)),min=Math.Min(r,Math.Min(g,b)),l=(max+min)/2,d=max-min;
         if(d<1e-9)return(0,0,l);
@@ -238,7 +238,7 @@ internal static class ThemeInk
         double h=max==r?(g-b)/d+(g<b?6:0):max==g?(b-r)/d+2:(r-g)/d+4;
         return(h/6,s,l);
     }
-    private static Color FromHsl(double h,double s,double l,byte a)
+    internal static Color FromHsl(double h,double s,double l,byte a)
     {
         l=Math.Clamp(l,0,1);s=Math.Clamp(s,0,1);
         if(s<1e-9){byte v=(byte)Math.Round(l*255);return Color.FromArgb(a,v,v,v);}

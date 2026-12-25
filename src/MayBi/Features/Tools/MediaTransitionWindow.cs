@@ -27,12 +27,12 @@ internal sealed class MediaTransitionWindow : StableWindow
     {
         this.first = first; this.second = second; this.firstIn = firstIn; this.firstOut = firstOut; this.secondIn = secondIn; this.secondOut = secondOut;
         Title = L("Transition between clips"); Width = 590; Height = 550; MinWidth = 440; MinHeight = 450; WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        LocalMediaDisclosure.ApplyWindowChrome(this);
+        LocalMediaDisclosure.ApplyWindowChrome(this, themed: true);
         var content = new StackPanel { Margin = new Thickness(22) };
         var header = new DockPanel(); var close = Action("Close", Close); DockPanel.SetDock(close, Dock.Right); header.Children.Add(close); header.Children.Add(Label("Transition between clips", 21));
         header.MouseLeftButtonDown += (_, e) => { if (e.OriginalSource is TextBlock) { try { DragMove(); } catch (InvalidOperationException) { } } };
         content.Children.Add(header);
-        content.Children.Add(new TextBlock { Text = Path.GetFileName(first) + "  →  " + Path.GetFileName(second), Foreground = LocalMediaDisclosure.PanelMutedText, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 8) });
+        content.Children.Add(new TextBlock { Text = Path.GetFileName(first) + "  →  " + Path.GetFileName(second), Foreground = MediaPalette.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 8) });
         content.Children.Add(Label("Export a joined MP4 copy with a real video and audio crossfade. Sources stay unchanged.", 12));
         content.Children.Add(Label("Output follows the first clip frame, up to 1080p at 30 fps. Missing audio is replaced with silence.", 12));
         content.Children.Add(Label("Transition", 13));
@@ -48,16 +48,16 @@ internal sealed class MediaTransitionWindow : StableWindow
         var buttons = new WrapPanel(); save = Action("Export transition copy…", () => _ = Save()); cancel = Action("Cancel export", () => active?.Cancel());
         show = Action("Show result", () => { if (result != null && File.Exists(result)) new LocalMiniPlayerWindow(result) { Owner = this }.Show(); });
         buttons.Children.Add(save); buttons.Children.Add(cancel); buttons.Children.Add(show); content.Children.Add(buttons);
-        Content = new Border { Background = LocalMediaDisclosure.PanelFill, Child = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } };
+        Content = new Border { Background = MediaPalette.Surface, Child = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } };
         Loaded += (_, _) => _ = PrepareEncoder();
         Closed += (_, _) => { closed = true; encoderPreparation?.Cancel(); active?.Cancel(); }; Update();
     }
     private static string L(string key) => Localization.Text(key);
-    private static TextBlock Label(string key, double size) => new() { Text = L(key), FontSize = size, Foreground = LocalMediaDisclosure.PanelText, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 5) };
+    private static TextBlock Label(string key, double size) => new() { Text = L(key), FontSize = size, Foreground = MediaPalette.Ink, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 5) };
     private static void Mark(FrameworkElement element, string name) { UI.Named(element, L(name)); AutomationProperties.SetAutomationId(element, "MediaTransition:" + name); }
     private static Button Action(string key, System.Action click)
     {
-        var button = new Button { Content = L(key), Foreground = LocalMediaDisclosure.PanelText, Background = SystemParameters.HighContrast ? SystemColors.ControlBrush : UI.Brush("#2A2A2E"), BorderBrush = LocalMediaDisclosure.Separator, Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 4, 7, 4) };
+        var button = new Button { Content = L(key), Foreground = MediaPalette.Ink, Background = MediaPalette.Chip, BorderBrush = MediaPalette.Edge, Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 4, 7, 4) };
         Mark(button, key); button.Click += (_, _) => click(); return button;
     }
     private async Task PrepareEncoder()

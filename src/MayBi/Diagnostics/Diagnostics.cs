@@ -163,6 +163,8 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--activity-carousel-only")){await ActivityCarouselDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--capsule-repair-only")){await CapsuleRepairDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--capsule-glass-recovery-only")){await CapsuleGlassRecoveryDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--media-look-only")){await MediaLookDiagnostics.Run(app,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--spark-look-only")){await SparkLookDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--pet-characters-only")){await PetCharactersDiagnostics.Run(app,Path.Combine(directory,"pet-characters"),Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--quick-setup-only")){await QuickSetupDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--right-capsule-only")){await MayFinderRightCapsuleDiagnostics.Run(app,overlay,Check);return;}
