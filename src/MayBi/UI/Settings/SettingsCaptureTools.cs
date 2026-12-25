@@ -139,7 +139,7 @@ public sealed partial class SettingsWindow
             CardRow("Warn in advance¦capture","Before the space runs out.",TrackNumber("Warn before reaching recording reserve","capture-warning",s.CaptureRecordingWarningMinutes,1,15,2," min",value=>s.CaptureRecordingWarningMinutes=(int)value)))));
 
         // ---- Text from the screen
-        var pick=WallpaperAccentButton(StartPill("Select text on the screen","Select¦capture",()=>_=app.Tools?.CopyScreenText()));
+        var pick=StartPill("Select text on the screen","Select¦capture",()=>_=app.Tools?.CopyScreenText());
         body.Children.Add(TaggedCard("Text from screen",PageCard("Text from the screen¦capture",
             CardRow("Recognize the selected text¦capture","Draw a frame and the text goes to the clipboard.",pick))));
         // Mockup mk61-sel: the switch and the two moments, drawn from the very parts that appear over the text.

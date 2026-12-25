@@ -357,7 +357,7 @@ public sealed partial class SettingsWindow
         if(!closed)
         {
             // The cover itself behind the player replaces the colours taken from it, as on the real island.
-            if(s.AlbumCoverBackdrop)surface.AlbumCover=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/Art/maybi-mountain.jpg"));
+            if(s.AlbumCoverBackdrop)surface.AlbumCover=PreviewArtwork.Coast;
             surface.AlbumTint=IslandMockupStyle.ApplyColors(island.Resources,s.AlbumAccent&&!s.AlbumCoverBackdrop?MusicCover.Primary:null);
         }
         return (island,size);

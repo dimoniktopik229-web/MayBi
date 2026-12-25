@@ -207,7 +207,7 @@ public sealed partial class SettingsWindow
         {
             name.FontWeight=FontWeights.SemiBold;name.Margin=new(0,0,8,0);name.FontSize=load.FontSize=12;name.FontFamily=load.FontFamily=SettingsTheme.Body;
             foreach(var words in new[]{name,load}){words.TextWrapping=TextWrapping.NoWrap;words.VerticalAlignment=VerticalAlignment.Center;MayFinderAppearance.Preserve(words);}
-            chip=new Border{CornerRadius=new(11),Padding=new(11,6,12,7),Margin=new(14,14,0,0),Background=UI.Brush("#D815181D"),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false,
+            chip=new Border{LayoutTransform=new ScaleTransform(.75,.75),CornerRadius=new(11),Padding=new(11,6,12,7),Margin=new(14,14,0,0),Background=UI.Brush("#D815181D"),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false,
                 Child=new StackPanel{Orientation=Orientation.Horizontal,Children={new Ellipse{Width=6,Height=6,Fill=SettingsTheme.NeutralAccent,Margin=new(0,1,8,0),VerticalAlignment=VerticalAlignment.Center},name,load}}};
             UI.LocalizedName(layer,"Effects preview");
             Scene=new CardScene(layer,ProgramWindow(),chip){Background=Brushes.Transparent,OwnCaption=true};
