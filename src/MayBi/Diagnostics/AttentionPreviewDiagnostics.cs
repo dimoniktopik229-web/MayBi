@@ -87,7 +87,10 @@ internal static class AttentionPreviewDiagnostics
             check("The menu item of a pinned window is checked",again.IsChecked);
             Capture(dock,directory,"dock-6-pinned-badge");
             Capture(stage,directory,"stage-6-pinned-badge");
-            CaptureScreen(target.Handle,directory,"window-6-pinned-outline");
+            CaptureScreen(target.Handle,directory,"window-6-pinned-mark");
+            var marks=new StackPanel{Orientation=Orientation.Horizontal,Background=UI.Brush("#4B454D"),Width=360,Height=70};
+            foreach(bool open in new[]{false,true}){var mark=new WindowPinMark();mark.Paint(System.Windows.Media.Color.FromRgb(0xF2,0xA0,0x7C));mark.SetOpen(open);marks.Children.Add(mark);}
+            CaptureElement(marks,directory,"window-6-pin-closed-open");
             pins.Dispose();await Task.Delay(300);
             check("Ending the pin returns the window to normal order",(Native.GetWindowLong(target.Handle,-20)&8)==0);
             manager.RefreshPins();await Task.Delay(300);

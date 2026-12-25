@@ -4,7 +4,6 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 
@@ -22,7 +21,6 @@ internal sealed class WindowPinPolicy
     private readonly HashSet<DockWindowIdentity> owned=[];
     internal static bool Allowed(bool? elevated)=>elevated==false;
     internal static Color ColorFor(Settings s,Color accent)=>FrameGlowPresets.ParseColor(s.PinnedWindowColor)??accent;
-    internal static uint ColorRef(Color c)=>(uint)(c.R|(c.G<<8)|(c.B<<16));
     internal bool Add(DockWindowIdentity id)=>owned.Add(id);
     internal bool Contains(DockWindowIdentity id)=>owned.Contains(id);
     internal bool Remove(DockWindowIdentity id)=>owned.Remove(id);
@@ -36,13 +34,13 @@ internal sealed class WindowPins:IDisposable
     private static readonly nint owner=Environment.ProcessId;
     private readonly WindowPinPolicy pins=new();
     private readonly DispatcherTimer timer=new(DispatcherPriority.Background);
-    private readonly Dictionary<nint,PinOutline> outlines=[];
+    private readonly Dictionary<nint,WindowPinBadge> badges=[];
     private readonly App app;
 
     internal WindowPins(App app)
     {
         this.app=app;
-        timer.Interval=TimeSpan.FromMilliseconds(WindowBorderController.IsSupported?350:50);
+        timer.Interval=TimeSpan.FromMilliseconds(100);windowMoved=OnWindowMoved;
         timer.Tick+=(_,_)=>Refresh();
         app.SettingsChanged+=Refresh;
     }
@@ -98,8 +96,7 @@ internal sealed class WindowPins:IDisposable
     private void Refresh()
     {
         if(pins.Empty)return;
-        bool highlight=app.Settings.HighlightPinnedWindows&&!Accessibility.HighContrast;
-        var color=WindowPinPolicy.ColorFor(app.Settings,ThemePalette.LiveAccent(ThemeSurface.Island,app.Settings));
+        color=Accessibility.HighContrast?SystemColors.HighlightColor:WindowPinPolicy.ColorFor(app.Settings,ThemePalette.LiveAccent(ThemeSurface.Island,app.Settings));
         foreach(var id in pins.Snapshot())
         {
             nint h=id.Handle;
@@ -110,14 +107,25 @@ internal sealed class WindowPins:IDisposable
                 if(alive)app.Notify(Localization.Text("The window is no longer on top"),Localization.Format("{0} turned this off itself.",Title(h)));
                 continue;
             }
-            if(!highlight){ClearHighlight(id,true);continue;}
-            if(app.WindowBorders is {} borders)borders.PinColor(id,WindowPinPolicy.ColorRef(color));
-            else
+            if(!app.Settings.HighlightPinnedWindows){RemoveBadge(id);continue;}
+            if(!badges.TryGetValue(h,out var badge))
             {
-                if(!outlines.TryGetValue(h,out var outline))outlines[h]=outline=new();
-                outline.Follow(h,color);
+                badges[h]=badge=new(()=>{Release(id,true);Remember();app.DesktopDock?.RefreshPins();});
+                if(!hooks.ContainsKey(id.Pid))hooks[id.Pid]=SetWinEventHook(0x800B,0x800B,0,windowMoved,id.Pid,0,0);
             }
+            badge.Follow(h,color,app.InterfaceHidden);
         }
+    }
+    // Moves arrive as they happen, so the pin does not trail behind a dragged window.
+    private delegate void WinEventProc(nint hook,uint kind,nint window,int obj,int child,uint thread,uint time);
+    private readonly WinEventProc windowMoved;
+    private readonly Dictionary<uint,nint> hooks=[];
+    private Color color;
+    private void OnWindowMoved(nint hook,uint kind,nint window,int obj,int child,uint thread,uint time)
+    {
+        if(obj!=0||child!=0||!badges.TryGetValue(window,out var badge))return;
+        // An exception must never escape a native callback.
+        try{badge.Follow(window,color,app.InterfaceHidden);}catch(Exception ex){app.Store.Log(ex);}
     }
     private static string Title(nint h){var text=new System.Text.StringBuilder(80);GetWindowText(h,text,text.Capacity);return text.Length>0?text.ToString():Localization.Text("The app");}
     // Kept in the session file, so pins come back after MayBi restarts. Closing MayBi itself does not forget them.
@@ -139,16 +147,17 @@ internal sealed class WindowPins:IDisposable
         Remember();if(pins.Empty)return;
         timer.Start();Refresh();app.DesktopDock?.RefreshPins();
     }
-    private void ClearHighlight(DockWindowIdentity id,bool valid)
+    private void RemoveBadge(DockWindowIdentity id)
     {
-        app.WindowBorders?.UnpinColor(id,valid);
-        if(outlines.Remove(id.Handle,out var outline))outline.Close();
+        if(!badges.Remove(id.Handle,out var badge))return;
+        badge.Close();
+        if(!pins.Snapshot().Any(other=>other.Pid==id.Pid&&badges.ContainsKey(other.Handle))&&hooks.Remove(id.Pid,out var hook))UnhookWinEvent(hook);
     }
     private void Release(DockWindowIdentity id,bool lower)
     {
         bool valid=Valid(id);
         if(valid&&lower&&!Native.SetWindowPos(id.Handle,-2,0,0,0,0,0x0013))return;
-        pins.Remove(id);ClearHighlight(id,valid);
+        pins.Remove(id);RemoveBadge(id);
         if(valid)RemoveProp(id.Handle,Tag);
         if(pins.Empty)timer.Stop();
     }
@@ -174,40 +183,10 @@ internal sealed class WindowPins:IDisposable
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(nint handle);
     [DllImport("advapi32.dll")] private static extern bool OpenProcessToken(nint process,uint access,out nint token);
     [DllImport("advapi32.dll")] private static extern bool GetTokenInformation(nint token,int kind,out int value,int size,out int length);
+    [DllImport("user32.dll")] private static extern nint SetWinEventHook(uint from,uint to,nint module,WinEventProc callback,uint process,uint thread,uint flags);
+    [DllImport("user32.dll")] private static extern bool UnhookWinEvent(nint hook);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetWindowText(nint h,System.Text.StringBuilder text,int count);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern nint GetProp(nint h,string key);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern bool SetProp(nint h,string key,nint value);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern nint RemoveProp(nint h,string key);
-}
-
-internal sealed class PinOutline:Window
-{
-    private readonly Border edge=new(){BorderThickness=new(2),Margin=new(4)};
-    private nint hwnd;
-    internal PinOutline()
-    {
-        Title=Localization.Text("Window highlight");AllowsTransparency=true;WindowStyle=WindowStyle.None;
-        ResizeMode=ResizeMode.NoResize;ShowActivated=false;ShowInTaskbar=false;Focusable=false;IsHitTestVisible=false;
-        Background=Brushes.Transparent;Content=edge;Left=Top=-32000;Width=Height=1;
-        SourceInitialized+=(_,_)=>
-        {
-            hwnd=new WindowInteropHelper(this).Handle;
-            Native.SetWindowLong(hwnd,-20,Native.GetWindowLong(hwnd,-20)|0x080000A0);
-        };
-    }
-
-    internal void Follow(nint target,Color color)
-    {
-        if(Native.IsIconic(target)||!Native.IsWindowVisible(target)||!Native.GetWindowRect(target,out var r))
-        {if(IsVisible)Hide();return;}
-        if(edge.BorderBrush is not SolidColorBrush b||b.Color!=color)
-        {
-            edge.BorderBrush=new SolidColorBrush(color);
-            edge.Effect=new System.Windows.Media.Effects.DropShadowEffect{Color=color,BlurRadius=7,ShadowDepth=0};
-        }
-        if(!IsVisible)Show();
-        // Position immediately behind the target so unrelated windows above it remain unobscured.
-        int inset=(int)Math.Ceiling(6*VisualTreeHelper.GetDpi(this).DpiScaleX);
-        Native.SetWindowPos(hwnd,target,r.Left-inset,r.Top-inset,r.Right-r.Left+2*inset,r.Bottom-r.Top+2*inset,0x0010|0x0200);
-    }
 }
