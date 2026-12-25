@@ -251,7 +251,7 @@ public sealed partial class SettingsWindow
                 Put(frames,chip,centers[index]-32*k,size.Height*Scale+8);
                 if(index==2)continue;
                 double from=centers[index]+size.Width*Scale/2,to=centers[index+1]-At((index+1)/2d).Width*Scale/2,middle=(from+to)/2;
-                Put(frames,new Path{Data=Geometry.Parse("M0,6 H18 M12,0 L18,6 12,12"),Stroke=SettingsTheme.NeutralAccent,StrokeThickness=2,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round},middle-9,62);
+                Put(frames,new Path{Data=Geometry.Parse("M0,6 H18 M12,0 L18,6 12,12"),Stroke=SettingsTheme.NeutralAccent,StrokeThickness=2,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round},middle-9,size.Height*Scale/2-6);
             }
         }
 

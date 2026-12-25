@@ -150,7 +150,7 @@ public sealed partial class SettingsWindow
         island.LayoutTransform=new ScaleTransform(1.2,1.2);
         // Our own drawn mountain, the same picture as the installer's.
         var picture=new Border{Height=150,CornerRadius=new(14),IsHitTestVisible=false,Child=island,
-            Background=new ImageBrush(new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/Art/maybi-mountain.jpg"))){Stretch=Stretch.UniformToFill,AlignmentY=AlignmentY.Top}};
+            Background=new ImageBrush(new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/Art/maybi-mountain.jpg"))){Stretch=Stretch.UniformToFill}};
         AutomationProperties.SetName(picture,Localization.Text("Indicator look"));
         MayFinderAppearance.Preserve(picture);
         return picture;
