@@ -153,7 +153,7 @@ public sealed partial class SettingsWindow
             if(kind is "Fireflies" or "Stars")strip.Children.Add(new Border{Background=UI.Brush("#8C060B1C")});
             // A still tile is too small to catch the drifting clouds, so the haze itself is laid over it (mockup v3-16).
             if(kind=="Fog")strip.Children.Add(new Border{Background=new LinearGradientBrush(new GradientStopCollection{new(Color.FromArgb(40,220,228,236),0),new(Color.FromArgb(170,224,231,238),.72),new(Color.FromArgb(120,224,231,238),1)},90)});
-            if(DesktopEffectLayer.Draws(kind))strip.Children.Add(new DesktopEffectLayer(new(kind,kind=="Fog"?100:150,100,kinds.Length>1?110:130,kind=="Rain"?12:0),420){Still=true});
+            if(DesktopEffectLayer.Draws(kind))strip.Children.Add(new DesktopEffectLayer(new(kind,kind switch{"Fog"=>100,"Fireflies"=>900,"Leaves"=>300,_=>150},100,kind=="Leaves"?100:kinds.Length>1?110:130,kind=="Rain"?12:0),420){Still=true});
             strips.Children.Add(strip);
         }
         scene.Children.Add(strips);
