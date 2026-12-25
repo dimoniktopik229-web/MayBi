@@ -151,7 +151,7 @@ public sealed partial class SettingsWindow
     }
 
     // The keys of one shortcut as a button: a click opens a field that listens for the new combination.
-    private (Button Change,Border Row) KeyRecorder(string id,string identity,Func<string> current,Action<string,string> set)
+    private (Button Change,Border Row) KeyRecorder(string id,string identity,Func<string> current,Action<string,string> set,bool plus=false)
     {
         var holder=new Border{VerticalAlignment=VerticalAlignment.Center};
         var recorder=new Border{Visibility=Visibility.Collapsed,Focusable=true,CornerRadius=new(12),BorderThickness=new(1),BorderBrush=SettingsTheme.NeutralAccent,
@@ -165,7 +165,17 @@ public sealed partial class SettingsWindow
         var recorderRow=CardBlock("New shortcut","Keys appear as you press them.",recorder);recorderRow.Visibility=Visibility.Collapsed;
 
         Button change=null!;bool listening=false;
-        void Shown()=>holder.Child=KeyCaps(current().Split('+'));
+        void Shown()
+        {
+            var caps=KeyCaps(current().Split('+'));
+            // The capture page writes the combination as it is said, with a plus between the keys.
+            if(plus)for(int i=caps.Children.Count-1;i>0;i--)
+            {
+                ((Border)caps.Children[i]).Margin=new(0);
+                caps.Children.Insert(i,new TextBlock{Text="+",FontSize=12,Foreground=SettingsTheme.Quiet,Margin=new(6,0,6,0),VerticalAlignment=VerticalAlignment.Center});
+            }
+            holder.Child=caps;
+        }
         change=UI.CaptionButton(identity,Record);
         change.Content=holder;change.Background=Brushes.Transparent;change.BorderThickness=new(0);change.Padding=new(4);change.MinHeight=36;change.Tag=new CornerRadius(12);change.Cursor=Cursors.Hand;
         change.ToolTip=Localization.Text("Click, then press the new keys.");

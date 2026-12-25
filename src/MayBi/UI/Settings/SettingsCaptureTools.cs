@@ -85,7 +85,7 @@ public sealed partial class SettingsWindow
             index=>{if(gif)s.CaptureGifFps=rates[index];else s.CaptureRecordingFps=rates[index];Kept();})));
         rows.Add(CardRow("Picture quality¦capture","The higher, the bigger the file.",TrackNumber("Recording picture quality","capture-quality",s.CaptureQuality,30,100,85," %",value=>{s.CaptureQuality=(int)value;Kept();},5)));
         rows.Add(CardRow("Show the pointer and clicks¦capture","",GestureSwitch("Show pointer and clicks in the recording",s.CaptureRecordingPointer,on=>{s.CaptureRecordingPointer=on;Kept();})));
-        var (keys,recorder)=KeyRecorder("Recording","Recording shortcut key",()=>s.CaptureHotkeyModifiers+"+"+s.CaptureHotkeyKey,(modifiers,key)=>{s.CaptureHotkeyModifiers=modifiers;s.CaptureHotkeyKey=key;Save();});
+        var (keys,recorder)=KeyRecorder("Recording","Recording shortcut key",()=>s.CaptureHotkeyModifiers+"+"+s.CaptureHotkeyKey,(modifiers,key)=>{s.CaptureHotkeyModifiers=modifiers;s.CaptureHotkeyKey=key;Save();},plus:true);
         var keysRow=CardRow("Start and stop keys¦capture","",keys);
         void Keys()=>Depend(keysRow,s.CaptureHotkeyEnabled,"Recording keys work¦capture","CaptureTools","Screen recording","Recording shortcut");
         Keys();
