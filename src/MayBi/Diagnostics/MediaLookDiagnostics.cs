@@ -27,6 +27,7 @@ internal static class MediaLookDiagnostics
         {
             window.ShowActivated=false;window.WindowStartupLocation=WindowStartupLocation.Manual;window.Left=window.Top=20;window.Show();await Task.Delay(600);
             Save(window,name);
+            check("The colours can still change after "+name+" "+MediaPalette.Sealed,MediaPalette.Sealed=="");
         }
         void Save(Window window,string name)=>StartVisualDiagnostics.Save((FrameworkElement)window.Content,Path.Combine(directory,name+".png"),2,window.Background);
         Color At(Window window)=>((SolidColorBrush)window.Background).Color;

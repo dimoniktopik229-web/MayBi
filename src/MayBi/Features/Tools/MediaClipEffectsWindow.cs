@@ -37,7 +37,7 @@ internal sealed class MediaClipEffectsWindow : StableWindow
         var root = new DockPanel { Background = MediaPalette.Surface, LastChildFill = true };
         var header = new DockPanel { Margin = new Thickness(22, 15, 14, 10) };
         header.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 1 && e.OriginalSource is not System.Windows.Controls.Button) { try { DragMove(); } catch (InvalidOperationException) { } } };
-        var close = Button("Close", Close); close.Width = 60; DockPanel.SetDock(close, Dock.Right); header.Children.Add(close);
+        var close = Button("Close", Close); close.MinWidth = 60; DockPanel.SetDock(close, Dock.Right); header.Children.Add(close);
         var names = new StackPanel(); names.Children.Add(Text("Clip effects", 22));
         names.Children.Add(new TextBlock { Text = Path.GetFileName(source), Foreground = MediaPalette.Muted,
             FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = source });

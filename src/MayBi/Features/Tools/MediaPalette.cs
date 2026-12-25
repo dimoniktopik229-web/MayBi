@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -27,6 +29,10 @@ internal static class MediaPalette
     ];
     private static Settings? standalone;
     private static bool listening;
+    private static readonly List<WeakReference<FrameworkElement>> scopes = [];
+    // Colours that something sealed and that could not change any more. Only the checks ask.
+    internal static string Sealed => string.Join(", ", Neutral.Where(entry => entry.Brush.IsFrozen).Select(entry => entry.Dark)) +
+        string.Concat(new[] { Accent, AccentInk, AccentLine, AccentOnDark }.Where(brush => brush.IsFrozen).Select(brush => " accent " + brush.Color));
     // After the colours changed; for menus, which take their colours when they are built.
     internal static event Action? Changed;
     internal static bool Light { get; private set; }
@@ -70,7 +76,10 @@ internal static class MediaPalette
             Set(AccentInk, MarkOn(fill));
             Set(AccentLine, Light ? LineOnLight(fill) : fill);
         }
-        if (changed) Changed?.Invoke();
+        if (!changed) return;
+        for (int i = scopes.Count - 1; i >= 0; i--)
+            if (scopes[i].TryGetTarget(out var scope)) Tokens(scope.Resources); else scopes.RemoveAt(i);
+        Changed?.Invoke();
     }
 
     private static double Shine(Color c) => (.2126 * c.R + .7152 * c.G + .0722 * c.B) / 255;
@@ -101,15 +110,25 @@ internal static class MediaPalette
         if (Accessibility.HighContrast) return;
         // The brushes are repainted here, so the general remapping of dark brushes has nothing to do.
         ThemeInk.SetTone(scope, Tone.Fixed);
-        var colors = scope.Resources;
-        foreach (var key in new[] { "Accent", "CheckedFill", "CheckLabel", "ProgressFill", "ControlText", "SelectionText", "PopupText", "PopupSelectionText",
-            "ChipCheckedFill", "SettingsChoiceText", "SettingsChoiceActiveText", "SettingsChoiceMark" }) colors[key] = Ink;
-        foreach (var key in new[] { "AccentText", "CheckedText", "ChipCheckedText", "PopupFill", "SettingsChoiceSurface", "SettingsChoiceMarkInk", "SwitchKnob" }) colors[key] = Surface;
-        foreach (var key in new[] { "SelectionFill", "PopupSelectionFill", "SettingsChoiceSelected", "SettingsChoiceHover" }) colors[key] = Chip;
-        foreach (var key in new[] { "ControlBorder", "PopupBorder", "SettingsChoiceBorder" }) colors[key] = Edge;
-        foreach (var key in new[] { "TrackFill", "ProgressTrack" }) colors[key] = Track;
-        foreach (var key in new[] { "ChipText", "SettingsChoiceOutline" }) colors[key] = Muted;
-        colors["ControlFill"] = Back;
+        Tokens(scope.Resources);
+        scopes.Add(new(scope));
+    }
+    // WPF may seal a brush that it takes from resources, so these are fixed copies, put in again after a change.
+    private static void Tokens(ResourceDictionary colors)
+    {
+        void Put(SolidColorBrush brush, params string[] keys)
+        {
+            var copy = UI.Brush(Hex(brush));
+            foreach (string key in keys) if (!ReferenceEquals(colors[key], copy)) colors[key] = copy;
+        }
+        Put(Ink, "Accent", "CheckedFill", "CheckLabel", "ProgressFill", "ControlText", "SelectionText", "PopupText", "PopupSelectionText",
+            "ChipCheckedFill", "SettingsChoiceText", "SettingsChoiceActiveText", "SettingsChoiceMark");
+        Put(Surface, "AccentText", "CheckedText", "ChipCheckedText", "PopupFill", "SettingsChoiceSurface", "SettingsChoiceMarkInk", "SwitchKnob");
+        Put(Chip, "SelectionFill", "PopupSelectionFill", "SettingsChoiceSelected", "SettingsChoiceHover");
+        Put(Edge, "ControlBorder", "PopupBorder", "SettingsChoiceBorder");
+        Put(Track, "TrackFill", "ProgressTrack");
+        Put(Muted, "ChipText", "SettingsChoiceOutline");
+        Put(Back, "ControlFill");
     }
 
     // A menu is painted when it opens, by the same material as the other menus.
