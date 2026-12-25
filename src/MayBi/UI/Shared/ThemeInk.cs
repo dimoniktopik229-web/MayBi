@@ -113,11 +113,22 @@ internal static class ThemeInk
     // What is drawn on top of the accent: a button's text, the play mark. Black for the dark design; on a light
     // surface it is the "AccentText" of the place it sits in, because a pale accent turns into ink there.
     internal static readonly Brush OnAccent=Frozen(Colors.Black);
+    // Colours that control templates take from Theme.xaml, where they are drawn for a dark surface.
+    private static readonly (string Key,string Color)[] LightTokens=[("TrackFill","#C9CDD5"),("SwitchKnob","#FFFFFF"),("CheckedFill","#1B1D22"),("CheckedText","#FFFFFF"),
+        ("CheckLabel","#1B1D22"),("ChipText","#4A4F59"),("ChipCheckedFill","#1B1D22"),("ChipCheckedText","#FFFFFF")];
+    // For the media windows, which are dark in every theme: the app's light control colours stay out of them.
+    internal static void KeepDark(Window window)
+    {
+        if(App.Current?.Settings is not {} settings || Accessibility.HighContrast)return;
+        foreach(var (key,color) in new[]{("ControlFill",settings.ControlFill),("ControlBorder",settings.ControlBorder),("SelectionFill",settings.SelectionFill)})window.Resources[key]=UI.Brush(color);
+        window.Resources["ControlText"]=UI.ContrastText(settings.ControlFill);window.Resources["SelectionText"]=UI.ContrastText(settings.SelectionFill);
+    }
     // A pale accent (white is the island's own) can't be seen on a light surface. There it becomes ink with white
     // marks, by the same rule as in the settings and menus. "keep" gives a scope inside such a one the plain accent.
     internal static void ScopeAccent(FrameworkElement scope,bool light,bool keep=false)
     {
-        if(App.Current is not {} app || Accessibility.HighContrast){Clear();return;}
+        if(App.Current is not {} app || Accessibility.HighContrast){Clear();foreach(var (key,_) in LightTokens)scope.Resources.Remove(key);return;}
+        foreach(var (key,color) in LightTokens)if(light)Put(key,UI.Brush(color));else scope.Resources.Remove(key);
         if(light && TrackColorDriver.TargetAccent(ThemeSurface.Island,app.Settings) is var c && (.2126*c.R+.7152*c.G+.0722*c.B)/255>.7)
         {Put("Accent",UI.Brush("#1B1D22"));Put("AccentText",Brushes.White);}
         else if(keep){Put("Accent",ThemePalette.LiveAccentBrush(ThemeSurface.Island,app.Settings));Put("AccentText",UI.Brush("#111317"));}
@@ -140,6 +151,7 @@ internal static class ThemeInk
         {
             case TextBlock t:Marks(t.Inlines,light);Map(t,TextBlock.ForegroundProperty,Role.Ink,light);Map(t,TextBlock.BackgroundProperty,Role.Surface,light);break;
             case Control c:Map(c,Control.ForegroundProperty,Role.Ink,light);Map(c,Control.BackgroundProperty,Role.Surface,light);Map(c,Control.BorderBrushProperty,Role.Surface,light);break;
+            case Border {Tag:InkIcon} icon:Map(icon,Border.BackgroundProperty,Role.Ink,light);break;
             case Border b:Map(b,Border.BackgroundProperty,Role.Surface,light);Map(b,Border.BorderBrushProperty,Role.Surface,light);break;
             case Panel p:Map(p,Panel.BackgroundProperty,Role.Surface,light);break;
             case Shape s:Map(s,Shape.FillProperty,Role.Auto,light);Map(s,Shape.StrokeProperty,Role.Ink,light);break;
@@ -154,6 +166,8 @@ internal static class ThemeInk
             if(inline is Span span)Marks(span.Inlines,light);
         }
     }
+    // A line icon paints itself with its background; with this tag it is ink, not a tile's own artwork.
+    internal const string InkIcon="InkIcon";
     internal enum Role { Ink, Surface, Auto }
     private static void Map(DependencyObject e,DependencyProperty property,Role role,bool light)
     {

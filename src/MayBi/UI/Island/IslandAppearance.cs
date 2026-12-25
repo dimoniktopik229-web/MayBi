@@ -14,7 +14,7 @@ public sealed partial class OverlayWindow
     {
         var s=app.Settings;bool skin=IslandSkins.Active(s);bool custom=!skin&&IslandPalette.CustomColors(s);
         // Every ready-made island style is dark, so its text is always light.
-        var open=skin?Tone.Dark:custom?IslandPalette.ToneFor(IslandPalette.Background(s)):MayFinderAppearance.Light?Tone.Light:Tone.Dark;
+        var open=IslandPalette.OpenTone(s);
         var closed=custom?IslandPalette.ToneFor(IslandPalette.Collapsed(s)):open;
         if(openAppearanceTone!=open){openAppearanceTone=open;ThemeInk.SetTone(root,open);RefreshIslandAccent();IslandPages.ApplyGlass(body,s);ThemeInk.Refresh(root);}
         // Preserve the reading tint for explicitly translucent custom colors.

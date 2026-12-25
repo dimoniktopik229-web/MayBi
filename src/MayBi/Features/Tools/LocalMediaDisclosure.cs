@@ -44,6 +44,7 @@ internal sealed class LocalMediaDisclosure
         window.WindowStyle = WindowStyle.None;
         window.ResizeMode = ResizeMode.CanResize;
         window.Background = StageFill;
+        ThemeInk.KeepDark(window);
         window.UseLayoutRounding = true;
         var chrome = new WindowChrome
         {

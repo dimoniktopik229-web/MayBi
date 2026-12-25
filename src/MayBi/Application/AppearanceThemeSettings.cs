@@ -49,5 +49,7 @@ internal static class IslandPalette
         double a=over.A/255d;
         return Color.FromRgb((byte)Math.Round(over.R*a+under.R*(1-a)),(byte)Math.Round(over.G*a+under.G*(1-a)),(byte)Math.Round(over.B*a+under.B*(1-a)));
     }
+    // Every ready-made island style is dark; a chosen colour decides by itself, otherwise the theme does.
+    internal static Tone OpenTone(Settings s)=>IslandSkins.Active(s)?Tone.Dark:CustomColors(s)?ToneFor(Background(s)):MayFinderAppearance.Light?Tone.Light:Tone.Dark;
     internal static Tone ToneFor(string color)=>ThemeInk.IsLightSurface(color)?Tone.Light:Tone.Dark;
 }

@@ -23,7 +23,7 @@ internal static class AssistantControls
     // A round-ended word with a solid icon under the message field.
     private static Button Foot(AssistantLook look,string text,string icon,Brush ink,Action action,FontWeight? weight=null)
     {
-        var glyph=StartLineIcons.Fixed(icon,13.5,ink);var words=UI.Caption(text,12.75,ink);words.TextWrapping=TextWrapping.NoWrap;words.FontWeight=weight??FontWeights.Bold;words.Margin=new(6,0,0,0);words.VerticalAlignment=VerticalAlignment.Center;
+        var glyph=StartLineIcons.Ink(icon,13.5,ink);var words=UI.Caption(text,12.75,ink);words.TextWrapping=TextWrapping.NoWrap;words.FontWeight=weight??FontWeights.Bold;words.Margin=new(6,0,0,0);words.VerticalAlignment=VerticalAlignment.Center;
         var button=UI.CaptionButton(text,action);button.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={glyph,words}};
         button.Height=31*Accessibility.TextScale;button.MinHeight=button.MinWidth=0;button.Tag=new CornerRadius(15.5*Accessibility.TextScale);button.Padding=new(13.5,0,13.5,0);button.Margin=new(0);
         button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.HorizontalContentAlignment=HorizontalAlignment.Center;button.VerticalContentAlignment=VerticalAlignment.Center;return button;
