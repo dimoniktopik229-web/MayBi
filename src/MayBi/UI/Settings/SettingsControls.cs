@@ -18,6 +18,8 @@ public sealed partial class SettingsWindow
     private void VisibilityControls()
     {
         var s=Draft;
+        // The first tab of "Show and hide" (mockup mk31-caps): the same cards as "What to show" of the capsules.
+        page.Children.Add(TaggedCard("Content places",new Border{Child=ContentPlaceCards(_=>RefreshPreview())}));
         page.Children.Add(Section("Manual tuck shortcut",HideShortcutCard("Tuck to the edge¦card","Tuck","Enable tuck shortcut",s.TuckHotkeyEnabled,v=>s.TuckHotkeyEnabled=v,
             "Tuck hotkey key","Tuck keys","Click the keys, then press the new ones.",()=>s.TuckHotkeyModifiers+"+"+s.TuckHotkeyKey,
             (modifiers,key)=>{s.TuckHotkeyModifiers=modifiers;s.TuckHotkeyKey=key;Save();})));

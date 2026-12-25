@@ -154,6 +154,7 @@ public sealed partial class SettingsWindow
         Add("Dock size","Layout","Closed island","layout-row:width","width height ukuran lebar tinggi compact");
         Add("Panel size","Layout","Open panel","layout-row:panelWidth","resize size ukuran besar panel");
         Add("Automatic hide & tuck","Visibility","Automatic tucking","","tuck hide fullscreen fullscreen otomatis sembunyi dock");
+        Add("Content places","Visibility","Content places","","island capsule nowhere content weather battery music download timer остров капсула нигде содержимое где показывать");
         Add("YouTube previews","Visibility","Automatic activity","Automatic browser media previews","youtube browser hover popup preview chrome ganggu");
         Add("Keyboard shortcut","Controls","Global hotkey","","keyboard hotkey shortcut tombol pintasan buka dock");
         Add("Lyrics","Audio","Lyrics","","lyrics lirik spotify karaoke lagu");

@@ -1078,7 +1078,7 @@ internal static class SettingsControlsAudit
     private static Button[] Tabs(Window window)=>Diagnostics.Descendants(window).OfType<Button>().Where(b=>
     {
         string id=System.Windows.Automation.AutomationProperties.GetAutomationId(b)??"";
-        return b.IsVisible&&new[]{"maydock-tab-","section-tab:","window-tab-","ai-tab:","pet-tab:","cursor-tab:","music-tab:","notice-tab:","application-tab:"}.Any(start=>id.StartsWith(start,StringComparison.Ordinal));
+        return b.IsVisible&&new[]{"maydock-tab-","section-tab:","window-tab-","ai-tab:","pet-tab:","cursor-tab:","music-tab:","notice-tab:","capsule-tab:","application-tab:"}.Any(start=>id.StartsWith(start,StringComparison.Ordinal));
     }).ToArray();
 
     private static object? Value(FrameworkElement control)=>control switch{Slider s=>Math.Round(s.Value,2),ToggleButton c=>c.IsChecked,ComboBox b=>b.SelectedIndex,_=>null};
