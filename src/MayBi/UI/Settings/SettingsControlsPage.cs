@@ -181,7 +181,9 @@ public sealed partial class SettingsWindow
     {
         var s=Draft;
         var conflicts=new StackPanel();
-        var enabled=GestureSwitch("Enable open / close hotkey",s.HotkeyEnabled,v=>{s.HotkeyEnabled=v;Conflicts();});
+        Border keys=null!;
+        void Greyed()=>Depend(keys,s.HotkeyEnabled,"Shortcut that opens the island","Controls","Global hotkey","Enable open / close hotkey");
+        var enabled=GestureSwitch("Enable open / close hotkey",s.HotkeyEnabled,v=>{s.HotkeyEnabled=v;Conflicts();Greyed();});
         var (change,recorderRow)=KeyRecorder("Panel","Hotkey key",()=>s.HotkeyModifiers+"+"+s.HotkeyKey,(modifiers,key)=>{s.HotkeyModifiers=modifiers;s.HotkeyKey=key;Save();Conflicts();});
 
         void Conflicts()
@@ -209,11 +211,12 @@ public sealed partial class SettingsWindow
             }
         }
         Conflicts();
+        keys=CardRow("Shortcut keys","Click the keys, then press the new ones.",change);Greyed();
         return
         [
             PageCard("Open the island",
                 CardRow("Shortcut that opens the island","Opens or closes the panel from any program.",enabled),
-                CardRow("Shortcut keys","Click the keys, then press the new ones.",change),
+                keys,
                 recorderRow),
             PageCard("Settings window",
                 CardRow("Open settings",SettingsHotkey.GivesWay(s)?"Your own shortcut uses these keys, so this one is off.":"From anywhere, with the cursor in the search field.",KeyCaps(["Ctrl","Alt","S"])),

@@ -439,9 +439,9 @@ public sealed partial class SettingsWindow : StableWindow
             // Cards of its own: nothing here is regrouped. Gestures have no preview; Start shows its rows on one menu.
             // Some pages nest their cards, and some put the reset line in by themselves.
             var parts=SettingTree(page).ToArray();
-            if(parts.OfType<Border>().Any(section=>section.Tag is string)&&PreferenceReset.Categories.TryGetValue(name,out var keys)&&keys.Length>0
-                &&!parts.OfType<Button>().Any(button=>System.Windows.Automation.AutomationProperties.GetAutomationId(button) is "category-reset" or "StartBackgroundReset")
+            if((parts.OfType<Border>().Any(section=>section.Tag is string)&&PreferenceReset.Categories.TryGetValue(name,out var keys)&&keys.Length>0
                 ||page.Children.OfType<Border>().Any(section=>section.Tag is string))
+                &&!parts.OfType<Button>().Any(button=>System.Windows.Automation.AutomationProperties.GetAutomationId(button) is "category-reset" or "StartBackgroundReset"))
                 page.Children.Add(CompactReset(()=>ResetPreferences(current),name==StartMenuAppearanceCategory?"StartBackgroundReset":"category-reset"));
             sectionIndexHost.Child=null;sectionIndexHost.Visibility=Visibility.Collapsed;
             AttachPrecisePreviews([]);
