@@ -3818,7 +3818,7 @@
   " · dedicated VRAM not confirmed": " · выделенная видеопамять не подтверждена",
   " · microphones and screen sharing off. Start voice or retry when ready.": " · микрофоны и демонстрация экрана отключены. Включите голосовой вызов или повторите попытку, когда будете готовы.",
   " · stays ready during this voice session…": " · остается готовым во время голосового сеанса…",
-  " · used for voice, wake word and audio tests.": " · используется для голосовых тестов, голосовых тестов и аудиотестов.",
+  " · used for voice, wake word and audio tests.": " · используется для голоса, слова пробуждения и проверки звука.",
   " · wake microphone off. Resume wake listening explicitly when ready.": " · выключить микрофон. Возобновите прослушивание пробуждения, когда будете готовы.",
   " · {mhz:0} MHz": " · {mhz:0} МГц",
   "\" --background": "\" --фон",
