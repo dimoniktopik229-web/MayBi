@@ -483,6 +483,7 @@ public sealed partial class SettingsWindow
             if(current==WindowsIntegrationCategory)RevealWindowsTab(item.Section,item.Control);
             if(current=="Performance")RevealPerformanceTab(item.Section);
             if(current=="Notifications")RevealNoticeTab(item.Section);
+            if(current=="ActivityCapsules")RevealCapsuleTab(item.Section);
             if(section!=null)ExpandSettingSection(item.Section);
             var inputs=SettingTree((DependencyObject?)section??page).OfType<Control>();
             var target=inputs.FirstOrDefault(c=>item.Control.Length>0 && UI.Identity(c)==item.Control);

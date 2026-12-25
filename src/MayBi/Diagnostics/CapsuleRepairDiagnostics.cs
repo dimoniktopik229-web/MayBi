@@ -67,6 +67,7 @@ internal static class CapsuleRepairDiagnostics
                 &&ReferenceEquals(await icons.Get(process,240_000),icon)&&ReferenceEquals(await icons.Get(process,480_000),icon)&&loads==2);
             s.MayFinderLeftSlot="Weather";app.ChangeSettings();await Settle();
             app.ShowSettings("ActivityCapsules");await Settle();
+            Click("capsule-tab:3");await Settle();
             var retainedLeft=finder.TrafficWindow.Content;var retainedControls=finder.ToolsWindow.Content;
             Control<ComboBox>("CapsuleLeftActive").SelectedValue="Volume";await Settle();
             Check("Show now stages the selection without changing the live capsule",MayFinderSlotSettings.ActiveSource(s)=="Weather"&&Control<ComboBox>("CapsuleLeftActive").SelectedValue is "Volume");

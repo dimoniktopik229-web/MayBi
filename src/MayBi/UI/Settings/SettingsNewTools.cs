@@ -7,26 +7,6 @@ public sealed partial class SettingsWindow
 {
     // The capsule editor comes from the tools page; here it is laid out as template v3:
     // one tab per capsule, each switch and list as a row with a colored icon.
-    private void ActivityCapsulesSettings()
-    {
-        var tool=app.Tools.ActivityPage(draft:Draft,stage:Save,refresh:()=>Navigate(current));
-        if(tool is not StackPanel right){page.Children.Add(Section("Activity capsules",tool));return;}
-        var general=new StackPanel();var left=new StackPanel();
-        var items=right.Children.OfType<FrameworkElement>().ToList();
-        int index=0;
-        foreach(var item in items)
-        {
-            bool leftEditor=SettingTree(item).OfType<FrameworkElement>().Any(e=>AutomationProperties.GetAutomationId(e)=="CapsuleLeftActive");
-            if(leftEditor && item is Border{Child:Panel editor}){right.Children.Remove(item);foreach(var part in editor.Children.OfType<FrameworkElement>().ToList()){editor.Children.Remove(part);left.Children.Add(part);}DressToolRows(left);}
-            else if(index<3){right.Children.Remove(item);general.Children.Add(item);}
-            index++;
-        }
-        DressToolRows(general);DressToolRows(right);
-        page.Children.Add(Section("General",general));
-        page.Children.Add(Section("Left capsule",left));
-        page.Children.Add(Section("Activity capsule on the right",right));
-    }
-
     // Tool pages build cards, captions over lists and up/down rows; settings show them as rows.
     private void DressToolRows(StackPanel panel)
     {
