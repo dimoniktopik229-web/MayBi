@@ -86,7 +86,7 @@ public sealed partial class SettingsWindow
             foreach(var (id,title,percent) in WidgetDesk.Minis(settings))
             {
                 string pin=id;bool on=WidgetDesk.Enabled(settings,id);
-                var art=new Viewbox{Child=WidgetDesk.Mini(settings,id,percent),Height=76,StretchDirection=StretchDirection.DownOnly,Opacity=on?1:.45};
+                var art=new Viewbox{Child=WidgetDesk.Mini(settings,id,percent),Height=76,StretchDirection=StretchDirection.DownOnly,Opacity=on?1:.65};
                 var tile=PetTile(art,title,null,on,()=>{WidgetDesk.Enable(settings,pin,!WidgetDesk.Enabled(settings,pin));Save();PaintMinis();Repaint();});
                 ((TextBlock)((StackPanel)tile.Content).Children[1]).FontSize=11;
                 AutomationProperties.SetAutomationId(tile,"desktop-monitor:"+id);

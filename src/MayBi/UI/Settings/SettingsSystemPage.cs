@@ -91,8 +91,9 @@ public sealed partial class SettingsWindow
     {
         var s=Draft;var sensor=MonitorSensors.Get(s,id);bool open=openSensor==id;
         var tile=SensorTile.Preview(s,id);
-        // The tile without the figure under it: the line beside says it.
-        var picture=new Border{Child=tile,Height=SensorTile.Side,ClipToBounds=true,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,12,0)};
+        // The tile without the figure under it: the line beside says it. The network one shows its sign, not the rates.
+        var sign=id=="network"?new SensorTile(id,new MonitorSensor{Show="Amount",Color=sensor.Color}):null;sign?.ShowSample();
+        var picture=new Border{Child=sign??tile,Height=SensorTile.Side,ClipToBounds=true,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,12,0)};
         var name=UI.Caption(MonitorSensors.Title(id),13,SettingsTheme.Bone);name.FontWeight=FontWeights.SemiBold;
         var status=UI.Caption("",11.5,SettingsTheme.Quiet);
         texts.Add((id,tile,status));
