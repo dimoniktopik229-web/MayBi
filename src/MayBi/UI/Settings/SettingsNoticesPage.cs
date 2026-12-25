@@ -514,7 +514,7 @@ public sealed partial class SettingsWindow
         return kind switch
         {
             "timer"=>(Own("timer","Time's up",Localization.Format("Timer for {0}",ProgressText.TimeWords(1500)),"timer:"),Two("5 more minutes","Done")),
-            "focus"=>(Own("focus","You can rest",Localization.Format("Focus {0}, now a break of {1}",ProgressText.TimeWords(1500),"5"),"focus:break"),Two("Break","Once more")),
+            "focus"=>(Own("focus","You can rest",Localization.Format("Focus {0}, break {1}¦sample",ProgressText.TimeWords(1500),"5"),"focus:break"),Two("Break","Once more")),
             "event"=>(Own("event",Localization.Format("{0} in {1}",Localization.Text("Meeting¦sample"),ProgressText.TimeWords(900)),Localization.Text("15:33, meeting room¦sample"),"event:sample"),Two("Remind me later","Open")),
             "download"=>(Own("downloads",Localization.Format("{0} is downloaded",Localization.Text("Photos.zip¦sample")),Localization.Format("{0}, folder “{1}”",ProgressText.Bytes(400d*1024*1024),Localization.Text("Downloads¦sample"))),Two("Show in folder","Open")),
             "update"=>(Own("updates","A new MayBi is out",Localization.Format("Version {0}, installs in a minute","2.27"),"update:available"),Two("What's new","Install update")),

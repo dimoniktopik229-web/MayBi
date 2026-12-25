@@ -239,7 +239,7 @@ internal sealed class NoticeCard
             "calendar"=>"F0 M7,2 H9 V4 H15 V2 H17 V4 H18 A3,3 0 0 1 21,7 V19 A3,3 0 0 1 18,22 H6 A3,3 0 0 1 3,19 V7 A3,3 0 0 1 6,4 H7 Z M5,9.5 V19 A1,1 0 0 0 6,20 H18 A1,1 0 0 0 19,19 V9.5 Z M7,12 H9 V14 H7 Z M11,12 H13 V14 H11 Z M15,12 H17 V14 H15 Z M7,16 H9 V18 H7 Z M11,16 H13 V18 H11 Z",
             "error-circle"=>"F0 M12,2 A10,10 0 1 1 11.99,2 Z M11,6.5 V13.5 H13 V6.5 Z M11,15.5 V17.5 H13 V15.5 Z",
             "downloads"=>"M11,3 H13 V13.6 L16.8,9.8 L18.2,11.2 L12,17.4 L5.8,11.2 L7.2,9.8 L11,13.6 Z M5,19 H19 V21 H5 Z",
-            "chat"=>"M12,2 A10,10 0 1 1 7,20.7 L2,22 L3.3,17 A10,10 0 0 1 12,2 Z",
+            "chat"=>"M12,2 A10,10 0 1 1 7,20.7 L2,22 L3.3,17 A10,10 0 0 1 12,2 Z M7.5,9 H16.5 V11 H7.5 Z M7.5,13 H13.5 V15 H7.5 Z",
             _=>null
         };
         return data==null?null:new System.Windows.Shapes.Path{Data=Geometry.Parse(data),Fill=ink,Width=size,Height=size,Stretch=Stretch.Uniform};

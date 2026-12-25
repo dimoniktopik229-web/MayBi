@@ -336,7 +336,7 @@ public sealed partial class SettingsWindow
     // ---- The island in the pictures
 
     private static CoverPalette? musicCover;
-    private static CoverPalette MusicCover=>musicCover??=CoverPalette.Extract(PreviewArtwork.Coast);
+    private static CoverPalette MusicCover=>musicCover??=CoverPalette.Extract(PreviewArtwork.SongCover);
 
     private Settings MusicSettings(Settings source)
     {
@@ -357,7 +357,7 @@ public sealed partial class SettingsWindow
         if(!closed)
         {
             // The cover itself behind the player replaces the colours taken from it, as on the real island.
-            if(s.AlbumCoverBackdrop)surface.AlbumCover=PreviewArtwork.Coast;
+            if(s.AlbumCoverBackdrop)surface.AlbumCover=PreviewArtwork.SongCover;
             surface.AlbumTint=IslandMockupStyle.ApplyColors(island.Resources,s.AlbumAccent&&!s.AlbumCoverBackdrop?MusicCover.Primary:null);
         }
         return (island,size);
@@ -367,7 +367,7 @@ public sealed partial class SettingsWindow
     {
         var s=MusicSettings(source);var drawn=waves=new List<ActivityVisual>();
         return MusicIsland(s,new(Math.Clamp(s.Width,260,320),Math.Clamp(s.Height,30,40)),true,surface=>
-            new IslandProfilePreview(s,true,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter).Closed(surface.Width,surface.Height,s.PanelWidth,surface.Notch,(width,height,slender)=>
+            new IslandProfilePreview(s,true,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,SampleSleeve()).Closed(surface.Width,surface.Height,s.PanelWidth,surface.Notch,(width,height,slender)=>
             {
                 var wave=new ActivityVisual{Width=width,Height=height,WaveOnly=true,Slender=slender};
                 for(int step=0;step<30;step++)SongWave(wave,s,step/30d);
@@ -379,8 +379,13 @@ public sealed partial class SettingsWindow
     {
         var s=MusicSettings(source);
         return MusicIsland(s,new(IslandMockupStyle.HoverWidth,IslandMockupStyle.HoverHeight),false,surface=>
-            new IslandProfilePreview(s,true,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter).Hover(surface.Width,surface.Height,surface.Notch,true,"media",null,
+            new IslandProfilePreview(s,true,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,SampleSleeve()).Hover(surface.Width,surface.Height,surface.Notch,true,"media",null,
                 (width,height,slender)=>new ActivityVisual{Width=width,Height=height,WaveOnly=true,Slender=slender}));
+    }
+
+    private static Brush SampleSleeve()
+    {
+        var brush=new ImageBrush(PreviewArtwork.SongCover){Stretch=Stretch.UniformToFill};brush.Freeze();return brush;
     }
 
     // The same short hint the closed island gives when the brightness keys are pressed.
@@ -485,7 +490,7 @@ public sealed partial class SettingsWindow
             {
                 // The words tab shows the words, also while they are switched off.
                 var words=PreferenceReset.CloneOf(shown);words.LyricsEnabled=true;
-                var made=OpenTab(window.app,words,"media",played);
+                var made=OpenTab(window.app,words,"media",played,SampleSleeve());
                 var surface=made.Island.Children.OfType<IslandSurface>().First();
                 surface.AlbumTint=IslandMockupStyle.ApplyColors(made.Island.Resources,shown.AlbumAccent?MusicCover.Primary:null);
                 Hang(made,Math.Min((CardScene.DesignHeight-14)/made.Size.Height,(width-150)/made.Size.Width),.5);

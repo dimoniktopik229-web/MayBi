@@ -191,14 +191,14 @@ public sealed partial class SettingsWindow
     }
 
     // The open island with one tab, built from the same parts as the island itself.
-    private static (Grid Island,Size Size) OpenTab(App app,Settings settings,string tab,bool played=false)
+    private static (Grid Island,Size Size) OpenTab(App app,Settings settings,string tab,bool played=false,Brush? sleeve=null)
     {
         var s=settings.CopyForPreview();
         s.CompactLayout=s.StatusTabEnabled=true;s.DockEdge="Top";
         s.Widgets=settings.Widgets.Select(item=>new WidgetSetting{Id=item.Id,Enabled=item.Enabled}).ToList();
         if(!s.Widgets.Any(item=>item.Enabled&&IslandPanelPresentation.PageFor(item.Id)==tab))
             foreach(var item in TabWidgets(s,tab))item.Enabled=true;
-        var profile=new IslandProfilePreview(s,true,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter){PlayLyrics=played};
+        var profile=new IslandProfilePreview(s,true,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,sleeve){PlayLyrics=played};
         double width=profile.PanelWidth(tab,960,true);
         var body=profile.Panel(width,tab,null,(w,h,slender)=>
         {
