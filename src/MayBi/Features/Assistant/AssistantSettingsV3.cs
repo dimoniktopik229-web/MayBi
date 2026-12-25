@@ -138,6 +138,7 @@ internal sealed partial class AssistantProviderSettings
         void Follow()=>editor.Visibility=connectionEditor.IsExpanded&&connectionEditor.Visibility==Visibility.Visible?Visibility.Visible:Visibility.Collapsed;
         connectionEditor.Expanded+=(_,_)=>Follow();connectionEditor.Collapsed+=(_,_)=>Follow();
         Follow();page.Children.Add(editor);
+        BuildHistoryCard(page);
         refreshConnections=()=>
         {
             Follow();cards.Children.Clear();
@@ -216,7 +217,13 @@ internal sealed partial class AssistantProviderSettings
         {
             try{ai.SetWidgetNavigation(value);Feedback("AI widget navigation saved · "+(value?"On":"Off")+".");}catch(Exception ex){status.Text=ex.Message;}
         });
+        var change=Toggle("Change MayBi settings",ai.Options.MayChangeSettings,value=>
+        {
+            try{ai.SetMayChangeSettings(value);Feedback(value?"May Ai may change settings.":"May Ai may not change settings.");}
+            catch(Exception ex){app.Store.Log(ex);Feedback("Could not save this setting.",true);}
+        });
         page.Children.Add(SettingsWindow.PageCard("What it may do",
+            Row("Change MayBi settings","For example: “make the island smaller”. It changes the draft, you apply it.","label","settings",change),
             Row("Open widgets and tools","Ask “Open Weather” or “Show my tasks”. It only changes the visible page.","indigo","nav-tools",widgets),
             Row("Connect other programs","Hermes and programs that support MCP.","preview","link",Action("Copy setup",()=>CopyMcpSetup(false)),Action("Save file…",SaveMcpSetup)),
             SettingsWindow.RareSettings("More connection options","More connection options",McpHelp())));
@@ -227,6 +234,6 @@ internal sealed partial class AssistantProviderSettings
         instructions.Text=shown;
         instructions.LostKeyboardFocus+=(_,_)=>{if(instructions.Text!=shown&&instructions.Text!=ai.Options.Instructions){ai.Options.Instructions=instructions.Text;SaveConfiguration("Assistant instructions");}};
         page.Children.Add(SettingsWindow.PageCard("Instructions",Block("How to answer","May Ai keeps this in mind in every conversation. Saved when you leave the box.","preview","notes",instructions)));
-        refreshToggles=()=>{enabled.IsChecked=ai.Options.Enabled;character.IsChecked=ai.Options.IslandCharacter;widgets.IsChecked=ai.Options.WidgetNavigation;};
+        refreshToggles=()=>{change.IsChecked=ai.Options.MayChangeSettings;enabled.IsChecked=ai.Options.Enabled;character.IsChecked=ai.Options.IslandCharacter;widgets.IsChecked=ai.Options.WidgetNavigation;};
     }
 }
