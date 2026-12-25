@@ -54,7 +54,7 @@ public sealed partial class App
         MenuItem Group(string icon, string title) { var group = TrayMenuLook.Group(icon, title); menu.Items.Add(group); return group; }
 
         Add(menu, "settings", "Settings", ShowSettings);
-        Add(menu, "tray-island", "Show the island", () => overlay?.Reveal());
+        Add(menu, "tray-island", "Show the island", () => { ShowInterface(); overlay?.Reveal(); });
         Add(menu, "tray-start", "MayBi Start", OpenStartMenu);
         Add(menu, "tray-run", "Run", OpenRunDialog);
         Add(menu, "folder", "File Explorer", () => OpenExplorer());

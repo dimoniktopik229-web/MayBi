@@ -53,6 +53,8 @@ internal sealed class FullscreenSurfaceVisibility:IDisposable
     private readonly HashSet<IntPtr> clickThroughAdded=[];
     private readonly Dictionary<Window,Rect> bounds=[];
     private readonly List<Rect> zones=[];
+    // Stands for all displays at once, when the person hid everything MayBi draws.
+    internal const string Everywhere="*";
     private string monitor="";
     private IntPtr rule;
     private long leaveAt,enteredAt;
@@ -112,24 +114,25 @@ internal sealed class FullscreenSurfaceVisibility:IDisposable
             // Ordinary foreground snapshots do not need a monitor lookup or
             // an allocation for the empty cloak set. Keep retrying failed
             // uncloaks until the tracked collection is actually empty.
-            var screen=snapshot.FullscreenManaged?Forms.Screen.AllScreens.FirstOrDefault(item=>item.DeviceName==monitor):null;
+            bool all=monitor==Everywhere;
+            var screen=!snapshot.FullscreenManaged?null:all?Forms.Screen.PrimaryScreen:Forms.Screen.AllScreens.FirstOrDefault(item=>item.DeviceName==monitor);
             if(screen==null)
             {
                 if(pointer.IsEnabled)pointer.Stop();if(cloaked.Count>0)foreach(var handle in cloaked.ToArray())SetCloaked(handle,false);
                 bounds.Clear();zones.Clear();return;
             }
-            var display=new Rect(screen.Bounds.X,screen.Bounds.Y,screen.Bounds.Width,screen.Bounds.Height);
-            double? scale=null;
-            var keep=new HashSet<IntPtr>();var present=new HashSet<Window>();zones.Clear();
+            var keep=new HashSet<IntPtr>();var present=new HashSet<Window>();var scales=new Dictionary<string,double>();zones.Clear();
             foreach(Window window in app.Windows.Cast<Window>().ToArray())
             {
                 if(!window.IsVisible||!surfaces.TryGetValue(window,out var registration))continue;
                 var handle=new WindowInteropHelper(window).Handle;
-                if(handle==IntPtr.Zero||Forms.Screen.FromHandle(handle).DeviceName!=monitor)continue;
+                if(handle==IntPtr.Zero)continue;
+                var own=Forms.Screen.FromHandle(handle);if(!all&&own.DeviceName!=monitor)continue;
+                var display=new Rect(own.Bounds.X,own.Bounds.Y,own.Bounds.Width,own.Bounds.Height);
                 present.Add(window);var painted=PaintedBounds(window,registration);
                 if(!snapshot.FullscreenRevealed&&window.IsMouseCaptureWithin)Mouse.Capture(null);
                 if(!painted.IsEmpty)bounds[window]=painted;
-                if(bounds.TryGetValue(window,out var rest)){scale??=Native.Scale(screen);zones.Add(FullscreenWakePolicy.Zone(rest,display,scale.Value));}
+                if(bounds.TryGetValue(window,out var rest))zones.Add(FullscreenWakePolicy.Zone(rest,display,scales.TryGetValue(own.DeviceName,out double scale)?scale:scales[own.DeviceName]=Native.Scale(own)));
                 keep.Add(handle);
                 bool hidden=!snapshot.FullscreenRevealed&&!(snapshot.Forced&&window is OverlayWindow{PassingNotice:true});
                 SetCloaked(handle,hidden);
