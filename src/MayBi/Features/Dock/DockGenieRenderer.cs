@@ -154,6 +154,7 @@ internal sealed class DockGeniePreview : FrameworkElement
     protected override void OnRender(DrawingContext context)
     {
         if (ActualWidth < 90 || ActualHeight < 90) return;
+        if (OnWallpaper) { DrawScene(context); return; }
         if (!OnWallpaper) context.DrawRoundedRectangle(Backdrop, null, new Rect(RenderSize), 11, 11);
         double center = ActualWidth / 2;
         var rail = new Rect(center - 49, ActualHeight - 28, 98, 21);
@@ -175,6 +176,84 @@ internal sealed class DockGeniePreview : FrameworkElement
         var renderer = options.Modern ? Modern : Classic;
         renderer.Draw(context, source, DockGenieGeometry.Target(icon), progress,
             1 - DockGenieGeometry.Ease(Math.Clamp((progress - .9) / .1, 0, 1)));
+    }
+
+    // Mockup mk35-31-bit: the Notes window pours into its own icon among seven others. Still pictures catch it half way.
+    private static readonly BitmapSource NotesImage = CreateNotesImage();
+    private static readonly DockGenieRenderer NotesClassic = new(NotesImage, "Bottom", modern: false);
+    private static readonly DockGenieRenderer NotesModern = new(NotesImage, "Bottom", modern: true);
+    private static readonly (string Fill, Geometry Glyph)[] Programs =
+    [
+        ("#C09428", Geometry.Parse("F1 M2 5.5A2.5 2.5 0 0 1 4.5 3h2.48c.47 0 .91.18 1.24.51L9.5 4.8 7.44 6.85a.5.5 0 0 1-.35.15H2zM2 8v6.5A2.5 2.5 0 0 0 4.5 17h11a2.5 2.5 0 0 0 2.5-2.5v-7A2.5 2.5 0 0 0 15.5 5h-4.8L8.16 7.56A1.5 1.5 0 0 1 7.09 8z")),
+        ("#2A76C8", Geometry.Parse("F1 M7.99 4.18q-.42 1-.67 2.32h5.36q-.26-1.32-.67-2.32-.46-1.1-1-1.66Q10.46 1.98 10 2q-.46-.02-1 .52-.55.56-1.01 1.66m-.1-1.9q-.47.65-.83 1.52-.49 1.19-.76 2.7H2.8c1-2.05 2.85-3.6 5.1-4.22m4.22 0q.47.65.83 1.52.48 1.19.76 2.7h3.5a8 8 0 0 0-5.09-4.22m5.5 5.22h-3.76a21 21 0 0 1 0 5h3.75a8 8 0 0 0 0-5m-.41 6h-3.5q-.27 1.52-.76 2.7-.36.88-.83 1.52a8 8 0 0 0 5.09-4.22M10 18q.46.02 1-.52.55-.56 1.01-1.66.42-1 .67-2.32H7.32q.26 1.32.67 2.32.46 1.1 1 1.66.54.54 1.01.52m-2.1-.28a8 8 0 0 1-5.1-4.22h3.5q.28 1.52.76 2.7.36.88.83 1.52M2.4 12.5h3.75a21 21 0 0 1 0-5H2.4a8 8 0 0 0 0 5M7 10q0-1.31.16-2.5h5.68a19 19 0 0 1 0 5H7.16Q7 11.31 7 10")),
+        ("#4E5ACB", Geometry.Parse("F1 M10 2a8 8 0 1 1-3.61 15.14l-.12-.07-3.65.92a.5.5 0 0 1-.62-.45v-.08l.01-.08.92-3.64-.07-.12a8 8 0 0 1-.83-2.9l-.02-.37L2 10a8 8 0 0 1 8-8m.5 9H7.41a.5.5 0 0 0 0 1h3.18a.5.5 0 0 0 0-1zm2-3H7.41a.5.5 0 0 0 0 1h5.18a.5.5 0 0 0 0-1z")),
+        ("#1F9452", Geometry.Parse("F1 M15.99 3.02a1 1 0 0 0-1.29-.8l-7 2.2a1 1 0 0 0-.7.95v8.13q-.64-.48-1.5-.5A2.5 2.5 0 1 0 8 15.5V8.37l7-2.19v5.32q-.64-.48-1.5-.5a2.5 2.5 0 1 0 2.5 2.5V3.18z")),
+        ("#B98D26", Geometry.Parse("F1 M14 3a3 3 0 0 1 3 2.82V10h-4.18a3 3 0 0 0-2.81 2.82L10 13v4H6a3 3 0 0 1-3-2.82V6a3 3 0 0 1 2.82-3H14m2.9 8a2 2 0 0 1-.36.65l-.13.14-4.62 4.62a2 2 0 0 1-.79.5v-4.06a2 2 0 0 1 1.84-1.84L13 11z")),
+        ("#666C7A", Geometry.Parse("F1 M1.91 7.38A8.5 8.5 0 0 1 3.7 4.3a.5.5 0 0 1 .54-.13l1.92.68a1 1 0 0 0 1.32-.76l.36-2a.5.5 0 0 1 .4-.4 9 9 0 0 1 3.55 0q.32.08.38.4l.37 2a1 1 0 0 0 1.32.76l1.92-.68a.5.5 0 0 1 .54.13 8.5 8.5 0 0 1 1.78 3.08q.08.31-.15.54l-1.56 1.32a1 1 0 0 0 0 1.52l1.56 1.32a.5.5 0 0 1 .15.54 8.5 8.5 0 0 1-1.78 3.08.5.5 0 0 1-.54.13l-1.92-.68a1 1 0 0 0-1.32.76l-.37 2a.5.5 0 0 1-.38.4 8.5 8.5 0 0 1-3.56 0 .5.5 0 0 1-.39-.4l-.36-2a1 1 0 0 0-1.32-.76l-1.92.68a.5.5 0 0 1-.54-.13 8.5 8.5 0 0 1-1.78-3.08.5.5 0 0 1 .15-.54l1.56-1.32a1 1 0 0 0 0-1.52L2.06 7.92a.5.5 0 0 1-.15-.54M8 10a2 2 0 1 0 4 0 2 2 0 0 0-4 0")),
+        ("#CF5C74", Geometry.Parse("F1 M6 3a3 3 0 0 0-3 3v8q.01.99.56 1.74l5.39-5.3a1.5 1.5 0 0 1 2.1 0l5.4 5.3c.34-.49.55-1.1.55-1.74V6a3 3 0 0 0-3-3zm0 14q-.99-.01-1.73-.55l5.38-5.3c.2-.2.5-.2.7 0l5.38 5.3q-.75.54-1.73.55zm6.5-8.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5")),
+    ];
+
+    private void DrawScene(DrawingContext context)
+    {
+        const double tile = 34, gap = 9;
+        double center = ActualWidth / 2, wide = Programs.Length * (tile + gap) + gap + 6;
+        var rail = new Rect(center - wide / 2, ActualHeight - tile - 34, wide, tile + 16);
+        var source = new Rect(center - 215, 14, 430, Math.Max(60, rail.Top - 34));
+        var target = new Rect(rail.Left + 12 + 4 * (tile + gap), rail.Top + 8, tile, tile);
+        double duration = options.DurationMs;
+        double progress = !rendering ? .42 : elapsed < duration ? elapsed / duration : 1;
+        if (rendering && options.AnimateRestore && elapsed > duration + 210)
+            progress = Math.Clamp((duration * 2 + 210 - elapsed) / duration, 0, 1);
+        (options.Modern ? NotesModern : NotesClassic).Draw(context, source, DockGenieGeometry.Target(target), progress,
+            1 - DockGenieGeometry.Ease(Math.Clamp((progress - .9) / .1, 0, 1)));
+        context.DrawRoundedRectangle(UI.Brush("#C71E1F24"), new Pen(UI.Brush("#2EFFFFFF"), 1), rail, 16, 16);
+        for (int index = 0; index < Programs.Length; index++)
+        {
+            var place = new Rect(rail.Left + 12 + index * (tile + gap), rail.Top + 8, tile, tile);
+            context.DrawRoundedRectangle(UI.Brush(Programs[index].Fill), null, place, 9, 9);
+            context.PushTransform(new TranslateTransform(place.Left + 7, place.Top + 7));
+            context.DrawGeometry(Brushes.White, null, Programs[index].Glyph);
+            context.Pop();
+        }
+    }
+
+    private static BitmapSource CreateNotesImage()
+    {
+        var visual = new DrawingVisual();
+        using (var context = visual.RenderOpen())
+        {
+            void Words(string text, double x, double y, double size, string fill, bool bold = false, bool struck = false)
+            {
+                var line = new FormattedText(Localization.Text(text), Localization.DisplayCulture, FlowDirection.LeftToRight,
+                    new Typeface(new FontFamily("Segoe UI Variable, Segoe UI"), FontStyles.Normal, bold ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal),
+                    size, UI.Brush(fill), 2);
+                if (struck) line.SetTextDecorations(TextDecorations.Strikethrough);
+                context.DrawText(line, new Point(x, y));
+            }
+            context.PushClip(new RectangleGeometry(new Rect(0, 0, 860, 340), 18, 18));
+            context.DrawRectangle(UI.Brush("#23252A"), null, new Rect(0, 0, 860, 340));
+            context.DrawRectangle(UI.Brush("#1E2024"), null, new Rect(0, 48, 230, 292));
+            context.DrawRectangle(UI.Brush("#2B2E34"), null, new Rect(0, 0, 860, 48));
+            context.DrawRoundedRectangle(UI.Brush("#C99A2B"), null, new Rect(20, 11, 26, 26), 6, 6);
+            Words("Notes¦sample", 58, 11, 19, "#E8E8EA");
+            Words("–      □      ×", 730, 9, 20, "#BBBBBB");
+            context.DrawRoundedRectangle(UI.Brush("#2F3238"), null, new Rect(14, 62, 204, 38), 9, 9);
+            string[] notes = ["Shopping list¦sample", "Holiday ideas¦sample", "Pie recipe¦sample", "Books¦sample"];
+            for (int index = 0; index < notes.Length; index++) Words(notes[index], 30, 68 + index * 44, 18, index == 0 ? "#FFFFFF" : "#B9BAC0");
+            Words("Shopping list¦sample", 270, 66, 28, "#FFFFFF", bold: true);
+            string[] things = ["Milk¦sample", "Bread¦sample", "Apples¦sample", "Cheese¦sample", "Coffee beans¦sample"];
+            for (int index = 0; index < things.Length; index++)
+            {
+                double top = 120 + index * 42;
+                context.DrawRoundedRectangle(index < 2 ? UI.Brush("#E2AC3F") : null, index < 2 ? null : new Pen(UI.Brush("#8A8B92"), 2), new Rect(272, top + 4, 22, 22), 5, 5);
+                Words(things[index], 308, top, 21, index < 2 ? "#85868D" : "#E8E8EA", struck: index < 2);
+            }
+            context.Pop();
+        }
+        var bitmap = new RenderTargetBitmap(860, 340, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        bitmap.Freeze();
+        return bitmap;
     }
 
     private static BitmapSource CreateWindowImage()

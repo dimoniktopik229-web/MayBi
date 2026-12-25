@@ -296,7 +296,7 @@ internal static class SettingsControlsAudit
                     string name=id+(tab==0?"":"-tab"+tab);
                     scroll.ScrollToVerticalOffset(0);await Task.Delay(150);window.UpdateLayout();
                     Shot(window,Path.Combine(directory,name+".png"));
-                    for(int step=1;step<=6&&scroll.VerticalOffset<scroll.ScrollableHeight-16;step++)
+                    for(int step=1;step<=12&&scroll.VerticalOffset<scroll.ScrollableHeight-16;step++)
                     {
                         double next=Math.Min(scroll.VerticalOffset+scroll.ViewportHeight*.85,scroll.ScrollableHeight);
                         scroll.ScrollToVerticalOffset(next);await Task.Delay(220);window.UpdateLayout();
@@ -322,6 +322,24 @@ internal static class SettingsControlsAudit
                     window.OpenCategory(id);await Task.Delay(300);Press("Open");await Task.Delay(300);window.UpdateLayout();
                     Shot(window,Path.Combine(directory,id+"-shortcuts.png"));
                     window.OpenCategory(id);await Task.Delay(100);
+                }
+                if(id=="WindowsIntegration")
+                {
+                    // Mockup mk35-31-bit draws the appearance tab with its functions on.
+                    var draft=(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+                    void Call(string method)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,null);
+                    draft.MayDockGenieAnimationEnabled=draft.NativeRunDialogEnabled=draft.SteamExplorerEnabled=true;
+                    Call("Save");window.OpenCategory(id);await Task.Delay(300);
+                    Diagnostics.Descendants(window).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="windows-tab:4")
+                        .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Task.Delay(300);
+                    for(int step=0;step<=12;step++)
+                    {
+                        scroll.ScrollToVerticalOffset(Math.Min(step*scroll.ViewportHeight*.85,scroll.ScrollableHeight));await Task.Delay(220);window.UpdateLayout();
+                        Shot(window,Path.Combine(directory,id+"-filled-s"+step+".png"));
+                        if(scroll.VerticalOffset>=scroll.ScrollableHeight-16)break;
+                    }
+                    Call("DiscardSettingsDraft");await Task.Delay(100);
                 }
                 if(id is "ModeFeatures" or "IslandPet")
                 {

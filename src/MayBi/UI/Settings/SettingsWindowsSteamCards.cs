@@ -108,7 +108,7 @@ public sealed partial class SettingsWindow
             Choice("Where in the side panel","steam-explorer-position",["top","aboveThisPC","bottom"],["At the top","Above This PC","At the bottom"],Draft.SteamExplorerPosition,value=>Draft.SteamExplorerPosition=value),
             Choice("Game picture","steam-explorer-artwork",["icon","cover"],["Icon¦win","Cover¦win"],Draft.SteamExplorerIconStyle,value=>Draft.SteamExplorerIconStyle=value),
             EntryNameAndIcon(),
-            RareSettings("Icon file path¦win","A local ICO, EXE or DLL path and an optional icon number.",PageCard(null,CardRow("Entry icon","",icon))));
+            RareSettings("Icon file path¦win","1 setting: your own icon file",PageCard(null,CardRow("Entry icon","",icon))));
         var collections=PageCard("Game collections¦win",
             Collection("Recently played","recent",Draft.SteamExplorerShowRecent,value=>Draft.SteamExplorerShowRecent=value,Draft.SteamExplorerRecentDays,365,Localization.Text("days¦win"),value=>Draft.SteamExplorerRecentDays=value),
             Collection("Never played","never",Draft.SteamExplorerShowNeverPlayed,value=>Draft.SteamExplorerShowNeverPlayed=value),
@@ -122,26 +122,27 @@ public sealed partial class SettingsWindow
         return [games,look,collections];
     }
 
-    // File Explorer with the games section on the left: our own drawing, no store covers.
+    // File Explorer with the games section on the left: our own drawing, invented games, no store covers.
     private static Border SteamExplorerPicture()
     {
-        TextBlock Words(string text,double size,string color="#E8E8EA")=>new(){Text=Localization.Text(text),FontSize=size,Foreground=UI.Brush(color),VerticalAlignment=VerticalAlignment.Center};
-        StackPanel Place(string glyph,string name,bool chosen)=>new(){Orientation=Orientation.Horizontal,Margin=new(0,0,0,2),Children=
+        TextBlock Words(string text,string color="#E8E8EA")=>new(){Text=Localization.Text(text),FontSize=11.5,Foreground=UI.Brush(color),VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};
+        FrameworkElement Folder(string fill)=>new System.Windows.Shapes.Path{Data=System.Windows.Media.Geometry.Parse("M0,1 H5 L7,3 H14 V12 H0 Z"),Fill=UI.Brush(fill),Margin=new(0,0,7,0),VerticalAlignment=VerticalAlignment.Center};
+        StackPanel Place(double indent,string arrow,FrameworkElement icon,string name)=>new(){Orientation=Orientation.Horizontal,Height=22,Margin=new(indent,0,0,0),Children=
         {
-            new Border{Width=12,Height=10,CornerRadius=new(2),Margin=new(10,0,8,0),Background=UI.Brush(glyph)},
-            Words(name,11,chosen?"#FFFFFF":"#B9BAC0")
+            new TextBlock{Text=arrow,Width=14,FontSize=10,Foreground=UI.Brush("#9A9BA2"),VerticalAlignment=VerticalAlignment.Center},icon,Words(name)
         }};
-        var side=new StackPanel{Width=150,Margin=new(0,10,0,0),Children={Place("#5597DB","Home¦sample",false),Place("#C58DF9","Pictures¦sample",false),Place("#7C5CF0","Games¦win",true),Place("#8F9098","This PC¦sample",false)}};
-        var folders=new WrapPanel{Margin=new(14,12,0,0)};
-        foreach(var (name,color) in new[]{("Recently played","#4A90E2"),("Never played","#7C5CF0"),("Largest games","#E2A24A"),("Update pending","#3FB28F")})
-            folders.Children.Add(new StackPanel{Width=96,Margin=new(0,0,8,0),Children=
-            {
-                new Border{Width=54,Height=40,CornerRadius=new(6),Background=UI.Brush(color),HorizontalAlignment=HorizontalAlignment.Center},
-                new TextBlock{Text=Localization.Text(name),FontSize=10.5,Foreground=UI.Brush("#D6D7DC"),TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.Wrap,Margin=new(0,5,0,0)}
-            }});
+        Border Square(string fill,double radius)=>new(){Width=13,Height=13,CornerRadius=new(radius),Background=UI.Brush(fill),Margin=new(0,0,7,0),VerticalAlignment=VerticalAlignment.Center};
+        var side=new StackPanel{Width=230,Margin=new(8,8,0,0)};
+        side.Children.Add(new Border{Background=UI.Brush("#33353B"),Child=Place(0,"⌄",Square("#1B6FA8",7),"Steam")});
+        foreach(var name in new[]{"Update pending","Recently played","Never played","Largest games"})side.Children.Add(Place(22,"",Folder("#F2C14E"),name));
+        side.Children.Add(Place(0,"›",Square("#3AA0E0",2),"This PC¦sample"));
+        side.Children.Add(Place(0,"›",Square("#4C8FC0",2),"Network¦sample"));
+        var games=new StackPanel{Margin=new(20,8,8,0)};
+        foreach(var (name,color) in new[]{("Iron Harbor","#8A93A8"),("Meadow Keepers","#4FA36A"),("Star Courier","#C9A227"),("Night Rally","#C0504D"),("Paper Kingdoms","#B87FD0"),("Deep Signal","#3FA7B5"),("Lantern Road","#D98A4E"),("Cloud Foundry","#6B8FD6")})
+            games.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Height=20,Children={Square(color,3),Words(name)}});
         var body=new DockPanel();
         DockPanel.SetDock(side,Dock.Left);body.Children.Add(side);
-        body.Children.Add(new Border{BorderThickness=new(1,0,0,0),BorderBrush=UI.Brush("#24FFFFFF"),Child=folders});
-        return new Border{Height=128,Margin=new(RowTextInset,2,0,6),CornerRadius=new(12),Background=UI.Brush("#1F2023"),BorderBrush=UI.Brush("#24FFFFFF"),BorderThickness=new(1),Child=body,IsHitTestVisible=false};
+        body.Children.Add(new Border{BorderThickness=new(1,0,0,0),BorderBrush=UI.Brush("#24FFFFFF"),Child=games});
+        return new Border{Height=182,Margin=new(RowTextInset,2,0,6),CornerRadius=new(12),ClipToBounds=true,Background=UI.Brush("#191A1C"),BorderBrush=UI.Brush("#24FFFFFF"),BorderThickness=new(1),Child=body,IsHitTestVisible=false};
     }
 }
