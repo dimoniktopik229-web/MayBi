@@ -13579,5 +13579,9 @@
   "The translation did not work.": "Перевести не получилось.",
   "This text cannot be changed here.": "Этот текст здесь нельзя изменить.",
   "The program did not take the text. Copy the translation and paste it yourself.": "Программа не приняла текст. Скопируй перевод и вставь его вручную.",
-  "The model from May Ai translates. Only the selected text is sent to it.": "Переводит модель из May Ai. Ей уходит только выделенный текст."
+  "The model from May Ai translates. Only the selected text is sent to it.": "Переводит модель из May Ai. Ей уходит только выделенный текст.",
+  "New conversation. The previous one is in the history.": "Новый разговор. Прежний остался в истории.",
+  "This conversation is no longer in the history.": "Этого разговора уже нет в истории.",
+  "Conversation opened from the history.": "Разговор открыт из истории.",
+  "May Ai changed the settings draft. Check it and press Apply.": "May Ai изменил черновик настроек. Проверьте и нажмите «Применить»."
 }
