@@ -121,7 +121,7 @@ public sealed partial class SettingsWindow
             }
             menu.IsOpen=true;
         });
-        plate.Content=line;plate.Width=196;plate.Padding=new(12,8,12,9);plate.MinHeight=0;plate.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+        plate.Content=line;plate.Width=256;plate.Padding=new(12,8,12,9);plate.MinHeight=0;plate.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         plate.Background=UI.Brush("#E61C1A18");plate.BorderBrush=UI.Brush("#30FFFFFF");plate.BorderThickness=new(1);plate.Tag=new CornerRadius(12);plate.ToolTip=Localization.Text(caption);
         MayFinderAppearance.Preserve(plate);
         System.Windows.Automation.AutomationProperties.SetItemStatus(plate,said);

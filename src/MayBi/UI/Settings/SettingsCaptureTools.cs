@@ -310,7 +310,7 @@ public sealed partial class SettingsWindow
             facts.Text=(gif?"GIF · ":"")+CaptureSummary(CapturePresets.Height(shown),gif?shown.CaptureGifFps:shown.CaptureRecordingFps,!gif&&shown.CaptureRecordingMicrophone);
             desk.Children.Clear();
             // The island carries the recording bar itself, as the real one does while the screen is recorded.
-            var bar=RecordingBar.Preview(new("00:42",false,CapturePresets.Height(shown)+"p",shown.CaptureRecordingSystemAudio,shown.CaptureRecordingMicrophone));
+            var bar=RecordingBar.Preview(new("00:42",false,gif?MayBiTools.GifQuality(shown.CaptureGifFps):FormattableString.Invariant($"{(CapturePresets.Height(shown) is >0 and var lines?lines:System.Windows.Forms.Screen.PrimaryScreen?.Bounds.Height??1080)}p · {CapturePresets.Rate(shown.CaptureRecordingFps)}"),shown.CaptureRecordingSystemAudio,shown.CaptureRecordingMicrophone));
             double barWidth=bar.Need()+26;
             var island=new Border{Child=bar,Width=barWidth,Padding=new(14,7,10,8),CornerRadius=new(0,0,20,20),Background=UI.Brush("#F20B0C10"),IsHitTestVisible=false};
             MayFinderAppearance.Preserve(island);

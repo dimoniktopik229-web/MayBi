@@ -130,6 +130,8 @@ public sealed partial class SettingsWindow
             foreach(string color in MonitorSensors.Colors)
             {
                 string value=color;
+                // A sensor's usual color may repeat one of the palette: one dot is enough.
+                if(value.Length>0&&value!=sensor.Color&&SensorTile.Tint(id,value)==SensorTile.Tint(id,""))continue;
                 var dot=new Border{Width=20,Height=20,CornerRadius=new(10),Background=new SolidColorBrush(SensorTile.Tint(id,value))};
                 var ring=new Border{Child=dot,CornerRadius=new(14),BorderThickness=new(2),Padding=new(2),BorderBrush=sensor.Color==value?SettingsTheme.Bone:Brushes.Transparent};
                 var swatch=UI.Button("",()=>{MonitorSensors.Edit(s,id).Color=value;Save();repaint();});
