@@ -142,6 +142,13 @@ public sealed partial class SettingsWindow
         var pick=WallpaperAccentButton(StartPill("Select text on the screen","Select¦capture",()=>_=app.Tools?.CopyScreenText()));
         body.Children.Add(TaggedCard("Text from screen",PageCard("Text from the screen¦capture",
             CardRow("Recognize the selected text¦capture","Draw a frame and the text goes to the clipboard.",pick))));
+        // Mockup mk61-sel: the switch and the two moments, drawn from the very parts that appear over the text.
+        var moments=new System.Windows.Controls.Primitives.UniformGrid{Columns=2,Margin=new(46,4,0,12)};
+        moments.Children.Add(SelectedTextPicture(false));moments.Children.Add(SelectedTextPicture(true));
+        body.Children.Add(TaggedCard("Text from screen",PageCard("Selected text¦capture",
+            CardRow("Buttons over the selected text","They appear when you select text. Not every program supports it.¦seltext",
+                GestureSwitch("Buttons over the selected text",s.SelectedTextEnabled,on=>s.SelectedTextEnabled=on)),
+            moments)));
 
         var languages=new ComboBox{MinHeight=34,MinWidth=210};UI.LocalizedName(languages,"Recognition language");
         languages.Items.Add(new CaptureOcrLanguage("auto",Localization.Text("As in Windows¦capture")));
@@ -152,6 +159,32 @@ public sealed partial class SettingsWindow
         body.Children.Add(RareSettings("Rare recording settings","2 rare settings: text language, keys",PageCard(null,
             CardRow("Text language¦capture","From the languages installed in Windows.",languages),
             CardRow("Recording keys work¦capture","",GestureSwitch("Recording shortcut",s.CaptureHotkeyEnabled,on=>{s.CaptureHotkeyEnabled=on;Keys();})))));
+    }
+
+    private static FrameworkElement SelectedTextPicture(bool translating)
+    {
+        var look=new SelectedTextLook();
+        var parts=SelectedTextBar.Buttons(look,()=>{},()=>{},()=>{},()=>{});
+        if(translating)look.Choose(parts.Translate,true);
+        parts.View.Margin=new(8,8,8,translating?2:4);parts.View.HorizontalAlignment=HorizontalAlignment.Center;
+        var sample=new Border{Background=UI.Brush("#B3D4FC"),Padding=new(5,2,5,2),HorizontalAlignment=HorizontalAlignment.Center,
+            Child=new TextBlock{Text="The water is so still at dawn",FontSize=13.5,Foreground=UI.Brush("#1D1B19")}};
+        var stage=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={parts.View,sample}};
+        if(translating)
+        {
+            var way=look.Small(SelectedTextLanguage.Caption("en")+" → "+SelectedTextLanguage.Caption("ru"));
+            var words=UI.Text(Localization.Text("The water is so still at dawn¦sample"),14,look.Ink);words.FontWeight=FontWeights.Medium;words.Margin=new(0,3,0,0);
+            var card=look.Surface(new StackPanel{Width=300,Children={way,words}},14,new(14,8,14,9));
+            card.Margin=new(8,8,8,8);card.HorizontalAlignment=HorizontalAlignment.Center;stage.Children.Add(card);
+        }
+        var page=new Border{Height=150,CornerRadius=new(14,14,0,0),Background=UI.Brush("#F7F7F7"),IsHitTestVisible=false,
+            Child=new Viewbox{StretchDirection=StretchDirection.DownOnly,Child=stage}};
+        MayFinderAppearance.Preserve(page);
+        var title=UI.Text(Localization.Text(translating?"Pressed “Translate”¦seltext":"Selected some text¦seltext"),13,SettingsTheme.Bone);title.FontWeight=FontWeights.SemiBold;title.TextWrapping=TextWrapping.Wrap;
+        var note=UI.Text(Localization.Text(translating?"The model connected in May Ai translates¦seltext":"Copy, translate, find or ask May Ai¦seltext"),11.5,SettingsTheme.Quiet);note.TextWrapping=TextWrapping.Wrap;note.Margin=new(0,2,0,0);
+        MayFinderAppearance.Preserve(title);MayFinderAppearance.Preserve(note);
+        return new Border{Margin=new(0,0,translating?0:12,0),CornerRadius=new(14),Background=SettingsTheme.CardRaised,
+            Child=new StackPanel{Children={page,new StackPanel{Margin=new(13,9,13,11),Children={title,note}}}}};
     }
 
     private static string CaptureHeight(int height)=>height==0?"As on the screen¦capture":height+"p";
