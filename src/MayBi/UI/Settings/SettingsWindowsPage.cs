@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace MayBi;
+
+// The page "Windows integration" of mockup v3-31 (mk35-31): tabs of cards. The File Explorer tab stays as it was.
+public sealed partial class SettingsWindow
+{
+    private static readonly (string Label,string Section)[] WindowsTabs=
+    [
+        ("Taskbars¦win",WindowsTaskbarSection),
+        ("Desktop and Start¦win","Desktop and Start"),
+        ("Volume¦win","Windows volume keys"),
+        ("Media files¦win","Windows media defaults"),
+        ("Appearance¦win","Windows appearance mods"),
+        ("File Explorer¦win","Windows File Explorer")
+    ];
+    private int windowsTab;
+    private bool windowsPlayerView;
+    private Action<int>? selectWindowsTab;
+    private Action<bool>? selectWindowsMediaView;
+
+    private void WindowsIntegrationSettings()
+    {
+        var controls=new Dictionary<string,Control>(StringComparer.Ordinal);
+        var supplements=new Dictionary<string,FrameworkElement>(StringComparer.Ordinal);
+        AddGeneralWindowsControls(controls,supplements);
+        AddWindowsAppearanceControls(controls,supplements);
+        var options=WindowsIntegrationGroups.SelectMany(group=>group.Options).ToDictionary(option=>option.Id);
+        T Named<T>(string id,T control) where T:FrameworkElement=>Identified(control,id,options[id].Title);
+        Control Item(string id)=>Named(id,controls[id]);
+        Button Act(string id){var button=(Button)Item(id);Pill(button,false);return button;}
+
+        var strip=new SettingsTabStrip();
+        var views=new[]
+        {
+            WindowsTaskbarTab(Item,Act,supplements),
+            WindowsDesktopTab(Item),
+            WindowsVolumeTab(Item,supplements),
+            WindowsMediaTab(Item,Act,supplements),
+            WindowsAppearanceTab(controls,supplements,Named),
+            WindowsExplorerTab(Item,Act,supplements)
+        };
+        for(int i=0;i<views.Length;i++)
+        {
+            int tab=i;
+            strip.Add(WindowsTabs[i].Label,"windows-tab:"+i,()=>selectWindowsTab?.Invoke(tab));
+            page.Children.Add(views[i]);
+        }
+        page.Children.Add(CompactReset(()=>ResetPreferences(current),"category-reset"));
+        pageTabsHost.Content=strip;
+        selectWindowsTab=selected=>
+        {
+            windowsTab=selected;
+            for(int i=0;i<views.Length;i++)views[i].Visibility=i==selected?Visibility.Visible:Visibility.Collapsed;
+            strip.Select(selected);
+        };
+        selectWindowsTab(windowsTab);
+    }
+
+    private void RevealWindowsTab(string section,string control)
+    {
+        int tab=Array.FindIndex(WindowsTabs,item=>item.Section==section);
+        if(tab>=0)selectWindowsTab?.Invoke(tab);
+        if(section=="Windows media defaults")
+            selectWindowsMediaView?.Invoke(control.Length>0&&!control.EndsWith(":mediaRegistration",StringComparison.Ordinal)&&!control.EndsWith(":mediaDefaults",StringComparison.Ordinal));
+    }
+
+    private static StackPanel WindowsView(string section,params UIElement[] cards)=>new(){Children={TabPart(section,cards)}};
+
+    // A change to several settings at once: they are staged like any other and the page shows them.
+    private Border WindowsRestoreCard(string name,string help,string id,Action restore)
+    {
+        var button=PagePill("Restore¦win",()=>{restore();Save();Navigate(current);});
+        AutomationProperties.SetAutomationId(button,"windows-restore:"+id);
+        AutomationProperties.SetName(button,Localization.Text(name));
+        return PageCard("Restore as in Windows¦win",CardRow(name,help,button));
+    }
+
+    private StackPanel WindowsTaskbarTab(Func<string,Control> item,Func<string,Button> act,Dictionary<string,FrameworkElement> supplements)
+    {
+        var modifiers=(ComboBox)item("windowsTaskbarModifiers");
+        var key=(ComboBox)item("windowsTaskbarKey");
+        key.MinWidth=72;key.MinHeight=34;
+        var keys=Side(modifiers,key);
+        var status=supplements["windowsTaskbars"];status.Margin=new(RowTextInset+2,0,0,6);
+        var rows=new List<UIElement>
+        {
+            CardRow("Allow hiding","Hidden after Apply, once the shortcut that brings it back works.",item("windowsTaskbars")),
+            status,
+            CardRow(RowLayout(RowHeading(RowBadge("Shortcut to bring it back"),RowTitle("Shortcut to bring it back"),"Returns the hidden taskbar."),keys,pills:true)),
+            CardRow("Hide or show now","",act("windowsTaskbarToggle")),
+            CardRow("Keep clear of Windows taskbar","MayDock stands above it while it is visible.",item("dockTaskbar")),
+            supplements["windowsTaskbarKey"]
+        };
+        if(supplements.TryGetValue("dockTaskbar",out var dock)){dock.Margin=new(RowTextInset+2,0,0,6);rows.Add(dock);}
+        var hide=PageCard("Hide the Windows taskbar¦win",rows.ToArray());
+        var restore=PageCard("Restore as in Windows¦win",
+            CardRow("Restore Windows taskbars","Also in the MayBi menu by the clock.",act("windowsTaskbarRestore")));
+        return WindowsView(WindowsTaskbarSection,hide,restore);
+    }
+
+    private StackPanel WindowsDesktopTab(Func<string,Control> item)=>WindowsView("Desktop and Start",
+        PageCard("Desktop and Start",
+            CardRow("MayBi desktop context menu","The right mouse button. With Shift the Windows menu opens.",item("desktopContextMenu")),
+            CardRow("Win opens MayBi Start","Ctrl + Win opens Windows Start. Games are not disturbed.",item("winStart"))),
+        WindowsRestoreCard("Restore the menu and Start","The right button and Win work as in Windows again.","desktop",
+            ()=>{Draft.DesktopContextMenuEnabled=false;Draft.StartMenuWinKey=false;}));
+
+    private StackPanel WindowsVolumeTab(Func<string,Control> item,Dictionary<string,FrameworkElement> supplements)
+    {
+        var picture=VolumeControlLivePreview(Draft,true);picture.Margin=new(RowTextInset,0,0,8);
+        var style=(Button)supplements["volumeKeys"];style.Content=UI.Caption("Open¦action",13);Pill(style,false);
+        return WindowsView("Windows volume keys",
+            PageCard("Volume keys¦win",
+                CardRow("Show the volume in MayBi","Instead of the Windows window. Some keyboards keep the Windows one.",item("volumeKeys")),
+                picture,
+                CardRow("Indicator look","On the “Music and sound” page.",style)),
+            WindowsRestoreCard("Restore the volume window","The keys show the Windows volume again.","volume",()=>Draft.ReplaceSystemVolumeKeys=false));
+    }
+
+    private StackPanel WindowsMediaTab(Func<string,Control> item,Func<string,Button> act,Dictionary<string,FrameworkElement> supplements)
+    {
+        var status=supplements["mediaRegistration"];status.Margin=new(RowTextInset+2,0,0,6);
+        var open=new StackPanel{Children=
+        {
+            PageCard("What opens them¦win",
+                CardRow("Offer MayBi for photo, video and audio files","Still a beta, better left off. After Apply, Windows settings open.",item("mediaRegistration")),
+                status,
+                CardRow("Default apps for media","",act("mediaDefaults"))),
+            WindowsRestoreCard("Restore the Windows apps","Files open in the previous programs again.","media",()=>Draft.LocalMediaRegistrationEnabled=false)
+        }};
+        var rewind=(ComboBox)item("mediaRewind");var forward=(ComboBox)item("mediaForward");
+        var colors=supplements["mediaMenuColors"];colors.Margin=new(RowTextInset,0,0,4);
+        var player=new StackPanel{Children=
+        {
+            PageCard("MayBi player¦win",
+                CardRow("Show media tools on open","Or with the arrow at the top and Ctrl + T.",item("mediaExpanded")),
+                CardRow("Keep player windows on top","",item("mediaPinned")),
+                CardRow("Play video and audio automatically","",item("mediaAutoPlay")),
+                CardRow(RowLayout(RowHeading(RowBadge("Rewind step"),RowTitle("Rewind step"),"The button or the Left key."),rewind,pills:true)),
+                CardRow(RowLayout(RowHeading(RowBadge("Fast-forward step"),RowTitle("Fast-forward step"),"The button or the Right key."),forward,pills:true))),
+            PageCard("Player menu colours¦win",colors)
+        }};
+        var which=StartChoice("What opens them or the player¦win",[Localization.Text("What opens them¦win"),Localization.Text("MayBi player¦win")],
+            windowsPlayerView?1:0,index=>selectWindowsMediaView?.Invoke(index==1));
+        which.HorizontalAlignment=HorizontalAlignment.Left;which.Margin=new(0,8,0,0);
+        AutomationProperties.SetAutomationId(which,"windows-media-view");
+        ShowSegments(which);
+        selectWindowsMediaView=shown=>
+        {
+            windowsPlayerView=shown;which.SelectedIndex=shown?1:0;
+            open.Visibility=shown?Visibility.Collapsed:Visibility.Visible;
+            player.Visibility=shown?Visibility.Visible:Visibility.Collapsed;
+        };
+        selectWindowsMediaView(windowsPlayerView);
+        return WindowsView("Windows media defaults",which,open,player);
+    }
+
+    private StackPanel WindowsExplorerTab(Func<string,Control> item,Func<string,Button> act,Dictionary<string,FrameworkElement> supplements)
+    {
+        var details=supplements["explorerReplacement"];details.Margin=new(RowTextInset,0,0,0);
+        return WindowsView("Windows File Explorer",PageCard("Windows File Explorer",
+            CardRow("Use the selected file manager in Windows","Open folders, drives and Win+E with the selected file manager.",item("explorerReplacement")),
+            details,
+            CardRow("Restore Windows File Explorer","Return folder opening and Win+E to their previous Windows handlers.",act("explorerReplacementRestore"))));
+    }
+}

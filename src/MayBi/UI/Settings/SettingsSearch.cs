@@ -466,6 +466,7 @@ public sealed partial class SettingsWindow
             if(current=="DesktopTools")RevealToolsTab(item.Section);
             if(current=="Audio")RevealMusicTab(item.Section);
             if(current=="Application")RevealApplicationTab(item.Section);
+            if(current==WindowsIntegrationCategory)RevealWindowsTab(item.Section,item.Control);
             if(current=="Performance")RevealPerformanceTab(item.Section);
             if(current=="Notifications")RevealNoticeTab(item.Section);
             if(section!=null)ExpandSettingSection(item.Section);
