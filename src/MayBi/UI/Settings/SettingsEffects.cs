@@ -108,6 +108,7 @@ public sealed partial class SettingsWindow
         var soft=SoftWindowsCards(s);
         foreach(var part in new[]{choices,(FrameworkElement)picks,tuning,weather,rest})part.MouseEnter+=(_,_)=>ShowSoftWindows(false);
         page.Children.Add(TaggedCard("Soft windows",soft));
+        page.Children.Add(TaggedCard("Soft windows",AdminWindowsCard(s)));
         Paint();
 
         Border EffectSlider(string title,string label,string key,int value,double min,double max,double usual,Action<int> change)

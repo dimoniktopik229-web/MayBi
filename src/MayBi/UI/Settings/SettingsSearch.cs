@@ -182,6 +182,7 @@ public sealed partial class SettingsWindow
         Add("Which microphone¦capture","CaptureTools","Recording sound","Recording microphone","microphone device микрофон записи");
         Add("Recording folder¦capture","CaptureTools","Recording files","Choose recording folder…","folder папка записей видео");
         Add("Keep free on the disk¦capture","CaptureTools","Recording files","Recording space reserve","disk space место диск запас");
+        Add("Work with administrator windows too","Effects","Soft windows","Work with administrator windows too","administrator admin rights uac права администратора окна");
         Add("Recognize the selected text¦capture","CaptureTools","Text from screen","Select text on the screen","ocr распознать текст");
         Add("Buttons over the selected text","CaptureTools","Text from screen","Buttons over the selected text","translate copy перевод выделенный текст копировать");
         Add("How much to remember¦clipboard","Clipboard","Clipboard history","How many clipboard items to keep","clipboard limit count сколько записей буфер помнить");
