@@ -19,7 +19,7 @@ internal static class AssistantMicrophones
 {
     internal static AssistantMicrophone[] List()
     {
-        var devices=new List<AssistantMicrophone>{new("","Windows default microphone",-1)};
+        var devices=new List<AssistantMicrophone>{new("",Localization.Text("Windows default microphone"),-1)};
         for(int i=0;i<WaveIn.DeviceCount;i++)
         {
             var caps=WaveIn.GetCapabilities(i);

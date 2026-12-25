@@ -133,8 +133,8 @@ public sealed partial class OverlayWindow
         }
         else
         {
-            peekPlay.SetResourceReference(Control.BackgroundProperty,"Accent");peekPlay.BorderThickness=new(0);peekPlay.Foreground=Brushes.Black;
+            peekPlay.SetResourceReference(Control.BackgroundProperty,"Accent");peekPlay.BorderThickness=new(0);peekPlay.Foreground=ThemeInk.OnAccent;
         }
-        if(changed)Motion.Icon(peekPlay,app.Media.Playing?"pause":"play",18,full?Brushes.White:Brushes.Black);
+        if(changed)Motion.Icon(peekPlay,app.Media.Playing?"pause":"play",18,full?Brushes.White:ThemeInk.OnAccent);
     }
 }

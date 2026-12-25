@@ -59,7 +59,7 @@ internal sealed class WelcomeWindow : StableWindow
         DockPanel.SetDock(footer,Dock.Bottom);
         layout.Children.Add(footer);
         layout.Children.Add(UI.Scroll(body));
-        Content=layout;Render();
+        Content=layout;ThemeInk.Follow(this);Render();
     }
 
     private static TextBlock SectionTitle(string caption)

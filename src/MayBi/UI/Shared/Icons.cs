@@ -200,6 +200,6 @@ internal static class Icons
     }
     public static Button Button(string icon,string name,System.Action action,bool primary=false,double size=42)
     {
-        var button=UI.CaptionButton(name,action,primary);button.Content=Create(icon,20,primary?Brushes.Black:Brushes.White);button.Width=size;button.Height=size;button.MinHeight=size;button.Tag=new CornerRadius(size/2);button.Padding=new(System.Math.Max(4,(size-20)/2));button.ToolTip=Localization.Text(name);return button;
+        var button=UI.CaptionButton(name,action,primary);button.Content=Create(icon,20,primary?ThemeInk.OnAccent:Brushes.White);button.Width=size;button.Height=size;button.MinHeight=size;button.Tag=new CornerRadius(size/2);button.Padding=new(System.Math.Max(4,(size-20)/2));button.ToolTip=Localization.Text(name);return button;
     }
 }

@@ -71,6 +71,57 @@ internal static class CaptionPreviewDiagnostics
             var host=Host(small.Content,340,430);small.SetVisible(true);await Task.Delay(400);Save(host,directory,"window-"+kind);host.Close();
         }
         await Voice(app,directory,check);
+        // The light theme: every page and window that was drawn dark, beside the same window in the dark theme.
+        string style=s.MayFinderStyle;
+        try
+        {
+            foreach(string theme in new[]{"Dark","Light"})
+            {
+                s.MayFinderStyle=theme;app.ChangeSettings();await Task.Delay(500);string start=theme.ToLowerInvariant()+"-";
+                if(theme=="Light")
+                {
+                    foreach(string page in new[]{"clips","weather","calendar","files","tasks","links","voice","media","status"})await Page(start+"page-"+page,()=>Select(page));
+                    await Page(start+"mixer",overlay.OpenMixer);await Lyrics(start+"lyrics");await Page(start+"commands",()=>overlay.ShowCommands(false));
+                    typeof(OverlayWindow).GetMethod("CloseCommands",Hidden)!.Invoke(overlay,null);overlay.Collapse();await Task.Delay(300);
+                }
+                await ThemeWindows(app,directory,start,theme=="Light",check);
+            }
+        }
+        finally{s.MayFinderStyle=style;app.ChangeSettings();}
+    }
+
+    private static async Task ThemeWindows(App app,string directory,string start,bool light,Action<string,bool> check)
+    {
+        string photo=Path.Combine(directory,"files","photo.png");
+        if(!File.Exists(photo))
+        {
+            var visual=new DrawingVisual();using(var drawing=visual.RenderOpen())drawing.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0x3A,0x6E,0xA5),Color.FromRgb(0xE8,0xB0,0x7A),45),null,new Rect(0,0,640,400));
+            var bitmap=new RenderTargetBitmap(640,400,96,96,PixelFormats.Pbgra32);bitmap.Render(visual);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));using var file=File.Create(photo);encoder.Save(file);
+        }
+        var picture=new BitmapImage(new Uri(photo));picture.Freeze();
+        var windows=new (string Name,Func<Window> Open)[]
+        {
+            ("calendar",()=>new DetachedPreviewWindow(app,"calendar",()=>{})),("files",()=>new DetachedPreviewWindow(app,"files",()=>{})),
+            ("notes",()=>new DetachedPreviewWindow(app,"notes",()=>{})),("system",()=>new DetachedPreviewWindow(app,"system",()=>{})),
+            ("timer",()=>new DetachedPreviewWindow(app,"timer",()=>{})),("music",()=>new DetachedPreviewWindow(app,"media",()=>{})),
+            ("lyrics-search",()=>new LyricsSearchWindow(app)),("welcome",()=>new WelcomeWindow(app)),
+            ("qr",()=>new CaptureQrWindow()),("qr-result",()=>new CaptureQrResultWindow("https://example.com/meeting")),
+            ("screenshot",()=>new ScreenshotEditorWindow(picture)),("photo",()=>new LocalPhotoViewerWindow(photo,app.Settings)),
+            ("media",()=>new MediaWorkspaceWindow(app.Settings,directory)),("timeline",()=>new MediaTimelineWindow(null)),
+            ("providers",()=>new AssistantProvidersWindow(app))
+        };
+        foreach(var (name,open) in windows)
+        {
+            Window? window=null;
+            try
+            {
+                window=open();window.ShowActivated=false;window.WindowStartupLocation=WindowStartupLocation.Manual;window.Left=window.Top=20;window.Show();await Task.Delay(500);
+                if(window.Content is FrameworkElement content)Save(content,directory,start+"window-"+name,window.Background);
+                check((light?"Light":"Dark")+" window "+name+" opens",window.IsVisible);
+            }
+            catch(Exception error){check((light?"Light":"Dark")+" window "+name+" opens: "+error.GetType().Name+" "+error.Message,false);}
+            finally{window?.Close();}
+        }
     }
 
     private static async Task Popup(App app,string directory,Action<string,bool> check)
@@ -115,13 +166,13 @@ internal static class CaptionPreviewDiagnostics
         window.Show();return window;
     }
 
-    private static void Save(FrameworkElement element,string directory,string name)
+    private static void Save(FrameworkElement element,string directory,string name,Brush? behind=null)
     {
         element.UpdateLayout();double width=Math.Ceiling(element.ActualWidth),height=Math.Min(6000,Math.Ceiling(element.ActualHeight));if(width<2||height<2)return;
         var area=new Rect(0,0,width,height);var visual=new DrawingVisual();
         using(var drawing=visual.RenderOpen())
         {
-            drawing.DrawRectangle(UI.Brush("#1C1E22"),null,area);
+            drawing.DrawRectangle(UI.Brush("#1C1E22"),null,area);if(behind!=null)drawing.DrawRectangle(behind,null,area);
             drawing.DrawRectangle(new VisualBrush(element){Stretch=Stretch.None,AlignmentX=AlignmentX.Left,AlignmentY=AlignmentY.Top,ViewboxUnits=BrushMappingMode.Absolute,Viewbox=area},null,area);
         }
         double scale=height>1500?1:2;

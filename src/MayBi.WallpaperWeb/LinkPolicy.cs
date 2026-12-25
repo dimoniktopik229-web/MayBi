@@ -13,7 +13,9 @@ public static partial class LinkPolicy
     private static readonly string[] VideoFiles=[".mp4",".m4v",".webm",".mov",".ogv"];
     // Addresses of this computer and of the home network. "EXCLUDE" lets the chosen page through when it lives there itself.
     private static readonly string[] LocalHosts=["localhost","*.localhost","*.local","0.0.0.0","127.*.*.*","10.*.*.*","192.168.*.*","169.254.*.*",
-        ..Enumerable.Range(16,16).Select(part=>"172."+part+".*.*"),"::","::1","::ffff:*","fe80:*","fc*:*","fd*:*"];
+        ..Enumerable.Range(16,16).Select(part=>"172."+part+".*.*"),"::","::1","::ffff:*","fe80:*",
+        // "[" is how an IPv6 address starts together with its port. Without it "fc*" would also close sites like fcbarcelona.com.
+        "[fc*","[fd*"];
 
     /// <summary>The address to open, or null when the text is not a plain http(s) address. "site.com/page" means https.</summary>
     public static Uri? Parse(string? text)

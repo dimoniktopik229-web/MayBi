@@ -72,11 +72,11 @@ public sealed partial class OverlayWindow
     private void RefreshCommands()
     {
         commandResults.Children.Clear();commandButtons.Clear();var tokens=(commandInput?.Text??"").Split(' ',StringSplitOptions.RemoveEmptyEntries);
-        var matches=Commands().Where(c=>tokens.All(t=>(c.title+" "+c.detail).Contains(t,StringComparison.OrdinalIgnoreCase))).ToArray();
+        var matches=Commands().Where(c=>tokens.All(t=>(c.title+" "+c.detail+" "+Localization.Text(c.title)+" "+Localization.Text(c.detail)).Contains(t,StringComparison.OrdinalIgnoreCase))).ToArray();
         foreach(var command in matches)
         {
             var item=command;var button=UI.Button(item.title,()=>{try{item.run();}catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Could not run command"),ex.Message);}});button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Padding=new(12,9,12,9);button.Margin=new(0,0,0,7);button.BorderThickness=new(1);button.BorderBrush=Brushes.Transparent;
-            var content=new StackPanel();content.Children.Add(UI.Text(item.title,12));var detail=UI.Text(item.detail,11,UI.Muted);detail.TextWrapping=TextWrapping.NoWrap;detail.TextTrimming=TextTrimming.CharacterEllipsis;detail.Margin=new(0,4,0,0);content.Children.Add(detail);button.Content=content;
+            var content=new StackPanel();content.Children.Add(UI.Text(Localization.Text(item.title),12));var detail=UI.Text(Localization.Text(item.detail),11,UI.Muted);detail.TextWrapping=TextWrapping.NoWrap;detail.TextTrimming=TextTrimming.CharacterEllipsis;detail.Margin=new(0,4,0,0);content.Children.Add(detail);button.Content=content;
             button.PreviewKeyDown+=(_,e)=>{if(e.Key is not (Key.Up or Key.Down))return;int index=commandButtons.IndexOf(button)+(e.Key==Key.Down?1:-1);if(index<0)commandInput?.Focus();else if(index<commandButtons.Count)commandButtons[index].Focus();e.Handled=true;};commandButtons.Add(button);commandResults.Children.Add(button);
         }
         if(matches.Length==0)commandResults.Children.Add(UI.Text(Localization.Text("No matching commands or shortcuts."),12,UI.Muted));

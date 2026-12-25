@@ -41,12 +41,14 @@ UI.LocalizedName(border,"Lyrics source popover");popup.Child=border;popup.Placem
         trigger.Background=UI.Brush("#12FFFFFF");trigger.BorderThickness=new(0);HorizontalAlignment=HorizontalAlignment.Left;
     }
     private void AutomationPropertiesStatus(bool open)=>System.Windows.Automation.AutomationProperties.SetItemStatus(trigger,open?"Expanded":"Collapsed");
-    private void Heading(string text){var label=UI.Text(text,11,UI.Muted);label.Margin=new(4,2,4,8);menu.Children.Add(label);}
-    private Button Row(string name,string detail,Action click,bool selected=false)
+    private void Heading(string text){var label=UI.Text(Localization.Text(text),11,UI.Muted);label.Margin=new(4,2,4,8);menu.Children.Add(label);}
+    private Button Row(string name,string detail,Action click,bool selected=false,bool track=false)
     {
+        // A track keeps the name its provider gave it.
+        string shown=track?name:Localization.Text(name);if(!track)detail=Localization.Text(detail);
         var button=UI.Button(name,click);button.Margin=new(0,1,0,1);button.Padding=new(7,6,7,6);button.Background=selected?UI.Brush("#303238"):Brushes.Transparent;button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         var row=new DockPanel();var check=UI.Text(selected?Localization.Text("✓"):"",13);check.Width=20;DockPanel.SetDock(check,Dock.Right);row.Children.Add(check);
-        var labels=new StackPanel();labels.Children.Add(UI.Text(name,12));if(detail.Length>0)labels.Children.Add(UI.Text(detail,11,UI.Muted));row.Children.Add(labels);button.Content=row;menu.Children.Add(button);return button;
+        var labels=new StackPanel();labels.Children.Add(UI.Text(shown,12));if(detail.Length>0)labels.Children.Add(UI.Text(detail,11,UI.Muted));row.Children.Add(labels);button.Content=row;menu.Children.Add(button);return button;
     }
     private void Select(string source)
     {
@@ -109,7 +111,7 @@ UI.LocalizedName(border,"Lyrics source popover");popup.Child=border;popup.Placem
                 if(app.Media.Title!=title || app.Media.Artist!=artist || Math.Round(app.Media.Timeline().duration)!=Math.Round(duration)){menu.Children.Clear();Heading("Track changed — fetch again");Row("Sources","",ShowSources);return;}
                 try{Select(source);if(choice.Plain.Length>0)app.Lyrics.ImportPlain(title,artist,duration,choice.Plain,"Plain lyrics · "+source+" · "+choice.Album);else app.Lyrics.Import(title,artist,duration,choice.Lrc,"Selected lyrics · "+source);popup.IsOpen=false;}
                 catch(Exception ex){status.Text=ex.Message;}
-            });
+            },track:true);
         }
         catch(OperationCanceledException){if(!operation.IsCancellationRequested)status.Text=Localization.Text("Request timed out. Try another source.");}
         catch(Exception ex){if(!operation.IsCancellationRequested)status.Text=ex.Message;}

@@ -162,6 +162,8 @@ internal static class StartLineIcons
     {
         var icon=Create(name,size,ink);icon.Tag=null;icon.HorizontalAlignment=HorizontalAlignment.Center;icon.VerticalAlignment=VerticalAlignment.Center;return icon;
     }
+    // The same without a tile under it: it follows the light or dark surface like the words beside it.
+    internal static FrameworkElement Ink(string name,double size,Brush ink){var icon=Fixed(name,size,ink);if(icon is LineIcon)icon.Tag=ThemeInk.InkIcon;return icon;}
     internal static void Apply(FrameworkElement root,MayFinderAppearance.Palette palette)
     {
         var seen=new HashSet<DependencyObject>();

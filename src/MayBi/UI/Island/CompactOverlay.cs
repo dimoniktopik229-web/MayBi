@@ -134,7 +134,7 @@ public sealed partial class OverlayWindow
         if(media)SwapText(peekTitle,caption);else Motion.Text(peekTitle,caption);
         string detail=media?app.Media.Artist:countdown!=null?Localization.Text(countdown.Running?"Session running · click for controls":"Session paused"):now.ToString("dddd, d MMMM",Localization.DisplayCulture);
         if(media)SwapText(peekSubtitle,detail);else Motion.Text(peekSubtitle,detail);
-        if(peekPlay!=null){peekPlay.Visibility=media?Visibility.Visible:Visibility.Collapsed;peekPlay.IsEnabled=app.Media.CanToggle;Motion.Icon(peekPlay,app.Media.Playing?"pause":"play",18,peekMockup?Brushes.White:Brushes.Black);}
+        if(peekPlay!=null){peekPlay.Visibility=media?Visibility.Visible:Visibility.Collapsed;peekPlay.IsEnabled=app.Media.CanToggle;Motion.Icon(peekPlay,app.Media.Playing?"pause":"play",18,peekMockup?Brushes.White:ThemeInk.OnAccent);}
         var position=media?app.Media.Timeline():(countdown!=null?(countdown.DurationSeconds-countdown.Remaining(now),countdown.DurationSeconds):(0d,0d));
         peekProgress.Visibility=position.Item2>0?Visibility.Visible:Visibility.Collapsed;
         peekElapsed.Visibility=peekDuration.Visibility=Visibility.Visible;

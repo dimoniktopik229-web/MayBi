@@ -179,7 +179,7 @@ internal sealed partial class AssistantView : UserControl,IDisposable
         if(dialog.ShowDialog(Window.GetWindow(this))==true)_=ai.AttachFiles(dialog.FileNames);
     }
     private void RefreshSendState()
-    {send.IsEnabled=ai.Options.Enabled && !ai.Busy && !ai.ImportingFiles && (!string.IsNullOrWhiteSpace(input.Text) || ai.DraftFiles.Count>0);attach.IsEnabled=ai.Options.Enabled && !ai.Busy && !ai.ImportingFiles;send.Background=send.IsEnabled?look.Accent:look.Raised;send.Content=StartLineIcons.Fixed("ai-send",18,send.IsEnabled?look.OnAccent:look.Muted);}
+    {send.IsEnabled=ai.Options.Enabled && !ai.Busy && !ai.ImportingFiles && (!string.IsNullOrWhiteSpace(input.Text) || ai.DraftFiles.Count>0);attach.IsEnabled=ai.Options.Enabled && !ai.Busy && !ai.ImportingFiles;send.Background=send.IsEnabled?look.Accent:look.Raised;ThemeInk.Reapply(send);send.Content=StartLineIcons.Ink("ai-send",18,send.IsEnabled?look.OnAccent:look.Muted);}
     private async System.Threading.Tasks.Task ToggleScreen()
     {
         if(ai.Desktop.Sharing){ai.StopSharing();return;}
@@ -213,7 +213,7 @@ internal sealed partial class AssistantView : UserControl,IDisposable
             if(!shownFiles.SequenceEqual(ai.DraftFiles)){draftFiles.Children.Clear();shownFiles=ai.DraftFiles.ToArray();foreach(var file in shownFiles)draftFiles.Children.Add(new AssistantAttachmentView(ai,file,true));}
             draftFiles.IsEnabled=!ai.Busy && !ai.ImportingFiles;
             draftFiles.Visibility=ai.Busy?Visibility.Collapsed:Visibility.Visible;
-            share.ToolTip=ai.Desktop.Sharing?Localization.Text("Stop sharing ")+ai.Desktop.SourceName:Localization.Text("Share a window or display");if(ai.Desktop.Sharing){share.Background=look.Accent;share.Content=StartLineIcons.Fixed("ai-share",15,look.OnAccent);}else{share.Background=look.Raised;share.Content=StartLineIcons.Fixed("ai-share",15,look.Ink);}
+            share.ToolTip=ai.Desktop.Sharing?Localization.Text("Stop sharing ")+ai.Desktop.SourceName:Localization.Text("Share a window or display");if(ai.Desktop.Sharing){share.Background=look.Accent;share.Content=StartLineIcons.Ink("ai-share",15,look.OnAccent);}else{share.Background=look.Raised;share.Content=StartLineIcons.Ink("ai-share",15,look.Ink);}
             screenPreview.Header=Localization.Text("Sharing · ")+ai.Desktop.SourceName;screenPreview.Visibility=ai.Desktop.Sharing?Visibility.Visible:Visibility.Collapsed;
             bool restoring=restoreScroll,bottom=restoring?followLatest:transcript.ScrollableHeight-transcript.VerticalOffset<30;
             var history=ai.Conversation.Messages;

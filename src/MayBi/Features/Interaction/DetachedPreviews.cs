@@ -87,6 +87,7 @@ internal sealed class DetachedPreviewWindow : StableWindow
     private readonly string kind;
     private readonly DetachedPreviewView view;
     private readonly Border surface;
+    private readonly Action? repaint;
     private readonly AmbientPresenter ambientPresenter;
     private readonly DispatcherTimer saveGeometry=new(){Interval=TimeSpan.FromMilliseconds(400)};
     private HwndSource? source;
@@ -94,30 +95,35 @@ internal sealed class DetachedPreviewWindow : StableWindow
     internal DetachedPreviewWindow(App app,string kind,Action openMain)
     {
         this.app=app;this.kind=kind;
-        Title=Localization.Text("MayBi · ")+NameFor(kind);Width=350;Height=330;MinWidth=280;MinHeight=220;
+        Title=Localization.Text("MayBi · ")+Localization.Text(NameFor(kind));Width=350;Height=330;MinWidth=280;MinHeight=220;
         WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.CanResize;ShowInTaskbar=true;Topmost=false;Background=UI.Brush("#171719");Foreground=Brushes.White;
         FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI");UseLayoutRounding=true;
         WindowChrome.SetWindowChrome(this,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new(6),CornerRadius=new(16),GlassFrameThickness=new(0),UseAeroCaptionButtons=false});
         UI.Named(this,Title);var layout=new DockPanel();
         var header=new DockPanel{Margin=new(8,4,2,10),LastChildFill=true,Background=Brushes.Transparent};DockPanel.SetDock(header,Dock.Top);layout.Children.Add(header);
         Button WindowButton(string symbol,string name,Action action)
-        {var button=UI.Button(name,action);button.Content=Icons.Create(symbol=="×"?"x":"minus",13);button.Width=28;button.Height=28;button.MinHeight=28;button.Padding=new(0);button.Margin=new(2,0,0,0);button.ToolTip=name;button.FontSize=14;button.Background=Brushes.Transparent;button.BorderThickness=new(0);WindowChrome.SetIsHitTestVisibleInChrome(button,true);DockPanel.SetDock(button,Dock.Right);return button;}
+        {var button=UI.Button(name,action);button.Content=Icons.Create(symbol=="×"?"x":"minus",13);button.Width=28;button.Height=28;button.MinHeight=28;button.Padding=new(0);button.Margin=new(2,0,0,0);button.ToolTip=Localization.Text(symbol=="×"?"Close":"Minimize")+(symbol=="×"?" · Alt+F4":"");button.FontSize=14;button.Background=Brushes.Transparent;button.BorderThickness=new(0);WindowChrome.SetIsHitTestVisibleInChrome(button,true);DockPanel.SetDock(button,Dock.Right);return button;}
         header.Children.Add(WindowButton("×","Close "+NameFor(kind)+" · Alt+F4",Close));
         header.Children.Add(WindowButton("−","Minimize "+NameFor(kind),()=>WindowState=WindowState.Minimized));
         var pin=new CheckBox{Content=Localization.Text("On top"),IsChecked=false,Foreground=UI.Muted,VerticalAlignment=VerticalAlignment.Center,FontSize=11,MinHeight=28,Margin=new(8,0,6,0),ToolTip=Localization.Text("Keep this mini window above other apps")};pin.Style=(Style)app.FindResource("SettingsSwitch");UI.LocalizedName(pin,"Always on top");pin.Checked+=(_,_)=>Topmost=true;pin.Unchecked+=(_,_)=>Topmost=false;DockPanel.SetDock(pin,Dock.Right);header.Children.Add(pin);
-        var handle=UI.Heading(NameFor(kind),13);handle.FontWeight=FontWeights.SemiBold;handle.Cursor=Cursors.SizeAll;handle.ToolTip=Localization.Text("Drag to move · Alt+Space for window controls");header.Children.Add(handle);
+        var handle=UI.Heading(Localization.Text(NameFor(kind)),13);handle.FontWeight=FontWeights.SemiBold;handle.Cursor=Cursors.SizeAll;handle.ToolTip=Localization.Text("Drag to move · Alt+Space for window controls");header.Children.Add(handle);
         header.MouseLeftButtonDown+=(_,e)=>{if(e.OriginalSource is not DependencyObject target || IsControl(target,header))return;if(e.ClickCount==1){BeginPointerDrag();e.Handled=true;}};
         view=new(app,kind,openMain);layout.Children.Add(view.Content);
         var lighting=new IslandSurface{Fill=Brushes.Transparent,IsHitTestVisible=false,Notch=false,Radius=16};
         var layers=new Grid();layers.Children.Add(lighting);layout.Margin=new(10);layers.Children.Add(layout);
         layers.SizeChanged+=(_,_)=>{lighting.SurfaceWidth=layers.ActualWidth;lighting.SurfaceHeight=layers.ActualHeight;};
         ambientPresenter=new(app,lighting,kind);
-        surface=new Border{CornerRadius=new(16),BorderThickness=new(1),Child=layers};surface.SetResourceReference(Border.BorderBrushProperty,"ControlBorder");Content=surface;ApplySettings();
+        surface=new Border{CornerRadius=new(16),BorderThickness=new(1),Child=layers};surface.SetResourceReference(Border.BorderBrushProperty,"ControlBorder");Content=surface;
+        // The dark glass layer belongs to the dark look only.
+        var paint=ThemeInk.Follow(this,tone:SurfaceTone);
+        void Lighting(){lighting.SharedMaterial=SurfaceTone()==Tone.Light;lighting.InvalidateVisual();}
+        ThemeInk.Changed+=Lighting;Closed+=(_,_)=>ThemeInk.Changed-=Lighting;
+        repaint=()=>{Lighting();paint();};ApplySettings();
         try{if(File.Exists(Path.Combine(app.Store.DirectoryPath,"detached-"+kind+".json"))){var stored=app.Store.Load<DetachedPreviewGeometry>("detached-"+kind);var rect=SafeRect(stored);Left=rect.Left;Top=rect.Top;Width=rect.Width;Height=rect.Height;restored=true;}}catch(Exception ex){app.Store.Log(ex);}
         saveGeometry.Tick+=(_,_)=>{ClampToMonitor();PersistGeometry();};LocationChanged+=(_,_)=>ScheduleSave();SizeChanged+=(_,_)=>ScheduleSave();
         IsVisibleChanged+=(_,_)=>{view.SetVisible(IsVisible && WindowState!=WindowState.Minimized);if(!IsVisible){view.Flush();PersistGeometry();}};
         StateChanged+=(_,_)=>{view.SetVisible(IsVisible && WindowState!=WindowState.Minimized);ambientPresenter.Refresh();app.AmbientAudio.Reconcile();if(WindowState==WindowState.Minimized){view.Flush();saveGeometry.Stop();}};
-        SourceInitialized+=(_,_)=>{Native.DarkTitleBar(this);source=HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);source?.AddHook(Messages);};
+        SourceInitialized+=(_,_)=>{source=HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);source?.AddHook(Messages);};
         Closed+=(_,_)=>{ambientPresenter.Dispose();view.Dispose();PersistGeometry();source?.RemoveHook(Messages);source=null;};
         PreviewKeyDown+=(_,e)=>{if(e.SystemKey==Key.Space && (Keyboard.Modifiers&ModifierKeys.Alt)!=0){SystemCommands.ShowSystemMenu(this,PointToScreen(new Point(12,38)));e.Handled=true;}};
     }
@@ -186,7 +192,9 @@ internal sealed class DetachedPreviewWindow : StableWindow
             if(rect!=candidate)SetPhysicalBounds(rect,scale);
         }finally{clamping=false;}
     }
-    internal void ApplySettings(){surface.Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush(app.Settings.Background);surface.Opacity=Accessibility.HighContrast?1:app.Settings.Opacity;ambientPresenter.Refresh();view?.ApplySettings();}
+    internal void ApplySettings(){surface.Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush(app.Settings.Background);surface.Opacity=Accessibility.HighContrast?1:app.Settings.Opacity;ambientPresenter.Refresh();view?.ApplySettings();repaint?.Invoke();}
+    // A colour chosen for the island colours these windows too, so their text follows that colour, as on the island.
+    private Tone SurfaceTone()=>IslandPalette.CustomColors(app.Settings)?IslandPalette.ToneFor(IslandPalette.Background(app.Settings)):MayFinderAppearance.Light?Tone.Light:Tone.Dark;
     private void ScheduleSave(){if(clamping)return;saveGeometry.Stop();if(IsVisible)saveGeometry.Start();}
     private void PersistGeometry()
     {

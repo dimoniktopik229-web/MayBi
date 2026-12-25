@@ -46,7 +46,7 @@ internal static class UI
     public static Button Button(string text,Action action,bool primary=false)
     {
         var b=new Button{Content=text,Tag=new CornerRadius(8)};AutomationProperties.SetName(b,text);
-        if(primary) { b.SetResourceReference(Control.BackgroundProperty,"Accent");b.Foreground=Accessibility.HighContrast?SystemColors.HighlightTextBrush:Brushes.Black;b.FontWeight=FontWeights.SemiBold;b.BorderThickness=new(0); }
+        if(primary) { b.SetResourceReference(Control.BackgroundProperty,"Accent");b.Foreground=Accessibility.HighContrast?SystemColors.HighlightTextBrush:ThemeInk.OnAccent;b.FontWeight=FontWeights.SemiBold;b.BorderThickness=new(0); }
         Motion.Button(b);b.Click+=(_,_)=>action();return b;
     }
     public static StackPanel Row(params UIElement[] elements)

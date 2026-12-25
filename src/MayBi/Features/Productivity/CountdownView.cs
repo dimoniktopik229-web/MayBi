@@ -166,7 +166,7 @@ internal sealed class CountdownView : StackPanel
         digits.Text=active || completed?state.Display(now):Countdown.FormatSeconds(valid?seconds:0);
         Accessibility.Announce(status,Localization.Text(active?(state.Running?(focus?(state.Phase=="break"?"Break":"Focusing"):"Running"):"Paused"):completed?"Complete":"Ready"));
         string action=state.Running?"Pause":active?"Resume":"Start";
-        if(AutomationProperties.GetItemStatus(primary)!=action){primary.Content=Icons.Create(state.Running?"pause":"play",17,Brushes.Black);AutomationProperties.SetItemStatus(primary,action);}
+        if(AutomationProperties.GetItemStatus(primary)!=action){primary.Content=Icons.Create(state.Running?"pause":"play",17,ThemeInk.OnAccent);AutomationProperties.SetItemStatus(primary,action);}
         AutomationProperties.SetName(primary,Localization.Text(state.Running?(focus?"Pause focus":"Pause timer"):active?(focus?"Resume focus":"Resume timer"):(focus?"Start focus":"Start")));
         primary.IsEnabled=active || valid;reset.IsEnabled=active || completed;
         minutes.IsEnabled=breaks.IsEnabled=!active;

@@ -45,7 +45,7 @@ public sealed partial class OverlayWindow
         if(mixerStatus.Parent is Panel statusParent)statusParent.Children.Remove(mixerStatus);
         var panel=new StackPanel();
         var header=new DockPanel{Margin=new(0,0,0,12)};
-        var back=MixerButton(app.Settings.CompactLayout?"Back to media":"Back to widgets",CloseMixer);DockPanel.SetDock(back,Dock.Left);header.Children.Add(back);
+        var back=MixerButton(app.Settings.CompactLayout?"Back to media":"Back to widgets",CloseMixer);back.Content=Localization.Text(app.Settings.CompactLayout?"Back to media":"Back to widgets");DockPanel.SetDock(back,Dock.Left);header.Children.Add(back);
         var title=UI.Heading(Localization.Text("Audio mixer"),16);title.Margin=new(12,0,0,0);header.Children.Add(title);panel.Children.Add(header);
         mixerStatus.Margin=new(0,8,0,12);panel.Children.Add(mixerStatus);
         var scopes=new Grid{Margin=new(0,0,0,12)};scopes.ColumnDefinitions.Add(new());scopes.ColumnDefinitions.Add(new());

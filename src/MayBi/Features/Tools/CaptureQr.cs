@@ -149,7 +149,7 @@ internal sealed class CaptureQrWindow : StableWindow
         sizes.SelectionChanged += (_, _) => ClearPreview();
         generate.IsEnabled = false;
         ClearPreview();
-        MayFinderAppearance.Apply(panel);
+        ThemeInk.Follow(this, panel);
         Closed += (_, _) => { image.Source = null; Content = null; };
     }
 }
@@ -206,6 +206,6 @@ internal sealed class CaptureQrResultWindow : StableWindow
         panel.Children.Add(actions);
         panel.Children.Add(status);
         Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        MayFinderAppearance.Apply(panel);
+        ThemeInk.Follow(this, panel);
     }
 }
