@@ -199,10 +199,11 @@ internal sealed class DockGeniePreview : FrameworkElement
         const double tile = 34, gap = 9;
         double center = ActualWidth / 2, wide = Programs.Length * (tile + gap) + gap + 6;
         var rail = new Rect(center - wide / 2, ActualHeight - tile - 34, wide, tile + 16);
-        var source = new Rect(center - 215, 14, 430, Math.Max(60, rail.Top - 34));
+        // The window starts down to the dock, so half way through its narrow end is already in the icon.
         var target = new Rect(rail.Left + 12 + 4 * (tile + gap), rail.Top + 8, tile, tile);
+        var source = new Rect(center - 215, 14, 430, Math.Max(60, target.Bottom - 14));
         double duration = options.DurationMs;
-        double progress = !rendering ? .6 : elapsed < duration ? elapsed / duration : 1;
+        double progress = !rendering ? .52 : elapsed < duration ? elapsed / duration : 1;
         if (rendering && options.AnimateRestore && elapsed > duration + 210)
             progress = Math.Clamp((duration * 2 + 210 - elapsed) / duration, 0, 1);
         // The narrow end passes over the dock's plate and goes into its own icon.
