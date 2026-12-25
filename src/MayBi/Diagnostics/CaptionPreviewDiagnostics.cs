@@ -34,14 +34,25 @@ internal static class CaptionPreviewDiagnostics
         overlay.MixerSample=new MixerSnapshot(
             [new(new(MixerScope.Outputs,"speakers"),"Динамики (Realtek High Definition Audio)","Динамики",.65,false),new(new(MixerScope.Outputs,"headphones"),"Наушники","Наушники",.4,true)],
             [new(new(MixerScope.Apps,"speakers","player"),"Музыка","Динамики (Realtek High Definition Audio)",.8,false),new(new(MixerScope.Apps,"headphones","call"),"Discord","Наушники",.55,true)],[]);
+        void Select(string page)=>overlay.SelectPage(page,false);
         await IslandPagesDiagnostics.Run(app,overlay,directory,check);
+        foreach(string page in new[]{"weather","clips","media"})
+        {
+            overlay.Reveal();Select(page);await Task.Delay(1200);
+            var clip=((RectangleGeometry)typeof(OverlayWindow).GetField("dockBoundary",Hidden)!.GetValue(overlay)!).Rect;var root=(FrameworkElement)overlay.Content;
+            check($"EDGE {page} window {overlay.ActualWidth}x{overlay.ActualHeight} set {overlay.Width}x{overlay.Height} content {root.ActualWidth}x{root.ActualHeight} boundary {clip} windowclip {VisualTreeHelper.GetClip(overlay)?.Bounds} rootclip {VisualTreeHelper.GetClip(root)?.Bounds} child {VisualTreeHelper.GetClip(VisualTreeHelper.GetChild(overlay,0))} painted {overlay.PaintedWidth}x{overlay.PaintedHeight}",true);
+            Save(overlay,directory,"edge-"+page+"-window");Save(root,directory,"edge-"+page+"-content");
+            var corner=overlay.PointToScreen(new Point(0,0));using var shot=new System.Drawing.Bitmap((int)overlay.ActualWidth,(int)overlay.ActualHeight);
+            using(var graphics=System.Drawing.Graphics.FromImage(shot))graphics.CopyFromScreen((int)corner.X,(int)corner.Y,0,0,shot.Size);
+            shot.Save(Path.Combine(directory,"edge-"+page+"-screen.png"),System.Drawing.Imaging.ImageFormat.Png);
+        }
+        if(Environment.GetCommandLineArgs().Contains("--caption-preview-only"))return;
 
         async Task Page(string name,Action open)
         {
             overlay.Reveal();open();await Task.Delay(700);overlay.Reveal();open();await Task.Delay(900);
             check("Caption preview "+name+" is open",overlay.IsVisible&&overlay.PaintedHeight>60);Save(overlay,directory,name);
         }
-        void Select(string page)=>overlay.SelectPage(page,false);
         void Month(bool open){typeof(OverlayWindow).GetField("calendarMonthExpanded",Hidden)!.SetValue(overlay,open);typeof(OverlayWindow).GetMethod("RefreshTools",Hidden,Type.EmptyTypes)!.Invoke(overlay,null);}
         async Task Lyrics(string name)
         {
