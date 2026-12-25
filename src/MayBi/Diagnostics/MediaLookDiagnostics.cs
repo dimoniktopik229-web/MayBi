@@ -63,7 +63,9 @@ internal static class MediaLookDiagnostics
             await Picture(open,"open-1-dark");var before=At(open);
             Look("Light","#7CC4F2");await Task.Delay(200);Save(open,"open-2-light-blue");
             check("An open media library takes the light theme at once",ThemeInk.Luminance(before)<.05&&ThemeInk.Luminance(At(open))>.8);
-            check("An open media library takes the new accent at once",MediaPalette.Accent.Color==Color.FromRgb(0x7C,0xC4,0xF2));
+            check("An open media library takes the new accent at once",MediaPalette.AccentOnDark.Color==Color.FromRgb(0x7C,0xC4,0xF2));
+            // A pale accent turns into ink on light, as in the other windows.
+            check("A pale accent of an open media library is dark on light",ThemeInk.Luminance(MediaPalette.Accent.Color)<.1);
         }
         finally{open.Close();}
         foreach(string accent in new[]{"#F2A07C","#7CC4F2","#C7FF91","#FFFFFF","#5666C8","#FFD23F"})
