@@ -70,7 +70,7 @@ internal sealed partial class AssistantProviderSettings
     private void BuildOverviewCards(StackPanel overview)
     {
         var face=new AssistantOrb{Width=64,Height=64,Character=app.Settings.PetCharacter,PreviewSettings=app.Settings,ReduceMotion=app.Settings.ReduceMotion};
-        var title=UI.Text("",20,SettingsTheme.Bone);title.FontWeight=FontWeights.SemiBold;title.Tag=OwnScale;
+        var title=UI.Text("",22,SettingsTheme.Bone);title.Margin=new(-1,0,0,0);title.FontWeight=FontWeights.SemiBold;title.Tag=OwnScale;
         var detail=UI.Text("",12,SettingsTheme.Quiet);detail.TextWrapping=TextWrapping.Wrap;detail.Margin=new(0,4,0,0);
         var check=Action("Check connection¦assistant",()=>_=CheckFromOverview());
         var fix=Action("Change key",()=>{SelectSetupSection("Chat");connectionEditor.IsExpanded=true;key.Focus();},true);

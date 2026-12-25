@@ -554,7 +554,7 @@ public sealed partial class SettingsWindow
         IslandProfilePreview.ApplySurface(surface,s,false,"Top");
         double side=surface.Notch?IslandMockupStyle.Shoulder:0;
         var card=SampleNotice(s,kind,side,waiting,open);
-        var stack=new Canvas{IsHitTestVisible=false};
+        var stack=new Canvas{IsHitTestVisible=false};MayFinderAppearance.Preserve(stack);
         var island=NoticeScope(stack,surface,card.Root);
         island.Measure(new(double.PositiveInfinity,double.PositiveInfinity));card.Root.Measure(new(card.Root.Width,double.PositiveInfinity));
         var size=new Size(card.Root.Width,Math.Ceiling(card.Root.DesiredSize.Height));

@@ -52,12 +52,12 @@ UI.LocalizedName(choices,"Voice processing location");
             {
                 var chip=choiceButtons[i];
                 var label=UI.Caption(shortTitles[i],12.5,SettingsTheme.Quiet);label.TextAlignment=TextAlignment.Center;chip.Content=label;
-                chip.Padding=new(13,5,13,6);chip.MinHeight=30;chip.Margin=new(0,1,2,1);chip.Tag=new CornerRadius(15);chip.BorderThickness=new(0);
+                chip.Padding=new(13,5,13,6);chip.MinHeight=30;chip.Margin=new(0,1,2,1);chip.Tag=new CornerRadius(8);chip.BorderThickness=new(0);
                 chip.HorizontalContentAlignment=HorizontalAlignment.Center;Grid.SetRow(chip,0);Grid.SetColumn(chip,0);
                 track.Children.Add(chip);
             }
             UI.LocalizedName(track,"Voice processing location");
-            var trackFrame=new Border{Child=track,CornerRadius=new(18),Padding=new(3,2,1,2),BorderThickness=new(1),Margin=new(46,8,0,4)};
+            var trackFrame=new Border{Child=track,CornerRadius=new(11),Padding=new(3,2,1,2),BorderThickness=new(1),Margin=new(46,8,0,4)};
             trackFrame.SetResourceReference(Border.BackgroundProperty,"SettingsChoiceSurface");trackFrame.SetResourceReference(Border.BorderBrushProperty,"SettingsChoiceBorder");
             var row=new Grid{Margin=new(2,14,0,10)};
             row.ColumnDefinitions.Add(new(){Width=new GridLength(46)});row.ColumnDefinitions.Add(new());
