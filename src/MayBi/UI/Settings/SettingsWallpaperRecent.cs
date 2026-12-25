@@ -27,7 +27,7 @@ public sealed partial class SettingsWindow
         var clear=PagePill("Clear recent wallpapers",()=>{});clear.Content=Localization.Text("Clear¦recent");clear.HorizontalAlignment=HorizontalAlignment.Right;
         heading.Children.Add(title);heading.Children.Add(clear);
         var tiles=new UniformGrid{Columns=RecentTiles};
-        var all=UI.Caption("All wallpapers",14,SettingsTheme.Bone);all.FontWeight=FontWeights.SemiBold;all.Margin=new(2,12,2,0);
+        var all=UI.Caption("All wallpapers",14,SettingsTheme.Bone);all.FontWeight=FontWeights.SemiBold;all.Margin=new(2,12,2,10);
         var view=new StackPanel{Children={heading,tiles,all}};
 
         void Refresh()

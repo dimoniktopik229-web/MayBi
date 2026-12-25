@@ -38,7 +38,7 @@ public sealed partial class SettingsWindow
     private static string CompactCount(long value)=>value switch
     {
         >=1_000_000=>(value/1_000_000d).ToString("0.#",CultureInfo.CurrentCulture)+" "+Localization.Text("M"),
-        >=1_000=>(value/1_000d).ToString("0.#",CultureInfo.CurrentCulture)+" "+Localization.Text("K"),
+        >=1_000=>(value/1_000d).ToString("0.#",Localization.DisplayCulture)+" "+Localization.Text("K"),
         _=>value.ToString(CultureInfo.CurrentCulture)
     };
     private StackPanel WallpaperPublicCatalogControls(TextBox selectedWorkshopInput,

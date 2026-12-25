@@ -47,7 +47,7 @@ public sealed partial class SettingsWindow
         // The page's thin line with a round knob, over the slider the wallpaper controller listens to.
         var track=new ArcDial{Minimum=slider.Minimum,Maximum=slider.Maximum,Value=slider.Value,TickFrequency=slider.TickFrequency,IsSnapToTickEnabled=slider.IsSnapToTickEnabled,
             SmallChange=slider.SmallChange,LargeChange=slider.LargeChange,Label=label,VerticalAlignment=VerticalAlignment.Center};
-        track.ShowTrack(double.NaN);UI.LocalizedName(track,label);AutomationProperties.SetAutomationId(track,"wallpaper-side-"+label.Split('¦')[0].ToLowerInvariant());
+        track.ShowTrack(double.NaN);track.MinWidth=60;UI.LocalizedName(track,label);AutomationProperties.SetAutomationId(track,"wallpaper-side-"+label.Split('¦')[0].ToLowerInvariant());
         track.ValueChanged+=(_,_)=>slider.Value=track.Value;slider.ValueChanged+=(_,_)=>track.Value=slider.Value;
         var row=new Grid{MinHeight=30*Accessibility.TextScale};
         row.ColumnDefinitions.Add(new(){Width=new GridLength(80*Accessibility.TextScale)});row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=new GridLength(48*Accessibility.TextScale)});

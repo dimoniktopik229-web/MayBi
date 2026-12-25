@@ -235,6 +235,9 @@ public sealed partial class SettingsWindow
         {
             double width=Scene.Stage.ActualWidth;if(width<100)return;
             frames.Children.Clear();
+            // The card stretches the whole stage in the large preview; the chips and the button keep their drawn size.
+            double k=1/Math.Max(1,Scene.ActualHeight/CardScene.DesignHeight);
+            foreach(var button in Scene.Stage.Children.OfType<Button>())button.LayoutTransform=new ScaleTransform(k,k);
             double speed=OpenCloseSpeed.Open(shown);
             // The buttons of the card keep the right corner, so the open island stands a little further in.
             double[] centers=[width*.13,width*.4,width*.7];
@@ -244,7 +247,8 @@ public sealed partial class SettingsWindow
                 var (island,face,closed,hover)=Build();Pose(face,closed,hover,size,open);
                 Put(frames,island,centers[index]-size.Width*Scale/2,0);
                 var chip=MotionChip(Localization.Format("{0} ms¦speed",Math.Round(speed*open)),64);
-                Put(frames,chip,centers[index]-32,size.Height*Scale+8);
+                chip.LayoutTransform=new ScaleTransform(k,k);
+                Put(frames,chip,centers[index]-32*k,size.Height*Scale+8);
                 if(index==2)continue;
                 double from=centers[index]+size.Width*Scale/2,to=centers[index+1]-At((index+1)/2d).Width*Scale/2,middle=(from+to)/2;
                 Put(frames,new Path{Data=Geometry.Parse("M0,6 H18 M12,0 L18,6 12,12"),Stroke=SettingsTheme.NeutralAccent,StrokeThickness=2,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round},middle-9,62);
