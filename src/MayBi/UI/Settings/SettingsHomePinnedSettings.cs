@@ -95,7 +95,8 @@ public sealed partial class SettingsWindow
                 if(pin is HomePinSlider slider)
                 {
                     // The same dial as on its own page; the caption row keeps room for the pin buttons.
-                    var dialCard=ArcDialCard(slider.Title,slider.Get(Draft),slider.Min,slider.Max,value=>{slider.Set(Draft,value);homeHeroPaint?.Invoke();},slider.Unit,slider.Step,Localization.Text(HomePinPlace(pin)));
+                    var dialCard=ArcDialCard(slider.Title,slider.Get(Draft),slider.Min,slider.Max,value=>{slider.Set(Draft,value);homeHeroPaint?.Invoke();},slider.Unit,slider.Step,Localization.Text(HomePinPlace(pin)),
+                        pin.Id is "dock.library-icon-size" or "appearance.island-opacity"?slider.Title+"¦home":null);
                     AutomationProperties.SetAutomationId(SettingTree(dialCard).OfType<ArcDial>().Single(),"home-pins:edit:"+pin.Id);
                     actions.Margin=new(0,4,6,0);
                     // Mockup v3-8: the same full-size dial card as on its own page, however many pins there are.

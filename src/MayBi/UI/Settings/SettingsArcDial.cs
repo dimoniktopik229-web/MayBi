@@ -267,7 +267,7 @@ public sealed partial class SettingsWindow
     private void AddArcDials(StackPanel target,params (string Label,double Value,double Min,double Max,Action<double> Change,string Unit,double Step)[] dials)
         =>target.Children.Add(DialPair(dials.Select(d=>ArcDialCard(d.Label,d.Value,d.Min,d.Max,d.Change,d.Unit,d.Step)).ToArray()));
 
-    private Border ArcDialCard(string label,double value,double min,double max,Action<double> change,string unit,double step,string? note=null)
+    private Border ArcDialCard(string label,double value,double min,double max,Action<double> change,string unit,double step,string? note=null,string? art=null)
     {
         var dial=new ArcDial{Minimum=min,Maximum=max,Value=value,TickFrequency=step,IsSnapToTickEnabled=true,SmallChange=step,LargeChange=step*5,
             Unit=Localization.Text(unit.Trim()),Label=label,Foreground=MayFinderAppearance.Ink};
@@ -275,7 +275,7 @@ public sealed partial class SettingsWindow
         AutomationProperties.SetHelpText(dial,Localization.Format("{0:0.##} to {1:0.##} {2}",min,max,unit.Trim()));
         // The card already drives the live preview; the per-row preview scanner must not rebuild its parts.
         dial.SetValue(PrecisePreviewAttachedProperty,true);
-        var card=new Border{Child=DialLayout(dial,DialText(RowBadge(label),label,note??SettingDescription(label)))};
+        var card=new Border{Child=DialLayout(dial,DialText(RowBadge(art??label),label,note??SettingDescription(label)))};
         StyleDialCard(card,dial);
         dial.ValueChanged+=(_,_)=>
         {

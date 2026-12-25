@@ -172,7 +172,8 @@ public sealed partial class SettingsWindow
         var weather=Sample(HomeWeather(ink),18,new(16,11,16,12),UI.Brush("#80181A1F"));
         weather.MinWidth=138*Accessibility.TextScale;
         weather.HorizontalAlignment=HorizontalAlignment.Right;weather.Margin=new(0,62,16,0);
-        if(!contrast)weather.Background=GlassTransparency.Apply(SurfaceMaterial.Glass,Draft,.32);
+        // Mockup mk52: in the glass theme the weather is a light pane that the wallpaper shows through.
+        if(!contrast)weather.Background=Draft.MayFinderStyle=="Glass"?UI.Brush("#5C7C8590"):GlassTransparency.Apply(SurfaceMaterial.Glass,Draft,.32);
         MayFinderAppearance.Preserve(playing);MayFinderAppearance.Preserve(weather);
         playing.Visibility=weather.Visibility=Visibility.Collapsed;
         scene.Children.Add(playing);scene.Children.Add(weather);
