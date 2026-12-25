@@ -95,14 +95,14 @@ public sealed partial class SettingsWindow
         {
             case "bool":
                 // Mockup mk60-panel: a small switch with its words beside it, two to a line; long words wrap under themselves.
-                var check=new CheckBox{IsChecked=value.ValueKind==JsonValueKind.True,MinHeight=0,Margin=new(-14,0,8,0),VerticalAlignment=VerticalAlignment.Center};
+                var check=new CheckBox{IsChecked=value.ValueKind==JsonValueKind.True,MinHeight=0,Margin=new(-14,0,6,0),VerticalAlignment=VerticalAlignment.Center};
                 check.Resources["SwitchWidth"]=32d;check.Resources["SwitchHeight"]=18d;check.Resources["SwitchKnobSize"]=12d;check.Resources["SwitchKnobPressed"]=14d;check.Resources["SwitchRadius"]=new CornerRadius(9);
                 Name(check);
                 check.Checked+=(_,_)=>setValue(JsonSerializer.SerializeToElement(true));
                 check.Unchecked+=(_,_)=>setValue(JsonSerializer.SerializeToElement(false));
                 var words=UI.Text(caption,12,SettingsTheme.Bone);words.TextWrapping=TextWrapping.Wrap;words.VerticalAlignment=VerticalAlignment.Center;words.Cursor=System.Windows.Input.Cursors.Hand;
                 words.MouseLeftButtonUp+=(_,_)=>check.IsChecked=check.IsChecked!=true;
-                var line=new DockPanel{Margin=new(0,0,8,0)};DockPanel.SetDock(check,Dock.Left);line.Children.Add(check);line.Children.Add(words);
+                var line=new DockPanel();DockPanel.SetDock(check,Dock.Left);line.Children.Add(check);line.Children.Add(words);
                 row.Children.Add(line);
                 row.Tag="switch";
                 break;
