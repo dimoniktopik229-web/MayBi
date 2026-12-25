@@ -126,6 +126,8 @@ internal sealed class AppearanceThemePreview : Grid
         FitContents();
     }
 
+    // "Dark / Light" on the preview: the picture washed almost white.
+    internal bool LightWallpaper { get; set; }
     internal void Refresh(Settings source, bool systemLight, bool darkWallpaper)
     {
         bool comparisonLight = source.MayFinderStyle == "System" ? systemLight : !darkWallpaper;
@@ -156,7 +158,8 @@ internal sealed class AppearanceThemePreview : Grid
             Stretch = Stretch.UniformToFill,
             AlignmentY = AlignmentY.Center
         };
-        wallpaperShade.Visibility = !Accessibility.HighContrast && !comparisonLight ? Visibility.Visible : Visibility.Collapsed;
+        wallpaperShade.Background = LightWallpaper ? UI.Brush("#96FFFFFF") : darkWallpaperShade;
+        wallpaperShade.Visibility = !Accessibility.HighContrast && (LightWallpaper || !comparisonLight) ? Visibility.Visible : Visibility.Collapsed;
         dockLayer.Child = PanelSettingPreviewScene.DockOverlay(source);
         petLayer.Child = new AssistantOrb
         {

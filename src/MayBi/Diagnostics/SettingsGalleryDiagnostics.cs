@@ -215,7 +215,7 @@ internal static class SettingsGalleryDiagnostics
             navigate.Invoke(window,new object[]{"StartMenu"});window.UpdateLayout();
             check("Start settings retain monitoring, launcher and search phrases",Sections().SequenceEqual(new[]{"MayBi Start","Start sections","Start position","Start search","Start monitoring","Search phrases"}));
             navigate.Invoke(window,new object[]{"Appearance"});window.UpdateLayout();
-            string[] appearanceEssentials={"Theme","Shape","Color & material","Appearance packs"};
+            string[] appearanceEssentials={"Theme","Theme colors","Glass lens","Color & material","Colors from music","Controls & outlines"};
             check("Essentials: appearance retains theme, shape, colors, packs and character",Sections().SequenceEqual(appearanceEssentials));
             check("Essentials: detailed pages stay in the catalogue",Nav("Motion").Visibility==Visibility.Visible && Nav("Controls").Visibility==Visibility.Visible && Nav("Appearance").Visibility==Visibility.Visible);
             check("Essentials: the toolbar offers every setting",Diagnostics.Descendants(window).OfType<CheckBox>().Any(b=>UI.Identity(b)=="Show all settings"&&b.IsVisible));
@@ -230,7 +230,7 @@ internal static class SettingsGalleryDiagnostics
             check("Essentials: leaving a search result restores appearance groups",Sections().SequenceEqual(appearanceEssentials));
             var draft=(Settings)typeof(SettingsWindow).GetProperty("Draft",flags)!.GetValue(window)!;
             typeof(SettingsWindow).GetMethod("SetShowAllSettings",flags)!.Invoke(window,new object[]{true});window.UpdateLayout();
-            check("Show all: every Look & colors section returns in the draft",Sections().Contains("Typography") && Sections().Contains("Surface") && Nav("Motion").Visibility==Visibility.Visible && draft.SettingsShowAll);
+            check("Show all: every Look & colors section returns in the draft",Sections().Contains("Controls & outlines") && Sections().Contains("Theme colors") && Nav("Motion").Visibility==Visibility.Visible && draft.SettingsShowAll);
             typeof(SettingsWindow).GetMethod("SetShowAllSettings",flags)!.Invoke(window,new object[]{false});window.UpdateLayout();
             check("Show essentials only restores appearance groups in the draft",Sections().SequenceEqual(appearanceEssentials) && !draft.SettingsShowAll);
             var commit=typeof(SettingsWindow).GetMethod("CommitSettings",flags)!;

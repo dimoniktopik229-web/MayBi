@@ -147,7 +147,7 @@ internal static class RefinementDiagnostics
             foreach(var (category,section,setting,previewSelector,example,marker) in new[]
             {
                 ("Appearance","Controls & outlines","Control background","appearance-row:controlFill","Control colors","Color preview input"),
-                ("Appearance","Typography","Bold media titles","appearance-row:boldMedia","Typography",""),
+                ("Appearance","Controls & outlines","Bold media titles","appearance-row:boldMedia","Typography",""),
                 ("Clipboard","Clipboard history","Save text & image history locally","preview:Save text & image history locally","Smart clipboard","")
             })
             {

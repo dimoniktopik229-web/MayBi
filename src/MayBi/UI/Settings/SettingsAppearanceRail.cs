@@ -146,7 +146,9 @@ public sealed partial class SettingsWindow
             // Collapsed to a strip, the caption is all there is to read.
             var captionShown=named&&!appearancePreviewCollapsed?Visibility.Collapsed:Visibility.Visible;
             if(caption.Visibility!=captionShown)caption.Visibility=captionShown;
-            var switched=current=="Layout"&&appearancePreviewBody.Child is GeometrySettingsPreview{TakesWallpaper:true}&&!appearancePreviewCollapsed?Visibility.Visible:Visibility.Collapsed;
+            bool takes=current=="Layout"&&appearancePreviewBody.Child is GeometrySettingsPreview{TakesWallpaper:true}
+                ||current=="Appearance"&&appearanceThemePreview!=null&&ReferenceEquals(appearancePreviewBody.Child,appearanceThemePreview);
+            var switched=takes&&!appearancePreviewCollapsed?Visibility.Visible:Visibility.Collapsed;
             if(sample.Visibility!=switched)sample.Visibility=switched;
             if(appearancePreviewBody.Child is GeometrySettingsPreview drawn)drawn.LightWallpaper=previewLightWallpaper;
             if(!ReferenceEquals(appearancePreviewBody.Child,seamlessChild))
@@ -212,6 +214,7 @@ public sealed partial class SettingsWindow
             {
                 previewLightWallpaper=light;
                 if(appearancePreviewBody.Child is GeometrySettingsPreview shown)shown.LightWallpaper=light;
+                if(current=="Appearance"){appearanceDarkWallpaper=false;RequestAppearancePreview();}
                 Paint();
             };
             buttons.Add((button,light));line.Children.Add(button);
@@ -464,6 +467,7 @@ public sealed partial class SettingsWindow
                 "resetPage"=>FactoryDefaults.Create(),
                 _=>Draft
             };
+            appearanceThemePreview.LightWallpaper=previewLightWallpaper;
             appearanceThemePreview.Refresh(source,appearanceSystemLight,appearanceDarkWallpaper);
             FitAppearanceThemePreview();
             return;

@@ -1013,9 +1013,8 @@ internal static class Diagnostics
                 Check("Settings catalogue routes repeated visits and marks the active category",routed);
                 Capture(settings,"settings-appearance");
 
-                OpenSettingsSection("Shape");
-                bool shapeFits=SettingsControlsFit(SettingsControl<ComboBox>("illustrated-control:shape"));
                 OpenSettingsSection("Color & material");
+                bool shapeFits=SettingsControlsFit(SettingsControl<ComboBox>("illustrated-control:islandStyle"));
                 var blackGlass=SettingsControl<Button>("appearance-row:blackGlass");
                 string help=AutomationProperties.GetHelpText(blackGlass);
                 Check("Appearance switches have visible concrete explanations",

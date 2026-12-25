@@ -153,6 +153,7 @@ public sealed partial class SettingsWindow
         Add("Hover shows active widgets","Content","Hover pages","Show all active widgets in hover","hover semua widget aktif active preview swipe slide");
         Add("Dock size","Layout","Closed island","layout-row:width","width height ukuran lebar tinggi compact");
         Add("Panel size","Layout","Open panel","layout-row:panelWidth","resize size ukuran besar panel");
+        Add("Island shape","Layout","Closed island","layout-control:shape","shape notch capsule pill drop форма капля вырез таблетка");
         Add("Automatic hide & tuck","Visibility","Automatic tucking","","tuck hide fullscreen fullscreen otomatis sembunyi dock");
         Add("Content places","Visibility","Content places","","island capsule nowhere content weather battery music download timer остров капсула нигде содержимое где показывать");
         Add("YouTube previews","Visibility","Automatic activity","Automatic browser media previews","youtube browser hover popup preview chrome ganggu");

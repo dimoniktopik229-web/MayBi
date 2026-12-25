@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -27,19 +27,24 @@ public sealed partial class SettingsWindow
     private sealed record AppearanceSavedPack(string Caption, AppearancePack Pack, bool Custom);
     private static readonly AppearanceGroup[] AppearanceGroups =
     [
-        new("Theme","MayBi theme","Theme, glass opacity and tint.","theme",
+        new("Theme","Look¦theme","Ready-made and saved looks, and the theme.","theme",
         [
-            new("looks","Ready-made looks","Try a whole look in the preview. Apply saves it.","layers"),
-            new("style","Theme","Liquid glass, solid themes or the Windows app mode.","sun"),
-            new("wallpaperSample","Preview wallpaper","Check the theme over light and dark wallpaper. Only the preview changes.","image"),
+            new("pack","Ready-made looks","Choosing an option shows the example. Select moves it into the draft.","layers"),
+            new("savePack","Save current appearance pack","A matching name updates an existing pack.","bookmark"),
+            new("restorePack","Restore previous appearance","Return to the look before the last pack selection.","history"),
+            new("style","Theme","Liquid glass, solid themes or the Windows app mode.","sun")
+        ]),
+        new("Theme colors","Colors","One accent for all of MayBi. Any part can still have its own colour.","colors",
+        [
+            new("uiAccent","Interface accent","Color of selections, switches and highlights in Settings and menus.","accent-switch"),
+            new("surfaces","Each part","With the factory accent the island, capsules and dock stay white.","palette")
+        ]),
+        new("Glass lens","Glass¦tab","Glass color, density and the lens.","glass",
+        [
             new("glassOpacity","Glass opacity","Adjust the glass surface independently of text and icons.","layers"),
+            new("tintStrength","Glass tint intensity","How strongly the custom color tints the glass.","sliders"),
             new("palette","Glass color palette","Choose a tint for MayBi glass surfaces.","palette"),
             new("tint","Custom glass tint","Picking a color switches to the custom palette.","droplet"),
-            new("tintStrength","Glass tint intensity","How strongly the custom color tints the glass.","sliders"),
-            new("uiAccent","Interface accent","Color of selections, switches and highlights in Settings and menus.","accent-switch")
-        ]),
-        new("Glass lens","Glass lens effect","Sharp wallpaper that bends at the edges, as in a thick lens.","glass",
-        [
             new("lens","Glass lens effect","The wallpaper behind the glass stays sharp and bends at the edges like a thick lens, with a thin colour fringe and a bright rim.","diamond"),
             new("lensDock","Lens effect on MayDock","Use the lens under the dock.","layers"),
             new("lensIsland","Lens effect on the island","Use the lens on the island at the top of the screen.","island"),
@@ -48,60 +53,39 @@ public sealed partial class SettingsWindow
             new("lensStrength","Lens strength","How far the edges bend the picture behind the glass.","sliders"),
             new("lensTint","Tint over the lens","How much of the usual glass color lies over the lens to keep text easy to read.","droplet")
         ]),
-        new("Shape","Island shape","An edge notch or a floating capsule.","shape",
+        new("Color & material","Island","Design, colors and readability of the island.","colors",
         [
-            new("shape","Island shape","The notch meets the top edge. The capsule sits away from the edge.","island")
-        ]),
-        new("Island style","Island style","Ready-made designs for the island, including a deep black.","glass",
-        [
-            new("islandStyle","Island design","Classic, black obsidian, graphite, midnight or halo. Music colors and glow work with every style.","diamond")
-        ]),
-        new("Color & material","Island colors","Surface colors, accent and readability.","colors",
-        [
+            new("islandStyle","Island design","Classic, black obsidian, graphite, midnight or halo. Music colors and glow work with every style.","diamond"),
             new("same","Use same color for both states","Turn off to customize the closed island separately.","link"),
             new("islandColor","Island color","Choose the shared or expanded surface color.","paint"),
             new("collapsedColor","Collapsed island color","Choose the separate closed surface color.","minus"),
-            new("collapsedOpacity","Collapsed island opacity","Changes the closed surface while keeping text readable.","eye"),
-            new("useTheme","Use MayBi theme material","Restore the automatic island material.","reset"),
             new("accent","Accent color","Color of progress and selected details.","sparkles"),
+            new("useTheme","Use MayBi theme material","Restore the automatic island material.","reset"),
             new("opacity","Opacity","Overall opacity of the island.","brightness"),
+            new("collapsedOpacity","Collapsed island opacity","Changes the closed surface while keeping text readable.","eye"),
+            new("glassStrength","Glass intensity","See how the treatment changes the edge and highlights.","diamond"),
             new("blackGlass","Black glass","Adjust the dark glass treatment on the island.","moon"),
-            new("album","Color from album artwork","Use the cover to color the music surface.","image"),
             new("contrast","Contrast","Improve readability over light or dark backgrounds.","contrast",true),
             new("manualOpacity","Minimum material opacity","Set the minimum opacity used by Manual contrast.","align-bottom",true)
         ]),
-        new("Surface","Island glass","Strength of the island glass reflections.","glass",
+        new("Colors from music","From music","Colors taken from the song cover.","colors",
         [
-            new("glassStrength","Glass intensity","See how the treatment changes the edge and highlights.","diamond")
+            new("trackColors","Colors from music","While a song plays, MayBi takes on the colors of its cover and fades back to your own when the music stops.","music"),
+            new("album","Color from album artwork","Use the cover to color the music surface.","image")
         ]),
-        new("Controls & outlines","Buttons & input fields","Fill, borders and selection colors.","controls",
+        new("Controls & outlines","Buttons and text","Buttons, menus, panel dots and text weight.","controls",
         [
             new("controlFill","Control background","Fill of buttons and inputs.","square"),
             new("controlBorder","Control outlines","Border color of buttons, inputs and small windows.","maximize"),
-            new("selection","Selected controls","Fill of the active tab or chosen item.","check")
-        ]),
-        new("Context menus","Context menus","Choose the appearance of MayBi right-click menus.","controls",
-        [
-            new("contextMenuStyle","Right-click menu style","Choose the appearance of MayBi right-click menus.","layers")
-        ]),
-        new("Typography","Text weight","Choose emphasis for the music title and panel headings.","text",
-        [
+            new("selection","Selected controls","Fill of the active tab or chosen item.","check"),
+            new("contextMenuStyle","Right-click menu style","Choose the appearance of MayBi right-click menus.","layers"),
+            new("panelDots","Navigation style","The buttons in the live preview switch between sample panels.","grid"),
             new("boldMedia","Bold media titles","Changes the song title independently of other text.","music"),
             new("boldHeadings","Bold panel and tool headings","Changes headings on the island and in tools.","type")
-        ]),
-        new("Text and navigation","Panel dots","Choose how to switch between open island panels.","dots",
-        [
-            new("panelDots","Navigation style","The buttons in the live preview switch between sample panels.","grid")
         ]),
         new("Settings material","Settings window","Choose the backdrop for the Settings window.","window",
         [
             new("material","Settings material","Solid, simulated glass, Mica or Windows Acrylic.","window")
-        ]),
-        new("Appearance packs","Appearance packs","Try built-in and saved sets of materials, icons and text.","packs",
-        [
-            new("pack","Saved and built-in packs","Choosing an option shows the example. Select moves it into the draft.","layers"),
-            new("savePack","Save current appearance pack","A matching name updates an existing pack.","bookmark"),
-            new("restorePack","Restore previous appearance","Return to the look before the last pack selection.","history")
         ]),
         new("Pet appearance","MayBi character","Character, reactions and how the timer appears.","pet",
         [
@@ -203,8 +187,6 @@ public sealed partial class SettingsWindow
 
         void AddAppearanceEditors()
         {
-            Add("looks",AppearanceLooksEditor(),AppearanceLooksValue);
-            Add("wallpaperSample",WallpaperSampleEditor(),WallpaperSampleValue);
             Choice("style",s.MayFinderStyle,AppearanceTheme.Choices,AppearanceTheme.Labels,value=>s.MayFinderStyle=value);
             Range("glassOpacity",s.GlassOpacity*100,20,100,"%",value=>s.GlassOpacity=value/100);
             var palette=Choice("palette",s.GlassPalette,GlassPalettes,GlassPaletteLabels,value=>s.GlassPalette=value);
@@ -225,13 +207,16 @@ public sealed partial class SettingsWindow
             Switch("lensPanels",s.LiquidGlassFinder,value=>Lens(()=>s.LiquidGlassFinder=value));
             Range("lensStrength",s.LiquidGlassStrength,10,100,"%",value=>Lens(()=>s.LiquidGlassStrength=(int)Math.Round(value)),5);
             Range("lensTint",s.LiquidGlassTint,0,60,"%",value=>Lens(()=>s.LiquidGlassTint=(int)Math.Round(value)),2);
-            ColorChoice("uiAccent","Interface accent",s.UiAccent,[SettingsTheme.DefaultAccent,"#D9CCFF","#9FD3FF","#FFFFFF","#4F6BFF",SettingsTheme.LegacyDefaultAccent],value=>s.UiAccent=value);
-            Choice("shape",s.Preset,["Mac","iPhone"],["Notch cutout","Pill"],value=>
+            var surfaceRows=new StackPanel();
+            void PaintSurfaces()
             {
-                s.Preset=value;
-                s.Top=value=="Mac"?0:Math.Max(8,s.Top);
-            });
-
+                surfaceRows.Children.Clear();
+                foreach(var (surface,title) in ColorSurfaces)surfaceRows.Children.Add(SurfaceRow(s,surface,title,()=>{Save();PaintSurfaces();RequestAppearancePreview();}));
+            }
+            ColorChoice("uiAccent","Interface accent",s.UiAccent,AccentSwatches,value=>{s.UiAccent=value;PaintSurfaces();});
+            PaintSurfaces();
+            Add("surfaces",surfaceRows);
+            Add("trackColors",TrackColorsCard(s));
             Add("islandStyle",IslandStyleEditor(s,Save),()=>Localization.Text(IslandSkins.Caption(s.IslandStyle)));
             Switch("same",IslandPalette.SameColor(s),value=>{s.CollapsedSameColor=value;QueueAppearanceRebuild();});
             bool shared=IslandPalette.SameColor(s);
@@ -520,6 +505,8 @@ public sealed partial class SettingsWindow
     private Border CreateContextRow(AppearanceOption option,FrameworkElement control,Action select,string rowPrefix,string controlId,out Button selector,
         bool fullWidth=false)
     {
+        // A card with rows of its own keeps their names and takes the whole width.
+        bool composite=option.Id is "surfaces" or "trackColors";
         string title=option.Id=="islandColor"&&!IslandPalette.SameColor(Draft)?"Expanded island color":option.Title;
         FrameworkElement Glyph()=>AppearanceGlyph(option.Icon,16,Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White);
         selector=UI.Button(Localization.Text(option.Title),select);
@@ -529,20 +516,23 @@ public sealed partial class SettingsWindow
         AutomationProperties.SetAutomationId(selector,rowPrefix+option.Id);
         AutomationProperties.SetHelpText(selector,Localization.Text(option.Help));
 
-        var slider=SettingTree(control).OfType<Slider>().FirstOrDefault();
+        var slider=composite?null:SettingTree(control).OfType<Slider>().FirstOrDefault();
         var input=control is ColorPicker or DockPositionEditor?control:slider??control;
         if(slider is ArcDial number){number.Label=option.Title;number.Help=Localization.Text(option.Help);number.Glyph=Glyph;}
         if(control is StackPanel && option.Id=="pack")input=SettingTree(control).OfType<ComboBox>().Single();
-        UI.LocalizedName(input,option.Id=="pack"?"Appearance pack":title);
-        AutomationProperties.SetAutomationId(input,controlId);
-        AutomationProperties.SetHelpText(input,Localization.Text(option.Help));
+        if(!composite)
+        {
+            UI.LocalizedName(input,option.Id=="pack"?"Appearance pack":title);
+            AutomationProperties.SetAutomationId(input,controlId);
+            AutomationProperties.SetHelpText(input,Localization.Text(option.Help));
+        }
         if(control is CheckBox && !Accessibility.HighContrast)
         {
             control.Resources.Remove("CheckedFill");
             control.Resources.Remove("CheckedText");
         }
         if(option.Id is "savePack")control.Width=230;
-        var frame=RowFrame(RowLayout(selector,control,fullWidth||control is ColorPicker));
+        var frame=RowFrame(RowLayout(selector,control,fullWidth||composite||control is ColorPicker||option.Id=="pack"));
         // Clicking unused row space selects its example. The editor keeps its own input behavior.
         frame.PreviewMouseDown+=(_,args)=>
         {

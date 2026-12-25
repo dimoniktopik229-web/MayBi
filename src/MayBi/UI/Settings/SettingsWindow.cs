@@ -361,6 +361,8 @@ public sealed partial class SettingsWindow : StableWindow
     }
     private void Navigate(string name)
     {
+        // "Colors" is a tab of "Theme & colors" now; old links and search land there.
+        if(name=="Colors"){openSections["Appearance"]="Theme colors";name="Appearance";}
         RefreshSettingsContentScale();
         CloseSettingsNavigationOverlay();ClosePresets();
         // A saved or discarded line belongs to the moment; on the next rebuild the footer is quiet again.
@@ -412,7 +414,6 @@ public sealed partial class SettingsWindow : StableWindow
             case "ActivityCapsules":ActivityCapsulesSettings();break;
             case "Performance":PerformanceCards();break;
             case "Wallpapers":WallpapersSettings();break;
-            case "Colors":ColorsSettings();break;
             case "Effects":EffectsPage();break;
             case "Cursors":CursorsPage();break;
             case "Sounds":SoundsSettings();break;

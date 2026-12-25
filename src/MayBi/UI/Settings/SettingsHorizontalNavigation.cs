@@ -59,7 +59,7 @@ public sealed partial class SettingsWindow
     [
         ("Island","Island and capsules",["Layout","Visibility","Controls",IslandPetCategory,"ActivityCapsules"]),
         ("WindowsLook","Panels and windows",["StartMenu",StartMenuAppearanceCategory,StartPetCategory,"Launch","MayDock","MayStage","MayFinder"]),
-        ("Design","Appearance",["Appearance","Colors","Motion","Ambience","FrameGlow",SettingsWindowAppearanceCategory]),
+        ("Design","Appearance",["Appearance","Motion","Ambience","FrameGlow",SettingsWindowAppearanceCategory]),
         ("Desktop","Desktop",["Wallpapers","Sandbox","Effects","Cursors"]),
         ("Tools","Widgets & tools",["Content","WidgetBuilder","Weather","System","Clipboard","CaptureTools","DesktopTools","OrganizationTools"]),
         ("Sound","Sound and notifications",["Audio","Sounds","Notifications","SmartWarnings"]),
@@ -84,9 +84,6 @@ public sealed partial class SettingsWindow
         return label+" "+Localization.Text(label)+(key==label?"":" "+Localization.Text(key));
     }
     internal static string[] SidebarDestinations()=>SidebarTop.Concat(SidebarGroups.SelectMany(g=>g.Pages)).ToArray();
-    // Mockup v3-7: "Theme & colors" is one place in the sidebar. Colors keeps its own id, links and search,
-    // and opens as the second tab of that place.
-    private static readonly (string Id,string Label)[] ThemeTabs=[("Appearance","Appearance"),("Colors","Colors")];
     internal static string SidebarPlace(string id)=>id=="Colors"?"Appearance":id;
     private readonly System.Collections.Generic.Dictionary<string,string> sidebarGroupOf=new(StringComparer.Ordinal);
 
@@ -127,17 +124,6 @@ public sealed partial class SettingsWindow
         var art=id=="Home"?CatalogPicture("group-home"):CatalogPicture("tile-"+SidebarPlace(id))??CatalogPicture(group.Key==null?"page-"+id:"group-"+SidebarGroupPicture(group.Key));
         categoryBadge.Child=art==null?null:CatalogImage(art,40,40);
         categoryBadge.Visibility=art==null?Visibility.Collapsed:Visibility.Visible;
-        if(ThemeTabs.Any(tab=>tab.Id==id))pageTabsHost.Content=ThemeTabStrip(id);
-    }
-
-    // The same quiet tabs as MayDock and the Settings window page; each tab opens its own page.
-    private SettingsTabStrip ThemeTabStrip(string id)
-    {
-        var strip=new SettingsTabStrip();
-        foreach(var (tab,label) in ThemeTabs)
-            strip.Add(label,"theme-tab:"+tab,()=>{if(current!=tab)NavigateFromSettingsNavigation(tab);});
-        strip.Select(Array.FindIndex(ThemeTabs,tab=>tab.Id==id));
-        return strip;
     }
 
     private void BuildNavigation(StackPanel navigation)

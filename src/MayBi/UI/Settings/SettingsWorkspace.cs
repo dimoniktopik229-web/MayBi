@@ -73,7 +73,6 @@ public sealed partial class SettingsWindow
             sectionStrip = new SettingsTabStrip();
             foreach (var tile in workspaceTiles.Values)
                 sectionStrip.Add(AutomationProperties.GetName(tile.Disclosure), "section-tab:" + tile.Section, () => ShowSection(tile));
-            if (current == "Appearance") sectionStrip.Add("Colors", "theme-tab:Colors", () => NavigateFromSettingsNavigation("Colors"));
             pageTabsHost.Content = sectionStrip;
             foreach (var tile in workspaceTiles.Values)
             {
